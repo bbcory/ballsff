@@ -83,20 +83,18 @@ export function thingGoes(b: Box, eye: V, him: V | null, was: boolean): boolean 
   }
   return lo <= hi && lo * long < long - 2.6 + more;
 }
-/** Of a trunk or a pole that bars the view so much is left: one sees it stands there, and the street behind it. */
-export const LEFT = 0.3;
 /**
  * A trunk or a pole close before the lens that isn't quite in front of him, but in front of the street he looks at: nearer than he is, and in the middle part of the picture.
- * (Things as slim as that only: a bench or a stall beside him is what he came to see.)
+ * (Things as slim as that only: a bench or a stall beside him is what he came to see. It goes altogether: a third of it left was a wire screen before the street.)
  */
 export function bars(b: Box, eye: V, him: V | null, was: boolean): boolean {
   if (!him || b[2] > 1.5 || b[3] - b[2] < 8 || Math.max(b[1] - b[0], b[5] - b[4]) > 6) return false;
   const [x, z] = [(b[0] + b[1]) / 2 - eye.x, (b[4] + b[5]) / 2 - eye.z], [dx, dz] = [him.x - eye.x, him.z - eye.z], long = Math.hypot(dx, dz) || 1, more = was ? 1 : 0;
   const along = (x * dx + z * dz) / long, off = Math.abs(x * dz - z * dx) / long;
-  return along > 0.5 && along < Math.min(13, long + 1) + more && off < along * (0.4 + 0.05 * more) + 0.4;
+  return along > 0.5 && along < Math.min(12, long) + more && off < along * (0.4 + 0.05 * more) + 0.4;
 }
 /** One step of the number toward where it belongs. */
-export const fades = (k: number, gone: boolean, dt: number, least = 0): number => (gone ? (k > least ? Math.max(least, k - dt / FADE) : Math.min(least, k + dt / FADE)) : Math.min(1, k + dt / FADE));
+export const fades = (k: number, gone: boolean, dt: number): number => (gone ? Math.max(0, k - dt / FADE) : Math.min(1, k + dt / FADE));
 
 interface One { root: WeakRef<THREE.Object3D>; k: { value: number }; gone: boolean; reach: number; drawn: boolean }
 /** The plain ones (figures.ts), many in one draw: a number each. */
@@ -158,9 +156,9 @@ export function ghostStep(eye: V, dt: number): void {
       continue;
     }
     const gone = (goneThing[i] = thingGoes(b, eye, h, !!goneThing[i])), was = there[i * 4]!;
-    const bar = (barThing[i] = bars(b, eye, h, !!barThing[i])), to = gone ? 0 : bar ? Math.round(LEFT * 255) : 255;
-    if (was === to) continue;
-    there[i * 4] = Math.round(fades(was / 255, gone || bar, dt, gone ? 0 : LEFT) * 255);
+    const bar = (barThing[i] = bars(b, eye, h, !!barThing[i])), away = gone || bar;
+    if (was === (away ? 0 : 255)) continue;
+    there[i * 4] = Math.round(fades(was / 255, away, dt) * 255);
     told = true;
   }
   if (told) THINGS.value.needsUpdate = true;
