@@ -175,7 +175,11 @@ export class Notice {
     // Talking: small nods, never the same twice.
     const t = this.clock + this.own;
     const beat = Math.sin(t * 7.1) * 0.5 + Math.sin(t * 4.3 + 1.7) * 0.5;
-    const nod = -this.pitch + k * (0.03 + 0.05 * beat);
+    // (The third sort only nod, and so does anybody with no hand to spare.)
+    const greet = this.own % 3 === 2 || o.free === null ? "nod" : this.own % 3 ? "five" : "wave";
+    const since = this.clock - this.waved;
+    const dip = greet === "nod" && since > 0 && since < 0.8 ? 0.24 * Math.sin((Math.PI * since) / 0.8) : 0;
+    const nod = -this.pitch + k * (0.03 + 0.05 * beat) + dip;
     const turn = this.yaw + k * 0.06 * Math.sin(t * 2.6);
     if (Math.abs(turn) + Math.abs(nod) > 0.002) {
       const parts = o.loose ? ([[BI.chest, 0.14], [BI.neck, 0.34], [BI.head, 0.52]] as const) : ([[BI.neck, 0.4], [BI.head, 0.6]] as const);
@@ -196,14 +200,14 @@ export class Notice {
       e.value.x = this.eyes0[i * 2]! * (on ? 0.3 : 1) + rest * 0.0062;
       e.value.y = this.eyes0[i * 2 + 1]! * (on ? 0.3 : 1) + lift * 0.0045;
     });
+    // (Come right up to, they say hello, and not again for a while.)
+    if (!o.goes && on && far < 7.5 && far > 3.5 && !speaks && this.clock - this.waved > 25) this.waved = this.clock + (this.own % 5) * 0.12;
     if (o.free !== null && !o.goes) {
       this.hand(k, beat, face);
-      // (Come right up to, they say hello, and not again for a while.)
-      if (on && far < 7.5 && far > 3.5 && !speaks && this.clock - this.waved > 25) this.waved = this.clock + (this.own % 5) * 0.12;
       // (Should he stop right beside them, the hand comes down: it was in his face.)
       if (far < 4) this.waved = Math.min(this.waved, this.clock - 1.35);
       const u = (this.clock - this.waved) / 1.8;
-      if (u > 0 && u < 1 && k < 0.01) hello(this.ath, o.free, u, this.own % 2 ? "five" : "wave");
+      if (greet !== "nod" && u > 0 && u < 1 && k < 0.01) hello(this.ath, o.free, u, greet);
     }
   }
 

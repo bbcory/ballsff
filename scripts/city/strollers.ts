@@ -32,7 +32,7 @@ export interface Body2 {
   vx?: number;
   vz?: number;
 }
-type Walker = Way & { px: number; pz: number; vx: number; vz: number; back: boolean; h: number; went: number; wait: number; rest: number; how: number; reach: number; look: number; side: number; seen: number; away?: boolean };
+type Walker = Way & { px: number; pz: number; vx: number; vz: number; back: boolean; h: number; went: number; wait: number; rest: number; how: number; reach: number; look: number; side: number; seen: number; keen?: number; away?: boolean };
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -44,6 +44,8 @@ const RIGHT = 0.85;
 /** Half of him, and a hand's width. */
 const HIM = 1.15;
 
+/** A stride shorter than this is a child's. */
+const SMALL = 3.8;
 /** How quick (of the plain pace) and how long a step (of the whole one). */
 const GAITS: readonly (readonly [number, number])[] = [[1, 1], [1, 0.8], [1, 1.12], [1, 0.9], [1, 1]];
 
@@ -103,6 +105,16 @@ export class Strollers {
     const left = w.far - along;
     // Where he would go with nobody about: on, and over to his side of the line. (Slower to the end of it.)
     let [ahead, across] = [w.pace * clamp(left / 1.4, 0.25, 1), clamp((RIGHT - off) * 1.1, -1.4, 1.4)];
+    // A child he comes by, going their way, runs along with him for a few steps. Once, till he has gone off again.
+    if (w.stride < SMALL && him) {
+      const far = Math.hypot(him.x - w.px, him.z - w.pz);
+      if (w.keen === undefined && far < 9 && (him.vx ?? 0) * fx + (him.vz ?? 0) * fz > 2) w.keen = 1.7;
+      else if (far > 24) w.keen = undefined;
+    }
+    if (w.keen !== undefined && w.keen > 0) {
+      w.keen -= dt;
+      ahead *= 1.6;
+    }
     if (w.rest > 0) [ahead, across, w.rest] = [0, 0, w.rest - dt];
 
     // ── who is in the way, now or in a moment ──
