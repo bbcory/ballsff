@@ -23,6 +23,7 @@ import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-f
 import { cuts, walls } from "./corner-paint";
 import { planeAt, planeLamps, planeWinks } from "./corner-plane";
 import { CUTS_AT, DRIP, SHOE, type Pane } from "./corner-shops";
+import { palmTrunk } from "./palm";
 import { fineCorner } from "./corner-fine";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { MORE_AT } from "./crowd-full";
@@ -295,23 +296,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
   const pits: [number, number][] = [];
   /** A palm: a trunk ringed and scaled with old leaf stumps, and a head of folded leaves the wind moves, the light coming through them. */
   const palm = (x: number, z: number, h: number, lean: [number, number], pit = true) => {
-    const barks = [col("#a9885f"), col("#8d6e4d"), col("#bd9c73"), col("#7c6042")];
     const top: V3 = [x + lean[0], h, z + lean[1]];
     const at2 = (k: number): V3 => [x + lean[0] * k * k, 0.4 + (h - 0.4) * k, z + lean[1] * k * k];
     // (One you never come near is drawn with a third of it.)
     const near = z > -100 && Math.abs(x) < 30;
-    const rings = Math.round(h / (near ? 1.5 : 3.5));
-    for (let i = 0; i < rings; i++) {
-      const r = 0.58 - (i / rings) * 0.28;
-      const [a, b] = [at2(i / rings), at2((i + 1) / rings)];
-      bar(a, b, r * 0.82, barks[(i * 3 + 1) % 4]!, r * 1.06, undefined, near ? 6 : 4);
-      // (The stumps: little tongues standing off the ring's lip, turned a bit from the ring below.)
-      for (let j = 0; near && j < 5; j++) {
-        const an = (j / 5) * TAU + i * 0.55 + rnd() * 0.3;
-        const [ox, oz] = [Math.cos(an), Math.sin(an)];
-        bar([b[0] + ox * r * 0.9, b[1] - 0.45, b[2] + oz * r * 0.9], [b[0] + ox * r * 1.3, b[1] + 0.12 + rnd() * 0.2, b[2] + oz * r * 1.3], 0.14, barks[(i + j) % 4]!, 0.02, undefined, 3);
-      }
-    }
+    palmTrunk(T, rnd, at2, h, near);
     bar([x, 0.3, z], at2(0.05), 0.92, col("#8d7054"), 0.56, undefined, near ? 6 : 4);
     ball(top[0], top[1] - 0.3, top[2], 0.85, col("#6a7a32"), {}, 0);
     for (let j = 0; near && j < 4; j++) ball(top[0] + Math.cos(j * 1.7) * 0.75, top[1] - 1.1 - (j % 2) * 0.3, top[2] + Math.sin(j * 1.7) * 0.75, 0.44, col(j % 2 ? "#8a6a2c" : "#a88a34"));
@@ -943,20 +932,23 @@ export async function corner(o: CornerOf): Promise<Corner> {
         const k = new THREE.Color(hex).multiplyScalar(lit * dim);
         for (const p of [a, b, d]) made[part].v.push(...place(...p)), made[part].c.push(k.r, k.g, k.b);
       };
-      /** A rounded lump, lighter on top than beneath. */
-      const lump = (hex: string, at3: V3, rx: number, ry: number, rz: number) => {
-        const g = new THREE.IcosahedronGeometry(1, 0);
+      /** A rounded lump, lighter on top than beneath: the light runs smoothly over it, so that no face stands out as a facet. */
+      const lump = (hex: string, at3: V3, rx: number, ry: number, rz: number, fine = 1) => {
+        const g = new THREE.IcosahedronGeometry(1, fine);
         const p = g.getAttribute("position");
-        for (let j = 0; j < p.count; j += 3) {
-          const of = (n: number): V3 => [at3[0] + p.getX(n) * rx, at3[1] + p.getY(n) * ry, at3[2] + p.getZ(n) * rz];
-          tri(0, hex, of(j), of(j + 1), of(j + 2), 0.75 + 0.35 * ((p.getY(j) + p.getY(j + 1) + p.getY(j + 2)) / 3 + 0.5));
+        for (let j = 0; j < p.count; j++) {
+          made[0].v.push(...place(at3[0] + p.getX(j) * rx, at3[1] + p.getY(j) * ry, at3[2] + p.getZ(j) * rz));
+          const k = new THREE.Color(hex).multiplyScalar((0.82 + 0.28 * p.getY(j)) * dim);
+          made[0].c.push(k.r, k.g, k.b);
         }
         g.dispose();
       };
-      lump("#8b909b", [0, 0.36, 0], 0.27, 0.27, 0.46);
-      lump("#5b6677", [0, 0.68, 0.34], 0.15, 0.16, 0.17);
-      tri(0, "#2f3238", [-0.05, 0.7, 0.48], [0.05, 0.7, 0.48], [0, 0.66, 0.66]);
-      tri(0, "#4a505c", [-0.16, 0.42, -0.34], [0.16, 0.42, -0.34], [0, 0.28, -0.82]);
+      lump("#8b909b", [0, 0.36, -0.02], 0.26, 0.24, 0.42);
+      lump("#848a96", [0, 0.48, 0.2], 0.17, 0.2, 0.2);
+      lump("#747b89", [0, 0.58, 0.27], 0.11, 0.16, 0.12);
+      lump("#666f7e", [0, 0.68, 0.32], 0.13, 0.13, 0.14);
+      tri(0, "#2f3238", [-0.035, 0.69, 0.44], [0.035, 0.69, 0.44], [0, 0.66, 0.57]);
+      tri(0, "#4a505c", [-0.15, 0.4, -0.36], [0.15, 0.4, -0.36], [0, 0.33, -0.76]);
       for (const side of [-1, 1]) {
         tri(0, "#c4625a", [side * 0.1, 0.14, 0.04], [side * 0.14, 0, 0.14], [side * 0.08, 0, 0.02]);
         tri(1, "#9aa0ab", [side * 0.2, 0.5, 0.22], [side * 0.2, 0.46, -0.3], [side * 0.95, 0.48, -0.2]);
@@ -976,7 +968,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const pale = new THREE.Color(1, 1, 1), dark = new THREE.Color(0.5, 0.5, 0.5);
     tells.push((l) => void mat.color.copy(pale).multiply(new THREE.Color(...l.tint)).lerp(dark, l.n));
     flock.position.set(...FLOCK);
-    flock.children[1]!.scale.x = 0.3;
+    flock.children[1]!.visible = false;
     flock.rotation.y = Math.PI / 2;
     const [white, dusk] = [new THREE.Color(1, 1, 1), new THREE.Color(0.17, 0.2, 0.29)];
     tells.push((l) => void mat.color.copy(white).multiply(new THREE.Color(...l.tint)).lerp(dusk, l.n));
@@ -1626,9 +1618,10 @@ export async function corner(o: CornerOf): Promise<Corner> {
       const ga = gs * TAU;
       gulls.position.set(FLOCK[0] + 15 * Math.sin(ga), FLOCK[1] + 16 * Math.sin(Math.PI * gs) ** 0.8, FLOCK[2] - 15 * (1 - Math.cos(ga)));
       gulls.rotation.set(0, Math.atan2(Math.cos(ga), -Math.sin(ga)), gs > 0 && gs < 1 ? 0.3 * Math.sin(Math.PI * gs) : 0);
-      // (Wings folded on the ground, beating in the air.)
+      // (Wings out and beating in the air only: folded ones squeezed toward the middle of the flock stood about on their own as grey shards.)
       const up2 = gs > 0 && gs < 1;
-      gulls.children[1]!.scale.set(up2 ? 1 : 0.3, up2 ? 0.35 + 1.1 * Math.abs(Math.sin(t * 8)) : 1, 1);
+      gulls.children[1]!.visible = up2;
+      gulls.children[1]!.scale.y = 0.35 + 1.1 * Math.abs(Math.sin(t * 8));
       const dx = tramAt(t);
       tram.visible = dx !== null;
       tram.position.x = dx ?? 0;
