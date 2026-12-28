@@ -172,7 +172,7 @@ function stride(dt: number, t: number) {
   if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep, FIELD_GROUND));
   me.speed = went;
   now.rig?.(t, dt);
-  nextAt("lot", now.scene, me.x, me.z, t);
+  go.style.visibility = sign.style.visibility = nextAt("lot", now.scene, me.x, me.z, t) ? "hidden" : "";
   // (His body: in the town it is Coral Street's man.)
   const bod = (town.on ? (town.you?.() as unknown as You | undefined) : (now.man as You | null))?.body?.() as unknown as { ath?: Athlete } | undefined;
   const says2 = now.part.catching.tick(me, t, bod?.ath ?? null) ?? "";

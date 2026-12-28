@@ -13,7 +13,7 @@ interface Told {
   failed(why: string): void;
   /** From a career: which one, what is next, and how to start it. */
   ask?: CityAsk;
-  go?: () => void;
+  go?: (game?: boolean) => void;
   /** He can walk: the cover comes off (town-page.ts). */
   walking?: () => void;
 }
@@ -21,7 +21,7 @@ interface Told {
 /** The last look at the place a career left, to stand in front while the town is put up again: it never looks like loading. (One small picture, in memory only.) */
 let left: { of: string; url: string } | null = null;
 
-export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBack: () => void; ask?: CityAsk; onGo?: () => void; back?: string }) {
+export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBack: () => void; ask?: CityAsk; onGo?: (game?: boolean) => void; back?: string }) {
   /** Where the town's code is; then the frame is shown. (null: still asking. false: it could not be had.) */
   const [told, setTold] = useState<Told | null | false>(null);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -45,7 +45,7 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     void import("@/components/park/town/code").then(
       (m) => {
         if (gone) return;
-        const t: Told = { code: m.where, start: m.start, failed: () => !gone && setTold(false), ...(ask ? { ask } : {}), ...(onGo ? { go: () => (keepLook(), onGo()) } : {}), walking: () => !gone && setWalks(true) };
+        const t: Told = { code: m.where, start: m.start, failed: () => !gone && setTold(false), ...(ask ? { ask } : {}), ...(onGo ? { go: (game?: boolean) => (keepLook(), onGo(game)) } : {}), walking: () => !gone && setWalks(true) };
         hold[TOWN_KEY] = t;
         setTold(t);
       },

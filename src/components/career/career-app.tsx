@@ -34,6 +34,7 @@ import { Figure, FiguresOff } from "./figure";
 import { HisFigure } from "./his-figure";
 import { GameShell } from "./game-shell";
 import { ArcadeHome } from "./home";
+import { headerRoom } from "./home-colors";
 import "./menus.css";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
@@ -382,6 +383,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
 
   return (
     <div className="rebuild gmd rx-hub cr" data-arcade={arcade} data-long={arcade && p.first.length + p.last.length > 16 ? "1" : undefined} data-view={view} style={teamVars(team)}>
+      {/* (Pages open on the body, so the team colour has to be there for them.) */}
+      {arcade && <style>{`body { --hm-room: ${headerRoom(colors.c, colors.c2).room}; }`}</style>}
       <header className="rx-head" data-down={view === "home" ? undefined : "1"}>
         <div>
           <Link to="/rebuild" search={{ at: "career" }} aria-label="All careers" className="rx-round">
@@ -406,6 +409,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       <main key={view} className="rx-main">
         {view === "home" && arcade && (
           <ArcadeHome
+            away={!!after}
             kit={kit}
             save={save}
             colors={colors}
@@ -512,19 +516,20 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         <Suspense fallback={null}>
           <TownScreen
             back="Back to your career"
-            ask={{ sport, slot, next: cityNext(next, sport) }}
+            ask={{ sport, slot, next: cityNext(next, sport), game: next?.kind === "game" ? null : (now.todos.find((t) => t.kind === "game") ?? null) }}
             onBack={() => {
               setCity(false);
               setFromCity(false);
               heard();
             }}
-            onGo={() => {
+            onGo={(game) => {
               setCity(false);
               heard();
-              if (!next) return;
+              const t = game ? now.todos.find((x) => x.kind === "game") : next;
+              if (!t) return;
               setFromCity(true);
-              if (drills(next)) void practise(next);
-              else start(next);
+              if (drills(t)) void practise(t);
+              else start(t);
             }}
           />
         </Suspense>
@@ -626,7 +631,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </GameShell>
       )}
       {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
-      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity ? { onCity: () => (setAfter(null), openCity()) } : {})} {...(arcade && nextGame ? { onNextGame: () => (setAfter(null), start(nextGame)) } : {})} />}
+      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} colors={colors} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity ? { onCity: () => (setAfter(null), setReading(false), openCity()) } : {})} {...(arcade && nextGame ? { onNextGame: () => (setAfter(null), start(nextGame)) } : {})} />}
       {cut && !game && (
         <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
           <div className="rx-sheet">

@@ -1,5 +1,5 @@
 /** Career home, the arcade look: him on his team's colors, and one cream card under him with the next step as its one gold button. */
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { ArrowUp, Award, Building2, CalendarDays, ChevronRight, FastForward } from "lucide-react";
 import type { CareerSave, Todo } from "@/lib/career/contract";
 import { ovrOf, type Kit } from "@/lib/career/core";
@@ -26,6 +26,8 @@ export function ArcadeHome(p: {
   save: CareerSave;
   colors: { c: string; c2: string; word: string };
   todos: Todo[];
+  /** Another screen has him just now (the result): there is only one of him. */
+  away: boolean;
   /** Somebody waiting to be heard, if anybody is: who, and how many in all. */
   scene: { who: string; face: string; n: number } | null;
   /** The career is over and there is still something to read. */
@@ -45,8 +47,13 @@ export function ArcadeHome(p: {
   onSkills: () => void;
   onLegacy: () => void;
 }) {
-  const { kit, save, colors, todos } = p;
+  const { kit, save, colors } = p;
   const me = save.player;
+  // A choice before a game never stands in the way. Skipped, it stays on the card and costs nothing (an untaken one never did).
+  const [passed, setPassed] = useState<string | null>(null);
+  const asked = p.todos[0]?.kind === "choice" || p.todos[0]?.kind === "decision" ? p.todos[0] : undefined;
+  const ahead = asked && p.todos.find((t) => t.kind === "game");
+  const todos = ahead && passed === asked.id ? [ahead, ...p.todos.filter((t) => t !== ahead)] : p.todos;
   const next = todos[0];
   const game = next?.kind === "game" ? undefined : todos.slice(1, 3).find((t) => t.kind === "game");
   const also = todos.slice(1, 3).filter((t) => t !== game);
@@ -58,6 +65,8 @@ export function ArcadeHome(p: {
       {dot ? <i>{dot > 99 ? "99+" : dot}</i> : null}
     </button>
   );
+  // (Over is over: nothing left to spend on him.)
+  const done = p.goOn || !next;
   const [tab, go] = p.goOn ? ["The last word", "Go on"] : next ? DAY[next.kind] : ["The end", "See your career"];
   return (
     <div className="hm" style={{ "--hm-room": look.room, "--hm-num": colors.c2, "--hm-edge": look.edge } as CSSProperties}>
@@ -68,7 +77,7 @@ export function ArcadeHome(p: {
           <span className="hm-num" data-digits={String(me.num).length} aria-hidden>
             {me.num}
           </span>
-          <HisFigure kit={kit} save={save} colors={colors} className="hm-fig" />
+          {!p.away && <HisFigure kit={kit} save={save} colors={colors} className="hm-fig" />}
           <p className="hm-ovr">
             <b>{ovrOf(kit, me)}</b>
             <span>overall</span>
@@ -91,10 +100,11 @@ export function ArcadeHome(p: {
           ))}
           <div className="hm-tiles">
             {p.scene && !p.goOn && tile(p.scene.who, <Face name={p.scene.face} size={24} />, p.onRead, p.scene.n, `${p.scene.who} is waiting`)}
-            {p.badges > 0 && tile("Badges", <Award aria-hidden />, p.onBadges, p.badges)}
-            {p.points > 0 && tile("Train", <ArrowUp aria-hidden />, p.onSkills, p.points)}
+            {!done && p.badges > 0 && tile("Badges", <Award aria-hidden />, p.onBadges, p.badges)}
+            {!done && p.points > 0 && tile("Train", <ArrowUp aria-hidden />, p.onSkills, p.points)}
             {game && tile("Game", <CalendarDays aria-hidden />, () => p.onAlso(game), undefined, game.title)}
             {p.city && tile(p.city.back ? "Back to City" : "City", <Building2 aria-hidden />, p.city.open)}
+            {ahead && next === asked && !p.goOn && tile("Skip", <FastForward aria-hidden />, () => setPassed(asked!.id), undefined, "Skip this. The game is next, and nothing is lost.")}
             {p.onSkip && next && tile("Skip", <FastForward aria-hidden />, () => p.onSkip!(next), undefined, "Skip practice. It counts as an ordinary day.")}
           </div>
         </section>
