@@ -20,7 +20,7 @@ import { chevrons, middle, word } from "./corner-road";
 import { cat } from "./street-bits";
 import { gymThings, hoopsThings } from "./street-things";
 import { doors, GYM_DOORS, HOOPS_DOORS } from "./street-doors";
-import { hoopsFine } from "./hoops-fine";
+import { gymFine, hoopsFine } from "./hoops-fine";
 import { BOSS } from "./hoops-paint";
 import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
 
@@ -592,6 +592,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   // ── the street's own things ──
   gymThings({ slab, bar, ball });
   doors(k, k.D, GYM_DOORS, night);
+  gymFine(k.U);
   post(-15, 4, 1);
   await rest();
   post(15, -92, -1);

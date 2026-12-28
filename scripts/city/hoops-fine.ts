@@ -5,16 +5,21 @@
  */
 import * as THREE from "three";
 import { col } from "@/components/park/courts/kit";
-import { type Door, HOOPS_DOORS } from "./street-doors";
+import { type Door, GYM_DOORS, HOOPS_DOORS } from "./street-doors";
 import type { Surfaces } from "./surface";
 
-export function hoopsFine(U: Surfaces): void {
+function kit(U: Surfaces) {
   const brick = col("#fff2ee").multiplyScalar(1.15);
   const coral = col("#e58a6e").multiply(new THREE.Color(1.2, 1.24, 1.42));
   const sand = col("#e9c49a").multiply(new THREE.Color(1.08, 1.09, 1.1));
   type S = "brick" | "plaster" | "stone";
   /** From `a` to `b`, left to right as you face it. */
   const skin = (ax: number, az: number, bx: number, bz: number, y0: number, y1: number, s: S, c: THREE.Color) => U.wall([ax, y0, az], [bx, y0, bz], y1 - y0, s, c, { cell: 3, foot: 0.5 });
+  return { brick, coral, sand, skin };
+}
+
+export function hoopsFine(U: Surfaces): void {
+  const { brick, coral, sand, skin } = kit(U);
   // Left: the coral flats, then the brick under and over the painted wall, and its two sides.
   skin(-23.94, 40, -23.94, -24, 0.5, 13.1, "plaster", coral);
   skin(-23.94, -31, -23.94, -97, 0.5, 3, "brick", brick);
@@ -27,6 +32,17 @@ export function hoopsFine(U: Surfaces): void {
   // Right: the brick house with three shops.
   skin(29.94, -8, 29.94, 40, 0.5, 13.1, "brick", brick);
   for (const d of HOOPS_DOORS) shelves(U, d);
+}
+
+/** Gym Street's the same way: the brick flats, the coral houses, the cream one. (The Old Gym and the open shed keep their own.) */
+export function gymFine(U: Surfaces): void {
+  const { brick, coral, sand, skin } = kit(U);
+  skin(-23.94, 40, -23.94, -20, 0.5, 13, "brick", brick);
+  skin(-23.94, -70, -23.94, -132, 0.5, 13, "plaster", coral);
+  skin(-60, -69.94, -24, -69.94, 0.5, 34, "plaster", coral);
+  skin(25.94, 2, 25.94, 40, 0.5, 13, "stone", sand);
+  skin(27.94, -132, 27.94, -110, 0.5, 14, "plaster", coral);
+  for (const d of GYM_DOORS) shelves(U, d);
 }
 
 const TONES = ["#e8735a", "#1f8f95", "#f4f4f0", "#f0b84a", "#27324f"];
