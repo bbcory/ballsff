@@ -2,6 +2,7 @@
    said and answered lies over the free side. Every line is a cut; while somebody talks the picture comes a very little nearer. (tale-view.tsx says who has which spot.) */
 .ct[data-close] { max-width: none; display: block; }
 .ct[data-close] .ct-set { position: absolute; inset: 0; }
+.ct[data-close] .ct-top > span:empty { visibility: hidden; }
 .ct[data-close] .ct-cam { transform: none; transform-origin: var(--fx, 50%) 38%; animation: ct-near-a 9s cubic-bezier(.2, .5, .4, 1) both; }
 .ct[data-close] .ct-cam[data-beat="1"] { animation-name: ct-near-b; }
 /* (Two of the same: a line after a line begins again.) */
@@ -52,7 +53,8 @@
   /* (Many answers, or long ones: closer together, and always some air under the last.) */
   .ct[data-close]:not([data-kind="faceoff"]) .ct-say:has(.cr-answers) { padding-bottom: calc(.7rem + env(safe-area-inset-bottom)); }
   .ct[data-close] .ct-say:has(.cr-answers button:nth-child(3)) .cr-answers { gap: .38rem; padding-top: .5rem; }
-  .ct[data-close] .ct-say:has(.cr-answers button:nth-child(3)) .cr-answers button { min-height: 2.5rem; padding: .22rem .8rem; font-size: 1.02rem; line-height: 1.08; }
+  .ct[data-close] .ct-say:has(.cr-answers button:nth-child(3)) .cr-answers button { min-height: 2.75rem; padding: .22rem .8rem; font-size: 1.02rem; line-height: 1.08; }
+  .ct[data-close] .ct-say:has(.cr-answers button:nth-child(4)) .cr-answers button { min-height: 2.5rem; }
   .ct[data-close] .ct-say:has(.cr-answers button:nth-child(3)) .ct-bubble { padding: .95rem .95rem .5rem; }
   .ct[data-close] .ct-say:has(.cr-answers button:nth-child(4)) { max-height: calc(100% - 2.2rem); }
   /* The places are drawn upright: across the screen the part with something in it, from under the ceiling. */

@@ -921,7 +921,7 @@ function wear(gear: GearPick, level: Level): Street | null {
       if (feet) part(tall && /^(jeans|track|cargo)$/.test(gear["clLow"] ?? "") ? slimAbove(feet, 0.092) : long && shape === "slides" ? slimAbove(feet, 0.058, 0.36, 0.05, true) : feet, KINDS[shape as "runner"]);
       if ((gear["clGlass"] ?? "none") !== "none") {
         g.mode = "head";
-        glasses(g, skull, gear["clGlass"]!, hexOf(gear["clGlassC"], "#15171c"), level, !!gear["clGlassUp"] && !hats);
+        glasses(g, skull, gear["clGlass"]!, hexOf(gear["clGlassC"], "#15171c"), level, !!gear["clGlassUp"] && (!hats || kind === "phones"));
         g.mode = "raw";
       }
       if (!hats) return;
