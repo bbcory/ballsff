@@ -5,6 +5,7 @@
  */
 import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
+import { EDGE } from "@/components/rebuild/athlete/edge";
 import { colorsOf, finish, letters, softDot, type ArcadeKit, type Colors, type Keep } from "./kit";
 import { parkCourt } from "@/lib/park/court";
 import type { FloorShine } from "./ground";
@@ -174,6 +175,7 @@ export class ParkSet {
   }
 
   dispose() {
+    EDGE.uEdge.value.setRGB(0, 0, 0);
     this.arena.dispose();
     for (const t of this.trash) (t.dispose(), emptied(t));
   }

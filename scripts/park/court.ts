@@ -194,6 +194,14 @@ for (const [k, stop] of (q.get("at") ?? "3").split(",").filter(Boolean).entries(
       break;
     }
   }
+  // (near=1: close on the two men where they are now. film=1: two more frames of play and its picture, for whoever is filming.)
+  if (q.get("near")) {
+    const rigs = (court as unknown as { rigs: { root: THREE.Object3D }[] }).rigs;
+    const mid = rigs[0]!.root.position.clone().add(rigs[1]!.root.position).multiplyScalar(0.5);
+    court.view([mid.x + 3, 9.5, mid.z + 19], [mid.x, 3.6, mid.z]);
+    step(true);
+  }
+  Object.assign(window, { film: () => (step(false), step(true), cv.toDataURL("image/jpeg", 0.92)) });
   stats[name + k] = { calls: info.render.calls, triangles: info.render.triangles };
   if (!q.get("noshot")) await shot(name + k);
 }

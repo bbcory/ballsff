@@ -8,6 +8,7 @@
  * board (1), people (3), light in the air (2), the sky (1), the train (1), each hoop (4).
  */
 import * as THREE from "three";
+import { EDGE } from "@/components/rebuild/athlete/edge";
 import { glassOnly } from "@/components/rebuild/glass";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import { halfPaint, layGround, lines, type HalfPaint } from "./ground";
@@ -443,44 +444,59 @@ function paintSheet(ctx: PlaceCtx, cn: Corner): HTMLCanvasElement {
 
 // ── the blacktop ────────────────────────────────────────────────────────────
 
-/** Blacktop that has been played on: the stone showing through the paint, tone that comes and goes by the yard, rubber left where the feet turn. */
+/** Blacktop that has been played on: a fine tooth of stone, fainter toward the far end, and the paint gone thin where the feet are: the lane, the arc, under the rim. */
 function grain(h: HalfPaint) {
   const { c, px, py, PX } = h;
   const rnd = roll(91);
-  // Big soft unevenness first (it is what a phone sees from across the court).
-  for (let i = 0; i < 260; i++) {
-    const [x, y, r] = [-10 + rnd() * 70, -11 + rnd() * 58, (1 + rnd() * 3.5) * PX];
-    const light = rnd() < 0.45;
-    const g = c.createRadialGradient(px(x), py(y), 0, px(x), py(y), r);
-    g.addColorStop(0, light ? "rgba(205,212,255,0.085)" : "rgba(2,3,18,0.13)");
-    g.addColorStop(1, light ? "rgba(205,212,255,0)" : "rgba(2,3,18,0)");
-    c.fillStyle = g;
-    c.fillRect(px(x) - r, py(y) - r, r * 2, r * 2);
-  }
-  // The stone: one small tile of speckle, repeated.
+  // The stone: one small tile of fine speckle, repeated, on its own sheet so it can be faded.
   const [tile, t] = canvas(256, 256);
-  for (let i = 0; i < 2600; i++) {
-    const light = rnd() < 0.4;
-    t.fillStyle = light ? `rgba(230,234,255,${0.07 + rnd() * 0.14})` : `rgba(0,0,12,${0.1 + rnd() * 0.18})`;
-    const d = 1 + rnd() * rnd() * 2.6;
-    t.beginPath();
-    t.arc(4 + rnd() * 248, 4 + rnd() * 248, d, 0, TAU);
-    t.fill();
+  for (let i = 0; i < 2400; i++) {
+    t.fillStyle = rnd() < 0.4 ? `rgba(230,234,255,${0.05 + rnd() * 0.08})` : `rgba(0,0,12,${0.06 + rnd() * 0.1})`;
+    const d = 0.55 + rnd() * rnd() * 0.8;
+    t.fillRect(rnd() * 254, rnd() * 254, d * 1.6, d * 1.6);
   }
-  const pat = c.createPattern(tile, "repeat")!;
+  const [sheet, g] = canvas(h.cv.width, h.cv.height);
+  const pat = g.createPattern(tile, "repeat")!;
   pat.setTransform(new DOMMatrix().scale(PX / 24));
-  c.fillStyle = pat;
-  c.fillRect(0, 0, h.cv.width, h.cv.height);
-  // Rubber: short dark arcs where men stop and turn, thickest round the lane.
-  c.lineCap = "round";
-  for (let i = 0; i < 150; i++) {
-    const [x, y] = [25 + (rnd() - 0.5) * (rnd() < 0.7 ? 24 : 48), 3 + rnd() * (rnd() < 0.7 ? 20 : 40)];
+  g.fillStyle = pat;
+  g.fillRect(0, 0, sheet.width, sheet.height);
+  g.globalCompositeOperation = "destination-in";
+  const fade = g.createLinearGradient(0, py(-11), 0, py(34));
+  fade.addColorStop(0, "rgba(0,0,0,0.15)");
+  fade.addColorStop(1, "rgba(0,0,0,1)");
+  g.fillStyle = fade;
+  g.fillRect(0, 0, sheet.width, sheet.height);
+  c.drawImage(sheet, 0, 0);
+  // Paint worn through to the grey underneath: small ragged flecks, thick where the play is and nowhere else.
+  const fleck = (x: number, y: number, spread: number, n: number) => {
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * TAU, far = rnd() * rnd() * spread;
+      c.fillStyle = `rgba(150,148,166,${0.08 + rnd() * 0.16})`;
+      c.beginPath();
+      c.ellipse(px(x + Math.cos(a) * far), py(y + Math.sin(a) * far * 0.7), (0.07 + rnd() * rnd() * 0.42) * PX, (0.05 + rnd() * 0.16) * PX, rnd() * TAU, 0, TAU);
+      c.fill();
+    }
+  };
+  const scuff = (x: number, y: number) => {
     const a = rnd() * TAU;
-    c.strokeStyle = `rgba(8,6,20,${0.07 + rnd() * 0.14})`;
-    c.lineWidth = (0.08 + rnd() * 0.14) * PX;
+    c.strokeStyle = `rgba(8,6,20,${0.06 + rnd() * 0.1})`;
+    c.lineWidth = (0.06 + rnd() * 0.12) * PX;
     c.beginPath();
-    c.arc(px(x), py(y), (0.4 + rnd() * 1.6) * PX, a, a + 0.5 + rnd() * 1.1);
+    c.arc(px(x), py(y), (0.4 + rnd() * 1.4) * PX, a, a + 0.5 + rnd());
     c.stroke();
+  };
+  c.lineCap = "round";
+  // Under the rim, down the lane, at the line.
+  fleck(CT.rimX, CT.rimY + 2, 7, 420);
+  fleck(CT.rimX, 12, 7.5, 260);
+  fleck(CT.rimX, CT.ftY, 5, 200);
+  for (let i = 0; i < 55; i++) scuff(CT.rimX + (rnd() - 0.5) * 17, 2 + rnd() * 19);
+  // Along the arc.
+  for (let k = 0; k <= 14; k++) {
+    const a = 0.35 + (k / 14) * (Math.PI - 0.7);
+    const [x, y] = [CT.rimX + Math.cos(a) * CT.arc, CT.rimY + Math.sin(a) * CT.arc];
+    fleck(x, y, 3.2, 60);
+    for (let i = 0; i < 3; i++) scuff(x + (rnd() - 0.5) * 5, y + (rnd() - 0.5) * 4);
   }
 }
 
@@ -743,7 +759,8 @@ const FLOODS: [number, number, number][] = [
 const GROUND_HEAD = `
 uniform vec2 uPlay; uniform vec3 uBoss; uniform vec3 uNeon; uniform float uLoud; uniform float uCourt; uniform float uFire; uniform float uT;
 /** Where each floodlight is aimed: four pools, and dark between them. */
-const vec2 AIM[4] = vec2[4](vec2(-13.0, 16.0), vec2(13.0, 16.0), vec2(-13.0, 78.0), vec2(13.0, 78.0));
+/** Three of them to a half: one under the rim, one out on each wing (x, feet from the baseline, radius). */
+const vec3 POOL[3] = vec3[3](vec3(0.0, 9.0, 14.0), vec3(-14.0, 29.0, 13.0), vec3(14.0, 29.0, 13.0));
 const vec3 FL[4] = vec3[4](${FLOODS.map((f) => `vec3(${f.map((v) => v.toFixed(1)).join(", ")})`).join(", ")});
 `;
 const groundBody = (lite: boolean, warm = false) => `
@@ -773,25 +790,25 @@ const groundBody = (lite: boolean, warm = false) => `
   for (int i = 0; i < 4; i++) {
     vec3 d = FL[i] - vFl;
     float q = dot(d, d);
-    vec2 dd = vFl.xz - AIM[i];
-    lamps += exp(-dot(dd, dd) / 250.0);
     ${lite ? "" : "streak += pow(max(dot(r, d / sqrt(q)), 0.0), 120.0) + 0.3 * pow(max(dot(r, d / sqrt(q)), 0.0), 14.0);"}
   }
   float far = length((vFl.xz - uPlay) * vec2(1.0, 0.86));
   float pool = 1.0 - smoothstep(4.0, 34.0, far);
   // (The stone catches the light unevenly: fine tooth near by, gone before it can crawl far off.)
-  vec2 gp = vFl.xz * 6.0;
+  float pz = 47.0 - abs(vFl.z - 47.0);
+  for (int i = 0; i < 3; i++) lamps = max(lamps, 1.0 - smoothstep(0.3, 1.0, length((vec2(vFl.x, pz) - POOL[i].xy) * vec2(1.0, 1.15)) / POOL[i].z));
+  vec2 gp = vFl.xz * 17.0;
   vec2 gi = floor(gp), gf = smoothstep(0.0, 1.0, fract(gp));
   #define GRIT(o) fract(sin(dot(gi + o, vec2(12.9898, 78.233))) * 43758.5453)
   float tooth = mix(mix(GRIT(vec2(0.0, 0.0)), GRIT(vec2(1.0, 0.0)), gf.x), mix(GRIT(vec2(0.0, 1.0)), GRIT(vec2(1.0, 1.0)), gf.x), gf.y) - 0.5;
-  tooth *= clamp(1.4 - length(fwidth(gp)) * 1.6, 0.0, 1.0);
-  float on = clamp(lamps * 1.02, 0.0, 1.16) * (0.55 + 0.45 * pool);
-  paint *= 1.0 + tooth * 0.2;
+  tooth *= clamp(1.3 - length(fwidth(gp)) * 1.1, 0.0, 1.0) * smoothstep(-4.0, 30.0, pz);
+  float on = 0.13 + 1.08 * lamps + 0.08 * pool;
+  paint *= 1.0 + tooth * 0.12;
   vec3 shade = vec3(0.045, 0.062, 0.15);
   // (A squad on fire: the whole court goes to embers, breathing.)
   float ember = uFire * (0.75 + 0.25 * sin(uT * 5.0));
   vec3 lit = shade + mix(${warm ? "vec3(1.66, 1.06, 0.52)" : "vec3(1.56, 1.14, 0.7)"}, vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
-  outgoingLight = paint * mix(shade * 0.9 + lit * 0.22, lit, sun) * uCourt;
+  outgoingLight = paint * mix(shade * 0.8 + lit * 0.12, lit, sun) * uCourt;
   // What glows near it: the boss's board and banner on the fence, the shop windows on the far pavement.
   float atFence = exp(-abs(e - ${FEN_Z}.0) * 0.2) * smoothstep(34.0, 10.0, ax) * step(8.0, ax);
   outgoingLight += (paint + 0.03) * uBoss * atFence * (0.5 + uLoud * 0.5);
@@ -817,6 +834,17 @@ const groundBody = (lite: boolean, warm = false) => `
   sheen += vec3(0.5, 0.2, 0.5) * 0.35 * (1.0 - open) * smoothstep(40.0, 0.0, hit.y);
   outgoingLight += sheen * fr * (0.2 + 0.8 * wet) * (0.45 + 0.55 * sun);`
   }
+${lite ? "" : `  if (inPaint) {
+    float damp = max(smoothstep(24.0, 8.0, pz), smoothstep(13.0, 23.0, ax)) * (0.65 + 0.35 * sin(vFl.x * 0.9 + sin(vFl.z * 0.55) * 2.4) * sin(vFl.z * 0.8 + 1.0));
+    float zf = r.z < 0.0 ? -${FEN_Z}.0 : ${CT.len + FEN_Z}.0;
+    float to = (zf - vFl.z) / (abs(r.z) < 0.02 ? 0.02 : r.z);
+    vec2 at = vec2(vFl.x + r.x * to + sin(vFl.z * 3.1) * 0.5, r.y * to);
+    float boards = smoothstep(10.0, 5.5, abs(abs(at.x) - 20.0)) * smoothstep(4.0, 8.0, at.y) * smoothstep(17.0, 12.0, at.y);
+    float signs = smoothstep(11.0, 15.0, at.y) * smoothstep(30.0, 20.0, at.y) * smoothstep(5.0, 12.0, abs(at.x));
+    vec3 ink = mix(vec3(0.15, 0.95, 0.55), vec3(1.0, 0.25, 0.75), step(0.0, at.x));
+    ink = mix(ink, uNeon, step(24.0, abs(at.x)));
+    outgoingLight += (vec3(1.0, 0.14, 0.08) * boards * 0.3 + ink * signs * 0.22) * damp;
+  }`}
   if (uReflK > 0.0) {
     vec3 rf = mirror(1.0);
     outgoingLight = mix(outgoingLight, outgoingLight * 0.6 + min(rf, vec3(1.2)) * 0.85, uReflK * wet * (0.2 + fr * 0.7) * smoothstep(0.02, 0.3, max(rf.r, max(rf.g, rf.b))));
@@ -1618,7 +1646,7 @@ class Cage extends Spot {
       // On the fence behind the basket, a second row behind them, a few by the cars.
       for (let x = -33; x <= 33; x += 2.5) {
         if (rnd() < 0.12) continue;
-        add(x, 0, z(FEN_Z + 1.5), turn, rnd() < 0.62 ? 2 : 0, 1.45, 0.24);
+        add(x, 0, z(FEN_Z + 1.5), turn, rnd() < 0.62 ? 2 : 0, 1.15, 0.24);
         if (rnd() < 0.45) add(x + 1.2, 0, z(FEN_Z + 4.6), turn, 0, 0.42, 0.3, true);
       }
       for (const x of [-21, -12, 3, 11, 22])
@@ -1868,12 +1896,14 @@ export function make(ctx: PlaceCtx): Made {
     ctx.keep,
   );
   spot.onBig = (end) => hoops.whip(end);
+  // (The bright edge behind the men; park-scene.ts puts it out with the place.)
+  EDGE.uEdge.value.setRGB(0.6, 0.74, 1.0);
   return {
     spot,
     hoops,
     lights: {
       // (From his sixth win in a row the lamps are warmer, on the men too.)
-      key: { c: rowStep(ctx.row) >= 2 ? "#ffc482" : "#ffd9a4", i: 3.6, at: [15, 44, 19] },
+      key: { c: rowStep(ctx.row) >= 2 ? "#ffc482" : "#ffd9a4", i: 4.8, at: [24, 36, 15] },
       fixed: false,
       sky: { up: "#8f9cff", down: "#ffb27a", i: 1.1 },
       back: [
