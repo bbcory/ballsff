@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { beatAt, blend, farPose, idleArm, wayFor, WAYS, type Way, type WayName } from "./stances";
+
+const names = Object.keys(WAYS) as WayName[];
+describe("how people stand", () => {
+  it("in at least eight ways one can tell apart: by their hands, or by the leg they stand on", () => {
+    const apart = (a: Way, b: Way) => Math.max(...[0, 1].map((s) => Math.hypot(...a.arms[s]!.at.map((v, i) => v - b.arms[s]!.at[i]!)))) > 0.06 || a.on !== b.on;
+    const kept: Way[] = [];
+    for (const n of names) if (kept.every((k) => apart(k, WAYS[n]))) kept.push(WAYS[n]);
+    expect(kept.length).toBeGreaterThanOrEqual(8);
+  });
+  it("no hand further off than an arm is long, none inside the body", () => {
+    for (const n of names) {
+      const w: Way = WAYS[n];
+      w.arms.forEach((a, s) => {
+        for (const b of [a, blend(a, w.then?.arms?.[s], 1)]) {
+          expect(Math.hypot(b.at[0] - (s ? -0.13 : 0.13), b.at[1] - 0.81, b.at[2]), `${n} ${s}`).toBeLessThan(0.36);
+          if (b.at[1] > 0.6 && b.at[1] < 0.8) expect(Math.hypot(b.at[0] / 0.13, b.at[2] / 0.09), `${n} ${s}`).toBeGreaterThan(1);
+        }
+      });
+    }
+  });
+  it("what they do now and then comes and goes without a jump, and never at the same moment for two", () => {
+    for (const kind of ["sip", "scroll", "track", "tap", "nod", "tell", "laugh", "dance"] as const) {
+      let most = 0;
+      for (let t = 0; t < 60; t += 1 / 60) {
+        const [a, b] = [beatAt(kind, t, 5), beatAt(kind, t + 1 / 60, 5)];
+        expect(a).toBeGreaterThanOrEqual(-0.01), expect(a).toBeLessThanOrEqual(1.01);
+        most = Math.max(most, Math.abs(b - a));
+      }
+      expect(most, kind).toBeLessThan(0.14);
+    }
+    let both = 0;
+    for (let t = 0; t < 120; t += 0.1) if (beatAt("sip", t, 5) > 0.5 && beatAt("sip", t, 8) > 0.5) both++;
+    expect(both).toBeLessThan(150);
+  });
+  it("an old pose becomes the same way at every visit, and a small one stands like the full one", () => {
+    expect(wayFor("pocket", 3, 4)).toBe(wayFor("pocket", 3, 4));
+    expect(new Set(Array.from({ length: 30 }, (_, i) => wayFor("pocket", i * 1.7, i))).size).toBeGreaterThan(3);
+    expect(wayFor("walk", 0, 0)).toBeUndefined();
+    expect(farPose(WAYS.folded).right.hand[2]).toBeGreaterThan(0.5);
+    expect(farPose(WAYS.phone).phone).toBe(true);
+  });
+  it("only an arm with nothing to do talks along", () => {
+    expect(idleArm(WAYS.folded)).toBeNull();
+    expect(idleArm(WAYS.tells)).toBeNull();
+    expect(idleArm(WAYS.hip)).toBe(0);
+  });
+});

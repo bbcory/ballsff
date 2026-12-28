@@ -10,7 +10,7 @@ import { sunPass } from "./sun";
 
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
 await loadFull([1]);
-const names = Object.keys(WAYS) as WayName[], COLS = 9, [W, H, F] = [200, 330, 170], rows = Math.ceil(names.length / COLS);
+const names = (q.get("only")?.split(",") ?? Object.keys(WAYS)) as WayName[], COLS = 9, [W, H, F] = [200, 330, 170], rows = Math.ceil(names.length / COLS);
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: true });
 r.setSize(COLS * W, rows * (H + F));
 r.setScissorTest(true);
@@ -30,12 +30,15 @@ floor.receiveShadow = true;
 s.add(new THREE.HemisphereLight("#eaf6ff", "#c98f6e", 0.8), key, floor);
 const cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 80), light = { key: new THREE.Vector4(0.4, 0.7, 0.6, 0), keyC: c3(1.7, 1.4, 1.1), reach: 1, shade: c3(0.44, 0.48, 0.62), rim: c3(0.5, 0.35, 0.2), haze: c3(1, 1, 1), thick: 0, fade: [1, 2] as [number, number], mid: [0, 0, 1e6] as [number, number, number] };
 const who = [...MORE, ...FULL, ...NEAR].filter((p) => !p.pack && !p.walks && !p.serves && !p.apron && p.holds === null);
+const cost: string[] = [];
 names.forEach((n, i) => {
   const [col, row] = [i % COLS, Math.floor(i / COLS)], p = { ...who[i % who.length]!, reach: undefined, tilt: undefined, bow: undefined } as (typeof who)[number];
   const m = alive({ ...p, ...(q.get("old") ? {} : { way: n }) }, false, 1);
   m.ath.root.rotation.y = num("turn", 0.45);
   s.add(m.ath.root);
-  for (let k = 0; k < num("t", 1) * 30; k++) m.step(1 / 30, 0);
+  const a = performance.now(), many = Math.round(num("t", 1) * 30);
+  for (let k = 0; k < many; k++) m.ath.root.updateMatrixWorld(true), m.step(1 / 30, 0);
+  cost.push(`${n} ${((performance.now() - a) / many).toFixed(3)}`);
   const shot = (y0: number, h: number, look: number, far: number) => {
     const y = rows * (H + F) - row * (H + F) - y0 - h;
     r.setViewport(col * W, y, W, h), r.setScissor(col * W, y, W, h);
@@ -55,4 +58,5 @@ names.forEach((n, i) => {
   tag.textContent = n, (tag.style.left = `${col * W + 6}px`), (tag.style.top = `${row * (H + F) + 4}px`);
   document.body.append(tag);
 });
+console.log("ms a picture: " + cost.join(", "));
 document.title = "done";
