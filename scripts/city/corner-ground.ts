@@ -662,7 +662,8 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           // Where water lies (none seen from further than forty feet: far off it reads as a pale spot): a soaked dark edge round it.
           for (int i = 0; i < ${PUDDLES.length}; i++) {
             float dd = length((vW.xz - pud[i].xy) / pud[i].zw) + (vn(vW.xz * 0.9) - 0.5) * 0.4 + (vn(vW.xz * 3.1) - 0.5) * 0.07;
-            float nigh = 1.0 - smoothstep(28.0, 40.0, d);
+            // (Only after dark: by day a puddle seen from above is a gray hole in the road or a white spot on it, and it's sunny.)
+            float nigh = (1.0 - smoothstep(28.0, 40.0, d)) * smoothstep(0.35, 0.9, n);
             water = max(water, (1.0 - smoothstep(0.86, 1.02, dd)) * flat0 * nigh);
             soak = max(soak, smoothstep(0.82, 0.96, dd) * (1.0 - smoothstep(1.04, 1.14, dd)) * flat0 * nigh);
           }
