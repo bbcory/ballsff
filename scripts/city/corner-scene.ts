@@ -1222,7 +1222,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     { x0: 12, x1: 28, z0: -190, z1: -92 },
     { x0: 28, x1: 64, z0: -104, z1: -92 },
   ];
-  const groundLight = { n: u.n, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR };
+  const groundLight = { n: u.n, t: u.t, sunC: DAY.groundC, dayAmb: DAY.shade.clone().add(DAY.top), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze, hazeNight: NIGHT.haze, ...FAR };
   group.add(
     await ground(
       {
