@@ -19,6 +19,7 @@ import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { LID } from "./life";
 import { louStand } from "./lou-stand";
+import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
 import { tramLife } from "./tram-life";
 
@@ -583,6 +584,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   box(-64, -23.6, 31.6, 33, -100.9, -99.6, STONE);
   block({ x0: -64, x1: -24, y0: 0, y1: 32, z0: -190, z1: -100 }, false);
   awning([-24, 12.4, -100], [-24, 12.4, -135], [6, 0, 0], 2.1, L.awnTeal);
+  creamFront({ group, night, slab, ledge, cloth: (a, b, c, d, tint) => C.quad(a, b, c, d, K.cloth, { tint, cell: 9, sway: [0.35, 0.08], k: 1.2 }) });
+  awning([-24, 11.9, -137], [-24, 11.9, -154], [2.6, 0, 0], 1.0, L.awnCoral);
 
   await rest();
   // ── the right side ──────────────────────────────────────────────────────
