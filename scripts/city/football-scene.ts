@@ -24,7 +24,10 @@ import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
 import { HOME } from "./catch-plays";
 import { streetCatch, type Catch } from "./street-catch";
+import { fieldEnd } from "./field-far";
 import { fieldThings } from "./street-things";
+import { doorPictures, doors, FIELD_DOORS } from "./street-doors";
+import { fieldFine, shelves } from "./hoops-fine";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
 import { FIGURES, type FigurePose } from "./people";
 import { c3, mid, streetKit, sub } from "./street-kit";
@@ -82,9 +85,10 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const { box, slab, tube, bar, ball, block } = S;
   const sheet = had?.sheet ?? new Atlas(2048, 2048);
   const L = had?.L ?? walls(sheet);
-  const signs = new Atlas(2048, 1536);
+  const signs = new Atlas(2048, 1792);
   await rest();
   const W = fieldSigns(signs);
+  const D = doorPictures(signs);
   await rest();
   const G = new Faces(H);
 
@@ -133,12 +137,18 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       S.F.wall([a[0], 0.5, a[2]], [b[0], 0.5, b[2]], 12, plain, { cell: 6 });
       flats(a, b, 12.5, floors, 10.5, 3, bays, 0.4);
     }
+    fieldFine(S.U, z0, z1, look, side);
     roofline(-24.4, top, z0, z1, trim);
     box(-24.2, -23.5, 12.1, 12.7, z1, z0, col(trim));
     block({ x0: -60, x1: -24, y0: 0, y1: top, z0: z1, z1: z0 });
+    // (A shop instead, where there is one: street-doors.ts.)
+    if (FIELD_DOORS.some((d) => d.z < z0 && d.z > z1)) return;
     // A door with two steps, a lamp over it.
     const dz = (z0 + z1) / 2;
-    S.F.wall([-23.9, 1.5, dz + 2.1], [-23.9, 1.5, dz - 2.1], 8.6, L.door, { cell: 3, glow: c3(1.6, 1.2, 0.7) });
+    // (Only Number 14's arched door out of that picture: the whole of it has DRIP SHOP beside the door.)
+    const [u0, v0, u1, v1] = L.door;
+    const arch: typeof L.door = [u0 + ((u1 - u0) * 28) / 480, v0, u0 + ((u1 - u0) * 144) / 480, v0 + (v1 - v0) * 0.8];
+    S.F.wall([-23.9, 1.5, dz + 2.3], [-23.9, 1.5, dz - 2.3], 8.3, arch, { cell: 3, glow: c3(1.6, 1.2, 0.7) });
     slab(-24, -21.6, 0.5, 1.5, dz - 2.6, dz + 2.6, col("#d6cbb6"));
     slab(-24, -20.8, 0.5, 1.0, dz - 3, dz + 3, col("#d6cbb6"));
     ball(-23.2, 11, dz, 0.3, c3(0.9, 0.86, 0.74), { glow: c3(6, 4, 1.8) }, 0);
@@ -152,6 +162,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   house(-132, -164, 2, "cream");
   house(-164, -214, 1, "brick");
   house(-214, -262, 2, "coral");
+  doors({ G, F: S.F, L, box, slab, tube, bar, ball, halos: S.halos }, D, FIELD_DOORS, night);
+  for (const d of FIELD_DOORS) shelves(S.U, d);
   // Behind the cars: a low wall, trees over it, the backs of far houses.
   S.F.wall([CARS_AT.x0 - 2, 0, CARS_AT.z0], [CARS_AT.x0 - 2, 0, CARS_AT.z1], 7, L.brickPlain, { cell: 5 });
   block({ x0: CARS_AT.x0 - 4, x1: CARS_AT.x0 - 2, y0: 0, y1: 7, z0: CARS_AT.z0, z1: CARS_AT.z1 });
@@ -258,7 +270,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     S.fence([-80, 0.5, -98], [-60, 0.5, -98], 7);
     S.fence([-80, 0.5, -30], [-60, 0.5, -30], 7);
     S.fence([243.5, 0.5, -214], [262.5, 0.5, -214], 7);
-    for (const [a, b] of [[-22.5, -12], [12, 24.5]] as const) S.fence([a, 0.5, 43.6], [b, 0.5, 43.6], 6);
+    for (const [a, b] of [[-23.9, -12], [12, 24.5]] as const) S.fence([a, 0.5, 43.6], [b, 0.5, 43.6], 6);
     S.fence([24.6, 0.5, -58], [142, 0.5, -58], 11);
     S.halos.push({ at: [x - 1.5, 12.6, (g0 + g1) / 2], size: 9, kind: 0, c: c3(0.16, 0.11, 0.05) });
     // Six tall lamps.
@@ -321,11 +333,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     box(-14.5, 14.5, 11, 11.8, z - 4, z + 3, col("#20242c"));
     G.wall([-14, 11.8, z + 2], [14, 11.8, z + 2], 8.8, W.score, { cell: 5, glow: c3(4.4, 2.6, 0.8) });
     slab(-9, 9, 1.9, 2.2, z - 1, z + 1, col("#b88a58"));
-    // Houses across the end, left and right of the way on.
-    for (let i = 0; i < 6; i++) {
-      const x0 = -184 + i * 34;
-      S.F.wall([x0, 0, z - 40], [x0 + 34, 0, z - 40], 30 + ((i * 7) % 4) * 6, L.farBlock[i % L.farBlock.length]!, { cell: 14, glow: c3(2.4, 1.8, 1.1) });
-    }
+    // (Houses, the stadium, the hills: field-far.ts.)
+    fieldEnd({ T: S.T, halos: S.halos, beams: S.beams, sun: H.sun }, RAMP.garage, RAMP.coil);
     // The garage: three open levels, the ramp round its corner, a rail and heads against the sky on top.
     const { x0, x1, z0: g0, z1: g1 } = RAMP.garage, stone = col("#c9b99c");
     for (let k = 0; k <= 3; k++) {
@@ -347,22 +356,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       ball(x, y + 6, g1 - 4, 0.8, col(["#8d5a3c", "#ddae8d", "#6f442d"][i % 3]!), {}, 1);
     }
     for (const x of [80, 120, 160]) S.halos.push({ at: [x, 46, g1 - 20], size: 12, kind: 0, c: c3(0.34, 0.4, 0.52) });
-    // The stadium: a bowl, its lamps on stalks, a band of light round it.
-    const [sx, sz, r] = [-150, -620, 130];
-    S.T.add(new THREE.CylinderGeometry(r, r * 0.78, 66, 40, 1, true), col("#d6cbb6"), at(sx, 33, sz));
-    S.T.add(new THREE.CylinderGeometry(r * 1.01, r * 1.0, 9, 40, 1, true), col("#1f8f95"), at(sx, 60, sz), { glow: c3(1.2, 1.5, 1.5) });
-    for (let i = 0; i < 20; i++) {
-      const a = (i / 20) * TAU;
-      S.T.add(new THREE.BoxGeometry(3, 58, 5), col("#b9ab92"), new THREE.Matrix4().compose(new THREE.Vector3(sx + Math.sin(a) * r * 0.93, 28, sz + Math.cos(a) * r * 0.93), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)), new THREE.Vector3(1, 1, 1)));
-    }
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * TAU + 0.4, [x, zz] = [sx + Math.sin(a) * r, sz + Math.cos(a) * r];
-      bar([x, 50, zz], [x, 128, zz], 1.6, col("#8a93a0"));
-      S.T.add(new THREE.BoxGeometry(26, 14, 3), c3(0.9, 0.93, 0.97), at(x, 132, zz), { glow: c3(6, 6.6, 7.4) });
-      S.halos.push({ at: [x, 132, zz + 3], size: 36, kind: 0, c: c3(0.3, 0.35, 0.46) });
-    }
-    // Hills behind everything.
-    for (let i = 0; i < 6; i++) S.T.add(new THREE.SphereGeometry(1, 14, 7).scale(260 + rnd() * 140, 70 + rnd() * 70, 60), col("#7f9a86"), at(-1200 + i * 250, -8, -1250 - rnd() * 120));
+    // (As many throws of the dice as the old hills took: whatever comes after stays where it was.)
+    for (let i = 0; i < 18; i++) rnd();
   }
 
   await rest();

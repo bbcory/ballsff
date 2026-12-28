@@ -1062,14 +1062,21 @@ export async function corner(o: CornerOf): Promise<Corner> {
     slab(-24, 22, y + 30, y + 34.5, z + 11, z + 11.4, col("#9fd3e6"), { glow: c3(5, 5.4, 5.6) });
   });
   const buoyT = own(() => T.add(new THREE.IcosahedronGeometry(1.5, 1), col("#ff5a48"), at(BUOY[0], seaY(BUOY[2]) + 9.2, BUOY[2]), { glow: c3(14, 1.6, 1.1), dayGlow: c3(1.3, 0.5, 0.45) }));
-  behind({ night: true, T, halos });
-  laneEnds({ night: true, T, halos });
+  behind({ night: true, T, halos, sun: H.sun });
+  laneEnds({ night: true, T, halos, sun: H.sun });
   const shore = farShore({ night: true, T, F, X, halos, beams, rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar }, o.far ?? "ab");
   await rest();
   // Downtown: the tower, and lower blocks round it and behind the cream one.
+  const quay = (x0: number, x1: number, z: number) => {
+    const y = seaY(z + 9);
+    slab(x0, x1, y - 6, y + 4.6 + -z * 0.004, z - 30, z + 9, col("#b3a58e"));
+    slab(x0 - 0.4, x1 + 0.4, y - 6, y + 1.3 + -z * 0.0014, z - 30, z + 9.6, col("#1d3b42"));
+  };
   const far = (x0: number, x1: number, z: number, h: number, k: number, deep = 40) => {
     F.wall([x0, 0, z], [x1, 0, z], h, sub(L.farBlock[k % 2]!, 0, 1, 0, 1), { cell: 40, glow: c3(2.4, 2.0, 1.4) });
     F.wall([x1, 0, z], [x1, 0, z - deep], h, L.farBlock[(k + 1) % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4) });
+    // (Built up out of the water on a quay, a dark wet line along its foot.)
+    if (z < -214) quay(x0 - 7, x1 + 9, z);
   };
   far(-150, -96, -150, 52, 0);
   far(-128, -74, -236, 64, 1);
@@ -1077,6 +1084,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   far(-260, -150, -640, 120, 1, 80);
   far(-420, -300, -720, 150, 0, 80);
   far(-190, -120, -820, 170, 1, 80);
+  quay(-104, -36, -900);
   F.wall([-95, 0, -900], [-45, 0, -900], 262, L.tower, { cell: 60, glow: c3(2.0, 1.25, 0.6) });
   F.wall([-45, 0, -900], [-45, 0, -950], 262, L.tower, { cell: 60, glow: c3(2.0, 1.25, 0.6), tint: c3(1.15, 1.05, 0.95) });
   box(-88, -52, 262, 276, -944, -906, col("#9fb8c8"));

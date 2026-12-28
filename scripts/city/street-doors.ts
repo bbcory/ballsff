@@ -1,0 +1,274 @@
+/**
+ * City · doors with something behind them on Hoops Street and Gym Street, by FRESH CUTS' measure: a surround that stands out of the wall, a
+ * step, a sign that says what goes on inside, a board sticking out over the pavement, a lamp, a warm window after dark and something left
+ * outside. The pictures go into the streets' own sheet (no new draws); the shapes join the street's own. Feet; names are the town's own.
+ */
+import type * as THREE from "three";
+import { col } from "@/components/park/courts/kit";
+import type { Atlas, Faces, UV, V3 } from "./corner-kit";
+import { HAND, rr, SIGN, text, type walls, worn } from "./corner-paint";
+import { c3, sub } from "./street-kit";
+
+/** What a door is built with: any street's own kit. `G` draws from the sheet the pictures are in. */
+export interface Kit {
+  G: Faces;
+  F: Faces;
+  L: ReturnType<typeof walls>;
+  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color): void;
+  slab(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color): void;
+  tube(x: number, z: number, y0: number, y1: number, r0: number, r1: number, c: THREE.Color): void;
+  bar(a: V3, b: V3, r: number, c: THREE.Color): void;
+  ball(x: number, y: number, z: number, r: number, c: THREE.Color, more?: { glow?: THREE.Color; dayGlow?: THREE.Color }, fine?: number): void;
+  halos: { at: V3; size: number; kind: number; c: THREE.Color }[];
+}
+interface Shop {
+  name: string;
+  says: string;
+  wall: string;
+  wood: string;
+  ink: string;
+  /** What is seen in the window. */
+  in: "shoes" | "jars" | "nets" | "film" | "wash" | "cups" | "bikes" | "radio";
+}
+const SHOPS = {
+  soles: { name: "SOLE DOCTOR", says: "torn? bring it in", wall: "#c9785c", wood: "#1f6f74", ink: "#f6efe2", in: "shoes" },
+  joy: { name: "MAMA JOY'S", says: "ice · fruit · cold water", wall: "#e9b44a", wood: "#8a3b2f", ink: "#fff6e2", in: "jars" },
+  nets: { name: "NETS & RIMS", says: "mended while you play", wall: "#8fb7ae", wood: "#27324f", ink: "#f6efe2", in: "nets" },
+  film: { name: "THE FILM ROOM", says: "tuesdays at eight", wall: "#a5533c", wood: "#2b2f36", ink: "#ffd9a0", in: "film" },
+  wash: { name: "NIGHT WASH", says: "uniforms by morning", wall: "#d8d2c4", wood: "#2f7f6a", ink: "#f6efe2", in: "wash" },
+  cafe: { name: "SIXTH MAN", says: "coffee for who waits", wall: "#f1e2c2", wood: "#b23a48", ink: "#fff6e2", in: "cups" },
+  wheels: { name: "SPOKES", says: "bikes lent, bring it back", wall: "#e58a6e", wood: "#3b5a7a", ink: "#f6efe2", in: "bikes" },
+  radio: { name: "RADIO 88", says: "the whole street's scores", wall: "#8a6a86", wood: "#3b2a22", ink: "#ffe7b0", in: "radio" },
+  cleats: { name: "CLEAT WORKS", says: "mud is extra", wall: "#8fae7a", wood: "#2d4a34", ink: "#f6efe2", in: "shoes" },
+} satisfies Record<string, Shop>;
+export type ShopKey = keyof typeof SHOPS;
+const KEYS = Object.keys(SHOPS) as ShopKey[];
+
+// ── the pictures ────────────────────────────────────────────────────────────────────────────────────────────────────
+type C2 = CanvasRenderingContext2D;
+const [PW, PH] = [200, 220];
+function wares(c: C2, what: Shop["in"], x: number, y: number, w: number, h: number) {
+  const tones = ["#e8735a", "#1f8f95", "#f4f4f0", "#f0b84a", "#27324f"];
+  const dot = (px: number, py: number, r: number, ink: string) => ((c.fillStyle = ink), c.beginPath(), c.arc(px, py, r, 0, 7), c.fill());
+  const bar = (px: number, py: number, bw: number, bh: number, ink: string) => ((c.fillStyle = ink), c.fillRect(px, py, bw, bh));
+  if (what === "shoes")
+    for (let r = 0; r < 3; r++) {
+      bar(x, y + 24 + r * 30, w, 3, "#5a3a2a");
+      for (let i = 0; i < 3; i++) (bar(x + 6 + i * 26, y + 16 + r * 30, 18, 8, tones[(i + r) % 5]!), bar(x + 6 + i * 26, y + 10 + r * 30, 9, 8, tones[(i + r) % 5]!));
+    }
+  else if (what === "jars")
+    for (let r = 0; r < 2; r++) {
+      bar(x, y + 40 + r * 40, w, 4, "#5a3a2a");
+      for (let i = 0; i < 4; i++) (bar(x + 6 + i * 20, y + 18 + r * 40, 14, 22, "rgba(255,255,255,0.45)"), bar(x + 8 + i * 20, y + 26 + r * 40, 10, 13, tones[(i + r * 2) % 4]!));
+    }
+  else if (what === "nets")
+    for (let i = 0; i < 3; i++) {
+      const cx = x + 16 + i * 28;
+      bar(cx - 11, y + 24, 22, 3, "#e8532a");
+      c.strokeStyle = "#f4f4f0";
+      c.lineWidth = 1;
+      for (let k = -2; k <= 2; k++) (c.beginPath(), c.moveTo(cx + k * 5, y + 27), c.lineTo(cx + k * 2.5, y + 58), c.stroke());
+      for (let k = 1; k < 4; k++) (c.beginPath(), c.moveTo(cx - 11 + k * 1.6, y + 27 + k * 8), c.lineTo(cx + 11 - k * 1.6, y + 27 + k * 8), c.stroke());
+    }
+  else if (what === "film") {
+    bar(x + 8, y + 8, w - 16, 46, "#dfeef8");
+    for (let i = 0; i < 5; i++) dot(x + 18 + i * 13, y + 24 + (i % 2) * 14, 3, i % 2 ? "#27324f" : "#e8735a");
+    for (let i = 0; i < 4; i++) (dot(x + 14 + i * 19, y + 78, 8, "#2a1c16"), bar(x + 4 + i * 19, y + 84, 20, 30, "#3a2a24"));
+  } else if (what === "wash") {
+    for (let i = 0; i < 2; i++) (bar(x + 4 + i * 42, y + 56, 38, 52, "#f4f4f0"), dot(x + 23 + i * 42, y + 80, 14, "#8b98a0"), dot(x + 23 + i * 42, y + 80, 10, tones[i]!));
+    for (let i = 0; i < 4; i++) bar(x + 6 + i * 20, y + 14, 14, 26, tones[i]!);
+  } else if (what === "cups") {
+    bar(x, y + 66, w, 6, "#5a3a2a");
+    for (let i = 0; i < 4; i++) bar(x + 8 + i * 20, y + 54, 11, 12, "#f4f4f0");
+    bar(x + 8, y + 16, w - 16, 26, "#2b2f36");
+    for (let i = 0; i < 3; i++) bar(x + 16, y + 21 + i * 6, w - 40 - i * 8, 2, "#f6efe2");
+  } else if (what === "bikes")
+    for (let i = 0; i < 2; i++) {
+      const [cx, cy] = [x + 24 + i * 38, y + 40 + i * 40];
+      c.strokeStyle = "#2b2f36";
+      c.lineWidth = 3;
+      for (const dx of [-14, 14]) (c.beginPath(), c.arc(cx + dx, cy, 11, 0, 7), c.stroke());
+      c.strokeStyle = tones[i]!;
+      (c.beginPath(), c.moveTo(cx - 14, cy), c.lineTo(cx - 2, cy - 14), c.lineTo(cx + 14, cy), c.lineTo(cx, cy), c.closePath(), c.stroke());
+    }
+  else {
+    bar(x + 10, y + 48, w - 20, 40, "#5a3a2a");
+    dot(x + 28, y + 68, 12, "#d8c39a");
+    dot(x + w - 28, y + 68, 7, "#2b2f36");
+    text(c, "ON AIR", x + w / 2, y + 24, SIGN(18), "#c8423a", "center", w - 8);
+  }
+}
+/** One front, 10 feet by 11: plaster, the signboard, a door with its glass on the left, the window on the right. */
+function front(c: C2, g: C2, s: Shop, seed: number) {
+  c.fillStyle = s.wall;
+  c.fillRect(0, 0, PW, PH);
+  // The signboard.
+  c.fillStyle = s.wood;
+  c.fillRect(4, 4, PW - 8, 44);
+  text(c, s.name, PW / 2, 22, SIGN(27), s.ink, "center", PW - 20);
+  text(c, s.says, PW / 2, 40, HAND(14), s.ink, "center", PW - 20);
+  g.fillStyle = "#3c3c3c";
+  g.fillRect(4, 4, PW - 8, 44);
+  text(g, s.name, PW / 2, 22, SIGN(27), "#fff", "center", PW - 20);
+  // The door.
+  c.fillStyle = s.wood;
+  c.fillRect(12, 60, 64, PH - 60);
+  c.fillStyle = "#f3c983";
+  rr(c, 20, 70, 48, 80, 6);
+  c.fill();
+  g.fillStyle = "#9a9a9a";
+  g.fillRect(20, 70, 48, 80);
+  c.fillStyle = s.wood;
+  c.fillRect(42, 70, 4, 80);
+  c.fillRect(20, 108, 48, 4);
+  c.fillStyle = "#e9b84a";
+  c.fillRect(62, 158, 6, 14);
+  c.fillRect(20, PH - 26, 48, 12);
+  c.fillStyle = "rgba(0,0,0,0.25)";
+  c.fillRect(20, 162, 36, 24);
+  // The window: a warm room, what is kept in it, the bars of the glass.
+  const [wx, wy, ww, wh] = [90, 66, 98, 118];
+  c.fillStyle = "#f6efe2";
+  c.fillRect(wx - 6, wy - 6, ww + 12, wh + 12);
+  const warm = c.createLinearGradient(0, wy, 0, wy + wh);
+  warm.addColorStop(0, "#f7d9a0");
+  warm.addColorStop(1, "#c98a55");
+  c.fillStyle = warm;
+  c.fillRect(wx, wy, ww, wh);
+  c.save();
+  c.beginPath();
+  c.rect(wx, wy, ww, wh);
+  c.clip();
+  wares(c, s.in, wx + 4, wy + 2, ww - 8, wh);
+  c.fillStyle = "rgba(255,255,255,0.22)";
+  c.beginPath();
+  c.moveTo(wx + 12, wy);
+  c.lineTo(wx + 34, wy);
+  c.lineTo(wx, wy + 74);
+  c.lineTo(wx, wy + 40);
+  c.fill();
+  c.restore();
+  g.fillStyle = "#c0c0c0";
+  g.fillRect(wx, wy, ww, wh);
+  c.fillStyle = "#f6efe2";
+  c.fillRect(wx + ww / 2 - 2, wy, 4, wh);
+  c.fillRect(wx, wy + 30, ww, 3);
+  // Under the window.
+  c.fillStyle = s.wood;
+  c.fillRect(wx - 6, wy + wh + 6, ww + 12, PH - wy - wh - 6);
+  c.strokeStyle = "rgba(255,255,255,0.3)";
+  c.lineWidth = 2;
+  c.strokeRect(wx + 2, wy + wh + 12, ww - 4, PH - wy - wh - 20);
+  worn(c, PW, PH, seed, 0.7);
+}
+export function doorPictures(a: Atlas) {
+  return Object.fromEntries(KEYS.map((key, i) => [key, a.slot(PW, PH, (c, g) => front(c, g, SHOPS[key], 200 + i))])) as Record<ShopKey, UV>;
+}
+
+// ── in the street ───────────────────────────────────────────────────────────────────────────────────────────────────
+/** A front on a wall that runs along the street at `x`, its middle at `z`; `out` 1: the wall is on the left, it looks toward +x. */
+export interface Door {
+  shop: ShopKey;
+  x: number;
+  z: number;
+  out: 1 | -1;
+  /** Cloth over it. */
+  cloth?: "coral" | "teal";
+  /** What stands by it. */
+  by: "plants" | "bench" | "board" | "crate";
+}
+export function doors(k: Kit, pics: Record<ShopKey, UV>, list: Door[], night: boolean) {
+  const { G, F, L, box, slab, tube, ball, bar, halos } = k;
+  for (const d of list) {
+    const s = SHOPS[d.shop];
+    const at = (deep: number) => d.x + d.out * deep;
+    const P = (along: number, y: number, deep: number): V3 => [at(deep), y, d.z - d.out * along];
+    const wide = 10;
+    // The painted front, a hair off the wall; after dark its windows are the warmest thing on the pavement.
+    G.wall(P(-wide / 2, 0.5, 0.15), P(wide / 2, 0.5, 0.15), 11, pics[d.shop], { cell: 3, glow: c3(2.6, 2.0, 1.25) });
+    // Its surround: two piers and a head that really stand out, a sill, a step.
+    const trim = col("#efe6d6");
+    const rail = (a0: number, a1: number, y0: number, y1: number, o: number, c = trim) => {
+      const [p, q] = [P(a0, 0, 0), P(a1, 0, o)];
+      slab(Math.min(p[0], q[0]), Math.max(p[0], q[0]), y0, y1, Math.min(p[2], q[2]), Math.max(p[2], q[2]), c);
+    };
+    rail(-wide / 2 - 0.6, -wide / 2, 0.5, 11.6, 0.8);
+    rail(wide / 2, wide / 2 + 0.6, 0.5, 11.6, 0.8);
+    rail(-wide / 2 - 0.9, wide / 2 + 0.9, 11.5, 12.3, 1.1);
+    rail(-0.9, wide / 2 - 0.3, 2.0, 2.45, 0.75, col(s.wood));
+    rail(-wide / 2 + 0.3, -1.1, 0.5, 0.85, 1.6, col("#d9cdb8"));
+    // The board that sticks out, so it is read along the street.
+    const zb = d.z + wide / 2 + 1;
+    bar([at(0), 11, zb], [at(2.6), 11, zb], 0.07, col("#2b2f36"));
+    box(Math.min(at(0.7), at(2.7)), Math.max(at(0.7), at(2.7)), 8.6, 10.8, zb - 0.14, zb + 0.14, col(s.wood));
+    for (const face of [1, -1] as const) {
+      const [a, b] = face * d.out > 0 ? [at(2.6), at(0.8)] : [at(0.8), at(2.6)];
+      const [x0, x1] = face > 0 ? [Math.min(a, b), Math.max(a, b)] : [Math.max(a, b), Math.min(a, b)];
+      G.wall([x0, 8.75, zb + face * 0.16], [x1, 8.75, zb + face * 0.16], 1.9, sub(pics[d.shop], 0, 1, 0.77, 1), { cell: 9, glow: c3(2.2, 1.9, 1.4) });
+    }
+    // A lamp over the door.
+    const [lx, lz] = [at(1), d.z + d.out * 2.6];
+    ball(lx, 12.9, lz, 0.38, col("#f4e9cc"), { glow: c3(8, 5.4, 2.6), dayGlow: c3(0.9, 0.88, 0.8) }, 0);
+    bar([at(0), 13.4, lz], [lx, 13, lz], 0.06, col("#2b2f36"));
+    if (night) {
+      halos.push({ at: [at(1.3), 12.8, lz], size: 5, kind: 0, c: c3(0.9, 0.58, 0.24) });
+      // (What the window lays on the pavement.)
+      halos.push({ at: [at(1.8), 1.4, d.z - d.out * 2.4], size: 8, kind: 0, c: c3(0.42, 0.27, 0.11) });
+    }
+    if (d.cloth) {
+      const uv = d.cloth === "coral" ? L.awnCoral : L.awnTeal;
+      const [a0, a1] = [-wide / 2 - 0.4, wide / 2 + 0.4];
+      F.quad(P(a0, 10.4, 3.6), P(a1, 10.4, 3.6), P(a1, 12.2, 0), P(a0, 12.2, 0), uv, { cell: 5, k: 1.15 });
+      F.wall(P(a0, 9.6, 3.6), P(a1, 9.6, 3.6), 0.8, sub(uv, 0, 1, 0.55, 1), { cell: 5, sway: [0.03, 0.03] });
+    }
+    // What stands by it.
+    const by = (along: number, deep: number) => [at(deep), d.z - d.out * along] as const;
+    if (d.by === "plants")
+      for (const [along, r] of [[-5.9, 1], [5.9, 0.75]] as const) {
+        const [x, z] = by(along, 1.2);
+        tube(x, z, 0.5, 0.5 + 1.4 * r, 0.45 * r, 0.62 * r, col("#b5633f"));
+        for (let i = 0; i < 5; i++) ball(x + ((i % 3) - 1) * 0.35 * r, 0.5 + (1.8 + (i % 2) * 0.55) * r, z + ((i % 2) - 0.5) * 0.7 * r, 0.55 * r, col(i % 2 ? "#3f8a4a" : "#5aa25a"), {}, 0);
+      }
+    else if (d.by === "bench") {
+      const [x, z] = by(2.8, 1.3);
+      slab(x - 0.6, x + 0.6, 1.9, 2.2, z - 2, z + 2, col("#b5794a"));
+      for (const dz of [-1.7, 1.7]) slab(x - 0.5, x + 0.5, 0.5, 1.9, z + dz - 0.12, z + dz + 0.12, col("#2b2f36"));
+    } else if (d.by === "board") {
+      const [x, z] = by(-6.4, 1.4);
+      bar([x - 0.5, 0.5, z], [x, 3.6, z], 0.08, col("#b5794a"));
+      bar([x + 0.5, 0.5, z], [x, 3.6, z], 0.08, col("#b5794a"));
+      F.wall([x + d.out * 0.45, 1.2, z + d.out * 0.9], [x + d.out * 0.45, 1.2, z - d.out * 0.9], 2.2, sub(L.planks, 0, 1, 0, 1), { cell: 9, tint: c3(0.22, 0.26, 0.28) });
+    } else {
+      const [x, z] = by(5.9, 1.2);
+      for (const [dy, dz, tone] of [[0, 0, "#e8735a"], [1, 0.25, "#1f8f95"], [0, 1.4, "#f0b84a"]] as const) box(x - 0.6, x + 0.6, 0.5 + dy, 1.45 + dy, z + dz - 0.6, z + dz + 0.6, col(tone));
+    }
+    // A downpipe at one side: the wall is never one bare sheet.
+    tube(at(0.35), d.z - wide / 2 - 1.5, 0.5, 13.4, 0.16, 0.16, col("#7d8890"));
+  }
+}
+
+export const HOOPS_DOORS: Door[] = [
+  { shop: "joy", x: -24, z: 31, out: 1, cloth: "teal", by: "crate" },
+  { shop: "soles", x: -24, z: 18.6, out: 1, by: "bench" },
+  { shop: "wheels", x: 30, z: 0.5, out: -1, by: "board" },
+  { shop: "cafe", x: 30, z: 14.5, out: -1, cloth: "coral", by: "bench" },
+  { shop: "radio", x: 30, z: 30, out: -1, by: "plants" },
+];
+export const GYM_DOORS: Door[] = [
+  { shop: "nets", x: -24, z: 24, out: 1, by: "crate" },
+  { shop: "film", x: -24, z: -12.8, out: 1, cloth: "teal", by: "board" },
+  { shop: "cafe", x: -24, z: -97, out: 1, by: "bench" },
+  { shop: "wash", x: -24, z: -118, out: 1, cloth: "teal", by: "plants" },
+  { shop: "soles", x: 26, z: 14, out: -1, cloth: "coral", by: "plants" },
+  { shop: "joy", x: 26, z: 30, out: -1, by: "crate" },
+  { shop: "radio", x: 28, z: -121, out: -1, by: "bench" },
+];
+/** Field Street: these stand where a house had a bare door (football-scene.ts leaves that one out). */
+export const FIELD_DOORS: Door[] = [
+  // (Not in the middle of its house: the fence across the pavement's end stands there.)
+  { shop: "cafe", x: -24, z: 34, out: 1, cloth: "coral", by: "bench" },
+  { shop: "cleats", x: -24, z: 10, out: 1, by: "board" },
+  { shop: "wash", x: -24, z: -148, out: 1, cloth: "teal", by: "plants" },
+  { shop: "radio", x: -24, z: -189, out: 1, by: "crate" },
+  { shop: "joy", x: -24, z: -238, out: 1, cloth: "teal", by: "crate" },
+];

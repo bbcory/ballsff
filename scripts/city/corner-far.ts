@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { at, col, type cones, type dots } from "@/components/park/courts/kit";
 import type { Faces, Twin, UV, V3 } from "./corner-kit";
 import { seaY } from "./corner-ground";
+import { floodHead } from "./far-town";
 
 export type FarLook = "a" | "b" | "c" | "ab";
 export interface FarKit {
@@ -103,8 +104,8 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
       const [mx, mz] = [ax + dx, az + dz];
       tube(mx, mz, ay + 10, ay + 236, 4.2, 2.4, col("#c9cdd2"), {}, 8);
       const toward = dx > 0 ? -1 : 1;
-      box(mx - 34, mx + 34, ay + 224, ay + 266, mz - 3, mz + 3, col("#27324f"));
-      box(mx - 27, mx + 27, ay + 231, ay + 259, mz + 3, mz + 5, col("#f4f1e6"), { glow: c3(1.05, 1.08, 1.1), dayGlow: c3(1.05, 1.03, 0.98) });
+      // (A housing with its lamps, not a white plate.)
+      floodHead(T, mx, ay + 246, mz + 3, 66, 40, 5, 3, 0, 0.2);
       if (night) {
         halos.push({ at: [mx, ay + 245, mz + 8], size: 40, kind: 0, c: c3(0.14, 0.145, 0.16) });
         k.beams.push({ from: [mx, ay + 240, mz], to: [ax + toward * -40, ay + 100, az], r0: 16, r1: 150, c: c3(0.05, 0.055, 0.07) });
@@ -164,6 +165,7 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
   // ── c: more of downtown, in three depths ─────────────────────────────────
   if (look === "c" || look === "ab") {
     const rows: [number, number, number, number, number][] = look === "ab" ? [[-1250, -430, -40, 7, 400], [-1800, -600, -20, 8, 560]] : [[-1150, -620, 380, 12, 300], [-1600, -900, 560, 14, 400], [-2200, -1200, 700, 14, 480]];
+    for (const [z, x0, x1] of rows) box(x0 - 16, x1 + 20, seaY(z) - 6, seaY(z) + 11, z - 20, z + 12, col("#a89c88")), box(x0 - 17, x1 + 21, seaY(z) - 6, seaY(z) + 3.6, z - 20, z + 13, col("#1d3b42"));
     for (const [z, x0, x1, n, most] of rows)
       for (let i = 0; i < n; i++) {
         const w = ((x1 - x0) / n) * (0.55 + rnd() * 0.4);

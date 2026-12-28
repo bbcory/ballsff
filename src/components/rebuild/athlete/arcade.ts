@@ -603,7 +603,8 @@ function sweep(
 }
 const curlSize = (h: HairDef, level: Level) =>
   (isAfro(h) ? 0.0098 + h.len * 0.05 : h.strip ? 0.0105 : 0.0098 + h.len * 0.13) *
-  [1, 1.32, 1.75][level]!;
+  // (Looked at up close, level 0: smaller ones, more of them.)
+  [0.76, 1.32, 1.75][level]!;
 /** Round curls packed over his head: a few big ones or a lot of small ones. */
 function curls(
   g: Pile,
@@ -618,10 +619,11 @@ function curls(
   const r0 = curlSize(h, level);
   const R = 0.095 + L;
   // As many as it takes to cover the hair with a little overlap.
-  const n = Math.round((1.72 * 2 * R * R) / (r0 * r0 * 0.98));
+  // (Up close they sit closer, so no scalp shows between.)
+  const n = Math.round((1.72 * 2 * R * R) / (r0 * r0 * (level ? 0.98 : 0.74)));
   // (Across the floor a curl is a dozen faces: it is the bumpy outline that says curly.)
   const [U, V] = [
-    [7, 3],
+    [9, 4],
     [5, 2],
     [4, 2],
   ][level] as [number, number];
@@ -672,7 +674,8 @@ function curls(
       (band && Math.abs(p[1] - band.y(az)) < band.half + 0.005)
     )
       continue;
-    const r = r0 * (0.92 + 0.2 * rnd(i, 2)) * Math.min(1, 0.45 + 0.6 * full);
+    // (Up close the hairline thins away instead of ending in a row of full ones.)
+    const r = r0 * (0.92 + 0.2 * rnd(i, 2)) * Math.min(1, level ? 0.45 + 0.6 * full : 0.2 + 0.8 * full);
     const c = sk.spot(az, el, Math.max(0.0005, here * (1 + 0.05 * rnd(i, 4)) - r * 0.6));
     const nr: V3 = [Math.sin(az) * Math.sin(el), Math.cos(el), Math.cos(az) * Math.sin(el)];
     // Its own sideways directions.
@@ -1252,6 +1255,8 @@ if ( kind == 0 ) {
     float tw = vK.y * 3.19; float ro = tw < 0.1 ? 0.66 + 0.20 * sin( vMapUv.x * 25.0 + vK.z * 9.0 ) : tw < 0.9 ? 0.35 + 0.5 * vn( vec2( vMapUv.x * 5.0, vMapUv.y * 0.9 + vK.z * 30.0 ) ) : tw > 1.5 ? abs( sin( vMapUv.y * 1.25 + ( vMapUv.x < 0.5 ? 1.0 : -1.0 ) * vMapUv.x * 6.283 ) ) : 0.5 + 0.5 * sin( vMapUv.y * 1.7 + vMapUv.x * 6.283 ); lit = mix( 0.50, 1.20, ro ) * ( 0.84 + 0.32 * vK.z );
   }
   col = base * lit; rough = 0.74; rimK = 1.5;
+  // Coiled hair is matte, with a soft light on top and none of the hard edge.
+  if ( kind == ${K.hair} && vR.w > 0.5 && coilK > 0.5 ) { rough = 0.93; rimK = 0.8; col *= 1.0 + 0.34 * smoothstep( 0.955, 1.04, vR.y ); }
 } else if ( kind == ${K.tie} ) { col = vec3( 0.022 ); }
 else if ( kind == ${KIND.kit} ) {
   bool front = vR.z > -0.004; vec2 uv = vec2( ( front ? vR.x : - vR.x ) / 0.30 + 0.5, ( vR.y - 0.575 ) / 0.30 );

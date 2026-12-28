@@ -36,7 +36,7 @@ export function bay(o: { n: { value: number }; t: { value: number }; sun: THREE.
         float row = log(d) * 26.0, px = fwidth(row);
         // Waves, not bands: long swell, wind waves on it that run slantwise, a fine ripple where it is near enough to be seen.
         float w1 = vn(vec2(a * 9.0 + row * 0.12 + t * 0.05, row * 0.8 + t * 0.2));
-        float w2 = vn(vec2(a * 34.0 - row * 0.3 - t * 0.16, row * 2.1 + t * 0.46));
+        float mid2 = 1.0 - smoothstep(0.2, 0.7, px * 2.1), w2 = mix(0.5, vn(vec2(a * 34.0 - row * 0.3 - t * 0.16, row * 2.1 + t * 0.46)), mid2);
         float w3 = vn(vec2(a * 90.0 + row * 0.5 + t * 0.3, row * 5.2 + t * 0.9));
         float fine = 1.0 - smoothstep(0.1, 0.45, px * 2.6);
         float swell = w1 * 0.42 + w2 * 0.38 + mix(0.5, w3, fine) * 0.2;
@@ -51,7 +51,10 @@ export function bay(o: { n: { value: number }; t: { value: number }; sun: THREE.
         float path = exp(-side * side / mix(0.5, 0.035, gold)), glow = exp(-side * side / 0.02) * gold;
         vec2 g = vec2(a * 130.0 + row * 0.7, row * 3.1);
         float many = 0.02 + 0.3 * path;
-        day += sunC * (glint(g, many) + glint(g * 1.7 + 31.0, many * 0.8) * fine) * (0.18 + 0.5 * path) * (0.35 + 0.65 * lean);
+        // (Toward the horizon a cell gets smaller than a dot of the screen and would flicker: fewer and larger ones take over there.)
+        float small = smoothstep(0.75, 0.3, px * 3.1);
+        vec2 g2 = vec2(a * 46.0 + row * 0.3, row * 0.9);
+        day += sunC * (glint(g, many) * small + glint(g2 + 71.0, many * 0.45) * (1.0 - small) * 0.7 + glint(g * 1.7 + 31.0, many * 0.8) * fine) * (0.18 + 0.5 * path) * (0.35 + 0.65 * lean);
         day += sunC * glow * (0.05 + 0.3 * crest + 0.1 * lean);
         // What stands on the far shore lies in it upside down, pulled long and torn by the waves: by day the pale arena and the towers' dark, at night their lights.
         float tear = (swell - 0.5) * 0.05 + (w2 - 0.5) * 0.02;
@@ -72,7 +75,7 @@ export function bay(o: { n: { value: number }; t: { value: number }; sun: THREE.
           }
         }
         // A few cold glints at night too.
-        night += vec3(0.3, 0.36, 0.5) * glint(g, 0.035) * 0.35;
+        night += vec3(0.3, 0.36, 0.5) * glint(g, 0.035) * 0.35 * small;
         // Where it meets the land: two lines of foam that come in and go out, and the wet light green of the shallows.
         float in1 = 5.0 + 3.5 * sin(t * 0.5) + (vn(vec2(vW.x + vW.z * 0.3, t * 1.5) * 0.12) - 0.5) * 9.0, in2 = 21.0 + 5.0 * sin(t * 0.37 + 2.0) + (vn(vec2(vW.x + vW.z * 0.3, t) * 0.07 + 40.0) - 0.5) * 16.0;
         float lace = 0.55 + 0.45 * step(0.42, vn(vW.xz * 0.9 + t * 0.2));
