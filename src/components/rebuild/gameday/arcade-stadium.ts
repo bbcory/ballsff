@@ -1420,7 +1420,7 @@ export class Arena {
   private answers(clock: number, dt: number) {
     const a = clock - this.glee.at, on = a >= 0 && a < 4.6;
     (this.shared["uGlee"]!.value as THREE.Vector4).set(
-      on ? Math.min(1, 0.55 + a * 6) * (1 - THREE.MathUtils.smoothstep(a, 2.4, 4.5)) : 0,
+      on ? Math.min(1, 0.8 + a * 3) * (1 - THREE.MathUtils.smoothstep(a, 2.4, 4.5)) : 0,
       0.3 + a * 2.2,
       this.glee.away ? 1 : 0,
       this.glee.far ? Math.PI : 0,

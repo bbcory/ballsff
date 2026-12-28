@@ -159,8 +159,8 @@ export class Crowd {
           if ( uGlee.x > 0.0 ) {
             float dg = abs( mod( atan( iAt.x, iAt.z + 50.0 ) - uGlee.w + 9.42478, 6.28319 ) - 3.14159 ) / 3.14159;
             float glee = uGlee.z > 0.5 ? theirs : smoothstep( uGlee.y + 0.08, uGlee.y - 0.08, dg );
-            if ( uGlee.z > 0.5 ) vL *= mix( 1.0, 0.35, uGlee.x * ( 1.0 - theirs ) );
-            vL += mix( vec3( 1.0, 0.93, 0.82 ), uGleeCol, 0.4 ) * glee * uGlee.x * 1.25;
+            if ( uGlee.z > 0.5 ) vL *= mix( 1.0, 0.22, uGlee.x * ( 1.0 - theirs ) );
+            vL += mix( vec3( 1.0, 0.93, 0.82 ), uGleeCol, 0.35 ) * glee * uGlee.x * 2.3;
           }
           #endif
           vL *= iOwn.w * 0.54 * mix( 0.3, 1.2, position.y ); vQ = position.xy; vR = r;
