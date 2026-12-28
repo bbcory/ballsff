@@ -123,7 +123,9 @@ export function checkPack(pack: TalePack, o: CheckOptions = {}): string[] {
   const reads = new Set<string>(), played = new Set<string>(), ended = new Set<string>(), picked = new Set<string>();
   const watch = (t: TaleState): TaleState => ({ ...t, marks: new Proxy(t.marks, { get: (x, k) => (typeof k === "string" && reads.add(k), Reflect.get(x, k)), has: (x, k) => (typeof k === "string" && reads.add(k), Reflect.has(x, k)) }) });
   // (Only its own reading is watched: the engine copies marks when it writes one, and a copy isn't a reader.)
-  const spied: TalePack = { ...pack, moments: pack.moments.map((m) => ({ ...m, if: (n) => m.if({ ...n, tale: watch(n.tale) }), lines: m.lines.map((l) => ({ ...l, ...(l.if ? { if: (n) => l.if!({ ...n, tale: watch(n.tale) }) } : {}), ...(typeof l.t === "function" ? { t: (n) => (l.t as (x: typeof n) => string)({ ...n, tale: watch(n.tale) }) } : {}) })), ...(m.choices ? { choices: m.choices.map((c) => ({ ...c, ...(c.if ? { if: (n) => c.if!({ ...n, tale: watch(n.tale) }) } : {}), ...(c.lines ? { lines: c.lines.map((l) => ({ ...l, ...(l.if ? { if: (n) => l.if!({ ...n, tale: watch(n.tale) }) } : {}) })) } : {}) })) } : {}) })) };
+  // (Read unpaced: what a paced story holds back for another day isn't a moment that can never come.)
+  const { pace: _, ...all } = pack;
+  const spied: TalePack = { ...all, moments: pack.moments.map((m) => ({ ...m, if: (n) => m.if({ ...n, tale: watch(n.tale) }), lines: m.lines.map((l) => ({ ...l, ...(l.if ? { if: (n) => l.if!({ ...n, tale: watch(n.tale) }) } : {}), ...(typeof l.t === "function" ? { t: (n) => (l.t as (x: typeof n) => string)({ ...n, tale: watch(n.tale) }) } : {}) })), ...(m.choices ? { choices: m.choices.map((c) => ({ ...c, ...(c.if ? { if: (n) => c.if!({ ...n, tale: watch(n.tale) }) } : {}), ...(c.lines ? { lines: c.lines.map((l) => ({ ...l, ...(l.if ? { if: (n) => l.if!({ ...n, tale: watch(n.tale) }) } : {}) })) } : {}) })) } : {}) })) };
   const k: TaleKit = { world: fakeWorld, tale: [spied] };
   for (let i = 0; i < (o.careers ?? 2000); i++) {
     const rng = makeRng(mixSeed(i, "tale-check"));
@@ -144,12 +146,19 @@ export function checkPack(pack: TalePack, o: CheckOptions = {}): string[] {
       const t = (o.turn ?? fakeTurn)(s, rng);
       const told = taleStep([spied], k, t.save, { games: t.ahead ?? (t.game ? 1 : 0), last: t.game });
       s = { ...told.save, story: { ...told.save.story, step: told.save.story.step + 1 } };
+      // (Some stories end without a word.)
+      for (const [id, x] of Object.entries(s.tale!.threads)) if (x.end) ended.add(`${id}:${x.end}`);
       if (told.came > 2 && (t.ahead ?? 0) <= 1) out.add("more than two after one game");
       if (s.story.queue.length > before + 12) out.add("a pile of moments at once");
       for (let guard = 0; s.story.queue.length && guard < 30; guard++) {
         const q = s.story.queue[0]!;
         if (!isTale(q)) break;
         const m = pack.moments.find((x) => x.id === q.id)!;
+        // (A season he skipped, told short: season.ts. Nobody wrote it, and it asks nothing.)
+        if (!m) {
+          s = answerTale([spied], k, s, q.id);
+          continue;
+        }
         if (!played.has(q.id)) played.add(q.id);
         if (m.end && s.tale!.threads[m.thread]?.end === m.end) ended.add(`${m.thread}:${m.end}`);
         if (m.kind === "phone") for (const w of q.tale.with) {

@@ -116,7 +116,7 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
   if (football && id === "friend") return uniform(faceOf("manny")!);
   if (id === "tull") return uniform(TULL);
   if (id === "tre") return uniform(TRE);
-  if (id === "bell" || id === "tay") return uniform(faceOf(id)!);
+  if (id === "bell" || id === "tay" || id === "dez" || id === "nickel") return uniform(faceOf(id)!);
   // Family.
   if (id === "parent" || /^(mom|dad)$/i.test(id)) {
     const f = parentFace({ look: p.look, ht: p.body.ht }, /dad/i.test(id === "parent" ? name : id) ? "dad" : "mom", save.seed);

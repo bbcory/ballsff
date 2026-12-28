@@ -170,7 +170,25 @@ const LOU: TaleFace = {
   wear: { usual: wear(["tee", CREAM, CORAL], ["longs", SLATE, INK], ["court", WHITE, CORAL, SAND], ["wrap", CORAL, CREAM], { topX: "bars" }) },
 };
 
-export const TALE_FACES: readonly TaleFace[] = [BELL, MANNY, TAY, AMOS, JUNIE, REYES, LOU];
+// ── the league story's own (nba/tale/chair.ts) ──
+/** Twelve years in: gray in the beard, nothing on him that is new. */
+const DEZ: TaleFace = { id: "dez", name: "Dez Hollis", ht: 78, wt: 228, num: "31",
+  look: born({ skin: "#6f442d", head: "e", frame: "natural", face: { age: 0.7, fold: 0.5, bags: 0.4, lids: 0.25, smile: 0.15, brow: 0.1 }, hair: ["buzz", "#77726c"], beard: ["circle", "#c9c6c0"], brow: [6, "#77726c"], eye: "#2a1509", marks: { rough: 0.5 } }),
+  wear: { usual: wear(["tee", "#3b4252", "#f1e7d0"], ["shorts", "#1d2230", "#f1e7d0"], ["court", "#2b2b30", "#2b2b30", "#1d2230"], ["none", "#1d2230", "#f1e7d0"]) } };
+/** A rookie's age and nobody's pick: talks before he has thought. */
+const SUNNY: TaleFace = { id: "nickel", name: "Sunny Reyes", ht: 73, wt: 176, num: "55",
+  look: born({ skin: "#c78d63", head: "p", frame: "lean", face: { age: -0.45, eyes: 0.35, open: 0.3, smile: 0.4, ears: 0.3, jaw: -0.2 }, hair: ["crew", "#35231a"], beard: ["none", "#35231a"], brow: [3, "#35231a"], eye: "#4a2a16", marks: { blush: 0.3, freckles: 0.2 } }),
+  wear: { usual: wear(["tee", "#6a7280", "#f1e7d0"], ["shorts", "#1d2230", "#f1e7d0"], ["court", "#f4f2ec", "#f4f2ec", "#c9b98f"], ["none", "#1d2230", "#f1e7d0"]) } };
+/** The club's man with the tape and the list. */
+const PIKE: TaleFace = { id: "pike", name: "Mr. Pike", ht: 68, wt: 172, num: "",
+  look: born({ skin: "#d9a684", head: "l", frame: "slight", face: { age: 0.55, fold: 0.35, smile: 0.35, eyes: 0.2 }, hair: ["sidepart", "#4f3322"], beard: ["none", "#4f3322"], brow: [3, "#4f3322"], eye: "#4a6a7a", marks: { blush: 0.4 } }),
+  wear: { usual: wear(["polo", "#2e4a6b", "#f4f2ec"], ["longs", "#c9b98f", "#4f3322"], ["court", "#2b2b30", "#2b2b30", "#1d2230"], ["none", "#1d2230", "#f1e7d0"], { glasses: "round", glassC: "#2b2b30" }) } };
+/** The agent: a jacket, and awake at any hour. */
+const VANCE: TaleFace = { id: "vance", name: "Vance", ht: 67, wt: 145, num: "",
+  look: born({ skin: "#8d5a3c", head: "f", frame: "slight", face: { ...HERS_FACE, age: 0.35, smile: 0.2, lids: 0.15, bones: 0.2 }, hair: ["long", "#15110f"], beard: ["none", "#15110f"], brow: [5, "#15110f"], eye: "#2a1509", shape: HERS_SHAPE }),
+  wear: { usual: wear(["jacket", "#2b2b30", "#f4f2ec"], ["longs", "#2b2b30", "#77726c"], ["court", "#2b2b30", "#2b2b30", "#1d2230"], ["none", "#1d2230", "#f1e7d0"]) } };
+
+export const TALE_FACES: readonly TaleFace[] = [BELL, MANNY, TAY, AMOS, JUNIE, REYES, LOU, DEZ, SUNNY, PIKE, VANCE];
 
 /**
  * Who a story line's `who` means: an id ("bell"), a name ("Marcus Bell"), or an id with its sport or part in front ("nba.bell"). Undefined: nobody

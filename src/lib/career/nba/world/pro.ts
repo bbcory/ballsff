@@ -1,3 +1,4 @@
+import { CHAPTER_COACH } from "./state";
 /**
  * Career · Basketball world — the pros, inside the real Rebuild league. He is one more player on a roster: his coach's
  * rotation decides his minutes, his team can trade him, send him down or waive him, and his contract runs under the
@@ -22,6 +23,7 @@ import { summerStep, syncMe, teamView } from "./league";
 import { fullMate, makeMate, proCoach } from "./people";
 import { meId, mePlayer, overall } from "./ratings";
 import { addLine, bookBox, zeroLine } from "./sim";
+import { withMates } from "../tale/roster";
 import { Log, type HoopsWorld, type ProState } from "./state";
 import { autoScore, choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, side, train, trust } from "./week";
 
@@ -40,6 +42,12 @@ export function startPro(w: HoopsWorld, p: CareerPlayer, log: Log) {
   log.age = p.age + 1;
   if (udfa !== undefined) signTwoWay(save, udfa, meId(p));
   const me = man(w, p)!;
+  // With the new story, the head coach of the team that takes him is Renner, on every screen.
+  if (w.tale?.chair && me.t >= 0) {
+    const { real: _, ...his } = save.fo[me.t]!.coach;
+    save.fo[me.t]!.coach = { ...his, n: CHAPTER_COACH };
+    w.tale.chair.renner = me.t;
+  }
   w.pro = {
     trust: 48,
     chem: 45,
@@ -362,7 +370,8 @@ export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameM
   const mates = role.list.filter((x) => x.p === me.p || x.id === me.id).sort((x, y) => (role.mins[y.id] ?? 0) - (role.mins[x.id] ?? 0) || y.ovr - x.ovr).map((x) => ({ name: x.n, ovr: x.ovr, ...(x.id === me.id ? { me: true } : {}) }));
   const now = earn ? roleTonight(w, p, "pro", { starter: role.starter, share: least }, mates, 0.07) : { starter: role.starter, share: least };
   const share = now.share;
-  return { ...base, seed, us: side(a.name, a.ab, a.c, a.c2, role.list.map((x) => (x.id === me.id ? mine : toPlayer(x)))), them: side(b.name, b.ab, b.c, b.c2, available(save, opp).map(toPlayer)), home, role: now, stakes: text.note, ...(g.k === "po" || g.k === "pi" || g.k === "cupko" ? { big: true } : {}), goals: goalsFor(p, share, 48, seed) };
+  const night: GameAsk = { ...base, seed, us: side(a.name, a.ab, a.c, a.c2, role.list.map((x) => (x.id === me.id ? mine : toPlayer(x)))), them: side(b.name, b.ab, b.c, b.c2, available(save, opp).map(toPlayer)), home, role: now, stakes: text.note, ...(g.k === "po" || g.k === "pi" || g.k === "cupko" ? { big: true } : {}), goals: goalsFor(p, share, 48, seed) };
+  return withMates(night, w.tale?.chair, save.day, mine.id, me.p, { us: me.t, them: opp });
 }
 
 const MARKS: [string, number, string][] = [["pts", 1000, "1,000 points"], ["pts", 5000, "5,000 points"], ["pts", 10_000, "10,000 points"], ["pts", 15_000, "15,000 points"], ["pts", 20_000, "20,000 points"], ["pts", 25_000, "25,000 points"], ["pts", 30_000, "30,000 points"], ["reb", 5000, "5,000 rebounds"], ["reb", 10_000, "10,000 rebounds"], ["ast", 2500, "2,500 assists"], ["ast", 5000, "5,000 assists"], ["ast", 10_000, "10,000 assists"], ["tpm", 500, "500 threes"], ["tpm", 1000, "1,000 threes"], ["tpm", 2000, "2,000 threes"], ["tpm", 3000, "3,000 threes"]];

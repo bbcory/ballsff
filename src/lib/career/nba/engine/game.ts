@@ -32,6 +32,7 @@ import { LEVELS } from "../world/sim";
 import { setAutoBadges } from "@/lib/rebuild/nba/play/career";
 import { badgesOfPlayer } from "./badges";
 import { finish } from "./result";
+import { Told } from "./told";
 import { Ball, BALL, benchOf, clockText, Coach, type Bench, type Out } from "./shifts";
 import { gradeOf, ORDINARY, spreadOf, Grader } from "./grade";
 
@@ -192,6 +193,9 @@ export class CareerGame {
   private holdUntil = -1;
   private wantOut = false;
   private seenEv = 0;
+  /** Arcade: what tonight can tell the story (told.ts). Read-only on the game. */
+  readonly told = new Told();
+  private noteSaid = false;
   /** Arcade: how careful the other team has become around his hands. */
   private wary = 0;
   /** Arcade: his takeover meter and what was left of a lit one when he last sat. It waits for him on the bench. */
@@ -606,6 +610,8 @@ export class CareerGame {
       this.trip = tripState(this.hoop, w.trip);
       if (w.on) this.word = { n: -this.tripAt, text: w.note };
     }
+    // (The story's own line, "Sunny is in the corner": once, on the first stretch that has nothing else to say.)
+    if (!this.word && !this.noteSaid && this.tune.arcade && this.ask.note) (this.noteSaid = true), (this.word = { n: -1e6, text: this.ask.note });
     return true;
   }
 
@@ -629,6 +635,7 @@ export class CareerGame {
     if (this.trip) feedBig(h, this.trip);
     h.step();
     this.grader.step();
+    if (this.tune.arcade) this.told.step(h);
     if (h.events.length > this.seenEv) {
       for (let i = this.seenEv; i < h.events.length; i++) this.watch(h, i);
       this.seenEv = h.events.length;
@@ -644,6 +651,7 @@ export class CareerGame {
   /** The coach, and the moments worth a headline. */
   private watch(h: HoopSim, i: number) {
     const ev = h.events[i]!;
+    if (this.tune.arcade) this.told.event(h, ev, this.side);
     const me = h.me();
     if (this.coach) {
       // Whose trip was it? (One that begins while his team still has it is a second chance, not a new one.)
@@ -734,8 +742,12 @@ export class CareerGame {
       s.run = 0;
       s.slot = -1;
     }
+    // (A "last shot" the engine saw before this stretch is not the last any more: what was watched here says so, or nothing does.)
+    if (this.tune.arcade && h.q >= 4) delete e.lastShot;
     e.n += h.trips;
     e.left = Math.max(0, h.gclock / HZ);
+    // (The engine plays on from here: whatever was the last shot so far is not the last.)
+    if (e.left > 0.5) this.told.lost();
     e.ball = this.trip ? ballAfter(h) : ((1 - h.offTeam) as 0 | 1);
     this.trip = null;
     const benched = !h.me();

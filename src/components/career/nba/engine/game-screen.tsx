@@ -13,7 +13,8 @@ import { groundArt, TakeoverCall, TakeoverMeter } from "../../takeover";
 import { BADGE_BY_ID } from "@/lib/career/nba/engine/badges";
 import { BX } from "@/lib/rebuild/nba/types";
 import { SIG_TRIPS } from "@/lib/rebuild/nba/play/career";
-import { withWatched } from "@/lib/career/nba/tale/floor";
+import { storyIn, withWatched } from "@/lib/career/nba/tale/floor";
+import { meId } from "@/lib/career/nba/world/ratings";
 import { asThemselves, theirWay } from "@/lib/career/tale/cast";
 import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
@@ -260,7 +261,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         if (game.word) {
           const far = sim.ball.y > CT.half;
           if (saidAt.current.n !== game.word.n) saidAt.current = { n: game.word.n, far };
-          else if (far !== saidAt.current.far) setLeft(game.word.n);
+          // (The story's own line, n -1e6, is about nobody's end: it stays its few seconds.)
+          else if (far !== saidAt.current.far && game.word.n !== -1e6) setLeft(game.word.n);
         }
         const me = sim.me();
         setOffense(!!me && me.side === 0 && sim.phase === "live");
@@ -380,7 +382,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         <button type="button" aria-label="Go on" onClick={() => performance.now() - (horn.current?.at ?? 0) > STILL_ON_IT && setStage("final")} className="absolute inset-0 z-20" />
       </>
     ) : stage === "final" && result ? (
-      <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => onDone(withWatched(ask, game.eng, result))} />
+      <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => onDone({ ...withWatched(ask, game.eng, result), ...storyIn(ask, game.eng, meId(ask.player), result.story) })} />
     ) : null;
   const top = arcadeOn();
   const free = (k: "note" | "word" | "badge") => !top || (k === "word" ? newest === "word" || (newest === "badge" && !!badge?.sig) : newest === k);
