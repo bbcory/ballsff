@@ -97,7 +97,7 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
       else r.render(scene, cam);
     },
     // (In the town the materials stay: room-ready.ts.)
-    gone: () => throwOut(trash, town.on),
+    gone: () => throwOut(trash, town.on, scene),
     aside: () => offChip(trash, scene),
   };
 }

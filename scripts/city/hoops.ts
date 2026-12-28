@@ -122,7 +122,7 @@ async function stand(id: Id, rest?: () => Promise<void>) {
       tell("near: " + String((e as Error)?.stack ?? e).slice(0, 400));
     }
   return { id, scene, place, movers, street, rings, ball, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
-    gone: () => throwOut(trash, true),
+    gone: () => throwOut(trash, true, scene),
     // (Only off the graphics chip for now, to be drawn again.)
     aside: () => offChip(trash, scene) };
 }

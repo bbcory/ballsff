@@ -82,8 +82,15 @@ export function offChip(trash: readonly { dispose(): void }[], scene: THREE.Obje
  * A street is thrown away. `stay`: its materials are kept (with the last of a kind its shader would go, to be worked out
  * again for the next street), but they let go of its pictures. The renderer remembers every one of them, and each held
  * what was painted for its whole street, about 45 MB, one more for every street ever thrown away.
+ * `scene`: every shape standing in it goes too, listed or not: the renderer keeps the numbers of each one it has drawn until
+ * that shape says it is thrown away. (One still wanted elsewhere is simply sent up again.)
  */
-export function throwOut(trash: { dispose(): void }[], stay: boolean): void {
+export function throwOut(trash: { dispose(): void }[], stay: boolean, scene?: THREE.Object3D): void {
+  scene?.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (m.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine) m.geometry.dispose();
+    if (m.isSkinnedMesh) m.skeleton.dispose();
+  });
   const dead = new Set<unknown>(trash.filter((o) => (o as { isTexture?: boolean }).isTexture));
   for (const o of trash) {
     const m = o as { isMaterial?: boolean; uniforms?: Record<string, { value: unknown }>; dispose(): void };

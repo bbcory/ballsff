@@ -611,7 +611,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     walkers: (t) => [...rovers.filter((o) => ![...nowhere].some((id) => roverOf[id] === o)).map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }))],
     gone() {
       // (In one town the materials stay: room-ready.ts.)
-      throwOut(trash, town.on);
+      throwOut(trash, town.on, scene);
     },
     async later(rest) {
       for (const job of jobs.splice(0)) await job(rest);
