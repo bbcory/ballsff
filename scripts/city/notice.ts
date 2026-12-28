@@ -14,10 +14,19 @@ const smooth = (x: number) => {
 };
 const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-const he = { x: 0, y: 0, z: 0, on: false };
+/** Him: where he stands, and how fast he goes (feet a second). */
+export const he = { x: 0, y: 0, z: 0, vx: 0, vz: 0, at: 0, on: false };
 const talks = new Set<string>();
 /** Where he stands (his feet), once a picture. */
-export const him = (x: number, y: number, z: number) => void Object.assign(he, { x, y, z, on: true });
+export const him = (x: number, y: number, z: number) => {
+  const now = performance.now() / 1000;
+  const dt = now - he.at;
+  // (Put somewhere else he didn't walk there.)
+  const far = Math.hypot(x - he.x, z - he.z);
+  const k = he.on && dt > 0.001 && dt < 0.3 && far < 4 ? 1 : 0;
+  if (dt > 0.001 || !he.on) [he.vx, he.vz, he.at] = [k * (he.vx + ((x - he.x) / dt - he.vx) * 0.35) || 0, k * (he.vz + ((z - he.z) / dt - he.vz) * 0.35) || 0, now];
+  Object.assign(he, { x, y, z, on: true });
+};
 /** He is somewhere else: nobody looks for him. */
 export const gone = () => void (he.on = false);
 /** Somebody begins or ends saying something. */
