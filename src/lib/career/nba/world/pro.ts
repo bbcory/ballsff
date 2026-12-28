@@ -20,12 +20,12 @@ import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../co
 import { hofVote, legacyOf } from "../../math";
 import { bests, cap } from "./college";
 import { summerStep, syncMe, teamView } from "./league";
-import { fullMate, makeMate, proCoach } from "./people";
+import { fullMate, madeName, makeMate, proCoach } from "./people";
 import { meId, mePlayer, overall } from "./ratings";
 import { addLine, bookBox, zeroLine } from "./sim";
 import { withMates } from "../tale/roster";
 import { Log, type HoopsWorld, type ProState } from "./state";
-import { autoScore, choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, side, train, trust } from "./week";
+import { autoScore, choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, side, train, trust, turn } from "./week";
 
 const man = (w: HoopsWorld, p: Pick<CareerPlayer, "id">) => byId(w.lg, meId(p));
 const rng = (w: HoopsWorld, key: string) => makeRng(mixSeed(w.seed, `${key}:${w.season}:${w.lg.day}`));
@@ -176,8 +176,14 @@ function notice(w: HoopsWorld, p: CareerPlayer, log: Log) {
   // A coach let go on his own club (joining another club isn't a change of coach).
   if (me.t >= 0) {
     const now = save.fo[me.t]!.coach;
-    const name = now.n;
+    let name = now.n;
     const [t, was, real] = pro.cn ?? [me.t, name];
+    // (A made-up new coach doesn't go by the old one's first name: "Darvin is out. Darvin is the new coach.")
+    if (w.lines && t === me.t && was !== name && !now.real && name.split(" ")[0] === was.split(" ")[0]) {
+      const r = makeRng(mixSeed(w.seed, `coach-name:${w.season}`));
+      for (let i = 0; i < 6 && now.n.split(" ")[0] === was.split(" ")[0]; i++) now.n = madeName(r);
+      name = now.n;
+    }
     if (t === me.t && was !== name) {
       // (What is said of a real one goes by the name he has here. A save from before doesn't say which he was: then the league's own list does.)
       const old = [...save.fo.map((f) => f.coach), ...(save.coaches ?? [])].find((c) => c.n === was);
@@ -415,13 +421,15 @@ export function proPlayed(w: HoopsWorld, p: CareerPlayer, todo: string, r: GameR
     trust(w, ((r.grade - 60) * 0.055 + (r.won ? 0.35 : -0.25)) * seen * (po ? 1.4 : 1));
     pro.chem = clamp(pro.chem + (r.won ? 0.35 : -0.3) + ((s["ast"] ?? 0) - 3) * 0.06, 0, 100);
     fans(w, log, 1 + clamp((r.grade - 55) / 700, 0, 0.06) * (po ? 3 : 1));
-    if (pro.starter !== starter) {
+    // (With the count kept, a new role is news once it has held for five games, not every time the coach shuffles.)
+    pro.swap = pro.starter === starter ? 0 : (pro.swap ?? 0) + 1;
+    if (pro.starter !== starter && (!w.lines || pro.starter === null || pro.swap >= 5)) {
       if (starter) {
         log.fact("starter", undefined, pro.starter === null ? `Starting for the ${save.teams[me.t]!.n}` : "Won a starting spot");
-        if (pro.starter === false) log.note("You started tonight.");
+        if (pro.starter === false) log.note(w.lines ? turn(w, "started", ["You're a starter again.", "The job is yours. Nobody made a speech about it.", "Your name is on the board with the first five, to stay."]) : "You started tonight.");
       } else if (pro.starter) {
         log.fact("benched", undefined, "Moved to the bench");
-        log.note("They brought you off the bench tonight.");
+        log.note(w.lines ? turn(w, "sat", ["You're coming off the bench now.", "The coach has you with the second group. He said it fast.", "Your warm-up stays on a little longer these days."]) : "They brought you off the bench tonight.");
       }
       pro.starter = starter;
     }

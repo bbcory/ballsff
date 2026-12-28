@@ -351,11 +351,13 @@ export function collegePlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: Game
     fans(w, log, 1 + clamp((r.grade - 52) / 300, 0, 0.16) * (g.k === "nt" ? 2.5 : 1) * (0.5 + c.pr[c.s]! / 120));
     train(w, log, 0.05);
     const now = role.starter ? "starter" : "bench";
-    if (c.lastRole && c.lastRole !== now) {
+    c.swap = c.lastRole === now ? 0 : (c.swap ?? 0) + 1;
+    const moved = !!c.lastRole && c.lastRole !== now && (!w.lines || c.swap >= 5);
+    if (moved) {
       log.fact(role.starter ? "starter" : "benched", undefined, role.starter ? "Won a starting spot" : "Lost his starting spot");
-      log.note(role.starter ? "Your name was on the board with the starters tonight." : "You came off the bench tonight.");
+      log.note(w.lines ? turn(w, role.starter ? "c-started" : "c-sat", role.starter ? ["You're in the starting five now.", "Your name went up with the starters, and stayed."] : ["You're coming off the bench now.", "The coach moved you to the second group."]) : role.starter ? "Your name was on the board with the starters tonight." : "You came off the bench tonight.");
     } else if (!c.lastRole && role.starter) log.fact("starter", undefined, `Started his first game of the season for ${SCHOOLS[c.s]!.name}`);
-    c.lastRole = now;
+    if (!w.lines || !c.lastRole || moved) c.lastRole = now;
     if (c.promise && c.promise !== "develop" && c.wk >= 7 && g.k === "conf") {
       const kept = c.promise === "start" ? c.gs / Math.max(1, c.gp) > 0.5 : (c.stats["min"] ?? 0) / Math.max(1, c.gp) >= 14;
       if (!kept) {
