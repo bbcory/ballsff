@@ -41,11 +41,12 @@ export function TownScreen({ onBack }: { onBack: () => void }) {
     new MutationObserver(() => setWithin(root.dataset["within"] === "1")).observe(root, { attributeFilter: ["data-within"] });
   };
   return (
-    <div className="fixed inset-0 z-[60] bg-background text-foreground">
+    // (Dark from the tap on, as the town's own loading cover is: in a light app it flashed white, then dark.)
+    <div className="dark fixed inset-0 z-[60] bg-background text-foreground">
       {told ? (
         <iframe onLoad={(e) => watch(e.currentTarget.contentDocument)} title="The City" name={TOWN_FRAME} src={TOWN_PAGE} allow="autoplay; fullscreen" className="absolute inset-0 h-full w-full border-0" />
       ) : (
-        <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm font-bold">{told === false ? "The City didn't load. Go back and try again." : "Loading"}</p>
+        <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm font-bold">{told === false ? "The City didn't load. Go back and try again." : "Loading Banner Bay"}</p>
       )}
       <button
         type="button"

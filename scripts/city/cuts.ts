@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CHIN, CUTS, SAYS } from "./cuts-data";
+import { myOutfit } from "@/components/park/clothes/mine";
 import { type Outfit, piecesOf } from "@/components/park/clothes/wear";
 import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
 import { alive, loadFull, person } from "./full";
@@ -63,7 +64,8 @@ const you = (): FullPerson => {
 const plainYou = (): FullPerson => ({
   id: "cuts-you", name: "You", age: 20, doing: "In the chair", story: "", size: 0.95,
   look: { skin: "#8d5a3c", hero: { head: "g", face: {}, frame: "natural", hair: { style: CUTS.find((c) => c.id === me.hair)!.style, color: "#1d1512" }, beard: { style: CHIN.find((c) => c.id === me.beard)!.style, color: "#1d1512" }, brow: { style: 11, color: "#1d1512" }, eye: "#2a1509" } },
-  day: wear(["tee", NAVY, CORAL], ["joggers", INK, CORAL], ["runner", WHITE, CORAL, WHITE], ["none", NAVY, CORAL]), night: wear(["tee", NAVY, CORAL], ["joggers", INK, CORAL], ["runner", WHITE, CORAL, WHITE], ["none", NAVY, CORAL]),
+  // (What you walk the street in, not a shirt of the room's own.)
+  day: myOutfit(), night: myOutfit(),
   pose: "b_sit", pack: "nba-offball", holds: null,
 });
 const others = (id: string, size: number, skin: string, head: string, hair: [string, string], beard: [string, string], face: Record<string, number>, top: string, low: string, pose: string, big = 1): FullPerson => {
@@ -213,9 +215,15 @@ let spin = 0, want = 0;
 let self = both({ ...you(), ...(tale ? { id: "you" } : {}) }, 0, Z, Math.PI, 0, !!tale);
 const seatY = self.seat ?? 2.1;
 for (const room of [real, glass]) (seatFor(room.seats[0]!, seatY), seatFor(room.seats[1]!, seatY), seatFor(room.seats[2]!, seatY), (room.seats[0]!.rotation.y = room.seats[2]!.rotation.y = Math.PI));
+// (One at a time, a picture between two: all of them in one go held the game 0.25 s at the door.)
+const breathe = () => new Promise((ok) => setTimeout(ok, 0));
+await breathe();
 const barber = both(BARBER, -2.3, Z + 0.1, Math.PI * 0.75, 0, !!tale);
+await breathe();
 const old = both(OLD, -5.2, Z, Math.PI, 0, !!tale);
+await breathe();
 const two = both(TWO, 5.2, Z, Math.PI, 0, !!tale);
+await breathe();
 both(KID, 8.4, 9.6, Math.PI * 1.15, -0.1);
 // The cape, his clippers, and what falls on the floor.
 const cloth = () => {

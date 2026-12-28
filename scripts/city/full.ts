@@ -13,6 +13,7 @@ import { ankleTape, apron, biscuit, hood, laugh, lead, skirt, walrus, wristTape 
 import { Notice } from "./notice";
 import { mouth } from "./talk-mouth";
 import type { FullPerson } from "./people";
+import { finish } from "./people-finish";
 
 const HT = 6.5;
 const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
@@ -65,6 +66,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     kit: { ...kit, ...(p.uniform ? { body: p.uniform.body, edge: p.uniform.edge, ink: p.uniform.edge, num: p.uniform.num } : {}), shoe: o.shoe, accent: o.shoeB, sole: o.sole, ...(p.uniform?.pants ? { sock: p.uniform.body } : {}) },
     ...(p.uniform?.pants ? { football: { pants: p.uniform.pants, stripe: p.uniform.body, sock: p.uniform.body, glove: "#ffffff", bare: true, helmet: null, cage: "#22252c", ink: p.uniform.edge, outline: "#101216" } } : {}),
   }));
+  finish(ath.root);
   if (p.mood) for (const m of man.meshes) {
     const u = (m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Vector4 }> | undefined;
     if (!u) continue;
@@ -299,7 +301,8 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     ath.root.updateMatrixWorld(true);
     LEGS.forEach(([t, f], k) => {
       legs.bend(t, foot[k]!, true, 2);
-      ath.root.updateMatrixWorld(true);
+      // (Only that leg has moved: the rest of him is as it was.)
+      ath.bones[t]!.updateWorldMatrix(false, true);
       ath.bones[f]!.quaternion.copy(ath.bones[f]!.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turned[k]!));
     });
     ath.root.updateMatrixWorld(true);

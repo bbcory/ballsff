@@ -212,6 +212,7 @@ export class Notice {
     ath.bones[a + 1]!.updateWorldMatrix(false, true);
   }
 
+  private leaned = NaN;
   /** From one leg to the other every now and then, feet where they are. */
   private shifts(dt: number) {
     const { ath } = this;
@@ -222,6 +223,9 @@ export class Notice {
     this.lean += (this.side - this.lean) * (1 - Math.exp(-2.6 * dt));
     const H = ath.H;
     const s = this.lean * 0.017 + Math.sin(this.clock * 0.8 + this.own) * 0.003;
+    // (Worked out anew only when it would be seen: a three-hundredth of a foot. Between shifts that is one picture in a dozen.)
+    if (Math.abs(s - this.leaned) < 0.0006) return;
+    this.leaned = s;
     const hips = ath.bones[BI.hips]!;
     // (Their feet as they stand: worked out from where the hips were made to be.)
     hips.position.copy(this.hips);

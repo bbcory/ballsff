@@ -36,6 +36,7 @@ import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly } from "./ghost";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
+import { finish as coat } from "./people-finish";
 import type { FromHome } from "@/lib/city/from-home";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { SAY_AT, SAY_IN_SHOP, fresh, hear, placed, tapped, type Heard } from "./says-at";
@@ -53,7 +54,7 @@ import { CAM, OUT_VIEW, SEAT, ROOMS, doorAt, goes, groundY, paceOf, roomAt, turn
 import { MORE } from "./crowd-full";
 import { fullOf, nearFar } from "./near-far";
 import { FULL, NEAR } from "./people";
-import { inSight, looking, Shades } from "./fewer";
+import { inSight, looking, Shades, spared } from "./fewer";
 import { heard as lifeHeard } from "./life";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, wayTo, within as tellWithin } from "./town";
 
@@ -182,6 +183,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         a.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
         a.finish(d, 1 / 60, i === 0);
       }
+      coat(a.root);
       return [a, m] as const;
     };
     return { dressed, d };
@@ -356,11 +358,12 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
           };
           // (They stop before they walk into anybody, and go round: strollers.ts.)
           const loop = new Loop(pace, at, () => [...place.strollers.bodies(), ...rovers.filter((o) => o !== one.ath.root).map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 }))]);
+          const step = spared(one.step);
           movers.push((t, dt) => {
             const { x: px, z: pz, turn: way, speed } = loop.step(t, dt);
             one.ath.root.position.set(px, y, pz);
             one.ath.root.rotation.y = way;
-            if ((one.ath.root.visible = inSight(one.ath.root.position, cam, 9))) one.step(dt, speed);
+            if ((one.ath.root.visible = inSight(one.ath.root.position, cam, 9))) step(dt, speed, one.ath.root.position.distanceTo(cam.position));
             dark?.position.set(px, y + 0.06, pz);
           });
         } else if (LIVE)
@@ -378,7 +381,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   };
   if (q.get("four") !== "0") {
     const made = eight(rest ?? (waits ? breathe : undefined));
-    // (Nobody sits before a bar: twelve seconds in, the town opens with whoever is made, and the others come when they are.)
+    // (Nobody appears beside him: the town opens once they are made. Only a download that hangs is not waited for: cover.ts.)
     await (town.on ? Promise.race([made, new Promise<void>((ok) => setTimeout(ok, Math.max(0, COVER_MOST - performance.now())))]) : made);
   }
 
@@ -638,6 +641,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   let hand: You | null = null;
   const round = { side: 0 };
   const sign = document.createElement("div");
+  /** The timer that takes the sign away again. */
+  let told = 0;
   const stride = (dt: number, t: number) => {
     const u = now.you;
     if (!u) return;
@@ -679,6 +684,11 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       went = Math.hypot(x - me.x, z - me.z) / dt;
       [me.x, me.z] = [x, z];
     }
+    // (Past the end only once the street he comes to stands: till then he is held at the end of this one, not out past it.)
+    if (town.on && leaves("coral", me.z)) {
+      const over = wayTo("coral", me.x);
+      if (!town.come[over] || town.there[over]?.() === false) me.z = MEET.coral.out + 0.01;
+    }
     // (Against a wall his legs go no faster than he does.)
     me.speed = went;
     const y = groundY(me.x);
@@ -701,7 +711,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const door = doorAt(me.x, me.z);
     // (Near PACK DAY: its man is loaded on the street, and stands there when the room opens.)
     if (door === "PACK DAY") void packReady().catch(() => undefined);
-    const on = town.on && !door ? saysWay("coral", me.x, me.z, me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
+    const on = town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
     const to = town.on ? heads(me.x, me.z, me.heading) : null;
     // (The other streets are only fetched and built for somebody who walks up toward them.)
     if (to) town.fetch?.(to);
@@ -720,6 +730,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       sign.style.pointerEvents = door ? "auto" : "none";
       sign.onclick = () => door && enter(door);
       sign.style.opacity = door || on ? "1" : "0";
+      // (Where the street goes on is said for three seconds and goes: a door's sign stays.)
+      clearTimeout(told);
+      if (!door && on) told = window.setTimeout(() => (sign.style.opacity = "0"), 3000);
     }
     // In by a door only when he goes AT it: facing it, a quarter of a second.
     const at = p.much > 0 && !me.wait ? (goesIn(me.x, me.z, me.heading, true) ? "DRIP SHOP" : roomAt(me.x, me.z, me.heading, true)) : null;
@@ -793,7 +806,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     homing = false;
   };
   /** A tap (no drag) on something in his place says what it is. */
-  let downAt: [number, number, number] | null = null, told = 0;
+  let downAt: [number, number, number] | null = null;
   cv.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY, e.timeStamp]));
   cv.addEventListener("pointerup", (e) => {
     const d = downAt;
@@ -886,6 +899,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const heard: Record<string, Heard> = {};
   const bubbles: Record<string, HTMLDivElement> = {};
   const nameOf = Object.fromEntries(STREET_VOICES.map((v) => [v.id, v.name]));
+  const sizes = new WeakMap<HTMLElement, [number, number, string, number]>();
   const talk = (t: number) => {
     const at = me.home ? [] : me.shop ? Object.entries(SAY_IN_SHOP).map(([id, [x, y, z]]) => ({ id, x: ROOM_AT[0] + x, y, z: ROOM_AT[2] + z })) : now.voices();
     const [mx, mz] = me.shop ? [ROOM_AT[0] + me.x, ROOM_AT[2] + me.z] : [me.x, me.z];
@@ -928,7 +942,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         b.style.fontSize = h.show === "chip" ? "16px" : "12px";
       }
       b.style.display = "block";
-      const [bx, by] = placed(p[0], p[1], b.offsetWidth, b.offsetHeight, window.innerWidth, window.innerHeight);
+      // (Measured once for what it says and how wide the screen is: asking every picture makes the page lay itself out again.)
+      let size = sizes.get(b);
+      if (!size || size[2] !== key || size[3] !== window.innerWidth) sizes.set(b, (size = [b.offsetWidth, b.offsetHeight, key, window.innerWidth]));
+      const [bx, by] = placed(p[0], p[1], size[0], size[1], window.innerWidth, window.innerHeight);
       b.style.left = `${bx}px`;
       b.style.top = `${by}px`;
     }
@@ -1062,6 +1079,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (town.on && town.at !== "coral") {
       // (He is in the other part of town: this one stands still, and its small stories don't catch up.)
       if (last) hush();
+      // (And nothing of this street's stays written over the other one.)
+      [sign.style.opacity, me.way, me.door] = ["0", "", null];
       [last, was] = [0, hour()];
       return void requestAnimationFrame(step);
     }
