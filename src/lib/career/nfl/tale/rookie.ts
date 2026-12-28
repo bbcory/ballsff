@@ -253,7 +253,7 @@ export const ROOKIE: Moment[] = [
     choices: [
       a("sore", "It's pretty sore, actually.", [mari("Oh, he talks! Thank you. Sore is easy, I can fix sore. Lie back.")], "tape.honest"),
       a("good", "I'm good.", [see("She presses on it. You make a noise."), mari("Did you hear that, ankle? He says you're good.")], "tape.liar"),
-      a("write", "Can you not write it down?", [mari("I have to write it down, sweetie. But nobody ever asks to read it unless I tell them to.")], "tape.hush"),
+      a("write", "Can you not write it down?", [mari("I have to write it down, sorry. But nobody ever asks to read it unless I tell them to.")], "tape.hush"),
     ],
   }),
   scene("chicken", {
