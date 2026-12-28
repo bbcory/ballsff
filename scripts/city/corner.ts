@@ -37,6 +37,7 @@ import { packDay } from "./pack-room";
 import { CHIN, CUTS } from "./cuts-data";
 import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
+import { him, says as saysNow } from "./notice";
 import { CAM, SEAT, ROOMS, doorAt, goes, groundY, paceOf, roomAt, shove, turnTo, walk, type Post, type Room } from "./walk-map";
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades } from "./fewer";
@@ -280,7 +281,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const where = place.spots;
       // (The two furthest off take the lightest build.)
       const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
-      const LOOK = place.looks;
+      // (For the picture they look over at you all the time. Walked past, they do it by themselves: notice.ts.)
+      const LOOK: Record<string, number | undefined> = walking ? {} : place.looks;
       const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2 };
       for (const q2 of [...FULL, ...NEAR]) {
         const p = asParent(q2, home);
@@ -597,6 +599,7 @@ if (LIVE) {
     const y = groundY(me.x);
     u.put(me.x, y, me.z, me.heading);
     u.step(dt, went);
+    him(me.x, y, me.z);
     // (Something between the camera and him: it comes closer, quickly; and goes back out slowly.)
     const wants = backOf(me.x, me.z, me.yaw, SEAT, all);
     me.back += (wants - me.back) * Math.min(1, dt * (wants < me.back ? 7 : 1.6));
@@ -692,6 +695,7 @@ if (LIVE) {
       const was = heard[v.id] ?? fresh();
       const h = (heard[v.id] = hear(was, Math.hypot(v.x - mx, v.z - mz), t, busy));
       busy ||= h.show === "pass";
+      saysNow(v.id, h.show === "pass" || h.show === "tap");
       let b = bubbles[v.id];
       if (!b) {
         b = bubbles[v.id] = document.createElement("div");
@@ -795,6 +799,7 @@ if (LIVE) {
     }
     me.speed = went;
     u.put(ROOM_AT[0] + me.x, ROOM_AT[1], ROOM_AT[2] + me.z, me.heading);
+    him(ROOM_AT[0] + me.x, ROOM_AT[1], ROOM_AT[2] + me.z);
     u.step(dt, went);
     const c = roomCam(Ht > W);
     now.view([ROOM_AT[0] + c.from[0], c.from[1], ROOM_AT[2] + c.from[2]], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
