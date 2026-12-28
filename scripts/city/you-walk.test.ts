@@ -1,5 +1,6 @@
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { backOf, brakes, camOf, dragged, LOOK, quicken, turned, type Seat } from "./you-walk";
+import { backOf, brakes, camOf, dragged, LOOK, quicken, turned, wideness, type Seat } from "./you-walk";
 import { CAM, paceOf, STICK } from "./walk-map";
 
 const open: Seat = { hold: (x, z) => [x, z], tall: () => false, posts: [] };
@@ -64,5 +65,31 @@ describe("walking the City", () => {
   it("comes in front of somebody who stands between", () => {
     expect(backOf(0, 0, Math.PI, open)).toBe(CAM.back);
     expect(backOf(0, 0, Math.PI, open, [{ name: "somebody", x: 1.6, z: 9, r: 0.9 }])).toBeGreaterThanOrEqual(12.5);
+  });
+  it("has him whole on the screen, upright and lying down, at every heading, in the open and against a wall", () => {
+    const seats: Seat[] = [open, { ...open, hold: (x, z) => [Math.max(-4, x), z] }, { ...open, hold: (x, z) => [x, Math.min(3, z)] }, { ...open, hold: (x, z) => [Math.min(2, x), Math.max(-3, z)] }];
+    for (const [w, h] of [[390, 844], [844, 390]] as const)
+      for (const seat of seats)
+        for (let yaw = 0; yaw < 6.3; yaw += 0.2) {
+          const back = backOf(0, 0, yaw, seat, [], w / h), c = camOf(0, 0, 0, yaw, 0, back, seat, w / h);
+          // (As corner.ts has it: its two heights of picture, and upright looking further down.)
+          const cam = new THREE.PerspectiveCamera(w > h ? 38 : 66, w / h, 0.5, 9000);
+          cam.position.set(...c.from);
+          cam.lookAt(c.to[0], c.to[1] - (h > w ? 9.4 : 0), c.to[2]);
+          cam.updateMatrixWorld();
+          const [rx, rz] = [-Math.cos(yaw), Math.sin(yaw)];
+          for (const [aside, up] of [[0, 0], [0, 6.3], [-1.3, 3.5], [1.3, 3.5]] as const) {
+            const at = new THREE.Vector3(rx * aside, up, rz * aside).project(cam);
+            expect(Math.abs(at.x), `${w}x${h} yaw ${yaw.toFixed(1)}`).toBeLessThan(w > h ? 0.75 : 1);
+            expect(Math.abs(at.y)).toBeLessThan(1);
+          }
+          // Upright, his middle is near the middle of the screen.
+          if (h > w) expect(Math.abs(new THREE.Vector3(0, 3.3, 0).project(cam).x)).toBeLessThan(0.45);
+        }
+  });
+  it("stands to his side only on a screen wide enough", () => {
+    expect(wideness(390 / 844)).toBe(0);
+    expect(wideness(844 / 390)).toBe(1);
+    expect(wideness(16 / 9)).toBe(1);
   });
 });
