@@ -130,7 +130,7 @@ export function packShop(host: HTMLElement): () => void {
   watch.observe(host);
 
   // (Nobody pops in: the words stay over the room until he stands in it. Back stays on top of them. A man who never comes is not waited for.)
-  const cover = roomCover(host), late = setTimeout(() => ((shown = true), draw(), cover.gone()), 8000);
+  const cover = roomCover(host, "PACK DAY"), late = setTimeout(() => ((shown = true), draw(), cover.gone()), 8000);
   void (async () => {
     await packReady();
     if (dead) return;

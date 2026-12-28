@@ -29,7 +29,7 @@ export async function shoeWallRoom(host: HTMLElement, out: (wear: Outfit) => voi
 const shell = document.createElement("div");
 shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#141c2e;overflow:hidden;touch-action:manipulation";
 host.append(shell);
-const cover = roomCover(shell);
+const cover = roomCover(shell, "THE SHOE WALL");
 const off = new AbortController();
 
 const q = new URLSearchParams(location.search), night = has.night ?? q.get("hour") === "night";
@@ -143,6 +143,9 @@ const cam = new THREE.PerspectiveCamera(40, 1, 0.5, 90);
 const TURN = 0.62;
 let stand: Stand, wall: Wall, things: { dispose(): void }[] = [], place = new THREE.Group();
 let on: number | null = null, was: number | null = null;
+// (The foot mirror draws the room a second time, with shaders of its own: a plain plate stands there until they are made.)
+let mirror: { glass: THREE.Object3D; plate: THREE.Object3D } | null = null, mirrorReady = false;
+const showMirror = () => mirror && ((mirror.glass.visible = mirrorReady), (mirror.plate.visible = !mirrorReady));
 let [ath, man] = make(own);
 const shade = shadowOf(0, 0, night, (o) => o);
 scene.add(ath.root, shade);
@@ -196,7 +199,10 @@ function build() {
   const foot = new THREE.Group();
   const frame = new THREE.Mesh(keep(new THREE.BoxGeometry(2.1, 1.35, 0.08)), keep(new THREE.MeshBasicMaterial({ color: night ? "#7a5a2c" : "#f0b84a", toneMapped: false })));
   frame.position.z = -0.06;
-  foot.add(frame, glass);
+  const plate = new THREE.Mesh(glass.geometry, keep(new THREE.MeshBasicMaterial({ color: "#b8c4c8", toneMapped: false })));
+  foot.add(frame, glass, plate);
+  mirror = { glass, plate };
+  showMirror();
   foot.position.set(stand.youX + 2.3, 0.66, -0.7);
   foot.rotation.set(-0.3, -0.5, 0, "YXZ");
   place.add(foot);
@@ -287,8 +293,12 @@ r.domElement.addEventListener("pointerdown", (e) => {
 });
 step(0, true);
 for (let i = 0; i < 60; i++) step(1 / 60);
-await roomShaders(r, scene, cam, true);
+await roomShaders(r, scene, cam, false);
 cover.gone();
+const mirroring = roomShaders(r, scene, cam, true).then(() => {
+  mirrorReady = true;
+  showMirror();
+});
 let before = performance.now();
 /** For looks without a hand: `n` pictures on, then drawn once. */
 const draw = () => {
@@ -309,8 +319,8 @@ else draw();
 return () => {
   off.abort();
   r.setAnimationLoop(null);
-  r.dispose();
-  r.forceContextLoss();
   shell.remove();
+  // (Not before the mirror's shaders are in: thrown away under them, the asking breaks.)
+  void mirroring.finally(() => (r.dispose(), r.forceContextLoss()));
 };
 }

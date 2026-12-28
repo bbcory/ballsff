@@ -4,11 +4,19 @@
  */
 import * as THREE from "three";
 
-/** The words over a room that is still being made. Under its buttons, so he can turn round. `gone()` takes it away. */
-export function roomCover(shell: HTMLElement): { gone(): void } {
+/** The words over a room that is still being made, and a bar that moves. Under its buttons, so he can turn round. `gone()` takes it away. */
+export function roomCover(shell: HTMLElement, name = ""): { gone(): void } {
   const el = shell.appendChild(document.createElement("div"));
-  el.textContent = "Opening";
-  el.style.cssText = "position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:#141c2e;color:#f3e6cc;font:700 18px system-ui,sans-serif;letter-spacing:.08em";
+  el.style.cssText = "position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:#141c2e;color:#f3e6cc;font:700 18px system-ui,sans-serif;letter-spacing:.08em";
+  // (The word stands alone in its own element: the gate and the room timer wait for exactly it.)
+  el.appendChild(document.createElement("div")).textContent = "Opening";
+  if (name) el.appendChild(document.createElement("div")).textContent = name;
+  const track = el.appendChild(document.createElement("div"));
+  track.style.cssText = "width:160px;height:6px;border-radius:3px;overflow:hidden;background:rgba(243,230,204,.18)";
+  const bar = track.appendChild(document.createElement("div"));
+  bar.style.cssText = "width:40%;height:100%;border-radius:3px;background:#f0b84a";
+  // (Moved by the browser itself, so it goes on while the room's making holds the page.)
+  bar.animate?.([{ transform: "translateX(-100%)" }, { transform: "translateX(250%)" }], { duration: 1100, iterations: Infinity });
   return { gone: () => el.remove() };
 }
 
