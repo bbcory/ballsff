@@ -723,7 +723,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         // By day: the sun, less the shadows on it, and the glare of a low sun on the road. By night: the pools of the lamps.
         // (The painted shadows of the ground, all of them through this one place: real sun shadows switch them off with PAINTED.)
         // (Near him the real sun shadow stands in the painted one's place: never both.)
-        float sh = mix(lt.a * uPainted, sunAt(vW + vec3(0.0, 0.08, 0.0)), sunIn(vW));
+        float real = sunShade(vW, vW + vec3(0.0, 0.08, 0.0)), sh = lt.a * uPainted * (1.0 - sunIn(vW)) + real;
         vec3 V = normalize(cameraPosition - vW);
         float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0) * mix(0.95, 0.6, clamp(uTint.r - uTint.b, 0.0, 0.7) / 0.7);
         // (By day the road a step up, so that he and his shadow stand on something.)
@@ -792,7 +792,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           }
         }
         // (Real shade is cool, and a firm dark spot holds each of his feet to the ground.)
-        day *= mix(vec3(1.0), SUN_SHADE, sunIn(vW) * sunAt(vW + vec3(0.0, 0.08, 0.0)));
+        day *= mix(vec3(1.0), SUN_SHADE, real);
         day = sunEdge(day, clamp(sh, 0.0, 1.0));
         float under = underFeet(vW);
         day *= 1.0 - 0.5 * under;

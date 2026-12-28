@@ -59,8 +59,11 @@ float sunLook(highp sampler2DShadow map, mat4 m, vec3 w) {
 float sunIn(vec3 w) { return sunOn * (1.0 - smoothstep(${(REACH - 10).toFixed(1)}, ${REACH.toFixed(1)}, distance(w.xz, sunMid))); }
 float sunAt(vec3 w) {
   if (sunOn < 0.5) return 0.0;
-  return 1.0 - min(sunLook(sunStill, sunStillM, w), sunLook(sunLive, sunLiveM, w));
+  float k = sunLook(sunStill, sunStillM, w);
+  return 1.0 - (k > 0.0 ? min(k, sunLook(sunLive, sunLiveM, w)) : 0.0);
 }
+// (How much real shadow lies on w, looked up at the spot at. Out of its reach nothing is looked up: that was half the cost of every dot far off.)
+float sunShade(vec3 w, vec3 at) { float k = sunIn(w); return k > 0.0 ? k * sunAt(at) : 0.0; }
 const vec3 SUN_SHADE = vec3(0.48, 0.57, 0.82);
 // (Walls and paint are brighter than the ground before the screen: their shade has to go further to read the same.)
 const vec3 SUN_DEEP = vec3(0.34, 0.39, 0.58);
@@ -80,7 +83,7 @@ vec3 sunLit(vec3 c, vec3 w) {
   if (dot(n, cameraPosition - w) < 0.0) n = -n;
   // (Two tones to a house from any distance, by which way a wall looks; the real shadow only near him.)
   float face = smoothstep(-0.05, 0.25, dot(n, sunWay));
-  float thrown = k > 0.0 ? k * face * sunAt(w + n * 0.2) : 0.0;
+  float thrown = k > 0.0 && face > 0.0 ? k * face * sunAt(w + n * 0.2) : 0.0;
   float dim = max(thrown, 1.0 - face);
   return sunEdge(mix(c * mix(vec3(1.0), SUN_WARM, face), min(c, vec3(1.0)) * mix(SUN_COOL, SUN_DEEP, thrown), dim), dim);
 }
@@ -344,9 +347,9 @@ export const selfOf = (m: THREE.Material): { value: number } => (m.userData["sun
  */
 const SUN_SIDE = `if (sunSelf > 0.5 && sunOn > 0.5) {
     float side = clamp((viewMatrix * vec4(sunWay, 0.0)).x * 4.0, -1.0, 1.0);
-    float lit = smoothstep(-0.15, 0.8, dot(normal, normalize(vec3(side * 0.9, 0.35, 0.25)))) * (1.0 - sunIn(vSunW) * sunAt(vSunW + sunWay * 0.45));
+    float lit = smoothstep(-0.15, 0.8, dot(normal, normalize(vec3(side * 0.9, 0.35, 0.25)))) * (1.0 - sunK);
     gl_FragColor.rgb *= 1.0 + 0.8 * lit * (1.0 - 0.6 * smoothstep(0.55, 0.95, max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b))));
-    float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 1.6) * smoothstep(0.1, 0.75, normal.x * side) * (1.0 - sunIn(vSunW) * sunAt(vSunW + sunWay * 0.45));
+    float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 1.6) * smoothstep(0.1, 0.75, normal.x * side) * (1.0 - sunK);
     gl_FragColor.rgb += (gl_FragColor.rgb * 0.7 + 0.1) * rim * vec3(1.0, 0.82, 0.52);
   }`;
 
@@ -363,7 +366,7 @@ export function takesSun(root: THREE.Object3D) {
         Object.assign(s.uniforms, SUNU, { sunSelf: selfOf(m) });
         s.vertexShader = "varying vec3 vSunW;\n" + s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vSunW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
         // (On him the whole body darkens in a house's shadow, whichever way a piece of him looks.)
-        s.fragmentShader = "varying vec3 vSunW;\nuniform float sunSelf;\n" + SUN_HEAD + s.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.rgb *= mix(vec3(1.0), SUN_SHADE, sunIn(vSunW) * sunAt(vSunW + sunWay * 0.45));\n  " + SUN_SIDE);
+        s.fragmentShader = "varying vec3 vSunW;\nuniform float sunSelf;\n" + SUN_HEAD + s.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  float sunK = sunShade(vSunW, vSunW + sunWay * 0.45);\n  gl_FragColor.rgb *= mix(vec3(1.0), SUN_SHADE, sunK);\n  " + SUN_SIDE);
       };
       m.customProgramCacheKey = () => key() + "|sun";
       m.needsUpdate = true;

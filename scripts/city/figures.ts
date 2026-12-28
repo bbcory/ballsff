@@ -328,7 +328,7 @@ const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body
     float sunny = smoothstep(-0.5, 0.6, dot(n, vL));
     c += rim * edge * 0.6 + (vC * 0.7 + 0.03) * edge * mix(vec3(0.35, 0.5, 0.85), vec3(1.2, 0.85, 0.5), sunny) * (1.0 - step(2.5, vKind));
     // (In a house's shadow. Looked up a step toward the sun, clear of the stand-in that casts for them.)
-    c *= mix(vec3(1.0), SUN_SHADE, sunIn(vW) * sunAt(vW + sunWay * 1.4));
+    c *= mix(vec3(1.0), SUN_SHADE, sunShade(vW, vW + sunWay * 1.4));
     c = mix(c, haze, 1.0 - exp(-max(length(vW.xz - mid.xy) - mid.z, 0.0) * thick));
     c *= 0.35 + 0.65 * smoothstep(fade.x, fade.y, near);
     gl_FragColor = vec4(c, 1.0);

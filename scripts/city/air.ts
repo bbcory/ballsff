@@ -73,7 +73,7 @@ export function dust(): THREE.Points {
       fragmentShader: `${SUN_HEAD} uniform float uAir; uniform vec3 uAirWarm; varying vec3 vW; varying float vK;
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
-        gl_FragColor = vec4(uAirWarm * (1.0 - smoothstep(0.2, 1.0, r)) * vK * uAir * 0.6 * (1.0 - sunIn(vW) * sunAt(vW)), 1.0);
+        gl_FragColor = vec4(uAirWarm * (1.0 - smoothstep(0.2, 1.0, r)) * vK * uAir * 0.6 * (1.0 - sunShade(vW, vW)), 1.0);
       }`,
     });
     motes = { geo, mat };
