@@ -228,6 +228,8 @@ export class ParkPhone {
   private woke = -99;
   /** The app is in the background: this phone says nothing until it is back. */
   private hidden = false;
+  /** This phone made the game and has run it without stopping: never put away, never frozen, never another's copy. */
+  private steady = false;
   /** The host said it was leaving, and when. */
   private leftAt: number | null = null;
 
@@ -309,6 +311,7 @@ export class ParkPhone {
       this.pend = [];
     }
     this.hidden = true;
+    this.steady = false;
   }
   /** The app is in front again. */
   back() {
@@ -390,12 +393,13 @@ export class ParkPhone {
       if (this.begin) {
         this.round = 1;
         this.host = this.seat;
+        this.steady = true;
         this.becomeHost();
       }
     }
     // The page stood still (a phone freezes an app that was put away, and its clock with it): what it last heard is
     // old only because it wasn't listening. The host gets a fresh wait before this phone thinks of taking the game.
-    if (now - this.last > PARK_NET.slept) this.heardHost = now;
+    if (now - this.last > PARK_NET.slept) (this.heardHost = now), (this.steady = false);
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     if (this.role === "host") {
@@ -573,6 +577,7 @@ export class ParkPhone {
   }
 
   private follow(t: number, h: number) {
+    this.steady = false;
     if (this.role === "host") {
       // Somebody with a better claim is hosting: hand over and draw the copy again.
       this.role = "guest";
@@ -603,6 +608,13 @@ export class ParkPhone {
     if (m["y"] !== "P" && m["y"] !== "C") return;
     if (this.isOver) return;
     const has = int(m["f"]) ? m["f"] : 1;
+    // Two phones, each on its own: the other lost the line and took the game for itself, and this one, which made it, never
+    // stopped. It stays this one's: it answers with a later round, which the other follows.
+    if (this.steady && this.role === "host" && t > this.round && has === 1 && this.following() === 1 && this.line.indexOf(h) > this.line.indexOf(this.seat)) {
+      this.round = t + 1;
+      this.picDue = true;
+      return;
+    }
     if (this.claimAt !== null && h === this.wasHost && t === this.round - 1) {
       // The host this phone was about to replace is talking after all.
       this.claimAt = null;

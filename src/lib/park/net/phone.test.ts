@@ -256,6 +256,31 @@ describe("the link, on a game that only counts", () => {
     );
   });
 
+  it("two only: the friend's line gone for fifteen seconds does not move the game off the phone that made it", () => {
+    const r = room([0, 1], 75, 0.03);
+    r.run(12);
+    r.line.cut(1, true);
+    r.run(15);
+    expect(r.phones.get(1)!.role).toBe("host");
+    const points = (r.phones.get(0)!.game as Counter).points;
+    r.line.cut(1, false);
+    r.run(3);
+    expect([r.phones.get(0)!.role, r.phones.get(1)!.role]).toEqual(["host", "guest"]);
+    expect((r.phones.get(0)!.game as Counter).points).toBeGreaterThanOrEqual(points);
+    // (The newest picture is still on its way.)
+    expect((r.phones.get(0)!.game as Counter).points - (r.phones.get(1)!.copy as CounterCopy).points).toBeLessThanOrEqual(1);
+  });
+
+  it("two only: a maker who was put away does not take the game back", () => {
+    const r = room([0, 1], 75, 0);
+    r.run(12);
+    r.phones.get(0)!.away();
+    r.run(5);
+    r.phones.get(0)!.back();
+    r.run(3);
+    expect([r.phones.get(0)!.role, r.phones.get(1)!.role]).toEqual(["guest", "host"]);
+  });
+
   it("the host itself loses its connection for a while: the others carry on and it rejoins them", () => {
     const r = room([0, 1, 2], 75, 0.05);
     r.run(12); // (past the first seconds, where a silent host is given longer)
