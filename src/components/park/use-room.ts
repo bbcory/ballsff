@@ -214,6 +214,8 @@ export function useParkRoom({
     gym: { stays: boolean; row: number } | null;
     /** Who played, by member id, with his numbers. */
     people: { id: string; name: string; mine: boolean; s: number[] }[] | null;
+    /** Which game, whether this phone made it, and which side of the maker's score is this phone's. */
+    of: { seed: number; made: boolean; side: 0 | 1 };
   } | null>(null);
   const [want, setWant] = useState<"" | "again">("");
 
@@ -383,6 +385,10 @@ export function useParkRoom({
   for (const [k, m] of (st?.members ?? []).entries()) if (shown[k]) known.current.set(m.id, shown[k]!);
   // (This phone's own person is always known by name, list or no list.)
   const called = (id: string) => shown[member(id)] ?? known.current.get(id) ?? (id === me.id ? me.name : "A player");
+  // How the maker's phone had it counts. A phone that lost the line over the last play finished a game of its own and
+  // may read "You lost" while the maker's reads the same: the maker's word, whenever it arrives, puts the card right.
+  const end = after && !after.of.made && st?.ended?.seed === after.of.seed ? st.ended : null;
+  const [ours, theirs] = end && after ? [end.score[after.of.side]!, end.score[1 - after.of.side]!] : [0, 0];
   return {
     at: st ? st.at : "door",
     code: st?.code ?? "",
@@ -412,8 +418,8 @@ export function useParkRoom({
       st?.at === "in" && !!st.go && !st.go.ids.includes(me.id) && !st.go.away?.includes(me.id),
     after: after
       ? {
-          won: after.won,
-          score: after.score,
+          won: end ? ours > theirs : after.won,
+          score: end ? ([ours, theirs] as [number, number]) : after.score,
           team: after.team,
           ...(after.versus ? { versus: true } : {}),
           ...(after.gym ? { gym: after.gym } : {}),
@@ -519,6 +525,7 @@ export function useParkRoom({
       setAfter(
         result && g
           ? {
+              of: { seed: g.seed, made: leader, side: myTeam },
               won: result.won,
               score: result.score,
               team: g.foe,
