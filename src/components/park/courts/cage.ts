@@ -1635,7 +1635,7 @@ class Cage extends Spot {
         legs,
         k: 0.45 + rnd() * 0.55,
         pose,
-        size: 0.88 + rnd() * 0.24,
+        size: 0.8 + rnd() * 0.38,
         far,
       });
     };

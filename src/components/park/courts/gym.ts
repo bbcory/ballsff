@@ -734,7 +734,26 @@ class Gym extends Spot {
           legs,
           k: 0.5 + rnd() * 0.5,
           pose: 0,
-          size: 0.88 + rnd() * 0.24,
+          size: 0.8 + rnd() * 0.38,
+        });
+      }
+    // A second row against the pads, up on the bottom bench, gaps between. (From a roll of its own: nobody above moves.)
+    const back = roll(78);
+    for (const end of [0, 1])
+      for (let x = -30; x <= 30; x += 2.8) {
+        if (Math.abs(x) < 8.5 || back() < 0.35) continue;
+        const [shirt, legs] = dress(back, ctx.k.main, 0.3, 0.7);
+        all.push({
+          x: x + (back() - 0.5) * 0.6,
+          y: 0.6,
+          z: end ? CT.len + WALL_Z - 0.9 : -WALL_Z + 0.9,
+          turn: (end ? Math.PI : 0) + (back() - 0.5) * 0.6,
+          shirt,
+          legs,
+          k: 0.5 + back() * 0.5,
+          pose: 0,
+          far: true,
+          size: 0.85 + back() * 0.3,
         });
       }
     // A few on their feet by the doors.
