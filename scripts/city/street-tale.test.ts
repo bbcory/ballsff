@@ -11,6 +11,10 @@ const now = { last: { stats: { pts: 19 } }, save: { player: { last: "Cole" }, fa
 const text = (l: TaleLine) => (typeof l.t === "string" ? l.t : l.t(now));
 
 describe("the scenes on the street", () => {
+  it("knows the lines it looks elsewhere for by the words they have now", () => {
+    const said = CHAIR_MOMENTS.flatMap((m) => [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]).map((l) => (typeof l.t === "string" ? l.t : ""));
+    for (const [room, p] of Object.entries(PLACES)) for (const s of p.seen ?? []) expect(said.some((t) => s.says.test(t)), `${room}: ${String(s.says)}`).toBe(true);
+  });
   it("leave him where he can walk away, every way there is room, and at no door", () => {
     for (const [room, p] of Object.entries(PLACES)) {
       const free = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => {
