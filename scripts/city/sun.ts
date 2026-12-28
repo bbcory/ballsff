@@ -336,8 +336,11 @@ export const selfOf = (m: THREE.Material): { value: number } => (m.userData["sun
  * colour he picked. Less on what is already light, or a cream shirt burns out. Gone in a house's shadow and after dark.
  */
 const SUN_SIDE = `if (sunSelf > 0.5 && sunOn > 0.5) {
-    float lit = smoothstep(-0.1, 0.7, dot(normal, normalize((viewMatrix * vec4(sunWay, 0.0)).xyz))) * (1.0 - sunIn(vSunW) * sunAt(vSunW + sunWay * 0.45));
-    gl_FragColor.rgb *= 1.0 + 0.45 * lit * (1.0 - 0.65 * smoothstep(0.55, 0.95, max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b))));
+    float side = clamp((viewMatrix * vec4(sunWay, 0.0)).x * 4.0, -1.0, 1.0);
+    float lit = smoothstep(-0.15, 0.8, dot(normal, normalize(vec3(side * 0.9, 0.35, 0.25)))) * (1.0 - sunIn(vSunW) * sunAt(vSunW + sunWay * 0.45));
+    gl_FragColor.rgb *= 1.0 + 0.8 * lit * (1.0 - 0.6 * smoothstep(0.55, 0.95, max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b))));
+    float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 1.6) * smoothstep(0.1, 0.75, normal.x * side) * (1.0 - sunIn(vSunW) * sunAt(vSunW + sunWay * 0.45));
+    gl_FragColor.rgb += (gl_FragColor.rgb * 0.7 + 0.1) * rim * vec3(1.0, 0.82, 0.52);
   }`;
 
 /** Makes a lit material (people, him) take the shadow. Safe to call twice. */
