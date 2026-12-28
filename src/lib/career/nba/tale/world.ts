@@ -167,7 +167,7 @@ export function watching(w: HoopsWorld, plain: GameAsk): GameAsk {
   if (!w.tale) return plain;
   if (w.tale.note) plain = { ...plain, note: w.tale.note };
   // (And who looks like whom, for the arcade game: him and the friend, wherever they are.)
-  const ask = cast(plain, [[BELL, "bell"], [w.tale.bell.lg, "bell"], [w.stage === "hs" ? w.tale.mate : undefined, "tay"]]);
+  const ask = cast(plain, [[BELL, "bell"], [w.tale.bell.lg, "bell"], [w.stage === "hs" ? w.tale.mate : undefined, "tay"], ["ch-junie", "junie-grown"], ["ch-dell", "dell"]]);
   const them = ask.them.roster as { id: string }[];
   const id = [BELL, w.tale.bell.lg].find((x) => x && them.some((p) => p.id === x));
   return id ? ({ ...ask, watch: id } as TaleAsk) : ask;
