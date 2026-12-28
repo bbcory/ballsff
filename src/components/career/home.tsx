@@ -26,6 +26,8 @@ export function ArcadeHome(p: {
   save: CareerSave;
   colors: { c: string; c2: string; word: string };
   todos: Todo[];
+  /** Another screen has him just now (the result): there is only one of him. */
+  away: boolean;
   /** Somebody waiting to be heard, if anybody is: who, and how many in all. */
   scene: { who: string; face: string; n: number } | null;
   /** The career is over and there is still something to read. */
@@ -58,6 +60,8 @@ export function ArcadeHome(p: {
       {dot ? <i>{dot > 99 ? "99+" : dot}</i> : null}
     </button>
   );
+  // (Over is over: nothing left to spend on him.)
+  const done = p.goOn || !next;
   const [tab, go] = p.goOn ? ["The last word", "Go on"] : next ? DAY[next.kind] : ["The end", "See your career"];
   return (
     <div className="hm" style={{ "--hm-room": look.room, "--hm-num": colors.c2, "--hm-edge": look.edge } as CSSProperties}>
@@ -68,7 +72,7 @@ export function ArcadeHome(p: {
           <span className="hm-num" data-digits={String(me.num).length} aria-hidden>
             {me.num}
           </span>
-          <HisFigure kit={kit} save={save} colors={colors} className="hm-fig" />
+          {!p.away && <HisFigure kit={kit} save={save} colors={colors} className="hm-fig" />}
           <p className="hm-ovr">
             <b>{ovrOf(kit, me)}</b>
             <span>overall</span>
@@ -91,8 +95,8 @@ export function ArcadeHome(p: {
           ))}
           <div className="hm-tiles">
             {p.scene && !p.goOn && tile(p.scene.who, <Face name={p.scene.face} size={24} />, p.onRead, p.scene.n, `${p.scene.who} is waiting`)}
-            {p.badges > 0 && tile("Badges", <Award aria-hidden />, p.onBadges, p.badges)}
-            {p.points > 0 && tile("Train", <ArrowUp aria-hidden />, p.onSkills, p.points)}
+            {!done && p.badges > 0 && tile("Badges", <Award aria-hidden />, p.onBadges, p.badges)}
+            {!done && p.points > 0 && tile("Train", <ArrowUp aria-hidden />, p.onSkills, p.points)}
             {game && tile("Game", <CalendarDays aria-hidden />, () => p.onAlso(game), undefined, game.title)}
             {p.city && tile(p.city.back ? "Back to City" : "City", <Building2 aria-hidden />, p.city.open)}
             {p.onSkip && next && tile("Skip", <FastForward aria-hidden />, () => p.onSkip!(next), undefined, "Skip practice. It counts as an ordinary day.")}

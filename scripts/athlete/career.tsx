@@ -46,7 +46,7 @@ function make(kit: Kit): CareerSave {
   const t = kit.engine.tables[pos]!;
   const pie = t.pies.sets.skill[0] ? pieOf(t, t.pies.sets.skill[0], t.pies.sets.body.at(-1)!) : undefined;
   const build = settle(t, blankBuild(t, undefined, pie));
-  return newCareer(kit, sport, 0, { first: q.get("first") ?? "Jay", last: q.get("last") ?? "Rivers", num: q.get("num") ?? "7", town: "Akron", origin: kit.world.origins[0]!.id, build, look: LOOK as never, gear: { home: DRESSED } }, 2026, 7, 1);
+  return newCareer(kit, sport, Number(q.get("seed") ?? 0), { first: q.get("first") ?? "Jay", last: q.get("last") ?? "Rivers", num: q.get("num") ?? "7", town: "Akron", origin: kit.world.origins[0]!.id, build, look: LOOK as never, gear: { home: DRESSED } }, 2026, 7, 1);
 }
 const say = (t: string, who = "coach") => ({ who, name: who === "narrator" ? "" : "Coach Hale", t });
 const scene = (place: string) => ({

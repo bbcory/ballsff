@@ -409,6 +409,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       <main key={view} className="rx-main">
         {view === "home" && arcade && (
           <ArcadeHome
+            away={!!after}
             kit={kit}
             save={save}
             colors={colors}
@@ -631,7 +632,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </GameShell>
       )}
       {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
-      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity ? { onCity: () => (setAfter(null), openCity()) } : {})} {...(arcade && nextGame ? { onNextGame: () => (setAfter(null), start(nextGame)) } : {})} />}
+      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} colors={colors} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity ? { onCity: () => (setAfter(null), openCity()) } : {})} {...(arcade && nextGame ? { onNextGame: () => (setAfter(null), start(nextGame)) } : {})} />}
       {cut && !game && (
         <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
           <div className="rx-sheet">

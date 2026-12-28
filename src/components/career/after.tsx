@@ -10,10 +10,11 @@ import { isOffer, newsOf } from "@/lib/career/week";
 import { useArcade } from "./arcade-place";
 import { clean, letter } from "./bits";
 import { headerRoom } from "./home-colors";
+import { HisFigure } from "./his-figure";
 import { BoxPage } from "./box-score";
 import { Page } from "@/components/rebuild/app/frame";
 
-export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onDone, onCity, onNextGame }: { kit: Kit; sport: CareerSport; ask: GameAsk; result: GameResult; out: Out; /** His followers before the game. */ fansWas?: number | undefined; attrName: Record<string, string>; onDone: () => void; /** He came from the City: the way back there, beside Done. */ onCity?: () => void; /** A game is already waiting (arcade): straight to it. */ onNextGame?: () => void }) {
+export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, colors, onDone, onCity, onNextGame }: { kit: Kit; sport: CareerSport; ask: GameAsk; result: GameResult; out: Out; /** His followers before the game. */ fansWas?: number | undefined; attrName: Record<string, string>; colors: { c: string; c2: string; word: string }; onDone: () => void; /** He came from the City: the way back there, beside Done. */ onCity?: () => void; /** A game is already waiting (arcade): straight to it. */ onNextGame?: () => void }) {
   const line = gameLine(sport, ask.player.pos, result.stats);
   const fired = Object.entries(result.fired).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
   // What moved the furthest toward its next point tonight.
@@ -32,6 +33,20 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
   // A new star and the schools that called are what a senior year is about: first, not last (arcade).
   const arcade = useArcade();
   const { news, rest } = arcade ? newsOf(out.notes, badly) : { news: [], rest: out.notes };
+  // (Arcade: the one line under his grade. The rest of the night sits smaller, further down.)
+  const headline = line.slice(0, 2).map((x) => `${x.v} ${x.name.charAt(0).toLowerCase()}${x.name.slice(1)}`).join(", ");
+  const score = (
+    <div className={arcade ? "ar-score" : "cr-score"} style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
+      <span data-won={result.won ? "1" : undefined}>
+        <small>{ask.us.ab}</small>
+        <b>{result.score[0]}</b>
+      </span>
+      <span data-won={result.won ? undefined : "1"}>
+        <small>{ask.them.ab}</small>
+        <b>{result.score[1]}</b>
+      </span>
+    </div>
+  );
   return (
     <Page title={result.won ? "Win" : "Loss"} onBack={onDone} style={arcade ? ({ "--hm-room": headerRoom(ask.us.c, ask.us.c2 ?? "").room } as React.CSSProperties) : undefined} foot={onCity || onNextGame ? (
       <div className="grid w-full gap-1">
@@ -44,17 +59,20 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
     ) : (
       <button type="button" onClick={onDone} className="rx-cta">Done</button>
     )}>
-      {arcade && <i className="ag" hidden />}
-      <div className="cr-score" style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
-        <span data-won={result.won ? "1" : undefined}>
-          <small>{ask.us.ab}</small>
-          <b>{result.score[0]}</b>
-        </span>
-        <span data-won={result.won ? undefined : "1"}>
-          <small>{ask.them.ab}</small>
-          <b>{result.score[1]}</b>
-        </span>
-      </div>
+      {arcade ? (
+        <div className="ar-top" data-loss={result.won ? undefined : "1"}>
+          <div className="ar-stage">
+            <HisFigure kit={kit} save={out.save} colors={colors} mood={result.won ? "up" : "down"} className="ar-fig" />
+          </div>
+          {score}
+          <div className="rx-panel ar-line">
+            <span className="ar-grade" aria-label={`Grade ${letter(result.grade)}`}>{letter(result.grade)}</span>
+            <b>{headline}</b>
+          </div>
+        </div>
+      ) : (
+        score
+      )}
       {news.map((x, i) => (
         <div key={x.title} className={`rx-panel flex items-center gap-3 p-4 ${i ? "mt-3" : "mt-4"} ${i === news.length - 1 ? "mb-5" : ""}`}>
           {x.k === "offer" && <Mail className="h-7 w-7 shrink-0 text-primary" aria-hidden />}
@@ -71,17 +89,30 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
           </span>
         </div>
       ))}
-      <div className="cr-grade">
-        <span className="cr-grade-l">{letter(result.grade)}</span>
-        <dl>
-          {line.slice(0, 6).map((x) => (
-            <div key={x.k}>
-              <dd>{x.v}</dd>
-              <dt>{x.name}</dt>
-            </div>
-          ))}
-        </dl>
-      </div>
+      {arcade ? (
+        line.length > 2 && (
+          <dl className="rx-panel ar-stats mt-4">
+            {line.slice(2, 6).map((x) => (
+              <div key={x.k}>
+                <dd>{x.v}</dd>
+                <dt>{x.name}</dt>
+              </div>
+            ))}
+          </dl>
+        )
+      ) : (
+        <div className="cr-grade">
+          <span className="cr-grade-l">{letter(result.grade)}</span>
+          <dl>
+            {line.slice(0, 6).map((x) => (
+              <div key={x.k}>
+                <dd>{x.v}</dd>
+                <dt>{x.name}</dt>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
       {out.overall && (
         <div className="rx-panel mt-4 p-4">
           <div className="flex items-baseline justify-between gap-3">
