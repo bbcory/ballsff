@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CareerSave, Fact } from "@/lib/career/contract";
 import type { Kit } from "@/lib/career/core";
-import { legacyOf } from "@/lib/career/math";
+import { eachTitleOnce, legacyOf } from "@/lib/career/math";
 import { mainStats, readStat, STAT_NAME } from "@/lib/career/stats";
 import { haptic } from "@/lib/haptics";
 import { clean } from "./bits";
@@ -45,7 +45,7 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
   }, [done, inn]);
   const gp = lines.reduce((a, l) => a + l.gp, 0);
   const sum = (k: string) => lines.reduce((a, l) => a + (l.stats[k] ?? 0), 0);
-  const count = (k: string, v?: string) => save.facts.filter((f) => f.k === k && (v === undefined || f.v === v)).length;
+  const facts = eachTitleOnce(save.facts), count = (k: string, v?: string) => facts.filter((f) => f.k === k && (v === undefined || f.v === v)).length;
   const won = ([["mvp", "MVP award", "MVP awards"], ["title", "championship", "championships"], ["allpro", "all-pro season", "all-pro seasons"], ["allstar", "all-star season", "all-star seasons"]] as const)
     .map(([k, one, many]) => [count(k, k === "title" ? "pro" : undefined), one, many] as const)
     .filter(([x]) => x > 0)

@@ -33,8 +33,9 @@ export const up = (p: Player, key: AttrKey, k: number) => over(p.a[key] ?? 60) *
  *    holds a star, or a strange build, or a very good thumb, to numbers somebody could believe, and an average thumb hardly meets it.
  */
 const BEFORE: [overall: number, much: number][] = [[60, 0], [70, 0.1], [80, 0.35], [88, 1.15], [97, 2]];
-const known2 = (p: Player & { keen?: number }) => {
-  const t = BEFORE, o = p.ovr;
+const known2 = (p: Player & { keen?: number; worth?: number }) => {
+  // (`worth`: every build of the new builder ends at 95 whatever is in it. The defense goes by what he can really do.)
+  const t = BEFORE, o = p.worth ?? p.ovr;
   const k = t.findIndex((x) => o <= x[0]);
   if (k === 0) return 0;
   const [[a, x], [b, y]] = k < 0 ? [t.at(-1)!, t.at(-1)!] : [t[k - 1]!, t[k]!];
@@ -168,6 +169,11 @@ export const PASS = {
   /** And they come after him sooner: seconds off what his line gives him. */
   rushed: (p: Player) => known2(p) * 0.9,
 };
+/**
+ * A clean start for a receiver of the builder since Dec 28, 2026 (`worth`). It used to leave his man standing at the snap: he was open at once, got it short, and every
+ * point of Release cost him yards. Now it is what it says: he is by his man on the way up, so much more often, and the long ball is on.
+ */
+export const CLEAN = (p: Player & { worth?: number }): number => (p.worth === undefined || p.p !== "WR" ? 0 : 0.28);
 /** Running a route with his own feet. */
 export const FEET = {
   /** Against a corner up on him at the snap; and his first steps off the line whoever is there: speed over his own, for this long (Release). */
@@ -195,7 +201,7 @@ export const SHADOWED = {
  * and he is looked for first (session.ts `forgotten`), so it is spread over the game.
  */
 export const STAR = { from: 88, after: 0.6, most: 1.8, cuts: 0.55, thumb: 4, least: 1.2, top: 2.1, fade: 0.3, dry: 4 };
-export const star = (p: Player) => (p.p === "WR" ? Math.max(0, Math.min(1, (p.ovr - STAR.from) / (97 - STAR.from))) : 0);
+export const star = (p: Player) => (p.p === "WR" ? Math.max(0, Math.min(1, (((p as Player & { worth?: number }).worth ?? p.ovr) - STAR.from) / (97 - STAR.from))) : 0);
 /** A break won by more (Route running), and seconds longer on a man he blocks (Pass blocking, Run blocking). */
 export const ROUTE = (p: Player) => up(p, "rte", 0.045);
 /** `flat`: how often a man he gets to in time goes on his back there and then. */

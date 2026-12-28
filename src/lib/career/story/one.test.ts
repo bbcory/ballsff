@@ -43,7 +43,7 @@ describe("one conversation at a time", () => {
       const { steps, ids } = year(sport, i, true);
       for (const x of steps) expect(x.ids.length).toBeLessThanOrEqual(1);
       for (const id of ids) got[id] = (got[id] ?? 0) + 1;
-      expect(steps[0]!.ids[0], "the coach (or a parent) first").toMatch(sport === "nba" ? /^nba\.hs\.open-/ : /^nfl\.hs\.open-/);
+      expect(steps[0]!.ids[0], "the coach (or a parent) first").toMatch(sport === "nba" ? /^nba\.hs\.open-/ : /^nfl\.hs\.open-paper$/);
     }
     const [offer, rival, signing] = sport === "nba" ? ["nba.hs.first-offer", "nba.hs.rival-roommate", "nba.hs.signing"] : ["all.hs.first-offer", "all.hs.rival-intro", "all.hs.signing"];
     expect(got[offer!] ?? 0).toBeGreaterThanOrEqual(6);
