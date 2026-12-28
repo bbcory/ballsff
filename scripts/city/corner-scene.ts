@@ -337,7 +337,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   cat({ bar, ball }, [-23, 2.3, 6.15], 1.4, "#4a4e59");
   await rest();
   // ── the left side of Coral Street ───────────────────────────────────────
-  const CREAM = col("#f1e2c2");
+  const CREAM = col("#eac08a");
   const STONE = col("#e6dccb");
   await rest();
   // THE SHOE WALL: brick, three floors. The shop is two of them: the windows below and a second wall of boxes above.
