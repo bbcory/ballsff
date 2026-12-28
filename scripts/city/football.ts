@@ -176,8 +176,10 @@ function stride(dt: number, t: number) {
   sign.style.pointerEvents = at ? "auto" : "none";
   // Walking at it: in. (Out again with the thumb still held, not until he has let it go once.)
   if (p.much === 0) me.barred = false;
-  me.knock = !me.barred && goesInLot(me.x, me.z, me.heading, p.much > 0) ? me.knock + dt : 0;
-  if (me.knock >= 0.25) void enter();
+  // (Short steps at it add up: a lifted thumb lets the count run down slowly, it does not start again.)
+  const going = !me.barred && goesInLot(me.x, me.z, me.heading, p.much > 0);
+  me.knock = going ? me.knock + dt : Math.max(0, me.knock - dt * 0.15);
+  if (going && me.knock >= 0.12) void enter();
 }
 
 const start = performance.now();
