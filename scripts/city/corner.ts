@@ -284,8 +284,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
       // (For the picture they look over at you all the time. Walked past, they do it by themselves: notice.ts.)
       const LOOK: Record<string, number | undefined> = walking ? {} : place.looks;
-      // (And those on the court, who are never near.)
-      const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2, "city-passer": 2, "city-catcher": 2, "city-leaner": 2, "city-sitter": 2 };
+      // (And all of crowd-full.ts in the lightest build too: a quarter of the triangles, and the same face and clothes.)
+      const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2, ...Object.fromEntries(MORE.map((m) => [m.id, 2 as const])) };
       for (const q2 of [...FULL, ...NEAR, ...MORE]) {
         const p = asParent(q2, home);
         const spot = where[p.id];
@@ -297,7 +297,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         const one = goes ? walker(p, night, far[p.id] ?? 1) : LIVE ? alive(p, night, far[p.id] ?? 1, LOOK[p.id] ?? 0) : person(STEP[p.id] ? { ...p, walks: STEP[p.id]! } : p, night, false, far[p.id] ?? 1, LOOK[p.id] ?? 0);
         keep({ dispose: one.gone });
         const [x, y, z, turn] = spot;
-        one.ath.root.position.set(x, one.seat ? 1.7 - one.seat : y, z);
+        one.ath.root.position.set(x, one.seat ? (p.id === "city-client" ? y : 1.7) - one.seat : y, z);
         one.ath.root.rotation.y = turn;
         one.ath.root.updateMatrixWorld(true);
         town.mark("a piece");

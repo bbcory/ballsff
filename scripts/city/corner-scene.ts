@@ -942,9 +942,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   // ── the small things that make it somebody's street ──
   await rest();
-  // In FRESH CUTS: somebody in the middle chair under a white cape, the barber behind him.
-  stand(-27.1, 2.2, -50.65, Math.PI / 2, "#f6efe2", "#f6efe2", 1, 0.98);
-  stand(-28.5, 0.5, -51.4, Math.PI / 2 - 0.3, "#27324f", "#20242c", 0, 1.02);
   await rest();
   // On her balcony over the barber's, Mrs. upstairs waters the pots: the can tipped, a thread of water.
   stand(-22.6, 13.5, -59.2, 0.5, "#e8735a", "#d8c39a", 0, 0.92);

@@ -13,7 +13,9 @@ const WINDOW = wear(["ltee", OLIVE, SAND], ["cargo", SLATE, INK], ["boots", SAND
 const SHOPPER = wear(["tee", ROSE, CREAM], ["jeans", DENIM, SAND], ["runner", WHITE, ROSE, WHITE], ["bucket", CREAM, ROSE], { glasses: "square", glassC: INK });
 const PASSER = wear(["tank", CORAL, CREAM], ["shorts", INK, CORAL], ["hightop", WHITE, CORAL, SAND], ["none", CORAL, CREAM], { number: true, band: "thin", bandC: CREAM, socks: "high", sockC: WHITE });
 const CATCHER = wear(["tee", TEAL, SEA], ["shorts", SLATE, TEAL], ["hightop", TEAL, CREAM, WHITE], ["none", TEAL, SEA], { wrist: "both", wristC: SEA });
-const LEANER = wear(["ltee", SUN, INK], ["joggers", INK, SUN], ["court", CREAM, SUN, SAND], ["phones", INK, SUN]);
+const LEANER = wear(["hoodie", OLIVE, CREAM], ["joggers", SAND, OLIVE], ["court", CREAM, OLIVE, SAND], ["phones", CREAM, OLIVE]);
+const BARBER = wear(["polo", WHITE, NAVY], ["longs", SLATE, INK], ["court", INK, WHITE, WHITE], ["none", NAVY, WHITE], { glasses: "square", glassC: INK });
+const CLIENT = wear(["tee", SAND, BROWN], ["jeans", DENIM, SAND], ["runner", WHITE, DENIM, WHITE], ["none", SAND, BROWN]);
 const TURNED = wear(["tank", CREAM, BRICK], ["longs", BRICK, CREAM], ["hightop", BRICK, CREAM, SAND], ["wrap", TEAL, CREAM], { chain: "gold" });
 const BUSKER = wear(["ltee", CREAM, OLIVE], ["jeans", SLATE, SAND], ["boots", BROWN, INK, SAND], ["bandana", BRICK, CREAM], { glasses: "round", glassC: BROWN });
 const HOOPER = wear(["tank", NAVY, SUN], ["shorts", SUN, NAVY], ["hightop", SUN, NAVY, WHITE], ["none", SUN, NAVY], { number: true, wrist: "right", wristC: SUN });
@@ -55,6 +57,13 @@ export const MORE: readonly FullPerson[] = [
   who("city-hooper", "A young man", "Has been waiting a while", 19, 1.02, { skin: "#754a31", build: { shoulders: 0.98, chest: 0.94, waist: 0.9, arms: 0.96, legs: 1.04, neck: 0.96 },
     hero: { head: "n", face: { chin: 0.1, smile: -0.1 }, frame: "lean", flesh: { belly: -0.4 }, hair: { style: "sponge", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 8, color: "#15110f" }, eye: "#2a1509", marks: {} } },
     HOOPER, over(HOOPER, NAVY, SUN), { tilt: [0.05, -0.08, 0.3] }),
+  // FRESH CUTS: the barber, and somebody in the middle chair under the cape.
+  who("city-barber", "The barber", "Talks while he cuts", 44, 1.01, { skin: "#8d5a3c", build: { shoulders: 1, chest: 1, waist: 1.04, arms: 1, legs: 0.98, neck: 1.02 },
+    hero: { head: "h", face: { age: 0.5, smile: 0.3 }, frame: "soft", flesh: { belly: 0.2 }, hair: { style: "sponge", color: "#15110f" }, beard: { style: "beard", color: "#15110f" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: {} } } },
+    BARBER, BARBER, { apron: NAVY, reach: [[0.1, 0.7, 0.3], [-0.06, 0.74, 0.3]], tilt: [-0.1, 0, 0] }),
+  who("city-client", "In the chair", "Holds very still", 31, 0.96, { skin: "#c48a62", build: { shoulders: 0.94, chest: 0.94, waist: 0.96, arms: 0.92, legs: 0.98, neck: 0.95 },
+    hero: { head: "n", face: { brow: -0.3 }, frame: "lean", flesh: { belly: 0 }, hair: { style: "curly", color: "#35231a" }, beard: { style: "stubble", color: "#35231a" }, brow: { style: 8, color: "#35231a" }, eye: "#4a2a16", marks: {} } } },
+    CLIENT, CLIENT, { pose: "b_sit", pack: "nba-offball", apron: WHITE }),
 ];
 
 /** Where each stands: x, y, z and which way they face (0 = toward +z). */
@@ -72,4 +81,7 @@ export const MORE_AT: Record<string, [number, number, number, number]> = {
   // The busker by the guitar case, and somebody at the fence who looks across the street.
   "city-busker": [-15, 0.5, -60.7, 0.2],
   "city-hooper": [14.2, 0.5, -44, -Math.PI / 2 + 0.2],
+  // (The client's height is the chair's seat.)
+  "city-barber": [-28.5, 0.5, -51.4, Math.PI / 2 - 0.3],
+  "city-client": [-27.1, 2.75, -50.65, Math.PI / 2],
 };
