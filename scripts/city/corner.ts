@@ -9,7 +9,7 @@
 //   the numbers. Turning the phone and the Day / Night button change the picture inside the page, without loading it again.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { finish, letters } from "@/components/park/courts/kit";
+import { letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -24,6 +24,7 @@ import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, 
 import { cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
 import { nightAt } from "./hour";
+import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
 import { startRatio } from "./pace";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
@@ -200,7 +201,6 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   street.add(place.group);
   scene.add(street, ...place.lights);
   scene.environment = env;
-  scene.environmentIntensity = night ? 0.12 : 0.3;
   /** Somebody and the dark under them, at the place the view gives them. */
   const both = (id: string, root: THREE.Object3D, dark: THREE.Object3D | null, lift = 0) => {
     inStreet.add(id);
@@ -375,8 +375,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
 
   // The camera: behind the player and a little above, down the street to the sea. Upright it stands further back and looks up more.
   const cam = new THREE.PerspectiveCamera(38, W / Ht, 0.5, 9000);
-  const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
-  const picture = town.picture ?? (Picture.can(r) ? (town.on ? new Picture(PHONE ? 2 : 4, finish(grade)) : keep(new Picture(4, finish(grade)))) : null);
+  const picture = town.picture ?? (Picture.can(r) ? (town.on ? graded(new Picture(PHONE ? 2 : 4, FINISH)) : keep(graded(new Picture(4, FINISH)))) : null);
   stats["glow"] = !!picture;
   Object.assign(town, { picture, scene });
   const frame = () => {
@@ -394,7 +393,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   keep({ dispose: () => shades.gone() });
   const draw = () => {
     shades.sync();
-    r.toneMappingExposure = night ? 1.12 : 1.0;
+    r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
+    scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
     r.info.reset();
     if (picture) picture.render(r, scene, cam);
     else r.render(scene, cam);
@@ -474,7 +474,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
 
 // (No hour asked for: the phone's own clock says, and the button still changes it.)
 if (town.on) town.night = nightAt(q.get("hour"));
-let now = await stand(nightAt(q.get("hour")));
+// (&clock=19.2: the town at that hour, standing.)
+setDay(q.has("clock") ? lookAt(num("clock", 12)) : plain(nightAt(q.get("hour"))));
+let now = await stand(daylight.n.value > 0.5);
 let ms = 0;
 if (town.on) {
   // (Every shader asked for at once, so the chip can work on all of them together, and only then the first picture.)
@@ -898,6 +900,7 @@ if (LIVE) {
       other.textContent = "…";
       await new Promise((ok) => setTimeout(ok, 30));
       try {
+        setDay(plain(!now.night));
         const next = await stand(!now.night);
         if (me.shop) next.inside(true);
         next.move(hour(), 0);
