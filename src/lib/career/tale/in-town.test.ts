@@ -50,7 +50,7 @@ describe("a scene in the town", () => {
     expect(waitingInTown(s).map((w) => w.show.id)).toEqual(["nba.town.wall", "nba.town.two-chairs"]);
   });
   it("one before the draft that nobody answers has an answer of its own, so that it doesn't wait for ever", () => {
-    for (const m of [...PACK.moments, ...FOOTBALL.moments].filter((x) => IN_TOWN[x.id] && x.stage.includes("predraft") && x.choices)) {
+    for (const m of [...PACK.moments, ...CHAIR.moments, ...FOOTBALL.moments].filter((x) => IN_TOWN[x.id] && x.stage.includes("predraft") && x.choices)) {
       expect(m.lapses?.length, m.id).toBeGreaterThan(0);
       expect(m.choices!.some((c) => c.id === m.lapses![0] && !c.if), m.id).toBe(true);
     }
