@@ -1,8 +1,9 @@
 /**
- * City · what the skateboard slides along on Coral Street (?board=1, a trial): a low rail in the left lane and, a hop further on, a bench. One list for the
- * riding (where they are), one thing to draw. Without ?board=1 there are none. They hold him and those who walk like anything else that stands there.
+ * City · what the skateboard slides along on Coral Street (board-on.ts): a low rail in the left lane and, a hop further on, a bench. One list for the
+ * riding (where they are), one thing to draw. Switched off there are none. They hold him and those who walk like anything else that stands there.
  * Feet; x across the street, the sea toward -z.
  */
+import { boardOn } from "./board-on";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { type Box2, BOXES } from "./walk-map";
@@ -17,7 +18,7 @@ export const ALL_EDGES: readonly Edge[] = [
 ];
 /** Sitting on its trucks the board is so much lower than on its wheels: its height on an edge is the edge's less this. */
 export const SITS = 0.1;
-export const EDGES: readonly Edge[] = typeof location !== "undefined" && new URLSearchParams(location.search).get("board") === "1" ? ALL_EDGES : [];
+export const EDGES: readonly Edge[] = boardOn() ? ALL_EDGES : [];
 export const boxOf = (e: Edge): Box2 => ({ name: e.name === "rail" ? "the skate rail" : "the skate bench", x0: Math.min(e.a[0], e.b[0]) - e.half, x1: Math.max(e.a[0], e.b[0]) + e.half, z0: Math.min(e.a[2], e.b[2]), z1: Math.max(e.a[2], e.b[2]) });
 (BOXES as Box2[]).push(...EDGES.map(boxOf));
 /** After dark Mrs. Pell begins her round here (x): with the bench there, a lane further in. */

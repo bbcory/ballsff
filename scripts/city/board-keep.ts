@@ -1,6 +1,6 @@
 /**
  * City · the skateboard's round button by the right thumb, and his board remembered on this phone: had it with him, he has it under his arm
- * the next time. How it rides: board-ride.ts and board-street.ts (only there with ?board=1).
+ * the next time. How it rides: board-ride.ts and board-street.ts (there or not: board-on.ts).
  */
 import type { Skate } from "./board-street";
 

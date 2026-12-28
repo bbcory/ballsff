@@ -368,7 +368,7 @@ if (LIVE) {
     const sign = el("div", "left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
     const cv = r.domElement;
     const hand = youWalk(cv);
-    /** The skateboard (?board=1), and the picture as wide as it is on foot. */
+    /** The skateboard (board-on.ts), and the picture as wide as it is on foot. */
     const skate = skateboard(hand), foot = { v: 0, fov: cam.fov };
     const wider = (by: number) => {
       if (Math.abs(cam.fov - foot.fov - by) > 0.01) (cam.fov = foot.fov + by), cam.updateProjectionMatrix();

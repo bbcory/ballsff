@@ -112,7 +112,7 @@ const round = pressing();
 let shoulder = 0;
 /** His thumbs and the camera they turn: one for all the streets. */
 const hand = youWalk(cv);
-/** The skateboard (?board=1). */
+/** The skateboard (board-on.ts). */
 const skate = skateboard(hand);
 const wider = (by: number) => {
   const fov = num("fov", W > Ht ? 38 : 62) + by;

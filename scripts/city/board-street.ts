@@ -1,7 +1,8 @@
 /**
- * City · the skateboard on a street (?board=1, a trial: without it nothing here does anything). How it rides is board-ride.ts; this is what the three streets share:
+ * City · the skateboard on a street (board-on.ts: switched off, nothing here does anything). How it rides is board-ride.ts; this is what the three streets share:
  * the one board, its button and its camera. How he looks on it is board-him.ts, which puts itself in `draws` and is only loaded with the board.
  */
+import { boardOn } from "./board-on";
 import type * as THREE from "three";
 import { he } from "./notice";
 import { boardButton } from "./board-keep";
@@ -53,10 +54,10 @@ export interface Skate {
   over(): void;
 }
 let one: Skate | null | undefined;
-/** The board, or null without ?board=1. */
+/** The board, or null when it is switched off (board-on.ts). */
 export function skateboard(hand: You): Skate | null {
   if (one !== undefined) return one;
-  if (new URLSearchParams(location.search).get("board") !== "1") return (one = null);
+  if (!boardOn()) return (one = null);
   const b = new Board(), eye = new Sees();
   // (Asked for, he has it under his arm from the first picture: it never comes out of nowhere.)
   let [shown, going, last, arm] = [-1e9, 0, null as Shot | null, true];

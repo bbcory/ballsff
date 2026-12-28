@@ -772,7 +772,7 @@ if (LIVE) {
 const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, bend: 0, by: 0, way: "", door: "" as string | null, shop: false, rack: "", wait: false, knock: 0 };
   /** His thumbs and the camera they turn: one for all the streets. */
   let hand: You | null = null;
-  /** The skateboard (?board=1). */
+  /** The skateboard (board-on.ts). */
   let skate: Skate | null = null;
   /**
    * The street for somebody in the air over the rail and the bench: all that stands there but those two. (What holds one here is taken from what is drawn, anew with
