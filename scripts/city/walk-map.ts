@@ -11,7 +11,7 @@ export type Ground = { bounds: { x0: number; x1: number; z0: number; z1: number 
 /** Half a body. */
 export const BODY = 0.95;
 /** The street as far as one may go: the shop fronts on the left, the court's fence on the right, the tram stop's kerb, the top of the street. */
-export const BOUNDS = { x0: -24, x1: 25.6, z0: -72.4, z1: 31 };
+export const BOUNDS = { x0: -24, x1: 25.6, z0: -72.4, z1: 39.3 };
 /** Things one walks round. (What hangs on a wall, the barber's pole, holds nobody.) */
 export const BOXES: readonly Box2[] = [
   { name: "Lou's stand", x0: 14, x1: 26, z0: -5.2, z1: 7.2 },

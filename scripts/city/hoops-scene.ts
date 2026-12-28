@@ -7,12 +7,17 @@
  * Nobody can walk here yet. Feet; both streets run toward -z. Scripts only: nothing in the app.
  */
 import * as THREE from "three";
+import { GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
 import { bay } from "./coral-water";
+import { takeSolids } from "./solids";
 import { col, dots, roll, type Keep, type Lamp, type Person } from "@/components/park/courts/kit";
 import { farShore } from "./corner-far";
 import { seaY } from "./corner-ground";
 import type { V3 } from "./corner-kit";
 import { courtOn, type Slab } from "./hoops-ground";
+import { chevrons, middle, word } from "./corner-road";
+import { cat } from "./street-bits";
+import { gymThings, hoopsThings } from "./street-things";
 import { BOSS } from "./hoops-paint";
 import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
 
@@ -64,6 +69,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
 
   // ── the gate ──
   const gz = -14;
+  // (Its cat, up on the left footing.)
+  cat({ bar, ball }, [-16.4, 3.2, gz + 1.75], 0.5);
   await rest();
   for (const s of [-1, 1]) {
     box(s * 17 - 2.1, s * 17 + 2.1, 0.5, 3.2, gz - 2.1, gz + 2.1, STONE);
@@ -141,6 +148,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     if (night) halos.push({ at: [-19, 1.6, z], size: 6, kind: 0, c: c3(0.9, 0.6, 0.26) });
   }
   // The painter's ladder and tins stay by day: the wall is new since this morning.
+  ladderStands(!night);
   if (!night) {
     for (const d of [0, 1.6]) bar([-19.6, 0.5, -88 - d], [-23.6, 16, -88 - d], 0.12, col("#d9c08a"));
     for (let i = 1; i < 10; i++) bar([-19.6 - i * 0.4, 0.5 + i * 1.55, -88], [-19.6 - i * 0.4, 0.5 + i * 1.55, -89.6], 0.08, col("#d9c08a"));
@@ -278,6 +286,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   hill(100, -3300, 900, 180, 300, "#3a625c");
 
   // ── the street's own things ──
+  hoopsThings({ slab, bar, ball });
   post(-15, 6, 1);
   await rest();
   post(15, -34, -1);
@@ -330,6 +339,13 @@ export async function street(o: PlaceOptions): Promise<Place> {
   ];
   // (At night the kids have gone home; the net still swings.)
   const figures: Parameters<typeof finishPlace>[1]["figures"] = [
+    // (By the things that stand about, street-things.ts.)
+    ["teen", -20.4, -46.5, 2.6, 0.5, "pocket"],
+    ["mother", -22.2, -28, R, 0.5, "sitB"],
+    ["skater", -19.6, -6, -0.3, 0.5, "fold"],
+    ["student", 20.4, -28, -R, 0.5],
+    ["big-man", 22.2, -40, -R, 0.5, "sitB"],
+    ["shopkeeper", -21.4, -94, R, 0.5, "sitB"],
     ...(night ? [] : ([["twin-a", 1.6, -8.4, Math.PI, 0, "film"], ["twin-b", 5.4, -11, -1.3, 0]] as Parameters<typeof finishPlace>[1]["figures"])),
     ["hooper", -9.5, -30, Math.PI + 0.15, 0, "walk"],
     ["student", -17.5, -66, -R, 0.5, "film"],
@@ -341,7 +357,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     ["shopkeeper", -20, -150, R, 0.5, "carry"],
     ...(night ? ([["skater", 20.4, -66.4, R, 0.5, "film"], ["nurse", -17.8, -56, -R + 0.4, 0.5, "pocket"]] as Parameters<typeof finishPlace>[1]["figures"]) : ([["painter", -20.6, -84, -R, 0.5]] as Parameters<typeof finishPlace>[1]["figures"])),
   ];
-  return await finishPlace(k, {
+  const made = await finishPlace(k, {
     keep,
     aniso: o.aniso,
     live: o.live,
@@ -355,6 +371,9 @@ export async function street(o: PlaceOptions): Promise<Place> {
         dashes(c, -134, -230);
         crossing(c, -34);
         crossing(c, -110);
+        word(c, "HOOPS ST", 0, -20, 19, 8);
+        middle(c, 0, -60, 8.6);
+        chevrons(c, -103);
         // A ball's own path: footprints of paint from the gate to the Cage.
         c.fillStyle = "rgba(232,128,58,0.8)";
         for (let i = 0; i < 15; i++) {
@@ -394,6 +413,9 @@ export async function street(o: PlaceOptions): Promise<Place> {
     looks: {},
     cam: { wide: { fov: 42, from: [5.4, 6.4, 38], to: [1.4, 12, -60], you: [-3.4, 0, 14, Math.PI - 0.35] }, tall: { fov: 64, from: [2, 5.6, 34], to: [2, 13, -46], you: [-1.6, 0, 15, Math.PI - 0.25] } },
   });
+  // (What stands blocks, and only that: solids.ts.)
+  takeSolids(made.group, HOOPS_ST);
+  return made;
 }
 
 export async function gym(o: PlaceOptions): Promise<Place> {
@@ -562,6 +584,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   farShore({ night, T: k.T, F, X, halos, beams, rnd: k.rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar } as Parameters<typeof farShore>[0], "b");
 
   // ── the street's own things ──
+  gymThings({ slab, bar, ball });
   post(-15, 4, 1);
   await rest();
   post(15, -92, -1);
@@ -610,6 +633,13 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     live: o.live,
     rest,
     figures: [
+      // (By the things that stand about, street-things.ts.)
+      ["teen", -22.2, -26, R, 0.5, "sitB"],
+      ["hooper", -19.6, -64, -R, 0.5],
+      ["student", -20, -12, 0.4, 0.5, "pocket"],
+      ["mother", 20.2, -10, -R, 0.5],
+      ["runner", 22.2, -18, -R, 0.5, "sitB"],
+      ["skater", 21.6, -106, -R, 0.5, "sitB"],
       ["hooper", 6.4, -22, Math.PI - 0.3, 0, "walk"],
       ["twin-a", -19, -100, 0.2, 0.5],
       ["sunhat", -17.4, -98, -0.6, 0.5, "pocket"],
@@ -629,7 +659,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
       road(c, r) {
         // A whole court worn into the road, long after its paint was new.
         c.save();
-        c.globalAlpha = 0.62;
+        c.globalAlpha = 0.88;
         c.strokeStyle = "#f4ead2";
         c.lineWidth = 0.45;
         const [z0, z1] = [-86, -4];
@@ -638,9 +668,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
         c.moveTo(-12.4, (z0 + z1) / 2);
         c.lineTo(12.4, (z0 + z1) / 2);
         c.stroke();
-        c.beginPath();
-        c.ellipse(0, (z0 + z1) / 2, 6, 6, 0, 0, 7);
-        c.stroke();
+        middle(c, 0, (z0 + z1) / 2, 7);
         for (const [z, s] of [[z1, -1], [z0, 1]] as const) {
           c.fillStyle = "rgba(224,122,74,0.55)";
           c.fillRect(-6, Math.min(z, z + s * 19), 12, 19);
@@ -651,7 +679,8 @@ export async function gym(o: PlaceOptions): Promise<Place> {
         }
         c.restore();
         // (Worn through where the tyres and the shoes go.)
-        c.fillStyle = "rgba(74,74,79,0.55)";
+        word(c, "GYM ST", 0, -108, 18, 8);
+        c.fillStyle = "rgba(59,53,51,0.55)";
         for (let i = 0; i < 260; i++) c.fillRect(-13 + r() * 26, -88 + r() * 86, 0.4 + r() * 2.2, 0.3 + r() * 1.6);
         crossing(c, -132);
       },
@@ -696,6 +725,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   p.group.add(bay({ n: p.u.n, t: p.u.t, sun: k.H.sun, sunC: c3(5, 3.4, 1.9), streaks: [{ at: [moon.x * 6000, moon.z * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }, { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) }] }, keep));
   // (Moths at the lamp over the arch.)
   if (night) p.group.add(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t));
+  takeSolids(p.group, GYM_ST);
   return p;
 }
 export const PLACES = { street, gym } as const;

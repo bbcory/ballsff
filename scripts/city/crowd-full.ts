@@ -1,0 +1,64 @@
+/**
+ * City — more of Coral Street's people, made in full as the grandmother with the dog is (people.ts NEAR): three at the shop windows you walk past,
+ * and five at the court in place of eight plain ones who stood in one clump in the same white and navy. corner-scene.ts gives each a place
+ * (MORE_AT), corner.ts makes them with the others.
+ */
+import { HERS, wear, type FullPerson } from "./people";
+
+const [CORAL, CREAM, BRICK, TEAL, SEA] = ["#e8735a", "#f3e6cc", "#a5533c", "#1f8f95", "#8fd0cc"];
+const [NAVY, DENIM, SAND, SLATE, INK, WHITE, SUN, OLIVE, ROSE, BROWN] = ["#27324f", "#4a6f9e", "#d8c39a", "#5d6673", "#20242c", "#f4f4f0", "#f0b84a", "#69704a", "#e7a79a", "#6d4a35"];
+
+const KID = wear(["hoodie", SUN, BRICK], ["shorts", NAVY, SUN], ["hightop", BRICK, WHITE, WHITE], ["capback", NAVY, SUN]);
+const WINDOW = wear(["ltee", OLIVE, SAND], ["cargo", SLATE, INK], ["boots", SAND, BROWN, INK], ["beanie", BRICK, CREAM]);
+const SHOPPER = wear(["tee", ROSE, CREAM], ["jeans", DENIM, SAND], ["runner", WHITE, ROSE, WHITE], ["bucket", CREAM, ROSE], { glasses: "square", glassC: INK });
+const PASSER = wear(["tank", CORAL, CREAM], ["shorts", INK, CORAL], ["hightop", WHITE, CORAL, SAND], ["none", CORAL, CREAM], { number: true, band: "thin", bandC: CREAM, socks: "high", sockC: WHITE });
+const CATCHER = wear(["tee", TEAL, SEA], ["shorts", SLATE, TEAL], ["hightop", TEAL, CREAM, WHITE], ["none", TEAL, SEA], { wrist: "both", wristC: SEA });
+const LEANER = wear(["ltee", SUN, INK], ["joggers", INK, SUN], ["court", CREAM, SUN, SAND], ["phones", INK, SUN]);
+const TURNED = wear(["tank", CREAM, BRICK], ["longs", BRICK, CREAM], ["hightop", BRICK, CREAM, SAND], ["wrap", TEAL, CREAM], { chain: "gold" });
+const BENCH = wear(["zipped", SEA, TEAL], ["track", NAVY, SEA], ["runner", CORAL, WHITE, WHITE], ["cap", SEA, NAVY]);
+
+/** What each wears by night: the same, a top with sleeves over it. */
+const over = (o: FullPerson["day"], a: string, b: string): FullPerson["day"] => ({ ...o, top: "zipped", topA: a, topB: b });
+const who = (id: string, name: string, doing: string, age: number, size: number, look: FullPerson["look"], day: FullPerson["day"], night: FullPerson["day"], more: Partial<FullPerson> = {}): FullPerson =>
+  ({ id, name, age, doing, story: "Somebody of Coral Street.", size, look, day, night, pose: "i_tall", holds: null, ...more });
+
+export const MORE: readonly FullPerson[] = [
+  who("city-kid", "A boy", "Wants those shoes", 14, 0.82, { skin: "#c48a62", build: { shoulders: 0.84, chest: 0.88, waist: 0.96, arms: 0.9, legs: 0.94, neck: 0.85 },
+    hero: { head: "q", face: { brow: -0.8, chin: -0.1, cheeks: 0.1, nose: -0.4 }, frame: "lean", flesh: { belly: -0.3 }, hair: { style: "curly", color: "#35231a" }, beard: { style: "none", color: "#35231a" }, brow: { style: 7, color: "#35231a" }, eye: "#4a2a16", marks: { freckles: 0.4 } } },
+    KID, over(KID, BRICK, SUN), { head: 1.14, tilt: [-0.12, 0, 0] }),
+  who("city-looker", "A man", "Comes every day", 33, 0.98, { skin: "#54301f", build: { shoulders: 1.04, chest: 1, waist: 0.98, arms: 1, legs: 1, neck: 1 },
+    hero: { head: "r", face: { jaw: 0.3, nlen: 0.2 }, frame: "lean", flesh: { belly: 0 }, hair: { style: "twists", color: "#15110f" }, beard: { style: "beard", color: "#15110f" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: {} } },
+    WINDOW, over(WINDOW, SLATE, SAND)),
+  who("city-shopper", "A woman", "Makes up her mind", 29, 0.91, { skin: "#e2b391", build: HERS.build,
+    hero: { head: "a", face: { ...HERS.face, smile: 0.2 }, frame: "lean", flesh: { seat: 0.35, guns: -0.6 }, hair: { style: "wavy", color: "#6d4a35" }, beard: { style: "none", color: "#6d4a35" }, brow: { style: 7, color: "#35231a" }, eye: "#4a7a8c", marks: { blush: 0.4 } } },
+    SHOPPER, over(SHOPPER, CORAL, CREAM), { head: 1.1, hands: 0.8, feet: 0.84, close: 0.07, earrings: SUN }),
+  who("city-passer", "A man", "Has the ball", 24, 1.03, { skin: "#8d5a3c", build: { shoulders: 1.05, chest: 1, waist: 0.94, arms: 1.02, legs: 1.02, neck: 1 },
+    hero: { head: "h", face: { chin: 0.2 }, frame: "lean", flesh: { belly: -0.3 }, hair: { style: "dreads", color: "#15110f" }, beard: { style: "stubble", color: "#15110f" }, brow: { style: 8, color: "#15110f" }, eye: "#2a1509", marks: {} } },
+    PASSER, over(PASSER, CORAL, INK), { holds: "pass" }),
+  who("city-catcher", "A woman", "Calls for it", 22, 0.96, { skin: "#b9805a", build: { ...HERS.build, shoulders: 0.86, legs: 0.94 },
+    hero: { head: "a", face: { ...HERS.face, smile: 0.5 }, frame: "lean", flesh: { guns: -0.2 }, hair: { style: "cornrows", color: "#241812" }, beard: { style: "none", color: "#241812" }, brow: { style: 7, color: "#241812" }, eye: "#4a2a16", marks: {} } },
+    CATCHER, over(CATCHER, TEAL, SEA), { head: 1.08, hands: 0.85, feet: 0.9, reach: [[0.08, 0.68, 0.27], [-0.08, 0.68, 0.27]] }),
+  who("city-leaner", "A man", "Waits for next", 27, 1, { skin: "#dca880", build: { shoulders: 0.96, chest: 0.94, waist: 0.92, arms: 0.94, legs: 1, neck: 0.98 },
+    hero: { head: "n", face: { nose: 0.2, smile: -0.1 }, frame: "lean", flesh: { belly: -0.1 }, hair: { style: "straight", color: "#b58a4a" }, beard: { style: "none", color: "#6d4a35" }, brow: { style: 5, color: "#6d4a35" }, eye: "#4a7a8c", marks: {} } },
+    LEANER, over(LEANER, SUN, INK), { tilt: [0.08, 0.14, -0.3], bow: -0.08 }),
+  who("city-turned", "A big man", "Tells them how", 36, 1.05, { skin: "#6e432d", build: { shoulders: 1.1, chest: 1.12, waist: 1.14, arms: 1.1, legs: 1.02, neck: 1.1 },
+    hero: { head: "p", face: { jaw: 0.4, cheeks: 0.3 }, frame: "soft", flesh: { belly: 0.45 }, hair: { style: "bald", color: "#15110f" }, beard: { style: "beard", color: "#241812" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: {} } },
+    TURNED, over(TURNED, BRICK, CREAM), { reach: [[0.2, 0.62, 0.2], null], laughs: true }),
+  who("city-sitter", "A girl", "Ties nothing, watches", 17, 0.9, { skin: "#f0c6a6", build: { ...HERS.build, shoulders: 0.82 },
+    hero: { head: "a", face: { ...HERS.face }, frame: "lean", flesh: { guns: -0.4 }, hair: { style: "long", color: "#8d3a22" }, beard: { style: "none", color: "#8d3a22" }, brow: { style: 7, color: "#6d4a35" }, eye: "#4a6f9e", marks: { freckles: 0.6 } } },
+    BENCH, over(BENCH, NAVY, SEA), { head: 1.1, hands: 0.8, feet: 0.86, pose: "b_sit", pack: "nba-offball" }),
+];
+
+/** Where each stands: x, y, z and which way they face (0 = toward +z). */
+export const MORE_AT: Record<string, [number, number, number, number]> = {
+  // Two at THE SHOE WALL's window, one at DRIP SHOP's.
+  "city-kid": [-20.6, 0.5, -8.6, -Math.PI / 2],
+  "city-looker": [-20.9, 0.5, -11.4, -Math.PI / 2 + 0.3],
+  "city-shopper": [-21.2, 0.5, -33.4, -Math.PI / 2 - 0.2],
+  // The court: a pass in the air between two, one with his back to the fence, one turned to the street, one on the bench.
+  "city-passer": [20.2, 0.5, -58, 0.12],
+  "city-catcher": [21.4, 0.5, -48.5, Math.PI + 0.15],
+  "city-leaner": [15.4, 0.5, -61.5, -Math.PI / 2 + 0.35],
+  "city-turned": [17.4, 0.5, -44.8, -Math.PI / 2 - 0.5],
+  "city-sitter": [28.2, 0.5, -37.6, -Math.PI / 2],
+};
