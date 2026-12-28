@@ -515,20 +515,20 @@ export function make(
           for (int i = 0; i < 6; i++) {
             // (Aimed in over the field, long along it: the lamps' pools run nearly into one another.)
             vec2 dd = (vFl.xz - vec2(uLamp[i].x * 0.52, uLamp[i].z)) * vec2(1.0, 0.82);
-            pools += exp(-dot(dd, dd) / (uSize.x * uSize.x * ${S ? "0.17" : "0.12"}));
+            ${S ? "float far2 = dot(dd, dd) / (uSize.x * uSize.x * 0.16); pools += 1.0 / (1.0 + far2 * far2 * far2);" : "pools += exp(-dot(dd, dd) / (uSize.x * uSize.x * 0.12));"}
             ${lite ? "" : "vec3 d = normalize(uLamp[i] - vFl); streak += pow(max(dot(r, d), 0.0), 110.0) + 0.12 * pow(max(dot(r, d), 0.0), 12.0);"}
           }
           vec2 near = (vFl.xz - uPlay) * vec2(1.0, 0.75);
           float spot = exp(-dot(near, near) / 900.0);
-          float wash = ${S ? "0.3" : "0.48"} * (1.0 - smoothstep(uSize.x * 0.6, uSize.x + 4.0, abs(vFl.x)));
-          float on = clamp(wash + spot * 0.6, 0.0, 1.3) * (1.0 - uDip * 0.3);
-          vec3 shade = ${S ? "vec3(0.12, 0.19, 0.5)" : "vec3(0.13, 0.17, 0.36)"};
+          float wash = ${S ? "0.1" : "0.48"} * (1.0 - smoothstep(uSize.x * 0.6, uSize.x + 4.0, abs(vFl.x)));
+          float on = clamp(wash + spot * ${S ? "0.38" : "0.6"}, 0.0, 1.3) * (1.0 - uDip * 0.3);
+          vec3 shade = ${S ? "vec3(0.1, 0.17, 0.52)" : "vec3(0.13, 0.17, 0.36)"};
           float ember = uFire * (0.75 + 0.25 * sin(uT * 5.0));
           vec3 lit = shade + mix(vec3(1.3, 1.02, 0.7), vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
           outgoingLight = paint * mix(shade * 0.75 + lit * 0.12, lit, sun);
           // Under each lamp a pool of its own, warmer than the rest of the light, so it is seen to be the lamp's.
           float under = min(pools, 1.15) * (1.0 - uDip * 0.3) * (0.25 + 0.75 * sun);
-          outgoingLight += (paint + 0.022) * ${S ? "vec3(3.3, 2.15, 0.95)" : "vec3(1.85, 1.15, 0.45)"} * under;
+          outgoingLight += (paint + 0.022) * ${S ? "vec3(3.0, 2.05, 1.0)" : "vec3(1.85, 1.15, 0.45)"} * under;
           // The painted lines and numbers come up clean white where a lamp stands over them.
           float chalk = smoothstep(0.42, 0.68, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));
           outgoingLight = mix(outgoingLight, max(outgoingLight, vec3(1.02, 1.0, 0.96)), chalk * clamp(under + spot * 0.6, 0.0, 1.0));
