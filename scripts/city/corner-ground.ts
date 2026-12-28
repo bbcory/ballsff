@@ -671,11 +671,13 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         // (Near him the real sun shadow stands in the painted one's place: never both.)
         float sh = mix(lt.a * uPainted, sunAt(vW + vec3(0.0, 0.08, 0.0)), sunIn(vW));
         vec3 V = normalize(cameraPosition - vW);
-        float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0);
+        float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0) * mix(0.95, 0.6, clamp(uTint.r - uTint.b, 0.0, 0.7) / 0.7);
         // (By day the road a step up, so that he and his shadow stand on something.)
         vec3 day = c * (1.0 + 0.75 * road) * (dayAmb + sunC * sun.y * (1.0 - sh * 0.93)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
         float damp = road * smoothstep(0.5, 0.7, vn(vW.xz * 0.11 + 4.0));
         day = day * (1.0 - damp * 0.16) + sunC * glare * damp * 0.22 * (1.0 - sh);
+        // (Never so bright that the road loses its grain.)
+        day /= 1.0 + 0.3 * max(max(day.r, max(day.g, day.b)) - 0.45, 0.0) * road;
         vec3 pools = lt.rgb * lt.rgb * 1.9;
         float sheenN = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), moon), 0.0), 20.0);
         // The road was hosed at dusk: where it is still wet the lamps and the shop windows lie in it, drawn out toward you.
