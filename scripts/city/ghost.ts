@@ -1,5 +1,7 @@
-// People never move the camera: whoever stands between it and him thins away (a fine weave of holes) and is whole again behind him.
-import { softly } from "./soft";
+// People never move the camera: whoever stands between it and him, or right at the lens, fades away (a fine weave of holes) and comes back.
+// Always the WHOLE of somebody, by one number: body, hair, what they hold, their dog, their dark on the ground, their words. (Decided dot by
+// dot it left a hand in the air, a cooler without its man.) The same for what stands about, a bench, a board, a palm: whole.ts finds the pieces.
+import { eachPicture, softly } from "./soft";
 import * as THREE from "three";
 
 /** Where the middle of him is (x, y, z), and whether it counts (w). One for all the people's paint. */
@@ -7,40 +9,222 @@ export const GHOST = { value: new THREE.Vector4(0, 0, 0, 0) };
 export const ghostAt = (x: number, y: number, z: number): void => void GHOST.value.set(x, y + 3.2, z, 1);
 export const ghostOff = (): void => void (GHOST.value.w = 0);
 
-export const GHOST_HEAD = "uniform vec4 uGhost;";
-/** Nearer the camera than this (feet) is gone altogether, wherever it is in the picture: somebody right beside it filled a quarter of the screen. */
+/** Nearer the camera than this (feet, to the middle of them) somebody is gone altogether, wherever in the picture. */
 export const BESIDE = 5.5;
-/** `q`: the point being painted, as the camera sees it. Right beside the camera: gone. Two feet or more nearer than him, and over him in the picture: thinned. */
-export const ghostBody = (q: string, /** For a person: his middle, so that he goes or stays whole (judged point by point, one who stood across the line was cut through). */ who = q): string => `
-    if (uGhost.w > 0.5) {
+/** How long it takes to go or to come back (seconds). */
+export const FADE = 0.22;
+/** The weave: a dot is drawn while the number is above it. At 0 none is, at 1 all are. */
+const WEAVE = "fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))";
+export const wholeBody = (k: string): string => `if (${k} <= ${WEAVE}) discard;`;
+
+// ── what is far too long to go as one (a row of houses, a rail along the whole street): dot by dot, as before
+export const GHOST_HEAD = "uniform vec4 uGhost; varying float vGo;";
+/** `q`: the point being painted, as the camera sees it. */
+export const ghostBody = (q: string): string => `
+    if (vGo < 1.5) { ${wholeBody("vGo")} }
+    else if (uGhost.w > 0.5) {
       vec3 gq = ${q}; vec3 gh = (viewMatrix * vec4(uGhost.xyz, 1.0)).xyz;
-      if (length(${who}) < ${BESIDE.toFixed(1)}) discard;
+      if (length(gq) < ${BESIDE.toFixed(1)}) discard;
       if (-gq.z < -gh.z - 2.0) {
         vec2 off = abs(gq.xy * (gh.z / gq.z) - gh.xy);
         float over = (1.0 - smoothstep(1.7, 2.8, off.x)) * (1.0 - smoothstep(3.6, 4.8, off.y)) * smoothstep(2.0, 3.0, -gh.z + gq.z);
-        // (Quickly and wholly gone, holes at the rim only: what was left of somebody was a sprinkle of dots over him.)
-        if (smoothstep(0.1, 0.3, over) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+        if (smoothstep(0.1, 0.3, over) > ${WEAVE}) discard;
       }
     }`;
+/** Each piece of the street has a number (0: none) and its place in this small picture says how much of it is there. */
+export const PIECES = 4096;
+const there = new Uint8Array(PIECES * 4).fill(255);
+export const THINGS = { value: new THREE.DataTexture(there, 64, PIECES / 64, THREE.RGBAFormat, THREE.UnsignedByteType) };
+THINGS.value.minFilter = THINGS.value.magFilter = THREE.NearestFilter;
+THINGS.value.needsUpdate = true;
+export const THING_HEAD = "attribute float aThing; uniform sampler2D uThings; varying float vGo;";
+export const THING_BODY = "{ int thing = int(aThing + 0.5); vGo = thing > 0 ? texelFetch(uThings, ivec2(thing & 63, thing >> 6), 0).r : 2.0; }";
 
-const done = new WeakSet<THREE.Material>();
-/** A body of the full kind (standard paint) thins too. Never his own. */
-export function ghostly(root: THREE.Object3D): void {
+// ── who goes, who stays ─────────────────────────────────────────────────────
+interface V { x: number; y: number; z: number }
+/**
+ * Should somebody who stands at `p` (their feet) be gone? At the lens; or between the lens and him, over him in the picture. `was`: they are
+ * gone already: then a little more room before they come back, or somebody walking along the edge would flicker.
+ */
+export function goes(p: V, eye: V, him: V | null, was: boolean, /** How far they and what is theirs reach (feet). */ reach = 0): boolean {
+  if (!him) return false;
+  const more = was ? 0.8 : 0, high = 6.3;
+  const over = Math.max(0, eye.y - p.y - high, p.y - eye.y), flat = Math.hypot(p.x - eye.x, p.z - eye.z);
+  if (Math.hypot(flat, over) < BESIDE + reach + more) return true;
+  const [dx, dz] = [him.x - eye.x, him.z - eye.z], long = Math.hypot(dx, dz);
+  if (long < 1e-3) return false;
+  const along = ((p.x - eye.x) * dx + (p.z - eye.z) * dz) / long, f = along / long;
+  if (along < 0 || along > long - 2 + more * 0.6) return false;
+  // (As wide as they are, and he as he is seen at that distance.)
+  if (Math.abs((p.x - eye.x) * dz - (p.z - eye.z) * dx) / long > 1.2 + 1.5 * f + more * 0.7) return false;
+  const line = eye.y + (him.y - eye.y) * f, half = 3.4 * f + 0.4 + more * 0.5;
+  return p.y < line + half && p.y + high > line - half;
+}
+/** A thing somebody has in their hands or on their lap (a guitar): up off the ground, no bigger than that. It goes by them, not by itself. */
+const held = (b: Box) => b[2] > 1.2 && b[3] < 6 && b[1] - b[0] < 3.2 && b[5] - b[4] < 3.2;
+/** The same for a thing, by the box it fills. */
+export type Box = readonly [x0: number, x1: number, y0: number, y1: number, z0: number, z1: number];
+export function thingGoes(b: Box, eye: V, him: V | null, was: boolean): boolean {
+  if (!him) return false;
+  const more = was ? 0.7 : 0;
+  const d = (v: number, a: number, c: number) => Math.max(a - v, 0, v - c);
+  if (Math.hypot(d(eye.x, b[0], b[1]), d(eye.y, b[2], b[3]), d(eye.z, b[4], b[5])) < 3.6 + more) return true;
+  // From the lens to his middle: does it meet the box, made as much wider as he is, and well before him?
+  const at = [eye.x, eye.y, eye.z], to = [him.x - eye.x, him.y - eye.y, him.z - eye.z], long = Math.hypot(...(to as [number, number, number])) || 1;
+  let [lo, hi] = [0, 1];
+  for (const i of [0, 1, 2]) {
+    const wide = (i === 1 ? 0.8 : 0.6) + more * 0.4, [a, c] = [b[i * 2]! - wide - at[i]!, b[i * 2 + 1]! + wide - at[i]!];
+    if (Math.abs(to[i]!) < 1e-6) {
+      if (a > 0 || c < 0) return false;
+      continue;
+    }
+    const [s, e] = [a / to[i]!, c / to[i]!];
+    (lo = Math.max(lo, Math.min(s, e))), (hi = Math.min(hi, Math.max(s, e)));
+  }
+  return lo <= hi && lo * long < long - 2.6 + more;
+}
+/** One step of the number toward where it belongs. */
+export const fades = (k: number, gone: boolean, dt: number): number => (gone ? Math.max(0, k - dt / FADE) : Math.min(1, k + dt / FADE));
+
+interface One { root: WeakRef<THREE.Object3D>; k: { value: number }; gone: boolean; reach: number; drawn: boolean }
+/** The plain ones (figures.ts), many in one draw: a number each. */
+export interface Many { readonly at: readonly THREE.Vector4[]; readonly body: readonly THREE.Vector4[]; readonly whole: number[] }
+const people = new Set<One>(), crowds = new Set<{ of: WeakRef<Many>; gone: boolean[] }>();
+const known = new WeakMap<THREE.Object3D, One>();
+const boxes: (Box | undefined)[] = [], goneThing: boolean[] = [];
+export const crowd = (m: Many): void => void crowds.add({ of: new WeakRef(m), gone: [] });
+/** Numbers for pieces of a street; the answer gives them back. */
+export function pieces(list: readonly Box[]): { first: number[]; free(): void } {
+  const mine: number[] = [];
+  let i = 1;
+  for (const b of list) {
+    while (i < PIECES && boxes[i]) i++;
+    if (i >= PIECES) (mine.push(0));
+    else (boxes[i] = b), (goneThing[i] = false), (there[i * 4] = 255), mine.push(i);
+  }
+  THINGS.value.needsUpdate = true;
+  return { first: mine, free: () => void mine.forEach((n) => n && ((boxes[n] = undefined), (there[n * 4] = 255))) };
+}
+const spot = new THREE.Vector3(), him = { x: 0, y: 0, z: 0 };
+/** Everybody's number for this picture. */
+export function ghostStep(eye: V, dt: number): void {
+  const g = GHOST.value, h = g.w > 0.5 ? ((him.x = g.x), (him.y = g.y), (him.z = g.z), him) : null;
+  for (const o of people) {
+    const root = o.root.deref();
+    if (!root) {
+      people.delete(o);
+      continue;
+    }
+    root.getWorldPosition(spot);
+    o.gone = goes(spot, eye, h, o.gone, o.reach);
+    // (Who wasn't drawn a moment ago is simply there, or not.)
+    o.k.value = root.visible && !o.drawn ? (o.gone ? 0 : 1) : fades(o.k.value, o.gone, dt);
+    o.drawn = root.visible;
+  }
+  for (const c of crowds) {
+    const m = c.of.deref();
+    if (!m) {
+      crowds.delete(c);
+      continue;
+    }
+    m.at.forEach((a, i) => {
+      const gone = (c.gone[i] = goes(spot.set(a.x, m.body[i]!.z, a.y), eye, h, !!c.gone[i]));
+      m.whole[i] = fades(m.whole[i]!, gone, dt);
+    });
+  }
+  let told = false;
+  for (let i = 1; i < boxes.length; i++) {
+    const b = boxes[i];
+    if (!b) continue;
+    // (Theirs: exactly as much of it as of them.)
+    const his = held(b) ? ownerAt((b[0] + b[1]) / 2, (b[4] + b[5]) / 2) : null;
+    if (his !== null) {
+      const k = Math.round(his * 255);
+      goneThing[i] = his < 0.5;
+      if (there[i * 4] !== k) (there[i * 4] = k), (told = true);
+      continue;
+    }
+    const gone = (goneThing[i] = thingGoes(b, eye, h, !!goneThing[i])), was = there[i * 4]!;
+    if (gone ? !was : was === 255) continue;
+    there[i * 4] = Math.round(fades(was / 255, gone, dt) * 255);
+    told = true;
+  }
+  if (told) THINGS.value.needsUpdate = true;
+}
+/** How much of the nearest who stands here is there; null: nobody does. */
+function ownerAt(x: number, z: number, near = 1.1): number | null {
+  let [k, best] = [null as number | null, near];
+  for (const o of people) {
+    const root = o.root.deref();
+    if (!root?.visible) continue;
+    const d = Math.hypot(root.getWorldPosition(spot).x - x, spot.z - z);
+    if (d < best) (best = d), (k = o.k.value);
+  }
+  for (const c of crowds)
+    c.of.deref()?.at.forEach((a, i, _all) => {
+      const m = c.of.deref()!, d = Math.hypot(a.x - x, a.y - z);
+      if (d < best && m.body[i]!.x > 0) (best = d), (k = m.whole[i]!);
+    });
+  return k;
+}
+/** How much of whoever stands here is there (for their dark on the ground, and their words). 1: nobody stands here, or all of them. */
+export const wholeAt = (x: number, z: number): number => ownerAt(x, z) ?? 1;
+let before = -1;
+eachPicture.add((cam) => {
+  const now = performance.now(), dt = before < 0 ? 1 : (now - before) / 1000;
+  before = now;
+  ghostStep(cam.position, dt > 0.5 ? 1 : dt);
+});
+
+const done = new WeakMap<THREE.Material, One>();
+const whole1 = (f: string) => "uniform float uWhole;\n" + f.replace(/void\s+main\s*\(\s*(void)?\s*\)\s*\{/, (m) => m + ` ${wholeBody("uWhole")}`);
+/** For looking: what came of it. */
+export const GHOSTS = { shared: 0, things: 0, ms: 0 };
+(globalThis as { GHOSTS?: unknown }).GHOSTS = GHOSTS;
+/** Somebody made in full: everything of theirs, whatever it is painted with, goes by their one number. Never his own body. */
+export function ghostly(root: THREE.Object3D, reach = 0): void {
   // (Whoever is made for a street stands in its light too, dark corners and all: soft.ts.)
   softly(root);
+  let one = known.get(root);
+  if (!one) known.set(root, (one = { root: new WeakRef(root), k: { value: 1 }, gone: false, reach, drawn: false })), people.add(one);
+  const who = one;
   root.traverse((o) => {
     for (const mat of [(o as THREE.Mesh).material].flat()) {
-      if (!(mat instanceof THREE.MeshStandardMaterial) || done.has(mat)) continue;
-      done.add(mat);
+      if (!mat) continue;
+      // (Paint shared with somebody else would go by the other's number: there should be none.)
+      if (done.has(mat)) {
+        if (done.get(mat) !== who) GHOSTS.shared++;
+        continue;
+      }
+      done.set(mat, who);
       const [was, key] = [mat.onBeforeCompile, mat.customProgramCacheKey()];
       mat.onBeforeCompile = function (sh, r) {
         was.call(this, sh, r);
-        sh.uniforms["uGhost"] = GHOST;
-        sh.vertexShader = "varying vec3 vMid;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vMid = (viewMatrix * vec4(modelMatrix[3].xyz + vec3(0.0, 3.2, 0.0), 1.0)).xyz;");
-        sh.fragmentShader = GHOST_HEAD + "\nvarying vec3 vMid;\n" + sh.fragmentShader.replace("void main() {", "void main() {" + ghostBody("-vViewPosition", "vMid"));
+        sh.uniforms["uWhole"] = who.k;
+        sh.fragmentShader = whole1(sh.fragmentShader);
       };
       mat.customProgramCacheKey = () => key + "ghost";
       mat.needsUpdate = true;
     }
   });
 }
+/** What somebody plain pushes or carries as a thing of its own (a hand truck): it goes by its owner's number. The answer tells it, once a picture, where they are. */
+export function goesWith(root: THREE.Object3D): (x: number, z: number) => void {
+  const k = { value: 1 };
+  root.traverse((o) => {
+    for (const mat of [(o as THREE.Mesh).material].flat()) {
+      if (!mat) continue;
+      const [was, key] = [mat.onBeforeCompile, mat.customProgramCacheKey()];
+      mat.onBeforeCompile = function (sh, r) {
+        was.call(this, sh, r);
+        sh.uniforms["uWhole"] = k;
+        sh.fragmentShader = whole1(sh.fragmentShader);
+      };
+      mat.customProgramCacheKey = () => key + "with";
+      mat.needsUpdate = true;
+    }
+  });
+  return (x, z) => void (k.value = wholeAt(x, z));
+}
+/** (For the test: is this material somebody else's too?) */
+export const ownerOf = (m: THREE.Material): THREE.Object3D | undefined => done.get(m)?.root.deref();

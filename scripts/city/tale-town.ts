@@ -48,18 +48,21 @@ export class TaleMark {
     x.moveTo(48, 84);
     x.lineTo(62, 116);
     x.lineTo(80, 84);
-    x.fillStyle = "#e8735a";
-    x.strokeStyle = "#fff8ec";
-    x.lineWidth = 9;
+    // (The street's own bubble: paper with an ink line, speech.ts.)
+    x.fillStyle = "#fff5df";
+    x.strokeStyle = "#1b2233";
+    x.lineWidth = 11;
     x.stroke();
     x.fill();
-    x.fillStyle = "#fff8ec";
+    x.fillStyle = "#1b2233";
     for (const at of [38, 64, 90]) (x.beginPath(), x.arc(at, 50, 8.5, 0, 7), x.fill());
     const map = new THREE.CanvasTexture(c);
     map.colorSpace = THREE.SRGBColorSpace;
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
     this.sprite.position.set(...at);
     this.sprite.scale.setScalar(2.6);
+    // (Close to the camera it would fill the picture: there it is gone, and the words at the top say the same.)
+    this.sprite.onBeforeRender = (_r, _s, cam) => void (this.sprite.material.opacity = THREE.MathUtils.smoothstep(this.sprite.position.distanceTo(cam.position), 9, 14));
   }
   into(s: THREE.Object3D) {
     if (this.sprite.parent !== s) s.add(this.sprite);

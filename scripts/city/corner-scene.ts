@@ -7,6 +7,7 @@
  * set back in the wall, a step, a handle and light on the pavement after dark (corner-shops.ts paints them).
  * Built once, lit twice. Feet; x across the street, y up, the sea toward -z.
  */
+import { wholes } from "./whole";
 import { FINE } from "./pace";
 import * as THREE from "three";
 import { at, chunk, col, cones, dots, People, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
@@ -823,7 +824,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   post(13.2, -46, -1);
   post(-13.2, -130, 1);
   post(13.2, -165, -1);
-  C.wall([-14.9, 9.2, -5.9], [-12.7, 9.2, -5.9], 1.8, K.bush, { cell: 9, sway: [0.03, 0.03] });
+  // (On its post: that had been moved, and the bush hung in the air.)
+  C.wall([-14.3, 9.2, 4.1], [-12.1, 9.2, 4.1], 1.8, K.bush, { cell: 9, sway: [0.03, 0.03] });
   palm(14.6, -22, 30, [1.5, -2]);
   palm(14.6, -58, 27, [-1, 1.5]);
   palm(-14.6, -70.5, 33, [2, 1]);
@@ -1425,14 +1427,37 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // The small stories: the man with the hand truck, the kids with their chalk, the guitar (street-life.ts).
   const life = await streetLife({ rest, group, hours: H, keep, night, stays: !!o.live, n: u.n, light: lit(nearest(4, 6)), still: T, soft: (x, z) => shadowOf(x, z, night, keep) });
   await rest();
+  // What closes the view back up the street, past the hoarding: three house fronts with their windows, the road running up to them, a hedge at
+  // their foot and a palm at each end. Before this there stood pale blocks without windows and one round tree. Last of all, so the street's dice
+  // have thrown everything else as before. Nobody gets there: no solids.
+  {
+    const Z = 58, stone = col("#d9cdb8"), brick = col("#fff2ee").multiplyScalar(1.15);
+    for (const [x1, x0, floors, plain, bays, real] of [[34, 12, 2, L.brickPlain, L.brickBay, true], [12, -10, 1, L.coralPlain, L.coralBay, false], [-10, -32, 2, L.coralPlain, L.creamBay, false]] as const) {
+      // (`a` to `b`: left to right as you face it, looking back up the street.)
+      const a: V3 = [x1, 0, Z], b: V3 = [x0, 0, Z], top = 13 + floors * 10.5;
+      F.wall([x1, 0.5, Z], [x0, 0.5, Z], 12.5, plain, { cell: 6 });
+      flats([x1 - 1, 0, Z - 0.05], [x0 + 1, 0, Z - 0.05], 2.5, 1, 8.5, 2, bays, 0.6, 6);
+      flats(a, b, 13, floors, 10.5, 2, bays, 0.5, 6);
+      ledge(a, b, 12.6, 13.2, 0, 0.6, stone);
+      ledge(a, b, top, top + 1.4, 0, 0.9, stone);
+      if (real) S.wall([x1, 0.5, Z - 0.1], [x0, 0.5, Z - 0.1], 1.9, "brick", brick, { cell: 4, foot: 0.5 });
+    }
+    // (Bushes grown into one another, no two the same size or green.)
+    const leaves = [col("#47724a"), col("#578554"), col("#3f6844")];
+    for (let i = 0; i < 17; i++) ball(-9.6 + i * 1.2, 1.15 + ((i * 5) % 7) * 0.09, Z - 1.5 - ((i * 3) % 4) * 0.22, 0.9 + ((i * 7) % 5) * 0.11, leaves[(i * 2) % 3]!);
+    palm(-14, Z - 5, 27, [1.6, -0.8], false);
+    palm(15, Z - 4, 31, [-1.4, -1], false);
+  }
   await surfacesReady(rest);
   group.add(T.mesh(keep, u.n, daylight, true), S.mesh(keep, u, o.aniso, true));
   await rest();
-  group.add(F.mesh(wallTex, "solid", keep, u, daylight), ROOF.mesh(wallTex, "solid", keep, u, daylight, true));
+  group.add(F.mesh(wallTex, "solid", keep, u, daylight, "whole"), ROOF.mesh(wallTex, "solid", keep, u, daylight, true));
   await rest();
-  group.add(C.mesh(cutTex, "cut", keep, u, daylight), X.mesh(cutTex, "blend", keep, u, daylight));
+  group.add(C.mesh(cutTex, "cut", keep, u, daylight, "whole"), X.mesh(cutTex, "blend", keep, u, daylight));
   // (What stands blocks, and only that: solids.ts.)
   await takeSolidsSoft(group, STREET, rest, true);
+  // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
+  await wholes(group, keep, rest);
   // (The corner from DRIP SHOP to FRESH CUTS, finished: corner-fine.ts. After the solids: nothing of it stands in his way.)
   group.add(...(await fineCorner({ H, u, keep, aniso: o.aniso, bays: lives.map((row) => row.map((l) => l[0])), rest })));
   await rest();

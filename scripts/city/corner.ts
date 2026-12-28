@@ -37,7 +37,7 @@ import { leaveAt } from "./town-clock";
 import { setWeather, weather } from "./rain";
 import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, under } from "./town-day";
 import { startRatio } from "./pace";
-import { ghostAt, ghostOff, ghostly } from "./ghost";
+import { ghostAt, ghostOff, ghostly, wholeAt } from "./ghost";
 import { softFor, softStreet, softly } from "./soft";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
@@ -46,7 +46,8 @@ import type { FromHome } from "@/lib/city/from-home";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { exchange, hourOf, keep, pick as talkPick, recall, said as noted, type Told } from "@/lib/city/talk";
 import { TALK } from "@/lib/city/talk-words";
-import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, offFace, placed, tapped, type Heard } from "./says-at";
+import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
+import { type Box, Speech, readTime, split } from "./speech";
 import { freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
@@ -358,7 +359,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         one.ath.root.position.set(x, one.seat ? (p.id === "city-client" || p.id.startsWith("city-chair") ? y : 1.7) - one.seat : y, z);
         one.ath.root.rotation.y = turn;
         one.ath.root.updateMatrixWorld(true);
-        ghostly(one.ath.root);
+        ghostly(one.ath.root, p.holds === "dog" ? 2 : 0);
         town.mark("a piece");
         street.add(one.ath.root);
         const dark = !one.seat && p.id !== "city-lou" ? shadowOf(x, z, night, keep, y) : null;
@@ -823,8 +824,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     me.eye = c.seen;
     // (Upright the picture is tall: the camera looks down a little, so he and the street are in it and not the sky.)
     if (Ht > W) c.to[1] -= 9.4;
-    // Whoever stands right at the lens (nearer than about two yards, and never as far as he is) is not drawn: a head would fill the picture.
-    now.view(c.from, c.to, undefined, Math.max(0.5, Math.min(6.5, me.back - 3)));
+    // (Nobody and nothing is cut at the lens any more: whoever is too near is gone altogether, ghost.ts.)
+    now.view(c.from, c.to);
     const door = doorAt(me.x, me.z);
     // (Near PACK DAY: its man is loaded on the street, and stands there when the room opens.)
     if (door === "PACK DAY") void packReady().catch(() => undefined);
@@ -1028,13 +1029,16 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   let kept = recall();
   const thisVisit = new Set<string>();
   const answers: Record<string, string> = {};
-  const bubbles: Record<string, HTMLDivElement> = {};
+  const bubbles: Record<string, Speech> = {};
+  const shown: Record<string, string> = {};
+  const next: Record<string, { line: string; at: number }> = {};
   const nameOf = Object.fromEntries(STREET_VOICES.map((v) => [v.id, v.name]));
-  const sizes = new WeakMap<HTMLElement, [number, number, string, number]>();
   const talk = (t: number) => {
     const at = me.home ? [] : me.shop ? Object.entries(SAY_IN_SHOP).map(([id, [x, y, z]]) => ({ id, x: ROOM_AT[0] + x, y, z: ROOM_AT[2] + z })) : now.voices();
     const [mx, mz] = me.shop ? [ROOM_AT[0] + me.x, ROOM_AT[2] + me.z] : [me.x, me.z];
     const seenNow = new Set<string>();
+    /** Where nothing more may go: him, then each bubble as it is put. */
+    const taken: Box[] = [[0, 0, 0, 0], [0, 0, 0, 0]];
     let busy = Object.values(heard).some((h) => h.show === "pass");
     for (const v of at) {
       if (!nameOf[v.id] || Object.values(extras).some((c) => c.instead === v.id && c.ath.root.visible)) continue;
@@ -1043,30 +1047,26 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       const h = (heard[v.id] = hear(was, Math.hypot(v.x - mx, v.z - mz), t, busy));
       busy ||= h.show === "pass";
       saysNow(v.id, h.show === "pass" || h.show === "tap");
-      let b = bubbles[v.id];
-      if (!b) {
-        b = bubbles[v.id] = document.createElement("div");
-        b.style.cssText = "position:fixed;z-index:8;transform:translate(-50%,-100%);width:max-content;max-width:min(240px,calc(100vw - 24px));box-sizing:border-box;padding:6px 10px;border-radius:12px;background:#fffdf6;color:#1b2740;font:600 12px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);display:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer";
-        b.onpointerdown = (e) => {
-          e.stopPropagation();
-          heard[v.id] = tapped(heard[v.id] ?? fresh(), hour());
-          b!.dataset["show"] = "";
-        };
-        document.body.append(b);
-      }
-      const p = h.show === "none" ? null : now.screen(v.x, v.y, v.z);
+      const b = (bubbles[v.id] ??= new Speech(() => {
+        heard[v.id] = tapped(heard[v.id] ?? fresh(), hour());
+        shown[v.id] = "";
+      }));
+      // (Whoever has gone from before the lens takes the bubble with him.)
+      const p = h.show === "none" || (!me.shop && !me.home && wholeAt(v.x, v.z) < 0.5) ? null : now.screen(v.x, v.y - 1.9, v.z);
       if (!p) {
         // (Called out behind the camera: nobody saw it, and nobody else waits for it.)
         if (h.show === "pass") heard[v.id] = { ...h, show: "chip" };
-        b.style.display = "none";
+        b.hide();
         continue;
       }
       const key = h.show + h.turn + (answers[v.id] ? "a" : "");
-      if (b.dataset["show"] !== key) {
-        b.dataset["show"] = key;
+      const who = v.id === "city-dad" && now.home()?.name === "Mom" ? "mom" : v.id;
+      const name = ((v.id === "city-dad" && now.home()?.name) || nameOf[v.id]!).toUpperCase();
+      if (shown[v.id] !== key) {
+        shown[v.id] = key;
+        delete next[v.id];
         const how = h.show === "tap" ? "tap" : "pass", turn = Math.max(0, h.turn);
         const home = now.home();
-        const who = v.id === "city-dad" && home?.name === "Mom" ? "mom" : v.id;
         let line = "";
         if (h.show === "chip") line = "";
         else if (answers[v.id]) {
@@ -1088,25 +1088,35 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
             heard[to.to] = { near: true, turn: heard[to.to]?.turn ?? 0, show: "pass", until: t + HEAR.pass + 1.5 };
           }
         }
-        b.innerHTML = h.show === "chip" ? "…" : `<span style="display:block;font-size:10px;font-weight:700;color:#e8735a;letter-spacing:.04em">${((v.id === "city-dad" && now.home()?.name) || nameOf[v.id]!).toUpperCase()}</span>${line}`;
-        b.style.padding = h.show === "chip" ? "1px 9px 5px" : "6px 10px";
-        b.style.fontSize = h.show === "chip" ? "16px" : "12px";
+        if (h.show === "chip") b.say(v.id, name, null);
+        else {
+          // (Long: two bubbles one after the other; and it stays as long as reading takes.)
+          const [first, then] = split(line) as [string, string?];
+          b.say(v.id, name, first);
+          if (then) next[v.id] = { line: then, at: t + readTime(first) };
+          heard[v.id] = { ...heard[v.id]!, until: Math.max(heard[v.id]!.until, t + readTime(first) + (then ? readTime(then) : 0)) };
+        }
       }
-      b.style.display = "block";
-      // (Measured once for what it says and how wide the screen is: asking every picture makes the page lay itself out again.)
-      let size = sizes.get(b);
-      if (!size || size[2] !== key || size[3] !== window.innerWidth) sizes.set(b, (size = [b.offsetWidth, b.offsetHeight, key, window.innerWidth]));
-      let [bx, by] = placed(p[0], p[1], size[0], size[1], window.innerWidth, window.innerHeight);
-      // (Never over his own face: his head, as tall on the screen as two feet of him where he stands.)
-      const crown = now.screen(me.x, groundY(me.x) + 6.9, me.z), chin = now.screen(me.x, groundY(me.x) + 4.9, me.z);
-      if (crown && chin) [bx, by] = offFace([bx, by], size[0], size[1], [crown[0] - (chin[1] - crown[1]) * 0.55, crown[1], crown[0] + (chin[1] - crown[1]) * 0.55, chin[1]], window.innerWidth);
-      b.style.left = `${bx}px`;
-      b.style.top = `${by}px`;
+      const more = next[v.id];
+      if (more && t >= more.at) {
+        delete next[v.id];
+        b.say(v.id, name, more.line);
+      }
+      const top = now.screen(v.x, v.y - 0.7, v.z), signs = now.screen(v.x, v.y + 2.6, v.z);
+      // (Never over him: all of him on the screen, and a little beside.)
+      const crown = now.screen(me.x, groundY(me.x) + 6.9, me.z), feet = now.screen(me.x, groundY(me.x), me.z);
+      if (crown && feet) {
+        // (First his head and shoulders, which nothing may cover; then the rest of him.)
+        const tall = feet[1] - crown[1];
+        taken[0] = [crown[0] - tall * 0.27, crown[1] - 8, crown[0] + tall * 0.27, crown[1] + tall * 0.42];
+        taken[1] = [crown[0] - tall * 0.2, crown[1] + tall * 0.42, crown[0] + tall * 0.2, feet[1]];
+      }
+      taken.push(b.at(p, top?.[1] ?? p[1] - 30, signs?.[1] ?? 0, taken));
     }
-    for (const [id, b] of Object.entries(bubbles)) if (!seenNow.has(id)) [b.style.display, heard[id]] = ["none", fresh()];
+    for (const [id, b] of Object.entries(bubbles)) if (!seenNow.has(id)) b.hide(), (heard[id] = fresh());
   };
   const hush = () => {
-    for (const [id, b] of Object.entries(bubbles)) [b.style.display, heard[id], b.dataset["show"]] = ["none", fresh(), ""];
+    for (const [id, b] of Object.entries(bubbles)) b.hide(), (heard[id] = fresh()), (shown[id] = "");
   };
   /** Through DRIP SHOP's door, in or out: the picture goes dark for a moment, and he stands on the other side. */
   const dim = document.createElement("div");

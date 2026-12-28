@@ -115,12 +115,15 @@ export function softly(root: THREE.Object3D): void {
     }
   });
 }
+/** What wants to know where the camera is, once before each picture of a street (ghost.ts). */
+export const eachPicture = new Set<(cam: THREE.PerspectiveCamera) => void>();
 /** This scene is that street: before each of its pictures, where the camera is; after it, nothing is read for anybody else's. */
 export function softStreet(scene: THREE.Scene, street: string | (() => string), night: number | (() => number)): void {
   // (For working it out: soft-bake.)
   if (typeof street === "string") ((globalThis as { SOFTSCENES?: Record<string, THREE.Scene> }).SOFTSCENES ??= {})[street] = scene;
   scene.onBeforeRender = (r, _s, cam) => {
     const c = cam as THREE.PerspectiveCamera;
+    if (c.isPerspectiveCamera) for (const f of eachPicture) f(c);
     const its = here.get(typeof street === "string" ? street : street());
     u.uSoftOn.value = c.isPerspectiveCamera && its && !hidden ? 1 : 0;
     if (!u.uSoftOn.value) return;
