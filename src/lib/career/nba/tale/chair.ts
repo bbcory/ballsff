@@ -1,7 +1,7 @@
 /**
  * Career story · Basketball, chapter 2, "The Chair by the Door": the rookie season. It plays only in a career that was started with it (Dez is one of its
  * people), so no running career changes. Every number in a line comes from the last game; what the game can't say yet (who was passed to, the last shot,
- * a teammate's own line) is read from stand-ins: assists for "you fed him", and a drawn night for Nickel and Dez.
+ * a teammate's own line) is read from stand-ins: assists for "you fed him", and a drawn night for Sunny and Dez.
  */
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { CareerSave } from "../../contract";
@@ -9,7 +9,7 @@ import type { Moment, TaleNow, TalePack, Test } from "../../tale/types";
 import { LOU, TAY, act, all, any, first, mark, near, not, note, pick, rate, say, W } from "./read";
 import { game, world, worldOf } from "./world";
 
-const DEZ = "dez", NICKEL = "nickel", RENNER = "renner", VANCE = "vance", PIKE = "pike", QUADE = "quade", PARENT = "parent", BELL = "bell";
+const DEZ = "dez", SUNNY = "nickel", RENNER = "renner", VANCE = "vance", PIKE = "pike", QUADE = "quade", PARENT = "parent", BELL = "bell";
 const BARBER = "The barber", CHAIR2 = "Man in chair two", CHAIR3 = "Man in chair three", MAN = "Man with a tape", PAINTER = "The painter", WRITER = "A writer";
 
 // ---- what is true
@@ -47,7 +47,7 @@ const seen = (id: string): Test => (n) => !!n.tale.seen[`nba.${id}`];
 const just = (id: string): Test => (n) => { const x = n.tale.seen[`nba.${id}`]; return !!x && n.step - x.at <= 1; };
 /** A night somebody else had, drawn once from the career: stands in until the game keeps a teammate's own line. */
 const luck = (n: TaleNow, k: string) => makeRng(mixSeed(n.save.seed, `chair:${k}`)).next();
-/** His passes to Nickel that went in, and that didn't, as the game counted them. */
+/** His passes to Sunny that went in, and that didn't, as the game counted them. */
 const nkFed: Test = (n) => stat(n, "nkFed") > 0;
 const nkMissed: Test = (n) => !nkFed(n) && stat(n, "nkMissed") > 0;
 const nkSat: Test = (n) => stat(n, "nkMin") === 0;
@@ -57,7 +57,7 @@ const him = (n: TaleNow) => n.last?.other?.["pts"] ?? 8 + Math.floor(luck(n, `be
 
 const narr = act;
 const dez = (t: Parameters<typeof say>[1], m?: Test) => say(DEZ, t, m ?? {});
-const nick = (t: Parameters<typeof say>[1], m?: Test) => say(NICKEL, t, m ?? {});
+const nick = (t: Parameters<typeof say>[1], m?: Test) => say(SUNNY, t, m ?? {});
 const me = (t: Parameters<typeof say>[1], m?: Test) => say("you", t, m ?? {});
 const lou = (t: Parameters<typeof say>[1], m?: Test) => say(LOU, t, m ?? {});
 const tay = (t: Parameters<typeof say>[1], m?: Test) => say(TAY, t, m ?? {});
@@ -78,9 +78,9 @@ export const CHAIR_MOMENTS: Moment[] = [
       narr("Across the room Dez Hollis, gray in his beard, is taping his own ankle. He has the only stall with two hooks."),
     ],
     choices: [
-      pick("who", "\"Who's Kettering?\"", [nick("Exactly."), narr("He presses the tape back down, carefully, and for a second says nothing."), nick("He was nice. He had a dog.")], [near(1, NICKEL)]),
-      pick("long", "\"I'm not gonna be in it long.\"", [nick("Kettering said that. Then one day he wasn't in anything.")], [rate(1, NICKEL)]),
-      pick("back", "\"Do you want it back?\"", [nick("Do I want it BACK. He's offering me the chair!"), narr("Somebody throws a sock. He catches it without looking and keeps it.")], [near(2, NICKEL)]),
+      pick("who", "\"Who's Kettering?\"", [nick("Exactly."), narr("He presses the tape back down, carefully, and for a second says nothing."), nick("He was nice. He had a dog.")], [near(1, SUNNY)]),
+      pick("long", "\"I'm not gonna be in it long.\"", [nick("Kettering said that. Then one day he wasn't in anything.")], [rate(1, SUNNY)]),
+      pick("back", "\"Do you want it back?\"", [nick("Do I want it BACK. He's offering me the chair!"), narr("Somebody throws a sock. He catches it without looking and keeps it.")], [near(2, SUNNY)]),
     ],
   }),
   scene("chair", "young-man", "talk", "between", all(newcomer, not(star), seen("chair.first-day"), (n) => dressed(n) <= 6), {
@@ -108,7 +108,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     choices: [
       pick("back", "\"Put your things back.\"", [dez("No. They'd only move them again, and you'd have to watch.")], [near(2, DEZ)]),
       pick("thanks", "\"Thank you.\"", [dez("Don't thank me. Be worth carrying a bag for.")], [rate(1, DEZ)]),
-      pick("hang", "Hang up your jersey.", [nick("He carried it himself. You saw that, right?")], [near(1, NICKEL)]),
+      pick("hang", "Hang up your jersey.", [nick("He carried it himself. You saw that, right?")], [near(1, SUNNY)]),
     ],
   }),
   scene("chair", "young-man-star", "talk", "between", all(newcomer, star, seen("chair.good-stall"), (n) => dressed(n) <= 6), {
@@ -233,12 +233,12 @@ export const CHAIR_MOMENTS: Moment[] = [
     place: "bus",
     lines: [
       nick("You know what's January tenth? No. Why would you. It's nothing. It's a Friday."),
-      nick("It's the day they have to say. If they keep me past it, I get the whole year. Before that they just go \"Hey, Nick.\" And that's it."), nick("Nobody calls me Nick."),
+      nick("It's the day they have to say. If they keep me past it, I get the whole year. Before that they just go \"Hey, Santiago.\" And that's it."), nick("Nobody calls me Santiago."),
     ],
     choices: [
-      pick("fine", "\"You'll be fine.\"", [nick("Yeah."), narr("He looks out of the window for a whole block."), nick("Kettering was fine.")], [near(1, NICKEL)]),
-      pick("need", "\"What do they need to see?\"", [nick("I don't, honestly? If I knew I'd be doing it. Threes. Not fouling. Being a nice guy, which, I'm killing that one.")], [rate(1, NICKEL)]),
-      pick("help", "\"Do you want help?\"", [nick("From a ROOKIE?"), narr("A long pause."), nick("Kick it out to the corner. If I'm in the corner. I'll be in the corner.")], [near(2, NICKEL), note("corner")]),
+      pick("fine", "\"You'll be fine.\"", [nick("Yeah."), narr("He looks out of the window for a whole block."), nick("Kettering was fine.")], [near(1, SUNNY)]),
+      pick("need", "\"What do they need to see?\"", [nick("I don't, honestly? If I knew I'd be doing it. Threes. Not fouling. Being a nice guy, which, I'm killing that one.")], [rate(1, SUNNY)]),
+      pick("help", "\"Do you want help?\"", [nick("From a ROOKIE?"), narr("A long pause."), nick("Kick it out to the corner. If I'm in the corner. I'll be in the corner.")], [near(2, SUNNY), note("corner")]),
     ],
   }),
   scene("chair", "seat", "talk", "between", all(rookie, g(4)), {
@@ -261,14 +261,14 @@ export const CHAIR_MOMENTS: Moment[] = [
   scene("nickel", "kettering", "talk", "between", all(rookie, g(7), seen("nickel.tenth")), {
     place: "locker",
     lines: [
-      narr("The laundry room. Nickel is waiting on his own socks."), nick("He was good. That's the thing. He was actually, he was better than me."),
+      narr("The laundry room. Sunny is waiting on his own socks."), nick("He was good. That's the thing. He was actually, he was better than me."),
       nick("They told him on a plane. On the PLANE. Where's he gonna go? He sat there for two hours next to the guy."),
       nick("If it's me, I want to be somewhere with a door."),
     ],
     choices: [
-      pick("not", "\"It won't be you.\"", [nick("You don't know that."), narr("A moment."), nick("But thanks.")], [near(1, NICKEL)]),
-      pick("door", "\"I'll make sure you get a door.\"", [nick("...Okay. Weird thing to promise. Okay.")], [near(2, NICKEL), note("door")]),
-      pick("better", "\"Was he better than me?\"", [narr("He thinks about it honestly, which is the worst part."), nick("Ask me in April.")], [rate(1, NICKEL)]),
+      pick("not", "\"It won't be you.\"", [nick("You don't know that."), narr("A moment."), nick("But thanks.")], [near(1, SUNNY)]),
+      pick("door", "\"I'll make sure you get a door.\"", [nick("...Okay. Weird thing to promise. Okay.")], [near(2, SUNNY), note("door")]),
+      pick("better", "\"Was he better than me?\"", [narr("He thinks about it honestly, which is the worst part."), nick("Ask me in April.")], [rate(1, SUNNY)]),
     ],
   }),
   scene("bell", "count", "phone", "between", all(rookie, g(8), (n) => !n.tale.people[BELL]?.silent), {
@@ -315,7 +315,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     ],
   }),
   scene("night", "corner", "faceoff", "before-game", all(rookie, g(11), seen("nickel.tenth")), {
-    place: "tunnel", must: true, do: [{ world: "note:Nickel is in the corner" }],
+    place: "tunnel", must: true, do: [{ world: "note:Sunny is in the corner" }],
     lines: [nick("Don't look for me. Play regular. If you play weird they'll know."), nick("My mom's watching. She doesn't know it's, I didn't tell her it's a thing. So. Regular."), narr("Passing to the corner is his night.")],
   }),
   scene("night", "corner-after", "talk", "after-game", all(rookie, just("night.corner")), {
@@ -331,7 +331,7 @@ export const CHAIR_MOMENTS: Moment[] = [
       me("I thought you were open.", nkMissed), nick("Yeah. Yeah, I was.", nkMissed),
       narr("He showers fast and is gone before the writers.", (n) => !nkFed(n) && !nkMissed(n) && !nkSat(n) && !!n.last?.won),
     ],
-    do: [near(1, NICKEL)],
+    do: [near(1, SUNNY)],
   }),
   scene("night", "november", "faceoff", "before-game", all(rookie, g(6), not(star), starts, seen("chair.young-man")), {
     place: "tunnel", must: true, do: [{ world: "note:Dez: a quiet first quarter" }],
@@ -380,7 +380,7 @@ export const CHAIR_MOMENTS: Moment[] = [
   }),
   scene("town", "board", "talk", "after-game", all(rookie, lostRow(4), g(10), seen("town.two-chairs")), {
     place: "home",
-    lines: [narr("Your sandwich has been wiped off Lou's board. In its place, fresh chalk: NICKEL."), lou("It's the same fish."), lou("Fish doesn't care whose name. People order by the name. This week they're ordering the Nickel.")],
+    lines: [narr("Your sandwich has been wiped off Lou's board. In its place, fresh chalk: THE SUNNY."), lou("It's the same fish."), lou("Fish doesn't care whose name. People order by the name. This week they're ordering the Sunny.")],
     choices: [
       pick("back", "\"I'll get it back.\"", [lou("Get it hot. It's no good cold.")], [near(1, LOU), note("off-board")]),
       pick("now", "\"Put it back now.\"", [lou("Exact change.")], [near(-1, LOU), note("off-board")]),
@@ -417,7 +417,7 @@ export const CHAIR_MOMENTS: Moment[] = [
   }),
   scene("office", "deadline", "talk", "between", all(rookie, g(16)), {
     place: "office",
-    lines: [say(PIKE, "First, thank you. Truly. The effort, the professionalism, the way you've fit in."), say(PIKE, "We've had a call about you. Nothing's decided. We're so grateful you're the kind of person we can be open with."), narr("You came in thinking it was about Nickel.")],
+    lines: [say(PIKE, "First, thank you. Truly. The effort, the professionalism, the way you've fit in."), say(PIKE, "We've had a call about you. Nothing's decided. We're so grateful you're the kind of person we can be open with."), narr("You came in thinking it was about Sunny.")],
     choices: [
       pick("am", "\"Am I traded?\"", [say(PIKE, "What a direct question. Thank you for it. No.")], [rate(1, PIKE)]),
       pick("who", "\"Who's it for?\"", [narr("He looks at a sheet of paper for too long."), say(PIKE, "We value everybody.")], [near(1, PIKE)]),
@@ -453,7 +453,7 @@ export const CHAIR_MOMENTS: Moment[] = [
         nick("I'M NEVER PARKING ANYWHERE ELSE", (n) => kept(n.save.seed)),
         nick("They told me in the hall. By the drinking fountain. That's not a door.", mark("door")),
         narr("His stall is empty. There is one sock.")),
-      narr("A picture: a parking space with his name on it, spelled NIKEL.", (n) => kept(n.save.seed)),
+      narr("A picture: a parking space with his name on it, spelled SUNY.", (n) => kept(n.save.seed)),
       nick("Not your fault. You don't do the telling.", (n) => !kept(n.save.seed) && !!n.tale.marks["door"]),
     ],
     end: "told", do: [{ world: "nickel-tenth" }],
@@ -515,7 +515,7 @@ export const CHAIR_MOMENTS: Moment[] = [
 
 /** How many league days the knee takes. */
 const KNEE = 42;
-/** Does Nickel make it past January the tenth: the same answer every time it is asked in one career. */
+/** Does Sunny make it past January the tenth: the same answer every time it is asked in one career. */
 const kept = (seed: number) => makeRng(mixSeed(seed, "chair:kept")).next() > 0.35;
 /**
  *   begin         the two of them join his pro team's games.
@@ -538,16 +538,35 @@ const person = (id: string, name: string, close = 0, where: "team" | "other" | "
 
 export const CHAIR: TalePack = {
   people: (save) => [
-    person(DEZ, "Dez Hollis"), person(NICKEL, "Nickel Reyes"), person(RENNER, "Coach Renner"), person(VANCE, "Vance", 0, "other"),
+    person(DEZ, "Dez Hollis"), person(SUNNY, "Sunny Reyes"), person(RENNER, "Coach Renner"), person(VANCE, "Vance", 0, "other"),
     person(PIKE, "Mr. Pike"), person(QUADE, "Quade", 0, "other"), person(PARENT, save.story.cast.parent ?? "Mom", 2, "home"),
     person(TAY, (save.story.cast.friend ?? "Tay").split(" ")[0]!, 2), person(LOU, "Lou", 0, "home"), person("junie", "Junie", 0, "home"), person(BELL, "", 0, "other"),
   ],
   moments: CHAIR_MOMENTS,
-  quiet: [],
+  /** Today's scenes that tell what this chapter tells, or bring a second mentor beside Dez. Trades, cuts, injuries and titles stay. */
+  quiet: [
+    "all.pro.mentor-meets",
+    "all.pro.first-check",
+    "all.pro.trash-bag",
+    "all.pro.mentor-leaves",
+    "all.pro.benched",
+    "nba.pro.first-locker",
+    "nba.pro.rookie-wall",
+    "nba.pro.minutes-low",
+    "nba.pro.won-spot",
+    "nba.pro.dud",
+    "nba.pro.wing-stops",
+    "nba.pro.bench-warm-jacket",
+    "nba.pro.night-guard",
+    "nba.pro.cold-tub-timer",
+    "nba.pro.who-was-on-the-boat",
+    "nba.pro.the-shrimp",
+    "nba.pro.old-ankles",
+  ],
   world: door,
   game,
   later: {
-    "can": "chapter 5: the can on the train", "unsigned": "chapter 4: she is who you call", "corner": "chapter 3: how Nickel remembers it", 
+    "can": "chapter 5: the can on the train", "unsigned": "chapter 4: she is who you call", "corner": "chapter 3: how Sunny remembers it", 
     "plain": "chapter 6: the chair again", "one-more": "chapter 3: where Dez is", "letter": "chapter 3: what Dez heard", "spoke-up": "chapter 4: what it cost",
   },
 };

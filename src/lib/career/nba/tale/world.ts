@@ -50,7 +50,7 @@ export interface TaleWorld {
   mate?: string;
   /** The game of the five you don't start. */
   sits?: number;
-  /** The small line the next game says once ("Nickel is in the corner"). */
+  /** The small line the next game says once ("Sunny is in the corner"). */
   note?: string;
   nights: Night[];
   met: (Night & { season: number; stage: "college" | "pro" })[];

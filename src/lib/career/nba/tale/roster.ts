@@ -7,7 +7,7 @@ import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { GameAsk } from "../../contract";
 import { MATES } from "./floor";
 
-const NAMES = { dz: "Dez Hollis", nk: "Nickel Reyes" } as const;
+const NAMES = { dz: "Dez Hollis", nk: "Sunny Reyes" } as const;
 
 export function withMates(ask: GameAsk, chair: { back?: number; cut?: true } | undefined, day: number, mine: string, pos: string): GameAsk {
   if (!chair) return ask;
@@ -28,7 +28,7 @@ export function withMates(ask: GameAsk, chair: { back?: number; cut?: true } | u
   };
   // (Dez plays his spot, and is away while the knee is.)
   if (day >= (chair.back ?? 0)) put("dz", seat(pos));
-  // (Nickel is the ninth man: deep enough to be cut, high enough to get on.)
+  // (Sunny is the ninth man: deep enough to be cut, high enough to get on.)
   if (!chair.cut) put("nk", roster.length > 8 && roster[8]!.id !== mine && !taken.has(8) ? 8 : seat());
   return { ...ask, us: { ...ask.us, roster } };
 }

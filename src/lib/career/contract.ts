@@ -394,7 +394,7 @@ export interface Side {
 
 /** What the world hands the engine to start a game. */
 export interface GameAsk {
-  /** A small line the story wants said in the game ("Nickel is in the corner"): once, early, never over the play. */
+  /** A small line the story wants said in the game ("Sunny is in the corner"): once, early, never over the play. */
   note?: string;
   /** What that line asks of him: so many of a stat of his, or so many baskets / catches by one man from his passes. */
   aim?: GameAim;

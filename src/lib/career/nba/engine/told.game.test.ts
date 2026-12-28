@@ -5,7 +5,7 @@ import { askFor } from "./made-up";
 import { Thumb } from "./thumb";
 
 function play(arcade: boolean) {
-  const ask = { ...askFor("full"), note: "Nickel is in the corner" };
+  const ask = { ...askFor("full"), note: "Sunny is in the corner" };
   const game = new CareerGame(ask, arcade ? { arcade: true } : {});
   const rng = makeRng(ask.seed + 5);
   const words: string[] = [];
@@ -25,11 +25,11 @@ describe("a played game and what it tells the story", () => {
   it("has it in an arcade game and nothing of it without", () => {
     const plain = play(false);
     expect(plain.result.story).toBeUndefined();
-    expect(plain.words).not.toContain("Nickel is in the corner");
+    expect(plain.words).not.toContain("Sunny is in the corner");
     const { result, words, byHand } = play(true);
     // (Baskets from his passes are the assists he earned on the floor: the same count, two ways.)
     expect(result.story?.to?.reduce((a, b) => a + b.scored, 0)).toBe(byHand.ast);
-    expect(words.filter((w) => w === "Nickel is in the corner").length).toBe(1);
+    expect(words.filter((w) => w === "Sunny is in the corner").length).toBe(1);
     expect(result.story?.first).toBeDefined();
   });
 });

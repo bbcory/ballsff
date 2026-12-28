@@ -610,7 +610,7 @@ export class CareerGame {
       this.trip = tripState(this.hoop, w.trip);
       if (w.on) this.word = { n: -this.tripAt, text: w.note };
     }
-    // (The story's own line, "Nickel is in the corner": once, on the first stretch that has nothing else to say.)
+    // (The story's own line, "Sunny is in the corner": once, on the first stretch that has nothing else to say.)
     if (!this.word && !this.noteSaid && this.tune.arcade && this.ask.note) (this.noteSaid = true), (this.word = { n: -1e6, text: this.ask.note });
     return true;
   }
