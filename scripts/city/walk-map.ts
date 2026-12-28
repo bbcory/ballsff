@@ -46,7 +46,7 @@ export const POSTS: readonly Post[] = [
   { name: "the street sign", x: -13.2, z: -65, r: 0.3 },
   { name: "a palm", x: 14.6, z: -22, r: 0.9 },
   { name: "a palm", x: 14.6, z: -58, r: 0.9 },
-  { name: "a palm", x: -14.6, z: -70.5, r: 0.9 },
+  { name: "a palm", x: -14.6, z: -49, r: 0.9 },
 ];
 /** The street, as a ground. */
 export const STREET: Ground = { bounds: BOUNDS, boxes: BOXES, posts: POSTS };
