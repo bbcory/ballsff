@@ -11,6 +11,7 @@ import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Stage, Step, WorldKit } from "./contract";
 import { animOpen, badgesAfter, birthday, blankBuild, budget, capOf, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
 import { overallFor, takeovers } from "./open";
+import { climbFrom } from "./climb";
 import { categories, fitBadges, spendOf, usedIn } from "./badge-points";
 import { abilitiesOf } from "./pie";
 import { advance, answer, newStory, relOf } from "./story/engine";
@@ -39,6 +40,8 @@ export interface Out {
   moves?: { name: string; mine: boolean }[];
   /** What a practice brought (arcade). */
   practice?: Practice;
+  /** A career that climbs (climb.ts): his overall before and after the game, and how far he is toward the next point. */
+  overall?: { from: number; to: number; toward: number };
   /** What the night's goals paid (arcade). */
   goalPay?: GoalPay;
 }
@@ -93,6 +96,8 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
     ...(n.build.open ? { open: true as const } : {}),
     now: t.start(n.build, age),
     part: {},
+    // (The arcade look's careers from here on.)
+    ...(one ? { climb: { f: 0 } } : {}),
     points: 0,
     breaks: 0,
     look: n.look,
@@ -193,9 +198,9 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
   const badges: BadgeUp[] = [];
   if (step.results?.length) {
     // Games he skipped past still teach him: the same growth a simmed game gives, one after another.
-    const stage = k.world.now(s.world, s.player).stage;
+    const { stage, season } = k.world.now(s.world, s.player);
     for (const r of step.results) {
-      const grown = growFrom(from.player, { ...r, wear: 0 }, k.engine, coachingOf(k, from), !!o?.show, stage);
+      const grown = from.player.climb && o?.show ? climbFrom(from.player, { ...r, wear: 0 }, k.engine, stage, season) : growFrom(from.player, { ...r, wear: 0 }, k.engine, coachingOf(k, from), !!o?.show, stage);
       const b = badgesAfter(grown.player, r.badgeXp, k.engine, stage, featsOf(s));
       badges.push(...b.ups);
       from = { ...from, player: b.player };
@@ -263,7 +268,8 @@ export function askFor(k: Kit, s: CareerSave, todo: string, mode: GameMode, o?: 
 export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r: GameResult, o?: { show?: boolean }): Out {
   const now = k.world.now(s.world, s.player);
   const iron = s.player.badges["iron"]?.tier ?? 0;
-  const grown = growFrom(s.player, { ...r, wear: r.wear * (1 - iron * 0.07) }, k.engine, coachingOf(k, s), !!o?.show, now.stage);
+  const tired = { ...r, wear: r.wear * (1 - iron * 0.07) };
+  const grown = s.player.climb && o?.show ? climbFrom(s.player, tired, k.engine, now.stage, now.season) : growFrom(s.player, tired, k.engine, coachingOf(k, s), !!o?.show, now.stage);
   const b = badgesAfter(grown.player, r.badgeXp, k.engine, now.stage, featsOf(s));
   const mid: CareerSave = { ...s, player: b.player };
   const step = k.world.played(s.world, b.player, todo, ask.role.mins === undefined ? r : { ...r, role: ask.role });
@@ -287,7 +293,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   }
   const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }, o?.show, { games: 1, when: now.when, last: taleGame(r, ask.role.starter) }));
   const notes = [...(step.notes ?? [])];
-  return { save: tellGear(k, save, notes), ...(goalPay ? { goalPay } : {}), gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes, facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
+  return { save: tellGear(k, save, notes), ...(goalPay ? { goalPay } : {}), ...(o?.show && s.player.climb ? { overall: { from: ovrOf(k, s.player), to: ovrOf(k, save.player), toward: save.player.climb?.f ?? 0 } } : {}), gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes, facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
 }
 export function simGame(k: Kit, s: CareerSave, todo: string, o?: { earn?: boolean; show?: boolean }): Out & { result: GameResult; ask: GameAsk } {
   const ask = askFor(k, s, todo, "sim", o);

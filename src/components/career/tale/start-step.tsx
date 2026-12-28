@@ -9,6 +9,7 @@ import { SKINS } from "@/components/rebuild/athlete/hero-look";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import type { CareerPlayer, CareerPos, CareerSport } from "@/lib/career/contract";
 import { CAREER_POSITIONS } from "@/lib/career/contract";
+import { START_WHERE, type StartWhere } from "@/lib/career/start-at";
 import { POS_LONG } from "@/lib/career/stats";
 import { haptic } from "@/lib/haptics";
 import { ArcadePlace, useArcade } from "../arcade-place";
@@ -27,7 +28,7 @@ export interface More {
   note: string;
   go: () => void;
 }
-export function StartStep({ sport, ready, pos, onPos, who, onWho, man, colors, onSkin, onShuffle, line }: { sport: CareerSport; ready: (p: CareerPos) => boolean; pos: CareerPos; onPos: (p: CareerPos) => void; who: Who; onWho: (w: Who) => void; man: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; onSkin: (skin: string) => void; onShuffle: () => void; /** What kind of player he is, in a line. */ line: string }) {
+export function StartStep({ sport, ready, pos, onPos, who, onWho, man, colors, onSkin, onShuffle, line, where, onWhere }: { sport: CareerSport; ready: (p: CareerPos) => boolean; pos: CareerPos; onPos: (p: CareerPos) => void; who: Who; onWho: (w: Who) => void; man: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; onSkin: (skin: string) => void; onShuffle: () => void; /** What kind of player he is, in a line. */ line: string; /** Where the career begins (the arcade look). */ where: StartWhere; onWhere: (w: StartWhere) => void }) {
   const arcade = useArcade();
   return (
     <div className="ct-start">
@@ -67,22 +68,35 @@ export function StartStep({ sport, ready, pos, onPos, who, onWho, man, colors, o
           </div>
         </div>
         <p className="text-[14px] leading-snug text-muted-foreground">{line}</p>
+        {arcade && (
+          <div>
+            <span className="rx-set-h">Where he starts</span>
+            <div className="ct-pos" role="radiogroup" aria-label="Where he starts">
+              {START_WHERE.map((x) => (
+                <button key={x.id} type="button" role="radio" aria-checked={x.id === where} onClick={() => (haptic("light"), onWhere(x.id))}>
+                  {x.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{START_WHERE.find((x) => x.id === where)!.note}</p>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-export function StartFoot({ named, err, built, onBuild, onPlay, more }: { named: boolean; err: string | null; /** He has been through the builder. */ built: boolean; onBuild: () => void; onPlay: () => void; more: More[] }) {
+export function StartFoot({ named, err, built, busy, where, onBuild, onPlay, more }: { named: boolean; err: string | null; /** The skipped school is being played. */ busy: boolean; where: StartWhere; /** He has been through the builder. */ built: boolean; onBuild: () => void; onPlay: () => void; more: More[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       {(err || !named) && <p className="mb-2 text-center text-[13px] text-muted-foreground">{err ?? "He needs a first and a last name."}</p>}
-      <button type="button" disabled={!named} onClick={built ? onPlay : onBuild} className="rx-cta">
-        {built ? "Play your first game" : "Build your player"}
+      <button type="button" disabled={!named || busy} onClick={built ? onPlay : onBuild} className="rx-cta">
+        {busy ? "Getting him there…" : !built ? "Build your player" : where === "hs" ? "Play your first game" : "Start his career"}
       </button>
       {!built && (
-        <button type="button" disabled={!named} onClick={onPlay} className="rx-alt mt-2">
-          Use a ready-made player
+        <button type="button" disabled={!named || busy} onClick={onPlay} className="rx-alt mt-2">
+          {busy ? "Getting him there…" : "Use a ready-made player"}
         </button>
       )}
       <button type="button" aria-haspopup="dialog" onClick={() => (haptic("light"), setOpen(true))} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">

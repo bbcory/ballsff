@@ -165,7 +165,7 @@ function next(packs: TalePack[], k: TaleKit, s: CareerSave, step: number, when: 
   for (const must of [true, false])
     for (const pack of order) {
       const n = taleNow(k, pack, s, step);
-      for (const m of pack.moments) if (!!m.must === must && when.includes(m.when) && (must || !skip.has(m.thread)) && lets(m) && taleCan(m, n) && !not?.(m)) return { pack, m, n };
+      for (const m of pack.moments) if (!!m.must === must && when.includes(m.short && (s.world as { short?: true }).short ? m.short : m.when) && (must || !skip.has(m.thread)) && lets(m) && taleCan(m, n) && !not?.(m)) return { pack, m, n };
     }
   return null;
 }
@@ -211,6 +211,8 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
   const when: When[] = o.games ? ["after-game", "event"] : ["event", "between"];
   // Skipping ahead: what would have been said between games is caught up on too.
   if (ahead) when.push("between");
+  // (The short school has one gap between its two games, and four games' worth of things to say in it: what was written for after a game waits for that gap.)
+  if (!o.games && stage === "hs" && (s.world as { short?: true }).short && s.tale!.notes["base.games"] === 1) when.push("after-game");
   const busy = new Set(s.story.queue.filter(isTale).map((q) => q.tale.thread));
   const add = (q: TaleShow) => (s = { ...s, story: { ...s.story, queue: [...s.story.queue, q] } });
   /** What went by in each thread while he skipped ahead, said in a line each. */

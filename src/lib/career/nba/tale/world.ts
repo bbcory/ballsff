@@ -19,6 +19,8 @@ import type { TaleAsk, TaleResult } from "./floor";
 export const BELL = "bell";
 /** The two games of the five that are against him. */
 export const HIS = [0, 4];
+/** (The short school has the first and the last of the five.) */
+export const hisNights = (w: HoopsWorld) => (w.short ? [0, 1] : HIS);
 
 /** One night in high school, or a night against him later. */
 export interface Night {
@@ -103,12 +105,12 @@ export function begin(w: HoopsWorld, o: { you: string; pos: NPos; friend?: strin
   // The friend from home plays on his team.
   const mate = hs.mates[1] ?? hs.mates[0];
   if (mate && o.friend) (mate.n = o.friend), (w.tale.mate = mate.id);
-  const [first, , , fourth, last] = hs.games;
-  if (!first || !fourth || !last || hs.games.some((g) => g.res)) return;
+  const first = hs.games[0], last = hs.games.at(-1), fourth = hs.games.length > 2 ? hs.games[3] : undefined;
+  if (!first || !last || (!w.short && !fourth) || hs.games.some((g) => g.res)) return;
   // The same school twice, a little better in spring. The rivalry is the final now.
   first.str = 48 + Math.round((first.str - 44) / 2);
   Object.assign(last, { opp: first.opp, ab: first.ab, c: first.c, c2: first.c2, str: first.str + 4, note: "Regional final, in their gym. The same team you opened with." });
-  fourth.note = "The last home game before the final. The front row is all seniors.";
+  if (fourth) fourth.note = "The last home game before the final. The front row is all seniors.";
 }
 
 /** How good he is, next to you, in school: a step better, so his nights look like yours. */
@@ -118,11 +120,11 @@ export function bellMate(w: HoopsWorld, mine: number): Mate {
   return { ...m, n: w.tale!.bell.name, ovr: Math.round(clamp(mine + 4, 40, 80)) };
 }
 /** His team in games one and five: made from the school's name, so it is the same people both times. */
-export const oppSeed = (w: HoopsWorld, i: number, opp: string) => (w.tale && HIS.includes(i) ? `tale:opp:${opp}` : `hsopp:${i}`);
-export const oppId = (w: HoopsWorld, i: number, k: number) => (w.tale && HIS.includes(i) ? `ob-${k}` : `o${i}-${k}`);
+export const oppSeed = (w: HoopsWorld, i: number, opp: string) => (w.tale && hisNights(w).includes(i) ? `tale:opp:${opp}` : `hsopp:${i}`);
+export const oppId = (w: HoopsWorld, i: number, k: number) => (w.tale && hisNights(w).includes(i) ? `ob-${k}` : `o${i}-${k}`);
 /** Puts him in the seat of the man at his spot. */
 export function seatHs(w: HoopsWorld, i: number, mine: number, them: Mate[]): Mate[] {
-  if (!w.tale || !HIS.includes(i)) return them;
+  if (!w.tale || !hisNights(w).includes(i)) return them;
   const k = them.findIndex((m) => m.p === w.tale!.bell.pos);
   const him = bellMate(w, mine);
   return them.map((m, j) => (j === k ? { ...him, j: m.j } : m));

@@ -12,13 +12,13 @@ import { ORIGINS as CONTRACT_ORIGINS } from "../../contract";
 import { hofVote as sharedHofVote, legacyOf } from "../../math";
 import { COLLEGE_AWARDS, STARTERS_AT, canDeclare, confOf, closeSeason, collegeCast, collegePlayed, collegeTodos, collegeWithout, collegeYear, isStarter, mustLeave, placeOf, portalOffers, seasonScore, shareAt, tagOf } from "./college";
 import { drillById, drillReward } from "./drills";
-import { draftFacts, draftGrade, draftViewOf, enterClass, gradeParts, pickFromGrade, runDraft } from "./draft";
+import { climbPick, draftFacts, draftGrade, draftViewOf, enterClass, gradeParts, pickFromGrade, runDraft } from "./draft";
 import { FOOTBALL_GEAR } from "./gear";
 import { COLLEGE_SCENES } from "./scenes-college";
 import { HS_SCENES } from "./scenes-hs";
 import { PRO_SCENES } from "./scenes-pro";
 import { dropGuy, guysAfterDraft, guysAfterGame, linkOf, guysCollegeSeason, guysEnterClass, guysOnTransfer, guysToCollege, guysView, pitchAct, pitchTodo, seatGuys, starGuy } from "./guys";
-import { HS_GAMES, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown } from "./hs";
+import { ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown } from "./hs";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
@@ -72,7 +72,7 @@ function teamOf(w: NflWorld): { name: string; ab: string; c: string; c2: string 
 export function createWorld(input: { player: CareerPlayer; seed: number; year: number }): NflWorld {
   const { player: p, seed, year } = input;
   const o = originOf(p.origin);
-  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [] };
+  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], ...(p.climb ? { short: true as const } : {}) };
   w.hs = createHs(w, p);
   // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
   // people it runs: coaches, the rival on his depth chart, the agent, the general manager and owner, a veteran.
@@ -300,7 +300,7 @@ function actCollege(w: NflWorld, p: CareerPlayer, todo: string, opt: string | un
     return;
   }
   if (todo === "c:next") {
-    if (opt === "declare" && canDeclare(col)) return declare(w, p, facts, notes);
+    if (opt === "declare" && canDeclare(col, w.short)) return declare(w, p, facts, notes);
     if (opt === "portal") {
       col.portal = portalOffers(w, p);
       facts.push({ k: "portal.in", t: "Entered the transfer portal" });
@@ -336,6 +336,7 @@ function nextCollegeYear(w: NflWorld, p: CareerPlayer, ab: string, facts: Fact[]
   w.col = col;
   collegeCast(w);
   if (ab === prev.ab) facts.push({ k: "stay", t: `Back at ${school(ab).name} for year ${col.years + 1}` });
+  if (w.short && ab === prev.ab && prev.played >= 1) notes.push("The whole town knows your name now. The story goes on at the draft.");
   facts.push({ k: "depth", v: placeOf(col, p), t: `${ord(placeOf(col, p))} on the depth chart going into the season` });
   notes.push(isStarter(col, p) ? "You start the season as a starter." : `Camp is over: you're ${ord(placeOf(col, p))} on the chart.`);
   player.age = p.age + 1;
@@ -550,8 +551,8 @@ function plainAsk(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): G
       role: { starter: true, share: 1 },
       trust: hs.coach.trust,
       chem: 60,
-      stakes: hs.run.games.indexOf(g) === HS_GAMES - 1 ? "Rivalry night. Every college that offered is here." : `Scouts from ${Math.max(1, Math.round(hs.offers.length * 0.6 + hs.stars * 2))} schools are here`,
-      ...(hs.run.games.indexOf(g) === HS_GAMES - 1 ? { big: true } : {}),
+      stakes: hs.run.games.indexOf(g) === hs.run.games.length - 1 ? "Rivalry night. Every college that offered is here." : `Scouts from ${Math.max(1, Math.round(hs.offers.length * 0.6 + hs.stars * 2))} schools are here`,
+      ...(hs.run.games.indexOf(g) === hs.run.games.length - 1 ? { big: true } : {}),
     };
   }
   if (w.stage === "predraft" && w.pre) {
@@ -763,7 +764,7 @@ function collegeMock(w: NflWorld, p: CareerPlayer, when: string) {
   // In-season production counts before the season is filed.
   const sc = seasonScore(col, p.pos);
   if (sc) parts.prod = clamp((((w.prod ?? []).reduce((s, x) => s + x.sc, 0) + sc) / ((w.prod?.length ?? 0) + 1) - 55) * 2.4, 0, 100);
-  const pick = pickFromGrade(draftGrade(parts));
+  const pick = p.climb ? climbPick(p, parts) : pickFromGrade(draftGrade(parts));
   const noise = rngFor(w.seed, "cmock", w.n).normal();
   w.mocks.push({ when: `${col.run.year} ${when}`, pick: pick == null ? null : Math.max(1, Math.round(pick + noise * Math.max(2, pick * 0.15))) });
   if (w.mocks.length > 40) w.mocks.splice(0, w.mocks.length - 40);
