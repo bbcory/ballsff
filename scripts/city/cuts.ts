@@ -13,6 +13,7 @@ import { alive, loadFull, person } from "./full";
 import { roomCover, roomShaders } from "./room-ready";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { type FullPerson, wear } from "./people";
+import { MORE } from "./crowd-full";
 import { CutsTale, soap } from "./cuts-tale";
 import type { TaleShow } from "@/lib/career/tale/engine";
 
@@ -65,19 +66,22 @@ const plainYou = (): FullPerson => ({
   day: wear(["tee", NAVY, CORAL], ["joggers", INK, CORAL], ["runner", WHITE, CORAL, WHITE], ["none", NAVY, CORAL]), night: wear(["tee", NAVY, CORAL], ["joggers", INK, CORAL], ["runner", WHITE, CORAL, WHITE], ["none", NAVY, CORAL]),
   pose: "b_sit", pack: "nba-offball", holds: null,
 });
-const others = (id: string, size: number, skin: string, head: string, hair: [string, string], beard: [string, string], face: Record<string, number>, top: string, low: string, pose: string, big = 1, on: "polo" | "hoodie" | "zipped" | "tee" = "polo"): FullPerson => {
-  const day = wear([on, top, CREAM], ["track", low, CREAM], ["runner", WHITE, TEAL, WHITE], ["none", top, CREAM]);
+const others = (id: string, size: number, skin: string, head: string, hair: [string, string], beard: [string, string], face: Record<string, number>, top: string, low: string, pose: string, big = 1): FullPerson => {
+  const day = wear(["polo", top, CREAM], ["track", low, CREAM], ["runner", WHITE, TEAL, WHITE], ["none", top, CREAM]);
   return { id, name: id, age: 40, doing: "", story: "", size, look: { skin, hero: { head, face, frame: "soft", hair: { style: hair[0], color: hair[1] }, beard: { style: beard[0], color: beard[1] } } }, day, night: day, pose, ...(pose === "b_sit" ? { pack: "nba-offball" as const } : {}), holds: null, head: big };
 };
-// The barber; the old man in the far chair who is never getting a cut; the kid who waits.
-const BARBER = others("barber", 0.95, "#c78d63", "j", ["slick", "#15110f"], ["mustache", "#15110f"], { smile: 0.4 }, WHITE, INK, "i_tall");
-const OLD = others("old", 0.93, "#603a26", "r", ["shaved", "#c9c6c0"], ["beard", "#d9d6d0"], { age: 1, lids: 0.6 }, "#69704a", "#5d6673", "b_sit");
-// (Chair two, only while they talk about him: big, and proud of him already.)
-const TWO = others("two", 1, "#8a5738", "j", ["short", "#2a1f1b"], ["full", "#2a1f1b"], { smile: 0.5, age: 0.45, jaw: 0.4 }, TEAL, NAVY, "b_sit", 1.04, "hoodie");
+// The barber, and the two regulars: the same men one sees from the street through the window (crowd-full.ts). Chair two is always
+// for him, chair three never is.
+const seen = (id: string, as: string): FullPerson => {
+  // (Not the way they are posed for the window: in here they move.)
+  const { reach: _r, tilt: _t, ...p } = MORE.find((m) => m.id === id)!;
+  return { ...p, id: as };
+};
+const [BARBER, TWO, OLD] = [seen("city-barber", "barber"), seen("city-chair1", "two"), seen("city-chair3", "three")];
 const tale = more.tale ?? null;
 const KID = others("kid", 0.62, "#a87450", "q", ["sponge", "#241812"], ["none", "#241812"], { eyes: 0.4, brow: -0.6 }, "#f0b84a", TEAL, "b_sit", 1.22);
 // (Only what these four have on, and only the build they are drawn in: a phone asks for a twentieth of everything.)
-await loadFull([1], [...new Set([you(), BARBER, OLD, KID, ...(tale ? [TWO] : [])].flatMap((p) => piecesOf(p.day)))]);
+await loadFull([1], [...new Set([you(), BARBER, OLD, TWO, KID].flatMap((p) => piecesOf(p.day)))]);
 
 const mat = (color: string, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...more });
 const box = (to: THREE.Object3D, size: [number, number, number], at: [number, number, number], color: string, more?: THREE.MeshStandardMaterialParameters) => {
@@ -210,8 +214,8 @@ let self = both({ ...you(), ...(tale ? { id: "you" } : {}) }, 0, Z, Math.PI, 0, 
 const seatY = self.seat ?? 2.1;
 for (const room of [real, glass]) (seatFor(room.seats[0]!, seatY), seatFor(room.seats[1]!, seatY), seatFor(room.seats[2]!, seatY), (room.seats[0]!.rotation.y = room.seats[2]!.rotation.y = Math.PI));
 const barber = both(BARBER, -2.3, Z + 0.1, Math.PI * 0.75, 0, !!tale);
-const old = both(tale ? { ...OLD, id: "three" } : OLD, -5.2, Z, Math.PI, 0, !!tale);
-const two = tale ? both(TWO, 5.2, Z, Math.PI, 0, true) : null;
+const old = both(OLD, -5.2, Z, Math.PI, 0, !!tale);
+const two = both(TWO, 5.2, Z, Math.PI, 0, !!tale);
 both(KID, 8.4, 9.6, Math.PI * 1.15, -0.1);
 // The cape, his clippers, and what falls on the floor.
 const cloth = () => {
@@ -379,12 +383,12 @@ await roomShaders(r, scene, camera, false);
 const own = [sh.getElementById("bar")!, sh.getElementById("out")!];
 const show = (on: boolean) => own.forEach((e) => ((e.style.opacity = on ? "1" : "0"), (e.style.pointerEvents = on ? "auto" : "none"), (e.style.transition = "opacity .4s")));
 if (tale) show(false);
-const told = tale && two ? new CutsTale({
+const told = tale ? new CutsTale({
   over: sh.getElementById("room")!, scene, camera, front: [front, glass.g], people: { you: self.two[0]!, barber: barber.two[0]!, two: two.two[0]!, three: old.two[0]! },
   barber: (x, z, turn) => (barber.at(x, z, turn), (walked.x = x)), clippers: tools[0]!, cape: (up) => capes.forEach((c) => ((c.visible = up > 0.02), c.scale.set(1, Math.max(0.02, up), 1), (c.position.y = 0.1 + (CAPE - 0.1) * up))), waits: () => void stand(-2.3), sound: roomSound, home: framed,
 }, tale.show, tale.said) : null;
 // (In the glass they do what they do in the room.)
-const inGlass = told ? [self, barber, old, two!].map((p) => () => p.two[0]!.ath.bones.forEach((b, i) => { const g = p.two[1]!.ath.bones[i]!; g.quaternion.copy(b.quaternion); g.position.copy(b.position); })) : [];
+const inGlass = told ? [self, barber, old, two].map((p) => () => p.two[0]!.ath.bones.forEach((b, i) => { const g = p.two[1]!.ath.bones[i]!; g.quaternion.copy(b.quaternion); g.position.copy(b.position); })) : [];
 let mine = !told;
 cover.gone();
 let last = performance.now();

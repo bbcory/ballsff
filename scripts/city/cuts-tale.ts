@@ -44,7 +44,7 @@ type View = { from: [number, number, number]; to: [number, number, number]; deg:
 export function viewOf(shot: Shot, heads: Record<Who, [number, number, number]>, wide: boolean): View {
   const [y, t, h, b] = [heads.you, heads.two, heads.three, heads.barber];
   const v: Record<Shot, View> = {
-    all: { from: [0.6, y[1] + 1.1, -9], to: [0, y[1] - 0.5, y[2]], deg: 36 },
+    all: { from: [0.6, y[1] + 1, -9.4], to: [0, y[1] + 0.05, y[2]], deg: 38 },
     you: { from: [0.9, y[1] + 0.2, -4.4], to: [y[0] - (wide ? 1.15 : 0.1), y[1] - 0.55, y[2]], deg: 29 },
     two: { from: [t[0] - 3.4, t[1] + 0.2, -2.9], to: [t[0] - 0.1, t[1] - 0.45, t[2]], deg: 29 },
     three: { from: [h[0] + 3.4, h[1] + 0.2, -2.9], to: [h[0] + 0.1, h[1] - 0.45, h[2]], deg: 29 },
