@@ -7,6 +7,7 @@
  * Nobody can walk here yet. Feet; both streets run toward -z. Scripts only: nothing in the app.
  */
 import * as THREE from "three";
+import { wholes } from "./whole";
 import { BIN, GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
 import { bay } from "./coral-water";
 import { daylight, whenDark } from "./town-day";
@@ -481,6 +482,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
   });
   // (What stands blocks, and only that: solids.ts.)
   await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined), true);
+  // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
+  await wholes(made.group, keep, o.rest ?? (() => undefined));
   return made;
 }
 
@@ -802,6 +805,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   // (Moths at the lamp over the arch.)
   p.group.add(whenDark(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t)));
   takeSolids(p.group, GYM_ST);
+  await wholes(p.group, keep, o.rest ?? (() => undefined));
   return p;
 }
 export const PLACES = { street, gym } as const;

@@ -10,7 +10,7 @@
  * A tint multiplies the colour: plaster, painted metal and cloth are near white (the tint is their colour); brick, stone, asphalt and wood
  * have their own (tint white, or shift it). Feet everywhere.
  */
-import { GHOST, GHOST_HEAD, ghostBody } from "./ghost";
+import { GHOST, GHOST_HEAD, ghostBody, THING_BODY, THING_HEAD, THINGS } from "./ghost";
 import * as THREE from "three";
 import { SUN_HEAD, SUNU } from "./sun";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -264,10 +264,12 @@ const VERTEX = `attribute vec2 aUv; attribute float aLayer; attribute vec3 aDay;
 varying vec2 vUv; flat varying int vLayer; varying vec3 vL; varying vec3 vW; varying vec3 vN; varying float vLit;
 #ifdef THIN
 varying vec3 vQ;
+${THING_HEAD}
 #endif
 void main() {
 #ifdef THIN
   vQ = (modelViewMatrix * vec4(position, 1.0)).xyz;
+  ${THING_BODY}
 #endif
   vUv = aUv; vLayer = int(aLayer + 0.5); vL = mix(aDay * tint, aNight, n);
   vLit = clamp(dot(aDay, vec3(0.4)), 0.0, 1.0);
@@ -315,7 +317,7 @@ export function surfaceMaterial(sun: THREE.Vector3, n: { value: number }, aniso 
   let m = cache.get(n);
   if (!m) {
     const t = surfaceArrays(aniso);
-    cache.set(n, (m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: thin ? { THIN: "" } : {}, uniforms: { ...SUNU, tint: daylight.tint, ...(thin ? { uGhost: GHOST } : {}), n, colour: { value: t.colour }, relief: { value: t.relief }, sunDir: { value: sun.clone().normalize() }, moonDir: { value: new THREE.Vector3(...moon).normalize() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })));
+    cache.set(n, (m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: thin ? { THIN: "" } : {}, uniforms: { ...SUNU, tint: daylight.tint, ...(thin ? { uGhost: GHOST, uThings: THINGS } : {}), n, colour: { value: t.colour }, relief: { value: t.relief }, sunDir: { value: sun.clone().normalize() }, moonDir: { value: new THREE.Vector3(...moon).normalize() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })));
   }
   return m;
 }

@@ -1,0 +1,139 @@
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import { Shades } from "./fewer";
+import { BESIDE, FADE, fades, ghostAt, ghostly, ghostStep, goes, pieces, thingGoes, THINGS, wholeAt, wholeBody } from "./ghost";
+import { wholes } from "./whole";
+
+const EYE = { x: 0, y: 7, z: 0 }, HIM = { x: 0, y: 3.2, z: -14 };
+/** Somebody with all sorts of things on them, as the street has them. */
+function dad() {
+  const root = new THREE.Group();
+  const add = (m: THREE.Material, x: number, y: number) => {
+    const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m);
+    o.position.set(x, y, 0);
+    root.add(o);
+    return o;
+  };
+  const all = [new THREE.MeshStandardMaterial(), new THREE.MeshStandardMaterial({ transparent: true }), new THREE.MeshBasicMaterial(), new THREE.ShaderMaterial({ vertexShader: "void main() { gl_Position = vec4(0.0); }", fragmentShader: "void main(){ gl_FragColor = vec4(1.0); }" })];
+  all.forEach((m, i) => add(m, i * 0.4, 1 + i));
+  return { root, all };
+}
+/** What each of his materials is told: its shader's own number. */
+const told = (m: THREE.Material) => {
+  const sh = { uniforms: {} as Record<string, { value: number }>, vertexShader: "void main() { }", fragmentShader: "void main() { gl_FragColor = vec4(1.0); }" };
+  m.onBeforeCompile(sh as never, null as never);
+  return sh;
+};
+
+describe("near the lens somebody is there or not, never a part of them", () => {
+  it("everything of theirs reads the one number, whatever it is painted with", () => {
+    const { root, all } = dad();
+    ghostly(root);
+    const got = all.map(told);
+    for (const sh of got) {
+      expect(sh.uniforms["uWhole"]).toBe(got[0]!.uniforms["uWhole"]);
+      expect(sh.fragmentShader).toContain(wholeBody("uWhole"));
+      // (Nothing else decides about a dot: not where it is.)
+      expect(sh.fragmentShader).not.toContain("uGhost");
+    }
+  });
+  for (const side of [2, 4, 6, 8])
+    it(`walking past ${side} feet from the lens: goes once, comes back once, half there only while it changes`, () => {
+      const { root, all } = dad(), dt = 1 / 60;
+      ghostly(root);
+      const k = told(all[0]!).uniforms["uWhole"]!;
+      ghostAt(HIM.x, HIM.y - 3.2, HIM.z);
+      let [between, turns, last, least] = [0, 0, 1, 1];
+      for (let z = 20; z > -34; z -= 4.5 * dt) {
+        root.position.set(side, 0, z);
+        ghostStep(EYE, dt);
+        const v = k.value, d = Math.hypot(side, z);
+        least = Math.min(least, v);
+        if (v > 0 && v < 1) between += dt;
+        // (By the time any of them could touch the lens nothing is left of them.)
+        if (d < BESIDE - 4.5 * (FADE + 2 * dt)) expect(v).toBe(0);
+        if ((v === 0 || v === 1) && v !== last) (turns++, (last = v));
+      }
+      expect(k.value).toBe(1);
+      expect(turns).toBe(side < BESIDE ? 2 : least < 1 ? 2 : 0);
+      expect(between).toBeLessThan(2 * FADE + 6 * dt);
+    });
+  it("standing on the very edge nobody flickers", () => {
+    let [was, turns] = [false, 0];
+    for (let i = 0; i < 400; i++) {
+      const now = goes({ x: BESIDE + 0.25 * Math.sin(i), y: 0, z: 0.1 }, { ...EYE, y: 5 }, HIM, was);
+      turns += +(now !== was);
+      was = now;
+    }
+    expect(turns).toBeLessThanOrEqual(1);
+  });
+  it("between the lens and him they go, beside him, behind him and up on a balcony they stay", () => {
+    expect(goes({ x: 0.5, y: 0, z: -9 }, EYE, HIM, false)).toBe(true);
+    for (const p of [{ x: 5, y: 0, z: -9 }, { x: 1.5, y: 0, z: -13.5 }, { x: 0, y: 0, z: -18 }, { x: 0, y: 14, z: -9 }]) expect(goes(p, EYE, HIM, false), JSON.stringify(p)).toBe(false);
+  });
+  it("about a quarter of a second from all to nothing", () => {
+    let [k, t] = [1, 0];
+    while (k > 0) (k = fades(k, true, 1 / 60)), (t += 1 / 60);
+    expect(t).toBeGreaterThan(0.15);
+    expect(t).toBeLessThan(0.27);
+  });
+  it("their dark on the ground goes along", () => {
+    const { root } = dad(), street = new THREE.Group(), dark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+    dark.userData["shade"] = true;
+    street.add(root, dark);
+    ghostly(root);
+    const shades = new Shades(street), one = street.children.at(-1) as THREE.InstancedMesh;
+    ghostAt(HIM.x, 0, HIM.z);
+    for (const [z, many] of [[-40, 1], [-2, 0]] as const) {
+      root.position.set(60, 0, z), dark.position.set(60, 0, z);
+      if (!many) root.position.x = dark.position.x = 1;
+      for (let i = 0; i < 40; i++) ghostStep(EYE, 1 / 60);
+      shades.sync();
+      expect(wholeAt(dark.position.x, z)).toBe(many);
+      expect(one.count).toBe(many);
+    }
+  });
+});
+
+describe("a bench is one thing", () => {
+  const box = (x: number, y: number, z: number, w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d).toNonIndexed().translate(x, y, z);
+  const draw = (...g: THREE.BufferGeometry[]) => {
+    const all = new THREE.BufferGeometry();
+    all.setAttribute("position", new THREE.Float32BufferAttribute(g.flatMap((o) => [...o.getAttribute("position").array]), 3));
+    return new THREE.Mesh(all, new THREE.ShaderMaterial({ uniforms: { uThings: THINGS } }));
+  };
+  it("boards in one draw and legs in another have one number; the house, the pavement and the bench next to it another or none", async () => {
+    const bench = (z: number) => [[box(0, 1.6, z, 5, 0.2, 1.4), box(0, 2.6, z - 0.7, 5, 0.8, 0.2), box(0, 2, z - 0.7, 0.2, 1, 0.2)], [box(-2, 0.75, z, 0.2, 1.5, 1), box(2, 0.75, z, 0.2, 1.5, 1)]] as const;
+    const [a, b] = [bench(0), bench(12)], street = new THREE.Group();
+    const top = draw(...a[0], ...b[0], box(-20, 15, 0, 12, 30, 60)), legs = draw(...a[1], ...b[1], box(0, -0.1, 0, 40, 0.2, 80));
+    street.add(top, legs);
+    const free: (() => void)[] = [];
+    await wholes(street, (o) => free.push(() => o.dispose()));
+    const of = (m: THREE.Mesh, i: number) => m.geometry.getAttribute("aThing").getX(i * 36);
+    const one = of(top, 0), two = of(top, 3);
+    expect(one).toBeGreaterThan(0);
+    expect(two).toBeGreaterThan(0);
+    expect(two).not.toBe(one);
+    expect([of(top, 1), of(top, 2), of(legs, 0), of(legs, 1)]).toEqual([one, one, one, one]);
+    expect([of(top, 6), of(legs, 4)]).toEqual([0, 0]);
+    // All of it by the one number, near the lens and away from it.
+    const at = () => (THINGS.value.image.data as Uint8Array)[one * 4];
+    ghostAt(0, 0, -12);
+    for (let i = 0; i < 30; i++) ghostStep({ x: 0, y: 5, z: 3 }, 1 / 60);
+    expect(at()).toBe(0);
+    ghostAt(0, 0, 60);
+    for (let i = 0; i < 30; i++) ghostStep({ x: 0, y: 6, z: 46 }, 1 / 60);
+    expect(at()).toBe(255);
+    free.forEach((f) => f());
+  });
+  it("what he stands beside stays, what is before him goes, and a number given back is used again", () => {
+    expect(thingGoes([-0.5, 0.5, 0, 20, -7, -6], EYE, HIM, false)).toBe(true);
+    expect(thingGoes([1.2, 6, 0, 2.6, -15, -13.5], EYE, HIM, false)).toBe(false);
+    expect(thingGoes([-3, 3, 0, 2.6, -20, -18], EYE, HIM, false)).toBe(false);
+    const a = pieces([[0, 1, 0, 1, 0, 1]]);
+    a.free();
+    const b = pieces([[0, 1, 0, 1, 0, 1]]);
+    expect(b.first).toEqual(a.first);
+    b.free();
+  });
+});

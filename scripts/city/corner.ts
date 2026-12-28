@@ -37,7 +37,7 @@ import { leaveAt } from "./town-clock";
 import { setWeather, weather } from "./rain";
 import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, under } from "./town-day";
 import { startRatio } from "./pace";
-import { ghostAt, ghostOff, ghostly } from "./ghost";
+import { ghostAt, ghostOff, ghostly, wholeAt } from "./ghost";
 import { softFor, softStreet, softly } from "./soft";
 import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
 import { alive, loadFull, person, walker, wardrobe } from "./full";
@@ -358,7 +358,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         one.ath.root.position.set(x, one.seat ? (p.id === "city-client" || p.id.startsWith("city-chair") ? y : 1.7) - one.seat : y, z);
         one.ath.root.rotation.y = turn;
         one.ath.root.updateMatrixWorld(true);
-        ghostly(one.ath.root);
+        ghostly(one.ath.root, p.holds === "dog" ? 2 : 0);
         town.mark("a piece");
         street.add(one.ath.root);
         const dark = !one.seat && p.id !== "city-lou" ? shadowOf(x, z, night, keep, y) : null;
@@ -823,8 +823,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     me.eye = c.seen;
     // (Upright the picture is tall: the camera looks down a little, so he and the street are in it and not the sky.)
     if (Ht > W) c.to[1] -= 9.4;
-    // Whoever stands right at the lens (nearer than about two yards, and never as far as he is) is not drawn: a head would fill the picture.
-    now.view(c.from, c.to, undefined, Math.max(0.5, Math.min(6.5, me.back - 3)));
+    // (Nobody and nothing is cut at the lens any more: whoever is too near is gone altogether, ghost.ts.)
+    now.view(c.from, c.to);
     const door = doorAt(me.x, me.z);
     // (Near PACK DAY: its man is loaded on the street, and stands there when the room opens.)
     if (door === "PACK DAY") void packReady().catch(() => undefined);
@@ -1054,7 +1054,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         };
         document.body.append(b);
       }
-      const p = h.show === "none" ? null : now.screen(v.x, v.y, v.z);
+      const p = h.show === "none" || (!me.shop && !me.home && wholeAt(v.x, v.z) < 0.5) ? null : now.screen(v.x, v.y, v.z);
       if (!p) {
         // (Called out behind the camera: nobody saw it, and nobody else waits for it.)
         if (h.show === "pass") heard[v.id] = { ...h, show: "chip" };
