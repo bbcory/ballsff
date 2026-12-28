@@ -2,8 +2,9 @@
 // them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
 import * as THREE from "three";
+import { daylight, FINISH, graded, lookAt, plain, setDay } from "./town-day";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { finish, letters } from "@/components/park/courts/kit";
+import { letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -31,6 +32,7 @@ const FIT = q.get("fit") === "1";
 let [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), num("h", 390)];
 /** (In one town it is the hour of Coral Street, which is there first.) */
 let night = town.on && town.night !== undefined ? town.night : q.get("hour") === "night";
+if (!town.on) setDay(q.has("clock") ? lookAt(num("clock", 12)) : plain(night));
 const WALK = q.get("walk") === "1";
 const LIVE = q.get("live") === "1" || WALK;
 const stats: Record<string, unknown> = {};
@@ -61,7 +63,6 @@ async function stand(id: Id, rest?: () => Promise<void>) {
   const place = await PLACES[id]({ night, keep: own, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), live: LIVE, ...(rest ? { rest } : {}) });
   scene.add(place.group, ...place.lights);
   scene.environment = env;
-  scene.environmentIntensity = night ? 0.12 : 0.3;
   const street = id === "gym" ? GYM_ST : HOOPS_ST;
   // A ring on the ground at every door: gold, breathing, brighter as he comes near.
   const rings = (WALK ? street.doors : []).map((door) => {
@@ -154,11 +155,11 @@ else if (q.get("man") !== "0")
 const cam = new THREE.PerspectiveCamera(num("fov", view.fov), W / Ht, 0.5, 9000);
 cam.position.set(num("cx", view.from[0]), num("cy", view.from[1]), num("cz", view.from[2]));
 cam.lookAt(num("lx", view.to[0]), num("ly", view.to[1]), num("lz", view.to[2]));
-const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
-const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? new Picture(4, finish(grade)) : null;
+const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? graded(new Picture(4, FINISH)) : null;
 if (!town.on) picture?.resize(r);
 const draw = () => {
-  r.toneMappingExposure = night ? 1.12 : 1.0;
+  r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
+  now.scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
   r.info.reset();
   if (picture) picture.render(r, now.scene, cam);
   else r.render(now.scene, cam);
