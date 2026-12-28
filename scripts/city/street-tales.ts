@@ -101,19 +101,9 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
 
 /** A phone at the ear: where the right hand is for it (heights), and the thing itself in the hand. */
 const EAR: [number, number, number] = [-0.085, 0.915, 0.05];
-/** The same on a head that turns (from the head's own joint, heights). */
-const BY_HEAD = new THREE.Vector3(-0.112, 0.012, 0.01);
-export function phone(ath: Athlete, head = false): THREE.Mesh {
+export function phone(ath: Athlete): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.62, 0.3), new THREE.MeshStandardMaterial({ color: "#20242c", roughness: 0.35 }));
   m.userData["moves"] = true;
-  if (head) {
-    ath.bones[BI.head]!.add(m);
-    m.position.copy(BY_HEAD).multiplyScalar(ath.H);
-    m.position.x += 0.012 * ath.H;
-    m.position.y += 0.02 * ath.H;
-    m.rotation.set(0.35, 0, -0.12);
-    return m;
-  }
   ath.root.add(m);
   m.position.set((EAR[0] - 0.004) * ath.H, (EAR[1] + 0.02) * ath.H, (EAR[2] - 0.012) * ath.H);
   m.rotation.set(0.35, 0, -0.12);
@@ -121,19 +111,35 @@ export function phone(ath: Athlete, head = false): THREE.Mesh {
 }
 /** Where the wrist is for it, from the head's own joint (heights): before the jaw, not at the ear itself, or the arm would have to fold shut. */
 const WRIST = new THREE.Vector3(-0.142, -0.035, 0.092);
+/** The same for his own head, which is larger: further out and back, or the hand is before his eye. */
+const HIS = new THREE.Vector3(-0.172, -0.05, 0.05);
 const _at = new THREE.Vector3();
 /**
  * The right arm up with the phone, `k` of the way from how it hangs: the elbow down and a little forward, the turn of the palm spread along the forearm, the fingers up behind the
  * phone. (Pulled there by the wrist alone the elbow folded into a corner, and the sleeve and the wrist stood open.)
  */
-export function toEar(ath: Athlete, k = 1): void {
+export function toEar(ath: Athlete, k = 1, wrist = WRIST): void {
   if (k <= 0) return;
   const arm = [BI.armn, BI.foren, BI.twistn, BI.handn].map((i) => ath.bones[i]!), was = arm.map((b) => b.quaternion.clone());
   ath.root.updateMatrixWorld(true);
-  ath.root.worldToLocal(ath.bones[BI.head]!.localToWorld(_at.copy(WRIST).multiplyScalar(ath.H))).divideScalar(ath.H);
+  ath.root.worldToLocal(ath.bones[BI.head]!.localToWorld(_at.copy(wrist).multiplyScalar(ath.H))).divideScalar(ath.H);
   setArm(ath, 1, { at: [_at.x, _at.y, _at.z], elbow: [-0.45, -1, 0.35], palm: [1, 0.05, -0.25], along: [0.2, 0.94, -0.28] });
   if (k < 1) arm.forEach((b, i) => b.quaternion.copy(was[i]!.slerp(b.quaternion, k)));
   ath.root.updateMatrixWorld(true);
+}
+/** His own arm with it: the phone lies in the hand, between palm and ear, wherever his head and hand go. */
+export function calls(ath: Athlete, it: THREE.Mesh, k: number): void {
+  toEar(ath, k, HIS);
+  if (it.parent !== ath.root) ath.root.add(it);
+  const [mid, out] = [new THREE.Vector3(), new THREE.Vector3()];
+  ath.palm(1, mid, out);
+  const along = ath.bones[BI.fingn]!.getWorldPosition(new THREE.Vector3()).sub(ath.bones[BI.handn]!.getWorldPosition(new THREE.Vector3())).normalize();
+  const flat = out.clone().addScaledVector(along, -out.dot(along)).normalize();
+  // (The box is thin across x, long along y.)
+  const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(flat, along, flat.clone().cross(along)));
+  it.quaternion.copy(ath.root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turn));
+  it.position.copy(ath.root.worldToLocal(mid.addScaledVector(flat, 0.1).addScaledVector(along, 0.06)));
+  it.updateMatrixWorld(true);
 }
 /** Somebody who is only there while a scene waits (or somebody of the street, doing something else for once): `instead` is not drawn then. */
 export interface Cast { room: TownRoom; step(dt: number, speed: number, side?: number): void; gone(): void; ath: ReturnType<typeof alive>["ath"]; instead?: string; at: { x: number; y: number; z: number; turn: number }; /** Feet a second to her own left. */ side: number; thing?: THREE.Object3D }
@@ -222,9 +228,10 @@ export function doing(s: TownScene, p: Props): { does?(d: Doing): void; holds?()
     return {
       him(ath, dt) {
         k = Math.min(1, Math.max(0, k + (over ? -dt : dt) * 2));
-        it ??= phone(ath, true);
-        it.visible = k > 0.9;
-        toEar(ath, k * k * (3 - 2 * k));
+        it ??= phone(ath);
+        // (In his hand from the pocket on, not out of the air at his ear.)
+        it.visible = k > 0.25;
+        calls(ath, it, k * k * (3 - 2 * k));
         if (over && k === 0) it.removeFromParent();
       },
       ends: () => void ((over = true), it?.removeFromParent()),
