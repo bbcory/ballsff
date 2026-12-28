@@ -135,7 +135,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     choices: [
       pick("why", "\"Then why's he point at the wing?\"", [dez("Man, six years. I quit arguing with him.")], [near(1, DEZ)]),
       pick("show", "\"All right, show me.\"", [narr("He gets up real slow. You're watching his knees, and he's already in the corner."), dez("It's the knees. Everybody watches the knees.")], [near(2, DEZ), note("dez-showed")]),
-      pick("fine", "\"I got it, thanks.\"", [dez("Oh, you got it."), narr("He sits back down."), dez("I'll let 'em know it went great.")], [rate(1, DEZ)]),
+      pick("fine", "\"I got it, thanks.\"", [dez("You got it. All right."), narr("He drops back down under the basket."), dez("I'll let 'em know it went great.")], [rate(1, DEZ)]),
     ],
   }),
   scene("night", "opening-star", "faceoff", "before-game", all(opener, star, seen("chair.good-stall")), {
@@ -484,7 +484,7 @@ export const CHAIR_MOMENTS: Moment[] = [
     lines: [...first("how",
       dez("Good shot. I'd have liked to take that one.", (n) => !!n.last?.won && stat(n, "lastMine") === 1),
       dez("Now that was foolish.", (n) => !!n.last?.won && stat(n, "dzLast") === 1),
-      dez("Good. That's a good one to finish a year on.", (n) => !!n.last?.won),
+      dez("There you go. Now you get to like this one all summer.", (n) => !!n.last?.won),
       narr("He sits in the chair by the door, still in his uniform, till they turn the lights halfway down."))],
   }),
   scene("office", "exit", "talk", "between", all(over), {

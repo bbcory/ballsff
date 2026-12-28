@@ -155,7 +155,7 @@ const film: Moment = {
     { ...pick("watch", "Go watch him play.", [
       act((n) => `You're up in the top row of ${B(n)}'s gym during warm-ups. He looks up and spots you.`),
       ...first("look", act("He looks at you, then looks away, and he doesn't look up again.", silent), act("After his first bucket he points up at the top row one time, without even looking.")),
-      act('A text from your coach: "You're coming off the bench tomorrow, and you know why."'),
+      act("A text from your coach: \"You're coming off the bench tomorrow, and you know why.\""),
     ], [near(1), coach(-2), note("came-to-watch"), door("sit-next")]), away: true },
   ],
 };
