@@ -59,8 +59,8 @@ export const FRONT: Record<Street, readonly Thing[]> = {
     { kind: "line", x: 0, z: -4 },
   ],
   field: [
-    { kind: "car", x: 8.6, z: 9, color: "#35b0a8", turn: Math.PI },
-    { kind: "car", x: -8.6, z: -7, color: "#e8735a" },
+    { kind: "car", x: 8.8, z: -4.4, color: "#35b0a8", turn: Math.PI },
+    { kind: "car", x: -8.8, z: -20.4, color: "#e8735a" },
     { kind: "cart", x: 8.8, z: -18, color: "#f0b84a" },
     { kind: "dummies", x: -21.4, z: 16 },
     { kind: "drinks", x: 19.8, z: 15 },

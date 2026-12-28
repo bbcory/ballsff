@@ -51,16 +51,19 @@ export class Shine {
           // (Under the rooftops it sees the road; along them runs one bright line, which is what reads as polish.)
           sky = mix(sky, sky * 0.3, smoothstep(0.0, 0.22, -h));
                     float flat_ = 1.0 - max(dot(N, V), 0.0);
-          // The paint keeps its own color, a shade richer; the sky is laid over it, not in place of it: on what looks up, and along the edges.
+          // The paint keeps its own color, full. The sky lies only where a car would show it: along the upper edges and at flat
+          // angles, narrow and sharp. Glass and chrome take more of it than paint.
           vec3 own = sunLit(vC, vSw);
-          own = mix(own, clamp(mix(vec3(dot(own, vec3(0.3, 0.6, 0.1))), own, 1.25), 0.0, 1.0), vG);
-          float top = smoothstep(0.35, 0.95, N.y);
-          float catches = vG * min(1.0, 0.35 * top + 0.85 * flat_ * flat_ * flat_);
-          vec3 c = own + sky * catches * (1.0 - own * 0.6);
-          // The bright line: a streak of light along whatever is polished, thin enough to leave the color alone.
-          c += vG * (1.0 - 0.55 * n) * 0.45 * (1.0 - smoothstep(0.02, 0.075, abs(h - 0.17)));
+          own = mix(own, clamp(mix(vec3(dot(own, vec3(0.3, 0.6, 0.1))), own, 1.3), 0.0, 1.0), vG);
+          float mirror = smoothstep(0.75, 0.95, vG);
+          float edge = smoothstep(0.55, 0.85, flat_);
+          float catches = vG * min(1.0, edge * smoothstep(-0.05, 0.3, N.y) + mirror * (0.3 * smoothstep(0.35, 0.95, N.y) + 0.4 * edge));
+          // A dark band under it, where what is polished sees the road's far side.
+          own *= 1.0 - 0.28 * vG * smoothstep(-0.06, 0.02, h) * (1.0 - smoothstep(0.07, 0.11, h));
+          vec3 c = mix(own, sky, catches * 0.8);
+          c += vG * (1.0 - 0.55 * n) * 0.4 * (1.0 - smoothstep(0.008, 0.032, abs(h - 0.14)));
           float lit = smoothstep(0.75, 0.98, sunLit(vec3(1.0), vSw).g);
-          c += vG * (1.0 - n) * lit * pow(max(dot(R, sunWay), 0.0), 60.0) * vec3(1.5, 1.3, 1.0);
+          c += vG * (1.0 - n) * lit * pow(max(dot(R, sunWay), 0.0), 240.0) * vec3(1.5, 1.48, 1.42);
           gl_FragColor = vec4(c, 1.0); }`,
       }),
     );
