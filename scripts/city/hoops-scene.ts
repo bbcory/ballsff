@@ -289,6 +289,17 @@ export async function street(o: PlaceOptions): Promise<Place> {
     slab(x - 0.8, x + 0.8, floor + tall + 0.3, floor + tall + 2.1, z - 0.2, z + 0.2, pale("#27324f", 0.15));
   }
   round(188.5, 187.5, 46, 49.5, pale("#f3e6cc", 0.25), {}, -1.2, 2.4);
+  // Depth, so it is no flat sheet: deep fins standing out from the glass and leaning out with the roof, a lip on the roof's edge the sun
+  // catches, and over the doors a canopy that throws its shade with the light under it.
+  for (const t of [-0.94, -0.58, -0.2, 0.2, 0.58, 0.94]) {
+    const [x, y, z] = rim(189, t, 45);
+    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.atan(13 / 76), Math.atan2(Math.sin(t) * 0.62, Math.cos(t)), 0, "YXZ"));
+    k.T.add(new THREE.BoxGeometry(4.2, 77, 11), pale("#f3e6cc", 0.18), new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), turn, new THREE.Vector3(1, 1, 1)));
+  }
+  round(202, 201, 90, 92.2, pale("#fff3d8", 0.08), { dayGlow: c3(1.3, 1.12, 0.82), glow: c3(1.4, 1.0, 0.55) }, -1.6, 3.2);
+  slab(-31, 31, 24, 27.5, -446, -430, pale("#f3e6cc", 0.15));
+  slab(-31, 31, 23.3, 24, -445.6, -430.4, pale("#27324f", 0.2), { glow: c3(2.6, 1.7, 0.7), dayGlow: c3(1.3, 0.98, 0.55) });
+  for (const x of [-29, -9, 9, 29]) slab(x - 0.9, x + 0.9, 7, 23.3, -433, -431, pale("#27324f", 0.25));
   // (Its floors and posts in dark steel, so it reads as windows and not as a wall.)
   for (const [y, r] of [[19, 180.9], [32, 183.5]] as const) round(r + 0.9, r + 0.6, y, y + 2.2, pale("#27324f", 0.3), {}, -1.15, 2.3);
   for (let a = -1.15; a <= 1.16; a += 0.115) bar(rim(179.5, a, 7), rim(187.5, a, 46), 0.7, pale("#27324f", 0.3));
@@ -364,15 +375,15 @@ export async function street(o: PlaceOptions): Promise<Place> {
   await rest();
   post(15, -166, -1);
   await rest();
-  palm(16.5, -58, 27, [1, 2]);
+  palm(16.5, -58, 24, [0.4, 1]);
   await rest();
-  palm(-15.5, -106, 31, [2, 1]);
+  palm(-15.5, -106, 34, [3.4, 1.5]);
   await rest();
-  palm(16.5, -112, 28, [-1, 2]);
+  palm(16.5, -112, 25, [-0.4, 1]);
   await rest();
-  palm(-15.5, -146, 30, [1, -2]);
+  palm(-15.5, -146, 33, [2, -3.4]);
   await rest();
-  palm(16.5, -196, 29, [-1, 2]);
+  palm(16.5, -196, 25, [-0.4, 1]);
   await rest();
   slung([-24, 18, -46], [27, 17, -52], 3, 18);
   await rest();
@@ -666,11 +677,11 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   await rest();
   post(-15, -118, 1);
   await rest();
-  palm(16.5, -76, 28, [1, 2]);
+  palm(16.5, -76, 24, [0.4, 1]);
   await rest();
-  palm(-15.5, -74, 31, [2, 1]);
+  palm(-15.5, -74, 34, [3.4, 1.5]);
   await rest();
-  palm(16.5, -116, 27, [-1, -2]);
+  palm(16.5, -116, 33, [-2, -3]);
   await rest();
   for (const [x, z] of [[-40, -150], [-58, -170], [58, -150], [72, -176], [-34, -190]] as const) palm(x, z, 25 + (Math.abs(x) % 7), [((Math.abs(x) * 3) % 5) - 2, 1], false);
   await rest();

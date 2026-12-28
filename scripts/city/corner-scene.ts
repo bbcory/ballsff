@@ -832,12 +832,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
   post(13.2, -165, -1);
   // (On its post: that had been moved, and the bush hung in the air.)
   C.wall([-14.3, 9.2, 4.1], [-12.1, 9.2, 4.1], 1.8, K.bush, { cell: 9, sway: [0.03, 0.03] });
-  palm(14.6, -22, 30, [1.5, -2]);
-  palm(14.6, -58, 27, [-1, 1.5]);
-  palm(-14.6, -70.5, 33, [2, 1]);
-  palm(14.6, -120, 29, [1, 2]);
-  palm(-14.6, -150, 31, [-1, -2]);
-  palm(14.6, -182, 27, [2, 0]);
+  // (Short and upright beside tall and leaning: no two alike.)
+  palm(14.6, -22, 24, [0.6, -1]);
+  palm(14.6, -58, 33, [-2.6, 2.8]);
+  palm(-14.6, -63, 34, [3.2, 1.2]);
+  palm(14.6, -120, 25, [0.5, 1]);
+  palm(-14.6, -150, 34, [-3, -2.5]);
+  palm(14.6, -182, 25, [2.6, 0]);
   for (const x of [40, 62, 96, 124]) palm(x, -70, 24 + ((x * 7) % 9), [((x * 3) % 5) - 2, 1], false);
   for (let x = -150; x <= -20; x += 34) palm(x, -197 - ((x * 5) % 7), 24 + ((x * 11) % 8), [((x * 3) % 5) - 2, -1], false);
   slung([-24, 16.5, 12], [15, 11.2, 5], 2.9, 12);
