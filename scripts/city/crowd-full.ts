@@ -50,10 +50,10 @@ export const MORE: readonly FullPerson[] = [
     hero: { head: "a", face: { ...HERS.face }, frame: "lean", flesh: { guns: -0.4 }, hair: { style: "long", color: "#8d3a22" }, beard: { style: "none", color: "#8d3a22" }, brow: { style: 7, color: "#6d4a35" }, eye: "#4a6f9e", marks: { freckles: 0.6 } } },
     BENCH, over(BENCH, NAVY, SEA), { head: 1.1, hands: 0.8, feet: 0.86, pose: "b_sit", pack: "nba-offball" }),
   who("city-busker", "The busker", "Takes requests", 58, 0.96, { skin: "#a9714c", build: { shoulders: 0.94, chest: 0.92, waist: 1, arms: 0.9, legs: 0.96, neck: 0.95 },
-    hero: { head: "p", face: { age: 0.8, fold: 0.5, smile: 0.4 }, frame: "lean", flesh: { belly: 0.15 }, hair: { style: "wavy", color: "#c9c6c0" }, beard: { style: "beard", color: "#c9c6c0" }, brow: { style: 6, color: "#77726c" }, eye: "#4a2a16", marks: { rough: 0.5 } } } },
+    hero: { head: "p", face: { age: 0.8, fold: 0.5, smile: 0.4 }, frame: "lean", flesh: { belly: 0.15 }, hair: { style: "wavy", color: "#c9c6c0" }, beard: { style: "beard", color: "#c9c6c0" }, brow: { style: 6, color: "#77726c" }, eye: "#4a2a16", marks: { rough: 0.5 } } },
     BUSKER, over(BUSKER, OLIVE, CREAM)),
   who("city-hooper", "A young man", "Has been waiting a while", 19, 1.02, { skin: "#754a31", build: { shoulders: 0.98, chest: 0.94, waist: 0.9, arms: 0.96, legs: 1.04, neck: 0.96 },
-    hero: { head: "n", face: { chin: 0.1, smile: -0.1 }, frame: "lean", flesh: { belly: -0.4 }, hair: { style: "sponge", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 8, color: "#15110f" }, eye: "#2a1509", marks: {} } } },
+    hero: { head: "n", face: { chin: 0.1, smile: -0.1 }, frame: "lean", flesh: { belly: -0.4 }, hair: { style: "sponge", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 8, color: "#15110f" }, eye: "#2a1509", marks: {} } },
     HOOPER, over(HOOPER, NAVY, SUN), { tilt: [0.05, -0.08, 0.3] }),
 ];
 
