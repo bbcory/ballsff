@@ -97,3 +97,29 @@
 .ct-skins button[aria-checked="true"] { box-shadow: 0 0 0 3px var(--background), 0 0 0 6px var(--foreground); transform: scale(.82); }
 @media (max-height: 700px) and (orientation: portrait) { .ct-start { gap: .6rem; } .ct-start-side { gap: .55rem; } }
 @media (orientation: landscape) and (max-height: 560px) { .ct-start { flex-direction: row; } .ct-start-man { flex: 0 0 36%; height: auto; } .ct-start-side { flex: 1; min-width: 0; align-content: start; } .ct-start .cr-input { height: 2.6rem; } }
+
+/* Places that fit the words (sets.tsx): arcade look only. A place's colors are its own. */
+.ct-set3 { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ct-set3.ct-far { z-index: 0; filter: blur(2px) saturate(.92); transform: scale(1.02); }
+.ct-set3.ct-mid { z-index: 0; filter: blur(.7px); }
+.ct-set3.ct-front { z-index: 4; filter: drop-shadow(0 -8px 10px rgb(10 4 24 / .45)); }
+.ct[data-set="kitchen"] .ct-one { bottom: -6%; }
+.ct[data-set="car"] .ct-one { bottom: -18%; height: 70%; }
+/* One light: a soft shadow thrown away from it behind everybody, and the same light lying over the picture. */
+.ct[data-light="left"] .ct-one > img, .ct[data-light="left"] .ct-one > canvas { filter: drop-shadow(14px 4px 9px rgb(10 4 24 / .5)); }
+.ct[data-light="right"] .ct-one > img, .ct[data-light="right"] .ct-one > canvas { filter: drop-shadow(-14px 4px 9px rgb(10 4 24 / .5)); }
+.ct-light { position: absolute; inset: 0; z-index: 3; pointer-events: none; mix-blend-mode: soft-light; }
+.ct[data-light="left"] .ct-light { background: linear-gradient(105deg, oklch(.96 .12 80) 0%, transparent 46%, oklch(.28 .1 280) 100%); }
+.ct[data-light="right"] .ct-light { background: linear-gradient(255deg, oklch(.96 .12 80) 0%, transparent 46%, oklch(.28 .1 280) 100%); }
+.ct-set3 .h-wall { fill: oklch(.56 .06 60); } .ct-set3 .h-stripe { fill: oklch(.62 .06 70 / .55); } .ct-set3 .night3 { fill: oklch(.3 .09 270); } .ct-set3 .lit3 { fill: oklch(.85 .14 85); }
+.ct-set3 .frame3 { stroke: oklch(.4 .04 50); stroke-width: 6; fill: none; } .ct-set3 .frame-w { stroke: oklch(.94 .02 90); stroke-width: 6; fill: none; } .ct-set3 .curtain3 { fill: oklch(.42 .11 25); }
+.ct-set3 .wood-d { fill: oklch(.4 .07 50); } .ct-set3 .paper3 { fill: oklch(.93 .03 90); } .ct-set3 .hill3 { fill: oklch(.55 .09 155); } .ct-set3 .sun3 { fill: oklch(.89 .15 85); } .ct-set3 .carpet3 { fill: oklch(.36 .05 290); }
+.ct-set3 .linen3 { fill: oklch(.93 .015 90); } .ct-set3 .duvet3 { fill: oklch(.5 .09 235); } .ct-set3 .duvet-hi { fill: oklch(.66 .08 230); } .ct-set3 .s-glow { stop-color: oklch(.93 .13 80); } .ct-set3 .shade3 { fill: oklch(.93 .11 85); }
+.ct-set3 .pole3 { stroke: oklch(.68 .03 260); stroke-width: 6; fill: none; stroke-linecap: round; } .ct-set3 .floor-shade { fill: rgb(10 4 24 / .28); }
+.ct-set3 .k-wall { fill: oklch(.84 .06 85); } .ct-set3 .sky3 { fill: oklch(.88 .08 230); } .ct-set3 .trim3 { fill: none; stroke: oklch(.95 .02 90); stroke-width: 9; } .ct-set3 .cup3 { fill: oklch(.55 .08 180); } .ct-set3 .cup-in { fill: oklch(.62 .08 180); }
+.ct-set3 .knob3 { fill: oklch(.85 .1 85); } .ct-set3 .fridge3 { fill: oklch(.9 .012 250); } .ct-set3 .handle3 { stroke: oklch(.62 .02 250); stroke-width: 7; fill: none; stroke-linecap: round; } .ct-set3 .tile3 { fill: oklch(.93 .025 190); } .ct-set3 .floor-k { fill: oklch(.55 .08 55); }
+.ct-set3 .counter3 { fill: oklch(.72 .06 65); } .ct-set3 .kettle3 { fill: oklch(.62 .16 30); } .ct-set3 .pot3 { fill: oklch(.7 .02 260); } .ct-set3 .pot-lid { fill: oklch(.55 .02 260); } .ct-set3 .beam3 { fill: oklch(.97 .09 85 / .16); }
+.ct-set3 .table3 { fill: oklch(.5 .09 55); } .ct-set3 .table-hi { fill: oklch(.68 .09 65); } .ct-set3 .phone3 { fill: oklch(.22 .03 270); }
+.ct-set3 .cabin3 { fill: oklch(.26 .04 275); } .ct-set3 .sky-dawn { fill: oklch(.84 .09 65); } .ct-set3 .road3 { fill: oklch(.42 .02 270); } .ct-set3 .lane3 { stroke: oklch(.9 .12 90); stroke-width: 4; fill: none; }
+.ct-set3 .roof3 { fill: oklch(.22 .03 275); } .ct-set3 .pillar3 { stroke: oklch(.22 .03 275); stroke-width: 26; fill: none; } .ct-set3 .trim-d { fill: oklch(.18 .03 275); } .ct-set3 .glass3 { fill: oklch(.7 .05 230); } .ct-set3 .string3 { stroke: oklch(.85 .02 90); stroke-width: 2; fill: none; } .ct-set3 .tree3 { fill: oklch(.6 .15 150); }
+.ct-set3 .seat3 { fill: oklch(.38 .05 40); } .ct-set3 .seam3 { stroke: oklch(.5 .05 45); stroke-width: 4; fill: none; } .ct-set3 .dash3 { fill: oklch(.2 .03 275); } .ct-set3 .dash-hi { fill: oklch(.36 .04 275); } .ct-set3 .wheel3 { fill: none; stroke: oklch(.14 .02 275); stroke-width: 17; } .ct-set3 .bag3 { fill: oklch(.7 .1 75); }

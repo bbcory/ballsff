@@ -14,6 +14,7 @@ import { StoryView } from "../story-view";
 import { Extra } from "./extra";
 import { useLive } from "./live";
 import { awayFromTheGame, mine, modelOf, someone, useStills, type Colors, type Someone } from "./people";
+import { Set3Art, setFor } from "./sets";
 import "./tale.css";
 
 export interface TaleProps {
@@ -43,6 +44,8 @@ export function TaleView(p: TaleProps) {
   );
 }
 
+const PLAYS = ["field", "gym", "locker", "tunnel", "training"];
+
 /** Everybody in it, with a picture each as it gets ready. */
 function useCast({ scene, save, colors }: TaleProps) {
   const cast = useMemo(() => {
@@ -53,7 +56,9 @@ function useCast({ scene, save, colors }: TaleProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene.id]);
   const me = save.player;
-  const street = awayFromTheGame({ id: scene.id, ...(scene.place ? { place: scene.place } : {}) });
+  const arcade = useArcade();
+  // (In the arcade look he wears a uniform only for a game, practice and the locker room.)
+  const street = arcade ? !PLAYS.includes(scene.place ?? "tunnel") || !!setFor(scene.id) : awayFromTheGame({ id: scene.id, ...(scene.place ? { place: scene.place } : {}) });
   const list = [mine(me, colors, street, save.seed), ...cast.map((w) => modelOf(w, me, colors, street))];
   const pics = useStills(list);
   return { cast, pics, list };
@@ -116,6 +121,7 @@ function Talk(p: TaleProps) {
   const l = lines[Math.min(at, lines.length - 1)];
   const last = at >= lines.length - 1;
   const asking = asks && !pick && last;
+  const arcade = useArcade(), set = arcade ? setFor(scene.id) : null;
   // (Two of them stand with him. A third who speaks takes the second one's place for as long as he does.)
   const third = l?.who === "anon" ? all.slice(2).find((w) => w.id === l.id) : undefined;
   const cast = third ? [all[0]!, third] : all.slice(0, 2);
@@ -141,7 +147,7 @@ function Talk(p: TaleProps) {
     setAt(scene.beats.length - 1);
   };
   return (
-    <div className="ct" data-kind={scene.tale.kind} data-place={scene.place ?? "tunnel"} onClick={next}>
+    <div className="ct" data-kind={scene.tale.kind} data-place={scene.place ?? "tunnel"} data-set={set?.key} data-light={set?.light} onClick={next}>
       <div className="ct-top">
         <span>{scene.title ?? scene.when}</span>
         <button type="button" className="ct-skip" onClick={(e) => (e.stopPropagation(), skip())}>
@@ -150,11 +156,12 @@ function Talk(p: TaleProps) {
       </div>
       <div className="ct-set">
         <div className="ct-cam" data-cam={cam} ref={live}>
-          <Place place={save.player.sport === "nba" && scene.place === "field" ? "gym" : (scene.place ?? "tunnel")} colors={colors} />
+          {set ? <Set3Art set={set} /> : <Place place={save.player.sport === "nba" && scene.place === "field" ? "gym" : (scene.place ?? "tunnel")} colors={colors} />}
           {cast.map((w, i) => (
             <Body key={w.id} w={w} pic={pics[w.id]} c={colors.c} x={x[i]!} quiet={l?.who === "me" || (l?.who === "anon" && l.id !== w.id)} speaking={l?.who === "anon" && l.id === w.id} mood={l?.id === w.id ? l.mood : undefined} />
           ))}
           <Body w={null} pic={pics["me"]} c={colors.c} x={cast.length ? 76 : 50} quiet={l?.who === "anon"} speaking={l?.who === "me"} />
+          {set && <i className="ct-light" aria-hidden />}
         </div>
       </div>
       <div className="ct-say" data-who={l?.who} aria-live="polite">
