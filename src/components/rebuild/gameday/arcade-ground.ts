@@ -68,8 +68,10 @@ void main() {
   // Round 6: the strips further apart, and grass that has been played on: thin and dry between the hashes and before the goals.
   grass *= 1.0 + lean * 0.075;
   float tread = max( exp( - ax * ax / 34.0 ), exp( - ax * ax / 90.0 ) * smoothstep( 14.0, 4.0, min( abs( p.y - 5.0 ), abs( p.y - 95.0 ) ) ) );
-  float bare = smoothstep( 0.4, 0.78, tread * 0.62 + tone * 0.9 + ( thick - 0.5 ) * 0.35 ) * inside;
-  grass = mix( grass, vec3( 0.27, 0.235, 0.105 ), bare * 0.5 );
+  // (With no sun on it a dry patch looks like a stain: half as strong then, and one long worn strip down the middle, not spots.)
+  float dull = 1.0 - smoothstep( 0.0, 0.6, uSunCol.r );
+  float bare = mix( smoothstep( 0.4, 0.78, tread * 0.62 + tone * 0.9 + ( thick - 0.5 ) * 0.35 ), smoothstep( 0.3, 1.0, tread * 0.92 + tone * 0.22 + ( thick - 0.5 ) * 0.3 ), dull ) * inside;
+  grass = mix( grass, vec3( 0.27, 0.235, 0.105 ), bare * mix( 0.5, 0.25, dull ) );
   #endif
   // The blades: lit tips, dark between them. The strips that lean away show more tip.
   // (Close by one sees into it: the roots go deep and cool, the tips warm.)
