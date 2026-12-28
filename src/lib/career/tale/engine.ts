@@ -77,7 +77,9 @@ const momentOf = (packs: TalePack[], id: string) => packOf(packs, id)?.moments.f
 const texts = (m: Moment) => m.kind === "phone";
 const mute = (t: TaleState, who: string) => !!t.people[who] && (!!t.people[who]!.silent || t.people[who]!.where === "gone");
 /** Everybody in a moment who has a say in it. */
-const voices = (m: Moment) => [...new Set([...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])].map((l) => l.who))].filter((w) => w !== "you" && w !== "narrator");
+const voices = (m: Moment) => [...new Set([...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])].map((l) => l.who))].filter((w) => w !== "you" && w !== "narrator" && !FAR.test(w));
+/** A speaker who isn't in the room ("friend.text", "agent.phone"): heard, never stood in the picture. */
+export const FAR = /\.(text|phone)$/;
 
 /** Can it play now? Each once in a career, and one at a time in a thread: what comes next remembers what he said to this one. */
 export function taleCan(m: Moment, n: TaleNow): boolean {
@@ -110,9 +112,13 @@ function speak(lines: TaleLine[], n: TaleNow): Said[] {
     }
     const pause = waits;
     waits = false;
-    out.push({ ...(pause ? { pause: true as const } : {}), who: l.who === "you" ? "me" : l.who === "narrator" ? "narrator" : "anon", name: l.who === "you" ? n.save.player.first : l.who === "narrator" ? "" : (n.tale.people[l.who]?.name ?? l.who), t, id: l.who, ...(l.mood ? { mood: l.mood } : {}) });
+    out.push({ ...(pause ? { pause: true as const } : {}), who: l.who === "you" ? "me" : l.who === "narrator" ? "narrator" : "anon", name: l.who === "you" ? n.save.player.first : l.who === "narrator" ? "" : nameOf(l.who, n), t, id: l.who, ...(l.mood ? { mood: l.mood } : {}) });
   }
   return out;
+}
+function nameOf(who: string, n: TaleNow): string {
+  const at = who.replace(FAR, ""), name = n.tale.people[at]?.name ?? at;
+  return who.endsWith(".text") ? `${name} (text)` : who.endsWith(".phone") ? `${name} (on the phone)` : name;
 }
 const KIND: Record<Moment["kind"], Played["kind"]> = { talk: "scene", faceoff: "scene", moment: "scene", phone: "text", headline: "headline" };
 export function show(m: Moment, n: TaleNow, when: string): TaleShow {

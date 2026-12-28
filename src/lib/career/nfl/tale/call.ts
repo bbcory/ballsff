@@ -10,9 +10,11 @@ import { school } from "../world/schools";
 import { rivalIn } from "./friend";
 import { all, has, him, mark, not, pros, saw, says, see, silent, W } from "./read";
 
+// (Heard from somewhere else: nobody stands in the room for these.)
+const text = says("friend.text"), agentCalls = says("agent.phone"), tullCalls = says("tull.phone"), scoutCalls = says("Scout.phone"), abelCalls = says("Mr. Abel.phone"), kovalCalls = says("Mr. Koval.phone"), dougCalls = says("Doug.phone");
 const you = says("you"), coach = says("Coach"), parent = says("parent"), agent = says("agent"), pruett = says("Doc Pruett"), rusk = says("Rusk"), tull = says("tull");
 const spotter = says("Spotter"), receiver = says("Receiver"), abel = says("Mr. Abel"), head = says("Head coach"), woman = says("Woman with a clipboard"), son = says("Somebody's son");
-const scout = says("Scout"), man = says("The man"), desk = says("Desk"), koval = says("Mr. Koval"), doug = says("Doug"), club = says("A team"), caller = says("A man on the phone");
+const scout = says("Scout"), man = says("The man"), desk = says("Desk"), koval = says("Mr. Koval"), doug = says("Doug"), club = says("A team.phone"), caller = says("A man.phone");
 
 const same = (t: string) => () => t;
 
@@ -42,7 +44,7 @@ const L13 = same("You throw it like it owes you. That's not a complaint. It stin
 const L14 = same("If I'm not here, don't hold it against the building.");
 
 /** The ones who are only in this chapter: a plain name each, no memory of their own. */
-export const CALL_VOICES = ["Coach", "Doc Pruett", "Rusk", "Spotter", "Receiver", "Mr. Abel", "Head coach", "Woman with a clipboard", "Somebody's son", "Scout", "The man", "Desk", "Mr. Koval", "Doug", "A team", "A man on the phone"];
+export const CALL_VOICES = ["Coach", "Doc Pruett", "Rusk", "Spotter", "Receiver", "Mr. Abel", "Head coach", "Woman with a clipboard", "Somebody's son", "Scout", "The man", "Desk", "Mr. Koval", "Doug", "A team", "A man"];
 
 // ---------------------------------------------------------------- what the scenes ask
 
@@ -227,10 +229,10 @@ export const CALL: Moment[] = [
     place: "field", title: "The line", if: all(done("showcase"), not(done("combine")), (n) => pre(n).scores?.["forty"] == null),
     lines: [
       see("The combine floor. A tape line, two cones at forty yards, a man with a watch in each hand."),
-      iff(texting, him("ok i've got the stream")),
-      iff(texting, him("it's mostly a man in a blazer")),
-      iff(texting, him("are you the little one by the cones. if you're the little one wave")),
-      iff(texting, him("anyway i did the forty in the parking lot. i'm not telling you the time")),
+      iff(texting, text("ok i've got the stream")),
+      iff(texting, text("it's mostly a man in a blazer")),
+      iff(texting, text("are you the little one by the cones. if you're the little one wave")),
+      iff(texting, text("anyway i did the forty in the parking lot. i'm not telling you the time")),
       iff(tullIn, see("Beside you, Tull, stretching in two new sleeves.")),
       iff(tullIn, tull("I brought you a towel. I brought me one as well, don't think I've given you mine.")),
       iff(tullIn, tull("What are you hoping to run?")),
@@ -252,8 +254,8 @@ export const CALL: Moment[] = [
         rusk((n) => `${forty(n)}. Next.`),
       ),
       ...first("friend",
-        him("i stood up. in here. a man asked me to sit down", { if: all(texting, (n) => z("forty")(n) >= 0.5) }),
-        him("ok. that's a time. that's definitely one of the times", { if: texting }),
+        text("i stood up. in here. a man asked me to sit down", { if: all(texting, (n) => z("forty")(n) >= 0.5) }),
+        text("ok. that's a time. that's definitely one of the times", { if: texting }),
       ),
       ...hand,
     ],
@@ -262,8 +264,8 @@ export const CALL: Moment[] = [
     place: "field", title: "The number", if: all(done("combine"), slow),
     lines: [see(L12), rusk((n) => `${forty(n)}.`), see("He waits."), rusk("Slipped?")],
     choices: [
-      a("yes", "Yeah, I slipped.", [rusk("Didn't see it."), ...hand, iff(texting, him(STREAM)), iff(texting, him(FROZE))]),
-      a("no", "No.", [see("He looks at you a moment."), rusk("Good answer. Next."), ...hand, iff(texting, him(STREAM)), iff(texting, him(FROZE))]),
+      a("yes", "Yeah, I slipped.", [rusk("Didn't see it."), ...hand, iff(texting, text(STREAM)), iff(texting, text(FROZE))]),
+      a("no", "No.", [see("He looks at you a moment."), rusk("Good answer. Next."), ...hand, iff(texting, text(STREAM)), iff(texting, text(FROZE))]),
     ],
   }),
   scene("bench", {
@@ -282,8 +284,8 @@ export const CALL: Moment[] = [
       iff((n) => z("bench")(n) >= 0.5, see("He helps you rack it and stays upside down.")),
       iff((n) => z("bench")(n) >= 0.5, spotter("Where were you keeping that?")),
       iff((n) => z("bench")(n) <= -0.5, spotter("Arms aren't what they're buying from you. Don't do the face.")),
-      iff(texting, him("how many was that")),
-      iff(texting, him("i can do two of the bar. not the weights. the bar")),
+      iff(texting, text("how many was that")),
+      iff(texting, text("i can do two of the bar. not the weights. the bar")),
     ],
   }),
   scene("throwing", {
@@ -404,47 +406,47 @@ export const CALL: Moment[] = [
       parent("With a collar, or the soft one? And who's coming?"),
     ],
     choices: [
-      a("us", "Just us.", [parent("Then I'll do the small rice."), iff(texting, him(NERVES)), iff(texting, him("i'm coming anyway. later. i won't eat anything"))]),
+      a("us", "Just us.", [parent("Then I'll do the small rice."), iff(texting, text(NERVES)), iff(texting, text("i'm coming anyway. later. i won't eat anything"))]),
       a("friend", "Somebody from home.", [parent("They're here. They've been here since Wednesday."), him(NERVES), him("i've eaten four of something your parent made and i don't know what it was")], undefined, { if: texting }),
       a("alone", "I want to be on my own.", [see("A long time."), parent("I'll watch it in the car. With the sound off. I watch them all with the sound off.")]),
     ],
   }),
   nightScene("night-first", taken(1, 1), [
     see("The first hour. The phone rings before the man on the television has got to the lectern."),
-    iff((n) => mineAb(n) === abel_(n), abel(TAKING)),
-    iff((n) => mineAb(n) !== abel_(n) && mineAb(n) === upstairs(n), koval(TAKING)),
-    iff((n) => mineAb(n) !== abel_(n) && mineAb(n) !== upstairs(n) && mineAb(n) === laundry(n), doug(TAKING)),
+    iff((n) => mineAb(n) === abel_(n), abelCalls(TAKING)),
+    iff((n) => mineAb(n) !== abel_(n) && mineAb(n) === upstairs(n), kovalCalls(TAKING)),
+    iff((n) => mineAb(n) !== abel_(n) && mineAb(n) !== upstairs(n) && mineAb(n) === laundry(n), dougCalls(TAKING)),
     iff((n) => ![abel_(n), upstairs(n), laundry(n)].includes(mineAb(n)!), caller(TAKING)),
     see("Eight seconds later the room screams."),
     see("Your parent is standing, holding the remote."),
     parent("They said it right."),
     parent("Say it again. I didn't hear it over me."),
-    agent("Turn the napkin over.", { if: napkin }),
-    agent("He said first round. So did I, to myself, in the car. Don't tell anyone.", { if: napkin }),
-    iff(texting, him("top. top of it. i'm on the couch. i'm not allowed on the couch")),
+    agentCalls("Turn the napkin over.", { if: napkin }),
+    agentCalls("He said first round. So did I, to myself, in the car. Don't tell anyone.", { if: napkin }),
+    iff(texting, text("top. top of it. i'm on the couch. i'm not allowed on the couch")),
   ]),
   nightScene("night-second", taken(2, 3), [
     see("The first night goes by without you. Friday. Your parent has stopped pretending about the rice."),
-    iff(tullFirst, tull("I didn't call last night. I didn't know how to call. I'm calling.")),
+    iff(tullFirst, tullCalls("I didn't call last night. I didn't know how to call. I'm calling.")),
     iff(all(tullFirst, has("call.pickup")), see("You pick up.")),
-    iff(all(tullFirst, has("call.pickup")), tull("Thank you. I've only got one tie on.")),
+    iff(all(tullFirst, has("call.pickup")), tullCalls("Thank you. I've only got one tie on.")),
     iff(all(tullFirst, not(has("call.pickup"))), see("It rings until it stops. A message: \"Entirely understood.\"")),
     see("Then your name."),
     parent("Is two good? Somebody tell me if two is good."),
-    agent("Is two good? Two is a car."),
-    agent("Not a new one."),
-    iff(texting, him("ok. ok ok. i'm not crying. it's the rice")),
+    agentCalls("Is two good? Two is a car."),
+    agentCalls("Not a new one."),
+    iff(texting, text("ok. ok ok. i'm not crying. it's the rice")),
   ]),
   nightScene("night-third", taken(4, 7), [
     see("Saturday afternoon. A different man at the lectern. They are reading them fast, and one team is out of the room."),
-    iff(texting, him("why are they going so fast")),
-    iff(texting, him("do they know you're still here")),
+    iff(texting, text("why are they going so fast")),
+    iff(texting, text("do they know you're still here")),
     see("Then, mumbled, your name, with the school wrong."),
     parent((n) => `${college(n)}. ${college(n)}.`),
     parent("He said the other one."),
     see("Your phone again. It is the scout, with rain behind them.", { if: (n) => !!n.tale.seen["nfl.call.room-614"] }),
-    scout("I told them. I told them in February. They listen on Saturdays.", { if: (n) => !!n.tale.seen["nfl.call.room-614"] }),
-    agent("It's a chair. I'll say the bad one now: it's not a paid-for chair. Go and sit in it."),
+    scoutCalls("I told them. I told them in February. They listen on Saturdays.", { if: (n) => !!n.tale.seen["nfl.call.room-614"] }),
+    agentCalls("It's a chair. I'll say the bad one now: it's not a paid-for chair. Go and sit in it."),
   ]),
   nightScene(
     "night-none",
@@ -457,13 +459,13 @@ export const CALL: Moment[] = [
       parent("All right."),
       see("They leave it on, a fishing show, very loud, for an hour."),
       see("Then the phone, and after it the other phone, and the first one again."),
-      agent("Don't pick up the first. Have I said don't? Pick up the second."),
+      agentCalls("Don't pick up the first. Have I said don't? Pick up the second."),
       club("We've got a spot in camp. It isn't guaranteed. Do you want it or not, I've got six of you to call."),
     ],
     [
-      a("yes", "Yes.", [club("Good. Bring your own socks."), agent(CALLED)]),
-      a("pay", "What does it pay?", [see("A laugh."), club("Now he asks. Ask your agent. Yes or no?"), agent(CALLED)]),
-      a("back", "Can I call you back?", [club("You can."), club("I wouldn't."), agent(CALLED)]),
+      a("yes", "Yes.", [club("Good. Bring your own socks."), agentCalls(CALLED)]),
+      a("pay", "What does it pay?", [see("A laugh."), club("Now he asks. Ask your agent. Yes or no?"), agentCalls(CALLED)]),
+      a("back", "Can I call you back?", [club("You can."), club("I wouldn't."), agentCalls(CALLED)]),
     ],
     "Not called",
   ),
