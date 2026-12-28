@@ -621,7 +621,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const balls = [0, 1].map(() => new THREE.Mesh(shape, leather));
   group.add(...balls);
   // (What stands blocks, and only that: solids.ts.)
-  await takeSolidsSoft(group, FIELD_GROUND, rest);
+  await takeSolidsSoft(group, FIELD_GROUND, rest, true);
   // (After the barriers are taken: the kid and those who jump up are people, not things to walk into.)
   group.add(catching.group);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {

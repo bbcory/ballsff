@@ -126,6 +126,8 @@ export async function streetLife(o: { rest?: () => Promise<void> | void; group: 
   crate(left, 0, 0, 0, fills[0]!), crate(left, 0.1, 1.08, 0.05, fills[1]!), crate(left, -0.2, 0, 1.5, fills[2]!);
   const rig = new THREE.Group(), body = new THREE.Group(), [truck, on, down] = [T, load, left].map((q) => q.mesh(keep, n)) as [THREE.Mesh, THREE.Mesh, THREE.Mesh];
   body.add(truck, on), rig.add(body), group.add(rig, down);
+  // (He walks off with it: where it is built is nobody's wall, solids.ts.)
+  rig.userData["moves"] = true;
   down.position.set(DROP.x, DROP.y, DROP.z);
   const shade = o.soft(0, 0);
   group.add(shade);

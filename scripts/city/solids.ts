@@ -1,3 +1,4 @@
+import { BODY } from "./walk-map";
 // The barriers, taken from the things themselves: every solid face of what stands, between a shin's height and a head's, laid on the
 // ground as squares of half a foot, and the squares joined into boxes. What one sees blocks; what one does not see does not.
 // (People move and are not asked here; drawn.ts has them.)
@@ -116,6 +117,9 @@ function* standingSteps(root: THREE.Object3D, ground: Ground2): Generator<void, 
   root.traverseVisible((o) => void meshes.push(o as THREE.InstancedMesh & THREE.SkinnedMesh));
   for (const mesh of meshes) {
     if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.geometry.attributes['aWho']) continue;
+    let goes = false;
+    for (let q: THREE.Object3D | null = mesh; q; q = q.parent) goes ||= !!q.userData["moves"];
+    if (goes) continue;
     const m = Array.isArray(mesh.material) ? mesh.material[0]! : mesh.material;
     const pos = mesh.geometry.attributes['position'];
     if (!pos || !(mesh.userData['stands'] || solid(m))) continue;
@@ -136,22 +140,81 @@ function* standingSteps(root: THREE.Object3D, ground: Ground2): Generator<void, 
   }
 }
 
+/** A stretch of the ground's edge with nothing standing along it, as a line just beyond where he stops. */
+export type Bare = { x0: number; z0: number; x1: number; z1: number };
+
+/** The road on into the next street: he crosses before he reaches the end there, so it stays open. */
+const WAY = 12;
+
+export function bareEdges(g: Ground2, b: { x0: number; x1: number; z0: number; z1: number }, open: boolean): Bare[] {
+  const at = (x: number, z: number) => {
+    const i = Math.floor((x - g.area.x0) / CELL),
+      j = Math.floor((z - g.area.z0) / CELL);
+    return i >= 0 && j >= 0 && i < g.nx && j < g.nz && g.taken[j * g.nx + i] === 1;
+  };
+  const out: Bare[] = [];
+  const edges = [
+    { from: b.z0, to: b.z1, pt: (t: number, o: number) => [b.x0 - o, t] as const, road: false },
+    { from: b.z0, to: b.z1, pt: (t: number, o: number) => [b.x1 + o, t] as const, road: false },
+    { from: b.x0, to: b.x1, pt: (t: number, o: number) => [t, b.z0 - o] as const, road: false },
+    { from: b.x0, to: b.x1, pt: (t: number, o: number) => [t, b.z1 + o] as const, road: open },
+  ];
+  for (const e of edges) {
+    let start: number | null = null;
+    const close = (end: number) => {
+      if (start !== null && end - start >= 2) {
+        const [x0, z0] = e.pt(start, BODY),
+          [x1, z1] = e.pt(end, BODY);
+        out.push({ x0, z0, x1, z1 });
+      }
+      start = null;
+    };
+    for (let t = e.from; t < e.to; t += CELL) {
+      let shut = e.road && Math.abs(t + CELL / 2) < WAY;
+      for (let o = -1.5; o <= 3 && !shut; o += CELL) shut = at(...e.pt(t + CELL / 2, o));
+      if (shut) close(t);
+      else start ??= t;
+    }
+    close(e.to);
+  }
+  return out;
+}
+
+/** A rail with posts along each such stretch, all of them one draw: where he stops, one sees why. */
+function rail(root: THREE.Object3D, bare: Bare[]): void {
+  const parts: THREE.Matrix4[] = [];
+  const put = (x: number, y: number, z: number, w: number, h: number, d: number) => parts.push(new THREE.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
+  for (const l of bare) {
+    const [dx, dz] = [l.x1 - l.x0, l.z1 - l.z0],
+      long = Math.hypot(dx, dz),
+      posts = Math.max(1, Math.round(long / 6));
+    for (let i = 0; i <= posts; i++) put(l.x0 + (dx * i) / posts, 1.8, l.z0 + (dz * i) / posts, 0.35, 3.6, 0.35);
+    for (const y of [2, 3.5]) put(l.x0 + dx / 2, y, l.z0 + dz / 2, Math.abs(dx) || 0.16, 0.22, Math.abs(dz) || 0.16);
+  }
+  if (!parts.length) return;
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x8b929c }), parts.length);
+  parts.forEach((m, i) => mesh.setMatrixAt(i, m));
+  mesh.name = "edge rail";
+  root.add(mesh);
+}
+
 /** A street's barriers become what stands under `root`, in place of whatever was written down. */
-export function takeSolids(root: THREE.Object3D, ground: Ground): void {
-  const steps = solidsSteps(root, ground);
+export function takeSolids(root: THREE.Object3D, ground: Ground, open = false): void {
+  const steps = solidsSteps(root, ground, open);
   while (!steps.next().done);
 }
 /** The same with a `rest` between its pieces: for a street that is built while another is walked in. */
-export async function takeSolidsSoft(root: THREE.Object3D, ground: Ground, rest: () => Promise<void> | void): Promise<void> {
-  const steps = solidsSteps(root, ground);
+export async function takeSolidsSoft(root: THREE.Object3D, ground: Ground, rest: () => Promise<void> | void, open = false): Promise<void> {
+  const steps = solidsSteps(root, ground, open);
   while (!steps.next().done) await rest();
 }
-function* solidsSteps(root: THREE.Object3D, ground: Ground): Generator<void, void> {
+function* solidsSteps(root: THREE.Object3D, ground: Ground, open: boolean): Generator<void, void> {
   const b = ground.bounds;
-  const g = new Ground2({ x0: b.x0 - 2, x1: b.x1 + 2, z0: b.z0 - 2, z1: b.z1 + 2 });
+  const g = new Ground2({ x0: b.x0 - 4, x1: b.x1 + 4, z0: b.z0 - 4, z1: b.z1 + 4 });
   yield* standingSteps(root, g);
   const boxes = ground.boxes as Box2[];
   boxes.splice(0, boxes.length, ...g.boxes());
+  rail(root, bareEdges(g, b, open));
   // (For the check that walks them: BB Players/webkit-test/reach.ts.)
   if (typeof window !== "undefined") ((window as unknown as { MADE?: Ground[] }).MADE ??= []).push(ground);
 }
