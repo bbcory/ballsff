@@ -115,8 +115,8 @@ describe("your player on his stand", () => {
     m.run(0.8);
     expect(m.alive.face[0]).toBe("laugh");
   });
-  it("never grins after a loss, and worn down his shoulders hang", () => {
-    const m = man(), high = at(m.a, BI.armp).y;
+  it("never grins after a loss", () => {
+    const m = man();
     m.alive.feeling = howHeFeels([{ result: "50-60", won: false }], 95);
     m.run(3);
     expect(m.alive.face[0]).toBe("sad");
@@ -126,7 +126,16 @@ describe("your player on his stand", () => {
       expect(m.alive.face[0]).not.toBe("laugh");
       m.run(1.5);
     }
-    expect(at(m.a, BI.armp).y).toBeLessThan(high - 0.03);
+  });
+  it("worn down his shoulders hang, by more than half an inch over the same seconds", () => {
+    const high = [0, 95].map((wear) => {
+      const m = man();
+      let [sum, n] = [0, 0];
+      m.alive.feeling = howHeFeels([], wear);
+      m.run(10, () => ((sum += at(m.a, BI.armp).y + at(m.a, BI.armn).y), n++));
+      return (sum / n / 2) * 12;
+    });
+    expect(high[0]! - high[1]!).toBeGreaterThan(0.5);
   });
   it("only breathes for whoever wants less movement, and has a ball in basketball only", () => {
     const m = man();

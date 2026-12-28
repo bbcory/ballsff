@@ -242,9 +242,9 @@ export class Alive {
       a.head = [a.head[0] * (1 - l) + nod * (sees.t > 0.35 && sees.t < 1.19 ? 1 : 0), a.head[1] * (1 - l) + clamp(this.front, -0.75, 0.75) * 0.8 * l, a.head[2] * (1 - l)];
     }
     // (Worn down: his shoulders hang, his back is a little round.)
-    a.up = [a.up[0] - 0.07 * tired, a.up[1] - 0.07 * tired];
+    a.up = [a.up[0] - 0.14 * tired, a.up[1] - 0.14 * tired];
     a.fore = [a.fore[0] + 0.08 * tired, a.fore[1] + 0.08 * tired];
-    a.chest[0] += 0.06 * tired;
+    a.chest[0] += 0.09 * tired;
     a.head[0] += 0.05 * tired;
     // ── his weight ──
     const L = this.lean;
