@@ -589,7 +589,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
         court: { x0: 0, x1: 0, z0: 0, z1: 0 }, plaza: { x0: 0, x1: 0, z0: 0, z1: 0 }, boards: { x0: 0, x1: 0, z0: 0, z1: 0 }, sand: { x0: 0, x1: 0, z0: 0, z1: 0 }, pits: [],
         casters: S.casters,
         lamps,
-        spills: [...[-114, -148, 10, -17].map((z) => ({ at: [-21, z] as [number, number], rx: 6, rz: 7, c: c3(1.3, 0.8, 0.35) })), ...CARS.map((c) => ({ at: [c.x - Math.sin(c.turn) * 10, c.z - Math.cos(c.turn) * 10] as [number, number], rx: 6, rz: 6, c: c3(1.2, 0.75, 0.35) }))],
+        // (Where he comes in, light from the store's window and the sign over the street lies on the road: he stood in the dark there.)
+        spills: [{ at: [-7, 27], rx: 13, rz: 12, c: c3(1.15, 0.78, 0.38) }, { at: [2, 37], rx: 12, rz: 10, c: c3(0.62, 0.5, 0.36) }, ...[-114, -148, 10, -17].map((z) => ({ at: [-21, z] as [number, number], rx: 6, rz: 7, c: c3(1.3, 0.8, 0.35) })), ...CARS.map((c) => ({ at: [c.x - Math.sin(c.turn) * 10, c.z - Math.cos(c.turn) * 10] as [number, number], rx: 6, rz: 6, c: c3(1.2, 0.75, 0.35) }))],
         sun: H.sun,
       },
       pass.ground(),

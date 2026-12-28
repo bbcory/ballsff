@@ -730,8 +730,10 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         // (By day the road a step up, so that he and his shadow stand on something.)
         vec3 day = c * (1.0 + 0.75 * road) * (dayAmb + sunC * sun.y * (1.0 - sh * 0.96)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
         // The two tracks the wheels have polished: they throw the low sun back.
-        float track = road * (1.0 - smoothstep(0.7, 1.5, abs(abs(vW.x) - 3.4)));
-        day += sunC * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 4.0) * track * 0.2 * (1.0 - sh);
+        // (Nobody may see a band: they wander, their edge is as wide as they are, and they come and go along the road.)
+        float wander = (vn(vec2(vW.z * 0.045, vW.x > 0.0 ? 3.0 : 9.0)) - 0.5) * 2.6;
+        float track = road * (1.0 - smoothstep(0.0, 2.6, abs(abs(vW.x) - 3.4 + wander))) * smoothstep(0.3, 0.75, vn(vec2(vW.x * 0.35, vW.z * 0.11) + 7.0));
+        day += sunC * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 4.0) * track * 0.07 * (1.0 - sh);
         float damp = road * smoothstep(0.5, 0.7, vn(vW.xz * 0.11 + 4.0));
         day = day * (1.0 - damp * 0.16) + sunC * glare * damp * 0.22 * (1.0 - sh);
         // (Never so bright that the road loses its grain.)
@@ -794,7 +796,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         }
         // (Real shade is cool, and a firm dark spot holds each of his feet to the ground.)
         day *= mix(vec3(1.0), SUN_SHADE, real);
-        day = sunEdge(day, clamp(sh, 0.0, 1.0));
+        day = mix(day, sunEdge(day, clamp(sh, 0.0, 1.0)), 0.4);
         float under = underFeet(vW);
         day *= 1.0 - 0.5 * under;
         night *= 1.0 - 0.4 * under;
