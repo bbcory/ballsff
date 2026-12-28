@@ -47,7 +47,7 @@ await call("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setI
   let last = -1;
   window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); C.js += performance.now() - a; if (t !== last) (C.frames++, last = t); });
 })();` });
-await call("Page.navigate", { url: `http://127.0.0.1:${PORT}/town.html?hour=${hour}` });
+await call("Page.navigate", { url: `http://127.0.0.1:${PORT}/town.html?hour=${hour}${process.env["Q"] ?? ""}` });
 const until = async (test: string, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(test)) return true; await Bun.sleep(100); } return false; };
 await until("document.title === 'done'", 240000);
 await Bun.sleep(2000);

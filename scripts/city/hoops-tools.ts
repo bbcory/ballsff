@@ -3,6 +3,7 @@
  * fences and hoops as on the first corner (corner-scene.ts, whose makers these are), and what every place ends with: its people, the dark under
  * them, ground, sky, glow. Scripts only: nothing in the app reads this. Feet; the street runs toward -z.
  */
+import { FINE } from "./pace";
 import * as THREE from "three";
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
@@ -375,7 +376,8 @@ export async function finishPlace(k: Tools, o: {
     await o.rest();
   }
   if (halos.length) group.add(dots(halos, keep, u.t));
-  if (beams.length) group.add(cones(beams, keep, u.t, 0.2));
+  const shafts = beams.length ? cones(beams, keep, u.t, 0.2) : null;
+  if (shafts) group.add(shafts);
   for (const m of o.more ?? []) group.add(m);
   const key = new THREE.DirectionalLight(night ? "#ffc58a" : "#ffe2b4", night ? 2.4 : DAY.key);
   key.position.set(...(night ? o.key : ([SUN[0] * 40, SUN[1] * 40, SUN[2] * 40] as V3)));
@@ -398,6 +400,7 @@ export async function finishPlace(k: Tools, o: {
     light: lit(0),
     counts: { people: spots.length + o.folk.length, wallsUsed: k.sheet.used, cutsUsed: k.holes.used, ownUsed: k.own.used },
     tick(t) {
+      if (shafts) shafts.visible = FINE.beams;
       u.t.value = t;
       goers.step(t);
       for (const [k, [x, z]] of goers.at().entries()) {

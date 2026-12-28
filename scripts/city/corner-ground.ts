@@ -3,6 +3,7 @@
  * its middle), one of its light (the day's shadows in the fourth channel, the night's pools of lamp light in the other
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
+import { FINE } from "./pace";
 import { sheetOf } from "./hoops-ground";
 import * as THREE from "three";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
@@ -557,13 +558,14 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
         covers: { value: COVERS.map((v) => new THREE.Vector3(...v)) },
         grates: { value: GRATES.map((v) => new THREE.Vector4(...v)) },
         lampAt: { value: Array.from({ length: 6 }, (_, i) => new THREE.Vector3(...(near[i]?.at ?? [0, -50, 0]))) },
+        fine: FINE.glitter,
       },
       vertexShader: `attribute float aSide; attribute float aKerb; varying vec3 vW; varying float vSide; varying float vKerb;
       void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; vKerb = aKerb; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
       fragmentShader: `uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
       uniform vec3 hazeDay; uniform vec3 hazeNight; uniform float thick; uniform float clear; uniform vec4 area;
       uniform float uT;
-      uniform float hi; uniform vec4 pud[${PUDDLES.length}]; uniform vec3 covers[${COVERS.length}]; uniform vec4 grates[${GRATES.length}]; uniform vec3 lampAt[6];
+      uniform float hi; uniform vec4 pud[${PUDDLES.length}]; uniform vec3 covers[${COVERS.length}]; uniform vec4 grates[${GRATES.length}]; uniform vec3 lampAt[6]; uniform float fine;
       varying vec3 vW; varying float vSide; varying float vKerb;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -690,7 +692,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
           float low = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
           // The road's shine at a low angle: each stone turns a little its own way, and some throw the sun back.
           vec3 bump = normalize(vec3((vn(vW.xz * 9.0 + 5.0) - 0.5) * 0.7, 1.0, (vn(vW.xz * 9.0 + 19.0) - 0.5) * 0.7));
-          float spark = pow(max(dot(reflect(-V, bump), sun), 0.0), 90.0) * near;
+          float spark = fine > 0.5 ? pow(max(dot(reflect(-V, bump), sun), 0.0), 90.0) * near : 0.0;
           day += (sunC * spark * 0.055 * road + vec3(0.5, 0.66, 0.85) * low * 0.13 * road) * (1.0 - sh * 0.8);
           day += sunC * iron * (0.04 + lip * 0.3) * (0.35 + 2.0 * pow(max(dot(reflect(-V, bump), sun), 0.0), 8.0)) * (1.0 - sh);
           night += pools * iron * lip * 0.25;
