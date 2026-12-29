@@ -79,6 +79,8 @@ ${FOLDS}    float speck = vn( vR.xy * 520.0 + vR.z * 210.0 );
     outgoingLight *= 1.0 - 0.30 * smoothstep( 0.0007, 0.0002, abs( y - 0.040 ) ) * step( 0.0, sin( z * 700.0 ) ) * fine;
     if ( abs( x ) < 0.017 && y > 0.066 && z > 0.02 && z < 0.098 ) outgoingLight *= 0.82 + 0.36 * smoothstep( 0.2, 0.5, abs( fract( z * 82.0 ) - 0.5 ) );
   }
+  // (Never less than nothing, and never not a number: Apple's chips keep such a dot, and the glow smears it over a head.)
+  outgoingLight = max( outgoingLight, vec3( 0.0 ) );
 }
 #include <opaque_fragment>`;
 
