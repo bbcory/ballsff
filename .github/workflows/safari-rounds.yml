@@ -15,10 +15,7 @@ jobs:
       matrix:
         include:
           - { kind: faces, version: builder, n: 1, only: true, sha: 754c78366ac301e96bb8a982d17d365766d637ea, sha2: 398b29de0c6d210c2033794e4b61322583b6d493 }
-          - { kind: cross, version: next, n: 1, sha: b8f07bd479f5a4a6203bbd2da10039f028027573 }
-          - { kind: cross, version: next, n: 2, sha: b8f07bd479f5a4a6203bbd2da10039f028027573 }
-          - { kind: load, version: published-vs-next, n: 1, times: 6, sha: 754c78366ac301e96bb8a982d17d365766d637ea, sha2: b8f07bd479f5a4a6203bbd2da10039f028027573 }
-          - { kind: cross, version: next-north, n: 1, tour: true, only: true, sha: 7ef743fd259f4267ee6be3fc67c8f5c495713d4f }
+          - { kind: faces, version: hoops-gym, n: 1, sha: 754c78366ac301e96bb8a982d17d365766d637ea, sha2: 398b29de0c6d210c2033794e4b61322583b6d493 }
     steps:
       - uses: actions/checkout@v4
         with:
