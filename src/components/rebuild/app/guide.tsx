@@ -76,7 +76,7 @@ export function Guide({ steps, end, onDone }: { steps: GuideStep[]; end: string;
           <div className={`${dim} inset-x-0 bottom-0 z-[60]`} style={{ top: box.y + box.h }} />
           <div className={`${dim} left-0 z-[60]`} style={{ top: box.y, height: box.h, width: Math.max(0, box.x) }} />
           <div className={`${dim} right-0 z-[60]`} style={{ top: box.y, height: box.h, left: box.x + box.w }} />
-          <span aria-hidden className="pointer-events-none fixed z-[61] animate-pulse rounded-2xl border-[3px] border-primary" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />
+          <span aria-hidden className="pointer-events-none fixed z-[61] rounded-2xl border-[3px] border-primary" style={{ left: box.x, top: box.y, width: box.w, height: box.h, boxShadow: "0 0 18px 2px var(--primary)" }} />
         </>
       ) : (
         <div className={`${dim} inset-0 z-[60]`} />
