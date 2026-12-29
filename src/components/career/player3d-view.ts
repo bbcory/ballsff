@@ -26,6 +26,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import type { Held } from "./holds";
 import { Alive } from "./alive";
+import type { AfterGame } from "./after-game";
 import { type Feeling, HIMSELF } from "./how-he-feels";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
 
@@ -431,6 +432,8 @@ export class PlayerView {
   /** Your own player where he only stands: he lives there (alive.ts). "home": all of him, with a ball now and then; "page": from the waist up; "scene": all of him, without a ball. */
   lives: "home" | "page" | "scene" | null = null;
   private alive: Alive | null = null;
+  /** The result screen: what the game was (only where he lives). */
+  after: AfterGame | null = null;
   /** What his face shows (so it is told once, not every picture). */
   private showing = "";
   /** How his career is going (how-he-feels.ts). */
@@ -475,13 +478,17 @@ export class PlayerView {
       const a = (this.alive ??= new Alive(ath, { ball: this.lives === "home" && this.sport === "nba", half: this.lives === "page", scene: this.lives === "scene", sleeves: this.sport === "nfl" }));
       a.still = this.calm;
       a.feeling = this.feeling;
+      a.after = this.after;
       a.front = -Math.atan2(Math.sin(this.turn), Math.cos(this.turn));
       standTall(ath, a.tall);
       a.frame(dt);
       const [mood, k] = a.face, is = `${mood}:${k}`;
       this.faced ??= new Face(ath);
-      if (is !== this.showing) this.faced.feels(mood, k);
-      this.showing = is;
+      if (a.wearing) this.faced.wears(a.wearing), (this.showing = "");
+      else {
+        if (is !== this.showing) this.faced.feels(mood, k);
+        this.showing = is;
+      }
     } else standTall(ath);
     this.faced?.frame(dt);
     this.held?.step();
