@@ -4,7 +4,7 @@ import type { Area } from "./corner-ground";
 import { CORAL, CREAM, HAND, INK, joints, NAVY, rr, SAND, SIGN, streaks, SUN, TEAL, TEXT, text, worn, brick, plaster } from "./corner-paint";
 import { CARS_AT, FIELD_ST, LOT_AT, RAMP, RING } from "./football-map";
 import { roll } from "@/components/park/courts/kit";
-import { pigskin, word } from "./corner-road";
+import { pigskin, word, underfoot } from "./corner-road";
 import { WALLS } from "./walls";
 import { chalkPlays } from "./street-catch";
 import { chalkFront } from "./street-front";
@@ -35,6 +35,8 @@ export function fieldGround(): Atlas {
       c.fillStyle = `rgba(${rnd() < 0.5 ? "30,30,36" : "120,116,112"},${0.06 + rnd() * 0.1})`;
       c.fillRect(x, z, w, d);
     }
+    // Near enough to be looked at: gutters, patches, cracks, grit. Under every line and number.
+    underfoot(c, roll(53), FIELD_ST.road, -215, 56);
     for (let z = 20; z > A.z0; z -= 14) if (Math.abs(z) > 6) area(-0.3, z, 0.3, z - 6, "#d9d3c2", PAINT);
     for (const s of [-1, 1]) area(s * 11.4, A.z0, s * 11.7, A.z0 + A.d, "#8f8a80", ROAD);
     // Under the gate: a goal line across the road, as wide as the uprights, and the ten beside it.
