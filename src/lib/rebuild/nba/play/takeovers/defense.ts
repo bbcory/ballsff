@@ -67,7 +67,7 @@ function step(sim: HoopSim, me: Ent) {
     const s = sim.screen >= 0 ? sim.ents[sim.screen] : undefined;
     const freed = !!s && s.side === h.side && s !== h && Math.hypot(s.x - me.x, s.y - me.y) < DEF.screen;
     if (freed || !deadBall(sim, h)) {
-      def(sim).dead = undefined;
+      delete def(sim).dead;
       return;
     }
     // (He holds it where he is. No drive is on, and nothing is being wound up but a pass.)
@@ -88,7 +88,7 @@ function step(sim: HoopSim, me: Ent) {
     h.burst = 0;
     const a = sim.arc!;
     if (a.gone?.e === h.i && a.gone.until - sim.n >= 168) a.gone.until = 0;
-    if (a.tell?.said === "wrong") a.tell.said = undefined;
+    if (a.tell?.said === "wrong") delete a.tell.said;
   }
 }
 

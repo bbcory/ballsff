@@ -82,8 +82,8 @@ function step(sim: HoopSim, me: Ent) {
   const b = sim.ball;
   if (b.state === "held" && b.holder === me.i) {
     sim.throwBall(me, k.to);
-    k.to = undefined;
-  } else if (b.state !== "loose" || me.jump <= 0) k.to = undefined;
+    delete k.to;
+  } else if (b.state !== "loose" || me.jump <= 0) delete k.to;
 }
 
 function sights(sim: HoopSim, me: Ent): Sight[] {
