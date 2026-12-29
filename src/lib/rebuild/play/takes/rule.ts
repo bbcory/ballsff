@@ -99,6 +99,8 @@ export interface TakeRule {
   // --- his block (asked of the man who throws it)
   /** The odds that the man he got to ends up on his back. `fit` = how clean he got to him (0 to 2). */
   flat?: (odds: number, x: { fit: number }, ctx: Ctx) => number;
+  /** On a throw to him no deeper than this (yards), so many linemen leave with the ball and run this far ahead of him, this much faster than they do, for so long after the throw (seconds). */
+  escort?: { deep: number; men: number; ahead: number; speed: number; secs: number };
   /** Another free man this near the one he blocks (yards) is held up as well, so long (seconds). */
   wide?: { yards: number; secs: number };
 

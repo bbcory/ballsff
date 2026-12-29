@@ -2872,6 +2872,33 @@ export class PlaySim {
   private ctx(me: Ent): Ctx {
     return { sim: this, me };
   }
+  /** Screen Game (takes/rb.ts): is this lineman one of those who get out in front of him? Then he does that, and blocks whoever he meets there as he always would. */
+  private escorts(e: Ent, car: Ent | undefined | null, dt: number, claimed: Set<string>): boolean {
+    const by = this.o.take!.by, x = this.rule(by).escort, me = x && this.byId.get(by);
+    if (!x || !me) return false;
+    const m = this.takeMemo, air = this.ball.air;
+    if (air?.to === by && m["out"] === undefined && this.phase === "air") {
+      // (Chosen once, as the ball leaves.)
+      m["out"] = air.y1 <= x.deep ? this.t : -9;
+      if (m["out"] > 0) {
+        const near = this.ents.filter((o) => o.side === "o" && o.role.startsWith("OL")).sort((a, b) => dist(a.x, a.y, air.x1, air.y1) - dist(b.x, b.y, air.x1, air.y1));
+        for (const o of near.slice(0, x.men)) m[`out:${o.id}`] = 1;
+        this.takeSaid(`escort:${by}`);
+      }
+    }
+    if (!m[`out:${e.id}`] || this.t - (m["out"] ?? -9) > x.secs || (car && car !== me)) return false;
+    const r = e.mark ? this.byId.get(e.mark) : undefined;
+    if (r) r.free = true;
+    if (e.eng) return false;
+    const [tx, ty] = car ? [car.x, car.y + x.ahead] : [air?.x1 ?? me.x, (air?.y1 ?? me.y) + x.ahead], top = e.top;
+    e.top = top * x.speed;
+    // (Somebody in his way is his man, wherever that is.)
+    const met = this.ents.some((d) => d.side === "d" && !d.blk && d.stun <= 0 && dist(d.x, d.y, e.x, e.y) < 2.2);
+    if (e.y < ty - 1.5 && !met) (this.go(e, tx + (e.sx < MID ? -1.2 : 1.2), ty, e.top, dt), (e.pose = "run"));
+    else this.blockStep(e, { x: tx, y: ty }, dt, claimed);
+    e.top = top;
+    return true;
+  }
   /** Freight Train (takes/rb.ts): the man he is dragging along, until when, and the end of it whatever he taps. Never changed in place: a copy of the down looks ahead with the same one. */
   private drag: { e: string; till: number; push: number; last: number; tap: number; speed: number; second: number; x: number; y: number } | null = null;
   /** One step of it. True: it is over and he goes down. */
@@ -3019,6 +3046,7 @@ export class PlaySim {
       }
       if (e.role.startsWith("OL")) {
         const r = e.mark ? this.byId.get(e.mark) : undefined;
+        if (this.o.take && this.escorts(e, car, dt, claimed)) continue;
         if (car) this.blockStep(e, e.eng ? car : (lead ?? car), dt, claimed);
         else if (screen && screen.linemen.includes(Number(e.role.slice(2))) && this.t > screen.release) {
           // Screen: let him go and get out in front.

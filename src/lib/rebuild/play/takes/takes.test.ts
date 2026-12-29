@@ -17,6 +17,6 @@ describe("the deep takeovers", () => {
 
   it("leaves the old look's line as it is", () => {
     expect(takeLine("QB", "main.arm", "as it was")).toBe("as it was");
-    expect(Object.keys(TAKE_LINE)).toHaveLength(17);
+    expect(Object.keys(TAKE_LINE)).toHaveLength(18);
   });
 });
