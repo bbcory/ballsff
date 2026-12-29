@@ -160,7 +160,7 @@ export interface CareerStand {
 /** Every class a written-down game may hold. */
 const CLASSES = [HoopSim, NGameSim, Arc, Lately, Guarding, Park, Memory, Stops, Grader, Ball, Coach, Told] as const;
 /** The game is written down again after this many steps at the next stop in play, and after twice as many without one. */
-const MARK = 3600;
+const MARK = 2400;
 /** Not written with it: what a fresh game has by itself, and the list of what was asked. */
 const FRESH = ["ask", "tune", "players", "log", "inside"];
 /** What of this class a night carries from one stretch to the next. */

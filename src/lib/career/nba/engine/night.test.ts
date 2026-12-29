@@ -152,7 +152,7 @@ describe("a career game reopened in the middle", () => {
       }
       console.log("SNAP", mode, steps, checked, most, size);
       expect(checked).toBeGreaterThan(2);
-      expect(most).toBeLessThanOrEqual(7200);
+      expect(most).toBeLessThanOrEqual(4800);
     }
   }, 600_000);
 
