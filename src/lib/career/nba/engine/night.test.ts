@@ -3,7 +3,11 @@ import { makeRng } from "@/lib/games/rng";
 import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
 import { CareerGame, type GameTune } from "./game";
 import { askFor } from "./made-up";
-import { reopen, type Night } from "./night";
+import { heldScore, keepNight, nightOf, reopen, type Night } from "./night";
+import { finishNight } from "@/components/career/nba/engine/finish";
+
+const kept = new Map<string, string>();
+globalThis.localStorage ??= { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } as Storage;
 
 /** Where the night stands, for checking two are the same. */
 const stands = (g: CareerGame) => ({ box: g.eng.sides.map((s) => [s.score, s.st.map((r) => [...r])]), left: g.eng.left, per: g.eng.per, grade: [g.grader.total, g.grader.plays, g.grader.notes.length], mine: { ...g.byHand }, now: g.now && { ...g.now }, floor: g.hoop && [g.hoop.print(), g.hoop.gclock, [...g.hoop.score], [...g.hoop.fouls]] });
@@ -155,6 +159,24 @@ describe("a career game reopened in the middle", () => {
       expect(most).toBeLessThanOrEqual(4800);
     }
   }, 600_000);
+
+  it("a half-played night that is simmed is finished from where it stands", () => {
+    const g = new CareerGame(askFor("full", 7), all);
+    const rng = makeRng(12);
+    g.carry();
+    const t = new WholeThumb(g.hoop!, g.side, rng, "ordinary", "ordinary");
+    for (let i = 0; i < 6000; i++) {
+      t.press();
+      if (g.tick()) break;
+    }
+    const was = g.nowShows();
+    keepNight(nightOf(g.ask), g);
+    expect(heldScore(g.ask)).toEqual(was.score);
+    const done = finishNight(g.ask)!;
+    expect(done.result.score[0]).toBeGreaterThanOrEqual(was.score[0]);
+    expect(done.result.score[1]).toBeGreaterThanOrEqual(was.score[1]);
+    expect(done.result.stats["pts"]).toBeGreaterThanOrEqual(was.line.pts);
+  }, 120_000);
 
   it("a shift that was simmed is simmed the same when reopened", () => {
     const whole = play(all, 8, "full", -1, true);
