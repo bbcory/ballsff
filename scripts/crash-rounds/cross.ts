@@ -1,0 +1,102 @@
+// The City's streets, crossed on foot again and again in one page, as the built app has them: memory after each crossing.
+//   PW=<playwright> [ENGINE=chrome] [CROSSINGS=30] bun cross.ts <built career> <public> <out>
+import { mkdirSync, existsSync, statSync } from "node:fs";
+import { count } from "./count-gl";
+import { reader } from "./now";
+const pw = await import(process.env["PW"]!), chrome = process.env["ENGINE"] === "chrome", MOST = Number(process.env["CROSSINGS"] || 30);
+const [dist, pub, out] = process.argv.slice(2);
+mkdirSync(out!, { recursive: true });
+const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); for (const d of [dist, pub]) if (existsSync(d + p) && statSync(d + p).isFile()) return new Response(Bun.file(d + p)); return new Response("", { status: 404 }); } });
+const b = chrome ? await pw.chromium.launch({ channel: "chrome", headless: true, args: ["--enable-precise-memory-info", "--ignore-gpu-blocklist"] }) : await pw.webkit.launch({ headless: true });
+const c = await b.newContext({ viewport: { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: "block" });
+await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
+await c.addInitScript(count);
+await c.addInitScript(() => { try { localStorage.setItem("bb-arcade", "1"); localStorage.setItem("bb-career-toured", "1"); localStorage.setItem("bb-career-intro", "012345"); } catch {} });
+const p = await c.newPage();
+let dead = "", errs: string[] = [];
+p.on("crash", () => (dead = "PAGE DIED"));
+p.on("pageerror", (e: any) => errs.push(e.message.slice(0, 160)));
+p.on("console", (m: any) => { if (/too many active|context lost|TOWN FAILED|out of memory/i.test(m.text())) console.log("WARN " + m.text().slice(0, 160)); });
+const now = reader(chrome ? await b.newBrowserCDPSession() : null);
+const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); await x.click({ timeout: 60000 }); };
+await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=nfl`, { timeout: 200000 });
+await press(/^Decide$/); await press(/^Extra reps/); await p.waitForTimeout(2500);
+const t0 = Date.now();
+await press(/^(Go to the City|Back to the City|City|Back to City)$/);
+let f: any = null;
+for (let i = 0; i < 900; i++) { f = p.frames().find((x: any) => x.url().includes("park-town.html")); if (f && (await f.evaluate(() => document.title === "done" && !!(window as any).TOWN).catch(() => false))) break; f = null; await p.waitForTimeout(200); }
+if (!f) { console.log("SUMMARY the town never stood"); process.exit(0); }
+// Where he is and stands, by the street he is in; null while a page no longer answers.
+const at = async (): Promise<{ part: string; x: number; z: number; yaw: number } | null> => Promise.race([
+  f.evaluate(() => { const w = window as any, part = w.TOWN.town.at, me = w.WALK; return { part, x: me.x, z: me.z, yaw: me.yaw }; }).catch(() => null),
+  new Promise<null>((r) => setTimeout(() => r(null), 30000)),
+]);
+const thumb = (type: string, x: number, y: number) => f.evaluate(([type, x, y]: [string, number, number]) => {
+  const cv = [...document.querySelectorAll("canvas")].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]!;
+  cv.setPointerCapture = () => {};
+  cv.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: y }));
+}, [type, x, y]).catch(() => undefined);
+const size = await f.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+const tx = size.w * 0.2, ty = size.h * 0.65;
+// Walk toward a spot until he is there, or (with `until`) until he is in that street.
+const to = async (gx: number, gz: number, most: number, until = "") => {
+  const began = Date.now();
+  await thumb("pointerdown", tx, ty);
+  let was: [number, number] = [1e9, 0], round = 0, side = 1, part = (await at())?.part ?? "";
+  while (Date.now() - began < most && !dead) {
+    const q = await at();
+    if (!q || (until && q.part === until)) break;
+    let dx = gx - q.x, dz = gz - q.z;
+    const d = Math.hypot(dx, dz);
+    if (!until && d < 3) break;
+    // (Against a wall or a bench: aside for a moment.)
+    if (++round % 12 === 0) { if (Math.hypot(q.x - was[0], q.z - was[1]) < 1) { side = -side; await thumb("pointermove", tx + side * 56, ty); await p.waitForTimeout(700); } was = [q.x, q.z]; }
+    const fx = Math.sin(q.yaw), fz = Math.cos(q.yaw), l = d || 1;
+    await thumb("pointermove", tx + ((dx * -fz + dz * fx) / l) * 56, ty - ((dx * fx + dz * fz) / l) * 56);
+    await p.waitForTimeout(100);
+  }
+  await thumb("pointerup", tx, ty);
+  return (await at())?.part ?? part;
+};
+let peak = { web: 0, gpu: 0 };
+const sample = setInterval(async () => { const m = await now(); peak = { web: Math.max(peak.web, m.web), gpu: Math.max(peak.gpu, m.gpu) }; }, 2500);
+const read = async () => {
+  // (GC=1: a clean-up first, so only what is really held is left.)
+  if (process.env["GC"]) { await p.requestGC().catch(() => undefined); await p.waitForTimeout(2000); await p.requestGC().catch(() => undefined); await p.waitForTimeout(1000); }
+  const m = await now();
+  const g = await Promise.race([f.evaluate(() => { const w = window as any, mem = w.MEMORY?.(), i = w.TOWN.town.r?.info.memory; return { ours: mem?.now, peak: mem?.peak, textures: i?.textures, geometries: i?.geometries, ctx: (w.GLS ?? []).filter((x: any) => !x.isContextLost()).length, canvases: document.getElementsByTagName("canvas").length, heap: (performance as any).memory ? Math.round((performance as any).memory.usedJSHeapSize / 1048576) : -1 }; }).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 30000))]) as any;
+  const top = `web ${m.web} (peak ${Math.max(peak.web, m.web)}) gpu ${m.gpu} MB`;
+  peak = { web: 0, gpu: 0 };
+  return g ? `${top}, ours ${g.ours} (peak ${g.peak}), ctx ${g.ctx}, tex ${g.textures}, geo ${g.geometries}, canvases ${g.canvases}${g.heap >= 0 ? `, heap ${g.heap}` : ""}` : `${top}, the page does not answer`;
+};
+const start = await at();
+console.log(`SUMMARY in the City after ${((Date.now() - t0) / 1000).toFixed(1)} s, in ${start?.part}: ${await read()}`);
+// Coral Street > Hoops Street > Coral > the football part > Coral, and round again.
+if (start && start.part !== "coral") await to(0, 45, 90000, "coral");
+const ROUTE = ["hoops", "coral", "field", "coral"];
+let done = 0;
+for (let n = 1; n <= MOST && !dead; n++) {
+  const want = ROUTE[(n - 1) % 4]!, from = (await at())?.part;
+  if (from === undefined) { dead = "stopped answering"; break; }
+  const began = Date.now();
+  // Down the street he stands in (into it), then up to its top and over.
+  await to(0, -10, 12000);
+  const side = from === "coral" ? (want === "hoops" ? 9 : -9) : 0;
+  await to(side, 12, 20000);
+  let got = await to(side, 60, 75000, want);
+  if (got !== want) { console.log(`SUMMARY ${n} ${from}>${want}: did not get over (${JSON.stringify(await at())})${dead ? " " + dead : ""}`); await p.screenshot({ path: `${out}/stuck.png`, scale: "css", timeout: 60000 }).catch(() => undefined); break; }
+  const over = Date.now();
+  // Until a push moves him again.
+  const q0 = await at();
+  await thumb("pointerdown", tx, ty); await thumb("pointermove", tx, ty - 56);
+  let walks = -1;
+  while (Date.now() - over < 60000 && !dead) { const q = await at(); if (q && q0 && Math.hypot(q.x - q0.x, q.z - q0.z) > 0.3) { walks = (Date.now() - over) / 1000; break; } await p.waitForTimeout(100); }
+  await thumb("pointerup", tx, ty);
+  await p.waitForTimeout(3000);
+  done = n;
+  console.log(`SUMMARY ${n} ${from}>${want}: there in ${((over - began) / 1000).toFixed(1)} s, walks after ${walks < 0 ? "NEVER" : walks.toFixed(1) + " s"}; ${await read()}${dead ? " " + dead : ""}`);
+  if (n === 1 || n % 10 === 0) await p.screenshot({ path: `${out}/after-${n}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+}
+clearInterval(sample);
+console.log(`SUMMARY END after ${done} of ${MOST} crossings: ${dead || "alive"}${errs.length ? " ERR " + errs.slice(0, 3).join(" | ") : ""}`);
+await b.close().catch(() => undefined); srv.stop(true); process.exit(0);
