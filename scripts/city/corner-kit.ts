@@ -56,25 +56,30 @@ export class Hours {
   /** Whether something stands between this point and the sun. */
   dark(p: THREE.Vector3, n: THREE.Vector3): boolean {
     const s = this.sun;
-    const [ox, oy, oz] = [p.x + n.x * 0.25 + s.x * 0.1, p.y + n.y * 0.25 + s.y * 0.1, p.z + n.z * 0.25 + s.z * 0.1];
+    // (Plain numbers and nothing made: asked for every point of a street against every block, it was 800 MB of little lists a crossing.)
+    const ox = p.x + n.x * 0.25 + s.x * 0.1, oy = p.y + n.y * 0.25 + s.y * 0.1, oz = p.z + n.z * 0.25 + s.z * 0.1;
+    const sx = s.x, sy = s.y, sz = s.z, flatX = Math.abs(sx) < 1e-6, flatY = Math.abs(sy) < 1e-6, flatZ = Math.abs(sz) < 1e-6;
     for (const b of this.blocks) {
-      let [lo, hi] = [0, 1e9];
-      const axes = [
-        [ox, s.x, b.x0, b.x1],
-        [oy, s.y, b.y0, b.y1],
-        [oz, s.z, b.z0, b.z1],
-      ] as const;
-      let hit = true;
-      for (const [o, d, a0, a1] of axes) {
-        if (Math.abs(d) < 1e-6) {
-          if (o < a0 || o > a1) hit = false;
-          continue;
-        }
-        const [t0, t1] = [(a0 - o) / d, (a1 - o) / d];
-        lo = Math.max(lo, Math.min(t0, t1));
-        hi = Math.min(hi, Math.max(t0, t1));
+      let lo = 0, hi = 1e9, t0 = 0, t1 = 0;
+      if (flatX) {
+        if (ox < b.x0 || ox > b.x1) continue;
+      } else {
+        t0 = (b.x0 - ox) / sx, t1 = (b.x1 - ox) / sx;
+        lo = Math.max(lo, Math.min(t0, t1)), hi = Math.min(hi, Math.max(t0, t1));
       }
-      if (hit && lo <= hi) return true;
+      if (flatY) {
+        if (oy < b.y0 || oy > b.y1) continue;
+      } else {
+        t0 = (b.y0 - oy) / sy, t1 = (b.y1 - oy) / sy;
+        lo = Math.max(lo, Math.min(t0, t1)), hi = Math.min(hi, Math.max(t0, t1));
+      }
+      if (flatZ) {
+        if (oz < b.z0 || oz > b.z1) continue;
+      } else {
+        t0 = (b.z0 - oz) / sz, t1 = (b.z1 - oz) / sz;
+        lo = Math.max(lo, Math.min(t0, t1)), hi = Math.min(hi, Math.max(t0, t1));
+      }
+      if (lo <= hi) return true;
     }
     return false;
   }
