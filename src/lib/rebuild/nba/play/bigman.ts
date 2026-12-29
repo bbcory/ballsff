@@ -35,10 +35,12 @@ export const BIG = {
   wallSlow: 7,
   /** The person's big standing where he belongs on a rebound: how near the rim that is, and what it is worth. */
   homeIn: 14,
-  home: 7,
+  home: 8,
   /** BOX OUT: how far from his man it still takes, and how much less of a man he may be. */
+  glutCost: 40,
+  glutBoxed: 130,
   boxFrom: 18,
-  boxStep: 0.05,
+  boxOwn: 14,
   boxWeak: 12,
   /** How often a computer big stays down with his hands up where he could have jumped. */
   wallKeeps: 0.45,
@@ -107,40 +109,46 @@ function prey(sim: HoopSim, me: Ent): Ent | undefined {
 }
 
 /**
- * BOX OUT. Pressed while the ball is not yet coming down to him, near enough to his man and man enough for him, it takes:
- * he gets inside and the other man does not get this ball. He is told at once, and told why when it doesn't.
+ * BOX OUT, one try a shot, and a chance rather than a switch: even men in time, about 6 in 10; clearly stronger, up to 8;
+ * clearly weaker, about 3; half of that when the ball is nearly down or the man is far off. Won, his man is held off the
+ * ball; it is still whoever's gets there. He is told at once, and why when it doesn't take.
  */
 export function boxPress(sim: HoopSim) {
+  const again = sim.myBox;
   sim.myBox = bigOn(sim) && sim.loose();
   const me = sim.me();
-  if (!sim.myBox || !me) return;
-  // (The man to hand: the nearest of theirs, one by the basket before one out on the arc.)
+  if (again || !sim.myBox || !me) return;
+  // (His own man if he is anywhere near: a guard boxes a guard. Else the nearest, one by the basket first.)
+  const own = opposite(sim, me);
   const near = (o: Ent) => gap(me, o) + rimDist(o.x, o.y) * 0.8;
-  const m = sim.ents.filter((o) => o.side !== me.side && !o.down).sort((a, b) => near(a) - near(b))[0];
-  if (!m || sim.boxHold === m.i) return;
+  const m = own && !own.down && gap(me, own) <= BIG.boxOwn ? own : sim.ents.filter((o) => o.side !== me.side && !o.down).sort((a, b) => near(a) - near(b))[0];
+  if (!m) return;
   const at = landing(sim);
   const glass = (me.side === 1 ? me.pl.a.drb - m.pl.a.orb : me.pl.a.orb - m.pl.a.drb) * 0.5;
-  const how = at && at[2] < 0.3 ? "late" : gap(me, m) > BIG.boxFrom ? "far" : mass(sim, me) - mass(sim, m) + glass < -BIG.boxWeak ? "strong" : "got";
-  sim.boxHold = how === "got" ? m.i : -1;
-  sim.events.push({ k: "box", n: sim.n, e: me.i, how });
+  const edge = mass(sim, me) - mass(sim, m) + glass;
+  const late = !!at && at[2] < 0.3;
+  const far = gap(me, m) > BIG.boxFrom;
+  const won = sim.rng.next() < Math.max(0.3, Math.min(0.8, 0.6 + edge * 0.015)) * (late || far ? 0.5 : 1);
+  sim.boxHold = won ? m.i : -1;
+  sim.events.push({ k: "box", n: sim.n, e: me.i, how: won ? "got" : late ? "late" : far ? "far" : edge < -8 ? "strong" : "slipped" });
 }
 
 /** He is the man the person has boxed out: this ball is not his. */
 export const heldOff = (sim: HoopSim, e: Ent): boolean => e.i === sim.boxHold;
 
 /** The man he has: he goes to the inside of him by himself and stays there, and the man stays on his back. */
-function holding(sim: HoopSim, me: Ent, sx: number, sy: number, down: boolean) {
+function holding(sim: HoopSim, me: Ent, sx: number, sy: number) {
   const m = sim.ents[sim.boxHold];
   if (!m) return;
   const out = Math.hypot(sx - m.x, sy - m.y) || 1;
-  // (Inside him first; once it is coming down he steps to it. It is still whoever's gets there, him or a teammate.)
-  const [tx, ty] = down ? [sx, sy] : [m.x + ((sx - m.x) / out) * Math.min(2, out), m.y + ((sy - m.y) / out) * Math.min(2, out)];
+  // (Inside him, and there he stays: beating his man is what it does.)
+  const [tx, ty] = [m.x + ((sx - m.x) / out) * Math.min(2, out), m.y + ((sy - m.y) / out) * Math.min(2, out)];
   const far = Math.hypot(tx - me.x, ty - me.y);
   // (A thumb that walks him off has let the man go.)
   if (sim.steering(me.side)) {
     if (gap(me, m) > BIG.box + 3) sim.boxHold = -1;
-  } else if (far > 0.1 && me.jump === 0 && me.stun <= 0) {
-    const step = Math.min(far, down ? BIG.boxStep : 0.3);
+  } else if (far > 0.1 && me.jump === 0 && me.stun <= 0 && rimDist(m.x, m.y) <= BIG.homeIn) {
+    const step = Math.min(far, 0.3);
     me.x += ((tx - me.x) / far) * step;
     me.y += ((ty - me.y) / far) * step;
   }
@@ -171,7 +179,7 @@ function boxing(sim: HoopSim, me: Ent) {
   if (sim.myBox) sim.boxOn = sim.boxHold >= 0 ? sim.boxHold : (prey(sim, me)?.i ?? -1);
   const [sx, sy] = landing(sim) ?? [CT.rimX, CT.rimY];
   const bigs = [...sim.side(1)].sort((a, b) => b.pl.ht - a.pl.ht).slice(0, 2);
-  if (sim.boxHold >= 0) holding(sim, me, sx, sy, !!landing(sim));
+  if (sim.boxHold >= 0) holding(sim, me, sx, sy);
   for (const e of [me, ...bigs.filter((b) => b !== me)]) {
     if (e === me && sim.boxHold >= 0) continue;
     const m = e === me ? prey(sim, me) : opposite(sim, e);
@@ -182,7 +190,9 @@ function boxing(sim: HoopSim, me: Ent) {
     // (And who reads the glass better: his rating for the end of the floor he is at, against the other man's.)
     const glass = (e.side === 1 ? e.pl.a.drb - m.pl.a.orb : e.pl.a.orb - m.pl.a.drb) * 0.25;
     // (Worth more to the person than to the computer, and most when he asked for it.)
-    const edge = Math.max(2, Math.min(34, (e === me ? 14 : 4) + str * 0.5 + glass)) + (e === me && sim.myBox ? 10 : 0);
+    // (A press that didn't take leaves him nothing extra for it.)
+    if (e === me && sim.myBox && sim.boxHold < 0) continue;
+    const edge = Math.max(2, Math.min(34, (e === me ? 14 : 4) + str * 0.5 + glass));
     e.box = edge;
     m.box = -edge;
     stand(e, "boxout", m);
@@ -396,14 +406,16 @@ export function grip(sim: HoopSim, h: Ent): number {
  * 0 = as anybody, up to 0.55 off his reach.
  */
 export function glutted(sim: HoopSim, e: Ent): number {
-  if (!bigOn(sim) || e.pl.id !== sim.career!.id || e.team !== sim.career!.team || (!sim.steering(e.side) && !sim.myBox)) return 0;
-  return Math.max(0, Math.min(sim.myBox ? 0.7 : 0.55, ((sim.career!.boards ?? 0) + e.st.orb + e.st.drb - (sim.myBox ? 6 : 7)) * 0.1));
+  if (!bigOn(sim) || e.pl.id !== sim.career!.id || e.team !== sim.career!.team) return 0;
+  // (A man standing where he belongs is braked later and more gently than one running after it or boxing for it.)
+  if (!sim.steering(e.side)) return Math.max(0, Math.min(0.75, ((sim.career!.boards ?? 0) + e.st.orb + e.st.drb - 6) * 0.15));
+  return Math.max(0, Math.min(sim.myBox ? 0.9 : 0.65, ((sim.career!.boards ?? 0) + e.st.orb + e.st.drb - (sim.myBox ? 3 : 6)) * 0.1));
 }
 
 /** A big man of the person's who is where he belongs, not running after it: the ball that comes down there is more his. */
 export function atHome(sim: HoopSim, e: Ent): number {
   if (!bigOn(sim) || e.pl.ht < 80 || e.pl.id !== sim.career!.id || e.team !== sim.career!.team) return 0;
-  return !sim.steering(e.side) && !sim.myBox && rimDist(e.x, e.y) <= BIG.homeIn ? BIG.home : 0;
+  return !sim.steering(e.side) && rimDist(e.x, e.y) <= BIG.homeIn ? BIG.home : 0;
 }
 
 /** Once a step, after everybody has moved. */
