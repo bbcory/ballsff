@@ -1,4 +1,5 @@
 import { TauntButton } from "@/components/taunt-button";
+import { useKept } from "@/lib/typed";
 import { speedOn } from "@/lib/speed-switches";
 import { timeSave } from "@/lib/speed-marks";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -189,10 +190,12 @@ export function ChatRoomView({
   const mute = useChatMute(me?.userId ?? null, key || null);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const imageUrls = useChatImages(chat.messages.map((m) => m.imagePath));
-  const [text, setText] = useState("");
+  // (The unsent message is kept per person and chat; an old message being edited has a box of its own, so it never takes the draft's place.)
+  const [draft, setDraft] = useKept(me?.userId, key ? `chat:${key}` : null, "");
+  const [editText, setEditText] = useState("");
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [attachment, setAttachment] = useState<ChatAttachment | null>(null);
-  const [mentionIds, setMentionIds] = useState<string[]>([]);
+  const [mentionIds, setMentionIds] = useKept<string[]>(me?.userId, key ? `chat-mentions:${key}` : null, []);
   const [openActions, setOpenActions] = useState<string | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
   const [trayOpen, setTrayOpen] = useState(false);
@@ -202,6 +205,8 @@ export function ChatRoomView({
   const [atBottom, setAtBottom] = useState(true);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const text = editing ? editText : draft;
+  const setText = editing ? setEditText : setDraft;
   const [pollOpen, setPollOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [pinIndex, setPinIndex] = useState(0);
@@ -338,6 +343,9 @@ export function ChatRoomView({
     if (atBottomRef.current) scrollToBottom();
   };
 
+  // (Words that were waiting, or a draft coming back after an edit, make the box as tall as they need.)
+  useEffect(() => { if (textRef.current?.value) resizeBox(); }, [key, editing]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const onTextChange = (value: string) => {
     setText(value);
     if (value.trim()) chat.typing();
@@ -365,7 +373,7 @@ export function ChatRoomView({
       setSending(true);
       const ok = await chat.edit(editing.id, text);
       setSending(false);
-      if (ok) { setEditing(null); setText(""); if (textRef.current) textRef.current.style.height = ""; }
+      if (ok) { setEditing(null); if (textRef.current) textRef.current.style.height = ""; }
       return;
     }
     if (speedOn("quickSaves")) {
@@ -784,7 +792,7 @@ export function ChatRoomView({
                             <span className="flex-1" />
                             <ActionIcon label="Reply" onClick={() => { setReplyTo(m); setOpenActions(null); textRef.current?.focus(); }}><CornerUpLeft className="h-4 w-4" /></ActionIcon>
                             {mine && !m.id.startsWith("tmp-") && !m.imagePath && !m.attachment && Date.now() - Date.parse(m.createdAt) < 15 * 60_000 && (
-                              <ActionIcon label="Edit" onClick={() => { setEditing(m); setText(m.body); setReplyTo(null); setOpenActions(null); textRef.current?.focus(); }}><Pencil className="h-4 w-4" /></ActionIcon>
+                              <ActionIcon label="Edit" onClick={() => { setEditing(m); setEditText(m.body); setReplyTo(null); setOpenActions(null); textRef.current?.focus(); }}><Pencil className="h-4 w-4" /></ActionIcon>
                             )}
                             {room?.kind === "league" && canDeleteAny && !m.id.startsWith("tmp-") && (
                               <ActionIcon label={m.pinnedAt ? "Unpin" : "Pin"} active={Boolean(m.pinnedAt)} onClick={() => { void chat.pin(m.id, !m.pinnedAt).then(() => pins.refetch()); setOpenActions(null); }}><Pin className="h-4 w-4" /></ActionIcon>
@@ -892,7 +900,7 @@ export function ChatRoomView({
         )}
 
         {editing && (
-          <ComposerChip icon={<Pencil className="h-3.5 w-3.5 text-primary" />} onClose={() => { setEditing(null); setText(""); }} closeLabel="Cancel edit">
+          <ComposerChip icon={<Pencil className="h-3.5 w-3.5 text-primary" />} onClose={() => setEditing(null)} closeLabel="Cancel edit">
             Editing your message
           </ComposerChip>
         )}
