@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "da9273bf",
-  bytes: 25476,
+  file: "92472c26",
+  bytes: 29819,
   like: {
     ps_back: "b_back",
     ps_set: "hset",
@@ -15,6 +15,7 @@ export default {
     ps_plant: "x_back",
     ps_roll: "x_back",
     ps_seal: "i_call",
+    j_hooksweep: "j_hook",
     j_hookjump: "j_hook",
   },
 };

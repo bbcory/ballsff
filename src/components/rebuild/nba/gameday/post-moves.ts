@@ -1,0 +1,26 @@
+/**
+ * Big men: what the rules say about two of them (`stance` on a man in sim.ts) into how each is drawn (clips from
+ * scripts/athlete/anim/arcade_post.py, pack nba-post). Only the drawing. Where the second man stands and his arms: post-contact.ts.
+ */
+import type { Move } from "@/components/rebuild/athlete/athlete-data";
+import { has, ready } from "@/components/rebuild/athlete/packs";
+import type { Ent } from "@/lib/rebuild/nba/play/sim";
+
+/** The names Basketball gameplay gives them. "boxout", "boxed" and "wall" are drawn elsewhere. */
+export type Stance = "screen" | "roll" | "pop" | "seal" | "boxout" | "boxed" | "wall" | "back" | "backed";
+export const stanceOf = (e: Ent): Stance | null => (e as Ent & { stance?: Stance | null }).stance ?? null;
+
+/** The loops he goes about in for as long as it lasts (arcade-walk.ts knows which strides go with them), or null. `left`: the ball is in the
+ *  left hand of the man he leans on. */
+export function postLoops(e: Ent, ball: boolean, left: boolean): { handle?: string; guard?: string; stand?: Move; low?: boolean } | null {
+  const s = stanceOf(e);
+  if (!s || e.shot || e.jump > 0 || !has("ps_back", "nba")) return null;
+  if (s === "back" && ball) return { handle: "ps_set" };
+  if (s === "backed") return { guard: left ? "ps_lean-" : "ps_lean", low: true };
+  if (s === "screen" && !ball) return { stand: ready<Move>("ps_screen", "nba"), low: false };
+  if (s === "seal" && !ball) return { stand: ready<Move>("ps_seal", "nba"), low: false };
+  return null;
+}
+
+/** Which hook: with a man right on him the quick one off both feet, else the big sweep. `u`: 0…1, the same on every phone. */
+export const hookOf = (u: number): Move => (u < 0.5 ? "j_hookjump" : "j_hooksweep") as Move;

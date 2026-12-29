@@ -34,6 +34,7 @@ import type { Skills } from "../../gameday/fit";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
 import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
+import { postLoops, stanceOf as postStance } from "./post-moves";
 import { ComesOut } from "./guarding";
 import type { Body } from "./habits";
 import { BIG, bigLean } from "./big";
@@ -1687,7 +1688,7 @@ export class Rig {
     let legsFree = true;
 
     // The hand away from the nearest defender keeps the ball.
-    if (has && cx.threat && e.mv <= 0) {
+    if (has && cx.threat && e.mv <= 0 && !(arcadeMoves() && postStance(e) === "back")) {
       const t = this.toLocal(cx.threat, _a);
       if (t.length() < 9 && Math.abs(t.x) > 0.7) this.side = t.x > 0 ? -1 : 1;
     }
@@ -4054,7 +4055,7 @@ export class Rig {
     const vx = this.aside.vx + (this.rooted?.vx ?? 0), vz = this.aside.vz + (this.rooted?.vz ?? 0);
     // (One on one: hands on his hips, he walks along with his man like that. In a hurry he runs like everybody.)
     const upright = !!cx.habit?.tall && cx.onBall && !cx.dead && e.stun <= 0;
-    ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead && !upright, ball, hoops: true, ...(arcadeMoves() ? { ...this.standing(e, cx, guard, v), ...(cx.carry ? { stand: ready<Move>("i_tall", "nba") } : {}), ...(upright ? { stand: ready<Move>(cx.habit!.guard!, "nba") } : {}) } : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: this.walks || this.running(e, cx, v, dt) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow(cx.habit?.handle ?? (cx.show ? showOf : handleOf)(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
+    ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead && !upright, ball, hoops: true, ...(arcadeMoves() ? { ...this.standing(e, cx, guard, v), ...(cx.carry ? { stand: ready<Move>("i_tall", "nba") } : {}), ...(upright ? { stand: ready<Move>(cx.habit!.guard!, "nba") } : {}) } : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: this.walks || this.running(e, cx, v, dt) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow(cx.habit?.handle ?? (cx.show ? showOf : handleOf)(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}), ...(arcadeMoves() && !cx.dead ? postLoops(e, ball, this.leansLeft(e, cx)) : null) });
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
@@ -4200,6 +4201,14 @@ export class Rig {
   private lastMv = 0;
   /** The standing dribble he is on, and what is shown for it: asked for once, so it doesn't change half way when its pack comes. */
   private handle = ["", ""];
+  /** The man he leans on has the ball in his left hand (they both face the same way). */
+  private onLeft = false;
+  private leansLeft(e: Ent, cx: RigCtx) {
+    if (postStance(e) !== "backed") return false;
+    const x = this.toLocal(cx.shown ?? cx.ball, _bp1).x;
+    if (Math.abs(x) > 0.45) this.onLeft = x > 0;
+    return this.onLeft;
+  }
   private handleNow(id: string) {
     if (id !== this.handle[0]) this.handle = [id, ready(id, "nba")];
     return this.handle[1]!;
