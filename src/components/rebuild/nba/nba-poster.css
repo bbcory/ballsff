@@ -70,3 +70,14 @@ html[data-poster] .nb .nb-court { --tm-ink: var(--ps-accent); }
 html[data-poster] .nb .nb-court text { fill: var(--nb-paint); stroke: rgb(var(--ps-shade) / .85); stroke-width: 9px; paint-order: stroke; }
 html[data-poster] .nb :is(.opacity-55, .opacity-50, .disabled\:opacity-50:disabled) { opacity: .85; }
 html[data-poster] .nb .text-muted-foreground\/50 { color: var(--muted-foreground); }
+/* The best are gold whatever color the app is in: the rating's own gold (styles.css, data-tier), not the accent. */
+html[data-poster] .nb.nb.nb .rb-plate[data-tier="elite"] { background: var(--gmd-tier); color: var(--ps-page); }
+/* Ratings, switches and gold flags as football has them (app/poster-franchise.css), so basketball is right by itself. */
+html[data-poster] .nb.nb.nb .rb-plate[data-tier="star"] { background: var(--ps-ink); color: var(--ps-paper); }
+html[data-poster] .nb.nb.nb .rb-plate:is([data-tier="starter"], [data-tier="depth"]) { background: var(--ps-raised); color: var(--ps-ink); box-shadow: inset 0 0 0 1.5px var(--ps-hair); }
+html[data-poster] .nb.nb.nb .rb-plate[data-tier="depth"] { color: var(--ps-quiet); }
+html[data-poster] .nb.nb.nb [role="switch"][aria-checked] > span:last-child { border: 2px solid var(--ps-line); background: var(--ps-hair); }
+html[data-poster] .nb.nb.nb [role="switch"][aria-checked="true"] > span:last-child { background: var(--ps-accent); }
+html[data-poster] .nb.nb.nb [role="switch"][aria-checked] > span:last-child > span { top: 0; border: 2px solid var(--ps-line); background: var(--ps-raised); }
+html[data-poster] .nb.nb.nb .ps-flag[data-tone="gold"] { border-color: var(--ps-line); background: var(--ps-accent); color: var(--ps-accent-ink); }
+html[data-poster] .nb.nb.nb :is(.ps-strip .text-primary, button:disabled) { color: var(--ps-quiet); }

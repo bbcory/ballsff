@@ -288,12 +288,14 @@ export function Fact({ label, children, className = "" }: { label: ReactNode; ch
 /** A skill bar on a player card: name, number, and where it sits from 40 to 99. */
 export function SkillBar({ label, v, delta }: { label: string; v: number; delta?: number | undefined }) {
   const pct = Math.max(2, Math.min(100, ((v - 40) / 59) * 100));
+  // (In the arcade look the best are gold in every accent, like the rating itself.)
+  const best = v >= 88 && arcadeOn();
   const tone = v >= 88 ? "var(--primary)" : v >= 76 ? "var(--tm-ink)" : v >= 62 ? "var(--foreground)" : "var(--muted-foreground)";
   return (
     <div className="flex items-center gap-2 py-[3px]">
       <span className="w-[7.4rem] shrink-0 truncate text-xs text-muted-foreground">{label}</span>
       <span className="relative h-1.5 flex-1 rounded-full bg-surface-2">
-        <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, background: tone }} />
+        <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, background: best ? "var(--gmd-tier)" : tone }} {...(best ? { "data-tier": "elite" } : {})} />
       </span>
       <span className="nb-num w-7 shrink-0 text-right text-base">{v}</span>
       {delta ? <span className={`w-6 shrink-0 text-right text-[11px] font-semibold ${delta > 0 ? "text-success" : "text-destructive"}`}>{delta > 0 ? `+${delta}` : delta}</span> : null}

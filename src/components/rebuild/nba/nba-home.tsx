@@ -56,7 +56,9 @@ export function NbaHome(props: HomeProps) {
   const today = userGameToday(save);
   const coming = nextUserGame(save);
   const last = lastGame(save, save.team);
-  const inbox = save.inbox.filter((i) => !i.done && !deadSheet(save, i) && i.ref !== "story" && !(save.phase === "off" && i.k === "injury")).slice(0, 5);
+  // (Whoever wanted a word and plays somewhere else by now, or for nobody, has nothing more to say to him.)
+  const gone = (i: Inbox) => i.k === "talk" && !!i.ref && i.ref !== "story" && byId(save, i.ref)?.t !== save.team;
+  const inbox = save.inbox.filter((i) => !i.done && !deadSheet(save, i) && !gone(i) && i.ref !== "story" && !(save.phase === "off" && i.k === "injury")).slice(0, 5);
 
   const simOn = () =>
     work("Simming…", (s) => {
