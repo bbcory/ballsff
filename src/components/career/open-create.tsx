@@ -228,6 +228,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   return (
     <Page
       title={TITLE[step]}
+      backAsks={way.length === 1 && far.current.length > 1 ? "Leave the builder? He's kept on this phone." : undefined}
       onBack={() => (setErr(null), way.length === 1 && step !== "start" && !from ? home() : way.length === 1 ? onBack() : way.at(-2) === "start" ? home() : setWay(way.slice(0, -1)))}
       right={
         undo ? (
