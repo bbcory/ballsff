@@ -47,14 +47,32 @@ function make() {
   const go = document.createElement("button");
   go.type = "button";
   go.textContent = next.go;
-  go.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:6;min-height:52px;padding:0 28px;border:0;border-radius:14px;background:#f0b84a;color:#1b2233;font:800 17px system-ui,sans-serif;display:none";
+  go.style.cssText = "position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:10;min-width:132px;max-width:60vw;height:64px;padding:0 20px;border:0;border-radius:16px;background:#f0b84a;color:#20242c;font:800 19px system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.4);display:none";
   const start = (game?: boolean) => ((go.disabled = line.disabled = true), (window.parent as unknown as { BB_TOWN?: { go?: (game?: boolean) => void } }).BB_TOWN?.go?.(game));
   go.onclick = () => start();
   line.onclick = () => start(!!ask.game);
   document.body.append(line, go);
   return { at: next.at, mark, line, go };
 }
-/** Each picture, from the street he is walking: `here` is the spot that street has. True: its button is up, and the door's own stands aside.
+/** Where the career's thing is this place, its game comes first: the street's own button (the game that isn't kept) becomes the second
+ * one, smaller and above, and says what it is. `mine`: what nextAt said. */
+export function second(btn: HTMLElement, mine: boolean, says: string): void {
+  if (mine === !!btn.dataset["second"]) return;
+  if (mine) {
+    btn.dataset["second"] = "1";
+    btn.dataset["was"] = btn.style.cssText;
+    btn.dataset["words"] = btn.innerHTML;
+    btn.textContent = says;
+    Object.assign(btn.style, { bottom: "calc(env(safe-area-inset-bottom) + 180px)", background: "rgba(14,24,44,.82)", color: "#f3e6cc", minHeight: "44px", height: "44px", minWidth: "0", padding: "0 16px", fontSize: "14px" });
+  } else {
+    const shown = btn.style.display;
+    btn.style.cssText = btn.dataset["was"]!;
+    btn.style.display = shown;
+    btn.innerHTML = btn.dataset["words"]!;
+    delete btn.dataset["second"];
+  }
+}
+/** Each picture, from the street he is walking: `here` is the spot that street has. True: its button is up, and the door's own goes second.
  *  `named`: the place he stands at has its own line up at the top: that one wins, and "Next" comes back when it has gone. */
 export function nextAt(here: Spot, scene: THREE.Object3D, x: number, z: number, t: number, named = false): boolean {
   if (made === undefined) made = make();

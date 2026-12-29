@@ -2,7 +2,7 @@
 // five on five. A trial like Coral Street's walk (corner.ts), nothing in the app. football.config.ts says how to open it alone; in the town
 // (town.html) it is the third part: Coral Street's player, picture maker and hour, come into past the top of that street.
 import { SIGN_TOP } from "./out";
-import { nextAt } from "./next-mark";
+import { nextAt, second } from "./next-mark";
 import { ElsewhereTale } from "./elsewhere-tale";
 import * as THREE from "three";
 import { sunPass } from "./sun";
@@ -109,6 +109,8 @@ let now: Awaited<ReturnType<typeof stand>> = town.on ? (null as never) : await s
 const from = town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number);
 /** (In the town `at` is a door's name, and he comes in from Coral Street.) */
 /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
+/** His career's next thing is at the gate and he stands by it (next-mark.ts). */
+let careers = false;
 const me = { eye: Math.PI, x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false, knock: 0, barred: false };
 const round = pressing();
 /** How far the camera has come over his shoulder (0 to 1): the kid's game. */
@@ -199,7 +201,9 @@ function stride(dt: number, t: number) {
   if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep, FIELD_GROUND));
   me.speed = went;
   now.rig?.(t, dt);
-  go.style.visibility = sign.style.visibility = nextAt("lot", now.scene, me.x, me.z, t, sign.style.display === "block" && sign.style.visibility !== "hidden") ? "hidden" : "";
+  careers = nextAt("lot", now.scene, me.x, me.z, t, sign.style.display === "block" && sign.style.visibility !== "hidden");
+  sign.style.visibility = careers ? "hidden" : "";
+  second(go, careers, "Five on five, not kept");
   // (His body: in the town it is Coral Street's man.)
   const bod = (town.on ? (town.you?.() as unknown as You | undefined) : (now.man as You | null))?.body?.() as unknown as { ath?: Athlete } | undefined;
   const says2 = now.part.catching.tick(me, t, bod?.ath ?? null) ?? "";
@@ -245,7 +249,8 @@ function stride(dt: number, t: number) {
   // (Short steps at it add up: a lifted thumb lets the count run down slowly, it does not start again.)
   const going = !me.barred && goesInLot(me.x, me.z, me.heading, p.much > 0);
   me.knock = going ? me.knock + dt : Math.max(0, me.knock - dt * 0.15);
-  if (going && me.knock >= 0.12) void enter();
+  // (Where his career's game is, walking in starts nothing: the two buttons say which is which.)
+  if (going && me.knock >= 0.12 && !careers) void enter();
 }
 
 const start = performance.now();
@@ -352,7 +357,7 @@ async function enter() {
   }
 }
 go.onclick = () => void enter();
-sign.onclick = () => me.ring && void enter();
+sign.onclick = () => me.ring && !careers && void enter();
 hour.onclick = async () => {
   if (busy) return;
   busy = true;
