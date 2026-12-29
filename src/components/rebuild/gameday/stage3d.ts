@@ -116,6 +116,8 @@ const SUN_AXES = (() => {
   const m = new THREE.Matrix4().lookAt(SUN_AT, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
   return [new THREE.Vector3().setFromMatrixColumn(m, 0), new THREE.Vector3().setFromMatrixColumn(m, 1)] as const;
 })();
+/** So far down go the hips of somebody who slides on his knees, for the knees to be in the grass (heights). */
+const KNEELS = 0.06;
 /** Players are drawn bigger than life so they read on a phone (the sim's distances are unchanged). */
 const PS = 1.5;
 /** The ball in somebody's hands: how much of its flying size, and how thick it is then. */
@@ -1984,10 +1986,13 @@ export class Rig {
     // Free football: how high the game has him just now (yards), and his trunk going after the ball with his arms.
     const soles = ath.lift, tb = this.toBall;
     if (this.up > 0) (ath.lift = soles + this.up / H), (ath.grounded = true);
+    // (The knee slide was drawn on bare bones: with the big shoes on he was propped on his toes, his knees a hand's width over the grass.)
+    else if (arcadeFootball() && this.doing === "clKneeSlide") ath.lift = soles - KNEELS * smooth((0.4 - ath.hipsUp) / 0.1);
     const [lean, round] = tb ? tb.trunk : [0, 0], soon = 1 - Math.exp(-o.dt * 11);
     if (tb || ath.tip[0] || ath.tip[1]) for (const [i, x] of [lean, round].entries()) ath.tip[i] = Math.abs(ath.tip[i]! - x) < 0.002 ? x : ath.tip[i]! + (x - ath.tip[i]!) * soon;
     ath.finish(d, o.dt, this.freshBody);
-    if (this.up > 0) (ath.lift = soles), (ath.grounded = false);
+    ath.lift = soles;
+    if (this.up > 0) ath.grounded = false;
     ath.seams = this.airy;
     // (Free football. What the rules lift him by and what the drawing rises by come together: no body goes up or down faster than this.)
     if (this.airy) {
