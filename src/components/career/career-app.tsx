@@ -315,15 +315,15 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       setDid(out.practice ?? null);
     });
   };
-  const doTodo = (t: Todo, input?: { option?: string; score?: number }) => {
+  const doTodo = (t: Todo, input?: { option?: string; score?: number }, then?: () => void) => {
     const here = () => act(kit, save, t.id, input, { show: !!arcade });
     const picked = !!input?.option && (t.kind === "choice" || t.kind === "decision");
-    if (!holdsThePage(sport, t.id)) return work(() => settle(here(), picked));
+    if (!holdsThePage(sport, t.id)) return work(() => (settle(here(), picked), then?.()));
     // Football's draft takes seconds: off the page, so the waiting sign moves and nothing freezes.
     if (busy) return;
     setBusy(true);
     void offPage<Out>({ kind: "act", sport, save, todo: t.id, input, show: !!arcade }, here)
-      .then((out) => settle(out, picked))
+      .then((out) => (settle(out, picked), then?.()))
       .catch((e: unknown) => void toast.error(e instanceof Error ? e.message : "That didn't work. Try again."))
       .finally(() => setBusy(false));
   };
@@ -340,7 +340,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     if (told.story.queue.length > save.story.queue.length) setReading(true);
     if (arcade && t.kind === "game" && scene && now.stage === "hs" && !save.facts.some((f) => /^game\.(win|loss)$/.test(f.k))) setReading(true);
     if (t.kind === "advance") return doTodo(t);
-    if (t.kind === "draft") return work(() => (settle(act(kit, save, t.id, undefined, { show: !!arcade })), setDraft(true)));
+    if (t.kind === "draft") return doTodo(t, undefined, () => setDraft(true));
     setTodo(arcade ? worthAsking(t, now.stage, p.wear) : t);
   };
   /** Straight onto the floor: what to do is said there, and it begins by itself (arcade: one press from his home page to the practice). */
