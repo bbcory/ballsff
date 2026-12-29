@@ -226,50 +226,65 @@ export function faceOf(who: string): TaleFace | undefined {
 /** What grows on a head. Everything else is dye. */
 const GROWS = ["#15110f", "#241812", "#35231a", "#4f3322", "#74502f", "#94693a", "#b48a55", "#d9b878", "#8a4526", "#a83a1c", "#77726c", "#c9c6c0"];
 const mix = (a: string, b: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`;
+/** A skin whose hair mostly curls tight, whatever cut the player wears. */
+const deep = (skin: string) => [1, 3, 5].reduce((n, i) => n + parseInt(skin.slice(i, i + 2), 16), 0) < 384;
 /** The player's kind of hair, as somebody wears it who has to be at work at six. */
 const CURLS = ["curly", "bigcurl", "curlfringe", "miniafro", "afro", "bigafro", "afrofade", "hightop", "frohawk"];
 const LOCKS = ["sponge", "twists", "twistfade", "cornrows", "rowtails", "rowbun", "braids", "longbraids", "braidpony", "dreads", "longdreads", "locfade", "updreads", "locbun"];
-const LONG = ["wavy", "swept", "messy", "long", "manbun"];
 const HOME_MOM = [
   wear(["ltee", TEAL, CREAM], ["cargo", NAVY, SAND], ["boots", BROWN, INK, SAND], ["none", TEAL, CREAM]),
   wear(["jacket", SLATE, CREAM], ["jeans", DENIM, SAND], ["boots", INK, BROWN, SAND], ["none", ROSE, CREAM]),
   wear(["polo", ROSE, CREAM], ["cargo", OLIVE, SAND], ["boots", BROWN, INK, SAND], ["none", ROSE, CREAM]),
 ] as const;
+// (Never a polo or a light collar round his neck: both read as a blouse.)
 const HOME_DAD = [
-  wear(["ltee", SEA, TEAL], ["cargo", SAND, BROWN], ["boots", BROWN, INK, SAND], ["none", TEAL, CREAM]),
-  // (His work shirt and his sweater, never a polo: it read as a blouse.)
-  wear(["ltee", "#4f6a8a", CREAM], ["cargo", "#4a4f5c", INK], ["boots", BROWN, INK, SAND], ["none", TEAL, CREAM]),
-  wear(["zipped", NAVY, CREAM], ["jeans", DENIM, SAND], ["boots", INK, BROWN, SAND], ["none", TEAL, CREAM]),
+  wear(["ltee", "#2f5f6a", INK], ["cargo", SAND, BROWN], ["boots", BROWN, INK, SAND], ["none", TEAL, CREAM]),
+  wear(["jacket", "#69704a", INK], ["cargo", "#4a4f5c", INK], ["boots", BROWN, INK, SAND], ["none", TEAL, CREAM]),
+  wear(["zipped", NAVY, SLATE], ["jeans", DENIM, SAND], ["boots", INK, BROWN, SAND], ["none", TEAL, CREAM]),
 ] as const;
 /** Something better than work clothes: a signing day, the stands. */
 const DRESSED_MOM = wear(["jacket", PLUM, CREAM], ["jeans", INK, CREAM], ["court", CREAM, PLUM, WHITE], ["none", PLUM, CREAM]);
-const DRESSED_DAD = wear(["polo", CREAM, NAVY], ["jeans", COAL, ASH], ["court", BROWN, CREAM, SAND], ["none", CREAM, NAVY]);
+const DRESSED_DAD = wear(["jacket", NAVY, COAL], ["jeans", COAL, ASH], ["court", BROWN, CREAM, SAND], ["none", CREAM, NAVY]);
 
 /**
- * The parent of whoever was built: the same skin, eyes and freckles; the same head with seven tenths of every slider, then age on top; the hair
- * color with gray in it (dyed hair is the player's own, they have what grows); height half of what the player is over or under an ordinary one.
- * `seed` (the career's) picks one of three sets of work clothes: the same seed, the same parent.
+ * The parent of whoever was built: the same skin, eyes and freckles; the same head with some of every slider, then forty to fifty-two years on top;
+ * the hair color, now and then with the first gray in it (dyed hair is the player's own, they have what grows). Dad: a short cut, a man's jaw, mostly a beard or
+ * stubble one can see. Mom: hair that reads as hers; height half of what the player is over or under an ordinary one.
+ * `seed` (the career's) picks cut, beard, gray and work clothes: the same seed, the same parent.
  */
 export function parentFace(player: { look: CareerLook; ht: number }, who: "mom" | "dad", seed = 0): TaleFace {
   const l = player.look, mom = who === "mom";
   const nth = Math.abs(Math.trunc(seed)) % 3;
-  const grown = GROWS.includes(l.hair.color) ? l.hair.color : "#35231a";
+  const grown = deep(l.skin) && !GROWS.slice(0, 3).includes(l.hair.color) ? "#241812" : GROWS.slice(0, 10).includes(l.hair.color) ? l.hair.color : "#35231a";
   const face: Record<string, number> = {};
-  for (const [k, v] of Object.entries(l.face)) face[k] = v * 0.7;
+  /** One of these, by the career and by what it is for. */
+  const roll = (what: number) => ((Math.imul(Math.trunc(seed) + what * 7919, 2654435761) ^ Math.imul(what + 3, 2246822519)) >>> 8) / 2 ** 24;
+  const of = <T,>(what: number, xs: readonly T[]): T => xs[Math.floor(roll(what) * xs.length)]!;
+  for (const [k, v] of Object.entries(l.face)) face[k] = v * (mom ? 0.6 : 0.5);
   const add = (o: Record<string, number>, by = 1) => { for (const [k, v] of Object.entries(o)) face[k] = Math.max(-1, Math.min(1, (face[k] ?? 0) + v * by)); };
-  if (mom) add(HERS_FACE, 0.5);
-  add(mom ? { age: 0.75, fold: 0.6, bags: 0.4, smile: 0.3, cheeks: 0.1 } : { age: 0.8, fold: 0.55, bags: 0.4, smile: 0.2, lids: 0.15, heft: 0.1 });
-  const h = l.hair.style;
-  const [his, hers] = CURLS.includes(h) ? ["miniafro", "bigafro"] : LOCKS.includes(h) ? ["buzz", "longbraids"] : LONG.includes(h) ? ["sidepart", "long"] : ["straight", "long"];
+  const years = 0.42 + 0.22 * roll(1);
+  if (mom) add(HERS_FACE, 0.75);
+  // (A round, wide-eyed player has a Dad all the same.)
+  else for (const [k, most] of [["eyes", 0], ["open", 0], ["lips", 0.1], ["bow", 0], ["browy", 0]] as const) face[k] = Math.min(face[k] ?? 0, most);
+  add(mom ? { fold: 0.25, bags: 0.2, smile: 0.3, cheeks: 0.1 } : { jaw: 0.35, chinp: 0.15, brow: 0.35, eyes: -0.15, fold: 0.35, bags: 0.25, smile: 0.1, lids: 0.15, heft: 0.1 });
+  if (mom) (face["jaw"] = Math.min(-0.15, face["jaw"] ?? 0)), (face["brow"] = Math.min(-0.4, face["brow"] ?? 0)), (face["cheeks"] = Math.max(-0.2, face["cheeks"] ?? 0));
+  else face["jaw"] = Math.max(0.15, face["jaw"]!);
+  face["age"] = years;
+  const h = l.hair.style, tight = CURLS.includes(h) || LOCKS.includes(h) || deep(l.skin);
+  const his = of(2, tight ? (["buzz", "buzzfade", "waves", "buzz", "bald", "shaved"] as const) : (["sidepart", "caesar", "buzz", "sidepart", "buzz", "caesar"] as const));
+  const hers = of(2, LOCKS.includes(h) ? (["longbraids", "microbraids"] as const) : tight ? (["bigafro", "longbraids", "microbraids", "longbraids"] as const) : (["long"] as const));
+  const beard = of(3, ["strapmus", "beard", "circle", "beard", "mustache", "line", "stubble", "full", "beard", "circle"] as const);
+  /** Dark, or just graying. */
+  const gray = Math.max(0, roll(4) - 0.35) * (mom ? 0.25 : 0.5);
   return {
     id: who, name: mom ? "Mom" : "Dad", num: "",
     ht: Math.round((mom ? 66 : 71) + (player.ht - 73) * 0.5), wt: mom ? 145 : 185,
     look: born({
       skin: l.skin, head: l.head, face, frame: mom ? "lean" : "soft", flesh: mom ? { seat: 0.35, guns: -0.4 } : { belly: 0.15, guns: -0.4 },
-      shape: mom ? { ...HERS_SHAPE, waist: 0.92 } : { shoulders: 0.95, chest: 0.9, waist: 1, arms: 0.86, legs: 0.92, neck: 0.95 },
-      hair: [mom ? hers! : his!, mix(grown, "#b9b4ac", mom ? 0.3 : 0.5), ...(mom ? [] : ["back"])] as Hair,
-      beard: [mom ? "none" : "stubble", mix(grown, "#b9b4ac", 0.5)],
-      brow: [mom ? 5 : (l.brow?.style ?? 11), mix(grown, "#b9b4ac", mom ? 0 : 0.2)],
+      shape: mom ? { ...HERS_SHAPE, waist: 0.92 } : { shoulders: 1.02, chest: 0.98, waist: 1, arms: 0.92, legs: 0.94, neck: 1.06 },
+      hair: [mom ? hers : his, mix(grown, "#b9b4ac", gray)],
+      beard: [mom ? "none" : beard, mix(mix(grown, "#15110f", 0.35), "#b9b4ac", gray)],
+      brow: [mom ? 5 : (l.brow?.style ?? 11), grown],
       eye: l.eye ?? "#2a1509", marks: { ...(l.marks ?? {}), ...(mom ? {} : { rough: 0.5 }) },
     }),
     wear: { usual: (mom ? HOME_MOM : HOME_DAD)[nth]!, dressed: mom ? DRESSED_MOM : DRESSED_DAD },
