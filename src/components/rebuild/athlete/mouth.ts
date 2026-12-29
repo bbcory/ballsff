@@ -144,6 +144,17 @@ export const MOUTH_GLSL = `  // Lips: his own skin, a little deeper above and ro
     in_ = mix( in_, vec3( 0.86, 0.84, 0.80 ) * ( 1.0 - 0.25 * ml * ml ), tooth );
     col = mix( col, in_, hole ); toothK = tooth;
   }
+  // Happy tears (wetK.y, a career's draft night): a wet track from under each eye down the cheek, a bead at the end of it.
+  if ( wetK.y > 0.0 ) for ( float s_ = -1.0; s_ <= 1.0; s_ += 2.0 ) {
+    float end_ = s_ < 0.0 ? 0.906 : 0.916; float along = clamp( ( 0.940 - q.y ) / ( 0.940 - end_ ), 0.0, 1.0 );
+    float tx = s_ * ( 0.0335 + 0.0075 * sin( along * 2.4 ) ); float on = wetK.y * front * step( end_, q.y ) * step( q.y, 0.940 ); float d_ = ( q.x - tx ) / 0.0016;
+    col = mix( col, col * 1.18 + 0.10, on * exp( - d_ * d_ ) * ( 0.25 + 0.6 * along ) );
+    col *= 1.0 - 0.14 * on * exp( - pow( ( q.x - tx - s_ * 0.0019 ) / 0.0009, 2.0 ) );
+    float bx = s_ * ( 0.0335 + 0.0075 * sin( 2.4 ) ); float bead = length( vec2( ( q.x - bx ) / 0.0027, ( q.y - end_ ) / 0.0036 ) ); float at = wetK.y * front;
+    col = mix( col, col * 0.72, at * smoothstep( 1.35, 1.0, bead ) * step( q.y, end_ ) * 0.6 );
+    col = mix( col, col * 1.12 + 0.12, at * smoothstep( 1.0, 0.7, bead ) );
+    col = mix( col, vec3( 1.0 ), at * smoothstep( 0.42, 0.12, length( vec2( ( q.x - bx + 0.0008 ) / 0.0027, ( q.y - end_ - 0.0012 ) / 0.0036 ) ) ) );
+  }
   // The lines a face gets: from nose to mouth, and between the brows.
   { float fy = clamp( ( 0.9215 - q.y ) / 0.0225, 0.0, 1.0 ); float fx = ax - mix( 0.0165, 0.0305, pow( fy, 0.8 ) ); float ends = smoothstep( 0.0, 0.18, fy ) * smoothstep( 1.0, 0.72, fy );
     col *= 1.0 - 0.36 * moodL.x * front * ends * exp( - pow( fx / 0.0016, 2.0 ) ) * step( 0.895, q.y );
