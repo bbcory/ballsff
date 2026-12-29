@@ -1279,7 +1279,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** With swipes on, a quick tap on a teammate over here throws it to him too: told from the stick when the thumb lifts, so it never costs him the stick. */
   const tapAt = useRef({ t: 0, x: 0, y: 0, far: 0 });
   /** The touch that was told as walking. */
-  const walked = useRef(-1);
+  const walked = useRef<number | null>(null);
   const stickDown = (e: React.PointerEvent) => {
     if (!root.current) return;
     const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
@@ -1303,7 +1303,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       }
     }
     if (stickId.current !== null) return;
-    walked.current = -1;
+    walked.current = null;
     stickId.current = e.pointerId;
     tapAt.current = { t: performance.now(), x, y, far: 0 };
     stickAt.current = [e.clientX, e.clientY];
