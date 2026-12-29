@@ -168,6 +168,15 @@ export interface Ent {
   good?: boolean;
   /** Career, arcade (bigman.ts): how he stands, for the picture. */
   stance?: "" | "screen" | "roll" | "pop" | "seal" | "boxout" | "boxed" | "wall" | "back" | "backed";
+  /**
+   * For the picture, with `stance`: the step it began, and the other man's place in `ents` ("back", "backed", "boxout",
+   * "boxed", "seal": who is on him; "screen", "roll", "pop": who it is for; "wall": whose shot). −1 = nobody.
+   */
+  stanceAt?: number;
+  stanceOn?: number;
+  /** His move out of a post up and the step it began. "spin" and "dropstep" turn him over `POST_TURN` steps; "hook" and "fade" are also the shot's `st`. */
+  post?: "" | "hook" | "spin" | "dropstep" | "fade";
+  postAt?: number;
   /** Career, arcade: what boxing out is worth to him on this rebound (under 0: he is the one boxed out). */
   box?: number;
 }
@@ -944,7 +953,14 @@ export class HoopSim {
       if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.letGo(e, a);
     } else if (code === IN.pass) this.passes(e, a);
     else if (code === IN.move && stunting(this) && (canGlass(this, e) || (MOVES[a - 1] === "spin" && roomy(this, e)))) offGlass(this, e, e);
-    else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side], this.post?.e === e.i ? "spin" : MOVES[a - 1], b);
+    else if (code === IN.move && this.post?.e === e.i) {
+      // Out of the post: leaning at the basket is a drop step past him, anything else spins off him.
+      const out = rimDist(e.x, e.y) || 1;
+      const at = (this.sx[side] * (CT.rimX - e.x) + this.sy[side] * (CT.rimY - e.y)) / (out * (Math.hypot(this.sx[side], this.sy[side]) || 1));
+      e.post = this.steering(side) && at > 0.5 ? "dropstep" : "spin";
+      e.postAt = this.n;
+      this.doMove(e, this.sx[side], this.sy[side], "spin", b);
+    } else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side], MOVES[a - 1], b);
     else if (code === IN.play && PLAYS[a]) {
       if (has && this.career!.trust >= 55) this.setPlay(PLAYS[a]!);
     } else if (code === IN.call) {
@@ -1578,7 +1594,9 @@ export class HoopSim {
     this.oop = lob;
     e.act = "shoot";
     e.mv = 0;
-    const style = this.career && !ftShot ? ((read.kind !== "dunk" ? postShot(this, e) : undefined) ?? this.styleOf(e, read, open)) : undefined;
+    const fromPost = this.career && !ftShot && read.kind !== "dunk" ? postShot(this, e) : undefined;
+    if (fromPost) (e.post = fromPost), (e.postAt = this.n);
+    const style = this.career && !ftShot ? (fromPost ?? this.styleOf(e, read, open)) : undefined;
     const rel = style === undefined && read.kind === "jumper" ? RELEASE[anOf(e.pl, "jumper") ?? ""] : undefined;
     // From further out he takes his two steps first.
     const run = !lob && !rel && !ftShot && read.kind !== "jumper" && (e.pl.cx || this.arc) ? strideSteps(read.dist) : 0;
