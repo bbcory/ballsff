@@ -13,7 +13,11 @@ export interface Night {
   log: NightLog;
   /** Where it stood when written: what the presses must make again. */
   stand: CareerStand;
+  /** Which build wrote it: a game written down whole only wakes in the code that wrote it. */
+  by?: string;
 }
+/** A built file's address changes when what is in it, or what it loads, does. */
+const BUILD = import.meta.url;
 
 /** The same game asked for again, whichever way it is to be played. */
 export const nightOf = (ask: Ask): string => [ask.seed, ask.player.first, ask.player.last, ask.us.ab, ask.them.ab, ask.home].join("|");
@@ -33,6 +37,7 @@ export function keptNight(of?: string): Night | null {
  */
 export function* reopen(kept: Night, from: () => CareerGame): Generator<number, CareerGame | null> {
   try {
+    if (kept.by !== BUILD && kept.log.some((e) => e[0] === "snap")) throw new Error("written by another build");
     const game = from();
     yield* game.replaying(kept.log);
     if (JSON.stringify(game.stand()) === JSON.stringify(kept.stand)) return game;
@@ -50,7 +55,7 @@ export function* reopen(kept: Night, from: () => CareerGame): Generator<number, 
 }
 export function keepNight(of: string, game: CareerGame) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ of, ask: game.ask, tune: game.tune, log: game.log, stand: game.stand() } satisfies Night));
+    localStorage.setItem(KEY, JSON.stringify({ of, ask: game.ask, tune: game.tune, log: game.log, stand: game.stand(), by: BUILD } satisfies Night));
   } catch {
     /* no room: a reload starts the game over, as it used to */
   }
