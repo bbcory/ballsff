@@ -28,3 +28,4 @@ html[data-poster] .ps-player .ps-x { border: 2.5px solid var(--ink); border-radi
 /* The contract's years and what their two colors mean, on one card. */
 html[data-poster] .ps-player .ps-paper.ps-years { border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: none; }
 html[data-poster] .ps-player .ps-legend { --foreground: #1b2233; --muted-foreground: #4a5268; --primary: #1d5fd1; flex-wrap: wrap; margin-top: 0; padding: .2rem .8rem .7rem; border: 3px solid var(--ink); border-top: 0; border-radius: 0 0 18px 18px; background: var(--paper); color: var(--muted-foreground); box-shadow: var(--ps-shadow); }
+html[data-poster] .ps-player .ps-legend i.bg-primary { background: var(--primary); }
