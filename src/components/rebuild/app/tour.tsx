@@ -1,44 +1,41 @@
 /**
- * The first time anyone opens a franchise: a walk along the bottom tabs, one at a time, saying what
- * each is for. It reads the tabs that are really there, so it works for every sport.
+ * The first time anyone opens a franchise: the first week, pointed at one real button at a time (guide.tsx).
+ * TabTour, a walk along the bottom tabs, is what Career still uses.
  */
 import { useEffect, useState } from "react";
 import { useApp } from "./use-app";
 import { button, Guide, type GuideStep } from "./guide";
 
-const SAY: Record<string, string> = {
-  Home: "Your desk. The next game, the next decision, and anything that needs an answer. When you're not sure what to do, start here.",
-  Hub: "Your desk. The next game, the next decision, and anything that needs an answer. When you're not sure what to do, start here.",
-  Team: "Who plays and how. Set it yourself or leave it to your coach. Tap any player to see everything about him.",
-  Office: "The money and the moves: trades, free agents and contracts. Every rule that stops you is explained where it stops you.",
-  Scouting: "Next year's players. Scout the ones you like and the guesswork shrinks before draft night.",
-  Draft: "Next year's players. Scout the ones you like and the guesswork shrinks before draft night.",
-  Farm: "Your minor leagues and the draft. Bring kids along at the right speed.",
-  League: "Standings, scores, leaders and news from everywhere else.",
-};
-
 const tab = (name: string) => button(".rx-nav-bar", name);
-const view = (name: string) => button(".rb-tabs", name);
+const view = (name: string) => button("[role=tablist]", name);
 
-/** A football franchise's first week. The other sports still walk their bottom tabs. */
-const FIRST_WEEK: GuideStep[] = [
-  { say: "You're the boss now. Win games and stay under the cap." },
+/** A franchise's first week: the same steps in every sport, with that sport's own screen names. */
+const firstWeek = (o: { rule: string; lineup: string; say: string; more: GuideStep[]; trades: string; home: string }): GuideStep[] => [
+  { say: `You're the boss now. ${o.rule}` },
   { say: "This is who plays for you. Tap Team.", at: tab("Team"), tap: true },
-  { say: "Depth chart: who starts. Tap it.", at: view("Depth chart"), tap: true },
-  { say: "Set it yourself, or tap Auto-set.", at: button(".rx-shell main", "Auto-set the whole") },
+  { say: `${o.say} Tap it.`, at: view(o.lineup), tap: true },
+  ...o.more,
   { say: "Office: this is your money left.", at: tab("Office"), tap: true },
-  { say: "Want somebody? Tap Trades and pick a team.", at: view("Trades"), tap: true },
-  { say: "Back to Hub. Play the game, or sim this week.", at: tab("Hub"), tap: true },
+  { say: `Want somebody? Tap ${o.trades} and pick a team.`, at: view(o.trades), tap: true },
+  { say: `Back to ${o.home}. Play the game, or sim it.`, at: tab(o.home), tap: true },
 ];
+const CAP = "Win games and stay under the cap.";
+/** By the first letter of the saved franchise's address: a number is football. */
+const WEEKS: Record<string, GuideStep[]> = {
+  "": firstWeek({ rule: CAP, lineup: "Depth chart", say: "Depth chart: who starts.", more: [{ say: "Set it yourself, or tap Auto-set.", at: button(".rx-shell main", "Auto-set the whole") }], trades: "Trades", home: "Hub" }),
+  n: firstWeek({ rule: CAP, lineup: "Rotation", say: "Rotation: who plays, and how long.", more: [], trades: "Trades", home: "Home" }),
+  m: firstWeek({ rule: "Win games and stay on budget.", lineup: "Lineup", say: "Lineup: who bats, and where.", more: [], trades: "Trades", home: "Home" }),
+  h: firstWeek({ rule: CAP, lineup: "Lines", say: "Lines: who skates with who.", more: [], trades: "Trade", home: "Home" }),
+};
 
 export function FranchiseTour() {
   const [app, set] = useApp();
-  // The football bar is the one with Hub, Draft and League (the others have their own tabs).
-  const [football, setFootball] = useState<boolean | null>(null);
-  useEffect(() => setFootball(/^\/rebuild\/\d+$/.test(window.location.pathname)), []);
-  if (app.toured || football === null) return null;
-  const done = () => set({ toured: true });
-  return football ? <Guide steps={FIRST_WEEK} end="Get to work" onDone={done} /> : <TabTour say={SAY} last="Get to work" onDone={done} />;
+  const [steps, setSteps] = useState<GuideStep[] | null>(null);
+  useEffect(() => {
+    const m = /\/rebuild\/([a-z]?)\d+$/.exec(window.location.pathname);
+    setSteps(WEEKS[m?.[1] ?? ""] ?? WEEKS[""]!);
+  }, []);
+  return app.toured || !steps ? null : <Guide steps={steps} end="Get to work" onDone={() => set({ toured: true })} />;
 }
 
 /** The walk itself, for any screen with the bottom tabs. `say` = what each tab is for, by its name. */
