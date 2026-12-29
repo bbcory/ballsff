@@ -23,5 +23,20 @@ export function postLoops(e: Ent, ball: boolean, left: boolean): { handle?: stri
   return null;
 }
 
-/** Which hook: with a man right on him the quick one off both feet, else the big sweep. `u`: 0…1, the same on every phone. */
+export const HOOKS: ReadonlySet<string> = new Set(["j_hookjump", "j_hooksweep"]);
+/** Which of the two hooks, in a career game: the quick one off both feet or the big sweep. `u`: 0…1, the same on every phone. */
 export const hookOf = (u: number): Move => (u < 0.5 ? "j_hookjump" : "j_hooksweep") as Move;
+
+/**
+ * Going up at a man whose ball is on the far side of him (a hook): how far he is carried (`x`, `z`, from where he stands) with the part that
+ * would take him into the man left out. To either side he goes as before. `room`: how near their middles may come, or as near as they were. Feet.
+ */
+export function ownSide(ox: number, oz: number, x: number, z: number, mx: number, mz: number, bx: number, bz: number, room: number): [number, number] {
+  const [ux, uz] = [ox - mx, oz - mz];
+  const d = Math.hypot(ux, uz);
+  // (Right on top of him there is no side; and a ball this side of the man, or level with him, has nobody in the way.)
+  if (d < 0.3 || ((bx - mx) * ux + (bz - mz) * uz) / d > -0.2) return [x, z];
+  const in_ = (x * ux + z * uz) / d;
+  const short = Math.min(d, room) - (d + in_);
+  return short > 0 ? [x + (ux / d) * short, z + (uz / d) * short] : [x, z];
+}

@@ -342,7 +342,7 @@ function pickShot(p: PPlayer, s: Scene, righty: boolean, st: string, last = "", 
   if (arcade && p.cx) return me(formOf(p));
   if (s.quick) return me(h < 0.55 && !(arcade && s.alone && last === "j_catch") ? "j_catch" : his());
   // (Career: a fadeaway or a turnaround there is a post move he has to pick.)
-  if (big(p) && !p.cx && h < 0.2) return me(h < 0.08 ? (arcade ? hookOf(roll("hook", s.n, p.id)) : "j_hook") : h < 0.14 ? "j_turn" : "j_fade");
+  if (big(p) && !p.cx && h < 0.2) return me(h < 0.08 ? "j_hook" : h < 0.14 ? "j_turn" : "j_fade");
   return me(h > 0.86 ? "j_pull" : his());
 }
 

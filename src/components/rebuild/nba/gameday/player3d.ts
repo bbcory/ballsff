@@ -34,7 +34,7 @@ import type { Skills } from "../../gameday/fit";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
 import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
-import { postLoops, stanceOf as postStance } from "./post-moves";
+import { HOOKS, ownSide, postLoops, stanceOf as postStance } from "./post-moves";
 import { ComesOut } from "./guarding";
 import type { Body } from "./habits";
 import { BIG, bigLean } from "./big";
@@ -2914,7 +2914,9 @@ export class Rig {
     }
     if (s && !this.lost) {
       if (!this.now) {
-        const f = this.finish ?? plainFinish(e.pl, s.kind, this.righty, s.st, s.foot);
+        // (The two new hooks are a career's: the park keeps the one it has.)
+        const f0 = this.finish ?? plainFinish(e.pl, s.kind, this.righty, s.st, s.foot);
+        const f = cx.park && HOOKS.has(f0.id) ? { ...f0, id: "j_hook" as Move } : f0;
         // (One of the catalogue's, or what it is like until it has come.)
         this.now = arcadeMoves() ? { ...f, id: ready<Move>(f.id, "nba") } : f;
       }
@@ -2985,6 +2987,7 @@ export class Rig {
     this.riseL = Math.abs(x) > 0.25 ? x > 0 : !this.righty;
     // (From behind he goes up on the open side of the man, and reaches across with the arm next to him.)
     this.riseOn = chase ? on : null;
+    this.riseBy = on ?? null;
     if (this.riseOn) {
       const man = this.toLocal(this.riseOn, _bp1).x;
       // (Between where the ball is now and the glass on that side of the rim, where it is going.)
@@ -2998,6 +3001,8 @@ export class Rig {
   private readonly reached = new THREE.Vector3();
   private readonly reachTo = new THREE.Vector3();
   private riseOn: THREE.Vector3 | null = null;
+  /** Where the man he goes up at is drawn (it moves with him). */
+  private riseBy: THREE.Vector3 | null = null;
   /** How much of the last bit his hand keeps back: all of it until the ball is really his, so that a miss never has a hand on it. */
   private shortBy = 1;
   private reachK = 0;
@@ -3044,7 +3049,7 @@ export class Rig {
     const t = Math.max(1, RISE.steps - e.jump);
     this.shortBy = 1;
     this.riseL = this.toLocal(this.seen, _bp1).x > 0;
-    this.riseOn = null;
+    this.riseOn = this.riseBy = null;
     this.reachK = 0;
     this.rise = { chase: false, knock: true, hit: t + left, t, res: "swat", shown: false };
   }
@@ -3203,6 +3208,9 @@ export class Rig {
       const over = clamp(away - (got ? 0.9 : lerp(1.6, 0.9, smooth((away - 2.5) / 2))), 0, 5) * smooth((r.t - r.hit + 14) / 10) * (got ? 1 : 0.85);
       if (r.t < r.hit + 4) [x, z] = [(bx / away) * over, (bz / away) * over];
       else [x, z] = [this.off.x, this.off.z];
+      // (A hook is let go on the far side of the man: he goes up on his own side of him and reaches, he doesn't fly through him.)
+      const by = this.riseBy;
+      if (by && !cx.park) [x, z] = ownSide(this.root.position.x, this.root.position.z, x, z, by.x, by.z, cx.shown.x, cx.shown.z, got ? 1.5 : 2.1);
       this.carried = Math.max(this.carried, 0.5);
       const flat = away - over;
       if (r.t > r.hit - 8) y = clamp(cx.shown.y - 0.3 - (own + this.H * 1.12), 0, 2.4) * (got ? 1 : 0.6) * (1 - smooth((flat - 2.4) / 1.4)) * (1 - smooth((r.t - r.hit - 5) / 8));
