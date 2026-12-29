@@ -87,6 +87,10 @@ const EASY: typeof STEPS = {
 };
 /** How far a leg swings either way (the sine of it), and from hip to ankle. */
 const [SWING, LEG] = [0.45, 2.63];
+/** The people already made (CityFigures.part), the longest unasked first; and the most of them that are kept, in bytes. */
+const MADE = new Map<string, { p: Float32Array; n: Float32Array; c: Float32Array; k: Float32Array; limb: Float32Array; index: Uint16Array; side: Uint8Array; bytes: number }>();
+const KEPT = 24e6;
+let madeBytes = 0;
 type Out = { p: Nums; n: Nums; c: Nums; limb: Nums; kind: Nums; side: Side[] };
 /** One set of lists for every figure that is made: emptied, never thrown away. */
 const SCRATCH: Out = { p: new Nums(), n: new Nums(), c: new Nums(), limb: new Nums(), kind: new Nums(), side: [] };
@@ -491,13 +495,44 @@ export class CityFigures {
   static async of(list: readonly Spot[], light: PeopleLight | null, keep: <T extends { dispose(): void }>(o: T) => T, night: boolean, live: boolean, rest: () => Promise<void> | void) {
     if (!live || !light || !list.length) return new CityFigures(list, light, keep, night, live);
     const parts: THREE.BufferGeometry[] = [];
-    for (const [i, s] of list.entries()) (await rest(), parts.push(CityFigures.shape([s], night, true, i)));
+    for (const [i, s] of list.entries()) (await rest(), parts.push(CityFigures.part(s, night, i)));
     await rest();
     const all = mergeGeometries(parts);
     all.userData["heads"] = parts.flatMap((g) => g.userData["heads"] as number[]);
     for (const g of parts) g.dispose();
     await rest();
     return new CityFigures(list, light, keep, night, live, all);
+  }
+  /**
+   * One who can walk, as number `i`: shape([s], night, true, i), made once and kept for the next time his street is built. The same somebody
+   * (all there is to him, his pose and the hour) has the same corners wherever he stands. The answer is only for putting together (of):
+   * its lists are the kept ones.
+   */
+  private static part(s: Spot, night: boolean, i: number): THREE.BufferGeometry {
+    if (s.thing) return CityFigures.shape([s], night, true, i);
+    const key = JSON.stringify([s.look, standsAs(s) ?? "", s.pose ?? "", s.night ?? night, waysOn]);
+    let had = MADE.get(key);
+    if (had) MADE.delete(key);
+    else {
+      const g = CityFigures.shape([s], night, true, 0);
+      const of = (n: string) => g.getAttribute(n).array as Float32Array, who = of("aWho");
+      had = { p: of("position"), n: of("normal"), c: of("color"), k: of("aKind"), limb: who.filter((_, j) => j % 2 === 1), index: g.index!.array as Uint16Array, side: Uint8Array.from(g.userData["heads"] as number[]), bytes: 0 };
+      had.bytes = [had.p, had.n, had.c, had.k, had.limb, had.index, had.side].reduce((t, a) => t + a.byteLength, 0);
+      madeBytes += had.bytes;
+    }
+    // (Last asked for, last let go.)
+    MADE.set(key, had);
+    for (const [old, v] of MADE) {
+      if (madeBytes <= KEPT) break;
+      MADE.delete(old);
+      madeBytes -= v.bytes;
+    }
+    const g = new THREE.BufferGeometry(), who = new Float32Array(had.limb.length * 2);
+    for (let j = 0; j < had.limb.length; j++) (who[j * 2] = i), (who[j * 2 + 1] = had.limb[j]!);
+    for (const [name, a, size] of [["position", had.p, 3], ["normal", had.n, 3], ["color", had.c, 3], ["aKind", had.k, 1], ["aWho", who, 2]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, size));
+    g.setIndex(new THREE.BufferAttribute(had.index, 1));
+    g.userData["heads"] = Array.from(had.side, (side) => i * 4 + side);
+    return g;
   }
   /** What they are made of, in one. `from`: the number of the first. */
   private static shape(list: readonly Spot[], night: boolean, moves: boolean, from = 0): THREE.BufferGeometry {
