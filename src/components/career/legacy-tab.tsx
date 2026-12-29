@@ -31,24 +31,31 @@ export function LegacyTab({ kit, save, colors, onGuy }: { kit: Kit; save: Career
   // The big things, newest first. A plain result isn't a moment, and one season keeps its three best nights.
   const nights: Record<number, number> = {};
   const moments = eachTitleOnce(save.facts).filter((f) => f.t && ["commit", "draft.pick", "draft.undrafted", "award", "title", "allpro", "allstar", "mvp", "record", "milestone", "transfer", "trade", "captain", "hof", "retire", "game.big"].includes(f.k)).filter((f) => f.k !== "game.big" || (f.t!.length > 14 && (nights[f.s] = (nights[f.s] ?? 0) + 1) <= 3)).reverse();
+  const score = (
+    <section className="cr-legacy">
+      <div className="cr-legacy-ring" style={{ "--p": `${pct}%` } as React.CSSProperties}>
+        <b>{leg.score}</b>
+      </div>
+      <div className="min-w-0 flex-1">
+        <h2>{pct >= 100 ? "Hall of Fame career" : pct >= 70 ? "In the conversation" : pct >= 35 ? "A real career" : pct > 0 ? "A good start" : "Nothing in the book yet"}</h2>
+        <p>{pct >= 100 ? "The rest is about how high." : `${Math.max(0, BAR - leg.score)} more for a strong case for the Hall of Fame.`}</p>
+      </div>
+    </section>
+  );
   return (
     <>
       <h1 className="mb-3 mt-1 font-display text-[2.6rem] leading-[0.9]">Legacy</h1>
       {/* Arcade: the proud page. He stands over what it all adds up to. */}
-      {arcade && (
-        <div className="ar-proud">
-          <HisFigure kit={kit} save={save} colors={colors} className="ar-fig" />
+      {arcade ? (
+        <div className="ar-honor">
+          <div className="ar-proud">
+            <HisFigure kit={kit} save={save} colors={colors} className="ar-fig" />
+          </div>
+          {score}
         </div>
+      ) : (
+        score
       )}
-      <section className="cr-legacy">
-        <div className="cr-legacy-ring" style={{ "--p": `${pct}%` } as React.CSSProperties}>
-          <b>{leg.score}</b>
-        </div>
-        <div className="min-w-0 flex-1">
-          <h2>{pct >= 100 ? "Hall of Fame career" : pct >= 70 ? "In the conversation" : pct >= 35 ? "A real career" : pct > 0 ? "A good start" : "Nothing in the book yet"}</h2>
-          <p>{pct >= 100 ? "The rest is about how high." : `${Math.max(0, BAR - leg.score)} more for a strong case for the Hall of Fame.`}</p>
-        </div>
-      </section>
       {leg.parts.length > 0 && (
         <ul className="rx-panel rx-rows mt-3">
           {leg.parts.map((x) => (

@@ -178,9 +178,8 @@ body:has(.cr[data-arcade]) .cr-agent b { color: var(--ink); }
 .ar-proud .ar-fig { position: absolute !important; inset: .5rem 0 0; }
 @media (orientation: landscape) and (max-height: 560px) {
   /* Sideways he stands to the left and what it adds up to is beside him. */
-  .ar-proud { float: left; width: 38%; height: 12rem; margin: 0 .8rem .5rem 0; }
-  .ar-proud + .cr-legacy { min-height: 12rem; }
-  .ar-proud ~ :not(.cr-legacy) { clear: both; }
+  .ar-honor { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .8rem; align-items: stretch; }
+  .ar-honor .ar-proud { height: 12rem; margin: 0; }
 }
 /* The main story shows on the first screen, above the bar, as one short card. */
 .hm-first:has(+ .hm-more [aria-label="Main story"]) { min-height: calc(100dvh - 10.6rem - var(--safe-bottom, 0px)); }
