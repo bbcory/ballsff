@@ -18,7 +18,7 @@ import { farShore } from "./corner-far";
 import { seaY } from "./corner-ground";
 import type { V3 } from "./corner-kit";
 import { courtOn, type Slab } from "./hoops-ground";
-import { chevrons, middle, word } from "./corner-road";
+import { chevrons, middle, word, hoopsCourt } from "./corner-road";
 import { cat } from "./street-bits";
 import { gymThings, hoopsThings } from "./street-things";
 import { doors, GYM_DOORS, HOOPS_DOORS } from "./street-doors";
@@ -447,22 +447,13 @@ export async function street(o: PlaceOptions): Promise<Place> {
     scene: SCENES.hoops(night),
     paint: {
       road(c) {
-        dashes(c, 24, -96);
+        dashes(c, -44, -96);
         dashes(c, -134, -230);
         crossing(c, -34);
         crossing(c, -110);
-        word(c, "HOOPS ST", 0, -20, 19, 8);
-        chalkFront(c, "hoops");
+        hoopsCourt(c);
         middle(c, 0, -60, 8.6);
         chevrons(c, -103);
-        // A ball's own path: footprints of paint from the gate to the Cage.
-        c.fillStyle = "rgba(232,128,58,0.8)";
-        for (let i = 0; i < 15; i++) {
-          const u = i / 14;
-          c.beginPath();
-          c.ellipse(1 + u * u * 12, -20 - u * 66, 0.75, 0.75, 0, 0, 7);
-          c.fill();
-        }
       },
       top(c, r, kind) {
         const court = { x0: cx0, x1: cx1, z0: cz0, z1: cz1 };
@@ -470,10 +461,6 @@ export async function street(o: PlaceOptions): Promise<Place> {
         kind(85, court);
         c.fillStyle = "#8a7a62";
         c.fillRect(27, -190, 60, 62);
-        // Chalk under the hanging rim: who got how high.
-        c.strokeStyle = "rgba(255,255,255,0.75)";
-        c.lineWidth = 0.18;
-        for (const [x, z, s] of [[-3, -10, 1.6], [2.2, -7.6, 1.2], [-1, -5.4, 1.9]] as const) c.strokeRect(x, z, s, s);
       },
     },
     spills: [
