@@ -89,11 +89,13 @@ export function CareerTab() {
         <div className="cr-front-hero" data-arcade={arcade}>
           {arcade ? <ArcadePlace place="rays" c={GOLD.c} c2={GOLD.c2} /> : <span className="cr-beam" aria-hidden />}
           <Figure player={{ ...NOBODY, sport }} colors={GOLD} className="cr-front-fig" />
-          <h1>
-            One player.
-            <br />A whole career.
-          </h1>
-          <p>Senior year of high school to the Hall of Fame. Build him, earn a draft spot, and see how far he goes.</p>
+          <div className="cr-front-words">
+            <h1>
+              One player.
+              <br />A whole career.
+            </h1>
+            <p>Senior year of high school to the Hall of Fame. Build him, earn a draft spot, and see how far he goes.</p>
+          </div>
         </div>
       )}
       {mine.length > 0 && <h1 className="sr-only">{SPORTS[sport].name} careers</h1>}
@@ -111,7 +113,7 @@ export function CareerTab() {
               <span className="cr-card-name">{c.name}</span>
               <span className="cr-card-when">
                 {c.team}, {c.when}
-                {c.line ? `, ${c.line}` : ""}
+                {c.line && !arcade ? `, ${c.line}` : ""}
               </span>
             </button>
             {c.waiting > 0 && <i className="cr-card-new">{c.waiting} new</i>}
