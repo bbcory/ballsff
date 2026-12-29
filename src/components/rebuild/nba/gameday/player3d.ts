@@ -3210,7 +3210,7 @@ export class Rig {
       else [x, z] = [this.off.x, this.off.z];
       // (A hook is let go on the far side of the man: he goes up on his own side of him and reaches, he doesn't fly through him.)
       const by = this.riseBy;
-      if (by && !cx.park) [x, z] = ownSide(this.root.position.x, this.root.position.z, x, z, by.x, by.z, cx.shown.x, cx.shown.z, got ? 1.5 : 2.1);
+      if (by) [x, z] = ownSide(this.root.position.x, this.root.position.z, x, z, by.x, by.z, cx.shown.x, cx.shown.z, got ? 1.5 : 2.1);
       this.carried = Math.max(this.carried, 0.5);
       const flat = away - over;
       if (r.t > r.hit - 8) y = clamp(cx.shown.y - 0.3 - (own + this.H * 1.12), 0, 2.4) * (got ? 1 : 0.6) * (1 - smooth((flat - 2.4) / 1.4)) * (1 - smooth((r.t - r.hit - 5) / 8));
