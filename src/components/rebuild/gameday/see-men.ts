@@ -2,8 +2,10 @@ import * as THREE from "three";
 
 /**
  * Past the line the camera comes down behind the runner, and two linemen can stand right in front of him. Anybody nearer
- * than he is goes thin inside a soft oval round him. It is done with the smooth-edge samples every dot already has (and a
- * fine screen of dots where a phone has none), so nothing has to be sorted and nothing jumps.
+ * than he is goes half solid where he covers him (a soft oval no wider than the runner), and nowhere else: his edge stays
+ * solid, so he is never gone. (It was 7% solid in an oval four yards wide, which is the man chasing him: Cory lost him.)
+ * It is done with the smooth-edge samples every dot already has (and a fine screen of dots where a phone has none), so
+ * nothing has to be sorted and nothing jumps.
  */
 const SEE_GLSL = `
 uniform vec4 uSee; uniform vec3 uSeeK; uniform float uSolid; float seeA = 1.0;
@@ -12,11 +14,19 @@ void main() {
   if ( uSeeK.y > 0.01 && uSolid < 0.99 ) {
     float front = uSeeK.x - vViewPosition.z;
     if ( front > 0.0 ) {
-      seeA = 1.0 - uSeeK.y * ( 1.0 - uSolid ) * ( 1.0 - smoothstep( 0.55, 1.0, length( ( gl_FragCoord.xy - uSee.xy ) / uSee.zw ) ) ) * smoothstep( 0.0, 0.8, front );
+      seeA = 1.0 - uSeeK.y * ( 1.0 - uSolid ) * ( 1.0 - smoothstep( 0.7, 1.0, length( ( gl_FragCoord.xy - uSee.xy ) / uSee.zw ) ) ) * smoothstep( 0.0, 0.8, front );
+      #ifndef FLAT_SHADED
+      // (His outline: where his body turns away from the eye.)
+      seeA = mix( seeA, 1.0, smoothstep( 0.5, 0.75, 1.0 - abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) ) ) );
+      #endif
       float dot4 = seeDot( gl_FragCoord.xy ) - 0.5;
       if ( uSeeK.z > 0.5 ) { if ( seeA < 0.999 ) seeA += dot4 * 0.25; if ( seeA < 0.03 ) discard; } else if ( seeA + dot4 < 0.5 ) discard;
     }
   }`;
+
+/** How much of a man in front is taken away where he covers the runner, and the oval's half sizes in yards. */
+const HALF_SOLID = 0.5;
+const OVAL = { wide: 1.15, high: 0.35 };
 
 /** For a stadium to hold one of: tell it who is on the field, how big the picture is, and once a frame whom to keep in view. */
 export class SeeMen {
@@ -81,7 +91,7 @@ export class SeeMen {
     also: readonly THREE.Object3D[] = [],
   ) {
     const k = this.see.uSeeK.value;
-    k.y += ((chest ? 0.93 : 0) - k.y) * (1 - Math.exp(-dt * (chest ? 6 : 5)));
+    k.y += ((chest ? HALF_SOLID : 0) - k.y) * (1 - Math.exp(-dt * (chest ? 6 : 5)));
     if (!chest) return;
     // (Never himself, however he is lying.)
     [this.watched, this.also] = [who, also];
@@ -102,8 +112,8 @@ export class SeeMen {
     this.see.uSee.value.set(
       (v.x * 0.5 + 0.5) * this.wide.x,
       (v.y * 0.5 + 0.5) * this.wide.y,
-      yard * 2.1,
-      yard * (1.1 + tall * 0.45),
+      yard * OVAL.wide,
+      yard * (OVAL.high + tall * 0.45),
     );
     // (The man he is wrestling with is as near as he is, and stays solid.)
     k.x = z - 0.55;
