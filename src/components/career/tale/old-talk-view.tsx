@@ -8,9 +8,11 @@ import { asTalk } from "./old-talk";
 import type { Colors } from "./people";
 import { TaleView } from "./tale-view";
 
-export function OldTalk({ scene, save, colors, more, onDone }: { scene: Played; save: CareerSave; colors: Colors; more: number; onDone: (pick?: string) => void }) {
+export function OldTalk({ scene, save, colors, more, onDone, onSkip }: { scene: Played; save: CareerSave; colors: Colors; more: number; onDone: (pick?: string) => void; onSkip: (pick?: string) => void }) {
   // (The phone buzzes, a door, the hum of a gym: rooms.ts.)
   useEffect(() => (unlockGameSound(), sceneSound(scene.kind, scene.place)), [scene.id, scene.kind, scene.place]);
-  const talk = useMemo(() => asTalk(scene, save.player.sport), [scene, save.player.sport]);
-  return <TaleView scene={talk} save={save} colors={colors} more={more} onDone={onDone} onLater={() => onDone()} once />;
+  // (Who is who doesn't change while it is read.)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const talk = useMemo(() => asTalk(scene, save), [scene]);
+  return <TaleView scene={talk} save={save} colors={colors} more={more} onDone={onDone} onLater={() => onSkip()} onSkip={onSkip} />;
 }

@@ -42,13 +42,13 @@ const FLAT: [RegExp, ExtraKind][] = [
   [/scout|agent|doctor|teacher|owner|driver|janitor|principal|\bgm\b/i, "man"],
 ];
 /** By old-talk.ts: a teammate, an older one, a rookie. All of them on his team. */
-const PLAYER = /^(teammate|mentor|rookie):/;
+const PLAYER = /^(teammate|mentor|rookie|friend|rival):/, MATE = /^(teammate|mentor|rookie):/;
 export function someone(save: CareerSave, id: string, name: string, team?: string): Someone {
   const seed = mixSeed(save.seed, `tale-face-${id}`), r = makeRng(seed);
   const skin = SKINS[r.int(SKINS.length)]!;
   const flat = id === "parent" ? (/dad/i.test(name) ? "dad" : "mom") : id === "kid" && save.player.age < 22 ? "kid" : FLAT.find(([re]) => re.test(id) || re.test(name))?.[1];
   const who = whoIs(save, id, name, undefined, team) ?? undefined;
-  return { id, name, seed, skin, mate: who?.mate ?? (PLAYER.test(id) || save.tale?.people[id]?.where === "team"), ...(flat ? { flat } : {}), ...(who ? { who } : {}) };
+  return { id, name, seed, skin, mate: who?.mate ?? (MATE.test(id) || (id.startsWith("friend:") && (save.world as { stage?: string } | undefined)?.stage === "hs") || save.tale?.people[id]?.where === "team"), ...(flat ? { flat } : {}), ...(who ? { who } : {}) };
 }
 
 /** A player nobody made by hand: a head, a cut and a beard that go together, always the same for the same person. */

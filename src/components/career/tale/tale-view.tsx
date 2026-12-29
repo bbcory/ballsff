@@ -31,8 +31,8 @@ export interface TaleProps {
   onDone: (pick?: string) => void;
   /** Not now: what it asks stays waiting for him. */
   onLater: () => void;
-  /** It doesn't come back: passed over, whoever asked just doesn't hear back (the scenes from before the new story). */
-  once?: boolean;
+  /** Past it with one tap, wherever he is in it: this one closes, whatever else waits goes on waiting (`pick`: he had answered already). */
+  onSkip?: (pick?: string) => void;
 }
 const said = (b: TaleShow["beats"][number]) => b as Said;
 
@@ -40,7 +40,7 @@ export function TaleView(p: TaleProps) {
   const { scene } = p;
   if (scene.tale.kind === "phone" || scene.tale.kind === "headline") {
     const short = scene.tale.brief && scene.beats.length > 2 ? { ...scene, beats: scene.beats.slice(-2) } : scene;
-    return <StoryView scene={short} save={p.save} me={p.save.player} colors={p.colors} more={p.more} onDone={p.onDone} onSkipAll={p.onLater} />;
+    return <StoryView scene={short} save={p.save} me={p.save.player} colors={p.colors} more={p.more} onDone={p.onDone} onSkipAll={() => (p.onSkip ? p.onSkip() : p.onLater())} />;
   }
   return createPortal(
     <div className="rebuild gmd cr-story" role="dialog" aria-modal="true" aria-label={scene.title ?? (scene.name || "Story")} data-no-pull data-no-swipe-back>
@@ -190,9 +190,10 @@ function Talk(p: TaleProps) {
     setAt(0);
   };
   const skip = () => {
+    if (p.onSkip) return p.onSkip(pick ?? undefined);
     if (pick) return onDone(pick);
     if (!asks) return onDone();
-    if (asking) return p.once ? onDone() : onLater();
+    if (asking) return onLater();
     setAt(scene.beats.length - 1);
   };
   return (
@@ -200,7 +201,7 @@ function Talk(p: TaleProps) {
       <div className="ct-top">
         <span>{scene.title ?? scene.when}</span>
         <button type="button" className="ct-skip" onClick={(e) => (e.stopPropagation(), skip())}>
-          {asking && !p.once ? "Later" : "Skip"}
+          {asking && !p.onSkip ? "Later" : "Skip"}
         </button>
       </div>
       <div className="ct-set" data-side={side}>
@@ -270,8 +271,8 @@ function FaceOff(p: TaleProps) {
     <div className="ct" data-bubbles={arcade} data-kind="faceoff" ref={live} onClick={() => over && onDone(pick ?? undefined)}>
       <div className="ct-top">
         <span>{scene.title ?? scene.when}</span>
-        <button type="button" className="ct-skip" onClick={(e) => (e.stopPropagation(), over ? onDone(pick ?? undefined) : onLater())}>
-          {over ? "Skip" : "Later"}
+        <button type="button" className="ct-skip" onClick={(e) => (e.stopPropagation(), p.onSkip ? p.onSkip(pick ?? undefined) : over ? onDone(pick ?? undefined) : onLater())}>
+          {over || p.onSkip ? "Skip" : "Later"}
         </button>
       </div>
       {side(false, w ? <Body w={w} pic={posedPic(pics, w.id, showOf(theirs, true))} c={colors.c} mood={theirs?.mood} /> : null, theirs?.who === "narrator" ? "" : (w?.name ?? ""), theirs?.t, them)}
