@@ -19,7 +19,7 @@ import { buildDeal, capScale, marketApy, minSalary, yearsLeft } from "@/lib/rebu
 import { autoDepth } from "@/lib/rebuild/depth";
 import { needAt } from "@/lib/rebuild/trade";
 import { DEPTH_SIZE, POS_ATTRS, STARTERS, ovrFrom } from "@/lib/rebuild/positions";
-import { SEASON_OVER, newSave, rosterOf, simWeek, type RebuildSave } from "@/lib/rebuild/season";
+import { SEASON_OVER, newSave, playoffSeeds, rosterOf, simWeek, type RebuildSave } from "@/lib/rebuild/season";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
 import { AWARD_LABEL, defScore, offScore } from "@/lib/rebuild/awards";
@@ -133,11 +133,11 @@ export function proTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   const me = leagueMe(save, p);
   if (!me) return [{ id: "p:week", kind: "advance", title: "Waiting", note: "You're not in the league right now." }];
   const wk = save.week;
-  if (me.t < 0) return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: free agent`, note: "Stay ready. A team can call any week." }, skipTodo(wk <= 18)];
-  if (me.st === "ps") return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: practice squad`, note: "You practice with the team and wait for a call-up." }, skipTodo(wk <= 18)];
-  if (me.inj && me.inj.w > 0) return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: out hurt`, note: `${me.inj.t}. ${me.inj.w >= 99 ? "Out for the season." : `${me.inj.w} more week${me.inj.w === 1 ? "" : "s"}.`}` }];
+  if (me.t < 0) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: free agent`, note: "Stay ready. A team can call any week." }, skipTodo(wk <= 18)];
+  if (me.st === "ps") return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: practice squad`, note: "You practice with the team and wait for a call-up." }, skipTodo(wk <= 18)];
+  if (me.inj && me.inj.w > 0) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: out hurt`, note: `${me.inj.t}. ${me.inj.w >= 99 ? "Out for the season." : `${me.inj.w} more week${me.inj.w === 1 ? "" : "s"}.`}` }];
   const g = proGameOf(save, me.t);
-  if (!g) return [{ id: "p:week", kind: "advance", title: `Week ${wkLabel(wk)}: no game`, note: wk >= 19 ? "Your season is over. The playoffs go on." : "A week off." }];
+  if (!g) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: no game`, note: wk < 19 ? "A week off." : restsNow(save, me.t) ? "Your team is the top seed and has this week off. You play in the next round." : "Your season is over. The playoffs go on." }];
   const out: Todo[] = [];
   const key = `${save.season}:${wk}`;
   if (DRILLS_ON && !(pro.drilled ?? []).includes(key)) {
@@ -150,12 +150,15 @@ export function proTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   const opp = save.teams[home ? g.a : g.h];
   const place = proPlace(save, p);
   const starts = place > 0 && place <= (STARTERS[p.pos as Pos] ?? 1);
-  out.push({ id: proGameId(save), kind: "game", title: `${wk >= 19 ? playoffName(wk) : `Week ${wk}`}: ${home ? "vs" : "at"} ${opp?.n ?? ""}`, note: starts ? "You're starting." : place ? `You're ${place}${["th", "st", "nd", "rd"][place] ?? "th"} on the depth chart.` : "You're not on the depth chart this week." });
+  out.push({ id: proGameId(save), kind: "game", title: `${wkName(wk)}: ${home ? "vs" : "at"} ${opp?.n ?? ""}`, note: starts ? "You're starting." : place ? `You're ${place}${["th", "st", "nd", "rd"][place] ?? "th"} on the depth chart.` : "You're not on the depth chart this week." });
   out.push(skipTodo(wk <= 18));
   return out;
 }
 
-const wkLabel = (wk: number) => (wk >= 19 ? playoffName(wk) : String(wk));
+/** "Week 7", or what the playoff round is called. */
+const wkName = (wk: number) => (wk >= 19 ? playoffName(wk) : `Week ${wk}`);
+/** The first round is on and his team, the best of its conference, waits for the second. */
+const restsNow = (save: RebuildSave, t: number) => save.week === 19 && Object.values(playoffSeeds(save)).some((s) => s[0] === t);
 const playoffName = (wk: number) => ["Wild Card round", "Divisional round", "Conference championship", "Championship game"][wk - 19] ?? "Playoffs";
 
 // ---------------------------------------------------------------- a game
@@ -267,7 +270,7 @@ export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fa
   for (const m of r.moments.slice(0, 2)) if (m.k !== "game.win" && m.k !== "game.loss") facts.push({ k: m.k, v: opp?.ab ?? "", t: m.text });
   if (played.po === 4 && r.won) {
     facts.push({ k: "title", v: "pro", t: "Won the championship" });
-    if (w.own) pro.seen.push(titleKey(save.season));
+    pro.seen.push(titleKey(save.season));
   }
   trimLeague(save);
 }
@@ -581,8 +584,8 @@ export function finishOffseason(w: NflWorld, p: CareerPlayer, facts: Fact[], not
   const pro = w.pro as ProState;
   const save = pro.league;
   const before = snapshot(save, p);
-  // (Without this the league gives him a new deal like anybody else, a year before he would be asked.)
-  if (w.own) save.own = meId(p);
+  // (Without this the league gives him a new deal like anybody else, a year before he would be asked. Also in a career begun before Dec 28, 2026.)
+  save.own = meId(p);
   advanceToStage(save, p, "__none__");
   // advanceToStage stops when the offseason is over (the new season has started).
   if (save.off) {
@@ -612,7 +615,7 @@ export interface HofInput {
 
 /**
  * What the world kept for the vote, as the shared legacy score reads it. The log has no seasons, so a pro title takes one he was a champion in from
- * his book: one filed twice (careers without `own`) lands on the same season and counts once.
+ * his book: one filed twice (seasons before Dec 29, 2026) lands on the same season and counts once.
  */
 export function votedOn(log: readonly { k: string; v?: number | string }[], hist: readonly SeasonLine[]): FiledFact[] {
   const won = hist.filter((h) => h.stage === "pro" && h.finish === "Champions").map((h) => h.season);

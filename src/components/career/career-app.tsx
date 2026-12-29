@@ -42,6 +42,7 @@ import "@/components/rebuild/app/poster.css";
 import "./menus.css";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
+import { waitingName } from "@/lib/career/waiting-name";
 import { keepSeen, rideNow, rideSeen } from "@/lib/career/tale/ride-now";
 import { LegacyCard } from "./legacy-card";
 import { LegacyTab } from "./legacy-tab";
@@ -94,16 +95,6 @@ const cityNext = (t: Todo | undefined, sport: CareerSport): CityAsk["next"] => {
   if (t.kind === "game") return { at: floor, title: t.title, go: "Play the game" };
   if (t.kind === "drill" || t.kind === "combine") return { at: floor, title: t.title, go: "Start practice" };
   return { at: "home", title: t.title, go: t.kind === "advance" || t.kind === "draft" ? "Go on" : "Decide" };
-};
-
-/** A word for who is waiting, short enough for a small button. */
-const waitingFrom = (q: Played) => {
-  if (q.kind === "feed" || q.kind === "headline") return "News";
-  if (q.kind === "group") return "Team";
-  if (q.from === "hsCoach" || q.from === "coach") return "Coach";
-  // (Never a lone article: "The barber" is "Barber".)
-  const [a = "Message", b] = (q.name || "Message").split(" ");
-  return b && /^(the|an?)$/i.test(a) ? b.charAt(0).toUpperCase() + b.slice(1) : a;
 };
 
 export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSport; slot: number; view: CareerView; go: (v: CareerView) => void; onExit: () => void }) {
@@ -431,7 +422,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             save={save}
             colors={colors}
             todos={now.todos}
-            scene={scene ? { who: waitingFrom(scene), face: scene.kind === "feed" ? "?" : scene.name || "?", n: 0 } : null}
+            scene={scene ? { who: waitingName(scene), face: scene.kind === "feed" ? "?" : scene.name || "?", n: 0 } : null}
             goOn={over && !!scene && !reading}
             badges={freeBadges}
             points={p.points}
