@@ -59,7 +59,7 @@ const mark = (ch: string) => {
   const seen = read();
   if (seen !== null && !seen.includes(ch)) write(seen + ch);
 };
-const letter = (i: number) => "abcdef"[i]!;
+const alpha = (i: number) => "abcdef"[i]!;
 
 /** Whether he could tap it: on screen, with nothing over it. */
 function clear(el: Element): boolean {
@@ -91,7 +91,7 @@ export function CareerIntro() {
   }, []);
   // Up for the second time, it is over whatever happens next.
   useEffect(() => {
-    if (at !== null) mark(read()?.includes(letter(at)) ? String(at) : letter(at));
+    if (at !== null) mark(read()?.includes(alpha(at)) ? String(at) : alpha(at));
   }, [at]);
   const step = at === null ? undefined : STEPS[at];
   const one = useStable(step);
