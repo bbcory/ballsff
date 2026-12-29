@@ -9,7 +9,7 @@ import { makeRng, mixSeed } from "../../games/rng";
 import { levels, maxSalary, minSalary, qualifyingOffer, RAISE_BIRD, RAISE_OTHER, salaryRun, SUPERMAX_SHARE } from "./cba";
 import { teamStrength } from "./league";
 import { payroll, release, signOptions, signPlayer, type Result, type SignWay } from "./office";
-import { handsOff, isUser, byId, freeAgents, lastYear, pushInbox, pushNews, rosterOf, salaryIn, type NbaSave } from "./save";
+import { handsOff, isUser, byId, freeAgents, lastYear, pushInbox, pushNews, rosterOf, salaryIn, type Inbox, type NbaSave } from "./save";
 import { askOf, marketShare, playerValue } from "./value";
 import { clamp, money, type NContract, type NPlayer } from "./types";
 
@@ -393,6 +393,8 @@ export function faDay(save: NbaSave): FaDayReport {
   const hear = pool.slice(0, Math.max(12, Math.ceil(pool.length * (day <= 2 ? 0.2 : 0.4))));
   const standing = gms.flatMap((t) => (deskOff(save, t).offers ?? []).map((u) => ({ t, u })));
   for (const p of hear) {
+    // (He has signed somebody's offer sheet: nobody bids again until his own team has answered it.)
+    if (p.rfa !== undefined && deskOff(save, p.rfa).sheets?.some((s) => s.id === p.id)) continue;
     const bids: Bid[] = [];
     save.teams.forEach((_, t) => {
       if (handsOff(save, t, "fa")) return;
@@ -475,6 +477,11 @@ export function setOffer(save: NbaSave, id: string, o: Offer | null) {
   if (o && p) off.offers.push({ id, y: contractOf(save, p, o).y, exc: o.way, ...(o.opt ? { opt: o.opt } : {}) });
 }
 
+/** "Somebody signed your restricted free agent": a line under Needs you. */
+const isSheetNote = (i: Inbox) => i.k === "contract" && / signed an offer sheet with /.test(i.t);
+/** Such a line whose offer nobody waits for any more (older saves kept one for every day of the summer). */
+export const deadSheet = (save: NbaSave, i: Inbox) => isSheetNote(i) && !save.off?.sheets?.some((s) => s.id === i.ref);
+
 /** Match or decline an offer sheet for your restricted free agent. */
 export function answerSheet(save: NbaSave, id: string, match: boolean): Result {
   const off = save.off;
@@ -482,6 +489,7 @@ export function answerSheet(save: NbaSave, id: string, match: boolean): Result {
   const p = byId(save, id);
   if (!off || !sheet || !p) return { ok: false, why: "That offer sheet is gone." };
   off.sheets = off.sheets!.filter((s) => s.id !== id);
+  save.inbox = save.inbox.filter((i) => !(isSheetNote(i) && i.ref === id));
   const o: Offer = { first: sheet.y[0]!, years: sheet.y.length, way: match ? "bird" : "room" };
   const t = match ? save.team : sheet.from;
   const deal: NContract = { s: save.season, y: [...sheet.y], at: save.day };
@@ -497,9 +505,9 @@ export function answerSheet(save: NbaSave, id: string, match: boolean): Result {
   return { ok: true };
 }
 
-/** Friends leagues only: unanswered offer sheets are matched when the player is worth it and the money fits, as a computer team would. */
-export function settleSheets(save: NbaSave) {
-  if (!save.league) return;
+/** Friends leagues, and a summer on autopilot (`all`): unanswered offer sheets are matched when the player is worth it and the money fits, as a computer team would. */
+export function settleSheets(save: NbaSave, all = false) {
+  if (!save.league && !all) return;
   const settle = (s: NbaSave) => {
     for (const x of [...(s.off?.sheets ?? [])]) {
       const p = byId(s, x.id);

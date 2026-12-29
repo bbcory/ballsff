@@ -19,6 +19,7 @@ import { StoryCard } from "./nba-story";
 import type { NbaUpdate, NbaWork } from "./use-nba-save";
 import { dateText, seasonText } from "@/lib/rebuild/nba/cba";
 import { chanceWord, gameBrief, keyNight, lastGame, nextDate, ordinal, perGame, raceLine, resultLine, seedLine, seedMeaning, teamLeaders, teamRanks, todayText, upcoming, winChance } from "@/lib/rebuild/nba/brief";
+import { deadSheet } from "@/lib/rebuild/nba/market";
 import { confOrder, seriesDouble, seriesScoring, standings } from "@/lib/rebuild/nba/league";
 import { byId, rosterOf, type Inbox, type NbaSave } from "@/lib/rebuild/nba/save";
 import { nextUserGame, ROUND_NAME, seriesOf, seriesText, simDay, simToDecision, simToNextGame, stillAlive, userGameToday } from "@/lib/rebuild/nba/season";
@@ -55,7 +56,7 @@ export function NbaHome(props: HomeProps) {
   const today = userGameToday(save);
   const coming = nextUserGame(save);
   const last = lastGame(save, save.team);
-  const inbox = save.inbox.filter((i) => !i.done && i.ref !== "story" && !(save.phase === "off" && i.k === "injury")).slice(0, 5);
+  const inbox = save.inbox.filter((i) => !i.done && !deadSheet(save, i) && i.ref !== "story" && !(save.phase === "off" && i.k === "injury")).slice(0, 5);
 
   const simOn = () =>
     work("Simming…", (s) => {
