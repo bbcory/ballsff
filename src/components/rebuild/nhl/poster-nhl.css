@@ -1,0 +1,83 @@
+/* Hockey franchise in the Poster look (app/poster.css). Only matches while <html> carries data-poster: switch off, nothing changes. */
+html[data-poster] .nh { --ink: #1b2233; --paper: #fff5df; --gold: #ffc738; --ps-shadow: 0 4px 0 rgb(0 0 0 / .45); }
+
+/* Paper: inside it the app's own color names mean ink on cream. */
+html[data-poster] .nh :is(.nh-sec, .nh-box, .nh-slot, .nh-empty, .nh-unit, .nh-stats, .nh-note) {
+  --foreground: #1b2233; --muted-foreground: #4a5268; --background: #fff5df; --surface: #fff5df; --surface-2: #fff; --surface-3: rgb(27 34 51 / .14); --card: #fff5df;
+  --border: rgb(27 34 51 / .24); --muted: rgb(27 34 51 / .12); --secondary: rgb(27 34 51 / .1); --primary: #1d5fd1; --primary-foreground: #fff;
+  --success: #12663a; --destructive: #b3122b; --warning: #855500; --tm-ink: color-mix(in oklab, var(--tm, #1b2233) 70%, #1b2233); --tm2: #1b2233;
+  --nh-line: rgb(27 34 51 / .18); --nh-red: #b3122b;
+  color: #1b2233;
+}
+html[data-poster] .nh :is(.nh-sec, .nh-box, .nh-empty, .nh-unit, .nh-stats, .nh-note) { border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--ps-shadow); }
+html[data-poster] .nh .nh-sec { padding: .65rem .75rem .8rem; margin-top: 1.1rem; }
+html[data-poster] .nh .nh-sec:first-child { margin-top: 0; }
+html[data-poster] .nh :is(.nh-sec, .nh-sheet) .nh-box { border-width: 2.5px; border-radius: 14px; background: #fff; box-shadow: none; }
+html[data-poster] .nh .nh-empty { border-style: solid; }
+
+html[data-poster] .nh .nh-unit { padding: .5rem .55rem .65rem; }
+html[data-poster] .nh .nh-stats { padding: .6rem .8rem; }
+html[data-poster] .nh .nh-note { border-width: 2.5px; border-left: 8px solid var(--nh-red); border-radius: 14px; padding: .55rem .7rem; }
+html[data-poster] .nh .nh-sec .nh-stats { border-width: 0; padding: 0; box-shadow: none; }
+html[data-poster] .nh .nh-sec .nh-note { border-width: 0 0 0 3px; border-radius: 0; box-shadow: none; }
+html[data-poster] .nh .nh-unit .nh-slot { background: #fff; box-shadow: none; }
+html[data-poster] .nh .nh-unit .nh-slot[data-bad="1"] { background: #f9d3d6; }
+
+/* Words that sit straight on the night. */
+html[data-poster] .nh { --muted-foreground: #d3d9ec; }
+
+/* Section titles are stickers. */
+html[data-poster] .nh .nh-sec-h { background: none; margin-bottom: .6rem; }
+html[data-poster] .nh .nh-dot { display: none; }
+html[data-poster] .nh .nh-sec-h h2 { flex: 0 1 auto; margin-right: auto; rotate: -1.5deg; padding: .15rem .7rem 0; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--gold); color: var(--ink); font: 400 1.2rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+html[data-poster] .nh .nh-sec-h > button { min-height: 2.75rem; padding: 0 .7rem; border: 2px solid var(--ink); border-radius: 99px; background: #fff; color: var(--ink); }
+
+/* Tabs: all of them on the screen (they wrap to a second row instead of running off the edge). */
+html[data-poster] .nh .nh-tabs { flex-wrap: wrap; overflow: visible; gap: .25rem; margin: 0 0 1rem; padding: .3rem; border: 3px solid var(--ink); border-radius: 16px; background: var(--paper); }
+html[data-poster] .nh .nh-tab { flex: 1 0 28%; height: 2.75rem; padding: 0 .4rem; border-radius: 10px; color: #4a5268; font-size: 1.15rem; }
+html[data-poster] .nh .nh-tabs:not(:has(> :nth-child(5))) .nh-tab { flex-basis: 0; flex-shrink: 1; flex-grow: 1; }
+html[data-poster] .nh .nh-tab .text-primary { color: #1d5fd1; }
+html[data-poster] .nh .nh-tab[aria-selected="true"] { background: var(--gold); color: var(--ink); box-shadow: inset 0 0 0 2.5px var(--ink); }
+html[data-poster] .nh .nh-tab[aria-selected="true"]::after { display: none; }
+
+/* Buttons: one gold, the rest white, all inked. */
+html[data-poster] .rebuild.nh .nh-cta.nh-cta, html[data-poster] .rebuild .nh .nh-cta.nh-cta { border: 3px solid var(--ink); border-radius: 16px; background: var(--gold); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .35); text-shadow: none; font-family: var(--font-display); font-weight: 400; font-size: 1.6rem; letter-spacing: .05em; text-transform: uppercase; }
+html[data-poster] .nh .nh-cta:disabled { background: #d9cfb8; color: #4a5268; opacity: 1; }
+html[data-poster] .nh .nh-cta > span > span + span { text-transform: none; font-size: .75rem; opacity: 1; }
+html[data-poster] .nh :is(.nh-ghost, .nh-rowbtn, .nh-step, .nh-chips button, .nh-pick button) { --muted-foreground: #4a5268; border: 2.5px solid var(--ink); border-radius: 13px; background: #fff; color: var(--ink); box-shadow: 0 3px 0 rgb(0 0 0 / .3); }
+html[data-poster] .nh :is(.nh-ghost[data-solid], .nh-rowbtn:not([data-quiet]), .nh-chips button[aria-pressed="true"], .nh-pick button[aria-pressed="true"]) { background: var(--gold); }
+html[data-poster] .nh :is(.nh-ghost, .nh-rowbtn, .nh-step):disabled { background: #d9cfb8; }
+html[data-poster] .nh .nh-sec .nh-chips { margin-inline: 0; padding-inline: 0; }
+
+/* The team header on the burst, and the last ten games. */
+html[data-poster] .nh .rx-hq .text-muted-foreground { color: #fff; font-weight: 600; }
+html[data-poster] .nh .rx-hq .nh-res { height: 1.6rem; border: 2px solid var(--ink); border-radius: 7px; background: var(--paper); color: var(--ink); }
+html[data-poster] .nh .rx-hq .nh-res[data-r="W"] { background: #bfe8c8; }
+html[data-poster] .nh .rx-hq .nh-res[data-r="L"] { background: #f4c0c4; }
+html[data-poster] .nh .rx-hq .nh-res[data-r="O"] { background: var(--gold); }
+html[data-poster] .nh .rx-hq .nh-num { text-shadow: 0 4px 0 rgb(0 0 0 / .45); }
+
+/* Lines: each man on his own card. */
+html[data-poster] .nh .nh-slot { border: 2.5px solid var(--ink); border-radius: 14px; background: var(--paper); box-shadow: var(--ps-shadow); }
+html[data-poster] .nh .nh-slot[data-on="1"] { box-shadow: 0 0 0 3px var(--gold); }
+html[data-poster] .nh .nh-slot[data-bad="1"] { background: #f9d3d6; border-color: #b3122b; }
+
+/* Who to call: the team's name under its badge. */
+html[data-poster] .nh .nh-call { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html[data-poster] .nh .nh-call button { border: 2.5px solid var(--ink); border-radius: 13px; background: #fff; box-shadow: 0 3px 0 rgb(0 0 0 / .25); padding-block: .4rem; }
+html[data-poster] .nh .nh-call span { font-size: .75rem; }
+
+/* The rink is white ice with red and blue lines. */
+html[data-poster] .nh .nh-rink .ice { fill: #fff; stroke: #1b2233; }
+html[data-poster] .nh .nh-rink .blue { stroke: #1d5fd1; }
+html[data-poster] .nh .nh-rink .red { stroke: #c8102e; }
+html[data-poster] .nh .nh-rink .crease { fill: #bcd6f7; stroke: #c8102e; }
+html[data-poster] .nh .nh-rink .thin { opacity: .65; }
+
+/* Full-screen sheets (a player, a team, a game). */
+html[data-poster] .nh.nh-sheet { --ps-room: color-mix(in oklab, var(--tm, #2b4a8f) 78%, #101528); background: linear-gradient(transparent 4rem, #0c1120 18rem), repeating-conic-gradient(at 50% 4rem, color-mix(in oklab, var(--ps-room) 90%, white) 0 7deg, color-mix(in oklab, var(--ps-room) 70%, black) 7deg 14deg); }
+html[data-poster] .nh.nh-sheet > div:first-child { border-bottom: 0; color: #fff; }
+html[data-poster] .nh.nh-sheet > div:first-child button { border: 3px solid var(--ink); border-radius: 99px; background: var(--paper); color: var(--ink); }
+
+/* Long lists that have no section of their own get paper too. */
+html[data-poster] .nh .nh-list:not(.nh-sec .nh-list, .nh-box .nh-list) { --foreground: #1b2233; --muted-foreground: #4a5268; --background: #fff5df; --surface: #fff5df; --surface-2: #fff; --border: rgb(27 34 51 / .24); --primary: #1d5fd1; --success: #12663a; --destructive: #b3122b; --warning: #855500; --tm-ink: color-mix(in oklab, var(--tm, #1b2233) 70%, #1b2233); color: #1b2233; padding: .2rem .7rem; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--ps-shadow); }
