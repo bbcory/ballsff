@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: next, n: 1, sha: 31efb4de6782c672566642011dba3c25c04474fd }
-          - { kind: cross, version: live, n: 1, sha: d88942793d7635f761c7ab35598eb9fed43dc206 }
+          - { kind: cross, version: published, n: 1, sha: 754c78366ac301e96bb8a982d17d365766d637ea }
     steps:
       - uses: actions/checkout@v4
         with:
