@@ -11,6 +11,7 @@ import type { MlbSave } from "@/lib/rebuild/mlb/season";
 import { ageOf, contractText, lastName, optionText, seasonText } from "@/lib/rebuild/mlb/view";
 import { isPitcherPos, LEVEL_SHORT, type MPlayer, type MPos } from "@/lib/rebuild/mlb/types";
 import type { Update } from "./use-mlb-save";
+import { Hard } from "../hard";
 import { Chips, Empty, Flag, Ghost, Plate, PlayerRow, RowBtn, Rule, Section, Sheet, StatRow, Tabs } from "./mlb-ui";
 
 export type TeamView = "lineup" | "pitching" | "roster" | "staff";
@@ -180,7 +181,7 @@ function Roster({ save, openPlayer }: { save: MlbSave; openPlayer: (id: string) 
       save={save}
       p={p}
       onClick={() => openPlayer(p.id)}
-      tag={p.td ? <Flag tone="bad">Wants out</Flag> : p.inj ? <Flag tone="bad">{p.inj.il ? `${p.inj.il}-day` : "Day to day"}</Flag> : p.lv === 0 && p.opt <= 0 && p.sv < RULES.serviceYear * 5 ? <Flag>No options</Flag> : undefined}
+      tag={p.td ? <Flag tone="bad">Wants out</Flag> : p.inj ? <Flag tone="bad">{p.inj.il ? `${p.inj.il}-day` : "Day to day"}</Flag> : p.lv === 0 && p.opt <= 0 && p.sv < RULES.serviceYear * 5 ? <><Flag>No options</Flag><Hard w="mlb.options" now="Sending him down now means other clubs may take him." /></> : undefined}
       sub={`Age ${ageOf(save, p)} · ${contractText(save, p)}`}
       note={p.inj ? `${p.inj.n}, ${p.inj.d > 0 ? `${p.inj.d} days` : "healthy now"}` : p.lv > 0 ? `${LEVEL_SHORT[p.lv]} · ${optionText(p, save.season)}` : undefined}
       right={<Plate v={p.ovr} />}
@@ -190,7 +191,7 @@ function Roster({ save, openPlayer }: { save: MlbSave; openPlayer: (id: string) 
   const lim = save.phase === "season" || save.phase === "post" ? activeLimit(save) : RULES.active;
   return (
     <>
-      <StatRow cells={[{ label: "Active roster", v: `${act.length}/${lim}`, tone: act.length > lim ? "bad" : undefined }, { label: "Pitchers", v: `${arms}/${pitcherLimit(save)}`, tone: arms > pitcherLimit(save) ? "bad" : undefined }, { label: "40-man", v: `${fortyCount(save, save.team)}/40`, tone: fortyCount(save, save.team) > 40 ? "bad" : undefined }]} />
+      <StatRow cells={[{ label: "Active roster", v: `${act.length}/${lim}`, tone: act.length > lim ? "bad" : undefined }, { label: "Pitchers", v: `${arms}/${pitcherLimit(save)}`, tone: arms > pitcherLimit(save) ? "bad" : undefined }, { label: <>40-man<Hard w="mlb.forty" /></>, v: `${fortyCount(save, save.team)}/40`, tone: fortyCount(save, save.team) > 40 ? "bad" : undefined }]} />
       <Rule>Tap a player to call him up, send him down, put him on the injured list, trade him or let him go.</Rule>
       <div className="mt-3"><Chips value={sort} onChange={setSort} options={[{ v: "pos", label: "By position" }, { v: "ovr", label: "Best first" }, { v: "age", label: "Youngest" }]} /></div>
       <Section title="Active roster"><div className="mb-list">{[...act].sort(by).map(row)}</div></Section>
