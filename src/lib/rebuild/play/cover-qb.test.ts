@@ -14,9 +14,9 @@ const caught = (s: { end: { kind: string } | null }) => s.end?.kind === "caught"
 const share = <T,>(o: T[], is: (s: T) => boolean) => o.filter(is).length / Math.max(1, o.length);
 
 describe("ONE ON ONE, he covers, against the quarterback who looks first", () => {
-  it("is off until it is turned on", () => {
-    expect(REAL_QB.on).toBe(false);
-    expect(realQbOn()).toBe(false);
+  it("is on", () => {
+    expect(REAL_QB.on).toBe(true);
+    expect(realQbOn()).toBe(true);
   });
   it("skill decides it: the better thumb gives up fewer, and a random one is thrown on as before", () => {
     const [good, average, random] = (["good", "average", "random"] as Who[]).map((w) => balls(w));
