@@ -8,6 +8,7 @@ import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
 import { RebuildBar } from "./app/bar";
 import { FranchiseTour } from "./app/tour";
+import { usePoster } from "./app/poster";
 import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { smartBack } from "@/lib/nav-history";
 import type { Player, Team } from "@/lib/rebuild/types";
@@ -15,6 +16,7 @@ import type { Player, Team } from "@/lib/rebuild/types";
 import { MomentHost, teamVars } from "./ui";
 
 export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team, invited = false }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise. */ focus?: boolean; /** Here on a friend's invite: the server decides what he can do, so the limited-access wall doesn't apply. */ invited?: boolean; }) {
+  usePoster();
   const router = useRouter();
   const navigate = useNavigate();
   // Open to everyone once the launch switch is on; until then, the site admin and his beta testers.
@@ -23,7 +25,7 @@ export function RebuildShell({ title, subtitle, back = true, children, bottom, f
   const loading = !invited && access.loading;
   const goBack = () => smartBack(router, () => void navigate({ to: "/rebuild" }));
   return (
-    <div className="rebuild flex min-h-[100dvh] flex-col" style={teamVars(team)}>
+    <div className="rebuild rx-shell flex min-h-[100dvh] flex-col" style={teamVars(team)}>
       <MomentHost />
       <div className="sticky top-0 z-40">
         <RebuildBar title={title} subtitle={subtitle} onBack={back ? goBack : undefined} />
