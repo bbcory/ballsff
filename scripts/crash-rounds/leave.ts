@@ -1,26 +1,26 @@
 // Both career games opened from the career's home, played a little, left and opened again, four times each, in one page.
 //   PW=<playwright> bun leave.ts <built career> <public> <out>
 import { mkdirSync, existsSync, statSync } from "node:fs";
-import { execSync } from "node:child_process";
-const { webkit } = await import(process.env["PW"]!);
+import { reader } from "./now";
+import { count } from "./count";
+const pw = await import(process.env["PW"]!), chrome = process.env["ENGINE"] === "chrome";
 const [dist, pub, out] = process.argv.slice(2);
 mkdirSync(out!, { recursive: true });
 const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); for (const d of [dist, pub]) if (existsSync(d + p) && statSync(d + p).isFile()) return new Response(Bun.file(d + p)); return new Response("", { status: 404 }); } });
-const b = await webkit.launch({ headless: true });
+const b = chrome ? await pw.chromium.launch({ channel: "chrome", headless: true, args: ["--enable-precise-memory-info"] }) : await pw.webkit.launch({ headless: true });
 const c = await b.newContext({ viewport: { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
 await c.addInitScript(() => {
   try { localStorage.setItem("bb-arcade", "1"); localStorage.setItem("bb-career-toured", "1"); localStorage.setItem("bb-career-intro", "012345"); } catch {}
-  const all: any[] = ((window as any).CTX = []), real = HTMLCanvasElement.prototype.getContext;
-  (HTMLCanvasElement.prototype as any).getContext = function (this: HTMLCanvasElement, type: string, ...rest: any[]) { const g = (real as any).call(this, type, ...rest); if (g && /webgl/.test(type) && !all.includes(g)) all.push(g); return g; };
 });
+await c.addInitScript(count);
 const p = await c.newPage();
 let crashed = false, errs: string[] = [];
 p.on("crash", () => (crashed = true));
 p.on("pageerror", (e: any) => errs.push(e.message.slice(0, 140)));
-let web = 0, gpu = 0;
-setInterval(() => { try { for (const l of execSync("ps -axo rss=,command=").toString().split("\n")) { const mb = Math.round(Number(l.trim().split(" ")[0]) / 1024); if (/com\.apple\.WebKit\.WebContent|WebKitWebProcess/.test(l)) web = Math.max(web, mb); if (/com\.apple\.WebKit\.GPU|WebKitGPUProcess/.test(l)) gpu = Math.max(gpu, mb); } } catch {} }, 1500);
-const mem = () => { const s = `web ${web} gpu ${gpu}`; web = gpu = 0; return s; };
+const now = reader(chrome ? await b.newBrowserCDPSession() : null);
+// The memory as it is at this moment.
+const mem = async () => { const m = await now(); return `web ${m.web} gpu ${m.gpu}`; };
 const button = (name: RegExp) => p.locator("button:visible").filter({ hasText: name }).first();
 const press = async (l: any, ms = 8000) => l.click({ timeout: ms }).then(() => true, () => false);
 for (const sport of (process.env["SPORTS"] || "nba,nfl").split(",")) {
@@ -29,7 +29,7 @@ for (const sport of (process.env["SPORTS"] || "nba,nfl").split(",")) {
   await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=${sport}`, { timeout: 200000 });
   await p.locator("button:visible").first().waitFor({ timeout: 150000 });
   await p.waitForTimeout(5000);
-  console.log(`SUMMARY ${sport} home: ${mem()}`);
+  console.log(`SUMMARY ${sport} home: ${await mem()}`);
   // Story off, in the career's own settings.
   await press(p.locator('button[aria-label="Career settings"]'));
   await press(button(/^\s*Off\s*$/));
@@ -61,7 +61,7 @@ for (const sport of (process.env["SPORTS"] || "nba,nfl").split(",")) {
     while (!stopped && Date.now() < until && !crashed) { if (!(await press(button(/^\s*(ready|snap|hike)/i), 1500))) await p.mouse.click(780, 320).catch(() => {}); await p.waitForTimeout(1500); }
     const inGame = await p.evaluate(() => [...document.querySelectorAll("canvas")].some((x) => x.getBoundingClientRect().width > 700)).catch(() => false);
     if (i === 1) await p.screenshot({ path: `${out}/${sport}-game.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
-    const played = mem();
+    const played = await mem();
     if (i === 1) await p.screenshot({ path: `${out}/${sport}-before-leave.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
     // Out by the game's own button, and yes if it asks.
     const x = inIt;
@@ -72,8 +72,12 @@ for (const sport of (process.env["SPORTS"] || "nba,nfl").split(",")) {
     await press(button(/^\s*(leave|quit|exit|yes|leave game|quit game)/i), 3000);
     await p.waitForTimeout(4000);
     const back = (await button(/^\s*Game\s*$/).count().catch(() => 0)) && !(await inIt.count().catch(() => 0));
-    const ctx = await p.evaluate(() => (window as any).CTX.filter((g: any) => !g.isContextLost()).length).catch(() => "?");
-    console.log(`SUMMARY ${sport} ${i}: ${inGame ? "in game" : "NO GAME"} ${played}; ${back ? "left, home" : "NOT HOME"} ${mem()}, ctx ${ctx}${stopped ? " " + stopped + " (" + steps + ")" : ""}${out1 ? "" : " no leave button"}${errs.length ? " ERR " + errs[0] : ""}${crashed ? " CRASH" : ""}`);
+    await p.requestGC().catch(() => undefined); await p.waitForTimeout(2000); await p.requestGC().catch(() => undefined);
+    const held = await p.evaluate(() => (window as any).HELD()).catch(() => null);
+    const cd = chrome ? await c.newCDPSession(p) : null, dom = cd ? await cd.send("Memory.getDOMCounters").catch(() => null) : null;
+    const after = await mem();
+    const ctx = `${held?.contexts}; ${held ? Object.entries(held).filter(([k]) => k !== "contexts").map(([k, v]) => `${k} ${v}`).join(", ") : "no count"}${dom ? `, dom nodes ${dom.nodes} listeners ${dom.jsEventListeners}` : ""}`;
+    console.log(`SUMMARY ${sport} ${i}: ${inGame ? "in game" : "NO GAME"} ${played}; ${back ? "left, home" : "NOT HOME"} ${after}, ctx ${ctx}${stopped ? " " + stopped + " (" + steps + ")" : ""}${out1 ? "" : " no leave button"}${errs.length ? " ERR " + errs[0] : ""}${crashed ? " CRASH" : ""}`);
     if (!back) { await p.screenshot({ path: `${out}/${sport}-stuck.png`, scale: "css", timeout: 60000 }).catch(() => undefined); break; }
   }
 }
