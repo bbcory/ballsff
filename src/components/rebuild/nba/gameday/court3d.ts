@@ -53,6 +53,7 @@ import { RUN } from "@/lib/park/game/rules";
 import { STUNT } from "@/lib/rebuild/nba/play/stunts";
 import type { TallCamera } from "./arcade-camera";
 import { allOfIt, DOWN, leftBehind } from "./left-behind";
+import { SwingHolds, wanted } from "./swing-holds";
 import { six } from "./arcade-six";
 import { houseSays } from "../../gameday/audio/house";
 import { flowing } from "@/lib/rebuild/nba/play/flow";
@@ -585,6 +586,7 @@ export class Court3D {
   private readonly behindLook = new THREE.Vector3();
   /** How far it has gone over to holding him, the ball and the basket when he is left behind (left-behind.ts), and the lens it had. */
   private behindHim = 0;
+  private readonly swingHolds = new SwingHolds();
   private lens = 0;
   /** The same, as it was laid on the camera (scene): what the camera does by itself is without it. */
   private readonly slidBy = new THREE.Vector3();
@@ -1281,6 +1283,25 @@ export class Court3D {
   }
 
   /** A spot in the game's view, in the scene. */
+  /** On the way round to the other basket the aim leans to him and the lens opens a little (swing-holds.ts). The camera's own way is as it was. */
+  private holdsOnSwing(r: Rig | undefined, dt: number) {
+    const hold = this.swingHolds;
+    let to: [number, number, number] | null = null;
+    if (this.turnAt && r) {
+      this.cam.updateMatrixWorld();
+      const { x, z } = r.root.position;
+      const head = r.headAt(this.tmp2);
+      const spots = [this.tmp.set(x, 0, z).applyMatrix4(this.cam.matrixWorldInverse).clone(), this.tmp.set(head.x, head.y + 0.8, head.z).applyMatrix4(this.cam.matrixWorldInverse).clone()];
+      to = wanted(spots, Math.tan((this.cam.fov * Math.PI) / 360) / this.cam.zoom, this.cam.aspect);
+    }
+    hold.step(to, Math.min(dt, 1 / 30));
+    const [right, up, wide] = hold.at;
+    this.cam.rotateY(-right);
+    this.cam.rotateX(up);
+    this.cam.zoom /= wide;
+    this.cam.updateProjectionMatrix();
+  }
+
   private hideBehind(five: boolean) {
     const z = this.cam.position.z;
     this.hoops.forEach((h, i) => (h.visible = !(five && (i === 0 ? z < 12 : z > CT.len - 12))));
@@ -3369,6 +3390,7 @@ export class Court3D {
     // Arcade: whoever is you is whole in the picture, his feet and his ring too, and clear of a phone's round corners. The picture slides over by as
     // much as that takes and back when it doesn't; it never turns.
     if (this.loud && me && !this.staged && !this.night && this.rigs[me.i]) this.holdsHim(this.rigs[me.i]!, dt, opening, there && !this.turnAt, this.park(sim) ? (b.state === "held" && b.holder !== me.i && this.rigs[b.holder] ? [this.rigs[b.holder]!] : []) : undefined, this.park(sim) ? undefined : -DOWN);
+    if (this.loud && !this.staged && !this.night && !this.park(sim)) this.holdsOnSwing(me && this.rigs[me.i], dt);
     if (this.staged) {
       this.cam.position.set(...this.staged.at);
       this.cam.zoom = 1;
