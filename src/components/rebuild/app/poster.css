@@ -222,7 +222,7 @@ html[data-poster] .rx-hub .cr-front-words p { font-size: .875rem; }
 html[data-poster] .rx-page .rb-list span.truncate.text-xs { white-space: normal; }
 
 /* The walkthrough's card. It hangs on the body, so it carries the look itself. */
-.ps-guide[data-arcade] .rx-panel { --foreground: #1b2233; --muted-foreground: #4a5268; color: #1b2233; background: #fff5df; border: 3px solid #1b2233; border-radius: 18px; box-shadow: 0 4px 0 rgb(0 0 0 / .45); }
-.ps-guide[data-arcade] .rx-panel .rx-cta { border: 3px solid #1b2233; border-radius: 16px; background: #ffc738; color: #1b2233; box-shadow: 0 5px 0 rgb(0 0 0 / .35); text-shadow: none; font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; letter-spacing: .05em; text-transform: uppercase; }
-.ps-guide[data-arcade] .rx-panel .rx-alt { border: 2.5px solid #1b2233; border-radius: 14px; background: #fff; color: #1b2233; box-shadow: 0 3px 0 rgb(0 0 0 / .35); }
-.ps-guide[data-arcade] > span, .ps-guide[data-arcade] > div > span { border-color: #ffc738; }
+.ps-guide[data-arcade] .rx-panel { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); color: var(--ps-ink); background: var(--ps-paper); border: 3px solid var(--ps-line); border-radius: 18px; box-shadow: 0 4px 0 rgb(var(--ps-shade) / .45); }
+.ps-guide[data-arcade] .rx-panel .rx-cta { border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: 0 5px 0 rgb(var(--ps-shade) / .35); text-shadow: none; font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; letter-spacing: .05em; text-transform: uppercase; }
+.ps-guide[data-arcade] .rx-panel .rx-alt { border: 2.5px solid var(--ps-line); border-radius: 14px; background: var(--ps-raised); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .35); }
+.ps-guide[data-arcade] > span, .ps-guide[data-arcade] > div > span { border-color: var(--ps-accent); }
