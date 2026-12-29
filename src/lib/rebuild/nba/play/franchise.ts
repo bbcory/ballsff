@@ -6,8 +6,9 @@
  *
  * How much you play is minutes at the end of each quarter (12 = every minute). Overtime is always yours.
  *
- * No second chances: the game is marked live in the save before it starts, leaving hands the rest to the engine and
- * books it, and an app that was closed mid-game is finished by the engine from the save (live.ts finishLive).
+ * No second chances: the game is marked live in the save before it starts and written down at every change of
+ * possession (stretch.ts). A reload goes on from there; leaving hands the rest to the engine and books it, and so does
+ * opening the franchise without the game (live.ts finishLive).
  */
 import { mixSeed } from "@/lib/games/rng";
 import { Live, report } from "../live";
@@ -19,6 +20,7 @@ import { BX, type NGame } from "../types";
 import { STRETCH_CLOCK } from "./arcade";
 import { clamp } from "./court";
 import { HoopSim, HZ, toPlayer, type PPlayer, type PStat } from "./sim";
+import { applyPlayed, replayPlayed, type Played } from "./stretch";
 
 /** Minutes of each quarter you play; "crunch" = only the last five minutes of the fourth. */
 export type Amount = "crunch" | 2 | 4 | 6 | 12;
@@ -31,10 +33,7 @@ export const AMOUNTS: { v: Amount; short: string; note: string; /** The same in 
 ];
 const secondsFor = (a: Amount, per: number) => (per >= 4 ? 300 : a === "crunch" ? (per === 3 ? 300 : 0) : a * 60);
 
-const ADD: [number, keyof PStat][] = [
-  [BX.pts, "pts"], [BX.fgm, "fgm"], [BX.fga, "fga"], [BX.tpm, "tpm"], [BX.tpa, "tpa"], [BX.ftm, "ftm"], [BX.fta, "fta"],
-  [BX.orb, "orb"], [BX.drb, "drb"], [BX.ast, "ast"], [BX.stl, "stl"], [BX.blk, "blk"], [BX.tov, "tov"], [BX.pm, "pm"],
-];
+const ADD: (keyof PStat)[] = ["pts", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "orb", "drb", "ast", "stl", "blk", "tov", "pm"];
 
 /** Mark tonight's game as being played, before anything happens in it. */
 export function startPlayed(save: NbaSave): boolean {
@@ -68,7 +67,14 @@ export class PlayedGame {
   /** Your roster order in the stretch → the engine's player index, for both teams. */
   private map: [number[], number[]] = [[], []];
   private from: { score: [number, number]; pf: [number[], number[]]; left: number } | null = null;
-  private seen = 0;
+  private trips: PlayEvent[] = [];
+  /** The stretches already in the engine, and the one being played as it stood at the last change of possession. */
+  private readonly done: Played[];
+  private now: Played | null = null;
+  private skip = 0;
+  private mark9 = { key: "", trips: 0, off: 0, score: [0, 0] as [number, number] };
+  /** The five he was in the middle of a stretch with. */
+  private keepFive: [number[], number[]] | null = null;
   /** What the engine did since you last had the ball, one line a carry. */
   carried: { q: number; from: [number, number]; to: [number, number]; left: number } | null = null;
 
@@ -80,6 +86,16 @@ export class PlayedGame {
   ) {
     this.live = new Live(save, g, "watch");
     this.me = this.live.me;
+    // A game that was reloaded goes on from what was written down.
+    const l = save.live?.gid === g.id ? save.live : undefined;
+    this.done = [...(l?.played ?? []), ...(l?.now ? [l.now] : [])];
+    replayPlayed(this.live, this.done);
+    this.keepFive = l?.now?.five ?? null;
+  }
+
+  /** Has any of tonight's been played? */
+  get begun(): boolean {
+    return this.done.length > 0;
   }
 
   get over(): boolean {
@@ -95,6 +111,7 @@ export class PlayedGame {
       const mine = secondsFor(this.amount, e.per);
       if (mine > 0 && e.left <= mine + 0.01) break;
       this.live.step();
+      this.skip++;
     }
     this.carried = { q: e.per + 1, from: was, to: [e.sides[0].score, e.sides[1].score], left: e.left };
     if (e.done) return false;
@@ -105,9 +122,13 @@ export class PlayedGame {
   private open() {
     const e = this.live.sim;
     const closing = e.per >= 4 || (e.per === 3 && e.left <= 300 && Math.abs(e.sides[0].score - e.sides[1].score) <= 12);
+    const keep = this.keepFive;
+    this.keepFive = null;
     const rosters = ([0, 1] as const).map((t) => {
       const s = e.sides[t];
       const ok = (i: number) => s.st[i]![BX.pf]! < 6;
+      // (Reloaded in the middle of a stretch: the same five, in the same places.)
+      if (keep && keep[t].length === 5 && keep[t].every(ok)) return [...keep[t], ...s.inp.order.filter((i) => !keep[t].includes(i) && ok(i)).slice(0, 5)];
       const five: number[] = [];
       for (const i of [...(closing ? s.inp.close : s.on), ...s.on, ...s.inp.order]) if (five.length < 5 && ok(i) && !five.includes(i)) five.push(i);
       // Smallest to biggest, the way the engine matches people up.
@@ -121,10 +142,11 @@ export class PlayedGame {
     this.map = rosters;
     const pl = ([0, 1] as const).map((t) => rosters[t].map((i) => toPlayer(e.sides[t].inp.pl[i]!))) as [PPlayer[], PPlayer[]];
     const pf = ([0, 1] as const).map((t) => rosters[t].map((i) => e.sides[t].st[i]![BX.pf]!)) as [number[], number[]];
-    const energy = ([0, 1] as const).map((t) => rosters[t].map((i) => (e.sides[t].on.includes(i) ? clamp(1 - e.sides[t].stint[i]! / 1500, 0.45, 1) : 1))) as [number[], number[]];
+    const energy = ([0, 1] as const).map((t) => rosters[t].map((i) => (e.sides[t].on.includes(i) || keep?.[t].includes(i) ? clamp(1 - e.sides[t].stint[i]! / 1500, 0.45, 1) : 1))) as [number[], number[]];
     const score: [number, number] = [e.sides[0].score, e.sides[1].score];
     this.from = { score, pf, left: e.left };
-    this.seen = 0;
+    this.trips = [];
+    this.now = null;
     this.hoop = new HoopSim({
       seed: mixSeed(mixSeed(this.live.save.seed, `play:${this.live.save.season}:${this.g.id}`), e.n),
       off: [],
@@ -137,53 +159,80 @@ export class PlayedGame {
       ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}), ...(this.opts.guard ? { guard: true } : {}) } } : {}),
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
     });
+    this.mark9 = { key: keyOf(this.hoop), trips: this.hoop.trips, off: this.hoop.offTeam, score: [...score] };
   }
 
   /** Put the stretch into the engine's box score. At the horn the engine moves to the next period. */
   settle() {
     const h = this.hoop;
-    const from = this.from;
-    if (!h || !from) return;
-    const e = this.live.sim;
-    this.log(h);
-    const played = Math.max(0, from.left - Math.max(0, h.gclock) / HZ);
-    for (const t of [0, 1] as const) {
-      const s = e.sides[t];
-      // Everyone's seconds, scaled so five men's minutes are exactly the time that came off the clock.
-      const total = h.box[t].reduce((a, b) => a + b.sec, 0) || 1;
-      h.box[t].forEach((b, k) => {
-        const row = s.st[this.map[t][k]!]!;
-        for (const [i, key] of ADD) row[i]! += b[key] as number;
-        row[BX.pf]! += b.pf - from.pf[t][k]!;
-        const sec = (b.sec / total) * played * 5;
-        row[BX.min]! += sec;
-        s.stint[this.map[t][k]!] = sec > 0 ? s.stint[this.map[t][k]!]! + sec : 0;
-      });
-      const made = h.score[t] - from.score[t];
-      s.score += made;
-      s.q[s.q.length - 1]! += made;
-      s.tf = h.fouls[t];
-      s.run = 0;
-      // The rotation is read fresh when the engine takes over.
-      s.slot = -1;
-    }
-    e.n += h.trips;
-    e.left = Math.max(0, h.gclock / HZ);
-    e.ball = (1 - h.offTeam) as 0 | 1;
+    if (!h || !this.from) return;
+    // (The ball goes to the other side of whoever had it last.)
+    const p = this.read(h, (1 - h.offTeam) as 0 | 1);
+    applyPlayed(this.live, p);
+    this.done.push(p);
+    this.now = null;
+    this.skip = 0;
     this.hoop = null;
     this.from = null;
-    if (e.left <= 0.5) e.closePeriod();
+  }
+
+  /** The stretch so far, as what it does to the engine's game. */
+  private read(h: HoopSim, ball: 0 | 1): Played {
+    const from = this.from!;
+    this.log(h);
+    const left = Math.max(0, h.gclock / HZ);
+    const played = Math.max(0, from.left - left);
+    const rows = ([0, 1] as const).map((t) => {
+      // Everyone's seconds, scaled so five men's minutes are exactly the time that came off the clock.
+      const total = h.box[t].reduce((a, b) => a + b.sec, 0) || 1;
+      return h.box[t].map((b, k) => [...ADD.map((key) => b[key] as number), b.pf - from.pf[t][k]!, (b.sec / total) * played * 5]);
+    }) as [number[][], number[][]];
+    return {
+      skip: this.skip,
+      map: [[...this.map[0]], [...this.map[1]]],
+      five: ([0, 1] as const).map((t) => h.ents.filter((e) => e.team === t).map((e) => this.map[t][e.ri]!)) as [number[], number[]],
+      rows,
+      made: [h.score[0] - from.score[0], h.score[1] - from.score[1]],
+      tf: [h.fouls[0], h.fouls[1]],
+      left,
+      ball,
+      trips: h.trips,
+      log: [...this.trips],
+    };
+  }
+
+  /**
+   * The ball has changed hands or a basket has gone in: write the stretch down as it stands. True = there is something
+   * new for `keep`. (Not between free throws, so a reload never loses one.)
+   */
+  mark(): boolean {
+    const h = this.hoop;
+    if (!h || h.phase === "final" || h.ft || h.gclock <= 0 || keyOf(h) === this.mark9.key) return false;
+    // (A basket that still has to be taken out: the ball is the other side's.)
+    const scored = h.trips === this.mark9.trips && h.offTeam === this.mark9.off && h.score[h.offTeam] > this.mark9.score[h.offTeam];
+    this.now = this.read(h, (scored ? 1 - h.offTeam : h.offTeam) as 0 | 1);
+    this.mark9 = { key: keyOf(h), trips: h.trips, off: h.offTeam, score: [h.score[0], h.score[1]] };
+    return true;
+  }
+
+  /** Put what has been played into the save. */
+  keep(save: NbaSave) {
+    const l = save.live;
+    if (!l || l.gid !== this.g.id) return;
+    l.played = [...this.done];
+    if (this.now) l.now = this.now;
+    else delete l.now;
   }
 
   /** The played trips join the engine's play list, so the write-up reads the whole game. */
   private log(h: HoopSim) {
-    const log = this.live.sim.log;
     const from = this.from;
-    if (!log || !from) return;
+    if (!from) return;
     let [hs, as] = from.score;
+    // (From the first basket each time: the running score is counted up with them.)
     const q = this.live.sim.per + 1;
-    for (; this.seen < h.events.length; this.seen++) {
-      const ev = h.events[this.seen]!;
+    const out: PlayEvent[] = [];
+    for (const ev of h.events) {
       if (ev.k !== "make" && ev.k !== "ft") continue;
       const who = h.ents[ev.e]!;
       const pts = ev.k === "make" ? ev.pts : ev.made ? 1 : 0;
@@ -192,8 +241,9 @@ export class PlayedGame {
       const e: PlayEvent = { n: this.live.sim.n, q, t: 0, s: who.team, k: ev.k === "make" ? "make" : "ft", hs, as };
       if (ev.k === "make") e.z = ev.pts === 3 ? 2 : ev.kind === "jumper" ? 1 : 0;
       else e.v = pts;
-      log.push(e);
+      out.push(e);
     }
+    this.trips = out;
   }
 
   /** Hand the rest to the bench: whatever you played stands. */
@@ -207,6 +257,8 @@ export class PlayedGame {
     return this.live.sim.result();
   }
 }
+
+const keyOf = (h: HoopSim) => `${h.trips}:${h.offTeam}:${h.score[0]}:${h.score[1]}`;
 
 /** Book a finished played game and play the rest of the day. Returns the game's id for its box score. */
 export function bookPlayed(save: NbaSave, game: PlayedGame): number | null {
