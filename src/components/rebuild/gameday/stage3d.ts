@@ -5258,6 +5258,13 @@ export class Stage {
       r.last["rush"] = id;
       return r.show(id, { top: true, in: 0.06, out: 0.2, flip: r.nth % 2 === 0 });
     }
+    // Double Move: the man on him goes for the fake, and at the cut he is on one knee.
+    if (sim.o.take?.what === "double" && (ev.startsWith(`lean:${sim.o.take.by}:`) || ev.startsWith("take:double:"))) {
+      const d = sim.byId.get(ev.split(":")[2] ?? ""), r = d && this.rigs.get(d.id), down = ev.startsWith("take:");
+      if (!d || !r?.real) return true;
+      this.sparks.burst(d.x - HALF, 0.15, -d.y, down ? 26 : 12, down ? 5 : 3, 0x3f7a34, 0.45, 9);
+      return r.show(down ? "bxKnee" : "cbStumble", { flip: d.bdx * Math.cos(d.dir) > 0, in: 0.08, out: 0.25 });
+    }
     if (ev.startsWith("shook:")) {
       const d = sim.byId.get(ev.split(":")[2] ?? "");
       const r = d && this.rigs.get(d.id);
