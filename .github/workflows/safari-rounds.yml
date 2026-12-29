@@ -14,12 +14,12 @@ jobs:
       fail-fast: false
       matrix:
         # To check a version: put its pushed id in sha, pick how many runs in n, push this branch. Mac only (WebKit).
-        n: [1, 2]
-        version: [offer]
+        n: [1, 2, 3, 4, 5]
+        version: [final]
         engine: [webkit]
         include:
-          - version: offer
-            sha: 2ae20834c18154bd768d4224978dbc398d8da215
+          - version: final
+            sha: c44eb443e810aacf830339bc0a29e3cf994ec5f9
     steps:
       - uses: actions/checkout@v4
         with:
