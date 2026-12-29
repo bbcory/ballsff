@@ -8,7 +8,7 @@
 import type { CareerSave } from "../contract";
 import type { TaleShow } from "./engine";
 
-export type TownRoom = "FRESH CUTS" | "LOU" | "JUNIE" | "YOUR PLACE" | "THE WALL" | "YOUR PHONE" | "THE COURT" | "THE CAGE" | "THE LOT";
+export type TownRoom = "FRESH CUTS" | "LOU" | "JUNIE" | "YOUR PLACE" | "THE WALL" | "YOUR PHONE" | "THE COURT" | "AT HOME" | "THE CAGE" | "THE LOT";
 /** `main`: the main story turns on it, so it comes before the small ones. `night`: its words say it is night (here it waits in the evening; in the career at any time). `text`: read, not held to his ear. */
 export interface InTown { room: TownRoom; line: string; main?: true; night?: true; text?: true }
 /** No more than this many wait at once: a mark over a door stays something to go and see. */
@@ -33,6 +33,23 @@ export const IN_TOWN: Readonly<Record<string, InTown>> = {
   "nfl.friend.saturdays": { room: "YOUR PHONE", line: "he keeps count", main: true, text: true },
   "nfl.call.booth": { room: "LOU", line: "an agent wants to meet you", main: true },
   "nfl.call.two-of-everything": { room: "YOUR PHONE", line: "Emory is calling", main: true },
+  // In his own place, behind Number 14 (scripts/city/home-tales.ts).
+  "nfl.call.days": { room: "AT HOME", line: "dinner, and a lot of questions", main: true },
+  "nfl.call.night-first": { room: "AT HOME", line: "the draft is on", main: true },
+  "nfl.call.night-second": { room: "AT HOME", line: "the draft is on", main: true },
+  "nfl.call.night-third": { room: "AT HOME", line: "the draft is still on", main: true },
+  "nfl.call.night-none": { room: "AT HOME", line: "the draft is on", main: true },
+  "nfl.couch.friday": { room: "AT HOME", line: "Crandall is on your couch" },
+  "nfl.lastcoffee.a": { room: "AT HOME", line: "your agent brought coffee" },
+  "nfl.bestfirst.a": { room: "AT HOME", line: "the phone is ringing" },
+  "nba.call.iron": { room: "AT HOME", line: "somebody is ironing", main: true, night: true },
+  "nba.call.night-top": { room: "AT HOME", line: "the draft is on", main: true, night: true },
+  "nba.call.night-first": { room: "AT HOME", line: "the draft is on", main: true, night: true },
+  "nba.call.night-late": { room: "AT HOME", line: "the draft is still on", main: true, night: true },
+  "nba.call.night-none": { room: "AT HOME", line: "the draft is on", main: true, night: true },
+  "nba.grape.kitchen": { room: "AT HOME", line: "Dez is in your kitchen" },
+  "nba.ceiling.nearby": { room: "AT HOME", line: "Tay is here" },
+  "nba.mvp.one": { room: "AT HOME", line: "the phone is ringing", main: true },
   // Basketball, in the league. (All of these small.)
   "nba.clip.three-years": { room: "LOU", line: "you're on his TV" },
   "nba.tie.all-along": { room: "LOU", line: "you're on his TV" },

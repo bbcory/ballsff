@@ -12,13 +12,14 @@ import { NAME } from "../nba/tale/name";
 import { TURN } from "../nba/tale/turn";
 import { AGAIN } from "../nba/tale/again";
 import { LAST } from "../nba/tale/last";
+import { MARKED } from "../nba/tale/marked";
 import { PACK as FOOTBALL } from "../nfl/tale/index";
 import { YEARS } from "../nfl/tale/years";
 import { SHARED } from "./shared";
 
 const ID = "nba.town.two-chairs";
 /** Every chapter of basketball's league story. */
-const LEAGUE = [CHAIR, SOMEBODY, NAME, TURN, AGAIN, LAST].flatMap((p) => p.moments);
+const LEAGUE = [CHAIR, SOMEBODY, NAME, TURN, AGAIN, LAST, MARKED].flatMap((p) => p.moments);
 const k = { ...testKit(), tale: [PACK, SHARED, CHAIR] };
 const first = (() => {
   const s = { ...begin(k, { seed: 41, pos: "SG", up: 6 }), storyMode: "full" as const };
