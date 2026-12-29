@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fallOf, goalYards, PUSH, pushed } from "./goal";
+import { fallOf, goalYards, mindedAt, PUSH, pushed } from "./goal";
 
 const at = (y: number, o: object = {}) => ({ y, vy: 0, top: 9, ...o });
 describe("tackled short is short", () => {
@@ -25,6 +25,7 @@ describe("tackled short is short", () => {
   it("before the line nobody is a sure tackler on a run from the 1 or the 2, and nothing changes from the 3 on", () => {
     expect([pushed(0.9, 1, 0.2), pushed(0.9, 2, -1), pushed(0.9, 3, 0.2), pushed(0.9, 40, 3), pushed(0.9, 1, 1.1)]).toEqual([PUSH.one, PUSH.two, 0.9, 0.9, 0.9]);
     expect(pushed(0.3, 1, 0)).toBe(0.3);
+    expect([1, 2, 3, 40].map(mindedAt)).toEqual([0, 0, 1, 1]);
   });
   it("away from the goal line nothing changes", () => expect(goalYards(7, 30, at(6.6))).toBe(7));
 });

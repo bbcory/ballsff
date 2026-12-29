@@ -22,11 +22,13 @@ export const FALL = { most: 1, plain: 0.8, power: 0.6, dive: 0.5, back: 0.6 } as
 
 /**
  * The push: on a run snapped from the 1 or the 2 his own line leans on the pile, and before the goal line no one man is a sure tackler: the odds that one brings him down are never above
- * this. (It is the back everybody is waiting for who needs it: an ordinary one gets in about every other time as it is.) From the 3 on nothing changes. The same for both teams.
+ * this. From the 3 on nothing changes. The same for both teams.
  */
-export const PUSH = { one: 0.5, two: 0.6 };
+export const PUSH = { one: 0.6, two: 0.7 };
 /** `goal` = yards from the line of scrimmage to the goal line, `y` = where he is met. */
 export const pushed = (p: number, goal: number, y: number): number => (y >= goal || goal > 2 ? p : Math.min(p, goal <= 1 ? PUSH.one : PUSH.two));
+/** On a run from the 1 or the 2 all eleven are packed in there whoever has the ball: the extra that tacklers have on a star (rated.ts KEYED) counts nothing there. With it a back rated 97 scored less often than one rated 75. 1 = as anywhere else. */
+export const mindedAt = (goal: number): number => (goal <= 2 ? 0 : 1);
 /** How far past the spot where he was brought down the ball comes to lie: as far as he was moving, nothing for a man stood up. */
 export function fallOf(f: Fall): number {
   if (f.back) return -FALL.back;

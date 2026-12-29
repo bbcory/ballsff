@@ -23,7 +23,7 @@ import { DuelField, type FieldOptions } from "./duel-field";
 import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, stands, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import type { Air } from "./air";
 import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole";
-import { goalYards, pushed } from "./goal";
+import { goalYards, mindedAt, pushed } from "./goal";
 import { TAKE, type Take } from "./take";
 import { BAT, CARRY, CHASE, CLEAN, COVER, craft, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, shy, STACKED, STAR, star, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
@@ -1128,7 +1128,7 @@ export class PlaySim {
     // A HIT that lands is a sure tackle, unless he did something about it.
     if (hit && (!mv || (fits === 0 && how === "low"))) p = Math.max(p, 0.95);
     if (own) {
-      p += KEYED(own);
+      p += KEYED(own) * this.minded();
       if (!mv) p -= CARRY.turns(own);
       if (mv && fits > 0) p -= (mv.kind === "power" ? CARRY.truck(own) : mv.kind === "hurdle" ? 0 : CARRY.shake(own)) * mv.worth;
       if (held || how === "side") p -= CARRY.arms(own);
@@ -2699,6 +2699,10 @@ export class PlaySim {
     if (tg && r.kind === "pass" && ((tg.ab === "burner" && r.air >= 18) || (tg.ab === "route" && r.air >= 8) || (tg.ab === "yac" && r.yards - r.air >= 8))) this.star(tg);
   }
 
+  /** How much of the extra that tacklers have on a star counts here (goal.ts). */
+  private minded(): number {
+    return this.o.goal && this.o.play.run ? mindedAt(100 - this.o.los) : 1;
+  }
   /** Brought down before the goal line, and his yards say he is over it: is he? */
   private shortOf(r: PlayResult): PlayResult {
     const c = r.target ? this.byId.get(r.target) : undefined;
