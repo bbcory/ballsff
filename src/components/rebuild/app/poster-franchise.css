@@ -2,7 +2,6 @@
    The .ps-* names do nothing at all while the look is off. */
 
 /* Words straight on the burst: near white, never grey. (.ps-note: a line or two of help.) */
-html[data-poster] .rx-shell { --muted-foreground: #f0e8d8; }
 html[data-poster] .rx-shell .ps-note { color: #fff; font-size: .8125rem; line-height: 1.4; font-weight: 600; text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
 
 /* Paper: anything that stands on the night by itself. (The same names as poster.css; .ps-pad gives it room inside.) */
