@@ -289,8 +289,8 @@ function Practice({ two, passer, seed, me, onLeave }: { two?: boolean | undefine
 }
 /** How to play, in the gear's sheet (settings.tsx). */
 const ONE_HOW = {
-  catches: ["Your left thumb runs you. Run under the ball and JUMP as it comes, then run it in.", "Four balls a go, one defender."],
-  covers: ["Your left thumb runs you. Stay with him and get to the ball first.", "Four balls a go."],
+  catches: ["Your left thumb runs you. Fake one way and cut the other: get open and he throws it to you.", "JUMP as the ball comes, then run it in. Four balls a go."],
+  covers: ["Your left thumb runs you. Stay close to him: covered, the quarterback holds the ball.", "JUMP as the ball comes. Four balls a go."],
 } as const;
 const LOT_HOW = ["Five on five, and you play one man all game, offense and defense. First to 26.", LOT_SAYS.lights, LOT_SAYS.stick] as const;
 /** One side of ONE ON ONE. `def`: the defense for this ball of the go (today's man has the first and the last; a teammate of his the two between). */

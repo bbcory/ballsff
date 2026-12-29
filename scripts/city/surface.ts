@@ -10,6 +10,7 @@
  * A tint multiplies the colour: plaster, painted metal and cloth are near white (the tint is their colour); brick, stone, asphalt and wood
  * have their own (tint white, or shift it). Feet everywhere.
  */
+import { kept } from "./kept";
 import { GHOST, GHOST_HEAD, ghostBody, THING_BODY, THING_HEAD, THINGS } from "./ghost";
 import * as THREE from "three";
 import { SUN_HEAD, SUNU } from "./sun";
@@ -229,7 +230,11 @@ export function paintSurface(s: Surf, size = SIZE): Painted {
 const made = new Map<string, Painted>();
 const paintedOf = (s: Surf, size: number) => {
   let p = made.get(`${s}${size}`);
-  if (!p) made.set(`${s}${size}`, (p = paintSurface(s, size)));
+  if (!p) {
+    // (Kept by the app between two visits: kept.ts.)
+    const [colour, relief] = kept(`surface ${s} ${size}`, () => { const q = paintSurface(s, size); return [q.colour, q.relief]; });
+    made.set(`${s}${size}`, (p = { colour: colour!, relief: relief! }));
+  }
   return p;
 };
 export async function surfacesReady(rest: () => Promise<void> | void = () => new Promise<void>((ok) => setTimeout(ok, 0)), size = SIZE): Promise<void> {

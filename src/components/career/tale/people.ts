@@ -41,12 +41,14 @@ const FLAT: [RegExp, ExtraKind][] = [
   [/^dad$|father/i, "dad"],
   [/scout|agent|doctor|teacher|owner|driver|janitor|principal|\bgm\b/i, "man"],
 ];
+/** By old-talk.ts: a teammate, an older one, a rookie. All of them on his team. */
+const PLAYER = /^(teammate|mentor|rookie|friend|rival):/, MATE = /^(teammate|mentor|rookie):/;
 export function someone(save: CareerSave, id: string, name: string, team?: string): Someone {
   const seed = mixSeed(save.seed, `tale-face-${id}`), r = makeRng(seed);
   const skin = SKINS[r.int(SKINS.length)]!;
   const flat = id === "parent" ? (/dad/i.test(name) ? "dad" : "mom") : id === "kid" && save.player.age < 22 ? "kid" : FLAT.find(([re]) => re.test(id) || re.test(name))?.[1];
   const who = whoIs(save, id, name, undefined, team) ?? undefined;
-  return { id, name, seed, skin, mate: who?.mate ?? save.tale?.people[id]?.where === "team", ...(flat ? { flat } : {}), ...(who ? { who } : {}) };
+  return { id, name, seed, skin, mate: who?.mate ?? (MATE.test(id) || (id.startsWith("friend:") && (save.world as { stage?: string } | undefined)?.stage === "hs") || save.tale?.people[id]?.where === "team"), ...(flat ? { flat } : {}), ...(who ? { who } : {}) };
 }
 
 /** A player nobody made by hand: a head, a cut and a beard that go together, always the same for the same person. */
@@ -161,5 +163,7 @@ export function modelOf(w: Someone, me: CareerPlayer, colors: Colors, street = f
   }
   const ht = Math.round(me.body.ht + (r.next() - 0.5) * 5), wt = Math.round(me.body.wt + (r.next() - 0.5) * 24);
   const model: Model = { id: `tale-${w.id}`, last: w.name.split(" ").at(-1) ?? "", num: "8", sport: me.sport, body: { ...me.body, ht, wt }, look: lookFor(w, me.age), gear: {} };
+  // (A player nobody made by hand wears what the team wears, where they play and train.)
+  if (!street && PLAYER.test(w.id)) return { id: w.id, model: { ...model, num: String((w.seed % 54) + 1) === me.num ? "8" : String((w.seed % 54) + 1) }, colors: shirt };
   return { id: w.id, model: dressed(model, ownClothes(w.seed)), colors: shirt };
 }

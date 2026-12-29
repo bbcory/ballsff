@@ -51,6 +51,7 @@ import { RUN } from "@/lib/park/game/rules";
 import { STUNT } from "@/lib/rebuild/nba/play/stunts";
 import type { TallCamera } from "./arcade-camera";
 import { six } from "./arcade-six";
+import { houseSays } from "../../gameday/audio/house";
 import { flowing } from "@/lib/rebuild/nba/play/flow";
 import type { HoopShot, ShowCam } from "./pregame/basketball-show";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -2430,6 +2431,8 @@ export class Court3D {
       if (big) a?.shout(ev.glass ? "OFF THE GLASS" : ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));
       if (home(ev.e)) a?.cheer(big ? 0.95 : 0.5);
       if (home(ev.e) && (ev.kind === "dunk" || (sim.game && sim.gclock < 60)) && a && "surge" in a) a.surge();
+      // (Theirs, a big one: the house goes quiet.)
+      if (!home(ev.e) && (ev.kind === "dunk" || ev.pts === 3) && a && "surge" in a) houseSays("sag");
     } else if (ev.k === "block") {
       this.punch = 0.7;
       if (this.rigs[ev.by]?.wild && ev.how !== "pin") {

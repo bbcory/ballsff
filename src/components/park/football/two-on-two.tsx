@@ -59,7 +59,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, pairs = 
 
   const spot = useRef<HTMLDivElement | null>(null), push = useRef<HTMLDivElement | null>(null), words = useRef<TwoWordsHandle>(null);
   const at = useRef<{ drive: Drive; told: unknown }>({ drive, told: null });
-  const [first] = useState(() => ({ on: !keptTwo().played, told: {}, ball: isFirst(bestOne()) ? nothingDone() : { run: true, jump: true, take: true } }));
+  const [first] = useState(() => ({ on: !keptTwo().played, told: {}, ball: isFirst(bestOne()) ? nothingDone() : { cut: true, run: true, jump: true, take: true } }));
   /** This down on the clock: since he stands there, and since the snap. (Its own clock: a pause doesn't count.) */
   const clock = useRef<{ of: unknown; now: number; last: number; since: number; pre: boolean }>({ of: null, now: 0, last: 0, since: 0, pre: true });
   useEffect(() => {
