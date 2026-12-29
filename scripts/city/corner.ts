@@ -229,6 +229,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const alone = new THREE.Scene();
       alone.environment = env;
       alone.add(firstOf[0].root, new THREE.DirectionalLight(), new THREE.DirectionalLight(), new THREE.HemisphereLight());
+      // (By day he takes the sun's shadow, and that is another shader: asked for without it, his was built twice.)
+      if (town.on && !town.night) (softly(alone), takesSun(alone));
       void shadersOf(r, Picture.can(r) ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }) : null, alone, new THREE.PerspectiveCamera(), alone);
       town.mark("he is made, his paint asked for");
     } catch (e) {
@@ -629,7 +631,11 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     async later(rest) {
       for (const job of jobs.splice(0)) await job(rest);
     },
-    shaders: () => shadersOf(r, picture?.target ?? null, scene, cam, scene),
+    shaders() {
+      // (The sun is given to every material at the first picture, and each was then built a second time: so it is given before they are asked for.)
+      if (!night) (softly(scene), takesSun(scene));
+      return shadersOf(r, picture?.target ?? null, scene, cam, scene);
+    },
     ahead(theirs = room ?? undefined) {
       if (!theirs) return Promise.resolve();
       // (The lights are counted as the shaders are asked for, not when they are ready: the street's are off for that moment only.)
