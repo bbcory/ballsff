@@ -116,9 +116,9 @@ function side(draw: (s: THREE.Shape) => void, wide: number, round: number): THRE
 function car(add: Add, color: string): void {
   const paint = col(color), dark = paint.clone().multiplyScalar(0.5), GLASS = "#3f6f96", top = color === "#e8735a" || color === "#35b0a8" ? col(CREAM) : paint;
   const [PAINT, PANE] = [0.5, 1];
-  add(loft([[-6.3, 1.7, 1.2, 2.2], [-6.05, 2.35, 0.95, 2.6], [-5.2, 2.75, 0.85, 2.95], [-3.9, 2.95, 0.85, 3.2], [-2.2, 3, 0.85, 3.35], [2.5, 3, 0.85, 3.4], [4.3, 2.9, 0.85, 3.3], [5.6, 2.65, 0.95, 3], [6.15, 2.25, 1.1, 2.6], [6.35, 1.7, 1.3, 2.2]], 0.4, 10, 0.1), paint, 0, 0, 0, undefined, undefined, PAINT);
+  add(loft([[-6.3, 1.7, 1.2, 2.2], [-6.05, 2.35, 0.95, 2.6], [-5.2, 2.75, 0.85, 2.95], [-3.9, 2.95, 0.85, 3.2], [-2.2, 3, 0.85, 3.35], [2.5, 3, 0.85, 3.4], [4.3, 2.9, 0.85, 3.3], [5.6, 2.65, 0.95, 3], [6.15, 2.25, 1.1, 2.6], [6.35, 1.7, 1.3, 2.2]], 0.4, 9, 0.1), paint, 0, 0, 0, undefined, undefined, PAINT);
   // The cabin, all glass; its roof; the posts between the panes.
-  add(loft([[-2.75, 2.1, 3.2, 3.35], [-1.5, 2.42, 3.1, 4.55], [-0.4, 2.5, 3.1, 5.05], [2.4, 2.5, 3.1, 5.05], [3.9, 2.4, 3.1, 4.5], [5, 2.1, 3.2, 3.35]], 0.42, 8, 0.2), GLASS, 0, 0, 0, undefined, undefined, PANE);
+  add(loft([[-2.75, 2.1, 3.2, 3.35], [-1.5, 2.42, 3.1, 4.55], [-0.4, 2.5, 3.1, 5.05], [2.4, 2.5, 3.1, 5.05], [3.9, 2.4, 3.1, 4.5], [5, 2.1, 3.2, 3.35]], 0.42, 7, 0.2), GLASS, 0, 0, 0, undefined, undefined, PANE);
   add(loft([[-1.15, 1.7, 4.66, 4.8], [-0.55, 2.02, 4.62, 5.18], [2.5, 2.02, 4.62, 5.2], [3.35, 1.7, 4.62, 4.8]], 0.5, 6, 0.1), top, 0, 0, 0, undefined, undefined, PAINT);
   for (const s of [-1, 1]) {
     const rod = (z0: number, y0: number, z1: number, y1: number, x0: number, x1: number, r: number) => {
@@ -136,8 +136,8 @@ function car(add: Add, color: string): void {
     const face = (r: number, n: number, c: string, out: number, z: number, gloss: number) => add(new THREE.CircleGeometry(r, n).rotateY((s * Math.PI) / 2), c, s * (2.62 + out), 1.28, z, undefined, undefined, gloss);
     for (const z of [-3.9, 3.9]) {
       face(1.62, 12, "#14161c", 0.36, z, 0);
-      add(new THREE.TorusGeometry(1.6, 0.2, 3, 7, Math.PI).rotateY(Math.PI / 2), paint, s * 2.9, 1.2, z, undefined, undefined, PAINT);
-      add(new THREE.TorusGeometry(0.98, 0.32, 4, 9).rotateY(Math.PI / 2), BLACK, s * 2.86, 1.28, z);
+      add(new THREE.TorusGeometry(1.6, 0.2, 3, 9, Math.PI).rotateY(Math.PI / 2), paint, s * 2.9, 1.2, z, undefined, undefined, PAINT);
+      add(new THREE.TorusGeometry(0.98, 0.32, 3, 13).rotateY(Math.PI / 2), BLACK, s * 2.86, 1.28, z);
       face(0.86, 10, CREAM, 0.4, z, 0.3);
       face(0.56, 8, STEEL, 0.44, z, 0.95);
     }
