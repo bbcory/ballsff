@@ -21,7 +21,9 @@ export function backGame(save: any, id: string, g: number, rated = 97) {
   return s;
 }
 /** What a thumb does with the takeover that the plain one (play/thumbs.ts) never would: over a man who stands, and the brakes with the other way right after. Its own random numbers. */
-export function knows(sim: any, me: string, skill: number, rng: Rng, id = "") {
+export function knows(sim: any, me: string, skill: number, rng: Rng, id = "", dumb = false) {
+  // (Cutback: only where the other side is freer than the one he is running to, as anybody would.)
+  const free = (c: any, side: number) => sim.ents.filter((e: any) => e.side === "d" && e.stun <= 0 && e !== c && (e.x - c.x) * side > -0.4 && (e.x - c.x) * side < 6 && e.y > c.y - 1.5 && e.y < c.y + 6).reduce((n: number, e: any) => n + (e.blk ? 0.5 : 1), 0);
   const what = sim.o.take?.what;
   // (With the lane lit he runs where it is, before and with the rule: that is what it is for.)
   if (id === "main.eyes" && sim.o.play.kind === "run" && rng.next() < 0.3 + skill * 0.6) {
@@ -57,7 +59,7 @@ export function knows(sim: any, me: string, skill: number, rng: Rng, id = "") {
       const w = this.duel;
       if (w && w.id !== man && w.eta < 0.55) {
         man = w.id;
-        if (Math.abs(c.vx) > 1.5 && this.moveCd <= 0 && rng.next() < 0.25 + skill * 0.5) (way = -Math.sign(c.vx)), (go = this.t), this.juke(0);
+        if (Math.abs(c.vx) > 1.5 && this.moveCd <= 0 && (dumb || free(c, -Math.sign(c.vx)) + 0.5 < free(c, Math.sign(c.vx))) && rng.next() < 0.25 + skill * 0.5) (way = -Math.sign(c.vx)), (go = this.t), this.juke(0);
       }
       if (this.t - go > 0.12 + (1 - skill) * 0.3 && this.t - go < 0.65) this.dirVec = [way * 0.8, 0.6];
     }
