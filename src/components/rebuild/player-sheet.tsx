@@ -6,6 +6,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import "./app/poster-league.css";
+import { Hard } from "./hard";
 import { X } from "lucide-react";
 import { askConfirm } from "@/components/confirm-host";
 import { capHit, fmtMoney, lastSeason, restructurePlan } from "@/lib/rebuild/contracts";
@@ -402,7 +403,7 @@ function ContractPanel({ save, p }: { save: RebuildSave; p: Player }) {
   const top = Math.max(1, ...years.map((y) => (c.base[y - c.s] ?? 0) + (c.pro[y - c.s] ?? 0)));
   const total = years.reduce((s, y) => s + (c.base[y - c.s] ?? 0) + (c.pro[y - c.s] ?? 0), 0);
   return (
-    <Section title="Contract" action={<span className="shrink-0 text-[11px] text-muted-foreground">{c.real ? "Real contract" : c.rk ? "Rookie deal" : "App-made deal"}</span>}>
+    <Section title={<Hard w="nfl.caphit" now={p.st === "ps" ? undefined : `He counts ${fmtMoney(capHit(c, year))} against your ${year} cap.`}>Contract</Hard>} action={<span className="shrink-0 text-[11px] text-muted-foreground">{c.real ? "Real contract" : c.rk ? "Rookie deal" : "App-made deal"}</span>}>
       <StatStrip
         cells={[
           { label: `${year} cap hit`, value: p.st === "ps" ? "PS" : fmtMoney(capHit(c, year)), sub: p.st === "ps" ? "Practice squad pay" : undefined },
@@ -433,6 +434,7 @@ function ContractPanel({ save, p }: { save: RebuildSave; p: Player }) {
         </span>
         <span className="flex items-center gap-1.5">
           <i className="h-2 w-2 bg-primary" /> Bonus: already paid, stays on your cap if he's released or traded
+          <Hard w="nfl.guaranteed" now={`${fmtMoney(gtd)} of his ${fmtMoney(total)} is guaranteed.`} />
         </span>
       </div>
     </Section>
@@ -443,7 +445,7 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
   const mine = p.t === save.team;
   const poster = arcadeOn();
   const buttons: ReactNode[] = [];
-  const btn = (key: string, label: string, onClick: () => void, tone: "primary" | "plain" | "danger" = "plain") =>
+  const btn = (key: string, label: ReactNode, onClick: () => void, tone: "primary" | "plain" | "danger" = "plain") =>
     buttons.push(
       <button
         key={key}
@@ -458,34 +460,36 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
 
   if (mine) {
     if (open && p.st !== "ps") btn("shop", "Shop him in a trade", () => goTrade(encodeDeal({ to: (save.team + 1) % save.teams.length, give: [{ kind: "player", id: p.id }], get: [] })));
-    if (p.st === "act" && p.inj && p.inj.w > 0) btn("ir", "Place on IR", () => act(update, (s) => placeOnIr(s, p.id), `${p.n} is on injured reserve.`));
+    if (p.st === "act" && p.inj && p.inj.w > 0) btn("ir", <Hard w="nfl.ir">Place on IR</Hard>, () => act(update, (s) => placeOnIr(s, p.id), `${p.n} is on injured reserve.`));
     if (p.st === "ir") {
       const can = canActivate(save, p);
       btn("act", "Activate from IR", () => act(update, (s) => activateFromIr(s, p.id), `${p.n} is back on the active roster.`), can.ok ? "primary" : "plain");
     }
     if (p.st === "ps") btn("promote", "Sign to the 53", () => act(update, (s) => promote(s, p.id), `${p.n} is on the active roster.`), "primary");
-    if (p.st === "act" && p.exp <= 9 && capHit(p.k, save.season) <= 1_500) btn("demote", "Move to practice squad", () => act(update, (s) => demote(s, p.id), `${p.n} was waived.`));
+    if (p.st === "act" && p.exp <= 9 && capHit(p.k, save.season) <= 1_500) btn("demote", <Hard w="nfl.ps">Move to practice squad</Hard>, () => act(update, (s) => demote(s, p.id), `${p.n} was waived.`));
     const plan = restructurePlan(p, save.season, 1 - weeksPaid(save) / 18);
     if (plan && p.st !== "ps")
-      btn("restructure", `Restructure +${fmtMoney(plan.saved)}`, async () => {
+      btn("restructure", <Hard w="nfl.restructure" now={`Frees ${fmtMoney(plan.saved)} of ${save.season} space now.`}>{`Restructure +${fmtMoney(plan.saved)}`}</Hard>, async () => {
         const later = plan.later.reduce((a, b) => a + b, 0);
         const ok = await askConfirm({
           title: `Restructure ${p.n}?`,
-          description: `${fmtMoney(plan.amount)} of his salary becomes bonus. You get ${fmtMoney(plan.saved)} of ${save.season} cap space now and add ${fmtMoney(later)} to the next ${plan.later.length} ${plan.later.length === 1 ? "season" : "seasons"}. It makes him harder to release later.`,
+          description: `${poster ? `Free ${fmtMoney(plan.saved)} now, pay it later. ` : ""}${fmtMoney(plan.amount)} of his salary becomes bonus. You get ${fmtMoney(plan.saved)} of ${save.season} cap space now and add ${fmtMoney(later)} to the next ${plan.later.length} ${plan.later.length === 1 ? "season" : "seasons"}. It makes him harder to release later.`,
           confirmLabel: "Restructure",
         });
         if (ok) act(update, (s) => restructure(s, p.id), "Contract restructured.");
       });
+    const still = cutPreview(save, p);
+    const owed = still.now - still.paid + still.next;
     btn(
       "cut",
-      "Release",
+      <Hard w="nfl.dead" now={owed > 0 ? `Cutting him still costs ${fmtMoney(owed)}.` : "Cutting him costs nothing more."}>Release</Hard>,
       async () => {
         const pv = cutPreview(save, p);
         const dead = pv.now - pv.paid + pv.next;
         const net = capHit(p.k, save.season) - pv.now;
         const ok = await askConfirm({
           title: `Release ${p.n}?`,
-          description: `${net >= 0 ? `Saves ${fmtMoney(net)}` : `Costs ${fmtMoney(-net)}`} of ${save.season} cap space.${dead > 0 ? ` ${fmtMoney(dead)} stays on your cap as dead money.` : " No dead money."}${pv.waivers ? " He goes on waivers first, where any team can claim him." : " He becomes a free agent right away."}`,
+          description: `${net >= 0 ? `Saves ${fmtMoney(net)}` : `Costs ${fmtMoney(-net)}`} of ${save.season} cap space.${dead > 0 ? (poster ? ` Cutting him still costs ${fmtMoney(dead)}.` : ` ${fmtMoney(dead)} stays on your cap as dead money.`) : " No dead money."}${pv.waivers ? " He goes on waivers first, where any team can claim him." : " He becomes a free agent right away."}`,
           confirmLabel: "Release",
           destructive: true,
         });

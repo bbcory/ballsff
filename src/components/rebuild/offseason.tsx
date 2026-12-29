@@ -52,6 +52,7 @@ import { rosterOf, STAGE_LABEL, STAGES, type RebuildSave } from "@/lib/rebuild/s
 import type { Player, Pos } from "@/lib/rebuild/types";
 import { act } from "./act";
 import { Chips, lastName, TeamMark } from "./kit";
+import { Hard } from "./hard";
 import { celebrate, Cta, Delta, Flag, Ghost, Plate, PlayerRow, SecLink, Section, StatStrip, teamVars } from "./ui";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
@@ -394,7 +395,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
   const askTotal = open.filter((p) => slotOn(save, me, p).starter).reduce((s, p) => s + marketAsk(save, p).apy, 0);
   return (
     <>
-      <Section title="Contracts that are up">
+      <Section title={<Hard w="nfl.cap" now={`You have ${fmtMoney(sheet.space)} to spend in ${sheet.year}.`}>Contracts that are up</Hard>}>
         <StatStrip
           cells={[
             { label: `${sheet.year} cap space`, value: fmtMoney(sheet.space), tone: sheet.space < 0 ? "bad" : undefined },
@@ -403,7 +404,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
           ]}
         />
         <p className="mt-2 text-xs text-muted-foreground">
-          Re-sign who you want to keep, tag one star ({tagUsed ? "your tag is used" : "your franchise or transition tag is still free"}), or let them go. Anyone unsigned when you continue becomes a free agent.
+          Re-sign who you want to keep, tag one star ({tagUsed ? "your tag is used" : "your franchise or transition tag is still free"})<Hard w="nfl.tag" now={tagUsed ? "You've used this year's tag." : "Your tag for this year is free."} />, or let them go. Anyone unsigned when you continue becomes a free agent.
         </p>
         <div className="mt-2 space-y-2">
           {list.map((p) => {
@@ -476,7 +477,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
                       </RowBtn>
                       {tags.map((k) => (
                         <RowBtn key={k} quiet onClick={() => act(update, (s) => applyTag(s, p.id, k), `${p.n} tagged.`)}>
-                          {k === "F" ? "Franchise" : k === "T" ? "Transition" : k === "R" ? "Tender" : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
+                          {k === "F" ? "Franchise" : k === "T" ? <Hard w="nfl.transition">Transition</Hard> : k === "R" ? <Hard w="nfl.tender">Tender</Hard> : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
                         </RowBtn>
                       ))}
                     </div>
@@ -491,7 +492,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
 
       {finals.length > 0 && (
         <Section title="Entering their last year">
-          <p className="mb-1 text-xs text-muted-foreground">Extend them now, a year before they can leave, or pick up a first-rounder's fifth-year option.</p>
+          <p className="mb-1 text-xs text-muted-foreground">Extend them now, a year before they can leave, or pick up a first-rounder's <Hard w="nfl.fifth">fifth-year option</Hard>.</p>
           <div className="rb-list">
             {finals.map((p) => {
               const t = trendOf(p);
@@ -818,7 +819,7 @@ function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
         if (!p) return null;
         const b = keepBrief(save, p, sh.apy);
         return (
-          <Section key={sh.id} title="Offer sheet">
+          <Section key={sh.id} title={<Hard w="nfl.sheet">Offer sheet</Hard>}>
             <div className="rb-board px-3 py-2.5">
               <PlayerRow p={p} team={save.teams[me]} sub={`Age ${p.age} · ${AGE_NOTE[agePhase(p)]}`} right={<Plate v={p.ovr} />} onClick={() => openPlayer(p.id)} />
               <p className="border-t border-border/70 pt-2 text-sm">
@@ -1130,7 +1131,7 @@ function CutdownCard({ save, update, openPlayer }: Props) {
           { label: `${sheet.year} cap space`, value: fmtMoney(sheet.space), tone: sheet.space < 0 ? "bad" : undefined },
         ]}
       />
-      <p className="mt-2 text-xs text-muted-foreground">Players with two seasons or fewer can go straight to the practice squad. “Likely cut” marks the ones a typical front office would let go.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Players with two seasons or fewer can go straight to the <Hard w="nfl.ps" now={`Yours has ${sheet.ps} of ${PS_MAX}.`}>practice squad</Hard>. “Likely cut” marks the ones a typical front office would let go.</p>
       <Ghost className="mt-2 w-full" icon={Sparkles} onClick={() => act(update, (s) => autoCutdown(s), "Done.")}>
         Cut to 53 for me
       </Ghost>
