@@ -318,7 +318,7 @@ export interface Props {
   paints(p: Shown, k: number): void;
 }
 /** What is done in a scene besides talking. */
-export function doing(s: TownScene, p: Props): { does?(d: Doing): void; holds?(): boolean; ends?(): void; /** Done to his own body, after it has been moved. */ him?(ath: Athlete, dt: number): void } {
+export function doing(s: TownScene & { /** On the phone at home. */ calls?: boolean }, p: Props): { does?(d: Doing): void; holds?(): boolean; ends?(): void; /** Done to his own body, after it has been moved. */ him?(ath: Athlete, dt: number): void } {
   const his = `THE ${p.name}`;
   if (s.show.id === "nba.town.board" || s.show.id === "nba.town.earned-back") {
     // The board: a cloth goes over the name that is on it, and the other one is chalked in its place.
@@ -361,7 +361,7 @@ export function doing(s: TownScene, p: Props): { does?(d: Doing): void; holds?()
       holds: () => k > 0 && k < 1,
     };
   }
-  if (s.show.id === "nba.eat.asked" || s.room === "YOUR PHONE") {
+  if (s.show.id === "nba.eat.asked" || s.room === "YOUR PHONE" || s.calls) {
     const holds = s.text ? reads : calls;
     // His own phone, up to his ear, and away again when it is over.
     let k = 0, it: THREE.Mesh | null = null, over = false;
