@@ -300,6 +300,9 @@ function bold(h: HairDef): HairDef {
 const isCurly = (h: HairDef) =>
   (h.curl ?? 0) >= 0.8 && h.len > 0.0075 && !h.flat && !h.locks && !h.pat;
 const isAfro = (h: HairDef) => isCurly(h) && (h.tuft ?? 0) < 0.6 && !h.strip;
+/** The cuts seen as coils, not strands (the short fade, the afros, the high top, the two hawks): a grain that reads at a phone's size, a broken hairline, a fade skin comes through. */
+const COILED = new Set(["short", "miniafro", "afro", "bigafro", "afrofade", "hightop", "frohawk", "mohawk"]);
+const isCoiled = (h: HairDef) => COILED.has(h.v);
 /** How far down from the crown reaches a height, going that way. */
 function downTo(sk: Skull, az: number, y: number): number {
   let [a, b] = [0.05, 2.4];
@@ -337,10 +340,12 @@ function stand(h: HairDef, m: HairMap, sk: Skull, L0: number, az: number, el: nu
   if (h.way === "back") L *= 1 + 0.3 * front * smooth((1.3 - el) / 0.5);
   if (h.way === "side") L *= 1 + 0.45 * smooth((s[0] + 0.02) / 0.05) * high;
   if (h.strip || h.flat) return L;
+  if (isAfro(h)) L *= 1 - 0.55 * smooth((Math.cos(az) + 0.1) / 0.7) * (1 - smooth(d / 0.05));
   // The edge rolls in: tighter at the front, longer down the back of his neck.
   const w = Math.min(0.06, 0.006 + L * 1.3);
   return L * lerp(isCurly(h) ? 0.1 : 0.28, 1, Math.sqrt(1 - (1 - clamp(d / w)) ** 2));
 }
+const dice2 = (a: number, e: number, seed: number) => ((Math.imul(a * 131 + e * 7919 + seed + 1, 2654435761) >>> 13) & 1023) / 1023;
 function mop(
   g: Pile,
   sk: Skull,
@@ -365,7 +370,8 @@ function mop(
         ? 0.0052
         : h.len * 0.92 + 0.0035;
   const curly = isCurly(h);
-  const combed = !curly && !h.flat && !h.pat && h.len > 0.0038;
+  const coiled = isCoiled(h);
+  const combed = !curly && !coiled && !h.flat && !h.pat && h.len > 0.0038;
   const P: (V3 | null)[] = [];
   const grown: number[] = [];
   const S0: V3[] = [];
@@ -422,6 +428,8 @@ function mop(
         const k = smooth((s[1] - 0.945) / 0.03);
         L = lerp(Math.min(L, 0.0085), Math.max(0.002, h.flat + 0.012 - s[1]), k);
         [dx, dy, dz] = [dx * lerp(1, 0.1, k), lerp(dy, 1, k), dz * lerp(1, 0.1, k)];
+        // (The corner where top meets side is taken off.)
+        L -= 0.02 * L * 4 * k * (1 - k) + 0.0035 * 4 * k * (1 - k);
       }
       if (band) {
         const by = s[1] - band.y(az);
@@ -437,10 +445,16 @@ function mop(
             ? -0.008
             : -0.0025
           : Math.max(band ? 0.0012 : 0.0034, (L + 0.0006) * (0.6 + 0.4 * Math.sqrt(1 - (1 - k) * (1 - k))));
+      // Coils make a broken outline: each corner a little in or out (no triangle more).
+      const rough = coiled && e > 0 && e < E! - 1 && out > 0 ? (dice2(a % A!, e, seed) - 0.5) * Math.min(h.strip ? 0.007 : 0.0034, out * (h.strip ? 0.65 : 0.4)) : 0;
       grown.push(out > 0 ? deep : e === E! && !h.strip ? 0.5 : 0);
-      S0.push(s1);
-      run.push(fl);
-      P.push([s[0] + dx * out, s[1] + dy * out, s[2] + dz * out]);
+      // (Coils are painted where they are, not where the head under them is: on a level top, a blade or the rolled edge the grain was
+      // drawn out into streaks.)
+      S0.push(coiled ? [s[0] + dx * out, s[1] + dy * out, s[2] + dz * out] : s1);
+      // (A coil's paint needs no lie of the hair: it carries where on his head this is, so only the true hairline is broken, and nothing
+      // of a mass that stands off the skin there.)
+      run.push(coiled ? [s1[1] + 4 * Math.max(0, out - 0.005), Math.abs(Math.atan2(Math.sin(az), Math.cos(az))) / rad] : fl);
+      P.push([s[0] + dx * (out + rough), s[1] + dy * (out + rough), s[2] + dz * (out + rough)]);
     }
   const W = A! + 1;
   const base = g.size;
@@ -1199,7 +1213,7 @@ ${MOUTH_GLSL}
   // A sleeve goes up inside the jersey and turns into its color there: an arm he lifts shows no edge, and no dark shoulder.
   { vec4 sl = vR.x > 0.0 ? sleeveL : sleeveR; if ( sl.a > 0.5 && ax > 0.13 && vR.y < 0.86 ) { float wr = downArm( vR.xyz ) + 0.002; float g = aa( wr ); float al = dot( vec3( ax, vR.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ); vec3 cl = mix( bodyC * 0.8, sl.rgb, smoothstep( 0.058, 0.074, al ) ); col = mix( col, cl * mix( 0.72, 1.0, smoothstep( 0.0, 0.004, - wr ) ) * open, g ); isSkin *= 1.0 - g; } }
   if ( gloveOn > 0.5 && ax > 0.2 && vR.y < 0.75 ) { float gl = downArm( vR.xyz ) + 0.006; float g = aa( - gl ); col = mix( col, mix( gloveC, edgeC, aa( abs( gl - 0.006 ) - 0.0035 ) ), g ); isSkin *= 1.0 - g; }
-  float hs = hairAt( q, ear ) * stripAt( q ); float fd = fadeAt( q );
+  float hs = hairAt( q - vec3( 0.0, coilK > 1.5 ? 0.0055 * ( vn( vec2( atan( q.x, q.z - 0.018 ) * 46.0, q.y * 520.0 ) ) - 0.42 ) : 0.0, 0.0 ), ear ) * stripAt( q ); float fd = fadeAt( q );
   float wv = patK == 1 ? 0.62 + 0.38 * smoothstep( -0.3, 0.3, sin( distance( q, vec3( 0.0, 1.03, -0.03 ) ) * 640.0 + 1.2 * sin( q.x * 120.0 ) ) ) : 1.0;
   float hr = hairs( q ); float grow = hs * mix( fadeK.z, 1.0, fd ) * rootK.x * wv;
   col = mix( col, hairC * ( 0.62 + 0.62 * hr ), clamp( grow * 1.5 - ( 1.0 - hr ) * 0.75 * ( 1.0 - grow * 0.75 ), 0.0, 0.96 ) );
@@ -1243,18 +1257,27 @@ ${MOUTH_GLSL}
 } else if ( kind == ${K.hair} || kind == ${K.beard} ) {
   if ( kind == ${K.beard} && vR.w < 1.5 && beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 ) discard;
   if ( kind == ${K.beard} && mouthBare( vM ) ) discard;
+  bool bare = false;
   vec3 base = kind == ${K.beard} ? beardC : mix( hairC, tipC, smoothstep( 0.45, 0.62, vK.x ) ); float lit;
   if ( vR.w > 2.5 ) { float sw = sin( 6.2832 * vMapUv.x + vMapUv.y * 6.5 + vK.z * 6.0 ); lit = mix( 0.34, 1.22, smoothstep( 0.42, 0.95, vK.x ) ) * mix( 0.80, 1.14, smoothstep( -0.5, 0.6, sw ) ) * ( 0.90 + 0.20 * vK.z ); }
+  if ( vR.w > 2.5 && coilK > 1.5 ) lit = mix( 0.62, 1.1, smoothstep( 0.3, 0.95, vK.x ) ) * ( 0.78 + 0.44 * vn( vMapUv * vec2( 11.0, 6.0 ) + vK.z * 17.0 ) );
+  else if ( vR.w > 2.5 ) {}
   else if ( vR.w > 1.5 ) {
     // A sculpted lock: grooves along it, dark where it starts, light where it turns.
     float gr = 0.5 + 0.5 * sin( vMapUv.x * 6.2832 * 4.0 + vK.z * 9.0 ); lit = mix( 0.72, 1.12, smoothstep( 0.0, 0.5, vK.x ) ) * mix( 0.91, 1.06, gr ) * ( 0.90 + 0.20 * vK.z );
   } else if ( vR.w > 0.5 ) { vec2 k = vec2( atan( vR.x, vR.z - 0.018 ) * 30.0, acos( clamp( ( vR.y - 0.938 ) / 0.09, -1.0, 1.0 ) ) * 34.0 ); vec2 ci = floor( k ); float cd = 1.0;
     for ( int j = -1; j <= 1; j++ ) for ( int i = -1; i <= 1; i++ ) { vec2 o = vec2( float( i ), float( j ) ); vec2 w = o + h22( ci + o ) - fract( k ); cd = min( cd, dot( w, w ) ); }
     float coil = mix( 1.12, 0.72, smoothstep( 0.05, 0.62, cd ) );
+    if ( coilK > 1.5 ) {
+      // Coils big enough to see on a phone, lit on their crowns; broken at the hairline, and thin enough down a fade for skin to show.
+      vec3 cq = vec3( vR.xyz * 215.0 ); float c1 = vn( cq.xy + cq.z * 0.71 ); float c2 = vn( cq.zy * 1.13 + 7.3 - cq.x * 0.57 ); coil = mix( 0.58, 1.36, smoothstep( 0.22, 0.78, 0.5 * ( c1 + c2 ) ) );
+      float dl = vMapUv.x - lineAt( vMapUv.y ).x; float fu = fadeK.x > 0.0 ? fadeAt( vec3( vR.x, vMapUv.x, vR.z ) ) : 1.0; float dn = vn( vec2( atan( vR.x, vR.z - 0.018 ) * 46.0, vR.y * 520.0 ) );
+      if ( dl < 0.0065 * dn - 0.0012 || dn > 0.22 + 1.1 * fu ) bare = true;
+    }
     // Combed hair: the same clumps its shape has, with fine strands in them.
     float fu = vMapUv.x + 0.13 * sin( vMapUv.y * 1.7 + sin( vMapUv.x * 0.9 ) * 2.0 ); float ed = abs( fract( fu ) - 0.5 ) * 2.0;
     float comb = mix( 1.06, 0.62, smoothstep( 0.66, 1.0, ed ) ) * ( 0.97 + 0.055 * sin( fu * 44.0 ) );
-    lit = mix( 0.62, 1.04, vK.y ) * mix( mix( 0.80 + 0.36 * hairs( vR.xyz ), coil, coilK ), comb, vK.z );
+    lit = mix( 0.62, 1.04, vK.y ) * mix( mix( 0.80 + 0.36 * hairs( vR.xyz ), coil, min( coilK, 1.0 ) ), comb, vK.z );
     if ( patK == 2 ) { float ra = atan( vR.x, max( 0.004, vR.y - 0.900 ) ) * 8.0; float c = abs( sin( ra ) ); float al = atan( vR.z, vR.y - 0.900 ) * 17.0; float sd = cos( ra ) * sin( ra ) > 0.0 ? 1.0 : -1.0;
       lit = mix( 0.70, 1.14, abs( sin( al + sd * acos( c ) * 1.3 ) ) ) * mix( 0.6, 1.0, c ); base = mix( toneC * 0.62 / max( lit, 0.2 ), base, max( smoothstep( 0.05, 0.13, c ), smoothstep( 0.922, 0.912, vR.y ) ) ); } }
   else if ( kind == ${K.beard} ) { lit = 0.60 + 0.62 * hairs( vR.xyz ); }
@@ -1265,6 +1288,8 @@ ${MOUTH_GLSL}
   col = base * lit; rough = 0.74; rimK = 1.5;
   // Coiled hair is matte, with a soft light on top and none of the hard edge.
   if ( kind == ${K.hair} && vR.w > 0.5 && coilK > 0.5 ) { rough = 0.93; rimK = 0.8; col *= 1.0 + 0.34 * smoothstep( 0.955, 1.04, vR.y ); }
+  // (Skin showing through: painted, never cut away, so nothing behind his head can be seen through his hair.)
+  if ( bare ) col = mix( toneC * 0.72, col, 0.52 );
 } else if ( kind == ${K.tie} ) { col = vec3( 0.022 ); }
 else if ( kind == ${KIND.kit} ) {
   bool front = vR.z > -0.004; vec2 uv = vec2( ( front ? vR.x : - vR.x ) / 0.30 + 0.5, ( vR.y - 0.575 ) / 0.30 );
@@ -1434,7 +1459,7 @@ function bodyMat(
     moodL: { value: new THREE.Vector4(0, 0, 0, 0) },
     moodG: { value: new THREE.Vector3(0, 0, 0) },
     lookK: { value: l.look },
-    coilK: { value: (l.map.h.curl ?? 0) >= 0.8 ? 1 : 0 },
+    coilK: { value: isCoiled(l.map.h) ? 2 : (l.map.h.curl ?? 0) >= 0.8 ? 1 : 0 },
     cutK: { value: l.brow.cut === "two" ? 2 : l.brow.cut === "one" ? 1 : 0 },
     irisC: { value: tint(l.eye) },
     markK: {
