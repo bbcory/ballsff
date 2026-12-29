@@ -1,15 +1,13 @@
 /* The Poster look (poster.css), what the screens inside a franchise need on top: loose words on the burst, lists and cards that stand by themselves, small buttons, chips, bars, flags.
    The .ps-* names do nothing at all while the look is off. */
-/* The colors, by the names poster.css is getting (UPDATE-2, part F). Until it has them they are told here once; then this block goes, and nothing else in this file holds a color but the grass and the words on it. */
-html[data-poster] { --ps-paper: #fff5df; --ps-raised: #fff; --ps-ink: #1b2233; --ps-quiet: #4a5268; --ps-line: #1b2233; --ps-hair: rgb(27 34 51 / .22); --ps-accent: #ffc738; --ps-accent-ink: #1b2233; --ps-link: #1d5fd1; --ps-good: #12663a; --ps-bad: #b3122b; --ps-warn: #855500; --ps-ring: #ffd75e; }
 
 /* Words straight on the burst: near white, never grey. (.ps-note: a line or two of help.) */
-html[data-poster] .rx-shell .ps-note { color: #fff; font-size: .8125rem; line-height: 1.4; font-weight: 600; text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
+html[data-poster] .rx-shell .ps-note { color: var(--ps-on-page); font-size: .8125rem; line-height: 1.4; font-weight: 600; text-shadow: 0 1px 2px rgb(var(--ps-shade) / .6); }
 
 /* Paper: anything that stands on the night by itself. (The same names as poster.css; .ps-pad gives it room inside.) */
 html[data-poster] .rx-shell .rb-list:not(:is(.ps-paper, .rb-board, .rx-panel, .rx-sheet) *) {
   --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --background: var(--ps-paper); --surface: var(--ps-paper); --surface-2: var(--ps-raised); --surface-3: var(--ps-hair); --card: var(--ps-paper);
-  --border: var(--ps-hair); --muted: var(--ps-hair); --secondary: var(--ps-hair); --primary: var(--ps-link); --primary-foreground: var(--ps-paper);
+  --border: var(--ps-hair); --muted: var(--ps-hair); --secondary: var(--ps-hair); --primary: var(--ps-link); --primary-foreground: var(--ps-link-ink);
   --success: var(--ps-good); --destructive: var(--ps-bad); --warning: var(--ps-warn); --tm-ink: var(--ps-ink); --tm2: var(--ps-ink);
   color: var(--ps-ink); padding: .4rem .7rem; border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); box-shadow: var(--ps-shadow);
 }
@@ -23,7 +21,7 @@ html[data-poster] :is(.rx-shell, .rx-sheet) .ps-wrap { white-space: normal; over
 @media (min-width: 360px) { html[data-poster] .rx-shell .rb-tabs { gap: .1rem; } html[data-poster] .rx-shell .rb-tab { flex: 1 0 auto; padding: 0 .4rem; font-size: 1rem; letter-spacing: .02em; } }
 
 /* Small buttons in a row of a list, and pick one of many (chips, positions, how often): white, the chosen one gold. */
-html[data-poster] :is(.rx-shell, .rx-sheet) button.bg-foreground.text-background, html[data-poster] :is(.rx-shell, .rx-sheet) .ps-small { border: 2.5px solid var(--ps-line); border-radius: 12px; background: var(--ps-raised); color: var(--ps-ink); font-weight: 700; box-shadow: 0 2px 0 rgb(0 0 0 / .35); }
+html[data-poster] :is(.rx-shell, .rx-sheet) button.bg-foreground.text-background, html[data-poster] :is(.rx-shell, .rx-sheet) .ps-small { border: 2.5px solid var(--ps-line); border-radius: 12px; background: var(--ps-raised); color: var(--ps-ink); font-weight: 700; box-shadow: 0 2px 0 rgb(var(--ps-shade) / .35); }
 html[data-poster] :is(.rx-shell, .rx-sheet) button.bg-foreground.text-background:disabled { border-color: transparent; background: none; color: var(--ps-quiet); box-shadow: none; }
 html[data-poster] :is(.rx-shell, .rx-sheet) .ps-picks button { border: 2px solid var(--ps-line); border-radius: 12px; background: var(--ps-raised); color: var(--ps-ink); font-weight: 700; box-shadow: none; }
 html[data-poster] :is(.rx-shell, .rx-sheet) .ps-picks button[aria-pressed="true"] { background: var(--ps-accent); color: var(--ps-accent-ink); }
@@ -55,14 +53,17 @@ html[data-poster] :is(.rx-shell, .rx-sheet) .ps-strip .text-primary { color: var
 html[data-poster] :is(.rx-shell, .rx-sheet) .ps-flag { border-radius: 6px; font-size: .75rem; line-height: 1.15; }
 html[data-poster] :is(.rx-shell, .rx-sheet) .ps-flag[data-tone="gold"] { border-color: var(--ps-line); background: var(--ps-accent); color: var(--ps-accent-ink); }
 
+/* (A bar as wide as the screen is never the brightest thing on it.) */
+html[data-poster] :is(.rx-shell, .rx-sheet) :is(.ps-bar, .ps-legend i) { --foreground: var(--ps-quiet); }
+
 /* (A "?" in a section's own label sits on paper, not on the night.) */
 html[data-poster] .rx-shell .rb-sec-h > span:last-child { --muted-foreground: var(--ps-quiet); }
 
 /* Lineup: a real field. */
-html[data-poster] .rx-shell .rb-field { --foreground: #fff; --muted-foreground: #fff; border: 3px solid var(--ps-line); border-radius: 18px; overflow: hidden; box-shadow: var(--ps-shadow); color: #fff; background: repeating-linear-gradient(#24633a 0 4.6rem, #1f5933 4.6rem 9.2rem); }
-html[data-poster] .rx-shell .rb-field button > span:not(.relative) { font-size: .75rem; font-weight: 700; text-shadow: 0 1px 2px rgb(0 0 0 / .7); }
+html[data-poster] .rx-shell .rb-field { --foreground: var(--ps-on-team); --muted-foreground: var(--ps-on-team); border: 3px solid var(--ps-line); border-radius: 18px; overflow: hidden; box-shadow: var(--ps-shadow); color: var(--ps-on-team); background: repeating-linear-gradient(#24633a 0 4.6rem, #1f5933 4.6rem 9.2rem); }
+html[data-poster] .rx-shell .rb-field button > span:not(.relative) { font-size: .75rem; font-weight: 700; text-shadow: 0 1px 2px rgb(var(--ps-shade) / .7); }
 html[data-poster] .rx-shell .rb-field .text-warning { color: var(--ps-ring); }
-html[data-poster] .rx-shell .rb-field .text-destructive { color: #ffb3b3; }
+html[data-poster] .rx-shell .rb-field .text-destructive { color: var(--ps-bad-page); }
 html[data-poster] .rx-shell .rb-scrimmage { height: 5px; background: var(--tm); box-shadow: 0 0 0 1.5px var(--ps-line); opacity: 1; }
 
 /* The lineup as it stands (lineup-field.tsx): every man where he lines up, ball on top. A dashed face: games don't bring him in for this formation. */
@@ -71,7 +72,7 @@ html[data-poster] .rx-shell .ps-field .rb-scrimmage { position: absolute; left: 
 html[data-poster] .rx-shell .ps-field button { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 15.2%; translate: -50% 0; }
 html[data-poster] .rx-shell .ps-field button:active { opacity: .7; }
 html[data-poster] .rx-shell .ps-field button > span:not(.relative) { font-size: .75rem; line-height: 1.15; }
-html[data-poster] .rx-shell .ps-field b { margin-top: 5px; max-width: 118%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 .9375rem/1.15 var(--font-display); letter-spacing: .02em; color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / .7); }
+html[data-poster] .rx-shell .ps-field b { margin-top: 5px; max-width: 118%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 .9375rem/1.15 var(--font-display); letter-spacing: .02em; color: var(--ps-on-team); text-shadow: 0 1px 2px rgb(var(--ps-shade) / .7); }
 html[data-poster] .rx-shell .ps-field button[data-extra] .relative::before { content: ""; position: absolute; z-index: 1; inset: -3px; border: 2px dashed var(--ps-ring); border-radius: 9px; }
 html[data-poster] .rx-shell .ps-field .rb-plate { z-index: 2; }
 html[data-poster] .rx-shell .ps-ring-means { display: inline-flex; align-items: center; gap: .35rem; margin-left: .6rem; white-space: nowrap; }
@@ -89,7 +90,8 @@ html[data-poster] .rx-shell .ps-teams button, html[data-poster] .rx-shell .ps-te
 html[data-poster] .rx-shell .ps-team-row button { min-width: 3.1rem; padding: .3rem .2rem .2rem; border: 2.5px solid transparent; border-radius: 12px; }
 html[data-poster] .rx-shell .ps-team-row button[aria-pressed="true"] { border-color: var(--ps-line); background: var(--ps-accent); }
 html[data-poster] .rx-shell :is(.ps-teams, .ps-team-row) b { font: 400 .875rem/1 var(--font-display); letter-spacing: .03em; color: var(--ps-ink); }
-html[data-poster] .rx-shell .ps-empty { border: 2.5px dashed var(--ps-paper); border-radius: 18px; color: #fff; font-weight: 700; }
+html[data-poster] .rx-shell .ps-team-row button[aria-pressed="true"] b { color: var(--ps-accent-ink); }
+html[data-poster] .rx-shell .ps-empty { border: 2.5px dashed var(--ps-on-page-quiet); border-radius: 18px; color: var(--ps-on-page); font-weight: 700; }
 html[data-poster] .rx-shell .ps-picker { border-radius: 22px 22px 0 0; border-bottom: 0; }
 
 /* Averages can be seen on paper too, a switched-off main button is quiet, not dirty; and no word is under 12 points. */

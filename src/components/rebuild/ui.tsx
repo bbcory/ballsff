@@ -212,7 +212,7 @@ export function StackBar({ parts, total, height = 14, className = "" }: { parts:
 
 export function Legend({ parts, fmt }: { parts: BarPart[]; fmt: (v: number) => string }) {
   return (
-    <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1">
+    <div className="ps-legend mt-2 flex flex-wrap gap-x-3.5 gap-y-1">
       {parts
         .filter((p) => p.v > 0)
         .map((p) => (
