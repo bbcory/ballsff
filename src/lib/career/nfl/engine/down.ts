@@ -53,6 +53,8 @@ export interface DownSetup {
   hot?: Ability | null | undefined;
   /** A quarterback's deep takeover, while it is on (rebuild/play/take.ts). Arcade only. */
   take?: Take | undefined;
+  /** Tackled short of the goal line is short (rebuild/play/goal.ts). */
+  goal?: boolean | undefined;
   /** How often what he takes away, or the passer he gets to, is his (keen.ts `keepOf`). Arcade only. */
   keep?: number | undefined;
   /** How much the defense minds him for what he has done lately (keen.ts). Arcade only. */
@@ -149,7 +151,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.ownCuts && this.job === "skill" ? { ownCuts: true } : {}), ...(s.hole && s.play.kind === "run" ? { hole: { me: s.me } } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.take ? { take: { by: s.me, what: s.take } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : { both: true }), ...(s.duel.stood ? { stood: s.duel.stood } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(s.keep !== undefined && s.keep < 1 ? { keep: { id: s.me, odds: s.keep } } : {}), ...(ratedAt(s.pos, [s.def.CB].flat().find((p) => p?.id === s.me)) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.ownCuts && this.job === "skill" ? { ownCuts: true } : {}), ...(s.hole && s.play.kind === "run" ? { hole: { me: s.me } } : {}), ...(s.goal ? { goal: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.take ? { take: { by: s.me, what: s.take } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : { both: true }), ...(s.duel.stood ? { stood: s.duel.stood } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(s.keep !== undefined && s.keep < 1 ? { keep: { id: s.me, odds: s.keep } } : {}), ...(ratedAt(s.pos, [s.def.CB].flat().find((p) => p?.id === s.me)) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;
