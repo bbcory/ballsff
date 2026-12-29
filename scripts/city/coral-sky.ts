@@ -14,10 +14,16 @@ export function cloudMap(w = CW, h = CH): Uint8Array<ArrayBuffer> {
     const s = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453;
     return s - Math.floor(s);
   };
+  // (The noise's dots, worked out once each: every dot of the cloud asks for twelve of them.)
+  const lattice = [0, 1, 2].map((k) => {
+    const round = 28 * 2 ** k, high = Math.ceil(6.4 * 2 ** k) + 8, l = new Float64Array(round * high);
+    for (let v = 5; v < high; v++) for (let u = 0; u < round; u++) l[v * round + u] = hash(u, v, k);
+    return l;
+  });
   const noise = (x: number, y: number, round: number, k: number) => {
-    const [i, j] = [Math.floor(x), Math.floor(y)], [f, g] = [x - i, y - j], [a, b] = [f * f * (3 - 2 * f), g * g * (3 - 2 * g)];
-    const at = (u: number, v: number) => hash(((u % round) + round) % round, v, k);
-    return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
+    const [i, j] = [Math.floor(x), Math.floor(y)], f = x - i, g = y - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g);
+    const l = lattice[k]!, u = i % round, u2 = (i + 1) % round, row = j * round;
+    return (l[row + u]! * (1 - a) + l[row + u2]! * a) * (1 - b) + (l[row + round + u]! * (1 - a) + l[row + round + u2]! * a) * b;
   };
   // Heaps of round puffs on a flat foot, ten of them round the sky, high in the middle and low at the ends; a little noise frays their edge. (Degrees: across, and up.)
   const [ACROSS, UP] = [360 / w, 36 / h], puffs: [number, number, number, number][] = [];
@@ -28,14 +34,22 @@ export function cloudMap(w = CW, h = CH): Uint8Array<ArrayBuffer> {
       puffs.push([mid + k * wide * 2, foot + r * (0.4 + 0.75 * hash(c, i, 7)), r * 1.35, foot]);
     }
   }
+  // Each puff over its own patch only (all of them asked about every dot was a tenth of a second of the street's building).
+  const sums = new Float64Array(w * h), feet = new Float64Array(w * h);
+  for (const [px, py, r, low] of puffs) {
+    const rr = Math.abs(r), [y0, y1] = [Math.max(0, Math.floor((py - rr) / UP) - 1), Math.min(h - 1, Math.ceil((py + rr) / UP) + 1)];
+    const [x0, x1] = [Math.floor((px - rr) / ACROSS) - 1, Math.ceil((px + rr) / ACROSS) + 1];
+    for (let y = y0; y <= y1; y++)
+      for (let xx = x0; xx <= x1; xx++) {
+        const x = ((xx % w) + w) % w, at = y * w + x;
+        const dx = ((((x + 0.5) * ACROSS - px) % 360) + 540) % 360 - 180, dy = (y + 0.5) * UP - py, d = (dx * dx + dy * dy) / (r * r);
+        if (d < 1) (sums[at] = Math.max(sums[at]!, 1 - Math.sqrt(d))), (feet[at] = Math.max(feet[at]!, low));
+      }
+  }
   const out = new Uint8Array(w * h);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      let [sum, foot] = [0, 0];
-      for (const [px, py, r, low] of puffs) {
-        const dx = ((((x + 0.5) * ACROSS - px) % 360) + 540) % 360 - 180, dy = (y + 0.5) * UP - py, d = (dx * dx + dy * dy) / (r * r);
-        if (d < 1) (sum = Math.max(sum, 1 - Math.sqrt(d))), (foot = Math.max(foot, low));
-      }
+      const sum = sums[y * w + x]!, foot = feet[y * w + x]!;
       if (!sum || !y) continue;
       const [u, v] = [x / w, y / h];
       let s = 0;
@@ -45,6 +59,9 @@ export function cloudMap(w = CW, h = CH): Uint8Array<ArrayBuffer> {
     }
   return out;
 }
+
+/** Always the same clouds: painted once, however often the street is built. */
+let made: Uint8Array<ArrayBuffer> | null = null;
 
 export interface SkyLook {
   low: THREE.Color;
@@ -61,7 +78,7 @@ export interface SkyLook {
 /** `o` is kept: whoever goes through the day moves its colors and `orb` (town-day.ts) and the sky follows. `disc`: the sun or moon itself (0 = none), and how big (its cosine). */
 export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { value: number } = { value: 0 }, big: { value: number } = { value: 0.99985 }): THREE.Mesh {
   const orb = new THREE.Vector3(...o.orb).normalize();
-  const map = keep(new THREE.DataTexture(cloudMap(), CW, CH, THREE.RedFormat));
+  const map = keep(new THREE.DataTexture((made ??= cloudMap()), CW, CH, THREE.RedFormat));
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.MirroredRepeatWrapping;
   map.minFilter = map.magFilter = THREE.LinearFilter;
