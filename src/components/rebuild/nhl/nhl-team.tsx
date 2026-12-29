@@ -110,7 +110,7 @@ function LineSheet({ save, update, openPlayer }: P) {
             const c = lineChem(ps, r, save.chem[unitKey(row)] ?? 0);
             const g = unitGrades(ps);
             return (
-              <div key={r} className="mt-4">
+              <div key={r} className="nh-unit mt-4">
                 <div className="mb-1 flex items-center gap-2"><span className="flex-1 font-display text-base">{["First line", "Second line", "Third line", "Fourth line"][r]}</span><span className="text-[11px] text-muted-foreground">Off {g.off} · Def {g.def}</span>{tag(c, `${["First", "Second", "Third", "Fourth"][r]} line`)}</div>
                 <div className="grid grid-cols-3 gap-1.5">{row.map((_, i) => slot({ k: "f", r, i }, FW[i] ?? ""))}</div>
               </div>
@@ -121,20 +121,20 @@ function LineSheet({ save, update, openPlayer }: P) {
               const ps = row.map(by).filter((p): p is HPlayer => !!p);
               const c = pairChem(ps, save.chem[unitKey(row)] ?? 0);
               return (
-                <div key={r}>
+                <div key={r} className="nh-unit">
                   <div className="mb-1 flex items-center gap-2"><span className="flex-1 font-display text-base">{["First pair", "Second pair", "Third pair"][r]}</span>{tag(c, `${["First", "Second", "Third"][r]} pair`)}</div>
                   <div className="grid grid-cols-2 gap-1.5">{row.map((_, i) => slot({ k: "d", r, i }, i === 0 ? "Left" : "Right"))}</div>
                 </div>
               );
             })}
           </div>
-          <div className="mt-5"><div className="mb-1 font-display text-base">In goal</div><div className="grid grid-cols-2 gap-1.5">{[0, 1].map((i) => slot({ k: "g", r: 0, i }, i === 0 ? "Starter" : "Backup"))}</div></div>
+          <div className="nh-unit mt-5"><div className="mb-1 font-display text-base">In goal</div><div className="grid grid-cols-2 gap-1.5">{[0, 1].map((i) => slot({ k: "g", r: 0, i }, i === 0 ? "Starter" : "Backup"))}</div></div>
           <Rule>The backup takes most second nights of back-to-backs, whoever you list first.</Rule>
         </>
       ) : (
         <>
-          {l.pp.map((row, r) => <div key={r} className="mt-4"><div className="mb-1 font-display text-base">Power play {r + 1}</div><div className="grid grid-cols-5 gap-1">{row.map((_, i) => slot({ k: "pp", r, i }, i === 4 ? "Point" : i === 3 && r === 1 ? "Point" : "Fwd"))}</div></div>)}
-          {l.pk.map((row, r) => <div key={r} className="mt-4"><div className="mb-1 font-display text-base">Penalty kill {r + 1}</div><div className="grid grid-cols-4 gap-1.5">{row.map((_, i) => slot({ k: "pk", r, i }, i < 2 ? "Fwd" : "D"))}</div></div>)}
+          {l.pp.map((row, r) => <div key={r} className="nh-unit mt-4"><div className="mb-1 font-display text-base">Power play {r + 1}</div><div className="grid grid-cols-5 gap-1">{row.map((_, i) => slot({ k: "pp", r, i }, i === 4 ? "Point" : i === 3 && r === 1 ? "Point" : "Fwd"))}</div></div>)}
+          {l.pk.map((row, r) => <div key={r} className="nh-unit mt-4"><div className="mb-1 font-display text-base">Penalty kill {r + 1}</div><div className="grid grid-cols-4 gap-1.5">{row.map((_, i) => slot({ k: "pk", r, i }, i < 2 ? "Fwd" : "D"))}</div></div>)}
         </>
       )}
       {spare.length > 0 && <Section title="Not dressed"><div className="nh-list">{spare.map((p) => <PlayerRow key={p.id} save={save} p={p} onClick={() => openPlayer(p.id)} sub={p.inj ? injuryText(p) : seasonText(save, p) || "Healthy"} right={<Plate v={p.ovr} />} />)}</div></Section>}

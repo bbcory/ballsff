@@ -1,4 +1,5 @@
 /** Rebuild NHL — Office: the cap desk, the trade desk, free agents, the waiver wire and offer sheets. */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
@@ -129,7 +130,7 @@ function TradeDesk({ save, update, openPlayer, deal, setDeal }: P & { deal: stri
           {(["sell", "buy", "hold"] as const).map((m) => (
             <div key={m} className="mb-4">
               <p className="mb-1.5 text-xs text-muted-foreground">{MODE_TEXT[m]}</p>
-              <div className="grid grid-cols-4 gap-1.5">{modes.filter((x) => x.m === m).map(({ t }) => <button key={t} type="button" onClick={() => setDeal(`${t}~~`)} className="flex min-h-14 flex-col items-center justify-center gap-1 border border-border active:bg-surface-2"><Mark team={save.teams[t]} size={22} /><span className="text-[10px] text-muted-foreground">{ordinal(order.indexOf(t) + 1)}</span></button>)}</div>
+              <div className="nh-call grid grid-cols-4 gap-1.5">{modes.filter((x) => x.m === m).map(({ t }) => <button key={t} type="button" onClick={() => setDeal(`${t}~~`)} className="flex min-h-14 flex-col items-center justify-center gap-1 border border-border active:bg-surface-2"><Mark team={save.teams[t]} size={22} /><span className="text-[10px] text-muted-foreground">{arcadeOn() && `${save.teams[t]?.nick} · `}{ordinal(order.indexOf(t) + 1)}</span></button>)}</div>
             </div>
           ))}
           {save.phase === "season" && <Rule>{RULE_TEXT.deadline}</Rule>}
