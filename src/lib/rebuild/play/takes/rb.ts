@@ -31,7 +31,7 @@ export const RB_LINES: Record<RbTake, string> = {
   daylight: "The hole lights up before you have the ball, and past the line too. It can still close",
   cutback: "Hit the brakes, then go the other way at full speed. Not without the brakes",
   frenzy: "Your second juke in a row is as good as the first. The third one is tired",
-  freight: "Shoulder down, then keep tapping and you drag the tackler with you. A second man ends it",
+  freight: "When one man has you, keep tapping and you drag him with you. A second man ends it",
   wreck: "Lower your shoulder and the ball stays in your arms. You are no faster for it",
   armor: "Break a tackle and you hardly slow down. You still have to break it",
   seer: "Ghosts show where the two nearest tacklers are headed. It is a guess, they can still turn",
@@ -54,8 +54,8 @@ export const RB = {
   cutback: { turn: 0.6, push: 0.45, accel: 75, side: 0.45 },
   /** The second juke, so long after the first: how much sooner it can come. */
   frenzy: { soon: 1.5, wait: 0.6 },
-  /** Dragging one man along: yards a second, seconds a tap, seconds in all, and how near a second man ends it. */
-  freight: { speed: 2.4, tap: 0.35, most: 1, second: 1.3 },
+  /** Dragging one man along: yards a second, seconds for the first tap, seconds a tap, seconds in all, and how near a second man ends it. */
+  freight: { speed: 2.4, grace: 0.22, tap: 0.35, most: 1, second: 1.3 },
   /** Times the odds that the ball comes out while he powers through. */
   wreck: 0.2,
   /** What he keeps of his speed out of a broken tackle, and of the stagger. */

@@ -1183,10 +1183,10 @@ export class PlaySim {
       e.how = undefined;
       return false;
     }
-    // (One man, and the runner's shoulder was down: he takes him along for a few steps.)
+    // (One man alone has hold of him: tapping, he takes him along for a few steps. No tap in time, and he is down.)
     const pull = his.drags;
-    if (pull && !hauled && mv?.kind === "power" && fits > 0 && !hit && !wrap && !this.ents.some((x) => x.side === "d" && x !== e && !x.blk && x.stun <= 0 && dist(x.x, x.y, c.x, c.y) < pull.second + 0.6)) {
-      this.drag = { e: e.id, till: this.t + pull.tap, last: this.t + pull.most, tap: pull.tap, speed: pull.speed, second: pull.second, x: e.x - c.x, y: e.y - c.y };
+    if (pull && !hauled && !hit && !wrap && !(mv?.kind === "hurdle" && fits === 0) && !this.ents.some((x) => x.side === "d" && x !== e && !x.blk && x.stun <= 0 && dist(x.x, x.y, c.x, c.y) < pull.second + 0.6)) {
+      this.drag = { e: e.id, till: this.t + pull.grace, last: this.t + pull.most, tap: pull.tap, speed: pull.speed, second: pull.second, x: e.x - c.x, y: e.y - c.y };
       c.vx *= 0.3;
       c.vy *= 0.3;
       this.takeSaid(`drag:${c.id}:${e.id}`);
