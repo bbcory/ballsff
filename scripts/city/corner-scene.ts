@@ -899,13 +899,19 @@ export async function corner(o: CornerOf): Promise<Corner> {
   C.wall([-14.3, 9.2, 4.1], [-12.1, 9.2, 4.1], 1.8, K.bush, { cell: 9, sway: [0.03, 0.03] });
   // (Short and upright beside tall and leaning: no two alike.)
   palm(14.6, -22, 22, [2.2, -1]);
+  await rest();
   palm(14.6, -58, 34, [-2.6, 2.8], true, true);
+  await rest();
   palm(-14.6, -49, 29, [3.2, 1.2], true, true);
+  await rest();
   palm(14.6, -120, 25, [0.5, 1]);
+  await rest();
   palm(-14.6, -150, 34, [-3, -2.5]);
+  await rest();
   palm(14.6, -182, 25, [2.6, 0]);
-  for (const x of [40, 62, 96, 124]) palm(x, -70, 24 + ((x * 7) % 9), [((x * 3) % 5) - 2, 1], false);
-  for (let x = -150; x <= -20; x += 34) palm(x, -197 - ((x * 5) % 7), 24 + ((x * 11) % 8), [((x * 3) % 5) - 2, -1], false);
+  await rest();
+  for (const x of [40, 62, 96, 124]) (palm(x, -70, 24 + ((x * 7) % 9), [((x * 3) % 5) - 2, 1], false), await rest());
+  for (let x = -150; x <= -20; x += 34) (palm(x, -197 - ((x * 5) % 7), 24 + ((x * 11) % 8), [((x * 3) % 5) - 2, -1], false), await rest());
   slung([-24, 16.5, 12], [15, 11.2, 5], 2.9, 12);
   slung([-24, 18, -30], [26, 16, -34], 3.8, 16);
   slung([-24, 21, -46], [26, 20, -48], 2.6, 15, true);

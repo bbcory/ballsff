@@ -8,6 +8,7 @@
 //   between two in the last ten seconds and since the start. The badge is one line until tapped; a tap opens it and copies
 //   the numbers. Turning the phone and the Day / Night button change the picture inside the page, without loading it again.
 import { nextAt } from "./next-mark";
+import { sliced } from "./slice";
 import * as THREE from "three";
 import { sunHim, sunPass, takesSun } from "./sun";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -236,16 +237,23 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     }
   if (town.on && !shared) {
     const m = await import("./hoops-sheets");
-    const [all, up] = [m.sheets(), m.textures(Math.min(8, r.capabilities.getMaxAnisotropy()))];
+    const rest = waits ? sliced(0) : () => Promise.resolve();
+    await rest();
+    const all = m.sheets();
+    await rest();
+    const up = m.textures(Math.min(8, r.capabilities.getMaxAnisotropy()));
+    await rest();
     shared = { sheet: all.sheet, holes: all.holes, L: all.L, K: all.K, tex: [up.walls, up.cuts] };
   }
   town.mark("walls and signs are painted");
+  // (As the page opens too: put together in one go it was a second and a half without one picture, three or four on a phone.)
   // (Only what is drawn blocks: drawn.ts.)
   let folkIn = true;
   const inStreet = new Set<string>();
   // (The newsstand is painted as the street is built: his career is read first.)
   await readCareer();
-  const place = await corner({ ...(rest ? { rest } : {}), ...(shared ? { shared } : {}), night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
+  const paced = rest ?? (waits ? sliced() : undefined);
+  const place = await corner({ ...(paced ? { rest: paced } : {}), ...(shared ? { shared } : {}), night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
   stats["builtMs"] = Math.round(performance.now() - t0);
   town.mark("the street is built");
   Object.assign(stats, place.counts);
@@ -666,6 +674,11 @@ if (town.on) {
   now.frame();
   await now.shaders();
   town.mark("shaders");
+}
+// (The first picture asks every shader what it takes, all in one go: a third of a second on this PC. Asked one by one here, pictures in between.)
+if (town.on) {
+  const rest = sliced();
+  for (const p of r.info.programs ?? []) (p.getUniforms(), await rest());
 }
 for (let i = 0; i < (town.on ? 1 : 24); i++) {
   now.move(num("t", 40) + i / 30, 0);
