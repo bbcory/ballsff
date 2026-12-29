@@ -173,7 +173,7 @@ body:has(.cr[data-arcade]) .cr-agent b { color: var(--ps-ink); }
 .ar-first small { font-size: .875rem; font-weight: 700; }
 .ar-first b { font: 400 2.6rem/.95 var(--font-display); text-wrap: balance; }
 /* Legacy: him, standing, in his own light. */
-.ar-proud { position: relative; height: min(38dvh, 20rem); margin-bottom: .5rem; border-radius: 18px; overflow: hidden; background: repeating-conic-gradient(from 0deg at 50% 62%, color-mix(in srgb, var(--ps-accent) 20%, transparent) 0 7.5deg, transparent 7.5deg 15deg), radial-gradient(70% 80% at 50% 60%, color-mix(in oklab, var(--hm-room) 80%, var(--ps-on-team)), var(--hm-room) 60%, var(--ps-page)); }
+.ar-proud { position: relative; height: min(38dvh, 20rem); margin-bottom: .5rem; border: 3px solid var(--ps-line); border-radius: 18px; overflow: hidden; background: repeating-conic-gradient(from 0deg at 50% 62%, color-mix(in srgb, var(--ps-accent) 8%, transparent) 0 7.5deg, transparent 7.5deg 15deg), radial-gradient(70% 80% at 50% 60%, color-mix(in oklab, var(--hm-room) calc(var(--ps-calm) - 18%), var(--ps-page)), color-mix(in oklab, var(--hm-room) 30%, var(--ps-page)) 60%, var(--ps-page)); }
 .ar-proud .ar-fig { position: absolute !important; inset: .5rem 0 0; }
 @media (orientation: landscape) and (max-height: 560px) {
   /* Sideways he stands to the left and what it adds up to is beside him. */
