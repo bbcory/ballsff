@@ -4,6 +4,7 @@
  * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
+import { yds } from "@/lib/rebuild/yards";
 import { letter } from "../../bits";
 import { heroLook } from "@/lib/career/hero-look";
 import { looksOf, theirWay } from "@/lib/career/tale/cast";
@@ -101,9 +102,9 @@ const howDuel = (pos: FootballPos) => (pos === "CB" ? HOW_GUARD : pos === "RB" ?
 export function lineText(pos: FootballPos, s: Record<string, number>): string {
   const g = (k: string) => s[k] ?? 0;
   const parts: string[] = [];
-  if (g("att")) parts.push(`${g("cmp")}/${g("att")}, ${g("pyd")} yds${g("ptd") ? `, ${g("ptd")} TD` : ""}${g("int") ? `, ${g("int")} INT` : ""}`);
-  if (g("car")) parts.push(`${g("car")} car, ${g("ryd")} yds${g("rtd") ? `, ${g("rtd")} TD` : ""}`);
-  if (g("tgt")) parts.push(`${g("rec")} rec on ${g("tgt")} targets, ${g("recyd")} yds${g("rectd") ? `, ${g("rectd")} TD` : ""}`);
+  if (g("att")) parts.push(`${g("cmp")}/${g("att")}, ${yds(g("pyd"))}${g("ptd") ? `, ${g("ptd")} TD` : ""}${g("int") ? `, ${g("int")} INT` : ""}`);
+  if (g("car")) parts.push(`${g("car")} car, ${yds(g("ryd"))}${g("rtd") ? `, ${g("rtd")} TD` : ""}`);
+  if (g("tgt")) parts.push(`${g("rec")} rec on ${g("tgt")} targets, ${yds(g("recyd"))}${g("rectd") ? `, ${g("rectd")} TD` : ""}`);
   if (pos === "EDGE" || pos === "LB" || pos === "CB" || pos === "S") {
     const d = [g("tkl") ? `${g("tkl")} tkl` : "", g("sack") ? `${g("sack")} sack` : "", g("dint") ? `${g("dint")} INT` : "", g("pd") ? `${g("pd")} PD` : "", g("ff") ? `${g("ff")} FF` : "", g("allow") ? `${g("allow")} catches allowed` : ""].filter(Boolean);
     parts.push(d.length ? d.join(", ") : "No stats");
