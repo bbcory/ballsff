@@ -44,6 +44,7 @@ export function farTown(k: FarOf, dice: number, frame = new THREE.Matrix4()) {
     put(new THREE.PlaneGeometry(x1 - x0, y1 - y0), c, at((x0 + x1) / 2, (y0 + y1) / 2, z), air, o);
   const glass = col("#3d5872"), trim = col("#efe4cf"), iron = col("#3a4654");
   const LIT = c3(1.5, 0.95, 0.42);
+  const MOONLIT = c3(0.028, 0.05, 0.088);
   /** A house that shows its front to +z at `z`. `size`: 0 small panes, 1 tall ones, 2 long bands. `fine`: near enough for sills, a balcony and a door. */
   const house = (x: number, z: number, w: number, h: number, c: THREE.Color, air: number, size: 0 | 1 | 2, fine = false) => {
     const deep = Math.min(34, w * 0.8), foot = fine ? 11 : 6;
@@ -107,9 +108,37 @@ export function farTown(k: FarOf, dice: number, frame = new THREE.Matrix4()) {
       p.setXYZ(i, px * r, py ** 1.25 * (1 + 0.1 * Math.sin(px * 5 + dice) * (1 - py * 0.5)), pz * r);
     }
     g.computeVertexNormals();
-    put(g, col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)), air, { patchy: col(c).lerp(col("#c9cf84"), 0.5), shade: 1.12 });
-    // (How high it is at a place, for whatever stands on it.)
-    return (px: number, pz: number) => h * Math.max(0, 1 - ((px - x) / w) ** 2 - ((pz - z) / d) ** 2) ** 0.625;
+    // (After dark not black: the sky's blue lies on it.)
+    const lit = (k: THREE.Color) => afterDark(k, air).lerp(MOONLIT, 0.55);
+    put(g, col(c), new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)), air, { patchy: col(c).lerp(col("#c9cf84"), 0.5), shade: 1.12, glow: lit(col(c)) });
+    // How high it is at a place, for whatever stands on it.
+    const high = (px: number, pz: number) => h * Math.max(0, 1 - ((px - x) / w) ** 2 - ((pz - z) / d) ** 2) ** 0.625;
+    // Woods in clumps, and along the top, so that its edge is broken; a few houses among them with a window lit. (Dice of
+    // its own: whatever is built after stands where it stood.)
+    const own = roll(Math.round(dice + x * 3 - z + w));
+    const s = Math.max(2.4, h * 0.062);
+    const clumps = fine * 4;
+    for (let i = 0; i < clumps; i++) {
+      // (Every third clump sits on the top of it.)
+      const [u, v] = [(own() * 2 - 1) * 0.86, i % 3 ? 0.15 + 0.7 * own() : 0.02 + 0.1 * own()];
+      for (let j = 0; j < 4; j++) {
+        const [px, pz] = [x + u * w + (own() - 0.5) * s * 5, z + v * d + (own() - 0.5) * s * 4];
+        const y = high(px, pz);
+        if (y < s) continue;
+        const r = s * (0.7 + 0.7 * own()), green = col(["#3d7049", "#4a8456", "#356048"][(i + j) % 3]!);
+        put(new THREE.IcosahedronGeometry(1, 0), green, new THREE.Matrix4().compose(new THREE.Vector3(px, y + r * 0.45, pz), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), own() * 6), new THREE.Vector3(r, r * (0.9 + 0.5 * own()), r)), air, { glow: lit(green) });
+      }
+    }
+    for (let i = 0; i < fine * 3; i++) {
+      const [px, pz] = [x + (own() * 2 - 1) * 0.75 * w, z + (0.25 + 0.6 * own()) * d];
+      const y = high(px, pz) - s * 0.2;
+      if (y < s) continue;
+      const [a, b] = [s * (1.4 + own()), s * (0.9 + 0.5 * own())];
+      box(px - a / 2, px + a / 2, y, y + b, pz - a / 2, pz + s * 0.9, col(["#f3e6cc", "#e8a58c", "#f6efe2", "#d8c39a"][i % 4]!), air);
+      put(new THREE.ConeGeometry(a * 0.78, b * 0.7, 4, 1), col(["#a5533c", "#8a5a44", "#1f7d86"][i % 3]!), at(px, y + b * 1.35, pz).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 4)), air);
+      flat(px - a * 0.22, px + a * 0.22, y + b * 0.28, y + b * 0.7, pz + s * 0.92, col("#3d5872"), air, own() < 0.7 ? { glow: LIT.clone().multiplyScalar(0.7 + own()) } : {});
+    }
+    return high;
   };
   return { rnd, put, box, flat, house, row, tree, hill };
 }
