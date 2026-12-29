@@ -19,7 +19,7 @@ export function idOf(who: string, name: string, sport: CareerSport): string {
   return who;
 }
 type Beat = Played["beats"][number];
-const say = (b: Beat, sport: CareerSport): Said => (b.who === "me" || b.who === "narrator" ? { who: b.who, name: b.name, t: b.t } : { who: "anon", name: b.name, t: b.t, id: idOf(b.who, b.name, sport) });
+const say = (b: Beat, sport: CareerSport): Said => (b.who === "me" || b.who === "narrator" ? ({ who: b.who, name: b.name, t: b.t } as Said) : { who: "anon", name: b.name, t: b.t, id: idOf(b.who, b.name, sport) });
 
 export function asTalk(p: Played, sport: CareerSport): TaleShow {
   const beats = p.beats.map((b) => say(b, sport));
