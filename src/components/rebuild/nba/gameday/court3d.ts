@@ -1281,6 +1281,11 @@ export class Court3D {
   }
 
   /** A spot in the game's view, in the scene. */
+  private hideBehind(five: boolean) {
+    const z = this.cam.position.z;
+    this.hoops.forEach((h, i) => (h.visible = !(five && (i === 0 ? z < 12 : z > CT.len - 12))));
+  }
+
   private wx(x: number) {
     return this.flip ? -X(x) : X(x);
   }
@@ -3300,10 +3305,6 @@ export class Court3D {
       }
     }
     this.snap = false;
-    // Bringing the ball up, the camera is behind the basket he just left: that basket and its stand come out of the
-    // picture so they don't sit on top of the man with the ball.
-    const behind = five && from.z > CT.len - 12;
-    this.hoops.forEach((h, i) => (h.visible = !(behind && i === 1 - this.end && !(this.turnAt && this.swing < this.stay))));
     // Everything above is in the attacking team's view; turn it to face the right basket (about center court).
     if (this.turnAt) this.yaw = 0;
     else this.yaw *= Math.exp(-dt * 5.2);
@@ -3338,6 +3339,10 @@ export class Court3D {
         this.yaw = Math.atan2(Math.sin(d), Math.cos(d));
       }
     }
+    // Bringing the ball up, the camera is behind the basket he just left: that basket and its stand come out of the
+    // picture so they don't sit on top of the man with the ball. By where the camera really is, after every turn of it:
+    // asked before the turn, a swing that began far back left the other basket filling the picture.
+    this.hideBehind(five);
     if (this.intro < 0) this.intro = this.arena && sim.game && !sim.opts.start && sim.n < 20 ? 0 : 9;
     const opening = this.intro < 1.9;
     // 0 → 1, most of the way there early, so the floor is square to the thumbs almost at once.
