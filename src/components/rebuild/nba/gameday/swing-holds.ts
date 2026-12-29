@@ -11,10 +11,10 @@ export interface Seen {
 
 /** How fast the aim leans, the lens opens, and both go back (the rate of a spring that never overshoots). */
 const AIM = 28;
-const LENS = 14;
+const LENS = 10;
 const BACK = 5;
 /** The most the lens opens, and how far inside the edge he is brought. */
-export const WIDEST = 1.45;
+export const WIDEST = 1.2;
 const INSIDE = 0.92;
 
 /** How far the aim must lean (right, up: angles) and how much the lens must open to have every spot in the picture. */
