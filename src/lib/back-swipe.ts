@@ -26,3 +26,6 @@ export function backArrow(doc: Document): HTMLElement | "covered" | null {
   }
   return "covered";
 }
+
+/** A back swipe starts this close to the left edge; things that are dragged leave that strip to it. */
+export const EDGE_ZONE_PX = 28;

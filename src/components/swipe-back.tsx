@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 
-import { backArrow, swipeNeeds, swipeProgress } from "@/lib/back-swipe";
+import { backArrow, EDGE_ZONE_PX, swipeNeeds, swipeProgress } from "@/lib/back-swipe";
 import { askToLeave } from "@/lib/leave-guard";
 import { smartBack, trackNavigation } from "@/lib/nav-history";
 
@@ -14,7 +14,6 @@ import { smartBack, trackNavigation } from "@/lib/nav-history";
  * so vertical scrolling and horizontal carousels (game pager) keep working.
  * Opt a subtree out with `data-no-swipe-back` on any ancestor.
  */
-const EDGE_ZONE_PX = 28;
 const DOMINANCE = 1.35; // vertical movement must not exceed this vs horizontal
 const SLOP_PX = 10;
 
