@@ -74,7 +74,7 @@ function hoopsBack(k: ReturnType<typeof tools>, house: (a: V3, b: V3, floors: nu
   for (const y of [24, 34.5]) {
     slab(-21, -11, y - 0.25, y, 70.6, 74, iron);
     for (const h of [1.4, 2.8]) bar([-21, y + h, 70.6], [-11, y + h, 70.6], 0.07, iron);
-    for (let x = -21; x <= -11; x += 2) bar([x, y, 70.6], [x, y + 2.8, 70.6], 0.05, iron);
+    for (let x = -21; x <= -11; x += 2.5) slab(x - 0.05, x + 0.05, y, y + 2.8, 70.55, 70.65, iron);
     bar([-12, y - 0.2, 71.6], [-19, y - 10.4, 71.6], 0.14, iron);
     bar([-12, y - 0.2, 72.8], [-19, y - 10.4, 72.8], 0.14, iron);
   }

@@ -48,8 +48,8 @@ export async function insideCage(k: Tools, rest: () => Promise<void> | void, c: 
     for (const d of [-0.36, 0.36]) slab(sx - 1.55, sx - 1.05, sy - 1.3, sy + 0.2, sz + d - 0.24, sz + d + 0.24, legs);
     bar([sx - 0.1, sy + 0.3, sz], [sx - 0.25 - lean, sy + 2.3, sz], 0.62, c, 0.72);
     for (const s of [-1, 1]) (up ? bar([sx - 0.3, sy + 2, sz + s * 0.75], [sx - 0.7, sy + 3.7, sz + s * 1.05], 0.19, skin, 0.15) : bar([sx - 0.3, sy + 2, sz + s * 0.78], [sx - 1.3, sy + 0.8, sz + s * 0.4], 0.2, i % 2 ? c : skin, 0.16));
-    ball(sx - 0.4 - lean, sy + 3.05, sz, 0.56, skin, {}, 1);
-    ball(sx - 0.3 - lean, sy + 3.28, sz, 0.57, col(hairs[(i * 7) % 4]!), {}, 1);
+    ball(sx - 0.4 - lean, sy + 3.05, sz, 0.58, skin, {}, 0);
+    ball(sx - 0.28 - lean, sy + 3.34, sz, 0.6, col(hairs[(i * 7) % 4]!), {}, 0);
   });
   await rest();
   // The house behind it, painted as high as one can reach with a ladder.
@@ -82,7 +82,7 @@ export async function insideCage(k: Tools, rest: () => Promise<void> | void, c: 
   // A rack of balls by the near basket.
   const [rx, rz] = [c.x0 + 9, c.z1 - 3.4];
   for (const dz of [-0.5, 0.5]) for (const y of [1.2, 2.6]) bar([rx - 2.6, y, rz + dz], [rx + 2.6, y, rz + dz], 0.07, k.steel);
-  for (const y of [1.65, 3.05]) for (let i = 0; i < 5; i++) ball(rx - 2 + i, y, rz, 0.42, col(i === 2 ? "#1f8f95" : "#d9722e"), {}, 1);
+  for (const y of [1.65, 3.05]) for (let i = 0; i < 5; i++) ball(rx - 2 + i, y, rz, 0.42, col(i === 2 ? "#1f8f95" : "#d9722e"), {}, 0);
   await rest();
 }
 
@@ -103,8 +103,8 @@ export async function farHouses(k: Tools, rest: () => Promise<void> | void): Pro
   const tree = (x: number, z: number, s = 1) => {
     tube(x, z, 0.3, 8 * s, 0.5 * s, 0.35 * s, col("#6b4a34"));
     ball(x, 11.5 * s, z, 4.4 * s, col("#3f8a4a"), {}, 1);
-    ball(x + 2.4 * s, 14 * s, z + 1.2, 3.1 * s, col("#5aa650"), {}, 1);
-    ball(x - 2.2 * s, 13.2 * s, z - 1.6, 2.8 * s, col("#2f7450"), {}, 1);
+    ball(x + 2.4 * s, 14 * s, z + 1.2, 3.1 * s, col("#5aa650"), {}, 0);
+    ball(x - 2.2 * s, 13.2 * s, z - 1.6, 2.8 * s, col("#2f7450"), {}, 0);
   };
   const tank = (x: number, y: number, z: number) => {
     for (const [dx, dz] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]] as const) tube(x + dx, z + dz, y, y + 7, 0.25, 0.25, col("#3a3f48"));
@@ -125,4 +125,34 @@ export async function farHouses(k: Tools, rest: () => Promise<void> | void): Pro
   tank(-128, 47, -134);
   for (const [x, z, s] of [[-92, -102, 1.2], [-96, -126, 1.05]] as const) tree(x, z, s);
   slab(-116, -70, 0.02, 0.4, -152, -128, col("#cdbfa6"));
+}
+
+/** At the corner of Gym Street: the Old Gym's name over the pavement with an arrow of lamps, and lights across the street's mouth. */
+export function gymThisWay(k: Tools): void {
+  const { G, M, slab, bar, ball, halos, slung, paleBulb } = k;
+  const [z0, z1, y] = [-134.5, -156, 14.2], frame = col("#e8633a");
+  slab(-24, -23.1, y - 0.4, y + 4.8, z1 - 0.4, z0 + 0.4, col("#141a28"));
+  G.wall([-23.02, y + 0.1, z0], [-23.02, y + 0.1, z1], 4.2, M.gymName, { cell: 6, tint: c3(1.5, 1.4, 1.3), glow: c3(2.2, 1.7, 1.0) });
+  for (const [a, b] of [[y - 0.6, y - 0.3], [y + 4.7, y + 5]] as const) slab(-24, -22.95, a, b, z1 - 0.5, z0 + 0.5, frame, { glow: c3(2.4, 0.8, 0.3) });
+  // (The arrow stands on the corner itself, out from the wall, and points round it.)
+  const [ax, ay, az] = [-22.4, 17, -131.2], on = { glow: c3(6, 3.6, 1.2), dayGlow: c3(1.15, 0.72, 0.3) };
+  bar([ax + 4.4, ay, az], [ax - 1.6, ay, az], 0.34, frame, 0.34, c3(2.2, 0.8, 0.3));
+  for (const s of [-1, 1]) bar([ax - 1.8, ay, az], [ax + 0.4, ay + s * 2, az], 0.34, frame, 0.34, c3(2.2, 0.8, 0.3));
+  for (let i = 0; i < 6; i++) ball(ax + 4 - i * 1.05, ay, az + 0.4, 0.2, paleBulb, on, 0);
+  for (const s of [-1, 1]) for (const u of [0.35, 0.8]) ball(ax - 1.8 + 2.2 * u, ay + s * 2 * u, az + 0.4, 0.2, paleBulb, on, 0);
+  halos.push({ at: [ax + 1, ay, az + 1], size: 13, kind: 0, c: c3(0.45, 0.2, 0.07) });
+  slung([-24.2, 17, -98.5], [-24.2, 17, -131.8], 2.4, 9);
+}
+/** The rail that stands where the map ends (solids.ts) ran across Gym Street's mouth: it looked shut, and he is round the corner long before it. */
+export function gymStaysOpen(root: THREE.Object3D): void {
+  const rail = root.getObjectByName("edge rail") as THREE.InstancedMesh | undefined;
+  if (!rail) return;
+  const m = new THREE.Matrix4();
+  let n = 0;
+  for (let i = 0; i < rail.count; i++) {
+    rail.getMatrixAt(i, m);
+    if (m.elements[12]! > -30) rail.setMatrixAt(n++, m);
+  }
+  rail.count = n;
+  rail.instanceMatrix.needsUpdate = true;
 }

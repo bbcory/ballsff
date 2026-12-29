@@ -24,7 +24,7 @@ import { gymThings, hoopsThings } from "./street-things";
 import { doors, GYM_DOORS, HOOPS_DOORS } from "./street-doors";
 import { hoopsArena } from "./hoops-arena";
 import { closeStart } from "./hoops-close";
-import { farHouses, insideCage, openSide } from "./hoops-open";
+import { farHouses, gymStaysOpen, gymThisWay, insideCage, openSide } from "./hoops-open";
 import { gymFine, hoopsFine } from "./hoops-fine";
 import { BOSS } from "./hoops-paint";
 import { WALLS } from "./walls";
@@ -257,6 +257,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   for (const [x, z] of [[cx0 + 1, cz1 - 1], [cx0 + 1, cz0 + 1], [cx1 - 1, cz1 - 1], [cx1 - 1, cz0 + 1]] as const) flood(x, z, 38, (cx0 + cx1) / 2, (cz0 + cz1) / 2, 19);
   await insideCage(k, rest, { x0: cx0, x1: cx1, z0: cz0, z1: cz1 });
   await farHouses(k, rest);
+  gymThisWay(k);
   // Behind it the back of a street: brick, stairs, a tank.
   F.wall([84, 0, -126], [84, 0, -40], 40, L.brickPlain, { cell: 7 });
   await rest();
@@ -496,6 +497,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   // (What stands blocks, and only that: solids.ts.)
   HOOPS_ST.parked = parkedOn("hoops");
   await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined), true);
+  gymStaysOpen(made.group);
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
   await wholes(made.group, keep, o.rest ?? (() => undefined), parkedOn("hoops"));
   return made;
