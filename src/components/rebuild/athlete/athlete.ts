@@ -930,6 +930,10 @@ export class Athlete {
   }
   /** Square his chest to the front while a move plays (a shooter faces the rim however the recorded one stood). */
   square = false;
+  /** How high his hips are in the pose he is in (heights). */
+  get hipsUp() {
+    return this.pose[NB * 4 + 1]!;
+  }
   /** The game lifts him off the floor itself: the recording's own jump is taken out. */
   grounded = false;
   /** How much of him the move he is playing has just now (0…1), and how far through it he is. */
