@@ -421,6 +421,20 @@ function mop(
         ends[a] = Math.min(was[a]!, near[2]! + 0.09);
       }
     }
+  // (Round the ears the columns caught on the ear itself and ended in square steps and tongues: there the edge is evened out, never lower than it was.)
+  if (!h.strip)
+    for (let round = 0; round < 4; round++) {
+      const was = ends.slice();
+      for (let a = 0; a <= A!; a++) {
+        const side = Math.abs((a / A!) * 360 - 180);
+        const w = smooth((side - 48) / 14) * smooth((140 - side) / 20);
+        if (!w) continue;
+        const span = Math.max(1, Math.round(A! / 32));
+        let sum = 0;
+        for (let k = -span; k <= span; k++) sum += was[(a + k + A!) % A!]!;
+        ends[a] = lerp(was[a]!, Math.min(was[a]!, sum / (span * 2 + 1)), w);
+      }
+    }
   for (let e = 0; e <= E!; e++)
     for (let a = 0; a <= A!; a++) {
       const az = (a / A!) * Math.PI * 2 - Math.PI;
@@ -1242,7 +1256,7 @@ ${MOUTH_GLSL}
   { vec4 sl = vR.x > 0.0 ? sleeveL : sleeveR; if ( sl.a > 0.5 && ax > 0.13 && vR.y < 0.86 ) { float wr = downArm( vR.xyz ) + 0.002; float g = aa( wr ); float al = dot( vec3( ax, vR.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ); vec3 cl = mix( bodyC * 0.8, sl.rgb, smoothstep( 0.058, 0.074, al ) ); col = mix( col, cl * mix( 0.72, 1.0, smoothstep( 0.0, 0.004, - wr ) ) * open, g ); isSkin *= 1.0 - g; } }
   if ( gloveOn > 0.5 && ax > 0.2 && vR.y < 0.75 ) { float gl = downArm( vR.xyz ) + 0.006; float g = aa( - gl ); col = mix( col, mix( gloveC, edgeC, aa( abs( gl - 0.006 ) - 0.0035 ) ), g ); isSkin *= 1.0 - g; }
   float near_ = closeK;
-  float hs = hairAt( q - vec3( 0.0, coilK > 1.5 ? 0.0055 * ( vn( vec2( atan( q.x, q.z - 0.018 ) * 46.0, q.y * 520.0 ) ) - 0.42 ) : 0.0, 0.0 ), mix( ear, 0.32 + ( ear - 0.32 ) * 0.3, near_ ) ) * stripAt( q ); float fd = fadeAt( q );
+  float hs = hairAt( q - vec3( 0.0, coilK > 1.5 ? 0.0055 * ( 1.0 - 0.85 * near_ ) * ( vn( vec2( atan( q.x, q.z - 0.018 ) * 46.0, q.y * 520.0 ) ) - 0.42 ) : 0.0, 0.0 ), mix( ear, ( 0.32 + ( ear - 0.32 ) * 0.3 ) * ( 1.0 - smoothstep( 0.950, 0.956, q.y ) ) * ( 1.0 - smoothstep( 104.0, 116.0, azOf( q ) ) ), near_ ) ) * stripAt( q ); float fd = fadeAt( q );
   float wv = patK == 1 ? 0.62 + 0.38 * smoothstep( -0.3, 0.3, sin( distance( q, vec3( 0.0, 1.03, -0.03 ) ) * 640.0 + 1.2 * sin( q.x * 120.0 ) ) ) : 1.0;
   float hr = hairs( q ); float grow = hs * mix( fadeK.z, 1.0, fd ) * rootK.x * wv;
   col = mix( col, hairC * ( 0.62 + 0.62 * hr ), clamp( grow * 1.5 - ( 1.0 - hr ) * 0.75 * ( 1.0 - grow * 0.75 ), 0.0, 0.96 ) );
@@ -1730,7 +1744,10 @@ export function makeArcade(
     const az = i * 5;
     // His brows sit higher than the old man's, so the front of his hair starts higher too.
     if (v.x < 1.5) v.x += 0.0215 * (1 - smooth((az - 44) / 26));
-    if (v.x < 1.5 && az >= 75 && az <= 110) v.x = Math.max(v.x, 0.9545);
+    // (A sideburn ends square where a beard starts: run lower it was a torn point beside the eye.)
+    if (v.x < 1.5 && az >= 55 && az <= 132) v.x = Math.max(v.x, 0.937);
+    // (An arch: one flat height between two corners was a square notch over each ear, seen close.)
+    if (v.x < 1.5) v.x += Math.max(0, 0.9545 - v.x) * smooth((az - 64) / 20) * smooth((132 - az) / 30);
     // His hair ends where his neck starts.
     if (v.x < 1.5 && az >= 120) v.x = Math.max(v.x, 0.9);
   });
