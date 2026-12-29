@@ -23,6 +23,7 @@ import { DuelField, type FieldOptions } from "./duel-field";
 import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, stands, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import type { Air } from "./air";
 import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole";
+import { goalYards, mindedAt, pushed } from "./goal";
 import { RULES, type Ctx, type Take, type TakeRule } from "./takes";
 import { BAT, CARRY, CHASE, CLEAN, COVER, craft, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, shy, STACKED, STAR, star, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
@@ -298,6 +299,8 @@ export interface PlayOptions {
   surge?: readonly AttrKey[] | undefined;
   /** A career's own man's takeover that has a rule of its own, while it is on (takes/): whose, and which. Nobody else's play carries one. */
   take?: { by: string; what: Take } | undefined;
+  /** At the goal line the real spot counts, whoever has the ball (goal.ts). Career, arcade look. */
+  goal?: boolean | undefined;
   /** How much more than usual the defense minds him, for what he has done to it lately (career/nfl/engine/keen.ts). */
   keen?: number | undefined;
 }
@@ -1137,7 +1140,7 @@ export class PlaySim {
     // A HIT that lands is a sure tackle, unless he did something about it.
     if (hit && (!mv || (fits === 0 && how === "low"))) p = Math.max(p, 0.95);
     if (own) {
-      p += KEYED(own);
+      p += KEYED(own) * this.minded();
       if (!mv) p -= CARRY.turns(own);
       if (mv && fits > 0) p -= (mv.kind === "power" ? CARRY.truck(own) : mv.kind === "hurdle" ? 0 : CARRY.shake(own)) * mv.worth;
       if (held || how === "side") p -= CARRY.arms(own);
@@ -1150,6 +1153,8 @@ export class PlaySim {
     p = his.tackle?.(p, { move: mv?.kind ?? null, fits, how, timed }, this.ctx(c)) ?? p;
     p = this.rule(e.id).hit?.(p, this.ctx(e)) ?? p;
     const hauled = this.drag?.e === e.id;
+    // (At the goal line the pile moves: goal.ts. A person's own HIT in time stays what it is.)
+    if (this.o.goal && end.kind === "run" && !this.scramble && !hit) p = pushed(p, 100 - this.o.los, c.y);
     p = clamp(p, 0.1, 0.97) * (held ? 0.3 : 1) * (stripping ? 0.62 : 1);
     this.mv = null;
     const sure = this.mine(e);
@@ -2732,6 +2737,7 @@ export class PlaySim {
 
   private finish(r: PlayResult) {
     if (this.result) return;
+    if (this.o.goal && !r.td && (r.kind === "run" || r.kind === "pass") && this.o.los + r.yards >= 100) r = this.shortOf(r);
     if (this.arc) {
       if (this.ballAt >= 0 && r.by === this.userDef && (r.kind === "inc" || r.kind === "int")) this.earn("d", EARN.play[this.t - this.ballAt <= 0.22 ? 1 : 0]);
       r = { ...r, heat: heatAfter(this.heat, r) };
@@ -2747,6 +2753,22 @@ export class PlaySim {
     const tg = r.target ? this.byId.get(r.target) : undefined;
     if (by && ((r.kind === "sack" && by.ab === "wrecker") || (r.kind === "int" && (by.ab === "hawk" || by.ab === "lockdown")) || (r.kind === "inc" && by.ab === "lockdown") || ((r.kind === "run" || r.kind === "pass") && !r.td && by.ab === "enforcer" && r.yards <= 3) || (r.kind === "run" && by.ab === "wrecker" && r.yards <= 0))) this.star(by);
     if (tg && r.kind === "pass" && ((tg.ab === "burner" && r.air >= 18) || (tg.ab === "route" && r.air >= 8) || (tg.ab === "yac" && r.yards - r.air >= 8))) this.star(tg);
+  }
+
+  /** How much of the extra that tacklers have on a star counts here (goal.ts). */
+  private minded(): number {
+    return this.o.goal && this.o.play.run ? mindedAt(100 - this.o.los) : 1;
+  }
+  /** Brought down before the goal line, and his yards say he is over it: is he? */
+  private shortOf(r: PlayResult): PlayResult {
+    const c = r.target ? this.byId.get(r.target) : undefined;
+    if (!c) return r;
+    const goal = 100 - this.o.los, own = this.mine(c), by = r.by ? this.byId.get(r.by) : undefined;
+    // (Out of bounds, a slide, a ball that came loose: where he was, no further.)
+    const falls = /^(Tackled|Dives|Leveled)/.test(r.note);
+    const back = !!by && this.events.includes(`bighit:${by.id}:${c.id}`);
+    const yards = goalYards(r.yards, goal, { y: c.y, vy: falls ? c.vy : 0, top: c.top, power: this.truckT > 0, more: this.pk(c, "fallFwd") + (own ? CARRY.fall(own) : 0), back, dive: this.diveT > 0 || r.note === "Dives forward" });
+    return yards === r.yards ? r : { ...r, yards };
   }
 
   /** The down is over and its result is set: was the hit that ended it hard enough to be a knockout? Picture only (ko.ts), no dice. */

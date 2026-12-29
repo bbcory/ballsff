@@ -248,6 +248,10 @@ export class BallGame {
   private lp = "";
   private holds: string[] = [];
   private plays: Play[] | undefined;
+  /** Anything at all has happened (only known when the game keeps its log). */
+  get begun(): boolean {
+    return !!this.plays?.length;
+  }
   /** Managing. */
   private cursor = 0;
   /** In the middle of a moment: a change was made and the game is waiting for what comes next. */
