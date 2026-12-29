@@ -1,6 +1,6 @@
 /** Basketball: which moments of a game are heard, from where, and how hard (ear.ts says how often). It only reads the game. */
 import { MOVES, type Ent, type Ev, type HoopSim } from "@/lib/rebuild/nba/play/sim";
-import { CHECK_LONG, checkOf, CHECKS } from "@/components/rebuild/nba/gameday/street";
+import { CHECK_LONG, checkOf, CHECKS, PASS_AT, passOf, PASSES } from "@/components/rebuild/nba/gameday/street";
 import type { Rand, SoundId } from "./bodies";
 import { Ear, STREET, type Venue, type Where } from "./ear";
 
@@ -59,7 +59,18 @@ export class HoopEar extends Ear {
     this.smacked = false;
     const T = ev.T ?? 84;
     // (One on one nobody hands it over: the two of them are up there, and it goes.)
-    if (ev.by < 0 || s.park?.rules?.run) return;
+    if (ev.by < 0 || (s.park?.rules?.run && !s.park.rules.court)) return;
+    // (With the court rules it is one pass across: the floor on the way if it bounces, his hands, and live.)
+    if (s.park?.rules?.court) {
+      this.checked = passOf(ev.n, this.checked);
+      // (At the start of a game he has it already: no pass to hear.)
+      if (T < TAPPED || s.ball.holder === ev.e) return;
+      const later = (step: number, id: SoundId, vol: number, e: number) => this.due.push({ n: ev.n + (step / PASS_AT.of) * T, id, vol, e });
+      if (PASSES[this.checked]!.how === "bounce") later(PASS_AT.got - PASSES[this.checked]!.flies * 0.4, "stoneHard", 0.26, ev.e);
+      later(PASS_AT.got, "hands", 0.2, ev.e);
+      later(T, "live", 0.32, ev.e);
+      return;
+    }
     // (The same one the picture shows: court3d.ts asks with the same things.)
     const has = s.ents[ev.e]?.team,
       guards = s.ents[ev.by]?.team;

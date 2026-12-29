@@ -79,7 +79,7 @@ describe("gold is in", () => {
   });
   it("the computer's men have the same gold: bothered they make far fewer", () => {
     const c = { open: [0, 0], on: [0, 0] };
-    for (let seed = 1; seed <= 14; seed++) {
+    for (let seed = 1; seed <= 90; seed++) {
       const g = new ParkGame(oneSetup(you, 1 + (seed % 8), seed * 13));
       const t = new ParkThumb(g, makeRng(seed + 1), seed % 2 ? "average" : "masher");
       let at = 0;

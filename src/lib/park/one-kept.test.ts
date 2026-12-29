@@ -167,7 +167,7 @@ describe("ONE ON ONE at the Cage, what the phone remembers", () => {
       s.setItem("bb-park-one", JSON.stringify({ ...old, game: { ...old.game, plays } }));
       expect(keptOne(s)).toMatchObject({ row: { won: [[7, 1], [7, 5]], best: 2 }, game: { number: 3, seed: 44, save: null, plays: PLAYS } });
     }
-    expect(PLAYS).toBe(4);
+    expect(PLAYS).toBe(5);
     s.setItem("bb-park-one", JSON.stringify({ ...old, game: { ...old.game, plays: PLAYS } }));
     expect(keptOne(s).game).toMatchObject({ save: { score: [5, 6] }, plays: PLAYS });
     // (Finished under the older way and never closed: it still counts as it ended.)

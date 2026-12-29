@@ -40,9 +40,10 @@ const KEY = "bb-park-one";
  * older one can't go on step for step, so it starts anew against the same number, and the row is kept. (1, or nothing: the first 24 men.)
  * Also when the court's own rules change under everybody. 3: Cory's court rules (Dec 27, 2026): a check up top after every score, nothing
  * taken back after one, over the line is the other man's ball, gold is in. 4: defense on the ball (Dec 26, 2026): his man slides with the
- * ball and stops a drive he is in front of, so the same thumbs no longer give the same game.
+ * ball and stops a drive he is in front of, so the same thumbs no longer give the same game. 5: the check up top is one pass from
+ * twelve feet (Dec 28, 2026), so the men set off from other spots.
  */
-export const PLAYS = 4;
+export const PLAYS = 5;
 /** No row is longer than this on a phone that tells the truth. */
 const MOST = 500;
 
