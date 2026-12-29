@@ -1066,7 +1066,8 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     const heard = Math.round(clamp(16 - sim.cred * 0.13, 3, 15));
     const risk = sim.passRisk(h, mate).p;
     const room = sim.openness(mate);
-    if (since >= heard && risk <= 0.24 + sim.cred * 0.0012 && room > -0.15 - sim.cred * 0.002 - (his ? 0.25 : 0)) {
+    // (A man sealed off can be given it through a tighter way: bigman.ts.)
+    if (since >= heard && risk <= 0.24 + sim.cred * 0.0012 + (mate.stance === "seal" ? 0.1 : 0) && room > -0.15 - sim.cred * 0.002 - (his ? 0.25 : 0)) {
       sim.asked.ball = -999;
       sim.drive = 0;
       return pass(mate, true);

@@ -869,6 +869,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       } else if (ev.k === "charge") {
         buzz("warning");
         say({ id: ev.n, text: `CHARGE · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.ents[ev.by]?.team === myTeamRef.current });
+      } else if (ev.k === "answer") {
+        help.current?.note(["Covered", "Too tight", "He kept it"][ev.why]!);
+      } else if (ev.k === "screen") {
+        buzz(ev.how === "hit" ? "medium" : "light");
+        help.current?.note({ set: "Screen set", hit: "Good screen", roll: "Roll", pop: "Pop" }[ev.how]);
       } else if (ev.k === "wall") {
         const mine = s.ents[ev.by]?.side === 1 && sideRef.current === 1;
         buzz("medium");

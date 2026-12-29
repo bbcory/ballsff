@@ -28,6 +28,7 @@ import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane, turnShare } fr
 import { callOf, isPerfect, type Call } from "./call";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
+import { bigOn, bigStep } from "./bigman";
 import { cutsOff, onHisFeet, slides, stepped } from "@/lib/park/game/onball";
 import { bothered, conOf, edgeChance, FIVE, fullGold, GOLD, goldChance, goldOf, goldRules, handOf, lands, type Gold } from "@/lib/park/game/gold";
 import { openBall, overLine, parkLines, Park, parkAfter, parkAir, parkBall, parkChase, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
@@ -165,6 +166,8 @@ export interface Ent {
   /** Arcade: the step he left the floor, and whether that jump was timed (kept after he lands, for a release still on its way). */
   took?: number;
   good?: boolean;
+  /** Career, arcade (bigman.ts): how he stands, for the picture. */
+  stance?: "" | "screen" | "roll" | "pop" | "seal" | "boxout" | "boxed" | "wall" | "back" | "backed";
 }
 
 /** One player's line. `sec` is steps on the floor (60 a second), `pm` is plus-minus. */
@@ -288,6 +291,9 @@ export type Ev =
   /** Career: he called for something off the ball (0 the ball, 1 a screen, 2 he sets one, 3 a cut), or a badge of his fired. */
   | { k: "call"; n: number; e: number; what: number }
   | { k: "badge"; n: number; e: number; id: string }
+  /** Career, arcade (bigman.ts): why a call for the ball went unanswered, and what his screen did. */
+  | { k: "answer"; n: number; e: number; why: 0 | 1 | 2 }
+  | { k: "screen"; n: number; e: number; how: "set" | "hit" | "roll" | "pop" }
   | { k: "catch"; n: number; e: number }
   /** Arcade: stopped cold by a defender who read him; a shot he only showed; a team on fire. */
   | { k: "wall"; n: number; e: number; by: number }
@@ -510,6 +516,10 @@ export class HoopSim {
   /** Career: the rules of a one-player game, the step of his last calls, and how much his teammates look for him right now (0…100). */
   readonly career: CareerRules | null;
   readonly asked = { ball: -999, screen: -999, pick: -999 };
+  /** Career, arcade (bigman.ts): his own screen while it is on, what he does off it, and the last call he has been answered about. */
+  myScreen: { since: number; set: number; hit: boolean } | null = null;
+  bigAfter: { kind: "roll" | "pop"; until: number } | null = null;
+  answered = -999;
   cred = 50;
   /** Career: what the coach wants done with him at the next dead ball (1 = put him in, 0 = sit him). */
   private coachWant = -1;
@@ -932,9 +942,9 @@ export class HoopSim {
     } else if (code === IN.call) {
       if (a === CALLS.screen && has) this.setPlay("pnr");
       else if (has) return;
-      else if (a === CALLS.ball) this.asked.ball = this.n;
+      else if (a === CALLS.ball) (this.asked.ball = this.n), (this.myScreen = null);
       else if (a === CALLS.screen) this.asked.screen = this.n;
-      else if (a === CALLS.pick) this.asked.pick = this.n;
+      else if (a === CALLS.pick) (this.asked.pick = this.n), (this.myScreen = bigOn(this) ? { since: this.n, set: -1, hit: false } : null);
       else if (a === CALLS.cut) {
         if (e.cd > 0 || e.cut > 0) return;
         this.startCut(e);
@@ -2236,6 +2246,7 @@ export class HoopSim {
     for (const e of this.ents) this.move(e);
     if (this.arc) cutsOff(this);
     if (this.mode === "half") this.bodies();
+    bigStep(this);
     this.moveBall();
     if (this.park) parkLines(this);
     // (While it is being taken out after a basket the clock waits, so a quarter holds as many trips.)
@@ -2677,7 +2688,7 @@ export class HoopSim {
       } else if (this.phase === "ft") {
         tx = 0;
         ty = 0;
-      } else if (mine && !(this.career && !has && e.side === 0 && this.n - this.asked.pick < 150 && !this.steering(0)) && ((e.side === 0 && !this.loose() && !this.arc?.out) || this.steering(e.side))) {
+      } else if (mine && !(this.career && !has && e.side === 0 && (this.myScreen || (!bigOn(this) && this.n - this.asked.pick < 150)) && !this.steering(0)) && ((e.side === 0 && !this.loose() && !this.arc?.out) || this.steering(e.side))) {
         // (Career: on his way to set a screen he is run there until the stick says otherwise.)
         tx = this.sx[e.side] * top;
         ty = this.sy[e.side] * top;
