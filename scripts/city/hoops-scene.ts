@@ -13,6 +13,7 @@ import { BIN, GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
 import { bay } from "./coral-water";
 import { daylight, whenDark } from "./town-day";
 import { takeSolids, takeSolidsSoft } from "./solids";
+import { tighten } from "./tight";
 import { col, dots, roll, type Keep, type Lamp, type Person } from "@/components/park/courts/kit";
 import { farShore } from "./corner-far";
 import { seaY } from "./corner-ground";
@@ -487,6 +488,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   gymStaysOpen(made.group);
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
   await wholes(made.group, keep, o.rest ?? (() => undefined), parkedOn("hoops"));
+  await tighten(made.group, o.rest);
   return made;
 }
 
@@ -848,6 +850,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   GYM_ST.parked = parkedOn("gym");
   takeSolids(p.group, GYM_ST);
   await wholes(p.group, keep, o.rest ?? (() => undefined), parkedOn("gym"));
+  await tighten(p.group, o.rest);
   return p;
 }
 export const PLACES = { street, gym } as const;
