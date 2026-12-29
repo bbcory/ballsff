@@ -2,23 +2,23 @@
 
 /* Play Now: the settings line, the Park door, the three small buttons and the shuffle. */
 html[data-poster] :is(.rx-hub) :is(.rx-setline, .rx-play-foot > button[aria-label="Your rank and the standings"]) {
-  --foreground: #1b2233; --muted-foreground: #4a5268; --primary: #1d5fd1; --surface-3: rgb(27 34 51 / .14);
-  border: 3px solid var(--ink); border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4);
+  --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --primary: var(--ps-link); --surface-3: var(--ps-hair);
+  border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4);
 }
 html[data-poster] .rx-hub .rx-play-foot > button[aria-label="Your rank and the standings"] { padding: .5rem .7rem; }
-html[data-poster] .rx-hub .rx-play-foot > button:not(.rx-cta, .rx-setline, [aria-label]) { --primary: #1d5fd1; border: 2.5px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); box-shadow: 0 3px 0 rgb(0 0 0 / .35); }
+html[data-poster] .rx-hub .rx-play-foot > button:not(.rx-cta, .rx-setline, [aria-label]) { --primary: var(--ps-link); border: 2.5px solid var(--ps-line); border-radius: 14px; background: var(--ps-raised); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .35); }
 html[data-poster] .rx-hub .rx-quiet { gap: .4rem; }
-html[data-poster] .rx-hub .rx-quiet button { min-height: 2.75rem; flex: 1; justify-content: center; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: 0 3px 0 rgb(0 0 0 / .35); }
-html[data-poster] .rx-hub .rx-mid { border: 3px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: 0 3px 0 rgb(0 0 0 / .4); }
+html[data-poster] .rx-hub .rx-quiet button { min-height: 2.75rem; flex: 1; justify-content: center; border: 2.5px solid var(--ps-line); border-radius: 12px; background: var(--ps-paper); color: var(--ps-ink); font-weight: 700; box-shadow: 0 3px 0 rgb(var(--ps-shade) / .35); }
+html[data-poster] .rx-hub .rx-mid { border: 3px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4); }
 
 /* You: the two rank cards, the section names as stickers, "nothing yet" on paper. */
-html[data-poster] :is(.rx-hub, .rx-page) .rx-tile { --foreground: #1b2233; --muted-foreground: #4a5268; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .45); clip-path: none; }
+html[data-poster] :is(.rx-hub, .rx-page) .rx-tile { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .45); clip-path: none; }
 html[data-poster] :is(.rx-hub, .rx-page) .rx-tile::before, html[data-poster] :is(.rx-hub, .rx-page) .rx-tile::after { display: none; }
-html[data-poster] .rx-hub .rx-h { display: table; padding: .15rem .8rem 0; rotate: -2deg; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); font: 400 1.2rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
-html[data-poster] .rx-hub .rx-h + p { padding: .7rem .8rem; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+html[data-poster] .rx-hub .rx-h { display: table; padding: .15rem .8rem 0; rotate: -2deg; border: 2.5px solid var(--ps-line); border-radius: 8px; background: var(--ps-paper); color: var(--ps-ink); font: 400 1.2rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+html[data-poster] .rx-hub .rx-h + p { padding: .7rem .8rem; border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4); }
 
 /* Your rank and Play a friend: the page's name as a sticker, the code box on paper. */
-html[data-poster] .rx-page:has(.rx-solo, #gmd-code) > .rx-page-head h1 { padding: .1rem .9rem 0; rotate: -2deg; border: 2.5px solid var(--ink); border-radius: 9px; background: var(--paper); color: var(--ink); box-shadow: 0 3px 0 rgb(0 0 0 / .4); font: 400 1.35rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
-html[data-poster] .rx-page #gmd-code { border: 3px solid var(--ink); background: var(--paper); color: var(--ink); }
+html[data-poster] .rx-page:has(.rx-solo, #gmd-code) > .rx-page-head h1 { padding: .1rem .9rem 0; rotate: -2deg; border: 2.5px solid var(--ps-line); border-radius: 9px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4); font: 400 1.35rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+html[data-poster] .rx-page #gmd-code { border: 3px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-ink); }
 html[data-poster] .rx-hub .rx-h { width: fit-content; }
-html[data-poster] .rx-page #gmd-code::placeholder { color: #8a826c; }
+html[data-poster] .rx-page #gmd-code::placeholder { color: var(--ps-quiet); }
