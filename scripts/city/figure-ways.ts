@@ -26,7 +26,7 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v));
  * Shapes the figure `out` holds from number `from` on (world space, placed by `m`). `way`: how it stands, or null for one who walks or
  * sits (only the hat is touched). `head`: what it wears. `sh`, `hz`: shoulder height and how far the head is forward, in its own feet.
  */
-export function settle(out: { p: number[]; n: number[] }, from: number, m: THREE.Matrix4, way: Way | null, head: string, sh: number, hz: number): void {
+export function settle(out: { p: { a: Float64Array; length: number }; n: { a: Float64Array } }, from: number, m: THREE.Matrix4, way: Way | null, head: string, sh: number, hz: number): void {
   const inv = m.clone().invert();
   const own = new THREE.Matrix3().getNormalMatrix(inv), back = new THREE.Matrix3().getNormalMatrix(m);
   const p = new THREE.Vector3(), n = new THREE.Vector3();
@@ -52,8 +52,8 @@ export function settle(out: { p: number[]; n: number[] }, from: number, m: THREE
     n.applyQuaternion(q);
   };
   for (let i = from; i < out.p.length; i += 3) {
-    p.set(out.p[i]!, out.p[i + 1]!, out.p[i + 2]!).applyMatrix4(inv);
-    n.set(out.n[i]!, out.n[i + 1]!, out.n[i + 2]!).applyMatrix3(own).normalize();
+    p.set(out.p.a[i]!, out.p.a[i + 1]!, out.p.a[i + 2]!).applyMatrix4(inv);
+    n.set(out.n.a[i]!, out.n.a[i + 1]!, out.n.a[i + 2]!).applyMatrix3(own).normalize();
     // Shoulders that slope from the neck, not two balls set on: the higher a point out there, the more it is brought down.
     const wide = Math.abs(p.x), floor = sh - 0.14;
     if (wide > 0.5 && wide < 1.6 && p.y > floor && p.y < sh + 0.5) p.y = floor + (p.y - floor) * (1 - 0.72 * clamp((wide - 0.5) / 0.45));
@@ -87,7 +87,7 @@ export function settle(out: { p: number[]; n: number[] }, from: number, m: THREE
     }
     p.applyMatrix4(m);
     n.applyMatrix3(back).normalize();
-    [out.p[i], out.p[i + 1], out.p[i + 2]] = [p.x, p.y, p.z];
-    [out.n[i], out.n[i + 1], out.n[i + 2]] = [n.x, n.y, n.z];
+    (out.p.a[i] = p.x), (out.p.a[i + 1] = p.y), (out.p.a[i + 2] = p.z);
+    (out.n.a[i] = n.x), (out.n.a[i + 1] = n.y), (out.n.a[i + 2] = n.z);
   }
 }
