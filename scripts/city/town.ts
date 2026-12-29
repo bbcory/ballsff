@@ -4,6 +4,7 @@
  * built behind it, then the football part. Where the streets meet is here, pure and tested (town.test.ts); the page is town-page.ts.
  */
 import { softly } from "./soft";
+import { takesSun } from "./sun";
 import type * as THREE from "three";
 import type { Picture } from "@/components/rebuild/nba/gameday/picture";
 
@@ -106,10 +107,12 @@ export const comesOut = (from: Part, to: Part, x: number): number => (to !== "co
  * The shaders of something, worked out ahead of its first picture and beside it. For the buffer it will be drawn into: asked for as if for the screen
  * they are others, and all of them were worked out a second time in the first picture (court3d.ts `built` knows it from the game's courts).
  */
-export async function shadersOf(r: THREE.WebGLRenderer, into: THREE.WebGLRenderTarget | null, what: THREE.Object3D, cam: THREE.Camera, scene: THREE.Scene): Promise<void> {
+export async function shadersOf(r: THREE.WebGLRenderer, into: THREE.WebGLRenderTarget | null, what: THREE.Object3D, cam: THREE.Camera, scene: THREE.Scene, sunny = false): Promise<void> {
   const began = performance.now();
   // (Dark corners: the last line of every shader, put in before it is made. soft.ts)
   softly(what);
+  // (By day the first picture gives the sun to every material, and each would be built a second time: so it is given here.)
+  if (sunny) takesSun(what);
   r.setRenderTarget(into);
   const built = r.compileAsync(what, cam, scene);
   r.setRenderTarget(null);

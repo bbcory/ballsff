@@ -158,5 +158,46 @@ body:has(.cr[data-arcade]) .cr-agent b { color: var(--ink); }
   .cr-draft[data-arcade] .cr-draft-foot { grid-column: 1 / -1; grid-row: 3; padding-top: .5rem; }
   .cr-draft[data-arcade][data-hit] .cr-draft-card { grid-column: 2; }
   /* (And he stands in his own half, not behind the card.) */
-  .cr-draft[data-arcade]:not(.cr-sign) .cr-draft-fig { inset: 2.6rem 50% 4.6rem 0; }
+  .cr-draft[data-arcade][data-arcade]:not(.cr-sign) .cr-draft-fig { inset: 2.6rem 50% 4.6rem 0; -webkit-mask-image: none; mask-image: none; }
+  .cr-draft[data-arcade][data-arcade]:not(.cr-sign, .cr-bye)::after { content: none; }
+  .cr-draft[data-arcade][data-arcade] .cr-ticker { align-self: start; max-height: 100%; }
+  /* The season: the numbers to the left, the games to the right, both in view at once. */
+  .ar-season { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); column-gap: .9rem; align-items: start; }
+  .ar-season .cr-stats { grid-template-columns: 1fr 1fr; }
+  .ar-season > div > .rx-panel:first-of-type { margin-top: .5rem; }
 }
+
+/* The list of picks is as tall as what is in it, so it starts at the top. */
+.cr-draft[data-arcade][data-arcade] .cr-ticker { height: auto; max-height: 11rem; padding-block: .3rem; }
+/* Before the first game: the game, big. */
+.ar-first { display: grid; gap: .35rem; margin-bottom: .75rem; padding: 1rem 1.1rem 1.1rem; border: 3px solid #1b2233; border-radius: 18px; background: #fff5df; color: #1b2233; box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+.ar-first small { font-size: .875rem; font-weight: 700; }
+.ar-first b { font: 400 2.6rem/.95 var(--font-display); text-wrap: balance; }
+/* Legacy: him, standing, in his own light. */
+.ar-proud { position: relative; height: min(38dvh, 20rem); margin-bottom: .5rem; border-radius: 18px; overflow: hidden; background: repeating-conic-gradient(from 0deg at 50% 62%, rgb(255 199 56 / .2) 0 7.5deg, transparent 7.5deg 15deg), radial-gradient(70% 80% at 50% 60%, color-mix(in oklab, var(--hm-room) 80%, #fff), var(--hm-room) 60%, #0b1020); }
+.ar-proud .ar-fig { position: absolute !important; inset: .5rem 0 0; }
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Sideways he stands to the left and what it adds up to is beside him. */
+  .ar-honor { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .8rem; align-items: stretch; }
+  .ar-honor .ar-proud { height: 12rem; margin: 0; }
+}
+/* The main story shows on the first screen, above the bar, as one short card. */
+.hm-first:has(+ .hm-more [aria-label="Main story"]) { min-height: calc(100dvh - 10.6rem - var(--safe-bottom, 0px)); }
+.hm .hm-more [aria-label="Main story"] { margin-top: -.5rem; padding: .45rem .8rem .5rem; }
+.hm .hm-more [aria-label="Main story"] b { font-size: 1.15rem; }
+.hm .hm-more [aria-label="Main story"] [role="progressbar"] { margin-top: .3rem; height: .45rem; }
+.hm .hm-more [aria-label="Main story"] p:last-child { margin-top: .25rem; font-size: .8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Sideways it starts under the fold, whole, not half under the bar; and the sheet's buttons stay clear of the bar. */
+  .hm-first:has(+ .hm-more [aria-label="Main story"]) { min-height: 0; }
+  .hm-more { margin-top: 5.6rem; }
+  .hm .hm-more [aria-label="Main story"] { margin-top: 0; }
+  .hm-sheet { padding: .9rem .7rem .5rem; }
+  .hm-sheet h2 { font-size: 1.45rem; }
+  .hm-tiles { margin-top: .4rem; }
+}
+/* The way to the game, in the family: paper on the dark, the game's name on a sticker, gold to go on. */
+body:has(.cr[data-arcade]) > .cr-shell .cr-ride > span:first-child { padding: .35rem 1rem; border: 3px solid #1b2233; border-radius: 12px; background: #fff5df; color: #1b2233; rotate: -2deg; box-shadow: 0 4px 0 rgb(0 0 0 / .4); font-family: "Bangers", Impact, sans-serif; letter-spacing: .02em; }
+body:has(.cr[data-arcade]) > .cr-shell .cr-ride .bg-surface { --foreground: #1b2233; --muted-foreground: #4a5268; --muted: rgb(27 34 51 / .12); --primary: #ffc738; --primary-foreground: #1b2233; border: 3px solid #1b2233; border-radius: 16px; background: #fff5df; color: #1b2233; box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+body:has(.cr[data-arcade]) > .cr-shell .cr-ride > button:last-child.bg-primary { border: 3px solid #1b2233; background: #ffc738; color: #1b2233; box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+.ar-decide { display: block; width: 100%; min-height: 3rem; margin-top: .9rem; border: 2px dashed rgb(255 245 223 / .55); border-radius: 16px; color: #fff5df; font-size: 1rem; font-weight: 700; }

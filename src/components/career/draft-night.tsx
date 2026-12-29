@@ -16,6 +16,8 @@ export function DraftNight({ picks, me, onDone }: { picks: DraftPick[]; me: Care
   const arcade = useArcade();
   const list = useRef<HTMLOListElement>(null);
   const over = at >= end;
+  // Arcade, sideways: he has half the screen to himself, so all of him is in it.
+  const wide = !!arcade && window.matchMedia("(orientation: landscape) and (max-height: 560px)").matches;
   const now = picks[at];
   useEffect(() => {
     if (over) {
@@ -44,7 +46,7 @@ export function DraftNight({ picks, me, onDone }: { picks: DraftPick[]; me: Care
           </button>
         )}
       </div>
-      {hit && <Figure player={me} colors={{ c: clean(now.c), c2: "#f4f4f2", word: now.ab }} shot="body" className="cr-draft-fig" />}
+      {hit && <Figure player={me} colors={{ c: clean(now.c), c2: "#f4f4f2", word: now.ab }} {...(wide ? {} : { shot: "body" as const })} className="cr-draft-fig" />}
       <div className="cr-draft-card" key={at}>
         <small>{undrafted ? "Your phone is on the table" : `${now.team} select`}</small>
         <h2>{undrafted ? "Nobody called" : now.name}</h2>

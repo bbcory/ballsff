@@ -14,6 +14,7 @@
  * ball; with the ball, dragging on the field steers too, a sideways flick is a
  * juke, up lowers the shoulder, down dives.
  */
+import { isBigPlay } from "./big-play";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
@@ -1431,7 +1432,8 @@ export function PlayField({
           </span>
         </div>
       )}
-      {ko && ko.of === sim && (
+      {/* (The result is slammed on in the same place, in the same picture. A big one, a sack say, stands alone; Park has no such banner.) */}
+      {ko && ko.of === sim && (!!park || !sim?.result || !isBigPlay(sim.result)) && (
         <div className="pointer-events-none absolute inset-x-0 top-[46px] z-30 flex justify-center">
           <span className="jump-slam jp-result bg-foreground font-display text-[3.2rem] uppercase leading-none text-background">{ko.text}</span>
         </div>

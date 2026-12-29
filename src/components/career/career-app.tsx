@@ -1,4 +1,5 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
+import { decideFor } from "@/lib/career/decide";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
 import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
@@ -107,7 +108,9 @@ const waitingFrom = (q: Played) => {
   if (q.kind === "feed" || q.kind === "headline") return "News";
   if (q.kind === "group") return "Team";
   if (q.from === "hsCoach" || q.from === "coach") return "Coach";
-  return (q.name || "Message").split(" ")[0]!;
+  // (Never a lone article: "The barber" is "Barber".)
+  const [a = "Message", b] = (q.name || "Message").split(" ");
+  return b && /^(the|an?)$/i.test(a) ? b.charAt(0).toUpperCase() + b.slice(1) : a;
 };
 
 export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSport; slot: number; view: CareerView; go: (v: CareerView) => void; onExit: () => void }) {
@@ -628,6 +631,12 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               </button>
             ))}
           </div>
+          {/* (Arcade: whoever only wants to play gets past every stop.) */}
+          {arcade && decideFor(todo).length > 0 && (
+            <button type="button" onClick={() => (haptic("light"), todo.many ? doSeveral(todo, decideFor(todo)) : doTodo(todo, { option: decideFor(todo)[0]! }))} className="ar-decide">
+              Decide for me
+            </button>
+          )}
         </Page>
       )}
       {/* (His seat before a game is got ready while he is still at home.) */}
