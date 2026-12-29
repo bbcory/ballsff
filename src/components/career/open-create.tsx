@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerLook, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
 import { startAt, type StartWhere } from "@/lib/career/start-at";
+import { freeOf, halfOk } from "@/lib/career/build";
 import { blankBuild, fillRest } from "@/lib/career/math";
 import { canSpend, openBody, openFinish, openSpent, openStyles, pointsLeft, rolesOf, scratch, spendFor, takeoversFor, twoOf } from "@/lib/career/open";
 import { moveSlots } from "@/lib/career/open-view";
@@ -41,7 +42,10 @@ interface Draft {
   base: Build | null;
   who: ReturnType<typeof newWho>;
   origin: string;
+  /** A pie he was still cutting, with some of the 100 free. The build beside it has the last whole one. */
+  half?: Half;
 }
+type Half = Partial<Record<"skill" | "body", Record<string, number>>>;
 const draftKey = (sport: CareerSport) => `bb-career-draft-${sport}`;
 export function writeDraft(sport: CareerSport, d: Draft | null) {
   try {
@@ -57,7 +61,9 @@ function readDraft(sport: CareerSport, kit: Kit): Draft | null {
     const t = d && kit.engine.tables[d.build.pos];
     if (d?.v !== 2 || !t || !d.build.pie?.open || !d.way.length || !d.way.every((x) => x === "pos" || OPEN_STEPS.includes(x)) || !d.look || !d.who) return null;
     // (The rules may have moved since: whatever his size doesn't hold any more comes down.)
-    return { ...d, build: openBody(t, d.build, d.build.body) };
+    const half: Half = {};
+    for (const k of ["skill", "body"] as const) if (halfOk(t, k, d.half?.[k])) half[k] = d.half![k]!;
+    return { ...d, half, build: openBody(t, d.build, d.build.body) };
   } catch {
     return null;
   }
@@ -76,6 +82,9 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   };
   /** Somebody he was making when the app was closed. He says whether to go on with him. */
   const [left, setLeft] = useState<Draft | null>(() => (from ? null : readDraft(sport, kit)));
+  /** He closed that question: nothing of the kept one is touched, and it comes back before anything would write over it. */
+  const [later, setLater] = useState(false);
+  const held = () => !!left && (setLater(false), true);
   const [way, setWay] = useState<OpenStep[]>([from ? "pos" : "start"]);
   const step = way.at(-1)!;
   /** He has been built, to the builder's last page: from then on the one page's big button puts him on the floor. */
@@ -88,6 +97,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const build = past.at(-1)!;
   const t = kit.engine.tables[build.pos]!;
   // (His own body type is his to pick later: until then nothing hides what his size does.)
+  const [half, setHalf] = useState<Half>({});
   const [look, setLook] = useState<CareerLook>(() => ({ ...randomLook(), frame: "natural", flesh: {}, shape: {} }));
   const [gear, setGear] = useState<Record<string, Record<string, string>>>({ home: {} });
   const [moves, setMoves] = useState<Record<string, string>>({});
@@ -112,8 +122,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const man = useMemo(() => ({ id: "me-new", last: who.last || "Player", num: who.num || "0", sport, body: build.body, look, gear }), [who.last, who.num, sport, build.body, look, gear]);
   // Kept on the phone at every change, so a call in the middle costs nothing. From the second step on: before that there is nobody yet.
   useEffect(() => {
-    if (!left && far.current.length > 1) writeDraft(sport, { v: 2, way: far.current, build, look, gear, moves, two, base, who, origin });
-  }, [left, sport, way, build, look, gear, moves, two, base, who, origin]);
+    if (!left && far.current.length > 1) writeDraft(sport, { v: 2, way: far.current, build, look, gear, moves, two, base, who, origin, half });
+  }, [left, sport, way, build, look, gear, moves, two, base, who, origin, half]);
   const carryOn = (d: Draft) => {
     setPast([d.build]);
     setLook(d.look);
@@ -123,6 +133,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
     setBase(d.base);
     setWho(d.who);
     setOrigin(d.origin);
+    setHalf(d.half ?? {});
     setWay(d.way);
     setBuilt(["done", "look", "name"].some((x) => d.way.includes(x as OpenStep)));
     setLeft(null);
@@ -152,6 +163,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
     if (!openSpent(t, build.ceil, build.pie)) {
       setBuilt(false);
       const b = ready(build.pos, build.body.hand);
+      setHalf({});
       setPast([b]);
       setBase(b);
     }
@@ -162,12 +174,18 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
     setBuilt(false);
     setMoves({});
     setTwo([]);
+    setHalf({});
     setPicks({ moves: [], take: [] });
     setBase(from);
     setWho({ ...who, num: numberFor(sport, p) });
     setPast([b]);
   };
-  const go = (to: OpenStep) => (haptic("light"), setErr(null), setWay((w) => [...w, to]));
+  const go = (to: OpenStep) => {
+    if (held()) return;
+    haptic("light");
+    setErr(null);
+    setWay((w) => [...w, to]);
+  };
   /** Points still in his pocket when he moves on: every one has to be spent (Dec 28, 2026), by him or for him. */
   const [ask, setAsk] = useState(false);
   const next = () => (step === "ratings" && canSpend(t, build) ? (haptic("light"), setAsk(true)) : go(OPEN_STEPS[OPEN_STEPS.indexOf(step) + 1]!));
@@ -183,6 +201,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const [busy, setBusy] = useState(false);
   /** A skipped school takes a moment to play: the button says so first. */
   const start = () => {
+    // (A career kept writes the draft off: ask about the one he left before that.)
+    if (held()) return;
     if (!arcade || where === "hs") return begin();
     setBusy(true);
     setTimeout(begin, 60);
@@ -213,9 +233,16 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const even = useMemo(() => (step === "compare" ? spendFor(t, scratch(t, build.body, pieOf(t, t.pies.sets.skill.at(-1)!, t.pies.sets.body.at(-1)!)), rolesOf(t)[0]!) : null), [step, t, build.body]);
   const others = [...(base && base !== build ? [{ name: "Where he started", build: base }] : []), ...(even ? [{ name: "An all-around player", build: even }] : [])];
   /** Into the builder. The ready-made one goes for that: he starts with every point in his own hand, or picks a style there. */
-  const toBuilder = () => (base === build && !built && (setPast([fresh(build.pos, build.body.hand)]), setBase(null)), go("pos"));
+  const toBuilder = () => void (held() || (base === build && !built && (setPast([fresh(build.pos, build.body.hand)]), setBase(null)), go("pos")));
   const named = who.first.trim() && who.last.trim() && who.num !== "" && who.town.trim();
-  const button = <NextButton onClick={["done", "look", "name"].includes(step) ? home : next}>{NEXT[step]}</NextButton>;
+  /** On a pie page: how much of the 100 is still free. He goes on once it is all placed. */
+  const cutting = step === "skill" || step === "body" ? half[step] : undefined;
+  const free = cutting ? freeOf(cutting) : 0;
+  const button = (
+    <NextButton onClick={["done", "look", "name"].includes(step) ? home : next} disabled={free > 0}>
+      {free > 0 ? `Use the last ${free}% to go on` : NEXT[step]}
+    </NextButton>
+  );
   const props = { table: t, engine: kit.engine, sport, build, who: man, colors: COLORS, onBuild: set, foot: button };
   /** Came here from a style, with nothing changed: the way into the builder. */
   const quick = way.at(-2) === "pos" && step === "done";
@@ -224,14 +251,14 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const came = useRef<{ step: OpenStep; n: number } | null>(null);
   if (came.current?.step !== step) came.current = { step, n: past.length };
   // A move or a takeover he picked is a step of its own.
-  const undo = (step === "moves" && picks.moves.length > 0) || (step === "take" && picks.take.length > 0) || !!last && (step === "skill" ? last === "skill" : step === "body" ? last === "legs" : step === "size" ? ["ht", "wt", "arm"].includes(last) : (step === "ratings" || (step === "moves" && past.length > came.current.n)) && !["pos", "skill", "legs", "ht", "wt", "arm"].includes(last));
+  const undo = !!cutting || (step === "moves" && picks.moves.length > 0) || (step === "take" && picks.take.length > 0) || !!last && (step === "skill" ? last === "skill" : step === "body" ? last === "legs" : step === "size" ? ["ht", "wt", "arm"].includes(last) : (step === "ratings" || (step === "moves" && past.length > came.current.n)) && !["pos", "skill", "legs", "ht", "wt", "arm"].includes(last));
   return (
     <Page
       title={TITLE[step]}
       onBack={() => (setErr(null), way.length === 1 && step !== "start" && !from ? home() : way.length === 1 ? onBack() : way.at(-2) === "start" ? home() : setWay(way.slice(0, -1)))}
       right={
         undo ? (
-          <button type="button" onClick={back} className="min-h-11 w-[2.6rem] text-right text-[14px] font-semibold text-muted-foreground">
+          <button type="button" onClick={cutting ? () => (haptic("light"), setHalf({ ...half, [step]: undefined })) : back} className="min-h-11 w-[2.6rem] text-right text-[14px] font-semibold text-muted-foreground">
             Undo
           </button>
         ) : (
@@ -281,8 +308,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
           </div>
         </Sheet>
       )}
-      {left && (
-        <Sheet title="Go on with him?" onClose={() => setLeft(null)}>
+      {left && !later && (
+        <Sheet title="Go on with him?" onClose={() => setLater(true)}>
           <p className="cr-op-why">
             {openName(kit.engine.tables[left.build.pos]!, left.build).name}. {left.way.at(-1) === "start" ? "He's ready to play." : `You got as far as ${TITLE[left.way.at(-1)!].toLowerCase()}.`}
           </p>
@@ -322,11 +349,11 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
           colors={COLORS}
           onPos={(p) => p !== build.pos && replace(`${/^[aeiou]/i.test(POS_LONG[p]) ? "an" : "a"} ${POS_LONG[p].toLowerCase()}`, () => ((far.current = way), swapPos(p, fresh(p, build.body.hand), null)))}
           onHand={(hand) => setPast([...past.slice(0, -1), openSpent(t, build.ceil, build.pie) ? openBody(t, build, { ...build.body, hand }) : { ...build, body: { ...build.body, hand } }])}
-          onStyle={(b) => replace("this style", () => (setMoves({}), setTwo([]), setPicks({ moves: [], take: [] }), setBase(b), setPast([b]), go("done")))}
+          onStyle={(b) => replace("this style", () => (setMoves({}), setTwo([]), setHalf({}), setPicks({ moves: [], take: [] }), setBase(b), setPast([b]), go("done")))}
           foot={button}
         />
       )}
-      {(step === "skill" || step === "body") && <PieStep key={step} {...props} kind={step} />}
+      {(step === "skill" || step === "body") && <PieStep key={step} {...props} kind={step} half={half[step] ?? null} onHalf={(c) => setHalf((h) => ({ ...h, [step]: c ?? undefined }))} />}
       {step === "size" && <SizeStep {...props} />}
       {step === "ratings" && <RatingsStep {...props} said={was && single && <Did table={t} was={was} now={build} k={single} />} />}
       {ask && (
