@@ -122,8 +122,10 @@ export class PlayerView {
   /** Football: the body in pads under his own head. */
   private pads: { own: { dispose(): void }[]; undress?: void | (() => void) } | null = null;
 
+  /** His eyes stay open until then (ms): in a still picture always, and in the first moment of a line. */
+  private awake = 0;
   /** `still`: never on the page, one picture at a time (`snap`), this many pixels wide and high. */
-  constructor(still?: number) {
+  constructor(still?: number, talk = false) {
     const r = (this.r = lendSurface());
     this.canvas = r.domElement;
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -161,6 +163,9 @@ export class PlayerView {
     floor.receiveShadow = true;
     this.scene.add(floor);
     if (still) {
+      this.awake = Infinity;
+      // (`talk`: somebody close, talking. The stage's bright light washed his skin out to wax.)
+      if (talk) (this.key.intensity *= 0.62), (this.sideA.intensity *= 0.45), (this.sideB.intensity *= 0.45);
       r.setPixelRatio(1);
       r.setSize(still, still, false);
       this.cam.aspect = 1;
@@ -260,6 +265,11 @@ export class PlayerView {
       rig.root.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && o.visible && skins.push(o as THREE.SkinnedMesh)));
       this.held = holds.hold(has!, rig.body, skins);
     }
+    // (He blinks by the clock, wherever that is: a picture could be taken in just that moment.)
+    rig.root.traverse((o) => {
+      const eyes = ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData?.["paint"]?.lookK?.value as THREE.Vector4 | undefined, was = o.onBeforeRender;
+      if (eyes) o.onBeforeRender = (...a) => (was.apply(o, a), performance.now() < this.awake && (eyes.z = 0));
+    });
     if (this.arcade && this.clock > 0.5) this.pop = 0;
     this.fresh = true;
     rig.root.traverse((o) => ((o.castShadow = true), (o.frustumCulled = false)));
@@ -315,6 +325,7 @@ export class PlayerView {
     [this.rig, this.ent, this.pads, this.held, this.talker, this.faced] = [c.rig, c.ent, c.pads, c.held, c.talker, c.faced];
     // (A child stands small, as in the still picture: people.ts.)
     this.stageHt = shot === "body" && (c.ent.pl.ht ?? 74) < 62 ? 74 : 0;
+    this.awake = performance.now() + 900;
     this.look(shot);
     if (turn !== undefined) (this.turnTo = turn), (c.talker.open = turn > 0 ? -1 : 1);
     [this.turn, this.at, this.pop, this.midX] = [this.turnTo, [...this.to], 1, 0];

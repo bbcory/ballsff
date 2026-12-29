@@ -58,12 +58,12 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     // (Read once, as the town opens: it is closed before anything here can change.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  /** He is in a room or a game of the town's: its own way out sits where the arrow does, so the arrow stands aside. (The page says so: town.ts `within`.) */
+  /** He is in a room or a game of the town's, or somebody talks to him: its own way out sits where the arrow does, so the arrow stands aside. (The page says so: town.ts `within`, tale-talk.ts `told`.) */
   const [within, setWithin] = useState(false);
   const watch = (page: Document | null | undefined) => {
     if (!page) return;
     const root = page.documentElement;
-    new MutationObserver(() => setWithin(root.dataset["within"] === "1")).observe(root, { attributeFilter: ["data-within"] });
+    new MutationObserver(() => setWithin(root.dataset["within"] === "1" || root.dataset["told"] === "1")).observe(root, { attributeFilter: ["data-within", "data-told"] });
   };
   return (
     // (Dark from the tap on, as the town's own loading cover is: in a light app it flashed white, then dark.)

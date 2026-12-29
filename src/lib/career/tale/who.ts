@@ -114,8 +114,9 @@ const DOUG = man("Doug", "Doug", 73, 225, { skin: "#d9a684", head: "p", frame: "
 const CALL_PEOPLE = [PRUETT, RUSK, SPOTTER, RECEIVER, ABEL, HEAD, CLIPBOARD, SON, THE_MAN, DESK, KOVAL, DOUG];
 // ── the three agents: which one he has is told by his name (nfl/world/run.ts castName) ──
 const AGENT_FACES: Readonly<Record<string, TaleFace>> = {
-  deal: man("agent-deal", "Your agent", 71, 180, { skin: "#8d5a3c", head: "o", frame: "lean", face: { age: 0.4, lids: 0.3, smile: -0.2, bones: 0.2 }, hair: ["sidepart", "#15110f"], beard: ["circle", "#15110f"], brow: [4, "#15110f"], eye: "#2a1509" }, SUIT("#27324f", WHITE, { glasses: "round", glassC: INK })),
-  brand: man("agent-brand", "Your agent", 68, 142, { skin: "#d9a684", head: "f", frame: "slight", face: { ...HERS_FACE, age: 0.15, smile: 0.7 }, hair: ["long", "#8a4526"], beard: ["none", "#8a4526"], brow: [5, "#74502f"], eye: "#4a6a7a", shape: HERS_SHAPE }, SUIT("#e8735a", CREAM)),
+  deal: man("agent-deal", "Your agent", 71, 180, { skin: "#8d5a3c", head: "o", frame: "lean", face: { age: 0.65, fold: 0.45, bags: 0.3, lids: 0.3, smile: -0.2, bones: 0.2 }, hair: ["sidepart", "#15110f"], beard: ["circle", "#15110f"], brow: [4, "#15110f"], eye: "#2a1509" }, SUIT("#27324f", WHITE, { glasses: "round", glassC: INK })),
+  // (A man: every name the football world makes for an agent is a man's.)
+  brand: man("agent-brand", "Your agent", 72, 188, { skin: "#d9a684", head: "c", frame: "natural", face: { age: 0.8, fold: 0.6, bags: 0.45, jaw: 0.3, smile: 0.5 }, hair: ["slick", GRAY], beard: ["circle", GRAY], brow: [8, GRAY], eye: "#4a6a7a" }, SUIT("#e8735a", CREAM)),
   steady: man("agent-steady", "Your agent", 72, 205, { skin: "#a87450", head: "r", frame: "natural", flesh: { belly: 0.25 }, face: { age: 0.8, fold: 0.5, bags: 0.5, smile: 0.2 }, hair: ["crew", GRAY], beard: ["stubble", GRAY], brow: [6, GRAY], eye: "#4a2a16" }, SUIT(BROWN, SAND)),
 };
 
@@ -173,8 +174,8 @@ const EXTRAS: readonly TaleFace[] = [
 const SAME: Readonly<Record<string, TaleFace>> = { "The barber": BARBER, "Man in chair two": CHAIR, "The man": THE_MAN };
 // ── whoever has a name and no face made by hand: one of his own from the heads, cuts and beards there are, by the name and by nothing else ──
 type Job = "coach" | "gm" | "owner" | "voice" | "agent";
-/** Youngest and oldest: 0 is about twenty-five, 1 is old. */
-const AGE: Readonly<Record<Job, readonly [number, number]>> = { coach: [0.3, 1], gm: [0.35, 0.9], owner: [0.55, 1], voice: [0.2, 0.8], agent: [0.1, 0.7] };
+/** Youngest and oldest: 0 is about twenty-five, 1 is old. (Whoever runs a club or sells players is never drawn younger than thirty-five or so: half way.) */
+const AGE: Readonly<Record<Job, readonly [number, number]>> = { coach: [0.3, 1], gm: [0.5, 0.95], owner: [0.55, 1], voice: [0.2, 0.8], agent: [0.5, 0.9] };
 const DEEP = ["#5f3a26", "#603a26", "#6f442d", "#8d5a3c", "#a87450"], FAIR = ["#c78d63", "#d08f62", "#d5a27c", "#d9a684", "#dcae8c"];
 const COATS = ["#27324f", "#3a3f49", "#4a4f5c", "#6a2f4a", "#4a6a7a", "#6d4a35", "#5d6673", "#20242c"];
 /** What people are called without being named. */

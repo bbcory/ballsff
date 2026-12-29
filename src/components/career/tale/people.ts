@@ -83,7 +83,7 @@ async function still(p: Model, colors: Colors, turn?: number, faces: readonly Po
   // phone runs out of.)
   const made: Record<string, string> = {};
   const pic = await painter.use(
-    () => new PlayerView(560),
+    () => new PlayerView(560, true),
     (view) => {
       // (A child is framed as a grown man would be, and so stands small in his picture.)
       view.stageHt = near !== "bust" && p.body.ht < 62 ? 74 : 0;

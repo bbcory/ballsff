@@ -34,6 +34,14 @@ export interface Hooks {
   holds?(): boolean;
 }
 
+/** Somebody talks: the town's own buttons, and the arrow out of it (park/town-screen.tsx), stand aside until the words are gone. */
+const told = (on: boolean): void => {
+  const root = document.documentElement;
+  if (!on) return void delete root.dataset["told"];
+  if (!document.getElementById("told")) document.head.append(Object.assign(document.createElement("style"), { id: "told", textContent: 'html[data-told="1"] body>button{display:none!important}' }));
+  root.dataset["told"] = "1";
+};
+
 export class TaleTalk {
   /** Seconds into this line. */
   since = 0;
@@ -50,7 +58,8 @@ export class TaleTalk {
     this.el.className = "tale";
     this.el.addEventListener("click", (e) => !(e.target as HTMLElement).closest("button") && this.tap());
     to.append(css, this.el);
-    this.gone = () => (css.remove(), this.el.remove());
+    told(true);
+    this.gone = () => (css.remove(), this.el.remove(), told(false));
   }
   private readonly gone: () => void;
   get line(): Said | undefined {
