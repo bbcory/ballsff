@@ -91,7 +91,7 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
       quiet: true,
       alone: true,
       // (The engine has only carried it to his first stretch: nobody has seen its tip.)
-      opening: game.carried && game.carried.from[0] + game.carried.from[1] === 0 && booked.current === null ? { key: `${save.seed}:${game.g.id}`, quarter: 720 } : undefined,
+      opening: game.carried && game.carried.from[0] + game.carried.from[1] === 0 && !game.begun && booked.current === null ? { key: `${save.seed}:${game.g.id}`, quarter: 720 } : undefined,
       note: "Franchise game",
       final: () => sim.final(),
       frame(dt) {
@@ -102,6 +102,7 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
           if (after < 1.6 || ended) return;
           ended = true;
           game.settle();
+          update((s) => game.keep(s));
           setStage(!game.over && game.carry() ? "ready" : "final");
           setN((v) => v + 1);
           return;
@@ -113,6 +114,7 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
           acc -= STEP;
         }
         if (acc > STEP) acc = 0;
+        if (game.mark()) update((s) => game.keep(s));
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

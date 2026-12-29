@@ -6,6 +6,9 @@ export const STAT_NAME: Record<string, string> = {
   tgt: "Targets", rec: "Catches", recyd: "Receiving yards", rectd: "Receiving TDs", drop: "Drops", tkl: "Tackles", tfl: "Tackles for loss", sack: "Sacks", prs: "Pressures", pd: "Passes defended", dint: "Interceptions", ff: "Forced fumbles", dtd: "Defensive TDs", allow: "Catches allowed",
   min: "Minutes", pts: "Points", reb: "Rebounds", orb: "Offensive boards", ast: "Assists", stl: "Steals", blk: "Blocks", tov: "Turnovers", fgm: "Shots made", fga: "Shots", tpm: "Threes", tpa: "Threes tried", ftm: "Free throws", fta: "Free throws tried", pf: "Fouls", pm: "Plus-minus",
 };
+/** The name when it is one: "Carries" → "Carry", "Tackles for loss" → "Tackle for loss", "Passes defended" → "Pass defended". */
+export const oneStat = (name: string): string =>
+  name.replace(/(\S+)( (?:for loss|allowed|defended|sacked|tried|made))?$/, (_, w: string, rest = "") => (/ies$/.test(w) ? w.replace(/ies$/, "y") : /(ch|ss)es$/.test(w) ? w.slice(0, -2) : /[^su]s$/.test(w) ? w.slice(0, -1) : w) + rest);
 export const STAT_SHORT: Record<string, string> = {
   cmp: "CMP", att: "ATT", pyd: "YDS", ptd: "TD", int: "INT", car: "CAR", ryd: "RUSH", rtd: "TD", tgt: "TGT", rec: "REC", recyd: "YDS", rectd: "TD", tkl: "TKL", tfl: "TFL", sack: "SCK", prs: "PRS", pd: "PD", dint: "INT", ff: "FF",
   min: "MIN", pts: "PTS", reb: "REB", ast: "AST", stl: "STL", blk: "BLK", tov: "TO", tpm: "3PT",

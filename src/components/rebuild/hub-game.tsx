@@ -7,7 +7,7 @@
 import { FastForward, Play, SkipForward } from "lucide-react";
 import { toast } from "sonner";
 import { SidesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
-import { finishLine, lastResult, matchup, ordinal, record, type Matchup } from "@/lib/rebuild/hq";
+import { finishLine, lastResult, matchup, ordinal, playedThisWeek, record, type Matchup } from "@/lib/rebuild/hq";
 import { userGameNow } from "@/lib/rebuild/live";
 import { phaseOf } from "@/lib/rebuild/phase";
 import { isPlayed, nextGame, SEASON_OVER, simWeek, standings, weekLabel, WILD_CARD, type RebuildSave } from "@/lib/rebuild/season";
@@ -38,7 +38,8 @@ export function GameDesk({
   const next = nextGame(save);
   const now = userGameNow(save);
   const inPlayoffs = save.week >= WILD_CARD;
-  const eliminated = inPlayoffs && !next;
+  const done = playedThisWeek(save);
+  const eliminated = inPlayoffs && !next && !done;
   const last = lastResult(save);
   const [prefs, setPrefs] = useJumpPrefs();
 
@@ -59,10 +60,11 @@ export function GameDesk({
       }
     });
 
-  const m = next ? matchup(save, next) : null;
-  const bye = !!next && !now && !inPlayoffs;
-  const title = eliminated ? "Your season is over" : bye || !m ? `${weekLabel(save.week)} · bye week` : m.when;
-  const simLabel = busy === "week" ? "Simming…" : inPlayoffs ? "Sim this round" : "Sim this week";
+  // With this week's game final, the next one waits until the week is over.
+  const m = next && !done ? matchup(save, next) : null;
+  const bye = !!next && !now && !done && !inPlayoffs;
+  const title = done ? `${weekLabel(save.week)} · final` : eliminated ? "Your season is over" : bye || !m ? `${weekLabel(save.week)} · bye week` : m.when;
+  const simLabel = busy === "week" ? "Simming…" : done ? (inPlayoffs ? "Finish the round" : "Finish the week") : inPlayoffs ? "Sim this round" : "Sim this week";
 
   return (
     <Section title={title} action={<SecLink onClick={() => goTab("league", "schedule")}>Schedule</SecLink>}>
@@ -78,7 +80,17 @@ export function GameDesk({
           {finishLine(save) ?? "Out of the playoffs"}. Sim the rest of the postseason to see who wins it all, then the {ph.played + 1} offseason opens.
         </p>
       )}
-      {!m && !eliminated && <p className="text-sm text-muted-foreground">No game for you this week. The rest of the league plays.</p>}
+      {done && last && (
+        <button type="button" onClick={() => openGame(done.id)} className="flex min-h-11 w-full items-center gap-3 text-left active:opacity-70">
+          <i className={`h-10 w-1.5 shrink-0 ${last.won ? "bg-success" : last.tied ? "bg-muted-foreground" : "bg-destructive"}`} style={{ transform: "skewX(-18deg)" }} aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="rb-num block text-2xl">{last.text}</span>
+            <span className="block text-xs text-muted-foreground">The rest of the league still has to play.</span>
+          </span>
+          <span className="shrink-0 text-xs font-semibold text-primary">Box score</span>
+        </button>
+      )}
+      {!m && !eliminated && !done && <p className="text-sm text-muted-foreground">No game for you this week. The rest of the league plays.</p>}
 
       {now ? (
         <div className="mt-3.5">
@@ -127,7 +139,7 @@ export function GameDesk({
         </div>
       )}
 
-      {last && (
+      {last && !done && (
         <button type="button" onClick={() => openGame(last.g.id)} className="mt-3 flex min-h-11 w-full items-center gap-2 border-t border-border/70 pt-2 text-left text-sm active:opacity-70">
           <i className={`h-4 w-1 shrink-0 ${last.won ? "bg-success" : last.tied ? "bg-muted-foreground" : "bg-destructive"}`} style={{ transform: "skewX(-18deg)" }} aria-hidden />
           <span className="min-w-0 flex-1 truncate">

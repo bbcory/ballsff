@@ -11,6 +11,8 @@ import type { CareerPlayer, FootballPos, GameAsk, GameMode } from "../../contrac
 import { autoDown, autoStep } from "./auto";
 import { CareerDown } from "./down";
 import { CareerSession } from "./session";
+import { dropNight, heldScore } from "./night";
+import { finishNight, keepSession, openSession } from "./open";
 import { tables } from "./tables";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack;
@@ -598,4 +600,53 @@ describe("career football: what the game tells the story", () => {
     expect(story.threw!.every((x) => x.name)).toBe(true);
     expect(story.aim).toBe(true);
   });
+});
+
+describe("career football: a game left in the middle", () => {
+  const kept = new Map<string, string>();
+  globalThis.localStorage ??= { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } as Storage;
+
+  it("goes on exactly where it was, for every position, and ends as the one never left", () => {
+    for (const pos of ["QB", "RB", "WR", "CB", "EDGE"] as FootballPos[])
+      for (const arcade of [false, true]) {
+        const a = ask(pos, "full", 7);
+        const o = { arcade, rotate: arcade };
+        const run = (leaveAt: number) => {
+          dropNight();
+          let s = openSession(a, o);
+          let n = 0;
+          for (let b = s.next(); b && n < 400; b = s.next(), n++) {
+            if (b.lit === undefined) throw new Error("no beat");
+            if (arcade && n % 9 === 4 && s.takeOver()) b = s.next()!;
+            if (arcade && pos === "QB" && n % 5 === 2) s.choose(b.options.length - 1);
+            // (The thumb's draws depend on the down alone, so both runs play it the same.)
+            s.done(autoDown(s.next()!.down, 0.7, makeRng(a.seed + 99 + n)));
+            keepSession(a, o, s);
+            if (n === leaveAt) s = openSession(a, o);
+          }
+          return { r: s.result(), score: s.score, n, downs: s.downs.length };
+        };
+        const whole = run(-1);
+        for (const at of [3, Math.floor(whole.n * 0.6)]) expect(run(at), `${pos} ${arcade} ${at}`).toEqual(whole);
+      }
+  }, 600_000);
+
+  it("a down that is over and not yet booked is not played again, and Sim it finishes from the score as it stands", () => {
+    const a = ask("WR", "full", 9);
+    const o = { arcade: true, rotate: true };
+    dropNight();
+    const s = openSession(a, o);
+    const thumb = makeRng(5);
+    for (let i = 0; i < 20; i++) s.done(autoDown(s.next()!.down, 0.7, thumb));
+    const report = autoDown(s.next()!.down, 0.7, thumb);
+    keepSession(a, o, s, s.keptDown(report));
+    const back = openSession(a, o);
+    s.done(report);
+    expect(back.downs.length).toBe(21);
+    expect([back.score, back.game.q, back.game.clock, back.result().stats]).toEqual([s.score, s.game.q, s.game.clock, s.result().stats]);
+    const done = finishNight(a)!;
+    expect(done.result.score[0]).toBeGreaterThanOrEqual(s.score[0]);
+    expect(done.result.score[1]).toBeGreaterThanOrEqual(s.score[1]);
+    expect(heldScore(a)).toBeNull();
+  }, 120_000);
 });

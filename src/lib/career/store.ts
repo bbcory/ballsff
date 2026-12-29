@@ -77,7 +77,7 @@ export async function writeCareer(s: CareerSave, card: CareerCard): Promise<void
  * A step that ran off the page lands only on the very career it began with: the same one in that spot, not touched since
  * (played on, another tab, a new one made there). Looked at and written in one transaction. False = nothing was written.
  */
-export async function writeStep(began: CareerSave, next: CareerSave, card: CareerCard): Promise<boolean> {
+export async function writeStep(began: Pick<CareerSave, "sport" | "slot" | "seed" | "updated">, next: CareerSave, card: CareerCard): Promise<boolean> {
   let wrote = false;
   await run("readwrite", (saves, cards) => {
     const at = key(began.sport, began.slot);
@@ -86,6 +86,21 @@ export async function writeStep(began: CareerSave, next: CareerSave, card: Caree
       const kept = q.result;
       if (!kept || kept.updated !== began.updated || kept.seed !== began.seed) return;
       saves.put(next, at);
+      cards.put(card, at);
+      wrote = true;
+    };
+  });
+  return wrote;
+}
+/** A new career, only into a spot that is still empty. False = somebody is there, and they are left as they are. */
+export async function writeNew(s: CareerSave, card: CareerCard): Promise<boolean> {
+  let wrote = false;
+  await run("readwrite", (saves, cards) => {
+    const at = key(s.sport, s.slot);
+    const q = saves.get(at) as IDBRequest<CareerSave | undefined>;
+    q.onsuccess = () => {
+      if (q.result) return;
+      saves.put(s, at);
       cards.put(card, at);
       wrote = true;
     };

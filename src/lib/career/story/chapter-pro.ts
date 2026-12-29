@@ -70,7 +70,8 @@ export const PRO_CHAPTER: Scene[] = [
   },
   {
     id: "all.pro.mentor-meets", kind: "scene", stage: ["pro"], from: "mentor", place: "locker", rank: 3,
-    if: [{ fact: "roster.made", within: 8 }, { me: "age", lte: 24 }],
+    // (His first season: he calls him a rookie.)
+    if: [{ fact: "roster.made", within: 8 }, { me: "age", lte: 24 }, { fact: "stage", is: "pro", within: 45 }],
     beats: [
       { who: "narrator", t: "{mentor} has been here twelve years. He's eating cereal out of a coffee mug, and he doesn't look up." },
       { who: "mentor", t: "So they gave you the chair by the door, huh? Yeah, it's freezing over there. Every rookie gets that one. I had it too." },

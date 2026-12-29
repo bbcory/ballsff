@@ -83,6 +83,77 @@ describe("playing a franchise game", () => {
     expect(bookPlayed(s, game)).not.toBeNull();
   }, 60_000);
 
+  // A reload in the middle of a game: what was written down at the last change of possession is what comes back.
+  for (const [name, opts] of [["old look", {}], ["arcade", { arcade: true, flow: true, plays: true, stunts: true, guard: true }]] as const) {
+    it(`${name}: a reloaded game goes on with its score, clock, fouls, five and ball`, () => {
+      let s = night(8);
+      startPlayed(s);
+      let game = new PlayedGame(s, userGameToday(s)!, 4, opts);
+      let reloads = 0;
+      let marks = 0;
+      let stretches = 0;
+      while (game.carry()) {
+        stretches++;
+        let h = game.hoop!;
+        for (let k = 0; k < 60 * 60 * 40 && h.phase !== "final"; k++) {
+          h.step();
+          if (!game.mark()) continue;
+          game.keep(s);
+          if (++marks % 9 !== 0) continue;
+          const was = { score: [...h.score], left: h.gclock / HZ, fouls: [...h.fouls], five: [0, 1].map((t) => h.ents.filter((x) => x.team === t).map((x) => x.pl.id)) };
+          const ball = s.live!.stand!.game.game["ball"];
+          s = JSON.parse(JSON.stringify(s)) as NbaSave;
+          game = new PlayedGame(s, userGameToday(s)!, 4, opts);
+          const e = game.live.sim;
+          expect([e.sides[0].score, e.sides[1].score]).toEqual(was.score);
+          expect(e.left).toBeCloseTo(was.left, 3);
+          if (!game.carry()) break;
+          h = game.hoop!;
+          reloads++;
+          expect([...h.score]).toEqual(was.score);
+          expect(h.gclock / HZ).toBeCloseTo(was.left, 1);
+          expect([...h.fouls]).toEqual(was.fouls.map((f) => Math.min(4, f)));
+          const now5 = [0, 1].map((t) => h.ents.filter((x) => x.team === t).map((x) => x.pl.id));
+          expect(now5).toEqual(was.five);
+          expect(h.offTeam).toBe(ball);
+          expect(game.begun).toBe(true);
+        }
+        game.settle();
+        game.keep(s);
+      }
+      expect(reloads).toBeGreaterThan(3);
+      expect(stretches).toBeGreaterThanOrEqual(4);
+      const r = game.result();
+      for (const [lines, total] of [[r.hl, r.hs], [r.al, r.as]] as const) {
+        expect(lines.reduce((a, l) => a + l[BX.pts]!, 0)).toBe(total);
+        expect(Math.abs(lines.reduce((a, l) => a + l[BX.min]!, 0) - (240 + 25 * r.ot))).toBeLessThan(2);
+        for (const l of lines) expect(l[BX.pf]).toBeLessThanOrEqual(6);
+      }
+      expect(bookPlayed(s, game)).not.toBeNull();
+    }, 120_000);
+  }
+
+  it("opening the franchise without the game keeps what was played", () => {
+    const s = night(9);
+    startPlayed(s);
+    const game = new PlayedGame(s, userGameToday(s)!, 4);
+    game.carry();
+    let marks = 0;
+    for (let k = 0; k < 60 * 60 * 10 && marks < 8; k++) {
+      game.hoop!.step();
+      if (game.mark()) (marks++, game.keep(s));
+    }
+    const at = [...game.hoop!.score];
+    const copy = JSON.parse(JSON.stringify(s)) as NbaSave;
+    const g = userGameToday(copy)!;
+    expect(finishLive(copy)).toBe(g.id);
+    // (The box keeps the whole game; the quarters are never below what was on the board when the app closed.)
+    const done = copy.games.find((x) => x.id === g.id)!;
+    expect(done.hs!).toBeGreaterThanOrEqual(at[0]!);
+    expect(done.as!).toBeGreaterThanOrEqual(at[1]!);
+    expect(copy.live).toBeUndefined();
+  }, 60_000);
+
   it("an app closed mid-game is finished by the engine, and the same night never plays differently", () => {
     const s = night(7);
     startPlayed(s);

@@ -7,6 +7,7 @@
 import { letter } from "../../bits";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameResult } from "@/lib/career/contract";
+import { dropNight, keepNight, keptNight, nightOf, reopen } from "@/lib/career/nba/engine/night";
 import { CareerGame, LEVEL_MINUTES, type Scene } from "@/lib/career/nba/engine/game";
 import { ABILITY_NAME, SKILL as CAREER_SLICES } from "@/lib/career/nba/engine/slices";
 import { groundArt, TakeoverCall, TakeoverMeter } from "../../takeover";
@@ -76,6 +77,9 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const ownNow = useRef(own);
   ownNow.current = own;
   const stretchN = useRef(0);
+  /** A kept night being played again: how far along, in percent. */
+  const [back, setBack] = useState<number | null>(null);
+  const keptAt = useRef("");
   /** How far along the bench scene is, and whether the 3D bench is being drawn behind it (null: not known yet, so nothing has started). */
   const benchU = useRef(0);
   const [onBench, setOnBench] = useState<boolean | null>(null);
@@ -90,11 +94,43 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   useEffect(() => {
     if (ref.current) return;
     const lv = LEVEL_EASE[readHoopPrefs().level];
-    const game = new CareerGame(arcadeOn() ? theirWay(asThemselves(ask)) : ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), guard: guardOn(), read: readOn() } : {}) });
-    ref.current = game;
-    const on = game.carry();
-    if (!on) setResult(game.result());
-    setStage(game.bench ? "bench" : on ? "ready" : "final");
+    const fresh = () => new CareerGame(arcadeOn() ? theirWay(asThemselves(ask)) : ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), guard: guardOn(), read: readOn() } : {}) });
+    // This game was being played when the app closed (or was left): on with it, as it was asked for then.
+    const show = (game: CareerGame) => {
+      ref.current = game;
+      const on = !!game.hoop;
+      if (!on && game.eng.done) setResult(game.result());
+      // (Reopened partway through a stretch: the bench he came from has been seen.)
+      setStage(game.bench && !game.nowShows().midway ? "bench" : on ? "ready" : "final");
+    };
+    const start = () => {
+      const game = fresh();
+      game.carry();
+      show(game);
+    };
+    const kept = keptNight(nightOf(ask));
+    if (!kept) return start();
+    // In slices, so a slow phone goes on drawing while the night is played again.
+    const total = kept.log.reduce((a, e) => a + (e[0] === "steps" ? e[1] : 0), 0);
+    const work = reopen(kept, () => new CareerGame(kept.ask, kept.tune));
+    let timer = 0;
+    const slice = () => {
+      const t0 = performance.now();
+      let r = work.next();
+      while (!r.done && performance.now() - t0 < 30) r = work.next();
+      if (!r.done) {
+        setBack(Math.min(99, Math.round((100 * r.value) / Math.max(1, total))));
+        timer = window.setTimeout(slice, 0);
+        return;
+      }
+      setBack(null);
+      if (!r.value) return void (dropNight(), start());
+      if (kept.log.some((e) => e[0] !== "carry")) stretchN.current = Math.max(1, kept.log.filter((e) => e[0] === "settle").length);
+      show(r.value);
+    };
+    setBack(0);
+    timer = window.setTimeout(slice, 30);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -124,6 +160,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const move = useCallback((on: boolean) => {
     const g = ref.current;
     if (!g) return;
+    keepNight(nightOf(ask), g);
     if (!on) setResult(g.result());
     benchU.current = 0;
     setShut(false);
@@ -257,6 +294,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
           }
         }
         if (acc > STEP) acc = 0;
+        // Written down at every change of possession.
+        if (game.hoop === sim && `${sim.trips}:${sim.offTeam}` !== keptAt.current) (keptAt.current = `${sim.trips}:${sim.offTeam}`), keepNight(nightOf(ask), game);
         setWord((was) => (was?.n === game.word?.n ? was : game.word));
         if (game.word) {
           const far = sim.ball.y > CT.half;
@@ -297,9 +336,18 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   useEffect(() => void (word && setNewest("word")), [word?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => void (badge && !badge.sig && setNewest("badge")), [badge?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!game || !stage) return <div className="fixed inset-0 z-50 bg-background" />;
-  const [us, them] = game.score;
-  const line = game.lineSoFar();
+  if (!game || !stage)
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-background text-sm font-semibold text-muted-foreground" role="status">
+        {back === null ? null : `Getting your game back… ${back}%`}
+      </div>
+    );
+  const {
+    score: [us, them],
+    line,
+    midway,
+    clock: floorLeft,
+  } = game.nowShows();
   const w = game.now;
   const c = game.carried;
   const benchPts = c ? `${c.to[game.side] - c.from[game.side]}–${c.to[1 - game.side]! - c.from[1 - game.side]!}` : "";
@@ -357,10 +405,10 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         <span className="mt-3 block max-w-[46ch] text-[16px] font-semibold leading-snug">{tipText}</span>
       </button>
     )) : stage === "ready" && w && game.coach ? (
-      <Card title={w.title} note={stretchN.current || !own ? w.note : `${w.note} The meter at the top right is your takeover, ${own.name}. It fills as you play well: tap it when it is full.`} us={ask.us.ab} them={ask.them.ab} score={[us, them]} line={stretchN.current ? stats : planLine(ask, game.coach.minutes())} go={stretchN.current ? "Keep playing" : "Take the floor"} onGo={go} alt="Sim my shift" onAlt={simShift} onLeave={onQuit} />
+      <Card title={midway ? `${clock(floorLeft)} left in ${qName(w.per)}` : w.title} note={stretchN.current || !own ? w.note : `${w.note} The meter at the top right is your takeover, ${own.name}. It fills as you play well: tap it when it is full.`} us={ask.us.ab} them={ask.them.ab} score={[us, them]} line={stretchN.current ? stats : planLine(ask, game.coach.minutes())} go={stretchN.current ? "Keep playing" : "Take the floor"} onGo={go} alt="Sim my shift" onAlt={simShift} onLeave={onQuit} />
     ) : stage === "ready" && w ? (
       <Card
-        title={w.title}
+        title={midway ? `${clock(floorLeft)} left in ${qName(w.per)}` : w.title}
         note={[game.sat, stretchN.current > 0 && c && c.to[0] + c.to[1] > c.from[0] + c.from[1] ? `Since you last had the controls: ${benchPts}.` : null, w.note].filter(Boolean).join(" ")}
         us={ask.us.ab}
         them={ask.them.ab}
@@ -382,7 +430,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         <button type="button" aria-label="Go on" onClick={() => performance.now() - (horn.current?.at ?? 0) > STILL_ON_IT && setStage("final")} className="absolute inset-0 z-20" />
       </>
     ) : stage === "final" && result ? (
-      <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => onDone({ ...withWatched(ask, game.eng, result), ...storyIn(ask, game.eng, meId(ask.player), result.story) })} />
+      <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => (dropNight(), onDone({ ...withWatched(ask, game.eng, result), ...storyIn(ask, game.eng, meId(ask.player), result.story) }))} />
     ) : null;
   const top = arcadeOn();
   const free = (k: "note" | "word" | "badge") => !top || (k === "word" ? newest === "word" || (newest === "badge" && !!badge?.sig) : newest === k);

@@ -21,7 +21,7 @@ import { useAuth } from "@/lib/auth";
 import { Figure } from "./figure";
 import { CareerIntro, startIntro } from "./intro";
 import { PLAIN_LOOK } from "./look-editor";
-import { keep, slotParam } from "./use-career";
+import { keepNew, slotParam } from "./use-career";
 
 /** Whoever stands in the light before you've made anyone. */
 const NOBODY = { id: "me-nobody", last: "You", num: "1", body: { ht: 77, wt: 212, arm: 82, hand: "right" as const }, look: { ...PLAIN_LOOK, skin: "#8f5f40", hair: { style: "twists", color: "#15110f" }, beard: { style: "circle", color: "#15110f" } }, gear: {} };
@@ -68,9 +68,15 @@ export function CareerTab() {
     if (starting.current) return;
     starting.current = true;
     try {
-      const slot = spotFor(await listCareers(s.sport), s.slot);
-      if (slot < 0) return void toast.error("All three spots are full. Delete a career first, then start him.");
-      await keep(k, { ...s, slot });
+      let slot = -1;
+      // (Another tab can take the spot between the look and the write: then the next empty one.)
+      for (let tries = 0; tries < 3; tries++) {
+        slot = spotFor(await listCareers(s.sport), s.slot);
+        if (slot < 0) return void toast.error("All three spots are full. Delete a career first, then start him.");
+        if (await keepNew(k, { ...s, slot })) break;
+        slot = -1;
+      }
+      if (slot < 0) return void toast.error("Couldn't save your player. Try again.");
       writeDraft(s.sport, null);
       setMaking(null);
       setN((x) => x + 1);

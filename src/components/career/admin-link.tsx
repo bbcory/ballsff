@@ -121,7 +121,7 @@ async function tell(): Promise<void> {
   }
 }
 
-export function AdminGift({ kit, save, set, keep, busy }: { kit: Kit; save: CareerSave; set: (s: CareerSave) => void; keep: (k: Kit, s: CareerSave) => Promise<void>; /** A step or a game is running: what it writes at the end would go over the change. */ busy: boolean }) {
+export function AdminGift({ kit, save, set, busy }: { kit: Kit; save: CareerSave; set: (s: CareerSave) => Promise<boolean>; /** A step or a game is running: what it writes at the end would go over the change. */ busy: boolean }) {
   const latest = useRef(save);
   latest.current = save;
   const held = useRef(busy);
@@ -154,10 +154,10 @@ export function AdminGift({ kit, save, set, keep, busy }: { kit: Kit; save: Care
         const s = { ...done.save, player: unwear(p, gear, moves) };
         const values = (x: CareerSave) => ({ overall: ovrOf(kit, x.player), points: x.player.points, ratings: x.player.now, badges: x.player.admin?.badges, gear: x.player.admin?.gear, moves: x.player.admin?.moves });
         owed.put(a.id, { user, sport: s.sport, slot: s.slot, careerId, undo: done.undo, before: values(was), after: values(s) });
-        // On screen at once, so nothing he does meanwhile is written over.
+        // On screen at once, so nothing he does meanwhile is written over. Written through the career's one door
+        // (door.ts): changed somewhere else meanwhile, nothing is written, and it is offered again.
         latest.current = s;
-        set(s);
-        await keep(kit, s);
+        if (!(await set(s))) return;
         const [from, to] = [ovrOf(kit, was.player), ovrOf(kit, s.player)];
         const old = cards.read()[careerId];
         const said = { lines: [...(old?.lines ?? []), ...(from !== to ? [`Overall ${from} to ${to}`] : []), ...a.ops.map((op) => describe(op, (r) => table?.attrName[r] ?? r, RARITIES))], taken: !!old?.taken || takes(a.ops) };

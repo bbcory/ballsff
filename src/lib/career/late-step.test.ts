@@ -2,7 +2,8 @@
 // very career it began with.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CareerSave } from "./contract";
-import { deleteCareer, loadCareer, writeCareer, writeStep, type CareerCard } from "./store";
+import { careerDoor } from "./door";
+import { deleteCareer, loadCareer, writeCareer, writeNew, writeStep, type CareerCard } from "./store";
 
 /** As much of the phone's store as this needs: requests answer one after another, and a transaction ends after its last. */
 function phone() {
@@ -98,5 +99,58 @@ describe("a late step", () => {
     const both = await Promise.all([writeStep(began, save(200, 7, "one"), card), writeStep(began, save(201, 7, "two"), card)]);
     expect(both).toEqual([true, false]);
     expect((await kept())?.note).toBe("one");
+  });
+  /** One screen's way in (door.ts), as use-career opens it. */
+  const screen = (loaded: CareerSave) => careerDoor(loaded, (began, next) => writeStep(began, next, card));
+  it("one screen: every move lands, even several at once", async () => {
+    const write = screen(await begin());
+    expect(await Promise.all([write(save(200, 7, "a")), write(save(201, 7, "b")), write(save(202, 7, "c"))])).toEqual([true, true, true]);
+    expect((await kept())?.note).toBe("c");
+  });
+  it("an old second tab is refused on any write, and the career stays", async () => {
+    const began = await begin();
+    const one = screen(began), two = screen(began);
+    expect(await one(save(200, 7, "played"))).toBe(true);
+    expect(await two(save(300, 7, "stale"))).toBe(false);
+    // (And stays refused until it reads the career again.)
+    expect(await two(save(301, 7, "stale again"))).toBe(false);
+    expect((await kept())?.note).toBe("played");
+    expect(await screen((await kept())!)(save(400, 7, "caught up"))).toBe(true);
+  });
+  it("an old tab can't bring back a deleted career, or write on the new one in its spot", async () => {
+    const write = screen(await begin());
+    await deleteCareer("nfl", 1);
+    expect(await write(save(200))).toBe(false);
+    expect(await kept()).toBeNull();
+    const late = screen(await begin());
+    await deleteCareer("nfl", 1);
+    await writeCareer(save(100, 8, "new"), card);
+    expect(await late(save(200, 7))).toBe(false);
+    expect((await kept())?.note).toBe("new");
+  });
+  it("a write the phone refuses leaves the next one able to land", async () => {
+    const began = await begin();
+    let full = true;
+    const write = careerDoor(began, async (b, next) => {
+      if (full) throw new Error("full");
+      return writeStep(b, next, card);
+    });
+    await expect(write(save(200, 7, "lost"))).rejects.toThrow("full");
+    full = false;
+    expect(await write(save(201, 7, "kept"))).toBe(true);
+  });
+  it("a new career only goes into an empty spot", async () => {
+    await begin();
+    expect(await writeNew(save(500, 9, "other tab"), card)).toBe(false);
+    await deleteCareer("nfl", 1);
+    expect(await writeNew(save(500, 9, "new"), card)).toBe(true);
+    expect((await kept())?.note).toBe("new");
+  });
+  it("draft night owed to him is still owed after the app is closed, and not once he has seen it", async () => {
+    const write = screen(await begin());
+    await write({ ...save(200), nightDue: true });
+    expect((await kept())?.nightDue).toBe(true);
+    await screen((await kept())!)({ ...save(300), nightDue: false });
+    expect((await kept())?.nightDue).toBe(false);
   });
 });

@@ -2,6 +2,7 @@
  * Rebuild NBA — the save: one plain object (kept on the device) holding the whole league.
  * Types and small read helpers only; nothing here changes a save.
  */
+import type { Stand } from "./play/stretch";
 import type { RotationPlan } from "./rotation";
 import type { CoachAct } from "./engine";
 import type { NBox, NCoach, NGame, NNews, NPick, NPlayer, NPos, NStat, NTeam } from "./types";
@@ -213,6 +214,8 @@ export interface LiveState {
   mode: "watch" | "coach";
   /** Coaching moves so far: possession number and the move. */
   acts: [number, CoachAct][];
+  /** A game he is playing himself, as it stood when last written down (play/stretch.ts). */
+  stand?: { game: Stand; five?: [number[], number[]] };
 }
 
 export interface AssistSwitches {

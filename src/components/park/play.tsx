@@ -33,7 +33,7 @@ import { useYou, YouCard } from "@/components/park/you";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
-import { setParkCourt, type ParkCourt } from "@/lib/park/court";
+import { ownerOf, setParkCourt, type ParkCourt } from "@/lib/park/court";
 import { ParkGame, type ParkSave } from "@/lib/park/game/game";
 import { numberOf, oneMan } from "@/lib/park/game/one";
 import {
@@ -409,7 +409,7 @@ const wonThere = (n: number) =>
 function theirCourt(foe: string, court: Place) {
   if (foe === GYM) return setParkCourt("gym");
   const t = parkTeam(foe);
-  setParkCourt(court, false, { name: t.name, ab: t.ab, c: t.c, c2: t.c2 });
+  setParkCourt(court, false, ownerOf(t));
 }
 
 function Game({

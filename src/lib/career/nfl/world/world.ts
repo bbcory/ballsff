@@ -23,7 +23,7 @@ import { growth } from "../engine/growth";
 import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, OPEN, PROSPECT, starsFrom } from "../../prospect";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
-import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn } from "./pro";
+import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
 import { yearsLeft } from "@/lib/rebuild/contracts";
 import { makeRoster, meId, overallNow } from "./roster";
 import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf, turn } from "./run";
@@ -501,6 +501,7 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
       if (!done.includes("retire")) done.push("retire");
       return;
     }
+    delete pro.waited;
     pro.offers = faOffers(save, me, w.seed).map((o) => lastOne(w, { ...o, apy: agentApy(w, o.apy) }));
     facts.push({ k: "freeagent", t: "Became a free agent" });
     return;
@@ -512,7 +513,9 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
       facts.push({ k: "team", v: save.teams[o.t]?.ab ?? "", t: `Signed with the ${save.teams[o.t]?.n}` });
       facts.push({ k: "contract", v: o.years, t: `${o.years}-year deal` });
     } else {
-      // Waiting: he goes into the open market and the league's free agency decides.
+      // Waiting: fewer offers, and lower ones, until camp. Then he is on the open market.
+      const next = waitOffers(pro, save, me);
+      if (next) return void (pro.offers = next);
       me.t = -1;
       me.st = "fa";
     }

@@ -208,25 +208,6 @@ export function helmet(i: number, dir: 1 | -1, px: number): string {
   }
   const inside = add(new THREE.SphereGeometry(1, 48, 32), new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 1, envMapIntensity: 0 }));
   inside.scale.set(0.66, 0.84, 0.72);
-  // Visor: a smooth curved sheet, wider than it is tall.
-  const [VN, VM] = [80, 20];
-  const [vp, vi]: [number[], number[]] = [[], []];
-  for (let y = 0; y <= VM; y++)
-    for (let k = 0; k <= VN; k++) {
-      const a = (k / VN - 0.5) * 2.02;
-      const v = y / VM;
-      const drop = 0.3 - v * (0.52 - 0.12 * Math.abs(a));
-      vp.push(Math.sin(a) * 0.835, drop, Math.cos(a) * (0.99 + 0.05 * Math.sin(v * Math.PI)));
-    }
-  for (let y = 0; y < VM; y++) for (let k = 0; k < VN; k++) {
-    const [p, q] = [y * (VN + 1) + k, (y + 1) * (VN + 1) + k];
-    vi.push(p, q, p + 1, p + 1, q, q + 1);
-  }
-  const vg = new THREE.BufferGeometry();
-  vg.setAttribute("position", new THREE.Float32BufferAttribute(vp, 3));
-  vg.setIndex(vi);
-  vg.computeVertexNormals();
-  add(vg, new THREE.MeshPhysicalMaterial({ color: 0x08090c, roughness: 0.04, metalness: 0.92, clearcoat: 1, iridescence: 0.7, iridescenceIOR: 1.6, iridescenceThicknessRange: [180, 420], envMapIntensity: 1.35, side: THREE.DoubleSide })).castShadow = false;
   // The cage.
   const bar = new THREE.MeshPhysicalMaterial({ color: cage, roughness: 0.22, metalness: t ? 0.25 : 0.95, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.2 });
   const arc = (y: number, out: number, wide: number, span: number, up: number): [number, number, number][] =>

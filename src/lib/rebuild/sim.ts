@@ -255,6 +255,8 @@ export interface SimOptions {
   keepPlays?: boolean;
   /** Playoff game: overtime never ends in a tie. */
   playoff?: boolean;
+  /** Never ends level: overtime goes on until somebody leads (Career's school games and play-offs). */
+  noTie?: boolean;
   /** Neutral field (Super Bowl): no home-field edge. */
   neutral?: boolean;
   /** Playbooks, scheme fit and coaching for [home, away]. */
@@ -656,7 +658,7 @@ class Game {
         this.log("end", 0, "End of game");
         return;
       }
-      if (this.q >= 5 && !this.opts.playoff) {
+      if (this.q >= 5 && !this.opts.playoff && !this.opts.noTie) {
         this.over = true;
         this.log("end", 0, "End of overtime — tie");
         return;
