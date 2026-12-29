@@ -49,8 +49,47 @@ const Q = new THREE.Quaternion();
 const turn = (p: Person, n: (typeof BONES)[number], x: number, y = 0, z = 0) => p.ath.bones[bone(n)]!.quaternion.multiply(Q.setFromEuler(E.set(x, y, z)));
 const where = (p: Person, n: (typeof BONES)[number], out: THREE.Vector3) => p.ath.bones[bone(n)]!.getWorldPosition(out);
 
+const smooth = THREE.MathUtils.smoothstep;
+/**
+ * The side of the trunk under the arm follows the upper arm a little. An arm raised to hold somebody drags it out into a round flap, so
+ * here it stays with the chest. On its own copy of the shape: everybody else's is untouched.
+ */
+function sides(p: Person) {
+  const chest = bone("chest");
+  const arms = [bone("armp"), bone("armn")];
+  p.at.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh || !mesh.geometry.attributes["aR"] || mesh.userData["sides"]) return;
+    mesh.userData["sides"] = true;
+    const g = (mesh.geometry = mesh.geometry.clone());
+    const rest = g.attributes["aR"]!;
+    const to = g.attributes["skinIndex"]!;
+    const much = g.attributes["skinWeight"]!;
+    for (let v = 0; v < rest.count; v++) {
+      const y = rest.getY(v);
+      // All of it on the side itself, none out on the arm or up at the shoulder.
+      const keep = (1 - smooth(Math.abs(rest.getX(v)), 0.165, 0.2)) * (1 - smooth(y, 0.73, 0.81)) * smooth(y, 0.55, 0.62);
+      if (keep <= 0) continue;
+      const slots = [0, 1, 2, 3];
+      const home = slots.find((k) => to.getComponent(v, k) === chest) ?? slots.find((k) => much.getComponent(v, k) === 0);
+      if (home === undefined) continue;
+      let moved = 0;
+      for (const k of slots) {
+        if (!arms.includes(to.getComponent(v, k))) continue;
+        const w = much.getComponent(v, k);
+        moved += w * keep;
+        much.setComponent(v, k, w * (1 - keep));
+      }
+      if (!moved) continue;
+      to.setComponent(v, home, chest);
+      much.setComponent(v, home, much.getComponent(v, home) + moved);
+    }
+  });
+}
+
 /** Once, before the first moment. */
 export function ready(p: Person) {
+  sides(p);
   p.ath.stop();
   p.ath.play("tl_easy" as never, lengthOf("tl_easy" as never, true), { hold: true, in: 0.01 });
 }
@@ -97,7 +136,7 @@ export const TUNE = {
     headArm: 1, head: [1, -0.6, -0.4], headR: 0.06, headUp: -0.04, backHigh: -0.3,
     /** His hands behind the parent: how far up their back (0 the small of it, 1 the shoulders) and how far round each side. */
     near: [0.45, 0.8], far: [0.8, -1.2], nearR: 0.14, fingers: [-0.1, 1, -0.5],
-    dist: 1.45, drop: 0.14, lift: 0.12, shift: 0.03,
+    dist: 1.6, drop: 0.14, lift: 0.12, shift: 0,
   },
   low: {
     yaw: 0.45, inward: 0.14, headBack: 1, side: 0.1, gap: 0.25, bend: 0.2, sink: 0.15,
