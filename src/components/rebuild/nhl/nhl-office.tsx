@@ -1,4 +1,5 @@
 /** Rebuild NHL — Office: the cap desk, the trade desk, free agents, the waiver wire and offer sheets. */
+import { Hard } from "../hard";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
@@ -55,10 +56,10 @@ function CapDesk({ save, openPlayer }: Omit<P, "update">) {
           <i className="absolute -inset-y-1.5 w-0.5 bg-foreground" style={{ left: `${100 / 1.12}%` }} />
           <i className="absolute -inset-y-1 w-px bg-muted-foreground" style={{ left: `${(s.floor / (s.cap * 1.12)) * 100}%` }} />
         </div>
-        <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-muted-foreground">{lines.filter((x) => x.v > 0).map((x) => <span key={x.l} className="flex items-center gap-1.5"><i className="h-2 w-2" style={{ background: x.c }} />{x.l} <b className="text-foreground">{money(x.v)}</b></span>)}<span>Tall line: cap. Short line: floor ({money(s.floor)}).</span></div>
+        <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-muted-foreground">{lines.filter((x) => x.v > 0).map((x) => <span key={x.l} className="flex items-center gap-1.5"><i className="h-2 w-2" style={{ background: x.c }} />{x.l} <b className="text-foreground">{money(x.v)}</b>{x.l === "Buyouts and kept pay" && <Hard w="nhl.retain" now={`${money(x.v)} of your cap this season goes to this.`} />}</span>)}<span>Tall line: cap. Short line: floor ({money(s.floor)}).<Hard w="nhl.floor" now={`The least you may spend is ${money(s.floor)}.`} /></span></div>
         {s.relief > 0 && <p className="mt-2 text-sm">Long-term injured reserve gives you {money(s.relief)} of extra room.</p>}
-        <Rule>{RULE_TEXT.cap}{s.inSeason ? " It's charged by the day, so a player you add late costs only the days that are left." : ""}</Rule>
-        {s.relief > 0 && <Rule>{RULE_TEXT.ltir}</Rule>}
+        <Rule>{RULE_TEXT.cap}{s.inSeason ? " It's charged by the day, so a player you add late costs only the days that are left." : ""}<Hard w="nhl.cap" now={s.inSeason ? `You can add ${money(Math.max(0, s.canAdd))} today.` : `You have ${money(s.cap - s.total)} of room.`} /></Rule>
+        {s.relief > 0 && <Rule>{RULE_TEXT.ltir}<Hard w="nhl.ltir" now={`It gives you ${money(s.relief)} of extra room.`} /></Rule>}
       </Section>
       <Section title="The next four years">
         <div className="grid grid-cols-4 gap-2">
@@ -78,7 +79,7 @@ function CapDesk({ save, openPlayer }: Omit<P, "update">) {
           ))}
         </div>
       </Section>
-      {dead.length > 0 && <Section title="Dead money"><div className="nh-list">{dead.map((d, i) => <div key={i} className="flex items-center gap-2 py-2 text-sm"><span className="min-w-0 flex-1">{d.n}</span><span className="text-xs text-muted-foreground">through {seasonLabel(d.s + d.amt.length - 1)}</span><span className="nh-num w-16 text-right text-base">{money(d.amt[save.season - d.s] ?? 0)}</span></div>)}</div></Section>}
+      {dead.length > 0 && <Section title={<>Dead money<Hard w="nhl.buyout" now={`This season: ${money(s.dead)} for players no longer here.`} /></>}><div className="nh-list">{dead.map((d, i) => <div key={i} className="flex items-center gap-2 py-2 text-sm"><span className="min-w-0 flex-1">{d.n}</span><span className="text-xs text-muted-foreground">through {seasonLabel(d.s + d.amt.length - 1)}</span><span className="nh-num w-16 text-right text-base">{money(d.amt[save.season - d.s] ?? 0)}</span></div>)}</div></Section>}
     </>
   );
 }
@@ -269,7 +270,7 @@ function Sheets({ save, openPlayer }: Omit<P, "update">) {
   const list = sheetTargets(save).slice(0, 40);
   const openNow = save.off?.stage === "market";
   return (
-    <Section title="Restricted free agents">
+    <Section title={<>Restricted free agents<Hard w="nhl.sheet" /></>}>
       {!openNow && <p className="mb-2 text-sm text-muted-foreground">Offer sheets open with free agency on July 1.</p>}
       {list.length ? <div className="nh-list">{list.map((p) => { const a = askOf(save, p, save.season, false); return <PlayerRow key={p.id} save={save} p={p} onClick={() => openPlayer(p.id)} sub={`${p.age} · ${save.teams[p.t]?.nick} hold his rights`} note={`Would want about ${money(a.aav)}`} right={<><Plate v={p.ovr} />{openNow && <RowBtn onClick={() => openPlayer(p.id)}>Offer</RowBtn>}</>} />; })}</div> : <Empty title="Nobody to go after" hint="Every restricted free agent has signed." />}
       <Rule>{RULE_TEXT.sheet} His team can match and keep him.</Rule>
