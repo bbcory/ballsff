@@ -334,7 +334,7 @@ function HireSheet({ save, role, update, onClose }: { save: RebuildSave; role: C
     .sort((a, b) => b.ovr - a.ovr)
     .slice(0, 30);
   return (
-    <Sheet title={`Hire a ${ROLE_LABEL[role].toLowerCase()}`} onClose={onClose}>
+    <Sheet title={`Hire ${role === "OC" ? "an" : "a"} ${ROLE_LABEL[role].toLowerCase()}`} onClose={onClose}>
       <div className="space-y-2">
         {pool.map((c) => {
           const ok = willJoin(save, c, role);

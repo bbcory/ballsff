@@ -5105,3 +5105,8 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 /* Arcade: the words a player reads in the career, a game or Park are never under 12 points (components/rebuild/gameday/small.ts). */
 :root[data-arcade-text] :is(.cr-meter-text small, .cr-call small, .cr-call[data-brief] em, .cr-box header, .cr-stats dt, .cr-grade dt, .cr-tiles span, .cr-tiles small, .cr-badges small, .cr-board-ovr span, .cr-board-pts span, .cr-board-meter small) { font-size: .75rem; }
 :root[data-arcade-text] :is(.jp-card-why, .jp-tag, .jp-seen, .jp-now-sub, .jp-tool, .jp-who span, .jp-hotmen span, .jp-looks .jp-card-name) { font-size: .75rem; }
+
+/* "Leave?" over a screen wearing the menus' Poster look (components/rebuild/app/poster.ts, which sets these colors): paper card,
+   ink edge, gold "Keep working". Everywhere else the box is the app's own. */
+html[data-poster] .bb-leave { --background: var(--paper); --foreground: var(--ink); --muted-foreground: color-mix(in oklab, var(--ink) 78%, var(--paper)); --surface-2: color-mix(in oklab, var(--ink) 8%, var(--paper)); --primary: var(--gold); --primary-foreground: var(--ink); color: var(--ink); border: 3px solid var(--ink); border-radius: 22px; }
+html[data-poster] .bb-leave .bb-leave-keep { border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 rgb(0 0 0 / .35); }

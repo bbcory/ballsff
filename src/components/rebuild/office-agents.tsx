@@ -13,6 +13,7 @@ import type { RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
 import { Chips, Segmented } from "./kit";
 import { act } from "./act";
+import { Hard } from "./hard";
 import { celebrate, Flag, Plate, PlayerRow, StatStrip } from "./ui";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
@@ -43,7 +44,7 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
         cells={[
           { label: `${sheet.year} cap space`, value: fmtMoney(sheet.space), tone: sheet.space < 0 ? "bad" : undefined },
           { label: "Active roster", value: `${sheet.active}/${max}`, tone: sheet.active >= max ? "gold" : undefined, sub: sheet.active >= max ? "Full: release someone first" : `${max - sheet.active} open` },
-          { label: "Practice squad", value: `${sheet.ps}/${PS_MAX}`, sub: sheet.ps >= PS_MAX ? "Full" : `${PS_MAX - sheet.ps} open` },
+          { label: "Practice squad", help: <Hard w="nfl.ps" now={`You have ${sheet.ps} of ${PS_MAX}.`} />, value: `${sheet.ps}/${PS_MAX}`, sub: sheet.ps >= PS_MAX ? "Full" : `${PS_MAX - sheet.ps} open` },
         ]}
       />
       {needs.length > 0 && (
@@ -122,6 +123,7 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
         <>
           <p className="ps-note mt-2 text-xs text-muted-foreground">
             Claims settle when the week is played. The worst record claims first and you're <span className="font-semibold text-foreground">{ordinal(mySpot)} in line</span> of {save.teams.length}. A claimed player brings his contract with him.
+            <Hard w="nfl.waivers" now={`You're ${ordinal(mySpot)} of ${save.teams.length} in line.`} />
           </p>
           <div className="rb-list mt-1">
             {save.waivers.map((w) => {

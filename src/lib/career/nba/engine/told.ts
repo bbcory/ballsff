@@ -55,7 +55,8 @@ export class Told {
       this.last = sim.q >= 4 && sim.gclock <= LATE * HZ ? { e: ev.e, q: sim.q, id: e.pl.id, name: e.pl.n, mine, open, made: false, fromMe: this.fed === ev.e } : null;
     } else if (ev.k === "make") {
       const e = sim.ents[ev.e];
-      if (e && this.fed === ev.e) {
+      // (Only what the game calls an assist: a man who held it for seconds first made that one himself. sim.ts, 150 steps.)
+      if (e && this.fed === ev.e && !(e.caught >= 150)) {
         const row = this.to.get(e.pl.id);
         if (row) (row.scored++, (row.pts += ev.pts));
       }

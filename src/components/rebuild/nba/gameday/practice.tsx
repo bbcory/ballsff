@@ -7,6 +7,7 @@
  * The screen only passes thumbs to the game (lib/rebuild/nba/play/sim.ts) and draws what it says. Nothing here
  * decides a make or a miss.
  */
+import { bigOn, canPost, sealed } from "@/lib/rebuild/nba/play/bigman";
 import { courtCanvas, courtUnused } from "./court-surface";
 import { reportClientError } from "@/lib/client-error-report";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -478,6 +479,15 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   };
   const [duty, setDuty] = useState<Role>("");
   const [screen, setScreen] = useState(false);
+  // Career, arcade: a shot is up and he can box out (bigman.ts).
+  const [boxable, setBoxable] = useState<"" | "can" | "on">("");
+  // Career: a man big enough that his screen is worth the gold, and his screen while it is on.
+  const [big, setBig] = useState(false);
+  const [screening, setScreening] = useState(false);
+  /** Times each two-word how-to has been said (this visit). */
+  const told = useRef({ seal: 0, pop: 0, at: 0 });
+  // Career, arcade: a man behind him close in, to back down ("" nobody; bigman.ts).
+  const [posts, setPosts] = useState<"" | "can" | "on">("");
   /** Career, once for each level: how long there is to shoot (it isn't the pros' 24). */
   const [toShoot, setToShoot] = useState("");
   const ran = useRef(-1);
@@ -834,7 +844,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         // (Arcade: what his thumb just did, small and by him, until he knows it.)
         if (s.arc && performance.now() - moved.current < 900) {
           moved.current = -9999;
-          help.current?.named(ev.move);
+          // (Out of the post the same move is two things to him.)
+          if (s.ents[ev.e]!.post === "dropstep") help.current?.note("Drop step");
+          else help.current?.named(ev.move);
         }
         const won = ev.timed && ev.beat >= 12;
         buzz(won ? "medium" : "light");
@@ -869,6 +881,16 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       } else if (ev.k === "charge") {
         buzz("warning");
         say({ id: ev.n, text: `CHARGE · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.ents[ev.by]?.team === myTeamRef.current });
+      } else if (ev.k === "answer") {
+        help.current?.note(["Covered", "Too tight", "He kept it"][ev.why]!);
+      } else if (ev.k === "box") {
+        buzz(ev.how === "got" ? "medium" : "warning");
+        help.current?.note({ got: "You've got him", late: "Too late", far: "Too far", strong: "He's stronger" }[ev.how]);
+      } else if (ev.k === "screen") {
+        buzz(ev.how === "hit" ? "medium" : "light");
+        // (The first times, how to get the other one: lean away from the basket to pop.)
+        const pop = ev.how === "set" && told.current.pop < 3 && ++told.current.pop > 0;
+        help.current?.note(pop ? "Lean out: pop" : { set: "Screen set", hit: "Good screen", roll: "Roll", pop: "Pop" }[ev.how]);
       } else if (ev.k === "wall") {
         const mine = s.ents[ev.by]?.side === 1 && sideRef.current === 1;
         buzz("medium");
@@ -1165,6 +1187,16 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const now3 = roleOf(s, me, !!onlineRef.current?.career);
         setDuty(now3);
         setScreen(!!s.arc && canScreen(s, me, now3));
+        setBoxable(bigOn(s) && s.loose() && s.phase === "live" ? (s.myBox ? "on" : "can") : "");
+        setBig(me.pl.ht >= 79);
+        setScreening(!!s.myScreen);
+        // How to seal him, the first times it could be had: stand still with him behind you, and call.
+        if (told.current.seal < 3 && s.n - told.current.at > 600 && me.stance !== "seal" && me.pl.ht >= 79 && sealed(s, me)) {
+          told.current.seal++;
+          told.current.at = s.n;
+          help.current?.note("Call: seal him");
+        }
+        setPosts(s.post?.e === me.i ? "on" : canPost(s, me) ? "can" : "");
         const cl = onlineRef.current?.career?.() ?? null;
         setLab((was) => (was?.big === cl?.big && was?.top === cl?.top && was?.low === cl?.low && was?.cards === cl?.cards ? was : cl));
         // (Park: the check is over and the ball is live. He should feel it.)
@@ -1587,7 +1619,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
 
         {clean && !final && <ThumbHelp ref={help} teach={swipes} />}
         {/* Always in the same place, over the crowd: it only comes and goes. (Career with buttons has its own.) */}
-        {clean && !final && (swipes || !online?.career) && (
+        {clean && !final && !online?.career && (
           <button
             type="button"
             aria-label="Set a screen"
@@ -1607,8 +1639,78 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             SCREEN
           </button>
         )}
+        {/*
+          Career: what he can do now, where the right thumb rests. Off the ball: SCREEN (the big one) and CALL beside it. A shot
+          in the air: BOX OUT beside the jump. With the ball and a man on his back: POST UP.
+        */}
+        {clean && !final && !!online?.career && duty === "off" && (
+          <>
+            <button
+              type="button"
+              aria-label="Set a screen"
+              aria-pressed={screening}
+              hidden={!screen && !screening}
+              onPointerDown={() => {
+                buzz("light");
+                pad.current.shootDown();
+                pad.current.shootUp();
+                setScreening(true);
+              }}
+              className={`absolute bottom-5 h-[92px] w-[92px] rounded-full border-4 ${big ? "border-primary shadow-lg shadow-primary/50" : "border-foreground/70"} ${screening ? "bg-primary text-primary-foreground" : "bg-background/70"} text-sm font-extrabold tracking-wide backdrop-blur`}
+              style={{ right: "calc(var(--side-r, 0px) + 26px)", touchAction: "none" }}
+            >
+              SCREEN
+            </button>
+            <button
+              type="button"
+              aria-label="Call for the ball"
+              onPointerDown={() => {
+                const g = onlineRef.current;
+                g?.sim.call(g.team, CALLS.ball);
+                buzz("light");
+                help.current?.note("Ball!");
+              }}
+              className="absolute bottom-[112px] h-[68px] w-[68px] rounded-full border-2 border-foreground/60 bg-background/70 text-[13px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
+              style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
+            >
+              CALL
+            </button>
+          </>
+        )}
+        {clean && !final && (boxable || posts) && (
+          <button
+            type="button"
+            aria-label={boxable ? "Box out" : "Post up"}
+            aria-pressed={(boxable || posts) === "on"}
+            onPointerDown={() => {
+              const [g, s] = [onlineRef.current, onlineRef.current?.sim ?? sim.current];
+              if (g?.career && s) s.call(g.team, boxable ? CALLS.box : CALLS.post);
+              buzz("light");
+              if (boxable) setBoxable("on");
+              else setPosts(posts === "on" ? "can" : "on");
+            }}
+            // (Over STEAL while a shot is up: nobody steals then.)
+            className={`absolute bottom-[112px] z-10 h-[68px] w-[68px] rounded-full border-4 border-primary ${(boxable || posts) === "on" ? "bg-primary text-primary-foreground" : "bg-background/90"} text-[12px] font-extrabold leading-tight tracking-wide backdrop-blur`}
+            style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
+          >
+            {boxable ? "BOX OUT" : "POST UP"}
+          </button>
+        )}
+        {/* What the thumbs do with his back to him, for as long as he is posting. */}
+        {clean && !final && posts === "on" && (
+          <div
+            className={`pointer-events-none absolute bottom-[188px] w-[190px] rounded-lg bg-background/85 px-3 py-2 ${small("text-[13px]")} font-bold leading-snug`}
+            style={{ right: "calc(var(--side-r, 0px) + 92px)" }}
+          >
+            <div>Stick in: back him down</div>
+            <div>Stick away + shoot: fade</div>
+            <div>{swipes ? "Swipe" : "MOVE"}: spin</div>
+            <div>Stick in + {swipes ? "swipe" : "MOVE"}: drop step</div>
+          </div>
+        )}
         {/* Right thumb: SHOOT. */}
-        {five && !(swipes && side === 0) && (
+        {/* (Career off the ball: the thumb's place is SCREEN and CALL's.) */}
+        {five && !(swipes && side === 0) && !(clean && !!online?.career && duty === "off") && (
           <>
             <button
               type="button"
@@ -1643,7 +1745,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             type="button"
             ref={shootBtn}
             // (Swipes: off the ball there is nothing to shoot, and a screen has its own button.)
-            hidden={swipes && duty === "off"}
+            hidden={(swipes || (clean && !!online?.career)) && duty === "off"}
             aria-label={side ? "Contest" : "Shoot"}
             onPointerDown={(e) => {
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
