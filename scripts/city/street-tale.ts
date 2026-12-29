@@ -148,7 +148,9 @@ export class StreetTale {
     }
     this.speed = dt > 0 ? Math.hypot(s.me.x - was[0], s.me.z - was[1]) / dt : 0;
     const b = talk.line;
-    for (const [id, body] of Object.entries(place.body)) s.says(body, talk.speaking && b?.id === id);
+    // (Several may share a body, one of them in a scene: by the body, or the next name shuts the mouth of the one who talks.)
+    const on = talk.speaking && b ? place.body[b.id] : undefined;
+    for (const body of new Set(Object.values(place.body))) s.says(body, body === on);
     s.does?.({ line: talk.asking || talk.over ? null : (b ?? null), since: talk.since, pick: talk.pick, dt });
     this.film();
   }
