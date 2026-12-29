@@ -25,6 +25,9 @@ function label(c: CanvasRenderingContext2D, text: string, x: number, y: number, 
   c.fillText(text, x, y + 0.5);
 }
 
+/** The stick and the buttons have the two bottom corners: a word that would lie on them goes up above them. */
+export const clearOfThumbs = (x: number, y: number, w: number, h: number): number => (x < 190 || x > w - 290 ? Math.min(y, h - 150) : Math.min(y, h - 20));
+
 const last = (n: string) => {
   const parts = n.trim().split(/\s+/);
   const tail = parts[parts.length - 1] ?? n;
@@ -133,9 +136,10 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     c.setLineDash([]);
     const [ax, ay, ppy] = st.project(o.aim.x, o.aim.y, 0);
     const to = o.aim.on ? sim.byId.get(o.aim.on) : undefined;
+    const lx = clampN(ax, 60, w - 60);
     const how = o.aim.kind === "lob" ? "Lob" : o.aim.kind === "touch" ? "Touch" : "Bullet";
     // Locked on a man: say who. Pointing at grass: say so, it's a throw to a spot.
-    label(c, o.aim.free ? `Free ${how.toLowerCase()}` : to ? `${how} to ${to.p.n.split(" ").slice(-1)[0]}` : `${how} to the spot`, clampN(ax, 60, w - 60), ay - ppy * 2.2 - 10, 11);
+    label(c, o.aim.free ? `Free ${how.toLowerCase()}` : to ? `${how} to ${to.p.n.split(" ").slice(-1)[0]}` : `${how} to the spot`, lx, clearOfThumbs(lx, ay - ppy * 2.2 - 10, w, h), 11);
   }
 
   // The catch prompt, right where the ball is coming down.

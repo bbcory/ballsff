@@ -5,6 +5,8 @@ import { L, play } from "../../../../../scripts/air/feel";
 import { drives, pairLine } from "../../../../../scripts/air/two";
 import type { TwoOnTwo } from "@/lib/rebuild/play/two-on-two";
 import { BITES, bitesOn } from "./bites";
+import before from "./off-downs.json";
+import { offDowns, type OffDown } from "../../../../../scripts/air/off-downs";
 import { newDrive, twoOnTwo } from "./drive";
 
 const was = BITES.on;
@@ -29,7 +31,7 @@ function downs(row: number, way: Way, again = false) {
   return { fell: fell / 50, open: open / 50 };
 }
 describe("TWO ON TWO, the corner on him thinks", () => {
-  it("is on (Cory: yes, Dec 29, 2026), and turned off a down is today's: nobody is fooled, and the corner's thinking touches nothing", () => {
+  it("is on (Cory: yes, Dec 29, 2026), and turned off nobody is fooled any more", () => {
     expect(was).toBe(true);
     setParkField("lot");
     const path = (on: boolean) => {
@@ -43,6 +45,17 @@ describe("TWO ON TWO, the corner on him thinks", () => {
     expect(off.fooled).toBe(false);
     expect(path(true).out).not.toEqual(off.out);
   });
+  it("turned off, every down is the one it was before he was made (within what another machine's sines may differ)", () => {
+    BITES.on = false;
+    const now = offDowns();
+    expect(now).toHaveLength(before.length);
+    for (const [i, d] of now.entries()) {
+      const was = (before as OffDown[])[i]!;
+      expect(d.end, `down ${i}`).toBe(was.end);
+      expect(d.at, `down ${i}`).toHaveLength(was.at.length);
+      for (const [k, row] of d.at.entries()) for (const [j, v] of row.entries()) expect(Math.abs(v - was.at[k]![j]!), `down ${i}, ${(k + 1) / 2} s`).toBeLessThan(0.05);
+    }
+  }, 30000);
   it("getting free toward the sideline pays: the ball is fired there, and the corner who was shaken doesn't get back to it", () => {
     let got = 0, thrown = 0;
     BITES.on = true;

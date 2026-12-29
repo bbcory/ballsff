@@ -268,6 +268,9 @@ function HoleHint({ n }: { n: number }) {
   );
 }
 
+/** Nothing has happened yet in this down: before the snap, or the very moment of it (the SNAP button). */
+const notYet = (s: PlaySim | null) => !!s && (s.phase === "pre" || s.phase === "motion" || (s.phase === "live" && s.t < 0.05));
+
 export function PlayField({
   sim,
   kit,
@@ -630,6 +633,15 @@ export function PlayField({
 
   // The 3D field: three.js comes down only when it's wanted, and a phone that can't draw it keeps the flat field.
   const sizeRef = useRef<() => void>(() => {});
+  /** The old look: its field is being built beside the flat one; and once it is, what puts it there (between downs). */
+  const soon = useRef<Stage | null>(null);
+  const swap = useRef<(() => void) | null>(null);
+  /** Before the snap the down waits for it, as it did when the page stood still for the building: nobody plays his first one on the flat field. (Never one that is on already, nor with somebody at the
+   *  other phone.) A snap asked for meanwhile comes as soon as it is there. */
+  const making = () => !!soon.current && !cb.current.human && notYet(simRef.current);
+  const snapSoon = useRef<PlaySim | null>(null);
+  const kitNow = useRef(kit);
+  kitNow.current = kit;
   /** The arcade field is on its way down. */
   const coming = useRef(false);
   const upSaid = useRef(false);
@@ -651,15 +663,25 @@ export function PlayField({
     if (!use3d) return;
     let dead = false;
     let lent: { stage: Stage; back: () => void } | null = null;
+    let made: Promise<void> | null = null;
     coming.current = arcadeOn();
     void Promise.all([import("./stage3d").then((m) => m.stageReady().then(() => m)), import("./overlay3d")])
       .then(([m, o]) => {
         coming.current = false;
         if (dead || !glCanvas.current || !m.canStage()) return;
         lent = m.borrowStage(glCanvas.current);
-        stage.current = lent.stage;
-        over.current = o.drawOverlay3d;
+        const { stage: st } = lent, up = () => {
+          swap.current = soon.current = null;
+          stage.current = st;
+          over.current = o.drawOverlay3d;
+          sizeRef.current();
+        };
+        if (arcadeOn()) return up();
+        soon.current = st;
         sizeRef.current();
+        const c9 = () => cb.current.career;
+        made = st.buildAhead(() => (simRef.current ? { sim: simRef.current, kit: kitNow.current, gear: c9()?.gear ?? NO_ANIMS, looks: c9()?.looks ?? NO_LOOKS } : null), () => !dead).catch(() => undefined);
+        void made.then(() => void (!dead && (swap.current = up)));
       })
       .catch(() => {
         coming.current = false;
@@ -667,8 +689,10 @@ export function PlayField({
       });
     return () => {
       dead = true;
-      stage.current = null;
-      lent?.back();
+      stage.current = soon.current = swap.current = null;
+      // (Not let go of while its paints are still being built.)
+      if (made) void made.then(() => lent?.back());
+      else lent?.back();
     };
   }, [use3d]);
 
@@ -688,7 +712,7 @@ export function PlayField({
       cv.style.height = `${h}px`;
       fitView(view.current, w, h);
       cv.getContext("2d")?.setTransform(dpr, 0, 0, dpr, 0, 0);
-      stage.current?.resize(w, h, Math.min(2, dpr));
+      (stage.current ?? soon.current)?.resize(w, h, Math.min(2, dpr));
     };
     sizeRef.current = fit;
     fit();
@@ -731,6 +755,12 @@ export function PlayField({
       prev = now;
       const s = simRef.current;
       const c = canvas.current?.getContext("2d");
+      // (Never in the middle of a play.)
+      if (swap.current && (!s || notYet(s) || s.result)) swap.current();
+      if (snapSoon.current && !soon.current) {
+        if (snapSoon.current === s && s.phase === "pre" && !cb.current.locked && !cb.current.covered && !cb.current.calling) s.snap();
+        snapSoon.current = null;
+      }
       const o9 = stage.current;
       if (o9) {
         o9.recovers = !cb.current.human && o9.ahead;
@@ -751,12 +781,12 @@ export function PlayField({
       fx.current.freeze = Math.max(0, fx.current.freeze - dt);
       if (fx.current.koIn > 0 && (fx.current.koIn -= dt) <= 0) fx.current.freeze = 0.1;
       // A solo game stops while the pause menu is up. (The catch is never slowed down: it has to play the same online.)
-      const held = (isPaused() || !upSaid.current) && !cb.current.human;
+      const held = (isPaused() || !upSaid.current || making()) && !cb.current.human;
       acc += fx.current.freeze > 0 || held ? 0 : dt * (fx.current.slow > 0 ? 0.35 : s.arc && cb.current.career?.idle?.() ? 1.5 : 1);
       const onD = cb.current.side === "d";
       if (((onD && !cb.current.human) || cb.current.career?.job === "skill") && s.phase === "pre") {
         // The offense breaks the huddle and snaps it a beat after you say you're ready.
-        readyFor.current = cb.current.ready && upSaid.current ? readyFor.current + dt : 0;
+        readyFor.current = cb.current.ready && upSaid.current && !making() ? readyFor.current + dt : 0;
         // The offense is the one who snaps it in a real game, so there's no wait: Ready means go.
         if (readyFor.current > 0.1) {
           s.snap();
@@ -1195,6 +1225,7 @@ export function PlayField({
       }
       // With a tray open a tap on the grass only puts it away.
       if (cb.current.busy) return cb.current.onPick?.(null);
+      if (making()) return void (snapSoon.current = s);
       s.snap();
       return;
     }
@@ -1251,7 +1282,7 @@ export function PlayField({
     if (hold.current?.id === e.pointerId) {
       clearTimeout(hold.current.timer);
       hold.current = null;
-      if (s && s.phase === "pre" && !cb.current.locked && !cb.current.covered && !cb.current.calling) s.snap();
+      if (s && s.phase === "pre" && !cb.current.locked && !cb.current.covered && !cb.current.calling) making() ? (snapSoon.current = s) : s.snap();
       return;
     }
     const a = act.current;
@@ -1542,9 +1573,9 @@ export function PlayField({
                 <span className="text-sm">{isFree ? "FREE" : "LOCK"}</span>
                 <span className={`font-sans ${small("text-[8px]")} font-bold uppercase tracking-wider opacity-70`}>aim</span>
               </button>}
-              {!throws && <button type="button" onClick={() => setBullet(!isBullet)} className={`${round} h-[84px] w-[84px] flex-col ${isBullet ? "bg-primary text-primary-foreground" : `${glass} border-2 border-primary/80`}`}>
+              {!throws && <button type="button" onClick={() => setBullet(!isBullet)} className={`${round} h-[84px] w-[84px] flex-col ${isBullet ? "bg-primary text-primary-foreground" : arc ? "border-2 border-primary/80 bg-background/80 text-foreground shadow-md backdrop-blur-sm" : `${glass} border-2 border-primary/80`}`}>
                 <span className="text-lg">{isBullet ? "BULLET" : "LOB"}</span>
-                <span className={`mt-1 font-sans ${small("text-[8px]")} font-bold uppercase tracking-wider opacity-70`}>tap to switch</span>
+                <span className={`mt-1 font-sans ${small("text-[8px]")} font-bold uppercase tracking-wider ${arc ? "opacity-90" : "opacity-70"}`}>{arc ? "switch" : "tap to switch"}</span>
               </button>}
             </div>
           </div>
