@@ -140,8 +140,8 @@ PLACES["THE LOT"] = {
   body: { Junie: GUEST },
   seen: [{ says: /^The Lot has hard dirt|^You're a lineman for an hour|^She points at a kid/, shot: "all" }],
   shots: {
-    all: { from: [8.6, 7.2, -98], to: [24, 3.8, -89.8], deg: 36, up: { from: [8, 7.6, -80.6], to: [22, 3.6, -94], deg: 64 } },
-    junie: { from: [16.2, 5.7, -86.8], to: [21.6, 4.2, -92.6], deg: 27, up: { deg: 44 } },
+    all: { from: [8.6, 7.2, -98], to: [20.8, 4.3, -92.2], deg: 40, up: { from: [8, 7.6, -80.6], to: [22, 3.6, -94], deg: 64 } },
+    junie: { from: [15.4, 5.7, -87.4], to: [21.6, 4.2, -92.6], deg: 27, up: { deg: 44 } },
     you: { from: [21.8, 5.4, -94.6], to: [15.2, 5.4, -91.2], deg: 38, up: { deg: 56 } },
   },
 };
@@ -149,17 +149,18 @@ PLACES["THE LOT"] = {
 PLACES["THE CAGE"] = {
   part: "hoops",
   sign: "THE CAGE",
-  mark: [20.8, 9.4, -104.5],
-  him: { x: 14.6, z: -103, turn: R + 0.2 },
+  // (She close to the fence: whoever walks by has the pavement.)
+  mark: [23, 9.4, -104.5],
+  him: { x: 16.6, z: -102.8, turn: R + 0.2 },
   near: 6,
   after: Math.PI,
   who: { junie: "junie" },
   body: { junie: GUEST },
   seen: [{ says: /^(That's your move|She doesn't say it|She doesn't smile|She folds the form)/, shot: "junie" }],
   shots: {
-    all: { from: [8.6, 7, -94.4], to: [19.4, 4.8, -104.6], deg: 36, up: { deg: 62 } },
-    junie: { from: [13.4, 6, -100], to: [20.8, 5.4, -104.6], deg: 28, up: { deg: 46 } },
-    you: { from: [21, 6, -106.6], to: [14.4, 5.5, -103.2], deg: 38, up: { deg: 56 } },
+    all: { from: [9.6, 7, -108.4], to: [22.4, 4.9, -104.4], deg: 40, up: { deg: 62 } },
+    junie: { from: [15.8, 6, -99.6], to: [23, 5.4, -104.6], deg: 28, up: { deg: 46 } },
+    you: { from: [23, 6, -106.4], to: [16.4, 5.5, -103], deg: 38, up: { deg: 56 } },
   },
 };
 

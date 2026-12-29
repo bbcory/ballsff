@@ -15,9 +15,9 @@ const COUNTER: Guest["at"] = [12.7, 0.5, 2.2, 3.25];
 export const GUESTS: Readonly<Record<string, Guest>> = {
   "nba.home.two": { who: "parent", at: COUNTER, instead: "city-dee", tools: true },
   "nba.call.uncle": { who: "ray", at: COUNTER, instead: "city-dee", wears: { top: "zipped", topA: "#f3e6cc", topB: "#1f8f95" } },
-  "nfl.lot.play": { who: "Junie", at: [21.6, 0.5, -92.6, -Math.PI / 2 - 0.2], kids: true },
-  "nba.taller.left": { who: "junie", at: [20.8, 0.5, -104.6, -Math.PI / 2 - 0.2], holds: "dribble", grown: 0.86 },
-  "nba.letter.camp": { who: "junie", at: [20.8, 0.5, -104.6, -Math.PI / 2 - 0.2], holds: "ball", grown: 0.86 },
+  "nfl.lot.play": { who: "Junie", at: [21.6, 0.5, -92.6, -Math.PI / 2 + 0.25], kids: true },
+  "nba.taller.left": { who: "junie", at: [23, 0.5, -104.6, -Math.PI / 2 + 0.25], holds: "dribble", grown: 0.86 },
+  "nba.letter.camp": { who: "junie", at: [23, 0.5, -104.6, -Math.PI / 2 + 0.25], holds: "ball", grown: 0.86 },
   "nfl.court.drainage": { who: "Ms. Orr", at: COUNTER, instead: "city-dee" },
   "nba.town.tape": { who: "Man with a tape", at: [13, 0.5, -13.4, -Math.PI / 2 - 0.35] },
   "nfl.call.booth": { who: "agent", at: COUNTER, instead: "city-dee" },

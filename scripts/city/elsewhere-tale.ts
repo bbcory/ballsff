@@ -106,7 +106,8 @@ export class ElsewhereTale {
     this.ends = () => {
       does.ends?.();
       p.told(false);
-      if (done) void this.look();
+      // (Told: it waits no longer, from this moment. Reading the career again takes a while on a slow phone, and it began a second time.)
+      if (done) (this.town = { ...this.town, scenes: this.town.scenes.filter((x) => x !== s) }), void this.look();
       else this.put = true;
     };
     return true;
