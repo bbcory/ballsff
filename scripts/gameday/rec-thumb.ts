@@ -7,6 +7,8 @@ export function recThumb(d: CareerDown, skill: number, rng: Rng, which: string, 
   const sim = d.sim as any, me = d.me as any, add = (k: string) => (sum[k] = (sum[k] ?? 0) + 1);
   const lit = !!d.s.take || !!(d.s as any).lit;
   let faked = -9;
+  // Make Them Miss: whatever he would have done at a tackler, he spins.
+  if (sim.o.take?.what === "spin") for (const k of ["juke", "truck", "hurdle"]) sim[k] = () => sim.spin();
   const step = d.step.bind(d);
   (d as any).step = () => {
     if (lit && which === "double" && sim.phase === "live" && !sim.blocking && sim.t - faked > 2.2) {
@@ -23,6 +25,6 @@ export function recThumb(d: CareerDown, skill: number, rng: Rng, which: string, 
     for (const e of [...sim.events, ...(sim.pressed ?? [])] as string[]) void e;
   };
   const say = sim.say.bind(sim);
-  sim.say = (...e: string[]) => { for (const x of e) (x.startsWith(`lean:${me.id}`) && add("bit")), (x.startsWith("take:double") && add("paid")); say(...e); };
+  sim.say = (...e: string[]) => { for (const x of e) (x.startsWith(`lean:${me.id}`) && add("bit")), (x.startsWith("take:double") && add("paid")), x === "take:spin" && add("fakes"), x === "take:spin:none" && add("bit"), x === "take:spin:won" && add("paid"); say(...e); };
   return thumbDown(d, skill, rng);
 }

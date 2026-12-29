@@ -335,8 +335,8 @@ export class PlaySim {
   private jukeT = 0;
   private jukeDir = 0;
   private truckT = 0;
-  /** Spin move in progress (seconds left): tacklers slide off, from any side. */
-  private spinT = 0;
+  /** Seconds left of a spin (a takeover rule reads it). */
+  spinT = 0;
   /** When the offense pressed CATCH on this throw (−1 = not yet). Only the first press of a throw counts. */
   private grabAt = -1;
   /** Coming down with a catch (seconds left): he can't be tackled, or run, until he has it. */

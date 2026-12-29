@@ -79,7 +79,7 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean, sfx: typeof p
   else if (e === "snag:early") (sfx.tick(), b("light"));
   else if (e === "juke" || e === "spin" || e === "dive" || e === "lunge" || e === "strip" || e === "swat" || e === "shed") (sfx.juke(), b("light"));
   // Career: the presses a man without the ball makes.
-  else if (e.startsWith("take:double:")) (sfx.juke(), sfx.star(), b("success"));
+  else if (e.startsWith("take:double:") || e === "take:spin:won") (sfx.juke(), sfx.star(), b("success"));
   else if (e === "cut:perfect" || e.startsWith("won:") || e === "fit:2" || e.startsWith("jumpgo:") || e === "read:right") (sfx.star(), b("success"));
   else if (e === "cut:good" || e === "cut:none" || e === "cut:fake" || e.startsWith("drive:") || e === "fit:1") (sfx.juke(), b("light"));
   else if (e.startsWith("pancake:") || e.startsWith("chop:")) (sfx.bigHit(), b("medium"));

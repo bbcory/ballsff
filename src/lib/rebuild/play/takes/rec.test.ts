@@ -4,7 +4,8 @@ import { makeRng } from "@/lib/games/rng";
 import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { doubleStep, recAsk } from "../../../../../scripts/film/rec-ask";
 import { RULES, takeOf } from ".";
-import { REC_IDS } from "./rec";
+import type { Ctx } from "./rule";
+import { REC, REC_IDS } from "./rec";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8"));
@@ -55,4 +56,17 @@ describe("a receiver's takeovers", () => {
     expect(room(now, true)).toBeGreaterThan(room(was, true) + 1);
     expect(now[0]!.perks).toEqual(was[0]!.perks);
   }, 60000);
+  it("Make Them Miss: a spin at somebody is fresh every time and beats him if it is in time; at nobody it is a stumble, and his other moves are worth less", () => {
+    const rule = RULES.spin, me = { id: "me", x: 20, y: 10 }, said: string[] = [];
+    const at = (yards: number) => ({ me, sim: { t: 3, spinT: 0.2, takeMemo: {}, takeSaid: (w: string) => void said.push(w), ents: [{ side: "d", x: 20, y: 10 + yards, stun: 0 }] } }) as unknown as Ctx;
+    const near = at(2), far = at(9);
+    expect(rule.move!({ kind: "spin", tired: 3, wait: 0.5, worth: 0.3 }, near).worth).toBe(1);
+    expect(rule.move!({ kind: "juke", tired: 0, wait: 0.5, worth: 1 }, near).worth).toBe(REC.spin.others);
+    expect(rule.run!({ sp: 8, accel: 20 }, near).sp).toBeCloseTo(8 * REC.spin.free);
+    expect(rule.move!({ kind: "spin", tired: 3, wait: 0.5, worth: 0.3 }, far).worth).toBe(0.3);
+    expect(rule.run!({ sp: 8, accel: 20 }, far).sp).toBeCloseTo(8 * REC.spin.slow);
+    expect(said).toEqual(["take:spin", "take:spin:none"]);
+    const fits = (move: "spin" | "juke", timed: boolean) => rule.fits!(1, { move, how: "side", timed }, near);
+    expect([fits("spin", true), fits("spin", false), fits("juke", true)]).toEqual([2, 1, 1]);
+  });
 });

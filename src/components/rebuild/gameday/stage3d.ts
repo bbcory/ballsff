@@ -5265,6 +5265,12 @@ export class Stage {
       this.sparks.burst(d.x - HALF, 0.15, -d.y, down ? 26 : 12, down ? 5 : 3, 0x3f7a34, 0.45, 9);
       return r.show(down ? "bxKnee" : "cbStumble", { flip: d.bdx * Math.cos(d.dir) > 0, in: 0.08, out: 0.25 });
     }
+    // Make Them Miss: turf flies off the turn that got him by. (The spin itself is the one he always has.)
+    if (ev === "take:spin:won" && sim.o.take) {
+      const e = sim.byId.get(sim.o.take.by);
+      if (e) this.sparks.burst(e.x - HALF, 0.15, -e.y, 26, 6, 0x3f7a34, 0.45, 9);
+      return true;
+    }
     if (ev.startsWith("shook:")) {
       const d = sim.byId.get(ev.split(":")[2] ?? "");
       const r = d && this.rigs.get(d.id);
