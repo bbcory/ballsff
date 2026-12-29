@@ -29,5 +29,6 @@ describe("a player's picture maker on a kept surface", () => {
     }
     expect(made).toEqual({ rooms: 3, given: 3 });
     vi.unstubAllGlobals();
-  });
+    // (The picture maker brings the whole 3D library with it: loading it alone can pass the usual five seconds on a busy PC.)
+  }, 30_000);
 });
