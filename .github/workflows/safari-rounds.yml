@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: joined-tour, n: 1, tour: true, only: true, sha: 44154d86e040682acd30b93d36fc06ff87758775 }
+          - { kind: load, version: published-vs-joined, n: 1, sha: 754c78366ac301e96bb8a982d17d365766d637ea, sha2: 44154d86e040682acd30b93d36fc06ff87758775 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,6 +23,11 @@ jobs:
         with:
           ref: ${{ matrix.sha }}
           path: app
+      - uses: actions/checkout@v4
+        if: matrix.sha2
+        with:
+          ref: ${{ matrix.sha2 }}
+          path: app2
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
@@ -39,6 +44,16 @@ jobs:
           build() { bun --bun node_modules/vite/bin/vite.js build --config "$1" --outDir "$RUNNER_TEMP/built/$2" > "$RUNNER_TEMP/build-$2.log" 2>&1 || (tail -40 "$RUNNER_TEMP/build-$2.log"; exit 1); }
           build scripts/park/vite.build-career.config.ts career
           if [ "${{ matrix.kind }}" = crash ]; then build scripts/crash-rounds/vite.play.config.ts play; build scripts/crash-rounds/vite.two.config.ts two; fi
+      - name: Build the other
+        if: matrix.sha2
+        working-directory: app2
+        env:
+          VITE_CAREER_OPEN: "1"
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
+        run: |
+          bun install --frozen-lockfile >/dev/null
+          bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$RUNNER_TEMP/built/other" > "$RUNNER_TEMP/build-other.log" 2>&1 || (tail -40 "$RUNNER_TEMP/build-other.log"; exit 1)
       - name: Browser
         run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install playwright@1.66.1 >/dev/null && npx playwright install --with-deps webkit >/dev/null
@@ -68,6 +83,12 @@ jobs:
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: bun tool/scripts/crash-rounds/leave.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/leave.log"
+      - name: First opening, in turns
+        if: matrix.kind == 'load'
+        timeout-minutes: 20
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/load.log"
       - name: Streets
         if: matrix.kind == 'cross' && !matrix.only
         timeout-minutes: 30
@@ -92,7 +113,7 @@ jobs:
             walked=$(grep "^WALKED" gate.log | sed 's/^WALKED //' | tr '\n' ';')
             msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~$walked~"
           fi
-          for f in tour.log draft.log leave.log cross.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
+          for f in tour.log draft.log leave.log cross.log load.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
           for h in day night; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
           echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-6000)"
       - uses: actions/upload-artifact@v4

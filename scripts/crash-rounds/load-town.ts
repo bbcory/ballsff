@@ -1,0 +1,43 @@
+// The City's first opening with an empty cache, two builds in turns, only until the town stands.
+//   PW=<playwright> [ENGINE=chrome] [TIMES=3] bun load-town.ts <built career A> <public A> <built career B> <public B> <out>
+import { mkdirSync, existsSync, statSync } from "node:fs";
+const pw = await import(process.env["PW"]!), chrome = process.env["ENGINE"] === "chrome", TIMES = Number(process.env["TIMES"] || 3);
+const [distA, pubA, distB, pubB, out] = process.argv.slice(2);
+mkdirSync(out!, { recursive: true });
+const sides = [{ name: "A", dirs: [distA!, pubA!] }, { name: "B", dirs: [distB!, pubB!] }];
+const all: Record<string, Record<string, number>[]> = { A: [], B: [] };
+for (let k = 1; k <= TIMES; k++)
+  for (const s of sides) {
+    let asked = 0, files = 0, bytes = 0, code = 0, lastAt = 0;
+    const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); for (const d of s.dirs) if (existsSync(d + p) && statSync(d + p).isFile()) { if (asked) { const n = statSync(d + p).size; files++; bytes += n; if (p.endsWith(".js")) code += n; lastAt = Date.now() - asked; } return new Response(Bun.file(d + p)); } return new Response("", { status: 404 }); } });
+    // (A browser of its own each time: nothing kept from before.)
+    const b = chrome ? await pw.chromium.launch({ channel: "chrome", headless: true, args: ["--ignore-gpu-blocklist"] }) : await pw.webkit.launch({ headless: true });
+    const c = await b.newContext({ viewport: { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: "block" });
+    await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
+    await c.addInitScript(() => { try { localStorage.setItem("bb-arcade", "1"); localStorage.setItem("bb-career-toured", "1"); localStorage.setItem("bb-career-intro", "012345"); } catch {} });
+    const p = await c.newPage();
+    const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); await x.click({ timeout: 60000 }); };
+    try {
+      await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=nfl`, { timeout: 200000 });
+      await press(/^Decide$/); await press(/^Extra reps/); await p.waitForTimeout(3000);
+      asked = Date.now();
+      await press(/^(Go to the City|Back to the City|City|Back to City)$/);
+      let f: any = null, frameAt = 0;
+      for (let i = 0; i < 1800; i++) { f = p.frames().find((x: any) => x.url().includes("park-town.html")); if (f && !frameAt) frameAt = Date.now() - asked; if (f && (await f.evaluate(() => document.title === "done" && !!(window as any).TOWN).catch(() => false))) break; f = null; await p.waitForTimeout(100); }
+      if (!f) { console.log(`SUMMARY ${s.name} ${k}: the town never stood`); continue; }
+      const stands = Date.now() - asked;
+      const t = await f.evaluate(() => { const res = performance.getEntriesByType("resource") as PerformanceResourceTiming[]; const steps = (window as any).TOWN.town.steps as [string, number][]; return { steps, last: Math.round(Math.max(0, ...res.map((r) => r.responseEnd))) }; });
+      const step = (what: string) => t.steps.find((x: [string, number]) => x[0] === what)?.[1] ?? -1;
+      const row = { stands, frame: frameAt, lastFile: lastAt, codeHere: step("the code is here"), painted: step("walls and signs are painted"), built: step("the street is built"), shaders: step("shaders"), picture: step("first picture drawn"), MB: +(bytes / 1048576).toFixed(2), codeMB: +(code / 1048576).toFixed(2), files };
+      all[s.name]!.push(row);
+      console.log(`SUMMARY ${s.name} ${k}: stands ${stands} ms; town page asked ${frameAt}, last file sent ${lastAt}; inside the town page: code ready ${row.codeHere}, walls painted ${row.painted}, street built ${row.built}, shaders ${row.shaders}, first picture ${row.picture}; ${row.MB} MB (code ${row.codeMB}) in ${files} files`);
+      console.log(`steps ${s.name} ${k}: ${t.steps.map((x: [string, number]) => `${x[0]} ${x[1]}`).join(" | ")}`);
+      if (k === 1) await p.screenshot({ path: `${out}/${s.name}-stands.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+    } catch (e: any) { console.log(`SUMMARY ${s.name} ${k}: FAILED ${String(e.message).slice(0, 160)}`); }
+    finally { await b.close().catch(() => undefined); srv.stop(true); }
+  }
+for (const s of sides) {
+  const rows = all[s.name]!;
+  if (rows.length) console.log(`SUMMARY ${s.name} median of ${rows.length}: ${Object.keys(rows[0]!).map((key) => `${key} ${[...rows.map((r) => r[key]!)].sort((a, b) => a - b)[Math.floor(rows.length / 2)]}`).join(", ")}`);
+}
+process.exit(0);
