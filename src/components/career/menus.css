@@ -121,3 +121,34 @@ body:has(.cr[data-arcade]) > .rx-page:has(.ar-top[data-loss]) { background: line
   body:has(.cr[data-arcade]) > .rx-page:has(.ar-top) > .rx-dock { padding-block: .4rem; }
   body:has(.cr[data-arcade]) > .rx-page:has(.ar-top) > .rx-dock > div { grid-template-columns: minmax(0, 1fr) 5rem; }
 }
+
+/* Season and player tabs: the thing that is next weighs the most. */
+.cr[data-arcade]:not([data-view="home"]) .rx-rows > li[data-next] { background: var(--gold); font-size: 1.125rem; }
+.cr[data-arcade]:not([data-view="home"]) .rx-rows > li[data-next] :is(.text-primary, .text-muted-foreground) { color: var(--ink); }
+
+/* Offers, the pen and draft night: these sit on the body, so their ink comes with them. */
+body:has(.cr[data-arcade]) :is(.cr-offers, .cr-agent, .cr-draft[data-arcade]) { --ink: #1b2233; --paper: #fff5df; --gold: #ffc738; }
+body:has(.cr[data-arcade]) .cr-agent { padding: .7rem .8rem; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+body:has(.cr[data-arcade]) .cr-agent b { color: var(--ink); }
+.cr-offers[data-arcade] .cr-offer { --foreground: #1b2233; padding-top: 1.35rem; border: 3px solid var(--ink); border-radius: 20px 17px 22px 16px; background: linear-gradient(var(--cr-o) .6rem, var(--ink) .6rem .75rem, var(--paper) .75rem); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .4); }
+.cr-offers[data-arcade] .cr-offer-top b { font: 400 1.5rem/1 var(--font-display); }
+.cr-offers[data-arcade] .cr-offer-bar i { background: var(--cr-o); }
+
+.cr-draft[data-arcade] :is(.cr-draft-card, .cr-ticker, .cr-pad) { border: 3px solid var(--ink); border-radius: 20px; }
+.cr-draft[data-arcade] .cr-draft-top b { font: 400 1.9rem/1 var(--font-display); }
+.cr-draft[data-arcade] .cr-draft-card { --muted-foreground: #4a5268; flex: none; margin: auto 0 .8rem; padding: .9rem 1rem 1rem; background: var(--paper); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .4); }
+.cr-draft[data-arcade] .cr-draft-card h2 { color: var(--ink); text-shadow: none; font-size: clamp(2.8rem, 13vw, 4.4rem); }
+.cr-draft[data-arcade] .cr-ticker { --muted-foreground: #4a5268; flex: none; height: 11rem; margin-bottom: .8rem; padding: 0 .8rem .3rem; background: var(--paper); color: var(--ink); -webkit-mask-image: none; mask-image: none; }
+.cr-draft[data-arcade] :is(.rx-cta, .cr-draft-foot button) { border: 3px solid var(--ink); border-radius: 16px; background: var(--gold); color: var(--ink); text-shadow: none; box-shadow: 0 5px 0 rgb(0 0 0 / .4); font: 400 1.7rem/1 var(--font-display); text-transform: uppercase; }
+.cr-draft[data-arcade] .rx-cta:disabled { opacity: .7; }
+.cr-draft[data-arcade] .cr-draft-foot p { text-align: center; }
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Sideways the name used to lie over the list: two columns, each to itself. */
+  .cr-draft[data-arcade]:not(.cr-sign) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: .9rem; padding-inline: calc(.8rem + var(--safe-left, 0px)) calc(.8rem + var(--safe-right, 0px)); }
+  .cr-draft[data-arcade] .cr-draft-top { grid-column: 1 / -1; }
+  .cr-draft[data-arcade] .cr-draft-card { grid-column: 1; grid-row: 2; align-self: center; margin: 0; }
+  .cr-draft[data-arcade] .cr-draft-card h2 { font-size: 2.6rem; }
+  .cr-draft[data-arcade] .cr-ticker { grid-column: 2; grid-row: 2; height: auto; min-height: 0; margin: 0; }
+  .cr-draft[data-arcade] .cr-draft-foot { grid-column: 1 / -1; grid-row: 3; padding-top: .5rem; }
+  .cr-draft[data-arcade][data-hit] .cr-draft-card { grid-column: 2; }
+}
