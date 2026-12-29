@@ -141,7 +141,7 @@ function Road({ save, goTab }: { save: RebuildSave; goTab: GoTab }) {
   const read = !games.length ? "" : avg <= 11 ? "A hard stretch" : avg >= 22 ? "A soft stretch" : "A mixed stretch";
   return (
     <Section title="After that" action={<SecLink onClick={() => goTab("league", "schedule")}>Schedule</SecLink>}>
-      <div className="grid divide-x divide-border/70" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
+      <div className="ps-paper ps-strip grid divide-x divide-border/70" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
         {stops.map((s) => {
           const t = s.opp != null ? save.teams[s.opp] : undefined;
           return (
