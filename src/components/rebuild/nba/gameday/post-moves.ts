@@ -68,10 +68,10 @@ export class PostActs {
   get fresh() {
     return this.since < 0.25;
   }
-  /** Off his man. `left`: how far to his left he goes; `hand`: the one the ball is in (1 right, -1 left). Over the shoulder away from the ball it is a
-   *  drop step, over the other he spins. */
-  round(left: number, hand: number): "ps_drop" | "ps_spin" {
-    const drop = left * hand > -0.25;
+  /** Off his man, the way the rules say (`post`). `hand`: the one the ball is in (1 right, -1 left). A drop step goes over the shoulder away from the
+   *  ball, a spin over the other. */
+  round(e: Ent, hand: number): "ps_drop" | "ps_spin" {
+    const drop = e.post === "dropstep";
     this.wheel = drop ? hand : -hand;
     return drop ? "ps_drop" : "ps_spin";
   }

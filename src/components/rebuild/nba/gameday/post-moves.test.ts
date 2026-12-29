@@ -55,11 +55,11 @@ it("begins a screen and a roll once each, and goes round his man the way his sho
   expect(p.fresh).toBe(false);
   p.step(man({ stance: "back" }), dt);
   expect(p.fresh).toBe(true);
-  expect(p.round(1, 1)).toBe("ps_drop");
+  expect(p.round(man({ post: "dropstep" }), 1)).toBe("ps_drop");
   expect(p.wheel).toBe(1);
-  expect(p.round(-1, 1)).toBe("ps_spin");
+  expect(p.round(man({ post: "spin" }), 1)).toBe("ps_spin");
   expect(p.wheel).toBe(-1);
-  expect(p.round(-1, -1)).toBe("ps_drop");
+  expect(p.round(man({ post: "dropstep" }), -1)).toBe("ps_drop");
   for (let i = 0; i < 60; i++) p.step(man({ stance: "" }), dt);
   expect([p.wheel, p.fresh]).toEqual([0, false]);
 });

@@ -1702,7 +1702,6 @@ export class Rig {
     if (has && e.mv > 0) {
       // A dribble move takes the ball the way he is going.
       const lx = (flip ? -e.mvx : e.mvx) * this.cos - (flip ? -e.mvy : e.mvy) * this.sin;
-      this.went = lx;
       if (Math.abs(lx) > 0.25) this.side = lx > 0 ? 1 : -1;
     }
     this.sideK = lerp(this.sideK, this.side, K(e.mv > 0 ? 15 : 9));
@@ -4233,8 +4232,6 @@ export class Rig {
     return this.onLeft;
   }
   private readonly postActs = new PostActs();
-  /** How far to his left his last dribble move goes. */
-  private went = 0;
   private handleNow(id: string) {
     if (id !== this.handle[0]) this.handle = [id, ready(id, "nba")];
     return this.handle[1]!;
@@ -4273,7 +4270,7 @@ export class Rig {
       const arc = arcadeMoves() ? dribbleOf(kind, across, e.pl.id, this.movedAt, this.lastMove, this.sk) : null;
       if (arc) this.lastMove = arc;
       const off = kind === "spin" && arcadeMoves() && this.postActs.fresh && here("ps_drop", "nba");
-      const round = off ? (this.postActs.round(this.went, ath.hand > 0 ? 1 : -1) as Move) : null;
+      const round = off ? (this.postActs.round(e, ath.hand > 0 ? 1 : -1) as Move) : null;
       const own = round ?? (arc ? ready<Move>(arc, "nba") : kind === "behind" ? "m_behind" : kind === "inout" || (kind === "cross" && !across) ? "m_inout" : kind === "hesi" ? "m_hesi" : kind === "back" ? "m_back" : null);
       if (own) {
         // Made whole, ball and all (scripts/athlete/anim/acts.py), over whatever his feet are doing.
