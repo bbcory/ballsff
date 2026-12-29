@@ -802,8 +802,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   F.quad([8, 0.5, 9.8], [10.3, 0.5, 9.8], [10.3, 3.7, 9.0], [8, 3.7, 9.0], L.standMenu, { cell: 5, glow: c3(1.2, 1.2, 1.2) });
   await rest();
   // Tonight's game, on a board at the kerb across the street (clear of THE SHOE WALL's door: one walks straight at it); somebody at a window over the barber's; a ball somebody let roll.
-  F.quad([-19.4, 0.5, 7.0], [-16.4, 0.5, 7.0], [-16.4, 4.7, 6.1], [-19.4, 4.7, 6.1], L.tonight, { cell: 5, glow: c3(1.5, 1.4, 1.2) });
-  box(-19.3, -16.5, 0.5, 4.5, 5.9, 6.1, col("#3a3f48"));
+  F.quad([-17.4, 0.5, 7.0], [-14.4, 0.5, 7.0], [-14.4, 4.7, 6.1], [-17.4, 4.7, 6.1], L.tonight, { cell: 5, glow: c3(1.5, 1.4, 1.2) });
+  box(-17.3, -14.5, 0.5, 4.5, 5.9, 6.1, col("#3a3f48"));
   ball(1.4, 0.42, 9.5, 0.42, col("#d9722e"), {}, 1);
   casters.push({ crown: [1.4, 9.5], h: 0.7, r: 0.5 });
   tube(17.6, 12.6, 0.5, 4.0, 0.14, 0.14, col("#3a3f48"));
