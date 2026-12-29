@@ -13,7 +13,7 @@ import { wetted, WET } from "./rain";
 import { daylight } from "./town-day";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
-import { ASPHALT, roadArt, behind, roadWear, walkWear } from "./corner-road";
+import { ASPHALT, roadArt, behind, roadWear, walkWear, underfoot } from "./corner-road";
 import { litter } from "./street-bits";
 
 /** What the painting covers: x from -64 to 64, z from -226 to 30. */
@@ -73,15 +73,55 @@ export interface GroundPlan {
   sun: THREE.Vector3;
 }
 
+/**
+ * Where a painting spends its sharpness: between `x` and `y` (parts of the whole, before) it is laid over the part from
+ * `z` to `w` of the sheet. Along x, and the same along z.
+ */
+export interface Fine {
+  x: [number, number, number, number];
+  z: [number, number, number, number];
+}
+const EVEN: Fine = { x: [1 / 3, 2 / 3, 1 / 3, 2 / 3], z: [1 / 3, 2 / 3, 1 / 3, 2 / 3] };
+/**
+ * A street's painting has 1024 dots each way for a couple of hundred feet, which left the road under his feet a blur. So
+ * it is not laid evenly: the road (16 feet each side of the middle) and the part one can walk (up to 150 feet) get most
+ * of the dots.
+ */
+const ROAD = { x0: -16, x1: 16, u0: 266 / 1024, u1: 682 / 1024, z0: -150, v0: 96 / 1024 };
+export function fineFor(A: Area): Fine {
+  const fx = (x: number) => (x - A.x0) / A.w;
+  return { x: [fx(ROAD.x0), fx(ROAD.x1), ROAD.u0, ROAD.u1], z: [(ROAD.z0 - A.z0) / A.d, 1, ROAD.v0, 1] };
+}
+/** Painted large first (`draw`, in feet, on two sheets that are thrown away: color, and what stuff it is), then laid into the small one. */
+export function unevenly(A: Area, draw: (c: C2, g: C2) => void): Atlas {
+  const BIG = { w: 2048, h: 1536 };
+  const a = new Atlas(1024, 1024);
+  a.slot(1024, 1024, (into, kinds) => {
+    const big = [0, 1].map(() => Object.assign(document.createElement("canvas"), { width: BIG.w, height: BIG.h }));
+    const [c, g] = [big[0]!.getContext("2d")!, big[1]!.getContext("2d")!];
+    for (const q of [c, g]) q.setTransform(BIG.w / A.w, 0, 0, BIG.h / A.d, -A.x0 * (BIG.w / A.w), -A.z0 * (BIG.h / A.d));
+    draw(c, g);
+    const fine = fineFor(A);
+    // (Each piece: from, to, and where it starts on the small sheet.)
+    const pieces = (f: number[]): [number, number, number, number][] => (f[1]! < 1 ? [[0, f[0]!, 0, f[2]!], [f[0]!, f[1]!, f[2]!, f[3]!], [f[1]!, 1, f[3]!, 1]] : [[0, f[0]!, 0, f[2]!], [f[0]!, 1, f[2]!, 1]]);
+    for (const [sheet, to] of [[big[0]!, into], [big[1]!, kinds]] as const) {
+      to.save();
+      to.setTransform(1, 0, 0, 1, 0, 0);
+      for (const [a0, a1, u0, u1] of pieces(fine.x))
+        for (const [b0, b1, v0, v1] of pieces(fine.z)) to.drawImage(sheet, a0 * BIG.w, b0 * BIG.h, (a1 - a0) * BIG.w, (b1 - b0) * BIG.h, u0 * 1024, v0 * 1024, (u1 - u0) * 1024, (v1 - v0) * 1024);
+      to.restore();
+      sheet.width = sheet.height = 0;
+    }
+  });
+  return a;
+}
+
 /** What the ground is made of. The second sheet says which stuff it is: 1 road, 0.66 pavement, 0.33 smooth paint, 0 wood. */
 function painting(p: GroundPlan): Atlas {
-  const a = new Atlas(1024, 1024);
-  a.slot(1024, 1024, (c, g) => {
+  return unevenly(AREA, (c, g) => {
     const r = roll(7);
     c.save();
     g.save();
-    feet(c);
-    feet(g);
     const kind = (v: number, s: Slab) => {
       g.fillStyle = `rgb(${v},${v},${v})`;
       g.fillRect(s.x0, s.z0, s.x1 - s.x0, s.z1 - s.z0);
@@ -111,6 +151,7 @@ function painting(p: GroundPlan): Atlas {
     for (let z = 24; z > -60; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
     for (let z = -106; z > -190; z -= 14) c.fillRect(-0.25, z - 7, 0.5, 7);
     behind(c, 17);
+    underfoot(c, roll(53), 12, -150, 30);
     // A crossing just behind where one arrives, worn where the wheels go: bars as wide as a man.
     c.fillStyle = "rgba(243,230,204,0.85)";
     for (let x = -11; x < 11; x += 3) c.fillRect(x, 21, 1.7, 7.5);
@@ -393,7 +434,6 @@ function painting(p: GroundPlan): Atlas {
     c.restore();
     g.restore();
   });
-  return a;
 }
 
 /** The ground's light: lamp pools in color, and how deep in shadow each spot is by day in the fourth channel. */
@@ -566,7 +606,7 @@ export function wetFor(edge: number): Wet {
   };
 }
 /** THE ground's material, on every street: what was painted, the light on it, and close to, what years and weather do to it. */
-export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>, paint: THREE.DataTexture, light: THREE.DataTexture, A: Area, sun: THREE.Vector3, l: GroundLight, wet: Wet | null, near: GroundPlan["lamps"]): THREE.ShaderMaterial {
+export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>, paint: THREE.DataTexture, light: THREE.DataTexture, A: Area, sun: THREE.Vector3, l: GroundLight, wet: Wet | null, near: GroundPlan["lamps"], fine: Fine = EVEN): THREE.ShaderMaterial {
   return keep(
     new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
@@ -581,6 +621,8 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         uHigh: daylight.high,
         uT: l.t ?? { value: 0 },
         paint: { value: paint },
+        fineX: { value: new THREE.Vector4(...fine.x) },
+        fineZ: { value: new THREE.Vector4(...fine.z) },
         light: { value: light },
         sun: { value: sun },
         sunC: { value: l.sunC },
@@ -602,7 +644,9 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
       },
       vertexShader: `attribute float aSide; attribute float aKerb; varying vec3 vW; varying float vSide; varying float vKerb;
       void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; vKerb = aKerb; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
-      fragmentShader: wetted(`uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
+      fragmentShader: wetted(`uniform vec4 fineX; uniform vec4 fineZ;
+      float finer(float u, vec4 f) { return u < f.x ? u * f.z / f.x : u < f.y ? f.z + (u - f.x) * (f.w - f.z) / (f.y - f.x) : f.w + (u - f.y) * (1.0 - f.w) / max(1.0 - f.y, 0.0001); }
+      uniform sampler2D paint; uniform sampler2D light; uniform float n; uniform vec3 sun; uniform vec3 sunC; uniform vec3 dayAmb; uniform vec3 nightAmb; uniform vec3 moon; uniform vec3 moonC;
       uniform vec3 hazeDay; uniform vec3 hazeNight; uniform float thick; uniform float clear; uniform vec4 area;
       ${SUN_HEAD}
       uniform float uPainted; uniform float uT; uniform float uHigh; uniform vec3 uTint; precision highp sampler2DArray; uniform sampler2DArray kitC; uniform sampler2DArray kitR;
@@ -612,7 +656,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
       void main() {
         vec2 uv = (vW.xz - area.xy) / area.zw;
-        vec4 pt = texture2D(paint, uv);
+        vec4 pt = texture2D(paint, vec2(finer(uv.x, fineX), finer(uv.y, fineZ)));
         vec4 lt = texture2D(light, uv);
         float d = distance(cameraPosition, vW);
         float fine = 1.0 - smoothstep(22.0, 120.0, d);
@@ -684,16 +728,16 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           c = mix(c, granite * (0.74 + 0.26 * smoothstep(0.05, 0.4, vW.y)), vKerb);
           // Iron covers and gully grates, rubbed bright on their high places.
           for (int i = 0; i < ${COVERS.length}; i++) {
-            vec2 o = vW.xz - covers[i].xy; float rr = covers[i].z; float dd = length(o) / rr;
+            vec2 o = vW.xz - covers[i].xy; float rr = covers[i].z * 0.74; float dd = length(o) / rr;
             if (dd < 1.22 && flat0 > 0.5) {
               float rim = smoothstep(0.86, 0.9, dd) - smoothstep(0.98, 1.02, dd);
               float ring = smoothstep(0.6, 0.64, dd) - smoothstep(0.68, 0.72, dd);
               vec2 kn = fract(o * 3.4) - 0.5;
               float knob = (1.0 - smoothstep(0.22, 0.32, max(abs(kn.x), abs(kn.y)))) * step(dd, 0.56);
-              vec3 metal = vec3(0.2, 0.17, 0.15) * (0.85 + 0.35 * g1) + (rim + ring) * 0.16 + knob * (0.1 + 0.04 * sign(-kn.x - kn.y));
-              metal = mix(metal, vec3(0.34, 0.19, 0.11), smoothstep(0.55, 0.8, vn(o * 2.5 + float(i) * 9.0)) * 0.6);
+              vec3 metal = vec3(0.085, 0.074, 0.066) * (0.85 + 0.35 * g1) + (rim + ring) * 0.055 + knob * (0.035 + 0.015 * sign(-kn.x - kn.y));
+              metal = mix(metal, vec3(0.16, 0.09, 0.055), smoothstep(0.55, 0.8, vn(o * 2.5 + float(i) * 9.0)) * 0.6);
               float seat = step(1.02, dd);
-              c = mix(metal, vec3(0.5, 0.48, 0.45) * (0.9 + 0.2 * g2), seat);
+              c = mix(metal, vec3(0.24, 0.225, 0.21) * (0.9 + 0.2 * g2), seat);
               c *= 1.0 - (smoothstep(0.98, 1.0, dd) - smoothstep(1.02, 1.05, dd)) * 0.55;
               iron = 1.0 - seat; lip = rim + knob;
             }
@@ -863,7 +907,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   // The road's own tar and stones are the kit's (surface.ts): a colour and a bump, mipmapped, so nothing glitters.
   await surfacesReady(rest);
   const kit = surfaceArrays(aniso);
-  const m = groundMaterial(keep, kit, paint, light, A, p.sun, l, of ? (of.wet ?? null) : { pud: PUDDLES, covers: COVERS, grates: GRATES }, near);
+  const m = groundMaterial(keep, kit, paint, light, A, p.sun, l, of ? (of.wet ?? null) : { pud: PUDDLES, covers: COVERS, grates: GRATES }, near, of ? EVEN : fineFor(AREA));
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
