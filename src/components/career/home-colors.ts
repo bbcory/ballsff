@@ -1,6 +1,7 @@
 /** The home's room is his team's color, kept dark enough for white words whatever the team wears. */
-const INK = "#1b2233";
-const PAPER = "#fff5df";
+/** The dark and the light outline behind a big number: the ground and the words on it, whatever the person's colors. */
+const INK = "var(--ps-page)";
+const PAPER = "var(--ps-on-page)";
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 /** 0 black … 1 white, as the eye weighs it. */
 export const light = (h: string) => {

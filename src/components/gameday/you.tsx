@@ -7,6 +7,7 @@ import { SPORTS } from "@/lib/rebuild/app";
 import { TeamObject } from "@/components/rebuild/app/stage";
 import { teamOf } from "./parts";
 import { RankMark } from "./rank-mark";
+import "./poster-gameday.css";
 
 const MODE = { ranked: "Ranked", casual: "Online", friend: "Friend" } as const;
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
