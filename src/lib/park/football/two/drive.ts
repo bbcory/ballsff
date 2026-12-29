@@ -42,8 +42,8 @@ export interface Drive {
   tries?: number | undefined;
 }
 export const newDrive = (was?: Drive | null, /** The row he has from before (kept.ts). */ row = 0, /** He catches against the pairs: each says from where. */ pairs = false): Drive => {
-  const now = !was ? row : was.over === "touchdown" ? (was.row ?? 0) + 1 : 0, p = pairs ? pairOf(now) : null;
-  return { down: 1, toGo: p?.from ?? DRIVE.toGo, over: null, tds: was?.tds ?? 0, n: (was?.n ?? -1) + 1, row: now, ...(p ? { from: p.from, tries: p.tries } : {}) };
+  const now = !was ? row : was.over === "touchdown" ? (was.row ?? 0) + 1 : 0, p = pairs ? pairOf(now) : null, from = p && ((bitesOn() ? p.thinks : undefined) ?? p.from);
+  return { down: 1, toGo: from ?? DRIVE.toGo, over: null, tds: was?.tds ?? 0, n: (was?.n ?? -1) + 1, row: now, ...(p && from ? { from, tries: p.tries } : {}) };
 };
 /** He throws: how hard they make it (you-throw.ts HARD). */
 export const hardOf = (d: Drive) => (!d.tds && !d.row ? 0 : 1 + (d.row ?? 0));
