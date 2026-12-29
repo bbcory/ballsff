@@ -53,6 +53,8 @@ const SMALL = 3.8;
 /** How quick (of the plain pace) and how long a step (of the whole one). */
 const GAITS: readonly (readonly [number, number])[] = [[1, 1], [1, 0.8], [1, 1.12], [1, 0.9], [1, 1]];
 
+/** How much room somebody who stands or walks takes, as a post (feet, their half). At 0.9 a hat or a board's nose went into them. */
+export const SOMEBODY = 1.25;
 /** So near already that it holds him no more: he can always walk away. (0.95: half of him, walk-map.ts.) */
 export const touching = (w: { x: number; z: number; r: number }, me: { x: number; z: number }): boolean => Math.hypot(w.x - me.x, w.z - me.z) < w.r + 0.95;
 

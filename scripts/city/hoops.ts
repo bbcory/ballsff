@@ -27,7 +27,7 @@ import { GYM_ST, HOOPS_ST, outOf, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
 import { CAM, goes, paceOf, press, pressing, putAt, turnTo, type Post } from "./walk-map";
 import { ghostAt, ghostly } from "./ghost";
-import { backOf, camOf, youWalk, turned } from "./you-walk";
+import { backOf, camOf, youWalk, turned, UP_TIP } from "./you-walk";
 import { skateboard } from "./board-street";
 import { follows } from "./board-ride";
 import { FULL, NEAR } from "./people";
@@ -36,7 +36,7 @@ import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./
 import { Body } from "./you-body";
 import { streetBall } from "./street-ball-play";
 import { him } from "./notice";
-import { touching } from "./strollers";
+import { touching, SOMEBODY } from "./strollers";
 import { cityYou } from "./city-you";
 
 const q = new URLSearchParams(location.search);
@@ -494,7 +494,7 @@ if (LIVE) {
         if (Number.isFinite(x)) {
           // (It is Hoops Street that stands beside Coral Street, always.)
           map = walksOn(now.street);
-          const [ax, az] = putAt(across(x), MEET.hoops.into, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), map.free);
+          const [ax, az] = putAt(across(x), MEET.hoops.into, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), map.free);
           Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back });
           hand.look(Math.PI);
           bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
@@ -514,7 +514,7 @@ if (LIVE) {
       },
       behind: () => {
         const c = camOf(me.x, now.street.y(me.x, me.z), me.z, me.yaw, hand.view(0).pitch, me.back, map.seat);
-        if (Ht > W) c.to[1] -= 9.4;
+        if (Ht > W) c.to[1] -= UP_TIP;
         return { from: c.from, to: c.to, deg: foot.fov };
       },
       turn: (yaw) => (hand.look(yaw), (me.yaw = yaw)),
@@ -580,8 +580,8 @@ if (LIVE) {
       me.yaw = view.yaw;
       clock = t;
       const want = turning || now.ball?.still() ? (hand.stop(), 0) : hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
-      const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
-      const walkers: Post[] = now.place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
+      const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY }));
+      const walkers: Post[] = now.place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }));
       if (now.ball) others.push({ name: "the kid", x: now.ball.kid()[0], z: now.ball.kid()[1], r: 0.6 });
       now.place.about.may = (x, z) => map.free(x, z);
       const all = [...others, ...walkers.filter((w) => !touching(w, me))];
@@ -614,7 +614,7 @@ if (LIVE) {
         wider(ride.wide);
       }
       me.eye = c.seen;
-      if (Ht > W) c.to[1] -= 9.4;
+      if (Ht > W) c.to[1] -= UP_TIP;
       // A shot: the picture turns calmly so that the rim, the ball and he are in it, once, and back after.
       const rim = now.ball?.aimed(t) ?? null;
       if (rim && (rim !== atRim || turnedTo < 0.02)) {

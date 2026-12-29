@@ -19,9 +19,9 @@ import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./
 import { offChip, throwOut } from "./room-ready";
 import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
-import { touching } from "./strollers";
+import { touching, SOMEBODY } from "./strollers";
 import { ghostAt } from "./ghost";
-import { backOf, camOf, youWalk, turned } from "./you-walk";
+import { backOf, camOf, youWalk, turned, UP_TIP } from "./you-walk";
 import { skateboard } from "./board-street";
 import { follows } from "./board-ride";
 import { nearFar } from "./near-far";
@@ -159,7 +159,7 @@ const lotTale = new ElsewhereTale("THE LOT", {
   },
   behind: () => {
     const c = camOf(me.x, groundAt(me.x, me.z), me.z, me.yaw, hand.view(0).pitch, me.back, SEAT);
-    if (Ht > W) c.to[1] -= 9.4;
+    if (Ht > W) c.to[1] -= UP_TIP;
     return { from: c.from, to: c.to, deg: W > Ht ? 38 : 62 };
   },
   turn: (yaw) => (hand.look(yaw), (me.yaw = yaw)),
@@ -183,9 +183,9 @@ function stride(dt: number, t: number) {
   const view = hand.view(dt);
   if (!q.has("yaw")) me.yaw = view.yaw;
   const want = hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
-  const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
+  const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }));
   // (They go round him: strollers.ts.)
-  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), ...walkers.filter((w) => !touching(w, me))];
+  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), ...walkers.filter((w) => !touching(w, me))];
   const [kx, kz] = now.part.catching.kid();
   all.push({ name: "the kid", x: kx, z: kz, r: 0.9 });
   let went = 0;
@@ -219,7 +219,7 @@ function stride(dt: number, t: number) {
     wider(ride.wide);
   }
   me.eye = c.seen;
-  if (Ht > W) c.to[1] -= 9.4;
+  if (Ht > W) c.to[1] -= UP_TIP;
   // While he plays the camera comes a step nearer and lower, over his throwing shoulder, and eases back after.
   shoulder = dt ? shoulder + ((now.part.catching.playing() ? 1 : 0) - shoulder) * Math.min(1, dt * 3.5) : shoulder;
   const k = shoulder * shoulder * (3 - 2 * shoulder);
@@ -298,7 +298,7 @@ if (town.on) {
     skate?.over();
     fits();
     if (Number.isFinite(x)) {
-      const [ax, az] = putAt(across(x), MEET.field.into, now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), (a, b, more) => free(a, b, more, FIELD_GROUND));
+      const [ax, az] = putAt(across(x), MEET.field.into, now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), (a, b, more) => free(a, b, more, FIELD_GROUND));
       Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back, ring: false });
     }
     hand.look(Math.PI);

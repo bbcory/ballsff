@@ -46,7 +46,7 @@ import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, sunOf, 
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly, wholeAt } from "./ghost";
 import { softFor, softStreet, softly } from "./soft";
-import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
+import { backOf, camOf, youWalk, turned, type You, UP_TIP } from "./you-walk";
 import { skateboard, type Skate } from "./board-street";
 import { boxOf, EDGES } from "./board-edges";
 import { follows } from "./board-ride";
@@ -67,7 +67,7 @@ import { COVER_MOST } from "./cover";
 import { CHIN, CUTS } from "./cuts-data";
 import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
-import { Loop, touching } from "./strollers";
+import { Loop, touching, SOMEBODY } from "./strollers";
 import { him, says as saysNow } from "./notice";
 import { BODY, type Box2, CAM, free, outView, putAt, SEAT, ROOMS, doorAt, goes, groundY, paceOf, press, pressing, roomAt, turnTo, walk, STREET, type Post, type Room, type Ground } from "./walk-map";
 import { MORE } from "./crowd-full";
@@ -622,9 +622,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const named = Object.entries(place.spots)
         .filter(([id]) => !["you", "city-dad", "city-pell"].includes(id))
         .map(([id, sp]) => ({ name: id, x: sp![0], z: sp![2], r: 1.1 }));
-      return drawnOnly(named, place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), (id) => inStreet.has(id), () => folkIn);
+      return drawnOnly(named, place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), (id) => inStreet.has(id), () => folkIn);
     },
-    walkers: (t) => [...rovers.filter((o) => ![...nowhere].some((id) => roverOf[id] === o)).map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }))],
+    walkers: (t) => [...rovers.filter((o) => ![...nowhere].some((id) => roverOf[id] === o)).map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }))],
     gone() {
       // (In one town the materials stay: room-ready.ts.)
       throwOut(trash, town.on, scene);
@@ -890,8 +890,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const c = camOf(me.x, y, me.z, me.yaw, pitch, me.back + (ride?.back ?? 0), SEAT);
     if (ride) c.from[1] -= ride.down;
     me.eye = c.seen;
-    // (Upright the picture is tall: the camera looks down a little, so he and the street are in it and not the sky.)
-    if (Ht > W) c.to[1] -= 9.4;
+    // (Upright the picture is tall: the camera looks down a touch, so the street has most of it: you-walk.ts UP_TIP.)
+    if (Ht > W) c.to[1] -= UP_TIP;
     // (Nobody and nothing is cut at the lens any more: whoever is too near is gone altogether, ghost.ts.)
     now.view(c.from, c.to, ride ? num("fov", W > Ht ? 38 : 66) + ride.wide : undefined);
     const door = doorAt(me.x, me.z);
@@ -966,7 +966,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         behind: () => {
           const back = backOf(me.x, me.z, me.yaw, SEAT), c = camOf(me.x, groundY(me.x), me.z, me.yaw, hand!.view(0).pitch, back, SEAT);
           me.back = back;
-          if (Ht > W) c.to[1] -= 9.4;
+          if (Ht > W) c.to[1] -= UP_TIP;
           return { from: c.from, to: c.to, deg: W > Ht ? 38 : 66 };
         },
         turn: (yaw) => (hand!.look(yaw), (me.yaw = yaw)),
