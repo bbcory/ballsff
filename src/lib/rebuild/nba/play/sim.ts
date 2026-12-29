@@ -22,7 +22,7 @@ import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
 import { ownStep } from "./takeovers";
 import { deadBall } from "./takeovers/defense";
-import { boardUp, offHisShot, outlet, REB, tapAhead, upAgain } from "./takeovers/rebounding";
+import { again, boardUp, offHisShot, outlet, REB, tapAhead, upAgain } from "./takeovers/rebounding";
 import { anew, forget } from "./takeovers/base";
 import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, nose, inTheAir, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
 import { roomy } from "./glass";
@@ -1470,6 +1470,7 @@ export class HoopSim {
   doContest(d: Ent) {
     if ((d.jump > 0 && !upAgain(this, d)) || d.stun > 0) return;
     offHisShot(this, d);
+    if (d.jump > 0) return again(this, d);
     if (this.arc && d.side === 1) return arcContest(this, d);
     // Something to go up for: a shot on its way up near him, or a ball coming off the rim.
     const up = this.ents.some((o) => o.side !== d.side && o.shot && o.shot.rel < 0 && Math.hypot(o.x - d.x, o.y - d.y) < 9.5);

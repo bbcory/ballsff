@@ -14,7 +14,7 @@ import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
 import { LIVE, OWN, type OwnId } from "@/lib/rebuild/nba/play/takeovers/base";
 import type { Teach } from "./takeover-teach/types";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const [id = "sig.lockin", pos = "SG", S = "2", G = "82", first = "1"] = process.argv.slice(2);
+const [id = "sig.lockin", pos = "SG", S = "2", G = "82", first = "1", arms = "none,old,new"] = process.argv.slice(2);
 if (!(id in OWN)) throw new Error(`no such takeover: ${id}`);
 const kind = OWN[id as OwnId].kind;
 const teach: Teach | undefined = await import(`./takeover-teach/${kind}.ts`).then((m) => m.teach).catch(() => undefined);
@@ -24,14 +24,15 @@ const player = { ...base, now: Object.fromEntries(Object.keys(base.now).map((k) 
 // (Made in the open builder, with this one picked: what it is worth goes by his ratings, as in the game.)
 const table = TABLES[base.pos as "PG"] as any;
 player.pie = { ...pieOf(table, table.pies.sets.skill[0], table.pies.sets.body[0]), open: true, main: id };
-const KEYS = ["pts", "reb", "ast", "stl", "blk", "tpm"] as const;
-const TOP = { pts: 4029, reb: 2149, ast: 1164, stl: 301, blk: 456, tpm: 402 };
+/** "opp" is what the other side scored: what a stopper is for. */
+const KEYS = ["pts", "reb", "ast", "stl", "blk", "tpm", "opp"] as const;
+const TOP: Partial<Record<(typeof KEYS)[number], number>> = { pts: 4029, reb: 2149, ast: 1164, stl: 301, blk: 456, tpm: 402 };
 {
   const cx = toGame(player).cx!;
   console.log(`${id} (${OWN[id as OwnId].name}) ${pos} · carries sig ${cx.sig} kind ${cx.kind} rare ${cx.rare ?? cx.b?.[id]} · teaching file ${teach ? "yes" : "none"}`);
 }
 /** "none": the same man who never turns it on, to see what is the man and what is the takeover. */
-for (const arm of ["none", "old", "new"] as const) {
+for (const arm of arms.split(",")) {
   LIVE.clear();
   if (arm === "new") LIVE.add(kind);
   const all: Record<string, number>[] = [];
@@ -54,7 +55,8 @@ for (const arm of ["none", "old", "new"] as const) {
         lit += was;
         g.settle();
       }
-      const st = g.result().stats as any;
+      const res = g.result();
+      const st = { ...(res.stats as any), opp: res.score[1] };
       for (const k of KEYS) sum[k]! += st[k] ?? 0;
     }
     all.push(sum);
@@ -62,7 +64,7 @@ for (const arm of ["none", "old", "new"] as const) {
   const n = all.length;
   console.log(`  ${arm.padEnd(4)} · turned on ${(lit / (n * Number(G))).toFixed(2)} a game · ` + KEYS.map((k) => {
     const avg = all.reduce((a, s) => a + s[k]!, 0) / n, best = Math.max(...all.map((s) => s[k]!)), per = 82 / Number(G);
-    return `${k} ${(avg * per).toFixed(0)} (best ${(best * per).toFixed(0)}${best * per > TOP[k] ? ` OVER ${TOP[k]}` : ""})`;
+    return `${k} ${(avg * per).toFixed(0)} (best ${(best * per).toFixed(0)}${best * per > (TOP[k] ?? Infinity) ? ` OVER ${TOP[k]}` : ""})`;
   }).join(" · "));
 }
 process.exit(0);

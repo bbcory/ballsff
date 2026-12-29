@@ -3,7 +3,7 @@ import type { NAttrs } from "../../types";
 import { fineOf } from "../career";
 import { HoopSim, type Flight, type PPlayer } from "../sim";
 import { LIVE, type OwnId, OWN } from "./base";
-import { boardUp, downAt, guessAt, outlet, REB, REBOUNDING, tapAhead, upAgain } from "./rebounding";
+import { again, boardUp, downAt, guessAt, outlet, REB, REBOUNDING, tapAhead, upAgain } from "./rebounding";
 
 const man = (tag: string, k: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: Object.fromEntries("ins mid tp ft hnd pas orb drb pdf idf stl blk ath iq".split(" ").map((x) => [x, 76])) as unknown as NAttrs, td: { us: 60, t3: 50, rim: 50, fd: 50, to: 50, sh: 50 } as PPlayer["td"] });
 const team = (tag: string) => Array.from({ length: 10 }, (_, k) => man(tag, k));
@@ -43,6 +43,9 @@ describe("Second Chance", () => {
     expect(upAgain(s, me)).toBe(false);
     me.jump = 6;
     expect(upAgain(s, me)).toBe(true);
+    again(s, me);
+    expect(me.jump).toBe(22);
+    me.jump = 6;
     const other = s.ents.find((e) => e !== me)!;
     other.jump = 6;
     expect(upAgain(s, other)).toBe(false);

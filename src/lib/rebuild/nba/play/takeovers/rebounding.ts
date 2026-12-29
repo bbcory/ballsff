@@ -11,8 +11,8 @@ import { mem, own, owns, rare, type Kind, type Sight } from "./base";
 export const REB = {
   /** Glass Cleaner: how far off the gray ring may be (feet), Bronze to Legend. */
   off: [4, 1.2] as const,
-  /** Second Chance: with this many steps or fewer left of a jump (of 28) he is up again, Bronze to Legend. */
-  again: [10, 18] as const,
+  /** Second Chance: with this many steps or fewer left of a jump (of 28) he is up again, Bronze to Legend. Never at the top or before it. */
+  again: [6, 12] as const,
   /** Board Boss: steps after the catch that the outlet is his, Bronze to Legend; feet a second it flies faster; what is left of the chance it is picked off; steps his side runs. */
   outlet: [50, 100] as const,
   zip: 12,
@@ -50,6 +50,11 @@ export function guessAt(f: Flight, off: number): [number, number] {
 
 /** Can he leave the floor again before this jump is over? */
 export const upAgain = (sim: HoopSim, d: Ent): boolean => !!sim.career?.tap && owns(sim, d, "hot.reb") && sim.loose() && d.jump <= at(REB.again, d);
+/** He goes again from the height he has come down to, rising: no drop to the floor first, and at the top again that much sooner. */
+export function again(sim: HoopSim, d: Ent) {
+  d.jump = 28 - d.jump;
+  d.took = sim.n;
+}
 /** He goes again straight out of his own miss: the shot is over for him. */
 export function offHisShot(sim: HoopSim, d: Ent) {
   if (sim.career?.tap && owns(sim, d, "hot.reb") && d.act === "shoot" && d.shot && d.shot.rel >= 0 && sim.ball.state === "loose") {
