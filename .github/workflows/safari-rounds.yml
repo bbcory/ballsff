@@ -14,7 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: published, n: 2, sha: 754c78366ac301e96bb8a982d17d365766d637ea }
+          - { kind: cross, version: next, n: 1, sha: 7ef743fd259f4267ee6be3fc67c8f5c495713d4f }
+          - { kind: cross, version: next, n: 2, sha: 7ef743fd259f4267ee6be3fc67c8f5c495713d4f }
+          - { kind: load, version: published-vs-next, n: 1, times: 6, sha: 754c78366ac301e96bb8a982d17d365766d637ea, sha2: 7ef743fd259f4267ee6be3fc67c8f5c495713d4f }
+          - { kind: cross, version: next-tour, n: 1, tour: true, only: true, sha: 7ef743fd259f4267ee6be3fc67c8f5c495713d4f }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -108,6 +111,7 @@ jobs:
             HOUR=$h SHOTS=1 CROSSINGS=4 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/$h.log"
             HOUR=$h GYM=1 CROSSINGS=1 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/gym-$h.log"
           done
+          HOUR=night BLINK=1 CROSSINGS=12 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/blink.log"
       - name: Result
         if: always()
         run: |
@@ -120,7 +124,7 @@ jobs:
             msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~$walked~"
           fi
           for f in tour.log draft.log leave.log cross.log load.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
-          for h in day night gym-day gym-night; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not|.*Gym Street)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
+          for h in day night gym-day gym-night blink; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not|.*Gym Street|blink)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
           echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-6000)"
       - uses: actions/upload-artifact@v4
         if: always()

@@ -14,6 +14,8 @@ await c.addInitScript(count);
 await c.addInitScript(() => { try { localStorage.setItem("bb-arcade", "1"); localStorage.setItem("bb-career-toured", "1"); localStorage.setItem("bb-career-intro", "012345"); } catch {} });
 // (HOUR=day|night: the whole town stands at that hour. SHOTS=1: each street is walked to its far end, with a picture on the way.)
 const HOUR = process.env["HOUR"] || "", SHOTS = !!process.env["SHOTS"];
+// (BLINK=1: after every arrival on Coral Street, a picture each half second for five seconds: a black screen or black people would show there.)
+const BLINK = !!process.env["BLINK"], seen: { name: string; ms: number; png: string }[] = [];
 if (HOUR) await c.addInitScript((h: string) => { if (location.pathname.includes("park-town")) { const q = new URLSearchParams(location.search); q.set("hour", h); history.replaceState(null, "", `${location.pathname}?${q}`); } }, HOUR);
 const p = await c.newPage();
 let dead = "", errs: string[] = [];
@@ -89,6 +91,13 @@ for (let n = 1; n <= MOST && !dead; n++) {
   let got = await to(side, 60, 75000, want);
   if (got !== want) { console.log(`SUMMARY ${n} ${from}>${want}: did not get over (${JSON.stringify(await at())})${dead ? " " + dead : ""}`); await p.screenshot({ path: `${out}/stuck.png`, scale: "css", timeout: 60000 }).catch(() => undefined); break; }
   const over = Date.now();
+  if (BLINK && want === "coral")
+    for (let i = 0; i < 10; i++) {
+      const wait = over + i * 500 - Date.now();
+      if (wait > 0) await p.waitForTimeout(wait);
+      const ms = Date.now() - over, pic = await p.screenshot({ scale: "css", timeout: 60000 }).catch(() => null);
+      if (pic) { const name = `${HOUR}-arrive-${n}-from-${from}-${i}`; await Bun.write(`${out}/${name}.png`, pic); seen.push({ name, ms, png: pic.toString("base64") }); }
+    }
   // Until a push moves him again.
   const q0 = await at();
   await thumb("pointerdown", tx, ty); await thumb("pointermove", tx, ty - 56);
@@ -128,6 +137,17 @@ if (process.env["GYM"] && !dead) {
       console.log(`SUMMARY Gym Street picture ${k} at ${q?.x.toFixed(0)}, ${q?.z.toFixed(0)}`);
     }
   }
+}
+// (All of them on one sheet, and how dark each is: the mean brightness of 255, and the share of nearly black dots.)
+if (seen.length) {
+  const sheet = await c.newPage();
+  await sheet.setViewportSize({ width: 1310, height: 800 });
+  await sheet.setContent(`<body style="margin:0;background:#f0f;display:grid;grid-template-columns:repeat(5,262px);gap:0;font:11px sans-serif">${seen.map((s) => `<div style="position:relative"><img style="width:262px;display:block" src="data:image/png;base64,${s.png}"><b style="position:absolute;left:0;bottom:0;background:#000;color:#ff0">${s.name} ${s.ms}ms</b></div>`).join("")}</body>`);
+  const dark = (await sheet.evaluate(async () => Promise.all([...document.images].map(async (img) => { await img.decode(); const cv = document.createElement("canvas"); cv.width = 218; cv.height = 100; const g = cv.getContext("2d")!; g.drawImage(img, 0, 0, 218, 100); const d = g.getImageData(0, 0, 218, 100).data; let sum = 0, black = 0; for (let i = 0; i < d.length; i += 4) { const l = 0.3 * d[i]! + 0.6 * d[i + 1]! + 0.1 * d[i + 2]!; sum += l; if (l < 8) black++; } return [Math.round(sum / 21800), Math.round(black / 218)]; })))) as [number, number][];
+  await sheet.screenshot({ path: `${out}/sheet-${HOUR}.png`, fullPage: true, timeout: 60000 }).catch(() => undefined);
+  const bad = seen.map((s, i) => ({ ...s, mean: dark[i]![0], black: dark[i]![1] })).filter((s) => s.ms > 700 && (s.mean < 25 || s.black > 40));
+  const means = dark.map((d) => d[0]).sort((a, b) => a - b), blacks = dark.map((d) => d[1]).sort((a, b) => a - b);
+  console.log(`SUMMARY blink: ${seen.length} pictures, brightness lowest ${means[0]} middle ${means[means.length >> 1]}, most nearly-black ${blacks[blacks.length - 1]}%; dark after 0.7 s: ${bad.length}${bad.length ? " " + bad.slice(0, 6).map((s) => `${s.name}@${s.ms}ms mean ${s.mean}`).join(", ") : ""}`);
 }
 clearInterval(sample);
 console.log(`SUMMARY END after ${done} of ${MOST} crossings: ${dead || "alive"}${errs.length ? " ERR " + errs.slice(0, 3).join(" | ") : ""}`);
