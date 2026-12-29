@@ -22,6 +22,8 @@ import { ALL_PLAYS, callFor, LOOK_NAME, type DefLook, type Play, type Slot } fro
 import { pickOffPlay, quickChecks, suggestLooks, suggestPlays, type Situation } from "@/lib/rebuild/play/ai";
 import { bookHeat, cleanHeat, startOf } from "@/lib/rebuild/play/arcade";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { coachFront, frontWith } from "@/lib/rebuild/play/fronts";
+import { formationsOn, menOf, runsForms } from "@/lib/rebuild/play/men";
 import { fgGood, onsideGood, puntNet } from "@/lib/rebuild/play/kick";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
@@ -153,6 +155,9 @@ export function JumpInGame({
   const def0 = useMemo(() => lineupFrom(depthOf(save, foe), rosterOf(save, foe)), [save, foe]);
   const off = off0;
   const def = def0;
+  // I-form, two tight ends and his own men per formation: this game only, never one between two people.
+  const [forms] = useState(formationsOn);
+  const theyRun = forms && runsForms(save.staff?.[foe]?.off);
   // What the call sheet knows: the down, what you've called so far (kept in the game's own play list, so a reload
   // remembers it), what they're showing, and the clock.
   const plays = game?.plays;
@@ -161,7 +166,7 @@ export function JumpInGame({
   const margin = game && sess ? (game.score[sess.side] ?? 0) - (game.score[sess.side === 0 ? 1 : 0] ?? 0) : 0;
   const halfSecs = game && (game.q === 2 || game.q >= 4) ? game.clock : undefined;
   const shown = w?.look ? lookOf(w.look) : null;
-  const sit: Situation | null = w ? { down: w.down, togo: w.togo, yl: w.yl, history: called, look: shown, off: off0, def: def0, margin, secs: halfSecs } : null;
+  const sit: Situation | null = w ? { down: w.down, togo: w.togo, yl: w.yl, history: called, look: shown, off: off0, def: def0, margin, secs: halfSecs, forms } : null;
   const downKey = sess && w ? `${sess.g.id}:${snapNo}:${w.kind}:${w.down}:${w.togo}:${w.yl}` : "";
   const suggested = useMemo(() => (sit && w?.kind === "off" ? suggestPlays(sit, makeRng(mixSeed(save.seed, `${downKey}:sheet`)), SUGGESTED) : []), [downKey, save.seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const looks = useMemo(() => (w?.kind === "def" ? suggestLooks({ down: w.down, togo: w.togo, yl: w.yl, recent: theirs, off: def0, margin, secs: halfSecs }) : []), [downKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -179,17 +184,23 @@ export function JumpInGame({
     const off = spot ? litLineup(off0) : off0;
     const def = spot ? litLineup(def0) : def0;
     const arc = arcade ? { arcade: startOf(cleanHeat(save.call?.heat), w.kind === "off" ? 0 : 1, 1, w.down, w.yl) } : {};
-    if (w.kind === "off") s = new PlaySim({ ...arc, off, def, play, call: callFor(play), look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), seen: called, ease: easeFor(prefs.level, true) });
+    // Who they are on defense: their coach, or your own call when it's your defense.
+    const frontOn = (p: Play) => {
+      if (!forms) return {};
+      const t = w.kind === "off" ? foe : myTeam, front = frontWith((w.kind === "def" && save.front) || coachFront(save.staff?.[t]?.def, p, w.down, w.togo), w.kind === "off" ? real : dLook, w.kind === "off" ? def : off, depthOf(save, t), rosterOf(save, t));
+      return front ? { front } : {};
+    };
+    if (w.kind === "off") s = new PlaySim({ ...arc, ...frontOn(play), ...(forms ? { men: menOf(off, rosterOf(save, myTeam), save.men, save.fullback) } : {}), off, def, play, call: callFor(play), look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), seen: called, ease: easeFor(prefs.level, true) });
     else {
       // Their offense against your defense. Their play comes from the situation (seeded by the snap, so changing
       // your coverage doesn't change what they run); you start as the free safety until you tap someone else.
-      const their = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)));
-      s = new PlaySim({ ...arc, off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
+      const their = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)), theyRun);
+      s = new PlaySim({ ...arc, ...frontOn(their), ...(theyRun ? { men: menOf(def, rosterOf(save, foe)) } : {}), off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
       takeRole(s, dRole.current);
     }
     return s;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sess, w?.kind, w?.yl, snapNo, play, dLook, after === null, off, def, real]);
+  }, [sess, w?.kind, w?.yl, snapNo, play, dLook, after === null, off, def, real, save.front]);
   // (Kept out here: React may run the memo twice and keep only one.)
   shownSim.current = sim;
   // Something else on the field: nobody's ready yet, and nothing is open at the line.
@@ -435,9 +446,9 @@ export function JumpInGame({
         }
         sheet={
           calling !== "book" || !w ? undefined : onDefense ? (
-            <DefenseSheet key={downKey} down={w.down} togo={w.togo} yl={w.yl} onPick={callLook} onBack={back} backLabel="Suggestions" />
+            <DefenseSheet front={forms ? { now: save.front, set: (f) => update((s) => void (f ? (s.front = f) : delete s.front)) } : undefined} key={downKey} down={w.down} togo={w.togo} yl={w.yl} onPick={callLook} onBack={back} backLabel="Suggestions" />
           ) : (
-            <CallSheet key={downKey} down={w.down} togo={w.togo} yl={w.yl} history={called} look={shown} current={fromLine ? sim?.call.play : undefined} onPick={callPlay} onBack={back} backLabel={fromLine ? undefined : "Suggestions"} />
+            <CallSheet extra={forms} key={downKey} down={w.down} togo={w.togo} yl={w.yl} history={called} look={shown} current={fromLine ? sim?.call.play : undefined} onPick={callPlay} onBack={back} backLabel={fromLine ? undefined : "Suggestions"} />
           )
         }
         calling={!!calling}
@@ -482,7 +493,7 @@ export function JumpInGame({
             </div>
           ) : !sim || settings ? null : calling ? (
             onDefense ? (
-              <LookStrip suggested={looks} onPick={callLook} onBook={() => setSheet("book")} side={sims} />
+              <LookStrip front={sim?.o.front?.id} suggested={looks} onPick={callLook} onBook={() => setSheet("book")} side={sims} />
             ) : (
               <PlayStrip suggested={suggested} history={called} onPick={callPlay} onBook={() => setSheet("book")} side={sims} />
             )

@@ -20,6 +20,7 @@ import { Chips, Face, Ovr, Segmented, Sheet, lastName } from "./kit";
 import { StaffView } from "./staff-tab";
 import { GamePlanView } from "./gameplan-tab";
 import { LineupField } from "./lineup-field";
+import type { FormId, Slot as PlaySlot } from "@/lib/rebuild/play/design";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Delta, Flag, Ghost, Plate, PlayerRow, SecLink, Section, StatStrip, Tabs } from "./ui";
 
@@ -73,6 +74,9 @@ interface Slot {
   label: string;
   /** Behind the starters: picked from the bench, and the starters stay as they are. */
   bench?: boolean;
+  /** One of the five spots a formation can have its own man for, and who stands there now. */
+  only?: { form: FormId; name: string; slot: PlaySlot; out: string[] } | undefined;
+  now?: Player | undefined;
 }
 
 const FORMATION: Record<Unit, Slot[][]> = {
@@ -156,7 +160,7 @@ function LineupView({ save, update, openPlayer, openRoom }: { save: RebuildSave;
         ]}
       />
       {poster && unit !== "st" ? (
-        <LineupField save={save} unit={unit} lineup={lineup} onSpot={(x) => setSwap({ pos: x.pos as Pos, i: x.i, label: x.label, ...(x.extra ? { bench: true } : {}) })} update={update} openPlayer={openPlayer} />
+        <LineupField save={save} unit={unit} lineup={lineup} onSpot={(x, only, now) => setSwap({ pos: x.pos as Pos, i: x.i, label: x.label, ...(x.extra ? { bench: true } : {}), only, now })} update={update} openPlayer={openPlayer} />
       ) : (
         <>
           {/* The field: the line of scrimmage is the team-color line; the offense faces up, the defense faces down. */}
@@ -210,8 +214,17 @@ function LineupView({ save, update, openPlayer, openRoom }: { save: RebuildSave;
           current={starterAt(swap) ?? standingAt(swap)}
           onClose={() => setSwap(null)}
           openPlayer={openPlayer}
-          onPick={(id) => {
+          onPick={(id, one) => {
             update((s) => {
+              const o = swap.only;
+              if (o) {
+                // For this formation only; or for all of them, and then this one has no man of its own any more.
+                const at = { ...(s.men?.[o.form] ?? {}) };
+                if (one) at[o.slot] = id;
+                else delete at[o.slot];
+                s.men = { ...s.men, [o.form]: at };
+                if (one) return;
+              }
               const d = depthOf(s, me);
               s.depth[me] = placeInDepth(d, swap.pos, id, swap.i);
             });
@@ -261,14 +274,17 @@ function SwapSheet({
   slot: Slot;
   current: Player | undefined;
   onClose: () => void;
-  onPick: (id: string) => void;
+  onPick: (id: string, /** For this formation only. */ one: boolean) => void;
   openPlayer: (id: string) => void;
 }) {
   const me = save.team;
   const team = save.teams[me];
+  const mine = slot.only ? save.men?.[slot.only.form]?.[slot.only.slot] : undefined;
+  const [one, setOne] = useState(!!mine);
+  if (one && slot.now) current = slot.now;
   const starts = slot.bench ? lineupFrom(depthOf(save, me), rosterOf(save, me)) : null;
   const out = new Set(starts ? [starts.QB, starts.K, starts.P, ...starts.OT, ...starts.IOL, ...starts.WR.slice(0, 3), starts.TE[0], ...starts.RB, ...starts.EDGE, ...starts.IDL, ...starts.LB, ...starts.CB, ...starts.S].map((p) => p?.id) : []);
-  const roster = rosterOf(save, me).filter((p) => isActive(p) && !out.has(p.id));
+  const roster = rosterOf(save, me).filter((p) => isActive(p) && !out.has(p.id) && !(one && slot.only?.out.includes(p.id)));
   const same = roster.filter((p) => p.p === slot.pos).sort((a, b) => b.ovr - a.ovr);
   const alt = roster.filter((p) => FALLBACK[slot.pos].includes(p.p)).sort((a, b) => outOfPosition(b, slot.pos) - outOfPosition(a, slot.pos)).slice(0, 6);
   const row = (p: Player) => {
@@ -279,7 +295,7 @@ function SwapSheet({
         <div className="min-w-0 flex-1">
           <PlayerRow p={p} team={team} sub={<span className="ps-wrap block truncate">{`${p.arch} · Age ${p.age}${r < p.ovr ? ` · plays here at ${r}` : ""}`}</span>} right={<Plate v={r} />} onClick={() => openPlayer(p.id)} />
         </div>
-        <button type="button" disabled={isCur} onClick={() => onPick(p.id)} className="h-9 w-[4.6rem] shrink-0 bg-foreground text-xs font-semibold text-background disabled:bg-surface-2 disabled:text-muted-foreground">
+        <button type="button" disabled={isCur} onClick={() => onPick(p.id, one)} className="h-9 w-[4.6rem] shrink-0 bg-foreground text-xs font-semibold text-background disabled:bg-surface-2 disabled:text-muted-foreground">
           {slot.bench ? (isCur ? "There now" : "Pick") : isCur ? "Starting" : "Start"}
         </button>
       </div>
@@ -287,6 +303,17 @@ function SwapSheet({
   };
   return (
     <Sheet title={`${slot.label} · ${POS_LABEL[slot.pos]}`} onClose={onClose}>
+      {slot.only && (
+        <Segmented
+          className="mb-3"
+          value={one ? "one" : "all"}
+          onChange={(v) => setOne(v === "one")}
+          options={[
+            { v: "all", label: "In every formation" },
+            { v: "one", label: `Only in ${slot.only.name}` },
+          ]}
+        />
+      )}
       <div className="rb-list">{same.map(row)}</div>
       {same.length === 0 && <p className="py-2 text-sm text-muted-foreground">Nobody healthy at this position.</p>}
       {alt.length > 0 && (

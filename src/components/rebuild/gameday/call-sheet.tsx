@@ -11,7 +11,9 @@ import { BookOpen, ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { keyOn, KEY_TEXT, type LookPick, type Pick } from "@/lib/rebuild/play/ai";
-import { ALL_LOOKS, ALL_PLAYS, CATS, fitsCat, FORMS, formOf, LOOK_NAME, type Cat, type DefLook, type FormId, type Play } from "@/lib/rebuild/play/design";
+import { DEF_FORMS, type DefForm } from "@/lib/rebuild/formations";
+import { FRONTS } from "@/lib/rebuild/play/fronts";
+import { ALL_LOOKS, ALL_PLAYS, CATS, EXTRA_FORMS, fitsCat, FORM_PLAYS, FORMS, formOf, LOOK_NAME, type Cat, type DefLook, type FormId, type Play } from "@/lib/rebuild/play/design";
 import { downWord, spotWord } from "./calls";
 import { FormArt, LookArt, PlayArt } from "./play-art";
 import { localDelta } from "./sideways";
@@ -86,6 +88,7 @@ export function CallSheet({
   onBack,
   backLabel = "Back to the line",
   info,
+  extra = false,
 }: {
   down: number;
   togo: number;
@@ -100,16 +103,19 @@ export function CallSheet({
   onBack: () => void;
   backLabel?: string | undefined;
   info?: ReactNode;
+  /** I-form and two tight ends as well (play/men.ts). */
+  extra?: boolean | undefined;
 }) {
+  const all = extra ? [...ALL_PLAYS, ...FORM_PLAYS] : ALL_PLAYS;
   const [tab, setTab] = useState<(typeof RAIL)[number]["k"]>(current?.cat ?? "inside");
   const [form, setForm] = useState<FormId | null>(null);
   const [page, setPage] = useState(0);
   const go = (k: typeof tab) => (setTab(k), setForm(null), setPage(0));
   const list = useMemo(() => {
-    const plays = tab === "forms" ? ALL_PLAYS.filter((p) => formOf(p).id === form) : ALL_PLAYS.filter((p) => p.cat === tab);
+    const plays = tab === "forms" ? all.filter((p) => formOf(p).id === form) : all.filter((p) => p.cat === tab);
     // Plays that make no sense from here (a goal line set at midfield, a go route from the 5) go to the back.
     return [...plays].sort((a, b) => Number(fitsCat(b, togo, yl)) - Number(fitsCat(a, togo, yl)));
-  }, [tab, form, togo, yl]);
+  }, [tab, form, togo, yl, extra]); // eslint-disable-line react-hooks/exhaustive-deps
   const per = 8;
   const pages = Math.max(1, Math.ceil(list.length / per));
   const at = Math.min(page, pages - 1);
@@ -142,12 +148,12 @@ export function CallSheet({
           ))}
         </div>
         {forms ? (
-          <div className="jp-grid" data-cols="3">
-            {FORMS.map((f) => (
+          <div className="jp-grid" data-cols={extra ? "4" : "3"}>
+            {(extra ? [...FORMS, ...EXTRA_FORMS] : FORMS).map((f) => (
               <button key={f.id} type="button" className="jp-card" data-why onClick={() => setForm(f.id)}>
                 <span className="jp-card-art">
                   <FormArt form={f} className="h-full w-full" />
-                  <span className="jp-tag">{ALL_PLAYS.filter((p) => formOf(p).id === f.id).length} plays</span>
+                  <span className="jp-tag">{all.filter((p) => formOf(p).id === f.id).length} plays</span>
                 </span>
                 <span className="jp-card-name">{f.name}</span>
                 <span className="jp-card-why">{f.hint}</span>
@@ -193,10 +199,19 @@ const LOOK_NOTE: Record<DefLook, string> = {
 export const LOOK_SHORT: Record<DefLook, string> = { man: "Man", zone: "Zone", deep: "Deep zone", blitz: "Blitz", cover2: "Cover 2", twoman: "Two-man", zblitz: "Zone blitz", allout: "All-out blitz", box: "Stack the box" };
 
 /** Every coverage, with what it does. */
-export function DefenseSheet({ down, togo, yl, current, onPick, onBack, backLabel, info }: { down: number; togo: number; yl: number; current?: DefLook | undefined; onPick: (l: DefLook) => void; onBack: () => void; backLabel: string; info?: ReactNode }) {
+export function DefenseSheet({ down, togo, yl, current, onPick, onBack, backLabel, info, front }: { down: number; togo: number; yl: number; current?: DefLook | undefined; onPick: (l: DefLook) => void; onBack: () => void; backLabel: string; info?: ReactNode; /** His own front beside the coverage; it stays until he changes it. */ front?: { now: DefForm | undefined; set: (f: DefForm | undefined) => void } | undefined }) {
   return (
     <div className="jp-sheet">
       <SheetHead down={down} togo={togo} yl={yl} info={info}>
+        {front && (
+          <span className="flex gap-1.5" role="group" aria-label="Front">
+            {[undefined, ...DEF_FORMS.map((f) => f.id).filter((f) => FRONTS.includes(f))].map((f) => (
+              <HeadButton key={f ?? "coach"} strong={front.now === f} onClick={() => front.set(f)}>
+                {f ? DEF_FORMS.find((x) => x.id === f)!.name : "Coach picks"}
+              </HeadButton>
+            ))}
+          </span>
+        )}
         <HeadButton onClick={onBack} strong>
           {backLabel}
         </HeadButton>
@@ -206,7 +221,7 @@ export function DefenseSheet({ down, togo, yl, current, onPick, onBack, backLabe
           {ALL_LOOKS.map((l) => (
             <button key={l} type="button" className="jp-card" data-why data-on={current === l || undefined} onClick={() => onPick(l)}>
               <span className="jp-card-art">
-                <LookArt look={l} className="h-full w-full" />
+                <LookArt look={l} front={front?.now} className="h-full w-full" />
               </span>
               <span className="jp-card-name">{LOOK_SHORT[l]}</span>
               <span className="jp-card-why">{LOOK_NOTE[l]}</span>
@@ -236,7 +251,7 @@ function Strip({ cards, more, onMore, side }: { cards: ReactNode; more: string; 
 export function PlayStrip({ suggested, history, onPick, onBook, side }: { suggested: Pick[]; history: readonly string[]; onPick: (p: Play) => void; onBook: () => void; side?: ReactNode }) {
   return <Strip more="All plays" onMore={onBook} side={side} cards={suggested.map(({ play, why }) => <PlayCard key={play.id} play={play} why={why} k={keyOn(history, play)} on={false} onPick={() => onPick(play)} tag={CAT_WORD[play.cat]} />)} />;
 }
-export function LookStrip({ suggested, onPick, onBook, side }: { suggested: LookPick[]; onPick: (l: DefLook) => void; onBook: () => void; side?: ReactNode }) {
+export function LookStrip({ suggested, onPick, onBook, side, front }: { suggested: LookPick[]; onPick: (l: DefLook) => void; onBook: () => void; side?: ReactNode; /** The front on the field, when it isn't nickel. */ front?: DefForm | undefined }) {
   return (
     <Strip
       more="All coverages"
@@ -245,7 +260,7 @@ export function LookStrip({ suggested, onPick, onBook, side }: { suggested: Look
       cards={suggested.map((s) => (
         <button key={s.look} type="button" className="jp-card" data-why onClick={() => onPick(s.look)}>
           <span className="jp-card-art">
-            <LookArt look={s.look} className="h-full w-full" />
+            <LookArt look={s.look} front={front} className="h-full w-full" />
           </span>
           <span className="jp-card-name">{LOOK_SHORT[s.look]}</span>
           <span className="jp-card-why">{s.why}</span>

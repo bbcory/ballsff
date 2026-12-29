@@ -6,7 +6,7 @@
  * for the others `extra` marks the men a game doesn't bring in. The spots agree with play/design.ts where it has the formation (formations.test.ts).
  */
 import { FALLBACK, isActive, outOfPosition, type Lineup } from "./depth";
-import type { FormId } from "./play/design";
+import type { FormId, Slot } from "./play/design";
 import type { DefScheme, OffScheme } from "./schemes";
 import type { DepthChart, Player, Pos } from "./types";
 
@@ -41,7 +41,7 @@ const C = 44.8, G = 15.2;
 const LINE = [s("OT", 0, "LT", C - 2 * G, 0), s("IOL", 0, "LG", C - G, 0), s("IOL", 1, "C", C, 0), s("IOL", 2, "RG", C + G, 0), s("OT", 1, "RT", C + 2 * G, 0)];
 const TE = s("TE", 0, "TE", C + 3 * G, 0), L = 8.2, R = 90.6;
 const wr1 = (x = L) => s("WR", 0, "WR1", x, 1), wr2 = (x = R) => s("WR", 1, "WR2", x, 1), slot = (x: number) => s("WR", 2, "Slot", x, 1), qb = (y: number) => s("QB", 0, "QB", C, y), rb = (x: number, y: number) => s("RB", 0, "RB", x, y);
-const PLAYS = "The men in your games. When you sim, it goes by who starts, not by the formation.";
+export const PLAYS = "The men in your games. When you sim, it goes by who starts, not by the formation.";
 
 export const OFF_FORMS: FieldForm<OffForm>[] = [
   { id: "gun", name: "Shotgun", inGames: true, note: PLAYS, spots: [...LINE, TE, wr1(), slot(R - G), wr2(), qb(2), rb(C + G + 3, 2)] },
@@ -63,7 +63,9 @@ export const DEF_FORMS: FieldForm<DefForm>[] = [
   { id: "dime", name: "Dime", inGames: false, note: NOT_YET, spots: [...FOUR, ...CORNERS, s("CB", 3, "Dime", 28, 1, true), s("LB", 0, "LB", 50, 1), s("CB", 2, "Nickel", 72, 1), ...DEEP] },
 ];
 /** What the game calls the same formation. */
-export const GAME_FORM: Partial<Record<OffForm, FormId>> = { gun: "spread", ace: "ace", trips: "trips", empty: "empty", goal: "heavy" };
+export const GAME_FORM: Partial<Record<OffForm, FormId>> = { gun: "spread", ace: "ace", trips: "trips", empty: "empty", goal: "heavy", iform: "iform", twote: "twote" };
+/** The spot in the game's own words (the five a formation can have men of its own for). */
+export const slotOf = (x: FieldSpot): Slot | null => (x.pos === "FB" || x.label === "TE2" || x.label === "Slot" ? "SLOT" : x.label === "WR1" || x.label === "WR2" || x.label === "TE" || x.label === "RB" ? x.label : null);
 
 /** The front his scheme runs, and the set his offense lives in: what the page opens on. */
 export const frontOf = (d: DefScheme | undefined): DefForm => (d === "34two" || d === "34one" ? "34" : !d || d === "nickel" || d === "multi" ? "nickel" : "43");

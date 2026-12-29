@@ -61,7 +61,7 @@ export interface Motion {
 }
 
 /** Where everybody lines up. Under center the quarterback takes the snap from the line, so he drops (or turns and hands off). */
-export type FormId = "spread" | "trips" | "ace" | "empty" | "bunch" | "heavy";
+export type FormId = "spread" | "trips" | "ace" | "empty" | "bunch" | "heavy" | "iform" | "twote";
 export type Spots = Record<Slot | "QB", [number, number]>;
 export interface Formation {
   id: FormId;
@@ -126,7 +126,17 @@ export const FORMS: Formation[] = [
   { id: "ace", name: "Singleback", hint: "Under center. The home of the run and the play fake.", under: true, at: { WR1: [5, -0.5], WR2: [35, -0.5], SLOT: [10.5, -1.2], TE: [25.2, -0.6], RB: [MID, -6.6], QB: [MID, -1.3] } },
   { id: "heavy", name: "Goal line", hint: "Everyone in tight. For a yard or two.", under: true, at: { WR1: [12.6, -1.2], WR2: [27.8, -1.2], SLOT: [14.8, -0.6], TE: [25.2, -0.6], RB: [MID, -6.2], QB: [MID, -1.3] } },
 ];
-const FORM_BY = Object.fromEntries(FORMS.map((f) => [f.id, f])) as Record<FormId, Formation>;
+/**
+ * Two more, with men of their own in the slot's place: a fullback, a second tight end. Only where the game brings those men (PlaySim `men`: a franchise or Play Now against the computer, the new look).
+ * Kept apart from FORMS and ALL_PLAYS, so every other game draws, calls and rolls exactly as it did.
+ */
+export const EXTRA_FORMS: Formation[] = [
+  { id: "iform", name: "I-form", hint: "A fullback leads the back through the hole.", under: true, at: { WR1: [5, -0.5], WR2: [35, -0.5], SLOT: [21.9, -4.3], TE: [25.2, -0.6], RB: [19.2, -6.7], QB: [MID, -1.3] } },
+  { id: "twote", name: "Two tight ends", hint: "A tight end on each side. Strong to both, and both go out for passes.", under: true, at: { WR1: [5, -0.5], WR2: [35, -0.5], SLOT: [14.8, -0.6], TE: [25.2, -0.6], RB: [MID, -6.6], QB: [MID, -1.3] } },
+];
+const FORM_BY = Object.fromEntries([...FORMS, ...EXTRA_FORMS].map((f) => [f.id, f])) as Record<FormId, Formation>;
+/** Who is out there in the slot's place. A change at the line can only be to a play for the same men. */
+export const groupOf = (p: Play): "wr" | "fb" | "te" => (p.form === "iform" ? "fb" : p.form === "twote" ? "te" : "wr");
 export const formOf = (p: Play): Formation => FORM_BY[p.form ?? "spread"];
 const mx = (x: number) => Math.round((FIELD_W - x) * 100) / 100;
 /** Where a play lines everybody up, turned around when the play is flipped. */
@@ -496,10 +506,10 @@ export function routesOf(c: Call): Partial<Record<Slot, Route>> {
 }
 /** A call as one short string: play, flipped, motion, protection, hot routes (slot number + route letter). */
 export const callCode = (c: Call): string => [c.play.id, c.play.flip ? "f" : "", c.motion === "none" ? "" : c.motion, c.protect === "base" ? "" : c.protect, SLOTS.map((s, i) => (c.hot[s] ? `${i}${String.fromCharCode(97 + HOT_ROUTES.findIndex((h) => h.id === c.hot[s]))}` : "")).join("")].join(".").replace(/\.+$/, "");
-/** Read one back. Anything that isn't a real play is refused (null); anything else that isn't real is dropped. */
-export function readCall(code: string): Call | null {
+/** Read one back. Anything that isn't a real play is refused (null); anything else that isn't real is dropped. `extra`: the plays of EXTRA_FORMS count too (never online). */
+export function readCall(code: string, extra = false): Call | null {
   const [id = "", f, motion, protect, hots = ""] = code.split(".");
-  const base = ALL_PLAYS.find((p) => p.id === id);
+  const base = extra ? playById(id) : ALL_PLAYS.find((p) => p.id === id);
   if (!base) return null;
   const hot: Hot = {};
   for (let i = 0; i + 1 < hots.length; i += 2) {
@@ -525,6 +535,32 @@ export function motionsFor(p: Play): typeof MOTIONS {
 export const motionTo = (m: Motion, p: Play): [number, number] => (p.flip ? [mx(m.to[0]), m.to[1]] : m.to);
 
 export const ALL_PLAYS: Play[] = [...PASS_PLAYS, ...RUN_PLAYS, ...SCREEN_PLAYS];
+
+/** The plays of EXTRA_FORMS. */
+export const FORM_PLAYS: Play[] = [
+  { id: "iso", kind: "run", cat: "inside", form: "iform", name: "Iso", note: "The fullback goes first and takes the linebacker. Follow him.", routes: {}, run: { carrier: "RB", mesh: [20.4, -4], aim: [21.4, 1.5] } },
+  { id: "leadpower", kind: "run", cat: "inside", form: "iform", name: "Lead Power", note: "Behind the fullback, off the right tackle.", routes: {}, run: { carrier: "RB", mesh: [21.8, -4], aim: [22.4, 1.5], fake: 0.25 } },
+  { id: "weaklead", kind: "run", cat: "inside", form: "iform", name: "Weak Lead", note: "Away from the tight end, where they have fewer men.", routes: {}, run: { carrier: "RB", mesh: [19, -4.1], aim: [18.2, 1.5], fake: 0.36 } },
+  { id: "fbdive", kind: "run", cat: "inside", form: "iform", name: "Fullback Dive", note: "The fullback gets it himself, right now. Short yardage.", routes: {}, run: { carrier: "SLOT", mesh: [21, -2.9], aim: [21.6, 1.4], fake: 0.15 } },
+  { id: "leadtoss", kind: "run", cat: "outside", form: "iform", name: "Lead Toss", note: "Pitched wide, with the fullback out in front.", routes: {}, run: { carrier: "RB", mesh: [23.8, -5.2], aim: [30.5, 0.6], toss: true, fake: 0.5 } },
+  { id: "fbflat", kind: "pass", cat: "short", form: "iform", name: "Fullback Flat", note: "Nobody looks at the fullback. He slips out to the right.", read: "SLOT",
+    routes: { SLOT: r("Flat", "go", [-4, 4], [-9, 6.5]), TE: r("Corner", "go", [0, 9], [-6, 18]), WR2: r("Go", "go", [0, 40]), WR1: r("Slant", "go", [0, 3], [9, 10]) } },
+  { id: "ipaflood", kind: "pass", cat: "medium", form: "iform", pa: true, name: "PA Flood", note: "Fake the lead run, then three of them at three depths on the right.", read: "TE",
+    routes: { TE: r("Out", "go", [0, 11], [-9, 11.5]), SLOT: r("Flat", "go", [-4, 4], [-9, 6.5]), WR2: r("Go", "go", [0, 40]), WR1: r("Dig", "go", [0, 12], [14, 12.5]) } },
+  { id: "ipapost", kind: "pass", cat: "deep", form: "iform", pa: true, name: "PA Post", note: "It looks like Iso until the receiver is past everybody. Two men stay in to block.", read: "WR1",
+    routes: { WR1: r("Post", "go", [0, 13], [9, 30]), WR2: r("Comeback", "sit", [0, 15], [-1.5, 13]), TE: r("Drag", "go", [2, 2], [16, 5]) } },
+  { id: "doubleteam", kind: "run", cat: "inside", form: "twote", name: "Double Team", note: "Straight at them, a tight end sealing each edge.", routes: {}, run: { carrier: "RB", mesh: [20, -4], aim: [19.2, 1.5] } },
+  { id: "tepower", kind: "run", cat: "inside", form: "twote", name: "Tight End Power", note: "Left, behind the second tight end.", routes: {}, run: { carrier: "RB", mesh: [18.6, -4.2], aim: [15.8, 1.5] } },
+  { id: "edgezone", kind: "run", cat: "outside", form: "twote", name: "Edge Zone", note: "Stretch it to the right end. Either side has a tight end to run behind.", routes: {}, run: { carrier: "RB", mesh: [21.4, -4.3], aim: [27.2, 0.9], fake: 0.12 } },
+  { id: "doublestick", kind: "pass", cat: "short", form: "twote", name: "Double Stick", note: "Both tight ends turn at six yards. One of them is alone.", read: "TE",
+    routes: { TE: r("Stick", "sit", [0, 6]), SLOT: r("Stick", "sit", [0, 6]), WR1: r("Slant", "go", [0, 3], [9, 10]), WR2: r("Slant", "go", [0, 3], [9, 10]), RB: r("Swing", "go", [4, 1.5], [9, 4]) } },
+  { id: "tecross", kind: "pass", cat: "medium", form: "twote", pa: true, name: "Tight End Cross", note: "Play fake, then the two tight ends cross behind the linebackers.", read: "TE",
+    routes: { TE: r("Cross", "go", [2, 7], [20, 11]), SLOT: r("Cross", "go", [2, 4], [20, 6.5]), WR1: r("Go", "go", [0, 40]), WR2: r("Comeback", "sit", [0, 14], [-1.5, 12]) } },
+  { id: "twoseams", kind: "pass", cat: "deep", form: "twote", name: "Two Seams", note: "The tight ends run up both sides of the middle. One safety can't have both.", read: "TE",
+    routes: { TE: r("Seam", "go", [-1, 10], [-1, 40]), SLOT: r("Seam", "go", [-1, 10], [-1, 40]), WR1: r("Comeback", "sit", [0, 14], [-1.5, 12]), WR2: r("Comeback", "sit", [0, 14], [-1.5, 12]), RB: r("Check", "sit", [-3, 7]) } },
+];
+/** A play by its id, these included. */
+export const playById = (id: string): Play | undefined => ALL_PLAYS.find((p) => p.id === id) ?? FORM_PLAYS.find((p) => p.id === id);
 
 /**
  * Defensive calls. The first four are the ones the computer uses (DEF_LOOKS: every balance number is measured

@@ -4074,7 +4074,7 @@ export class Stage {
       if (e.id === "H") r.held = { id: kickWait("kkHold", m, n), flip: false };
       else if (e.role === "K") r.held = { id: kickWait(sim.byId.has("H") ? "kkReady" : "kkPReady", m, n), flip: false };
       else {
-        const at = { wide: line, deep: Math.abs(e.y), under: e.y > -2.5, left: (e.x < HALF) === Math.cos(e.dir) >= 0, goal: 100 - sim.o.los };
+        const at = { wide: line, deep: Math.abs(e.y), under: e.y > -2.5, left: (e.x < HALF) === Math.cos(e.dir) >= 0, goal: 100 - sim.o.los, pos: e.p.p };
         r.held = stance3(e.role, e.side, m, n, at) ?? stance(e.role, e.side, m, n, at);
       }
       // Now and then somebody has something to say.

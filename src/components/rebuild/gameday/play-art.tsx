@@ -3,6 +3,7 @@
  * (design.ts), so what's on the card is what the players run. Depth past ten yards is squeezed so a go route and a
  * hitch both fit; everything short of that is to scale.
  */
+import type { DefForm } from "@/lib/rebuild/formations";
 import { ALIGN, FIELD_W, formOf, LOOKS, MID, OL_X, SLOTS, spotsOf, ZONES, type DefLook, type Formation, type Play, type Route, type Slot } from "@/lib/rebuild/play/design";
 
 const TOP = 15.5;
@@ -114,10 +115,28 @@ export function FormArt({ form, className = "" }: { form: Formation; className?:
 }
 
 /** A coverage: who drops where, who has a man, who's coming. */
-export function LookArt({ look, className = "" }: { look: DefLook; className?: string }) {
+/** `front`: the men stand where that front puts them (play/sim.ts frontSpots); the man it brings in has a ring. */
+export function LookArt({ look, front, className = "" }: { look: DefLook; front?: DefForm | undefined; className?: string }) {
   const L = LOOKS[look];
   const z = ZONES[look] ?? {};
   const spots: Record<string, Pt> = { CB1: [4.5, L.press ? 2.4 : 6], CB2: [35.5, L.press ? 2.4 : 6], CB3: [30, L.press ? 2.8 : 5], LB1: [16.5, 4], LB2: [24, 4], S1: [L.S1[0], Math.min(13, L.S1[1])], S2: [L.S2[0], L.S2[1]] };
+  // Who the front brings in: 4-3 and 3-4 in the third corner's job (3-4: stood up on the end, or the man who comes), dime for the second linebacker.
+  let extra = "";
+  if (front === "dime") {
+    extra = "LB2";
+    spots["LB1"] = [17.5, 4];
+  } else if (front === "43" || front === "34") {
+    extra = "CB3";
+    spots["CB3"] = [28, 3.8];
+    spots["LB1"] = [18.5, 4];
+    if (front === "34") {
+      spots["CB3"] = [27, 1.4];
+      for (const [role, x] of [["LB1", 13.4], ["LB2", 26.6]] as const) if (L.rush.includes(role)) spots[role] = [x, 1.3];
+      const comes = L.rush.find((r) => r === "LB1" || r === "LB2");
+      if (comes) extra = comes;
+      if (L.rush.length) spots["CB3"] = [25.5, 4.5];
+    }
+  }
   const manOf: Record<string, Pt> = L.man ? { CB1: ALIGN.WR1, CB2: ALIGN.WR2, CB3: ALIGN.SLOT, LB2: ALIGN.TE, [look === "allout" ? "S1" : L.rush.includes("LB1") ? "S2" : "LB1"]: ALIGN.RB } : {};
   return (
     <svg viewBox={VB} preserveAspectRatio="xMidYMid meet" className={className} aria-hidden>
@@ -143,6 +162,7 @@ export function LookArt({ look, className = "" }: { look: DefLook; className?: s
       {Object.entries(spots).map(([role, [x, y]]) => (
         <circle key={role} cx={x} cy={Y(y)} r="1.05" className={L.rush.includes(role) ? "jp-hot jp-fill" : "jp-first jp-fill"} />
       ))}
+      {extra && <circle cx={(spots[extra] as Pt)[0]} cy={Y((spots[extra] as Pt)[1])} r="1.9" className="jp-line jp-stroke" strokeWidth="0.45" />}
     </svg>
   );
 }

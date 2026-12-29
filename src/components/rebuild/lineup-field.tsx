@@ -3,24 +3,33 @@
  * for all of them, as in the games; only the fullback, whom no depth chart has, is kept by himself (`save.fullback`).
  */
 import { useEffect, useRef, useState } from "react";
-import { isActive, type Lineup } from "@/lib/rebuild/depth";
-import { blocks, DEF_FORMS, frontOf, fullbacks, OFF_FORMS, setOf, standing, type DefForm, type FieldSpot, type OffForm } from "@/lib/rebuild/formations";
+import { isActive, outOfPosition, type Lineup } from "@/lib/rebuild/depth";
+import { blocks, DEF_FORMS, frontOf, fullbacks, GAME_FORM, OFF_FORMS, PLAYS, setOf, slotOf, standing, type DefForm, type FieldSpot, type OffForm } from "@/lib/rebuild/formations";
+import type { FormId, Slot } from "@/lib/rebuild/play/design";
+import { frontIn } from "@/lib/rebuild/play/fronts";
+import { formationsOn, menOf } from "@/lib/rebuild/play/men";
 import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
-import type { Player } from "@/lib/rebuild/types";
+import type { Player, Pos } from "@/lib/rebuild/types";
 import { Chips, Face, lastName, Sheet } from "./kit";
 import { Plate, PlayerRow } from "./ui";
 
 /** A man's room on the field: rows of so many pixels. */
 const ROW = 98, TOP = 26;
 
-export function LineupField({ save, unit, lineup, onSpot, update, openPlayer }: { save: RebuildSave; unit: "off" | "def"; lineup: Lineup; onSpot: (s: FieldSpot) => void; update: (fn: (s: RebuildSave) => void) => void; openPlayer: (id: string) => void }) {
+export function LineupField({ save, unit, lineup, onSpot, update, openPlayer }: { save: RebuildSave; unit: "off" | "def"; lineup: Lineup; onSpot: (s: FieldSpot, only?: { form: FormId; name: string; slot: Slot; /** The other four, who can't be there twice. */ out: string[] }, now?: Player) => void; update: (fn: (s: RebuildSave) => void) => void; openPlayer: (id: string) => void }) {
   const staff = save.staff?.[save.team];
   const [off, setOff] = useState<OffForm>(() => setOf(staff?.off));
   const [def, setDef] = useState<DefForm>(() => frontOf(staff?.def));
   const [fb, setFb] = useState(false);
   const team = save.teams[save.team], roster = rosterOf(save, save.team);
   const form = unit === "off" ? OFF_FORMS.find((f) => f.id === off)! : DEF_FORMS.find((f) => f.id === def)!;
-  const men = standing(form, lineup, depthOf(save, save.team), roster, save.fullback);
+  // The games bring these men too (play/men.ts): I-form, two tight ends and whoever he put somewhere for one formation only.
+  const played = unit === "off" && formationsOn(), inGames = form.inGames || played || (unit === "def" && frontIn(def));
+  const own = played ? menOf(lineup, roster, save.men, save.fullback)[GAME_FORM[off]!] : undefined;
+  const men = standing(form, lineup, depthOf(save, save.team), roster, save.fullback).map((m) => {
+    const slot = slotOf(m.spot), p = slot && m.spot.pos !== "FB" ? own?.[slot] : undefined;
+    return p && p.id !== m.p?.id ? { ...m, p, at: outOfPosition(p, m.spot.pos as Pos) } : m;
+  });
   const rb2 = lineup.RB[1];
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -38,8 +47,8 @@ export function LineupField({ save, unit, lineup, onSpot, update, openPlayer }: 
             key={`${spot.pos}${spot.i}${spot.label}`}
             type="button"
             aria-label={`${spot.label}: ${p ? `${p.n}, ${at}` : "nobody"}`}
-            data-extra={spot.extra ? "1" : undefined}
-            onClick={() => (spot.pos === "FB" ? setFb(true) : onSpot(spot))}
+            data-extra={spot.extra && !inGames ? "1" : undefined}
+            onClick={() => (spot.pos === "FB" ? setFb(true) : onSpot(spot, played && slotOf(spot) ? { form: GAME_FORM[off]!, name: form.name, slot: slotOf(spot)!, out: men.filter((m) => slotOf(m.spot) && m.spot !== spot && m.p).map((m) => m.p!.id) } : undefined, p))}
             style={{ left: `${spot.x}%`, top: TOP + spot.y * ROW }}
           >
             <span>{spot.label}</span>
@@ -52,8 +61,8 @@ export function LineupField({ save, unit, lineup, onSpot, update, openPlayer }: 
         ))}
       </div>
       <p className="ps-note mt-2 text-xs text-muted-foreground">
-        {form.note}
-        {!form.inGames && (
+        {unit === "def" && formationsOn() ? (inGames ? PLAYS : "Your games don't use this front yet.") : inGames && !form.inGames ? PLAYS : form.note}
+        {!inGames && (
           <span className="ps-ring-means">
             <i aria-hidden /> Not in games
           </span>
