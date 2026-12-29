@@ -2961,6 +2961,22 @@ export class Stage {
     for (let i = seen.length; i < this.ghosts.length; i++) (this.ghosts[i] as THREE.Group).visible = false;
   }
 
+  /** The defense's takeovers (takes/def.ts): the moment it worked, where it happened. True: that was it, and the ordinary glitter stays away. */
+  private shows(sim: PlaySim, ev: string): boolean {
+    const t = sim.o.take, [word, id] = ev.split(":"), me = t && id === t.by ? sim.byId.get(id) : undefined;
+    if (!t || !me) return false;
+    const at = (x: number, y: number, high: number, n: number, col: number) => this.sparks.burst(x - HALF, high, -y, n, 7, col, 0.6, 16);
+    if (word === "won" && t.what === "wrecker") at(me.x, me.y, 0.2, 26, 0x8fd47f);
+    else if (word !== "star") return false;
+    // (The tackle that held: out of the ground. The ball he hung on to: up at his hands, gold. The cut that didn't shake him: at his feet. The passer he got to.)
+    else if (t.what === "enforcer") at(me.x, me.y, 0.3, 34, 0xd8c39a), (this.hype = 1);
+    else if (t.what === "hawk") at(me.x, me.y, 2.1, 34, 0xffd21f), (this.hype = 1);
+    else if (t.what === "lockdown") at(me.x, me.y, 0.15, 26, 0x7fd4ff);
+    else if (t.what === "wrecker") at(me.x, me.y, 1.2, 34, 0xff6a55), (this.hype = 1);
+    else return false;
+    this.hot.set(me.id, 2.2);
+    return true;
+  }
   /** A see-through runner, going where a man isn't yet. Seen through everybody. */
   private ghost() {
     const mat = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false });
@@ -3272,6 +3288,7 @@ export class Stage {
         this.stadium.celebrate("SACK", "#e33d3d");
         this.sparks.burst(sim.qb.x - HALF, 1.2, -sim.qb.y, 26, 8, 0xffffff, 0.45, 10);
       } else if (ev === "truck" || ev === "broken") this.sparks.burst(sim.ball.x - HALF, 1.4, -sim.ball.y, 22, 8, 0xffe27a, 0.4, 10);
+      else if (this.shows(sim, ev)) continue;
       else if (ev.startsWith("star:")) {
         const st = sim.byId.get(ev.slice(5));
         if (st) {
@@ -6484,6 +6501,13 @@ export class Stage {
       this.ring(man.x, man.y, 1.35 + pulse, col, 1);
       this.ring(man.x, man.y, 1.25, col, 0.25, true);
       if (!held && near > 1.5) rb.path([[e.x, e.y], [man.x, man.y]], 0.2, col, 0.85, 0.7);
+    }
+    // (Lockdown: he and his man, held together by a line as long as he is close enough for it to work.)
+    const his = sim.o.take?.what === "lockdown" && sim.o.take.by === id && (sim.phase === "pre" || sim.phase === "live") && e.man ? sim.byId.get(e.man) : undefined;
+    if (his) {
+      const near = Math.hypot(his.x - e.x, his.y - e.y) < 5.5;
+      this.ring(his.x, his.y, 1.3 + pulse, 0x7fd4ff, near ? 0.95 : 0.4);
+      if (near) rb.path([[e.x, e.y], [his.x, his.y]], 0.16, 0x7fd4ff, 0.8, 0.6);
     }
     if (sim.solo === id && sim.userDef === id && sim.phase === "live" && !sim.rushes(e) && sim.eyes) {
       const r = sim.byId.get(sim.eyes);
