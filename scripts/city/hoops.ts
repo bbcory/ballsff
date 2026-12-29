@@ -598,7 +598,11 @@ if (LIVE) {
       if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => map.walk(x, z, dx, dz, all, keep));
       const out = now.street.exits.find((e) => me.x > e.from.x0 && me.x < e.from.x1 && me.z > e.from.z0 && me.z < e.from.z1);
       if (out) corner(out);
-      if (town.on && now.id === "street" && leaves("hoops", me.z)) leave();
+      // (Over only once Coral Street stands, as from Coral: till then he is held at the end with the sign's "one moment", and nothing goes black.)
+      if (town.on && now.id === "street" && leaves("hoops", me.z)) {
+        if (town.there.coral?.() === false) me.z = MEET.hoops.out;
+        else leave();
+      }
       const y = now.street.y(me.x, me.z);
       foot.v = went;
       if (skate?.on) skate.draw(u, now.scene, me, y, dt);
@@ -648,7 +652,7 @@ if (LIVE) {
         besides.set(me.x, y + 4, me.z).project(cam);
         gauge.style.transform = `translate(${Math.min(window.innerWidth - 24, ((besides.x + 1) / 2) * window.innerWidth + 52)}px,${((1 - besides.y) / 2) * window.innerHeight - 90}px)`;
       }
-      const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? cageTale.sign() ? cageTale.sign() : saysWay("hoops", me.x, me.z, me.heading, () => true) : "";
+      const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? cageTale.sign() ? cageTale.sign() : saysWay("hoops", me.x, me.z, me.heading, (to) => town.there[to]?.() !== false) : "";
       if (on !== way) {
         [way, sign.textContent, sign.style.display] = [on, on, on ? "block" : "none"];
         // (Said for three seconds: a door's words, written since, stay.)
