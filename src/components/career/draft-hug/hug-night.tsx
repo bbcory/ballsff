@@ -9,11 +9,13 @@ import { gearOfOutfit, loadPrints, loadStreet, piecesOf } from "@/components/par
 import type { CareerSave } from "@/lib/career/contract";
 import { clean } from "../bits";
 import { modelOf, someone, type Colors } from "../tale/people";
-import { ENDS, pose, ready, view as look, type Person } from "./hug";
+import { ENDS, HOLDS, pose, ready, view as look, type Person } from "./hug";
 import "./hug-night.css";
 
 /** What he wears to the table: not a uniform. */
 const SUIT = gearOfOutfit({ top: "ltee", topA: "#f6efdf", topB: "#ff6b4a", topP: "plain", low: "longs", lowA: "#23262f", lowB: "#23262f", shoes: "runner", shoe: "#23262f", shoeB: "#f6efdf", sole: "#f4f4f0", hat: "none", hatA: "#23262f", hatB: "#ffffff" });
+const FILL = 2.8;
+const FILL_ROOM = 1.7;
 /** So long the draft waits for the two of them once his name is up (ms). */
 const PATIENCE = 4000;
 
@@ -50,6 +52,10 @@ export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: Car
       ready(him);
       ready(them);
       const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
+      // Alone and close his face came out a shade darker than in the hug: the stage's front lamp (the one out toward us)
+      // and the light of the room round him are turned up for that shot.
+      const front = lent.scene.children.find((o): o is THREE.DirectionalLight => (o as THREE.DirectionalLight).isDirectionalLight && o.position.z > 0);
+      const own = front?.intensity ?? 0, room = lent.scene.environmentIntensity;
       const play = () => {
         const canvas = view.canvas, el = box.current!, { r } = lent;
         el.append(canvas);
@@ -70,6 +76,8 @@ export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: Car
           if (t >= ENDS) return done.current();
           raf = requestAnimationFrame(frame);
           pose(him, them, t, dt);
+          if (front) front.intensity = t < HOLDS ? own * FILL : own;
+          lent.scene.environmentIntensity = t < HOLDS ? room * FILL_ROOM : room;
           look(him, them, t, el.clientWidth / Math.max(1, el.clientHeight), cam);
           r.render(lent.scene, cam);
           if (root.current) root.current.dataset["beat"] = t < 0.4 ? "wait" : t > ENDS - 0.35 ? "out" : "in";

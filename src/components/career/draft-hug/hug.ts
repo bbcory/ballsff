@@ -159,7 +159,11 @@ const low = (him: Person, them: Person) => under(him, them) > 0.35;
 const rise = (him: Person, them: Person) => (him.H - them.H > TUNE.step.over ? him.H - them.H - TUNE.step.to : 0);
 const under = (him: Person, them: Person) => him.H - them.H - rise(him, them);
 const cut = (him: Person, them: Person) => (low(him, them) ? TUNE.low : TUNE.tall);
+/** Which way his face points in the hug (round from +z), and how far off it the camera stands in the first close-up. */
+const faceYaw = (n: typeof TUNE.tall) => n.yaw - Math.PI / 2 + n.him.neck[1]! + n.him.head[1]!;
+const OFF = 0.28;
 
+const PRESS = 0.22;
 /** A hand onto him: reached toward a place on him, then laid on it, palm in. `round`: the middle of what it lies on. */
 function lay(p: Person, s: 0 | 1, round: THREE.Vector3, out: THREE.Vector3, r: number) {
   p.ath.stretch(s, C.copy(round).addScaledVector(out, r), 1);
@@ -173,6 +177,8 @@ function level(p: Person, s: 0 | 1, to: readonly number[]) {
   hand.getWorldPosition(C);
   const along = A.sub(C).addScaledVector(B, -0.024 * p.H).normalize();
   const want = DIR.set(to[0]!, to[1]!, to[2]!).addScaledVector(B, -(to[0]! * B.x + to[1]! * B.y + to[2]! * B.z)).normalize();
+  // (And the fingers tipped a little into what the palm lies on: a back curves away under straight ones.)
+  want.addScaledVector(B, PRESS).normalize();
   const turned = new THREE.Quaternion().setFromUnitVectors(along, want);
   const parent = hand.parent!.getWorldQuaternion(new THREE.Quaternion());
   hand.quaternion.premultiply(parent.clone().invert().multiply(turned).multiply(parent));
@@ -271,7 +277,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * Both of them, `t` seconds in. Before the cut he is alone, turned to the camera; from it on they hold one pose and only breathe.
- * The camera always looks from the same side and the two are turned to it, so his skin has one light in every shot.
+ * His face points one way in every shot, so his skin has one light in all of them.
  */
 export function pose(him: Person, them: Person, t: number, dt = 1 / 30) {
   const m = at(t);
@@ -285,8 +291,8 @@ export function pose(him: Person, them: Person, t: number, dt = 1 / 30) {
 
   if (!hugging) {
     put(him, w.kept.alone);
-    // Turned to the camera (+z), a touch off it.
-    him.at.rotation.set(0, 0.28, 0);
+    // His face points where it will in the hug, so the lamps find the same skin in both; the camera comes round to him (view).
+    him.at.rotation.set(0, faceYaw(n), 0);
   } else {
     put(him, w.kept.him);
     put(them, w.kept.them);
@@ -320,7 +326,8 @@ export function view(him: Person, them: Person, t: number, aspect: number, cam: 
   if (t < HOLDS) {
     where(him, "head", A);
     const d = ((1.65 - 0.3 * ease(t / HOLDS)) * size) / tanW;
-    cam.position.set(A.x, A.y - 0.05 * size, A.z + d);
+    const from = faceYaw(n) - OFF;
+    cam.position.set(A.x + Math.sin(from) * d, A.y - 0.05 * size, A.z + Math.cos(from) * d);
     cam.lookAt(A.x, A.y - 0.05 * size, A.z);
   } else {
     where(him, "head", A);
