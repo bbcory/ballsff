@@ -22,7 +22,7 @@ import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
 import { ownStep } from "./takeovers";
 import { anew, forget } from "./takeovers/base";
-import { farAs, shotFrom } from "./takeovers/shooting";
+import { farAs, inSpot, letsGo, shotFrom, wentIn } from "./takeovers/shooting";
 import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, nose, inTheAir, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
 import { roomy } from "./glass";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
@@ -1815,7 +1815,8 @@ export class HoopSim {
     const where = !g ? "" : wide ? (Math.abs(tm.err) <= s.pw ? "gold" : "") : lands(g, tm.err);
     const touch = g && !this.park ? tm.grade : undefined;
     if (g) tm.grade = where === "gold" ? "perfect" : where === "edge" ? "good" : tm.err < g.mid ? "early" : "late";
-    const gold = wide ? Math.abs(tm.err) <= s.pw : where === "gold";
+    // (Automatic: from one of his places the edge counts like the gold. takeovers/shooting.ts)
+    const gold = wide ? Math.abs(tm.err) <= s.pw : where === "gold" || (where === "edge" && !this.park && !s.auto && s.kind === "jumper" && inSpot(this, e));
     if (gold) tm.grade = "perfect";
     // (Close in over a man: the thumb decides more of it than the rating does. rim.ts)
     const said = isFt || this.oop ? null : thumbSays(this, read, tm.grade, tm.err, s.auto, open, s.sp ?? 0);
@@ -1951,6 +1952,7 @@ export class HoopSim {
     const on = this.ents[e.man];
     const gap = on && on.side !== e.side ? Math.hypot(on.x - e.x, on.y - e.y) : 99;
     this.stopBy = !isFt && (gap < 3.6 || (gap < 5.2 && (on!.jump > 0 || on!.hands > 0))) ? on!.i : -1;
+    letsGo(this, e, s.kind);
     this.events.push({ k: "release", n: this.n, e: e.i, grade: tm.grade, err: tm.err, delta: tm.delta, /* (The grade asks whether it was a good shot to take, not whether the gold was hit.) */ chance: touch ? chance : odds, base: read.base, kind: s.kind, three: read.three, dist: read.dist, auto: s.auto, ...(perfect && this.park && (!g || gold) ? { perfect } : {}), ...(g ? { con: g.con, gold } : {}), ...(touch ? { touch } : {}) });
     if (blocker) {
       // Swatted: the ball is knocked away a few steps out of his hand.
@@ -3086,6 +3088,7 @@ export class HoopSim {
       // Somebody was in the way of that dunk.
       const over = f.kind === "dunk" ? this.ents.find((d) => d.side !== e.side && rimDist(d.x, d.y) < 6 && d.jump > 0 && Math.hypot(d.x - e.x, d.y - e.y) < 3.2)?.i : undefined;
       const laid = f.kind === "dunk" ? e.shot?.over : undefined;
+      wentIn(this, e, f.kind);
       this.events.push({ k: "make", n: this.n, e: e.i, pts, swish: f.swish, kind: f.kind, grade: this.lastGrade, ...(f.kind === "dunk" && this.oop ? { oop: true, ...(this.offGlass ? { glass: true } : {}) } : {}), ...((laid ?? over) !== undefined ? { over: (laid ?? over)! } : {}), ...(this.arc ? callOf(this, e, f) : {}) });
       this.heat(e, true);
       if (this.arc) {

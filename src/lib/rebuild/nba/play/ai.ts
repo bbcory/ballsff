@@ -12,7 +12,7 @@ import { headsOff } from "./ahead";
 import { arcTime } from "./arcade";
 import { plants, playing2 } from "./plays";
 import { clamp, CT, rimDist } from "./court";
-import { comesOut } from "./takeovers/shooting";
+import { comesOut, crowds } from "./takeovers/shooting";
 import { HZ, PLAYS, type Ent, type HoopSim, type PlayId } from "./sim";
 
 /** Spots on the floor: 0 top, 1 right wing, 2 left wing, 3 right corner, 4 left corner. */
@@ -431,7 +431,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       const r = rimDist(px, py) || 1;
       const far = r > 24 && h.pl.a.tp < 70 ? 2.2 : 0;
       // In the backcourt he waits for the ball out past the arc (pressure picks up full court).
-      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1) * (h === person ? 1 - keyed * 0.2 : 1), 2.6, 6.5), press || comesOut(sim, h) ? 0 : r - 28);
+      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1) * (h === person ? 1 - keyed * 0.2 : 1) * crowds(sim, h), 2.6, 6.5), press || comesOut(sim, h) ? 0 : r - 28);
       d.tx = px + ((CT.rimX - px) / r) * gap;
       d.ty = py + ((CT.rimY - py) / r) * gap;
       // Reach for it now and then; good hands against a loose handle get there.

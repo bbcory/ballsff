@@ -4,14 +4,14 @@ import { fineOf } from "../career";
 import { HoopSim, type PPlayer } from "../sim";
 import { sights } from ".";
 import { LIVE, OWN, type OwnId } from "./base";
-import { comesOut } from "./shooting";
+import { comesOut, crowds, inSpot, letsGo, SPOTS, wentIn } from "./shooting";
 
 const man = (tag: string, k: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: Object.fromEntries("ins mid tp ft hnd pas orb drb pdf idf stl blk ath iq".split(" ").map((x) => [x, 76])) as unknown as NAttrs, td: { us: 60, t3: 50, rim: 50, fd: 50, to: 50, sh: 50 } as PPlayer["td"] });
 /** He has the ball at (x, y), his man `d` feet in front of him; his takeover on or off. */
 function spot(id: OwnId, on: boolean, x: number, y: number, d: number, tp = 88) {
   const team = (tag: string) => Array.from({ length: 10 }, (_, k) => man(tag, k)), us = team("h");
   us[1] = { ...us[1]!, a: { ...us[1]!.a, tp }, id: "me", cx: { f: fineOf(us[1]!), feel: true, kind: OWN[id].kind, sig: id, rare: 5 } };
-  const s = new HoopSim({ seed: 3, off: [], teams: [us, team("a")], mode: "game", quarter: 12, human: [true, false], arcade: { flow: true, plays: true, clock: 2 }, career: { team: 0, id: "me", chem: 60, trust: 60, tap: { heat: 100, left: 0 } } });
+  const s = new HoopSim({ seed: 3, off: [], teams: [us, team("a")], mode: "game", quarter: 12, human: [true, false], arcade: { flow: true, plays: true, guard: true, clock: 2 }, career: { team: 0, id: "me", chem: 60, trust: 60, tap: { heat: 100, left: 0 } } });
   const me = s.me()!, m = s.ents[me.man]!;
   for (const e of s.ents) [e.x, e.y] = e === me ? [x, y] : [e.side ? 3 : 47, 60 + e.i];
   [m.x, m.y] = [x, y - d];
@@ -63,5 +63,51 @@ describe("From Anywhere", () => {
     expect(gap(true)).toBeLessThan(6.6);
     const { s, m } = spot("pure.sht", true, 25, 43, 12);
     expect(comesOut(s, m)).toBe(false);
+  });
+});
+
+describe("Automatic", () => {
+  /** He makes one from each of these places before it comes on. */
+  const after = (places: readonly [number, number][], x: number, y: number, on = true) => {
+    const t = spot("sig.zone", false, x, y, 12);
+    for (const [px, py] of places) ([t.me.x, t.me.y] = [px, py]), letsGo(t.s, t.me, "jumper"), wentIn(t.s, t.me, "jumper");
+    [t.me.x, t.me.y] = [x, y];
+    if (on) t.s.takeOver();
+    return t;
+  };
+  it("every place he made one from lights up, the last three, and near an old one it is the same one", () => {
+    const { s } = after([[5, 10], [25, 30], [26, 31], [44, 10], [10, 25]], 25, 20);
+    expect(sights(s).map((q) => (q.k === "spot" ? [q.x, q.y, q.r] : q))).toEqual([[26, 31, SPOTS.r[1]], [44, 10, SPOTS.r[1]], [10, 25, SPOTS.r[1]]]);
+    expect(sights(after([[5, 10]], 25, 20, false).s)).toEqual([]);
+  });
+  it("lay-ups light nothing, and a miss lights nothing", () => {
+    const { s, me } = spot("sig.zone", true, 25, 12, 8);
+    letsGo(s, me, "layup"), wentIn(s, me, "layup");
+    letsGo(s, me, "jumper"), letsGo(s, me, "layup"), wentIn(s, me, "layup");
+    expect(sights(s)).toEqual([]);
+  });
+  it("it is only there, only while it is on, and they stand closer to him there", () => {
+    const [here, away, off] = [after([[25, 30]], 26, 31), after([[25, 30]], 25, 20), after([[25, 30]], 26, 31, false)];
+    expect([here, away, off].map((t) => inSpot(t.s, t.me))).toEqual([true, false, false]);
+    expect([here, away, off].map((t) => crowds(t.s, t.me))).toEqual([SPOTS.crowd, 1, 1]);
+  });
+  it("from there the edge goes in like the gold, and outside both he misses as anybody does", () => {
+    const shoot = (lit: boolean, off: number) => {
+      const t = after(lit ? [[25, 30]] : [[5, 8]], 25, 30);
+      const m = t.s.ents[t.me.man]!;
+      t.s.phase = "live";
+      t.s.shootDown(0);
+      for (let i = 0; i < 4 && !t.me.shot; i++) t.s.step();
+      const h = t.me.shot, g = h?.gold;
+      if (!h || !g) return null;
+      const at = h.ideal + g.mid + g.n / 2 + off;
+      for (let i = 0; i < 90 && t.me.shot && h.t < at; i++) ([m.x, m.y] = [3, 60]), t.s.step();
+      t.s.shootUp(0);
+      for (let i = 0; i < 6; i++) t.s.step();
+      const r = [...t.s.events].reverse().find((e) => e.k === "release");
+      return r?.k === "release" ? [r.gold ?? null, r.grade] : null;
+    };
+    for (const off of [0, 1, 2]) expect([shoot(false, off), shoot(true, off)]).toEqual([[false, "good"], [true, "perfect"]]);
+    for (const off of [3, 6, 12]) expect([shoot(false, off), shoot(true, off)]).toEqual([[false, "late"], [false, "late"]]);
   });
 });
