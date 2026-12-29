@@ -440,6 +440,16 @@ const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body
  *   figures.walker(i, x, z, turn, phase)   every picture. i = the place in `list`. phase = how far they have come / strideOf(look), any number
  *   from 0 up; -1 = stands. how = 0 to 1 at the end: how big the step is, to start and stop in about 0.3 s. The height stays what the Spot said.
  */
+/** The same shape in less room: which way a corner faces, whose it is and of which limb need no whole numbers of 32 bits each. */
+function slim(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const [n, who] = [g.getAttribute("normal"), g.getAttribute("aWho")];
+  if (!(n?.array instanceof Float32Array) || !(who?.array instanceof Float32Array)) return g;
+  const [a, b] = [new Int16Array(n.count * 4), new Int16Array(who.array)];
+  for (let i = 0; i < n.count; i++) (a[i * 4] = Math.round(n.getX(i) * 32767)), (a[i * 4 + 1] = Math.round(n.getY(i) * 32767)), (a[i * 4 + 2] = Math.round(n.getZ(i) * 32767));
+  g.setAttribute("normal", new THREE.BufferAttribute(a, 4, true));
+  g.setAttribute("aWho", new THREE.BufferAttribute(b, 2));
+  return g;
+}
 export class CityFigures {
   readonly group = new THREE.Group();
   readonly at: THREE.Vector4[] = [];
@@ -460,7 +470,7 @@ export class CityFigures {
       this.whole.push(1);
       this.looks.push(s.look);
     }
-    const g = keep(made ?? CityFigures.shape(list, night, moves));
+    const g = keep(slim(made ?? CityFigures.shape(list, night, moves)));
     const mesh = new THREE.Mesh(g, keep(light ? lit(light, this.whole, moves ? { at: this.at, body: this.body, look: this.look, stir: this.stir } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
     const swap = headSwap(mesh, this.at, this.body);
     mesh.onBeforeRender = (_r, _s, camera) => {
@@ -514,7 +524,8 @@ export class CityFigures {
     g.setAttribute("aKind", new THREE.Float32BufferAttribute(out.kind, 1));
     g.setAttribute("aWho", new THREE.Float32BufferAttribute(who.flatMap((i, k) => [i, out.limb[k]!]), 2));
     // Moving, every corner costs: triangles that meet share theirs, so a step is worked out once for each and not up to six times.
-    if (moves) (g = mergeVertices(loose, 1e-3)), loose.dispose();
+    // (Also for those who stand still: a third of the room.)
+    (g = mergeVertices(loose, 1e-3)), loose.dispose();
     // (Corner by corner, in the order they are drawn: whose, and of which head.)
     g.userData["heads"] = out.side.map((s, k) => who[k]! * 4 + s);
     if (!g.index) g.setIndex([...Array(out.side.length).keys()]);
