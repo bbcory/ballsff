@@ -34,6 +34,8 @@ export interface Town {
   env?: THREE.Texture;
   picture?: Picture | null;
   you?: () => Walker | undefined;
+  /** Hoops Street as a friend is drawn on it (friends-town.ts): its picture, its ground, and the gate he stands at ("" none). */
+  court?: { scene(): THREE.Scene | null; ground(x: number, z: number): number; gate(): string };
   /** Coral Street itself. */
   scene?: THREE.Scene;
   /** One picture of it, and its new size. */

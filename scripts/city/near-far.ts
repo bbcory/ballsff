@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { piecesOf, type Outfit } from "@/components/park/clothes/wear";
 import type { CityFigures } from "./figures";
 import { inSight } from "./fewer";
+import { taken } from "./friends-take";
 import { alive, loadFull, walker, wardrobe } from "./full";
 import { carried } from "./carried";
 import { BI } from "@/components/rebuild/athlete/athlete";
@@ -67,15 +68,27 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
     const one = all3[n]!.way ? alive(all3[n]!, night, 2) : walker(all3[n]!, night, 2);
     wardrobe.who = was;
     if (s.away !== undefined) made.set(s.look.id, one);
-    keep({ dispose: one.gone });
+    keep({ dispose: () => one.gone() });
     one.ath.root.visible = false;
     ghostly(one.ath.root);
     street.add(one.ath.root);
     all.push({ s, one, on: false, last: new THREE.Vector3(1e9, 0, 0) });
   }
   const at = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), hand = new THREE.Vector3(), said = new Map<object, number>();
-  let first = true, clock = 0;
+  let first = true, clock = 0, given = 0;
   return (_t: number, dt: number) => {
+    // (A friend walking here takes one of the computer's places: somebody not in full just now gives up their full body for good,
+    // and stays the plain one they were. Memory is tight, and this way a friend adds next to none.)
+    for (let i = all.length - 1; given < taken.n && i >= 0; i--) {
+      const a = all[i]!;
+      if (a.on || all.some((o) => o !== a && o.one === a.one)) continue;
+      street.remove(a.one.ath.root);
+      a.one.gone();
+      a.one.gone = () => undefined;
+      all.splice(i, 1);
+      given++;
+      taken.gave++;
+    }
     // (Asked for now: the camera is made after the people.)
     const cam = camOf();
     for (const a of all) if (a.on && a.s.away) (a.on = false), (a.one.ath.root.visible = false);
@@ -91,7 +104,7 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
     // (All places taken: the farthest one nobody sees gives theirs to somebody well nearer, so those left behind never hold up those ahead.)
     for (const q of here.sort((p, n) => p.d - n.d)) {
       if (q.a.on || q.d >= FAR || !q.unseen) continue;
-      if (full >= MOST) {
+      if (full >= MOST - taken.n) {
         const out = [...here].reverse().find((o) => o.a.on && o.unseen && o.d > q.d + 12);
         if (!out) continue;
         (set(out.a, false), full--);
