@@ -52,7 +52,7 @@ export function fieldGround(): Atlas {
         k.restore();
       });
     // Yard numbers on the road, down to the Lot: ten, twenty, thirty.
-    [["10", -34], ["20", -70], ["30", -100]].forEach(([s, z]) => {
+    [["10", -34], ["20", -70], ["30", -100], ["40", -146], ["50", -184]].forEach(([s, z]) => {
       area(-12, (z as number) + 7, 12, (z as number) + 7.7, "rgba(239,232,214,0.85)", PAINT);
       big(s as string, 0, z as number, 9, "rgba(239,232,214,0.85)");
     });
@@ -178,6 +178,7 @@ export interface FieldLooks {
   tarp: UV;
   score: UV;
   banner: UV;
+  gear: UV;
   roof: UV;
   sand: UV;
 }
@@ -384,6 +385,15 @@ export function fieldSigns(a: Atlas): FieldLooks {
       text(c, "THE SAND", w / 2, h * 0.52, HAND(76), "#27324f");
       text(c, "SHOES OFF. BALL UP.", w / 2, h * 0.84, TEXT(34), "#27324f");
       worn(c, w, h, 21, 0.8);
+    }),
+    // Over the counter in the long wall.
+    gear: a.slot(620, 158, (c, g, w, h) => {
+      plate(c, w, h, "#16203a", SUN);
+      text(c, "GAME DAY GEAR", w * 0.5, h * 0.68, SIGN(86), CREAM);
+      ball(c, w * 0.075, h * 0.5, 30), ball(c, w * 0.925, h * 0.5, 30, 0.35);
+      worn(c, w, h, 8, 0.35);
+      shine(g, w, h, 0.12);
+      text(g, "GAME DAY GEAR", w * 0.5, h * 0.68, SIGN(86), "#fff");
     }),
     banner: a.slot(120, 300, (c, _g, w, h) => {
       c.fillStyle = TEAL;
