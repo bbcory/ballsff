@@ -233,6 +233,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       tell("the player, early: " + String((e as Error)?.stack ?? e).slice(0, 300));
       early = firstOf = null;
     }
+  // (The newsstand is painted with the town's signs, just below: his career is read first.)
+  await readCareer();
   if (town.on && !shared) {
     const m = await import("./hoops-sheets");
     const [all, up] = [m.sheets(), m.textures(Math.min(8, r.capabilities.getMaxAnisotropy()))];
@@ -242,8 +244,6 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   // (Only what is drawn blocks: drawn.ts.)
   let folkIn = true;
   const inStreet = new Set<string>();
-  // (The newsstand is painted as the street is built: his career is read first.)
-  await readCareer();
   const place = await corner({ ...(rest ? { rest } : {}), ...(shared ? { shared } : {}), night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
   stats["builtMs"] = Math.round(performance.now() - t0);
   town.mark("the street is built");
