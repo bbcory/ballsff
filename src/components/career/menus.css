@@ -200,3 +200,13 @@ body:has(.cr[data-arcade]) > .cr-shell .cr-ride > span:first-child { padding: .3
 body:has(.cr[data-arcade]) > .cr-shell .cr-ride .bg-surface { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --muted: var(--ps-hair); --primary: var(--ps-accent); --primary-foreground: var(--ps-accent-ink); border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4); }
 body:has(.cr[data-arcade]) > .cr-shell .cr-ride > button:last-child.bg-primary { border: 3px solid var(--ps-line); background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4); }
 .ar-decide { display: block; width: 100%; min-height: 3rem; margin-top: .9rem; border: 2px dashed color-mix(in srgb, var(--ps-on-page) 55%, transparent); border-radius: 16px; color: var(--ps-paper); font-size: 1rem; font-weight: 700; }
+
+/* The story's newspaper page and the signing pad are cards like any other: nothing bright unless "Light cards" is on. */
+.cr-paper[data-arcade] { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); background: var(--ps-paper); color: var(--ps-ink); }
+.cr-paper[data-arcade] .cr-paper-top { border-bottom-color: var(--ps-hair); }
+.cr-paper[data-arcade] .rx-round { background: var(--ps-raised); }
+.cr-draft[data-arcade] .cr-pad { background: var(--ps-raised); color: var(--ps-ink); }
+.cr-draft[data-arcade] .cr-pad :is(span, em, button) { color: var(--ps-quiet); }
+.cr-draft[data-arcade] .cr-pad span { border-top-color: var(--ps-hair); }
+/* "Round" over the draft's lights: on a chip, like the pick. */
+.cr-draft[data-arcade] .cr-draft-top > span:first-child { padding: .35rem .6rem; border-radius: .8rem; background: var(--ps-paper); color: var(--ps-ink); }

@@ -36,7 +36,8 @@ html[data-poster] .rx-page .cr-op-card[data-me] { background: var(--ps-raised); 
 html[data-poster] .rx-page .cr-op-left > b, html[data-poster] .rx-page .cr-op-free b { color: var(--ps-accent); }
 html[data-poster] .rx-page .cr-op-why { color: var(--ps-on-page); font-weight: 600; text-shadow: 0 2px 0 rgb(var(--ps-shade) / .6); }
 html[data-poster] .rx-page .cr-mk-who :is(p, h2) { text-shadow: 0 3px 0 rgb(var(--ps-shade) / .45); }
-html[data-poster] .rx-page .cr-mk-rare { --foreground: var(--ps-accent-ink); --muted-foreground: var(--ps-accent-ink); --success: var(--ps-accent-ink); --primary: var(--ps-accent-ink); border: 2px solid var(--ps-line); background: var(--ps-accent); color: var(--ps-accent-ink); }
+/* A rare build is gold for what it means, whatever the accent. */
+html[data-poster] .rx-page .cr-mk-rare { border: 2px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-warn); }
 
 /* New player. */
 html[data-poster] .rx-page .ct-start-man { border: 3px solid var(--ps-line); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .45); }
@@ -80,3 +81,7 @@ html[data-poster] .rx-page .cr-mk[data-at="done"] .cr-mk-note { margin-top: .5re
 /* The later steps: he stands a little to the right, clear of "Starts at 60, grows into 95" and his name. */
 html[data-poster] .rx-page .cr-mk:is([data-at="ratings"], [data-at="moves"], [data-at="take"]) .cr-mk-man { left: 16%; }
 html[data-poster] .rx-page .cr-mk[data-at="take"] .cr-mk-glow { left: 58%; }
+
+/* The pie keeps its five colors, a step calmer on the dark. */
+html[data-poster] :is(.rx-page, .rx-sheet) { --pie-1: color-mix(in oklab, oklch(0.7 0.14 250) 84%, var(--ps-page)); --pie-2: color-mix(in oklab, oklch(0.76 0.15 155) 84%, var(--ps-page)); --pie-3: color-mix(in oklab, oklch(0.84 0.15 88) 84%, var(--ps-page)); --pie-4: color-mix(in oklab, oklch(0.68 0.18 25) 84%, var(--ps-page)); --pie-5: color-mix(in oklab, oklch(0.72 0.13 310) 84%, var(--ps-page)); }
+html[data-poster][data-cards="light"] :is(.rx-page, .rx-sheet) { --pie-1: oklch(0.7 0.14 250); --pie-2: oklch(0.76 0.15 155); --pie-3: oklch(0.84 0.15 88); --pie-4: oklch(0.68 0.18 25); --pie-5: oklch(0.72 0.13 310); }
