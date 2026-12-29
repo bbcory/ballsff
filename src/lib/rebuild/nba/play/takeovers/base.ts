@@ -55,6 +55,8 @@ export const rare = (e: Ent): number => (Math.min(5, Math.max(1, e.pl.cx?.rare ?
 
 /** What is seen on the floor while it is on, in feet. How it looks is the screen's business (gameday/takeover-floor.ts). */
 export type Sight =
+  /** The floor from `r` feet off the rim to half court; `at`: how far off he stands in it (0: he isn't, or has no ball). */
+  | { k: "zone"; r: number; at: number }
   /** A line across the floor, `r` from the rim; `at` 0 … 1: how near he is to where it counts. */
   | { k: "line"; r: number; at: number }
   /** A place on the floor that is lit. */

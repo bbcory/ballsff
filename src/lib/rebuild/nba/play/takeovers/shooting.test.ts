@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { NAttrs } from "../../types";
 import { fineOf } from "../career";
 import { HoopSim, type PPlayer } from "../sim";
+import { sights } from ".";
 import { LIVE, OWN, type OwnId } from "./base";
 import { comesOut } from "./shooting";
 
@@ -41,6 +42,13 @@ describe("From Anywhere", () => {
     const cost = (on: boolean, y: number) => at(on, y, 14).base - at(on, y, 2.5).base;
     expect(cost(true, 44)).toBeCloseTo(cost(false, 30.7), 5);
     expect(at(true, 44, 14, 55).base).toBeLessThan(at(true, 44, 14, 88).base - 0.08);
+  });
+  it("the floor out there is lit while his team has the ball, brighter once he stands in it with it", () => {
+    const [near, out] = [spot("pure.sht", true, 25, 25, 6).s, spot("pure.sht", true, 25, 43, 6).s];
+    expect(sights(near)).toEqual([{ k: "zone", r: 25.5, at: 0 }]);
+    expect(sights(out)[0]).toMatchObject({ k: "zone", at: 37.75 });
+    expect(sights(spot("pure.sht", false, 25, 43, 6).s)).toEqual([]);
+    expect(sights(spot("sig.zone", true, 25, 43, 6).s)).toEqual([]);
   });
   it("his man comes out to him, and only to him", () => {
     const gap = (on: boolean) => {

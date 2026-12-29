@@ -24,4 +24,11 @@ export const farAs = (sim: HoopSim, e: Ent, dist: number): number => (dist > SHO
 /** From Anywhere: his man can't wait for him at the line any more. */
 export const comesOut = (sim: HoopSim, h: Ent): boolean => h.y <= CT.half && owns(sim, h, "pure.sht");
 
-export const SHOOTING: Kind = {};
+export const SHOOTING: Kind = {
+  sights(sim, me, id) {
+    if (id !== "pure.sht" || me.side !== 0) return [];
+    // (Lit from the moment his team has it, so he sees where he may; brighter with him in it and the ball in his hands.)
+    const his = sim.ball.state === "held" && sim.ball.holder === me.i;
+    return [{ k: "zone", r: SHOT.deepFrom, at: his && far(sim, me) ? rimDist(me.x, me.y) : 0 }];
+  },
+};

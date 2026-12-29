@@ -37,6 +37,8 @@ import { boardAt, boardSwing, hardness, LET, offBoard } from "./off-board";
 import { Duo } from "./duo";
 import { type Ending, NightEnd } from "./night-end";
 import { Landing } from "./landing";
+import { TakeoverFloor } from "./takeover-floor";
+import { sights } from "@/lib/rebuild/nba/play/takeovers";
 import { PostPairs } from "./post-pairs";
 import { Across, passOf, PASSES, Check, CHECK_GAP, CHECK_LONG, CHECK_SHORT, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -2800,6 +2802,8 @@ export class Court3D {
 
   /** A career player's takeover: its emblem on the floor under him while it's on (set by the game screen every frame). */
   under: { key: string; canvas: HTMLCanvasElement; color: string } | null = null;
+  private ownFloor: TakeoverFloor | null = null;
+  private ownColor = new THREE.Color();
   private underArt: { key: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; in: number } | null = null;
   private paintUnder(e: Ent | undefined, dt: number) {
     const art = this.under;
@@ -3233,6 +3237,10 @@ export class Court3D {
     }
     this.paintUnder(me && !(this.ringOut.visible && cueOn === me) ? me : undefined, dt);
     if (me && this.underArt?.mesh.visible) this.mark.visible = false;
+    // (A takeover with a thing of its own: what of it lies on the floor.)
+    const own = sights(sim);
+    if (own.length) this.ownFloor ??= new TakeoverFloor(this.scene, (x) => this.wx(x), (y) => this.wz(y));
+    if (this.ownFloor && (own.length || !this.ownFloor.still)) this.ownFloor.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), sim.ents, this.clock, dt);
     const at = landing(sim);
     this.drop.visible = !!at;
     if (at) {
@@ -3601,6 +3609,7 @@ export class Court3D {
   dispose() {
     // (First, while the men are still in the scene. Or this whole court stays in memory, held by what it shares with the next one: let-go.ts.)
     letGo(this.renderer, this.scene, this.blobGeo);
+    this.ownFloor?.dispose();
     this.guestRig?.rig.dispose();
     this.guestRig = null;
     this.coming.forEach((c) => c?.rig.dispose());

@@ -1,0 +1,109 @@
+/**
+ * Rebuild NBA · Gameday — what a takeover with its own thing shows on the floor (play/takeovers `sights`): a lit stretch, a line, lit places, rings, the man to
+ * throw it to. Only the picture. Made the first time there is something to show; a game without one never makes it. Feet, as the rules have them.
+ */
+import * as THREE from "three";
+import { CT } from "@/lib/rebuild/nba/play/court";
+import type { Sight } from "@/lib/rebuild/nba/play/takeovers/base";
+
+const GRAY = new THREE.Color(0xcfd6dd), GOLD = new THREE.Color(0xffc83a);
+/** Over the wood and the paint on it, under the rings the game itself puts down. */
+const UP = 0.028;
+type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+
+/** From an arc `r` round the rim to the line `far` feet from the baseline, side to side. */
+function stretch(r: number, far: number): THREE.BufferGeometry {
+  const half = CT.w / 2, a = r > half ? Math.acos(half / r) : 0, s = new THREE.Shape();
+  for (let i = 0; i <= 40; i++) {
+    const q = a + ((Math.PI - 2 * a) * i) / 40, [x, y] = [CT.rimX + Math.cos(q) * r, CT.rimY + Math.sin(q) * r];
+    if (i) s.lineTo(x, y);
+    else s.moveTo(x, y);
+  }
+  s.lineTo(CT.rimX - half, far);
+  s.lineTo(CT.rimX + half, far);
+  return new THREE.ShapeGeometry(s, 1);
+}
+/** A band `w` wide along that arc, as far as the floor goes. */
+function arc(r: number, w: number): THREE.BufferGeometry {
+  const half = CT.w / 2, a = r > half ? Math.acos(half / r) : 0;
+  return new THREE.RingGeometry(r - w / 2, r + w / 2, 64, 1, a, Math.PI - 2 * a).translate(CT.rimX, CT.rimY, 0);
+}
+
+export class TakeoverFloor {
+  private group = new THREE.Group();
+  private made = new Map<string, Flat>();
+  private near = new Map<string, number>();
+  constructor(scene: THREE.Scene, private wx: (x: number) => number, private wz: (y: number) => number) {
+    scene.add(this.group);
+  }
+  /** One flat thing, made once; `a`: how strong it is now. It comes and goes softly. */
+  private flat(key: string, geo: () => THREE.BufferGeometry, color: THREE.Color, a: number, dt: number): Flat {
+    let m = this.made.get(key);
+    if (!m) {
+      // (Drawn in the rules' feet and laid down: x across, y down the floor.)
+      const g = geo().rotateX(Math.PI / 2);
+      m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+      m.renderOrder = 2;
+      this.made.set(key, m);
+      this.group.add(m);
+    }
+    const was = this.near.get(key) ?? 0, now = was + (a - was) * Math.min(1, dt * 7);
+    this.near.set(key, now);
+    this.seen.add(key);
+    m.material.color.copy(color);
+    m.material.opacity = now;
+    m.visible = now > 0.004;
+    return m;
+  }
+  private seen = new Set<string>();
+  /** Every picture. `color`: his takeover's own. */
+  show(list: readonly Sight[], color: THREE.Color, men: readonly { x: number; y: number }[], clock: number, dt: number) {
+    this.seen.clear();
+    this.group.position.set(this.wx(0), UP, this.wz(0));
+    this.group.scale.set(this.wx(1) - this.wx(0), 1, this.wz(1) - this.wz(0));
+    const beat = 0.5 + 0.5 * Math.sin(clock * 3.2);
+    list.forEach((s, i) => {
+      if (s.k === "zone") {
+        const on = s.at > 0;
+        this.flat(`zone${s.r}`, () => stretch(s.r, CT.half), color, on ? 0.3 + beat * 0.07 : 0.13, dt);
+        this.flat(`zoneIn${s.r}`, () => arc(s.r, 0.34), color, on ? 0.95 : 0.5, dt).position.y = 0.004;
+        this.flat("zoneOut", () => new THREE.PlaneGeometry(CT.w, 0.34).translate(CT.w / 2, CT.half - 0.17, 0), color, on ? 0.95 : 0.5, dt).position.y = 0.004;
+      } else if (s.k === "line") {
+        this.flat(`line${s.r.toFixed(1)}`, () => arc(s.r, 0.5), color, 0.45 + 0.5 * s.at, dt);
+      } else if (s.k === "spot") {
+        this.flat(`spot${i}`, () => new THREE.CircleGeometry(1, 36), color, 0.24 + beat * 0.08, dt).position.set(s.x, 0, s.y);
+        this.flat(`spotEdge${i}`, () => new THREE.RingGeometry(0.9, 1, 40), color, 0.95, dt).position.set(s.x, 0.004, s.y);
+        for (const k of [`spot${i}`, `spotEdge${i}`]) this.made.get(k)!.scale.set(s.r, 1, s.r);
+      } else if (s.k === "ring") {
+        const c = s.sure ? GOLD : GRAY;
+        const [a, b] = [this.flat(`ring${i}`, () => new THREE.RingGeometry(0.72, 1, 44), c, s.sure ? 0.95 : 0.6, dt), this.flat(`close${i}`, () => new THREE.RingGeometry(0.93, 1, 44), c, s.sure ? 0.95 : 0.4, dt)];
+        a.position.set(s.x, 0, s.y);
+        b.position.set(s.x, 0.004, s.y);
+        a.scale.set(s.r, 1, s.r);
+        b.scale.set(s.r * (2.1 - 1.1 * s.at), 1, s.r * (2.1 - 1.1 * s.at));
+      } else if (s.k === "man") {
+        const p = men[s.e];
+        if (!p) return;
+        const m = this.flat(`man${s.e}`, () => new THREE.RingGeometry(1.35, 2, 40), color, s.how === "glow" ? 0.75 + beat * 0.25 : 0.6, dt);
+        m.position.set(p.x, 0.004, p.y);
+        m.scale.setScalar(1 + beat * 0.08);
+      }
+    });
+    // (What isn't there any more goes the way it came.)
+    for (const [k, m] of this.made) if (!this.seen.has(k)) {
+      const now = (this.near.get(k) ?? 0) * Math.max(0, 1 - dt * 5);
+      this.near.set(k, now);
+      m.material.opacity = now;
+      m.visible = now > 0.004;
+    }
+  }
+  /** Nothing left to show or to fade. */
+  get still(): boolean {
+    return ![...this.made.values()].some((m) => m.visible);
+  }
+  dispose() {
+    this.group.removeFromParent();
+    for (const m of this.made.values()) (m.geometry.dispose(), m.material.dispose());
+    this.made.clear();
+  }
+}
