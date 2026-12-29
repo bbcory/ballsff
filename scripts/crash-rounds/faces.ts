@@ -19,8 +19,9 @@ for (const sport of ["nfl", "nba"]) {
     await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=${sport}`, { timeout: 200000 });
     await p.locator("button:visible").first().waitFor({ timeout: 150000 });
     await p.waitForTimeout(4000);
-    await press(/^(You|Player|Me)\b/i);
-    await press(/look/i);
+    await p.getByText(/^Player$/).first().click({ timeout: 40000 });
+    await p.waitForTimeout(3000);
+    await press(/look and gear/i);
     await press(/^Hair$/i);
     await press(/long dreads/i);
     await p.waitForTimeout(5000);

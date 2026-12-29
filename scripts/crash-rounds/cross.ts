@@ -76,10 +76,12 @@ const read = async () => {
 };
 const start = await at();
 console.log(`SUMMARY in the City after ${((Date.now() - t0) / 1000).toFixed(1)} s, in ${start?.part}: ${await read()}`);
+// Coral Street > Hoops Street > Coral > the football part > Coral, and round again.
+if (start && start.part !== "coral") await to(0, 45, 90000, "coral");
 // (FACES=1: Coral Street's picture before the glow: dots that are no numbers, endless or far too bright, and which material makes them.)
-if (process.env["FACES"]) {
+const faces = async (spot: string) => {
   await p.waitForTimeout(5000);
-  await p.screenshot({ path: `${out}/coral-${HOUR}.png`, scale: "device", timeout: 60000 }).catch(() => undefined);
+  await p.screenshot({ path: `${out}/${spot}-${HOUR}.png`, scale: "device", timeout: 60000 }).catch(() => undefined);
   const said = await f.evaluate(async () => {
     const T = (window as any).TOWN.town, r = T.r, real = r.render, orig = real.bind(r), lines: string[] = [];
     let got: any = null;
@@ -117,10 +119,17 @@ if (process.env["FACES"]) {
     for (const [n, what] of by.sort((a, b) => b[0] - a[0]).slice(0, 7)) lines.push(`${n} dots from ${what}`);
     return [...lines, `${mats.size} materials tried`];
   }).catch((e: any) => ["the reading failed: " + String(e.message).slice(0, 300)]);
-  for (const l of said) console.log(`SUMMARY faces ${HOUR}: ${l}`);
+  for (const l of said) console.log(`SUMMARY faces ${HOUR} ${spot}: ${l}`);
+};
+if (process.env["FACES"]) {
+  await faces("coral");
+  await to(9, 60, 75000, "hoops");
+  if (HOUR === "night") { await to(0, -12, 15000); await to(12, -31, 20000); await faces("rack"); }
+  else {
+    await to(0, -90, 30000); await to(-6, -115, 20000); await to(-31, -115, 30000, "", (q) => q.z > 0);
+    await to(0, -10, 20000); await to(11, -42, 20000); await faces("gym");
+  }
 }
-// Coral Street > Hoops Street > Coral > the football part > Coral, and round again.
-if (start && start.part !== "coral") await to(0, 45, 90000, "coral");
 const ROUTE = ["hoops", "coral", "field", "coral"];
 let done = 0;
 for (let n = 1; n <= MOST && !dead; n++) {

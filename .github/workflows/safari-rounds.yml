@@ -9,15 +9,12 @@ jobs:
   rounds:
     name: ${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: next, n: 1, sha: 7ef743fd259f4267ee6be3fc67c8f5c495713d4f }
-          - { kind: cross, version: next, n: 2, sha: 7ef743fd259f4267ee6be3fc67c8f5c495713d4f }
-          - { kind: load, version: published-vs-next, n: 1, times: 6, sha: 754c78366ac301e96bb8a982d17d365766d637ea, sha2: 7ef743fd259f4267ee6be3fc67c8f5c495713d4f }
-          - { kind: cross, version: next-north, n: 1, tour: true, only: true, sha: 7ef743fd259f4267ee6be3fc67c8f5c495713d4f }
+          - { kind: faces, version: before-after, n: 1, sha: 754c78366ac301e96bb8a982d17d365766d637ea, sha2: 398b29de0c6d210c2033794e4b61322583b6d493 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -95,12 +92,17 @@ jobs:
         run: bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/load.log"
       - name: Faces
         if: matrix.kind == 'faces'
-        timeout-minutes: 30
+        timeout-minutes: 45
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
-          for h in day night; do HOUR=$h FACES=1 CROSSINGS=0 bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/faces-$h.log"; done
-          bun tool/scripts/crash-rounds/faces.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/faces-app.log"
+          for v in before after; do
+            dist="$RUNNER_TEMP/built/career"; pub="$GITHUB_WORKSPACE/app/public"
+            [ $v = after ] && { dist="$RUNNER_TEMP/built/other"; pub="$GITHUB_WORKSPACE/app2/public"; }
+            for h in day night; do HOUR=$h FACES=1 CROSSINGS=0 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots/$v" 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$RUNNER_TEMP/faces-city.log"; done
+            bun tool/scripts/crash-rounds/faces.ts "$dist" "$pub" "$RUNNER_TEMP/shots/$v" 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$RUNNER_TEMP/faces-app.log"
+          done
+          bun tool/scripts/crash-rounds/pairs.ts "$RUNNER_TEMP/shots/before" "$RUNNER_TEMP/shots/after" "$RUNNER_TEMP/shots/pairs"
       - name: Streets
         if: matrix.kind == 'cross' && !matrix.only
         timeout-minutes: 30
@@ -131,7 +133,7 @@ jobs:
             walked=$(grep "^WALKED" gate.log | sed 's/^WALKED //' | tr '\n' ';')
             msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~$walked~"
           fi
-          for f in tour.log draft.log leave.log cross.log load.log faces-day.log faces-night.log faces-app.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
+          for f in tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
           for h in day night gym-day gym-night blink; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not|.*Gym Street|blink|north)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
           echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-6000)"
       - uses: actions/upload-artifact@v4
