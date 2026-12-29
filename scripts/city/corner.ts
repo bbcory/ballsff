@@ -236,7 +236,12 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     }
   if (town.on && !shared) {
     const m = await import("./hoops-sheets");
-    const [all, up] = [m.sheets(), m.textures(Math.min(8, r.capabilities.getMaxAnisotropy()))];
+    const rest = waits ? sliced(0) : () => Promise.resolve();
+    await rest();
+    const all = m.sheets();
+    await rest();
+    const up = m.textures(Math.min(8, r.capabilities.getMaxAnisotropy()));
+    await rest();
     shared = { sheet: all.sheet, holes: all.holes, L: all.L, K: all.K, tex: [up.walls, up.cuts] };
   }
   town.mark("walls and signs are painted");
@@ -668,6 +673,11 @@ if (town.on) {
   now.frame();
   await now.shaders();
   town.mark("shaders");
+}
+// (The first picture asks every shader what it takes, all in one go: a third of a second on this PC. Asked one by one here, pictures in between.)
+if (town.on) {
+  const rest = sliced();
+  for (const p of r.info.programs ?? []) (p.getUniforms(), await rest());
 }
 for (let i = 0; i < (town.on ? 1 : 24); i++) {
   now.move(num("t", 40) + i / 30, 0);
