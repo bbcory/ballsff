@@ -1,0 +1,62 @@
+/**
+ * Arcade career: what does one takeover do to a season? The same man and the same nights, the old way (LIVE empty) and the new (its kind in LIVE).
+ *   bun scripts/gameday/takeover-season.ts <takeover id> <PG|SG|SF|PF|C> [seasons] [games a season] [first seed]
+ * He is 98 at everything, Legend, with a very good thumb. It fills as it does in the game and the thumb turns it on. One process, no browser.
+ * What the thumb has to learn for a kind is in takeover-teach/<kind>.ts, so two people never write in the same lines.
+ */
+import { toGame } from "@/lib/career/nba/engine/player";
+import { CareerGame } from "@/lib/career/nba/engine/game";
+import { askFor, mePlayer } from "@/lib/career/nba/engine/made-up";
+import { makeRng } from "@/lib/games/rng";
+import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
+import { LIVE, OWN, type OwnId } from "@/lib/rebuild/nba/play/takeovers/base";
+import type { Teach } from "./takeover-teach/types";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const [id = "sig.lockin", pos = "SG", S = "2", G = "82", first = "1"] = process.argv.slice(2);
+if (!(id in OWN)) throw new Error(`no such takeover: ${id}`);
+const kind = OWN[id as OwnId].kind;
+const teach: Teach | undefined = await import(`./takeover-teach/${kind}.ts`).then((m) => m.teach).catch(() => undefined);
+const at = ["PG", "SG", "SF", "PF", "C"].indexOf(pos);
+const base = mePlayer(at, 1, 26);
+const player = { ...base, now: Object.fromEntries(Object.keys(base.now).map((k) => [k, 98])), ceil: Object.fromEntries(Object.keys(base.ceil).map((k) => [k, 99])), open: true, sig: id, badges: { [id]: { xp: 999, tier: 5 } } } as any;
+const KEYS = ["pts", "reb", "ast", "stl", "blk", "tpm"] as const;
+const TOP = { pts: 4029, reb: 2149, ast: 1164, stl: 301, blk: 456, tpm: 402 };
+{
+  const cx = toGame(player).cx!;
+  console.log(`${id} (${OWN[id as OwnId].name}) ${pos} · carries sig ${cx.sig} kind ${cx.kind} rare ${cx.rare ?? cx.b?.[id]} · teaching file ${teach ? "yes" : "none"}`);
+}
+for (const on of [false, true]) {
+  LIVE.clear();
+  if (on) LIVE.add(kind);
+  const all: Record<string, number>[] = [];
+  let lit = 0;
+  for (let y = 0; y < Number(S); y++) {
+    const sum: Record<string, number> = Object.fromEntries(KEYS.map((k) => [k, 0]));
+    for (let i = 0; i < Number(G); i++) {
+      const seed = Number(first) * 100000 + y * 1000 + i;
+      const g = new CareerGame(askFor("full", seed, { player, role: { starter: true, share: 0.85 }, trust: 90, chem: 70 }), { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true, read: true } as any);
+      const rng = makeRng(seed + 17);
+      while (g.carry()) {
+        const h = g.hoop as any;
+        const thumb = new WholeThumb(h, h.career.team, rng, "sharp", "sharp");
+        let was = 0;
+        for (let q = 0; q < 32400; q++) {
+          if (h.sigReady && h.phase === "live" && h.takeOver()) was++;
+          if (!teach?.(h, id as OwnId, rng)) thumb.press();
+          if (g.tick()) break;
+        }
+        lit += was;
+        g.settle();
+      }
+      const st = g.result().stats as any;
+      for (const k of KEYS) sum[k]! += st[k] ?? 0;
+    }
+    all.push(sum);
+  }
+  const n = all.length;
+  console.log(`  ${on ? "new" : "old"} · turned on ${(lit / (n * Number(G))).toFixed(2)} a game · ` + KEYS.map((k) => {
+    const avg = all.reduce((a, s) => a + s[k]!, 0) / n, best = Math.max(...all.map((s) => s[k]!)), per = 82 / Number(G);
+    return `${k} ${(avg * per).toFixed(0)} (best ${(best * per).toFixed(0)}${best * per > TOP[k] ? ` OVER ${TOP[k]}` : ""})`;
+  }).join(" · "));
+}
+process.exit(0);
