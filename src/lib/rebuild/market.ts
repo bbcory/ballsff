@@ -585,9 +585,12 @@ function nextFaRoundInner(save: RebuildSave, fa: FaState, skip: Skip) {
 }
 
 /** Never spent on them: what a team needs through a season, and what its rookies cost beyond the usual reserve ($K). */
-const SEASON_MONEY = 5_000, SPRING_MONEY = 8_000;
-/** How the price falls, step by step, and where it stops: a tenth of what he is worth. Below that he rather waits for the season. */
-const FALL = 0.92, LOWEST = 0.1;
+const SEASON_MONEY = 3_000, SPRING_MONEY = 8_000;
+/** How the price falls, step by step, and where it stops: a twentieth of what he is worth. */
+const FALL = 0.92, LOWEST = 0.05;
+/** The least a good player comes for: that twentieth, and from 80 on clearly more than the minimum. */
+export const leastFor = (save: RebuildSave, p: Player): number =>
+  p.ovr > PS_TOP ? Math.max(Math.round(marketApy(p.p, p.ovr, p.age, p.exp, capScale(save.cap)) * LOWEST), p.ovr >= 80 ? Math.round(minSalary(p.exp) * 1.5) : 0) : 0;
 /**
  * Good players nobody can pay lower their price, all of them together, until a team that needs them can: for one year. At every step the best man
  * first; of the teams where he would play, the one with the most money left gets him. (The price used to stop at 57 percent. By the second summer
@@ -603,12 +606,14 @@ export function lastSignings(save: RebuildSave, skip: Skip = save.team) {
   const back = (t: number) => (cuts ? Math.max(0, ACTIVE_MAX - size[t]!) * minSalary(2) + Math.max(0, PS_MAX - sheets[t]!.ps) * PS_PAY + SEASON_MONEY : rookieReserve(save, t) + SPRING_MONEY);
   const left = save.teams.map((_, t) => (skipped(skip, t) ? 0 : sheets[t]!.space - committed(save, t) - back(t)));
   // (In spring half the way down: the cuts free money again.)
-  for (let k = 1, low = cuts ? LOWEST : LOWEST * 2; k > 0 && pool.some((p) => p.t === -1 && (fa.ask[p.id] ?? 1) > low); k *= FALL) {
+  const low = cuts ? LOWEST : LOWEST * 4, falls = () => pool.some((p) => p.t === -1 && (fa.ask[p.id] ?? 1) > low);
+  // (And once more when everybody has reached the lowest price.)
+  for (let more = 1; more >= 0; more = falls() ? 1 : more - 1) {
     for (const p of pool) {
       if (p.t !== -1) continue;
-      const apy = marketAsk(save, p).apy, spots = STARTERS[p.p] ?? 1;
+      const apy = Math.max(marketAsk(save, p).apy, leastFor(save, p)), spots = STARTERS[p.p] ?? 1;
       let best = -1;
-      for (let t = 0; t < left.length; t++) if (left[t]! >= apy && (cuts || size[t]! < rosterMax(save)) && (idx.room(t, p.p)[spots - 1] ?? 0) < p.ovr && (best < 0 || left[t]! > left[best]!)) best = t;
+      for (let t = 0; t < left.length; t++) if (left[t]! >= apy && (cuts || size[t]! < rosterMax(save)) && (idx.room(t, p.p)[cuts ? spots : spots - 1] ?? 0) < p.ovr && (best < 0 || left[t]! > left[best]!)) best = t;
       if (best < 0) {
         fa.ask[p.id] = Math.max(low, (fa.ask[p.id] ?? 1) * FALL);
         continue;

@@ -23,8 +23,8 @@ describe("the summer market for good players", () => {
         expect([s.space >= 0, s.active], `${l.season} ${t}`).toEqual([true, 53]);
       });
       expect(l.players.filter((p) => p.t < 0 && p.ovr >= 80).length).toBeLessThan(6);
-      // (Cheaper than he is worth, but nobody of 80 and better for the minimum, and never under a tenth.)
-      for (const p of l.players) if (p.t >= 0 && p.ovr >= 80 && p.k && !p.k.rk && p.k.s === l.season && p.k.base.length === 1 && p.p !== "K" && p.p !== "P") expect(capHit(p.k, l.season), `${p.p} ${p.ovr}`).toBeGreaterThan(minSalary(p.exp));
+      // (Cheaper than he is worth, but nobody of 80 and better for the minimum. In his first three seasons a team can hold his rights for it.)
+      for (const p of l.players) if (p.t >= 0 && p.exp > 3 && p.ovr >= 80 && p.k && !p.k.rk && p.k.s === l.season && p.k.base.length === 1 && p.p !== "K" && p.p !== "P") expect(capHit(p.k, l.season), `${p.p} ${p.ovr}`).toBeGreaterThan(minSalary(p.exp));
     }
   }, 180_000);
   it("your own team is not handed anybody", () => {

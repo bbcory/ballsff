@@ -15,7 +15,7 @@ import { makeRng, mixSeed } from "../games/rng";
 import { capFor, capHit, oneYear, PS_PAY, minSalary, lastSeason } from "./contracts";
 import { cleanDepth } from "./depth";
 import { draftOver, simToUser, startDraft } from "./draft";
-import { aiCapFix, aiExtend, aiResign, aiUdfa, answerSheet, faDone, lastSignings, nextFaRound, releaseExpired, startFreeAgency, type Terms } from "./market";
+import { aiCapFix, aiExtend, aiResign, aiUdfa, answerSheet, faDone, lastSignings, leastFor, nextFaRound, releaseExpired, startFreeAgency, type Terms } from "./market";
 import { ACTIVE_MAX, capSheet, log, POS_MIN, PS_MAX, PS_TOP, releasePlayer, type Result } from "./office";
 import { DEPTH_SIZE, POSITIONS } from "./positions";
 import { applyChange, progressLeague, retirePlayers } from "./progress";
@@ -148,7 +148,7 @@ export function cutDown(save: RebuildSave, t: number) {
   }
   const psIds = new Set(ps.map((p) => p.id));
   for (const p of cut) if (!psIds.has(p.id)) releasePlayer(save, p.id, t);
-  fillRoster(save, t);
+  fillRoster(save, t, true);
   save.depth[t] = aiDepth(save, t, rosterOf(save, t));
 }
 
@@ -156,12 +156,15 @@ export function cutDown(save: RebuildSave, t: number) {
  * Bring a team to 53 and a full practice squad with minimum deals from the
  * free-agent pool: short positions first, then the best available.
  */
-export function fillRoster(save: RebuildSave, t: number) {
+export function fillRoster(save: RebuildSave, t: number, /** Leaves the good free agents alone: they are still talking to everybody (market.ts lastSignings). */ plain = false) {
+  // (A good one doesn't come for the minimum, and only where that leaves enough for the last places.)
+  const least = (p: Player) => leastFor(save, p);
   /** The best free agent who passes (of two as good, the one listed first): one walk through the league, not a sorted copy each time. */
   const bestFree = (ok: (p: Player) => boolean): Player | undefined => {
     let best: Player | undefined;
+    const sheet = capSheet(save, t), spare = sheet.space - Math.max(0, ACTIVE_MAX - sheet.active) * minSalary(4) - PS_MAX * PS_PAY;
     for (const p of save.players) {
-      if (p.t !== -1 || (best && !(p.ovr > best.ovr)) || (p.inj && p.inj.w > 0) || !ok(p) || save.waivers.some((w) => w.id === p.id)) continue;
+      if (p.t !== -1 || (best && !(p.ovr > best.ovr)) || (p.inj && p.inj.w > 0) || (p.ovr > PS_TOP && (plain || least(p) > spare)) || !ok(p) || save.waivers.some((w) => w.id === p.id)) continue;
       best = p;
     }
     return best;
@@ -169,7 +172,7 @@ export function fillRoster(save: RebuildSave, t: number) {
   const sign = (p: Player, ps: boolean) => {
     p.t = t;
     p.st = ps ? "ps" : "act";
-    p.k = oneYear(save.season, ps ? PS_PAY : minSalary(p.exp));
+    p.k = oneYear(save.season, ps ? PS_PAY : Math.max(minSalary(p.exp), least(p)));
   };
   const count = (pos: Pos) => rosterOf(save, t).filter((p) => p.st === "act" && p.p === pos).length;
   for (const pos of POSITIONS) {
