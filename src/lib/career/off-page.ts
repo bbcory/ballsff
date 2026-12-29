@@ -15,8 +15,9 @@ export type Asked = { job: Job; arcade: boolean };
 export type Said = { ok: true; out: unknown } | { ok: false; message: string; broken: boolean };
 
 const SLOW = new Set(["c:declare", "c:next", "pre:league", "pre:draft"]);
-/** Is this one of the steps that holds a page for seconds? */
-export const holdsThePage = (sport: CareerSport, todo: string): boolean => sport === "nfl" && SLOW.has(todo);
+/** Is this one of the steps that holds a page for seconds? (Skip ahead: only as a pro, and more than a week of it.) */
+export const holdsThePage = (sport: CareerSport, todo: string, stage?: string, option?: string): boolean =>
+  sport === "nfl" && (SLOW.has(todo) || (todo === "skip" && stage === "pro" && option !== "week"));
 
 export function offPage<T>(job: Job, here: () => T): Promise<T> {
   /** On the page after all: a frame first, so the waiting sign is up. */

@@ -1,6 +1,7 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
+import { loadCareer } from "@/lib/career/store";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
 import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
@@ -309,12 +310,18 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const doTodo = (t: Todo, input?: { option?: string; score?: number }, then?: () => void) => {
     const here = () => act(kit, save, t.id, input, { show: !!arcade });
     const picked = !!input?.option && (t.kind === "choice" || t.kind === "decision");
-    if (!holdsThePage(sport, t.id)) return work(() => (settle(here(), picked), then?.()));
-    // Football's draft takes seconds: off the page, so the waiting sign moves and nothing freezes.
+    if (!holdsThePage(sport, t.id, kit.world.now(save.world, save.player).stage, input?.option)) return work(() => (settle(here(), picked), then?.()));
+    // Football's draft and its long skips take seconds: off the page, so the waiting sign moves and nothing freezes.
     if (busy) return;
     setBusy(true);
     void offPage<Out>({ kind: "act", sport, save, todo: t.id, input, show: !!arcade }, here)
-      .then((out) => (settle(out, picked), then?.()))
+      .then(async (out) => {
+        // (Only over the career it started from: one changed or deleted meanwhile is left as it is.)
+        const kept = await loadCareer(sport, slot).catch(() => undefined);
+        if (kept === null || (kept && kept.updated > save.updated)) return void (toast.error("Your career changed while that was running. Open it again."), onExit());
+        settle(out, picked);
+        then?.();
+      })
       .catch((e: unknown) => void toast.error(e instanceof Error ? e.message : "That didn't work. Try again."))
       .finally(() => setBusy(false));
   };
