@@ -114,7 +114,7 @@ export function hoopsCourt(c: C2, z = 4.5) {
   c.arc(0, z + 4, 1.3, 0, Math.PI * 2);
   c.stroke();
   // (Narrow: an upright phone sees only so much road this close.)
-  word(c, "HOOPS ST", 1.3, edge + 4.4, 8, 4.6);
+  word(c, "HOOPS ST", 2.1, edge + 3.5, 8, 4.6);
 }
 
 /** Arrows of colour across the road before a crossing: three, one behind the other. */
