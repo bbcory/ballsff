@@ -13,13 +13,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # To check a version: put its pushed id in sha, pick how many runs in n, push this branch. Mac only (WebKit).
-        n: [1, 2, 3, 4, 5]
-        version: [final]
+        # Football story scenes skipped one after another, new against the old live, two Macs each.
+        n: [1, 2]
+        version: [new, old]
         engine: [webkit]
         include:
-          - version: final
-            sha: c44eb443e810aacf830339bc0a29e3cf994ec5f9
+          - version: new
+            sha: c710771931c49c70113ddb7d2ff4a35f304c10f0
+          - version: old
+            sha: 2ae20834c18154bd768d4224978dbc398d8da215
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,6 +41,7 @@ jobs:
           SUPABASE_URL: http://127.0.0.1:9
         run: |
           bun install --frozen-lockfile >/dev/null
+          python3 ../tool/scripts/crash-rounds/stack.py
           bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$RUNNER_TEMP/built" > "$RUNNER_TEMP/build.log" 2>&1 || (tail -40 "$RUNNER_TEMP/build.log"; exit 1)
       - name: Browser
         run: |
@@ -51,16 +54,13 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
-          bun tool/scripts/crash-rounds/gate.ts "$RUNNER_TEMP/built" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 5 2>&1 | tee "$RUNNER_TEMP/gate.log"
+          bun tool/scripts/crash-rounds/skips.ts "$RUNNER_TEMP/built" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" nfl 40 2>&1 | tee "$RUNNER_TEMP/gate.log"
       - name: Result
         if: always()
         run: |
           f="$RUNNER_TEMP/gate.log"; [ -f "$f" ] || exit 0
-          r=$(grep -c "back in the City:" "$f" || true)
-          first=$(grep "^LOAD first:" "$f" | awk '{print $3}')
-          mem=$(grep "back in the City:" "$f" | sed -E 's/.*round ([0-9]+),.*our graphics ([0-9]+) MB.*graphics-process:([0-9]+) web:([0-9]+).*/r\1 ours \2 gpu \3 web \4/' | tr '\n' ';')
-          why=$(grep -E "^(CRASH EVENT|STOPPED)" "$f" | cut -c1-160 | tr '\n' ' ')
-          echo "::notice title=${{ matrix.version }} ${{ matrix.n }}::rounds $r of 5, first City $first s; $mem ${why:-no crash}"
+          sum=$(grep -E "^SUMMARY" "$f" | cut -c1-900); who=$(grep -E "^LIVE CONTEXTS" "$f" | cut -c1-600); why=$(grep -E "^(CRASH|STOPPED|PAGEERROR)" "$f" | head -2 | cut -c1-200 | tr '\n' ' ')
+          echo "::notice title=${{ matrix.version }} ${{ matrix.n }}::${sum:-no summary} || $why || $who"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,0 +1,5 @@
+# Adds "&stack=1" to the career test page: 40 story scenes waiting on the home page. Run from the app's folder, before the build.
+p = "scripts/athlete/career.tsx"
+s = open(p, encoding="utf-8").read()
+i = s.index('if (go === "front" && !q.get("cards"))')
+open(p, "w", encoding="utf-8").write(s[:i] + 'if (q.get("stack")) {\n  const eng = await import("@/lib/career/tale/engine");\n  const packs = (kit as any).tale as any[];\n  const begun = eng.startTale(packs, save) as any;\n  const all = packs.flatMap((p: any) => p.moments.map((m: any) => ({ p, m })));\n  const made: any[] = [], seen = new Set<string>();\n  const add = ({ p, m }: any) => { if (seen.has(m.id)) return; try { const x = eng.show(m, eng.taleNow(kit as never, p, begun), "Monday") as any; if (x.beats.length) { seen.add(m.id); made.push(x); } } catch {} };\n  all.filter((a: any) => a.m.id === "nba.call.uncle").forEach(add);\n  const step = Math.max(1, Math.floor(all.length / 45));\n  for (let j = 0; j < all.length && made.length < 40; j += step) add(all[j]);\n  Object.assign(save, begun, { story: { ...begun.story, queue: made } });\n  (window as any).STACK = made.map((x) => x.id);\n}\n' + s[i:])
