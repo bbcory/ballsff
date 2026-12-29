@@ -116,7 +116,7 @@ const CALL_PEOPLE = [PRUETT, RUSK, SPOTTER, RECEIVER, ABEL, HEAD, CLIPBOARD, SON
 const AGENT_FACES: Readonly<Record<string, TaleFace>> = {
   deal: man("agent-deal", "Your agent", 71, 180, { skin: "#8d5a3c", head: "o", frame: "lean", face: { age: 0.65, fold: 0.45, bags: 0.3, lids: 0.3, smile: -0.2, bones: 0.2 }, hair: ["sidepart", "#15110f"], beard: ["circle", "#15110f"], brow: [4, "#15110f"], eye: "#2a1509" }, SUIT("#27324f", WHITE, { glasses: "round", glassC: INK })),
   // (A man: every name the football world makes for an agent is a man's.)
-  brand: man("agent-brand", "Your agent", 72, 188, { skin: "#d9a684", head: "c", frame: "natural", face: { age: 0.6, fold: 0.45, bags: 0.25, cheeks: 0.2, jaw: 0.2, smile: 0.6 }, hair: ["slick", "#74502f"], beard: ["shadow", "#74502f"], brow: [5, "#74502f"], eye: "#4a6a7a" }, SUIT("#e8735a", CREAM)),
+  brand: man("agent-brand", "Your agent", 72, 188, { skin: "#d9a684", head: "c", frame: "natural", face: { age: 0.8, fold: 0.6, bags: 0.45, jaw: 0.3, smile: 0.5 }, hair: ["slick", GRAY], beard: ["circle", GRAY], brow: [8, GRAY], eye: "#4a6a7a" }, SUIT("#e8735a", CREAM)),
   steady: man("agent-steady", "Your agent", 72, 205, { skin: "#a87450", head: "r", frame: "natural", flesh: { belly: 0.25 }, face: { age: 0.8, fold: 0.5, bags: 0.5, smile: 0.2 }, hair: ["crew", GRAY], beard: ["stubble", GRAY], brow: [6, GRAY], eye: "#4a2a16" }, SUIT(BROWN, SAND)),
 };
 
