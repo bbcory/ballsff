@@ -2255,7 +2255,8 @@ export class PlaySim {
     if (this.o.take !== "xray" || this.phase !== "live" || !this.ball.held || this.t > TAKE.xray.secs) return [];
     const deep = this.targets.map((r) => ({ r, at: this.meet(r, "lob") })).filter((g) => g.at[1] >= TAKE.xray.deep);
     // Gold: the one with the most room, where he and they are all headed in the next second. A guess: they can still get there.
-    const soon = (e: Ent): [number, number] => [e.x + e.vx * 0.8, e.y + e.vy * 0.8];
+    const on = 1.6 - this.t; // (The same moment throughout, so the gold does not hop about.)
+    const soon = (e: Ent): [number, number] => [e.x + e.vx * on, e.y + e.vy * on];
     let best = "", room: number = TAKE.xray.room;
     for (const g of deep) {
       const [x, y] = soon(g.r);

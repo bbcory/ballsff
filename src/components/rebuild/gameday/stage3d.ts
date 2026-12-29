@@ -2931,14 +2931,15 @@ export class Stage {
       const color = g.open ? 0xffd21f : 0x7fd4ff, beat = g.open ? 1 + Math.sin(clock * 12) * 0.08 : 1;
       man.visible = true;
       man.position.set(g.x - HALF, 0, -g.y);
-      man.scale.setScalar((g.open ? 1.25 : 1) * beat);
+      man.scale.setScalar((g.open ? 2.8 : 2.1) * beat);
       const mat = (man.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
       mat.color.setHex(color, THREE.SRGBColorSpace);
-      mat.opacity = g.open ? 0.8 : 0.45;
-      this.ring(g.x, g.y, g.open ? 1.3 : 0.9, color, 0.95);
+      mat.opacity = g.open ? 0.95 : 0.7;
+      this.ring(g.x, g.y, g.open ? 2.2 : 1.5, color, 1);
+      this.ring(g.x, g.y, g.open ? 2.2 : 1.5, color, 0.35, true);
       // Dots from the man to where he is going.
       const r = sim.byId.get(g.id);
-      if (r) for (let k = 1; k < 8; k++) this.ring(r.x + ((g.x - r.x) * k) / 8, r.y + ((g.y - r.y) * k) / 8, g.open ? 0.22 : 0.16, color, 0.9, true);
+      if (r) for (let k = 1; k < 8; k++) this.ring(r.x + ((g.x - r.x) * k) / 8, r.y + ((g.y - r.y) * k) / 8, g.open ? 0.4 : 0.26, color, 0.95, true);
     });
     for (let i = seen.length; i < this.ghosts.length; i++) (this.ghosts[i] as THREE.Group).visible = false;
   }
@@ -2947,7 +2948,7 @@ export class Stage {
   private ghost() {
     const mat = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false });
     const g = new THREE.Group();
-    for (const [geo, x, y] of [[new THREE.CapsuleGeometry(0.28, 0.5, 4, 10), 0, 1.2], [new THREE.SphereGeometry(0.19, 10, 8), 0, 1.95], [new THREE.CapsuleGeometry(0.13, 0.55, 3, 8), -0.17, 0.42], [new THREE.CapsuleGeometry(0.13, 0.55, 3, 8), 0.17, 0.42]] as const) {
+    for (const [geo, x, y] of [[new THREE.CapsuleGeometry(0.28, 0.5, 4, 10), 0, 1.2], [new THREE.SphereGeometry(0.19, 10, 8), 0, 1.95], [new THREE.CapsuleGeometry(0.13, 0.55, 3, 8), -0.17, 0.42], [new THREE.CapsuleGeometry(0.13, 0.55, 3, 8), 0.17, 0.42], [new THREE.CylinderGeometry(0.07, 0.07, 3, 6), 0, 3.6]] as const) {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, 0);
       m.renderOrder = 6;
@@ -2963,10 +2964,10 @@ export class Stage {
     const take = sim.ball.air ? sim.o.take : undefined;
     if (take !== "rocket" && take !== "moon") return void (this.lastTail = null);
     const now = this.ball.position, was = (this.lastTail ??= now.clone()), rocket = take === "rocket";
-    const n = Math.min(10, Math.ceil(was.distanceTo(now) / 0.25));
+    const n = Math.min(10, Math.ceil(was.distanceTo(now) / (rocket ? 0.25 : 0.9)));
     for (let k = 1; k <= n; k++) {
       const u = k / n;
-      this.sparks.emit(was.x + (now.x - was.x) * u, was.y + (now.y - was.y) * u, was.z + (now.z - was.z) * u, 0, 0, 0, rocket ? (k % 2 ? 0xff7a1a : 0xffd21f) : 0x9fc4ff, rocket ? 0.3 : 1.6, 0);
+      this.sparks.emit(was.x + (now.x - was.x) * u, was.y + (now.y - was.y) * u, was.z + (now.z - was.z) * u, 0, 0, 0, rocket ? (k % 2 ? 0xff7a1a : 0xffd21f) : 0x3d63b8, rocket ? 0.3 : 1.1, 0);
     }
     was.copy(now);
   }

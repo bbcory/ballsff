@@ -32,7 +32,7 @@ export const TAKE = {
   /** Hangs: he goes up for it, over one man. A second one under it costs far more, and the hang gives them time to get there. */
   moon: { speed: 0.85, range: 8, hang: 1.4, base: 3, arc: 0.25, up: 0.14, crowd: 0.14, trust: 0.7 },
   /** Seconds after the snap the ghosts are up, and how far downfield a man has to be headed to have one. */
-  xray: { secs: 1.1, deep: 18, room: 5, rush: 0.32 },
+  xray: { secs: 1.1, deep: 18, room: 3, rush: 0.4 },
 } as const;
 
 /** The line under a takeover's name: the new one for these three under the new look, its own otherwise. */
