@@ -22,7 +22,7 @@ import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
 import { ownStep } from "./takeovers";
 import { anew, forget } from "./takeovers/base";
-import { atTheRim, upToHim } from "./takeovers/playmaking";
+import { atOnce, atTheRim, thrownTo, upToHim } from "./takeovers/playmaking";
 import { farAs, inAir, inSpot, letsGo, second, shotFrom, staysUp, wentIn } from "./takeovers/shooting";
 import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, nose, inTheAir, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
 import { roomy } from "./glass";
@@ -1261,6 +1261,7 @@ export class HoopSim {
     if (!t) return;
     const free = this.canLob(e, t) || (this.arc !== null && arcLob(this, e, t));
     const lob = free || upToHim(this, e, t);
+    thrownTo(this, e, t, lob);
     const risk = this.passRisk(e, t);
     // Over the top there are fewer hands in the way; a person's passes along the outside are safe unless he throws
     // one straight at somebody.
@@ -3009,6 +3010,8 @@ export class HoopSim {
         this.events.push({ k: "catch", n: this.n, e: to.i });
         // Up there already: he throws it down. Short of the rim (somebody cut him off) it is just a catch.
         if (b.lob && this.mode === "half" && rimDist(to.x, to.y) <= 8.5) this.gather(to, true, true);
+        // (Everybody Eats: he was the free man. takeovers/playmaking.ts)
+        else if (atOnce(this, to)) this.gather(to, true);
         b.lob = false;
       }
       return;

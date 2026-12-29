@@ -7,7 +7,7 @@ import { fineOf } from "../career";
 import { clamp, rimDist } from "../court";
 import { dunkReach } from "../shot";
 import type { Ent, HoopSim } from "../sim";
-import { owns, rare, type Kind } from "./base";
+import { mem, owns, rare, type Kind } from "./base";
 
 /**
  * Dime Time: how near the rim the man has to be by how rare it is (feet, Bronze, Legend), the legs he needs, how far off the rim the pass has to come from; and how
@@ -19,6 +19,26 @@ export function upToHim(sim: HoopSim, e: Ent, t: Ent): boolean {
   if (sim.mode !== "half" || t.down || t.stun > 0 || !owns(sim, e, "sig.maestro")) return false;
   const [a, b] = DIME.near;
   return rimDist(t.x, t.y) <= a + (b - a) * rare(e) && rimDist(e.x, e.y) >= DIME.from && dunkReach(t.pl.a, t.pl.ht, t.pl.cx?.f) >= DIME.legs;
+}
+/** Everybody Eats: how open a man has to be to glow by how rare it is (Bronze, Legend; 1 is nobody near), how open still when he has it, and what a shot of his has to be worth (points). */
+export const EATS = { free: [0.4, 0.25], still: 0, worth: 0.9 } as const;
+/** Everybody Eats: this one is really free, somewhere he can shoot from. */
+export function glows(sim: HoopSim, me: Ent, t: Ent): boolean {
+  if (sim.mode !== "half" || t.side !== me.side || t === me || t.act !== "idle" || t.down || t.stun > 0 || !owns(sim, me, "pure.ply")) return false;
+  const [a, b] = EATS.free;
+  if (sim.openness(t) < a + (b - a) * rare(me)) return false;
+  const r = sim.peek(t);
+  return r.base * (r.three ? 3 : 2) >= EATS.worth;
+}
+/** The pass is on its way to him: did he glow as it was thrown? (sim.ts `throwBall`) */
+export function thrownTo(sim: HoopSim, me: Ent, t: Ent, lob: boolean): void {
+  if (owns(sim, me, "pure.ply")) mem(sim).ply = !lob && glows(sim, me, t) ? t.i : undefined;
+}
+/** He has it: straight up with it, unless his man has got back to him. Worth what a shot of his is worth, no more. */
+export function atOnce(sim: HoopSim, t: Ent): boolean {
+  if (!sim.career?.tap || mem(sim).ply !== t.i) return false;
+  mem(sim).ply = undefined;
+  return owns(sim, sim.me(), "pure.ply") && t !== sim.me() && sim.openness(t) >= EATS.still;
 }
 /** What that costs when it isn't a lob anybody would throw: whoever is at the rim can get to it, the taller the more. Who, and how likely. */
 export function atTheRim(sim: HoopSim, t: Ent): { p: number; by: number } {
@@ -49,8 +69,10 @@ export function sitsDown(sim: HoopSim, h: Ent, d: Ent, beat: number, caught: boo
 
 export const PLAYMAKING: Kind = {
   sights(sim, me, id) {
+    if (sim.ball.state !== "held" || sim.ball.holder !== me.i) return [];
+    if (id === "pure.ply") return sim.ents.filter((t) => glows(sim, me, t)).map((t) => ({ k: "man" as const, e: t.i, how: "glow" as const }));
     // (Dime Time: whoever he could throw it up to lifts a hand.)
-    if (id !== "sig.maestro" || sim.ball.state !== "held" || sim.ball.holder !== me.i) return [];
+    if (id !== "sig.maestro") return [];
     return sim.ents.filter((t) => t.side === me.side && t !== me && upToHim(sim, me, t)).map((t) => ({ k: "man" as const, e: t.i, how: "hand" as const }));
   },
 };

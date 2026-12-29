@@ -106,3 +106,40 @@ describe("Dime Time", () => {
     expect(sights(top(false).s)).toEqual([]);
   });
 });
+
+describe("Everybody Eats", () => {
+  /** He has it out top, a shooter stands in the corner with his man `gap` feet off him. */
+  function corner(on: boolean, gap: number, tp = 86, back = false) {
+    const team = (tag: string) => Array.from({ length: 10 }, (_, q) => man(tag, q)), us = team("h");
+    us[1] = { ...us[1]!, id: "me", cx: { f: fineOf(us[1]!), feel: true, kind: "ply", sig: "pure.ply", rare: 5 } };
+    us[2] = { ...us[2]!, a: { ...us[2]!.a, tp } };
+    const s = new HoopSim({ seed: 5, off: [], teams: [us, team("a")], mode: "game", quarter: 12, human: [true, false], arcade: { flow: true, plays: true, guard: true, clock: 2 }, career: { team: 0, id: "me", chem: 60, trust: 60, tap: { heat: 100, left: 0 } } });
+    const me = s.me()!, t = s.ents.find((e) => e.side === 0 && e.pl.id === "h2")!, m = s.ents[t.man]!;
+    s.ents.forEach((e) => ([e.x, e.y, e.vx, e.vy] = [e.side ? 48 : 40, 44, 0, 0]));
+    [me.x, me.y, t.x, t.y, m.x, m.y] = [25, 32, 3, 8, 3 + gap, 8];
+    s.phase = "live";
+    s.ball.state = "held";
+    s.ball.holder = me.i;
+    if (on) s.takeOver();
+    const lit = sights(s).some((q) => q.k === "man" && q.e === t.i && q.how === "glow");
+    s.throwBall(me, t.i);
+    let up = -1;
+    for (let i = 0; i < 80 && up < 0; i++) {
+      [t.x, t.y, t.vx, t.vy] = [3, 8, 0, 0];
+      [m.x, m.y] = [back && i > 5 ? 4.5 : 3 + gap, 8];
+      s.step();
+      const got = s.events.find((e) => e.k === "catch" && e.e === t.i);
+      if (got && s.n - got.n <= 1) up = t.act === "shoot" ? 1 : 0;
+    }
+    return { lit, up };
+  }
+  it("the free man glows and shoots as he catches it, only with it on", () => {
+    expect(corner(true, 16)).toEqual({ lit: true, up: 1 });
+    expect(corner(false, 16)).toEqual({ lit: false, up: 0 });
+  });
+  it("a man who is covered doesn't, nor somebody who can't shoot from there, nor when his man gets back in time", () => {
+    expect(corner(true, 3)).toEqual({ lit: false, up: 0 });
+    expect(corner(true, 16, 35).lit).toBe(false);
+    expect(corner(true, 16, 86, true)).toEqual({ lit: true, up: 0 });
+  });
+});
