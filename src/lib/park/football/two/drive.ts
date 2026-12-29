@@ -2,6 +2,7 @@
  * TWO ON TWO at the Lot, one drive (BB Players/FREE-FOOTBALL.md): so many yards to the end zone, four downs, a touchdown or not. Pure: where the next down starts, how good the
  * corners are in it, when it is over. What happens in a down is the engine's (rebuild/play/two-on-two.ts).
  */
+import { bitesOn } from "./bites";
 import type { Rng } from "@/lib/games/rng";
 import type { Play } from "@/lib/rebuild/play/design";
 import type { Feel } from "@/lib/rebuild/play/feel";
@@ -73,6 +74,8 @@ export function twoOnTwo(o: { off: PlayOptions["off"]; def: PlayOptions["def"]; 
   // (Who covers is himself: nobody walks in.)
   if (d.from !== undefined && you === "catch") {
     s.against(pairOf(d.row ?? 0).how, d.down === 1);
+    // (The one on him makes something of how he runs, for as long as this drive lasts: bites.ts.)
+    if (bitesOn()) s.thinks(d.n, o.rng.next());
     // (Until they stand there.)
     if (d.down === 1) s.breath = Math.max(s.breath, DRIVE.walk);
   }
