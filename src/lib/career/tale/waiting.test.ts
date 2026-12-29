@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CareerSave } from "../contract";
 import type { TalePack } from "./types";
-import { thin, WAITING } from "./waiting";
+import { answered, offered, thin, WAITING } from "./waiting";
 
 const m = (id: string, more: object = {}) => ({ id, stage: ["pro"], ...more });
 const pack = { moments: [m("a"), m("b"), m("c"), m("d"), m("e"), m("key", { must: true })] } as unknown as TalePack;
@@ -21,6 +21,18 @@ describe("what waits to be read", () => {
     const main = { moments: [m("k1", { must: true }), m("k2", { must: true }), m("k3", { must: true }), m("k4", { must: true })] } as unknown as TalePack;
     const four = save([q("k1", 1), q("k2", 2), q("k3", 3), q("k4", 4)], { "base.waiting": 0, "base.chapter": "before", "base.chapterAt": 0 });
     expect(ids(thin([main], four, "predraft", true))).toEqual(["k2", "k3", "k4"]);
+  });
+  it("lets the playing days go at retirement", () => {
+    const both = { moments: [m("k", { must: true }), m("end", { must: true, stage: ["retired"] })] } as unknown as TalePack;
+    expect(ids(thin([both], save([q("k", 1), q("end", 9)]), "retired", false))).toEqual(["end"]);
+  });
+  it("offers one of those that waited, then no other until the career moves", () => {
+    const s = save([q("a", 1), q("b", 2), q("c", 9)]);
+    expect(s.story.queue.map((x) => offered(s, x as never))).toEqual([true, true, true]);
+    const read = answered(s);
+    expect(read.story.queue.map((x) => offered(read, x as never))).toEqual([false, false, true]);
+    const later = { ...read, story: { ...read.story, step: 10 } };
+    expect(offered(later, later.story.queue[0] as never)).toBe(true);
   });
   it("lets an old pile go one a game, not all at once", () => {
     const old = save([q("a", 1), q("b", 2), q("c", 3), q("d", 4), q("e", 5)], {});

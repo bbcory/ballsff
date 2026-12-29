@@ -13,6 +13,7 @@ import { towardLine, type Practice } from "@/lib/career/practice";
 import { worthAsking } from "@/lib/career/week";
 import { castOf } from "@/lib/career/story/engine";
 import type { Played } from "@/lib/career/story/types";
+import { answered, offered } from "@/lib/career/tale/waiting";
 import { isTale, readsOn } from "@/lib/career/tale/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
@@ -222,7 +223,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   /** Shown before and put off: it waits behind everything new. */
   const putOff = (q: Played, s = save) => isTale(q) && !!q.tale.brief && !!s.tale?.open.includes(q.id) && (q.at < s.story.step || later.includes(q.id));
   const over = !!arcade && now.stage === "retired";
-  const inTurn = [...known.filter((q) => !putOff(q)), ...known.filter((q) => putOff(q))];
+  // (One a day: after he reads one, the others that waited stay back until the career moves on. Not once he has retired.)
+  const today = over ? known : known.filter((q) => offered(save, q));
+  const inTurn = [...today.filter((q) => !putOff(q)), ...today.filter((q) => putOff(q))];
   const waiting = over ? [...inTurn.filter((q) => !WALL.test(q.id)), ...inTurn.filter((q) => WALL.test(q.id))] : inTurn;
   const front = waiting[0] && readsOn(waiting[0], save);
   const led = !!front && lead?.id === `${front.id}${front.at}`;
@@ -371,12 +374,12 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   };
   const readOne = (pick?: string) => {
     if (!scene) return;
-    const s = reply(kit, save, scene.id, pick);
+    const r = reply(kit, save, scene.id, pick), s = isTale(scene) ? answered(r) : r;
     set(s);
     // Goes on to whoever is next, but never back to somebody he just put off.
     const waits = isTale(scene) && !!s.tale?.open.includes(scene.id);
     if (waits) setLater((was) => [...was, scene.id]);
-    if (!waiting.some((q) => (q.id !== scene.id || q.at !== scene.at) && !putOff(q))) setReading(false);
+    if (!waiting.some((q) => (q.id !== scene.id || q.at !== scene.at) && !putOff(q) && (over || offered(s, q)))) setReading(false);
     else if (over && ++run.current >= 3) (setReading(false), go("home"));
   };
   const night = draft ? kit.world.draftNight(save.world) : null;
@@ -677,7 +680,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           scene={scene}
           save={save}
           colors={colors}
-          more={waiting.length - 1}
+          more={waiting.filter((q) => q !== front && (over || !isTale(q) || q.at >= save.story.step)).length}
           onDone={(pick) => readOne(pick)}
           onLater={() => readOne()}
         />
@@ -689,7 +692,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           save={save}
           me={p}
           colors={colors}
-          more={waiting.length - 1}
+          more={waiting.filter((q) => q !== front && (over || !isTale(q) || q.at >= save.story.step)).length}
           onSkipAll={readAll}
           onDone={readOne}
         />
