@@ -32,6 +32,9 @@ export interface Seat {
 }
 /** This much ground is seen under his feet; half the picture's height as an angle (38 degrees high on a phone lying down), a little inside. */
 export const FEET = { under: 0.7, half: 0.31 };
+/** Upright, how far down the point looked at goes (ft, 60 ahead). It was 9.4: half the picture was bare road under his feet. Now he
+ * stands a third up from the bottom and the street has the rest. One number for every street. */
+export const UP_TIP = 2;
 /** His middle, feet up. */
 const MID = 3.3;
 /** The screen's width over its height (a test names its own; with no screen, a phone lying down). */
