@@ -17,7 +17,7 @@ import type { Cue, Venue } from "./ear";
 import { familyOf } from "./ear";
 import { echo, ROOM } from "./room";
 import { houseNow, houseQuiet } from "./house";
-import { BED, BEDS } from "./beds";
+import { bedHeight, BEDS } from "./beds";
 
 /** Voices at once. */
 const MOST = 14;
@@ -242,7 +242,7 @@ export class Mix {
    * It comes in with the court, goes out at a pause and the end (`stir` −1) and rises a little with the game (`stir` 0 to 1).
    */
   murmur(stir: number) {
-    const to = stir < 0 || !this.venue ? 0 : BED[this.venue] * (0.85 + 0.3 * stir);
+    const to = stir < 0 || !this.venue ? 0 : bedHeight(this.venue) * (0.85 + 0.3 * stir);
     if (!this.bed) {
       // (After the game's own sounds: they are needed first.)
       if (to <= 0 || !this.venue || (this.sport && tapeState(this.sport) === "waiting")) return;
@@ -280,7 +280,7 @@ export class Mix {
   private standBack(at: number) {
     if (!this.bed || houseNow()) return;
     const g = this.bed.gain.gain;
-    g.setTargetAtTime(BED[this.venue!] * 0.45, at, 0.05);
+    g.setTargetAtTime(bedHeight(this.venue!) * 0.45, at, 0.05);
     this.under = at + 0.9;
   }
 
