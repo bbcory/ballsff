@@ -6,7 +6,11 @@
 import { seasonOf } from "./season";
 import type { Moment, TaleLine, TaleNow, TalePack } from "./types";
 
-const seasons = (n: TaleNow) => seasonOf(n.save.tale)?.n ?? 0;
+// (The season he walked away from before a game of it isn't one of his.)
+const seasons = (n: TaleNow) => {
+  const d = seasonOf(n.save.tale);
+  return d ? Math.max(1, d.n - (d.g ? 0 : 1)) : 0;
+};
 // (From the save itself: the story's cast calls an unnamed parent "Mom", and it may be Dad.)
 const parent = (n: TaleNow) => n.save.story.cast.parent ?? "Somebody";
 const narr = (t: TaleLine["t"]): TaleLine => ({ who: "narrator", t });

@@ -99,6 +99,8 @@ export function legacyCard(sport: CareerSport, pos: CareerPos, facts: FiledFact[
   const chases: Chase[] = [...big, ...season, ...round.sort((a, b) => b.near - a.near).map(({ near: _, ...c }) => c)].slice(0, 3);
   if (!n("allstar") && chases.length < 3) chases.push({ label: "Your first all-star season", have: 0, goal: 1, note: "Not there yet" });
   const { score } = legacyOf(facts, lines);
-  const close = deeds(BAR - score);
-  return { vote: hofVote(score, 1, 0.5).pct, won: honors.filter((h) => h.n), chases, ...(close ? { close } : {}) };
+  // (A man who has retired is chasing nothing: what he won and how the vote looks are all that's left to say.)
+  const done = facts.some((f) => f.k === "retire");
+  const close = done ? "" : deeds(BAR - score);
+  return { vote: hofVote(score, 1, 0.5).pct, won: honors.filter((h) => h.n), chases: done ? [] : chases, ...(close ? { close } : {}) };
 }

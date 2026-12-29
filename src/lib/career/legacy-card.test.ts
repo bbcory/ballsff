@@ -24,4 +24,9 @@ describe("the legacy card", () => {
     const facts = Array.from({ length: 8 }, (_, i) => ({ k: "allpro", s: 2027 + i })) as unknown as FiledFact[];
     expect(legacyCard("nfl", "QB", facts.slice(0, 7), [line({ pyd: 4000 })])!.close).toMatch(/^(One|A) .*would make it close\.$/);
   });
+  it("chases nothing once he has retired", () => {
+    const c = legacyCard("nba", "PG", [{ k: "retire" }] as unknown as FiledFact[], [line({ pts: 44, ast: 20 })])!;
+    expect(c.chases).toEqual([]);
+    expect(c.close).toBeUndefined();
+  });
 });

@@ -24,6 +24,8 @@ export function LegacyTab({ kit, save, colors, onGuy }: { kit: Kit; save: Career
   const undrafted = save.facts.some((f) => f.k === "draft.undrafted");
   const cols = mainStats(save.sport, p.pos);
   const pct = Math.min(100, (leg.score / BAR) * 100);
+  // (His career is over: nothing is said as if more could come.)
+  const done = save.facts.some((f) => f.k === "retire");
   const total = (stage: SeasonLine["stage"]) => {
     const xs = lines.filter((l) => l.stage === stage);
     return { gp: xs.reduce((n, l) => n + l.gp, 0), v: (k: string) => xs.reduce((n, l) => n + (l.stats[k] ?? 0), 0), n: xs.length };
@@ -37,8 +39,8 @@ export function LegacyTab({ kit, save, colors, onGuy }: { kit: Kit; save: Career
         <b>{leg.score}</b>
       </div>
       <div className="min-w-0 flex-1">
-        <h2>{pct >= 100 ? "Hall of Fame career" : pct >= 70 ? "In the conversation" : pct >= 35 ? "A real career" : pct > 0 ? "A good start" : "Nothing in the book yet"}</h2>
-        <p>{pct >= 100 ? "The rest is about how high." : `${Math.max(0, BAR - leg.score)} more for a strong case for the Hall of Fame.`}</p>
+        <h2>{pct >= 100 ? "Hall of Fame career" : pct >= 70 ? "In the conversation" : pct >= 35 ? "A real career" : pct > 0 ? (done ? "It's in the book" : "A good start") : "Nothing in the book yet"}</h2>
+        <p>{pct >= 100 ? "The rest is about how high." : done ? `${Math.max(0, BAR - leg.score)} short of a strong case for the Hall of Fame.` : `${Math.max(0, BAR - leg.score)} more for a strong case for the Hall of Fame.`}</p>
       </div>
     </section>
   );
