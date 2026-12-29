@@ -10,6 +10,7 @@
  * What is here: the tuning, the tell, the cue, what STEAL and CONTEST do, the computer's attack, the HEAT meter. Where
  * they touch the game is one line each in sim.ts, behind `this.arcade`.
  */
+import { grip } from "./bigman";
 import { Guarding, handUp } from "@/lib/park/game/onball";
 import { parkFirst, parkSecond } from "@/lib/park/game/rules";
 import { picker, swatter } from "./ratings";
@@ -571,7 +572,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
   // (A move that caught him: his hand is late too.)
   const safe = a.safe.e === h.i && sim.n < a.safe.until ? PLAYS2.reachAfter : 1;
   const hands = picker(sim, d) * holdsOn(sim, h, d);
-  const own = roll < p * safe * hands;
+  const own = roll < p * safe * hands * grip(sim, h);
   // (`read`: the right answer always gets at least a finger on it, or there would be nothing in giving it.)
   const touch = !own && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? READ.finger * (a.tell?.caught ? READ.late : 1) : finger(sim)) * calm * safe;
   const ok = own || (touch && parkSecond(sim, d));
@@ -868,7 +869,7 @@ export function arcRead(sim: HoopSim, h: Ent, d: Ent, sx: number, sy: number, be
     // (Caught leaning he can still be right, but then it is all he can do to stay with him.)
     if (tell.caught && sim.rng.next() < READ.saved) return 0;
     wall(sim, h, d, sx, sy);
-    if (sim.rng.next() < clamp(READ.take + (d.pl.a.pdf - fineOf(h.pl).hnd) * 0.005, 0.06, 0.4) * stakes(sim) * clean(sim)) sim.turnover("steal", h, d, "strip");
+    if (sim.rng.next() < clamp(READ.take + (d.pl.a.pdf - fineOf(h.pl).hnd) * 0.005, 0.06, 0.4) * stakes(sim) * clean(sim) * grip(sim, h)) sim.turnover("steal", h, d, "strip");
     else readRight(sim, h);
     return 0;
   }
@@ -1066,7 +1067,8 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     const heard = Math.round(clamp(16 - sim.cred * 0.13, 3, 15));
     const risk = sim.passRisk(h, mate).p;
     const room = sim.openness(mate);
-    if (since >= heard && risk <= 0.24 + sim.cred * 0.0012 && room > -0.15 - sim.cred * 0.002 - (his ? 0.25 : 0)) {
+    // (A man sealed off can be given it through a tighter way: bigman.ts.)
+    if (since >= heard && risk <= 0.24 + sim.cred * 0.0012 + (mate.stance === "seal" ? 0.1 : 0) && room > -0.15 - sim.cred * 0.002 - (his ? 0.25 : 0)) {
       sim.asked.ball = -999;
       sim.drive = 0;
       return pass(mate, true);

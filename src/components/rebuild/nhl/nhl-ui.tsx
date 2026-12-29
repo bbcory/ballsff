@@ -12,6 +12,8 @@ import { teamVars } from "../ui";
 import type { HSave } from "@/lib/rebuild/nhl/season";
 import { POS_SHORT, type HPlayer, type HTeam } from "@/lib/rebuild/nhl/types";
 import { otText } from "@/lib/rebuild/nhl/view";
+import "./poster-nhl.css";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 
 export function Section({ title, action, children, className = "" }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -64,7 +66,7 @@ export function Cta({ children, onClick, disabled, sub, icon: Icon }: { children
 }
 export function Ghost({ children, onClick, disabled, className = "", solid }: { children: ReactNode; onClick: () => void; disabled?: boolean | undefined; className?: string; solid?: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={`inline-flex min-h-11 items-center justify-center gap-1.5 border px-3 text-center text-sm font-semibold leading-tight disabled:opacity-50 ${solid ? "border-foreground bg-foreground text-background" : "border-border active:bg-surface-2"} ${className}`}>
+    <button type="button" onClick={onClick} disabled={disabled} data-solid={solid || undefined} className={`nh-ghost inline-flex min-h-11 items-center justify-center gap-1.5 border px-3 text-center text-sm font-semibold leading-tight disabled:opacity-50 ${solid ? "border-foreground bg-foreground text-background" : "border-border active:bg-surface-2"} ${className}`}>
       {children}
     </button>
   );
@@ -79,7 +81,8 @@ export function RowBtn({ children, onClick, disabled, quiet }: { children: React
         onClick();
       }}
       disabled={disabled}
-      className={`min-h-9 shrink-0 px-3 text-xs font-semibold disabled:opacity-40 ${quiet ? "border border-border text-foreground" : "bg-foreground text-background"}`}
+      data-quiet={quiet || undefined}
+      className={`nh-rowbtn min-h-9 shrink-0 px-3 text-xs font-semibold disabled:opacity-40 ${quiet ? "border border-border text-foreground" : "bg-foreground text-background"}`}
     >
       {children}
     </button>
@@ -87,7 +90,7 @@ export function RowBtn({ children, onClick, disabled, quiet }: { children: React
 }
 export function Chips<T extends string>({ value, options, onChange }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" data-no-pull data-no-swipe-back>
+    <div className="nh-chips -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" data-no-pull data-no-swipe-back>
       {options.map((o) => (
         <button key={o.v} type="button" onClick={() => onChange(o.v)} aria-pressed={value === o.v} className={`h-9 shrink-0 border px-3 text-[13px] font-semibold ${value === o.v ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground"}`}>
           {o.label}
@@ -99,7 +102,7 @@ export function Chips<T extends string>({ value, options, onChange }: { value: T
 /** Two to four choices side by side, for a bench decision or a setting. */
 export function Pick<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { v: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="py-2">
+    <div className="nh-pick py-2">
       <div className="mb-1.5 text-xs font-semibold text-muted-foreground">{label}</div>
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map((o) => (
@@ -170,7 +173,7 @@ export function PlayerRow({ save, p, sub, note, right, onClick, tag, pos, tone, 
 }
 export function StatRow({ cells }: { cells: { label: string; v: ReactNode; sub?: ReactNode; tone?: "good" | "bad" | undefined }[] }) {
   return (
-    <div className="grid" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
+    <div className="nh-stats grid" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
       {cells.map((c) => (
         <div key={c.label} className="min-w-0 border-l border-border/70 px-2.5 py-0.5 first:border-0 first:pl-0">
           <div className="text-[11px] font-semibold leading-tight text-muted-foreground">{c.label}</div>
@@ -188,7 +191,7 @@ export function RatingBar({ label, v }: { label: string; v: number }) {
     <div className="grid grid-cols-[7.2rem_minmax(0,1fr)_auto] items-center gap-2.5 py-1">
       <span className="text-xs leading-tight text-muted-foreground">{label}</span>
       <span className="relative h-2 bg-surface-2">
-        <i className="absolute inset-y-0 left-0" style={{ width: at(v), background: v >= 88 ? "var(--primary)" : "var(--tm-ink)" }} />
+        <i className="absolute inset-y-0 left-0" style={{ width: at(v), background: v >= 88 ? (arcadeOn() ? "var(--honor-gold)" : "var(--primary)") : "var(--tm-ink)" }} />
         <i className="absolute -inset-y-0.5 w-px bg-foreground/60" style={{ left: at(74) }} />
       </span>
       <span className="nh-num min-w-7 text-right text-base">{v}</span>
@@ -197,7 +200,7 @@ export function RatingBar({ label, v }: { label: string; v: number }) {
 }
 export function Empty({ title, hint, action }: { title: string; hint?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="border border-dashed border-border px-4 py-7 text-center">
+    <div className="nh-empty border border-dashed border-border px-4 py-7 text-center">
       <div className="font-display text-lg leading-tight">{title}</div>
       {hint && <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">{hint}</p>}
       {action && <div className="mt-3">{action}</div>}
@@ -206,7 +209,7 @@ export function Empty({ title, hint, action }: { title: string; hint?: ReactNode
 }
 /** The rule in plain words, where it matters. */
 export function Rule({ children }: { children: ReactNode }) {
-  return <p className="mt-2 border-l-2 border-[var(--nh-red)] pl-2.5 text-xs leading-relaxed text-muted-foreground">{children}</p>;
+  return <p className="nh-note mt-2 border-l-2 border-[var(--nh-red)] pl-2.5 text-xs leading-relaxed text-muted-foreground">{children}</p>;
 }
 export function Toggle({ on, onChange, label, note }: { on: boolean; onChange: (v: boolean) => void; label: string; note?: string }) {
   return (
@@ -226,9 +229,9 @@ export function Stepper({ label, value, onDown, onUp, downOff, upOff }: { label:
   return (
     <div className="flex items-center gap-2 py-1.5">
       <span className="min-w-0 flex-1 text-sm font-semibold">{label}</span>
-      <button type="button" aria-label={`Less: ${label}`} disabled={downOff} onClick={onDown} className="h-11 w-11 border border-border text-xl disabled:opacity-30">−</button>
+      <button type="button" aria-label={`Less: ${label}`} disabled={downOff} onClick={onDown} className="nh-step h-11 w-11 border border-border text-xl disabled:opacity-30">−</button>
       <span className="nh-num w-20 text-center text-xl">{value}</span>
-      <button type="button" aria-label={`More: ${label}`} disabled={upOff} onClick={onUp} className="h-11 w-11 border border-border text-xl disabled:opacity-30">+</button>
+      <button type="button" aria-label={`More: ${label}`} disabled={upOff} onClick={onUp} className="nh-step h-11 w-11 border border-border text-xl disabled:opacity-30">+</button>
     </div>
   );
 }
@@ -251,7 +254,7 @@ export function Sheet({ open, onClose, title, children, team, footer }: { open: 
   }, [open]);
   if (!open || typeof document === "undefined") return null;
   return createPortal(
-    <div className="rebuild nh fixed inset-0 z-50 flex flex-col bg-background pt-[var(--safe-top,0px)] text-foreground" style={teamVars(team as never)} role="dialog" aria-modal="true">
+    <div className="rebuild nh nh-sheet fixed inset-0 z-50 flex flex-col bg-background pt-[var(--safe-top,0px)] text-foreground" style={teamVars(team as never)} role="dialog" aria-modal="true">
       <div className="mx-auto flex w-full max-w-xl items-center gap-2 border-b-[3px] border-[var(--tm-ink)] px-3 py-1.5 desk:max-w-2xl">
         <div className="min-w-0 flex-1 truncate font-display text-xl leading-none">{title}</div>
         <button type="button" aria-label="Close" onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground"><X className="h-5 w-5" /></button>

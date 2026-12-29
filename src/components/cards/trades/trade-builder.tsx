@@ -3,6 +3,7 @@
  * meter and what it does to your Player Cards, add a note, send. Also used for
  * counters (prefilled from the offer, sides swapped) and board listings.
  */
+import { askToLeave, useAskBeforeLeaving } from "@/lib/leave-guard";
 import { haptic } from "@/lib/haptics";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -120,6 +121,10 @@ function Deal({ req, partner, onBack, onDone }: { req: BuilderOpen; partner: Per
   const [get, setGet] = useState<Set<string>>(() => new Set(req.get ?? []));
   const [tab, setTab] = useState<"get" | "give">((req.get?.length ?? 0) > 0 && !(req.give?.length) ? "give" : "get");
   const [note, setNote] = useState(req.note ?? "");
+  const differs = (now: Set<string>, was: readonly string[] | undefined) => now.size !== (was?.length ?? 0) || (was ?? []).some((id) => !now.has(id));
+  const made = differs(give, req.give) || differs(get, req.get) || note !== (req.note ?? "");
+  const unsent = "The offer you built hasn't been sent.";
+  useAskBeforeLeaving(made, unsent);
 
   const settings = data.data?.settings;
   const max = settings ? cardsPerSide(settings) : 20;
@@ -156,9 +161,9 @@ function Deal({ req, partner, onBack, onDone }: { req: BuilderOpen; partner: Per
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col" data-back-asks={made ? "Leave this trade?" : undefined}>
       <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
-        {onBack && <button type="button" onClick={onBack} aria-label="Pick someone else" className="rounded-full p-1.5 active:bg-surface-2"><ChevronLeft className="h-5 w-5" /></button>}
+        {onBack && <button type="button" onClick={() => { if (!made) return onBack(); void askToLeave("Start over with someone else?", unsent).then((ok) => { if (ok) onBack(); }); }} aria-label="Pick someone else" className="rounded-full p-1.5 active:bg-surface-2"><ChevronLeft className="h-5 w-5" /></button>}
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">{req.parentId ? "Counter offer" : req.listingId ? "Offer on a listing" : "New trade"}</p>
           <PersonChip p={partner} sub={data.data?.partnerPrivate ? "Private binder · only their trade block shows" : `${theirs.length.toLocaleString()} cards you can ask for`} />

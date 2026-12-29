@@ -373,10 +373,19 @@ export interface Place {
   stands: [{ x: number; z: number }, { x: number; z: number }];
   dispose(): void;
 }
+/** Half the room across and deep; its walls and furniture as what is in his way. */
+const [HALF_W, HALF_D] = [8.25, 7];
+export const FURNITURE: Pick<Place, "bounds" | "boxes"> = {
+  bounds: { x0: -HALF_W + 0.6, x1: HALF_W - 0.6, z0: -HALF_D + 0.6, z1: HALF_D - 0.6 },
+  boxes: [
+    { x0: -HALF_W, x1: -6.9, z0: -4.7, z1: 2.5 }, { x0: 7.0, x1: HALF_W, z0: -4.5, z1: 2.5 }, { x0: -HALF_W, x1: -2.6, z0: 3.5, z1: HALF_D }, { x0: 2.5, x1: 4.6, z0: 3, z1: 6.3 },
+    { x0: 6.9, x1: HALF_W, z0: 2.8, z1: 6.6 }, { x0: 0.5, x1: 7.2, z0: -HALF_D, z1: -5.1 }, { x0: -2.35, x1: 3.35, z0: -1.7, z1: -0.1 }, { x0: -0.6, x1: 1.6, z0: -2.2, z1: 0.4 }, { x0: -7.9, x1: -6.9, z0: -6.5, z1: -5.5 }, { x0: 7.2, x1: HALF_W, z0: -6.2, z1: -5 },
+  ],
+};
 export function buildPlace(p: HisPlace, night: boolean): Place {
   const trash: { dispose(): void }[] = [], keep: Keep = (o) => (trash.push(o), o);
   const group = new THREE.Group(), k = maker(false), glow = maker(false);
-  const [W, D, H] = [8.25, 7, 9];
+  const [W, D, H] = [HALF_W, HALF_D, 9];
   const trim = "#efe2c8", CORAL = "#c8423a", NAVY = "#27324f", TEAL = "#2c7f86";
   /** A box cut small, so the light can fall across it. */
   const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string) => {
@@ -438,7 +447,7 @@ export function buildPlace(p: HisPlace, night: boolean): Place {
   poster("front", -3.3, 5.2, 1.8, 2.5, NAVY, CORAL);
   poster("left", 5.1, 5.2, 2.2, 3, "#f0b84a", NAVY);
   poster("right", 4.6, 6.6, 2.6, 1.9, TEAL, "#e8735a");
-  poster("back", 0.95, 5.4, 0.9, 1.2, CORAL, trim);
+  poster("right", 1.6, 6.8, 1.6, 1.9, CORAL, trim);
   // The window's frame (what is seen through it is painted, below).
   box(2, 7.6, 3, 7.8, -D, -D + 0.12, trim);
   // The bed along the door wall, its head in the left corner: a blanket half thrown back.
@@ -462,25 +471,32 @@ export function buildPlace(p: HisPlace, night: boolean): Place {
   lit(7.52, 7.55, 2.4, 4.6, 3.2, 6.2, night ? "#6fb6e0" : "#31506e");
   lit(7.5, 7.52, 2.4, 3.0, 3.2, 6.2, "#c99e66");
   lit(7.49, 7.5, 3.4, 3.9, 4.4, 4.8, "#e8735a");
-  // A desk under the window: the phone on it, a lamp, a mug, papers; a chair pushed back.
-  box(3.8, 7.6, 2.1, 2.35, -6.9, -5.3, PALE);
-  for (const x of [3.9, 7.35]) for (const z of [-6.8, -5.55]) box(x, x + 0.15, 0, 2.1, z, z + 0.15, WOOD);
-  k.add(new THREE.BoxGeometry(0.36, 0.06, 0.72), "#14161d", M(5.2, 2.39, -5.9, 0, 0.4, 0));
-  lit(5.08, 5.32, 2.425, 2.43, -6.12, -5.68, night ? "#bfe6ff" : "#6f9bc4");
-  box(5.9, 6.7, 2.35, 2.4, -6.3, -5.6, "#fbf7ee");
-  k.add(new THREE.CylinderGeometry(0.17, 0.17, 0.4, 12), CORAL, M(4.5, 2.55, -6.2));
-  box(7.15, 7.25, 2.35, 3.1, -6.55, -6.45, "#2b2f36");
-  glow.add(new THREE.ConeGeometry(0.36, 0.4, 14, 1, true), night ? "#ffd98a" : TEAL, M(7.05, 3.2, -6.4), true);
-  box(5.0, 6.4, 1.35, 1.55, -5.2, -3.9, NAVY);
-  box(5.0, 6.4, 1.55, 3.1, -4.05, -3.85, NAVY);
-  k.add(new THREE.CylinderGeometry(0.09, 0.3, 1.35, 8), "#2b2f36", M(5.7, 0.68, -4.55));
+  // The kitchen corner under the window, and a table under the lamp: where people sit and talk (home-tales.ts).
+  const CAB = "#e9d9b4", TOP = "#7d5530", STEEL = "#aeb9c2";
+  slab(2.15, 7.1, 0.3, 2.6, -6.98, -5.2, CAB); slab(2.05, 7.2, 2.6, 2.8, -7, -5.1, TOP); box(2.2, 7.05, 0, 0.3, -6.9, -5.35, "#2b2f36");
+  for (const x of [2.25, 3.45, 5.95]) { box(x, x + 1.1, 0.5, 2.45, -5.2, -5.14, "#f3e6c8"); box(x + 0.85, x + 0.95, 1.5, 1.95, -5.14, -5.08, GOLD); }
+  // The stove, a pot on it, the sink with its tap.
+  slab(4.65, 5.85, 0.3, 2.62, -5.22, -5.1, "#f6efe2"); box(4.8, 5.7, 0.8, 1.8, -5.1, -5.07, "#2b2f36"); box(4.75, 5.75, 2.05, 2.14, -5.1, -5.0, STEEL);
+  box(4.65, 5.85, 2.8, 2.84, -6.7, -5.25, "#2b2f36");
+  k.add(new THREE.CylinderGeometry(0.42, 0.4, 0.55, 18), CORAL, M(5.25, 3.12, -5.95)); k.add(new THREE.CylinderGeometry(0.44, 0.44, 0.06, 18), "#e8735a", M(5.25, 3.42, -5.95)); k.add(new THREE.SphereGeometry(0.08, 8, 6), GOLD, M(5.25, 3.5, -5.95));
+  box(2.75, 4.05, 2.8, 2.84, -6.5, -5.45, STEEL); box(2.85, 3.95, 2.82, 2.85, -6.4, -5.55, "#6d7a86");
+  k.add(new THREE.CylinderGeometry(0.05, 0.06, 0.75, 8), STEEL, M(3.4, 3.15, -6.62)); k.add(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8), STEEL, M(3.4, 3.5, -6.4, Math.PI / 2));
+  k.add(new THREE.CylinderGeometry(0.15, 0.15, 0.36, 12), TEAL, M(6.4, 2.98, -5.7)); k.add(new THREE.CylinderGeometry(0.3, 0.2, 0.22, 14), "#f0b84a", M(6.7, 2.91, -6.3));
+  // The fridge, with a list and two magnets on it.
+  slab(0.55, 1.95, 0.1, 5.7, -6.98, -5.3, "#f6efe2"); box(0.6, 1.9, 3.75, 3.8, -5.32, -5.27, "#9aa3ad"); for (const [y0, y1] of [[2.6, 3.6], [3.95, 4.7]] as const) box(0.68, 0.76, y0, y1, -5.3, -5.18, STEEL);
+  box(1.05, 1.65, 4.2, 5.1, -5.3, -5.27, "#fbf0c8"); box(1.3, 1.4, 5.02, 5.12, -5.28, -5.24, CORAL); box(1.1, 1.7, 2.7, 3.3, -5.3, -5.27, "#cfe3ea"); box(1.35, 1.45, 3.2, 3.3, -5.28, -5.24, TEAL);
+  // The table, two chairs, the phone in the middle.
+  k.add(new THREE.CylinderGeometry(1.5, 1.5, 0.14, 28), PALE, M(0.5, 2.42, -0.9)); k.add(new THREE.CylinderGeometry(0.14, 0.2, 2.3, 10), WOOD, M(0.5, 1.2, -0.9)); k.add(new THREE.CylinderGeometry(0.7, 0.8, 0.1, 18), WOOD, M(0.5, 0.1, -0.9));
+  k.add(new THREE.BoxGeometry(0.36, 0.06, 0.72), "#14161d", M(0.5, 2.52, -0.7, 0, 0.4, 0)); lit(0.42, 0.58, 2.55, 2.56, -0.9, -0.5, "#bfe6ff");
+  k.add(new THREE.CylinderGeometry(0.15, 0.13, 0.34, 12), CORAL, M(1.2, 2.66, -1.5)); k.add(new THREE.CylinderGeometry(0.34, 0.2, 0.2, 16), "#fbf7ee", M(-0.35, 2.58, -1.3));
+  for (const q of [-1, 1]) { const x = 0.5 + q * 2.2; box(x - 0.65, x + 0.65, 1.42, 1.58, -1.55, -0.25, WOOD); box(x + q * 0.5 - 0.08, x + q * 0.5 + 0.08, 1.58, 3.3, -1.55, -0.25, WOOD); for (const dx of [-0.55, 0.45]) for (const dz of [-1.5, -0.4]) box(x + dx, x + dx + 0.1, 0, 1.42, dz, dz + 0.1, WOOD); }
   // Clothes where he dropped them.
   for (const [x, y, z, r, c, sy] of [[-5.3, 0.22, -5.4, 0.62, NAVY, 0.45], [-4.7, 0.3, -5.6, 0.5, CORAL, 0.55], [-5.0, 0.55, -5.45, 0.42, "#f6efe2", 0.4], [-4.3, 0.15, -5.0, 0.4, "#8a93a3", 0.35], [-2.0, 0.1, 3.1, 0.45, "#f0b84a", 0.22]] as const)
     k.add(new THREE.IcosahedronGeometry(r, 1), c, M(x, y, z, 0, x, 0, [1.25, sy, 1]));
-  // A plant between the shirts and the window.
-  k.add(new THREE.CylinderGeometry(0.42, 0.3, 0.8, 14), "#e8735a", M(1.2, 0.4, -6.3));
+  // A plant in the corner by the shoes.
+  k.add(new THREE.CylinderGeometry(0.42, 0.3, 0.8, 14), "#e8735a", M(7.7, 0.4, -5.6));
   for (const [dx, y, dz, r] of [[0, 1.5, 0, 0.62], [0.36, 1.25, 0.2, 0.42], [-0.34, 1.35, -0.1, 0.44], [0.05, 2.15, 0, 0.42]] as const)
-    k.add(new THREE.IcosahedronGeometry(r, 1), "#3f8f4d", M(1.2 + dx, y, -6.3 + dz));
+    k.add(new THREE.IcosahedronGeometry(r, 1), "#3f8f4d", M(7.7 + dx * 0.6, y, -5.6 + dz));
   // Under the shoe shelves, and a ball of his game.
   box(7.1, W, 0, 0.6, -4.4, 2.4, PALE);
   if (p.sport === "nfl") k.add(new THREE.SphereGeometry(0.42, 16, 12), "#7a3f1d", M(-3.2, 0.32, -5.6, 0, 0.5, 0.1, [1.5, 0.75, 0.75]));
@@ -545,7 +561,7 @@ export function buildPlace(p: HisPlace, night: boolean): Place {
     ({ at: [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]] as [number, number, number][], c, a });
   group.add(soft([
     flat(-9.6, -1.6, 2.6, 7.8, 0.6), flat(1.7, 5.4, 2.2, 7.1, 0.55), flat(6.0, 9.4, 2.0, 7.4, 0.55), flat(-9.8, -5.9, -5.8, 3.6, 0.55), flat(5.9, 9.8, -5.8, 3.8, 0.55),
-    flat(3.0, 8.4, -7.8, -4.6, 0.45), flat(4.7, 6.7, -5.3, -3.6, 0.45), flat(-3.95, -2.45, -6.35, -4.85, 0.7), flat(0.2, 2.2, -7.2, -5.4, 0.6), flat(-6.5, -3.6, -6.4, -4.3, 0.5), flat(-8.2, -6.6, -6.8, -5.2, 0.5),
+    flat(-0.2, 7.9, -7.8, -4.5, 0.5), flat(-1.4, 2.4, -2.8, 1, 0.5), flat(-3.95, -2.45, -6.35, -4.85, 0.7), flat(-6.5, -3.6, -6.4, -4.3, 0.5), flat(-8.2, -6.6, -6.8, -5.2, 0.5),
   ], false, keep));
   group.add(soft(night ? [
     { at: [[0.6, 0.065, -4.6], [5.6, 0.065, -4.6], [4.4, 0.065, -0.4], [-1.4, 0.065, -0.4]], c: "#6f8fd8", a: 0.2 },
@@ -557,16 +573,14 @@ export function buildPlace(p: HisPlace, night: boolean): Place {
     { x: 4.8, y: 5.4, z: -4.4, says: ["Your window", night ? "Coral Street's lamps, and the arena across the bay." : "Roofs, the bay, and the arena."] },
     { x: -5.4, y: 2, z: 2.6, says: ["Your bed", "Sleep is where the next game starts."] },
     { x: 6.2, y: 3.6, z: 4.7, says: ["The television", "Somebody is always talking about last night."] },
-    { x: 5.2, y: 2.4, z: -4.6, says: ["Your phone", "Nothing new yet."] },
+    { x: 0.5, y: 2.5, z: 1.4, says: ["Your phone", "Nothing new yet."] },
+    { x: 3.6, y: 2.9, z: -4.2, says: ["Your kitchen", "One pot. It has fed everybody you know."] },
+    { x: 1.25, y: 4.4, z: -4.2, says: ["The fridge", "A list, a magnet, and something in a bowl."] },
   );
   return {
     group,
     spots,
-    bounds: { x0: -W + 0.6, x1: W - 0.6, z0: -D + 0.6, z1: D - 0.6 },
-    boxes: [
-      { x0: -W, x1: -6.9, z0: -4.7, z1: 2.5 }, { x0: 7.0, x1: W, z0: -4.5, z1: 2.5 }, { x0: -W, x1: -2.6, z0: 3.5, z1: D }, { x0: 2.5, x1: 4.6, z0: 3, z1: 6.3 },
-      { x0: 6.9, x1: W, z0: 2.8, z1: 6.6 }, { x0: 3.8, x1: 7.6, z0: -D, z1: -5.3 }, { x0: 5.0, x1: 6.4, z0: -5.2, z1: -3.85 }, { x0: -7.9, x1: -6.9, z0: -6.5, z1: -5.5 }, { x0: 0.7, x1: 1.7, z0: -6.8, z1: -5.8 },
-    ],
+    ...FURNITURE,
     stands: [{ x: -3.8, z: 0.4 }, { x: 3.8, z: 0.1 }],
     dispose: () => trash.forEach((o) => o.dispose()),
   };

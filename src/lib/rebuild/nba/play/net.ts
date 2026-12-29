@@ -9,7 +9,8 @@
  *
  * Fair timing: a release is judged on the step of the shot the shooter SAW, which the guest sends with it, so a
  * slow connection never turns a perfect release into a late one. The host believes it only within a third of a
- * second, and only for the guest's own team.
+ * second (up to half a second from a phone on a slow line, whose release it also waits for until he would land),
+ * and only for the guest's own team.
  */
 import { ARC, cueFor, READ, type Cue } from "./arcade";
 import { flowing } from "./flow";
@@ -407,6 +408,8 @@ export class GuestLink {
   }
   shootDown() {
     this.stamp();
+    // (Plain rules too: how far behind this phone is, so the host waits long enough for the release. An older host ignores it.)
+    if (!this.sim.arc && this.last >= 0) this.out.push([IN.seen, this.last, 0]);
     this.out.push([IN.shootDown, 0, 0]);
   }
   /** Let go: sends the step of the shot this phone was showing, which is what the release is judged on. */

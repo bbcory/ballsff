@@ -1,5 +1,5 @@
 /* A new career's first moment (arrival.tsx). */
-.arr { --ink: #1b2233; --paper: #fff5df; position: fixed; inset: 0; z-index: 70; overflow: hidden; background: linear-gradient(#141c33, #3a2a3e 62%, #17141c); color: #fff; font-family: "Barlow Condensed", "Barlow", system-ui, sans-serif; animation: arr-in .5s ease both; }
+.arr { position: fixed; inset: 0; z-index: 70; overflow: hidden; background: linear-gradient(#141c33, #3a2a3e 62%, #17141c); color: #fff; font-family: "Barlow Condensed", "Barlow", system-ui, sans-serif; animation: arr-in .5s ease both; }
 .arr-street, .arr-street img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .arr-street img { opacity: 0; transition: opacity .6s; transform-origin: 46% 62%; animation: arr-walk 14s cubic-bezier(.25, .6, .4, 1) both; }
 .arr-street img[data-on] { opacity: 1; }
@@ -10,10 +10,10 @@
 .arr-them { position: absolute; z-index: 3; bottom: 0; left: 50%; width: min(100vw, 30rem); height: 62%; translate: -50% 0; pointer-events: none; animation: arr-step .55s cubic-bezier(.2, 1.1, .4, 1) both; }
 .arr-them > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 6px 18px rgb(0 0 0 / .45)); }
 .arr-foot { position: absolute; z-index: 4; inset: auto 1rem calc(1.4rem + env(safe-area-inset-bottom)); display: flex; justify-content: center; }
-.arr-say { position: relative; width: 100%; max-width: 28rem; margin: 0; padding: 1.25rem 1.1rem .95rem; border: 3px solid var(--ink); border-radius: 20px 17px 22px 16px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(10 12 24 / .55); font-size: clamp(1.25rem, 5.6vmin, 1.45rem); font-weight: 700; line-height: 1.2; animation: arr-pop .3s cubic-bezier(.2, 1.4, .4, 1) both; }
-.arr-say b { position: absolute; top: -.85rem; left: .9rem; padding: .1rem .7rem 0; border: 2.5px solid var(--ink); border-radius: 8px; rotate: -2deg; background: var(--ink); color: #fff; font: 400 1.05rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; white-space: nowrap; }
+.arr-say { position: relative; width: 100%; max-width: 28rem; margin: 0; padding: 1.25rem 1.1rem .95rem; border: 3px solid var(--ps-line); border-radius: 20px 17px 22px 16px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(10 12 24 / .55); font-size: clamp(1.25rem, 5.6vmin, 1.45rem); font-weight: 700; line-height: 1.2; animation: arr-pop .3s cubic-bezier(.2, 1.4, .4, 1) both; }
+.arr-say b { position: absolute; top: -.85rem; left: .9rem; padding: .1rem .7rem 0; border: 2.5px solid var(--ps-line); border-radius: 8px; rotate: -2deg; background: var(--ps-raised); color: var(--ps-ink); font: 400 1.05rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; white-space: nowrap; }
 .arr-first { text-align: center; font: 400 clamp(1.6rem, 8vmin, 2.2rem)/1.1 "Bangers", Impact, sans-serif; letter-spacing: .04em; }
-.arr-first b { left: 50%; translate: -50% 0; background: #ffc83d; color: var(--ink); }
+.arr-first b { left: 50%; translate: -50% 0; background: var(--ps-accent); color: var(--ps-accent-ink); }
 .arr-skip { position: absolute; z-index: 5; top: calc(.6rem + env(safe-area-inset-top)); right: calc(.7rem + env(safe-area-inset-right)); min-width: 4.4rem; min-height: 2.75rem; border-radius: 1.4rem; background: rgb(10 12 24 / .7); font-size: 1.05rem; font-weight: 700; }
 @media (orientation: landscape) {
   .arr-name { inset: calc(1rem + env(safe-area-inset-top)) 0 auto; }

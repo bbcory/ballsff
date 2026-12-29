@@ -6,6 +6,7 @@
  * who is back picks him up (`stopBall`), and whoever is late getting back leaves them a man short. Only a trip to the line and the end
  * of a quarter still stop play. In plain words, with the numbers: docs/arcade-gameplay-basketball.md.
  */
+import { bigOn } from "./bigman";
 import { defend, offenseSpots } from "./ai";
 import { fineOf } from "./career";
 import { clamp, CT, rimDist } from "./court";
@@ -127,7 +128,10 @@ function first(sim: HoopSim, by: Ent, to: Ent): Ent {
   return gone ?? safest(sim, by, to);
 }
 function safest(sim: HoopSim, by: Ent, to: Ent): Ent {
-  const cost = (m: Ent) => sim.passRisk(by, m).p * 60 - clamp(sim.openness(m), -1, 0.4) * 10 + Math.hypot(m.x - by.x, m.y - by.y) * 0.25 - (m === to ? 12 : 0);
+  // (Career, arcade: it is not thrown in to a man who can't bring it up. A big man stood nearest, was given it in the
+  // backcourt and had it stripped off him: most of what a centre lost in a game.)
+  const heavy = (m: Ent) => (bigOn(sim) ? Math.max(0, 65 - handle(m)) * 0.8 : 0);
+  const cost = (m: Ent) => heavy(m) + sim.passRisk(by, m).p * 60 - clamp(sim.openness(m), -1, 0.4) * 10 + Math.hypot(m.x - by.x, m.y - by.y) * 0.25 - (m === to ? 12 : 0);
   return sim.side(0).filter((m) => m !== by).reduce((x, y) => (cost(y) < cost(x) ? y : x));
 }
 /** PASS while it is being taken out: throw it in now, to whoever the stick points at (or to the man under his thumb). */

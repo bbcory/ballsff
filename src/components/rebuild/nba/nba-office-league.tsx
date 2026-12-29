@@ -1,7 +1,7 @@
 /** Rebuild NBA — the league office: the owners' vote, the rules in force, and expansion (protect your eight, stock a new team, or go run one). */
 import { askConfirm } from "@/components/confirm-host";
 import { celebrate, Empty, Flag, Ghost } from "../ui";
-import { NbBadge, NbCta, NbLink, NbRow, NbSection } from "./nba-ui";
+import { NbBadge, NbCta, NbLink, NbRow, NbSection, ps } from "./nba-ui";
 import type { NbaUpdate } from "./use-nba-save";
 import type { HomeProps } from "./nba-home";
 import { levels, seasonText } from "@/lib/rebuild/nba/cba";
@@ -18,7 +18,7 @@ export function VoteCard({ save, update }: { save: NbaSave; update: NbaUpdate })
     const total = Math.max(1, last.yes + last.no);
     const line = (Math.ceil((save.teams.length * 2) / 3) / total) * 100;
     return (
-      <div className="mb-5 rounded-md border border-border p-3">
+      <div className={`mb-5 rounded-md border border-border p-3${ps("ps-paper")}`}>
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-sm font-semibold">{last.t}</span>
           <Flag tone={last.pass ? "good" : "bad"}>{last.pass ? "Passed" : "Failed"}</Flag>
@@ -36,7 +36,7 @@ export function VoteCard({ save, update }: { save: NbaSave; update: NbaUpdate })
     );
   }
   return (
-    <div className="mb-5 rounded-md border-2 border-[var(--tm-ink)] p-3">
+    <div className={`mb-5 rounded-md border-2 border-[var(--tm-ink)] p-3${ps("ps-paper")}`}>
       <div className="text-[12px] text-muted-foreground">The owners are voting</div>
       <div className="font-display text-2xl leading-tight">{p.t}</div>
       <p className="mt-1 text-[13px] leading-snug">{p.x}</p>

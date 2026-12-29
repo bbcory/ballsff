@@ -66,7 +66,7 @@ export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSe
   const bottom = <Dock label="Franchise" value={tab} items={[["hub", "Home", Home], ["team", "Team", Users], ["office", "Office", Briefcase], ["draft", "Farm", Sprout], ["league", "League", Trophy]] as const} onPick={(k) => (go({ tab: k, view: undefined, deal: undefined }, true), window.scrollTo({ top: 0 }))} />;
 
   return (
-    <RebuildShell title={team.n} subtitle={`${save.season} · ${whenOf(save)}`} team={{ c: team.c, c2: team.c2 } as never} bottom={bottom} focus>
+    <RebuildShell title={team.n} subtitle={`${save.season} · ${whenOf(save)}`} team={{ c: team.c, c2: team.c2 } as never} bottom={bottom} focus noGame={save.phase !== "season" && save.phase !== "post"}>
       <div className="mb" data-v={version}>
         {tab === "hub" && <MlbHome save={save} update={update} work={work} roll={roll} busy={busy} openPlayer={openPlayer} openGame={openGame} go={(n) => go({ ...n })} manage={manage} />}
         {tab === "team" && <TeamTab save={save} view={TEAM_VIEWS.includes(v as TeamView) ? (v as TeamView) : "lineup"} setView={(x) => go({ view: x }, true)} update={update} openPlayer={openPlayer} />}

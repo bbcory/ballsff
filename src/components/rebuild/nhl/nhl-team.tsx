@@ -1,4 +1,6 @@
 /** Rebuild NHL — Team: the line sheet, the roster, the room and the bench. */
+import { Hard } from "../hard";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useState } from "react";
 import { toast } from "sonner";
 import { askConfirm } from "@/components/confirm-host";
@@ -110,7 +112,7 @@ function LineSheet({ save, update, openPlayer }: P) {
             const c = lineChem(ps, r, save.chem[unitKey(row)] ?? 0);
             const g = unitGrades(ps);
             return (
-              <div key={r} className="mt-4">
+              <div key={r} className="nh-unit mt-4">
                 <div className="mb-1 flex items-center gap-2"><span className="flex-1 font-display text-base">{["First line", "Second line", "Third line", "Fourth line"][r]}</span><span className="text-[11px] text-muted-foreground">Off {g.off} · Def {g.def}</span>{tag(c, `${["First", "Second", "Third", "Fourth"][r]} line`)}</div>
                 <div className="grid grid-cols-3 gap-1.5">{row.map((_, i) => slot({ k: "f", r, i }, FW[i] ?? ""))}</div>
               </div>
@@ -121,20 +123,20 @@ function LineSheet({ save, update, openPlayer }: P) {
               const ps = row.map(by).filter((p): p is HPlayer => !!p);
               const c = pairChem(ps, save.chem[unitKey(row)] ?? 0);
               return (
-                <div key={r}>
+                <div key={r} className="nh-unit">
                   <div className="mb-1 flex items-center gap-2"><span className="flex-1 font-display text-base">{["First pair", "Second pair", "Third pair"][r]}</span>{tag(c, `${["First", "Second", "Third"][r]} pair`)}</div>
                   <div className="grid grid-cols-2 gap-1.5">{row.map((_, i) => slot({ k: "d", r, i }, i === 0 ? "Left" : "Right"))}</div>
                 </div>
               );
             })}
           </div>
-          <div className="mt-5"><div className="mb-1 font-display text-base">In goal</div><div className="grid grid-cols-2 gap-1.5">{[0, 1].map((i) => slot({ k: "g", r: 0, i }, i === 0 ? "Starter" : "Backup"))}</div></div>
+          <div className="nh-unit mt-5"><div className="mb-1 font-display text-base">In goal</div><div className="grid grid-cols-2 gap-1.5">{[0, 1].map((i) => slot({ k: "g", r: 0, i }, i === 0 ? "Starter" : "Backup"))}</div></div>
           <Rule>The backup takes most second nights of back-to-backs, whoever you list first.</Rule>
         </>
       ) : (
         <>
-          {l.pp.map((row, r) => <div key={r} className="mt-4"><div className="mb-1 font-display text-base">Power play {r + 1}</div><div className="grid grid-cols-5 gap-1">{row.map((_, i) => slot({ k: "pp", r, i }, i === 4 ? "Point" : i === 3 && r === 1 ? "Point" : "Fwd"))}</div></div>)}
-          {l.pk.map((row, r) => <div key={r} className="mt-4"><div className="mb-1 font-display text-base">Penalty kill {r + 1}</div><div className="grid grid-cols-4 gap-1.5">{row.map((_, i) => slot({ k: "pk", r, i }, i < 2 ? "Fwd" : "D"))}</div></div>)}
+          {l.pp.map((row, r) => <div key={r} className="nh-unit mt-4"><div className="mb-1 font-display text-base">Power play {r + 1}</div><div className="grid grid-cols-5 gap-1">{row.map((_, i) => slot({ k: "pp", r, i }, i === 4 ? "Point" : i === 3 && r === 1 ? "Point" : "Fwd"))}</div></div>)}
+          {l.pk.map((row, r) => <div key={r} className="nh-unit mt-4"><div className="mb-1 font-display text-base">Penalty kill {r + 1}</div><div className="grid grid-cols-4 gap-1.5">{row.map((_, i) => slot({ k: "pk", r, i }, i < 2 ? "Fwd" : "D"))}</div></div>)}
         </>
       )}
       {spare.length > 0 && <Section title="Not dressed"><div className="nh-list">{spare.map((p) => <PlayerRow key={p.id} save={save} p={p} onClick={() => openPlayer(p.id)} sub={p.inj ? injuryText(p) : seasonText(save, p) || "Healthy"} right={<Plate v={p.ovr} />} />)}</div></Section>}
@@ -170,14 +172,17 @@ function Roster({ save, openPlayer }: Omit<P, "update">) {
   const out = all.filter((p) => p.st === "out").sort((a, b) => potentialRead(save, b).mid - potentialRead(save, a).mid);
   const books = dailyBooks(save, save.team);
   const bad = rosterProblem(save);
-  const group = (t: string, list: HPlayer[]) => <Section title={`${t} (${list.length})`}><div className="nh-list">{list.sort((a, b) => b.ovr - a.ovr).map((p) => <PlayerRow key={p.id} save={save} p={p} onClick={() => openPlayer(p.id)} tag={p.inj ? undefined : p.tr ? <Flag tone="bad">Wants out</Flag> : waiverExempt(save, p) ? <Flag>Exempt</Flag> : undefined} sub={p.inj ? injuryText(p) : `${p.age} · ${seasonText(save, p) || "No games yet"}`} note={dealText(save, p)} right={<>{p.inj && <Clock days={p.inj.d} />}<Plate v={p.ovr} /></>} />)}</div></Section>;
+  // One quiet "?" for the whole list, on the first man it applies to.
+  const firstSafe = nhl.filter((p) => isF(p.p) && !p.inj && !p.tr && waiverExempt(save, p)).sort((a, b) => b.ovr - a.ovr)[0]?.id;
+  const safe = arcadeOn() ? "Safe to send down" : "Exempt";
+  const group = (t: string, list: HPlayer[]) => <Section title={`${t} (${list.length})`}><div className="nh-list">{list.sort((a, b) => b.ovr - a.ovr).map((p) => <PlayerRow key={p.id} save={save} p={p} onClick={() => openPlayer(p.id)} tag={p.inj ? undefined : p.tr ? <Flag tone="bad">Wants out</Flag> : waiverExempt(save, p) ? <span className="inline-flex items-center"><Flag>{safe}</Flag>{p.id === firstSafe && <Hard w="nhl.waivers" now={`${p.n} can go to the AHL without any team claiming him.`} />}</span> : undefined} sub={p.inj ? injuryText(p) : `${p.age} · ${seasonText(save, p) || "No games yet"}`} note={dealText(save, p)} right={<>{p.inj && <Clock days={p.inj.d} />}<Plate v={p.ovr} /></>} />)}</div></Section>;
   return (
     <>
       <StatRow cells={[{ label: "NHL roster", v: books.nhl, sub: save.phase === "season" && save.day > save.deadline ? "No limit now" : "23 at most", tone: books.nhl > 23 && save.phase === "season" && save.day <= save.deadline ? "bad" : undefined }, { label: "Contracts", v: books.contracts, sub: "50 at most" }, { label: "Injured lists", v: ir.length }]} />
       {bad && <p className="mt-3 border-l-[3px] border-destructive pl-3 text-sm">{bad} Tap a player to send him down, call one up or use injured reserve.</p>}
       <div className="mt-3"><Chips value={view} onChange={setView} options={[{ v: "nhl", label: "NHL" }, { v: "ahl", label: `AHL (${ahl.length})` }, { v: "out", label: `Prospects (${out.length})` }]} /></div>
-      {view === "nhl" && <>{group("Forwards", nhl.filter((p) => isF(p.p)))}{group("Defense", nhl.filter((p) => p.p === "D"))}{group("Goalies", nhl.filter((p) => p.p === "G"))}{ir.length > 0 && group("Injured reserve", ir)}<Rule>{RULE_TEXT.waivers} “Exempt” players go up and down freely.</Rule><Rule>{RULE_TEXT.ir}</Rule></>}
-      {view === "ahl" && <Section title={save.teams[save.team]?.ahl ?? "AHL"}><div className="nh-list">{ahl.map((p) => <PlayerRow key={p.id} save={save} p={p} onClick={() => openPlayer(p.id)} tag={save.waivers.some((w) => w.id === p.id) ? <Flag tone="bad">On waivers</Flag> : waiverExempt(save, p) ? <Flag>Exempt</Flag> : undefined} sub={`${p.age} · could be ${potentialRead(save, p).text}`} note={dealText(save, p)} right={<Plate v={p.ovr} />} />)}</div></Section>}
+      {view === "nhl" && <>{group("Forwards", nhl.filter((p) => isF(p.p)))}{group("Defense", nhl.filter((p) => p.p === "D"))}{group("Goalies", nhl.filter((p) => p.p === "G"))}{ir.length > 0 && group("Injured reserve", ir)}<Rule>{RULE_TEXT.waivers} “{safe}” players go up and down freely.</Rule><Rule>{RULE_TEXT.ir}<Hard w="nhl.ir" now={`You have ${ir.length} on injured lists.`} /></Rule></>}
+      {view === "ahl" && <Section title={save.teams[save.team]?.ahl ?? "AHL"}><div className="nh-list">{ahl.map((p) => <PlayerRow key={p.id} save={save} p={p} onClick={() => openPlayer(p.id)} tag={save.waivers.some((w) => w.id === p.id) ? <Flag tone="bad">On waivers</Flag> : waiverExempt(save, p) ? <Flag>{safe}</Flag> : undefined} sub={`${p.age} · could be ${potentialRead(save, p).text}`} note={dealText(save, p)} right={<Plate v={p.ovr} />} />)}</div></Section>}
       {view === "out" && <Section title="Rights you hold">{out.length ? <div className="nh-list">{out.map((p) => <PlayerRow key={p.id} save={save} p={p} onClick={() => openPlayer(p.id)} tag={p.k ? <Flag tone="good">Signed</Flag> : undefined} sub={`${p.age} · could be ${potentialRead(save, p).text}`} note={`${p.club ?? ""}${p.lg ? ` (${p.lg})` : ""}${!p.k && p.rt && p.rt < 9999 ? ` · sign by June 1, ${p.rt}` : ""}`} right={<Plate v={p.ovr} />} />)}</div> : <Empty title="No prospects elsewhere" />}<Rule>{RULE_TEXT.rights}</Rule></Section>}
     </>
   );

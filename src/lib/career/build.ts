@@ -22,6 +22,25 @@ export function push(t: Pick<BuilderTable, "pies">, pie: Pie, kind: PieKind, k: 
   return { pie: { ...pie, [kind]: { ...cut, [k]: now + by * STEP, [other.slice.k]: other.pct - by * STEP } }, other: other.slice };
 }
 
+/** What of a cut is still to be placed (percent). */
+export const freeOf = (cut: Record<string, number>) => 100 - Object.values(cut).reduce((n, v) => n + v, 0);
+/**
+ * One slice up or down a step in the open builder, and no other one (Dec 29, 2026). Down leaves the step free; up takes it only from what is
+ * free. Null when there's none free or the slice is at its end. A cut with something free is not a pie yet: it is never put on a build.
+ */
+export function nudge(t: Pick<BuilderTable, "pies">, cut: Record<string, number>, kind: PieKind, k: string, by: 1 | -1): Record<string, number> | null {
+  const to = (cut[k] ?? 0) + by * STEP;
+  if (to < STEP || to > biggest(t.pies[kind].length) || (by > 0 && freeOf(cut) < STEP)) return null;
+  return { ...cut, [k]: to };
+}
+/** A half-placed cut as kept on the phone: every slice of the position in whole steps inside its limits, and something still free. */
+export function halfOk(t: Pick<BuilderTable, "pies">, kind: PieKind, cut: unknown): cut is Record<string, number> {
+  const list = t.pies[kind];
+  if (!cut || typeof cut !== "object" || Object.keys(cut).length !== list.length) return false;
+  const c = cut as Record<string, number>;
+  return list.every((s) => Number.isInteger(c[s.k]) && c[s.k]! % STEP === 0 && c[s.k]! >= STEP && c[s.k]! <= biggest(list.length)) && freeOf(c) > 0;
+}
+
 /** How good a rating is, in a word. */
 export const wordFor = (v: number) => (v >= 95 ? "Elite" : v >= 88 ? "Great" : v >= 79 ? "Good" : v >= 69 ? "Okay" : "Weak");
 /** What a slice comes to in this build: the average of its ratings. */

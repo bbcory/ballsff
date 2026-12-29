@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { movesOf, push, rebuild, sides, stylesOf, wordFor } from "./build";
+import { freeOf, halfOk, movesOf, nudge, push, rebuild, sides, stylesOf, wordFor } from "./build";
+import { sliceSays } from "./open-view";
 import { CAREER_POSITIONS, type BuilderTable } from "./contract";
 import { attrsOf, left } from "./math";
 import { ANIMS } from "./nba/engine/anims";
@@ -67,5 +68,37 @@ describe("building him by the bars", () => {
     expect(next.ceil["pdf"]!).toBeGreaterThan(b.ceil["pdf"]!);
     expect(left(t, next)).toBeGreaterThanOrEqual(0);
     expect(wordFor(96)).toBe("Elite");
+  });
+});
+
+describe("the open builder's pies: no slice moves by itself", () => {
+  it("down leaves it free, up takes only what is free, and a whole cut is a legal pie", () => {
+    for (const t of ALL)
+      for (const kind of ["skill", "body"] as const) {
+        const start = pieOf(t, t.pies.sets.skill[0]!, t.pies.sets.body[0]!)[kind];
+        let cut = start;
+        for (let i = 0; i < 200; i++) {
+          const k = t.pies[kind][(i * 7) % t.pies[kind].length]!.k;
+          const by = (i * 5) % 7 < 4 ? -1 : 1;
+          const next = nudge(t, cut, kind, k, by);
+          if (by > 0 && freeOf(cut) === 0) expect(next).toBeNull();
+          if (!next) continue;
+          for (const s of t.pies[kind]) expect(next[s.k]! - cut[s.k]!, `${t.pos} ${kind}`).toBe(s.k === k ? 5 * by : 0);
+          cut = next;
+          expect(freeOf(cut)).toBeGreaterThanOrEqual(0);
+          const whole = { ...pieOf(t, t.pies.sets.skill[0]!, t.pies.sets.body[0]!), [kind]: cut };
+          expect(pieOk(t, whole)).toBe(freeOf(cut) === 0);
+          expect(halfOk(t, kind, cut)).toBe(freeOf(cut) > 0);
+        }
+      }
+  });
+
+  it("a kept cut that doesn't fit is let go", () => {
+    const t = ALL[0]!;
+    for (const bad of [undefined, null, 5, {}, { nope: 95 }, Object.fromEntries(t.pies.skill.map((s) => [s.k, 0])), Object.fromEntries(t.pies.skill.map((s) => [s.k, 17]))]) expect(halfOk(t, "skill", bad)).toBe(false);
+  });
+
+  it("every skill slice says what it does", () => {
+    for (const t of ALL) for (const s of t.pies.skill) expect(sliceSays(s), `${t.pos} ${s.name}`).not.toBe("");
   });
 });

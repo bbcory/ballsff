@@ -1,31 +1,32 @@
-/* What is said and what he answers, in the City street's bubbles: warm paper, an ink line, the name on a tab in the person's own color.
+/* What is said and what he answers, in the City street's bubble shapes: a card, a clear edge, the name on a tab in the person's own color.
+   Colors: rebuild/app/poster.css names them (dark, or "Light cards"); the street's own bubbles in the City stay paint.
    Only where an element says data-bubbles (the new look, a new-story career). Texts, papers, the feed and calls keep their own look. */
-.cr-story [data-bubbles] { --ink: #1b2233; --paper: #fff5df; --drop: rgb(10 12 24 / .55); }
+.cr-story [data-bubbles] { --drop: rgb(var(--ps-shade) / .55); }
 .ct-bubble { display: contents; }
 
-.cr-story .cr-stage[data-bubbles] .cr-caption { border: 3px solid var(--ink); border-radius: 20px 17px 22px 16px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 var(--drop); font-family: "Barlow Condensed", "Barlow", system-ui, sans-serif; }
-.cr-story .cr-stage[data-bubbles] .cr-caption b { padding: .1rem .7rem 0; border: 2.5px solid var(--ink); border-radius: 8px; transform: rotate(-2deg); background: var(--tab, var(--ink)); color: #fff; font: 400 1.05rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; white-space: nowrap; }
-.cr-story .cr-stage[data-bubbles] .cr-caption p { color: var(--ink); font-size: clamp(1.2rem, 5.4vw, 1.4rem); font-weight: 700; line-height: 1.2; text-shadow: none; }
+.cr-story .cr-stage[data-bubbles] .cr-caption { border: 3px solid var(--ps-line); border-radius: 20px 17px 22px 16px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 var(--drop); font-family: "Barlow Condensed", "Barlow", system-ui, sans-serif; }
+.cr-story .cr-stage[data-bubbles] .cr-caption b { padding: .1rem .7rem 0; border: 2.5px solid var(--ps-line); border-radius: 8px; transform: rotate(-2deg); background: var(--tab, var(--ps-page)); color: var(--ps-on-team); font: 400 1.05rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; white-space: nowrap; }
+.cr-story .cr-stage[data-bubbles] .cr-caption p { color: var(--ps-ink); font-size: clamp(1.2rem, 5.4vw, 1.4rem); font-weight: 700; line-height: 1.2; text-shadow: none; }
 .cr-story .cr-stage[data-bubbles] .cr-talk .cr-caption p { font-size: 1.2rem; line-height: 1.2; }
-.cr-story .cr-stage[data-bubbles] .cr-caption[data-who="narrator"] { border-color: var(--paper); background: var(--ink); }
-.cr-story .cr-stage[data-bubbles] .cr-caption[data-who="narrator"] p { color: #f3e6cc; font-style: italic; }
+.cr-story .cr-stage[data-bubbles] .cr-caption[data-who="narrator"] { border-color: var(--ps-line); background: var(--ps-page); }
+.cr-story .cr-stage[data-bubbles] .cr-caption[data-who="narrator"] p { color: var(--ps-on-page); font-style: italic; }
 
-.cr-story .ct[data-bubbles] .ct-bubble { display: block; position: relative; margin: 1rem 0 .2rem; padding: 1.15rem 1.1rem .8rem; border: 3px solid var(--ink); border-radius: 20px 17px 22px 16px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 var(--drop); font-family: "Barlow Condensed", "Barlow", system-ui, sans-serif; }
-.cr-story .ct[data-bubbles] .ct-bubble b { position: absolute; left: .9rem; top: -.95rem; margin: 0; padding: .1rem .7rem 0; border: 2.5px solid var(--ink); border-radius: 8px; transform: rotate(-2deg); background: var(--tab, var(--ink)); color: #fff; font: 400 1.05rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; white-space: nowrap; }
-.cr-story .ct[data-bubbles] .ct-bubble p { color: var(--ink); font-size: clamp(1.25rem, 5.6vw, 1.45rem); font-weight: 700; font-style: normal; line-height: 1.2; }
-.cr-story .ct[data-bubbles] .ct-say[data-who="narrator"] .ct-bubble { border-color: var(--paper); background: var(--ink); padding-top: .8rem; }
-.cr-story .ct[data-bubbles] .ct-say[data-who="narrator"] .ct-bubble p { color: #f3e6cc; font-style: italic; }
+.cr-story .ct[data-bubbles] .ct-bubble { display: block; position: relative; margin: 1rem 0 .2rem; padding: 1.15rem 1.1rem .8rem; border: 3px solid var(--ps-line); border-radius: 20px 17px 22px 16px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 var(--drop); font-family: "Barlow Condensed", "Barlow", system-ui, sans-serif; }
+.cr-story .ct[data-bubbles] .ct-bubble b { position: absolute; left: .9rem; top: -.95rem; margin: 0; padding: .1rem .7rem 0; border: 2.5px solid var(--ps-line); border-radius: 8px; transform: rotate(-2deg); background: var(--tab, var(--ps-page)); color: var(--ps-on-team); font: 400 1.05rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; white-space: nowrap; }
+.cr-story .ct[data-bubbles] .ct-bubble p { color: var(--ps-ink); font-size: clamp(1.25rem, 5.6vw, 1.45rem); font-weight: 700; font-style: normal; line-height: 1.2; }
+.cr-story .ct[data-bubbles] .ct-say[data-who="narrator"] .ct-bubble { border-color: var(--ps-line); background: var(--ps-page); padding-top: .8rem; }
+.cr-story .ct[data-bubbles] .ct-say[data-who="narrator"] .ct-bubble p { color: var(--ps-on-page); font-style: italic; }
 .cr-story .ct[data-bubbles][data-kind="moment"] .ct-bubble { align-self: stretch; }
 
 /* The face-off: each side's words in a bubble of their own, on their half, the other half's person left free. */
-.cr-story .ct[data-bubbles] .ct-face > div:last-child:has(p) { flex: 1; margin: 0 .6rem; padding: 1.15rem .8rem .7rem; position: relative; border: 3px solid var(--ink); border-radius: 18px 15px 20px 14px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 var(--drop); font-family: "Barlow Condensed", "Barlow", system-ui, sans-serif; }
-.cr-story .ct[data-bubbles] .ct-face b { display: inline-block; margin: 0; padding: .1rem .6rem 0; border: 2.5px solid var(--ink); border-radius: 8px; transform: rotate(-2deg); background: var(--tab, var(--ink)); color: #fff; font: 400 1.05rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+.cr-story .ct[data-bubbles] .ct-face > div:last-child:has(p) { flex: 1; margin: 0 .6rem; padding: 1.15rem .8rem .7rem; position: relative; border: 3px solid var(--ps-line); border-radius: 18px 15px 20px 14px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 var(--drop); font-family: "Barlow Condensed", "Barlow", system-ui, sans-serif; }
+.cr-story .ct[data-bubbles] .ct-face b { display: inline-block; margin: 0; padding: .1rem .6rem 0; border: 2.5px solid var(--ps-line); border-radius: 8px; transform: rotate(-2deg); background: var(--tab, var(--ps-page)); color: var(--ps-on-team); font: 400 1.05rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
 .cr-story .ct[data-bubbles] .ct-face b:empty { display: none; }
 .cr-story .ct[data-bubbles] .ct-face div:has(p) b { position: absolute; left: .6rem; top: -.95rem; max-width: calc(100% - 1rem); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cr-story .ct[data-bubbles] .ct-face p { color: var(--ink); font-weight: 700; line-height: 1.18; }
+.cr-story .ct[data-bubbles] .ct-face p { color: var(--ps-ink); font-weight: 700; line-height: 1.18; }
 
-.cr-story [data-bubbles] .cr-answers button { min-height: 3.2rem; border: 3px solid var(--ink); border-radius: 18px 15px 20px 14px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 var(--drop); backdrop-filter: none; -webkit-backdrop-filter: none; font: 700 1.2rem/1.15 "Barlow Condensed", "Barlow", system-ui, sans-serif; }
-.cr-story [data-bubbles] .cr-answers button:active { background: #ffd978; transform: translateY(3px); box-shadow: 0 1px 0 var(--drop); }
+.cr-story [data-bubbles] .cr-answers button { min-height: 3.2rem; border: 3px solid var(--ps-line); border-radius: 18px 15px 20px 14px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 var(--drop); backdrop-filter: none; -webkit-backdrop-filter: none; font: 700 1.2rem/1.15 "Barlow Condensed", "Barlow", system-ui, sans-serif; }
+.cr-story [data-bubbles] .cr-answers button:active { background: var(--ps-accent); color: var(--ps-accent-ink); transform: translateY(3px); box-shadow: 0 1px 0 var(--drop); }
 
 @media (max-height: 700px) and (orientation: portrait) { .cr-story .ct[data-bubbles] .ct-bubble p { font-size: 1.15rem; } .cr-story .ct[data-bubbles] .cr-answers button { min-height: 3rem; font-size: 1.1rem; } }
 @media (orientation: landscape) and (max-height: 560px) {

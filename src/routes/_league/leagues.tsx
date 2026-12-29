@@ -1,3 +1,4 @@
+import { useAskBeforeLeaving } from "@/lib/leave-guard";
 import { DynastyCrown } from "@/components/league/dynasty-badge";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -78,6 +79,8 @@ function LeaguesPage() {
   const [copied, setCopied] = useState<string | null>(null);
 
   const [picking, setPicking] = useState<{ leagueId: string; name: string } | null>(null);
+  const settingsMoved = JSON.stringify(settings) !== JSON.stringify({ ...settingsForSport(sport, format), teamCount: settings.teamCount }) || settings.teamCount !== DEFAULT_SETTINGS.teamCount;
+  useAskBeforeLeaving(!busy && !picking && (name.trim() !== "" || teamName.trim() !== "" || (mode === "create" && settingsMoved)), "The league you were setting up hasn't been made.");
 
   async function finish(leagueId: string, opts: { created?: boolean } = {}) {
     // Refresh the league list first so the new league is known, then switch

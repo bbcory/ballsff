@@ -174,7 +174,7 @@ export function StoryView({ scene, save, me, colors, onDone, onSkipAll, more }: 
     );
   else if (scene.kind === "headline")
     body = (
-      <div className="cr-paper">
+      <div className="cr-paper" data-arcade={arcade || undefined}>
         <div className="cr-paper-in">
           <div className="cr-paper-top">
             <span>{scene.when}</span>

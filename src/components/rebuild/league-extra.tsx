@@ -166,7 +166,7 @@ function Winners({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
     <div className="space-y-3">
       <Chips value={String(s)} onChange={(v) => setS(Number(v))} options={seasons.map((y) => ({ v: String(y), label: String(y) }))} />
       <Panel title={`${s} awards`}>
-        <div className="space-y-1.5">
+        <div className="ps-paper ps-pad space-y-1.5">
           {SEASON_AWARDS.map((k) => {
             const a = rows.find((x) => x.k === k);
             if (!a) return null;

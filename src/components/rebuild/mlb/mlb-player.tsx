@@ -3,6 +3,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { askConfirm } from "@/components/confirm-host";
 import { celebrate } from "../ui";
+import { Hard } from "../hard";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { contractText, HIT_KEY, HIT_LABEL, lineText, optionText, PIT_KEY, PIT_LABEL, seasonText, serviceText, talentEra, talentSlash, veloText, ageOf } from "@/lib/rebuild/mlb/view";
 import { fmtMoney, payrollOf, surplusValue } from "@/lib/rebuild/mlb/money";
 import { extend, extensionAsk } from "@/lib/rebuild/mlb/offseason";
@@ -53,9 +55,9 @@ function Body({ save, p, update, goTrade, goAgents, onClose }: { save: MlbSave; 
           <div className="mt-1.5 flex flex-wrap gap-1">
             {p.inj && <Flag tone="bad">{p.inj.n}, {p.inj.d > 0 ? `${p.inj.d} days` : "healthy"}</Flag>}
             {p.td && <Flag tone="bad">Wants a trade</Flag>}
-            {p.r5from != null && <Flag tone="gold">Rule 5 pick</Flag>}
+            {p.r5from != null && <><Flag tone="gold">Rule 5 pick</Flag><Hard w="mlb.rule5" /></>}
             {p.rk && p.lv === 0 && <Flag>Rookie</Flag>}
-            {p.c?.nt === 1 && <Flag>No-trade clause</Flag>}
+            {p.c?.nt === 1 && <><Flag>No-trade clause</Flag><Hard w="mlb.ntc" /></>}
           </div>
         </div>
         <div className="shrink-0 text-center">
@@ -130,7 +132,7 @@ function Body({ save, p, update, goTrade, goAgents, onClose }: { save: MlbSave; 
               ))}
             </div>
           )}
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{p.r40 || p.sv > 0 ? `${serviceText(save, p)}.` : "He isn't on the 40-man yet, so his big-league clock hasn't started."}{p.r40 ? ` ${optionText(p, save.season)}.` : ""}</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{p.r40 || p.sv > 0 ? `${serviceText(save, p)}.` : "He isn't on the 40-man yet, so his big-league clock hasn't started."}{p.r40 ? ` ${optionText(p, save.season)}.` : ""}{p.r40 || p.sv > 0 ? <Hard w="mlb.service" now={`${p.n}: ${serviceText(save, p)}.`} /> : null}</p>
           {p.t >= 0 && <p className="mt-1 text-xs text-muted-foreground">Trade value: <b className="text-foreground">{fmtMoney(surplusValue(save, p))}</b> (what he should produce, less what he's paid).</p>}
         </Section>
       )}
@@ -211,23 +213,25 @@ function Moves({ save, p, update, goTrade, goAgents, onClose }: { save: MlbSave;
   const playing = save.phase === "season" || save.phase === "winter";
   return (
     <Section title="Moves">
+      {arcadeOn() && playing && p.r40 && p.lv === 0 && p.opt <= 0 && p.optY !== save.season ? <p className="mb-2 text-xs leading-snug text-muted-foreground">Sending him down now means other clubs may take him.<Hard w="mlb.waivers" /></p> : null}
       <div className="grid grid-cols-2 gap-2">
         {p.inj?.il ? <Ghost onClick={() => on((s, q) => activateIL(s, q), `${p.n} is back.`)}>Activate from the injured list</Ghost> : null}
         {p.inj && !p.inj.il && p.r40 ? <Ghost onClick={() => on((s, q) => placeOnIL(s, q), `${p.n} is on the injured list.`)}>Put on the injured list</Ghost> : null}
-        {p.inj && p.inj.il !== 60 && p.r40 && p.inj.d >= 30 ? <Ghost onClick={() => on((s, q) => placeOnIL(s, q, true), "60-day list. That opens a 40-man spot.")}>60-day injured list</Ghost> : null}
-        {playing && p.r40 && p.lv === 0 && !p.inj?.il ? <Ghost onClick={() => on((s, q) => optionDown(s, q), `${p.n} sent to Triple-A.`)}>Send to Triple-A</Ghost> : null}
+        {p.inj && p.inj.il !== 60 && p.r40 && p.inj.d >= 30 ? <Ghost onClick={() => on((s, q) => placeOnIL(s, q, true), "60-day list. That opens a 40-man spot.")}>60-day injured list<Hard w="mlb.il" /></Ghost> : null}
+        {playing && p.r40 && p.lv === 0 && !p.inj?.il ? <Ghost onClick={() => on((s, q) => optionDown(s, q), `${p.n} sent to Triple-A.`)}>Send to Triple-A<Hard w="mlb.options" now={`${p.n}: ${optionText(p, save.season).toLowerCase()}.`} /></Ghost> : null}
         {playing && p.r40 && p.lv > 0 && !p.inj?.il ? <Ghost onClick={() => on((s, q) => recall(s, q), `${p.n} is up.`)}>Call up</Ghost> : null}
-        {playing && !p.r40 && p.dfa == null ? <Ghost onClick={() => on((s, q) => selectContract(s, q, s.phase === "season"), "Added to the 40-man roster.")}>{save.phase === "season" ? "Call up (joins the 40-man)" : "Add to the 40-man"}</Ghost> : null}
+        {playing && !p.r40 && p.dfa == null ? <Ghost onClick={() => on((s, q) => selectContract(s, q, s.phase === "season"), "Added to the 40-man roster.")}>{save.phase === "season" ? "Call up (joins the 40-man)" : "Add to the 40-man"}<Hard w="mlb.forty" /></Ghost> : null}
         <Ghost onClick={() => goTrade(`|${p.id}||0`)}>Trade him</Ghost>
         {p.r40 && p.p && save.phase !== "post" ? <Ghost onClick={() => setExt((v) => !v)}>Talk extension</Ghost> : null}
         {playing && p.r40 && !p.inj?.il ? (
           <Ghost
             onClick={async () => {
-              const ok = await askConfirm({ title: `Designate ${p.n}?`, description: "He comes off the 40-man now. You have seven days to trade him, then he goes on waivers and any club can claim him.", confirmLabel: "Designate", destructive: true });
+              const ok = await askConfirm({ title: arcadeOn() ? `Take ${p.n} off the roster?` : `Designate ${p.n}?`, description: "He comes off the 40-man now. You have seven days to trade him, then he goes on waivers and any club can claim him.", confirmLabel: arcadeOn() ? "Take him off" : "Designate", destructive: true });
               if (ok) on((s, q) => designate(s, q), `${p.n} designated for assignment.`);
             }}
           >
-            Designate for assignment
+            {arcadeOn() ? "Take him off the roster" : "Designate for assignment"}
+            <Hard w="mlb.dfa" />
           </Ghost>
         ) : null}
         {playing ? (

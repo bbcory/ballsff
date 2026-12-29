@@ -387,7 +387,7 @@ export const CALL: Moment[] = [
     ],
   }),
   scene("days", {
-    place: "home", title: "The days", if: done("agent"),
+    place: "home", title: "The days", lapses: ["us"], if: done("agent"),
     lines: [
       see("Your parent's kitchen, three days before the draft. The phone lies in the middle of the table and nobody's allowed to put anything near it."),
       parent("So what do people wear for this? Is it a suit? Do I need to iron something?"),

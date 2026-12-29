@@ -11,7 +11,7 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 import { AMOUNTS } from "@/lib/rebuild/nba/play/franchise";
 import { toast } from "sonner";
 import { AlertRow, Empty, Flag, Form, Ghost, Plate } from "../ui";
-import { Court, NbBadge, NbClock, NbCta, NbLink, NbRow, NbSection, lastName } from "./nba-ui";
+import { Court, NbBadge, NbClock, NbCta, NbLink, NbRow, NbSection, lastName, ps } from "./nba-ui";
 import { DeadlineDesk } from "./nba-events";
 import { OffseasonDesk } from "./nba-offseason";
 import { LeagueDesk } from "./nba-friends";
@@ -19,6 +19,7 @@ import { StoryCard } from "./nba-story";
 import type { NbaUpdate, NbaWork } from "./use-nba-save";
 import { dateText, seasonText } from "@/lib/rebuild/nba/cba";
 import { chanceWord, gameBrief, keyNight, lastGame, nextDate, ordinal, perGame, raceLine, resultLine, seedLine, seedMeaning, teamLeaders, teamRanks, todayText, upcoming, winChance } from "@/lib/rebuild/nba/brief";
+import { deadSheet } from "@/lib/rebuild/nba/market";
 import { confOrder, seriesDouble, seriesScoring, standings } from "@/lib/rebuild/nba/league";
 import { byId, rosterOf, type Inbox, type NbaSave } from "@/lib/rebuild/nba/save";
 import { nextUserGame, ROUND_NAME, seriesOf, seriesText, simDay, simToDecision, simToNextGame, stillAlive, userGameToday } from "@/lib/rebuild/nba/season";
@@ -55,7 +56,9 @@ export function NbaHome(props: HomeProps) {
   const today = userGameToday(save);
   const coming = nextUserGame(save);
   const last = lastGame(save, save.team);
-  const inbox = save.inbox.filter((i) => !i.done && i.ref !== "story" && !(save.phase === "off" && i.k === "injury")).slice(0, 5);
+  // (Whoever wanted a word and plays somewhere else by now, or for nobody, has nothing more to say to him.)
+  const gone = (i: Inbox) => i.k === "talk" && !!i.ref && i.ref !== "story" && byId(save, i.ref)?.t !== save.team;
+  const inbox = save.inbox.filter((i) => !i.done && !deadSheet(save, i) && !gone(i) && i.ref !== "story" && !(save.phase === "off" && i.k === "injury")).slice(0, 5);
 
   const simOn = () =>
     work("Simming…", (s) => {
@@ -65,7 +68,21 @@ export function NbaHome(props: HomeProps) {
 
   return (
     <div>
-      {/* Center court: who you are and where you stand. */}
+      {/* Center court: who you are and where you stand. (The arcade look's offseason: one slim row, as in football, so the step comes first.) */}
+      {arcadeOn() && save.phase === "off" ? (
+        <div className="ps-paper ps-slim mb-4 flex items-center gap-2.5">
+          <TeamObject sport="nba" ab={team.ab} size={46} className="shrink-0" />
+          <div className="nb-num shrink-0 text-[2rem]">
+            {row.w}-{row.l}
+          </div>
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate text-sm font-bold">
+              {team.city} {team.n}
+            </div>
+            <div className="text-xs text-muted-foreground">Last season</div>
+          </div>
+        </div>
+      ) : (
       <div className="rx-hq px-3 pb-3.5 pt-2">
         <div className="flex items-center gap-3">
           <TeamObject sport="nba" ab={team.ab} size={112} className="-ml-1.5 shrink-0" />
@@ -107,6 +124,7 @@ export function NbaHome(props: HomeProps) {
           </div>
         )}
       </div>
+      )}
 
       <DeadlineDesk save={save} update={update} goTrade={() => goTab("office", "trade")} />
 
@@ -149,7 +167,7 @@ export function NbaHome(props: HomeProps) {
       <StoryCard save={save} update={update} open={() => openPlayer("story")} />
 
       {inbox.length > 0 && (
-        <NbSection title="Needs you">
+        <NbSection title="Needs you" open>
           <div className="space-y-1.5">
             {inbox.map((i) => (
               <InboxRow key={i.id} item={i} {...props} />
@@ -242,7 +260,7 @@ function PlayTonight({ onPlay, disabled }: { onPlay: () => void; disabled: boole
       </NbCta>
       <div className="mt-2 flex gap-1.5">
         {AMOUNTS.map((a) => (
-          <button key={String(a.v)} type="button" onClick={() => setPrefs({ amount: a.v })} className={`min-h-9 min-w-0 flex-1 px-1 text-[11px] font-semibold leading-tight ${prefs.amount === a.v ? "bg-foreground text-background" : "border border-border bg-surface"}`}>
+          <button key={String(a.v)} type="button" onClick={() => setPrefs({ amount: a.v })} className={`min-h-9 min-w-0 flex-1 px-1 text-[11px] font-semibold leading-tight ${prefs.amount === a.v ? `bg-foreground text-background${ps("nb-on")}` : "border border-border bg-surface"}`}>
             {a.short}
           </button>
         ))}

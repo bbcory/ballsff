@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Chips, Segmented } from "../kit";
 import { Empty, Flag } from "../ui";
-import { NbBadge, NbLink, NbRow, NbSection, NbTabs, lastName } from "./nba-ui";
+import { NbBadge, NbLink, NbRow, NbSection, NbTabs, lastName, ps } from "./nba-ui";
 import { AllStarView, CupView } from "./nba-events";
 import { LeagueOffice } from "./nba-office-league";
 import type { NbaUpdate } from "./use-nba-save";
@@ -36,6 +36,7 @@ export function LeagueTab(props: Props) {
   return (
     <div>
       <NbTabs
+        className={ps("ps-tabs-wrap")}
         value={view}
         onChange={setView}
         options={[
@@ -348,7 +349,7 @@ function Bracket({ save, openTeam }: Props) {
   return (
     <div>
       {po.champ !== undefined && (
-        <div className="mb-4 flex items-center gap-3 rounded-lg border border-[var(--tm-ink)] bg-surface p-3">
+        <div className={`mb-4 flex items-center gap-3 rounded-lg border border-[var(--tm-ink)] bg-surface p-3${ps("ps-paper")}`}>
           <NbBadge team={save.teams[po.champ]} size={44} />
           <div className="min-w-0">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{save.season} champions</div>
