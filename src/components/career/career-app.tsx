@@ -670,7 +670,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       )}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
       <CareerIntro />
-      {night && <DraftNight picks={night} me={p} onDone={() => setDraft(false)} />}
+      {night && <DraftNight picks={night} me={p} save={save} onDone={() => setDraft(false)} />}
       {notes.length > 0 && !after && !night && (
         <Sheet title={notesWhen || now.when} onClose={() => setNotes([])}>
           {notes.map((n) => (

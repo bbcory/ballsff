@@ -1,0 +1,13 @@
+.cr-hug { position: fixed; inset: 0; z-index: 75; overflow: hidden; background: var(--background); touch-action: none; }
+.cr-hug:not([data-go]) { display: none; }
+.cr-hug > .cr-ap { position: absolute; inset: -4%; width: 108%; height: 108%; filter: blur(7px) brightness(.72); }
+.cr-hug-box { position: absolute; inset: 0; animation: cr-hug-in .35s backwards; }
+.cr-hug-box canvas { display: block; width: 100%; height: 100%; }
+.cr-hug-line { position: absolute; left: 0; right: 0; bottom: calc(1.6rem + var(--safe-bottom, 0px)); margin: 0; padding: 0 1.1rem; text-align: center; text-shadow: 0 3px 18px rgb(0 0 0 / .7); }
+.cr-hug-line small { display: block; font-size: 1.0625rem; font-weight: 600; }
+.cr-hug-line b { display: block; font-family: var(--font-display); font-size: clamp(2.6rem, 13vw, 4rem); line-height: .9; text-wrap: balance; }
+.cr-hug[data-beat="wait"] .cr-hug-line { opacity: 0; transform: translateY(.6rem); }
+.cr-hug-line { transition: opacity .3s, transform .3s; }
+.cr-hug-skip { position: absolute; top: calc(.8rem + var(--safe-top, 0px)); right: 1rem; min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; background: color-mix(in oklab, var(--background) 70%, transparent); font-weight: 700; }
+.cr-hug[data-beat="out"] { opacity: 0; transition: opacity .34s; }
+@keyframes cr-hug-in { from { opacity: 0; } }
