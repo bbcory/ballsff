@@ -483,6 +483,10 @@ export class CareerGame {
   private toWhy = "";
   /** How much of the ball his team gives him tonight. */
   readonly ball: Ball;
+  /** A center in the arcade game: his calls are never thrown away (he had far the fewest touches, and it read as calling being random). */
+  private get fedAlways(): boolean {
+    return !!this.tune.arcade && this.ask.player.pos === "C";
+  }
   private hisTrip = false;
   /** (Said once a shift.) */
   private toldBall = false;
@@ -624,7 +628,8 @@ export class CareerGame {
     const w = this.now;
     if (!h || !w) return true;
     // They have been feeding him all night: from here they find him now and then.
-    if (this.coach && this.ball.off) {
+    // (Not a center in the arcade game: he had far the fewest touches, and calls thrown away read as calling being random.)
+    if (this.coach && this.ball.off && !this.fedAlways) {
       const me = h.me();
       if (me && me.side === 0) {
         if (this.warm === null) this.warm = h.cred;
@@ -658,7 +663,7 @@ export class CareerGame {
       if (me && ((ev.k === "release" && ev.e === me.i && me.side === 0) || (ev.k === "steal" && ev.e === me.i) || (ev.k === "foul" && ev.shots > 0 && ev.on === me.i))) this.hisTrip = true;
       if (ev.k === "trip") {
         const ours = h.offTeam === this.side;
-        if (this.lastOff && !ours && me && this.ball.trip(this.hisTrip) && !this.leaving && !this.toldBall) (this.toldBall = true), (this.word = { n: h.n, text: "You've had most of the shots. Get open, or set somebody up." });
+        if (this.lastOff && !ours && me && this.ball.trip(this.hisTrip) && !this.fedAlways && !this.leaving && !this.toldBall) (this.toldBall = true), (this.word = { n: h.n, text: "You've had most of the shots. Get open, or set somebody up." });
         if (!ours || !this.lastOff) this.hisTrip = false;
         this.lastOff = ours;
         this.stopIt(h);
