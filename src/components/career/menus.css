@@ -158,5 +158,21 @@ body:has(.cr[data-arcade]) .cr-agent b { color: var(--ink); }
   .cr-draft[data-arcade] .cr-draft-foot { grid-column: 1 / -1; grid-row: 3; padding-top: .5rem; }
   .cr-draft[data-arcade][data-hit] .cr-draft-card { grid-column: 2; }
   /* (And he stands in his own half, not behind the card.) */
-  .cr-draft[data-arcade]:not(.cr-sign) .cr-draft-fig { inset: 2.6rem 50% 4.6rem 0; }
+  .cr-draft[data-arcade][data-arcade]:not(.cr-sign) .cr-draft-fig { inset: 2.6rem 50% 4.6rem 0; -webkit-mask-image: none; mask-image: none; }
+  .cr-draft[data-arcade][data-arcade]:not(.cr-sign, .cr-bye)::after { content: none; }
+  .cr-draft[data-arcade][data-arcade] .cr-ticker { align-self: start; max-height: 100%; }
+  /* The season: the numbers to the left, the games to the right, both in view at once. */
+  .ar-season { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); column-gap: .9rem; align-items: start; }
+  .ar-season .cr-stats { grid-template-columns: 1fr 1fr; }
+  .ar-season > div > .rx-panel:first-of-type { margin-top: .5rem; }
 }
+
+/* The list of picks is as tall as what is in it, so it starts at the top. */
+.cr-draft[data-arcade][data-arcade] .cr-ticker { height: auto; max-height: 11rem; padding-block: .3rem; }
+/* Before the first game: the game, big. */
+.ar-first { display: grid; gap: .35rem; margin-bottom: .75rem; padding: 1rem 1.1rem 1.1rem; border: 3px solid #1b2233; border-radius: 18px; background: #fff5df; color: #1b2233; box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+.ar-first small { font-size: .875rem; font-weight: 700; }
+.ar-first b { font: 400 2.6rem/.95 var(--font-display); text-wrap: balance; }
+/* Legacy: him, standing, in his own light. */
+.ar-proud { position: relative; height: min(38dvh, 20rem); margin-bottom: .5rem; border-radius: 18px; overflow: hidden; background: repeating-conic-gradient(from 0deg at 50% 62%, rgb(255 199 56 / .2) 0 7.5deg, transparent 7.5deg 15deg), radial-gradient(70% 80% at 50% 60%, color-mix(in oklab, var(--hm-room) 80%, #fff), var(--hm-room) 60%, #0b1020); }
+.ar-proud .ar-fig { position: absolute !important; inset: .5rem 0 0; }

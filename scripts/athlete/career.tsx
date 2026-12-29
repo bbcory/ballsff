@@ -106,7 +106,7 @@ const now = kit.world.now.bind(kit.world);
 const paint = (v: string | null, was: string) => (v ? `#${v}` : was);
 kit.world.now = (w, p) => {
   const n = now(w, p), day = q.get("day");
-  const todos = !day ? n.todos : day === "none" ? [] : day === "game" ? n.todos.filter((t) => t.kind === "game") : [{ id: "day", kind: day as never, title: { choice: "Who do you sit with?", contract: "Free agency", draft: "Draft night", advance: "Rest the ankle" }[day]!, note: "Out about two weeks. Everything waits for you." }, ...n.todos.filter((t) => t.kind === "game")];
+  const todos = !day ? n.todos : day === "none" ? [] : day === "game" ? n.todos.filter((t) => t.kind === "game") : [{ id: "day", kind: day as never, title: { choice: "Who do you sit with?", contract: "Free agency", draft: "Draft night", advance: "Rest the ankle" }[day]!, note: "Out about two weeks. Everything waits for you.", ...(day === "choice" ? { options: [{ id: "a", label: "The guys from the block", note: "They have known you since you were small" }, { id: "b", label: "The captains", note: "Coach notices who you sit with" }, { id: "c", label: "Eat alone", note: "A quiet hour before practice" }] } : {}) }, ...n.todos.filter((t) => t.kind === "game")];
   return { ...n, todos, team: n.team && { ...n.team, c: paint(q.get("c"), n.team.c), c2: paint(q.get("c2"), n.team.c2) } };
 };
 const save = q.get("old") ? ((await (await fetch(q.get("old")!)).json()) as CareerSave) : make(kit);

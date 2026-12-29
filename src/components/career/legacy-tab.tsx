@@ -6,13 +6,16 @@ import type { CareerSave, SeasonLine, Squad } from "@/lib/career/contract";
 import type { Kit } from "@/lib/career/core";
 import { eachTitleOnce, legacyOf } from "@/lib/career/math";
 import { mainStats, readStat, STAT_SHORT } from "@/lib/career/stats";
+import { useArcade } from "./arcade-place";
 import { SquadPage } from "./box-score";
+import { HisFigure } from "./his-figure";
 
 const BAR = 74;
 const STAGE: Record<string, string> = { hs: "High school", college: "College", pro: "Pro", predraft: "Before the draft", retired: "After" };
 
-export function LegacyTab({ kit, save, onGuy }: { kit: Kit; save: CareerSave; colors: unknown; onGuy?: GuyAct | undefined }) {
+export function LegacyTab({ kit, save, colors, onGuy }: { kit: Kit; save: CareerSave; colors: { c: string; c2: string; word: string }; onGuy?: GuyAct | undefined }) {
   const p = save.player;
+  const arcade = useArcade();
   const lines = kit.world.history(save.world);
   const squads = kit.world.squads?.(save.world) ?? [];
   const [squad, setSquad] = useState<Squad | null>(null);
@@ -31,6 +34,12 @@ export function LegacyTab({ kit, save, onGuy }: { kit: Kit; save: CareerSave; co
   return (
     <>
       <h1 className="mb-3 mt-1 font-display text-[2.6rem] leading-[0.9]">Legacy</h1>
+      {/* Arcade: the proud page. He stands over what it all adds up to. */}
+      {arcade && (
+        <div className="ar-proud">
+          <HisFigure kit={kit} save={save} colors={colors} className="ar-fig" />
+        </div>
+      )}
       <section className="cr-legacy">
         <div className="cr-legacy-ring" style={{ "--p": `${pct}%` } as React.CSSProperties}>
           <b>{leg.score}</b>
