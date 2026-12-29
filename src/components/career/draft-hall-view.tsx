@@ -13,12 +13,17 @@ export function DraftHallView({ color, mine, close = false }: { color: string; m
     // After the flat stage has been painted, so the night opens as it always did.
     wait = window.setTimeout(() => {
       void import("./draft-hall")
-        .then(({ makeHall }) => {
+        .then(async ({ makeHall }) => {
           if (gone || !box.current) return;
           box.current.appendChild(canvas);
+          // The graphics are started in a turn of their own, asking for what the hall asks for.
+          canvas.getContext("webgl2", { antialias: true, powerPreference: "low-power" });
+          await new Promise((done) => window.setTimeout(done, 0));
+          if (gone) return;
           made = makeHall(canvas, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
           canvas.addEventListener("webglcontextlost", lost);
-          return made.ready.then(() => void (gone || setHall(made)));
+          await made.ready;
+          if (!gone) setHall(made);
         })
         .catch(() => canvas.remove());
     }, 250);
