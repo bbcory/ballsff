@@ -1,0 +1,83 @@
+/* Basketball's own pieces in the menus' Poster look (app/poster.css has everything that is shared). Only under html[data-poster]. */
+html[data-poster] .nb { --tm-ink: var(--ps-accent); }
+html[data-poster] .nb :is(.text-\[10px\], .text-\[11px\]) { font-size: .75rem; }
+
+/* What a section holds lies on paper. In a sheet, or in a card already, there is no second one. */
+html[data-poster] .nb .nb-paper { padding: .7rem .65rem; }
+/* (The card takes some of the width: what a man costs and his full name go on to a second line, never away.) */
+html[data-poster] .nb .nb-paper .truncate.text-\[11px\] { white-space: normal; }
+html[data-poster] .nb .nb-paper span.flex.min-w-0.items-center.gap-1\.5 { flex-wrap: wrap; row-gap: .1rem; }
+html[data-poster] .nb .nb-paper > :first-child { margin-top: 0; }
+html[data-poster] .nb.nb.nb.nb :is(.rx-sheet, .ps-paper) .nb-paper { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html[data-poster] .nb .nb-tabs.nb-tabs { position: relative; gap: .2rem; }
+html[data-poster] .nb .nb-tab.nb-tab { padding-inline: .5rem; }
+html[data-poster] .nb .nb-paper > button[role="switch"]:first-child { border-top: 0; padding-block: 0; }
+/* (A box in a card, and an empty one on the bare page.) */
+html[data-poster] .nb :is(.ps-paper, .rx-sheet) :is(div, li).rounded-md.border.p-3 { border: 2px solid var(--ps-line); border-radius: 14px; background: var(--surface-2); }
+html[data-poster] .nb .border-dashed.text-center { --muted-foreground: var(--ps-quiet); border: 2.5px dashed var(--ps-line); border-radius: 18px; background: var(--ps-paper); color: var(--ps-ink); }
+html[data-poster] .nb .ps-paper .border-dashed.text-center { border: 0; padding-block: 1rem; background: none; }
+
+html[data-poster] .nb .nb-note.nb-note { border-left-width: 9px; }
+html[data-poster] .nb .nb-note.border-warning { border-left-color: var(--warning); }
+html[data-poster] .nb .nb-note.border-success { border-left-color: var(--success); }
+html[data-poster] .nb .nb-note.border-destructive { border-left-color: var(--destructive); }
+/* (A team's own light or dark letters are for its color; here marks are ink.) */
+html[data-poster] .nb :is(.ps-paper, .rx-sheet) { --tm-on: var(--ps-paper); }
+
+/* The team on the burst. */
+html[data-poster] .nb .rx-hq > :not(.grid) .text-muted-foreground { color: var(--foreground); }
+html[data-poster] .nb .rx-hq > :not(.grid) :is(.nb-num, .nb-word) { text-shadow: 0 4px 0 rgb(var(--ps-shade) / .45); }
+html[data-poster] .nb .rx-hq > .grid { padding: .55rem .4rem; }
+
+/* Small buttons and choices: white with an ink edge, the chosen one gold. */
+html[data-poster] .nb button:is(.bg-foreground, .border-border):not(.w-full.text-left, .rounded-full) { border: 2px solid var(--ps-line); border-radius: 10px; background: var(--surface-2); color: var(--foreground); }
+html[data-poster] .nb button.bg-foreground { box-shadow: 0 2px 0 rgb(var(--ps-shade) / .35); }
+html[data-poster] .nb button.text-left:is(.border-border, .border-\[var\(--tm-ink\)\]).rounded-md { border: 2px solid var(--ps-line); border-radius: 14px; background: var(--surface-2); color: var(--foreground); }
+html[data-poster] .nb.nb.nb button:is(.nb-on, .border-foreground.bg-foreground, .border-foreground.bg-surface-2, .rounded-md.border-\[var\(--tm-ink\)\]) { border: 2px solid var(--ps-line); background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: none; }
+html[data-poster] .nb.nb.nb button:is(.nb-on, .border-foreground.bg-foreground, .border-foreground.bg-surface-2, .rounded-md.border-\[var\(--tm-ink\)\]) span { border-color: currentColor; color: inherit; }
+html[data-poster] .nb.nb.nb button.bg-foreground span { color: inherit; }
+html[data-poster] .nb button.rounded-full.shrink-0.border { border: 2.5px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-ink); }
+html[data-poster] .nb button.rounded-full.shrink-0.border-primary { background: var(--ps-accent); color: var(--ps-accent-ink); }
+
+/* Where he plays, how long, and how many days are left. */
+html[data-poster] .nb .nb-pos { background: none; color: var(--foreground); box-shadow: inset 0 0 0 2px var(--foreground); }
+html[data-poster] .nb .nb-pos[data-tone="hurt"] { color: var(--destructive); box-shadow: inset 0 0 0 2px var(--destructive); }
+html[data-poster] .nb .nb-min i { background: color-mix(in oklab, var(--foreground) 14%, transparent); }
+html[data-poster] .nb .nb-min i[data-on="1"] { background: var(--tm); }
+html[data-poster] .nb .nb-clock { border: 2.5px solid var(--ps-line); border-radius: 10px; background: var(--ps-accent); color: var(--ps-accent-ink); }
+html[data-poster] .nb .nb-clock[data-calm="true"] { background: var(--surface-2); color: var(--foreground); }
+
+/* The five on a real floor. */
+html[data-poster] .nb { --nb-wood: #7d562f; --nb-wood-2: #76512b; --nb-paint: #f3e6cf; } /* (The floor is paint, like a court in a game: the only colors of its own in here.) */
+html[data-poster] .nb .nb-court { border: 3px solid var(--ps-line); border-radius: 14px; background: repeating-linear-gradient(90deg, var(--nb-wood) 0 22px, var(--nb-wood-2) 22px 44px); color: color-mix(in oklab, var(--nb-paint) 62%, transparent); }
+html[data-poster] .nb .nb-court ~ .absolute .text-muted-foreground { color: var(--nb-paint); font-weight: 700; text-shadow: 0 1px 2px rgb(0 0 0 / .7); }
+
+/* A game coached or watched: the same night behind it. */
+html[data-poster] .nb.fixed.bg-background { background: var(--ps-page); }
+html[data-poster] .nb .nb-court ~ div .rb-plate:not([data-tier="elite"], [data-tier="star"]) { background: var(--surface-2); color: var(--foreground); opacity: 1; }
+/* (Whose chance is whose: his is gold, also when both teams wear black.) */
+html[data-poster] .nb .nb-court ~ div .h-2.rounded-full { height: .8rem; border: 2px solid var(--ps-line); }
+html[data-poster] .nb .nb-paper > .relative.overflow-hidden.rounded-lg { --tm-ink: var(--ps-accent); border: 0; }
+/* (The small "?" on a title sticker is ink on paper.) */
+html[data-poster] .nb .nb-sec-h h2 { --muted-foreground: var(--ps-quiet); }
+/* The League's ten: two rows, none off the screen; and the offseason's one slim row (football's names: app/poster-league.css). */
+html[data-poster] .nb .nb-tabs.ps-tabs-wrap { flex-wrap: wrap; overflow: visible; }
+html[data-poster] .nb .nb-tabs.ps-tabs-wrap .nb-tab { flex: 1 0 auto; }
+html[data-poster] .nb .ps-slim.ps-slim { margin: 0 0 1rem; padding: .35rem .7rem; border-radius: 16px; }
+html[data-poster] .nb .ps-slim .nb-num { text-shadow: none; }
+/* (Numbers on the floor are paint too; a man who is out is quieter, never hard to read.) */
+html[data-poster] .nb .nb-court { --tm-ink: var(--ps-accent); }
+html[data-poster] .nb .nb-court text { fill: var(--nb-paint); stroke: rgb(var(--ps-shade) / .85); stroke-width: 9px; paint-order: stroke; }
+html[data-poster] .nb :is(.opacity-55, .opacity-50, .disabled\:opacity-50:disabled) { opacity: .85; }
+html[data-poster] .nb .text-muted-foreground\/50 { color: var(--muted-foreground); }
+/* The best are gold whatever color the app is in: the rating's own gold (styles.css, data-tier), not the accent. */
+html[data-poster] .nb.nb.nb .rb-plate[data-tier="elite"] { background: var(--gmd-tier); color: var(--ps-page); }
+/* Ratings, switches and gold flags as football has them (app/poster-franchise.css), so basketball is right by itself. */
+html[data-poster] .nb.nb.nb .rb-plate[data-tier="star"] { background: var(--ps-ink); color: var(--ps-paper); }
+html[data-poster] .nb.nb.nb .rb-plate:is([data-tier="starter"], [data-tier="depth"]) { background: var(--ps-raised); color: var(--ps-ink); box-shadow: inset 0 0 0 1.5px var(--ps-hair); }
+html[data-poster] .nb.nb.nb .rb-plate[data-tier="depth"] { color: var(--ps-quiet); }
+html[data-poster] .nb.nb.nb [role="switch"][aria-checked] > span:last-child { border: 2px solid var(--ps-line); background: var(--ps-hair); }
+html[data-poster] .nb.nb.nb [role="switch"][aria-checked="true"] > span:last-child { background: var(--ps-accent); }
+html[data-poster] .nb.nb.nb [role="switch"][aria-checked] > span:last-child > span { top: 0; border: 2px solid var(--ps-line); background: var(--ps-raised); }
+html[data-poster] .nb.nb.nb .ps-flag[data-tone="gold"] { border-color: var(--ps-line); background: var(--ps-accent); color: var(--ps-accent-ink); }
+html[data-poster] .nb.nb.nb :is(.ps-strip .text-primary, button:disabled) { color: var(--ps-quiet); }

@@ -5,10 +5,12 @@
  * feel like the same app.
  */
 import { TeamBadge } from "@/components/rebuild/app/stage";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { readableOn } from "../kit";
 import { Plate } from "../ui";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import "./nba-poster.css";
 import type { NPlayer, NTeam } from "@/lib/rebuild/nba/types";
 
 function rgb(hex: string): [number, number, number] | null {
@@ -35,23 +37,34 @@ export function nbVars(team: Pick<NTeam, "c" | "c2"> | undefined): CSSProperties
   return { "--tm": team.c, "--tm2": two, "--tm-ink": ink, "--tm-on": readableOn(team.c) } as CSSProperties;
 }
 
-/** A titled group: baseline mark with the half circle, title, lane ticks. No box. */
-export function NbSection({ title, action, children, className = "" }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+/** With the arcade look on, a basketball piece also carries the menus' shared class (app/poster.ts); off, nothing is added. */
+export const ps = (shared: string) => (arcadeOn() ? ` ${shared}` : "");
+
+/** Something with no section round it, on paper in the arcade look; otherwise just what is in it. */
+export function NbPaper({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return arcadeOn() ? <div className={`ps-paper nb-paper ${className}`}>{children}</div> : <>{children}</>;
+}
+
+/**
+ * A titled group: baseline mark with the half circle, title, lane ticks. No box. In the arcade look what is in it lies on a
+ * paper card; `open` = it brings cards of its own.
+ */
+export function NbSection({ title, action, children, className = "", open = false }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; open?: boolean }) {
   return (
-    <section className={`nb-sec ${className}`}>
+    <section className={`nb-sec ${className}${ps("rb-sec")}`}>
       {(title || action) && (
-        <header className="nb-sec-h">
+        <header className={`nb-sec-h${ps("rb-sec-h")}`}>
           {title && (
             <>
-              <i className="nb-mark" aria-hidden />
+              <i className={`nb-mark${ps("rb-tick")}`} aria-hidden />
               <h2>{title}</h2>
             </>
           )}
-          <span className="nb-lane" aria-hidden />
+          <span className={`nb-lane${ps("rb-hash")}`} aria-hidden />
           {action}
         </header>
       )}
-      {children}
+      {arcadeOn() && !open ? <div className="ps-paper nb-paper">{children}</div> : children}
     </section>
   );
 }
@@ -65,10 +78,17 @@ export function NbLink({ children, onClick }: { children: ReactNode; onClick: ()
 }
 
 export function NbTabs<T extends string>({ value, options, onChange, className = "" }: { value: T; options: { v: T; label: string; count?: number | undefined }[]; onChange: (v: T) => void; className?: string }) {
+  const bar = useRef<HTMLDivElement>(null);
+  // (Ten views don't fit a phone: the one that is open is always in sight, however he got to it.)
+  useEffect(() => {
+    if (!arcadeOn()) return;
+    const el = bar.current, on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el && on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [value]);
   return (
-    <div role="tablist" className={`nb-tabs ${className}`}>
+    <div ref={bar} role="tablist" className={`nb-tabs ${className}${ps("rb-tabs")}`}>
       {options.map((o) => (
-        <button key={o.v} type="button" role="tab" aria-selected={value === o.v} onClick={() => onChange(o.v)} className="nb-tab">
+        <button key={o.v} type="button" role="tab" aria-selected={value === o.v} onClick={() => onChange(o.v)} className={`nb-tab${ps("rb-tab")}`}>
           {o.label}
           {o.count ? <span className="ml-1 align-top text-[11px] font-semibold text-[var(--tm-ink)]">{o.count}</span> : null}
         </button>
@@ -80,7 +100,7 @@ export function NbTabs<T extends string>({ value, options, onChange, className =
 export function NbCta({ children, onClick, disabled, icon: Icon, sub, className = "" }: { children: ReactNode; onClick: () => void; disabled?: boolean | undefined; icon?: LucideIcon; sub?: ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <button type="button" className="nb-cta" onClick={onClick} disabled={disabled}>
+      <button type="button" className={`nb-cta${ps("rb-cta")}`} onClick={onClick} disabled={disabled}>
         {Icon && <Icon className="h-5 w-5" />}
         <span className="pt-[0.08em]">{children}</span>
       </button>
@@ -268,12 +288,14 @@ export function Fact({ label, children, className = "" }: { label: ReactNode; ch
 /** A skill bar on a player card: name, number, and where it sits from 40 to 99. */
 export function SkillBar({ label, v, delta }: { label: string; v: number; delta?: number | undefined }) {
   const pct = Math.max(2, Math.min(100, ((v - 40) / 59) * 100));
+  // (In the arcade look the best are gold in every accent, like the rating itself.)
+  const best = v >= 88 && arcadeOn();
   const tone = v >= 88 ? "var(--primary)" : v >= 76 ? "var(--tm-ink)" : v >= 62 ? "var(--foreground)" : "var(--muted-foreground)";
   return (
     <div className="flex items-center gap-2 py-[3px]">
       <span className="w-[7.4rem] shrink-0 truncate text-xs text-muted-foreground">{label}</span>
       <span className="relative h-1.5 flex-1 rounded-full bg-surface-2">
-        <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, background: tone }} />
+        <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, background: best ? "var(--gmd-tier)" : tone }} {...(best ? { "data-tier": "elite" } : {})} />
       </span>
       <span className="nb-num w-7 shrink-0 text-right text-base">{v}</span>
       {delta ? <span className={`w-6 shrink-0 text-right text-[11px] font-semibold ${delta > 0 ? "text-success" : "text-destructive"}`}>{delta > 0 ? `+${delta}` : delta}</span> : null}
