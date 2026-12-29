@@ -948,7 +948,7 @@ function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
               ))}
             </div>
           )}
-          <Chips value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
+          <Chips className="ps-more" value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
           <div className="rb-list">
             {list.slice(0, 60).map((p) => {
               const a = marketAsk(save, p);
@@ -965,11 +965,11 @@ function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
                       tone={needPos.includes(p.p) ? "gold" : undefined}
                       sub={
                         <>
-                          <span className="block truncate">
+                          <span className="ps-wrap block truncate">
                             Age {p.age} · asks {fmtMoney(a.apy)} × {a.years}
                             {others ? ` · ${others} ${others === 1 ? "team" : "teams"} in${lead && lead.t !== me ? `, ${save.teams[lead.t]?.ab} leads` : ""}` : " · no bids"}
                           </span>
-                          <span className={`block truncate ${slot.starter ? "font-semibold text-foreground" : ""}`}>
+                          <span className={`ps-wrap block truncate ${slot.starter ? "font-semibold text-foreground" : ""}`}>
                             {slot.label}
                             {slot.bumps ? `, over ${lastName(slot.bumps.n)} (${slot.bumps.ovr})` : ""}
                             {fit && fit.f >= 1 ? ` · ${fit.label.toLowerCase()}` : fit && fit.f <= -2 ? " · poor scheme fit" : ""}
@@ -1078,7 +1078,7 @@ function UdfaCard({ save, update, openPlayer }: Props) {
       <p className="text-xs text-muted-foreground">
         Sign undrafted rookies to three-year minimum deals before the other teams do. Roster {sheet.active}/{rosterMax(save)}.
       </p>
-      <Chips className="mt-2" value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
+      <Chips className="ps-more mt-2" value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
       <div className="rb-list">
         {left.map((p) => (
           <div key={p.id} className="flex items-center gap-1.5">

@@ -3,7 +3,9 @@
  * Your own players show their true potential grade; other teams' young players
  * show the range your scouts can see.
  */
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import "./app/poster-league.css";
 import { X } from "lucide-react";
 import { askConfirm } from "@/components/confirm-host";
 import { capHit, fmtMoney, lastSeason, restructurePlan } from "@/lib/rebuild/contracts";
@@ -52,6 +54,7 @@ export function PlayerSheet({
 }
 
 function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; p: Player; onClose: () => void; update: (fn: (s: RebuildSave) => void) => void; goTrade: (deal: string) => void }) {
+  const [poster] = useState(arcadeOn);
   const team = save.teams[p.t];
   const mine = p.t === save.team;
   const depth = mine ? depthOf(save, save.team) : null;
@@ -74,7 +77,7 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
   const dev = devBrief(save, p);
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
-      <div className="max-h-[92dvh] w-full overflow-y-auto border-t border-border bg-background pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()} style={teamVars(team)}>
+      <div className={`max-h-[92dvh] w-full overflow-y-auto border-t border-border bg-background pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl${poster ? " ps-player" : ""}`} onClick={(e) => e.stopPropagation()} style={teamVars(team)}>
         {/* His team's stripe, his number, his rating. */}
         <header className="relative isolate overflow-hidden border-b border-border bg-surface">
           <i className="rb-hq-lines" aria-hidden />
@@ -85,14 +88,14 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
               {p.j}
             </span>
           )}
-          <button type="button" onClick={onClose} aria-label="Close" className="absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center bg-background/70">
+          <button type="button" onClick={onClose} aria-label="Close" className="ps-x absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center bg-background/70">
             <X className="h-4 w-4" />
           </button>
           <div className="flex items-end gap-3 px-3 pt-3">
             <Face p={p} team={team} size={104} className="!rounded-none !bg-none" />
             <div className="min-w-0 flex-1 pb-2 text-right">
               <div className="flex items-end justify-end gap-2">
-                <div className="pb-0.5 text-right text-[11px] leading-tight text-muted-foreground">
+                <div className="ps-pot pb-0.5 text-right text-[11px] leading-tight text-muted-foreground">
                   <div>
                     Potential <span className="font-semibold text-foreground">{potentialShown(save, p)}</span>
                   </div>
@@ -102,7 +105,7 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
               </div>
             </div>
           </div>
-          <div className="border-t border-border/70 bg-background px-3 py-2">
+          <div className="ps-who border-t border-border/70 bg-background px-3 py-2">
             <div className="font-display text-[1.9rem] leading-none">{p.n}</div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <span className="font-semibold text-foreground">
@@ -141,6 +144,10 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
               { label: "Drafted", value: p.dp ? `#${p.dp}` : "—", sub: p.dp ? `${p.dy} · Rd ${p.dr}` : "Undrafted" },
             ]}
           />
+
+          {/* The Poster look: his contract and what you can do, before the reading. */}
+          {poster && <ContractPanel save={save} p={p} />}
+          {poster && <Moves save={save} p={p} update={update} goTrade={goTrade} onClose={onClose} />}
 
           {/* Where he fits: on his team, and on yours. */}
           <Section title="Role">
@@ -210,8 +217,8 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
 
           <Development dev={dev} />
           {trend.points.length > 1 && <RatingHistory p={p} />}
-          <Moves save={save} p={p} update={update} goTrade={goTrade} onClose={onClose} />
-          <ContractPanel save={save} p={p} />
+          {!poster && <Moves save={save} p={p} update={update} goTrade={goTrade} onClose={onClose} />}
+          {!poster && <ContractPanel save={save} p={p} />}
           <Section title={`${phaseOf(save).played} season`}>
             <StatSummary save={save} p={p} line={stats} />
           </Section>
@@ -404,7 +411,7 @@ function ContractPanel({ save, p }: { save: RebuildSave; p: Player }) {
         ]}
       />
       {/* Each year as one bar: salary (can be saved by a release) and bonus (already paid, stays on the cap). */}
-      <div className="mt-3 space-y-1.5">
+      <div className="ps-paper ps-pad ps-years mt-3 space-y-1.5">
         {years.map((y) => {
           const base = c.base[y - c.s] ?? 0;
           const pro = c.pro[y - c.s] ?? 0;
@@ -420,7 +427,7 @@ function ContractPanel({ save, p }: { save: RebuildSave; p: Player }) {
           );
         })}
       </div>
-      <div className="mt-2 flex gap-3.5 text-[11px] text-muted-foreground">
+      <div className="ps-legend mt-2 flex gap-3.5 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <i className="h-2 w-2 bg-foreground" /> Salary
         </span>
@@ -434,6 +441,7 @@ function ContractPanel({ save, p }: { save: RebuildSave; p: Player }) {
 
 function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Player; update: (fn: (s: RebuildSave) => void) => void; goTrade: (deal: string) => void; onClose: () => void }) {
   const mine = p.t === save.team;
+  const poster = arcadeOn();
   const buttons: ReactNode[] = [];
   const btn = (key: string, label: string, onClick: () => void, tone: "primary" | "plain" | "danger" = "plain") =>
     buttons.push(
@@ -441,7 +449,7 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
         key={key}
         type="button"
         onClick={onClick}
-        className={`min-h-11 px-3 text-sm font-semibold ${tone === "primary" ? "bg-foreground text-background" : tone === "danger" ? "border border-destructive/50 text-destructive" : "border border-border"}`}
+        className={`ps-small min-h-11 px-3 text-sm font-semibold ${tone === "primary" ? "bg-foreground text-background" : tone === "danger" ? "border border-destructive/50 text-destructive" : "border border-border"}`}
       >
         {label}
       </button>,
@@ -483,7 +491,7 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
         });
         if (ok && act(update, (s) => releasePlayer(s, p.id), `Released ${p.n}.`)) onClose();
       },
-      "danger",
+      poster ? "plain" : "danger",
     );
   } else if (p.t >= 0) {
     if (open && p.st !== "ps") btn("trade", "Trade for him", () => goTrade(encodeDeal({ to: p.t, give: [], get: [{ kind: "player", id: p.id }] })), "primary");
@@ -526,6 +534,7 @@ function RatingHistory({ p }: { p: Player }) {
 
 /** A draft prospect: only what your scouts know (ranges), never his true ratings. */
 function ProspectSheet({ save, p, onClose, update }: { save: RebuildSave; p: Player; onClose: () => void; update: (fn: (s: RebuildSave) => void) => void }) {
+  const [poster] = useState(arcadeOn);
   const pr = p.pr;
   const r = ovrRange(p);
   const f = knownFlags(p);
@@ -537,7 +546,7 @@ function ProspectSheet({ save, p, onClose, update }: { save: RebuildSave; p: Pla
   const dev = devBrief(save, p);
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
-      <div className="max-h-[92dvh] w-full overflow-y-auto border-t-2 border-[var(--tm-ink)] bg-background p-3 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
+      <div className={`max-h-[92dvh] w-full overflow-y-auto border-t-2 border-[var(--tm-ink)] bg-background p-3 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl${poster ? " ps-player" : ""}`} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-3">
           <div className="rb-num w-14 shrink-0 text-[3rem] text-primary">{pr?.rk}</div>
           <div className="min-w-0 flex-1">
@@ -549,12 +558,12 @@ function ProspectSheet({ save, p, onClose, update }: { save: RebuildSave; p: Pla
               {POS_LABEL[p.p]} · {p.col}
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center bg-surface">
+          <button type="button" onClick={onClose} aria-label="Close" className="ps-x flex h-9 w-9 shrink-0 items-center justify-center bg-surface">
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-3 grid grid-cols-3 divide-x divide-border/70">
+        <div className="ps-paper ps-pad mt-3 grid grid-cols-3 divide-x divide-border/70">
           <Stat label="Overall, as a rookie">
             <span className="rb-num text-[1.7rem]">
               {r.lo}–{r.hi}

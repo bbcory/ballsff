@@ -10,6 +10,7 @@ import { leagueRanks, ordinal, playoffRace, record } from "@/lib/rebuild/hq";
 import { phaseOf } from "@/lib/rebuild/phase";
 import { divisionTables, gamesInWeek, isPlayed, leaders, playoffSeeds, ROUND_NAME, standings, weekLabel, type RebuildSave, type Standing } from "@/lib/rebuild/season";
 import type { Player, ScheduledGame, StatKey } from "@/lib/rebuild/types";
+import "./app/poster-league.css";
 import { Chips, Face, Segmented, TeamMark } from "./kit";
 import { AwardsView, HistoryView, NewsView, RecordsView } from "./league-extra";
 import { Form, Section, Tabs } from "./ui";
@@ -20,6 +21,7 @@ export function LeagueTab({ save, view, setView, update, openGame, openPlayer }:
   return (
     <div>
       <Tabs
+        className="ps-tabs-wrap"
         value={view}
         onChange={setView}
         options={[
@@ -368,7 +370,7 @@ function LeadersView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id:
   const mine = list.filter((x) => x.p.t === save.team).length;
   return (
     <>
-      <Chips value={cat} onChange={setCat} options={CATS.map((c) => ({ v: c.k, label: c.label }))} />
+      <Chips className="ps-more" value={cat} onChange={setCat} options={CATS.map((c) => ({ v: c.k, label: c.label }))} />
       <div className="flex items-baseline justify-between text-xs text-muted-foreground">
         <span>{save.season} regular season</span>
         {list.length > 0 && <span>{mine ? `${mine} of yours in the top ${list.length}` : `None of yours in the top ${list.length}`}</span>}

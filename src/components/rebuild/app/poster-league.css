@@ -1,0 +1,30 @@
+/* The Poster look on Draft, League, the offseason and the player sheet. Only matches while the look is on (poster.ts). */
+
+/* Seven League tabs on a phone: two rows, none off the screen. */
+html[data-poster] .rx-shell .rb-tabs.ps-tabs-wrap { flex-wrap: wrap; overflow: visible; }
+html[data-poster] .rx-shell .rb-tabs.ps-tabs-wrap .rb-tab { flex: 1 0 22%; justify-content: center; }
+
+/* A row that scrolls sideways fades at its right edge, so there is visibly more. */
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-more { -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); padding-right: 2.5rem; }
+
+/* Your picks: paper tickets. */
+html[data-poster] .rx-shell .ps-ticket { border: 2.5px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); --muted-foreground: #4a5268; box-shadow: 0 3px 0 rgb(0 0 0 / .45); }
+html[data-poster] .rx-shell .ps-ticket[data-first] { background: var(--gold); }
+html[data-poster] .rx-shell .ps-ticket .ps-bar { background: rgb(27 34 51 / .16); }
+html[data-poster] .rx-shell .ps-ticket .ps-bar > i { background: var(--ink); }
+
+/* The offseason's header: one slim row, then which step it is. */
+html[data-poster] .rx-shell .ps-slim { margin: 0 .6rem; padding: .35rem .7rem; border: 3px solid var(--ink); border-radius: 16px; background: var(--paper); color: var(--ink); --muted-foreground: #4a5268; box-shadow: var(--ps-shadow); }
+html[data-poster] .rx-shell .ps-slim .rb-num { text-shadow: none; }
+
+/* Player sheet: his team bursting behind him, the name on paper, the rest on night. */
+html[data-poster] .ps-player { --muted-foreground: #f0e8d8; background: var(--night); border-top: 3px solid var(--ink); border-radius: 22px 22px 0 0; }
+html[data-poster] .ps-player > header { border-bottom: 3px solid var(--ink); background: repeating-conic-gradient(at 22% 60%, color-mix(in oklab, var(--tm) 84%, white) 0 7deg, color-mix(in oklab, var(--tm) 62%, black) 7deg 14deg); }
+html[data-poster] .ps-player > header :is(.rb-hq-lines, .rb-hq-pin, .rb-hq-band) { display: none; }
+html[data-poster] .ps-player .ps-who { --muted-foreground: #4a5268; --foreground: #1b2233; background: var(--paper); color: #1b2233; border-top: 3px solid var(--ink); }
+html[data-poster] .ps-player .ps-pot { padding: .15rem .45rem; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); --muted-foreground: #4a5268; --foreground: #1b2233; }
+html[data-poster] .ps-player .ps-x { border: 2.5px solid var(--ink); border-radius: 99px; background: var(--paper); color: var(--ink); }
+
+/* The contract's years and what their two colors mean, on one card. */
+html[data-poster] .ps-player .ps-paper.ps-years { border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: none; }
+html[data-poster] .ps-player .ps-legend { --foreground: #1b2233; --muted-foreground: #4a5268; --primary: #1d5fd1; flex-wrap: wrap; margin-top: 0; padding: .2rem .8rem .7rem; border: 3px solid var(--ink); border-top: 0; border-radius: 0 0 18px 18px; background: var(--paper); color: var(--muted-foreground); box-shadow: var(--ps-shadow); }
