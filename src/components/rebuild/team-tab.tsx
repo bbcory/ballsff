@@ -19,6 +19,8 @@ import type { Player, Pos } from "@/lib/rebuild/types";
 import { Chips, Face, Ovr, Segmented, Sheet, lastName } from "./kit";
 import { StaffView } from "./staff-tab";
 import { GamePlanView } from "./gameplan-tab";
+import { LineupField } from "./lineup-field";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Delta, Flag, Ghost, Plate, PlayerRow, SecLink, Section, StatStrip, Tabs } from "./ui";
 
 export type TeamView = "lineup" | "depth" | "roster" | "plan" | "staff";
@@ -69,6 +71,8 @@ interface Slot {
   pos: Pos;
   i: number;
   label: string;
+  /** Behind the starters: picked from the bench, and the starters stay as they are. */
+  bench?: boolean;
 }
 
 const FORMATION: Record<Unit, Slot[][]> = {
@@ -122,6 +126,7 @@ const FORMATION: Record<Unit, Slot[][]> = {
 function LineupView({ save, update, openPlayer, openRoom }: { save: RebuildSave; update: Update; openPlayer: (id: string) => void; openRoom: (pos: Pos) => void }) {
   const [unit, setUnit] = useState<Unit>("off");
   const [swap, setSwap] = useState<Slot | null>(null);
+  const [poster] = useState(arcadeOn);
   const me = save.team;
   const team = save.teams[me];
   const roster = rosterOf(save, me);
@@ -136,6 +141,8 @@ function LineupView({ save, update, openPlayer, openRoom }: { save: RebuildSave;
       s.pos === "QB" ? [lineup.QB] : s.pos === "K" ? [lineup.K] : s.pos === "P" ? [lineup.P] : (lineup[s.pos as Exclude<Pos, "QB" | "K" | "P">] as Player[]);
     return list[s.i];
   };
+  /** Behind the starters the depth chart goes on in its order (a third linebacker, a fourth corner). */
+  const standingAt = (x: Slot) => roster.find((p) => p.id === depth[x.pos]?.[x.i]);
   const unitPos = unit === "off" ? OFFENSE : unit === "def" ? DEFENSE : [];
   return (
     <>
@@ -148,37 +155,43 @@ function LineupView({ save, update, openPlayer, openRoom }: { save: RebuildSave;
           { v: "st", label: "Special" },
         ]}
       />
-      {/* The field: the line of scrimmage is the team-color line; the offense faces up, the defense faces down. */}
-      <div className="rb-field mt-3 px-1.5 py-3">
-        {unit === "def" && <div className="mb-1 text-center text-[10px] font-semibold text-muted-foreground">Deep</div>}
-        {unit === "off" && <i className="rb-scrimmage" aria-hidden />}
-        <div className="space-y-3">
-          {FORMATION[unit].map((row, r) => (
-            <div key={r} className="grid gap-1" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
-              {row.map((s) => {
-                const p = starterAt(s);
-                const rating = p ? (lineup.rating.get(p.id) ?? p.ovr) : 0;
-                const hurt = !!(p?.inj && p.inj.w > 0);
-                return (
-                  <button key={`${s.pos}${s.i}`} type="button" onClick={() => setSwap(s)} className="flex min-w-0 flex-col items-center gap-1 py-1 active:opacity-70">
-                    <span className="text-[10px] font-semibold text-muted-foreground">{s.label}</span>
-                    <span className="relative">
-                      {p ? <Face p={p} team={team} size={40} /> : <span className="block h-10 w-10 border border-dashed border-border" />}
-                      {p && <Plate v={rating} size="sm" className="absolute -bottom-1.5 -right-2.5" />}
-                    </span>
-                    <span className={`mt-1 w-full truncate text-center text-[11px] font-semibold leading-tight ${hurt ? "text-destructive" : ""}`}>{p ? lastName(p.n) : "Empty"}</span>
-                    {p && rating < p.ovr && <span className="text-[9px] font-semibold leading-none text-warning">Out of position</span>}
-                  </button>
-                );
-              })}
+      {poster && unit !== "st" ? (
+        <LineupField save={save} unit={unit} lineup={lineup} onSpot={(x) => setSwap({ pos: x.pos as Pos, i: x.i, label: x.label, ...(x.extra ? { bench: true } : {}) })} update={update} openPlayer={openPlayer} />
+      ) : (
+        <>
+          {/* The field: the line of scrimmage is the team-color line; the offense faces up, the defense faces down. */}
+          <div className="rb-field mt-3 px-1.5 py-3">
+            {unit === "def" && <div className="mb-1 text-center text-[10px] font-semibold text-muted-foreground">Deep</div>}
+            {unit === "off" && <i className="rb-scrimmage" aria-hidden />}
+            <div className="space-y-3">
+              {FORMATION[unit].map((row, r) => (
+                <div key={r} className="grid gap-1" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
+                  {row.map((s) => {
+                    const p = starterAt(s);
+                    const rating = p ? (lineup.rating.get(p.id) ?? p.ovr) : 0;
+                    const hurt = !!(p?.inj && p.inj.w > 0);
+                    return (
+                      <button key={`${s.pos}${s.i}`} type="button" onClick={() => setSwap(s)} className="flex min-w-0 flex-col items-center gap-1 py-1 active:opacity-70">
+                        <span className="text-[10px] font-semibold text-muted-foreground">{s.label}</span>
+                        <span className="relative">
+                          {p ? <Face p={p} team={team} size={40} /> : <span className="block h-10 w-10 border border-dashed border-border" />}
+                          {p && <Plate v={rating} size="sm" className="absolute -bottom-1.5 -right-2.5" />}
+                        </span>
+                        <span className={`mt-1 w-full truncate text-center text-[11px] font-semibold leading-tight ${hurt ? "text-destructive" : ""}`}>{p ? lastName(p.n) : "Empty"}</span>
+                        {p && rating < p.ovr && <span className="text-[9px] font-semibold leading-none text-warning">Out of position</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        {unit === "def" && <i className="rb-scrimmage !mb-0 !mt-3" aria-hidden />}
-      </div>
-      <p className="ps-note mt-2 text-xs text-muted-foreground">
-        {unit === "off" ? "Tap a spot to change who starts. RB1 takes about two-thirds of the carries, RB2 the rest." : unit === "def" ? "Tap a spot to change who starts. Nickel is the base: three corners on the field." : "Tap a spot to change who kicks or punts."}
-      </p>
+            {unit === "def" && <i className="rb-scrimmage !mb-0 !mt-3" aria-hidden />}
+          </div>
+          <p className="ps-note mt-2 text-xs text-muted-foreground">
+            {unit === "off" ? "Tap a spot to change who starts. RB1 takes about two-thirds of the carries, RB2 the rest." : unit === "def" ? "Tap a spot to change who starts. Nickel is the base: three corners on the field." : "Tap a spot to change who kicks or punts."}
+          </p>
+        </>
+      )}
 
       {unitPos.length > 0 && rooms && (
         <Section title="Position rooms" action={<span className="shrink-0 text-[11px] text-muted-foreground">Starters, rank of 32</span>}>
@@ -194,7 +207,7 @@ function LineupView({ save, update, openPlayer, openRoom }: { save: RebuildSave;
         <SwapSheet
           save={save}
           slot={swap}
-          current={starterAt(swap)}
+          current={starterAt(swap) ?? standingAt(swap)}
           onClose={() => setSwap(null)}
           openPlayer={openPlayer}
           onPick={(id) => {
@@ -253,7 +266,9 @@ function SwapSheet({
 }) {
   const me = save.team;
   const team = save.teams[me];
-  const roster = rosterOf(save, me).filter(isActive);
+  const starts = slot.bench ? lineupFrom(depthOf(save, me), rosterOf(save, me)) : null;
+  const out = new Set(starts ? [starts.QB, starts.K, starts.P, ...starts.OT, ...starts.IOL, ...starts.WR.slice(0, 3), starts.TE[0], ...starts.RB, ...starts.EDGE, ...starts.IDL, ...starts.LB, ...starts.CB, ...starts.S].map((p) => p?.id) : []);
+  const roster = rosterOf(save, me).filter((p) => isActive(p) && !out.has(p.id));
   const same = roster.filter((p) => p.p === slot.pos).sort((a, b) => b.ovr - a.ovr);
   const alt = roster.filter((p) => FALLBACK[slot.pos].includes(p.p)).sort((a, b) => outOfPosition(b, slot.pos) - outOfPosition(a, slot.pos)).slice(0, 6);
   const row = (p: Player) => {
@@ -265,7 +280,7 @@ function SwapSheet({
           <PlayerRow p={p} team={team} sub={<span className="ps-wrap block truncate">{`${p.arch} · Age ${p.age}${r < p.ovr ? ` · plays here at ${r}` : ""}`}</span>} right={<Plate v={r} />} onClick={() => openPlayer(p.id)} />
         </div>
         <button type="button" disabled={isCur} onClick={() => onPick(p.id)} className="h-9 w-[4.6rem] shrink-0 bg-foreground text-xs font-semibold text-background disabled:bg-surface-2 disabled:text-muted-foreground">
-          {isCur ? "Starting" : "Start"}
+          {slot.bench ? (isCur ? "There now" : "Pick") : isCur ? "Starting" : "Start"}
         </button>
       </div>
     );
