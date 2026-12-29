@@ -253,10 +253,30 @@ export function makeHall(canvas: HTMLCanvasElement, still = false): DraftHall {
     r.forceContextLoss();
   };
 
-  // The shaders are built off the main thread where the phone can, so the draft does not stall while it happens.
-  const ready = r.compileAsync(scene, camera).then(() => {
+  // The hall is still unseen, so it is warmed in small turns and the draft never stalls: the shaders first (off the main
+  // thread where the phone can), then it is drawn a kind of thing at a time, which is when each is handed to the graphics.
+  const turn = () => new Promise<void>((done) => window.setTimeout(done, 0));
+  const ready = (async () => {
+    await turn();
+    await r.compileAsync(scene, camera);
+    const kinds = new Map<string, THREE.Object3D[]>();
+    for (const o of scene.children) {
+      const m = (o as THREE.Mesh).material;
+      if (!m) continue;
+      const kind = o.type + ((o as THREE.InstancedMesh).isInstancedMesh ? "I" : "") + [m].flat()[0]!.type;
+      (kinds.get(kind) ?? kinds.set(kind, []).get(kind)!).push(o);
+      o.visible = false;
+    }
+    for (const group of kinds.values()) {
+      await turn();
+      if (dead) return;
+      for (const o of group) o.visible = true;
+      warm = true;
+      draw();
+      warm = false;
+    }
     warm = true;
     draw();
-  });
+  })();
   return { scene, camera, spot: new THREE.Vector3(0, FLOOR, FRONT - 6), light, draw, ready, dispose };
 }
