@@ -710,7 +710,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         createPortal(
           <div className="rebuild gmd cr-busy" role="status">
             <span className="cr-wait" />
-            <span>Playing it out</span>
+            <span>{arcade ? "The league is catching up..." : "Playing it out"}</span>
             <small>Every team in the league is playing too. This can take a few seconds.</small>
           </div>,
           document.body,
