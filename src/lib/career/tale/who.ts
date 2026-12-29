@@ -285,7 +285,7 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
     const at = (save.world as { stage?: string } | undefined)?.stage;
     const stage = id === "coach.hs" ? 0 : id === "promiser" ? 1 : !at || at === "hs" ? 0 : at === "college" || at === "predraft" ? 1 : 2;
     // (Said without a name, it is the one he has now: by name as everywhere else. A career that doesn't know it: one of the three, by its seed.)
-    const his = stage === 0 ? save.story?.cast["hsCoach"] : ((save.tale?.notes["base.coach"] as string | undefined) ?? save.story?.cast["coach"]);
+    const his = stage === 0 ? save.story?.cast["hsCoach"] : ((save.tale?.notes?.["base.coach"] as string | undefined) ?? save.story?.cast["coach"]);
     const called = NO_NAME.test(name) || !name ? his : name, hand = called && (faceOf(called) ?? MADE.get(last(called)));
     const f = hand || (called ? faceByName(called, "coach") : COACHES[(Math.abs(mixSeed(save.seed, "tale-coach")) + stage) % COACHES.length]!);
     const on = f.wear["usual"]!, usual = { ...on, topA: on.topA === TEAM ? team : on.topA, hatA: on.hatA === TEAM ? team : on.hatA };
