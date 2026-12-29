@@ -28,7 +28,7 @@ import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane, turnShare } fr
 import { callOf, isPerfect, type Call } from "./call";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { bigOn, bigStep } from "./bigman";
+import { BIG, bigOn, bigStep, boxSpot } from "./bigman";
 import { cutsOff, onHisFeet, slides, stepped } from "@/lib/park/game/onball";
 import { bothered, conOf, edgeChance, FIVE, fullGold, GOLD, goldChance, goldOf, goldRules, handOf, lands, type Gold } from "@/lib/park/game/gold";
 import { openBall, overLine, parkLines, Park, parkAfter, parkAir, parkBall, parkChase, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
@@ -168,6 +168,8 @@ export interface Ent {
   good?: boolean;
   /** Career, arcade (bigman.ts): how he stands, for the picture. */
   stance?: "" | "screen" | "roll" | "pop" | "seal" | "boxout" | "boxed" | "wall" | "back" | "backed";
+  /** Career, arcade: what boxing out is worth to him on this rebound (under 0: he is the one boxed out). */
+  box?: number;
 }
 
 /** One player's line. `sec` is steps on the floor (60 a second), `pm` is plus-minus. */
@@ -318,7 +320,7 @@ export type Ev =
 export type Input = [number, 0 | 1, number, number, number];
 export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 5, contest: 6, steal: 7, swap: 8, cover: 9, seat: 10, take: 11, call: 12, coach: 13, seen: 14 } as const;
 /** Career, off the ball: what CALL asks for. */
-export const CALLS = { ball: 0, screen: 1, pick: 2, cut: 3 } as const;
+export const CALLS = { ball: 0, screen: 1, pick: 2, cut: 3, box: 4 } as const;
 
 /** Dribble moves, picked by where the stick points: nowhere, across, at the rim, away from it. */
 export const MOVES = ["hesi", "cross", "burst", "back", "between", "behind", "inout", "spin"] as const;
@@ -516,10 +518,12 @@ export class HoopSim {
   /** Career: the rules of a one-player game, the step of his last calls, and how much his teammates look for him right now (0…100). */
   readonly career: CareerRules | null;
   readonly asked = { ball: -999, screen: -999, pick: -999 };
-  /** Career, arcade (bigman.ts): his own screen while it is on, what he does off it, and the last call he has been answered about. */
+  /** Career, arcade (bigman.ts): his own screen while it is on, what he does off it, and a call for the ball still owed an answer. */
   myScreen: { since: number; set: number; hit: boolean } | null = null;
   bigAfter: { kind: "roll" | "pop"; until: number } | null = null;
-  answered = -999;
+  owed = -999;
+  /** Career, arcade: he pressed BOX OUT on the shot that is up. */
+  myBox = false;
   cred = 50;
   /** Career: what the coach wants done with him at the next dead ball (1 = put him in, 0 = sit him). */
   private coachWant = -1;
@@ -926,6 +930,8 @@ export class HoopSim {
     if (code === IN.contest && side === 1) return this.doContest(e);
     if (code === IN.steal && side === 1) return this.doReach(e, true);
     if (code === IN.swap && side === 1 && this.arc) return takeBall(this, e);
+    // (BOX OUT is for both ends of the floor.)
+    if (code === IN.call && a === CALLS.box) return void (this.myBox = bigOn(this) && this.loose());
     if (side !== 0) return;
     if (code === IN.shootDown && this.loose()) return this.doContest(e);
     if (this.phase === "ft" && code !== IN.shootDown && code !== IN.shootUp) return;
@@ -942,7 +948,7 @@ export class HoopSim {
     } else if (code === IN.call) {
       if (a === CALLS.screen && has) this.setPlay("pnr");
       else if (has) return;
-      else if (a === CALLS.ball) (this.asked.ball = this.n), (this.myScreen = null);
+      else if (a === CALLS.ball) (this.asked.ball = this.owed = this.n), (this.myScreen = null);
       else if (a === CALLS.screen) this.asked.screen = this.n;
       else if (a === CALLS.pick) (this.asked.pick = this.n), (this.myScreen = bigOn(this) ? { since: this.n, set: -1, hit: false } : null);
       else if (a === CALLS.cut) {
@@ -2202,6 +2208,7 @@ export class HoopSim {
         outStep(this);
       } else if (this.loose()) {
         crash(this);
+        boxSpot(this);
         if (this.park) parkChase(this);
         if (flowing(this)) leak(this);
         if (this.reb) this.rebound();
@@ -3219,7 +3226,8 @@ export class HoopSim {
       // The fight starts when the first hand can get there; everyone around the ball is in it.
       // (`flow`: a ball that has got away from everybody is picked up from further off the longer it lies there.)
       if (d <= reachy && b.z <= reach) ready = true;
-      const sc = rate * 0.45 + boards(this, e) + (e.side === 1 ? (this.arc ? ARC.inside : 14) : 0) + (e.z > 0.5 ? inTheAir(this, e.big === 2 ? 34 : 12) : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * 60 + (this.career ? (all ? FULL.reb.pull : 0) + this.bx(e.pl, "rebchaser") + this.bx(e.pl, e.side === 1 ? "boxout" : "worm") + this.sig(e.pl, "sig.glass") : 0);
+      const big = bigOn(this);
+      const sc = rate * (big ? BIG.rate : 0.45) + (e.box ?? 0) + boards(this, e) + (e.side === 1 ? (big ? BIG.inside : this.arc ? ARC.inside : 14) : 0) + (e.z > 0.5 ? inTheAir(this, e.big === 2 ? 34 : 12) : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * (big ? BIG.dice : 60) + (this.career ? (all ? FULL.reb.pull : 0) + this.bx(e.pl, "rebchaser") + this.bx(e.pl, e.side === 1 ? "boxout" : "worm") + this.sig(e.pl, "sig.glass") : 0);
       // (Arcade: it goes to somebody who has a hand there, or as good as. One who has only just arrived under it wins it from nobody.)
       const close = this.arc ? ARC.grab[e.side]! + nose(this, e, rate) : 0;
       const at = !this.arc || (d <= reachy + close && b.z <= reach + close);

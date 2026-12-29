@@ -22,23 +22,111 @@ export const BIG = {
   after: 70,
   /** Feet from the rim a seal can be had. */
   seal: 12,
+  /** Boxing out: how near his man has to be, and the height a rebound is taken at (the ring shows where the ball gets down to it). */
+  box: 3.4,
+  catchAt: 8.5,
+  /** Rebounds here are decided more by rating than by dice (the ordinary arcade game: 0.45, 60 and 40). */
+  rate: 0.9,
+  dice: 35,
+  inside: 6,
 } as const;
 
 /** Why a call went unanswered: somebody on him, no safe way through, or the man with the ball had his own idea. */
 export const WHY = { covered: 0, tight: 1, kept: 2 } as const;
 export type Why = (typeof WHY)[keyof typeof WHY];
 
-export const bigOn = (sim: HoopSim): boolean => !!sim.career && !!sim.arc;
+// (The Park runs on the career rules too: it keeps its own game.)
+export const bigOn = (sim: HoopSim): boolean => !!sim.career && !!sim.arc && !sim.park;
 
 const gap = (a: Ent, b: Ent) => Math.hypot(a.x - b.x, a.y - b.y);
+/** The man he is up against: the one he guards, or whoever is guarding him now (a switch changes who that is). */
+const opposite = (sim: HoopSim, e: Ent): Ent | undefined => (e.side === 1 ? sim.ents[e.man] : sim.side(1).find((d) => d.man === e.i));
 
 /** He has a defender between him and nothing: the man guarding him is farther from the ball than he is, and he stands his ground. */
 export function sealed(sim: HoopSim, me: Ent): boolean {
   if (!bigOn(sim)) return false;
   const h = sim.handler();
-  const d = sim.ents[me.man];
+  const d = opposite(sim, me);
   if (!h || !d || h === me || h.side !== me.side) return false;
   return rimDist(me.x, me.y) <= BIG.seal && gap(me, d) < 3.6 && Math.hypot(me.vx, me.vy) < BIG.slow && gap(h, d) > gap(h, me) + 1;
+}
+
+/** Where a ball off the rim comes down to rebounding height. Null while there is nothing to read (the shot is still up). */
+export function landing(sim: HoopSim): [number, number] | null {
+  const b = sim.ball;
+  if (!bigOn(sim) || !sim.reb || b.state !== "loose") return null;
+  const up = b.vz * b.vz + 64.4 * (b.z - BIG.catchAt);
+  const t = up > 0 ? Math.max(0, (b.vz + Math.sqrt(up)) / 32.2) : 0;
+  return [Math.max(1, Math.min(CT.w - 1, b.x + b.vx * t)), Math.max(1, Math.min(CT.len - 1, b.y + b.vy * t))];
+}
+
+/**
+ * Whom the person's player boxes out: the man of the other side to deal with from where he is, the nearer him and the basket
+ * the better, a tall one first. His own man is often out on the arc, and boxing him out there would win nothing.
+ */
+function prey(sim: HoopSim, me: Ent): Ent | undefined {
+  let best: Ent | undefined;
+  let low = 1e9;
+  for (const o of sim.ents) {
+    if (o.side === me.side || o.down || o.act === "shoot") continue;
+    const score = gap(me, o) + rimDist(o.x, o.y) * 0.5 - (o.pl.ht - 78) * 0.5;
+    if (score < low) [best, low] = [o, score];
+  }
+  return best;
+}
+
+/**
+ * A shot is up: a man between his man and the ball has him on his back. The man behind is eased away, and it counts on the
+ * rebound both ways. The person's player does it wherever he gets inside (better for having pressed BOX OUT), the computer's
+ * two tallest defenders do it too.
+ */
+function boxing(sim: HoopSim, me: Ent) {
+  for (const e of sim.ents) e.box = 0;
+  if (!sim.loose()) {
+    sim.myBox = false;
+    return;
+  }
+  const [sx, sy] = landing(sim) ?? [CT.rimX, CT.rimY];
+  const bigs = [...sim.side(1)].sort((a, b) => b.pl.ht - a.pl.ht).slice(0, 2);
+  for (const e of [me, ...bigs.filter((b) => b !== me)]) {
+    const m = e === me ? prey(sim, me) : opposite(sim, e);
+    if (!m || e.box || m.box || e.act === "shoot" || m.act === "shoot" || e.stun > 0 || e.jump > 0 || m.jump > 0 || e.down || m.down) continue;
+    const out = Math.hypot(m.x - sx, m.y - sy);
+    if (gap(e, m) > BIG.box || Math.hypot(e.x - sx, e.y - sy) + 0.3 > out) continue;
+    const str = fineOf(e.pl).str - fineOf(m.pl).str;
+    // (Worth more to the person than to the computer, and most when he asked for it.)
+    const edge = Math.max(2, Math.min(30, (e === me ? 14 : 4) + str * 0.5)) + (e === me && sim.myBox ? 10 : 0);
+    e.box = edge;
+    m.box = -edge;
+    e.stance = "boxout";
+    m.stance = "boxed";
+    // Eased off: a step every second or so, more for the stronger man.
+    const push = (Math.max(0.6, Math.min(3, 1.5 + str * 0.06)) / 60) / (out || 1);
+    m.x = Math.max(0.5, Math.min(CT.w - 0.5, m.x + (m.x - sx) * push));
+    m.y = Math.max(0.5, Math.min(CT.len - 0.5, m.y + (m.y - sy) * push));
+  }
+}
+
+/**
+ * While a shot is up: the computer's two tallest defenders get to the inside of their men, and so does the person's player
+ * when he has pressed BOX OUT and leaves the stick alone. Off the rim, whoever can get to the ball goes and gets it.
+ */
+export function boxSpot(sim: HoopSim) {
+  if (!bigOn(sim)) return;
+  const me = sim.me();
+  const at = landing(sim);
+  const [sx, sy] = at ?? [CT.rimX, CT.rimY];
+  // (His own player is one of them when he is that tall: hands off, he does what a big man does.)
+  const bigs = [...sim.side(1)].sort((a, b) => b.pl.ht - a.pl.ht).slice(0, 2);
+  if (me && sim.myBox && !bigs.includes(me)) bigs.push(me);
+  for (const e of bigs) {
+    const m = e === me ? prey(sim, me) : opposite(sim, e);
+    if (!m || (e !== me && rimDist(m.x, m.y) > 17) || (at && Math.hypot(e.x - at[0], e.y - at[1]) < 11)) continue;
+    const len = Math.hypot(sx - m.x, sy - m.y) || 1;
+    const step = Math.min(2, len);
+    e.tx = m.x + ((sx - m.x) / len) * step;
+    e.ty = m.y + ((sy - m.y) / len) * step;
+  }
 }
 
 /** Once a step, after everybody has moved. */
@@ -49,6 +137,8 @@ export function bigStep(sim: HoopSim) {
   const h = sim.handler();
   const s = sim.myScreen;
   let stance: Ent["stance"] = "";
+  for (const e of sim.ents) e.stance = "";
+  boxing(sim, me);
 
   if (s) {
     const hd = h ? sim.ents[h.man] : undefined;
@@ -77,7 +167,8 @@ export function bigStep(sim: HoopSim) {
           const pop = sim.steering(0) && toRim < -0.3;
           sim.myScreen = null;
           // (He wants it now; nothing is said about it if it does not come.)
-          sim.asked.ball = sim.answered = sim.n;
+          sim.asked.ball = sim.n;
+          sim.owed = -999;
           sim.bigAfter = { kind: pop ? "pop" : "roll", until: sim.n + BIG.after };
           sim.events.push({ k: "screen", n: sim.n, e: me.i, how: pop ? "pop" : "roll" });
           if (pop) {
@@ -95,15 +186,18 @@ export function bigStep(sim: HoopSim) {
     else stance = after.kind;
   }
   if (!stance && sim.n - sim.asked.ball < 150 && sealed(sim, me)) stance = "seal";
-  me.stance = stance;
+  if (stance) me.stance = stance;
   answer(sim, me, h);
 }
 
 /** Every call for the ball is answered: it comes, or a moment later he is told why not. */
 function answer(sim: HoopSim, me: Ent, h: Ent | null | undefined) {
-  if (sim.asked.ball < 0 || sim.answered === sim.asked.ball || sim.n - sim.asked.ball !== BIG.answer) return;
+  if (sim.owed < 0) return;
+  // It came (or is on its way): nothing to explain.
+  if (sim.ball.to === me.i && sim.ball.state === "pass") sim.owed = -999;
+  if (sim.n - sim.owed < BIG.answer || sim.owed < 0) return;
+  sim.owed = -999;
   if (!h || h === me || h.side !== me.side) return;
-  sim.answered = sim.asked.ball;
   const why: Why = sim.openness(me) <= -0.15 ? WHY.covered : sim.passRisk(h, me).p > 0.24 + sim.cred * 0.0012 ? WHY.tight : WHY.kept;
   sim.events.push({ k: "answer", n: sim.n, e: me.i, why });
 }

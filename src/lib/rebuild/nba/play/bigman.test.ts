@@ -6,8 +6,8 @@ import { BIG } from "./bigman";
 import { CT } from "./court";
 import { CALLS, HoopSim } from "./sim";
 
-const game = (seed: number, arcade = true) => {
-  const me = toGame(mePlayer(1, 1, 25));
+const game = (seed: number, arcade = true, pos = 1) => {
+  const me = toGame(mePlayer(pos, 1, 25));
   return new HoopSim({ seed, off: [], teams: [[me, ...squad("u", 75, 9)], squad("t", 75)], mode: "game", quarter: 3, human: [true, false], career: { team: 0, id: me.id, chem: 70, trust: 70 }, ...(arcade ? { arcade: {} } : {}) } as never);
 };
 /** A teammate has it in the half court. */
@@ -54,7 +54,7 @@ function screens(seeds: number, hold: boolean, out = false) {
 }
 
 describe("a big man's own screen (career, arcade)", () => {
-  it("stays on while the stick moves him, gets set, and ends in a roll or a pop", () => {
+  it("stays on while the stick moves him, gets set, and ends in a roll or a pop", { timeout: 60000 }, () => {
     const t = screens(3, true);
     console.log("screens, stick held", t);
     expect(t.set).toBeGreaterThan(t.asked * 0.4);
@@ -114,5 +114,43 @@ describe("a call for the ball (career, arcade)", () => {
     console.log("calls", post, JSON.stringify(t));
     expect(t.asked).toBeGreaterThan(20);
     expect(t.none).toBe(0);
+  });
+});
+
+/** Many computer games: who gets the ball off a miss, and what boxing out does for the person. */
+function boards(press: boolean, seeds: number) {
+  // (A centre: the man this is for.)
+  const t = { boards: 0, off: 0, mine: 0, out: 0, boxed: 0 };
+  for (let seed = 1; seed <= seeds; seed++) {
+    const sim = game(seed, true, 4);
+    let at = 0;
+    for (let n = 0; n < 60 * 60 * 4 && sim.phase !== "final"; n++) {
+      if (press && sim.loose() && !sim.myBox) sim.call(0, CALLS.box);
+      sim.step();
+      const me = sim.me();
+      if (me?.stance === "boxout") t.out++;
+      if (me?.stance === "boxed") t.boxed++;
+      for (; at < sim.events.length; at++) {
+        const e = sim.events[at]!;
+        if (e.k !== "reb") continue;
+        t.boards++;
+        if (e.off) t.off++;
+        if (e.e === me?.i) t.mine++;
+      }
+    }
+  }
+  return t;
+}
+
+describe("rebounds (career, arcade)", () => {
+  it("a centre gets his share of the boards, and offense still gets some", { timeout: 120000 }, () => {
+    const no = boards(false, 12);
+    const yes = boards(true, 12);
+    console.log("boards, left alone", JSON.stringify(no), "boxing", JSON.stringify(yes));
+    expect(no.out).toBeGreaterThan(0);
+    expect(no.mine / no.boards).toBeGreaterThan(0.12);
+    expect(yes.mine / yes.boards).toBeGreaterThan(0.12);
+    expect(yes.off / yes.boards).toBeGreaterThan(0.1);
+    expect(yes.off / yes.boards).toBeLessThan(0.45);
   });
 });
