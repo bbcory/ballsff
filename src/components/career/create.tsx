@@ -6,6 +6,7 @@ import type { Build, CareerPos, CareerSport, CareerSave, Pie } from "@/lib/caree
 import { CAREER_POSITIONS, nextDraft, startYear } from "@/lib/career/contract";
 import { stylesOf } from "@/lib/career/build";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
+import { offPage } from "@/lib/career/off-page";
 import { startAt, type StartWhere } from "@/lib/career/start-at";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
@@ -67,15 +68,16 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
   const [busy, setBusy] = useState(false);
   /** A skipped school takes a moment to play: the button says so first. */
   const start = () => {
-    if (!arcade || where === "hs") return begin();
+    if (!arcade || where === "hs") return void begin();
     setBusy(true);
-    setTimeout(begin, 60);
+    setTimeout(() => void begin(), 60);
   };
-  const begin = () => {
+  const begin = async () => {
     haptic("light");
     try {
       const save = newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin, build: build!, look, gear }, startYear(sport, nextDraft(sport, new Date())), newSeed(Math.random()), Date.now(), !!arcade);
-      const at = arcade ? startAt(kit, save, where) : save;
+      // (A skipped school is played off the page: seconds of work, and the page stays alive.)
+      const at = arcade && where !== "hs" ? await offPage<typeof save>({ kind: "start", sport, save, where }, () => startAt(kit, save, where)) : save;
       if (at === save) firstGame(save.seed);
       onDone(at);
     } catch (e) {
@@ -86,7 +88,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
   return (
     <Page
       title={step === "style" ? POS_LONG[pos] : TITLE[step]}
-      onBack={() => (setErr(null), way.length === 1 ? onBack() : setWay(way.slice(0, -1)))}
+      onBack={() => void (busy || (setErr(null), way.length === 1 ? onBack() : setWay(way.slice(0, -1))))}
       right={["start", "name", "look"].includes(step) ? <span className="w-[2.6rem]" /> : <button type="button" onClick={home} className="min-h-11 w-[2.6rem] text-right text-[14px] font-semibold text-muted-foreground">Done</button>}
       foot={
         step === "look" ? (

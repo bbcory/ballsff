@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerLook, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
+import { offPage } from "@/lib/career/off-page";
 import { startAt, type StartWhere } from "@/lib/career/start-at";
 import { freeOf, halfOk } from "@/lib/career/build";
 import { blankBuild, fillRest } from "@/lib/career/math";
@@ -110,6 +111,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   /** What he had picked before each pick, on Moves and on Takeovers. */
   const [picks, setPicks] = useState<{ moves: Record<string, string>[]; take: string[][] }>({ moves: [], take: [] });
   const back = () => {
+    // (While his skipped school is being played, there is no going back.)
+    if (busy) return;
     haptic("light");
     if (step === "moves" && picks.moves.length) {
       setMoves(picks.moves.at(-1)!);
@@ -212,11 +215,11 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const start = () => {
     // (A career kept writes the draft off: ask about the one he left before that.)
     if (held()) return;
-    if (!arcade || where === "hs") return begin();
+    if (!arcade || where === "hs") return void begin();
     setBusy(true);
-    setTimeout(begin, 60);
+    setTimeout(() => void begin(), 60);
   };
-  const begin = () => {
+  const begin = async () => {
     haptic("medium");
     try {
       const [main, also] = twoOf(takeoversFor(t, build), two, true).map((x) => x.ability.id);
@@ -226,7 +229,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       const anims = Object.fromEntries(moveSlots(t, kit.engine, made).map((s) => [s.slot, moves[s.slot] ?? s.moves[0]!.a.id]));
       // (What he was so far is let go by whoever keeps him, once he is kept: tab.tsx.)
       const his = { ...save, player: { ...save.player, anims } };
-      const at = arcade ? startAt(kit, his, where) : his;
+      // (A skipped school is played off the page: seconds of work, and the page stays alive.)
+      const at = arcade && where !== "hs" ? await offPage<typeof his>({ kind: "start", sport, save: his, where }, () => startAt(kit, his, where)) : his;
       if (at === his) firstGame(save.seed);
       onDone(at);
     } catch (e) {
@@ -277,7 +281,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
     <Page
       title={TITLE[step]}
       backAsks={way.length === 1 && far.current.length > 1 ? "Leave the builder? He's kept on this phone." : undefined}
-      onBack={() => (setErr(null), way.length === 1 && step !== "start" && !from ? home() : way.length === 1 ? onBack() : way.at(-2) === "start" ? home() : setWay(way.slice(0, -1)))}
+      onBack={() => void (busy || (setErr(null), way.length === 1 && step !== "start" && !from ? home() : way.length === 1 ? onBack() : way.at(-2) === "start" ? home() : setWay(way.slice(0, -1))))}
       right={
         undo ? (
           <button type="button" onClick={cutting ? () => (haptic("light"), setHalf({ ...half, [step]: undefined })) : back} className="min-h-11 w-[2.6rem] text-right text-[14px] font-semibold text-muted-foreground">

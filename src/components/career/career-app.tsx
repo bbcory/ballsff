@@ -1,5 +1,6 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { decideFor } from "@/lib/career/decide";
+import { holdsThePage, offPage } from "@/lib/career/off-page";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
 import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
@@ -314,7 +315,18 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       setDid(out.practice ?? null);
     });
   };
-  const doTodo = (t: Todo, input?: { option?: string; score?: number }) => work(() => settle(act(kit, save, t.id, input, { show: !!arcade }), !!input?.option && (t.kind === "choice" || t.kind === "decision")));
+  const doTodo = (t: Todo, input?: { option?: string; score?: number }) => {
+    const here = () => act(kit, save, t.id, input, { show: !!arcade });
+    const picked = !!input?.option && (t.kind === "choice" || t.kind === "decision");
+    if (!holdsThePage(sport, t.id)) return work(() => settle(here(), picked));
+    // Football's draft takes seconds: off the page, so the waiting sign moves and nothing freezes.
+    if (busy) return;
+    setBusy(true);
+    void offPage<Out>({ kind: "act", sport, save, todo: t.id, input, show: !!arcade }, here)
+      .then((out) => settle(out, picked))
+      .catch((e: unknown) => void toast.error(e instanceof Error ? e.message : "That didn't work. Try again."))
+      .finally(() => setBusy(false));
+  };
   /** Starring a teammate or letting one go (components/career/guys.tsx). */
   const guyAct = (todo: "guy:star" | "guy:drop", option: string) => work(() => settle(act(kit, save, todo, { option }, { show: !!arcade })));
   const start = (t: Todo) => {
