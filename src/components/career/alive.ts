@@ -151,7 +151,8 @@ export const AFTER_GAME: Record<AfterGame, Held> = {
     a.up = [k * 0.22, k * 0.22];
     a.chest[0] = -0.07 * k;
     a.head[0] = -0.16 * k;
-    return { open: 0.85, smile: 0.7, teeth: 1, wide: 0.2, brow: 0.6, under: 0.5, fold: 0.7 };
+    // (A shout is round: a wide mouth opens only a crack.)
+    return { open: 1, smile: 0.52, teeth: 1, wide: -0.22, brow: 0.7, under: 0.45, fold: 0.7 };
   },
   /** One fist, low and short, two nods and a grin. */
   win: (t, a) => {
