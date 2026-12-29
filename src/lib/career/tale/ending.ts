@@ -7,7 +7,8 @@ import { seasonOf } from "./season";
 import type { Moment, TaleLine, TaleNow, TalePack } from "./types";
 
 const seasons = (n: TaleNow) => seasonOf(n.save.tale)?.n ?? 0;
-const parent = (n: TaleNow) => n.tale.people["parent"]?.name ?? "Mom";
+// (From the save itself: the story's cast calls an unnamed parent "Mom", and it may be Dad.)
+const parent = (n: TaleNow) => n.save.story.cast.parent ?? "Somebody";
 const narr = (t: TaleLine["t"]): TaleLine => ({ who: "narrator", t });
 const par = (t: string, o: Omit<TaleLine, "who" | "t"> = {}): TaleLine => ({ who: "parent", t, ...o });
 const ring = (n: TaleNow) => n.save.facts.some((f) => f.k === "title" && f.v === "pro");
