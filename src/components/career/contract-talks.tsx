@@ -10,6 +10,7 @@ import { clean } from "./bits";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { Face } from "./story-view";
+import { decideFor } from "@/lib/career/decide";
 
 type Option = NonNullable<Todo["options"]>[number];
 
@@ -70,6 +71,11 @@ export function ContractTalks({ todo, me, agent, team, onPick, onBack }: { todo:
           </button>
         ))}
       </div>
+      {arcade && decideFor(todo).length > 0 && (
+        <button type="button" onClick={() => (haptic("light"), onPick(decideFor(todo)[0]!))} className="ar-decide">
+          Decide for me
+        </button>
+      )}
       {sign && <Signing option={sign} color={color(sign)} me={me} onBack={() => setSign(null)} onSign={() => onPick(sign.id)} />}
     </Page>
   );
@@ -160,6 +166,11 @@ function Signing({ option, color, me, onBack, onSign }: { option: Option; color:
         <button type="button" onClick={onBack} className="h-11 text-[15px] font-semibold text-muted-foreground">
           Keep thinking
         </button>
+        {arcade && (
+          <button type="button" onClick={() => (haptic("success"), onSign())} className="h-11 text-[15px] font-semibold text-muted-foreground">
+            Sign for me
+          </button>
+        )}
       </div>
       {/* Somebody who can't draw a line still gets to sign. */}
       {!ok && (

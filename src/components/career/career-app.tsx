@@ -1,4 +1,5 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
+import { decideFor } from "@/lib/career/decide";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
 import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
@@ -616,6 +617,12 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               </button>
             ))}
           </div>
+          {/* (Arcade: whoever only wants to play gets past every stop.) */}
+          {arcade && decideFor(todo).length > 0 && (
+            <button type="button" onClick={() => (haptic("light"), todo.many ? doSeveral(todo, decideFor(todo)) : doTodo(todo, { option: decideFor(todo)[0]! }))} className="ar-decide">
+              Decide for me
+            </button>
+          )}
         </Page>
       )}
       {/* (His seat before a game is got ready while he is still at home.) */}
