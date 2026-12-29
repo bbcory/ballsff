@@ -1,85 +1,143 @@
-/* The Poster look for the menus. Everything here hangs off html[data-poster] (poster.ts). */
-html[data-poster] { --ink: #1b2233; --paper: #fff5df; --gold: #ffc738; --night: #0c1120; --ps-shadow: 0 4px 0 rgb(0 0 0 / .45); }
+/* The Poster look for the menus. Everything below the colors hangs off html[data-poster] (poster.ts).
 
-/* Paper: inside it the app's own color names mean ink on cream, so everything already there reads. */
+   THE COLORS, in one place. No other file holds a fixed color for a card, words, a line or a button: it uses these.
+   Dark is what everybody starts with; "Light cards" in Appearance puts html[data-cards="light"] (today's cream).
+   They sit on :root, so any screen can use them (with the arcade switch off, nothing does).
+     paper  a card, sheet, bar or sticker        raised  the button or row one step up from the card
+     ink    words on a card                      quiet   second-line words there
+     line   the 2-3px edge of cards and buttons  hair    dividers, tracks, faint fills on a card
+     accent the main button and the chosen one   accent-ink  words on it
+     link   "Change" and links on a card         link-ink    words on a fill of it
+     good / bad / warn  words on a card          badge   the red count dot (white on it)
+     off    a button that can't be pressed (words: quiet)
+     page   the ground behind everything         room    the rays where no team is
+     on-page / on-page-quiet / good-page / bad-page  words straight on the ground and the rays
+     on-team  words on a team's color            ring    the dashed ring on grass
+     shade    drop and text shadows: rgb(var(--ps-shade) / .4)
+     calm     how much of a ray's color shows: color-mix(in oklab, <ray> var(--ps-calm), var(--ps-page)) */
+:root {
+  --ps-page: var(--background);
+  --ps-paper: color-mix(in srgb, var(--background), white 9%);
+  --ps-raised: color-mix(in srgb, var(--background), white 16%);
+  --ps-sticker: var(--ps-paper);
+  --ps-ink: var(--foreground);
+  --ps-quiet: color-mix(in srgb, var(--foreground) 72%, var(--background));
+  --ps-line: color-mix(in srgb, var(--background), white 34%);
+  --ps-hair: rgb(255 255 255 / .14);
+  --ps-accent: var(--primary);
+  --ps-accent-ink: var(--primary-foreground);
+  --ps-link: color-mix(in srgb, var(--primary) 70%, white);
+  --ps-link-ink: var(--primary-foreground);
+  --ps-good: #5fe08e;
+  --ps-bad: #ff8a95;
+  --ps-warn: #ffc661;
+  --ps-badge: #c8102e;
+  --ps-off: color-mix(in srgb, var(--background), white 20%);
+  --ps-app-room: #24407e;
+  --ps-room: var(--ps-app-room);
+  --ps-on-page: #fff;
+  --ps-on-page-quiet: #ccd3e4;
+  --ps-good-page: #5fe08e;
+  --ps-bad-page: #ff8a95;
+  --ps-on-team: #fff;
+  --ps-ring: rgb(255 255 255 / .7);
+  --ps-shade: 0 0 0;
+  --ps-calm: 68%;
+}
+:root[data-cards="light"] {
+  --ps-paper: #fff5df;
+  --ps-raised: #fff;
+  --ps-ink: #1b2233;
+  --ps-quiet: #4a5268;
+  --ps-line: #1b2233;
+  --ps-hair: rgb(27 34 51 / .16);
+  --ps-link: #1d5fd1;
+  --ps-link-ink: #fff;
+  --ps-good: #12663a;
+  --ps-bad: #b3122b;
+  --ps-warn: #855500;
+  --ps-off: #d9cfb8;
+  --ps-calm: 100%;
+}
+html[data-poster] { --ps-shadow: 0 4px 0 rgb(var(--ps-shade) / .45); }
+
+/* A card: inside it the app's own color names mean the card's, so everything already there reads. */
 html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) :is(.ps-paper, .rb-board, .rx-panel, .rx-choice, .rx-card-text, .rb-sec > .rb-list, .rx-hq > .grid, .rx-hq > .border-t:not(.grid), .rb-alert),
 html[data-poster] .rx-sheet {
-  --foreground: #1b2233; --muted-foreground: #4a5268; --background: #fff5df; --surface: #fff5df; --surface-2: #fff; --surface-3: rgb(27 34 51 / .14); --card: #fff5df;
-  --border: rgb(27 34 51 / .24); --muted: rgb(27 34 51 / .12); --secondary: rgb(27 34 51 / .1); --primary: #1d5fd1; --primary-foreground: #fff;
-  --success: #12663a; --destructive: #b3122b; --warning: #855500; --tm-ink: #1b2233; --tm2: #1b2233;
-  color: #1b2233;
+  --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --background: var(--ps-paper); --surface: var(--ps-paper); --surface-2: var(--ps-raised); --surface-3: var(--ps-hair); --card: var(--ps-paper); --border: var(--ps-hair); --muted: var(--ps-hair); --secondary: var(--ps-hair); --primary: var(--ps-link); --primary-foreground: var(--ps-link-ink); --success: var(--ps-good); --destructive: var(--ps-bad); --warning: var(--ps-warn); --tm-ink: var(--ps-ink); --tm2: var(--ps-ink);
+  color: var(--ps-ink);
 }
 html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) :is(.ps-paper, .rb-board, .rx-panel, .rx-choice, .rb-sec > .rb-list, .rx-hq > .grid, .rx-hq > .border-t:not(.grid)) {
-  border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--ps-shadow); clip-path: none;
+  border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); box-shadow: var(--ps-shadow); clip-path: none;
 }
 html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-sec > .rb-list { padding: .4rem .7rem; }
-html[data-poster] .rx-sheet { border: 3px solid var(--ink); background: var(--paper); }
+html[data-poster] .rx-sheet { border: 3px solid var(--ps-line); background: var(--ps-paper); }
 
 /* Page: night, with the team's color bursting from the top. */
-html[data-poster] :is(.rx-hub, .rx-shell) { --ps-room: color-mix(in oklab, var(--tm, var(--rx-a, #2b4a8f)) 78%, #101528); position: relative; isolation: isolate; background: var(--night); }
-html[data-poster] :is(.rx-hub, .rx-shell)::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 27rem; pointer-events: none; background: linear-gradient(transparent 40%, var(--night)), repeating-conic-gradient(at 50% 38%, color-mix(in oklab, var(--ps-room) 90%, white) 0 7deg, color-mix(in oklab, var(--ps-room) 70%, black) 7deg 14deg); }
+html[data-poster] :is(.rx-hub, .rx-shell) { --ps-room: color-mix(in oklab, var(--tm, var(--rx-a, #2b4a8f)) 78%, var(--ps-page)); position: relative; isolation: isolate; background: var(--ps-page); }
+html[data-poster] :is(.rx-hub, .rx-shell)::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 27rem; pointer-events: none; background: linear-gradient(transparent 40%, var(--ps-page)), repeating-conic-gradient(at 50% 38%, color-mix(in oklab, color-mix(in oklab, var(--ps-room) 90%, white) var(--ps-calm), var(--ps-page)) 0 7deg, color-mix(in oklab, color-mix(in oklab, var(--ps-room) 70%, black) var(--ps-calm), var(--ps-page)) 7deg 14deg); }
 html[data-poster] :is(.rx-hub, .rx-shell) .rx-main::before { display: none; }
 
 /* Gray words on the dark ground are lighter here; paper sets its own again. */
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) { --muted-foreground: #ccd3e4; }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) { --muted-foreground: var(--ps-on-page-quiet); }
 
 /* Header. */
-html[data-poster] :is(.rx-hub, .rx-shell) .rx-head[data-down] { background: var(--night); box-shadow: 0 3px 0 var(--ink); backdrop-filter: none; -webkit-backdrop-filter: none; }
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rx-round { color: var(--ink); background: var(--paper); border: 3px solid var(--ink); box-shadow: 0 3px 0 rgb(0 0 0 / .45); }
-html[data-poster] :is(.rx-hub, .rx-shell) .rx-head .font-display { font-size: 1.7rem; letter-spacing: .03em; text-shadow: 0 3px 0 rgb(0 0 0 / .45); }
-html[data-poster] :is(.rx-hub, .rx-shell) .rx-head .text-muted-foreground { color: #fff; font-size: .8125rem; font-weight: 600; }
+html[data-poster] :is(.rx-hub, .rx-shell) .rx-head[data-down] { background: var(--ps-page); box-shadow: 0 3px 0 var(--ps-line); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rx-round { color: var(--ps-ink); background: var(--ps-paper); border: 3px solid var(--ps-line); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .45); }
+html[data-poster] :is(.rx-hub, .rx-shell) .rx-head .font-display { font-size: 1.7rem; letter-spacing: .03em; text-shadow: 0 3px 0 rgb(var(--ps-shade) / .45); }
+html[data-poster] :is(.rx-hub, .rx-shell) .rx-head .text-muted-foreground { color: var(--ps-on-page); font-size: .8125rem; font-weight: 600; }
 
 /* Bottom bar. */
-html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav { background: linear-gradient(transparent, rgb(12 17 32 / .9) 45%, var(--night) 80%); }
-html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav-bar { border: 3px solid var(--ink); background: var(--paper); box-shadow: var(--ps-shadow); }
-html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav-bar > i { border: 2.5px solid var(--ink); background: var(--gold); }
-html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav-bar button { font-size: .75rem; font-weight: 700; color: rgb(27 34 51 / .7); }
-html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav-bar button[aria-current], html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav-bar button[aria-current] svg { color: var(--ink); }
+html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav { background: linear-gradient(transparent, color-mix(in srgb, var(--ps-page) 90%, transparent) 45%, var(--ps-page) 80%); }
+html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav-bar { border: 3px solid var(--ps-line); background: var(--ps-paper); box-shadow: var(--ps-shadow); }
+html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav-bar > i { border: 2.5px solid var(--ps-line); background: var(--ps-accent); }
+html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav-bar button { font-size: .75rem; font-weight: 700; color: var(--ps-quiet); }
+html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav-bar button[aria-current], html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav-bar button[aria-current] svg { color: var(--ps-accent-ink); }
 
 /* Buttons: one gold, the rest white, all inked. */
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) :is(.rx-cta, .rb-cta, .ps-cta, .rb-cta.rb-cta) { border: 3px solid var(--ink); border-radius: 16px; background: var(--gold); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .35); text-shadow: none; clip-path: none; font-family: var(--font-display); font-weight: 400; font-size: 1.6rem; letter-spacing: .05em; text-transform: uppercase; }
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) :is(.rx-cta, .rb-cta, .ps-cta):active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 rgb(0 0 0 / .35); }
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) :is(.rx-cta, .rb-cta, .ps-cta):disabled { background: #d9cfb8; color: #4a5268; }
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) :is(.rx-alt, .rb-ghost, .rb-ghost.rb-ghost) { --muted-foreground: #4a5268; border: 2.5px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); box-shadow: 0 3px 0 rgb(0 0 0 / .35); }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) :is(.rx-cta, .rb-cta, .ps-cta, .rb-cta.rb-cta) { border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: 0 5px 0 rgb(var(--ps-shade) / .35); text-shadow: none; clip-path: none; font-family: var(--font-display); font-weight: 400; font-size: 1.6rem; letter-spacing: .05em; text-transform: uppercase; }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) :is(.rx-cta, .rb-cta, .ps-cta):active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 rgb(var(--ps-shade) / .35); }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) :is(.rx-cta, .rb-cta, .ps-cta):disabled { background: var(--ps-off); color: var(--ps-quiet); }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) :is(.rx-alt, .rb-ghost, .rb-ghost.rb-ghost) { --muted-foreground: var(--ps-quiet); border: 2.5px solid var(--ps-line); border-radius: 14px; background: var(--ps-raised); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .35); }
 
 /* Section titles are stickers. */
 html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-sec-h { margin-bottom: .7rem; }
 html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) :is(.rb-tick, .rb-hash) { visibility: hidden; }
 html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-tick { display: none; }
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-sec-h h2 { rotate: -2deg; padding: .15rem .8rem 0; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); font: 400 1.2rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-sec-h > :is(button, span:last-child) { padding: .1rem .7rem; border: 2px solid var(--ink); border-radius: 99px; background: var(--paper); color: var(--ink); font-size: .8125rem; font-weight: 700; }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-sec-h h2 { rotate: -2deg; padding: .15rem .8rem 0; border: 2.5px solid var(--ps-line); border-radius: 8px; background: var(--ps-paper); color: var(--ps-ink); font: 400 1.2rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-sec-h > :is(button, span:last-child) { padding: .1rem .7rem; border: 2px solid var(--ps-line); border-radius: 99px; background: var(--ps-paper); color: var(--ps-ink); font-size: .8125rem; font-weight: 700; }
 html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-sec-h > button { min-height: 2.75rem; }
 
 /* Tabs inside a screen. */
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-tabs { gap: .4rem; margin: 0 0 .2rem; padding: .3rem; border: 3px solid var(--ink); border-radius: 16px; background: var(--paper); }
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-tab { height: 2.75rem; padding: 0 .8rem; border-radius: 10px; color: #4a5268; }
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-tab[aria-selected="true"] { background: var(--gold); color: var(--ink); box-shadow: inset 0 0 0 2.5px var(--ink); }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-tabs { gap: .4rem; margin: 0 0 .2rem; padding: .3rem; border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-paper); }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-tab { height: 2.75rem; padding: 0 .8rem; border-radius: 10px; color: var(--ps-quiet); }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-tab[aria-selected="true"] { background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: inset 0 0 0 2.5px var(--ps-line); }
 html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-tab[aria-selected="true"]::after { display: none; }
 
 /* Team card: the burst behind the object, the words on paper. */
-html[data-poster] .rx-hub .rx-card { border: 3px solid var(--ink); border-radius: 26px; background: repeating-conic-gradient(at 50% 34%, color-mix(in oklab, var(--rx-a) 86%, white) 0 7deg, color-mix(in oklab, var(--rx-a) 68%, black) 7deg 14deg); box-shadow: none; }
+html[data-poster] .rx-hub .rx-card { border: 3px solid var(--ps-line); border-radius: 26px; background: repeating-conic-gradient(at 50% 34%, color-mix(in oklab, color-mix(in oklab, var(--rx-a) 86%, white) var(--ps-calm), var(--ps-page)) 0 7deg, color-mix(in oklab, color-mix(in oklab, var(--rx-a) 68%, black) var(--ps-calm), var(--ps-page)) 7deg 14deg); box-shadow: none; }
 html[data-poster] .rx-hub .rx-card[data-duel] { background: repeating-conic-gradient(at 50% 34%, rgb(255 255 255 / .1) 0 7deg, transparent 7deg 14deg), linear-gradient(100deg, var(--rx-a) 0 50%, var(--rx-b) 50%); }
-html[data-poster] .rx-hub .rx-card-text { margin: 0 .55rem .55rem; padding: .8rem .8rem .9rem; border: 3px solid var(--ink); border-radius: 20px; background: var(--paper); text-align: center; }
+html[data-poster] .rx-hub .rx-card-text { margin: 0 .55rem .55rem; padding: .8rem .8rem .9rem; border: 3px solid var(--ps-line); border-radius: 20px; background: var(--ps-paper); text-align: center; }
 html[data-poster] .rx-hub .rx-card-text::before { display: none; }
 html[data-poster] .rx-hub .rx-card-text h2 { font-size: clamp(2rem, 10vw, 2.7rem); }
-html[data-poster] .rx-hub .rx-card-text p { margin: .3rem 0 .75rem; color: var(--ink); font-weight: 600; }
-html[data-poster] .rx-hub .rx-card-text p b { color: var(--ink); }
-html[data-poster] .rx-hub .rx-dots i { height: .55rem; width: .55rem; background: rgb(255 245 223 / .45); }
-html[data-poster] .rx-hub .rx-dots i[data-on] { width: 1.4rem; background: var(--gold); }
+html[data-poster] .rx-hub .rx-card-text p { margin: .3rem 0 .75rem; color: var(--ps-ink); font-weight: 600; }
+html[data-poster] .rx-hub .rx-card-text p b { color: var(--ps-ink); }
+html[data-poster] .rx-hub .rx-dots i { height: .55rem; width: .55rem; background: color-mix(in srgb, var(--ps-on-page) 45%, transparent); }
+html[data-poster] .rx-hub .rx-dots i[data-on] { width: 1.4rem; background: var(--ps-accent); }
 
 /* A saved franchise: the same card, lying down. */
-html[data-poster] :is(.rx-hub, .rx-page) .rx-save { border: 3px solid var(--ink); border-radius: 22px; background: repeating-conic-gradient(at 74% 45%, color-mix(in oklab, var(--rx-a) 86%, white) 0 7deg, color-mix(in oklab, var(--rx-a) 66%, black) 7deg 14deg); box-shadow: var(--ps-shadow); }
-html[data-poster] :is(.rx-hub, .rx-page) .rx-save-name { text-shadow: 0 3px 0 rgb(0 0 0 / .45); }
-html[data-poster] :is(.rx-hub, .rx-page) :is(.rx-save-when, .rx-save-record) { padding: .05rem .55rem; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); font-weight: 700; }
+html[data-poster] :is(.rx-hub, .rx-page) .rx-save { border: 3px solid var(--ps-line); border-radius: 22px; background: repeating-conic-gradient(at 74% 45%, color-mix(in oklab, color-mix(in oklab, var(--rx-a) 86%, white) var(--ps-calm), var(--ps-page)) 0 7deg, color-mix(in oklab, color-mix(in oklab, var(--rx-a) 66%, black) var(--ps-calm), var(--ps-page)) 7deg 14deg); box-shadow: var(--ps-shadow); }
+html[data-poster] :is(.rx-hub, .rx-page) .rx-save-name { text-shadow: 0 3px 0 rgb(var(--ps-shade) / .45); }
+html[data-poster] :is(.rx-hub, .rx-page) :is(.rx-save-when, .rx-save-record) { padding: .05rem .55rem; border: 2px solid var(--ps-line); border-radius: 8px; background: var(--ps-paper); color: var(--ps-ink); font-weight: 700; }
 
 /* The team header inside a franchise. */
-html[data-poster] .rx-shell .rx-hq .rb-num { text-shadow: 0 4px 0 rgb(0 0 0 / .45); }
-html[data-poster] .rx-shell .rx-hq .relative .text-muted-foreground { color: #fff; }
+html[data-poster] .rx-shell .rx-hq .rb-num { text-shadow: 0 4px 0 rgb(var(--ps-shade) / .45); }
+html[data-poster] .rx-shell .rx-hq .relative .text-muted-foreground { color: var(--ps-on-page); }
 html[data-poster] .rx-shell .rx-hq > .grid { margin-top: .2rem; }
 html[data-poster] .rx-shell .rx-hq > .border-t:not(.grid) { margin-top: .6rem; }
 
 /* The game desk's board. */
-html[data-poster] :is(.rx-shell, .rx-page) .rb-board .bg-surface-2 { background: rgb(27 34 51 / .12); }
+html[data-poster] :is(.rx-shell, .rx-page) .rb-board .bg-surface-2 { background: var(--ps-hair); }
 
 /* The team header sits straight on the burst. */
 html[data-poster] .rx-shell .rx-hq { border-bottom: 0; background: none; overflow: visible; }
@@ -87,20 +145,20 @@ html[data-poster] .rx-shell .rx-hq::before, html[data-poster] .rx-shell .rx-hq::
 html[data-poster] .rx-shell .rx-hq > .grid .rb-num { text-shadow: none; }
 
 /* Gameday's own screens have no one team, so the room is the app's blue; its name is white. */
-html[data-poster] .rx-hub { --ps-room: #24407e; }
-html[data-poster] .rx-hub .rx-rail button { color: #fff; text-shadow: 0 2px 0 rgb(0 0 0 / .6); }
-html[data-poster] .rx-hub .rx-head .rx-word { filter: drop-shadow(0 3px 0 rgb(0 0 0 / .5)); }
-html[data-poster] .rx-hub .rx-head .rx-word .rx-top { background-image: linear-gradient(#fff, #fff); }
-html[data-poster] .rx-hub .rx-head .rx-word .rx-low { background-image: linear-gradient(#fff5df, #fff5df); }
+html[data-poster] .rx-hub { --ps-room: var(--ps-app-room); }
+html[data-poster] .rx-hub .rx-rail button { color: var(--ps-on-page); text-shadow: 0 2px 0 rgb(var(--ps-shade) / .6); }
+html[data-poster] .rx-hub .rx-head .rx-word { filter: drop-shadow(0 3px 0 rgb(var(--ps-shade) / .5)); }
+html[data-poster] .rx-hub .rx-head .rx-word .rx-top { background-image: linear-gradient(var(--ps-on-page), var(--ps-on-page)); }
+html[data-poster] .rx-hub .rx-head .rx-word .rx-low { background-image: linear-gradient(var(--ps-on-page), var(--ps-on-page)); }
 
 /* Pick one of a few: paper, the chosen one gold. */
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) .rx-pills { border: 3px solid var(--ink); border-radius: 16px; background: var(--paper); gap: .2rem; }
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) .rx-pills button { color: #4a5268; font-weight: 700; }
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) .rx-pills button[aria-pressed="true"] { color: var(--ink); background: var(--gold); box-shadow: inset 0 0 0 2.5px var(--ink); }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) .rx-pills { border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-paper); gap: .2rem; }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) .rx-pills button { color: var(--ps-quiet); font-weight: 700; }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) .rx-pills button[aria-pressed="true"] { color: var(--ps-accent-ink); background: var(--ps-accent); box-shadow: inset 0 0 0 2.5px var(--ps-line); }
 
 /* Two-line white buttons get their room back. */
 html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) .rb-ghost.flex-col { min-height: 4rem; padding-block: .6rem; }
-html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-alert { border: 2.5px solid var(--ink); border-left-width: 8px; border-radius: 14px; box-shadow: var(--ps-shadow); }
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-alert { border: 2.5px solid var(--ps-line); border-left-width: 8px; border-radius: 14px; box-shadow: var(--ps-shadow); }
 html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-alert[data-tone="bad"] { border-left-color: var(--destructive); }
 html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-alert[data-tone="warn"] { border-left-color: var(--warning); }
 html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rb-alert[data-tone="good"] { border-left-color: var(--success); }
@@ -108,49 +166,50 @@ html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) .ps-paper.ps-stri
 
 /* The sport picker: every sport readable, the picked one in gold. */
 html[data-poster] :is(.rx-hub, .rx-page) .rx-rail .rx-obj { opacity: .92; filter: none; }
-html[data-poster] :is(.rx-hub, .rx-page) .rx-rail button[aria-pressed="true"] .rx-obj { opacity: 1; filter: drop-shadow(0 8px 10px rgb(0 0 0 / .55)); }
-html[data-poster] :is(.rx-hub, .rx-page) .rx-rail button > span { margin-top: .15rem; padding: .08rem .6rem; border: 2px solid var(--ink); border-radius: 99px; background: rgb(12 17 32 / .82); color: #fff; font-weight: 700; text-shadow: none; }
-html[data-poster] :is(.rx-hub, .rx-page) .rx-rail button[aria-pressed="true"] > span { background: var(--gold); color: var(--ink); }
-html[data-poster] :is(.rx-hub, .rx-page) .rx-flip { border: 2.5px solid var(--ink); background: var(--paper); }
+html[data-poster] :is(.rx-hub, .rx-page) .rx-rail button[aria-pressed="true"] .rx-obj { opacity: 1; filter: drop-shadow(0 8px 10px rgb(var(--ps-shade) / .55)); }
+html[data-poster] :is(.rx-hub, .rx-page) .rx-rail button > span { margin-top: .15rem; padding: .08rem .6rem; border: 2px solid var(--ps-line); border-radius: 99px; background: color-mix(in srgb, var(--ps-page) 82%, transparent); color: var(--ps-on-page); font-weight: 700; text-shadow: none; }
+html[data-poster] :is(.rx-hub, .rx-page) .rx-rail button[aria-pressed="true"] > span { background: var(--ps-accent); color: var(--ps-accent-ink); }
+html[data-poster] :is(.rx-hub, .rx-page) .rx-flip { border: 2.5px solid var(--ps-line); background: var(--ps-paper); }
 html[data-poster] :is(.rx-hub, .rx-page) .rx-flip button .rx-obj { opacity: .85; filter: none; }
-html[data-poster] :is(.rx-hub, .rx-page) .rx-flip button[aria-pressed="true"] { background: var(--gold); box-shadow: inset 0 0 0 2px var(--ink); }
+html[data-poster] :is(.rx-hub, .rx-page) .rx-flip button[aria-pressed="true"] { background: var(--ps-accent); box-shadow: inset 0 0 0 2px var(--ps-line); }
 
 /* Career's front: one ground all the way down, him in front of it, the words on a paper card. */
-html[data-poster] .rx-hub[data-at="career"]::before { height: 100%; max-height: 54rem; background: linear-gradient(transparent 62%, var(--night) 92%), repeating-conic-gradient(at 50% 42%, color-mix(in oklab, var(--ps-room) 90%, white) 0 7deg, color-mix(in oklab, var(--ps-room) 70%, black) 7deg 14deg); }
+html[data-poster] .rx-hub[data-at="career"]::before { height: 100%; max-height: 54rem; background: linear-gradient(transparent 62%, var(--ps-page) 92%), repeating-conic-gradient(at 50% 42%, color-mix(in oklab, color-mix(in oklab, var(--ps-room) 90%, white) var(--ps-calm), var(--ps-page)) 0 7deg, color-mix(in oklab, color-mix(in oklab, var(--ps-room) 70%, black) var(--ps-calm), var(--ps-page)) 7deg 14deg); }
 html[data-poster] .rx-hub .cr-front-hero > :is(.cr-ap, .cr-beam) { display: none; }
 html[data-poster] .rx-hub .cr-front-hero .cr-front-fig { inset: -2.2rem -2rem 8.4rem; -webkit-mask-image: none; mask-image: none; }
-html[data-poster] .rx-hub .cr-front-words { padding: .75rem .8rem .85rem; border: 3px solid var(--ink); border-radius: 20px; background: var(--paper); box-shadow: var(--ps-shadow); color: var(--ink); text-align: center; }
+html[data-poster] .rx-hub .cr-front-words { padding: .75rem .8rem .85rem; border: 3px solid var(--ps-line); border-radius: 20px; background: var(--ps-paper); box-shadow: var(--ps-shadow); color: var(--ps-ink); text-align: center; }
 html[data-poster] .rx-hub .cr-front-words h1 { font-size: clamp(2.2rem, 11vw, 3rem); text-shadow: none; }
-html[data-poster] .rx-hub .cr-front-words p { max-width: none; margin-top: .45rem; color: var(--ink); font-size: .9375rem; font-weight: 600; line-height: 1.3; }
+html[data-poster] .rx-hub .cr-front-words p { max-width: none; margin-top: .45rem; color: var(--ps-ink); font-size: .9375rem; font-weight: 600; line-height: 1.3; }
 
 /* A saved career: the same lying card as a franchise. */
-html[data-poster] .rx-hub .cr-card { border: 3px solid var(--ink); border-radius: 22px; background: repeating-conic-gradient(at 80% 45%, color-mix(in oklab, var(--cr-a, #2b4a8f) 86%, white) 0 7deg, color-mix(in oklab, var(--cr-a, #2b4a8f) 66%, black) 7deg 14deg); box-shadow: var(--ps-shadow); }
-html[data-poster] .rx-hub .cr-card :is(.cr-card-ovr, .cr-card-when) { padding: .05rem .55rem; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); font-weight: 700; }
-html[data-poster] .rx-hub .cr-card .cr-card-ovr b { color: var(--ink); }
-html[data-poster] .rx-hub .cr-card-name { text-shadow: 0 3px 0 rgb(0 0 0 / .45); }
+html[data-poster] .rx-hub .cr-card { border: 3px solid var(--ps-line); border-radius: 22px; background: repeating-conic-gradient(at 80% 45%, color-mix(in oklab, color-mix(in oklab, var(--cr-a, #2b4a8f) 86%, white) var(--ps-calm), var(--ps-page)) 0 7deg, color-mix(in oklab, color-mix(in oklab, var(--cr-a, #2b4a8f) 66%, black) var(--ps-calm), var(--ps-page)) 7deg 14deg); box-shadow: var(--ps-shadow); }
+html[data-poster] .rx-hub .cr-card :is(.cr-card-ovr, .cr-card-when) { padding: .05rem .55rem; border: 2px solid var(--ps-line); border-radius: 8px; background: var(--ps-paper); color: var(--ps-ink); font-weight: 700; }
+html[data-poster] .rx-hub .cr-card .cr-card-ovr b { color: var(--ps-ink); }
+html[data-poster] .rx-hub .cr-card-name { text-shadow: 0 3px 0 rgb(var(--ps-shade) / .45); }
 
 /* Basketball's own section titles on the Rebuild list wear the sticker too. */
-html[data-poster] .rx-hub .nb-sec-h h2 { rotate: -2deg; padding: .15rem .8rem 0; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); font: 400 1.2rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+html[data-poster] .rx-hub .nb-sec-h h2 { rotate: -2deg; padding: .15rem .8rem 0; border: 2.5px solid var(--ps-line); border-radius: 8px; background: var(--ps-paper); color: var(--ps-ink); font: 400 1.2rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
 html[data-poster] .rx-hub :is(.nb-mark, .nb-lane) { visibility: hidden; }
 
 /* The setup screens (the pages that slide in over Gameday): the same room, lists and choices on paper. */
-html[data-poster] .rx-page { isolation: isolate; background: var(--night); }
-html[data-poster] .rx-page::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 24rem; pointer-events: none; background: linear-gradient(transparent 30%, var(--night)), repeating-conic-gradient(at 50% 30%, #2a478a 0 7deg, #16254d 7deg 14deg); }
-html[data-poster] .rx-page-head h1 { color: #fff; text-shadow: 0 2px 0 rgb(0 0 0 / .5); }
-html[data-poster] .rx-page .rb-list { --foreground: #1b2233; --muted-foreground: #4a5268; --background: #fff5df; --surface: #fff5df; --surface-2: #fff; --surface-3: rgb(27 34 51 / .14); --card: #fff5df; --border: rgb(27 34 51 / .24); --primary: #1d5fd1; --primary-foreground: #fff; --success: #12663a; --destructive: #b3122b; --warning: #855500; --tm-ink: #1b2233; color: var(--ink); margin-inline: -.45rem; padding: .15rem .25rem; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--ps-shadow); }
-html[data-poster] .rx-page [data-no-pull][data-no-swipe-back] > button { border: 2.5px solid var(--ink); background: var(--paper); color: var(--ink); }
-html[data-poster] .rx-page [data-no-pull][data-no-swipe-back] > button.bg-surface-3 { background: var(--gold); }
+html[data-poster] .rx-page { isolation: isolate; background: var(--ps-page); }
+html[data-poster] .rx-page::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 24rem; pointer-events: none; background: linear-gradient(transparent 30%, var(--ps-page)), repeating-conic-gradient(at 50% 30%, color-mix(in oklab, var(--ps-room) var(--ps-calm), var(--ps-page)) 0 7deg, color-mix(in oklab, color-mix(in oklab, var(--ps-room) 60%, black) var(--ps-calm), var(--ps-page)) 7deg 14deg); }
+html[data-poster] .rx-page-head h1 { color: var(--ps-on-page); text-shadow: 0 2px 0 rgb(var(--ps-shade) / .5); }
+html[data-poster] .rx-page .rb-list { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --background: var(--ps-paper); --surface: var(--ps-paper); --surface-2: var(--ps-raised); --surface-3: var(--ps-hair); --card: var(--ps-paper); --border: var(--ps-hair); --muted: var(--ps-hair); --secondary: var(--ps-hair); --primary: var(--ps-link); --primary-foreground: var(--ps-link-ink); --success: var(--ps-good); --destructive: var(--ps-bad); --warning: var(--ps-warn); --tm-ink: var(--ps-ink); --tm2: var(--ps-ink); color: var(--ps-ink); margin-inline: -.45rem; padding: .15rem .25rem; border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); box-shadow: var(--ps-shadow); }
+html[data-poster] .rx-page [data-no-pull][data-no-swipe-back] > button { border: 2.5px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-ink); }
+html[data-poster] .rx-page [data-no-pull][data-no-swipe-back] > button.bg-surface-3 { background: var(--ps-accent); }
 
 /* The team you're looking at before taking the job: a paper panel from the bottom. */
-html[data-poster] .rx-page .ps-preview { --foreground: #1b2233; --muted-foreground: #4a5268; --background: #fff5df; --surface: #fff5df; --surface-2: rgb(27 34 51 / .12); --border: rgb(27 34 51 / .24); --primary: #1d5fd1; --primary-foreground: #fff; --success: #12663a; --destructive: #b3122b; color: var(--ink); background: var(--paper); border-top: 3px solid var(--ink); border-radius: 22px 22px 0 0; }
+html[data-poster] .rx-page .ps-preview { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --background: var(--ps-paper); --surface: var(--ps-paper); --surface-2: var(--ps-raised); --surface-3: var(--ps-hair); --card: var(--ps-paper); --border: var(--ps-hair); --muted: var(--ps-hair); --secondary: var(--ps-hair); --primary: var(--ps-link); --primary-foreground: var(--ps-link-ink); --success: var(--ps-good); --destructive: var(--ps-bad); --warning: var(--ps-warn); --tm-ink: var(--ps-ink); --tm2: var(--ps-ink); color: var(--ps-ink); background: var(--ps-paper); border-top: 3px solid var(--ps-line); border-radius: 22px 22px 0 0; }
 
 /* A sheet's sticky top is the same paper as the sheet. */
-html[data-poster] .rx-sheet-top { background: var(--paper); }
+html[data-poster] .rx-sheet-top { background: var(--ps-paper); }
 
 /* Career front: him as big as the room allows. */
 html[data-poster] .rx-hub .cr-front-hero .cr-front-fig { transform: scale(1.04); transform-origin: 50% 100%; }
 html[data-poster] .rx-hub[data-at="career"] .rx-rail { position: relative; z-index: 2; }
-html[data-poster] .rx-hub .cr-card .cr-card-when { max-width: 66%; }
+html[data-poster] .rx-hub .cr-card .cr-card-when { max-width: 74%; }
+html[data-poster] .rx-hub .cr-card .cr-card-new { top: .85rem; right: .85rem; bottom: auto; border: 2px solid var(--ps-line); background: var(--ps-accent); color: var(--ps-accent-ink); }
 html[data-poster] .rx-hub .cr-front-words h1 { font-size: clamp(2rem, 10vw, 2.7rem); }
 html[data-poster] .rx-hub .cr-front-words p { font-size: .875rem; }
 

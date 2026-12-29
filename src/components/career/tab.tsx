@@ -113,7 +113,7 @@ export function CareerTab() {
               <span className="cr-card-name">{c.name}</span>
               <span className="cr-card-when">
                 {c.team}, {c.when}
-                {c.line ? `, ${c.line}` : ""}
+                {c.line && !arcade ? `, ${c.line}` : ""}
               </span>
             </button>
             {c.waiting > 0 && <i className="cr-card-new">{c.waiting} new</i>}
