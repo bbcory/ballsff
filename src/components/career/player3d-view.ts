@@ -95,6 +95,8 @@ export class PlayerView {
   readonly canvas: HTMLCanvasElement;
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(26, 1, 0.1, 80);
+  /** The soft room's picture on the borrowed surface. The surface is kept for whoever comes next, so this is given back by hand. */
+  private room: THREE.WebGLRenderTarget | null = null;
   private rig: Rig | null = null;
   private ent: Ent | null = null;
   private shadow = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4, depthWrite: false });
@@ -133,7 +135,8 @@ export class PlayerView {
     this.scene.add(new THREE.HemisphereLight(0xe9edf6, 0x2b221a, 0.4));
     // A soft room round him, so eyes, skin and shoes have something to reflect.
     const pm = new THREE.PMREMGenerator(r);
-    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.room = pm.fromScene(new RoomEnvironment(), 0.04);
+    this.scene.environment = this.room.texture;
     this.scene.environmentIntensity = 0.26;
     pm.dispose();
     this.key.position.set(2.6, 15, 9);
@@ -576,6 +579,8 @@ export class PlayerView {
     });
     this.blob.dispose();
     this.shadow.dispose();
+    // (The texture alone frees nothing: letGo above cannot reach what a render target made.)
+    this.room?.dispose();
     takeBack(this.r);
   }
 }
