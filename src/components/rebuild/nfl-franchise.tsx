@@ -2,7 +2,7 @@
  * Rebuild — a football franchise. Mounted by routes/rebuild.$slot.tsx for slots 0-2.
  */
 import { GameWaiting } from "@/components/rebuild/game-waiting";
-import { nflWaiting } from "@/lib/rebuild/waiting";
+import { nflClear, nflWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpInGame } from "@/components/rebuild/gameday/game";
@@ -53,7 +53,7 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
   // can't be rerolled. One the week has moved past is only cleared away.
   const waits = save && !search.call ? nflWaiting(save) : null;
   useEffect(() => {
-    if (save && save.call && !search.call && !nflWaiting(save)) update((s) => void finishCall(s));
+    if (save && save.call && !search.call && !nflWaiting(save)) update((s) => void nflClear(s));
   }, [save, search.call, update]);
 
   if (save === undefined) {

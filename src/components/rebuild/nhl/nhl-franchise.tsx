@@ -3,7 +3,7 @@
  * Mounted by routes/rebuild.$slot.tsx for hockey slots ("h0"...), so hockey needs no route file of its own.
  */
 import { GameWaiting } from "@/components/rebuild/game-waiting";
-import { nhlWaiting } from "@/lib/rebuild/waiting";
+import { nhlClear, nhlWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
 import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
@@ -41,7 +41,7 @@ export function NhlFranchise({ slot, search, go }: { slot: number; search: NhlSe
   const opening = useRef(false);
   useEffect(() => {
     if (bench) opening.current = false;
-    if (save && save.live && !bench && !busy && !opening.current && !nhlWaiting(save)) update((s) => void finishLive(s));
+    if (save && save.live && !bench && !busy && !opening.current && !nhlWaiting(save)) update((s) => void nhlClear(s));
   }, [save, bench, busy, update, version]);
   const tab = search.tab;
   useEffect(() => {
