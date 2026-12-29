@@ -3,12 +3,16 @@
 // `none` never taps it, `now` is the takeover as it was (badges or an edge), `own` with its own rule.
 import { readFileSync } from "node:fs";
 import { makeRng } from "@/lib/games/rng";
+import { GLANCE, LANE } from "@/lib/rebuild/play/sight";
 import { newSave } from "@/lib/rebuild/season";
 import { backGame, knows } from "./takeover-down";
 import { thumbDown } from "./thumbs";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [id, mode] = [process.argv[2] ?? "main.shift", process.argv[3] ?? "now"], [skill, N, from] = [Number(process.argv[4] ?? 0.55), Number(process.argv[5] ?? 2), Number(process.argv[6] ?? 0)];
 const rated = Number(process.env["RATED"] ?? 97), cut = id.split(".")[1]!;
+// LOOK=0.55: how far on the honest light sees (seconds). LOOK=was: the light as it was.
+if (process.env["LOOK"] === "was") LANE.honest = false;
+else if (process.env["LOOK"]) Object.assign(GLANCE, { secs: Number(process.env["LOOK"]) });
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3);
 const seasons: Record<string, number>[] = [], from_: [season: number, yard: number, clear: number][] = [], games: number[][] = [];
 for (let y = from; y < from + N; y++) {
