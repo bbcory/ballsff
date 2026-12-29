@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { CareerSport } from "./contract";
 import { act, beforeGame, newCareer, reply, simGame, type Kit } from "./core";
+import { decideFor } from "./decide";
 import { loadKit } from "./kit";
 import { mainStory } from "./main-story";
 import { isTale } from "./tale/engine";
@@ -45,9 +46,9 @@ describe.each(["nba", "nfl"] as CareerSport[])("%s with games only", (sport) => 
         s = simGame(k, beforeGame(k, s, todo.id), todo.id).save;
         seen.games++;
       } else {
-        const open = todo.options?.filter((o) => !(o as { locked?: unknown }).locked) ?? [];
-        const pick = todo.id === "retire" ? (s.player.age >= 36 ? "done" : "play") : todo.id === "decide" && open.some((o) => o.id === "declare") ? "declare" : open[0]?.id;
-        s = act(k, s, todo.id, { ...(pick ? { option: pick } : {}), score: 65 }).save;
+        // (Only what "Decide for me" would tap; a drill or a test is skipped, with no score given.)
+        const picks = todo.id === "retire" ? [s.player.age >= 36 ? "done" : "play"] : decideFor(todo);
+        for (const option of picks.length ? picks : [undefined]) s = act(k, s, todo.id, option ? { option } : {}).save;
       }
     }
     const end = k.world.now(s.world, s.player);
