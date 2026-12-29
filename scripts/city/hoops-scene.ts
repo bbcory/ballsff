@@ -429,10 +429,10 @@ export async function street(o: PlaceOptions): Promise<Place> {
     ["student", -17.5, -66, -R, 0.5, "film"],
     ["mother", 18.4, -72, 0.1, 0.5, "walk"],
     ["runner", 9.4, -96, Math.PI, 0, "walk"],
-    ["grandpa", -19.4, -112, 0.4, 0, "walk"],
-    ["teen", 18.6, -103, 0.5, 0.5],
-    ["big-man", -18.6, -138, 0.3, 0.5],
-    ["shopkeeper", -20, -150, R, 0.5, "carry"],
+    ["grandpa", 20.2, -122, -2.4, 0.5, "fold"],
+    ["teen", 20.3, 20.4, 0.2, 0.5],
+    ["big-man", 20.6, 23.6, 2.9, 0.5],
+    ["shopkeeper", -17.6, 32, Math.PI, 0.5, "carry"],
     ...(night ? ([["skater", 20.4, -66.4, R, 0.5, "film"], ["nurse", -17.8, -56, -R + 0.4, 0.5, "pocket"]] as Parameters<typeof finishPlace>[1]["figures"]) : ([["painter", -20.6, -84, -R, 0.5]] as Parameters<typeof finishPlace>[1]["figures"])),
   ];
   const glossy = shines() ? new Shine(k.H) : undefined;
