@@ -283,6 +283,8 @@ if (town.on) {
     if (part === "field") {
       letCage();
       now.gone();
+      // (Nor held: with all its shapes' numbers it stayed in memory for as long as the football part was being built, and after.)
+      now = null as never;
       await town.field.build(rest);
     } else {
       town.field.gone();
@@ -338,7 +340,7 @@ const count = () => {
 };
 if (!town.on) count();
 /** What the graphics chip holds right now. */
-(window as unknown as { INFO: () => unknown }).INFO = () => ({ shapes: r.info.memory.geometries, pictures: r.info.memory.textures, streets: nextId ? [beside === "field" ? "field" : now.id, nextId] : [now.id], building });
+(window as unknown as { INFO: () => unknown }).INFO = () => ({ shapes: r.info.memory.geometries, pictures: r.info.memory.textures, streets: nextId ? [beside === "field" ? "field" : now?.id, nextId] : [now?.id], building });
 if (!town.on) document.title = "done";
 if (LIVE) {
   let last = performance.now();
@@ -506,7 +508,7 @@ if (LIVE) {
       };
     /** A scene of his career that waits before the Cage (elsewhere-tale.ts). */
     const cageTale = new ElsewhereTale("THE CAGE", {
-      scene: () => now.scene, night: () => night, me, wide: () => W > Ht,
+      scene: () => now?.scene as THREE.Scene, night: () => night, me, wide: () => W > Ht,
       view: (v) => {
         cam.position.set(...v.from);
         cam.lookAt(...v.to);
