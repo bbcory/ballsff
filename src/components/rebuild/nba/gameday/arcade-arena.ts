@@ -852,10 +852,10 @@ export class ArcadeArena {
         [19, mixed(new THREE.Color("#ffffff"), o.away.main, 0.25)],
         [75, k.main],
       ] as const) {
-        // (The seat next to the table is left free on both: a career's own player sits there, bench-show.ts. And the one beside it: a
-        // figure there was a great dark head right behind his.)
+        // (The seat next to the table is left free on both: a career's own player sits there, bench-show.ts. And the one beside it, a
+        // great dark head right behind his, is there but of no size: everybody after him in the deal stays who he was.)
         for (let i = 0; i < 9; i++)
-          if (i !== (z === 19 ? 8 : 0) && i !== (z === 19 ? 7 : 1)) near.push({
+          if (i !== (z === 19 ? 8 : 0)) near.push({
             x: 32.3,
             y: 0.45,
             z: z - 11.2 + i * 2.8,
@@ -864,7 +864,7 @@ export class ArcadeArena {
             k: 0.7,
             up: 0,
             front: true,
-            size: 1.12,
+            size: i === (z === 19 ? 7 : 1) ? 0 : 1.12,
           });
         near.push({
           x: 31.2,
