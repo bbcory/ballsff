@@ -419,7 +419,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             save={save}
             colors={colors}
             todos={now.todos}
-            scene={scene ? { who: waitingFrom(scene), face: scene.kind === "feed" ? "?" : scene.name || "?", n: waiting.length } : null}
+            scene={scene ? { who: waitingFrom(scene), face: scene.kind === "feed" ? "?" : scene.name || "?", n: 0 } : null}
             goOn={over && !!scene && !reading}
             badges={freeBadges}
             points={p.points}
