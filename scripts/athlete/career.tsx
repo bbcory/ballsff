@@ -119,7 +119,7 @@ if (q.get("lose")) {
   };
 }
 if (go === "front" && !q.get("cards")) await deleteCareer(sport, 0);
-else await writeCareer(q.get("quiet") ? { ...save, story: { ...save.story, queue: [] } } : save, cardOf(kit, save, 71));
+else await writeCareer({ ...(q.get("quiet") ? { ...save, story: { ...save.story, queue: [] } } : save), ...(q.get("short") ? { world: { ...(save.world as object), short: true } as never } : {}) }, cardOf(kit, save, 71));
 const root = createRootRoute({ component: () => <Screen kit={kit} save={save} /> });
 const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
 createRoot(document.getElementById("root")!).render(
