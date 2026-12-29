@@ -2,6 +2,7 @@
 import nba_handle from "./nba-handle";
 import nba_dribble from "./nba-dribble";
 import nba_falls2 from "./nba-falls2";
+import nba_post from "./nba-post";
 import nba_feel from "./nba-feel";
 import nba_guard from "./nba-guard";
 import nba_runs from "./nba-runs";
@@ -66,6 +67,7 @@ export const PACKS = {
   "nba-handle": nba_handle as Pack,
   "nba-dribble": nba_dribble as Pack,
   "nba-falls2": nba_falls2 as Pack,
+  "nba-post": nba_post as Pack,
   "nba-feel": nba_feel as Pack,
   "nba-guard": nba_guard as Pack,
   "nba-runs": nba_runs as Pack,
