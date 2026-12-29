@@ -13,6 +13,7 @@ import type { Pos } from "@/lib/rebuild/types";
 import { AgentsView } from "./office-agents";
 import { TradeView } from "./office-trade";
 import { AlertRow, Flag, Legend, PlayerRow, SecLink, Section, StackBar, StatStrip, Tabs, type BarPart } from "./ui";
+import { Hard, useHardWords } from "./hard";
 import { Segmented } from "./kit";
 
 export type OfficeView = "cap" | "trade" | "agents" | "moves";
@@ -86,6 +87,9 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
     .sort((a, b) => capHit(b.k, yr) - capHit(a.k, yr));
   const dead = save.dead.filter((d) => d.t === me && d.s >= yr);
   const [all, setAll] = useState(false);
+  const hard = useHardWords();
+  /** The biggest saving on offer that is a restructure: the line under its "?". */
+  const best = tips.filter((t) => t.saves && t.title.startsWith("Restructure")).sort((a, b) => b.saves! - a.saves!)[0];
   const total = sheet.cap + sheet.carry;
   const parts: BarPart[] = [
     { label: "Player contracts", v: sheet.payroll, color: "var(--foreground)" },
@@ -103,6 +107,7 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
       <div className="ps-paper ps-pad">
         <div className="text-xs font-semibold text-muted-foreground">
           {yr} cap space{sheet.projected ? " · as the league year will open" : ""}
+          <Hard w="nfl.cap" now={sheet.space < 0 ? `You're ${fmtMoney(-sheet.space)} over it.` : `You have ${fmtMoney(sheet.space)} left in ${yr}.`} />
         </div>
         <div className={`rb-num mt-1 text-[3.6rem] ${sheet.space < 0 ? "text-destructive" : ""}`}>{fmtMoney(sheet.space)}</div>
         <StackBar className="mt-3" parts={parts} total={total} />
@@ -115,8 +120,8 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
         className="mt-3 border-t border-border/70 pt-2"
         cells={[
           { label: "Active roster", value: `${sheet.active}/${max}`, tone: sheet.active > max ? "bad" : undefined },
-          { label: "Practice squad", value: `${sheet.ps}/${PS_MAX}` },
-          { label: "Injured reserve", value: sheet.ir },
+          { label: "Practice squad", help: <Hard w="nfl.ps" now={`You have ${sheet.ps} of ${PS_MAX}.`} />, value: `${sheet.ps}/${PS_MAX}` },
+          { label: "Injured reserve", help: <Hard w="nfl.ir" now={sheet.ir ? `You have ${sheet.ir} on it.` : "You have nobody on it."} />, value: sheet.ir },
         ]}
       />
 
@@ -126,6 +131,7 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
             <Stethoscope className="h-4 w-4 text-primary" aria-hidden /> Cap Doctor
           </span>
         }
+        {...(hard && best ? { action: <span className="shrink-0 text-[11px] text-muted-foreground">Restructure<Hard w="nfl.restructure" now={`${best.title.replace("Restructure", "Restructuring")} would free ${fmtMoney(best.saves!)} this year.`} /></span> } : {})}
       >
         <div className="space-y-1.5">
           {tips.map((t, i) => (
@@ -180,7 +186,7 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
         </div>
       </Section>
 
-      <Section title="Contracts" action={<span className="shrink-0 text-[11px] text-muted-foreground">{yr} cap hit</span>}>
+      <Section title="Contracts" action={<span className="shrink-0 text-[11px] text-muted-foreground">{yr} cap hit<Hard w="nfl.caphit" now={onBooks[0] ? `Your highest is ${onBooks[0].n}: ${fmtMoney(capHit(onBooks[0].k, yr))}.` : undefined} /></span>}>
         <div className="rb-list">
           {(all ? deals : deals.slice(0, 12)).map((p) => {
             const ended = !!p.k && lastSeason(p.k) < yr;
@@ -221,7 +227,7 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
       </Section>
 
       {dead.length > 0 && (
-        <Section title="Dead money" action={<span className="shrink-0 text-[11px] text-muted-foreground">Players no longer here</span>}>
+        <Section title="Dead money" action={<span className="shrink-0 text-[11px] text-muted-foreground">Players no longer here<Hard w="nfl.dead" now={`You carry ${fmtMoney(sheet.dead)} in ${yr}.`} /></span>}>
           <div className="rb-list text-sm">
             {dead.map((d, i) => (
               <div key={i} className="flex items-center justify-between gap-2 py-1.5">

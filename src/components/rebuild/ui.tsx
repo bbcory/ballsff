@@ -132,6 +132,8 @@ export function Delta({ v, unit = "", zero, className = "" }: { v: number; unit?
 
 export interface StatCell {
   label: string;
+  /** Beside the number: the "?" of a hard word (hard.tsx). The label has no room for it. */
+  help?: ReactNode;
   value: ReactNode;
   sub?: ReactNode;
   tone?: "bad" | "good" | "gold" | undefined;
@@ -146,7 +148,10 @@ export function StatStrip({ cells, className = "" }: { cells: StatCell[]; classN
         const body = (
           <>
             <span className="block truncate text-[11px] font-semibold text-muted-foreground">{c.label}</span>
-            <span className={`rb-num mt-1 block truncate text-[1.7rem] ${c.tone === "bad" ? "text-destructive" : c.tone === "good" ? "text-success" : c.tone === "gold" ? "text-primary" : ""}`}>{c.value}</span>
+            <span className={`rb-num mt-1 block truncate text-[1.7rem] ${c.tone === "bad" ? "text-destructive" : c.tone === "good" ? "text-success" : c.tone === "gold" ? "text-primary" : ""}`}>
+              {c.value}
+              {c.help}
+            </span>
             {c.sub != null && <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{c.sub}</span>}
           </>
         );

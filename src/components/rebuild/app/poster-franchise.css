@@ -55,6 +55,9 @@ html[data-poster] :is(.rx-shell, .rx-sheet) .ps-strip .text-primary { color: var
 html[data-poster] :is(.rx-shell, .rx-sheet) .ps-flag { border-radius: 6px; font-size: .75rem; line-height: 1.15; }
 html[data-poster] :is(.rx-shell, .rx-sheet) .ps-flag[data-tone="gold"] { border-color: var(--ps-line); background: var(--ps-accent); color: var(--ps-accent-ink); }
 
+/* (A "?" in a section's own label sits on paper, not on the night.) */
+html[data-poster] .rx-shell .rb-sec-h > span:last-child { --muted-foreground: var(--ps-quiet); }
+
 /* Lineup: a real field. */
 html[data-poster] .rx-shell .rb-field { --foreground: #fff; --muted-foreground: #fff; border: 3px solid var(--ps-line); border-radius: 18px; overflow: hidden; box-shadow: var(--ps-shadow); color: #fff; background: repeating-linear-gradient(#24633a 0 4.6rem, #1f5933 4.6rem 9.2rem); }
 html[data-poster] .rx-shell .rb-field button > span:not(.relative) { font-size: .75rem; font-weight: 700; text-shadow: 0 1px 2px rgb(0 0 0 / .7); }
