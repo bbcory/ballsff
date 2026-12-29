@@ -23,7 +23,7 @@ import { DuelField, type FieldOptions } from "./duel-field";
 import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, stands, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import type { Air } from "./air";
 import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole";
-import { goalYards } from "./goal";
+import { goalYards, pushed } from "./goal";
 import { TAKE, type Take } from "./take";
 import { BAT, CARRY, CHASE, CLEAN, COVER, craft, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, shy, STACKED, STAR, star, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
@@ -1138,6 +1138,8 @@ export class PlaySim {
       this.met = true;
     }
     const stripping = me && this.stripT > 0 && !hit;
+    // (At the goal line the pile moves: goal.ts. A person's own HIT in time stays what it is.)
+    if (this.o.goal && end.kind === "run" && !this.scramble && !hit) p = pushed(p, 100 - this.o.los, c.y);
     p = clamp(p, 0.1, 0.97) * (held ? 0.3 : 1) * (stripping ? 0.62 : 1);
     this.mv = null;
     const sure = this.mine(e);
