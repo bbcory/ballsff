@@ -15,7 +15,7 @@ import { StoryView } from "@/components/career/story-view";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "@/components/career/slots";
 import { NbaPractice } from "@/components/rebuild/nba/gameday/practice";
 import type { CareerSave, CareerSport, GameAsk } from "@/lib/career/contract";
-import { askFor, newCareer, type Kit } from "@/lib/career/core";
+import { askFor, newCareer, simGame, type Kit } from "@/lib/career/core";
 import { loadKit } from "@/lib/career/kit";
 import { blankBuild, settle } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
@@ -46,7 +46,7 @@ function make(kit: Kit): CareerSave {
   const t = kit.engine.tables[pos]!;
   const pie = t.pies.sets.skill[0] ? pieOf(t, t.pies.sets.skill[0], t.pies.sets.body.at(-1)!) : undefined;
   const build = settle(t, blankBuild(t, undefined, pie));
-  return newCareer(kit, sport, Number(q.get("seed") ?? 0), { first: q.get("first") ?? "Jay", last: q.get("last") ?? "Rivers", num: q.get("num") ?? "7", town: "Akron", origin: kit.world.origins[0]!.id, build, look: LOOK as never, gear: { home: DRESSED } }, 2026, 7, 1);
+  return newCareer(kit, sport, 0, { first: q.get("first") ?? "Jay", last: q.get("last") ?? "Rivers", num: q.get("num") ?? "7", town: "Akron", origin: kit.world.origins[0]!.id, build, look: LOOK as never, gear: { home: DRESSED } }, 2026, 7, 1);
 }
 const say = (t: string, who = "coach") => ({ who, name: who === "narrator" ? "" : "Coach Hale", t });
 const scene = (place: string) => ({
@@ -108,6 +108,11 @@ kit.world.now = (w, p) => {
   return { ...n, todos, team: n.team && { ...n.team, c: paint(q.get("c"), n.team.c), c2: paint(q.get("c2"), n.team.c2) } };
 };
 const save = q.get("old") ? ((await (await fetch(q.get("old")!)).json()) as CareerSave) : make(kit);
+// (&lose=1: the first roll of the dice on which the next game is lost.)
+if (q.get("lose")) {
+  const game = kit.world.now(save.world, save.player).todos.find((t) => t.kind === "game");
+  for (let seed = 1; game && seed < 200; seed++) if (!simGame(kit, { ...save, seed }, game.id, { show: true }).result.won) { save.seed = seed; break; }
+}
 if (go === "front" && !q.get("cards")) await deleteCareer(sport, 0);
 else await writeCareer(q.get("quiet") ? { ...save, story: { ...save.story, queue: [] } } : save, cardOf(kit, save, 71));
 const root = createRootRoute({ component: () => <Screen kit={kit} save={save} /> });
