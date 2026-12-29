@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { TOWN_FRAME, TOWN_KEY, townPage, type CityAsk } from "@/lib/park/town";
+import { isTestHost } from "@/lib/rebuild/arcade";
 
 /** What the town's page reads from this window while the town is open. */
 interface Told {
@@ -34,7 +35,8 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
   const [arriving, setArriving] = useState(!!ask?.arrive);
   useEffect(() => {
     if (!ask?.arrive || walks) return;
-    const most = Number(import.meta.env.DEV && localStorage.getItem("bb-arrive-wait")) || 6000;
+    // (A test page on this PC can wait longer, to look at it: never the app's own address.)
+    const most = (isTestHost(location.hostname) && Number(localStorage.getItem("bb-arrive-wait"))) || 6000;
     const timer = setTimeout(onBack, most);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
