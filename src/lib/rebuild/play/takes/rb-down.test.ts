@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import { autoDepth, lineupFrom } from "../../depth";
 import { newSave, rosterOf } from "../../season";
-import { RUN_PLAYS } from "../design";
+import { PASS_PLAYS, RUN_PLAYS } from "../design";
 import { botStep, PlaySim } from "../sim";
 import { RB, type RbTake } from "./rb";
 
@@ -66,6 +66,30 @@ describe("in a real down", () => {
     expect(push).toBeGreaterThan(none * 1.3);
     expect(tap).toBeGreaterThan(push);
     expect(tap - push).toBeLessThan(push);
+  });
+  it("Screen Game: on a short throw to him two linemen, never more, leave with the ball; on any other down nobody does", () => {
+    const far = [0, 0];
+    let n = 0;
+    for (let i = 0; i < 24; i++) for (const on of [0, 1]) {
+      const off = L(6), by = (new PlaySim({ off, def: L(20), play: PASS_PLAYS[i % PASS_PLAYS.length]!, look: "zone", los: 40, rng: makeRng(i) } as never) as any).ents.find((e: any) => e.side === "o" && /^(RB|HB|TB)/.test(e.role))?.id, take = { by, what: "screen" as const };
+      const s = new PlaySim({ off, def: L(20), play: PASS_PLAYS[i % PASS_PLAYS.length]!, look: "zone", los: 40, rng: makeRng(i), arcade: { o: 0, d: 0 }, ...(on ? { take } : {}) } as never) as any;
+      const me = s.byId.get(by);
+      if (!me) continue;
+      s.snap();
+      let threw = false, front = -9;
+      for (let k = 0; k < 1500 && !s.result; k++) {
+        if (!threw && s.phase === "live" && s.t > 1.2) (threw = true), s.targets.some((r: any) => r.id === me.id) && s.throwTo(me.id, 0.1);
+        else if (s.phase !== "live") botStep(s);
+        s.step();
+        if (s.phase === "run") front = Math.max(front, ...s.ents.filter((e: any) => e.role.startsWith("OL")).map((e: any) => e.y));
+        if (s.t > 8 && !s.result) break;
+      }
+      const out = Object.keys(s.takeMemo).filter((k) => k.startsWith("out:"));
+      expect(out.length).toBeLessThanOrEqual(on ? RB.screen.men : 0);
+      if (front > -9 && out.length === on * RB.screen.men) (far[on]! += front), n++;
+    }
+    expect(n).toBeGreaterThan(8);
+    expect(far[1]).toBeGreaterThan(far[0]!);
   });
   it("nobody else's down has ghosts in it", () => { const s = down(1); play(s, () => expect(s.hunters()).toEqual([])); });
 });
