@@ -5,6 +5,7 @@
  */
 import * as THREE from "three";
 import { col } from "@/components/park/courts/kit";
+import { tree as leafyTree } from "./gym-front";
 import { c3, type Tools } from "./hoops-tools";
 
 type V3 = [number, number, number];
@@ -88,7 +89,7 @@ export async function insideCage(k: Tools, rest: () => Promise<void> | void, c: 
 
 /** Houses where there was only ground and sky: over the lot on the right, across the side street on the left, and round the street's back. */
 export async function farHouses(k: Tools, rest: () => Promise<void> | void): Promise<void> {
-  const { F, L, flats, ledge, slab, tube, ball, awning, T } = k;
+  const { F, L, flats, ledge, slab, tube, awning, T } = k;
   const stone = col("#e6dccb");
   /** `a` to `b`: left to right as one faces it. */
   const house = async (a: V3, b: V3, floors: number, plain: typeof L.brickPlain, bays: typeof L.brickBay, cloth?: typeof L.awnTeal, out: V3 = [0, 0, 0]) => {
@@ -100,12 +101,7 @@ export async function farHouses(k: Tools, rest: () => Promise<void> | void): Pro
     if (cloth) awning([a[0], 11.6, a[2]], [b[0], 11.6, b[2]], out, 2.6, cloth);
     await rest();
   };
-  const tree = (x: number, z: number, s = 1) => {
-    tube(x, z, 0.3, 8 * s, 0.5 * s, 0.35 * s, col("#6b4a34"));
-    ball(x, 11.5 * s, z, 4.4 * s, col("#3f8a4a"), {}, 1);
-    ball(x + 2.4 * s, 14 * s, z + 1.2, 3.1 * s, col("#5aa650"), {}, 0);
-    ball(x - 2.2 * s, 13.2 * s, z - 1.6, 2.8 * s, col("#2f7450"), {}, 0);
-  };
+  const tree = (x: number, z: number, s = 1) => leafyTree(k, x, z, 9 * s, 5.6 * s);
   const tank = (x: number, y: number, z: number) => {
     for (const [dx, dz] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]] as const) tube(x + dx, z + dz, y, y + 7, 0.25, 0.25, col("#3a3f48"));
     tube(x, z, y + 7, y + 14, 4, 4, col("#8a5a44"));
