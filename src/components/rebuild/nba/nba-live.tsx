@@ -125,6 +125,16 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
     });
   }, [gid, live, sim, update]);
 
+  // Also as the app goes away, and at every late basket: closing on a game going wrong doesn't hand back the moves he didn't make.
+  const late = sim.per >= 3 ? sim.sides[0].score + sim.sides[1].score : 0;
+  useEffect(() => void (late && keep()), [late, keep]);
+  useEffect(() => {
+    const gone = () => document.visibilityState === "hidden" && keep();
+    document.addEventListener("visibilitychange", gone);
+    window.addEventListener("pagehide", keep);
+    return () => (document.removeEventListener("visibilitychange", gone), window.removeEventListener("pagehide", keep));
+  }, [keep]);
+
   const fives = useCallback(() => {
     const toks = (s: 0 | 1): Tok[] => sim.sides[s].on.map((i) => ({ id: sim.sides[s].inp.pl[i]!.id, j: sim.sides[s].inp.pl[i]!.j, n: lastOf(sim.sides[s].inp.pl[i]!.n) }));
     scene.current?.setFives(toks(0), toks(1));

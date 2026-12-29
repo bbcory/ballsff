@@ -204,6 +204,11 @@ export function JumpInGame({
   useEffect(() => (setDReady(false), setTray(null), setPicked(null)), [sim]);
   // A new down starts on the strip.
   useEffect(() => setSheet("strip"), [downKey, after === null]);
+  // The snap is written down as it happens: a down that is going badly can't be had again by closing the app.
+  useEffect(() => {
+    if ((phase === "live" || phase === "run") && !after && !done && w)
+      update((s) => void (s.call && s.call.snapped !== snapNo && (s.call.snapped = snapNo)));
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
   const checks = useMemo(() => (sit && sim && !sheet && w?.kind === "off" ? quickChecks(sit, sim.call.play, makeRng(mixSeed(save.seed, `${downKey}:checks`))) : []), [downKey, sheet, sim, lineN]); // eslint-disable-line react-hooks/exhaustive-deps
   const bump = () => setLineN((n) => n + 1);
   // Arcade: the result stays up for a beat, then the next call comes by itself. (A replay is watched to the end.)

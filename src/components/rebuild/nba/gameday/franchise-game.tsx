@@ -97,12 +97,12 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
       frame(dt) {
         if (stage !== "play" || isPaused()) return;
         if (sim.phase === "final") {
+          // Written down at the horn, before anything is shown: closing on a last miss doesn't give the game again.
+          if (!after) (game.settle(), update((s) => game.keep(s)));
           // Let the last play breathe before the card comes up.
           after += dt;
           if (after < 1.6 || ended) return;
           ended = true;
-          game.settle();
-          update((s) => game.keep(s));
           setStage(!game.over && game.carry() ? "ready" : "final");
           setN((v) => v + 1);
           return;

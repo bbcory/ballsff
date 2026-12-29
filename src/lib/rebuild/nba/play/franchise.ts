@@ -155,7 +155,7 @@ export class PlayedGame {
       ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}), ...(this.opts.guard ? { guard: true } : {}) } } : {}),
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
     });
-    this.mark9 = { key: keyOf(this.hoop), trips: this.hoop.trips, off: this.hoop.offTeam, score: [...score] };
+    this.mark9 = { key: `${keyOf(this.hoop)}:false`, trips: this.hoop.trips, off: this.hoop.offTeam, score: [...score] };
   }
 
   /** Put the stretch into the engine's box score. At the horn the engine moves to the next period. */
@@ -198,16 +198,21 @@ export class PlayedGame {
    */
   mark(): boolean {
     const h = this.hoop;
-    if (!h || h.phase === "final" || h.ft || h.gclock <= HZ / 2 || keyOf(h) === this.mark9.key) return false;
+    // (His own shot is written down as it leaves his hands, as a miss: closing on a miss doesn't give him the ball again. If it
+    // drops or he gets the board, the next mark says so.)
+    const up = !!h && h.ball.state === "shot" && h.offTeam === this.me;
+    if (!h || h.phase === "final" || h.ft || (!up && h.gclock <= HZ / 2)) return false;
+    const key = `${keyOf(h)}:${up}`;
+    if (key === this.mark9.key) return false;
     // (A basket that still has to be taken out: the ball is the other side's.)
     const scored = h.trips === this.mark9.trips && h.offTeam === this.mark9.off && h.score[h.offTeam] > this.mark9.score[h.offTeam];
     // (The engine's game with the stretch so far in it, and then as it was again: it is not settled yet.)
     const e = this.live.sim;
     const before = takeStand(e);
-    applyPlayed(e, this.read(h, (scored ? 1 - h.offTeam : h.offTeam) as 0 | 1));
+    applyPlayed(e, this.read(h, (scored || up ? 1 - h.offTeam : h.offTeam) as 0 | 1));
     this.stand = { game: takeStand(e), five: ([0, 1] as const).map((t) => h.ents.filter((x) => x.team === t).map((x) => this.map[t][x.ri]!)) as [number[], number[]] };
     putStand(e, before);
-    this.mark9 = { key: keyOf(h), trips: h.trips, off: h.offTeam, score: [h.score[0], h.score[1]] };
+    this.mark9 = { key, trips: h.trips, off: h.offTeam, score: [h.score[0], h.score[1]] };
     return true;
   }
 

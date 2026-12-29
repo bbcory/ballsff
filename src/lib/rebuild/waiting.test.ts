@@ -23,3 +23,13 @@ describe("a game left in the middle waits for him", () => {
     for (const p of ["src/components/rebuild/gameday.tsx", "src/components/rebuild/gameday/game.tsx"]) expect(read(p)).not.toMatch(/return \(\) => \{[\s\S]{0,200}finishCall/);
   });
 });
+
+describe("closing is not a way to play it again", () => {
+  it("writes down a football snap, a basketball shot and the horn", () => {
+    expect(read("src/lib/rebuild/live.ts")).toMatch(/save\.call\.snapped === answers\.length/);
+    expect(read("src/components/rebuild/gameday/game.tsx")).toMatch(/s\.call\.snapped = snapNo/);
+    expect(read("src/lib/rebuild/nba/play/franchise.ts")).toMatch(/scored \|\| up \? 1 - h\.offTeam/);
+    const horn = read("src/components/rebuild/nba/gameday/franchise-game.tsx");
+    expect(horn.indexOf("game.settle();")).toBeLessThan(horn.indexOf("after < 1.6"));
+  });
+});
