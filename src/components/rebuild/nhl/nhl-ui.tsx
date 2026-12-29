@@ -13,6 +13,7 @@ import type { HSave } from "@/lib/rebuild/nhl/season";
 import { POS_SHORT, type HPlayer, type HTeam } from "@/lib/rebuild/nhl/types";
 import { otText } from "@/lib/rebuild/nhl/view";
 import "./poster-nhl.css";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 
 export function Section({ title, action, children, className = "" }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -190,7 +191,7 @@ export function RatingBar({ label, v }: { label: string; v: number }) {
     <div className="grid grid-cols-[7.2rem_minmax(0,1fr)_auto] items-center gap-2.5 py-1">
       <span className="text-xs leading-tight text-muted-foreground">{label}</span>
       <span className="relative h-2 bg-surface-2">
-        <i className="absolute inset-y-0 left-0" style={{ width: at(v), background: v >= 88 ? "var(--primary)" : "var(--tm-ink)" }} />
+        <i className="absolute inset-y-0 left-0" style={{ width: at(v), background: v >= 88 ? (arcadeOn() ? "var(--honor-gold)" : "var(--primary)") : "var(--tm-ink)" }} />
         <i className="absolute -inset-y-0.5 w-px bg-foreground/60" style={{ left: at(74) }} />
       </span>
       <span className="nh-num min-w-7 text-right text-base">{v}</span>
