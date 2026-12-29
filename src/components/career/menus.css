@@ -106,6 +106,8 @@ body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill])) > .rx-dock { backgr
 .ar-stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .3rem; padding: .5rem .4rem; text-align: center; }
 .ar-stats dd { font-size: 1.0625rem; font-weight: 700; }
 .ar-stats dt { font-size: .75rem; font-weight: 600; color: var(--muted-foreground); }
+/* No bar with edges under the gold button. */
+body:has(.cr[data-arcade]) > .rx-page:has(.ar-top) > .rx-dock { border: 0; background: none; box-shadow: none; backdrop-filter: none; }
 /* The rays stand where he stands, nowhere else. */
 body:has(.cr[data-arcade]) > .rx-page:has(.ar-top) { background: radial-gradient(130% 22rem at 50% 0, transparent 20%, #0b1020), repeating-conic-gradient(at 50% 11rem, color-mix(in oklab, var(--hm-room) 93%, white) 0 7deg, color-mix(in oklab, var(--hm-room) 76%, black) 7deg 14deg) top / 100% 30rem no-repeat, #0b1020; }
 /* A loss: no rays, no colour to speak of. */
@@ -119,7 +121,8 @@ body:has(.cr[data-arcade]) > .rx-page:has(.ar-top[data-loss]) { background: line
   .ar-score { position: static; justify-content: center; gap: 1rem; }
   .rx-page .ar-line { margin-top: 0; }
   body:has(.cr[data-arcade]) > .rx-page:has(.ar-top) > .rx-dock { padding-block: .4rem; }
-  body:has(.cr[data-arcade]) > .rx-page:has(.ar-top) > .rx-dock > div { grid-template-columns: minmax(0, 1fr) 5rem; }
+  body:has(.cr[data-arcade]) > .rx-page:has(.ar-top) .ar-foot { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  body:has(.cr[data-arcade]) > .rx-page:has(.ar-top) .ar-small > button { min-width: 4.5rem; flex: none; }
 }
 
 /* Season and player tabs: the thing that is next weighs the most. */

@@ -15,7 +15,7 @@ import { HisFigure } from "./his-figure";
 import { BoxPage } from "./box-score";
 import { Page } from "@/components/rebuild/app/frame";
 
-export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, colors, onDone, onCity, onNextGame }: { kit: Kit; sport: CareerSport; ask: GameAsk; result: GameResult; out: Out; /** His followers before the game. */ fansWas?: number | undefined; attrName: Record<string, string>; colors: { c: string; c2: string; word: string }; onDone: () => void; /** He came from the City: the way back there, beside Done. */ onCity?: () => void; /** A game is already waiting (arcade): straight to it. */ onNextGame?: () => void }) {
+export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, colors, onDone, onCity, fromCity, onNextGame }: { kit: Kit; sport: CareerSport; ask: GameAsk; result: GameResult; out: Out; /** His followers before the game. */ fansWas?: number | undefined; attrName: Record<string, string>; colors: { c: string; c2: string; word: string }; onDone: () => void; /** There is a City (arcade): the way there, small beside Done. */ onCity?: () => void; /** He came from it, so it is the way back. */ fromCity?: boolean; /** A game is already waiting (arcade): straight to it. */ onNextGame?: () => void }) {
   const line = gameLine(sport, ask.player.pos, result.stats);
   const fired = Object.entries(result.fired).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
   // What moved the furthest toward its next point tonight.
@@ -48,17 +48,25 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, col
       </span>
     </div>
   );
+  // The gold button is the next step: the game that waits, else back where he came from. The other ways out sit small under it.
+  const out_ = [
+    onCity && { label: fromCity ? "Back to the City" : "City", go: onCity, main: !!fromCity && !onNextGame },
+    { label: "Done", go: onDone, main: !onNextGame && !(onCity && fromCity) },
+  ].filter((x): x is { label: string; go: () => void; main: boolean } => !!x);
+  const main = onNextGame ? { label: "Next game", go: onNextGame } : out_.find((x) => x.main)!;
+  const small = out_.filter((x) => onNextGame || !x.main);
   return (
-    <Page title={result.won ? "Win" : "Loss"} onBack={onDone} style={arcade ? ({ "--hm-room": headerRoom(ask.us.c, ask.us.c2 ?? "").room } as React.CSSProperties) : undefined} foot={onCity || onNextGame ? (
-      <div className="grid w-full gap-1">
-        <div className={onCity && onNextGame ? "grid grid-cols-2 gap-2" : "grid"}>
-          {onCity && <button type="button" onClick={onCity} className={onNextGame ? "rx-alt" : "rx-cta"}>Back to the City</button>}
-          {onNextGame && <button type="button" onClick={onNextGame} className="rx-cta">Next game</button>}
+    <Page title={result.won ? "Win" : "Loss"} onBack={onDone} style={arcade ? ({ "--hm-room": headerRoom(ask.us.c, ask.us.c2 ?? "").room } as React.CSSProperties) : undefined} foot={small.length ? (
+      <div className="ar-foot grid w-full gap-1">
+        <button type="button" onClick={main.go} className="rx-cta">{main.label}</button>
+        <div className="ar-small flex justify-center gap-2">
+          {small.map((x) => (
+            <button key={x.label} type="button" onClick={x.go} className="h-11 flex-1 text-[15px] font-semibold text-muted-foreground">{x.label}</button>
+          ))}
         </div>
-        <button type="button" onClick={onDone} className="h-11 w-full text-[15px] font-semibold text-muted-foreground">Done</button>
       </div>
     ) : (
-      <button type="button" onClick={onDone} className="rx-cta">Done</button>
+      <button type="button" onClick={main.go} className="rx-cta">{main.label}</button>
     )}>
       {arcade ? (
         <div className="ar-top" data-loss={result.won ? undefined : "1"}>
