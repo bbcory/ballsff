@@ -12,6 +12,8 @@ import { APP_NAME } from "@/lib/app-config";
 import { setIntro, skipHello, type Intro } from "@/lib/app-intro";
 import { useAuth } from "@/lib/auth";
 import { useCareerAccess } from "@/lib/career/access";
+import { listCareers } from "@/lib/career/store";
+import { listEverySave } from "@/lib/rebuild/app";
 import { useRebuildAccess } from "@/lib/rebuild-flag";
 
 type Pick = "franchise" | "career" | "game" | "live" | "fantasy" | "cards";
@@ -25,7 +27,19 @@ function Ask() {
   const gameday = useRebuildAccess();
   const career = useCareerAccess();
   const navigate = useNavigate();
-  if (!ready || gameday.loading || career.loading) return null;
+  // Never for somebody who has been here: an account older than today, or a game saved on this phone.
+  const known = !!user && !(Date.now() - Date.parse(user.created_at) < 86_400_000);
+  const [saved, setSaved] = useState<boolean | null>(null);
+  useEffect(() => {
+    void Promise.all([listEverySave(), listCareers("nfl"), listCareers("nba")])
+      .then(([a, b, c]) => a.length > 0 || [...b, ...c].some(Boolean), () => false)
+      .then(setSaved);
+  }, []);
+  const been = ready && (known || saved === true);
+  useEffect(() => {
+    if (been) setIntro("done");
+  }, [been]);
+  if (!ready || been || saved === null || gameday.loading || career.loading) return null;
 
   const rows: { k: Pick; t: string; x: string; icon: typeof Trophy; show: boolean; account?: boolean }[] = [
     { k: "franchise", t: "Run a franchise", x: "Take over a real team.", icon: Trophy, show: gameday.allowed },
@@ -108,7 +122,8 @@ function clearOne(): Element | null {
     }) ?? null
   );
 }
-const TIP = [{ say: "Everything else is up here. Come back any time.", at: clearOne }];
+const TIP = [{ say: "Tap here for the rest of the app.", at: clearOne }];
+const TIP_SCORES = [{ say: "The menu is up here.", at: clearOne }];
 
 function Tip() {
   const [on, setOn] = useState(false);
@@ -116,5 +131,5 @@ function Tip() {
     const t = setInterval(() => setOn(!!clearOne()), 700);
     return () => clearInterval(t);
   }, []);
-  return on ? <Guide tip steps={TIP} end="Got it" onDone={() => setIntro("done")} /> : null;
+  return on ? <Guide tip steps={window.location.pathname.startsWith("/live") ? TIP_SCORES : TIP} end="Got it" onDone={() => setIntro("done")} /> : null;
 }
