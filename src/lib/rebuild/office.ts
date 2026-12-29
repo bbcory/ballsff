@@ -21,6 +21,8 @@ export const OFFSEASON_MAX = 90;
 export const rosterMax = (save: RebuildSave) => (save.week <= 0 ? OFFSEASON_MAX : ACTIVE_MAX);
 /** 16 plus the international-pathway spot most teams use. */
 export const PS_MAX = 17;
+/** Nobody better than this signs for a practice squad: the middle of a 53 is about 74, and the best on the squads of a fresh league have 75. */
+export const PS_TOP = 75;
 /** Practice squad spots open to players with any experience. */
 export const PS_VETS = 6;
 export const IR_MIN_GAMES = 4;
@@ -170,6 +172,7 @@ function psVets(save: RebuildSave, t: number) {
 export function canAddToPs(save: RebuildSave, t: number, p: Player): Result {
   const sheet = capSheet(save, t);
   if (sheet.ps >= PS_MAX) return no(`The practice squad is full (${PS_MAX}).`);
+  if (p.ovr > PS_TOP) return no("He's too good for a practice squad. He only signs for a place on the 53.");
   if (p.exp > 9) return no("Players with 10+ seasons can't go on the practice squad.");
   if (p.exp > 2 && psVets(save, t) >= PS_VETS) return no(`Only ${PS_VETS} practice squad spots can go to players with 3+ seasons, and they're taken.`);
   return { ok: true };
