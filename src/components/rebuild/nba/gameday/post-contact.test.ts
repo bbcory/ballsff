@@ -37,6 +37,7 @@ describe("on the post poses", () => {
     const men = [new Athlete(H, undefined, "arcade", true), new Athlete(H, undefined, "arcade", true)] as const;
     const posed = men.map((m) => ({ bones: m.bones, H })) as [Posed, Posed];
     const pose = (m: 0 | 1, id: string, u: number) => {
+      men[m].root.position.set(0, 0, 0);
       const a = men[m];
       a.play(id as never, 1, { hold: true, in: 0.001 });
       a.seek(u);
@@ -60,6 +61,23 @@ describe("on the post poses", () => {
         after = Math.max(after, worst());
         kept().forEach((v, i) => expect(v.distanceTo(was[i]!)).toBeLessThan(1e-6));
       }
+    // Box out: each of the game's box-out stances with a man on his back going up for it.
+    let boxed = 0;
+    for (const x of ["h_box", "h_wedge", "h_seat", "h_wide", "h_hip"])
+      for (const y of ["h_up", "h_tall", "ps_lean"]) {
+        pose(0, x, 0.3);
+        pose(1, y, 0.3);
+        men[1].root.position.set(0, 0, -POST_GAP);
+        men[1].root.updateMatrixWorld(true);
+        lean(posed[0], posed[1], null);
+        for (const [a, s] of [[0, 0], [0, 1], [1, 0], [1, 1]] as const) {
+          const d = armIn(posed[a], s, posed[1 - a]!);
+          if (d > 0.13) console.log("LEFT", x, y, a, s, d.toFixed(2));
+          boxed = Math.max(boxed, d);
+        }
+      }
+    console.log("box out, arm in the other man after", boxed.toFixed(2));
+    expect(boxed).toBeLessThan(TOUCH + 0.05);
     console.log("arm in the other man, feet: before", before.toFixed(2), "after", after.toFixed(2));
     expect(before).toBeGreaterThan(0.3);
     expect(after).toBeLessThan(TOUCH + 0.05);
