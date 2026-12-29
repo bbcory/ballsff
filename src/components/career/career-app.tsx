@@ -4,7 +4,7 @@ import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { ArrowUp, CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
+import { CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
 import type { CareerSport, Fact, GameAsk, GameResult, Stage, Todo } from "@/lib/career/contract";
 import { act, askFor, badgeBudget, beforeGame, badgesFree, finishGame, opensAtOnce, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
 import { loadCost } from "@/lib/career/math";
@@ -13,6 +13,7 @@ import { towardLine, type Practice } from "@/lib/career/practice";
 import { worthAsking } from "@/lib/career/week";
 import { castOf } from "@/lib/career/story/engine";
 import type { Played } from "@/lib/career/story/types";
+import { answered, offered } from "@/lib/career/tale/waiting";
 import { isTale, readsOn } from "@/lib/career/tale/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
@@ -31,7 +32,11 @@ import { DraftNight } from "./draft-night";
 import { Farewell } from "./farewell";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure, FiguresOff } from "./figure";
+import { HisFigure } from "./his-figure";
 import { GameShell } from "./game-shell";
+import { ArcadeHome } from "./home";
+import { headerRoom } from "./home-colors";
+import "./menus.css";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
 import { keepSeen, rideNow, rideSeen } from "@/lib/career/tale/ride-now";
@@ -92,6 +97,14 @@ const cityNext = (t: Todo | undefined, sport: CareerSport): CityAsk["next"] => {
   if (t.kind === "drill" || t.kind === "combine") return { at: floor, title: t.title, go: "Start practice" };
   if (t.kind === "choice" || t.kind === "decision") return { at: "home", title: t.title, go: "Decide" };
   return null;
+};
+
+/** A word for who is waiting, short enough for a small button. */
+const waitingFrom = (q: Played) => {
+  if (q.kind === "feed" || q.kind === "headline") return "News";
+  if (q.kind === "group") return "Team";
+  if (q.from === "hsCoach" || q.from === "coach") return "Coach";
+  return (q.name || "Message").split(" ")[0]!;
 };
 
 export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSport; slot: number; view: CareerView; go: (v: CareerView) => void; onExit: () => void }) {
@@ -210,7 +223,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   /** Shown before and put off: it waits behind everything new. */
   const putOff = (q: Played, s = save) => isTale(q) && !!q.tale.brief && !!s.tale?.open.includes(q.id) && (q.at < s.story.step || later.includes(q.id));
   const over = !!arcade && now.stage === "retired";
-  const inTurn = [...known.filter((q) => !putOff(q)), ...known.filter((q) => putOff(q))];
+  // (One a day: after he reads one, the others that waited stay back until the career moves on. Not once he has retired.)
+  const today = over ? known : known.filter((q) => offered(save, q));
+  const inTurn = [...today.filter((q) => !putOff(q)), ...today.filter((q) => putOff(q))];
   const waiting = over ? [...inTurn.filter((q) => !WALL.test(q.id)), ...inTurn.filter((q) => WALL.test(q.id))] : inTurn;
   const front = waiting[0] && readsOn(waiting[0], save);
   const led = !!front && lead?.id === `${front.id}${front.at}`;
@@ -218,6 +233,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it.
   unread.current = waiting.some((q) => !putOff(q));
   const next = now.todos[0];
+  const nextGame = now.todos.find((t) => t.kind === "game");
+  /** The City, from any button or result of his career. */
+  const openCity = () => (haptic("light"), setCity(true));
   /** What he answered out in the City comes home with him. */
   const heard = () => {
     const got = fromTown(kit, save);
@@ -356,18 +374,20 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   };
   const readOne = (pick?: string) => {
     if (!scene) return;
-    const s = reply(kit, save, scene.id, pick);
+    const r = reply(kit, save, scene.id, pick), s = isTale(scene) ? answered(r) : r;
     set(s);
     // Goes on to whoever is next, but never back to somebody he just put off.
     const waits = isTale(scene) && !!s.tale?.open.includes(scene.id);
     if (waits) setLater((was) => [...was, scene.id]);
-    if (!waiting.some((q) => (q.id !== scene.id || q.at !== scene.at) && !putOff(q))) setReading(false);
+    if (!waiting.some((q) => (q.id !== scene.id || q.at !== scene.at) && !putOff(q) && (over || offered(s, q)))) setReading(false);
     else if (over && ++run.current >= 3) (setReading(false), go("home"));
   };
   const night = draft ? kit.world.draftNight(save.world) : null;
 
   return (
-    <div className="rebuild gmd rx-hub cr" data-view={view} style={teamVars(team)}>
+    <div className="rebuild gmd rx-hub cr" data-arcade={arcade} data-long={arcade && p.first.length + p.last.length > 16 ? "1" : undefined} data-view={view} style={teamVars(team)}>
+      {/* (Pages open on the body, so the team colour has to be there for them.) */}
+      {arcade && <style>{`body { --hm-room: ${headerRoom(colors.c, colors.c2).room}; }`}</style>}
       <header className="rx-head" data-down={view === "home" ? undefined : "1"}>
         <div>
           <Link to="/rebuild" search={{ at: "career" }} aria-label="All careers" className="rx-round">
@@ -390,15 +410,42 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
 
       <FiguresOff.Provider value={!!game || !!drill || todo?.kind === "drill" || todo?.kind === "combine"}>
       <main key={view} className="rx-main">
-        {view === "home" && (
+        {view === "home" && arcade && (
+          <ArcadeHome
+            away={!!after}
+            kit={kit}
+            save={save}
+            colors={colors}
+            todos={now.todos}
+            scene={scene ? { who: waitingFrom(scene), face: scene.kind === "feed" ? "?" : scene.name || "?", n: waiting.length } : null}
+            goOn={over && !!scene && !reading}
+            badges={freeBadges}
+            points={p.points}
+            did={did && <Practised did={did} />}
+            more={
+              <>
+                {(save.world as { short?: true }).short && <Story at={mainStory(save, kit.world.history(save.world), now.stage)} of={`bb-main-story:${save.sport}:${save.slot}:${save.seed}`} />}
+                <LegacyCard kit={kit} save={save} onOpen={() => go("legacy")} />
+              </>
+            }
+            city={townOn(true) ? { back: fromCity, open: openCity } : null}
+            onNext={(t) => (setFromCity(false), drills(t) ? void practise(t) : start(t))}
+            onAlso={start}
+            onSkip={next && drills(next) ? (t) => practised(t, 60, true) : null}
+            onRead={() => (haptic("light"), setReading(true))}
+            onBadges={() => (setFirst("badges"), go("player"))}
+            onSkills={() => (setFirst("skills"), go("player"))}
+            onLegacy={() => go("legacy")}
+          />
+        )}
+        {view === "home" && !arcade && (
           <>
             <h1 className="sr-only">Home</h1>
-            <div className="cr-stall" data-arcade={arcade}>
-              {arcade && <ArcadePlace place="stall" c={colors.c} c2={colors.c2} />}
+            <div className="cr-stall">
               <span className="cr-stall-num" aria-hidden>
                 {p.num}
               </span>
-              <Figure player={p} colors={colors} className="cr-stall-fig" />
+              <HisFigure kit={kit} save={save} colors={colors} className="cr-stall-fig" />
               <span className="cr-stall-ovr">
                 <b>{ovrOf(kit, p)}</b>
                 overall
@@ -415,46 +462,25 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                   <b>{scene.kind === "feed" ? "People are talking about you" : scene.kind === "headline" ? scene.title : scene.kind === "group" ? (scene.title ?? "Team chat") : (scene.from === "hsCoach" || scene.from === "coach") && !scene.name.startsWith("Coach ") ? `Coach ${scene.name}` : scene.name}</b>
                   <span>{isTale(scene) && scene.tale.brief && scene.choices ? "Still waiting for your answer" : scene.kind === "scene" ? "Wants to see you" : scene.kind === "press" || scene.kind === "interview" ? "Has a question" : scene.kind === "call" ? "Calling" : scene.kind === "show" ? "Is talking about you" : scene.beats[0]?.t}</span>
                 </span>
-                {waiting.length > 1 && <i>{waiting.length}</i>}
-              </button>
-            )}
-            {over && scene && !reading && (
-              <button type="button" onClick={() => (haptic("light"), setReading(true))} className="rx-cta mt-2">
-                Go on
               </button>
             )}
             {freeBadges > 0 && (
-              <button type="button" onClick={() => (arcade && setFirst("badges"), go("player"))} className={arcade ? "cr-ping mt-1.5" : "cr-ping"}>
+              <button type="button" onClick={() => go("player")} className="cr-ping">
                 <i className="cr-gem" data-tier={3} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <b>{freeBadges === 1 ? "1 badge point to use" : `${freeBadges} badge points to use`}</b>
-                  <span>{arcade ? "Pick your badges" : "Pick badges under Player"}</span>
+                  <span>Pick badges under Player</span>
                 </span>
               </button>
             )}
-            {arcade && p.points > 0 && (
-              <button type="button" onClick={() => (setFirst("skills"), go("player"))} className="cr-ping mt-1.5">
-                <ArrowUp className="h-6 w-6 shrink-0 text-success" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <b>{p.points === 1 ? "1 training point to use" : `${p.points} training points to use`}</b>
-                  <span>Make one of your ratings better</span>
-                </span>
-              </button>
-            )}
-            {arcade && (save.world as { short?: true }).short && <Story at={mainStory(save, kit.world.history(save.world), now.stage)} of={`bb-main-story:${save.sport}:${save.slot}:${save.seed}`} />}
             {did && <Practised did={did} />}
             {next ? (
               <section className="cr-next">
                 <h2>{next.title}</h2>
                 {next.note && <p>{next.note}</p>}
-                <button type="button" onClick={() => (setFromCity(false), drills(next) ? void practise(next) : start(next))} className="rx-cta">
+                <button type="button" onClick={() => (drills(next) ? void practise(next) : start(next))} className="rx-cta">
                   {next.kind === "game" ? "Get ready" : next.kind === "drill" || next.kind === "combine" ? "Start" : next.kind === "advance" ? "Go on" : next.kind === "draft" ? "Watch it" : "Decide"}
                 </button>
-                {townOn(!!arcade) && (
-                  <button type="button" onClick={() => (haptic("light"), setCity(true))} className="mt-2 h-12 w-full rounded-xl border border-border text-[16px] font-bold">
-                    {fromCity ? "Back to the City" : "Go to the City"}
-                  </button>
-                )}
                 {drills(next) && (
                   <button type="button" onClick={() => practised(next, 60, true)} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
                     Skip practice. It counts as an ordinary day.
@@ -479,7 +505,6 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 </button>
               </section>
             )}
-            {arcade && <LegacyCard kit={kit} save={save} onOpen={() => go("legacy")} />}
           </>
         )}
         {view === "player" && <PlayerTab kit={kit} save={save} set={set} colors={colors} first={first} />}
@@ -494,19 +519,20 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         <Suspense fallback={null}>
           <TownScreen
             back="Back to your career"
-            ask={{ sport, slot, next: cityNext(next, sport) }}
+            ask={{ sport, slot, next: cityNext(next, sport), game: next?.kind === "game" ? null : (now.todos.find((t) => t.kind === "game") ?? null) }}
             onBack={() => {
               setCity(false);
               setFromCity(false);
               heard();
             }}
-            onGo={() => {
+            onGo={(game) => {
               setCity(false);
               heard();
-              if (!next) return;
+              const t = game ? now.todos.find((x) => x.kind === "game") : next;
+              if (!t) return;
               setFromCity(true);
-              if (drills(next)) void practise(next);
-              else start(next);
+              if (drills(t)) void practise(t);
+              else start(t);
             }}
           />
         </Suspense>
@@ -608,7 +634,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </GameShell>
       )}
       {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
-      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity ? { onCity: () => (setAfter(null), setCity(true)) } : {})} />}
+      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} colors={colors} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity ? { onCity: () => (setAfter(null), setReading(false), openCity()) } : {})} {...(arcade && nextGame ? { onNextGame: () => (setAfter(null), start(nextGame)) } : {})} />}
       {cut && !game && (
         <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
           <div className="rx-sheet">
@@ -654,7 +680,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           scene={scene}
           save={save}
           colors={colors}
-          more={waiting.length - 1}
+          more={waiting.filter((q) => q !== front && (over || !isTale(q) || q.at >= save.story.step)).length}
           onDone={(pick) => readOne(pick)}
           onLater={() => readOne()}
         />
@@ -666,7 +692,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           save={save}
           me={p}
           colors={colors}
-          more={waiting.length - 1}
+          more={waiting.filter((q) => q !== front && (over || !isTale(q) || q.at >= save.story.step)).length}
           onSkipAll={readAll}
           onDone={readOne}
         />

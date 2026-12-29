@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { arcadeFor, arcadeOn, isTestHost, setArcade } from "./arcade";
+import { arcadeFor, arcadeGate, arcadeOn, isTestHost, setArcade } from "./arcade";
 
 function at(hostname: string, search = "", kept: Record<string, string> = {}) {
   const m = new Map(Object.entries(kept));
@@ -56,5 +56,34 @@ describe("who can have the arcade look", () => {
       expect(m.get("bb-arcade")).toBe("1");
     }
     for (const h of APPS) expect(isTestHost(h), h).toBe(false);
+  });
+});
+
+describe("a tester (the same rule as the admin: `isBeta`)", () => {
+  it("off until turned on; then on; taken off the list it goes, is forgotten and the page loads again, once", () => {
+    const m = at(APPS[0]!);
+    expect(arcadeGate(true, true)).toBe(false);
+    expect(arcadeOn()).toBe(false);
+    setArcade(true);
+    expect(arcadeGate(true, true)).toBe(false);
+    expect(arcadeOn()).toBe(true);
+    expect(arcadeGate(false, true)).toBe(true);
+    expect(arcadeOn()).toBe(false);
+    expect(m.size).toBe(0);
+    expect(arcadeGate(false, true)).toBe(false);
+    arcadeGate(true, true);
+    expect(arcadeOn()).toBe(false);
+  });
+  it("no connection: locked, never forgotten, no reload", () => {
+    at(APPS[0]!, "", { "bb-arcade": "1", "bb-arcade-admin": "1" });
+    expect(arcadeGate(false, false)).toBe(false);
+    expect(arcadeOn()).toBe(false);
+    arcadeGate(true, true);
+    expect(arcadeOn()).toBe(true);
+  });
+  it("a visitor or an ordinary account gets nothing, and nothing is loaded again", () => {
+    at(APPS[0]!, "?arcade=1", { "bb-arcade": "1" });
+    expect(arcadeGate(false, true)).toBe(false);
+    expect(arcadeOn()).toBe(false);
   });
 });

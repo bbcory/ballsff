@@ -6,7 +6,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 /**
  * Rebuild beta testers. The site admin lets people in one at a time; a tester
  * gets the `beta` role (user_roles, migration 0284), which opens Rebuild and
- * Jump In online to them and nothing else. Only the site admin can grant or
+ * Jump In online to them, and the "Try the new version" switch, and nothing else. Only the site admin can grant or
  * remove it. It is not an admin role.
  */
 
@@ -79,7 +79,7 @@ export const setRebuildTester = createServerFn({ method: "POST" })
       if (error) throw new Error(`Couldn't give access: ${String(error.message).slice(0, 140)}`);
       const names = await gs.namesFor(db, [context.userId]);
       const { notify } = await import("./notify.server");
-      await notify([data.user], "games", { title: "You're in the Gameday beta", body: `${names.get(context.userId)?.name ?? "The admin"} gave you early access: run a franchise, play the games yourself, and go head to head online. Tap to open it.`, path: "/rebuild" }).catch(() => undefined);
+      await notify([data.user], "games", { title: "You're in the Gameday beta", body: `${names.get(context.userId)?.name ?? "The admin"} gave you early access: run a franchise, play the games yourself, and go head to head online. To try the new version too: Gameday, You, Try the new version. Tap to open it.`, path: "/rebuild" }).catch(() => undefined);
     }
     return { ok: true };
   });

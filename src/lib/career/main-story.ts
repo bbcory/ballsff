@@ -20,14 +20,17 @@ export function mainStory(save: CareerSave, history: SeasonLine[], stage: string
   const fact = (k: string) => save.facts.some((f) => f.k === k);
   if (fact("hof")) return { pct: 100, chapter: "The whole story" };
   const league = barOf(save, stage === "retired");
-  if (stage === "retired") return { pct: league ? league.pct : 90, chapter: "The goodbye" };
+  if (stage === "retired") return { pct: league ? league.pct : 90, chapter: "The Last One" };
   // (In the league before its first season has been opened: the rookie's chapter, at its start.)
   if (stage === "pro") return league ? { pct: league.pct, chapter: league.name } : { pct: barAt("chair", 0).pct, chapter: barAt("chair", 0).name };
   // (No further than the season left it: a basketball player can still pull out and go back.)
   if (stage === "predraft") return { pct: BEFORE.share, chapter: CALL.name };
   if (stage === "college") {
     const done = history.some((h) => h.stage === "college" && h.gp > 0);
-    return done ? { pct: BEFORE.share, chapter: BEFORE.name, waits: "The story goes on at the draft." } : { pct: BEFORE.share / 2, chapter: BEFORE.name };
+    return done
+      ? { pct: BEFORE.share, chapter: "College", waits: "The story goes on at the draft." }
+      : { pct: BEFORE.share / 2, chapter: "College", waits: "Your first college season moves it." };
   }
-  return { pct: fact("commit") ? 4 : 0, chapter: BEFORE.name };
+  // (School's part is called by where he is. The bar never moves by games, so while it stands it says what it waits for.)
+  return fact("commit") ? { pct: 4, chapter: "High school" } : { pct: 0, chapter: "High school", waits: "It moves when you sign with a college." };
 }

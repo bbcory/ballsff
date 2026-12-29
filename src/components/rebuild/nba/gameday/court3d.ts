@@ -9,6 +9,7 @@
  * post-processing (unless the New picture is picked: picture.ts), textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
+import { SceneFaces, type SceneLooks } from "./scene-faces";
 import { courtRenderer, keepCourtSurface } from "./court-surface";
 import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
@@ -49,6 +50,7 @@ import { parkCourt } from "@/lib/park/court";
 import { RUN } from "@/lib/park/game/rules";
 import { STUNT } from "@/lib/rebuild/nba/play/stunts";
 import type { TallCamera } from "./arcade-camera";
+import { six } from "./arcade-six";
 import { flowing } from "@/lib/rebuild/nba/play/flow";
 import type { HoopShot, ShowCam } from "./pregame/basketball-show";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -627,6 +629,8 @@ export class Court3D {
   private arc: ArcadeSet | null = null;
   /** Its camera on a picture taller than it is wide (arcade-camera.ts). The game screen itself is always drawn wide. */
   private tall: TallCamera | null = null;
+  /** The arena's look of Round 6 (arcade-six.ts). Never on a Park court: those have their own floor. */
+  private readonly six = six() && !parkCourt();
   private flames: Flames | null = null;
   private trail: THREE.Mesh[] = [];
   /** The last shot anybody let go of was a three (the park counts it as fewer points). */
@@ -1348,7 +1352,7 @@ export class Court3D {
     r.setClearColor(0x000000);
     r.clear();
     // (Only the foot of each man is wanted in the wood: athlete/edge.ts.)
-    EDGE.uFade.value = this.arc ? 0.38 : 0;
+    EDGE.uFade.value = this.arc ? (this.six ? 0.95 : 0.38) : 0;
     r.render(this.scene, c);
     EDGE.uFade.value = 0;
     r.setRenderTarget(null);
@@ -2652,12 +2656,13 @@ export class Court3D {
 
   /** The scene before a game (pregame/basketball-show.ts): what its camera and lights want for this picture, or null. */
   private staged: ShowCam | null = null;
+  private readonly faces = new SceneFaces();
   /** Whether this phone draws the arcade building well enough for one. */
   get canStage() {
     return !!this.arc && !!this.arena && this.quality <= 1;
   }
   /** One picture of it, drawn with the scene's own stand-in for the game. */
-  before(shot: HoopShot, kits: [CourtKit, CourtKit], dt: number, cam: ShowCam, cut: boolean) {
+  before(shot: HoopShot & { faces?: () => SceneLooks }, kits: [CourtKit, CourtKit], dt: number, cam: ShowCam, cut: boolean) {
     const view = shot.view;
     this.staged = cam;
     if (cut) {
@@ -2670,12 +2675,16 @@ export class Court3D {
     }
     this.frame(view, kits, dt, -1);
     this.staged = null;
+    const looks = shot.faces?.();
+    if (looks) this.faces.apply(looks, this.rigs, cam.ball ? this.shown : null, dt, cut);
+    else if (cut) this.faces.clear();
   }
   cue(id: string, move: string, o: { flip: boolean; top: boolean; in: number; from?: number }) {
     if (has(move, "nba")) this.rigs[Number(id)]?.scene(move as Move, o);
   }
   /** It is over, seen or skipped: the game opens as it would have without it. */
   sceneOver() {
+    this.faces.clear();
     for (const r of this.rigs) r.cut();
     this.snap = true;
     this.intro = -1;
@@ -3329,6 +3338,7 @@ export class Court3D {
     }
 
     if (!draw) return;
+    if (this.staged) this.faces.heads(this.cam.position);
     this.renderer.shadowMap.needsUpdate = true;
     this.mirror();
     if (this.picture) {

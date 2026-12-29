@@ -46,7 +46,7 @@ function make(kit: Kit): CareerSave {
   const t = kit.engine.tables[pos]!;
   const pie = t.pies.sets.skill[0] ? pieOf(t, t.pies.sets.skill[0], t.pies.sets.body.at(-1)!) : undefined;
   const build = settle(t, blankBuild(t, undefined, pie));
-  return newCareer(kit, sport, 0, { first: "Jay", last: "Rivers", num: "7", town: "Akron", origin: kit.world.origins[0]!.id, build, look: LOOK as never, gear: { home: DRESSED } }, 2026, 7, 1);
+  return newCareer(kit, sport, Number(q.get("seed") ?? 0), { first: q.get("first") ?? "Jay", last: q.get("last") ?? "Rivers", num: q.get("num") ?? "7", town: "Akron", origin: kit.world.origins[0]!.id, build, look: LOOK as never, gear: { home: DRESSED } }, 2026, 7, 1);
 }
 const say = (t: string, who = "coach") => ({ who, name: who === "narrator" ? "" : "Coach Hale", t });
 const scene = (place: string) => ({
@@ -68,7 +68,7 @@ function Screen({ kit, save }: { kit: Kit; save: CareerSave }): ReactNode {
     const todo = kit.world.now(save.world, me).todos.find((t) => t.kind === "game");
     return todo ? askFor(kit, save, todo.id, go === "game" ? "full" : "moments") : null;
   }, [kit, save, me]);
-  if (go === "home" || go === "player" || go === "season") return <CareerApp sport={sport} slot={0} view={go} go={nothing} onExit={nothing} />;
+  if (go === "home" || go === "player" || go === "phone" || go === "season" || go === "legacy") return <CareerApp sport={sport} slot={0} view={go} go={nothing} onExit={nothing} />;
   if (go === "front") return <div className="rebuild gmd rx-hub"><main className="rx-main"><CareerTab /></main></div>;
   if (go === "story") return <StoryView scene={scene(q.get("place") ?? "locker") as never} save={save} me={me} colors={colors} onDone={nothing} onSkipAll={nothing} more={1} />;
   if (go === "draft") {
@@ -99,9 +99,17 @@ const gameOf = () => loadGameScreen(sport);
 
 const kit = (await loadKit(sport))!;
 // (&old=file.json beside this page: a career saved by an older version, opened as it is.)
+// (&c=ffffff&c2=000000: his team in other colors. &day=game|choice|contract|draft|advance|none: that kind of day. &quiet=1: nobody waiting.)
+const now = kit.world.now.bind(kit.world);
+const paint = (v: string | null, was: string) => (v ? `#${v}` : was);
+kit.world.now = (w, p) => {
+  const n = now(w, p), day = q.get("day");
+  const todos = !day ? n.todos : day === "none" ? [] : day === "game" ? n.todos.filter((t) => t.kind === "game") : [{ id: "day", kind: day as never, title: { choice: "Who do you sit with?", contract: "Free agency", draft: "Draft night", advance: "Rest the ankle" }[day]!, note: "Out about two weeks. Everything waits for you." }, ...n.todos.filter((t) => t.kind === "game")];
+  return { ...n, todos, team: n.team && { ...n.team, c: paint(q.get("c"), n.team.c), c2: paint(q.get("c2"), n.team.c2) } };
+};
 const save = q.get("old") ? ((await (await fetch(q.get("old")!)).json()) as CareerSave) : make(kit);
 if (go === "front" && !q.get("cards")) await deleteCareer(sport, 0);
-else await writeCareer(save, cardOf(kit, save, 71));
+else await writeCareer(q.get("quiet") ? { ...save, story: { ...save.story, queue: [] } } : save, cardOf(kit, save, 71));
 const root = createRootRoute({ component: () => <Screen kit={kit} save={save} /> });
 const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
 createRoot(document.getElementById("root")!).render(

@@ -9,6 +9,7 @@ import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 import { glassOnly } from "../../glass";
 import { BOARD_X, BOARD_Z } from "./arcade-floor";
+import { six } from "./arcade-six";
 import { lightUp, RING, ROOM, type Room, type Style } from "./arcade-light";
 import {
   at,
@@ -98,6 +99,8 @@ interface Fan {
   size: number;
   /** Has the boards right in front of him: nothing in his hands. */
   front?: boolean;
+  /** Which block between two aisles he sits in. */
+  b?: number;
 }
 
 export interface ArcadeOpts {
@@ -149,6 +152,8 @@ export class ArcadeArena {
     loud: { value: 0 },
     /** Seconds since the home side's last big play (a dunk, a block, a basket on the buzzer): the rows rise for it. */
     surge: { value: 99 },
+    /** Round 6: behind which basket that was (0 or 1). */
+    slamEnd: { value: 0 },
     /** 1 while the visitors are on a run: everybody sits still. */
     still: { value: 0 },
     wave: { value: 9 },
@@ -160,6 +165,8 @@ export class ArcadeArena {
     hush: { value: 0 },
     dark: { value: 0 },
   };
+  /** Round 6 (arcade-six.ts). */
+  private readonly six = six();
   mood: Mood = { show: 0, late: false, hush: false, run: false };
   private hype = 0;
   private shoutT = 0;
@@ -815,6 +822,7 @@ export class ArcadeArena {
             k: b.k * (0.7 + rnd() * 0.6),
             up,
             size: 0.9 + rnd() * 0.22,
+            b: Math.floor(u * AISLES),
           });
         }
       }
@@ -844,7 +852,8 @@ export class ArcadeArena {
         [19, mixed(new THREE.Color("#ffffff"), o.away.main, 0.25)],
         [75, k.main],
       ] as const) {
-        // (The seat next to the table is left free on both: a career's own player sits there, bench-show.ts.)
+        // (The seat next to the table is left free on both: a career's own player sits there, bench-show.ts. And the one beside it, a
+        // great dark head right behind his, is there but of no size: everybody after him in the deal stays who he was.)
         for (let i = 0; i < 9; i++)
           if (i !== (z === 19 ? 8 : 0)) near.push({
             x: 32.3,
@@ -855,7 +864,7 @@ export class ArcadeArena {
             k: 0.7,
             up: 0,
             front: true,
-            size: 1.12,
+            size: i === (z === 19 ? 7 : 1) ? 0 : 1.12,
           });
         near.push({
           x: 31.2,
@@ -1144,16 +1153,22 @@ export class ArcadeArena {
   private crowdMat(flat: boolean) {
     return this.keep(
       new THREE.ShaderMaterial({
-        defines: flat ? { FLAT: "" } : {},
+        defines: { ...(flat ? { FLAT: "" } : {}), ...(this.six ? { SIX: "" } : {}) },
         uniforms: { ...this.u, ...this.o.room, foam: { value: this.k.glow }, words: { value: this.keep(signWords()) } },
         vertexShader: `
         uniform float t; uniform float loud; uniform float wave; uniform float lean; uniform float hush; uniform float surge; uniform float still; uniform vec3 foam;
         ${ROOM}
         attribute float aPart; attribute float aArm; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aShirt; attribute vec4 aMood;
         varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO; varying vec3 vSign; varying vec2 vShirt;
+#ifdef SIX
+        varying float vBeam; varying float vBlk; varying float vBench; uniform float slamEnd;
+#endif
         void main() {
           vec3 p = position; vec3 n = normal;
           vec3 seat = instanceMatrix[3].xyz;
+          // (On the bench, close to the camera beside real players, their heads are a player's size, not the crowd's.)
+          if (step(30.5, seat.x) * step(seat.y, 0.6) > 0.5 && position.y > 2.55 && abs(aArm) < 0.5 && aPart < 5.5 && (aPart > 0.5 || position.y > 2.8)) p = vec3(0.0, 2.7, 0.04) + (p - vec3(0.0, 2.7, 0.04)) * 0.72;
+          if (step(30.5, seat.x) * step(seat.y, 0.6) > 0.5 && aPart > 8.5) p = vec3(0.0, 2.7, 0.04) + (p - vec3(0.0, 2.7, 0.04)) * 0.72;
           float ph = aMood.y * 6.2832;
           // Loud, or the wave coming round: up they go.
           float turn = atan(seat.x, seat.z - 47.0);
@@ -1176,6 +1191,11 @@ export class ArcadeArena {
           stand *= 1.0 - still;
           beat *= 1.0 - still * 0.9;
           float up = clamp(max(jump, stand * 0.35), 0.0, 1.0);
+#ifdef SIX
+          // The benches (the lowest seats, right of the floor): forward on their elbows, and every so often some of them clap.
+          float bench = step(30.5, seat.x) * step(seat.y, 0.6);
+          up = max(up, bench * 0.42 * step(0.62, fract(t * 0.09 + fract(seat.z * 0.37))) * (0.7 + 0.3 * sin(t * 12.0 + ph)) * (1.0 - hush));
+#endif
           if (aPart > 5.5 && aPart < 6.5) {
             // Towels: only some have one, and it whips.
             float has = step(0.62, fract(aMood.y * 7.31));
@@ -1212,6 +1232,9 @@ export class ArcadeArena {
           float fwd = lean * (0.55 + 0.45 * aMood.x);
           p.z += max(p.y - 0.9, 0.0) * 0.34 * fwd;
           p.y += fwd * 0.45;
+#ifdef SIX
+          p.z += max(p.y - 0.9, 0.0) * 0.2 * bench * (1.0 - clamp(jump + stand, 0.0, 1.0));
+#endif
           // Swaying in their seats; bouncing when it is good.
           float sway = sin(t * 1.5 + ph) * 0.05 * (1.0 - hush * 0.7) + sin(t * 4.0 + aMood.w) * 0.09 * up;
           p.x += p.y * sway;
@@ -1243,12 +1266,29 @@ export class ArcadeArena {
           // From the third row up they sit further back in the dark, so the play and the faces near it stand out.
           vC *= mix(1.0, 0.62, smoothstep(4.2, 5.2, seat.y));
           vC *= 1.0 + 0.8 * lit * (1.0 - still);
+#ifdef SIX
+          // Round 6: the house in blocks, one lighter, the next darker; faces and hands by the floor in its light.
+          // (Stage lights on every second block, from aisle to aisle; the ones between wait in the dark. The first rows and the bench have the floor's light.)
+          float first = 1.0 - smoothstep(0.5, 4.5, vO);
+          vBench = bench;
+          vBlk = max(mod(aMood.w + step(12.0, seat.y), 2.0) * (1.0 - 0.35 * step(12.0, seat.y)), first * 0.85);
+          vC *= mix(0.45, 1.0, max(vBlk, bench));
+          // A dunk, a win: two beams run round the stands in the home color.
+          float run = pow(max(cos(turn - t * 1.5), 0.0), 26.0) + pow(max(cos(turn + t * 1.15 + 2.0), 0.0), 26.0);
+          // At the slam itself the whole end behind the basket is lit, and from there it runs round the house both ways.
+          float off = acos(clamp(cos(turn - (slamEnd > 0.5 ? 0.0 : 3.14159)), -1.0, 1.0));
+          float slam = surge < 2.6 ? smoothstep(1.15, 0.35, off) * exp(-surge * 2.2) * 1.5 + exp(-pow((off - surge * 1.7) * 2.6, 2.0)) * smoothstep(0.1, 0.35, surge) * (1.0 - surge / 2.6) * 1.3 : 0.0;
+          vBeam = (run * smoothstep(0.35, 0.9, loud) + slam) * (1.0 - still);
+#endif
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
         fragmentShader: `
         uniform float loud; uniform float dark; uniform vec3 rim; uniform sampler2D words;
         ${ROOM}
         varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO; varying vec3 vSign; varying vec2 vShirt;
+#ifdef SIX
+        varying float vBeam; varying float vBlk; varying float vBench; uniform vec3 foam; uniform float surge;
+#endif
         void main() {
           vec3 n = normalize(vN);
           vec3 v = normalize(cameraPosition - vW);
@@ -1264,8 +1304,19 @@ export class ArcadeArena {
           float edge = pow(1.0 - abs(dot(n, v)), 2.6) * smoothstep(-0.1, 0.7, n.y);
           c += (rim * 0.5 + vG.rgb * 0.5) * edge * (0.24 + loud * 0.25) * (0.35 + 0.65 * uHouse + dark * 0.4);
           c = air(c, vW, vO);
+#ifdef SIX
+          float round6 = 0.4 + 0.6 * smoothstep(-0.2, 0.8, n.y + 0.4 * k);
+          c += base * vec3(1.0, 0.86, 0.7) * vBlk * round6 * (0.12 + 0.88 * uHouse / 0.27) * 0.42;
+          c += (base * 0.9 + 0.04) * mix(vec3(1.0, 0.92, 0.8), foam, 0.65) * vBeam * round6;
+          // The bench sits in the floor's own light, close to the camera or not.
+          c += base * vec3(1.0, 0.9, 0.78) * vBench * round6 * 0.75 * uCourt;
+#endif
           // Whoever sits right by the camera is only a shape.
-          c *= 0.3 + 0.7 * smoothstep(16.0, 52.0, distance(cameraPosition, vW));
+          float by = smoothstep(16.0, 52.0, distance(cameraPosition, vW));
+#ifdef SIX
+          by = max(by, vBench);
+#endif
+          c *= 0.3 + 0.7 * by;
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -1304,7 +1355,7 @@ export class ArcadeArena {
           f.k,
           f.front ? 0.02 + rnd() * 0.06 : rnd(),
           f.up,
-          Math.floor((Math.atan2(f.x, f.z - MID) / TAU) * AISLES),
+          this.six && f.b !== undefined ? f.b : Math.floor((Math.atan2(f.x, f.z - MID) / TAU) * AISLES),
         ],
         i * 4,
       );
@@ -1702,6 +1753,7 @@ export class ArcadeArena {
   surge() {
     this.rose = this.u.t.value;
     this.u.surge.value = 0;
+    this.u.slamEnd.value = this.end;
   }
   /** When they last rose, by the game's clock (in arcade play this building is ticked twice a frame: counting up here would run double). */
   private rose = -99;
@@ -1771,7 +1823,10 @@ export class ArcadeArena {
     const rm = this.o.room;
     // (The stands sit in the dusk, so the floor is the bright thing in the room.)
     rm.uHouse.value = (1 - u.dark.value * 0.86) * 0.27;
-    rm.uCourt.value = 1 - md.show * 0.74;
+    rm.uCourt.value = 1 - md.show * (this.six ? 0.83 : 0.74);
+    // Round 6: a win lights the house, and the floor a little less, so that the spotlights show on it.
+    const won = this.six && this.winning > 0 ? Math.min(1, this.winning, 14 - this.winning) : 0;
+    if (won > 0) (rm.uHouse.value *= 1 + won * 1.6), (rm.uCourt.value *= 1 - won * 0.12);
     rm.uCall.value = ease(rm.uCall.value, this.call ? 1 : 0, 8);
     rm.uBoard.value
       .copy(this.call && !this.call.mine ? THEIRS : this.k.glow)
@@ -1810,6 +1865,19 @@ export class ArcadeArena {
       p.w = this.beams?.visible
         ? 0.1 + u.dark.value * 0.12 + Math.min(1, this.sweep) * 0.2 + md.show * 1.1
         : 0;
+      if (this.six && (md.show > 0 || won > 0)) {
+        // Round 6: before the tip two of them hold the middle of the floor and two walk along it; after a win all four go round the men there.
+        const k = Math.max(md.show, won), b = clock * (won > 0 ? 0.9 : 0.5) + i * 1.57, r = won > 0 ? 15 : i < 2 ? 3 : 17;
+        p.x += (Math.sin(b) * r - p.x) * k;
+        p.y += (MID + Math.cos(b * (i < 2 ? 1 : 0.7)) * (won > 0 ? 13 : i < 2 ? 3 : 24) - p.y) * k;
+        p.z = 8 + (won > 0 ? 1 : i < 2 ? 5 : 1) * k;
+        if (this.beams?.visible) p.w = Math.max(p.w, (won > 0 ? 1.25 : i < 2 ? 0.8 : 1.3) * k);
+      }
+      if (this.six && i === 0 && u.surge.value < 0.9) {
+        // Round 6: a slam, and the floor flashes once in the home color, out from under the basket.
+        const w = u.surge.value / 0.9;
+        p.set(0, u.slamEnd.value ? 88.75 : 5.25, 20 + 34 * w, 1.15 * (1 - w) ** 1.6);
+      }
       this.beamU.targets.value[i]!.set(p.x, 0, p.y);
     }
     for (const i of [4, 5])
@@ -1818,7 +1886,7 @@ export class ArcadeArena {
         0,
         this.ball.y,
       );
-    this.beamU.k.value = 0.08 + L * 0.05 + s * 0.12 + u.dark.value * 0.16;
+    this.beamU.k.value = 0.08 + L * 0.05 + s * 0.12 + u.dark.value * 0.16 + (this.six ? Math.max(md.show * 0.2, won * 0.12) : 0);
     this.beamU.back.value = 0.16 + L * 0.12 + s * 0.2 + u.dark.value * 0.18;
     const zb = this.end ? 2 * MID + 13.2 : -13.2;
     for (let i = 0; i < 4; i++) {
