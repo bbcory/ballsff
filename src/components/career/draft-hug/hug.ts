@@ -96,7 +96,7 @@ export const TUNE = {
     /** The parent's hands: behind his neck (from where on his head, in his head's own turn) and low on his back. */
     headArm: 1, head: [1, -0.6, -0.4], headR: 0.06, headUp: -0.04, backHigh: -0.3,
     /** His hands behind the parent: how far up their back (0 the small of it, 1 the shoulders) and how far round each side. */
-    near: [-0.3, 0.8], far: [0.6, -1.2],
+    near: [0.1, 0.8], far: [0.6, -1.2], nearR: 0.12,
     dist: 1.45, drop: 0.14, lift: 0.12, shift: 0.15,
   },
   low: {
@@ -104,7 +104,7 @@ export const TUNE = {
     him: { spine: [0.1, 0, 0], chest: [0.08, 0, 0], neck: [0, 0.15, 0], head: [-0.15, 0.35, 0] },
     them: { spine: [0.06, 0, 0], chest: [0, 0, 0], neck: [-0.05, -0.35, 0], head: [-0.05, -0.75, -0.1] },
     headArm: 1, head: [1, -0.6, -0.4], headR: 0.06, headUp: -0.04, backHigh: -0.3,
-    near: [-0.6, 0.5], far: [0.6, -0.5],
+    near: [-0.6, 0.5], far: [0.6, -0.5], nearR: 0.092,
     dist: 1.75, drop: 0.2, lift: 0.12, shift: 0.1,
   },
 };
@@ -190,7 +190,7 @@ function held(him: Person, them: Person, n: typeof TUNE.tall, more: number) {
   // His: the one by the camera low round the parent's back, the other higher.
   for (const [s, [high, side]] of [[0, n.near], [1, n.far]] as const) {
     where(them, "spine", A).lerp(where(them, "chest", B), high!);
-    lay(him, s, A, DIR.set(-1, 0, side!).normalize(), 0.092 * them.H);
+    lay(him, s, A, DIR.set(-1, 0, side!).normalize(), (s ? 0.092 : n.nearR) * them.H);
   }
   const posed = (p: Person): Posed => ({ bones: p.ath.bones, H: p.H });
   for (let go = 0; go < 6; go++) {
