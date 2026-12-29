@@ -1,3 +1,4 @@
+import { AppIntroGate } from "@/components/walkthrough/gate";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -187,6 +188,7 @@ function RootComponent() {
         <DesktopRail />
         <RailFrame><PageTransition scope="root"><Outlet /></PageTransition></RailFrame>
         <RootLate />
+        <AppIntroGate />
         {/* Offset below the notch/status bar so native-app toasts are never
             clipped by the top of the screen (Median full-screen WebView). */}
         <Toaster

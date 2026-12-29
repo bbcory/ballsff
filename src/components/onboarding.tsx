@@ -12,6 +12,7 @@ import { ArrowRight, Check, Crown, FlaskConical, Layers, Search, Sparkles, Ticke
 import { Button } from "@/components/ui/button";
 import { LoadingMark } from "@/components/loading";
 import { useAuth } from "@/lib/auth";
+import { intro, introRunning, setIntro, useIntro } from "@/lib/app-intro";
 import { haptic } from "@/lib/haptics";
 import { DEFAULT_SPORT_ORDER, SPORTS, type SportKey } from "@/lib/sports-config";
 import { sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
@@ -41,9 +42,14 @@ export function Onboarding() {
     // New here: nothing picked yet and we haven't shown this on this device.
     const fresh = prefs.data.order.length === 0 && Object.values(prefs.data.favorites).every((v) => v.length === 0);
     const createdRecently = profile?.created_at ? Date.now() - new Date(profile.created_at).getTime() < 7 * 86_400_000 : false;
-    if (fresh && createdRecently && !seen(user.id)) setOpen(true);
+    if (fresh && createdRecently && !seen(user.id)) {
+      setOpen(true);
+      // A new account on a phone that knew the app: it is asked what it wants first, too.
+      if (intro() === "old") setIntro("new");
+    }
   }, [user, profile, prefs.isSuccess, prefs.data]);
-  if (!open || !user) return null;
+  const welcoming = introRunning(useIntro());
+  if (!open || !user || welcoming) return null;
   return <OnboardingFlow onDone={() => { markSeen(user.id); setOpen(false); }} />;
 }
 

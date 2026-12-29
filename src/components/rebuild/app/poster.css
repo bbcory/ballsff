@@ -24,10 +24,13 @@
   --ps-quiet: color-mix(in srgb, var(--foreground) 72%, var(--background));
   --ps-line: color-mix(in srgb, var(--background), white 34%);
   --ps-hair: rgb(255 255 255 / .14);
+  /* A rating's color says how good he is: the best are gold in every accent. */
+  --ps-gold: #d6b25e;
+  --ps-gold-ink: #1a1406;
   --ps-accent: var(--primary);
   --ps-accent-ink: var(--primary-foreground);
   --ps-link: color-mix(in srgb, var(--primary) 70%, white);
-  --ps-link-ink: var(--primary-foreground);
+  --ps-link-ink: #0d1018;
   --ps-good: #5fe08e;
   --ps-bad: #ff8a95;
   --ps-warn: #ffc661;
@@ -44,6 +47,8 @@
   --ps-shade: 0 0 0;
   --ps-calm: 68%;
 }
+/* Classic's own blue is too light for white words at this size: the button is a step deeper. */
+html[data-design="classic"]:is([data-accent="blue"], :not([data-accent])) { --ps-accent: color-mix(in srgb, var(--primary) 82%, black); }
 :root[data-cards="light"] {
   --ps-paper: #fff5df;
   --ps-raised: #fff;
@@ -220,3 +225,11 @@ html[data-poster] .rx-hub .cr-front-words p { font-size: .875rem; }
   html[data-poster] .rx-hub .cr-front-hero[data-arcade] .cr-front-words h1 { font-size: 1.9rem; }
 }
 html[data-poster] .rx-page .rb-list span.truncate.text-xs { white-space: normal; }
+
+/* The walkthrough's card. It hangs on the body, so it carries the look itself. */
+.ps-guide[data-arcade] .rx-panel { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); color: var(--ps-ink); background: var(--ps-paper); border: 3px solid var(--ps-line); border-radius: 18px; box-shadow: 0 4px 0 rgb(var(--ps-shade) / .45); }
+.ps-guide[data-arcade] .rx-panel .rx-cta { border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: 0 5px 0 rgb(var(--ps-shade) / .35); text-shadow: none; font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; letter-spacing: .05em; text-transform: uppercase; }
+.ps-guide[data-arcade] .rx-panel .rx-alt { border: 2.5px solid var(--ps-line); border-radius: 14px; background: var(--ps-raised); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .35); }
+.ps-guide[data-arcade] > span, .ps-guide[data-arcade] > div > span { border-color: var(--ps-accent); }
+
+html[data-poster] .rebuild :is(.rb-plate, .mb-plate, .nh-plate)[data-tier="elite"] { background: var(--ps-gold); color: var(--ps-gold-ink); }

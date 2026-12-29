@@ -99,7 +99,7 @@ export function NbaShell({ store, search, go, invited = false }: { store: Return
   const bottom = <Dock label="Franchise" value={search.tab} items={[ ["hub", "Home", Home], ["team", "Team", Users], ["office", "Office", Briefcase], ["draft", "Scouting", Binoculars], ["league", "League", Trophy]] as const} onPick={(k) => (go({ tab: k, view: undefined, deal: undefined }, true), window.scrollTo({ top: 0 }))} />;
 
   return (
-    <RebuildShell title={team.n} subtitle={phaseLabel(save)} team={{ c: team.c, c2: team.c2 } as never} bottom={liveMode ? undefined : bottom} focus invited={invited}>
+    <RebuildShell title={team.n} subtitle={phaseLabel(save)} team={{ c: team.c, c2: team.c2 } as never} bottom={liveMode ? undefined : bottom} focus invited={invited} noGame={save.phase === "off"}>
       <div data-v={version} className="nb">
         {search.tab === "hub" && (
           <NbaHome save={save} update={update} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view, deal) => go({ tab, view, deal })} openLive={(mode) => go(mode === "play" ? { call: "jump" } : mode === "coach" ? { call: "full" } : { watch: "live" })} goTrade={goTrade} />

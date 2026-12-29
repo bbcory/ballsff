@@ -1,3 +1,4 @@
+import { ShowMeAgain } from "@/components/walkthrough/show-again";
 import { ArcadeSwitch } from "@/components/admin/arcade-switch";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -102,6 +103,8 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
       </section>
 
       <ArcadeSwitch className="mt-4" />
+
+      <ShowMeAgain />
 
       <section className="panel mt-4 p-4">
         <div className="mb-3 flex items-center gap-2"><Compass className="h-5 w-5 text-primary" /><div><h2 className="text-sm font-semibold">Appearance</h2><p className="text-[11px] text-muted-foreground">Shared across Fantasy and Scores</p></div></div>

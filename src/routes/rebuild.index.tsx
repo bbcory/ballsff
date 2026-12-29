@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { APP_NAME } from "@/lib/app-config";
 import type { At, Go } from "@/components/rebuild/app/home";
+import { decideWeek } from "@/components/rebuild/app/tour";
 import { RebuildHub } from "@/components/rebuild/app/hub";
 import { useApp } from "@/components/rebuild/app/use-app";
 import { Walkthrough } from "@/components/rebuild/app/walkthrough";
@@ -62,6 +63,7 @@ function RebuildApp() {
   // Storage is only readable once we're on the phone; until then nothing pops up.
   const [here, setHere] = useState(false);
   useEffect(() => setHere(true), []);
+  useEffect(() => void decideWeek(), []);
   const career = useCareerAccess();
   // Career is still being built: for everyone but the site admin the tab isn't there, and neither is a link to it.
   const at: At = search.at === "career" && !career.allowed ? "home" : (search.at ?? "home");
@@ -96,7 +98,6 @@ function RebuildApp() {
           onDone={(how, k) => {
             setReplay(false);
             if (how === "franchise") go({ at: "franchise", sport: k, begin: true });
-            else if (how === "jump") go({ at: "gameday", sport: k });
             else go({ at: "home" });
           }}
         />
