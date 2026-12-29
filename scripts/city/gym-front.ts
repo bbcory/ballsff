@@ -87,17 +87,14 @@ export function playSign(k: Tools, at: V3, turn: number, r: number): void {
 const STROKES: Record<string, readonly (readonly [number, number, number, number])[]> = {
   T: [[0, 4, 2.4, 4], [1.2, 0, 1.2, 4]], H: [[0, 0, 0, 4], [2.4, 0, 2.4, 4], [0, 2, 2.4, 2]], E: [[0, 0, 0, 4], [0, 4, 2.2, 4], [0, 2, 1.8, 2], [0, 0, 2.2, 0]],
   S: [[2.3, 4, 0, 4], [0, 4, 0, 2.1], [0, 2.1, 2.3, 2.1], [2.3, 2.1, 2.3, 0], [2.3, 0, 0, 0]], O: [[0, 0, 0, 4], [2.4, 0, 2.4, 4], [0, 4, 2.4, 4], [0, 0, 2.4, 0]], R: [[0, 0, 0, 4], [0, 4, 2.2, 4], [2.2, 4, 2.2, 2.1], [0, 2.1, 2.2, 2.1], [1, 2.1, 2.3, 0]],
-  L: [[0, 0, 0, 4], [0, 0, 2.2, 0]], D: [[0, 0, 0, 4], [0, 4, 1.7, 4], [1.7, 4, 2.3, 3.3], [2.3, 3.3, 2.3, 0.7], [2.3, 0.7, 1.7, 0], [1.7, 0, 0, 0]], G: [[2.3, 4, 0, 4], [0, 4, 0, 0], [0, 0, 2.3, 0], [2.3, 0, 2.3, 1.9], [2.3, 1.9, 1.3, 1.9]],
-  Y: [[0, 4, 1.2, 2], [2.4, 4, 1.2, 2], [1.2, 2, 1.2, 0]], M: [[0, 0, 0, 4], [2.6, 0, 2.6, 4], [0, 4, 1.3, 1.9], [2.6, 4, 1.3, 1.9]],
 };
-function boards(k: Tools, words: string, x: number, y: number, z: number, h: number, c: THREE.Color, glow: THREE.Color, day: THREE.Color, turn = 0): void {
-  const place = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(turn));
+function boards(k: Tools, words: string, x: number, y: number, z: number, h: number, c: THREE.Color, glow: THREE.Color, day: THREE.Color): void {
   const u = h / 4, gap = 3.85, wide = [...words].reduce((a, q) => a + (q === " " ? 1.8 : gap), -gap + 2.4) * u;
-  let at = -wide / 2;
+  let at = x - wide / 2;
   for (const q of words) {
     for (const [x0, y0, x1, y1] of STROKES[q] ?? []) {
       const [dx, dy] = [(x1 - x0) * u, (y1 - y0) * u], long = Math.hypot(dx, dy) + u * 0.5;
-      k.T.add(new THREE.BoxGeometry(long, u * 0.5, u * 0.5), c, place.clone().multiply(new THREE.Matrix4().makeTranslation(at + ((x0 + x1) * u) / 2, ((y0 + y1) * u) / 2, 0)).multiply(new THREE.Matrix4().makeRotationZ(Math.atan2(dy, dx))), { glow, dayGlow: day });
+      k.T.add(new THREE.BoxGeometry(long, u * 0.5, u * 0.5), c, new THREE.Matrix4().makeTranslation(at + ((x0 + x1) * u) / 2, y + ((y0 + y1) * u) / 2, z).multiply(new THREE.Matrix4().makeRotationZ(Math.atan2(dy, dx))), { glow, dayGlow: day });
     }
     at += (q === " " ? 1.8 : gap) * u;
   }
@@ -132,7 +129,7 @@ function basket(k: Tools, x: number, y: number, z: number, dir: number): void {
 
 /** The Old Gym: from `z0` to `z1` along the right side, its door in the middle at z -44. */
 export function oldGym(k: Tools): void {
-  const { slab, bar, T, ball, halos } = k, mid = -44;
+  const { slab, bar, T, G, M, ball, halos } = k, mid = -44;
   // Columns on their feet, the beam with the name, the gable over it.
   for (const d of [-13.2, -10.2, 10.2, 13.2]) {
     slab(21.4, 24, 0.5, 3.4, mid + d - 1.3, mid + d + 1.3, col("#cbbda3"));
@@ -142,11 +139,7 @@ export function oldGym(k: Tools): void {
   slab(20.9, 27, 18, 23.4, mid - 15.6, mid + 15.6, CREAM, { dayGlow: c3(0.76, 0.72, 0.63), glow: c3(0.5, 0.33, 0.15) });
   slab(20.4, 27, 23.4, 24.3, mid - 16.4, mid + 16.4, CREAM, { dayGlow: c3(1, 0.94, 0.8) });
   slab(21.2, 26.4, 17.8, 18, mid - 15, mid + 15, k.paleBulb, { glow: c3(3, 1.9, 0.8), dayGlow: c3(0.9, 0.8, 0.6) });
-  // The name in two lines on a board under the beam: from the ring at the door a phone held upright sees 14 feet across and 20 up.
-  slab(20.3, 20.7, 15, 19.7, mid - 6.4, mid + 6.4, WOOD);
-  slab(20.2, 20.32, 15.25, 19.45, mid - 6.1, mid + 6.1, TEAL, { dayGlow: TEAL.clone().multiplyScalar(0.95), glow: c3(0.05, 0.26, 0.28) });
-  for (const [words, y, h] of [["THE OLD", 17.75, 1.35], ["GYM", 15.65, 1.7]] as const) boards(k, words, 20.05, y, mid, h, CREAM, c3(4.4, 3.4, 1.9), c3(1.15, 1.05, 0.86), -Math.PI / 2);
-  for (let i = 0; i < 13; i++) ball(20.7, 21.6, mid - 14.4 + i * 2.4, 0.3, k.paleBulb, { glow: c3(6, 4.2, 1.9), dayGlow: k.paleBulb }, 0);
+  G.wall([20.8, 18.6, mid - 11.4], [20.8, 18.6, mid + 11.4], 4.2, M.gymName, { cell: 6, tint: c3(1.6, 1.5, 1.35), glow: c3(2, 1.5, 0.85), flat: c3(1.05, 1, 0.9) });
   const gable = new THREE.Shape([new THREE.Vector2(-16.4, 0), new THREE.Vector2(16.4, 0), new THREE.Vector2(0, 10.6)]);
   T.add(new THREE.ExtrudeGeometry(gable, { depth: 5.4, bevelEnabled: false }).rotateY(-Math.PI / 2), CORAL, new THREE.Matrix4().makeTranslation(26.8, 24.3, mid), { dayGlow: c3(0.8, 0.31, 0.17), glow: c3(0.5, 0.17, 0.08) });
   for (const s of [-1, 1]) bar([21, 24.2, mid + s * 17.4], [21, 35.6, mid], 0.6, CREAM);
