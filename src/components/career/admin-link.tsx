@@ -89,11 +89,11 @@ export function AdminGift({ kit, save, set, keep }: { kit: Kit; save: CareerSave
           if (table && p.pie) p = fitBadges(table, p, kit.engine.badges, kit.world.now(done.save.world, p).stage, featsOf(done.save));
           const s = { ...done.save, player: p };
           const values = (x: CareerSave) => ({ overall: ovrOf(kit, x.player), points: x.player.points, ratings: x.player.now, badges: x.player.admin?.badges, gear: x.player.admin?.gear, moves: x.player.admin?.moves });
-          // On the phone before the server is told it is in.
-          await keep(kit, s);
-          owe({ ...owed(), [a.id]: { undo: done.undo, before: values(was), after: values(s) } });
+          // On screen at once, so nothing he does meanwhile is written over; on the phone before the server hears.
           latest.current = s;
           set(s);
+          await keep(kit, s);
+          owe({ ...owed(), [a.id]: { undo: done.undo, before: values(was), after: values(s) } });
           const [from, to] = [ovrOf(kit, was.player), ovrOf(kit, s.player)];
           if (from !== to) lines.push(`Overall ${from} to ${to}`);
           for (const op of a.ops) lines.push(describe(op, (r) => table?.attrName[r] ?? r, RARITIES));
