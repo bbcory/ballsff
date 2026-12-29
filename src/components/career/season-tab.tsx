@@ -66,7 +66,7 @@ export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: Caree
                 </span>
                 {g.result ? (
                   <span className="tabular-nums">
-                    <b className={g.won ? "text-success" : "text-muted-foreground"}>{g.won ? "W" : "L"}</b> {g.result.replace(/^[WLT] (?=\d)/, "")}
+                    <b className={g.won ? "text-success" : "text-muted-foreground"}>{g.won ? "W" : g.result.startsWith("T ") ? "T" : "L"}</b> {g.result.replace(/^[WLT] (?=\d)/, "")}
                   </span>
                 ) : g.next ? (
                   <span className="text-[13px] font-semibold text-primary">Next</span>
@@ -89,7 +89,7 @@ export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: Caree
           {!s.schedule.length && <li className="px-4 py-3 text-[15px] text-muted-foreground">No games on the calendar.</li>}
         </ol>
       )}
-      {game?.box && <BoxPage sport={save.sport} box={game.box} us={now.team?.name ?? "Us"} them={game.vs} head={`${game.won ? "Won" : "Lost"} ${(game.result ?? "").replace(/^[WLT] (?=\d)/, "")}${game.home ? "" : ` at ${game.vs}`}`} onBack={() => setOpen(null)} />}
+      {game?.box && <BoxPage sport={save.sport} box={game.box} us={now.team?.name ?? "Us"} them={game.vs} head={`${game.won ? "Won" : game.result?.startsWith("T ") ? "Tied" : "Lost"} ${(game.result ?? "").replace(/^[WLT] (?=\d)/, "")}${game.home ? "" : ` at ${game.vs}`}`} onBack={() => setOpen(null)} />}
       {part === "stats" && <StatTables sport={save.sport} lines={s.team ?? []} games empty="No games in the book yet. Everyone's stats show up here after the first one." />}
       {part === "depth" && (
         <>

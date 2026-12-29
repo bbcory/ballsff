@@ -17,7 +17,7 @@ import { climbFrom } from "./climb";
 import { OPEN } from "./prospect";
 import { categories, fitBadges, spendOf, usedIn } from "./badge-points";
 import { abilitiesOf } from "./pie";
-import { advance, answer, newStory, relOf } from "./story/engine";
+import { advance, answer, atClub, newStory, relOf } from "./story/engine";
 import type { Effect, Scene, StoryNow } from "./story/types";
 import { answerTale, isTale, startTale, taleBefore, tell as tellTale, type TaleStep } from "./tale/engine";
 import type { TalePack } from "./tale/types";
@@ -149,7 +149,10 @@ function tell(k: Kit, s: CareerSave, last?: StoryNow["last"], one = false, step:
     const out = tellTale(k.tale, k, gathered(s), now, one, step);
     return spread(k.tale, s, out, { games: step.games ?? 0, inSeason: gameAhead(k, out) });
   }
-  return { ...s, story: advance(k.scenes, s, now, one) };
+  // (A new club: its veteran and its teammate are other men.)
+  const club = now.stage === "pro" && now.team?.ab !== "FA" ? now.team?.ab : undefined;
+  const at = club ? { ...s, story: atClub(s.story, s.seed, s.player.last, club, k.world.history?.(s.world).filter((l) => l.stage === "pro").at(-1)?.ab) } : s;
+  return { ...at, story: advance(k.scenes, at, now, one) };
 }
 
 function file(s: CareerSave, facts: Fact[], season: number): CareerSave {
@@ -308,7 +311,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   const has = new Set(step.facts.map((f) => f.k));
   // The world files wins, losses and big moments; anything it left out is filed here so the story always has them.
   const extra: Fact[] = [];
-  if (!has.has("game.win") && !has.has("game.loss")) extra.push({ k: r.won ? "game.win" : "game.loss", v: ask.them.ab });
+  if (!has.has("game.win") && !has.has("game.loss") && !has.has("game.tie")) extra.push({ k: r.won ? "game.win" : "game.loss", v: ask.them.ab });
   if (!has.has("game.big")) for (const m of r.moments.filter((x) => x.text.length > 14).slice(0, 2)) extra.push({ k: "game.big", v: m.k, t: m.text });
   const followers = Math.round(followersAfter(s, now.stage, ovrOf(k, s.player), r.grade) * (step.player?.fans ?? 1));
   let mid2: CareerSave = { ...take(k, mid, step, extra), story: { ...s.story, followers } };

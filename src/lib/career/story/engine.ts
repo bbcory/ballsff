@@ -59,6 +59,28 @@ function latest(facts: Filed[], k: string): Filed | undefined {
   return undefined;
 }
 
+/** The men of his club the story makes up itself: a move leaves them behind. */
+const OF_THE_CLUB: readonly Role[] = ["mentor", "teammate"];
+/** The veteran says goodbye to the kid he took in: only the first one did. */
+const GOODBYES = new Set(["nfl.pro.mentor-retires", "all.pro.mentor-leaves"]);
+/**
+ * A new pro club: the veteran and the teammate there are other men, who don't know him yet, and what the old ones left him (a cactus, a pile of
+ * crosswords) is over. `club` = where he is now, `before` = where his last season was, for a career that didn't keep it yet.
+ */
+export function atClub(s: StoryState, seed: number, surname: string, club: string, before?: string): StoryState {
+  const was = s.club ?? before ?? club;
+  if (was === club) return s.club === club ? s : { ...s, club };
+  const rng = makeRng(mixSeed(seed, `club:${club}:${s.step}`)), taken = new Set([surname, ...Object.values(s.cast).flatMap((x) => (x ?? "").split(" "))]);
+  const boys = rng.shuffle(BOYS.filter((x) => !taken.has(x))), lasts = rng.shuffle(LAST.filter((x) => !taken.has(x)));
+  const cast = { ...s.cast }, rel = { ...s.rel }, flags = { ...s.flags };
+  OF_THE_CLUB.forEach((r, i) => ((cast[r] = `${boys[i]} ${lasts[i]}`), delete rel[r]));
+  for (const f of ["cactus", "crosswords"]) delete flags[f];
+  return { ...s, cast, rel, flags, club, moved: s.step };
+}
+/** Between him and somebody he has left behind: it goes on from what they said at the old club. */
+const leftBehind = (sc: Scene, st: StoryState): boolean =>
+  st.moved !== undefined && OF_THE_CLUB.includes(sc.from as Role) && (GOODBYES.has(sc.id) || sc.if.some((c) => "after" in c && (st.seen[c.after]?.at ?? Infinity) <= st.moved!));
+
 export function holds(c: Cond, s: StorySave, now: StoryNow): boolean {
   const st = s.story;
   const facts = s.facts as Filed[];
@@ -172,7 +194,7 @@ export function eligible(sc: Scene, s: StorySave, now: StoryNow): boolean {
   if (!sc.stage.includes(now.stage)) return false;
   const seen = s.story.seen[sc.id];
   if (seen && (sc.again === undefined || s.story.step - seen.at < sc.again)) return false;
-  return sc.if.every((c) => holds(c, s, now));
+  return !leftBehind(sc, s.story) && sc.if.every((c) => holds(c, s, now));
 }
 
 /** Belongs to what has just happened: tomorrow it would be too late for it. */
