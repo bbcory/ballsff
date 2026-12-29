@@ -1,0 +1,57 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { NAttrs } from "../../types";
+import { fineOf } from "../career";
+import { HoopSim, type PPlayer } from "../sim";
+import { LIVE } from "./base";
+
+const man = (tag: string, k: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: Object.fromEntries("ins mid tp ft hnd pas orb drb pdf idf stl blk ath iq".split(" ").map((x) => [x, 76])) as unknown as NAttrs, td: { us: 60, t3: 50, rim: 50, fd: 50, to: 50, sh: 50 } as PPlayer["td"] });
+type Move = Parameters<HoopSim["doMove"]>[3];
+/** Out of `n` tries: how often his man is on the floor after these moves, one after the other. */
+function floored(on: boolean, moves: readonly NonNullable<Move>[], n = 160, rareness = 5, again = false) {
+  let k = 0;
+  for (let t = 0; t < n; t++) {
+    const team = (tag: string) => Array.from({ length: 10 }, (_, q) => man(tag, q)), us = team("h");
+    us[1] = { ...us[1]!, id: "me", cx: { f: { ...fineOf(us[1]!), hnd: 88 }, feel: true, kind: "ply", sig: "hot.ply", rare: rareness } };
+    const s = new HoopSim({ seed: 100 + t, off: [], teams: [us, team("a")], mode: "game", quarter: 12, human: [true, false], arcade: { flow: true, plays: true, clock: 2 }, career: { team: 0, id: "me", chem: 60, trust: 60, tap: { heat: 100, left: 0 } } });
+    const me = s.me()!, m = s.ents[me.man]!;
+    for (let i = 0; i < 40; i++) s.step();
+    s.ball.state = "held";
+    s.ball.holder = me.i;
+    s.phase = "live";
+    if (on) s.takeOver();
+    if (again) s.arc!.lately.fell.set(m.pl.id, s.n);
+    [me.x, me.y, me.vx, me.vy, me.cd, me.mv, me.act] = [25, 32, 0, 0, 0, 0, "idle"];
+    let down = false;
+    moves.forEach((mv, q) => {
+      [m.x, m.y] = [me.x, me.y - 3.6];
+      m.stun = 0;
+      me.cd = me.mv = 0;
+      me.since2 = q ? 40 : 200;
+      s.doMove(me, q % 2 ? -1 : 1, -0.3, mv);
+      down ||= !!m.down && s.events.some((e) => e.k === "down" && e.e === m.i && e.how === "ankles");
+    });
+    if (down) k++;
+  }
+  return k / n;
+}
+beforeEach(() => void LIVE.add("ply"));
+afterEach(() => LIVE.clear());
+
+describe("Ankle Breaker", () => {
+  it("two different moves in a row put him down far more often than usual, and never for sure", () => {
+    const [off, on] = [floored(false, ["cross", "between"]), floored(true, ["cross", "between"])];
+    expect(off).toBeLessThan(0.3);
+    expect(on).toBeGreaterThan(off + 0.2);
+    expect(on).toBeLessThan(0.8);
+  });
+  it("one move, or the same one twice, gets no help", () => {
+    expect(floored(true, ["cross"])).toBe(floored(false, ["cross"]));
+    expect(floored(true, ["cross", "cross"])).toBe(floored(false, ["cross", "cross"]));
+  });
+  it("somebody who has just been down is careful", () => {
+    expect(floored(true, ["cross", "between"], 160, 5, true)).toBe(0);
+  });
+  it("a rarer one does it more often", () => {
+    expect(floored(true, ["cross", "between"], 300, 5)).toBeGreaterThan(floored(true, ["cross", "between"], 300, 1));
+  });
+});
