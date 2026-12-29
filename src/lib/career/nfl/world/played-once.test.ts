@@ -44,7 +44,7 @@ describe("turning every offer down", () => {
       let w = w0 as unknown as ReturnType<typeof W.create>;
       for (const pick of ["test", "wait", "play", undefined]) {
         const t = W.now(w, p).todos[0]!;
-        w = W.act(w, p, t.id, pick && t.options?.some((o) => o.id === pick) ? pick : t.options?.at(-1)?.id).world as typeof w;
+        w = W.act(w, p, t.id, (({ id }) => (id ? { option: id } : {}))({ id: t.options?.find((o) => o.id === pick)?.id ?? t.options?.at(-1)?.id })).world as typeof w;
         if ((w as unknown as NflWorld).pro!.phase === "season") break;
       }
       const l = (w as unknown as NflWorld).pro!.league, him = leagueMe(l, p)!;
