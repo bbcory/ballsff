@@ -2,7 +2,7 @@
  * Career · Basketball — the game being played, kept on the phone so a reload goes on with it (game.ts `again`). One at
  * a time, apart from the career save.
  */
-import type { CareerGame, NightLog } from "./game";
+import type { CareerGame, CareerStand, NightLog } from "./game";
 
 const KEY = "bb-career-night";
 type Ask = CareerGame["ask"];
@@ -11,6 +11,8 @@ export interface Night {
   ask: Ask;
   tune: CareerGame["tune"];
   log: NightLog;
+  /** Where it stood when written: what the presses must make again. */
+  stand: CareerStand;
 }
 
 /** The same game asked for again, whichever way it is to be played. */
@@ -24,9 +26,31 @@ export function keptNight(of?: string): Night | null {
     return null;
   }
 }
+
+/**
+ * The kept night, playing again. Ends with the game where it was: by the same presses, or, if they no longer make the
+ * same game, from the saved score, clock and box (`from` makes a fresh one). Null = it cannot be had back at all.
+ */
+export function* reopen(kept: Night, from: () => CareerGame): Generator<number, CareerGame | null> {
+  try {
+    const game = from();
+    yield* game.replaying(kept.log);
+    if (JSON.stringify(game.stand()) === JSON.stringify(kept.stand)) return game;
+  } catch {
+    /* the presses no longer fit this game */
+  }
+  try {
+    const game = from();
+    game.from9(kept.stand);
+    if (!game.over) game.carry();
+    return game;
+  } catch {
+    return null;
+  }
+}
 export function keepNight(of: string, game: CareerGame) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ of, ask: game.ask, tune: game.tune, log: game.log } satisfies Night));
+    localStorage.setItem(KEY, JSON.stringify({ of, ask: game.ask, tune: game.tune, log: game.log, stand: game.stand() } satisfies Night));
   } catch {
     /* no room: a reload starts the game over, as it used to */
   }

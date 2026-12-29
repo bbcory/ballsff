@@ -7,7 +7,7 @@
 import { letter } from "../../bits";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameResult } from "@/lib/career/contract";
-import { dropNight, keepNight, keptNight, nightOf } from "@/lib/career/nba/engine/night";
+import { dropNight, keepNight, keptNight, nightOf, reopen } from "@/lib/career/nba/engine/night";
 import { CareerGame, LEVEL_MINUTES, type Scene } from "@/lib/career/nba/engine/game";
 import { ABILITY_NAME, SKILL as CAREER_SLICES } from "@/lib/career/nba/engine/slices";
 import { groundArt, TakeoverCall, TakeoverMeter } from "../../takeover";
@@ -77,6 +77,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const ownNow = useRef(own);
   ownNow.current = own;
   const stretchN = useRef(0);
+  /** A kept night being played again: how far along, in percent. */
+  const [back, setBack] = useState<number | null>(null);
   const keptAt = useRef("");
   /** How far along the bench scene is, and whether the 3D bench is being drawn behind it (null: not known yet, so nothing has started). */
   const benchU = useRef(0);
@@ -94,26 +96,40 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     const lv = LEVEL_EASE[readHoopPrefs().level];
     const fresh = () => new CareerGame(arcadeOn() ? theirWay(asThemselves(ask)) : ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), guard: guardOn(), read: readOn() } : {}) });
     // This game was being played when the app closed (or was left): on with it, as it was asked for then.
-    const kept = keptNight(nightOf(ask));
-    let game: CareerGame | null = null;
-    if (kept) {
-      try {
-        game = new CareerGame(kept.ask, kept.tune);
-        game.again(kept.log);
-        if (kept.log.some((e) => e[0] === "steps")) stretchN.current = Math.max(1, kept.log.filter((e) => e[0] === "settle").length);
-      } catch {
-        dropNight();
-        game = null;
-      }
-    }
-    if (!game) {
-      game = fresh();
+    const show = (game: CareerGame) => {
+      ref.current = game;
+      const on = !!game.hoop;
+      if (!on && game.eng.done) setResult(game.result());
+      setStage(game.bench ? "bench" : on ? "ready" : "final");
+    };
+    const start = () => {
+      const game = fresh();
       game.carry();
-    }
-    ref.current = game;
-    const on = !!game.hoop;
-    if (!on && game.eng.done) setResult(game.result());
-    setStage(game.bench ? "bench" : on ? "ready" : "final");
+      show(game);
+    };
+    const kept = keptNight(nightOf(ask));
+    if (!kept) return start();
+    // In slices, so a slow phone goes on drawing while the night is played again.
+    const total = kept.log.reduce((a, e) => a + (e[0] === "steps" ? e[1] : 0), 0);
+    const work = reopen(kept, () => new CareerGame(kept.ask, kept.tune));
+    let timer = 0;
+    const slice = () => {
+      const t0 = performance.now();
+      let r = work.next();
+      while (!r.done && performance.now() - t0 < 30) r = work.next();
+      if (!r.done) {
+        setBack(Math.min(99, Math.round((100 * r.value) / Math.max(1, total))));
+        timer = window.setTimeout(slice, 0);
+        return;
+      }
+      setBack(null);
+      if (!r.value) return void (dropNight(), start());
+      if (kept.log.some((e) => e[0] !== "carry")) stretchN.current = Math.max(1, kept.log.filter((e) => e[0] === "settle").length);
+      show(r.value);
+    };
+    setBack(0);
+    timer = window.setTimeout(slice, 30);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -319,7 +335,12 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   useEffect(() => void (word && setNewest("word")), [word?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => void (badge && !badge.sig && setNewest("badge")), [badge?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!game || !stage) return <div className="fixed inset-0 z-50 bg-background" />;
+  if (!game || !stage)
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-background text-sm font-semibold text-muted-foreground" role="status">
+        {back === null ? null : `Getting your game back… ${back}%`}
+      </div>
+    );
   const [us, them] = game.score;
   const line = game.lineSoFar();
   const w = game.now;

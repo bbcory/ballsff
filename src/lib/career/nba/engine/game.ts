@@ -26,6 +26,7 @@ import { ballAfter, endOf, feedBig, isPost, setTrip, tooLate, tripOver, tripsFor
 import { BX, type NPlayer } from "@/lib/rebuild/nba/types";
 import { clamp } from "@/lib/rebuild/nba/play/court";
 import { STRETCH_CLOCK } from "@/lib/rebuild/nba/play/arcade";
+import { applyPlayed, into, plain, putStand, takeStand, type Stand } from "@/lib/rebuild/nba/play/stretch";
 import { HoopSim, HZ, type PPlayer, type PStat } from "@/lib/rebuild/nba/play/sim";
 import { asLeague, meId, mePlayer, onScale, overall } from "../world/ratings";
 import { LEVELS } from "../world/sim";
@@ -141,7 +142,16 @@ export type Pressed = [number, 0 | 1, number, number, number];
  * Everything asked of a night, in order: carry, settle, the shift or the rest simmed, and runs of steps with what was
  * pressed in them. The game is deterministic, so the same asks bring a reopened night to exactly where it was.
  */
-export type NightLog = (["carry" | "settle" | "shift" | "rest"] | ["steps", number, Pressed[]])[];
+export type NightLog = (["carry" | "settle" | "shift" | "rest"] | ["steps", number, Pressed[]] | ["stand", CareerStand])[];
+/** The night in numbers, for when the presses no longer make the same game (the rules changed): score, clock, box, his grade. */
+export interface CareerStand {
+  eng: Stand;
+  mine: Record<string, unknown>;
+  grade: Record<string, unknown>;
+  coach: Record<string, unknown> | null;
+}
+/** What of this class a night carries from one stretch to the next. */
+const CARRIED = ["byHand", "big", "next", "tripAt", "opened", "trips", "stretches", "holdUntil", "seenTo", "lastTo", "outWhy", "skip", "cameOn", "rode", "sat", "satPlain", "handed", "tap", "wary"] as const;
 
 export class CareerGame {
   readonly log: NightLog = [];
@@ -160,13 +170,15 @@ export class CareerGame {
     }
   }
 
-  /** Do again what was done (a fresh game, the same ask and tune). */
-  again(log: NightLog) {
+  /** Do again what was done (a fresh game, the same ask and tune). Yields the steps done, now and then, so a slow phone can draw. */
+  *replaying(log: NightLog): Generator<number> {
+    let done = 0;
     for (const e of log) {
       if (e[0] === "carry") this.carry();
       else if (e[0] === "settle") this.settle();
       else if (e[0] === "shift") this.simShift();
       else if (e[0] === "rest") this.simRest();
+      else if (e[0] === "stand") this.from9(e[1]);
       else {
         const [, steps, pressed] = e as ["steps", number, Pressed[]];
         for (let i = 0, k = 0; i < steps && this.hoop; i++) {
@@ -177,10 +189,58 @@ export class CareerGame {
             this.hoop.apply(inp);
           }
           this.tick();
+          if (++done % 60 === 0) yield done;
         }
       }
     }
     this.scene = null;
+  }
+  again(log: NightLog) {
+    for (const _ of this.replaying(log));
+  }
+
+  /** The night as it stands, a stretch in progress counted in (and left in progress). */
+  stand(): CareerStand {
+    const e = this.eng;
+    const h = this.hoop;
+    const from = this.from;
+    const self = this as unknown as Record<string, unknown>;
+    const mine = plain(Object.fromEntries(CARRIED.map((k) => [k, self[k]])));
+    let eng = takeStand(e);
+    if (h && from && h.gclock > HZ / 2) {
+      const left = h.gclock / HZ;
+      const rows = ([0, 1] as const).map((t) => {
+        const total = h.box[t].reduce((a, b) => a + b.sec, 0) || 1;
+        return h.box[t].map((b, k) => [...ADD.map(([, key]) => b[key] as number), b.pf - from.pf[t][k]!, (b.sec / total) * Math.max(0, from.left - left) * 5]);
+      }) as [number[][], number[][]];
+      applyPlayed(e, { map: this.map, rows, made: [h.score[0] - from.score[0], h.score[1] - from.score[1]], tf: [h.fouls[0], h.fouls[1]], left, ball: h.offTeam, trips: h.trips, log: [] });
+      const after = takeStand(e);
+      putStand(e, eng);
+      eng = after;
+      const by = mine["byHand"] as Record<string, number>;
+      h.box[this.side].forEach((b, k) => {
+        if (this.map[this.side][k] !== this.idx) return;
+        for (const [, key] of ADD) by[key]! += b[key] as number;
+        by["pf"]! += b.pf - from.pf[this.side][k]!;
+        by["sec"]! += rows[this.side]![k]![ADD.length + 1]!;
+      });
+      // (The stretch in progress is opened again from here, not passed by.)
+      if (this.now && !this.coach) this.trips ? (mine["tripAt"] = this.tripAt - 1) : (mine["next"] = this.next - 1);
+    }
+    return { eng, mine, grade: plain({ total: this.grader.total, plays: this.grader.plays, notes: this.grader.notes }), coach: this.coach ? plain(this.coach, ["e"]) : null };
+  }
+
+  /** Go on from a saved stand instead of from the start: `carry` then opens a stretch with that score, clock and box. */
+  from9(s: CareerStand) {
+    putStand(this.eng, s.eng);
+    into(this, s.mine);
+    into(this.grader, s.grade);
+    if (this.coach && s.coach) into(this.coach, s.coach);
+    this.hoop = null;
+    this.now = null;
+    this.from = null;
+    this.log.length = 0;
+    this.log.push(["stand", s]);
   }
 
   readonly eng: NGameSim;

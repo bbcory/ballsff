@@ -3,6 +3,7 @@ import { makeRng } from "@/lib/games/rng";
 import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
 import { CareerGame, type GameTune } from "./game";
 import { askFor } from "./made-up";
+import { reopen, type Night } from "./night";
 
 /** Where the night stands, for checking two are the same. */
 const stands = (g: CareerGame) => ({ box: g.eng.sides.map((s) => [s.score, s.st.map((r) => [...r])]), left: g.eng.left, per: g.eng.per, grade: [g.grader.total, g.grader.plays, g.grader.notes.length], mine: { ...g.byHand }, now: g.now && { ...g.now }, floor: g.hoop && [g.hoop.print(), g.hoop.gclock, [...g.hoop.score], [...g.hoop.fouls]] });
@@ -48,6 +49,53 @@ describe("a career game reopened in the middle", () => {
         const r = play(tune, 7, mode, Math.floor(whole.steps * share));
         expect(r.reopened).toBe(true);
         expect(r.g.eng.done).toBe(true);
+      }
+    }, 120_000);
+  }
+
+  for (const [name, mode] of [["every shift", "full"], ["moments", "moments"]] as const) {
+    it(`${name}: presses that no longer make the same game give way to the saved score, clock and box`, () => {
+      const g = new CareerGame(askFor(mode, 7), all);
+      const rng = makeRng(12);
+      g.carry();
+      let t = new WholeThumb(g.hoop!, g.side, rng, "ordinary", "ordinary");
+      for (let steps = 0, stretches = 0; stretches < 2 || steps < (mode === "full" ? 900 : 90); ) {
+        t.press();
+        steps++;
+        if (!g.tick()) continue;
+        g.settle();
+        stretches++;
+        steps = 0;
+        expect(g.carry()).toBe(true);
+        t = new WholeThumb(g.hoop!, g.side, rng, "ordinary", "ordinary");
+      }
+      const kept = JSON.parse(JSON.stringify({ of: "x", ask: g.ask, tune: g.tune, log: g.log, stand: g.stand() })) as Night;
+      // (As if the rules had moved on: half of what was pressed is not there.)
+      for (const e of kept.log) if (e[0] === "steps") e[2].splice(0, Math.ceil(e[2].length / 2));
+      const work = reopen(kept, () => new CareerGame(kept.ask, kept.tune));
+      let r = work.next();
+      while (!r.done) r = work.next();
+      const back = r.value!;
+      expect(back.log[0]![0]).toBe("stand");
+      const was = kept.stand;
+      expect([back.hoop!.score[0], back.hoop!.score[1]]).toEqual(was.eng.sides.map((s) => s["score"]));
+      expect(back.hoop!.gclock / 60).toBeCloseTo(was.eng.game["left"] as number, 1);
+      expect(back.eng.sides.map((s) => s.st)).toEqual(was.eng.sides.map((s) => s["st"]));
+      expect(back.grader.total).toBe(was.grade["total"]);
+      // And it can be left and reopened again, and plays to the end with every minute counted.
+      const twice = new CareerGame(back.ask, back.tune);
+      twice.again(JSON.parse(JSON.stringify(back.log)));
+      expect(stands(twice)).toEqual(stands(back));
+      do {
+        t = new WholeThumb(back.hoop!, back.side, rng, "ordinary", "ordinary");
+        do t.press();
+        while (!back.tick());
+        back.settle();
+      } while (back.carry());
+      expect(back.eng.done).toBe(true);
+      for (const s of back.eng.sides) {
+        expect(s.st.reduce((a, row) => a + row[2]!, 0)).toBe(s.score);
+        expect(Math.round(s.st.reduce((a, row) => a + row[1]!, 0) / 60)).toBe(240 + Math.max(0, back.eng.per - 3) * 25);
       }
     }, 120_000);
   }
