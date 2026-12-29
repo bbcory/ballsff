@@ -171,6 +171,7 @@ import { Route as SupportDeleteAccountRouteImport } from './routes/support_.dele
 import { Route as WrappedLeagueIdRouteImport } from './routes/wrapped_.$leagueId'
 import { Route as LeagueAdminBallerRouteImport } from './routes/_league/admin_.baller'
 import { Route as LeagueAdminBracketsRouteImport } from './routes/_league/admin_.brackets'
+import { Route as LeagueAdminBuildsRouteImport } from './routes/_league/admin_.builds'
 import { Route as LeagueAdminCardsRouteImport } from './routes/_league/admin_.cards'
 import { Route as LeagueAdminEngagementRouteImport } from './routes/_league/admin_.engagement'
 import { Route as LeagueAdminFeedbackRouteImport } from './routes/_league/admin_.feedback'
@@ -1081,6 +1082,11 @@ const LeagueAdminBracketsRoute = LeagueAdminBracketsRouteImport.update({
   path: '/admin/brackets',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueAdminBuildsRoute = LeagueAdminBuildsRouteImport.update({
+  id: '/admin_/builds',
+  path: '/admin/builds',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueAdminCardsRoute = LeagueAdminCardsRouteImport.update({
   id: '/admin_/cards',
   path: '/admin/cards',
@@ -1790,6 +1796,7 @@ export interface FileRoutesByFullPath {
   '/stubs/': typeof StubsIndexRoute
   '/admin/baller': typeof LeagueAdminBallerRoute
   '/admin/brackets': typeof LeagueAdminBracketsRoute
+  '/admin/builds': typeof LeagueAdminBuildsRoute
   '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
@@ -2046,6 +2053,7 @@ export interface FileRoutesByTo {
   '/stubs': typeof StubsIndexRoute
   '/admin/baller': typeof LeagueAdminBallerRoute
   '/admin/brackets': typeof LeagueAdminBracketsRoute
+  '/admin/builds': typeof LeagueAdminBuildsRoute
   '/admin/cards': typeof LeagueAdminCardsRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/feedback': typeof LeagueAdminFeedbackRoute
@@ -2310,6 +2318,7 @@ export interface FileRoutesById {
   '/stubs/': typeof StubsIndexRoute
   '/_league/admin_/baller': typeof LeagueAdminBallerRoute
   '/_league/admin_/brackets': typeof LeagueAdminBracketsRoute
+  '/_league/admin_/builds': typeof LeagueAdminBuildsRoute
   '/_league/admin_/cards': typeof LeagueAdminCardsRoute
   '/_league/admin_/engagement': typeof LeagueAdminEngagementRoute
   '/_league/admin_/feedback': typeof LeagueAdminFeedbackRoute
@@ -2574,6 +2583,7 @@ export interface FileRouteTypes {
     | '/stubs/'
     | '/admin/baller'
     | '/admin/brackets'
+    | '/admin/builds'
     | '/admin/cards'
     | '/admin/engagement'
     | '/admin/feedback'
@@ -2830,6 +2840,7 @@ export interface FileRouteTypes {
     | '/stubs'
     | '/admin/baller'
     | '/admin/brackets'
+    | '/admin/builds'
     | '/admin/cards'
     | '/admin/engagement'
     | '/admin/feedback'
@@ -3093,6 +3104,7 @@ export interface FileRouteTypes {
     | '/stubs/'
     | '/_league/admin_/baller'
     | '/_league/admin_/brackets'
+    | '/_league/admin_/builds'
     | '/_league/admin_/cards'
     | '/_league/admin_/engagement'
     | '/_league/admin_/feedback'
@@ -4442,6 +4454,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueAdminBracketsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/admin_/builds': {
+      id: '/_league/admin_/builds'
+      path: '/admin/builds'
+      fullPath: '/admin/builds'
+      preLoaderRoute: typeof LeagueAdminBuildsRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/admin_/cards': {
       id: '/_league/admin_/cards'
       path: '/admin/cards'
@@ -5230,6 +5249,7 @@ interface LeagueRouteRouteChildren {
   LeagueIndexRoute: typeof LeagueIndexRoute
   LeagueAdminBallerRoute: typeof LeagueAdminBallerRoute
   LeagueAdminBracketsRoute: typeof LeagueAdminBracketsRoute
+  LeagueAdminBuildsRoute: typeof LeagueAdminBuildsRoute
   LeagueAdminCardsRoute: typeof LeagueAdminCardsRoute
   LeagueAdminEngagementRoute: typeof LeagueAdminEngagementRoute
   LeagueAdminFeedbackRoute: typeof LeagueAdminFeedbackRoute
@@ -5328,6 +5348,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueIndexRoute: LeagueIndexRoute,
   LeagueAdminBallerRoute: LeagueAdminBallerRoute,
   LeagueAdminBracketsRoute: LeagueAdminBracketsRoute,
+  LeagueAdminBuildsRoute: LeagueAdminBuildsRoute,
   LeagueAdminCardsRoute: LeagueAdminCardsRoute,
   LeagueAdminEngagementRoute: LeagueAdminEngagementRoute,
   LeagueAdminFeedbackRoute: LeagueAdminFeedbackRoute,
