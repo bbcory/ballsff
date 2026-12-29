@@ -6,6 +6,7 @@
  */
 import { colorOf } from "@/lib/city/tab-colors";
 import { HAND, SIGN } from "./corner-paint";
+import { he } from "./notice";
 
 // (Who has which color: one table for the street, its stories and the career's pages.)
 export { colorOf };
@@ -28,6 +29,32 @@ export function split(s: string, most = 72): string[] {
   return cut === undefined ? [s] : [`${s.slice(0, cut).trim().replace(/[,;:]$/, "")}…`, `…${s.slice(cut).trim()}`];
 }
 export const readTime = (s: string) => Math.max(3.6, 1.6 + s.length * 0.065);
+
+/**
+ * A calm street: fewer bubbles, and each worth reading. Who has just called something out to him doesn't again for a good while; nobody calls after somebody who shoots by on his
+ * board; and the small mark for more is only by the one nearest to him, once he goes slowly enough to be asking. What he taps always comes. One for the street. Pure.
+ */
+export const AGAIN = 50, RUSH = 14, STROLL = 5;
+export class Calm {
+  private readonly said = new Map<string, number>();
+  private picture = NaN;
+  private now: { id: string; far: number } | null = null;
+  private was: string | null = null;
+  /** May they say this (`asked`: he tapped)? The second half of a long line comes with the first. */
+  may(id: string, t: number, asked: boolean, speed: number, board: boolean): boolean {
+    const last = this.said.get(id) ?? -Infinity;
+    if (!asked && ((t - last > 12 && t - last < AGAIN) || (board && speed > RUSH))) return false;
+    if (asked || t - last > 12) this.said.set(id, t);
+    return true;
+  }
+  /** Is the mark by them the one that shows? `picture`: a number that changes with every picture; the nearest of the last one it is. */
+  mark(id: string, far: number, picture: number, speed: number): boolean {
+    if (picture !== this.picture) [this.picture, this.was, this.now] = [picture, this.now?.id ?? null, null];
+    if (!this.now || far < this.now.far) this.now = { id, far };
+    return speed < STROLL && this.was === id;
+  }
+}
+const calm = new Calm();
 
 /** Where a bubble w by h goes (its left and top): over the head if it fits under the shop signs, else beside it; never over him, the stick or another. */
 export function place(o: { mouth: [number, number]; head: number; signs: number; w: number; h: number; W: number; H: number; no: readonly Box[]; was?: number | undefined }): { x: number; y: number; side: number } {
@@ -97,6 +124,11 @@ export class Speech {
   private drawn = "";
   private hiding = 0;
   private was: number | undefined;
+  private who = "";
+  /** He tapped it: what comes next is an answer to him. */
+  private asked = false;
+  /** They keep it to themselves just now (Calm). */
+  private mute = false;
   constructor(tap: () => void) {
     if (!document.getElementById("bbs-css")) document.head.append(Object.assign(document.createElement("style"), { id: "bbs-css", textContent: CSS }));
     this.el.className = "bbs";
@@ -106,7 +138,7 @@ export class Speech {
     let at: [number, number] | null = null;
     this.el.onpointerdown = (e) => (e.stopPropagation(), void (at = [e.clientX, e.clientY]));
     this.el.onpointerup = (e) => {
-      if (at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) < 10) tap();
+      if (at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) < 10) (this.asked = true), tap();
       at = null;
     };
     document.body.append(this.el);
@@ -114,6 +146,9 @@ export class Speech {
   /** New words; null: the small one with three dots, which says there is more for a tap. */
   say(id: string, name: string, line: string | null) {
     this.kind = line === null ? "chip" : kindOf(line);
+    this.who = id;
+    if (line === null) this.mute = this.asked = false;
+    else if (!this.mute || this.asked) (this.mute = !calm.may(id, performance.now() / 1000, this.asked, Math.hypot(he.vx, he.vz), he.board)), (this.asked = false);
     this.el.className = `bbs ${this.kind}`;
     this.tab.textContent = this.kind === "ask" ? `${name} ?` : name;
     this.tab.style.background = colorOf(id);
@@ -144,7 +179,8 @@ export class Speech {
   at(mouth: [number, number], head: number, signs: number, no: readonly Box[]): Box {
     this.show();
     const [w, h] = this.size;
-    const chip = this.kind === "chip";
+    const chip = this.kind === "chip", him = no[0];
+    if (this.mute || (chip && he.on && !calm.mark(this.who, him ? Math.hypot(mouth[0] - (him[0] + him[2]) / 2, mouth[1] - (him[1] + him[3]) / 2) : 0, he.at, Math.hypot(he.vx, he.vz)))) return (this.el.style.visibility = "hidden"), [0, 0, 0, 0];
     const p = place({ mouth, head, signs, w, h: h + 10, W: window.innerWidth, H: window.innerHeight, no, was: this.was });
     this.was = p.side;
     // (A small one that would lie on another stays away: the words come first.)

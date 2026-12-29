@@ -6,9 +6,10 @@
 import * as THREE from "three";
 import { piecesOf, type Outfit } from "@/components/park/clothes/wear";
 import type { CityFigures } from "./figures";
-import { inSight } from "./fewer";
+import { inSight, looking } from "./fewer";
 import { alive, loadFull, walker, wardrobe } from "./full";
 import { carried } from "./carried";
+import { isWoman } from "./cast";
 import { BI } from "@/components/rebuild/athlete/athlete";
 import type { WayName } from "./stances";
 import { ghostly } from "./ghost";
@@ -18,13 +19,12 @@ import { HERS, styleOf, wear, type FigureLook, type FigurePose, type FullPerson 
 export interface Swap { look: FigureLook; figs: CityFigures | null; i: number; box: boolean; pose?: FigurePose | undefined; /** How he stands (figures.ts standsAs): the full one stands the same way. */ way?: WayName | undefined; /** Not out at this hour (comings.ts): the same one is somewhere else then. */ away?: boolean; /** Walks beside a friend: the head turns with the plain one's. */ pal?: boolean }
 
 const [FAR, KEEP, MOST] = [66, 78, 7];
-const WOMEN = new Set(["sunhat", "student", "twin-b", "teen"]);
 
 /** The same person, in full. */
 export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false, way?: WayName, goes = false): FullPerson {
   // (Out walking: what they have with them, the same as their plain one.)
   const has = goes && !box && !sits && !way ? carried(l.id) : null;
-  const her = WOMEN.has(l.id), small = l.size < 0.8;
+  const her = isWoman(l.id), small = l.size < 0.8;
   const shirt = night ? l.night.shirt : l.shirt, second = (night && l.night.second) || l.second, head = (night && l.night.head) || l.head;
   const hat: Outfit["hat"] = head === "cap" || head === "sun" ? "cap" : head === "back" ? "capback" : head === "beanie" || head === "hood" ? "beanie" : "none";
   // (Which of these somebody is, from their name: the same one near or far, today and tomorrow.)
@@ -32,7 +32,7 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false
   const cloth = ([{ topP: "stripes" }, { topX: "plaid" }, { topP: "block" }, { topX: "checks" }, { topX: "split" }, { front: "sun" }, { topP: "patches" }, { topX: "dots" }] as const)[n % 8]!;
   const over = l.id === "porter" ? "vest" : l.bare && !night ? "tee" : (["ltee", "polo", "zipped", "jacket", "vest"] as const)[n % 5]!;
   const o = wear([over, shirt, second], [l.shorts ? "shorts" : (["jeans", "longs", "cargo", "joggers"] as const)[n % 4]!, l.legs, second], ["runner", l.shoes, shirt, "#f4f4f0"], [hat, second, shirt], { ...cloth, printC: second, ...(bag || has?.pack ? { bag: "yes" as const, bagC: second } : {}) });
-  const style = head === "bald" ? "bald" : head === "bun" || head === "tail" ? "rowtails" : head === "long" ? "long" : head === "big" ? "afro" : "short";
+  const style = head === "bald" ? "bald" : head === "bun" || head === "tail" ? "rowtails" : head === "long" ? "long" : head === "big" ? "afro" : her ? "long" : "short";
   return {
     id: "city-near-" + l.id, name: l.doing, age: l.age, doing: l.doing, story: "Somebody of Coral Street.", size: 0.95 * l.size,
     look: {
@@ -42,7 +42,7 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false
         hair: { style, color: l.hair }, beard: { style: !her && l.age > 45 ? "stubble" : "none", color: l.hair }, brow: { style: her ? 7 : 6, color: l.hair }, eye: "#35231a", marks: {},
       },
     },
-    day: o, night: o, ...(sits ? { pose: "b_sit" as const, pack: "nba-offball" as const } : way ? { pose: "i_tall" as const, way } : { pose: "i_tall" as const, walks: 1 as const }), holds: box ? "toolbox" : has?.phone ? "phone" : null, ...(has?.pocket ? { pocketed: true } : {}), arms: has?.pocket ? ["pocket", "side"] : ([["side", "pocket"], ["hip", "side"], ["back", "back"], ["pocket", "pocket"]] as const)[n % 4]!,
+    day: o, night: o, ...(sits ? { pose: "b_sit" as const, pack: "nba-offball" as const } : way ? { pose: "i_tall" as const, way } : { pose: "i_tall" as const, walks: 1 as const }), holds: box ? "toolbox" : has?.phone ? "phone" : has?.bag ? "bag" : null, ...(has?.pocket ? { pocketed: true } : {}), arms: has?.pocket ? ["pocket", "side"] : ([["side", "pocket"], ["hip", "side"], ["back", "back"], ["pocket", "pocket"]] as const)[n % 4]!,
     ...(small ? { head: 1.2 } : her ? { head: 1.08, hands: 0.85, feet: 0.88, close: 0.06 } : { head: 1.04 }),
   };
 }
@@ -78,6 +78,8 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
   return (_t: number, dt: number) => {
     // (Asked for now: the camera is made after the people.)
     const cam = camOf();
+    // (Which way this street's camera looks. Only Coral Street said so: on the others whoever came near was asked for in Coral's last picture, and vanished.)
+    looking(cam);
     for (const a of all) if (a.on && a.s.away) (a.on = false), (a.one.ath.root.visible = false);
     const here = all.filter((a) => a.s.figs && !a.s.away).map((a) => {
       const w = a.s.figs!.where(a.s.i);

@@ -16,6 +16,7 @@ import { FIGURES, styleOf, type FigureLook, type FigurePose } from "./people";
 import { handShape, settle, waysOn } from "./figure-ways";
 import { clothes, shoulderBall } from "./figure-clothes";
 import { carried } from "./carried";
+import { another } from "./cast";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
 export interface Spot {
@@ -92,6 +93,8 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   const steps = as in STEPS && !live && !as.startsWith("s-");
   const lies = as.startsWith("s-lie");
   const goes = as in STEPS && live;
+  // (Who stands has legs that can step as well: he makes room for somebody who comes at him, strollers.ts Aside.)
+  const treads = live && !goes && !/^(s-|sit|rail|fence)/.test(as);
   const way = as.startsWith("way-") ? WAYS[as.slice(4) as WayName] : null;
   const pose = way ? (farPose(asBuilt(way, l.age, l.wide)) as (typeof POSES)[string]) : (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as]!);
   // (Every third walker has a hand in the pocket, and that arm doesn't swing.)
@@ -149,7 +152,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     // (For the finish: 1 skin, 2 hair, 0 everything that is cloth or a thing.)
     out.kind.push(part === 1 || skinned.has(part) ? 1 : part === 2 || hairy.has(part) ? 2 : part === 5 || part === 6 || part > 7 ? 3 : printed / 10);
     out.side.push(at_);
-    out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) && !(pocketed && limb === 2) && !(as.startsWith("s-") && Math.abs(limb) === 2) ? limb : 0);
+    out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) && !(pocketed && limb === 2) && !(as.startsWith("s-") && Math.abs(limb) === 2) ? limb : treads && Math.abs(limb) === 1 ? limb : 0);
   };
   for (let t = 0; t < P.count; t += 3) {
     let part = K.getX(t);
@@ -557,7 +560,8 @@ export class CityFigures {
 
 /** A painted bystander (no face) as one of the plain ones, in the same clothes, spot and size. `n`: which of them, so no two neighbours match. */
 export function facedSpot(p: { x: number; y: number; z: number; turn: number; shirt: THREE.Color; legs: THREE.Color; pose: number; size: number }, n: number): Spot {
-  const l = FIGURES[(n * 5 + 3) % FIGURES.length]!, shirt = `#${p.shirt.getHexString()}`, legs = `#${p.legs.getHexString()}`;
+  // (A grown one, and nobody's double: cast.ts.)
+  const grown = FIGURES.filter((f) => f.age > 12), l = another(grown[(n * 5 + 3) % grown.length]!, 700 + n), shirt = `#${p.shirt.getHexString()}`, legs = `#${p.legs.getHexString()}`;
   const pose = (p.pose === 1 ? "sitB" : p.pose === 2 || p.y > 3 ? "rail" : (["pocket", "fold", "film"] as const)[n % 3]!) as FigurePose;
   return { look: { ...l, shirt, legs, size: p.size, night: { ...l.night, shirt } }, x: p.x, y: p.y, z: p.z, turn: p.turn, pose };
 }

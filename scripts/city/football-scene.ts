@@ -20,7 +20,7 @@ import { walls } from "./corner-paint";
 import { CityFigures, strideOf, type Spot, standsAs } from "./figures";
 import { ofWalkers } from "./rain";
 import type { Swap } from "./near-far";
-import { type Body2, Strollers, WIDE } from "./strollers";
+import { Aside, type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
 import { HOME } from "./catch-plays";
@@ -37,7 +37,9 @@ import { doorPictures, doors, FIELD_DOORS } from "./street-doors";
 import { fieldFine, shelves } from "./hoops-fine";
 import { WALLS } from "./walls";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
-import { FIGURES, type FigurePose } from "./people";
+import { another, Cast } from "./cast";
+import { type FigureLook, FIGURES, type FigurePose } from "./people";
+import type { WayName } from "./stances";
 import { c3, mid, streetKit, sub } from "./street-kit";
 
 /** Afternoon: the sun stands low over the end of the street, a little to the right. */
@@ -532,9 +534,14 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   // ── the people ──
   const spots: Spot[] = [];
   const who = (id: string) => FIGURES.find((f) => f.id === id)!;
-  const stand = (id: string, x: number, y: number, z: number, turn: number, pose?: FigurePose) => {
-    const look = who(id);
-    spots.push({ look, x, y, z, turn, ...(pose ? { pose } : {}) });
+  // (Nobody twice: cast.ts. Those who play a scene or run the chalk plays are there first, the others keep off their colors.)
+  const cast = new Cast(), playing = SCENES.field(night), told = new Set<FigureLook>();
+  for (const s of playing.spots) if (!s.thing && !told.has(s.look)) told.add(s.look), cast.at(s.look, s.x, s.z);
+  cast.at(who("twin-a"), ...HOME);
+  /** `way`: how they stand (stances.ts), in place of a pose. */
+  const stand = (id: string, x: number, y: number, z: number, turn: number, pose?: FigurePose, way?: WayName) => {
+    const look = cast.at(id, x, z);
+    spots.push({ look, x, y, z, turn, ...(pose ? { pose } : {}), ...(way ? { way } : {}) });
     if (pose !== "walk" && pose !== "carry") S.casters.push({ pole: [x, z], h: 5.6 * look.size, r: 0.75 });
   };
   const R = Math.PI / 2;
@@ -561,7 +568,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("hooper", -57, 0.5, -44, 2.4, "film");
   stand("skater", -31, 0.5, -84, -0.6, "film");
   // The chain man at the Lot's gate, an old orange vest, the down marker in his hand.
-  const chain = { ...who("fisher"), shirt: "#f07a28", second: "#27324f", night: { shirt: "#f07a28" } };
+  const chain = { ...another(who("fisher"), 41), shirt: "#f07a28", second: "#27324f", night: { shirt: "#f07a28" } };
   spots.push({ look: chain, x: 22.6, y: 0.5, z: -117.6, turn: -R - 0.5, pose: "pocket" });
   S.casters.push({ pole: [22.6, -117.6], h: 5.8, r: 0.75 });
   bar([21.7, 0.5, -116.3], [21.7, 7.4, -116.3], 0.1, col("#f07a28"));
@@ -573,11 +580,11 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   // On the Lot: five who walk through a play, two on the bench.
   const men: [string, number, number, number, string][] = [["hooper", 62, -120, 0.4, "#c8503f"], ["runner", 74, -134, -0.3, "#c8503f"], ["big-man", 80, -118, 0.2, "#c8503f"], ["skater", 92, -140, 2.9, "#1f8f95"], ["painter", 70, -150, 3.3, "#1f8f95"], ["fisher", 86, -128, 3.0, "#1f8f95"]];
   for (const [id, x, z, turn, shirt] of men) {
-    const l = who(id);
+    const l = another(who(id), 60 + Math.round(x));
     spots.push({ look: { ...l, shirt, shorts: true, head: "short", night: { shirt } }, x, y: 0, z, turn, pose: "pocket" });
     S.casters.push({ pole: [x, z], h: 5.8, r: 0.8 });
   }
-  for (const [x, z, turn, id] of [[56, -90, 3.0, "teen"], [100, -170, 0.2, "hooper"]] as const) spots.push({ look: { ...who(id), shirt: "#1f8f95", shorts: true, night: { shirt: "#1f8f95" } }, x, y: 0, z, turn, pose: "walk" });
+  for (const [x, z, turn, id] of [[56, -90, 3.0, "teen"], [100, -170, 0.2, "hooper"]] as const) spots.push({ look: { ...another(who(id), 50 + Math.round(x)), shirt: "#1f8f95", shorts: true, night: { shirt: "#1f8f95" } }, x, y: 0, z, turn, pose: "walk" });
   stand("nurse", F.x0 - 4.2, 0.2, -126, R, "sitB");
   stand("teen", F.x0 - 4.2, 0.2, -130, R + 0.2, "sitA");
   // Ramp Street: two who have just raced to the way up, one who waits for them, three at the rail, a kid with the team's cap.
@@ -588,12 +595,12 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("mother", 259.4, 0.5, -250.8, R, "rail");
   stand("twin-a", 259.6, 0.5, -247.4, R, "rail");
   stand("grandpa", 252, 0.5, -218, R, "sitB");
-  stand("painter", 172, 0.5, -217, Math.PI, "fold");
+  if (!WALLS) stand("painter", 172, 0.5, -217, Math.PI, "fold");
   stand("student", 92, 0.5, -216.6, R, "walk");
-  stand("runner", 190, 0.5, -256.4, -R, "walk");
-  for (const [id, x, z, turn] of [["busker", 284, -219, 2.3], ["sunhat", 292.4, -219.8, -2.4], ["nurse", 290, -229.6, -0.4]] as const) spots.push({ look: who(id), x, y: -1.6, z, turn, pose: "sitB" });
+  if (!WALLS) stand("runner", 190, 0.5, -256.4, -R, "walk");
+  for (const [id, x, z, turn] of [["busker", 284, -219, 2.3], ["sunhat", 292.4, -219.8, -2.4], ["nurse", 290, -229.6, -0.4]] as const) spots.push({ look: cast.at(id, x, z), x, y: -1.6, z, turn, pose: "sitB" });
   // On the sand, barefoot: six at it.
-  for (const [i, [x, z]] of ([[288, -250], [296, -262], [304, -246], [310, -258], [294, -238], [306, -270]] as const).entries()) spots.push({ look: { ...who(["hooper", "skater", "painter", "runner", "big-man", "student"][i]!), shorts: true, shirt: i % 2 ? "#1f8f95" : "#f0b84a", night: { shirt: i % 2 ? "#1f8f95" : "#f0b84a" } }, x, y: -2.2, z, turn: (i * 2.4) % 6.2, pose: i % 3 ? "pocket" : "walk" });
+  for (const [i, [x, z]] of (([[288, -250], [304, -246], [296, -262], [310, -258], [294, -238], [306, -270]] as const).slice(0, WALLS ? 3 : 6)).entries()) spots.push({ look: { ...another(who(["hooper", "skater", "painter", "runner", "big-man", "student"][i]!), 80 + i), shorts: true, shirt: i % 2 ? "#1f8f95" : "#f0b84a", night: { shirt: i % 2 ? "#1f8f95" : "#f0b84a" } }, x, y: -2.2, z, turn: (i * 2.4) % 6.2, pose: i % 3 ? "pocket" : "walk" });
   // By the big things near the gate (street-front.ts).
   const glossy = shines() ? new Shine(H) : undefined;
   await streetFront({ ...S, S: glossy }, "field", rest);
@@ -603,7 +610,15 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   if (WALLS) {
     // The cart's seller and who buys, one who looks over a car, one behind the counter by the gate.
     stand("shopkeeper", 14, 0.5, -134, -R, "pocket"), stand("nurse", 5.2, 0, -133.2, R - 0.3, "fold"), stand("twin-b", 5.4, 0, -136.4, R + 0.2, "pocket");
-    stand("painter", -14.6, 0.5, -175.4, R, "fold");
+    // Two over a car: one tells what he would do with it, the other laughs.
+    stand("painter", -14.6, 0.5, -175.2, R - 0.5, undefined, "tells"), stand("hooper", -14.4, 0.5, -178.8, 2.2, undefined, "laughs");
+    // Three at the long bench: two sit, one stands before them with the story.
+    stand("student", -21.2, 0.5, -126.2, R, "sitB"), stand("grandpa", -21.2, 0.5, -129.8, R - 0.2, "sitB"), stand("runner", -17.6, 0.5, -128.2, -R, undefined, "tells");
+    // The stop: one sits, one looks where the tram stays, two read something on a phone together.
+    stand("busker", 7.4, 0.5, -257.7, 0, "sitB"), stand("teen", 1.4, 0.5, -255.6, R - 0.2, undefined, "waits");
+    stand("skater", 16.6, 0.5, -255.2, -0.9, undefined, "shows"), stand("student", 18.6, 0.5, -254.4, -1.7, undefined, "peeks");
+    // Out of the ice shop: a mother and her two.
+    stand("mother", -18.4, 0.5, -249.2, 0.7, undefined, "hip"), stand("twin-a", -16.8, 0.5, -246.4, 2.9, "fold"), stand("twin-b", -19.4, 0.5, -246, 2.6, "pocket");
     stand("sunhat", 27.2, 0.5, 34.6, -R, "rail");
   }
   // Those who walk the street.
@@ -616,13 +631,16 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const lit = (i: number): PeopleLight => pass.people(lamps[i]!);
   // (strollers.ts: they step round him and each other.)
   let stands: Body2[] = [];
-  const goers = new Strollers((x, z) => free(x, z, [], FIELD_GROUND), () => stands);
+  const stood: [number, number][] = [], room = new Aside((x, z) => free(x, z, [], FIELD_GROUND), () => goers.bodies());
+  const goers: Strollers = new Strollers((x, z) => free(x, z, [], FIELD_GROUND), () => stands);
   const goerSpot: number[] = [];
+  /** Where those who make room are just now, by their place in `spots`. */
+  const feet = new Map<number, [number, number]>();
   const sets = new Map<number, Spot[]>();
   const shown = new Map<number, CityFigures>();
   const swaps: Swap[] = [];
   // (What goes on there, street-scenes.ts: in the same batches, but nobody's in the way.)
-  const playing = SCENES.field(night), placed = new Map<number, [CityFigures, number]>();
+  const placed = new Map<number, [CityFigures, number]>();
   spots.push(...playing.spots);
   for (const sp of spots) {
     const i = near(sp.x, sp.z);
@@ -635,6 +653,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     group.add(figs.group);
     list.forEach((sp, k) => void (sp.play && placed.set(playing.spots.indexOf(sp), [figs, k])));
     list.forEach((sp, k) => void (sp.play || swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) })));
+    // (Who stands on the street makes room for him. Who sits, leans on a fence or is by a counter stays: one goes round those.)
+    for (const [k, sp] of list.entries()) if (!sp.play && !/^(walk|carry|sit|rail|fence)/.test(sp.pose ?? sp.look.pose) && sp.x < LOT_AT.fence && (sp.y ?? 0) >= 0) (feet.set(spots.indexOf(sp), [sp.x, sp.z]), room.add({ figs, i: k, turn: sp.turn, stride: strideOf(sp.look), at: feet.get(spots.indexOf(sp))! }));
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
       const stride = strideOf(sp.look), far = sp.x > 270 ? 14 : sp.x > 40 ? 34 : sp.z < -150 ? 30 : 38;
@@ -757,16 +777,25 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     figs.here(j, on);
     if (on) figs.walker(j, x, z, turn, phase), figs.lift(j, y);
   });
-  stands = spots.filter((q) => !q.play && q.pose !== "walk" && q.pose !== "carry").map((q) => ({ x: q.x, z: q.z, r: WIDE }));
+  const still = spots.map((q, i) => ({ q, at: feet.get(i) ?? ([q.x, q.z] as [number, number]) })).filter(({ q }) => !q.play && q.pose !== "walk" && q.pose !== "carry");
+  stands = still.map(({ at: [x, z] }) => ({ x, z, r: WIDE }));
+  const reach = still.map(({ q }) => q.x < LOT_AT.fence || (q.z < RAMP.walk[1] && q.x < RAMP.x1));
+  stood.push(...still.filter((_, i) => reach[i]).map((s) => s.at));
   return {
     group,
     lights,
     you: [1.5, 0, 33, Math.PI],
-    stood: spots.filter((q) => !q.play && q.pose !== "walk" && q.pose !== "carry" && (q.x < LOT_AT.fence || (q.z < RAMP.walk[1] && q.x < RAMP.x1))).map((q) => [q.x, q.z]),
+    stood,
     walkers: () => goers.all.filter((w) => w.x < LOT_AT.fence || (w.z < RAMP.walk[1] && w.x < RAMP.x1)).map((w) => [w.px, w.pz]),
     tick(t) {
       u.t.value = t;
       goers.step(t);
+      room.step(t);
+      still.forEach(({ at: [x, z] }, i) => ((stands[i]!.x = x), (stands[i]!.z = z)));
+      for (const [spot, [x, z]] of feet) {
+        const [r, y] = [1.7 * spots[spot]!.look.size, (spots[spot]!.y ?? 0) + 0.05];
+        if (under.getX(spot * 4) !== Math.fround(x - r) || under.getZ(spot * 4) !== Math.fround(z + r)) [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], k) => under.setXYZ(spot * 4 + k, x + dx!, y, z + dz!)), (under.needsUpdate = true);
+      }
       play(t);
       rains(t);
       for (const [j, [x, z]] of goers.at().entries()) {
