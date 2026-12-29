@@ -140,8 +140,8 @@ PLACES["THE LOT"] = {
   body: { Junie: GUEST },
   seen: [{ says: /^The Lot has hard dirt|^You're a lineman for an hour|^She points at a kid/, shot: "all" }],
   shots: {
-    all: { from: [9.4, 7.4, -82.6], to: [27, 3.2, -97.6], deg: 38, up: { from: [8, 7.6, -80.6], to: [22, 3.6, -94], deg: 64 } },
-    junie: { from: [14.4, 5.7, -88], to: [21.6, 4.2, -92.6], deg: 26, up: { deg: 44 } },
+    all: { from: [8.6, 7.2, -98], to: [24, 3.8, -89.8], deg: 36, up: { from: [8, 7.6, -80.6], to: [22, 3.6, -94], deg: 64 } },
+    junie: { from: [16.2, 5.7, -86.8], to: [21.6, 4.2, -92.6], deg: 27, up: { deg: 44 } },
     you: { from: [21.8, 5.4, -94.6], to: [15.2, 5.4, -91.2], deg: 38, up: { deg: 56 } },
   },
 };
