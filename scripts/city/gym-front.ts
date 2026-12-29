@@ -139,7 +139,7 @@ export function oldGym(k: Tools): void {
   slab(20.9, 27, 18, 23.4, mid - 15.6, mid + 15.6, CREAM, { dayGlow: c3(0.76, 0.72, 0.63), glow: c3(0.5, 0.33, 0.15) });
   slab(20.4, 27, 23.4, 24.3, mid - 16.4, mid + 16.4, CREAM, { dayGlow: c3(1, 0.94, 0.8) });
   slab(21.2, 26.4, 17.8, 18, mid - 15, mid + 15, k.paleBulb, { glow: c3(3, 1.9, 0.8), dayGlow: c3(0.9, 0.8, 0.6) });
-  G.wall([20.8, 18.6, mid - 11.4], [20.8, 18.6, mid + 11.4], 4.2, M.gymName, { cell: 6, tint: c3(1.6, 1.5, 1.35), glow: c3(2, 1.5, 0.85), flat: c3(1.05, 1, 0.9) });
+  G.wall([20.8, 13.9, mid - 6], [20.8, 13.9, mid + 6], 4.5, M.gymBoard, { cell: 6, tint: c3(1.6, 1.5, 1.35), glow: c3(2, 1.5, 0.85), flat: c3(1.05, 1, 0.9) });
   const gable = new THREE.Shape([new THREE.Vector2(-16.4, 0), new THREE.Vector2(16.4, 0), new THREE.Vector2(0, 10.6)]);
   T.add(new THREE.ExtrudeGeometry(gable, { depth: 5.4, bevelEnabled: false }).rotateY(-Math.PI / 2), CORAL, new THREE.Matrix4().makeTranslation(26.8, 24.3, mid), { dayGlow: c3(0.8, 0.31, 0.17), glow: c3(0.5, 0.17, 0.08) });
   for (const s of [-1, 1]) bar([21, 24.2, mid + s * 17.4], [21, 35.6, mid], 0.6, CREAM);

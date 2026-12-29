@@ -18,6 +18,7 @@ export interface Signs {
   gymWall: UV;
   gymDoors: UV;
   gymName: UV;
+  gymBoard: UV;
   arch: UV;
   winner: UV;
   next: UV;
@@ -302,6 +303,17 @@ export function signs(a: Atlas): Signs {
     text(c, "THE OLD GYM", w / 2, h * 0.54, SIGN(54), "#5a2f22");
     glows(g, 0, 0, w, h, 0.16);
   });
+  // (In two lines for over the gym's door: in the ring an upright phone sees about 14 ft of the wall, up to 20 ft high.)
+  const gymBoard = a.slot(352, 132, (c, g, w, h) => {
+    c.fillStyle = "#d9cbb2";
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = "#5a2f22";
+    c.lineWidth = 6;
+    c.strokeRect(7, 7, w - 14, h - 14);
+    text(c, "THE", w / 2, h * 0.29, SIGN(40), "#5a2f22");
+    text(c, "OLD GYM", w / 2, h * 0.67, SIGN(64), "#5a2f22");
+    glows(g, 0, 0, w, h, 0.16);
+  });
   const arch = a.slot(64, 64, (c, _g, w, h) => {
     // The iron of the gate: painted, chipped.
     c.fillStyle = "#24506a";
@@ -471,5 +483,5 @@ export function signs(a: Atlas): Signs {
     }
     worn(c, w, h, 83, 0.8);
   });
-  return { boss: bossWall, hoops, cage, cageBoard, gymWall, gymDoors, gymName, arch, winner, next, shoot, shootName, drying, asks, arena, streetA, streetB, tramHoops, shutter };
+  return { boss: bossWall, hoops, cage, cageBoard, gymWall, gymDoors, gymName, gymBoard, arch, winner, next, shoot, shootName, drying, asks, arena, streetA, streetB, tramHoops, shutter };
 }

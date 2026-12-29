@@ -472,6 +472,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
       { at: [mx, -79], rx: 40, rz: 46, c: c3(3.2, 3.6, 4.4) },
       { at: [-18, -146], rx: 9, rz: 14, c: c3(1.3, 0.95, 0.5) },
       { at: [18, -148], rx: 8, rz: 10, c: c3(1.0, 1.05, 1.0) },
+      // (The far end by the rail: without it the road underfoot was black there on a phone.)
+      { at: [0, -126], rx: 26, rz: 34, c: c3(1.9, 1.45, 1.0) },
       { at: [0, -14], rx: 13, rz: 9, c: c3(0.9, 0.5, 0.25) },
       { at: [22, 14], rx: 10, rz: 20, c: c3(0.5, 0.35, 0.2) },
     ],

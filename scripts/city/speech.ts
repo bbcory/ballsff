@@ -55,6 +55,8 @@ export class Calm {
   }
 }
 const calm = new Calm();
+/** Who is answering him just now: he tapped them, and their words are up. */
+export const answering = new Set<string>();
 
 /** Where a bubble w by h goes (its left and top): over the head if it fits under the shop signs, else beside it; never over him, the stick or another. */
 export function place(o: { mouth: [number, number]; head: number; signs: number; w: number; h: number; W: number; H: number; no: readonly Box[]; was?: number | undefined }): { x: number; y: number; side: number } {
@@ -147,8 +149,9 @@ export class Speech {
   say(id: string, name: string, line: string | null) {
     this.kind = line === null ? "chip" : kindOf(line);
     this.who = id;
-    if (line === null) this.mute = this.asked = false;
-    else if (!this.mute || this.asked) (this.mute = !calm.may(id, performance.now() / 1000, this.asked, Math.hypot(he.vx, he.vz), he.board)), (this.asked = false);
+    if (line === null) (this.mute = this.asked = false), answering.delete(id);
+    else if (this.asked) answering.add(id);
+    if (line !== null && (!this.mute || this.asked)) (this.mute = !calm.may(id, performance.now() / 1000, this.asked, Math.hypot(he.vx, he.vz), he.board)), (this.asked = false);
     this.el.className = `bbs ${this.kind}`;
     this.tab.textContent = this.kind === "ask" ? `${name} ?` : name;
     this.tab.style.background = colorOf(id);
@@ -171,6 +174,7 @@ export class Speech {
   }
   /** Goes softly. */
   hide() {
+    answering.delete(this.who);
     if (this.el.style.display !== "block" || this.hiding) return;
     this.el.classList.add("out");
     this.hiding = window.setTimeout(() => ((this.el.style.display = "none"), (this.hiding = 0), (this.was = undefined)), 250);
