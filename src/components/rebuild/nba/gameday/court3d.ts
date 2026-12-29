@@ -9,6 +9,7 @@
  * post-processing (unless the New picture is picked: picture.ts), textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
+import { landing } from "@/lib/rebuild/nba/play/bigman";
 import { SceneFaces, type SceneLooks } from "./scene-faces";
 import { courtRenderer, keepCourtSurface } from "./court-surface";
 import { emptied } from "@/components/rebuild/gameday/let-go";
@@ -36,6 +37,7 @@ import { boardAt, boardSwing, hardness, LET, offBoard } from "./off-board";
 import { Duo } from "./duo";
 import { type Ending, NightEnd } from "./night-end";
 import { Landing } from "./landing";
+import { PostPairs } from "./post-pairs";
 import { Check, CHECK_GAP, CHECK_LONG, CHECK_SHORT, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
@@ -560,6 +562,9 @@ export class Court3D {
   /** Camera angle still to turn after the ball changes ends (0 = settled). */
   private yaw = 0;
   private ringOut: THREE.Mesh;
+  private drop: THREE.Mesh;
+  private dropClose: THREE.Mesh;
+  private boxed: THREE.Mesh;
   private ringIn: THREE.Mesh;
   private ringMat: THREE.MeshBasicMaterial;
   private mark: THREE.Mesh;
@@ -762,6 +767,27 @@ export class Court3D {
       m.renderOrder = 2;
       this.scene.add(m);
     }
+    // Career: where a ball off the rim comes down (bigman.ts).
+    // (Gold like the other good spots, thick and big, with a ring that closes on it as the ball comes down: when to jump.)
+    const dropGeo = new THREE.RingGeometry(1.7, 2.6, 48);
+    const closeGeo = new THREE.RingGeometry(2.45, 2.7, 48);
+    const onGeo = new THREE.RingGeometry(1.5, 1.9, 40);
+    const dropMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+    this.drop = new THREE.Mesh(dropGeo, dropMat);
+    this.dropClose = new THREE.Mesh(closeGeo, dropMat);
+    this.drop.add(this.dropClose);
+    // The man he is boxing out.
+    const onMat = new THREE.MeshBasicMaterial({ color: 0x5fe0ff, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+    this.boxed = new THREE.Mesh(onGeo, onMat);
+    this.boxed.rotation.x = -Math.PI / 2;
+    this.boxed.renderOrder = 2;
+    this.boxed.visible = false;
+    this.scene.add(this.boxed);
+    this.drop.rotation.x = -Math.PI / 2;
+    this.drop.renderOrder = 2;
+    this.drop.visible = false;
+    this.scene.add(this.drop);
+    this.disposables.push(dropGeo, closeGeo, onGeo, dropMat, onMat);
     // Your player: a ring under his feet.
     this.markMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
     const markGeo = new THREE.RingGeometry(1.25, 1.85, 48);
@@ -2063,6 +2089,8 @@ export class Court3D {
       if (ev.k === "steal" || ev.k === "reb") this.wonAt = ev.n;
       if (ev.k === "move" && sim.ents[ev.e]) this.rigs[arcadeMoves() ? beatenMan(sim.ents[ev.e]!, ev.beat, sim.ents) : sim.ents[ev.e]!.man]?.beat(ev.timed ? ev.beat : 0, ev.n);
       this.react(sim, ev);
+      // (Backing down: a shoulder into the man on his back.)
+      if (ev.k === "bump") this.rigs[ev.e]?.shoulder(false), this.rigs[ev.on]?.shoulder(true);
       if (ev.k === "make" && ev.kind === "dunk") this.slam = { e: ev.e, at: this.clock };
       // (Dunked on: the ball is dead after it, so he may lie there for a moment. rules.ts puts very few of them down itself.)
       const over = ev.k === "make" && ev.kind === "dunk" && sim.park?.rules.court && has("bk_sit", "nba") ? ev.over : undefined, it = over === undefined ? undefined : sim.ents[over];
@@ -2616,6 +2644,7 @@ export class Court3D {
   }
 
   /** Move everything along without drawing (screenshots settle the camera this way). */
+  private readonly post = new PostPairs();
   pose(sim: HoopSim, dt: number) {
     if (this.kitsNow) this.frame(sim, this.kitsNow, dt, sim.handler()?.i ?? 0, false);
   }
@@ -2830,6 +2859,8 @@ export class Court3D {
       this.together(sim, dt, holder);
       this.checks(sim, dt);
     }
+    // (Two big men leaning on each other: the second is brought to the first one's back.)
+    if (arcadeMoves() && !this.staged) this.post.place(sim.ents, this.rigs, (e) => ({ x: this.wx(e.x), z: this.wz(e.y) }), { x: cx.rim.x, z: cx.rim.z }, dt, this.snap);
     // (Decided as the ball left the hand, and told as it is knocked away: he has those few steps to get his hand there.)
     const blockBy = knocker(sim);
     if (arcadeMoves() && b.state === "shot" && b.fl && blockBy >= 0 && this.knocked !== b.fl && !(sim.arc?.rules as { stunts?: boolean } | undefined)?.stunts) {
@@ -2910,6 +2941,7 @@ export class Court3D {
       this.rigs[i]!.update(e, cx);
       this.rigs[i]!.sway?.step(dt, this.snap);
     }
+    if (arcadeMoves() && !this.staged) this.post.arms(this.rigs, holder);
     this.showGuest(sim, cx);
 
     // Ball: where his hands have it while he holds it, otherwise where the game says.
@@ -3141,6 +3173,17 @@ export class Court3D {
     }
     this.paintUnder(me && !(this.ringOut.visible && cueOn === me) ? me : undefined, dt);
     if (me && this.underArt?.mesh.visible) this.mark.visible = false;
+    const at = landing(sim);
+    this.drop.visible = !!at;
+    if (at) {
+      this.drop.position.set(this.wx(at[0]), 0.05, this.wz(at[1]));
+      // (On the gold ring itself as the ball gets down to hand height.)
+      const wide = 1 + Math.min(1, at[2]) * 1.1;
+      this.dropClose.scale.set(wide, wide, 1);
+    }
+    const man = sim.boxOn >= 0 ? sim.ents[sim.boxOn] : undefined;
+    this.boxed.visible = !!man;
+    if (man) this.boxed.position.set(this.wx(man.x), 0.048, this.wz(man.y));
     if (me && this.mark.visible) {
       this.mark.position.set(this.wx(me.x), 0.035, this.wz(me.y));
       // (Under him where he lies, not where the game has him on his way to.)

@@ -6,6 +6,7 @@
  * has happened (the game's events, with their steps) and who he is. Never Math.random, and never where he is or how fast
  * he goes, which differ a little from phone to phone: `twoPhones` leaves the side of the floor out of it.
  */
+import { hookOf } from "./post-moves";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Ent, Ev, MoveKind, PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { Foot, ShotKind } from "@/lib/rebuild/nba/play/shot";
@@ -313,6 +314,7 @@ function byFit(all: readonly Move[], u: number, p: PPlayer): Move {
 function pickShot(p: PPlayer, s: Scene, righty: boolean, st: string, last = "", arcade = false): Finish {
   const me = (id: Move): Finish => ({ id, mirror: !righty, ...HANG0 });
   if (s.kind === "ft") return me(LINE[Math.floor(roll("line", p.id) * LINE.length)]!);
+  if (arcade && st === "hook") return me(hookOf(roll("hook", s.n, p.id)));
   if (SHOTS[st]) return me(SHOTS[st]!);
   const h = roll("shot", s.n, p.id);
   // (A man has his own shot: one with his feet set, one off the dribble, and never the same of the two twice running.)

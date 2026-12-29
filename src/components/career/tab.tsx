@@ -17,6 +17,7 @@ import { CreatePlayer } from "./create";
 import { OpenCreate, writeDraft } from "./open-create";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
+import { CareerIntro, startIntro } from "./intro";
 import { PLAIN_LOOK } from "./look-editor";
 import { keep, slotParam } from "./use-career";
 
@@ -49,6 +50,7 @@ export function CareerTab() {
     void loadKit(sport).then((k) => !gone && setKit(k), () => !gone && (setFailed(true), setKit(null)));
     return () => void (gone = true);
   }, [sport, n]);
+  useEffect(() => void startIntro(), []);
   const open = (slot: number) => void navigate({ to: "/rebuild/$slot", params: { slot: slotParam(sport, slot) }, search: { tab: "hub" } });
   /** Keeps a new player. The spots are read again first, so he never lands on somebody kept since this page opened. */
   const starting = useRef(false);
@@ -89,11 +91,13 @@ export function CareerTab() {
         <div className="cr-front-hero" data-arcade={arcade}>
           {arcade ? <ArcadePlace place="rays" c={GOLD.c} c2={GOLD.c2} /> : <span className="cr-beam" aria-hidden />}
           <Figure player={{ ...NOBODY, sport }} colors={GOLD} className="cr-front-fig" />
-          <h1>
-            One player.
-            <br />A whole career.
-          </h1>
-          <p>Senior year of high school to the Hall of Fame. Build him, earn a draft spot, and see how far he goes.</p>
+          <div className="cr-front-words">
+            <h1>
+              One player.
+              <br />A whole career.
+            </h1>
+            <p>Senior year of high school to the Hall of Fame. Build him, earn a draft spot, and see how far he goes.</p>
+          </div>
         </div>
       )}
       {mine.length > 0 && <h1 className="sr-only">{SPORTS[sport].name} careers</h1>}
@@ -111,7 +115,7 @@ export function CareerTab() {
               <span className="cr-card-name">{c.name}</span>
               <span className="cr-card-when">
                 {c.team}, {c.when}
-                {c.line ? `, ${c.line}` : ""}
+                {c.line && !arcade ? `, ${c.line}` : ""}
               </span>
             </button>
             {c.waiting > 0 && <i className="cr-card-new">{c.waiting} new</i>}
@@ -128,6 +132,7 @@ export function CareerTab() {
         </button>
       )}
       <p className="mt-3 text-center text-[12px] text-muted-foreground">{cards && (free < 0 ? "All three spots are full. Delete one to start another." : `${SLOTS - mine.length} of ${SLOTS} spots open. Kept on this phone.`)}</p>
+      <CareerIntro />
       {making !== null && kit && (
         <Make
           kit={kit}

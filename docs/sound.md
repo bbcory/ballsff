@@ -89,3 +89,9 @@ What `audio/keeper.ts` is built on, and where it was read:
 ## The beds (Dec 27)
 One quiet recording a place (`beds.ts`), with Cory's yes: "Paris by night" (the Cage and the Lot), "Hall of the Capuchins" (arena and gym), "Festival concert people
 crowd" (stadium). From BigSoundBank (CC0 by its pages) and Wikimedia Commons (public domain).
+
+The Shore (Dec 28, with Cory's yes): "Sea Waves with Tern Calls" by DenisChardonnet, BigSoundBank,
+<https://bigsoundbank.com/sea-waves-and-seagulls-s0267.html>, CC0 by its page and <https://bigsoundbank.com/licenses.html> (read Dec 28).
+A 30 s loop from second 20, mono, 48 kbit/s, 185 KB; the original is not in the repository. Its quiet moments stand at −47 dBFS by day
+(the others: −45) and 3 dB lower after dark (`bedHeight`). Packed: `bun scripts/sound/pack.ts bed <recording> shore shore 20 30 48000`.
+Nobody has listened to the loop yet: levels were set by measuring.

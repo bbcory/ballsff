@@ -9,7 +9,10 @@ import { toast } from "sonner";
 import { askConfirm } from "@/components/confirm-host";
 import { Sheet } from "../kit";
 import { Empty, Flag, Ghost } from "../ui";
-import { NbBadge, NbCta, NbLink, NbRow, NbSection, NbTabs } from "./nba-ui";
+import { Hard } from "../hard";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { plainWhy } from "@/lib/rebuild/nba/plain";
+import { NbBadge, NbCta, NbLink, NbRow, NbSection, NbTabs, ps } from "./nba-ui";
 import { PeopleOffers } from "./nba-friends";
 import { useFriends } from "./use-nba-friends";
 import type { NbaUpdate } from "./use-nba-save";
@@ -93,7 +96,7 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
   return (
     <div>
       {!open && (
-        <div className="mb-4 border-l-2 border-warning py-1 pl-3 text-sm">
+        <div className={`mb-4 border-l-2 border-warning py-1 pl-3 text-sm${ps("ps-paper nb-paper nb-note")}`}>
           <b>{save.phase === "reg" ? "The trade deadline has passed." : "Trades are closed during the playoffs."}</b>
           <span className="block text-[12px] text-muted-foreground">You can still build a deal to see what it would take. Trades open again after the season.</span>
         </div>
@@ -132,7 +135,7 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
         <Side save={save} title="You send" keys={d.give} mine onAdd={() => setPicker("give")} onRemove={(k) => toggle("give", k)} openPlayer={openPlayer} onProtect={(k) => set({ ...d, give: d.give.map((x) => (x === k ? nextProtection(x) : x)) })} />
         <Side save={save} title={partner ? `You get from the ${partner.n}` : "You get"} keys={d.get} onAdd={partner ? () => setPicker("get") : undefined} onRemove={(k) => toggle("get", k)} openPlayer={openPlayer} />
 
-        {hint && <p className="mt-3 border-l-2 border-[var(--tm-ink)] py-0.5 pl-3 text-[13px] leading-snug">{hint}</p>}
+        {hint && <p className="mt-3 border-l-2 border-[var(--tm-ink)] py-0.5 pl-3 text-[13px] leading-snug"><Why line={hint} /></p>}
 
         {d.b < 0 && d.give.filter((k) => !isPickKey(k)).length === 1 && (
           <div className="mt-3">
@@ -168,7 +171,7 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
                   <Money label="Takes back" v={s.in} bad={!s.ok} />
                   <Money label="Could take" v={Math.max(0, s.limit)} />
                 </div>
-                {(s.out > 0 || s.in > 0) && <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{s.rule}</p>}
+                {(s.out > 0 || s.in > 0) && <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{arcadeOn() ? plainWhy(s.rule).t : s.rule}</p>}
                 {zoneOf(s.after, lv) !== zoneOf(s.before, lv) && <p className="mt-1 text-[12px] font-semibold">Ends up: {ZONE_NAME[zoneOf(s.after, lv)].toLowerCase()}.</p>}
               </div>
             );
@@ -177,13 +180,13 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
             {chk.blocks.map((b, i) => (
               <li key={`b${i}`} className="flex items-start gap-2 text-[13px] leading-snug">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-destructive" />
-                <span>{b}</span>
+                <span><Why line={b} /></span>
               </li>
             ))}
             {chk.notes.map((b, i) => (
               <li key={`n${i}`} className="flex items-start gap-2 text-[13px] leading-snug text-muted-foreground">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warning" />
-                <span>{b}</span>
+                <span><Why line={b} /></span>
               </li>
             ))}
             {chk.ok && (
@@ -408,7 +411,7 @@ function AssetPicker({ save, t, chosen, toggle, onClose }: { save: NbaSave; t: n
                   size={32}
                   dim={stuck}
                   sub={`${p.age} · ${money(salaryIn(p, save.season))} · ${yearsLeft(p, save.season)} yr${yearsLeft(p, save.season) === 1 ? "" : "s"}`}
-                  note={stuck ? "Two-way and 10-day players can't be traded." : !mine && untouchable(save, p) ? "They're building around him. It would take a huge offer." : p.c?.ntc ? "Has a no-trade clause." : undefined}
+                  note={stuck ? "Two-way and 10-day players can't be traded." : !mine && untouchable(save, p) ? "They're building around him. It would take a huge offer." : p.c?.ntc ? <>{arcadeOn() ? "He can say no to a trade." : "Has a no-trade clause."}<Hard w="nba.ntc" /></> : undefined}
                   onClick={stuck ? undefined : () => toggle(p.id)}
                   right={tick(has(p.id))}
                 />
@@ -424,7 +427,7 @@ function AssetPicker({ save, t, chosen, toggle, onClose }: { save: NbaSave; t: n
                   <span className="nb-pos">{pk.r === 1 ? "1st" : "2nd"}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{assetLabel(save, k)}</span>
-                    {pk.fz && <span className="block text-[11px] text-destructive">Frozen by the second-apron penalty</span>}
+                    {pk.fz && <span className="block text-[11px] text-destructive">{arcadeOn() ? "This pick can't be traded" : "Frozen by the second-apron penalty"}<Hard w="nba.apron2" /></span>}
                   </span>
                   {tick(has(k))}
                 </button>
@@ -438,6 +441,13 @@ function AssetPicker({ save, t, chosen, toggle, onClose }: { save: NbaSave; t: n
       </div>
     </Sheet>
   );
+}
+
+/** Why a trade can't be made: plainly in the arcade look, with the hard word behind its "?"; otherwise the rule's own line. */
+function Why({ line }: { line: string }) {
+  if (!arcadeOn()) return <>{line}</>;
+  const p = plainWhy(line);
+  return <>{p.t}{p.w && <Hard w={p.w} />}</>;
 }
 
 function OfferCard({ save, o, focus, update, edit }: { save: NbaSave; o: TradeOffer; focus: boolean; update: NbaUpdate; edit: () => void }) {

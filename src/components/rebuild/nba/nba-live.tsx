@@ -9,7 +9,7 @@ import { Segmented } from "../kit";
 import { Flag, Ghost, Meter, Plate } from "../ui";
 import { setGameSound, sfx, unlockGameSound } from "../gameday/sound";
 import { CourtView, type Tok } from "./court-view";
-import { faceUrl, NbBadge, NbCta, nbVars } from "./nba-ui";
+import { faceUrl, NbBadge, NbCta, nbVars, ps } from "./nba-ui";
 import type { NbaUpdate } from "./use-nba-save";
 import type { CoachAct, PlayEvent } from "@/lib/rebuild/nba/engine";
 import { finishLive, lastOf, openLive, playText, report, startLive, type Live, type StopNote } from "@/lib/rebuild/nba/live";
@@ -430,7 +430,7 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
 
             {!calls.length && (
               <div className="mt-3 flex items-center gap-2">
-                <button type="button" onClick={() => (paused ? go() : (hold(true), keep()))} className="nb-cta !min-h-12 !w-auto flex-1">
+                <button type="button" onClick={() => (paused ? go() : (hold(true), keep()))} className={`nb-cta !min-h-12 !w-auto flex-1${ps("rb-cta")}`}>
                   {paused ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}
                   {paused ? (sim.n === 0 ? "Tip it off" : "Play on") : "Stop"}
                 </button>
@@ -615,7 +615,7 @@ function Clipboard({ live, swap, setSwap, act }: { live: Live; swap: number | nu
           <span className="w-16 text-[12px] font-semibold">{label}</span>
           <div className="flex flex-1 gap-1">
             {[-2, -1, 0, 1, 2].map((n) => (
-              <button key={n} type="button" aria-label={DIAL[k][n + 2]} onClick={() => act({ k, v: n })} className={`h-8 flex-1 rounded ${v === n ? "bg-foreground" : "bg-surface-2"}`} />
+              <button key={n} type="button" aria-label={DIAL[k][n + 2]} onClick={() => act({ k, v: n })} className={`h-8 flex-1 rounded ${v === n ? `bg-foreground${ps("nb-on")}` : "bg-surface-2"}`} />
             ))}
           </div>
           <span className="w-16 text-right text-[12px] text-muted-foreground">{DIAL[k][Math.round(v) + 2]}</span>

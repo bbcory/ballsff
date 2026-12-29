@@ -30,7 +30,8 @@ import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, 
 import { type CityYou, cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
 import { aboutHisGame, readCareer } from "./city-career";
-import { NOBODY, OVER_DOOR, TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
+import { visit as comeHome, type Visit } from "./home-tales";
+import { NOBODY, OVER_DOOR, OVER_HIS, TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
 import { StreetTale } from "./street-tale";
 import { type Cast, PLACES, cast, doing } from "./street-tales";
 import { GUESTS } from "./tale-cast";
@@ -779,6 +780,7 @@ if (LIVE) {
     }
     for (const p of [panel, square]) if (p && p.mesh.parent !== now.scene) now.scene.add(p.mesh);
     for (const m of marks) (m.into(now.scene), m.step(t), m.show(!telling && (!m.room || itsHour(m.room, m.night))));
+    if (me.home) company?.step(dt);
     was = t;
     if (walking) {
       inRoom = me.home ? "home" : me.shop ? "drip" : "";
@@ -822,12 +824,13 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     skate?.shows(!telling && !me.shop, me, me.speed);
     if (telling) {
       telling.step(dt);
-      const y = groundY(me.x);
-      u.put(me.x, y, me.z, me.heading);
+      // (In his own place all of it is as far from the doorway as here from the middle of the street.)
+      const y = me.home ? ROOM_AT[1] : groundY(me.x), [ox, oz] = me.home ? [ROOM_AT[0], ROOM_AT[2]] : [0, 0];
+      u.put(ox + me.x, y, oz + me.z, me.heading);
       u.step(dt, telling.speed);
       const a = u.body?.();
       if (a) dressHim?.(a as unknown as Athlete, dt);
-      him(me.x, y, me.z);
+      him(ox + me.x, y, oz + me.z);
       if (telling.on) return;
       telling = null;
       hand!.release();
@@ -911,8 +914,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (!door && tells(dt, p.much === 0 && went < 0.1)) me.door = null;
     else if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
-      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : tale.scenes.some((s) => s.room === door && !PLACES[s.room]) ? `${door} · ${tale.scenes.find((s) => s.room === door)!.line}` : `${door} · walk in, or tap`) : on;
+      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : behindDoor(door) ? `${door} · ${behindDoor(door)!.line}` : `${door} · walk in, or tap`) : on;
       // (DRIP SHOP is walked into: its shaders are asked for at its door, or its first picture waits two seconds for them.)
+      if (door === "YOUR PLACE" && !readied && !homing && behindDoor(door)) void ready(behindDoor(door)).catch(() => (readied = null));
       if (door === "DRIP SHOP" && shopAsked !== now) ((shopAsked = now), void now.ahead());
       // (A door's sign is also its handle: a tap goes in.)
       sign.style.pointerEvents = door ? "auto" : "none";
@@ -929,6 +933,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     me.knock = at ? me.knock + dt : 0;
     if (at && me.knock >= 0.25) enter(at);
   };
+  /** The scene that waits behind a door of this street. */
+  const behindDoor = (door: string) => tale.scenes.find((s) => (s.room === "AT HOME" ? door === "YOUR PLACE" && itsHour(s.room, s.night) : s.room === door && !PLACES[s.room]));
   const enter = (door: string) => {
     me.knock = 0;
     if (door === "DRIP SHOP") through(true);
@@ -985,23 +991,66 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   let ended = () => {}, dressHim: ((ath: Athlete, dt: number) => void) | undefined;
   /** Up the stairs to his own place: built the first time, then walked in like DRIP SHOP. */
   let home: Home | null = null, homing = false, shopAsked: Stand | null = null;
+  /** The room and whoever has come, made behind the street and linked before the door opens; begun as he comes near a door where somebody waits. */
+  let readied: Promise<void> | null = null, companyFor = "";
+  const ready = (at: ReturnType<typeof behindDoor>): Promise<void> => ((companyFor = at?.show.id ?? ""), (readied = (async () => {
+    const built = !home;
+    void softFor("home", 0.45);
+    home ??= await buildHome(now.night, ROOM_AT);
+    softly(home.group);
+    if (at) {
+      company?.gone();
+      company = await comeHome(at, now.night, home.inner, tale.person ?? (() => null)).catch((e: unknown) => (tell(`${at.show.id}: ${String(e)}`), null));
+    }
+    if (built || at) await now.ahead(home.group);
+  })()));
   const goHome = async () => {
     if (homing) return;
     homing = true;
     me.wait = true;
     try {
-      const built = !home;
-      void softFor("home", 0.45);
-      home ??= await buildHome(now.night, ROOM_AT);
-      softly(home.group);
+      const at = behindDoor("YOUR PLACE");
+      // (Making it and whoever has come takes a moment the first time: the sign says so.)
+      if (at) sign.textContent = "YOUR PLACE · one moment";
+      // (Somebody else waits by now, or nobody: made anew.)
+      await (readied && companyFor === (at?.show.id ?? "") ? readied : ready(at));
+      if (!home) throw new Error("no room");
+      home.holds(company?.boxes ?? []);
       r.localClippingEnabled = true;
-      // (Built the first time: linked behind the street, not on the first picture of the room.)
-      if (built) await now.ahead(home.group);
       through(true, true);
+      if (at && company) tellAtHome(at, company);
     } catch (e) {
       (window as { SAY?: (w: string) => void }).SAY?.(`YOUR PLACE did not open: ${e instanceof Error ? e.message : String(e)}`);
     }
+    readied = null;
     homing = false;
+  };
+  /** Who has come to his own place, until he leaves it. */
+  let company: Visit | null = null;
+  const tellAtHome = (at: (typeof tale.scenes)[number], who: Visit) => {
+    const does = doing({ ...at, calls: who.calls }, { name: tale.name, cast: null, paints: () => undefined });
+    let done = false;
+    hand!.release();
+    dressHim = does.him;
+    telling = new StreetTale(who.place, at.show, {
+      over: document.body, me, wide: () => W > Ht,
+      view: ({ from, to, deg }) => {
+        // (From outside, by the door, through the wall that is cut away; in the room itself every wall stands.)
+        if (from[2] < -0.5) home?.whole();
+        else home?.cut(0);
+        now.view([ROOM_AT[0] + from[0], ROOM_AT[1] + from[1], ROOM_AT[2] + from[2]], [ROOM_AT[0] + to[0], ROOM_AT[1] + to[1], ROOM_AT[2] + to[2]], deg, 0.5);
+      },
+      behind: () => { const c = roomCam(Ht > W); return { from: c.from, to: c.to, deg: c.fov }; },
+      turn: (yaw) => (hand!.look(yaw), (me.yaw = yaw)),
+      says: saysNow, ...does, does: (d) => (d.line && who.hears(d.line.t), does.does?.(d)),
+    }, (pick) => ((done = true), answered(at, pick)));
+    ended = () => {
+      does.ends?.();
+      dressHim = undefined;
+      ghostOff();
+      home?.cut(0);
+      if (done) (tale = { ...tale, scenes: tale.scenes.filter((x) => x !== at) }), void tales();
+    };
   };
   /** A tap (no drag) on something in his place says what it is. */
   let downAt: [number, number, number] | null = null;
@@ -1027,7 +1076,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const tales = async () => {
     tale = await taleTown();
     marks.forEach((m) => m.gone());
-    marks = tale.scenes.flatMap((s) => (s.room === "FRESH CUTS" ? [new TaleMark(OVER_DOOR)] : PLACES[s.room] ? [new TaleMark(PLACES[s.room]!.mark, s.room, s.night)] : []));
+    marks = tale.scenes.flatMap((s) => (s.room === "FRESH CUTS" ? [new TaleMark(OVER_DOOR)] : s.room === "AT HOME" ? [new TaleMark(OVER_HIS, s.room, s.night)] : PLACES[s.room] ? [new TaleMark(PLACES[s.room]!.mark, s.room, s.night)] : []));
     // (Whoever is there only for that: made once, and there until he leaves the town, so nobody vanishes behind his back.)
     for (const s of tale.scenes) {
       // (Somebody who came for another scene at this place makes room; whoever is always there stays.)
@@ -1210,6 +1259,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     sound.room(inn ? (his ? "YOUR PLACE" : "DRIP SHOP") : null);
     Object.assign(me, { shop: inn, home: inn && his, x, z, heading, knock: 0, yaw, back: CAM.back, door: null, rack: "", wait: true });
     hand!.look(yaw);
+    if (leaving) (company?.gone(), (company = null), (companyFor = ""), home?.holds([]));
     now.inside(inn, his || leaving ? home?.group : undefined);
       (inn ? town.aside : town.back)?.();
     hush();

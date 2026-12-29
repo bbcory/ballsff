@@ -4,7 +4,8 @@
  * to yes and why, your cap this year and next, what changes on your depth chart, and whether it
  * gives them what they need. Rules: lib/rebuild/trade.ts. Impact facts: lib/rebuild/insight.ts.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { toast } from "sonner";
 import { ArrowLeftRight, Check, Plus, Search, X } from "lucide-react";
 import { capHit, fmtMoney, lastSeason } from "@/lib/rebuild/contracts";
@@ -36,6 +37,13 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
   const me = save.team;
   const d: Deal | null = decodeDeal(deal);
   const status = tradeStatus(save);
+  // The new look: every team at once until one is picked, then the row with him in sight.
+  const [poster] = useState(arcadeOn);
+  const row = useRef<HTMLDivElement>(null);
+  const to = d?.to;
+  useEffect(() => {
+    if (poster && to !== undefined) row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [poster, to]);
   const [picker, setPicker] = useState<"give" | "get" | null>(null);
   const [found, setFound] = useState<Offer[] | null>(null);
   const [shop, setShop] = useState<{ team: number; offer: Offer }[] | null>(null);
@@ -59,17 +67,18 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
       </div>
 
       <Section title="Trade with">
-        <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" data-no-pull data-no-swipe-back>
+        <div ref={row} className={poster && !d ? "ps-paper ps-pad ps-teams" : poster ? "ps-paper ps-team-row flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none]" : "-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]"} data-no-pull data-no-swipe-back>
           {save.teams.map((t, i) =>
             i === me ? null : (
               <button key={t.ab} type="button" aria-label={t.n} aria-pressed={d?.to === i} onClick={() => set({ to: i, give: d?.to === i ? d.give : [], get: d?.to === i ? d.get : [] })} className={`shrink-0 pb-1.5 ${d?.to === i ? "border-b-[3px] border-foreground" : "border-b-[3px] border-transparent opacity-70"}`}>
                 <TeamMark team={t} size={38} />
+                {poster && <b>{t.ab}</b>}
               </button>
             ),
           )}
         </div>
         {d && rooms[d.to] && <PartnerBrief save={save} t={d.to} rooms={rooms[d.to] as Record<Pos, Room>} />}
-        {!d && <p className="mt-1 text-sm text-muted-foreground">Pick a team to see what they need and start a deal. You can also open any player and tap “Trade for him”.</p>}
+        {!d && <p className="ps-note mt-1 text-sm text-muted-foreground">Pick a team to see what they need and start a deal. You can also open any player and tap “Trade for him”.</p>}
       </Section>
 
       {d && (
@@ -104,7 +113,7 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
 
           {impact && (
             <Section title="What it does to you">
-              <div className="grid grid-cols-2 gap-x-4">
+              <div className="ps-paper ps-pad grid grid-cols-2 gap-x-4">
                 {impact.cap.map((c) => {
                   const delta = c.after - c.before;
                   return (
@@ -143,7 +152,7 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
                 </div>
               )}
               {impact.theirNeeds.some((n) => n.filledBy) && (
-                <p className="mt-2 text-xs text-muted-foreground">
+                <p className="ps-note mt-2 text-xs text-muted-foreground">
                   {impact.theirNeeds
                     .filter((n) => n.filledBy)
                     .map((n) => `${n.filledBy?.n} fills their ${n.room.need === "hole" ? "hole" : "thin spot"} at ${n.room.pos}`)
@@ -151,7 +160,7 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
                   . That's worth more to them than his rating alone.
                 </p>
               )}
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="ps-note mt-1 text-xs text-muted-foreground">
                 Active roster after the deal: {impact.rosterAfter}.
               </p>
             </Section>
@@ -206,7 +215,7 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
           )}
           {found && (
             <Section title="Offers they'd take">
-              {found.length === 0 && <p className="text-sm text-muted-foreground">Nothing in your spare players and picks gets there. Try adding a starter or a 1st.</p>}
+              {found.length === 0 && <p className="ps-note text-sm text-muted-foreground">Nothing in your spare players and picks gets there. Try adding a starter or a 1st.</p>}
               <div className="rb-list">
                 {found.map((o, i) => (
                   <button key={i} type="button" onClick={() => set({ to: o.to, give: o.give, get: o.get })} className="block w-full py-2.5 text-left text-sm active:bg-surface-2/60">
@@ -219,7 +228,7 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
           )}
           {shop && (
             <Section title="What teams would give">
-              {shop.length === 0 && <p className="text-sm text-muted-foreground">No team would give real value for him right now.</p>}
+              {shop.length === 0 && <p className="ps-note text-sm text-muted-foreground">No team would give real value for him right now.</p>}
               <div className="rb-list">
                 {shop.map((x) => (
                   <button key={x.team} type="button" onClick={() => set({ to: x.team, give: x.offer.give, get: x.offer.get })} className="flex w-full items-center gap-2.5 py-2.5 text-left text-sm active:bg-surface-2/60">
@@ -306,7 +315,7 @@ function ValueMeter({ got, short }: { got: number; short: number }) {
   const pct = Math.max(4, Math.min(100, (got / Math.max(1, got + short)) * 100));
   return (
     <div className="w-28 shrink-0">
-      <div className="h-2 bg-surface-2">
+      <div className="ps-bar h-2 bg-surface-2">
         <div className="h-full" style={{ width: `${pct}%`, background: short === 0 ? "var(--success)" : pct > 75 ? "var(--primary)" : "var(--muted-foreground)" }} />
       </div>
       <div className="mt-0.5 text-right text-[10px] text-muted-foreground">{short === 0 ? "Enough value" : `${Math.round(pct)}% of the way`}</div>
@@ -325,7 +334,7 @@ function Side({ title, assets, save, year, incoming, onAdd, onRemove, openPlayer
       }
     >
       {assets.length === 0 && (
-        <button type="button" onClick={onAdd} className="w-full border border-dashed border-border py-4 text-sm text-muted-foreground active:bg-surface-2/60">
+        <button type="button" onClick={onAdd} className="ps-empty w-full border border-dashed border-border py-4 text-sm text-muted-foreground active:bg-surface-2/60">
           Nothing yet. Tap to add players or picks.
         </button>
       )}
@@ -341,11 +350,11 @@ function Side({ title, assets, save, year, incoming, onAdd, onRemove, openPlayer
                     p={p}
                     team={save.teams[p.t]}
                     sub={
-                      <>
+                      <span className="ps-wrap block truncate">
                         Age {p.age} · {fmtMoney(capHit(p.k, year))}
                         {p.k ? ` thru ${lastSeason(p.k)}` : ""}
-                        {slot ? ` · ${slot.label.toLowerCase()}` : ""}
-                      </>
+                        {slot ? ` · ${low(slot.label)}` : ""}
+                      </span>
                     }
                     right={<Plate v={p.ovr} />}
                     onClick={() => openPlayer(p.id)}
@@ -385,7 +394,7 @@ function AssetPicker({ save, team, other, rooms, chosen, onToggle, onClose }: { 
   const topPick = Math.max(1, ...picks.map((pk) => pickValue(save, pk)));
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
-      <div className="flex max-h-[88dvh] w-full flex-col border-t-2 border-[var(--tm-ink)] bg-background desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="ps-paper ps-picker flex max-h-[88dvh] w-full flex-col border-t-2 border-[var(--tm-ink)] bg-background desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2.5 p-3">
           <TeamMark team={save.teams[team]} size={30} />
           <div className="min-w-0 flex-1">
@@ -422,7 +431,7 @@ function AssetPicker({ save, team, other, rooms, chosen, onToggle, onClose }: { 
                 // For their players: the role he'd have with you. For yours: whether you can spare him.
                 const slot = mine ? slotOn(save, team, p) : slotOn(save, save.team, p);
                 const fit = mine ? null : schemeFit(save, save.team, p);
-                const note = mine ? (slot.starter ? "starter for you" : "depth for you") : `${slot.label.toLowerCase()}${fit && fit.f >= 1 ? ` · ${fit.label.toLowerCase()}` : fit && fit.f <= -2 ? " · poor scheme fit" : ""}`;
+                const note = mine ? (slot.starter ? "starter for you" : "depth for you") : `${low(slot.label)}${fit && fit.f >= 1 ? ` · ${fit.label.toLowerCase()}` : fit && fit.f <= -2 ? " · poor scheme fit" : ""}`;
                 return (
                   <div key={p.id} className="flex items-center gap-2">
                     <div className="min-w-0 flex-1">
@@ -437,7 +446,7 @@ function AssetPicker({ save, team, other, rooms, chosen, onToggle, onClose }: { 
                               {p.k ? ` thru ${lastSeason(p.k)}` : ""}
                               {inj ? ` · ${inj}` : ""}
                             </span>
-                            <span className={`block truncate ${!mine && slot.starter ? "text-foreground" : ""}`}>{cap1(note)}</span>
+                            <span className={`ps-wrap block truncate ${!mine && slot.starter ? "text-foreground" : ""}`}>{cap1(note)}</span>
                           </>
                         }
                         right={<Plate v={p.ovr} />}
@@ -462,7 +471,7 @@ function AssetPicker({ save, team, other, rooms, chosen, onToggle, onClose }: { 
                         {pickLabel(save, pk)} round{pk.o !== team ? ` · from ${save.teams[pk.o]?.ab}` : ""}
                       </span>
                       {/* Value against this team's best pick, on the same scale trades are judged on. */}
-                      <span className="mt-1 block h-1 w-full max-w-40 bg-surface-2">
+                      <span className="ps-bar mt-1 block h-1 w-full max-w-40 bg-surface-2">
                         <i className="block h-full bg-primary" style={{ width: `${Math.max(3, (v / topPick) * 100)}%` }} />
                       </span>
                     </span>
@@ -479,11 +488,13 @@ function AssetPicker({ save, team, other, rooms, chosen, onToggle, onClose }: { 
   );
 }
 
+/** Lower case for the middle of a line. (The new look keeps the position as it is: "starts at QB".) */
+const low = (s: string) => (arcadeOn() ? s.charAt(0).toLowerCase() + s.slice(1) : s.toLowerCase());
 const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function SquareToggle({ on, onClick }: { on: boolean; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label={on ? "Remove from the deal" : "Add to the deal"} aria-pressed={on} className={`flex h-10 w-10 shrink-0 items-center justify-center border ${on ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground"}`}>
+    <button type="button" onClick={onClick} aria-label={on ? "Remove from the deal" : "Add to the deal"} aria-pressed={on} className={`ps-small ps-in flex h-10 w-10 shrink-0 items-center justify-center border ${on ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground"}`}>
       {on ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
     </button>
   );

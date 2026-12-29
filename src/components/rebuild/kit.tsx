@@ -8,13 +8,15 @@ import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
 import { RebuildBar } from "./app/bar";
 import { FranchiseTour } from "./app/tour";
+import { usePoster } from "./app/poster";
 import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { smartBack } from "@/lib/nav-history";
 import type { Player, Team } from "@/lib/rebuild/types";
 // ui.tsx and this file use each other's components (functions only, nothing at load).
 import { MomentHost, teamVars } from "./ui";
 
-export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team, invited = false }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise. */ focus?: boolean; /** Here on a friend's invite: the server decides what he can do, so the limited-access wall doesn't apply. */ invited?: boolean; }) {
+export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team, invited = false, noGame }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise. */ focus?: boolean; /** No game to play right now (an offseason): the walkthrough doesn't promise one. */ noGame?: boolean | undefined; /** Here on a friend's invite: the server decides what he can do, so the limited-access wall doesn't apply. */ invited?: boolean; }) {
+  usePoster();
   const router = useRouter();
   const navigate = useNavigate();
   // Open to everyone once the launch switch is on; until then, the site admin and his beta testers.
@@ -23,7 +25,7 @@ export function RebuildShell({ title, subtitle, back = true, children, bottom, f
   const loading = !invited && access.loading;
   const goBack = () => smartBack(router, () => void navigate({ to: "/rebuild" }));
   return (
-    <div className="rebuild flex min-h-[100dvh] flex-col" style={teamVars(team)}>
+    <div className="rebuild rx-shell flex min-h-[100dvh] flex-col" style={teamVars(team)}>
       <MomentHost />
       <div className="sticky top-0 z-40">
         <RebuildBar title={title} subtitle={subtitle} onBack={back ? goBack : undefined} />
@@ -33,7 +35,7 @@ export function RebuildShell({ title, subtitle, back = true, children, bottom, f
       </main>
       {allowed && bottom}
       {/* The first franchise anyone opens: what each tab is for. */}
-      {allowed && !loading && focus && bottom && <FranchiseTour />}
+      {allowed && !loading && focus && bottom && <FranchiseTour noGame={noGame} />}
     </div>
   );
 }
@@ -152,11 +154,12 @@ export function lastName(n: string): string {
 /** Scrollable row of choices (for more options than fit a segmented control). */
 export function Chips<T extends string>({ value, options, onChange, className = "" }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
   return (
-    <div className={`-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] ${className}`} data-no-pull data-no-swipe-back>
+    <div className={`ps-picks ps-chips -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] ${className}`} data-no-pull data-no-swipe-back>
       {options.map((o) => (
         <button
           key={o.v}
           type="button"
+          aria-pressed={value === o.v}
           onClick={() => onChange(o.v)}
           className={`h-9 shrink-0 rounded-full border px-3.5 text-[13px] font-semibold ${value === o.v ? "border-primary bg-surface-3 text-foreground" : "border-border bg-surface text-muted-foreground"}`}
         >
@@ -179,7 +182,7 @@ export function GradeBar({ label, v, note, className = "" }: { label: string; v:
           <span className="font-display text-sm text-foreground">{v}</span>
         </span>
       </div>
-      <div className="mt-1 h-1.5 overflow-hidden bg-surface-2">
+      <div className="ps-bar mt-1 h-1.5 overflow-hidden bg-surface-2">
         <div className={`h-full ${tone}`} style={{ width: `${Math.max(4, Math.min(100, v))}%` }} />
       </div>
     </div>

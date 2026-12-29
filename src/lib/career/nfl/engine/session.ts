@@ -12,6 +12,7 @@
  *
  * Pure and seeded. No drawing.
  */
+import { BIG, bigDay, cutsOn } from "./cuts";
 import { DUELS, type Stance } from "@/lib/rebuild/play/duel";
 import { Rotation, WHY, type Why } from "./rotation";
 import { WalkOff, type OffFor } from "./walkoff";
@@ -541,7 +542,8 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : undefined, ...(this.arcade ? { keep: keepOf(this.pos, this.me.id, this.reports, this.grown), arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    const own = this.arcade && this.job === "skill" && cutsOn();
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), ...(own ? { ownCuts: true } : {}), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : undefined, ...(this.arcade ? { keep: keepOf(this.pos, this.me.id, this.reports, this.grown), arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -553,7 +555,12 @@ export class CareerSession {
     const thrown = this.reports.filter((r) => r.result.kind !== "run" && r.result.kind !== "sack").length;
     const his = this.reports.reduce((t, r) => t + (r.extra["tgt"] ?? 0), 0);
     const due = this.due;
-    return thrown < 5 || this.forgotten ? 0 : his / thrown / due;
+    return thrown < 5 || this.forgotten ? 0 : (his / thrown / due) * (1 + BIG.much * this.big);
+  }
+
+  /** How big his day in yards is already (cuts.ts BIG), nothing to 1. */
+  private get big(): number {
+    return this.arcade && this.job === "skill" && cutsOn() ? bigDay(this.pos, this.me.id, this.reports) : 0;
   }
 
   /** The share of the throws his quarterback's trust earns him. (Arcade career: a better man has a bigger share coming to him, and it counts for more: down.ts.) */
@@ -565,10 +572,11 @@ export class CareerSession {
   private get forgotten(): boolean {
     if (!this.arcade || this.job !== "skill" || !RATED.has(this.pos) || !star(this.me)) return false;
     // (Two drives without one: he is not to wait through a third.)
-    const f = this.fedIn;
-    if (f.drive === this.drive ? !f.got && f.without >= 2 : !f.got && f.without >= 1) return true;
-    const last = this.reports.filter((r) => r.result.kind !== "run" && r.result.kind !== "sack").slice(-STAR.dry);
-    return last.length >= STAR.dry && !last.some((r) => r.extra["tgt"]);
+    // (A big day already, and his own cuts count: it takes the passer longer to come back to him.)
+    const f = this.fedIn, big = this.big, dry = STAR.dry + Math.ceil(big * BIG.dry);
+    if (!big && (f.drive === this.drive ? !f.got && f.without >= 2 : !f.got && f.without >= 1)) return true;
+    const last = this.reports.filter((r) => r.result.kind !== "run" && r.result.kind !== "sack").slice(-dry);
+    return last.length >= dry && !last.some((r) => r.extra["tgt"]);
   }
 
   /**

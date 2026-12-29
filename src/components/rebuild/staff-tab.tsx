@@ -49,7 +49,7 @@ export function StaffView({ save, update, openPlayer }: { save: RebuildSave; upd
 
   return (
     <div className="space-y-3">
-      {!open && <p className="bg-surface-2 px-3 py-2 text-xs text-muted-foreground">Coaching, scheme and playbook changes open in the offseason (and before Week 1).</p>}
+      {!open && <p className="ps-paper bg-surface-2 px-3 py-2 text-xs text-muted-foreground">Coaching, scheme and playbook changes open in the offseason (and before Week 1).</p>}
       <Panel title="Coaching staff">
         <div className="space-y-2">
           {(["HC", "OC", "DC"] as const).map((role) => {
@@ -99,7 +99,7 @@ export function StaffView({ save, update, openPlayer }: { save: RebuildSave; upd
 function CoachCard({ save, role, c, note, onFire, onHire, onHcCalls }: { save: RebuildSave; role: CoachRole; c: Coach | undefined; note?: string | undefined; onFire?: (() => void) | undefined; onHire?: (() => void) | undefined; onHcCalls?: (() => void) | undefined }) {
   if (!c)
     return (
-      <div className="border border-dashed border-border p-3">
+      <div className="ps-paper border border-dashed border-border p-3">
         <div className="text-xs font-semibold text-muted-foreground">{ROLE_LABEL[role]}</div>
         <div className="mt-1 text-sm">Open job</div>
         <div className="mt-2 flex gap-2">
@@ -109,7 +109,7 @@ function CoachCard({ save, role, c, note, onFire, onHire, onHcCalls }: { save: R
             </button>
           )}
           {onHcCalls && (
-            <button type="button" onClick={onHcCalls} className="h-9 flex-1 border border-border bg-surface-2 text-sm font-semibold">
+            <button type="button" onClick={onHcCalls} className="ps-small h-9 flex-1 border border-border bg-surface-2 text-sm font-semibold">
               Head coach calls it
             </button>
           )}
@@ -119,7 +119,7 @@ function CoachCard({ save, role, c, note, onFire, onHire, onHcCalls }: { save: R
     );
   const years = save.season - c.y + (save.off && save.week > 0 ? 1 : 0);
   return (
-    <div className="bg-surface-2 p-3">
+    <div className="ps-paper bg-surface-2 p-3">
       <div className="flex items-start gap-3">
         <Ovr v={c.ovr} />
         <div className="min-w-0 flex-1">
@@ -131,7 +131,7 @@ function CoachCard({ save, role, c, note, onFire, onHire, onHcCalls }: { save: R
           </div>
         </div>
         {onFire && (
-          <button type="button" onClick={onFire} className="border border-border px-2.5 py-1 text-xs font-semibold text-destructive">
+          <button type="button" onClick={onFire} className="ps-small border border-border px-2.5 py-1 text-xs font-semibold text-destructive">
             Fire
           </button>
         )}
@@ -139,12 +139,12 @@ function CoachCard({ save, role, c, note, onFire, onHire, onHcCalls }: { save: R
       {note && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {c.str.map((k) => (
-          <span key={k} title={STRENGTH_NOTE[k]} className="border border-primary/60 px-1.5 py-px text-[11px] font-semibold text-primary">
+          <span key={k} title={STRENGTH_NOTE[k]} className="ps-flag border border-primary/60 px-1.5 py-px text-[11px] font-semibold text-primary">
             {STRENGTH_LABEL[k]}
           </span>
         ))}
         {role === "HC" && (
-          <span className="border border-border px-1.5 py-px text-[11px] font-semibold text-muted-foreground">
+          <span className="ps-flag border border-border px-1.5 py-px text-[11px] font-semibold text-muted-foreground">
             {c.aggr >= 0.35 ? "Aggressive on 4th down" : c.aggr <= -0.35 ? "Cautious on 4th down" : "Normal on 4th down"}
           </span>
         )}
@@ -191,30 +191,32 @@ function SchemePanel({ save, side, onChange, openPlayer }: { save: RebuildSave; 
         ) : undefined
       }
     >
-      <div className="font-display text-lg">{side === "off" ? OFF_LABEL[s.off] : DEF_LABEL[s.def]}</div>
-      <p className="text-sm text-muted-foreground">{side === "off" ? OFF_NOTE[s.off] : DEF_NOTE[s.def]}</p>
-      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-        <Count label="Great fits" v={great} />
-        <Count label="Good fits" v={good} />
-        <Count label="Poor fits" v={poor.length} bad={poor.length > 0} />
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">
-        Starters' total fit: {total >= 0 ? "+" : ""}
-        {total}. Fit adds to what a player does on the field (great +3 … poor −2), on top of his ratings.
-      </p>
-      {poor.length > 0 && (
-        <div className="mt-2 space-y-1">
-          {poor.map(({ p }) => (
-            <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2 bg-surface-2 px-2 py-1.5 text-left text-sm">
-              <Ovr v={p.ovr} size="sm" />
-              <span className="min-w-0 flex-1 truncate">
-                {p.n} <span className="text-muted-foreground">· {p.p} · {p.arch}</span>
-              </span>
-              <span className="text-xs font-semibold text-destructive">{fitLabel(-2)}</span>
-            </button>
-          ))}
+      <div className="ps-paper ps-pad">
+        <div className="font-display text-lg">{side === "off" ? OFF_LABEL[s.off] : DEF_LABEL[s.def]}</div>
+        <p className="text-sm text-muted-foreground">{side === "off" ? OFF_NOTE[s.off] : DEF_NOTE[s.def]}</p>
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <Count label="Great fits" v={great} />
+          <Count label="Good fits" v={good} />
+          <Count label="Poor fits" v={poor.length} bad={poor.length > 0} />
         </div>
-      )}
+        <p className="mt-2 text-xs text-muted-foreground">
+          Starters' total fit: {total >= 0 ? "+" : ""}
+          {total}. Fit adds to what a player does on the field (great +3 … poor −2), on top of his ratings.
+        </p>
+        {poor.length > 0 && (
+          <div className="mt-2 space-y-1">
+            {poor.map(({ p }) => (
+              <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2 bg-surface-2 px-2 py-1.5 text-left text-sm">
+                <Ovr v={p.ovr} size="sm" />
+                <span className="min-w-0 flex-1 truncate">
+                  {p.n} <span className="text-muted-foreground">· {p.p} · {p.arch}</span>
+                </span>
+                <span className="text-xs font-semibold text-destructive">{fitLabel(-2)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </Panel>
   );
 }
@@ -260,63 +262,65 @@ function PlaybookPanel({ save, side, update, editable }: { save: RebuildSave; si
         ) : undefined
       }
     >
-      <p className="mb-2 text-xs text-muted-foreground">
-        Grades 1–99 (75 is average). Built from your team's real {save.season} play at the start; it grows +2 a year in {focus.map((i) => labels[i]).join(", ").toLowerCase()} while the same coordinator stays. A new coordinator brings his own book, 5 points behind.
-      </p>
-      {draft && (
-        <div className="mb-2 flex items-center justify-between bg-primary/10 px-3 py-2 text-sm">
-          <span>
-            Points to spend: <span className="font-display text-lg tabular-nums">{budget}</span>
-          </span>
-          <button type="button" onClick={() => setDraft([...book])} className="flex items-center gap-1 text-xs font-semibold text-primary">
-            <RotateCcw className="h-3.5 w-3.5" /> Reset
-          </button>
+      <div className="ps-paper ps-pad">
+        <p className="mb-2 text-xs text-muted-foreground">
+          Grades 1–99 (75 is average). Built from your team's real {save.season} play at the start; it grows +2 a year in {focus.map((i) => labels[i]).join(", ").toLowerCase()} while the same coordinator stays. A new coordinator brings his own book, 5 points behind.
+        </p>
+        {draft && (
+          <div className="ps-round mb-2 flex items-center justify-between bg-primary/10 px-3 py-2 text-sm">
+            <span>
+              Points to spend: <span className="font-display text-lg tabular-nums">{budget}</span>
+            </span>
+            <button type="button" onClick={() => setDraft([...book])} className="flex items-center gap-1 text-xs font-semibold text-primary">
+              <RotateCcw className="h-3.5 w-3.5" /> Reset
+            </button>
+          </div>
+        )}
+        <div className="space-y-2.5">
+          {labels.map((label, i) => {
+            const v = cur[i] ?? 75;
+            return (
+              <div key={label} className="flex items-center gap-2">
+                <GradeBar className="flex-1" label={label} v={v} note={`${rankOf(i, v)}${ord(rankOf(i, v))} in NFL${focus.includes(i) ? " · grows" : ""}`} />
+                {draft && (
+                  <div className="flex gap-1">
+                    <button type="button" aria-label={`Lower ${label}`} onClick={() => nudge(i, -1)} className="ps-small flex h-8 w-8 items-center justify-center bg-surface-2">
+                      <Minus className="h-4 w-4" />
+                    </button>
+                    <button type="button" aria-label={`Raise ${label}`} onClick={() => nudge(i, 1)} disabled={budget <= 0} className="ps-small flex h-8 w-8 items-center justify-center bg-surface-2 disabled:opacity-40">
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
-      )}
-      <div className="space-y-2.5">
-        {labels.map((label, i) => {
-          const v = cur[i] ?? 75;
-          return (
-            <div key={label} className="flex items-center gap-2">
-              <GradeBar className="flex-1" label={label} v={v} note={`${rankOf(i, v)}${ord(rankOf(i, v))} in NFL${focus.includes(i) ? " · grows" : ""}`} />
-              {draft && (
-                <div className="flex gap-1">
-                  <button type="button" aria-label={`Lower ${label}`} onClick={() => nudge(i, -1)} className="flex h-8 w-8 items-center justify-center bg-surface-2">
-                    <Minus className="h-4 w-4" />
-                  </button>
-                  <button type="button" aria-label={`Raise ${label}`} onClick={() => nudge(i, 1)} disabled={budget <= 0} className="flex h-8 w-8 items-center justify-center bg-surface-2 disabled:opacity-40">
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })}
+        {draft && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setDraft(null)} className="ps-small h-10 border border-border bg-surface-2 text-sm font-semibold">
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                update((x) => {
+                  const r = setBook(x, side, draft);
+                  if (!r.ok) toast.error(r.why);
+                  else {
+                    toast.success("Playbook saved");
+                    setDraft(null);
+                  }
+                })
+              }
+              className="ps-main h-10 bg-foreground text-sm font-semibold text-background"
+            >
+              Save playbook
+            </button>
+          </div>
+        )}
+        {editable && draft && <p className="mt-2 text-xs text-muted-foreground">Take points from one area to put them in another. Each area stays between 50 and 95, and the total can't go up: you can't be great at everything.</p>}
       </div>
-      {draft && (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => setDraft(null)} className="h-10 border border-border bg-surface-2 text-sm font-semibold">
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              update((x) => {
-                const r = setBook(x, side, draft);
-                if (!r.ok) toast.error(r.why);
-                else {
-                  toast.success("Playbook saved");
-                  setDraft(null);
-                }
-              })
-            }
-            className="h-10 bg-foreground text-sm font-semibold text-background"
-          >
-            Save playbook
-          </button>
-        </div>
-      )}
-      {editable && draft && <p className="mt-2 text-xs text-muted-foreground">Take points from one area to put them in another. Each area stays between 50 and 95, and the total can't go up: you can't be great at everything.</p>}
     </Panel>
   );
 }
@@ -330,7 +334,7 @@ function HireSheet({ save, role, update, onClose }: { save: RebuildSave; role: C
     .sort((a, b) => b.ovr - a.ovr)
     .slice(0, 30);
   return (
-    <Sheet title={`Hire a ${ROLE_LABEL[role].toLowerCase()}`} onClose={onClose}>
+    <Sheet title={`Hire ${role === "OC" ? "an" : "a"} ${ROLE_LABEL[role].toLowerCase()}`} onClose={onClose}>
       <div className="space-y-2">
         {pool.map((c) => {
           const ok = willJoin(save, c, role);
@@ -366,7 +370,7 @@ function HireSheet({ save, role, update, onClose }: { save: RebuildSave; role: C
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {c.str.map((k) => (
-                  <span key={k} className="border border-primary/60 px-1.5 py-px text-[11px] font-semibold text-primary">
+                  <span key={k} className="ps-flag border border-primary/60 px-1.5 py-px text-[11px] font-semibold text-primary">
                     {STRENGTH_LABEL[k]}
                   </span>
                 ))}

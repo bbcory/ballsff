@@ -5,6 +5,9 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Empty, Flag, Ghost } from "../ui";
+import { Hard } from "../hard";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import type { WordKey } from "@/lib/rebuild/words";
 import { NbClock, NbLink, NbRow, NbSection, NbTabs, lastName } from "./nba-ui";
 import { AgentsView, TermsSheet } from "./nba-agents";
 import { dealText as dealLine } from "./nba-team";
@@ -140,13 +143,23 @@ function CapDesk({ save }: { save: NbaSave }) {
     const o = opts.find((x) => x.way === way);
     return o && !o.why ? o : null;
   };
-  const tools: { label: string; ok: boolean; note: string }[] = [
-    { label: "Sign with cap room", ok: sheet.room > 0, note: sheet.room > 0 ? `${money(sheet.room)} of room` : `${money(-sheet.room)} over the cap` },
-    { label: "Full mid-level exception", ok: !!can("mle"), note: can("mle") ? `${money(can("mle")!.max)} left` : (opts.find((x) => x.way === "mle")?.why ?? "For teams that didn't use cap room") },
-    { label: "Taxpayer mid-level", ok: !!can("taxmle"), note: can("taxmle") ? `${money(can("taxmle")!.max)} left` : (opts.find((x) => x.way === "taxmle")?.why ?? "Not available") },
-    { label: "Bi-annual exception", ok: !!can("bae"), note: can("bae") ? money(can("bae")!.max) : (opts.find((x) => x.way === "bae")?.why ?? "Not available") },
-    { label: "Take back extra salary in a trade", ok: sheet.zone !== "apron1" && sheet.zone !== "apron2", note: sheet.zone === "apron1" || sheet.zone === "apron2" ? "Over the first apron: dollar for dollar only" : sheet.room > 0 ? "Up to your cap room, then by the matching rules" : "Up to 125–200% of what you send" },
-    { label: "Combine contracts in a trade", ok: sheet.zone !== "apron2", note: sheet.zone === "apron2" ? "Not over the second apron" : "Allowed (it locks you under the second apron)" },
+  // (The arcade look says it plainly and keeps the hard word behind a "?" (hard.tsx).)
+  const plain = arcadeOn();
+  const over = (line: number) => money(sheet.payroll - line);
+  const ZONE_WORD: Record<CapZone, [WordKey, string]> = {
+    room: ["nba.room", `You have ${money(sheet.room)} under the cap.`],
+    over: ["nba.cap", `You're ${over(lv.cap)} over the cap.`],
+    tax: ["nba.tax", `You're ${over(lv.tax)} over the tax line.`],
+    apron1: ["nba.apron1", `You're ${over(lv.apron1)} over it.`],
+    apron2: ["nba.apron2", `You're ${over(lv.apron2)} over it.`],
+  };
+  const tools: { label: string; ok: boolean; note: string; word?: WordKey }[] = [
+    { word: "nba.room", label: "Sign with cap room", ok: sheet.room > 0, note: sheet.room > 0 ? `${money(sheet.room)} of room` : `${money(-sheet.room)} over the cap` },
+    { word: "nba.mle", label: "Full mid-level exception", ok: !!can("mle"), note: can("mle") ? `${money(can("mle")!.max)} left` : (opts.find((x) => x.way === "mle")?.why ?? "For teams that didn't use cap room") },
+    { word: "nba.taxmle", label: "Taxpayer mid-level", ok: !!can("taxmle"), note: can("taxmle") ? `${money(can("taxmle")!.max)} left` : (opts.find((x) => x.way === "taxmle")?.why ?? "Not available") },
+    { word: "nba.bae", label: "Bi-annual exception", ok: !!can("bae"), note: can("bae") ? money(can("bae")!.max) : (opts.find((x) => x.way === "bae")?.why ?? "Not available") },
+    { word: "nba.match", label: "Take back extra salary in a trade", ok: sheet.zone !== "apron1" && sheet.zone !== "apron2", note: sheet.zone === "apron1" || sheet.zone === "apron2" ? plain ? "No: your payroll is too high to take back more than you send" : "Over the first apron: dollar for dollar only" : sheet.room > 0 ? "Up to your cap room, then by the matching rules" : "Up to 125–200% of what you send" },
+    { word: "nba.apron2", label: "Combine contracts in a trade", ok: sheet.zone !== "apron2", note: sheet.zone === "apron2" ? (plain ? "No: your payroll is too high to add salaries together" : "Not over the second apron") : plain ? "Yes. Doing it caps your payroll for the season" : "Allowed (it locks you under the second apron)" },
     { label: "Minimum deals and your own free agents", ok: true, note: "Always" },
   ];
   const days = save.phase === "reg" ? DAY.deadline - save.day : -1;
@@ -162,6 +175,7 @@ function CapDesk({ save }: { save: NbaSave }) {
           <div className="pb-1 text-right">
             <div className="text-sm font-semibold" style={{ color: ZONE_TONE[sheet.zone] }}>
               {ZONE_NAME[sheet.zone]}
+              <Hard w={ZONE_WORD[sheet.zone][0]} now={ZONE_WORD[sheet.zone][1]} />
             </div>
             <div className="text-[11px] text-muted-foreground">
               {sheet.room > 0 ? `${money(sheet.room)} under the cap` : sheet.toTax > 0 ? `${money(sheet.toTax)} under the tax line` : sheet.toApron1 > 0 ? `${money(sheet.toApron1)} under the first apron` : sheet.toApron2 > 0 ? `${money(sheet.toApron2)} under the second apron` : `${money(-sheet.toApron2)} over the second apron`}
@@ -171,15 +185,31 @@ function CapDesk({ save }: { save: NbaSave }) {
         <div className="mt-2 flex flex-wrap gap-1.5">
           <Flag>
             {sheet.std} of 15 players · {sheet.tw} of 3 two-way
+            <Hard w="nba.twoway" now={`You have ${sheet.tw} of 3.`} />
           </Flag>
-          {sheet.hard > 0 && <Flag tone="bad">Locked under the {sheet.hard === 1 ? "first" : "second"} apron this season</Flag>}
+          {sheet.hard > 0 && (
+            <Flag tone="bad">
+              {plain ? `Payroll can't pass ${money(sheet.hard === 1 ? lv.apron1 : lv.apron2)} this season` : `Locked under the ${sheet.hard === 1 ? "first" : "second"} apron this season`}
+              <Hard w="nba.hardcap" now={`Your line is ${money(sheet.hard === 1 ? lv.apron1 : lv.apron2)}.`} />
+            </Flag>
+          )}
           {sheet.tax > 0 && <Flag tone="bad">Tax bill {money(sheet.tax)}</Flag>}
-          {sheet.repeater && <Flag tone="bad">Repeat taxpayer rates</Flag>}
-          {short > 0 && save.phase === "reg" && <Flag tone="gold">{money(short)} under the floor</Flag>}
+          {sheet.repeater && (
+            <Flag tone="bad">
+              {plain ? "Higher tax rates" : "Repeat taxpayer rates"}
+              <Hard w="nba.tax" now="You paid it in three of the last four seasons." />
+            </Flag>
+          )}
+          {short > 0 && save.phase === "reg" && (
+            <Flag tone="gold">
+              {plain ? `${money(short)} short of the least you may pay` : `${money(short)} under the floor`}
+              <Hard w="nba.floor" now={`You need ${money(short)} more salary.`} />
+            </Flag>
+          )}
         </div>
       </NbSection>
 
-      <NbSection title="The cap ladder">
+      <NbSection title={<>The cap ladder<Hard w="nba.apron2" now={`This season: first apron ${money(lv.apron1)}, second ${money(lv.apron2)}.`} /></>}>
         <CapLadder save={save} />
       </NbSection>
 
@@ -189,7 +219,10 @@ function CapDesk({ save }: { save: NbaSave }) {
             <li key={t.label} className="flex items-start gap-2.5 py-2">
               <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${t.ok ? "bg-success" : "bg-destructive"}`} />
               <span className="min-w-0 flex-1">
-                <span className={`block text-sm font-semibold ${t.ok ? "" : "text-muted-foreground"}`}>{t.label}</span>
+                <span className={`block text-sm font-semibold ${t.ok ? "" : "text-muted-foreground"}`}>
+                  {t.label}
+                  {t.word && <Hard w={t.word} now={t.note.endsWith(".") ? t.note : `${t.note}.`} />}
+                </span>
                 <span className="block text-[11px] leading-snug text-muted-foreground">{t.note}</span>
               </span>
             </li>
@@ -198,7 +231,7 @@ function CapDesk({ save }: { save: NbaSave }) {
       </NbSection>
 
       {sheet.tax > 0 && (
-        <NbSection title="The tax">
+        <NbSection title={<>The tax<Hard w="nba.tax" now={`Your bill today: ${money(sheet.tax)}.`} /></>}>
           <p className="text-sm leading-snug">
             You're {money(-sheet.toTax)} over the line. At today's payroll the bill at season's end is <b>{money(sheet.tax)}</b>
             {sheet.repeater ? ", at repeat-payer rates (tax in three of the last four seasons)." : "."} Your owner {fo.owner.spend >= 70 ? "will pay to win." : fo.owner.spend >= 45 ? "will pay it for a contender, and won't like it for anything less." : "does not want to pay this."}
@@ -207,7 +240,7 @@ function CapDesk({ save }: { save: NbaSave }) {
       )}
 
       {fo.dead.some((d) => d.s + d.y.length > save.season) && (
-        <NbSection title="Dead money">
+        <NbSection title={<>Dead money<Hard w="nba.dead" /></>}>
           <ul className="nb-list">
             {fo.dead
               .filter((d) => d.s + d.y.length > save.season)
@@ -304,7 +337,7 @@ function Contracts({ save, openPlayer, talk }: { save: NbaSave; openPlayer: (id:
   return (
     <div>
       {eligible.length > 0 && (
-        <NbSection title="Can sign an extension">
+        <NbSection title={<>Can sign an extension<Hard w="nba.extension" /></>}>
           <ul className="nb-list">
             {eligible.map((p) => (
               <li key={p.id}>

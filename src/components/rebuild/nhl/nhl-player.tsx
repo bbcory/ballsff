@@ -1,4 +1,6 @@
 /** Rebuild NHL — one player: who he is, how he's growing, what he costs, how he feels, and every move you can make with him. */
+import { Hard } from "../hard";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { askConfirm } from "@/components/confirm-host";
@@ -45,7 +47,7 @@ function Card({ save, p, update, goTrade }: P & { goTrade: (deal: string) => voi
       <div className="flex items-start gap-3">
         <Face p={p} team={team} size={84} />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap gap-1">{st.c === p.id && <Flag tone="gold">Captain</Flag>}{st.a.includes(p.id) && <Flag>Alternate</Flag>}{p.tr && <Flag tone="bad">Wants a trade</Flag>}{hasStage(p) && <Flag tone="gold">Big Stage</Flag>}{p.st === "ltir" && <Flag tone="bad">Long-term IR</Flag>}{p.st === "ir" && <Flag tone="bad">Injured reserve</Flag>}</div>
+          <div className="flex flex-wrap gap-1">{st.c === p.id && <Flag tone="gold">Captain</Flag>}{st.a.includes(p.id) && <Flag>Alternate</Flag>}{p.tr && <Flag tone="bad">Wants a trade</Flag>}{hasStage(p) && <Flag tone="gold">Big Stage</Flag>}{p.st === "ltir" && <><Flag tone="bad">Long-term IR</Flag><Hard w="nhl.ltir" now={`${p.n} is on it now.`} /></>}{p.st === "ir" && <><Flag tone="bad">Injured reserve</Flag><Hard w="nhl.ir" now={`${p.n} is on it now.`} /></>}</div>
           <div className="mt-1 text-sm font-semibold leading-snug">{POS_NAME[p.p]}{role ? ` · ${role.label}` : ""}</div>
           <div className="text-xs leading-relaxed text-muted-foreground">{where}{p.j ? ` · #${p.j}` : ""}<br />{p.age}, {heightText(p.ht)}, {p.wt} lb, {p.p === "G" ? "catches" : "shoots"} {p.sh === "L" ? "left" : "right"}{p.nat ? ` · ${p.nat}` : ""}<br />{p.dr?.[2] ? `Drafted ${p.dr[0]}, no. ${p.dr[2]}` : prospect ? `${p.dr?.[0]} draft, ranked ${p.rk}` : "Undrafted"}</div>
         </div>
@@ -126,8 +128,8 @@ function Deal({ save, p }: Omit<P, "update">) {
   return (
     <>
       <div className="flex gap-1.5">{rows.slice(0, 8).map((r) => <div key={r.y} className="min-w-0 flex-1 border-t-[3px] border-[var(--tm-ink)] bg-surface px-1 py-1.5 text-center"><div className="text-[10px] text-muted-foreground">{seasonLabel(r.y).slice(2)}</div><div className="nh-num mt-1 text-[clamp(.8rem,3.6vw,1.05rem)]">{money(r.v)}</div>{r.cl && <div className="mt-0.5 text-[9px] text-muted-foreground">{r.cl === "M" ? "List" : r.cl}</div>}</div>)}</div>
-      <p className="mt-2 text-xs text-muted-foreground">Then {p.k.ex === "U" ? "unrestricted" : "restricted"}. {p.k.k === "elc" ? "Entry-level deal. " : ""}{p.st !== "out" ? (waiverExempt(save, p) ? "Doesn't need waivers to go to the AHL." : "Needs waivers to go to the AHL.") : ""}</p>
-      {c && <Rule>{c === "NMC" ? RULE_TEXT.nmc : c === "NTC" ? RULE_TEXT.ntc : RULE_TEXT.mntc}</Rule>}
+      <p className="mt-2 text-xs text-muted-foreground">{arcadeOn() ? (p.k.ex === "U" ? "Then he can sign anywhere." : "Then you keep first rights to him.") : `Then ${p.k.ex === "U" ? "unrestricted" : "restricted"}.`}{p.t === save.team && <Hard w={p.k.ex === "U" ? "nhl.ufa" : "nhl.rfa"} now={`${p.n}'s deal ends after ${seasonLabel(p.k.s + p.k.cap.length - 1)}.`} />} {p.k.k === "elc" ? <>Entry-level deal.<Hard w="nhl.elc" /> </> : ""}{p.st !== "out" ? <>{waiverExempt(save, p) ? (arcadeOn() ? "Safe to send to the AHL." : "Doesn't need waivers to go to the AHL.") : arcadeOn() ? "Send him to the AHL and other teams get a day to take him." : "Needs waivers to go to the AHL."}<Hard w="nhl.waivers" /></> : ""}</p>
+      {c && <Rule>{c === "NMC" ? RULE_TEXT.nmc : c === "NTC" ? RULE_TEXT.ntc : RULE_TEXT.mntc}<Hard w="nhl.nmc" /></Rule>}
     </>
   );
 }
@@ -160,7 +162,7 @@ function Moves({ save, p, update, goTrade }: P & { goTrade: (deal: string) => vo
     if (await askConfirm({ title: `Buy out ${p.n}?`, description: `Saves ${money(buy.saved)} this season. He counts ${money(buy.amt[0] ?? 0)} now and stays on the books through ${seasonLabel(save.season + buy.amt.length - 1)}.`, confirmLabel: "Buy him out", destructive: true })) act(update, (s) => doBuyout(s, p.id));
   })() });
   if (!btns.length && !wait) return null;
-  return <div className="mt-3">{wait && <p className="mb-2 text-sm">On waivers until tomorrow.</p>}<div className="grid grid-cols-2 gap-2">{btns.map((b) => <Ghost key={b.t} onClick={b.f} {...(b.solid ? { solid: true } : {})}>{b.t}</Ghost>)}</div></div>;
+  return <div className="mt-3">{wait && <p className="mb-2 text-sm">{arcadeOn() ? "Other teams have until tomorrow to take him." : "On waivers until tomorrow."}<Hard w="nhl.waivers" /></p>}<div className="grid grid-cols-2 gap-2">{btns.map((b) => <Ghost key={b.t} onClick={b.f} {...(b.solid ? { solid: true } : {})}>{b.t}</Ghost>)}</div></div>;
 }
 
 function Request({ save, p, update, goTrade }: P & { goTrade: (deal: string) => void }) {
@@ -240,7 +242,7 @@ function Talk({ save, p, update, kind }: P & { kind: Kind }) {
     if (act(update, (x) => signPlayer(x, p.id, x.team, aav, years, { restricted: rfa }))) celebrate({ tag: kind === "free" ? "Signed" : "Re-signed", title: p.n, sub: `${years} year${years === 1 ? "" : "s"}, ${money(aav)} a year` });
   };
   return (
-    <Section title={title}>
+    <Section title={kind === "sheet" ? <>{title}<Hard w="nhl.sheet" now={`If they don't match, it costs you ${cost}.`} /></> : title}>
       <div className="nh-box p-3">
         <p className="text-sm">He wants about <b>{money(ask.aav)}</b> a year for {ask.years} year{ask.years === 1 ? "" : "s"}.{kind === "extend" ? ` It starts in ${seasonLabel(season)}.` : ""}</p>
         <Stepper label="A year" value={money(aav)} onDown={() => setAav(Math.max(minSalary(season), aav - step))} onUp={() => setAav(Math.min(maxSalary(season), aav + step))} downOff={aav <= minSalary(season)} upOff={aav >= maxSalary(season)} />

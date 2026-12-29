@@ -15,6 +15,7 @@ import { knownFlags, moveOnBoard, ovrRange, potRangeText, scoutPosition, scoutPr
 import type { RebuildSave } from "@/lib/rebuild/season";
 import { draftYear, picksOf, pickValue, projectedSlot } from "@/lib/rebuild/trade";
 import type { Player, Pos } from "@/lib/rebuild/types";
+import "./app/poster-league.css";
 import { Chips, Segmented, TeamMark } from "./kit";
 import { celebrate, Cta, Flag, Ghost, Section, StatStrip, teamVars } from "./ui";
 
@@ -54,7 +55,7 @@ export function ProspectRow({ p, save, onOpen, right, rank, need, flag }: { p: P
             <span className="min-w-0 truncate text-sm font-semibold">{p.n}</span>
             {flag}
           </span>
-          <span className="block truncate text-xs text-muted-foreground">
+          <span className="ps-wrap block truncate text-xs text-muted-foreground">
             {p.col} · potential {potRangeText(p)}
             {p.pr?.comb ? ` · ${p.pr.comb.f.toFixed(2)} forty` : ""}
           </span>
@@ -70,7 +71,7 @@ export function ProspectRow({ p, save, onOpen, right, rank, need, flag }: { p: P
           <span className="rb-num block text-lg">
             {r.lo}–{r.hi}
           </span>
-          <span className="mt-0.5 block h-[3px] bg-surface-2" title={`Scouted ${kn}%`}>
+          <span className="ps-bar mt-0.5 block h-[3px] bg-surface-2" title={`Scouted ${kn}%`}>
             <i className="block h-full bg-primary" style={{ width: `${kn}%` }} />
           </span>
         </span>
@@ -117,11 +118,11 @@ function ScoutingBoard({ save, update, openPlayer }: { save: RebuildSave; update
           {myPicks.map((pk) => {
             const v = pickValue(save, pk);
             return (
-              <div key={`${pk.r}-${pk.o}`} className="w-[4.6rem] shrink-0 border-t-[3px] bg-surface px-2 py-1.5" style={{ borderColor: pk.r === 1 ? "var(--primary)" : "var(--tm-ink)" }}>
+              <div key={`${pk.r}-${pk.o}`} className="ps-ticket w-[4.6rem] shrink-0 border-t-[3px] bg-surface px-2 py-1.5" data-first={pk.r === 1 ? "1" : undefined} style={{ borderColor: pk.r === 1 ? "var(--primary)" : "var(--tm-ink)" }}>
                 <div className="rb-num text-xl">Rd {pk.r}</div>
-                <div className="truncate text-[10px] text-muted-foreground">{pk.r === 1 ? `About #${projectedSlot(save, pk.o)}` : pk.o !== save.team ? `From ${save.teams[pk.o]?.ab}` : "Your own"}</div>
+                <div className="ps-wrap truncate text-[10px] text-muted-foreground">{pk.r === 1 ? `About #${projectedSlot(save, pk.o)}` : pk.o !== save.team ? `From ${save.teams[pk.o]?.ab}` : "Your own"}</div>
                 {/* Trade-chart value against your best pick. */}
-                <div className="mt-1 h-[3px] bg-surface-2">
+                <div className="ps-bar mt-1 h-[3px] bg-surface-2">
                   <i className="block h-full bg-foreground/70" style={{ width: `${Math.max(4, (v / topValue) * 100)}%` }} />
                 </div>
               </div>
@@ -154,7 +155,7 @@ function ScoutingBoard({ save, update, openPlayer }: { save: RebuildSave; update
       />
       {view === "board" && (
         <>
-          <Chips className="mt-2" value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
+          <Chips className="ps-more mt-2" value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
           {pos !== "all" && pos !== "need" && (
             <Ghost
               className="mb-1 w-full"
@@ -440,7 +441,7 @@ function DraftRoom({ save, update, work, busy, openPlayer }: { save: RebuildSave
       )}
 
       <Section title="Best available" action={<span className="shrink-0 text-[11px] text-muted-foreground">Your board first</span>}>
-        <Chips value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
+        <Chips className="ps-more" value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
         <div className="rb-list">
           {avail.slice(0, 50).map((p) => (
             <ProspectRow

@@ -2,19 +2,19 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 
+import { backArrow, swipeNeeds, swipeProgress } from "@/lib/back-swipe";
+import { askToLeave } from "@/lib/leave-guard";
 import { smartBack, trackNavigation } from "@/lib/nav-history";
 
 /**
  * Native-style edge-swipe-back: swiping right from the left edge of the screen
  * goes back by the app's back rules (see nav-history): up within the section you're in,
- * closing an open sheet first.
+ * closing an open sheet first. It goes on letting go only, past about half the screen (lib/back-swipe).
  * Only claims gestures that start within the edge zone and move horizontally,
  * so vertical scrolling and horizontal carousels (game pager) keep working.
  * Opt a subtree out with `data-no-swipe-back` on any ancestor.
  */
 const EDGE_ZONE_PX = 28;
-const TRIGGER_PX = 80;
-const FULL_SWIPE_PX = 120; // distance that maps to 100% pill progress
 const DOMINANCE = 1.35; // vertical movement must not exceed this vs horizontal
 const SLOP_PX = 10;
 
@@ -26,8 +26,7 @@ export function SwipeBackNavigator() {
     startY: 0,
     tracking: false,
     claimed: false,
-    progress: 0,
-    fired: false,
+    dx: 0,
   });
 
   useEffect(() => {
@@ -42,6 +41,8 @@ export function SwipeBackNavigator() {
         // Slide in from off-screen left to a resting spot 14px from the edge.
         pill.style.transform = `translate(${-52 + progress * 66}px, -50%) scale(${0.85 + progress * 0.15})`;
         pill.style.opacity = String(Math.min(1, progress * 1.4));
+        // Filled in: letting go now goes back.
+        pill.toggleAttribute("data-armed", progress >= 1);
       } else {
         pill.style.transition = "transform 180ms ease-out, opacity 180ms ease-out";
         pill.style.transform = "translate(-52px, -50%) scale(0.85)";
@@ -50,17 +51,27 @@ export function SwipeBackNavigator() {
     };
 
     const reset = () => {
-      st.progress = 0;
+      st.dx = 0;
       setPill(0);
     };
 
     // An open sheet or pop-up closes first; the page underneath stays.
+    const escape = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     const goBack = () => {
       if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) {
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+        // A sheet with something half made in it (`data-back-asks`) is asked about before it closes.
+        const made = document.querySelector<HTMLElement>('[role="dialog"][data-state="open"] [data-back-asks]');
+        if (!made || document.querySelector('[role="alertdialog"][data-state="open"]')) return escape();
+        // (The question has to be gone before Escape reaches the sheet under it.)
+        void askToLeave(made.dataset["backAsks"]).then((ok) => { if (ok) window.setTimeout(escape, 300); });
         return;
       }
-      smartBack(router);
+      const arrow = backArrow(document);
+      if (arrow === "covered") return;
+      if (!arrow) return smartBack(router);
+      const asks = arrow.dataset["backAsks"];
+      if (!asks) return arrow.click();
+      void askToLeave(asks, "").then((ok) => { if (ok) arrow.click(); });
     };
 
     // A row that scrolls sideways and isn't at its start: the finger is pulling the row back,
@@ -95,7 +106,7 @@ export function SwipeBackNavigator() {
         t.clientX <= EDGE_ZONE_PX &&
         !isExcluded(e.target);
       st.claimed = false;
-      st.fired = false;
+      st.dx = 0;
       st.startX = t.clientX;
       st.startY = t.clientY;
       listen(st.tracking);
@@ -123,22 +134,13 @@ export function SwipeBackNavigator() {
       e.preventDefault();
       e.stopPropagation();
 
-      st.progress = Math.max(0, Math.min(1, dx / FULL_SWIPE_PX));
-      setPill(st.progress);
-
-      if (dx >= TRIGGER_PX && !st.fired) {
-        st.fired = true;
-        st.tracking = false;
-        st.claimed = false;
-        reset();
-        goBack();
-      }
+      st.dx = dx;
+      setPill(swipeProgress(dx, window.innerWidth));
     };
 
-    const onTouchEnd = () => {
-      if (st.claimed && !st.fired && st.progress > 0.6) {
-        goBack();
-      }
+    const onTouchEnd = (e: TouchEvent) => {
+      // A touch the phone takes over (a call, a system gesture) never goes back.
+      if (st.claimed && e.type === "touchend" && st.dx >= swipeNeeds(window.innerWidth)) goBack();
       st.tracking = false;
       st.claimed = false;
       reset();
@@ -161,11 +163,11 @@ export function SwipeBackNavigator() {
     <div
       ref={pillRef}
       aria-hidden
-      className="pointer-events-none fixed left-0 top-1/2 z-[90] opacity-0"
+      className="group pointer-events-none fixed left-0 top-1/2 z-[90] opacity-0"
       style={{ transform: "translate(-52px, -50%)" }}
     >
-      <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface-1 shadow-lg shadow-black/30">
-        <ChevronLeft className="h-5 w-5 text-primary" />
+      <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface-1 text-primary shadow-lg shadow-black/30 group-data-[armed]:bg-primary group-data-[armed]:text-primary-foreground">
+        <ChevronLeft className="h-5 w-5" />
       </div>
     </div>
   );

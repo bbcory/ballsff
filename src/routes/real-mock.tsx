@@ -1,3 +1,4 @@
+import { useAskBeforeLeaving } from "@/lib/leave-guard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BackButton } from "@/components/spot-link";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -43,6 +44,7 @@ function RealMockPage() {
   const rand = useRef(rng(seed.current));
 
   useEffect(() => { setStarted(false); setPicks([]); setTeam(""); setRounds(1); }, [sport]);
+  useAskBeforeLeaving(picks.some((p) => p.byUser), "Your mock draft isn't kept.");
   const d = q.data;
   const slots = useMemo(() => (d ? draftOrder(d.teams, rounds) : []), [d, rounds]);
   const firstRound = useMemo(() => (d ? draftOrder(d.teams, 1) : []), [d]);

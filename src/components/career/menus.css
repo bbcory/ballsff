@@ -1,53 +1,53 @@
 /* The arcade career's home (home.tsx) and its bottom bar: warm paper, an ink line, one gold button. Nothing here reaches the old look. */
-.cr[data-arcade] { --ink: #1b2233; --paper: #fff5df; --gold: #ffc738; }
+/* Colors: rebuild/app/poster.css names them (dark, or "Light cards"). */
 
 /* The bar is the card's family: paper, ink, and gold on where he is. */
-.cr[data-arcade] .rx-nav-bar { border: 3px solid var(--ink); background: var(--paper); box-shadow: 0 5px 0 rgb(0 0 0 / .45); }
-.cr[data-arcade] .rx-nav-bar > i { border: 2.5px solid var(--ink); background: var(--gold); }
-.cr[data-arcade] .rx-nav-bar button { color: color-mix(in oklab, var(--ink) 74%, var(--paper)); font-size: .75rem; font-weight: 700; }
-.cr[data-arcade] .rx-nav-bar button[aria-current] { color: var(--ink); }
-.cr[data-arcade] .rx-nav-bar button[aria-current] svg { color: var(--ink); }
+.cr[data-arcade] .rx-nav-bar { border: 3px solid var(--ps-line); background: var(--ps-paper); box-shadow: 0 5px 0 rgb(var(--ps-shade) / .45); }
+.cr[data-arcade] .rx-nav-bar > i { border: 2.5px solid var(--ps-line); background: var(--ps-accent); }
+.cr[data-arcade] .rx-nav-bar button { color: var(--ps-quiet); font-size: .75rem; font-weight: 700; }
+.cr[data-arcade] .rx-nav-bar button[aria-current] { color: var(--ps-accent-ink); }
+.cr[data-arcade] .rx-nav-bar button[aria-current] svg { color: var(--ps-accent-ink); }
 
 .rx-hub.cr[data-arcade][data-view="home"] { position: relative; height: auto; overflow: visible; }
 .rx-hub.cr[data-arcade][data-view="home"] .rx-main { max-width: none; padding-inline: 0; padding-top: 0; }
-.cr[data-arcade][data-view="home"] .rx-head { position: absolute; left: 0; right: 0; color: #fff; }
+.cr[data-arcade][data-view="home"] .rx-head { position: absolute; left: 0; right: 0; color: var(--ps-on-page); }
 .cr[data-arcade][data-view="home"] .rx-head > div { height: 4.2rem; }
-.cr[data-arcade][data-view="home"] .rx-head span { color: #fff; text-shadow: 0 2px 0 rgb(0 0 0 / .55); }
+.cr[data-arcade][data-view="home"] .rx-head span { color: var(--ps-on-page); text-shadow: 0 2px 0 rgb(var(--ps-shade) / .55); }
 .cr[data-arcade][data-view="home"] .rx-head .font-display { font-size: 1.9rem; line-height: 1; }
-.cr[data-arcade][data-view="home"] .rx-head .rx-round { border: 3px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: 0 3px 0 rgb(0 0 0 / .4); }
+.cr[data-arcade][data-view="home"] .rx-head .rx-round { border: 3px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4); }
 
 .cr[data-arcade][data-long][data-view="home"] .rx-head .font-display { font-size: 1.45rem; white-space: normal; line-height: .95; }
 
 .hm-first { display: flex; flex-direction: column; min-height: calc(100dvh - 5.6rem - var(--safe-bottom, 0px)); }
 .hm-hero { position: relative; flex: 1; min-height: max(17rem, 40dvh); margin-bottom: -1rem; isolation: isolate; overflow: clip; }
-.hm-burst { position: absolute; z-index: -3; inset: 0; background: radial-gradient(circle at 53% 54%, color-mix(in oklab, var(--hm-room) 55%, white) 0 3%, transparent 40%), repeating-conic-gradient(at 53% 54%, color-mix(in oklab, var(--hm-room) 93%, white) 0 7deg, color-mix(in oklab, var(--hm-room) 76%, black) 7deg 14deg); }
+.hm-burst { position: absolute; z-index: -3; inset: 0; background: radial-gradient(circle at 53% 54%, color-mix(in oklab, color-mix(in oklab, var(--hm-room) 55%, white) var(--ps-calm), var(--ps-page)) 0 3%, transparent 40%), repeating-conic-gradient(at 53% 54%, color-mix(in oklab, color-mix(in oklab, var(--hm-room) 93%, white) var(--ps-calm), var(--ps-page)) 0 7deg, color-mix(in oklab, color-mix(in oklab, var(--hm-room) 76%, black) var(--ps-calm), var(--ps-page)) 7deg 14deg); }
 .hm-hero::after { content: ""; position: absolute; z-index: -1; inset: 62% 0 0; background: linear-gradient(transparent, var(--background)); }
 .hm-num { position: absolute; z-index: -1; right: .5rem; top: calc(var(--safe-top, 0px) + 4.8rem); rotate: 6deg; font-family: var(--font-display); font-size: min(46vw, 24dvh, 13rem); line-height: .85; color: var(--hm-num); -webkit-text-stroke: 5px var(--hm-edge); paint-order: stroke fill; }
 .hm-num[data-digits="3"] { font-size: min(30vw, 18dvh, 9rem); }
 .hm .hm-fig { position: absolute; inset: calc(var(--safe-top, 0px) + 4rem) -9% .2rem -3%; }
-.hm-ovr { position: absolute; z-index: 2; left: .7rem; top: 46%; rotate: -5deg; display: flex; flex-direction: column; align-items: center; min-width: 4.6rem; padding: .4rem .55rem .45rem; border: 3px solid var(--ink); border-radius: 16px 13px 18px 12px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .45); pointer-events: none; }
+.hm-ovr { position: absolute; z-index: 2; left: .7rem; top: 46%; rotate: -5deg; display: flex; flex-direction: column; align-items: center; min-width: 4.6rem; padding: .4rem .55rem .45rem; border: 3px solid var(--ps-line); border-radius: 16px 13px 18px 12px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .45); pointer-events: none; }
 .hm-ovr b { font: 400 2.9rem/.85 var(--font-display); }
 .hm-ovr span { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .hm-ovr em { font-size: .75rem; font-style: normal; font-weight: 700; white-space: nowrap; }
 
-.hm-sheet { position: relative; z-index: 3; width: calc(100% - 1.2rem); max-width: 34rem; margin: 0 auto; padding: 1.2rem .8rem .7rem; border: 3px solid var(--ink); border-radius: 24px 21px 26px 20px; background: var(--paper); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .45); text-align: center; }
-.hm-sheet > small { position: absolute; left: 50%; top: -.95rem; translate: -50% 0; rotate: -2deg; white-space: nowrap; padding: .1rem .8rem 0; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--hm-room); color: #fff; font: 400 1.05rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+.hm-sheet { position: relative; z-index: 3; width: calc(100% - 1.2rem); max-width: 34rem; margin: 0 auto; padding: 1.2rem .8rem .7rem; border: 3px solid var(--ps-line); --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); border-radius: 24px 21px 26px 20px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 5px 0 rgb(var(--ps-shade) / .45); text-align: center; }
+.hm-sheet > small { position: absolute; left: 50%; top: -.95rem; translate: -50% 0; rotate: -2deg; white-space: nowrap; padding: .1rem .8rem 0; border: 2.5px solid var(--ps-line); border-radius: 8px; background: var(--hm-room); color: var(--ps-on-team); font: 400 1.05rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
 .hm-sheet h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 2.2rem; line-height: .95; overflow-wrap: anywhere; }
 .hm-sheet > p { margin: .2rem 0 0; font-size: .9375rem; font-weight: 600; line-height: 1.25; }
-.hm-go { display: flex; width: 100%; min-height: 3.6rem; margin-top: .6rem; align-items: center; justify-content: center; padding: .2rem .8rem; border: 3px solid var(--ink); border-radius: 16px; background: var(--gold); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .3); font: 400 1.9rem/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
-.hm-go:active { transform: translateY(3px); box-shadow: 0 2px 0 rgb(0 0 0 / .3); }
-.hm-also { display: flex; width: 100%; min-height: 2.9rem; margin-top: .6rem; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .6rem .3rem .9rem; border: 2.5px solid var(--ink); border-radius: 14px; background: #fff; text-align: left; font-size: .9375rem; font-weight: 700; line-height: 1.2; }
+.hm-go { display: flex; width: 100%; min-height: 3.6rem; margin-top: .6rem; align-items: center; justify-content: center; padding: .2rem .8rem; border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: 0 5px 0 rgb(var(--ps-shade) / .3); font: 400 1.9rem/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
+.hm-go:active { transform: translateY(3px); box-shadow: 0 2px 0 rgb(var(--ps-shade) / .3); }
+.hm-also { display: flex; width: 100%; min-height: 2.9rem; margin-top: .6rem; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .6rem .3rem .9rem; border: 2.5px solid var(--ps-line); border-radius: 14px; background: var(--ps-raised); text-align: left; font-size: .9375rem; font-weight: 700; line-height: 1.2; }
 .hm-also svg { width: 1.2rem; height: 1.2rem; flex: none; }
 .hm-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .4rem; margin-top: .75rem; }
 .hm-tiles:empty { display: none; }
-.hm-tile { position: relative; display: flex; min-width: 0; min-height: 3.5rem; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; padding: .3rem .15rem; border: 2.5px solid var(--ink); border-radius: 14px; background: #fff; font-size: .8125rem; font-weight: 700; line-height: 1.1; }
+.hm-tile { position: relative; display: flex; min-width: 0; min-height: 3.5rem; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; padding: .3rem .15rem; border: 2.5px solid var(--ps-line); border-radius: 14px; background: var(--ps-raised); font-size: .8125rem; font-weight: 700; line-height: 1.1; }
 .hm-tile > svg { width: 1.3rem; height: 1.3rem; }
 .hm-tile > span:last-of-type { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hm-tile i { position: absolute; top: -.5rem; right: -.3rem; display: grid; place-items: center; min-width: 1.4rem; height: 1.4rem; padding: 0 .2rem; border: 2px solid var(--ink); border-radius: 99px; background: #c8102e; color: #fff; font-style: normal; font-size: .75rem; }
+.hm-tile i { position: absolute; top: -.5rem; right: -.3rem; display: grid; place-items: center; min-width: 1.4rem; height: 1.4rem; padding: 0 .2rem; border: 2px solid var(--ps-line); border-radius: 99px; background: var(--ps-badge); color: var(--ps-on-team); font-style: normal; font-size: .75rem; }
 
 /* What the practice brought, the main story, the Hall of Fame: the same paper. */
-.hm :is(.hm-sheet, .hm-more) .rx-panel { --foreground: #1b2233; --muted-foreground: #4a5268; --muted: rgb(27 34 51 / .16); --primary: #1d5fd1; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .45); text-align: left; }
-.hm-sheet .rx-panel { margin: 0 0 .6rem; padding: .6rem .7rem; box-shadow: none; background: #fff; }
+.hm :is(.hm-sheet, .hm-more) .rx-panel { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --muted: var(--ps-hair); --primary: var(--ps-link); --surface-2: var(--ps-raised); --border: var(--ps-hair); --success: var(--ps-good); --destructive: var(--ps-bad); border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .45); text-align: left; }
+.hm-sheet .rx-panel { margin: 0 0 .6rem; padding: .6rem .7rem; box-shadow: none; background: var(--ps-raised); }
 .hm-more { width: calc(100% - 1.2rem); max-width: 34rem; margin: .9rem auto 0; }
 .hm-more:empty { display: none; }
 
@@ -60,7 +60,7 @@
   .hm-num[data-digits="3"] { font-size: 26dvh; }
   .hm-sheet { align-self: center; }
   /* (The rays run under the whole screen, not only his half.) */
-  .rx-hub.cr[data-arcade][data-view="home"] { background: radial-gradient(circle at 26% 46%, color-mix(in oklab, var(--hm-room) 55%, white) 0 3%, transparent 28%), repeating-conic-gradient(at 26% 46%, color-mix(in oklab, var(--hm-room) 93%, white) 0 7deg, color-mix(in oklab, var(--hm-room) 76%, black) 7deg 14deg); }
+  .rx-hub.cr[data-arcade][data-view="home"] { background: radial-gradient(circle at 26% 46%, color-mix(in oklab, color-mix(in oklab, var(--hm-room) 55%, white) var(--ps-calm), var(--ps-page)) 0 3%, transparent 28%), repeating-conic-gradient(at 26% 46%, color-mix(in oklab, color-mix(in oklab, var(--hm-room) 93%, white) var(--ps-calm), var(--ps-page)) 0 7deg, color-mix(in oklab, color-mix(in oklab, var(--hm-room) 76%, black) var(--ps-calm), var(--ps-page)) 7deg 14deg); }
   .hm-burst, .hm-hero::after { display: none; }
   .hm-sheet h2 { font-size: 1.7rem; }
   .hm-go { min-height: 3rem; }
@@ -70,38 +70,38 @@
 
 /* Every other arcade screen and page: the team's room up top, paper cards, ink lines, one gold button.
    A page that fills the screen (the builder's steps) is left alone. */
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) { --ink: #1b2233; --paper: #fff5df; --gold: #ffc738; --foreground: #fff; --muted-foreground: #c4cbe0; background: linear-gradient(color-mix(in oklab, var(--hm-room) 55%, #0b1020), #0b1020 18rem) #0b1020; color: #fff; }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) :is(.rx-panel, .rx-choice, .cr-stats > div, .cr-threads, .cr-table, .cr-legacy, .cr-proj, .cr-time, .cr-grade) { --foreground: #1b2233; --muted-foreground: #4a5268; --muted: rgb(27 34 51 / .16); --surface: #fff5df; --background: #fff; --primary: var(--hm-room); --success: #1c6b32; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-rows > * + * { border-top: 2px solid rgb(27 34 51 / .14); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) { --foreground: var(--ps-on-page); --muted-foreground: var(--ps-on-page-quiet); background: linear-gradient(color-mix(in oklab, var(--hm-room) 55%, var(--ps-page)), var(--ps-page) 18rem) var(--ps-page); color: var(--ps-on-page); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) :is(.rx-panel, .rx-choice, .cr-stats > div, .cr-threads, .cr-table, .cr-legacy, .cr-proj, .cr-time, .cr-grade) { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --muted: var(--ps-hair); --surface: var(--ps-paper); --background: var(--ps-raised); --primary: var(--ps-link); --primary-foreground: var(--ps-link-ink); --success: var(--ps-good); border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-rows > * + * { border-top: 2px solid var(--ps-hair); }
 :is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .cr-threads { margin-inline: 0; overflow: hidden; }
 :is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) :is(.cr-table, .cr-time) { padding: .6rem .7rem; }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-h { display: table; margin-inline: auto; padding: .1rem .8rem 0; rotate: -2deg; border: 2.5px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); font: 400 1.15rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-main h1.font-display, body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill])) .rx-page-head h1 { width: fit-content; max-width: 100%; margin-inline: auto; padding: .15rem 1.3rem 0; rotate: -2deg; border: 3px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); font: 400 1.9rem/1.2 "Bangers", Impact, sans-serif; letter-spacing: .06em; text-align: center; }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-main h1.font-display + p { text-align: center; color: #fff; text-shadow: 0 2px 0 rgb(0 0 0 / .55); }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-round { border: 3px solid var(--ink); background: var(--paper); color: var(--ink); }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-pills { border: 3px solid var(--ink); background: var(--paper); box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-pills button { color: #4a5268; font-weight: 700; }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-pills button[aria-pressed="true"] { background: var(--gold); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-alt { border: 3px solid var(--ink); border-radius: 16px; background: var(--paper); color: var(--ink); }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-cta { border: 3px solid var(--ink); border-radius: 16px; background: var(--gold); color: var(--ink); text-shadow: none; box-shadow: 0 5px 0 rgb(0 0 0 / .4); font: 400 1.7rem/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
-body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill])) > .rx-dock { background: #0b1020; }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-h { display: table; margin-inline: auto; padding: .1rem .8rem 0; rotate: -2deg; border: 2.5px solid var(--ps-line); border-radius: 8px; background: var(--ps-paper); color: var(--ps-ink); font: 400 1.15rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-main h1.font-display, body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill])) .rx-page-head h1 { width: fit-content; max-width: 100%; margin-inline: auto; padding: .15rem 1.3rem 0; rotate: -2deg; border: 3px solid var(--ps-line); border-radius: 10px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4); font: 400 1.9rem/1.2 "Bangers", Impact, sans-serif; letter-spacing: .06em; text-align: center; }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-main h1.font-display + p { text-align: center; color: var(--ps-on-page); text-shadow: 0 2px 0 rgb(var(--ps-shade) / .55); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-round { border: 3px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-ink); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-pills { border: 3px solid var(--ps-line); background: var(--ps-paper); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-pills button { color: var(--ps-quiet); font-weight: 700; }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-pills button[aria-pressed="true"] { background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: inset 0 0 0 2px var(--ps-line); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-alt { border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-paper); color: var(--ps-ink); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .rx-cta { border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-accent); color: var(--ps-accent-ink); text-shadow: none; box-shadow: 0 5px 0 rgb(var(--ps-shade) / .4); font: 400 1.7rem/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
+body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill])) > .rx-dock { background: var(--ps-page); }
 
 :is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) .cr-stats > div { min-width: 0; padding: .45rem .2rem .4rem; text-align: center; }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) :is(.cr-chips, .cr-groups) button { border: 2.5px solid var(--ink); background: var(--paper); color: var(--ink); }
-:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) :is(.cr-chips, .cr-groups) button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) :is(.cr-chips, .cr-groups) button { border: 2.5px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-ink); }
+:is(.cr[data-arcade]:not([data-view="home"]), body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill]))) :is(.cr-chips, .cr-groups) button[aria-pressed="true"] { background: var(--ps-accent); color: var(--ps-accent-ink); }
 
 /* The result after a game (after.tsx): him in the middle, a score on each side of him, his grade and the one line under him. */
 .ar-top { position: relative; margin: -.4rem 0 .9rem; }
 .ar-stage { position: relative; height: min(22rem, 44dvh); }
 .ar-top .ar-fig { position: absolute; inset: 0 12%; }
 .ar-score { position: absolute; inset: .3rem 0 auto; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
-.ar-score span { display: flex; flex-direction: column; align-items: center; min-width: 5.6rem; padding: .35rem .5rem .5rem; border: 3px solid var(--ink); border-radius: 18px 15px 20px 14px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); rotate: -4deg; }
+.ar-score span { display: flex; flex-direction: column; align-items: center; min-width: 5.6rem; padding: .35rem .5rem .5rem; border: 3px solid var(--ps-line); border-radius: 18px 15px 20px 14px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4); rotate: -4deg; }
 .ar-score span + span { rotate: 4deg; }
-.ar-score span:first-child { background: var(--hm-room); color: #fff; }
+.ar-score span:first-child { background: var(--hm-room); color: var(--ps-on-team); }
 .ar-score small { font-size: .8125rem; font-weight: 700; }
 .ar-score b { font: 400 4rem/.88 var(--font-display); font-variant-numeric: tabular-nums; }
 .rx-page .ar-line { position: relative; display: flex; align-items: center; gap: .8rem; margin-top: -1.4rem; padding: .65rem .8rem; }
-.ar-grade { flex: none; min-width: 4.2rem; padding: .35rem .3rem .1rem; border: 3px solid var(--ink); border-radius: 14px; background: var(--hm-room); color: #fff; font: 400 3.4rem/1 var(--font-display); text-align: center; }
+.ar-grade { flex: none; min-width: 4.2rem; padding: .35rem .3rem .1rem; border: 3px solid var(--ps-line); border-radius: 14px; background: var(--hm-room); color: var(--ps-on-team); font: 400 3.4rem/1 var(--font-display); text-align: center; }
 .ar-line b { min-width: 0; font: 400 1.9rem/1 var(--font-display); text-wrap: balance; }
 .ar-stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .3rem; padding: .5rem .4rem; text-align: center; }
 .ar-stats dd { font-size: 1.0625rem; font-weight: 700; }
@@ -109,9 +109,9 @@ body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill])) > .rx-dock { backgr
 /* No bar with edges under the gold button. */
 body:has(.cr[data-arcade]) > .rx-page:has(.ar-top) > .rx-dock { border: 0; background: none; box-shadow: none; backdrop-filter: none; }
 /* The rays stand where he stands, nowhere else. */
-body:has(.cr[data-arcade]) > .rx-page:has(.ar-top) { background: radial-gradient(130% 22rem at 50% 0, transparent 20%, #0b1020), repeating-conic-gradient(at 50% 11rem, color-mix(in oklab, var(--hm-room) 93%, white) 0 7deg, color-mix(in oklab, var(--hm-room) 76%, black) 7deg 14deg) top / 100% 30rem no-repeat, #0b1020; }
+body:has(.cr[data-arcade]) > .rx-page:has(.ar-top) { background: radial-gradient(130% 22rem at 50% 0, transparent 20%, var(--ps-page)), repeating-conic-gradient(at 50% 11rem, color-mix(in oklab, color-mix(in oklab, var(--hm-room) 93%, white) var(--ps-calm), var(--ps-page)) 0 7deg, color-mix(in oklab, color-mix(in oklab, var(--hm-room) 76%, black) var(--ps-calm), var(--ps-page)) 7deg 14deg) top / 100% 30rem no-repeat, var(--ps-page); }
 /* A loss: no rays, no colour to speak of. */
-body:has(.cr[data-arcade]) > .rx-page:has(.ar-top[data-loss]) { background: linear-gradient(#2b3040, #0b1020 24rem); }
+body:has(.cr[data-arcade]) > .rx-page:has(.ar-top[data-loss]) { background: linear-gradient(var(--ps-raised), var(--ps-page) 24rem); }
 .ar-top[data-loss] :is(.ar-score span:first-child, .ar-grade) { filter: saturate(.3) brightness(.85); }
 
 @media (orientation: landscape) and (max-height: 560px) {
@@ -126,26 +126,25 @@ body:has(.cr[data-arcade]) > .rx-page:has(.ar-top[data-loss]) { background: line
 }
 
 /* Season and player tabs: the thing that is next weighs the most. */
-.cr[data-arcade]:not([data-view="home"]) .rx-rows > li[data-next] { background: var(--gold); font-size: 1.125rem; }
-.cr[data-arcade]:not([data-view="home"]) .rx-rows > li[data-next] :is(.text-primary, .text-muted-foreground) { color: var(--ink); }
+.cr[data-arcade]:not([data-view="home"]) .rx-rows > li[data-next] { --foreground: var(--ps-accent-ink); --muted-foreground: var(--ps-accent-ink); background: var(--ps-accent); color: var(--ps-accent-ink); font-size: 1.125rem; }
+.cr[data-arcade]:not([data-view="home"]) .rx-rows > li[data-next] :is(.text-primary, .text-muted-foreground) { color: var(--ps-accent-ink); }
 
 /* Offers, the pen and draft night: these sit on the body, so their ink comes with them. */
-body:has(.cr[data-arcade]) :is(.cr-offers, .cr-agent, .cr-draft[data-arcade]) { --ink: #1b2233; --paper: #fff5df; --gold: #ffc738; }
-body:has(.cr[data-arcade]) .cr-agent { padding: .7rem .8rem; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
-body:has(.cr[data-arcade]) .cr-agent b { color: var(--ink); }
-.cr-offers[data-arcade] .cr-offer { --foreground: #1b2233; padding-top: 1.35rem; border: 3px solid var(--ink); border-radius: 20px 17px 22px 16px; background: linear-gradient(var(--cr-o) .6rem, var(--ink) .6rem .75rem, var(--paper) .75rem); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .4); }
+body:has(.cr[data-arcade]) .cr-agent { padding: .7rem .8rem; border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4); }
+body:has(.cr[data-arcade]) .cr-agent b { color: var(--ps-ink); }
+.cr-offers[data-arcade] .cr-offer { --foreground: var(--ps-ink); padding-top: 1.35rem; border: 3px solid var(--ps-line); border-radius: 20px 17px 22px 16px; background: linear-gradient(var(--cr-o) .6rem, var(--ps-line) .6rem .75rem, var(--ps-paper) .75rem); color: var(--ps-ink); box-shadow: 0 5px 0 rgb(var(--ps-shade) / .4); }
 .cr-offers[data-arcade] .cr-offer-top b { font: 400 1.5rem/1 var(--font-display); }
 .cr-offers[data-arcade] .cr-offer-bar i { background: var(--cr-o); }
 
-.cr-draft[data-arcade] :is(.cr-draft-card, .cr-ticker, .cr-pad) { border: 3px solid var(--ink); border-radius: 20px; }
+.cr-draft[data-arcade] :is(.cr-draft-card, .cr-ticker, .cr-pad) { border: 3px solid var(--ps-line); border-radius: 20px; }
 .cr-draft[data-arcade] .cr-draft-top b { font: 400 1.9rem/1 var(--font-display); }
-.cr-draft[data-arcade] .cr-draft-card { --muted-foreground: #4a5268; flex: none; margin: auto 0 .8rem; padding: .9rem 1rem 1rem; background: var(--paper); color: var(--ink); box-shadow: 0 5px 0 rgb(0 0 0 / .4); }
+.cr-draft[data-arcade] .cr-draft-card { --muted-foreground: var(--ps-quiet); flex: none; margin: auto 0 .8rem; padding: .9rem 1rem 1rem; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 5px 0 rgb(var(--ps-shade) / .4); }
 /* While others are picked, the card is only as tall as its words, and the list shows once there is something in it. */
 .cr-draft[data-arcade][data-arcade]:not([data-hit], .cr-sign, .cr-bye) .cr-draft-card { justify-content: flex-start; padding: .9rem 1rem 1rem; }
 .cr-draft[data-arcade] .cr-ticker:empty { visibility: hidden; }
-.cr-draft[data-arcade] .cr-draft-card h2 { color: var(--ink); text-shadow: none; font-size: clamp(2.8rem, 13vw, 4.4rem); }
-.cr-draft[data-arcade] .cr-ticker { --muted-foreground: #4a5268; flex: none; height: 11rem; margin-bottom: .8rem; padding: 0 .8rem .3rem; background: var(--paper); color: var(--ink); -webkit-mask-image: none; mask-image: none; }
-.cr-draft[data-arcade] :is(.rx-cta, .cr-draft-foot button) { border: 3px solid var(--ink); border-radius: 16px; background: var(--gold); color: var(--ink); text-shadow: none; box-shadow: 0 5px 0 rgb(0 0 0 / .4); font: 400 1.7rem/1 var(--font-display); text-transform: uppercase; }
+.cr-draft[data-arcade] .cr-draft-card h2 { color: var(--ps-ink); text-shadow: none; font-size: clamp(2.8rem, 13vw, 4.4rem); }
+.cr-draft[data-arcade] .cr-ticker { --muted-foreground: var(--ps-quiet); flex: none; height: 11rem; margin-bottom: .8rem; padding: 0 .8rem .3rem; background: var(--ps-paper); color: var(--ps-ink); -webkit-mask-image: none; mask-image: none; }
+.cr-draft[data-arcade] :is(.rx-cta, .cr-draft-foot button) { border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-accent); color: var(--ps-accent-ink); text-shadow: none; box-shadow: 0 5px 0 rgb(var(--ps-shade) / .4); font: 400 1.7rem/1 var(--font-display); text-transform: uppercase; }
 .cr-draft[data-arcade] .rx-cta:disabled { opacity: .7; }
 .cr-draft[data-arcade] .cr-draft-foot p { text-align: center; }
 @media (orientation: landscape) and (max-height: 560px) {
@@ -170,11 +169,11 @@ body:has(.cr[data-arcade]) .cr-agent b { color: var(--ink); }
 /* The list of picks is as tall as what is in it, so it starts at the top. */
 .cr-draft[data-arcade][data-arcade] .cr-ticker { height: auto; max-height: 11rem; padding-block: .3rem; }
 /* Before the first game: the game, big. */
-.ar-first { display: grid; gap: .35rem; margin-bottom: .75rem; padding: 1rem 1.1rem 1.1rem; border: 3px solid #1b2233; border-radius: 18px; background: #fff5df; color: #1b2233; box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+.ar-first { display: grid; gap: .35rem; margin-bottom: .75rem; padding: 1rem 1.1rem 1.1rem; border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4); }
 .ar-first small { font-size: .875rem; font-weight: 700; }
 .ar-first b { font: 400 2.6rem/.95 var(--font-display); text-wrap: balance; }
 /* Legacy: him, standing, in his own light. */
-.ar-proud { position: relative; height: min(38dvh, 20rem); margin-bottom: .5rem; border-radius: 18px; overflow: hidden; background: repeating-conic-gradient(from 0deg at 50% 62%, rgb(255 199 56 / .2) 0 7.5deg, transparent 7.5deg 15deg), radial-gradient(70% 80% at 50% 60%, color-mix(in oklab, var(--hm-room) 80%, #fff), var(--hm-room) 60%, #0b1020); }
+.ar-proud { position: relative; height: min(38dvh, 20rem); margin-bottom: .5rem; border: 3px solid var(--ps-line); border-radius: 18px; overflow: hidden; background: repeating-conic-gradient(from 0deg at 50% 62%, color-mix(in srgb, var(--ps-accent) 8%, transparent) 0 7.5deg, transparent 7.5deg 15deg), radial-gradient(70% 80% at 50% 60%, color-mix(in oklab, var(--hm-room) calc(var(--ps-calm) - 18%), var(--ps-page)), color-mix(in oklab, var(--hm-room) 30%, var(--ps-page)) 60%, var(--ps-page)); }
 .ar-proud .ar-fig { position: absolute !important; inset: .5rem 0 0; }
 @media (orientation: landscape) and (max-height: 560px) {
   /* Sideways he stands to the left and what it adds up to is beside him. */
@@ -197,7 +196,17 @@ body:has(.cr[data-arcade]) .cr-agent b { color: var(--ink); }
   .hm-tiles { margin-top: .4rem; }
 }
 /* The way to the game, in the family: paper on the dark, the game's name on a sticker, gold to go on. */
-body:has(.cr[data-arcade]) > .cr-shell .cr-ride > span:first-child { padding: .35rem 1rem; border: 3px solid #1b2233; border-radius: 12px; background: #fff5df; color: #1b2233; rotate: -2deg; box-shadow: 0 4px 0 rgb(0 0 0 / .4); font-family: "Bangers", Impact, sans-serif; letter-spacing: .02em; }
-body:has(.cr[data-arcade]) > .cr-shell .cr-ride .bg-surface { --foreground: #1b2233; --muted-foreground: #4a5268; --muted: rgb(27 34 51 / .12); --primary: #ffc738; --primary-foreground: #1b2233; border: 3px solid #1b2233; border-radius: 16px; background: #fff5df; color: #1b2233; box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
-body:has(.cr[data-arcade]) > .cr-shell .cr-ride > button:last-child.bg-primary { border: 3px solid #1b2233; background: #ffc738; color: #1b2233; box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
-.ar-decide { display: block; width: 100%; min-height: 3rem; margin-top: .9rem; border: 2px dashed rgb(255 245 223 / .55); border-radius: 16px; color: #fff5df; font-size: 1rem; font-weight: 700; }
+body:has(.cr[data-arcade]) > .cr-shell .cr-ride > span:first-child { padding: .35rem 1rem; border: 3px solid var(--ps-line); border-radius: 12px; background: var(--ps-paper); color: var(--ps-ink); rotate: -2deg; box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4); font-family: "Bangers", Impact, sans-serif; letter-spacing: .02em; }
+body:has(.cr[data-arcade]) > .cr-shell .cr-ride .bg-surface { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --muted: var(--ps-hair); --primary: var(--ps-accent); --primary-foreground: var(--ps-accent-ink); border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4); }
+body:has(.cr[data-arcade]) > .cr-shell .cr-ride > button:last-child.bg-primary { border: 3px solid var(--ps-line); background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .4); }
+.ar-decide { display: block; width: 100%; min-height: 3rem; margin-top: .9rem; border: 2px dashed color-mix(in srgb, var(--ps-on-page) 55%, transparent); border-radius: 16px; color: var(--ps-on-page); font-size: 1rem; font-weight: 700; }
+
+/* The story's newspaper page and the signing pad are cards like any other: nothing bright unless "Light cards" is on. */
+.cr-paper[data-arcade] { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); background: var(--ps-paper); color: var(--ps-ink); }
+.cr-paper[data-arcade] .cr-paper-top { border-bottom-color: var(--ps-hair); }
+.cr-paper[data-arcade] .rx-round { background: var(--ps-raised); }
+.cr-draft[data-arcade] .cr-pad { background: var(--ps-raised); color: var(--ps-ink); }
+.cr-draft[data-arcade] .cr-pad :is(span, em, button) { color: var(--ps-quiet); }
+.cr-draft[data-arcade] .cr-pad span { border-top-color: var(--ps-hair); }
+/* "Round" over the draft's lights: on a chip, like the pick. */
+.cr-draft[data-arcade] .cr-draft-top > span:first-child { padding: .35rem .6rem; border-radius: .8rem; background: var(--ps-paper); color: var(--ps-ink); }

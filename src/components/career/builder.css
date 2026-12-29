@@ -1,0 +1,87 @@
+/* The open builder in the menus' Poster look (poster.ts; arcade only): every step from New player to Your player. Looks only.
+   The person's ground with calm rays, what can be read or tapped on cards with a clear edge, the chosen one in their accent.
+   Colors: rebuild/app/poster.css names them (dark, or "Light cards"). */
+html[data-poster] .rx-page:has(.cr-mk, .ct-start, .cr-editor, .cr-mk-name-man) {
+  --foreground: var(--ps-on-page); --muted-foreground: var(--ps-on-page-quiet); --background: var(--ps-page); --card: var(--ps-paper); --border: var(--ps-hair); --primary: var(--ps-accent); --primary-foreground: var(--ps-accent-ink); --success: var(--ps-good-page); --destructive: var(--ps-bad-page); --ring: var(--ps-accent);
+  color: var(--ps-on-page); isolation: isolate;
+  background: linear-gradient(transparent 8rem, var(--ps-page) 24rem) top / 100% 27rem no-repeat, repeating-conic-gradient(at 50% 10rem, color-mix(in oklab, color-mix(in oklab, var(--ps-room) 90%, white) var(--ps-calm), var(--ps-page)) 0 7deg, color-mix(in oklab, color-mix(in oklab, var(--ps-room) 70%, black) var(--ps-calm), var(--ps-page)) 7deg 14deg) top / 100% 27rem no-repeat, var(--ps-page);
+}
+html[data-poster] .rx-page:has(.cr-mk, .ct-start, .cr-editor, .cr-mk-name-man) > .rx-dock { border: 0; background: none; box-shadow: none; backdrop-filter: none; }
+html[data-poster] .rx-page:has(.cr-mk, .ct-start, .cr-editor, .cr-mk-name-man) > .rx-page-head h1 { padding: .1rem .9rem 0; rotate: -2deg; border: 2.5px solid var(--ps-line); border-radius: 9px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4); font: 400 1.35rem/1.35 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+html[data-poster] .rx-page:has(.cr-mk, .ct-start, .cr-editor, .cr-mk-name-man) > .rx-page-head > button:last-child { min-height: 2.75rem; color: var(--ps-on-page); font-weight: 700; text-shadow: 0 2px 0 rgb(var(--ps-shade) / .6); }
+html[data-poster] .rx-page > .rx-page-head > button.rx-round { color: var(--ps-ink); text-shadow: none; }
+
+/* Everything that was a faint box is paper: inside it the color names mean ink. */
+html[data-poster] :is(.rx-page, .rx-sheet) :is(.cr-op-slices li > span, .cr-op-row, .cr-op-group > button, .cr-op-limits > div, .cr-op-pies, .cr-op-diff, .cr-op-did, .cr-op-card, .cr-mk-styles button, .cr-op-jump button, .cr-op-ticks button, .cr-op-moves button, .cr-op-two > *, .cr-mk-scroll .cr-mk-sides, .cr-mk-moves li:not([aria-hidden]), .cr-op-cuts button, .cr-op-slices button, .cr-op-left button, .cr-op-badges, .ct-pos button, .ct-skip, .cr-stage-btn, .cr-tiles button) {
+  --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --background: var(--ps-paper); --card: var(--ps-paper); --border: var(--ps-hair); --primary: var(--ps-link); --primary-foreground: var(--ps-link-ink); --success: var(--ps-good); --destructive: var(--ps-bad); --warning: var(--ps-warn);
+  border: 2.5px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4);
+}
+/* A square button on the night. */
+html[data-poster] .rx-page :is(.cr-op-slices button, .cr-op-left button) { background: var(--ps-raised); }
+/* The one that is chosen is gold. */
+html[data-poster] :is(.rx-page, .rx-sheet) :is(.cr-mk-styles button[aria-checked="true"], .cr-op-ticks button[aria-checked="true"], .cr-op-moves button[aria-checked="true"], .cr-op-cuts button[aria-checked="true"], .cr-op-two > [aria-selected="true"], .ct-pos button[aria-checked="true"], .cr-tiles button[aria-pressed="true"]) { --foreground: var(--ps-accent-ink); --muted-foreground: var(--ps-accent-ink); --success: var(--ps-accent-ink); --primary: var(--ps-accent-ink); border-color: var(--ps-line); background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4); }
+html[data-poster] .rx-page .cr-op-moves button:disabled { background: var(--ps-off); color: var(--ps-quiet); }
+html[data-poster] .rx-page .cr-op-slices button:disabled { background: var(--ps-off); opacity: .55; }
+/* A rating's own buttons sit in its card: no edge of their own. */
+html[data-poster] .rx-page .cr-op-slide > button { border: 2px solid var(--ps-line); background: var(--ps-raised); }
+html[data-poster] .rx-page .cr-op-row[data-on] { background: var(--ps-raised); }
+html[data-poster] .rx-page .cr-op-track > i { background: linear-gradient(90deg, var(--c) var(--v), var(--ps-hair) var(--v)); }
+html[data-poster] .rx-page .cr-op-track input::-webkit-slider-thumb { border: 3px solid var(--ps-line); background: var(--ps-accent); }
+html[data-poster] .rx-page .cr-op-size-bar input::-webkit-slider-thumb { border: 3px solid var(--ps-line); background: var(--ps-accent); }
+html[data-poster] .rx-page .cr-op-slices li > span::before { border: 2px solid var(--ps-line); width: .7rem; }
+html[data-poster] .rx-page .cr-op-group > button[aria-expanded="true"] { --foreground: var(--ps-accent-ink); --muted-foreground: var(--ps-accent-ink); --success: var(--ps-accent-ink); --primary: var(--ps-accent-ink); padding-left: .75rem; background: var(--ps-accent); color: var(--ps-accent-ink); }
+html[data-poster] .rx-page .cr-op-slices small.cr-op-says { color: var(--ps-ink); }
+html[data-poster] .rx-page .cr-op-badges { padding: .6rem .7rem; }
+html[data-poster] .rx-page .cr-op-card[data-me] { background: var(--ps-raised); box-shadow: 0 0 0 3px var(--ps-accent), 0 3px 0 rgb(var(--ps-shade) / .4); }
+html[data-poster] .rx-page .cr-op-left > b, html[data-poster] .rx-page .cr-op-free b { color: var(--ps-accent); }
+html[data-poster] .rx-page .cr-op-why { color: var(--ps-on-page); font-weight: 600; text-shadow: 0 2px 0 rgb(var(--ps-shade) / .6); }
+html[data-poster] .rx-page .cr-mk-who :is(p, h2) { text-shadow: 0 3px 0 rgb(var(--ps-shade) / .45); }
+/* A rare build is gold for what it means, whatever the accent. */
+html[data-poster] .rx-page .cr-mk-rare { border: 2px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-warn); }
+
+/* New player. */
+html[data-poster] .rx-page .ct-start-man { border: 3px solid var(--ps-line); box-shadow: 0 4px 0 rgb(var(--ps-shade) / .45); }
+html[data-poster] .rx-page :is(.ct-start, .cr-mk-name-man ~ *) .rx-set-h { color: var(--ps-on-page); }
+html[data-poster] .rx-page .cr-input { border: 3px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4); }
+html[data-poster] .rx-page .cr-input:focus { border-color: var(--ps-accent); }
+html[data-poster] .rx-page .ct-skins button { box-shadow: inset 0 0 0 2.5px var(--ps-line); }
+html[data-poster] .rx-page .ct-skins button[aria-checked="true"] { box-shadow: 0 0 0 3px var(--ps-line), 0 0 0 6px var(--ps-accent); }
+html[data-poster] .rx-page > .rx-dock > button:not(.rx-cta, .rx-alt) { color: var(--ps-on-page); }
+
+/* The look editor: the tabs are a paper strip, the chosen one gold. */
+html[data-poster] .rx-page .cr-seg { gap: .35rem; }
+html[data-poster] .rx-page .cr-seg button { min-height: 2.75rem; margin-block: .1rem .25rem; padding: 0 .8rem; border: 2.5px solid var(--ps-line); border-radius: 12px; background: var(--ps-paper); color: var(--ps-ink); font-weight: 700; }
+html[data-poster] .rx-page .cr-seg button[aria-pressed="true"] { --foreground: var(--ps-accent-ink); --muted-foreground: var(--ps-accent-ink); --success: var(--ps-accent-ink); --primary: var(--ps-accent-ink); background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4); }
+html[data-poster] .rx-page .cr-seg button[data-on]::before { top: .2rem; right: .2rem; background: var(--ps-line); }
+html[data-poster] .rx-page .cr-editor[data-arcade] .cr-tiles button { border: 2.5px solid var(--ps-line); background: var(--ps-paper); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4); }
+html[data-poster] .rx-page .cr-editor[data-arcade] .cr-tiles button[aria-pressed="true"] { --foreground: var(--ps-accent-ink); --muted-foreground: var(--ps-accent-ink); --success: var(--ps-accent-ink); --primary: var(--ps-accent-ink); background: var(--ps-accent); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4); color: var(--ps-accent-ink); }
+html[data-poster] .rx-page .cr-editor[data-arcade] .cr-tiles span { color: var(--ps-ink); }
+html[data-poster] .rx-page .cr-editor[data-arcade] .cr-tiles button[aria-pressed="true"] span { color: var(--ps-accent-ink); }
+
+/* The sheets over it (styles, Change more, Go on with him?). */
+html[data-poster] .rx-sheet .cr-op-why { color: var(--ps-ink); text-shadow: none; }
+
+/* Takeovers, the look's top tabs, and the last page's two text boxes. */
+html[data-poster] .rx-page :is(.cr-mk-list button, .cr-mk-fx, .cr-chips button) {
+  --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --background: var(--ps-paper); --primary: var(--ps-link); --success: var(--ps-good); --destructive: var(--ps-bad);
+  border: 2.5px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4);
+}
+html[data-poster] .rx-page :is(.cr-mk-list button[aria-checked="true"], .cr-chips button[aria-pressed="true"]) { --foreground: var(--ps-accent-ink); --muted-foreground: var(--ps-accent-ink); --success: var(--ps-accent-ink); --primary: var(--ps-accent-ink); background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4); }
+html[data-poster] .rx-page .cr-mk[data-step="open"] .cr-mk-list button:disabled { opacity: 1; background: var(--ps-off); }
+html[data-poster] .rx-page .cr-mk[data-at="done"] .cr-mk-sides { padding: .55rem .8rem; border-radius: 14px; }
+html[data-poster] .rx-page .cr-op-badges { border-radius: 16px; }
+html[data-poster] .rx-page :is(.cr-mk-list, .cr-chips) { padding-bottom: .3rem; }
+
+/* Your look stands on the same blue rays as every other step: no spotlight of its own. */
+html[data-poster] .rx-page .cr-editor[data-arcade] .cr-figure { background: none; }
+html[data-poster] .rx-page .cr-editor[data-arcade] .cr-figure::before { display: none; }
+
+/* Your player: the two lines under his name are read, not squinted at. */
+html[data-poster] .rx-page .cr-mk[data-at="done"] .cr-mk-note { margin-top: .5rem; font-family: "Barlow", system-ui, sans-serif; font-size: .9375rem; font-weight: 600; line-height: 1.3; letter-spacing: 0; text-transform: none; color: var(--ps-on-page); text-shadow: 0 2px 0 rgb(var(--ps-shade) / .6); }
+/* The later steps: he stands a little to the right, clear of "Starts at 60, grows into 95" and his name. */
+html[data-poster] .rx-page .cr-mk:is([data-at="ratings"], [data-at="moves"], [data-at="take"]) .cr-mk-man { left: 16%; }
+html[data-poster] .rx-page .cr-mk[data-at="take"] .cr-mk-glow { left: 58%; }
+
+/* The pie keeps its five colors, a step calmer on the dark. */
+html[data-poster] :is(.rx-page, .rx-sheet) { --pie-1: color-mix(in oklab, oklch(0.7 0.14 250) 84%, var(--ps-page)); --pie-2: color-mix(in oklab, oklch(0.76 0.15 155) 84%, var(--ps-page)); --pie-3: color-mix(in oklab, oklch(0.84 0.15 88) 84%, var(--ps-page)); --pie-4: color-mix(in oklab, oklch(0.68 0.18 25) 84%, var(--ps-page)); --pie-5: color-mix(in oklab, oklch(0.72 0.13 310) 84%, var(--ps-page)); }
+html[data-poster][data-cards="light"] :is(.rx-page, .rx-sheet) { --pie-1: oklch(0.7 0.14 250); --pie-2: oklch(0.76 0.15 155); --pie-3: oklch(0.84 0.15 88); --pie-4: oklch(0.68 0.18 25); --pie-5: oklch(0.72 0.13 310); }

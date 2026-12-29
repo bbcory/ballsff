@@ -7,9 +7,13 @@
 import { TeamObject } from "@/components/rebuild/app/stage";
 import { finishLine, hqView, priorSeason, record } from "@/lib/rebuild/hq";
 import { STAGE_LABEL, STAGES, type RebuildSave } from "@/lib/rebuild/season";
+import { useState } from "react";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Form, RankScale } from "./ui";
+import "./app/poster-league.css";
 
 export function HqHeader({ save }: { save: RebuildSave }) {
+  const [poster] = useState(arcadeOn);
   const { phase: ph, stand, ranks } = hqView(save);
   const team = save.teams[save.team];
   const prior = priorSeason(save);
@@ -34,6 +38,30 @@ export function HqHeader({ save }: { save: RebuildSave }) {
   } else if (ph.kind === "playoffs" && !ph.alive) {
     line2 = finishLine(save) ?? stand.race;
   }
+
+  // The Poster look in the offseason: one slim row, so the step and its button come first.
+  if (poster && ph.stage)
+    return (
+      <header className="rx-hq">
+        <div className="ps-slim flex items-center gap-2">
+          <TeamObject sport="nfl" ab={team?.ab} className="shrink-0" style={{ width: 46, aspectRatio: 1 }} />
+          <div className="rb-num shrink-0 text-[2rem]">{big}</div>
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="text-xs font-bold">{line1}</div>
+            <div className="text-xs text-muted-foreground">{line2}</div>
+          </div>
+          <div className="flex shrink-0 gap-2 text-center">
+            {([["OFF", ranks.off], ["DEF", ranks.def], ["OVR", ranks.ovr]] as const).map(([k, v]) => (
+              <div key={k}>
+                <div className="rb-num text-lg">{v}</div>
+                <div className="text-xs font-semibold text-muted-foreground">{k}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <StepTrack save={save} />
+      </header>
+    );
 
   return (
     <header className="rx-hq">

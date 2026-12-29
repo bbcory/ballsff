@@ -12,6 +12,7 @@ import { teamVars } from "../ui";
 import type { MlbSave } from "@/lib/rebuild/mlb/season";
 import { ageOf } from "@/lib/rebuild/mlb/view";
 import type { MPlayer, MTeam } from "@/lib/rebuild/mlb/types";
+import "./mlb-poster.css";
 
 export function Section({ title, action, children, className = "" }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -64,7 +65,7 @@ export function Cta({ children, onClick, disabled, sub, icon: Icon }: { children
 }
 export function Ghost({ children, onClick, disabled, className = "" }: { children: ReactNode; onClick: () => void; disabled?: boolean | undefined; className?: string }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={`inline-flex min-h-11 items-center justify-center gap-1.5 border border-border px-3 text-center text-sm font-semibold leading-tight active:bg-surface-2 disabled:opacity-50 ${className}`}>
+    <button type="button" onClick={onClick} disabled={disabled} className={`mb-ghost inline-flex min-h-11 items-center justify-center gap-1.5 border border-border px-3 text-center text-sm font-semibold leading-tight active:bg-surface-2 disabled:opacity-50 ${className}`}>
       {children}
     </button>
   );
@@ -72,14 +73,14 @@ export function Ghost({ children, onClick, disabled, className = "" }: { childre
 /** A row's own action (white), never the gold one. */
 export function RowBtn({ children, onClick, disabled, quiet }: { children: ReactNode; onClick: () => void; disabled?: boolean | undefined; quiet?: boolean }) {
   return (
-    <button type="button" onClick={(e) => (e.stopPropagation(), onClick())} disabled={disabled} className={`min-h-9 shrink-0 px-3 text-xs font-semibold disabled:opacity-40 ${quiet ? "border border-border text-foreground" : "bg-foreground text-background"}`}>
+    <button type="button" onClick={(e) => (e.stopPropagation(), onClick())} disabled={disabled} className={`mb-row-btn min-h-9 shrink-0 px-3 text-xs font-semibold disabled:opacity-40 ${quiet ? "border border-border text-foreground" : "bg-foreground text-background"}`}>
       {children}
     </button>
   );
 }
 export function Chips<T extends string>({ value, options, onChange }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" data-no-pull data-no-swipe-back>
+    <div className="mb-chips -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" data-no-pull data-no-swipe-back>
       {options.map((o) => (
         <button key={o.v} type="button" onClick={() => onChange(o.v)} aria-pressed={value === o.v} className={`h-9 shrink-0 border px-3 text-[13px] font-semibold ${value === o.v ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground"}`}>
           {o.label}
@@ -159,11 +160,11 @@ export function PlayerRow({ save, p, sub, note, right, onClick, tag, pos, tone, 
   );
 }
 
-export function StatRow({ cells }: { cells: { label: string; v: ReactNode; sub?: ReactNode; tone?: "good" | "bad" | undefined }[] }) {
+export function StatRow({ cells }: { cells: { label: ReactNode; v: ReactNode; sub?: ReactNode; tone?: "good" | "bad" | undefined }[] }) {
   return (
-    <div className="grid" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
-      {cells.map((c) => (
-        <div key={c.label} className="min-w-0 border-l border-border/70 px-2.5 py-0.5 first:border-0 first:pl-0">
+    <div className="ps-paper ps-strip grid" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
+      {cells.map((c, i) => (
+        <div key={i} className="min-w-0 border-l border-border/70 px-2.5 py-0.5 first:border-0 first:pl-0">
           <div className="text-[11px] font-semibold leading-tight text-muted-foreground">{c.label}</div>
           <div className={`mb-num mt-1 text-[1.5rem] ${c.tone === "bad" ? "text-destructive" : c.tone === "good" ? "text-success" : ""}`}>{c.v}</div>
           {c.sub != null && <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{c.sub}</div>}
@@ -195,7 +196,7 @@ export function Lamps({ total, at }: { total: number; at: number }) {
 }
 export function Empty({ title, hint, action }: { title: string; hint?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="border border-dashed border-border px-4 py-7 text-center">
+    <div className="mb-empty border border-dashed border-border px-4 py-7 text-center">
       <div className="font-display text-lg leading-tight">{title}</div>
       {hint && <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">{hint}</p>}
       {action && <div className="mt-3">{action}</div>}
@@ -237,7 +238,7 @@ export function Sheet({ open, onClose, title, children, team, footer }: { open: 
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <div className="rebuild mb fixed inset-0 z-50 flex flex-col bg-background pt-[var(--safe-top,0px)] text-foreground" style={teamVars(team as never)} role="dialog" aria-modal="true">
-      <div className="mx-auto flex w-full max-w-xl items-center gap-2 border-b-[3px] border-[var(--tm-ink)] px-3 py-1.5 desk:max-w-2xl">
+      <div className="mb-sheet-top mx-auto flex w-full max-w-xl items-center gap-2 border-b-[3px] border-[var(--tm-ink)] px-3 py-1.5 desk:max-w-2xl">
         <div className="min-w-0 flex-1 truncate font-display text-xl leading-none">{title}</div>
         <button type="button" aria-label="Close" onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground"><X className="h-5 w-5" /></button>
       </div>

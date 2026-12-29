@@ -80,7 +80,7 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
   const bottom = <Dock label="Franchise" value={search.tab} items={[ ["hub", "Hub", Home], ["team", "Team", Users], ["office", "Office", Briefcase], ["draft", "Draft", GraduationCap], ["league", "League", Trophy]] as const} onPick={(k) => (go({ tab: k, view: undefined, deal: undefined }, true), window.scrollTo({ top: 0 }))} />;
 
   return (
-    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={phaseOf(save).label} team={team} bottom={bottom} focus>
+    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={phaseOf(save).label} team={team} bottom={bottom} focus noGame={["offseason", "wrapup"].includes(phaseOf(save).kind)}>
       <div data-v={version}>
         {search.tab === "hub" && (
           <Hub

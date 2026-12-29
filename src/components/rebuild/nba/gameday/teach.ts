@@ -89,7 +89,7 @@ export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent
   const near = d ? Math.hypot(d.x - me.x, d.y - me.y) : 99;
   // (The crossover after the other two, the step back after that.)
   const two = knows(l, "attack") && (alone || knows(l, "pass"));
-  return first(rim > 10 && rim < 30 && "attack", !!mark && s.openness(mark) > 0.15 && "pass", two && near < 7 && rim > 9 && rim < 30 && "cross", basics && near < 5 && rim > 9 && rim < 27 && "back");
+  return first(rim > 10 && rim < 30 && s.post?.e !== me.i && "attack", !!mark && s.openness(mark) > 0.15 && "pass", two && near < 7 && rim > 9 && rim < 30 && "cross", basics && near < 5 && rim > 9 && rim < 27 && "back");
 }
 /** What he just did, as the lesson it was. */
 export function lessonOf(a: Act, role: Role): Lesson | null {

@@ -1,5 +1,5 @@
 /** Rebuild's settings: your teams, the walkthrough again, your account, how saves work, and the site admin's tools. */
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useApp } from "./use-app";
@@ -7,9 +7,13 @@ import { ArcadeSwitch } from "@/components/admin/arcade-switch";
 import { BetaTesters } from "../beta-testers";
 import { LaunchCard } from "./launch-card";
 import { RealismCheck } from "../nfl-door";
+import { Toggle } from "../kit";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { hardWordsOn, setHardWords, watchHardWords } from "@/lib/rebuild/words";
 import { Sheet, TeamPicker } from "@/components/gameday/parts";
 import { TeamObject } from "./stage";
 import { useAuth } from "@/lib/auth";
+import { replayCareer } from "@/components/career/intro";
 import { rememberHere } from "@/lib/growth";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { SPORT_KEYS, SPORTS, type SportKey } from "@/lib/rebuild/app";
@@ -21,6 +25,8 @@ export function Settings({ replay }: { replay: () => void }) {
   const [app, set] = useApp();
   const [pick, setPick] = useState<SportKey | null>(null);
   const [testers, setTesters] = useState(false);
+  const hardWords = useSyncExternalStore(watchHardWords, hardWordsOn, () => true);
+  const [again, setAgain] = useState(false);
   return (
     <div>
       <h2 className="rx-h !mb-2">Your teams</h2>
@@ -52,14 +58,20 @@ export function Settings({ replay }: { replay: () => void }) {
           </button>
         </li>
         <li>
-          <button type="button" onClick={() => set({ toured: false })} disabled={!app.toured} className={`${ROW} disabled:opacity-60`}>
+          <button type="button" onClick={() => (set({ toured: false }), replayCareer(), setAgain(true))} className={ROW}>
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold">Show me around a franchise</span>
-              <span className="block text-[13px] text-muted-foreground">{app.toured ? "The tabs get explained the next time you open one." : "On. Open any franchise to see it."}</span>
+              <span className="block text-[15px] font-semibold">Show me again</span>
+              <span className="block text-[13px] text-muted-foreground">{again || !app.toured ? "On. Open a franchise or a career to see it." : "The pointers in your franchise and career."}</span>
             </span>
           </button>
         </li>
       </ul>
+
+      {arcadeOn() && (
+        <div className="rx-panel mt-2 px-4">
+          <Toggle on={hardWords} onChange={setHardWords} label="Explain hard words" note={'A small "?" beside contract and rules words.'} />
+        </div>
+      )}
 
       <h2 className="rx-h !mb-2">Account and saves</h2>
       <div className="rx-panel mt-2 p-4 text-[15px] leading-snug">

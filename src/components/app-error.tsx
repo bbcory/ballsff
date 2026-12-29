@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -7,7 +7,7 @@ import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { reportClientError } from "@/lib/client-error-report";
 import { isStaleBuildError, reloadForNewBuild } from "@/lib/stale-build";
 import { recoverFromSavedCopy } from "@/lib/persist-cache";
-import { useQueryClient } from "@tanstack/react-query";
+import { QueryClientContext, type QueryClient } from "@tanstack/react-query";
 
 function errorText(error: unknown): string {
   if (error instanceof Response) return `Request failed (${error.status})`;
@@ -58,10 +58,12 @@ export function AppError({
   }, [staleBuild]);
   // A saved copy from the phone was on screen when this broke: drop it and load the screen fresh,
   // instead of showing an error for data the server would have replaced a moment later.
-  const qc = useQueryClient();
+  // (The root draws this screen in place of the app, outside the query provider: `useQueryClient` would
+  // crash it there. The router holds the same client.)
+  const qc = useContext(QueryClientContext) ?? (router.options.context as { queryClient?: QueryClient } | undefined)?.queryClient;
   const [recovering, setRecovering] = useState(false);
   useEffect(() => {
-    if (staleBuild) return;
+    if (staleBuild || !qc) return;
     if (!recoverFromSavedCopy(qc)) return;
     setRecovering(true);
     reset();

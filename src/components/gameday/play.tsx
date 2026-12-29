@@ -19,6 +19,7 @@ import { dropInvite, invited, INVITE_SHUT } from "@/lib/park/net/invite";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Duel, nextTeam, PointsBar, Sheet, TeamPicker, teamOf } from "./parts";
 import { RankMark } from "./rank-mark";
+import "./poster-gameday.css";
 
 export type PlayMode = "cpu" | "casual" | "ranked" | "friend";
 export type Start =

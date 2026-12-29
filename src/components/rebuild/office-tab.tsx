@@ -13,6 +13,7 @@ import type { Pos } from "@/lib/rebuild/types";
 import { AgentsView } from "./office-agents";
 import { TradeView } from "./office-trade";
 import { AlertRow, Flag, Legend, PlayerRow, SecLink, Section, StackBar, StatStrip, Tabs, type BarPart } from "./ui";
+import { Hard, useHardWords } from "./hard";
 import { Segmented } from "./kit";
 
 export type OfficeView = "cap" | "trade" | "agents" | "moves";
@@ -86,6 +87,9 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
     .sort((a, b) => capHit(b.k, yr) - capHit(a.k, yr));
   const dead = save.dead.filter((d) => d.t === me && d.s >= yr);
   const [all, setAll] = useState(false);
+  const hard = useHardWords();
+  /** The biggest saving on offer that is a restructure: the line under its "?". */
+  const best = tips.filter((t) => t.saves && t.title.startsWith("Restructure")).sort((a, b) => b.saves! - a.saves!)[0];
   const total = sheet.cap + sheet.carry;
   const parts: BarPart[] = [
     { label: "Player contracts", v: sheet.payroll, color: "var(--foreground)" },
@@ -100,21 +104,24 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
   const max = rosterMax(save);
   return (
     <>
-      <div className="text-xs font-semibold text-muted-foreground">
-        {yr} cap space{sheet.projected ? " · as the league year will open" : ""}
+      <div className="ps-paper ps-pad">
+        <div className="text-xs font-semibold text-muted-foreground">
+          {yr} cap space{sheet.projected ? " · as the league year will open" : ""}
+          <Hard w="nfl.cap" now={sheet.space < 0 ? `You're ${fmtMoney(-sheet.space)} over it.` : `You have ${fmtMoney(sheet.space)} left in ${yr}.`} />
+        </div>
+        <div className={`rb-num mt-1 text-[3.6rem] ${sheet.space < 0 ? "text-destructive" : ""}`}>{fmtMoney(sheet.space)}</div>
+        <StackBar className="mt-3" parts={parts} total={total} />
+        <Legend parts={parts} fmt={fmtMoney} />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Working cap {fmtMoney(total)}: the {fmtMoney(sheet.cap)} league cap{sheet.carry > 0 ? ` plus ${fmtMoney(sheet.carry)} of unused room carried over from ${yr - 1}` : ""}.
+        </p>
       </div>
-      <div className={`rb-num mt-1 text-[3.6rem] ${sheet.space < 0 ? "text-destructive" : ""}`}>{fmtMoney(sheet.space)}</div>
-      <StackBar className="mt-3" parts={parts} total={total} />
-      <Legend parts={parts} fmt={fmtMoney} />
-      <p className="mt-2 text-xs text-muted-foreground">
-        Working cap {fmtMoney(total)}: the {fmtMoney(sheet.cap)} league cap{sheet.carry > 0 ? ` plus ${fmtMoney(sheet.carry)} of unused room carried over from ${yr - 1}` : ""}.
-      </p>
       <StatStrip
         className="mt-3 border-t border-border/70 pt-2"
         cells={[
           { label: "Active roster", value: `${sheet.active}/${max}`, tone: sheet.active > max ? "bad" : undefined },
-          { label: "Practice squad", value: `${sheet.ps}/${PS_MAX}` },
-          { label: "Injured reserve", value: sheet.ir },
+          { label: "Practice squad", help: <Hard w="nfl.ps" now={`You have ${sheet.ps} of ${PS_MAX}.`} />, value: `${sheet.ps}/${PS_MAX}` },
+          { label: "Injured reserve", help: <Hard w="nfl.ir" now={sheet.ir ? `You have ${sheet.ir} on it.` : "You have nobody on it."} />, value: sheet.ir },
         ]}
       />
 
@@ -124,6 +131,7 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
             <Stethoscope className="h-4 w-4 text-primary" aria-hidden /> Cap Doctor
           </span>
         }
+        {...(hard && best ? { action: <span className="shrink-0 text-[11px] text-muted-foreground">Restructure<Hard w="nfl.restructure" now={`${best.title.replace("Restructure", "Restructuring")} would free ${fmtMoney(best.saves!)} this year.`} /></span> } : {})}
       >
         <div className="space-y-1.5">
           {tips.map((t, i) => (
@@ -140,41 +148,45 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
       </Section>
 
       <Section title="Five-year outlook" action={<span className="shrink-0 text-[11px] text-muted-foreground">Signed players only</span>}>
-        <div className="space-y-2">
-          {outlook.map((y, i) => (
-            <div key={y.season} className="grid grid-cols-[2.4rem_minmax(0,1fr)_4.2rem] items-center gap-2">
-              <span className={`text-sm tabular-nums ${i === 0 ? "font-semibold" : "text-muted-foreground"}`}>{y.season}</span>
-              <div>
-                <div className="flex h-3 bg-surface-2">
-                  <i className="h-full" style={{ width: `${(y.committed / capTop) * 100}%`, background: "var(--foreground)", opacity: i === 0 ? 1 : 0.6 }} />
-                  <i className="h-full bg-destructive" style={{ width: `${(y.dead / capTop) * 100}%` }} />
+        <div className="ps-paper ps-pad">
+          <div className="space-y-2">
+            {outlook.map((y, i) => (
+              <div key={y.season} className="grid grid-cols-[2.4rem_minmax(0,1fr)_4.2rem] items-center gap-2">
+                <span className={`text-sm tabular-nums ${i === 0 ? "font-semibold" : "text-muted-foreground"}`}>{y.season}</span>
+                <div>
+                  <div className="ps-bar flex h-3 bg-surface-2">
+                    <i className="h-full" style={{ width: `${(y.committed / capTop) * 100}%`, background: "var(--foreground)", opacity: i === 0 ? 1 : 0.6 }} />
+                    <i className="h-full bg-destructive" style={{ width: `${(y.dead / capTop) * 100}%` }} />
+                  </div>
+                  <div className="mt-0.5 text-[10px] text-muted-foreground">
+                    {fmtMoney(y.committed + y.dead)} committed · {y.players} signed
+                  </div>
                 </div>
-                <div className="mt-0.5 text-[10px] text-muted-foreground">
-                  {fmtMoney(y.committed + y.dead)} committed · {y.players} signed
-                </div>
+                <span className={`rb-num text-right text-lg ${y.space < 0 ? "text-destructive" : "text-success"}`}>{fmtMoney(y.space)}</span>
               </div>
-              <span className={`rb-num text-right text-lg ${y.space < 0 ? "text-destructive" : "text-success"}`}>{fmtMoney(y.space)}</span>
-            </div>
-          ))}
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">The right-hand number is room under that year's cap. Later years look roomier than they will be: re-signings, draft picks and free agents aren't in them yet.</p>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">The right-hand number is room under that year's cap. Later years look roomier than they will be: re-signings, draft picks and free agents aren't in them yet.</p>
       </Section>
 
       <Section title={`Where the ${yr} money goes`}>
-        <div className="space-y-1.5">
-          {byGroup.map((g) => (
-            <div key={g.label} className="grid grid-cols-[6.5rem_minmax(0,1fr)_3.6rem] items-center gap-2 text-sm">
-              <span className="truncate text-muted-foreground">{g.label}</span>
-              <span className="h-2 bg-surface-2">
-                <i className="block h-full" style={{ width: `${(g.v / topGroup) * 100}%`, background: "var(--tm-ink)" }} />
-              </span>
-              <span className="rb-num text-right text-base">{fmtMoney(g.v)}</span>
-            </div>
-          ))}
+        <div className="ps-paper ps-pad">
+          <div className="space-y-1.5">
+            {byGroup.map((g) => (
+              <div key={g.label} className="grid grid-cols-[6.5rem_minmax(0,1fr)_3.6rem] items-center gap-2 text-sm">
+                <span className="truncate text-muted-foreground">{g.label}</span>
+                <span className="ps-bar h-2 bg-surface-2">
+                  <i className="block h-full" style={{ width: `${(g.v / topGroup) * 100}%`, background: "var(--tm-ink)" }} />
+                </span>
+                <span className="rb-num text-right text-base">{fmtMoney(g.v)}</span>
+              </div>
+            ))}
+          </div>
         </div>
       </Section>
 
-      <Section title="Contracts" action={<span className="shrink-0 text-[11px] text-muted-foreground">{yr} cap hit</span>}>
+      <Section title="Contracts" action={<span className="shrink-0 text-[11px] text-muted-foreground">{yr} cap hit<Hard w="nfl.caphit" now={onBooks[0] ? `Your highest is ${onBooks[0].n}: ${fmtMoney(capHit(onBooks[0].k, yr))}.` : undefined} /></span>}>
         <div className="rb-list">
           {(all ? deals : deals.slice(0, 12)).map((p) => {
             const ended = !!p.k && lastSeason(p.k) < yr;
@@ -191,7 +203,7 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
                     `Deal ended after ${lastSeason(p.k as NonNullable<typeof p.k>)} · free agent unless re-signed`
                   ) : (
                     <span className="flex items-center gap-2">
-                      <span className="h-1 w-16 shrink-0 bg-surface-2">
+                      <span className="ps-bar h-1 w-16 shrink-0 bg-surface-2">
                         <i className="block h-full bg-foreground/70" style={{ width: `${(hit / topHit) * 100}%` }} />
                       </span>
                       <span className="truncate">
@@ -215,7 +227,7 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
       </Section>
 
       {dead.length > 0 && (
-        <Section title="Dead money" action={<span className="shrink-0 text-[11px] text-muted-foreground">Players no longer here</span>}>
+        <Section title="Dead money" action={<span className="shrink-0 text-[11px] text-muted-foreground">Players no longer here<Hard w="nfl.dead" now={`You carry ${fmtMoney(sheet.dead)} in ${yr}.`} /></span>}>
           <div className="rb-list text-sm">
             {dead.map((d, i) => (
               <div key={i} className="flex items-center justify-between gap-2 py-1.5">
@@ -249,7 +261,7 @@ function MovesView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: s
           { v: "all", label: "Whole league" },
         ]}
       />
-      <div className="mt-2">
+      <div className={list.length ? "ps-paper ps-pad ps-moves mt-2" : "mt-2"}>
         {list.map((x, i) => {
           const when = `${x.s} · ${x.w <= 0 ? "Offseason" : weekLabel(x.w)}`;
           const head = when !== last;
@@ -265,7 +277,7 @@ function MovesView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: s
           );
         })}
       </div>
-      {list.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{mine ? "You haven't made a move yet. Signings, releases, trades and claims are logged here." : "No moves in the league yet."}</p>}
+      {list.length === 0 && <p className="ps-note py-8 text-center text-sm text-muted-foreground">{mine ? "You haven't made a move yet. Signings, releases, trades and claims are logged here." : "No moves in the league yet."}</p>}
     </>
   );
 }
