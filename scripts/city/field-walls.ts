@@ -216,7 +216,7 @@ export function kitCounter(S: StreetKit, G: Faces, x: number, z0: number, z1: nu
   const [l, r, b, t] = [6.4, 15.6, 3.7, 9.9];
   wall(0, l, 0.5, top), wall(r, f.long, 0.5, top), wall(l, r, 0.5, b), wall(l, r, t, top);
   // The room behind the hatch, lit by its own lamps at every hour.
-  const room = (c: string, k = 1): More => ({ dayGlow: col(c).multiplyScalar(0.62 * k), glow: col(c).multiply(c3(1.75, 1.25, 0.72)).multiplyScalar(k) });
+  const room = (c: string, k = 1): More => ({ dayGlow: col(c).multiplyScalar(1.5 * k), glow: col(c).multiply(c3(3.3, 2.4, 1.4)).multiplyScalar(k) });
   const put = (u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, c: string, k = 1) => f.bit(u0, u1, y0, y1, d0, d1, col(c), room(c, k));
   put(l - 0.4, r + 0.4, 0.5, t + 0.6, -5.4, -5.2, "#c98f5a", 0.85), put(l - 0.4, l - 0.2, 0.5, t + 0.6, -5.3, 0, "#a8744a", 0.7), put(r + 0.2, r + 0.4, 0.5, t + 0.6, -5.3, 0, "#a8744a", 0.7);
   put(l - 0.4, r + 0.4, t + 0.4, t + 0.6, -5.3, 0, "#efe0bf", 1.1);
