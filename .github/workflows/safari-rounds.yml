@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: joined, n: 1, tour: true, sha: 44154d86e040682acd30b93d36fc06ff87758775 }
+          - { kind: cross, version: joined-tour, n: 1, tour: true, only: true, sha: 44154d86e040682acd30b93d36fc06ff87758775 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,7 +69,7 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: bun tool/scripts/crash-rounds/leave.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/leave.log"
       - name: Streets
-        if: matrix.kind == 'cross'
+        if: matrix.kind == 'cross' && !matrix.only
         timeout-minutes: 30
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs

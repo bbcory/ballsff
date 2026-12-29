@@ -99,7 +99,8 @@ for (let n = 1; n <= MOST && !dead; n++) {
   done = n;
   if (SHOTS) {
     let k = 0;
-    for (const z of [-15, -55, -95]) {
+    // (Coral Street only half way down: further on, the walk goes in at a shop door.)
+    for (const z of want === "coral" ? [-10, -25, -40] : [-15, -55, -95]) {
       await to(0, z, 14000);
       await p.screenshot({ path: `${out}/${HOUR}-${n}-${want}-${++k}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
     }
