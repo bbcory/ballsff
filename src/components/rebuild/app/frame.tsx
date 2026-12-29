@@ -78,7 +78,7 @@ export function SportRail({ sport, keys = SPORT_KEYS, teams, onPick, small = fal
 }
 
 /** A page over the page: slides in from the right, with its own way back. */
-export function Page({ title, onBack, children, foot, style, right, fill = false }: { /** The body is a column that fills the screen instead of a page that scrolls. */ fill?: boolean; title: string; onBack: () => void; /** Beside the title, in place of nothing. */ right?: ReactNode; children: ReactNode; /** Stays at the bottom. */ foot?: ReactNode; style?: CSSProperties | undefined }) {
+export function Page({ title, onBack, backAsks, children, foot, style, right, fill = false }: { /** The back swipe asks this before it does what the arrow does (leaving something half made). */ backAsks?: string | undefined; /** The body is a column that fills the screen instead of a page that scrolls. */ fill?: boolean; title: string; onBack: () => void; /** Beside the title, in place of nothing. */ right?: ReactNode; children: ReactNode; /** Stays at the bottom. */ foot?: ReactNode; style?: CSSProperties | undefined }) {
   const box = useRef<HTMLDivElement>(null);
   // A link can open straight onto a page, and the server has nowhere to put it.
   const [up, setUp] = useState(false);
@@ -95,7 +95,7 @@ export function Page({ title, onBack, children, foot, style, right, fill = false
   return createPortal(
     <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="rebuild gmd rx-page" style={style} data-no-pull>
       <header className="rx-page-head">
-        <button type="button" onClick={onBack} aria-label="Back" className="rx-round">
+        <button type="button" onClick={onBack} aria-label="Back" className="rx-round" data-back-arrow data-back-asks={backAsks}>
           <ArrowLeft className="h-5 w-5" aria-hidden />
         </button>
         <h1>{title}</h1>
