@@ -38,10 +38,13 @@ export function knows(sim: any, me: string, skill: number, rng: Rng, id = "") {
     };
   }
   if (what === "freight") {
-    // (He keeps tapping.)
+    // (He keeps the stick forward, and taps now and then.)
     const step = sim.step;
     sim.step = function (this: any) {
-      if (this === sim && this.drag && this.tick % 8 === 0 && rng.next() < 0.4 + skill * 0.6) this.truck();
+      if (this === sim && this.drag) {
+        this.steerDir(0, 1);
+        if (this.tick % 12 === 0 && rng.next() < skill * 0.4) this.truck();
+      }
       return step.call(this);
     };
   }

@@ -46,5 +46,26 @@ describe("in a real down", () => {
     }
     expect(seen).toBeGreaterThan(0);
   });
+  it("Freight Train asks for nothing: the stick forward carries him, letting go he is down, a tap adds a little", () => {
+    const secs = (how: "none" | "push" | "tap") => {
+      let sum = 0;
+      for (let i = 0; i < 40; i++) {
+        const s = down(i, "freight") as any;
+        let on = 0;
+        s.snap();
+        for (let k = 0; k < 1500 && !s.result; k++) {
+          if (!s.drag) botStep(s);
+          else (on++, s.steerDir(0, how === "none" ? 0 : 1), how === "tap" && on % 12 === 0 && s.truck());
+          s.step();
+        }
+        sum += on;
+      }
+      return sum;
+    };
+    const [none, push, tap] = [secs("none"), secs("push"), secs("tap")];
+    expect(push).toBeGreaterThan(none * 1.3);
+    expect(tap).toBeGreaterThan(push);
+    expect(tap - push).toBeLessThan(push);
+  });
   it("nobody else's down has ghosts in it", () => { const s = down(1); play(s, () => expect(s.hunters()).toEqual([])); });
 });

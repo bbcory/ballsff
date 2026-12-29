@@ -1057,7 +1057,14 @@ export class PlaySim {
     this.rec("o", "hurdle");
     return this.arc && this.makeMove("hurdle", 1);
   }
+  /** Dragging a man along, any press or swipe is a little more of it. */
+  private pulls(): true {
+    const g = this.drag!;
+    this.drag = { ...g, till: Math.min(g.last, Math.max(g.till, this.t) + g.tap) };
+    return true;
+  }
   private makeMove(kind: Move, dir: number): boolean {
+    if (this.drag) return this.pulls();
     const c = this.carrier();
     const at = this.pressAt();
     if (!c || at === null || !this.hasBall() || this.diveT > 0 || this.secureT > ARC.early) return false;
@@ -1183,10 +1190,10 @@ export class PlaySim {
       e.how = undefined;
       return false;
     }
-    // (One man alone has hold of him: tapping, he takes him along for a few steps. No tap in time, and he is down.)
+    // (One man alone has hold of him: as long as he keeps pushing forward he takes him along for a few steps.)
     const pull = his.drags;
     if (pull && !hauled && !hit && !wrap && !(mv?.kind === "hurdle" && fits === 0) && !this.ents.some((x) => x.side === "d" && x !== e && !x.blk && x.stun <= 0 && dist(x.x, x.y, c.x, c.y) < pull.second + 0.6)) {
-      this.drag = { e: e.id, till: this.t + pull.grace, last: this.t + pull.most, tap: pull.tap, speed: pull.speed, second: pull.second, x: e.x - c.x, y: e.y - c.y };
+      this.drag = { e: e.id, till: this.t + pull.grace, push: this.t + pull.push, last: this.t + pull.most, tap: pull.tap, speed: pull.speed, second: pull.second, x: e.x - c.x, y: e.y - c.y };
       c.vx *= 0.3;
       c.vy *= 0.3;
       this.takeSaid(`drag:${c.id}:${e.id}`);
@@ -2137,8 +2144,6 @@ export class PlaySim {
   /** Lower the shoulder: slower for a moment, harder to bring down. Power decides how much. */
   truck() {
     this.rec("o", "truck");
-    // (Dragging a man along: each tap is a little more.)
-    if (this.drag) return (this.drag = { ...this.drag, till: Math.min(this.drag.last, this.t + this.drag.tap) }), true;
     if (this.arc) return this.makeMove("power", 1);
     if (!this.hasBall() || this.moveCd > 0) return false;
     this.truckT = 0.45;
@@ -2868,13 +2873,15 @@ export class PlaySim {
     return { sim: this, me };
   }
   /** Freight Train (takes/rb.ts): the man he is dragging along, until when, and the end of it whatever he taps. Never changed in place: a copy of the down looks ahead with the same one. */
-  private drag: { e: string; till: number; last: number; tap: number; speed: number; second: number; x: number; y: number } | null = null;
+  private drag: { e: string; till: number; push: number; last: number; tap: number; speed: number; second: number; x: number; y: number } | null = null;
   /** One step of it. True: it is over and he goes down. */
   private hauls(c: Ent): Ent | null {
     const g = this.drag!, e = this.byId.get(g.e)!;
     [e.x, e.y, e.vx, e.vy, e.stun] = [c.x + g.x, c.y + g.y, c.vx, c.vy, 0.2];
     const second = this.ents.some((x) => x.side === "d" && x !== e && !x.blk && x.stun <= 0 && dist(x.x, x.y, c.x, c.y) < g.second);
-    return this.t >= g.till || second ? e : null;
+    // (He just keeps pushing forward: that alone carries him most of the way.)
+    const on = !!this.dirVec && this.dirVec[1] > 0.3 && this.t < g.push;
+    return (this.t >= g.till && !on) || second ? e : null;
   }
   /** A takeover rule's own notes between its hooks, and its word to the screen and the sounds. */
   takeMemo: Record<string, number> = {};

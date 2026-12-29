@@ -82,8 +82,8 @@ export interface TakeRule {
     x: { stun: number; keep: number; stumble: number; move: Move | null; clean: boolean },
     ctx: Ctx,
   ) => { stun: number; keep: number; stumble: number };
-  /** Held by one man alone, he drags him on while he taps: how fast (yards a second), how long he has for the first tap, how long each tap lasts and the longest it can last (seconds), and how near a second man ends it (yards). */
-  drags?: { speed: number; grace: number; tap: number; most: number; second: number };
+  /** Held by one man alone, he drags him on while he keeps pushing forward: how fast (yards a second), how long before he goes down if he doesn't, how long pushing alone carries him, how much a tap or a swipe adds and the longest it can last (seconds), and how near a second man ends it (yards). */
+  drags?: { speed: number; grace: number; push: number; tap: number; most: number; second: number };
   /** The odds the ball comes out. */
   fumble?: (chance: number, ctx: Ctx) => number;
   /** His top speed and how hard he cuts, this step. */
