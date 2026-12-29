@@ -21,7 +21,7 @@ import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Pos
 import { him } from "./notice";
 import { touching } from "./strollers";
 import { ghostAt } from "./ghost";
-import { backOf, camOf, youWalk, turned } from "./you-walk";
+import { backOf, camOf, youWalk, turned, UP_TIP } from "./you-walk";
 import { skateboard } from "./board-street";
 import { follows } from "./board-ride";
 import { nearFar } from "./near-far";
@@ -159,7 +159,7 @@ const lotTale = new ElsewhereTale("THE LOT", {
   },
   behind: () => {
     const c = camOf(me.x, groundAt(me.x, me.z), me.z, me.yaw, hand.view(0).pitch, me.back, SEAT);
-    if (Ht > W) c.to[1] -= 9.4;
+    if (Ht > W) c.to[1] -= UP_TIP;
     return { from: c.from, to: c.to, deg: W > Ht ? 38 : 62 };
   },
   turn: (yaw) => (hand.look(yaw), (me.yaw = yaw)),
@@ -219,7 +219,7 @@ function stride(dt: number, t: number) {
     wider(ride.wide);
   }
   me.eye = c.seen;
-  if (Ht > W) c.to[1] -= 9.4;
+  if (Ht > W) c.to[1] -= UP_TIP;
   // While he plays the camera comes a step nearer and lower, over his throwing shoulder, and eases back after.
   shoulder = dt ? shoulder + ((now.part.catching.playing() ? 1 : 0) - shoulder) * Math.min(1, dt * 3.5) : shoulder;
   const k = shoulder * shoulder * (3 - 2 * shoulder);

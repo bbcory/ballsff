@@ -46,7 +46,7 @@ import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, sunOf, 
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly, wholeAt } from "./ghost";
 import { softFor, softStreet, softly } from "./soft";
-import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
+import { backOf, camOf, youWalk, turned, type You, UP_TIP } from "./you-walk";
 import { skateboard, type Skate } from "./board-street";
 import { boxOf, EDGES } from "./board-edges";
 import { follows } from "./board-ride";
@@ -890,8 +890,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const c = camOf(me.x, y, me.z, me.yaw, pitch, me.back + (ride?.back ?? 0), SEAT);
     if (ride) c.from[1] -= ride.down;
     me.eye = c.seen;
-    // (Upright the picture is tall: the camera looks down a little, so he and the street are in it and not the sky.)
-    if (Ht > W) c.to[1] -= 9.4;
+    // (Upright the picture is tall: the camera looks down a touch, so the street has most of it: you-walk.ts UP_TIP.)
+    if (Ht > W) c.to[1] -= UP_TIP;
     // (Nobody and nothing is cut at the lens any more: whoever is too near is gone altogether, ghost.ts.)
     now.view(c.from, c.to, ride ? num("fov", W > Ht ? 38 : 66) + ride.wide : undefined);
     const door = doorAt(me.x, me.z);
@@ -966,7 +966,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         behind: () => {
           const back = backOf(me.x, me.z, me.yaw, SEAT), c = camOf(me.x, groundY(me.x), me.z, me.yaw, hand!.view(0).pitch, back, SEAT);
           me.back = back;
-          if (Ht > W) c.to[1] -= 9.4;
+          if (Ht > W) c.to[1] -= UP_TIP;
           return { from: c.from, to: c.to, deg: W > Ht ? 38 : 66 };
         },
         turn: (yaw) => (hand!.look(yaw), (me.yaw = yaw)),
