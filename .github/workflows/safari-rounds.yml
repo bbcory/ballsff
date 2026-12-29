@@ -1,0 +1,71 @@
+name: Safari crash rounds
+# City > game > City five times, live against update-2, on machines where nothing else runs. Pushes to this branch only.
+on:
+  push:
+    branches: ["claude/safari-rounds"]
+permissions:
+  contents: read
+jobs:
+  rounds:
+    name: ${{ matrix.engine }} ${{ matrix.version }} ${{ matrix.n }}
+    runs-on: ${{ matrix.engine == 'webkit' && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5]
+        version: [live, new]
+        engine: [webkit, chrome]
+        include:
+          - version: live
+            sha: f3ce61bf472fe676cc69a8cd2f5ad9a80ced60c2
+          - version: new
+            sha: 038f5b934232d075acca869473cd4c481a872dc3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tool
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          path: app
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Build the career page
+        working-directory: app
+        env:
+          VITE_CAREER_OPEN: "1"
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
+        run: |
+          bun install --frozen-lockfile >/dev/null
+          bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$RUNNER_TEMP/built" > "$RUNNER_TEMP/build.log" 2>&1 || (tail -40 "$RUNNER_TEMP/build.log"; exit 1)
+      - name: Browser
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install playwright@1.66.1 >/dev/null
+          if [ "${{ matrix.engine }}" = webkit ]; then npx playwright install --with-deps webkit >/dev/null; fi
+      - name: Rounds
+        timeout-minutes: 14
+        env:
+          ENGINE: ${{ matrix.engine }}
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          bun tool/scripts/crash-rounds/gate.ts "$RUNNER_TEMP/built" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 5 2>&1 | tee "$RUNNER_TEMP/gate.log"
+      - name: Result
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/gate.log"; [ -f "$f" ] || exit 0
+          r=$(grep -c "back in the City:" "$f" || true)
+          last=$(grep "^MEM" "$f" | tail -1 | cut -c1-220)
+          why=$(grep -E "^(CRASH EVENT|STOPPED|END:|WEBGL)" "$f" | cut -c1-140 | tr '\n' ' ')
+          echo "::notice title=${{ matrix.engine }} ${{ matrix.version }} ${{ matrix.n }}::rounds $r of 5. $why LAST $last"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.engine }}-${{ matrix.version }}-${{ matrix.n }}
+          path: |
+            ${{ runner.temp }}/gate.log
+            ${{ runner.temp }}/shots
+          if-no-files-found: ignore
