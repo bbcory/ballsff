@@ -918,7 +918,6 @@ export class Arena {
         ...groundUniforms(),
         uSpots: { value: this.spots },
         uEnd6: { value: this.end6 },
-        uHit6: { value: this.hit6 },
       },
     });
     const ground = add(new THREE.Mesh(plane, this.ground), 1);
@@ -1410,14 +1409,12 @@ export class Arena {
     this.rings.end();
   }
 
-  /** Round 6 (arcade-six.ts): the end zone's one soft flash (which end, how strong), and the light on the grass at a big hit (x, yard, how strong, how dark round it). */
+  /** Round 6 (arcade-six.ts): the end zone's one soft flash (which end, how strong). */
   private end6 = new THREE.Vector2(0, 0);
-  private hit6 = new THREE.Vector4(0, 0, 0, 0);
   private readonly six = six();
   private glee = { at: -99, away: false, far: true };
-  private hit = { at: -99, sim: null as PlaySim | null };
-  /** Both only rise once and fade once: nothing here ever flickers. Nothing here is known to the play. */
-  private answers(clock: number, dt: number) {
+  /** A touchdown: each light only rises once and fades once, nothing here ever flickers. Nothing here is known to the play. */
+  private answers(clock: number) {
     const a = clock - this.glee.at, on = a >= 0 && a < 4.6;
     (this.shared["uGlee"]!.value as THREE.Vector4).set(
       on ? Math.min(1, 0.8 + a * 3) * (1 - THREE.MathUtils.smoothstep(a, 2.4, 4.5)) : 0,
@@ -1426,12 +1423,6 @@ export class Arena {
       this.glee.far ? Math.PI : 0,
     );
     this.end6.set(this.glee.far ? 1 : 0, a >= 0 && a < 1.4 ? Math.sin((a / 1.4) * Math.PI) ** 2 * 0.8 : 0);
-    const h = clock - this.hit.at, near = h >= 0 && h < 0.95;
-    this.hit6.z = h >= 0 && h < 0.7 ? Math.min(1, h * 14) * (1 - h / 0.7) ** 1.3 : 0;
-    // (The field round it goes darker only once the down is over: never while somebody still has the ball or can still make the tackle.)
-    const dim = near && this.hit.sim?.result ? 1 : 0;
-    this.hit6.w += (dim - this.hit6.w) * Math.min(1, dt * (dim ? 9 : 4));
-    if (this.hit6.w < 0.004) this.hit6.w = 0;
   }
 
   private score: { x: number; z: number; e: number } | null = null;
@@ -1529,7 +1520,6 @@ export class Arena {
       const on = sim.byId.get(ev.split(":")[3] ?? "");
       const [kx, kz] = on ? [on.x - HALF, -on.y] : [x, z];
       this.party.dust(this.now, kx, kz, 20, 2.1, 26);
-      if (this.six) (this.hit = { at: this.now, sim }), this.hit6.set(kx, sim.o.los - kz, 0, this.hit6.w); // (The play counts from its own line, the grass from the goal line.)
       if (this.crowd) this.crowd.snap.value = 1;
     } else if (ev === "juke" || ev === "spin" || ev === "ankles" || ev.startsWith("cut"))
       this.party.dust(this.now, x, z, 6, 1.05, 5, [-way[0] * 2, -way[1] * 2]);
@@ -1615,7 +1605,7 @@ export class Arena {
         );
     }
     this.party.tick(clock);
-    if (this.six) this.answers(clock, dt);
+    if (this.six) this.answers(clock);
     this.sweep(clock, hype);
   }
 
