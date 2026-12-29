@@ -176,7 +176,7 @@ function LineupView({ save, update, openPlayer, openRoom }: { save: RebuildSave;
         </div>
         {unit === "def" && <i className="rb-scrimmage !mb-0 !mt-3" aria-hidden />}
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="ps-note mt-2 text-xs text-muted-foreground">
         {unit === "off" ? "Tap a spot to change who starts. RB1 takes about two-thirds of the carries, RB2 the rest." : unit === "def" ? "Tap a spot to change who starts. Nickel is the base: three corners on the field." : "Tap a spot to change who kicks or punts."}
       </p>
 
@@ -262,7 +262,7 @@ function SwapSheet({
     return (
       <div key={p.id} className={`flex items-center gap-2 ${isCur ? "rb-edge -ml-4 pl-4" : ""}`}>
         <div className="min-w-0 flex-1">
-          <PlayerRow p={p} team={team} sub={`${p.arch} · Age ${p.age}${r < p.ovr ? ` · plays here at ${r}` : ""}`} right={<Plate v={r} />} onClick={() => openPlayer(p.id)} />
+          <PlayerRow p={p} team={team} sub={<span className="ps-wrap block truncate">{`${p.arch} · Age ${p.age}${r < p.ovr ? ` · plays here at ${r}` : ""}`}</span>} right={<Plate v={r} />} onClick={() => openPlayer(p.id)} />
         </div>
         <button type="button" disabled={isCur} onClick={() => onPick(p.id)} className="h-9 w-[4.6rem] shrink-0 bg-foreground text-xs font-semibold text-background disabled:bg-surface-2 disabled:text-muted-foreground">
           {isCur ? "Starting" : "Start"}
@@ -306,7 +306,7 @@ function DepthView({ save, update, openPlayer, pos, setPos }: { save: RebuildSav
   return (
     <>
       {/* Every position at once: its room rank colors the tab, a gold dot means the order needs a look. */}
-      <div className="grid grid-cols-7 gap-1">
+      <div className="ps-picks grid grid-cols-7 gap-1">
         {POSITIONS.map((p) => {
           const r = p === "K" || p === "P" ? undefined : rooms?.[p];
           const flag = warnings.some((w) => w.pos === p);
@@ -337,7 +337,7 @@ function DepthView({ save, update, openPlayer, pos, setPos }: { save: RebuildSav
         }
       >
         {room && (
-          <p className="mb-2 text-xs text-muted-foreground">
+          <p className="ps-note mb-2 text-xs text-muted-foreground">
             Starters average <span className="font-semibold text-foreground">{Math.round(room.avg)}</span>, {ordinal(room.rank)} of {save.teams.length}
             {room.need === "hole" ? ". This is a hole: other teams know it and so does the draft board." : room.need === "thin" ? ". Thin: one injury from a problem." : room.need === "deep" ? ". Deep enough to trade from." : "."}
           </p>
@@ -349,12 +349,12 @@ function DepthView({ save, update, openPlayer, pos, setPos }: { save: RebuildSav
             </span>
           </div>
         ))}
-        {list.length > starters && <p className="mb-1 text-[11px] text-muted-foreground">Above the team-color line starts. Below it is the bench, in the order they come in.</p>}
+        {list.length > starters && <p className="ps-note mb-1 text-[11px] text-muted-foreground">Above the team-color line starts. Below it is the bench, in the order they come in.</p>}
         <div className="rb-list">
           {list.map((p, i) => {
             const t = trendOf(p);
             return (
-              <div key={p.id} className={`relative flex items-center gap-1.5 ${i === starters ? "!border-t-2 !border-t-[var(--tm-ink)]" : ""}`}>
+              <div key={p.id} className={`relative flex items-center gap-1.5 ${i === starters ? "ps-line !border-t-2 !border-t-[var(--tm-ink)]" : ""}`}>
                 <span className={`w-5 shrink-0 text-center font-display text-lg tabular-nums ${i < starters ? "" : "text-muted-foreground"}`}>{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <PlayerRow
@@ -392,7 +392,7 @@ function DepthView({ save, update, openPlayer, pos, setPos }: { save: RebuildSav
         {list.length === 0 && <p className="py-3 text-sm text-muted-foreground">Nobody healthy here. On game day this spot is filled from a nearby position at a lower rating.</p>}
         {out.length > 0 && (
           <div className="mt-4">
-            <div className="mb-1 text-xs font-semibold text-muted-foreground">Not available</div>
+            <div className="ps-note mb-1 text-xs font-semibold text-muted-foreground">Not available</div>
             <div className="rb-list">
               {out.map((p) => (
                 <PlayerRow key={p.id} p={p} team={team} dim sub={p.st === "ir" ? "Injured reserve" : p.st === "ps" ? "Practice squad" : p.ho ? "Holding out" : (injuryLabel(p) ?? "")} right={<Plate v={p.ovr} />} onClick={() => openPlayer(p.id)} />
@@ -473,7 +473,7 @@ function RosterView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: 
           { v: "st", label: "Specialists" },
         ]}
       />
-      <div className="flex items-center gap-3 text-xs" data-no-pull>
+      <div className="ps-paper ps-sort flex items-center gap-3 text-xs" data-no-pull>
         <span className="text-muted-foreground">Sort</span>
         {(
           [
@@ -498,7 +498,7 @@ function RosterView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: 
           const expired = !!p.k && lastSeason(p.k) < year;
           return (
             <div key={p.id}>
-              {head && <div className="bg-surface px-2 py-1 text-[11px] font-semibold text-muted-foreground">{POS_LABEL[p.p]}</div>}
+              {head && <div className="ps-group bg-surface px-2 py-1 text-[11px] font-semibold text-muted-foreground">{POS_LABEL[p.p]}</div>}
               <PlayerRow
                 p={p}
                 team={team}
@@ -532,7 +532,7 @@ function RosterView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: 
           );
         })}
       </div>
-      {rows.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{status === "ir" ? "Nobody on injured reserve." : status === "ps" ? "The practice squad is empty." : "Nobody here."}</p>}
+      {rows.length === 0 && <p className="ps-note py-6 text-center text-sm text-muted-foreground">{status === "ir" ? "Nobody on injured reserve." : status === "ps" ? "The practice squad is empty." : "Nobody here."}</p>}
     </>
   );
 }

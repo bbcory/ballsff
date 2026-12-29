@@ -47,7 +47,7 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
         ]}
       />
       {needs.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="ps-paper ps-short mt-3 flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-muted-foreground">You're short at</span>
           {needs.map((n) => (
             <button key={n.pos} type="button" onClick={() => setPos(n.pos)}>
@@ -69,7 +69,7 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
       {tab === "fa" && (
         <>
           <Chips className="mt-2" value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
-          <p className="text-xs text-muted-foreground">
+          <p className="ps-note text-xs text-muted-foreground">
             {save.week > 0 ? "In-season signings are one-year deals and you only pay the weeks that are left. The full market opens in the offseason." : "One-year deals at the asking price. The bidding for the top names happens in the free agency step."}
           </p>
           <div className="rb-list mt-1">
@@ -84,11 +84,11 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
                       tone={needPos.includes(p.p) ? "gold" : undefined}
                       sub={
                         <>
-                          <span className="block truncate">
+                          <span className="ps-wrap block truncate">
                             Age {p.age} · asks {fmtMoney(askOf(p, save))}
                             {inj ? ` · ${inj}` : ""}
                           </span>
-                          <span className={`block truncate ${f.slot.starter ? "font-semibold text-foreground" : ""}`}>{f.text}</span>
+                          <span className={`ps-wrap block truncate ${f.slot.starter ? "font-semibold text-foreground" : ""}`}>{f.text}</span>
                         </>
                       }
                       right={<Plate v={p.ovr} />}
@@ -96,7 +96,7 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
                     />
                   </div>
                   {p.exp <= 9 && (
-                    <button type="button" aria-label={`Sign ${p.n} to the practice squad`} onClick={() => act(update, (s) => signFreeAgent(s, p.id, s.team, { ps: true }), `${p.n} joins the practice squad.`)} className="h-10 w-9 shrink-0 border border-border text-[11px] font-semibold text-muted-foreground">
+                    <button type="button" aria-label={`Sign ${p.n} to the practice squad`} onClick={() => act(update, (s) => signFreeAgent(s, p.id, s.team, { ps: true }), `${p.n} joins the practice squad.`)} className="ps-small h-10 w-9 shrink-0 border border-border text-[11px] font-semibold text-muted-foreground">
                       PS
                     </button>
                   )}
@@ -113,14 +113,14 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
               );
             })}
           </div>
-          {list.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{pos === "need" ? "No free agents at the positions you're short at." : "No free agents at this position."}</p>}
-          {list.length > 80 && <p className="py-3 text-center text-xs text-muted-foreground">Showing the best 80 of {list.length}. Pick a position to see more.</p>}
+          {list.length === 0 && <p className="ps-note py-8 text-center text-sm text-muted-foreground">{pos === "need" ? "No free agents at the positions you're short at." : "No free agents at this position."}</p>}
+          {list.length > 80 && <p className="ps-note py-3 text-center text-xs text-muted-foreground">Showing the best 80 of {list.length}. Pick a position to see more.</p>}
         </>
       )}
 
       {tab === "waivers" && (
         <>
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="ps-note mt-2 text-xs text-muted-foreground">
             Claims settle when the week is played. The worst record claims first and you're <span className="font-semibold text-foreground">{ordinal(mySpot)} in line</span> of {save.teams.length}. A claimed player brings his contract with him.
           </p>
           <div className="rb-list mt-1">
@@ -137,10 +137,10 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
                       tone={needPos.includes(p.p) ? "gold" : undefined}
                       sub={
                         <>
-                          <span className="block truncate">
+                          <span className="ps-wrap block truncate">
                             Waived by {save.teams[w.from]?.ab} · {fmtMoney(capHit(p.k, sheet.year))} cap hit
                           </span>
-                          <span className={`block truncate ${f.slot.starter ? "font-semibold text-foreground" : ""}`}>{f.text}</span>
+                          <span className={`ps-wrap block truncate ${f.slot.starter ? "font-semibold text-foreground" : ""}`}>{f.text}</span>
                         </>
                       }
                       right={<Plate v={p.ovr} />}
@@ -148,7 +148,7 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
                     />
                   </div>
                   {w.from !== me && (
-                    <button type="button" aria-pressed={claimed} onClick={() => act(update, (s) => toggleClaim(s, p.id), claimed ? "Claim removed." : "Claim in.")} className={`h-10 w-[4.6rem] shrink-0 text-xs font-semibold ${claimed ? "border border-success text-success" : "bg-foreground text-background"}`}>
+                    <button type="button" aria-pressed={claimed} onClick={() => act(update, (s) => toggleClaim(s, p.id), claimed ? "Claim removed." : "Claim in.")} className={`h-10 w-[4.6rem] shrink-0 text-xs font-semibold ${claimed ? "ps-small ps-in border border-success text-success" : "bg-foreground text-background"}`}>
                       {claimed ? "Claimed" : "Claim"}
                     </button>
                   )}
@@ -156,7 +156,7 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
               );
             })}
           </div>
-          {save.waivers.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nobody is on waivers this week. Players land here when a team releases them during the season.</p>}
+          {save.waivers.length === 0 && <p className="ps-note py-8 text-center text-sm text-muted-foreground">Nobody is on waivers this week. Players land here when a team releases them during the season.</p>}
         </>
       )}
     </>

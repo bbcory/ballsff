@@ -154,11 +154,12 @@ export function lastName(n: string): string {
 /** Scrollable row of choices (for more options than fit a segmented control). */
 export function Chips<T extends string>({ value, options, onChange, className = "" }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
   return (
-    <div className={`-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] ${className}`} data-no-pull data-no-swipe-back>
+    <div className={`ps-picks ps-chips -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] ${className}`} data-no-pull data-no-swipe-back>
       {options.map((o) => (
         <button
           key={o.v}
           type="button"
+          aria-pressed={value === o.v}
           onClick={() => onChange(o.v)}
           className={`h-9 shrink-0 rounded-full border px-3.5 text-[13px] font-semibold ${value === o.v ? "border-primary bg-surface-3 text-foreground" : "border-border bg-surface text-muted-foreground"}`}
         >
@@ -181,7 +182,7 @@ export function GradeBar({ label, v, note, className = "" }: { label: string; v:
           <span className="font-display text-sm text-foreground">{v}</span>
         </span>
       </div>
-      <div className="mt-1 h-1.5 overflow-hidden bg-surface-2">
+      <div className="ps-bar mt-1 h-1.5 overflow-hidden bg-surface-2">
         <div className={`h-full ${tone}`} style={{ width: `${Math.max(4, Math.min(100, v))}%` }} />
       </div>
     </div>

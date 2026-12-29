@@ -11,6 +11,7 @@
 import { useEffect } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import "./poster.css";
+import "./poster-franchise.css";
 
 let worn = 0;
 export function usePoster(): void {
