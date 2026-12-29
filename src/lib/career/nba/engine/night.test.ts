@@ -32,6 +32,7 @@ function play(tune: GameTune, seed: number, mode: "full" | "moments", at = -1, s
         // (What was pressed for the step still to come is lost with the app.)
         expect(stands(g)).toEqual(was);
         // (The card he comes back to reads the floor's score, not the one before the stretch.)
+        expect(g.nowShows().line.min).toBeLessThanOrEqual(Math.ceil((Math.min(g.eng.per, 4) + 1) * (g.plen / 60)) + 10);
         expect(g.nowShows().score).toEqual([g.hoop!.score[g.side], g.hoop!.score[1 - g.side]]);
         t = new WholeThumb(g.hoop!, g.side, rng, "ordinary", "ordinary");
         reopened = true;

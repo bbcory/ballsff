@@ -391,13 +391,16 @@ export class CareerGame {
     const line = this.lineSoFar();
     const midway = !!h && this.log[this.log.length - 1]?.[0] === "steps";
     if (!h || !midway) return { score: this.score, line, midway, clock: this.eng.left };
+    // (The box counts floor time in its own units: his share of the time off the clock, as `settle` books it.)
+    const all = h.box[this.side].reduce((a, b) => a + b.sec, 0) || 1;
+    const off = Math.max(0, this.from!.left - Math.max(0, h.gclock) / HZ);
     h.box[this.side].forEach((b, k) => {
       if (this.map[this.side][k] !== this.idx) return;
       line.pts += b.pts;
       line.reb += b.orb + b.drb;
       line.ast += b.ast;
       line.pf += b.pf - this.from!.pf[this.side][k]!;
-      line.min += Math.round(b.sec / 60);
+      line.min = Math.round((this.eng.sides[this.side].st[this.idx]![BX.min]! + (b.sec / all) * off * 5) / 60);
     });
     return { score: [h.score[this.side], h.score[1 - this.side]!], line, midway, clock: h.gclock / HZ };
   }
