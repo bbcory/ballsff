@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: leave, version: new, n: 1, sha: d88942793d7635f761c7ab35598eb9fed43dc206 }
-          - { kind: leave, version: live, n: 1, sha: c710771931c49c70113ddb7d2ff4a35f304c10f0 }
+          - { kind: crash, version: next, n: 1, sha: 1dd794c4ade9afa25ed1a1bf28ca53dc906af2fb }
+          - { kind: crash, version: next, n: 2, sha: 1dd794c4ade9afa25ed1a1bf28ca53dc906af2fb }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,7 +77,8 @@ jobs:
             r=$(grep -c "back in the City:" gate.log || true); first=$(grep "^LOAD first:" gate.log | awk '{print $3}')
             mem=$(grep "back in the City:" gate.log | sed -E 's/.*round ([0-9]+),.*our graphics ([0-9]+) MB.*graphics-process:([0-9]+) web:([0-9]+).*/r\1 ours \2 gpu \3 web \4/' | tr '\n' ';')
             why=$(grep -E "^(CRASH EVENT|STOPPED)" gate.log | cut -c1-160 | tr '\n' ' ')
-            msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~"
+            walked=$(grep "^WALKED" gate.log | sed 's/^WALKED //' | tr '\n' ';')
+            msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~$walked~"
           fi
           for f in tour.log draft.log leave.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
           echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-3500)"

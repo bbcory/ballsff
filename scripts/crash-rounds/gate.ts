@@ -111,7 +111,27 @@ const town = async (label: string) => {
   if (!f) throw new Error(`${label}: the town never stood`);
   console.log(`LOAD ${label}: ${((Date.now() - t0) / 1000).toFixed(1)} s to walking`);
   await p.waitForTimeout(3500);
+  await walk(f, label).catch((e: any) => console.log(`WALKED ${label}: could not (${String(e.message).slice(0, 100)})`));
   return f;
+};
+// He really walks: a thumb pushed up on the left half, with an ordinary finger number and with one below zero (an iPhone's can be).
+const walk = async (f: any, label: string) => {
+  const went: string[] = [];
+  for (const id of [3, -1482736651]) {
+    const m = await f.evaluate(async (id: number) => {
+      const w = (window as any).WALK, cv = [...document.querySelectorAll("canvas")].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]!;
+      // (A made-up finger can't be captured.)
+      cv.setPointerCapture = () => {};
+      const say = (type: string, x: number, y: number) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: y }));
+      const x0 = w.x, z0 = w.z, x = window.innerWidth * 0.2, y = window.innerHeight * 0.65;
+      say("pointerdown", x, y); say("pointermove", x, y - 60);
+      await new Promise((r) => setTimeout(r, 2500));
+      say("pointerup", x, y - 60);
+      return Math.hypot(w.x - x0, w.z - z0);
+    }, id);
+    went.push(`finger ${id}: ${m.toFixed(1)} m`);
+  }
+  console.log(`WALKED ${label}: ${went.join(", ")}`);
 };
 const CITY = /^(Go to the City|Back to the City|City|Back to City)$/, BACK = /^(Back to the City|Back to City)$/;
 try {
