@@ -1,6 +1,7 @@
 /** Your player in 3D. Turn him with your thumb. Falls back to his number when the phone can't draw him. */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { CareerPlayer } from "@/lib/career/contract";
+import type { AfterGame } from "./after-game";
 import { type Feeling, HIMSELF } from "./how-he-feels";
 import type { PlayerView, Shot } from "./player3d-view";
 
@@ -43,7 +44,7 @@ export function Figure(p: FigureProps) {
   return off ? <div className={`cr-figure ${p.className ?? ""}`} aria-hidden /> : <LiveFigure {...p} />;
 }
 type FigureProps = Parameters<typeof LiveFigure>[0];
-function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = false, turn, stage = 0, lives = null, feeling, className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; /** Football, arcade look: he has his helmet on. */ helmet?: boolean; /** Goes up by one: he turns round once. */ turn?: number | undefined; /** Inches: the camera keeps room for somebody this tall, so his height shows. */ stage?: number; /** He lives there and does not only stand (arcade look; alive.ts). */ lives?: PlayerView["lives"]; /** With `lives`: how his career is going. */ feeling?: Feeling | undefined; className?: string }) {
+function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = false, turn, stage = 0, lives = null, feeling, after = null, className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; /** Football, arcade look: he has his helmet on. */ helmet?: boolean; /** Goes up by one: he turns round once. */ turn?: number | undefined; /** Inches: the camera keeps room for somebody this tall, so his height shows. */ stage?: number; /** He lives there and does not only stand (arcade look; alive.ts). */ lives?: PlayerView["lives"]; /** With `lives`: how his career is going. */ feeling?: Feeling; /** The result screen: what the game was. */ after?: AfterGame | null | undefined; className?: string }) {
   /** The canvas is put in by hand, so that it can move to the next screen with him on it. */
   const box = useRef<HTMLDivElement>(null);
   const view = useRef<PlayerView | null>(null);
@@ -118,6 +119,9 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
   useEffect(() => {
     if (view.current) view.current.feeling = feeling ?? HIMSELF;
   }, [state, feeling]);
+  useEffect(() => {
+    if (view.current) view.current.after = after;
+  }, [state, after]);
   useEffect(() => {
     if (state !== "on") return;
     let gone = false;
