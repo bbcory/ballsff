@@ -7,6 +7,7 @@
  * The screen only passes thumbs to the game (lib/rebuild/nba/play/sim.ts) and draws what it says. Nothing here
  * decides a make or a miss.
  */
+import { bigOn, canPost } from "@/lib/rebuild/nba/play/bigman";
 import { courtCanvas, courtUnused } from "./court-surface";
 import { reportClientError } from "@/lib/client-error-report";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -478,6 +479,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   };
   const [duty, setDuty] = useState<Role>("");
   const [screen, setScreen] = useState(false);
+  // Career, arcade: a shot is up and he can box out (bigman.ts).
+  const [boxable, setBoxable] = useState(false);
+  // Career, arcade: a man behind him close in, to back down ("" nobody; bigman.ts).
+  const [posts, setPosts] = useState<"" | "can" | "on">("");
   /** Career, once for each level: how long there is to shoot (it isn't the pros' 24). */
   const [toShoot, setToShoot] = useState("");
   const ran = useRef(-1);
@@ -869,6 +874,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       } else if (ev.k === "charge") {
         buzz("warning");
         say({ id: ev.n, text: `CHARGE · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.ents[ev.by]?.team === myTeamRef.current });
+      } else if (ev.k === "answer") {
+        help.current?.note(["Covered", "Too tight", "He kept it"][ev.why]!);
+      } else if (ev.k === "screen") {
+        buzz(ev.how === "hit" ? "medium" : "light");
+        help.current?.note({ set: "Screen set", hit: "Good screen", roll: "Roll", pop: "Pop" }[ev.how]);
       } else if (ev.k === "wall") {
         const mine = s.ents[ev.by]?.side === 1 && sideRef.current === 1;
         buzz("medium");
@@ -1165,6 +1175,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const now3 = roleOf(s, me, !!onlineRef.current?.career);
         setDuty(now3);
         setScreen(!!s.arc && canScreen(s, me, now3));
+        setBoxable(bigOn(s) && s.loose() && s.phase === "live" && !s.myBox);
+        setPosts(s.post?.e === me.i ? "on" : canPost(s, me) ? "can" : "");
         const cl = onlineRef.current?.career?.() ?? null;
         setLab((was) => (was?.big === cl?.big && was?.top === cl?.top && was?.low === cl?.low && was?.cards === cl?.cards ? was : cl));
         // (Park: the check is over and the ball is live. He should feel it.)
@@ -1605,6 +1617,39 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             style={{ right: "calc(var(--side-r, 0px) + 12px)", touchAction: "none" }}
           >
             SCREEN
+          </button>
+        )}
+        {clean && !final && boxable && (
+          <button
+            type="button"
+            aria-label="Box out"
+            onPointerDown={() => {
+              const [g, s] = [onlineRef.current, onlineRef.current?.sim ?? sim.current];
+              if (g?.career && s) s.call(g.team, CALLS.box);
+              buzz("light");
+              setBoxable(false);
+            }}
+            className={`absolute top-[164px] h-11 rounded-full border-2 border-foreground/60 bg-background/55 px-3 ${small("text-[11px]")} font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background`}
+            style={{ right: "calc(var(--side-r, 0px) + 12px)", touchAction: "none" }}
+          >
+            BOX OUT
+          </button>
+        )}
+        {clean && !final && posts && (
+          <button
+            type="button"
+            aria-label="Post up"
+            aria-pressed={posts === "on"}
+            onPointerDown={() => {
+              const [g, s] = [onlineRef.current, onlineRef.current?.sim ?? sim.current];
+              if (g?.career && s) s.call(g.team, CALLS.post);
+              buzz("light");
+              setPosts(posts === "on" ? "can" : "on");
+            }}
+            className={`absolute top-[164px] h-11 rounded-full border-2 border-foreground/60 px-3 ${posts === "on" ? "bg-foreground text-background" : "bg-background/55"} ${small("text-[11px]")} font-extrabold tracking-wide backdrop-blur`}
+            style={{ right: "calc(var(--side-r, 0px) + 12px)", touchAction: "none" }}
+          >
+            POST UP
           </button>
         )}
         {/* Right thumb: SHOOT. */}

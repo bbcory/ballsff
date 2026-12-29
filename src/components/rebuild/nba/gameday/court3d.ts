@@ -9,6 +9,7 @@
  * post-processing (unless the New picture is picked: picture.ts), textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
+import { landing } from "@/lib/rebuild/nba/play/bigman";
 import { SceneFaces, type SceneLooks } from "./scene-faces";
 import { courtRenderer, keepCourtSurface } from "./court-surface";
 import { emptied } from "@/components/rebuild/gameday/let-go";
@@ -560,6 +561,7 @@ export class Court3D {
   /** Camera angle still to turn after the ball changes ends (0 = settled). */
   private yaw = 0;
   private ringOut: THREE.Mesh;
+  private drop: THREE.Mesh;
   private ringIn: THREE.Mesh;
   private ringMat: THREE.MeshBasicMaterial;
   private mark: THREE.Mesh;
@@ -762,6 +764,15 @@ export class Court3D {
       m.renderOrder = 2;
       this.scene.add(m);
     }
+    // Career: where a ball off the rim comes down (bigman.ts).
+    const dropGeo = new THREE.RingGeometry(0.95, 1.3, 40);
+    const dropMat = new THREE.MeshBasicMaterial({ color: 0x5fe0ff, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+    this.drop = new THREE.Mesh(dropGeo, dropMat);
+    this.drop.rotation.x = -Math.PI / 2;
+    this.drop.renderOrder = 2;
+    this.drop.visible = false;
+    this.scene.add(this.drop);
+    this.disposables.push(dropGeo, dropMat);
     // Your player: a ring under his feet.
     this.markMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
     const markGeo = new THREE.RingGeometry(1.25, 1.85, 48);
@@ -3141,6 +3152,9 @@ export class Court3D {
     }
     this.paintUnder(me && !(this.ringOut.visible && cueOn === me) ? me : undefined, dt);
     if (me && this.underArt?.mesh.visible) this.mark.visible = false;
+    const at = landing(sim);
+    this.drop.visible = !!at;
+    if (at) this.drop.position.set(this.wx(at[0]), 0.05, this.wz(at[1]));
     if (me && this.mark.visible) {
       this.mark.position.set(this.wx(me.x), 0.035, this.wz(me.y));
       // (Under him where he lies, not where the game has him on his way to.)
