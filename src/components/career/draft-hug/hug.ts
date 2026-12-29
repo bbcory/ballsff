@@ -107,13 +107,18 @@ export const TUNE = {
     near: [-0.6, 0.5], far: [0.6, -0.5], nearR: 0.092,
     dist: 1.75, drop: 0.2, lift: 0.12, shift: 0.1,
   },
+  /** A player more than `over` feet taller than the parent: they stand on a step (their feet are out of the picture), `to` feet under him. */
+  step: { over: 0.7, to: 0.3 },
 };
 
 /** So far apart their heads stand at least, in the two heights together: cheek to cheek, neither face in the other. */
 const HEADS = 0.085;
 
 /** The parent is well below him: their head is under his, not beside it. */
-const low = (him: Person, them: Person) => him.H - them.H > 0.35;
+const low = (him: Person, them: Person) => under(him, them) > 0.35;
+/** How far the parent is raised, and how far under him that leaves them. */
+const rise = (him: Person, them: Person) => (him.H - them.H > TUNE.step.over ? him.H - them.H - TUNE.step.to : 0);
+const under = (him: Person, them: Person) => him.H - them.H - rise(him, them);
 const cut = (him: Person, them: Person) => (low(him, them) ? TUNE.low : TUNE.tall);
 
 /** A hand onto him: reached toward a place on him, then laid on it, palm in. `round`: the middle of what it lies on. */
@@ -156,10 +161,10 @@ function held(him: Person, them: Person, n: typeof TUNE.tall, more: number) {
   const size = (him.H + them.H) / 2;
   let gap = n.gap * size;
   const bend = n.bend + more;
-  const sink = him.H > them.H ? Math.min(n.sink + more * 0.5, (him.H - them.H) / him.H) * (him.H - them.H) : 0;
+  const sink = under(him, them) > 0 ? Math.min(n.sink + more * 0.5, under(him, them) / him.H) * under(him, them) : 0;
   for (let go = 0; go < 8; go++) {
     him.at.position.set(gap / 2, -sink, n.side * size);
-    them.at.position.set(-gap / 2, 0, -n.side * size);
+    them.at.position.set(-gap / 2, rise(him, them), -n.side * size);
     facing(him, 0);
     facing(them, 1);
     stand(him, 0.3, 0);
@@ -210,7 +215,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 export function pose(him: Person, them: Person, t: number, dt = 1 / 30) {
   const m = at(t);
   const n = cut(him, them);
-  const key = JSON.stringify(n);
+  const key = JSON.stringify([n, TUNE.step]);
   let w = worked.get(him);
   if (!w || w.them !== them || w.key !== key) worked.set(him, (w = { them, key, kept: work(him, them) }));
   const hugging = t >= HOLDS;
