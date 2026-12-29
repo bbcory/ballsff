@@ -111,22 +111,22 @@ function front(c: C2, g: C2, s: Shop, seed: number) {
   g.fillStyle = "#3c3c3c";
   g.fillRect(4, 4, PW - 8, 44);
   text(g, s.name, PW / 2, 22, SIGN(27), "#fff", "center", PW - 20);
-  // The door.
+  // The door: shut, its roller shutter down and saying so. (Nothing is behind it, and it must not look as if something were.)
   c.fillStyle = s.wood;
   c.fillRect(12, 60, 64, PH - 60);
-  c.fillStyle = "#f3c983";
-  rr(c, 20, 70, 48, 80, 6);
+  for (let y = 66; y < PH - 4; y += 9) {
+    c.fillStyle = "#aab2b8";
+    c.fillRect(16, y, 56, 7);
+    c.fillStyle = "#6d767d";
+    c.fillRect(16, y + 7, 56, 2);
+  }
+  c.fillStyle = "#2b2f36";
+  c.fillRect(38, PH - 14, 12, 5);
+  c.fillStyle = "#f6efe2";
+  rr(c, 18, 104, 52, 40, 4);
   c.fill();
-  g.fillStyle = "#9a9a9a";
-  g.fillRect(20, 70, 48, 80);
-  c.fillStyle = s.wood;
-  c.fillRect(42, 70, 4, 80);
-  c.fillRect(20, 108, 48, 4);
-  c.fillStyle = "#e9b84a";
-  c.fillRect(62, 158, 6, 14);
-  c.fillRect(20, PH - 26, 48, 12);
-  c.fillStyle = "rgba(0,0,0,0.25)";
-  c.fillRect(20, 162, 36, 24);
+  text(c, "BACK", 44, 119, SIGN(18), "#1b2233", "center", 46);
+  text(c, "SOON", 44, 137, SIGN(18), "#1b2233", "center", 46);
   // The window: a warm room, what is kept in it, the bars of the glass.
   const [wx, wy, ww, wh] = [90, 66, 98, 118];
   c.fillStyle = "#f6efe2";
