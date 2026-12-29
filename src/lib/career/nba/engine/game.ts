@@ -135,7 +135,54 @@ const last = (n: string) => n.split(" ").slice(1).join(" ") || n;
 /** The plan has others finish it: he is told so, never that he is resting. */
 const NIGHT: Out = { k: "rest", text: "That's your night. Others finish this one. Earn more minutes and it's you." };
 
+/** A button or the stick, at the how-many-eth step of a run of them: [step, side, code, a, b] (sim.ts `Input`). */
+export type Pressed = [number, 0 | 1, number, number, number];
+/**
+ * Everything asked of a night, in order: carry, settle, the shift or the rest simmed, and runs of steps with what was
+ * pressed in them. The game is deterministic, so the same asks bring a reopened night to exactly where it was.
+ */
+export type NightLog = (["carry" | "settle" | "shift" | "rest"] | ["steps", number, Pressed[]])[];
+
 export class CareerGame {
+  readonly log: NightLog = [];
+  /** More than 0 inside one of the asks, which may make others: only the outside one is written down. */
+  private inside = 0;
+  /** So many of the stretch's inputs are dealt with: what comes after them was pressed by the person. */
+  private taken = 0;
+  private asked<T>(what: "carry" | "settle" | "shift" | "rest", run: () => T): T {
+    if (!this.inside) this.log.push([what]);
+    this.inside++;
+    try {
+      return run();
+    } finally {
+      this.inside--;
+      this.taken = this.hoop?.inputs.length ?? 0;
+    }
+  }
+
+  /** Do again what was done (a fresh game, the same ask and tune). */
+  again(log: NightLog) {
+    for (const e of log) {
+      if (e[0] === "carry") this.carry();
+      else if (e[0] === "settle") this.settle();
+      else if (e[0] === "shift") this.simShift();
+      else if (e[0] === "rest") this.simRest();
+      else {
+        const [, steps, pressed] = e as ["steps", number, Pressed[]];
+        for (let i = 0, k = 0; i < steps && this.hoop; i++) {
+          while (k < pressed.length && pressed[k]![0] === i) {
+            const [, side, code, a, b] = pressed[k++]!;
+            const inp: Pressed = [this.hoop.n, side, code, a, b];
+            this.hoop.inputs.push(inp);
+            this.hoop.apply(inp);
+          }
+          this.tick();
+        }
+      }
+    }
+    this.scene = null;
+  }
+
   readonly eng: NGameSim;
   /** 0 = his team is home. */
   readonly side: 0 | 1;
@@ -280,6 +327,9 @@ export class CareerGame {
 
   /** Let the engine play up to his next stretch. False = the game ended on the way there. */
   carry(): boolean {
+    return this.asked("carry", () => this.carryOn());
+  }
+  private carryOn(): boolean {
     if (this.coach) return this.carryShift(this.coach);
     const e = this.eng;
     const was: [number, number] = [e.sides[0].score, e.sides[1].score];
@@ -390,6 +440,9 @@ export class CareerGame {
 
   /** Every shift: have the rest of this one played for him, up to the next time he checks in. */
   simShift() {
+    this.asked("shift", () => this.shiftNow());
+  }
+  private shiftNow() {
     if (!this.coach) return;
     this.settle();
     this.skip = true;
@@ -625,6 +678,21 @@ export class CareerGame {
    */
   tick(): boolean {
     const h = this.hoop;
+    if (h) {
+      let last = this.log[this.log.length - 1];
+      if (last?.[0] !== "steps") this.log.push((last = ["steps", 0, []]));
+      for (const x of h.inputs.slice(this.taken)) last[2].push([last[1], x[1], x[2], x[3], x[4]]);
+      last[1]++;
+    }
+    try {
+      return this.step1();
+    } finally {
+      // (What the game itself pressed in this step, the coach taking him out, is not the person's: it happens again by itself.)
+      this.taken = h?.inputs.length ?? 0;
+    }
+  }
+  private step1(): boolean {
+    const h = this.hoop;
     const w = this.now;
     if (!h || !w) return true;
     // They have been feeding him all night: from here they find him now and then.
@@ -717,6 +785,9 @@ export class CareerGame {
 
   /** Put the stretch into the engine's box score and hand the game back to it. */
   settle() {
+    this.asked("settle", () => this.settleNow());
+  }
+  private settleNow() {
     const h = this.hoop;
     const from = this.from;
     if (!h || !from) return;
@@ -783,6 +854,9 @@ export class CareerGame {
   handed: number[] | null = null;
   /** Stop playing by hand: what was played stands, the engine plays the rest with him in the rotation. */
   simRest() {
+    this.asked("rest", () => this.restNow());
+  }
+  private restNow() {
     this.settle();
     // (His line as he handed it over: what comes after it is graded like any simmed game's, result.ts.)
     if (!this.eng.done) this.handed ??= [...this.eng.sides[this.side].st[this.idx]!];
