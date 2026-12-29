@@ -28,7 +28,7 @@ import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane, turnShare } fr
 import { callOf, isPerfect, type Call } from "./call";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { BIG, bigOn, bigStep, boxSpot, canPost, postGain, postShot, walled } from "./bigman";
+import { BIG, bigOn, bigStep, boxSpot, canPost, grip, postGain, postShot, walled } from "./bigman";
 import { cutsOff, onHisFeet, slides, stepped } from "@/lib/park/game/onball";
 import { bothered, conOf, edgeChance, FIVE, fullGold, GOLD, goldChance, goldOf, goldRules, handOf, lands, type Gold } from "@/lib/park/game/gold";
 import { openBall, overLine, parkLines, Park, parkAfter, parkAir, parkBall, parkChase, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
@@ -305,6 +305,8 @@ export type Ev =
   /** Career, arcade (bigman.ts): why a call for the ball went unanswered, and what his screen did. */
   | { k: "answer"; n: number; e: number; why: 0 | 1 | 2 }
   | { k: "screen"; n: number; e: number; how: "set" | "hit" | "roll" | "pop" }
+  /** He pressed BOX OUT: he got inside a man, or the ball was gone before he did. */
+  | { k: "box"; n: number; e: number; how: "got" | "lost" }
   | { k: "catch"; n: number; e: number }
   /** Arcade: stopped cold by a defender who read him; a shot he only showed; a team on fire. */
   | { k: "wall"; n: number; e: number; by: number }
@@ -533,6 +535,9 @@ export class HoopSim {
   owed = -999;
   /** Career, arcade: he pressed BOX OUT on the shot that is up. */
   myBox = false;
+  /** That press has had its word, and whom he is boxing (for the mark under the man; −1 nobody). */
+  boxSaid = false;
+  boxOn = -1;
   /** Career, arcade: who is backing his man down, and since when. */
   post: { e: number; since: number } | null = null;
   cred = 50;
@@ -942,7 +947,7 @@ export class HoopSim {
     if (code === IN.steal && side === 1) return this.doReach(e, true);
     if (code === IN.swap && side === 1 && this.arc) return takeBall(this, e);
     // (BOX OUT is for both ends of the floor.)
-    if (code === IN.call && a === CALLS.box) return void (this.myBox = bigOn(this) && this.loose());
+    if (code === IN.call && a === CALLS.box) return void ((this.myBox = bigOn(this) && this.loose()), (this.boxSaid = false));
     if (side !== 0) return;
     if (code === IN.shootDown && this.loose()) return this.doContest(e);
     if (this.phase === "ft" && code !== IN.shootDown && code !== IN.shootUp) return;
@@ -1348,7 +1353,7 @@ export class HoopSim {
     e.since2 = 0;
     const hnd = fineOf(e.pl).hnd;
     // A bad handle with a man on him can simply lose it trying this.
-    if (this.human[e.side] && d && near < 5 && hnd < 64 && this.rng.next() < (64 - hnd) * 0.009) {
+    if (this.human[e.side] && d && near < 5 && hnd < 64 && this.rng.next() < (64 - hnd) * 0.009 * grip(this, e)) {
       e.cd = 40;
       this.events.push({ k: "move", n: this.n, e: e.i, timed: false, beat: 0, move: kind });
       return this.turnover("steal", e, d, "strip");

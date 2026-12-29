@@ -63,13 +63,13 @@ export function sealed(sim: HoopSim, me: Ent): boolean {
   return rimDist(me.x, me.y) <= BIG.seal && gap(me, d) < 3.6 && Math.hypot(me.vx, me.vy) < BIG.slow && gap(h, d) > gap(h, me) + 1;
 }
 
-/** Where a ball off the rim comes down to rebounding height. Null while there is nothing to read (the shot is still up). */
-export function landing(sim: HoopSim): [number, number] | null {
+/** Where a ball off the rim comes down to rebounding height, and in how many seconds. Null while there is nothing to read (the shot is still up). */
+export function landing(sim: HoopSim): [number, number, number] | null {
   const b = sim.ball;
   if (!bigOn(sim) || !sim.reb || b.state !== "loose") return null;
   const up = b.vz * b.vz + 64.4 * (b.z - BIG.catchAt);
   const t = up > 0 ? Math.max(0, (b.vz + Math.sqrt(up)) / 32.2) : 0;
-  return [Math.max(1, Math.min(CT.w - 1, b.x + b.vx * t)), Math.max(1, Math.min(CT.len - 1, b.y + b.vy * t))];
+  return [Math.max(1, Math.min(CT.w - 1, b.x + b.vx * t)), Math.max(1, Math.min(CT.len - 1, b.y + b.vy * t)), t];
 }
 
 /**
@@ -94,10 +94,14 @@ function prey(sim: HoopSim, me: Ent): Ent | undefined {
  */
 function boxing(sim: HoopSim, me: Ent) {
   for (const e of sim.ents) e.box = 0;
+  sim.boxOn = -1;
   if (!sim.loose()) {
+    if (sim.myBox && !sim.boxSaid) sim.events.push({ k: "box", n: sim.n, e: me.i, how: "lost" });
     sim.myBox = false;
     return;
   }
+  // (Whom he is going for shows from the press, got inside him or not.)
+  if (sim.myBox) sim.boxOn = prey(sim, me)?.i ?? -1;
   const [sx, sy] = landing(sim) ?? [CT.rimX, CT.rimY];
   const bigs = [...sim.side(1)].sort((a, b) => b.pl.ht - a.pl.ht).slice(0, 2);
   for (const e of [me, ...bigs.filter((b) => b !== me)]) {
@@ -116,6 +120,10 @@ function boxing(sim: HoopSim, me: Ent) {
     const push = (Math.max(0.6, Math.min(3, 1.5 + str * 0.06)) / 60) / (out || 1);
     m.x = Math.max(0.5, Math.min(CT.w - 0.5, m.x + (m.x - sx) * push));
     m.y = Math.max(0.5, Math.min(CT.len - 0.5, m.y + (m.y - sy) * push));
+  }
+  if (sim.myBox && !sim.boxSaid && me.box! > 0) {
+    sim.boxSaid = true;
+    sim.events.push({ k: "box", n: sim.n, e: me.i, how: "got" });
   }
 }
 
@@ -240,6 +248,15 @@ export function postGain(sim: HoopSim, e: Ent, st: string | undefined): number {
   if (!bigOn(sim) || (st !== "hook" && st !== "fade")) return 0;
   const d = sim.ents.find((o) => o.side !== e.side && o.stance === "backed");
   return d ? Math.max(0, Math.min(0.1, BIG.postGain + (fineOf(e.pl).str - fineOf(d.pl).str) * 0.0015)) : 0;
+}
+
+/**
+ * How easily a reach takes the ball off him, against anybody else's 1. A big man shields it with his body: a move with a
+ * poor handle cost him the ball nearly every time (2.6 a game), and better post feet now keep more of them.
+ */
+export function grip(sim: HoopSim, h: Ent): number {
+  if (!bigOn(sim) || h.pl.ht < 80) return 1;
+  return Math.max(0.2, Math.min(0.6, 0.45 - (fineOf(h.pl).pst - 60) * 0.008));
 }
 
 /** Once a step, after everybody has moved. */

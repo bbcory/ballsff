@@ -129,7 +129,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
     <>
       <div ref={ring} data-who="" className="nbp-who pointer-events-none absolute left-0 top-0 opacity-0" aria-hidden />
       <div ref={word} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap">
-        {name && <span key={name.id} style={name.text === "Heavy legs" ? { animationDuration: "1.8s" } : undefined} className="nbp-named font-display text-[21px] uppercase leading-none text-foreground drop-shadow">{name.text}</span>}
+        {name && <span key={name.id} style={name.text === "Heavy legs" ? { animationDuration: "1.8s" } : undefined} className="nbp-named rounded-lg bg-background/85 px-3 py-1 font-display text-[28px] font-bold uppercase leading-none text-foreground shadow-lg">{name.text}</span>}
       </div>
       <div ref={spot} className="pointer-events-none absolute left-0 top-0 opacity-0" aria-hidden>
         <span className="nbp-thumb" data-go="tap" />
