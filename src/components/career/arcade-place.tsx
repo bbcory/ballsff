@@ -3,6 +3,7 @@
  * for him to stand in front of. Drawn as shapes, so nothing is downloaded. The colors are worked out in styles.css
  * (.cr-ap) from --tc and --tc2; only made when the arcade look is on.
  */
+import { BRAND_MARK } from "@/lib/brand";
 import { useId, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 
@@ -478,7 +479,8 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
       <g clipPath={`url(#${id}scr)`}>
         <Rays y={184} n={16} />
       </g>
-      <path d={starPath(195, 184, 62)} className="t" />
+      {/* The league's own mark: one star on a team color reads as a country's flag. */}
+      <image href={BRAND_MARK} x={119} y={108} width={152} height={152} />
       <Beam x={16} to={210} id={id} w={86} />
       <Beam x={374} to={180} id={id} w={86} />
       <Beam x={110} to={110} id={id} w={60} />
