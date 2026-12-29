@@ -29,6 +29,40 @@ function arc(r: number, w: number): THREE.BufferGeometry {
   return new THREE.RingGeometry(r - w / 2, r + w / 2, 64, 1, a, Math.PI - 2 * a).translate(CT.rimX, CT.rimY, 0);
 }
 
+/** What trails behind a man, off the glow the game already has (fx3d.ts): nothing new to draw. */
+export interface Trailer {
+  root: { position: THREE.Vector3 };
+  handAt(right: boolean, out: THREE.Vector3): THREE.Vector3;
+}
+/** Seconds between two, and how fast a hand has to go to leave one (feet a second). */
+const EVERY = 0.024, QUICK = 11;
+export class Trails {
+  private at = 0;
+  private was = [new THREE.Vector3(), new THREE.Vector3()];
+  private of = -1;
+  private now = new THREE.Vector3();
+  show(list: readonly Sight[], color: THREE.Color, rigs: readonly Trailer[], fx: { spawn(kind: "glow", x: number, y: number, z: number, color: number, s0: number, s1: number, T: number, a?: number): void }, dt: number) {
+    const s = list.find((q) => q.k === "trail"), rig = s?.k === "trail" ? rigs[s.e] : undefined;
+    if (s?.k !== "trail" || !rig) return void (this.of = -1);
+    this.at += dt;
+    if (this.at < EVERY) return;
+    const c = color.getHex(), gone = this.at;
+    this.at = 0;
+    if (s.of === "feet") {
+      const { x, z } = rig.root.position;
+      for (const q of [-0.35, 0.35]) fx.spawn("glow", x + q, 0.18, z, c, 1.3, 0.25, 0.42, 0.6);
+      return;
+    }
+    this.was.forEach((was, k) => {
+      const p = rig.handAt(k === 1, this.now);
+      // (His arms hanging leave nothing: it is the swipe one sees.)
+      if (this.of === s.e && p.distanceTo(was) > QUICK * gone) for (const q of [0, 0.5]) fx.spawn("glow", p.x + (was.x - p.x) * q, p.y + (was.y - p.y) * q, p.z + (was.z - p.z) * q, c, 0.9, 0.2, 0.3, 0.7);
+      was.copy(p);
+    });
+    this.of = s.e;
+  }
+}
+
 export class TakeoverFloor {
   private group = new THREE.Group();
   private made = new Map<string, Flat>();

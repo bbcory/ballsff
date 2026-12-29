@@ -37,7 +37,7 @@ import { boardAt, boardSwing, hardness, LET, offBoard } from "./off-board";
 import { Duo } from "./duo";
 import { type Ending, NightEnd } from "./night-end";
 import { Landing } from "./landing";
-import { TakeoverFloor } from "./takeover-floor";
+import { TakeoverFloor, Trails } from "./takeover-floor";
 import { sights } from "@/lib/rebuild/nba/play/takeovers";
 import { PostPairs } from "./post-pairs";
 import { Across, passOf, PASSES, Check, CHECK_GAP, CHECK_LONG, CHECK_SHORT, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
@@ -2803,6 +2803,7 @@ export class Court3D {
   /** A career player's takeover: its emblem on the floor under him while it's on (set by the game screen every frame). */
   under: { key: string; canvas: HTMLCanvasElement; color: string } | null = null;
   private ownFloor: TakeoverFloor | null = null;
+  private ownTrails = new Trails();
   private ownColor = new THREE.Color();
   private underArt: { key: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; in: number } | null = null;
   private paintUnder(e: Ent | undefined, dt: number) {
@@ -3241,6 +3242,7 @@ export class Court3D {
     const own = sights(sim);
     if (own.length) this.ownFloor ??= new TakeoverFloor(this.scene, (x) => this.wx(x), (y) => this.wz(y));
     if (this.ownFloor && (own.length || !this.ownFloor.still)) this.ownFloor.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), sim.ents, this.clock, dt);
+    if (own.length) this.ownTrails.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), this.rigs, this.fx, dt);
     const at = landing(sim);
     this.drop.visible = !!at;
     if (at) {
