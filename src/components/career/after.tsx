@@ -9,6 +9,7 @@ import { towardLine } from "@/lib/career/practice";
 import { isOffer, newsOf } from "@/lib/career/week";
 import { useArcade } from "./arcade-place";
 import { clean, letter } from "./bits";
+import { afterGame } from "./after-game";
 import { headerRoom } from "./home-colors";
 import { HisFigure } from "./his-figure";
 import { BoxPage } from "./box-score";
@@ -62,7 +63,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, col
       {arcade ? (
         <div className="ar-top" data-loss={result.won ? undefined : "1"}>
           <div className="ar-stage">
-            <HisFigure kit={kit} save={out.save} colors={colors} mood={result.won ? "up" : "down"} className="ar-fig" />
+            <HisFigure kit={kit} save={out.save} colors={colors} mood={afterGame({ us: result.score[0], them: result.score[1], sport: ask.sport, greatGame: result.grade >= 80, hurt: !!result.injury })} className="ar-fig" />
           </div>
           {score}
           <div className="rx-panel ar-line">

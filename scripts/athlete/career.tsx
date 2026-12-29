@@ -71,17 +71,19 @@ function Screen({ kit, save }: { kit: Kit; save: CareerSave }): ReactNode {
   if (go === "home" || go === "player" || go === "phone" || go === "season" || go === "legacy") return <CareerApp sport={sport} slot={0} view={go} go={nothing} onExit={nothing} />;
   if (go === "front") return <div className="rebuild gmd rx-hub"><main className="rx-main"><CareerTab /></main></div>;
   if (go === "story") return <StoryView scene={scene(q.get("place") ?? "locker") as never} save={save} me={me} colors={colors} onDone={nothing} onSkipAll={nothing} more={1} />;
+  // (These open on top of the career: the look they inherit comes with a stand-in for it.)
+  const under = q.get("arcade") ? <div hidden className="cr" data-arcade="1" /> : null;
   if (go === "draft") {
     const hit = q.get("hit");
     const names = ["Marcus Bell", "Theo Grant", "Dre Whitlock", "Omar Diallo", "Cal Reyes"];
     const picks = names.map((name, i) => ({ round: 1, pick: i + 1, team: `The ${TEAMS[i]!.name}`, ab: TEAMS[i]!.ab, c: TEAMS[i]!.c, name, pos: "SG", from: "State" }));
     const mine = { round: 1, pick: 1, team: `The ${team.name}`, ab: team.ab, c: team.c, name: "Jay Rivers", pos: "SG", from: "Akron", me: true, say: "He'll start on day one." };
-    return <DraftNight picks={(hit ? [mine] : [...picks, mine]) as never} me={me} onDone={nothing} />;
+    return <>{under}<DraftNight picks={(hit ? [mine] : [...picks, mine]) as never} me={me} onDone={nothing} /></>;
   }
   if (go === "contract" || go === "sign") {
     const todo = { id: "c", kind: "contract", title: "Free agency", options: TEAMS.slice(0, 4).map((t, i) => ({ id: "o" + i, label: `${i ? "" : "Re-sign with the "}${t.name}`, note: `${4 - i} years, $${22 + i * 3}M a year`, c: t.c })).concat([{ id: "w", label: "Wait a week", note: "See who else calls", c: "" }] as never) };
     if (go === "sign") setTimeout(() => document.querySelectorAll<HTMLButtonElement>(".cr-offer")[Number(q.get("kit") ?? 0)]?.click(), 400);
-    return <ContractTalks todo={todo as never} me={me} agent="Dana Cole" team={team} onPick={nothing} onBack={nothing} />;
+    return <>{under}<ContractTalks todo={todo as never} me={me} agent="Dana Cole" team={team} onPick={nothing} onBack={nothing} /></>;
   }
   if (go === "bye") return <Farewell kit={kit} save={save} vote={{ k: "hof", v: true, n: 91 } as never} colors={colors} onDone={nothing} />;
   if (go === "drills") {
