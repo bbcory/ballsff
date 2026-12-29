@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ctx } from "./rule";
 import { RB, RB_IDS, RB_LINES, RB_RULES } from "./rb";
+import { LANE_ENDS } from "../sight";
 import { takeOf } from ".";
 
 const at = (o: object = {}, me: object = {}) => ({ sim: { t: 1, takeMemo: {}, said: [] as string[], takeSaid(w: string) { this.said.push(w); }, jukeT: 0, jukeDir: 0, dirVec: null, ...o }, me: { id: "me", vx: 0, vy: 6, top: 9, ...me } }) as unknown as Ctx & { sim: { said: string[]; t: number } & Record<string, unknown> };
@@ -29,6 +30,10 @@ describe("the runner's takeovers", () => {
   it("Highlight Reel: over a man who stands, only in time, and only with a hurdle", () => {
     const f = (move: "hurdle" | "juke", timed: boolean, how: "square" | "side" = "square") => RB_RULES.reel.fits!(0, { move, how, timed }, at());
     expect([f("hurdle", true), f("hurdle", false), f("juke", true), f("hurdle", true, "side")]).toEqual([2, 0, 0, 0]);
+  });
+  it("Daylight: lit before he has the ball, and farther than anybody's", () => {
+    const l = RB_RULES.daylight.lane!;
+    expect([l.after!(9), l.early, l.far![0] > LANE_ENDS]).toEqual([0, true, true]);
   });
   it("Cutback King: brakes, then the other way at once; not without the brakes, not the same way, not too late", () => {
     const go = (brakes: boolean, want: number, wait = 0.3) => {

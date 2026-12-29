@@ -87,7 +87,7 @@ export interface TakeRule {
   /** His top speed and how hard he cuts, this step. */
   run?: (x: { sp: number; accel: number }, ctx: Ctx) => { sp: number; accel: number };
   /** The lane: seconds into the down from which it shows, and whether it shows before he has the ball. */
-  lane?: { after?: (secs: number) => number; early?: boolean };
+  lane?: { after?: (secs: number) => number; early?: boolean; /** Still lit so many yards past the line, and so many seconds into the run (else sight.ts LANE_ENDS). */ far?: readonly [yards: number, secs: number] };
 
   // --- on defense (asked of the defender)
   /** The odds he brings his man down. */

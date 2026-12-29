@@ -1,0 +1,106 @@
+// A career back's takeovers (play/takes/rb.ts) in real downs, by a scripted thumb, made-up names and colors, the game's own camera and then the moment again from close by, slow.
+// take-film.html?id=main.shift&games=2 lists the downs where it is seen (window.found); &g=0&n=14&to=x films that one -> shots/x/00001.png… (30 a second); &now=1 the same down as it was without the rule.
+import { Stage } from "@/components/rebuild/gameday/stage3d";
+import { loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { loadHero } from "@/components/rebuild/athlete/hero";
+import { type PackId, want } from "@/components/rebuild/athlete/packs";
+import { PACKS } from "@/components/rebuild/athlete/packs/index";
+import { stageWord } from "@/components/rebuild/gameday/arcade-hud";
+import { stageReady } from "@/components/rebuild/gameday/stage3d";
+import { makeRng } from "@/lib/games/rng";
+import { newSave } from "@/lib/rebuild/season";
+import { backGame, knows } from "../../gameday/takeover-down";
+import { thumbDown } from "../../gameday/thumbs";
+import { camFor } from "./play-cam.virtual";
+type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const W = globalThis as Any;
+localStorage.setItem("bb-arcade", "1");
+W.__KEEP = true;
+const q = new URLSearchParams(location.search), N = (k: string, d: number) => Number(q.get(k) ?? d), id = q.get("id") ?? "main.shift", skill = N("skill", 0.95);
+const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
+const save = (newSave as Any)(pack, 6, 0, 3);
+const LAST = ["Marlowe", "Quill", "Tansy", "Brask", "Oduya", "Fenn", "Hollis", "Varga", "Pike", "Lund", "Sorrel", "Kade", "Rusk", "Bell", "Thorne", "Abbot"];
+const seenBy = new Set<Any>();
+(function names(o: Any) {
+  if (!o || typeof o !== "object" || seenBy.has(o)) return;
+  seenBy.add(o);
+  if (typeof o.n === "string" && typeof o.p === "string") o.n = `Test ${LAST[seenBy.size % LAST.length]}`;
+  for (const v of Object.values(o)) names(v);
+})(save);
+/** Plays a game to its end or to down `until`; `at` gets every down before its thumb. */
+function play(g: number, at: (n: number, b: Any, s: Any) => void, until = 300) {
+  const s = backGame(save, id, g) as Any, rng = makeRng(g + 9), own = makeRng(g + 77);
+  for (let b = s.next() as Any, n = 0; b && n <= until; b = s.next(), n++) {
+    if (s.takeOver()) b = s.beat;
+    if (q.get("now")) b.down.sim.o.take = undefined;
+    knows(b.down.sim, s.me.id, skill, own, id);
+    at(n, b, s);
+    s.done(thumbDown(b.down, skill, rng));
+  }
+}
+const is = (e: string, me: string) => {
+  const [k, m, by, , how] = e.split(":");
+  return k === "cutback" || (k === "beat" && by === me && how === "2" && m === ({ "main.shift": "juke", "main.power": "power", "pure.shift": "hurdle" } as Any)[id]);
+};
+W.found = [];
+if (!q.get("to")) {
+  for (let g = N("g", 0); g < N("g", 0) + N("games", 2); g++)
+    play(g, (n, b, s) => {
+      const sim = b.down.sim, say = sim.say, what: Any[] = [];
+      let lane = 0;
+      sim.say = function (this: Any, ...e: string[]) { if (this === sim) for (const x of e) if (is(x, s.me.id)) what.push(+sim.t.toFixed(2)); return say.apply(this, e); };
+      const step = sim.step;
+      sim.step = function (this: Any) { const r = step.call(this); if (this === sim && !lane && sim.lane) lane = sim.ball.held === s.me.id ? 1 : 2; return r; };
+      const done = b.down.report.bind(b.down);
+      b.down.report = () => { const r = sim.result; if (what.length || (lane === 2 && id === "main.eyes")) W.found.push({ g, n, at: what, run: sim.o.play.kind === "run", yds: r?.yards, los: sim.o.los, kind: r?.kind, t: +sim.t.toFixed(1), take: sim.o.take?.what }); return done(); };
+    });
+  document.title = "done";
+} else {
+  const cv = document.getElementById("g") as HTMLCanvasElement, [w, h] = [N("w", 450), N("h", 800)], dt = 1 / 60;
+  await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...Object.keys(PACKS).filter((p) => p.startsWith("nfl-") && !/park|street/.test(p)).map((p) => want(p as PackId))]);
+  await stageReady();
+  const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", dc2: "#e9e2d0", ez: "#1d3f8f", ezName: "HOME" } as Any;
+  const pics: string[] = [];
+  const shoot = (close: number | null) => {
+    const st = new Stage(cv) as Any;
+    st.resize(w, h, 1);
+    st.career = true;
+    play(N("g", 0), (n, b, s) => {
+      if (n !== N("n", 0)) return;
+      const sim = b.down.sim, me = s.me.id;
+      let clock = 0, first = true, spot: Any = null;
+      const draw = (keep: boolean) => {
+        clock += dt;
+        const e = sim.events.splice(0) as string[];
+        if (e.length) (W.words ??= []).push(...e.map((x: string) => `${sim.t.toFixed(2)} ${x}`));
+        st.events(sim, e.map(stageWord));
+        const c = sim.byId.get(me), way = camFor(sim, false, 0, h, w > h) as Any;
+        if (sim.phase === "pre" || sim.phase === "motion") way.fx = (way.fx + c.x) / 2;
+        if (close !== null) (spot = { x: c.x, y: c.y }), Object.assign(way, { fx: spot.x, fy: spot.y, back: N("back", 7.5), height: N("up", 3), ahead: 2, lift: 0, speed: 14, orbit: N("orbit", 0.35) });
+        st.aim(way, dt, first);
+        first = false;
+        st.frame(sim, kit, { clock, shake: 0, toGo: b.q?.togo ?? 10, side: "o", me, plain: false }, dt);
+        if (keep) pics.push(cv.toDataURL("image/jpeg", 0.93));
+      };
+      for (let i = 0; i < 90; i++) draw(close === null && i > 50 && i % 2 === 0);
+      const step = sim.step;
+      let k = 0;
+      sim.step = function (this: Any) {
+        const r = step.call(this);
+        if (this === sim) k++, draw(close === null ? k % 2 === 0 : Math.abs(sim.t - close) < 1);
+        return r;
+      };
+      const report = b.down.report.bind(b.down);
+      b.down.report = () => {
+        W.end = { ...sim.result, t: sim.t };
+        for (let i = 0; i < 90; i++) step.call(sim), draw(close === null ? i % 2 === 0 : Math.abs(sim.t + i / 60 - close) < 1);
+        return report();
+      };
+    }, N("n", 0));
+    st.dispose?.();
+  };
+  shoot(q.get("close") ? N("close", 0) : null);
+  for (let i = 0; i < pics.length; i++) await fetch(`/shot?name=${q.get("to")}/${String(i).padStart(5, "0")}`, { method: "POST", body: await (await fetch(pics[i]!)).blob() });
+  W.count = pics.length;
+  document.title = "done";
+}

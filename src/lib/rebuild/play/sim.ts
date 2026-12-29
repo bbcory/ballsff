@@ -1429,7 +1429,8 @@ export class PlaySim {
   private finder: LaneFinder | null = null;
   private seeLane(c: Ent, dt: number) {
     if (this.o.rated !== c.id || !this.o.play.run || !this.arc) return;
-    if (c.y > LANE_ENDS || this.runT > 2.6) return void (this.lane = this.finder = null);
+    const far = this.rule(c.id).lane?.far;
+    if (c.y > (far?.[0] ?? LANE_ENDS) || this.runT > (far?.[1] ?? 2.6)) return void (this.lane = this.finder = null);
     const vis = A(this.mine(c)!, "vis", 60);
     // (Every other step: a look is a second of the down played ahead, and a phone has a picture to draw as well.)
     this.finder ??= new LaneFinder();
@@ -1437,7 +1438,7 @@ export class PlaySim {
     const w = this.finder.lane;
     const from = laneAfter(vis);
     this.lane = w && this.t >= (this.rule(c.id).lane?.after?.(from) ?? from) ? w : null;
-    if (!w) return;
+    if (!w || c.y > LANE_ENDS) return;
     // Running where it is, he sets his blocks up.
     const v = Math.hypot(c.vx, c.vy);
     if (v < 2 || (c.vx * Math.sin(w.a) + c.vy * Math.cos(w.a)) / v < 0.9) return;
