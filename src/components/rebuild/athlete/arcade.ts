@@ -1249,6 +1249,8 @@ ${MOUTH_GLSL}
   float bd = beardAt( q, max( lip, hole ), ear );
   if ( near_ > 0.0 && rootK.y > 0.4 ) bd = mix( bd, max( lip, hole ) > 0.3 ? 0.0 : 0.97 * smoothstep( 0.15, 0.80, beardRound( q ) + 0.22 * ( vn( vec2( atan( q.x, q.z - 0.018 ) * 260.0, q.y * 520.0 ) ) - 0.5 ) ), near_ );
   float br0 = bd * rootK.y;
+  // (A short beard painted on him up close wants body, most of all along his jaw, or it reads as a film over the skin.)
+  if ( near_ > 0.0 && rootK.y > 0.4 && bd > 0.0 ) br0 *= 1.0 + near_ * ( 0.10 + 0.32 * ( 1.0 - smoothstep( 0.006, 0.022, q.y - lineAt( azOf( q ) ).z ) ) );
   col = mix( col, mix( beardC, toneC * 0.55, 0.06 * near_ ) * ( 0.62 + 0.62 * hr ), clamp( br0 * 1.45 - ( 1.0 - hr ) * 0.8 * ( 1.0 - br0 * 0.7 ), 0.0, 0.94 ) );
   // Brows: one bold stroke each, thick by the nose and tapering out.
   float bx = ( ax - 0.0305 ) / browK.z; float mid = 0.9735 + moodG.x * step( 0.0, q.x ) + browK.y * ( 1.0 - ( bx - 0.25 ) * ( bx - 0.25 ) ) + browK.w * ( ax - 0.0305 ) + 0.0068 * moodK.w + 0.0125 * moodK.z * ( 0.45 - smoothstep( 0.010, 0.046, ax ) );
