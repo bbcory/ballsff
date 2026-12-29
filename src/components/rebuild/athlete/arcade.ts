@@ -451,7 +451,9 @@ function mop(
       // (Coils are painted where they are, not where the head under them is: on a level top, a blade or the rolled edge the grain was
       // drawn out into streaks.)
       S0.push(coiled ? [s[0] + dx * out, s[1] + dy * out, s[2] + dz * out] : s1);
-      run.push(fl);
+      // (A coil's paint needs no lie of the hair: it carries where on his head this is, so only the true hairline is broken, and nothing
+      // of a mass that stands off the skin there.)
+      run.push(coiled ? [s1[1] + 4 * Math.max(0, out - 0.005), Math.abs(Math.atan2(Math.sin(az), Math.cos(az))) / rad] : fl);
       P.push([s[0] + dx * (out + rough), s[1] + dy * (out + rough), s[2] + dz * (out + rough)]);
     }
   const W = A! + 1;
@@ -1255,6 +1257,7 @@ ${MOUTH_GLSL}
 } else if ( kind == ${K.hair} || kind == ${K.beard} ) {
   if ( kind == ${K.beard} && vR.w < 1.5 && beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 ) discard;
   if ( kind == ${K.beard} && mouthBare( vM ) ) discard;
+  bool bare = false;
   vec3 base = kind == ${K.beard} ? beardC : mix( hairC, tipC, smoothstep( 0.45, 0.62, vK.x ) ); float lit;
   if ( vR.w > 2.5 ) { float sw = sin( 6.2832 * vMapUv.x + vMapUv.y * 6.5 + vK.z * 6.0 ); lit = mix( 0.34, 1.22, smoothstep( 0.42, 0.95, vK.x ) ) * mix( 0.80, 1.14, smoothstep( -0.5, 0.6, sw ) ) * ( 0.90 + 0.20 * vK.z ); }
   if ( vR.w > 2.5 && coilK > 1.5 ) lit = mix( 0.62, 1.1, smoothstep( 0.3, 0.95, vK.x ) ) * ( 0.78 + 0.44 * vn( vMapUv * vec2( 11.0, 6.0 ) + vK.z * 17.0 ) );
@@ -1268,8 +1271,8 @@ ${MOUTH_GLSL}
     if ( coilK > 1.5 ) {
       // Coils big enough to see on a phone, lit on their crowns; broken at the hairline, and thin enough down a fade for skin to show.
       vec3 cq = vec3( vR.xyz * 215.0 ); float c1 = vn( cq.xy + cq.z * 0.71 ); float c2 = vn( cq.zy * 1.13 + 7.3 - cq.x * 0.57 ); coil = mix( 0.58, 1.36, smoothstep( 0.22, 0.78, 0.5 * ( c1 + c2 ) ) );
-      float dl = vR.y - lineAt( azOf( vR.xyz ) ).x; float fu = fadeK.x > 0.0 ? fadeAt( vR.xyz ) : 1.0; float dn = vn( vec2( atan( vR.x, vR.z - 0.018 ) * 46.0, vR.y * 520.0 ) );
-      if ( dl < 0.0065 * dn - 0.0012 || dn > 0.22 + 1.1 * fu ) discard;
+      float dl = vMapUv.x - lineAt( vMapUv.y ).x; float fu = fadeK.x > 0.0 ? fadeAt( vec3( vR.x, vMapUv.x, vR.z ) ) : 1.0; float dn = vn( vec2( atan( vR.x, vR.z - 0.018 ) * 46.0, vR.y * 520.0 ) );
+      if ( dl < 0.0065 * dn - 0.0012 || dn > 0.22 + 1.1 * fu ) bare = true;
     }
     // Combed hair: the same clumps its shape has, with fine strands in them.
     float fu = vMapUv.x + 0.13 * sin( vMapUv.y * 1.7 + sin( vMapUv.x * 0.9 ) * 2.0 ); float ed = abs( fract( fu ) - 0.5 ) * 2.0;
@@ -1285,6 +1288,8 @@ ${MOUTH_GLSL}
   col = base * lit; rough = 0.74; rimK = 1.5;
   // Coiled hair is matte, with a soft light on top and none of the hard edge.
   if ( kind == ${K.hair} && vR.w > 0.5 && coilK > 0.5 ) { rough = 0.93; rimK = 0.8; col *= 1.0 + 0.34 * smoothstep( 0.955, 1.04, vR.y ); }
+  // (Skin showing through: painted, never cut away, so nothing behind his head can be seen through his hair.)
+  if ( bare ) col = mix( toneC * 0.72, col, 0.52 );
 } else if ( kind == ${K.tie} ) { col = vec3( 0.022 ); }
 else if ( kind == ${KIND.kit} ) {
   bool front = vR.z > -0.004; vec2 uv = vec2( ( front ? vR.x : - vR.x ) / 0.30 + 0.5, ( vR.y - 0.575 ) / 0.30 );
