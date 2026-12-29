@@ -1,4 +1,6 @@
 /** Rebuild NHL — Office: the cap desk, the trade desk, free agents, the waiver wire and offer sheets. */
+import { NameSearch } from "../kit";
+import { byName, searching } from "@/lib/rebuild/name-search";
 import { Hard } from "../hard";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useMemo, useState } from "react";
@@ -238,14 +240,17 @@ export function dealFor(save: HSave, p: HPlayer): string {
 function Agents({ save, openPlayer }: Omit<P, "update">) {
   const [pos, setPos] = useState<"all" | "C" | "W" | "D" | "G">("all");
   const [n, setN] = useState(25);
-  const list = freeAgents(save).filter((p) => pos === "all" || (pos === "W" ? p.p === "L" || p.p === "R" : p.p === pos));
+  const [q, setQ] = useState("");
+  // (A name typed looks through everybody, whatever position is picked.)
+  const list = searching(q) ? byName(freeAgents(save), q) : freeAgents(save).filter((p) => pos === "all" || (pos === "W" ? p.p === "L" || p.p === "R" : p.p === pos));
   const s = capSheet(save, save.team);
   return (
     <Section title={save.phase === "offseason" ? "The market" : "Still looking for a team"}>
       <p className="mb-2 text-xs text-muted-foreground">{save.phase === "offseason" ? `${money(s.cap - s.total)} of cap room.` : `You can add ${money(Math.max(0, s.canAdd))} today.`} {save.off && ["review", "lottery", "resign", "draft"].includes(save.off.stage) ? "The best names arrive on July 1." : ""}</p>
+      <NameSearch className="mb-2" value={q} onChange={(v) => { setQ(v); setN(25); }} />
       <Chips value={pos} onChange={(v) => { setPos(v); setN(25); }} options={[{ v: "all", label: "Everyone" }, { v: "C", label: "Centers" }, { v: "W", label: "Wingers" }, { v: "D", label: "Defense" }, { v: "G", label: "Goalies" }]} />
       <div className="nh-list">{list.slice(0, n).map((p) => { const a = askOf(save, p, save.season, false); return <PlayerRow key={p.id} save={save} p={p} onClick={() => openPlayer(p.id)} sub={`${p.age}${seasonText(save, p) ? ` · ${seasonText(save, p)}` : ""}`} note={`Wants ${money(a.aav)} for ${a.years} year${a.years === 1 ? "" : "s"}`} right={<><Plate v={p.ovr} /><RowBtn onClick={() => openPlayer(p.id)}>Talk</RowBtn></>} />; })}</div>
-      {!list.length && <Empty title="Nobody is unsigned right now" hint={save.phase === "offseason" ? "Try another position." : "Players come loose when teams let them go. July 1 is when the market opens."} />}
+      {!list.length && <Empty title={searching(q) ? "Nobody unsigned by that name" : "Nobody is unsigned right now"} hint={searching(q) ? undefined : save.phase === "offseason" ? "Try another position." : "Players come loose when teams let them go. July 1 is when the market opens."} />}
       {list.length > n && <Ghost className="mt-2 w-full" onClick={() => setN(n + 25)}>Show more</Ghost>}
       <Rule>{RULE_TEXT.ufa}</Rule>
     </Section>
