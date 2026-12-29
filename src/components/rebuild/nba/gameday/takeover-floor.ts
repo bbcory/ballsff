@@ -32,7 +32,7 @@ function arc(r: number, w: number): THREE.BufferGeometry {
 /** What trails behind a man, off the glow the game already has (fx3d.ts): nothing new to draw. */
 export interface Trailer {
   root: { position: THREE.Vector3 };
-  handAt(right: boolean, out: THREE.Vector3): THREE.Vector3;
+  handAt(out: THREE.Vector3, right?: boolean): THREE.Vector3;
 }
 /** Seconds between two, and how fast a hand has to go to leave one (feet a second). */
 const EVERY = 0.024, QUICK = 11;
@@ -54,7 +54,7 @@ export class Trails {
       return;
     }
     this.was.forEach((was, k) => {
-      const p = rig.handAt(k === 1, this.now);
+      const p = rig.handAt(this.now, k === 1);
       // (His arms hanging leave nothing: it is the swipe one sees.)
       if (this.of === s.e && p.distanceTo(was) > QUICK * gone) for (const q of [0, 0.5]) fx.spawn("glow", p.x + (was.x - p.x) * q, p.y + (was.y - p.y) * q, p.z + (was.z - p.z) * q, c, 0.9, 0.2, 0.3, 0.7);
       was.copy(p);
