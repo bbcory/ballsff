@@ -32,9 +32,9 @@ export const RB_LINES: Record<RbTake, string> = {
   cutback: "Hit the brakes, then go the other way at full speed. Not without the brakes",
   frenzy: "Your second juke in a row is as good as the first. The third one is tired",
   freight: "When one man has you, keep going forward and you drag him with you. A second man ends it",
-  wreck: "Lower your shoulder and the ball stays in your arms. You are no faster for it",
+  wreck: "Lower your shoulder in a crowd and you come out the other side, ball in your arms. It costs you speed",
   armor: "Break a tackle and you hardly slow down. You still have to break it",
-  seer: "Ghosts show where the two nearest tacklers are headed. It is a guess, they can still turn",
+  seer: "Ghosts show you where the two nearest tacklers are headed, nothing more. It is a guess, they can still turn",
   caller: "Call and the quarterback throws it to you. Call with a man on you and it can be picked off",
   angry: "Get a clean block and your man goes on his back, and you can take the next one. Miss and you miss both",
   extra: "One block holds up two men side by side. Too far apart and it is only one",
@@ -44,8 +44,8 @@ export const RB_LINES: Record<RbTake, string> = {
 export const RB = {
   /** The hole stays lit so far past the line (yards), and so long into the run (seconds): it only shows him the way, his blocks hold no longer. */
   daylight: [15, 4],
-  /** ...and he sees farther on than anybody (seconds). Still a guess: what the defense does next is not in it. */
-  sees: 0.7,
+  /** ...and he sees a little farther on than anybody (seconds; from 0.6 on it is worth yards, and the best season goes over the record). Still a guess: what the defense does next is not in it. */
+  sees: 0.55,
   /** Seconds a man fooled by a juke is out of it: he goes to the ground, clean or only just. */
   ankles: { clean: 1.7, just: 1.35 },
   /** What he keeps of his speed when he has run through a man, how long he staggers, and the odds the next man gets back, so long after. */
@@ -58,6 +58,8 @@ export const RB = {
   freight: { speed: 2.4, grace: 0.22, push: 0.6, tap: 0.2, most: 1, second: 1.3 },
   /** Times the odds that the ball comes out while he powers through. */
   wreck: 0.2,
+  /** In traffic (so many men within so many yards) his shoulder costs a tackler this much of his odds, and he comes out of it no faster than this. One man alone: nothing. */
+  pile: { men: 2, yards: 2.4, odds: 0.12, keep: 0.6 },
   /** What he keeps of his speed out of a broken tackle, and of the stagger. */
   armor: { keep: 0.85, stagger: 0.25 },
   /** Added to what a cut is worth against the man on him, no deeper than this (yards). */
@@ -116,7 +118,17 @@ export const RB_RULES: Record<RbTake, TakeRule> = {
   },
   freight: { drags: RB.freight },
   wreck: {
-    tackle: (p, { move }, { sim }) => ((sim.takeMemo["power"] = move === "power" ? 1 : 0), p),
+    tackle: (p, { move }, { sim, me }) => {
+      const m = sim.takeMemo;
+      m["power"] = move === "power" ? 1 : 0;
+      m["pile"] = m["power"] && sim.ents.filter((e) => e.side === "d" && e.stun <= 0 && Math.hypot(e.x - me.x, e.y - me.y) < RB.pile.yards).length >= RB.pile.men ? 1 : 0;
+      return m["pile"] ? p - RB.pile.odds : p;
+    },
+    beaten: (x, { sim, me }) => {
+      if (!sim.takeMemo["pile"] || x.move !== "power") return x;
+      sim.takeSaid(`pile:${me.id}`);
+      return { ...x, keep: Math.min(x.keep, RB.pile.keep), stumble: 0 };
+    },
     fumble: (chance, { sim }) => (sim.takeMemo["power"] ? chance * RB.wreck : chance),
   },
   armor: {

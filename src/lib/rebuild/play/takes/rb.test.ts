@@ -4,7 +4,7 @@ import { RB, RB_IDS, RB_LINES, RB_RULES } from "./rb";
 import { GLANCE, LANE_ENDS } from "../sight";
 import { takeOf } from ".";
 
-const at = (o: object = {}, me: object = {}) => ({ sim: { t: 1, takeMemo: {}, said: [] as string[], takeSaid(w: string) { this.said.push(w); }, jukeT: 0, jukeDir: 0, dirVec: null, ...o }, me: { id: "me", vx: 0, vy: 6, top: 9, ...me } }) as unknown as Ctx & { sim: { said: string[]; t: number } & Record<string, unknown> };
+const at = (o: object = {}, me: object = {}) => ({ sim: { t: 1, ents: [], takeMemo: {}, said: [] as string[], takeSaid(w: string) { this.said.push(w); }, jukeT: 0, jukeDir: 0, dirVec: null, ...o }, me: { id: "me", vx: 0, vy: 6, top: 9, ...me } }) as unknown as Ctx & { sim: { said: string[]; t: number } & Record<string, unknown> };
 const beat = { stun: 1, keep: 0.8, stumble: 0.15, clean: false };
 
 describe("the runner's takeovers", () => {
@@ -45,6 +45,9 @@ describe("the runner's takeovers", () => {
     expect(r.fumble!(0.1, c)).toBeCloseTo(0.1 * RB.wreck);
     r.tackle!(0.5, { ...x, move: "juke" }, c);
     expect(r.fumble!(0.1, c)).toBe(0.1);
+    // In a crowd his shoulder is worth more; one man alone is one man.
+    const d = (x: number) => ({ side: "d", stun: 0, x, y: 1 }), inA = (n: number) => at({ ents: [d(0), d(1), d(-1)].slice(0, n) }, { x: 0, y: 0 });
+    expect([r.tackle!(0.5, { ...x, move: "power" }, inA(1)), r.tackle!(0.5, { ...x, move: "power" }, inA(3))]).toEqual([0.5, 0.5 - RB.pile.odds]);
   });
   it("Body Armor: a broken tackle takes little of his speed", () => {
     const b = RB_RULES.armor.beaten!({ stun: 0.9, keep: 0.5, stumble: 0.4, move: null, clean: false }, at());
