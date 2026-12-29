@@ -2254,10 +2254,13 @@ export class PlaySim {
   foresee(): { id: string; x: number; y: number; open: boolean }[] {
     if (this.o.take !== "xray" || this.phase !== "live" || !this.ball.held || this.t > TAKE.xray.secs) return [];
     const deep = this.targets.map((r) => ({ r, at: this.meet(r, "lob") })).filter((g) => g.at[1] >= TAKE.xray.deep);
-    let best = "", bp: number = TAKE.xray.open;
+    // Gold: the one with the most room, where he and they are all headed in the next second. A guess: they can still get there.
+    const soon = (e: Ent): [number, number] => [e.x + e.vx * 0.8, e.y + e.vy * 0.8];
+    let best = "", room: number = TAKE.xray.room;
     for (const g of deep) {
-      const p = this.catchChance(g.r, "lob");
-      if (p > bp) [best, bp] = [g.r.id, p];
+      const [x, y] = soon(g.r);
+      const near = Math.min(...this.ents.filter((d) => d.side === "d" && d.pose !== "rush").map((d) => dist(...soon(d), x, y)));
+      if (near > room) [best, room] = [g.r.id, near];
     }
     return deep.map((g) => ({ id: g.r.id, x: g.at[0], y: g.at[1], open: g.r.id === best }));
   }
