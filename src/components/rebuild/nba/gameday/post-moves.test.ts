@@ -4,7 +4,7 @@ import { want } from "@/components/rebuild/athlete/packs";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { ArcadeWalk } from "@/components/rebuild/athlete/arcade-walk";
 import type { Ent } from "@/lib/rebuild/nba/play/sim";
-import { hookOf, ownSide, PostActs, postLoops } from "./post-moves";
+import { across, beyond, hookOf, ownSide, PostActs, postLoops } from "./post-moves";
 
 const man = (o: object) => ({ shot: null, jump: 0, ...o }) as unknown as Ent;
 
@@ -39,12 +39,14 @@ it("goes backwards in the post strides, and only then", () => {
 it("has both hooks", () => expect(new Set([0.1, 0.9].map(hookOf)).size).toBe(2));
 it("goes up at a hook on his own side of the man", () => {
   // The man at 0,0, he a stride to the left of him, the ball over the man's far shoulder and a little ahead.
-  const [x, z] = ownSide(-2.3, 0, 3, 0.8, 0, 0, 1.2, 1, 2.1);
+  expect(beyond(-2.3, 0, 0, 0, 1.2, 1)).toBe(true);
+  expect(beyond(-2.3, 0, 0, 0, -0.6, 0)).toBe(false);
+  const [x, z] = ownSide(-2.3, 0, 3, 0.8, 0, 0, 2.1);
   expect(-2.3 + x).toBeCloseTo(-2.1);
   expect(z).toBeCloseTo(0.8);
-  // A ball between them: as ever. Nearer than that already: no nearer, and not pushed off him.
-  expect(ownSide(-2.3, 0, 0.6, 0, 0, 0, -0.6, 0, 2.1)).toEqual([0.6, 0]);
-  expect(ownSide(-1.4, 0, 3, 0, 0, 0, 1.2, 0, 2.1)[0]).toBeCloseTo(0);
+  // Not in the way: as ever. Nearer than that already: no nearer, and not pushed off him.
+  expect(ownSide(-2.9, 0, 0.6, 0, 0, 0, 2.1)).toEqual([0.6, 0]);
+  expect(ownSide(-1.4, 0, 3, 0, 0, 0, 2.1)[0]).toBeCloseTo(0);
 });
 it("begins a screen and a roll once each, and goes round his man the way his shoulders do", () => {
   const p = new PostActs(), dt = 1 / 60;
@@ -69,4 +71,9 @@ it("steps for as far as the rules move him in the post, and not for being put so
   expect(p.drift(man({ stance: "back", x: 30, y: 20 - 2.4 }), dt)![1]).toBeCloseTo(-2.4, 1);
   expect(Math.abs(p.drift(man({ stance: "back", x: 45, y: 20 }), dt)![0])).toBeLessThan(0.1);
   expect(p.drift(man({ stance: "", x: 30, y: 20 }), dt)).toBeNull();
+});
+it("gets up higher the further across the ball is", () => {
+  expect(across(0.5, 8, 6.8)).toBeLessThan(0);
+  expect(across(2.6, 8.2, 6.8)).toBeGreaterThan(across(1.5, 8.2, 6.8));
+  expect(across(9, 8.2, 6.8)).toBeCloseTo(8.2 - 0.25 - 5.44);
 });

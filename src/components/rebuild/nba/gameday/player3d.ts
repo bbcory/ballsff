@@ -34,7 +34,7 @@ import type { Skills } from "../../gameday/fit";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
 import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
-import { HOOKS, ownSide, PostActs, postLoops, stanceOf as postStance } from "./post-moves";
+import { across, beyond, HOOKS, ownSide, PostActs, postLoops, stanceOf as postStance } from "./post-moves";
 import { ComesOut } from "./guarding";
 import type { Body } from "./habits";
 import { BIG, bigLean } from "./big";
@@ -2994,6 +2994,7 @@ export class Rig {
     // (From behind he goes up on the open side of the man, and reaches across with the arm next to him.)
     this.riseOn = chase ? on : null;
     this.riseBy = on ?? null;
+    this.riseFar = false;
     if (this.riseOn) {
       const man = this.toLocal(this.riseOn, _bp1).x;
       // (Between where the ball is now and the glass on that side of the rim, where it is going.)
@@ -3009,6 +3010,8 @@ export class Rig {
   private riseOn: THREE.Vector3 | null = null;
   /** Where the man he goes up at is drawn (it moves with him). */
   private riseBy: THREE.Vector3 | null = null;
+  /** The ball has been on the far side of that man. */
+  private riseFar = false;
   /** How much of the last bit his hand keeps back: all of it until the ball is really his, so that a miss never has a hand on it. */
   private shortBy = 1;
   private reachK = 0;
@@ -3220,10 +3223,17 @@ export class Rig {
       else [x, z] = [this.off.x, this.off.z];
       // (A hook is let go on the far side of the man: he goes up on his own side of him and reaches, he doesn't fly through him.)
       const by = this.riseBy;
-      if (by) [x, z] = ownSide(this.root.position.x, this.root.position.z, x, z, by.x, by.z, cx.shown.x, cx.shown.z, got ? 1.5 : 2.1);
+      if (by) {
+        const { x: ox, z: oz } = this.root.position;
+        // (For all of the jump: the ball comes back over the man's head as he lets it go.)
+        this.riseFar ||= beyond(ox, oz, by.x, by.z, cx.shown.x, cx.shown.z);
+        if (this.riseFar) [x, z] = ownSide(ox, oz, x, z, by.x, by.z, got ? 1.7 : 2.1);
+      }
       this.carried = Math.max(this.carried, 0.5);
       const flat = away - over;
       if (r.t > r.hit - 8) y = clamp(cx.shown.y - 0.3 - (own + this.H * 1.12), 0, 2.4) * (got ? 1 : 0.6) * (1 - smooth((flat - 2.4) / 1.4)) * (1 - smooth((r.t - r.hit - 5) / 8));
+      // (Across a man, from his own side of him: up as far as a bent arm over him takes.)
+      if (this.riseFar && r.t > r.hit - 8) y = Math.max(y, clamp(across(Math.hypot(bx - x, bz - z), cx.shown.y - own, this.H), 0, 2.4) * (got ? 1 : 0.7) * (1 - smooth((r.t - r.hit - 5) / 8)));
       this.lifted = true;
     }
     this.off.y += (y - this.off.y) * (1 - Math.exp(-dt * (y > this.off.y ? (lob ? 45 : r && !r.chase ? 30 : 20) : 7)));
