@@ -7,9 +7,14 @@
  */
 import type { Wire } from "../../src/lib/park/net/types";
 
+/** (The counting script's own knobs; in the app there is no `process`.) */
+const env = (k: string): string | undefined => (globalThis as { process?: { env?: Record<string, string> } }).process?.env?.[k];
+
 export const LEGS = {
   /** Paces in metres a second: standing, walking, running. */
   pace: [0, 1.6, 5.2],
+  /** Flat out on the board (m/s). */
+  board: 9.1,
   /** A new leg when he really moves this much faster or slower than the leg says (m/s): a wall he slides along. */
   speed: 0.6,
   /** A new leg when the thumb has turned this far from the leg last sent (degrees). */
@@ -22,14 +27,14 @@ export const LEGS = {
    * at once.
    */
   gap: 500,
-  saved: Number(process.env.SAVED ?? 3),
+  saved: Number(env("SAVED") ?? 3),
   least: 120,
   /** A moving leg is said again every second. One that is older than this (ms) means messages were lost: he is
    * held where the leg had him then, not walked on into a wall. */
-  hold: Number(process.env.HOLD ?? 1300),
+  hold: Number(env("HOLD") ?? 1300),
   /** A leg that changed something is said once more this much later (ms; 0: never): one in twenty is lost. */
-  echo: Number(process.env.ECHO ?? 250),
-  echoes: Number(process.env.ECHOES ?? 1),
+  echo: Number(env("ECHO") ?? 250),
+  echoes: Number(env("ECHOES") ?? 1),
   /** The leg is said again after this long with nothing new (ms): moving, standing. Mends a lost one. */
   again: [1000, 4000],
   /** The one who watches moves him toward where the leg says, at most this much faster than a run. */
@@ -161,6 +166,8 @@ export class LegPhone {
   private nowLocal = 0;
   private hear(l: Leg) {
     if (!l || l.y !== "L" || l.w === this.who) return;
+    // (Off a wire anybody could shout on: numbers or nothing.)
+    if (![l.w, l.x, l.z, l.h, l.p, l.t].every(Number.isFinite)) return;
     // (Heard before this phone has walked once: it has no time to set his clock against. The next one will do.)
     if (!this.nowLocal) return;
     const s = this.seen.get(l.w);
@@ -197,7 +204,7 @@ export class LegPhone {
         s.jumps++;
         [s.x, s.z] = [x, z];
       } else if (far > 1e-6) {
-        const step = Math.min(far, LEGS.pace[2] * LEGS.catchUp * dt + far * Math.min(1, dt * 6));
+        const step = Math.min(far, (s.leg.b ? LEGS.board : LEGS.pace[2]) * LEGS.catchUp * dt + far * Math.min(1, dt * 6));
         s.x += (dx / far) * step;
         s.z += (dz / far) * step;
       }

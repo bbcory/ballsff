@@ -2,8 +2,13 @@
  * Park · the town, as a screen: Coral Street and the basketball part, walked. (lib/park/town.ts says why it is a page in a frame.)
  * Nothing of the town is fetched before this screen is open; Back takes the frame away, and with it everything the town held.
  */
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { TOWN_FRAME, TOWN_KEY, townPage, type CityAsk } from "@/lib/park/town";
+import { useAuth } from "@/lib/auth";
+import { friendsOn, type Walking } from "@/lib/park/net/city-friends";
+
+/** The City with a friend: behind its own switch, off (lib/park/net/city-friends.ts). Nothing of it is fetched while it is. */
+const CityFriends = lazy(() => import("@/components/park/city-friends").then((m) => ({ default: m.CityFriends })));
 
 /** What the town's page reads from this window while the town is open. */
 interface Told {
@@ -16,6 +21,8 @@ interface Told {
   go?: (game?: boolean) => void;
   /** He can walk: the cover comes off (town-page.ts). */
   walking?: () => void;
+  /** While he is in a room with a friend. */
+  friends?: Walking;
 }
 
 /** The last look at the place a career left, to stand in front while the town is put up again: it never looks like loading. (One small picture, in memory only.) */
@@ -25,6 +32,13 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
   /** Where the town's code is; then the frame is shown. (null: still asking. false: it could not be had.) */
   const [told, setTold] = useState<Told | null | false>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  const { isSiteAdmin, profile } = useAuth();
+  const friends = friendsOn(isSiteAdmin, typeof window === "undefined" ? "" : window.location.search, import.meta.env.DEV);
+  const walkWith = useCallback((w: Walking | undefined) => {
+    const t = (window as unknown as Record<string, Told | undefined>)[TOWN_KEY];
+    if (t && w) t.friends = w;
+    else if (t) delete t.friends;
+  }, []);
   const of = ask ? `${ask.sport}:${ask.slot}` : "";
   const [cover] = useState(() => (of && left?.of === of ? left.url : ""));
   const [walks, setWalks] = useState(false);
@@ -75,6 +89,11 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
       )}
       {cover && told !== false && (
         <img src={cover} alt="" aria-hidden className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${walks ? "pointer-events-none opacity-0" : "opacity-100"}`} />
+      )}
+      {friends && told && !within && (
+        <Suspense fallback={null}>
+          <CityFriends name={profile?.display_name || profile?.username || "Player"} walk={walkWith} />
+        </Suspense>
       )}
       <button
         type="button"
