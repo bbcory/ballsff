@@ -45,10 +45,12 @@ export class LaneLight {
     this.mesh.renderOrder = 4;
     this.mesh.visible = false;
   }
-  /** `from` = his feet as he is drawn; `half` = half the field's width (the scene's nought is its middle). */
-  tick(path: readonly (readonly [number, number])[] | null, from: readonly [number, number] | null, half: number, dt: number) {
+  /** Daylight (takes/rb.ts): it is gold, wider and brighter, and comes up at once.
+   *  `from` = his feet as he is drawn; `half` = half the field's width (the scene's nought is its middle). */
+  tick(path: readonly (readonly [number, number])[] | null, from: readonly [number, number] | null, half: number, dt: number, gold = false) {
+    (this.mesh.material.uniforms["color"]!.value as THREE.Color).set(gold ? "#ffc933" : "#fff2c2");
     const on = !!path && path.length > 1 && !!from;
-    this.a += ((on ? 1 : 0) - this.a) * (1 - Math.exp(-dt * (on ? 9 : 14)));
+    this.a += ((on ? 1 : 0) - this.a) * (1 - Math.exp(-dt * (on ? (gold ? 22 : 9) : 14)));
     this.mesh.visible = this.a > 0.02;
     if (!this.mesh.visible) return void (this.now = null);
     if (on) {
@@ -65,13 +67,13 @@ export class LaneLight {
     for (let i = 0; i < N; i++) {
       const [p, q] = [l[Math.max(0, i - 1)]!, l[Math.min(N - 1, i + 1)]!];
       const m = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-      const w = (WIDE[0] + (WIDE[1] - WIDE[0]) * (i / (N - 1))) / 2;
+      const w = (WIDE[0] + (WIDE[1] - WIDE[0]) * (i / (N - 1))) * (gold ? 0.62 : 0.5);
       const [nx, ny] = [((q[1] - p[1]) / m) * w, (-(q[0] - p[0]) / m) * w];
       pos.setXYZ(i * 2, l[i]![0] - nx - half, 0.08, -(l[i]![1] - ny));
       pos.setXYZ(i * 2 + 1, l[i]![0] + nx - half, 0.08, -(l[i]![1] + ny));
     }
     pos.needsUpdate = true;
-    this.mesh.material.uniforms["a"]!.value = this.a * 0.85;
+    this.mesh.material.uniforms["a"]!.value = this.a * (gold ? 1.5 : 0.85);
   }
   dispose() {
     this.mesh.geometry.dispose();

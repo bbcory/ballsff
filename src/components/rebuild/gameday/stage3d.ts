@@ -3201,6 +3201,11 @@ export class Stage {
     this.shownEarly.set(early(ev), sim.t);
   }
   events(sim: PlaySim, events: string[]) {
+    // (What a runner's takeover is seen by: takes/rb.ts.)
+    const his = sim.o.take?.what;
+    if (his === "ankles") void want("nfl-lay");
+    else if (his === "dozer") void want("nfl-knockouts");
+    else if (his === "reel") void Promise.all([want("nfl-fpark"), want("nfl-wild")]);
     if (events.length && !sim.free && (parkField() || (this.career && arcadeFootball()))) void want("nfl-lay");
     for (const ev of events) {
       const shown = this.shownEarly.get(early(ev));
@@ -3284,6 +3289,8 @@ export class Stage {
       if (ev === "td" || ev === "pick" || ev === "fumble" || ev.startsWith("ko:")) this.hype = 1;
       else if (ev === "sack" || ev === "catch" || ev === "broken" || ev === "truck") this.hype = Math.max(this.hype, 0.55);
       const st = (id: string | undefined | null, slot: string) => this.style(id, slot);
+      // (Cutback King: the turf flies where he plants and goes the other way.)
+      if (ev.startsWith("cutback:") && car) this.sparks.burst(car.x - HALF, 0.15, -car.y, 34, 6, 0x8fd47f, 0.6, 20), (this.hype = Math.max(this.hype, 0.7));
       if (this.real && this.made(sim, ev)) continue;
       if (ev.startsWith("throw:")) rig(sim.qb.id)?.start("throw", st(sim.qb.id, "throw") === "cannon" ? 0.5 : st(sim.qb.id, "throw") === "quick" ? 0.34 : 0.42, 1, st(sim.qb.id, "throw"));
       else if (ev === "juke") rig(car?.id)?.start("juke", st(car?.id, "juke") === "hesi" || st(car?.id, "juke") === "dead" ? 0.42 : 0.3, (car?.vx ?? 0) >= 0 ? 1 : -1, st(car?.id, "juke"));
@@ -3539,7 +3546,7 @@ export class Stage {
   private scored: string | null = null;
   /** At the Lot with the side that has the ball on fire: a hurdle that is clean goes over the man's head (pkOver, pkUnder). */
   private overhead(sim: PlaySim): boolean {
-    return !!parkField() && !!sim.lit.o && has("pkOver", "nfl") && ready("hurdle4", "nfl") === "hurdle4";
+    return ((!!parkField() && !!sim.lit.o) || (sim.o.take?.what === "reel" && sim.carrier()?.id === sim.o.take.by)) && has("pkOver", "nfl") && ready("hurdle4", "nfl") === "hurdle4";
   }
   /** ONE ON ONE: touchdowns in this go; null where nobody counts them. */
   private tds: number | null = null;
@@ -5127,6 +5134,22 @@ export class Stage {
       const f = who ? sim.byId.get(who) : undefined;
       const r = f && this.rigs.get(f.id);
       if (!f || !r) return false;
+      // The runner's takeovers (takes/rb.ts): a juke puts him on the ground, whoever stood in front of a power move goes over backward.
+      const his = sim.o.take?.by === ev.split(":")[2] ? sim.o.take!.what : undefined;
+      if (his === "ankles" && by === "juke" && has("lsRoll", "nfl")) {
+        r.lost = true;
+        this.laid.add(f.id);
+        this.sparks.burst(r.spot[0] - HALF, 0.15, -r.spot[1], 26, 5, 0x8fd47f, 0.6, 20);
+        this.hype = 1;
+        return r.show((r.last["beaten"] = beatenBy(this.beaten++, r.last["beaten"], "juke")), { flip: !!run && turn(r.heading, Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1])) > 0, in: 0.1, out: 0.25, speed: 1.1 });
+      }
+      if (his === "dozer" && by === "power" && run && has("koTruck", "nfl")) {
+        r.lost = true;
+        this.laid.add(f.id);
+        this.sparks.burst(r.spot[0] - HALF, 0.4, -r.spot[1], 22, 5, 0xd8c39a, 0.5, 18);
+        this.hype = 1;
+        return r.show("koTruck", { hold: true, in: 0.08, out: 0.3, ground: { x: r.spot[0], y: r.spot[1], face: Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1]) } });
+      }
       if (how !== "2") {
         // Got through, but only just: he is left reaching, on his feet.
         const id = lost2(r.about(f), when(r), r.last["lost"]) ?? "dbLost";
@@ -6233,7 +6256,7 @@ export class Stage {
     // The lane he sees (his Vision), as light on the grass.
     const way = o.me && !sim.result && !sim.holeOn && !(sim.gap?.said && sim.t - sim.gap.said.at < 0.5) && arcadeFootball() && this.real ? (sim.lane?.path ?? null) : null;
     if (way && !this.laneLight) this.scene.add((this.laneLight = new LaneLight()).mesh);
-    this.laneLight?.tick(way, (o.me && this.rigs.get(o.me)?.spot) || null, HALF, dt);
+    this.laneLight?.tick(way, (o.me && this.rigs.get(o.me)?.spot) || null, HALF, dt, sim.o.take?.what === "daylight");
     // Open / contested / covered under each receiver while the quarterback has it.
     if (sim.phase === "live" && !onD && !sim.free) {
       for (const r of sim.targets) {

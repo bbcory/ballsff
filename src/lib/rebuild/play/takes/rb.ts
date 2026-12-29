@@ -1,8 +1,68 @@
-/** The runner's takeovers (running back). None has a rule of its own yet: add the name to the type, its id, its line and its rule. */
+/**
+ * The runner's takeovers (running back). Each does one thing one can see: a man falls, a man goes over, he jumps over somebody standing, the lane lights up, he turns on a dime. None of
+ * them is made to gain more yards: what it gives in one place it takes back in another (measured over seasons, scripts/gameday/takeover-runs.ts).
+ */
 import type { TakeRule } from "./rule";
 
-export type RbTake = never;
+export type RbTake = "ankles" | "dozer" | "reel" | "daylight" | "cutback";
 
-export const RB_IDS: Record<string, RbTake> = {};
-export const RB_LINES: Record<RbTake, string> = {};
-export const RB_RULES: Record<RbTake, TakeRule> = {};
+export const RB_IDS: Record<string, RbTake> = {
+  "main.shift": "ankles",
+  "pure.shift": "reel",
+  "main.power": "dozer",
+  "main.eyes": "daylight",
+  "hot.eyes": "cutback",
+};
+
+/** The line under its name. */
+export const RB_LINES: Record<RbTake, string> = {
+  ankles: "Fool a man with a juke and he goes down. The same juke twice fools nobody",
+  reel: "Hurdle a man who is standing up, if you time it. Miss it and you get flipped",
+  dozer: "Run through a man and keep going. A second one right behind him is trouble",
+  daylight: "The hole lights up before you even have the ball. It can still close",
+  cutback: "Hit the brakes, then go the other way at full speed. Not without the brakes",
+};
+
+export const RB = {
+  /** Seconds a man fooled by a juke is out of it: he goes to the ground, clean or only just. */
+  ankles: { clean: 1.7, just: 1.35 },
+  /** What he keeps of his speed when he has run through a man, how long he staggers, and the odds the next man gets back, so long after. */
+  dozer: { keep: 0.96, stagger: 0.03, next: 0.09, soon: 1 },
+  /** After the brakes (swipe down): so long he may turn, for so long it pushes him, how hard he cuts, and how much of a turn it takes (0 to 1, sideways). */
+  cutback: { turn: 0.6, push: 0.45, accel: 75, side: 0.45 },
+} as const;
+
+export const RB_RULES: Record<RbTake, TakeRule> = {
+  ankles: {
+    beaten: (x) => (x.move === "juke" ? { ...x, stun: x.clean ? RB.ankles.clean : RB.ankles.just } : x),
+  },
+  dozer: {
+    // (The next man, right behind the one he has gone through, meets a man who is not set.)
+    tackle: (p, _x, { sim }) => (sim.t - (sim.takeMemo["through"] ?? -9) < RB.dozer.soon ? p + RB.dozer.next : p),
+    beaten: (x, { sim }) => {
+      if (x.move !== "power") return x;
+      sim.takeMemo["through"] = sim.t;
+      return { ...x, keep: Math.max(x.keep, RB.dozer.keep), stumble: x.clean ? 0 : RB.dozer.stagger };
+    },
+  },
+  reel: {
+    // (Only in time. Too early or too late it is what it always was: he runs into him, and is turned over.)
+    fits: (fits, { move, how, timed }) => (move === "hurdle" && how === "square" && timed ? 2 : fits),
+  },
+  daylight: { lane: { after: () => 0, early: true } },
+  cutback: {
+    run: ({ sp, accel }, { sim, me }) => {
+      const m = sim.takeMemo, braking = sim["jukeT"] > 0 && sim["jukeDir"] === 0;
+      // (Which way he was going as he hit them.)
+      if (braking && !m["braking"]) [m["at"], m["way"]] = [sim.t, Math.abs(me.vx) > 0.6 ? Math.sign(me.vx) : 0];
+      m["braking"] = braking ? 1 : 0;
+      const want = sim["dirVec"]?.[0] ?? 0, turned = m["way"] ? Math.sign(want) === -m["way"]! : true;
+      if (sim.t - (m["at"] ?? -9) < RB.cutback.turn && Math.abs(want) > RB.cutback.side && turned) {
+        m["at"] = -9;
+        m["push"] = sim.t + RB.cutback.push;
+        sim.takeSaid(`cutback:${me.id}:${want > 0 ? 1 : -1}`);
+      }
+      return sim.t < (m["push"] ?? -9) ? { sp: Math.max(sp, me.top * 0.97), accel: Math.max(accel, RB.cutback.accel) } : { sp, accel };
+    },
+  },
+};

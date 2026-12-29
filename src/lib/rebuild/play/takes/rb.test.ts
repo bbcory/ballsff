@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import type { Ctx } from "./rule";
+import { RB, RB_IDS, RB_LINES, RB_RULES } from "./rb";
+import { takeOf } from ".";
+
+const at = (o: object = {}, me: object = {}) => ({ sim: { t: 1, takeMemo: {}, said: [] as string[], takeSaid(w: string) { this.said.push(w); }, jukeT: 0, jukeDir: 0, dirVec: null, ...o }, me: { id: "me", vx: 0, vy: 6, top: 9, ...me } }) as unknown as Ctx & { sim: { said: string[]; t: number } & Record<string, unknown> };
+const beat = { stun: 1, keep: 0.8, stumble: 0.15, clean: false };
+
+describe("the runner's takeovers", () => {
+  it("are a running back's only, each with a line that says what it costs", () => {
+    for (const id of Object.keys(RB_IDS)) expect([takeOf("RB", id), takeOf("QB", id), takeOf("EDGE", id)].map((x) => x === RB_IDS[id])).toEqual([true, false, false]);
+    for (const l of Object.values(RB_LINES)) expect(l.split(". ").length).toBe(2);
+  });
+  it("Ankle Breaker: a juke puts him down, a spin or his shoulder does what it always did", () => {
+    const b = RB_RULES.ankles.beaten!;
+    expect(b({ ...beat, move: "juke" }, at()).stun).toBe(RB.ankles.just);
+    expect(b({ ...beat, move: "juke", clean: true }, at()).stun).toBe(RB.ankles.clean);
+    expect(b({ ...beat, move: "spin" }, at())).toEqual({ ...beat, move: "spin" });
+  });
+  it("Bulldozer: through a man at speed, and the next one right behind him is worse", () => {
+    const c = at(), r = RB_RULES.dozer, x = { move: null, fits: 0, how: "square" as const, timed: false };
+    expect(r.tackle!(0.5, x, c)).toBe(0.5);
+    expect(r.beaten!({ ...beat, move: "power" }, c).keep).toBe(RB.dozer.keep);
+    c.sim.t = 1.6;
+    expect(r.tackle!(0.5, x, c)).toBeCloseTo(0.5 + RB.dozer.next);
+    c.sim.t = 2.5;
+    expect(r.tackle!(0.5, x, c)).toBe(0.5);
+  });
+  it("Highlight Reel: over a man who stands, only in time, and only with a hurdle", () => {
+    const f = (move: "hurdle" | "juke", timed: boolean, how: "square" | "side" = "square") => RB_RULES.reel.fits!(0, { move, how, timed }, at());
+    expect([f("hurdle", true), f("hurdle", false), f("juke", true), f("hurdle", true, "side")]).toEqual([2, 0, 0, 0]);
+  });
+  it("Cutback King: brakes, then the other way at once; not without the brakes, not the same way, not too late", () => {
+    const go = (brakes: boolean, want: number, wait = 0.3) => {
+      const c = at({ jukeT: brakes ? 0.2 : 0 }, { vx: 5 }), run = RB_RULES.cutback.run!;
+      run({ sp: 4, accel: 20 }, c);
+      Object.assign(c.sim, { t: 1 + wait, jukeT: 0, dirVec: [want, 0.4] });
+      return [run({ sp: 4, accel: 20 }, c).sp > 8, c.sim.said.length];
+    };
+    expect(go(true, -0.9)).toEqual([true, 1]);
+    expect(go(false, -0.9)).toEqual([false, 0]);
+    expect(go(true, 0.9)).toEqual([false, 0]);
+    expect(go(true, -0.9, 0.9)).toEqual([false, 0]);
+  });
+});
