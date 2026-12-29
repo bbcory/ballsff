@@ -163,7 +163,6 @@ const cut = (him: Person, them: Person) => (low(him, them) ? TUNE.low : TUNE.tal
 const faceYaw = (n: typeof TUNE.tall) => n.yaw - Math.PI / 2 + n.him.neck[1]! + n.him.head[1]!;
 const OFF = 0.28;
 
-const PRESS = 0.22;
 /** A hand onto him: reached toward a place on him, then laid on it, palm in. `round`: the middle of what it lies on. */
 function lay(p: Person, s: 0 | 1, round: THREE.Vector3, out: THREE.Vector3, r: number) {
   p.ath.stretch(s, C.copy(round).addScaledVector(out, r), 1);
@@ -177,8 +176,6 @@ function level(p: Person, s: 0 | 1, to: readonly number[]) {
   hand.getWorldPosition(C);
   const along = A.sub(C).addScaledVector(B, -0.024 * p.H).normalize();
   const want = DIR.set(to[0]!, to[1]!, to[2]!).addScaledVector(B, -(to[0]! * B.x + to[1]! * B.y + to[2]! * B.z)).normalize();
-  // (And the fingers tipped a little into what the palm lies on: a back curves away under straight ones.)
-  want.addScaledVector(B, PRESS).normalize();
   const turned = new THREE.Quaternion().setFromUnitVectors(along, want);
   const parent = hand.parent!.getWorldQuaternion(new THREE.Quaternion());
   hand.quaternion.premultiply(parent.clone().invert().multiply(turned).multiply(parent));
