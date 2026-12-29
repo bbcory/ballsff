@@ -176,3 +176,9 @@ body:has(.cr[data-arcade]) .cr-agent b { color: var(--ink); }
 /* Legacy: him, standing, in his own light. */
 .ar-proud { position: relative; height: min(38dvh, 20rem); margin-bottom: .5rem; border-radius: 18px; overflow: hidden; background: repeating-conic-gradient(from 0deg at 50% 62%, rgb(255 199 56 / .2) 0 7.5deg, transparent 7.5deg 15deg), radial-gradient(70% 80% at 50% 60%, color-mix(in oklab, var(--hm-room) 80%, #fff), var(--hm-room) 60%, #0b1020); }
 .ar-proud .ar-fig { position: absolute !important; inset: .5rem 0 0; }
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Sideways he stands to the left and what it adds up to is beside him. */
+  .ar-proud { float: left; width: 38%; height: 12rem; margin: 0 .8rem .5rem 0; }
+  .ar-proud + .cr-legacy { min-height: 12rem; }
+  .ar-proud ~ :not(.cr-legacy) { clear: both; }
+}
