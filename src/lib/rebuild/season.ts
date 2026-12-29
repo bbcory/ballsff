@@ -92,6 +92,8 @@ export interface RebuildSave {
   fullback?: string;
   /** Men he put in a spot for one formation only (play/men.ts), by formation, spot and id. */
   men?: Partial<Record<string, Partial<Record<string, string>>>>;
+  /** The front he calls in the games he plays, until he changes it (play/fronts.ts). Without one his coach picks. */
+  front?: "43" | "34" | "nickel" | "dime";
   schedule: ScheduledGame[];
   /** Regular-season totals by player id (real stats before the save + simulated games). */
   stats: Record<string, StatLine>;

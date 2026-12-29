@@ -22,6 +22,7 @@ import { ALL_PLAYS, callFor, LOOK_NAME, type DefLook, type Play, type Slot } fro
 import { pickOffPlay, quickChecks, suggestLooks, suggestPlays, type Situation } from "@/lib/rebuild/play/ai";
 import { bookHeat, cleanHeat, startOf } from "@/lib/rebuild/play/arcade";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { coachFront, frontWith } from "@/lib/rebuild/play/fronts";
 import { formationsOn, menOf, runsForms } from "@/lib/rebuild/play/men";
 import { fgGood, onsideGood, puntNet } from "@/lib/rebuild/play/kick";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
@@ -183,17 +184,23 @@ export function JumpInGame({
     const off = spot ? litLineup(off0) : off0;
     const def = spot ? litLineup(def0) : def0;
     const arc = arcade ? { arcade: startOf(cleanHeat(save.call?.heat), w.kind === "off" ? 0 : 1, 1, w.down, w.yl) } : {};
-    if (w.kind === "off") s = new PlaySim({ ...arc, ...(forms ? { men: menOf(off, rosterOf(save, myTeam), save.men, save.fullback) } : {}), off, def, play, call: callFor(play), look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), seen: called, ease: easeFor(prefs.level, true) });
+    // Who they are on defense: their coach, or your own call when it's your defense.
+    const frontOn = (p: Play) => {
+      if (!forms) return {};
+      const t = w.kind === "off" ? foe : myTeam, front = frontWith((w.kind === "def" && save.front) || coachFront(save.staff?.[t]?.def, p, w.down, w.togo), w.kind === "off" ? def : off, depthOf(save, t), rosterOf(save, t));
+      return front ? { front } : {};
+    };
+    if (w.kind === "off") s = new PlaySim({ ...arc, ...frontOn(play), ...(forms ? { men: menOf(off, rosterOf(save, myTeam), save.men, save.fullback) } : {}), off, def, play, call: callFor(play), look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), seen: called, ease: easeFor(prefs.level, true) });
     else {
       // Their offense against your defense. Their play comes from the situation (seeded by the snap, so changing
       // your coverage doesn't change what they run); you start as the free safety until you tap someone else.
       const their = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)), theyRun);
-      s = new PlaySim({ ...arc, ...(theyRun ? { men: menOf(def, rosterOf(save, foe)) } : {}), off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
+      s = new PlaySim({ ...arc, ...frontOn(their), ...(theyRun ? { men: menOf(def, rosterOf(save, foe)) } : {}), off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
       takeRole(s, dRole.current);
     }
     return s;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sess, w?.kind, w?.yl, snapNo, play, dLook, after === null, off, def, real]);
+  }, [sess, w?.kind, w?.yl, snapNo, play, dLook, after === null, off, def, real, save.front]);
   // (Kept out here: React may run the memo twice and keep only one.)
   shownSim.current = sim;
   // Something else on the field: nobody's ready yet, and nothing is open at the line.
@@ -439,7 +446,7 @@ export function JumpInGame({
         }
         sheet={
           calling !== "book" || !w ? undefined : onDefense ? (
-            <DefenseSheet key={downKey} down={w.down} togo={w.togo} yl={w.yl} onPick={callLook} onBack={back} backLabel="Suggestions" />
+            <DefenseSheet front={forms ? { now: save.front, set: (f) => update((s) => void (f ? (s.front = f) : delete s.front)) } : undefined} key={downKey} down={w.down} togo={w.togo} yl={w.yl} onPick={callLook} onBack={back} backLabel="Suggestions" />
           ) : (
             <CallSheet extra={forms} key={downKey} down={w.down} togo={w.togo} yl={w.yl} history={called} look={shown} current={fromLine ? sim?.call.play : undefined} onPick={callPlay} onBack={back} backLabel={fromLine ? undefined : "Suggestions"} />
           )

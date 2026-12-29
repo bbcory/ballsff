@@ -11,6 +11,8 @@ import { BookOpen, ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { keyOn, KEY_TEXT, type LookPick, type Pick } from "@/lib/rebuild/play/ai";
+import { DEF_FORMS, type DefForm } from "@/lib/rebuild/formations";
+import { FRONTS } from "@/lib/rebuild/play/fronts";
 import { ALL_LOOKS, ALL_PLAYS, CATS, EXTRA_FORMS, fitsCat, FORM_PLAYS, FORMS, formOf, LOOK_NAME, type Cat, type DefLook, type FormId, type Play } from "@/lib/rebuild/play/design";
 import { downWord, spotWord } from "./calls";
 import { FormArt, LookArt, PlayArt } from "./play-art";
@@ -197,10 +199,19 @@ const LOOK_NOTE: Record<DefLook, string> = {
 export const LOOK_SHORT: Record<DefLook, string> = { man: "Man", zone: "Zone", deep: "Deep zone", blitz: "Blitz", cover2: "Cover 2", twoman: "Two-man", zblitz: "Zone blitz", allout: "All-out blitz", box: "Stack the box" };
 
 /** Every coverage, with what it does. */
-export function DefenseSheet({ down, togo, yl, current, onPick, onBack, backLabel, info }: { down: number; togo: number; yl: number; current?: DefLook | undefined; onPick: (l: DefLook) => void; onBack: () => void; backLabel: string; info?: ReactNode }) {
+export function DefenseSheet({ down, togo, yl, current, onPick, onBack, backLabel, info, front }: { down: number; togo: number; yl: number; current?: DefLook | undefined; onPick: (l: DefLook) => void; onBack: () => void; backLabel: string; info?: ReactNode; /** His own front beside the coverage; it stays until he changes it. */ front?: { now: DefForm | undefined; set: (f: DefForm | undefined) => void } | undefined }) {
   return (
     <div className="jp-sheet">
       <SheetHead down={down} togo={togo} yl={yl} info={info}>
+        {front && (
+          <span className="flex gap-1.5" role="group" aria-label="Front">
+            {[undefined, ...DEF_FORMS.map((f) => f.id).filter((f) => FRONTS.includes(f))].map((f) => (
+              <HeadButton key={f ?? "coach"} strong={front.now === f} onClick={() => front.set(f)}>
+                {f ? DEF_FORMS.find((x) => x.id === f)!.name : "Coach picks"}
+              </HeadButton>
+            ))}
+          </span>
+        )}
         <HeadButton onClick={onBack} strong>
           {backLabel}
         </HeadButton>

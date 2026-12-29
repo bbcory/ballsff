@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { isActive, outOfPosition, type Lineup } from "@/lib/rebuild/depth";
 import { blocks, DEF_FORMS, frontOf, fullbacks, GAME_FORM, OFF_FORMS, PLAYS, setOf, slotOf, standing, type DefForm, type FieldSpot, type OffForm } from "@/lib/rebuild/formations";
 import type { FormId, Slot } from "@/lib/rebuild/play/design";
+import { frontIn } from "@/lib/rebuild/play/fronts";
 import { formationsOn, menOf } from "@/lib/rebuild/play/men";
 import { depthOf, rosterOf, type RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
@@ -23,7 +24,7 @@ export function LineupField({ save, unit, lineup, onSpot, update, openPlayer }: 
   const team = save.teams[save.team], roster = rosterOf(save, save.team);
   const form = unit === "off" ? OFF_FORMS.find((f) => f.id === off)! : DEF_FORMS.find((f) => f.id === def)!;
   // The games bring these men too (play/men.ts): I-form, two tight ends and whoever he put somewhere for one formation only.
-  const played = unit === "off" && formationsOn(), inGames = form.inGames || played;
+  const played = unit === "off" && formationsOn(), inGames = form.inGames || played || (unit === "def" && frontIn(def));
   const own = played ? menOf(lineup, roster, save.men, save.fullback)[GAME_FORM[off]!] : undefined;
   const men = standing(form, lineup, depthOf(save, save.team), roster, save.fullback).map((m) => {
     const slot = slotOf(m.spot), p = slot && m.spot.pos !== "FB" ? own?.[slot] : undefined;
@@ -60,7 +61,7 @@ export function LineupField({ save, unit, lineup, onSpot, update, openPlayer }: 
         ))}
       </div>
       <p className="ps-note mt-2 text-xs text-muted-foreground">
-        {inGames && !form.inGames ? PLAYS : form.note}
+        {unit === "def" && formationsOn() ? (inGames ? PLAYS : "Your games don't use this front yet.") : inGames && !form.inGames ? PLAYS : form.note}
         {!inGames && (
           <span className="ps-ring-means">
             <i aria-hidden /> Not in games

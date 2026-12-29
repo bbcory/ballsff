@@ -23,6 +23,8 @@ import { PracticeBar } from "./hud";
 import { CallSheet, DefenseSheet, LOOK_SHORT, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
 import { nextDefRole, takeRole } from "./calls";
 import { DefenseBar, LineBar, MotionTell, type Tray } from "./line-bar";
+import { coachFront, frontWith } from "@/lib/rebuild/play/fronts";
+import type { DefForm } from "@/lib/rebuild/formations";
 import { formationsOn, menOf } from "@/lib/rebuild/play/men";
 import { pickOffPlay, quickChecks, suggestLooks, suggestPlays } from "@/lib/rebuild/play/ai";
 import { small } from "@/components/rebuild/gameday/small";
@@ -113,6 +115,12 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const dRole = useRef<string>(startRole(prefs.defRole, arcade));
   const [settings, setSettings] = useState(false);
   const [forms] = useState(formationsOn);
+  /** Your front here; what you call in a game is where it starts. */
+  const [front, setFront] = useState<DefForm | undefined>(save.front);
+  const frontOn = (p: Play, down: number, togo: number) => {
+    const t = side === "d" ? save.team : foe, f = forms ? frontWith((side === "d" && front) || coachFront(save.staff?.[t]?.def, p, down, togo), side === "d" ? off : def, depthOf(save, t), rosterOf(save, t)) : undefined;
+    return f ? { front: f } : {};
+  };
 
   // A fresh down whenever the play, the defense, the spot or the rep changes.
   const { sim, shown } = useMemo(() => {
@@ -120,15 +128,16 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
     if (side === "d") {
       // Their offense, any down and distance; you start as the free safety until you tap someone else.
       const rng = makeRng(freshSeed());
-      const their = pickOffPlay(1 + Math.floor(rng.next() * 3), 3 + Math.floor(rng.next() * 9), los, rng);
-      const s = new PlaySim({ ...arc, off: def, def: off, play: their, look: dLook, los, rng, ease: easeFor(prefs.level, false) });
+      const [down, togo] = [1 + Math.floor(rng.next() * 3), 3 + Math.floor(rng.next() * 9)];
+      const their = pickOffPlay(down, togo, los, rng);
+      const s = new PlaySim({ ...arc, ...frontOn(their, down, togo), off: def, def: off, play: their, look: dLook, los, rng, ease: easeFor(prefs.level, false) });
       takeRole(s, dRole.current);
       return { sim: s, shown: dLook };
     }
     const real: DefLook = look === "any" ? (DEF_LOOKS[Math.floor(Math.random() * DEF_LOOKS.length)] as DefLook) : look;
-    return { sim: new PlaySim({ ...arc, ...(forms ? { men: menOf(off, rosterOf(save, save.team), save.men, save.fullback) } : {}), off, def, play, call: callFor(play), look: real, los, rng: makeRng(freshSeed()), seen: called, ease: easeFor(prefs.level, true) }), shown: real };
+    return { sim: new PlaySim({ ...arc, ...frontOn(play, 1, 10), ...(forms ? { men: menOf(off, rosterOf(save, save.team), save.men, save.fullback) } : {}), off, def, play, call: callFor(play), look: real, los, rng: makeRng(freshSeed()), seen: called, ease: easeFor(prefs.level, true) }), shown: real };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [off, def, play, look, los, n, side, dLook]);
+  }, [off, def, play, look, los, n, side, dLook, front]);
   useEffect(() => (setDReady(false), setTray(null), setPicked(null)), [sim]);
   const flip = () => (setSide((x) => (x === "o" ? "d" : "o")), setResult(null), setTally(ZERO), setMade(false), setSheet("strip"));
   // The practice field is always 1st and 10. In "Surprise me" they don't tell you what they're in.
@@ -230,7 +239,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
         }
         sheet={
           calling !== "book" ? undefined : onD ? (
-            <DefenseSheet down={1} togo={10} yl={los} onPick={callLook} onBack={back} backLabel="Suggestions" />
+            <DefenseSheet front={forms ? { now: front, set: setFront } : undefined} down={1} togo={10} yl={los} onPick={callLook} onBack={back} backLabel="Suggestions" />
           ) : (
             <CallSheet extra={forms} down={1} togo={10} yl={los} history={called} look={look === "any" ? null : look} current={made ? sim.call.play : undefined} onPick={callPlay} onBack={back} backLabel={made ? undefined : "Suggestions"} />
           )
