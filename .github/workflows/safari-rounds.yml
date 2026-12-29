@@ -14,12 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: crash, version: new, n: 1, sha: d88942793d7635f761c7ab35598eb9fed43dc206 }
-          - { kind: draft, version: new, n: 1, sha: d88942793d7635f761c7ab35598eb9fed43dc206 }
-          - { kind: crash, version: live, n: 1, sha: c710771931c49c70113ddb7d2ff4a35f304c10f0 }
-          - { kind: crash, version: new, n: 2, sha: d88942793d7635f761c7ab35598eb9fed43dc206 }
-          - { kind: crash, version: live, n: 2, sha: c710771931c49c70113ddb7d2ff4a35f304c10f0 }
-          - { kind: crash, version: new, n: 3, sha: d88942793d7635f761c7ab35598eb9fed43dc206 }
+          - { kind: screens, version: new, n: 1, sha: d88942793d7635f761c7ab35598eb9fed43dc206 }
+          - { kind: screens, version: live, n: 1, sha: c710771931c49c70113ddb7d2ff4a35f304c10f0 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,7 +39,7 @@ jobs:
           if [ "${{ matrix.kind }}" = draft ]; then python3 ../tool/scripts/crash-rounds/lab.py; fi
           build() { bun --bun node_modules/vite/bin/vite.js build --config "$1" --outDir "$RUNNER_TEMP/built/$2" > "$RUNNER_TEMP/build-$2.log" 2>&1 || (tail -40 "$RUNNER_TEMP/build-$2.log"; exit 1); }
           build scripts/park/vite.build-career.config.ts career
-          if [ "${{ matrix.kind }}" = crash ]; then build scripts/crash-rounds/vite.play.config.ts play; build scripts/crash-rounds/vite.two.config.ts two; fi
+          if [ "${{ matrix.kind }}" != draft ]; then build scripts/crash-rounds/vite.play.config.ts play; build scripts/crash-rounds/vite.two.config.ts two; fi
       - name: Browser
         run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install playwright@1.66.1 >/dev/null && npx playwright install --with-deps webkit >/dev/null
@@ -55,10 +51,11 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: bun tool/scripts/crash-rounds/gate.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 5 2>&1 | tee "$RUNNER_TEMP/gate.log"
       - name: Games tour
-        if: always() && matrix.kind == 'crash'
+        if: always() && matrix.kind != 'draft'
         timeout-minutes: 14
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          ONLY: ${{ matrix.kind == 'screens' && 'football career game|2 on 2' || '' }}
         run: bun tool/scripts/crash-rounds/tour.ts "$RUNNER_TEMP/built" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/tour.log"
       - name: Draft
         if: matrix.kind == 'draft'

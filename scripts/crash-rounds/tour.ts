@@ -30,21 +30,23 @@ const SCREENS: [string, string, string][] = [
   ["2 on 2", "two", "park/two.html?go=1"],
   ["career home again", "career", "career.html?arcade=1&go=home&sport=nba"],
 ];
-const WORDS = /^(kick ?off|tip ?off|start|play|resume|continue|got it|next|snap|hike|man|two-man|blitz|cover|zone|inside|outside|quick|deep|screen|slant|mesh|verts|four verts|run)\b/i;
-for (const [name, d, path] of SCREENS) {
+const WORDS = /^(deuce|ready|again|kick ?off|tip ?off|start|play|resume|continue|got it|next|snap|hike|man|two-man|blitz|cover|zone|inside|outside|quick|deep|screen|slant|mesh|verts|four verts|run)\b/i;
+for (const [name, d, path] of SCREENS.filter(([n]) => !process.env["ONLY"] || process.env["ONLY"]!.split("|").includes(n))) {
   if (crashed) break;
   dir = d; web = gpu = 0; errs = [];
   let taps = 0, note = "";
   const t0 = Date.now();
   try {
     await p.goto(`http://127.0.0.1:${srv.port}/${path}`, { timeout: 200000 });
-    await p.locator("canvas").first().waitFor({ state: "attached", timeout: 150000 });
+    await p.locator("canvas, button:visible").first().waitFor({ state: "attached", timeout: 150000 });
   } catch (e: any) { note = "DID NOT OPEN: " + String(e.message).split("\n")[0]!.slice(0, 120); }
   const opened = (Date.now() - t0) / 1000;
   const until = Date.now() + (name.startsWith("career home") ? 15 : Number(secs)) * 1000;
   while (!note && Date.now() < until && !crashed) {
     await p.waitForTimeout(1500);
-    if (name.startsWith("career home") || name === "2 on 2") continue;
+    if (name.startsWith("career home")) continue;
+    // (2 on 2 plays itself once a quarterback is picked.)
+    if (name === "2 on 2" && (await p.locator("canvas").count())) continue;
     const list = p.locator("button:visible");
     const texts: string[] = await list.allInnerTexts().catch(() => []);
     const fits = texts.map((t, i) => [t.replace(/\s+/g, " ").trim(), i] as const).filter(([t]) => WORDS.test(t));
