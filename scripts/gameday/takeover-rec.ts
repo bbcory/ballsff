@@ -17,7 +17,7 @@ const [which, mode, skill, N] = [
   Number(process.argv[4] ?? 0.55),
   Number(process.argv[5] ?? 2),
 ];
-const POS = process.argv[6] ?? "WR", first = Number(process.argv[7] ?? 0), ids = { ...REC_IDS }, id = Object.keys(ids).find((k) => ids[k] === which)!;
+const POS = process.argv[6] ?? "WR", first = Number(process.argv[7] ?? 0), ids = { ...REC_IDS }, id = POS === "TE" && which === "go" ? "main.move" : Object.keys(ids).find((k) => ids[k] === which)!;
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3);
 const side = (t: number) => ({
   name: save.teams[t]!.nick,

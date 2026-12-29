@@ -4679,7 +4679,8 @@ export class PlaySim {
     const base = { yards: 0, air: airYds, target: r.id, td: false };
     // Out of play: past the back of the end zone or over a sideline. Nobody can catch that.
     if (this.o.los + air.y1 > 110) return this.finish({ ...base, kind: "inc", note: "Out the back of the end zone" });
-    if (air.x1 < 0 || air.x1 > FIELD_W) return this.finish({ ...base, kind: "inc", note: "Out of bounds" });
+    const edge = this.rule(r.id).edge ?? 0;
+    if (air.x1 < -edge || air.x1 > FIELD_W + edge) return this.finish({ ...base, kind: "inc", note: "Out of bounds" });
     // A ball with air under it can be run down; a bullet has to be on him.
     if (dR > (air.kind === "lob" ? 3 : air.kind === "touch" ? 2.6 : 2.3)) {
       if (d && dD < 1.1 && rng.next() < clamp(0.12 + (A(d.p, "bsk", 62) - 70) * 0.007, 0.04, 0.4) * (d.ab === "hawk" ? 1.5 : 1) * (1 + this.pk(d, "picks"))) return this.pickedOff(d, base);
@@ -4773,6 +4774,7 @@ export class PlaySim {
     }
     // Caught.
     r.x = r.x * 0.4 + air.x1 * 0.6;
+    if (edge) r.x = clamp(r.x, 0.7, FIELD_W - 0.7); // (His feet are in.)
     r.y = r.y * 0.4 + air.y1 * 0.6;
     this.catchY = r.y;
     this.ball.air = null;

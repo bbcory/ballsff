@@ -2,14 +2,17 @@
  * The receiver's takeovers (wide receiver, tight end): each does one thing in its own moment, and it costs him something every time. BB Players/TAKEOVERS-RECEIVER.md.
  * All of them are `instead`: what they were before was badges counted twice, on every ball.
  */
+import { FIELD_W } from "../design";
 import type { Ctx, TakeRule } from "./rule";
 
-export type RecTake = "double" | "spin";
+export type RecTake = "double" | "spin" | "go" | "sideline";
 
-export const REC_IDS: Record<string, RecTake> = { "hot.route": "double", "hot.yac": "spin" };
+export const REC_IDS: Record<string, RecTake> = { "hot.route": "double", "hot.yac": "spin", "main.yac": "go", "main.move": "go", "hot.jump": "sideline" };
 export const REC_LINES: Record<RecTake, string> = {
   double: "Head fake first: he bites hard, and your next cut leaves him. The fake costs you speed",
   spin: "Your spin keeps full speed, again and again. Spin at nobody and you stumble",
+  go: "Press RUN and you are gone, faster than ever for a second. With a man on you, you drop more",
+  sideline: "Along the sideline you catch nearly anything, feet in. You fall where you catch it",
 };
 
 export const REC = {
@@ -17,8 +20,16 @@ export const REC = {
   double: { more: 0.28, most: 0.88, time: 1.3, far: 0.95, keep: 0.5, pays: 1, gone: 1.1, plain: 0.6 },
   /** Make Them Miss. A spin takes nothing off his speed and is as good the second time; his other moves are worth less. With nobody this near (yards) it turns him into a stumble (seconds, share of his speed). */
   spin: { free: 1.25, wait: 0.7, others: 0.6, near: 3.4, stumbles: 0.7, slow: 0.55 },
+  /** Catch and Go. RUN pressed in time: he keeps this much of his speed, has it safe in this share of the time, and for so many seconds he is this much faster than he ever is; a man near the ball gets it out so much more. */
+  go: { keeps: 1, safe: 0.3, risk: 0.2, bursts: 1.2, fast: 1.16 },
+  /** Sideline King. This near the line (yards) he is so much surer with a man on him, and a ball so far past it is still his; there he falls toward it: he keeps this much of his speed, and it takes him so much longer to turn. */
+  sideline: { near: 7.5, out: 1.8, sure: 0.3, keeps: 0.15, drags: 0.35 },
 } as const;
 
+/** How he pressed: 1 = GO UP, 2 = RUN. */
+const RUN = 2;
+/** The ball is coming down by the sideline (or he is there, as long as nobody has thrown it). */
+const byLine = ({ sim, me }: Ctx) => { const x = sim.ball.air?.to === me.id ? sim.ball.air.x1 : me.x; return Math.min(x, FIELD_W - x) < REC.sideline.near; };
 /** The man on him, if anybody is. */
 const onHim = ({ sim, me }: Ctx) => sim.ents.find((d) => d.side === "d" && d.man === me.id);
 
@@ -52,5 +63,28 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
     // (The turn itself costs him nothing; one at nobody does.)
     run: (x, { sim }) => ({ ...x, sp: x.sp * (sim.t < (sim.takeMemo["stumbles"] ?? -1) ? REC.spin.slow : sim.spinT > 0 ? REC.spin.free : 1) }),
     beaten: (x, { sim }) => (x.move !== "spin" ? x : (sim.takeSaid("take:spin:won"), { stun: x.stun + 0.2, keep: 1, stumble: 0 })),
+  },
+  go: {
+    instead: true,
+    catching: (x) => ({ ...x, jump: x.jump - (x.pressed === RUN ? REC.go.risk : 0) }),
+    kept: (keep, { sim }) => {
+      if (sim.grabKind !== RUN) return keep;
+      sim.takeSaid("take:go");
+      sim.takeMemo["bursts"] = sim.t + REC.go.bursts;
+      return Math.max(keep, REC.go.keeps);
+    },
+    down: (secs, { sim }) => (sim.grabKind === RUN ? secs * REC.go.safe : secs),
+    run: (x, { sim }) => (sim.t < (sim.takeMemo["bursts"] ?? -1) ? { ...x, sp: x.sp * REC.go.fast } : x),
+  },
+  sideline: {
+    instead: true,
+    edge: REC.sideline.out,
+    catching: (x, ctx) => ({ ...x, jump: x.jump + (byLine(ctx) ? REC.sideline.sure : 0) }),
+    kept: (keep, ctx) => {
+      if (!byLine(ctx)) return keep;
+      ctx.sim.takeSaid("take:sideline");
+      return Math.min(keep, REC.sideline.keeps);
+    },
+    down: (secs, ctx) => (byLine(ctx) ? secs + REC.sideline.drags : secs),
   },
 };

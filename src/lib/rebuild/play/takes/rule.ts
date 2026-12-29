@@ -72,6 +72,8 @@ export interface TakeRule {
   ) => { reach: number; help: number; jump: number };
   /** How far off his hands the ball counts as being. */
   miss?: (off: number, ctx: Ctx) => number;
+  /** So many yards past the sideline a ball still comes down in his hands with his feet inside. */
+  edge?: number;
   /** The speed he keeps at the catch (times what he had). */
   kept?: (keep: number, ctx: Ctx) => number;
   /** Seconds coming down with it before he can be hit or run. */

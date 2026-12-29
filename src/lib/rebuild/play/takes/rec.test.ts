@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { doubleStep, recAsk } from "../../../../../scripts/film/rec-ask";
-import { RULES, takeOf } from ".";
+import { RULES, TAKE_LINE, takeOf } from ".";
 import type { Ctx } from "./rule";
 import { REC, REC_IDS } from "./rec";
 
@@ -45,6 +45,7 @@ describe("a receiver's takeovers", () => {
   it("are the receiver's and the tight end's, by the ids old careers have", () => {
     for (const [id, what] of Object.entries(REC_IDS)) for (const pos of ["WR", "TE"]) expect(takeOf(pos, id)).toBe(what);
     for (const id of Object.keys(REC_IDS)) expect(takeOf("QB", id)).toBeUndefined();
+    for (const what of Object.values(REC_IDS)) expect(TAKE_LINE[what].length).toBeLessThan(105);
     for (const what of Object.values(REC_IDS)) expect(RULES[what].instead).toBe(true);
   });
   it("Double Move: he bites more often than without it, not always, and who bit is left behind; it is instead of badges counted twice", () => {
@@ -68,5 +69,20 @@ describe("a receiver's takeovers", () => {
     expect(said).toEqual(["take:spin", "take:spin:none"]);
     const fits = (move: "spin" | "juke", timed: boolean) => rule.fits!(1, { move, how: "side", timed }, near);
     expect([fits("spin", true), fits("spin", false), fits("juke", true)]).toEqual([2, 1, 1]);
+  });
+  const catching = (over: object) => ({ me: { id: "me", x: 20 }, sim: { grabKind: 0, takeSaid: () => undefined, ball: { air: null }, ...over } }) as unknown as Ctx, ball = { reach: 1.9, help: 0, jump: 0, depth: 8, pressed: null as number | null };
+  it("Catch and Go: only with RUN, then nothing is lost, and with a man there it gets loose more", () => {
+    const go = RULES.go, run = catching({ grabKind: 2 }), other = catching({ grabKind: 1 });
+    expect([go.kept!(0.4, run), go.kept!(0.4, other)]).toEqual([1, 0.4]);
+    expect(go.down!(0.3, run)).toBeLessThan(go.down!(0.3, other));
+    expect(go.catching!({ ...ball, pressed: 2 }, run).jump).toBeLessThan(0);
+    expect(go.catching!({ ...ball, pressed: 1 }, other).jump).toBe(0);
+  });
+  it("Sideline King: surer by the line and nowhere else, and there he gets nothing after it", () => {
+    const king = RULES.sideline, by = catching({ ball: { air: { to: "me", x1: -0.8 } } }), mid = catching({ ball: { air: { to: "me", x1: 22 } } });
+    expect(king.catching!(ball, by).jump).toBeGreaterThan(0.1);
+    expect(king.catching!(ball, mid).jump).toBe(0);
+    expect(king.kept!(0.8, by)).toBeLessThan(0.2);
+    expect(king.kept!(0.8, mid)).toBe(0.8);
   });
 });
