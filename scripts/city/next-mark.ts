@@ -42,7 +42,8 @@ function make() {
   // (It is also the one tap to it from anywhere in town: walking there is never asked of him.)
   const line = document.createElement("button");
   line.type = "button";
-  line.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);z-index:5;max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:36px;padding:6px 14px;border:0;border-radius:999px;background:rgba(13,19,32,.82);color:#f3e6cc;font:700 13px system-ui,sans-serif";
+  // (Small and up beside the app's arrow, where it covers no sign of the street's.)
+  line.style.cssText = "position:fixed;left:calc(env(safe-area-inset-left) + 64px);top:calc(env(safe-area-inset-top) + 18px);z-index:5;max-width:calc(100vw - 80px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:32px;padding:0 11px;border:0;border-radius:999px;background:rgba(13,19,32,.82);color:#f3e6cc;font:700 12px system-ui,sans-serif";
   line.textContent = ask.game ? `Next game: ${ask.game.title} ›` : `Next: ${next.title} · ${SPOT[next.at].said} ›`;
   const go = document.createElement("button");
   go.type = "button";
