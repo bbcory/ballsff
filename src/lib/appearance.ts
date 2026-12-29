@@ -41,6 +41,8 @@ export function savedAppearance(profile?: { profile_accent?: string; profile_bac
 }
 
 export const APPEARANCE_CACHE_KEY = "bb-saved-appearance";
+/** "1": the new look's cards are cream. Kept on the phone. */
+export const LIGHT_CARDS_KEY = "bb-light-cards";
 
 // Executes in the document head before paint; only cosmetic values are cached.
 export const APPEARANCE_BOOT_SCRIPT = `(() => {
@@ -51,6 +53,10 @@ export const APPEARANCE_BOOT_SCRIPT = `(() => {
       const mine = localStorage.getItem("bb-app-design-mine");
       r.dataset.design = mine === "classic" || mine === "premium" ? mine : localStorage.getItem("bb-app-design") === "classic" ? "classic" : "premium";
     } catch { r.dataset.design = "premium"; }
+  } catch {}
+  try {
+    // The new look's cards are dark unless this phone chose "Light cards".
+    if (localStorage.getItem(${JSON.stringify(LIGHT_CARDS_KEY)}) === "1") document.documentElement.dataset.cards = "light";
   } catch {}
   try {
     const saved = JSON.parse(localStorage.getItem(${JSON.stringify(APPEARANCE_CACHE_KEY)}) || "null");

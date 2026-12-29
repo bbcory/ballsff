@@ -3,18 +3,42 @@ import { Check, Loader2, RotateCcw } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useAuth } from "@/lib/auth";
 import { updateMyProfile } from "@/lib/profile.functions";
 import { setMyDesign, useDesignChoice, useDesignMode } from "@/components/design-mode";
 import { PremiumAppearanceEditor } from "./premium-appearance-editor";
-import { APPEARANCE_PRESETS, BACKGROUND_OPTIONS, TRIM_OPTIONS, appearanceSchema, savedAppearance } from "@/lib/appearance";
+import { APPEARANCE_PRESETS, BACKGROUND_OPTIONS, LIGHT_CARDS_KEY, TRIM_OPTIONS, appearanceSchema, savedAppearance } from "@/lib/appearance";
 
 export function AppearanceEditor() {
   const design = useDesignMode();
   return <div className="space-y-6">
     <DesignPicker />
+    <LightCards />
     {design === "premium" ? <PremiumAppearanceEditor /> : <ClassicAppearanceEditor />}
   </div>;
+}
+
+/** The new look's cards: dark (the start) or cream. Only there while the new look is on. */
+function LightCards() {
+  const [light, setLight] = useState(() => typeof document !== "undefined" && document.documentElement.dataset["cards"] === "light");
+  if (!arcadeOn()) return null;
+  const pick = (on: boolean) => {
+    setLight(on);
+    if (on) document.documentElement.dataset["cards"] = "light";
+    else delete document.documentElement.dataset["cards"];
+    try {
+      localStorage.setItem(LIGHT_CARDS_KEY, on ? "1" : "0");
+    } catch { /* still applied */ }
+  };
+  return <section className="flex items-center justify-between gap-3">
+    <div>
+      <h2 className="text-base">Light cards</h2>
+      <p className="text-xs text-muted-foreground">Cream cards in Gameday and Career. Off keeps them dark.</p>
+    </div>
+    <Switch checked={light} onCheckedChange={pick} aria-label="Light cards" />
+  </section>;
 }
 
 /** Premium (default) or the original Classic look, just for this person on this device. */
