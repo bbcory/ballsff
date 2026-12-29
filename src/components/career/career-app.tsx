@@ -1,5 +1,4 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
-import { keptNight } from "@/lib/career/nba/engine/night";
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
@@ -10,6 +9,8 @@ import { Link } from "@tanstack/react-router";
 import { CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
 import type { CareerSport, Fact, GameAsk, GameResult, Stage, Todo } from "@/lib/career/contract";
 import { act, askFor, badgeBudget, beforeGame, badgesFree, finishGame, opensAtOnce, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
+import { dropNight, heldScore, keptNight } from "@/lib/career/nba/engine/night";
+import { heldScore as nflHeld, keptNight as nflKept } from "@/lib/career/nfl/engine/night";
 import { loadCost } from "@/lib/career/math";
 import { goalWords } from "@/lib/career/goals";
 import { towardLine, type Practice } from "@/lib/career/practice";
@@ -359,13 +360,26 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const drills = (t: Todo) => arcade && can.drill && (t.kind === "drill" || t.kind === "combine");
   const play = async (t: Todo, mode: "full" | "moments" | "sim") => {
     haptic("medium");
-    if (mode === "sim")
+    if (mode === "sim") {
+      // (A game he left in the middle is finished from where it stands.)
+      const left = heldFor(askFor(kit, save, t.id, "sim", earn));
+      const held = !left ? null : sport === "nfl" ? await import("@/lib/career/nfl/engine/open") : await import("./nba/engine/finish");
       return work(() => {
+        const done = held?.finishNight(askFor(kit, save, t.id, "sim", earn));
+        if (done) {
+          const out = finishGame(kit, save, t.id, done.ask, done.result, { show: !!arcade });
+          if (sport === "nba") dropNight();
+          set(out.save);
+          setTodo(null);
+          setAfter({ ask: done.ask, result: done.result, out, fans: save.story.followers });
+          return;
+        }
         const out = simGame(kit, save, t.id, { ...earn, show: !!arcade });
         set(out.save);
         setTodo(null);
         setAfter({ ask: out.ask, result: out.result, out, fans: save.story.followers });
       });
+    }
     const Screen = await loadGameScreen(sport);
     if (!Screen) return;
     setTodo(null);
@@ -668,7 +682,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
           <div className="rx-sheet">
             <h2 className="font-display text-[1.7rem] leading-none">Your game was cut off</h2>
-            <p className="mt-2 text-[16px] leading-snug">{keptNight() ? "The app closed in the middle of it. Play that game again and it goes on where it was." : "The app closed in the middle of it, so that game starts over from the beginning. Everything before it is safe: your player, your season and your results."}</p>
+            <p className="mt-2 text-[16px] leading-snug">{(sport === "nfl" ? nflKept() : keptNight()) ? "The app closed in the middle of it. Play that game again and it goes on where it was." : "The app closed in the middle of it, so that game starts over from the beginning. Everything before it is safe: your player, your season and your results."}</p>
             <button type="button" onClick={() => setCut(false)} className="rx-cta mt-4">
               OK
             </button>
@@ -825,8 +839,12 @@ function Minutes({ ask }: { ask: GameAsk }) {
   );
 }
 
+/** The score of a game of this one that he left in the middle, his side first. */
+const heldFor = (ask: GameAsk) => (ask.sport === "nfl" ? nflHeld(ask) : heldScore(ask));
+
 function Pregame({ stage, ask, canPlay, onPlay }: { stage: Stage; ask: GameAsk; canPlay: boolean; onPlay: (m: "full" | "moments" | "sim") => void }) {
   const arcade = useArcade();
+  const held = heldFor(ask);
   const [a, b] = ask.home ? [ask.them, ask.us] : [ask.us, ask.them];
   const about = (
     <>
@@ -865,7 +883,7 @@ function Pregame({ stage, ask, canPlay, onPlay }: { stage: Stage; ask: GameAsk; 
         <button type="button" onClick={() => onPlay("sim")} className="rx-choice">
           <span className="min-w-0 flex-1">
             <b>Sim it</b>
-            <span>Your ratings decide. You learn a little less than playing.</span>
+            <span>{held ? `Finishes the game you left, from ${ask.us.ab} ${held[0]}, ${ask.them.ab} ${held[1]}. Your ratings decide the rest.` : "Your ratings decide. You learn a little less than playing."}</span>
           </span>
           <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
         </button>

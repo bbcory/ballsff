@@ -1,5 +1,5 @@
 /**
- * City · doors with something behind them on Hoops Street and Gym Street, by FRESH CUTS' measure: a surround that stands out of the wall, a
+ * City · doors with something behind them on Hoops Street and Gym Street, by FRESH CUTS' measure: a surround that stands out of the wall,
  * step, a sign that says what goes on inside, a board sticking out over the pavement, a lamp, a warm window after dark and something left
  * outside. The pictures go into the streets' own sheet (no new draws); the shapes join the street's own. Feet; names are the town's own.
  */
@@ -30,14 +30,16 @@ interface Shop {
   ink: string;
   /** What is seen in the window. */
   in: "shoes" | "jars" | "nets" | "film" | "wash" | "cups" | "bikes" | "radio";
+  /** Serves over a lit counter, where the others have a door. */
+  counter?: boolean;
 }
 const SHOPS = {
   soles: { name: "SOLE DOCTOR", says: "torn? bring it in", wall: "#c9785c", wood: "#1f6f74", ink: "#f6efe2", in: "shoes" },
-  joy: { name: "MAMA JOY'S", says: "ice · fruit · cold water", wall: "#e9b44a", wood: "#8a3b2f", ink: "#fff6e2", in: "jars" },
+  joy: { name: "MAMA JOY'S", says: "ice · fruit · cold water", wall: "#e9b44a", wood: "#8a3b2f", ink: "#fff6e2", in: "jars", counter: true },
   nets: { name: "NETS & RIMS", says: "mended while you play", wall: "#8fb7ae", wood: "#27324f", ink: "#f6efe2", in: "nets" },
   film: { name: "THE FILM ROOM", says: "tuesdays at eight", wall: "#a5533c", wood: "#2b2f36", ink: "#ffd9a0", in: "film" },
   wash: { name: "NIGHT WASH", says: "uniforms by morning", wall: "#d8d2c4", wood: "#2f7f6a", ink: "#f6efe2", in: "wash" },
-  cafe: { name: "SIXTH MAN", says: "coffee for who waits", wall: "#f1e2c2", wood: "#b23a48", ink: "#fff6e2", in: "cups" },
+  cafe: { name: "SIXTH MAN", says: "coffee for who waits", wall: "#f1e2c2", wood: "#b23a48", ink: "#fff6e2", in: "cups", counter: true },
   wheels: { name: "SPOKES", says: "bikes lent, bring it back", wall: "#e58a6e", wood: "#3b5a7a", ink: "#f6efe2", in: "bikes" },
   radio: { name: "RADIO 88", says: "the whole street's scores", wall: "#8a6a86", wood: "#3b2a22", ink: "#ffe7b0", in: "radio" },
   cleats: { name: "CLEAT WORKS", says: "mud is extra", wall: "#8fae7a", wood: "#2d4a34", ink: "#f6efe2", in: "shoes" },
@@ -111,22 +113,66 @@ function front(c: C2, g: C2, s: Shop, seed: number) {
   g.fillStyle = "#3c3c3c";
   g.fillRect(4, 4, PW - 8, 44);
   text(g, s.name, PW / 2, 22, SIGN(27), "#fff", "center", PW - 20);
-  // The door.
+  // The door: shut, its roller shutter down and saying so (nothing is behind it, and it must not look as if something were); or, where
+  // they serve over a counter, no door at all: a lit hatch with what they sell.
   c.fillStyle = s.wood;
   c.fillRect(12, 60, 64, PH - 60);
-  c.fillStyle = "#f3c983";
-  rr(c, 20, 70, 48, 80, 6);
-  c.fill();
-  g.fillStyle = "#9a9a9a";
-  g.fillRect(20, 70, 48, 80);
-  c.fillStyle = s.wood;
-  c.fillRect(42, 70, 4, 80);
-  c.fillRect(20, 108, 48, 4);
-  c.fillStyle = "#e9b84a";
-  c.fillRect(62, 158, 6, 14);
-  c.fillRect(20, PH - 26, 48, 12);
-  c.fillStyle = "rgba(0,0,0,0.25)";
-  c.fillRect(20, 162, 36, 24);
+  if ((s as Shop).counter) {
+    const lit = c.createLinearGradient(0, 66, 0, 150);
+    lit.addColorStop(0, "#ffe6ad");
+    lit.addColorStop(1, "#e09a55");
+    c.fillStyle = lit;
+    c.fillRect(16, 66, 56, 84);
+    const disc = (px: number, py: number, r: number, ink: string) => ((c.fillStyle = ink), c.beginPath(), c.arc(px, py, r, 0, 7), c.fill());
+    /** A slatted crate, its front toward the street. */
+    const crate = (x: number, y: number, w: number, h: number) => {
+      c.fillStyle = "#8a5a30";
+      c.fillRect(x, y, w, h);
+      c.fillStyle = "#c98a55";
+      for (let k = 2; k < h - 2; k += 5) c.fillRect(x + 1, y + k, w - 2, 3);
+    };
+    if (s.in === "jars") {
+      // Small round fruit heaped in crates, a kind to each, two rows on the counter's shelves and one below it.
+      for (const [y, inks] of [[92, ["#e8803a", "#8fb23c"]], [122, ["#c8423a", "#f0c23a"]], [176, ["#f0c23a", "#e8803a"]]] as const)
+        inks.forEach((ink, k) => {
+          const x = 18 + k * 27;
+          for (let n = 0; n < 9; n++) {
+            const [px, py] = n < 5 ? [x + 3 + n * 4.7, y] : [x + 5.5 + (n - 5) * 4.7, y - 4.5];
+            disc(px, py, 3.1, ink);
+            disc(px - 1, py - 1, 1, "rgba(255,255,255,0.65)");
+          }
+          crate(x, y + 2, 25, 13);
+        });
+    } else {
+      // Cups in rows, and the machine behind the counter.
+      for (const y of [88, 108]) {
+        c.fillStyle = "#7a4a2c";
+        c.fillRect(16, y + 8, 56, 2);
+        for (let n = 0; n < 5; n++) (c.fillStyle = n % 2 ? "#f4f4f0" : s.wood), c.fillRect(19 + n * 11, y, 7, 8);
+      }
+      c.fillStyle = "#9aa4ad";
+      rr(c, 24, 122, 40, 28, 4);
+      c.fill();
+      for (const x of [34, 54]) disc(x, 132, 4, "#2b2f36");
+      for (let k = 0; k < 2; k++) crate(19 + k * 28, 172, 24, PH - 176);
+    }
+    g.fillStyle = "#b8b8b8";
+    g.fillRect(16, 66, 56, 84);
+  } else {
+    for (let y = 66; y < PH - 4; y += 9) {
+      c.fillStyle = "#aab2b8";
+      c.fillRect(16, y, 56, 7);
+      c.fillStyle = "#6d767d";
+      c.fillRect(16, y + 7, 56, 2);
+    }
+    c.fillStyle = "#2b2f36";
+    c.fillRect(38, PH - 14, 12, 5);
+    c.fillStyle = "#f6efe2";
+    rr(c, 18, 104, 52, 40, 4);
+    c.fill();
+    text(c, "BACK", 44, 119, SIGN(18), "#1b2233", "center", 46);
+    text(c, "SOON", 44, 137, SIGN(18), "#1b2233", "center", 46);
+  }
   // The window: a warm room, what is kept in it, the bars of the glass.
   const [wx, wy, ww, wh] = [90, 66, 98, 118];
   c.fillStyle = "#f6efe2";
@@ -182,6 +228,8 @@ export interface Door {
   cloth?: "coral" | "teal";
   /** What stands by it. */
   by: "plants" | "bench" | "board" | "crate";
+  /** Where along z the first-floor windows near it are (the street's painted bays): each gets a balcony and cloth over it. */
+  up?: number[];
 }
 export function doors(k: Kit, pics: Record<ShopKey, UV>, list: Door[], night: boolean) {
   const { G, F, L, box, slab, tube, ball, bar, halos } = k;
@@ -203,6 +251,39 @@ export function doors(k: Kit, pics: Record<ShopKey, UV>, list: Door[], night: bo
     rail(-wide / 2 - 0.9, wide / 2 + 0.9, 11.5, 12.3, 1.1);
     rail(-0.9, wide / 2 - 0.3, 2.0, 2.45, 0.75, col(s.wood));
     rail(-wide / 2 + 0.3, -1.1, 0.5, 0.85, 1.6, col("#d9cdb8"));
+    // Depth, so it is a shop and not a stage board: the window and the doorway each sit inside a frame that stands out of the wall,
+    // brackets carry the head, and a shutter's box or a serving counter juts out.
+    const dark = col("#2b2f36");
+    for (const [a0, a1] of [[-1.05, -0.75], [1.9, 2.02], [4.55, 4.85]] as const) rail(a0, a1, 2.45, 8.45, a1 - a0 < 0.2 ? 0.35 : 0.65);
+    rail(-1.2, 5.0, 8.45, 8.8, 0.9);
+    rail(-4.75, -4.45, 0.5, 8.6, 0.65);
+    rail(-1.35, -1.05, 0.5, 8.6, 0.65);
+    if ((s as Shop).counter) {
+      rail(-4.9, -0.9, 3.5, 3.85, 1.7, col("#b5794a"));
+      rail(-4.75, -1.05, 8.6, 8.9, 0.9, col(s.wood));
+    } else rail(-4.8, -1.0, 8.45, 9.15, 0.95, dark);
+    for (let i = 0; i < 6; i++) rail(-wide / 2 + 0.25 + i * 1.82, -wide / 2 + 0.55 + i * 1.82, 11.05, 11.5, 0.75);
+    // Upstairs: under each window a balcony one could stand on (floor, two brackets, an iron rail, what is kept on it), cloth over it.
+    for (const [n, wz] of (d.up ?? []).entries()) {
+      const a = (d.z - wz) * d.out;
+      const part = (a0: number, a1: number, y0: number, y1: number, o0: number, o1: number, c: THREE.Color) => {
+        const [p, q] = [P(a0, 0, o0), P(a1, 0, o1)];
+        slab(Math.min(p[0], q[0]), Math.max(p[0], q[0]), y0, y1, Math.min(p[2], q[2]), Math.max(p[2], q[2]), c);
+      };
+      part(a - 3.2, a + 3.2, 15.55, 15.95, 0, 1.7, trim);
+      for (const x of [-2.6, 2.4]) part(a + x, a + x + 0.3, 14.7, 15.55, 0, 1.0, col(s.wood));
+      part(a - 3.2, a + 3.2, 17.5, 17.7, 1.5, 1.65, dark);
+      for (let i = 0; i <= 8; i++) part(a - 3.2 + i * 0.787, a - 3.1 + i * 0.787, 15.95, 17.5, 1.52, 1.62, dark);
+      for (const x of [-3.2, 3.05]) part(a + x, a + x + 0.15, 17.5, 17.7, 0, 1.5, dark);
+      for (const [x, tone] of [[-2.2, "#5aa25a"], [2.1, n % 2 ? "#e8735a" : "#3f8a4a"]] as const) {
+        part(a + x - 0.45, a + x + 0.45, 15.95, 16.7, 0.4, 1.3, col("#b5633f"));
+        const [bx, , bz] = P(a + x, 0, 0.85);
+        ball(bx, 17.15, bz, 0.6, col(tone), {}, 0);
+      }
+      const uv = n % 2 ? L.awnTeal : L.awnCoral;
+      F.quad(P(a - 3.3, 21.9, 1.9), P(a + 3.3, 21.9, 1.9), P(a + 3.3, 23.1, 0), P(a - 3.3, 23.1, 0), uv, { cell: 5, k: 1.15 });
+      F.wall(P(a - 3.3, 21.35, 1.9), P(a + 3.3, 21.35, 1.9), 0.55, sub(uv, 0, 1, 0.55, 1), { cell: 5, sway: [0.03, 0.03] });
+    }
     // The board that sticks out, so it is read along the street.
     const zb = d.z + wide / 2 + 1;
     bar([at(0), 11, zb], [at(2.6), 11, zb], 0.07, col("#2b2f36"));
@@ -254,11 +335,11 @@ export function doors(k: Kit, pics: Record<ShopKey, UV>, list: Door[], night: bo
 }
 
 export const HOOPS_DOORS: Door[] = [
-  { shop: "joy", x: -24, z: 31, out: 1, cloth: "teal", by: "crate" },
-  { shop: "soles", x: -24, z: 18.6, out: 1, by: "bench" },
-  { shop: "wheels", x: 30, z: 0.5, out: -1, by: "board" },
-  { shop: "cafe", x: 30, z: 14.5, out: -1, cloth: "coral", by: "bench" },
-  { shop: "radio", x: 30, z: 30, out: -1, by: "plants" },
+  { shop: "joy", x: -24, z: 31, out: 1, cloth: "teal", by: "crate", up: [34.67] },
+  { shop: "soles", x: -24, z: 18.6, out: 1, by: "bench", up: [13.33] },
+  { shop: "wheels", x: 30, z: 0.5, out: -1, by: "board", up: [-2] },
+  { shop: "cafe", x: 30, z: 14.5, out: -1, cloth: "coral", by: "bench", up: [10, 22] },
+  { shop: "radio", x: 30, z: 30, out: -1, by: "plants", up: [34] },
 ];
 export const GYM_DOORS: Door[] = [
   { shop: "nets", x: -24, z: 24, out: 1, by: "crate" },

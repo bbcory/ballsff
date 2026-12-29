@@ -396,11 +396,14 @@ export function buildPlace(p: HisPlace, night: boolean): Place {
   const lit = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string) => glow.box(x0, x1, y0, y1, z0, z1, c, true);
   // Floor of boards, each its own tone, a joint here and there; ceiling; four walls with a skirting and a cornice.
   const boards = ["#b98a55", "#c49560", "#ae7f4c", "#bd9059"];
+  // (One floor, on past the doorway: walked in, the camera stands out there with that wall cut away, and sees it run to its feet.)
+  const under = maker(false), ON = D + 14;
+  const plank = (x0: number, x1: number, y0: number, y1: number, c: string) => under.add(new THREE.BoxGeometry(x1 - x0, y1 - y0, ON + D, 1, 1, Math.ceil((ON + D) / 0.7)), c, M((x0 + x1) / 2, (y0 + y1) / 2, (ON - D) / 2), true);
   for (let i = 0, x = -W; x < W - 0.01; x += 1.1, i++) {
     const x1 = Math.min(W, x + 1.1), cut = -D + 2 + ((i * 53) % 100) / 10;
-    slab(x, x1, -0.4, 0, -D, D, boards[i % 4]!);
-    slab(x, x + 0.035, 0, 0.006, -D, D, "#7d5530");
-    box(x, x1, 0, 0.007, cut, cut + 0.04, "#7d5530");
+    plank(x, x1, -0.4, 0, boards[i % 4]!);
+    plank(x, x + 0.035, 0, 0.006, "#7d5530");
+    under.box(x, x1, 0, 0.007, cut, cut + 0.04, "#7d5530");
   }
   slab(-W, W, H, H + 0.4, -D, D, "#efe6d4");
   slab(-W, W, 0, H, -D - 0.4, -D, "#56879c");
@@ -501,7 +504,9 @@ export function buildPlace(p: HisPlace, night: boolean): Place {
   box(7.1, W, 0, 0.6, -4.4, 2.4, PALE);
   if (p.sport === "nfl") k.add(new THREE.SphereGeometry(0.42, 16, 12), "#7a3f1d", M(-3.2, 0.32, -5.6, 0, 0.5, 0.1, [1.5, 0.75, 0.75]));
   else k.add(new THREE.SphereGeometry(0.45, 18, 13), "#d9702e", M(-3.2, 0.45, -5.6));
-  group.add(k.mesh(keep), glow.mesh(keep), woodFloor(keep, night ? "#7d6a6a" : "#e8cfa6", -W, W, -D, D, 0.007));
+  const floor = [under.mesh(keep), woodFloor(keep, night ? "#7d6a6a" : "#e8cfa6", -W, W, -D, ON, 0.007)];
+  for (const m of floor) m.name = "floor";
+  group.add(k.mesh(keep), glow.mesh(keep), ...floor);
 
   const glass = outside(keep, night, 5, 4.2, 0.4, "up");
   glass.position.set(4.8, 5.4, -D + 0.14);
@@ -533,7 +538,7 @@ export function buildPlace(p: HisPlace, night: boolean): Place {
   // one in the corner, daylight from the window, and dusk where two walls (or a wall and the floor) meet.
   const near = (x: number, y: number, z: number, at: [number, number, number], r: number) => Math.max(0, 1 - Math.hypot(x - at[0], y - at[1], z - at[2]) / r) ** 1.4;
   const shade = (x: number, y: number, z: number, out: number[]) => {
-    const d = [W - Math.abs(x), D - Math.abs(z), Math.min(y, H - y)].sort((a, b) => a - b);
+    const d = [W - Math.abs(x), z > D ? 9 : D - Math.abs(z), Math.min(y, H - y)].sort((a, b) => a - b);
     const corner = 1 - 0.34 * Math.max(0, 1 - Math.max(0, d[1]!) / 2.6);
     const top = near(x, y, z, [0, 7.2, 0], 12.5), lamp = near(x, y, z, [-6.9, 5, -5.6], 7), win = near(x, y, z, [4.6, 4.5, -5.6], 9);
     // (A little unevenness, as paint and wood have.)

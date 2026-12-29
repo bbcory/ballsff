@@ -1,0 +1,49 @@
+/**
+ * Career · Football — the game being played, kept on the phone so a reload goes on with it. Only what was done on each
+ * down is kept: the league's engine plays everything between them the same again (open.ts). One at a time, apart from
+ * the career save.
+ */
+import type { GameAsk } from "../../contract";
+import type { KeptDown } from "./session";
+
+const KEY = "bb-career-night-nfl";
+export interface Night {
+  of: string;
+  ask: GameAsk;
+  arcade: boolean;
+  rotate: boolean;
+  downs: KeptDown[];
+  /** Where it stood: his team's points, theirs, the quarter, seconds left in it. */
+  at: [number, number, number, number];
+  /** The last of `downs` was over and not yet booked: `at` is from before it. */
+  open?: boolean;
+}
+
+export const nightOf = (ask: GameAsk): string => [ask.seed, ask.player.first, ask.player.last, ask.us.ab, ask.them.ab, ask.home].join("|");
+
+export function keptNight(of?: string): Night | null {
+  try {
+    const n = JSON.parse(localStorage.getItem(KEY) ?? "null") as Night | null;
+    return n && (of === undefined || n.of === of) ? n : null;
+  } catch {
+    return null;
+  }
+}
+export const heldScore = (ask: GameAsk): [number, number] | null => {
+  const n = keptNight(nightOf(ask));
+  return n ? [n.at[0], n.at[1]] : null;
+};
+export function writeNight(night: Night) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(night));
+  } catch {
+    /* no room: a reload starts the game over, as it used to */
+  }
+}
+export function dropNight() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* nothing kept */
+  }
+}

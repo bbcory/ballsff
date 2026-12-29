@@ -3,7 +3,11 @@ import { makeRng } from "@/lib/games/rng";
 import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
 import { CareerGame, type GameTune } from "./game";
 import { askFor } from "./made-up";
-import { reopen, type Night } from "./night";
+import { heldScore, keepNight, nightOf, reopen, type Night } from "./night";
+import { finishNight } from "@/components/career/nba/engine/finish";
+
+const kept = new Map<string, string>();
+globalThis.localStorage ??= { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } as Storage;
 
 /** Where the night stands, for checking two are the same. */
 const stands = (g: CareerGame) => ({ box: g.eng.sides.map((s) => [s.score, s.st.map((r) => [...r])]), left: g.eng.left, per: g.eng.per, grade: [g.grader.total, g.grader.plays, g.grader.notes.length], mine: { ...g.byHand }, now: g.now && { ...g.now }, floor: g.hoop && [g.hoop.print(), g.hoop.gclock, [...g.hoop.score], [...g.hoop.fouls]] });
@@ -102,6 +106,77 @@ describe("a career game reopened in the middle", () => {
       }
     }, 120_000);
   }
+
+  it("a long night is written down as it goes: little is kept, little is played again, and it stands exactly where it was", () => {
+    for (const [tune, mode] of [[all, "full"], [{}, "full"]] as const) {
+      const g = new CareerGame(askFor(mode, 7), tune);
+      const rng = makeRng(12);
+      let steps = 0;
+      let due = 5000;
+      let checked = 0;
+      let most = 0;
+      let size = 0;
+      while (g.carry()) {
+        const t = new WholeThumb(g.hoop!, g.side, rng, "ordinary", "ordinary");
+        do {
+          t.press();
+          let over = g.tick();
+          if (over) break;
+          if (++steps >= due) {
+            due = steps + 5000;
+            const text = JSON.stringify({ log: g.log, stand: g.stand() });
+            size = Math.max(size, text.length);
+            const kept = JSON.parse(text) as { log: CareerGame["log"] };
+            most = Math.max(most, kept.log.reduce((a, e) => a + (e[0] === "steps" ? e[1] : 0), 0));
+            const back = new CareerGame(g.ask, g.tune);
+            back.again(kept.log);
+            expect(stands(back)).toEqual(stands(g));
+            // (And goes on the same as the one never left: what is pressed there is pressed here, across the next writing down.)
+            if (checked % 3 === 0) {
+              for (let i = 0; i < 9000; i++) {
+                const had = g.hoop!.inputs.length;
+                t.press();
+                for (const inp of g.hoop!.inputs.slice(had)) {
+                  const same: typeof inp = [back.hoop!.n, inp[1], inp[2], inp[3], inp[4]];
+                  back.hoop!.inputs.push(same);
+                  back.hoop!.apply(same);
+                }
+                over = g.tick();
+                expect(back.tick()).toBe(over);
+                steps++;
+                if (over) break;
+              }
+              expect(stands(back)).toEqual(stands(g));
+            }
+            checked++;
+            if (over) break;
+          }
+        } while (true);
+        g.settle();
+      }
+      console.log("SNAP", mode, steps, checked, most, size);
+      expect(checked).toBeGreaterThan(2);
+      expect(most).toBeLessThanOrEqual(4800);
+    }
+  }, 600_000);
+
+  it("a half-played night that is simmed is finished from where it stands", () => {
+    const g = new CareerGame(askFor("full", 7), all);
+    const rng = makeRng(12);
+    g.carry();
+    const t = new WholeThumb(g.hoop!, g.side, rng, "ordinary", "ordinary");
+    for (let i = 0; i < 6000; i++) {
+      t.press();
+      if (g.tick()) break;
+    }
+    const was = g.nowShows();
+    keepNight(nightOf(g.ask), g);
+    expect(heldScore(g.ask)).toEqual(was.score);
+    const done = finishNight(g.ask)!;
+    expect(done.result.score[0]).toBeGreaterThanOrEqual(was.score[0]);
+    expect(done.result.score[1]).toBeGreaterThanOrEqual(was.score[1]);
+    expect(done.result.stats["pts"]).toBeGreaterThanOrEqual(was.line.pts);
+  }, 120_000);
 
   it("a shift that was simmed is simmed the same when reopened", () => {
     const whole = play(all, 8, "full", -1, true);

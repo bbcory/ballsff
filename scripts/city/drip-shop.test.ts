@@ -43,9 +43,16 @@ describe("DRIP SHOP's room", () => {
     expect(goesOut(0, -5, 0, true)).toBe(false);
     expect(goesOut(...([IN_AT[0], IN_AT[1]] as const), 0, true)).toBe(false);
   });
-  it("looks into the room from the door's side, from further off when the phone is upright", () => {
-    expect(roomCam(false).from[2]).toBeGreaterThan(SHOP.bounds.z1);
-    expect(roomCam(true).from[2]).toBeGreaterThan(roomCam(false).from[2]);
+  it("stays behind him, between the side walls and under a ceiling, upright or lying", () => {
+    for (const upright of [true, false]) {
+      for (const [x, z, swing] of [[0, -1.4, 0], [-9, -8, 0.6], [9, -12, -0.6]] as const) {
+        const c = roomCam(upright, x, z, swing);
+        expect(c.from[2]).toBeGreaterThan(z);
+        expect(Math.abs(c.from[0])).toBeLessThan(SHOP.bounds.x1);
+        expect(c.from[1]).toBeLessThan(9);
+        expect(c.to[2]).toBeLessThan(z);
+      }
+    }
   });
 });
 

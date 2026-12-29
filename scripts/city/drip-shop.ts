@@ -84,6 +84,14 @@ export const puton = (o: Outfit, p: Piece): Outfit => (p.drip ? dripOn(o, p.drip
 export const goesIn = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && x < DOOR_IN && Math.abs(z - OUT_AT[1]) < 2.6 && Math.sin(way) < -0.7;
 /** In the room, on the mat in the doorway and walking out of the picture: out he goes. */
 export const goesOut = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && Math.abs(x) < 2.4 && z > -0.9 && Math.cos(way) > 0.7;
-/** The camera for the room: fixed, from the door's side; further back and higher when the phone is upright. */
-export const roomCam = (upright: boolean): { from: [number, number, number]; to: [number, number, number]; fov: number } =>
-  upright ? { from: [0, 18, 31], to: [0, 4.5, -9], fov: 70 } : { from: [0, 9.4, 12.6], to: [0, 4.5, -9], fov: 45 };
+/**
+ * The camera for a room walked in (the shop and his own place): inside it, behind him, as on the street, so the room fills the screen
+ * (Cory: a room is not a box in the middle of an empty picture). `swing`: how far the thumb has turned it from looking at the back
+ * wall; `half`: the room's half width, which it keeps inside of. It stays under his own place's ceiling (9 feet),
+ * and in that low room looks further down, so floor fills an upright phone and not ceiling.
+ */
+export const roomCam = (upright: boolean, x = IN_AT[0], z = IN_AT[1], swing = 0, half = 11): { from: [number, number, number]; to: [number, number, number]; fov: number } => {
+  const [fx, fz] = [-Math.sin(swing), -Math.cos(swing)];
+  const back = upright ? 14 : 11, side = half - 0.8;
+  return { from: [Math.max(-side, Math.min(side, x - fx * back)), upright ? 7.9 : 6.8, z - fz * back], to: [x + fx * 6, !upright ? 2.8 : half < 9 ? 0.6 : 3.2, z + fz * 6], fov: upright ? 62 : 46 };
+};
