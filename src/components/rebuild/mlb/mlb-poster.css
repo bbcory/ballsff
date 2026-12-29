@@ -28,7 +28,7 @@ html[data-poster] .mb .mb-tab span { color: inherit; }
 /* One gold button; the rest white; all inked. */
 html[data-poster] .mb .mb-cta.mb-cta { border: 3px solid #1b2233; border-radius: 16px; background: #ffc738; color: #1b2233; box-shadow: 0 5px 0 rgb(0 0 0 / .35); text-shadow: none; font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; letter-spacing: .05em; text-transform: uppercase; }
 html[data-poster] .mb .mb-cta.mb-cta:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 rgb(0 0 0 / .35); }
-html[data-poster] .mb .mb-cta.mb-cta:disabled { background: #d9cfb8; color: #4a5268; }
+html[data-poster] .mb .mb-cta.mb-cta:disabled { background: #d9cfb8; color: #4a5268; opacity: 1; }
 html[data-poster] .mb .mb-cta span { text-transform: none; }
 html[data-poster] .mb .mb-cta > span > span:first-child { text-transform: uppercase; }
 html[data-poster] .mb .mb-ghost { --muted-foreground: #4a5268; border: 2.5px solid #1b2233; border-radius: 14px; background: #fff; color: #1b2233; box-shadow: 0 3px 0 rgb(0 0 0 / .35); }
