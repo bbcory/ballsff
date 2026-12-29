@@ -15,7 +15,7 @@ import { StoryView } from "@/components/career/story-view";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "@/components/career/slots";
 import { NbaPractice } from "@/components/rebuild/nba/gameday/practice";
 import type { CareerSave, CareerSport, GameAsk } from "@/lib/career/contract";
-import { askFor, newCareer, simGame, type Kit } from "@/lib/career/core";
+import { askFor, newCareer, type Kit } from "@/lib/career/core";
 import { loadKit } from "@/lib/career/kit";
 import { blankBuild, settle } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
@@ -108,10 +108,13 @@ kit.world.now = (w, p) => {
   return { ...n, todos, team: n.team && { ...n.team, c: paint(q.get("c"), n.team.c), c2: paint(q.get("c2"), n.team.c2) } };
 };
 const save = q.get("old") ? ((await (await fetch(q.get("old")!)).json()) as CareerSave) : make(kit);
-// (&lose=1: the first roll of the dice on which the next game is lost.)
+// (&lose=1: the next game comes out the other way round.)
 if (q.get("lose")) {
-  const game = kit.world.now(save.world, save.player).todos.find((t) => t.kind === "game");
-  for (let seed = 1; game && seed < 200; seed++) if (!simGame(kit, { ...save, seed }, game.id, { show: true }).result.won) { save.seed = seed; break; }
+  const sim = kit.world.sim.bind(kit.world);
+  kit.world.sim = (a) => {
+    const r = sim(a);
+    return { ...r, score: [Math.min(...r.score), Math.max(...r.score)], won: false };
+  };
 }
 if (go === "front" && !q.get("cards")) await deleteCareer(sport, 0);
 else await writeCareer(q.get("quiet") ? { ...save, story: { ...save.story, queue: [] } } : save, cardOf(kit, save, 71));

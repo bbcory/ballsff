@@ -103,7 +103,7 @@ body:has(.cr[data-arcade]) > .rx-page:not(:has([data-fill])) > .rx-dock { backgr
 .rx-page .ar-line { position: relative; display: flex; align-items: center; gap: .8rem; margin-top: -1.4rem; padding: .65rem .8rem; }
 .ar-grade { flex: none; min-width: 4.2rem; padding: .35rem .3rem .1rem; border: 3px solid var(--ink); border-radius: 14px; background: var(--hm-room); color: #fff; font: 400 3.4rem/1 var(--font-display); text-align: center; }
 .ar-line b { min-width: 0; font: 400 1.9rem/1 var(--font-display); text-wrap: balance; }
-.ar-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; padding: .5rem .4rem; text-align: center; }
+.ar-stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .3rem; padding: .5rem .4rem; text-align: center; }
 .ar-stats dd { font-size: 1.0625rem; font-weight: 700; }
 .ar-stats dt { font-size: .75rem; font-weight: 600; color: var(--muted-foreground); }
 /* A loss: no rays, no colour to speak of. */
