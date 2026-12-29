@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { useApp } from "./use-app";
+import { button, Guide, type GuideStep } from "./guide";
 
 const SAY: Record<string, string> = {
   Home: "Your desk. The next game, the next decision, and anything that needs an answer. When you're not sure what to do, start here.",
@@ -16,9 +17,28 @@ const SAY: Record<string, string> = {
   League: "Standings, scores, leaders and news from everywhere else.",
 };
 
+const tab = (name: string) => button(".rx-nav-bar", name);
+const view = (name: string) => button(".rb-tabs", name);
+
+/** A football franchise's first week. The other sports still walk their bottom tabs. */
+const FIRST_WEEK: GuideStep[] = [
+  { say: "You're the boss now. Win games and stay under the cap." },
+  { say: "This is who plays for you. Tap Team.", at: tab("Team"), tap: true },
+  { say: "Depth chart: who starts. Tap it.", at: view("Depth chart"), tap: true },
+  { say: "Set it yourself, or tap Auto-set.", at: button(".rx-shell main", "Auto-set the whole") },
+  { say: "Office: this is your money left.", at: tab("Office"), tap: true },
+  { say: "Want somebody? Tap Trades and pick a team.", at: view("Trades"), tap: true },
+  { say: "Back to Hub. Play the game, or sim this week.", at: tab("Hub"), tap: true },
+];
+
 export function FranchiseTour() {
   const [app, set] = useApp();
-  return app.toured ? null : <TabTour say={SAY} last="Get to work" onDone={() => set({ toured: true })} />;
+  // The football bar is the one with Hub, Draft and League (the others have their own tabs).
+  const [football, setFootball] = useState<boolean | null>(null);
+  useEffect(() => setFootball(/^\/rebuild\/\d+$/.test(window.location.pathname)), []);
+  if (app.toured || football === null) return null;
+  const done = () => set({ toured: true });
+  return football ? <Guide steps={FIRST_WEEK} end="Get to work" onDone={done} /> : <TabTour say={SAY} last="Get to work" onDone={done} />;
 }
 
 /** The walk itself, for any screen with the bottom tabs. `say` = what each tab is for, by its name. */
