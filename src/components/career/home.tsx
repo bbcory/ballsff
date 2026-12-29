@@ -89,7 +89,7 @@ export function ArcadeHome(p: {
           {p.did}
           <h2>{p.goOn ? "That's a career" : (next?.title ?? "That's a career")}</h2>
           {!p.goOn && next?.note && <p>{next.note}</p>}
-          <button type="button" className="hm-go" onClick={() => (haptic("light"), p.goOn ? p.onRead() : next ? p.onNext(next) : p.onLegacy())}>
+          <button type="button" data-next className="hm-go" onClick={() => (haptic("light"), p.goOn ? p.onRead() : next ? p.onNext(next) : p.onLegacy())}>
             {go}
           </button>
           {also.map((t) => (

@@ -18,7 +18,7 @@ import { answered, offered } from "@/lib/career/tale/waiting";
 import { isTale, readsOn } from "@/lib/career/tale/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
-import { TabTour } from "@/components/rebuild/app/tour";
+import { CareerIntro } from "./intro";
 import { Dock, Page } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { Pills } from "@/components/rebuild/app/stage";
@@ -68,15 +68,6 @@ const playing = (v?: string | null) => {
     /* no storage: nothing to tell him */
   }
   return null;
-};
-/** The first career he opens gets a walk along the tabs. */
-const TOUR = "bb-career-toured";
-const SAY: Record<string, string> = {
-  Home: "What's next: a game, a practice, a choice, somebody who wants to talk to you. When you're not sure what to do, tap the big button.",
-  Player: "Your skills, badges, moves and look. Training points get spent here. A dot means there's something to place.",
-  Phone: "Everyone who has your number, and what strangers say about you. What you answer changes how people treat you later.",
-  Season: "The schedule, your spot on the depth chart, what the coaches think of you, and where the draft has you.",
-  Legacy: "Every season, every big night, and how close you are to the Hall of Fame.",
 };
 
 export type CareerView = "home" | "player" | "phone" | "season" | "legacy";
@@ -149,13 +140,6 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   useEffect(askOnTap, []);
   const [busy, setBusy] = useState(false);
   const [bye, setBye] = useState<{ vote: Fact; colors: { c: string; c2: string; word: string } } | null>(null);
-  const [tour, setTour] = useState(() => {
-    try {
-      return !localStorage.getItem(TOUR);
-    } catch {
-      return false;
-    }
-  });
   const [can, setCan] = useState({ game: false, drill: false });
   useEffect(() => {
     void Promise.all([loadGameScreen(sport), loadDrillScreen(sport)]).then(([g, d]) => setCan({ game: !!g, drill: !!d }), () => undefined);
@@ -495,7 +479,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               <section className="cr-next">
                 <h2>{next.title}</h2>
                 {next.note && <p>{next.note}</p>}
-                <button type="button" onClick={() => (drills(next) ? void practise(next) : start(next))} className="rx-cta">
+                <button type="button" data-next onClick={() => (drills(next) ? void practise(next) : start(next))} className="rx-cta">
                   {next.kind === "game" ? "Get ready" : next.kind === "drill" || next.kind === "combine" ? "Start" : next.kind === "advance" ? "Go on" : next.kind === "draft" ? "Watch it" : "Decide"}
                 </button>
                 {drills(next) && (
@@ -672,20 +656,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </div>
       )}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
-      {tour && view === "home" && !straight && !reading && !todo && !after && !night && !game && !drill && (
-        <TabTour
-          say={SAY}
-          last="Got it"
-          onDone={() => {
-            setTour(false);
-            try {
-              localStorage.setItem(TOUR, "1");
-            } catch {
-              /* private mode: it shows again next time */
-            }
-          }}
-        />
-      )}
+      <CareerIntro />
       {night && <DraftNight picks={night} me={p} onDone={() => setDraft(false)} />}
       {notes.length > 0 && !after && !night && (
         <Sheet title={notesWhen || now.when} onClose={() => setNotes([])}>
@@ -855,7 +826,7 @@ function Pregame({ stage, ask, canPlay, onPlay }: { stage: Stage; ask: GameAsk; 
   const ways = (
     <>
       <h2 className="rx-h !mb-2 mt-5">How do you want to play it?</h2>
-      <div className="grid gap-3" data-ways={arcade ? "1" : undefined}>
+      <div className="cr-ways grid gap-3" data-ways={arcade ? "1" : undefined}>
         <button type="button" disabled={!canPlay} onClick={() => onPlay("full")} className="rx-choice disabled:opacity-45">
           <span className="min-w-0 flex-1">
             <b>Play the game</b>

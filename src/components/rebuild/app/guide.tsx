@@ -4,6 +4,9 @@
  * with either look. A step whose button isn't there just has a Next.
  */
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import "./poster.css";
 
 export interface GuideStep {
   say: string;
@@ -11,6 +14,8 @@ export interface GuideStep {
   at?: () => Element | null | undefined;
   /** The step ends when he taps it. Without this there is a Next (and he may still tap). */
   tap?: boolean;
+  /** Nothing is dimmed or blocked and the card sits at the top: for a screen he has to fill in. */
+  open?: boolean;
 }
 
 /** The first button under `within` whose words start with `name`. */
@@ -19,7 +24,7 @@ export const button = (within: string, name: string) => () => [...document.query
 type Box = { x: number; y: number; w: number; h: number };
 const PAD = 5;
 
-export function Guide({ steps, end, onDone }: { steps: GuideStep[]; end: string; onDone: () => void }) {
+export function Guide({ steps, end, onDone, onSkip = onDone }: { steps: GuideStep[]; end: string; onDone: () => void; onSkip?: () => void }) {
   const [i, setI] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
   const [ready, setReady] = useState(false);
@@ -68,9 +73,10 @@ export function Guide({ steps, end, onDone }: { steps: GuideStep[]; end: string;
   const dim = "fixed bg-black/65";
   // The card goes on whichever side of the ring has more room.
   const below = box ? box.y + box.h / 2 < window.innerHeight / 2 : false;
-  return (
-    <div role="dialog" aria-label="Getting started">
-      {box ? (
+  // On the body, over pages that slide in; its own styles, so it looks the same from anywhere.
+  return createPortal(
+    <div role="dialog" aria-label="Getting started" className="rebuild ps-guide" data-arcade={arcadeOn() ? "1" : undefined}>
+      {step.open ? null : box ? (
         <>
           <div className={`${dim} inset-x-0 top-0 z-[60]`} style={{ height: Math.max(0, box.y) }} />
           <div className={`${dim} inset-x-0 bottom-0 z-[60]`} style={{ top: box.y + box.h }} />
@@ -83,23 +89,26 @@ export function Guide({ steps, end, onDone }: { steps: GuideStep[]; end: string;
       )}
       <div
         className="rx-panel !fixed inset-x-3 z-[62] mx-auto max-w-md p-4"
-        style={box ? (below ? { top: box.y + box.h + 12 } : { bottom: window.innerHeight - box.y + 12 }) : { bottom: "calc(6.5rem + var(--safe-bottom, 0px))" }}
+        style={step.open ? { top: "calc(3.8rem + var(--safe-top, 0px))" } : box ? (below ? { top: box.y + box.h + 12 } : { bottom: window.innerHeight - box.y + 12 }) : { bottom: "calc(6.5rem + var(--safe-bottom, 0px))" }}
       >
         <p className="text-[17px] font-semibold leading-snug">{step.say}</p>
         <div className="mt-3 flex items-center gap-3">
-          <span className="text-xs text-muted-foreground">
-            {i + 1} of {steps.length}
-          </span>
-          <button type="button" onClick={onDone} className="rx-alt !w-auto !min-h-11 ml-auto px-5">
+          {steps.length > 1 && (
+            <span className="text-xs text-muted-foreground">
+              {i + 1} of {steps.length}
+            </span>
+          )}
+          <button type="button" onClick={onSkip} className="rx-alt !w-auto !min-h-11 ml-auto px-5">
             Skip
           </button>
-          {(!step.tap || !box) && (
+          {(!step.tap || (!box && !step.open)) && (
             <button type="button" onClick={next} className="rx-cta !w-auto !min-h-11 px-7">
               {last ? end : "Next"}
             </button>
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

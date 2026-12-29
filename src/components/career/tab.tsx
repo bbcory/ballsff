@@ -17,6 +17,7 @@ import { CreatePlayer } from "./create";
 import { OpenCreate, writeDraft } from "./open-create";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
+import { CareerIntro, startIntro } from "./intro";
 import { PLAIN_LOOK } from "./look-editor";
 import { keep, slotParam } from "./use-career";
 
@@ -49,6 +50,7 @@ export function CareerTab() {
     void loadKit(sport).then((k) => !gone && setKit(k), () => !gone && (setFailed(true), setKit(null)));
     return () => void (gone = true);
   }, [sport, n]);
+  useEffect(() => void startIntro(), []);
   const open = (slot: number) => void navigate({ to: "/rebuild/$slot", params: { slot: slotParam(sport, slot) }, search: { tab: "hub" } });
   /** Keeps a new player. The spots are read again first, so he never lands on somebody kept since this page opened. */
   const starting = useRef(false);
@@ -130,6 +132,7 @@ export function CareerTab() {
         </button>
       )}
       <p className="mt-3 text-center text-[12px] text-muted-foreground">{cards && (free < 0 ? "All three spots are full. Delete one to start another." : `${SLOTS - mine.length} of ${SLOTS} spots open. Kept on this phone.`)}</p>
+      <CareerIntro />
       {making !== null && kit && (
         <Make
           kit={kit}
