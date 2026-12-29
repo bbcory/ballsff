@@ -2,7 +2,6 @@
  * Park in the app, its first door: three on three against the computer's teams. Only where the arcade look is on (the site admin), from
  * Gameday's basketball page. The menu, the courts and playing with friends come in its place later (BB Players/PARK.md).
  */
-import { Repeat } from "lucide-react";
 import { invited } from "@/lib/park/net/invite";
 import { cageTwoOn } from "@/lib/park/net/cage-two";
 import { pairsOn } from "@/lib/park/game/pairs";
@@ -53,9 +52,7 @@ import { firstBasket, firstDone,
   dropCutOff,
   GYM,
   keepCutOff,
-  keepGuard,
   keepLast,
-  keptGuard,
   lastTeam,
   phone,
   recordOf,
@@ -478,8 +475,8 @@ function Game({
       // (A gym game still wants a team's id; it isn't used.)
       foe: five ? PARK_TEAMS[0]!.id : foe,
       ...(five ? { gym: { them: five.them } } : {}),
-      // (The button in the corner, as he left it. Not in the gym.)
-      ...(!five && keptGuard(phone()) === "B" ? { ahead: true } : {}),
+      // (Three on three: the man on the ball cuts you off, for both teams. Cory, Dec 29. Not the gym.)
+      ...(!five ? { ahead: true } : {}),
       // (His five's run so far, for the drawing only: no rule reads it.)
       ...(five ? { wins: gym.wins } : {}),
       // (His very first game: a wide gold on the bar until his first basket.)
@@ -709,16 +706,13 @@ function Hud({
         </div>
       </Card>
     );
-  const guard = foe === GYM ? null : <GuardButton game={game} />;
   const back = !game.cleared && !game.checking && sim.phase === "live";
   const rules = sim.park!.rules;
   const two = winByTwo(sim.score, rules.to, rules.by);
   const says = met && sim.n * STEP < MET_SECS && !sim.score[0] && !sim.score[1] ? met : null;
-  if (!back && !two && !says) return guard;
+  if (!back && !two && !says) return null;
   return (
-    <>
-    {guard}
-    <div className={`pointer-events-none absolute left-[max(0.75rem,var(--side-l,0px))] z-20 flex flex-col items-start gap-1.5 ${guard ? "top-[118px]" : "top-[66px]"}`}>
+    <div className="pointer-events-none absolute left-[max(0.75rem,var(--side-l,0px))] top-[66px] z-20 flex flex-col items-start gap-1.5">
       {two && <Note>WIN BY TWO</Note>}
       {says && (
         <p className="max-w-[250px] rounded-2xl rounded-tl-sm border border-border bg-background/90 px-3.5 py-2 text-[15px] font-semibold leading-snug">
@@ -729,37 +723,11 @@ function Hud({
       {/* (His own is said at the arc: practice.tsx.) */}
       {back && sim.offTeam !== 0 && <Note>THEY HAVE TO TAKE IT BACK</Note>}
     </div>
-    </>
   );
 }
 
 /** So long into the game one of theirs has his say about last time (seconds). */
 const MET_SECS = 5;
-
-/** What the button calls the two. (It was a round "A": three of three people new to it had no idea what that is.) */
-const GUARDS = { A: "normal", B: "cuts you off" } as const;
-/** A or B, under the score (beside it the button lay over the backboard): how the man on the ball guards, for both teams, from the next step on. (Park is the site admin's alone for now, and so is this.) */
-function GuardButton({ game }: { game: ParkGame }) {
-  const [on, setOn] = useState(() => !!game.sim.arc?.rules.ahead);
-  return (
-    <button
-      type="button"
-      aria-label={`Defense: ${GUARDS[on ? "B" : "A"]}. Tap for: ${GUARDS[on ? "A" : "B"]}`}
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={() => {
-        game.guard(!on);
-        keepGuard(phone(), on ? "A" : "B");
-        setOn(!on);
-      }}
-      className="absolute left-[max(0.75rem,var(--side-l,0px))] top-[66px] z-30 flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold active:scale-95"
-    >
-      <span>
-        <span className="text-foreground/70">Defense:</span> {GUARDS[on ? "B" : "A"]}
-      </span>
-      <Repeat className="h-4 w-4 text-primary" aria-hidden />
-    </button>
-  );
-}
 
 function Note({ children }: { children: string }) {
   return (
