@@ -101,7 +101,7 @@ describe("playing a franchise game", () => {
           game.keep(s);
           if (++marks % 9 !== 0) continue;
           const was = { score: [...h.score], left: h.gclock / HZ, fouls: [...h.fouls], five: [0, 1].map((t) => h.ents.filter((x) => x.team === t).map((x) => x.pl.id)) };
-          const ball = s.live!.now!.ball;
+          const ball = s.live!.stand!.game.game["ball"];
           s = JSON.parse(JSON.stringify(s)) as NbaSave;
           game = new PlayedGame(s, userGameToday(s)!, 4, opts);
           const e = game.live.sim;

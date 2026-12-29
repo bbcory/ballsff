@@ -1,4 +1,5 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
+import { keptNight } from "@/lib/career/nba/engine/night";
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
@@ -667,7 +668,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
           <div className="rx-sheet">
             <h2 className="font-display text-[1.7rem] leading-none">Your game was cut off</h2>
-            <p className="mt-2 text-[16px] leading-snug">The app closed in the middle of it, so that game starts over from the beginning. Everything before it is safe: your player, your season and your results.</p>
+            <p className="mt-2 text-[16px] leading-snug">{keptNight() ? "The app closed in the middle of it. Play that game again and it goes on where it was." : "The app closed in the middle of it, so that game starts over from the beginning. Everything before it is safe: your player, your season and your results."}</p>
             <button type="button" onClick={() => setCut(false)} className="rx-cta mt-4">
               OK
             </button>
