@@ -73,7 +73,6 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
   }
   const cam = new THREE.PerspectiveCamera(38, W / Ht, 0.5, 9000);
   const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? keep(graded(new Picture(4, FINISH))) : null;
-  const atEnd = waiter();
   const frame = () => {
     if (!town.on) r.setSize(W, Ht);
     cam.fov = num("fov", W > Ht ? 38 : 62);
@@ -177,6 +176,7 @@ const lotTale = new ElsewhereTale("THE LOT", {
   },
 });
 /** One step of everything: him by the thumb, the camera behind him, the ring. */
+const atEnd = waiter();
 function stride(dt: number, t: number) {
   const p = hand.push();
   if (lotTale.step(dt, p.much === 0 && !me.away && !now.part.catching.playing())) return;
