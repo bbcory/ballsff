@@ -272,7 +272,7 @@ export class Coach {
 // ---------------------------------------------------------------- while he sits
 
 /**
- * Words that name points without being the score. Both say whose they are: "You're up 3" about the minutes he sat
+ * Words that name points without being the score. Both say whose they are: a bare "up 3" about the minutes he sat
  * read as the game's score, with his team down 6.
  */
 export const reliefWords = (diff: number): string =>
