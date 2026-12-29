@@ -18,6 +18,8 @@ export interface ParkOwner {
   c: string;
   c2: string;
 }
+/** A team's court is under the team's one name, wherever it is painted: the board, the floor, the banners. */
+export const ownerOf = (t: ParkOwner): ParkOwner => ({ name: t.name, ab: t.ab, c: t.c, c2: t.c2 });
 let on: ParkCourt | null = null;
 export { setParkNight } from "./hour";
 export const parkCourt = () => on;
