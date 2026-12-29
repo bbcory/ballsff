@@ -83,7 +83,7 @@ function Screen({ kit, save }: { kit: Kit; save: CareerSave }): ReactNode {
     const names = ["Marcus Bell", "Theo Grant", "Dre Whitlock", "Omar Diallo", "Cal Reyes"];
     const picks = names.map((name, i) => ({ round: 1, pick: i + 1, team: `The ${TEAMS[i]!.name}`, ab: TEAMS[i]!.ab, c: TEAMS[i]!.c, name, pos: "SG", from: "State" }));
     const mine = { round: 1, pick: 1, team: `The ${team.name}`, ab: team.ab, c: team.c, name: "Jay Rivers", pos: "SG", from: "Akron", me: true, say: "He'll start on day one." };
-    return <>{under}<DraftNight picks={(hit ? [mine] : [...picks, mine]) as never} me={me} save={{ ...save, story: { ...save.story, cast: { ...save.story.cast, parent: q.get("parent") ?? "Mom" } } }} onDone={nothing} /></>;
+    return <>{under}<DraftNight picks={(q.get("undrafted") ? picks : hit ? [mine] : [...picks, mine]) as never} me={q.get("ht") ? { ...me, body: { ...me.body, ht: Number(q.get("ht")) } } : me} save={{ ...save, player: q.get("ht") ? { ...me, body: { ...me.body, ht: Number(q.get("ht")) } } : me, story: { ...save.story, cast: { ...save.story.cast, parent: q.get("parent") ?? "Mom" } } }} onDone={nothing} /></>;
   }
   if (go === "contract" || go === "sign") {
     const todo = { id: "c", kind: "contract", title: "Free agency", options: TEAMS.slice(0, 4).map((t, i) => ({ id: "o" + i, label: `${i ? "" : "Re-sign with the "}${t.name}`, note: `${4 - i} years, $${22 + i * 3}M a year`, c: t.c })).concat([{ id: "w", label: "Wait a week", note: "See who else calls", c: "" }] as never) };

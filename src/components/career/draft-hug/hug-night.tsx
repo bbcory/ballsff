@@ -62,6 +62,8 @@ export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: Car
         watch.observe(el);
         let raf = 0, start = 0, was = 0;
         const frame = (now: number) => {
+          // (The clock the page can be filmed by.)
+          now = performance.now();
           start ||= now;
           const t = (now - start) / 1000, dt = was ? Math.min(0.05, (now - was) / 1000) : 1 / 60;
           was = now;

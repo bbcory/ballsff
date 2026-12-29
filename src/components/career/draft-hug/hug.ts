@@ -85,14 +85,19 @@ export function inside(a: Person, b: Person) {
   return worst;
 }
 
-/** The parent's hand on the back of his head: which arm, from which side, how far off the middle of it. */
-export const HAND = { s: 0, out: [0.2, 0.15, 1] as [number, number, number], r: 0.075, up: 0.03 };
+/** The parent's hand on the back of his head: which arm, from where on it (his head's own: back is -z), how far off its middle. */
+export const HAND = { s: 1, out: [0, 0.45, -1] as [number, number, number], r: 0.085, up: 0.045 };
 
 /** A hand onto him: reached toward a place on him, then laid on it, palm in. `round`: the middle of what it lies on. */
 function lay(p: Person, s: 0 | 1, round: THREE.Vector3, out: THREE.Vector3, r: number, k: number) {
   p.ath.stretch(s, C.copy(round).addScaledVector(out, r), k);
   p.ath.hug(s, round, r, k);
 }
+
+/** The parent is well below him: their head is under his, not in front of it. */
+const low = (him: Person, them: Person) => him.H - them.H > 0.35;
+/** How far each stands to the side, so the heads pass (times the size of the pair). */
+const apart = (him: Person, them: Person) => (low(him, them) ? 0.3 : 0.5);
 
 /**
  * Both of them, `t` seconds in. They face each other along x, a little to each other's side so the heads pass.
@@ -103,9 +108,11 @@ export function pose(him: Person, them: Person, t: number, dt = 1 / 30) {
   const size = (him.H + them.H) / 2 / 6.4;
   const tall = (him.H - them.H) / size;
   const bend = Math.max(-0.45, Math.min(1.15, tall * 0.8));
+  // (His arms go round below the shoulders, so the parent's can reach up to his head.)
   // (A lot taller: he sinks a little too, as with bent knees. The shot is from the waist up.)
   const sink = Math.max(0, tall - 0.15) * 0.55 * size;
   const near = ease((t - HOLDS + 0.45) / 0.55);
+  const aside = apart(him, them) * size;
   const rock = 0.03 * Math.sin((t - HOLDS) * 3.2) * m.arms;
 
   him.face?.wears({ ...(t < HOLDS ? mix(WAIT, WOW, m.hears) : mix(mix(WOW, MELT, m.melt), JOY, m.joy)), shut: m.shut, tears: m.melt });
@@ -115,9 +122,9 @@ export function pose(him: Person, them: Person, t: number, dt = 1 / 30) {
   them.at.visible = t >= HOLDS - 0.45;
   let gap = (3.6 - (3.6 - 1.05) * near) * size;
   for (let go = 0; go < 6; go++) {
-    him.at.position.set(gap / 2, -sink * near, 0.3 * size);
+    him.at.position.set(gap / 2, -sink * near, aside);
     him.at.rotation.set(0, -Math.PI / 2 + rock, 0);
-    them.at.position.set(-gap / 2, -Math.max(0, -tall - 0.15) * 0.55 * size * near, -0.3 * size);
+    them.at.position.set(-gap / 2, -Math.max(0, -tall - 0.15) * 0.55 * size * near, -aside);
     them.at.rotation.set(0, Math.PI / 2 + rock, 0);
     stand(him, 0.3 + t * 0.05, t);
     stand(them, 0.5 + t * 0.04, t);
@@ -145,12 +152,14 @@ export function pose(him: Person, them: Person, t: number, dt = 1 / 30) {
 
   const k = m.arms;
   // The parent's hand on the back of his head, the other on his back. Theirs first: his arms go round outside them.
-  where(him, "head", A);
-  A.y += HAND.up * him.H;
-  lay(them, HAND.s as 0 | 1, A, DIR.set(...HAND.out).normalize(), HAND.r * him.H, k);
+  // Where the back of his head is goes with how he has turned it.
+  him.ath.bones[bone("head")]!.getWorldQuaternion(Q);
+  where(him, "head", A).addScaledVector(DIR.set(0, 1, 0).applyQuaternion(Q), HAND.up * him.H);
+  DIR.set(...HAND.out).normalize().applyQuaternion(Q);
+  lay(them, HAND.s as 0 | 1, A, DIR, HAND.r * him.H, k);
   where(him, "chest", A).lerp(where(him, "spine", B), 0.6);
   lay(them, (1 - HAND.s) as 0 | 1, A, DIR.set(1, 0, -0.5).normalize(), 0.092 * him.H, k);
-  for (const [s, high, side] of [[0, 0.75, 0.5], [1, 0.1, -0.5]] as const) {
+  for (const [s, high, side] of [[0, 0.15, 0.5], [1, -0.15, -0.5]] as const) {
     where(them, "spine", A).lerp(where(them, "chest", B), high);
     lay(him, s, A, DIR.set(-1, 0, side).normalize(), 0.092 * them.H, k);
   }
@@ -180,8 +189,9 @@ export function view(him: Person, them: Person, t: number, aspect: number, cam: 
     const mid = C.copy(A).add(B).multiplyScalar(0.5);
     const u = t - HOLDS;
     const d = ((1.3 - 0.07 * Math.max(0, u)) * size) / tanW(33);
-    // Over the parent's shoulder from his side of it, so his face is seen.
-    DIR.set(-0.6 + 0.03 * u, 0.16, 1).normalize();
+    // A shorter parent: from the side, his face over their shoulder. One his size: over the parent's shoulder, the two heads side by side.
+    if (low(him, them)) DIR.set(-0.08 + 0.04 * u, 0.14, 1).normalize();
+    else DIR.set(-0.62 + 0.03 * u, 0.15, 0.8).normalize();
     cam.position.copy(mid).addScaledVector(DIR, d);
     cam.lookAt(mid.x, mid.y - 0.38 * size, mid.z);
   }
