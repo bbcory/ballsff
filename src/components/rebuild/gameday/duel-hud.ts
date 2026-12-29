@@ -52,8 +52,8 @@ function swing(s: PlaySim, a: { x: number; y: number }, b: { x: number; y: numbe
   }
   return turn;
 }
-/** `near`: how far off the ball is when half of the change to its shot has happened; the others are yards for each yard it is off. */
-const BALL = { most: 32, near: 4, out: 0.22, up: 0.4, z: 0.45, aside: 1, fits: 6, speed: 11, ramp: 0.5, stands: 30 };
+/** `near`: how far off the ball is when half of the change to its shot has happened; `dot`: the farthest (yards) the camera may be asked to go from him; the others are yards for each yard it is off. */
+const BALL = { most: 32, near: 4, out: 0.22, up: 0.4, z: 0.45, aside: 1, fits: 6, speed: 11, ramp: 0.5, stands: 30, dot: 46 };
 
 export function duelShot(s: PlaySim, wide: boolean): CamWant {
   if (s.oo!.guard) {
@@ -77,7 +77,7 @@ export function duelShot(s: PlaySim, wide: boolean): CamWant {
 }
 
 /** As it was on the last picture before the ball was in the air: the way the phone was held at the snap, and which way the receiver's camera faced (radians from straight downfield). */
-const before = new WeakMap<PlaySim, { wide: boolean; yaw: number }>();
+const before = new WeakMap<PlaySim, { wide: boolean; yaw: number; far?: boolean }>();
 
 /**
  * Phone held sideways only. The ball on its way to him comes from behind this camera and from the side. So the camera goes back to behind the two of them,
@@ -92,8 +92,12 @@ function withBall(s: PlaySim, me: { x: number; y: number }, shot: CamWant): CamW
   let fx = mix(shot.fx, me.x + (b.x - me.x) * 0.5), at = mix(shot.fy, fy), B = mix(shot.back, back), high = mix(shot.height, shot.height + far * BALL.up + b.z * BALL.z + wide * 0.6);
   const A = mix(shot.ahead, shot.ahead * (1 - k) + (shot.ahead * 0.5 + far * 0.5) * k);
   // (The way it faced before the throw, kept: the swing round him that gives that same heading from this far back.)
-  const yaw = before.get(s)?.yaw ?? 0;
-  return { ...shot, fx, fy: at, back: B, height: high, ahead: A, orbit: yaw + Math.asin(Math.max(-1, Math.min(1, (A / B) * Math.sin(yaw)))), speed: BALL.speed };
+  const rec = before.get(s), yaw = rec?.yaw ?? 0, orbit = yaw + Math.asin(Math.max(-1, Math.min(1, (A / B) * Math.sin(yaw))));
+  // (Settled once, as the ball leaves: a throw that would draw the camera so far off that he is a dot keeps the camera behind him to the end.)
+  const off = Math.hypot(back * Math.sin(yaw) + (b.x - me.x) * 0.5, me.y - fy + back * Math.cos(yaw), shot.height + far * BALL.up + b.z * BALL.z + wide * 0.6);
+  if (rec && rec.far === undefined) rec.far = off > BALL.dot;
+  if (rec?.far) return shot;
+  return { ...shot, fx, fy: at, back: B, height: high, ahead: A, orbit, speed: BALL.speed };
 }
 
 const WORD: Record<string, [string, string]> = { by: ["BY HIM", GREEN], jammed: ["HELD UP", RED], even: ["EVEN", WHITE], open: ["OPEN", GREEN], step: ["HALF A STEP", WHITE], covered: ["HE'S ON YOU", RED], trip: ["TOO SOON", RED] };
