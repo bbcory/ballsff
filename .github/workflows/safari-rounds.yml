@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: published, n: 1, sha: 754c78366ac301e96bb8a982d17d365766d637ea }
+          - { kind: cross, version: joined, n: 1, tour: true, sha: 44154d86e040682acd30b93d36fc06ff87758775 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -74,6 +74,13 @@ jobs:
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/cross.log"
+      - name: Every street by day and by night
+        if: always() && matrix.tour
+        timeout-minutes: 20
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          for h in day night; do HOUR=$h SHOTS=1 CROSSINGS=4 bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/$h.log"; done
       - name: Result
         if: always()
         run: |
@@ -86,6 +93,7 @@ jobs:
             msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~$walked~"
           fi
           for f in tour.log draft.log leave.log cross.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
+          for h in day night; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
           echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-6000)"
       - uses: actions/upload-artifact@v4
         if: always()

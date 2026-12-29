@@ -12,6 +12,9 @@ const c = await b.newContext({ viewport: { width: 874, height: 402 }, deviceScal
 await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
 await c.addInitScript(count);
 await c.addInitScript(() => { try { localStorage.setItem("bb-arcade", "1"); localStorage.setItem("bb-career-toured", "1"); localStorage.setItem("bb-career-intro", "012345"); } catch {} });
+// (HOUR=day|night: the whole town stands at that hour. SHOTS=1: each street is walked to its far end, with a picture on the way.)
+const HOUR = process.env["HOUR"] || "", SHOTS = !!process.env["SHOTS"];
+if (HOUR) await c.addInitScript((h: string) => { if (location.pathname.includes("park-town")) { const q = new URLSearchParams(location.search); q.set("hour", h); history.replaceState(null, "", `${location.pathname}?${q}`); } }, HOUR);
 const p = await c.newPage();
 let dead = "", errs: string[] = [];
 p.on("crash", () => (dead = "PAGE DIED"));
@@ -94,6 +97,14 @@ for (let n = 1; n <= MOST && !dead; n++) {
   await thumb("pointerup", tx, ty);
   await p.waitForTimeout(3000);
   done = n;
+  if (SHOTS) {
+    let k = 0;
+    for (const z of [-15, -55, -95]) {
+      await to(0, z, 14000);
+      await p.screenshot({ path: `${out}/${HOUR}-${n}-${want}-${++k}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+    }
+    console.log(`SUMMARY ${n} toured ${want}: to ${JSON.stringify(await at())}`);
+  }
   console.log(`SUMMARY ${n} ${from}>${want}: there in ${((over - began) / 1000).toFixed(1)} s, walks after ${walks < 0 ? "NEVER" : walks.toFixed(1) + " s"}; ${await read()}${dead ? " " + dead : ""}`);
   if (n === 1 || n % 10 === 0) await p.screenshot({ path: `${out}/after-${n}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
 }
