@@ -12,7 +12,9 @@ const CORAL = "#c4604a";
 const AMBER = "#d9a23c";
 
 /** A painted ball in its ring, as at the middle of a court. */
-export function middle(c: C2, x: number, z: number, r: number) {
+export function middle(c: C2, x: number, z: number, asked: number) {
+  // (Smaller than asked: at full size it was a giant that filled the lower half of the picture.)
+  const r = asked * 0.7;
   const disc = (k: number, fill: string) => {
     c.fillStyle = fill;
     c.beginPath();
@@ -23,6 +25,23 @@ export function middle(c: C2, x: number, z: number, r: number) {
   disc(0.91, TEAL);
   disc(0.62, CREAM);
   disc(0.55, CORAL);
+  // (Thin dark lines where one paint stops and the next starts, as a sign painter leaves them: what makes it read as painted.)
+  c.strokeStyle = "rgba(34,24,22,0.75)";
+  c.lineWidth = 0.14;
+  for (const at of [1, 0.91, 0.62, 0.55]) {
+    c.beginPath();
+    c.ellipse(x, z, r * at, r * at * 1.15, 0, 0, 7);
+    c.stroke();
+  }
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    c.beginPath();
+    c.moveTo(x + Math.cos(a) * r * 0.66, z + Math.sin(a) * r * 0.66 * 1.15);
+    c.lineTo(x + Math.cos(a) * r * 0.86, z + Math.sin(a) * r * 0.86 * 1.15);
+    c.strokeStyle = i % 2 ? CREAM : CORAL;
+    c.lineWidth = 0.22;
+    c.stroke();
+  }
   // (The ball's seams.)
   const k = r * 0.55;
   c.strokeStyle = "#3a201c";
@@ -56,6 +75,46 @@ export function word(c: C2, text: string, x: number, z: number, wide: number, lo
   c.fillStyle = CREAM;
   c.fillText(text, 0, 0);
   c.restore();
+}
+
+/**
+ * Hoops Street's two big things where one arrives, as on the Cage's floor: a half court he stands on (its far end at `z`),
+ * and the street's name in the clear just behind where he arrives, under him on the screen. Nothing lies over either.
+ */
+export function hoopsCourt(c: C2, z = 4.5) {
+  const box = (x0: number, x1: number, z0: number, z1: number, fill: string) => {
+    c.fillStyle = fill;
+    c.fillRect(x0, z0, x1 - x0, z1 - z0);
+  };
+  const half = (at: number, r: number, fill?: string) => {
+    c.beginPath();
+    c.ellipse(0, at, r, r, 0, 0, Math.PI);
+    if (fill) {
+      c.fillStyle = fill;
+      c.fill();
+    }
+    c.stroke();
+  };
+  const edge = z + 23;
+  box(-11.6, 11.6, z, edge, TEAL);
+  c.strokeStyle = CREAM;
+  c.lineWidth = 0.55;
+  c.strokeRect(-11, z + 0.6, 22, edge - z - 1.2);
+  // The three-point line, the key, and the half circle at the line one shoots from.
+  half(z + 4.5, 9.8);
+  c.beginPath();
+  for (const x of [-9.8, 9.8]) (c.moveTo(x, z + 0.6), c.lineTo(x, z + 4.5));
+  c.stroke();
+  box(-4.6, 4.6, z + 0.6, z + 13, CORAL);
+  c.strokeRect(-4.6, z + 0.6, 9.2, 12.4);
+  half(z + 13, 4.6, CORAL);
+  c.strokeStyle = AMBER;
+  c.lineWidth = 0.45;
+  c.beginPath();
+  c.arc(0, z + 4, 1.3, 0, Math.PI * 2);
+  c.stroke();
+  // (Narrow: an upright phone sees only so much road this close.)
+  word(c, "HOOPS ST", 2.1, edge + 3.5, 8, 4.6);
 }
 
 /** Arrows of colour across the road before a crossing: three, one behind the other. */
@@ -177,6 +236,62 @@ export function roadWear(c: C2, roll: () => number, half: number, z0 = -230, z1 
     }
   }
 }
+/**
+ * What is close enough to be looked at, all over the road: a concrete gutter along both kerbs with its joints and a
+ * drain's bars, tar patches with their edges, cut squares, thin cracks that fork, pebbles and old gum.
+ */
+export function underfoot(c: C2, roll: () => number, half: number, z0 = -150, z1 = 40) {
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? -half : half - 1.5;
+    c.fillStyle = "#6f675e";
+    c.fillRect(x, z0, 1.5, z1 - z0);
+    c.fillStyle = "rgba(20,17,15,0.7)";
+    c.fillRect(side < 0 ? x + 1.36 : x, z0, 0.14, z1 - z0);
+    for (let z = z0; z < z1; z += 5) c.fillRect(x, z, 1.5, 0.12);
+    for (let z = z0 + 17; z < z1; z += 41) {
+      c.fillStyle = "#17151a";
+      c.fillRect(x + 0.1, z, 1.3, 2.4);
+      c.fillStyle = "#8a847a";
+      for (let k = 0; k < 6; k++) c.fillRect(x + 0.2, z + 0.25 + k * 0.36, 1.1, 0.13);
+      c.fillStyle = "rgba(20,17,15,0.7)";
+    }
+  }
+  const wide = half - 2;
+  for (let z = z0; z < z1; z += 9) {
+    // A patch with a sealed edge.
+    const [px, pz, w, d] = [-wide + roll() * (wide * 2 - 5), z + roll() * 6, 1.6 + roll() * 3.6, 1.8 + roll() * 4];
+    c.fillStyle = roll() < 0.5 ? "rgba(22,20,24,0.55)" : "rgba(104,94,86,0.4)";
+    c.fillRect(px, pz, w, d);
+    c.strokeStyle = "rgba(10,9,11,0.85)";
+    c.lineWidth = 0.14;
+    c.strokeRect(px, pz, w, d);
+    // A crack that forks.
+    let [x, at] = [-wide + roll() * wide * 2, z + roll() * 9];
+    c.lineWidth = 0.1;
+    c.beginPath();
+    c.moveTo(x, at);
+    for (let i = 0; i < 6; i++) {
+      c.lineTo((x += roll() * 2.2 - 1.1), (at += 0.4 + roll() * 1.3));
+      if (i === 2) {
+        c.lineTo(x + 1.4 + roll(), at + roll());
+        c.moveTo(x, at);
+      }
+    }
+    c.stroke();
+  }
+  for (let i = 0; i < 2200; i++) {
+    const s = 0.07 + roll() * 0.12;
+    c.fillStyle = roll() < 0.18 ? "rgba(176,162,140,0.3)" : "rgba(10,9,10,0.5)";
+    c.fillRect(-wide + roll() * wide * 2, z0 + roll() * (z1 - z0), s, s);
+  }
+  c.fillStyle = "rgba(24,20,22,0.55)";
+  for (let i = 0; i < 90; i++) {
+    c.beginPath();
+    c.arc(-wide + roll() * wide * 2, z0 + roll() * (z1 - z0), 0.14 + roll() * 0.16, 0, 7);
+    c.fill();
+  }
+}
+
 /** A pavement's dirt: a dark line where the walls meet it (the side away from the road). */
 export function walkWear(c: C2, s: { x0: number; x1: number; z0: number; z1: number }) {
   if (s.x1 - s.x0 < 5) return;

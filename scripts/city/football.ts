@@ -20,7 +20,7 @@ import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./
 import { offChip, throwOut } from "./room-ready";
 import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
-import { touching } from "./strollers";
+import { touching, SOMEBODY } from "./strollers";
 import { ghostAt } from "./ghost";
 import { backOf, camOf, youWalk, turned, UP_TIP } from "./you-walk";
 import { skateboard } from "./board-street";
@@ -186,9 +186,9 @@ function stride(dt: number, t: number) {
   const view = hand.view(dt);
   if (!q.has("yaw")) me.yaw = view.yaw;
   const want = hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
-  const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
+  const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }));
   // (They go round him: strollers.ts.)
-  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), ...walkers.filter((w) => !touching(w, me))];
+  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), ...walkers.filter((w) => !touching(w, me))];
   const [kx, kz] = now.part.catching.kid();
   all.push({ name: "the kid", x: kx, z: kz, r: 0.9 });
   let went = 0;
@@ -304,7 +304,7 @@ if (town.on) {
     skate?.over();
     fits();
     if (Number.isFinite(x)) {
-      const [ax, az] = putAt(across(x), MEET.field.into, now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), (a, b, more) => free(a, b, more, FIELD_GROUND));
+      const [ax, az] = putAt(across(x), MEET.field.into, now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), (a, b, more) => free(a, b, more, FIELD_GROUND));
       Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back, ring: false });
     }
     hand.look(Math.PI);

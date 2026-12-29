@@ -67,7 +67,7 @@ import { COVER_MOST } from "./cover";
 import { CHIN, CUTS } from "./cuts-data";
 import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
-import { Loop, touching } from "./strollers";
+import { Loop, touching, SOMEBODY } from "./strollers";
 import { him, says as saysNow } from "./notice";
 import { BODY, type Box2, CAM, free, outView, putAt, SEAT, ROOMS, doorAt, goes, groundY, paceOf, press, pressing, roomAt, turnTo, walk, STREET, type Post, type Room, type Ground } from "./walk-map";
 import { MORE } from "./crowd-full";
@@ -623,9 +623,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const named = Object.entries(place.spots)
         .filter(([id]) => !["you", "city-dad", "city-pell"].includes(id))
         .map(([id, sp]) => ({ name: id, x: sp![0], z: sp![2], r: 1.1 }));
-      return drawnOnly(named, place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), (id) => inStreet.has(id), () => folkIn);
+      return drawnOnly(named, place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), (id) => inStreet.has(id), () => folkIn);
     },
-    walkers: (t) => [...rovers.filter((o) => ![...nowhere].some((id) => roverOf[id] === o)).map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }))],
+    walkers: (t) => [...rovers.filter((o) => ![...nowhere].some((id) => roverOf[id] === o)).map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }))],
     gone() {
       // (In one town the materials stay: room-ready.ts.)
       throwOut(trash, town.on, scene);
