@@ -62,7 +62,10 @@ export function CareerIntro() {
   useEffect(() => {
     const look = () =>
       setAt((now) => {
-        if (now !== null) return STEPS[now]?.at?.() ? now : null;
+        if (now !== null) {
+          const el = STEPS[now]?.at?.();
+          return el && clear(el) ? now : null;
+        }
         const seen = read();
         if (seen === null || seen === ALL) return null;
         const found = STEPS.findIndex((s, i) => {

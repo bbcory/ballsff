@@ -60,7 +60,7 @@ export function Guide({ steps, end, onDone, onSkip = onDone }: { steps: GuideSte
 
   useEffect(() => {
     const s = steps[i];
-    if (!s?.tap) return;
+    if (!s || s.open) return;
     const hit = (e: Event) => {
       const el = s.at?.();
       if (el && e.target instanceof Node && el.contains(e.target)) setTimeout(next, 0);
