@@ -14,6 +14,7 @@ import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { Dock, HubHead, Page, SportRail } from "./frame";
 import { AppHome, type At, type Go } from "./home";
 import { useApp } from "./use-app";
+import { usePoster } from "./poster";
 
 // The front screen has to open at once, so each sport downloads only when it's opened.
 const DOORS = {
@@ -34,6 +35,7 @@ const TABS = [
 ] as const;
 
 export function RebuildHub({ at, sport, begin, friend, rank, career, go, setFriend, setRank, replay }: { at: At; sport: SportKey; /** Straight into starting a franchise with your team. */ begin: boolean; /** The friend's-game page is open. */ friend: boolean; /** Your rank and the standings are open. */ rank: boolean; /** Career is open to this person. */ career: boolean; go: Go; setFriend: (on: boolean) => void; setRank: (on: boolean) => void; replay: () => void }) {
+  usePoster();
   const [app] = useApp();
   const { profile } = useAuth();
   const g = useGameday({ sport, onSport: (s) => go({ at, sport: s }), onTab: (t) => (t === "friend" ? setFriend(true) : go({ at: "gameday" })) });

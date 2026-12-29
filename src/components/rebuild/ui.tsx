@@ -141,7 +141,7 @@ export interface StatCell {
 /** The few numbers that matter on a screen, side by side with hairlines between. No boxes. */
 export function StatStrip({ cells, className = "" }: { cells: StatCell[]; className?: string }) {
   return (
-    <div className={`grid divide-x divide-border/70 ${className}`} style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
+    <div className={`ps-paper ps-strip grid divide-x divide-border/70 ${className}`} style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
       {cells.map((c) => {
         const body = (
           <>
