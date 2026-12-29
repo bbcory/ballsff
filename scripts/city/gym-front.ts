@@ -35,6 +35,45 @@ export function stander(k: Tools, x: number, y: number, z: number, turn: number,
   k.T.add(new THREE.IcosahedronGeometry(0.56 * size, air ? 0 : 1), skin, new THREE.Matrix4().makeTranslation(...P(0, 5.5, 0.1)));
   k.T.add(new THREE.IcosahedronGeometry(0.6 * size, 0), tone(HAIR[(i * 7) % 4]!), new THREE.Matrix4().makeTranslation(...P(0, 5.78, -0.06)));
 }
+/** Somebody one gets near to, inside a lit room: a rounded body, a shirt without sleeves, wide shorts, bent knees, socks, shoes, hands. Lit from the ceiling, day and night. */
+export function player(k: Tools, x: number, y: number, z: number, turn: number, i: number, pose: "shoot" | "guard" | "hips" | "wait", lit = 1): void {
+  const [s, c] = [Math.sin(turn), Math.cos(turn)], low = pose === "guard" ? 0.55 : pose === "shoot" ? 0.12 : 0.05;
+  const P = (a: number, up: number, f: number): V3 => [x + a * c + f * s, y + up, z + f * c - a * s];
+  const [shirt, skin, hair] = [col(SHIRTS[(i * 3) % 7]!), col(SKINS[(i * 5) % 4]!), col(HAIR[(i * 7) % 3]!)], shorts = i % 2 ? col("#27324f") : shirt.clone().multiplyScalar(0.8);
+  // (Light from above, and a little from the doors: what looks down is darker.)
+  const paint = (q: THREE.Color, by: number) => (_p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color): void => void out.copy(q).multiplyScalar(by * (0.7 + 0.3 * n.y + 0.14 * Math.abs(n.x)));
+  const put = (g: THREE.BufferGeometry, q: THREE.Color, m: THREE.Matrix4) => k.T.add(g, q, m, { dayGlow: paint(q, 1.05), glow: paint(q, 1.3 * lit) });
+  const limb = (a: V3, b: V3, r0: number, r1: number, q: THREE.Color) => {
+    const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)], d = vb.clone().sub(va);
+    put(new THREE.CylinderGeometry(r1, r0, d.length(), 8, 1, true), q, new THREE.Matrix4().compose(va.add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1)));
+  };
+  const knob = (a: V3, r: number, q: THREE.Color, sx = 1, sy = 1, sz = 1) => put(new THREE.SphereGeometry(r, 8, 6), q, new THREE.Matrix4().compose(new THREE.Vector3(...a), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(sx, sy, sz)));
+  const lean = pose === "guard" ? 0.45 : 0.05, hip = 2.85 - low, wide = pose === "guard" ? 0.95 : 0.42;
+  for (const q of [-1, 1]) {
+    const [foot, knee, top] = [P(q * wide, 0.42, q * 0.18), P(q * (wide * 0.85), 1.62 - low * 0.4, 0.2 + low * 0.9 + q * 0.08), P(q * 0.3, hip, 0)];
+    limb(foot, knee, 0.15, 0.22, skin);
+    limb(P(q * wide, 0.3, q * 0.18), P(q * wide * 0.99, 0.78, q * 0.18 + 0.03), 0.17, 0.19, CREAM);
+    knob(knee, 0.22, skin);
+    limb([knee[0], knee[1] + 0.12, knee[2]], top, 0.42, 0.37, shorts);
+    knob(P(q * wide * 1.04, 0.17, q * 0.18 + 0.17), 0.3, i % 2 ? CREAM : CORAL, 0.68, 0.58, 1.45);
+  }
+  // The body in slices, waist to neck, deeper than it is wide nowhere.
+  const slices = [[0.36, -0.3], [0.5, -0.05], [0.47, 0.35], [0.55, 0.95], [0.66, 1.5], [0.6, 1.8], [0.26, 2.02]] as const;
+  put(new THREE.LatheGeometry(slices.map(([r0, h]) => new THREE.Vector2(r0, h)), 10), shirt, new THREE.Matrix4().compose(new THREE.Vector3(...P(0, hip + 0.1, 0)), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean * 0.45)), new THREE.Vector3(1.08, 1, 0.68)));
+  knob(P(0, hip - 0.02, 0), 0.52, shorts, 1.08, 0.7, 0.8);
+  const f = lean * 0.85, sh = hip + 1.72 - lean * 0.12;
+  for (const q of [-1, 1]) {
+    const a = P(q * 0.74, sh, f), [el, ha] = pose === "shoot" ? [P(q * 0.8, sh + 0.75, f + 0.5), P(q * 0.3, sh + 1.75, f + 0.6)] : pose === "guard" ? [P(q * 1.35, sh - 0.55, f + 0.35), P(q * 1.95, sh + 0.2, f + 0.75)] : pose === "hips" ? [P(q * 1.3, sh - 0.85, -0.2), P(q * 0.62, hip + 0.3, 0.15)] : [P(q * 0.92, sh - 0.95, f), P(q * 0.88, sh - 1.85, f + 0.35)];
+    knob(a, 0.24, skin);
+    limb(a, el, 0.2, 0.16, skin);
+    knob(el, 0.165, skin);
+    limb(el, ha, 0.16, 0.11, skin);
+    knob(ha, 0.17, skin, 0.8, 1.15, 0.8);
+  }
+  limb(P(0, sh + 0.05, f), P(0, sh + 0.5, f + 0.06), 0.2, 0.18, skin);
+  knob(P(0, sh + 0.88, f + 0.1), 0.45, skin, 0.88, 1.08, 0.98);
+  put(new THREE.SphereGeometry(0.49, 10, 5, 0, Math.PI * 2, 0, Math.PI * 0.52), hair, new THREE.Matrix4().compose(new THREE.Vector3(...P(0, sh + 0.94, f + 0.04)), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.3)), new THREE.Vector3(0.92, 1.05, 1)));
+}
 /** You can play here: a ball in a ring of light, facing `turn` (0: toward +z). */
 export function playSign(k: Tools, at: V3, turn: number, r: number): void {
   const m = new THREE.Matrix4().makeTranslation(...at).multiply(new THREE.Matrix4().makeRotationY(turn)), put = (g: THREE.BufferGeometry, c: THREE.Color, more: Parameters<typeof k.T.add>[3] = {}, own = new THREE.Matrix4()) => k.T.add(g, c, m.clone().multiply(own), more);
@@ -111,8 +150,8 @@ export function oldGym(k: Tools): void {
   slab(34, 61, 3.01, 3.05, mid - 2.6, mid + 2.6, TEAL, { dayGlow: TEAL.clone().multiplyScalar(0.9), glow: TEAL.clone().multiplyScalar(1.3) });
   basket(k, 61.6, 10.4, mid, -1);
   for (const [z, c] of [[-5.4, CORAL], [-2.2, CREAM], [3.4, TEAL]] as const) slab(61.4, 61.6, 12.6, 15.4, mid + z - 0.9, mid + z + 0.9, c, { dayGlow: c, glow: c.clone().multiplyScalar(1.2) });
-  for (const [x, z, t, a, i] of [[44, -3.6, 1.9, 1, 1], [48, 2.4, -1.4, 0, 2], [54, -1, 1.2, 1, 4], [36, 5.6, -1.2, 2, 6]] as const) stander(k, x, 3, mid + z, t, i, a);
-  ball(52.6, 9.4, mid - 0.4, 0.42, col("#d9722e"), { dayGlow: c3(0.9, 0.42, 0.18), glow: c3(1.2, 0.5, 0.2) }, 1);
+  for (const [x, z, t, a, i] of [[46, -2.6, 1.6, "shoot", 1], [50, -1.6, -1.7, "guard", 2], [53, 3.4, -2.2, "wait", 4], [37, 5.4, 1.2, "hips", 6]] as const) player(k, x, 3, mid + z, t, i, a);
+  ball(46.75, 9.75, mid - 2.6, 0.42, col("#d9722e"), { dayGlow: c3(0.9, 0.42, 0.18), glow: c3(1.2, 0.5, 0.2) }, 1);
   // Cloths between the windows, light from below on them after dark.
   for (const [z, c] of [[-68, TEAL], [-92, CORAL], [-20, TEAL]] as const) {
     slab(26.5, 26.75, 11, 30.5, z - 2.6, z + 2.6, c, { dayGlow: c.clone().multiplyScalar(0.8), glow: c.clone().multiplyScalar(0.7) });
@@ -135,9 +174,9 @@ export function shootRoom(k: Tools): void {
     k.bar([-42, y - 0.5, z], [-32, y - 0.5, z], 0.08, IRON);
     for (let i = 0; i < 7; i++) k.ball(-41 + i * 1.35, y, z - s * 0.2, 0.46, col((i + y * 2) % 5 < 1 ? "#1f8f95" : "#e08030"), { dayGlow: (i + y * 2) % 5 < 1 ? c3(0.12, 0.5, 0.52) : c3(0.86, 0.42, 0.16), glow: (i + y * 2) % 5 < 1 ? c3(0.14, 0.7, 0.72) : c3(1.05, 0.5, 0.2) }, 0);
   }
-  stander(k, -38, 1, -47, -1.4, 3, 1);
-  stander(k, -31, 1, -53, 1.1, 5, 2);
-  k.ball(-41.5, 7.6, -46, 0.42, col("#d9722e"), { dayGlow: c3(0.9, 0.42, 0.18), glow: c3(1.2, 0.5, 0.2) }, 1);
+  player(k, -38, 1.08, -46, -1.57, 3, "shoot", 0.85);
+  player(k, -34, 1.08, -38.4, -2, 5, "hips", 0.85);
+  k.ball(-41.5, 8.9, -45.6, 0.42, col("#d9722e"), { dayGlow: c3(0.9, 0.42, 0.18), glow: c3(1.2, 0.5, 0.2) }, 1);
   // On the roof, for whoever comes down the street.
   for (const s of [-1, 1]) k.bar([-26, 18.6, -45 + s * 2.6], [-25.6, 22.6, -45 + s * 1.6], 0.14, IRON);
   playSign(k, [-25.4, 24.2, -45], Math.PI / 2, 2.2);
