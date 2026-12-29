@@ -150,7 +150,8 @@ html[data-poster] .rx-sheet-top { background: var(--paper); }
 /* Career front: him as big as the room allows. */
 html[data-poster] .rx-hub .cr-front-hero .cr-front-fig { transform: scale(1.04); transform-origin: 50% 100%; }
 html[data-poster] .rx-hub[data-at="career"] .rx-rail { position: relative; z-index: 2; }
-html[data-poster] .rx-hub .cr-card .cr-card-when { max-width: 66%; }
+html[data-poster] .rx-hub .cr-card .cr-card-when { max-width: 74%; }
+html[data-poster] .rx-hub .cr-card .cr-card-new { top: .85rem; right: .85rem; bottom: auto; border: 2px solid var(--ink); background: var(--gold); color: var(--ink); }
 html[data-poster] .rx-hub .cr-front-words h1 { font-size: clamp(2rem, 10vw, 2.7rem); }
 html[data-poster] .rx-hub .cr-front-words p { font-size: .875rem; }
 
