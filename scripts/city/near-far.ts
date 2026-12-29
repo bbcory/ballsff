@@ -32,7 +32,7 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false
   const cloth = ([{ topP: "stripes" }, { topX: "plaid" }, { topP: "block" }, { topX: "checks" }, { topX: "split" }, { front: "sun" }, { topP: "patches" }, { topX: "dots" }] as const)[n % 8]!;
   const over = l.id === "porter" ? "vest" : l.bare && !night ? "tee" : (["ltee", "polo", "zipped", "jacket", "vest"] as const)[n % 5]!;
   const o = wear([over, shirt, second], [l.shorts ? "shorts" : (["jeans", "longs", "cargo", "joggers"] as const)[n % 4]!, l.legs, second], ["runner", l.shoes, shirt, "#f4f4f0"], [hat, second, shirt], { ...cloth, printC: second, ...(bag || has?.pack ? { bag: "yes" as const, bagC: second } : {}) });
-  const style = head === "bald" ? "bald" : head === "bun" || head === "tail" ? "rowtails" : head === "long" ? "long" : head === "big" ? "afro" : her ? "long" : "short";
+  const style = head === "bald" ? "bald" : head === "bun" || head === "tail" ? "rowtails" : head === "long" ? "long" : head === "big" ? "afro" : "short";
   return {
     id: "city-near-" + l.id, name: l.doing, age: l.age, doing: l.doing, story: "Somebody of Coral Street.", size: 0.95 * l.size,
     look: {

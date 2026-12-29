@@ -534,9 +534,9 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   // ── the people ──
   const spots: Spot[] = [];
   const who = (id: string) => FIGURES.find((f) => f.id === id)!;
-  // (Nobody twice: cast.ts. Those who play a scene or run the chalk plays are there first, the others keep off their colors.)
-  const cast = new Cast(), playing = SCENES.field(night), told = new Set<FigureLook>();
-  for (const s of playing.spots) if (!s.thing && !told.has(s.look)) told.add(s.look), cast.at(s.look, s.x, s.z);
+  // (Nobody twice, and by night the same ones as by day: cast.ts. Those who play a scene or run the chalk plays are there first, the others keep off their colors.)
+  const cast = new Cast(), playing = SCENES.field(night), told = new Set<string>();
+  for (const s of [...SCENES.field(false).spots, ...SCENES.field(true).spots]) if (!s.thing && !told.has(s.look.id + s.look.shirt)) told.add(s.look.id + s.look.shirt), cast.at(s.look, s.x, s.z);
   cast.at(who("twin-a"), ...HOME);
   /** `way`: how they stand (stances.ts), in place of a pose. */
   const stand = (id: string, x: number, y: number, z: number, turn: number, pose?: FigurePose, way?: WayName) => {
@@ -553,8 +553,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("hooper", 19.4, 0.5, -27, 0.6, "pocket");
   stand("runner", 20.4, 0.5, -34, -R, "sitB");
   // By the gate: the kid who kicks (hands down, looking up after it) and the small one who fetches.
-  if (!night) stand("twin-b", -8.4, 0, 14.6, Math.PI - 0.2, "film");
-  if (!night) stand("twin-a", 7, 0, -9, 2.6, "fold");
+  night ? cast.at("twin-b", -8.4, 14.6) : stand("twin-b", -8.4, 0, 14.6, Math.PI - 0.2, "film");
+  night ? cast.at("twin-a", 7, -9) : stand("twin-a", 7, 0, -9, 2.6, "fold");
   // Round the grill: the cook, four who wait, two at the table, the man in his chair.
   stand("shopkeeper", GRILL.x, 0.5, GRILL.z - 3.4, 0, "rail");
   stand("big-man", GRILL.x + 4.6, 0.5, GRILL.z + 1.2, -2.0, "fold");
@@ -639,6 +639,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const sets = new Map<number, Spot[]>();
   const shown = new Map<number, CityFigures>();
   const swaps: Swap[] = [];
+  /** Deep on the Lot or down on the sand: he never gets near them, so they need no body made in full. */
+  const beyond = (sp: Spot) => WALLS && ((sp.y ?? 0) < 0 || (sp.x > LOT_AT.fence + 20 && sp.z > RAMP.walk[1]));
   // (What goes on there, street-scenes.ts: in the same batches, but nobody's in the way.)
   const placed = new Map<number, [CityFigures, number]>();
   spots.push(...playing.spots);
@@ -652,9 +654,9 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     shown.set(i, figs);
     group.add(figs.group);
     list.forEach((sp, k) => void (sp.play && placed.set(playing.spots.indexOf(sp), [figs, k])));
-    list.forEach((sp, k) => void (sp.play || swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) })));
+    list.forEach((sp, k) => void (sp.play || beyond(sp) || swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) })));
     // (Who stands on the street makes room for him. Who sits, leans on a fence or is by a counter stays: one goes round those.)
-    for (const [k, sp] of list.entries()) if (!sp.play && !/^(walk|carry|sit|rail|fence)/.test(sp.pose ?? sp.look.pose) && sp.x < LOT_AT.fence && (sp.y ?? 0) >= 0) (feet.set(spots.indexOf(sp), [sp.x, sp.z]), room.add({ figs, i: k, turn: sp.turn, stride: strideOf(sp.look), at: feet.get(spots.indexOf(sp))! }));
+    for (const [k, sp] of list.entries()) if (!sp.play && !/^(walk|carry|sit|rail|fence)/.test(sp.pose ?? (sp.way ? "" : sp.look.pose)) && sp.x < LOT_AT.fence && (sp.y ?? 0) >= 0) (feet.set(spots.indexOf(sp), [sp.x, sp.z]), room.add({ figs, i: k, turn: sp.turn, stride: strideOf(sp.look), at: feet.get(spots.indexOf(sp))! }));
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
       const stride = strideOf(sp.look), far = sp.x > 270 ? 14 : sp.x > 40 ? 34 : sp.z < -150 ? 30 : 38;
