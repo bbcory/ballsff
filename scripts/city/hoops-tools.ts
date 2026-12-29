@@ -188,7 +188,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
     if (pit) pits.push([x, z]);
   };
   const steel = col("#8a9096");
-  const wire = c3(0.75, 0.78, 0.82);
+  const wire = c3(0.5, 0.53, 0.57);
   const fence = (a: V3, b: V3, tall = 12, on = X) => {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const n = Math.max(1, Math.round(len / 6));
