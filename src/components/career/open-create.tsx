@@ -211,6 +211,12 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const arcade = useArcade();
   const [where, setWhere] = useState<StartWhere>("hs");
   const [busy, setBusy] = useState(false);
+  /** False once he has left this screen: a career still being made then is not kept. */
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => void (onScreen.current = false);
+  }, []);
   /** A skipped school takes a moment to play: the button says so first. */
   const start = () => {
     // (A career kept writes the draft off: ask about the one he left before that.)
@@ -232,6 +238,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       // (A skipped school is played off the page: seconds of work, and the page stays alive.)
       const at = arcade && where !== "hs" ? await offPage<typeof his>({ kind: "start", sport, save: his, where }, () => startAt(kit, his, where)) : his;
       if (at === his) firstGame(save.seed);
+      if (!onScreen.current) return;
       onDone(at);
     } catch (e) {
       setBusy(false);
