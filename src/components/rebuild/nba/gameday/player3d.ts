@@ -3054,6 +3054,10 @@ export class Rig {
   get reaching() {
     return !!this.ath?.playing?.startsWith("s_");
   }
+  /** His bones as drawn, and whether a dribble of his is in the left hand (post-pairs.ts). */
+  get posed() {
+    return this.ath ? { bones: this.ath.bones, H: this.H, left: this.side > 0 } : null;
+  }
   /** For the ball: where one of his palms has it (its middle), and where his head is. */
   palmAt(h: 0 | 1, out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.palm(h, out, _bs).addScaledVector(_bs, CT.ballR) : out.copy(this.root.position).setY(4);
