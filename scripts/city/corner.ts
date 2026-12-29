@@ -647,6 +647,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       return asked;
     },
     async ready() {
+      if (!night) (softly(scene), takesSun(scene));
       // (One thing after the other: all at once is a wait of its own.)
       for (const o of [...place.group.children, ...street.children.filter((o) => o !== place.group), ...(room?.children ?? [])]) {
         await shadersOf(r, picture?.target ?? null, o, cam, scene);

@@ -249,7 +249,7 @@ if (town.on) {
     async build(rest) {
       now = await stand(town.night ?? q.get("hour") === "night", rest);
       await rest();
-      await shadersOf(r, town.picture?.target ?? null, now.scene, now.cam, now.scene);
+      await shadersOf(r, town.picture?.target ?? null, now.scene, now.cam, now.scene, !now.night);
       await new Promise((ok) => requestAnimationFrame(ok));
       seen();
     },
