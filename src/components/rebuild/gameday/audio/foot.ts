@@ -197,7 +197,7 @@ export class FootEar extends Ear {
         this.say("padsSoft", 0.24, this.at(him) ?? ball)
       );
     if (word === "snap") {
-      const what = s.o.take?.what;
+      const what = s.o?.take?.what;
       // (The line digs in; and a heart, slow and steady, for the man who doesn't rattle.)
       if (what === "pocket") this.say("thump", 0.34, ball, 0.25);
       if (what === "calm") for (const late of [0.35, 0.6, 1.35, 1.6]) this.say("chest", 0.2, ball, late);
