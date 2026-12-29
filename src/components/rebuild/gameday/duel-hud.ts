@@ -52,6 +52,9 @@ function swing(s: PlaySim, a: { x: number; y: number }, b: { x: number; y: numbe
   }
   return turn;
 }
+/** `near`: how far off the ball is when half of the change to its shot has happened; the others are yards for each yard it is off. */
+const BALL = { most: 32, near: 4, out: 0.22, up: 0.4, z: 0.45, aside: 1, fits: 6, speed: 11, ramp: 0.5, stands: 30 };
+
 export function duelShot(s: PlaySim, wide: boolean): CamWant {
   if (s.oo!.guard) {
     // The corner: behind him, looking at the man he has and the passer past him. Whoever is deeper is the one the camera stays behind; never in the stands.
@@ -64,7 +67,33 @@ export function duelShot(s: PlaySim, wide: boolean): CamWant {
   // (A man he has left behind him stays in the picture: his hips are what comes next.)
   const left = foe && s.phase === "live" ? Math.max(0, Math.min(4.2, me.y - foe.y + 1.6)) : 0;
   const [near, height] = air ? [wide ? 7.6 : 9, wide ? 3.6 : 4.6] : [wide ? 5.6 : 7, wide ? 2.7 : 3.5];
-  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : foe && over(s, me, foe) ? 2.5 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: !foe ? 0 : over(s, me, foe) ? (me.x < FIELD_W / 2 ? OVER : -OVER) : beside(foe.x - me.x, foe.y - me.y, s.oo!.hips) };
+  const shot: CamWant = { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : foe && over(s, me, foe) ? 2.5 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: !foe ? 0 : over(s, me, foe) ? (me.x < FIELD_W / 2 ? OVER : -OVER) : beside(foe.x - me.x, foe.y - me.y, s.oo!.hips) };
+  // (Which way the phone was held at the snap: turning it in the middle of a play changes nothing before the next one.)
+  const was = before.get(s), flat = was && s.phase !== "pre" && s.phase !== "motion" ? was.wide : wide;
+  // (Held upright the camera stays behind him as ever: drawn back far enough to see the ball there, he was a dot.)
+  if (air && s.ball.air) return flat ? withBall(s, me, shot) : shot;
+  before.set(s, { wide: flat, yaw: Math.atan2(Math.sin(shot.orbit ?? 0) * shot.back, Math.cos(shot.orbit ?? 0) * shot.back + shot.ahead) });
+  return shot;
+}
+
+/** As it was on the last picture before the ball was in the air: the way the phone was held at the snap, and which way the receiver's camera faced (radians from straight downfield). */
+const before = new WeakMap<PlaySim, { wide: boolean; yaw: number }>();
+
+/**
+ * Phone held sideways only. The ball on its way to him comes from behind this camera and from the side. So the camera goes back to behind the two of them,
+ * looks between them and goes higher the farther off the ball still is, and comes down to him again as it arrives (the Lot's
+ * camera frames them the same way, freeCam). Never into the stands.
+ */
+function withBall(s: PlaySim, me: { x: number; y: number }, shot: CamWant): CamWant {
+  const b = s.ball, t = Math.min(1, b.air!.t / BALL.ramp), w = t * t * (3 - 2 * t);
+  const far = Math.min(BALL.most, Math.hypot(b.x - me.x, b.y - me.y)), k = far / (far + BALL.near);
+  const wide = Math.max(0, Math.abs(b.x - me.x) - BALL.fits) * BALL.aside, back = shot.back + far * BALL.out + wide, fy = Math.max(Math.min(me.y, b.y), back - BALL.stands - s.o.los);
+  const mix = (from: number, to: number) => from + (to - from) * w;
+  let fx = mix(shot.fx, me.x + (b.x - me.x) * 0.5), at = mix(shot.fy, fy), B = mix(shot.back, back), high = mix(shot.height, shot.height + far * BALL.up + b.z * BALL.z + wide * 0.6);
+  const A = mix(shot.ahead, shot.ahead * (1 - k) + (shot.ahead * 0.5 + far * 0.5) * k);
+  // (The way it faced before the throw, kept: the swing round him that gives that same heading from this far back.)
+  const yaw = before.get(s)?.yaw ?? 0;
+  return { ...shot, fx, fy: at, back: B, height: high, ahead: A, orbit: yaw + Math.asin(Math.max(-1, Math.min(1, (A / B) * Math.sin(yaw)))), speed: BALL.speed };
 }
 
 const WORD: Record<string, [string, string]> = { by: ["BY HIM", GREEN], jammed: ["HELD UP", RED], even: ["EVEN", WHITE], open: ["OPEN", GREEN], step: ["HALF A STEP", WHITE], covered: ["HE'S ON YOU", RED], trip: ["TOO SOON", RED] };
