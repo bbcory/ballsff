@@ -116,8 +116,10 @@ async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promis
       c.stroke();
     }
     behind(c, 14);
-    p.paint.road(c, r, kind);
+    // (Wear and what lies about go under the paint, so that the painted things stay whole and sharp.)
     roadWear(c, roll(37), 14);
+    underfoot(c, roll(53), 14);
+    p.paint.road(c, r, kind);
     for (const s of p.walks) {
       c.fillStyle = "#b9ad9c";
       c.fillRect(s.x0, s.z0, s.x1 - s.x0, s.z1 - s.z0);
@@ -131,7 +133,6 @@ async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promis
         c.fillRect(s.x0 + 1 + r() * (s.x1 - s.x0 - 2), s.z0 + 1 + r() * (s.z1 - s.z0 - 2), 0.3 + r() * 0.3, 0.4 + r() * 0.5);
       }
     }
-    underfoot(c, roll(53), 14);
     litter(c, roll(19), p.walks);
     for (const [x, z] of p.pits) {
       c.fillStyle = "#5a4636";
@@ -320,5 +321,6 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
 
 /** Without the water at the far crossing: seen from behind him it read as a gray hole in the road. */
 function dry(w: ReturnType<typeof wetFor>): ReturnType<typeof wetFor> {
-  return { ...w, pud: w.pud.map((p) => (p[1] === -112 ? ([0, 9000, 1, 1] as const) : p)) };
+  // (Nor the iron lid that would sit in the middle of the half court.)
+  return { ...w, covers: w.covers.map((v) => (v[1] === -5 ? ([12.2, -5, 1] as const) : v)), pud: w.pud.map((p) => (p[1] === -112 ? ([0, 9000, 1, 1] as const) : p)) };
 }

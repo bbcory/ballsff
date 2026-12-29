@@ -77,6 +77,46 @@ export function word(c: C2, text: string, x: number, z: number, wide: number, lo
   c.restore();
 }
 
+/**
+ * Hoops Street's two big things where one arrives, as on the Cage's floor: a half court he stands on (its far end at `z`),
+ * and the street's name in the clear just behind where he arrives, under him on the screen. Nothing lies over either.
+ */
+export function hoopsCourt(c: C2, z = 4.5) {
+  const box = (x0: number, x1: number, z0: number, z1: number, fill: string) => {
+    c.fillStyle = fill;
+    c.fillRect(x0, z0, x1 - x0, z1 - z0);
+  };
+  const half = (at: number, r: number, fill?: string) => {
+    c.beginPath();
+    c.ellipse(0, at, r, r, 0, 0, Math.PI);
+    if (fill) {
+      c.fillStyle = fill;
+      c.fill();
+    }
+    c.stroke();
+  };
+  const edge = z + 23;
+  box(-11.6, 11.6, z, edge, TEAL);
+  c.strokeStyle = CREAM;
+  c.lineWidth = 0.55;
+  c.strokeRect(-11, z + 0.6, 22, edge - z - 1.2);
+  // The three-point line, the key, and the half circle at the line one shoots from.
+  half(z + 4.5, 9.8);
+  c.beginPath();
+  for (const x of [-9.8, 9.8]) (c.moveTo(x, z + 0.6), c.lineTo(x, z + 4.5));
+  c.stroke();
+  box(-4.6, 4.6, z + 0.6, z + 13, CORAL);
+  c.strokeRect(-4.6, z + 0.6, 9.2, 12.4);
+  half(z + 13, 4.6, CORAL);
+  c.strokeStyle = AMBER;
+  c.lineWidth = 0.45;
+  c.beginPath();
+  c.arc(0, z + 4, 1.3, 0, Math.PI * 2);
+  c.stroke();
+  // (Narrow: an upright phone sees only so much road this close.)
+  word(c, "HOOPS ST", 1.3, edge + 4.4, 8, 4.6);
+}
+
 /** Arrows of colour across the road before a crossing: three, one behind the other. */
 export function chevrons(c: C2, z: number) {
   [CORAL, AMBER, CREAM].forEach((fill, i) => {
