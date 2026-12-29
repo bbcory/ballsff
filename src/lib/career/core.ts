@@ -38,6 +38,8 @@ export interface Out {
   points?: { name: string; n: number }[];
   notes: string[];
   facts: Fact[];
+  /** The City's first moment is still to come (career-app.tsx). */
+  arrive?: boolean;
   /** Moves he can do now and couldn't before (open builder). `mine`: he picked it when he was made. */
   moves?: { name: string; mine: boolean }[];
   /** What a practice brought (arcade). */
@@ -120,7 +122,8 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
   for (const a of Object.keys(player.now)) player.ceil[a] ??= 99;
   for (const a of Object.keys(player.now)) player.now[a] = Math.min(player.now[a]!, player.ceil[a] ?? 99);
   if (player.open) player.base = Math.min(openNorm(t, player.now), (player.norm ?? 95) - 1);
-  const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full" };
+  // (`arrive`: a career made from now on has a first moment in the City still to come; careers that were running have none.)
+  const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full", arrive: true };
   // The new story runs in careers made with it, from the first day, and starts on its big moments only: more is one tap in the settings.
   // (Each sport's story opens its own door `begin` first: who the rival and the friend are in this career.)
   // (The story's own conditions can only ask a flag.)

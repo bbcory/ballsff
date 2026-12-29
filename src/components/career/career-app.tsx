@@ -49,6 +49,7 @@ import { TaleView } from "./tale/tale-view";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "./slots";
 import { Face, StoryView } from "./story-view";
 import { fromTown, useCareer } from "./use-career";
+import { arriveWords } from "@/lib/career/arrive-words";
 import { useFirsts } from "./use-firsts";
 
 /** A game being played by hand: if the app goes away in the middle of it, he is told what happened when he comes back. */
@@ -159,6 +160,18 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   useEffect(() => {
     if (open && takeFirst(open.save.seed)) setStraight("talk");
   }, [open]);
+  /** A new career's first moment in the City, once: before any game, and marked as had the moment it is begun (skipped or not). */
+  const [arriving, setArriving] = useState(false);
+  useEffect(() => {
+    if (!open?.save.arrive) return;
+    const { arrive: _, ...rest } = open.save;
+    open.set(rest);
+    if (!arcade || !townOn(true) || open.kit.world.now(rest.world, rest.player).stage !== "hs") return;
+    setStraight(null);
+    setReading(false);
+    setArriving(true);
+    setCity(true);
+  }, [open, arcade]);
   const goPlay = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (straight && !reading) goPlay.current();
@@ -517,8 +530,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         <Suspense fallback={null}>
           <TownScreen
             back="Back to your career"
-            ask={{ sport, slot, next: cityNext(next, sport), game: next?.kind === "game" ? null : (now.todos.find((t) => t.kind === "game") ?? null) }}
+            ask={{ sport, slot, next: cityNext(next, sport), game: next?.kind === "game" ? null : (now.todos.find((t) => t.kind === "game") ?? null), ...(arriving ? { arrive: arriveWords(save.story.cast.parent) } : {}) }}
             onBack={() => {
+              setArriving(false);
               setCity(false);
               setFromCity(false);
               heard();
