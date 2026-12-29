@@ -1090,6 +1090,8 @@ const GLSL = `
 varying vec4 vK; varying vec4 vR; flat varying int vKind; float isSkin = 0.0;
 uniform sampler2D kitT; uniform vec3 toneC, lipC, hairC, tipC, beardC, browC, irisC, edgeC, bodyC, inkC, shoeC, accentC, soleC, sockC; uniform vec4 browK, markK; uniform vec3 rootK; uniform vec4 lidK, lookK; uniform float cutK, gloveOn, coilK; uniform vec4 moodK; uniform vec2 moodE; uniform vec4 sleeveL, sleeveR; uniform vec3 gloveC, pantsC, stripeC, cageC; uniform sampler2D shellT; uniform int sideK; uniform int inkOn[6]; uniform vec4 mouthK, moodL; uniform vec3 moodG; uniform vec2 wetK; varying vec3 vM;
 ${HAIR_GLSL}${NOISE}${MOUTH_FN}
+/** How much beard grows round a place: its shape with the corners taken off. */
+float beardRound( vec3 q ) { return 0.2 * ( beardAt( q, 0.0, 0.0 ) + beardAt( q + vec3( 0.007, 0.0, 0.0 ), 0.0, 0.0 ) + beardAt( q - vec3( 0.007, 0.0, 0.0 ), 0.0, 0.0 ) + beardAt( q + vec3( 0.0, 0.006, 0.0 ), 0.0, 0.0 ) + beardAt( q - vec3( 0.0, 0.006, 0.0 ), 0.0, 0.0 ) ); }
 /** Fine hairs, longer than they are wide. */
 float hairs( vec3 q ) { float a = atan( q.x, q.z - 0.018 ); return vn( vec2( a * 74.0, q.y * 190.0 ) ) * 0.6 + vn( vec2( a * 150.0, q.y * 330.0 ) ) * 0.4; }
 float aa( float d ) { float w = max( fwidth( d ) * 0.75, 1e-5 ); return 1.0 - smoothstep( -w, w, d ); }
@@ -1241,7 +1243,9 @@ ${MOUTH_GLSL}
   float wv = patK == 1 ? 0.62 + 0.38 * smoothstep( -0.3, 0.3, sin( distance( q, vec3( 0.0, 1.03, -0.03 ) ) * 640.0 + 1.2 * sin( q.x * 120.0 ) ) ) : 1.0;
   float hr = hairs( q ); float grow = hs * mix( fadeK.z, 1.0, fd ) * rootK.x * wv;
   col = mix( col, hairC * ( 0.62 + 0.62 * hr ), clamp( grow * 1.5 - ( 1.0 - hr ) * 0.75 * ( 1.0 - grow * 0.75 ), 0.0, 0.96 ) );
-  float bd = beardAt( q, max( lip, hole ), ear ); float br0 = bd * rootK.y;
+  float bd = beardAt( q, max( lip, hole ), ear );
+  { float c_ = smoothstep( 0.0011, 0.0005, inkPx ); if ( c_ > 0.0 && bd > 0.0 && rootK.y > 0.4 ) bd *= mix( 1.0, smoothstep( 0.4, 0.75, beardRound( q ) ), c_ ); }
+  float br0 = bd * rootK.y;
   col = mix( col, beardC * ( 0.62 + 0.62 * hr ), clamp( br0 * 1.45 - ( 1.0 - hr ) * 0.8 * ( 1.0 - br0 * 0.7 ), 0.0, 0.94 ) );
   // Brows: one bold stroke each, thick by the nose and tapering out.
   float bx = ( ax - 0.0305 ) / browK.z; float mid = 0.9735 + moodG.x * step( 0.0, q.x ) + browK.y * ( 1.0 - ( bx - 0.25 ) * ( bx - 0.25 ) ) + browK.w * ( ax - 0.0305 ) + 0.0068 * moodK.w + 0.0125 * moodK.z * ( 0.45 - smoothstep( 0.010, 0.046, ax ) );
@@ -1288,7 +1292,7 @@ ${MOUTH_GLSL}
   float close_ = smoothstep( 0.0011, 0.0005, inkPx );
   float grain = close_ > 0.0 ? vn( vec2( atan( vR.x, vR.z - 0.018 ) * 260.0, vR.y * 520.0 ) ) : 0.5;
   // (Up close a short beard's edge is hairs, not a cut-out.)
-  if ( kind == ${K.beard} && vR.w < 1.5 && beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 + close_ * 0.5 * ( grain - 0.5 ) ) discard;
+  if ( kind == ${K.beard} && vR.w < 1.5 && ( beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 || ( close_ > 0.0 && beardRound( vR.xyz ) < close_ * ( 0.56 + 0.35 * ( grain - 0.5 ) ) ) ) ) discard;
   if ( kind == ${K.beard} && mouthBare( vM ) ) discard;
   float bare = 0.0;
   vec3 base = kind == ${K.beard} ? beardC : mix( hairC, tipC, smoothstep( 0.45, 0.62, vK.x ) ); float lit;
@@ -1323,7 +1327,10 @@ ${MOUTH_GLSL}
   // Up close a beard is many fine hairs: the locks' own light and dark (scales, from near) is evened out, and a flat short one gets a grain.
   if ( kind == ${K.beard} && close_ > 0.0 ) lit = mix( lit, ( vR.w > 1.5 ? 0.90 : mix( 0.9, lit, 0.4 ) ) * ( 0.62 + 0.76 * grain ), 0.75 * close_ );
   col = base * lit; rough = 0.74; rimK = 1.5;
-  if ( kind == ${K.beard} && vR.w < 1.5 && close_ > 0.0 ) col = mix( col, toneC * 0.6, 0.55 * close_ * smoothstep( 0.85, 0.5, beardAt( vR.xyz, 0.0, 0.0 ) ) );
+  if ( kind == ${K.beard} && vR.w < 1.5 && close_ > 0.0 ) {
+    col = mix( col, toneC * 0.6, 0.55 * close_ * smoothstep( 0.85, 0.5, beardRound( vR.xyz ) ) );
+    col += close_ * 0.035 * smoothstep( 0.55, 0.9, grain );
+  }
   // Coiled hair is matte, with a soft light on top and none of the hard edge.
   if ( kind == ${K.hair} && vR.w > 0.5 && coilK > 0.5 ) { rough = 0.93; rimK = 0.8; col *= 1.0 + 0.34 * smoothstep( 0.955, 1.04, vR.y ); }
   // (Skin showing through: painted, never cut away, so nothing behind his head can be seen through his hair.)
