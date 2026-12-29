@@ -96,16 +96,16 @@ export const TUNE = {
     /** The parent's hands: behind his neck (from where on his head, in his head's own turn) and low on his back. */
     headArm: 1, head: [1, -0.6, -0.4], headR: 0.06, headUp: -0.04, backHigh: -0.3,
     /** His hands behind the parent: how far up their back (0 the small of it, 1 the shoulders) and how far round each side. */
-    near: [0.5, 0.8], far: [0.8, -1.2], nearR: 0.14,
-    dist: 1.45, drop: 0.14, lift: 0.12, shift: 0.15,
+    near: [0.45, 0.8], far: [0.8, -1.2], nearR: 0.14, fingers: [-0.1, 1, -0.5],
+    dist: 1.45, drop: 0.14, lift: 0.12, shift: 0.03,
   },
   low: {
     yaw: 0.45, inward: 0.14, headBack: 1, side: 0.1, gap: 0.25, bend: 0.2, sink: 0.15,
     him: { spine: [0.1, 0, 0], chest: [0.08, 0, 0], neck: [0, 0.15, 0], head: [-0.15, 0.35, 0] },
     them: { spine: [0.06, 0, 0], chest: [0, 0, 0], neck: [-0.05, -0.35, 0], head: [-0.05, -0.75, -0.1] },
     headArm: 1, head: [1, -0.6, -0.4], headR: 0.06, headUp: -0.04, backHigh: -0.3,
-    near: [-0.6, 0.5], far: [0.6, -0.5], nearR: 0.092,
-    dist: 1.75, drop: 0.2, lift: 0.12, shift: 0.1,
+    near: [-0.2, 0.5], far: [0.6, -0.5], nearR: 0.092, fingers: [-0.1, 1, -0.5],
+    dist: 1.75, drop: 0.2, lift: 0.12, shift: 0.02,
   },
   /** A player more than `over` feet taller than the parent: they stand on a step (their feet are out of the picture), `to` feet under him. */
   step: { over: 0.7, to: 0.3 },
@@ -125,6 +125,19 @@ const cut = (him: Person, them: Person) => (low(him, them) ? TUNE.low : TUNE.tal
 function lay(p: Person, s: 0 | 1, round: THREE.Vector3, out: THREE.Vector3, r: number) {
   p.ath.stretch(s, C.copy(round).addScaledVector(out, r), 1);
   p.ath.hug(s, round, r, 1);
+}
+
+/** The hand turned on its palm until the fingers point `to`, as near as the palm lets them: flat across a back, not hanging off it. */
+function level(p: Person, s: 0 | 1, to: readonly number[]) {
+  const hand = p.ath.bones[bone(s ? "handn" : "handp")]!;
+  p.ath.palm(s, A, B);
+  hand.getWorldPosition(C);
+  const along = A.sub(C).addScaledVector(B, -0.024 * p.H).normalize();
+  const want = DIR.set(to[0]!, to[1]!, to[2]!).addScaledVector(B, -(to[0]! * B.x + to[1]! * B.y + to[2]! * B.z)).normalize();
+  const turned = new THREE.Quaternion().setFromUnitVectors(along, want);
+  const parent = hand.parent!.getWorldQuaternion(new THREE.Quaternion());
+  hand.quaternion.premultiply(parent.clone().invert().multiply(turned).multiply(parent));
+  hand.updateWorldMatrix(false, true);
 }
 
 type Kept = { bones: [THREE.Vector3, THREE.Quaternion][]; at: THREE.Vector3 };
@@ -197,12 +210,20 @@ function held(him: Person, them: Person, n: typeof TUNE.tall, more: number) {
   for (const [s, [high, side]] of [[0, n.near], [1, n.far]] as const) {
     where(them, "spine", A).lerp(where(them, "chest", B), high!);
     lay(him, s, A, DIR.set(-1, 0, side!).normalize(), (s ? 0.092 : n.nearR) * them.H);
+    // The one the camera sees: flat on the back, fingers up. Turned, then laid again, since turning it moved its palm.
+    if (s === 0) {
+      level(him, 0, n.fingers);
+      where(them, "spine", A).lerp(where(them, "chest", B), high!);
+      lay(him, 0, A, DIR.set(-1, 0, side!).normalize(), n.nearR * them.H);
+      level(him, 0, n.fingers);
+    }
   }
   const posed = (p: Person): Posed => ({ bones: p.ath.bones, H: p.H });
   for (let go = 0; go < 6; go++) {
     for (const s of [0, 1] as const) clearArm(posed(them), s, posed(him));
     for (const s of [0, 1] as const) clearArm(posed(him), s, posed(them));
   }
+  level(him, 0, n.fingers);
   return { miss: them.ath.palm(arm, new THREE.Vector3()).distanceTo(want), him: keep(him), them: keep(them) };
 }
 
