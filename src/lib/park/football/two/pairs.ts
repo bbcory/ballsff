@@ -16,11 +16,13 @@ export interface Pair {
   good: number;
   /** The drive against them: so many yards to the end zone, in so many tries. */
   from: number;
+  /** The same with the corner who thinks (bites.ts), where it isn't the same: he lets more men get free, so there is farther to go. */
+  thinks?: number;
   tries: number;
 }
 export const PAIRS: readonly Pair[] = [
   // Chalk and Detention.
-  { team: "night", men: ["night3", "night4"], does: "They give you room", how: { believes: 0.95, goes: 0.5, starts: 3.6, over: 1.3, late: 1.2, short: 1, long: 1, deep: 6, blocked: 0.7, looks: 0.85 }, good: 0.5, from: 35, tries: 4 },
+  { team: "night", men: ["night3", "night4"], does: "They give you room", how: { believes: 0.95, goes: 0.5, starts: 3.6, over: 1.3, late: 1.2, short: 1, long: 1, deep: 6, blocked: 0.7, looks: 0.85 }, good: 0.5, from: 35, thinks: 47, tries: 4 },
   // Top Floor and Bubble Wrap.
   { team: "moving", men: ["moving3", "moving4"], does: "They start right in your face", how: { believes: 0.75, starts: 1.6, over: 1.05, late: 1.02, short: 0.85, long: 0.95, deep: 5, blocked: 0.6, trusts: 0.45, recovers: 0.75, chases: 1.03, looks: 0.85 }, good: 0.64, from: 38, tries: 3 },
   // Overtime and Exact Change.

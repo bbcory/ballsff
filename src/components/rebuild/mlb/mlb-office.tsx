@@ -1,4 +1,6 @@
 /** Rebuild MLB — Office: the payroll against the tax line, the trade desk, free agents, and contracts. */
+import { NameSearch } from "../kit";
+import { byName, searching } from "@/lib/rebuild/name-search";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertRow, celebrate } from "../ui";
@@ -208,16 +210,19 @@ function Picker({ save, t, open, chosen, onClose, onToggle }: { save: MlbSave; t
 function Agents({ save, update, openPlayer }: { save: MlbSave; update: Update; openPlayer: (id: string) => void }) {
   const [f, setF] = useState<"fit" | "all" | "bat" | "arm">("all");
   const [talk, setTalk] = useState<string | null>(null);
+  const [q, setQ] = useState("");
   const live = save.phase === "winter" && save.stage === "fa";
   const later = save.phase === "season" || (save.phase === "winter" && ["intl", "arb", "spring"].includes(save.stage));
-  const fas = freeAgents(save).filter((p) => (f === "bat" ? !isPitcherPos(p.p) : f === "arm" ? isPitcherPos(p.p) : f === "fit" ? fit(save, save.team, p).upgrade > 0.3 : true)).slice(0, 60);
+  // (A name typed looks through everybody, whatever is picked.)
+  const fas = (searching(q) ? byName(freeAgents(save), q) : freeAgents(save).filter((p) => (f === "bat" ? !isPitcherPos(p.p) : f === "arm" ? isPitcherPos(p.p) : f === "fit" ? fit(save, save.team, p).upgrade > 0.3 : true))).slice(0, 60);
   const pay = payrollOf(save, save.team);
   const offers = save.winter?.offers ?? {};
   return (
     <>
       <StatRow cells={[{ label: "Left to spend", v: fmtMoney(pay.room), tone: pay.room < 0 ? "bad" : "good" }, { label: <>40-man<Hard w="mlb.forty" now={`You have ${fortyCount(save, save.team)} of 40.`} /></>, v: `${fortyCount(save, save.team)}/40`, sub: fortyCount(save, save.team) >= RULES.fortyMan ? "Make room to sign" : undefined }]} />
       <Rule>{live ? "Offers stand until he signs somewhere. At the end of each week he takes the best one he likes: money first, then winning and the size of the market. Asking prices fall as the weeks go by." : later ? "Free agency's rush is over. Whoever is left takes one year at a discount, today." : save.phase === "winter" ? "Free agency opens later this winter. Look around now." : "Nobody can be signed right now."}</Rule>
-      <div className="mt-3"><Chips value={f} onChange={setF} options={[{ v: "all", label: "Best first" }, { v: "fit", label: "Would start for you" }, { v: "bat", label: "Hitters" }, { v: "arm", label: "Pitchers" }]} /></div>
+      <NameSearch className="mt-3" value={q} onChange={setQ} />
+      <div className="mt-2"><Chips value={f} onChange={setF} options={[{ v: "all", label: "Best first" }, { v: "fit", label: "Would start for you" }, { v: "bat", label: "Hitters" }, { v: "arm", label: "Pitchers" }]} /></div>
       <div className="mb-list">
         {fas.map((p) => {
           const ask = marketAsk(save, p);

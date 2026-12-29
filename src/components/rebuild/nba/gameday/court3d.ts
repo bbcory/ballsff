@@ -660,7 +660,7 @@ export class Court3D {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.08;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap; // (PCFSoft is gone from three: it swapped it at the first picture, and every paint built ahead was built again.)
     this.pr = Math.min(lite ? 1.25 : 2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
     r.setPixelRatio(this.pr);
     this.rich = !arcade && !!away && newPicture();

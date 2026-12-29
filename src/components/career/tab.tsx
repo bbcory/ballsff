@@ -8,6 +8,7 @@ import { CAREER_SPORTS } from "@/lib/career/contract";
 import { SLOTS, type Kit } from "@/lib/career/core";
 import { loadKit } from "@/lib/career/kit";
 import { deleteCareer, listCareers, spotFor, type CareerCard } from "@/lib/career/store";
+import { forgetCopy, takeDown } from "./admin-link";
 import { askConfirm } from "@/components/confirm-host";
 import { SportRail } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
@@ -16,6 +17,7 @@ import { teamVars } from "./bits";
 import { CreatePlayer } from "./create";
 import { OpenCreate, writeDraft } from "./open-create";
 import { ArcadePlace, useArcade } from "./arcade-place";
+import { useAuth } from "@/lib/auth";
 import { Figure } from "./figure";
 import { CareerIntro, startIntro } from "./intro";
 import { PLAIN_LOOK } from "./look-editor";
@@ -35,6 +37,14 @@ export function CareerTab() {
     }
   });
   const arcade = useArcade();
+  const { user } = useAuth();
+  // Copies of deleted careers that couldn't come down then.
+  useEffect(() => {
+    const go = () => void takeDown().catch(() => undefined);
+    if (user) go();
+    window.addEventListener("online", go);
+    return () => window.removeEventListener("online", go);
+  }, [user]);
   const [cards, setCards] = useState<(CareerCard | null)[] | null>(null);
   const [kit, setKit] = useState<Kit | null | undefined>();
   const [failed, setFailed] = useState(false);
@@ -131,7 +141,7 @@ export function CareerTab() {
           {start}
         </button>
       )}
-      <p className="mt-3 text-center text-[12px] text-muted-foreground">{cards && (free < 0 ? "All three spots are full. Delete one to start another." : `${SLOTS - mine.length} of ${SLOTS} spots open. Kept on this phone.`)}</p>
+      <p className="mt-3 text-center text-[12px] text-muted-foreground">{cards && (free < 0 ? "All three spots are full. Delete one to start another." : `${SLOTS - mine.length} of ${SLOTS} spots open. Kept on this phone.`)}{cards && user && arcade && " A copy of your build goes to the site admin."}</p>
       <CareerIntro />
       {making !== null && kit && (
         <Make
@@ -154,7 +164,7 @@ export function CareerTab() {
               onClick={async () => {
                 const c = menu;
                 setMenu(null);
-                if (await askConfirm({ title: `Delete ${c.name}?`, description: "His whole career goes with him. This can't be undone.", confirmLabel: "Delete", destructive: true })) await deleteCareer(sport, c.slot).then(() => setN((x) => x + 1));
+                if (await askConfirm({ title: `Delete ${c.name}?`, description: "His whole career goes with him. This can't be undone.", confirmLabel: "Delete", destructive: true })) await forgetCopy(sport, c.slot).then(() => deleteCareer(sport, c.slot)).then(() => (setN((x) => x + 1), void takeDown().catch(() => undefined)));
               }}
             >
               <Trash2 className="h-[1.1rem] w-[1.1rem]" aria-hidden />

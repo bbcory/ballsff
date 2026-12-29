@@ -220,3 +220,22 @@ export function Sheet({ title, onClose, children }: { title: ReactNode; onClose:
     </div>
   );
 }
+
+/** Type a name to find him in a long list. (16px: a phone zooms in on anything smaller.) */
+export function NameSearch({ value, onChange, className = "" }: { value: string; onChange: (v: string) => void; className?: string }) {
+  return (
+    <input
+      type="search"
+      enterKeyHint="search"
+      autoComplete="off"
+      autoCorrect="off"
+      spellCheck={false}
+      aria-label="Search by name"
+      placeholder="Search by name"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      className={`h-10 w-full rounded-md border border-border bg-surface px-3 text-base text-foreground placeholder:text-muted-foreground ${className}`}
+    />
+  );
+}

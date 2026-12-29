@@ -2136,6 +2136,13 @@
       "when": 1798450380867,
       "tag": "0302_speed_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1798510380867,
+      "tag": "0303_career_admin",
+      "breakpoints": true
     }
   ]
 }

@@ -135,6 +135,11 @@ export function JumpInGame({
         setDone(true);
       }
     });
+    // No game left to call (this week's is already over): back to the franchise, not an empty screen.
+    if (!ref.current) {
+      finished.current = true;
+      return onClose();
+    }
     setTick((x) => x + 1);
     return () => {
       // Leaving mid-game: the coordinators finish it (the downs you played stand).

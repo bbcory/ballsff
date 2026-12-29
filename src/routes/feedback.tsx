@@ -6,6 +6,7 @@ import { ImagePlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { useKept } from "@/lib/typed";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { LegalShell } from "./privacy";
@@ -35,14 +36,19 @@ const MOODS = [
   { key: "frustrated", label: "😤 Frustrated" },
 ] as const;
 
+const UNSENT = { category: "bug" as FeedbackCategory, mood: null as string | null, rating: null as number | null, message: "" };
+
 function FeedbackPage() {
   const { user, ready } = useAuth();
   const { from } = Route.useSearch();
   const router = useRouter();
-  const [category, setCategory] = useState<FeedbackCategory>("bug");
-  const [mood, setMood] = useState<string | null>(null);
-  const [rating, setRating] = useState<number | null>(null);
-  const [message, setMessage] = useState("");
+  // (Kept on this phone until it's sent: leave and come back and it's still here. The screenshot isn't.)
+  const [typed, setTyped] = useKept(user?.id, "feedback", UNSENT);
+  const { category, mood, rating, message } = typed;
+  const setCategory = (category: FeedbackCategory) => setTyped((t) => ({ ...t, category }));
+  const setMood = (mood: string | null) => setTyped((t) => ({ ...t, mood }));
+  const setRating = (rating: number | null) => setTyped((t) => ({ ...t, rating }));
+  const setMessage = (message: string) => setTyped((t) => ({ ...t, message }));
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -78,6 +84,7 @@ function FeedbackPage() {
     });
     setBusy(false);
     if (error) { toast.error(error.message.includes("paused") || error.message.includes("lot of feedback") ? error.message : "Couldn't send. Try again."); return; }
+    setTyped(UNSENT);
     setSent(true);
     toast.success("Thanks! Your feedback was sent.");
   }
@@ -88,7 +95,7 @@ function FeedbackPage() {
         <p>Your feedback went straight to the BB Sports team. We read every one.</p>
         <div className="mt-4 flex gap-2">
           <Button onClick={() => router.history.back()}>Go back</Button>
-          <Button variant="outline" onClick={() => { setSent(false); setMessage(""); setFile(null); setRating(null); setMood(null); }}>Send another</Button>
+          <Button variant="outline" onClick={() => { setSent(false); setFile(null); }}>Send another</Button>
         </div>
       </LegalShell>
     );

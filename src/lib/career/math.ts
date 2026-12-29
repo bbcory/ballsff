@@ -414,6 +414,8 @@ export const canHave = (d: BadgeDef, p: Pick<CareerPlayer, "pos">) => !d.positio
 
 /** The rarity his progress and ratings give him. Legend needs the pros and a feat; the core passes `feats` = badge ids with one. */
 export function tierFor(d: BadgeDef, p: CareerPlayer, xp: number, stage: Stage, feats: ReadonlySet<string>): Tier {
+  const set = p.admin?.badges?.[d.id];
+  if (set !== undefined) return set;
   let t = 0;
   for (let i = 0; i < d.tiers.length; i++) {
     const x = d.tiers[i]!;
@@ -431,6 +433,8 @@ export function needAt(d: BadgeDef, i: number, stage: Stage): Need {
 }
 /** With a pie: the rarity his ratings and body allow, whatever he has done. Legend still takes the pros and a feat. */
 export function reach(d: BadgeDef, p: CareerPlayer, stage: Stage, feats: ReadonlySet<string>): Tier {
+  const set = p.admin?.badges?.[d.id];
+  if (set !== undefined) return set;
   let t = 0;
   while (t < 5 && meets(p, p.now, needAt(d, t, stage)) && (t < 4 || (stage === "pro" && feats.has(d.id)))) t++;
   return t as Tier;
@@ -464,7 +468,7 @@ export function badgesAfter(p: CareerPlayer, xp: Record<string, number>, kit: Pi
     const total = Math.min(had.xp + add, d.tiers[4]!.xp);
     const can = tierFor(d, p, total, stage, feats);
     const body = Object.keys(d.tiers[Math.max(0, had.tier - 1)]!.need).some((k) => (p.now[k] ?? 0) < d.tiers[Math.max(0, had.tier - 1)]!.need[k]! - 3);
-    const tier = (can > had.tier ? can : had.tier > 1 && body ? had.tier - 1 : had.tier) as Tier;
+    const tier = p.admin?.badges?.[d.id] ?? ((can > had.tier ? can : had.tier > 1 && body ? had.tier - 1 : had.tier) as Tier);
     badges[d.id] = { xp: total, tier };
     if (tier !== had.tier) ups.push({ id: d.id, from: had.tier, to: tier });
   }
@@ -491,7 +495,7 @@ export function toggleBadge(p: CareerPlayer, id: string, defs: BadgeDef[], max: 
   return { ...p, loadouts: p.loadouts.map((l, i) => (i === p.loadout ? next : l)) };
 }
 
-export const animOpen = (a: AnimSet, p: CareerPlayer) => a.free || (sliceOk(a, p.pie) && meets(p, p.now, a));
+export const animOpen = (a: AnimSet, p: CareerPlayer) => p.admin?.moves?.[a.id] ?? (a.free || (sliceOk(a, p.pie) && meets(p, p.now, a)));
 
 // ---------------------------------------------------------------- what people call him, and what it all adds up to
 

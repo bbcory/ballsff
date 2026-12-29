@@ -1,6 +1,7 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
+import { cardOf, writeStep } from "@/lib/career/store";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
 import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
@@ -20,6 +21,8 @@ import { isTale, readsOn } from "@/lib/career/tale/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
 import { CareerIntro } from "./intro";
+import { AdminGift } from "./admin-link";
+import { keep } from "./use-career";
 import { Dock, Page } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { Pills } from "@/components/rebuild/app/stage";
@@ -132,6 +135,12 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   }, [view]);
   useEffect(askOnTap, []);
   const [busy, setBusy] = useState(false);
+  /** False once he has left (Back, a swipe): a step still running must not touch the screen. */
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => void (onScreen.current = false);
+  }, []);
   const [bye, setBye] = useState<{ vote: Fact; colors: { c: string; c2: string; word: string } } | null>(null);
   const [can, setCan] = useState({ game: false, drill: false });
   useEffect(() => {
@@ -309,12 +318,22 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const doTodo = (t: Todo, input?: { option?: string; score?: number }, then?: () => void) => {
     const here = () => act(kit, save, t.id, input, { show: !!arcade });
     const picked = !!input?.option && (t.kind === "choice" || t.kind === "decision");
-    if (!holdsThePage(sport, t.id)) return work(() => (settle(here(), picked), then?.()));
-    // Football's draft takes seconds: off the page, so the waiting sign moves and nothing freezes.
+    if (!holdsThePage(sport, t.id, kit.world.now(save.world, save.player).stage, input?.option)) return work(() => (settle(here(), picked), then?.()));
+    // Football's draft and its long skips take seconds: off the page, so the waiting sign moves and nothing freezes.
     if (busy) return;
     setBusy(true);
     void offPage<Out>({ kind: "act", sport, save, todo: t.id, input, show: !!arcade }, here)
-      .then((out) => (settle(out, picked), then?.()))
+      .then(async (out) => {
+        // (Lands only on the career it began with. If he only left the screen and nothing else changed, it is still kept.)
+        const next = { ...out.save, updated: Date.now() };
+        if (!(await writeStep(save, next, cardOf(kit, next, ovrOf(kit, next.player))))) {
+          if (onScreen.current) (toast.error("Your career changed while that was running. Open it again."), onExit());
+          return;
+        }
+        if (!onScreen.current) return;
+        settle(out, picked);
+        then?.();
+      })
       .catch((e: unknown) => void toast.error(e instanceof Error ? e.message : "That didn't work. Try again."))
       .finally(() => setBusy(false));
   };
@@ -661,6 +680,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       )}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
       <CareerIntro />
+      <AdminGift kit={kit} save={save} set={set} keep={keep} busy={busy || !!game || !!drill} />
       {night && <DraftNight picks={night} me={p} save={save} onDone={() => setDraft(false)} />}
       {notes.length > 0 && !after && !night && (
         <Sheet title={notesWhen || now.when} onClose={() => setNotes([])}>

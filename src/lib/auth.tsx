@@ -16,6 +16,7 @@ import { setMyTeamId } from "./my-team";
 import { usernameToEmail } from "./account.functions";
 import { LAUNCH_LIMITS, signInMessage, signInProblem, withTimeout, type AuthErrorLike } from "./auth-errors";
 import { browserStorage, clearBackup, loginIsDead, readBackup, retryDelay, signOutEverywhereOrLocal, writeBackup } from "./session-keeper";
+import { clearTyped } from "./typed";
 import { packProfile, unpackProfile, PROFILE_CACHE_KEY } from "./profile-cache";
 import { speedOn } from "./speed-switches";
 
@@ -282,6 +283,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void restore();
         return;
       }
+      if (event === "SIGNED_OUT") clearTyped();
       // Token refreshes are ignored only when they don't change who is signed in;
       // a late successful refresh must restore a login the launch missed.
       if ((event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") && nextId === userIdRef.current) return;
@@ -332,6 +334,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setReconnecting(false);
     try {
       await signOutEverywhereOrLocal(supabase.auth, browserStorage());
+      clearTyped();
       userIdRef.current = null;
       await hydrate(null);
     } finally {

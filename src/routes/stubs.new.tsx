@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useKept } from "@/lib/typed";
+import { useAuth } from "@/lib/auth";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, MapPin, PencilLine, Search } from "lucide-react";
@@ -42,22 +44,32 @@ export const Route = createFileRoute("/stubs/new")({
 
 type Found = Awaited<ReturnType<typeof findStubGames>>["games"][number];
 
+const BLANK = { m: { away: "", home: "", venue: "", awayScore: "", homeScore: "", stage: "" }, side: "neutral" as StubSide, seat: "", note: "" };
+
 function LogGame() {
   const { here, sport: presetSport, date: presetDate, game: presetGame, competition: presetCompetition } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [sport, setSport] = useState<string>(presetSport ?? "nfl");
+  const { user } = useAuth();
+  // What's typed is kept on this phone until the stub is saved. Where you were (sport, date, how you're finding it) too, unless a link or a check-in set it.
+  const linked = Boolean(here || presetSport || presetDate || presetGame);
+  const blankAt = { sport: presetSport ?? "nfl", date: presetDate ?? (here ? easternDayKey() : ""), mode: (here || presetGame || (presetSport && isEventSport(presetSport)) ? "date" : "matchup") as "matchup" | "date" | "manual", manual: false };
+  const [at, setAt] = useKept(user?.id, linked ? null : "stub-at", blankAt);
+  const { sport, date, mode, manual } = at;
+  const setSport = (sport: string) => setAt((a) => ({ ...a, sport }));
+  const setDate = (date: string) => setAt((a) => ({ ...a, date }));
+  const setMode = (mode: "matchup" | "date" | "manual") => setAt((a) => ({ ...a, mode }));
+  const setManual = (manual: boolean) => setAt((a) => ({ ...a, manual }));
+  const [typed, setTyped] = useKept(user?.id, linked ? `stub:${[presetSport, presetDate, presetGame, here && easternDayKey()].filter(Boolean).join(":")}` : "stub", BLANK); // (A game opened from a link has a box of its own.)
+  const { m, side, seat, note } = typed;
+  const setM = (m: typeof BLANK.m) => setTyped((t) => ({ ...t, m }));
+  const setSide = (side: StubSide) => setTyped((t) => ({ ...t, side }));
+  const setSeat = (seat: string) => setTyped((t) => ({ ...t, seat }));
+  const setNote = (note: string) => setTyped((t) => ({ ...t, note }));
   const [competition, setCompetition] = useState(presetSport === "soccer" && presetCompetition ? presetCompetition : DEFAULT_SOCCER_COMPETITION);
   const [division, setDivision] = useState(presetSport === "ncaaf" ? presetCompetition ?? "" : "");
   const [series, setSeries] = useState(presetSport && isEventSport(presetSport) ? presetCompetition ?? "" : "");
-  const [date, setDate] = useState(presetDate ?? (here ? easternDayKey() : ""));
   const [picked, setPicked] = useState<Found | null>(null);
-  const [mode, setMode] = useState<"matchup" | "date" | "manual">(here || presetGame || (presetSport && isEventSport(presetSport)) ? "date" : "matchup");
-  const [manual, setManual] = useState(false);
-  const [m, setM] = useState({ away: "", home: "", venue: "", awayScore: "", homeScore: "", stage: "" });
-  const [side, setSide] = useState<StubSide>("neutral");
-  const [seat, setSeat] = useState("");
-  const [note, setNote] = useState("");
   const [teamFilter, setTeamFilter] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -143,6 +155,8 @@ function LogGame() {
             game_date: date, venue: m.venue.trim(), stage: m.stage,
           };
       const res = await createStub({ data: { ...payload, side, seat: seat.trim() || null, note: note.trim() || null } });
+      setTyped(BLANK);
+      setAt(blankAt);
       await qc.invalidateQueries({ queryKey: ["stubs"] });
       const capNote: Record<string, string> = {
         daily_cap: "Coins are limited to one game a day.",
