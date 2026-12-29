@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { SUN_HEAD, SUNU } from "./sun";
 import { crowd, wholeBody } from "./ghost";
-import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 // (Straight from the courts' own file, so the app can build the town too; the test pages' "virtual:crowd" is no longer needed for this.)
 import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
@@ -17,6 +17,7 @@ import { handShape, settle, waysOn } from "./figure-ways";
 import { clothes, shoulderBall } from "./figure-clothes";
 import { carried } from "./carried";
 import { another } from "./cast";
+import { Nums, weld } from "./weld";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
 export interface Spot {
@@ -86,10 +87,13 @@ const EASY: typeof STEPS = {
 };
 /** How far a leg swings either way (the sine of it), and from hip to ankle. */
 const [SWING, LEG] = [0.45, 2.63];
+type Out = { p: Nums; n: Nums; c: Nums; limb: Nums; kind: Nums; side: Side[] };
+/** One set of lists for every figure that is made: emptied, never thrown away. */
+const SCRATCH: Out = { p: new Nums(), n: new Nums(), c: new Nums(), limb: new Nums(), kind: new Nums(), side: [] };
 /** How far somebody gets on one whole stride (left and right), in feet: move them so far for each 1 of `phase` and no foot slides. */
 export const strideOf = (l: FigureLook): number => 4 * SWING * LEG * l.size * l.wide;
 const DARK = "#17131c";
-function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[]; limb: number[]; kind: number[]; side: Side[] }, live = false) {
+function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: Out, live = false) {
   const steps = as in STEPS && !live && !as.startsWith("s-");
   const lies = as.startsWith("s-lie");
   const goes = as in STEPS && live;
@@ -144,11 +148,11 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     // (On the bench: on their back, head toward -z, the middle of them 2.6 feet up.)
     if (lies) [y, z, ny, nz] = [2.6 + z, -y, nz, -ny];
     v.set(x, y, z).applyMatrix4(m);
-    out.p.push(v.x, v.y, v.z);
+    out.p.push3(v.x, v.y, v.z);
     v.set(nx, ny, nz).applyMatrix3(nm).normalize();
-    out.n.push(v.x, v.y, v.z);
+    out.n.push3(v.x, v.y, v.z);
     const c = paint[part]!;
-    out.c.push(c.r, c.g, c.b);
+    out.c.push3(c.r, c.g, c.b);
     // (For the finish: 1 skin, 2 hair, 0 everything that is cloth or a thing.)
     out.kind.push(part === 1 || skinned.has(part) ? 1 : part === 2 || hairy.has(part) ? 2 : part === 5 || part === 6 || part > 7 ? 3 : printed / 10);
     out.side.push(at_);
@@ -497,7 +501,8 @@ export class CityFigures {
   }
   /** What they are made of, in one. `from`: the number of the first. */
   private static shape(list: readonly Spot[], night: boolean, moves: boolean, from = 0): THREE.BufferGeometry {
-    const out = { p: [] as number[], n: [] as number[], c: [] as number[], limb: [] as number[], kind: [] as number[], side: [] as Side[] };
+    const out = SCRATCH;
+    out.p.length = out.n.length = out.c.length = out.limb.length = out.kind.length = out.side.length = 0;
     const who: number[] = [];
     const up = new THREE.Vector3(0, 1, 0);
     list.forEach((s, i) => {
@@ -508,7 +513,7 @@ export class CityFigures {
           const b = (b0.index ? b0.toNonIndexed() : b0.clone()).applyMatrix4(m), c = new THREE.Color(colour);
           const [p, n] = [b.getAttribute("position"), b.getAttribute("normal")];
           for (let k = 0; k < p.count; k++) {
-            out.p.push(p.getX(k), p.getY(k), p.getZ(k)), out.n.push(n.getX(k), n.getY(k), n.getZ(k)), out.c.push(c.r, c.g, c.b);
+            out.p.push3(p.getX(k), p.getY(k), p.getZ(k)), out.n.push3(n.getX(k), n.getY(k), n.getZ(k)), out.c.push3(c.r, c.g, c.b);
             out.kind.push(3), out.limb.push(0), out.side.push(0 as Side);
           }
           b.dispose();
@@ -516,16 +521,12 @@ export class CityFigures {
       } else one(s.look, (standsAs(s) ? `way-${standsAs(s)}` : s.pose ?? s.look.pose) as FigurePose, s.night ?? night, m, out, moves);
       while (who.length < out.p.length / 3) who.push(from + i);
     });
-    const loose = new THREE.BufferGeometry();
-    let g = loose;
-    g.setAttribute("position", new THREE.Float32BufferAttribute(out.p, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(out.n, 3));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(out.c, 3));
-    g.setAttribute("aKind", new THREE.Float32BufferAttribute(out.kind, 1));
-    g.setAttribute("aWho", new THREE.Float32BufferAttribute(who.flatMap((i, k) => [i, out.limb[k]!]), 2));
+    const count = out.p.length / 3, whose = new Float32Array(count * 2);
+    for (let k = 0; k < count; k++) (whose[k * 2] = who[k]!), (whose[k * 2 + 1] = out.limb.a[k]!);
+    const parts = [["position", out.p.floats(), 3], ["normal", out.n.floats(), 3], ["color", out.c.floats(), 3], ["aKind", out.kind.floats(), 1], ["aWho", whose, 2]] as const;
     // Moving, every corner costs: triangles that meet share theirs, so a step is worked out once for each and not up to six times.
     // (Also for those who stand still: a third of the room.)
-    (g = mergeVertices(loose, 1e-3)), loose.dispose();
+    const g = weld(parts, count, 1e-3);
     // (Corner by corner, in the order they are drawn: whose, and of which head.)
     g.userData["heads"] = out.side.map((s, k) => who[k]! * 4 + s);
     if (!g.index) g.setIndex([...Array(out.side.length).keys()]);
