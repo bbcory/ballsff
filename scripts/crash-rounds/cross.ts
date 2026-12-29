@@ -8,7 +8,7 @@ const [dist, pub, out] = process.argv.slice(2);
 mkdirSync(out!, { recursive: true });
 const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); for (const d of [dist, pub]) if (existsSync(d + p) && statSync(d + p).isFile()) return new Response(Bun.file(d + p)); return new Response("", { status: 404 }); } });
 const b = chrome ? await pw.chromium.launch({ channel: "chrome", headless: true, args: ["--enable-precise-memory-info", "--ignore-gpu-blocklist"] }) : await pw.webkit.launch({ headless: true });
-const c = await b.newContext({ viewport: { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: "block" });
+const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, serviceWorkers: "block" });
 await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
 await c.addInitScript(count);
 await c.addInitScript(() => { try { localStorage.setItem("bb-arcade", "1"); localStorage.setItem("bb-career-toured", "1"); localStorage.setItem("bb-career-intro", "012345"); } catch {} });
@@ -79,7 +79,7 @@ console.log(`SUMMARY in the City after ${((Date.now() - t0) / 1000).toFixed(1)} 
 // (FACES=1: Coral Street's picture before the glow: dots that are no numbers, endless or far too bright, and which material makes them.)
 if (process.env["FACES"]) {
   await p.waitForTimeout(5000);
-  await p.screenshot({ path: `${out}/coral-${HOUR}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+  await p.screenshot({ path: `${out}/coral-${HOUR}.png`, scale: "device", timeout: 60000 }).catch(() => undefined);
   const said = await f.evaluate(async () => {
     const T = (window as any).TOWN.town, r = T.r, real = r.render, orig = real.bind(r), lines: string[] = [];
     let got: any = null;

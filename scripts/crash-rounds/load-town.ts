@@ -12,7 +12,7 @@ for (let k = 1; k <= TIMES; k++)
     const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); for (const d of s.dirs) if (existsSync(d + p) && statSync(d + p).isFile()) { if (asked) { const n = statSync(d + p).size; files++; bytes += n; if (p.endsWith(".js")) code += n; lastAt = Date.now() - asked; } return new Response(Bun.file(d + p)); } return new Response("", { status: 404 }); } });
     // (A browser of its own each time: nothing kept from before.)
     const b = chrome ? await pw.chromium.launch({ channel: "chrome", headless: true, args: ["--ignore-gpu-blocklist"] }) : await pw.webkit.launch({ headless: true });
-    const c = await b.newContext({ viewport: { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: "block" });
+    const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, serviceWorkers: "block" });
     await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
     await c.addInitScript(() => { try { localStorage.setItem("bb-arcade", "1"); localStorage.setItem("bb-career-toured", "1"); localStorage.setItem("bb-career-intro", "012345"); } catch {} });
     const p = await c.newPage();
