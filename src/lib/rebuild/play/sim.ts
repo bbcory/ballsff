@@ -23,6 +23,7 @@ import { DuelField, type FieldOptions } from "./duel-field";
 import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, stands, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import type { Air } from "./air";
 import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole";
+import { goalYards } from "./goal";
 import { TAKE, type Take } from "./take";
 import { BAT, CARRY, CHASE, CLEAN, COVER, craft, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, shy, STACKED, STAR, star, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
@@ -297,6 +298,8 @@ export interface PlayOptions {
   surge?: readonly AttrKey[] | undefined;
   /** A career quarterback's deep takeover, while it is on (take.ts). Nobody else's play carries one. */
   take?: Take | undefined;
+  /** At the goal line the real spot counts, whoever has the ball (goal.ts). Career, arcade look. */
+  goal?: boolean | undefined;
   /** How much more than usual the defense minds him, for what he has done to it lately (career/nfl/engine/keen.ts). */
   keen?: number | undefined;
 }
@@ -2676,6 +2679,7 @@ export class PlaySim {
 
   private finish(r: PlayResult) {
     if (this.result) return;
+    if (this.o.goal && !r.td && (r.kind === "run" || r.kind === "pass") && this.o.los + r.yards >= 100) r = this.shortOf(r);
     if (this.arc) {
       if (this.ballAt >= 0 && r.by === this.userDef && (r.kind === "inc" || r.kind === "int")) this.earn("d", EARN.play[this.t - this.ballAt <= 0.22 ? 1 : 0]);
       r = { ...r, heat: heatAfter(this.heat, r) };
@@ -2691,6 +2695,18 @@ export class PlaySim {
     const tg = r.target ? this.byId.get(r.target) : undefined;
     if (by && ((r.kind === "sack" && by.ab === "wrecker") || (r.kind === "int" && (by.ab === "hawk" || by.ab === "lockdown")) || (r.kind === "inc" && by.ab === "lockdown") || ((r.kind === "run" || r.kind === "pass") && !r.td && by.ab === "enforcer" && r.yards <= 3) || (r.kind === "run" && by.ab === "wrecker" && r.yards <= 0))) this.star(by);
     if (tg && r.kind === "pass" && ((tg.ab === "burner" && r.air >= 18) || (tg.ab === "route" && r.air >= 8) || (tg.ab === "yac" && r.yards - r.air >= 8))) this.star(tg);
+  }
+
+  /** Brought down before the goal line, and his yards say he is over it: is he? */
+  private shortOf(r: PlayResult): PlayResult {
+    const c = r.target ? this.byId.get(r.target) : undefined;
+    if (!c) return r;
+    const goal = 100 - this.o.los, own = this.mine(c), by = r.by ? this.byId.get(r.by) : undefined;
+    // (Out of bounds, a slide, a ball that came loose: where he was, no further.)
+    const falls = /^(Tackled|Dives|Leveled)/.test(r.note);
+    const back = !!by && this.events.includes(`bighit:${by.id}:${c.id}`);
+    const yards = goalYards(r.yards, goal, { y: c.y, vy: falls ? c.vy : 0, top: c.top, power: this.truckT > 0, more: this.pk(c, "fallFwd") + (own ? CARRY.fall(own) : 0), back, dive: this.diveT > 0 || r.note === "Dives forward" });
+    return yards === r.yards ? r : { ...r, yards };
   }
 
   /** The down is over and its result is set: was the hit that ended it hard enough to be a knockout? Picture only (ko.ts), no dice. */

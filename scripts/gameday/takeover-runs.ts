@@ -19,7 +19,7 @@ const t = tables().RB as any;
 const skillSet = t.pies.sets.skill.find((x: any) => JSON.stringify(x).includes(`"${cut}"`)) ?? t.pies.sets.skill[0];
 const build = scratch(t, blankBuild(t).body, pieOf(t, skillSet, t.pies.sets.body[0]));
 const now = Object.fromEntries(Object.keys(t.start(t.starters[0].build, 27)).map((k) => [k, rated]));
-const seasons: Record<string, number>[] = [], from_: [season: number, yard: number, clear: number][] = [], games: number[][] = [];
+const seasons: Record<string, number>[] = [], from_: [season: number, yard: number, clear: number][] = [], games: number[][] = [], after: Record<string, number> = {};
 for (let y = from; y < from + N; y++) {
   const sum: Record<string, number> = { lit: 0, downs: 0, moves: 0, fell: 0 };
   for (let i = 0; i < 17; i++) {
@@ -30,10 +30,17 @@ for (let y = from; y < from + N; y++) {
     if (s.sig?.id !== id) throw new Error(`takeover is ${s.sig?.id}, not ${id}`);
     const rng = makeRng(g + 9);
     let tds = 0;
+    const shorts: number[][] = [];
     for (let b = s.next() as any, n = 0; b && n < 300; b = s.next(), n++) {
       if (mode !== "none" && s.takeOver()) b = (s as any).beat;
       if (b.hot) sum["lit"]!++;
       if (mode === "now" && b.down.sim.o.take) b.down.sim.o.take = undefined;
+      // (Tackled short and the ball stays out: was that one that used to be rounded in? GOAL=0: as it was.)
+      const sim = b.down.sim, was = sim.shortOf;
+      let short = false;
+      if (process.env["GOAL"] === "0") sim.o.goal = undefined;
+      // (Not in a look ahead: that is a copy of the down.)
+      sim.shortOf = function (r: any) { const q = was.call(this, r); if (this === sim) short = q !== r && q.target === s.me.id && q.kind === "run"; return q; };
       const report = thumbDown(b.down, skill, rng) as any;
       sum["downs"]!++;
       s.done(report);
@@ -41,11 +48,23 @@ for (let y = from; y < from + N; y++) {
       const had = (s.result().stats as any).rtd ?? 0, res = b.down.sim.result;
       if (had > tds) from_.push([y, 100 - b.down.sim.o.los, res?.td ? 1 : 0]);
       tds = had;
+      if (short) shorts.push([y, (s as any).from, i]);
     }
-    const st = s.result().stats as any;
+    const st = s.result().stats as any, plays = (s as any).game.plays as any[], us = (s as any).side;
+    // What came of them: he scores on the next down, later in the same series, somebody else does, or nobody.
+    for (const [, at] of shorts) {
+      let how = "none";
+      for (let k = at!, n = 0; k < plays.length && n < 4; k++, n++) {
+        const p = plays[k];
+        if (p.o !== us) break;
+        if (p.td) { how = p.w === s.me.id && p.k === "run" ? (n ? "he later" : "he next") : "teammate or catch"; break; }
+        if (p.k === "fg") { how = "field goal"; break; }
+      }
+      after[how] = (after[how] ?? 0) + 1;
+    }
     games.push([y, st.rec ?? 0, st.recyd ?? 0, st.car ?? 0, st.ryd ?? 0]);
     for (const [k, v] of Object.entries(s.result().stats)) sum[k] = (sum[k] ?? 0) + (v as number);
   }
   seasons.push(sum);
 }
-console.log(JSON.stringify({ id, mode, skill, rated, seasons, from: from_, games }));
+console.log(JSON.stringify({ id, mode, skill, rated, seasons, from: from_, games, after }));
