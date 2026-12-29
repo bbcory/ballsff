@@ -19,14 +19,14 @@ const stay: Plugin = {
   enforce: "pre",
   transform: (code, id) => (/\/scripts\/city\/|\.css$/.test(id.replace(/\\/g, "/").split("?")[0]!) ? { code, map: null, moduleSideEffects: true } : null),
 };
-export async function buildTown(out: string) {
+export async function buildTown(out: string, page = "./town.html") {
   rmSync(out, { recursive: true, force: true });
   const none = at("../athlete/no-server.ts");
   await build({
     configFile: false, plugins: [stay, crowd, react(), tailwindcss()], root: at("."), publicDir: false, logLevel: "warn",
     resolve: { alias: [{ find: /^@\/lib\/auth$/, replacement: none }, { find: /^@tanstack\/react-start(\/server)?$/, replacement: none }, { find: /^@\//, replacement: `${at("../../src")}/` }] },
     // (NAMES=1: with the names left in, to read a profile.)
-    build: { outDir: out, emptyOutDir: true, target: "es2022", minify: process.env["NAMES"] === "1" ? false : undefined, rollupOptions: { input: at("./town.html") } },
+    build: { outDir: out, emptyOutDir: true, target: "es2022", minify: process.env["NAMES"] === "1" ? false : undefined, rollupOptions: { input: at(page) } },
   });
 }
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".bin": "application/octet-stream", ".svg": "image/svg+xml" };

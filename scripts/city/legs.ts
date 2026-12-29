@@ -47,7 +47,7 @@ export const LEGS = {
  * who, x and z in tenths of a metre, the way he really moves in 256ths of a turn, how fast he really moves in tenths
  * of a metre a second (not the thumb: against a wall he slides, slower and another way), his clock in ms, door.
  */
-export type Leg = { y: "L"; w: number; x: number; z: number; h: number; p: number; t: number; d?: number };
+export type Leg = { y: "L"; w: number; x: number; z: number; h: number; p: number; t: number; d?: number; /** Which way he faces (256ths), and on his board. */ f?: number; b?: 1 };
 
 export interface Truth {
   x: number;
@@ -57,6 +57,9 @@ export interface Truth {
   p: number;
   /** Inside a door (not in the street): its id, else -1. */
   door: number;
+  /** Which way he faces, turned as `h` is (left out: the way he moves), and whether he is on his board. */
+  face?: number;
+  board?: boolean;
 }
 
 const q = (m: number) => Math.round(m * 10);
@@ -88,6 +91,9 @@ export class LegPhone {
     readonly channel: string,
     /** This phone's clock is this far from the others' (ms): nobody's clocks agree. */
     private readonly skew: number,
+    /** The time as a message comes in. Left out (the pretend street): the last step's. A real page must say the real time: a
+     * stutter between two pictures would otherwise set his clock wrong for good (only the smallest gap is kept). */
+    private readonly heardAt?: () => number,
   ) {
     wire.join(channel, (m) => this.hear(m as Leg));
   }
@@ -104,6 +110,7 @@ export class LegPhone {
     if (!l) due = urgent = true;
     else if ((l.d ?? -1) !== me.door) due = urgent = true;
     else if (me.door >= 0) due = now - this.lastAt >= LEGS.again[1];
+    else if (!!l.b !== !!me.board || (me.p < 0.05 && me.face !== undefined && Math.abs(((turnOf(me.face) - (l.f ?? l.h) + 384) % 256) - 128) * (360 / 256) > LEGS.turn)) due = true;
     else if ((l.p === 0) !== (me.p < 0.05)) {
       due = true;
       urgent = me.p < 0.05;
@@ -142,6 +149,8 @@ export class LegPhone {
       p: me.door >= 0 || me.p < 0.05 ? 0 : Math.round(me.p * 10),
       t,
       ...(me.door >= 0 ? { d: me.door } : {}),
+      ...(me.face === undefined ? {} : { f: turnOf(me.face) }),
+      ...(me.board ? { b: 1 as const } : {}),
     };
     this.last = leg;
     this.lastAt = now;
@@ -152,9 +161,11 @@ export class LegPhone {
   private nowLocal = 0;
   private hear(l: Leg) {
     if (!l || l.y !== "L" || l.w === this.who) return;
+    // (Heard before this phone has walked once: it has no time to set his clock against. The next one will do.)
+    if (!this.nowLocal) return;
     const s = this.seen.get(l.w);
     // His clock against mine: the smallest gap ever seen is the nearest to the truth (a message can only be late).
-    const off = Math.min(s?.off ?? 1e18, this.clock(this.nowLocal) - l.t);
+    const off = Math.min(s?.off ?? 1e18, this.clock(this.heardAt?.() ?? this.nowLocal) - l.t);
     if (!s) {
       this.seen.set(l.w, { leg: l, off, x: l.x / 10, z: l.z / 10, in: l.d ?? -1, pulls: 0, dashes: 0, jumps: 0 });
       return;
