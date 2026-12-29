@@ -284,7 +284,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
             </div>
           ) : settings ? null : calling ? (
             onD ? (
-              <LookStrip suggested={looks} onPick={callLook} onBook={() => setSheet("book")} side={setup} />
+              <LookStrip front={sim?.o.front?.id} suggested={looks} onPick={callLook} onBook={() => setSheet("book")} side={setup} />
             ) : (
               <PlayStrip suggested={suggested} history={called} onPick={callPlay} onBook={() => setSheet("book")} side={setup} />
             )

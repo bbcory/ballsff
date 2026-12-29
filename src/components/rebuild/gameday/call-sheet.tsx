@@ -251,7 +251,7 @@ function Strip({ cards, more, onMore, side }: { cards: ReactNode; more: string; 
 export function PlayStrip({ suggested, history, onPick, onBook, side }: { suggested: Pick[]; history: readonly string[]; onPick: (p: Play) => void; onBook: () => void; side?: ReactNode }) {
   return <Strip more="All plays" onMore={onBook} side={side} cards={suggested.map(({ play, why }) => <PlayCard key={play.id} play={play} why={why} k={keyOn(history, play)} on={false} onPick={() => onPick(play)} tag={CAT_WORD[play.cat]} />)} />;
 }
-export function LookStrip({ suggested, onPick, onBook, side }: { suggested: LookPick[]; onPick: (l: DefLook) => void; onBook: () => void; side?: ReactNode }) {
+export function LookStrip({ suggested, onPick, onBook, side, front }: { suggested: LookPick[]; onPick: (l: DefLook) => void; onBook: () => void; side?: ReactNode; /** The front on the field, when it isn't nickel. */ front?: DefForm | undefined }) {
   return (
     <Strip
       more="All coverages"
@@ -260,7 +260,7 @@ export function LookStrip({ suggested, onPick, onBook, side }: { suggested: Look
       cards={suggested.map((s) => (
         <button key={s.look} type="button" className="jp-card" data-why onClick={() => onPick(s.look)}>
           <span className="jp-card-art">
-            <LookArt look={s.look} className="h-full w-full" />
+            <LookArt look={s.look} front={front} className="h-full w-full" />
           </span>
           <span className="jp-card-name">{LOOK_SHORT[s.look]}</span>
           <span className="jp-card-why">{s.why}</span>

@@ -493,7 +493,7 @@ export function JumpInGame({
             </div>
           ) : !sim || settings ? null : calling ? (
             onDefense ? (
-              <LookStrip suggested={looks} onPick={callLook} onBook={() => setSheet("book")} side={sims} />
+              <LookStrip front={sim?.o.front?.id} suggested={looks} onPick={callLook} onBook={() => setSheet("book")} side={sims} />
             ) : (
               <PlayStrip suggested={suggested} history={called} onPick={callPlay} onBook={() => setSheet("book")} side={sims} />
             )
