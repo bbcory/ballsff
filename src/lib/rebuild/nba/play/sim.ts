@@ -28,7 +28,7 @@ import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane, turnShare } fr
 import { callOf, isPerfect, type Call } from "./call";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { BIG, bigOn, bigStep, boxSpot } from "./bigman";
+import { BIG, bigOn, bigStep, boxSpot, walled } from "./bigman";
 import { cutsOff, onHisFeet, slides, stepped } from "@/lib/park/game/onball";
 import { bothered, conOf, edgeChance, FIVE, fullGold, GOLD, goldChance, goldOf, goldRules, handOf, lands, type Gold } from "@/lib/park/game/gold";
 import { openBall, overLine, parkLines, Park, parkAfter, parkAir, parkBall, parkChase, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
@@ -1771,7 +1771,7 @@ export class HoopSim {
     const badges = this.career ? this.shotBadges(e, s, read, open) : 0;
     const mine = this.career && !isFt && !s.auto && e.team === this.career.team && e.pl.id === this.career.id ? this.rise(s, tm.grade, open, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f)) : 0;
     const extra = fed + hot + badges + mine + (this.opts.lift?.[e.team] ?? 0) - (isFt ? 0 : rushed(this, e));
-    const chance = clamp(read.base + tm.delta + extra - (hand?.off ?? 0) - (s.kind === "jumper" ? tired(this, e) * FEEL.tired.shot : 0), 0.005, 0.995);
+    const chance = clamp(read.base + tm.delta + extra - (hand?.off ?? 0) - (s.kind === "jumper" ? tired(this, e) * FEEL.tired.shot : 0) - (isFt || s.kind === "dunk" ? 0 : walled(this, e)), 0.005, 0.995);
     // GOLD IS IN. Beside it, the green edge; five on five and career keep what his night adds to a shot there.
     const edge = !g ? 0 : this.park ? edgeChance(g.con) : clamp(edgeChance(g.con) * FIVE.green + extra - (hand?.off ?? 0), 0, 0.95);
     const odds = g ? (gold ? 1 : where === "edge" ? edge : s.kind === "layup" ? GOLD.close : 0) : chance;
@@ -2846,7 +2846,7 @@ export class HoopSim {
         const sb = Math.hypot(b.vx, b.vy) + (b.stun > 0 ? -3 : 0) + (b.act === "shoot" ? -6 : 0);
         // In the air the man shooting is never the one moved.
         // In a Career game strength counts: the stronger man holds his ground.
-        const str = this.career ? (fineOf(b.pl).str + this.bx(b.pl, "immovable") - fineOf(a.pl).str - this.bx(a.pl, "immovable")) * 0.006 : 0;
+        const str = this.career ? (fineOf(b.pl).str + this.bx(b.pl, "immovable") - fineOf(a.pl).str - this.bx(a.pl, "immovable")) * 0.006 + (b.stance === "wall" ? BIG.hold : 0) - (a.stance === "wall" ? BIG.hold : 0) : 0;
         // Brick Wall: a defender who runs into his set screen is stopped for a moment.
         if (this.career && !mates && !air) {
           for (const [scr, def] of [[a, b], [b, a]] as const) {

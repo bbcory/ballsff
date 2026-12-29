@@ -29,6 +29,11 @@ export const BIG = {
   rate: 0.9,
   dice: 35,
   inside: 6,
+  /** Hands up: how near the rim he can hold his ground, how near his attacker, what it takes off a shot over him, and how much less he gives way. */
+  wallRim: 13,
+  wallNear: 6,
+  wall: 0.12,
+  hold: 0.3,
 } as const;
 
 /** Why a call went unanswered: somebody on him, no safe way through, or the man with the ball had his own idea. */
@@ -129,6 +134,34 @@ export function boxSpot(sim: HoopSim) {
   }
 }
 
+/**
+ * Hands up: a big defender standing his ground between a man and the basket, close in. He bothers the shot without leaving
+ * his feet (so nothing to be faked into the air by, and no foul) and is much harder to move. The person's player and the
+ * computer's two tallest alike: stand still there and he does it.
+ */
+function walls(sim: HoopSim, me: Ent) {
+  if (sim.phase !== "live" || sim.loose()) return;
+  const bigs = [...sim.side(1)].sort((a, b) => b.pl.ht - a.pl.ht).slice(0, 2);
+  if (me.side === 1 && !bigs.includes(me)) bigs.push(me);
+  for (const d of bigs) {
+    const out = rimDist(d.x, d.y);
+    if (out > BIG.wallRim || d.jump > 0 || d.stun > 0 || d.down || Math.hypot(d.vx, d.vy) >= BIG.slow) continue;
+    const by = sim.side(0).some((o) => gap(o, d) < BIG.wallNear && rimDist(o.x, o.y) > out + 0.5 && (o.i === sim.ball.holder || o.i === d.man));
+    if (by) d.stance = "wall";
+  }
+}
+
+/** What a shot by `e` from close in loses to hands up in front of him. Taller and better defenders take more. */
+export function walled(sim: HoopSim, e: Ent): number {
+  if (!bigOn(sim) || rimDist(e.x, e.y) > BIG.wallRim + 1) return 0;
+  let most = 0;
+  for (const d of sim.ents) {
+    if (d.side === e.side || d.stance !== "wall" || gap(d, e) > 4) continue;
+    most = Math.max(most, BIG.wall * Math.max(0.5, Math.min(1.5, 1 + (d.pl.ht - e.pl.ht) * 0.06 + (d.pl.a.pdf - 70) * 0.01)));
+  }
+  return most;
+}
+
 /** Once a step, after everybody has moved. */
 export function bigStep(sim: HoopSim) {
   if (!bigOn(sim)) return;
@@ -187,6 +220,7 @@ export function bigStep(sim: HoopSim) {
   }
   if (!stance && sim.n - sim.asked.ball < 150 && sealed(sim, me)) stance = "seal";
   if (stance) me.stance = stance;
+  walls(sim, me);
   answer(sim, me, h);
 }
 

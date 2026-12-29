@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { squad } from "@/lib/career/nba/engine/game.test";
 import { toGame } from "@/lib/career/nba/engine/player";
 import { mePlayer } from "@/lib/career/nba/engine/player.test";
-import { BIG } from "./bigman";
+import { BIG, walled } from "./bigman";
 import { CT } from "./court";
 import { CALLS, HoopSim } from "./sim";
 
@@ -152,5 +152,25 @@ describe("rebounds (career, arcade)", () => {
     expect(yes.mine / yes.boards).toBeGreaterThan(0.12);
     expect(yes.off / yes.boards).toBeGreaterThan(0.1);
     expect(yes.off / yes.boards).toBeLessThan(0.45);
+  });
+});
+
+describe("hands up inside (career, arcade)", () => {
+  it("a big man standing his ground between a man and the basket has them up, and a shot over him loses something", () => {
+    let walls = 0;
+    let over = 0;
+    for (let seed = 1; seed <= 3; seed++) {
+      const sim = game(seed, true, 4);
+      for (let n = 0; n < 60 * 60 * 3 && sim.phase !== "final"; n++) {
+        sim.step();
+        const me = sim.me();
+        if (me?.stance !== "wall") continue;
+        walls++;
+        const h = sim.handler();
+        if (h && walled(sim, h) > 0) over++;
+      }
+    }
+    expect(walls).toBeGreaterThan(0);
+    expect(over).toBeGreaterThan(0);
   });
 });
