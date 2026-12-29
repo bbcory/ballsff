@@ -156,7 +156,15 @@ export function cutDown(save: RebuildSave, t: number) {
  * free-agent pool: short positions first, then the best available.
  */
 export function fillRoster(save: RebuildSave, t: number) {
-  const fas = () => save.players.filter((p) => p.t === -1 && !save.waivers.some((w) => w.id === p.id) && !(p.inj && p.inj.w > 0)).sort((a, b) => b.ovr - a.ovr);
+  /** The best free agent who passes (of two as good, the one listed first): one walk through the league, not a sorted copy each time. */
+  const bestFree = (ok: (p: Player) => boolean): Player | undefined => {
+    let best: Player | undefined;
+    for (const p of save.players) {
+      if (p.t !== -1 || (best && !(p.ovr > best.ovr)) || (p.inj && p.inj.w > 0) || !ok(p) || save.waivers.some((w) => w.id === p.id)) continue;
+      best = p;
+    }
+    return best;
+  };
   const sign = (p: Player, ps: boolean) => {
     p.t = t;
     p.st = ps ? "ps" : "act";
@@ -166,7 +174,7 @@ export function fillRoster(save: RebuildSave, t: number) {
   for (const pos of POSITIONS) {
     let guard = 4;
     while (count(pos) < POS_MIN[pos] && guard-- > 0 && capSheet(save, t).space > minSalary(4)) {
-      const p = fas().find((x) => x.p === pos);
+      const p = bestFree((x) => x.p === pos);
       if (!p) break;
       if (capSheet(save, t).active >= ACTIVE_MAX) {
         // Make room: the weakest player at a position with extras.
@@ -181,14 +189,16 @@ export function fillRoster(save: RebuildSave, t: number) {
   }
   let guard = 30;
   while (capSheet(save, t).active < ACTIVE_MAX && guard-- > 0 && capSheet(save, t).space > minSalary(4)) {
-    const p = fas().find((x) => rosterOf(save, t).filter((y) => y.st === "act" && y.p === x.p).length < DEPTH_SIZE[x.p] + 1);
+    const have = new Map<Pos, number>();
+    for (const y of rosterOf(save, t)) if (y.st === "act") have.set(y.p, (have.get(y.p) ?? 0) + 1);
+    const p = bestFree((x) => (have.get(x.p) ?? 0) < DEPTH_SIZE[x.p] + 1);
     if (!p) break;
     sign(p, false);
   }
   guard = 20;
   while (capSheet(save, t).ps < PS_MAX && guard-- > 0 && capSheet(save, t).space > PS_PAY) {
     const vets = rosterOf(save, t).filter((x) => x.st === "ps" && x.exp > 2).length;
-    const p = fas().find((x) => x.exp <= 2 && x.age <= 25) ?? (vets < 6 ? fas().find((x) => x.exp <= 9 && x.age <= 29) : undefined);
+    const p = bestFree((x) => x.exp <= 2 && x.age <= 25) ?? (vets < 6 ? bestFree((x) => x.exp <= 9 && x.age <= 29) : undefined);
     if (!p) break;
     sign(p, true);
   }

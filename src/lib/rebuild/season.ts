@@ -844,8 +844,8 @@ export function leaders(save: RebuildSave, key: StatKey, n = 10, filter?: (p: Pl
 }
 
 /** Team strength summary used on team select and the hub. */
-export function teamOverall(save: RebuildSave, t: number): { off: number; def: number; ovr: number } {
-  const l = lineupFrom(depthOf(save, t), rosterOf(save, t));
+export function teamOverall(save: RebuildSave, t: number, roster = rosterOf(save, t)): { off: number; def: number; ovr: number } {
+  const l = lineupFrom(cleanDepth(save.depth[t], roster), roster);
   const r = (p: Player | undefined) => (p ? (l.rating.get(p.id) ?? p.ovr) : 50);
   const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
   const off = 0.3 * r(l.QB) + 0.08 * r(l.RB[0]) + 0.27 * avg(l.WR.slice(0, 3).map(r)) + 0.08 * r(l.TE[0]) + 0.27 * avg([...l.OT, ...l.IOL].map(r));

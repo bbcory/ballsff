@@ -11,8 +11,12 @@ const ADMIN = "bb-arcade-admin";
 /** A test page: this PC, or the page it shares on the home Wi-Fi. Never the app's own address. */
 export const isTestHost = (host: string | undefined): boolean => !host || /^(localhost|\[?::1\]?|127\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)$/.test(host);
 
+/** A worker has no page: the page that started it says which look is on (lib/career/off-page.ts). */
+let told: boolean | null = null;
+export const forceArcade = (on: boolean) => void (told = on);
+
 export function arcadeOn(): boolean {
-  if (typeof window === "undefined") return ARCADE_DEFAULT;
+  if (typeof window === "undefined") return told ?? ARCADE_DEFAULT;
   try {
     const at = window.location;
     if (isTestHost(at.hostname)) {

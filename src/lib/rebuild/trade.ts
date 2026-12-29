@@ -80,7 +80,10 @@ function ctx(save: RebuildSave): Ctx {
   const key = `${save.season}:${save.week}:${save.tx.length}:${save.updated}`;
   const hit = cache.get(save);
   if (hit && hit.key === key) return hit;
-  const c: Ctx = { key, rows: standings(save), ovr: save.teams.map((_, i) => teamOverall(save, i).ovr), modes: new Map() };
+  // (The league is sorted into its rosters once, not once a team.)
+  const rosters: Player[][] = save.teams.map(() => []);
+  for (const p of save.players) rosters[p.t]?.push(p);
+  const c: Ctx = { key, rows: standings(save), ovr: save.teams.map((_, i) => teamOverall(save, i, rosters[i]!).ovr), modes: new Map() };
   cache.set(save, c);
   return c;
 }
