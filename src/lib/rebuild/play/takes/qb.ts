@@ -1,8 +1,19 @@
 /** The quarterback's takeovers with a rule of their own: each changes one thing, and has its own way to go wrong. */
 import type { TakeRule } from "./rule";
 
-export type QbTake = "rocket" | "moon" | "xray" | "calm" | "pocket" | "slip" | "keep";
-
+export type QbTake =
+  | "rocket"
+  | "moon"
+  | "xray"
+  | "calm"
+  | "pocket"
+  | "slip"
+  | "keep"
+  | "laser"
+  | "quick"
+  | "place"
+  | "audible"
+  | "script";
 export const QB_IDS: Record<string, QbTake> = {
   "main.arm": "rocket",
   "pure.arm": "moon",
@@ -11,6 +22,11 @@ export const QB_IDS: Record<string, QbTake> = {
   "hot.mind": "pocket",
   "main.run": "slip",
   "hot.run": "keep",
+  "main.acc": "laser",
+  "hot.acc": "quick",
+  "pure.acc": "place",
+  "pure.mind": "audible",
+  "pure.run": "script",
 };
 
 /** The line under its name. */
@@ -22,6 +38,11 @@ export const QB_LINES: Record<QbTake, string> = {
   pocket: "Your blockers hold a second longer. A free rusher still comes",
   slip: "The first rusher to reach you usually misses. Only the first",
   keep: "The first hit rarely brings you down when you run. A big hitter still can",
+  laser: "A ball you drag to your man lands right where you aim it. Tapped throws don't",
+  quick: "Short throws leave at once, and they break on them late. Nothing past 15 yards",
+  place: "Drag off your man to put it to that side of him. The wrong side is theirs",
+  audible: "Before the snap, tap a man: go deep, cut in, or back as drawn",
+  script: "Roll out of the pocket and your men break for open grass",
 };
 
 export const TAKE = {
@@ -46,6 +67,10 @@ export const TAKE = {
   pocket: { hold: 1 },
   /** How often the first one there misses. */
   slip: { odds: 0.85 },
+  laser: { aimed: 0.15 },
+  quick: { deep: 15, speed: 1.3, late: 1.7 },
+  place: { yards: 1.5 },
+  script: { out: 4 },
   /** What is left of the first tackler's chance, unless he is a big hitter. */
   keep: { left: 0.25 },
 } as const;
@@ -78,6 +103,11 @@ export const QB_RULES: Record<QbTake, TakeRule> = {
     // (A deep one let go while the ghosts are still up is off his back foot.)
     throwOdds: ({ deep, at }) => (deep && at <= xray.secs ? -xray.rush : 0),
   },
+  laser: { aimed: TAKE.laser.aimed },
+  quick: { short: TAKE.quick },
+  place: { place: TAKE.place.yards },
+  audible: { reroute: true },
+  script: { script: TAKE.script.out },
   calm: { calm: true, throwOdds: (_, { sim }) => (sim.takeMemo["hotThrow"] ? TAKE.calm.up : 0) },
   pocket: { hold: TAKE.pocket.hold },
   slip: { slip: TAKE.slip.odds },

@@ -44,6 +44,16 @@ export interface TakeRule {
   calm?: boolean;
   /** The odds the first rusher to reach him misses (once a down). */
   slip?: number;
+  /** A throw no longer than `deep` yards is this much faster, and they break on it this much later (times both). */
+  short?: { deep: number; speed: number; late: number };
+  /** Times the miss of a ball he drags to his man himself. Tapped throws are as ever. */
+  aimed?: number;
+  /** Dragging off his man's name puts the ball up to this many yards to that side of him. */
+  place?: number;
+  /** A tap on a man before the snap changes his route: go, cut in, as drawn. One man at a time. */
+  reroute?: boolean;
+  /** Once he is this many yards wide of where he started, his men leave their routes for open grass. */
+  script?: number;
 
   // --- his route and his catch (asked of the receiver)
   /** The head fake: how likely the man on him leans, how long and how far, and the speed he keeps. */

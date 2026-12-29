@@ -14,7 +14,7 @@ import type { Lineup } from "../depth";
 import type { Front } from "./fronts";
 import type { Men } from "./men";
 import type { AttrKey, Player } from "../types";
-import { ALIGN, ALL_LOOKS, callFor, FIELD_W, formOf, groupOf, playById, LOOKS, MID, motionTo, MOTIONS, OL_X, readCall, routesOf, spotsOf, ZONES, type Call, type DefLook, type Motion, type Play, type Route, type Slot } from "./design";
+import { HOT_ROUTES, ALIGN, ALL_LOOKS, callFor, FIELD_W, formOf, groupOf, playById, LOOKS, MID, motionTo, MOTIONS, OL_X, readCall, routesOf, spotsOf, ZONES, type Call, type DefLook, type Motion, type Play, type Route, type Slot } from "./design";
 import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
 import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
@@ -768,6 +768,34 @@ export class PlaySim {
     this.setCall(next);
     this.events.push("audible");
     return true;
+  }
+
+  /** A takeover's own audible: one man's route, by a tap. */
+  reroute(slot: string) {
+    this.rec("o", "reroute", slot);
+    const man = this.phase === "pre" ? this.skill.find((e) => e.role === slot) : undefined;
+    if (!man || !this.rule(this.qb.id).reroute || this.o.play.kind !== "pass") return false;
+    const routes = this.routes as Record<string, Route | undefined>;
+    const was = this.rerouted;
+    const next = was?.slot === slot ? was.next + 1 : 0;
+    if (was) this.setRoute(was.slot, was.drawn);
+    const drawn = was?.slot === slot ? was.drawn : routes[slot];
+    const ids = ["go", "in"];
+    if (next < ids.length) {
+      this.setRoute(slot, HOT_ROUTES.find((h) => h.id === ids[next])!.route!);
+      this.rerouted = { slot, drawn, next };
+    } else this.rerouted = undefined;
+    this.takeSaid("audible");
+    return true;
+  }
+  rerouted: { slot: string; drawn: Route | undefined; next: number } | undefined;
+  private setRoute(slot: string, route: Route | undefined) {
+    const routes = { ...(this.routes as Record<string, Route | undefined>) };
+    if (route) routes[slot] = route;
+    else delete routes[slot];
+    this.routes = routes as typeof this.routes;
+    this.targets = this.skill.filter((e) => !!routes[e.role]);
+    for (const r of this.targets) this.rings[r.id] ??= 1;
   }
 
   /** Put a call on the field (audible; and online, the phone that only watches taking the other one's word for it). */
@@ -2161,9 +2189,10 @@ export class PlaySim {
     const r = this.byId.get(id);
     if (!r || !this.targets.includes(r)) return false;
     const qb = this.qb;
+    if (r.y <= (this.rule(qb.id).short?.deep ?? -99)) this.takeSaid("quick");
     if (this.rule(qb.id).calm) this.takeMemo["hotThrow"] = this.pressure > 0.55 ? 1 : 0;
     const k = this.kindOf(kind ?? (hold < 0.18 ? "bullet" : hold < 0.45 ? "touch" : "lob"));
-    const v = this.ballSpeed(k);
+    const v = this.ballSpeed(k, r.y);
     // Where will he be when the ball gets there?
     let T = 0.5;
     let aim: [number, number] = [r.x, r.y];
@@ -2187,13 +2216,16 @@ export class PlaySim {
     if (this.phase !== "live" || !this.targets.length) return false;
     const a = this.aimAt(x, y, kind, !!free);
     if (free) return this.launch(a.to, a.x, a.y, a.kind, FREE_SPRAY, true);
-    return this.launch(a.to, a.x, a.y, a.kind, 1.1 - 0.25 * clamp(settle / 0.3, 0, 1));
+    const aimed = a.on ? this.rule(this.qb.id).aimed : undefined;
+    if (aimed !== undefined) this.takeSaid("laser");
+    if (a.on && this.rule(this.qb.id).place) this.takeSaid("place");
+    return this.launch(a.to, a.x, a.y, a.kind, (1.1 - 0.25 * clamp(settle / 0.3, 0, 1)) * (aimed ?? 1));
   }
 
   /** Where the ball meets a receiver if it leaves now: his spot when it gets there, and how long that takes. */
   private meet(r: Ent, kind: ThrowKind): [number, number, number] {
     const qb = this.qb;
-    const v = this.ballSpeed(kind);
+    const v = this.ballSpeed(kind, r.y);
     let T = 0.5;
     let at: [number, number] = [r.x, r.y];
     for (let i = 0; i < 4; i++) {
@@ -2242,12 +2274,20 @@ export class PlaySim {
       if (score < bs) [best, bs, at] = [r, score, [m[0], m[1], this.kindFor(kind, dist(qb.x, qb.y, m[0], m[1]))]];
     }
     if (best && bs <= AIM_LOCK) {
-      const [px, py] = this.place(at[0], at[1]);
+      const yards = this.rule(qb.id).place;
+      let [px, py] = this.place(at[0], at[1]);
+      if (yards) {
+        // Where the pull passes him, not where the quarterback would have put it: that side of him, a little long or short.
+        const [rx, ry] = [at[0] - qb.x, at[1] - qb.y];
+        const side = clamp(rx * uy - ry * ux, -yards, yards);
+        const long = clamp((d - (rx * ux + ry * uy)) * 0.25, -yards * 0.8, yards * 0.8);
+        [px, py] = [at[0] - uy * side + ux * long, at[1] + ux * side + uy * long];
+      }
       return { x: px, y: py, to: best, kind: at[2], on: true };
     }
     // Nobody that way: it goes where it was aimed, and whoever can get nearest goes after it.
     const k = this.kindFor(kind, d);
-    const T = d / this.ballSpeed(k);
+    const T = d / this.ballSpeed(k, y);
     let near = this.targets[0] as Ent;
     let bd = 1e9;
     for (const r of this.targets) {
@@ -2258,7 +2298,11 @@ export class PlaySim {
     return { x, y, to: near, kind: k, on: false };
   }
 
-  private ballSpeed(kind: ThrowKind) {
+  private ballSpeed(kind: ThrowKind, depth = 99) {
+    const short = this.rule(this.qb.id).short;
+    return this.flies(kind) * (short && depth <= short.deep ? short.speed : 1);
+  }
+  private flies(kind: ThrowKind) {
     return (17 + (A(this.qb.p, "thp", 75) - 60) * 0.22) * (this.qb.ab === "cannon" ? 1.07 : 1) * BALL[kind] * (this.rule(this.qb.id).speed ?? 1);
   }
 
@@ -2341,7 +2385,9 @@ export class PlaySim {
   /** How long a defender takes to see a throw and break on it. A corner sitting on the route is already going. */
   private reactOf(e: Ent, to: Ent) {
     const secs = this.reactBase(e, to) * (to.role === this.o.play.read ? 1 - this.keyed * 0.2 : 1) * (1 - this.known * ARC.known.react);
-    return this.rule(e.id).react?.(secs, this.ctx(e)) ?? secs;
+    const short = this.rule(this.qb.id).short;
+    const late = short && to.y <= short.deep ? short.late : 1;
+    return (this.rule(e.id).react?.(secs, this.ctx(e)) ?? secs) * late;
   }
   private reactBase(e: Ent, to: Ent) {
     // The man covering the receiver is already running with him. Everyone else is reading the quarterback and has to
@@ -2368,7 +2414,7 @@ export class PlaySim {
   private launch(r: Ent, ax: number, ay: number, kind: ThrowKind, spray: number, free = false) {
     const qb = this.qb;
     const P = qb.p;
-    const v = this.ballSpeed(kind);
+    const v = this.ballSpeed(kind, ay);
     const range = this.armRange;
     let tx = clamp(ax, -3, FIELD_W + 3);
     let ty = ay;
@@ -2625,6 +2671,27 @@ export class PlaySim {
     if (pick) this.go(e, pick[0], pick[1], e.top * (0.5 + (A(e.p, "rte", 65) - 60) * 0.004), dt);
   }
 
+  /** The play has broken: he looks for grass with nobody on it, on the quarterback's side if he can. */
+  private offScript(e: Ent, dt: number) {
+    const memo = this.takeMemo, key = `to${e.id}`;
+    if (this.t >= (memo[`${key}t`] ?? 0)) {
+      let best = -1e9;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const x = clamp(e.x + Math.sin(a) * 7, 3, FIELD_W - 3);
+        const y = clamp(e.y + Math.cos(a) * 7, 2, 107 - this.o.los);
+        const open = Math.min(this.nearestDef(x, y).d, 8) - Math.abs(x - this.qb.x) * 0.08 + Math.min(y, 25) * 0.05;
+        if (open > best) [best, memo[`${key}x`], memo[`${key}y`]] = [open, x, y];
+      }
+      memo[`${key}t`] = this.t + 0.6;
+    }
+    const [px, py] = [e.x, e.y];
+    this.go(e, memo[`${key}x`]!, memo[`${key}y`]!, e.top * 0.92, dt);
+    [e.vx, e.vy] = [(e.x - px) / dt, (e.y - py) / dt];
+    if (Math.hypot(e.vx, e.vy) > 0.6) e.dir = Math.atan2(e.vx, e.vy);
+    e.pose = "run";
+  }
+
   /** Where a receiver will be `T` seconds from now if he keeps running his route. */
   future(e: Ent, T: number): [number, number] {
     const route = this.routeOf(e);
@@ -2634,6 +2701,11 @@ export class PlaySim {
       return [clamp(e.x + hx * v * T, 1.6, FIELD_W - 1.6), Math.min(e.y + hy * v * T, 108.5 - this.o.los)];
     }
     if (this.phase !== "pre" && e.id === this.userOff && this.ownFeet && this.stickUsed) return this.headed(e, route, T);
+    const toX = this.takeMemo[`to${e.id}x`], toY = this.takeMemo[`to${e.id}y`];
+    if (toX !== undefined && toY !== undefined && this.phase === "live") {
+      const k = Math.min(1, (e.top * 0.92 * T) / (dist(e.x, e.y, toX, toY) || 1));
+      return [e.x + (toX - e.x) * k, e.y + (toY - e.y) * k];
+    }
     if (!route || this.phase === "pre") return [e.x, e.y];
     const s = { x: e.x, y: e.y, sx: e.sx, sy: e.sy, wp: e.wp, slow: e.slow, done: e.done, top: e.top, p: e.p };
     for (let t = 0; t < T; t += 0.05) this.runRoute(s, route, 0.05);
@@ -3026,6 +3098,15 @@ export class PlaySim {
       }
       if (car) {
         this.blockStep(e, lead ?? car, dt, claimed);
+        continue;
+      }
+      const out = this.rule(qb.id).script;
+      if (out && this.phase === "live" && !this.takeMemo["broke"] && this.o.play.kind === "pass" && Math.abs(qb.x - qb.sx) > out) {
+        this.takeMemo["broke"] = 1;
+        this.takeSaid("script");
+      }
+      if (this.takeMemo["broke"] && this.phase === "live" && this.targets.includes(e)) {
+        this.offScript(e, dt);
         continue;
       }
       const route = this.routeOf(e);
@@ -4819,6 +4900,7 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "swat") sim.playBall(0);
   else if (a === "playBall") sim.playBall(n(0));
   else if (a === "audible") sim.audible(String(x[0] ?? ""));
+  else if (a === "reroute") sim.reroute(String(x[0] ?? ""));
   else if (a === "coverage") sim.coverage(String(x[0] ?? ""));
   else if (a === "sendMotion") sim.sendMotion(String(x[0] ?? ""));
   else if (a === "takeOff") sim.takeOff(String(x[0]), n(1));

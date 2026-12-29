@@ -182,6 +182,10 @@ export class FootEar extends Ear {
     if (word === "take") {
       const at = this.at(him) ?? ball;
       if (a === "slip") (this.say("scuff", 0.4, at), this.say("swatAway", 0.3, at, 0.05));
+      else if (a === "quick") this.say("snapIn", 0.4, at);
+      else if (a === "laser" || a === "audible") this.say("tap", 0.4, at);
+      else if (a === "place") this.say("cleat", 0.3, at);
+      else if (a === "script") this.say("ooh", 0.4, at);
       else if (a === "shrug") (this.say("padsHard", 0.45, at), this.say("shiver", 0.3, at, 0.08));
       return;
     }

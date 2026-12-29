@@ -17,7 +17,20 @@ const [which, mode, skill, N] = [
   Number(process.argv[4] ?? 0.55),
   Number(process.argv[5] ?? 2),
 ];
-const id = { rocket: "main.arm", moon: "pure.arm", xray: "hot.arm", calm: "main.mind", pocket: "hot.mind", slip: "main.run", keep: "hot.run" }[which]!;
+const id = {
+  rocket: "main.arm",
+  moon: "pure.arm",
+  xray: "hot.arm",
+  laser: "main.acc",
+  quick: "hot.acc",
+  place: "pure.acc",
+  audible: "pure.mind",
+  script: "pure.run",
+  calm: "main.mind",
+  pocket: "hot.mind",
+  slip: "main.run",
+  keep: "hot.run",
+}[which]!;
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3);
 const side = (t: number) => ({
   name: save.teams[t]!.nick,
@@ -30,7 +43,8 @@ const side = (t: number) => ({
 const t = tables().QB as any;
 const build = scratch(t, blankBuild(t).body, pieOf(t, t.pies.sets.skill[0], t.pies.sets.body[0]));
 const now = Object.fromEntries(Object.keys(t.start(t.starters[0].build, 27)).map((k) => [k, 97]));
-const taken = takeOf("QB", id)!, rule = RULES[taken];
+const taken = takeOf("QB", id)!,
+  rule = RULES[taken];
 // (Before: the same takeover as it is today. Its rule is taken out, not switched off afterwards: some of it is decided as a down is built.)
 for (const off of [true, false]) {
   RULES[taken] = off ? {} : rule;
@@ -85,8 +99,43 @@ for (const off of [true, false]) {
         if (b.down.sim.o.take) sum["lit"]!++;
         // (A man who keeps it has to run for his takeover to count: he takes off when they get to him.)
         if (which === "keep") {
-          const sim = b.down.sim, step = sim.step.bind(sim);
-          sim.step = () => (sim.phase === "live" && sim.pressure > 0.6 && sim.ball.held === sim.qb.id && sim.moveQb(sim.qb.x > 26 ? 0.3 : -0.3, 1), step());
+          const sim = b.down.sim,
+            step = sim.step.bind(sim);
+          sim.step = () => (
+            sim.phase === "live" &&
+              sim.pressure > 0.6 &&
+              sim.ball.held === sim.qb.id &&
+              sim.moveQb(sim.qb.x > 26 ? 0.3 : -0.3, 1),
+            step()
+          );
+        }
+        // (The thumb taps. Where the takeover is in the drag, it drags to the man instead, before and after alike.)
+        if (which === "laser" || which === "place") {
+          const sim = b.down.sim;
+          sim.throwTo = (to: string, hold = 0) => {
+            const r = sim.byId.get(to);
+            return (
+              !!r &&
+              sim.throwAt(
+                r.x + (which === "place" ? (r.x < 26 ? -0.6 : 0.6) : 0),
+                r.y,
+                hold < 0.18 ? "bullet" : "lob",
+              )
+            );
+          };
+        }
+        if (which === "audible") b.down.sim.reroute("X");
+        if (which === "script") {
+          const sim = b.down.sim,
+            step = sim.step.bind(sim);
+          sim.step = () => (
+            sim.phase === "live" &&
+              sim.t > 1.2 &&
+              sim.ball.held === sim.qb.id &&
+              Math.abs(sim.qb.x - sim.qb.sx) < 6 &&
+              sim.moveQb(sim.qb.x > 26 ? 1 : -1, -0.1),
+            step()
+          );
         }
         const report = thumbDown(b.down, skill, rng) as any;
         const res = b.down.sim.result;
