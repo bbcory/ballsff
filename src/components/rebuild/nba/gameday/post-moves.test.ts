@@ -4,7 +4,7 @@ import { want } from "@/components/rebuild/athlete/packs";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { ArcadeWalk } from "@/components/rebuild/athlete/arcade-walk";
 import type { Ent } from "@/lib/rebuild/nba/play/sim";
-import { hookOf, ownSide, postLoops } from "./post-moves";
+import { hookOf, ownSide, PostActs, postLoops } from "./post-moves";
 
 const man = (o: object) => ({ shot: null, jump: 0, ...o }) as unknown as Ent;
 
@@ -45,4 +45,28 @@ it("goes up at a hook on his own side of the man", () => {
   // A ball between them: as ever. Nearer than that already: no nearer, and not pushed off him.
   expect(ownSide(-2.3, 0, 0.6, 0, 0, 0, -0.6, 0, 2.1)).toEqual([0.6, 0]);
   expect(ownSide(-1.4, 0, 3, 0, 0, 0, 1.2, 0, 2.1)[0]).toBeCloseTo(0);
+});
+it("begins a screen and a roll once each, and goes round his man the way his shoulders do", () => {
+  const p = new PostActs(), dt = 1 / 60;
+  expect(p.step(man({ stance: "" }), dt)).toBeNull();
+  expect(p.step(man({ stance: "screen" }), dt)).toBe("ps_plant");
+  expect(p.step(man({ stance: "screen" }), dt)).toBeNull();
+  expect(p.step(man({ stance: "roll" }), dt)).toBe("ps_roll");
+  expect(p.fresh).toBe(false);
+  p.step(man({ stance: "back" }), dt);
+  expect(p.fresh).toBe(true);
+  expect(p.round(1, 1)).toBe("ps_drop");
+  expect(p.wheel).toBe(1);
+  expect(p.round(-1, 1)).toBe("ps_spin");
+  expect(p.wheel).toBe(-1);
+  expect(p.round(-1, -1)).toBe("ps_drop");
+  for (let i = 0; i < 60; i++) p.step(man({ stance: "" }), dt);
+  expect([p.wheel, p.fresh]).toEqual([0, false]);
+});
+it("steps for as far as the rules move him in the post, and not for being put somewhere", () => {
+  const p = new PostActs(), dt = 1 / 60;
+  for (let i = 0; i < 60; i++) p.drift(man({ stance: "back", x: 30, y: 20 - (i * 2.4) / 60 }), dt);
+  expect(p.drift(man({ stance: "back", x: 30, y: 20 - 2.4 }), dt)![1]).toBeCloseTo(-2.4, 1);
+  expect(Math.abs(p.drift(man({ stance: "back", x: 45, y: 20 }), dt)![0])).toBeLessThan(0.1);
+  expect(p.drift(man({ stance: "", x: 30, y: 20 }), dt)).toBeNull();
 });
