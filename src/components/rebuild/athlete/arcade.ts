@@ -988,11 +988,11 @@ function whiskers(g: Pile, skin: Part, m: HairMap, level: Level) {
     tube(
       g,
       pts,
-      (t) => (level ? 0.0052 : 0.0036) * (t < 0.3 ? 0.7 + t : 1 - 0.92 * ((t - 0.3) / 0.7) ** 1.5),
+      (t) => (level ? 0.0052 : 0.0031) * (t < 0.3 ? 0.7 + t : 1 - 0.92 * ((t - 0.3) / 0.7) ** (level ? 1.5 : 1)),
       level ? 4 : 5,
       [0, 255, (taken.length * 97) % 256, K.beard + 100],
       [0, 0, 0, LOCK],
-      { flat: 1.5, side: [nn[2], 0, -nn[0]] },
+      { flat: level ? 1.5 : 1.15, side: [nn[2], 0, -nn[0]] },
     );
     // Where each corner of the lock is on the resting head, told from its root: the mouth moves it and clears it by that.
     const root = [0, 1, 2].map((k) => g.p[first * 3 + k]!);
@@ -1260,12 +1260,12 @@ ${MOUTH_GLSL}
     float up0 = min( lidK.x * pow( 1.0 - pow( t, 2.4 ), 0.72 ), lidK.z - 0.05 * max( u, 0.0 ) ) * moodE.x, dn = - lidK.y * moodE.y * pow( 1.0 - pow( clamp( abs( u - 0.0022 ) / 0.0202, 0.0, 1.0 ), 2.6 ), 0.8 );
     float up = mix( up0, dn + 0.0004, max( lookK.z, wetK.x ) ); float edge = aa( s - 1.0 );
     // The fold over it, and the shade it lies in.
-    float fold = up0 + 0.0050 - 0.0016 * t; col *= 1.0 - 0.42 * ( 1.0 - 0.6 * wetK.x ) * exp( - pow( ( v - fold ) / 0.0009, 2.0 ) ) * smoothstep( 1.28, 0.75, s );
+    float fold = up0 + 0.0050 - 0.0016 * t; col *= 1.0 - 0.42 * exp( - pow( ( v - fold ) / ( 0.0009 + 0.0009 * wetK.x ), 2.0 ) ) * smoothstep( 1.28, 0.75, s ) * mix( 1.0, 0.5 * smoothstep( 0.95, 0.2, s ), wetK.x );
     col *= 1.0 - 0.20 * ( 1.0 - wetK.x ) * smoothstep( 0.0, 0.0012, fold - v ) * step( up, v ) * smoothstep( 1.15, 0.8, s );
     // Shut outright (a scene): a lid, round over the eye. Lit on its swell, shaded under the fold, at the lashes and into the corners; no flat disc.
     if ( wetK.x > 0.0 ) {
       float h = clamp( ( v - dn ) / max( fold - dn, 0.001 ), 0.0, 1.0 ); float on = wetK.x * step( dn, v ) * step( v, fold + 0.001 ) * smoothstep( 1.3, 0.6, s );
-      col *= 1.0 + on * ( 0.09 * exp( - pow( ( h - 0.42 ) / 0.24, 2.0 ) - s * s * 1.6 ) - 0.12 * smoothstep( 0.35, 0.0, h ) - 0.09 * smoothstep( 0.55, 1.0, h ) - 0.07 * s * s );
+      col *= 1.0 + on * ( 0.13 * exp( - pow( ( h - 0.40 ) / 0.22, 2.0 ) - s * s * 1.6 ) - 0.16 * smoothstep( 0.32, 0.0, h ) - 0.05 * smoothstep( 0.5, 1.0, h ) );
     }
     col *= 1.0 - 0.22 * exp( - pow( ( v - dn + 0.0042 ) / 0.0018, 2.0 ) ) * smoothstep( 1.1, 0.5, s );
     float e = aa( max( v - up, dn - v ) ) * edge;
