@@ -58,6 +58,8 @@ export interface DownSetup {
   help?: boolean | undefined;
   /** The defense has had enough of him and doubles him this down. */
   double?: boolean | undefined;
+  /** His own cuts are worth something (cuts.ts). */
+  ownCuts?: boolean | undefined;
   /** The engine's difficulty lean for this down (+ helps the offense, − the defense). See session.ts TUNE.ease. */
   ease?: number | undefined;
   /** Receiver against corner (rebuild/play/duel.ts): which way his last breaks went. Arcade only. */
@@ -144,7 +146,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.hole && s.play.kind === "run" ? { hole: { me: s.me } } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : { both: true }), ...(s.duel.stood ? { stood: s.duel.stood } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(s.keep !== undefined && s.keep < 1 ? { keep: { id: s.me, odds: s.keep } } : {}), ...(ratedAt(s.pos, [s.def.CB].flat().find((p) => p?.id === s.me)) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.ownCuts && this.job === "skill" ? { ownCuts: true } : {}), ...(s.hole && s.play.kind === "run" ? { hole: { me: s.me } } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : { both: true }), ...(s.duel.stood ? { stood: s.duel.stood } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(s.keep !== undefined && s.keep < 1 ? { keep: { id: s.me, odds: s.keep } } : {}), ...(ratedAt(s.pos, [s.def.CB].flat().find((p) => p?.id === s.me)) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;
@@ -688,7 +690,7 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0, mos
     // so a recorded down plays back the same.)
     const roll = Math.abs(Math.sin(sim.callAt * 1234.5 + me.sx) * 43758.5) % 1;
     const dare = roll < clamp(0.3 + chem * 0.006, 0.3, 0.9);
-    if (heard && (step || p >= 0.62 || (p >= RING_TIGHT && since > 0.25) || (since > 0.55 && (p > LATE - chem * 0.0015 || dare)))) return void sim.throwTo(me.id, me.y > 16 ? 0.4 : me.y > 8 ? 0.2 : 0.05);
+    if (heard && (step || p >= 0.62 || (p >= RING_TIGHT && since > 0.25) || (since > 0.55 && (p > LATE - chem * 0.0015 || dare)))) return sim.turning ? undefined : void sim.throwTo(me.id, me.y > 16 ? 0.4 : me.y > 8 ? 0.2 : 0.05);
     if (since < CALL_HOLD) return;
   }
   const hot = sim.pressure > 0.65;
@@ -709,6 +711,7 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0, mos
     if (r.role === play.read) v += 0.8;
     if (v > top) [best, top] = [r, v];
   }
+  if (best && top >= ask && best.id === me.id && sim.turning) return;
   if (best && top >= ask) return void sim.throwTo(best.id, best.y > 16 ? 0.5 : best.y > 8 ? 0.25 : 0.05);
   if (hot || sim.t > 3.3) {
     const safe = sim.targets.filter((r) => r.y < 12 && sim.rings[r.id] === 2 && !(sim.o.rated === me.id && r.id === me.id && fed > 1.3)).sort((a, b) => b.y - a.y)[0];
