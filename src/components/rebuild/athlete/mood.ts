@@ -119,6 +119,10 @@ export class Face {
   feels(m: Mood, k = 1) {
     (this.mood = m), (this.want = lookOf(m, k)), (this.late = null);
   }
+  /** Any face at all (a scene's own). */
+  wears(f: Partial<Features>) {
+    (this.want = { ...NONE, ...f }), (this.late = null);
+  }
   /** Somebody else says something: he takes it in, a moment later. Never with his mouth open. */
   listens(m: Mood, k = 0.5) {
     const f = lookOf(m, k);

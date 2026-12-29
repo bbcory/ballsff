@@ -8,7 +8,8 @@
  */
 import * as THREE from "three";
 import { type AnyMove, type Athlete, BI } from "@/components/rebuild/athlete/athlete";
-import type { Mood } from "@/components/rebuild/athlete/mood";
+import type { Features, Mood } from "@/components/rebuild/athlete/mood";
+import type { AfterGame } from "./after-game";
 import { has, want } from "@/components/rebuild/athlete/packs";
 import { type Feeling, HIMSELF } from "./how-he-feels";
 
@@ -133,6 +134,89 @@ export const ACTS: Record<string, Act> = {
   /** Basketball: one is thrown to him, he has it under his arm a while, spins it on a finger and throws it back. */
   ball: { T: 11.5, ball: true },
 };
+type Held = (t: number, a: Ask, sleeves: boolean) => Partial<Features>;
+/**
+ * After a game, on the result screen: held, on top of how he stands (his breath and his weight go on). `t` counts from when he began it;
+ * what comes back is his face.
+ */
+export const AFTER_GAME: Record<AfterGame, Held> = {
+  /** Both fists up over him, pumping, and a shout. In pads the arms stay under the shoulders: the sleeve doesn't go up with them. */
+  bigWin: (t, a, sleeves) => {
+    const k = ease(t / 0.45), pump = Math.max(0, Math.sin(t * 6.5)) * ease((2.6 - t) / 0.8);
+    const [x, y, z] = sleeves ? [0.235, 0.85, 0.11] : [0.2, 0.99, 0.07];
+    a.hand[0].set(x, y + 0.035 * pump, z);
+    a.hand[1].set(-x, y + 0.035 * pump, z);
+    a.k = [k, k];
+    a.way = [{ finger: [0.1, 1, 0.1], palm: [-1, 0, 0.2] }, { finger: [-0.1, 1, 0.1], palm: [1, 0, 0.2] }];
+    a.up = [k * 0.22, k * 0.22];
+    a.chest[0] = -0.07 * k;
+    a.head[0] = -0.16 * k;
+    return { open: 0.85, smile: 0.7, teeth: 1, wide: 0.2, brow: 0.6, under: 0.5, fold: 0.7 };
+  },
+  /** One fist, low and short, two nods and a grin. */
+  win: (t, a) => {
+    const k = ease(t / 0.4), nod = Math.max(0, Math.sin(t * 7)) * ease((1.9 - t) / 0.6);
+    a.hand[0].set(0.13, 0.735 + 0.025 * nod, 0.155);
+    a.k = [k, 0];
+    a.way[0] = { finger: [-0.3, 0.8, 0.5], palm: [-1, 0, -0.2] };
+    a.head = [0.14 * nod - 0.04, 0, 0.05 * k];
+    return { smile: 1, open: 0.4, teeth: 1, wide: 0.35, under: 0.75, brow: 0.3, fold: 0.6 };
+  },
+  /** Hands on his hips, looking at the floor. */
+  closeLoss: (t, a) => {
+    const k = ease(t / 0.6);
+    a.hand[0].set(0.19, 0.6, -0.02);
+    a.hand[1].set(-0.19, 0.6, -0.02);
+    a.k = [k, k];
+    a.way = [{ finger: [-0.3, -0.75, 0.6], palm: [-1, -0.2, 0] }, { finger: [0.3, -0.75, 0.6], palm: [1, -0.2, 0] }];
+    a.head = [0.42 * k, 0.1 * k, 0.04 * k];
+    a.chest[0] = 0.07 * k;
+    a.up = [-0.04 * k, -0.04 * k];
+    return { smile: -0.7, press: 0.5, inner: 0.7, eyes: -0.45, up: -0.5 };
+  },
+  /** Both hands on top of his head, eyes nearly shut. In pads: a hand over his face. */
+  badLoss: (t, a, sleeves) => {
+    const k = ease(t / 0.7);
+    if (sleeves) {
+      a.hand[1].set(-0.02, 0.905, 0.12);
+      a.k = [0, k];
+      a.way[1] = { finger: [0.5, 0.85, 0.1], palm: [0.1, 0, -1] };
+      a.head = [0.3 * k, 0, 0];
+    } else {
+      a.hand[0].set(0.09, 1.045, 0.015);
+      a.hand[1].set(-0.09, 1.045, 0.015);
+      a.k = [k, k];
+      a.way = [{ finger: [-1, 0.1, -0.2], palm: [0, -1, 0] }, { finger: [1, 0.1, -0.2], palm: [0, -1, 0] }];
+      a.up = [k * 0.2, k * 0.2];
+      a.head = [0.16 * k, 0, 0];
+    }
+    a.chest[0] = 0.05 * k;
+    return { smile: -0.9, press: 0.4, inner: 1, eyes: -1.8, under: 0.5, frown: 0.6 };
+  },
+  /** A great game in a lost one: chin up, a hand on his chest, no smile. */
+  proudLoss: (t, a, sleeves) => {
+    const k = ease(t / 0.6);
+    a.hand[1].set(-0.01, 0.725, sleeves ? 0.165 : 0.12);
+    a.k = [0, k];
+    a.way[1] = { finger: [1, 0.35, 0.05], palm: [0, 0, -1] };
+    a.head = [-0.1 * k, 0, 0];
+    a.chest[0] = -0.06 * k;
+    return { press: 0.55, brow: -0.25, inner: -0.3, eyes: -0.2, smile: -0.1 };
+  },
+  /** Holds his side, bent a little over it, and it shows. */
+  hurt: (t, a, sleeves) => {
+    const k = ease(t / 0.5), wince = 0.5 + 0.5 * Math.sin(t * 1.9);
+    a.hand[1].set(-0.055, sleeves ? 0.66 : 0.65, sleeves ? 0.17 : 0.13);
+    a.k = [0, k];
+    a.way[1] = { finger: [0.9, 0.1, -0.2], palm: [0, 0, -1] };
+    a.up = [-k * 0.05, k * 0.14];
+    a.head = [0.24 * k, 0.1 * k, 0.18 * k];
+    a.chest = [0.1 * k, 0, 0.11 * k];
+    a.dip = 0.012 * k;
+    return { smile: -0.6, press: 0.45, open: 0.15 * wince, teeth: 1, inner: 0.8, eyes: -0.9 - 0.5 * wince, under: 0.7, frown: 0.9, fold: 0.5 };
+  },
+};
+
 /** What he may do on his own, by turns. */
 const OWN = Object.keys(ACTS);
 /** What needs more room than a picture from the waist up has, or isn't seen in one. */
@@ -161,6 +245,12 @@ export class Alive {
   private spun = 0;
   /** How far through a breath he is. */
   private air = 0;
+  /** On the result screen: what the game was. Then he only holds that. */
+  after: AfterGame | null = null;
+  /** His face while he does. */
+  wearing: Partial<Features> | null = null;
+  private since = 0;
+  private was: AfterGame | null = null;
   /** How his career is going, as far as it shows on him. */
   feeling: Feeling = HIMSELF;
   /** Where whoever is watching stands: how far to his left (radians). */
@@ -176,7 +266,7 @@ export class Alive {
   }
   /** Tapped: he looks at you and nods, or grins (never after a loss). */
   tapped() {
-    if (this.o.scene) return;
+    if (this.o.scene || this.after) return;
     if (this.seen && this.seen.kind !== "hello" && this.seen.t < 0.6) return;
     this.seen = { kind: this.taps++ % 2 && this.feeling.rest[0] !== "sad" ? "grin" : "nod", t: 0 };
   }
@@ -223,8 +313,15 @@ export class Alive {
     this.clock += dt;
     const t = this.clock, k = this.still ? 0 : 1;
     // ── what he does ──
+    if (this.after !== this.was) (this.was = this.after), (this.since = 0), (this.now = null), (this.seen = null);
     const now = this.now;
-    if (now) {
+    this.wearing = null;
+    if (this.after) {
+      this.since += dt;
+      // (Whoever wants less movement gets the pose as it ends up, without the pumping and nodding.)
+      this.wearing = AFTER_GAME[this.after](this.still ? 8 : this.since, a, !!this.o.sleeves);
+      a.head[1] += clamp(this.front, -0.6, 0.6) * 0.6;
+    } else if (now) {
       now.t += dt;
       if (now.t >= now.act.T) {
         this.now = null;
