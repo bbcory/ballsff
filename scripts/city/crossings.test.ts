@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { LONG, waiter, waitSays } from "./town";
+import * as THREE from "three";
+import { comesOut, LONG, MEET, waiter, waitSays } from "./town";
+import { SEAT } from "./walk-map";
+import { backOf, camOf } from "./you-walk";
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 
@@ -39,4 +42,25 @@ describe("every crossing waits for the street beyond (town.ts waiter)", () => {
     expect(s.match(/finally \{\s*building = null;/g)).toHaveLength(2);
     expect(s.match(/performance\.now\(\) - failed < 3000/g)).toHaveLength(2);
   });
+});
+
+describe("arriving on Coral Street, no post of the arch stands in the picture (town.ts comesOut)", () => {
+  for (const [w, h] of [[375, 667], [390, 844], [430, 932]] as const)
+    it(`${w} by ${h}`, () => {
+      for (const from of ["hoops", "field"] as const)
+        for (let out = -24; out <= 26; out += 0.5) {
+          const x = comesOut(from, "coral", out), z = MEET.coral.into, shape = w / h;
+          const c = camOf(x, 0, z, Math.PI, 0.13, backOf(x, z, Math.PI, SEAT, [], shape), SEAT, shape);
+          const cam = new THREE.PerspectiveCamera(62, shape, 0.5, 9000);
+          cam.position.set(...c.from);
+          cam.lookAt(...c.to);
+          cam.updateMatrixWorld();
+          // The posts' feet (ends.ts): 10.5 to 12.9 either side, from z 32 to 34.
+          for (const s of [-1, 1])
+            for (const [px, pz] of [[10.5, 32], [10.5, 34], [12.9, 32], [12.9, 34]] as const) {
+              const seen = new THREE.Vector3(s * px, c.from[1] - 1, pz);
+              if (seen.clone().applyMatrix4(cam.matrixWorldInverse).z < -0.5) expect(Math.abs(seen.project(cam).x), `from ${from}, ${out}`).toBeGreaterThan(1);
+            }
+        }
+    });
 });

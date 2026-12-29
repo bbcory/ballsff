@@ -119,7 +119,9 @@ export const saysWay = (part: Part, x: number, z: number, heading: number, there
 /** Where across the street he comes out: as far over as he was, off the pavements' lamps and signs. */
 export const across = (x: number): number => Math.max(-11, Math.min(11, x));
 /** The same from one part into another: back on Coral Street he is on the side he came from, so that turning round leads back there. */
-export const comesOut = (from: Part, to: Part, x: number): number => (to !== "coral" ? across(x) : from === "field" ? Math.min(-3, across(x)) : Math.max(3, across(x)));
+/** And well inside the arch he came through (ends.ts): the camera is behind it, and farther out one of its brick posts stood in the picture. */
+const THROUGH = 6;
+export const comesOut = (from: Part, to: Part, x: number): number => (to !== "coral" ? across(x) : from === "field" ? Math.max(-THROUGH, Math.min(-3, across(x))) : Math.min(THROUGH, Math.max(3, across(x))));
 
 /**
  * The shaders of something, worked out ahead of its first picture and beside it. For the buffer it will be drawn into: asked for as if for the screen
