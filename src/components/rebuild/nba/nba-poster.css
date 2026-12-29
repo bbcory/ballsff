@@ -56,3 +56,5 @@ html[data-poster] .nb .nb-court ~ div .rb-plate:not([data-tier="elite"], [data-t
 /* (Whose chance is whose: his is gold, also when both teams wear black.) */
 html[data-poster] .nb .nb-court ~ div .h-2.rounded-full { height: .8rem; border: 2px solid var(--ink); }
 html[data-poster] .nb .nb-paper > .relative.overflow-hidden.rounded-lg { --tm-ink: #ffc738; border: 0; }
+/* (The small "?" on a title sticker is ink on paper.) */
+html[data-poster] .nb .nb-sec-h h2 { --muted-foreground: #4a5268; }

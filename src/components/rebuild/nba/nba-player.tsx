@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { askConfirm } from "@/components/confirm-host";
 import { Segmented, Sheet } from "../kit";
 import { Flag, Ghost, Meter, Plate } from "../ui";
+import { Hard } from "../hard";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Court, Fact, NbBadge, NbFace, NbSection, SkillBar, nbVars } from "./nba-ui";
 import { TalkCard } from "./nba-events";
 import { StoryButton } from "./nba-story";
@@ -385,15 +387,16 @@ function Deal({ save, p }: { save: NbaSave; p: NPlayer }) {
   const c = p.c;
   const lv = levels(save.cap);
   const mood = moodOf(save, p);
-  const BIRD = ["None: he'd need cap room or an exception to stay", "Non-Bird: his team can offer a 20% raise", "Early Bird: his team can go over the cap up to 175% of his salary", "Full Bird: his team can go over the cap to keep him, up to his maximum"];
+  const plain = arcadeOn();
+  const BIRD = plain ? ["His team can't go over the cap to keep him", "His team can go over the cap to keep him, with a raise of up to 20%", "His team can go over the cap to keep him, for up to 175% of his pay", "His team can go over the cap to keep him, up to the most he may earn"] : ["None: he'd need cap room or an exception to stay", "Non-Bird: his team can offer a 20% raise", "Early Bird: his team can go over the cap up to 175% of his salary", "Full Bird: his team can go over the cap to keep him, up to his maximum"];
   return (
     <div>
-      <NbSection title="Contract">
+      <NbSection title={c?.opt || c?.to?.length ? <>Contract<Hard w="nba.option" /></> : "Contract"}>
         {!c ? (
           <p className="text-sm text-muted-foreground">Not under contract.</p>
         ) : c.k === "tw" ? (
           <p className="text-sm">
-            Two-way deal. {p.twg ?? 0} of {TWO_WAY_GAMES} games used. Doesn't count against the cap.
+            Two-way deal.<Hard w="nba.twoway" /> {p.twg ?? 0} of {TWO_WAY_GAMES} games used. Doesn't count against the cap.
           </p>
         ) : (
           <>
@@ -417,16 +420,16 @@ function Deal({ save, p }: { save: NbaSave; p: NPlayer }) {
             </ul>
             <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
               {salaryIn(p, save.season) > 0 ? `${((salaryIn(p, save.season) / lv.cap) * 100).toFixed(1)}% of the cap this season. ` : ""}
-              {c.k === "rk" ? "Rookie scale deal: when it ends he's a restricted free agent, so his team can match any offer. " : ""}
+              {c.k === "rk" ? <>{plain ? "Rookie contract: when it ends, his team can match any offer he gets." : "Rookie scale deal: when it ends he's a restricted free agent, so his team can match any offer."}<Hard w="nba.rookie" /> </> : ""}
               {c.k === "max" ? "A maximum contract. " : ""}
-              {c.ntc ? "He has a no-trade clause. " : ""}
+              {c.ntc ? <>{plain ? "He can say no to a trade." : "He has a no-trade clause."}<Hard w="nba.ntc" /> </> : ""}
               {c.real ? "" : "Terms set by the app (public salary data was missing)."}
             </p>
           </>
         )}
       </NbSection>
       {p.t >= 0 && c && c.k !== "tw" && (
-        <NbSection title="Bird rights">
+        <NbSection title={plain ? <>Keeping him<Hard w="nba.bird" now={`He has ${p.bird} season${p.bird === 1 ? "" : "s"} with the ${save.teams[p.t]!.n}.`} /></> : "Bird rights"}>
           <p className="text-sm leading-snug">{BIRD[Math.min(3, p.bird + (p.bird >= 1 ? 0 : 0))] ?? BIRD[0]}</p>
           <p className="mt-1 text-[11px] text-muted-foreground">
             {p.bird} season{p.bird === 1 ? "" : "s"} counted with {save.teams[p.t]!.n}. They carry over in a trade, and reset if he changes teams as a free agent.

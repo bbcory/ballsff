@@ -11,6 +11,7 @@ import { TermsSheet } from "./nba-agents";
 import { FINISH } from "./nba-league";
 import { BoardList, NeedBars } from "./nba-scout";
 import { ExpansionDesk, VoteCard } from "./nba-office-league";
+import { Hard } from "../hard";
 import { NbBadge, NbCta, NbFace, NbLink, NbRow, NbSection, ps } from "./nba-ui";
 import type { HomeProps } from "./nba-home";
 import { levels, ROSTER_MAX, seasonText, TWO_WAY_SLOTS, ZONE_NAME, zoneOf } from "@/lib/rebuild/nba/cba";
@@ -515,7 +516,7 @@ function Options({ save, update, openPlayer }: HomeProps) {
         </div>
       </div>
       {(off.pol?.length ?? 0) > 0 && (
-        <NbSection title="Your players' options">
+        <NbSection title={<>Your players' options<Hard w="nba.option" /></>}>
           <ul className="nb-list">
             {off.pol!.map(([id, stay, note]) => {
               const x = byId(save, id);
@@ -529,7 +530,7 @@ function Options({ save, update, openPlayer }: HomeProps) {
           </ul>
         </NbSection>
       )}
-      <NbSection title="Your calls">
+      <NbSection title={<>Your calls<Hard w={calls.some((c) => c.kind === "qo") ? "nba.qo" : "nba.option"} /></>}>
         {calls.length === 0 ? (
           <p className="text-sm text-muted-foreground">No options or qualifying offers to decide this summer.</p>
         ) : (
@@ -639,7 +640,7 @@ function FreeAgency({ save, update, work, busy, openPlayer, goTab }: HomeProps) 
         return (
           <div key={s.id} className="mt-4 rounded-md border-2 border-[var(--tm-ink)] p-3">
             <p className="text-sm leading-snug">
-              <b>{p.n}</b> signed an offer sheet with the <b>{save.teams[s.from]!.n}</b>: {s.y.length} years, {money(s.y.reduce((a, b) => a + b, 0))}, starting at {money(s.y[0]!)}. Match it and he stays on those terms.
+              <b>{p.n}</b> signed an offer sheet<Hard w="nba.sheet" /> with the <b>{save.teams[s.from]!.n}</b>: {s.y.length} years, {money(s.y.reduce((a, b) => a + b, 0))}, starting at {money(s.y[0]!)}. Match it and he stays on those terms.
             </p>
             <p className="mt-1 text-[12px] text-muted-foreground">Matching takes your payroll to {money(pay + s.y[0]!)}: {ZONE_NAME[zoneOf(pay + s.y[0]!, lv)].toLowerCase()}.</p>
             <div className="mt-2 grid grid-cols-2 gap-2">

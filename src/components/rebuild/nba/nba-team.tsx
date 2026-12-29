@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw } from "lucide-react";
 import { Sheet, Toggle } from "../kit";
 import { Empty, Flag, Ghost, Plate } from "../ui";
+import { Hard } from "../hard";
 import { Court, COURT_SPOTS, MinutesBar, NbFace, NbLink, NbPaper, NbRow, NbSection, NbTabs, lastName, ps } from "./nba-ui";
 import { StaffView } from "./nba-staff";
 import type { NbaUpdate } from "./use-nba-save";
@@ -307,7 +308,7 @@ function RosterView({ save, openPlayer }: { save: NbaSave; openPlayer: (id: stri
           ))}
         </ul>
       </NbSection>
-      <NbSection title={`Two-way players · ${tw.length} of 3`}>
+      <NbSection title={<>{`Two-way players · ${tw.length} of 3`}<Hard w="nba.twoway" /></>}>
         {tw.length === 0 ? (
           <Empty title="No two-way players" hint="Three extra spots for young players who split time with your G League team. Sign them from the Office." />
         ) : (

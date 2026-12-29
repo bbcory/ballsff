@@ -337,7 +337,7 @@ function Contracts({ save, openPlayer, talk }: { save: NbaSave; openPlayer: (id:
   return (
     <div>
       {eligible.length > 0 && (
-        <NbSection title="Can sign an extension">
+        <NbSection title={<>Can sign an extension<Hard w="nba.extension" /></>}>
           <ul className="nb-list">
             {eligible.map((p) => (
               <li key={p.id}>
