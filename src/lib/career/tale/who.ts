@@ -171,6 +171,8 @@ const EXTRAS: readonly TaleFace[] = [
 ];
 /** Two of them are people the story has already made. */
 const SAME: Readonly<Record<string, TaleFace>> = { "The barber": BARBER, "Man in chair two": CHAIR, "The man": THE_MAN };
+/** The scenes from before the new story name these by what they are (components/career/tale/old-talk.ts): for a man, and for a woman (by the first name). */
+const BY_JOB: Readonly<Record<string, readonly [string, string]>> = { gm: ["The GM", "farrell"], owner: ["The chairman", "The chairwoman"], voice: ["quade", "The manager"], agent: ["The man with the lanyard", "farrell"] };
 const BY_ID = new Map([...UNIFORMED, ...EXTRAS].map((f) => [f.id, f]));
 
 export const OTHERS: readonly TaleFace[] = [...COACHES, DUNN, SCOUT, NOTEBOOK_HER, NOTEBOOK_HIM, LAMP, PRUITT, TULL, TRE, kid(false), kid(true), ...PLAYERS, ...ROOKIE_STAFF, ...CALL_PEOPLE, ...UNIFORMED, ...EXTRAS, ...Object.values(AGENT_FACES)];
@@ -230,6 +232,8 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
   // Everybody with no other place here.
   const extra = BY_ID.get(id) ?? SAME[id];
   if (extra) return UNIFORMED.includes(extra) ? uniform(extra) : as(extra, extra.wear["usual"], false);
+  const job = BY_JOB[id]?.[HERS.has(name.split(" ")[0]!) ? 1 : 0];
+  if (job) { const f = BY_ID.get(job)!; return as(f, f.wear["usual"], false); }
   // Family.
   if (id === "parent" || /^(mom|dad)$/i.test(id)) {
     const f = parentFace({ look: p.look, ht: p.body.ht }, /dad/i.test(id === "parent" ? name : id) ? "dad" : "mom", save.seed);
@@ -250,7 +254,8 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
     // (Three men for three stages: high school's, the college's who made the promise, the club's. Which is which, the career's seed says.)
     const at = (save.world as { stage?: string } | undefined)?.stage;
     const stage = id === "coach.hs" ? 0 : id === "promiser" ? 1 : !at || at === "hs" ? 0 : at === "college" || at === "predraft" ? 1 : 2;
-    const f = COACHES[(Math.abs(mixSeed(save.seed, "tale-coach")) + stage) % COACHES.length]!;
+    // (His position coach is another man than the head coach beside him.)
+    const f = COACHES[(Math.abs(mixSeed(save.seed, "tale-coach")) + stage + (id === "posCoach" ? 1 : 0)) % COACHES.length]!;
     const on = f.wear["usual"]!, usual = { ...on, topA: on.topA === TEAM ? team : on.topA, hatA: on.hatA === TEAM ? team : on.hatA };
     return as({ ...f, wear: { usual } }, usual, true);
   }

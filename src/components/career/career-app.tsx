@@ -46,6 +46,8 @@ import { PhoneTab } from "./phone-tab";
 import { PlayerTab } from "./player-tab";
 import { SeasonTab } from "./season-tab";
 import { takeFirst } from "./tale/start-step";
+import { TALKS } from "./tale/old-talk";
+import { OldTalk } from "./tale/old-talk-view";
 import { TaleView } from "./tale/tale-view";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "./slots";
 import { Face, StoryView } from "./story-view";
@@ -685,7 +687,17 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           onLater={() => readOne()}
         />
       )}
-      {reading && scene && !isTale(scene) && !after && !night && (
+      {reading && scene && !isTale(scene) && arcade && TALKS.has(scene.kind) && !after && !night && (
+        <OldTalk
+          key={`${scene.id}${scene.at}`}
+          scene={scene}
+          save={save}
+          colors={colors}
+          more={waiting.filter((q) => q !== front && (over || !isTale(q) || q.at >= save.story.step)).length}
+          onDone={readOne}
+        />
+      )}
+      {reading && scene && !isTale(scene) && !(arcade && TALKS.has(scene.kind)) && !after && !night && (
         <StoryView
           key={`${scene.id}${scene.at}`}
           scene={scene}
