@@ -277,8 +277,13 @@ export function advanceOffseason(save: NbaSave, opts: { auto?: boolean } = {}): 
       return null;
     }
     case "fa": {
-      while ((off.faDay ?? 0) <= FA_DAYS) faDay(save);
-      settleSheets(save);
+      while ((off.faDay ?? 0) <= FA_DAYS) {
+        faDay(save);
+        if (auto) settleSheets(save, true);
+        // Somebody signed his restricted free agent: only he can say whether to match it, so the days stop here.
+        else if (!save.league && off.sheets?.length) return `${byId(save, off.sheets[0]!.id)?.n ?? "Your free agent"} signed an offer sheet. Match it or let him go, then move on.`;
+      }
+      settleSheets(save, auto);
       delete off.sheets;
       save.teams.forEach((_, t) => aiCapFix(save, t));
       spendToFloor(save);
