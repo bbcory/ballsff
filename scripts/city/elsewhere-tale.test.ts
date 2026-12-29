@@ -33,6 +33,7 @@ vi.mock("./street-tale", () => ({
 }));
 const { ElsewhereTale } = await import("./elsewhere-tale");
 
+vi.stubGlobal("document", { body: {} });
 describe("a scene in another part of town", () => {
   it("Hoops Street can be loaded: what the walking sets is declared before the walking is made", () => {
     // (Declared after it, the whole street stopped at its first line, and with it the football side: nobody could leave Coral Street.)
