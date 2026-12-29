@@ -219,16 +219,16 @@ export function makeHall(canvas: HTMLCanvasElement, still = false): DraftHall {
     paint();
     screen.needsUpdate = true;
     wall.emissive.copy(team).multiplyScalar(0.09);
-    const from = [sky.color.clone(), key.color.clone(), rim.color.clone(), ...beams.map((m) => (m.uniforms.c!.value as THREE.Color).clone()), ...cols.map((m) => m.color.clone()), pod.color.clone()];
+    const from = [sky.color.clone(), key.color.clone(), rim.color.clone(), ...beams.map((m) => (m.uniforms["c"]!.value as THREE.Color).clone()), ...cols.map((m) => m.color.clone()), pod.color.clone()];
     const to = [team.clone().lerp(new THREE.Color("#ffffff"), 0.35), team.clone().lerp(new THREE.Color(WARM), 0.5), team, ...beams.map(() => team), team, team.clone().lerp(new THREE.Color("#ffffff"), 0.55), team];
-    const targets = [sky.color, key.color, rim.color, ...beams.map((m) => m.uniforms.c!.value as THREE.Color), ...cols.map((m) => m.color), pod.color];
+    const targets = [sky.color, key.color, rim.color, ...beams.map((m) => m.uniforms["c"]!.value as THREE.Color), ...cols.map((m) => m.color), pod.color];
     const t0 = performance.now();
     const turn = () => {
       const u = still ? 1 : Math.min(1, (performance.now() - t0) / 700);
       targets.forEach((c, i) => c.lerpColors(from[i]!, to[i]!, u));
       rim.intensity = 1.4 + u * 2.2;
       sky.intensity = 1.5 + u * 0.9;
-      for (const m of beams) m.uniforms.k!.value = 0.2 + u * 0.18;
+      for (const m of beams) m.uniforms["k"]!.value = 0.2 + u * 0.18;
       draw();
       if (u < 1 && !dead) frame = requestAnimationFrame(turn);
     };
