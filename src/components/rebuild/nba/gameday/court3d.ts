@@ -52,6 +52,7 @@ import { parkCourt } from "@/lib/park/court";
 import { RUN } from "@/lib/park/game/rules";
 import { STUNT } from "@/lib/rebuild/nba/play/stunts";
 import type { TallCamera } from "./arcade-camera";
+import { pullBack } from "./pull-back";
 import { six } from "./arcade-six";
 import { houseSays } from "../../gameday/audio/house";
 import { flowing } from "@/lib/rebuild/nba/play/flow";
@@ -580,6 +581,9 @@ export class Court3D {
   /** Arcade: how far the picture has slid over to have all of whoever is you in it (feet: right, up). */
   private readonly slid = new THREE.Vector2();
   private readonly slides = new THREE.Vector2();
+  /** How far it has backed off so that he is in without going down to his knees (pull-back.ts), and how fast that is changing. */
+  private backed = 0;
+  private backing = 0;
   /** The same, as it was laid on the camera (scene): what the camera does by itself is without it. */
   private readonly slidBy = new THREE.Vector3();
   /** Arcade: where the mark was when it had to go to another man, and how far along it is. */
@@ -2558,7 +2562,7 @@ export class Court3D {
   }
 
   /** Slides the picture over so that all of `r` is in it (frame). `still`: not now, the game is only opening. (On its way round to the other end as well: that is when he was cut off most.) `at`: at once. */
-  private holdsHim(r: Rig, dt: number, still: boolean, at: boolean, corner?: readonly Rig[]) {
+  private holdsHim(r: Rig, dt: number, still: boolean, at: boolean, corner?: readonly Rig[], keep?: readonly THREE.Vector3[]) {
     this.cam.updateMatrixWorld();
     const tan = Math.tan((this.cam.fov * Math.PI) / 360) / this.cam.zoom;
     const { x: rx, z: rz } = r.root.position;
@@ -2595,7 +2599,33 @@ export class Court3D {
       }
       return [x, y];
     };
-    const [gx, gy] = still ? [0, 0] : over(0, 0, 0.8, 0.88);
+    let [gx, gy] = still ? [0, 0] : over(0, 0, 0.8, 0.88);
+    // (Far behind the play it backs off instead of going down to him: pull-back.ts.)
+    let gz = 0;
+    if (keep && !still) {
+      const seen = ([x, y, z]: readonly [number, number, number]) => {
+        const v = this.tmp.set(x, y, z).applyMatrix4(this.cam.matrixWorldInverse);
+        return { x: v.x, y: v.y, ahead: -v.z };
+      };
+      const feet = spots.slice(0, 3).map(seen);
+      const off = pullBack(feet, [seen(spots[3]!), ...keep.map((p) => seen([p.x, p.y, p.z]))], tan);
+      if (off) {
+        [gz, gy] = [off.back, off.up];
+        // (Sideways, from where it will be.)
+        gx = 0;
+        for (const s of feet) {
+          const by = Math.abs(s.x) - 0.88 * tan * this.cam.aspect * (s.ahead + gz);
+          if (by > Math.abs(gx)) gx = Math.sign(s.x) * by;
+        }
+      }
+    }
+    {
+      const f = gz > this.backed ? 3 : this.turnAt ? 3 : 1.6;
+      const step = Math.min(dt, 1 / 30);
+      this.backing += (f * f * (gz - this.backed) - 2 * f * this.backing) * step;
+      this.backed = at ? gz : Math.max(0, this.backed + this.backing * step);
+      if (at) this.backing = 0;
+    }
     // (It sets off gently and comes to rest gently, and goes back slower than it came: a picture that jumps is worse than a foot out of it.
     //  Only on the way round it goes back as fast: what was down there is somewhere else in a moment.)
     const { slid, slides } = this;
@@ -2610,9 +2640,9 @@ export class Court3D {
     }
     const e = this.cam.matrixWorld.elements;
     const was = this.slidBy.copy(this.cam.position);
-    this.cam.position.x += e[0]! * slid.x + e[4]! * slid.y;
-    this.cam.position.y = Math.max(5, this.cam.position.y + e[1]! * slid.x + e[5]! * slid.y);
-    this.cam.position.z += e[2]! * slid.x + e[6]! * slid.y;
+    this.cam.position.x += e[0]! * slid.x + e[4]! * slid.y + e[8]! * this.backed;
+    this.cam.position.y = Math.max(5, this.cam.position.y + e[1]! * slid.x + e[5]! * slid.y + e[9]! * this.backed);
+    this.cam.position.z += e[2]! * slid.x + e[6]! * slid.y + e[10]! * this.backed;
     this.slidBy.subVectors(this.cam.position, was);
   }
   /** Arcade: where "YOU" is written: over his head, and on its way there just after he has become you. */
@@ -3334,7 +3364,7 @@ export class Court3D {
     if (opening) this.cam.lookAt(this.tmp.copy(place(this.camLook)).lerp(this.tmp2.set(0, 6, CT.half), 1 - inU));
     // Arcade: whoever is you is whole in the picture, his feet and his ring too, and clear of a phone's round corners. The picture slides over by as
     // much as that takes and back when it doesn't; it never turns.
-    if (this.loud && me && !this.staged && !this.night && this.rigs[me.i]) this.holdsHim(this.rigs[me.i]!, dt, opening, there && !this.turnAt, this.park(sim) ? (b.state === "held" && b.holder !== me.i && this.rigs[b.holder] ? [this.rigs[b.holder]!] : []) : undefined);
+    if (this.loud && me && !this.staged && !this.night && this.rigs[me.i]) this.holdsHim(this.rigs[me.i]!, dt, opening, there && !this.turnAt, this.park(sim) ? (b.state === "held" && b.holder !== me.i && this.rigs[b.holder] ? [this.rigs[b.holder]!] : []) : undefined, this.park(sim) ? undefined : [this.tmp.set(this.ball.position.x, Math.min(17, this.ball.position.y), this.ball.position.z).clone(), place(this.tmp2.set(0, 12.4, CT.rimY)).clone()]);
     if (this.staged) {
       this.cam.position.set(...this.staged.at);
       this.cam.zoom = 1;
