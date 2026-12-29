@@ -37,6 +37,7 @@ import { boardAt, boardSwing, hardness, LET, offBoard } from "./off-board";
 import { Duo } from "./duo";
 import { type Ending, NightEnd } from "./night-end";
 import { Landing } from "./landing";
+import { PostPairs } from "./post-pairs";
 import { Check, CHECK_GAP, CHECK_LONG, CHECK_SHORT, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
@@ -2088,6 +2089,8 @@ export class Court3D {
       if (ev.k === "steal" || ev.k === "reb") this.wonAt = ev.n;
       if (ev.k === "move" && sim.ents[ev.e]) this.rigs[arcadeMoves() ? beatenMan(sim.ents[ev.e]!, ev.beat, sim.ents) : sim.ents[ev.e]!.man]?.beat(ev.timed ? ev.beat : 0, ev.n);
       this.react(sim, ev);
+      // (Backing down: a shoulder into the man on his back.)
+      if (ev.k === "bump") this.rigs[ev.e]?.shoulder(false), this.rigs[ev.on]?.shoulder(true);
       if (ev.k === "make" && ev.kind === "dunk") this.slam = { e: ev.e, at: this.clock };
       // (Dunked on: the ball is dead after it, so he may lie there for a moment. rules.ts puts very few of them down itself.)
       const over = ev.k === "make" && ev.kind === "dunk" && sim.park?.rules.court && has("bk_sit", "nba") ? ev.over : undefined, it = over === undefined ? undefined : sim.ents[over];
@@ -2641,6 +2644,7 @@ export class Court3D {
   }
 
   /** Move everything along without drawing (screenshots settle the camera this way). */
+  private readonly post = new PostPairs();
   pose(sim: HoopSim, dt: number) {
     if (this.kitsNow) this.frame(sim, this.kitsNow, dt, sim.handler()?.i ?? 0, false);
   }
@@ -2855,6 +2859,8 @@ export class Court3D {
       this.together(sim, dt, holder);
       this.checks(sim, dt);
     }
+    // (Two big men leaning on each other: the second is brought to the first one's back.)
+    if (arcadeMoves() && !this.staged) this.post.place(sim.ents, this.rigs, (e) => ({ x: this.wx(e.x), z: this.wz(e.y) }), { x: cx.rim.x, z: cx.rim.z }, dt, this.snap);
     // (Decided as the ball left the hand, and told as it is knocked away: he has those few steps to get his hand there.)
     const blockBy = knocker(sim);
     if (arcadeMoves() && b.state === "shot" && b.fl && blockBy >= 0 && this.knocked !== b.fl && !(sim.arc?.rules as { stunts?: boolean } | undefined)?.stunts) {
@@ -2935,6 +2941,7 @@ export class Court3D {
       this.rigs[i]!.update(e, cx);
       this.rigs[i]!.sway?.step(dt, this.snap);
     }
+    if (arcadeMoves() && !this.staged) this.post.arms(this.rigs, holder);
     this.showGuest(sim, cx);
 
     // Ball: where his hands have it while he holds it, otherwise where the game says.
