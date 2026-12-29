@@ -36,6 +36,13 @@ import { finish } from "./result";
 import { Told } from "./told";
 import { Ball, BALL, benchOf, clockText, Coach, type Bench, type Out } from "./shifts";
 import { gradeOf, ORDINARY, spreadOf, Grader } from "./grade";
+import { Arc } from "@/lib/rebuild/nba/play/arcade";
+import { Lately } from "@/lib/rebuild/nba/play/plays";
+import { Stops } from "@/lib/rebuild/nba/play/stops";
+import { read, write, type Snap } from "./snapshot";
+import { Guarding } from "@/lib/park/game/onball";
+import { Memory } from "@/lib/park/game/brain";
+import { Park } from "@/lib/park/game/rules";
 
 /** Minutes in a game at each level (the world's own table: quarters of 8, 10 and 12 minutes). */
 export const LEVEL_MINUTES: Record<Level, number> = { hs: LEVELS.hs.mins, college: LEVELS.college.mins, pro: LEVELS.pro.mins };
@@ -142,7 +149,7 @@ export type Pressed = [number, 0 | 1, number, number, number];
  * Everything asked of a night, in order: carry, settle, the shift or the rest simmed, and runs of steps with what was
  * pressed in them. The game is deterministic, so the same asks bring a reopened night to exactly where it was.
  */
-export type NightLog = (["carry" | "settle" | "shift" | "rest"] | ["steps", number, Pressed[]] | ["stand", CareerStand])[];
+export type NightLog = (["carry" | "settle" | "shift" | "rest"] | ["steps", number, Pressed[]] | ["stand", CareerStand] | ["snap", Snap])[];
 /** The night in numbers, for when the presses no longer make the same game (the rules changed): score, clock, box, his grade. */
 export interface CareerStand {
   eng: Stand;
@@ -150,6 +157,12 @@ export interface CareerStand {
   grade: Record<string, unknown>;
   coach: Record<string, unknown> | null;
 }
+/** Every class a written-down game may hold. */
+const CLASSES = [HoopSim, NGameSim, Arc, Lately, Guarding, Park, Memory, Stops, Grader, Ball, Coach, Told] as const;
+/** The game is written down again after this many steps at the next stop in play, and after twice as many without one. */
+const MARK = 2400;
+/** Not written with it: what a fresh game has by itself, and the list of what was asked. */
+const FRESH = ["ask", "tune", "players", "log", "inside"];
 /** What of this class a night carries from one stretch to the next. */
 const CARRIED = ["byHand", "big", "next", "tripAt", "opened", "trips", "stretches", "holdUntil", "seenTo", "lastTo", "outWhy", "skip", "cameOn", "rode", "sat", "satPlain", "handed", "tap", "wary"] as const;
 
@@ -167,7 +180,31 @@ export class CareerGame {
     } finally {
       this.inside--;
       this.taken = this.hoop?.inputs.length ?? 0;
+      // (The end of a stretch is a break: what comes after starts from here.)
+      if (!this.inside && what === "settle" && this.since >= MARK / 4) this.mark_();
     }
+  }
+
+  /** Steps played since the game was last written down. */
+  private since = 0;
+  /** Write the game down as it stands: what was asked before this is not needed again. */
+  private mark_() {
+    this.since = 0;
+    try {
+      const all = Object.fromEntries(Object.entries(this).filter(([k]) => !FRESH.includes(k)));
+      const snap = write(all, CLASSES, new Map([...this.players].map(([id, p]) => [p as object, id])));
+      this.log.length = 0;
+      this.log.push(["snap", snap]);
+    } catch (e) {
+      // (The presses are still all there: only the reopen is slower.)
+      console.warn("career game not written down", e);
+    }
+  }
+  /** Become the game that was written down (on a fresh one: the same ask and tune). */
+  private wake(snap: Snap) {
+    Object.assign(this, read(snap, CLASSES, this.players) as object);
+    this.log.length = 0;
+    this.log.push(["snap", snap]);
   }
 
   /** Do again what was done (a fresh game, the same ask and tune). Yields the steps done, now and then, so a slow phone can draw. */
@@ -179,6 +216,7 @@ export class CareerGame {
       else if (e[0] === "shift") this.simShift();
       else if (e[0] === "rest") this.simRest();
       else if (e[0] === "stand") this.from9(e[1]);
+      else if (e[0] === "snap") this.wake(e[1]);
       else {
         const [, steps, pressed] = e as ["steps", number, Pressed[]];
         for (let i = 0, k = 0; i < steps && this.hoop; i++) {
@@ -765,7 +803,12 @@ export class CareerGame {
       last[1]++;
     }
     try {
-      return this.step1();
+      const over = this.step1();
+      if (h) this.since++;
+      // (What the game itself pressed in this step is not the person's: it happens again by itself.)
+      this.taken = h?.inputs.length ?? 0;
+      if (!over && h && (this.since >= MARK * 2 || (this.since >= MARK && h.phase !== "live"))) this.mark_();
+      return over;
     } finally {
       // (What the game itself pressed in this step, the coach taking him out, is not the person's: it happens again by itself.)
       this.taken = h?.inputs.length ?? 0;
