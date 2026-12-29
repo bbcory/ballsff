@@ -1,6 +1,5 @@
 /** Your player in 3D. Turn him with your thumb. Falls back to his number when the phone can't draw him. */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { EDGE_ZONE_PX } from "@/lib/back-swipe";
 import type { CareerPlayer } from "@/lib/career/contract";
 import type { AfterGame } from "./after-game";
 import { type Feeling, HIMSELF } from "./how-he-feels";
@@ -161,12 +160,11 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
       ref={box}
       data-before={before ? "1" : undefined}
       className={`cr-figure ${className}`}
+      data-no-swipe-back
       data-no-pull
       role="img"
       aria-label="Your player"
       onPointerDown={(e) => {
-        // A finger from the very edge is the back swipe; from anywhere further in it turns him.
-        if (e.clientX <= EDGE_ZONE_PX) return;
         drag.current = e.clientX;
         down.current = { x: e.clientX, y: e.clientY, t: e.timeStamp };
         e.currentTarget.setPointerCapture(e.pointerId);

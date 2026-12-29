@@ -58,13 +58,13 @@ export function ConfirmHost() {
   };
   return (
     <AlertDialog open={pending !== null} onOpenChange={(o) => { if (!o) close(false); }}>
-      <AlertDialogContent className="max-w-[20rem] rounded-xl">
+      <AlertDialogContent className={pending?.keepBig ? "bb-leave max-w-[20rem] rounded-xl" : "max-w-[20rem] rounded-xl"}>
         <AlertDialogHeader>
           <AlertDialogTitle>{pending?.title}</AlertDialogTitle>
           {pending?.description ? <AlertDialogDescription>{pending.description}</AlertDialogDescription> : null}
         </AlertDialogHeader>
         <AlertDialogFooter className={pending?.keepBig ? "flex-col gap-2 sm:flex-col sm:space-x-0" : "flex-row justify-end gap-2"}>
-          <AlertDialogCancel className={pending?.keepBig ? "mt-0 h-12 w-full border-transparent bg-primary text-base font-bold text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : "mt-0"} onClick={() => close(false)}>{pending?.cancelLabel ?? "Cancel"}</AlertDialogCancel>
+          <AlertDialogCancel className={pending?.keepBig ? "bb-leave-keep mt-0 h-12 w-full border-transparent bg-primary text-base font-bold text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : "mt-0"} onClick={() => close(false)}>{pending?.cancelLabel ?? "Cancel"}</AlertDialogCancel>
           <AlertDialogAction
             className={pending?.keepBig ? "w-full bg-transparent text-muted-foreground shadow-none hover:bg-surface-2" : pending?.destructive ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : undefined}
             onClick={() => close(true)}
