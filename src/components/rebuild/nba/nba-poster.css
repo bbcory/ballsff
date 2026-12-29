@@ -1,0 +1,58 @@
+/* Basketball's own pieces in the menus' Poster look (app/poster.css has everything that is shared). Only under html[data-poster]. */
+html[data-poster] .nb { --muted-foreground: #cdd5e8; --tm-ink: #ffc738; }
+html[data-poster] .nb :is(.text-\[10px\], .text-\[11px\]) { font-size: .75rem; }
+
+/* What a section holds lies on paper. In a sheet, or in a card already, there is no second one. */
+html[data-poster] .nb .nb-paper { padding: .7rem .65rem; }
+/* (The card takes some of the width: what a man costs and his full name go on to a second line, never away.) */
+html[data-poster] .nb .nb-paper .truncate.text-\[11px\] { white-space: normal; }
+html[data-poster] .nb .nb-paper span.flex.min-w-0.items-center.gap-1\.5 { flex-wrap: wrap; row-gap: .1rem; }
+html[data-poster] .nb .nb-paper > :first-child { margin-top: 0; }
+html[data-poster] .nb.nb.nb.nb :is(.rx-sheet, .ps-paper) .nb-paper { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html[data-poster] .nb .nb-tabs.nb-tabs { position: relative; gap: .2rem; }
+html[data-poster] .nb .nb-tab.nb-tab { padding-inline: .5rem; }
+html[data-poster] .nb .nb-paper > button[role="switch"]:first-child { border-top: 0; padding-block: 0; }
+/* (A box in a card, and an empty one on the bare page.) */
+html[data-poster] .nb :is(.ps-paper, .rx-sheet) :is(div, li).rounded-md.border.p-3 { border: 2px solid var(--ink); border-radius: 14px; background: #fff; }
+html[data-poster] .nb .border-dashed.text-center { --muted-foreground: #4a5268; border: 2.5px dashed var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); }
+html[data-poster] .nb .ps-paper .border-dashed.text-center { border: 0; padding-block: 1rem; background: none; }
+
+html[data-poster] .nb .nb-note.nb-note { border-left-width: 9px; }
+html[data-poster] .nb .nb-note.border-warning { border-left-color: var(--warning); }
+html[data-poster] .nb .nb-note.border-success { border-left-color: var(--success); }
+html[data-poster] .nb .nb-note.border-destructive { border-left-color: var(--destructive); }
+/* (A team's own light or dark letters are for its color; here marks are ink.) */
+html[data-poster] .nb :is(.ps-paper, .rx-sheet) { --tm-on: #fff5df; }
+
+/* The team on the burst. */
+html[data-poster] .nb .rx-hq > :not(.grid) .text-muted-foreground { color: #fff; }
+html[data-poster] .nb .rx-hq > :not(.grid) :is(.nb-num, .nb-word) { text-shadow: 0 4px 0 rgb(0 0 0 / .45); }
+html[data-poster] .nb .rx-hq > .grid { padding: .55rem .4rem; }
+
+/* Small buttons and choices: white with an ink edge, the chosen one gold. */
+html[data-poster] .nb button:is(.bg-foreground, .border-border):not(.w-full.text-left, .rounded-full) { border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); }
+html[data-poster] .nb button.bg-foreground { box-shadow: 0 2px 0 rgb(0 0 0 / .35); }
+html[data-poster] .nb button.text-left:is(.border-border, .border-\[var\(--tm-ink\)\]).rounded-md { border: 2px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); }
+html[data-poster] .nb.nb.nb button:is(.nb-on, .border-foreground.bg-foreground, .border-foreground.bg-surface-2, .rounded-md.border-\[var\(--tm-ink\)\]) { border: 2px solid var(--ink); background: var(--gold); color: var(--ink); box-shadow: none; }
+html[data-poster] .nb.nb.nb button:is(.nb-on, .bg-foreground, .border-foreground) span { color: var(--ink); }
+html[data-poster] .nb button.rounded-full.shrink-0.border { border: 2.5px solid var(--ink); background: var(--paper); color: #1b2233; }
+html[data-poster] .nb button.rounded-full.shrink-0.border-primary { background: var(--gold); }
+
+/* Where he plays, how long, and how many days are left. */
+html[data-poster] .nb .nb-pos { background: none; color: var(--foreground); box-shadow: inset 0 0 0 2px var(--foreground); }
+html[data-poster] .nb .nb-pos[data-tone="hurt"] { color: var(--destructive); box-shadow: inset 0 0 0 2px var(--destructive); }
+html[data-poster] .nb .nb-min i { background: rgb(27 34 51 / .13); }
+html[data-poster] .nb .nb-min i[data-on="1"] { background: var(--tm); }
+html[data-poster] .nb .nb-clock { border: 2.5px solid var(--ink); border-radius: 10px; background: var(--gold); color: var(--ink); }
+html[data-poster] .nb .nb-clock[data-calm="true"] { background: #fff; }
+
+/* The five on a real floor. */
+html[data-poster] .nb .nb-court { border: 3px solid var(--ink); border-radius: 14px; background: repeating-linear-gradient(90deg, #e2ab66 0 22px, #dba25b 22px 44px); color: #fff5df; }
+html[data-poster] .nb .nb-court ~ div .text-muted-foreground { color: var(--ink); font-weight: 600; }
+
+/* A game coached or watched: the same night behind it. */
+html[data-poster] .nb.fixed.bg-background { background: var(--night); }
+html[data-poster] .nb .nb-court ~ div .rb-plate:not([data-tier="elite"], [data-tier="star"]) { background: #fff; color: var(--ink); opacity: 1; }
+/* (Whose chance is whose: his is gold, also when both teams wear black.) */
+html[data-poster] .nb .nb-court ~ div .h-2.rounded-full { height: .8rem; border: 2px solid var(--ink); }
+html[data-poster] .nb .nb-paper > .relative.overflow-hidden.rounded-lg { --tm-ink: #ffc738; border: 0; }

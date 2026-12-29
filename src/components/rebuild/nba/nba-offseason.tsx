@@ -11,7 +11,7 @@ import { TermsSheet } from "./nba-agents";
 import { FINISH } from "./nba-league";
 import { BoardList, NeedBars } from "./nba-scout";
 import { ExpansionDesk, VoteCard } from "./nba-office-league";
-import { NbBadge, NbCta, NbFace, NbLink, NbRow, NbSection } from "./nba-ui";
+import { NbBadge, NbCta, NbFace, NbLink, NbRow, NbSection, ps } from "./nba-ui";
 import type { HomeProps } from "./nba-home";
 import { levels, ROSTER_MAX, seasonText, TWO_WAY_SLOTS, ZONE_NAME, zoneOf } from "@/lib/rebuild/nba/cba";
 import { potText, TRAIT_LABEL, traitRead } from "@/lib/rebuild/nba/dev";
@@ -152,7 +152,7 @@ function Verdict({ save, update }: Pick<HomeProps, "save" | "update">) {
   const r = save.job.review;
   if (!r) return null;
   return (
-    <div className={`mt-4 border-l-4 py-1 pl-3 ${save.job.fired ? "border-destructive" : r.to >= r.from ? "border-success" : "border-warning"}`}>
+    <div className={`mt-4 border-l-4 py-1 pl-3 ${save.job.fired ? "border-destructive" : r.to >= r.from ? "border-success" : "border-warning"}${ps("ps-paper nb-paper nb-note")}`}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-semibold">{save.job.fired ? "You've been fired" : `The owner: ${jobWord(r.to).toLowerCase()}`}</span>
         <span className="text-[12px] text-muted-foreground">
@@ -332,7 +332,7 @@ function DraftRoom(props: HomeProps) {
   return (
     <div>
       {now ? (
-        <div className={`rounded-md border p-3 ${mineNow ? "border-2 border-[var(--tm-ink)]" : "border-border"}`}>
+        <div className={`rounded-md border p-3 ${mineNow ? "border-2 border-[var(--tm-ink)]" : "border-border"}${ps("ps-paper")}`}>
           <div className="flex items-center gap-3">
             <span className="nb-num text-5xl">{now.n}</span>
             <NbBadge team={save.teams[now.t]} size={40} />

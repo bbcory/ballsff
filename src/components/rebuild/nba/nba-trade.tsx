@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { askConfirm } from "@/components/confirm-host";
 import { Sheet } from "../kit";
 import { Empty, Flag, Ghost } from "../ui";
-import { NbBadge, NbCta, NbLink, NbRow, NbSection, NbTabs } from "./nba-ui";
+import { NbBadge, NbCta, NbLink, NbRow, NbSection, NbTabs, ps } from "./nba-ui";
 import { PeopleOffers } from "./nba-friends";
 import { useFriends } from "./use-nba-friends";
 import type { NbaUpdate } from "./use-nba-save";
@@ -93,7 +93,7 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
   return (
     <div>
       {!open && (
-        <div className="mb-4 border-l-2 border-warning py-1 pl-3 text-sm">
+        <div className={`mb-4 border-l-2 border-warning py-1 pl-3 text-sm${ps("ps-paper nb-paper nb-note")}`}>
           <b>{save.phase === "reg" ? "The trade deadline has passed." : "Trades are closed during the playoffs."}</b>
           <span className="block text-[12px] text-muted-foreground">You can still build a deal to see what it would take. Trades open again after the season.</span>
         </div>

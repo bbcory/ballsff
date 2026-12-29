@@ -11,7 +11,7 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 import { AMOUNTS } from "@/lib/rebuild/nba/play/franchise";
 import { toast } from "sonner";
 import { AlertRow, Empty, Flag, Form, Ghost, Plate } from "../ui";
-import { Court, NbBadge, NbClock, NbCta, NbLink, NbRow, NbSection, lastName } from "./nba-ui";
+import { Court, NbBadge, NbClock, NbCta, NbLink, NbRow, NbSection, lastName, ps } from "./nba-ui";
 import { DeadlineDesk } from "./nba-events";
 import { OffseasonDesk } from "./nba-offseason";
 import { LeagueDesk } from "./nba-friends";
@@ -149,7 +149,7 @@ export function NbaHome(props: HomeProps) {
       <StoryCard save={save} update={update} open={() => openPlayer("story")} />
 
       {inbox.length > 0 && (
-        <NbSection title="Needs you">
+        <NbSection title="Needs you" open>
           <div className="space-y-1.5">
             {inbox.map((i) => (
               <InboxRow key={i.id} item={i} {...props} />
@@ -242,7 +242,7 @@ function PlayTonight({ onPlay, disabled }: { onPlay: () => void; disabled: boole
       </NbCta>
       <div className="mt-2 flex gap-1.5">
         {AMOUNTS.map((a) => (
-          <button key={String(a.v)} type="button" onClick={() => setPrefs({ amount: a.v })} className={`min-h-9 min-w-0 flex-1 px-1 text-[11px] font-semibold leading-tight ${prefs.amount === a.v ? "bg-foreground text-background" : "border border-border bg-surface"}`}>
+          <button key={String(a.v)} type="button" onClick={() => setPrefs({ amount: a.v })} className={`min-h-9 min-w-0 flex-1 px-1 text-[11px] font-semibold leading-tight ${prefs.amount === a.v ? `bg-foreground text-background${ps("nb-on")}` : "border border-border bg-surface"}`}>
             {a.short}
           </button>
         ))}

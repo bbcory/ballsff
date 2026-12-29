@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw } from "lucide-react";
 import { Sheet, Toggle } from "../kit";
 import { Empty, Flag, Ghost, Plate } from "../ui";
-import { Court, COURT_SPOTS, MinutesBar, NbFace, NbLink, NbRow, NbSection, NbTabs, lastName } from "./nba-ui";
+import { Court, COURT_SPOTS, MinutesBar, NbFace, NbLink, NbPaper, NbRow, NbSection, NbTabs, lastName, ps } from "./nba-ui";
 import { StaffView } from "./nba-staff";
 import type { NbaUpdate } from "./use-nba-save";
 import { TWO_WAY_GAMES } from "@/lib/rebuild/nba/cba";
@@ -69,13 +69,15 @@ function RotationView({ save, update, openPlayer }: { save: NbaSave; update: Nba
   const picked = pick ? rv.order.find((p) => p.id === pick) : undefined;
   return (
     <div>
-      <Toggle
-        on={rv.auto}
-        onChange={(v) => update((s) => void (v ? handBack(s) : takeOver(s)), "desk")}
-        label="Coach sets the rotation"
-        note={rv.auto ? "He picks the starters and minutes each night and rests veterans on back-to-backs." : "You set it. It's used every game until you change it."}
-      />
-      <NbSection title="Starting five">
+      <NbPaper>
+        <Toggle
+          on={rv.auto}
+          onChange={(v) => update((s) => void (v ? handBack(s) : takeOver(s)), "desk")}
+          label="Coach sets the rotation"
+          note={rv.auto ? "He picks the starters and minutes each night and rests veterans on back-to-backs." : "You set it. It's used every game until you change it."}
+        />
+      </NbPaper>
+      <NbSection title="Starting five" open>
         <div className="relative">
           <Court />
           <div className="absolute inset-0">
@@ -185,7 +187,7 @@ function Dial({ label, lo, hi, ends, v, onChange }: { label: string; lo: string;
       </div>
       <div className="mt-1.5 grid grid-cols-5 gap-1">
         {[-2, -1, 0, 1, 2].map((x) => (
-          <button key={x} type="button" aria-label={`${label} ${x}`} onClick={() => onChange(x)} className={`h-8 rounded text-[11px] font-semibold ${x === v ? "bg-foreground text-background" : "bg-surface-2 text-muted-foreground"}`}>
+          <button key={x} type="button" aria-label={`${label} ${x}`} onClick={() => onChange(x)} className={`h-8 rounded text-[11px] font-semibold ${x === v ? `bg-foreground text-background${ps("nb-on")}` : "bg-surface-2 text-muted-foreground"}`}>
             {x === -2 ? ends[0] : x === 2 ? ends[1] : x === 0 ? "Even" : x < 0 ? "−" : "+"}
           </button>
         ))}
