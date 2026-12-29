@@ -103,6 +103,14 @@
    "source": "game-horn",
    "what": "the buzzer at the end of a period",
    "goes": true
+  },
+  {
+   "id": "posterRoar",
+   "takes": 1,
+   "long": 0.25,
+   "loud": 1,
+   "source": "365132",
+   "what": "picked by hand: scripts/sound/hits.ts"
   }
  ]
 }

@@ -186,6 +186,9 @@ export class PlayerView {
     this.nod = turn === undefined ? 0 : 0.11;
     [this.turn, this.at, this.pop, this.midX] = [this.turnTo, [this.to[0], this.to[1] * near], 1, 0];
     this.to = [...this.at];
+    const rig = this.rig;
+    await this.paints();
+    if (this.dead || this.rig !== rig) return null;
     // (Twice: the first settles his pose and puts his head where the camera looks for it.)
     for (const dt of [0.2, 0.2]) this.draw(dt);
     const pic = this.canvas.toDataURL("image/webp", 0.8);
@@ -311,8 +314,7 @@ export class PlayerView {
     }
     if (this.dead) return false;
     [this.rig, this.ent, this.pads, this.held, this.faced] = [rig, ent, pads, held, was];
-    // (His paints are worked out on the side: with his first picture everything would wait for them.)
-    await this.r.compileAsync(this.scene, this.cam);
+    await this.paints();
     return !this.dead && this.cast.has(who);
   }
   /** Brought people, lent to a scene of two that stands and draws them itself (draft-hug). Given back by `dispose`. */
@@ -320,6 +322,11 @@ export class PlayerView {
     const people = names.map((n) => this.cast.get(n));
     if (this.dead || people.some((c) => !c?.rig.body)) return null;
     return { r: this.r, scene: this.scene, people: people.map((c) => ({ root: c!.rig.root, ath: c!.rig.body!, face: c!.faced, H: c!.rig.H })) };
+  }
+  private painting: Promise<unknown> | null = null;
+  /** His paints, worked out on the side: left to his first picture, the whole page stands still for as long as that takes. */
+  private paints(): Promise<unknown> {
+    return (this.painting = this.r.compileAsync(this.scene, this.cam).catch(() => undefined));
   }
   /** It is this one's turn: in the same frame as his still picture, from the next picture on. */
   turnOf(who: string, turn?: number, shot: Shot = "body"): Talker | null {
@@ -578,6 +585,11 @@ export class PlayerView {
     this.report?.close();
     this.dead = true;
     cancelAnimationFrame(this.raf);
+    // (Not while paints are being worked out: thrown away under it, that wait never ends.)
+    if (this.painting) void this.painting.then(() => this.clear());
+    else this.clear();
+  }
+  private clear() {
     letGo(this.r, this.scene);
     if (this.cast.size) [this.rig, this.pads, this.held, this.talker] = [null, null, null, null];
     for (const c of this.cast.values()) {

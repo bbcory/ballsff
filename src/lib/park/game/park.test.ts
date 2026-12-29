@@ -4,7 +4,7 @@ import { CT, isThree } from "@/lib/rebuild/nba/play/court";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { ParkGame, parkOptions, type ParkSetup } from "./game";
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
-import { AIR, CHECK, PARK, QUICK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
+import { AIR, APART, CHECK, PARK, QUICK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
 import { gymAfter, gymGame, gymRun, gymSides, PARK_PAR, parkOverall, parkSquad } from "./squad";
 import { PARK_TEAMS, testSquad } from "./teams";
 import { ParkThumb } from "./thumbs";
@@ -121,8 +121,8 @@ describe("three on three at one basket", () => {
     // One for every basket but the last, which ends the game, and the one that starts it (and one after any whistle).
     expect(checks).toBeGreaterThanOrEqual(makes + 1);
     expect(checks).toBeLessThanOrEqual(makes + 1 + s0.events.filter((e) => e.k === "foul" || e.k === "line").length);
-    // Never longer than three seconds (a third more after a dunk), and nobody jumps across the floor during the walk.
-    expect(longest).toBeLessThanOrEqual(181 + CHECK.dunk - CHECK.moment);
+    // Never longer than about four seconds (the court's check is a pass, a beat and a step up: Dec 28, 2026), and nobody jumps across the floor during the walk.
+    expect(longest).toBeLessThanOrEqual(181 + CHECK.dunk - CHECK.moment + APART.give - QUICK.give);
     expect(moved).toBeLessThan(1);
     expect(far).toBeLessThan(8);
   });

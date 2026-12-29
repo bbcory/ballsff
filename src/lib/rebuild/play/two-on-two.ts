@@ -11,6 +11,7 @@
 import type { Rng } from "@/lib/games/rng";
 import { LEAP, legs, leap, setFeel, throwBall, topOf, type Man } from "./air";
 import { AirPractice, COVER, faces, manOf, RUNS, TALL, toward } from "./air-practice";
+import { CornerHead, HEAD } from "./corner-head";
 import { FIELD_W, type Play } from "./design";
 import type { Feel } from "./feel";
 import type { Ent, PlayOptions } from "./sim";
@@ -99,6 +100,10 @@ export interface Corners {
   /** Once it is caught: a cut costs them so much of the usual time, and they come so many times as fast. */
   recovers?: number;
   chases?: number;
+  /** How often the one on the person goes for the first step he sees (0 to 1): corner-head.ts, where it is switched on (park/football/two/bites.ts). */
+  believes?: number;
+  /** And how hard he goes for it (a share of his full speed): one who only half goes is beaten by a plain cut as well. */
+  goes?: number;
   /** How often he looks to the person first (0 to 1; not said: as often as to the mate). */
   looks?: number;
 }
@@ -445,10 +450,38 @@ export class TwoOnTwo extends AirPractice {
   private pair(r: Man, c: Man) {
     if (c !== this.me) c.stick = this.shadows(r, c, this.paste);
   }
-  protected override covers(m: Man) {
-    if (this.end || this.gone >= 0) return super.covers(m);
-    m.stick = this.shadows(this.wr, m, this.past);
+  /** What the one on the person makes of how he runs; null: he only shadows. And which drive it is: he remembers for so long. */
+  private head: CornerHead | null = null;
+  private drive9 = -1;
+  private weight9: [number, number] = [0, 0];
+  private dice9 = 1;
+  /** Before the snap: the one on him thinks (park/football/two/bites.ts). `dice`: his luck of this down. */
+  thinks(drive: number, dice: number) {
+    [this.head, this.drive9, this.dice9] = [new CornerHead(), drive, dice];
   }
+  /** A fake has had him, this down. */
+  get fooled() {
+    return !!this.head?.fooled;
+  }
+  override takes(was: AirPractice) {
+    super.takes(was);
+    if (this.head && was instanceof TwoOnTwo && was.head && was.drive9 === this.drive9) this.head.last = was.head.learnt;
+  }
+  protected override covers(m: Man) {
+    const h = this.head;
+    if (this.end || this.gone >= 0) {
+      if (h && this.headOn) (this.headOn = false), delete this.cb1.rush, (this.cb1.yields = false);
+      return super.covers(m);
+    }
+    m.stick = this.shadows(this.wr, m, this.past);
+    if (!h || m !== this.cb1) return;
+    // (He sees it as late as he sees everything.)
+    const react = TWO.corner.late[0] * this.how.late * (h.waits ? HEAD.waiting : 1), was = this.past.find((p) => p.t >= this.t - react);
+    if (was && h.sees(m, was, { t: this.t, level: this.level, react, quick: this.feel === "C", way: 1, inside: m.x < FIELD_W / 2 ? 1 : -1, weight: this.weight9, believes: { dice: this.dice9, often: this.how.believes ?? 1 }, goes: this.how.goes ?? 1 })) this.free.events.push(`cut:${this.wr.id}:${m.id}`);
+    h.stumbles(m, this.t);
+    this.weight9 = [m.stick[0], m.stick[1]];
+  }
+  private headOn = true;
   /** Where his man is, as he saw it a moment ago and reads it on; a little up the field of him and inside. A hard cut gets away from him, running on doesn't. */
   private shadows(r: Man, c: Man, past: readonly Seen[]): [number, number] {
     const K = TWO.corner, L = this.level, mix = (a: readonly number[]) => a[0]! + (a[1]! - a[0]!) * L, late = mix(K.late) * (this.t > TWO.knows.from ? (this.me === this.first1 ? EYES.sharp : EYES.read).knows : 1) * (r === this.mate ? this.slower : 1) * this.how.late, was = past.find((q) => q.t >= this.t - late) ?? past[0] ?? r, on = late * mix(K.read);

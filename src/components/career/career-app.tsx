@@ -42,6 +42,7 @@ import "@/components/rebuild/app/poster.css";
 import "./menus.css";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
+import { waitingName } from "@/lib/career/waiting-name";
 import { keepSeen, rideNow, rideSeen } from "@/lib/career/tale/ride-now";
 import { LegacyCard } from "./legacy-card";
 import { LegacyTab } from "./legacy-tab";
@@ -94,16 +95,6 @@ const cityNext = (t: Todo | undefined, sport: CareerSport): CityAsk["next"] => {
   if (t.kind === "game") return { at: floor, title: t.title, go: "Play the game" };
   if (t.kind === "drill" || t.kind === "combine") return { at: floor, title: t.title, go: "Start practice" };
   return { at: "home", title: t.title, go: t.kind === "advance" || t.kind === "draft" ? "Go on" : "Decide" };
-};
-
-/** A word for who is waiting, short enough for a small button. */
-const waitingFrom = (q: Played) => {
-  if (q.kind === "feed" || q.kind === "headline") return "News";
-  if (q.kind === "group") return "Team";
-  if (q.from === "hsCoach" || q.from === "coach") return "Coach";
-  // (Never a lone article: "The barber" is "Barber".)
-  const [a = "Message", b] = (q.name || "Message").split(" ");
-  return b && /^(the|an?)$/i.test(a) ? b.charAt(0).toUpperCase() + b.slice(1) : a;
 };
 
 export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSport; slot: number; view: CareerView; go: (v: CareerView) => void; onExit: () => void }) {
@@ -315,15 +306,15 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       setDid(out.practice ?? null);
     });
   };
-  const doTodo = (t: Todo, input?: { option?: string; score?: number }) => {
+  const doTodo = (t: Todo, input?: { option?: string; score?: number }, then?: () => void) => {
     const here = () => act(kit, save, t.id, input, { show: !!arcade });
     const picked = !!input?.option && (t.kind === "choice" || t.kind === "decision");
-    if (!holdsThePage(sport, t.id)) return work(() => settle(here(), picked));
+    if (!holdsThePage(sport, t.id)) return work(() => (settle(here(), picked), then?.()));
     // Football's draft takes seconds: off the page, so the waiting sign moves and nothing freezes.
     if (busy) return;
     setBusy(true);
     void offPage<Out>({ kind: "act", sport, save, todo: t.id, input, show: !!arcade }, here)
-      .then((out) => settle(out, picked))
+      .then((out) => (settle(out, picked), then?.()))
       .catch((e: unknown) => void toast.error(e instanceof Error ? e.message : "That didn't work. Try again."))
       .finally(() => setBusy(false));
   };
@@ -340,7 +331,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     if (told.story.queue.length > save.story.queue.length) setReading(true);
     if (arcade && t.kind === "game" && scene && now.stage === "hs" && !save.facts.some((f) => /^game\.(win|loss)$/.test(f.k))) setReading(true);
     if (t.kind === "advance") return doTodo(t);
-    if (t.kind === "draft") return work(() => (settle(act(kit, save, t.id, undefined, { show: !!arcade })), setDraft(true)));
+    if (t.kind === "draft") return doTodo(t, undefined, () => setDraft(true));
     setTodo(arcade ? worthAsking(t, now.stage, p.wear) : t);
   };
   /** Straight onto the floor: what to do is said there, and it begins by itself (arcade: one press from his home page to the practice). */
@@ -431,7 +422,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             save={save}
             colors={colors}
             todos={now.todos}
-            scene={scene ? { who: waitingFrom(scene), face: scene.kind === "feed" ? "?" : scene.name || "?", n: 0 } : null}
+            scene={scene ? { who: waitingName(scene), face: scene.kind === "feed" ? "?" : scene.name || "?", n: 0 } : null}
             goOn={over && !!scene && !reading}
             badges={freeBadges}
             points={p.points}

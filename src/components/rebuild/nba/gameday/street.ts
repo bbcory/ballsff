@@ -172,6 +172,92 @@ export class Check {
     return [at[0], Math.max(R, y), at[2]];
   }
 }
+/**
+ * With the court rules it is one pass, across the space between them (rules.ts APART): the man guarding has it, passes, and the man up top takes
+ * it in two hands. Three ways: off the floor, from the chest, a lazy flip. `from`/`to`: whose clip each one plays, and the frame of it in which
+ * he lets go / has it; `shows`: the frame of his with both hands out in front, which he holds until it comes; `flies`: steps of a sixtieth it is
+ * in the air.
+ */
+export const PASSES: Readonly<Record<string, { how: "bounce" | "hand" | "toss"; from: string; rel: number; to: string; take: number; shows: number; flies: number }>> = {
+  across_bounce: { how: "bounce", from: "k_bounce_a", rel: 8, to: "k_bounce_b", take: 15, shows: 10, flies: 33 },
+  across_chest: { how: "hand", from: "k_firm_a", rel: 9, to: "k_firm_b", take: 11, shows: 8, flies: 24 },
+  across_flip: { how: "toss", from: "k_word_a", rel: 8, to: "k_bounce_b", take: 15, shows: 10, flies: 28 },
+};
+/** Which one, by the step it began on: never the one before. */
+export function passOf(n: number, last: string): string {
+  const l = Object.keys(PASSES).filter((x) => x !== last);
+  return l[Math.floor(roll("across", n) * l.length)]!;
+}
+/** The step of the whole exchange the man up top has it (rules.ts APART, which a test holds it to). */
+export const PASS_AT = { got: 48, of: 128 } as const;
+/** One such pass going on; `f` and `T` are steps of the game. `a`: the man up top, who gets it; `b`: the one who passes. */
+export class Across {
+  f = 0;
+  private go: number;
+  private got: number;
+  private from: V3 | null = null;
+  private let_: V3 | null = null;
+  constructor(readonly a: number, readonly b: number, readonly id: string, public T: number, private readonly at: V3 | null = null) {
+    this.go = (T * (PASS_AT.got - PASSES[id]!.flies)) / PASS_AT.of;
+    this.got = (T * PASS_AT.got) / PASS_AT.of;
+  }
+  get over() {
+    return this.f >= this.T - 1e-6;
+  }
+  get who(): "a" | "b" | "" {
+    return this.f < this.go ? "b" : this.f >= this.got ? "a" : "";
+  }
+  get k() {
+    return ease(this.f / 7) * ease((this.T - this.f) / 5);
+  }
+  /** How much the passer goes and gets it out of his dribble. */
+  get picks() {
+    return this.f < this.go ? 1 - ease((this.f - 2) / 6) : 0;
+  }
+  get meets() {
+    return 0;
+  }
+  /** The passer is through with it: from here his legs are his own, to walk up with. */
+  get passed() {
+    return this.f >= this.go + (this.T * 9) / PASS_AT.of;
+  }
+  /** How long each clip takes from its start (seconds), so that he lets go, or has it, on the step he should. `n`: frames in the clips. */
+  clip(w: "a" | "b"): { id: string; secs: number; at: number } {
+    const p = PASSES[this.id]!;
+    // (The one who gets it has his hands out already and all but holds them there.)
+    const [id, frame, from, step] = w === "b" ? [p.from, p.rel, 0, this.go] : [p.to, p.take, p.shows, this.got];
+    const secs = (Math.max(1, step) / 60) * (CHECK_LONG / Math.max(1, frame - from));
+    return { id, secs, at: Math.min(0.98, from / CHECK_LONG + this.f / 60 / secs) };
+  }
+  hurry(steps: number) {
+    const left = Math.max(4, steps);
+    this.T = this.f + left;
+    this.go = Math.min(this.go, this.f + 1);
+    this.got = Math.min(this.got, this.f + Math.max(3, left - 2));
+  }
+  on(dt: number) {
+    this.f = Math.min(this.T, this.f + dt * 60);
+  }
+  ball(a: readonly [V3, V3], b: readonly [V3, V3], R: number): V3 {
+    const held = ([l, r]: readonly [V3, V3], last: V3): V3 => (far(l, r) > R * 3.1 ? (far(last, r) < far(last, l) ? r : l) : mix(l, r, 0.5));
+    if (this.f < this.go) {
+      const in_ = held(b, this.from ?? this.at ?? mix(...b, 0.5));
+      const u = ease(this.f / Math.min(6, this.go));
+      return (this.from = this.at ? mix(this.at, in_, u) : in_);
+    }
+    const to = mix(...a, 0.5);
+    if (this.f >= this.got) return held(a, to);
+    const from = (this.let_ ??= this.from ?? mix(...b, 0.5));
+    const u = (this.f - this.go) / Math.max(1e-6, this.got - this.go);
+    const at = mix(from, to, u);
+    const how = PASSES[this.id]!.how;
+    if (how === "hand") return [at[0], at[1] + 0.35 * 4 * u * (1 - u), at[2]];
+    if (how === "toss") return [at[0], at[1] + 1.7 * 4 * u * (1 - u), at[2]];
+    const F = 0.6;
+    const y = u < F ? from[1] + (R - from[1]) * (u / F) ** 1.25 : R + (to[1] - R) * (1 - (1 - (u - F) / (1 - F)) ** 1.5);
+    return [at[0], Math.max(R, y), at[2]];
+  }
+}
 /** How far each of the two is drawn from his spot (`p` up top, `q` guarding him: scene feet) so they stand `gap` apart and across the picture. */
 export function standAcross(p: readonly [number, number], q: readonly [number, number], gap: number, way: 1 | -1): readonly [readonly [number, number], readonly [number, number]] {
   const [mx, mz] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];

@@ -389,6 +389,8 @@ export class FootHearing extends Hearing<FootEar> {
       /** The run after a catch: what he does (the rules' `move`), and how high a man's hips are in the picture, in his own heights (null: it doesn't say). */
       move?: RunMove | null | undefined;
       hips?: ((id: string) => number | null) | undefined;
+      /** The name of the move he is drawn in. */
+      doing?: ((id: string) => string) | undefined;
       /** TWO ON TWO's quarterback. */
       two?: Passing | null | undefined;
       paused: boolean;
@@ -410,7 +412,7 @@ export class FootHearing extends Hearing<FootEar> {
     if (o.paused) this.ear.held();
     else {
       this.ear.coming(w, m, o.feet ?? -1);
-      this.ear.after(o.move ?? null, w.men, o.hips);
+      this.ear.after(o.move ?? null, w.men, o.hips, o.doing);
     }
     this.ear.calm(o.paused ? 0 : dt);
     this.send(o.paused);

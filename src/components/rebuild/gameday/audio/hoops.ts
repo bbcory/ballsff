@@ -1,6 +1,6 @@
 /** Basketball: which moments of a game are heard, from where, and how hard (ear.ts says how often). It only reads the game. */
 import { MOVES, type Ent, type Ev, type HoopSim } from "@/lib/rebuild/nba/play/sim";
-import { CHECK_LONG, checkOf, CHECKS } from "@/components/rebuild/nba/gameday/street";
+import { CHECK_LONG, checkOf, CHECKS, PASS_AT, passOf, PASSES } from "@/components/rebuild/nba/gameday/street";
 import type { Rand, SoundId } from "./bodies";
 import { Ear, STREET, type Venue, type Where } from "./ear";
 
@@ -59,7 +59,18 @@ export class HoopEar extends Ear {
     this.smacked = false;
     const T = ev.T ?? 84;
     // (One on one nobody hands it over: the two of them are up there, and it goes.)
-    if (ev.by < 0 || s.park?.rules?.run) return;
+    if (ev.by < 0 || (s.park?.rules?.run && !s.park.rules.court)) return;
+    // (With the court rules it is one pass across: the floor on the way if it bounces, his hands, and live.)
+    if (s.park?.rules?.court) {
+      this.checked = passOf(ev.n, this.checked);
+      // (At the start of a game he has it already: no pass to hear.)
+      if (T < TAPPED || s.ball.holder === ev.e) return;
+      const later = (step: number, id: SoundId, vol: number, e: number) => this.due.push({ n: ev.n + (step / PASS_AT.of) * T, id, vol, e });
+      if (PASSES[this.checked]!.how === "bounce") later(PASS_AT.got - PASSES[this.checked]!.flies * 0.4, "stoneHard", 0.26, ev.e);
+      later(PASS_AT.got, "hands", 0.2, ev.e);
+      later(T, "live", 0.32, ev.e);
+      return;
+    }
     // (The same one the picture shows: court3d.ts asks with the same things.)
     const has = s.ents[ev.e]?.team,
       guards = s.ents[ev.by]?.team;
@@ -277,7 +288,7 @@ export class HoopEar extends Ear {
         this.say(this.fall, 0.38, this.at(under), TO_FLOOR);
       this.nearly(s, ev);
       if (!people) return;
-      if (b === "over") this.moment("posterRoar", 0.6, 0.14) || this.goWild(0.14);
+      if (b === "over") (this.cheers(0.14), (this.stir = 1));
       else if (this.stone) {
         // At the fence nobody claps for two points. For one let go exactly right somebody says so, now and then, with his hand on it.
         // (Not when it was the last: then they all have.)
@@ -377,6 +388,8 @@ export class HoopEar extends Ear {
         // (By his own side: at the fence they are for him. Losing never sounds like winning.)
         const us = s.ents[this.mine]?.team ?? 0;
         const won = s.score[us]! > s.score[1 - us]!;
+        // (The last basket: the recorded cheer, where it went the right way.)
+        if (this.stone ? won : s.score[0] > s.score[1]) this.cheers(0.3);
         if (!this.stone) {
           if (s.score[0] > s.score[1]) this.crowd("roar", 1, 0.5);
         } else if (won) this.goWild(0.4);
