@@ -44,10 +44,12 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
     add(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), ...([x1 - x0, y1 - y0, z1 - z0].map((v) => (flat ? 1 : Math.min(30, Math.max(1, Math.ceil(Math.abs(v) / 0.8))))) as [number, number, number])), C(c), new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), flat);
   const { wide, deep, tall } = ROOM;
   const [W, D] = [wide / 2, -deep];
+  /** How far the floor and the side walls run on past the doorway, under where the camera stands: nothing past the room's edge shows. */
+  const ON = 24;
   const [CREAM, TEAL, NAVY, CORAL, WOOD, SUNC] = ["#f6efe0", "#1f8f95", "#27324f", "#e8735a", "#c79a62", "#f0b84a"];
 
   // ── the room itself: a pale board floor with a teal runner from the door to the counter, cream walls with a teal foot
-  box(-W, W, -0.6, 0, D, 1.2, "#c99e66");
+  box(-W, W, -0.6, 0, D, ON, "#c99e66");
   // (Round the room, where the picture looks past it: the wall's own colour, in shade.)
   box(-90, 90, -1.2, -0.6, D - 30, 60, "#a87458", true);
   box(-90, 90, -1.2, 60, D - 31, D - 30, "#a87458", true);
@@ -55,14 +57,14 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
   box(-1.6, 1.6, 0.03, 0.045, -12.3, -0.7, "#2aa3a9");
   box(-2.6, 2.6, 0, 0.05, -0.2, 1.2, NAVY);
   box(-W, W, 0, tall, D - 0.5, D, "#f2c9a0");
-  box(-W - 0.5, -W, 0, tall, D, 0.4, "#e8a87c");
-  box(W, W + 0.5, 0, tall, D, 0.4, "#e8a87c");
+  box(-W - 0.5, -W, 0, tall, D, ON, "#e8a87c");
+  box(W, W + 0.5, 0, tall, D, ON, "#e8a87c");
   box(-W, W, 0, 2.4, D, D + 0.12, TEAL);
-  box(-W, -W + 0.12, 0, 2.4, D, 0.4, TEAL);
-  box(W - 0.12, W, 0, 2.4, D, 0.4, TEAL);
+  box(-W, -W + 0.12, 0, 2.4, D, ON, TEAL);
+  box(W - 0.12, W, 0, 2.4, D, ON, TEAL);
   box(-W, W, 2.4, 2.6, D, D + 0.16, CREAM);
-  box(-W, -W + 0.16, 2.4, 2.6, D, 0.4, CREAM);
-  box(W - 0.16, W, 2.4, 2.6, D, 0.4, CREAM);
+  box(-W, -W + 0.16, 2.4, 2.6, D, ON, CREAM);
+  box(W - 0.16, W, 2.4, 2.6, D, ON, CREAM);
   const windows: THREE.Mesh[] = [];
   // A window in each side wall behind the rails, the town outside.
   for (const s of [-1, 1]) {
@@ -189,7 +191,7 @@ export function dripRoom(night: boolean, keep: Keep): THREE.Group {
   const group = new THREE.Group();
   const room = new THREE.Mesh(keep(mergeGeometries(parts, false)!), keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   for (const p of parts) p.dispose();
-  group.add(room, boards(keep, night ? "#c9a184" : "#f3dcb8", -W, W, D, 1.2, 0.004), ...windows);
+  group.add(room, boards(keep, night ? "#c9a184" : "#f3dcb8", -W, W, D, ON, 0.004), ...windows);
   // Shadows under what stands on the floor; the floor shines under the lamps, the spots lie on the wall behind the racks.
   const flat = (x0: number, x1: number, z0: number, z1: number, a: number, y = 0.07, c = "#000000") =>
     ({ at: [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]] as [number, number, number][], c, a });
