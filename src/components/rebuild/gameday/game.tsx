@@ -58,7 +58,6 @@ const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `op
 const lastName = (n: string) => n.split(" ").slice(1).join(" ") || n;
 const lookOf = (d: DefPlay | null | undefined): DefLook => (!d ? "zone" : d.pres === "blitz" ? "blitz" : d.cov);
 
-let mounts = 0;
 
 /** What happened between two of your snaps, one line each. */
 function sideline(save: RebuildSave, s: CallSession, plays: PlayLog[]): string[] {
@@ -124,7 +123,6 @@ export function JumpInGame({
 
   // Start (or resume) once.
   useEffect(() => {
-    const me = ++mounts;
     update((s) => {
       // Which side you play is fixed when the game starts (it's saved with the game, so a reload asks on the same downs).
       ref.current = startCall(s, sidesMode(prefs.sides));
@@ -141,12 +139,6 @@ export function JumpInGame({
       return onClose();
     }
     setTick((x) => x + 1);
-    return () => {
-      // Leaving mid-game: the coordinators finish it (the downs you played stand).
-      setTimeout(() => {
-        if (mounts === me && !finished.current) update((s) => void finishCall(s));
-      }, 60);
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

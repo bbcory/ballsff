@@ -40,6 +40,7 @@ export function startPlayed(save: NbaSave): boolean {
   const g = userGameToday(save);
   if (!g || save.league) return false;
   if (!save.live || save.live.gid !== g.id) save.live = { gid: g.id, mode: "watch", acts: [] };
+  save.live.play = true;
   return true;
 }
 
