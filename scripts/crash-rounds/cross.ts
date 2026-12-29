@@ -97,15 +97,28 @@ const faces = async (spot: string) => {
       const was = r.getRenderTarget();
       r.setRenderTarget(t); orig(got.s, got.cam); r.readRenderTargetPixels(t, 0, 0, W, H, buf); r.setRenderTarget(was);
       let bad = 0, big = 0, set = 0;
+      const where: number[] = [];
       for (let i = 0; i < buf.length; i += 4) {
         let b = false, g = false;
         for (let k = 0; k < 3; k++) { const v = buf[i + k]; if (type === 1016) { if ((v & 0x7c00) === 0x7c00) b = true; else if (v < 0x8000 && v >= 0x4800) g = true; } else if (!Number.isFinite(v)) b = true; else if (v >= 8) g = true; }
         if (b) bad++; else if (g) big++;
+        if (b || g) where.push(i / 4);
         if (buf[i] || buf[i + 1] || buf[i + 2]) set++;
       }
-      return { bad, big, set };
+      return { bad, big, set, where };
     };
     const base = measure();
+    // (Where they are: gathered in squares of the buffer, ringed in red on the page for a second picture. A buffer's first row is the bottom one.)
+    const squares = new Map<string, number>();
+    for (const i of base.where) { const k = `${(i % W) >> 5},${Math.floor(i / W) >> 5}`; squares.set(k, (squares.get(k) ?? 0) + 1); }
+    const spots = [...squares].sort((a, b) => b[1] - a[1]).map(([k, n]) => { const [gx, gy] = k.split(",").map(Number) as [number, number]; return { x: Math.round(((gx * 32 + 16) / W) * innerWidth), y: Math.round((1 - (gy * 32 + 16) / H) * innerHeight), n }; });
+    if (spots.length) {
+      lines.push(`where (points from the left and top of ${innerWidth}x${innerHeight}, and how many dots): ${spots.slice(0, 14).map((q) => `${q.x},${q.y}:${q.n}`).join(" ")}${spots.length > 14 ? ` and ${spots.length - 14} more places` : ""}`);
+      const marks = document.createElement("div");
+      marks.id = "bright-marks"; marks.style.cssText = "position:fixed;inset:0;z-index:99;pointer-events:none";
+      marks.innerHTML = spots.map((q) => `<i style="position:absolute;left:${q.x - 11}px;top:${q.y - 11}px;width:18px;height:18px;border:2px solid #f00;border-radius:50%"></i>`).join("");
+      document.body.append(marks);
+    }
     lines.push(`dots not black ${base.set} of ${W * H}; NOT A NUMBER OR ENDLESS ${base.bad}; 8 times white or more ${base.big}`);
     if (base.bad + base.big === 0) return lines;
     const mats = new Map<any, string[]>();
@@ -120,6 +133,8 @@ const faces = async (spot: string) => {
     return [...lines, `${mats.size} materials tried`];
   }).catch((e: any) => ["the reading failed: " + String(e.message).slice(0, 300)]);
   for (const l of said) console.log(`SUMMARY faces ${HOUR} ${spot}: ${l}`);
+  await p.screenshot({ path: `${out}/${spot}-${HOUR}-marked.png`, scale: "device", timeout: 60000 }).catch(() => undefined);
+  await f.evaluate(() => document.getElementById("bright-marks")?.remove()).catch(() => undefined);
 };
 if (process.env["FACES"]) {
   await faces("coral");
