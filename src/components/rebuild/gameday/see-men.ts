@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 /**
  * Past the line the camera comes down behind the runner, and two linemen can stand right in front of him. Anybody nearer
- * than he is goes half solid where he covers him (a soft oval no wider than the runner), and nowhere else: his edge stays
+ * than he is goes two thirds solid where he covers him (a soft oval about the runner's own shape), and nowhere else: his edge stays
  * solid, so he is never gone. (It was 7% solid in an oval four yards wide, which is the man chasing him: Cory lost him.)
  * It is done with the smooth-edge samples every dot already has (and a fine screen of dots where a phone has none), so
  * nothing has to be sorted and nothing jumps.
@@ -25,8 +25,8 @@ void main() {
   }`;
 
 /** How much of a man in front is taken away where he covers the runner, and the oval's half sizes in yards. */
-const HALF_SOLID = 0.5;
-const OVAL = { wide: 1.15, high: 0.35 };
+const HALF_SOLID = 0.33;
+const OVAL = { wide: 0.75, high: 0.05 };
 
 /** For a stadium to hold one of: tell it who is on the field, how big the picture is, and once a frame whom to keep in view. */
 export class SeeMen {
