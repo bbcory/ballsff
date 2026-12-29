@@ -630,6 +630,11 @@ export function PlayField({
 
   // The 3D field: three.js comes down only when it's wanted, and a phone that can't draw it keeps the flat field.
   const sizeRef = useRef<() => void>(() => {});
+  /** The old look: its field is being built beside the flat one; and once it is, what puts it there (between downs). */
+  const soon = useRef<Stage | null>(null);
+  const swap = useRef<(() => void) | null>(null);
+  const kitNow = useRef(kit);
+  kitNow.current = kit;
   /** The arcade field is on its way down. */
   const coming = useRef(false);
   const upSaid = useRef(false);
@@ -651,15 +656,25 @@ export function PlayField({
     if (!use3d) return;
     let dead = false;
     let lent: { stage: Stage; back: () => void } | null = null;
+    let made: Promise<void> | null = null;
     coming.current = arcadeOn();
     void Promise.all([import("./stage3d").then((m) => m.stageReady().then(() => m)), import("./overlay3d")])
       .then(([m, o]) => {
         coming.current = false;
         if (dead || !glCanvas.current || !m.canStage()) return;
         lent = m.borrowStage(glCanvas.current);
-        stage.current = lent.stage;
-        over.current = o.drawOverlay3d;
+        const { stage: st } = lent, up = () => {
+          swap.current = soon.current = null;
+          stage.current = st;
+          over.current = o.drawOverlay3d;
+          sizeRef.current();
+        };
+        if (arcadeOn()) return up();
+        soon.current = st;
         sizeRef.current();
+        const c9 = () => cb.current.career;
+        made = st.buildAhead(() => (simRef.current ? { sim: simRef.current, kit: kitNow.current, gear: c9()?.gear ?? NO_ANIMS, looks: c9()?.looks ?? NO_LOOKS } : null), () => !dead).catch(() => undefined);
+        void made.then(() => void (!dead && (swap.current = up)));
       })
       .catch(() => {
         coming.current = false;
@@ -667,8 +682,10 @@ export function PlayField({
       });
     return () => {
       dead = true;
-      stage.current = null;
-      lent?.back();
+      stage.current = soon.current = swap.current = null;
+      // (Not let go of while its paints are still being built.)
+      if (made) void made.then(() => lent?.back());
+      else lent?.back();
     };
   }, [use3d]);
 
@@ -688,7 +705,7 @@ export function PlayField({
       cv.style.height = `${h}px`;
       fitView(view.current, w, h);
       cv.getContext("2d")?.setTransform(dpr, 0, 0, dpr, 0, 0);
-      stage.current?.resize(w, h, Math.min(2, dpr));
+      (stage.current ?? soon.current)?.resize(w, h, Math.min(2, dpr));
     };
     sizeRef.current = fit;
     fit();
@@ -731,6 +748,8 @@ export function PlayField({
       prev = now;
       const s = simRef.current;
       const c = canvas.current?.getContext("2d");
+      // (Never in the middle of a play.)
+      if (swap.current && (!s || s.phase === "pre" || s.phase === "motion" || s.result)) swap.current();
       const o9 = stage.current;
       if (o9) {
         o9.recovers = !cb.current.human && o9.ahead;
