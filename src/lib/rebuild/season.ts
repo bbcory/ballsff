@@ -90,6 +90,8 @@ export interface RebuildSave {
   depth: DepthChart[];
   /** Whom he picked for the fullback's spot on the lineup page (formations.ts). Nobody is listed as one. */
   fullback?: string;
+  /** Men he put in a spot for one formation only (play/men.ts), by formation, spot and id. */
+  men?: Partial<Record<string, Partial<Record<string, string>>>>;
   schedule: ScheduledGame[];
   /** Regular-season totals by player id (real stats before the save + simulated games). */
   stats: Record<string, StatLine>;

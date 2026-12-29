@@ -23,6 +23,7 @@ import { PracticeBar } from "./hud";
 import { CallSheet, DefenseSheet, LOOK_SHORT, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
 import { nextDefRole, takeRole } from "./calls";
 import { DefenseBar, LineBar, MotionTell, type Tray } from "./line-bar";
+import { formationsOn, menOf } from "@/lib/rebuild/play/men";
 import { pickOffPlay, quickChecks, suggestLooks, suggestPlays } from "@/lib/rebuild/play/ai";
 import { small } from "@/components/rebuild/gameday/small";
 
@@ -111,6 +112,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const heat = useRef<Heat>([0, 0]);
   const dRole = useRef<string>(startRole(prefs.defRole, arcade));
   const [settings, setSettings] = useState(false);
+  const [forms] = useState(formationsOn);
 
   // A fresh down whenever the play, the defense, the spot or the rep changes.
   const { sim, shown } = useMemo(() => {
@@ -124,13 +126,13 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
       return { sim: s, shown: dLook };
     }
     const real: DefLook = look === "any" ? (DEF_LOOKS[Math.floor(Math.random() * DEF_LOOKS.length)] as DefLook) : look;
-    return { sim: new PlaySim({ ...arc, off, def, play, call: callFor(play), look: real, los, rng: makeRng(freshSeed()), seen: called, ease: easeFor(prefs.level, true) }), shown: real };
+    return { sim: new PlaySim({ ...arc, ...(forms ? { men: menOf(off, rosterOf(save, save.team), save.men, save.fullback) } : {}), off, def, play, call: callFor(play), look: real, los, rng: makeRng(freshSeed()), seen: called, ease: easeFor(prefs.level, true) }), shown: real };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [off, def, play, look, los, n, side, dLook]);
   useEffect(() => (setDReady(false), setTray(null), setPicked(null)), [sim]);
   const flip = () => (setSide((x) => (x === "o" ? "d" : "o")), setResult(null), setTally(ZERO), setMade(false), setSheet("strip"));
   // The practice field is always 1st and 10. In "Surprise me" they don't tell you what they're in.
-  const sit = { down: 1, togo: 10, yl: los, history: called, look: look === "any" ? null : look, off, def };
+  const sit = { down: 1, togo: 10, yl: los, history: called, look: look === "any" ? null : look, off, def, forms };
   const suggested = useMemo(() => suggestPlays(sit, makeRng(los * 31 + n * 7 + called.length), SUGGESTED), [los, n, called, look, off, def]); // eslint-disable-line react-hooks/exhaustive-deps
   const checks = useMemo(() => (sheet || onD ? [] : quickChecks(sit, sim.call.play, makeRng(los * 13 + n))), [sheet, onD, sim, lineN]); // eslint-disable-line react-hooks/exhaustive-deps
   const looks = useMemo(() => suggestLooks({ down: 1, togo: 10, yl: los, recent: [], off: def }), [los, def]);
@@ -230,7 +232,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
           calling !== "book" ? undefined : onD ? (
             <DefenseSheet down={1} togo={10} yl={los} onPick={callLook} onBack={back} backLabel="Suggestions" />
           ) : (
-            <CallSheet down={1} togo={10} yl={los} history={called} look={look === "any" ? null : look} current={made ? sim.call.play : undefined} onPick={callPlay} onBack={back} backLabel={made ? undefined : "Suggestions"} />
+            <CallSheet extra={forms} down={1} togo={10} yl={los} history={called} look={look === "any" ? null : look} current={made ? sim.call.play : undefined} onPick={callPlay} onBack={back} backLabel={made ? undefined : "Suggestions"} />
           )
         }
         calling={!!calling}

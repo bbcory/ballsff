@@ -11,7 +11,7 @@ import { BookOpen, ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { keyOn, KEY_TEXT, type LookPick, type Pick } from "@/lib/rebuild/play/ai";
-import { ALL_LOOKS, ALL_PLAYS, CATS, fitsCat, FORMS, formOf, LOOK_NAME, type Cat, type DefLook, type FormId, type Play } from "@/lib/rebuild/play/design";
+import { ALL_LOOKS, ALL_PLAYS, CATS, EXTRA_FORMS, fitsCat, FORM_PLAYS, FORMS, formOf, LOOK_NAME, type Cat, type DefLook, type FormId, type Play } from "@/lib/rebuild/play/design";
 import { downWord, spotWord } from "./calls";
 import { FormArt, LookArt, PlayArt } from "./play-art";
 import { localDelta } from "./sideways";
@@ -86,6 +86,7 @@ export function CallSheet({
   onBack,
   backLabel = "Back to the line",
   info,
+  extra = false,
 }: {
   down: number;
   togo: number;
@@ -100,16 +101,19 @@ export function CallSheet({
   onBack: () => void;
   backLabel?: string | undefined;
   info?: ReactNode;
+  /** I-form and two tight ends as well (play/men.ts). */
+  extra?: boolean | undefined;
 }) {
+  const all = extra ? [...ALL_PLAYS, ...FORM_PLAYS] : ALL_PLAYS;
   const [tab, setTab] = useState<(typeof RAIL)[number]["k"]>(current?.cat ?? "inside");
   const [form, setForm] = useState<FormId | null>(null);
   const [page, setPage] = useState(0);
   const go = (k: typeof tab) => (setTab(k), setForm(null), setPage(0));
   const list = useMemo(() => {
-    const plays = tab === "forms" ? ALL_PLAYS.filter((p) => formOf(p).id === form) : ALL_PLAYS.filter((p) => p.cat === tab);
+    const plays = tab === "forms" ? all.filter((p) => formOf(p).id === form) : all.filter((p) => p.cat === tab);
     // Plays that make no sense from here (a goal line set at midfield, a go route from the 5) go to the back.
     return [...plays].sort((a, b) => Number(fitsCat(b, togo, yl)) - Number(fitsCat(a, togo, yl)));
-  }, [tab, form, togo, yl]);
+  }, [tab, form, togo, yl, extra]); // eslint-disable-line react-hooks/exhaustive-deps
   const per = 8;
   const pages = Math.max(1, Math.ceil(list.length / per));
   const at = Math.min(page, pages - 1);
@@ -142,12 +146,12 @@ export function CallSheet({
           ))}
         </div>
         {forms ? (
-          <div className="jp-grid" data-cols="3">
-            {FORMS.map((f) => (
+          <div className="jp-grid" data-cols={extra ? "4" : "3"}>
+            {(extra ? [...FORMS, ...EXTRA_FORMS] : FORMS).map((f) => (
               <button key={f.id} type="button" className="jp-card" data-why onClick={() => setForm(f.id)}>
                 <span className="jp-card-art">
                   <FormArt form={f} className="h-full w-full" />
-                  <span className="jp-tag">{ALL_PLAYS.filter((p) => formOf(p).id === f.id).length} plays</span>
+                  <span className="jp-tag">{all.filter((p) => formOf(p).id === f.id).length} plays</span>
                 </span>
                 <span className="jp-card-name">{f.name}</span>
                 <span className="jp-card-why">{f.hint}</span>

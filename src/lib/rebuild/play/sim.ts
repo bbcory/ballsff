@@ -11,8 +11,9 @@
  */
 import type { Rng } from "../../games/rng";
 import type { Lineup } from "../depth";
+import type { Men } from "./men";
 import type { AttrKey, Player } from "../types";
-import { ALIGN, ALL_LOOKS, ALL_PLAYS, callFor, FIELD_W, formOf, LOOKS, MID, motionTo, MOTIONS, OL_X, readCall, routesOf, spotsOf, ZONES, type Call, type DefLook, type Motion, type Play, type Route, type Slot } from "./design";
+import { ALIGN, ALL_LOOKS, callFor, FIELD_W, formOf, groupOf, playById, LOOKS, MID, motionTo, MOTIONS, OL_X, readCall, routesOf, spotsOf, ZONES, type Call, type DefLook, type Motion, type Play, type Route, type Slot } from "./design";
 import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
 import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
@@ -235,6 +236,8 @@ export interface PlayOptions {
   /** Yards from the offense's goal line. */
   los: number;
   rng: Rng;
+  /** His own men per formation (play/men.ts), and with them the plays of I-form and two tight ends. Left out: the same five in every formation, as everywhere else. */
+  men?: Men | undefined;
   /** Motion the user added before the snap (ignored when the play has its own). */
   motion?: Motion | null | undefined;
   /** Hot routes: a new route per player (null = block). */
@@ -569,8 +572,9 @@ export class PlaySim {
     ol.forEach((p, i) => add(p, "o", `OL${i}`, OL_X[i] as number, -0.6));
     const at = spotsOf(o.play);
     this.qb = add(off.QB, "o", "QB", ...at.QB) as Ent;
+    const own = o.men?.[o.play.form ?? "spread"];
     const slots: [Slot, Player | undefined][] = [["WR1", off.WR[0]], ["WR2", off.WR[1]], ["SLOT", off.WR[2] ?? off.TE[1]], ["TE", off.TE[0]], ["RB", off.RB[0]]];
-    this.skill = slots.map(([s, p]) => add(p, "o", s, ...at[s])).filter((e): e is Ent => !!e);
+    this.skill = slots.map(([s, p]) => add(own?.[s] ?? p, "o", s, ...at[s])).filter((e): e is Ent => !!e);
     // Defense.
     const dl = [def.EDGE[0], def.IDL[0], def.IDL[1], def.EDGE[1]];
     dl.forEach((p, i) => add(p, "d", `DL${i}`, 16.2 + i * 2.5, 1));
@@ -649,6 +653,8 @@ export class PlaySim {
     shift("CB2", off("WR2"));
     // The slot corner goes wherever the slot goes; with a zone behind him he only leans that way.
     shift("CB3", off("SLOT") * (L.man ? 1 : Math.abs(off("SLOT")) > 8 ? 0.6 : 0.8));
+    // A fullback isn't somebody a corner lines up on: he stays outside the tight end and comes from there.
+    if (groupOf(play) === "fb") base["CB3"] = [28.6, 5.5];
     // A back who lines up wide takes his man out there with him.
     const rbWide = Math.abs(turned(spots.RB[0]) - MID) > 6;
     if (rbWide && L.man) {
@@ -703,8 +709,9 @@ export class PlaySim {
    */
   audible(code: string) {
     this.rec("o", "audible", code);
-    const next = this.phase === "pre" ? readCall(code) : null;
-    if (!next) return false;
+    const next = this.phase === "pre" ? readCall(code, !!this.o.men) : null;
+    // (With men of their own per formation, whoever is out there stays: only a play for the same men.)
+    if (!next || (this.o.men && groupOf(next.play) !== groupOf(this.o.play))) return false;
     this.callN++;
     this.setCall(next);
     this.events.push("audible");
@@ -2192,7 +2199,7 @@ export class PlaySim {
   /** How many times lately this offense has thrown to a first read on this route (what makes a double move work). */
   private shown(name: string) {
     return (this.o.seen ?? []).slice(0, 10).filter((id) => {
-      const p = ALL_PLAYS.find((x) => x.id === id);
+      const p = playById(id);
       return !!p?.read && p.routes[p.read]?.name === name;
     }).length;
   }

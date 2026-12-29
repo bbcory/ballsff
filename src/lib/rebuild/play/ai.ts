@@ -6,7 +6,7 @@
 import type { Rng } from "../../games/rng";
 import type { Lineup } from "../depth";
 import type { Player } from "../types";
-import { ALL_PLAYS, fitsCat, type Cat, type DefLook, type Play, type Slot } from "./design";
+import { ALL_PLAYS, fitsCat, FORM_PLAYS, groupOf, playById, type Cat, type DefLook, type Play, type Slot } from "./design";
 
 /** What an offense calls in a situation: weights per call-sheet section. */
 export function offenseTendencies(down: number, togo: number, yl: number): Record<Cat, number> {
@@ -26,7 +26,7 @@ export function offenseTendencies(down: number, togo: number, yl: number): Recor
 }
 
 /** The offense's play for this down. Seeded, so the same game gives the same calls. */
-export function pickOffPlay(down: number, togo: number, yl: number, rng: Rng): Play {
+export function pickOffPlay(down: number, togo: number, yl: number, rng: Rng, /** I-form and two tight ends as well (a team whose scheme runs them, against a person in the new look). */ forms = false): Play {
   const w = offenseTendencies(down, togo, yl);
   const cats = Object.keys(w) as Cat[];
   let r = rng.next() * cats.reduce((t, c) => t + w[c], 0);
@@ -38,7 +38,7 @@ export function pickOffPlay(down: number, togo: number, yl: number, rng: Rng): P
       break;
     }
   }
-  const plays = ALL_PLAYS.filter((p) => p.cat === cat && fits(p, togo, yl));
+  const plays = (forms ? [...ALL_PLAYS, ...FORM_PLAYS] : ALL_PLAYS).filter((p) => p.cat === cat && fits(p, togo, yl));
   return rng.pick(plays.length ? plays : ALL_PLAYS);
 }
 
@@ -47,7 +47,7 @@ export const fits = (p: Play, togo: number, yl: number) => fitsCat({ ...p, cat: 
 
 // ---------------------------------------------------------------- what the defense has seen
 
-const playOf = (id: string) => ALL_PLAYS.find((p) => p.id === id);
+const playOf = playById;
 /** How far back a defense remembers. */
 export const MEMORY = 10;
 
@@ -91,6 +91,8 @@ export interface Situation {
   look?: DefLook | null | undefined;
   off?: Lineup | undefined;
   def?: Lineup | undefined;
+  /** I-form and two tight ends can be called. */
+  forms?: boolean | undefined;
   /** Points ahead (+) or behind (−), and seconds left in the half when it's late enough to matter. */
   margin?: number | undefined;
   secs?: number | undefined;
@@ -244,6 +246,15 @@ export function suggestPlays(s: Situation, rng: Rng, count = 6): Pick[] {
     if (yl < 60) add(8, ["mills", "dagger", "verts"], "You need yards in chunks.");
   } else if (late && (s.margin ?? 0) > 0) add(11, ["duo", "power", "iz", "stretch"], "You're ahead. Stay in bounds and burn clock.");
 
+  if (s.forms) {
+    if (togo <= 2) add(11.4, ["iso", "fbdive", "leadpower", "doubleteam"], `${togo} to go: bring a blocker and go get it.`);
+    if (yl >= 94) add(10.6, ["fbdive", "iso", "tepower", "doublestick"], "Goal line. Bring the big men in.");
+    if (down === 1 || togo <= 6) add(8.6, ["leadpower", "weaklead", "tepower", "edgezone", "leadtoss"], "One more blocker at the point of attack.");
+    if (runs >= 3) add(9.1, ["ipapost", "ipaflood", "tecross"], `${runs} runs in your last ${Math.min(8, history.length)}: the fake will hold them.`);
+    if (look === "deep") add(9.3, ["iso", "doubleteam", "leadpower"], "Four deep means a light box. Bring a fullback and run it.");
+    if (look === "man") add(8.4, ["fbflat", "tecross", "twoseams"], "Man look: a linebacker has to run with him.");
+  }
+
   // Fall back on something sensible.
   add(3, ["iz", "duo", "stretch", "counter"], "Your base run. Always a sound call.");
   add(3, ["stick", "drive", "curls", "levels"], "A sound call against anything.");
@@ -286,7 +297,8 @@ export function suggestPlays(s: Situation, rng: Rng, count = 6): Pick[] {
 
 /** The checks offered at the line: four different kinds of play, picked for the look in front of you. */
 export function quickChecks(s: Situation, now: Play, rng: Rng): Pick[] {
-  const all = suggestPlays(s, rng, 14).filter((x) => x.play.id !== now.id);
+  // (With men of their own per formation, only plays for the men who are out there.)
+  const all = suggestPlays(s, rng, s.forms ? 40 : 14).filter((x) => x.play.id !== now.id && (!s.forms || groupOf(x.play) === groupOf(now)));
   const out: Pick[] = [];
   const kinds: ((p: Play) => boolean)[] = [(p) => p.cat === "short", (p) => p.kind === "run", (p) => p.cat === "medium" || p.cat === "deep", (p) => p.kind === "screen"];
   for (const k of kinds) {
@@ -294,6 +306,8 @@ export function quickChecks(s: Situation, now: Play, rng: Rng): Pick[] {
     if (x) out.push(x);
   }
   for (const x of all) if (out.length < 4 && !out.includes(x)) out.push(x);
+  // (I-form and two tight ends have a handful of plays each: the rest of them, before he has nothing to change to.)
+  if (s.forms && groupOf(now) !== "wr") for (const play of FORM_PLAYS) if (out.length < 4 && play.id !== now.id && groupOf(play) === groupOf(now) && fits(play, s.togo, s.yl) && !out.some((x) => x.play.id === play.id)) out.push({ play, why: play.note });
   return out.slice(0, 4);
 }
 
