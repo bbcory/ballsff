@@ -2,85 +2,104 @@
    The .ps-* names do nothing at all while the look is off. */
 
 /* Words straight on the burst: near white, never grey. (.ps-note: a line or two of help.) */
-html[data-poster] .rx-shell { --muted-foreground: #f0e8d8; }
-html[data-poster] .rx-shell .ps-note { color: #fff; font-size: .8125rem; line-height: 1.4; font-weight: 600; text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
+html[data-poster] .rx-shell .ps-note { color: var(--ps-on-page); font-size: .8125rem; line-height: 1.4; font-weight: 600; text-shadow: 0 1px 2px rgb(var(--ps-shade) / .6); }
 
 /* Paper: anything that stands on the night by itself. (The same names as poster.css; .ps-pad gives it room inside.) */
 html[data-poster] .rx-shell .rb-list:not(:is(.ps-paper, .rb-board, .rx-panel, .rx-sheet) *) {
-  --foreground: #1b2233; --muted-foreground: #4a5268; --background: #fff5df; --surface: #fff5df; --surface-2: #fff; --surface-3: rgb(27 34 51 / .14); --card: #fff5df;
-  --border: rgb(27 34 51 / .24); --muted: rgb(27 34 51 / .12); --secondary: rgb(27 34 51 / .1); --primary: #1d5fd1; --primary-foreground: #fff;
-  --success: #12663a; --destructive: #b3122b; --warning: #855500; --tm-ink: #1b2233; --tm2: #1b2233;
-  color: #1b2233; padding: .4rem .7rem; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--ps-shadow);
+  --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --background: var(--ps-paper); --surface: var(--ps-paper); --surface-2: var(--ps-raised); --surface-3: var(--ps-hair); --card: var(--ps-paper);
+  --border: var(--ps-hair); --muted: var(--ps-hair); --secondary: var(--ps-hair); --primary: var(--ps-link); --primary-foreground: var(--ps-link-ink);
+  --success: var(--ps-good); --destructive: var(--ps-bad); --warning: var(--ps-warn); --tm-ink: var(--ps-ink); --tm2: var(--ps-ink);
+  color: var(--ps-ink); padding: .4rem .7rem; border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); box-shadow: var(--ps-shadow);
 }
 html[data-poster] .rx-shell .rb-sec > .rb-list:empty, html[data-poster] .rx-shell .rb-list:empty { display: none; }
 html[data-poster] .rx-shell .ps-pad { padding: .75rem .8rem; }
 html[data-poster] :is(.rx-shell, .rx-sheet) .ps-paper .bg-surface-2:is(.p-3, .p-2, .p-1, .px-2, .px-3) { border-radius: 12px; }
-html[data-poster] .rx-sheet .bg-surface-2.p-3 { border: 2px solid rgb(27 34 51 / .24); border-radius: 14px; }
+html[data-poster] .rx-sheet .bg-surface-2.p-3 { border: 2px solid var(--ps-hair); border-radius: 14px; }
 html[data-poster] :is(.rx-shell, .rx-sheet) .ps-wrap { white-space: normal; overflow: visible; }
 
 /* The tabs of one screen fit a phone. */
 @media (min-width: 360px) { html[data-poster] .rx-shell .rb-tabs { gap: .1rem; } html[data-poster] .rx-shell .rb-tab { flex: 1 0 auto; padding: 0 .4rem; font-size: 1rem; letter-spacing: .02em; } }
 
 /* Small buttons in a row of a list, and pick one of many (chips, positions, how often): white, the chosen one gold. */
-html[data-poster] :is(.rx-shell, .rx-sheet) button.bg-foreground.text-background, html[data-poster] :is(.rx-shell, .rx-sheet) .ps-small { border: 2.5px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 2px 0 rgb(0 0 0 / .35); }
-html[data-poster] :is(.rx-shell, .rx-sheet) button.bg-foreground.text-background:disabled { border-color: transparent; background: none; color: #4a5268; box-shadow: none; }
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-picks button { border: 2px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); font-weight: 700; box-shadow: none; }
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-picks button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-picks button { --success: #12663a; --destructive: #b3122b; }
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-chips button { border-radius: 99px; background: var(--paper); font-size: .875rem; }
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-row { gap: .2rem; padding: .2rem; border: 2px solid var(--ink); border-radius: 14px; background: #fff; }
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-row button { min-height: 2.5rem; border: 0; border-radius: 10px; background: none; color: #4a5268; box-shadow: none; font-weight: 700; }
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-row button[aria-pressed="true"] { background: var(--gold); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
-html[data-poster] :is(.rx-shell, .rx-sheet) [role="switch"][aria-checked] > span:last-child { border: 2px solid var(--ink); background: rgb(27 34 51 / .2); }
-html[data-poster] :is(.rx-shell, .rx-sheet) [role="switch"][aria-checked="true"] > span:last-child { background: var(--gold); }
-html[data-poster] :is(.rx-shell, .rx-sheet) [role="switch"][aria-checked] > span:last-child > span { top: 0; background: #fff; border: 2px solid var(--ink); }
+html[data-poster] :is(.rx-shell, .rx-sheet) button.bg-foreground.text-background, html[data-poster] :is(.rx-shell, .rx-sheet) .ps-small { border: 2.5px solid var(--ps-line); border-radius: 12px; background: var(--ps-raised); color: var(--ps-ink); font-weight: 700; box-shadow: 0 2px 0 rgb(var(--ps-shade) / .35); }
+html[data-poster] :is(.rx-shell, .rx-sheet) button.bg-foreground.text-background:disabled { border-color: transparent; background: none; color: var(--ps-quiet); box-shadow: none; }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-picks button { border: 2px solid var(--ps-line); border-radius: 12px; background: var(--ps-raised); color: var(--ps-ink); font-weight: 700; box-shadow: none; }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-picks button[aria-pressed="true"] { background: var(--ps-accent); color: var(--ps-accent-ink); }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-picks button { --success: var(--ps-good); --destructive: var(--ps-bad); }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-chips button { border-radius: 99px; background: var(--ps-paper); font-size: .875rem; }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-row { gap: .2rem; padding: .2rem; border: 2px solid var(--ps-line); border-radius: 14px; background: var(--ps-raised); }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-row button { min-height: 2.5rem; border: 0; border-radius: 10px; background: none; color: var(--ps-quiet); box-shadow: none; font-weight: 700; }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-row button[aria-pressed="true"] { background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: inset 0 0 0 2px var(--ps-line); }
+html[data-poster] :is(.rx-shell, .rx-sheet) [role="switch"][aria-checked] > span:last-child { border: 2px solid var(--ps-line); background: var(--ps-hair); }
+html[data-poster] :is(.rx-shell, .rx-sheet) [role="switch"][aria-checked="true"] > span:last-child { background: var(--ps-accent); }
+html[data-poster] :is(.rx-shell, .rx-sheet) [role="switch"][aria-checked] > span:last-child > span { top: 0; background: var(--ps-raised); border: 2px solid var(--ps-line); }
 
-html[data-poster] :is(.rx-shell, .rx-sheet) button.ps-in.ps-in[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
-html[data-poster] .rx-shell .ps-man { border: 2px solid rgb(27 34 51 / .24); border-radius: 14px; }
-html[data-poster] .rx-shell .ps-man:has([aria-pressed="true"]) { border-color: var(--ink); background: #fff; }
+html[data-poster] :is(.rx-shell, .rx-sheet) button.ps-in.ps-in[aria-pressed="true"] { background: var(--ps-accent); color: var(--ps-accent-ink); }
+html[data-poster] .rx-shell .ps-man { border: 2px solid var(--ps-hair); border-radius: 14px; }
+html[data-poster] .rx-shell .ps-man:has([aria-pressed="true"]) { border-color: var(--ps-line); background: var(--ps-raised); }
 html[data-poster] .rx-shell .ps-sort { padding: 0 .8rem; margin-top: .3rem; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
 html[data-poster] .rx-shell .ps-sort button { min-height: 2.75rem; }
-html[data-poster] .rx-shell .ps-sort button[aria-pressed="true"] { text-decoration-color: #e0a300; text-decoration-thickness: 3px; }
+html[data-poster] .rx-shell .ps-sort button[aria-pressed="true"] { text-decoration-color: var(--ps-accent); text-decoration-thickness: 3px; }
 html[data-poster] .rx-shell .ps-short { padding: .5rem .8rem; }
 html[data-poster] .rx-shell .ps-moves > div:last-child > button { border-bottom: 0; }
 
 /* Ratings, bars, flags on paper. */
-html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate[data-tier="elite"] { background: var(--gold); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
-html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate[data-tier="star"] { background: var(--ink); color: #fff5df; }
-html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate:is([data-tier="starter"], [data-tier="depth"]) { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1.5px rgb(27 34 51 / .4); }
-html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate[data-tier="depth"] { color: #4a5268; }
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-bar { overflow: hidden; border-radius: 99px; background: rgb(27 34 51 / .16); }
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-strip .text-primary { color: #855500; }
+html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate[data-tier="elite"] { background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: inset 0 0 0 2px var(--ps-line); }
+html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate[data-tier="star"] { background: var(--ps-ink); color: var(--ps-paper); }
+html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate:is([data-tier="starter"], [data-tier="depth"]) { background: var(--ps-raised); color: var(--ps-ink); box-shadow: inset 0 0 0 1.5px var(--ps-hair); }
+html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate[data-tier="depth"] { color: var(--ps-quiet); }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-bar { overflow: hidden; border-radius: 99px; background: var(--ps-hair); }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-strip .text-primary { color: var(--ps-warn); }
 html[data-poster] :is(.rx-shell, .rx-sheet) .ps-flag { border-radius: 6px; font-size: .75rem; line-height: 1.15; }
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-flag[data-tone="gold"] { border-color: var(--ink); background: var(--gold); color: var(--ink); }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-flag[data-tone="gold"] { border-color: var(--ps-line); background: var(--ps-accent); color: var(--ps-accent-ink); }
+
+/* (A bar as wide as the screen is never the brightest thing on it.) */
+html[data-poster] :is(.rx-shell, .rx-sheet) :is(.ps-bar, .ps-legend i) { --foreground: var(--ps-quiet); }
+
+/* (A "?" in a section's own label sits on paper, not on the night.) */
+html[data-poster] .rx-shell .rb-sec-h > span:last-child { --muted-foreground: var(--ps-quiet); }
 
 /* Lineup: a real field. */
-html[data-poster] .rx-shell .rb-field { --foreground: #fff; --muted-foreground: #fff; border: 3px solid var(--ink); border-radius: 18px; overflow: hidden; box-shadow: var(--ps-shadow); color: #fff; background: repeating-linear-gradient(#2f8a46 0 4.6rem, #287b3d 4.6rem 9.2rem); }
-html[data-poster] .rx-shell .rb-field button > span:not(.relative) { font-size: .75rem; font-weight: 700; text-shadow: 0 1px 2px rgb(0 0 0 / .7); }
-html[data-poster] .rx-shell .rb-field .text-warning { color: #ffd75e; }
-html[data-poster] .rx-shell .rb-field .text-destructive { color: #ffb3b3; }
-html[data-poster] .rx-shell .rb-scrimmage { height: 5px; background: var(--tm); box-shadow: 0 0 0 1.5px var(--ink); opacity: 1; }
+html[data-poster] .rx-shell .rb-field { --foreground: var(--ps-on-team); --muted-foreground: var(--ps-on-team); border: 3px solid var(--ps-line); border-radius: 18px; overflow: hidden; box-shadow: var(--ps-shadow); color: var(--ps-on-team); background: repeating-linear-gradient(#24633a 0 4.6rem, #1f5933 4.6rem 9.2rem); }
+html[data-poster] .rx-shell .rb-field button > span:not(.relative) { font-size: .75rem; font-weight: 700; text-shadow: 0 1px 2px rgb(var(--ps-shade) / .7); }
+html[data-poster] .rx-shell .rb-field .text-warning { color: var(--ps-ring); }
+html[data-poster] .rx-shell .rb-field .text-destructive { color: var(--ps-bad-page); }
+html[data-poster] .rx-shell .rb-scrimmage { height: 5px; background: var(--tm); box-shadow: 0 0 0 1.5px var(--ps-line); opacity: 1; }
+
+/* The lineup as it stands (lineup-field.tsx): every man where he lines up, ball on top. A dashed face: games don't bring him in for this formation. */
+html[data-poster] .rx-shell .ps-field { position: relative; }
+html[data-poster] .rx-shell .ps-field .rb-scrimmage { position: absolute; left: 0; right: 0; top: 10px; margin: 0; }
+html[data-poster] .rx-shell .ps-field button { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 15.2%; translate: -50% 0; }
+html[data-poster] .rx-shell .ps-field button:active { opacity: .7; }
+html[data-poster] .rx-shell .ps-field button > span:not(.relative) { font-size: .75rem; line-height: 1.15; }
+html[data-poster] .rx-shell .ps-field b { margin-top: 5px; max-width: 118%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 .9375rem/1.15 var(--font-display); letter-spacing: .02em; color: var(--ps-on-team); text-shadow: 0 1px 2px rgb(var(--ps-shade) / .7); }
+html[data-poster] .rx-shell .ps-field button[data-extra] .relative::before { content: ""; position: absolute; z-index: 1; inset: -3px; border: 2px dashed var(--ps-ring); border-radius: 9px; }
+html[data-poster] .rx-shell .ps-field .rb-plate { z-index: 2; }
+html[data-poster] .rx-shell .ps-ring-means { display: inline-flex; align-items: center; gap: .35rem; margin-left: .6rem; white-space: nowrap; }
+html[data-poster] .rx-shell .ps-ring-means i { width: 1rem; height: 1rem; border: 2px dashed var(--ps-ring); border-radius: 5px; }
+html[data-poster] .rx-shell .ps-second { padding: .5rem .8rem; }
 
 /* Depth chart: the line between those who start and the bench, in the team's color as the words say. */
 html[data-poster] .rx-shell .rb-list > .ps-line { --tm-ink: var(--tm); }
-html[data-poster] .rx-shell .rb-list > .ps-line::before { content: ""; position: absolute; inset: -4px 0 auto; height: 6px; border: 1.5px solid var(--ink); border-radius: 99px; background: var(--tm); }
-html[data-poster] .rx-shell .ps-group { margin: 0 -.7rem; padding: .3rem .7rem; background: rgb(27 34 51 / .1); color: var(--ink); font-size: .8125rem; font-weight: 700; }
+html[data-poster] .rx-shell .rb-list > .ps-line::before { content: ""; position: absolute; inset: -4px 0 auto; height: 6px; border: 1.5px solid var(--ps-line); border-radius: 99px; background: var(--tm); }
+html[data-poster] .rx-shell .ps-group { margin: 0 -.7rem; padding: .3rem .7rem; background: var(--ps-hair); color: var(--ps-ink); font-size: .8125rem; font-weight: 700; }
 
 /* Trades: every team at once until one is picked, then the row. */
 html[data-poster] .rx-shell .ps-teams { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem .2rem; }
 html[data-poster] .rx-shell .ps-teams button, html[data-poster] .rx-shell .ps-team-row button { display: flex; flex-direction: column; align-items: center; opacity: 1; }
 html[data-poster] .rx-shell .ps-team-row button { min-width: 3.1rem; padding: .3rem .2rem .2rem; border: 2.5px solid transparent; border-radius: 12px; }
-html[data-poster] .rx-shell .ps-team-row button[aria-pressed="true"] { border-color: var(--ink); background: var(--gold); }
-html[data-poster] .rx-shell :is(.ps-teams, .ps-team-row) b { font: 400 .875rem/1 var(--font-display); letter-spacing: .03em; color: var(--ink); }
-html[data-poster] .rx-shell .ps-empty { border: 2.5px dashed var(--paper); border-radius: 18px; color: #fff; font-weight: 700; }
+html[data-poster] .rx-shell .ps-team-row button[aria-pressed="true"] { border-color: var(--ps-line); background: var(--ps-accent); }
+html[data-poster] .rx-shell :is(.ps-teams, .ps-team-row) b { font: 400 .875rem/1 var(--font-display); letter-spacing: .03em; color: var(--ps-ink); }
+html[data-poster] .rx-shell .ps-team-row button[aria-pressed="true"] b { color: var(--ps-accent-ink); }
+html[data-poster] .rx-shell .ps-empty { border: 2.5px dashed var(--ps-on-page-quiet); border-radius: 18px; color: var(--ps-on-page); font-weight: 700; }
 html[data-poster] .rx-shell .ps-picker { border-radius: 22px 22px 0 0; border-bottom: 0; }
 
 /* Averages can be seen on paper too, a switched-off main button is quiet, not dirty; and no word is under 12 points. */
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-bar > .bg-secondary-foreground\/60 { background: #7b8397; }
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-bar > .bg-primary { background: var(--gold); box-shadow: inset 0 0 0 1px rgb(27 34 51 / .55); }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-bar > .bg-secondary-foreground\/60 { background: var(--ps-quiet); }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-bar > .bg-primary { background: var(--ps-accent); box-shadow: inset 0 0 0 1px var(--ps-hair); }
 html[data-poster] :is(.rx-shell, .rx-sheet) .rb-cta.rb-cta:disabled { opacity: 1; box-shadow: none; }
 html[data-poster] :is(.rx-shell, .rx-sheet) :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]) { font-size: .75rem; }
-html[data-poster] :is(.rx-shell, .rx-sheet) button.ps-main.ps-main.ps-main { background: var(--gold); }
+html[data-poster] :is(.rx-shell, .rx-sheet) button.ps-main.ps-main.ps-main { background: var(--ps-accent); }
 html[data-poster] :is(.rx-shell, .rx-sheet) .ps-round { border-radius: 12px; }
 
 /* The smallest phones: a name may take two lines instead of three letters. */
