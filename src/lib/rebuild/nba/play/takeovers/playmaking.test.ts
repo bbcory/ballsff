@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { NAttrs } from "../../types";
 import { fineOf } from "../career";
 import { HoopSim, type PPlayer } from "../sim";
+import { sights } from ".";
 import { LIVE } from "./base";
+import { DIME } from "./playmaking";
 
 const man = (tag: string, k: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: Object.fromEntries("ins mid tp ft hnd pas orb drb pdf idf stl blk ath iq".split(" ").map((x) => [x, 76])) as unknown as NAttrs, td: { us: 60, t3: 50, rim: 50, fd: 50, to: 50, sh: 50 } as PPlayer["td"] });
 type Move = Parameters<HoopSim["doMove"]>[3];
@@ -38,9 +40,9 @@ beforeEach(() => void LIVE.add("ply"));
 afterEach(() => LIVE.clear());
 
 describe("Ankle Breaker", () => {
-  it.runIf(!!process.env.OUT)("numbers", async () => {
+  it.runIf(!!process.env["OUT"])("numbers", async () => {
     const m = ["cross", "between"] as const;
-    (await import("node:fs")).writeFileSync(process.env.OUT!, JSON.stringify({ off: floored(false, m, 400), bronze: floored(true, m, 400, 1), legend: floored(true, m, 400, 5), step: floored(true, m, 400, 5, false, 5) }));
+    (await import("node:fs")).writeFileSync(process.env["OUT"]!, JSON.stringify({ off: floored(false, m, 400), bronze: floored(true, m, 400, 1), legend: floored(true, m, 400, 5), step: floored(true, m, 400, 5, false, 5) }));
   });
   it("two different moves in a row put him down far more often than usual, and never for sure", () => {
     const [off, on] = [floored(false, ["cross", "between"]), floored(true, ["cross", "between"])];
@@ -61,5 +63,46 @@ describe("Ankle Breaker", () => {
   });
   it("a rarer one does it more often", () => {
     expect(floored(true, ["cross", "between"], 300, 5)).toBeGreaterThan(floored(true, ["cross", "between"], 300, 1));
+  });
+});
+
+describe("Dime Time", () => {
+  /** He has it out top; a teammate stands `r` feet off the rim with a man on him; somebody `tall` waits at the rim. */
+  function top(on: boolean, o: { r?: number; ht?: number; ath?: number; tall?: number; y?: number; seed?: number } = {}) {
+    const team = (tag: string) => Array.from({ length: 10 }, (_, q) => man(tag, q)), [us, them] = [team("h"), team("a")];
+    us[1] = { ...us[1]!, id: "me", cx: { f: fineOf(us[1]!), feel: true, kind: "ply", sig: "sig.maestro", rare: 5 } };
+    us[4] = { ...us[4]!, ht: o.ht ?? 82, a: { ...us[4]!.a, ath: o.ath ?? 86 } };
+    if (o.tall) them[3] = { ...them[3]!, ht: o.tall };
+    const s = new HoopSim({ seed: o.seed ?? 5, off: [], teams: [us, them], mode: "game", quarter: 12, human: [true, false], arcade: { flow: true, plays: true, guard: true, clock: 2 }, career: { team: 0, id: "me", chem: 60, trust: 60, tap: { heat: 100, left: 0 } } });
+    const me = s.me()!, big = s.ents.find((e) => e.side === 0 && e.pl.id === "h4")!;
+    s.ents.forEach((e) => ([e.x, e.y, e.vx, e.vy] = [e.side ? 3 : 47, 40, 0, 0]));
+    [me.x, me.y, big.x, big.y] = [25, o.y ?? 30, 25, 5.25 + (o.r ?? 7)];
+    const m = s.ents[big.man]!;
+    [m.x, m.y] = [25, big.y - 1.5];
+    const w = s.ents.find((e) => e.pl.id === "a3")!;
+    if (o.tall) [w.x, w.y] = [26, 7];
+    s.phase = "live";
+    s.ball.state = "held";
+    s.ball.holder = me.i;
+    if (on) s.takeOver();
+    return { s, me, big };
+  }
+  const lobbed = (on: boolean, o: Parameters<typeof top>[1] = {}) => { const { s, me, big } = top(on, o); s.throwBall(me, big.i); return s.ball.state === "pass" && s.ball.lob; };
+  it("up to a man with somebody on him, who isn't cutting: only with it on", () => {
+    expect([lobbed(false), lobbed(true)]).toEqual([false, true]);
+  });
+  it("not to somebody far out, not to a small man, not from right under the rim", () => {
+    expect([lobbed(true, { r: 16 }), lobbed(true, { ht: 72, ath: 55 }), lobbed(true, { y: 11 })]).toEqual([false, false, false]);
+  });
+  it("the taller the man at the rim, the more often he gets a hand on it", () => {
+    const taken = (tall: number) => { let k = 0; for (let i = 0; i < 200; i++) { const { s, me, big } = top(true, { tall, seed: 50 + i, ht: 80 }); s.throwBall(me, big.i); if (s.ball.pick >= 0) k++; } return k / 200; };
+    const [small, seven] = [taken(76), taken(88)];
+    expect(seven).toBeGreaterThan(small + 0.1);
+    expect(seven).toBeLessThan(DIME.most + 0.08);
+  });
+  it("whoever he can throw it up to lifts his hand", () => {
+    const { s, big } = top(true);
+    expect(sights(s)).toEqual([{ k: "man", e: big.i, how: "hand" }]);
+    expect(sights(top(false).s)).toEqual([]);
   });
 });

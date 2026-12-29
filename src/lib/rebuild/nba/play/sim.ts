@@ -22,6 +22,7 @@ import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
 import { ownStep } from "./takeovers";
 import { anew, forget } from "./takeovers/base";
+import { atTheRim, upToHim } from "./takeovers/playmaking";
 import { farAs, inAir, inSpot, letsGo, second, shotFrom, staysUp, wentIn } from "./takeovers/shooting";
 import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, nose, inTheAir, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
 import { roomy } from "./glass";
@@ -1258,13 +1259,16 @@ export class HoopSim {
     let t = this.ents[to];
     if (!t || t.side !== e.side || t === e) t = this.passTarget(e) ?? undefined;
     if (!t) return;
-    const lob = this.canLob(e, t) || (this.arc !== null && arcLob(this, e, t));
+    const free = this.canLob(e, t) || (this.arc !== null && arcLob(this, e, t));
+    const lob = free || upToHim(this, e, t);
     const risk = this.passRisk(e, t);
     // Over the top there are fewer hands in the way; a person's passes along the outside are safe unless he throws
     // one straight at somebody.
     risk.p *= lob ? 0.55 * (1 - this.bx(e.pl, "lobpass")) : this.human[e.side] ? 0.7 : 1;
     // Arcade: a pass is taken by somebody who reads it. Only a really bad one is picked off by itself.
     if (this.arc) risk.p *= this.human[1] && risk.by === this.ctrl[1] ? 0 : 0.3;
+    // (Dime Time, up to somebody with a man on him: takeovers/playmaking.ts.)
+    if (lob && !free) Object.assign(risk, atTheRim(this, t));
     if (lob && this.bx(e.pl, "lobpass")) this.fire(e, "lobpass");
     if (!lob && risk.p > 0.04 && this.bx(e.pl, "needle")) this.fire(e, "needle");
     const roll = this.rng.next();
