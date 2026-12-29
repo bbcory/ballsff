@@ -252,7 +252,7 @@ async function other(id: Id, rest: () => Promise<void>, pieces: [string, number]
   const s = await stand(id, document.title === "done" ? rest : undefined);
   await rest();
   const c0 = performance.now();
-  await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene);
+  await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene, !night);
   pieces.push(["shaders, not in the way", Math.round(performance.now() - c0)]);
   await new Promise((ok) => requestAnimationFrame(ok));
   s.place.tick(num("t", 40));
@@ -287,7 +287,7 @@ if (town.on) {
       town.field.gone();
       const s = await stand("street", rest);
       await rest();
-      await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene);
+      await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene, !night);
       await new Promise((ok) => requestAnimationFrame(ok));
       s.place.tick(num("t", 40));
       seen(s);
@@ -304,7 +304,7 @@ if (town.on)
   town.turned = async () => void (night = !!town.night);
 /** (The one he comes into from Coral Street has to have been drawn once too, out of sight.) */
 if (town.on) {
-  await shadersOf(r, picture?.target ?? null, now.scene, cam, now.scene);
+  await shadersOf(r, picture?.target ?? null, now.scene, cam, now.scene, !night);
   now.place.tick(num("t", 40));
   seen(now);
   town.draw?.();
