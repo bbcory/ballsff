@@ -7,7 +7,7 @@ import { CALL, isPerfect } from "./call";
 import type { HoopSim } from "./sim";
 
 type Ev = HoopSim["events"][number];
-/** A dozen games in the Park: every basket and every jump shot a thumb let go. */
+/** Games in the Park: every basket and every jump shot a thumb let go. */
 function games(kind: "average" | "good", n = 12) {
   const makes: Extract<Ev, { k: "make" }>[] = [];
   const jumpers: { rel: Extract<Ev, { k: "release" }>; then: string }[] = [];
@@ -31,7 +31,8 @@ function games(kind: "average" | "good", n = 12) {
 }
 
 describe("what a basket is called", () => {
-  const { makes, jumpers } = games("good");
+  // (Twice the games since the check up top: a dozen gave about 40 dunks, right on the number below, so it was a coin flip.)
+  const { makes, jumpers } = games("good", 24);
   it("every basket has one kind, and it fits what was shot", () => {
     for (const m of makes) {
       expect(m.call).toBeTruthy();
