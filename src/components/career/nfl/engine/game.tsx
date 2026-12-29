@@ -4,6 +4,7 @@
  * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
+import { takeLine } from "@/lib/rebuild/play/takes";
 import { yds } from "@/lib/rebuild/yards";
 import { letter } from "../../bits";
 import { heroLook } from "@/lib/career/hero-look";
@@ -288,7 +289,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   }, [played]);
   const looks = useMemo(() => ({ ...(arcadeOn() ? looksOf(ask) : {}), [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair, hero: heroLook(ask.player.look) } }), [ask, sess]);
   const down = beat?.down ?? null;
-  const own = sess.sig?.icon ? { name: sess.sig.name, icon: sess.sig.icon, i: sliceIndex(SKILL[pos], sess.sig.slice), note: sess.sig.note ?? "" } : null;
+  const own = sess.sig?.icon ? { name: sess.sig.name, icon: sess.sig.icon, i: sliceIndex(SKILL[pos], sess.sig.slice), note: takeLine(pos, sess.sig.id, sess.sig.note) } : null;
   const lit = !!beat?.hot;
   const under = useMemo(() => (lit && own ? groundArt(own.icon, own.i) : undefined), [lit, own?.icon, own?.i]);
   const comes = beat?.lit ? comesOn(pos, sess.sig?.slice) : undefined;

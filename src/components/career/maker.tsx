@@ -4,6 +4,7 @@
  */
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, Info, Lock, Minus, Plus, Undo2 } from "lucide-react";
+import { armLine } from "@/lib/rebuild/play/takes";
 import { RARITIES, type Build, type BuilderTable, type CareerPlayer, type CareerSport, type EngineKit, type Pie, type Tier } from "@/lib/career/contract";
 import { movesOf, push, rebuild, sides, sliceNow, wordFor, type Style } from "@/lib/career/build";
 import { attrsOf, bestOverall, floorOf, left as pointsLeft, maxOf, setCeil } from "@/lib/career/math";
@@ -223,7 +224,7 @@ function TakeoverTab({ table: t, build: b, onPie }: { table: BuilderTable; build
       <Emblem icon={h.ability.icon} i={t.pies.skill.indexOf(h.slice)} solid={solid} />
       <span>
         <b>{h.ability.name}</b>
-        <small>{h.ability.note}</small>
+        <small>{armLine(h.ability)}</small>
       </span>
       {on && <Check aria-hidden />}
     </button>
@@ -232,7 +233,7 @@ function TakeoverTab({ table: t, build: b, onPie }: { table: BuilderTable; build
     <div className="cr-mk-take" style={{ "--c": color(i) } as CSSProperties}>
       <h3>{has.main.ability.name}</h3>
       <p>
-        {has.main.ability.note} Fill it: {list(t.fills(has.main.slice.k).slice(0, 2).map(low))}.
+        {armLine(has.main.ability)} Fill it: {list(t.fills(has.main.slice.k).slice(0, 2).map(low))}.
       </p>
       <div className="cr-mk-rare" role="radiogroup" aria-label="Rarity">
         {RARITIES.map((r, n) => (

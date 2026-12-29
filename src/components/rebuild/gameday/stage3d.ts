@@ -2922,6 +2922,132 @@ export class Stage {
     mat.opacity = alpha;
   }
 
+  private ghosts: THREE.Group[] = [];
+  /** A deep takeover on the grass (take.ts): where a moonshot is coming down, and Bombs Away's ghosts of where his deep men will be. */
+  private takeMarks(sim: PlaySim, clock: number) {
+    const air = sim.ball.air;
+    if (sim.o.take?.what === "moon" && air) {
+      // Its shadow runs under it, and the spot it is coming down on closes in.
+      this.ring(sim.ball.x, sim.ball.y, 0.75, 0x000000, 0.5, true);
+      this.ring(air.x1, air.y1, 1.4, 0xcfe4ff, 0.95);
+      this.ring(air.x1, air.y1, 1.4 + (1 - air.t / air.dur) * 4, 0xcfe4ff, 0.55);
+    }
+    const seen = sim.o.take?.what === "xray" ? sim.foresee() : [];
+    seen.forEach((g, i) => {
+      const man = (this.ghosts[i] ??= this.ghost());
+      const color = g.open ? 0xffd21f : 0x7fd4ff, beat = g.open ? 1 + Math.sin(clock * 12) * 0.08 : 1;
+      man.visible = true;
+      man.position.set(g.x - HALF, 0, -g.y);
+      man.scale.setScalar((g.open ? 2.9 : 2.3) * beat);
+      // He runs the way he is headed, turned a little so his stride shows from behind the passer.
+      const from = sim.byId.get(g.id);
+      if (from) man.rotation.y = Math.atan2(g.x - from.x, -(g.y - from.y)) + (g.x > from.x ? -0.7 : 0.7);
+      (man.userData["legs"] as THREE.Group[]).forEach((leg, k) => {
+        const swing = Math.sin(clock * 11 + k * Math.PI);
+        leg.rotation.x = -swing * 0.9;
+        (leg.children[1] as THREE.Group).rotation.x = 0.35 + Math.max(0, -swing) * 1.3;
+      });
+      (man.userData["arms"] as THREE.Group[]).forEach((arm, k) => (arm.rotation.x = Math.sin(clock * 11 + k * Math.PI) * 1.1));
+      const mat = man.userData["mat"] as THREE.MeshBasicMaterial;
+      mat.color.setHex(color, THREE.SRGBColorSpace);
+      mat.opacity = g.open ? 0.85 : 0.6;
+      this.ring(g.x, g.y, g.open ? 2.2 : 1.5, color, 1);
+      this.ring(g.x, g.y, g.open ? 2.2 : 1.5, color, 0.35, true);
+      // Dots from the man to where he is going.
+      const r = sim.byId.get(g.id);
+      if (r) for (let k = 1; k < 8; k++) this.ring(r.x + ((g.x - r.x) * k) / 8, r.y + ((g.y - r.y) * k) / 8, g.open ? 0.4 : 0.26, color, 0.95, true);
+    });
+    for (let i = seen.length; i < this.ghosts.length; i++) (this.ghosts[i] as THREE.Group).visible = false;
+  }
+
+  /** A see-through runner, going where a man isn't yet. Seen through everybody. */
+  private ghost() {
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false });
+    const g = new THREE.Group();
+    const part = (on: THREE.Object3D, geo: THREE.BufferGeometry, y: number, z = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(0, y, z);
+      m.renderOrder = 6;
+      on.add(m);
+      return m;
+    };
+    const joint = (on: THREE.Object3D, x: number, y: number) => {
+      const j = new THREE.Group();
+      j.position.set(x, y, 0);
+      on.add(j);
+      return j;
+    };
+    // Leaning into it: chest, shoulder pads, helmet.
+    part(g, new THREE.CapsuleGeometry(0.22, 0.42, 4, 10), 1.25, 0.08).rotation.x = 0.3;
+    part(g, new THREE.CapsuleGeometry(0.16, 0.4, 4, 8), 1.55, 0.17).rotation.z = Math.PI / 2;
+    part(g, new THREE.SphereGeometry(0.21, 10, 8), 1.93, 0.28);
+    const legs = [-0.16, 0.16].map((x) => {
+      const hip = joint(g, x, 0.95);
+      part(hip, new THREE.CapsuleGeometry(0.12, 0.3, 3, 8), -0.24);
+      part(joint(hip, 0, -0.48), new THREE.CapsuleGeometry(0.085, 0.34, 3, 8), -0.24);
+      return hip;
+    });
+    const arms = [-0.36, 0.36].map((x) => {
+      const shoulder = joint(g, x, 1.55);
+      part(shoulder, new THREE.CapsuleGeometry(0.08, 0.28, 3, 8), -0.2);
+      part(shoulder, new THREE.CapsuleGeometry(0.07, 0.26, 3, 8), -0.42, 0.18).rotation.x = -1.4;
+      return shoulder;
+    });
+    g.userData = { mat, legs, arms };
+    this.scene.add(g);
+    return g;
+  }
+
+  private lastTail: THREE.Vector3 | null = null;
+  private jet: { streak: THREE.Group; flash: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>; from: THREE.Vector3; air: object | null; at: number } | null = null;
+  /** A rocket: a fat orange-red streak behind the ball, and a burst as it leaves his hand. */
+  private rocket(sim: PlaySim, clock: number) {
+    const air = sim.o.take?.what === "rocket" ? sim.ball.air : null;
+    if (!air && !this.jet) return;
+    if (!this.jet) {
+      const mat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+      const streak = new THREE.Group();
+      // Fat at the ball, gone to a point behind it; a hotter core inside.
+      streak.add(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.03, 1, 10, 1, true), mat(0xe8260a, 0.8)), new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.02, 1, 8, 1, true), mat(0xff6a00, 1)));
+      const flash = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), mat(0xff3b0a, 0));
+      this.scene.add(streak, flash);
+      this.jet = { streak, flash, from: new THREE.Vector3(), air: null, at: -9 };
+    }
+    const j = this.jet, now = this.ball.position;
+    if (air && j.air !== air) {
+      [j.air, j.at] = [air, clock];
+      j.from.copy(now);
+      this.sparks.burst(now.x, now.y, now.z, 40, 8, 0xff2a00, 0.4, 3);
+    }
+    const age = clock - j.at;
+    j.flash.visible = age >= 0 && age < 0.3;
+    if (j.flash.visible) {
+      j.flash.position.copy(j.from);
+      j.flash.scale.setScalar(0.4 + age * 5);
+      j.flash.material.opacity = 0.75 * (1 - age / 0.3);
+    }
+    const len = air ? Math.min(9, j.from.distanceTo(now)) : 0;
+    j.streak.visible = len > 0.3;
+    if (!j.streak.visible) return;
+    const way = now.clone().sub(j.from).normalize();
+    j.streak.position.copy(now).addScaledVector(way, -len / 2);
+    j.streak.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way);
+    j.streak.scale.set(1, len, 1);
+  }
+
+  /** A moonshot leaves its whole arc hanging in the sky. */
+  private takeTail(sim: PlaySim, clock: number) {
+    this.rocket(sim, clock);
+    if (!sim.ball.air || sim.o.take?.what !== "moon") return void (this.lastTail = null);
+    const now = this.ball.position, was = (this.lastTail ??= now.clone());
+    const n = Math.min(10, Math.ceil(was.distanceTo(now) / 0.9));
+    for (let k = 1; k <= n; k++) {
+      const u = k / n;
+      this.sparks.emit(was.x + (now.x - was.x) * u, was.y + (now.y - was.y) * u, was.z + (now.z - was.z) * u, 0, 0, 0, 0x3d63b8, 1.1, 0);
+    }
+    was.copy(now);
+  }
+
   private cleared = false;
   /** Nobody stands between the camera and him, nor right in front of it (his takeover's moment). */
   private clear(id: string | undefined, foe?: string, land?: readonly [number, number]) {
@@ -6199,13 +6325,15 @@ export class Stage {
     if (o.toGo > 0 && sim.o.los + o.toGo < 100 && sim.phase !== "done") {
       for (let x = 1.5 + ((o.clock * 2.2) % 4); x < FIELD_W - 1; x += 4) rb.arrow(x, o.toGo - 0.9, x, o.toGo + 0.2, 0.7, 0xffd21f, 0.5);
     }
+    this.takeMarks(sim, o.clock);
     for (let i = this.ringN; i < this.rings.length; i++) (this.rings[i] as THREE.Mesh).visible = false;
     if (this.arena) this.arena.end();
     else rb.end();
 
     // Effects in the air: the ball's glow, sparks, fireworks.
+    this.takeTail(sim, o.clock);
     // (Receiver against corner: that ball has a light and a tail of its own, duel-hud.ts.)
-    if (b.air && b.air.to !== sim.oo?.me && (!arcadeFootball() || b.air.t > letGo(b.air.dur) * 1.4)) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.place === 2 ? 0xffd21f : b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, b.air.place === 2 ? 0.5 : 0.32, 0);
+    if (b.air && sim.o.take?.what !== "rocket" && b.air.to !== sim.oo?.me && (!arcadeFootball() || b.air.t > letGo(b.air.dur) * 1.4)) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.place === 2 ? 0xffd21f : b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, b.air.place === 2 ? 0.5 : 0.32, 0);
     const run = (sim.phase === "run" || sim.phase === "ret") && !sim.result ? sim.carrier() : undefined;
     if (run && this.arena) this.arena.runner(run.x, run.y, Math.hypot(run.vx, run.vy), dt);
     else if (run && Math.hypot(run.vx, run.vy) > 6.4 && hash(Math.floor(o.clock * 60), 9) > 0.45) this.sparks.emit(run.x - HALF, 0.4, -run.y, 0, 0.6, 0, 0xffffff, 0.3, 0);
