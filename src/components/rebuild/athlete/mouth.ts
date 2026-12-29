@@ -72,9 +72,9 @@ if ( ( vKind == 0 || vKind == 22 ) && vM.z > 0.0 && vM.y > ( vKind == 22 ? 0.78 
   float turnUp = ( mCurve + moodL.z * ms * 0.5 ) * ( 1.0 - round_ );
   float corner = mf * exp( - pow( ( mx - 0.0250 ) / 0.0125, 2.0 ) - pow( ( mq.y - 0.8995 ) / 0.0120, 2.0 ) );
   float cheek = mf * exp( - pow( ( mx - 0.0400 ) / 0.0150, 2.0 ) - pow( ( mq.y - 0.9220 ) / 0.0140, 2.0 ) );
-  transformed.y += 0.0062 * turnUp * corner + 0.0034 * max( turnUp, 0.0 ) * cheek;
-  transformed.x += ms * corner * ( 0.0022 * abs( turnUp ) + 0.0085 * mWide * ( 1.0 - round_ ) );
-  transformed.z += - 0.0022 * max( turnUp, 0.0 ) * corner + 0.0036 * max( turnUp, 0.0 ) * cheek;
+  transformed.y += 0.0040 * turnUp * corner + 0.0034 * max( turnUp, 0.0 ) * cheek;
+  transformed.x += ms * corner * ( 0.0012 * abs( turnUp ) + 0.0085 * mWide * ( 1.0 - round_ ) );
+  transformed.z += - 0.0008 * max( turnUp, 0.0 ) * corner + 0.0036 * max( turnUp, 0.0 ) * cheek;
   // (What lies under the line of his lips goes down with his jaw.)
   float jaw = mf * smoothstep( 0.8992, 0.8925, mq.y ) * smoothstep( 0.0560, 0.0180, mx ) * ( vKind == 22 ? 1.0 : smoothstep( 0.8450, 0.8720, mq.y ) );
   // (A round mouth is nearly all paint: pulled about by the jaw the oval came out flat on top.)
