@@ -53,6 +53,12 @@ export function* reopen(kept: Night, from: () => CareerGame): Generator<number, 
     return null;
   }
 }
+/** The score of the night kept for this game, his side first; null when none is. */
+export function heldScore(ask: Ask): [number, number] | null {
+  const sides = keptNight(nightOf(ask))?.stand.eng.sides;
+  const us = ask.home ? 0 : 1;
+  return sides ? [sides[us]!["score"] as number, sides[1 - us]!["score"] as number] : null;
+}
 export function keepNight(of: string, game: CareerGame) {
   try {
     localStorage.setItem(KEY, JSON.stringify({ of, ask: game.ask, tune: game.tune, log: game.log, stand: game.stand(), by: BUILD } satisfies Night));
