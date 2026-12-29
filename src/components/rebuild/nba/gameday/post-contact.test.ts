@@ -35,7 +35,7 @@ describe("on the post poses", () => {
     expect(await want("nba-post")).toBe(true);
     const H = 6.75;
     const men = [new Athlete(H, undefined, "arcade", true), new Athlete(H, undefined, "arcade", true)] as const;
-    const posed = men.map((m) => ({ bones: m.bones, H })) as [Posed, Posed];
+    const posed = men.map((m) => ({ bones: m.bones, H })) as unknown as [Posed, Posed];
     const pose = (m: 0 | 1, id: string, u: number) => {
       men[m].root.position.set(0, 0, 0);
       const a = men[m];
