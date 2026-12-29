@@ -1,5 +1,5 @@
 /**
- * City · doors with something behind them on Hoops Street and Gym Street, by FRESH CUTS' measure: a surround that stands out of the wall, a
+ * City · doors with something behind them on Hoops Street and Gym Street, by FRESH CUTS' measure: a surround that stands out of the wall,
  * step, a sign that says what goes on inside, a board sticking out over the pavement, a lamp, a warm window after dark and something left
  * outside. The pictures go into the streets' own sheet (no new draws); the shapes join the street's own. Feet; names are the town's own.
  */
@@ -30,10 +30,12 @@ interface Shop {
   ink: string;
   /** What is seen in the window. */
   in: "shoes" | "jars" | "nets" | "film" | "wash" | "cups" | "bikes" | "radio";
+  /** Serves over a lit counter, where the others have a door. */
+  counter?: boolean;
 }
 const SHOPS = {
   soles: { name: "SOLE DOCTOR", says: "torn? bring it in", wall: "#c9785c", wood: "#1f6f74", ink: "#f6efe2", in: "shoes" },
-  joy: { name: "MAMA JOY'S", says: "ice · fruit · cold water", wall: "#e9b44a", wood: "#8a3b2f", ink: "#fff6e2", in: "jars" },
+  joy: { name: "MAMA JOY'S", says: "ice · fruit · cold water", wall: "#e9b44a", wood: "#8a3b2f", ink: "#fff6e2", in: "jars", counter: true },
   nets: { name: "NETS & RIMS", says: "mended while you play", wall: "#8fb7ae", wood: "#27324f", ink: "#f6efe2", in: "nets" },
   film: { name: "THE FILM ROOM", says: "tuesdays at eight", wall: "#a5533c", wood: "#2b2f36", ink: "#ffd9a0", in: "film" },
   wash: { name: "NIGHT WASH", says: "uniforms by morning", wall: "#d8d2c4", wood: "#2f7f6a", ink: "#f6efe2", in: "wash" },
@@ -111,22 +113,43 @@ function front(c: C2, g: C2, s: Shop, seed: number) {
   g.fillStyle = "#3c3c3c";
   g.fillRect(4, 4, PW - 8, 44);
   text(g, s.name, PW / 2, 22, SIGN(27), "#fff", "center", PW - 20);
-  // The door.
+  // The door: shut, its roller shutter down and saying so (nothing is behind it, and it must not look as if something were); or, where
+  // they serve over a counter, no door at all: a lit hatch with what they sell.
   c.fillStyle = s.wood;
   c.fillRect(12, 60, 64, PH - 60);
-  c.fillStyle = "#f3c983";
-  rr(c, 20, 70, 48, 80, 6);
-  c.fill();
-  g.fillStyle = "#9a9a9a";
-  g.fillRect(20, 70, 48, 80);
-  c.fillStyle = s.wood;
-  c.fillRect(42, 70, 4, 80);
-  c.fillRect(20, 108, 48, 4);
-  c.fillStyle = "#e9b84a";
-  c.fillRect(62, 158, 6, 14);
-  c.fillRect(20, PH - 26, 48, 12);
-  c.fillStyle = "rgba(0,0,0,0.25)";
-  c.fillRect(20, 162, 36, 24);
+  if ((s as Shop).counter) {
+    const lit = c.createLinearGradient(0, 66, 0, 150);
+    lit.addColorStop(0, "#ffe6ad");
+    lit.addColorStop(1, "#e09a55");
+    c.fillStyle = lit;
+    c.fillRect(16, 66, 56, 84);
+    for (const [y, tones] of [[96, ["#e8735a", "#f0b84a", "#4f9444"]], [122, ["#1f8f95", "#e8735a", "#f4f4f0"]]] as const) {
+      c.fillStyle = "#7a4a2c";
+      c.fillRect(16, y, 56, 3);
+      tones.forEach((t, k) => ((c.fillStyle = t), c.beginPath(), c.arc(26 + k * 18, y - 8, 8, 0, 7), c.fill()));
+    }
+    // (The sacks and crates under the counter.)
+    for (let k = 0; k < 3; k++) {
+      c.fillStyle = ["#c98a55", "#b5793f", "#d8a066"][k]!;
+      c.fillRect(17 + k * 19, 166, 17, PH - 170);
+    }
+    g.fillStyle = "#b8b8b8";
+    g.fillRect(16, 66, 56, 84);
+  } else {
+    for (let y = 66; y < PH - 4; y += 9) {
+      c.fillStyle = "#aab2b8";
+      c.fillRect(16, y, 56, 7);
+      c.fillStyle = "#6d767d";
+      c.fillRect(16, y + 7, 56, 2);
+    }
+    c.fillStyle = "#2b2f36";
+    c.fillRect(38, PH - 14, 12, 5);
+    c.fillStyle = "#f6efe2";
+    rr(c, 18, 104, 52, 40, 4);
+    c.fill();
+    text(c, "BACK", 44, 119, SIGN(18), "#1b2233", "center", 46);
+    text(c, "SOON", 44, 137, SIGN(18), "#1b2233", "center", 46);
+  }
   // The window: a warm room, what is kept in it, the bars of the glass.
   const [wx, wy, ww, wh] = [90, 66, 98, 118];
   c.fillStyle = "#f6efe2";
@@ -203,6 +226,18 @@ export function doors(k: Kit, pics: Record<ShopKey, UV>, list: Door[], night: bo
     rail(-wide / 2 - 0.9, wide / 2 + 0.9, 11.5, 12.3, 1.1);
     rail(-0.9, wide / 2 - 0.3, 2.0, 2.45, 0.75, col(s.wood));
     rail(-wide / 2 + 0.3, -1.1, 0.5, 0.85, 1.6, col("#d9cdb8"));
+    // Depth, so it is a shop and not a stage board: the window and the doorway each sit inside a frame that stands out of the wall,
+    // brackets carry the head, and a shutter's box or a serving counter juts out.
+    const dark = col("#2b2f36");
+    for (const [a0, a1] of [[-1.05, -0.75], [1.9, 2.02], [4.55, 4.85]] as const) rail(a0, a1, 2.45, 8.45, a1 - a0 < 0.2 ? 0.35 : 0.65);
+    rail(-1.2, 5.0, 8.45, 8.8, 0.9);
+    rail(-4.75, -4.45, 0.5, 8.6, 0.65);
+    rail(-1.35, -1.05, 0.5, 8.6, 0.65);
+    if ((s as Shop).counter) {
+      rail(-4.9, -0.9, 3.5, 3.85, 1.7, col("#b5794a"));
+      rail(-4.75, -1.05, 8.6, 8.9, 0.9, col(s.wood));
+    } else rail(-4.8, -1.0, 8.45, 9.15, 0.95, dark);
+    for (let i = 0; i < 6; i++) rail(-wide / 2 + 0.25 + i * 1.82, -wide / 2 + 0.55 + i * 1.82, 11.05, 11.5, 0.75);
     // The board that sticks out, so it is read along the street.
     const zb = d.z + wide / 2 + 1;
     bar([at(0), 11, zb], [at(2.6), 11, zb], 0.07, col("#2b2f36"));

@@ -16,7 +16,7 @@ import { rounded, type Surf, Surfaces, surfacesReady } from "./surface";
 import { bay } from "./coral-water";
 import { behind, laneEnds } from "./coral-behind";
 import { coralSky } from "./coral-sky";
-import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
+import { DAY, FAR, LAMP, NIGHT, skyOf, NIGHT_ROAD } from "./town-light";
 import { daylight, peopleNow, plain, shadeTint, skyNow, whenDark, type DayLook } from "./town-day";
 import { ground, seaY, type Caster, type Slab } from "./corner-ground";
 import { cat } from "./street-bits";
@@ -1440,7 +1440,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     { x0: 12, x1: 28, z0: -190, z1: -92 },
     { x0: 28, x1: 64, z0: -104, z1: -92 },
   ];
-  const amb = DAY.shade.clone().add(DAY.top), groundLight = { n: u.n, t: u.t, sunC: DAY.groundC.clone(), dayAmb: amb.clone(), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze.clone(), hazeNight: NIGHT.haze, ...FAR };
+  const amb = DAY.shade.clone().add(DAY.top), groundLight = { n: u.n, t: u.t, sunC: DAY.groundC.clone(), dayAmb: amb.clone(), nightAmb: NIGHT_ROAD.clone(), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze.clone(), hazeNight: NIGHT.haze, ...FAR };
   // (The low sun lies on the road longest; its long shadows fade before it goes.)
   tells.push((l) => {
     const tint = new THREE.Color(...l.tint);

@@ -143,6 +143,8 @@ export interface ParkRoomView {
   closeAfter(): void;
   make(): void;
   join(code: string): void;
+  /** Make a room under a code already agreed on (the City's gate). */
+  makeAs(code: string): void;
   pick(team: string): void;
   /** The maker: people on both teams (true), or one squad against the computer (false). */
   setVersus(on: boolean): void;
@@ -474,6 +476,7 @@ export function useParkRoom({
       setWant("");
     },
     make: () => open(newCode(), true),
+    makeAs: (code) => open(code, true),
     join: (code) => open(code, false),
     pick: (team) => act((r) => r.pick(team)),
     setVersus: (on) =>
