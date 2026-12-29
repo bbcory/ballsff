@@ -638,7 +638,7 @@ function FreeAgency({ save, update, work, busy, openPlayer, goTab }: HomeProps) 
         const p = byId(save, s.id);
         if (!p) return null;
         return (
-          <div key={s.id} className="mt-4 rounded-md border-2 border-[var(--tm-ink)] p-3">
+          <div key={s.id} className={`mt-4 rounded-md border-2 border-[var(--tm-ink)] p-3${ps("ps-paper")}`}>
             <p className="text-sm leading-snug">
               <b>{p.n}</b> signed an offer sheet<Hard w="nba.sheet" /> with the <b>{save.teams[s.from]!.n}</b>: {s.y.length} years, {money(s.y.reduce((a, b) => a + b, 0))}, starting at {money(s.y[0]!)}. Match it and he stays on those terms.
             </p>

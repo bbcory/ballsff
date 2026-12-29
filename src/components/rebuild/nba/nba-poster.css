@@ -58,3 +58,8 @@ html[data-poster] .nb .nb-court ~ div .h-2.rounded-full { height: .8rem; border:
 html[data-poster] .nb .nb-paper > .relative.overflow-hidden.rounded-lg { --tm-ink: #ffc738; border: 0; }
 /* (The small "?" on a title sticker is ink on paper.) */
 html[data-poster] .nb .nb-sec-h h2 { --muted-foreground: #4a5268; }
+/* The League's ten: two rows, none off the screen; and the offseason's one slim row (football's names: app/poster-league.css). */
+html[data-poster] .nb .nb-tabs.ps-tabs-wrap { flex-wrap: wrap; overflow: visible; }
+html[data-poster] .nb .nb-tabs.ps-tabs-wrap .nb-tab { flex: 1 0 auto; }
+html[data-poster] .nb .ps-slim.ps-slim { margin: 0 0 1rem; padding: .35rem .7rem; border-radius: 16px; }
+html[data-poster] .nb .ps-slim .nb-num { text-shadow: none; }

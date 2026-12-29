@@ -66,7 +66,21 @@ export function NbaHome(props: HomeProps) {
 
   return (
     <div>
-      {/* Center court: who you are and where you stand. */}
+      {/* Center court: who you are and where you stand. (The arcade look's offseason: one slim row, as in football, so the step comes first.) */}
+      {arcadeOn() && save.phase === "off" ? (
+        <div className="ps-paper ps-slim mb-4 flex items-center gap-2.5">
+          <TeamObject sport="nba" ab={team.ab} size={46} className="shrink-0" />
+          <div className="nb-num shrink-0 text-[2rem]">
+            {row.w}-{row.l}
+          </div>
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate text-sm font-bold">
+              {team.city} {team.n}
+            </div>
+            <div className="text-xs text-muted-foreground">Last season</div>
+          </div>
+        </div>
+      ) : (
       <div className="rx-hq px-3 pb-3.5 pt-2">
         <div className="flex items-center gap-3">
           <TeamObject sport="nba" ab={team.ab} size={112} className="-ml-1.5 shrink-0" />
@@ -108,6 +122,7 @@ export function NbaHome(props: HomeProps) {
           </div>
         )}
       </div>
+      )}
 
       <DeadlineDesk save={save} update={update} goTrade={() => goTab("office", "trade")} />
 

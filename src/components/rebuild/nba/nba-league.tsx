@@ -36,6 +36,7 @@ export function LeagueTab(props: Props) {
   return (
     <div>
       <NbTabs
+        className={ps("ps-tabs-wrap")}
         value={view}
         onChange={setView}
         options={[
