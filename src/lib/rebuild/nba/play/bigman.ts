@@ -34,6 +34,11 @@ export const BIG = {
   wallNear: 6,
   wall: 0.12,
   hold: 0.3,
+  /** Post up: how near the rim and his man it can start, how long a computer big works at it (steps), and what a shot out of it gains. */
+  postRim: 14,
+  postNear: 4,
+  postFor: 70,
+  postGain: 0.04,
 } as const;
 
 /** Why a call went unanswered: somebody on him, no safe way through, or the man with the ball had his own idea. */
@@ -162,6 +167,77 @@ export function walled(sim: HoopSim, e: Ent): number {
   return most;
 }
 
+/** The man behind him: close, and between him and the basket. */
+function leanOn(sim: HoopSim, e: Ent): Ent | undefined {
+  const out = rimDist(e.x, e.y);
+  if (out > BIG.postRim || out < 3) return undefined;
+  return sim.ents.find((d) => d.side !== e.side && !d.down && d.stun <= 0 && gap(d, e) <= BIG.postNear && rimDist(d.x, d.y) < out - 0.5);
+}
+
+/** He has the ball where a post up can be had (the button shows). */
+export function canPost(sim: HoopSim, e: Ent): boolean {
+  return bigOn(sim) && sim.phase === "live" && sim.ball.state === "held" && sim.ball.holder === e.i && e.side === 0 && e.act === "idle" && !!leanOn(sim, e);
+}
+
+/**
+ * Backing a man down: the stick toward the basket (the computer's big just does it) takes them both in, faster the stronger
+ * he is than the man behind him. Ends with the ball gone, the shot up, or nobody left to lean on.
+ */
+function posting(sim: HoopSim, me: Ent) {
+  const b = sim.ball;
+  // A computer big who has just caught it close in with a man behind him may go to work. (Only just: so that a basket
+  // out of it is still the passer's assist, which the game gives inside 150 steps of the catch.)
+  if (!sim.post && b.state === "held" && sim.phase === "live") {
+    const h = sim.ents[b.holder]!;
+    if (h.caught >= 2 && h.caught <= 60 && h.pl.ht >= 80 && !(h.side === 0 && sim.human[0] && sim.ctrl[0] === h.i) && canPost(sim, h) && sim.rng.next() < 0.5) sim.post = { e: h.i, since: sim.n };
+  }
+  const p = sim.post;
+  if (!p) return;
+  const h = sim.ents[p.e]!;
+  if (b.state !== "held" || b.holder !== h.i || sim.phase !== "live") {
+    sim.post = null;
+    return;
+  }
+  if (h.act !== "idle") return;
+  const d = leanOn(sim, h);
+  if (!d || h.mv > 0) {
+    sim.post = null;
+    return;
+  }
+  h.stance = "back";
+  d.stance = "backed";
+  const out = rimDist(h.x, h.y) || 1;
+  const [ux, uy] = [(CT.rimX - h.x) / out, (CT.rimY - h.y) / out];
+  const mine = h === me && sim.human[0] && sim.ctrl[0] === h.i;
+  const leaning = mine ? sim.steering(0) && sim.sx[0] * ux + sim.sy[0] * uy > 0.3 * Math.hypot(sim.sx[0], sim.sy[0]) : true;
+  if (leaning && out > 3.5) {
+    const step = Math.max(0.4, Math.min(4, 1.8 + (fineOf(h.pl).str - fineOf(d.pl).str) * 0.09)) / 60;
+    for (const m of [h, d]) {
+      m.x += ux * step;
+      m.y += uy * step;
+    }
+  }
+  if (!mine && (sim.n - p.since > BIG.postFor || out < 5)) {
+    sim.gather(h, true);
+    sim.post = null;
+  }
+}
+
+/** The shot out of a post up: a hook over the shoulder, or a fade with the thumb pulling away from the basket. */
+export function postShot(sim: HoopSim, e: Ent): "hook" | "fade" | undefined {
+  if (sim.post?.e !== e.i) return undefined;
+  const out = rimDist(e.x, e.y) || 1;
+  const away = sim.human[0] && sim.ctrl[0] === e.i && sim.steering(0) && sim.sx[0] * (e.x - CT.rimX) + sim.sy[0] * (e.y - CT.rimY) > 0.4 * out * Math.hypot(sim.sx[0], sim.sy[0]);
+  return away ? "fade" : "hook";
+}
+
+/** What working for it adds to the shot: more for the stronger man. */
+export function postGain(sim: HoopSim, e: Ent, st: string | undefined): number {
+  if (!bigOn(sim) || (st !== "hook" && st !== "fade")) return 0;
+  const d = sim.ents.find((o) => o.side !== e.side && o.stance === "backed");
+  return d ? Math.max(0, Math.min(0.1, BIG.postGain + (fineOf(e.pl).str - fineOf(d.pl).str) * 0.0015)) : 0;
+}
+
 /** Once a step, after everybody has moved. */
 export function bigStep(sim: HoopSim) {
   if (!bigOn(sim)) return;
@@ -221,6 +297,7 @@ export function bigStep(sim: HoopSim) {
   if (!stance && sim.n - sim.asked.ball < 150 && sealed(sim, me)) stance = "seal";
   if (stance) me.stance = stance;
   walls(sim, me);
+  posting(sim, me);
   answer(sim, me, h);
 }
 

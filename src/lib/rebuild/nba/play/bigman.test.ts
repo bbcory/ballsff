@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { squad } from "@/lib/career/nba/engine/game.test";
 import { toGame } from "@/lib/career/nba/engine/player";
 import { mePlayer } from "@/lib/career/nba/engine/player.test";
-import { BIG, walled } from "./bigman";
+import { BIG, canPost, walled } from "./bigman";
 import { CT } from "./court";
 import { CALLS, HoopSim } from "./sim";
 
@@ -172,5 +172,53 @@ describe("hands up inside (career, arcade)", () => {
     }
     expect(walls).toBeGreaterThan(0);
     expect(over).toBeGreaterThan(0);
+  });
+});
+
+describe("post up (career, arcade)", () => {
+  it("backs his man in with the stick and shoots a hook, or a fade pulling away; the computer's bigs do it too", { timeout: 60000 }, () => {
+    const t = { posts: 0, gained: 0, hook: 0, fade: 0, computer: 0 };
+    for (let seed = 1; seed <= 12; seed++) {
+      const sim = game(seed, true, 4);
+      let from = 0;
+      let was = -1;
+      for (let n = 0; n < 60 * 60 * 3 && sim.phase !== "final"; n++) {
+        const me = sim.me()!;
+        // Off the ball he stands on the block and calls for it.
+        const has = sim.ball.state === "held" && sim.ball.holder === me.i;
+        const out = Math.hypot(me.x - CT.rimX, me.y - CT.rimY) || 1;
+        const [ux, uy] = [(CT.rimX - me.x) / out, (CT.rimY - me.y) / out];
+        if (!has) {
+          const [dx, dy] = [CT.rimX + 7 - me.x, CT.rimY + 5 - me.y];
+          const d = Math.hypot(dx, dy);
+          sim.stick(0, me.side === 0 && d > 1.5 ? dx / d : 0, me.side === 0 && d > 1.5 ? dy / d : 0);
+          if (free(sim) && sim.n % 100 === 0) sim.call(0, CALLS.ball);
+        } else if (sim.post?.e === me.i) {
+          const worked = sim.n - sim.post.since;
+          // Every other one he turns away from the basket to shoot.
+          const away = t.posts % 2 === 0 && worked > 60;
+          sim.stick(0, away ? -ux : ux, away ? -uy : uy);
+          if (worked > 64 && !me.shot) sim.gather(me, true);
+          if (from) t.gained = Math.max(t.gained, from - out);
+        } else if (canPost(sim, me)) {
+          sim.call(0, CALLS.post);
+          sim.stick(0, ux, uy);
+          from = out;
+        }
+        sim.step();
+        if (sim.post && sim.post.since !== was) {
+          was = sim.post.since;
+          if (sim.post.e === me.i) t.posts++;
+          else t.computer++;
+        }
+        const st = me.shot?.st;
+        if (st === "hook" || st === "fade") t[st]++;
+      }
+    }
+    console.log("posts", JSON.stringify(t));
+    expect(t.posts).toBeGreaterThan(0);
+    expect(t.gained).toBeGreaterThan(1);
+    expect(t.hook).toBeGreaterThan(0);
+    expect(t.computer).toBeGreaterThan(0);
   });
 });

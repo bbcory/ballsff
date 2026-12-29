@@ -28,7 +28,7 @@ import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane, turnShare } fr
 import { callOf, isPerfect, type Call } from "./call";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { BIG, bigOn, bigStep, boxSpot, walled } from "./bigman";
+import { BIG, bigOn, bigStep, boxSpot, canPost, postGain, postShot, walled } from "./bigman";
 import { cutsOff, onHisFeet, slides, stepped } from "@/lib/park/game/onball";
 import { bothered, conOf, edgeChance, FIVE, fullGold, GOLD, goldChance, goldOf, goldRules, handOf, lands, type Gold } from "@/lib/park/game/gold";
 import { openBall, overLine, parkLines, Park, parkAfter, parkAir, parkBall, parkChase, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
@@ -320,7 +320,7 @@ export type Ev =
 export type Input = [number, 0 | 1, number, number, number];
 export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 5, contest: 6, steal: 7, swap: 8, cover: 9, seat: 10, take: 11, call: 12, coach: 13, seen: 14 } as const;
 /** Career, off the ball: what CALL asks for. */
-export const CALLS = { ball: 0, screen: 1, pick: 2, cut: 3, box: 4 } as const;
+export const CALLS = { ball: 0, screen: 1, pick: 2, cut: 3, box: 4, post: 5 } as const;
 
 /** Dribble moves, picked by where the stick points: nowhere, across, at the rim, away from it. */
 export const MOVES = ["hesi", "cross", "burst", "back", "between", "behind", "inout", "spin"] as const;
@@ -524,6 +524,8 @@ export class HoopSim {
   owed = -999;
   /** Career, arcade: he pressed BOX OUT on the shot that is up. */
   myBox = false;
+  /** Career, arcade: who is backing his man down, and since when. */
+  post: { e: number; since: number } | null = null;
   cred = 50;
   /** Career: what the coach wants done with him at the next dead ball (1 = put him in, 0 = sit him). */
   private coachWant = -1;
@@ -942,11 +944,12 @@ export class HoopSim {
       if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.letGo(e, a);
     } else if (code === IN.pass) this.passes(e, a);
     else if (code === IN.move && stunting(this) && (canGlass(this, e) || (MOVES[a - 1] === "spin" && roomy(this, e)))) offGlass(this, e, e);
-    else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side], MOVES[a - 1], b);
+    else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side], this.post?.e === e.i ? "spin" : MOVES[a - 1], b);
     else if (code === IN.play && PLAYS[a]) {
       if (has && this.career!.trust >= 55) this.setPlay(PLAYS[a]!);
     } else if (code === IN.call) {
       if (a === CALLS.screen && has) this.setPlay("pnr");
+      else if (a === CALLS.post && has) this.post = this.post?.e === e.i ? null : canPost(this, e) ? { e: e.i, since: this.n } : null;
       else if (has) return;
       else if (a === CALLS.ball) (this.asked.ball = this.owed = this.n), (this.myScreen = null);
       else if (a === CALLS.screen) this.asked.screen = this.n;
@@ -1575,7 +1578,7 @@ export class HoopSim {
     this.oop = lob;
     e.act = "shoot";
     e.mv = 0;
-    const style = this.career && !ftShot ? this.styleOf(e, read, open) : undefined;
+    const style = this.career && !ftShot ? ((read.kind !== "dunk" ? postShot(this, e) : undefined) ?? this.styleOf(e, read, open)) : undefined;
     const rel = style === undefined && read.kind === "jumper" ? RELEASE[anOf(e.pl, "jumper") ?? ""] : undefined;
     // From further out he takes his two steps first.
     const run = !lob && !rel && !ftShot && read.kind !== "jumper" && (e.pl.cx || this.arc) ? strideSteps(read.dist) : 0;
@@ -1771,7 +1774,7 @@ export class HoopSim {
     const badges = this.career ? this.shotBadges(e, s, read, open) : 0;
     const mine = this.career && !isFt && !s.auto && e.team === this.career.team && e.pl.id === this.career.id ? this.rise(s, tm.grade, open, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f)) : 0;
     const extra = fed + hot + badges + mine + (this.opts.lift?.[e.team] ?? 0) - (isFt ? 0 : rushed(this, e));
-    const chance = clamp(read.base + tm.delta + extra - (hand?.off ?? 0) - (s.kind === "jumper" ? tired(this, e) * FEEL.tired.shot : 0) - (isFt || s.kind === "dunk" ? 0 : walled(this, e)), 0.005, 0.995);
+    const chance = clamp(read.base + tm.delta + extra - (hand?.off ?? 0) - (s.kind === "jumper" ? tired(this, e) * FEEL.tired.shot : 0) - (isFt || s.kind === "dunk" ? 0 : walled(this, e)) + postGain(this, e, s.st), 0.005, 0.995);
     // GOLD IS IN. Beside it, the green edge; five on five and career keep what his night adds to a shot there.
     const edge = !g ? 0 : this.park ? edgeChance(g.con) : clamp(edgeChance(g.con) * FIVE.green + extra - (hand?.off ?? 0), 0, 0.95);
     const odds = g ? (gold ? 1 : where === "edge" ? edge : s.kind === "layup" ? GOLD.close : 0) : chance;
@@ -2653,7 +2656,7 @@ export class HoopSim {
     } else {
       const legs = (this.game ? 0.9 + 0.1 * (this.energy[e.team][e.ri] ?? 1) : 1) * (1 - tired(this, e) * FEEL.tired.speed);
       // (Park: they run to the check, everybody alike.)
-      const top0 = (this.park?.check && goldRules(this) ? 1.35 : 1) * topOf(e.pl, has) * (has ? handles(this, e) * bursts(this, e) : 1) * legs * (e.side === 1 && this.mode === "half" ? (hurrying(this, e) || openBall(this) ? 1 : mine && this.steering(1) ? DEF_SPEED_MINE : DEF_SPEED) * scale(e.pl.a.pdf, 0.004, 0.9, 1.09) : 1) * (e.stun > 0 ? 0.18 : 1) * (e.burst > 0 && has ? scale(e.pl.a.hnd, 0.003, 1.04, 1.17) : 1) * (e.hands > 0 ? 0.82 : 1) * (e.hot || lobbed || e.cut > 0 ? 1.06 : 1) * (this.arc ? (e.side === 0 && (this.breaking() || (flowing(this) && this.ball.y > CT.half)) ? ARC.fly : ARC.speed) * (e.side === 1 && !mine ? ARC.slide : 1) * (onFire(this, e.team) ? ARC.fireSpeed : 1) : 1) * (e.lock && has ? 0.25 : 1);
+      const top0 = (this.park?.check && goldRules(this) ? 1.35 : 1) * topOf(e.pl, has) * (has ? handles(this, e) * bursts(this, e) : 1) * legs * (e.side === 1 && this.mode === "half" ? (hurrying(this, e) || openBall(this) ? 1 : mine && this.steering(1) ? DEF_SPEED_MINE : DEF_SPEED) * scale(e.pl.a.pdf, 0.004, 0.9, 1.09) : 1) * (e.stun > 0 ? 0.18 : 1) * (e.burst > 0 && has ? scale(e.pl.a.hnd, 0.003, 1.04, 1.17) : 1) * (e.hands > 0 ? 0.82 : 1) * (e.hot || lobbed || e.cut > 0 ? 1.06 : 1) * (this.arc ? (e.side === 0 && (this.breaking() || (flowing(this) && this.ball.y > CT.half)) ? ARC.fly : ARC.speed) * (e.side === 1 && !mine ? ARC.slide : 1) * (onFire(this, e.team) ? ARC.fireSpeed : 1) : 1) * ((e.lock && has) || this.post?.e === e.i ? 0.25 : 1);
       const top = this.career ? top0 * (1 + (has ? this.sig(e.pl, "sig.downhill") * DOWNHILL_SPEED + (taking(this, e) === "fin" ? FULL.fin.speed : 0) : this.bx(e.pl, "sprinter")) + (e.side === 1 && this.handler()?.man === e.i ? this.bx(e.pl, "clamps") : 0) + (e.side === 1 && taking(this, e) === "def" ? FULL.def.speed : 0)) : top0;
       let thumb = false;
       let tx: number;
