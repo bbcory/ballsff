@@ -712,8 +712,9 @@ function curls(
     const side = Math.abs(Math.atan2(Math.sin(az), Math.cos(az))) / rad;
     if (
       // (None hangs on the point of his sideburn.)
-      d < (side > 46 && side < 80 ? 0.013 : 0.001) ||
-      full < 0.16 ||
+      d < (side > 46 && side < 80 ? 0.013 : level === 0 && side >= 80 && !h.strip ? 0.014 : 0.001) ||
+      // (Seen close, the small ones on the thin rim by his cheek and neck hung in the air.)
+      full < (level === 0 && side > 40 && !h.strip ? 0.72 : 0.16) ||
       (h.strip && Math.abs(p[0]) > h.strip * 1.1) ||
       (band && Math.abs(p[1] - band.y(az)) < band.half + 0.005)
     )
@@ -878,7 +879,8 @@ function beardOn(m: HairMap, x: number, y: number, z: number, lip: number): numb
 }
 function whiskers(g: Pile, skin: Part, m: HairMap, level: Level) {
   const b = m.b;
-  const L = 0.0022 + b.len * 0.95;
+  // (A short one on the finest head lies close: stood off the skin, its edge showed as loose slivers beside his jaw.)
+  const L = level === 0 && b.len < 0.003 ? 0.0012 : 0.0022 + b.len * 0.95;
   const on = new Float32Array(skin.v);
   for (let i = 0; i < skin.v; i++)
     if (skin.rest[i * 3 + 1]! > 0.86)
@@ -1128,7 +1130,7 @@ float tat( int k, float u, float v ) {
   if ( k == 17 ) { float y = v * 24.0; float n = mod( floor( y ), 3.0 ), f = fract( y ); if ( abs( f - 0.5 ) > 0.40 ) return 0.0; if ( n == 0.0 ) return 0.95; if ( n == 1.0 ) return ai( ( f - 0.5 ) - 1.6 * ( abs( fract( u * 7.0 ) - 0.5 ) - 0.25 ) ); return ai( length( vec2( ( fract( u * 6.0 ) - 0.5 ) * 1.1, f - 0.5 ) ) - 0.30 ); }
   float m = sin( w * 6.283 / 6.0 * 2.0 + sin( r * 0.9 ) * 1.6 ) + sin( r * 1.3 + w ); return ai( abs( m ) - 0.42 );
 }
-uniform vec4 inkA[6], inkB[6]; uniform sampler2D flashT; float inkPx = 0.0; float inkNear = 0.0;
+uniform vec4 inkA[6], inkB[6]; uniform sampler2D flashT; float inkPx = 0.0; float closeK = 0.0; float inkNear = 0.0;
 /** One drawing of the sheet: p from -0.5 to 0.5, h how tall it is on him. x: its ink, y: 1 where the background keeps off. */
 vec2 flash( int i, vec2 p, float h ) {
   if ( abs( p.x ) > 0.49 || abs( p.y ) > 0.49 ) return vec2( 0.0 );
@@ -1203,7 +1205,7 @@ float inkAt( vec3 r ) {
   return inkOf( n, iu, iv, iw, dn );
 }`;
 const PAINT = `
-int kind = vKind; float rough = 0.62; vec3 col; float rimK = 1.0; vec3 q = vec3( vR.x, vR.y - ${UP.toFixed(4)}, vR.z ); float ax = abs( vR.x ); inkPx = max( length( dFdx( vR.xyz ) ), length( dFdy( vR.xyz ) ) );
+int kind = vKind; float rough = 0.62; vec3 col; float rimK = 1.0; vec3 q = vec3( vR.x, vR.y - ${UP.toFixed(4)}, vR.z ); float ax = abs( vR.x ); inkPx = max( length( dFdx( vR.xyz ) ), length( dFdy( vR.xyz ) ) ); closeK = smoothstep( 0.0011, 0.0005, min( length( dFdx( vR.xyz ) ), length( dFdy( vR.xyz ) ) ) );
 float open = mix( kind == 0 ? 0.86 : 0.74, 1.0, smoothstep( 0.15, 0.95, vK.x ) );
 if ( kind == 0 ) {
   isSkin = 1.0; float ear = vK.z; float front = step( 0.028, q.z );
@@ -1239,14 +1241,15 @@ ${MOUTH_GLSL}
   // A sleeve goes up inside the jersey and turns into its color there: an arm he lifts shows no edge, and no dark shoulder.
   { vec4 sl = vR.x > 0.0 ? sleeveL : sleeveR; if ( sl.a > 0.5 && ax > 0.13 && vR.y < 0.86 ) { float wr = downArm( vR.xyz ) + 0.002; float g = aa( wr ); float al = dot( vec3( ax, vR.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ); vec3 cl = mix( bodyC * 0.8, sl.rgb, smoothstep( 0.058, 0.074, al ) ); col = mix( col, cl * mix( 0.72, 1.0, smoothstep( 0.0, 0.004, - wr ) ) * open, g ); isSkin *= 1.0 - g; } }
   if ( gloveOn > 0.5 && ax > 0.2 && vR.y < 0.75 ) { float gl = downArm( vR.xyz ) + 0.006; float g = aa( - gl ); col = mix( col, mix( gloveC, edgeC, aa( abs( gl - 0.006 ) - 0.0035 ) ), g ); isSkin *= 1.0 - g; }
-  float hs = hairAt( q - vec3( 0.0, coilK > 1.5 ? 0.0055 * ( vn( vec2( atan( q.x, q.z - 0.018 ) * 46.0, q.y * 520.0 ) ) - 0.42 ) : 0.0, 0.0 ), ear ) * stripAt( q ); float fd = fadeAt( q );
+  float near_ = closeK;
+  float hs = hairAt( q - vec3( 0.0, coilK > 1.5 ? 0.0055 * ( vn( vec2( atan( q.x, q.z - 0.018 ) * 46.0, q.y * 520.0 ) ) - 0.42 ) : 0.0, 0.0 ), mix( ear, 0.32 + ( ear - 0.32 ) * 0.3, near_ ) ) * stripAt( q ); float fd = fadeAt( q );
   float wv = patK == 1 ? 0.62 + 0.38 * smoothstep( -0.3, 0.3, sin( distance( q, vec3( 0.0, 1.03, -0.03 ) ) * 640.0 + 1.2 * sin( q.x * 120.0 ) ) ) : 1.0;
   float hr = hairs( q ); float grow = hs * mix( fadeK.z, 1.0, fd ) * rootK.x * wv;
   col = mix( col, hairC * ( 0.62 + 0.62 * hr ), clamp( grow * 1.5 - ( 1.0 - hr ) * 0.75 * ( 1.0 - grow * 0.75 ), 0.0, 0.96 ) );
   float bd = beardAt( q, max( lip, hole ), ear );
-  { float c_ = smoothstep( 0.0011, 0.0005, inkPx ); if ( c_ > 0.0 && bd > 0.0 && rootK.y > 0.4 ) bd *= mix( 1.0, smoothstep( 0.4, 0.75, beardRound( q ) ), c_ ); }
+  if ( near_ > 0.0 && rootK.y > 0.4 ) bd = mix( bd, max( lip, hole ) > 0.3 ? 0.0 : 0.97 * smoothstep( 0.15, 0.80, beardRound( q ) + 0.22 * ( vn( vec2( atan( q.x, q.z - 0.018 ) * 260.0, q.y * 520.0 ) ) - 0.5 ) ), near_ );
   float br0 = bd * rootK.y;
-  col = mix( col, beardC * ( 0.62 + 0.62 * hr ), clamp( br0 * 1.45 - ( 1.0 - hr ) * 0.8 * ( 1.0 - br0 * 0.7 ), 0.0, 0.94 ) );
+  col = mix( col, mix( beardC, toneC * 0.55, 0.06 * near_ ) * ( 0.62 + 0.62 * hr ), clamp( br0 * 1.45 - ( 1.0 - hr ) * 0.8 * ( 1.0 - br0 * 0.7 ), 0.0, 0.94 ) );
   // Brows: one bold stroke each, thick by the nose and tapering out.
   float bx = ( ax - 0.0305 ) / browK.z; float mid = 0.9735 + moodG.x * step( 0.0, q.x ) + browK.y * ( 1.0 - ( bx - 0.25 ) * ( bx - 0.25 ) ) + browK.w * ( ax - 0.0305 ) + 0.0068 * moodK.w + 0.0125 * moodK.z * ( 0.45 - smoothstep( 0.010, 0.046, ax ) );
   float br = max( abs( q.y - mid ) - browK.x * 0.5 * sqrt( clamp( 1.0 - pow( max( abs( bx ), 0.0 ), 5.0 ), 0.0, 1.0 ) ) * mix( 1.12, 0.62, smoothstep( -0.6, 1.0, bx ) ), ( abs( bx ) - 1.0 ) * 0.02 );
@@ -1264,15 +1267,11 @@ ${MOUTH_GLSL}
     float up0 = min( lidK.x * pow( 1.0 - pow( t, 2.4 ), 0.72 ), lidK.z - 0.05 * max( u, 0.0 ) ) * moodE.x, dn = - lidK.y * moodE.y * pow( 1.0 - pow( clamp( abs( u - 0.0022 ) / 0.0202, 0.0, 1.0 ), 2.6 ), 0.8 );
     float up = mix( up0, dn + 0.0004, max( lookK.z, wetK.x ) ); float edge = aa( s - 1.0 );
     // The fold over it, and the shade it lies in.
-    float fold = up0 + 0.0050 - 0.0016 * t; col *= 1.0 - 0.42 * exp( - pow( ( v - fold ) / ( 0.0009 + 0.0009 * wetK.x ), 2.0 ) ) * smoothstep( 1.28, 0.75, s ) * mix( 1.0, 0.5 * smoothstep( 0.95, 0.2, s ), wetK.x );
+    float fold = up0 + 0.0050 - 0.0016 * t; col *= 1.0 - mix( 0.42 * exp( - pow( ( v - fold ) / 0.0009, 2.0 ) ) * smoothstep( 1.28, 0.75, s ), 0.13 * exp( - pow( ( v - fold ) / 0.0019, 2.0 ) - s * s * s * s * 2.0 ), wetK.x );
     col *= 1.0 - 0.20 * ( 1.0 - wetK.x ) * smoothstep( 0.0, 0.0012, fold - v ) * step( up, v ) * smoothstep( 1.15, 0.8, s );
-    // Shut outright (a scene): a lid, round over the eye. Lit on its swell, shaded under the fold, at the lashes and into the corners; no flat disc.
-    if ( wetK.x > 0.0 ) {
-      float h = clamp( ( v - dn ) / max( fold - dn, 0.001 ), 0.0, 1.0 ); float on = wetK.x * step( dn, v ) * step( v, fold + 0.001 ) * smoothstep( 1.3, 0.6, s );
-      col *= 1.0 + on * ( 0.13 * exp( - pow( ( h - 0.40 ) / 0.22, 2.0 ) - s * s * 1.6 ) - 0.16 * smoothstep( 0.32, 0.0, h ) - 0.05 * smoothstep( 0.5, 1.0, h ) );
-    }
-    col *= 1.0 - 0.22 * exp( - pow( ( v - dn + 0.0042 ) / 0.0018, 2.0 ) ) * smoothstep( 1.1, 0.5, s );
-    float e = aa( max( v - up, dn - v ) ) * edge;
+    // (Shut outright, a scene: the lid is his skin, lit as the face round it is. Only a soft crease and the lashes; anything more read as a disc on the eye.)
+    col *= 1.0 - ( 0.22 - 0.15 * wetK.x ) * exp( - pow( ( v - dn + 0.0042 ) / 0.0018, 2.0 ) ) * smoothstep( 1.1, 0.5, s );
+    float e = aa( max( v - up, dn - v ) ) * edge * ( 1.0 - wetK.x );
     vec3 ec = vec3( 0.90, 0.885, 0.87 ) * ( 1.0 - 0.30 * smoothstep( 0.45, 1.0, s ) );
     vec2 c = vec2( u + 0.0014 - ( lookK.x + moodG.y ) * sd, v + 0.0002 - lookK.y - moodG.z ); float rr = length( c ), an = atan( c.y, c.x );
     vec3 ic = mix( irisC * 2.4 + 0.035, irisC * 0.75, smoothstep( -0.0075, 0.0060, c.y ) ) * ( 0.82 + 0.36 * vn( vec2( an * 5.0 + 20.0, rr * 420.0 ) ) );
@@ -1289,10 +1288,11 @@ ${MOUTH_GLSL}
   }
 } else if ( kind == ${K.hair} || kind == ${K.beard} ) {
   // (How near: 0 in a game, 1 where a face fills the screen. inkPx is how much of him one pixel covers.)
-  float close_ = smoothstep( 0.0011, 0.0005, inkPx );
+  float close_ = closeK;
   float grain = close_ > 0.0 ? vn( vec2( atan( vR.x, vR.z - 0.018 ) * 260.0, vR.y * 520.0 ) ) : 0.5;
   // (Up close a short beard's edge is hairs, not a cut-out.)
-  if ( kind == ${K.beard} && vR.w < 1.5 && ( beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 || ( close_ > 0.0 && beardRound( vR.xyz ) < close_ * ( 0.56 + 0.35 * ( grain - 0.5 ) ) ) ) ) discard;
+  // (Up close its shell is a flat block: there it is left to the paint on his skin.)
+  if ( kind == ${K.beard} && vR.w < 1.5 && ( close_ > 0.05 || beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 ) ) discard;
   if ( kind == ${K.beard} && mouthBare( vM ) ) discard;
   float bare = 0.0;
   vec3 base = kind == ${K.beard} ? beardC : mix( hairC, tipC, smoothstep( 0.45, 0.62, vK.x ) ); float lit;
@@ -1327,10 +1327,6 @@ ${MOUTH_GLSL}
   // Up close a beard is many fine hairs: the locks' own light and dark (scales, from near) is evened out, and a flat short one gets a grain.
   if ( kind == ${K.beard} && close_ > 0.0 ) lit = mix( lit, ( vR.w > 1.5 ? 0.90 : mix( 0.9, lit, 0.4 ) ) * ( 0.62 + 0.76 * grain ), 0.75 * close_ );
   col = base * lit; rough = 0.74; rimK = 1.5;
-  if ( kind == ${K.beard} && vR.w < 1.5 && close_ > 0.0 ) {
-    col = mix( col, toneC * 0.6, 0.55 * close_ * smoothstep( 0.85, 0.5, beardRound( vR.xyz ) ) );
-    col += close_ * 0.035 * smoothstep( 0.55, 0.9, grain );
-  }
   // Coiled hair is matte, with a soft light on top and none of the hard edge.
   if ( kind == ${K.hair} && vR.w > 0.5 && coilK > 0.5 ) { rough = 0.93; rimK = 0.8; col *= 1.0 + 0.34 * smoothstep( 0.955, 1.04, vR.y ); }
   // (Skin showing through: painted, never cut away, so nothing behind his head can be seen through his hair.)
