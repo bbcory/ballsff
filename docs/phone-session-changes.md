@@ -2,6 +2,20 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-28 — Nightly check: 12-28 changes not logged below
+
+- Already logged below: the TikTok glitch fixes (no black gaps or gray flashes, a check that stops a bad video, `fb3fedc3`) and the `.g-sweep` streak on game result cards.
+- About 1,050 commits (roughly 760 of them work, the rest joins), almost all in Gameday's City, Park, the arcade games and Career.
+- Fantasy, for everyone: fantasy screens (team week, scoreboard, matchup, My Team) send their database lookups together instead of one after another, and a new-week job makes each league's screens ahead of time while no game is on, so the first open on Tuesday doesn't wait 16 to 20 seconds (`e5f4be94`). Two database indexes added (`drizzle/migrations/0302_speed_indexes.sql`, in the journal; indexes only, no new tables).
+- Speed switches are on for everyone by default (`af94c5ae`, Cory's call); any one can still be set back to admin-only or off in Site Admin without a new build.
+- ESPN-linked league (`c363e03a`): the ten-minute sync now copies ESPN's scoring rules, playoff field, seeds, every matchup and past weeks' scores. Fixes position scoring: every catch had been paid the tight end's bonus, which also set the playoff seeds wrong. Optional "FG 60+" scoring rule added.
+- "Try the new version" (`d0402ff5`): people on the Gameday tester list can now turn on the new look on their own device (off until they do), from Gameday, You, or league settings. With it on, a tester also gets Career, which was site-admin only until now. Taken off the list, it turns itself off.
+- City (site admin and testers with the new version): a lot of building and art (streets, shops, people, faces, sun, shadows, night), rooms that give back graphics memory on the way out (about 45 MB less per visit), a skateboard behind a switch, story scenes shown in the town's speech bubbles.
+- Career: many story and dialogue rewrites in both sports ("talks like people"), chapters 4 to 7 of the league story, the 60-to-95 builder, "Decide for me" / "Sign for me", a drawn opening before a new career.
+- Park and friends' games: football and two-on-two with a friend survive a dropped line (the game that made it keeps the result), Play again in one tap; online basketball smoother on the far phone in friends' games only, ranked unchanged. The Lot by day and night, court lighting.
+- Review: no edits to `.env`, `src/routeTree.gen.ts` or the protected Supabase client files. No migrations in `supabase/migrations`. No secrets in code, no Node-only code in the app (`node:fs` only in tests), no auto sign-out, no new kinds of notifications (the tester welcome still goes through `notify()`), no hardcoded colors in screens, no betting wording shown to users, no players matched by name.
+- Type check passes (latest `main`). Tests on the code as of `e9c39228`: 6,552 pass, 20 fail in 10 files. 11 are the known ones from before: `same.test.ts` (8, fix on `nightly-fix/2026-12-25`), `flow.test.ts` (1, 3.27 vs its 3.2 limit), `cover-one.test.ts` and `run-on.test.ts`. The rest ran past their time limit on this slow machine and pass when run alone. The ~220 commits pushed later that night were type checked, and their fantasy and ESPN tests pass. The full test run was not repeated for them.
+
 ## 2026-12-27 — Nightly check: 12-27 changes not logged below
 
 - About 640 commits (roughly 360 of them work, the rest joins), batches 20 to 41, almost all in Gameday's Park, the arcade games and Career. Same as before: Park and the arcade look open only for the site admin, Career is admin only, and many new modes sit behind their own switches.
