@@ -23,16 +23,16 @@ export const TOWN_KEY = "BB_TOWN";
 
 /** What a career hands the town when it opens it: which one, and the one next thing with its place (scripts/city/next-mark.ts). */
 export interface CityAsk {
+  /** His team's two colors: what he has on in the City while he has picked no clothes of his own. */
+  colors?: { c: string; c2: string };
   sport: "nba" | "nfl";
   slot: number;
   next: { at: "home" | "gym" | "lot"; title: string; go: string } | null;
   /** The next game, where `next` is something else: it stays one tap away. */
   game?: { title: string } | null;
-  /** A new career's first moment (scripts/city/arrive.ts): who speaks, what is called from the doorway, and what is said at the door. */
-  arrive?: { who: string; first: string; line: string };
 }
 /** Which street he starts on, so that the thing is on it. */
-export const townPage = (ask?: CityAsk | null): string => (ask?.arrive ? TOWN_PAGE : ask?.next?.at === "gym" ? `${TOWN_PAGE}?place=gym` : ask?.next?.at === "lot" ? `${TOWN_PAGE}?place=field` : TOWN_PAGE);
+export const townPage = (ask?: CityAsk | null): string => (ask?.next?.at === "gym" ? `${TOWN_PAGE}?place=gym` : ask?.next?.at === "lot" ? `${TOWN_PAGE}?place=field` : TOWN_PAGE);
 /**
  * Whether the page may run the code at this address: only the app's own (the same site as the page), never one from elsewhere.
  * (The page asks this before it loads anything, so a made-up link to it can start nothing.)

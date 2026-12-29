@@ -57,6 +57,12 @@ export function between(a: Omit<View, "up">, b: Omit<View, "up">, k: number): Om
 }
 
 /** The same, bent toward a place on the way. */
+/** How far apart two cameras look along the ground, in radians. */
+export const apart = (a: Omit<View, "up">, b: Omit<View, "up">) => {
+  const way = (v: Omit<View, "up">) => Math.atan2(v.to[0] - v.from[0], v.to[2] - v.from[2]);
+  return Math.abs(Math.atan2(Math.sin(way(a) - way(b)), Math.cos(way(a) - way(b))));
+};
+
 export const round = (a: Omit<View, "up">, b: Omit<View, "up">, k: number, by?: P3): Omit<View, "up"> => {
   const v = between(a, b, k);
   if (!by) return v;
@@ -145,6 +151,13 @@ export class StreetTale {
   private film() {
     const { place, s } = this;
     if (this.ends >= 0) {
+      const b = s.behind();
+      // (Looking the other way from where it is going, a sweep passes over his head or through a fence: then it cuts, as between shots.)
+      if (!place.by && apart(this.last, b) > 1.7) {
+        s.view(b);
+        this.on = false;
+        return;
+      }
       const k = smooth((this.t - this.ends) / OUT);
       s.view(round(this.last, s.behind(), k, place.by));
       if (k >= 1) this.on = false;

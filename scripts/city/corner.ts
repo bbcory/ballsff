@@ -28,8 +28,6 @@ import { HOME_IN, buildHome, type Home } from "./his-walk";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { type CityYou, cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
-import { arrival } from "./arrive";
-import { asked } from "./from-career";
 import { aboutHisGame, readCareer } from "./city-career";
 import { NOBODY, OVER_DOOR, TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
 import { StreetTale } from "./street-tale";
@@ -659,8 +657,6 @@ let now = await stand(daylight.n.value > 0.5);
 /** What waits only in the evening waits from sunset to sunrise (the town's own clock). */
 const itsHour = (room: TownRoom): boolean => !PLACES[room]?.evening || daylight.look.sun < 0.2;
 /** The scenes of his career that wait on this street, their marks (tale-town.ts), and the one that is being told out here. */
-// (Up here with the scenes': the pictures made while the town goes up already ask for it.)
-let arriving: ReturnType<typeof arrival> | null = null, arrived = !asked()?.arrive;
 let tale: TaleTown = NOBODY, marks: TaleMark[] = [], extras: Partial<Record<TownRoom, Cast>> = {}, telling: StreetTale | null = null, panel: ReturnType<typeof wallPanel> | null = null;
 let ms = 0;
 if (town.on) {
@@ -770,7 +766,7 @@ if (LIVE) {
         stride(Math.min(0.1, left), t);
         left -= 0.1;
       } while (left > 0.001);
-      if (!telling && !arriving) talk(t);
+      if (!telling) talk(t);
     }
   };
   // ── walking: the trial ──
@@ -796,49 +792,12 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const sign = document.createElement("div");
   /** The timer that takes the sign away again. */
   let told = 0;
-  /** A new career's first moment (arrive.ts): once, when the cover has gone. */
-  const behind = () => {
-    const back = backOf(me.x, me.z, me.yaw, SEAT), c = camOf(me.x, groundY(me.x), me.z, me.yaw, hand!.view(0).pitch, back, SEAT);
-    me.back = back;
-    if (Ht > W) c.to[1] -= 9.4;
-    return { from: c.from, to: c.to, deg: W > Ht ? 38 : 66 };
-  };
-  const arrives = (u: NonNullable<typeof now.you>, dt: number): boolean => {
-    if (arrived) return false;
-    if (!arriving) {
-      if (document.title !== "done") return false;
-      hand!.release();
-      hush();
-      sign.style.opacity = "0";
-      document.documentElement.dataset["within"] = "1";
-      const his = now.walkers(0).length ? roverOf["city-dad"] : undefined;
-      his?.removeFromParent();
-      arriving = arrival({
-        me, wide: () => W > Ht, behind, into: now.scene, night: now.night, home: now.home(),
-        view: (v) => (ghostAt(v.to[0], v.to[1] - 3.2, v.to[2]), now.clear(v.from, v.to), now.view(v.from, v.to, v.deg, 0.5)),
-        turn: (yaw) => (hand!.look(yaw), (me.yaw = yaw), (me.heading = yaw)),
-        keep: (gone) => keep({ dispose: gone }),
-        done: () => {
-          delete document.documentElement.dataset["within"];
-          (window.parent as unknown as { BB_TOWN?: { arrived?: () => void } }).BB_TOWN?.arrived?.();
-        },
-      });
-    }
-    const y = groundY(me.x);
-    arrived = !arriving.step(dt);
-    u.put(me.x, y, me.z, me.heading);
-    u.step(dt, 0);
-    him(me.x, y, me.z);
-    if (arrived) arriving = null;
-    return true;
-  };
   const stride = (dt: number, t: number) => {
     const u = now.you;
     if (!u) return;
     if (!me.set) [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
     edgesStand();
-    skate?.shows(!telling && !me.shop && arrived, me, me.speed);
-    if (arrives(u, dt)) return;
+    skate?.shows(!telling && !me.shop, me, me.speed);
     if (telling) {
       telling.step(dt);
       const y = groundY(me.x);
