@@ -44,7 +44,9 @@ html[data-poster] .rx-shell .ps-short { padding: .5rem .8rem; }
 html[data-poster] .rx-shell .ps-moves > div:last-child > button { border-bottom: 0; }
 
 /* Ratings, bars, flags on paper. */
-html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate[data-tier="elite"] { background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: inset 0 0 0 2px var(--ps-line); }
+/* (The best is gold whatever accent somebody has: it is what the number means, not a decoration.) */
+:root { --ps-best: oklch(0.8 0.11 86); --ps-best-ink: #1a1405; }
+html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate[data-tier="elite"] { background: var(--ps-best); color: var(--ps-best-ink); box-shadow: inset 0 0 0 2px var(--ps-line); }
 html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate[data-tier="star"] { background: var(--ps-ink); color: var(--ps-paper); }
 html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate:is([data-tier="starter"], [data-tier="depth"]) { background: var(--ps-raised); color: var(--ps-ink); box-shadow: inset 0 0 0 1.5px var(--ps-hair); }
 html[data-poster] :is(.rx-shell, .rx-sheet) .rb-plate[data-tier="depth"] { color: var(--ps-quiet); }
@@ -96,7 +98,7 @@ html[data-poster] .rx-shell .ps-picker { border-radius: 22px 22px 0 0; border-bo
 
 /* Averages can be seen on paper too, a switched-off main button is quiet, not dirty; and no word is under 12 points. */
 html[data-poster] :is(.rx-shell, .rx-sheet) .ps-bar > .bg-secondary-foreground\/60 { background: var(--ps-quiet); }
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-bar > .bg-primary { background: var(--ps-accent); box-shadow: inset 0 0 0 1px var(--ps-hair); }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-bar > .bg-primary { background: var(--ps-best); box-shadow: inset 0 0 0 1px var(--ps-hair); }
 html[data-poster] :is(.rx-shell, .rx-sheet) .rb-cta.rb-cta:disabled { opacity: 1; box-shadow: none; }
 html[data-poster] :is(.rx-shell, .rx-sheet) :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]) { font-size: .75rem; }
 html[data-poster] :is(.rx-shell, .rx-sheet) button.ps-main.ps-main.ps-main { background: var(--ps-accent); }
