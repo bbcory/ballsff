@@ -50,6 +50,18 @@ describe("From Anywhere", () => {
     expect(sights(spot("pure.sht", false, 25, 43, 6).s)).toEqual([]);
     expect(sights(spot("sig.zone", true, 25, 43, 6).s)).toEqual([]);
   });
+  it("the gold out there is as wide as a step behind the line, and a hand still makes it smaller", () => {
+    const gold = (on: boolean, y: number, d = 14) => {
+      const { s, me } = spot("pure.sht", on, 25, y, d);
+      s.phase = "live";
+      s.shootDown(0);
+      for (let i = 0; i < 4 && !me.shot; i++) s.step();
+      return me.shot!.gold!.n;
+    };
+    expect(gold(false, 45)).toBeLessThan(gold(false, 30.7));
+    expect(gold(true, 45)).toBe(gold(false, 30.7));
+    expect(gold(true, 45, 2)).toBeLessThan(gold(true, 45));
+  });
   it("his man comes out to him, and only to him", () => {
     const gap = (on: boolean) => {
       const { s, me, m } = spot("pure.sht", on, 25, 43, 12);

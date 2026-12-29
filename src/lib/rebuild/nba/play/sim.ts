@@ -1150,7 +1150,7 @@ export class HoopSim {
   private setGold(e: Ent) {
     const s = e.shot!;
     const con = bothered(this, e);
-    const full = fullGold(shotRating(e.pl.a, s.read.spot, s.read.kind), s.kind, s.read.dist, s.read.three) + (onFire(this, e.team) ? GOLD.fire : 0);
+    const full = fullGold(shotRating(e.pl.a, s.read.spot, s.read.kind), s.kind, this.park ? s.read.dist : farAs(this, e, s.read.dist), s.read.three) + (onFire(this, e.team) ? GOLD.fire : 0);
     // (Five on five and career: how hard it is and how tired he is have their say too.)
     s.gold = goldOf(this.park ? full : Math.max(1, (full * FIVE[s.kind === "layup" ? "layup" : "jumper"] + 2 * this.easeFor(e.side)) * (1 - FIVE.tired * tired(this, e))), con);
     s.pw = s.gold.n / 2;
