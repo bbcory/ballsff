@@ -485,7 +485,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [big, setBig] = useState(false);
   const [screening, setScreening] = useState(false);
   /** Times each two-word how-to has been said (this visit). */
-  const told = useRef({ seal: 0, pop: 0, at: 0, post: 0, postAt: -999 });
+  const told = useRef({ seal: 0, pop: 0, at: 0 });
   // Career, arcade: a man behind him close in, to back down ("" nobody; bigman.ts).
   const [posts, setPosts] = useState<"" | "can" | "on">("");
   /** Career, once for each level: how long there is to shoot (it isn't the pros' 24). */
@@ -885,7 +885,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         help.current?.note(["Covered", "Too tight", "He kept it"][ev.why]!);
       } else if (ev.k === "box") {
         buzz(ev.how === "got" ? "medium" : "warning");
-        help.current?.note(ev.how === "got" ? "You've got him" : "He got around you");
+        help.current?.note({ got: "You've got him", late: "Too late", far: "Too far", strong: "He's stronger" }[ev.how]);
       } else if (ev.k === "screen") {
         buzz(ev.how === "hit" ? "medium" : "light");
         // (The first times, how to get the other one: lean away from the basket to pop.)
@@ -1197,12 +1197,6 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           help.current?.note("Call: seal him");
         }
         setPosts(s.post?.e === me.i ? "on" : canPost(s, me) ? "can" : "");
-        // What the stick does with his back to him, the first times.
-        if (s.post?.e === me.i && told.current.post < 3 && s.n - told.current.postAt > 600) {
-          told.current.post++;
-          told.current.postAt = s.n;
-          help.current?.note("Push in · pull: fade");
-        }
         const cl = onlineRef.current?.career?.() ?? null;
         setLab((was) => (was?.big === cl?.big && was?.top === cl?.top && was?.low === cl?.low && was?.cards === cl?.cards ? was : cl));
         // (Park: the check is over and the ball is live. He should feel it.)
@@ -1701,6 +1695,18 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           >
             {boxable ? "BOX OUT" : "POST UP"}
           </button>
+        )}
+        {/* What the thumbs do with his back to him, for as long as he is posting. */}
+        {clean && !final && posts === "on" && (
+          <div
+            className={`pointer-events-none absolute bottom-[188px] w-[190px] rounded-lg bg-background/85 px-3 py-2 ${small("text-[13px]")} font-bold leading-snug`}
+            style={{ right: "calc(var(--side-r, 0px) + 92px)" }}
+          >
+            <div>Stick in: back him down</div>
+            <div>Stick away + shoot: fade</div>
+            <div>{swipes ? "Swipe" : "MOVE"}: spin</div>
+            <div>Stick in + {swipes ? "swipe" : "MOVE"}: drop step</div>
+          </div>
         )}
         {/* Right thumb: SHOOT. */}
         {/* (Career off the ball: the thumb's place is SCREEN and CALL's.) */}

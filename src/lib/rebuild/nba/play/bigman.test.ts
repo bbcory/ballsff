@@ -143,15 +143,15 @@ function boards(press: boolean, seeds: number) {
 }
 
 describe("rebounds (career, arcade)", () => {
-  it("a centre gets his share of the boards, and offense still gets some", { timeout: 400000 }, () => {
+  it("a centre gets his share of the boards, and offense still gets some", { timeout: 500000 }, () => {
     // (A board is one in eight of them: fewer games than this and the share is mostly luck.)
-    const no = boards(false, 48);
-    const yes = boards(true, 48);
+    const no = boards(false, 96);
+    const yes = boards(true, 96);
     console.log("boards, left alone", JSON.stringify(no), "boxing", JSON.stringify(yes));
     expect(no.out).toBeGreaterThan(0);
-    expect(no.mine / no.boards).toBeGreaterThan(0.09);
-    expect(yes.mine / yes.boards).toBeGreaterThan(0.09);
-    expect(yes.off / yes.boards).toBeGreaterThan(0.1);
+    expect(no.mine / no.boards).toBeGreaterThan(0.12);
+    expect(yes.mine / yes.boards).toBeGreaterThan(0.12);
+    expect(yes.off / yes.boards).toBeGreaterThan(0.08);
     expect(yes.off / yes.boards).toBeLessThan(0.45);
   });
 });

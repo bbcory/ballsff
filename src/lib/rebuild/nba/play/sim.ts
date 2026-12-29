@@ -28,7 +28,7 @@ import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane, turnShare } fr
 import { callOf, isPerfect, type Call } from "./call";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { BIG, bigOn, bigStep, boxSpot, canPost, glutted, grip, holdsUp, postGain, postLoose, postRating, postShot, walled } from "./bigman";
+import { BIG, bigOn, bigStep, boxSpot, canPost, glutted, atHome, boxPress, grip, heldOff, holdsUp, postGain, postLoose, postRating, postShot, walled } from "./bigman";
 import { cutsOff, onHisFeet, slides, stepped } from "@/lib/park/game/onball";
 import { bothered, conOf, edgeChance, FIVE, fullGold, GOLD, goldChance, goldOf, goldRules, handOf, lands, type Gold } from "@/lib/park/game/gold";
 import { openBall, overLine, parkLines, Park, parkAfter, parkAir, parkBall, parkChase, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
@@ -307,8 +307,8 @@ export type Ev =
   /** Career, arcade (bigman.ts): why a call for the ball went unanswered, and what his screen did. */
   | { k: "answer"; n: number; e: number; why: 0 | 1 | 2 }
   | { k: "screen"; n: number; e: number; how: "set" | "hit" | "roll" | "pop" }
-  /** He pressed BOX OUT: he got inside a man, or the ball was gone before he did. */
-  | { k: "box"; n: number; e: number; how: "got" | "lost" }
+  /** He pressed BOX OUT, and at once: he has his man, or why not (too late, too far from him, the man is stronger). */
+  | { k: "box"; n: number; e: number; how: "got" | "late" | "far" | "strong" }
   /** Backing a man down, a shoulder into him: `moved` when the stronger man's lands and shifts him. */
   | { k: "bump"; n: number; e: number; on: number; moved: boolean }
   | { k: "catch"; n: number; e: number }
@@ -542,6 +542,8 @@ export class HoopSim {
   /** That press has had its word, and whom he is boxing (for the mark under the man; −1 nobody). */
   boxSaid = false;
   boxOn = -1;
+  /** The man he has boxed out, until the ball is somebody's (−1 nobody). */
+  boxHold = -1;
   /** Career, arcade: who is backing his man down, and since when. */
   post: { e: number; since: number } | null = null;
   cred = 50;
@@ -951,7 +953,7 @@ export class HoopSim {
     if (code === IN.steal && side === 1) return this.doReach(e, true);
     if (code === IN.swap && side === 1 && this.arc) return takeBall(this, e);
     // (BOX OUT is for both ends of the floor.)
-    if (code === IN.call && a === CALLS.box) return void ((this.myBox = bigOn(this) && this.loose()), (this.boxSaid = false));
+    if (code === IN.call && a === CALLS.box) return boxPress(this);
     if (side !== 0) return;
     if (code === IN.shootDown && this.loose()) return this.doContest(e);
     if (this.phase === "ft" && code !== IN.shootDown && code !== IN.shootUp) return;
@@ -3250,7 +3252,7 @@ export class HoopSim {
     let there = false;
     let ready = false;
     for (const e of this.ents) {
-      if (e.stun > 0 || e.act === "shoot") continue;
+      if (e.stun > 0 || e.act === "shoot" || heldOff(this, e)) continue;
       const d = Math.hypot(e.x - b.x, e.y - b.y);
       const reachy = flowing(this) ? 2.7 + clamp((b.dead - 45) * 0.12, 0, 4) : 2.7;
       // (Arcade: only somebody it could really get to. It used to go to the best of them within seven feet.)
@@ -3262,7 +3264,7 @@ export class HoopSim {
       // (`flow`: a ball that has got away from everybody is picked up from further off the longer it lies there.)
       if (d <= reachy && b.z <= reach) ready = true;
       const big = bigOn(this);
-      const sc = rate * (big ? BIG.rate : 0.45) + (e.box ?? 0) + boards(this, e) + (e.side === 1 ? (big ? BIG.inside : this.arc ? ARC.inside : 14) : 0) + (e.z > 0.5 ? inTheAir(this, e.big === 2 ? 34 : 12) : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * (big ? BIG.dice : 60) + (this.career ? (all ? FULL.reb.pull : 0) + this.bx(e.pl, "rebchaser") + this.bx(e.pl, e.side === 1 ? "boxout" : "worm") + this.sig(e.pl, "sig.glass") : 0);
+      const sc = rate * (big ? BIG.rate : 0.45) + (e.box ?? 0) + atHome(this, e) + boards(this, e) + (e.side === 1 ? (big ? BIG.inside : this.arc ? ARC.inside : 14) : 0) + (e.z > 0.5 ? inTheAir(this, e.big === 2 ? 34 : 12) : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * (big ? BIG.dice : 60) + (this.career ? (all ? FULL.reb.pull : 0) + this.bx(e.pl, "rebchaser") + this.bx(e.pl, e.side === 1 ? "boxout" : "worm") + this.sig(e.pl, "sig.glass") : 0);
       // (Arcade: it goes to somebody who has a hand there, or as good as. One who has only just arrived under it wins it from nobody.)
       const close = this.arc ? ARC.grab[e.side]! + nose(this, e, rate) : 0;
       const at = !this.arc || (d <= reachy + close && b.z <= reach + close);
