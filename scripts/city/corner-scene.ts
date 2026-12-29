@@ -1006,7 +1006,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   });
   await rest();
   // A few pigeons on the road by the square: every so often something startles them, they go up, round over the street and come down again.
-  const FLOCK: V3 = [9.5, 0.62, -15];
+  // (At the road: their feet are at nought of their own, so any height here is air under them.)
+  const FLOCK: V3 = [9.5, 0.04, -15];
   const gulls = (() => {
     // (Two pieces: the bodies, which never change shape, and the wings, folded small on the ground and beating in the air.)
     const made = [{ v: [] as number[], c: [] as number[] }, { v: [] as number[], c: [] as number[] }] as const;
@@ -1031,18 +1032,19 @@ export async function corner(o: CornerOf): Promise<Corner> {
         }
         g.dispose();
       };
-      lump("#8b909b", [0, 0.36, -0.02], 0.26, 0.24, 0.42);
-      lump("#848a96", [0, 0.48, 0.2], 0.17, 0.2, 0.2);
-      lump("#747b89", [0, 0.58, 0.27], 0.11, 0.16, 0.12);
-      lump("#666f7e", [0, 0.68, 0.32], 0.13, 0.13, 0.14);
-      tri(0, "#2f3238", [-0.035, 0.69, 0.44], [0.035, 0.69, 0.44], [0, 0.66, 0.57]);
-      tri(0, "#4a505c", [-0.15, 0.4, -0.36], [0.15, 0.4, -0.36], [0, 0.33, -0.76]);
+      // Three greys and no more: a pale body, dark wings and tail against it, a darker head on a neck of its own with a bright beak. Four near greys
+      // in lumps one inside the next were crumpled paper.
+      lump("#a9b2c2", [0, 0.37, -0.02], 0.25, 0.22, 0.4);
+      lump("#465066", [0, 0.54, 0.26], 0.13, 0.22, 0.15);
+      lump("#465066", [0, 0.72, 0.35], 0.14, 0.13, 0.16);
+      tri(0, "#f0a840", [0, 0.79, 0.47], [0, 0.66, 0.47], [0, 0.68, 0.7]);
+      tri(0, "#2c313d", [-0.17, 0.42, -0.34], [0.17, 0.42, -0.34], [0, 0.36, -0.82]);
       for (const side of [-1, 1]) {
-        // (The folded wing with its two dark bars, and the green on its neck: without them a bird on the road was a pale lump.)
-        tri(0, "#596070", [side * 0.27, 0.48, 0.2], [side * 0.27, 0.3, -0.12], [side * 0.08, 0.42, -0.66]);
-        for (const z of [-0.16, -0.34]) tri(0, "#23262e", [side * 0.285, 0.46, z], [side * 0.28, 0.32, z - 0.06], [side * 0.27, 0.44, z - 0.08]);
-        tri(0, "#3f7a68", [side * 0.175, 0.6, 0.3], [side * 0.19, 0.48, 0.34], [side * 0.15, 0.5, 0.14]);
-        tri(0, "#c4625a", [side * 0.1, 0.14, 0.04], [side * 0.14, 0, 0.14], [side * 0.08, 0, 0.02]);
+        // (The folded wing, one long leaf along the flank.)
+        tri(0, "#4f5668", [side * 0.22, 0.52, 0.18], [side * 0.3, 0.3, -0.06], [side * 0.23, 0.47, -0.32]);
+        tri(0, "#2c313d", [side * 0.23, 0.47, -0.32], [side * 0.3, 0.3, -0.06], [side * 0.04, 0.44, -0.7]);
+        tri(0, "#f0a840", [side * 0.138, 0.8, 0.4], [side * 0.14, 0.755, 0.43], [side * 0.14, 0.76, 0.37]);
+        tri(0, "#c4625a", [side * 0.1, 0.18, 0.04], [side * 0.16, 0, 0.16], [side * 0.07, 0, 0.0]);
         tri(1, "#c6cbd4", [side * 0.16, 0.5, 0.26], [side * 0.16, 0.46, -0.26], [side * 0.95, 0.48, -0.08]);
         tri(1, "#3f4552", [side * 0.95, 0.48, -0.08], [side * 0.16, 0.46, -0.26], [side * 1.35, 0.46, -0.45]);
         for (const out of [0, 0, 0.8, 0.8, 0, 1.2]) wing.push([out * s, i]);
