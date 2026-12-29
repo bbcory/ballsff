@@ -15,6 +15,7 @@ import { arriveWords } from "@/lib/career/arrive-words";
 import { AfterGame } from "@/components/career/after";
 import { ContractTalks } from "@/components/career/contract-talks";
 import { DraftNight } from "@/components/career/draft-night";
+import { TUNE } from "@/components/career/draft-hug/hug";
 import { Farewell } from "@/components/career/farewell";
 import { StoryView } from "@/components/career/story-view";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "@/components/career/slots";
@@ -26,6 +27,8 @@ import { blankBuild, settle } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
 import { writeCareer, cardOf, deleteCareer } from "@/lib/career/store";
 
+// (The hug's numbers, so a script can try others on the screen.)
+(window as unknown as { __hug: unknown }).__hug = TUNE;
 const q = new URLSearchParams(location.search);
 const go = q.get("go") ?? "home";
 const sport = (q.get("sport") ?? "nba") as CareerSport;

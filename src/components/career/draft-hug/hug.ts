@@ -8,10 +8,10 @@ import { BONES } from "@/components/rebuild/athlete/athlete-data";
 import type { Face, Features } from "@/components/rebuild/athlete/mood";
 import { clearArm, type Posed } from "@/components/rebuild/nba/gameday/post-contact";
 
-/** Seconds: the name is read, the face changes; the parent has him; it fades to the stage. */
-export const HEARS = 0.4;
-export const HOLDS = 1.45;
-export const ENDS = 5.2;
+/** Seconds: the name is read and his face changes; it cuts to the hug, which holds still; it fades to the stage. */
+export const HEARS = 0.3;
+export const HOLDS = 1.05;
+export const ENDS = 4.8;
 
 export interface Person {
   /** Moved and turned by the hug; the man himself stands in it at nought. */
@@ -33,15 +33,13 @@ const JOY = { smile: 1, open: 0.45, wide: 0.3, teeth: 1, brow: 0.3, inner: 0.95,
 const MELT = { smile: 0.15, press: 0.2, inner: 1, brow: 0.15, eyes: -0.65, under: 0.6, frown: 0.45, fold: 0.4 };
 const PROUD = { smile: 0.8, wide: 0.15, brow: 0.1, inner: 1, eyes: -0.6, under: 1, fold: 1, press: 0.3 };
 
-/** How far each has his eyes shut (0 to 1), and how far the arms have gone round. */
+/** What the faces and the little squeeze do at `t`. The arms do not move: they are round from the cut on. */
 export function at(t: number) {
-  const u = t - HOLDS + 0.3;
   return {
     hears: ease((t - HEARS) / 0.25),
-    arms: ease(u / 0.55),
-    shut: ease((u - 0.3) / 0.3),
-    melt: ease((t - HOLDS) / 0.5),
-    joy: ease((t - 2.9) / 0.9),
+    smiles: ease((t - 0.65) / 0.35),
+    joy: ease((t - 2.8) / 0.9),
+    squeeze: Math.sin(Math.PI * ease((t - 2.3) / 1.2)),
   };
 }
 
@@ -85,115 +83,186 @@ export function inside(a: Person, b: Person) {
   return worst;
 }
 
-/** The parent's hand on the back of his head: which arm, from where on it (his head's own: back is -z), how far off its middle. */
-export const HAND = { s: 1, out: [0, 0.45, -1] as [number, number, number], r: 0.085, up: 0.045 };
+/**
+ * Every number of the one pose, each tried on the screen. Turns are radians of a bone; `side`, `high` and places on a body are in
+ * that body's height; `yaw` is how far round from the side toward behind the parent the pair is seen.
+ * `tall` is for two of a size, `low` for a parent well below him.
+ */
+export const TUNE = {
+  tall: {
+    yaw: 0.45, side: 0.075, gap: 0.18, bend: 0.1, sink: 0,
+    him: { spine: [0.1, 0, 0], chest: [0.08, 0, 0], neck: [0, 0.15, 0], head: [-0.15, 0.35, 0] },
+    them: { spine: [0.06, 0, 0], chest: [0, 0, 0], neck: [-0.05, -0.5, 0], head: [-0.05, -1.1, -0.15] },
+    /** The parent's hands: behind his neck (from where on his head, in his head's own turn) and low on his back. */
+    headArm: 1, head: [1, -0.6, -0.4], headR: 0.06, headUp: -0.04, backHigh: -0.3,
+    /** His hands behind the parent: how far up their back (0 the small of it, 1 the shoulders) and how far round each side. */
+    near: [-0.3, 0.8], far: [0.6, -0.5],
+    dist: 0.98, drop: 0.1, lift: 0.12, shift: 0.15,
+  },
+  low: {
+    yaw: 0.45, side: 0.1, gap: 0.25, bend: 0.2, sink: 0.15,
+    him: { spine: [0.1, 0, 0], chest: [0.08, 0, 0], neck: [0, 0.15, 0], head: [-0.15, 0.35, 0] },
+    them: { spine: [0.06, 0, 0], chest: [0, 0, 0], neck: [-0.05, -0.5, 0], head: [-0.05, -1.1, -0.15] },
+    headArm: 1, head: [1, -0.6, -0.4], headR: 0.06, headUp: -0.04, backHigh: -0.3,
+    near: [-0.6, 0.5], far: [0.6, -0.5],
+    dist: 1.18, drop: 0.16, lift: 0.12, shift: 0.1,
+  },
+};
+
+/** The parent is well below him: their head is under his, not beside it. */
+const low = (him: Person, them: Person) => him.H - them.H > 0.35;
+const cut = (him: Person, them: Person) => (low(him, them) ? TUNE.low : TUNE.tall);
 
 /** A hand onto him: reached toward a place on him, then laid on it, palm in. `round`: the middle of what it lies on. */
-function lay(p: Person, s: 0 | 1, round: THREE.Vector3, out: THREE.Vector3, r: number, k: number) {
-  p.ath.stretch(s, C.copy(round).addScaledVector(out, r), k);
-  p.ath.hug(s, round, r, k);
+function lay(p: Person, s: 0 | 1, round: THREE.Vector3, out: THREE.Vector3, r: number) {
+  p.ath.stretch(s, C.copy(round).addScaledVector(out, r), 1);
+  p.ath.hug(s, round, r, 1);
 }
 
-/** The parent is well below him: their head is under his, not in front of it. */
-const low = (him: Person, them: Person) => him.H - them.H > 0.35;
-/** How far each stands to the side, so the heads pass (times the size of the pair). */
-const apart = (him: Person, them: Person) => (low(him, them) ? 0.3 : 0.5);
+type Kept = { bones: [THREE.Vector3, THREE.Quaternion][]; at: THREE.Vector3 };
+const keep = (p: Person): Kept => ({ bones: p.ath.bones.map((b) => [b.position.clone(), b.quaternion.clone()]), at: p.at.position.clone() });
+function put(p: Person, k: Kept) {
+  p.ath.bones.forEach((b, i) => (b.position.copy(k.bones[i]![0]), b.quaternion.copy(k.bones[i]![1])));
+  p.at.position.copy(k.at);
+}
+const SIGN = [-1, 1] as const;
+const facing = (p: Person, side: 0 | 1) => p.at.rotation.set(0, (SIGN[side] * Math.PI) / 2, 0);
 
-/**
- * Both of them, `t` seconds in. They face each other along x, a little to each other's side so the heads pass.
- * The taller one comes down to the other: it is what a seven-footer does with his mother.
- */
-export function pose(him: Person, them: Person, t: number, dt = 1 / 30) {
-  const m = at(t);
-  const size = (him.H + them.H) / 2 / 6.4;
-  const tall = (him.H - them.H) / size;
-  const bend = Math.max(-0.45, Math.min(1.15, tall * 0.8));
-  // (His arms go round below the shoulders, so the parent's can reach up to his head.)
-  // (A lot taller: he sinks a little too, as with bent knees. The shot is from the waist up.)
-  const sink = Math.max(0, tall - 0.15) * 0.55 * size;
-  const near = ease((t - HOLDS + 0.45) / 0.55);
-  const aside = apart(him, them) * size;
-  const rock = 0.03 * Math.sin((t - HOLDS) * 3.2) * m.arms;
+/** The one pose, worked out once: him standing alone, and the two holding each other. */
+function work(him: Person, them: Person) {
+  const n = cut(him, them);
+  const size = (him.H + them.H) / 2;
+  him.at.position.set(0, 0, 0);
+  facing(him, 0);
+  stand(him, 0.3, 0);
+  him.at.updateMatrixWorld(true);
+  const alone = keep(him);
 
-  him.face?.wears({ ...(t < HOLDS ? mix(WAIT, WOW, m.hears) : mix(mix(WOW, MELT, m.melt), JOY, m.joy)), shut: m.shut, tears: m.melt });
-  them.face?.wears({ ...PROUD, shut: m.shut });
+  // A parent well below him may not get a hand to his neck: then he comes down further, a little at a time.
+  let best: (ReturnType<typeof held> & { more: number }) | null = null;
+  for (let more = 0; more <= (low(him, them) ? 0.31 : 0); more += 0.15) {
+    const h = held(him, them, n, more);
+    if (!best || h.miss < best.miss - 0.04) best = { ...h, more };
+    if (h.miss < 0.09 * them.H) break;
+  }
+  return { alone, him: best!.him, them: best!.them };
+}
 
-  // While he hears it he is alone in the picture.
-  them.at.visible = t >= HOLDS - 0.45;
-  let gap = (3.6 - (3.6 - 1.05) * near) * size;
-  for (let go = 0; go < 6; go++) {
-    him.at.position.set(gap / 2, -sink * near, aside);
-    him.at.rotation.set(0, -Math.PI / 2 + rock, 0);
-    them.at.position.set(-gap / 2, -Math.max(0, -tall - 0.15) * 0.55 * size * near, -aside);
-    them.at.rotation.set(0, Math.PI / 2 + rock, 0);
-    stand(him, 0.3 + t * 0.05, t);
-    stand(them, 0.5 + t * 0.04, t);
-    him.face?.frame(go ? 0 : dt);
-    them.face?.frame(go ? 0 : dt);
-    const k = m.arms;
-    const down = Math.max(0, bend);
-    const up = Math.max(0, -bend);
-    turn(him, "spine", (0.1 + down * 0.55) * k);
-    turn(him, "chest", (0.08 + down * 0.45) * k);
-    turn(him, "neck", 0.1 * k, 0.1 * k, 0.12 * k);
-    turn(him, "head", (0.06 - down * 0.45) * k, 0.45 * k, 0.16 * k);
-    turn(them, "spine", (0.05 + up * 0.55) * k);
-    turn(them, "chest", up * 0.4 * k);
-    turn(them, "neck", -0.05 * k, 0, 0.1 * k);
-    turn(them, "head", -0.05 * k, 0.2 * k, 0.16 * k);
+/** The two holding each other, with him come down `more` than usual; `miss`: how far (feet) the parent's hand is from where it should lie. */
+function held(him: Person, them: Person, n: typeof TUNE.tall, more: number) {
+  const size = (him.H + them.H) / 2;
+  let gap = n.gap * size;
+  const bend = n.bend + more;
+  const sink = him.H > them.H ? Math.min(n.sink + more * 0.5, (him.H - them.H) / him.H) * (him.H - them.H) : 0;
+  for (let go = 0; go < 8; go++) {
+    him.at.position.set(gap / 2, -sink, n.side * size);
+    them.at.position.set(-gap / 2, 0, -n.side * size);
+    facing(him, 0);
+    facing(them, 1);
+    stand(him, 0.3, 0);
+    stand(them, 0.5, 0);
+    for (const [p, t, down] of [[him, n.him, bend], [them, n.them, 0]] as const) {
+      turn(p, "spine", t.spine[0]! + down * 0.55, t.spine[1]!, t.spine[2]!);
+      turn(p, "chest", t.chest[0]! + down * 0.45, t.chest[1]!, t.chest[2]!);
+      turn(p, "neck", t.neck[0]!, t.neck[1]!, t.neck[2]!);
+      turn(p, "head", t.head[0]! - down * 0.45, t.head[1]!, t.head[2]!);
+    }
     him.at.updateMatrixWorld(true);
     them.at.updateMatrixWorld(true);
     // Neither goes into the other: where the trunks or heads meet, they stand that much further off.
     const over = inside(him, them);
-    if (over <= 0.04 || go === 5) break;
-    gap += over * 1.1;
+    if (over <= 0.04 || go === 7) break;
+    gap += over * 0.8;
   }
-  if (m.arms < 0.02) return;
 
-  const k = m.arms;
-  // The parent's hand on the back of his head, the other on his back. Theirs first: his arms go round outside them.
-  // Where the back of his head is goes with how he has turned it.
+  // The parent's hands first: his arms go round outside them. The back of his head is where he has turned it.
+  const arm = n.headArm as 0 | 1;
   him.ath.bones[bone("head")]!.getWorldQuaternion(Q);
-  where(him, "head", A).addScaledVector(DIR.set(0, 1, 0).applyQuaternion(Q), HAND.up * him.H);
-  DIR.set(...HAND.out).normalize().applyQuaternion(Q);
-  lay(them, HAND.s as 0 | 1, A, DIR, HAND.r * him.H, k);
-  where(him, "chest", A).lerp(where(him, "spine", B), 0.6);
-  lay(them, (1 - HAND.s) as 0 | 1, A, DIR.set(1, 0, -0.5).normalize(), 0.092 * him.H, k);
-  for (const [s, high, side] of [[0, 0.15, 0.5], [1, -0.15, -0.5]] as const) {
-    where(them, "spine", A).lerp(where(them, "chest", B), high);
-    lay(him, s, A, DIR.set(-1, 0, side).normalize(), 0.092 * them.H, k);
+  where(him, "head", A).addScaledVector(DIR.set(0, 1, 0).applyQuaternion(Q), n.headUp * him.H);
+  DIR.set(n.head[0]!, n.head[1]!, n.head[2]!).normalize().applyQuaternion(Q);
+  lay(them, arm, A, DIR, n.headR * him.H);
+  const want = A.clone().addScaledVector(DIR, n.headR * him.H);
+  where(him, "spine", A).lerp(where(him, "chest", B), n.backHigh);
+  lay(them, (1 - arm) as 0 | 1, A, DIR.set(1, 0, arm ? -0.5 : 0.5).normalize(), 0.092 * him.H);
+  // His: the one by the camera low round the parent's back, the other higher.
+  for (const [s, [high, side]] of [[0, n.near], [1, n.far]] as const) {
+    where(them, "spine", A).lerp(where(them, "chest", B), high!);
+    lay(him, s, A, DIR.set(-1, 0, side!).normalize(), 0.092 * them.H);
   }
   const posed = (p: Person): Posed => ({ bones: p.ath.bones, H: p.H });
-  for (let go = 0; go < 5; go++) {
+  for (let go = 0; go < 6; go++) {
     for (const s of [0, 1] as const) clearArm(posed(them), s, posed(him));
     for (const s of [0, 1] as const) clearArm(posed(him), s, posed(them));
   }
+  return { miss: them.ath.palm(arm, new THREE.Vector3()).distanceTo(want), him: keep(him), them: keep(them) };
 }
 
-/** Where to look from, for a screen this shape: close on him while he hears it, then the two of them over the parent's shoulder. */
+const worked = new WeakMap<Person, { them: Person; key: string; kept: ReturnType<typeof work> }>();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Both of them, `t` seconds in. Before the cut he is alone, turned to the camera; from it on they hold one pose and only breathe.
+ * The camera always looks from the same side and the two are turned to it, so his skin has one light in every shot.
+ */
+export function pose(him: Person, them: Person, t: number, dt = 1 / 30) {
+  const m = at(t);
+  const n = cut(him, them);
+  const key = JSON.stringify(n);
+  let w = worked.get(him);
+  if (!w || w.them !== them || w.key !== key) worked.set(him, (w = { them, key, kept: work(him, them) }));
+  const hugging = t >= HOLDS;
+  them.at.visible = hugging;
+  const breath = Math.sin(t * 2.4);
+
+  if (!hugging) {
+    put(him, w.kept.alone);
+    // Turned to the camera (+z), a touch off it.
+    him.at.rotation.set(0, 0.28, 0);
+  } else {
+    put(him, w.kept.him);
+    put(them, w.kept.them);
+    facing(him, 0);
+    facing(them, 1);
+    const close = 0.012 * m.squeeze * (him.H + them.H) / 2;
+    him.at.position.x -= close;
+    them.at.position.x += close;
+    turn(him, "chest", 0.008 * breath);
+    turn(them, "chest", -0.008 * breath);
+    for (const p of [him, them]) {
+      p.at.position.applyAxisAngle(UP, n.yaw);
+      p.at.rotation.y += n.yaw;
+    }
+  }
+  him.face?.wears({ ...(!hugging ? mix(mix(WAIT, WOW, m.hears), JOY, m.smiles * 0.45) : mix(MELT, JOY, m.joy)), shut: hugging ? 1 : 0, tears: hugging ? 1 : 0 });
+  them.face?.wears({ ...PROUD, shut: 1 });
+  him.face?.frame(hugging && t - dt < HOLDS ? 5 : dt);
+  them.face?.frame(hugging && t - dt < HOLDS ? 5 : dt);
+  him.at.updateMatrixWorld(true);
+  them.at.updateMatrixWorld(true);
+}
+
+/** Where to look from, for a screen this shape: close on him while he hears it, then the two of them, cheek to cheek. */
 export function view(him: Person, them: Person, t: number, aspect: number, cam: THREE.PerspectiveCamera) {
   const size = (him.H + them.H) / 2 / 6.4;
+  const n = cut(him, them);
   cam.aspect = aspect;
-  const tanW = (fov: number) => Math.tan((fov * Math.PI) / 360) * Math.min(aspect, 1.2);
-  if (t < HOLDS - 0.45) {
-    cam.fov = 30;
+  cam.fov = 30;
+  const tanW = Math.tan((30 * Math.PI) / 360) * Math.min(aspect, 1.2);
+  if (t < HOLDS) {
     where(him, "head", A);
-    const d = ((1.55 - 0.28 * ease(t / 1)) * size) / tanW(30);
-    // (He faces -x.)
-    cam.position.set(A.x - d, A.y - 0.1 * size, A.z + d * 0.22);
-    cam.lookAt(A.x, A.y - 0.25 * size, A.z);
+    const d = ((1.12 - 0.22 * ease(t / HOLDS)) * size) / tanW;
+    cam.position.set(A.x, A.y - 0.05 * size, A.z + d);
+    cam.lookAt(A.x, A.y - 0.05 * size, A.z);
   } else {
-    cam.fov = 33;
     where(him, "head", A);
     where(them, "head", B);
     const mid = C.copy(A).add(B).multiplyScalar(0.5);
-    const u = t - HOLDS;
-    const d = ((1.3 - 0.07 * Math.max(0, u)) * size) / tanW(33);
-    // A shorter parent: from the side, his face over their shoulder. One his size: over the parent's shoulder, the two heads side by side.
-    if (low(him, them)) DIR.set(-0.08 + 0.04 * u, 0.14, 1).normalize();
-    else DIR.set(-0.62 + 0.03 * u, 0.15, 0.8).normalize();
+    // (A little to one side of the two, where the parent's hand is.)
+    mid.x += n.shift * size;
+    const d = ((n.dist - 0.02 * (t - HOLDS)) * size) / tanW;
+    DIR.set(0, n.lift, 1).normalize();
     cam.position.copy(mid).addScaledVector(DIR, d);
-    cam.lookAt(mid.x, mid.y - 0.38 * size, mid.z);
+    cam.lookAt(mid.x, mid.y - n.drop * size, mid.z);
   }
   cam.updateProjectionMatrix();
 }
