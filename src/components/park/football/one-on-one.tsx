@@ -23,6 +23,8 @@ export interface OneHooks {
   ended(s: BallSeen): void;
   /** The ball in every picture: for the words of somebody's first go. */
   sees(s: FirstSeen & CoverSeen, at: (x: number, y: number, z: number) => readonly [number, number, number, boolean]): void;
+  /** Somebody's very first three balls: the corner is kind (rebuild/play/open-one.ts). */
+  gentle?(): boolean;
   /** Where its balls start, in place of the practice's own line; and the ground from there (lib/park/football/one/go.ts, ONE.ground). */
   los: number;
   room: { left: number; right: number; far: number };
@@ -61,6 +63,7 @@ export function useOne(/** He covers. */ cover = false) {
       sooner: (feel) => (feel === "C" ? ONE.sooner.C : ONE.sooner.B),
       room: { left: 0, right: FIELD_W, far: ONE.ground.far },
       next: () => nextBall(at.current.go, at.current.goes, cover),
+      gentle: () => learns.on && at.current.goes === 0 && at.current.go.balls.length < 3,
       ended: (s) => {
         const c = at.current, facts = countBall(c, s);
         // (The end of a go waits until he stands again after the last ball: its hit and its word are seen first.)

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useApp } from "./use-app";
+import { ArcadeSwitch } from "@/components/admin/arcade-switch";
 import { BetaTesters } from "../beta-testers";
 import { LaunchCard } from "./launch-card";
 import { RealismCheck } from "../nfl-door";
@@ -77,6 +78,8 @@ export function Settings({ replay }: { replay: () => void }) {
         <p className="mt-2 text-muted-foreground">Franchises are kept on this phone only. Deleting the app or clearing its data deletes them, and they don't move to a new phone.</p>
       </div>
 
+      <ArcadeSwitch className="mt-4" />
+
       {isSiteAdmin && (
         <>
           <h2 className="rx-h !mb-2">Only you see this</h2>
@@ -84,7 +87,7 @@ export function Settings({ replay }: { replay: () => void }) {
           <button type="button" onClick={() => setTesters(true)} className={`${ROW} rx-panel mt-2`}>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold">Beta testers</span>
-              <span className="block text-[13px] text-muted-foreground">Give people access to Gameday, or take it away.</span>
+              <span className="block text-[13px] text-muted-foreground">Give people Gameday and the new version to try, or take it away.</span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>

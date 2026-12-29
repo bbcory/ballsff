@@ -30,6 +30,10 @@ export interface Spot {
   way?: WayName;
   /** Only by day (false) or only after dark (true), and dressed for it, whatever the hour the street is built at. */
   night?: boolean;
+  /** One of a scene's (street-scenes.ts): placed by it every picture; never swapped, never in anybody's way. */
+  play?: boolean;
+  /** Not a person but a thing that the scene moves: pieces and their colours. `look` only says "full size". */
+  thing?: [THREE.BufferGeometry, string][];
 }
 /** How somebody at this spot stands. (None: he walks, sits, or hangs on a fence.) */
 export const standsAs = (s: Spot): WayName | undefined => s.way ?? wayFor(s.pose ?? s.look.pose, s.x, s.z);
@@ -43,11 +47,38 @@ STEPS["push"] = { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: 
 /** Both arms in the air: somebody cheering (street-catch.ts). */
 const CHEERING: (typeof STEPS)[string] = { drop: 0, knee: [0.48, 1.62, 0.05], foot: [0.6, 0.2, 0], lean: -0.08, right: { elbow: [1.45, 5.25, 0.15], hand: [1.65, 6.55, 0.3], raise: 0.1 } };
 for (const n of ["walk-phone", "walk-pockets"]) STEPS[n] = STEPS["walk"]!;
+// (The scenes', street-scenes.ts: a ball held, dribbled and shot, a guard, a clap, a throw, a catch, a press lying down and who counts it.)
+{
+  type Arm = [number, number, number];
+  const arm = (elbow: Arm, hand: Arm) => ({ elbow, hand, raise: 1 });
+  const stands = (right: [Arm, Arm], left = right, more: Partial<(typeof STEPS)[string]> = {}) => ({ drop: 0, knee: [0.48, 1.62, 0.05] as Arm, foot: [0.6, 0.2, 0] as Arm, lean: 0.05, right: arm(...right), left: arm(...left), ...more });
+  const low = { drop: 0.35, knee: [0.72, 1.45, 0.35] as Arm, foot: [0.95, 0.2, 0.1] as Arm, lean: 0.18 };
+  const lies = { knee: [0.6, 1.9, 0.1] as Arm, foot: [0.7, 1.2, -2.3] as Arm, lean: 0 };
+  Object.assign(STEPS, {
+    "s-ready": stands([[1.15, 3.7, 0.3], [0.8, 3.45, 0.95]]),
+    "s-dribble": stands([[1.15, 3.35, 0.55], [0.95, 2.55, 1.1]], [[1.45, 3.6, 0.1], [1.6, 3.3, 0.7]], low),
+    "s-up": stands([[0.95, 5.1, 0.55], [0.45, 6.25, 0.75]]),
+    "s-guard": stands([[1.75, 3.85, 0.4], [2.45, 4.15, 0.85]], undefined, low),
+    "s-clap-open": stands([[1.15, 3.85, 0.55], [0.9, 4.25, 1.1]]),
+    "s-clap-shut": stands([[1.0, 3.8, 0.65], [0.08, 4.25, 1.15]]),
+    "s-throw-back": stands([[1.45, 4.95, -0.45], [1.1, 5.85, -0.75]], [[1.0, 4.2, 0.7], [0.65, 4.35, 1.45]]),
+    "s-throw-out": stands([[0.95, 4.55, 1.0], [0.3, 4.2, 1.8]], [[1.15, 3.6, -0.05], [1.1, 2.9, 0.2]]),
+    "s-catch": stands([[1.05, 4.0, 0.7], [0.3, 4.3, 1.5]]),
+    "s-lie-down": stands([[1.6, 4.3, 0.15], [0.95, 4.5, 0.75]], undefined, lies),
+    // (The press from the chest up, the elbows coming in from the sides as the bar rises.)
+    "s-lie-1": stands([[1.45, 4.35, 0.45], [0.95, 4.5, 1.15]], undefined, lies),
+    "s-lie-2": stands([[1.3, 4.4, 0.75], [0.95, 4.5, 1.55]], undefined, lies),
+    "s-lie-up": stands([[1.15, 4.45, 1.05], [0.95, 4.5, 1.95]], undefined, lies),
+    "s-spot": stands([[1.0, 3.75, 0.55], [0.75, 3.95, 1.35]], undefined, { lean: 0.35 }),
+    "s-count": stands([[1.15, 4.15, 0.55], [0.75, 5.15, 0.85]], [[1.3, 3.75, -0.1], [0.75, 3.2, 0.05]]),
+  });
+}
 /** How they stand before the shader makes them walk: legs straight, arms down (`live`). */
 const EASY: typeof STEPS = {
   walk: { ...STEPS["walk"]!, right: { elbow: [0.98, 3.7, -0.04], hand: [0.88, 2.84, 0.14], raise: 1 }, left: { elbow: [0.98, 3.7, -0.04], hand: [0.88, 2.84, 0.14], raise: 1 } },
   carry: STEPS["carry"]!,
   push: STEPS["push"]!,
+  ...Object.fromEntries(Object.entries(STEPS).filter(([n]) => n.startsWith("s-"))),
   // (For those who come, wait and go: a phone in one hand, or both in the pockets, whether they stand or walk.)
   "walk-phone": { ...STEPS["walk"]!, right: { elbow: [0.98, 3.72, 0.12], hand: [0.42, 3.86, 1.0], raise: 1 }, left: { elbow: [0.98, 3.7, -0.04], hand: [0.88, 2.84, 0.14], raise: 1 }, phone: true },
   "walk-pockets": { ...STEPS["walk"]!, right: { elbow: [1.16, 3.72, -0.3], hand: [0.8, 3.12, 0.1], raise: 1 }, left: { elbow: [1.16, 3.72, -0.3], hand: [0.8, 3.12, 0.1], raise: 1 } },
@@ -58,7 +89,8 @@ const [SWING, LEG] = [0.45, 2.63];
 export const strideOf = (l: FigureLook): number => 4 * SWING * LEG * l.size * l.wide;
 const DARK = "#17131c";
 function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[]; limb: number[]; kind: number[]; side: Side[] }, live = false) {
-  const steps = as in STEPS && !live;
+  const steps = as in STEPS && !live && !as.startsWith("s-");
+  const lies = as.startsWith("s-lie");
   const goes = as in STEPS && live;
   const way = as.startsWith("way-") ? WAYS[as.slice(4) as WayName] : null;
   const pose = way ? (farPose(asBuilt(way, l.age, l.wide)) as (typeof POSES)[string]) : (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as]!);
@@ -106,6 +138,8 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
 
     if (y > sh + 0.45) [x, y, z] = [x * big, sh + 0.45 + (y - sh - 0.45) * big, hz + (z - hz) * big];
     if (steps) y -= ST;
+    // (On the bench: on their back, head toward -z, the middle of them 2.6 feet up.)
+    if (lies) [y, z, ny, nz] = [2.6 + z, -y, nz, -ny];
     v.set(x, y, z).applyMatrix4(m);
     out.p.push(v.x, v.y, v.z);
     v.set(nx, ny, nz).applyMatrix3(nm).normalize();
@@ -115,7 +149,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     // (For the finish: 1 skin, 2 hair, 0 everything that is cloth or a thing.)
     out.kind.push(part === 1 || skinned.has(part) ? 1 : part === 2 || hairy.has(part) ? 2 : part === 5 || part === 6 || part > 7 ? 3 : printed / 10);
     out.side.push(at_);
-    out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) && !(pocketed && limb === 2) ? limb : 0);
+    out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) && !(pocketed && limb === 2) && !(as.startsWith("s-") && Math.abs(limb) === 2) ? limb : 0);
   };
   for (let t = 0; t < P.count; t += 3) {
     let part = K.getX(t);
@@ -245,7 +279,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     ball(0.6, 0, hy - 0.45, hz - 0.3, [1.08, 1.35, 0.62]);
     for (const s of [-1, 1]) ball(0.22, s * 0.56, hy - 0.38, hz + 0.02, [0.8, 2.3, 1.1]);
   } else if (head === "bald" && l.age > 60) for (const s of [-1, 1]) ball(0.3, s * 0.42, hy - 0.02, hz - 0.3, [0.75, 0.8, 1]);
-  if (waysOn) settle(out, from, m, way ? asBuilt(way, l.age, l.wide) : null, head, sh, pose.lean + 0.06);
+  if (waysOn && !lies) settle(out, from, m, way ? asBuilt(way, l.age, l.wide) : null, head, sh, pose.lean + 0.06);
 }
 /** The courts' cloth (courts/people.ts), for figures colored by their corners. */
 /** Seconds, for those who stand: told by whichever of them is drawn first in a picture. */
@@ -412,7 +446,7 @@ export class CityFigures {
       this.at.push(new THREE.Vector4(s.x, s.z, s.turn, 0));
       this.body.push(new THREE.Vector4(w, h, s.y ?? 0, 0));
       this.look.push(0);
-      this.stir.push(new THREE.Vector2(...stirOf(standsAs(s), s.look.age, (s.pose ?? s.look.pose).startsWith("sit"))));
+      this.stir.push(new THREE.Vector2(...(s.thing || (s.play && s.pose?.startsWith("s-")) ? ([0, 0] as const) : stirOf(standsAs(s), s.look.age, (s.pose ?? s.look.pose).startsWith("sit")))));
       this.whole.push(1);
       this.looks.push(s.look);
     }
@@ -449,7 +483,17 @@ export class CityFigures {
     list.forEach((s, i) => {
       const [h, w] = [s.look.size, s.look.size * s.look.wide];
       const m = moves ? new THREE.Matrix4() : new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y ?? 0, s.z), new THREE.Quaternion().setFromAxisAngle(up, s.turn), new THREE.Vector3(w, h, w));
-      one(s.look, (standsAs(s) ? `way-${standsAs(s)}` : s.pose ?? s.look.pose) as FigurePose, s.night ?? night, m, out, moves);
+      if (s.thing) {
+        for (const [b0, colour] of s.thing) {
+          const b = (b0.index ? b0.toNonIndexed() : b0.clone()).applyMatrix4(m), c = new THREE.Color(colour);
+          const [p, n] = [b.getAttribute("position"), b.getAttribute("normal")];
+          for (let k = 0; k < p.count; k++) {
+            out.p.push(p.getX(k), p.getY(k), p.getZ(k)), out.n.push(n.getX(k), n.getY(k), n.getZ(k)), out.c.push(c.r, c.g, c.b);
+            out.kind.push(3), out.limb.push(0), out.side.push(0 as Side);
+          }
+          b.dispose();
+        }
+      } else one(s.look, (standsAs(s) ? `way-${standsAs(s)}` : s.pose ?? s.look.pose) as FigurePose, s.night ?? night, m, out, moves);
       while (who.length < out.p.length / 3) who.push(from + i);
     });
     const loose = new THREE.BufferGeometry();

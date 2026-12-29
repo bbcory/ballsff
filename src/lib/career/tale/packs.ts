@@ -11,6 +11,8 @@ const SPORT: Record<CareerSport, Load | null> = {
   nba: () => import("../nba/tale").then((m) => m.PACK),
   nfl: () => import("../nfl/tale").then((m) => m.PACK),
 };
+/** The short ending for a career that stops before the last chapter (ending.ts). */
+const END: Load = () => import("./ending").then((m) => m.ENDING);
 const SHARED: Load = () => import("./shared").then((m) => m.SHARED);
 /** The later chapters of the league story, both sports: the arcade look only (the site admin's) until Cory has read them. */
 const CHAPTER: Partial<Record<CareerSport, Load[]>> = {
@@ -20,5 +22,5 @@ const CHAPTER: Partial<Record<CareerSport, Load[]>> = {
 
 /** The sport's own story first, then the people both sports share. */
 export async function loadPacks(sport: CareerSport): Promise<TalePack[]> {
-  return Promise.all([SPORT[sport], SHARED, ...(arcadeOn() ? (CHAPTER[sport] ?? []) : [])].filter((x): x is Load => !!x).map((x) => x()));
+  return Promise.all([SPORT[sport], SHARED, ...(arcadeOn() && CHAPTER[sport] ? [...CHAPTER[sport]!, END] : [])].filter((x): x is Load => !!x).map((x) => x()));
 }
