@@ -115,7 +115,7 @@ export class OpenOne extends AirPractice {
     return this.leaves9 ?? Infinity;
   }
   /** Seconds since the snap. */
-  private get since() {
+  get since() {
     return this.snapped < 0 ? 0 : this.t - this.snapped;
   }
   /** Where a ball thrown now would come down on his man, and how long it would take. */

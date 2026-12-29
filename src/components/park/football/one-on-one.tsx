@@ -10,6 +10,7 @@ import type { BallSeen } from "@/lib/park/football/one/facts";
 import { goOver, goPoints, goScore, lights, MOST, newGo, nextBall, ONE, pointsOf, type Go, type Light } from "@/lib/park/football/one/go";
 import { firstOver, firstWord, playing, isFirst, nothingDone, type FirstSeen } from "@/lib/park/football/one/first";
 import { type CoverSeen, coverUndone, coverWord } from "@/lib/park/football/one/first-cover";
+import { getOpenOn } from "@/lib/park/football/one/open";
 import { bestOne, keepOne } from "@/lib/park/football/one/kept";
 import { goldNow, goldOn } from "@/lib/park/gold-gloves";
 import { FIELD_W } from "@/lib/rebuild/play/design";
@@ -79,7 +80,7 @@ export function useOne(/** He covers. */ cover = false) {
       sees: (s, seenAt) => {
         setQuiet(playing(s));
         if (!learns.on) return;
-        const due = cover ? coverWord(s, learns.covers) : firstWord(s, learns.done), aim = s.free.ball?.aim;
+        const due = cover ? coverWord(s, learns.covers) : firstWord(s, learns.done, getOpenOn()), aim = s.free.ball?.aim;
         setWord(due);
         if (due === "run" && aim) {
           const [x, y, , seen] = seenAt(aim.x, aim.y, 0.03);
@@ -132,7 +133,7 @@ export function OneOver({ cover = false, onSide, go, was, got, closed, onAgain, 
         </>
       )}
       {onAlone && !over && (
-        <button type="button" onClick={onAlone} className={`pointer-events-auto absolute left-[max(0.75rem,var(--side-l,0px))] top-[max(0.75rem,var(--safe-top,0px))] h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground transition-opacity duration-150 ${quiet ? "!pointer-events-none opacity-0" : ""}`} aria-hidden={quiet}>
+        <button type="button" onClick={onAlone} className={`pointer-events-auto absolute left-[calc(max(0.75rem,var(--side-l,0px))+3.5rem)] top-[max(0.75rem,var(--safe-top,0px))] h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground transition-opacity duration-150 ${quiet ? "!pointer-events-none opacity-0" : ""}`} aria-hidden={quiet}>
           Warm up alone
         </button>
       )}
