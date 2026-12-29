@@ -53,6 +53,8 @@ const SMALL = 3.8;
 /** How quick (of the plain pace) and how long a step (of the whole one). */
 const GAITS: readonly (readonly [number, number])[] = [[1, 1], [1, 0.8], [1, 1.12], [1, 0.9], [1, 1]];
 
+/** How much room somebody who stands or walks takes, as a post (feet, their half). At 0.9 a hat or a board's nose went into them. */
+export const SOMEBODY = 1.25;
 /** So near already that it holds him no more: he can always walk away. (0.95: half of him, walk-map.ts.) */
 export const touching = (w: { x: number; z: number; r: number }, me: { x: number; z: number }): boolean => Math.hypot(w.x - me.x, w.z - me.z) < w.r + 0.95;
 
@@ -232,6 +234,59 @@ export class Strollers {
     w.back = !w.back;
     w.rest = 0.25 + ((w.i * 7 + Math.floor(w.went)) % 5) * 0.22;
     w.wait = w.side = 0;
+  }
+}
+
+/** Somebody who stands: his place, the way he looks, and `at`, where he is just now ([x, z], kept up to date in place: whoever has to go round him reads it). */
+export interface Stander {
+  figs: Figs;
+  i: number;
+  turn: number;
+  stride: number;
+  at: [number, number];
+}
+/**
+ * Those who stand about make room: he comes at one of them on foot or on his board, and they take a step or two to the side, legs and all, look after him, and go back to where they
+ * were once he is by. (They stood like posts, and he had to go round every one.) Never into a wall or into somebody else.
+ */
+export class Aside {
+  private last = NaN;
+  private readonly all: (Stander & { x: number; z: number; went: number; how: number; h: number })[] = [];
+  constructor(private readonly may: (x: number, z: number) => boolean = () => true, private readonly more: () => readonly Body2[] = () => []) {}
+  add(s: Stander) {
+    this.all.push({ ...s, at: s.at, x: s.at[0], z: s.at[1], went: s.i * 0.37, how: 0, h: 0 });
+  }
+  step(t: number) {
+    const dt = Number.isNaN(this.last) ? 0 : clamp(t - this.last, 0, 0.1);
+    this.last = t;
+    if (!dt) return;
+    const v = he.on ? Math.hypot(he.vx, he.vz) : 0, [fx, fz] = v > 1.5 ? [he.vx / v, he.vz / v] : [0, 0];
+    for (const s of this.all) {
+      // (Nobody about and he is home: nothing to work out.)
+      const home = Math.hypot(s.at[0] - s.x, s.at[1] - s.z), far = he.on ? Math.hypot(he.x - s.x, he.z - s.z) : 99;
+      if (far > 40 && home < 0.02 && !s.how) continue;
+      let [wx, wz] = [s.x, s.z];
+      const [dx, dz] = [s.x - he.x, s.z - he.z], front = dx * fx + dz * fz, side = dx * -fz + dz * fx, room = HIM + WIDE + 0.45;
+      if (v > 1.5 && front > -1.6 && front < (he.board ? Math.min(46, sight(v)) : 10) && Math.abs(side) < room) {
+        const near = side >= 0 ? 1 : -1;
+        for (const k of [near, -near]) {
+          const by = k * room - side, [x, z] = [s.x - fz * by, s.z + fx * by];
+          if (Math.abs(by) > 3.6 || !this.may(x, z) || !this.may((x + s.x) / 2, (z + s.z) / 2) || this.more().some((o) => Math.hypot(o.x - x, o.z - z) < o.r + WIDE - 0.2) || this.all.some((o) => o !== s && Math.hypot(o.at[0] - x, o.at[1] - z) < WIDE * 1.7)) continue;
+          [wx, wz] = [x, z];
+          break;
+        }
+      } else if (far < 4.5 && home > 0.05) [wx, wz] = s.at;
+      const [ex, ez] = [wx - s.at[0], wz - s.at[1]], left = Math.hypot(ex, ez), pace = (he.board && far < 46 ? 9 : 5.5) * Math.min(1, left / 0.5 + 0.2), go = Math.min(left, pace * dt);
+      // (Not into him, whatever comes: then he waits.)
+      if (left > 0.01) {
+        const [nx, nz] = [s.at[0] + (ex / left) * go, s.at[1] + (ez / left) * go];
+        if (!he.on || Math.hypot(nx - he.x, nz - he.z) > HIM + WIDE - 0.3 || Math.hypot(nx - he.x, nz - he.z) > Math.hypot(s.at[0] - he.x, s.at[1] - he.z)) (s.at[0] = nx), (s.at[1] = nz), (s.went += go / s.stride);
+      }
+      s.how += clamp((go > 0.4 * dt ? 0.55 : 0) - s.how, -5 * dt, 7 * dt);
+      s.figs.walker(s.i, s.at[0], s.at[1], s.turn, s.how > 0.02 ? s.went : 0, s.how > 0.02 ? s.how : 0);
+      const a = near(Math.atan2(he.x - s.at[0], he.z - s.at[1]) - s.turn);
+      s.figs.glance?.(s.i, (s.h += clamp((he.on && far < 11 && Math.abs(a) < 1.7 ? clamp(a, -1.1, 1.1) : 0) - s.h, -4 * dt, 4 * dt)));
+    }
   }
 }
 

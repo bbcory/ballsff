@@ -4,7 +4,7 @@ import type { Area } from "./corner-ground";
 import { CORAL, CREAM, HAND, INK, joints, NAVY, rr, SAND, SIGN, streaks, SUN, TEAL, TEXT, text, worn, brick, plaster } from "./corner-paint";
 import { CARS_AT, FIELD_ST, LOT_AT, RAMP, RING } from "./football-map";
 import { roll } from "@/components/park/courts/kit";
-import { pigskin, word } from "./corner-road";
+import { pigskin, word, underfoot } from "./corner-road";
 import { WALLS } from "./walls";
 import { chalkPlays } from "./street-catch";
 import { chalkFront } from "./street-front";
@@ -35,6 +35,8 @@ export function fieldGround(): Atlas {
       c.fillStyle = `rgba(${rnd() < 0.5 ? "30,30,36" : "120,116,112"},${0.06 + rnd() * 0.1})`;
       c.fillRect(x, z, w, d);
     }
+    // Near enough to be looked at: gutters, patches, cracks, grit. Under every line and number.
+    underfoot(c, roll(53), FIELD_ST.road, -215, 56);
     for (let z = 20; z > A.z0; z -= 14) if (Math.abs(z) > 6) area(-0.3, z, 0.3, z - 6, "#d9d3c2", PAINT);
     for (const s of [-1, 1]) area(s * 11.4, A.z0, s * 11.7, A.z0 + A.d, "#8f8a80", ROAD);
     // Under the gate: a goal line across the road, as wide as the uprights, and the ten beside it.
@@ -52,7 +54,7 @@ export function fieldGround(): Atlas {
         k.restore();
       });
     // Yard numbers on the road, down to the Lot: ten, twenty, thirty.
-    [["10", -34], ["20", -70], ["30", -100]].forEach(([s, z]) => {
+    [["10", -34], ["20", -70], ["30", -100], ["40", -146], ["50", -184]].forEach(([s, z]) => {
       area(-12, (z as number) + 7, 12, (z as number) + 7.7, "rgba(239,232,214,0.85)", PAINT);
       big(s as string, 0, z as number, 9, "rgba(239,232,214,0.85)");
     });
@@ -178,6 +180,7 @@ export interface FieldLooks {
   tarp: UV;
   score: UV;
   banner: UV;
+  gear: UV;
   roof: UV;
   sand: UV;
 }
@@ -384,6 +387,15 @@ export function fieldSigns(a: Atlas): FieldLooks {
       text(c, "THE SAND", w / 2, h * 0.52, HAND(76), "#27324f");
       text(c, "SHOES OFF. BALL UP.", w / 2, h * 0.84, TEXT(34), "#27324f");
       worn(c, w, h, 21, 0.8);
+    }),
+    // Over the counter in the long wall.
+    gear: a.slot(620, 158, (c, g, w, h) => {
+      plate(c, w, h, "#16203a", SUN);
+      text(c, "GAME DAY GEAR", w * 0.5, h * 0.68, SIGN(86), CREAM);
+      ball(c, w * 0.075, h * 0.5, 30), ball(c, w * 0.925, h * 0.5, 30, 0.35);
+      worn(c, w, h, 8, 0.35);
+      shine(g, w, h, 0.12);
+      text(g, "GAME DAY GEAR", w * 0.5, h * 0.68, SIGN(86), "#fff");
     }),
     banner: a.slot(120, 300, (c, _g, w, h) => {
       c.fillStyle = TEAL;

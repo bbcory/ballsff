@@ -13,16 +13,20 @@ import { BIN, GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
 import { bay } from "./coral-water";
 import { daylight, whenDark } from "./town-day";
 import { takeSolids, takeSolidsSoft } from "./solids";
+import { tighten } from "./tight";
 import { col, dots, roll, type Keep, type Lamp, type Person } from "@/components/park/courts/kit";
 import { farShore } from "./corner-far";
 import { seaY } from "./corner-ground";
 import type { V3 } from "./corner-kit";
 import { courtOn, type Slab } from "./hoops-ground";
-import { chevrons, middle, word } from "./corner-road";
+import { chevrons, middle, word, hoopsCourt } from "./corner-road";
 import { cat } from "./street-bits";
 import { gymThings, hoopsThings } from "./street-things";
 import { doors, GYM_DOORS, HOOPS_DOORS } from "./street-doors";
+import { cageGate, gymCorners, oldGym, shoreGate, shootRoom } from "./gym-front";
+import { hoopsArena } from "./hoops-arena";
 import { closeStart } from "./hoops-close";
+import { farHouses, gymStaysOpen, gymThisWay, insideCage, openSide } from "./hoops-open";
 import { gymFine, hoopsFine } from "./hoops-fine";
 import { BOSS } from "./hoops-paint";
 import { WALLS } from "./walls";
@@ -222,9 +226,9 @@ export async function street(o: PlaceOptions): Promise<Place> {
   // The Cage: high wire, white poles, the letters lit over its front, the boss's board by the gate.
   const T18 = 18;
   await rest();
-  fence([cx0, 0.5, cz1], [cx1, 0.5, cz1], T18);
+  openSide(k, [cx0, 0.5, cz1], [cx1, 0.5, cz1], T18);
   await rest();
-  fence([cx0, 0.5, -86], [cx0, 0.5, cz1], T18);
+  openSide(k, [cx0, 0.5, -86], [cx0, 0.5, cz1], T18);
   await rest();
   fence([cx0, 0.5, cz0], [cx0, 0.5, -94], T18);
   await rest();
@@ -233,6 +237,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   bar([cx0, 0.5, -94], [cx0, 12, -94], 0.2, k.steel);
   bar([cx0, 0.5, -86], [cx0, 12, -86], 0.2, k.steel);
   bar([cx0, 12, -94], [cx0, 12, -86], 0.2, k.steel);
+  cageGate(k, cx0, -94, -86);
   await rest();
   leaf([cx0 - 6.4, 0.5, -95.6], [cx0, 0.5, -94], 12);
   await rest();
@@ -240,9 +245,9 @@ export async function street(o: PlaceOptions): Promise<Place> {
   box(cx0 + 0.8, cx0 + 21.2, 12.4, 18.2, cz1 - 0.1, cz1 + 0.4, col("#14161f"));
   halos.push({ at: [cx0 + 11, 15.4, cz1 + 1.4], size: 26, kind: 0, c: c3(0.55, 0.13, 0.05) });
   await rest();
-  G.wall([cx0 - 0.25, 4, -83], [cx0 - 0.25, 4, -71], 6, M.cageBoard, { cell: 6, glow: c3(1.5, 1.4, 1.3) });
+  G.wall([cx0 - 0.25, 11.4, -84], [cx0 - 0.25, 11.4, -72], 6, M.cageBoard, { cell: 6, glow: c3(1.5, 1.4, 1.3) });
   await rest();
-  G.wall([cx0 + 2, 3.6, cz1 + 0.3], [cx0 + 12, 3.6, cz1 + 0.3], 5, M.cageBoard, { cell: 6, glow: c3(1.3, 1.2, 1.1) });
+  G.wall([cx0 + 24, 12.6, cz1 + 0.3], [cx0 + 34.6, 12.6, cz1 + 0.3], 5.3, M.cageBoard, { cell: 6, glow: c3(1.3, 1.2, 1.1) });
   // (The court keeper's bucket, upside down.)
   tube(24.6, -98, 0.5, 1.95, 0.95, 0.75, col("#8b98a0"));
   await rest();
@@ -253,6 +258,9 @@ export async function street(o: PlaceOptions): Promise<Place> {
   for (const [x, z, sz] of [[40, -62, 46], [66, -70, 46], [48, -96, 46], [30, -74, 30]] as const) halos.push({ at: [x, 11, z], size: sz, kind: 0, c: c3(0.2, 0.24, 0.32) });
   await rest();
   for (const [x, z] of [[cx0 + 1, cz1 - 1], [cx0 + 1, cz0 + 1], [cx1 - 1, cz1 - 1], [cx1 - 1, cz0 + 1]] as const) flood(x, z, 38, (cx0 + cx1) / 2, (cz0 + cz1) / 2, 19);
+  await insideCage(k, rest, { x0: cx0, x1: cx1, z0: cz0, z1: cz1 });
+  await farHouses(k, rest);
+  gymThisWay(k);
   // Behind it the back of a street: brick, stairs, a tank.
   F.wall([84, 0, -126], [84, 0, -40], 40, L.brickPlain, { cell: 7 });
   await rest();
@@ -312,73 +320,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
   }
 
   // ── far off: the arena over the roofs, low houses, the hills behind ──
-  for (let i = 0; i < 20; i++) {
-    const at = (a: number, r: number, y: number): V3 => [Math.cos(a) * r, y, -560 + Math.sin(a) * r * 0.62];
-    const [a, b] = [(i / 20) * Math.PI * 2, ((i + 1) / 20) * Math.PI * 2];
-    const u = (i % 5) / 5;
-    G.quad(at(b, 176, 0), at(a, 176, 0), at(a, 192, 84), at(b, 192, 84), k.sub(M.arena, u, u + 0.2), { cell: 90, glow: c3(2.6, 2.2, 1.5) });
-    G.quad(at(b, 192, 84), at(a, 192, 84), at(a, 60, 112), at(b, 60, 112), k.sub(M.arena, 0, 0.1, 0.93, 0.99), { cell: 90 });
-  }
-  for (const x of [-170, -60, 70, 170]) halos.push({ at: [x, 92, -450], size: 60, kind: 0, c: c3(0.4, 0.46, 0.6) });
-  // The arena, straight ahead at the end of the street. As a landmark: a cream roof edge, a glass front with the light on inside, steps, flags and two banners (a step paler, being far).
   const pale = (hex: string, by = 0.45) => col(hex).lerp(col("#99b8e0"), by);
-  const round = (top: number, bottom: number, y0: number, y1: number, c: THREE.Color, more: Parameters<typeof k.T.add>[3] = {}, from = 0, arc = Math.PI * 2) =>
-    k.T.add(new THREE.CylinderGeometry(top, bottom, y1 - y0, arc < 6 ? 22 : 40, 1, true, from, arc), c, new THREE.Matrix4().compose(new THREE.Vector3(0, (y0 + y1) / 2, -560), new THREE.Quaternion(), new THREE.Vector3(1, 1, 0.62)), more);
-  const rim = (r: number, a: number, y: number): V3 => [Math.sin(a) * r, y, -560 + Math.cos(a) * r * 0.62];
-  round(198, 196, 83, 90, pale("#f3e6cc", 0.25));
-  // (A ring of light along the roof edge after dark.)
-  round(199.5, 199.5, 89, 92.5, pale("#f3e6cc", 0.2), { glow: c3(5.5, 3.8, 1.6), dayGlow: c3(1.0, 0.92, 0.78) });
-  // Glass in three heights, a third less bright toward the ground, so the ring of light on the roof wins.
-  const front = (y: number) => 178.5 + ((y - 7) / 39) * 8;
-  for (const [y0, y1, lit] of [[7, 19, 0.66], [19, 32, 0.82], [32, 46, 1]] as const)
-    round(front(y1), front(y0), y0, y1, pale("#ffd690", 0.15), { glow: c3(1.25 * lit, 0.78 * lit, 0.32 * lit), dayGlow: c3(1.0, 0.7 + 0.08 * lit, 0.3) }, -1.15, 2.3);
-  // People inside, dark against the light, on each of the three floors.
-  for (let i = 0; i < 33; i++) {
-    const floor = [7, 21.2, 34.2][i % 3]!;
-    const tall = 6 + ((i * 7) % 4) * 0.5;
-    const [x, , z] = rim(front(floor + 4) + 1.8, -0.62 + i * 0.038 + Math.sin(i * 5.3) * 0.016, 0);
-    slab(x - 1.3, x + 1.3, floor, floor + tall, z - 0.2, z + 0.2, pale("#27324f", 0.15));
-    slab(x - 0.8, x + 0.8, floor + tall + 0.3, floor + tall + 2.1, z - 0.2, z + 0.2, pale("#27324f", 0.15));
-  }
-  round(188.5, 187.5, 46, 49.5, pale("#f3e6cc", 0.25), {}, -1.2, 2.4);
-  // Depth, so it is no flat sheet: deep fins standing out from the glass and leaning out with the roof, a lip on the roof's edge the sun
-  // catches, and over the doors a canopy that throws its shade with the light under it.
-  for (const t of [-0.94, -0.58, -0.2, 0.2, 0.58, 0.94]) {
-    const [x, y, z] = rim(189, t, 45);
-    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.atan(13 / 76), Math.atan2(Math.sin(t) * 0.62, Math.cos(t)), 0, "YXZ"));
-    k.T.add(new THREE.BoxGeometry(4.6, 77, 22), pale("#f3e6cc", 0.1), new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), turn, new THREE.Vector3(1, 1, 1)));
-  }
-  // The bowl over the glass folded like a fan, a lit side and a shady side to each fold; its foot in teal; over it the roof's edge, tilted up into the sun.
-  const bowl = { x: 0, z: -560, flat: 0.62 };
-  k.T.add(pleats(bowl, -1.3, 1.3, 22, [52, 83], [189, 194], 11), pale("#f3e6cc", 0.2), undefined, { dayGlow: folded(pale("#e2c79a", 0.16), pale("#a3a5ae", 0.24), 0.76, 52, 26), glow: uplit(c3(0.16, 0.95, 1.0), 50, 34) });
-  round(200, 192, 48.5, 53, pale("#1f8f95", 0.1), { glow: c3(0.3, 1.5, 1.5) }, -1.3, 2.6);
-  round(196, 206, 83, 93, pale("#fff0d0", 0.03), { dayGlow: c3(1.5, 1.28, 0.92), glow: c3(1.5, 1.05, 0.55) }, -1.6, 3.2);
-  round(206, 204, 80, 83.2, pale("#27324f", 0.2), { glow: c3(0.03, 0.05, 0.08) }, -1.6, 3.2);
-  // (Three lights turned to the sky: something is on tonight.)
-  for (const [x, lean, c] of [[-120, -90, c3(0.05, 0.13, 0.14)], [0, 24, c3(0.12, 0.1, 0.06)], [120, 100, c3(0.05, 0.13, 0.14)]] as const) k.beams.push({ from: [x, 96, -520], to: [x + lean, 420, -560], r0: 3, r1: 34, c });
-  slab(-31, 31, 24, 27.5, -446, -430, pale("#f3e6cc", 0.15));
-  slab(-31, 31, 23.3, 24, -445.6, -430.4, pale("#27324f", 0.2), { glow: c3(2.6, 1.7, 0.7), dayGlow: c3(1.3, 0.98, 0.55) });
-  for (const x of [-29, -9, 9, 29]) slab(x - 0.9, x + 0.9, 7, 23.3, -433, -431, pale("#27324f", 0.25));
-  // (Its floors and posts in dark steel, so it reads as windows and not as a wall.)
-  for (const [y, r] of [[19, 180.9], [32, 183.5]] as const) round(r + 0.9, r + 0.6, y, y + 2.2, pale("#27324f", 0.3), {}, -1.15, 2.3);
-  for (let a = -1.15; a <= 1.16; a += 0.115) bar(rim(179.5, a, 7), rim(187.5, a, 46), 0.7, pale("#27324f", 0.3));
-  for (const [y, z] of [[0, -436], [2.4, -440], [4.8, -444]] as const) slab(-38, 38, y, y + 2.4, z - 6, z, pale("#cfc6b4"));
-  // Its doors at the head of the steps, lit from inside, and the forecourt from the street up to them.
-  for (const x of [-18, 0, 18]) {
-    slab(x - 6.5, x + 6.5, 7.2, 22, -449, -445.6, pale("#27324f", 0.2));
-    k.T.add(new THREE.BoxGeometry(9, 12, 0.6), pale("#ffd690", 0.1), new THREE.Matrix4().makeTranslation(x, 13.2, -445.4), { glow: c3(3.0, 1.9, 0.8), dayGlow: c3(1.2, 0.95, 0.6) });
-  }
-  slab(-30, 30, -0.35, 0.02, -440, -190, pale("#b9ae9c", 0.15));
-  for (let i = 0; i < 7; i++) {
-    const [x, y, z] = rim(190, -1.2 + i * 0.4, 90);
-    bar([x, y, z], [x, y + 13, z], 1.6, pale("#e8e4da", 0.2), 1.1, c3(0.8, 0.66, 0.42));
-    slab(x, x + 15, y + 2.4, y + 12.5, z - 0.2, z + 0.2, pale(i % 2 ? "#1f8f95" : "#e8735a", 0.2), { glow: i % 2 ? c3(0.05, 0.3, 0.32) : c3(0.42, 0.14, 0.09) });
-  }
-  for (const [a, c] of [[-0.3, "#1f8f95"], [0.3, "#e8735a"]] as const) {
-    const [x, , z] = rim(209, a, 0);
-    slab(x - 10, x + 10, 24, 80, z - 0.4, z + 0.4, pale(c, 0.2), { dayGlow: col(c), glow: col(c).multiplyScalar(0.75) });
-    slab(x - 10, x + 10, 60, 68, z - 0.6, z + 0.6, pale("#f3e6cc", 0.2));
-  }
+  await hoopsArena(k, rest);
   await rest();
   // Houses in front of it and beside: each its own colour (warm in the sun, cool in the shade), a cornice, now and then a water tank.
   let nth = 0;
@@ -434,11 +377,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   await rest();
   post(15, -166, -1);
   await rest();
-  palm(16.5, -58, 24, [0.4, 1]);
-  await rest();
   palm(-15.5, -106, 34, [3.4, 1.5]);
-  await rest();
-  palm(16.5, -112, 25, [-0.4, 1]);
   await rest();
   palm(-15.5, -146, 33, [2, -3.4]);
   await rest();
@@ -459,8 +398,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
     // The boss team shoots around.
     ...([[mx - 4, -60, 0.4], [mx + 7, -64, -0.7], [mx - 12, -68, 1.2], [mx + 2, -72, 2.6], [mx - 7, -78, 0.2]] as const).map(([x, z, turn], i) => who(x, 0.1, z, turn, red, black, 0, 1.06 + (i % 3) * 0.04, { play: true, k: 0.6 + (i % 3) * 0.15 })),
     // At the wire: two by day, three deep at night.
-    ...(night ? [-52, -55, -58.4, -61, -64.6, -68] : [-56, -60]).map((z, i) => who(cx0 - 1.3, 0.5, z, R, ["#1f8f95", "#f3e6cc", "#e8735a", "#27324f", "#f0b84a", "#f4f4f0"][i]!, "#3a3a4a", 2, 0.94 + (i % 3) * 0.05)),
-    ...(night ? [-53.4, -57, -60.2, -63.4] : []).map((z, i) => who(cx0 - 4, 0.5, z, R + 0.1, ["#7a4a8a", "#e8735a", "#d8c39a", "#1f8f95"][i]!, "#27324f", 0, 0.94 + (i % 2) * 0.06)),
+    ...(night ? [-49, -51.6, -53.8, -64.6, -66.8, -69] : [-52, -68]).map((z, i) => who(cx0 - 1.3, 0.5, z, R, ["#1f8f95", "#f3e6cc", "#e8735a", "#27324f", "#f0b84a", "#f4f4f0"][i]!, "#3a3a4a", 2, 0.94 + (i % 3) * 0.05)),
+    ...(night ? [-50.6, -65.8] : []).map((z, i) => who(cx0 - 4, 0.5, z, R + 0.1, ["#7a4a8a", "#e8735a", "#d8c39a", "#1f8f95"][i]!, "#27324f", 0, 0.94 + (i % 2) * 0.06)),
     // "Next": three with one ball. By night they are on their feet.
     ...[39.8, 42.5, 45.2].map((x, i) => who(x, 0.5, night ? -35.6 : -38, 0.1 * i, ["#2e8b57", "#f4f4f0", "#2e8b57"][i]!, "#20242c", night ? 0 : 1, 0.98 + i * 0.03)),
     who(19, 0.5, -148, -R, "#f3e6cc", "#4a6f9e", 1, 0.95),
@@ -490,10 +429,10 @@ export async function street(o: PlaceOptions): Promise<Place> {
     ["student", -17.5, -66, -R, 0.5, "film"],
     ["mother", 18.4, -72, 0.1, 0.5, "walk"],
     ["runner", 9.4, -96, Math.PI, 0, "walk"],
-    ["grandpa", -19.4, -112, 0.4, 0, "walk"],
-    ["teen", 18.6, -103, 0.5, 0.5],
-    ["big-man", -18.6, -138, 0.3, 0.5],
-    ["shopkeeper", -20, -150, R, 0.5, "carry"],
+    ["grandpa", 20.2, -122, -2.4, 0.5, "fold"],
+    ["teen", 20.3, 20.4, 0.2, 0.5],
+    ["big-man", 20.6, 23.6, 2.9, 0.5],
+    ["shopkeeper", -17.6, 32, Math.PI, 0.5, "carry"],
     ...(night ? ([["skater", 20.4, -66.4, R, 0.5, "film"], ["nurse", -17.8, -56, -R + 0.4, 0.5, "pocket"]] as Parameters<typeof finishPlace>[1]["figures"]) : ([["painter", -20.6, -84, -R, 0.5]] as Parameters<typeof finishPlace>[1]["figures"])),
   ];
   const glossy = shines() ? new Shine(k.H) : undefined;
@@ -511,33 +450,20 @@ export async function street(o: PlaceOptions): Promise<Place> {
     scene: SCENES.hoops(night),
     paint: {
       road(c) {
-        dashes(c, 24, -96);
+        dashes(c, -44, -96);
         dashes(c, -134, -230);
         crossing(c, -34);
         crossing(c, -110);
-        word(c, "HOOPS ST", 0, -20, 19, 8);
-        chalkFront(c, "hoops");
+        hoopsCourt(c);
         middle(c, 0, -60, 8.6);
         chevrons(c, -103);
-        // A ball's own path: footprints of paint from the gate to the Cage.
-        c.fillStyle = "rgba(232,128,58,0.8)";
-        for (let i = 0; i < 15; i++) {
-          const u = i / 14;
-          c.beginPath();
-          c.ellipse(1 + u * u * 12, -20 - u * 66, 0.75, 0.75, 0, 0, 7);
-          c.fill();
-        }
       },
       top(c, r, kind) {
         const court = { x0: cx0, x1: cx1, z0: cz0, z1: cz1 };
-        courtOn(c, court, "#2b3a6b", BOSS.a, r);
+        courtOn(c, court, "#1c7f88", BOSS.a, r);
         kind(85, court);
         c.fillStyle = "#8a7a62";
         c.fillRect(27, -190, 60, 62);
-        // Chalk under the hanging rim: who got how high.
-        c.strokeStyle = "rgba(255,255,255,0.75)";
-        c.lineWidth = 0.18;
-        for (const [x, z, s] of [[-3, -10, 1.6], [2.2, -7.6, 1.2], [-1, -5.4, 1.9]] as const) c.strokeRect(x, z, s, s);
       },
     },
     spills: [
@@ -561,8 +487,10 @@ export async function street(o: PlaceOptions): Promise<Place> {
   // (What stands blocks, and only that: solids.ts.)
   HOOPS_ST.parked = parkedOn("hoops");
   await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined), true);
+  gymStaysOpen(made.group);
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
   await wholes(made.group, keep, o.rest ?? (() => undefined), parkedOn("hoops"));
+  await tighten(made.group, o.rest);
   return made;
 }
 
@@ -588,9 +516,11 @@ export async function gym(o: PlaceOptions): Promise<Place> {
 
   // ── the right side: the Old Gym ──
   // (First the side of the corner house, then the gym: 118 feet of brick, the doors in the middle, five steps up.)
-  F.wall([26, 0.5, 2], [26, 0.5, 40], 13, L.creamBay[0]!, { cell: 4 });
+  // (In the shade by day, like the gym beside it: lifted the same way.)
+  const shade = night ? 1 : 1.6;
+  F.wall([26, 0.5, 2], [26, 0.5, 40], 13, L.creamBay[0]!, { cell: 4, k: shade });
   await rest();
-  flats([26, 0, 2], [26, 0, 40], 13.5, 2, 11, 3, L.creamBay, 0.5);
+  flats([26, 0, 2], [26, 0, 40], 13.5, 2, 11, 3, L.creamBay, 0.5, 4, shade);
   await rest();
   F.wall([70, 0, 2], [26, 0, 2], 36, L.brickPlain, { cell: 6 });
   block({ x0: 26, x1: 70, y0: 0, y1: 36, z0: 2, z1: 40 });
@@ -621,8 +551,8 @@ export async function gym(o: PlaceOptions): Promise<Place> {
       const at = (px: number) => z0 + ((z1 - z0) * px) / 400;
       G.quad([27.9, 10, at(x)], [27.9, 10, at(x + 110)], [27.9, 22.2, at(x + 110)], [27.9, 22.2, at(x)], k.sub(M.gymWall, x / 400, (x + 110) / 400, 100 / 330, 222 / 330), { flat: c3(1.5, 1.12, 0.66) });
     }
-    F.wall([27.85, 5, -6.4], [27.85, 5, 0.4], 9.4, L.posters[5]!, { cell: 5, tint: c3(1.7, 1.55, 1.35) });
-    F.wall([27.85, 17, -6.4], [27.85, 17, 0.4], 9.4, L.posters[2]!, { cell: 5, tint: c3(1.7, 1.55, 1.35) });
+    F.wall([27.85, 4.4, -6.6], [27.85, 4.4, -3.4], 4.6, L.posters[5]!, { cell: 5, tint: c3(1.7, 1.55, 1.35) });
+    F.wall([27.85, 4.4, -2.6], [27.85, 4.4, 0.6], 4.6, L.posters[2]!, { cell: 5, tint: c3(1.7, 1.55, 1.35) });
   }
   await rest();
   wall(g0, -80);
@@ -635,13 +565,17 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   // The middle stands out a foot and a half and goes higher, to a point.
   const [d0, d1] = [-56, -32];
   await rest();
-  F.wall([26.4, 0.5, d0], [26.4, 0.5, d1], 38, L.brickPlain, { cell: 4 });
+  // (Round the opening: beside it, under it, over it.)
+  F.wall([26.4, 0.5, d0], [26.4, 0.5, -51.5], 38, k.sub(L.brickPlain, 0, 0.19), { cell: 4 });
+  F.wall([26.4, 0.5, -36.5], [26.4, 0.5, d1], 38, k.sub(L.brickPlain, 0.81, 1), { cell: 4 });
+  F.wall([26.4, 0.5, -51.5], [26.4, 0.5, -36.5], 2.5, k.sub(L.brickPlain, 0.19, 0.81, 0, 0.07), { cell: 4 });
+  F.wall([26.4, 16, -51.5], [26.4, 16, -36.5], 22.5, k.sub(L.brickPlain, 0.19, 0.81, 0.41, 1), { cell: 4 });
+  oldGym(k);
   await rest();
   F.wall([28, 0.5, d0], [26.4, 0.5, d0], 38, L.brickPlain, { cell: 5 });
   await rest();
   F.wall([26.4, 0.5, d1], [28, 0.5, d1], 38, L.brickPlain, { cell: 5 });
   await rest();
-  G.quad([26.2, 3, -51.5], [26.2, 3, -36.5], [26.2, 16, -36.5], [26.2, 16, -51.5], M.gymDoors, { cell: 3, glow: c3(2.5, 1.85, 1.05), ...(WALLS && !night ? { flat: c3(1.25, 1.05, 0.8) } : {}) });
   await rest();
   for (const z of [-52.2, -35.8]) box(25.4, 26.5, 3, 17, z - 0.7, z + 0.7, STONE);
   box(25.2, 26.6, 16.4, 18, -53.4, -34.6, STONE);
@@ -651,7 +585,6 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     slab(25.3, 25.5, 8.4, 9, Math.min(z + s, z + s * 6), Math.max(z + s, z + s * 6), col("#c9cdd2"));
   }
   await rest();
-  G.wall([26.1, 20, -55.4], [26.1, 20, -32.6], 4.2, M.gymName, { cell: 6, tint: c3(1.5, 1.4, 1.3), glow: c3(1.6, 1.2, 0.7) });
   ledge([28, 0, g0], [28, 0, g1], 33.4, 35, 0, 1, STONE);
   box(25.6, 29, 38.4, 40, d0 - 0.6, d1 + 0.6, STONE);
   await rest();
@@ -668,10 +601,8 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   tube(25.4, -20.6, 0.5, 2.9, 0.75, 0.6, wood);
   await rest();
   G.wall([22.6, 0.9, -18.4], [26.4, 0.9, -18.4], 5, M.winner, { cell: 9 });
-  bar([26.2, 19, -44], [23, 19.4, -44], 0.12, col("#2b2f36"));
-  ball(22.8, 18.9, -44, 0.7, k.paleBulb, { glow: c3(9, 6, 2.6), dayGlow: c3(0.9, 0.88, 0.8) }, 1);
   {
-    halos.push({ at: [22.4, 18.8, -44], size: 9, kind: 0, c: c3(1, 0.64, 0.28) }, { at: [24.4, 9, -44], size: 34, kind: 0, c: c3(0.5, 0.31, 0.12) });
+    halos.push({ at: [24.4, 9, -44], size: 34, kind: 0, c: c3(0.5, 0.31, 0.12) });
     beams.push({ from: [25.6, 11, -44], to: [6, 0.4, -44], r0: 5, r1: 13, c: c3(0.75, 0.48, 0.2) });
   }
   // A low house after it, then nothing but sand.
@@ -699,9 +630,9 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   // Shootaround: low, one wide door rolled up, the floor and the lit basket behind it.
   const [s0, s1] = [-24, -66];
   await rest();
-  k.pushed([-24, 0.5, s0], [-24, 0.5, s1], 17, L.coralPlain, [{ u0: 0.2, u1: 0.8, v0: 0.03, v1: 0.68, deep: 2.6 }], { cell: 4, cheek: col("#5d6a72") });
+  k.pushed([-24, 0.5, s0], [-24, 0.5, s1], 17, L.coralPlain, [{ u0: 0.2, u1: 0.8, v0: 0.03, v1: 0.68, deep: 24.4 }], { cell: 4, cheek: col("#5d6a72") });
   await rest();
-  G.wall([-26.4, 1, s0 - 8.6], [-26.4, 1, s0 - 33.4], 11, M.shoot, { cell: 5, glow: c3(1.9, 1.85, 1.6) });
+  shootRoom(k);
   box(-26.2, -23.4, 11.9, 13.4, s0 - 33.8, s0 - 8.2, col("#8b98a0"));
   await rest();
   G.wall([-23.6, 13.9, s0 - 8], [-23.6, 13.9, s0 - 34], 3, M.shootName, { cell: 6, glow: c3(1.5, 2.1, 2.1) });
@@ -742,7 +673,6 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   slab(-13.6, -10.4, 8, 8.4, -187.6, -184.4, col("#e8735a"));
   slab(-13.6, -10.4, 8.4, 11, -187.8, -187.4, col("#e8735a"));
   await rest();
-  slung([-24, 16, -136], [28, 14, -138], 3.4, 20);
   await rest();
   slung([-14, 24, -199], [44, 24, -199], 4, 20);
   const boats: [number, number, number][] = [[-30, -640, 26], [60, -900, 22], [-90, -1300, 20], [200, -560, 28]];
@@ -764,6 +694,10 @@ export async function gym(o: PlaceOptions): Promise<Place> {
 
   // ── the street's own things ──
   gymThings({ slab, bar, ball });
+  shoreGate(k);
+  await rest();
+  gymCorners(k);
+  await rest();
   const glossy = shines() ? new Shine(k.H) : undefined;
   await streetFront({ ...k, S: glossy }, "gym", rest);
   doors(k, k.D, GYM_DOORS, night);
@@ -920,10 +854,11 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     // (The bridge's two towers, red, and the lamps along its road.)
     { at: [-60, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [560, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [120, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }, { at: [380, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }] }, keep));
   // (Moths at the lamp over the arch.)
-  p.group.add(whenDark(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t)));
+  p.group.add(whenDark(dots(Array.from({ length: 6 }, () => ({ at: [20 + (k.rnd() - 0.5) * 2, 17 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t)));
   GYM_ST.parked = parkedOn("gym");
-  takeSolids(p.group, GYM_ST);
+  takeSolids(p.group, GYM_ST, true);
   await wholes(p.group, keep, o.rest ?? (() => undefined), parkedOn("gym"));
+  await tighten(p.group, o.rest);
   return p;
 }
 export const PLACES = { street, gym } as const;
