@@ -4268,6 +4268,21 @@ export class Rig {
     this.ath.play(m as Move, (infoOf(m as Move).n - 1) / 30, { in: 0.08, out: 0.2, top: true, mirror: !this.righty });
     return true;
   }
+  /** Backing down: he drops a shoulder into his man, or (`takes`) that is him. Both from just before it lands: the game has said so already. */
+  shoulder(takes: boolean) {
+    const ath = this.ath;
+    const id = takes ? "ps_give" : "ps_bump";
+    if (!ath || !arcadeMoves() || !here(id, "nba") || this.trick || this.now || (ath.playing && (ath.playing as string) !== id)) return;
+    const n = infoOf(id as Move).n - 1, from = 3 / n, T = ((n - 3) / 30) * (takes ? 0.8 : 1);
+    if (!takes) {
+      this.trick = { k: "shoulder", t: 0, T, hand: ath.hand, sent: false, clip: id as Move };
+      this.inHand = ath.hand > 0 ? 1 : 0;
+      this.lowBall = false;
+      this.ballOff.set(0, 0, 0);
+      this.heldK = 0;
+    }
+    ath.play(id as Move, T, { from, in: 0.07, out: 0.14, top: true, mirror: takes ? this.onLeft : ath.hand < 0 });
+  }
   /** Starts and runs the move he is in; what it returns is how much lower he gets for it. */
   private moveOn(ath: Athlete, e: Ent, ball: boolean, dt: number): number {
     const kind = MOVES[e.mk] ?? "cross";

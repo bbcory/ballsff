@@ -2089,6 +2089,8 @@ export class Court3D {
       if (ev.k === "steal" || ev.k === "reb") this.wonAt = ev.n;
       if (ev.k === "move" && sim.ents[ev.e]) this.rigs[arcadeMoves() ? beatenMan(sim.ents[ev.e]!, ev.beat, sim.ents) : sim.ents[ev.e]!.man]?.beat(ev.timed ? ev.beat : 0, ev.n);
       this.react(sim, ev);
+      // (Backing down: a shoulder into the man on his back.)
+      if (ev.k === "bump") this.rigs[ev.e]?.shoulder(false), this.rigs[ev.on]?.shoulder(true);
       if (ev.k === "make" && ev.kind === "dunk") this.slam = { e: ev.e, at: this.clock };
       // (Dunked on: the ball is dead after it, so he may lie there for a moment. rules.ts puts very few of them down itself.)
       const over = ev.k === "make" && ev.kind === "dunk" && sim.park?.rules.court && has("bk_sit", "nba") ? ev.over : undefined, it = over === undefined ? undefined : sim.ents[over];
