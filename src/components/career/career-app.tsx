@@ -37,6 +37,7 @@ import { HisFigure } from "./his-figure";
 import { GameShell } from "./game-shell";
 import { ArcadeHome } from "./home";
 import { headerRoom } from "./home-colors";
+import "@/components/rebuild/app/poster.css";
 import "./menus.css";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
