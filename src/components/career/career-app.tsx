@@ -1,7 +1,6 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
-import { cardOf, writeStep } from "@/lib/career/store";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
 import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
@@ -22,7 +21,6 @@ import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
 import { CareerIntro } from "./intro";
 import { AdminGift } from "./admin-link";
-import { keep } from "./use-career";
 import { Dock, Page } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { Pills } from "@/components/rebuild/app/stage";
@@ -59,6 +57,7 @@ import { TaleView } from "./tale/tale-view";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "./slots";
 import { Face, StoryView } from "./story-view";
 import { fromTown, useCareer } from "./use-career";
+import { forget } from "@/lib/career/tale/in-town";
 import { arriveWords } from "@/lib/career/arrive-words";
 import { Arrival } from "./arrival";
 import { useFirsts } from "./use-firsts";
@@ -243,7 +242,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   /** What he answered out in the City comes home with him. */
   const heard = () => {
     const got = fromTown(kit, save);
-    if (got && got !== save) set(got);
+    if (got.done.length) void (got.save === save ? Promise.resolve(true) : set(got.save)).then((ok) => ok && forget(got.done));
   };
   /** The game that is next: he picks how to play it, it is the big button on his home page, or a new player goes straight to it. */
   const soon = !arcade || !can.game || ride || game || drill || after ? null : todo ? (todo.kind === "game" ? todo : null) : straight ? (now.todos.find((x) => x.kind === "game") ?? null) : view === "home" && next?.kind === "game" ? next : null;
@@ -317,21 +316,18 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   };
   const doTodo = (t: Todo, input?: { option?: string; score?: number }, then?: () => void) => {
     const here = () => act(kit, save, t.id, input, { show: !!arcade });
+    // Draft night is written down as owed to him until he has seen it through: closing the app doesn't skip his name.
+    const owing = (out: Out): Out => (t.kind === "draft" ? { ...out, save: { ...out.save, nightDue: true } } : out);
     const picked = !!input?.option && (t.kind === "choice" || t.kind === "decision");
-    if (!holdsThePage(sport, t.id, kit.world.now(save.world, save.player).stage, input?.option)) return work(() => (settle(here(), picked), then?.()));
+    if (!holdsThePage(sport, t.id, kit.world.now(save.world, save.player).stage, input?.option)) return work(() => (settle(owing(here()), picked), then?.()));
     // Football's draft and its long skips take seconds: off the page, so the waiting sign moves and nothing freezes.
     if (busy) return;
     setBusy(true);
     void offPage<Out>({ kind: "act", sport, save, todo: t.id, input, show: !!arcade }, here)
-      .then(async (out) => {
-        // (Lands only on the career it began with. If he only left the screen and nothing else changed, it is still kept.)
-        const next = { ...out.save, updated: Date.now() };
-        if (!(await writeStep(save, next, cardOf(kit, next, ovrOf(kit, next.player))))) {
-          if (onScreen.current) (toast.error("Your career changed while that was running. Open it again."), onExit());
-          return;
-        }
-        if (!onScreen.current) return;
-        settle(out, picked);
+      .then((out) => {
+        // (If he only left the screen and nothing else changed, the finished step is still kept: the door decides.)
+        if (!onScreen.current) return void set(owing(out).save);
+        settle(owing(out), picked);
         then?.();
       })
       .catch((e: unknown) => void toast.error(e instanceof Error ? e.message : "That didn't work. Try again."))
@@ -406,7 +402,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     if (!waiting.some((q) => (q.id !== scene.id || q.at !== scene.at) && !putOff(q) && (over || offered(s, q)))) setReading(false);
     else if (over && ++run.current >= 3) (setReading(false), go("home"));
   };
-  const night = draft ? kit.world.draftNight(save.world) : null;
+  const night = draft || save.nightDue ? kit.world.draftNight(save.world) : null;
 
   return (
     <div className="rebuild gmd rx-hub cr" data-arcade={arcade} data-long={arcade && p.first.length + p.last.length > 16 ? "1" : undefined} data-view={view} style={teamVars(team)}>
@@ -680,8 +676,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       )}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
       <CareerIntro />
-      <AdminGift kit={kit} save={save} set={set} keep={keep} busy={busy || !!game || !!drill} />
-      {night && <DraftNight picks={night} me={p} onDone={() => setDraft(false)} />}
+      <AdminGift kit={kit} save={save} set={set} busy={busy || !!game || !!drill} />
+      {night && <DraftNight picks={night} me={p} onDone={() => (setDraft(false), save.nightDue && void set({ ...save, nightDue: false }))} />}
       {notes.length > 0 && !after && !night && (
         <Sheet title={notesWhen || now.when} onClose={() => setNotes([])}>
           {notes.map((n) => (
