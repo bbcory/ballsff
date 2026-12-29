@@ -137,7 +137,7 @@ html[data-poster] .rx-hub :is(.nb-mark, .nb-lane) { visibility: hidden; }
 html[data-poster] .rx-page { isolation: isolate; background: var(--night); }
 html[data-poster] .rx-page::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 24rem; pointer-events: none; background: linear-gradient(transparent 30%, var(--night)), repeating-conic-gradient(at 50% 30%, #2a478a 0 7deg, #16254d 7deg 14deg); }
 html[data-poster] .rx-page-head h1 { color: #fff; text-shadow: 0 2px 0 rgb(0 0 0 / .5); }
-html[data-poster] .rx-page .rb-list { --foreground: #1b2233; --muted-foreground: #4a5268; --background: #fff5df; --surface: #fff5df; --surface-2: #fff; --surface-3: rgb(27 34 51 / .14); --card: #fff5df; --border: rgb(27 34 51 / .24); --primary: #1d5fd1; --primary-foreground: #fff; --success: #12663a; --destructive: #b3122b; --warning: #855500; --tm-ink: #1b2233; color: var(--ink); padding: .15rem .65rem; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--ps-shadow); }
+html[data-poster] .rx-page .rb-list { --foreground: #1b2233; --muted-foreground: #4a5268; --background: #fff5df; --surface: #fff5df; --surface-2: #fff; --surface-3: rgb(27 34 51 / .14); --card: #fff5df; --border: rgb(27 34 51 / .24); --primary: #1d5fd1; --primary-foreground: #fff; --success: #12663a; --destructive: #b3122b; --warning: #855500; --tm-ink: #1b2233; color: var(--ink); margin-inline: -.45rem; padding: .15rem .25rem; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--ps-shadow); }
 html[data-poster] .rx-page [data-no-pull][data-no-swipe-back] > button { border: 2.5px solid var(--ink); background: var(--paper); color: var(--ink); }
 html[data-poster] .rx-page [data-no-pull][data-no-swipe-back] > button.bg-surface-3 { background: var(--gold); }
 
@@ -160,3 +160,4 @@ html[data-poster] .rx-hub .cr-front-words p { font-size: .875rem; }
   html[data-poster] .rx-hub .cr-front-hero[data-arcade] .cr-front-words { max-width: 58%; }
   html[data-poster] .rx-hub .cr-front-hero[data-arcade] .cr-front-words h1 { font-size: 1.9rem; }
 }
+html[data-poster] .rx-page .rb-list span.truncate.text-xs { white-space: normal; }
