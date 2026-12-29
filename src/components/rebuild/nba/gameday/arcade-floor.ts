@@ -4,6 +4,7 @@
  * Same floor in feet as court3d.ts; nothing here decides anything.
  */
 import * as THREE from "three";
+import { six } from "./arcade-six";
 import { glassOnly } from "../../glass";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { ROOM, type Room, type Style } from "./arcade-light";
@@ -271,6 +272,8 @@ export interface Shine {
 
 /** The floor's own light: flat paint, a warm lit side and a cool shade, a soft pool on the play. */
 function floorPaint(m: THREE.MeshLambertMaterial, light: FloorLight & Room, shine: Shine) {
+  /** Round 6 (arcade-six.ts). Off: every number as it was. */
+  const S = six();
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, light, shine);
     sh.vertexShader = sh.vertexShader
@@ -306,6 +309,9 @@ function floorPaint(m: THREE.MeshLambertMaterial, light: FloorLight & Room, shin
           bool lane = (abs(vFl.x) < 8.0 && end < 19.0 && end > 0.0) || length(vec2(vFl.x, end - 19.0)) < 6.0;
           vec3 lit = mix(vec3(0.17, 0.13, 0.36), wood ? vec3(1.2, 1.06, 0.86) : vec3(0.62, 0.52, 0.6), pool);
           vec3 shade = vec3(0.3, 0.2, 0.5);
+          ${S ? `// Round 6: brightest where the ball is, and from there it falls off through the home color into blue.
+          pool = 1.0 - smoothstep(9.0, 44.0, far); pool = pool * (0.4 + 0.6 * pool);
+          lit = mix(vec3(0.13, 0.11, 0.34), wood ? vec3(1.5, 1.3, 0.96) : vec3(0.66, 0.55, 0.62), pool) + uSpill * 0.3 * smoothstep(0.0, 0.12, pool) * smoothstep(0.5, 0.12, pool);` : ""}
           outgoingLight = paint * mix(shade * (0.2 + 0.6 * pool), lit, sun) * mix(vec3(0.62, 0.5, 1.15), vec3(1.0), uCourt) * uCourt;
           for (int i = 0; i < 4; i++) {
             float d = length(vFl.xz - uSpot[i].xy) / uSpot[i].z;
@@ -344,14 +350,14 @@ function floorPaint(m: THREE.MeshLambertMaterial, light: FloorLight & Room, shin
           if (uReflK > 0.0) {
             vec2 suv = gl_FragCoord.xy / uRes;
             suv.y = 1.0 - suv.y;
-            vec3 rf = textureLod(tRefl, suv, 1.5).rgb * 0.55 + textureLod(tRefl, suv, 3.0).rgb * 0.45;
-            outgoingLight = mix(outgoingLight, outgoingLight * 0.55 + min(rf, vec3(1.2)) * 0.8, uReflK * (0.5 + fr * 0.6) * gloss * smoothstep(0.02, 0.3, max(rf.r, max(rf.g, rf.b))));
+            vec3 rf = ${S ? "textureLod(tRefl, suv + tilt * 0.03, 0.0).rgb" : "textureLod(tRefl, suv, 1.5).rgb * 0.55 + textureLod(tRefl, suv, 3.0).rgb * 0.45"};
+            outgoingLight = mix(outgoingLight, ${S ? "outgoingLight * 0.4 + min(rf, vec3(1.2)) * 1.3, uReflK * (0.85 + fr * 0.6)" : "outgoingLight * 0.55 + min(rf, vec3(1.2)) * 0.8, uReflK * (0.5 + fr * 0.6)"} * gloss * smoothstep(${S ? "0.1, 0.34" : "0.02, 0.3"}, max(rf.r, max(rf.g, rf.b))));
           }
         }
         #include <opaque_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => "nba-arcade-floor";
+  m.customProgramCacheKey = () => `nba-arcade-floor${S ? "-6" : ""}`;
 }
 
 export function layFloor(
@@ -638,7 +644,8 @@ export class ArcadeHoops {
         g.rotation.y = Math.PI;
         g.position.z = CT.len;
       }
-      for (const o of [body, ring, neck]) o.layers.enable(1);
+      // (Round 6: every shoe and shin lies clear in the lacquer; the basket, ten feet up, lay there in orange stains in front of them.)
+      for (const o of six() ? [] : [body, ring, neck]) o.layers.enable(1);
       this.list.push({ group: g, rim });
     }
   }

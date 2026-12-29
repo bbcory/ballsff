@@ -5,7 +5,8 @@
  */
 import { roll, word } from "@/components/park/courts/kit";
 import { Atlas, type UV } from "./corner-kit";
-import { dripPlate, fourteenDrip, freshCuts, newsFront, packFront, packSign, shoeWall, stopBoard, tramNose, tramSide } from "./corner-shops";
+import { dripPlate, fourteenDrip, freshCuts, packFront, packSign, shoeWall, stopBoard, tramNose, tramSide } from "./corner-shops";
+import { newsStand } from "./city-career";
 import { pane } from "./rooms";
 
 type C2 = CanvasRenderingContext2D;
@@ -448,7 +449,7 @@ export function walls(a: Atlas): Looks {
   });
   const dripSign = a.slot(256, 72, dripPlate);
   const stop = a.slot(128, 160, stopBoard);
-  const news = a.slot(256, 160, newsFront);
+  const news = a.slot(256, 160, newsStand);
 
   // The food stand.
   const standSign = a.slot(480, 104, (c, g, w, h) => {

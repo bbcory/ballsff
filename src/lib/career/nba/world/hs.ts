@@ -153,15 +153,17 @@ export function hsTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
     return out;
   }
   if (hs.step === "visits") {
-    const left = 3 - hs.visits;
+    // (Never more visits than there are schools still to see: one offer is one visit.)
+    const open = sorted(hs).filter((o) => !o.visited);
+    const left = Math.min(3 - hs.visits, open.length);
     return [
       {
         id: "visit",
         kind: "choice",
-        title: left === 3 ? "Take your visits" : `${left} visit${left === 1 ? "" : "s"} left`,
+        title: !hs.visits ? "Take your visits" : `${left} visit${left === 1 ? "" : "s"} left`,
         note: left > 1 ? `See a campus, meet the coach, hear where you'd stand. Tap up to ${left}.` : "See a campus, meet the coach, hear where you'd stand.",
         ...(left > 1 ? { many: { n: left, go: "Go and visit", also: "done" } } : {}),
-        options: [...sorted(hs).filter((o) => !o.visited).slice(0, 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }],
+        options: [...open.slice(0, 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }],
       },
     ];
   }
@@ -247,7 +249,7 @@ export function hsAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { opt
     else if (r < 0.62) o.say = "minutes";
     else o.say = "develop";
     log.note(`${SCHOOLS[o.s]!.name}: ${c.n} ${SAY[o.say]}. ${STYLE_TEXT[c.style]}`);
-    if (hs.visits >= 3) hs.step = "top3";
+    if (hs.visits >= 3 || hs.offers.every((o) => o.visited)) hs.step = "top3";
     if (hs.step === "top3" && hs.offers.length <= 3) {
       hs.top3 = hs.offers.map((x) => x.s);
       hs.step = "sign";

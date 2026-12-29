@@ -10,6 +10,8 @@ export interface StreetMap {
   posts: readonly Post[];
   /** Where the camera may stand (z1: how far behind the start). */
   hold: { x0: number; x1: number; z1: number };
+  /** Where parked cars and carts stand (street-front.ts). They let the street through (ghost.ts), so the camera does not come in for them. */
+  parked?: readonly { x0: number; x1: number; z0: number; z1: number }[];
   /** How high the ground is. */
   y(x: number, z: number): number;
   doors: readonly { id: "cage" | "gym" | "shore"; name: string; x: number; z: number; r: number }[];
@@ -83,7 +85,8 @@ export function walksOn(m: StreetMap) {
     return [x, z];
   }
   /** Inside something as big as a stand (with a little room round it)? */
-  const inStand = (x: number, z: number): boolean => m.boxes.some((b) => b.x1 - b.x0 > 3 && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8);
+  const parkedBox = (b: Box2): boolean => !!m.parked?.some((p) => (b.x0 + b.x1) / 2 > p.x0 - 1 && (b.x0 + b.x1) / 2 < p.x1 + 1 && (b.z0 + b.z1) / 2 > p.z0 - 1 && (b.z0 + b.z1) / 2 < p.z1 + 1);
+  const inStand = (x: number, z: number): boolean => m.boxes.some((b) => b.x1 - b.x0 > 3 && !parkedBox(b) && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8);
   /** What the camera may do here (you-walk.ts). */
   const seat = {
     hold: (cx: number, cz: number): [number, number] => [Math.min(m.bounds.x1 - 1.5, m.hold.x1 - 3, Math.max(m.bounds.x0 + 1.5, m.hold.x0 - 4, cx)), Math.min(m.hold.z1, Math.max(m.bounds.z0 + 1, cz))],

@@ -36,7 +36,7 @@ export function PhoneTab({ save, onRead }: { save: CareerSave; onRead: () => voi
         <button type="button" onClick={onRead} className="cr-ping mt-3">
           <Face name={queue[0]!.name || "?"} size={38} />
           <span className="min-w-0 flex-1">
-            <b>{queue.length === 1 ? "1 new" : `${queue.length} new`}</b>
+            <b>New</b>
             <span>{queue[0]!.name || "Something about you"}</span>
           </span>
           <ChevronRight className="h-5 w-5 opacity-60" aria-hidden />

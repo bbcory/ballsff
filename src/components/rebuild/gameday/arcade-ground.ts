@@ -41,6 +41,7 @@ float ink( float a ) { return clamp( ( a - 0.5 ) / max( fwidth( a ), 0.02 ) + 0.
 float hash2( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1130 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.y * 17.0 ); }
 float soft2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash2( i ), hash2( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash2( i + vec2( 0.0, 1.0 ) ), hash2( i + 1.0 ), f.x ), f.y ); }
 #ifdef SIX
+uniform vec2 uEnd6;
 ${SUN_EDGE}
 #endif
 void main() {
@@ -177,6 +178,10 @@ void main() {
   }
   // Colored lights sweeping the grass on a big play.
   for ( int i = 0; i < 3; i ++ ) { float r = length( ( p - uSpots[ i ].xy ) * vec2( 1.0, 0.8 ) ); c += ( c * 0.8 + 0.03 ) * uSpots[ i ].w * smoothstep( uSpots[ i ].z, uSpots[ i ].z - 1.4, r ) * ( i == 1 ? uHome2 : vec3( 1.0 ) ); }
+  #ifdef SIX
+  // A touchdown: that end zone swells once, softly, in its own paint (the scorer's color on the other side's made a third one nobody wears).
+  if ( uEnd6.y > 0.0 ) c += ( c * 0.95 + vec3( 0.05, 0.045, 0.035 ) ) * uEnd6.y * zone * inside * step( 0.0, ( p.y - 50.0 ) * ( uEnd6.x - 0.5 ) );
+  #endif
   c += c * uFlash * 0.4;
   gl_FragColor = vec4( mix( c, haze( c, vFar + 8.0 ), mix( 0.55, 1.0, o ) ), 1.0 );
 }`;
