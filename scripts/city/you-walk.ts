@@ -168,16 +168,23 @@ export function youWalk(cv: HTMLElement): You {
     const k = Math.min(1, 56 / (Math.hypot(thumb.dx, thumb.dy) || 1));
     [ring.style.left, ring.style.top, knob.style.left, knob.style.top] = [`${thumb.x0}px`, `${thumb.y0}px`, `${thumb.x0 + thumb.dx * k}px`, `${thumb.y0 + thumb.dy * k}px`];
   };
-  cv.addEventListener("pointerdown", (e) => {
+  const down = (e: PointerEvent) => {
+    const onCanvas = e.target === undefined || e.target === cv;
     if (e.clientX < window.innerWidth * 0.5) {
       if (thumb.id !== null) return;
       Object.assign(thumb, { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
-      cv.setPointerCapture(e.pointerId);
+      if (onCanvas) cv.setPointerCapture(e.pointerId);
       show();
     } else if (eye.id === null) Object.assign(eye, { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), moved: false });
-  });
-  cv.addEventListener("pointermove", (e) => {
-    if (e.pointerId === thumb.id) ([thumb.dx, thumb.dy] = [e.clientX - thumb.x0, e.clientY - thumb.y0]), show();
+  };
+  cv.addEventListener("pointerdown", down);
+  const move = (e: PointerEvent) => {
+    if (e.pointerId === thumb.id) {
+      [thumb.dx, thumb.dy] = [e.clientX - thumb.x0, e.clientY - thumb.y0];
+      // (Begun on a bubble and now a drag: the finger is the street's, and no tap for the bubble.)
+      if (e.target !== undefined && e.target !== cv && Math.hypot(thumb.dx, thumb.dy) >= LOOK.tap.dots) cv.setPointerCapture(e.pointerId);
+      show();
+    }
     if (e.pointerId !== eye.id) return;
     // (A tap is no turn of the camera, and stays a tap.)
     if (!eye.moved) {
@@ -187,7 +194,12 @@ export function youWalk(cv: HTMLElement): You {
     }
     [wantYaw, wantPitch] = dragged(wantYaw, wantPitch, e.clientX - eye.x, e.clientY - eye.y);
     [eye.x, eye.y] = [e.clientX, e.clientY];
-  });
+  };
+  cv.addEventListener("pointermove", move);
+  // (A finger that starts on a speech bubble over the street walks and looks like any other: the bubble keeps only the tap.)
+  const onBubble = (e: PointerEvent) => !!(e.target as Element | null)?.closest?.(".bbs");
+  window.addEventListener("pointerdown", (e) => void (onBubble(e) && down(e)), true);
+  window.addEventListener("pointermove", (e) => void (onBubble(e) && move(e)), true);
   const up = (e: PointerEvent) => {
     if (e.pointerId === thumb.id) (thumb.id = null), show();
     if (e.pointerId === eye.id) eye.id = null;

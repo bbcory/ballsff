@@ -102,7 +102,13 @@ export class Speech {
     this.el.className = "bbs";
     this.body.append(this.svg, this.words, this.tab);
     this.el.append(this.body);
-    this.el.onpointerdown = (e) => (e.stopPropagation(), tap());
+    // (A tap is down and up in one place. A thumb that goes off from here is walking him: you-walk.ts.)
+    let at: [number, number] | null = null;
+    this.el.onpointerdown = (e) => (e.stopPropagation(), void (at = [e.clientX, e.clientY]));
+    this.el.onpointerup = (e) => {
+      if (at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) < 10) tap();
+      at = null;
+    };
     document.body.append(this.el);
   }
   /** New words; null: the small one with three dots, which says there is more for a tap. */
