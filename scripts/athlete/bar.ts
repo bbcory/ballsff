@@ -422,8 +422,9 @@ function lies(sport: Sport, id: string): boolean {
   ath.finish(new Drive(), dt, true);
   return ath.bones[0]!.position.y < 0.3 * H;
 }
-/** Moves that are meant to be hardly anything: a passer turning his head to look a man off; somebody just standing there and listening. */
-const SLIGHT = new Set(["qbLookL", "qbLookR", "tl_easy", "tl_hips"]);
+/** Moves that are meant to be hardly anything: a passer turning his head to look a man off; somebody just standing there and listening.
+ *  j_hooksweep is the core's j_hook on purpose, with him coming up again after it: a game plays the one or the other. */
+const SLIGHT = new Set(["qbLookL", "qbLookR", "tl_easy", "tl_hips", "j_hooksweep"]);
 /** Held, and what begins or ends in it: those have to look like it there, and are not held against it. It must still look like nothing else, and
  *  they must still be themselves. */
 const HELD_BY: Record<string, readonly string[]> = { b_sit: ["b_react", "b_up"], tl_sit: ["tl_down", "tl_off", "tl_lace"], tl_down: ["tl_sit"], tl_towel: ["tl_off"] };

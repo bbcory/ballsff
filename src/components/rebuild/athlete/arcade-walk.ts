@@ -158,7 +158,9 @@ export class ArcadeWalk {
     const { vl, vf } = this;
     const v = Math.hypot(vl, vf);
     // Steps get shorter as he slows, not slower.
-    const amp = Math.sqrt(clamp(v / 0.7, 0, 1));
+    // (Not two men in the post: every shove is a whole one, or it can't be seen.)
+    const leans = !g.ball && !!g.guard?.startsWith("ps_lean");
+    const amp = leans || (g.ball && g.handle === "ps_set") ? smooth(clamp(v / 0.2, 0, 1)) : Math.sqrt(clamp(v / 0.7, 0, 1));
     const [dl, df] = v > 0.02 ? [vl / v, vf / v] : [0, 1];
 
     // ── which strides ──
@@ -168,7 +170,7 @@ export class ArcadeWalk {
     // (By how much ground each covers in one go, or going across the floor at an angle his feet would point somewhere else than he goes.)
     const span = (id: string, k: 0 | 1) => secs(id) * Math.abs(clip(id).v?.[k] ?? 1);
     const across = Math.abs(dl) / (span("a_side", 0) * (1 - this.low) + span("g_side", 0) * this.low);
-    const along = Math.abs(df) / (df < 0 ? span("a_back", 1) : span(`a_${AHEAD[i]!}`, 1) * (1 - f) + span(`a_${AHEAD[i + 1]!}`, 1) * f);
+    const along = Math.abs(df) / (df < 0 ? span(leans ? "ps_ride" : "a_back", 1) : span(`a_${AHEAD[i]!}`, 1) * (1 - f) + span(`a_${AHEAD[i + 1]!}`, 1) * f);
     const side = across / (across + along);
     const back = df < 0 ? 1 - side : 0;
     const ahead = df < 0 ? 0 : 1 - side;
@@ -196,8 +198,9 @@ export class ArcadeWalk {
       if (turned < 1) way(this.gaitWas, 1 - turned);
       hand(`b_${k}`, ahead * w * B);
     }
-    put("a_back", back * (1 - B));
-    hand("b_back", back * B);
+    // (Two big men back to chest: the one shoves, the other gives. "-": the other way round.)
+    put(leans ? "ps_ride" : "a_back", back * (1 - B), leans && g.guard!.endsWith("-"));
+    hand(g.handle === "ps_set" ? "ps_back" : "b_back", back * B);
     // (Turning back the other way, or sliding another way, he goes over to it: his hips would drop from one to the other in a frame.)
     const to = vl < 0 ? 1 : 0;
     this.rightward = g.snap || side < 0.02 ? to : clamp(to, this.rightward - dt / 0.12, this.rightward + dt / 0.12);
@@ -245,14 +248,15 @@ export class ArcadeWalk {
       }
       this.stoodK = Math.min(1, this.stoodK + dt * 3.4);
       const m = smooth(this.stoodK);
-      const at = (x: string, w: number) => {
+      const at = (of: string, w: number) => {
+        const flip = of.endsWith("-"), x = flip ? of.slice(0, -1) : of;
         if (w < 0.004) return;
         const beats = Math.round(secs(x) / BOUNCE);
         if (clip(x).b !== undefined) {
           // (Loops of a few bounces, all in time with his stride. In his left hand it is half a bounce on.)
           this.add(P, x, (this.beats + this.u) / beats, w * this.over, false);
           this.add(P, x, (this.beats + this.u + 0.5) / beats - 0.5, w * (1 - this.over), true);
-        } else this.add(P, x, g.clock / secs(x) + g.seed, w, false);
+        } else this.add(P, x, g.clock / secs(x) + g.seed, w, flip);
       };
       at(id, (1 - amp) * m);
       at(this.stoodWas, (1 - amp) * (1 - m));

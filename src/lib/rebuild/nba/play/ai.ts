@@ -6,6 +6,7 @@
  * does (cpuOffense), and team defense (defend). A person's own player is never moved from here, and the computer
  * shoots with no timing bonus or penalty, so hands-off is exactly the rating.
  */
+import { bigOn } from "./bigman";
 import { worthOf } from "@/lib/park/game/rules";
 import { headsOff } from "./ahead";
 import { arcTime } from "./arcade";
@@ -191,7 +192,13 @@ function careerSpots(sim: HoopSim, h: Ent, mates: Ent[]) {
       s.slot = -1;
     }
   }
-  if (sim.n - sim.asked.pick < CALL_FOR) {
+  // (Popped off his screen: out to the arc on his side, until he is done with it.)
+  if (bigOn(sim) && sim.bigAfter?.kind === "pop") {
+    me.tx = CT.rimX + (me.x < CT.rimX ? -1 : 1) * 17;
+    me.ty = CT.rimY + 17;
+    me.slot = -1;
+  }
+  if (bigOn(sim) ? sim.myScreen : sim.n - sim.asked.pick < CALL_FOR) {
     const hd = sim.ents[h.man];
     if (hd && hd.side !== me.side) {
       // Beside the man on the ball, toward the middle of the floor.
@@ -204,7 +211,7 @@ function careerSpots(sim: HoopSim, h: Ent, mates: Ent[]) {
 
 /** Career: his own screen is set (he is standing beside the man on the ball). Which way the ball handler should go to use it: −1, 1, or 0 for no screen. */
 export function pickSide(sim: HoopSim, h: Ent, ux: number, uy: number): number {
-  if (!sim.career || sim.n - sim.asked.pick >= CALL_FOR) return 0;
+  if (!sim.career || (bigOn(sim) ? !sim.myScreen || sim.myScreen.set < 0 : sim.n - sim.asked.pick >= CALL_FOR)) return 0;
   const me = sim.me();
   const hd = sim.ents[h.man];
   if (!me || me === h || !hd || Math.hypot(me.x - hd.x, me.y - hd.y) > 3.4 || Math.hypot(me.vx, me.vy) > 2.5) return 0;
