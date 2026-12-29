@@ -1,0 +1,22 @@
+# Row security of the career admin tables, on a throwaway Postgres with made-up people. No keys, no real data.
+name: Career admin tables
+on:
+  push:
+    branches: [claude/admin-db]
+permissions:
+  contents: read
+jobs:
+  rls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Postgres
+        run: sudo systemctl start postgresql.service && sleep 3 && sudo -u postgres psql -c "select version()"
+      - name: Stand-in, the migration twice, then try it
+        run: |
+          run() { sudo -u postgres psql -q -v ON_ERROR_STOP=1 < "$1"; }
+          run .github/admin-db/stand-in.sql
+          run drizzle/migrations/0303_career_admin.sql
+          run drizzle/migrations/0303_career_admin.sql
+          run .github/admin-db/try.sql
