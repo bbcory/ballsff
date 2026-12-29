@@ -20,7 +20,7 @@ import { BX, type NGame } from "../types";
 import { STRETCH_CLOCK } from "./arcade";
 import { clamp } from "./court";
 import { HoopSim, HZ, toPlayer, type PPlayer, type PStat } from "./sim";
-import { applyPlayed, replayPlayed, type Played } from "./stretch";
+import { applyPlayed, putStand, takeStand, type Played, type Stand } from "./stretch";
 
 /** Minutes of each quarter you play; "crunch" = only the last five minutes of the fourth. */
 export type Amount = "crunch" | 2 | 4 | 6 | 12;
@@ -68,10 +68,8 @@ export class PlayedGame {
   private map: [number[], number[]] = [[], []];
   private from: { score: [number, number]; pf: [number[], number[]]; left: number } | null = null;
   private trips: PlayEvent[] = [];
-  /** The stretches already in the engine, and the one being played as it stood at the last change of possession. */
-  private readonly done: Played[];
-  private now: Played | null = null;
-  private skip = 0;
+  /** The game as it stood when last written down, with the five he had out if a stretch was going. */
+  private stand: { game: Stand; five?: [number[], number[]] } | null = null;
   private mark9 = { key: "", trips: 0, off: 0, score: [0, 0] as [number, number] };
   /** The five he was in the middle of a stretch with. */
   private keepFive: [number[], number[]] | null = null;
@@ -87,15 +85,14 @@ export class PlayedGame {
     this.live = new Live(save, g, "watch");
     this.me = this.live.me;
     // A game that was reloaded goes on from what was written down.
-    const l = save.live?.gid === g.id ? save.live : undefined;
-    this.done = [...(l?.played ?? []), ...(l?.now ? [l.now] : [])];
-    replayPlayed(this.live, this.done);
-    this.keepFive = l?.now?.five ?? null;
+    this.stand = (save.live?.gid === g.id ? save.live.stand : undefined) ?? null;
+    if (this.stand) putStand(this.live.sim, this.stand.game);
+    this.keepFive = this.stand?.five ?? null;
   }
 
   /** Has any of tonight's been played? */
   get begun(): boolean {
-    return this.done.length > 0;
+    return !!this.stand;
   }
 
   get over(): boolean {
@@ -111,7 +108,6 @@ export class PlayedGame {
       const mine = secondsFor(this.amount, e.per);
       if (mine > 0 && e.left <= mine + 0.01) break;
       this.live.step();
-      this.skip++;
     }
     this.carried = { q: e.per + 1, from: was, to: [e.sides[0].score, e.sides[1].score], left: e.left };
     if (e.done) return false;
@@ -146,7 +142,6 @@ export class PlayedGame {
     const score: [number, number] = [e.sides[0].score, e.sides[1].score];
     this.from = { score, pf, left: e.left };
     this.trips = [];
-    this.now = null;
     this.hoop = new HoopSim({
       seed: mixSeed(mixSeed(this.live.save.seed, `play:${this.live.save.season}:${this.g.id}`), e.n),
       off: [],
@@ -167,11 +162,8 @@ export class PlayedGame {
     const h = this.hoop;
     if (!h || !this.from) return;
     // (The ball goes to the other side of whoever had it last.)
-    const p = this.read(h, (1 - h.offTeam) as 0 | 1);
-    applyPlayed(this.live, p);
-    this.done.push(p);
-    this.now = null;
-    this.skip = 0;
+    applyPlayed(this.live.sim, this.read(h, (1 - h.offTeam) as 0 | 1));
+    this.stand = { game: takeStand(this.live.sim) };
     this.hoop = null;
     this.from = null;
   }
@@ -188,9 +180,7 @@ export class PlayedGame {
       return h.box[t].map((b, k) => [...ADD.map((key) => b[key] as number), b.pf - from.pf[t][k]!, (b.sec / total) * played * 5]);
     }) as [number[][], number[][]];
     return {
-      skip: this.skip,
       map: [[...this.map[0]], [...this.map[1]]],
-      five: ([0, 1] as const).map((t) => h.ents.filter((e) => e.team === t).map((e) => this.map[t][e.ri]!)) as [number[], number[]],
       rows,
       made: [h.score[0] - from.score[0], h.score[1] - from.score[1]],
       tf: [h.fouls[0], h.fouls[1]],
@@ -207,10 +197,15 @@ export class PlayedGame {
    */
   mark(): boolean {
     const h = this.hoop;
-    if (!h || h.phase === "final" || h.ft || h.gclock <= 0 || keyOf(h) === this.mark9.key) return false;
+    if (!h || h.phase === "final" || h.ft || h.gclock <= HZ / 2 || keyOf(h) === this.mark9.key) return false;
     // (A basket that still has to be taken out: the ball is the other side's.)
     const scored = h.trips === this.mark9.trips && h.offTeam === this.mark9.off && h.score[h.offTeam] > this.mark9.score[h.offTeam];
-    this.now = this.read(h, (scored ? 1 - h.offTeam : h.offTeam) as 0 | 1);
+    // (The engine's game with the stretch so far in it, and then as it was again: it is not settled yet.)
+    const e = this.live.sim;
+    const before = takeStand(e);
+    applyPlayed(e, this.read(h, (scored ? 1 - h.offTeam : h.offTeam) as 0 | 1));
+    this.stand = { game: takeStand(e), five: ([0, 1] as const).map((t) => h.ents.filter((x) => x.team === t).map((x) => this.map[t][x.ri]!)) as [number[], number[]] };
+    putStand(e, before);
     this.mark9 = { key: keyOf(h), trips: h.trips, off: h.offTeam, score: [h.score[0], h.score[1]] };
     return true;
   }
@@ -218,10 +213,7 @@ export class PlayedGame {
   /** Put what has been played into the save. */
   keep(save: NbaSave) {
     const l = save.live;
-    if (!l || l.gid !== this.g.id) return;
-    l.played = [...this.done];
-    if (this.now) l.now = this.now;
-    else delete l.now;
+    if (l && l.gid === this.g.id && this.stand) l.stand = this.stand;
   }
 
   /** The played trips join the engine's play list, so the write-up reads the whole game. */

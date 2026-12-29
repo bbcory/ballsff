@@ -685,8 +685,10 @@ export class FootEar extends Ear {
     const r = s.result;
     if (!r) return;
     const yards = r.yards;
-    // The whistle: every down ends with it where there is a referee, however it ended. (Now and then only, it sounded like chance.)
-    if (!this.stone) this.say("whistle", 0.1);
+    // The whistle: not for an ordinary play (every down was "annoying as hell"). Only when the ball changes hands, a moment after it,
+    // from across the field.
+    if (!this.stone && (word === "int" || word === "fum"))
+      this.say("whistle", 0.1, { pan: ball.pan * 0.4, near: 1 }, 0.45);
     if (word === "inc" || word === "away") {
       // Everybody can see it: the ball hits the ground, and that is all.
       if (r.note !== "Out of bounds")

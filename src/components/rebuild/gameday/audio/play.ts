@@ -230,15 +230,20 @@ abstract class Hearing<E extends Ear> {
   }
   /** Without the building's echo. */
   protected dry = false;
+  private blown = 0;
   protected begin() {
     this.ear.now = secs();
   }
   /** Sends off what was let through. With no engine (not touched yet, sound off) it is thrown away, never saved up. */
   protected send(paused: boolean) {
-    // (Football's whistle at half its height: the one sound it has for now.)
+    // (Football's whistle is a far one: a quarter of the height, a little short, and never twice the same way. There is one recording of it.)
     const cues = this.ear
       .take()
-      .map((c) => (this.sport === "foot" && c.id === "whistle" ? { ...c, vol: c.vol / 2 } : c));
+      .map((c) =>
+        this.sport === "foot" && c.id === "whistle"
+          ? { ...c, vol: c.vol / 4, rate: [1.08, 1.02, 1.14][this.blown++ % 3]! }
+          : c,
+      );
     const stops = this.ear.stops();
     // (A screen that showed something else for a while, the bench or a replay's end, sent nothing: what is old by now is not played all at once.)
     const fresh = cues.filter((c) => c.at > this.ear.now - LATE);

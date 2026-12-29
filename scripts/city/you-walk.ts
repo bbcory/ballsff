@@ -158,22 +158,23 @@ export function youWalk(cv: HTMLElement): You {
   knob.style.cssText = "position:fixed;z-index:8;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.8);display:none;pointer-events:none";
   document.body.append(ring, knob);
   cv.style.touchAction = "none";
-  const thumb = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
-  const eye = { id: -1, x: 0, y: 0, at: 0, moved: false };
+  // (null = no finger. An iPhone numbers its fingers as it likes, below zero too: with -1 for "nobody" he then stood still while the camera turned.)
+  const thumb = { id: null as number | null, x0: 0, y0: 0, dx: 0, dy: 0 };
+  const eye = { id: null as number | null, x: 0, y: 0, at: 0, moved: false };
   const keys = new Set<string>();
   let [v, yaw, pitch, wantYaw, wantPitch] = [0, Math.PI, 0, Math.PI, 0];
   const show = () => {
-    ring.style.display = knob.style.display = thumb.id >= 0 ? "block" : "none";
+    ring.style.display = knob.style.display = thumb.id !== null ? "block" : "none";
     const k = Math.min(1, 56 / (Math.hypot(thumb.dx, thumb.dy) || 1));
     [ring.style.left, ring.style.top, knob.style.left, knob.style.top] = [`${thumb.x0}px`, `${thumb.y0}px`, `${thumb.x0 + thumb.dx * k}px`, `${thumb.y0 + thumb.dy * k}px`];
   };
   cv.addEventListener("pointerdown", (e) => {
     if (e.clientX < window.innerWidth * 0.5) {
-      if (thumb.id >= 0) return;
+      if (thumb.id !== null) return;
       Object.assign(thumb, { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
       cv.setPointerCapture(e.pointerId);
       show();
-    } else if (eye.id < 0) Object.assign(eye, { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), moved: false });
+    } else if (eye.id === null) Object.assign(eye, { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), moved: false });
   });
   cv.addEventListener("pointermove", (e) => {
     if (e.pointerId === thumb.id) ([thumb.dx, thumb.dy] = [e.clientX - thumb.x0, e.clientY - thumb.y0]), show();
@@ -188,11 +189,13 @@ export function youWalk(cv: HTMLElement): You {
     [eye.x, eye.y] = [e.clientX, e.clientY];
   });
   const up = (e: PointerEvent) => {
-    if (e.pointerId === thumb.id) (thumb.id = -1), show();
-    if (e.pointerId === eye.id) eye.id = -1;
+    if (e.pointerId === thumb.id) (thumb.id = null), show();
+    if (e.pointerId === eye.id) eye.id = null;
   };
   cv.addEventListener("pointerup", up);
   cv.addEventListener("pointercancel", up);
+  // (Lifted over something that opened in between: the finger is gone all the same, or he would never walk again.)
+  for (const k of ["pointerup", "pointercancel"] as const) window.addEventListener(k, up, true);
   const name = (e: KeyboardEvent) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
   window.addEventListener("keydown", (e) => keys.add(name(e)));
   window.addEventListener("keyup", (e) => keys.delete(name(e)));
@@ -200,7 +203,7 @@ export function youWalk(cv: HTMLElement): You {
   const held = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
   const you: You = {
     push() {
-      if (thumb.id >= 0) return push(thumb.dx, thumb.dy);
+      if (thumb.id !== null) return push(thumb.dx, thumb.dy);
       const x = held("ArrowRight", "d") - held("ArrowLeft", "a"), y = held("ArrowUp", "w") - held("ArrowDown", "s"), len = Math.hypot(x, y);
       // (Keys run; with Shift they walk.)
       return len ? { x: x / len, y: y / len, much: keys.has("Shift") ? 0.3 : 1 } : { x: 0, y: 0, much: 0 };
@@ -208,7 +211,7 @@ export function youWalk(cv: HTMLElement): You {
     speed: (dt, want, off = 0) => (v = quicken(v, brakes(off, v) ? 0 : want, dt)),
     stop: () => void (v = 0),
     release() {
-      [thumb.id, eye.id, v] = [-1, -1, 0];
+      [thumb.id, eye.id, v] = [null, null, 0];
       keys.clear();
       show();
     },

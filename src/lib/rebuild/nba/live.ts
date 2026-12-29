@@ -4,7 +4,7 @@
  * move is saved with the possession it came on, so a game that was closed picks up where it was
  * and can never be replayed for a better result.
  */
-import { replayPlayed } from "./play/stretch";
+import { putStand } from "./play/stretch";
 import { NGameSim, type CoachAct, type PlayEvent } from "./engine";
 import { applyResult, setupGame } from "./league";
 import type { NbaSave } from "./save";
@@ -278,11 +278,10 @@ export function openLive(save: NbaSave): Live | null {
   const l = save.live;
   const g = l && save.games.find((x) => x.id === l.gid && x.hs === undefined);
   if (!l || !g) return null;
-  const played = [...(l.played ?? []), ...(l.now ? [l.now] : [])];
-  if (!played.length) return new Live(save, g, l.mode, l.acts, l.at ?? 0);
+  if (!l.stand) return new Live(save, g, l.mode, l.acts, l.at ?? 0);
   // (A game he was playing himself: what he played stands.)
   const live = new Live(save, g, l.mode, l.acts);
-  replayPlayed(live, played);
+  putStand(live.sim, l.stand.game);
   return live;
 }
 

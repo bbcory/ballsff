@@ -736,22 +736,26 @@ describe("football", () => {
     ear.event(e, s, onD, "rb");
     return ear.take();
   };
-  it("an incompletion is a ball on the grass and the whistle", () => {
-    expect(ids(hear("inc", down({ kind: "inc", yards: 0 })))).toEqual(["whistle", "ballTurf"]);
-    expect(ids(hear("away", down({ kind: "away", yards: 0 })))).toEqual(["whistle", "ballTurf"]);
+  it("an incompletion is a ball on the grass, and no whistle", () => {
+    expect(ids(hear("inc", down({ kind: "inc", yards: 0 })))).toEqual(["ballTurf"]);
+    expect(ids(hear("away", down({ kind: "away", yards: 0 })))).toEqual(["ballTurf"]);
   });
-  it("a tackle in the open: the hit and the whistle as the play is dead, then the ground", () => {
+  it("a tackle in the open: the hit as the play is dead, then the ground, and no whistle", () => {
     const c = hear("run", down({}));
-    expect(ids(c).filter((x) => x !== "cheer").length).toBe(3);
+    expect(ids(c).filter((x) => x !== "cheer").length).toBe(2);
     const at = (id: string) => c.find((x) => x.id.startsWith(id))!.at;
     expect(at("turf")).toBeGreaterThan(at("pads") + 0.2);
-    expect(at("whistle")).toBe(at("pads"));
+    expect(ids(c)).not.toContain("whistle");
   });
-  it("every down that ends is blown dead: in a pile, for a short gain, out of bounds, a touchdown", () => {
+  it("an ordinary down is not blown: in a pile, for a short gain, out of bounds, a touchdown; a turnover is, a moment later", () => {
     const pile = [{ id: "dl", x: 26.5, y: 5, vx: 0, vy: 0 }];
     for (const s of [down({}, pile), down({ yards: 2 }), down({ note: "Out of bounds" })])
-      expect(ids(hear("run", s))).toContain("whistle");
-    expect(ids(hear("td", down({ td: true, yards: 30 })))).toContain("whistle");
+      expect(ids(hear("run", s))).not.toContain("whistle");
+    expect(ids(hear("td", down({ td: true, yards: 30 })))).not.toContain("whistle");
+    for (const k of ["int", "fum"] as const) {
+      const w = hear(k, down({ kind: k, yards: 0 })).find((x) => x.id === "whistle")!;
+      expect(w.at).toBeGreaterThan(0.4);
+    }
   });
   it("a perfect press, a switch and a missed one are not beeps", () => {
     for (const e of [
