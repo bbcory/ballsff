@@ -1,5 +1,5 @@
 """Big men with their backs to the basket: he backs his man down, the other leans on him and gives, and a jump hook (the sweeping one is the core's j_hook). Written into pack nba-post.
-Both men face away from the basket, the defender behind him: about 0.34 heights apart, back against chest. The ball is in his right hand, his left
+Both men face away from the basket, the defender behind him: about 0.34 heights apart, back against chest. Then what he does off it (drop step, spin), a screen, the roll and the seal. (The turnaround fade is the core's j_turn.) The ball is in his right hand, his left
 shoulder in the man (the app mirrors it). Big shapes: from the game's camera two men on top of each other are one lump unless a hip, an elbow
 and the ball stick out of it.
   python scripts/athlete/anim/arcade_post.py      (needs numpy: Blender's own python has it)"""
@@ -91,6 +91,54 @@ def post():
         start=SUNK, end=SUNK, marks=[0, 7, 9, 20, 26], knees=0.7, live=0.5,
         right=[(0, 0.245, FL, -0.20, 0.35), (7, 0.245, FL, -0.20, 0.35), (9, 0.245, FL + 0.03, -0.24, 0.3), (12, 0.25, FL, -0.36, 0.1), (19, 0.25, FL, -0.36, 0.2), (22, 0.245, FL + 0.04, -0.28, 0.3), (25, 0.245, FL, -0.20, 0.35)],
         left=[(0, 0.225, FL, 0.05, 0), (11, 0.225, FL, 0.05, -0.05), (14, 0.23, FL + 0.05, -0.05, 0.1), (17, 0.235, FL, -0.10, 0.0), (21, 0.235, FL, -0.10, 0.0), (24, 0.23, FL + 0.04, -0.02, 0.2), (26, 0.225, FL, 0.05, 0)]))
+    # ── round him: from the waist up, the game turns him and his legs step ────
+    # (His shoulders are there first: they lead the turn, and it catches up with them.)
+    TWOHAND = ((0.0, 0.86, 0.215), (-0.35, 0.35, 0.87), (0.95, 0.0, 0.3), (-0.8, -0.55, -0.1))
+    TUCK = ((-0.17, 0.70, 0.24), (0.3, 0.2, 0.93), (0.6, -0.3, 0.75), (-0.8, -0.55, -0.2))
+    P("ps_drop", "m_back", "Drop step: a long leg behind his man, one hard bounce, both hands on it", tags=["post", "drop"])(
+        lambda: play(24, [("r", [(0, R0), (4, (-0.32, 0.40, 0.18))]), (8, (-0.12, 0.34)), ("r", [(12, (-0.16, 0.36, 0.32)), (17, (-0.10, 0.52, 0.32)), (23, (-0.09, 0.60, 0.31))])],
+            [(5, 0.05, 0.35, -0.08, 0.36, 0.85, -0.14), (10, 0.04, 0.33, 0.01, 0.50, 0.72, -0.10), (17, 0.0, 0.365, 0.02, 0.36, 0.20, 0.0)],
+            [(5, 0.06, 0.40, -0.10), (10, 0.22, 0.25, -0.06), (17, 0.12, 0.05, 0)], [(5, 0.02, 0.22, 0), (10, 0.06, 0.12, 0)],
+            {"r": [(0, TOP, DN), (12, CUP, DN), (18, ((0.95, 0.1, 0.05), (0.1, 0.45, 0.88)), (-0.8, -0.5, -0.2))]},
+            {"l": [(0, FEEL), (5, ((-0.34, 0.76, -0.14), (-0.5, -0.2, -0.8), (0.2, 0.3, -0.9), (-0.85, 0.3, -0.4))), (11, TUCK), (17, TWOHAND), (23, TWOHAND)]},
+            look=((0, OVER), (5, (3.0, 1.1, -0.5)), (12, (1.6, 1.3, 3)), (23, (0, 1.6, 3.5))), wide=0.25, stag=0.03))
+    P("ps_spin", "m_back", "Spins off his man, the ball pulled round with him", tags=["post", "spin"])(
+        lambda: play(24, [("r", [(0, R0), (3, (-0.35, 0.38, 0.18))]), (6, (-0.34, 0.12)), ("r", [(9, (-0.33, 0.40, 0.02)), (13, (-0.28, 0.44, 0.10)), (15, (-0.32, 0.36, 0.20))]), (18, (-0.33, 0.28)), ("r", [(21, (-0.32, 0.36, 0.22)), (23, R0)])],
+            [(4, -0.05, 0.355, -0.10, 0.30, -0.55, 0.10), (9, -0.04, 0.375, -0.06, 0.22, -1.0, 0.14), (15, 0.02, 0.36, 0.0, 0.38, -0.45, 0.05)],
+            [(4, 0.10, -0.25, 0.06), (9, 0.02, -0.40, 0.08), (15, 0.18, -0.15, 0)], [(4, 0.03, -0.15, 0), (9, 0.0, -0.25, 0)],
+            {"r": [(0, TOP, DN), (9, CUP, DN), (13, CUP, DN), (21, TOP, DN)]},
+            {"l": [(0, FEEL), (4, ((-0.22, 0.74, 0.20), (0.4, 0.5, 0.75), (0.4, -0.2, 0.9), (-0.9, -0.4, 0))), (10, ((-0.17, 0.80, 0.27), (0.55, 0.5, 0.65), (0.4, -0.2, 0.9), (-0.9, -0.4, 0.1))), (23, OFF)]},
+            look=((0, OVER), (5, (-2.0, 1.1, 2)), (11, (-3.0, 1.1, 0.5)), (17, (-1.2, 1.15, 4)), (23, (0, 1.05, 5))), wide=0.23, stag=0.03))
+
+    # ── without the ball ──────────────────────────────────────────────────────
+    # a screen he was asked for: both feet down at once, wide as a door, his forearms shut in front of him
+    XR = arm(0.02, 0.70, 0.235, (0.92, 0.22, 0.2), (0.0, -0.25, -0.95), (-0.95, -0.25, 0.05))
+    XL = arm(0.035, 0.60, 0.225, (0.92, -0.02, 0.15), (0.0, 0.1, -0.98), (-0.95, -0.15, -0.05))
+    DOOR = dict(B=(0.44, -0.055, 0.08, 0, 0), s=(-0.01, 0, 0), c=(-0.05, 0, 0), R=XR, L=XL, e=(0, 1.05, 4))
+    P("ps_screen", "i_ready", "Set as a screen: wide as a door, arms shut", tags=["screen"])(lambda: draw(44, [
+        (0, dict(DOOR, e=(0.9, 1.05, 4))), (11, dict(B=(0.432, -0.055, 0.10, 0, 0.012))), (22, dict(B=(0.44, -0.055, 0.08, 0, 0), R=at(XR, 0, 0.01, 0.008), L=at(XL, 0, 0.01, 0.008), e=(-0.9, 1.05, 4))), (33, dict(B=(0.432, -0.055, 0.10, 0, -0.012)))],
+        loop=True, wide=0.285, stag=0.0, knees=0.6, live=0.6))
+    P("ps_plant", "x_back", "Comes to a screen: a hop, both feet down, arms shut", tags=["screen"])(lambda: draw(18, [
+        (3, dict(B=(0.42, 0.02, 0.22), s=(0.08, 0, 0), A=arm(-0.33, 0.66, 0.14, (-0.4, 0.2, 0.9), (0.4, -0.8, 0.4), (-0.6, -0.7, -0.35)))), (6, dict(B=(0.50, 0.0, 0.05), s=(-0.04, 0, 0), A=arm(-0.38, 0.80, 0.12, (-0.7, 0.45, 0.55), (0.3, -0.5, 0.8), (-0.4, -0.85, -0.3)))),
+        (10, dict(B=(0.37, -0.09, 0.18), s=(0.08, 0, 0), R=at(XR, 0, -0.03, 0.02), L=at(XL, 0, -0.03, 0.02), e=(0, 1.0, 3.5)))],
+        start=dict(K.STAND), end=dict(DOOR, B=(0.385, -0.08, 0.17), s=(0.05, 0, 0), R=at(XR, 0, 0.0, 0.03), L=at(XL, 0, 0.0, 0.03)), marks=[0, 4, 9, 13, 17], up=(4, 9), knees=0.6, live=0.4,
+        right=[(0, 0.17, FL, -0.05, 0.1), (4, 0.18, FL, -0.05, 0.6), (6, 0.24, 0.10, -0.02, 0.4), (8, 0.28, 0.06, 0.0, 0.1), (9, 0.285, FL, 0.0, 0), (17, 0.285, FL, 0.0, 0)], left=[(0, 0.17, FL, 0.08, 0), (4, 0.18, FL, 0.06, 0.6), (6, 0.24, 0.10, 0.02, 0.4), (8, 0.28, 0.06, 0.0, 0.1), (9, 0.285, FL, 0.0, 0), (17, 0.285, FL, 0.0, 0)]))
+    # out of it and at the rim: an elbow round, his man on his back, and a hand up there the whole way. From the waist up, he is running
+    HIGH = arm(-0.26, 1.15, 0.10, (-0.1, 0.98, 0.15), (0.15, -0.1, 0.98), (-0.8, -0.55, 0.0))
+    HOLDS = arm(-0.36, 0.66, -0.10, (-0.55, -0.35, -0.6), (0.2, 0.2, -0.95), (-0.75, 0.2, -0.6))
+    P("ps_roll", "x_back", "Rolls to the rim: his man on his back, a hand up for it", tags=["screen", "roll"])(lambda: draw(40, [
+        (5, dict(B=(0.40, -0.02, 0.24, 0.55, -0.10), s=(0.08, 0.30, -0.06), c=(0.02, 0.18, 0), L=arm(-0.38, 0.78, -0.04, (-0.7, 0.2, -0.6), (0.2, 0.2, -0.95), (-0.7, -0.4, -0.5)), R=arm(-0.24, 0.86, 0.22, (0.1, 0.85, 0.5), (0.5, -0.2, 0.8), (-0.8, -0.55, 0.0)), e=(-2.0, 1.1, 2.0))),
+        (12, dict(B=(0.45, 0.02, 0.22, 0.20, -0.04), s=(0.06, -0.10, 0.03), c=(0.0, -0.15, 0), R=HIGH, L=HOLDS, e=(-2.4, 1.25, 1.6))),
+        (28, dict(B=(0.46, 0.03, 0.20, 0.10, 0), s=(0.05, -0.14, 0.03), c=(0.0, -0.18, 0), R=at(HIGH, -0.02, 0.03, 0.02), L=at(HOLDS, 0.03, 0.05, 0.05), e=(-2.0, 1.35, 2.2)))],
+        start=dict(B=(0.45, -0.03, 0.14), s=(0.04, 0, 0), c=(0, 0, 0), A=K.READY, e=K.LOOK), end=dict(B=(0.47, 0.02, 0.24), s=(0.10, 0, 0), c=(0.02, 0, 0), A=K.READY, e=K.LOOK), marks=[0, 5, 12, 28, 39], wide=0.24, knees=0.6, live=0.5))
+    # he has him on his back: sat down into him, one arm holding him there, the other one big and open where he wants it
+    WANTS = arm(-0.27, 1.13, 0.08, (-0.15, 0.96, 0.2), (0.1, -0.42, 0.9), (-0.7, -0.7, 0.0))
+    PINS = arm(-0.345, 0.655, -0.115, (-0.35, -0.55, -0.65), (0.2, 0.25, -0.93), (-0.85, 0.15, -0.45))
+    n = 36
+    P("ps_seal", "i_call", "Seals his man: sat into him, an arm holding him off, a big hand for the ball", tags=["post", "seal"])(lambda: draw(n, [
+        (0, dict(B=(0.365, -0.125, 0.30, 0.20, 0.05, 0.02), s=(-0.02, 0.10, -0.05), c=(-0.02, 0.06, 0), R=WANTS, L=PINS, e=(-0.6, 1.05, 3))), (n / 4, dict(B=(0.352, -0.145, 0.33, 0.24, 0.02, 0.0))),
+        (n / 2, dict(B=(0.37, -0.12, 0.29, 0.16, -0.04, -0.02), s=(0.0, 0.06, 0.03), R=at(WANTS, 0.02, 0.05, 0.05), L=at(PINS, -0.01, 0.03, -0.02), e=(0.4, 1.05, 3))), (n * 0.75, dict(B=(0.354, -0.145, 0.33, 0.20, 0.0, 0.0), R=at(WANTS, -0.01, -0.02, 0.02)))],
+        loop=True, wide=0.28, stag=0.03, knees=0.8))
     out = {k: {**f(), **m} for k, (f, m) in P.moves.items()}
     for m in out.values():
         m["v"] = m.get("v") if m.get("v") and np.hypot(*m["v"]) > 0.05 else (0, 0)
