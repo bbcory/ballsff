@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { haptic } from "@/lib/haptics";
-import type { Bench, BenchLine } from "@/lib/career/nba/engine/shifts";
+import { reliefWords, type Bench, type BenchLine } from "@/lib/career/nba/engine/shifts";
 import { usePause, isPaused } from "@/components/rebuild/gameday/sideways";
 import { small } from "@/components/rebuild/gameday/small";
 
@@ -132,7 +132,7 @@ export function BenchOver({ bench, plen, us, them, me, live, onGo, onSim, onLeav
           {relief && (
             <div className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
               <b className="text-foreground">{relief.name}</b> is in for you: {pts} pts
-              {done && `, ${relief.reb} reb, ${relief.ast} ast. You're ${relief.diff > 0 ? `up ${relief.diff}` : relief.diff < 0 ? `down ${-relief.diff}` : "even"} with him out there.`}
+              {done && `, ${relief.reb} reb, ${relief.ast} ast. ${reliefWords(relief.diff)}`}
             </div>
           )}
           <div className="mt-1.5 text-[13px] font-semibold leading-snug">{me.line}</div>
