@@ -6,12 +6,12 @@
 import { shines } from "./lamp-light";
 import * as THREE from "three";
 import { standIns } from "./sun";
-import { groundMaterial, kerbStones, wetFor } from "./corner-ground";
+import { groundMaterial, kerbStones, wetFor, fineFor, unevenly } from "./corner-ground";
 import { surfaceArrays, surfacesReady } from "./surface";
 import { wetted, WET } from "./rain";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
 import { Atlas, type V3 } from "./corner-kit";
-import { ASPHALT, behind, roadWear, walkWear } from "./corner-road";
+import { ASPHALT, behind, roadWear, underfoot, walkWear } from "./corner-road";
 import { litter } from "./street-bits";
 
 /** What the painting covers. */
@@ -31,7 +31,7 @@ export type Caster =
   | { crown: [number, number]; h: number; r: number }
   | { line: [number, number, number, number]; h: number; a: number };
 
-const feet = (c: C2, n = 1024) => c.setTransform(n / AREA.w, 0, 0, n / AREA.d, -AREA.x0 * (n / AREA.w), -AREA.z0 * (n / AREA.d));
+const feet = (c: C2, n: number) => c.setTransform(n / AREA.w, 0, 0, n / AREA.d, -AREA.x0 * (n / AREA.w), -AREA.z0 * (n / AREA.d));
 /** Light and shadow are soft: half as fine as the paint is enough, and a quarter of the memory. */
 const SOFT = 512;
 
@@ -89,13 +89,10 @@ export async function sheetOf(a: Atlas, keep: Keep, aniso: number, rest: () => P
 }
 async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promise<Atlas> {
   await rest();
-  const a = new Atlas(1024, 1024);
-  a.slot(1024, 1024, (c, g) => {
+  const a = unevenly(AREA, (c, g) => {
     const r = roll(7);
     c.save();
     g.save();
-    feet(c);
-    feet(g);
     const kind: Kind = (v, s) => {
       g.fillStyle = `rgb(${v},${v},${v})`;
       g.fillRect(s.x0, s.z0, s.x1 - s.x0, s.z1 - s.z0);
@@ -119,8 +116,10 @@ async function painting(p: GroundPlan, rest: () => Promise<void> | void): Promis
       c.stroke();
     }
     behind(c, 14);
-    p.paint.road(c, r, kind);
+    // (Wear and what lies about go under the paint, so that the painted things stay whole and sharp.)
     roadWear(c, roll(37), 14);
+    underfoot(c, roll(53), 14);
+    p.paint.road(c, r, kind);
     for (const s of p.walks) {
       c.fillStyle = "#b9ad9c";
       c.fillRect(s.x0, s.z0, s.x1 - s.x0, s.z1 - s.z0);
@@ -310,7 +309,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   light.wrapS = light.wrapT = paint.wrapS = paint.wrapT = THREE.ClampToEdgeWrapping;
   await surfacesReady(rest);
   const lamps = [...p.lamps].filter((q) => q.at[1] > 7).sort((a, b) => Math.hypot(a.at[0], a.at[2] + 45) - Math.hypot(b.at[0], b.at[2] + 45));
-  const m = groundMaterial(keep, surfaceArrays(aniso), paint, light, AREA, p.sun, l, dry(wetFor(14)), lamps);
+  const m = groundMaterial(keep, surfaceArrays(aniso), paint, light, AREA, p.sun, l, dry(wetFor(14)), lamps, fineFor(AREA));
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
@@ -322,5 +321,6 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
 
 /** Without the water at the far crossing: seen from behind him it read as a gray hole in the road. */
 function dry(w: ReturnType<typeof wetFor>): ReturnType<typeof wetFor> {
-  return { ...w, pud: w.pud.map((p) => (p[1] === -112 ? ([0, 9000, 1, 1] as const) : p)) };
+  // (Nor the iron lid that would sit in the middle of the half court.)
+  return { ...w, covers: w.covers.map((v) => (v[1] === -5 ? ([12.2, -5, 1] as const) : v)), pud: w.pud.map((p) => (p[1] === -112 ? ([0, 9000, 1, 1] as const) : p)) };
 }
