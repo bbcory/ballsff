@@ -39,6 +39,8 @@ export const BIG = {
   postNear: 4,
   postFor: 70,
   postGain: 0.04,
+  /** Steps a spin or a drop step out of the post turns him over (the drawing goes by this). */
+  turn: 24,
 } as const;
 
 /** Why a call went unanswered: somebody on him, no safe way through, or the man with the ball had his own idea. */
@@ -108,8 +110,8 @@ function boxing(sim: HoopSim, me: Ent) {
     const edge = Math.max(2, Math.min(30, (e === me ? 14 : 4) + str * 0.5)) + (e === me && sim.myBox ? 10 : 0);
     e.box = edge;
     m.box = -edge;
-    e.stance = "boxout";
-    m.stance = "boxed";
+    stand(e, "boxout", m);
+    stand(m, "boxed", e);
     // Eased off: a step every second or so, more for the stronger man.
     const push = (Math.max(0.6, Math.min(3, 1.5 + str * 0.06)) / 60) / (out || 1);
     m.x = Math.max(0.5, Math.min(CT.w - 0.5, m.x + (m.x - sx) * push));
@@ -151,8 +153,8 @@ function walls(sim: HoopSim, me: Ent) {
   for (const d of bigs) {
     const out = rimDist(d.x, d.y);
     if (out > BIG.wallRim || d.jump > 0 || d.stun > 0 || d.down || Math.hypot(d.vx, d.vy) >= BIG.slow) continue;
-    const by = sim.side(0).some((o) => gap(o, d) < BIG.wallNear && rimDist(o.x, o.y) > out + 0.5 && (o.i === sim.ball.holder || o.i === d.man));
-    if (by) d.stance = "wall";
+    const by = sim.side(0).find((o) => gap(o, d) < BIG.wallNear && rimDist(o.x, o.y) > out + 0.5 && (o.i === sim.ball.holder || o.i === d.man));
+    if (by) stand(d, "wall", by);
   }
 }
 
@@ -204,9 +206,11 @@ function posting(sim: HoopSim, me: Ent) {
     sim.post = null;
     return;
   }
-  h.stance = "back";
-  d.stance = "backed";
+  stand(h, "back", d);
+  stand(d, "backed", h);
   const out = rimDist(h.x, h.y) || 1;
+  // Both face away from the basket, the man behind as well.
+  h.dir = d.dir = Math.atan2(h.y - CT.rimY, h.x - CT.rimX);
   const [ux, uy] = [(CT.rimX - h.x) / out, (CT.rimY - h.y) / out];
   const mine = h === me && sim.human[0] && sim.ctrl[0] === h.i;
   const leaning = mine ? sim.steering(0) && sim.sx[0] * ux + sim.sy[0] * uy > 0.3 * Math.hypot(sim.sx[0], sim.sy[0]) : true;
@@ -246,7 +250,12 @@ export function bigStep(sim: HoopSim) {
   const h = sim.handler();
   const s = sim.myScreen;
   let stance: Ent["stance"] = "";
-  for (const e of sim.ents) e.stance = "";
+  let on = -1;
+  const was = sim.ents.map((e) => e.stance ?? "");
+  for (const e of sim.ents) {
+    stand(e, "");
+    if (e.post && (sim.n - (e.postAt ?? 0) > 45 && e.act !== "shoot")) e.post = "";
+  }
   boxing(sim, me);
 
   if (s) {
@@ -261,6 +270,7 @@ export function bigStep(sim: HoopSim) {
       } else if (s.set >= 0 && d > BIG.near + 1.1 && !s.hit) s.set = -1;
       if (s.set >= 0) {
         stance = "screen";
+        on = h.i;
         // The man it is set on runs into it: the stronger the screener, the longer he is held.
         if (!s.hit && d < 2.7 && Math.hypot(hd.vx, hd.vy) > 3 && hd.stun <= 0) {
           hd.stun = Math.round(BIG.hit + Math.max(0, Math.min(16, (fineOf(me.pl).str - fineOf(hd.pl).str) * 0.4 + 6)));
@@ -292,13 +302,20 @@ export function bigStep(sim: HoopSim) {
   const after = sim.bigAfter;
   if (after) {
     if (sim.n > after.until || !h || h === me || h.side !== me.side) sim.bigAfter = null;
-    else stance = after.kind;
+    else (stance = after.kind), (on = h.i);
   }
-  if (!stance && sim.n - sim.asked.ball < 150 && sealed(sim, me)) stance = "seal";
-  if (stance) me.stance = stance;
+  if (!stance && sim.n - sim.asked.ball < 150 && sealed(sim, me)) (stance = "seal"), (on = opposite(sim, me)?.i ?? -1);
+  if (stance) stand(me, stance, sim.ents[on]);
   walls(sim, me);
   posting(sim, me);
+  for (const e of sim.ents) if (e.stance !== was[e.i]) e.stanceAt = sim.n;
   answer(sim, me, h);
+}
+
+/** How he stands, and against or for whom. */
+function stand(e: Ent, stance: NonNullable<Ent["stance"]>, other?: Ent) {
+  e.stance = stance;
+  e.stanceOn = other?.i ?? -1;
 }
 
 /** Every call for the ball is answered: it comes, or a moment later he is told why not. */
