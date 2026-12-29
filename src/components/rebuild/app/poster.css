@@ -84,7 +84,8 @@ html[data-poster] .rx-shell .rx-hq::before, html[data-poster] .rx-shell .rx-hq::
 html[data-poster] .rx-shell .rx-hq > .grid .rb-num { text-shadow: none; }
 
 /* Gameday's own screens have no one team, so the room is the app's blue; its name is white. */
-html[data-poster] .rx-hub:not([data-at="franchise"]) { --ps-room: #24407e; }
+html[data-poster] .rx-hub { --ps-room: #24407e; }
+html[data-poster] .rx-hub .rx-rail button { color: #fff; text-shadow: 0 2px 0 rgb(0 0 0 / .6); }
 html[data-poster] .rx-hub .rx-head .rx-word { filter: drop-shadow(0 3px 0 rgb(0 0 0 / .5)); }
 html[data-poster] .rx-hub .rx-head .rx-word .rx-top { background-image: linear-gradient(#fff, #fff); }
 html[data-poster] .rx-hub .rx-head .rx-word .rx-low { background-image: linear-gradient(#fff5df, #fff5df); }
