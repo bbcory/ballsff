@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { brotliDecompressSync, constants } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { capHit, minSalary } from "./contracts";
 import { canAddToPs, capSheet, PS_TOP } from "./office";
 import { moveToPracticeSquad, simOffseason } from "./offseason";
 import { newSave, SEASON_OVER, simWeek, type RebuildSave } from "./season";
@@ -21,7 +22,9 @@ describe("the summer market for good players", () => {
         const s = capSheet(l, t);
         expect([s.space >= 0, s.active], `${l.season} ${t}`).toEqual([true, 53]);
       });
-      expect(l.players.filter((p) => p.t < 0 && p.ovr >= 80).length).toBeLessThan(12);
+      expect(l.players.filter((p) => p.t < 0 && p.ovr >= 80).length).toBeLessThan(6);
+      // (Cheaper than he is worth, but nobody of 80 and better for the minimum, and never under a tenth.)
+      for (const p of l.players) if (p.t >= 0 && p.ovr >= 80 && p.k && !p.k.rk && p.k.s === l.season && p.k.base.length === 1 && p.p !== "K" && p.p !== "P") expect(capHit(p.k, l.season), `${p.p} ${p.ovr}`).toBeGreaterThan(minSalary(p.exp));
     }
   }, 180_000);
   it("your own team is not handed anybody", () => {

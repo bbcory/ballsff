@@ -586,38 +586,48 @@ function nextFaRoundInner(save: RebuildSave, fa: FaState, skip: Skip) {
 
 /** Never spent on them: what a team needs through a season, and what its rookies cost beyond the usual reserve ($K). */
 const SEASON_MONEY = 5_000, SPRING_MONEY = 8_000;
+/** How the price falls, step by step, and where it stops: a tenth of what he is worth. Below that he rather waits for the season. */
+const FALL = 0.92, LOWEST = 0.1;
 /**
- * Good players nobody could pay lower their price until a team that needs them can: the best man first, for one year. Of the teams where he would
- * play, the one with the most money left gets him. (The price used to stop at 57 percent. By the second summer no team had that much, and players
- * of 90 and more ended up on practice squads for the minimum.)
+ * Good players nobody can pay lower their price, all of them together, until a team that needs them can: for one year. At every step the best man
+ * first; of the teams where he would play, the one with the most money left gets him. (The price used to stop at 57 percent. By the second summer
+ * no team had that much, and players of 90 and more ended up on practice squads for the minimum.)
  */
 export function lastSignings(save: RebuildSave, skip: Skip = save.team) {
-  const fa = save.off?.fa, pool = marketList(save).filter((p) => p.ovr > PS_TOP && p.id !== save.own && !(p.inj && p.inj.w >= 99)).sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1));
-  if (!pool.length) return;
+  const fa = save.off?.fa, pool = marketList(save).filter((p) => p.ovr > PS_TOP && p.id !== save.own && !(p.inj && p.inj.w >= 99) && !fa?.offers.some((o) => o.id === p.id)).sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1));
+  if (!fa || !pool.length) return;
   // (After the cuts a team has its 53: the last man at his spot makes room.)
   const cuts = save.off?.stage !== "fa", idx = rosterIndex(save);
   const sheets = save.teams.map((_, t) => capSheet(save, t)), size = sheets.map((x) => x.active);
   // (What a team keeps back: for its rookies in spring; for its last men, its practice squad and the season's injuries after the cuts.)
   const back = (t: number) => (cuts ? Math.max(0, ACTIVE_MAX - size[t]!) * minSalary(2) + Math.max(0, PS_MAX - sheets[t]!.ps) * PS_PAY + SEASON_MONEY : rookieReserve(save, t) + SPRING_MONEY);
   const left = save.teams.map((_, t) => (skipped(skip, t) ? 0 : sheets[t]!.space - committed(save, t) - back(t)));
-  for (const p of pool) {
-    if (p.t !== -1 || fa?.offers.some((o) => o.id === p.id)) continue;
-    const least = minSalary(p.exp), spots = STARTERS[p.p] ?? 1;
-    let best = -1;
-    for (let t = 0; t < left.length; t++) if (left[t]! >= least && (cuts || size[t]! < rosterMax(save)) && (idx.room(t, p.p)[spots - 1] ?? 0) < p.ovr && (best < 0 || left[t]! > left[best]!)) best = t;
-    if (best < 0) continue;
-    const apy = Math.max(least, Math.min(marketAsk(save, p).apy, Math.floor(left[best]! / 10) * 10));
-    if (cuts && size[best]! >= ACTIVE_MAX) {
-      // (Somebody who can go without costing more than he does: guarantees stay on the cap.)
-      const last = rosterOf(save, best).filter((x) => x.st === "act" && x.p === p.p && x.ovr < p.ovr && x.id !== save.own && cutPreview(save, x).now <= capHit(x.k, save.season)).sort((a, b) => a.ovr - b.ovr)[0];
-      if (!last || !releasePlayer(save, last.id, best).ok) continue;
-      size[best]!--;
+  // (In spring half the way down: the cuts free money again.)
+  for (let k = 1, low = cuts ? LOWEST : LOWEST * 2; k > 0 && pool.some((p) => p.t === -1 && (fa.ask[p.id] ?? 1) > low); k *= FALL) {
+    for (const p of pool) {
+      if (p.t !== -1) continue;
+      const apy = marketAsk(save, p).apy, spots = STARTERS[p.p] ?? 1;
+      let best = -1;
+      for (let t = 0; t < left.length; t++) if (left[t]! >= apy && (cuts || size[t]! < rosterMax(save)) && (idx.room(t, p.p)[spots - 1] ?? 0) < p.ovr && (best < 0 || left[t]! > left[best]!)) best = t;
+      if (best < 0) {
+        fa.ask[p.id] = Math.max(low, (fa.ask[p.id] ?? 1) * FALL);
+        continue;
+      }
+      if (cuts && size[best]! >= ACTIVE_MAX) {
+        // (Somebody who can go without costing more than he does: guarantees stay on the cap.)
+        const last = rosterOf(save, best).filter((x) => x.st === "act" && x.p === p.p && x.ovr < p.ovr && x.id !== save.own && cutPreview(save, x).now <= capHit(x.k, save.season)).sort((a, b) => a.ovr - b.ovr)[0];
+        if (!last || !releasePlayer(save, last.id, best).ok) {
+          fa.ask[p.id] = Math.max(low, (fa.ask[p.id] ?? 1) * FALL);
+          continue;
+        }
+        size[best]!--;
+      }
+      signTo(save, p, best, { apy, years: 1, gtd: 0 });
+      fa.signed.push({ id: p.id, t: best, apy, years: 1, r: fa.round, from: -1 });
+      left[best]! -= apy;
+      size[best]!++;
+      idx.add(best, p);
     }
-    signTo(save, p, best, { apy, years: 1, gtd: 0 });
-    fa?.signed.push({ id: p.id, t: best, apy, years: 1, r: fa.round, from: -1 });
-    left[best]! -= apy;
-    size[best]!++;
-    idx.add(best, p);
   }
 }
 
