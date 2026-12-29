@@ -20,7 +20,7 @@ export const PAUSE = "A moment.";
 export interface TaleShow extends Omit<Played, "beats" | "choices"> {
   beats: Said[];
   choices?: { id: string; t: string; then?: Said[]; /** He goes somewhere else: only who speaks there is in the picture. */ away?: true }[];
-  tale: { kind: Moment["kind"]; thread: string; /** Everybody in it but him, in the order they speak. */ with: string[]; /** Seen and not heard. */ shows?: string[]; /** Seen or skipped: only its last words and the choice are left. */ brief?: true; /** For the game with this todo id. */ before?: string };
+  tale: { kind: Moment["kind"]; thread: string; /** He isn't where they are: on the phone with him, or on television. Never both in one picture. */ apart?: "call" | "show"; /** Everybody in it but him, in the order they speak. */ with: string[]; /** Seen and not heard. */ shows?: string[]; /** Seen or skipped: only its last words and the choice are left. */ brief?: true; /** For the game with this todo id. */ before?: string };
 }
 export const isTale = (p: Played | undefined): p is TaleShow => !!p && "tale" in p;
 /**

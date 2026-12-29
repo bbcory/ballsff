@@ -31,6 +31,8 @@ export interface TaleProps {
   onDone: (pick?: string) => void;
   /** Not now: what it asks stays waiting for him. */
   onLater: () => void;
+  /** It doesn't come back: passed over, whoever asked just doesn't hear back (the scenes from before the new story). */
+  once?: boolean;
 }
 const said = (b: TaleShow["beats"][number]) => b as Said;
 
@@ -131,6 +133,7 @@ const Answers = ({ scene, onPick }: { scene: TaleShow; onPick: (id: string) => v
 
 function Talk(p: TaleProps) {
   const { scene, save, colors, more, onDone, onLater } = p;
+  const { apart } = scene.tale;
   useHeld();
   const quiet = scene.tale.kind === "moment";
   const arcade = useArcade(), set = arcade ? placeOf(scene) : null;
@@ -160,16 +163,19 @@ function Talk(p: TaleProps) {
   const who = l?.who === "anon" ? cast.findIndex((w) => w.id === l.id) : -1;
   // (The closer spots are at a grown person's head: somebody short, or a voice with nobody in the picture, is seen with everybody.)
   const short = who >= 0 && (cast[who]!.flat === "kid" || (cast[who]!.who?.face.ht ?? 99) < 62);
-  const cam = quiet || !l || l.who === "narrator" || (short && !close) || (l.who === "anon" && who < 0) || (at === 0 && !pick && !scene.tale.brief) ? "wide" : l.who === "me" ? "right" : cast.length > 1 && who === 1 ? "mid" : "left";
+  const wide = quiet || !l || l.who === "narrator" || (short && !close) || (l.who === "anon" && who < 0) || (at === 0 && !pick && !scene.tale.brief);
+  // (On the phone, or on television: whoever isn't in the room is never in one picture with him. What is told without a voice is told over him, or over the host.)
+  const alone = !apart ? null : l?.who === "me" || (l?.who !== "anon" && apart === "call") || !cast[0] ? "right" : "left";
+  const cam = alone ?? (wide ? "wide" : l.who === "me" ? "right" : cast.length > 1 && who === 1 ? "mid" : "left");
   // (The one in the middle looks at the other while he speaks, and at him otherwise.)
   const toLeft = who === 0 && cast.length > 1 ? cast[1]!.id : null;
   const turns = Object.fromEntries(list.map((p) => [p.id, p.id === "me" || (p.id === toLeft && !close) ? -TURN : TURN]));
   // (Whoever speaks is live, in the same frame as his picture; the others stay pictures.)
   const live = useLive({ list, pics, turns, near: close ? "bust" : "body", line: quiet || !l ? null : { id: l.who === "me" ? "me" : l.who === "anon" ? (l.id ?? null) : null, t: l.t, mood: l.mood, who: l.who, key: `${pick ?? ""}${at}` }, order: [...lines, ...(scene.choices ?? []).flatMap((c) => (c.then ?? []).map(said))].map((b) => (b.who === "me" ? "me" : (b.id ?? ""))) });
   // Who is where: whoever speaks close, whoever he says it to at the edge, a third one not in the picture.
-  const speaker = cam === "wide" ? null : l?.who === "me" ? "me" : (cast[who]?.id ?? null);
+  const speaker = alone ? (alone === "right" ? "me" : (cast[who] ?? cast[0]!).id) : cam === "wide" ? null : l?.who === "me" ? "me" : (cast[who]?.id ?? null);
   const before = lines.slice(0, at).reverse().find((b) => b.who === "anon" && cast.some((w) => w.id === b.id))?.id;
-  const hears = speaker === null ? null : speaker !== "me" ? "me" : (before ?? cast[0]?.id ?? null);
+  const hears = speaker === null || apart ? null : speaker !== "me" ? "me" : (before ?? cast[0]?.id ?? null);
   const spot = (id: string, wide: Spot): Spot | undefined => (!close ? undefined : speaker === null ? wide : id === speaker ? "near" : id === hears ? "edge" : "off");
   const side = speaker === null ? "wide" : speaker === "me" ? "right" : "left";
   const next = () => {
@@ -185,7 +191,7 @@ function Talk(p: TaleProps) {
   const skip = () => {
     if (pick) return onDone(pick);
     if (!asks) return onDone();
-    if (asking) return onLater();
+    if (asking) return p.once ? onDone() : onLater();
     setAt(scene.beats.length - 1);
   };
   return (
@@ -193,7 +199,7 @@ function Talk(p: TaleProps) {
       <div className="ct-top">
         <span>{scene.title ?? scene.when}</span>
         <button type="button" className="ct-skip" onClick={(e) => (e.stopPropagation(), skip())}>
-          {asking ? "Later" : "Skip"}
+          {asking && !p.once ? "Later" : "Skip"}
         </button>
       </div>
       <div className="ct-set" data-side={side}>
@@ -202,7 +208,7 @@ function Talk(p: TaleProps) {
           {cast.map((w, i) => (
             <Body key={w.id} w={w} pic={spot(w.id, "l") === "edge" ? pics[`${w.id}#back`] : posedPic(pics, w.id === toLeft && !close ? w.id + BACK : w.id, showOf(l, !!l && saidBy(l, w.id)))} c={colors.c} x={x[i]!} back={!close && car && i === 1} spot={spot(w.id, i ? "m" : "l")} quiet={l?.who === "me" || (l?.who === "anon" && l.id !== w.id)} speaking={l?.who === "anon" && l.id === w.id} mood={l?.id === w.id ? l.mood : undefined} />
           ))}
-          <Body w={null} pic={spot("me", "r") === "edge" ? pics["me#back"] : posedPic(pics, "me", showOf(l, l?.who === "me"))} c={colors.c} x={cast.length ? 76 : 50} spot={spot("me", "r")} quiet={l?.who === "anon"} speaking={l?.who === "me"} />
+          <Body w={null} pic={spot("me", cast.length ? "r" : "m") === "edge" ? pics["me#back"] : posedPic(pics, "me", showOf(l, l?.who === "me"))} c={colors.c} x={cast.length ? 76 : 50} spot={spot("me", cast.length ? "r" : "m")} quiet={l?.who === "anon"} speaking={l?.who === "me"} />
           {set && <i className="ct-light" aria-hidden />}
         </div>
       </div>
