@@ -28,7 +28,7 @@ export const BOXES: readonly Box2[] = [
   { name: "Lou's board", x0: 11.5, x1: 14, z0: 8.8, z1: 10 },
   { name: "the game board", x0: -17.5, x1: -14.3, z0: 5.9, z1: 7.2 },
   { name: "the barber's bench", x0: -23.6, x1: -21.5, z0: -53.2, z1: -46.8 },
-  { name: "the bench", x0: -14.6, x1: -12.6, z0: -25.2, z1: -18.8 },
+  { name: "the bench", x0: -14.6, x1: -12.6, z0: -32.7, z1: -26.3 },
   { name: "the green box", x0: -13.8, x1: -12.2, z0: -12.6, z1: -11 },
   { name: "the busker's crate", x0: -15.8, x1: -14.2, z0: -61.5, z1: -59.9 },
   { name: "a planter", x0: -24, x1: -22.4, z0: 5.5, z1: 7.7 },

@@ -667,7 +667,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     }
   };
   seat(-23.3, -21.7, -53, -47, -23.3);
-  seat(-14.4, -12.8, -25, -19, -12.8);
+  // (Past YOUR PLACE's door, not before it: the skateboard pulled up at it, coming from the road.)
+  seat(-14.4, -12.8, -32.5, -26.5, -12.8);
   // The green cabinet: a plinth, a body with its corners eased, a door let into it with a handle and slots, a capped lid.
   {
     const [green, deep] = [col("#2f5a4a"), col("#23302f")];
