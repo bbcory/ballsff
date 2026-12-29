@@ -36,6 +36,14 @@ describe("receiver's camera, ball in the air", () => {
     expect(got.back).toBeGreaterThan(10);
   });
 
+  it("keeps today's camera from start to end for a throw from so far that he would be a dot", () => {
+    const s = thrown(true);
+    s.ball.y = -30;
+    stays(s, true);
+    s.ball.y = 10;
+    stays(s, true);
+  });
+
   it("turning the phone while the ball flies changes nothing before the next snap", () => {
     stays(thrown(false), true);
     expect(shot(thrown(true), false).back).toBeGreaterThan(10);
