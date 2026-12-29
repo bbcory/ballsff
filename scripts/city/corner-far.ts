@@ -8,7 +8,6 @@ import * as THREE from "three";
 import { at, col, type cones, type dots } from "@/components/park/courts/kit";
 import type { Faces, Twin, UV, V3 } from "./corner-kit";
 import { seaY } from "./corner-ground";
-import { floodHead } from "./far-town";
 
 export type FarLook = "a" | "b" | "c" | "ab";
 export interface FarKit {
@@ -104,8 +103,17 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
       const [mx, mz] = [ax + dx, az + dz];
       tube(mx, mz, ay + 10, ay + 236, 4.2, 2.4, col("#c9cdd2"), {}, 8);
       const toward = dx > 0 ? -1 : 1;
-      // (A housing with its lamps, not a white plate.)
-      floodHead(T, mx, ay + 246, mz + 3, 66, 40, 5, 3, 0, 0.2);
+      // (An open rack with the sky between its lamps: from this far a solid head of any color read as a white board.)
+      for (let row = 0; row < 3; row++) {
+        const y = ay + 230 + row * 15;
+        box(mx - 33, mx + 33, y - 1.3, y + 0.2, mz + 1, mz + 4, col("#27303c"));
+        for (let i = 0; i < 5; i++) {
+          const m = at(mx - 26 + i * 13, y + 5, mz + 4.2);
+          T.add(new THREE.CircleGeometry(5, 8), col("#27303c"), m, { glow: c3(0.6, 0.65, 0.72) });
+          T.add(new THREE.CircleGeometry(2.6, 6), col("#cfd9e6"), m.clone().multiply(at(0, 0.6, 0.3)), { glow: c3(2.8, 2.9, 3.1) });
+        }
+      }
+      for (const dx of [-33, 33]) box(mx + dx - 0.7, mx + dx + 0.7, ay + 229, ay + 266, mz + 1, mz + 3, col("#27303c"));
       if (night) {
         halos.push({ at: [mx, ay + 245, mz + 8], size: 40, kind: 0, c: c3(0.14, 0.145, 0.16) });
         k.beams.push({ from: [mx, ay + 240, mz], to: [ax + toward * -40, ay + 100, az], r0: 16, r1: 150, c: c3(0.05, 0.055, 0.07) });
