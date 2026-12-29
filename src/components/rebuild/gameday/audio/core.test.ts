@@ -173,7 +173,7 @@ describe("what ships: the few sounds everybody knows, the landing and one cheer"
     (s.ball as unknown as { state: string }).state = "loose";
     expect(at(9)).toEqual(["stoneHard"]);
   });
-  it("football: the snap and the catch are the ball in hands, a tackle is pads, and the referee ends every down", () => {
+  it("football: the snap and the catch are the ball in hands, a tackle is pads, and the referee is heard only when the ball changes hands", () => {
     const at = (word: string, kind: string, venue: "stadium" | "lot") => {
       const ear = new FootEar(venue, dice(3));
       const s = {
@@ -194,7 +194,7 @@ describe("what ships: the few sounds everybody knows, the landing and one cheer"
       ["inc", "inc"],
       ["td", "pass"],
     ] as const) {
-      expect(at(word, kind, "stadium"), word).toContain("whistle");
+      expect(at(word, kind, "stadium"), word).not.toContain("whistle");
       expect(at(word, kind, "lot"), word).not.toContain("whistle");
     }
   });
