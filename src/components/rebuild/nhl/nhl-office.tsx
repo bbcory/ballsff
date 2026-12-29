@@ -43,7 +43,7 @@ function CapDesk({ save, openPlayer }: Omit<P, "update">) {
   const years = [0, 1, 2, 3].map((i) => save.season + i);
   const mine = save.players.filter((p) => p.t === save.team && p.k && (p.st === "nhl" || p.st === "ir" || p.st === "ltir" || capHit(p, save.season) >= 1500)).sort((a, b) => capHit(b, save.season) - capHit(a, save.season));
   const list = mine.filter((p) => pos === "all" || (pos === "F" ? isF(p.p) : p.p === pos));
-  const lines = [{ l: "NHL roster", v: s.roster, c: "var(--tm-ink)" }, { l: "Buried in the AHL", v: s.buried, c: "var(--warning)" }, { l: "Buyouts and kept pay", v: s.dead, c: "var(--destructive)" }];
+  const lines = [{ l: "NHL roster", v: s.roster, c: arcadeOn() ? "#1f3a73" : "var(--tm-ink)" }, { l: "Buried in the AHL", v: s.buried, c: "var(--warning)" }, { l: "Buyouts and kept pay", v: s.dead, c: "var(--destructive)" }];
   const all = save.players.filter((p) => p.t === save.team && p.k);
   const dead = save.dead.filter((d) => d.t === save.team && (d.amt[save.season - d.s] ?? 0) > 0);
   const over = s.inSeason ? s.space < 0 : s.total > s.cap;
@@ -56,9 +56,9 @@ function CapDesk({ save, openPlayer }: Omit<P, "update">) {
           <i className="absolute -inset-y-1.5 w-0.5 bg-foreground" style={{ left: `${100 / 1.12}%` }} />
           <i className="absolute -inset-y-1 w-px bg-muted-foreground" style={{ left: `${(s.floor / (s.cap * 1.12)) * 100}%` }} />
         </div>
-        <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-muted-foreground">{lines.filter((x) => x.v > 0).map((x) => <span key={x.l} className="flex items-center gap-1.5"><i className="h-2 w-2" style={{ background: x.c }} />{x.l} <b className="text-foreground">{money(x.v)}</b>{x.l === "Buyouts and kept pay" && <Hard w="nhl.retain" now={`${money(x.v)} of your cap this season goes to this.`} />}</span>)}<span>Tall line: cap. Short line: floor ({money(s.floor)}).<Hard w="nhl.floor" now={`The least you may spend is ${money(s.floor)}.`} /></span></div>
+        <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-muted-foreground">{lines.filter((x) => x.v > 0).map((x) => <span key={x.l} className="flex items-center gap-1.5"><i className="h-2 w-2" style={{ background: x.c }} />{x.l} <b className="text-foreground">{money(x.v)}</b>{x.l === "Buyouts and kept pay" && <Hard w="nhl.retain" now={`${money(x.v)} of your cap this season goes to this.`} />}</span>)}<span>Tall line: cap. Short line: floor<Hard w="nhl.floor" now={`The least you may spend is ${money(s.floor)}.`} /> ({money(s.floor)}).</span></div>
         {s.relief > 0 && <p className="mt-2 text-sm">Long-term injured reserve gives you {money(s.relief)} of extra room.</p>}
-        <Rule>{RULE_TEXT.cap}{s.inSeason ? " It's charged by the day, so a player you add late costs only the days that are left." : ""}<Hard w="nhl.cap" now={s.inSeason ? `You can add ${money(Math.max(0, s.canAdd))} today.` : `You have ${money(s.cap - s.total)} of room.`} /></Rule>
+        <Rule>{arcadeOn() ? <>The cap<Hard w="nhl.cap" now={s.inSeason ? `You can add ${money(Math.max(0, s.canAdd))} today.` : `You have ${money(s.cap - s.total)} of room.`} />{RULE_TEXT.cap.replace(/^The cap/, "")}</> : RULE_TEXT.cap}{s.inSeason ? " It's charged by the day, so a player you add late costs only the days that are left." : ""}</Rule>
         {s.relief > 0 && <Rule>{RULE_TEXT.ltir}<Hard w="nhl.ltir" now={`It gives you ${money(s.relief)} of extra room.`} /></Rule>}
       </Section>
       <Section title="The next four years">

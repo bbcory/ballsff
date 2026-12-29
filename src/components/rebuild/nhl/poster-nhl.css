@@ -67,6 +67,13 @@ html[data-poster] .nh .nh-call { grid-template-columns: repeat(3, minmax(0, 1fr)
 html[data-poster] .nh .nh-call button { border: 2.5px solid var(--ink); border-radius: 13px; background: #fff; box-shadow: 0 3px 0 rgb(0 0 0 / .25); padding-block: .4rem; }
 html[data-poster] .nh .nh-call span { font-size: .75rem; }
 
+/* The rink is white ice with red and blue lines. */
+html[data-poster] .nh .nh-rink .ice { fill: #fff; stroke: #1b2233; }
+html[data-poster] .nh .nh-rink .blue { stroke: #1d5fd1; }
+html[data-poster] .nh .nh-rink .red { stroke: #c8102e; }
+html[data-poster] .nh .nh-rink .crease { fill: #bcd6f7; stroke: #c8102e; }
+html[data-poster] .nh .nh-rink .thin { opacity: .65; }
+
 /* Full-screen sheets (a player, a team, a game). */
 html[data-poster] .nh.nh-sheet { --ps-room: color-mix(in oklab, var(--tm, #2b4a8f) 78%, #101528); background: linear-gradient(transparent 4rem, #0c1120 18rem), repeating-conic-gradient(at 50% 4rem, color-mix(in oklab, var(--ps-room) 90%, white) 0 7deg, color-mix(in oklab, var(--ps-room) 70%, black) 7deg 14deg); }
 html[data-poster] .nh.nh-sheet > div:first-child { border-bottom: 0; color: #fff; }
