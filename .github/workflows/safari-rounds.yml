@@ -14,12 +14,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: crash, version: new, n: 1, sha: a650d9c0b145bbd6592918308e94c0e7de183e4e }
-          - { kind: draft, version: new, n: 1, sha: a650d9c0b145bbd6592918308e94c0e7de183e4e }
+          - { kind: crash, version: new, n: 1, sha: d88942793d7635f761c7ab35598eb9fed43dc206 }
+          - { kind: draft, version: new, n: 1, sha: d88942793d7635f761c7ab35598eb9fed43dc206 }
           - { kind: crash, version: live, n: 1, sha: c710771931c49c70113ddb7d2ff4a35f304c10f0 }
-          - { kind: crash, version: new, n: 2, sha: a650d9c0b145bbd6592918308e94c0e7de183e4e }
+          - { kind: crash, version: new, n: 2, sha: d88942793d7635f761c7ab35598eb9fed43dc206 }
           - { kind: crash, version: live, n: 2, sha: c710771931c49c70113ddb7d2ff4a35f304c10f0 }
-          - { kind: crash, version: new, n: 3, sha: a650d9c0b145bbd6592918308e94c0e7de183e4e }
+          - { kind: crash, version: new, n: 3, sha: d88942793d7635f761c7ab35598eb9fed43dc206 }
     steps:
       - uses: actions/checkout@v4
         with:
