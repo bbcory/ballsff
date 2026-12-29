@@ -548,6 +548,7 @@ function mop(
     );
   });
   for (const i of tri) g.ix.push(base + i);
+  return ends;
 }
 /** Marks a corner of a sculpted lock or a curl for the paint. */
 const LOCK = 2;
@@ -670,6 +671,8 @@ function curls(
   band: ReturnType<typeof bandOf>,
   /** Small round ones, for a head near the camera in the games (near-curls.ts). */
   near = false,
+  /** Where the shape under them ends, column by column (mop's). Up close none hangs below it: seen beside his cheek, it floated. */
+  ends?: readonly number[],
 ) {
   const L = h.len * 0.92 + 0.0035;
   // (Between the up-close size and the light one: a third of the triangles of up close.)
@@ -723,6 +726,7 @@ function curls(
     const [az, el] = at[i]!;
     const { p, d, here } = look(az, el);
     const full = here / L;
+    const under_ = ends && level === 0 && !h.strip ? ends[Math.round(((((az + Math.PI) / (Math.PI * 2)) % 1 + 1) % 1) * (ends.length - 1))]! : 9;
     const side = Math.abs(Math.atan2(Math.sin(az), Math.cos(az))) / rad;
     if (
       // (None hangs on the point of his sideburn.)
@@ -730,7 +734,8 @@ function curls(
       // (Seen close, the small ones on the thin rim by his cheek and neck hung in the air.)
       full < (level === 0 && side > 40 && !h.strip ? 0.72 : 0.16) ||
       (h.strip && Math.abs(p[0]) > h.strip * 1.1) ||
-      (band && Math.abs(p[1] - band.y(az)) < band.half + 0.005)
+      (band && Math.abs(p[1] - band.y(az)) < band.half + 0.005) ||
+      el > under_ - 0.015
     )
       continue;
     // (Up close the hairline thins away instead of ending in a row of full ones.)
@@ -1937,10 +1942,10 @@ export function makeArcade(
       !(h.locks && h.locks.go !== "bun" && h.locks.go !== "pony");
     // What shows between curls is lower and darker.
     const under = curly ? curlSize(h, level) * 0.75 : 0;
-    mop(g, skull, plain, map, h, level, l.seed % 97, band, under);
+    const ends = mop(g, skull, plain, map, h, level, l.seed % 97, band, under);
     if (curly) {
       const from = g.ix.length;
-      curls(g, skull, map, h, level, l.seed % 97, band);
+      curls(g, skull, map, h, level, l.seed % 97, band, false, ends);
       // (The games' levels only: up close he has the finest already.)
       if (level > 0 && !l.bust) {
         far = [from, g.ix.length];
