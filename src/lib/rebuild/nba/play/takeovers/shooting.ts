@@ -3,7 +3,8 @@
  *
  * Automatic (sig.zone): his spots. Tough Shot Maker (hot.sht): he hangs until the hand comes down. From Anywhere (pure.sht): range to half court. The gold and every contest stay what they are for everybody.
  */
-import type { Ent, HoopSim } from "../sim";
+import { GOLD } from "@/lib/park/game/gold";
+import type { Ent, HoopSim, ShotState } from "../sim";
 import { SHOT } from "../shot";
 import { CT, rimDist } from "../court";
 import { anew, owns, rare, type Kind } from "./base";
@@ -34,6 +35,28 @@ export const inSpot = (sim: HoopSim, e: Ent): boolean => owns(sim, e, "sig.zone"
 /** They see the places too: what is left of the room his man gives him there. */
 export const crowds = (sim: HoopSim, h: Ent): number => (inSpot(sim, h) ? SPOTS.crowd : 1);
 
+/** Tough Shot Maker: how many steps later the second gold comes, how wide it is against the first by how rare his is (Bronze, Legend), and what it takes out of his legs. */
+export const HANG = { steps: 22, gold: [0.55, 0.75], legs: 0.03 } as const;
+/**
+ * Tough Shot Maker: his thumb is still down when the first gold and its edge are gone, so he stays up there, once, and a second, smaller gold comes. The hand in his
+ * face counts as always (gold.ts `bothered`): it is only that the man it belongs to is on his way down by then. Another one can still come.
+ */
+export function staysUp(sim: HoopSim, e: Ent, s: ShotState): void {
+  if (s.hung || s.rel >= 0 || s.auto || s.kind !== "jumper" || !s.gold || !owns(sim, e, "hot.sht")) return;
+  if (s.t <= s.ideal + s.gold.mid + s.gold.n / 2 + GOLD.edge) return;
+  s.hung = HANG.steps;
+  s.ideal += HANG.steps;
+  const legs = sim.energy[e.team];
+  legs[e.ri] = Math.max(0, (legs[e.ri] ?? 1) - HANG.legs);
+}
+/** What is left of the gold the second time. */
+export const second = (e: Ent, s: ShotState): number => (s.hung ? HANG.gold[0] + (HANG.gold[1] - HANG.gold[0]) * rare(e) : 1);
+/** Where in his jump he is: while he hangs, at the top of it. */
+export const inAir = (s: ShotState): { t: number; ideal: number } => {
+  if (!s.hung) return s;
+  const top = s.ideal - s.hung;
+  return { t: s.t <= top ? s.t : s.t < s.ideal ? top : s.t - s.hung, ideal: top };
+};
 /** From Anywhere, and he is somewhere it counts: past where a three gets harder, on this side of half court (from behind it a heave stays a heave). */
 const far = (sim: HoopSim, e: Ent): boolean => e.y <= CT.half && rimDist(e.x, e.y) > SHOT.deepFrom && owns(sim, e, "pure.sht");
 /**

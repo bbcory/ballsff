@@ -4,7 +4,7 @@ import { fineOf } from "../career";
 import { HoopSim, type PPlayer } from "../sim";
 import { sights } from ".";
 import { LIVE, OWN, type OwnId } from "./base";
-import { comesOut, crowds, inSpot, letsGo, SPOTS, wentIn } from "./shooting";
+import { comesOut, crowds, HANG, inSpot, letsGo, SPOTS, wentIn } from "./shooting";
 
 const man = (tag: string, k: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: Object.fromEntries("ins mid tp ft hnd pas orb drb pdf idf stl blk ath iq".split(" ").map((x) => [x, 76])) as unknown as NAttrs, td: { us: 60, t3: 50, rim: 50, fd: 50, to: 50, sh: 50 } as PPlayer["td"] });
 /** He has the ball at (x, y), his man `d` feet in front of him; his takeover on or off. */
@@ -121,5 +121,47 @@ describe("Automatic", () => {
     };
     for (const off of [0, 1, 2]) expect([shoot(false, off), shoot(true, off)]).toEqual([[false, "good"], [true, "perfect"]]);
     for (const off of [3, 6, 12]) expect([shoot(false, off), shoot(true, off)]).toEqual([[false, "late"], [false, "late"]]);
+  });
+});
+
+describe("Tough Shot Maker", () => {
+  /** His thumb goes down and stays there: how high he is, the gold and how much he is bothered, step by step; his man jumps with him, or stands far off. */
+  function held(on: boolean, o: { jumps?: boolean; let?: (t: number, s: HoopSim) => boolean } = {}) {
+    const { s, me, m } = spot("hot.sht", on, 25, 24, 14);
+    s.phase = "live";
+    s.shootDown(0);
+    const all: { t: number; z: number; n: number; con: number; ideal: number }[] = [], legs = s.energy[0][me.ri]!;
+    for (let i = 0; i < 120 && (me.shot?.rel ?? -1) < 0 && (me.shot || i < 4); i++) {
+      if (o.jumps && me.shot) {
+        [m.x, m.y] = [me.x, me.y - 3];
+        if (me.shot.t === me.shot.lift) m.jump = 28;
+      } else [m.x, m.y] = [3, 60];
+      if (me.shot && o.let?.(me.shot.t - me.shot.ideal, s)) s.shootUp(0);
+      s.step();
+      if (me.shot && me.shot.rel < 0) all.push({ t: me.shot.t, z: me.z, n: me.shot.gold!.n, con: me.shot.gold!.con, ideal: me.shot.ideal });
+    }
+    const r = [...s.events].reverse().find((e) => e.k === "release");
+    return { all, legs: legs - s.energy[0][me.ri]!, gold: r?.k === "release" ? r.gold : undefined };
+  }
+  it("held past the gold he stays up there and a second, smaller gold comes; without it he comes down", () => {
+    const [off, on] = [held(false), held(true)];
+    expect(on.all.at(-1)!.ideal - off.all.at(-1)!.ideal).toBe(HANG.steps);
+    expect(on.all.length - off.all.length).toBe(HANG.steps);
+    const [first, last] = [on.all[0]!, on.all.at(-1)!], top = Math.max(...on.all.map((q) => q.z));
+    expect(last.n).toBeLessThan(first.n);
+    // (As high as ever, no higher, and never a jerk.)
+    expect(top).toBeCloseTo(Math.max(...off.all.map((q) => q.z)), 5);
+    for (let i = 1; i < on.all.length; i++) expect(Math.abs(on.all[i]!.z - on.all[i - 1]!.z)).toBeLessThan(0.45);
+    expect(on.legs).toBeGreaterThan(off.legs + HANG.legs * 0.9);
+  });
+  it("the man who jumped with him is on his way down by the second one", () => {
+    const { all } = held(true, { jumps: true }), last = all.at(-1)!.ideal, at = (t: number) => all.find((q) => q.t === t)!.con;
+    expect(at(last)).toBeLessThan(at(last - HANG.steps) - 0.1);
+  });
+  it("let go in the first gold nothing is different; in the second it goes in too; and held too long it doesn't", () => {
+    const at = (on: boolean, q: number) => held(on, { let: (t, s) => (q < 10 ? t === q : (s.me()!.shot!.hung ?? 0) > 0 && t === q - 10) }).gold;
+    expect([at(false, 0), at(true, 0)]).toEqual([true, true]);
+    expect(at(true, 10)).toBe(true);
+    expect(held(true).gold).toBe(false);
   });
 });

@@ -22,7 +22,7 @@ import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
 import { ownStep } from "./takeovers";
 import { anew, forget } from "./takeovers/base";
-import { farAs, inSpot, letsGo, shotFrom, wentIn } from "./takeovers/shooting";
+import { farAs, inAir, inSpot, letsGo, second, shotFrom, staysUp, wentIn } from "./takeovers/shooting";
 import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, nose, inTheAir, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
 import { roomy } from "./glass";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
@@ -86,6 +86,8 @@ export interface ShotState {
   auto: boolean;
   /** How open he was at the gather (a closeout after that still counts against him). */
   open: number;
+  /** Tough Shot Maker: he stays up there this many steps longer (takeovers/shooting.ts). */
+  hung?: number;
   /** Where he took off from. */
   gx: number;
   gy: number;
@@ -1152,7 +1154,7 @@ export class HoopSim {
     const con = bothered(this, e);
     const full = fullGold(shotRating(e.pl.a, s.read.spot, s.read.kind), s.kind, this.park ? s.read.dist : farAs(this, e, s.read.dist), s.read.three) + (onFire(this, e.team) ? GOLD.fire : 0);
     // (Five on five and career: how hard it is and how tired he is have their say too.)
-    s.gold = goldOf(this.park ? full : Math.max(1, (full * FIVE[s.kind === "layup" ? "layup" : "jumper"] + 2 * this.easeFor(e.side)) * (1 - FIVE.tired * tired(this, e))), con);
+    s.gold = goldOf(this.park ? full : Math.max(1, (full * FIVE[s.kind === "layup" ? "layup" : "jumper"] + 2 * this.easeFor(e.side)) * (1 - FIVE.tired * tired(this, e)) * second(e, s)), con);
     s.pw = s.gold.n / 2;
     s.gw = s.pw + GOLD.edge;
   }
@@ -2658,6 +2660,7 @@ export class HoopSim {
     if (e.act === "shoot" && e.shot) {
       const s = e.shot;
       s.t++;
+      staysUp(this, e, s);
       if (s.gold && s.rel < 0 && !this.wideGold(e, s)) this.setGold(e);
       if (s.kind === "ft") {
         // At the line he stays at the line.
@@ -2694,8 +2697,9 @@ export class HoopSim {
         e.vy *= 0.9;
       }
       // Up from the lift to the top at `ideal`, and back down as long again.
-      const air = s.ideal - s.lift;
-      const u = (s.t - s.lift) / air;
+      const up = inAir(s);
+      const air = up.ideal - s.lift;
+      const u = (up.t - s.lift) / air;
       const vrt = fineOf(e.pl).vrt;
       const top = s.kind === "jumper" ? 1.9 + (vrt - 70) * 0.012 : s.kind === "dunk" ? 3.7 + (this.park ? parkAir(this, e).lift : this.arc ? 0.8 : 0) + (vrt - 70) * 0.035 : 2.5 + (vrt - 70) * 0.02;
       e.z = s.kind === "ft" || u <= 0 || u >= 2 ? 0 : top * (1 - (u - 1) * (u - 1));
