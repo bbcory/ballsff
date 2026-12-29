@@ -162,6 +162,13 @@ export function startCall(save: RebuildSave, mode: CallMode): CallSession | null
     },
   });
   game.advance();
+  // (The app was closed with a down in the air: that down is the coordinators', not his to run again.)
+  if (game.waiting && save.call.snapped === answers.length) {
+    delete save.call.snapped;
+    answers.push(null);
+    game.answer(null);
+    game.advance();
+  }
   return { game, g, side, mode: m };
 }
 

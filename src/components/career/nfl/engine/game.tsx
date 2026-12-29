@@ -9,6 +9,8 @@ import { yds } from "@/lib/rebuild/yards";
 import { letter } from "../../bits";
 import { heroLook } from "@/lib/career/hero-look";
 import { looksOf, theirWay } from "@/lib/career/tale/cast";
+import { dropNight } from "@/lib/career/nfl/engine/night";
+import { keepSession, openSession } from "@/lib/career/nfl/engine/open";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScoreBug } from "@/components/rebuild/gameday/hud";
 import { ResultBanner } from "@/components/rebuild/gameday/banner";
@@ -114,11 +116,9 @@ export function lineText(pos: FootballPos, s: Record<string, number>): string {
 }
 
 export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
-  const [sess] = useState(() => {
-    const s = new CareerSession(arcadeOn() ? theirWay(ask) : ask, { rotate: arcadeOn() });
-    if (arcadeOn()) s.arcade = [0, 0];
-    return s;
-  });
+  // (A game he left in the middle goes on: the downs already played are booked again, open.ts.)
+  const [book] = useState(() => ({ ask: arcadeOn() ? theirWay(ask) : ask, o: { arcade: arcadeOn(), rotate: arcadeOn() } }));
+  const [sess] = useState(() => openSession(book.ask, book.o));
   const [beat, setBeat] = useState<Beat | null>(null);
   const [stage, setStage] = useState<"intro" | "sideline" | "takeover" | "huddle" | "play" | "after" | "end" | "final">("intro");
   const [rep, setRep] = useState<DownReport | null>(null);
@@ -214,6 +214,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     const d = beat?.down, r = rep;
     if (!r) return;
     sess.done(r);
+    keepSession(book.ask, book.o, sess);
     const how = arcadeOn() ? sess.outThere : null, later = how === "later" ? sess.lastDown() : null;
     if (!d || !how || (how === "later" && !later)) return toNext();
     sess.next();
@@ -308,7 +309,10 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
 
   const onResult = (_r: PlayResult) => {
     if (!down || stage === "after" || stage === "end") return;
-    setRep(down.report());
+    const report = down.report();
+    // (Written down the moment it is over: leaving now doesn't give him the down again.)
+    keepSession(book.ask, book.o, sess, sess.keptDown(report));
+    setRep(report);
     setStage("after");
   };
   const g = sess.game;
@@ -318,7 +322,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const header = (
     <ScoreBug home={asTeam(home)} away={asTeam(away)} score={g.score} q={g.q} clock={g.clock} down={over ? undefined : q?.down} togo={over ? undefined : q?.togo} yl={over ? undefined : q?.yl} note={over ? "Final" : (ask.stakes ?? "")} onClose={onQuit} />
   );
-  const leaveNote = "Leaving now throws this game away. Nothing from it counts.";
+  const leaveNote = "You can leave. Play this game again and it goes on from here.";
 
   // ---- before kick-off
   if (stage === "intro") {
@@ -338,6 +342,11 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               {ask.home ? "vs" : "at"} {ask.them.name}
             </div>
             {ask.stakes && <div className="mt-1 text-sm font-semibold text-[var(--tm-ink)]">{ask.stakes}</div>}
+            {sess.downs.length > 0 && (
+              <div className="mt-1 text-sm font-semibold">
+                Where you left it: {ask.us.ab} {sess.score[0]}, {ask.them.ab} {sess.score[1]}.
+              </div>
+            )}
             {/* (Sideways, and asked for his thumb as well: there is no room for all of it, and this he sees again before every other game.) */}
             <p className={`mt-2 text-[13px] leading-snug text-muted-foreground ${askThumb ? "[@container(max-height:420px)]:hidden" : ""}`}>
               {ask.mode === "moments" ? "You play the snaps that decide it. The rest runs with you in the lineup." : ask.role.share >= 0.95 ? "You play every snap you're on the field for. The rest fast-forwards." : "You play the drives the coach gives you. The rest fast-forwards."}
@@ -371,7 +380,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             </div>
             <div className="sticky -bottom-4 -mx-4 -mb-4 bg-surface px-4 pb-4 pt-3 [@container(max-height:420px)]:-bottom-2 [@container(max-height:420px)]:-mb-2 [@container(max-height:420px)]:pb-2 [@container(max-height:420px)]:pt-1.5">
               <button type="button" onClick={() => (askThumb && setPrefs({ moves: prefs.moves ?? "swipe" }), toNext())} className="rb-cta w-full">
-                Kick off
+                {sess.downs.length ? "Go on" : "Kick off"}
               </button>
             </div>
           </div>
@@ -427,7 +436,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               )}
               {r.injury && <div className="mt-2 text-[13px] font-semibold text-destructive">{r.injury.what}. Out about {r.injury.weeks} {r.injury.weeks === 1 ? "week" : "weeks"}.</div>}
               <div className="sticky -bottom-3 -mx-3 -mb-3 bg-surface px-3 pb-3 pt-3">
-                <button type="button" onClick={() => onDone(r)} className="rb-cta w-full">
+                <button type="button" onClick={() => (dropNight(), onDone(r))} className="rb-cta w-full">
                   Done
                 </button>
               </div>

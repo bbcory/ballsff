@@ -1,0 +1,48 @@
+/** Career · Football — a game's session, fresh or had back from the night kept (night.ts), and finishing a kept one. */
+import type { GameAsk, GameResult } from "../../contract";
+import { dropNight, keptNight, nightOf, writeNight, type Night } from "./night";
+import { CareerSession, type KeptDown } from "./session";
+
+export interface Opts {
+  arcade: boolean;
+  rotate: boolean;
+}
+
+function fresh(ask: GameAsk, o: Opts): CareerSession {
+  const s = new CareerSession(ask, { rotate: o.rotate });
+  if (o.arcade) s.arcade = [0, 0];
+  return s;
+}
+
+function again(n: Night): CareerSession | null {
+  try {
+    const s = fresh(n.ask, n);
+    for (const d of n.downs) s.replay(d);
+    const [us, them, q, clock] = n.at;
+    // (The rules changed under it: the score and the clock are the ones he saw.)
+    if (!n.open) s.standAt([us, them], q, clock);
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+export function openSession(ask: GameAsk, o: Opts): CareerSession {
+  const kept = keptNight(nightOf(ask));
+  return (kept && again(kept)) ?? fresh(ask, o);
+}
+
+/** Write down where it is; `last` is a down that is over and not yet booked. */
+export function keepSession(ask: GameAsk, o: Opts, s: CareerSession, last?: KeptDown | null) {
+  writeNight({ of: nightOf(ask), ask, arcade: o.arcade, rotate: o.rotate, downs: last ? [...s.downs, last] : s.downs, at: [...s.score, s.game.q, s.game.clock], ...(last ? { open: true } : {}) });
+}
+
+/** "Sim it" on a game left in the middle: the coaches play the rest. */
+export function finishNight(ask: GameAsk): { ask: GameAsk; result: GameResult } | null {
+  const kept = keptNight(nightOf(ask));
+  const s = kept && again(kept);
+  if (!s) return null;
+  s.finish();
+  dropNight();
+  return { ask: kept.ask, result: s.result() };
+}

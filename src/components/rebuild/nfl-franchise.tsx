@@ -1,6 +1,8 @@
 /**
  * Rebuild — a football franchise. Mounted by routes/rebuild.$slot.tsx for slots 0-2.
  */
+import { GameWaiting } from "@/components/rebuild/game-waiting";
+import { nflWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpInGame } from "@/components/rebuild/gameday/game";
@@ -47,10 +49,11 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
   const openPlayer = (id: string) => go({ player: id });
   const openGame = (id: string) => go({ game: id });
 
-  // A called game left open (app closed mid-game, back button): the coordinators finish it.
-  // It can't be restarted, so calls can't be rerolled.
+  // A called game left open (app closed mid-game, back button) waits for him (lib/rebuild/waiting.ts). It can't be restarted, so calls
+  // can't be rerolled. One the week has moved past is only cleared away.
+  const waits = save && !search.call ? nflWaiting(save) : null;
   useEffect(() => {
-    if (save && save.call && !search.call) update((s) => void finishCall(s));
+    if (save && save.call && !search.call && !nflWaiting(save)) update((s) => void finishCall(s));
   }, [save, search.call, update]);
 
   if (save === undefined) {
@@ -103,6 +106,7 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
         {search.tab === "draft" && <DraftTab save={save} update={update} work={work} busy={busy} openPlayer={openPlayer} />}
         {search.tab === "league" && <LeagueTab save={save} view={leagueView} setView={(v) => go({ view: v }, true)} update={update} openGame={openGame} openPlayer={openPlayer} />}
       </div>
+      {waits && <GameWaiting coaches="coordinators" onGo={() => go({ call: waits })} onFinish={() => update((s) => void finishCall(s))} />}
       <PlayerSheet save={save} id={search.player} onClose={() => go({ player: undefined }, true)} update={update} goTrade={(d) => go({ tab: "office", view: "trade", deal: d, player: undefined })} />
       <BoxScoreSheet save={save} id={search.game} onClose={() => go({ game: undefined }, true)} openPlayer={openPlayer} onWatch={(id) => go({ game: undefined, watch: id })} />
       {search.call === "jump" && <JumpInGame save={save} update={update} onClose={() => go({ call: undefined }, true)} openBox={(id) => go({ call: undefined, game: id }, true)} />}

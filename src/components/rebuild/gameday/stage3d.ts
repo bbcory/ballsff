@@ -85,7 +85,12 @@ const fieldKey = () => {
 /** Wait for this before making a stage: without it an arcade player's first field could be the plain one, with the old
  *  figures on it until the men had come down. (Nobody waits longer than nine seconds for them, as in basketball.) */
 export const stageReady = async (): Promise<void> => {
-  if (!arcadeOn()) return;
+  if (!arcadeOn()) {
+    // (The old look has the same men in its own cut. Made before they had come down, all twenty-two were built up to three times, each time with every paint anew: the plain figures, the simple men,
+    // the finished ones. The flat field is there meanwhile, as it is while this file comes down.)
+    const old = Promise.all([loadAthletes("nfl"), loadHero(2, true), loadHero(1, true)]).catch(() => undefined);
+    return void (await Promise.race([old, new Promise((ok) => setTimeout(ok, 9000))]));
+  }
   const men = Promise.all([loadAthletes("nfl"), loadHero(2, true), loadHero(1, true), gearHere()]).catch(() => undefined);
   if (parkField()) parkFields ??= await import("@/components/park/fields/own-arena").catch(() => null);
   arcade ??= await import("./arcade-stadium").catch(() => null);
@@ -2861,6 +2866,8 @@ export class Stage {
     if (kept) (this.closet.delete(key), kept.reset());
     const rig = kept ?? new Rig(e, m, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id], this.looks[e.id]);
     if (this.lags) rig.hangs();
+    // (Nor kept switched off: one put away while clear() had him out of the camera's way came back unseen.)
+    rig.root.visible = rig.shadow.visible = true;
     if (key && rig.whole) this.keys.set(e.id, key);
     this.rigs.set(e.id, rig);
     this.wore.set(e.id, wearing(e.id));
@@ -5704,6 +5711,30 @@ export class Stage {
     if (!this.ready) return null;
     const running = sim.phase !== "pre" && sim.phase !== "motion" && !sim.result;
     return late.length && !running ? null : late;
+  }
+
+  /**
+   * The old look, before its first picture (play-field.tsx): the men, one at a time with a breath between them, then every paint beside the picture. In the first picture itself all of it stood the page still
+   * for seconds. The flat field is there meanwhile and can be played on. `ask`: the down that is on; `live`: whether its screen is still there.
+   */
+  async buildAhead(ask: () => { sim: PlaySim; kit: Kit; gear: Stage["gear"]; looks: Stage["looks"] } | null, live: () => boolean) {
+    const a = ask();
+    if (a) {
+      [this.gear, this.looks] = [a.gear, a.looks];
+      this.applyKit(a.kit);
+      this.real = bodiesNow();
+      for (const e of a.sim.ents) {
+        if (!live()) return;
+        if (!this.rigs.has(e.id)) this.put(e, a.kit);
+        await new Promise((ok) => setTimeout(ok, 0));
+      }
+    }
+    if (!live()) return;
+    // (For the picture it is drawn into first, as in aheadOf. Never for ever.)
+    this.renderer.setRenderTarget(this.look.first);
+    const built = this.renderer.compileAsync(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    await Promise.race([built, new Promise((ok) => setTimeout(ok, 15000))]).catch(() => undefined);
   }
 
   /** Free football only: seconds of the game the clock is past the last whole step (what the loop has left over after its steps). 0 everywhere else. */

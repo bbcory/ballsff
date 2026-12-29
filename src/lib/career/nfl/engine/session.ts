@@ -172,7 +172,20 @@ const sum = (a: Partial<Record<string, number>>, b: Partial<Record<string, numbe
 
 /** What the engine calls a down with twenty-two men in it (not a kick). */
 const SNAPS = new Set(["run", "pass", "inc", "int", "sack", "fum", "kneel", "spike", "scr"]);
+/** What a down leaves behind: all the session takes from it, so it can be booked again after a reload. */
+export interface KeptDown {
+  r: DownReport;
+  /** The play that was run (a quarterback may have changed it). */
+  pid: string;
+  /** Receiver against corner: how he stood and which way he broke. */
+  oo: { stance: Stance; breaks: (-1 | 1)[] } | null;
+  /** He turned his takeover on for it. */
+  take: boolean;
+}
+
 export class CareerSession {
+  readonly downs: KeptDown[] = [];
+  private took = false;
   readonly ask: GameAsk;
   readonly me: Player;
   readonly pos: FootballPos;
@@ -536,6 +549,7 @@ export class CareerSession {
     const b = this.beat;
     if (!b || !this.waiting || b.down.sim.phase !== "pre") return false;
     this.light();
+    this.took = true;
     const { play, look } = b.down.sim.o;
     const down = this.make(b.q, this.job === "def" ? this.them : this.mine.inn, this.job === "def" ? this.mine.inn : this.them, play, look, mixSeed(this.ask.seed, `down:${this.snapNo}`));
     this.beat = { ...b, down, hot: true, heat: 1, hotLeft: this.hotLeft, lit: true, ready: false };
@@ -632,12 +646,33 @@ export class CareerSession {
     b.down = this.make(b.q, this.mine.inn, this.them, pick.play, b.down.sim.o.look, mixSeed(this.ask.seed, `down:${this.snapNo}`));
   }
 
+  /** The down that is up, over, as it will be kept. */
+  keptDown(report: DownReport): KeptDown | null {
+    const s = this.beat?.down.sim;
+    return s ? { r: report, pid: s.o.play.id, oo: s.oo && !s.oo.guard ? { stance: { ...s.oo.stance }, breaks: [...s.oo.breaks] } : null, take: this.took } : null;
+  }
+  /** After a reload: the next of the downs already played, booked again without playing it. */
+  replay(d: KeptDown) {
+    if (!this.next()) return;
+    if (d.take) this.takeOver();
+    this.done(d.r, d);
+  }
+  /** The scoreboard he left, if what was played again came out otherwise. */
+  standAt(score: [number, number], q: number, clock: number) {
+    this.game.score[this.side] = score[0];
+    this.game.score[1 - this.side] = score[1];
+    this.game.q = q;
+    this.game.clock = clock;
+  }
+
   /** The down is over: book it with the league's engine and play on to his next snap. */
-  done(report: DownReport) {
+  done(report: DownReport, as?: KeptDown) {
     const b = this.beat;
-    if (!b) return;
+    const d = as ?? this.keptDown(report);
+    if (!b || !d) return;
     const r: PlayResult = report.result;
-    const s = b.down.sim;
+    this.downs.push({ ...d, take: this.took });
+    this.took = false;
     this.reports.push(report);
     if (this.arcade && this.pos === "QB" && (r.kind === "pass" || r.kind === "inc" || r.kind === "int") && r.target && r.target !== this.me.id) {
       const id = r.target;
@@ -667,13 +702,13 @@ export class CareerSession {
         if (this.heat >= 1 && !this.arcade) this.light();
       }
     }
-    if (this.job !== "def") this.called.unshift(s.o.play.id);
+    if (this.job !== "def") this.called.unshift(d.pid);
     this.from = this.game.plays.length;
     this.snapNo++;
-    if (s.oo && !s.oo.guard) this.stood = [{ ...s.oo.stance }, ...this.stood].slice(0, 3);
-    if (s.oo?.breaks.length && !s.oo.guard) this.broke = [...s.oo.breaks, ...this.broke].slice(0, 4);
+    if (d.oo) this.stood = [{ ...d.oo.stance }, ...this.stood].slice(0, 3);
+    if (d.oo?.breaks.length) this.broke = [...d.oo.breaks, ...this.broke].slice(0, 4);
     this.beat = null;
-    this.game.answer(encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: s.o.play.id, ret: r.kind === "int" ? (r.defTd ? 100 : (r.ret ?? 0)) : undefined }));
+    this.game.answer(encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: d.pid, ret: r.kind === "int" ? (r.defTd ? 100 : (r.ret ?? 0)) : undefined }));
     this.game.advance();
     this.from++;
     // A played snap runs more clock than a simulated one (see TUNE.clock), except inside two minutes of a half.

@@ -9,7 +9,7 @@ import { cameByLink, takeInvite } from "@/lib/park/net/invite";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
-import { setParkCourt } from "@/lib/park/court";
+import { ownerOf, setParkCourt } from "@/lib/park/court";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
 import { GYM_ROOM, gymFromRoom, runIn } from "@/lib/park/net/gym";
 import { parkPicks, parkSquadFor } from "@/lib/park/game/squad";
@@ -381,7 +381,7 @@ function FriendsGame({
   const court = () =>
     gym
       ? setParkCourt("gym")
-      : setParkCourt("cage", false, { name: foe.name, ab: foe.ab, c: foe.c, c2: foe.c2 });
+      : setParkCourt("cage", false, ownerOf(foe));
   // The court is asked for as the game opens, so it is named before anything below is drawn.
   const phone = useMemo(() => {
     court();
