@@ -186,6 +186,8 @@ export const OWN_CUT = { perfect: 0.07, good: 0.14, worth: [1.4, 0.3, -0.5] };
 const NO_TAKE: TakeRule = {};
 export const RING_OPEN = 0.84;
 export const RING_TIGHT = 0.45;
+/** Career, arcade (`covered`): a defender this near the ball (yards) holds the catch to these odds at most, unless the passer was promised it (green). */
+export const COVERED = { near: 1.9, most: 0.7 };
 
 export type ThrowKind = "bullet" | "touch" | "lob";
 
@@ -280,6 +282,8 @@ export interface PlayOptions {
   runThreat?: number | undefined;
   /** Five on five: every ball is caught, mistimed, or won by the man on him; nobody just drops one. */
   cleanHands?: boolean | undefined;
+  /** A man on the ball matters: see `COVERED`. */
+  covered?: boolean | undefined;
   /** Slower rush and more forgiving windows (assists / difficulty). */
   ease?: number;
   /** Everyone's speed and burst times this (online "turbo"). Both sides, so nothing about the matchups changes. */
@@ -4574,7 +4578,15 @@ export class PlaySim {
     p += tight * (this.pk(r, "contest") + (short ? this.pk(r, "possession") : 0) + this.pk(this.qb, "window") + (r.x < 3.5 || r.x > FIELD_W - 3.5 ? this.pk(r, "sideline") : 0) - this.pk(d, "breakup"));
     p -= this.known * (deep ? ARC.known.ball : ARC.known.short);
     p -= own0.help * (0.13 + (throws.crowd ?? 0)) + (deep ? 0.1 : 0) + (deep && d.y >= r.y - 1 ? 0.14 : 0);
-    return { p, contested: true, pos, reach };
+    return { p: this.o.covered && dD < COVERED.near ? Math.min(p, this.mostOf(r, is.pressed)) : p, contested: true, pos, reach };
+  }
+
+  /** The most a ball with a man on it is caught (`COVERED`): his takeover may have another word on it, by how many are there. */
+  private mostOf(r: Ent, pressed: number | null) {
+    const most = this.rule(r.id).most;
+    if (!most) return COVERED.most;
+    const at = this.ball.air?.to === r.id ? [this.ball.air.x1, this.ball.air.y1] as const : ([r.x, r.y] as const);
+    return most(COVERED.most, { men: this.ents.filter((e) => e.side === "d" && e.stun <= 0 && dist(e.x, e.y, at[0], at[1]) < 3).length, pressed }, this.ctx(r));
   }
 
   /**
@@ -4755,6 +4767,9 @@ export class PlaySim {
     }
     if (way === 1 && contested) p += clamp(0.12 + (A(r.p, "cit", 68) - 75) * 0.005, 0.04, 0.24);
     if (way === 2) p -= (contested ? 0.16 : 0.03) * (perfect ? 0.5 : 1);
+    // (Career: with a man that near, no press and no hands lift it past the cap. A green ring's throw is still his.)
+    const smothered = !!this.o.covered && !gd && !!d && dD < COVERED.near && promise < RING_OPEN;
+    if (smothered) p = Math.min(p, this.mostOf(r, way || null));
     // Receiver against corner: the catch is his thumb's too. Read right and in time it is one, whatever the dice would say (duel.ts).
     const oo = this.oo?.me === r.id && !this.oo.guard ? this.oo : null;
     const duel = oo ? theCatch(r.p, d ? dD : 9, Math.min(air.x1, FIELD_W - air.x1) < EDGE, this.grabKind, perfect ? 2 : grabbed ? 1 : this.grabAt === -1 && gap < 90 ? -1 : 0, rng.next()) : null;
@@ -4764,7 +4779,7 @@ export class PlaySim {
     const three = this.arc && !!(this.o.cleanHands || this.field || this.oo), alone = three && !gd && !(d && odds.contested) && dR <= 1.9, early = three && gap < 90 && !grabbed;
     if (duel ? !duel.got && !(alone && !early) : gd ? false : rng.next() >= clamp(p, 0.03, 0.995) && !alone) {
       if (alone) return this.finish({ ...base, kind: "inc", note: "Too early" });
-      if (d && (three && odds.contested && !early ? true : dD < 1.7)) {
+      if (d && (smothered || (three && odds.contested && !early) || dD < 1.7)) {
         this.fire(d, "breakup");
         return this.finish({ ...base, kind: "inc", by: d.id, note: `Broken up by ${d.p.n}` });
       }

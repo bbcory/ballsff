@@ -70,6 +70,8 @@ export interface TakeRule {
     x: { reach: number; help: number; jump: number; depth: number; pressed: number | null },
     ctx: Ctx,
   ) => { reach: number; help: number; jump: number };
+  /** The most a ball with a man on it is ever caught (sim.ts COVERED), by how many are there and how he pressed. */
+  most?: (most: number, x: { men: number; pressed: number | null }, ctx: Ctx) => number;
   /** How far off his hands the ball counts as being. */
   miss?: (off: number, ctx: Ctx) => number;
   /** So many yards past the sideline a ball still comes down in his hands with his feet inside. */
