@@ -1,5 +1,5 @@
 name: Safari crash rounds
-# City > game > City five times, live against update-2, on machines where nothing else runs. Pushes to this branch only.
+# The final version against live on Macs: City and back five times, then a tour of the games; and the football draft. Pushes to this branch only.
 on:
   push:
     branches: ["claude/safari-rounds"]
@@ -7,19 +7,19 @@ permissions:
   contents: read
 jobs:
   rounds:
-    name: ${{ matrix.engine }} ${{ matrix.version }} ${{ matrix.n }}
-    runs-on: ${{ matrix.engine == 'webkit' && 'macos-latest' || 'ubuntu-latest' }}
-    timeout-minutes: 24
+    name: ${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}
+    runs-on: macos-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        # Football's draft steps and draft night, two Macs.
-        n: [1, 2]
-        version: [draft]
-        engine: [webkit]
         include:
-          - version: draft
-            sha: 72a6ab22ff9e820af85dab70b21fd84b2a709176
+          - { kind: crash, version: new, n: 1, sha: a650d9c0b145bbd6592918308e94c0e7de183e4e }
+          - { kind: draft, version: new, n: 1, sha: a650d9c0b145bbd6592918308e94c0e7de183e4e }
+          - { kind: crash, version: live, n: 1, sha: c710771931c49c70113ddb7d2ff4a35f304c10f0 }
+          - { kind: crash, version: new, n: 2, sha: a650d9c0b145bbd6592918308e94c0e7de183e4e }
+          - { kind: crash, version: live, n: 2, sha: c710771931c49c70113ddb7d2ff4a35f304c10f0 }
+          - { kind: crash, version: new, n: 3, sha: a650d9c0b145bbd6592918308e94c0e7de183e4e }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,7 +31,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - name: Build the career page
+      - name: Build
         working-directory: app
         env:
           VITE_CAREER_OPEN: "1"
@@ -39,31 +39,50 @@ jobs:
           SUPABASE_URL: http://127.0.0.1:9
         run: |
           bun install --frozen-lockfile >/dev/null
-          python3 ../tool/scripts/crash-rounds/lab.py
-          bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$RUNNER_TEMP/built" > "$RUNNER_TEMP/build.log" 2>&1 || (tail -40 "$RUNNER_TEMP/build.log"; exit 1)
+          mkdir -p scripts/crash-rounds && cp ../tool/scripts/crash-rounds/vite.*.config.ts scripts/crash-rounds/
+          if [ "${{ matrix.kind }}" = draft ]; then python3 ../tool/scripts/crash-rounds/lab.py; fi
+          build() { bun --bun node_modules/vite/bin/vite.js build --config "$1" --outDir "$RUNNER_TEMP/built/$2" > "$RUNNER_TEMP/build-$2.log" 2>&1 || (tail -40 "$RUNNER_TEMP/build-$2.log"; exit 1); }
+          build scripts/park/vite.build-career.config.ts career
+          if [ "${{ matrix.kind }}" = crash ]; then build scripts/crash-rounds/vite.play.config.ts play; build scripts/crash-rounds/vite.two.config.ts two; fi
       - name: Browser
         run: |
-          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install playwright@1.66.1 >/dev/null
-          if [ "${{ matrix.engine }}" = webkit ]; then npx playwright install --with-deps webkit >/dev/null; fi
-      - name: Rounds
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install playwright@1.66.1 >/dev/null && npx playwright install --with-deps webkit >/dev/null
+          mkdir -p "$RUNNER_TEMP/shots"
+      - name: City and back
+        if: matrix.kind == 'crash'
         timeout-minutes: 14
         env:
-          ENGINE: ${{ matrix.engine }}
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
-        run: |
-          mkdir -p "$RUNNER_TEMP/shots"
-          bun tool/scripts/crash-rounds/draft.ts "$RUNNER_TEMP/built" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/gate.log"
+        run: bun tool/scripts/crash-rounds/gate.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 5 2>&1 | tee "$RUNNER_TEMP/gate.log"
+      - name: Games tour
+        if: always() && matrix.kind == 'crash'
+        timeout-minutes: 14
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: bun tool/scripts/crash-rounds/tour.ts "$RUNNER_TEMP/built" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+      - name: Draft
+        if: matrix.kind == 'draft'
+        timeout-minutes: 14
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: bun tool/scripts/crash-rounds/draft.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/draft.log"
       - name: Result
         if: always()
         run: |
-          f="$RUNNER_TEMP/gate.log"; [ -f "$f" ] || exit 0
-          sum=$(grep -E "^SUMMARY" "$f" | sed 's/^SUMMARY //' | tr '\n' '~' | cut -c1-1500)
-          echo "::notice title=${{ matrix.version }} ${{ matrix.n }}::${sum:-no summary}"
+          cd "$RUNNER_TEMP"; msg=""
+          if [ -f gate.log ]; then
+            r=$(grep -c "back in the City:" gate.log || true); first=$(grep "^LOAD first:" gate.log | awk '{print $3}')
+            mem=$(grep "back in the City:" gate.log | sed -E 's/.*round ([0-9]+),.*our graphics ([0-9]+) MB.*graphics-process:([0-9]+) web:([0-9]+).*/r\1 ours \2 gpu \3 web \4/' | tr '\n' ';')
+            why=$(grep -E "^(CRASH EVENT|STOPPED)" gate.log | cut -c1-160 | tr '\n' ' ')
+            msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~"
+          fi
+          for f in tour.log draft.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
+          echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-3500)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ matrix.engine }}-${{ matrix.version }}-${{ matrix.n }}
+          name: ${{ matrix.kind }}-${{ matrix.version }}-${{ matrix.n }}
           path: |
-            ${{ runner.temp }}/gate.log
+            ${{ runner.temp }}/*.log
             ${{ runner.temp }}/shots
           if-no-files-found: ignore
