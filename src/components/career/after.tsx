@@ -104,7 +104,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, col
             {line.slice(2, 6).map((x) => (
               <div key={x.k}>
                 <dd>{x.v}</dd>
-                <dt>{x.name}</dt>
+                <dt>{String(x.v) === "1" ? x.name.replace(/ches$/, "ch").replace(/s$/, "") : x.name}</dt>
               </div>
             ))}
           </dl>

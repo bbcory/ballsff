@@ -6,6 +6,7 @@ import type { Kit } from "@/lib/career/core";
 import { mainStats, readStat, STAT_NAME } from "@/lib/career/stats";
 import { Pills } from "@/components/rebuild/app/stage";
 import { ChevronRight } from "lucide-react";
+import { useArcade } from "./arcade-place";
 import { clean } from "./bits";
 import { BoxPage, StatTables } from "./box-score";
 import "@/components/rebuild/gameday/small";
@@ -18,22 +19,40 @@ export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: Caree
   const [part, setPart] = useState<"games" | "stats" | "depth" | "draft">(d ? "draft" : "games");
   const gp = s.schedule.filter((g) => g.result).length;
   const [open, setOpen] = useState<number | null>(null);
+  const arcade = useArcade();
+  // Before the first game four zeros say nothing: the game itself stands there.
+  const first = arcade && !gp ? s.schedule.find((g) => g.next) : undefined;
   const game = open === null ? undefined : s.schedule[open];
   const options = [{ v: "games", label: "Games" }, ...(s.team ? [{ v: "stats" as const, label: "Stats" }] : []), { v: "depth", label: "Team" }, ...(d ? [{ v: "draft" as const, label: "Draft" }] : [])] as const;
-  return (
+  const head = (
     <>
       <div className="mb-3 mt-1">
         <h1 className="font-display text-[2.6rem] leading-[0.9]">{now.season}</h1>
         <p className="mt-1.5 text-[14px] text-muted-foreground">{s.standing}</p>
       </div>
+      {first ? (
+        <section className="ar-first">
+          <small>First game, {first.when}</small>
+          <b>
+            {first.home ? "" : "at "}
+            {first.vs}
+          </b>
+        </section>
+      ) : (
       <dl className="cr-stats">
         {mainStats(save.sport, p.pos).map((k) => (
           <div key={k}>
             <dd>{readStat(save.sport, k, s.stats[k] ?? 0, gp)}</dd>
-            <dt>{STAT_NAME[k]}</dt>
+            {/* (One of anything is one.) */}
+            <dt>{arcade && String(readStat(save.sport, k, s.stats[k] ?? 0, gp)) === "1" ? STAT_NAME[k]?.replace(/ches$/, "ch").replace(/s$/, "") : STAT_NAME[k]}</dt>
           </div>
         ))}
       </dl>
+      )}
+    </>
+  );
+  const body = (
+    <>
       <Pills label="Show" value={part} options={options} onPick={setPart} />
       {part === "games" && (
         <ol className="rx-panel rx-rows mt-3">
@@ -136,6 +155,18 @@ export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: Caree
           Watch draft night again
         </button>
       )}
+    </>
+  );
+  // (The two halves sit side by side when the arcade screen is sideways.)
+  return arcade ? (
+    <div className="ar-season">
+      <div>{head}</div>
+      <div>{body}</div>
+    </div>
+  ) : (
+    <>
+      {head}
+      {body}
     </>
   );
 }
