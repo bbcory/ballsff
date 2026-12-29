@@ -5,6 +5,7 @@
  * everything else does (solids.ts). Nothing stands where one comes in, on a walker's line, in the kid's plays or in a door.
  * Feet; the street runs toward -z, the kerbs are at x ±13.5.
  */
+import { loft } from "./loft";
 import { middle } from "./corner-road";
 import * as THREE from "three";
 import { at, chunk, col } from "@/components/park/courts/kit";
@@ -109,74 +110,49 @@ function side(draw: (s: THREE.Shape) => void, wide: number, round: number): THRE
   return g.translate(0, 0, -(wide - round * 2) / 2).rotateY(-Math.PI / 2);
 }
 /**
- * One small city car, nobody's make: a rounded nose and roof, arches over the wheels, a darker lower half, glass with the sky in it,
- * posts, bumpers, lamps and mirrors. Its nose is toward -z.
+ * One small city car, nobody's make, round like a pebble: its flanks swell and close toward nose and tail, a glass cabin narrower at the top under a
+ * roof in its own colour (or cream), fat arches, round lamps. Its nose is toward -z.
  */
 function car(add: Add, color: string): void {
-  const paint = col(color), dark = paint.clone().multiplyScalar(0.55), GLASS = "#5f8fb8";
+  const paint = col(color), dark = paint.clone().multiplyScalar(0.5), GLASS = "#3f6f96", top = color === "#e8735a" || color === "#35b0a8" ? col(CREAM) : paint;
   const [PAINT, PANE] = [0.5, 1];
-  // The body, the wheels' arches cut out of it: a low nose, a waist at three feet.
-  add(side((s) => {
-    s.moveTo(-6, 0.95);
-    s.lineTo(-5.55, 0.95);
-    s.absarc(-3.9, 1.2, 1.65, Math.PI + 0.15, -0.15, true);
-    s.lineTo(2.25, 0.95);
-    s.absarc(3.9, 1.2, 1.65, Math.PI + 0.15, -0.15, true);
-    s.lineTo(5.9, 0.95);
-    s.quadraticCurveTo(6.4, 1.25, 6.3, 2.1);
-    s.quadraticCurveTo(6.25, 2.95, 5.3, 3.0);
-    s.lineTo(-2.9, 2.95);
-    s.quadraticCurveTo(-6.1, 2.8, -6.35, 1.95);
-    s.quadraticCurveTo(-6.45, 1.15, -6, 0.95);
-  }, 6, 0.35), paint, 0, 0, 0, undefined, undefined, PAINT);
-  // The cabin: low, its roof long and gently bowed.
-  add(side((s) => {
-    s.moveTo(-2.7, 2.85);
-    s.lineTo(-1.1, 4.35);
-    s.quadraticCurveTo(-0.5, 4.75, 0.9, 4.75);
-    s.lineTo(2.7, 4.7);
-    s.quadraticCurveTo(3.8, 4.6, 4.2, 4.1);
-    s.lineTo(5.1, 2.85);
-    s.lineTo(-2.7, 2.85);
-  }, 5.3, 0.3), paint, 0, 0, 0, undefined, undefined, PAINT);
-  // Side glass, two panes a side with the post between.
-  for (const pane of [[[-2.0, 3.12], [-0.85, 4.2], [-0.35, 4.4], [0.85, 4.4], [0.85, 3.12]], [[1.25, 3.12], [1.25, 4.4], [2.75, 4.36], [3.55, 3.95], [4.15, 3.12]]] as [number, number][][])
-    add(side((s) => pane.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y))), 5.38, 0), GLASS, 0, 0, 0, undefined, undefined, PANE);
-  // The windscreen and the back window lie on the cabin's two slopes.
-  for (const [z, y, a, out] of [[-1.93, 3.62, 0.82, -1], [4.6, 3.55, -0.62, 1]] as const)
-    add(new THREE.BoxGeometry(4.5, 1.6, 0.12), GLASS, 0, y + Math.abs(Math.sin(a)) * 0.04, z + out * Math.cos(a) * 0.04, undefined, new THREE.Matrix4().makeRotationX(a), PANE);
-  // Two streaks of sky across each of those two panes: what says glass from across the street.
-  for (const [z, y, a, out] of [[-1.93, 3.62, 0.82, -1], [4.6, 3.55, -0.62, 1]] as const) {
-    const lie = (x: number, w: number) => add(new THREE.BoxGeometry(w, 1.45, 0.06), "#eaf7ff", x, y + Math.abs(Math.sin(a)) * 0.11, z + out * Math.cos(a) * 0.11, undefined, new THREE.Matrix4().makeRotationX(a).multiply(new THREE.Matrix4().makeRotationZ(-0.55)), 0.7);
-    lie(-0.95, 0.5);
-    lie(-0.15, 0.17);
-  }
+  add(loft([[-6.3, 1.7, 1.2, 2.2], [-6.05, 2.35, 0.95, 2.6], [-5.2, 2.75, 0.85, 2.95], [-3.9, 2.95, 0.85, 3.2], [-2.2, 3, 0.85, 3.35], [2.5, 3, 0.85, 3.4], [4.3, 2.9, 0.85, 3.3], [5.6, 2.65, 0.95, 3], [6.15, 2.25, 1.1, 2.6], [6.35, 1.7, 1.3, 2.2]], 0.4, 10, 0.1), paint, 0, 0, 0, undefined, undefined, PAINT);
+  // The cabin, all glass; its roof; the posts between the panes.
+  add(loft([[-2.75, 2.1, 3.2, 3.35], [-1.5, 2.42, 3.1, 4.55], [-0.4, 2.5, 3.1, 5.05], [2.4, 2.5, 3.1, 5.05], [3.9, 2.4, 3.1, 4.5], [5, 2.1, 3.2, 3.35]], 0.42, 8, 0.2), GLASS, 0, 0, 0, undefined, undefined, PANE);
+  add(loft([[-1.15, 1.7, 4.66, 4.8], [-0.55, 2.02, 4.62, 5.18], [2.5, 2.02, 4.62, 5.2], [3.35, 1.7, 4.62, 4.8]], 0.5, 6, 0.1), top, 0, 0, 0, undefined, undefined, PAINT);
   for (const s of [-1, 1]) {
-    // The darker lower half, between the arches.
-    add(chunk(0.14, 0.8, 4.5, 0.06), dark, s * 3, 1.45, 0, undefined, undefined, 0.3);
-    add(new THREE.BoxGeometry(0.06, 0.1, 0.55), STEEL, s * 3.02, 2.6, 0.9);
-    // (Only the outer face of a wheel is ever seen: its sides, one cap, a disc of chrome and the axle's cap.)
-    const face = (r: number, n: number, c: string, out: number, z: number, gloss: number) => add(new THREE.CircleGeometry(r, n).rotateY((s * Math.PI) / 2), c, s * (2.72 + out), 1.32, z, undefined, undefined, gloss);
+    const rod = (z0: number, y0: number, z1: number, y1: number, x0: number, x1: number, r: number) => {
+      const d = new THREE.Vector3(s * (x1 - x0), y1 - y0, z1 - z0), long = d.length();
+      add(new THREE.CylinderGeometry(r, r, long, 4, 1, true), top, (s * (x0 + x1)) / 2, (y0 + y1) / 2, (z0 + z1) / 2, undefined, new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.normalize())), PAINT);
+    };
+    rod(-2.45, 3.3, -0.95, 4.8, 2.22, 1.86, 0.13);
+    rod(1.15, 3.3, 1.15, 4.8, 2.5, 2.06, 0.14);
+    rod(4.6, 3.3, 3.2, 4.75, 2.2, 1.84, 0.17);
+    // A bright line along the waist, a handle, the darker foot between the wheels.
+    add(new THREE.BoxGeometry(0.08, 0.1, 7.2), STEEL, s * 2.94, 2.86, 0.4, undefined, undefined, 0.9);
+    add(new THREE.BoxGeometry(0.08, 0.12, 0.6), STEEL, s * 2.98, 2.55, 1.9, undefined, undefined, 0.9);
+    add(new THREE.BoxGeometry(0.12, 0.45, 4.4), dark, s * 2.97, 1.1, 0, undefined, undefined, 0.3);
+    // (Only the outer face of a wheel is ever seen.)
+    const face = (r: number, n: number, c: string, out: number, z: number, gloss: number) => add(new THREE.CircleGeometry(r, n).rotateY((s * Math.PI) / 2), c, s * (2.62 + out), 1.28, z, undefined, undefined, gloss);
     for (const z of [-3.9, 3.9]) {
-      add(new THREE.TorusGeometry(1.62, 0.17, 3, 8, Math.PI).rotateY(Math.PI / 2), dark, s * 2.98, 1.2, z, undefined, undefined, 0.3);
-      add(new THREE.CylinderGeometry(1.34, 1.34, 0.8, 14, 1, true).rotateZ(Math.PI / 2), BLACK, s * 2.72, 1.32, z);
-      face(1.34, 14, BLACK, 0.4, z, 0);
-      face(0.82, 10, STEEL, 0.43, z, 0.95);
-      face(0.24, 6, IRON, 0.45, z, 0.5);
+      face(1.62, 12, "#14161c", 0.36, z, 0);
+      add(new THREE.TorusGeometry(1.6, 0.2, 3, 7, Math.PI).rotateY(Math.PI / 2), paint, s * 2.9, 1.2, z, undefined, undefined, PAINT);
+      add(new THREE.TorusGeometry(0.98, 0.32, 4, 9).rotateY(Math.PI / 2), BLACK, s * 2.86, 1.28, z);
+      face(0.86, 10, CREAM, 0.4, z, 0.3);
+      face(0.56, 8, STEEL, 0.44, z, 0.95);
     }
-    // Lamps with their glass, and a mirror on its stalk.
-    add(chunk(1.35, 0.72, 0.3, 0.14), STEEL, s * 1.95, 2.2, -6.18);
-    add(chunk(1.05, 0.48, 0.3, 0.14), "#fff6d6", s * 1.95, 2.2, -6.26, { glow: new THREE.Color(2.4, 2.1, 1.3) }, undefined, 0.5);
-    add(chunk(1.2, 0.7, 0.3, 0.14), "#e2483a", s * 2.1, 2.38, 6.22, { glow: new THREE.Color(1.9, 0.2, 0.12) }, undefined, 0.6);
-    add(new THREE.BoxGeometry(0.45, 0.14, 0.14), dark, s * 2.75, 3.1, -2.1);
+    // Round lamps in a chrome ring, a red one behind, a mirror.
+    add(new THREE.CylinderGeometry(0.62, 0.7, 0.4, 9, 1, true).rotateX(Math.PI / 2), STEEL, s * 1.72, 2.3, -5.98, undefined, undefined, 0.9);
+    add(new THREE.CircleGeometry(0.62, 10).rotateY(Math.PI), "#fff6d6", s * 1.72, 2.3, -6.17, { glow: new THREE.Color(2.4, 2.1, 1.3) }, undefined, 0.5);
+    add(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 7).rotateX(Math.PI / 2), "#e2483a", s * 1.78, 2.3, 6.12, { glow: new THREE.Color(1.9, 0.2, 0.12) }, undefined, 0.6);
     // (No farther out than the arches: one sliding along the side caught on it.)
-    add(chunk(0.42, 0.62, 0.8, 0.18), paint, s * 2.94, 3.35, -2.1, undefined, undefined, PAINT);
+    add(new THREE.IcosahedronGeometry(0.4, 0), top, s * 2.74, 3.72, -1.9, undefined, new THREE.Matrix4().makeScale(0.8, 0.9, 0.6), PAINT);
   }
-  // The floor, the chrome bumpers, the grille and the plate.
-  add(new THREE.BoxGeometry(4.4, 0.6, 11), "#23262e", 0, 1.35, 0);
-  for (const s of [-1, 1]) add(chunk(5.9, 0.6, 0.7, 0.26), "#aab4bf", 0, 1.3, s * 6.15, undefined, undefined, 0.85);
-  add(chunk(2.1, 0.5, 0.2, 0.08), BLACK, 0, 2.0, -6.36, undefined, undefined, 0.5);
-  add(new THREE.BoxGeometry(1.7, 0.5, 0.1), CREAM, 0, 2.0, 6.34);
+  // The floor, the bumpers with their curve, a mouth and the plate.
+  add(new THREE.BoxGeometry(4.4, 0.5, 11), "#23262e", 0, 1.1, 0);
+  for (const s of [-1, 1]) add(loft([[-0.34, 1.9, -0.18, 0.18], [0, 2.55, -0.28, 0.28], [0.34, 2.75, -0.2, 0.2]].map(([z, w, f, t]) => [s > 0 ? -z! : z!, w!, f!, t!] as const).sort((p, q) => p[0] - q[0]), 0.6, 6), "#c3ccd6", 0, 1.25, s * 6.1, undefined, undefined, 0.85);
+  add(new THREE.BoxGeometry(1.5, 0.36, 0.16), BLACK, 0, 1.95, -6.28, undefined, undefined, 0.5);
+  add(new THREE.BoxGeometry(1.5, 0.5, 0.1), CREAM, 0, 1.85, 6.4);
 }
 
 /** Everything of one street, a piece between two rests. */
@@ -227,19 +203,28 @@ export function one(k: Kit, t: Thing, street: Street): void {
     shade(4.4);
   } else if (t.kind === "cart") {
     const c = t.color!;
-    add(chunk(3.4, 2.2, 5.6, 0.25), c, 0, 2.4, 0, undefined, undefined, 0.55);
-    add(chunk(3.7, 0.3, 6, 0.1), "#c9cdd2", 0, 3.65, 0, undefined, undefined, 0.85);
-    block(3.5, 0.45, 5.7, CREAM, 0, 2.5, 0);
+    add(chunk(3.4, 2.2, 5.6, 0.45), c, 0, 2.4, 0, undefined, undefined, 0.55);
+    add(chunk(3.8, 0.3, 6, 0.1), "#c9cdd2", 0, 3.65, 0, undefined, undefined, 0.85);
+    // A skirt of cream scallops round it, big wheels with a hub.
     for (const s of [-1, 1]) {
-      wheel(1.05, 0.3, BLACK, s * 1.85, 1.05, -1.6);
-      wheel(0.45, 0.36, STEEL, s * 1.85, 1.05, -1.6, 8);
+      for (let i = 0; i < 5; i++) add(new THREE.CircleGeometry(0.56, 4, Math.PI, Math.PI).rotateY((s * Math.PI) / 2), CREAM, s * 1.76, 3.45, -2.24 + i * 1.12);
+      add(new THREE.TorusGeometry(0.95, 0.15, 3, 10).rotateY(Math.PI / 2), BLACK, s * 1.88, 1.1, -1.6);
+      add(new THREE.CircleGeometry(0.88, 10).rotateY((s * Math.PI) / 2), CREAM, s * 1.87, 1.1, -1.6);
+      add(new THREE.CircleGeometry(0.3, 6).rotateY((s * Math.PI) / 2), STEEL, s * 1.93, 1.1, -1.6);
       rod([s * 1.2, 0, 2.2], [s * 1.2, 1.4, 2.2], 0.12, IRON);
     }
-    rod([-1.5, 3.5, 3], [1.5, 3.5, 3], 0.1, IRON);
-    // What is for sale on top: a box of fruit and bottles.
-    soft(2.4, 0.6, 1.8, WOOD, 0, 4.1, -1.6, 0.08);
-    for (let i = 0; i < 6; i++) ball(0.34, i % 2 ? ORANGE : "#e0c03a", -0.8 + (i % 3) * 0.8, 4.55, -2 + Math.floor(i / 3) * 0.75);
-    for (let i = 0; i < 4; i++) rod([-0.9 + i * 0.6, 3.8, 1.4], [-0.9 + i * 0.6, 4.7, 1.4], 0.2, ["#c8503f", "#2e8b57", "#f0b84a", "#1f8f95"][i]!, 6, true);
+    rod([-1.5, 3.5, 3.1], [1.5, 3.5, 3.1], 0.1, IRON);
+    // What it sells, as big as an arm: a hot dog on the counter with its line of mustard; beside it the two bottles and a stack of cups.
+    const long = (r: number, l: number, col_: string, x: number, y: number, gloss = 0) => add(new THREE.CapsuleGeometry(r, l, 1, 6).rotateX(Math.PI / 2), col_, x, y, -0.95, undefined, undefined, gloss);
+    long(0.4, 2.3, "#e0a558", -0.36, 4.2);
+    long(0.4, 2.3, "#d99a4c", 0.36, 4.2);
+    long(0.3, 3, "#c4452f", 0, 4.52, 0.5);
+    for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.14, 0.1, 0.7), "#f6c531", 0, 4.83, -2.1 + i * 0.57, undefined, new THREE.Matrix4().makeRotationY(i % 2 ? 0.75 : -0.75));
+    for (const [x, d] of [[-0.95, "#c8352b"], [-0.35, "#f6c531"]] as const) {
+      add(new THREE.CylinderGeometry(0.17, 0.23, 0.85, 6, 1, true), d, x, 4.2, 1.9);
+      add(new THREE.ConeGeometry(0.17, 0.4, 6, 1, true), d, x, 4.8, 1.9);
+    }
+    add(new THREE.CylinderGeometry(0.25, 0.19, 1, 7), CREAM, 0.7, 4.3, 1.9);
     umbrella(0, 0.4, 4.2, 8.6, t.top ?? c);
     for (const x of [-2.3, 0, 2.3]) add(new THREE.IcosahedronGeometry(0.26, 0), "#ffe9b0", x, 7.45, 0.4 + (x ? 0 : 2.3), { glow: new THREE.Color(5, 3.6, 1.7) });
     shade(3.8);
