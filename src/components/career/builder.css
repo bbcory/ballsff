@@ -68,3 +68,13 @@ html[data-poster] .rx-page .cr-mk[data-step="open"] .cr-mk-list button:disabled 
 html[data-poster] .rx-page .cr-mk[data-at="done"] .cr-mk-sides { padding: .55rem .8rem; border-radius: 14px; }
 html[data-poster] .rx-page .cr-op-badges { border-radius: 16px; }
 html[data-poster] .rx-page :is(.cr-mk-list, .cr-chips) { padding-bottom: .3rem; }
+
+/* Your look stands on the same blue rays as every other step: no spotlight of its own. */
+html[data-poster] .rx-page .cr-editor[data-arcade] .cr-figure { background: none; }
+html[data-poster] .rx-page .cr-editor[data-arcade] .cr-figure::before { display: none; }
+
+/* Your player: the two lines under his name are read, not squinted at. */
+html[data-poster] .rx-page .cr-mk[data-at="done"] .cr-mk-note { margin-top: .5rem; font-family: "Barlow", system-ui, sans-serif; font-size: .9375rem; font-weight: 600; line-height: 1.3; letter-spacing: 0; text-transform: none; color: #fff; text-shadow: 0 2px 0 rgb(0 0 0 / .6); }
+/* The later steps: he stands a little to the right, clear of "Starts at 60, grows into 95" and his name. */
+html[data-poster] .rx-page .cr-mk:is([data-at="ratings"], [data-at="moves"], [data-at="take"]) .cr-mk-man { left: 16%; }
+html[data-poster] .rx-page .cr-mk[data-at="take"] .cr-mk-glow { left: 58%; }
