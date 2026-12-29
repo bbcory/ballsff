@@ -13,7 +13,8 @@ const view = (name: string) => button("[role=tablist]", name);
 const firstWeek = (o: { rule: string; lineup: string; say: string; more: GuideStep[]; trades: string; home: string }): GuideStep[] => [
   { say: `You're the boss now. ${o.rule}` },
   { say: "This is who plays for you. Tap Team.", at: tab("Team"), tap: true },
-  { say: `${o.say} Tap it.`, at: view(o.lineup), tap: true },
+  // Football's depth chart is a tap away; the others open on theirs.
+  o.more.length ? { say: `${o.say} Tap it.`, at: view(o.lineup), tap: true } : { say: o.say, at: view(o.lineup) },
   ...o.more,
   { say: "Office: this is your money left.", at: tab("Office"), tap: true },
   { say: `Want somebody? Tap ${o.trades} and pick a team.`, at: view(o.trades), tap: true },
