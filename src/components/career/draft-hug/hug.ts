@@ -90,17 +90,17 @@ export function inside(a: Person, b: Person) {
  */
 export const TUNE = {
   tall: {
-    yaw: 0.65, side: 0.1, gap: 0.22, bend: 0.1, sink: 0,
+    yaw: 0.65, inward: 0.21, headBack: 1, side: 0.1, gap: 0.22, bend: 0.1, sink: 0,
     him: { spine: [0.1, 0, 0], chest: [0.08, 0, 0], neck: [0, 0.15, 0], head: [-0.15, 0.35, 0] },
     them: { spine: [0.06, 0, 0], chest: [0, 0, 0], neck: [-0.05, -0.35, 0], head: [-0.05, -0.75, -0.1] },
     /** The parent's hands: behind his neck (from where on his head, in his head's own turn) and low on his back. */
     headArm: 1, head: [1, -0.6, -0.4], headR: 0.06, headUp: -0.04, backHigh: -0.3,
     /** His hands behind the parent: how far up their back (0 the small of it, 1 the shoulders) and how far round each side. */
-    near: [0.1, 0.8], far: [0.6, -0.9], nearR: 0.12,
+    near: [0.5, 0.8], far: [0.8, -1.2], nearR: 0.14,
     dist: 1.45, drop: 0.14, lift: 0.12, shift: 0.15,
   },
   low: {
-    yaw: 0.45, side: 0.1, gap: 0.25, bend: 0.2, sink: 0.15,
+    yaw: 0.45, inward: 0.14, headBack: 1, side: 0.1, gap: 0.25, bend: 0.2, sink: 0.15,
     him: { spine: [0.1, 0, 0], chest: [0.08, 0, 0], neck: [0, 0.15, 0], head: [-0.15, 0.35, 0] },
     them: { spine: [0.06, 0, 0], chest: [0, 0, 0], neck: [-0.05, -0.35, 0], head: [-0.05, -0.75, -0.1] },
     headArm: 1, head: [1, -0.6, -0.4], headR: 0.06, headUp: -0.04, backHigh: -0.3,
@@ -134,7 +134,8 @@ function put(p: Person, k: Kept) {
   p.at.position.copy(k.at);
 }
 const SIGN = [-1, 1] as const;
-const facing = (p: Person, side: 0 | 1) => p.at.rotation.set(0, (SIGN[side] * Math.PI) / 2, 0);
+/** Square to the other, and `inward` further round toward them, since they stand a little past each other. */
+const facing = (p: Person, side: 0 | 1, inward = 0) => p.at.rotation.set(0, (SIGN[side] * Math.PI) / 2 - inward, 0);
 
 /** The one pose, worked out once: him standing alone, and the two holding each other. */
 function work(him: Person, them: Person) {
@@ -165,15 +166,15 @@ function held(him: Person, them: Person, n: typeof TUNE.tall, more: number) {
   for (let go = 0; go < 8; go++) {
     him.at.position.set(gap / 2, -sink, n.side * size);
     them.at.position.set(-gap / 2, rise(him, them), -n.side * size);
-    facing(him, 0);
-    facing(them, 1);
+    facing(him, 0, n.inward);
+    facing(them, 1, n.inward);
     stand(him, 0.3, 0);
     stand(them, 0.5, 0);
     for (const [p, t, down] of [[him, n.him, bend], [them, n.them, 0]] as const) {
       turn(p, "spine", t.spine[0]! + down * 0.55, t.spine[1]!, t.spine[2]!);
       turn(p, "chest", t.chest[0]! + down * 0.45, t.chest[1]!, t.chest[2]!);
       turn(p, "neck", t.neck[0]!, t.neck[1]!, t.neck[2]!);
-      turn(p, "head", t.head[0]! - down * 0.45, t.head[1]!, t.head[2]!);
+      turn(p, "head", t.head[0]! - down * 0.45, t.head[1]! + n.headBack * n.inward, t.head[2]!);
     }
     him.at.updateMatrixWorld(true);
     them.at.updateMatrixWorld(true);
@@ -229,8 +230,8 @@ export function pose(him: Person, them: Person, t: number, dt = 1 / 30) {
   } else {
     put(him, w.kept.him);
     put(them, w.kept.them);
-    facing(him, 0);
-    facing(them, 1);
+    facing(him, 0, n.inward);
+    facing(them, 1, n.inward);
     const close = 0.012 * m.squeeze * (him.H + them.H) / 2;
     him.at.position.x -= close;
     them.at.position.x += close;
