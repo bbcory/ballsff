@@ -50,6 +50,8 @@ import { TaleView } from "./tale/tale-view";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "./slots";
 import { Face, StoryView } from "./story-view";
 import { fromTown, useCareer } from "./use-career";
+import { arriveWords } from "@/lib/career/arrive-words";
+import { Arrival } from "./arrival";
 import { useFirsts } from "./use-firsts";
 
 /** A game being played by hand: if the app goes away in the middle of it, he is told what happened when he comes back. */
@@ -159,6 +161,17 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   useEffect(() => {
     if (open && takeFirst(open.save.seed)) setStraight("talk");
   }, [open]);
+  /** A new career's first moment (arrival.tsx), once: before any game, and marked as had the moment it is begun (skipped or not). */
+  const [arriving, setArriving] = useState(false);
+  useEffect(() => {
+    if (!open?.save.arrive) return;
+    const { arrive: _, ...rest } = open.save;
+    open.set(rest);
+    if (!arcade || !townOn(true) || open.kit.world.now(rest.world, rest.player).stage !== "hs") return;
+    setStraight(null);
+    setReading(false);
+    setArriving(true);
+  }, [open, arcade]);
   const goPlay = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (straight && !reading) goPlay.current();
@@ -513,6 +526,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       </main>
       </FiguresOff.Provider>
       <Dock label="Career" value={view} items={TABS} onPick={go} />
+
+      {arriving && <Arrival save={save} colors={colors} words={arriveWords(save.story.cast.parent)} first={next?.title ?? null} onDone={() => setArriving(false)} />}
 
       {city && (
         <Suspense fallback={null}>
