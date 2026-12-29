@@ -7,6 +7,8 @@
 import { toGame } from "@/lib/career/nba/engine/player";
 import { CareerGame } from "@/lib/career/nba/engine/game";
 import { askFor, mePlayer } from "@/lib/career/nba/engine/made-up";
+import { TABLES } from "@/lib/career/nba/engine/tables";
+import { pieOf } from "@/lib/career/pie";
 import { makeRng } from "@/lib/games/rng";
 import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
 import { LIVE, OWN, type OwnId } from "@/lib/rebuild/nba/play/takeovers/base";
@@ -18,16 +20,20 @@ const kind = OWN[id as OwnId].kind;
 const teach: Teach | undefined = await import(`./takeover-teach/${kind}.ts`).then((m) => m.teach).catch(() => undefined);
 const at = ["PG", "SG", "SF", "PF", "C"].indexOf(pos);
 const base = mePlayer(at, 1, 26);
-const player = { ...base, now: Object.fromEntries(Object.keys(base.now).map((k) => [k, 98])), ceil: Object.fromEntries(Object.keys(base.ceil).map((k) => [k, 99])), open: true, sig: id, badges: { [id]: { xp: 999, tier: 5 } } } as any;
+const player = { ...base, now: Object.fromEntries(Object.keys(base.now).map((k) => [k, 98])), ceil: Object.fromEntries(Object.keys(base.ceil).map((k) => [k, 99])), open: true, sig: id } as any;
+// (Made in the open builder, with this one picked: what it is worth goes by his ratings, as in the game.)
+const table = TABLES[base.pos as "PG"] as any;
+player.pie = { ...pieOf(table, table.pies.sets.skill[0], table.pies.sets.body[0]), open: true, main: id };
 const KEYS = ["pts", "reb", "ast", "stl", "blk", "tpm"] as const;
 const TOP = { pts: 4029, reb: 2149, ast: 1164, stl: 301, blk: 456, tpm: 402 };
 {
   const cx = toGame(player).cx!;
   console.log(`${id} (${OWN[id as OwnId].name}) ${pos} · carries sig ${cx.sig} kind ${cx.kind} rare ${cx.rare ?? cx.b?.[id]} · teaching file ${teach ? "yes" : "none"}`);
 }
-for (const on of [false, true]) {
+/** "none": the same man who never turns it on, to see what is the man and what is the takeover. */
+for (const arm of ["none", "old", "new"] as const) {
   LIVE.clear();
-  if (on) LIVE.add(kind);
+  if (arm === "new") LIVE.add(kind);
   const all: Record<string, number>[] = [];
   let lit = 0;
   for (let y = 0; y < Number(S); y++) {
@@ -41,7 +47,7 @@ for (const on of [false, true]) {
         const thumb = new WholeThumb(h, h.career.team, rng, "sharp", "sharp");
         let was = 0;
         for (let q = 0; q < 32400; q++) {
-          if (h.sigReady && h.phase === "live" && h.takeOver()) was++;
+          if (arm !== "none" && h.sigReady && h.phase === "live" && h.takeOver()) was++;
           if (!teach?.(h, id as OwnId, rng)) thumb.press();
           if (g.tick()) break;
         }
@@ -54,7 +60,7 @@ for (const on of [false, true]) {
     all.push(sum);
   }
   const n = all.length;
-  console.log(`  ${on ? "new" : "old"} · turned on ${(lit / (n * Number(G))).toFixed(2)} a game · ` + KEYS.map((k) => {
+  console.log(`  ${arm.padEnd(4)} · turned on ${(lit / (n * Number(G))).toFixed(2)} a game · ` + KEYS.map((k) => {
     const avg = all.reduce((a, s) => a + s[k]!, 0) / n, best = Math.max(...all.map((s) => s[k]!)), per = 82 / Number(G);
     return `${k} ${(avg * per).toFixed(0)} (best ${(best * per).toFixed(0)}${best * per > TOP[k] ? ` OVER ${TOP[k]}` : ""})`;
   }).join(" · "));
