@@ -120,3 +120,40 @@ export function moveSlots(t: BuilderTable, kit: Parts, b: Build, young?: Ratings
   for (const s of by.values()) s.moves.sort((x, y) => Number(y.open) - Number(x.open) || (x.open ? hard(y) - hard(x) : far(x) - far(y)));
   return [...by.values()].filter((s) => s.moves.length > 1).sort((x, y) => Number(x.looks) - Number(y.looks));
 }
+
+/** What a slice of his skill pie does for him, in plain words. By the slice's name; "Playmaking" means something else for a quarterback. */
+const SLICE_SAYS: Record<string, string> = {
+  Finishing: "Lay-ups, dunks and post moves go in more",
+  Shooting: "Jumpers, threes and free throws go in more",
+  Playmaking: "Keeps the ball and finds the open man",
+  Defense: "Stops his man, steals and blocks",
+  Rebounding: "Grabs more missed shots",
+  Accuracy: "Short and middle throws land where he aims",
+  Arm: "Throws further, and deep balls land",
+  Poise: "Reads plays sooner, calmer under a rush",
+  Moves: "His jukes leave more tacklers behind",
+  Power: "Runs through tacklers, fumbles less",
+  Vision: "Sees the hole and reads the play sooner",
+  Receiving: "Gets open, catches more, harder to bring down",
+  Blocking: "Holds his blocks longer",
+  Routes: "Gets off the line and gets open",
+  Hands: "Catches more and reads plays sooner",
+  "Contested catches": "Catches more with a defender on him",
+  "After the catch": "Harder to bring down, fumbles less",
+  "Routes and runs": "Gets open and runs after the catch",
+  "Speed rush": "Gets around his blocker sooner",
+  "Power rush": "Pushes through his blocker sooner",
+  "Run defense": "Beats run blocks, misses fewer tackles",
+  Motor: "Reads plays sooner and chases better",
+  Coverage: "Covers receivers and picks off more",
+  "Run stopping": "Beats run blocks, misses fewer tackles",
+  Blitz: "Gets to the quarterback more",
+  Instincts: "Reads plays sooner, better angles",
+  "Man coverage": "Stays closer to his man",
+  "Zone coverage": "Gets to throws in his area sooner",
+  Physical: "Jams receivers and tackles better",
+  "Ball skills": "Turns more chances into interceptions",
+  "Deep coverage": "Gets to deep throws and picks them off",
+  "In the box": "Tackles, stops the run and blitzes",
+};
+export const sliceSays = (s: { k: string; name: string }) => (s.name === "Playmaking" && s.k === "run" ? "Throws on the run, jukes, fumbles less" : (SLICE_SAYS[s.name] ?? ""));

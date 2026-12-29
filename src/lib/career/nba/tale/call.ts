@@ -205,6 +205,7 @@ export const CALL_MOMENTS: Moment[] = [
     ],
   }),
   scene("iron", "talk", all(at("lottery", "night", "stay"), seen("car")), {
+    lapses: ["any"],
     place: "home",
     lines: [
       act((n) => `The night before. You're in your room, and ${n.tale.people[PARENT]!.name} is ironing something that's already ironed.`),

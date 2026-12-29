@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 import type { FullPerson } from "./people";
-import { guestOf } from "./tale-cast";
+import { comesHome, guestOf } from "./tale-cast";
 import { mine } from "./from-career";
 import { listCareers, loadCareer } from "@/lib/career/store";
 import { type TownScene, louBoard, soapOnMirror, squareOf, tellTown, toldInTown, waitingInTown, wallOf } from "@/lib/career/tale/in-town";
@@ -21,6 +21,8 @@ export interface TaleTown {
   square: string | null;
   /** Who comes for one of these scenes and isn't of the street (tale-cast.ts). */
   guest?: (scene: string) => FullPerson | null;
+  /** Who comes to his own place for one (home-tales.ts), by the career's name for them. */
+  person?: (who: string) => FullPerson | null;
   /** His last name, his number. */
   name: string;
   num: string;
@@ -31,7 +33,7 @@ export async function taleTown(list: typeof listCareers = listCareers, load: typ
     const cards = mine((await Promise.all([list("nba"), list("nfl")])).flat().flatMap((c) => (c ? [c] : [])));
     for (const c of cards) {
       const save = await load(c.sport, c.slot).catch(() => null);
-      if (save) return { guest: (id) => guestOf(save, id), scenes: waitingInTown(save, toldInTown()), soap: soapOnMirror(save, toldInTown()), board: louBoard(save, toldInTown()), wall: wallOf(save, toldInTown()), square: squareOf(save, toldInTown()), name: save.player.last, num: save.player.num };
+      if (save) return { guest: (id) => guestOf(save, id), person: (who) => comesHome(save, who), scenes: waitingInTown(save, toldInTown()), soap: soapOnMirror(save, toldInTown()), board: louBoard(save, toldInTown()), wall: wallOf(save, toldInTown()), square: squareOf(save, toldInTown()), name: save.player.last, num: save.player.num };
     }
   } catch {
     // (A save that can't be read is no career to the street.)
@@ -42,7 +44,7 @@ export async function taleTown(list: typeof listCareers = listCareers, load: typ
 export const answered = (t: TownScene, pick: string) => tellTown({ ...t.of, id: t.show.id, pick });
 
 /** Over whose door it hangs (feet): out from the wall, over the awning. */
-export const OVER_DOOR = [-20.2, 10.2, -61.9] as const;
+export const OVER_DOOR = [-20.2, 10.2, -61.9] as const, OVER_HIS = [-20.2, 11.4, -22.3] as const;
 /** A speech bubble with three dots that rises and falls a little. One draw. */
 export class TaleMark {
   private readonly sprite: THREE.Sprite;

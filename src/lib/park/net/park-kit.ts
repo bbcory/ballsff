@@ -65,6 +65,12 @@ export const EARLY = { far: 12, wait: 0.2, arm: 0.25 };
  * (Not with people on both teams: there a second move in the middle of the first is the fake, and goes as it is made.)
  */
 export const KEPT = { steps: 30 };
+/**
+ * The rules every phone builds a friends' game with, the one that runs it and the ones that watch it, so they can't disagree. In three on
+ * three the man on the ball cuts you off, for both teams (Cory, Dec 29). One on one and the gym stay as they are.
+ */
+const house = (s: ParkSetup): ParkSetup => ({ ...s, old: s.old ?? true, ...(s.ones || s.gym ? {} : { ahead: true }) });
+
 /** Can he make this move now, or is he still in his last one? The game's own rule (HoopSim.doMove), as thumb.ts has it. */
 function canMove(me: Ent, kind: MoveKind | undefined): boolean {
   const last = me.since2 < 75 ? MOVES[me.mk] : undefined;
@@ -100,7 +106,7 @@ export class SquadGame implements LinkGame {
     readonly setup: ParkSetup,
     save: SquadSave | null,
   ) {
-    this.g = save ? ParkGame.load({ ...setup, old: setup.old ?? true }, save.p) : new ParkGame({ ...setup, old: setup.old ?? true });
+    this.g = save ? ParkGame.load(house(setup), save.p) : new ParkGame(house(setup));
     this.link = new HostLink(this.g.sim, 0, 7);
     this.eye = new HostLink(this.g.sim, 0, 7);
     this.done = save?.over ? save : null;
@@ -255,7 +261,7 @@ export class SquadCopy implements LinkCopy {
     readonly setup: ParkSetup,
     readonly seat: number,
   ) {
-    this.view = new ParkGame({ ...setup, old: setup.old ?? true });
+    this.view = new ParkGame(house(setup));
     this.sim = this.view.sim;
     // On this phone the game's one player is always this seat's own man.
     // (A seat of the other team, 3 to 5, is found by its own man in `apply`: the game's one player is a squad man.)

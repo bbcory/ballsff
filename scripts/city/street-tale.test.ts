@@ -45,7 +45,7 @@ describe("the scenes on the street", () => {
   });
   it("have a place, and a picture for every line", () => {
     for (const [id, at] of Object.entries(IN_TOWN)) {
-      if (at.room === "FRESH CUTS") continue;
+      if (at.room === "FRESH CUTS" || at.room === "AT HOME") continue;
       const p = PLACES[at.room]!, m = EVERY.find((x) => x.id === id)!;
       expect(p, id).toBeTruthy();
       for (const l of [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]) {

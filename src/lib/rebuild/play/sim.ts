@@ -172,6 +172,10 @@ export type Ring = 0 | 1 | 2; // covered, contested, open
  * The odds the ball is caught if it leaves now, for a ring to show open (green) or contested (yellow); under that
  * it's covered (red). These are the real odds, not odds against an empty field: green means he catches it.
  */
+/** Career, a cut where coach drew nothing (Down `ownCuts`): CUT and the turn of the stick this near each other (seconds) is perfect, good; and what that is worth against the man on him (perfect, good, neither). */
+/** At most so long the passer waits for him to come out of a turn of his own (seconds). */
+const TURNS = 0.3;
+export const OWN_CUT = { perfect: 0.07, good: 0.14, worth: [1.4, 0.3, -0.5] };
 export const RING_OPEN = 0.84;
 export const RING_TIGHT = 0.45;
 
@@ -255,6 +259,8 @@ export interface PlayOptions {
   abilities?: Record<string, Ability | null> | undefined;
   /** Career: the defense has seen enough of the person's receiver and puts a second man on him. */
   double?: boolean | undefined;
+  /** Career: his own cuts are worth something (career/nfl/engine/cuts.ts switches it). */
+  ownCuts?: boolean | undefined;
   /** Set how keyed-in the defense is (0–3) and how much a run fake is worth (0–1) by hand: tests and balance runs. */
   key?: number | undefined;
   /** The defense is at least this dug in, whatever is called (a two-point try: match.ts). */
@@ -349,6 +355,10 @@ export class PlaySim {
   private cutHeat = 0;
   /** When he last made the break the quarterback was expecting, and when he last called for the ball. */
   onTimeAt = -9;
+  /** When his stick last turned, and which way it points since; and the cut he made without CUT. */
+  private turnedAt = -9;
+  private points: [number, number] = [0, 1];
+  private softAt = -9;
   callAt = -9;
   /** The odds of the throw as the quarterback saw them the moment he was called for. */
   callOdds = 0;
@@ -1423,6 +1433,8 @@ export class PlaySim {
     const e = this.userOff ? this.byId.get(this.userOff) : undefined;
     if (!e || !this.ownFeet || this.phase !== "live" || this.cutCd > 0 || this.meDown > 0) return false;
     this.cutCd = 0.5;
+    // (He has just made it without: too late for that one, and no second one.)
+    if (this.o.ownCuts && this.t - this.softAt < 0.3) return true;
     const [dx, dy] = this.stickNow();
     const m = Math.hypot(dx, dy);
     if (m < 0.15 || (dx * this.stem[0] + dy * this.stem[1]) / m > 0.88) {
@@ -1458,10 +1470,10 @@ export class PlaySim {
     const sharp = clamp((1 - cos) / 1.2, 0, 1);
     const v = Math.hypot(e.vx, e.vy) * (1 - sharp * (1 - keep));
     [e.vx, e.vy] = [ux * v, uy * v];
-    this.breakNow(e, ux, uy, sharp, (this.stemT >= 0.5 ? 0.35 : this.stemT < 0.28 ? -0.5 : 0) - spam);
+    this.breakNow(e, ux, uy, sharp, (this.stemT >= 0.5 ? 0.35 : this.stemT < 0.28 ? -0.5 : 0) - spam, this.o.ownCuts ? OWN_CUT.worth[((off) => (off <= OWN_CUT.perfect ? 0 : off <= OWN_CUT.good ? 1 : 2))(Math.abs(this.cutAt - this.turnedAt))]! : 0);
   }
   /** The break itself, by his own feet: is it the one on the drawing, and what does it do to the man on him? */
-  private breakNow(e: Ent, ux: number, uy: number, sharp: number, extra: number) {
+  private breakNow(e: Ent, ux: number, uy: number, sharp: number, extra: number, /** Worth more, where coach drew nothing. */ own = 0) {
     const route = this.routeOf(e);
     let onTime = false;
     if (route) {
@@ -1483,7 +1495,7 @@ export class PlaySim {
       if (d.side !== "d" || d.stun > 0 || d.blk || d.pose === "rush") continue;
       const gap = dist(d.x, d.y, e.x, e.y);
       if (d.man === e.id ? gap > 5.5 : gap > 3.2 || !!d.man) continue;
-      this.battle(e, d, sharp, this.stem[0], this.stem[1], extra + (onTime ? 0.45 : 0) - (d.man === e.id ? 0 : 0.35));
+      this.battle(e, d, sharp, this.stem[0], this.stem[1], extra + (onTime ? 0.45 : own) - (d.man === e.id ? 0 : 0.35));
     }
     this.stem = [ux, uy];
     this.stemT = 0;
@@ -2502,6 +2514,11 @@ export class PlaySim {
    * Where a receiver a person is steering will be. While he's running at the next mark on his route the quarterback
    * expects him to break there; anywhere else he throws to where he's actually going, not to the drawing.
    */
+  /** Career (`ownCuts`): his stick has just turned and his legs still go the old way. The passer waits that moment, else the ball goes past him. */
+  get turning(): boolean {
+    const e = this.o.ownCuts && this.userOff ? this.byId.get(this.userOff) : undefined, v = e ? Math.hypot(e.vx, e.vy) : 0;
+    return !!e && this.t - this.turnedAt < TURNS && (v < 1 || (e.vx * this.points[0] + e.vy * this.points[1]) / v < 0.8);
+  }
   private headed(e: Ent, route: Route | null, T: number): [number, number] {
     const v = Math.hypot(e.vx, e.vy);
     if (Math.hypot(...this.stickNow()) < 0.15 || v < 1) return [clamp(e.x + e.vx * 0.2, 1, FIELD_W - 1), e.y + e.vy * 0.2];
@@ -2516,7 +2533,8 @@ export class PlaySim {
       }
     }
     const k = Math.min(T, 1.2) + Math.max(0, T - 1.2) * 0.75;
-    const sp = Math.max(v, e.top * 0.9) / v;
+    // (Out of a CUT he is quicker than his legs for a moment. Led as if that lasted, the ball came down two or three yards ahead of him.)
+    const sp = Math.min(Math.max(v, e.top * 0.9), this.o.ownCuts ? e.top : 99) / v;
     return [clamp(e.x + e.vx * sp * k, 1.2, FIELD_W - 1.2), Math.min(e.y + e.vy * sp * k, 108 - this.o.los)];
   }
 
@@ -4067,6 +4085,10 @@ export class PlaySim {
     if (Math.hypot(...this.meMove) >= 0.15) [this.lastMove, this.lastMoveAt] = [this.meMove, this.t];
     const [dx, dy] = this.stickNow();
     const idle = Math.hypot(dx, dy) < 0.15;
+    if (!idle) {
+      const n = Math.hypot(dx, dy);
+      if ((dx * this.points[0] + dy * this.points[1]) / n < 0.88) [this.turnedAt, this.points] = [this.t, [dx / n, dy / n]];
+    }
     if (this.cutWait > 0) {
       // CUT is down and the stick is catching up: go when it turns, or call it a fake when it doesn't.
       const m = Math.hypot(dx, dy) || 1;
@@ -4169,7 +4191,7 @@ export class PlaySim {
       const m = Math.hypot(...this.stem) || 1;
       this.stem = [this.stem[0] / m, this.stem[1] / m];
     } else if (cos < 0.6) {
-      if (this.stemT > 0.3 && this.cutCd <= 0) this.breakNow(e, ux, uy, clamp((1 - cos) / 1.2, 0, 1) * 0.9, -0.35);
+      if (this.stemT > 0.3 && this.cutCd <= 0) (this.softAt = this.t), this.breakNow(e, ux, uy, clamp((1 - cos) / 1.2, 0, 1) * 0.9, -0.35);
       else [this.stem, this.stemT] = [[ux, uy], 0];
     }
   }
