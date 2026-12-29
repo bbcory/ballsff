@@ -11,9 +11,6 @@ import "./arrival.css";
 
 /** The beats: the street alone, the doorway, the door, what is first. Each moves on by itself (ms), or with a tap. */
 const HOLD = [2200, 3200, 3600, 2800];
-/** One palm frond, pointing right from its stem. */
-const FROND = "M0 0C34-30 92-34 150 2C120-4 108 6 112 22C92 2 82 6 80 26C66 4 54 6 46 24C40 4 26 8 0 0Z";
-
 export function Arrival({ save, colors, words, first, onDone }: { save: CareerSave; colors: Colors; words: ReturnType<typeof arriveWords>; first: string | null; onDone: () => void }) {
   const [beat, setBeat] = useState(0);
   const last = first ? 3 : 2;
@@ -34,13 +31,6 @@ export function Arrival({ save, colors, words, first, onDone }: { save: CareerSa
         <source media="(orientation: landscape)" srcSet="/park/arrive-wide.webp" />
         <img src="/park/arrive-up.webp" alt="" onLoad={(e) => (e.currentTarget.dataset["on"] = "1")} />
       </picture>
-      {["l", "r"].map((side) => (
-        <svg key={side} className={`arr-palm arr-palm-${side}`} viewBox="-10 -40 170 130" aria-hidden>
-          {[-8, 24, 58, 96].map((a) => (
-            <path key={a} d={FROND} transform={`rotate(${a})`} />
-          ))}
-        </svg>
-      ))}
       <header className="arr-name">
         <b>Banner Bay</b>
         <span>Your street</span>
