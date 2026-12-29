@@ -52,7 +52,7 @@ export const LEGS = {
  * who, x and z in tenths of a metre, the way he really moves in 256ths of a turn, how fast he really moves in tenths
  * of a metre a second (not the thumb: against a wall he slides, slower and another way), his clock in ms, door.
  */
-export type Leg = { y: "L"; w: number; x: number; z: number; h: number; p: number; t: number; d?: number; /** Which way he faces (256ths), and on his board. */ f?: number; b?: 1 };
+export type Leg = { y: "L"; w: number; x: number; z: number; h: number; p: number; t: number; d?: number; /** Which way he faces (256ths), and on his board. */ f?: number; b?: 1; /** On Hoops Street (left out: Coral Street). */ q?: 1 };
 
 export interface Truth {
   x: number;
@@ -65,6 +65,8 @@ export interface Truth {
   /** Which way he faces, turned as `h` is (left out: the way he moves), and whether he is on his board. */
   face?: number;
   board?: boolean;
+  /** On Hoops Street. */
+  other?: boolean;
 }
 
 const q = (m: number) => Math.round(m * 10);
@@ -115,7 +117,7 @@ export class LegPhone {
     if (!l) due = urgent = true;
     else if ((l.d ?? -1) !== me.door) due = urgent = true;
     else if (me.door >= 0) due = now - this.lastAt >= LEGS.again[1];
-    else if (!!l.b !== !!me.board || (me.p < 0.05 && me.face !== undefined && Math.abs(((turnOf(me.face) - (l.f ?? l.h) + 384) % 256) - 128) * (360 / 256) > LEGS.turn)) due = true;
+    else if (!!l.b !== !!me.board || !!l.q !== !!me.other || (me.p < 0.05 && me.face !== undefined && Math.abs(((turnOf(me.face) - (l.f ?? l.h) + 384) % 256) - 128) * (360 / 256) > LEGS.turn)) due = true;
     else if ((l.p === 0) !== (me.p < 0.05)) {
       due = true;
       urgent = me.p < 0.05;
@@ -156,6 +158,7 @@ export class LegPhone {
       ...(me.door >= 0 ? { d: me.door } : {}),
       ...(me.face === undefined ? {} : { f: turnOf(me.face) }),
       ...(me.board ? { b: 1 as const } : {}),
+      ...(me.other ? { q: 1 as const } : {}),
     };
     this.last = leg;
     this.lastAt = now;
@@ -183,6 +186,8 @@ export class LegPhone {
     const far = (l.d ?? -1) < 0 && s.in < 0 ? Math.hypot(x - s.x, z - s.z) : 0;
     if (far > LEGS.dash) s.dashes++;
     else if (far > LEGS.pull) s.pulls++;
+    // (Onto the other street: they are simply there.)
+    if (!!l.q !== !!s.leg.q) [s.x, s.z] = where(l, this.clock(this.nowLocal) - off);
     s.leg = l;
   }
 

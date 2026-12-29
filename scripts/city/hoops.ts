@@ -564,6 +564,7 @@ if (LIVE) {
       });
     };
     enter.onclick = goIn;
+    town.court = { scene: () => (now.id === "street" ? now.scene : null), ground: (x, z) => now.street.y(x, z), gate: () => (!inside && here?.id === "cage" ? "cage" : "") };
     window.addEventListener("keydown", (e) => (e.key === "Enter" ? goIn() : undefined));
     // Out of the gate again.
     const from = now.street.doors.find((d) => d.id === q.get("at"));

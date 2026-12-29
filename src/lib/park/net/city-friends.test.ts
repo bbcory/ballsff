@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { myOutfit } from "@/components/park/clothes/mine";
 import { makeRng } from "@/lib/games/rng";
-import { CITY_FRIENDS, cleanThem, friendsOn, testWire, walkingFrom } from "./city-friends";
+import { CITY_FRIENDS, cleanGate, cleanThem, friendsOn, GATE, gateHear, gateNow, noGate, testWire, walkingFrom } from "./city-friends";
 import { PretendLine } from "./line";
 import { CITY_ROOM, ParkRoom } from "./room";
 
@@ -26,6 +26,23 @@ describe("the City with a friend", () => {
     expect(cleanThem({ w: 9, you: { wear: myOutfit() } })).toBeNull();
     expect(cleanThem({ w: 1, you: { wear: 4 } })).toBeNull();
     expect(cleanThem(null)).toBeNull();
+  });
+  it("asks a friend at the Cage's gate in, for ten seconds, once", () => {
+    let g = noGate();
+    const go = cleanGate({ y: "go", w: 1, park: "HJKMN" })!;
+    expect(go).not.toBeNull();
+    // (Not at the gate: not asked.)
+    expect(gateHear(g, go, 2, 0).asked).toBeNull();
+    g = gateHear({ ...g, mine: "cage" }, cleanGate({ y: "at", w: 1, gate: "cage" })!, 2, 1000);
+    expect(gateNow(g, 1500)).toEqual({ friend: true, join: null });
+    expect(gateNow(g, 1000 + GATE.quiet + 1)!.friend).toBe(false);
+    g = gateHear(g, go, 2, 2000);
+    expect(gateNow(g, 2000 + GATE.window - 1)!.join).toBe("HJKMN");
+    expect(gateNow(g, 2000 + GATE.window)!.join).toBeNull();
+    expect(gateHear({ ...g, asked: null, done: "HJKMN" }, go, 2, 3000).asked).toBeNull();
+    expect(gateHear(g, go, 1, 3000)).toBe(g);
+    expect(cleanGate({ y: "go", w: 1, park: "../x" })).toBeNull();
+    expect(cleanGate({ y: "at", w: 1, gate: "bank" })).toEqual({ y: "at", w: 1, gate: "" });
   });
   it("puts two phones in one room, numbered 1 and 2, and no third", () => {
     const line = new PretendLine(makeRng(7), { ms: 75, lost: 0.02 });

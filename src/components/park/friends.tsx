@@ -60,6 +60,7 @@ export function ParkFriends({
   name,
   versus = false,
   one = false,
+  city,
   to,
   testCard,
   testGym = false,
@@ -72,6 +73,8 @@ export function ParkFriends({
   versus?: boolean;
   /** ONE ON ONE at the Cage against a friend: a room for two, one a side, to 7 (lib/park/net/cage-two.ts). */
   one?: boolean | undefined;
+  /** Come from the City's gate with a friend: the code is agreed already, `make` says whose room it is. */
+  city?: { code: string; make: boolean } | undefined;
   /** Test pages only: a short game, first to this many. */
   to?: number;
   /** Test pages only: this phone's own player, in place of the one picked on the Park page. */
@@ -115,7 +118,8 @@ export function ParkFriends({
   // Opened from an invitation's link: the code is in the address, and he is in with that one tap.
   useEffect(() => {
     const code = takeInvite("hoops");
-    if (code) join(code);
+    if (city) (city.make ? room.makeAs : join)(city.code);
+    else if (code) join(code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Whoever comes by a link is ready on arrival: he just said he wants to play. He may still say he isn't.

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { testWire, walkingFrom, type Walking } from "@/lib/park/net/city-friends";
+import { cleanGate, GATE, gateChannel, gateHear, gateNow, noGate, testWire, walkingFrom, type Gate, type Walking } from "@/lib/park/net/city-friends";
 import { CITY_ROOM, cleanCode, newCode, ParkRoom, ROOM, shownNames, type RoomState } from "@/lib/park/net/room";
 import { supabaseWire } from "@/lib/park/net/supabase-wire";
 
@@ -18,7 +18,18 @@ const WHY: Partial<Record<RoomState["at"], string>> = {
   offline: "Can't reach the service. Still trying.",
 };
 
-export function CityFriends({ name, walk }: { name: string; walk: (w: Walking | undefined) => void }) {
+/**
+ * `hidden`: the town has its own screen up, or the two are in a Park game: nothing shows, the room stays.
+ * `goIn`: into Park's friends room together; `make` is whoever tapped Go in.
+ */
+export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: (w: Walking | undefined) => void; hidden: boolean; goIn: (park: { code: string; make: boolean }) => void }) {
+  const gate = useRef<Gate>(noGate());
+  const atGate = useCallback((g: string) => void (gate.current = { ...gate.current, mine: g, ...(g ? {} : { asked: null }) }), []);
+  /** The room whose gate this phone listens on, what it is saying of its own Go in, and when it last spoke. */
+  const heard = useRef("");
+  const going = useRef<{ park: string; until: number } | null>(null);
+  const spoke = useRef(0);
+  const [atCage, setAtCage] = useState<ReturnType<typeof gateNow>>(null);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [st, setSt] = useState<RoomState | null>(null);
@@ -30,14 +41,56 @@ export function CityFriends({ name, walk }: { name: string; walk: (w: Walking | 
   /** What the town is told, only when it changes. */
   const tell = useCallback(
     (s: RoomState | null) => {
-      const is = wire.current ? walkingFrom(s, me.current, wire.current) : undefined;
+      const walking = wire.current ? walkingFrom(s, me.current, wire.current) : undefined;
+      const is: Walking | undefined = walking && { ...walking, atGate };
       const mark = is ? `${is.code} ${is.w} ${is.here.join()}` : "";
       if (mark === said.current) return;
       said.current = mark;
       walk(is);
     },
-    [walk],
+    [walk, atGate],
   );
+  /** The gate, a few times a second while in a room. */
+  const atTheGate = (s: RoomState) => {
+    const w = wire.current;
+    if (!w || s.at !== "in") return;
+    const now = performance.now(), mine = s.leader ? 1 : 2, channel = gateChannel(s.code);
+    if (heard.current !== s.code) {
+      heard.current = s.code;
+      w.join(channel, (m) => {
+        const said = cleanGate(m);
+        if (said) gate.current = gateHear(gate.current, said, mine, performance.now());
+      });
+    }
+    if (now - spoke.current >= GATE.again) {
+      spoke.current = now;
+      w.send(channel, { y: "at", w: mine, gate: gate.current.mine });
+      if (going.current && now < going.current.until) w.send(channel, { y: "go", w: mine, park: going.current.park });
+    }
+    setAtCage(gateNow(gate.current, now));
+  };
+  const hush = () => {
+    if (heard.current) wire.current?.leave(gateChannel(heard.current));
+    heard.current = "";
+    going.current = null;
+    gate.current = noGate();
+    setAtCage(null);
+  };
+  const together = () => {
+    const park = newCode();
+    going.current = { park, until: performance.now() + GATE.window };
+    // (In the game one stands at no gate; the town says so again on the way out.)
+    atGate("");
+    // (Said at once, not at the next beat: the town is about to be put away.)
+    spoke.current = 0;
+    if (room.current) atTheGate(room.current.state());
+    goIn({ code: park, make: true });
+  };
+  const join = (park: string) => {
+    gate.current = { ...gate.current, mine: "", asked: null, done: park };
+    setAtCage(null);
+    goIn({ code: park, make: false });
+  };
   const enter = (code: string, make: boolean) => {
     room.current?.close();
     wire.current ??= testWire(supabaseWire());
@@ -45,6 +98,7 @@ export function CityFriends({ name, walk }: { name: string; walk: (w: Walking | 
     setSt(room.current.state());
   };
   const leave = () => {
+    hush();
     room.current?.close();
     room.current = null;
     setSt(null);
@@ -62,6 +116,7 @@ export function CityFriends({ name, walk }: { name: string; walk: (w: Walking | 
       if (s.at === "taken") return enter(newCode(), true);
       setSt(s);
       tell(s);
+      atTheGate(s);
     }, 250);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,7 +131,25 @@ export function CityFriends({ name, walk }: { name: string; walk: (w: Walking | 
     [walk],
   );
 
+  if (hidden) return null;
+  const friend = st?.members.find((m) => m.id !== me.current)?.name ?? "Your friend";
   return (
+    <>
+    {st?.at === "in" && atCage && (
+      <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+12px)] left-1/2 w-64 -translate-x-1/2 space-y-2 rounded-lg border border-border bg-background p-3 text-center text-sm">
+        <p className="font-bold">At the Cage</p>
+        <p>{atCage.friend ? `You and ${friend}` : `You. ${friend} isn't at the gate yet.`}</p>
+        {atCage.join ? (
+          <Button type="button" className="w-full" onClick={() => join(atCage.join!)}>
+            Join {friend}
+          </Button>
+        ) : (
+          <Button type="button" className="w-full" disabled={!atCage.friend} onClick={together}>
+            Go in together
+          </Button>
+        )}
+      </div>
+    )}
     <div className="absolute right-[calc(env(safe-area-inset-right)+12px)] top-[calc(var(--safe-top,0px)+12px)] flex flex-col items-end gap-2">
       <Button type="button" variant="outline" className="h-11 rounded-full bg-background/80" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {st?.at === "in" ? `With a friend · ${st.code}` : "Friend"}
@@ -122,5 +195,6 @@ export function CityFriends({ name, walk }: { name: string; walk: (w: Walking | 
         </div>
       )}
     </div>
+    </>
   );
 }
