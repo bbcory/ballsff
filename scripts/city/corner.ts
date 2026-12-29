@@ -962,7 +962,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       ended = () => {
         does.ends?.();
         dressHim = undefined;
-        if (done) void tales();
+        // (Told: it waits no longer, from this moment, however long the career takes to be read again.)
+        if (done) (tale = { ...tale, scenes: tale.scenes.filter((x) => x !== at) }), void tales();
         else putOff = at.room;
       };
     };

@@ -12,10 +12,11 @@ import { ghostly } from "./ghost";
 import { alive } from "./full";
 import { setLou } from "./lou-stand";
 import { type Arm, setArm, WAYS } from "./stances";
-import { type FullPerson, FULL, wear } from "./people";
+import { FIGURES, type FullPerson, FULL, wear } from "./people";
 import { PANEL, SQUARE, type Shown, TOP, steps } from "./wall-panel";
 import type { Doing, Place } from "./street-tale";
 import { GUEST, GUESTS } from "./tale-cast";
+import { CityFigures } from "./figures";
 
 const R = Math.PI / 2;
 export const PLACES: Partial<Record<TownRoom, Place>> = {
@@ -28,8 +29,8 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
     after: R,
     by: [-5, 7, 8],
     // (Whoever has come for it stands beside him: tale-cast.ts.)
-    who: { lou: "lou", quade: "tv", parent: "guest", ray: "guest", agent: "guest" },
-    body: { lou: "city-lou", parent: GUEST, ray: GUEST, agent: GUEST },
+    who: { lou: "lou", quade: "tv", parent: "guest", ray: "guest", agent: "guest", "Ms. Orr": "guest" },
+    body: { lou: "city-lou", parent: GUEST, ray: GUEST, agent: GUEST, "Ms. Orr": GUEST },
     seen: [
       { says: /wiped off Lou's board|back (up )?on the board|writes "resting"|wipes the board around/, shot: "board" },
       { says: /^You have to think about it/, shot: "you" },
@@ -37,7 +38,10 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
       { says: /^They lean back and look down/, shot: "guest" },
       { says: /the same (fish|sandwich), I swear|^It's the same fish/, shot: "fish" },
       { says: /hands you the sandwich/, shot: "all" },
-      { says: /^The (big )?screen/, shot: "tv" },
+      { says: /^The (big )?screen|^They play the old clip|^You're a lot smaller up there|^He says "three years,"|^A very long pause|^He says it again on Thursday/, shot: "tv" },
+      { says: /^Lou turns the sound down/, shot: "lou" },
+      { says: /^Your sandwich is painted on|^Lou stares at that paint/, shot: "board" },
+      { says: /^She turns back to the last page/, shot: "guest" },
     ],
     shots: {
       all: { from: [8.4, 5.2, -9.5], to: [14.2, 5.3, 1], deg: 34, up: { deg: 60 } },
@@ -104,6 +108,59 @@ export const PLACES: Partial<Record<TownRoom, Place>> = {
       parent: { from: [-15.6, 18.4, -22.6], to: [-22.5, 18.3, -26], deg: 33 },
       you: { from: [-22.6, 7.2, -26], to: [-17.2, 5.6, -24.8], deg: 38, up: { from: [-22.4, 7.2, -22], deg: 52 } },
     },
+  },
+};
+
+/** At the court's fence by the street: the man with the tape along it, Lou calling over from his stand. */
+PLACES["THE COURT"] = {
+  sign: "THE COURT",
+  mark: [13.2, 9, -13.6],
+  him: { x: 7.4, z: -13.2, turn: R },
+  near: 6,
+  after: R,
+  who: { "Man with a tape": "man", lou: "lou" },
+  body: { "Man with a tape": GUEST, lou: "city-lou" },
+  shots: {
+    all: { from: [5.4, 5.8, -25.4], to: [10.8, 4.6, -13.4], deg: 34, up: { to: [10.4, 4.6, -13.4], deg: 68 } },
+    man: { from: [6, 6, -17.4], to: [13, 5.4, -13.4], deg: 30, up: { deg: 46 } },
+    lou: { from: [8.9, 6.7, 0.6], to: [16.4, 5.9, 1.9], deg: 27 },
+    you: { from: [12.6, 6, -10.8], to: [7.4, 5.5, -13.2], deg: 38, up: { deg: 56 } },
+  },
+};
+
+/** On Field Street's pavement, up from the Lot's gate: Junie at the fence, the little ones on the field behind her. */
+PLACES["THE LOT"] = {
+  part: "field",
+  sign: "THE LOT",
+  mark: [21.6, 8.4, -92.5],
+  him: { x: 15.4, z: -91, turn: R + 0.2 },
+  near: 6,
+  after: Math.PI,
+  who: { Junie: "junie" },
+  body: { Junie: GUEST },
+  seen: [{ says: /^The Lot has hard dirt|^You're a lineman for an hour|^She points at a kid/, shot: "all" }],
+  shots: {
+    all: { from: [8.6, 7.2, -98], to: [20.8, 4.3, -92.2], deg: 40, up: { from: [8, 7.6, -80.6], to: [22, 3.6, -94], deg: 64 } },
+    junie: { from: [15.4, 5.7, -87.4], to: [21.6, 4.2, -92.6], deg: 27, up: { deg: 44 } },
+    you: { from: [21.8, 5.4, -94.6], to: [15.2, 5.4, -91.2], deg: 38, up: { deg: 56 } },
+  },
+};
+/** Before the Cage's fence on Hoops Street, down from its gate: Junie, grown, with her ball. */
+PLACES["THE CAGE"] = {
+  part: "hoops",
+  sign: "THE CAGE",
+  // (She close to the fence: whoever walks by has the pavement.)
+  mark: [23, 9.4, -104.5],
+  him: { x: 16.6, z: -102.8, turn: R + 0.2 },
+  near: 6,
+  after: Math.PI,
+  who: { junie: "junie" },
+  body: { junie: GUEST },
+  seen: [{ says: /^(That's your move|She doesn't say it|She doesn't smile|She folds the form)/, shot: "junie" }],
+  shots: {
+    all: { from: [9.6, 7, -108.4], to: [22.4, 4.9, -104.4], deg: 40, up: { deg: 62 } },
+    junie: { from: [15.8, 6, -99.6], to: [23, 5.4, -104.6], deg: 28, up: { deg: 46 } },
+    you: { from: [23, 6, -106.4], to: [16.4, 5.5, -103], deg: 38, up: { deg: 56 } },
   },
 };
 
@@ -213,7 +270,7 @@ const CAST: Partial<Record<TownRoom, { at: [number, number, number, number]; who
 export async function cast(s: TownScene, night: boolean, into: THREE.Object3D, home: FromHome | null, guest: FullPerson | null = null): Promise<Cast | null> {
   const { room } = s, g = GUESTS[s.show.id];
   if (g && !guest) return null;
-  const c = g ? { at: g.at, who: () => guest!, ...(g.instead ? { instead: g.instead } : {}), ...(g.tools ? { with: toolbox } : {}) } : CAST[room];
+  const c = g ? { at: g.at, who: () => guest!, ...(g.instead ? { instead: g.instead } : {}), ...(g.tools ? { with: toolbox } : g.kids ? { with: () => nine(night) } : {}) } : CAST[room];
   if (!c) return null;
   const p = c.who(home);
   await loadStreet(1, piecesOf(night ? p.night : p.day)).then(loadPrints);
@@ -227,13 +284,20 @@ export async function cast(s: TownScene, night: boolean, into: THREE.Object3D, h
   if (thing) {
     thing.position.set(x, 0.5, z);
     // (Its front to the wall; a box at his feet, on the side away from the counter.)
-    if (g) thing.position.add(new THREE.Vector3(-1.5, 0, 0.6)), (thing.rotation.y = 0.5);
+    if (g?.kids) thing.position.set(0, 0, 0);
+    else if (g) thing.position.add(new THREE.Vector3(-1.5, 0, 0.6)), (thing.rotation.y = 0.5);
     else thing.rotation.y = Math.PI;
   }
   into.add(one.ath.root);
   return { room, ...(g ? { scene: s.show.id } : {}), night: s.night, ath: one.ath, step: one.step, gone: () => (one.ath.root.removeFromParent(), thing?.removeFromParent(), one.gone()), at: { x, y, z, turn }, side: 0, ...(thing ? { thing } : {}), ...(c.instead ? { instead: c.instead } : {}) };
 }
 
+/** Nine of them on the hard dirt, all smaller than she is, the town's own background figures. */
+function nine(night: boolean): THREE.Object3D {
+  const small = FIGURES.filter((f) => f.age < 13), how = ["pocket", "walk", "fold"] as const;
+  const at: [number, number, number][] = [[37, -84, 2.2], [41, -90, -0.6], [44, -83, 1.4], [39, -97, 0.4], [47, -95, -1.8], [52, -88, 3], [43, -103, 0.9], [55, -99, -1.2], [50, -106, 2.6]];
+  return new CityFigures(at.map(([x, z, turn], i) => ({ look: small[i % small.length]!, x, y: 0.5, z, turn, pose: how[i % 3]! })), null, (o) => o, night).group;
+}
 /** A steel toolbox with a red lid, straight from the yard. */
 function toolbox(): THREE.Object3D {
   const g = new THREE.Group();

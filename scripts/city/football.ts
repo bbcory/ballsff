@@ -2,6 +2,7 @@
 // five on five. A trial like Coral Street's walk (corner.ts), nothing in the app. football.config.ts says how to open it alone; in the town
 // (town.html) it is the third part: Coral Street's player, picture maker and hour, come into past the top of that street.
 import { nextAt } from "./next-mark";
+import { ElsewhereTale } from "./elsewhere-tale";
 import * as THREE from "three";
 import { sunPass } from "./sun";
 import { daylight, FINISH, graded, lookAt, plain, setDay, sunOf } from "./town-day";
@@ -147,9 +148,34 @@ const sign = make("div", "position:fixed;z-index:8;left:50%;top:max(14px,env(saf
 const dim = make("div", "position:fixed;inset:0;z-index:7;background:#0d1320;opacity:0;pointer-events:none;transition:opacity .3s;display:flex;align-items:center;justify-content:center;color:#f3e6cc;font:700 20px system-ui,sans-serif");
 dim.textContent = "Opening the Lot";
 
+/** A scene of his career that waits at the Lot's gate (elsewhere-tale.ts). */
+const lotTale = new ElsewhereTale("THE LOT", {
+  scene: () => now?.scene, night: () => !!now?.night, me, wide: () => W > Ht,
+  view: (v) => {
+    now.cam.position.set(...v.from);
+    now.cam.lookAt(...v.to);
+    if (Math.abs(now.cam.fov - v.deg) > 0.01) (now.cam.fov = v.deg), now.cam.updateProjectionMatrix();
+    ghostAt(v.to[0], v.to[1] - 3.2, v.to[2]);
+  },
+  behind: () => {
+    const c = camOf(me.x, groundAt(me.x, me.z), me.z, me.yaw, hand.view(0).pitch, me.back, SEAT);
+    if (Ht > W) c.to[1] -= 9.4;
+    return { from: c.from, to: c.to, deg: W > Ht ? 38 : 62 };
+  },
+  turn: (yaw) => (hand.look(yaw), (me.yaw = yaw)),
+  body: (dt, speed) => (now.man?.put(me.x, groundAt(me.x, me.z), me.z, me.heading), now.man?.step(dt, speed)),
+  told: (on) => {
+    hand.release();
+    if (on) skate?.over();
+    else wider(0);
+    go.style.display = play.style.display = cheer.style.display = sign.style.display = "none";
+    (me.ring = false), (sign.textContent = play.textContent = "");
+  },
+});
 /** One step of everything: him by the thumb, the camera behind him, the ring. */
 function stride(dt: number, t: number) {
   const p = hand.push();
+  if (lotTale.step(dt, p.much === 0 && !me.away && !now.part.catching.playing())) return;
   held.on = p.much > 0;
   held.bend = bent(held.bend, held.by, held.on ? Math.atan2(p.y, p.x) : null);
   if (held.on && !held.bend) held.by = Math.atan2(p.y, p.x);
@@ -206,7 +232,7 @@ function stride(dt: number, t: number) {
   const at = atGate(me.x, me.z);
   if (at !== me.ring) (me.ring = at), (go.style.display = at ? "block" : "none");
   // (The gate's sign is its handle too, as at the other doors.)
-  const asks = at ? "THE LOT · walk in, or tap" : town.on ? saysWay("field", me.x, me.z, me.heading, () => true) : "";
+  const asks = at ? "THE LOT · walk in, or tap" : lotTale.sign() ? lotTale.sign() : town.on ? saysWay("field", me.x, me.z, me.heading, () => true) : "";
   if (sign.textContent !== asks) {
     (sign.textContent = asks), (sign.style.display = asks ? "block" : "none");
     // (The way on is said for three seconds; the gate's words stay while he is at it.)
@@ -254,7 +280,7 @@ if (town.on) {
       seen();
     },
     // (Let go of here too: held in `now`, all its shapes stayed until the next one was built.)
-    gone: () => (now?.gone(), (now = null as never)),
+    gone: () => (lotTale.gone(), now?.gone(), (now = null as never)),
     aside: () => now?.aside(),
     back: () => seen(),
   };
@@ -281,8 +307,10 @@ if (town.on) {
     town.you?.()?.into(now.scene);
     was = clock();
     Object.assign(window, { WALK: me });
+    void lotTale.look();
   };
 } else {
+  void lotTale.look();
   now.part.tick(was);
   stride(0, was);
   for (let i = 0; i < 40; i++) now.man?.step(1 / 60, 0);
@@ -331,7 +359,9 @@ hour.onclick = async () => {
   await new Promise((ok) => setTimeout(ok, 30));
   const old = now;
   now = await stand(!old.night);
+  lotTale.gone();
   old.gone();
+  void lotTale.look();
   busy = false;
   label();
 };

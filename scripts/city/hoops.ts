@@ -2,6 +2,7 @@
 // them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
 import { nextAt } from "./next-mark";
+import { ElsewhereTale } from "./elsewhere-tale";
 import * as THREE from "three";
 import { sunPass } from "./sun";
 import { daylight, FINISH, graded, lookAt, plain, setDay, sunOf } from "./town-day";
@@ -214,6 +215,8 @@ const seen = (s: Stand) => {
  * one is let go and the new one is built piece by piece between the pictures, a few milliseconds at a time.
  */
 let next: Stand | null = null;
+/** What waits before the Cage goes with its street (elsewhere-tale.ts). Up here: the walking, made further down, says how. */
+let letCage = () => {};
 /** Which one that is. (Coral Street is a street like the others, but stands by itself: corner.ts.) */
 let nextId: Id | "coral" | null = town.on ? "coral" : null;
 let building: Id | "coral" | null = null;
@@ -222,6 +225,7 @@ const NEAR_BY = num("near", 1e9);
 async function ready(id: Id | "coral" | null) {
   if (building || nextId === id) return;
   if (nextId === "coral") town.coral?.gone();
+  if (next?.id === "street") letCage();
   next?.gone();
   next = nextId = null;
   if (!id) return;
@@ -276,6 +280,7 @@ if (town.on) {
       since = performance.now();
     };
     if (part === "field") {
+      letCage();
       now.gone();
       await town.field.build(rest);
     } else {
@@ -496,7 +501,34 @@ if (LIVE) {
           pushed = push2 ?? 0;
         }
         u.into(now.scene);
+        void cageTale.look();
       };
+    /** A scene of his career that waits before the Cage (elsewhere-tale.ts). */
+    const cageTale = new ElsewhereTale("THE CAGE", {
+      scene: () => now.scene, night: () => night, me, wide: () => W > Ht,
+      view: (v) => {
+        cam.position.set(...v.from);
+        cam.lookAt(...v.to);
+        if (Math.abs(cam.fov - v.deg) > 0.01) (cam.fov = v.deg), cam.updateProjectionMatrix();
+        ghostAt(v.to[0], v.to[1] - 3.2, v.to[2]);
+      },
+      behind: () => {
+        const c = camOf(me.x, now.street.y(me.x, me.z), me.z, me.yaw, hand.view(0).pitch, me.back, map.seat);
+        if (Ht > W) c.to[1] -= 9.4;
+        return { from: c.from, to: c.to, deg: foot.fov };
+      },
+      turn: (yaw) => (hand.look(yaw), (me.yaw = yaw)),
+      body: (dt, speed) => (u.put(me.x, now.street.y(me.x, me.z), me.z, me.heading), u.step(dt, speed)),
+      told: (on) => {
+        hand.release();
+        if (on) skate?.over();
+        else wider(0);
+        enter.style.display = sign.style.display = "none";
+        here = null;
+      },
+    });
+    letCage = () => cageTale.gone();
+    if (!town.on) void cageTale.look();
     const goIn = () => {
       const at = here;
       if (inside || !at) return;
@@ -518,7 +550,9 @@ if (LIVE) {
           u.into(now.scene);
           now.place.tick(num("t", 40));
           seen(now);
+          cageTale.gone();
           old.gone();
+          void cageTale.look();
           stats["anotherTeam"] = { paint: Math.round(t2 - t1), street: Math.round(t3 - t2), firstPicture: Math.round(performance.now() - t3) };
           requestAnimationFrame(() => Object.assign(blink.style, { transition: "opacity .3s", opacity: "0" }));
         }
@@ -541,6 +575,7 @@ if (LIVE) {
       bend = bent(bend, pushed, pushing ? Math.atan2(p.y, p.x) : null);
       if (pushing && !bend) pushed = Math.atan2(p.y, p.x);
       if (bend) [p.x, p.y] = [p.x * Math.cos(bend) - p.y * Math.sin(bend), p.x * Math.sin(bend) + p.y * Math.cos(bend)];
+      if (now.id === "street" && cageTale.step(dt, p.much === 0 && !turning && !now.ball?.still())) return;
       const view = hand.view(dt);
       me.yaw = view.yaw;
       clock = t;
@@ -609,7 +644,7 @@ if (LIVE) {
         besides.set(me.x, y + 4, me.z).project(cam);
         gauge.style.transform = `translate(${Math.min(window.innerWidth - 24, ((besides.x + 1) / 2) * window.innerWidth + 52)}px,${((1 - besides.y) / 2) * window.innerHeight - 90}px)`;
       }
-      const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? saysWay("hoops", me.x, me.z, me.heading, () => true) : "";
+      const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? cageTale.sign() ? cageTale.sign() : saysWay("hoops", me.x, me.z, me.heading, () => true) : "";
       if (on !== way) {
         [way, sign.textContent, sign.style.display] = [on, on, on ? "block" : "none"];
         // (Said for three seconds: a door's words, written since, stay.)
