@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TAKE_LINE, takeLine, takeOf } from "./take";
+import { TAKE_LINE, takeLine, takeOf } from ".";
 
 describe("the deep takeovers", () => {
   it("belong to a quarterback's three arm takeovers and nothing else", () => {

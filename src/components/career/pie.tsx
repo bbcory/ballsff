@@ -1,7 +1,7 @@
 /** Career — the pies: picking one, what it opens, the abilities that come with it, and the badge points it's worth. */
 import { useId, type CSSProperties } from "react";
 import { Check } from "lucide-react";
-import { armLine } from "@/lib/rebuild/play/take";
+import { armLine } from "@/lib/rebuild/play/takes";
 import { RARITIES, type BuilderTable, type CareerPlayer, type Pie, type Ratings, type Slice } from "@/lib/career/contract";
 import { alwaysOn, takeovers } from "@/lib/career/open";
 import { abilitiesOf, carried, type Carried, choicesOf, ranked, tierNow, topTier, type Held, type PieKind } from "@/lib/career/pie";

@@ -32,7 +32,7 @@ import { keenOf, keepOf } from "./keen";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { gainOf, playQuality } from "./growth";
 import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
-import { takeOf } from "@/lib/rebuild/play/take";
+import { takeOf } from "@/lib/rebuild/play/takes";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, onScale, satDown, seriesOf } from "./me";
 

@@ -23,7 +23,7 @@ import { DuelField, type FieldOptions } from "./duel-field";
 import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, stands, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import type { Air } from "./air";
 import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole";
-import { TAKE, type Take } from "./take";
+import { RULES, type Ctx, type Take, type TakeRule } from "./takes";
 import { BAT, CARRY, CHASE, CLEAN, COVER, craft, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, shy, STACKED, STAR, star, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
@@ -183,6 +183,7 @@ export type Ring = 0 | 1 | 2; // covered, contested, open
 /** At most so long the passer waits for him to come out of a turn of his own (seconds). */
 const TURNS = 0.3;
 export const OWN_CUT = { perfect: 0.07, good: 0.14, worth: [1.4, 0.3, -0.5] };
+const NO_TAKE: TakeRule = {};
 export const RING_OPEN = 0.84;
 export const RING_TIGHT = 0.45;
 
@@ -295,8 +296,8 @@ export interface PlayOptions {
   oneOnOne?: { me: string; seen: readonly Way[]; /** `me` is the corner: the receiver on him is the computer's. */ guard?: boolean; /** How the corners stood on him lately, newest first. */ stood?: readonly Stance[]; /** He lines up on either side of the field, not always his own. */ both?: boolean } | undefined;
   /** His takeover is on: these ratings of his count for far more than they are (rated.ts SURGE). */
   surge?: readonly AttrKey[] | undefined;
-  /** A career quarterback's deep takeover, while it is on (take.ts). Nobody else's play carries one. */
-  take?: Take | undefined;
+  /** A career's own man's takeover that has a rule of its own, while it is on (takes/): whose, and which. Nobody else's play carries one. */
+  take?: { by: string; what: Take } | undefined;
   /** How much more than usual the defense minds him, for what he has done to it lately (career/nfl/engine/keen.ts). */
   keen?: number | undefined;
 }
@@ -1070,11 +1071,13 @@ export class PlaySim {
     this.changed = this.moveCd > 0;
     // Every move takes something out of the next one, and the same one twice fools nobody.
     const worth = (1 / (1 + ARC.tired * this.moveHeat)) * (this.lastKind === kind && this.moveHeat > 0.35 ? ARC.again : 1);
-    this.mv = { kind, at, worth };
     const own = this.mine(c), easy = 1 - (own ? CARRY.string(own) : 0);
+    const is = { kind, tired: this.moveHeat, wait: ARC.wait * (c.ab === "ankle" ? 0.8 : 1) * easy, worth };
+    const to = this.rule(c.id).move?.(is, this.ctx(c)) ?? is;
+    this.mv = { kind, at, worth: to.worth };
     this.moveHeat += easy;
     this.lastKind = kind;
-    this.moveCd = ARC.wait * (c.ab === "ankle" ? 0.8 : 1) * easy;
+    this.moveCd = to.wait;
     if (kind === "juke") (this.jukeDir = dir, this.jukeT = 0.24);
     else if (kind === "spin") this.spinT = ARC.active.spin;
     else if (kind === "power") this.truckT = 0.4;
@@ -1104,6 +1107,8 @@ export class PlaySim {
     const own = this.mine(c);
     let fits = mv ? BEATS[mv.kind][how] : 0;
     if (own && mv && fits === 0 && this.luck(CARRY.fix(own))) fits = 2;
+    const his = this.rule(c.id);
+    fits = his.fits?.(fits, { move: mv?.kind ?? null, how, timed }, this.ctx(c)) ?? fits;
     const elude = Math.max(A(c.p, "elu", 60), A(c.p, "pow", 60), A(c.p, "yac", 60)) + (c.ab === "yac" ? 6 : 0);
     const slowed = 1 - clamp(Math.hypot(c.vx, c.vy) / c.top, 0, 1);
     let p = 0.86 + ARC.base + slowed * 0.12 + (A(e.p, "tak", 68) - 74) * 0.013 - (elude - 80) * 0.012 + this.pk(e, "tackle") - this.pk(c, "stiff") + (e.ab === "enforcer" ? 0.07 : 0) + (this.scramble ? 0.1 : 0);
@@ -1135,6 +1140,8 @@ export class PlaySim {
       this.met = true;
     }
     const stripping = me && this.stripT > 0 && !hit;
+    p = his.tackle?.(p, { move: mv?.kind ?? null, fits, how, timed }, this.ctx(c)) ?? p;
+    p = this.rule(e.id).hit?.(p, this.ctx(e)) ?? p;
     p = clamp(p, 0.1, 0.97) * (held ? 0.3 : 1) * (stripping ? 0.62 : 1);
     this.mv = null;
     const sure = this.mine(e);
@@ -1147,13 +1154,13 @@ export class PlaySim {
       if (mv && fits > 0) {
         const clean = timed && fits === 2;
         const on = own && mv.kind === "power" ? Math.min(0.2, CARRY.through(own)) : 0;
-        e.stun = clean ? 1.3 : 1;
+        const is = { stun: clean ? 1.3 : 1, keep: clean ? 1 : 0.8 + on, stumble: clean ? 0 : 0.15 * (1 - on * 4), move: mv.kind, clean };
+        const to = his.beaten?.(is, this.ctx(c)) ?? is;
+        e.stun = to.stun;
         if (clean) this.boostT = 0.5;
-        else {
-          c.vx *= 0.8 + on;
-          c.vy *= 0.8 + on;
-          this.stumbleT = 0.15 * (1 - on * 4);
-        }
+        c.vx *= to.keep;
+        c.vy *= to.keep;
+        if (to.stumble) this.stumbleT = to.stumble;
         this.fire(c, mv.kind === "power" ? "truck" : mv.kind === "hurdle" ? "juke" : mv.kind);
         this.earn("o", EARN.beat[clean ? 1 : 0] * (this.userDef ? 0.6 : 1));
         this.say(`beat:${mv.kind}:${c.id}:${e.id}:${clean ? 2 : 1}`);
@@ -1161,10 +1168,12 @@ export class PlaySim {
         if (clean && mv.kind === "power" && trucked(koMan(c), koMan(e))) this.say(koWord("koTruck", c.id, e.id, undefined, false));
         if (c.ab === "truck" || c.ab === "ankle") this.star(c);
       } else {
-        e.stun = 0.9;
-        c.vx *= 0.5;
-        c.vy *= 0.5;
-        this.stumbleT = clamp(0.5 - (A(c.p, "pow", 65) - 70) * 0.006, 0.25, 0.65) * (c.ab === "truck" ? 0.6 : 1);
+        const is = { stun: 0.9, keep: 0.5, stumble: clamp(0.5 - (A(c.p, "pow", 65) - 70) * 0.006, 0.25, 0.65) * (c.ab === "truck" ? 0.6 : 1), move: mv?.kind ?? null, clean: false };
+        const to = his.beaten?.(is, this.ctx(c)) ?? is;
+        e.stun = to.stun;
+        c.vx *= to.keep;
+        c.vy *= to.keep;
+        this.stumbleT = to.stumble;
         this.fire(c, "stiff");
         this.events.push("broken");
         if (c.ab === "truck" || c.ab === "yac") this.star(c);
@@ -1181,7 +1190,7 @@ export class PlaySim {
     if (big) this.say(`bighit:${e.id}:${c.id}`);
     const loose = (0.008 + (hit ? 0.035 : 0) + (big && hit ? 0.035 : 0) + (flipped ? ARC.flip : 0) + (stripping ? clamp(0.13 + (A(e.p, "tak", 68) - 75) * 0.003, 0.08, 0.2) : 0) + (mv?.kind === "power" ? 0.012 : 0) + (e.ab === "enforcer" ? 0.01 : 0) + (this.lit.d && hit ? FIRE.hit : 0) + (sure && !e.role.startsWith("DL") ? COVER.jars(sure) : 0)) * Math.exp(-(A(c.p, "bsc", 75) - 75) * 0.04) * (own ? 1 - CARRY.keeps(own) : 1) * (1 - this.pk(c, "secure")) * (1 + this.pk(e, "bigHit"));
     const { kind, air } = end;
-    if (this.o.los + c.y < 99 && this.o.rng.next() < loose) {
+    if (this.o.los + c.y < 99 && this.o.rng.next() < (his.fumble?.(loose, this.ctx(c)) ?? loose)) {
       this.events.push("fumble");
       if (this.o.rng.next() < 0.5) this.finish({ kind: "fum", yards: Math.round(c.y), air, target: c.id, by: e.id, td: false, note: `Fumble! ${e.p.n} knocks it out and the defense has it` });
       else this.finish({ kind, yards: Math.round(c.y), air, target: c.id, by: e.id, td: false, note: "Fumbled, but the offense fell on it" });
@@ -1426,7 +1435,8 @@ export class PlaySim {
     this.finder ??= new LaneFinder();
     if (this.tick % 2 === 0) this.finder.look(this, c.id, FIELD_W);
     const w = this.finder.lane;
-    this.lane = w && this.t >= laneAfter(vis) ? w : null;
+    const from = laneAfter(vis);
+    this.lane = w && this.t >= (this.rule(c.id).lane?.after?.(from) ?? from) ? w : null;
     if (!w) return;
     // Running where it is, he sets his blocks up.
     const v = Math.hypot(c.vx, c.vy);
@@ -1517,15 +1527,19 @@ export class PlaySim {
     this.cutHeat += 1;
     if (cos > 0.88) {
       // The head fake: does the man on him lean?
+      const fake = this.rule(e.id).fake;
       for (const d of this.ents) {
         if (d.side !== "d" || d.stun > 0 || d.blk || dist(d.x, d.y, e.x, e.y) > 5 || (d.man !== e.id && dist(d.x, d.y, e.x, e.y) > 3.5)) continue;
-        if (this.o.rng.next() < clamp(0.42 + (A(e.p, "rte", 65) - A(d.p, "awr", 68)) * 0.012 - spam * 0.4 + (this.stemT > 0.4 ? 0.1 : -0.15), 0.05, 0.85)) {
-          [d.jumpT, d.jumpD] = [0.55, 0.4];
+        const is = { chance: clamp(0.42 + (A(e.p, "rte", 65) - A(d.p, "awr", 68)) * 0.012 - spam * 0.4 + (this.stemT > 0.4 ? 0.1 : -0.15), 0.05, 0.85), time: 0.55, far: 0.4, keep: 0.92 };
+        const to = fake?.(is, this.ctx(e)) ?? is;
+        if (this.o.rng.next() < to.chance) {
+          [d.jumpT, d.jumpD] = [to.time, to.far];
           this.say(`lean:${e.id}:${d.id}`);
         }
       }
-      e.vx *= 0.92;
-      e.vy *= 0.92;
+      const keeps = fake?.({ chance: 0, time: 0, far: 0, keep: 0.92 }, this.ctx(e)).keep ?? 0.92;
+      e.vx *= keeps;
+      e.vy *= keeps;
       this.say("cut:fake");
       return;
     }
@@ -1561,7 +1575,8 @@ export class PlaySim {
       if (d.side !== "d" || d.stun > 0 || d.blk || d.pose === "rush") continue;
       const gap = dist(d.x, d.y, e.x, e.y);
       if (d.man === e.id ? gap > 5.5 : gap > 3.2 || !!d.man) continue;
-      this.battle(e, d, sharp, this.stem[0], this.stem[1], extra + (onTime ? 0.45 : own) - (d.man === e.id ? 0 : 0.35));
+      const worth = extra + (onTime ? 0.45 : own) - (d.man === e.id ? 0 : 0.35);
+      this.battle(e, d, sharp, this.stem[0], this.stem[1], this.rule(e.id).cut?.(worth, this.ctx(e)) ?? worth);
     }
     this.stem = [ux, uy];
     this.stemT = 0;
@@ -2117,7 +2132,7 @@ export class PlaySim {
 
   /** How far this quarterback can throw it, in yards. */
   get armRange() {
-    return 30 + (A(this.qb.p, "thp", 75) - 60) * 0.85 + (this.qb.ab === "cannon" ? 5 : 0) + (this.o.take === "rocket" || this.o.take === "moon" ? TAKE[this.o.take].range : 0);
+    return 30 + (A(this.qb.p, "thp", 75) - 60) * 0.85 + (this.qb.ab === "cannon" ? 5 : 0) + (this.rule(this.qb.id).range ?? 0);
   }
 
   /**
@@ -2170,7 +2185,7 @@ export class PlaySim {
     for (let i = 0; i < 4; i++) {
       // (The phone that only watches an online down doesn't know the routes: it goes by how he's moving.)
       at = this.mirrorAct ? [r.x + r.vx * Math.min(T, 1), r.y + r.vy * Math.min(T, 1)] : this.future(r, T + 0.12);
-      T = Math.max(this.o.take === "moon" ? TAKE.moon.hang : 0, dist(qb.x, qb.y, at[0], at[1]) / v);
+      T = Math.max(this.rule(qb.id).hang ?? 0, dist(qb.x, qb.y, at[0], at[1]) / v);
     }
     return [at[0], at[1], T];
   }
@@ -2230,34 +2245,35 @@ export class PlaySim {
   }
 
   private ballSpeed(kind: ThrowKind) {
-    return (17 + (A(this.qb.p, "thp", 75) - 60) * 0.22) * (this.qb.ab === "cannon" ? 1.07 : 1) * BALL[kind] * (this.o.take === "rocket" || this.o.take === "moon" ? TAKE[this.o.take].speed : 1);
+    return (17 + (A(this.qb.p, "thp", 75) - 60) * 0.22) * (this.qb.ab === "cannon" ? 1.07 : 1) * BALL[kind] * (this.rule(this.qb.id).speed ?? 1);
   }
 
-  /** A rocket is always a bullet and a moonshot always a lob, however long he held. */
+  /** Under some takeovers every throw is the same one, however long he held. */
   private kindOf(k: ThrowKind): ThrowKind {
-    return this.o.take === "rocket" ? "bullet" : this.o.take === "moon" ? "lob" : k;
+    return this.rule(this.qb.id).kind ?? k;
   }
 
   /** How high the ball goes (yards) on a throw this long. */
   private peakOf(kind: ThrowKind, d: number) {
-    if (this.o.take === "rocket") return 0.9 + d * TAKE.rocket.arc;
-    if (this.o.take === "moon") return TAKE.moon.base + d * TAKE.moon.arc;
+    const peak = this.rule(this.qb.id).peak;
+    if (peak) return peak(d);
     return kind === "bullet" ? 0.9 + d * 0.035 : kind === "touch" ? 1.6 + d * 0.09 : 2.6 + d * 0.15;
   }
 
   /** The least time a ball to this man is in the air. */
   private hangOf(id: string) {
-    return Math.max(this.oo?.me === id ? DUEL.air : 0, this.o.take === "moon" ? TAKE.moon.hang : 0);
+    return Math.max(this.oo?.me === id ? DUEL.air : 0, this.rule(this.qb.id).hang ?? 0);
   }
 
-  /** Bombs Away, the first second or so after the snap: where each deep man will be when a lob gets there, and the one best to take. Reads only. */
+  /** A takeover's ghosts (Bombs Away), the first second or so after the snap: where each deep man will be when a lob gets there, and the one best to take. Reads only. */
   foresee(): { id: string; x: number; y: number; open: boolean }[] {
-    if (this.o.take !== "xray" || this.phase !== "live" || !this.ball.held || this.t > TAKE.xray.secs) return [];
-    const deep = this.targets.map((r) => ({ r, at: this.meet(r, "lob") })).filter((g) => g.at[1] >= TAKE.xray.deep);
+    const g0 = this.rule(this.qb.id).ghosts;
+    if (!g0 || this.phase !== "live" || !this.ball.held || this.t > g0.secs) return [];
+    const deep = this.targets.map((r) => ({ r, at: this.meet(r, "lob") })).filter((g) => g.at[1] >= g0.deep);
     // Gold: the one with the most room, where he and they are all headed in the next second. A guess: they can still get there.
     const on = 1.6 - this.t; // (The same moment throughout, so the gold does not hop about.)
     const soon = (e: Ent): [number, number] => [e.x + e.vx * on, e.y + e.vy * on];
-    let best = "", room: number = TAKE.xray.room;
+    let best = "", room: number = g0.room;
     for (const g of deep) {
       const [x, y] = soon(g.r);
       const near = Math.min(...this.ents.filter((d) => d.side === "d" && d.pose !== "rush").map((d) => dist(...soon(d), x, y)));
@@ -2310,7 +2326,8 @@ export class PlaySim {
 
   /** How long a defender takes to see a throw and break on it. A corner sitting on the route is already going. */
   private reactOf(e: Ent, to: Ent) {
-    return this.reactBase(e, to) * (to.role === this.o.play.read ? 1 - this.keyed * 0.2 : 1) * (1 - this.known * ARC.known.react);
+    const secs = this.reactBase(e, to) * (to.role === this.o.play.read ? 1 - this.keyed * 0.2 : 1) * (1 - this.known * ARC.known.react);
+    return this.rule(e.id).react?.(secs, this.ctx(e)) ?? secs;
   }
   private reactBase(e: Ent, to: Ent) {
     // The man covering the receiver is already running with him. Everyone else is reading the quarterback and has to
@@ -2808,6 +2825,20 @@ export class PlaySim {
   // ------------------------------------------------ the step
 
   /** Report something a press did. */
+  /** What the man with this id changes about the down: nothing, unless the takeover that is on is his. */
+  private rule(id: string | null | undefined): TakeRule {
+    const t = this.o.take;
+    return t && t.by === id ? RULES[t.what] : NO_TAKE;
+  }
+  private ctx(me: Ent): Ctx {
+    return { sim: this, me };
+  }
+  /** A takeover rule's own notes between its hooks, and its word to the screen and the sounds. */
+  takeMemo: Record<string, number> = {};
+  takeSaid(word: string) {
+    this.say(word);
+  }
+
   private say(...e: string[]) {
     this.events.push(...e);
     if (!this.stepping) this.pressed.push(...e);
@@ -3460,6 +3491,9 @@ export class PlaySim {
       const kind = this.o.play.kind === "run" || this.scramble ? ("run" as const) : ("pass" as const);
       this.moveCd = Math.max(0, this.moveCd - dt);
       this.seeLane(carrier, dt);
+      // (A takeover can show the back his lane before the ball is his.)
+      const back = this.o.take && this.rule(this.o.take.by).lane?.early ? this.byId.get(this.o.take.by) : undefined;
+      if (back && back !== carrier) this.seeLane(back, dt);
       if (this.gap) this.openHole(dt), this.stepHole(dt);
       if (run && this.ball.held === qb.id && (carrier !== qb || this.t < (run.delay ?? 0))) {
         // Before the exchange: (a wait on a draw, a false step on a counter,) to the mesh point, then the ball is his.
@@ -3526,11 +3560,13 @@ export class PlaySim {
       if (this.arc) sp *= 1 - Math.min(4, Math.max(0, this.moveHeat - 1)) * ARC.legs;
       if (this.arc) sp *= this.boostT > 0 ? 1.12 : this.hopT > 0 ? 0.94 : 1;
       const own = this.mine(carrier);
-      // (Rocket Arm: it takes him off his stride to hang on to it.)
-      if (this.o.take === "rocket" && carrier !== this.qb && this.runT < TAKE.rocket.reel) sp *= TAKE.rocket.stride;
+      // (A takeover's ball can take him off his stride to hang on to it: Rocket Arm.)
+      if (carrier !== this.qb) sp *= this.rule(this.qb.id).stride?.(this.runT) ?? 1;
       if (own) sp *= 1 + Math.max(this.runT < CARRY.burstFor ? CARRY.burst(own) : 0, kind === "pass" && this.runT < CARRY.turnFor ? CARRY.turn(own) : 0);
       // With the ball he cuts harder than he does running a route: agility is how sharp.
       carrier.accel = (15 + (A(carrier.p, "acc", 65) - 60) * 0.3) * clamp(1.25 + (A(carrier.p, "agi", 70) - 60) * 0.05, 1.1, 3.2);
+      const runs = this.rule(carrier.id).run;
+      if (runs) ({ sp, accel: carrier.accel } = runs({ sp, accel: carrier.accel }, this.ctx(carrier)));
       const diving = this.diveT > 0;
       if (diving) {
         // Laid out: straight ahead the way he was heading, a little faster than he runs.
@@ -4420,27 +4456,29 @@ export class PlaySim {
     // football game can do to you. Bad hands drop one now and then, a ball he has to stretch for is harder, and a
     // long one over the shoulder a little harder still. (It was 0.975 less up to a quarter for depth alone.)
     let p = 0.995 + Math.min(0, A(r.p, "cth", 70) - 82) * 0.004 - Math.max(0, dR - 1) * 0.13 - Math.max(0, depth - 22) * 0.003 + this.pk(r, "hands") + this.ease * 0.02;
-    // (Rocket Arm: a short one comes in too hot to hold, and a deep one is past him before he can settle under it.)
-    if (this.o.take === "rocket") p -= depth < TAKE.rocket.under ? TAKE.rocket.hot : deep ? TAKE.rocket.far : 0;
-    // (Bombs Away: a deep one let go while the ghosts are still up is off his back foot.)
-    if (this.o.take === "xray" && deep && (this.ball.air ? this.thrownAt : this.t) <= TAKE.xray.secs) p -= TAKE.xray.rush;
+    const throws = this.rule(this.qb.id), catches = this.rule(r.id);
+    p += throws.throwOdds?.({ depth, deep, at: this.ball.air ? this.thrownAt : this.t }) ?? 0;
     // A throw behind the line is a hand-off through the air: only a defender right on him bothers it.
     const his = this.mine(this.qb);
     if (his) p += PASS.soft(his, depth) + (this.pressure > 0.55 ? PASS.steady(his) : 0) + (Math.hypot(this.qb.vx, this.qb.vy) > 2 ? PASS.moveSoft(his) : 0) - PASS.known(his);
-    const reach = depth < 0.5 ? 0.9 : deep ? 2.3 : 1.9;
+    const is = { reach: depth < 0.5 ? 0.9 : deep ? 2.3 : 1.9, help, jump: 0, depth, pressed: this.ball.air && this.grabKind ? this.grabKind : null };
+    // (The receiver's own takeover: how near a man counts, who else does, and his edge in the air.)
+    const own0 = catches.catching?.(is, this.ctx(r)) ?? is;
+    const reach = own0.reach;
     if (!d || dD >= reach) return { p: p + (dR > 1 && this.mine(r) ? HANDS.hard(this.mine(r)!) : 0), contested: false, pos: 0, reach };
     const tight = (reach - dD) / reach;
     const pos = clamp((dR - dD + 0.5) / 1.5, 0, 1);
     const cov = (d.man === r.id ? A(d.p, "man", 65) * 0.75 + A(d.p, "zon", 65) * 0.25 : A(d.p, "zon", 65) * 0.75 + A(d.p, "man", 65) * 0.25) + (d.ab === "lockdown" ? 6 : 0);
-    const jump = kind === "bullet" ? 0 : ((r.p.ht || 73) - (d.p.ht || 72)) * 0.012 + (r.ab === "jump" ? 0.1 : 0) + (this.o.take === "moon" ? TAKE.moon.up : 0);
+    const jump = kind === "bullet" ? 0 : ((r.p.ht || 73) - (d.p.ht || 72)) * 0.012 + (r.ab === "jump" ? 0.1 : 0) + (throws.jump ?? 0);
+    const up = own0.jump;
     const own = this.mine(r);
     if (own) p += HANDS.hard(own) + HANDS.crowd(own) + craft(own, "ball") - SHADOWED.ball(own);
-    p -= tight * clamp((deep ? 0.36 : 0.26) + pos * 0.3 + (cov - 80) * 0.011 - (A(r.p, "cit", 68) - 80) * (deep ? 0.01 : 0.011) - jump, 0.03, 0.9);
+    p -= tight * clamp((deep ? 0.36 : 0.26) + pos * 0.3 + (cov - 80) * 0.011 - (A(r.p, "cit", 68) - 80) * (deep ? 0.01 : 0.011) - jump - up, 0.03, 0.9);
     // Deep: a ball that hangs is harder with anyone near; a defender on top of the route (not chasing it) makes it a
     // jump ball into his chest; a second defender arriving is a bracket.
     p += tight * (this.pk(r, "contest") + (short ? this.pk(r, "possession") : 0) + this.pk(this.qb, "window") + (r.x < 3.5 || r.x > FIELD_W - 3.5 ? this.pk(r, "sideline") : 0) - this.pk(d, "breakup"));
     p -= this.known * (deep ? ARC.known.ball : ARC.known.short);
-    p -= help * (0.13 + (this.o.take === "moon" ? TAKE.moon.crowd : 0)) + (deep ? 0.1 : 0) + (deep && d.y >= r.y - 1 ? 0.14 : 0);
+    p -= own0.help * (0.13 + (throws.crowd ?? 0)) + (deep ? 0.1 : 0) + (deep && d.y >= r.y - 1 ? 0.14 : 0);
     return { p, contested: true, pos, reach };
   }
 
@@ -4494,7 +4532,7 @@ export class PlaySim {
     let p = this.catchOdds(r, d, reachFor, dD, depth, kind, depth >= 18 ? Math.max(0, near - 1) : 0).p;
     // A ball that hangs for two or three seconds gives everyone time to get under it, and a lot can change: the
     // quarterback trusts what he sees less the longer the throw.
-    const trust = this.o.take === "moon" ? TAKE.moon.trust : 1; // (A moonshot is meant to hang.)
+    const trust = this.rule(this.qb.id).trust ?? 1; // (A moonshot is meant to hang.)
     p -= Math.max(0, T * trust - 0.8) * 0.3 * clamp((6 - dD) / 3, 0, 1);
     // Past a second and a half in the air nobody can promise anything: a bomb is never a sure thing, so it never
     // shows green. Yellow is the best a long one gets.
@@ -4515,7 +4553,8 @@ export class PlaySim {
     const r = this.byId.get(air.to) as Ent;
     const { rng } = this.o;
     const ease = this.ease;
-    const dR = dist(r.x, r.y, air.x1, air.y1);
+    const off0 = dist(r.x, r.y, air.x1, air.y1);
+    const dR = this.rule(r.id).miss?.(off0, this.ctx(r)) ?? off0;
     const nd = this.nearestDef(air.x1, air.y1);
     let d = nd.e;
     let dD = nd.d;
@@ -4649,9 +4688,10 @@ export class PlaySim {
     // A deep ball is caught looking back over the shoulder: he has to find his feet before he can run.
     const keep = clamp(0.56 - (air.y1 > 16 ? 0.22 : 0) - (air.y1 > 26 ? 0.12 : 0) - (d && dD < 1.7 ? 0.25 : 0) - dR * 0.08 + (A(r.p, "yac", 65) - 70) * 0.004 + (r.ab === "yac" ? 0.1 : 0) + (perfect ? 0.3 : 0) + (place === 2 ? 0.6 : place ? 0.2 : 0) + this.pk(r, "yac") + (way === 2 ? 0.35 : 0), 0.2, 0.95) * (way === 1 ? 0.35 : 1);
     this.fire(r, "yac");
+    const kept = this.rule(r.id).kept?.(keep, this.ctx(r)) ?? keep;
     if (contested) (this.fire(r, "contest"), this.fire(this.qb, "window"), short && this.fire(r, "possession"));
-    r.vx *= keep;
-    r.vy *= keep;
+    r.vx *= kept;
+    r.vy *= kept;
     this.runT = 0;
     this.steered = false;
     // The rushers a screen let through have to stop, turn and chase.
@@ -4659,7 +4699,8 @@ export class PlaySim {
     this.events.push("catch");
     // How he caught it, for the screen: laid out for it, up over a defender, one hand, toes in, or in stride.
     const style = catchLook({ dR, contested, kind: air.kind, x: air.x1, y: air.y1, hands: A(r.p, "cth", 70), up: r.p.way === "up" });
-    this.secureT = SECURE[style] * ((place === 2 || way === 2) && style !== "dive" ? 0.5 : 1);
+    const secs = SECURE[style] * ((place === 2 || way === 2) && style !== "dive" ? 0.5 : 1);
+    this.secureT = this.rule(r.id).down?.(secs, this.ctx(r)) ?? secs;
     this.caughtAt = this.t + this.secureT;
     if (place) this.events.push(`placed:${place}:${r.id}`);
     if (place === 2) {

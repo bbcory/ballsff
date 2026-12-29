@@ -2926,13 +2926,13 @@ export class Stage {
   /** A deep takeover on the grass (take.ts): where a moonshot is coming down, and Bombs Away's ghosts of where his deep men will be. */
   private takeMarks(sim: PlaySim, clock: number) {
     const air = sim.ball.air;
-    if (sim.o.take === "moon" && air) {
+    if (sim.o.take?.what === "moon" && air) {
       // Its shadow runs under it, and the spot it is coming down on closes in.
       this.ring(sim.ball.x, sim.ball.y, 0.75, 0x000000, 0.5, true);
       this.ring(air.x1, air.y1, 1.4, 0xcfe4ff, 0.95);
       this.ring(air.x1, air.y1, 1.4 + (1 - air.t / air.dur) * 4, 0xcfe4ff, 0.55);
     }
-    const seen = sim.o.take === "xray" ? sim.foresee() : [];
+    const seen = sim.o.take?.what === "xray" ? sim.foresee() : [];
     seen.forEach((g, i) => {
       const man = (this.ghosts[i] ??= this.ghost());
       const color = g.open ? 0xffd21f : 0x7fd4ff, beat = g.open ? 1 + Math.sin(clock * 12) * 0.08 : 1;
@@ -3002,7 +3002,7 @@ export class Stage {
   private jet: { streak: THREE.Group; flash: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>; from: THREE.Vector3; air: object | null; at: number } | null = null;
   /** A rocket: a fat orange-red streak behind the ball, and a burst as it leaves his hand. */
   private rocket(sim: PlaySim, clock: number) {
-    const air = sim.o.take === "rocket" ? sim.ball.air : null;
+    const air = sim.o.take?.what === "rocket" ? sim.ball.air : null;
     if (!air && !this.jet) return;
     if (!this.jet) {
       const mat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
@@ -3038,7 +3038,7 @@ export class Stage {
   /** A moonshot leaves its whole arc hanging in the sky. */
   private takeTail(sim: PlaySim, clock: number) {
     this.rocket(sim, clock);
-    if (!sim.ball.air || sim.o.take !== "moon") return void (this.lastTail = null);
+    if (!sim.ball.air || sim.o.take?.what !== "moon") return void (this.lastTail = null);
     const now = this.ball.position, was = (this.lastTail ??= now.clone());
     const n = Math.min(10, Math.ceil(was.distanceTo(now) / 0.9));
     for (let k = 1; k <= n; k++) {
@@ -6333,7 +6333,7 @@ export class Stage {
     // Effects in the air: the ball's glow, sparks, fireworks.
     this.takeTail(sim, o.clock);
     // (Receiver against corner: that ball has a light and a tail of its own, duel-hud.ts.)
-    if (b.air && sim.o.take !== "rocket" && b.air.to !== sim.oo?.me && (!arcadeFootball() || b.air.t > letGo(b.air.dur) * 1.4)) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.place === 2 ? 0xffd21f : b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, b.air.place === 2 ? 0.5 : 0.32, 0);
+    if (b.air && sim.o.take?.what !== "rocket" && b.air.to !== sim.oo?.me && (!arcadeFootball() || b.air.t > letGo(b.air.dur) * 1.4)) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.place === 2 ? 0xffd21f : b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, b.air.place === 2 ? 0.5 : 0.32, 0);
     const run = (sim.phase === "run" || sim.phase === "ret") && !sim.result ? sim.carrier() : undefined;
     if (run && this.arena) this.arena.runner(run.x, run.y, Math.hypot(run.vx, run.vy), dt);
     else if (run && Math.hypot(run.vx, run.vy) > 6.4 && hash(Math.floor(o.clock * 60), 9) > 0.45) this.sparks.emit(run.x - HALF, 0.4, -run.y, 0, 0.6, 0, 0xffffff, 0.3, 0);

@@ -4,7 +4,7 @@
  * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
-import { takeLine } from "@/lib/rebuild/play/take";
+import { takeLine } from "@/lib/rebuild/play/takes";
 import { yds } from "@/lib/rebuild/yards";
 import { letter } from "../../bits";
 import { heroLook } from "@/lib/career/hero-look";

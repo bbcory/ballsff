@@ -5,7 +5,7 @@
  */
 import { Fragment, memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, Lock, Minus, Plus } from "lucide-react";
-import { armLine } from "@/lib/rebuild/play/take";
+import { armLine } from "@/lib/rebuild/play/takes";
 import { CAREER_POSITIONS, RARITIES, type Build, type BuilderTable, type CareerPlayer, type CareerPos, type EngineKit, type Ratings } from "@/lib/career/contract";
 import { freeOf, nudge } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
