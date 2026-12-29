@@ -22,6 +22,7 @@ import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
 import { ownStep } from "./takeovers";
 import { anew, forget } from "./takeovers/base";
+import { farAs, shotFrom } from "./takeovers/shooting";
 import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, nose, inTheAir, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
 import { roomy } from "./glass";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
@@ -1102,7 +1103,9 @@ export class HoopSim {
   readAt(e: Ent, open: number, speed: number, toward: number, lob = false): ShotRead {
     // (Arcade career: his own finishing and shooting, and what he takes off a shot near him: ratings.ts.)
     const reach = this.park ? parkAir(this, e).reach : this.arc ? ARC.reach : 0;
-    let raw = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, lob, e.pl.cx?.f, reach);
+    const [fx, fy] = shotFrom(this, e);
+    let raw = readShot(e.pl.a, e.pl.ht, fx, fy, open, speed, toward, lob, e.pl.cx?.f, reach);
+    if (fy !== e.y) raw.dist = rimDist(e.x, e.y);
     // (`ahead`: no lane, no dunk. It is a lay-up, or a shot over somebody.)
     if (raw.kind === "dunk" && !lob && !openLane(this, e)) raw = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, lob, onTheFloor(e), reach);
     const r = hisShot(this, e, raw, open, speed, toward, lob);
@@ -1838,7 +1841,7 @@ export class HoopSim {
     // (Park: a dunk nobody does anything about goes in.)
     if (this.park && s.kind === "dunk" && parkSlam(this, e, hand?.by ?? null)) make = true;
     // (And a jump shot let go on the very step: the word means something there.)
-    const perfect = !!this.arc && isPerfect(s.kind, s.auto, tm.err, read.dist, this.arc.rhythm.has(e.pl.id));
+    const perfect = !!this.arc && isPerfect(s.kind, s.auto, tm.err, farAs(this, e, read.dist), this.arc.rhythm.has(e.pl.id));
     if (this.arc && s.kind === "jumper" && !s.auto) this.arc.rhythm[perfect ? "add" : "delete"](e.pl.id);
     if (this.park && perfect && !g) make = true;
     // (And while the gold is wide, what is let go in it goes in: he sees just what counts. Outside it nothing is different.)
@@ -2169,7 +2172,7 @@ export class HoopSim {
       if (open < 0) on("deadeye", -open * SHOT.tight * this.bx(pl, "deadeye"));
       if (e.caught < 110 && sp < 4) on("catch", this.bx(pl, "catch"));
       if (read.three && e.y <= CORNER_Y) on("corner", this.bx(pl, "corner"));
-      if (read.three && read.dist > SHOT.deepFrom) on("limitless", (read.dist - SHOT.deepFrom) * SHOT.deepDrop * this.bx(pl, "limitless"));
+      if (read.three && farAs(this, e, read.dist) > SHOT.deepFrom) on("limitless", (read.dist - SHOT.deepFrom) * SHOT.deepDrop * this.bx(pl, "limitless"));
       if (sp >= 4) on("pullup", clamp(sp / 14, 0, 1) * SHOT.move * this.bx(pl, "pullup"));
       if (read.spot === 1) on("middy", this.bx(pl, "middy"));
       on("sig.zone", this.sig(pl, "sig.zone"));
