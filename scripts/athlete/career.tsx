@@ -8,6 +8,10 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CareerApp } from "@/components/career/career-app";
 import { CareerTab } from "@/components/career/tab";
+import { Arrival } from "@/components/career/arrival";
+import { RideAndSeat } from "@/components/career/seat";
+import { TaleView } from "@/components/career/tale/tale-view";
+import { arriveWords } from "@/lib/career/arrive-words";
 import { AfterGame } from "@/components/career/after";
 import { ContractTalks } from "@/components/career/contract-talks";
 import { DraftNight } from "@/components/career/draft-night";
@@ -65,7 +69,7 @@ const nothing = () => undefined;
 function Screen({ kit, save }: { kit: Kit; save: CareerSave }): ReactNode {
   const me = save.player;
   const ask = useMemo<GameAsk | null>(() => {
-    if (go !== "moments" && go !== "game" && go !== "after") return null;
+    if (go !== "moments" && go !== "game" && go !== "after" && go !== "ride") return null;
     const todo = kit.world.now(save.world, me).todos.find((t) => t.kind === "game");
     return todo ? askFor(kit, save, todo.id, go === "game" ? "full" : "moments") : null;
   }, [kit, save, me]);
@@ -92,8 +96,15 @@ function Screen({ kit, save }: { kit: Kit; save: CareerSave }): ReactNode {
     return <CareerApp sport={sport} slot={0} view="home" go={nothing} onExit={nothing} />;
   }
   if (go === "drill") return <Load<DrillScreenProps> get={drillOf} props={{ id: q.get("id") ?? "spot", player: me, onDone: nothing, onQuit: nothing }} />;
+  if (go === "ride" && ask) {
+    const message = { from: "coach", t: ["You're in early tonight.", "Ready for them?"], answers: [{ id: "a", t: "Been ready all week" }, { id: "b", t: "We'll see" }] };
+    return <>{under}<RideAndSeat ask={ask} message={message as never} onDone={nothing} /></>;
+  }
+  if (go === "arrival") return <>{under}<Arrival save={save} colors={colors} words={arriveWords(save.story.cast?.parent)} first="Friday's game" onDone={nothing} /></>;
+  if (go === "faceoff") return <>{under}<TaleView scene={{ ...scene("tunnel"), title: "Face to face", tale: { kind: "faceoff", with: [] } } as never} save={save} colors={colors} more={0} onDone={nothing} onLater={nothing} /></>;
   if (go === "after" && ask) {
     const result = kit.world.sim(ask);
+    if (q.get("met")) result.goals = (ask.goals ?? []).map(() => true);
     return <>{under}<AfterGame kit={kit} sport={sport} ask={ask} result={result} out={{ save, notes: [], gains: [] } as never} fansWas={0} attrName={{}} colors={colors} onDone={nothing} /></>;
   }
   if (ask) return <Load<GameScreenProps> get={gameOf} props={{ ask, onDone: nothing, onQuit: nothing }} />;
