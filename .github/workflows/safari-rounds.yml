@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: crash, version: next, n: 1, sha: 31efb4de6782c672566642011dba3c25c04474fd }
-          - { kind: crash, version: next, n: 2, sha: 31efb4de6782c672566642011dba3c25c04474fd }
+          - { kind: draft, version: next, n: 1, sha: 31efb4de6782c672566642011dba3c25c04474fd }
+          - { kind: leave, version: next, n: 1, sha: 31efb4de6782c672566642011dba3c25c04474fd }
     steps:
       - uses: actions/checkout@v4
         with:
