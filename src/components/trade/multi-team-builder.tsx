@@ -1,3 +1,4 @@
+import { useAskBeforeLeaving } from "@/lib/leave-guard";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -37,6 +38,7 @@ export function MultiTeamBuilder({ leagueId, hub, onSent }: { leagueId: string; 
   const [picking, setPicking] = useState<string>(teamIds[0]!);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  useAskBeforeLeaving(items.length > 0 || note.trim() !== "", "The deal you built hasn't been sent.");
 
   const maxValue = useMemo(() => Math.max(1, ...hub.players.map((p) => p.value)), [hub.players]);
   const name = (id: string) => hub.teams.find((t) => t.id === id)?.name ?? "Team";

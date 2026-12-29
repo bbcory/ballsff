@@ -198,7 +198,7 @@ export function StackBar({ parts, total, height = 14, className = "" }: { parts:
   const sum = Math.max(total, parts.reduce((s, p) => s + Math.max(0, p.v), 0), 1);
   return (
     <div className={className}>
-      <div className="flex w-full overflow-hidden bg-surface-2" style={{ height }}>
+      <div className="ps-bar flex w-full overflow-hidden bg-surface-2" style={{ height }}>
         {parts.map((p) => (p.v > 0 ? <div key={p.label} title={p.label} style={{ width: `${(p.v / sum) * 100}%`, background: p.color }} className="h-full border-r border-background last:border-0" /> : null))}
       </div>
     </div>
@@ -223,7 +223,7 @@ export function Legend({ parts, fmt }: { parts: BarPart[]; fmt: (v: number) => s
 /** A thin 0–100 meter. */
 export function Meter({ v, max = 100, color = "var(--tm-ink)", className = "" }: { v: number; max?: number; color?: string; className?: string }) {
   return (
-    <div className={`h-1 w-full bg-surface-2 ${className}`}>
+    <div className={`ps-bar h-1 w-full bg-surface-2 ${className}`}>
       <div className="h-full" style={{ width: `${Math.max(0, Math.min(100, (v / max) * 100))}%`, background: color }} />
     </div>
   );
@@ -332,7 +332,7 @@ export function PlayerRow({ p, team, sub, note, right, onClick, tone, dim, tag, 
 /** A small flag next to a name ("Contract year", "IR", "Rookie"). */
 export function Flag({ children, tone }: { children: ReactNode; tone?: "bad" | "gold" | "good" | undefined }) {
   const c = tone === "bad" ? "border-destructive/60 text-destructive" : tone === "gold" ? "border-primary/60 text-primary" : tone === "good" ? "border-success/60 text-success" : "border-border text-muted-foreground";
-  return <span className={`shrink-0 border px-1 py-px text-[10px] font-bold leading-tight ${c}`}>{children}</span>;
+  return <span data-tone={tone} className={`ps-flag shrink-0 border px-1 py-px text-[10px] font-bold leading-tight ${c}`}>{children}</span>;
 }
 
 // ---------------------------------------------------------------- alerts

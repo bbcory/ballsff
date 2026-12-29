@@ -22,6 +22,13 @@ export const GUESTS: Readonly<Record<string, Guest>> = {
   "nba.town.tape": { who: "Man with a tape", at: [13, 0.5, -13.4, -Math.PI / 2 - 0.35] },
   "nfl.call.booth": { who: "agent", at: COUNTER, instead: "city-dee" },
 };
+/** Somebody of the career as they are in the career's own pictures, for his own place (home-tales.ts); a player in what he wears at home. */
+export function comesHome(save: CareerSave, who: string): FullPerson | null {
+  const w = whoIs(save, who, save.tale?.people[who]?.name ?? who), on = w?.outfit ?? w?.face.wear["usual"];
+  if (!w || !on) return null;
+  const { look, name, ht } = w.face;
+  return { id: who, name, age: 45, doing: "", story: "Of the career story.", size: ht / 75, pose: "i_tall", way: "easy", holds: null, day: on, night: on, look: { skin: look.skin, build: look.shape, hero: heroLook(look) } as FullPerson["look"] };
+}
 /** The body they speak with. */
 export const GUEST = "tale-guest";
 export function guestOf(save: CareerSave, scene: string): FullPerson | null {

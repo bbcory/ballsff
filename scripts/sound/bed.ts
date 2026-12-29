@@ -3,14 +3,14 @@ const R = 44100;
 export const BED_LONG = 45;
 export const BED_EDGE = 0.25;
 /** A stretch of a long recording made to go round: its end laid into its beginning, a little of each end repeated outside, at −20 dB. */
-export function bedOf(o: Float32Array, from = 0): Float32Array {
-  const [n, cross, edge] = [BED_LONG, 3, BED_EDGE].map((s) => Math.round(s * R)) as [
+export function bedOf(o: Float32Array, from = 0, long = BED_LONG): Float32Array {
+  const [n, cross, edge] = [long, 3, BED_EDGE].map((s) => Math.round(s * R)) as [
     number,
     number,
     number,
   ];
   const a = Math.round(from * R);
-  if (o.length - a < n + cross) throw new Error(`a bed needs ${BED_LONG + 3} s from there on`);
+  if (o.length - a < n + cross) throw new Error(`a bed needs ${long + 3} s from there on`);
   // (What no phone speaker plays and only rumbles is taken off.)
   o = o.slice();
   for (let pass = 0; pass < 2; pass++) {

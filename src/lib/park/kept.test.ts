@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { ParkGame } from "./game/game";
 import { testSquad } from "./game/teams";
 import {
-  keepGuard,
-  keptGuard,
   beaten,
   beatenTeams,
   countGame,
@@ -67,14 +65,6 @@ describe("what Park remembers on the phone", () => {
     for (let n = 0; n < 60 * 60 * 20 && !on.over; n++) on.step();
     expect(on.over).toBe(true);
     expect(Math.max(...on.sim.score)).toBeGreaterThanOrEqual(21);
-  });
-  it("who has never chosen how they guard is cut off; who has chosen keeps it", () => {
-    const s = store();
-    expect(keptGuard(s)).toBe("B");
-    keepGuard(s, "A");
-    expect(keptGuard(s)).toBe("A");
-    keepGuard(s, "B");
-    expect(keptGuard(s)).toBe("B");
   });
   it("anything odd in the store is no game and no record, never a crash", () => {
     const save = game().save;

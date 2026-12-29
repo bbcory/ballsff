@@ -40,10 +40,16 @@ export function tappedSpot<S extends { x: number; y: number; z: number }>(ray: T
 
 export interface Home {
   group: THREE.Group;
+  /** The same room counted from the doorway, as his steps are: whoever comes stands in here. */
+  inner: THREE.Group;
   ground: Ground;
   /** The camera swung this far round (radians): the walls between it and the room are cut away. */
   cut(swing: number): void;
   tap(ray: THREE.Ray): { says: [string, string] } | null;
+  /** The camera is in the room itself (a scene): no wall is cut. */
+  whole(): void;
+  /** Somebody or something more that stands there now, or nothing. */
+  holds(boxes: readonly { name: string; x0: number; x1: number; z0: number; z1: number }[]): void;
 }
 export async function buildHome(night: boolean, at: readonly [number, number, number]): Promise<Home> {
   const { buildPlace, latestPlace } = await import("./his-room");
@@ -54,10 +60,19 @@ export async function buildHome(night: boolean, at: readonly [number, number, nu
   group.traverse((o) => {
     for (const m of [(o as THREE.Mesh).material].flat()) if (m) m.clippingPlanes = [front, side];
   });
+  const ground = groundOf(place), own = [...ground.boxes];
+  const inner = new THREE.Group();
+  inner.position.z = DEEP;
+  group.add(inner);
+  group.updateMatrixWorld(true);
   return {
     group,
-    ground: groundOf(place),
+    inner,
+    ground,
+    holds: (boxes) => void (ground.boxes as (typeof own)[number][]).splice(0, ground.boxes.length, ...own, ...boxes),
+    whole: () => void (front.constant = side.constant = 1e6),
     cut(swing) {
+      front.constant = at[2] - 0.75;
       const s = Math.abs(swing) < 0.2 ? 0 : Math.sign(swing);
       side.normal.set(s ? -s : 1, 0, 0);
       side.constant = s ? s * at[0] + WIDE - 0.1 : 1e6;

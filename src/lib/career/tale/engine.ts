@@ -234,7 +234,9 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
     if (pick) s = answerTale(packs, k, s, q.id, pick);
   }
   const step = s.story.step + 1, light = s.storyMode === "light", ahead = (o.games ?? 0) > 1;
-  const label = o.when ?? k.world.now(s.world, s.player).when;
+  // (Once he has retired, what is told is headed so, not with the week he did it in.)
+  const here = k.world.now(s.world, s.player);
+  const label = here.stage === "retired" ? here.when : (o.when ?? here.when);
   // The league: what this season is about, and one he skipped told short.
   const led = stepSeason(packs, s, k.world.now(s.world, s.player), { games: o.games, won: o.last?.won, started: o.last?.started, ovr: o.ovr });
   s = led.save;

@@ -1,4 +1,5 @@
 /** Rebuild NHL — the summer, one stage at a time. One main action a stage; every rule is explained where it matters. */
+import { Hard } from "../hard";
 import { useState } from "react";
 import { Trophy } from "lucide-react";
 import { toast } from "sonner";
@@ -138,11 +139,13 @@ function Expiring({ save, update, openPlayer }: HomeProps) {
         <div className="flex flex-wrap gap-2 pb-2.5">
           <RowBtn onClick={() => openPlayer(x.p.id)}>Talk contract</RowBtn>
           {!x.ufa && !x.qualified && <RowBtn quiet onClick={() => { update((s) => void qualify(s, x.p.id)); toast.success(`${x.p.n} is qualified at ${money(x.qo)}. You keep his rights.`); }}>Qualify at {money(x.qo)}</RowBtn>}
+          {!x.ufa && !x.qualified && <Hard w="nhl.qo" now={`For ${x.p.n} it's ${money(x.qo)}.`} />}
           {x.qualified && x.arb && !arb && <RowBtn quiet onClick={() => { let why = ""; update((s) => { const r = fileArb(s, x.p.id); if (!r.ok) why = r.why; }); if (why) toast.error(why); }}>Go to arbitration</RowBtn>}
+          {x.qualified && x.arb && !arb && <Hard w="nhl.arb" now={`${x.p.n} wants ${money(x.aav)}.`} />}
         </div>
         {arb && (
           <div className="nh-box mb-3 p-3">
-            <p className="text-sm">The award: <b>{arb.years} year{arb.years === 1 ? "" : "s"} at {money(arb.aav)}</b>.{arb.walk ? "" : " It's binding at this price."}</p>
+            <p className="text-sm">The award: <b>{arb.years} year{arb.years === 1 ? "" : "s"} at {money(arb.aav)}</b>.{arb.walk ? "" : " It's binding at this price."}<Hard w="nhl.arb" now={`${x.p.n}: ${money(arb.aav)} a year.`} /></p>
             <div className="mt-2 grid grid-cols-2 gap-2"><Ghost solid onClick={() => { let t = ""; update((s) => void (t = answerArb(s, x.p.id, true))); toast.success(t); }}>Accept it</Ghost><Ghost disabled={!arb.walk} onClick={() => { let t = ""; update((s) => void (t = answerArb(s, x.p.id, false))); toast(t); }}>Walk away</Ghost></div>
           </div>
         )}
@@ -154,8 +157,8 @@ function Expiring({ save, update, openPlayer }: HomeProps) {
       <Section title="Where you stand"><CapLine save={save} /></Section>
       <Section title="Up for a new deal">{main.length ? <div className="nh-list">{main.map(one)}</div> : <p className="text-sm text-muted-foreground">Nobody important is up this summer.</p>}</Section>
       {rest.length > 0 && <Section title="Depth"><div className="nh-list">{rest.map(one)}</div></Section>}
-      <Rule>{RULE_TEXT.rfa}</Rule>
-      <Rule>{RULE_TEXT.ufa}</Rule>
+      <Rule>{RULE_TEXT.rfa}<Hard w="nhl.rfa" /></Rule>
+      <Rule>{RULE_TEXT.ufa}<Hard w="nhl.ufa" /></Rule>
       <Rule>{RULE_TEXT.arb}</Rule>
     </>
   );
@@ -204,7 +207,7 @@ function OfferSheetCard({ save, update }: Pick<HomeProps, "save" | "update">) {
   if (!s || !p) return null;
   const answer = (match: boolean) => { let t = ""; update((x) => void (t = answerSheet(x, match))); toast(t); };
   return (
-    <Section title="Offer sheet">
+    <Section title={<>Offer sheet<Hard w="nhl.sheet" now={`Let ${p.n} go and you get ${s.text}.`} /></>}>
       <div className="nh-box p-3">
         <div className="flex items-center gap-2.5"><Mark team={save.teams[s.t]} size={26} /><p className="min-w-0 flex-1 text-sm leading-snug"><b>{p.n}</b> has signed with the {save.teams[s.t]?.nick}: {s.years} year{s.years === 1 ? "" : "s"} at {money(s.aav)}.</p><Plate v={p.ovr} /></div>
         <p className="mt-2 text-xs text-muted-foreground">Match it and he stays on those terms. Let him go and you get {s.text}.</p>
