@@ -4,7 +4,7 @@ import { want } from "@/components/rebuild/athlete/packs";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { ArcadeWalk } from "@/components/rebuild/athlete/arcade-walk";
 import type { Ent } from "@/lib/rebuild/nba/play/sim";
-import { hookOf, postLoops } from "./post-moves";
+import { hookOf, ownSide, postLoops } from "./post-moves";
 
 const man = (o: object) => ({ shot: null, jump: 0, ...o }) as unknown as Ent;
 
@@ -37,3 +37,12 @@ it("goes backwards in the post strides, and only then", () => {
   expect(seen({ low: true, guard: "guard" }, -0.34).has("ps_ride")).toBe(false);
 });
 it("has both hooks", () => expect(new Set([0.1, 0.9].map(hookOf)).size).toBe(2));
+it("goes up at a hook on his own side of the man", () => {
+  // The man at 0,0, he a stride to the left of him, the ball over the man's far shoulder and a little ahead.
+  const [x, z] = ownSide(-2.3, 0, 3, 0.8, 0, 0, 1.2, 1, 2.1);
+  expect(-2.3 + x).toBeCloseTo(-2.1);
+  expect(z).toBeCloseTo(0.8);
+  // A ball between them: as ever. Nearer than that already: no nearer, and not pushed off him.
+  expect(ownSide(-2.3, 0, 0.6, 0, 0, 0, -0.6, 0, 2.1)).toEqual([0.6, 0]);
+  expect(ownSide(-1.4, 0, 3, 0, 0, 0, 1.2, 0, 2.1)[0]).toBeCloseTo(0);
+});
