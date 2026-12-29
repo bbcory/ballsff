@@ -5,43 +5,43 @@ html[data-poster] .rx-shell .rb-tabs.ps-tabs-wrap { flex-wrap: wrap; overflow: v
 html[data-poster] .rx-shell .rb-tabs.ps-tabs-wrap .rb-tab { flex: 1 0 22%; justify-content: center; }
 
 /* A row that scrolls sideways fades at its right edge, so there is visibly more. */
-html[data-poster] :is(.rx-shell, .rx-sheet) .ps-more { -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); padding-right: 2.5rem; }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-more { -webkit-mask-image: linear-gradient(90deg, black 86%, transparent); mask-image: linear-gradient(90deg, black 86%, transparent); padding-right: 2.5rem; }
 
 /* Your picks: paper tickets. */
-html[data-poster] .rx-shell .ps-ticket { border: 2.5px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); --muted-foreground: color-mix(in oklab, var(--ink) 80%, var(--paper)); box-shadow: 0 3px 0 rgb(0 0 0 / .45); }
-html[data-poster] .rx-shell .ps-ticket[data-first] { background: var(--gold); }
-html[data-poster] .rx-shell .ps-ticket .ps-bar { background: color-mix(in oklab, var(--ink) 16%, transparent); }
-html[data-poster] .rx-shell .ps-ticket .ps-bar > i { background: var(--ink); }
+html[data-poster] .rx-shell .ps-ticket { border: 2.5px solid var(--ps-line); border-radius: 12px; background: var(--ps-paper); color: var(--ps-ink); --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .45); }
+html[data-poster] .rx-shell .ps-ticket[data-first] { background: var(--ps-accent); color: var(--ps-accent-ink); --foreground: var(--ps-accent-ink); --muted-foreground: var(--ps-accent-ink); }
+html[data-poster] .rx-shell .ps-ticket .ps-bar { background: var(--ps-hair); }
+html[data-poster] .rx-shell .ps-ticket .ps-bar > i { background: currentColor; }
 
 /* The offseason's header: one slim row, then which step it is. */
-html[data-poster] .rx-shell .ps-slim { margin: 0 .6rem; padding: .35rem .7rem; border: 3px solid var(--ink); border-radius: 16px; background: var(--paper); color: var(--ink); --muted-foreground: color-mix(in oklab, var(--ink) 80%, var(--paper)); box-shadow: var(--ps-shadow); }
+html[data-poster] .rx-shell .ps-slim { margin: 0 .6rem; padding: .35rem .7rem; border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-paper); color: var(--ps-ink); --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); box-shadow: var(--ps-shadow); }
 html[data-poster] .rx-shell .ps-slim .rb-num { text-shadow: none; }
 
-/* Player sheet: his team bursting behind him, the name on paper, the rest on night. */
-html[data-poster] .ps-player { --muted-foreground: color-mix(in oklab, var(--paper) 94%, var(--ink)); background: var(--night); border-top: 3px solid var(--ink); border-radius: 22px 22px 0 0; }
-html[data-poster] .ps-player > header { border-bottom: 3px solid var(--ink); background: repeating-conic-gradient(at 22% 60%, color-mix(in oklab, var(--tm) 84%, white) 0 7deg, color-mix(in oklab, var(--tm) 62%, black) 7deg 14deg); }
+/* Player sheet: his team bursting behind him, the name on a card, the rest on the person's own ground. */
+html[data-poster] .ps-player { --muted-foreground: var(--ps-on-page-quiet); background: var(--ps-page); border-top: 3px solid var(--ps-line); border-radius: 22px 22px 0 0; }
+html[data-poster] .ps-player > header { border-bottom: 3px solid var(--ps-line); background: repeating-conic-gradient(at 22% 60%, color-mix(in oklab, var(--tm) var(--ps-calm), var(--ps-page)) 0 7deg, color-mix(in oklab, var(--tm) 40%, var(--ps-page)) 7deg 14deg); }
 html[data-poster] .ps-player > header :is(.rb-hq-lines, .rb-hq-pin, .rb-hq-band) { display: none; }
-html[data-poster] .ps-player .ps-who { --muted-foreground: color-mix(in oklab, var(--ink) 80%, var(--paper)); --foreground: var(--ink); background: var(--paper); color: var(--ink); border-top: 3px solid var(--ink); }
-html[data-poster] .ps-player .ps-pot { padding: .15rem .45rem; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); --muted-foreground: color-mix(in oklab, var(--ink) 80%, var(--paper)); --foreground: var(--ink); }
-html[data-poster] .ps-player .ps-x { border: 2.5px solid var(--ink); border-radius: 99px; background: var(--paper); color: var(--ink); }
+html[data-poster] .ps-player .ps-who { --muted-foreground: var(--ps-quiet); --foreground: var(--ps-ink); background: var(--ps-paper); color: var(--ps-ink); border-top: 3px solid var(--ps-line); }
+html[data-poster] .ps-player .ps-pot { padding: .15rem .45rem; border: 2px solid var(--ps-line); border-radius: 8px; background: var(--ps-paper); color: var(--ps-ink); --muted-foreground: var(--ps-quiet); --foreground: var(--ps-ink); }
+html[data-poster] .ps-player .ps-x { border: 2.5px solid var(--ps-line); border-radius: 99px; background: var(--ps-paper); color: var(--ps-ink); }
 
 /* The contract's years and what their two colors mean, on one card. */
-html[data-poster] .ps-player .ps-paper.ps-years { border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: none; }
-html[data-poster] .ps-player .ps-legend { --foreground: var(--ink); --muted-foreground: color-mix(in oklab, var(--ink) 80%, var(--paper)); --primary: #1d5fd1; flex-wrap: wrap; margin-top: 0; padding: .2rem .8rem .7rem; border: 3px solid var(--ink); border-top: 0; border-radius: 0 0 18px 18px; background: var(--paper); color: var(--muted-foreground); box-shadow: var(--ps-shadow); }
+html[data-poster] .ps-player .ps-paper.ps-years { --primary: var(--ps-link); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: none; }
+html[data-poster] .ps-player .ps-legend { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --primary: var(--ps-link); flex-wrap: wrap; margin-top: 0; padding: .2rem .8rem .7rem; border: 3px solid var(--ps-line); border-top: 0; border-radius: 0 0 18px 18px; background: var(--ps-paper); color: var(--ps-quiet); box-shadow: var(--ps-shadow); }
 html[data-poster] .ps-player .ps-legend i.bg-primary { background: var(--primary); }
 
 /* The step's gold button stays clean: above the shade that rises from the bottom bar, below sheets. */
 html[data-poster] .rx-shell .ps-go { z-index: 45; }
 
 /* The "?" on paper and on a sticker is ink, not the pale of the night around it. */
-html[data-poster] .rx-shell :is(.rb-sec-h h2, .ps-small, .ps-paper, .rb-board) [aria-label^="What is"] > span { border-color: var(--ink); color: var(--ink); }
+html[data-poster] .rx-shell :is(.rb-sec-h h2, .ps-small, .ps-paper, .rb-board) [aria-label^="What is"] > span { border-color: var(--ps-ink); color: var(--ps-ink); }
 
 /* Cut-down day: a whole name, on two lines if it must. */
 html[data-poster] .rx-shell .ps-names .truncate { white-space: normal; }
 
-/* The offer box: paper, like the rest. */
-html[data-poster] .rx-shell .ps-terms { --foreground: var(--ink); --muted-foreground: color-mix(in oklab, var(--ink) 80%, var(--paper)); --background: var(--paper); --surface: var(--paper); --border: color-mix(in oklab, var(--ink) 24%, transparent); --primary: #1d5fd1; --success: #12663a; --destructive: #b3122b; --warning: #855500; border: 3px solid var(--ink); border-bottom: 0; border-radius: 22px 22px 0 0; background: var(--paper); color: var(--ink); }
-html[data-poster] .rx-shell .ps-terms button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+/* The offer box: a card, like the rest. */
+html[data-poster] .rx-shell .ps-terms { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --background: var(--ps-paper); --surface: var(--ps-paper); --surface-2: var(--ps-raised); --border: var(--ps-hair); --primary: var(--ps-link); --primary-foreground: var(--ps-link-ink); --success: var(--ps-good); --destructive: var(--ps-bad); --warning: var(--ps-warn); border: 3px solid var(--ps-line); border-bottom: 0; border-radius: 22px 22px 0 0; background: var(--ps-paper); color: var(--ps-ink); }
+html[data-poster] .rx-shell .ps-terms button[aria-pressed="true"] { background: var(--ps-accent); color: var(--ps-accent-ink); }
 
 /* The smallest phones: League's tabs stay in two rows, and a figure's label may take two lines. */
 @media (max-width: 359px) { html[data-poster] .rx-shell .rb-tabs.ps-tabs-wrap .rb-tab { padding: 0 .1rem; font-size: .875rem; } html[data-poster] :is(.rx-shell, .rx-sheet) .ps-strip .truncate { white-space: normal; } }
