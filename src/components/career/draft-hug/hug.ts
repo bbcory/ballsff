@@ -28,7 +28,8 @@ const ease = (x: number) => {
 const mix = (a: Partial<Features>, b: Partial<Features>, k: number) =>
   Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((f) => [f, (a[f as keyof Features] ?? 0) * (1 - k) + (b[f as keyof Features] ?? 0) * k])) as Partial<Features>;
 const WAIT = { smile: -0.1, press: 0.5, brow: 0.25, inner: 0.55, eyes: 0.25 };
-const WOW = { smile: 0.15, open: 0.38, wide: -0.1, brow: 0.9, inner: 0.6, eyes: 0.55, teeth: 0.6 };
+/** He hears it: eyes wide, mouth coming open, still growing when it cuts. */
+const WOW = { smile: 0.15, open: 0.55, wide: -0.1, brow: 1, inner: 0.6, eyes: 1, teeth: 0.6 };
 const JOY = { smile: 1, open: 0.45, wide: 0.3, teeth: 1, brow: 0.3, inner: 0.95, eyes: -0.75, under: 1, fold: 1, frown: 0.35 };
 const MELT = { smile: 0.15, press: 0.2, inner: 1, brow: 0.15, eyes: -0.65, under: 0.6, frown: 0.45, fold: 0.4 };
 const PROUD = { smile: 0.8, wide: 0.15, brow: 0.1, inner: 1, eyes: -0.6, under: 1, fold: 1, press: 0.3 };
@@ -36,8 +37,7 @@ const PROUD = { smile: 0.8, wide: 0.15, brow: 0.1, inner: 1, eyes: -0.6, under: 
 /** What the faces and the little squeeze do at `t`. The arms do not move: they are round from the cut on. */
 export function at(t: number) {
   return {
-    hears: ease((t - HEARS) / 0.25),
-    smiles: ease((t - 0.65) / 0.35),
+    hears: ease((t - HEARS) / 0.55),
     joy: ease((t - 2.8) / 0.9),
     squeeze: Math.sin(Math.PI * ease((t - 2.3) / 1.2)),
   };
@@ -233,7 +233,7 @@ export function pose(him: Person, them: Person, t: number, dt = 1 / 30) {
       p.at.rotation.y += n.yaw;
     }
   }
-  him.face?.wears({ ...(!hugging ? mix(mix(WAIT, WOW, m.hears), JOY, m.smiles * 0.45) : mix(MELT, JOY, m.joy)), shut: hugging ? 1 : 0, tears: hugging ? 1 : 0 });
+  him.face?.wears({ ...(!hugging ? mix(WAIT, WOW, m.hears) : mix(MELT, JOY, m.joy)), shut: hugging ? 1 : 0, tears: hugging ? 1 : 0 });
   them.face?.wears({ ...PROUD, shut: 1 });
   him.face?.frame(hugging && t - dt < HOLDS ? 5 : dt);
   them.face?.frame(hugging && t - dt < HOLDS ? 5 : dt);

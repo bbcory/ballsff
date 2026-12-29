@@ -6,8 +6,8 @@ import { ENDS, HOLDS, at, inside, type Person } from "./hug";
 
 describe("the hug's timing", () => {
   it("hears his name, cuts to the hug at about a second, and is over in 4 to 6 seconds", () => {
-    expect(at(0)).toMatchObject({ hears: 0, smiles: 0 });
-    expect(at(HOLDS)).toMatchObject({ hears: 1, smiles: 1, joy: 0 });
+    expect(at(0)).toMatchObject({ hears: 0 });
+    expect(at(HOLDS)).toMatchObject({ hears: 1, joy: 0 });
     expect(HOLDS).toBeLessThanOrEqual(1.2);
     expect(ENDS).toBeGreaterThanOrEqual(4);
     expect(ENDS).toBeLessThanOrEqual(6);
