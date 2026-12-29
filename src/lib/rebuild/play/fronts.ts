@@ -15,6 +15,8 @@ import { formationsOn } from "./men";
 export interface Front {
   id: DefForm;
   jobs: Partial<Record<string, Player>>;
+  /** The same for another call, when he changes it at the line (3-4 only: elsewhere the call doesn't matter). */
+  of?: (look: DefLook) => Front["jobs"];
 }
 /** A back's coverage is graded among backs, a linebacker's among linebackers: worth so many points when he has a linebacker's man or zone. */
 const COVERS = 20;
@@ -33,7 +35,7 @@ export function frontWith(id: DefForm, look: DefLook, l: Lineup, depth: DepthCha
   if (!frontIn(id)) return undefined;
   // (The same man the lineup page shows there: it's the page's own list.)
   const man = standing(DEF_FORMS.find((f) => f.id === id)!, l, depth, roster).find((x) => x.spot.extra)?.p;
-  return man ? { id, jobs: jobsOf(id, look, man, l) } : undefined;
+  return man ? { id, jobs: jobsOf(id, look, man, l), ...(id === "34" ? { of: (x: DefLook) => jobsOf(id, x, man, l) } : {}) } : undefined;
 }
 export function jobsOf(id: DefForm, look: DefLook, man: Player, l: Lineup): Front["jobs"] {
   if (id === "43") return { CB3: man };

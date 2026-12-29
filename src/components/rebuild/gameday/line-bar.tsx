@@ -4,6 +4,7 @@
  * opens a small tray above the bar. Every change goes through the down itself (sim.audible / sendMotion / coverage),
  * so nothing is rebuilt: the camera stays put, the players just move, and online the other phone gets the same thing.
  */
+import { DEF_FORMS } from "@/lib/rebuild/formations";
 import { ArrowLeftRight, ArrowRightLeft, BookOpen, Route as RouteIcon, Shield, Shuffle, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -256,6 +257,7 @@ export function DefenseBar({ sim, tray, setTray, onChange, onWho, onReady, ready
       <div className="jp-bar">
         <button type="button" className="jp-now jp-now-wide" disabled={ready} onClick={() => setTray(!tray)}>
           <span className="jp-now-name">{LOOK_SHORT[look]}</span>
+          {sim.o.front && !tray && <span className="jp-now-sub">{DEF_FORMS.find((f) => f.id === sim.o.front?.id)?.name}</span>}
           <span className="jp-now-sub">{tray ? <X className="h-3.5 w-3.5" /> : "Tap to change coverage"}</span>
         </button>
         <span className="jp-note">{LOOK_NOTE[look]}</span>

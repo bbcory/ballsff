@@ -782,12 +782,30 @@ export class PlaySim {
     if (!same) this.tell = null;
   }
 
+  /** In a 3-4 who comes and who covers goes by the call: the same eleven, some with another job now. */
+  private rejob() {
+    const f = this.o.front, { def } = this.o;
+    if (!f?.of) return;
+    const jobs = (f.jobs = f.of(this.o.look));
+    const all: Record<string, Player | undefined> = { DL0: def.EDGE[0], DL1: def.IDL[0], DL2: def.IDL[1], DL3: def.EDGE[1], LB1: def.LB[0], LB2: def.LB[1], ...jobs };
+    for (const [role, p] of Object.entries(all)) {
+      const e = this.ents.find((x) => x.side === "d" && x.id === p?.id);
+      if (!e) continue;
+      e.role = role;
+      // (The line keeps its spots when a call changes: whoever has one now goes there.)
+      if (role.startsWith("DL") && !e.walked) [e.x, e.y, e.sx, e.sy] = [16.2 + Number(role[2]) * 2.5, 1, 16.2 + Number(role[2]) * 2.5, 1];
+      if (role === "CB3") e.box = true;
+      else delete e.box;
+    }
+    this.turnedEnts = null;
+  }
   /** The defense changes its coverage at the line. The offense stays where it is. */
   coverage(look: string) {
     this.rec("d", "coverage", look);
     if (this.phase !== "pre" || !(ALL_LOOKS as string[]).includes(look)) return false;
     this.o = { ...this.o, look: look as DefLook };
     this.lookN++;
+    this.rejob();
     this.lineUp(false);
     for (const e of this.skill) if (this.tell?.slot === e.role) this.follow(e);
     this.events.push("shift");

@@ -49,6 +49,15 @@ describe("the fronts in the games against the computer", () => {
       expect(s.result, `${play.id} ${look}`).toBeTruthy();
     }
   }, 120000);
+  it("3-4: a call changed at the line is the down it would have been, whoever it was before", () => {
+    const at = (s: PlaySim) => s.ents.filter((e) => e.side === "d").map((e) => `${e.id} ${e.role} ${!!e.box} ${e.x.toFixed(2)} ${e.y.toFixed(2)} ${e.man ?? ""}`).sort();
+    const down = (look: (typeof ALL_LOOKS)[number]) => new PlaySim({ ...base, play: playById("slants")!, look, rng: makeRng(1), front: frontWith("34", look, def, depth, roster) });
+    for (const a of ALL_LOOKS) for (const b of ALL_LOOKS) {
+      const s = down(a);
+      s.coverage(b);
+      expect(at(s), `${a} to ${b}`).toEqual(at(down(b)));
+    }
+  });
   it("the coach goes by what he sees", () => {
     const p = (id: string) => playById(id)!;
     expect(coachFront("43over", p("iso"), 1, 10)).toBe("43");
