@@ -19,6 +19,8 @@ export function DraftNight({ picks, me, save, onDone }: { picks: DraftPick[]; me
   const [hugged, setHugged] = useState(false);
   /** The two of them are on the screen now. */
   const [hugging, setHugging] = useState(false);
+  // The man on the stage is made while the two still hold each other, out of sight, so he is there when they are gone.
+  const [dressed, setDressed] = useState(false);
   const arcade = useArcade();
   const list = useRef<HTMLOListElement>(null);
   const over = at >= end;
@@ -44,7 +46,7 @@ export function DraftNight({ picks, me, save, onDone }: { picks: DraftPick[]; me
   const hugs = !!arcade && !!save && mine >= 0 && !hugged && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   return (
     <>
-    {hugs && end - at <= 4 && <HugNight save={save} colors={{ c: clean(picks[end]!.c), c2: "#f4f4f2", word: picks[end]!.ab }} go={hit} line={{ team: picks[end]!.team, name: picks[end]!.name }} onPlay={() => setHugging(true)} onDone={() => (setHugging(false), setHugged(true))} />}
+    {hugs && end - at <= 4 && <HugNight save={save} colors={{ c: clean(picks[end]!.c), c2: "#f4f4f2", word: picks[end]!.ab }} go={hit} line={{ team: picks[end]!.team, name: picks[end]!.name }} onPlay={() => (setHugging(true), window.setTimeout(() => setDressed(true), 1800))} onDone={() => (setHugging(false), setHugged(true))} />}
     {createPortal(
     <div className="rebuild gmd cr-draft" data-hit={hit ? "1" : undefined} data-arcade={arcade} data-hug={hugging ? "1" : undefined} role="dialog" aria-modal="true" aria-label="Draft night" style={{ "--cr-a": clean(now.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
       {arcade && <ArcadePlace key={hit ? "hit" : "wait"} place="stage" c={clean(now.c)} c2="#f4f4f2" />}
@@ -58,7 +60,7 @@ export function DraftNight({ picks, me, save, onDone }: { picks: DraftPick[]; me
           </button>
         )}
       </div>
-      {hit && !hugs && <Figure player={me} colors={{ c: clean(now.c), c2: "#f4f4f2", word: now.ab }} {...(wide ? {} : { shot: "body" as const })} className="cr-draft-fig" />}
+      {hit && (!hugs || dressed) && <Figure player={me} colors={{ c: clean(now.c), c2: "#f4f4f2", word: now.ab }} {...(wide ? {} : { shot: "body" as const })} className="cr-draft-fig" />}
       <div className="cr-draft-card" key={at}>
         <small>{undrafted ? "Your phone is on the table" : `${now.team} select`}</small>
         <h2>{undrafted ? "Nobody called" : now.name}</h2>
