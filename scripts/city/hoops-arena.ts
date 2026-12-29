@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { col } from "@/components/park/courts/kit";
 import { folded, pleats, uplit } from "./pleats";
+import { stander, tree } from "./gym-front";
 import { c3, type Tools } from "./hoops-tools";
 
 type V3 = [number, number, number];
@@ -92,12 +93,9 @@ export async function hoopsArena(k: Tools, rest: () => Promise<void> | void): Pr
   }
   // Steps, the whole width of it, and who is on them.
   for (let i = 0; i < 6; i++) slab(-60 + i * 2, 60 - i * 2, i * 1.15, (i + 1) * 1.15, -440, -408 - i * 3.4, pale(i % 2 ? "#cdbfa6" : "#e0d3ba", 0.1));
-  for (let i = 0; i < 22; i++) {
-    const s = (i * 7) % 6, x = -52 + i * 4.9 + Math.sin(i * 9.1) * 1.5, z = -409.5 - s * 3.4, y = (s + 1) * 1.15 - (i % 4 === 3 ? 1.2 : 0);
-    const c = pale(["#e8735a", "#f3e6cc", "#1f8f95", "#f0b84a", "#27324f", "#d8453a"][(i * 5) % 6]!, 0.1);
-    slab(x - 0.55, x + 0.55, y, y + 2.6, z - 0.4, z + 0.4, pale("#2b3350", 0.12));
-    slab(x - 0.95, x + 0.95, y + 2.5, y + 5, z - 0.5, z + 0.5, c);
-    ball(x, y + 5.9, z, 0.78, pale(["#7a4a32", "#c98d62", "#a86c44"][i % 3]!, 0.08), {}, 0);
+  for (let i = 0; i < 16; i++) {
+    const s = (i * 7) % 6, x = -46 + i * 6.1 + Math.sin(i * 9.1) * 1.5, z = -409.5 - s * 3.4;
+    stander(k, x, (s + 1) * 1.15, z, i % 4 === 3 ? 0.2 : Math.PI, i, i % 7 === 0 ? 1 : 0, 0.95, 0.1);
   }
   await rest();
 
@@ -110,11 +108,7 @@ export async function hoopsArena(k: Tools, rest: () => Promise<void> | void): Pr
     for (const s of [-1, 1]) {
       const far = 0.04 + i * 0.03, x = s * (25 + i * 1.6);
       slab(x - 3, x + 3, 0, 1.3, z - 3, z + 3, pale("#d8cbb2", far));
-      k.tube(x, z, 1.2, 10, 0.6, 0.45, pale("#6b4a34", far));
-      const near = i < 1 ? 1 : 0;
-      ball(x, 14.5, z, 5.6, pale(leaf[i % 3]!, far), {}, near);
-      ball(x - 2.6 * s, 18.4, z + 1.4, 3.9, pale(leaf[(i + 1) % 3]!, far), {}, near);
-      ball(x + 3, 17, z - 2, 3.4, pale(leaf[(i + 2) % 3]!, far), {}, 0);
+      tree(k, x, z, 11, 7.4, leaf[i % 3]!, far, i < 2 ? 6 : 4);
       const fz = z - 17, fx = s * (18 + i * 1.4);
       bar([fx, 0, fz], [fx, 27, fz], 0.32, pale("#e8e4da", far), 0.2);
       slab(fx + 0.3, fx + 7.4, 17.5, 26.4, fz - 0.12, fz + 0.12, pale((i + (s > 0 ? 1 : 0)) % 2 ? "#1f8f95" : "#e8633a", far), { dayGlow: (i + (s > 0 ? 1 : 0)) % 2 ? c3(0.09, 0.42, 0.45) : c3(0.86, 0.31, 0.16), glow: (i + (s > 0 ? 1 : 0)) % 2 ? c3(0.05, 0.26, 0.28) : c3(0.42, 0.14, 0.07) });
@@ -125,10 +119,7 @@ export async function hoopsArena(k: Tools, rest: () => Promise<void> | void): Pr
   // Going in: by twos and threes along the coloured strip, all the same way.
   for (let i = 0; i < 18; i++) {
     const z = -214 - i * 10.4 - ((i * 5) % 4), x = ((i * 7) % 5) * 3.4 - 6.8 + (i % 2 ? 0.8 : 0), kid = i % 5 === 3 ? 0.72 : 1, far = 0.04 + i * 0.006;
-    const c = pale(["#e8735a", "#1f8f95", "#f3e6cc", "#f0b84a", "#27324f", "#d8453a", "#7a4a8a"][(i * 3) % 7]!, far), legs = pale(i % 3 ? "#2b3350" : "#4a6f9e", far), step = i % 2 ? 0.5 : -0.5;
-    for (const s of [-1, 1]) slab(x + s * 0.4 - 0.27, x + s * 0.4 + 0.27, 0.05, 2.7 * kid, z + s * step - 0.3, z + s * step + 0.3, legs);
-    slab(x - 0.85, x + 0.85, 2.6 * kid, 4.9 * kid, z - 0.42, z + 0.42, c);
-    ball(x, 5.65 * kid, z, 0.66 * (kid < 1 ? 0.9 : 1), pale(["#2a1c16", "#1b1715", "#6b4428", "#1f8f95"][i % 4]!, far), {}, 0);
+    stander(k, x, 0.05, z, Math.PI, i, 0, kid, far);
   }
 
   // Two cloths down the front, and three lights turned to the sky: something is on tonight.

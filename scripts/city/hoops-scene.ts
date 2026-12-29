@@ -23,6 +23,7 @@ import { chevrons, middle, word, hoopsCourt } from "./corner-road";
 import { cat } from "./street-bits";
 import { gymThings, hoopsThings } from "./street-things";
 import { doors, GYM_DOORS, HOOPS_DOORS } from "./street-doors";
+import { cageGate, gymCorners, oldGym, shoreGate, shootRoom } from "./gym-front";
 import { hoopsArena } from "./hoops-arena";
 import { closeStart } from "./hoops-close";
 import { farHouses, gymStaysOpen, gymThisWay, insideCage, openSide } from "./hoops-open";
@@ -236,6 +237,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   bar([cx0, 0.5, -94], [cx0, 12, -94], 0.2, k.steel);
   bar([cx0, 0.5, -86], [cx0, 12, -86], 0.2, k.steel);
   bar([cx0, 12, -94], [cx0, 12, -86], 0.2, k.steel);
+  cageGate(k, cx0, -94, -86);
   await rest();
   leaf([cx0 - 6.4, 0.5, -95.6], [cx0, 0.5, -94], 12);
   await rest();
@@ -427,10 +429,10 @@ export async function street(o: PlaceOptions): Promise<Place> {
     ["student", -17.5, -66, -R, 0.5, "film"],
     ["mother", 18.4, -72, 0.1, 0.5, "walk"],
     ["runner", 9.4, -96, Math.PI, 0, "walk"],
-    ["grandpa", -19.4, -112, 0.4, 0, "walk"],
-    ["teen", 18.6, -103, 0.5, 0.5],
-    ["big-man", -18.6, -138, 0.3, 0.5],
-    ["shopkeeper", -20, -150, R, 0.5, "carry"],
+    ["grandpa", 20.2, -122, -2.4, 0.5, "fold"],
+    ["teen", 20.3, 20.4, 0.2, 0.5],
+    ["big-man", 20.6, 23.6, 2.9, 0.5],
+    ["shopkeeper", -17.6, 32, Math.PI, 0.5, "carry"],
     ...(night ? ([["skater", 20.4, -66.4, R, 0.5, "film"], ["nurse", -17.8, -56, -R + 0.4, 0.5, "pocket"]] as Parameters<typeof finishPlace>[1]["figures"]) : ([["painter", -20.6, -84, -R, 0.5]] as Parameters<typeof finishPlace>[1]["figures"])),
   ];
   const glossy = shines() ? new Shine(k.H) : undefined;
@@ -514,9 +516,11 @@ export async function gym(o: PlaceOptions): Promise<Place> {
 
   // ── the right side: the Old Gym ──
   // (First the side of the corner house, then the gym: 118 feet of brick, the doors in the middle, five steps up.)
-  F.wall([26, 0.5, 2], [26, 0.5, 40], 13, L.creamBay[0]!, { cell: 4 });
+  // (In the shade by day, like the gym beside it: lifted the same way.)
+  const shade = night ? 1 : 1.6;
+  F.wall([26, 0.5, 2], [26, 0.5, 40], 13, L.creamBay[0]!, { cell: 4, k: shade });
   await rest();
-  flats([26, 0, 2], [26, 0, 40], 13.5, 2, 11, 3, L.creamBay, 0.5);
+  flats([26, 0, 2], [26, 0, 40], 13.5, 2, 11, 3, L.creamBay, 0.5, 4, shade);
   await rest();
   F.wall([70, 0, 2], [26, 0, 2], 36, L.brickPlain, { cell: 6 });
   block({ x0: 26, x1: 70, y0: 0, y1: 36, z0: 2, z1: 40 });
@@ -547,8 +551,8 @@ export async function gym(o: PlaceOptions): Promise<Place> {
       const at = (px: number) => z0 + ((z1 - z0) * px) / 400;
       G.quad([27.9, 10, at(x)], [27.9, 10, at(x + 110)], [27.9, 22.2, at(x + 110)], [27.9, 22.2, at(x)], k.sub(M.gymWall, x / 400, (x + 110) / 400, 100 / 330, 222 / 330), { flat: c3(1.5, 1.12, 0.66) });
     }
-    F.wall([27.85, 5, -6.4], [27.85, 5, 0.4], 9.4, L.posters[5]!, { cell: 5, tint: c3(1.7, 1.55, 1.35) });
-    F.wall([27.85, 17, -6.4], [27.85, 17, 0.4], 9.4, L.posters[2]!, { cell: 5, tint: c3(1.7, 1.55, 1.35) });
+    F.wall([27.85, 4.4, -6.6], [27.85, 4.4, -3.4], 4.6, L.posters[5]!, { cell: 5, tint: c3(1.7, 1.55, 1.35) });
+    F.wall([27.85, 4.4, -2.6], [27.85, 4.4, 0.6], 4.6, L.posters[2]!, { cell: 5, tint: c3(1.7, 1.55, 1.35) });
   }
   await rest();
   wall(g0, -80);
@@ -561,13 +565,17 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   // The middle stands out a foot and a half and goes higher, to a point.
   const [d0, d1] = [-56, -32];
   await rest();
-  F.wall([26.4, 0.5, d0], [26.4, 0.5, d1], 38, L.brickPlain, { cell: 4 });
+  // (Round the opening: beside it, under it, over it.)
+  F.wall([26.4, 0.5, d0], [26.4, 0.5, -51.5], 38, k.sub(L.brickPlain, 0, 0.19), { cell: 4 });
+  F.wall([26.4, 0.5, -36.5], [26.4, 0.5, d1], 38, k.sub(L.brickPlain, 0.81, 1), { cell: 4 });
+  F.wall([26.4, 0.5, -51.5], [26.4, 0.5, -36.5], 2.5, k.sub(L.brickPlain, 0.19, 0.81, 0, 0.07), { cell: 4 });
+  F.wall([26.4, 16, -51.5], [26.4, 16, -36.5], 22.5, k.sub(L.brickPlain, 0.19, 0.81, 0.41, 1), { cell: 4 });
+  oldGym(k);
   await rest();
   F.wall([28, 0.5, d0], [26.4, 0.5, d0], 38, L.brickPlain, { cell: 5 });
   await rest();
   F.wall([26.4, 0.5, d1], [28, 0.5, d1], 38, L.brickPlain, { cell: 5 });
   await rest();
-  G.quad([26.2, 3, -51.5], [26.2, 3, -36.5], [26.2, 16, -36.5], [26.2, 16, -51.5], M.gymDoors, { cell: 3, glow: c3(2.5, 1.85, 1.05), ...(WALLS && !night ? { flat: c3(1.25, 1.05, 0.8) } : {}) });
   await rest();
   for (const z of [-52.2, -35.8]) box(25.4, 26.5, 3, 17, z - 0.7, z + 0.7, STONE);
   box(25.2, 26.6, 16.4, 18, -53.4, -34.6, STONE);
@@ -577,7 +585,6 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     slab(25.3, 25.5, 8.4, 9, Math.min(z + s, z + s * 6), Math.max(z + s, z + s * 6), col("#c9cdd2"));
   }
   await rest();
-  G.wall([26.1, 20, -55.4], [26.1, 20, -32.6], 4.2, M.gymName, { cell: 6, tint: c3(1.5, 1.4, 1.3), glow: c3(1.6, 1.2, 0.7) });
   ledge([28, 0, g0], [28, 0, g1], 33.4, 35, 0, 1, STONE);
   box(25.6, 29, 38.4, 40, d0 - 0.6, d1 + 0.6, STONE);
   await rest();
@@ -594,10 +601,8 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   tube(25.4, -20.6, 0.5, 2.9, 0.75, 0.6, wood);
   await rest();
   G.wall([22.6, 0.9, -18.4], [26.4, 0.9, -18.4], 5, M.winner, { cell: 9 });
-  bar([26.2, 19, -44], [23, 19.4, -44], 0.12, col("#2b2f36"));
-  ball(22.8, 18.9, -44, 0.7, k.paleBulb, { glow: c3(9, 6, 2.6), dayGlow: c3(0.9, 0.88, 0.8) }, 1);
   {
-    halos.push({ at: [22.4, 18.8, -44], size: 9, kind: 0, c: c3(1, 0.64, 0.28) }, { at: [24.4, 9, -44], size: 34, kind: 0, c: c3(0.5, 0.31, 0.12) });
+    halos.push({ at: [24.4, 9, -44], size: 34, kind: 0, c: c3(0.5, 0.31, 0.12) });
     beams.push({ from: [25.6, 11, -44], to: [6, 0.4, -44], r0: 5, r1: 13, c: c3(0.75, 0.48, 0.2) });
   }
   // A low house after it, then nothing but sand.
@@ -625,9 +630,9 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   // Shootaround: low, one wide door rolled up, the floor and the lit basket behind it.
   const [s0, s1] = [-24, -66];
   await rest();
-  k.pushed([-24, 0.5, s0], [-24, 0.5, s1], 17, L.coralPlain, [{ u0: 0.2, u1: 0.8, v0: 0.03, v1: 0.68, deep: 2.6 }], { cell: 4, cheek: col("#5d6a72") });
+  k.pushed([-24, 0.5, s0], [-24, 0.5, s1], 17, L.coralPlain, [{ u0: 0.2, u1: 0.8, v0: 0.03, v1: 0.68, deep: 24.4 }], { cell: 4, cheek: col("#5d6a72") });
   await rest();
-  G.wall([-26.4, 1, s0 - 8.6], [-26.4, 1, s0 - 33.4], 11, M.shoot, { cell: 5, glow: c3(1.9, 1.85, 1.6) });
+  shootRoom(k);
   box(-26.2, -23.4, 11.9, 13.4, s0 - 33.8, s0 - 8.2, col("#8b98a0"));
   await rest();
   G.wall([-23.6, 13.9, s0 - 8], [-23.6, 13.9, s0 - 34], 3, M.shootName, { cell: 6, glow: c3(1.5, 2.1, 2.1) });
@@ -668,7 +673,6 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   slab(-13.6, -10.4, 8, 8.4, -187.6, -184.4, col("#e8735a"));
   slab(-13.6, -10.4, 8.4, 11, -187.8, -187.4, col("#e8735a"));
   await rest();
-  slung([-24, 16, -136], [28, 14, -138], 3.4, 20);
   await rest();
   slung([-14, 24, -199], [44, 24, -199], 4, 20);
   const boats: [number, number, number][] = [[-30, -640, 26], [60, -900, 22], [-90, -1300, 20], [200, -560, 28]];
@@ -690,6 +694,10 @@ export async function gym(o: PlaceOptions): Promise<Place> {
 
   // ── the street's own things ──
   gymThings({ slab, bar, ball });
+  shoreGate(k);
+  await rest();
+  gymCorners(k);
+  await rest();
   const glossy = shines() ? new Shine(k.H) : undefined;
   await streetFront({ ...k, S: glossy }, "gym", rest);
   doors(k, k.D, GYM_DOORS, night);
@@ -846,9 +854,9 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     // (The bridge's two towers, red, and the lamps along its road.)
     { at: [-60, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [560, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [120, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }, { at: [380, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }] }, keep));
   // (Moths at the lamp over the arch.)
-  p.group.add(whenDark(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t)));
+  p.group.add(whenDark(dots(Array.from({ length: 6 }, () => ({ at: [20 + (k.rnd() - 0.5) * 2, 17 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t)));
   GYM_ST.parked = parkedOn("gym");
-  takeSolids(p.group, GYM_ST);
+  takeSolids(p.group, GYM_ST, true);
   await wholes(p.group, keep, o.rest ?? (() => undefined), parkedOn("gym"));
   await tighten(p.group, o.rest);
   return p;

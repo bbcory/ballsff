@@ -13,12 +13,13 @@ import { daylight } from "./town-day";
 import { at, chunk, col, type cones, type dots, People, softDot, TAU, type Keep, type Lamp, type PeopleLight, type Person } from "@/components/park/courts/kit";
 import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
-import { FIGURES, type FigureLook, type FigurePose } from "./people";
+import { Cast } from "./cast";
+import type { FigureLook, FigurePose } from "./people";
 import type { Scene } from "./street-scenes";
 import { CityFigures, facedSpot, strideOf, type Spot, standsAs } from "./figures";
 import type { Swap } from "./near-far";
 import { ofWalkers } from "./rain";
-import { type Body2, Strollers, WIDE } from "./strollers";
+import { Aside, type Body2, Strollers, WIDE } from "./strollers";
 import { ground, type Caster, type Paints, type Slab } from "./hoops-ground";
 import { sheets, textures } from "./hoops-sheets";
 
@@ -64,13 +65,13 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   /** A point a share of the way from a to b. */
   const mid = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   /** Floors of flats over a shop: `n` bays a floor from a to b (left to right as you face it), each one of `looks`. */
-  const flats = (a: V3, b: V3, y: number, floors: number, tall: number, n: number, looks: UV[], warm: number, cell = 4) => {
+  const flats = (a: V3, b: V3, y: number, floors: number, tall: number, n: number, looks: UV[], warm: number, cell = 4, k_ = 1) => {
     for (let f = 0; f < floors; f++)
       for (let i = 0; i < n; i++) {
         const [p, q] = [mid(a, b, i / n), mid(a, b, (i + 1) / n)];
         const lit = rnd() < warm;
         const k = 0.7 + rnd() * 0.8;
-        F.wall([p[0], y + f * tall, p[2]], [q[0], y + f * tall, q[2]], tall, looks[Math.floor(rnd() * looks.length)]!, { cell, glow: lit ? (rnd() < 0.15 ? c3(1.6 * k, 2.2 * k, 3.4 * k) : c3(3.4 * k, 2.7 * k, 1.9 * k)) : c3(0, 0, 0) });
+        F.wall([p[0], y + f * tall, p[2]], [q[0], y + f * tall, q[2]], tall, looks[Math.floor(rnd() * looks.length)]!, { cell, k: k_, glow: lit ? (rnd() < 0.15 ? c3(1.6 * k, 2.2 * k, 3.4 * k) : c3(3.4 * k, 2.7 * k, 1.9 * k)) : c3(0, 0, 0) });
       }
   };
   /** A plain block, no rounded edges (small things, and many of them). */
@@ -300,8 +301,10 @@ export async function finishPlace(k: Tools, o: {
   const faced = o.folk.filter(close).map(facedSpot);
   const folk = o.folk.filter((p) => !close(p));
   const swaps: Swap[] = [];
+  // (Nobody twice: cast.ts.)
+  const cast = new Cast();
   const spots: Spot[] = o.figures.map(([id, x, z, turn, y, pose]) => {
-    const look = FIGURES.find((q) => q.id === id)!;
+    const look = cast.at(id, x, z);
     const goes = o.live && (pose === "walk" || pose === "carry");
     if (!goes && (pose || !look.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * look.size, r: 0.75 });
     return { look, x, y, z, turn, ...(pose ? { pose } : {}) };
@@ -316,6 +319,8 @@ export async function finishPlace(k: Tools, o: {
   let stands: Body2[] = [];
   const goers = new Strollers((x, z) => about.may(x, z), () => [...stands, ...about.more()]);
   const goerSpot: number[] = [];
+  /** Who stands makes room for him (strollers.ts): where each is just now, by their place in `spots`. */
+  const now_ = new Map<number, [number, number]>(), room = new Aside((x, z) => about.may(x, z), () => goers.bodies());
   // (All by one lamp are one draw. Made one figure at a time with a rest between: built all at once they were a stutter for whoever walks meanwhile.)
   for (const [i, list] of by(spots, (q) => [q.x, q.z])) {
     await o.rest();
@@ -323,6 +328,10 @@ export async function finishPlace(k: Tools, o: {
     group.add(figs.group);
     list.forEach((sp, j) => void (sp.play && placed.set(playing!.spots.indexOf(sp), [figs, j])));
     if (o.live) list.forEach((sp, j) => void (sp.play || swaps.push({ look: sp.look, figs, i: j, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) })));
+    if (o.live) for (const [j, sp] of list.entries()) if (!sp.play && !/^(walk|carry|sit|rail|fence)/.test(sp.pose ?? (sp.way ? "" : sp.look.pose)) && (sp.y ?? 0) < 1) {
+      const now: [number, number] = [sp.x, sp.z];
+      now_.set(spots.indexOf(sp), now), room.add({ figs, i: j, turn: sp.turn, stride: strideOf(sp.look), at: now });
+    }
     if (o.live)
       list.forEach((sp, j) => {
         if (sp.pose !== "walk" && sp.pose !== "carry") return;
@@ -386,7 +395,7 @@ export async function finishPlace(k: Tools, o: {
   const lights = pass.lights(o.key as [number, number, number]);
   pass.done();
   const rains = o.live ? pass.rain(group, 24, () => ofWalkers(goers.all, (j) => spots[goerSpot[j]!]?.y ?? 0)) : null;
-  const stood: [number, number][] = [...folk.map((p): [number, number] => [p.x, p.z]), ...spots.filter((q) => !q.play && q.pose !== "walk" && q.pose !== "carry").map((q): [number, number] => [q.x, q.z]), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
+  const stood: [number, number][] = [...folk.map((p): [number, number] => [p.x, p.z]), ...spots.map((q, i) => ({ q, now: now_.get(i) ?? ([q.x, q.z] as [number, number]) })).filter(({ q }) => !q.play && q.pose !== "walk" && q.pose !== "carry").map(({ now }) => now), ...Object.values(o.spots).map((q): [number, number] => [q[0], q[2]])];
   stands = stood.map(([x, z]) => ({ x, z, r: WIDE }));
   const play = playing?.run((n, on, x = 0, y = 0, z = 0, turn = 0, phase = -1) => {
     const [figs, j] = placed.get(n)!;
@@ -411,6 +420,12 @@ export async function finishPlace(k: Tools, o: {
       if (shafts) shafts.visible = FINE.beams && daylight.lamps.value > 0.002;
       u.t.value = t;
       goers.step(t);
+      room.step(t);
+      stood.forEach(([x, z], i) => ((stands[i]!.x = x), (stands[i]!.z = z)));
+      for (const [spot, [x, z]] of now_) {
+        const [r, y] = [1.7 * spots[spot]!.look.size, (spots[spot]!.y ?? 0) + 0.05];
+        if (under.getX(spot * 4) !== Math.fround(x - r) || under.getZ(spot * 4) !== Math.fround(z + r)) [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], j) => under.setXYZ(spot * 4 + j, x + dx!, y, z + dz!)), (under.needsUpdate = true);
+      }
       rains?.(t);
       for (const [k, [x, z]] of goers.at().entries()) {
         const [spot, at] = [goerSpot[k]!, spots[goerSpot[k]!]!];

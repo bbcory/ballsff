@@ -24,7 +24,7 @@ export function shoulderBall(x: number[], y: number[], z: number[], sh: number, 
 
 const JACKETS = ["#27324f", "#6b4a32", "#3f5d48", "#4a4f58", "#8c3b2e"];
 
-export function clothes(pose: Cut, n: number, bare: boolean, shorts: boolean, walks: { pack: boolean; phone: boolean } | null): Piece[] {
+export function clothes(pose: Cut, n: number, bare: boolean, shorts: boolean, walks: { pack: boolean; phone: boolean; bag?: boolean } | null): Piece[] {
   const out: Piece[] = [];
   const add = (g: THREE.BufferGeometry, c: Piece["c"], limb = 0) => void out.push({ g, c, limb });
   const sh = 4.72 - pose.drop, hipY = 3.05 - pose.drop, L = pose.lean;
@@ -89,6 +89,12 @@ export function clothes(pose: Cut, n: number, bare: boolean, shorts: boolean, wa
       // A phone, swinging in the hand.
       const h = at(-1, (pose.left ?? pose.right).hand);
       add(new THREE.BoxGeometry(0.09, 0.5, 0.27).translate(h.x - 0.14, h.y - 0.14, h.z + 0.05), new THREE.Color("#171a22"), -2);
+    } else if (walks?.bag) {
+      // A paper bag from the shop by its two handles, something green looking out.
+      const h = at(1, pose.right.hand), paper = new THREE.Color(n % 2 ? "#cfa873" : "#f1ead9");
+      add(new THREE.BoxGeometry(0.34, 0.78, 0.66).translate(h.x + 0.1, h.y - 0.92, h.z), paper, 2);
+      for (const z of [-0.17, 0.17]) add(new THREE.BoxGeometry(0.05, 0.42, 0.05).translate(h.x + 0.1, h.y - 0.34, h.z + z), paper.clone().multiplyScalar(0.7), 2);
+      add(new THREE.SphereGeometry(0.17, 6, 4).scale(1, 1.3, 1).translate(h.x + 0.1, h.y - 0.5, h.z - 0.05), new THREE.Color("#4f9444"), 2);
     }
   }
   return out;
