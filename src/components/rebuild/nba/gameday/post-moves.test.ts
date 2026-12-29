@@ -19,7 +19,7 @@ it("draws nothing of it before the pack is here, or without a word from the rule
   expect(await want("nba-post")).toBe(true);
   expect(postLoops(man({}), true, false)).toBeNull();
   expect(postLoops(man({ stance: "back" }), true, false)).toEqual({ handle: "ps_set" });
-  expect(postLoops(man({ stance: "backed" }), false, true)).toEqual({ guard: "ps_lean-", low: true });
+  expect(postLoops(man({ stance: "backed" }), false, true)).toEqual({ guard: "ps_lean-", low: true, hoops: false });
   expect(postLoops(man({ stance: "back", shot: {} }), true, false)).toBeNull();
 });
 it("goes backwards in the post strides, and only then", () => {
