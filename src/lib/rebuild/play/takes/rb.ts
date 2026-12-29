@@ -4,13 +4,14 @@
  */
 import type { TakeRule } from "./rule";
 
-export type RbTake = "ankles" | "dozer" | "reel" | "daylight" | "cutback" | "frenzy" | "wreck" | "armor" | "slot" | "seer" | "caller" | "angry" | "extra";
+export type RbTake = "ankles" | "dozer" | "reel" | "daylight" | "cutback" | "frenzy" | "wreck" | "armor" | "slot" | "seer" | "caller" | "angry" | "extra" | "freight";
 
 export const RB_IDS: Record<string, RbTake> = {
   "main.shift": "ankles",
   "pure.shift": "reel",
   "hot.shift": "frenzy",
   "main.power": "dozer",
+  "hot.power": "freight",
   "pure.power": "wreck",
   "main.eyes": "daylight",
   "hot.eyes": "cutback",
@@ -30,6 +31,7 @@ export const RB_LINES: Record<RbTake, string> = {
   daylight: "The hole lights up before you have the ball, and past the line too. It can still close",
   cutback: "Hit the brakes, then go the other way at full speed. Not without the brakes",
   frenzy: "Your second juke in a row is as good as the first. The third one is tired",
+  freight: "Shoulder down, then keep tapping and you drag the tackler with you. A second man ends it",
   wreck: "Lower your shoulder and the ball stays in your arms. You are no faster for it",
   armor: "Break a tackle and you hardly slow down. You still have to break it",
   seer: "Ghosts show where the two nearest tacklers are headed. It is a guess, they can still turn",
@@ -52,6 +54,8 @@ export const RB = {
   cutback: { turn: 0.6, push: 0.45, accel: 75, side: 0.45 },
   /** The second juke, so long after the first: how much sooner it can come. */
   frenzy: { soon: 1.5, wait: 0.6 },
+  /** Dragging one man along: yards a second, seconds a tap, seconds in all, and how near a second man ends it. */
+  freight: { speed: 2.4, tap: 0.35, most: 1, second: 1.3 },
   /** Times the odds that the ball comes out while he powers through. */
   wreck: 0.2,
   /** What he keeps of his speed out of a broken tackle, and of the stagger. */
@@ -110,6 +114,7 @@ export const RB_RULES: Record<RbTake, TakeRule> = {
       return { wait: x.wait * RB.frenzy.wait, worth: 1 };
     },
   },
+  freight: { drags: RB.freight },
   wreck: {
     tackle: (p, { move }, { sim }) => ((sim.takeMemo["power"] = move === "power" ? 1 : 0), p),
     fumble: (chance, { sim }) => (sim.takeMemo["power"] ? chance * RB.wreck : chance),

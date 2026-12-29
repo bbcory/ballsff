@@ -37,6 +37,14 @@ export function knows(sim: any, me: string, skill: number, rng: Rng, id = "") {
       return this.duel?.how === "square" && rng.next() < 0.3 + skill * 0.4 ? this.hurdle() : juke.call(this, d);
     };
   }
+  if (what === "freight") {
+    // (He keeps tapping.)
+    const step = sim.step;
+    sim.step = function (this: any) {
+      if (this === sim && this.drag && this.tick % 12 === 0 && rng.next() < 0.4 + skill * 0.6) this.truck();
+      return step.call(this);
+    };
+  }
   if (what !== "cutback") return;
   const step = sim.step;
   let man = "", go = -9, way = 0;

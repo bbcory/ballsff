@@ -1142,6 +1142,7 @@ export class PlaySim {
     const stripping = me && this.stripT > 0 && !hit;
     p = his.tackle?.(p, { move: mv?.kind ?? null, fits, how, timed }, this.ctx(c)) ?? p;
     p = this.rule(e.id).hit?.(p, this.ctx(e)) ?? p;
+    const hauled = this.drag?.e === e.id;
     p = clamp(p, 0.1, 0.97) * (held ? 0.3 : 1) * (stripping ? 0.62 : 1);
     this.mv = null;
     const sure = this.mine(e);
@@ -1149,7 +1150,7 @@ export class PlaySim {
     const lined = this.gap?.me === c.id && e.id === this.gap.foe && this.gap.said?.k !== "through";
     if (lined) p = Math.min(0.97, p + HOLE.lined);
     else if (this.gap?.me === c.id && timed && fits === 2 && !held && mv!.worth >= HOLE.fresh) p = 0;
-    if (this.o.rng.next() >= p && !(sure && this.luck(TACKLE.again(sure) * (e.role.startsWith("DL") ? 1 : COVER.grip)))) {
+    if (!hauled && this.o.rng.next() >= p && !(sure && this.luck(TACKLE.again(sure) * (e.role.startsWith("DL") ? 1 : COVER.grip)))) {
       // He gets away.
       if (mv && fits > 0) {
         const clean = timed && fits === 2;
@@ -1180,6 +1181,15 @@ export class PlaySim {
       }
       if (sure && !e.role.startsWith("DL")) e.stun *= 1 - COVER.back(sure);
       e.how = undefined;
+      return false;
+    }
+    // (One man, and the runner's shoulder was down: he takes him along for a few steps.)
+    const pull = his.drags;
+    if (pull && !hauled && mv?.kind === "power" && fits > 0 && !hit && !wrap && !this.ents.some((x) => x.side === "d" && x !== e && !x.blk && x.stun <= 0 && dist(x.x, x.y, c.x, c.y) < pull.second + 0.6)) {
+      this.drag = { e: e.id, till: this.t + pull.tap, last: this.t + pull.most, tap: pull.tap, speed: pull.speed, second: pull.second, x: e.x - c.x, y: e.y - c.y };
+      c.vx *= 0.3;
+      c.vy *= 0.3;
+      this.takeSaid(`drag:${c.id}:${e.id}`);
       return false;
     }
     c.pose = "down";
@@ -2127,6 +2137,8 @@ export class PlaySim {
   /** Lower the shoulder: slower for a moment, harder to bring down. Power decides how much. */
   truck() {
     this.rec("o", "truck");
+    // (Dragging a man along: each tap is a little more.)
+    if (this.drag) return (this.drag = { ...this.drag, till: Math.min(this.drag.last, this.t + this.drag.tap) }), true;
     if (this.arc) return this.makeMove("power", 1);
     if (!this.hasBall() || this.moveCd > 0) return false;
     this.truckT = 0.45;
@@ -2854,6 +2866,15 @@ export class PlaySim {
   }
   private ctx(me: Ent): Ctx {
     return { sim: this, me };
+  }
+  /** Freight Train (takes/rb.ts): the man he is dragging along, until when, and the end of it whatever he taps. Never changed in place: a copy of the down looks ahead with the same one. */
+  private drag: { e: string; till: number; last: number; tap: number; speed: number; second: number; x: number; y: number } | null = null;
+  /** One step of it. True: it is over and he goes down. */
+  private hauls(c: Ent): Ent | null {
+    const g = this.drag!, e = this.byId.get(g.e)!;
+    [e.x, e.y, e.vx, e.vy, e.stun] = [c.x + g.x, c.y + g.y, c.vx, c.vy, 0.2];
+    const second = this.ents.some((x) => x.side === "d" && x !== e && !x.blk && x.stun <= 0 && dist(x.x, x.y, c.x, c.y) < g.second);
+    return this.t >= g.till || second ? e : null;
   }
   /** A takeover rule's own notes between its hooks, and its word to the screen and the sounds. */
   takeMemo: Record<string, number> = {};
@@ -3587,6 +3608,7 @@ export class PlaySim {
       if (own) sp *= 1 + Math.max(this.runT < CARRY.burstFor ? CARRY.burst(own) : 0, kind === "pass" && this.runT < CARRY.turnFor ? CARRY.turn(own) : 0);
       // With the ball he cuts harder than he does running a route: agility is how sharp.
       carrier.accel = (15 + (A(carrier.p, "acc", 65) - 60) * 0.3) * clamp(1.25 + (A(carrier.p, "agi", 70) - 60) * 0.05, 1.1, 3.2);
+      if (this.drag) sp = Math.min(sp, this.drag.speed);
       const runs = this.rule(carrier.id).run;
       if (runs) ({ sp, accel: carrier.accel } = runs({ sp, accel: carrier.accel }, this.ctx(carrier)));
       const diving = this.diveT > 0;
@@ -3629,6 +3651,11 @@ export class PlaySim {
       }
       if (this.arc) {
         this.seeTacklers(carrier);
+        if (this.drag) {
+          const e = this.hauls(carrier);
+          if (e) this.collide(e, carrier, { kind, air, gain });
+          return;
+        }
         for (const e of this.ents) {
           if (e.side !== "d" || e.stun > 0) continue;
           // (Through the hole: nobody who has a man on him gets a hand on him there, and the man he beat has none to give.)

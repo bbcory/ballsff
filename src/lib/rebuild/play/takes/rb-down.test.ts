@@ -9,7 +9,7 @@ import { RB, type RbTake } from "./rb";
 
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const down = (seed: number, what?: RbTake) => {
-  const off = L(6), make = (take?: object) => new PlaySim({ off, def: L(20), play: RUN_PLAYS[seed % RUN_PLAYS.length]!, look: "zone", los: 40, rng: makeRng(seed), ...take } as never);
+  const off = L(6), make = (take?: object) => new PlaySim({ off, def: L(20), play: RUN_PLAYS[seed % RUN_PLAYS.length]!, look: "zone", los: 40, rng: makeRng(seed), arcade: { o: 0, d: 0 }, ...take } as never);
   const by = make().runner?.id;
   return make(what && by ? { take: { by, what } } : {});
 };
@@ -26,6 +26,25 @@ describe("in a real down", () => {
       expect(got).toBe(play(down(i)));
     }
     expect([most, some > 0]).toEqual([RB.seer.men, true]);
+  });
+  it("Freight Train: he drags one man on, never faster than a walk, never longer than a second, and it always ends", () => {
+    let seen = 0;
+    for (let i = 0; i < 40; i++) {
+      const s = down(i, "freight") as any;
+      let from: number | null = null, at = 0;
+      s.snap();
+      for (let k = 0; k < 1500 && !s.result; k++) {
+        botStep(s);
+        if (s.phase === "run" && s.duel && s.duel.eta < 0.12) s.truck();
+        s.step();
+        const c = s.byId.get(s.o.take?.by);
+        if (s.drag && from === null) (from = c.y), (at = s.t), seen++;
+        if (s.drag) (s.truck(), expect(s.t - at).toBeLessThan(RB.freight.most + 0.05));
+      }
+      expect(s.result).toBeTruthy();
+      if (from !== null) expect(s.byId.get(s.o.take.by).y - from).toBeLessThan(RB.freight.speed * RB.freight.most + 0.8);
+    }
+    expect(seen).toBeGreaterThan(0);
   });
   it("nobody else's down has ghosts in it", () => { const s = down(1); play(s, () => expect(s.hunters()).toEqual([])); });
 });
