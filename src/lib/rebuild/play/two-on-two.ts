@@ -50,8 +50,6 @@ export const TWO = {
   open: 2.7, tight: 1.9, /** At the end of his patience he puts it up for a man with at least so much: a jump ball. */ last: 0.7, settles: 0.35,
   /** A ball's way: so many yards a second, and so long in the air at least and at most. */
   pace: 19, air: [0.75, 1.9],
-  /** So much harder to a man who gets free where the field ends (only with the corner who thinks). */
-  fires: 1.4,
   /** How far off his throws are (yards, and more for every yard). */
   wild: [0.22, 0.018],
   /** A corner whom the other receiver is in the way of: this near. */
@@ -126,6 +124,8 @@ export interface Throws {
   back: number;
   /** The ball: yards a second, seconds more for a flat and for a high one, the least and the most in the air. */
   pace: number;
+  /** So much harder to a man who gets free where the field ends, with the corner who thinks (measured: the others are no better with it, the hard thrower worse). */
+  fires?: number;
   flat: number;
   high: number;
   air: readonly [number, number];
@@ -136,7 +136,7 @@ export interface Throws {
 }
 export const ARMS: Readonly<Record<Arm, Throws>> = {
   // Waits for the open man.
-  calm: { open: TWO.open, last: TWO.last, late: TWO.late, first: TWO.first, back: 0.75, pace: TWO.pace, flat: 0.12, high: 0.42, air: [TWO.air[0], 1.7], wild: 1, lobs: 0 },
+  calm: { open: TWO.open, last: TWO.last, late: TWO.late, first: TWO.first, back: 0.75, pace: TWO.pace, fires: 1.4, flat: 0.12, high: 0.42, air: [TWO.air[0], 1.7], wild: 1, lobs: 0 },
   // Hard and flat, there at once.
   loud: { open: 2.9, last: 0.7, late: 3.6, first: 1.35, back: 0.75, pace: 30, flat: 0.05, high: 0.12, air: [0.5, 1.15], wild: 1.4, lobs: 0 },
   // High and soft, it hangs; he takes his time.
@@ -392,7 +392,7 @@ export class TwoOnTwo extends AirPractice {
       // the air until the corner he had left five yards behind was back.)
       if (this.head && m === this.first1) {
         const inside = [Math.max(1.8, Math.min(FIELD_W - 1.8, x)), Math.min(y, this.room.far - 1.5)] as const;
-        if (inside[0] !== x || inside[1] !== y) fires = TWO.fires;
+        if (inside[0] !== x || inside[1] !== y) fires = A.fires ?? 1;
         [x, y] = inside;
       }
     }
