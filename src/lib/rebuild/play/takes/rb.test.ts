@@ -35,6 +35,24 @@ describe("the runner's takeovers", () => {
     const l = RB_RULES.daylight.lane!;
     expect([l.after!(9), l.early, l.far![0] > LANE_ENDS]).toEqual([0, true, true]);
   });
+  it("Juke Frenzy: the second in a row is fresh, the first and the third are what they always were", () => {
+    const c = at(), mv = (t: number, kind: "juke" | "spin" = "juke") => ((c.sim.t = t), RB_RULES.frenzy.move!({ kind, tired: 1, wait: 0.5, worth: 0.4 }, c).worth);
+    expect([mv(1), mv(1.6), mv(2.2), mv(6), mv(6.4, "spin")]).toEqual([0.4, 1, 0.4, 0.4, 0.4]);
+  });
+  it("Wrecking Ball: held on to with his shoulder down, not otherwise, and never for sure", () => {
+    const c = at(), r = RB_RULES.wreck, x = { fits: 1, how: "side" as const, timed: true };
+    expect(r.tackle!(0.5, { ...x, move: "power" }, c)).toBe(0.5);
+    expect(r.fumble!(0.1, c)).toBeCloseTo(0.1 * RB.wreck);
+    r.tackle!(0.5, { ...x, move: "juke" }, c);
+    expect(r.fumble!(0.1, c)).toBe(0.1);
+  });
+  it("Body Armor: a broken tackle takes little of his speed", () => {
+    const b = RB_RULES.armor.beaten!({ stun: 0.9, keep: 0.5, stumble: 0.4, move: null, clean: false }, at());
+    expect([b.keep, b.stun, b.stumble < 0.15]).toEqual([RB.armor.keep, 0.9, true]);
+  });
+  it("Slot Receiver: short cuts only", () => {
+    expect([RB_RULES.slot.cut!(0.2, at({}, { y: 5 })) > 0.5, RB_RULES.slot.cut!(0.2, at({}, { y: 14 }))]).toEqual([true, 0.2]);
+  });
   it("Cutback King: brakes, then the other way at once; not without the brakes, not the same way, not too late", () => {
     const go = (brakes: boolean, want: number, wait = 0.3) => {
       const c = at({ jukeT: brakes ? 0.2 : 0 }, { vx: 5 }), run = RB_RULES.cutback.run!;

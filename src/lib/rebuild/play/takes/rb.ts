@@ -4,14 +4,18 @@
  */
 import type { TakeRule } from "./rule";
 
-export type RbTake = "ankles" | "dozer" | "reel" | "daylight" | "cutback";
+export type RbTake = "ankles" | "dozer" | "reel" | "daylight" | "cutback" | "frenzy" | "wreck" | "armor" | "slot";
 
 export const RB_IDS: Record<string, RbTake> = {
   "main.shift": "ankles",
   "pure.shift": "reel",
+  "hot.shift": "frenzy",
   "main.power": "dozer",
+  "pure.power": "wreck",
   "main.eyes": "daylight",
   "hot.eyes": "cutback",
+  "main.block": "armor",
+  "pure.catch": "slot",
 };
 
 /** The line under its name. */
@@ -21,6 +25,10 @@ export const RB_LINES: Record<RbTake, string> = {
   dozer: "Run through a man and keep going. A second one right behind him is trouble",
   daylight: "The hole lights up before you have the ball, and past the line too. It can still close",
   cutback: "Hit the brakes, then go the other way at full speed. Not without the brakes",
+  frenzy: "Your second juke in a row is as good as the first. The third one is tired",
+  wreck: "Lower your shoulder and the ball stays in your arms. You are no faster for it",
+  armor: "Break a tackle and you hardly slow down. You still have to break it",
+  slot: "Cut short and the man on you turns the wrong way. Deep down the field it does nothing",
 };
 
 export const RB = {
@@ -32,6 +40,14 @@ export const RB = {
   dozer: { keep: 0.96, stagger: 0.03, next: 0.09, soon: 1 },
   /** After the brakes (swipe down): so long he may turn, for so long it pushes him, how hard he cuts, and how much of a turn it takes (0 to 1, sideways). */
   cutback: { turn: 0.6, push: 0.45, accel: 75, side: 0.45 },
+  /** The second juke, so long after the first: how much sooner it can come. */
+  frenzy: { soon: 1.5, wait: 0.6 },
+  /** Times the odds that the ball comes out while he powers through. */
+  wreck: 0.2,
+  /** What he keeps of his speed out of a broken tackle, and of the stagger. */
+  armor: { keep: 0.85, stagger: 0.25 },
+  /** Added to what a cut is worth against the man on him, no deeper than this (yards). */
+  slot: { worth: 0.35, deep: 8 },
 } as const;
 
 export const RB_RULES: Record<RbTake, TakeRule> = {
@@ -67,4 +83,24 @@ export const RB_RULES: Record<RbTake, TakeRule> = {
       return sim.t < (m["push"] ?? -9) ? { sp: Math.max(sp, me.top * 0.97), accel: Math.max(accel, RB.cutback.accel) } : { sp, accel };
     },
   },
+  frenzy: {
+    move: (x, { sim }) => {
+      const m = sim.takeMemo;
+      if (x.kind !== "juke") return x;
+      const row = sim.t - (m["juke"] ?? -9) < RB.frenzy.soon ? (m["row"] ?? 0) + 1 : 1;
+      [m["juke"], m["row"]] = [sim.t, row];
+      if (row !== 2) return x;
+      sim.takeSaid("frenzy");
+      return { wait: x.wait * RB.frenzy.wait, worth: 1 };
+    },
+  },
+  wreck: {
+    tackle: (p, { move }, { sim }) => ((sim.takeMemo["power"] = move === "power" ? 1 : 0), p),
+    fumble: (chance, { sim }) => (sim.takeMemo["power"] ? chance * RB.wreck : chance),
+  },
+  armor: {
+    // (Past a move in time he keeps it all as it is: this is for the arm that was on him.)
+    beaten: (x) => ({ ...x, keep: Math.max(x.keep, RB.armor.keep), stumble: x.stumble * RB.armor.stagger }),
+  },
+  slot: { cut: (worth, { me }) => (me.y <= RB.slot.deep ? worth + RB.slot.worth : worth) },
 };

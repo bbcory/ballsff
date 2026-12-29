@@ -99,8 +99,6 @@ export class FootEar extends Ear {
   private yards = 0;
   /** When the ball last came into hands (air.ts), and who is off the ground: by a jump or a dive. */
   private snapped = -9;
-  /** Daylight: his lane has lit up on this down. */
-  private dawn = false;
   private gasped = -99;
   private aloft = new Map<string, string>();
   constructor(venue: Venue, roll?: Rand) {
@@ -173,22 +171,13 @@ export class FootEar extends Ear {
     this.say(this.stone ? "downStone" : "downGrass", 0.5, this.at(m));
   }
 
-  /** The runner's takeovers (takes/rb.ts), each with its own sound: the fooled man slides and hits the grass, the one run over takes it on the pads, the turf tears as he turns. */
+  /** The runner's takeovers (takes/rb.ts). Only what is on for everybody (switches.ts): the man a juke fooled hits the grass, the one run over takes it on the pads first. */
   private takes(word: string, [, move, by, who]: string[], s: PlaySim, ball: Where): boolean {
     const t = s.o?.take;
-    if (word === "cutback") return this.say(this.stone ? "plantStone" : "plantGrass", 0.75, ball), true;
     if (word !== "beat" || !t || t.by !== by) return false;
     const at = this.at(this.man(s, who)) ?? ball;
-    if (t.what === "ankles" && move === "juke") {
-      this.say(this.stone ? "slipStone" : "slipGrass", 0.6, at);
-      this.ground(at, 0.34, 0.32);
-      this.crowd("ooh", 1, 0.2);
-    } else if (t.what === "dozer" && move === "power") {
-      this.say("padsHard", 0.85, at);
-      this.say("thump", 0.7, at, 0.02);
-      this.ground(at, 0.45, 0.4);
-      this.crowd("ooh", 1.1, 0.2);
-    } else if (t.what === "reel" && move === "hurdle") this.crowd("up", 1, 0.1);
+    if (t.what === "ankles" && move === "juke") this.ground(at, 0.34, 0.32);
+    else if (t.what === "dozer" && move === "power") this.say("padsHard", 0.8, at), this.ground(at, 0.42, 0.4);
     else return false;
     return true;
   }
@@ -208,7 +197,6 @@ export class FootEar extends Ear {
       );
     if (this.takes(word, e.split(":"), s, ball)) return;
     if (word === "snap") {
-      this.dawn = false;
       this.say("leather", 0.16, ball);
       this.say("line", 0.26, ball, 0.2);
       this.yards = 0;
@@ -753,8 +741,6 @@ export class FootEar extends Ear {
   frame(s: PlaySim, me: string | null, down: number, dt: number) {
     this.calm(dt);
     if (dt <= 0) return;
-    // (Daylight: one small clear note as the hole lights up.)
-    if (!this.dawn && s.lane && s.o?.take?.what === "daylight") (this.dawn = true), this.say("gold", 0.34, this.see(s.ball.x, s.ball.y));
     const m = this.man(s, me);
     if (m && down >= 0 && (s.phase === "run" || s.phase === "ret") && s.ball.held === me) {
       const v = Math.hypot(m.vx, m.vy);
