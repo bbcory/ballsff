@@ -3,6 +3,7 @@
  * (design.ts), so what's on the card is what the players run. Depth past ten yards is squeezed so a go route and a
  * hitch both fit; everything short of that is to scale.
  */
+import { DEF_FORMS, type DefForm } from "@/lib/rebuild/formations";
 import { ALIGN, FIELD_W, formOf, LOOKS, MID, OL_X, SLOTS, spotsOf, ZONES, type DefLook, type Formation, type Play, type Route, type Slot } from "@/lib/rebuild/play/design";
 
 const TOP = 15.5;
@@ -109,6 +110,23 @@ export function FormArt({ form, className = "" }: { form: Formation; className?:
         <circle key={s} cx={form.at[s][0]} cy={Y(form.at[s][1])} r="1.3" className="jp-first jp-fill" />
       ))}
       <circle cx={MID} cy={Y(form.under ? -1.9 : form.at.QB[1])} r="1.3" className="jp-man" />
+    </svg>
+  );
+}
+
+/** A front: its eleven where the lineup page has them, the man it brings in (and 3-4's two stood-up edge men) lit. */
+export function FrontArt({ front, className = "" }: { front: DefForm; className?: string }) {
+  const spots = DEF_FORMS.find((f) => f.id === front)!.spots;
+  const lit = (x: (typeof spots)[number]) => !!x.extra || (front === "34" && x.pos === "EDGE") || (front === "nickel" && x.pos === "CB" && x.i === 2);
+  return (
+    <svg viewBox={VB} preserveAspectRatio="xMidYMid meet" className={className} aria-hidden>
+      <Grass />
+      {OL_X.map((x) => (
+        <circle key={x} cx={x} cy={Y(-0.9)} r="0.7" className="jp-ghost" />
+      ))}
+      {spots.map((x) => (
+        <circle key={`${x.pos}${x.i}`} cx={(x.x / 100) * FIELD_W} cy={Y(x.y < 0.5 ? 1.2 : x.y < 1.5 ? 4.8 : 11.5)} r="1.15" className={lit(x) ? "jp-first jp-fill" : "jp-man"} />
+      ))}
     </svg>
   );
 }
