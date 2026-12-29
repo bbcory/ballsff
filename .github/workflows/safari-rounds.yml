@@ -13,14 +13,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5]
-        version: [live, new]
-        engine: [webkit, chrome]
+        # To check a version: put its pushed id in sha, pick how many runs in n, push this branch. Mac only (WebKit).
+        n: [1, 2]
+        version: [offer]
+        engine: [webkit]
         include:
-          - version: live
-            sha: f3ce61bf472fe676cc69a8cd2f5ad9a80ced60c2
-          - version: new
-            sha: 038f5b934232d075acca869473cd4c481a872dc3
+          - version: offer
+            sha: 2ae20834c18154bd768d4224978dbc398d8da215
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,9 +57,10 @@ jobs:
         run: |
           f="$RUNNER_TEMP/gate.log"; [ -f "$f" ] || exit 0
           r=$(grep -c "back in the City:" "$f" || true)
-          last=$(grep "^MEM" "$f" | tail -1 | cut -c1-220)
-          why=$(grep -E "^(CRASH EVENT|STOPPED|END:|WEBGL)" "$f" | cut -c1-140 | tr '\n' ' ')
-          echo "::notice title=${{ matrix.engine }} ${{ matrix.version }} ${{ matrix.n }}::rounds $r of 5. $why LAST $last"
+          first=$(grep "^LOAD first:" "$f" | awk '{print $3}')
+          mem=$(grep "back in the City:" "$f" | sed -E 's/.*round ([0-9]+),.*our graphics ([0-9]+) MB.*graphics-process:([0-9]+) web:([0-9]+).*/r\1 ours \2 gpu \3 web \4/' | tr '\n' ';')
+          why=$(grep -E "^(CRASH EVENT|STOPPED)" "$f" | cut -c1-160 | tr '\n' ' ')
+          echo "::notice title=${{ matrix.version }} ${{ matrix.n }}::rounds $r of 5, first City $first s; $mem ${why:-no crash}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
