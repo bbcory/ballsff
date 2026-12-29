@@ -119,4 +119,10 @@ if (field) {
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
 // reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). At once: at a run he is at the top two seconds after the cover lifts.
 else void getFoot().catch(() => undefined);
+// (He is where he will stand: the screen around the page may take its cover off.)
+try {
+  if (window.parent !== window) (window.parent as unknown as { BB_TOWN?: { walking?: () => void } }).BB_TOWN?.walking?.();
+} catch {
+  // (Somebody else's page around it.)
+}
 document.title = "done";

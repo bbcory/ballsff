@@ -26,6 +26,7 @@ import { closeStart } from "./hoops-close";
 import { gymFine, hoopsFine } from "./hoops-fine";
 import { BOSS } from "./hoops-paint";
 import { WALLS } from "./walls";
+import { SCENES } from "./street-scenes";
 import { chalkFront, FRONT_WHO, parkedOn, streetFront } from "./street-front";
 import { Shine, shines } from "./shine";
 import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
@@ -114,7 +115,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
   G.wall([10, 21, gz - 1.5], [-10, 21, gz - 1.5], 4.7, M.hoops, { cell: 5, tint: c3(1.9, 1.75, 1.6), glow: c3(2.6, 1.8, 1.1) });
   halos.push({ at: [0, 23, gz + 2], size: 20, kind: 0, c: c3(0.5, 0.24, 0.1) });
   // The rim that hangs in the middle of it, on four chains, for whoever can get up there.
-  const [ry, rr2] = [10, 0.95];
+  // (Higher than a rim is played at: walked under, it came down across the top of an upright picture.)
+  const [ry, rr2] = [13.5, 0.95];
   await rest();
   k.T.add(new THREE.TorusGeometry(rr2, 0.09, 6, 18).rotateX(R), col("#e8532a"), new THREE.Matrix4().makeTranslation(0, ry, gz));
   await rest();
@@ -261,6 +263,34 @@ export async function street(o: PlaceOptions): Promise<Place> {
   tube(98, -76, 43, 51, 4, 4, col("#8a5a44"));
   await rest();
   k.T.add(new THREE.ConeGeometry(4.4, 2.6, 10), col("#6d4a35"), new THREE.Matrix4().makeTranslation(98, 52.3, -76));
+  // Past the Cage, looking out sideways, the ground ran bare to the sky: the Ring Line on its bank, a street of
+  // low houses behind it and a water tower. Far and calm.
+  if (WALLS) {
+    slab(90, 99, 0, 4, -40, 110, col("#8d8578"));
+    for (const x of [92.2, 96.4]) bar([x, 4.35, -40], [x, 4.35, 110], 0.22, col("#3a3f48"));
+    for (let z = -38; z < 110; z += 6) slab(91, 97.6, 4, 4.2, z, z + 1.6, col("#6f5a45"));
+    for (let z = -40; z <= 110; z += 10) tube(89.6, z, 0.5, 4.6, 0.14, 0.14, col("#6a7078"));
+    bar([89.6, 4.5, -40], [89.6, 4.5, 110], 0.1, col("#6a7078"));
+    const looks = [
+      [L.coralPlain, L.coralBay, 30],
+      [L.creamBay[0]!, L.creamBay, 24],
+      [L.brickPlain, L.brickBay, 34],
+      [L.coralPlain, L.coralBay, 24],
+      [L.creamBay[0]!, L.creamBay, 30],
+    ] as const;
+    for (const [i, [plain, bays, h]] of looks.entries()) {
+      const [z0, z1] = [-50 + i * 33, -50 + i * 33 + 31];
+      F.wall([114, 0, z0], [114, 0, z1], h - 10.5, plain, { cell: 9 });
+      await rest();
+      flats([114, 0, z0], [114, 0, z1], h - 10.5, 1, 10.5, 3, bays, 0.5);
+      F.wall([140, 0, z0], [114, 0, z0], h, plain, { cell: 12 });
+      slab(113.3, 140, h, h + 1.2, z0 - 0.4, z1 + 0.4, col("#e6dccb"));
+    }
+    for (const [dx, dz] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]] as const) tube(122 + dx, -4 + dz, 24, 44, 0.4, 0.4, col("#3a3f48"));
+    tube(122, -4, 44, 54, 6, 6, col("#8a5a44"));
+    k.T.add(new THREE.ConeGeometry(6.6, 3.8, 10), col("#6d4a35"), new THREE.Matrix4().makeTranslation(122, 55.9, -4));
+    block({ x0: 114, x1: 140, y0: 0, y1: 34, z0: -50, z1: 113 });
+  }
   // Further on: the lot nobody has built on, with its sign; the tram's stop with old arena seats.
   fence([26, 0.5, -186], [26, 0.5, -126], 6);
   await rest();
@@ -478,6 +508,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     figures,
     folk,
     walks,
+    scene: SCENES.hoops(night),
     paint: {
       road(c) {
         dashes(c, 24, -96);
@@ -528,6 +559,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     cam: { wide: { fov: 42, from: [5.4, 6.4, 38], to: [1.4, 12, -60], you: [-3.4, 0, 14, Math.PI - 0.35] }, tall: { fov: 64, from: [2, 5.6, 34], to: [2, 13, -46], you: [-1.6, 0, 15, Math.PI - 0.25] } },
   });
   // (What stands blocks, and only that: solids.ts.)
+  HOOPS_ST.parked = parkedOn("hoops");
   await takeSolidsSoft(made.group, HOOPS_ST, o.rest ?? (() => undefined), true);
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
   await wholes(made.group, keep, o.rest ?? (() => undefined), parkedOn("hoops"));
@@ -809,6 +841,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     ],
     folk,
     walks,
+    scene: SCENES.gym(night),
     paint: {
       road(c, r) {
         // A whole court worn into the road, long after its paint was new.
@@ -888,6 +921,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     { at: [-60, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [560, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [120, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }, { at: [380, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }] }, keep));
   // (Moths at the lamp over the arch.)
   p.group.add(whenDark(dots(Array.from({ length: 6 }, () => ({ at: [22 + (k.rnd() - 0.5) * 3, 18 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t)));
+  GYM_ST.parked = parkedOn("gym");
   takeSolids(p.group, GYM_ST);
   await wholes(p.group, keep, o.rest ?? (() => undefined), parkedOn("gym"));
   return p;

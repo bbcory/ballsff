@@ -13,6 +13,7 @@ import { FLASH_COLS, INK_AT, INK_ROWS, inkFor, inkSpec, needsNew, NEW_AT } from 
 import type { FootballKit } from "./hero-football";
 import type { HeroSpec, Kit } from "./hero";
 import { bandOf, sockTop, tailor, wearGear } from "./hero-gear";
+import { MOUTH_FN, MOUTH_GLSL, MOUTH_MOVES } from "./mouth";
 import { HAIR_GLSL, hairMap, type HairMap, LIP_Y, locks, mapUniforms, NOISE } from "./hero-hair";
 import { fleshOf, type HairDef, heroOf, weightsOf } from "./hero-look";
 import {
@@ -897,7 +898,7 @@ function whiskers(g: Pile, skin: Part, m: HairMap, level: Level) {
   const gap = [0.0062, 0.0098][level]!;
   const was = g.mode;
   g.mode = "hair";
-  const spots: [V3, V3][] = [];
+  const spots: [V3, V3, V3][] = [];
   let roll = 7;
   const next = () => (roll = (Math.imul(roll, 1664525) + 1013904223) >>> 0) / 4294967296;
   for (let t = 0; t < skin.ix.length; t += 3) {
@@ -907,6 +908,8 @@ function whiskers(g: Pile, skin: Part, m: HairMap, level: Level) {
       (i) => [skin.pos[i * 3]!, skin.pos[i * 3 + 1]! - UP, skin.pos[i * 3 + 2]!] as V3,
     );
     const N = tri.map((i) => [skin.nor[i * 3]!, skin.nor[i * 3 + 1]!, skin.nor[i * 3 + 2]!] as V3);
+    // (The same corners on the resting head, where the mouth is measured.)
+    const R = tri.map((i) => [skin.rest[i * 3]!, skin.rest[i * 3 + 1]! - UP, skin.rest[i * 3 + 2]!] as V3);
     const [u, v] = [P[1]!.map((x, k) => x - P[0]![k]!), P[2]!.map((x, k) => x - P[0]![k]!)];
     const area =
       0.5 *
@@ -920,12 +923,12 @@ function whiskers(g: Pile, skin: Part, m: HairMap, level: Level) {
       if (a + b > 1) [a, b] = [1 - a, 1 - b];
       const at = (Q: V3[]) =>
         [0, 1, 2].map((k) => Q[0]![k]! * (1 - a - b) + Q[1]![k]! * a + Q[2]![k]! * b) as V3;
-      spots.push([at(P), at(N)]);
+      spots.push([at(P), at(N), at(R)]);
     }
   }
   // From the bottom up, so every row covers the roots of the one under it.
   spots.sort((a, b) => a[0][1] - b[0][1]);
-  for (const [p, nn] of spots) {
+  for (const [p, nn, rest] of spots) {
     if (p[1] > LIP_Y - 0.004 && Math.abs(p[0]) < 0.03) continue;
     if (taken.some((t) => Math.hypot(t[0] - p[0], t[1] - p[1], t[2] - p[2]) < gap)) continue;
     taken.push(p);
@@ -943,6 +946,7 @@ function whiskers(g: Pile, skin: Part, m: HairMap, level: Level) {
         p[2] + nn[2] * out - 0.12 * len * t * (1 - low),
       ]);
     }
+    const first = g.p.length / 3;
     tube(
       g,
       pts,
@@ -952,6 +956,10 @@ function whiskers(g: Pile, skin: Part, m: HairMap, level: Level) {
       [0, 0, 0, LOCK],
       { flat: 1.5, side: [nn[2], 0, -nn[0]] },
     );
+    // Where each corner of the lock is on the resting head, told from its root: the mouth moves it and clears it by that.
+    const root = [0, 1, 2].map((k) => g.p[first * 3 + k]!);
+    for (let v = first; v < g.p.length / 3; v++)
+      for (let k = 0; k < 3; k++) g.r[v * 4 + k] = rest[k]! + g.p[v * 3 + k]! - root[k]!;
   }
   g.mode = was;
 }
@@ -1042,8 +1050,8 @@ interface Paint {
 }
 const GLSL = `
 varying vec4 vK; varying vec4 vR; flat varying int vKind; float isSkin = 0.0;
-uniform sampler2D kitT; uniform vec3 toneC, lipC, hairC, tipC, beardC, browC, irisC, edgeC, bodyC, inkC, shoeC, accentC, soleC, sockC; uniform vec4 browK, markK; uniform vec3 rootK; uniform vec4 lidK, lookK; uniform float cutK, gloveOn, coilK; uniform vec4 sleeveL, sleeveR; uniform vec3 gloveC, pantsC, stripeC, cageC; uniform sampler2D shellT; uniform int sideK; uniform int inkOn[6];
-${HAIR_GLSL}${NOISE}
+uniform sampler2D kitT; uniform vec3 toneC, lipC, hairC, tipC, beardC, browC, irisC, edgeC, bodyC, inkC, shoeC, accentC, soleC, sockC; uniform vec4 browK, markK; uniform vec3 rootK; uniform vec4 lidK, lookK; uniform float cutK, gloveOn, coilK; uniform vec4 moodK; uniform vec2 moodE; uniform vec4 sleeveL, sleeveR; uniform vec3 gloveC, pantsC, stripeC, cageC; uniform sampler2D shellT; uniform int sideK; uniform int inkOn[6]; uniform vec4 mouthK, moodL; uniform vec3 moodG; varying vec3 vM;
+${HAIR_GLSL}${NOISE}${MOUTH_FN}
 /** Fine hairs, longer than they are wide. */
 float hairs( vec3 q ) { float a = atan( q.x, q.z - 0.018 ); return vn( vec2( a * 74.0, q.y * 190.0 ) ) * 0.6 + vn( vec2( a * 150.0, q.y * 330.0 ) ) * 0.4; }
 float aa( float d ) { float w = max( fwidth( d ) * 0.75, 1e-5 ); return 1.0 - smoothstep( -w, w, d ); }
@@ -1159,16 +1167,7 @@ int kind = vKind; float rough = 0.62; vec3 col; float rimK = 1.0; vec3 q = vec3(
 float open = mix( kind == 0 ? 0.86 : 0.74, 1.0, smoothstep( 0.15, 0.95, vK.x ) );
 if ( kind == 0 ) {
   isSkin = 1.0; float ear = vK.z; float front = step( 0.028, q.z );
-  // Lips: his own skin, a little deeper above and rosier below, with a soft edge; then the line between them.
-  float ml = ax / 0.0238; float md = max( 0.0, 1.0 - ml * ml ); float my = q.y - 0.8987 - 0.0012 * ml * ml;
-  float upL = smoothstep( 0.0012, -0.0006, my - 0.0056 * pow( md, 0.7 ) * ( 0.84 + 0.30 * exp( - pow( ( ml - 0.30 ) / 0.22, 2.0 ) ) ) ) * step( 0.0, my );
-  float loL = smoothstep( 0.0014, -0.0006, - my - 0.0072 * pow( md, 0.8 ) ) * step( my, 0.0 );
-  float lip = ( upL + loL ) * front * step( ml, 1.02 );
-  col = mix( toneC, lipC, clamp( upL * 0.62 + loL * 0.85, 0.0, 1.0 ) * front * step( ml, 1.02 ) ); col *= 1.0 - 0.16 * upL * front * step( ml, 1.02 );
-  col *= 1.0 + 0.16 * front * exp( - pow( ( my + 0.0040 ) / 0.0016, 2.0 ) - ml * ml * 5.0 );
-  col *= 1.0 - 0.30 * front * exp( - pow( ( my + 0.0095 ) / 0.0022, 2.0 ) - ml * ml * 3.0 );
-  col *= 1.0 - 0.78 * front * aa( abs( my ) - 0.00085 * ( 1.0 - 0.55 * ml ) ) * step( ml, 1.0 );
-  col *= 1.0 - 0.34 * front * exp( - pow( ( ax - 0.0246 ) / 0.0018, 2.0 ) - pow( ( q.y - 0.9000 ) / 0.0026, 2.0 ) );
+${MOUTH_GLSL}
   col *= 1.0 - 0.62 * smoothstep( 1.0, 0.55, length( ( vec3( ax, q.yz ) - vec3( 0.0074, 0.9142, 0.0885 ) ) * vec3( 230.0, 330.0, 130.0 ) ) );
   float face = smoothstep( 0.866, 0.876, q.y ) * step( 0.02, q.z );
   // Warm cheeks, nose and ears: one soft tint each.
@@ -1196,6 +1195,7 @@ if ( kind == 0 ) {
     float deep = 1.0 - smoothstep( 0.022, 0.13, dot( toneC, vec3( 0.2126, 0.7152, 0.0722 ) ) );
     col = mix( col, col * 1.6 + vec3( 0.062, 0.040, 0.030 ), deep * inkNear );
     col = mix( col, mix( col * 0.012 + vec3( 0.007, 0.008, 0.011 ), vec3( 0.0015, 0.002, 0.004 ), deep ), ink ); isSkin *= 1.0 - 0.85 * ink; }
+  isSkin *= 1.0 - hole;
   // A sleeve goes up inside the jersey and turns into its color there: an arm he lifts shows no edge, and no dark shoulder.
   { vec4 sl = vR.x > 0.0 ? sleeveL : sleeveR; if ( sl.a > 0.5 && ax > 0.13 && vR.y < 0.86 ) { float wr = downArm( vR.xyz ) + 0.002; float g = aa( wr ); float al = dot( vec3( ax, vR.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ); vec3 cl = mix( bodyC * 0.8, sl.rgb, smoothstep( 0.058, 0.074, al ) ); col = mix( col, cl * mix( 0.72, 1.0, smoothstep( 0.0, 0.004, - wr ) ) * open, g ); isSkin *= 1.0 - g; } }
   if ( gloveOn > 0.5 && ax > 0.2 && vR.y < 0.75 ) { float gl = downArm( vR.xyz ) + 0.006; float g = aa( - gl ); col = mix( col, mix( gloveC, edgeC, aa( abs( gl - 0.006 ) - 0.0035 ) ), g ); isSkin *= 1.0 - g; }
@@ -1203,21 +1203,23 @@ if ( kind == 0 ) {
   float wv = patK == 1 ? 0.62 + 0.38 * smoothstep( -0.3, 0.3, sin( distance( q, vec3( 0.0, 1.03, -0.03 ) ) * 640.0 + 1.2 * sin( q.x * 120.0 ) ) ) : 1.0;
   float hr = hairs( q ); float grow = hs * mix( fadeK.z, 1.0, fd ) * rootK.x * wv;
   col = mix( col, hairC * ( 0.62 + 0.62 * hr ), clamp( grow * 1.5 - ( 1.0 - hr ) * 0.75 * ( 1.0 - grow * 0.75 ), 0.0, 0.96 ) );
-  float bd = beardAt( q, lip, ear ); float br0 = bd * rootK.y;
+  float bd = beardAt( q, max( lip, hole ), ear ); float br0 = bd * rootK.y;
   col = mix( col, beardC * ( 0.62 + 0.62 * hr ), clamp( br0 * 1.45 - ( 1.0 - hr ) * 0.8 * ( 1.0 - br0 * 0.7 ), 0.0, 0.94 ) );
   // Brows: one bold stroke each, thick by the nose and tapering out.
-  float bx = ( ax - 0.0305 ) / browK.z; float mid = 0.9735 + browK.y * ( 1.0 - ( bx - 0.25 ) * ( bx - 0.25 ) ) + browK.w * ( ax - 0.0305 );
+  float bx = ( ax - 0.0305 ) / browK.z; float mid = 0.9735 + moodG.x * step( 0.0, q.x ) + browK.y * ( 1.0 - ( bx - 0.25 ) * ( bx - 0.25 ) ) + browK.w * ( ax - 0.0305 ) + 0.0068 * moodK.w + 0.0125 * moodK.z * ( 0.45 - smoothstep( 0.010, 0.046, ax ) );
   float br = max( abs( q.y - mid ) - browK.x * 0.5 * sqrt( clamp( 1.0 - pow( max( abs( bx ), 0.0 ), 5.0 ), 0.0, 1.0 ) ) * mix( 1.12, 0.62, smoothstep( -0.6, 1.0, bx ) ), ( abs( bx ) - 1.0 ) * 0.02 );
   float hb = vn( vec2( ( ax * 0.86 + q.y * 0.5 ) * 1150.0, ( q.y * 0.86 - ax * 0.5 ) * 260.0 ) ); float b = aa( br + ( hb - 0.6 ) * 0.0008 ) * step( 0.03, q.z ) * mix( 0.93, 1.0, hb );
   if ( cutK > 0.5 && q.x > 0.0 ) { float s = abs( q.x + ( q.y - 0.972 ) * 0.35 - 0.0400 ); if ( cutK > 1.5 ) s = min( s, abs( q.x + ( q.y - 0.972 ) * 0.35 - 0.0352 ) ); b *= smoothstep( 0.0007, 0.0011, s ); }
   col = mix( col, browC, b );
   rough = mix( 0.56 - 0.12 * lip, 0.95, max( b, max( hs * 0.8, bd * step( 0.4, rootK.y ) ) ) );
+  // (Inside his mouth nothing shines but the teeth, a little, and no light comes round an edge.)
+  rough = mix( rough, mix( 0.95, 0.5, toothK ), hole ); rimK *= 1.0 - hole;
   col *= mix( vec3( open, open * mix( open, 1.0, 0.4 ), open * mix( open, 1.0, 0.4 ) ), vec3( open ), 0.4 );
   // The eye: drawn, so it is as sharp as the screen from any distance. u goes out from his nose, v up.
   float u = ax - 0.0318, v = q.y - 0.9428 - 0.13 * u; float sd = q.x < 0.0 ? -1.0 : 1.0; float s = abs( u ) / 0.0202;
   if ( front > 0.5 && s < 1.45 && abs( v ) < 0.030 ) {
     float t = clamp( abs( u + 0.0016 ) / 0.0202, 0.0, 1.0 );
-    float up0 = min( lidK.x * pow( 1.0 - pow( t, 2.4 ), 0.72 ), lidK.z - 0.05 * max( u, 0.0 ) ), dn = - lidK.y * pow( 1.0 - pow( clamp( abs( u - 0.0022 ) / 0.0202, 0.0, 1.0 ), 2.6 ), 0.8 );
+    float up0 = min( lidK.x * pow( 1.0 - pow( t, 2.4 ), 0.72 ), lidK.z - 0.05 * max( u, 0.0 ) ) * moodE.x, dn = - lidK.y * moodE.y * pow( 1.0 - pow( clamp( abs( u - 0.0022 ) / 0.0202, 0.0, 1.0 ), 2.6 ), 0.8 );
     float up = mix( up0, dn + 0.0004, lookK.z ); float edge = aa( s - 1.0 );
     // The fold over it, and the shade it lies in.
     float fold = up0 + 0.0050 - 0.0016 * t; col *= 1.0 - 0.42 * exp( - pow( ( v - fold ) / 0.0009, 2.0 ) ) * smoothstep( 1.28, 0.75, s );
@@ -1225,7 +1227,7 @@ if ( kind == 0 ) {
     col *= 1.0 - 0.22 * exp( - pow( ( v - dn + 0.0042 ) / 0.0018, 2.0 ) ) * smoothstep( 1.1, 0.5, s );
     float e = aa( max( v - up, dn - v ) ) * edge;
     vec3 ec = vec3( 0.90, 0.885, 0.87 ) * ( 1.0 - 0.30 * smoothstep( 0.45, 1.0, s ) );
-    vec2 c = vec2( u + 0.0014 - lookK.x * sd, v + 0.0002 - lookK.y ); float rr = length( c ), an = atan( c.y, c.x );
+    vec2 c = vec2( u + 0.0014 - ( lookK.x + moodG.y ) * sd, v + 0.0002 - lookK.y - moodG.z ); float rr = length( c ), an = atan( c.y, c.x );
     vec3 ic = mix( irisC * 2.4 + 0.035, irisC * 0.75, smoothstep( -0.0075, 0.0060, c.y ) ) * ( 0.82 + 0.36 * vn( vec2( an * 5.0 + 20.0, rr * 420.0 ) ) );
     ec = mix( irisC * 0.16, ec, smoothstep( 0.0099, 0.0106, rr ) ); ec = mix( ic, ec, smoothstep( 0.0087, 0.0096, rr ) ); ec = mix( vec3( 0.006 ), ec, smoothstep( 0.0045, 0.0051, rr ) );
     ec *= mix( 0.34, 1.0, smoothstep( 0.0002, 0.0058, up - v ) );
@@ -1240,6 +1242,7 @@ if ( kind == 0 ) {
   }
 } else if ( kind == ${K.hair} || kind == ${K.beard} ) {
   if ( kind == ${K.beard} && vR.w < 1.5 && beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 ) discard;
+  if ( kind == ${K.beard} && mouthBare( vM ) ) discard;
   vec3 base = kind == ${K.beard} ? beardC : mix( hairC, tipC, smoothstep( 0.45, 0.62, vK.x ) ); float lit;
   if ( vR.w > 2.5 ) { float sw = sin( 6.2832 * vMapUv.x + vMapUv.y * 6.5 + vK.z * 6.0 ); lit = mix( 0.34, 1.22, smoothstep( 0.42, 0.95, vK.x ) ) * mix( 0.80, 1.14, smoothstep( -0.5, 0.6, sw ) ) * ( 0.90 + 0.20 * vK.z ); }
   else if ( vR.w > 1.5 ) {
@@ -1423,6 +1426,13 @@ function bodyMat(
       value: new THREE.Vector4(b[0] / 1000 + 0.0012, b[1] / 1000, b[2] / 1000, b[3] / 1000),
     },
     lidK: { value: new THREE.Vector4(l.lid[0], l.lid[1], l.lid[2], 0) },
+    // (What he shows while he talks or listens in a career's scene: career/tale/feel.ts. As it stands, the face he was made with.)
+    moodK: { value: new THREE.Vector4(0, 0, 0, 0) },
+    moodE: { value: new THREE.Vector2(1, 1) },
+    // (The mouth by itself, its lines, and a brow and a glance of its own: mouth.ts.)
+    mouthK: { value: new THREE.Vector4(0, 0, 0, 0) },
+    moodL: { value: new THREE.Vector4(0, 0, 0, 0) },
+    moodG: { value: new THREE.Vector3(0, 0, 0) },
     lookK: { value: l.look },
     coilK: { value: (l.map.h.curl ?? 0) >= 0.8 ? 1 : 0 },
     cutK: { value: l.brow.cut === "two" ? 2 : l.brow.cut === "one" ? 1 : 0 },
@@ -1468,11 +1478,11 @@ function bodyMat(
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nattribute vec4 aK; attribute vec4 aR; varying vec4 vK; varying vec4 vR; flat varying int vKind;",
+        "#include <common>\nattribute vec4 aK; attribute vec4 aR; varying vec4 vK; varying vec4 vR; flat varying int vKind; uniform vec4 mouthK, moodK, moodL; varying vec3 vM;",
       )
       .replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nvK = aK; vR = aR; vKind = int( aK.w * 255.0 + 0.5 );",
+        `#include <begin_vertex>\nvK = aK; vR = aR; vKind = int( aK.w * 255.0 + 0.5 );${MOUTH_MOVES}`,
       );
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform vec3 uEdge; uniform float uEdgeDark; uniform float uFade;\n${cutPaint(glsl, paint)[0]}`)
@@ -1486,6 +1496,7 @@ function bodyMat(
       );
   };
   m.customProgramCacheKey = () => `${st ? `arcade-6-${st.key}` : "arcade-6"}+${[...worn].sort().join(".")}`;
+  m.userData["face"] = { mouth: u.moodK.value, eyes: u.moodE.value, lips: u.mouthK.value, lines: u.moodL.value, more: u.moodG.value };
   return m;
 }
 /**

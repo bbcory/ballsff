@@ -1,6 +1,7 @@
 /** Your player in 3D. Turn him with your thumb. Falls back to his number when the phone can't draw him. */
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { CareerPlayer } from "@/lib/career/contract";
+import { type Feeling, HIMSELF } from "./how-he-feels";
 import type { PlayerView, Shot } from "./player3d-view";
 
 /** True while a game or a drill is up: the menus' player is taken down so the game has the phone's graphics to itself. */
@@ -42,7 +43,7 @@ export function Figure(p: FigureProps) {
   return off ? <div className={`cr-figure ${p.className ?? ""}`} aria-hidden /> : <LiveFigure {...p} />;
 }
 type FigureProps = Parameters<typeof LiveFigure>[0];
-function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = false, turn, stage = 0, className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; /** Football, arcade look: he has his helmet on. */ helmet?: boolean; /** Goes up by one: he turns round once. */ turn?: number | undefined; /** Inches: the camera keeps room for somebody this tall, so his height shows. */ stage?: number; className?: string }) {
+function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = false, turn, stage = 0, lives = null, feeling, className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; /** Football, arcade look: he has his helmet on. */ helmet?: boolean; /** Goes up by one: he turns round once. */ turn?: number | undefined; /** Inches: the camera keeps room for somebody this tall, so his height shows. */ stage?: number; /** He lives there and does not only stand (arcade look; alive.ts). */ lives?: PlayerView["lives"]; /** With `lives`: how his career is going. */ feeling?: Feeling | undefined; className?: string }) {
   /** The canvas is put in by hand, so that it can move to the next screen with him on it. */
   const box = useRef<HTMLDivElement>(null);
   const view = useRef<PlayerView | null>(null);
@@ -52,6 +53,7 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
   slotNow.current = slot;
   const [before, setBefore] = useState(() => lastOf.get(slot) ?? null);
   const drag = useRef<number | null>(null);
+  const down = useRef<{ x: number; y: number; t: number } | null>(null);
   const gear = player.gear[outfit] ?? {};
   // Everything his looks depend on, so he's only rebuilt when one of them changes.
   const key = JSON.stringify([player.id, player.sport, player.last, player.num, player.body, player.look, gear, colors, helmet]);
@@ -111,6 +113,12 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
     if (view.current) view.current.stageHt = stage;
   }, [state, stage]);
   useEffect(() => {
+    view.current?.live(lives);
+  }, [state, lives]);
+  useEffect(() => {
+    if (view.current) view.current.feeling = feeling ?? HIMSELF;
+  }, [state, feeling]);
+  useEffect(() => {
     if (state !== "on") return;
     let gone = false;
     // The man handed on is this very one: nothing to build.
@@ -154,6 +162,7 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
       aria-label="Your player"
       onPointerDown={(e) => {
         drag.current = e.clientX;
+        down.current = { x: e.clientX, y: e.clientY, t: e.timeStamp };
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
@@ -161,7 +170,12 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
         view.current?.spin((e.clientX - drag.current) * 0.012);
         drag.current = e.clientX;
       }}
-      onPointerUp={() => (drag.current = null)}
+      onPointerUp={(e) => {
+        drag.current = null;
+        // A tap, not a turn: where he lives he answers it.
+        const d = down.current;
+        if (d && e.timeStamp - d.t < 350 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 9) view.current?.tapped();
+      }}
       onPointerCancel={() => (drag.current = null)}
     >
       {before && <img src={before} alt="" className="cr-figure-before" draggable={false} />}

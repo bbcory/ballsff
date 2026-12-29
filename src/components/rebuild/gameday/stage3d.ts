@@ -3281,14 +3281,15 @@ export class Stage {
   private threw1: { passer: Passer; has: boolean; way: 1 | -1 } | null = null;
   private wasPasser: string | null = null;
   private throwing(sim: PlaySim) {
-    const s = sim as unknown as OneRules & { passer?: Passer | null; way?: number; kind?: string; cb?: { y: number; vy: number } | null; wr: { y: number; vy: number } }, f = sim.free;
+    const s = sim as unknown as OneRules & { throwsAt?: number; passer?: Passer | null; way?: number; kind?: string; cb?: { y: number; vy: number } | null; wr: { y: number; vy: number } }, f = sim.free;
     this.threw1 = null;
     if (!f || s.passer || (f.feel ?? "A") === "A" || typeof s.throwAt0 !== "number" || !this.real) return;
     let back = false;
     for (const a of this.airMen.values()) if (a.flick) back = true;
     // (He waits until the corner is in front of his man, but not far: how long that takes at the speed they have.)
-    let likely = s.throwAt0;
-    if (s.cb && Number.isFinite(likely) && s.gone < 0) {
+    // (And one who looks until his man is open says himself when: open-one.ts.)
+    let likely = s.throwsAt ?? s.throwAt0;
+    if (s.throwsAt === undefined && s.cb && Number.isFinite(likely) && s.gone < 0) {
       const w1 = (s.way ?? 1) < 0 ? -1 : 1, lead = (s.cb.y - s.wr.y) * w1, more = (s.cb.vy - s.wr.vy) * w1, last = s.throwAt0 + WAITS;
       for (likely = Math.max(likely, sim.t); likely < last; likely += 0.05) if (((l) => l > 0.3 && l < AHEAD1)(lead + more * (likely - sim.t))) break;
       likely = Math.min(likely, last);

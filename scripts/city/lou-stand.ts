@@ -11,14 +11,61 @@ type Slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: num
 
 /** What the board says until somebody writes on it. */
 let words = "THE ROOKIE", part = 1, size = 1, smear = 0, under = "", below = 1, paint = false;
-const boards: (() => void)[] = [];
+/** Writes the board of the stand that was built last: only that one. A list of them all held every Coral Street ever built, 137 MB each. */
+let redraw: () => void = () => {};
 /** The name the sandwich goes by (the career's: his own, or whoever Lou gave it to). */
 /** `part`: how much of it is written yet (0 to 1); `big`: a size bigger; `wiped`: how far a cloth has gone over it (0 to 1). */
 export function setLou(name: string, o: { part?: number; big?: boolean; wiped?: number; /** Small under the name, and how much of it is written yet. */ under?: string; below?: number; /** Painted, not chalked. */ paint?: boolean } = {}) {
   words = name.toUpperCase().slice(0, 18);
   [part, size, smear] = [o.part ?? 1, o.big ? 1.28 : 1, o.wiped ?? 0];
   [under, below, paint] = [o.under ?? "", o.below ?? 1, !!o.paint];
-  for (const draw of boards) draw();
+  redraw();
+}
+
+/** (Outside `louStand`: made inside it, the drawing kept the street's whole builder alive with it.) */
+function chalk(cv: HTMLCanvasElement, map: THREE.CanvasTexture): () => void {
+  return () => {
+    const c = cv.getContext("2d")!;
+    c.fillStyle = "#1c2a26";
+    c.fillRect(0, 0, 360, 270);
+    c.strokeStyle = "#a9804c";
+    c.lineWidth = 16;
+    c.strokeRect(0, 0, 360, 270);
+    text(c, "TODAY'S SANDWICH", 180, 48, SIGN(30), "#8fd0cc", "center", 320);
+    // (Written from the left; a cloth goes over it from the left too, and leaves it cloudy.)
+    c.save();
+    c.beginPath();
+    c.rect(18 + smear * 324, 60, 324 * Math.max(0, part - smear), 112);
+    c.clip();
+    if (paint) {
+      c.fillStyle = "#c8423a";
+      c.fillRect(20, 70, 320, 88);
+      text(c, words, 183, 137, HAND(72 * size), "#1b2233", "center", 300);
+    }
+    text(c, words, 180, under ? 122 : 134, HAND((under ? 60 : 72) * size), paint ? "#ffd978" : "#f6efe2", "center", paint ? 300 : 316);
+    c.restore();
+    if (smear > 0) {
+      c.save();
+      c.beginPath();
+      c.rect(18, 60, smear * 324, 112);
+      c.clip();
+      c.fillStyle = "rgba(246,239,226,.1)";
+      for (let i = 0; i < 5; i++) c.fillRect(24 + i * 9, 74 + i * 17, 300 - i * 14, 13);
+      c.restore();
+    }
+    if (under) {
+      c.save();
+      c.beginPath();
+      c.rect(18, 142, 324 * below, 36);
+      c.clip();
+      text(c, under, 180, 170, HAND(34), "#f6efe2", "center", 300);
+      c.restore();
+    }
+    c.fillStyle = "#f0b84a";
+    c.fillRect(56, 180, 248, 4);
+    text(c, "4", 180, 226, HAND(52), "#f0b84a");
+    map.needsUpdate = true;
+  };
 }
 
 export function louStand(o: { slab: Slab; group: THREE.Group; night: boolean; sx0: number; sx1: number; sz0: number; sz1: number }) {
@@ -90,50 +137,9 @@ export function louStand(o: { slab: Slab; group: THREE.Group; night: boolean; sx
   const map = new THREE.CanvasTexture(cv);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
-  const draw = () => {
-    const c = cv.getContext("2d")!;
-    c.fillStyle = "#1c2a26";
-    c.fillRect(0, 0, 360, 270);
-    c.strokeStyle = "#a9804c";
-    c.lineWidth = 16;
-    c.strokeRect(0, 0, 360, 270);
-    text(c, "TODAY'S SANDWICH", 180, 48, SIGN(30), "#8fd0cc", "center", 320);
-    // (Written from the left; a cloth goes over it from the left too, and leaves it cloudy.)
-    c.save();
-    c.beginPath();
-    c.rect(18 + smear * 324, 60, 324 * Math.max(0, part - smear), 112);
-    c.clip();
-    if (paint) {
-      c.fillStyle = "#c8423a";
-      c.fillRect(20, 70, 320, 88);
-      text(c, words, 183, 137, HAND(72 * size), "#1b2233", "center", 300);
-    }
-    text(c, words, 180, under ? 122 : 134, HAND((under ? 60 : 72) * size), paint ? "#ffd978" : "#f6efe2", "center", paint ? 300 : 316);
-    c.restore();
-    if (smear > 0) {
-      c.save();
-      c.beginPath();
-      c.rect(18, 60, smear * 324, 112);
-      c.clip();
-      c.fillStyle = "rgba(246,239,226,.1)";
-      for (let i = 0; i < 5; i++) c.fillRect(24 + i * 9, 74 + i * 17, 300 - i * 14, 13);
-      c.restore();
-    }
-    if (under) {
-      c.save();
-      c.beginPath();
-      c.rect(18, 142, 324 * below, 36);
-      c.clip();
-      text(c, under, 180, 170, HAND(34), "#f6efe2", "center", 300);
-      c.restore();
-    }
-    c.fillStyle = "#f0b84a";
-    c.fillRect(56, 180, 248, 4);
-    text(c, "4", 180, 226, HAND(52), "#f0b84a");
-    map.needsUpdate = true;
-  };
+  const draw = chalk(cv, map);
   draw();
-  boards.push(draw);
+  redraw = draw;
   const board = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.7), new THREE.MeshBasicMaterial({ map, color: o.night ? 0xb8ab98 : 0xd8d4cc, toneMapped: false }));
   board.position.set(sx0 + 3.2, 2.1, sz1 + 0.16);
   o.group.add(board);

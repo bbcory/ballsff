@@ -11,6 +11,8 @@ import { AirPractice, oneOnOne, orderOf, practiceLos, RUNS, THROWS, type AirEnd,
 import { type Break, CoverOne, coverOne } from "@/lib/rebuild/play/cover-one";
 import { coverQb } from "@/lib/rebuild/play/cover-qb";
 import { realQbOn } from "@/lib/park/football/one/real-qb";
+import { getOpenOn } from "@/lib/park/football/one/open";
+import { openOne } from "@/lib/rebuild/play/open-one";
 import { TwoOnTwo } from "@/lib/rebuild/play/two-on-two";
 import { YouCover } from "@/lib/rebuild/play/you-cover";
 import { watchScreen } from "@/lib/rebuild/phone-report";
@@ -180,6 +182,8 @@ export interface AirFlow {
  * theirs then, so nothing of this screen's stands at the top but the button for the feel.
  */
 export interface OneHooks {
+  /** Somebody's very first three balls: the corner is kind (rebuild/play/open-one.ts). */
+  gentle?(): boolean;
   /** The ball that comes next; null: none yet, the go is over. It is asked again in every picture until there is one. */
   next(): { mode: AirMode; kind: Throw; level: number; side: 1 | -1; /** He covers: which way his man breaks. */ breaks?: Break | undefined } | null;
   /** It makes its downs itself (TWO ON TWO: lib/park/football/two/drive.ts); null: not yet. In place of `next`. */
@@ -331,7 +335,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (!one && was && k > 0 && (m === "corner") === (was.mode === "corner")) return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!, side = asked?.side ?? (k % 2 ? 1 : -1), seed = set ? 500 : freshSeed();
     // (The rules make its balls themselves: where they start, how much sooner each comes.)
-    const born = (rng: ReturnType<typeof makeRng>): AirPractice => one && asked?.breaks ? (realQbOn() ? coverQb : coverOne)({ off, def, play, rng }, asked.breaks, side, level, props.current.feel) : one && m === "covered" ? (one.make?.({ off, def, play }) ?? oneOnOne({ off, def, play, rng }, kind, side, level, props.current.feel)) : new AirPractice({ off, def, play, los: practiceLos(), rng }, m, kind, side, level, room, !!flow || !!set || m === "corner");
+    const born = (rng: ReturnType<typeof makeRng>): AirPractice => one && asked?.breaks ? (realQbOn() ? coverQb({ off, def, play, rng }, asked.breaks, side, level, props.current.feel, one.gentle?.()) : coverOne({ off, def, play, rng }, asked.breaks, side, level, props.current.feel)) : one && m === "covered" ? (one.make?.({ off, def, play }) ?? (getOpenOn() ? openOne({ off, def, play, rng }, kind, side, level, props.current.feel, one.gentle?.()) : oneOnOne({ off, def, play, rng }, kind, side, level, props.current.feel))) : new AirPractice({ off, def, play, los: practiceLos(), rng }, m, kind, side, level, room, !!flow || !!set || m === "corner");
     const s = (sim.current = born(makeRng(seed)));
     if (was) s.takes(was);
     s.feel = props.current.feel;

@@ -26,7 +26,7 @@ export const QUEUE = { dee: [12.8, 2], renata: [8.4, 2.6], moe: [3.6, 1.6] } as 
 export const BOXES: readonly Box2[] = [
   { name: "Lou's stand", x0: 14, x1: 26, z0: -5.2, z1: 7.2 },
   { name: "Lou's board", x0: 11.5, x1: 14, z0: 8.8, z1: 10 },
-  { name: "the game board", x0: -19.5, x1: -16.3, z0: 2.3, z1: 3.6 },
+  { name: "the game board", x0: -19.5, x1: -16.3, z0: 5.9, z1: 7.2 },
   { name: "the barber's bench", x0: -23.6, x1: -21.5, z0: -53.2, z1: -46.8 },
   { name: "the bench", x0: -14.6, x1: -12.6, z0: -25.2, z1: -18.8 },
   { name: "the green box", x0: -13.8, x1: -12.2, z0: -12.6, z1: -11 },

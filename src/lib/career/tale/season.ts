@@ -333,7 +333,8 @@ export function tookPlace(s: CareerSave, m: Moment): CareerSave {
 /** A season in a line or two, out of what the league wrote down. */
 export function inShort(l: SeasonLine | undefined, d: Pick<Season, "n">): string[] {
   if (!l) return [`Season ${d.n} went by.`];
-  const first = `Season ${d.n}: ${l.gp} ${l.gp === 1 ? "game" : "games"} for the ${l.team}, ${l.gs > l.gp / 2 ? "most of them as a starter" : "most of them off the bench"}. They finished ${l.record}${l.finish ? `. ${l.finish}` : ""}.`;
+  // (The card it is on is titled "Season N" already.)
+  const first = `${l.gp} ${l.gp === 1 ? "game" : "games"} for the ${l.team}, ${l.gs > l.gp / 2 ? "most of them as a starter" : "most of them off the bench"}. They finished ${l.record}${l.finish ? `. ${l.finish}` : ""}.`;
   return [first.replace(/\.\.$/, "."), ...(l.awards.length ? [`${l.awards.slice(0, 2).join(", ")}.`] : [])];
 }
 

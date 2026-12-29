@@ -1080,6 +1080,10 @@ export class Rig {
   /** The body he is really drawn with; the small skeleton in here only says what he should be doing. */
   private ath: Athlete | null = null;
   /** Which feet are down in the picture (athlete.ts); −1 = this body doesn't say. */
+  /** His built body, when he has one (a scene's faces). */
+  get built(): Athlete | null {
+    return this.ath;
+  }
   get feet() {
     return this.ath?.feet ?? -1;
   }

@@ -21,12 +21,15 @@ import { Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { heroLook } from "@/lib/career/hero-look";
 import { standTall } from "@/components/rebuild/athlete/hero-stand";
 import { Talker } from "@/components/rebuild/athlete/talk";
+import { Face, isMood } from "@/components/rebuild/athlete/mood";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import type { Held } from "./holds";
+import { Alive } from "./alive";
+import { type Feeling, HIMSELF } from "./how-he-feels";
 import { Rig, type TeamLook } from "@/components/rebuild/nba/gameday/player3d";
 
-export type Shot = "full" | "head" | "body" | "feet" | "face";
+export type Shot = "full" | "head" | "body" | "feet" | "face" | "bust";
 export interface ViewOf {
   id: string;
   last: string;
@@ -80,10 +83,10 @@ function entOf(v: ViewOf): Ent {
 }
 
 /** Where the camera looks and how close, by what is being edited: height as a share of his, distance in heights. */
-const SHOTS: Record<Shot, [number, number]> = { full: [0.53, 2.75], head: [0.905, 0.62], face: [0.915, 0.46], body: [0.7, 1.5], feet: [0.2, 1.35] };
+const SHOTS: Record<Shot, [number, number]> = { full: [0.53, 2.75], head: [0.905, 0.62], face: [0.915, 0.46], body: [0.7, 1.5], bust: [0.82, 1.1], feet: [0.2, 1.35] };
 
 /** The arcade man's head is bigger and higher. */
-const ARCADE_SHOTS: Record<Shot, [number, number]> = { full: [0.555, 2.78], head: [0.952, 1.02], face: [0.955, 0.82], body: [0.76, 1.62], feet: [0.17, 1.35] };
+const ARCADE_SHOTS: Record<Shot, [number, number]> = { full: [0.555, 2.78], head: [0.952, 1.02], face: [0.955, 0.82], body: [0.76, 1.62], bust: [0.87, 1.16], feet: [0.17, 1.35] };
 const _hd = new THREE.Vector3();
 
 export class PlayerView {
@@ -166,7 +169,7 @@ export class PlayerView {
   }
   private report: Watched | null = null;
   /** One picture of this man, or nothing when somebody else was asked for meanwhile. */
-  async snap(v: ViewOf, shot: Shot, near = 1, turn?: number): Promise<string | null> {
+  async snap(v: ViewOf, shot: Shot, near = 1, turn?: number, faces: readonly string[] = [], each?: (i: number, pic: string) => void): Promise<string | null> {
     await this.show(v);
     if (this.dead || !this.rig) return null;
     this.look(shot);
@@ -176,7 +179,19 @@ export class PlayerView {
     this.to = [...this.at];
     // (Twice: the first settles his pose and puts his head where the camera looks for it.)
     for (const dt of [0.2, 0.2]) this.draw(dt);
-    return this.canvas.toDataURL("image/webp", 0.8);
+    const pic = this.canvas.toDataURL("image/webp", 0.8);
+    // (The same man with each of the faces he pulls: only numbers his head's paint reads, so he is not made again.)
+    // ("back": from behind, for the edge of a picture that is somebody else's.)
+    const front = this.turn;
+    faces.forEach((show, i) => {
+      this.turn = this.turnTo = show === "back" ? Math.sign(front || 1) * (Math.PI - 0.62) : front;
+      this.feel(show);
+      this.draw(0);
+      each?.(i, this.canvas.toDataURL("image/webp", 0.8));
+    });
+    this.turn = this.turnTo = front;
+    if (faces.length) this.feel(null);
+    return pic;
   }
   /** What is on it now, to stand in while the next screen gets its own one ready. */
   keep(): string | null {
@@ -222,6 +237,7 @@ export class PlayerView {
     this.retire();
     this.rig = rig;
     this.ent = ent;
+    this.sport = v.sport;
     const holder = new THREE.Group();
     holder.add(rig.root);
     if (v.sport === "nfl") {
@@ -249,38 +265,54 @@ export class PlayerView {
   }
   // ── a talk: several people kept, one of them live at a time (tale/live.ts) ──
   /** Whoever was brought, by name, out of sight until it is his turn. */
-  private cast = new Map<string, { rig: Rig; ent: Ent; pads: PlayerView["pads"]; held: Held | null; talker: Talker }>();
+  private cast = new Map<string, { rig: Rig; ent: Ent; pads: PlayerView["pads"]; held: Held | null; talker: Talker; faced: Face }>();
   /** Who speaks now: he moves like somebody who talks and not like a man on a stand. */
   private talker: Talker | null = null;
+  private faced: Face | null = null;
+  /**
+   * How whoever is on now feels about the line on screen: a word and how much of it ("smile:10", "sad:5"), or nothing. `mine`: it is his own line, else he
+   * listens. A live one gets there in a quarter of a second, and his mouth goes with the words as long as `talker.speaks`; a still one is there at once.
+   */
+  feel(show: string | null, mine = true) {
+    const body = this.rig?.body;
+    if (!body) return;
+    const [word = "", tenths] = (show ?? "").split(":"), m = isMood(word) ? word : "calm", k = Number(tenths ?? 10) / 10;
+    this.faced ??= new Face(body);
+    if (mine) this.faced.feels(m, k);
+    else this.faced.listens(m, k);
+    if (!this.talker) this.faced.still();
+  }
   /** Makes somebody for later. False when it could not be done, or the scene is gone. */
   async bring(who: string, v: ViewOf, seed: number): Promise<boolean> {
     if (this.dead || this.cast.has(who)) return !this.dead;
     // (Made as anybody here is, while whoever speaks waits a moment in his last picture.)
-    const [rig, ent, pads, held] = [this.rig, this.ent, this.pads, this.held];
+    const [rig, ent, pads, held, was] = [this.rig, this.ent, this.pads, this.held, this.faced];
     [this.rig, this.ent, this.pads, this.held] = [null, null, null, null];
     await this.show(v);
     const made = this.rig as Rig | null;
     if (made?.body && this.ent) {
-      const talker = new Talker(made.body, seed);
-      this.cast.set(who, { rig: made, ent: this.ent, pads: this.pads, held: this.held, talker });
+      const talker = new Talker(made.body, seed), faced = new Face(made.body, seed);
+      this.cast.set(who, { rig: made, ent: this.ent, pads: this.pads, held: this.held, talker, faced });
       made.root.visible = false;
     }
     if (this.dead) return false;
-    [this.rig, this.ent, this.pads, this.held] = [rig, ent, pads, held];
+    [this.rig, this.ent, this.pads, this.held, this.faced] = [rig, ent, pads, held, was];
     // (His paints are worked out on the side: with his first picture everything would wait for them.)
     await this.r.compileAsync(this.scene, this.cam);
     return !this.dead && this.cast.has(who);
   }
   /** It is this one's turn: in the same frame as his still picture, from the next picture on. */
-  turnOf(who: string, turn?: number): Talker | null {
+  turnOf(who: string, turn?: number, shot: Shot = "body"): Talker | null {
     const c = this.cast.get(who);
     if (!c || this.dead) return null;
     for (const x of this.cast.values()) x.rig.root.visible = x === c;
-    [this.rig, this.ent, this.pads, this.held, this.talker] = [c.rig, c.ent, c.pads, c.held, c.talker];
+    // (He was a picture since his last line: what he felt then is over.)
+    if (this.talker !== c.talker) c.faced.feels("calm"), c.faced.still();
+    [this.rig, this.ent, this.pads, this.held, this.talker, this.faced] = [c.rig, c.ent, c.pads, c.held, c.talker, c.faced];
     // (A child stands small, as in the still picture: people.ts.)
-    this.stageHt = (c.ent.pl.ht ?? 74) < 62 ? 74 : 0;
-    this.look("body");
-    if (turn !== undefined) this.turnTo = turn;
+    this.stageHt = shot === "body" && (c.ent.pl.ht ?? 74) < 62 ? 74 : 0;
+    this.look(shot);
+    if (turn !== undefined) (this.turnTo = turn), (c.talker.open = turn > 0 ? -1 : 1);
     [this.turn, this.at, this.pop, this.midX] = [this.turnTo, [...this.to], 1, 0];
     this.draw(1 / 60);
     return c.talker;
@@ -311,6 +343,10 @@ export class PlayerView {
     this.old?.();
     this.old = null;
     const { rig, pads } = this;
+    this.faced = null;
+    this.alive?.dispose();
+    this.alive = null;
+    this.showing = "";
     if (!rig) return;
     pads?.undress?.();
     rig.root.parent?.removeFromParent();
@@ -322,6 +358,9 @@ export class PlayerView {
     };
   }
   private drop() {
+    this.faced = null;
+    this.alive?.dispose();
+    this.alive = null;
     this.held?.dispose();
     this.held = null;
     this.old?.();
@@ -389,13 +428,35 @@ export class PlayerView {
   private pose = new Drive();
   /** His chin down by this much, for somebody who looks at another and not over his head. */
   private nod = 0;
+  /** Your own player where he only stands: he lives there (alive.ts). "home": all of him, with a ball now and then; "page": from the waist up; "scene": all of him, without a ball. */
+  lives: "home" | "page" | "scene" | null = null;
+  private alive: Alive | null = null;
+  /** What his face shows (so it is told once, not every picture). */
+  private showing = "";
+  /** How his career is going (how-he-feels.ts). */
+  feeling: Feeling = HIMSELF;
+  tapped() {
+    this.alive?.tapped();
+  }
+  live(how: PlayerView["lives"]) {
+    if (how === this.lives) return;
+    this.lives = how;
+    this.alive?.dispose();
+    this.alive = null;
+    this.showing = "";
+    // (On the next screen he is as he was made.)
+    if (!how) this.faced?.feels("calm"), this.faced?.still(), this.faced?.frame(0);
+  }
+  /** (Less movement, set on the phone: he only breathes.) */
+  private readonly calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private sport: CareerSport = "nba";
   /** At ease: the recorded stand, breathing, looking about a little. */
   private stand(dt: number) {
     const ath = this.rig?.body;
     if (!this.rig || !ath) return;
     const t = this.clock;
     this.rig.root.rotation.y = this.turn;
-    if (this.talker) return this.talker.frame(dt);
+    if (this.talker) return this.talker.frame(dt), this.faced?.frame(dt, this.talker.speaking);
     const d = this.pose;
     d.look = 0.55;
     d.head.setFromEuler(_eu.set(0.05 + this.nod + Math.sin(t * 1.5) * 0.01, Math.sin(t * 0.37) * 0.12, 0));
@@ -410,7 +471,19 @@ export class PlayerView {
     }
     ath.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: this.fresh, clock: t, seed: 0.3 });
     ath.finish(d, dt, this.fresh);
-    standTall(ath);
+    if (this.lives && this.arcade && !this.held) {
+      const a = (this.alive ??= new Alive(ath, { ball: this.lives === "home" && this.sport === "nba", half: this.lives === "page", scene: this.lives === "scene", sleeves: this.sport === "nfl" }));
+      a.still = this.calm;
+      a.feeling = this.feeling;
+      a.front = -Math.atan2(Math.sin(this.turn), Math.cos(this.turn));
+      standTall(ath, a.tall);
+      a.frame(dt);
+      const [mood, k] = a.face, is = `${mood}:${k}`;
+      this.faced ??= new Face(ath);
+      if (is !== this.showing) this.faced.feels(mood, k);
+      this.showing = is;
+    } else standTall(ath);
+    this.faced?.frame(dt);
     this.held?.step();
     this.fresh = false;
   }

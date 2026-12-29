@@ -603,7 +603,8 @@ if (LIVE) {
       playBall(dt, t);
       him(me.x, y, me.z);
       ghostAt(me.x, y, me.z);
-      if (now.id === "gym") nextAt("gym", now.scene, me.x, me.z, t);
+      const mine = now.id === "gym" && nextAt("gym", now.scene, me.x, me.z, t);
+      enter.style.visibility = sign.style.visibility = mine ? "hidden" : "";
       const wants = backOf(me.x, me.z, me.yaw, map.seat);
       me.back = follows(me.back, wants, dt, !!skate?.on);
       const ride = skate?.sees(dt);

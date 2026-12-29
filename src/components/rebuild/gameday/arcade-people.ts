@@ -114,10 +114,18 @@ export class Crowd {
       vertexShader: `attribute vec3 iAt; attribute vec4 iOwn, iShirt, iExtra, iSkin; uniform float uTime, uHype, uWave, uStir;
         ${LIGHT}
         varying vec2 vUv, vQ; varying vec3 vA, vB, vC, vL; varying float vFar, vR;
+        #ifdef SIX
+        uniform vec4 uGlee; uniform vec3 uGleeCol;
+        #endif
         void main() {
           float r = iOwn.z, d = abs( fract( iOwn.y - uWave + 0.5 ) - 0.5 );
           float wave = uWave < 0.0 ? 0.0 : smoothstep( 0.05, 0.015, d );
           float mad = step( r * 0.62 + 0.05, uHype );
+          #ifdef SIX
+          // (The visitors have scored: only their own corner is on its feet.)
+          float theirs = step( iAt.x, - 26.0 ) * step( - 32.0, iAt.z );
+          if ( uGlee.x > 0.0 && uGlee.z > 0.5 ) mad *= theirs;
+          #endif
           float idle = step( 0.93 - uStir * 0.35, fract( r * 7.31 + uTime * 0.05 * ( 0.7 + r ) ) );
           float up = max( mad, max( step( 0.5, wave ), idle ) );
           float beat = uTime * ( 7.0 + r * 3.0 ) + r * 40.0;
@@ -144,6 +152,15 @@ export class Crowd {
           if ( uSunCol.r > 0.6 ) {
             float up6 = y - 2.6 - 2.4 * step( 0.5, fract( bk * 0.5 ) ) - 0.05 * abs( iAt.z + 50.0 );
             vL = mix( vL * vec3( 0.8, 0.9, 1.25 ), vL + uSunCol * vec3( 1.15, 1.22, 1.3 ) * ( 0.75 + 0.5 * mod( bk, 2.0 ) ), clamp( up6 * 2.0, 0.0, 1.0 ) * step( 0.35, dot( in_, uSunDir ) ) );
+          }
+          #endif
+          #ifdef SIX
+          // A touchdown: the seats behind that end zone stand in light at once, and from there it runs round the house both ways.
+          if ( uGlee.x > 0.0 ) {
+            float dg = abs( mod( atan( iAt.x, iAt.z + 50.0 ) - uGlee.w + 9.42478, 6.28319 ) - 3.14159 ) / 3.14159;
+            float glee = uGlee.z > 0.5 ? theirs : smoothstep( uGlee.y + 0.08, uGlee.y - 0.08, dg );
+            if ( uGlee.z > 0.5 ) vL *= mix( 1.0, 0.22, uGlee.x * ( 1.0 - theirs ) );
+            vL += mix( vec3( 1.0, 0.93, 0.82 ), uGleeCol, 0.35 ) * glee * uGlee.x * 2.3;
           }
           #endif
           vL *= iOwn.w * 0.54 * mix( 0.3, 1.2, position.y ); vQ = position.xy; vR = r;
