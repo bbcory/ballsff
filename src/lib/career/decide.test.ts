@@ -34,10 +34,10 @@ async function until(sport: CareerSport, want: string, choose: (t: Todo) => stri
 
 /** The pages "Decide for me" never leads to, as the world builds them once he has tapped his own way in. */
 describe("Decide for me, on the world's own pages", () => {
-  it("basketball: stays in school, goes back from the portal, pulls out of a draft he put himself in", { timeout: 600_000 }, async () => {
+  it("basketball: goes to the draft and stays in it, goes back from the portal", { timeout: 600_000 }, async () => {
     const at = await until("nba", "decide");
     expect(ids(at.page)).toContain("declare");
-    expect(decideFor(at.page)).toEqual(["stay"]);
+    expect(decideFor(at.page)).toEqual(["declare"]);
     const open = async (option: string, want: string) => {
       let s = act(at.k, at.s, "decide", { option }).save;
       for (let i = 0; i < 200; i++) {
@@ -57,12 +57,14 @@ describe("Decide for me, on the world's own pages", () => {
     world.pre.step = "stay";
     const stayin = at.k.world.now(world as never, at.s.player).todos.find((t) => t.id === "stayin")!;
     expect(ids(stayin)).toEqual(["in", "out"]);
-    expect(decideFor(stayin)).toEqual(["out"]);
+    expect(decideFor(stayin)).toEqual(["in"]);
   });
 
-  it("football: stays in school, and at his school", { timeout: 600_000 }, async () => {
+  it("football: goes to the draft as soon as it is open, and otherwise stays at his school", { timeout: 600_000 }, async () => {
     const at = await until("nfl", "c:next");
-    expect(decideFor(at.page)).toEqual(["stay"]);
+    expect(ids(at.page)[0]).toBe("declare");
+    expect(decideFor(at.page)).toEqual(["declare"]);
+    expect(decideFor({ ...at.page, options: at.page.options!.filter((o) => o.id !== "declare") })).toEqual(["stay"]);
     const s = act(at.k, at.s, "c:next", { option: "portal" }).save;
     const page = at.k.world.now(s.world, s.player).todos.find((x) => x.id === "c:portal-pick");
     if (page) expect(decideFor(page)).toEqual(["stay"]);

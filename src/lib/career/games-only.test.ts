@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { CareerSport } from "./contract";
 import { act, beforeGame, newCareer, reply, simGame, type Kit } from "./core";
-import { decideFor, LEAVES } from "./decide";
+import { decideFor, goesOn, LEAVES } from "./decide";
 import type { Todo } from "./contract";
 import { loadKit } from "./kit";
 import { mainStory } from "./main-story";
@@ -25,6 +25,8 @@ function holds(todo: Todo) {
   for (const id of picks) {
     // (Done looking at schools gives nothing up.)
     if (todo.id === "visit" && id === "done") continue;
+    // (The draft where the story goes on there is no loss either.)
+    if (id === "declare" && goesOn(todo)) continue;
     if (LEAVES.includes(id)) expect(open.map((o) => o.id), `${todo.id} "${todo.title}" took ${id}`).toEqual([id]);
   }
   if (/retire/.test(todo.id) && open.some((o) => o.id === "play")) expect(picks, `${todo.id} "${todo.title}"`).toEqual(["play"]);
