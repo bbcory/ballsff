@@ -310,6 +310,9 @@ export type Ev =
  * on this step it decided `a` steps ago.
  */
 export type Input = [number, 0 | 1, number, number, number];
+/** Plain rules, a release from a phone far behind (steps): it counts as far once within `spare` of HOLD_MAX; `slack` for the line's unevenness and the up to 130 ms his phone holds a press before sending; believed `back` steps old, or `older` past the wait when that is longer. */
+const FAR = { spare: 2, slack: 10, back: 20, older: 4 } as const;
+
 export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 5, contest: 6, steal: 7, swap: 8, cover: 9, seat: 10, take: 11, call: 12, coach: 13, seen: 14 } as const;
 /** Career, off the ball: what CALL asks for. */
 export const CALLS = { ball: 0, screen: 1, pick: 2, cut: 3 } as const;
@@ -464,6 +467,8 @@ export class HoopSim {
   readonly energy: [number[], number[]] = [[], []];
   private readonly covers: [Cover, Cover] = ["man", "man"];
   private readonly humanTeam: [boolean, boolean];
+  /** Two phones, plain rules: how many steps behind the far phone's last SHOOT was pressed (0 = nobody far; the arcade game keeps its own). */
+  private readonly farLag: [number, number] = [0, 0];
   /** Steps played. */
   n = 0;
   /** The stick of each side (−1…1) and which player each side has (−1 = nobody: the computer plays them all). */
@@ -810,9 +815,9 @@ export class HoopSim {
   seat(team: 0 | 1, person: boolean) {
     if (this.game && this.humanTeam[team] !== person) this.rec(team, IN.seat, person ? 1 : 0);
   }
-  /** Arcade, two phones: the presses that follow on this step were made this many steps ago, on what that phone was showing. */
+  /** Two phones: the presses that follow on this step were made this many steps ago, on what that phone was showing. */
   seen(side: 0 | 1, late: number) {
-    if (this.arc && late > 0) this.rec(side, IN.seen, Math.min(ARC.late, Math.round(late)));
+    if (late > 0) this.rec(side, IN.seen, Math.min(ARC.late, Math.round(late)));
   }
   callCover(side: 0 | 1, cover: Cover) {
     this.rec(side, IN.cover, COVERS.indexOf(cover));
@@ -826,6 +831,7 @@ export class HoopSim {
     if (code === IN.seat) {
       if (!this.game) return;
       this.humanTeam[who] = a === 1;
+      this.farLag[who] = 0;
       this.human[0] = this.humanTeam[this.offTeam];
       this.human[1] = this.humanTeam[this.offTeam === 0 ? 1 : 0];
       if (!this.human[1]) this.ctrl[1] = -1;
@@ -836,7 +842,7 @@ export class HoopSim {
       if (this.arc) {
         this.arc.late = { n: this.n, side, by: clamp(a, 0, ARC.late) };
         this.arc.lag[this.game ? who : side] = clamp(a, 0, ARC.late);
-      }
+      } else this.farLag[this.game ? who : side] = clamp(a, 0, ARC.late);
       return;
     }
     if (code === IN.stick) {
@@ -1711,13 +1717,26 @@ export class HoopSim {
     return false;
   }
 
+  /**
+   * Plain rules: steps past the top before the ball goes by itself. HOLD_MAX, except for a person on a phone far behind:
+   * then what his line needs, up to the moment he is back on the floor (at the line, where nobody jumps, a jumper's).
+   */
+  private farHold(e: Ent): number {
+    const s = e.shot!;
+    const lag = s.auto ? 0 : this.farLag[e.team];
+    if (lag <= HOLD_MAX - FAR.spare) return HOLD_MAX;
+    const landing = s.kind === "ft" ? IDEAL.jumper - LIFT.jumper : s.ideal - s.lift;
+    return clamp(lag + FAR.slack, HOLD_MAX, Math.max(HOLD_MAX, landing));
+  }
+
   /** The ball leaves his hand. Everything about the shot is decided here. */
   private release(e: Ent, at = 0) {
     const s = e.shot!;
     // (Once, whatever comes of it.)
     s.rel = s.t;
     // The step the release is judged on: now, or the step a far phone saw (never the future, never long ago).
-    const seen = at > 0 ? clamp(at, s.t - (this.arc ? ARC.late : 20), s.t) : s.t;
+    const hold = this.arc ? 0 : this.farHold(e);
+    const seen = at > 0 ? clamp(at, s.t - (this.arc ? ARC.late : hold > HOLD_MAX ? hold + FAR.older : FAR.back), s.t) : s.t;
     e.since = 0;
     // The read was taken at the gather; a defender who closed out since then still counts.
     const isFt = s.kind === "ft";
@@ -2626,7 +2645,8 @@ export class HoopSim {
       // (Arcade: a dunk goes down at the top, held or not. Holding on used to carry him past everybody who had jumped with him.)
       if (this.arc && s.rel < 0 && s.kind === "dunk" && s.t >= s.ideal) this.release(e);
       // (Arcade, two phones: his release may still be on its way.)
-      if (s.rel < 0 && s.t >= s.ideal + HOLD_MAX + (this.arc && !s.auto ? this.arc.lag[e.team] : 0)) this.release(e);
+      // (Plain rules, two phones: the far person's release is waited for as long as his line needs, and never past his landing.)
+      if (s.rel < 0 && s.t >= s.ideal + (this.arc ? HOLD_MAX + (!s.auto ? this.arc.lag[e.team] : 0) : this.farHold(e))) this.release(e);
       if (s.rel >= 0 && (u >= 2 || (s.kind === "ft" && s.t >= s.rel + 26))) {
         e.act = "idle";
         e.shot = null;

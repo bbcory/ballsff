@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import type { NAttrs } from "../types";
 import { GuestLink, HostLink, SNAP_EVERY, type NetInput } from "./net";
-import { IDEAL, LIFT } from "./shot";
+import { HOLD_MAX, IDEAL, LIFT } from "./shot";
 import { HoopSim, IN, MOVES, type PPlayer } from "./sim";
 
 const attrs = (v: number): NAttrs => ({ ins: v, mid: v, tp: v, ft: v, hnd: v, pas: v, orb: v, drb: v, idf: v, pdf: v, stl: v, blk: v, ath: v, iq: v });
@@ -134,6 +134,43 @@ describe("two phones", () => {
     expect(shot(40, (seen) => seen)).toBe("late");
     expect(shot(-14, (seen) => seen)).toBe("early");
     expect(LIFT.jumper).toBeLessThan(IDEAL.jumper);
+  });
+
+  it("plain rules: the host waits for a far person's release as long as his line needs, never past his landing", () => {
+    // `late`: how many steps behind his phone says it is; `after`: steps past the top at which the ball has left.
+    const leaves = (late: number) => {
+      const sim = new HoopSim({ seed: 3, off: [roster(80, "s")[0]!], feed: true, spots: [[25, 30]] });
+      sim.seen(0, late);
+      sim.shootDown(0);
+      // (Held on to: at the very latest he lands on the step the ball leaves, and the shot is put away.)
+      let shot = sim.ents[0]!.shot;
+      for (let k = 0; k < 200; k++) {
+        sim.step();
+        shot ??= sim.ents[0]!.shot;
+        if (shot && shot.rel >= 0) return shot.rel - shot.ideal;
+      }
+      return -1;
+    };
+    // Nobody far, or a good line: as before.
+    for (const late of [0, 8, 14]) expect(leaves(late)).toBe(HOLD_MAX);
+    expect(leaves(15)).toBe(25);
+    // However far behind, not after he is back down.
+    for (const late of [20, 34]) expect(leaves(late)).toBe(IDEAL.jumper - LIFT.jumper);
+  });
+
+  it("plain rules: a release 0.4 seconds old is believed from a far phone, and only from a far one", () => {
+    const grade = (late: number) => {
+      const sim = new HoopSim({ seed: 3, off: [roster(80, "s")[0]!], feed: true, spots: [[25, 30]] });
+      sim.seen(0, late);
+      sim.shootDown(0);
+      for (let k = 0; k < IDEAL.jumper + 24; k++) sim.step();
+      sim.shootUp(0, IDEAL.jumper);
+      for (let k = 0; k < 4; k++) sim.step();
+      const ev = sim.events.find((e) => e.k === "release");
+      return ev && ev.k === "release" ? ev.grade : "none";
+    };
+    expect(grade(24)).toBe("perfect");
+    expect(grade(0)).toBe("late");
   });
 
   it("the guest's buttons become messages, and the shot's clock keeps counting between snaps", () => {
