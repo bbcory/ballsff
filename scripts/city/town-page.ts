@@ -128,7 +128,7 @@ try {
 document.title = "done";
 // Somebody is walking with a friend (components/park/city-friends.tsx puts it on the window around this page): only then is any of it fetched.
 if (window.parent !== window) {
-  const told = () => (window.parent as unknown as { BB_TOWN?: { friends?: import("@/lib/park/net/city-friends").Walking } }).BB_TOWN?.friends;
+  const told = () => (window.parent as unknown as { BB_TOWN?: { friends?: import("@/lib/park/net/city-friends").Walking } } | null)?.BB_TOWN?.friends;
   const wait = window.setInterval(() => {
     try {
       if (!told()) return;

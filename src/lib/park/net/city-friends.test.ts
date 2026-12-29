@@ -12,6 +12,11 @@ describe("the City with a friend", () => {
     expect(friendsOn(false, "", false, true)).toBe(false);
     expect(friendsOn(true, "", false, true)).toBe(true);
     expect(friendsOn(false, "?friends=1", false)).toBe(false);
+    // (A tester: not until the testers line is on, and never with the switch off.)
+    expect(CITY_FRIENDS.testers).toBe(false);
+    expect(friendsOn(false, "", false, true, true)).toBe(false);
+    expect(friendsOn(false, "", false, true, true, true)).toBe(true);
+    expect(friendsOn(false, "", false, false, true, true)).toBe(false);
   });
   it("talks on test channels only", () => {
     const heard: string[] = [];

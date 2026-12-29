@@ -37,8 +37,8 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
   /** Where the town's code is; then the frame is shown. (null: still asking. false: it could not be had.) */
   const [told, setTold] = useState<Told | null | false>(null);
   const frame = useRef<HTMLIFrameElement>(null);
-  const { isSiteAdmin, profile } = useAuth();
-  const friends = friendsOn(isSiteAdmin, typeof window === "undefined" ? "" : window.location.search, import.meta.env.DEV);
+  const { isSiteAdmin, isBeta, profile } = useAuth();
+  const friends = friendsOn(isSiteAdmin, typeof window === "undefined" ? "" : window.location.search, import.meta.env.DEV, undefined, isBeta);
   const walkWith = useCallback((w: Walking | undefined) => {
     const t = (window as unknown as Record<string, Told | undefined>)[TOWN_KEY];
     if (t && w) t.friends = w;
@@ -89,13 +89,16 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     new MutationObserver(() => setWithin(root.dataset["within"] === "1" || root.dataset["told"] === "1")).observe(root, { attributeFilter: ["data-within", "data-told"] });
   };
   return (
-    // (Dark from the tap on, as the town's own loading cover is: in a light app it flashed white, then dark.)
-    <div className="dark fixed inset-0 z-[60] bg-background text-foreground">
-      {game ? (
-        <Suspense fallback={null}>
-          <ParkFriends city={game} name={me} makeWire={gameWire} onClose={() => (setGame(null), setPlayed(true), setWithin(false))} />
-        </Suspense>
-      ) : told ? (
+    <>
+    {/* (Outside the town's own layer: the room is a page over the page, and lay underneath it, all dark.) */}
+    {game && (
+      <Suspense fallback={null}>
+        <ParkFriends city={game} name={me} makeWire={gameWire} onClose={() => (setGame(null), setPlayed(true), setWithin(false))} />
+      </Suspense>
+    )}
+    {/* (Dark from the tap on, as the town's own loading cover is: in a light app it flashed white, then dark.) */}
+    <div className={game ? "hidden" : "dark fixed inset-0 z-[60] bg-background text-foreground"}>
+      {game ? null : told ? (
         <iframe ref={frame} onLoad={(e) => watch(e.currentTarget.contentDocument)} title="The City" name={TOWN_FRAME} src={played ? `${TOWN_PAGE}?at=cage` : townPage(ask)} allow="autoplay; fullscreen" className="absolute inset-0 h-full w-full border-0" />
       ) : (
         <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm font-bold">{told === false ? "The City didn't load. Go back and try again." : "Loading Banner Bay"}</p>
@@ -118,5 +121,6 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
         ←
       </button>
     </div>
+    </>
   );
 }

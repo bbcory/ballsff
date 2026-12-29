@@ -67,13 +67,23 @@ console.log("seen at start: host", await a.js(seen), "friend", await b.js(seen))
 await b.go("ArrowLeft", 500, true);
 await Promise.all([a.go("ArrowUp", 2500, true), b.go("ArrowUp", 2000, true)]);
 await a.shot("real-walk-a"); await b.shot("real-walk-b");
-await b.go("ArrowRight", 900);
 await Bun.sleep(2000);
 await a.shot("real-stand-a");
 await b.key("keydown", "b"); await b.key("keyup", "b");
 await Bun.sleep(1500);
-await b.go("ArrowUp", 1200);
-await a.shot("real-skate-a"); await b.shot("real-skate-b");
+const riding = b.go("ArrowUp", 1800);
+const low: unknown[] = [];
+for (let i = 0; i < 6; i++) {
+  await Bun.sleep(300);
+  low.push(await a.js(`JSON.stringify((FRIENDS.LOG.at.at(-1) ?? {}).low ?? null)`));
+  if (i === 2) await a.shot("real-skate-a");
+}
+await riding;
+await b.shot("real-skate-b");
+await Bun.sleep(1500);
+await a.shot("real-rest-a");
+console.log("riding, as the host draws them [speed ft/s, hips over the ground ft]:", low.join(" "));
+console.log("computer people given up:", await a.js(`(FRIENDS.LOG.at.at(-1) ?? {}).gave`));
 await Bun.sleep(2500);
 console.log("after moving: host sees", await a.js(seen), "friend is at", await b.js(`JSON.stringify((FRIENDS.LOG.at.at(-1) ?? {}).me)`));
 await b.js(`ROOM.close()`);

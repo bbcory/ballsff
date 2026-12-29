@@ -122,6 +122,13 @@ export function ParkFriends({
     else if (code) join(code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // (From the City: out of the room is back to the gate, not to Park's page of codes.)
+  const been = useRef(false);
+  useEffect(() => {
+    if (at !== "door") been.current = true;
+    else if (city && been.current) onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at]);
   // Whoever comes by a link is ready on arrival: he just said he wants to play. He may still say he isn't.
   useEffect(() => {
     if (at === "in" && !host && cameByLink()) room.ready(true);

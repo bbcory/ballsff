@@ -87,6 +87,7 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
       a.one.gone = () => undefined;
       all.splice(i, 1);
       given++;
+      taken.gave++;
     }
     // (Asked for now: the camera is made after the people.)
     const cam = camOf();
