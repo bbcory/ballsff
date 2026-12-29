@@ -29,3 +29,20 @@ html[data-poster] .ps-player .ps-x { border: 2.5px solid var(--ink); border-radi
 html[data-poster] .ps-player .ps-paper.ps-years { border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: none; }
 html[data-poster] .ps-player .ps-legend { --foreground: #1b2233; --muted-foreground: #4a5268; --primary: #1d5fd1; flex-wrap: wrap; margin-top: 0; padding: .2rem .8rem .7rem; border: 3px solid var(--ink); border-top: 0; border-radius: 0 0 18px 18px; background: var(--paper); color: var(--muted-foreground); box-shadow: var(--ps-shadow); }
 html[data-poster] .ps-player .ps-legend i.bg-primary { background: var(--primary); }
+
+/* The step's gold button stays clean: above the shade that rises from the bottom bar, below sheets. */
+html[data-poster] .rx-shell .ps-go { z-index: 45; }
+
+/* The "?" on paper and on a sticker is ink, not the pale of the night around it. */
+html[data-poster] .rx-shell :is(.rb-sec-h h2, .ps-small, .ps-paper, .rb-board) [aria-label^="What is"] > span { border-color: var(--ink); color: var(--ink); }
+
+/* Cut-down day: a whole name, on two lines if it must. */
+html[data-poster] .rx-shell .ps-names .truncate { white-space: normal; }
+
+/* The offer box: paper, like the rest. */
+html[data-poster] .rx-shell .ps-terms { --foreground: #1b2233; --muted-foreground: #4a5268; --background: #fff5df; --surface: #fff5df; --border: rgb(27 34 51 / .24); --primary: #1d5fd1; --success: #12663a; --destructive: #b3122b; --warning: #855500; border: 3px solid var(--ink); border-bottom: 0; border-radius: 22px 22px 0 0; background: var(--paper); color: var(--ink); }
+html[data-poster] .rx-shell .ps-terms button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+
+/* The smallest phones: League's tabs stay in two rows, and a figure's label may take two lines. */
+@media (max-width: 359px) { html[data-poster] .rx-shell .rb-tabs.ps-tabs-wrap .rb-tab { padding: 0 .1rem; font-size: .875rem; } html[data-poster] :is(.rx-shell, .rx-sheet) .ps-strip .truncate { white-space: normal; } }
+@media (max-width: 359px) { html[data-poster] .rx-shell .ps-last { display: none; } }

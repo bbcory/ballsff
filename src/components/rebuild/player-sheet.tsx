@@ -25,7 +25,7 @@ import { depthOf, type RebuildSave } from "@/lib/rebuild/season";
 import type { AttrKey, Player, StatLine } from "@/lib/rebuild/types";
 import { AGE_NOTE, agePhase, keyStat, leagueRooms, ordinal, replacementFor, schemeFit, slotOn, trendOf } from "@/lib/rebuild/insight";
 import { phaseOf } from "@/lib/rebuild/phase";
-import { Face, readableOn } from "./kit";
+import { Face, lastName, readableOn } from "./kit";
 import { Cta, Plate, Section, Spark, StatStrip, teamVars } from "./ui";
 
 /** Potential as the user sees it: a grade once his development is settled, a range of grades before that. */
@@ -165,7 +165,7 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
               {!here && (
                 <div className="flex items-baseline justify-between gap-3 py-1.5">
                   <span className="text-muted-foreground">Status</span>
-                  <span className="font-semibold">{status}</span>
+                  <span className="font-semibold">{onWaivers ? <Hard w="nfl.waivers">{status}</Hard> : status}</span>
                 </div>
               )}
               {withMe && (
@@ -625,7 +625,7 @@ function ProspectSheet({ save, p, onClose, update }: { save: RebuildSave; p: Pla
               </div>
               <div className="flex items-baseline justify-between gap-3 py-1.5">
                 <span className="shrink-0 text-muted-foreground">He'd compete with</span>
-                <span className="truncate text-right font-semibold">{room.starters.length ? room.starters.map((x) => `${x.n.split(" ").slice(-1)[0]} ${x.ovr}`).join(", ") : "Nobody"}</span>
+                <span className="ps-wrap truncate text-right font-semibold">{room.starters.length ? room.starters.map((x) => `${lastName(x.n)} ${x.ovr}`).join(", ") : "Nobody"}</span>
               </div>
               <div className="flex items-baseline justify-between gap-3 py-1.5">
                 <span className="text-muted-foreground">Would he start as a rookie?</span>

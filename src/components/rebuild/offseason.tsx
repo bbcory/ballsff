@@ -53,6 +53,7 @@ import type { Player, Pos } from "@/lib/rebuild/types";
 import { act } from "./act";
 import { Chips, lastName, TeamMark } from "./kit";
 import { Hard } from "./hard";
+import "./app/poster-league.css";
 import { celebrate, Cta, Delta, Flag, Ghost, Plate, PlayerRow, SecLink, Section, StatStrip, teamVars } from "./ui";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
@@ -110,7 +111,7 @@ export function OffseasonHub(props: Props) {
       {off.stage === "udfa" && <UdfaCard {...props} />}
       {off.stage === "cutdown" && <CutdownCard {...props} />}
       {/* The step's one action stays on screen while the list above scrolls. */}
-      <div className="sticky bottom-[calc(4.25rem+var(--safe-bottom,0px))] z-10 -mx-3 border-t border-border bg-background/95 px-3 pb-2 pt-2 backdrop-blur">
+      <div className="ps-go sticky bottom-[calc(4.25rem+var(--safe-bottom,0px))] z-10 -mx-3 border-t border-border bg-background/95 px-3 pb-2 pt-2 backdrop-blur">
         {stop && <p className="pb-2 text-xs text-warning">{stop}</p>}
         <Cta
           disabled={!!busy || !!stop}
@@ -404,7 +405,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
           ]}
         />
         <p className="mt-2 text-xs text-muted-foreground">
-          Re-sign who you want to keep, tag one star ({tagUsed ? "your tag is used" : "your franchise or transition tag is still free"})<Hard w="nfl.tag" now={tagUsed ? "You've used this year's tag." : "Your tag for this year is free."} />, or let them go. Anyone unsigned when you continue becomes a free agent.
+          Re-sign who you want to keep, tag one star<Hard w="nfl.tag" now={tagUsed ? "You've used this year's tag." : "Your tag for this year is free."} /> ({tagUsed ? "your tag is used" : "your franchise or transition tag is still free"}), or let them go. Anyone unsigned when you continue becomes a free agent.
         </p>
         <div className="mt-2 space-y-2">
           {list.map((p) => {
@@ -618,7 +619,7 @@ function TermsSheet({
   const vsAsk = Math.round(((apy - ask.apy) / Math.max(1, ask.apy)) * 100);
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-background/80 backdrop-blur-sm" onClick={onClose}>
-      <div className="max-h-[94dvh] w-full overflow-y-auto border-t-2 border-[var(--tm-ink)] bg-background p-3 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="ps-terms max-h-[94dvh] w-full overflow-y-auto border-t-2 border-[var(--tm-ink)] bg-background p-3 pb-[calc(1rem+var(--safe-bottom,0px))] desk:mx-auto desk:max-w-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2.5">
           <Plate v={p.ovr} size="lg" />
           <div className="min-w-0 flex-1">
@@ -790,7 +791,7 @@ function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
   const rivals = (id: string) => fa.offers.filter((o) => o.id === id && o.t !== me);
   return (
     <>
-      <Section title="Free agency" action={<span className="shrink-0 text-xs font-semibold">{label}</span>}>
+      <Section title={<Hard w="nfl.cap" now={`You have ${fmtMoney(sheet.space)} to spend in ${sheet.year}.`}>Free agency</Hard>} action={<span className="shrink-0 text-xs font-semibold">{label}</span>}>
         {/* Eight rounds of the opening rush, then two slower weeks. */}
         <div className="flex gap-1" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={Math.min(fa.round, total)} aria-label={label}>
           {Array.from({ length: total }, (_, k) => (
@@ -1135,7 +1136,7 @@ function CutdownCard({ save, update, openPlayer }: Props) {
       <Ghost className="mt-2 w-full" icon={Sparkles} onClick={() => act(update, (s) => autoCutdown(s), "Done.")}>
         Cut to 53 for me
       </Ghost>
-      <div className="rb-list mt-2">
+      <div className="ps-names rb-list mt-2">
         {bubble.map((p) => (
           <div key={p.id} className="flex items-center gap-1.5">
             <div className="min-w-0 flex-1">
