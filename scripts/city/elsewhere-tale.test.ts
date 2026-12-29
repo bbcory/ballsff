@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 
@@ -21,6 +22,12 @@ vi.mock("./street-tales", () => ({
 const { ElsewhereTale } = await import("./elsewhere-tale");
 
 describe("a scene in another part of town", () => {
+  it("Hoops Street can be loaded: what the walking sets is declared before the walking is made", () => {
+    // (Declared after it, the whole street stopped at its first line, and with it the football side: nobody could leave Coral Street.)
+    const s = readFileSync("scripts/city/hoops.ts", "utf8");
+    expect(s.indexOf("let letCage =")).toBeGreaterThan(0);
+    expect(s.indexOf("let letCage =")).toBeLessThan(s.indexOf("strolls(you)"));
+  });
   let scene = new THREE.Scene();
   const me = { x: 0, z: 0, heading: 0 };
   const t = new ElsewhereTale("THE LOT", { scene: () => scene, night: () => false, me, wide: () => true, view() {}, behind: () => ({ from: [0, 0, 0], to: [0, 0, 1], deg: 40 }), turn() {}, body() {}, told() {} });

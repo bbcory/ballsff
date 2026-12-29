@@ -215,6 +215,8 @@ const seen = (s: Stand) => {
  * one is let go and the new one is built piece by piece between the pictures, a few milliseconds at a time.
  */
 let next: Stand | null = null;
+/** What waits before the Cage goes with its street (elsewhere-tale.ts). Up here: the walking, made further down, says how. */
+let letCage = () => {};
 /** Which one that is. (Coral Street is a street like the others, but stands by itself: corner.ts.) */
 let nextId: Id | "coral" | null = town.on ? "coral" : null;
 let building: Id | "coral" | null = null;
@@ -355,8 +357,6 @@ if (LIVE) {
   };
   requestAnimationFrame(go);
 
-  /** What waits before the Cage goes with its street. */
-  let letCage = () => {};
   /** Walking: the thumb, what holds him, the camera behind him, the ring at the Cage's gate and its button. */
   function strolls(u: NonNullable<typeof you>) {
     let map = walksOn(now.street);
