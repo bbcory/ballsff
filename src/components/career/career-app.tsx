@@ -21,6 +21,8 @@ import { isTale, readsOn } from "@/lib/career/tale/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
 import { CareerIntro } from "./intro";
+import { AdminGift } from "./admin-link";
+import { keep } from "./use-career";
 import { Dock, Page } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { Pills } from "@/components/rebuild/app/stage";
@@ -668,6 +670,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       )}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
       <CareerIntro />
+      <AdminGift kit={kit} save={save} set={set} keep={keep} />
       {night && <DraftNight picks={night} me={p} onDone={() => setDraft(false)} />}
       {notes.length > 0 && !after && !night && (
         <Sheet title={notesWhen || now.when} onClose={() => setNotes([])}>

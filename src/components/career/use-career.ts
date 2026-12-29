@@ -15,6 +15,8 @@ export interface Open {
 }
 export async function keep(kit: Kit, s: CareerSave): Promise<void> {
   await writeCareer(s, cardOf(kit, s, ovrOf(kit, s.player)));
+  // The site admin's copy (admin-link.tsx). Never in the way of a save.
+  void import("./admin-link").then((m) => m.sendCopy(kit, s)).catch(() => undefined);
 }
 /** What he answered in the City since: put in, saved, and only then forgotten there. */
 export function fromTown(kit: Kit | null, s: CareerSave | null): CareerSave | null {

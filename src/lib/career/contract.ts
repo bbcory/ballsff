@@ -239,6 +239,8 @@ export interface CareerPlayer {
   persona: { me: number; loud: number; brand: number };
   /** 0…100. Built by hits and workload, brought down by rest. */
   wear: number;
+  /** What the site admin set on him (career/admin.ts). Missing on everybody the admin never touched. */
+  admin?: import("./admin").AdminKept;
 }
 
 // ---------------------------------------------------------------- what the ENGINE side supplies

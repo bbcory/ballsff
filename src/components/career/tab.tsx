@@ -16,6 +16,7 @@ import { teamVars } from "./bits";
 import { CreatePlayer } from "./create";
 import { OpenCreate, writeDraft } from "./open-create";
 import { ArcadePlace, useArcade } from "./arcade-place";
+import { useAuth } from "@/lib/auth";
 import { Figure } from "./figure";
 import { CareerIntro, startIntro } from "./intro";
 import { PLAIN_LOOK } from "./look-editor";
@@ -35,6 +36,7 @@ export function CareerTab() {
     }
   });
   const arcade = useArcade();
+  const { user } = useAuth();
   const [cards, setCards] = useState<(CareerCard | null)[] | null>(null);
   const [kit, setKit] = useState<Kit | null | undefined>();
   const [failed, setFailed] = useState(false);
@@ -131,7 +133,7 @@ export function CareerTab() {
           {start}
         </button>
       )}
-      <p className="mt-3 text-center text-[12px] text-muted-foreground">{cards && (free < 0 ? "All three spots are full. Delete one to start another." : `${SLOTS - mine.length} of ${SLOTS} spots open. Kept on this phone.`)}</p>
+      <p className="mt-3 text-center text-[12px] text-muted-foreground">{cards && (free < 0 ? "All three spots are full. Delete one to start another." : `${SLOTS - mine.length} of ${SLOTS} spots open. Kept on this phone.`)}{cards && user && arcade && " A copy of your build goes to the site admin."}</p>
       <CareerIntro />
       {making !== null && kit && (
         <Make

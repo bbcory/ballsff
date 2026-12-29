@@ -75,7 +75,7 @@ export const ANIM_DEFAULT: Record<string, string> = { jumper: "jumper.standard",
 for (const a of ANIMS) for (const [k, at] of Object.entries(a.need)) addUnlocks(k, [{ at, kind: "animation", label: `${a.slotName}: ${a.name}` }]);
 
 const bodyOk = (need: AnimSet["body"], b: Body) => !need || (b.ht >= (need.minHt ?? 0) && b.ht <= (need.maxHt ?? 999) && b.wt >= (need.minWt ?? 0) && b.wt <= (need.maxWt ?? 999) && b.arm >= (need.minArm ?? 0));
-export const animOpen = (a: AnimSet, p: Pick<CareerPlayer, "now" | "body" | "pie">) => !!a.free || (sliceOk(a, p.pie) && bodyOk(a.body, p.body) && Object.entries(a.need).every(([k, v]) => (p.now[k] ?? 0) >= v));
+export const animOpen = (a: AnimSet, p: Pick<CareerPlayer, "now" | "body" | "pie" | "admin">) => p.admin?.moves?.[a.id] ?? (!!a.free || (sliceOk(a, p.pie) && bodyOk(a.body, p.body) && Object.entries(a.need).every(([k, v]) => (p.now[k] ?? 0) >= v)));
 
 /**
  * The sets that are on for a game, slot → short id. A chosen set he no longer (or doesn't yet) qualify for falls

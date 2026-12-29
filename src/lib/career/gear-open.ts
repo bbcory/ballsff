@@ -21,8 +21,19 @@ export const EARNED: Record<string, (facts: readonly Told[]) => boolean> = {
 const earned = (words: string | undefined, facts: readonly Told[]) => !!words && !!EARNED[words]?.(facts);
 
 /** The list as he may use it: what he has earned has no lock on it any more. */
-export function gearFor(slots: GearSlot[], facts: readonly Told[]): GearSlot[] {
-  return slots.map((s) => (s.options?.some((o) => earned(o.locked, facts)) ? { ...s, options: s.options.map((o) => (earned(o.locked, facts) ? { id: o.id, name: o.name } : o)) } : s));
+export function gearFor(slots: GearSlot[], facts: readonly Told[], /** What the admin opened or locked, by "slot:option". */ given: Record<string, boolean> = {}): GearSlot[] {
+  return slots.map((s) => ({
+    ...s,
+    ...(s.options
+      ? {
+          options: s.options.map((o) => {
+            const set = given[`${s.k}:${o.id}`];
+            if (set === false) return { ...o, locked: "Locked by the admin" };
+            return set || earned(o.locked, facts) ? { id: o.id, name: o.name } : o;
+          }),
+        }
+      : {}),
+  }));
 }
 const end = (t: string) => t.toLowerCase().split(" ").at(-1)!;
 /** "Gold gloves" says what it is; "Chrome" needs "(helmet finish)". */
