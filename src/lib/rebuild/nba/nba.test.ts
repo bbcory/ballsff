@@ -151,6 +151,16 @@ describe("live games", () => {
     expect([y.hs, y.as]).toEqual([x.hs, x.as]);
     expect(b.day).toBe(a.day);
   });
+  it("a game the bench finishes is booked and the day moves on: the hub never waits on it", () => {
+    const s = start();
+    const id = toGame(s);
+    const day = s.day;
+    startLive(s, "coach");
+    finishLive(s);
+    expect(s.games.find((g) => g.id === id)!.hs).toBeDefined();
+    expect(s.day).toBeGreaterThan(day);
+    expect(userGameToday(s)?.id).not.toBe(id);
+  });
   it("closing the app and coming back can't reroll a coached game", () => {
     const s = start();
     toGame(s);
