@@ -301,8 +301,8 @@ export function putAt(x: number, z: number, more: readonly Post[] = [], may: (x:
   return [x, z];
 }
 export const SEAT = {
-  // (Past the far rail there is only water: the camera may stand out there, or it dives onto him at the end of the street.)
-  hold: (cx: number, cz: number): [number, number] => [Math.min(BOUNDS.x1 - 1.5, Math.max(BOUNDS.x0 + 4, cx)), Math.min(CAM.hold.z1, Math.max(BOUNDS.z0 - 18, cz))],
+  // (A little past the far rail, or it dives onto him at the end of the street. No farther: the tram comes by beyond.)
+  hold: (cx: number, cz: number): [number, number] => [Math.min(BOUNDS.x1 - 1.5, Math.max(BOUNDS.x0 + 4, cx)), Math.min(CAM.hold.z1, Math.max(BOUNDS.z0 - 6, cz))],
   tall: (cx: number, cz: number): boolean => inStand(cx, cz),
   // (Poles, palms and lamps never move the camera: they thin away, ghost.ts.)
   posts: [] as readonly Post[],
