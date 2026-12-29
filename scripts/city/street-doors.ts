@@ -117,7 +117,7 @@ function front(c: C2, g: C2, s: Shop, seed: number) {
   // they serve over a counter, no door at all: a lit hatch with what they sell.
   c.fillStyle = s.wood;
   c.fillRect(12, 60, 64, PH - 60);
-  if (s.counter) {
+  if ((s as Shop).counter) {
     const lit = c.createLinearGradient(0, 66, 0, 150);
     lit.addColorStop(0, "#ffe6ad");
     lit.addColorStop(1, "#e09a55");
@@ -233,7 +233,7 @@ export function doors(k: Kit, pics: Record<ShopKey, UV>, list: Door[], night: bo
     rail(-1.2, 5.0, 8.45, 8.8, 0.9);
     rail(-4.75, -4.45, 0.5, 8.6, 0.65);
     rail(-1.35, -1.05, 0.5, 8.6, 0.65);
-    if (s.counter) {
+    if ((s as Shop).counter) {
       rail(-4.9, -0.9, 3.5, 3.85, 1.7, col("#b5794a"));
       rail(-4.75, -1.05, 8.6, 8.9, 0.9, col(s.wood));
     } else rail(-4.8, -1.0, 8.45, 9.15, 0.95, dark);
