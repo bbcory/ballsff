@@ -485,7 +485,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [big, setBig] = useState(false);
   const [screening, setScreening] = useState(false);
   /** Times each two-word how-to has been said (this visit). */
-  const told = useRef({ seal: 0, pop: 0, at: 0 });
+  const told = useRef({ seal: 0, pop: 0, at: 0, post: 0, postAt: -999 });
   // Career, arcade: a man behind him close in, to back down ("" nobody; bigman.ts).
   const [posts, setPosts] = useState<"" | "can" | "on">("");
   /** Career, once for each level: how long there is to shoot (it isn't the pros' 24). */
@@ -844,7 +844,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         // (Arcade: what his thumb just did, small and by him, until he knows it.)
         if (s.arc && performance.now() - moved.current < 900) {
           moved.current = -9999;
-          help.current?.named(ev.move);
+          // (Out of the post the same move is two things to him.)
+          if (s.ents[ev.e]!.post === "dropstep") help.current?.note("Drop step");
+          else help.current?.named(ev.move);
         }
         const won = ev.timed && ev.beat >= 12;
         buzz(won ? "medium" : "light");
@@ -1195,6 +1197,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           help.current?.note("Call: seal him");
         }
         setPosts(s.post?.e === me.i ? "on" : canPost(s, me) ? "can" : "");
+        // What the stick does with his back to him, the first times.
+        if (s.post?.e === me.i && told.current.post < 3 && s.n - told.current.postAt > 600) {
+          told.current.post++;
+          told.current.postAt = s.n;
+          help.current?.note("Push in · pull: fade");
+        }
         const cl = onlineRef.current?.career?.() ?? null;
         setLab((was) => (was?.big === cl?.big && was?.top === cl?.top && was?.low === cl?.low && was?.cards === cl?.cards ? was : cl));
         // (Park: the check is over and the ball is live. He should feel it.)

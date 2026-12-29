@@ -28,7 +28,7 @@ import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane, turnShare } fr
 import { callOf, isPerfect, type Call } from "./call";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { BIG, bigOn, bigStep, boxSpot, canPost, grip, postGain, postShot, walled } from "./bigman";
+import { BIG, bigOn, bigStep, boxSpot, canPost, glutted, grip, holdsUp, postGain, postLoose, postRating, postShot, walled } from "./bigman";
 import { cutsOff, onHisFeet, slides, stepped } from "@/lib/park/game/onball";
 import { bothered, conOf, edgeChance, FIVE, fullGold, GOLD, goldChance, goldOf, goldRules, handOf, lands, type Gold } from "@/lib/park/game/gold";
 import { openBall, overLine, parkLines, Park, parkAfter, parkAir, parkBall, parkChase, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
@@ -177,6 +177,8 @@ export interface Ent {
   /** His move out of a post up and the step it began. "spin" and "dropstep" turn him over `POST_TURN` steps; "hook" and "fade" are also the shot's `st`. */
   post?: "" | "hook" | "spin" | "dropstep" | "fade";
   postAt?: number;
+  /** Career, arcade: he has chosen to hold his ground with his hands up instead of going up, until this step. */
+  wallUntil?: number;
   /** Career, arcade: what boxing out is worth to him on this rebound (under 0: he is the one boxed out). */
   box?: number;
 }
@@ -307,6 +309,8 @@ export type Ev =
   | { k: "screen"; n: number; e: number; how: "set" | "hit" | "roll" | "pop" }
   /** He pressed BOX OUT: he got inside a man, or the ball was gone before he did. */
   | { k: "box"; n: number; e: number; how: "got" | "lost" }
+  /** Backing a man down, a shoulder into him: `moved` when the stronger man's lands and shifts him. */
+  | { k: "bump"; n: number; e: number; on: number; moved: boolean }
   | { k: "catch"; n: number; e: number }
   /** Arcade: stopped cold by a defender who read him; a shot he only showed; a team on fire. */
   | { k: "wall"; n: number; e: number; by: number }
@@ -964,6 +968,7 @@ export class HoopSim {
       const at = (this.sx[side] * (CT.rimX - e.x) + this.sy[side] * (CT.rimY - e.y)) / (out * (Math.hypot(this.sx[side], this.sy[side]) || 1));
       e.post = this.steering(side) && at > 0.5 ? "dropstep" : "spin";
       e.postAt = this.n;
+      postLoose(this, e);
       this.doMove(e, this.sx[side], this.sy[side], "spin", b);
     } else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side], MOVES[a - 1], b);
     else if (code === IN.play && PLAYS[a]) {
@@ -1595,11 +1600,12 @@ export class HoopSim {
     const wide = auto ? 0 : this.bx(e.pl, "window") + (read.kind === "jumper" && this.sig(e.pl, "sig.zone") ? 1 : 0) + (read.kind === "jumper" && taking(this, e) === "sht" ? FULL.sht.window : 0);
     if (wide) this.fire(e, "window");
     const short = ftShot || lob ? 0 : tired(this, e);
-    const pw = -short * FEEL.tired.window + perfectHalf(shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read.kind, press, this.easeFor(e.side)) * rhythm + (e.hot && !ftShot ? 0.8 : 0) + wide;
+    const posted = this.career && !ftShot && read.kind !== "dunk" ? postShot(this, e) : undefined;
+    const pw = -short * FEEL.tired.window + perfectHalf(posted ? postRating(e, posted) : shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read.kind, press, this.easeFor(e.side)) * rhythm + (e.hot && !ftShot ? 0.8 : 0) + wide;
     this.oop = lob;
     e.act = "shoot";
     e.mv = 0;
-    const fromPost = this.career && !ftShot && read.kind !== "dunk" ? postShot(this, e) : undefined;
+    const fromPost = posted;
     if (fromPost) (e.post = fromPost), (e.postAt = this.n);
     const style = this.career && !ftShot ? (fromPost ?? this.styleOf(e, read, open)) : undefined;
     const rel = style === undefined && read.kind === "jumper" ? RELEASE[anOf(e.pl, "jumper") ?? ""] : undefined;
@@ -1632,6 +1638,7 @@ export class HoopSim {
     for (const d of this.ents) {
       if (ftShot || d.side === e.side || d.stun > 0 || d.jump > 0) continue;
       // (They go up with him, not with his first step.)
+      if (holdsUp(this, d, e)) continue;
       if (Math.hypot(d.x - e.x, d.y - e.y) < 9) d.react = d.hands > 0 ? 4 + more : Math.round(clamp(15 - (d.pl.a.iq - 60) * 0.2 - (d.pl.a.pdf - 60) * 0.08, 5, 17)) + more + (this.arc ? (hang ? hang + run * 0.7 : 10) | 0 : 0);
     }
     this.events.push({ k: "gather", n: this.n, e: e.i, kind: read.kind });
@@ -2721,11 +2728,13 @@ export class HoopSim {
       } else if (this.phase === "ft") {
         tx = 0;
         ty = 0;
-      } else if (mine && !(this.career && !has && e.side === 0 && (this.myScreen || (!bigOn(this) && this.n - this.asked.pick < 150)) && !this.steering(0)) && ((e.side === 0 && !this.loose() && !this.arc?.out) || this.steering(e.side))) {
+      } else if (mine && !(this.career && !has && e.side === 0 && (this.myScreen || this.bigAfter || (!bigOn(this) && this.n - this.asked.pick < 150)) && !this.steering(0)) && ((e.side === 0 && !this.loose() && !this.arc?.out) || this.steering(e.side))) {
         // (Career: on his way to set a screen he is run there until the stick says otherwise.)
         tx = this.sx[e.side] * top;
         ty = this.sy[e.side] * top;
         thumb = true;
+        // (Posting, pulling away is for the fade: it doesn't walk him back out.)
+        if (this.post?.e === e.i && tx * (e.x - CT.rimX) + ty * (e.y - CT.rimY) > 0) tx = ty = 0;
         const h = this.handler();
         // Arcade: reading the arrow, he sets his feet a step that way and waits for him there. (He can't run past the play.)
         const tell = this.arc?.tell;
@@ -3246,7 +3255,7 @@ export class HoopSim {
       const reachy = flowing(this) ? 2.7 + clamp((b.dead - 45) * 0.12, 0, 4) : 2.7;
       // (Arcade: only somebody it could really get to. It used to go to the best of them within seven feet.)
       const all = taking(this, e) === "reb";
-      if (d > (this.arc ? (all ? FULL.reb.reach : Math.max(3.5, reachy)) : 7)) continue;
+      if (d > (this.arc ? (all ? FULL.reb.reach : Math.max(3.5, reachy)) : 7) * (1 - glutted(this, e))) continue;
       const rate = e.side === 0 ? e.pl.a.orb : e.pl.a.drb;
       const reach = (e.pl.ht / 12) * 1.3 + hangs(this, e.z) + (rate - 70) * 0.012;
       // The fight starts when the first hand can get there; everyone around the ball is in it.

@@ -192,6 +192,12 @@ function careerSpots(sim: HoopSim, h: Ent, mates: Ent[]) {
       s.slot = -1;
     }
   }
+  // (Popped off his screen: out to the arc on his side, until he is done with it.)
+  if (bigOn(sim) && sim.bigAfter?.kind === "pop") {
+    me.tx = CT.rimX + (me.x < CT.rimX ? -1 : 1) * 17;
+    me.ty = CT.rimY + 17;
+    me.slot = -1;
+  }
   if (bigOn(sim) ? sim.myScreen : sim.n - sim.asked.pick < CALL_FOR) {
     const hd = sim.ents[h.man];
     if (hd && hd.side !== me.side) {

@@ -91,6 +91,8 @@ export interface CareerRules {
   trust: number;
   /** Points he has scored by hand and seconds he has played by hand earlier in this game (a defense remembers). */
   hot?: [pts: number, sec: number, fga?: number];
+  /** Rebounds he already has by hand earlier in this game (bigman.ts `glutted`). */
+  boards?: number;
   /** A player from the open builder, arcade: the defense looks at how he scores against what is usual for his rating (keyed.ts), not at his points alone. */
   usual?: { pts: number; shot: number; grip: number };
   /** He only leaves and enters while the ball is dead, and timeouts can be called (stops.ts). */

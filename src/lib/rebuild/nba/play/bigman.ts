@@ -30,8 +30,11 @@ export const BIG = {
   dice: 35,
   inside: 6,
   /** Hands up: how near the rim he can hold his ground, how near his attacker, what it takes off a shot over him, and how much less he gives way. */
-  wallRim: 13,
-  wallNear: 6,
+  wallRim: 15,
+  wallNear: 7.5,
+  wallSlow: 7,
+  /** How often a computer big stays down with his hands up where he could have jumped. */
+  wallKeeps: 0.45,
   wall: 0.12,
   hold: 0.3,
   /** Post up: how near the rim and his man it can start, how long a computer big works at it (steps), and what a shot out of it gains. */
@@ -54,13 +57,20 @@ const gap = (a: Ent, b: Ent) => Math.hypot(a.x - b.x, a.y - b.y);
 /** The man he is up against: the one he guards, or whoever is guarding him now (a switch changes who that is). */
 const opposite = (sim: HoopSim, e: Ent): Ent | undefined => (e.side === 1 ? sim.ents[e.man] : sim.side(1).find((d) => d.man === e.i));
 
+/** How hard a man is to move: his strength, what he weighs against an ordinary big man (230), and the badge for it. */
+export function mass(sim: HoopSim, e: Ent): number {
+  const wt = e.pl.wt ?? 195 + (e.pl.ht - 75) * 6.5;
+  return fineOf(e.pl).str + (wt - 230) * 0.1 + sim.bx(e.pl, "immovable");
+}
+
 /** He has a defender between him and nothing: the man guarding him is farther from the ball than he is, and he stands his ground. */
 export function sealed(sim: HoopSim, me: Ent): boolean {
   if (!bigOn(sim)) return false;
   const h = sim.handler();
   const d = opposite(sim, me);
   if (!h || !d || h === me || h.side !== me.side) return false;
-  return rimDist(me.x, me.y) <= BIG.seal && gap(me, d) < 3.6 && Math.hypot(me.vx, me.vy) < BIG.slow && gap(h, d) > gap(h, me) + 1;
+  // (A much stronger man is not held there: he gets round him.)
+  return mass(sim, d) - mass(sim, me) < 15 && rimDist(me.x, me.y) <= BIG.seal && gap(me, d) < 3.6 && Math.hypot(me.vx, me.vy) < BIG.slow && gap(h, d) > gap(h, me) + 1;
 }
 
 /** Where a ball off the rim comes down to rebounding height, and in how many seconds. Null while there is nothing to read (the shot is still up). */
@@ -96,7 +106,9 @@ function boxing(sim: HoopSim, me: Ent) {
   for (const e of sim.ents) e.box = 0;
   sim.boxOn = -1;
   if (!sim.loose()) {
-    if (sim.myBox && !sim.boxSaid) sim.events.push({ k: "box", n: sim.n, e: me.i, how: "lost" });
+    // (Only where somebody else came down with it: a shot that goes in leaves nothing to be got round for.)
+    const theirs = sim.myBox && !sim.boxSaid && sim.events.slice(-12).some((x) => x.k === "reb" && x.e !== me.i && sim.n - x.n <= 2);
+    if (theirs) sim.events.push({ k: "box", n: sim.n, e: me.i, how: "lost" });
     sim.myBox = false;
     return;
   }
@@ -109,9 +121,11 @@ function boxing(sim: HoopSim, me: Ent) {
     if (!m || e.box || m.box || e.act === "shoot" || m.act === "shoot" || e.stun > 0 || e.jump > 0 || m.jump > 0 || e.down || m.down) continue;
     const out = Math.hypot(m.x - sx, m.y - sy);
     if (gap(e, m) > BIG.box || Math.hypot(e.x - sx, e.y - sy) + 0.3 > out) continue;
-    const str = fineOf(e.pl).str - fineOf(m.pl).str;
+    const str = mass(sim, e) - mass(sim, m);
+    // (And who reads the glass better: his rating for the end of the floor he is at, against the other man's.)
+    const glass = (e.side === 1 ? e.pl.a.drb - m.pl.a.orb : e.pl.a.orb - m.pl.a.drb) * 0.25;
     // (Worth more to the person than to the computer, and most when he asked for it.)
-    const edge = Math.max(2, Math.min(30, (e === me ? 14 : 4) + str * 0.5)) + (e === me && sim.myBox ? 10 : 0);
+    const edge = Math.max(2, Math.min(34, (e === me ? 14 : 4) + str * 0.5 + glass)) + (e === me && sim.myBox ? 10 : 0);
     e.box = edge;
     m.box = -edge;
     stand(e, "boxout", m);
@@ -160,10 +174,23 @@ function walls(sim: HoopSim, me: Ent) {
   if (me.side === 1 && !bigs.includes(me)) bigs.push(me);
   for (const d of bigs) {
     const out = rimDist(d.x, d.y);
-    if (out > BIG.wallRim || d.jump > 0 || d.stun > 0 || d.down || Math.hypot(d.vx, d.vy) >= BIG.slow) continue;
+    const holding = (d.wallUntil ?? 0) > sim.n;
+    if (out > BIG.wallRim || d.jump > 0 || d.stun > 0 || d.down || (!holding && Math.hypot(d.vx, d.vy) >= BIG.wallSlow)) continue;
     const by = sim.side(0).find((o) => gap(o, d) < BIG.wallNear && rimDist(o.x, o.y) > out + 0.5 && (o.i === sim.ball.holder || o.i === d.man));
     if (by) stand(d, "wall", by);
   }
+}
+
+/**
+ * A shot is going up close in: some of the time a computer's big man between it and the basket does not leave his feet but
+ * holds his ground with his hands up (walls). Nothing to fake into the air, no foul. Never the person's own player.
+ */
+export function holdsUp(sim: HoopSim, d: Ent, e: Ent): boolean {
+  if (!bigOn(sim) || d.pl.ht < 80 || (sim.human[0] && d === sim.me()) || rimDist(d.x, d.y) > BIG.wallRim) return false;
+  if (Math.hypot(d.x - e.x, d.y - e.y) >= BIG.wallNear || rimDist(e.x, e.y) <= rimDist(d.x, d.y) + 0.5 || sim.rng.next() >= BIG.wallKeeps) return false;
+  d.wallUntil = sim.n + 45;
+  d.react = 0;
+  return true;
 }
 
 /** What a shot by `e` from close in loses to hands up in front of him. Taller and better defenders take more. */
@@ -171,7 +198,7 @@ export function walled(sim: HoopSim, e: Ent): number {
   if (!bigOn(sim) || rimDist(e.x, e.y) > BIG.wallRim + 1) return 0;
   let most = 0;
   for (const d of sim.ents) {
-    if (d.side === e.side || d.stance !== "wall" || gap(d, e) > 4) continue;
+    if (d.side === e.side || d.stance !== "wall" || gap(d, e) > 5.5) continue;
     most = Math.max(most, BIG.wall * Math.max(0.5, Math.min(1.5, 1 + (d.pl.ht - e.pl.ht) * 0.06 + (d.pl.a.pdf - 70) * 0.01)));
   }
   return most;
@@ -223,11 +250,26 @@ function posting(sim: HoopSim, me: Ent) {
   const mine = h === me && sim.human[0] && sim.ctrl[0] === h.i;
   const leaning = mine ? sim.steering(0) && sim.sx[0] * ux + sim.sy[0] * uy > 0.3 * Math.hypot(sim.sx[0], sim.sy[0]) : true;
   if (leaning && out > 3.5) {
-    const step = Math.max(0.4, Math.min(4, 1.8 + (fineOf(h.pl).str - fineOf(d.pl).str) * 0.09)) / 60;
+    // (Feet a second. The weaker man gets nowhere, and much the weaker is pushed off his spot.)
+    const step = Math.max(-0.8, Math.min(4.5, 1.6 + (mass(sim, h) - mass(sim, d)) * 0.11)) / 60;
     for (const m of [h, d]) {
       m.x += ux * step;
       m.y += uy * step;
     }
+  }
+  // A shoulder into him, at the start and every so often: the stronger man moves him, anybody else bounces off.
+  if (leaning && (sim.n - p.since) % 48 === 12) {
+    const moved = mass(sim, h) - mass(sim, d) >= 5;
+    if (moved && out > 4) for (const m of [h, d]) (m.x += ux * 0.5), (m.y += uy * 0.5);
+    sim.events.push({ k: "bump", n: sim.n, e: h.i, on: d.i, moved });
+  }
+  // The person's player, being backed down, stays on his man by himself; only a thumb pulling away takes him off.
+  // (The computer's defence used to back him away from it, and there was nobody to lean on.)
+  const guard = sim.me();
+  if (d === guard && d.side === 1 && sim.human[0] && !(sim.steering(0) && sim.sx[0] * (d.x - h.x) + sim.sy[0] * (d.y - h.y) > 0.5 * Math.hypot(d.x - h.x, d.y - h.y) * Math.hypot(sim.sx[0], sim.sy[0]))) {
+    d.x = h.x + ux * 1.9;
+    d.y = h.y + uy * 1.9;
+    d.vx = d.vy = 0;
   }
   if (!mine && (sim.n - p.since > BIG.postFor || out < 5)) {
     sim.gather(h, true);
@@ -243,11 +285,31 @@ export function postShot(sim: HoopSim, e: Ent): "hook" | "fade" | undefined {
   return away ? "fade" : "hook";
 }
 
-/** What working for it adds to the shot: more for the stronger man. */
+/** The rating a shot out of the post is made with: mid-range for a fade from 8 feet out, close shot for everything nearer. */
+const touch = (e: Ent, st: string | undefined): number => (st === "fade" && rimDist(e.x, e.y) >= 8 ? e.pl.a.mid : fineOf(e.pl).cls);
+
+/** The same for the size of the gold: timing is timing, and his ratings say how much room he has. */
+export const postRating = (e: Ent, st: string): number => touch(e, st) * 0.7 + fineOf(e.pl).pst * 0.3;
+
+/**
+ * What working for it adds to (or takes from) the shot: his touch and his post game against the defender's inside defense,
+ * and who is the stronger. Also the finish straight out of a spin or a drop step.
+ */
 export function postGain(sim: HoopSim, e: Ent, st: string | undefined): number {
-  if (!bigOn(sim) || (st !== "hook" && st !== "fade")) return 0;
-  const d = sim.ents.find((o) => o.side !== e.side && o.stance === "backed");
-  return d ? Math.max(0, Math.min(0.1, BIG.postGain + (fineOf(e.pl).str - fineOf(d.pl).str) * 0.0015)) : 0;
+  const moved = e.post === "spin" || e.post === "dropstep";
+  if (!bigOn(sim) || (st !== "hook" && st !== "fade" && !moved)) return 0;
+  const d = sim.ents.find((o) => o.side !== e.side && o.stance === "backed") ?? opposite(sim, e);
+  if (!d) return 0;
+  const gain = BIG.postGain + (touch(e, st) - 75) * (st === "fade" && rimDist(e.x, e.y) >= 8 ? 0.002 : 0.004) + (fineOf(e.pl).pst - 75) * 0.001 - (d.pl.a.idf - 75) * 0.002 + (mass(sim, e) - mass(sim, d)) * 0.0012;
+  return Math.max(-0.14, Math.min(0.2, gain));
+}
+
+/** A spin or a drop step out of the post: how long it leaves the man behind him standing. Post skill against inside defense. */
+export function postLoose(sim: HoopSim, e: Ent) {
+  const d = leanOn(sim, e);
+  if (!d) return;
+  const held = Math.round(Math.max(0, Math.min(30, 8 + (fineOf(e.pl).pst - d.pl.a.idf) * 0.6)));
+  d.stun = Math.max(d.stun, held);
 }
 
 /**
@@ -257,6 +319,16 @@ export function postGain(sim: HoopSim, e: Ent, st: string | undefined): number {
 export function grip(sim: HoopSim, h: Ent): number {
   if (!bigOn(sim) || h.pl.ht < 80) return 1;
   return Math.max(0.2, Math.min(0.6, 0.45 - (fineOf(h.pl).pst - 60) * 0.008));
+}
+
+/**
+ * The person's own player, on a night when he already has plenty: the others get theirs. From the ninth board he has to be
+ * nearer the ball for it to be his, down to about half as near (a chaser was getting 23 a game, and 35 in the biggest).
+ * 0 = as anybody, up to 0.55 off his reach.
+ */
+export function glutted(sim: HoopSim, e: Ent): number {
+  if (!bigOn(sim) || e.pl.id !== sim.career!.id || e.team !== sim.career!.team) return 0;
+  return Math.max(0, Math.min(0.55, ((sim.career!.boards ?? 0) + e.st.orb + e.st.drb - 7) * 0.08));
 }
 
 /** Once a step, after everybody has moved. */
