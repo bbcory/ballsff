@@ -163,7 +163,8 @@ function Talk(p: TaleProps) {
   const who = l?.who === "anon" ? cast.findIndex((w) => w.id === l.id) : -1;
   // (The closer spots are at a grown person's head: somebody short, or a voice with nobody in the picture, is seen with everybody.)
   const short = who >= 0 && (cast[who]!.flat === "kid" || (cast[who]!.who?.face.ht ?? 99) < 62);
-  const wide = quiet || !l || l.who === "narrator" || (short && !close) || (l.who === "anon" && who < 0) || (at === 0 && !pick && !scene.tale.brief);
+  // (It opens on everybody. With one line and a question there is no time for that: whoever asks is close at once, and the answers clear of him.)
+  const wide = quiet || !l || l.who === "narrator" || (short && !close) || (l.who === "anon" && who < 0) || (at === 0 && !pick && !scene.tale.brief && scene.beats.length > 1);
   // (On the phone, or on television: whoever isn't in the room is never in one picture with him. What is told without a voice is told over him, or over the host.)
   const alone = !apart ? null : l?.who === "me" || (l?.who !== "anon" && apart === "call") || !cast[0] ? "right" : "left";
   const cam = alone ?? (wide ? "wide" : l.who === "me" ? "right" : cast.length > 1 && who === 1 ? "mid" : "left");
