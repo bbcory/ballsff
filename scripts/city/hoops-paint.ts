@@ -71,6 +71,12 @@ function boss(c: C2, x: number, y: number, s: number, skin: string, hair: string
   else if (k === 3) c.rect(x - s * 0.2, y - s * 0.46, s * 0.4, s * 0.07);
   else c.ellipse(x, y - s * 0.44, s * 0.2, s * 0.15, 0, Math.PI, 0);
   c.fill();
+  // (One side of the face in shade, as a wall painter models it with a second tin.)
+  c.fillStyle = "rgba(40,14,8,0.28)";
+  c.beginPath();
+  c.ellipse(x, y - s * 0.32, s * 0.19, s * 0.25, 0, -Math.PI / 2, Math.PI / 2);
+  c.quadraticCurveTo(x + s * 0.07, y - s * 0.32, x, y - s * 0.57);
+  c.fill();
   c.fillStyle = INK;
   for (const d of [-1, 1]) {
     c.save();
@@ -116,7 +122,25 @@ export function signs(a: Atlas): Signs {
     c.fillRect(-w * 0.47, -h * 0.12, w * 0.94, h * 0.23);
     word(c, BOSS.name, 0, 0, h * 0.2, "#fff", { out: BOSS.a, outW: 0.16 });
     c.restore();
+    // Where the paint has come away: the bare brick, in a few ragged places.
+    for (const [px, py, r] of [[0.06, 0.34, 30], [0.21, 0.62, 16], [0.42, 0.36, 13], [0.63, 0.4, 20], [0.8, 0.72, 14], [0.96, 0.42, 34], [0.56, 0.93, 22]] as const) {
+      c.save();
+      c.beginPath();
+      for (let i = 0; i <= 11; i++) {
+        const [a, k] = [(i / 11) * Math.PI * 2, r * (0.55 + (((i % 11) * 7 + r) % 9) / 14)];
+        c.lineTo(w * px + Math.cos(a) * k * 1.3, h * py + Math.sin(a) * k);
+      }
+      c.clip();
+      brick(c, w, h, 41, [120, 62, 50], 6);
+      c.restore();
+    }
     joints(c, w, h, 47);
+    // (The mortar lines read through the paint: 0.7 feet a row on a wall 66 feet wide.)
+    c.fillStyle = "rgba(34,16,10,0.3)";
+    for (let y = 0, row = 0; y < h; y += 11, row++) {
+      c.fillRect(0, y, w, 1.6);
+      for (let x = (row % 2) * 13; x < w; x += 26) c.fillRect(x, y, 1.6, 11);
+    }
     worn(c, w, h, 43, 0.9);
     streaks(c, 0, 0, w, 70, 45, 0.12);
   });
