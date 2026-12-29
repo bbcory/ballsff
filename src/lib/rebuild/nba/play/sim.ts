@@ -22,6 +22,7 @@ import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
 import { ownStep } from "./takeovers";
 import { anew, forget } from "./takeovers/base";
+import { BUMP, comesOutOf, fromTheLine, intoHim, moves, through } from "./takeovers/finishing";
 import { atOnce, atTheRim, thrownTo, upToHim } from "./takeovers/playmaking";
 import { farAs, inAir, inSpot, letsGo, second, shotFrom, staysUp, wentIn } from "./takeovers/shooting";
 import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, nose, inTheAir, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
@@ -1111,7 +1112,9 @@ export class HoopSim {
     if (fy !== e.y) raw.dist = rimDist(e.x, e.y);
     // (`ahead`: no lane, no dunk. It is a lay-up, or a shot over somebody.)
     if (raw.kind === "dunk" && !lob && !openLane(this, e)) raw = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, lob, onTheFloor(e), reach);
-    const r = hisShot(this, e, raw, open, speed, toward, lob);
+    // (Rim Rocker: over his line he throws it down, whoever is in the lane. takeovers/finishing.ts)
+    const rock = lob ? null : fromTheLine(this, e, open, speed, toward);
+    const r = rock ?? hisShot(this, e, raw, open, speed, toward, lob);
     // Going up over a real shot blocker is the hardest dunk there is; with nobody home it is the easiest.
     const dt = this.defTerm(e, r.spot);
     // Career: a defense keyed on the person's player makes his looks harder.
@@ -1375,6 +1378,7 @@ export class HoopSim {
       return;
     }
     e.combo = e.since2 < 75 ? Math.min(3, e.combo + 1) : 0;
+    moves(this, e);
     e.since2 = 0;
     const hnd = fineOf(e.pl).hnd;
     // A bad handle with a man on him can simply lose it trying this.
@@ -1644,6 +1648,7 @@ export class HoopSim {
     const feet = !ftShot && !lob && reading(this) && read.kind === "jumper" ? READ.feet : 0;
     const later = feet ? READ.hang : 0;
     e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! + run + hang : IDEAL[read.kind] + run + more + hang + later, lift: (rel ? rel[1] : LIFT[read.kind] + run + more) + feet, rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}), ...(foot ? { foot } : {}) };
+    if (!lob && !ftShot) intoHim(this, e);
     if (goldRules(this) && !ftShot && !lob && read.kind !== "dunk") this.setGold(e);
     else if (this.arc?.rules.guard && !this.park && !auto && !ftShot && !lob && read.kind !== "dunk") this.setGold(e);
     // (Park, his very first basket: a wide gold, on the bar and in what counts. rules.ts `wide`.)
@@ -1857,7 +1862,12 @@ export class HoopSim {
     // A defender on his body as he shoots can foul him: more at the rim, more against players who draw them, and
     // more when the defender jumped at the wrong time.
     this.fouled = null;
-    if (!isFt && !s.sure && this.mode === "half" && !this.park) {
+    const hit = through(this, e);
+    // (Through Contact: the man he went through has fouled him, or the whistle doesn't come.)
+    if (hit >= 0 && r[6] < BUMP.whistle) {
+      this.fouled = [e.i, hit, 2];
+      if (r[3] < BUMP.anyway) make = true;
+    } else if (!isFt && !s.sure && this.mode === "half" && !this.park) {
       for (const d of this.ents) {
         if (d.side === e.side) continue;
         const dist = Math.hypot(d.x - e.x, d.y - e.y);
@@ -2834,7 +2844,7 @@ export class HoopSim {
       const cut = tx * e.vx + ty * e.vy < 0;
       // (Park's B: his own man is as quick to the side as he is turning back.)
       const side = thumb && this.park && this.arc?.rules.ahead && !cut && e.mv <= 0 ? turnShare(e.vx, e.vy, tx, ty) : 0;
-      const rate = (side > 0 ? THUMB * (ACCEL + (BRAKE * ARC.round - ACCEL) * side) : e.mv > 0 ? ACCEL * 2.4 : (tx === 0 && ty === 0) || cut ? BRAKE * (thumb ? THUMB : 1) : ACCEL * (thumb ? THUMB : 1)) * (cut && thumb && this.park ? ARC.round : 1) * (0.85 + (fineOf(e.pl).acc - 70) * 0.006) * starts(this, e) * DT;
+      const rate = comesOutOf(this, e, has) * (side > 0 ? THUMB * (ACCEL + (BRAKE * ARC.round - ACCEL) * side) : e.mv > 0 ? ACCEL * 2.4 : (tx === 0 && ty === 0) || cut ? BRAKE * (thumb ? THUMB : 1) : ACCEL * (thumb ? THUMB : 1)) * (cut && thumb && this.park ? ARC.round : 1) * (0.85 + (fineOf(e.pl).acc - 70) * 0.006) * starts(this, e) * DT;
       if (need <= rate) {
         e.vx = tx;
         e.vy = ty;
