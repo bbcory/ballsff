@@ -12,10 +12,10 @@ const KEY = "bb-career-intro";
 const OLD = "bb-career-toured";
 const q = (css: string) => () => document.querySelector(css);
 
-const STEPS: GuideStep[] = [
+export const STEPS: GuideStep[] = [
   { say: "Take one player from high school to the Hall of Fame. Tap Create your player.", at: q(".cr-front .rx-cta:not(:disabled)"), tap: true },
-  // Under his picture, so it doesn't cover his head.
-  { say: "Give your player a name and a position. Then play your first game.", at: () => document.querySelector(".ct-shuffle")?.parentElement ?? document.querySelector(".rx-page"), open: true },
+  // Under his picture, so it doesn't cover his head. Only where a player is really being made: nowhere else to fall back to.
+  { say: "Give your player a name and a position. Then play your first game.", at: () => document.querySelector(".ct-shuffle")?.parentElement ?? null, open: true },
   { say: "Play the whole game, just the big moments, or sim it.", at: q(".cr-ways") },
   { say: "The big button always shows what's next.", at: q("[data-next]") },
   { say: "Tap City to walk around town and meet people. You can always skip it.", at: button(".hm-tiles", "City") },
