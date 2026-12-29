@@ -8,9 +8,9 @@ const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: tru
 
 describe("lines that name a score", () => {
   it("points gained while he sat are never said as the score", () => {
-    expect(reliefWords(3)).toBe("You gained 3 on them while he was out there.");
-    expect(reliefWords(-6)).toBe("They gained 6 on you while he was out there.");
-    expect(reliefWords(0)).toBe("The gap didn't move while he was out there.");
+    expect(reliefWords(3)).toBe("Since you sat: +3.");
+    expect(reliefWords(-6)).toBe("Since you sat: -6.");
+    expect(reliefWords(0)).toBe("Since you sat: even.");
     expect(sinceWords("GAR", 4, "KIN", 9)).toBe("Since you last had the controls: GAR scored 4, KIN 9.");
   });
   it("up and down are said of the game as it stands, his side first", () => {
