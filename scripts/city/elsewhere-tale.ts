@@ -10,6 +10,7 @@ import { type Cast, PLACES, cast, doing } from "./street-tales";
 import { NOBODY, TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
 
 export interface Part {
+  /** The street as it stands now; none while there is none. */
   scene(): THREE.Scene;
   night(): boolean;
   me: { x: number; z: number; heading: number };
@@ -32,6 +33,8 @@ export class ElsewhereTale {
   private put = false;
   private t = 0;
   private asked = false;
+  /** Which street it was made for, by its number (not the street itself: that would keep it). */
+  private made = "";
   constructor(private readonly room: TownRoom, private readonly p: Part) {}
   private get waits() {
     return this.town.scenes.find((s) => s.room === this.room) ?? null;
@@ -42,12 +45,17 @@ export class ElsewhereTale {
     this.asked = true;
     try {
       this.town = await taleTown();
-      const s = this.waits;
+      const s = this.waits, here = this.p.scene();
+      this.made = here.uuid;
       this.mark?.gone();
       this.mark = s && new TaleMark(PLACES[this.room]!.mark, this.room, s.night);
       if (s && (!this.who || this.who.scene !== s.show.id)) {
         this.who?.gone();
-        this.who = await cast(s, this.p.night(), this.p.scene(), null, this.town.guest?.(s.show.id) ?? null);
+        this.who = null;
+        const who = await cast(s, this.p.night(), here, null, this.town.guest?.(s.show.id) ?? null);
+        // (Made for a street that is gone by now: not kept.)
+        if (this.p.scene() === here) this.who = who;
+        else who?.gone();
       }
     } catch {
       // (Whoever can't be made leaves the street as it is: the scene waits in the career.)
@@ -55,10 +63,19 @@ export class ElsewhereTale {
     }
     this.asked = false;
   }
+  /** The street is thrown away: nothing of it is held here (somebody left standing would keep all of it). */
+  gone() {
+    this.mark?.gone();
+    this.who?.gone();
+    [this.mark, this.who, this.telling, this.town, this.still, this.put] = [null, null, null, NOBODY, 0, false];
+    this.ends = () => {};
+  }
   /** Once a picture, before anything else moves him: true while a scene has him. */
   step(dt: number, stands: boolean): boolean {
     this.t += dt;
     const { p } = this, s = this.waits, place = PLACES[this.room]!, scene = p.scene();
+    // (Another street stands here now, built anew behind his back.)
+    if (this.made && this.made !== scene.uuid && !this.telling) (this.gone(), (this.made = scene.uuid), void this.look());
     if (this.who) {
       const { ath, at } = this.who;
       if (ath.root.parent !== scene) scene.add(ath.root);

@@ -223,6 +223,7 @@ const NEAR_BY = num("near", 1e9);
 async function ready(id: Id | "coral" | null) {
   if (building || nextId === id) return;
   if (nextId === "coral") town.coral?.gone();
+  if (next?.id === "street") letCage();
   next?.gone();
   next = nextId = null;
   if (!id) return;
@@ -277,6 +278,7 @@ if (town.on) {
       since = performance.now();
     };
     if (part === "field") {
+      letCage();
       now.gone();
       await town.field.build(rest);
     } else {
@@ -353,6 +355,8 @@ if (LIVE) {
   };
   requestAnimationFrame(go);
 
+  /** What waits before the Cage goes with its street. */
+  let letCage = () => {};
   /** Walking: the thumb, what holds him, the camera behind him, the ring at the Cage's gate and its button. */
   function strolls(u: NonNullable<typeof you>) {
     let map = walksOn(now.street);
@@ -523,6 +527,7 @@ if (LIVE) {
         here = null;
       },
     });
+    letCage = () => cageTale.gone();
     if (!town.on) void cageTale.look();
     const goIn = () => {
       const at = here;
@@ -545,7 +550,9 @@ if (LIVE) {
           u.into(now.scene);
           now.place.tick(num("t", 40));
           seen(now);
+          cageTale.gone();
           old.gone();
+          void cageTale.look();
           stats["anotherTeam"] = { paint: Math.round(t2 - t1), street: Math.round(t3 - t2), firstPicture: Math.round(performance.now() - t3) };
           requestAnimationFrame(() => Object.assign(blink.style, { transition: "opacity .3s", opacity: "0" }));
         }

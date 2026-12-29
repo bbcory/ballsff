@@ -150,7 +150,7 @@ dim.textContent = "Opening the Lot";
 
 /** A scene of his career that waits at the Lot's gate (elsewhere-tale.ts). */
 const lotTale = new ElsewhereTale("THE LOT", {
-  scene: () => now.scene, night: () => !!now.night, me, wide: () => W > Ht,
+  scene: () => now?.scene, night: () => !!now?.night, me, wide: () => W > Ht,
   view: (v) => {
     now.cam.position.set(...v.from);
     now.cam.lookAt(...v.to);
@@ -280,7 +280,7 @@ if (town.on) {
       seen();
     },
     // (Let go of here too: held in `now`, all its shapes stayed until the next one was built.)
-    gone: () => (now?.gone(), (now = null as never)),
+    gone: () => (lotTale.gone(), now?.gone(), (now = null as never)),
     aside: () => now?.aside(),
     back: () => seen(),
   };
@@ -359,7 +359,9 @@ hour.onclick = async () => {
   await new Promise((ok) => setTimeout(ok, 30));
   const old = now;
   now = await stand(!old.night);
+  lotTale.gone();
   old.gone();
+  void lotTale.look();
   busy = false;
   label();
 };
