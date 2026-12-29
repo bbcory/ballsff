@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { cones, dots, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
 import { coralSky } from "./coral-sky";
-import { DAY, FAR, NIGHT, skyOf } from "./town-light";
+import { DAY, FAR, NIGHT, skyOf, NIGHT_ROAD } from "./town-light";
 import { daylight, peopleNow, shadeTint, skyNow, whenDark, type DayLook } from "./town-day";
 import { drops, Umbrellas, weather, type Under } from "./rain";
 
@@ -50,7 +50,7 @@ export class Passing {
     return coralSky(look, t, this.keep, disc, big);
   }
   ground() {
-    const amb = DAY.shade.clone().add(DAY.top), g = { n: daylight.n, sunC: DAY.groundC.clone(), dayAmb: amb.clone(), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon: new THREE.Vector3(...this.moon).normalize(), moonC: NIGHT.moonC, hazeDay: DAY.haze.clone(), hazeNight: NIGHT.haze, ...FAR };
+    const amb = DAY.shade.clone().add(DAY.top), g = { n: daylight.n, sunC: DAY.groundC.clone(), dayAmb: amb.clone(), nightAmb: NIGHT_ROAD.clone(), moon: new THREE.Vector3(...this.moon).normalize(), moonC: NIGHT.moonC, hazeDay: DAY.haze.clone(), hazeNight: NIGHT.haze, ...FAR };
     // (The low sun lies on the road longest; its long shadows fade before it goes.)
     this.tell((l) => {
       const tint = new THREE.Color(...l.tint);
