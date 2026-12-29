@@ -24,10 +24,13 @@
   --ps-quiet: color-mix(in srgb, var(--foreground) 72%, var(--background));
   --ps-line: color-mix(in srgb, var(--background), white 34%);
   --ps-hair: rgb(255 255 255 / .14);
+  /* A rating's color says how good he is: the best are gold in every accent. */
+  --ps-gold: #d6b25e;
+  --ps-gold-ink: #1a1406;
   --ps-accent: var(--primary);
   --ps-accent-ink: var(--primary-foreground);
   --ps-link: color-mix(in srgb, var(--primary) 70%, white);
-  --ps-link-ink: var(--primary-foreground);
+  --ps-link-ink: #0d1018;
   --ps-good: #5fe08e;
   --ps-bad: #ff8a95;
   --ps-warn: #ffc661;
@@ -44,6 +47,8 @@
   --ps-shade: 0 0 0;
   --ps-calm: 68%;
 }
+/* Classic's own blue is too light for white words at this size: the button is a step deeper. */
+html[data-design="classic"]:is([data-accent="blue"], :not([data-accent])) { --ps-accent: color-mix(in srgb, var(--primary) 82%, black); }
 :root[data-cards="light"] {
   --ps-paper: #fff5df;
   --ps-raised: #fff;
@@ -220,3 +225,5 @@ html[data-poster] .rx-hub .cr-front-words p { font-size: .875rem; }
   html[data-poster] .rx-hub .cr-front-hero[data-arcade] .cr-front-words h1 { font-size: 1.9rem; }
 }
 html[data-poster] .rx-page .rb-list span.truncate.text-xs { white-space: normal; }
+
+html[data-poster] .rebuild :is(.rb-plate, .mb-plate, .nh-plate)[data-tier="elite"] { background: var(--ps-gold); color: var(--ps-gold-ink); }
