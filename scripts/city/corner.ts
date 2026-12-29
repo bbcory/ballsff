@@ -8,6 +8,7 @@
 //   between two in the last ten seconds and since the start. The badge is one line until tapped; a tap opens it and copies
 //   the numbers. Turning the phone and the Day / Night button change the picture inside the page, without loading it again.
 import { nextAt } from "./next-mark";
+import { sliced } from "./slice";
 import * as THREE from "three";
 import { sunHim, sunPass, takesSun } from "./sun";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -32,9 +33,10 @@ import { aboutHisGame, readCareer } from "./city-career";
 import { NOBODY, OVER_DOOR, TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
 import { StreetTale } from "./street-tale";
 import { type Cast, PLACES, cast, doing } from "./street-tales";
+import { GUESTS } from "./tale-cast";
 import { warmFace } from "./lou-light";
 import { setLou } from "./lou-stand";
-import { type Panel, wallPanel } from "./wall-panel";
+import { SQUARE, type Shown, wallPanel } from "./wall-panel";
 import { nightAt } from "./hour";
 import type { TownRoom } from "@/lib/career/tale/in-town";
 import { leaveAt } from "./town-clock";
@@ -227,6 +229,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const alone = new THREE.Scene();
       alone.environment = env;
       alone.add(firstOf[0].root, new THREE.DirectionalLight(), new THREE.DirectionalLight(), new THREE.HemisphereLight());
+      // (By day he takes the sun's shadow, and that is another shader: asked for without it, his was built twice.)
+      if (town.on && !town.night) (softly(alone), takesSun(alone));
       void shadersOf(r, Picture.can(r) ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }) : null, alone, new THREE.PerspectiveCamera(), alone);
       town.mark("he is made, his paint asked for");
     } catch (e) {
@@ -235,16 +239,23 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     }
   if (town.on && !shared) {
     const m = await import("./hoops-sheets");
-    const [all, up] = [m.sheets(), m.textures(Math.min(8, r.capabilities.getMaxAnisotropy()))];
+    const rest = waits ? sliced(0) : () => Promise.resolve();
+    await rest();
+    const all = m.sheets();
+    await rest();
+    const up = m.textures(Math.min(8, r.capabilities.getMaxAnisotropy()));
+    await rest();
     shared = { sheet: all.sheet, holes: all.holes, L: all.L, K: all.K, tex: [up.walls, up.cuts] };
   }
   town.mark("walls and signs are painted");
+  // (As the page opens too: put together in one go it was a second and a half without one picture, three or four on a phone.)
   // (Only what is drawn blocks: drawn.ts.)
   let folkIn = true;
   const inStreet = new Set<string>();
   // (The newsstand is painted as the street is built: his career is read first.)
   await readCareer();
-  const place = await corner({ ...(rest ? { rest } : {}), ...(shared ? { shared } : {}), night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
+  const paced = rest ?? (waits ? sliced() : undefined);
+  const place = await corner({ ...(paced ? { rest: paced } : {}), ...(shared ? { shared } : {}), night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
   stats["builtMs"] = Math.round(performance.now() - t0);
   town.mark("the street is built");
   Object.assign(stats, place.counts);
@@ -620,7 +631,11 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     async later(rest) {
       for (const job of jobs.splice(0)) await job(rest);
     },
-    shaders: () => shadersOf(r, picture?.target ?? null, scene, cam, scene),
+    shaders() {
+      // (The sun is given to every material at the first picture, and each was then built a second time: so it is given before they are asked for.)
+      if (!night) (softly(scene), takesSun(scene));
+      return shadersOf(r, picture?.target ?? null, scene, cam, scene);
+    },
     ahead(theirs = room ?? undefined) {
       if (!theirs) return Promise.resolve();
       // (The lights are counted as the shaders are asked for, not when they are ready: the street's are off for that moment only.)
@@ -655,9 +670,9 @@ setDay(town.hour !== undefined ? lookAt(town.hour) : q.has("clock") ? lookAt(num
 if (q.get("rain") === "1") (clock.wet = true), setWeather({ fall: 1, soak: 1, gray: 1 }), setDay(under(daylight.look, 1));
 let now = await stand(daylight.n.value > 0.5);
 /** What waits only in the evening waits from sunset to sunrise (the town's own clock). */
-const itsHour = (room: TownRoom): boolean => !PLACES[room]?.evening || daylight.look.sun < 0.2;
+const itsHour = (room: TownRoom, night?: true): boolean => !(PLACES[room]?.evening || night) || daylight.look.sun < 0.2;
 /** The scenes of his career that wait on this street, their marks (tale-town.ts), and the one that is being told out here. */
-let tale: TaleTown = NOBODY, marks: TaleMark[] = [], extras: Partial<Record<TownRoom, Cast>> = {}, telling: StreetTale | null = null, panel: ReturnType<typeof wallPanel> | null = null;
+let tale: TaleTown = NOBODY, marks: TaleMark[] = [], extras: Partial<Record<TownRoom, Cast>> = {}, telling: StreetTale | null = null, panel: ReturnType<typeof wallPanel> | null = null, square: ReturnType<typeof wallPanel> | null = null;
 let ms = 0;
 if (town.on) {
   // (Every shader asked for at once, so the chip can work on all of them together, and only then the first picture.)
@@ -665,6 +680,11 @@ if (town.on) {
   now.frame();
   await now.shaders();
   town.mark("shaders");
+}
+// (The first picture asks every shader what it takes, all in one go: a third of a second on this PC. Asked one by one here, pictures in between.)
+if (town.on) {
+  const rest = sliced();
+  for (const p of r.info.programs ?? []) (p.getUniforms(), await rest());
 }
 for (let i = 0; i < (town.on ? 1 : 24); i++) {
   now.move(num("t", 40) + i / 30, 0);
@@ -748,15 +768,16 @@ if (LIVE) {
     now.move(t, dt);
     for (const c of Object.values(extras)) {
       if (c.ath.root.parent !== now.scene) now.scene.add(c.ath.root);
-      const here = (c.ath.root.visible = itsHour(c.room) || telling?.place === PLACES[c.room]);
+      const here = (c.ath.root.visible = itsHour(c.room, c.night) || telling?.place === PLACES[c.room]);
       if (c.instead) now.hide(c.instead, here);
+      if (c.thing) c.thing.visible = here;
       if (!here) continue;
       c.ath.root.position.set(c.at.x, c.at.y, c.at.z);
       c.step(dt, 0, c.side);
       if (c.thing && c.thing.parent !== now.scene) now.scene.add(c.thing);
     }
-    if (panel && panel.mesh.parent !== now.scene) now.scene.add(panel.mesh);
-    for (const m of marks) (m.into(now.scene), m.step(t), m.show(!telling && (!m.room || itsHour(m.room))));
+    for (const p of [panel, square]) if (p && p.mesh.parent !== now.scene) now.scene.add(p.mesh);
+    for (const m of marks) (m.into(now.scene), m.step(t), m.show(!telling && (!m.room || itsHour(m.room, m.night))));
     was = t;
     if (walking) {
       inRoom = me.home ? "home" : me.shop ? "drip" : "";
@@ -918,7 +939,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   let asked = 0, putOff = "";
   const tells = (dt: number, still: boolean): boolean => {
     if (telling) return false;
-    const at = tale.scenes.find((s) => PLACES[s.room] && itsHour(s.room) && Math.hypot(PLACES[s.room]!.him.x - me.x, PLACES[s.room]!.him.z - me.z) < PLACES[s.room]!.near + (putOff === s.room ? 6 : 0));
+    const at = tale.scenes.find((s) => PLACES[s.room] && itsHour(s.room, s.night) && Math.hypot(PLACES[s.room]!.him.x - me.x, PLACES[s.room]!.him.z - me.z) < PLACES[s.room]!.near + (putOff === s.room ? 6 : 0));
     if (!at) return (putOff = ""), (asked = 0), false;
     if (putOff === at.room) return false;
     const begin = () => {
@@ -928,7 +949,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       hush();
       ghostOff();
       [sign.style.opacity, me.door, me.speed] = ["0", null, 0];
-      const does = doing(at, { name: tale.name, cast: extras[at.room] ?? null, paints: (w, k) => panel?.show(w, tale.num, k) });
+      const does = doing(at, { name: tale.name, cast: extras[at.room] ?? null, paints: (w, k) => (at.show.id === "nba.chalk.square" ? square : panel)?.show(w, tale.num, k) });
       let done = false;
       dressHim = does.him;
       telling = new StreetTale(place, at.show, {
@@ -947,7 +968,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       ended = () => {
         does.ends?.();
         dressHim = undefined;
-        if (done) void tales();
+        // (Told: it waits no longer, from this moment, however long the career takes to be read again.)
+        if (done) (tale = { ...tale, scenes: tale.scenes.filter((x) => x !== at) }), void tales();
         else putOff = at.room;
       };
     };
@@ -1004,10 +1026,16 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const tales = async () => {
     tale = await taleTown();
     marks.forEach((m) => m.gone());
-    marks = tale.scenes.flatMap((s) => (s.room === "FRESH CUTS" ? [new TaleMark(OVER_DOOR)] : PLACES[s.room] ? [new TaleMark(PLACES[s.room]!.mark, s.room)] : []));
+    marks = tale.scenes.flatMap((s) => (s.room === "FRESH CUTS" ? [new TaleMark(OVER_DOOR)] : PLACES[s.room] ? [new TaleMark(PLACES[s.room]!.mark, s.room, s.night)] : []));
     // (Whoever is there only for that: made once, and there until he leaves the town, so nobody vanishes behind his back.)
-    for (const s of tale.scenes) if (!extras[s.room]) await cast(s.room, now.night, now.scene, now.home()).then((c) => c && (extras[s.room] = c), (e: unknown) => tell(`${s.room}: ${String(e)}`));
-    if (tale.wall) (panel ??= wallPanel()).show(tale.wall as Panel, tale.num);
+    for (const s of tale.scenes) {
+      // (Somebody who came for another scene at this place makes room; whoever is always there stays.)
+      const was = extras[s.room], own = GUESTS[s.show.id] ? s.show.id : undefined;
+      if (was && was.scene !== own) (was.gone(), was.instead && now.hide(was.instead, false), delete extras[s.room]);
+      if (!extras[s.room]) await cast(s, now.night, now.scene, now.home(), tale.guest?.(s.show.id) ?? null).then((c) => c && (extras[s.room] = c), (e: unknown) => tell(`${s.room}: ${String(e)}`));
+    }
+    if (tale.wall) (panel ??= wallPanel()).show(tale.wall as Shown, tale.num);
+    if (tale.square) (square ??= wallPanel(SQUARE)).show(tale.square as Shown, tale.num);
     if (tale.board) setLou(tale.board.words, tale.board);
     // (He may stand at that door: its sign is written anew.)
     me.door = null;

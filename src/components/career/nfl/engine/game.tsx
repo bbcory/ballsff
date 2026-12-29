@@ -51,8 +51,8 @@ const gradeSoFar = (pos: FootballPos, reports: DownReport[]) => (reports.length 
 const HOW: Record<FootballPos, string[]> = {
   QB: ["Tap the field to snap. Pull back and let go to throw; the stick moves you in the pocket.", "On runs, watch the ringed end. If he crashes down on the back, tap KEEP and run. If he stays home, let it go."],
   RB: ["With the ball, steer with the stick: JUKE before he's there, SPIN when he's on you, TRUCK through him.", "On passes, run your route and tap CALL when you're open. If you stay in, BLOCK the ringed man."],
-  WR: ["Run any route you want. The dotted line is what coach drew, not a rule. Turn the stick and he turns; tap CUT as you turn and he plants harder.", "Tap CALL when you have a step and it comes your way. Call it with a man all over you and it can get picked. When it's coming: CATCH to be safe, GO UP in a crowd, RUN if you're clear.", "On runs, get to the ringed man and tap BLOCK as he reaches you, then DRIVE."],
-  TE: ["On runs, get to the ringed man and tap BLOCK as he reaches you, then DRIVE. LOW takes his legs out, and you with him.", "On passes, run any route you want: turn the stick, tap CUT as you turn, and CALL when you have a step."],
+  WR: ["Run any route you want. The dotted line is what coach drew, not a rule. Fake early, right off the line: farther up the field he has help. On coach's marks, tap CUT as you turn.", "Tap CALL when you have a step and it comes your way. Call it with a man all over you and it can get picked. When it's coming: CATCH to be safe, GO UP in a crowd, RUN if you're clear.", "On runs, get to the ringed man and tap BLOCK as he reaches you, then DRIVE."],
+  TE: ["On runs, get to the ringed man and tap BLOCK as he reaches you, then DRIVE. LOW takes his legs out, and you with him.", "On passes, run any route you want. Fake early, right off the line. On coach's marks, tap CUT as you turn, and CALL when you have a step."],
   EDGE: ["When a blocker has you, read how he's set. Back on his heels: BULL. Overset outside: INSIDE. Square and leaning: SPEED.", "Once you're free, steer to the ball and tap HIT."],
   LB: ["The gold line is where the quarterback is looking. Tap JUMP to break on it before he throws. Guess wrong and you've left somebody open.", "If a blocker grabs you, beat him with the right move, then run to the ball and HIT."],
   CB: ["Tap JUMP just as your man is about to break and you're sitting on the route. Too early and he runs right by you.", "Ball in the air: SWAT to be safe, PICK to go get it."],
@@ -323,35 +323,41 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     return (
       <Screen team={us} leaveNote={leaveNote} className="flex flex-col bg-background">
         {header}
-        <div className="flex min-h-0 flex-1 items-center justify-center px-6 pb-2">
+        <div className="[container-type:size] flex min-h-0 flex-1 items-center justify-center px-6 pb-2">
           {/* (Kick off is always on the screen: what doesn't fit scrolls under it.) */}
-          <div className="max-h-full w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-4" style={{ touchAction: "pan-y" }}>
+          <div className="max-h-full w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-4 [@container(max-height:420px)]:max-w-3xl [@container(max-height:420px)]:py-2" style={{ touchAction: "pan-y" }}>
+            {/* (A phone held sideways: who it is on the left, how to play on the right, so that every line is there above Kick off.) */}
+            <div className="[@container(max-height:420px)]:grid [@container(max-height:420px)]:grid-cols-[2fr_3fr] [@container(max-height:420px)]:gap-x-5">
+            <div>
             <div className={`${small("text-[11px]")} font-bold uppercase tracking-widest text-muted-foreground`}>
               {ask.mode === "moments" ? "Moments" : "Full game"} · {POS_LABEL[pos]}
             </div>
-            <div className="mt-1 font-display text-3xl leading-none">
+            <div className="mt-1 font-display text-3xl [@container(max-height:420px)]:mt-0 [@container(max-height:420px)]:text-2xl leading-none">
               {ask.home ? "vs" : "at"} {ask.them.name}
             </div>
             {ask.stakes && <div className="mt-1 text-sm font-semibold text-[var(--tm-ink)]">{ask.stakes}</div>}
-            <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
+            {/* (Sideways, and asked for his thumb as well: there is no room for all of it, and this he sees again before every other game.) */}
+            <p className={`mt-2 text-[13px] leading-snug text-muted-foreground ${askThumb ? "[@container(max-height:420px)]:hidden" : ""}`}>
               {ask.mode === "moments" ? "You play the snaps that decide it. The rest runs with you in the lineup." : ask.role.share >= 0.95 ? "You play every snap you're on the field for. The rest fast-forwards." : "You play the drives the coach gives you. The rest fast-forwards."}
             </p>
             {/* (Asked this once, so above the reading: under it nobody would see it before Kick off.) */}
             {askThumb && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
+            {job === "skill" && !(sess.arcade && duels(pos)) && (
+              <button type="button" role="switch" aria-checked={!!prefs.routeHelp} onClick={() => setPrefs({ routeHelp: !prefs.routeHelp })} className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2 text-left [@container(max-height:420px)]:mt-1 [@container(max-height:420px)]:py-0">
+                <span>
+                  <span className="block text-[13px] font-bold">Route help</span>
+                  <span className={`block text-[12px] leading-snug text-muted-foreground ${askThumb ? "[@container(max-height:420px)]:hidden" : ""}`}>{prefs.routeHelp ? "Let go of the stick and he runs the route himself." : "Every step is yours. The drawn route is only a suggestion."}</span>
+                </span>
+                <span className={`shrink-0 rounded px-2 py-1 text-xs font-black ${prefs.routeHelp ? "bg-primary text-primary-foreground" : "bg-background"}`}>{prefs.routeHelp ? "On" : "Off"}</span>
+              </button>
+            )}
+            </div>
+            <div>
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
               {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : x)), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
-            {job === "skill" && !(sess.arcade && duels(pos)) && (
-              <button type="button" role="switch" aria-checked={!!prefs.routeHelp} onClick={() => setPrefs({ routeHelp: !prefs.routeHelp })} className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2 text-left">
-                <span>
-                  <span className="block text-[13px] font-bold">Route help</span>
-                  <span className="block text-[12px] leading-snug text-muted-foreground">{prefs.routeHelp ? "Let go of the stick and he runs the route himself." : "Every step is yours. The drawn route is only a suggestion."}</span>
-                </span>
-                <span className={`shrink-0 rounded px-2 py-1 text-xs font-black ${prefs.routeHelp ? "bg-primary text-primary-foreground" : "bg-background"}`}>{prefs.routeHelp ? "On" : "Off"}</span>
-              </button>
-            )}
             {!!ask.goals?.length && (
               <ul className="mt-2 text-[13px] leading-snug">
                 {ask.goals.map((x) => (
@@ -359,7 +365,9 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 ))}
               </ul>
             )}
-            <div className="sticky -bottom-4 -mx-4 -mb-4 bg-surface px-4 pb-4 pt-3">
+            </div>
+            </div>
+            <div className="sticky -bottom-4 -mx-4 -mb-4 bg-surface px-4 pb-4 pt-3 [@container(max-height:420px)]:-bottom-2 [@container(max-height:420px)]:-mb-2 [@container(max-height:420px)]:pb-2 [@container(max-height:420px)]:pt-1.5">
               <button type="button" onClick={() => (askThumb && setPrefs({ moves: prefs.moves ?? "swipe" }), toNext())} className="rb-cta w-full">
                 Kick off
               </button>

@@ -284,12 +284,19 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
 /** The courts' cloth (courts/people.ts), for figures colored by their corners. */
 /** Seconds, for those who stand: told by whichever of them is drawn first in a picture. */
 const STANDT = { value: 0 };
+/** Room for so many in one shader, a whole number of sixteens: each other number was another shader, and Safari builds one in a third of a second. */
+export const roomFor = (n: number): number => 16 * Math.max(1, Math.ceil(n / 16));
+/** (The shader reads every place it has room for: the empty ones are nobody, of no width.) */
+export function fill<T>(list: T[], n: number, empty: () => T): T[] {
+  while (list.length < n) list.push(empty());
+  return list;
+}
 const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body: THREE.Vector4[]; look: number[]; stir: THREE.Vector2[] }) => new THREE.ShaderMaterial({
   vertexColors: true,
-  defines: { ...(live ? { WALK: "" } : {}), MANY: Math.max(1, whole.length) },
+  defines: { ...(live ? { WALK: "" } : {}), MANY: roomFor(whole.length) },
   uniforms: {
-    ...(live ? { at: { value: live.at }, body: { value: live.body }, look: { value: live.look }, stir: { value: live.stir }, uStand: STANDT } : {}),
-    whole: { value: whole },
+    ...(live ? { at: { value: fill(live.at, roomFor(whole.length), () => new THREE.Vector4()) }, body: { value: fill(live.body, roomFor(whole.length), () => new THREE.Vector4()) }, look: { value: fill(live.look, roomFor(whole.length), () => 0) }, stir: { value: fill(live.stir, roomFor(whole.length), () => new THREE.Vector2()) }, uStand: STANDT } : {}),
+    whole: { value: fill(whole, roomFor(whole.length), () => 1) },
     ...SUNU,
     key: { value: l.key }, keyC: { value: l.keyC }, reach: { value: l.reach }, shade: { value: l.shade }, rim: { value: l.rim }, haze: { value: l.haze }, thick: { value: l.thick },
     fade: { value: new THREE.Vector2(...(l.fade ?? [13, 40])) }, mid: { value: new THREE.Vector3(...(l.mid ?? [0, 47, 60])) },

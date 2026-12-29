@@ -57,9 +57,30 @@ describe("who is standing there", () => {
     expect(JSON.stringify(c)).not.toContain("#000001");
     // (One man a stage: high school's, the college's, the club's.)
     const at = (stage: string) => whoIs({ ...s, world: { stage } } as unknown as CareerSave, "Your coach", "Your coach")!.face.id;
-    expect([at("hs"), at("college")]).toEqual([whoIs(s, "coach.hs", "Coach Banks")!.face.id, whoIs(s, "promiser", "Coach Hill")!.face.id]);
+    // (Said without a name he is the one this career has, by his name.)
+    const has = { ...s, story: { cast: { hsCoach: "Coach Banks", coach: "Coach Hill" } } } as unknown as CareerSave, now = (stage: string) => whoIs({ ...has, world: { stage } } as unknown as CareerSave, "Your coach", "Your coach")!.face.id;
+    expect([now("hs"), now("college")]).toEqual([whoIs(has, "coach.hs", "Coach Banks")!.face.id, whoIs(has, "promiser", "Coach Hill")!.face.id]);
+    expect(now("hs")).not.toBe(now("college"));
     expect(new Set([at("hs"), at("college"), at("pro")]).size).toBe(3);
     expect([whoIs(s, "writer", "Dana Mercer")!.face.id, whoIs(s, "writer", "Omar Pratt")!.face.id]).toEqual(["writer-her", "writer-him"]);
+  });
+  it("whoever has a name has a face of his own: by the name and not by the job, the same one every time, in every career", () => {
+    const names = ["Mbeki", "Blair", "Greer", "Kirkland", "Lindqvist", "Okonkwo", "Tennant", "Mercer", "Villanueva", "Ruiz", "Ashby", "Denner", "Banks", "Hill", "Moss", "Pratt", "Coles", "Haddad", "Novak", "Sato", "Reyes", "Boone", "Frost", "Vega"];
+    const looks = (n: string, id = "coach", seed = 1) => { const l = whoIs(save("nba", { seed }), id, id === "coach" || id === "posCoach" ? `Coach ${n}` : `Omar ${n}`)!.face.look; return JSON.stringify([l.skin, l.head, l.hair, l.beard, l.face]); };
+    const all = names.map((n) => looks(n));
+    expect(new Set(all).size).toBe(names.length);
+    expect(names.map((n) => looks(n, "posCoach", 99))).toEqual(all);
+    // (No two who could be taken for one: skin, head and cut together.)
+    const near = names.map((n) => JSON.stringify((JSON.parse(looks(n)) as unknown[]).slice(0, 3)));
+    expect(new Set(near).size).toBeGreaterThanOrEqual(names.length - 1);
+    for (const n of names) for (const id of ["coach", "gm", "owner", "voice", "agent"]) for (const first of ["Omar", "Dana"]) {
+      const f = whoIs(save("nba"), id, id === "coach" ? `Coach ${first} ${n}` : `${first} ${n}`)!.face, l = f.look;
+      expect([HEADS.some((x) => x.v === l.head), HAIRS.some((x) => x.v === l.hair.style), BEARDS.some((x) => x.v === l.beard.style)], `${f.id} ${l.head} ${l.hair.style} ${l.beard.style}`).toEqual([true, true, true]);
+      if (first === "Dana") expect(l.beard.style, f.id).toBe("none");
+    }
+  });
+  it("whoever a story has made by hand is that one under his name, whatever he is called for", () => {
+    expect([whoIs(save("nfl"), "posCoach", "Coach Mulgrew")!.face.id, whoIs(save("nfl"), "teammate:Dooley", "Dooley")!.face.id, whoIs(save("nba"), "coach", "Coach Amos")!.face.id]).toEqual(["mulgrew", "Dooley", "amos"]);
   });
   it("players stand there in uniform, in his own team's when they are on it, and the kid grows up", () => {
     const s = save("nfl", { people: { friend: { where: "team" }, tull: { where: "other" } } });

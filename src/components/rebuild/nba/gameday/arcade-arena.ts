@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { glassOnly } from "../../glass";
 import { BOARD_X, BOARD_Z } from "./arcade-floor";
 import { six } from "./arcade-six";
+import { houseSays } from "../../gameday/audio/house";
 import { lightUp, RING, ROOM, type Room, type Style } from "./arcade-light";
 import {
   at,
@@ -1754,6 +1755,7 @@ export class ArcadeArena {
     this.rose = this.u.t.value;
     this.u.surge.value = 0;
     this.u.slamEnd.value = this.end;
+    houseSays("lift");
   }
   /** When they last rose, by the game's clock (in arcade play this building is ticked twice a frame: counting up here would run double). */
   private rose = -99;

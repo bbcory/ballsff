@@ -90,6 +90,7 @@ export const CALL_MOMENTS: Moment[] = [
     ],
   }),
   scene("parent", "phone", all(at("show", "combine"), seen("car")), {
+    lapses: ["big"],
     lines: [
       act("That night your phone rings, and it keeps ringing till you pick up."),
       par("Hey. You eat yet?"), me("I put my name in."), act("You hear water running, and then it shuts off."), par("...I asked about food."),
@@ -142,6 +143,7 @@ export const CALL_MOMENTS: Moment[] = [
     ],
   }),
   scene("uncle", "talk", all(at("pick"), seen("car")), {
+    lapses: ["no"],
     place: "home",
     lines: [
       act("Lou's stand. There's a guy in a real clean jacket eating, and he hasn't paid for it."),
