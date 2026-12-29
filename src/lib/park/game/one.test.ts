@@ -34,8 +34,9 @@ describe("one on one at the Cage", () => {
     }
   });
   // (New rules: after a score there is a check, where the ball used to go straight on; so three seconds, not one.)
-  it("never makes him wait long: a basket, the check up top, and it is live in about three seconds at the most", () => {
-    for (let seed = 1; seed <= 6; seed++) expect(play(4, seed * 5).longest).toBeLessThanOrEqual(192);
+  // (Cory, Dec 28: the check from twelve feet, caught standing, a beat, then he steps up: up to 1.1 s longer than it was.)
+  it("never makes him wait long: a basket, the check up top, and it is live in about four seconds at the most", () => {
+    for (let seed = 1; seed <= 6; seed++) expect(play(4, seed * 5).longest).toBeLessThanOrEqual(260);
   });
   // (New rules: it was taken back past the arc by hand.)
   it("whoever was scored on has the ball up top, checked and live: nothing is taken back after a score", () => {
