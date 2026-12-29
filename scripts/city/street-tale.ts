@@ -30,6 +30,8 @@ export interface Place {
   near: number;
   /** Which picture each speaker has. */
   who: Readonly<Record<string, string>>;
+  /** Which picture everybody else has who speaks (somebody on the phone: him). */
+  others?: string;
   /** Which picture a line has that is about something else. */
   seen?: readonly { says: RegExp; shot: string }[];
   /** `all` (him and them) and `you` there always are. */
@@ -41,7 +43,7 @@ export interface Place {
   /** The body in the street that speaks for a speaker (notice.ts moves its head, hand and mouth). */
   body: Readonly<Record<string, string>>;
 }
-export const shotOf = (p: Place, b: { id: string; t: string }): string => p.seen?.find((s) => s.says.test(b.t))?.shot ?? (b.id === "you" ? "you" : (p.who[b.id] ?? "all"));
+export const shotOf = (p: Place, b: { id: string; t: string }): string => p.seen?.find((s) => s.says.test(b.t))?.shot ?? (b.id === "you" ? "you" : (p.who[b.id] ?? (b.id === "narrator" ? "all" : (p.others ?? "all"))));
 export const upright = (v: View, wide: boolean): Omit<View, "up"> => (wide ? v : { from: v.up?.from ?? v.from, to: v.up?.to ?? v.to, deg: v.up?.deg ?? v.deg * 1.4 });
 
 const smooth = (u: number) => { const t = Math.min(1, Math.max(0, u)); return t * t * (3 - 2 * t); };

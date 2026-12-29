@@ -10,20 +10,23 @@ import { type Athlete, BI } from "@/components/rebuild/athlete/athlete";
 import type { Said, TaleShow } from "@/lib/career/tale/engine";
 import { he, says, turnIn } from "./notice";
 import { TaleTalk } from "./tale-talk";
+import { TV_AT } from "./cuts-tv";
 
 /** Who it is: in the middle chair, with the clippers, in the chair to his left hand (two) and to his right (three). */
 export type Who = "you" | "barber" | "two" | "three";
 export interface Actor { ath: Athlete; step(dt: number, speed: number): void }
 type Act = "shrug" | "away" | "point" | "nod";
-interface Beat { act?: Act; /** Where it is seen from, if not from who speaks. */ shot?: Shot; /** The clippers stop. */ stops?: true; write?: boolean; turn?: boolean }
-type Shot = Who | "all" | "mirror";
+interface Beat { /** They look up at the set over the mirror (cuts-tv.ts). */ up?: true; act?: Act; /** Where it is seen from, if not from who speaks. */ shot?: Shot; /** The clippers stop. */ stops?: true; write?: boolean; turn?: boolean }
+type Shot = Who | "all" | "mirror" | "tv";
 
-const WHO: Record<string, Who> = { "The barber": "barber", "Man in chair two": "two", "Man in chair three": "three", you: "you" };
+const WHO: Record<string, Who> = { "The barber": "barber", "Man in chair two": "two", "Man in chair three": "three", you: "you", barber: "barber", chair: "two" };
 export const whoOf = (b: Pick<Said, "id">): Who | null => WHO[b.id] ?? null;
 
+/** He only sits there: nobody cuts his hair in these ("hold this cape for me, you're not busy"). */
+const BARE: ReadonlySet<string> = new Set(["nfl.whonow.a"]);
 /** What they do with a line of this scene. A line that isn't in here is only said. */
 export const ACTS: { says: RegExp; do: Beat }[] = [
-  { says: /^(Fresh Cuts\.|Back at Fresh Cuts, the)/, do: { shot: "all" } },
+  { says: /^(Fresh Cuts\.(?! Your)|Back at Fresh Cuts, the)/, do: { shot: "all" } },
   { says: /^Sit, sit\. These two/, do: { act: "nod" } },
   { says: /^(Nah, he's still feeling it out|They're saving him)/, do: { act: "shrug" } },
   { says: /^(He just stood around|Oh, they know who he is)/, do: { act: "away" } },
@@ -35,6 +38,31 @@ export const ACTS: { says: RegExp; do: Beat }[] = [
   { says: /^Nobody argues/, do: { shot: "all" } },
   { says: /^Well, at least he said it/, do: { act: "nod" } },
   { says: /^He turns your head/, do: { shot: "you", turn: true } },
+  // Football.
+  { says: /^Fresh Cuts\. Your last game/, do: { shot: "tv", up: true } },
+  { says: /^Sit down, sit down\. Hey, is that you/, do: { up: true } },
+  { says: /^Nah, that's not him\. I'd know/, do: { act: "shrug" } },
+  { says: /^Okay, so which one of these guys/, do: { up: true } },
+  { says: /^Good\. Wasn't even him/, do: { act: "away" } },
+  { says: /^I always said it! I said it from day one/, do: { act: "point" } },
+  { says: /^Nah, that's still not him/, do: { act: "shrug" } },
+  { says: /^Ha! He's gonna be so happy/, do: { act: "nod" } },
+  { says: /^Chair Two is telling some stranger/, do: { shot: "all" } },
+  { says: /^I knew him back when he was nobody/, do: { act: "point" } },
+  { says: /^Chair Two has to look at the floor/, do: { shot: "two" } },
+  { says: /^See\? Then that's not him/, do: { act: "shrug" } },
+  { says: /^Fine\. That's him\./, do: { up: true } },
+  { says: /^He's never said that before/, do: { shot: "two" } },
+  { says: /^Don't look at me like that/, do: { act: "away" } },
+  { says: /^He leans in and squints/, do: { shot: "two", up: true } },
+  { says: /^Him\? No way/, do: { up: true } },
+  { says: /^You haven't seen him this happy/, do: { shot: "two" } },
+  { says: /^Fresh Cuts has the game on/, do: { shot: "tv", up: true } },
+  { says: /^See, now THAT'S him/, do: { act: "point" } },
+  { says: /^The barber turns it up/, do: { shot: "tv", up: true } },
+  { says: /^On the bench, Vickery/, do: { shot: "tv", up: true } },
+  { says: /^Hey, hold on\. That's your thing/, do: { up: true } },
+  { says: /^Even the barber stops cutting/, do: { shot: "all", up: true, stops: true } },
 ];
 export const actOf = (t: string): Beat => ACTS.find((a) => a.says.test(t))?.do ?? {};
 /** Which way the camera looks for a line: at who speaks; a line nobody says is seen from where it can be seen. */
@@ -52,6 +80,8 @@ export function viewOf(shot: Shot, heads: Record<Who, [number, number, number]>,
     barber: { from: [3.4, b[1] - 0.5, -4], to: [b[0] + 0.7, b[1] - 1.1, b[2]], deg: 34 },
     // (From behind him, where the word is seen being written.)
     mirror: { from: [-2.4, 6.9, 10.2], to: [1.2, 5, 0], deg: 32 },
+    // (Over their heads, up at the set.)
+    tv: { from: [-1.8, 6.4, 9.4], to: [0, 8.3, 0], deg: 40 },
   };
   const at = v[shot];
   // (Held upright one sees less to the sides: further round the lens, and the faces above the words.)
@@ -169,6 +199,7 @@ export class CutsTale {
   private readonly arms: Record<Who, THREE.Quaternion[]>;
   private readonly word = soap();
   private wrote = 0;
+  private caped = true;
   private arm = 0;
   private readonly spot = { x: -1.55, z: 2.55, turn: Math.PI * 0.6 };
   private static readonly ARMS = [BI.clavp, BI.armp, BI.forep, BI.twistp, BI.handp, BI.clavn, BI.armn, BI.foren, BI.twistn, BI.handn] as number[];
@@ -191,7 +222,7 @@ export class CutsTale {
     s.scene.add(this.lamp, this.lamp.target, this.walls, this.word.mesh);
     this.word.to(0);
     s.barber(this.spot.x, this.spot.z, this.spot.turn);
-    s.cape(1);
+    s.cape((this.caped = !BARE.has(show.id)) ? 1 : 0);
     this.talk = new TaleTalk(s.over, show, {
       line: (b) => {
         this.beat = actOf(b.t);
@@ -256,7 +287,7 @@ export class CutsTale {
     const target = (w: Who): Who => (w === on ? (w === "you" ? "barber" : "you") : on ?? (this.talk.asking || w !== "you" ? "you" : "barber"));
     // (They run through the whole argument, and stop when it says so, or when he is the one who talks.)
     if (this.beat.stops) this.quiet = true;
-    const clips = !this.quiet && on !== "barber" && !this.beat.write && !this.beat.turn && this.shot !== "mirror" && this.ends < 0;
+    const clips = this.caped && !this.quiet && on !== "barber" && !this.beat.write && !this.beat.turn && this.shot !== "mirror" && this.ends < 0;
     this.clip = ease(this.clip, clips ? 1 : 0, 5);
     if (clips && this.t - this.buzz > 1.4) (this.s.sound("clippers"), (this.buzz = this.t));
     for (const w of ["you", "barber", "two", "three"] as const) {
@@ -273,6 +304,7 @@ export class CutsTale {
       const ahead = w === "you" && (this.ends >= 0 || (!!this.beat.turn && s > 0.7));
       // (notice.ts looks at the head of a standing man over a point on the floor.)
       Object.assign(he, { x: t.x, y: t.y - 5.9, z: t.z, vx: 0, vz: 0, on: !ahead });
+      if (this.beat.up && s > 0.4 && this.ends < 0) Object.assign(he, { x: TV_AT[0], y: TV_AT[1] - 5.9, z: TV_AT[2], on: true });
       says(`cuts-${w}`, on === w && this.talk.speaking);
       CutsTale.ARMS.forEach((i, n) => a.ath.bones[i]!.quaternion.copy(this.arms[w][n]!));
       a.step(dt, 0);
@@ -303,8 +335,9 @@ export class CutsTale {
     const barber = people.barber.ath;
     barber.root.updateMatrixWorld(true);
     const tool = this.s.clippers;
-    tool.visible = !this.beat.write && !this.beat.turn && this.shot !== "mirror";
+    tool.visible = this.caped && !this.beat.write && !this.beat.turn && this.shot !== "mirror";
     const temple = this.head("you", P);
+    if (!this.caped) return;
     if (this.beat.turn) {
       const reach = smooth(this.talk.since / 0.6) * (1 - smooth((this.talk.since - 2.4) / 0.8));
       barber.stretch(0, temple.add(V.set(-0.42 + 0.12 * you.turn, 0.22, -0.3 - 0.1 * you.turn)), reach);
@@ -347,7 +380,7 @@ export class CutsTale {
     const { camera, front } = this.s;
     const wide = camera.aspect > 1;
     if (this.ends >= 0) return this.round();
-    const behind = this.shot === "mirror";
+    const behind = this.shot === "mirror" || this.shot === "tv";
     front.forEach((o) => (o.visible = behind));
     this.lamp.visible = !behind;
     if (this.stood?.shot !== this.shot || this.stood.wide !== wide) {
@@ -371,7 +404,7 @@ export class CutsTale {
   private round() {
     const { camera, front } = this.s;
     const gone = this.t - this.ends;
-    this.s.cape(1 - smooth(gone / 0.55));
+    this.s.cape(this.caped ? 1 - smooth(gone / 0.55) : 0);
     if (this.shot === "mirror") {
       const [u, v] = [smooth(gone / 0.8), smooth((gone - 0.5) / 0.9)];
       this.s.barber(mix(this.spot.x, 6, v), mix(this.spot.z, 4.6, u), Math.PI * (1 - 0.9 * u));

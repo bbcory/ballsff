@@ -17,11 +17,12 @@ import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { type FullPerson, wear } from "./people";
 import { MORE } from "./crowd-full";
 import { CutsTale, soap } from "./cuts-tale";
+import { cutsTv } from "./cuts-tv";
 import type { TaleShow } from "@/lib/career/tale/engine";
 
 const CSS = `#room{position:absolute;inset:0;overflow:hidden;background:#1b120f;font:600 14px system-ui,sans-serif;color:#fff;touch-action:none}
   canvas{position:absolute;inset:0;width:100%;height:100%}
-  #say{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:min(90vw,520px);background:#fff8ec;color:#20242c;border-radius:16px;padding:8px 14px;text-align:center;transition:opacity .15s}
+  #say{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:min(90vw,520px);background:#fff8ec;color:#20242c;border-radius:16px;padding:8px 14px;text-align:center;transition:opacity .15s}#say:empty{display:none}
   #bar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 6px max(6px,env(safe-area-inset-bottom));background:rgba(20,12,10,.72)}
   .row{display:flex;gap:6px;max-width:100%;overflow-x:auto}
   button{font:inherit;color:#20242c;background:#f3e6cc;border:3px solid transparent;border-radius:12px;padding:0;min-width:56px;min-height:48px;cursor:pointer}
@@ -217,6 +218,7 @@ scene.add(real.g, glass.g);
 // (`front`: the story scene's camera looks past it from behind).
 const front = new THREE.Group();
 scene.add(front);
+front.add(cutsTv());
 box(front, [20, 0.25, 1], [0, 2.3, 0.5], "#eee7da", { roughness: 0.3 });
 rod(front, 0.22, 0.8, [-1.9, 2.85, 0.5], "#3aa6d0", { transparent: true, opacity: 0.75, roughness: 0.15 });
 for (const [x, t] of [[-1.98, 0.15], [-1.84, -0.2], [-1.9, 0.02]] as const) box(front, [0.06, 0.9, 0.02], [x, 3.3, 0.5], INK).rotation.z = t;
