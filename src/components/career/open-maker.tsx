@@ -413,7 +413,7 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, half, onHal
         <PieChart slices={list} cut={pie[kind]} lead={by.slice(0, 2).map((x) => x.slice.k)} label={kind === "skill" ? "His skill pie" : "His physical pie"} />
       </div>
       <div className="cr-mk-side">
-        <p className="cr-op-why">{kind === "skill" ? "Soon you get 100 points for his ratings. A bigger slice makes its ratings cost less, and lets him use more badges there. Nothing gets locked." : "The same for his body: a bigger slice costs less to raise."}</p>
+        <p className="cr-op-why">{kind === "skill" ? "A bigger slice makes those ratings cost less and lets him use more badges there." : "A bigger slice makes that part of his body cost less to raise."}</p>
         <p className="cr-op-free" data-free={free > 0 ? "1" : undefined} aria-live="polite">
           {free > 0 ? (
             <>
@@ -440,7 +440,7 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, half, onHal
                     <small>
                       {kind === "skill" ? `${points[s.k] ?? 0} badge points` : s.attrs.map((k, i) => (i ? low(doesWhat(t, k)) : doesWhat(t, k))).join(", ")}
                     </small>
-                    <small data-cheap={off < 0 ? "1" : undefined}>{off === 0 ? "Usual price" : off <= -15 ? "Much cheaper" : off < 0 ? "Cheaper" : off < 25 ? "Costs more" : "Costs a lot more"}</small>
+                    <small data-cheap={off < 0 ? "1" : undefined}>{off === 0 ? "Usual rating price" : off <= -15 ? "Ratings cost much less" : off < 0 ? "Ratings cost less" : off < 25 ? "Ratings cost more" : "Ratings cost a lot more"}</small>
                   </span>
                   <button type="button" aria-label={free > 0 ? `More ${low(s.name)}` : `More ${low(s.name)}. Lower something first`} disabled={!up} onClick={() => step(up)}>
                     <Plus aria-hidden />

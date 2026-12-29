@@ -14,6 +14,8 @@ import { moveSlots } from "@/lib/career/open-view";
 import { pieOf } from "@/lib/career/pie";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
+import { usePoster } from "@/components/rebuild/app/poster";
+import "./builder.css";
 import { openName } from "@/lib/career/open-names";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
@@ -70,6 +72,7 @@ function readDraft(sport: CareerSport, kit: Kit): Draft | null {
 }
 
 export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Kit; sport: CareerSport; slot: number; onBack: () => void; onDone: (s: CareerSave) => void; /** The walk-through starts at this position. */ from?: CareerPos }) {
+  usePoster();
   const fresh = (pos: CareerPos, hand: "left" | "right" = "right"): Build => {
     const t = kit.engine.tables[pos]!;
     const body = { ...blankBuild(t).body, hand };
