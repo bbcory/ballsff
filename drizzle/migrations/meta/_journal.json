@@ -2143,6 +2143,13 @@
       "when": 1798510380867,
       "tag": "0303_career_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1798561763015,
+      "tag": "0304_apply_pending_0302_and_0303",
+      "breakpoints": true
     }
   ]
 }
