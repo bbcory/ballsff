@@ -14,27 +14,35 @@ const base = { off, def, los: 40 };
 beforeEach(() => void vi.stubGlobal("window", { location: { hostname: "localhost", search: "" }, localStorage: { getItem: () => "1", setItem: () => undefined } }));
 afterEach(() => void vi.unstubAllGlobals());
 
-describe("4-3 in the games against the computer", () => {
+describe("the fronts in the games against the computer", () => {
   it("the old look has no front, and nickel is no front at all: the down is what it was", () => {
-    expect(frontWith("nickel", def, depth, roster)).toBeUndefined();
+    expect(frontWith("nickel", "zone", def, depth, roster)).toBeUndefined();
     vi.unstubAllGlobals();
-    expect(frontWith("43", def, depth, roster)).toBeUndefined();
+    expect(frontWith("43", "zone", def, depth, roster)).toBeUndefined();
     for (const f of ["src/components/rebuild/gameday/online-match.tsx", "src/lib/career/nfl/engine/session.ts"]) expect(readFileSync(f, "utf8")).not.toMatch(/play\/fronts|front=/);
   });
   it("brings the third linebacker the lineup page shows, for the third corner", () => {
-    const front = frontWith("43", def, depth, roster)!;
-    expect(front.man.id).toBe(standing(DEF_FORMS[0]!, def, depth, roster).find((x) => x.spot.extra)!.p!.id);
+    const front = frontWith("43", "zone", def, depth, roster)!;
+    expect(front.jobs.CB3!.id).toBe(standing(DEF_FORMS[0]!, def, depth, roster).find((x) => x.spot.extra)!.p!.id);
     const s = new PlaySim({ ...base, play: playById("iso")!, look: "zone", rng: makeRng(1), front });
     const d = s.ents.filter((e) => e.side === "d");
     expect(d).toHaveLength(11);
     expect(d.some((e) => e.id === def.CB[2]!.id)).toBe(false);
-    expect(d.find((e) => e.role === "CB3")!.id).toBe(front.man.id);
+    expect(d.find((e) => e.role === "CB3")!.id).toBe(front.jobs.CB3!.id);
   });
-  it("every play against every coverage is played out, and nobody stands in somebody else", () => {
-    const front = frontWith("43", def, depth, roster)!;
+  it("3-4 and dime: eleven men, nobody twice, and it's the edge man who comes", () => {
+    for (const id of ["43", "34", "dime"] as const) for (const look of ALL_LOOKS) {
+      const s = new PlaySim({ ...base, play: playById("slants")!, look, rng: makeRng(1), front: frontWith(id, look, def, depth, roster) });
+      expect(new Set(s.ents.filter((e) => e.side === "d").map((e) => e.id)).size, `${id} ${look}`).toBe(11);
+      const inside = s.ents.filter((e) => e.side === "d" && (def.IDL.some((p) => p.id === e.id) || e.id === frontWith("34", look, def, depth, roster)!.jobs.DL0?.id || e.id === frontWith("34", look, def, depth, roster)!.jobs.DL3?.id));
+      expect(inside.length, `${id} ${look}`).toBe(id === "34" ? 3 : 2);
+      if (id === "34" && look === "blitz") expect(s.ents.find((e) => e.role === "LB1")!.id).toBe(def.EDGE[0]!.id);
+    }
+  });
+  it.each(["43", "34", "dime"] as const)("%s: every play against every coverage is played out, and nobody stands in somebody else", (id) => {
     for (const play of [...ALL_PLAYS, ...FORM_PLAYS]) for (const look of ALL_LOOKS) {
-      const s = new PlaySim({ ...base, play, look, rng: makeRng(7), front });
-      const d = s.ents.filter((e) => e.side === "d" && !e.role.startsWith("DL"));
+      const s = new PlaySim({ ...base, play, look, rng: makeRng(7), front: frontWith(id, look, def, depth, roster) });
+      const d = s.ents.filter((e) => e.side === "d");
       for (const a of d) for (const b of d) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y), `${play.id} ${look} ${a.role} ${b.role}`).toBeGreaterThan(0.9);
       s.snap();
       for (let i = 0; i < 1500 && !s.result; i++) botStep(s), s.step();

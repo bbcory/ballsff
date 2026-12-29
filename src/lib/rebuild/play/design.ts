@@ -539,10 +539,10 @@ export const ALL_PLAYS: Play[] = [...PASS_PLAYS, ...RUN_PLAYS, ...SCREEN_PLAYS];
 /** The plays of EXTRA_FORMS. */
 export const FORM_PLAYS: Play[] = [
   { id: "iso", kind: "run", cat: "inside", form: "iform", name: "Iso", note: "The fullback goes first and takes the linebacker. Follow him.", routes: {}, run: { carrier: "RB", mesh: [20.4, -4], aim: [21.4, 1.5] } },
-  { id: "leadpower", kind: "run", cat: "inside", form: "iform", name: "Lead Power", note: "Behind the fullback, off the right tackle.", routes: {}, run: { carrier: "RB", mesh: [21, -4], aim: [23, 1.5], fake: 0.1 } },
-  { id: "weaklead", kind: "run", cat: "inside", form: "iform", name: "Weak Lead", note: "Away from the tight end, where they have fewer men.", routes: {}, run: { carrier: "RB", mesh: [19, -4.1], aim: [17.2, 1.5], fake: 0.08 } },
-  { id: "fbdive", kind: "run", cat: "inside", form: "iform", name: "Fullback Dive", note: "The fullback gets it himself, right now. Short yardage.", routes: {}, run: { carrier: "SLOT", mesh: [21, -2.9], aim: [20.8, 1.4] } },
-  { id: "leadtoss", kind: "run", cat: "outside", form: "iform", name: "Lead Toss", note: "Pitched wide, with the fullback out in front.", routes: {}, run: { carrier: "RB", mesh: [23.8, -5.2], aim: [32.5, 0.6], toss: true, fake: 0.34 } },
+  { id: "leadpower", kind: "run", cat: "inside", form: "iform", name: "Lead Power", note: "Behind the fullback, off the right tackle.", routes: {}, run: { carrier: "RB", mesh: [21.8, -4], aim: [22.4, 1.5], fake: 0.25 } },
+  { id: "weaklead", kind: "run", cat: "inside", form: "iform", name: "Weak Lead", note: "Away from the tight end, where they have fewer men.", routes: {}, run: { carrier: "RB", mesh: [19, -4.1], aim: [18.2, 1.5], fake: 0.36 } },
+  { id: "fbdive", kind: "run", cat: "inside", form: "iform", name: "Fullback Dive", note: "The fullback gets it himself, right now. Short yardage.", routes: {}, run: { carrier: "SLOT", mesh: [21, -2.9], aim: [21.6, 1.4], fake: 0.15 } },
+  { id: "leadtoss", kind: "run", cat: "outside", form: "iform", name: "Lead Toss", note: "Pitched wide, with the fullback out in front.", routes: {}, run: { carrier: "RB", mesh: [23.8, -5.2], aim: [30.5, 0.6], toss: true, fake: 0.5 } },
   { id: "fbflat", kind: "pass", cat: "short", form: "iform", name: "Fullback Flat", note: "Nobody looks at the fullback. He slips out to the right.", read: "SLOT",
     routes: { SLOT: r("Flat", "go", [-4, 4], [-9, 6.5]), TE: r("Corner", "go", [0, 9], [-6, 18]), WR2: r("Go", "go", [0, 40]), WR1: r("Slant", "go", [0, 3], [9, 10]) } },
   { id: "ipaflood", kind: "pass", cat: "medium", form: "iform", pa: true, name: "PA Flood", note: "Fake the lead run, then three of them at three depths on the right.", read: "TE",

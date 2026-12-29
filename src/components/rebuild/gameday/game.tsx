@@ -187,7 +187,7 @@ export function JumpInGame({
     // Who they are on defense: their coach, or your own call when it's your defense.
     const frontOn = (p: Play) => {
       if (!forms) return {};
-      const t = w.kind === "off" ? foe : myTeam, front = frontWith((w.kind === "def" && save.front) || coachFront(save.staff?.[t]?.def, p, w.down, w.togo), w.kind === "off" ? def : off, depthOf(save, t), rosterOf(save, t));
+      const t = w.kind === "off" ? foe : myTeam, front = frontWith((w.kind === "def" && save.front) || coachFront(save.staff?.[t]?.def, p, w.down, w.togo), w.kind === "off" ? real : dLook, w.kind === "off" ? def : off, depthOf(save, t), rosterOf(save, t));
       return front ? { front } : {};
     };
     if (w.kind === "off") s = new PlaySim({ ...arc, ...frontOn(play), ...(forms ? { men: menOf(off, rosterOf(save, myTeam), save.men, save.fullback) } : {}), off, def, play, call: callFor(play), look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), seen: called, ease: easeFor(prefs.level, true) });

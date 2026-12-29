@@ -117,8 +117,8 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
   const [forms] = useState(formationsOn);
   /** Your front here; what you call in a game is where it starts. */
   const [front, setFront] = useState<DefForm | undefined>(save.front);
-  const frontOn = (p: Play, down: number, togo: number) => {
-    const t = side === "d" ? save.team : foe, f = forms ? frontWith((side === "d" && front) || coachFront(save.staff?.[t]?.def, p, down, togo), side === "d" ? off : def, depthOf(save, t), rosterOf(save, t)) : undefined;
+  const frontOn = (p: Play, down: number, togo: number, as: DefLook) => {
+    const t = side === "d" ? save.team : foe, f = forms ? frontWith((side === "d" && front) || coachFront(save.staff?.[t]?.def, p, down, togo), as, side === "d" ? off : def, depthOf(save, t), rosterOf(save, t)) : undefined;
     return f ? { front: f } : {};
   };
 
@@ -130,12 +130,12 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
       const rng = makeRng(freshSeed());
       const [down, togo] = [1 + Math.floor(rng.next() * 3), 3 + Math.floor(rng.next() * 9)];
       const their = pickOffPlay(down, togo, los, rng);
-      const s = new PlaySim({ ...arc, ...frontOn(their, down, togo), off: def, def: off, play: their, look: dLook, los, rng, ease: easeFor(prefs.level, false) });
+      const s = new PlaySim({ ...arc, ...frontOn(their, down, togo, dLook), off: def, def: off, play: their, look: dLook, los, rng, ease: easeFor(prefs.level, false) });
       takeRole(s, dRole.current);
       return { sim: s, shown: dLook };
     }
     const real: DefLook = look === "any" ? (DEF_LOOKS[Math.floor(Math.random() * DEF_LOOKS.length)] as DefLook) : look;
-    return { sim: new PlaySim({ ...arc, ...frontOn(play, 1, 10), ...(forms ? { men: menOf(off, rosterOf(save, save.team), save.men, save.fullback) } : {}), off, def, play, call: callFor(play), look: real, los, rng: makeRng(freshSeed()), seen: called, ease: easeFor(prefs.level, true) }), shown: real };
+    return { sim: new PlaySim({ ...arc, ...frontOn(play, 1, 10, real), ...(forms ? { men: menOf(off, rosterOf(save, save.team), save.men, save.fullback) } : {}), off, def, play, call: callFor(play), look: real, los, rng: makeRng(freshSeed()), seen: called, ease: easeFor(prefs.level, true) }), shown: real };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [off, def, play, look, los, n, side, dLook, front]);
   useEffect(() => (setDReady(false), setTray(null), setPicked(null)), [sim]);
