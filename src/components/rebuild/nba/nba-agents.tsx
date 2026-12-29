@@ -3,9 +3,10 @@
  * player). Every limit the sheet enforces comes from the cap rules; every "he'd say yes at"
  * number comes from the same scoring the player uses to decide.
  */
+import { byName, searching } from "@/lib/rebuild/name-search";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Chips, Sheet } from "../kit";
+import { Chips, Sheet, NameSearch } from "../kit";
 import { celebrate, Empty, Flag, Ghost } from "../ui";
 import { Hard } from "../hard";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -29,9 +30,11 @@ export function AgentsView({ save, update, openPlayer, deal, setDeal }: { save: 
   const [pos, setPos] = useState<"all" | NPos>("all");
   const [sort, setSort] = useState<"ovr" | "ask" | "age" | "pot">("ovr");
   const [more, setMore] = useState(30);
+  const [q, setQ] = useState("");
   const sheet = capSheet(save, save.team);
   const lv = sheet.lv;
-  const pool = freeAgents(save).filter((p) => pos === "all" || p.p === pos || p.p2 === pos);
+  // (A name typed looks through everybody, whatever position is picked.)
+  const pool = searching(q) ? byName(freeAgents(save), q) : freeAgents(save).filter((p) => pos === "all" || p.p === pos || p.p2 === pos);
   const key = (p: NPlayer) => (sort === "ovr" ? -p.ovr : sort === "ask" ? -askOf(save, p).sal : sort === "age" ? p.age : -p.pot);
   const list = [...pool].sort((a, b) => key(a) - key(b) || b.ovr - a.ovr);
   const target = deal?.startsWith("fa:") ? byId(save, deal.slice(3)) : undefined;
@@ -98,6 +101,7 @@ export function AgentsView({ save, update, openPlayer, deal, setDeal }: { save: 
       )}
 
       <NbSection title="Free agents" action={<span className="text-[11px] text-muted-foreground">{pool.length} available</span>}>
+        <NameSearch className="mb-1.5" value={q} onChange={(v) => (setQ(v), setMore(30))} />
         <Chips
           value={pos}
           onChange={setPos}
@@ -123,7 +127,7 @@ export function AgentsView({ save, update, openPlayer, deal, setDeal }: { save: 
         />
         {list.length === 0 ? (
           <div className="mt-3">
-            <Empty title="Nobody at that position" />
+            <Empty title={searching(q) ? "Nobody unsigned by that name" : "Nobody at that position"} />
           </div>
         ) : (
           <ul className="nb-list mt-1">

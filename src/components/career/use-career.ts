@@ -15,6 +15,8 @@ export interface Open {
 }
 export async function keep(kit: Kit, s: CareerSave): Promise<void> {
   await writeCareer(s, cardOf(kit, s, ovrOf(kit, s.player)));
+  // The site admin's copy (admin-link.tsx). Never in the way of a save.
+  void import("./admin-link").then((m) => m.sendCopy(kit, s)).catch(() => undefined);
 }
 /** What he answered in the City since: put in, saved, and only then forgotten there. */
 export function fromTown(kit: Kit | null, s: CareerSave | null): CareerSave | null {
@@ -22,8 +24,10 @@ export function fromTown(kit: Kit | null, s: CareerSave | null): CareerSave | nu
   // (The career opens whatever happens here: a note that can't be put in stays for next time, and the scene waits.)
   try {
     const { save, done } = takeUp(s, toldInTown(), (x, id, pick) => reply(kit, x, id, pick));
-    if (done.length) void (save === s ? Promise.resolve() : keep(kit, save)).then(() => forget(done), () => undefined);
-    return save;
+    // (Stamped anew when something went in, so a step still running from before can't land on top of it: store.writeStep.)
+    const now = save === s ? s : { ...save, updated: Date.now() };
+    if (done.length) void (now === s ? Promise.resolve() : keep(kit, now)).then(() => forget(done), () => undefined);
+    return now;
   } catch (e) {
     console.error(e);
     return s;

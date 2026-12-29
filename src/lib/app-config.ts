@@ -11,9 +11,9 @@ export const APP_CONFIG = {
   supportPath: "/support",
   privacyPath: "/privacy",
   termsPath: "/terms",
-  lastUpdated: "December 22, 2026",
+  lastUpdated: "December 29, 2026",
   /** Privacy policy changes separately from the terms. */
-  privacyUpdated: "December 22, 2026",
+  privacyUpdated: "December 29, 2026",
 } as const;
 
 export const APP_NAME = APP_CONFIG.appName;

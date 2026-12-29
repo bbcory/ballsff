@@ -1,4 +1,4 @@
-/** Two old faults, mended for new careers (NflWorld.own, Dec 28, 2026): a title was filed twice, and the league signed his contracts for him. */
+/** Two old faults, mended (Dec 28, 2026 for new careers, Dec 29 for all): a title was filed twice, and the league signed his contracts for him. */
 import { readFileSync } from "node:fs";
 import { brotliDecompressSync, constants } from "node:zlib";
 import { describe, expect, it } from "vitest";
@@ -37,10 +37,10 @@ describe("a title counts once", () => {
     const facts: FiledFact[] = [...s.facts, ...[...night.facts, ...end.facts].map((f) => ({ ...f, s: season, at: 1 }))];
     return { night, end, facts, w: end.world, season };
   };
-  it("a new career files it on the night and not again; one under way as it always did; both read one", () => {
+  it("every career files it on the night and not again, also one begun before; both read one", () => {
     for (const own of [true, false]) {
       const x = win(own), hist = W.history(x.w);
-      expect([titles(x.night.facts), titles(x.end.facts), titles(x.w.factLog!)]).toEqual(own ? [1, 0, 1] : [1, 1, 2]);
+      expect([titles(x.night.facts), titles(x.end.facts), titles(x.w.factLog!)]).toEqual([1, 0, 1]);
       expect(hist.at(-1)!.finish).toBe("Champions");
       expect(legacyOf(x.facts, hist).parts.find((q) => q.t === "Championships")?.v).toBe(10);
       expect(legacyOf(votedOn(x.w.factLog!, hist), hist).parts.find((q) => q.t === "Championships")?.v).toBe(10);
@@ -99,7 +99,8 @@ describe("his contract is his own", () => {
   it("a new career goes into the last year of his deal with the deal he signed, and is asked when it is up", () => {
     const p0 = testPlayer("WR", 60);
     expect(W.create({ player: p0, seed: 1, year: 2026 }).own).toBe(true);
-    const { w, p, me, league: l } = career("open: nfl traded", true);
+    for (const own of [true, false]) {
+    const { w, p, me, league: l } = career("open: nfl traded", own);
     // (Between two seasons, one year to go.)
     me.k = { s: l.season, base: [9000, 9500], pro: [0, 0], gtd: [0, 0] };
     me.exp = 4;
@@ -111,5 +112,36 @@ describe("his contract is his own", () => {
     next.pro!.phase = "decide";
     next.pro!.decided = [];
     expect(W.now(next, p).todos[0]?.id).toBe("p:contract");
+    }
   }, 120_000);
+});
+
+describe("a title from before is never lost", () => {
+  /** He wins the championship game. `before`: with the version that did not remember having filed it. */
+  const final = (w: NflWorld, p: CareerSave["player"], before: boolean) => {
+    const league = w.pro!.league, me = leagueMe(league, p)!;
+    league.week = 22;
+    league.schedule = [...league.schedule.filter((g) => !g.po), { id: "last", week: 22, h: me.t, a: (me.t + 1) % league.teams.length, po: 4 } as (typeof league.schedule)[number]];
+    delete me.inj;
+    const id = W.now(w, p).todos.find((t) => t.kind === "game")!.id, r: GameResult = { ...W.sim(W.ask(w, p, id, "sim")), won: true, score: [27, 20] };
+    delete r.injury;
+    const night = W.played(w, p, id, r).world as NflWorld;
+    if (before) night.pro!.seen = night.pro!.seen.filter((x) => !x.startsWith("title:"));
+    return W.act(night, p, "p:season-end").world as NflWorld;
+  };
+  const votes = (w: NflWorld) => hofVote(W.history(w), w.factLog!, "WR").inputs.find((q) => q.k === "title")?.v;
+  it("won before the update and the season ended after it: filed twice as it was then, and still one", () => {
+    const { w, p } = career("open: nfl skipped", false), end = final(w, p, true);
+    expect(titles(end.factLog!)).toBe(2);
+    expect(votes(end)).toBe(7);
+  }, 60_000);
+  it("one from before (filed twice) and one from now (filed once) are two, not three and not one", () => {
+    const { w, p } = career("open: nfl skipped", false), one = final(w, p, true);
+    one.pro!.league.season += 1;
+    one.pro!.phase = "season";
+    delete one.pro!.league.off;
+    const two = final(one, p, false);
+    expect(titles(two.factLog!)).toBe(3);
+    expect(votes(two)).toBe(14);
+  }, 60_000);
 });

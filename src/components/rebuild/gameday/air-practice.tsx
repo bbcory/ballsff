@@ -511,7 +511,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (heard.of !== s) heard = { of: s, n: 0 };
       const words = s.free.events.slice(heard.n);
       heard.n = s.free.events.length;
-      ears?.jumpBall(words, s.free, s.me.id, dt, { seen: (x, y, z) => ((p) => (p[3] ? [p[0], p[1]] : null))(st.project(x, y, z)), w: box.current?.clientWidth ?? 1, feet: st.feetOf(s.me.id), hit, move: (s as { move?: RunMove | null }).move, hips: (id) => st.hipsOf(id), two: s instanceof TwoOnTwo ? { arm: s.arm, has: s.gone0, pre: s.phase === "pre", x: s.qb.x, y: s.qb.y } : null, paused: held });
+      ears?.jumpBall(words, s.free, s.me.id, dt, { seen: (x, y, z) => ((p) => (p[3] ? [p[0], p[1]] : null))(st.project(x, y, z)), w: box.current?.clientWidth ?? 1, feet: st.feetOf(s.me.id), hit, move: (s as { move?: RunMove | null }).move, hips: (id) => st.hipsOf(id), doing: (id) => st.doingOf(id), two: s instanceof TwoOnTwo ? { arm: s.arm, has: s.gone0, pre: s.phase === "pre", x: s.qb.x, y: s.qb.y } : null, paused: held });
       const o = over.current, c = o?.getContext("2d");
       if (o && c) {
         const [w, h] = [box.current!.clientWidth, box.current!.clientHeight];

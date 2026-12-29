@@ -1236,6 +1236,97 @@ export type Database = {
           },
         ]
       }
+      career_admin_actions: {
+        Row: {
+          admin_id: string
+          after: Json | null
+          applied_at: string | null
+          before: Json | null
+          career_id: string
+          created_at: string
+          id: string
+          ops: NonNullable<Json>
+          slot: number
+          sport: string
+          summary: string
+          undo_ops: Json | null
+          undoes: string | null
+          undone_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          after?: Json | null
+          applied_at?: string | null
+          before?: Json | null
+          career_id: string
+          created_at?: string
+          id?: string
+          ops: NonNullable<Json>
+          slot: number
+          sport: string
+          summary: string
+          undo_ops?: Json | null
+          undoes?: string | null
+          undone_at?: string | null
+          user_id: string
+        }
+        Update: {
+          admin_id?: string
+          after?: Json | null
+          applied_at?: string | null
+          before?: Json | null
+          career_id?: string
+          created_at?: string
+          id?: string
+          ops?: NonNullable<Json>
+          slot?: number
+          sport?: string
+          summary?: string
+          undo_ops?: Json | null
+          undoes?: string | null
+          undone_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "career_admin_actions_undoes_fkey"
+            columns: ["undoes"]
+            isOneToOne: false
+            referencedRelation: "career_admin_actions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      career_builds: {
+        Row: {
+          build: NonNullable<Json>
+          career_id: string
+          slot: number
+          sport: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          build: NonNullable<Json>
+          career_id: string
+          slot: number
+          sport: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          build?: NonNullable<Json>
+          career_id?: string
+          slot?: number
+          sport?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           attachment: Json | null

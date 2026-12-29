@@ -57,32 +57,57 @@ export const userOnClock = (save: RebuildSave) => onClock(save.draft)?.own === s
 export const draftOver = (save: RebuildSave) => !!save.draft && save.draft.on >= save.draft.slots.length;
 
 /** Value of a prospect to an AI team (its own scouting view). */
-export function aiValue(save: RebuildSave, t: number, p: Player, round: number): number {
+/**
+ * What a team's own side of the value asks of the whole league, worked out once for one pick (nothing changes while its
+ * prospects are weighed up, and counting the league again for each of them made a draft take seconds).
+ */
+function teamSide(save: RebuildSave, t: number) {
+  const need = new Map<Pos, number>();
+  let taken: Map<Pos, number> | undefined;
+  let qb: Player | null | undefined;
+  return {
+    mode: teamMode(save, t),
+    style: gmStyle(save, t),
+    needAt(pos: Pos): number {
+      let n = need.get(pos);
+      if (n === undefined) need.set(pos, (n = needAt(save, t, pos)));
+      return n;
+    },
+    /** How many at this position the team has already taken in this draft. */
+    taken(pos: Pos): number {
+      if (!taken) {
+        const ids = new Set(save.draft!.slots.filter((s) => s.own === t && s.id).map((s) => s.id));
+        taken = new Map();
+        for (const x of save.players) if (ids.has(x.id)) taken.set(x.p, (taken.get(x.p) ?? 0) + 1);
+      }
+      return taken.get(pos) ?? 0;
+    },
+    /** Its best quarterback. */
+    qb(): Player | null {
+      if (qb === undefined) qb = rosterOf(save, t).filter((x) => x.p === "QB").sort((a, b) => b.ovr - a.ovr)[0] ?? null;
+      return qb;
+    },
+  };
+}
+
+export function aiValue(save: RebuildSave, t: number, p: Player, round: number, side = teamSide(save, t)): number {
   const noise = (((hashId(`${save.seed}:${t}:${p.id}`) % 1000) / 1000) * 2 - 1) * 2.5;
   const pr = p.pr;
   const view = 0.5 * (pr?.seen ?? p.ovr) + 0.5 * p.ovr + noise;
   const pot = 0.5 * (pr?.seenPot ?? p.pot) + 0.5 * p.pot;
-  const mode = teamMode(save, t);
-  const style = gmStyle(save, t);
+  const { mode, style } = side;
   let v = view * (mode === "rebuild" ? 0.55 : 0.7) + pot * (mode === "rebuild" ? 0.45 : 0.3);
   const posBump: Partial<Record<Pos, number>> = { QB: 2, EDGE: 1.2, OT: 1, CB: 0.6, WR: 0.5, RB: -1, LB: -0.5, S: -0.5, IOL: -0.3, TE: -0.4 };
   v += posBump[p.p] ?? 0;
   if (p.p === "K" || p.p === "P") v -= round >= 6 ? 4 : 20;
-  v *= 1 + (needAt(save, t, p.p) - 1) * 0.5;
+  v *= 1 + (side.needAt(p.p) - 1) * 0.5;
   // Each player already taken at the position this draft makes another one less likely.
-  const d = save.draft;
-  if (d) {
-    const ids = new Set(d.slots.filter((s) => s.own === t && s.id).map((s) => s.id));
-    const same = save.players.filter((x) => ids.has(x.id) && x.p === p.p).length;
-    v -= same * (STARTERS[p.p] >= 2 ? 2.5 : 4.5);
-  }
+  if (save.draft) v -= side.taken(p.p) * (STARTERS[p.p] >= 2 ? 2.5 : 4.5);
   if (style === "old-school" && ["OT", "IOL", "IDL", "EDGE"].includes(p.p)) v += 1.2;
   if (style === "analytics" && p.p === "RB") v -= 1.5;
   // No second rookie QB when a young starter is already in place.
   if (p.p === "QB") {
-    const qb = rosterOf(save, t)
-      .filter((x) => x.p === "QB")
-      .sort((a, b) => b.ovr - a.ovr)[0];
+    const qb = side.qb();
     if (qb && qb.age <= 27 && qb.pot >= 82) v -= 6;
   }
   return v;
@@ -92,8 +117,9 @@ export function bestFor(save: RebuildSave, t: number, round: number): Player | u
   const pool = [...save.prospects].sort((a, b) => (a.pr?.rk ?? 999) - (b.pr?.rk ?? 999)).slice(0, 45);
   let best: Player | undefined;
   let bv = -Infinity;
+  const side = teamSide(save, t);
   for (const p of pool) {
-    const v = aiValue(save, t, p, round);
+    const v = aiValue(save, t, p, round, side);
     if (v > bv) {
       bv = v;
       best = p;

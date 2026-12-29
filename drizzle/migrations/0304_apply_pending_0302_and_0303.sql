@@ -1,0 +1,1 @@
+-- Run the pending 0302_speed_indexes and 0303_career_admin migrations exactly as written.

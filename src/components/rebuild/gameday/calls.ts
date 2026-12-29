@@ -16,7 +16,7 @@ export const lastOf = (n: string) => {
 export function defJob(sim: PlaySim | null | undefined): { who: string; job: string } | null {
   const me = sim?.userDef ? sim.byId.get(sim.userDef) : undefined;
   if (!sim || !me) return null;
-  const who = `${lastOf(me.p.n)}, ${POS_WORD[me.role] ?? "DEF"}`;
+  const who = `${lastOf(me.p.n)}, ${me.box ? "LB" : (POS_WORD[me.role] ?? "DEF")}`;
   const man = me.man ? sim.byId.get(me.man) : undefined;
   const zone = sim.zoneOf(me);
   const job = me.role.startsWith("DL") ? "rush the passer" : sim.rushes(me) ? "blitz" : man ? `cover ${lastOf(man.p.n)}` : zone ? (zone[2] ? "deep zone" : "short zone") : LOOKS[sim.o.look].man ? "deep help" : "help";

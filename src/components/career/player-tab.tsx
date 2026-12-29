@@ -131,7 +131,7 @@ export function PlayerTab({ kit, save, set, colors, first = null }: TabProps & {
       {open === "moves" && <Moves anims={kit.engine.anims} p={p} table={t} put={put} onBack={() => setOpen(null)} />}
       {open === "look" && (
         <Page title="Look and gear" onBack={() => setOpen(null)} fill foot={<button type="button" onClick={() => setOpen(null)} className="rx-cta">Done</button>}>
-          <LookEditor player={p} colors={colors} gear={gearFor(kit.world.gear, save.facts)} onLook={(look) => put({ ...p, look })} onGear={(gear) => put({ ...p, gear })} />
+          <LookEditor player={p} colors={colors} gear={gearFor(kit.world.gear, save.facts, p.admin?.gear)} onLook={(look) => put({ ...p, look })} onGear={(gear) => put({ ...p, gear })} />
         </Page>
       )}
       {open === "clothes" && (

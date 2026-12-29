@@ -40,6 +40,8 @@ export const BIG = {
   glutCost: 40,
   glutBoxed: 130,
   boxFrom: 18,
+  boxEases: 0.85,
+  boxCrash: 4,
   boxOwn: 14,
   boxWeak: 12,
   /** How often a computer big stays down with his hands up where he could have jumped. */
@@ -134,7 +136,7 @@ export function boxPress(sim: HoopSim) {
 }
 
 /** He is the man the person has boxed out: this ball is not his. */
-export const heldOff = (sim: HoopSim, e: Ent): boolean => e.i === sim.boxHold;
+export const heldOff = (sim: HoopSim, e: Ent): boolean => e.i === sim.boxHold && sim.me()?.side === 1;
 
 /** The man he has: he goes to the inside of him by himself and stays there, and the man stays on his back. */
 function holding(sim: HoopSim, me: Ent, sx: number, sy: number) {
@@ -154,6 +156,8 @@ function holding(sim: HoopSim, me: Ent, sx: number, sy: number) {
   }
   if (sim.boxHold < 0 || gap(me, m) > BIG.box) return;
   const edge = 2 + Math.max(0, mass(sim, me) - mass(sim, m)) * 0.2;
+  // (On offense it is a smaller thing: his man is the one between him and the basket, so he is not put behind him.)
+  if (me.side === 0) return void (me.box = BIG.boxCrash);
   me.box = edge;
   m.box = -edge;
   stand(me, "boxout", m);
@@ -190,8 +194,6 @@ function boxing(sim: HoopSim, me: Ent) {
     // (And who reads the glass better: his rating for the end of the floor he is at, against the other man's.)
     const glass = (e.side === 1 ? e.pl.a.drb - m.pl.a.orb : e.pl.a.orb - m.pl.a.drb) * 0.25;
     // (Worth more to the person than to the computer, and most when he asked for it.)
-    // (A press that didn't take leaves him nothing extra for it.)
-    if (e === me && sim.myBox && sim.boxHold < 0) continue;
     const edge = Math.max(2, Math.min(34, (e === me ? 14 : 4) + str * 0.5 + glass));
     e.box = edge;
     m.box = -edge;
@@ -408,8 +410,10 @@ export function grip(sim: HoopSim, h: Ent): number {
 export function glutted(sim: HoopSim, e: Ent): number {
   if (!bigOn(sim) || e.pl.id !== sim.career!.id || e.team !== sim.career!.team) return 0;
   // (A man standing where he belongs is braked later and more gently than one running after it or boxing for it.)
-  if (!sim.steering(e.side)) return Math.max(0, Math.min(0.75, ((sim.career!.boards ?? 0) + e.st.orb + e.st.drb - 6) * 0.15));
-  return Math.max(0, Math.min(sim.myBox ? 0.9 : 0.65, ((sim.career!.boards ?? 0) + e.st.orb + e.st.drb - (sim.myBox ? 3 : 6)) * 0.1));
+  if (!sim.steering(e.side)) return Math.max(0, Math.min(0.75, ((sim.career!.boards ?? 0) + e.st.orb + e.st.drb - 8) * 0.15)) * (sim.boxHold >= 0 && e.side === 1 ? BIG.boxEases : 1);
+  const slowed = Math.max(0, Math.min(0.65, ((sim.career!.boards ?? 0) + e.st.orb + e.st.drb - 6) * 0.1));
+  // (A box out won pays: with his man behind him it is eased, never made harsher by having pressed.)
+  return sim.boxHold >= 0 && e.side === 1 ? slowed * BIG.boxEases : slowed;
 }
 
 /** A big man of the person's who is where he belongs, not running after it: the ball that comes down there is more his. */

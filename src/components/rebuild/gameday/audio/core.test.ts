@@ -11,10 +11,13 @@ const ON = [
   "catchTwo",
   "chainNet",
   "cleat",
+  "downGrass",
+  "downStone",
   "glass",
   "horn",
   "pads",
   "padsHard",
+  "posterRoar",
   "rim",
   "squeak",
   "stoneHard",
@@ -24,18 +27,18 @@ const ON = [
 ];
 beforeEach(() => everySound(false));
 
-describe("what ships: the few sounds everybody knows", () => {
+describe("what ships: the few sounds everybody knows, the landing and one cheer", () => {
   // (Football's catch, tackles and steps are off since Dec 27 (volumes.test.ts). Their rules are still held to here, for the day better
   // recordings bring them back.)
   const OFF = ["catchTwo", "pads", "padsHard", "cleat"] as const;
   beforeEach(() => OFF.forEach((id) => (SWITCHES[id] = true)));
-  it("thirteen are on, everything else off", () =>
+  it("sixteen are on, everything else off", () =>
     expect(
       Object.keys(SWITCHES)
         .filter((id) => SWITCHES[id as SoundId])
         .sort(),
     ).toEqual(ON));
-  it("whatever is asked for, only one of the thirteen comes out, always at the same height and loudness", () => {
+  it("whatever is asked for, only one of the sixteen comes out, always at the same height and loudness", () => {
     const ear = new Ear("cage", dice(3));
     const heard = new Map<string, number>();
     let t = 0;

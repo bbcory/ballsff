@@ -3,8 +3,11 @@
  * the contract talks sheet and the free-agency rush. Rules live in
  * lib/rebuild/offseason.ts, market.ts, draft.ts and progress.ts.
  */
+import { byName, searching } from "@/lib/rebuild/name-search";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { askConfirm } from "@/components/confirm-host";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Minus, Plus, Sparkles, X } from "lucide-react";
 import { fmtMoney, lastSeason } from "@/lib/rebuild/contracts";
 import { classGrades } from "@/lib/rebuild/draft";
@@ -51,7 +54,7 @@ import { guessOvr, potRangeText } from "@/lib/rebuild/prospects";
 import { rosterOf, STAGE_LABEL, STAGES, type RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
 import { act } from "./act";
-import { Chips, lastName, TeamMark } from "./kit";
+import { Chips, lastName, TeamMark, NameSearch } from "./kit";
 import { Hard } from "./hard";
 import "./app/poster-league.css";
 import { celebrate, Cta, Delta, Flag, Ghost, Plate, PlayerRow, SecLink, Section, StatStrip, teamVars } from "./ui";
@@ -393,6 +396,19 @@ function ResignCard({ save, update, openPlayer }: Props) {
     .slice(0, 12);
   const tagUsed = off?.tags[String(me)];
   const open = list.filter((p) => !off?.talks[p.id]?.done);
+  // A franchise or transition tag is the one a team gets all year, so the new look asks first.
+  const tag = async (p: Player, k: TagKind) => {
+    if (arcadeOn() && (k === "F" || k === "T")) {
+      const name = k === "F" ? "Franchise" : "Transition";
+      const ok = await askConfirm({
+        title: `${name} tag ${p.n}?`,
+        description: `One year at ${fmtMoney(tagCost(save, p, k))}. It uses your one tag this year.`,
+        confirmLabel: `${name} tag`,
+      });
+      if (!ok) return;
+    }
+    act(update, (s) => applyTag(s, p.id, k), `${p.n} tagged.`);
+  };
   const askTotal = open.filter((p) => slotOn(save, me, p).starter).reduce((s, p) => s + marketAsk(save, p).apy, 0);
   return (
     <>
@@ -477,9 +493,12 @@ function ResignCard({ save, update, openPlayer }: Props) {
                         {kind === "ufa" ? "Make an offer" : "Offer a deal"}
                       </RowBtn>
                       {tags.map((k) => (
-                        <RowBtn key={k} quiet onClick={() => act(update, (s) => applyTag(s, p.id, k), `${p.n} tagged.`)}>
-                          {k === "F" ? "Franchise" : k === "T" ? <Hard w="nfl.transition">Transition</Hard> : k === "R" ? <Hard w="nfl.tender">Tender</Hard> : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
-                        </RowBtn>
+                        <span key={k} className="inline-flex items-center">
+                          <RowBtn quiet onClick={() => void tag(p, k)}>
+                            {k === "F" ? "Franchise" : k === "T" ? "Transition" : k === "R" ? "Tender" : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
+                          </RowBtn>
+                          {k === "T" ? <Hard w="nfl.transition" /> : k === "R" ? <Hard w="nfl.tender" /> : null}
+                        </span>
                       ))}
                     </div>
                   </>
@@ -772,11 +791,14 @@ function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
   const me = save.team;
   const [pos, setPos] = useState<Pos | "all" | "need">("all");
   const [offer, setOffer] = useState<Player | null>(null);
+  const [q, setQ] = useState("");
   const rooms = useMemo(() => leagueRooms(save)[me], [save, me]);
   const needs = rooms ? teamNeeds(rooms, 4) : [];
   const needPos = needs.map((n) => n.pos);
   const list = useMemo(() => marketList(save).filter((p) => pos === "all" || (pos === "need" ? needPos.includes(p.p) : p.p === pos)), [save, pos, save.updated, fa?.round]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!fa) return null;
+  // (A name typed looks through everybody, whatever position is picked.)
+  const shown = searching(q) ? byName(marketList(save), q) : list;
   const mine = fa.offers.filter((o) => o.t === me);
   const lastRound = fa.signed.filter((s) => s.r === fa.round - 1);
   const done = faDone(save);
@@ -939,7 +961,7 @@ function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
       )}
 
       {!done && (
-        <Section title="On the market" action={<span className="shrink-0 text-[11px] text-muted-foreground">{list.length} players</span>}>
+        <Section title="On the market" action={<span className="shrink-0 text-[11px] text-muted-foreground">{shown.length} players</span>}>
           {needs.length > 0 && (
             <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs">
               <span className="text-muted-foreground">You're short at</span>
@@ -950,9 +972,10 @@ function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
               ))}
             </div>
           )}
+          <NameSearch className="mb-2" value={q} onChange={setQ} />
           <Chips className="ps-more" value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
           <div className="rb-list">
-            {list.slice(0, 60).map((p) => {
+            {shown.slice(0, 60).map((p) => {
               const a = marketAsk(save, p);
               const lead = leadingOffer(save, p.id);
               const have = mine.some((o) => o.id === p.id);
@@ -989,7 +1012,7 @@ function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
               );
             })}
           </div>
-          {list.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Nobody left at this position.</p>}
+          {shown.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{searching(q) ? "Nobody unsigned by that name." : "Nobody left at this position."}</p>}
         </Section>
       )}
 

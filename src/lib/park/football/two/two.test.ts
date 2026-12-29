@@ -62,7 +62,7 @@ describe("TWO ON TWO, the corners after touchdowns in a row", () => {
       const second = newDrive({ ...newDrive(null, 0, true), over: "touchdown" }, 0, true);
       expect([second.row, second.toGo, second.tries]).toEqual([1, PAIRS[1]!.from, PAIRS[1]!.tries]);
       expect(driveAfter({ ...second, down: PAIRS[1]!.tries }, seen({ end: { kind: "missed" } }))!.over).toBe("stopped");
-      expect(newDrive({ ...second, over: "stopped" }, 0, true)).toMatchObject({ row: 0, toGo: DRIVE.toGo });
+      expect(newDrive({ ...second, over: "stopped" }, 0, true)).toMatchObject({ row: 0, toGo: PAIRS[0]!.thinks });
       // (Each step is less room and better men than the one before.)
       for (let i = 1; i < PAIRS.length; i++) expect([PAIRS[i]!.how.late < PAIRS[i - 1]!.how.late, PAIRS[i]!.good >= PAIRS[i - 1]!.good, PAIRS[i]!.how.over < PAIRS[i - 1]!.how.over]).toEqual([true, true, true]);
     } finally {

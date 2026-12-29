@@ -5,6 +5,7 @@
  */
 import { arcadeFootball } from "../athlete/football-set";
 import { ready } from "../athlete/packs";
+import type { Pos } from "@/lib/rebuild/types";
 import { choose, type Choice, type Man } from "./football-moves";
 
 const five = (when: number, by: number) => {
@@ -18,7 +19,7 @@ const LINE = ["stOl3", "stOlRock", "stOl2b", "stOlSit", "stOl3b", "stOlLoose", "
 const FRONT = ["stDl3", "stDlTilt", "stDl4", "stDlTwitch", "stDl3b", "stDlCoil"] as const;
 
 /** How he lines up, as football-moves.ts's `stance`: `wide` = yards from the ball, `deep` = yards off the line, `goal` = yards to the goal line. */
-export function stance3(role: string, side: "o" | "d", m: Man, when: number, at: { wide: number; deep: number; under: boolean; left: boolean; goal: number }): { id: string; flip: boolean } | null {
+export function stance3(role: string, side: "o" | "d", m: Man, when: number, at: { wide: number; deep: number; under: boolean; left: boolean; goal: number; /** His own position, which a formation or a front can put in another man's job. */ pos?: Pos }): { id: string; flip: boolean } | null {
   if (!arcadeFootball() || role === "K") return null;
   const flip = at.left;
   const put = (id: string, turned = flip) => ({ id: ready(id, "nfl"), flip: turned });
@@ -27,7 +28,9 @@ export function stance3(role: string, side: "o" | "d", m: Man, when: number, at:
   if (side === "o") {
     if (role === "QB") return at.under ? null : put(pick([["stQbGun", 1], ["stQbCall", 0.7]]), false);
     if (role.startsWith("OL")) return nth === 2 ? null : put(LINE[((nth > 2 ? nth - 1 : nth) + five(when, 41)) % LINE.length]!);
-    if (role === "TE" && at.wide < 7) return put(pick([["stTe", 1], ["stOl3", 0.8]]));
+    // A fullback stands behind the quarterback's side of the line, in a receiver's job: down with a hand on the grass, like nobody else back there.
+    if (role !== "RB" && at.deep > 1.5 && at.wide < 3) return put(pick([["stTe", 1], ["stOl3", 0.5]]));
+    if ((role === "TE" || at.pos === "TE") && at.wide < 7) return put(pick([["stTe", 1], ["stOl3", 0.8]]));
     if (role === "RB" && at.deep > 1.5) return put(pick([["stRb1", 1], ["stRb2", 0.9], ["stRbTall", 0.9], ["stRbLean", 0.8]]), false);
     // (Receivers by the number on their spot, so the two on one side aren't alike.)
     const wr = ["stWr1", "stWrHip", "stWrHands", "stWr2", "stWrLow", "stWr3"] as const;
@@ -38,7 +41,10 @@ export function stance3(role: string, side: "o" | "d", m: Man, when: number, at:
     if (at.wide > 3.2 && m.wt < 285) return put(pick([["stEdge", 1], ["stDlUp", 0.9], ["stDl3b", 0.4]]));
     return put(FRONT[(nth + five(when, 43)) % FRONT.length]!);
   }
-  if (role.startsWith("LB")) {
+  // An edge man out of the line's four jobs (3-4) stands up on the end of the line.
+  if (at.pos === "EDGE") return put(pick([["stEdge", 1], ["stDlUp", 0.7]]));
+  // (A third linebacker has the third corner's job, but he lines up as a linebacker.)
+  if (role.startsWith("LB") || at.pos === "LB") {
     if (at.deep < 1.8) return put(pick([["stEdge", 1], ["stLbBlitz", 1]]));
     const lb = ["stLb1", "stLbHips", "stLb3", "stLbWide", "stLb2", "stLbPoint"] as const;
     return put(lb[(nth * 2 + five(when, 17)) % lb.length]!);

@@ -11,8 +11,10 @@
  */
 import type { Rng } from "../../games/rng";
 import type { Lineup } from "../depth";
+import type { Front } from "./fronts";
+import type { Men } from "./men";
 import type { AttrKey, Player } from "../types";
-import { ALIGN, ALL_LOOKS, ALL_PLAYS, callFor, FIELD_W, formOf, LOOKS, MID, motionTo, MOTIONS, OL_X, readCall, routesOf, spotsOf, ZONES, type Call, type DefLook, type Motion, type Play, type Route, type Slot } from "./design";
+import { ALIGN, ALL_LOOKS, callFor, FIELD_W, formOf, groupOf, playById, LOOKS, MID, motionTo, MOTIONS, OL_X, readCall, routesOf, spotsOf, ZONES, type Call, type DefLook, type Motion, type Play, type Route, type Slot } from "./design";
 import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
 import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
@@ -90,7 +92,11 @@ const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax -
 
 export type Pose = "set" | "run" | "block" | "rush" | "drop" | "throw" | "catch" | "down" | "cover";
 
+/** How much sooner (or later) the men behind the line read a run in each front. */
+const READS: Record<Front["id"], number> = { "43": 0.12, "34": 0.1, nickel: 0, dime: -0.04 };
 export interface Ent {
+  /** A linebacker in the third corner's job (4-3): he plays it like a linebacker. */
+  box?: boolean;
   id: string;
   p: Player;
   /** Signature ability (90+ overall), or null. */
@@ -239,6 +245,10 @@ export interface PlayOptions {
   /** Yards from the offense's goal line. */
   los: number;
   rng: Rng;
+  /** His own men per formation (play/men.ts), and with them the plays of I-form and two tight ends. Left out: the same five in every formation, as everywhere else. */
+  men?: Men | undefined;
+  /** The defense's front, when it isn't nickel (fronts.ts). */
+  front?: Front | undefined;
   /** Motion the user added before the snap (ignored when the play has its own). */
   motion?: Motion | null | undefined;
   /** Hot routes: a new route per player (null = block). */
@@ -579,16 +589,19 @@ export class PlaySim {
     ol.forEach((p, i) => add(p, "o", `OL${i}`, OL_X[i] as number, -0.6));
     const at = spotsOf(o.play);
     this.qb = add(off.QB, "o", "QB", ...at.QB) as Ent;
+    const own = o.men?.[o.play.form ?? "spread"];
     const slots: [Slot, Player | undefined][] = [["WR1", off.WR[0]], ["WR2", off.WR[1]], ["SLOT", off.WR[2] ?? off.TE[1]], ["TE", off.TE[0]], ["RB", off.RB[0]]];
-    this.skill = slots.map(([s, p]) => add(p, "o", s, ...at[s])).filter((e): e is Ent => !!e);
+    this.skill = slots.map(([s, p]) => add(own?.[s] ?? p, "o", s, ...at[s])).filter((e): e is Ent => !!e);
     // Defense.
+    const jobs = o.front?.jobs ?? {};
     const dl = [def.EDGE[0], def.IDL[0], def.IDL[1], def.EDGE[1]];
-    dl.forEach((p, i) => add(p, "d", `DL${i}`, 16.2 + i * 2.5, 1));
-    add(def.LB[0], "d", "LB1", 0, 0);
-    add(def.LB[1], "d", "LB2", 0, 0);
+    dl.forEach((p, i) => add(jobs[`DL${i}`] ?? p, "d", `DL${i}`, 16.2 + i * 2.5, 1));
+    add(jobs["LB1"] ?? def.LB[0], "d", "LB1", 0, 0);
+    add(jobs["LB2"] ?? def.LB[1], "d", "LB2", 0, 0);
     add(def.CB[0], "d", "CB1", 0, 0);
     add(def.CB[1], "d", "CB2", 0, 0);
-    add(def.CB[2] ?? def.S[1], "d", "CB3", 0, 0);
+    const third = add(jobs["CB3"] ?? def.CB[2] ?? def.S[1], "d", "CB3", 0, 0);
+    if (third && jobs["CB3"]) third.box = true;
     add(def.S[0], "d", "S1", 0, 0);
     add(def.S[1] ?? def.CB[2], "d", "S2", 0, 0);
     // De-duplicate a player used twice when a roster is thin.
@@ -599,6 +612,34 @@ export class PlaySim {
     if (this.lit.d) this.quicken("d");
     this.ball.x = this.qb.x;
     this.ball.y = -0.5;
+  }
+
+  /** Where a front other than nickel stands (fronts.ts): measured so that the heavy ones are better against the run and dime against the pass. */
+  private frontSpots(id: Front["id"], base: Record<string, [number, number]>, man: boolean, box: boolean) {
+    const { play, look } = this.o, move = (k: string, dx: number) => void (base[k]![0] += dx);
+    if (id === "dime") {
+      // The sixth back is off the tight end; the one linebacker has the middle.
+      base["LB2"] = [MID + 4, 4.6];
+      base["LB1"]![0] = MID - 2.5;
+      return;
+    }
+    // The third linebacker (3-4: the edge man who stands up) is on the tight end's side, in man on his own man's. Only a man he has to cover far outside takes him along, and never up at the line.
+    const b = base["CB3"]!, side = man ? Math.sign(b[0] - MID) || 1 : 1, fb = groupOf(play) === "fb", wide = man && groupOf(play) === "wr" && Math.abs(b[0] - MID) > 7;
+    const [far, near] = side > 0 ? ["LB1", "LB2"] : ["LB2", "LB1"];
+    if (id === "34") {
+      const rush = LOOKS[look].rush;
+      base["CB3"] = wide ? [b[0] - side * 1.2, 5] : [MID + side * 8.2, 1.4];
+      move(far!, side * (fb ? 1.2 : 2.4));
+      move(near!, -side * (fb ? 0.6 : 0));
+      // He's the one who comes: from the end of the line, and a linebacker has his man or his zone.
+      if (rush.includes("LB1")) base["LB1"] = [MID - 6.6, 1.3];
+      if (rush.includes("LB2")) base["LB2"] = [MID + 6.6, 1.3];
+      if (rush.length && !wide) base["CB3"] = [MID + side * 5.5, 4.5];
+      return;
+    }
+    base["CB3"] = wide ? [b[0] - side * 1.2, 5] : [MID + side * 8.5, box || fb ? 3.6 : 4.2];
+    move(far!, side * (fb ? -1.2 : 2.4));
+    move(near!, -side * (fb ? 1.2 : 0));
   }
 
   /**
@@ -659,6 +700,9 @@ export class PlaySim {
     shift("CB2", off("WR2"));
     // The slot corner goes wherever the slot goes; with a zone behind him he only leans that way.
     shift("CB3", off("SLOT") * (L.man ? 1 : Math.abs(off("SLOT")) > 8 ? 0.6 : 0.8));
+    // A fullback isn't somebody a corner lines up on: he stays outside the tight end and comes from there.
+    if (groupOf(play) === "fb") base["CB3"] = [28.6, 5.5];
+    if (this.o.front) this.frontSpots(this.o.front.id, base, L.man, box);
     // A back who lines up wide takes his man out there with him.
     const rbWide = Math.abs(turned(spots.RB[0]) - MID) > 6;
     if (rbWide && L.man) {
@@ -713,8 +757,9 @@ export class PlaySim {
    */
   audible(code: string) {
     this.rec("o", "audible", code);
-    const next = this.phase === "pre" ? readCall(code) : null;
-    if (!next) return false;
+    const next = this.phase === "pre" ? readCall(code, !!this.o.men) : null;
+    // (With men of their own per formation, whoever is out there stays: only a play for the same men.)
+    if (!next || (this.o.men && groupOf(next.play) !== groupOf(this.o.play))) return false;
     this.callN++;
     this.setCall(next);
     this.events.push("audible");
@@ -737,12 +782,30 @@ export class PlaySim {
     if (!same) this.tell = null;
   }
 
+  /** In a 3-4 who comes and who covers goes by the call: the same eleven, some with another job now. */
+  private rejob() {
+    const f = this.o.front, { def } = this.o;
+    if (!f?.of) return;
+    const jobs = (f.jobs = f.of(this.o.look));
+    const all: Record<string, Player | undefined> = { DL0: def.EDGE[0], DL1: def.IDL[0], DL2: def.IDL[1], DL3: def.EDGE[1], LB1: def.LB[0], LB2: def.LB[1], ...jobs };
+    for (const [role, p] of Object.entries(all)) {
+      const e = this.ents.find((x) => x.side === "d" && x.id === p?.id);
+      if (!e) continue;
+      e.role = role;
+      // (The line keeps its spots when a call changes: whoever has one now goes there.)
+      if (role.startsWith("DL") && !e.walked) [e.x, e.y, e.sx, e.sy] = [16.2 + Number(role[2]) * 2.5, 1, 16.2 + Number(role[2]) * 2.5, 1];
+      if (role === "CB3") e.box = true;
+      else delete e.box;
+    }
+    this.turnedEnts = null;
+  }
   /** The defense changes its coverage at the line. The offense stays where it is. */
   coverage(look: string) {
     this.rec("d", "coverage", look);
     if (this.phase !== "pre" || !(ALL_LOOKS as string[]).includes(look)) return false;
     this.o = { ...this.o, look: look as DefLook };
     this.lookN++;
+    this.rejob();
     this.lineUp(false);
     for (const e of this.skill) if (this.tell?.slot === e.role) this.follow(e);
     this.events.push("shift");
@@ -869,7 +932,7 @@ export class PlaySim {
       const inside = this.o.play.cat === "inside";
       const key = this.keyed;
       // A play they've seen again and again: they read it sooner and the line gets off its blocks sooner.
-      const wise = key * 0.09 + (look === "box" ? 0.1 : 0);
+      const wise = key * 0.09 + (look === "box" ? 0.1 : 0) + (this.o.front ? READS[this.o.front.id] : 0);
       const misdirection = (this.mover && this.mover === this.runner ? 0.3 : this.o.play.run?.toss ? -0.12 : 0) + (this.o.play.run?.fake ?? 0);
       for (const e of this.ents) {
         if (e.side !== "d") continue;
@@ -1242,7 +1305,7 @@ export class PlaySim {
   private playFake() {
     const threat = clamp(this.o.runThreat ?? runThreat(this.o.seen ?? []), 0, 1);
     for (const d of this.ents) {
-      if (d.side !== "d" || d.id === this.userDef || this.rushes(d) || !(d.role.startsWith("LB") || (d.role.startsWith("S") && d.y < 10))) continue;
+      if (d.side !== "d" || d.id === this.userDef || this.rushes(d) || !(d.role.startsWith("LB") || d.box || (d.role.startsWith("S") && d.y < 10))) continue;
       if (this.o.rng.next() > 0.3 + threat * 0.6 - (A(d.p, "awr", 68) - 72) * 0.012) continue;
       d.beat = clamp(0.4 + threat * 0.6 + this.o.rng.normal() * 0.1, 0.2, 1.1);
       [d.bdx, d.bdy] = [0, -0.8];
@@ -2204,7 +2267,7 @@ export class PlaySim {
   /** How many times lately this offense has thrown to a first read on this route (what makes a double move work). */
   private shown(name: string) {
     return (this.o.seen ?? []).slice(0, 10).filter((id) => {
-      const p = ALL_PLAYS.find((x) => x.id === id);
+      const p = playById(id);
       return !!p?.read && p.routes[p.read]?.name === name;
     }).length;
   }
@@ -2918,7 +2981,7 @@ export class PlaySim {
         const near = this.ents
           .filter((e) => e.side === "d" && e.id !== this.userDef && e.stun <= 0 && !e.blk && e.pose !== "rush" && e.y < 15 && e.role !== "S1")
           // A linebacker's job before a corner's, and the man on that side before the one across the field.
-          .map((e) => ({ e, d: dist(e.x, e.y, qb.x + qb.vx * 0.6, 0.5) + (e.role.startsWith("LB") ? -4 : e.man ? 5 : 0) + (Math.sign(e.x - MID) === side ? 0 : 1.5) }))
+          .map((e) => ({ e, d: dist(e.x, e.y, qb.x + qb.vx * 0.6, 0.5) + (e.role.startsWith("LB") || (e.box && !e.man) ? -4 : e.man ? 5 : 0) + (Math.sign(e.x - MID) === side ? 0 : 1.5) }))
           .sort((a, b) => a.d - b.d);
         const sees = (x: { e: Ent }) => this.outT > clamp(0.3 - (A(x.e.p, "awr", 65) - 70) * 0.008, 0.1, 0.45);
         // How sure they are he's running: the closer to the line, and the longer he has been heading for it.
@@ -3611,11 +3674,11 @@ export class PlaySim {
     const x = clamp(run.aim[0], 4, FIELD_W - 4);
     // The linebacker nearest to it, else whoever plays there: nobody blocks him, he is the back's to beat.
     const men = this.ents.filter((d) => d.side === "d" && !d.role.startsWith("DL") && !d.blk);
-    const foe = men.sort((a, b) => Math.abs(a.x - x) + a.y * 0.5 + (a.role.startsWith("LB") ? 0 : 7) - (Math.abs(b.x - x) + b.y * 0.5 + (b.role.startsWith("LB") ? 0 : 7)))[0];
+    const foe = men.sort((a, b) => Math.abs(a.x - x) + a.y * 0.5 + (a.role.startsWith("LB") || a.box ? 0 : 7) - (Math.abs(b.x - x) + b.y * 0.5 + (b.role.startsWith("LB") || b.box ? 0 : 7)))[0];
     if (!foe) return;
     foe.immune = 99;
     delete foe.mark;
-    this.gapNear = men.filter((d) => d !== foe && !d.role.startsWith("CB")).sort((a, b) => dist(a.x, a.y, x, 4) - dist(b.x, b.y, x, 4)).slice(0, 3).map((d) => d.id);
+    this.gapNear = men.filter((d) => d !== foe && (d.box || !d.role.startsWith("CB"))).sort((a, b) => dist(a.x, a.y, x, 4) - dist(b.x, b.y, x, 4)).slice(0, 3).map((d) => d.id);
     for (const id of this.gapNear) this.byId.get(id)!.immune = 1.6;
     this.gap = { me: me.id, foe: foe.id, x, from: -1, show: null, shown: 0, said: null };
   }

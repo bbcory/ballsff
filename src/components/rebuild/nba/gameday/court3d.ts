@@ -38,7 +38,7 @@ import { Duo } from "./duo";
 import { type Ending, NightEnd } from "./night-end";
 import { Landing } from "./landing";
 import { PostPairs } from "./post-pairs";
-import { Check, CHECK_GAP, CHECK_LONG, CHECK_SHORT, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
+import { Across, passOf, PASSES, Check, CHECK_GAP, CHECK_LONG, CHECK_SHORT, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
@@ -660,7 +660,7 @@ export class Court3D {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.08;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap; // (PCFSoft is gone from three: it swapped it at the first picture, and every paint built ahead was built again.)
     this.pr = Math.min(lite ? 1.25 : 2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
     r.setPixelRatio(this.pr);
     this.rich = !arcade && !!away && newPicture();
@@ -2100,7 +2100,14 @@ export class Court3D {
       }
       if (this.park(sim) && ev.k === "make") this.back = { team: sim.ents[ev.e]?.team ?? 0, n: ev.n };
       const ck = ev as unknown as { k: string; n: number; e: number; by: number; T?: number };
-      if (ck.k === "check" && this.park(sim) && !this.flows(sim) && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
+      if (ck.k === "check" && this.park(sim)?.rules?.court && sim.ball.holder === ck.by && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
+        this.tapped = !!this.park(sim)?.check?.skip;
+        this.checked = this.wants && PASSES[this.wants] ? this.wants : passOf(ck.n, this.checked);
+        const [was, now] = [this.rigs[ck.by]!.root.position, sim.ents[ck.by]!];
+        const cut = Math.hypot(this.wx(now.x) - was.x, this.wz(now.y) - was.z) > 5;
+        this.check = new Across(ck.e, ck.by, this.checked, ck.T ?? 128, cut ? null : (this.ball.position.toArray() as [number, number, number]));
+        this.takes(this.check, 0.13);
+      } else if (ck.k === "check" && this.park(sim) && !this.park(sim)!.rules?.court && !this.flows(sim) && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
         this.tapped = !!this.park(sim)?.check?.skip;
         this.checked = this.wants ?? checkOf(ck.n, this.checked, ck.T, sim.score[sim.ents[ck.by]!.team]! > sim.score[sim.ents[ck.e]!.team]!);
         if (!has(`k_${this.checked}_b`, "nba")) this.checked = "firm";
@@ -2205,7 +2212,7 @@ export class Court3D {
   private wonAt = -999;
   /** The park (src/lib/park): its own state in the game, where there is one. */
   private park(sim: HoopSim) {
-    return arcadeMoves() ? (sim as { park?: { still?: number; check?: { t: number; given: number; skip?: boolean; tapped?: number; top: number; by: number; spots: [number, number][] } | null } | null }).park ?? null : null;
+    return arcadeMoves() ? (sim as { park?: { rules?: { court?: boolean }; still?: number; check?: { t: number; given: number; skip?: boolean; tapped?: number; top: number; by: number; spots: [number, number][] } | null } | null }).park ?? null : null;
   }
   private landing: Landing | null = null;
   private trailAt = 0;
@@ -2218,7 +2225,17 @@ export class Court3D {
     return !!f && sim.n < (f[sim.ents[i]?.team ?? 0] ?? 0);
   }
   /** The park's check up top, while it goes on; which one was last; and who scored, for the way back to it. */
-  private check: Check | null = null;
+  private check: Check | Across | null = null;
+  private peek = 0;
+  private peekSide = 1;
+  /** The two of them take up their clips for one pass, from where it has got to. (Whoever is in the air lands first.) */
+  private takes(c: Across, fade: number) {
+    for (const [i, w] of [[c.a, "a"], [c.b, "b"]] as const) {
+      if (this.rigs[i]!.aloft || (w === "b" && c.passed)) continue;
+      const { id, secs, at } = c.clip(w);
+      this.rigs[i]!.scene(id as Move, { flip: false, top: false, in: fade, secs, from: at });
+    }
+  }
   private checked = "";
   private across: { a: number; b: number; off: readonly [readonly [number, number], readonly [number, number]]; at: readonly [readonly [number, number], readonly [number, number]]; k: number } | null = null;
   private back: { team: number; n: number } | null = null;
@@ -2234,7 +2251,7 @@ export class Court3D {
     // (From the basket until the two of them have the ball between them.)
     const stopped = this.park(sim)?.check;
     if (this.back && sim.n > this.back.n + 2 && (!stopped || stopped.given >= 0)) this.back = null;
-    if (!this.off && !this.night) for (const [i, r] of this.rigs.entries()) r.walks = this.back && !(stopped && stopped.given < 0 && i === stopped.top) ? wayBack(sim.ents[i]?.team === this.back.team, sim.ents[i]?.pl.id ?? "", this.back.n) : "";
+    if (!this.off && !this.night) for (const [i, r] of this.rigs.entries()) r.walks = this.back && !(stopped && stopped.given < 0 && (i === stopped.top || i === stopped.by)) ? wayBack(sim.ents[i]?.team === this.back.team, sim.ents[i]?.pl.id ?? "", this.back.n) : "";
     const c = this.check;
     if (c) {
       // (Tapped after they had begun: it is live ten steps after that. Tapped on the way up there, it is a short one from the start.)
@@ -2242,7 +2259,8 @@ export class Court3D {
         this.tapped = true;
         const left = Math.max(4, LIVE_AFTER - Math.max(0, stopped.t - (stopped.tapped ?? stopped.t)));
         c.hurry(left);
-        for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) if (!this.rigs[i]!.aloft) this.rigs[i]!.scene(`k_${c.id}_${x}` as Move, { flip: false, top: false, in: 0.08, secs: left / 60 / Math.max(0.05, 1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
+        if (c instanceof Across) this.takes(c, 0.08);
+        else for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) if (!this.rigs[i]!.aloft) this.rigs[i]!.scene(`k_${c.id}_${x}` as Move, { flip: false, top: false, in: 0.08, secs: left / 60 / Math.max(0.05, 1 - c.f / CHECK_LONG), from: c.f / CHECK_LONG });
       }
       c.on(dt);
       if (c.over || !(stopped || sim.phase === "dead")) {
@@ -2252,6 +2270,10 @@ export class Court3D {
           this.rigs[i]!.picks = this.rigs[i]!.lift = 0;
           this.rigs[i]!.leaves();
         }
+      } else if (c instanceof Across) {
+        // (He has passed it: his legs are his own again, he walks up.)
+        if (c.passed) this.rigs[c.b]!.leaves();
+        if (c.f > 2 && c.who !== "a") for (const [i, w] of [[c.a, "a"], [c.b, "b"]] as const) if (!(w === "b" && c.passed) && !this.rigs[i]!.in(c.clip(w).id) && !this.rigs[i]!.aloft) this.takes(c, 0.1);
       } else if (c.f > 2 && c.f < 32)
         // (Put on his spot at the last moment, a man loses what he had begun: he takes it up from where they are.)
         for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) {
@@ -2260,15 +2282,18 @@ export class Court3D {
         }
     }
     // (With the ball he looks at the basket whatever he does. Not here: he walks up there like anybody, and turns round over the last steps.)
-    const up = stopped && stopped.given < 0 && sim.ball.state === "held" && sim.ball.holder === stopped.top ? sim.ents[stopped.top] : undefined, his = up && stopped?.spots?.[up.i];
+    const brings = stopped && sim.park?.rules.court ? stopped.by : stopped?.top;
+    const up = stopped && stopped.given < 0 && sim.ball.state === "held" && sim.ball.holder === brings ? sim.ents[brings!] : undefined, his = up && stopped?.spots?.[up.i];
     if (up && his && Math.hypot(up.vx, up.vy) > 2.5 && Math.hypot(his[0] - up.x, his[1] - up.y) > TURNS_AT) this.rigs[up.i]!.facing = Math.atan2(this.wx(up.x + up.vx) - this.wx(up.x), this.wz(up.y + up.vy) - this.wz(up.y));
     // (The phone looks over the shoulder of the man up top. So the two of them stand across it, half side on: they step into it as they get
     // there and out of it as it goes live, and the ball is seen going between them.)
     const spots = this.flows(sim) ? undefined : stopped?.spots;
+    // (With the court rules they stand where the game has them: far enough apart, and a little round from the line we look along.)
+    const court = !!this.park(sim)?.rules?.court;
     if (stopped && spots && !this.across && spots[stopped.top] && spots[stopped.by]) {
       const [p, q] = [spots[stopped.top]!, spots[stopped.by]!].map(([x, y]) => [this.wx(x), this.wz(y)] as const) as [readonly [number, number], readonly [number, number]];
       const gap = (CHECK_GAP * (sim.ents[stopped.top]!.pl.ht + sim.ents[stopped.by]!.pl.ht)) / 24;
-      this.across = { a: stopped.top, b: stopped.by, off: standAcross(p, q, gap, roll("across", sim.n) < 0.5 ? 1 : -1), at: [p, q], k: 0 };
+      this.across = { a: stopped.top, b: stopped.by, off: court ? [[0, 0], [0, 0]] : standAcross(p, q, gap, roll("across", sim.n) < 0.5 ? 1 : -1), at: [p, q], k: 0 };
     }
     const w = this.across;
     if (!w) return;
@@ -2289,7 +2314,7 @@ export class Court3D {
     if (c) for (const [i, x] of [[c.a, "a"], [c.b, "b"]] as const) {
         const r = this.rigs[i]!;
         r.grips = this.check ? c.who === x : null;
-        r.picks = this.check && x === "a" ? c.picks : 0;
+        r.picks = this.check && x === (c instanceof Across ? "b" : "a") ? c.picks : 0;
         r.lift = this.check ? (c.meets * 0.7 * (sim.ents[c.a]!.pl.ht + sim.ents[c.b]!.pl.ht - 2 * sim.ents[i]!.pl.ht)) / 24 : 0;
       }
   }
@@ -3258,7 +3283,13 @@ export class Court3D {
     const cs = Math.cos(turn);
     const sn = Math.sin(turn);
     const place = (v: THREE.Vector3) => this.tmp.set(v.x * cs + (v.z - CT.half) * sn, v.y, -v.x * sn + (v.z - CT.half) * cs + CT.half);
-    this.cam.position.copy(place(this.camPos));
+    // (The park's check from apart: a little higher and half a step toward the side the passer stands on, so floor is seen between the two.
+    // Slowly in and out; it never turns.)
+    const stands = (this.park(sim) as { rules?: { court?: boolean }; check?: { top: number; by: number; spots: [number, number][] } | null } | null);
+    const apart = stands?.rules?.court ? stands.check : null;
+    this.peek += ((apart ? 1 : 0) - this.peek) * (1 - Math.exp(-dt * 3));
+    if (apart && sim.ents[apart.by]) this.peekSide = Math.sign(X(apart.spots[apart.by]![0]) - X(apart.spots[apart.top]![0])) || this.peekSide;
+    this.cam.position.copy(place(this.peek > 0.001 ? this.tmp2.copy(this.camPos).add({ x: this.peekSide * 4.5 * this.peek, y: 6 * this.peek, z: 0 } as THREE.Vector3) : this.camPos));
     this.looked.copy(place(this.camLook));
     if (this.turnAt) {
       // Round the players to the other side of them, inside the building, in one go: gently away and gently in.

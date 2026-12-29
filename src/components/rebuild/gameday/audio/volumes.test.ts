@@ -14,7 +14,12 @@ describe("the sliders", () => {
     setSlider("bed", 50);
   });
   it("football's catch and tackles are heard quietly, its steps not at all", () => {
-    expect([SWITCHES.catchTwo, SWITCHES.pads, SWITCHES.padsHard, SWITCHES.cleat]).toEqual([true, true, true, false]);
+    expect([SWITCHES.catchTwo, SWITCHES.pads, SWITCHES.padsHard, SWITCHES.cleat]).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
     for (const id of ["catchTwo", "pads", "padsHard"]) expect(levelOf(id)).toBeLessThan(0.5);
   });
 });

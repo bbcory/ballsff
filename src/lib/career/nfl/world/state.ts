@@ -198,7 +198,7 @@ export interface NflWorld {
   sight?: true;
   /** Made with the short school (arcade): two high school games, and the draft open after one college season. */
   short?: true;
-  /** Made since Dec 28, 2026: a title is filed once, and nobody but him signs his contract. Missing: as it always was. */
+  /** Made since Dec 28, 2026. (A title is filed once and nobody but him signs his contract: from Dec 29 on that holds for every career, so nothing asks for this any more.) */
   own?: true;
   /** Where each rotating line is up to (run.ts turn). */
   said?: Record<string, number>;

@@ -4,6 +4,7 @@
  * and his fit in your scheme, and "Your needs" filters to the positions where you're short.
  * Rules: lib/rebuild/office.ts.
  */
+import { byName, searching } from "@/lib/rebuild/name-search";
 import { useMemo, useState } from "react";
 import { capHit, fmtMoney } from "@/lib/rebuild/contracts";
 import { leagueRooms, NEED_LABEL, ordinal, schemeFit, slotOn, teamNeeds } from "@/lib/rebuild/insight";
@@ -11,7 +12,7 @@ import { askOf, capSheetNow, freeAgents, injuryLabel, PS_MAX, rosterMax, signFre
 import { POSITIONS } from "@/lib/rebuild/positions";
 import type { RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
-import { Chips, Segmented } from "./kit";
+import { Chips, Segmented, NameSearch } from "./kit";
 import { act } from "./act";
 import { Hard } from "./hard";
 import { celebrate, Flag, Plate, PlayerRow, StatStrip } from "./ui";
@@ -21,12 +22,15 @@ type Update = (fn: (s: RebuildSave) => void) => void;
 export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; update: Update; openPlayer: (id: string) => void }) {
   const [tab, setTab] = useState<"fa" | "waivers">("fa");
   const [pos, setPos] = useState<Pos | "all" | "need">("all");
+  const [q, setQ] = useState("");
   const me = save.team;
   const sheet = capSheetNow(save, me);
   const rooms = useMemo(() => leagueRooms(save)[me], [save, me]);
   const needs = rooms ? teamNeeds(rooms, 4) : [];
   const needPos = needs.map((r) => r.pos);
   const list = useMemo(() => freeAgents(save).filter((p) => pos === "all" || (pos === "need" ? needPos.includes(p.p) : p.p === pos)), [save, pos, save.tx.length, save.updated]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (A name typed looks through everybody, whatever position is picked.)
+  const shown = searching(q) ? byName(freeAgents(save), q) : list;
   const order = waiverOrder(save);
   const mySpot = order.indexOf(me) + 1;
   const max = rosterMax(save);
@@ -69,12 +73,13 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
 
       {tab === "fa" && (
         <>
+          <NameSearch className="mt-2" value={q} onChange={setQ} />
           <Chips className="mt-2" value={pos} onChange={setPos} options={[{ v: "all", label: "All" }, ...(needPos.length ? [{ v: "need" as const, label: "Your needs" }] : []), ...POSITIONS.map((k) => ({ v: k, label: k }))]} />
           <p className="ps-note text-xs text-muted-foreground">
             {save.week > 0 ? "In-season signings are one-year deals and you only pay the weeks that are left. The full market opens in the offseason." : "One-year deals at the asking price. The bidding for the top names happens in the free agency step."}
           </p>
           <div className="rb-list mt-1">
-            {list.slice(0, 80).map((p) => {
+            {shown.slice(0, 80).map((p) => {
               const inj = injuryLabel(p);
               const f = fitLine(p);
               return (
@@ -114,8 +119,8 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
               );
             })}
           </div>
-          {list.length === 0 && <p className="ps-note py-8 text-center text-sm text-muted-foreground">{pos === "need" ? "No free agents at the positions you're short at." : "No free agents at this position."}</p>}
-          {list.length > 80 && <p className="ps-note py-3 text-center text-xs text-muted-foreground">Showing the best 80 of {list.length}. Pick a position to see more.</p>}
+          {shown.length === 0 && <p className="ps-note py-8 text-center text-sm text-muted-foreground">{searching(q) ? "Nobody unsigned by that name." : pos === "need" ? "No free agents at the positions you're short at." : "No free agents at this position."}</p>}
+          {shown.length > 80 && <p className="ps-note py-3 text-center text-xs text-muted-foreground">Showing the best 80 of {shown.length}. Pick a position to see more.</p>}
         </>
       )}
 

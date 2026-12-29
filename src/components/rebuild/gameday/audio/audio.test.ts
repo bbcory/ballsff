@@ -490,7 +490,7 @@ describe("basketball", () => {
     };
     const his = { k: "make", e: 0, pts: 2, swish: true, kind: "jumper", grade: "good" };
     it("winning is everybody at the fence, losing is a sigh, and neither sounds like the other", () => {
-      expect(at(5, [[7, 3], { k: "final" }])).toEqual(["wild", "fenceHands"]);
+      expect(at(5, [[7, 3], { k: "final" }])).toEqual(["posterRoar", "wild", "fenceHands"]);
       expect(at(5, [[3, 7], { k: "final" }])).toEqual(["fenceAww"]);
     });
     it("one more basket and it is over: heard once for each of them, not before, and not when it is over", () => {
@@ -608,7 +608,7 @@ describe("basketball", () => {
       expect(ids(c)).toEqual(["fallStreet", "jam", "chainNet", "posterRoar"]);
       expect(c[1]!.vol).toBeGreaterThan(at("cage", dunk(200))[0]!.vol * 1.2);
       expect(ids(at("shore", put(185), dunk(200)))).not.toContain("fenceHands");
-      expect(ids(at("arena", put(185), dunk(200)))).toContain("roar");
+      expect(ids(at("arena", put(185), dunk(200)))).toContain("posterRoar");
     });
     it("nobody at the fence says anything to two points; one of them does to a perfect one, and not to the next", () => {
       expect(ids(at("cage", make(100, { pts: 3, grade: "good" })))).toEqual(["chainNet"]);
@@ -1167,17 +1167,18 @@ describe("football", () => {
             "thumpBest",
             "bodies",
             "ohh",
+            "posterRoar",
             "roar",
           ]));
         it("a touchdown with the catch still in the air: they finish their ohh first, and go up with the word", () => {
           const c = play("B", over, { td: 1.05 });
-          expect(ids(c)).toEqual(["upGrass", "thumpBest", "bodies", "ohh", "roar"]);
-          expect(c[4]!.at - c[1]!.at).toBeCloseTo(0.5, 1);
-          expect(c[4]!.at).toBeGreaterThan(c[3]!.at + 0.25);
+          expect(ids(c)).toEqual(["upGrass", "thumpBest", "bodies", "ohh", "posterRoar", "roar"]);
+          expect(c[5]!.at - c[1]!.at).toBeCloseTo(0.5, 1);
+          expect(c[5]!.at).toBeGreaterThan(c[3]!.at + 0.25);
           // (A plain catch has no word: then nothing is waited for.)
           const plain = play("B", [[1, "hands:wr:snap:1"]], { td: 1.05 });
-          expect(ids(plain)).toEqual(["thump", "roar"]);
-          expect(plain[1]!.at).toBeLessThan(1.2);
+          expect(ids(plain)).toEqual(["thump", "posterRoar", "roar"]);
+          expect(plain[2]!.at).toBeLessThan(1.2);
         });
         it("a ball that is still in the air off somebody's hands isn't missed yet", () => {
           const ear = new FootEar("stadium", dice(5));

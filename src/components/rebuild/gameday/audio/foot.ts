@@ -296,6 +296,7 @@ export class FootEar extends Ear {
   /** He is in the end zone with it. */
   touchdown() {
     this.running = false;
+    this.cheers(0.05);
     // (Right after a catch that had a word of its own: what they say to that first, then this, as TOUCHDOWN on the screen waits for the other one.)
     this.crowd("up", 1, Math.max(0.06, this.worded + AFTER - this.now));
   }
@@ -436,8 +437,18 @@ export class FootEar extends Ear {
     move: RunMove | null,
     men: readonly { id: string; x: number; y: number }[],
     hips: ((id: string) => number | null) | undefined,
+    doing?: (id: string) => string,
   ) {
     if (!this.hits) return;
+    this.drawn = !!doing;
+    if (this.blow) {
+      const d = doing?.(this.blow.who) ?? "";
+      // (A swing brings him round first: the bodies meet three pictures after the rules say so.)
+      if (/^(tk|ly)/.test(d) || ++this.blow.seen > 2) {
+        this.say(this.blow.id, this.blow.vol, this.blow.w, d.startsWith("tkSwing") ? 0.1 : 0);
+        this.blow = null;
+      }
+    }
     const was = this.moved;
     if (move && (was?.at !== move.at || was.won !== move.won)) {
       this.moved = { at: move.at, won: move.won };
@@ -468,6 +479,15 @@ export class FootEar extends Ear {
         this.say(this.stone ? "slideStone" : "slideGrass", 0.3, at);
     }
   }
+  /** Whether the picture says what it is drawing, and the hit that waits for it. */
+  private drawn = false;
+  private blow: {
+    who: string;
+    id: SoundId;
+    vol: number;
+    w: Where | undefined;
+    seen: number;
+  } | null = null;
   /** When somebody last came down from a jump or a dive for the ball. */
   private landed = -9;
   /** The game stands still: what is on its way stops with it. */
@@ -531,12 +551,15 @@ export class FootEar extends Ear {
       this.felled = [who, how];
       this.felledAt = this.now;
       if (!this.hits) return true;
+      // (Where the picture can say what it draws, the hit waits for it: `after`.)
+      const meet = (id: SoundId, vol: number, w_: Where | undefined) =>
+        this.drawn ? (this.blow = { who, id, vol, w: w_, seen: 0 }) : this.say(id, vol, w_);
       const at = w && { pan: w.pan, near: Math.max(0.9, w.near) };
       const o = man(how);
       const speed = Math.hypot((m?.vx ?? 0) - (o?.vx ?? 0), (m?.vy ?? 0) - (o?.vy ?? 0));
       // (By the ankle there are no pads in it; and head on it is another thing than caught from behind.)
-      if (this.low) this.say("padsSoft", 0.42, at);
-      else this.say(speed > 9 ? "padsHard" : "pads", speed > 9 ? 0.66 : 0.55, at);
+      if (this.low) meet("padsSoft", 0.42, at);
+      else meet(speed > 9 ? "padsHard" : "pads", speed > 9 ? 0.66 : 0.55, at);
       return true;
     }
     if (word === "ran") {
@@ -675,6 +698,7 @@ export class FootEar extends Ear {
     if ((word === "td" || word === "pass") && r.kind === "pass" && yards >= DEEP)
       if (this.moment("bombWhoa", 0.55, 0.2)) return;
     if (word === "td") {
+      this.cheers(0.05);
       this.crowd(onD !== (r.kind === "int" || r.kind === "fum") ? "groan" : "roar");
       return;
     }

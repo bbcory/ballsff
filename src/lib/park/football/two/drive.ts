@@ -2,6 +2,7 @@
  * TWO ON TWO at the Lot, one drive (BB Players/FREE-FOOTBALL.md): so many yards to the end zone, four downs, a touchdown or not. Pure: where the next down starts, how good the
  * corners are in it, when it is over. What happens in a down is the engine's (rebuild/play/two-on-two.ts).
  */
+import { bitesOn } from "./bites";
 import type { Rng } from "@/lib/games/rng";
 import type { Play } from "@/lib/rebuild/play/design";
 import type { Feel } from "@/lib/rebuild/play/feel";
@@ -41,8 +42,8 @@ export interface Drive {
   tries?: number | undefined;
 }
 export const newDrive = (was?: Drive | null, /** The row he has from before (kept.ts). */ row = 0, /** He catches against the pairs: each says from where. */ pairs = false): Drive => {
-  const now = !was ? row : was.over === "touchdown" ? (was.row ?? 0) + 1 : 0, p = pairs ? pairOf(now) : null;
-  return { down: 1, toGo: p?.from ?? DRIVE.toGo, over: null, tds: was?.tds ?? 0, n: (was?.n ?? -1) + 1, row: now, ...(p ? { from: p.from, tries: p.tries } : {}) };
+  const now = !was ? row : was.over === "touchdown" ? (was.row ?? 0) + 1 : 0, p = pairs ? pairOf(now) : null, from = p && ((bitesOn() ? p.thinks : undefined) ?? p.from);
+  return { down: 1, toGo: from ?? DRIVE.toGo, over: null, tds: was?.tds ?? 0, n: (was?.n ?? -1) + 1, row: now, ...(p && from ? { from, tries: p.tries } : {}) };
 };
 /** He throws: how hard they make it (you-throw.ts HARD). */
 export const hardOf = (d: Drive) => (!d.tds && !d.row ? 0 : 1 + (d.row ?? 0));
@@ -73,6 +74,8 @@ export function twoOnTwo(o: { off: PlayOptions["off"]; def: PlayOptions["def"]; 
   // (Who covers is himself: nobody walks in.)
   if (d.from !== undefined && you === "catch") {
     s.against(pairOf(d.row ?? 0).how, d.down === 1);
+    // (The one on him makes something of how he runs, for as long as this drive lasts: bites.ts.)
+    if (bitesOn()) s.thinks(d.n, o.rng.next());
     // (Until they stand there.)
     if (d.down === 1) s.breath = Math.max(s.breath, DRIVE.walk);
   }
