@@ -60,7 +60,7 @@ function LogGame() {
   const setDate = (date: string) => setAt((a) => ({ ...a, date }));
   const setMode = (mode: "matchup" | "date" | "manual") => setAt((a) => ({ ...a, mode }));
   const setManual = (manual: boolean) => setAt((a) => ({ ...a, manual }));
-  const [typed, setTyped] = useKept(user?.id, "stub", BLANK);
+  const [typed, setTyped] = useKept(user?.id, linked ? `stub:${[presetSport, presetDate, presetGame, here && easternDayKey()].filter(Boolean).join(":")}` : "stub", BLANK); // (A game opened from a link has a box of its own.)
   const { m, side, seat, note } = typed;
   const setM = (m: typeof BLANK.m) => setTyped((t) => ({ ...t, m }));
   const setSide = (side: StubSide) => setTyped((t) => ({ ...t, side }));
