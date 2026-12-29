@@ -178,6 +178,17 @@ export class FootEar extends Ear {
     const ball = this.see(s.ball.x, s.ball.y);
     if (word === "oo")
       return this.duel(a ?? "", b ?? "", Number(e.split(":").at(-1)) || 0, this.at(him) ?? ball);
+    // (A takeover's own moment, out of clips the game has.)
+    if (word === "take") {
+      const at = this.at(him) ?? ball;
+      if (a === "slip") (this.say("scuff", 0.4, at), this.say("swatAway", 0.3, at, 0.05));
+      else if (a === "quick") this.say("snapIn", 0.4, at);
+      else if (a === "laser" || a === "audible") this.say("tap", 0.4, at);
+      else if (a === "place") this.say("cleat", 0.3, at);
+      else if (a === "script") this.say("ooh", 0.4, at);
+      else if (a === "shrug") (this.say("padsHard", 0.45, at), this.say("shiver", 0.3, at, 0.08));
+      return;
+    }
     // (Held up at the line: his own only, the others' are too far off to see. In the duel it has its own word.)
     if (word === "jam")
       return void (
@@ -186,6 +197,10 @@ export class FootEar extends Ear {
         this.say("padsSoft", 0.24, this.at(him) ?? ball)
       );
     if (word === "snap") {
+      const what = s.o.take?.what;
+      // (The line digs in; and a heart, slow and steady, for the man who doesn't rattle.)
+      if (what === "pocket") this.say("thump", 0.34, ball, 0.25);
+      if (what === "calm") for (const late of [0.35, 0.6, 1.35, 1.6]) this.say("chest", 0.2, ball, late);
       this.say("leather", 0.16, ball);
       this.say("line", 0.26, ball, 0.2);
       this.yards = 0;

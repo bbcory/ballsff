@@ -31,7 +31,7 @@ export interface TakeRule {
   /** At the snap, where the deep men are headed: up this long, for men headed this deep, gold with this much room. */
   ghosts?: { secs: number; deep: number; room: number };
   /** Added to the odds his ball is caught. `at` = seconds into the down that it left (or would leave now). */
-  throwOdds?: (x: { depth: number; deep: boolean; at: number }) => number;
+  throwOdds?: (x: { depth: number; deep: boolean; at: number }, ctx: Ctx) => number;
   /** Added to his man's edge going up for it. */
   jump?: number;
   /** Added to what each second defender under a deep one costs. */
@@ -40,6 +40,22 @@ export interface TakeRule {
   trust?: number;
   /** Times the speed of the man who caught his ball, `runT` seconds into his run. */
   stride?: (runT: number) => number;
+  /** Seconds longer his blockers hold the rush. */
+  hold?: number;
+  /** A rusher in his face doesn't spoil his aim. */
+  calm?: boolean;
+  /** The odds the first rusher to reach him misses (once a down). */
+  slip?: number;
+  /** A throw no longer than `deep` yards is this much faster, and they break on it this much later (times both). */
+  short?: { deep: number; speed: number; late: number };
+  /** Times the miss of a ball he drags to his man himself. Tapped throws are as ever. */
+  aimed?: number;
+  /** Dragging off his man's name puts the ball up to this many yards to that side of him. */
+  place?: number;
+  /** A tap on a man before the snap changes his route: go, cut in, as drawn. One man at a time. */
+  reroute?: boolean;
+  /** Once he is this many yards wide of where he started, his men leave their routes for open grass. */
+  script?: number;
 
   // --- his route and his catch (asked of the receiver)
   /** The head fake: how likely the man on him leans, how long and how far, and the speed he keeps. */

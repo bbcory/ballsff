@@ -1190,7 +1190,7 @@ export function PlayField({
     if (s.phase === "pre" || s.phase === "motion") {
       // A tap on (or near) one of your backs or receivers picks him for a hot route. How near is measured on the
       // screen, in thumb widths: judged in yards, a tap a hair off a small, far-away receiver used to snap the ball.
-      if (cb.current.onPick && s.phase === "pre") {
+      if ((cb.current.onPick || s.o.take?.what === "audible") && s.phase === "pre") {
         const st = stage.current;
         let best: Slot | null = null;
         let bd = 46;
@@ -1208,6 +1208,12 @@ export function PlayField({
           }
           if (d < bd) [best, bd] = [r.role as Slot, d];
         }
+        // (A takeover that changes routes: a tap on a man is that, and a tap on the grass still snaps.)
+        if (best && s.o.take?.what === "audible") {
+          s.reroute(best);
+          if (cb.current.buzz) haptic("light");
+          return;
+        }
         // Arcade: a quick tap always snaps, wherever it lands; holding on a man is what picks him. (A thumb going for the
         // snap used to give the nearest receiver a new route.) With his tray already open a tap still goes to the next man.
         if (best && s.arc && !cb.current.busy) {
@@ -1222,7 +1228,7 @@ export function PlayField({
           hold.current = { id: e.pointerId, timer };
           return;
         }
-        if (best) return cb.current.onPick(best);
+        if (best && cb.current.onPick) return cb.current.onPick(best);
       }
       // With a tray open a tap on the grass only puts it away.
       if (cb.current.busy) return cb.current.onPick?.(null);
