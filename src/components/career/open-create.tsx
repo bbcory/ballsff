@@ -14,6 +14,8 @@ import { moveSlots } from "@/lib/career/open-view";
 import { pieOf } from "@/lib/career/pie";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
+import { usePoster } from "@/components/rebuild/app/poster";
+import "./builder.css";
 import { openName } from "@/lib/career/open-names";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
@@ -70,6 +72,7 @@ function readDraft(sport: CareerSport, kit: Kit): Draft | null {
 }
 
 export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Kit; sport: CareerSport; slot: number; onBack: () => void; onDone: (s: CareerSave) => void; /** The walk-through starts at this position. */ from?: CareerPos }) {
+  usePoster();
   const fresh = (pos: CareerPos, hand: "left" | "right" = "right"): Build => {
     const t = kit.engine.tables[pos]!;
     const body = { ...blankBuild(t).body, hand };
@@ -98,6 +101,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const t = kit.engine.tables[build.pos]!;
   // (His own body type is his to pick later: until then nothing hides what his size does.)
   const [half, setHalf] = useState<Half>({});
+  /** What he had chosen (the pies, his size) when he left before spending a point: the ready-made one stands in on the one page, this waits for him. */
+  const [own, setOwn] = useState<{ build: Build; half: Half } | null>(null);
   const [look, setLook] = useState<CareerLook>(() => ({ ...randomLook(), frame: "natural", flesh: {}, shape: {} }));
   const [gear, setGear] = useState<Record<string, Record<string, string>>>({ home: {} });
   const [moves, setMoves] = useState<Record<string, string>>({});
@@ -122,8 +127,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const man = useMemo(() => ({ id: "me-new", last: who.last || "Player", num: who.num || "0", sport, body: build.body, look, gear }), [who.last, who.num, sport, build.body, look, gear]);
   // Kept on the phone at every change, so a call in the middle costs nothing. From the second step on: before that there is nobody yet.
   useEffect(() => {
-    if (!left && far.current.length > 1) writeDraft(sport, { v: 2, way: far.current, build, look, gear, moves, two, base, who, origin, half });
-  }, [left, sport, way, build, look, gear, moves, two, base, who, origin, half]);
+    if (!left && far.current.length > 1) writeDraft(sport, { v: 2, way: far.current, build: own?.build ?? build, look, gear, moves, two, base: own ? null : base, who, origin, half: own?.half ?? half });
+  }, [left, sport, way, build, look, gear, moves, two, base, who, origin, half, own]);
   const carryOn = (d: Draft) => {
     setPast([d.build]);
     setLook(d.look);
@@ -163,6 +168,9 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
     if (!openSpent(t, build.ceil, build.pie)) {
       setBuilt(false);
       const b = ready(build.pos, build.body.hand);
+      // (From the one page itself there is nothing of his to set aside.)
+      const blank = fresh(build.pos, build.body.hand);
+      if (step !== "start" && (half.skill || half.body || JSON.stringify([build.body, build.pie]) !== JSON.stringify([blank.body, blank.pie]))) setOwn({ build, half });
       setHalf({});
       setPast([b]);
       setBase(b);
@@ -172,6 +180,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   /** Somebody else at another position: his number and what he picked go with the old one. */
   const swapPos = (p: CareerPos, b: Build, from: Build | null) => {
     setBuilt(false);
+    setOwn(null);
     setMoves({});
     setTwo([]);
     setHalf({});
@@ -233,7 +242,19 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const even = useMemo(() => (step === "compare" ? spendFor(t, scratch(t, build.body, pieOf(t, t.pies.sets.skill.at(-1)!, t.pies.sets.body.at(-1)!)), rolesOf(t)[0]!) : null), [step, t, build.body]);
   const others = [...(base && base !== build ? [{ name: "Where he started", build: base }] : []), ...(even ? [{ name: "An all-around player", build: even }] : [])];
   /** Into the builder. The ready-made one goes for that: he starts with every point in his own hand, or picks a style there. */
-  const toBuilder = () => void (held() || (base === build && !built && (setPast([fresh(build.pos, build.body.hand)]), setBase(null)), go("pos")));
+  const toBuilder = () => {
+    if (held()) return;
+    if (own) {
+      setPast([own.build]);
+      setHalf(own.half);
+      setBase(null);
+      setOwn(null);
+    } else if (base === build && !built) {
+      setPast([fresh(build.pos, build.body.hand)]);
+      setBase(null);
+    }
+    go("pos");
+  };
   const named = who.first.trim() && who.last.trim() && who.num !== "" && who.town.trim();
   /** On a pie page: how much of the 100 is still free. He goes on once it is all placed. */
   const cutting = step === "skill" || step === "body" ? half[step] : undefined;
@@ -255,6 +276,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   return (
     <Page
       title={TITLE[step]}
+      backAsks={way.length === 1 && far.current.length > 1 ? "Leave the builder? He's kept on this phone." : undefined}
       onBack={() => (setErr(null), way.length === 1 && step !== "start" && !from ? home() : way.length === 1 ? onBack() : way.at(-2) === "start" ? home() : setWay(way.slice(0, -1)))}
       right={
         undo ? (

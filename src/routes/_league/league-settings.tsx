@@ -1,3 +1,4 @@
+import { useAskBeforeLeaving } from "@/lib/leave-guard";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,6 +45,7 @@ function LeagueSettingsPage() {
   useEffect(() => {
     if (data?.settings) setDraft(data.settings);
   }, [data]);
+  useAskBeforeLeaving(isCommish && !!data?.settings && draft !== DEFAULT_SETTINGS && JSON.stringify(draft) !== JSON.stringify(data.settings));
 
   async function submit() {
     if (!activeId) return;

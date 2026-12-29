@@ -1,3 +1,4 @@
+import { useAskBeforeLeaving } from "@/lib/leave-guard";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -104,6 +105,7 @@ function RankBoardEditor() {
   const [results, setResults] = useState<BoardPlayer[]>([]);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  useAskBeforeLeaving(dirty);
   const [injuredOnly, setInjuredOnly] = useState(false);
 
   const players = draft ?? board.data?.players ?? [];

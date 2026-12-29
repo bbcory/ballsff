@@ -1,3 +1,4 @@
+import { useAskBeforeLeaving } from "@/lib/leave-guard";
 import { askConfirm } from "@/components/confirm-host";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -62,6 +63,7 @@ function Editor() {
   const q = useQuery({ queryKey: ["nba-rank-board", sport], queryFn: () => load({ data: { sport } }) });
   const [order, setOrder] = useState<string[]>([]);
   const [dirty, setDirty] = useState(false);
+  useAskBeforeLeaving(dirty);
   const [pos, setPos] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
