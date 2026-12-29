@@ -244,6 +244,8 @@ export interface Stander {
   turn: number;
   stride: number;
   at: [number, number];
+  /** Now they stay where they are: he is talking with them, or they are in a scene. */
+  busy?: () => boolean;
 }
 /**
  * Those who stand about make room: he comes at one of them on foot or on his board, and they take a step or two to the side, legs and all, look after him, and go back to where they
@@ -253,8 +255,11 @@ export class Aside {
   private last = NaN;
   private readonly all: (Stander & { x: number; z: number; went: number; how: number; h: number })[] = [];
   constructor(private readonly may: (x: number, z: number) => boolean = () => true, private readonly more: () => readonly Body2[] = () => []) {}
-  add(s: Stander) {
-    this.all.push({ ...s, at: s.at, x: s.at[0], z: s.at[1], went: s.i * 0.37, how: 0, h: 0 });
+  /** Gives back how to say that their place is another one now (with the hour): they are there at once. */
+  add(s: Stander): (x: number, z: number, turn: number) => void {
+    const one = { ...s, at: s.at, x: s.at[0], z: s.at[1], went: s.i * 0.37, how: 0, h: 0 };
+    this.all.push(one);
+    return (x, z, turn) => void (([one.x, one.z, one.turn] = [x, z, turn]), (one.at[0] = x), (one.at[1] = z));
   }
   step(t: number) {
     const dt = Number.isNaN(this.last) ? 0 : clamp(t - this.last, 0, 0.1);
@@ -267,7 +272,8 @@ export class Aside {
       if (far > 40 && home < 0.02 && !s.how) continue;
       let [wx, wz] = [s.x, s.z];
       const [dx, dz] = [s.x - he.x, s.z - he.z], front = dx * fx + dz * fz, side = dx * -fz + dz * fx, room = HIM + WIDE + 0.45;
-      if (v > 1.5 && front > -1.6 && front < (he.board ? Math.min(46, sight(v)) : 10) && Math.abs(side) < room) {
+      if (s.busy?.()) [wx, wz] = s.at;
+      else if (v > 1.5 && front > -1.6 && front < (he.board ? Math.min(46, sight(v)) : 10) && Math.abs(side) < room) {
         const near = side >= 0 ? 1 : -1;
         for (const k of [near, -near]) {
           const by = k * room - side, [x, z] = [s.x - fz * by, s.z + fx * by];
