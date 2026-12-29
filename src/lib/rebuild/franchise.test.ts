@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { makeRng, mixSeed } from "../games/rng";
+import { playedThisWeek } from "./hq";
 import { allPro, awardRace, offScore } from "./awards";
 import { autoDepth, isActive, lineupFrom } from "./depth";
 import { answerCall, completeCall, drives, finishCall, startCall, userGameNow, winProb, wpSeries } from "./live";
@@ -184,6 +185,17 @@ describe("Rebuild engine: staffs and play calls", () => {
     expect(done.as).toBe(left.as);
     expect(userGameNow(a)).toBeUndefined();
     expect(a.call).toBeUndefined();
+  });
+
+  it("a game the coordinators finished is this week's final, not a bye, until the week is played out", () => {
+    const a = clone(save);
+    expect(playedThisWeek(a)).toBeUndefined();
+    startCall(a, "full");
+    finishCall(a);
+    expect(userGameNow(a)).toBeUndefined();
+    expect(playedThisWeek(a)?.week).toBe(a.week);
+    simWeek(a);
+    expect(playedThisWeek(a)).toBeUndefined();
   });
 
   it("Key Moments stops between a handful and 18 times", () => {

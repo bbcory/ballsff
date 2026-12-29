@@ -9,7 +9,7 @@
  */
 import { Activity, Briefcase, CalendarClock, ChevronRight, FileSignature, ListOrdered, Trophy, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
 import { fmtMoney } from "@/lib/rebuild/contracts";
-import { attention, finishLine, headlines, hqView, ordinal, playoffRace, record, roadAhead, type Attention } from "@/lib/rebuild/hq";
+import { attention, finishLine, headlines, hqView, ordinal, playoffRace, record, roadAhead, type Attention, playedThisWeek } from "@/lib/rebuild/hq";
 import { capSheetNow, rosterMax } from "@/lib/rebuild/office";
 import { goalMet, GOAL_LABEL } from "@/lib/rebuild/owner";
 import { divisionTables, gamesInWeek, isPlayed, leaders, nextGame, standings, weekLabel, WILD_CARD, type RebuildSave } from "@/lib/rebuild/season";
@@ -134,7 +134,7 @@ function FrontOffice({ save, goTab }: { save: RebuildSave; goTab: GoTab }) {
 
 function Road({ save, goTab }: { save: RebuildSave; goTab: GoTab }) {
   // On a bye the matchup board already shows the next game: the road starts after it.
-  const stops = roadAhead(save, 4, nextGame(save)?.week ?? save.week);
+  const stops = roadAhead(save, 4, playedThisWeek(save) ? save.week : (nextGame(save)?.week ?? save.week));
   if (!stops.length) return null;
   const games = stops.filter((s) => s.opp != null);
   const avg = games.length ? games.reduce((s, x) => s + x.rank, 0) / games.length : 0;

@@ -245,6 +245,9 @@ export function matchup(save: RebuildSave, g: ScheduledGame): Matchup {
 }
 
 /** The user's last played game as a line: result, score, opponent. */
+/** Your game this week, when it is already final (you or the coordinators played it) and the rest of the week isn't. Not a bye. */
+export const playedThisWeek = (save: RebuildSave) => save.schedule.find((x) => x.week === save.week && (x.h === save.team || x.a === save.team) && isPlayed(x));
+
 export function lastResult(save: RebuildSave): { g: ScheduledGame; won: boolean; tied: boolean; text: string } | null {
   const me = save.team;
   const g = [...save.schedule].filter((x) => (x.h === me || x.a === me) && isPlayed(x)).sort((a, b) => b.week - a.week)[0];
