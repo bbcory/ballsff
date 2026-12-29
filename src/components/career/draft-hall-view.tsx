@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DraftHall } from "./draft-hall";
 
-export function DraftHallView({ color, mine }: { color: string; mine: boolean }) {
+export function DraftHallView({ color, mine, close = false }: { color: string; mine: boolean; /** The camera goes up to the stage: behind the two who hug (draft-hug). */ close?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [hall, setHall] = useState<DraftHall | null>(null);
   useEffect(() => {
@@ -31,5 +31,15 @@ export function DraftHallView({ color, mine }: { color: string; mine: boolean })
     };
   }, []);
   useEffect(() => hall?.light(color, mine), [hall, color, mine]);
+  useEffect(() => {
+    if (!hall || !close) return;
+    const was = hall.camera.position.clone();
+    hall.camera.position.set(0, hall.spot.y + 6, hall.spot.z + 16);
+    hall.draw();
+    return () => {
+      hall.camera.position.copy(was);
+      hall.draw();
+    };
+  }, [hall, close]);
   return <div ref={box} className="cr-hall" data-on={hall ? "1" : undefined} aria-hidden />;
 }

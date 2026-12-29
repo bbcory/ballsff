@@ -111,6 +111,8 @@ export function pose(him: Person, them: Person, t: number, dt = 1 / 30) {
   him.face?.wears({ ...(t < HOLDS ? mix(WAIT, WOW, m.hears) : mix(mix(WOW, MELT, m.melt), JOY, m.joy)), shut: m.shut, tears: m.melt });
   them.face?.wears({ ...PROUD, shut: m.shut });
 
+  // While he hears it he is alone in the picture.
+  them.at.visible = t >= HOLDS - 0.45;
   let gap = (3.6 - (3.6 - 1.05) * near) * size;
   for (let go = 0; go < 6; go++) {
     him.at.position.set(gap / 2, -sink * near, 0.3 * size);
@@ -127,7 +129,7 @@ export function pose(him: Person, them: Person, t: number, dt = 1 / 30) {
     turn(him, "spine", (0.1 + down * 0.55) * k);
     turn(him, "chest", (0.08 + down * 0.45) * k);
     turn(him, "neck", 0.1 * k, 0.1 * k, 0.12 * k);
-    turn(him, "head", (0.14 - down * 0.25) * k, 0.25 * k, 0.2 * k);
+    turn(him, "head", (0.06 - down * 0.45) * k, 0.45 * k, 0.16 * k);
     turn(them, "spine", (0.05 + up * 0.55) * k);
     turn(them, "chest", up * 0.4 * k);
     turn(them, "neck", -0.05 * k, 0, 0.1 * k);
@@ -177,10 +179,11 @@ export function view(him: Person, them: Person, t: number, aspect: number, cam: 
     where(them, "head", B);
     const mid = C.copy(A).add(B).multiplyScalar(0.5);
     const u = t - HOLDS;
-    const d = ((1.8 - 0.12 * Math.max(0, u)) * size) / tanW(33);
-    DIR.set(-1, 0.05, 0.9 + 0.04 * u).normalize();
+    const d = ((1.3 - 0.07 * Math.max(0, u)) * size) / tanW(33);
+    // Over the parent's shoulder from his side of it, so his face is seen.
+    DIR.set(-0.6 + 0.03 * u, 0.16, 1).normalize();
     cam.position.copy(mid).addScaledVector(DIR, d);
-    cam.lookAt(mid.x, mid.y - 0.6 * size, mid.z);
+    cam.lookAt(mid.x, mid.y - 0.38 * size, mid.z);
   }
   cam.updateProjectionMatrix();
 }

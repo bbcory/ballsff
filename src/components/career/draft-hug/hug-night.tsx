@@ -8,7 +8,6 @@ import * as THREE from "three";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf } from "@/components/park/clothes/wear";
 import type { CareerSave } from "@/lib/career/contract";
 import { clean } from "../bits";
-import { ArcadePlace } from "../arcade-place";
 import { modelOf, someone, type Colors } from "../tale/people";
 import { ENDS, pose, ready, view as look, type Person } from "./hug";
 import "./hug-night.css";
@@ -18,7 +17,7 @@ const SUIT = gearOfOutfit({ top: "ltee", topA: "#f6efdf", topB: "#ff6b4a", topP:
 /** So long the draft waits for the two of them once his name is up (ms). */
 const PATIENCE = 4000;
 
-export function HugNight({ save, colors, go, line, onDone }: { save: CareerSave; colors: Colors; /** His name has been read. */ go: boolean; line: { team: string; name: string }; onDone: () => void }) {
+export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: CareerSave; colors: Colors; /** His name has been read. */ go: boolean; line: { team: string; name: string }; /** The two are on the screen: the draft behind them steps back. */ onPlay: () => void; onDone: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [built, setBuilt] = useState<{ play: () => () => void } | null>(null);
@@ -92,14 +91,13 @@ export function HugNight({ save, colors, go, line, onDone }: { save: CareerSave;
 
   useEffect(() => {
     if (!go) return;
-    if (built) return built.play();
+    if (built) return onPlay(), built.play();
     const t = window.setTimeout(() => done.current(), PATIENCE);
     return () => window.clearTimeout(t);
   }, [go, built]);
 
   return createPortal(
     <div ref={root} className="rebuild gmd cr-hug" data-go={go && built ? "1" : undefined} data-beat="wait" style={{ "--cr-a": clean(colors.c) } as React.CSSProperties} onClick={onDone} data-no-pull data-no-swipe-back>
-      {go && built && <ArcadePlace place="stage" c={clean(colors.c)} c2="#f4f4f2" />}
       <div ref={box} className="cr-hug-box" aria-hidden />
       {go && built && (
         <>
