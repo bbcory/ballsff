@@ -158,7 +158,7 @@ function TradeDesk({ save, update, openPlayer, deal, setDeal }: { save: MlbSave;
   };
   return (
     <>
-      <div className="flex items-center gap-3">
+      <div className="ps-paper ps-strip flex items-center gap-3">
         <Mark team={them} size={38} />
         <div className="min-w-0 flex-1"><div className="truncate font-display text-xl leading-tight">{them.n}</div><div className="text-xs leading-snug text-muted-foreground">{MODE_LABEL[teamMode(save, b).mode]}. {teamMode(save, b).why}</div></div>
         <button type="button" onClick={() => setDeal(undefined)} className="min-h-10 px-2 text-xs font-semibold text-muted-foreground">Change</button>
