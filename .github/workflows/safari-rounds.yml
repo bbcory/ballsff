@@ -13,15 +13,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Football story scenes skipped one after another, new against the old live, two Macs each.
+        # Football's draft steps and draft night, two Macs.
         n: [1, 2]
-        version: [new, old]
+        version: [draft]
         engine: [webkit]
         include:
-          - version: new
-            sha: c710771931c49c70113ddb7d2ff4a35f304c10f0
-          - version: old
-            sha: 2ae20834c18154bd768d4224978dbc398d8da215
+          - version: draft
+            sha: 72a6ab22ff9e820af85dab70b21fd84b2a709176
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,7 +39,7 @@ jobs:
           SUPABASE_URL: http://127.0.0.1:9
         run: |
           bun install --frozen-lockfile >/dev/null
-          python3 ../tool/scripts/crash-rounds/stack.py
+          python3 ../tool/scripts/crash-rounds/lab.py
           bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$RUNNER_TEMP/built" > "$RUNNER_TEMP/build.log" 2>&1 || (tail -40 "$RUNNER_TEMP/build.log"; exit 1)
       - name: Browser
         run: |
@@ -54,13 +52,13 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
-          bun tool/scripts/crash-rounds/skips.ts "$RUNNER_TEMP/built" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" nfl 40 2>&1 | tee "$RUNNER_TEMP/gate.log"
+          bun tool/scripts/crash-rounds/draft.ts "$RUNNER_TEMP/built" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/gate.log"
       - name: Result
         if: always()
         run: |
           f="$RUNNER_TEMP/gate.log"; [ -f "$f" ] || exit 0
-          sum=$(grep -E "^SUMMARY" "$f" | cut -c1-900); who=$(grep -E "^LIVE CONTEXTS" "$f" | cut -c1-600); why=$(grep -E "^(CRASH|STOPPED|PAGEERROR)" "$f" | head -2 | cut -c1-200 | tr '\n' ' ')
-          echo "::notice title=${{ matrix.version }} ${{ matrix.n }}::${sum:-no summary} || $why || $who"
+          sum=$(grep -E "^SUMMARY" "$f" | sed 's/^SUMMARY //' | tr '\n' '~' | cut -c1-1500)
+          echo "::notice title=${{ matrix.version }} ${{ matrix.n }}::${sum:-no summary}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
