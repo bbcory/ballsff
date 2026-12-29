@@ -53,6 +53,11 @@ describe("the runner's takeovers", () => {
   it("Slot Receiver: short cuts only", () => {
     expect([RB_RULES.slot.cut!(0.2, at({}, { y: 5 })) > 0.5, RB_RULES.slot.cut!(0.2, at({}, { y: 14 }))]).toEqual([true, 0.2]);
   });
+  it("Angry Runner: only the man he fitted cleanly, and never for sure", () => {
+    const f = RB_RULES.angry.flat!;
+    expect([f(0.1, { fit: 2 }, at()), f(0.1, { fit: 1 }, at())]).toEqual([RB.angry, 0.1]);
+    expect(RB.angry).toBeLessThan(1);
+  });
   it("Cutback King: brakes, then the other way at once; not without the brakes, not the same way, not too late", () => {
     const go = (brakes: boolean, want: number, wait = 0.3) => {
       const c = at({ jukeT: brakes ? 0.2 : 0 }, { vx: 5 }), run = RB_RULES.cutback.run!;

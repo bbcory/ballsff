@@ -2932,10 +2932,11 @@ export class Stage {
       this.ring(air.x1, air.y1, 1.4, 0xcfe4ff, 0.95);
       this.ring(air.x1, air.y1, 1.4 + (1 - air.t / air.dur) * 4, 0xcfe4ff, 0.55);
     }
-    const seen = sim.o.take?.what === "xray" ? sim.foresee() : [];
+    // (The runner's, Sees It First: the men who are about to get to him, red.)
+    const foes = sim.o.take?.what === "seer", seen = sim.o.take?.what === "xray" ? sim.foresee() : foes ? sim.hunters().map((g) => ({ ...g, open: false })) : [];
     seen.forEach((g, i) => {
       const man = (this.ghosts[i] ??= this.ghost());
-      const color = g.open ? 0xffd21f : 0x7fd4ff, beat = g.open ? 1 + Math.sin(clock * 12) * 0.08 : 1;
+      const color = foes ? 0xff6a55 : g.open ? 0xffd21f : 0x7fd4ff, beat = g.open ? 1 + Math.sin(clock * 12) * 0.08 : 1;
       man.visible = true;
       man.position.set(g.x - HALF, 0, -g.y);
       man.scale.setScalar((g.open ? 2.9 : 2.3) * beat);

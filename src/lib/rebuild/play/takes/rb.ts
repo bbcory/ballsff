@@ -4,7 +4,7 @@
  */
 import type { TakeRule } from "./rule";
 
-export type RbTake = "ankles" | "dozer" | "reel" | "daylight" | "cutback" | "frenzy" | "wreck" | "armor" | "slot";
+export type RbTake = "ankles" | "dozer" | "reel" | "daylight" | "cutback" | "frenzy" | "wreck" | "armor" | "slot" | "seer" | "caller" | "angry" | "extra";
 
 export const RB_IDS: Record<string, RbTake> = {
   "main.shift": "ankles",
@@ -14,7 +14,11 @@ export const RB_IDS: Record<string, RbTake> = {
   "pure.power": "wreck",
   "main.eyes": "daylight",
   "hot.eyes": "cutback",
+  "pure.eyes": "seer",
+  "main.catch": "caller",
   "main.block": "armor",
+  "hot.block": "angry",
+  "pure.block": "extra",
   "pure.catch": "slot",
 };
 
@@ -28,6 +32,10 @@ export const RB_LINES: Record<RbTake, string> = {
   frenzy: "Your second juke in a row is as good as the first. The third one is tired",
   wreck: "Lower your shoulder and the ball stays in your arms. You are no faster for it",
   armor: "Break a tackle and you hardly slow down. You still have to break it",
+  seer: "Ghosts show where the two nearest tacklers are headed. It is a guess, they can still turn",
+  caller: "Call and the quarterback throws it to you. Call with a man on you and it can be picked off",
+  angry: "Get a clean block and your man goes on his back, and you can take the next one. Miss and you miss both",
+  extra: "One block holds up two men side by side. Too far apart and it is only one",
   slot: "Cut short and the man on you turns the wrong way. Deep down the field it does nothing",
 };
 
@@ -50,6 +58,12 @@ export const RB = {
   armor: { keep: 0.85, stagger: 0.25 },
   /** Added to what a cut is worth against the man on him, no deeper than this (yards). */
   slot: { worth: 0.35, deep: 8 },
+  /** Where they will be in so long (seconds), the ones this near (yards), so many of them. */
+  seer: { secs: 0.5, far: 11, men: 2 },
+  /** The odds a man he fitted cleanly goes on his back. */
+  angry: 0.75,
+  /** The second man: this near the first (yards), held up so long (seconds). */
+  extra: { yards: 2.4, secs: 1.1 },
 } as const;
 
 export const RB_RULES: Record<RbTake, TakeRule> = {
@@ -104,5 +118,9 @@ export const RB_RULES: Record<RbTake, TakeRule> = {
     // (Past a move in time he keeps it all as it is: this is for the arm that was on him.)
     beaten: (x) => ({ ...x, keep: Math.max(x.keep, RB.armor.keep), stumble: x.stumble * RB.armor.stagger }),
   },
+  seer: { hunters: RB.seer },
+  caller: { answers: true },
+  angry: { flat: (odds, { fit }) => (fit === 2 ? Math.max(odds, RB.angry) : odds) },
+  extra: { wide: RB.extra },
   slot: { cut: (worth, { me }) => (me.y <= RB.slot.deep ? worth + RB.slot.worth : worth) },
 };

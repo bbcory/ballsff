@@ -89,6 +89,17 @@ export interface TakeRule {
   /** The lane: seconds into the down from which it shows, and whether it shows before he has the ball. */
   lane?: { after?: (secs: number) => number; early?: boolean; /** How far on he sees (seconds; else sight.ts GLANCE). */ sees?: number; /** Still lit so many yards past the line, and so many seconds into the run (else sight.ts LANE_ENDS). */ far?: readonly [yards: number, secs: number] };
 
+  /** Ghosts of the men about to get to him: where each will be in so many seconds if he just keeps running, no farther off than this, so many of them. */
+  hunters?: { secs: number; far: number; men: number };
+  /** The quarterback looks to him the moment he calls, and gives him the ball with a man on him too. */
+  answers?: boolean;
+
+  // --- his block (asked of the man who throws it)
+  /** The odds that the man he got to ends up on his back. `fit` = how clean he got to him (0 to 2). */
+  flat?: (odds: number, x: { fit: number }, ctx: Ctx) => number;
+  /** Another free man this near the one he blocks (yards) is held up as well, so long (seconds). */
+  wide?: { yards: number; secs: number };
+
   // --- on defense (asked of the defender)
   /** The odds he brings his man down. */
   hit?: (p: number, ctx: Ctx) => number;

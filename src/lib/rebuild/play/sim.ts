@@ -1687,11 +1687,21 @@ export class PlaySim {
     this.fire(e, pass ? "pblock" : "rblock");
     e.pose = "block";
     this.say("block", `myblock:${d.id}`, `fit:${q}`);
-    if (q > 0) this.flatten(e, d, pass);
+    const wide = q > 0 ? this.rule(e.id).wide : undefined;
+    if (wide) {
+      // One block, two men: the one right beside him runs into it as well.
+      const next = this.ents.filter((x) => x.side === "d" && x !== d && !x.blk && x.stun <= 0 && dist(x.x, x.y, d.x, d.y) <= wide.yards).sort((a, b) => dist(a.x, a.y, d.x, d.y) - dist(b.x, b.y, d.x, d.y))[0];
+      if (next) (next.stun = wide.secs), this.say(`myblock:${next.id}`), this.takeSaid(`wide:${e.id}:${next.id}`);
+    }
+    if (q > 0) this.flatten(e, d, pass, q);
   }
   /** Arcade career: he puts the man he got to on his back (his blocking). */
-  private flatten(e: Ent, d: Ent, pass: boolean) {
-    if (!this.mine(e) || !this.luck(HOLD.flat(this.mine(e)!, pass))) return;
+  private flatten(e: Ent, d: Ent, pass: boolean, fit: number) {
+    if (!this.mine(e)) return;
+    const odds = HOLD.flat(this.mine(e)!, pass), flat = this.rule(e.id).flat;
+    if (!this.luck(flat?.(odds, { fit }, this.ctx(e)) ?? odds)) return;
+    // (And he is free for the next one.)
+    if (flat) this.blockCd = 0.1;
     [d.blk, d.stun, e.eng] = [undefined, 1.7, undefined];
     this.say(`pancake:${d.id}`);
   }
@@ -2281,6 +2291,17 @@ export class PlaySim {
       if (near > room) [best, room] = [g.r.id, near];
     }
     return deep.map((g) => ({ id: g.r.id, x: g.at[0], y: g.at[1], open: g.r.id === best }));
+  }
+
+  /** Sees It First: where the men nearest to him are headed. A guess: they can still turn. */
+  hunters(): { id: string; x: number; y: number }[] {
+    const by = this.o.take?.by, h = this.rule(by).hunters, me = h && by ? this.byId.get(by) : undefined;
+    if (!h || !me || this.result || this.ball.held !== by) return [];
+    return this.ents
+      .filter((d) => d.side === "d" && !d.blk && d.stun <= 0 && dist(d.x, d.y, me.x, me.y) < h.far && d.y > me.y - 1.5)
+      .sort((a, b) => dist(a.x, a.y, me.x, me.y) - dist(b.x, b.y, me.x, me.y))
+      .slice(0, h.men)
+      .map((d) => ({ id: d.id, x: d.x + d.vx * h.secs, y: d.y + d.vy * h.secs }));
   }
 
   /** How far from the aim point this quarterback's throw lands, on average (yards): his accuracy at that depth, pressure, throwing on the move. */
