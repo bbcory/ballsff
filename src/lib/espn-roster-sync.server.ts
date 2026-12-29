@@ -138,9 +138,9 @@ export async function syncEspnTeamNames(leagueId: string, plan: RosterSyncPlan):
 }
 
 /** Work out what would change, without writing anything. */
-export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPlan> {
+export async function previewEspnRosters(leagueId: string, given?: import("./espn.server").EspnLeague): Promise<RosterSyncPlan> {
   const db = await admin();
-  const league = await fetchEspnLeague();
+  const league = given ?? (await fetchEspnLeague());
   if (league.error) throw new Error(league.error);
 
   const { map, unmatched: unmatchedTeams } = await mapEspnTeams(leagueId, league);
@@ -252,10 +252,24 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
   };
 }
 
+/**
+ * Everything about the season that isn't a roster: scoring rules, then the schedule, seeds, bracket and past scores
+ * (Dec 29, 2026: "a lot of the info is incorrect and out of date"). A changed scoring rule re-scores the past weeks
+ * that disagree with ESPN first; ESPN's own finals then go on top. Used by the sweep and the manual "Sync now".
+ */
+export async function syncEspnSeason(leagueId: string, league: import("./espn.server").EspnLeague) {
+  const scoring = await (await import("./espn-scoring.server")).syncEspnScoring(leagueId, league);
+  if (scoring.changes.length) await (await import("./espn-rescore.server")).rescoreSeasonAgainstEspn(leagueId).catch((e) => console.error("[espn] rescore", e));
+  const season = await (await import("./espn-import.server")).syncEspnFinalScores(leagueId, league);
+  return { scoring: scoring.changes, ...season };
+}
+
 /** Make our rosters match ESPN exactly. */
 export async function applyEspnRosters(leagueId: string, userId: string) {
   const db = await admin();
-  const plan = await previewEspnRosters(leagueId);
+  const league = await fetchEspnLeague();
+  const plan = await previewEspnRosters(leagueId, league);
+  await syncEspnSeason(leagueId, league);
   const renames = await syncEspnTeamNames(leagueId, plan);
   const renameNote = renames.length
     ? ` Renamed ${renames.map((r) => `${r.from} → ${r.to}`).join(", ")}.`

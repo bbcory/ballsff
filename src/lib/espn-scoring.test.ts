@@ -100,3 +100,26 @@ describe("ESPN position scoring for receptions (PPR + 1.25 TE)", () => {
     expect(rules.rec_te_bonus).toBe(0.25);
   });
 });
+
+describe("ESPN's own position ids (the real linked league, Dec 29, 2026)", () => {
+  // Keys are positions: 1 QB, 2 RB, 3 WR, 4 TE, 15 P. Read as lineup slots, 4 looked like a receiver and every catch paid 1.25.
+  const all = (v: number) => ({ "1": v, "2": v, "3": v, "4": v, "15": v });
+  const { rules, unsupported } = scoringFromEspn([
+    { statId: 53, points: 0, pointsOverrides: { ...all(1), "4": 1.25 } },
+    { statId: 42, points: 0, pointsOverrides: all(0.1) }, { statId: 43, points: 0, pointsOverrides: all(6) }, { statId: 44, points: 0, pointsOverrides: all(2) },
+    { statId: 45, points: 0, pointsOverrides: all(1) }, { statId: 46, points: 0, pointsOverrides: all(2) },
+    { statId: 24, points: 0.1, pointsOverrides: {} }, { statId: 25, points: 6, pointsOverrides: {} }, { statId: 3, points: 0.04 }, { statId: 4, points: 4 },
+    { statId: 99, points: 0, pointsOverrides: { "16": 1 } }, { statId: 101, points: 6, pointsOverrides: { "16": 6 } },
+    { statId: 80, points: 3 }, { statId: 77, points: 4 }, { statId: 198, points: 5 }, { statId: 201, points: 6 },
+  ], { ...DEFAULT_SCORING, rec: 1.25, rec_te_bonus: 0 });
+  it("1 a catch, 1.25 for a tight end", () => {
+    expect([rules.rec, rules.rec_te_bonus, rules.rec_yd, rules.rec_td, rules.def_sack, rules.def_td]).toEqual([1, 0.25, 0.1, 6, 1, 6]);
+    expect(unsupported).toEqual([]);
+    expect(scoreStatLine({ rec: 9, rec_yd: 121, rec_td: 1 }, "WR", rules)).toBeCloseTo(27.1);
+    expect(scoreStatLine({ rec: 7, rec_yd: 96 }, "TE", rules)).toBeCloseTo(18.35);
+  });
+  it("a 60-yard field goal pays its own value; where ESPN has none it pays the 50+ value", () => {
+    expect(scoreStatLine({ fgm_50_59: 1, fgm_60p: 1 }, "K", rules)).toBe(11);
+    expect(scoreStatLine({ fgm_60p: 1 }, "K", DEFAULT_SCORING)).toBe(5);
+  });
+});

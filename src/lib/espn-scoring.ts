@@ -5,8 +5,12 @@
  * scoringItems (the same ids espn-api uses).
  *
  * Two guards keep one odd ESPN reply from wiping a league's scoring:
- *  - ESPN can send a rule as per-position values (pointsOverrides by lineup
- *    slot) with no main value; we read the slot that position plays in.
+ *  - ESPN can send a rule as per-position values (pointsOverrides) with no main
+ *    value; we read the value of the position that earns it. The keys are ESPN's
+ *    POSITION ids (1 QB, 2 RB, 3 WR, 4 TE, 5 K, 16 D/ST), not lineup slots, where
+ *    4 is a receiver. Reading them as slots gave every catch the tight end's 1.25
+ *    until Dec 29, 2026: weekly scores ran 3 to 7 points high and the playoff
+ *    seeds were set from them.
  *  - A whole group ESPN doesn't list (no passing, rushing or receiving items at
  *    all) is left as it is, and the core yardage/touchdown rules are never
  *    set to 0 — no real league scores receiving yards at 0. Both are reported.
@@ -50,18 +54,31 @@ export const UNSUPPORTED_NAMES: Record<number, string> = {
   114: "kickoff return yards", 115: "punt return yards",
 };
 
-/** ESPN lineup slot each stat group is played in (0 QB, 2 RB, 4 WR, 17 K, 16 D/ST). */
-function slotFor(id: number): string | null {
-  if (id <= 22) return "0";
-  if (id <= 40) return "2";
-  if (id <= 63) return "4";
-  if (id >= 74 && id <= 88) return "17";
-  if (id >= 89) return "16";
+type Pos = "QB" | "RB" | "WR" | "TE" | "K" | "DEF";
+const POSITION_ID: Record<Pos, string> = { QB: "1", RB: "2", WR: "3", TE: "4", K: "5", DEF: "16" };
+const SLOT_ID: Record<Pos, string> = { QB: "0", RB: "2", WR: "4", TE: "6", K: "17", DEF: "16" };
+/** Lineup-slot keys no position uses (QB slot 0, TE slot 6, K slot 17, FLEX 23): only then is a list read as slots. */
+const SLOT_ONLY = ["0", "6", "17", "23"];
+
+/** One position's own value for an item, if ESPN lists one. */
+function override(o: Record<string, number> | undefined, pos: Pos): number | undefined {
+  if (!o) return undefined;
+  const v = o[(SLOT_ONLY.some((k) => k in o) ? SLOT_ID : POSITION_ID)[pos]];
+  return Number.isFinite(v) ? v : undefined;
+}
+
+/** The position that earns each stat group. */
+function earner(id: number): Pos | null {
+  if (id <= 22) return "QB";
+  if (id <= 40) return "RB";
+  if (id <= 63) return "WR";
+  if (id >= 74 && id <= 88) return "K";
+  if (id >= 89) return "DEF";
   return null;
 }
 
 /**
- * An item's points for the position that plays it. A per-position value for that slot
+ * An item's points for the position that earns it. A per-position value for that position
  * wins over the main value: ESPN leagues with position scoring can have a main value
  * that is really another position's (a 1.25 "reception" whose WR/RB value is 1).
  * Receptions never fall back to the TE value; that's the TE premium, read separately.
@@ -71,13 +88,10 @@ function pts(items: Map<number, EspnScoringItem>, id: number): number {
   if (!item) return 0;
   const o = item.pointsOverrides;
   if (!o) return item.points;
-  const slot = slotFor(id);
-  if (id === 53) {
-    const flexSlots = ["4", "2", "23", "0"];
-    for (const s of flexSlots) if (Number.isFinite(o[s])) return o[s]!;
-    return item.points;
-  }
-  if (slot && Number.isFinite(o[slot])) return o[slot]!;
+  if (id === 53) return override(o, "WR") ?? override(o, "RB") ?? override(o, "QB") ?? item.points;
+  const pos = earner(id);
+  const own = pos ? override(o, pos) : undefined;
+  if (own !== undefined) return own;
   if (item.points !== 0) return item.points;
   const first = Object.values(o).find((v) => Number.isFinite(v) && v !== 0);
   return first ?? 0;
@@ -121,10 +135,10 @@ export function scoringFromEspn(list: EspnScoringItem[], current: ScoringRules):
   set("pass_yd", perYard([[3, 1], [5, 5], [6, 10], [7, 20], [8, 25], [9, 50], [10, 100]]));
   set("rush_yd", perYard([[24, 1], [27, 5], [28, 10], [29, 20], [30, 25], [31, 50], [32, 100]]));
   set("rec_yd", perYard([[42, 1], [47, 5], [48, 10], [49, 20], [50, 25], [51, 50], [52, 100]]));
-  // TE premium: ESPN overrides receptions for the TE slot (lineup slot 6).
+  // TE premium: ESPN overrides receptions for tight ends.
   // The TE value is ESPN's TE override, or the main value when other positions are overridden.
   const recItem = items.get(53);
-  const te = recItem?.pointsOverrides?.["6"] ?? (recItem?.pointsOverrides ? recItem.points : undefined);
+  const te = override(recItem?.pointsOverrides, "TE") ?? (recItem?.pointsOverrides ? recItem.points : undefined);
   set("rec_te_bonus", te !== undefined ? Math.max(0, te - pts(items, 53)) : 0);
   // ESPN pays one of 300-399 / 400+ (and 100-199 / 200+); ours add up, so the higher bonus is the difference.
   set("bonus_pass_400", has(items, 18) ? pts(items, 18) - pts(items, 17) : 0);
@@ -133,6 +147,9 @@ export function scoringFromEspn(list: EspnScoringItem[], current: ScoringRules):
   // One 2-pt rule for runs and catches.
   set("rush_rec_2pt", has(items, 26) ? pts(items, 26) : pts(items, 44));
   set("fg_50_plus", has(items, 74) ? pts(items, 74) : pts(items, 198));
+  // 60+ on its own only where ESPN pays it differently (0 = same as 50+).
+  const long = has(items, 74) ? 0 : pts(items, 201);
+  set("fg_60_plus", long === (next.fg_50_plus ?? 0) ? 0 : long);
   set("fg_miss", has(items, 85) ? pts(items, 85) : has(items, 82) ? pts(items, 82) : pts(items, 79));
   // Every D/ST touchdown (defense, returns, blocked kick returns) pays the same rule here.
   const td = [94, 104, 103, 101, 102, 93].find((id) => has(items, id));

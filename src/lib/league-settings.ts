@@ -109,6 +109,8 @@ export interface ScoringRules {
   ret_yd?: number;
   /** Individual return or other special-teams touchdown. */
   st_td?: number;
+  /** A field goal of 60 yards or more. 0 or missing = it pays what a 50+ pays. */
+  fg_60_plus?: number;
   /** Missed extra point (usually negative). */
   xp_miss?: number;
   /** Every fumble, lost or not (usually negative; on top of fumbles lost). */
@@ -144,6 +146,7 @@ export const EXTRA_SCORING_FIELDS: { key: keyof ScoringRules; label: string; hin
   { key: "rec_td_50", label: "50+ yd receiving TD", hint: "bonus per TD, on top of 40+" },
   { key: "ret_yd", label: "Return yards (player)", hint: "per yard" },
   { key: "st_td", label: "Return TD (player)", hint: "per TD" },
+  { key: "fg_60_plus", label: "FG 60+", hint: "0 = same as FG 50+" },
   { key: "xp_miss", label: "Missed extra point", hint: "per miss" },
   { key: "fum", label: "Fumble (any)", hint: "per fumble" },
 ];

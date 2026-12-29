@@ -54,10 +54,22 @@ async function isPlayoffLeague(leagueId: string) {
 }
 const PLAYOFF_LEAGUE_MSG = "Playoff Leagues build their bracket automatically.";
 
+/**
+ * Weeks whose games come from ESPN (the linked league; written by espn-import syncEspnFinalScores). The bracket and
+ * the consolation builder never rewrite these, and seeds for that league are ESPN's, not ours.
+ */
+async function espnWeeks(leagueId: string, season: number): Promise<Set<number>> {
+  const db = await admin();
+  const { data } = await db.from("site_settings").select("value").eq("key", "espn_schedule").maybeSingle();
+  const v = (data?.value ?? null) as { leagueId?: string; season?: number; weeks?: number[] } | null;
+  return new Set(v?.leagueId === leagueId && v.season === season ? v.weeks ?? [] : []);
+}
+
 export async function seedPlayoffs(leagueId: string, opts?: { force?: boolean }) {
   if (await isPlayoffLeague(leagueId)) throw new Error(PLAYOFF_LEAGUE_MSG);
   const db = await admin();
   const { season, week: nowWeek } = await currentWeek();
+  if ((await espnWeeks(leagueId, season)).size) return { seeded: 0, alreadySeeded: true as const };
   const { teams: fieldSize } = await playoffConfig(leagueId);
   // Never from unfinished standings: not until the last regular-season week is final (playoff-timing.ts).
   const regular = await leagueWeeks(leagueId);
@@ -196,6 +208,7 @@ export async function buildPlayoffBracket(leagueId: string) {
   let slots: (string | null)[] = seedOrder(bracketSize).map((sd) => (sd <= seeds.length ? bySeed[sd - 1]! : null));
 
   let champion: string | null = null;
+  const fromEspn = await espnWeeks(leagueId, season);
 
   for (let round = 0; round < totalRounds; round++) {
     const week = cfg.weeks[round];
@@ -219,7 +232,7 @@ export async function buildPlayoffBracket(leagueId: string) {
 
     // Once this week's NFL games have started, the saved pairings stand (Dec 21, 2026): stat corrections to last
     // week land Friday, after Thursday's game, and used to be able to swap a team into or out of the round mid-week.
-    const started = week <= nowWeek && (await weekStarted(season, week).catch(() => false));
+    const started = fromEspn.has(week) || (week <= nowWeek && (await weekStarted(season, week).catch(() => false)));
     const saved = started ? await savedRound(leagueId, week) : [];
     const locked = started && saved.length > 0;
     if (locked) {
@@ -238,7 +251,8 @@ export async function buildPlayoffBracket(leagueId: string) {
       const { home, away } = e.pair;
       pairs.push(e.pair);
       if (week < nowWeek) {
-        await snapshotWeekScores(leagueId, week).catch(() => null);
+        // (ESPN's own score for a week it supplies stands: syncEspnFinalScores wrote it.)
+        if (!fromEspn.has(week)) await snapshotWeekScores(leagueId, week).catch(() => null);
         advanced.push(await weekWinner(leagueId, week, home, away));
       } else {
         advanced.push(null);
@@ -290,6 +304,7 @@ export async function writeConsolation(leagueId: string) {
   const { data: savedCons } = await db.from("schedule_matchups").select("week").eq("league_id", leagueId).in("week", cfg.weeks).ilike("round_name", "Consolation%");
   const savedWeeks = new Set((savedCons ?? []).map((r) => Number(r.week)));
   const lockedWeeks = new Set<number>();
+  for (const w of await espnWeeks(leagueId, season)) lockedWeeks.add(w);
   for (const w of cfg.weeks) if (w <= nowWeek && savedWeeks.has(w) && (await weekStarted(season, w).catch(() => false))) lockedWeeks.add(w);
   const open = cfg.weeks.filter((w) => !lockedWeeks.has(w));
   if (open.length) await db.from("schedule_matchups").delete().eq("league_id", leagueId).in("week", open).ilike("round_name", "Consolation%");
@@ -438,6 +453,7 @@ export async function getProjectedBracket(leagueId: string) {
 
 async function redoEarlySeeds(leagueId: string, season: number, regular: number) {
   const db = await admin();
+  if ((await espnWeeks(leagueId, season)).size) return false;
   const { data } = await db.from("playoff_seeds").select("created_at").eq("league_id", leagueId).eq("season", season).order("created_at", { ascending: true }).limit(1);
   const first = (data ?? [])[0] as { created_at: string } | undefined;
   if (!first) return false;

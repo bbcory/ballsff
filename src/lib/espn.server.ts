@@ -14,6 +14,8 @@ export interface EspnTeam {
   ties: number;
   pointsFor: number;
   pointsAgainst: number;
+  /** ESPN's own seed (its tiebreakers applied). 0 = not sent. */
+  playoffSeed: number;
   streak: string;
   roster: {
     playerId: number;
@@ -32,6 +34,8 @@ export interface EspnMatchup {
   homeScore: number;
   awayScore: number;
   winner: string;
+  /** NONE, WINNERS_BRACKET, WINNERS_CONSOLATION_LADDER or LOSERS_CONSOLATION_LADDER. */
+  tier: string;
 }
 
 export interface EspnLeague {
@@ -43,6 +47,8 @@ export interface EspnLeague {
   drafted: boolean;
   teams: EspnTeam[];
   matchups: EspnMatchup[];
+  /** Regular-season length, playoff field and what breaks a tie, from ESPN's schedule settings. 0 / "" = not sent. */
+  playoffs: { regularWeeks: number; teams: number; tieRule: string };
   /** The league's scoring rules as ESPN lists them (only items worth points). */
   scoringItems: { statId: number; points: number; pointsOverrides?: Record<string, number> }[];
   error: string | null;
@@ -137,6 +143,7 @@ export async function fetchEspnLeague(): Promise<EspnLeague> {
     drafted: false,
     teams: [],
     matchups: [],
+    playoffs: { regularWeeks: 0, teams: 0, tieRule: "" },
     scoringItems: [],
     error: null,
   };
@@ -173,6 +180,7 @@ export async function fetchEspnLeague(): Promise<EspnLeague> {
         ties: num(overall.ties),
         pointsFor: num(overall.pointsFor),
         pointsAgainst: num(overall.pointsAgainst),
+        playoffSeed: num(t.playoffSeed),
         streak: streakType && streakLen ? `${streakType}${streakLen}` : "—",
         roster: entries
           .map((e) => {
@@ -199,6 +207,7 @@ export async function fetchEspnLeague(): Promise<EspnLeague> {
         homeScore: sideScore(m.home),
         awayScore: sideScore(m.away),
         winner: String(m.winner ?? "UNDECIDED"),
+        tier: String(m.playoffTierType ?? "NONE"),
       }));
 
     return {
@@ -209,6 +218,11 @@ export async function fetchEspnLeague(): Promise<EspnLeague> {
       drafted: Boolean(data["draftDetail"]?.drafted),
       teams,
       matchups,
+      playoffs: {
+        regularWeeks: num(data["settings"]?.scheduleSettings?.matchupPeriodCount),
+        teams: num(data["settings"]?.scheduleSettings?.playoffTeamCount),
+        tieRule: String(data["settings"]?.scheduleSettings?.playoffSeedingRule ?? ""),
+      },
       scoringItems: ((data["settings"]?.scoringSettings?.scoringItems ?? []) as any[])
         .map((i) => ({ statId: num(i.statId), points: num(i.points), ...(i.pointsOverrides && typeof i.pointsOverrides === "object" ? { pointsOverrides: Object.fromEntries(Object.entries(i.pointsOverrides as Record<string, unknown>).map(([k, v]) => [k, num(v)])) } : {}) })),
     };

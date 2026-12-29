@@ -187,6 +187,7 @@ class Query implements PromiseLike<any> {
   gt(c: string, v: any) { this.filters.push(opFilter(c, "gt", v)); return this; }
   gte(c: string, v: any) { this.filters.push(opFilter(c, "gte", v)); return this; }
   in(c: string, v: any[]) { this.filters.push(opFilter(c, "in", v)); return this; }
+  like(c: string, pat: string) { const re = new RegExp(`^${pat.replace(/%/g, ".*")}$`); this.filters.push((r) => re.test(String(r[c] ?? ""))); return this; }
   ilike(c: string, pat: string) { const re = new RegExp(`^${pat.replace(/%/g, ".*")}$`, "i"); this.filters.push((r) => re.test(String(r[c] ?? ""))); return this; }
   not(c: string, op: string, v: any) { const f = opFilter(c, op, v); this.filters.push((r) => !f(r)); return this; }
   or(expr: string) { this.filters.push(parseOr(expr)); return this; }

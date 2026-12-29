@@ -8,6 +8,8 @@
  *  - A team's lineup is copied from ESPN only when its ESPN lineup changed since
  *    the last sweep (or its roster changed), so lineup edits made in the app
  *    stand until that manager changes something on ESPN.
+ *  - The season itself: scoring rules, every matchup, playoff seeds, the bracket and past weeks' scores
+ *    (espn-roster-sync syncEspnSeason → espn-import syncEspnFinalScores).
  * State lives in site_settings `espn_sweep` ({ enabled, week, lineups, last }).
  */
 import type { RosterSyncPlan } from "./espn-roster-sync.server";
@@ -46,8 +48,13 @@ export async function sweepEspn() {
   const { season, week } = await currentWeek();
 
   let plan: RosterSyncPlan;
+  let seasonSync: Awaited<ReturnType<typeof S.syncEspnSeason>> | null = null;
+  let seasonError: string | undefined;
   try {
-    plan = await S.previewEspnRosters(leagueId);
+    const league = await (await import("./espn.server")).fetchEspnLeague();
+    plan = await S.previewEspnRosters(leagueId, league);
+    // Scoring rules, schedule, seeds, bracket and past scores. Its failing never stops the rosters.
+    seasonSync = await S.syncEspnSeason(leagueId, league).catch((e) => { seasonError = `season: ${e instanceof Error ? e.message : String(e)}`; console.error("[espn-sweep]", seasonError); return null; });
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     await writeState({ ...state, last: { at: new Date().toISOString(), trades: 0, moves: 0, lineups: 0, error } });
@@ -94,8 +101,8 @@ export async function sweepEspn() {
   }
 
   const moves = changed.reduce((n, t) => n + t.adds.length + t.drops.length, 0);
-  await writeState({ ...state, week, lineups: nextKeys, last: { at: new Date().toISOString(), trades: tradesAdded, moves, lineups: mirrored } });
-  return { week, trades: tradesAdded, moves, lineups: mirrored, failedTeams, unmatched: plan.unmatched.length };
+  await writeState({ ...state, week, lineups: nextKeys, last: { at: new Date().toISOString(), trades: tradesAdded, moves, lineups: mirrored, ...(seasonError ? { error: seasonError } : {}) } });
+  return { week, trades: tradesAdded, moves, lineups: mirrored, failedTeams, unmatched: plan.unmatched.length, season: seasonSync, seasonError };
 }
 
 /** Admin switch + last run, for the ESPN sync screen. */

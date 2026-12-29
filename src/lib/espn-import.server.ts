@@ -1,7 +1,6 @@
 /**
- * One-time port of an ESPN season into our own league tables.
- * After this runs the league is fully self-contained: schedule_matchups and
- * team_week_scores hold the real matchups, scores and records.
+ * The ESPN-linked league's season in our own tables: schedule_matchups, playoff_seeds and team_week_scores hold
+ * ESPN's matchups, seeds, bracket and scores.
  */
 import { fetchEspnLeague, type EspnLeague } from "./espn.server";
 
@@ -101,65 +100,16 @@ export async function mapEspnTeams(leagueId: string, league?: EspnLeague) {
   return { map, unmatched };
 }
 
+/** The admin's "import season" button: the same mirror the sweep runs, with a summary. */
 export async function importEspnSeason(leagueId: string) {
-  const db = await admin();
   const league = await fetchEspnLeague();
   if (league.error) throw new Error(league.error);
-
+  if (league.matchups.length === 0) throw new Error("ESPN returned no matchups for this season.");
   const { map, unmatched } = await mapEspnTeams(leagueId, league);
-  if (map.size === 0) throw new Error("No teams could be matched to ESPN by name.");
-
-  const games: { league_id: string; week: number; home_team_id: string; away_team_id: string; is_playoff: boolean }[] = [];
-  const scores: {
-    league_id: string;
-    team_id: string;
-    week: number;
-    projected: number;
-    actual: number;
-    is_final: boolean;
-    updated_at: string;
-  }[] = [];
-  const now = new Date().toISOString();
-  const regularWeeks = 14;
-
-  for (const m of league.matchups) {
-    const home = map.get(m.homeTeamId);
-    const away = m.awayTeamId === null ? undefined : map.get(m.awayTeamId);
-    if (!home || !away) continue;
-    games.push({
-      league_id: leagueId,
-      week: m.week,
-      home_team_id: home,
-      away_team_id: away,
-      is_playoff: m.week > regularWeeks,
-    });
-    const played = m.week < league.currentWeek && (m.homeScore > 0 || m.awayScore > 0);
-    if (played) {
-      scores.push(
-        { league_id: leagueId, team_id: home, week: m.week, projected: 0, actual: m.homeScore, is_final: true, updated_at: now },
-        { league_id: leagueId, team_id: away, week: m.week, projected: 0, actual: m.awayScore, is_final: true, updated_at: now },
-      );
-    }
-  }
-
-  if (games.length === 0) throw new Error("ESPN returned no matchups for this season.");
-
-  // Replace any generated schedule with the real one.
-  await db.from("schedule_matchups").delete().eq("league_id", leagueId);
-  for (let i = 0; i < games.length; i += 400) {
-    const { error } = await db.from("schedule_matchups").insert(games.slice(i, i + 400));
-    if (error) throw new Error(error.message);
-  }
-  for (let i = 0; i < scores.length; i += 400) {
-    const { error } = await db
-      .from("team_week_scores")
-      .upsert(scores.slice(i, i + 400), { onConflict: "league_id,team_id,week" });
-    if (error) throw new Error(error.message);
-  }
-
+  await syncEspnFinalScores(leagueId, league);
   return {
-    games: games.length,
-    weeksScored: [...new Set(scores.map((s) => s.week))].sort((a, b) => a - b),
+    games: league.matchups.filter((m) => m.awayTeamId !== null).length,
+    weeksScored: [...new Set(league.matchups.filter((m) => m.week < league.currentWeek && m.winner !== "UNDECIDED").map((m) => m.week))].sort((a, b) => a - b),
     teamsMatched: map.size,
     unmatched,
     currentWeek: league.currentWeek,
@@ -167,72 +117,82 @@ export async function importEspnSeason(leagueId: string) {
 }
 
 /**
- * Ongoing: copy ESPN's final scores (and matchup pairings) for every finished
- * week into our tables, so records and points match ESPN exactly. ESPN is the
- * source of truth for linked leagues; stat corrections there flow through here.
+ * Ongoing: make our schedule, playoff seeds, bracket and past scores say what ESPN says (espn-schedule.ts). ESPN is
+ * the source of truth for the linked league. Runs in the ten-minute sweep, at the weekly rollover and nightly; it
+ * writes only what differs, so a run with nothing new only reads.
  */
-export async function syncEspnFinalScores(leagueId: string) {
+export async function syncEspnFinalScores(leagueId: string, given?: EspnLeague) {
   const db = await admin();
-  const league = await fetchEspnLeague();
+  const league = given ?? (await fetchEspnLeague());
   if (league.error) throw new Error(league.error);
   const { map, unmatched } = await mapEspnTeams(leagueId, league);
   if (map.size === 0) throw new Error("No teams matched to ESPN.");
+  const { espnSeeds, espnSchedule, espnScores, sameWeek } = await import("./espn-schedule");
+  const { currentWeek } = await import("./lineup.server");
+  const { season, week: nowWeek } = await currentWeek();
+  // Never last year's league over this year's.
+  if (league.season !== season) throw new Error(`ESPN sent season ${league.season}, we are in ${season}.`);
   const now = new Date().toISOString();
-  const done = league.matchups.filter(
-    (m) => m.week < league.currentWeek && m.awayTeamId != null && m.winner && m.winner !== "UNDECIDED",
-  );
-  const weeks = [...new Set(done.map((m) => m.week))];
-  const scores: { league_id: string; team_id: string; week: number; actual: number; is_final: boolean; updated_at: string }[] = [];
-  for (const w of weeks) {
-    const games = done.filter((m) => m.week === w);
-    const pairs = games
-      .map((m) => ({ home: map.get(m.homeTeamId), away: map.get(m.awayTeamId!), m }))
-      .filter((p): p is { home: string; away: string; m: (typeof games)[number] } => !!p.home && !!p.away);
-    if (pairs.length !== games.length) continue; // never half-write a week
-    for (const p of pairs) {
-      scores.push(
-        { league_id: leagueId, team_id: p.home, week: w, actual: p.m.homeScore, is_final: true, updated_at: now },
-        { league_id: leagueId, team_id: p.away, week: w, actual: p.m.awayScore, is_final: true, updated_at: now },
-      );
-    }
-    // Keep pairings identical to ESPN for that week.
-    const { data: ours } = await db.from("schedule_matchups").select("home_team_id, away_team_id").eq("league_id", leagueId).eq("week", w);
-    const key = (a: string, b: string) => [a, b].sort().join("|");
-    const ourSet = new Set((ours ?? []).map((g) => key(g.home_team_id, g.away_team_id)));
-    if (ourSet.size !== pairs.length || pairs.some((p) => !ourSet.has(key(p.home, p.away)))) {
-      await db.from("schedule_matchups").delete().eq("league_id", leagueId).eq("week", w);
-      const { error } = await db.from("schedule_matchups").insert(
-        pairs.map((p) => ({ league_id: leagueId, week: w, home_team_id: p.home, away_team_id: p.away, is_playoff: w > 14 })),
-      );
-      if (error) throw new Error(error.message);
+  const fail = (error: { message: string } | null) => { if (error) throw new Error(error.message); };
+
+  // 1) Playoff field and tie rule.
+  const { data: settings } = await db.from("league_settings").select("schedule_json").eq("league_id", leagueId).maybeSingle();
+  const sched = (settings?.schedule_json ?? {}) as Record<string, unknown>;
+  const want: Record<string, unknown> = {};
+  if (league.playoffs.teams >= 2 && sched["playoff_teams"] !== league.playoffs.teams) want["playoff_teams"] = league.playoffs.teams;
+  if (league.playoffs.regularWeeks && sched["regular_season_weeks"] !== league.playoffs.regularWeeks) want["regular_season_weeks"] = league.playoffs.regularWeeks;
+  const tie = league.playoffs.tieRule === "TOTAL_POINTS_SCORED" ? "points_for" : league.playoffs.tieRule === "H2H_RECORD" ? "head_to_head" : null;
+  if (tie && (sched["tiebreaker"] ?? "points_for") !== tie) want["tiebreaker"] = tie;
+  if (Object.keys(want).length) fail((await db.from("league_settings").update({ schedule_json: { ...sched, ...want } as never }).eq("league_id", leagueId)).error);
+
+  // 2) Seeds.
+  const seeds = espnSeeds(league, map);
+  let seedsChanged = false;
+  if (seeds) {
+    const { data: ours, error } = await db.from("playoff_seeds").select("team_id, seed, bracket").eq("league_id", leagueId).eq("season", season);
+    fail(error);
+    const key = (r: { team: string; seed: number; bracket: string }) => `${r.seed}:${r.team}:${r.bracket}`;
+    seedsChanged = (ours ?? []).map((r) => key({ team: r.team_id, seed: r.seed, bracket: r.bracket })).sort().join() !== seeds.map(key).sort().join();
+    if (seedsChanged) {
+      fail((await db.from("playoff_seeds").upsert(seeds.map((x) => ({ league_id: leagueId, season, team_id: x.team, seed: x.seed, bracket: x.bracket })), { onConflict: "league_id,season,team_id" })).error);
+      const extra = (ours ?? []).map((r) => r.team_id).filter((id) => !seeds.some((x) => x.team === id));
+      if (extra.length) await db.from("playoff_seeds").delete().eq("league_id", leagueId).eq("season", season).in("team_id", extra);
     }
   }
-  for (let i = 0; i < scores.length; i += 400) {
-    const { error } = await db.from("team_week_scores").upsert(scores.slice(i, i + 400), { onConflict: "league_id,team_id,week" });
-    if (error) throw new Error(error.message);
-  }
-  // Current + upcoming regular-season weeks: mirror ESPN's pairings so schedule
-  // edits made on ESPN (including this week's matchups) show up here.
-  const upcoming = league.matchups.filter((m) => m.week >= league.currentWeek && m.week <= 14 && m.awayTeamId != null);
+
+  // 3) Matchups, every week ESPN lists.
+  const schedule = espnSchedule(league, map, seeds);
+  const { data: saved, error: savedError } = await db.from("schedule_matchups").select("week, home_team_id, away_team_id, is_playoff, round_name, home_seed, away_seed").eq("league_id", leagueId);
+  fail(savedError);
   const updatedWeeks: number[] = [];
-  for (const w of [...new Set(upcoming.map((m) => m.week))]) {
-    const games = upcoming.filter((m) => m.week === w);
-    const pairs = games
-      .map((m) => ({ home: map.get(m.homeTeamId), away: map.get(m.awayTeamId!) }))
-      .filter((p): p is { home: string; away: string } => !!p.home && !!p.away);
-    if (pairs.length !== games.length || pairs.length === 0) continue;
-    const { data: ours } = await db.from("schedule_matchups").select("home_team_id, away_team_id").eq("league_id", leagueId).eq("week", w);
-    const key = (a: string, b: string) => [a, b].sort().join("|");
-    const ourSet = new Set((ours ?? []).map((g) => key(g.home_team_id, g.away_team_id)));
-    if (ourSet.size === pairs.length && pairs.every((p) => ourSet.has(key(p.home, p.away)))) continue;
-    await db.from("schedule_matchups").delete().eq("league_id", leagueId).eq("week", w);
-    const { error } = await db.from("schedule_matchups").insert(
-      pairs.map((p) => ({ league_id: leagueId, week: w, home_team_id: p.home, away_team_id: p.away, is_playoff: false })),
-    );
-    if (error) throw new Error(error.message);
+  // First, so our own bracket builder leaves these weeks alone from here on (playoffs.server.ts espnWeeks).
+  await db.from("site_settings").upsert({ key: "espn_schedule", value: { leagueId, season, weeks: [...schedule.keys()] } as never, updated_at: now }, { onConflict: "key" });
+  for (const [w, rows] of schedule) {
+    const ours = (saved ?? []).filter((r) => r.week === w).map((r) => ({ home: r.home_team_id, away: r.away_team_id, is_playoff: r.is_playoff, round_name: r.round_name, home_seed: r.home_seed, away_seed: r.away_seed }));
+    if (sameWeek(ours, rows)) continue;
+    fail((await db.from("schedule_matchups").delete().eq("league_id", leagueId).eq("week", w)).error);
+    fail((await db.from("schedule_matchups").insert(rows.map((r) => ({ league_id: leagueId, week: w, home_team_id: r.home, away_team_id: r.away, is_playoff: r.is_playoff, round_name: r.round_name, home_seed: r.home_seed, away_seed: r.away_seed })))).error);
     updatedWeeks.push(w);
   }
-  return { weeks: weeks.sort((a, b) => a - b), rows: scores.length, unmatched, updatedWeeks };
+
+  // 4) Scores of weeks that are over.
+  const { data: have, error: haveError } = await db.from("team_week_scores").select("team_id, week, actual, is_final").eq("league_id", leagueId).lt("week", nowWeek);
+  fail(haveError);
+  const old = new Map((have ?? []).map((r) => [`${r.team_id}:${r.week}`, r]));
+  const scores = espnScores(league, map, nowWeek)
+    .filter((x) => { const o = old.get(`${x.team}:${x.week}`); return !o || Math.abs(Number(o.actual) - x.actual) > 0.001 || (x.final && !o.is_final); })
+    .map((x) => ({ league_id: leagueId, team_id: x.team, week: x.week, actual: x.actual, is_final: x.final || old.get(`${x.team}:${x.week}`)?.is_final === true, updated_at: now }));
+  if (scores.length) fail((await db.from("team_week_scores").upsert(scores, { onConflict: "league_id,team_id,week" })).error);
+
+  const changed = updatedWeeks.length > 0 || scores.length > 0 || seedsChanged || Object.keys(want).length > 0;
+  if (changed) {
+    // A round ESPN hasn't listed yet (the title game until it closes the semifinals) comes from the corrected results.
+    await (await import("./playoffs.server")).buildPlayoffBracket(leagueId).catch((e) => console.error("[espn] bracket", e));
+    // Screens saved from the old numbers.
+    for (const like of [`board:v1:${leagueId}:%`, `pickrace:%:${leagueId}:%`]) await db.from("lab_cache").delete().like("key", like).then(() => null, () => null);
+    await (db as unknown as import("@supabase/supabase-js").SupabaseClient).from("fantasy_copies").delete().eq("league_id", leagueId).then(() => null, () => null);
+  }
+  return { weeks: [...new Set(scores.map((x) => x.week))].sort((a, b) => a - b), rows: scores.length, unmatched, updatedWeeks, seedsChanged, changed };
 }
 
 /** Records straight from ESPN, for eyeballing against our imported standings. */

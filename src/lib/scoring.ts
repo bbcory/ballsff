@@ -133,7 +133,7 @@ export function scoreStatLine(stats: StatLine | null | undefined, position: stri
   const short = n(st, "fgm_0_19") + n(st, "fgm_20_29") + n(st, "fgm_30_39");
   pts += short * s.fg_0_39;
   pts += n(st, "fgm_40_49") * s.fg_40_49;
-  pts += (n(st, "fgm_50_59") + n(st, "fgm_60p")) * s.fg_50_plus;
+  pts += n(st, "fgm_50_59") * s.fg_50_plus + n(st, "fgm_60p") * (s.fg_60_plus || s.fg_50_plus);
   pts += n(st, "fgmiss") * s.fg_miss;
   pts += n(st, "xpm") * s.xp;
 
@@ -191,7 +191,8 @@ export function scoreBreakdown(stats: StatLine | null | undefined, position: str
   for (const [label, count, per] of extraParts(st, position, s, expected)) add(label, count, per);
   add("FG 0-39", n(st, "fgm_0_19") + n(st, "fgm_20_29") + n(st, "fgm_30_39"), s.fg_0_39);
   add("FG 40-49", n(st, "fgm_40_49"), s.fg_40_49);
-  add("FG 50+", n(st, "fgm_50_59") + n(st, "fgm_60p"), s.fg_50_plus);
+  add("FG 50+", n(st, "fgm_50_59") + (s.fg_60_plus ? 0 : n(st, "fgm_60p")), s.fg_50_plus);
+  if (s.fg_60_plus) add("FG 60+", n(st, "fgm_60p"), s.fg_60_plus);
   add("FG missed", n(st, "fgmiss"), s.fg_miss);
   add("Extra points", n(st, "xpm"), s.xp);
   if (position === "DEF") {
