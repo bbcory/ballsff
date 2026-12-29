@@ -1,6 +1,7 @@
 // The basketball part of town as pictures: /hoops.html?place=street|gym&hour=day|night&w=844&h=390 (corner-serve.ts serves it, hoops-shot.ts takes
 // them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
+import { SIGN_TOP } from "./out";
 import { nextAt } from "./next-mark";
 import { ElsewhereTale } from "./elsewhere-tale";
 import * as THREE from "three";
@@ -371,7 +372,7 @@ if (LIVE) {
     };
     const enter = el("button", "right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));min-width:132px;height:64px;border:0;border-radius:16px;background:#f0b84a;color:#20242c;font:800 20px system-ui,sans-serif;display:none;box-shadow:0 4px 18px rgba(0,0,0,.4)") as HTMLButtonElement;
     enter.textContent = "Go in";
-    const sign = el("div", "left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
+    const sign = el("div", `left:50%;top:${SIGN_TOP};transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap`);
     const cv = r.domElement;
     const hand = youWalk(cv);
     /** The skateboard (board-on.ts), and the picture as wide as it is on foot. */

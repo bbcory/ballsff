@@ -100,25 +100,25 @@ const getFoot = () => (foot ??= getHoops().then(() => import("./football")).catc
 town.fetch = (to) => void (to === "field" ? getFoot() : to === "hoops" ? getHoops() : null)?.catch(() => undefined);
 // (Waited for under the cover. A download that hangs must not shut the town for good: cover.ts says when.)
 await Promise.race([town.later?.().then(() => town.mark("the eight in full")), new Promise((ok) => setTimeout(ok, Math.max(0, COVER_MOST - (performance.now() - t0))))]);
-over.lift();
 times["coral"] = Math.round(performance.now() - t0);
 document.title = "walk";
 report.up();
+// (A career comes straight to another street: the cover stays until that one stands, never a black screen with only the thumb's pad.)
 if (field) {
   await getFoot();
   await town.beside?.("field");
   town.at = "field";
   town.come.field?.(NaN, null);
-  dark.style.opacity = "0";
 } else if (straight) {
   await getHoops();
   town.at = "hoops";
   town.come.hoops?.(NaN, null);
-  dark.style.opacity = "0";
 }
+dark.style.opacity = "0";
+over.lift();
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
 // reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). At once: at a run he is at the top two seconds after the cover lifts.
-else void getFoot().catch(() => undefined);
+if (!field && !straight) void getFoot().catch(() => undefined);
 // (He is where he will stand: the screen around the page may take its cover off.)
 try {
   if (window.parent !== window) (window.parent as unknown as { BB_TOWN?: { walking?: () => void } }).BB_TOWN?.walking?.();

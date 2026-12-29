@@ -1,6 +1,7 @@
 // City · the football part: you walk in through the goal posts, down Field Street, in among the cars and up to the Lot; its gate opens the real
 // five on five. A trial like Coral Street's walk (corner.ts), nothing in the app. football.config.ts says how to open it alone; in the town
 // (town.html) it is the third part: Coral Street's player, picture maker and hour, come into past the top of that street.
+import { SIGN_TOP } from "./out";
 import { nextAt } from "./next-mark";
 import { ElsewhereTale } from "./elsewhere-tale";
 import * as THREE from "three";
@@ -144,7 +145,7 @@ const hour = make("button", BTN + "right:max(12px,env(safe-area-inset-right));to
 const label = () => (hour.textContent = now.night ? "Day" : "Night");
 if (!town.on) label();
 if (town.on) hour.style.display = "none";
-const sign = make("div", "position:fixed;z-index:8;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
+const sign = make("div", `position:fixed;z-index:8;left:50%;top:${SIGN_TOP};transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap`);
 const dim = make("div", "position:fixed;inset:0;z-index:7;background:#0d1320;opacity:0;pointer-events:none;transition:opacity .3s;display:flex;align-items:center;justify-content:center;color:#f3e6cc;font:700 20px system-ui,sans-serif");
 dim.textContent = "Opening the Lot";
 
@@ -232,7 +233,7 @@ function stride(dt: number, t: number) {
   const at = atGate(me.x, me.z);
   if (at !== me.ring) (me.ring = at), (go.style.display = at ? "block" : "none");
   // (The gate's sign is its handle too, as at the other doors.)
-  const asks = at ? "THE LOT · walk in, or tap" : lotTale.sign() ? lotTale.sign() : town.on ? saysWay("field", me.x, me.z, me.heading, () => true) : "";
+  const asks = at ? "THE LOT" : lotTale.sign() ? lotTale.sign() : town.on ? saysWay("field", me.x, me.z, me.heading, () => true) : "";
   if (sign.textContent !== asks) {
     (sign.textContent = asks), (sign.style.display = asks ? "block" : "none");
     // (The way on is said for three seconds; the gate's words stay while he is at it.)

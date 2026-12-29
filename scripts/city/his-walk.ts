@@ -60,6 +60,19 @@ export async function buildHome(night: boolean, at: readonly [number, number, nu
   group.traverse((o) => {
     for (const m of [(o as THREE.Mesh).material].flat()) if (m) m.clippingPlanes = [front, side];
   });
+  // Behind the doorway's wall, where the camera stands once that wall is cut away: the floor, the walls and the ceiling carry on, so
+  // no empty picture shows past the room's edge.
+  for (const [w, h, d, x, y, color] of [
+    // (The floor in boards, as inside.)
+    ...Array.from({ length: 22 }, (_, i) => [(2 * WIDE) / 22 - 0.04, 0.2, 14, -WIDE + ((i + 0.5) * 2 * WIDE) / 22, -0.11, ["#9a6434", "#8a5a30", "#a46d3a"][i % 3]!] as const),
+    [2 * WIDE, 0.2, 14, 0, 9.11, "#c9bfaa"],
+    [0.4, 9, 14, -WIDE - 0.2, 4.5, "#4c7a8f"],
+    [0.4, 9, 14, WIDE + 0.2, 4.5, "#4c7a8f"],
+  ] as const) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color }));
+    m.position.set(x, y, DEEP + 6.25);
+    group.add(m);
+  }
   const ground = groundOf(place), own = [...ground.boxes];
   const inner = new THREE.Group();
   inner.position.z = DEEP;
