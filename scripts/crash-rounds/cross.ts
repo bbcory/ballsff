@@ -42,13 +42,13 @@ const thumb = (type: string, x: number, y: number) => f.evaluate(([type, x, y]: 
 const size = await f.evaluate(() => ({ w: innerWidth, h: innerHeight }));
 const tx = size.w * 0.2, ty = size.h * 0.65;
 // Walk toward a spot until he is there, or (with `until`) until he is in that street.
-const to = async (gx: number, gz: number, most: number, until = "") => {
+const to = async (gx: number, gz: number, most: number, until = "", stop?: (q: { x: number; z: number }) => boolean) => {
   const began = Date.now();
   await thumb("pointerdown", tx, ty);
   let was: [number, number] = [1e9, 0], round = 0, side = 1, part = (await at())?.part ?? "";
   while (Date.now() - began < most && !dead) {
     const q = await at();
-    if (!q || (until && q.part === until)) break;
+    if (!q || (until && q.part === until) || stop?.(q)) break;
     let dx = gx - q.x, dz = gz - q.z;
     const d = Math.hypot(dx, dz);
     if (!until && d < 3) break;
@@ -108,6 +108,26 @@ for (let n = 1; n <= MOST && !dead; n++) {
   }
   console.log(`SUMMARY ${n} ${from}>${want}: there in ${((over - began) / 1000).toFixed(1)} s, walks after ${walks < 0 ? "NEVER" : walks.toFixed(1) + " s"}; ${await read()}${dead ? " " + dead : ""}`);
   if (n === 1 || n % 10 === 0) await p.screenshot({ path: `${out}/after-${n}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+}
+// (GYM=1: Gym Street with the Old Gym. It is reached from Hoops Street: down to its far end and round to the west, where he comes out at its top.)
+if (process.env["GYM"] && !dead) {
+  const turned = (q: { z: number }) => q.z > 0;
+  if ((await at())?.part !== "hoops") await to(9, 60, 75000, "hoops");
+  await to(0, -90, 30000);
+  await to(-6, -115, 20000);
+  await to(-31, -115, 30000, "", turned);
+  const there = await at();
+  if (!there || there.part !== "hoops" || there.z <= 0) console.log(`SUMMARY Gym Street: did not get there (${JSON.stringify(there)})`);
+  else {
+    console.log(`SUMMARY on Gym Street at ${there.x.toFixed(0)}, ${there.z.toFixed(0)}: ${await read()}`);
+    let k = 0;
+    for (const [x, z] of [[0, -10], [12, -44], [0, -80], [0, -125]]) {
+      await to(x!, z!, 20000);
+      const q = await at();
+      await p.screenshot({ path: `${out}/${HOUR}-gym-${++k}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+      console.log(`SUMMARY Gym Street picture ${k} at ${q?.x.toFixed(0)}, ${q?.z.toFixed(0)}`);
+    }
+  }
 }
 clearInterval(sample);
 console.log(`SUMMARY END after ${done} of ${MOST} crossings: ${dead || "alive"}${errs.length ? " ERR " + errs.slice(0, 3).join(" | ") : ""}`);

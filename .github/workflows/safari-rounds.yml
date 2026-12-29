@@ -9,12 +9,12 @@ jobs:
   rounds:
     name: ${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { kind: load, version: published-vs-joined, n: 1, sha: 754c78366ac301e96bb8a982d17d365766d637ea, sha2: 44154d86e040682acd30b93d36fc06ff87758775 }
+          - { kind: cross, version: published, n: 2, sha: 754c78366ac301e96bb8a982d17d365766d637ea }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -85,9 +85,10 @@ jobs:
         run: bun tool/scripts/crash-rounds/leave.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/leave.log"
       - name: First opening, in turns
         if: matrix.kind == 'load'
-        timeout-minutes: 20
+        timeout-minutes: 25
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          TIMES: ${{ matrix.times }}
         run: bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/load.log"
       - name: Streets
         if: matrix.kind == 'cross' && !matrix.only
@@ -97,11 +98,16 @@ jobs:
         run: bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/cross.log"
       - name: Every street by day and by night
         if: always() && matrix.tour
-        timeout-minutes: 20
+        timeout-minutes: 25
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
-          for h in day night; do HOUR=$h SHOTS=1 CROSSINGS=4 bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/$h.log"; done
+          dist="$RUNNER_TEMP/built/career"; pub="$GITHUB_WORKSPACE/app/public"
+          if [ -d "$RUNNER_TEMP/built/other" ]; then dist="$RUNNER_TEMP/built/other"; pub="$GITHUB_WORKSPACE/app2/public"; fi
+          for h in day night; do
+            HOUR=$h SHOTS=1 CROSSINGS=4 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/$h.log"
+            HOUR=$h GYM=1 CROSSINGS=1 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/gym-$h.log"
+          done
       - name: Result
         if: always()
         run: |
@@ -114,7 +120,7 @@ jobs:
             msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~$walked~"
           fi
           for f in tour.log draft.log leave.log cross.log load.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
-          for h in day night; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
+          for h in day night gym-day gym-night; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not|.*Gym Street)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
           echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-6000)"
       - uses: actions/upload-artifact@v4
         if: always()
