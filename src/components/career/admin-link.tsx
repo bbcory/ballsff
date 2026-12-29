@@ -18,7 +18,6 @@ import { openNorm } from "@/lib/career/open";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 
 const me = async () => (await supabase.auth.getSession()).data.session?.user.id;
-const signedIn = async () => arcadeOn() && !!(await me());
 
 /** Small notes kept on the phone until they are done with. */
 function kept<T>(key: string) {
@@ -44,7 +43,7 @@ function kept<T>(key: string) {
 /** Who a copy went up under, by career: so a deleted career's copy can be taken down again. */
 const copies = kept<{ sport: CareerSport; slot: number; users: string[]; gone?: boolean }>("bb-career-admin-copies");
 /** Put in but not yet told to the server. */
-const owed = kept<{ sport: CareerSport; slot: number; careerId: string; undo: Op[]; before: Record<string, unknown>; after: Record<string, unknown> }>("bb-career-admin-owed");
+const owed = kept<{ user: string; sport: CareerSport; slot: number; careerId: string; undo: Op[]; before: Record<string, unknown>; after: Record<string, unknown> }>("bb-career-admin-owed");
 /** What the card still has to say, by career. */
 const cards = kept<{ lines: string[]; taken: boolean }>("bb-career-admin-cards");
 
@@ -111,7 +110,10 @@ export async function takeDown(): Promise<void> {
 
 /** Tells the server what is in, but only of a change the saved career really has. */
 async function tell(): Promise<void> {
+  const user = await me();
   for (const [id, o] of Object.entries(owed.read())) {
+    // Another account on this phone: theirs waits until they are signed in again.
+    if (o.user !== user) continue;
     const on = await loadCareer(o.sport, o.slot);
     if (on && careerIdOf(on) === o.careerId && on.player.admin?.done?.includes(id)) await tookCareerChange({ data: { id, undo: o.undo, before: o.before, after: o.after } });
     // Not in the saved career (it was never written, or the career is gone): nothing to tell. It is offered again.
@@ -131,7 +133,8 @@ export function AdminGift({ kit, save, set, keep, busy }: { kit: Kit; save: Care
     let gone = false;
     const table = tableOf(kit, latest.current.player);
     const look = async () => {
-      if (!(await signedIn())) return;
+      const user = await me();
+      if (!user || !arcadeOn()) return;
       await tell();
       const actions = await myCareerChanges({ data: { careerId } });
       for (const a of actions) {
@@ -150,7 +153,7 @@ export function AdminGift({ kit, save, set, keep, busy }: { kit: Kit; save: Care
         const moves = a.ops.flatMap((o) => (o.t === "move" && !o.to && kit.engine.anims.some((m) => m.id === o.id && !animOpen(m, p)) ? [o.id] : []));
         const s = { ...done.save, player: unwear(p, gear, moves) };
         const values = (x: CareerSave) => ({ overall: ovrOf(kit, x.player), points: x.player.points, ratings: x.player.now, badges: x.player.admin?.badges, gear: x.player.admin?.gear, moves: x.player.admin?.moves });
-        owed.put(a.id, { sport: s.sport, slot: s.slot, careerId, undo: done.undo, before: values(was), after: values(s) });
+        owed.put(a.id, { user, sport: s.sport, slot: s.slot, careerId, undo: done.undo, before: values(was), after: values(s) });
         // On screen at once, so nothing he does meanwhile is written over.
         latest.current = s;
         set(s);
