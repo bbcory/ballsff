@@ -221,7 +221,7 @@ export function DefenseSheet({ down, togo, yl, current, onPick, onBack, backLabe
           {ALL_LOOKS.map((l) => (
             <button key={l} type="button" className="jp-card" data-why data-on={current === l || undefined} onClick={() => onPick(l)}>
               <span className="jp-card-art">
-                <LookArt look={l} className="h-full w-full" />
+                <LookArt look={l} front={front?.now} className="h-full w-full" />
               </span>
               <span className="jp-card-name">{LOOK_SHORT[l]}</span>
               <span className="jp-card-why">{LOOK_NOTE[l]}</span>

@@ -23,6 +23,16 @@ describe("how they line up", () => {
       }
     expect(Object.keys(PACKS["nfl-stances"].like).filter((x) => !seen.has(x))).toEqual([]);
   });
+  it("goes by who he is when a formation or a front gives him another man's job", () => {
+    for (let n = 0; n < 200; n++) {
+      const of = (role: string, side: "o" | "d", o: object) => stance3(role, side, man(n % 13), n * 7, { ...at, ...o })!.id;
+      expect(["stEdge", "stDlUp"]).toContain(of("CB3", "d", { pos: "EDGE", wide: 6, deep: 1 }));
+      expect(of("CB3", "d", { pos: "LB", deep: 4.5 })).toMatch(/^stLb/);
+      expect(["stTe", "stOl3"]).toContain(of("SLOT", "o", { pos: "RB", wide: 0.5, deep: 4 }));
+      expect(["stTe", "stOl3"]).toContain(of("SLOT", "o", { pos: "TE", wide: 5, deep: 1 }));
+      expect(of("CB3", "d", { pos: "CB", deep: 6 })).toMatch(/^st(Db|Safety)/);
+    }
+  });
   it("never has two linemen side by side alike", () => {
     for (let n = 0; n < 300; n++) {
       const o = [0, 1, 3, 4].map((i) => stance3(`OL${i}`, "o", man(i), n, at)!.id);
