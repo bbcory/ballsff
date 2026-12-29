@@ -43,7 +43,7 @@ function CapDesk({ save, openPlayer }: Omit<P, "update">) {
   const years = [0, 1, 2, 3].map((i) => save.season + i);
   const mine = save.players.filter((p) => p.t === save.team && p.k && (p.st === "nhl" || p.st === "ir" || p.st === "ltir" || capHit(p, save.season) >= 1500)).sort((a, b) => capHit(b, save.season) - capHit(a, save.season));
   const list = mine.filter((p) => pos === "all" || (pos === "F" ? isF(p.p) : p.p === pos));
-  const lines = [{ l: "NHL roster", v: s.roster, c: arcadeOn() ? "#1f3a73" : "var(--tm-ink)" }, { l: "Buried in the AHL", v: s.buried, c: "var(--warning)" }, { l: "Buyouts and kept pay", v: s.dead, c: "var(--destructive)" }];
+  const lines = [{ l: "NHL roster", v: s.roster, c: arcadeOn() ? "var(--ps-ink)" : "var(--tm-ink)" }, { l: "Buried in the AHL", v: s.buried, c: "var(--warning)" }, { l: "Buyouts and kept pay", v: s.dead, c: "var(--destructive)" }];
   const all = save.players.filter((p) => p.t === save.team && p.k);
   const dead = save.dead.filter((d) => d.t === save.team && (d.amt[save.season - d.s] ?? 0) > 0);
   const over = s.inSeason ? s.space < 0 : s.total > s.cap;
