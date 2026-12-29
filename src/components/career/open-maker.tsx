@@ -5,6 +5,7 @@
  */
 import { Fragment, memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, Lock, Minus, Plus } from "lucide-react";
+import { armLine } from "@/lib/rebuild/play/take";
 import { CAREER_POSITIONS, RARITIES, type Build, type BuilderTable, type CareerPlayer, type CareerPos, type EngineKit, type Ratings } from "@/lib/career/contract";
 import { freeOf, nudge } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
@@ -697,7 +698,7 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
             <Emblem icon={x.ability.icon} i={i(x)} solid={x === now} />
             <span>
               <b>{x.ability.name}</b>
-              <small>{x.tier ? x.ability.note : `${x.short} more points across ${low(x.slice.name)}`}</small>
+              <small>{x.tier ? armLine(x.ability) : `${x.short} more points across ${low(x.slice.name)}`}</small>
             </span>
             {x === now ? <Check aria-hidden /> : x.tier ? <span className="cr-op-tier"><em className="cr-gem" data-tier={x.tier} aria-hidden />{RARITIES[x.tier - 1]}</span> : <Lock aria-hidden />}
           </button>

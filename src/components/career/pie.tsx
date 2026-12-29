@@ -1,6 +1,7 @@
 /** Career — the pies: picking one, what it opens, the abilities that come with it, and the badge points it's worth. */
 import { useId, type CSSProperties } from "react";
 import { Check } from "lucide-react";
+import { armLine } from "@/lib/rebuild/play/take";
 import { RARITIES, type BuilderTable, type CareerPlayer, type Pie, type Ratings, type Slice } from "@/lib/career/contract";
 import { alwaysOn, takeovers } from "@/lib/career/open";
 import { abilitiesOf, carried, type Carried, choicesOf, ranked, tierNow, topTier, type Held, type PieKind } from "@/lib/career/pie";
@@ -114,7 +115,7 @@ function Ability({ table: t, held, kind, takeover, now, open, on, label, fresh, 
         </span>
         {onPick && <span className="cr-ability-pick" data-on={on ? "1" : undefined}>{on && <Check aria-hidden />}</span>}
       </span>
-      <span className="cr-ability-note">{held.ability.note}</span>
+      <span className="cr-ability-note">{armLine(held.ability)}</span>
       {open && (
         <span className="cr-ability-more">
           <Effects table={t} held={held} now={now} />
@@ -250,7 +251,7 @@ export function OpenAbilities({ table: t, player: p, onChange }: { table: Builde
             <b>{x.ability.name}</b>
           </span>
         </span>
-        <span className="cr-ability-note">{x.ability.note}</span>
+        <span className="cr-ability-note">{armLine(x.ability)}</span>
         <span className="cr-ability-more">
           <ul className="cr-mk-fx !mb-0">
             {best.map((e) => {
