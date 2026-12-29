@@ -55,7 +55,9 @@ export function categories(t: Table, p: CareerPlayer, defs: BadgeDef[]): Categor
       const top = max[k]!;
       // Quick at first, slower toward the end; the last point does come.
       const v = Math.min(top, start + (top - start) * 1.04 * (1 - Math.exp(-did / PACE)));
-      return { k, name, have: Math.floor(v + 1e-6), max: top, part: v >= top ? 1 : v - Math.floor(v) };
+      // A badge the admin gave comes with the points to wear it.
+      const given = mine.reduce((n, d) => n + (d.cost[(p.admin?.badges?.[d.id] ?? 0) - 1] ?? 0), 0);
+      return { k, name, have: Math.floor(v + 1e-6) + given, max: top + given, part: v >= top ? 1 : v - Math.floor(v) };
     });
 }
 

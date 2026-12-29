@@ -19,6 +19,7 @@ export const ADMIN_GROUPS = [
   ] },
   { label: "Members", items: [
     { to: "/admin/people", label: "People", hint: "Find any account", icon: Users },
+    { to: "/admin/builds" as never, label: "Player builds", hint: "Careers: give and take", icon: Trophy },
     { to: "/admin/feedback", label: "Feedback", hint: "What members sent", icon: MessageSquareText },
     { to: "/admin/honors", label: "Honors", hint: "Award insignia", icon: Award },
     { to: "/admin/notifications", label: "Notifications", hint: "Alert settings in use", icon: Bell },
