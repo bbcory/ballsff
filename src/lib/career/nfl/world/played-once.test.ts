@@ -6,13 +6,15 @@ import { makeRng } from "@/lib/games/rng";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import { rosterOf } from "@/lib/rebuild/season";
 import { Game } from "@/lib/rebuild/sim";
-import type { CareerSave } from "../../contract";
+import type { CareerSave, Fact } from "../../contract";
 import { oneStat, STAT_NAME } from "../../stats";
-import { leagueMe, proTodos } from "./pro";
+import { leagueMe, proTodos, stepWeek } from "./pro";
 import type { NflWorld } from "./state";
 import { footballWorld as W } from "./world";
 
 const old = JSON.parse(brotliDecompressSync(readFileSync("src/lib/career/old/careers.br"), { params: { [constants.BROTLI_DECODER_PARAM_LARGE_WINDOW]: 1 } }).toString()) as Record<string, CareerSave>;
+type World = ReturnType<typeof W.create>;
+const pro = (w: World) => (w as unknown as NflWorld).pro!;
 const career = (name: string) => {
   const s = structuredClone(old[name]!), w = s.world as unknown as NflWorld;
   return { s, w, p: s.player, league: w.pro!.league, me: leagueMe(w.pro!.league, s.player)! };
@@ -34,23 +36,61 @@ describe("a game that may not end level", () => {
 });
 
 describe("turning every offer down", () => {
-  it("costs a star his money, not his place: he is on somebody's team, not on the practice squad", () => {
-    for (const seed of [1, 2, 3]) {
-      const { w: w0, p, league, me } = career("open: nfl traded");
-      league.seed += seed * 7919;
-      me.k = { s: league.season, base: [9000], pro: [0], gtd: [0] };
-      me.ovr = 89;
-      w0.pro!.decided = [];
-      let w = w0 as unknown as ReturnType<typeof W.create>;
-      for (const pick of ["test", "wait", "play", undefined]) {
-        const t = W.now(w, p).todos[0]!;
-        w = W.act(w, p, t.id, (({ id }) => (id ? { option: id } : {}))({ id: t.options?.find((o) => o.id === pick)?.id ?? t.options?.at(-1)?.id })).world as typeof w;
-        if ((w as unknown as NflWorld).pro!.phase === "season") break;
-      }
-      const l = (w as unknown as NflWorld).pro!.league, him = leagueMe(l, p)!;
-      expect((w as unknown as NflWorld).pro!.phase).toBe("season");
-      expect([him.t >= 0, him.st]).toEqual([true, "act"]);
+  const act = (w: World, p: CareerSave["player"], option?: string) => W.act(w, p, W.now(w, p).todos[0]!.id, option ? { option } : {}).world as World;
+  /** A receiver of this rating whose deal has run out, and he wants to hear what everybody offers. */
+  const market = (ovr: number, seed: number) => {
+    const { w, p, league, me } = career("open: nfl traded");
+    league.seed += seed * 7919;
+    me.k = { s: league.season, base: [9000], pro: [0], gtd: [0] };
+    me.ovr = ovr;
+    w.pro!.decided = [];
+    return { p, w: act(w as unknown as World, p, "test") };
+  };
+  it("brings fewer and lower ones until camp, never more", () => {
+    const m = market(89, 1);
+    let w = m.w, was = pro(w).offers!;
+    expect(was.length).toBe(4);
+    for (let i = 0; i < 2; i++) {
+      w = act(w, m.p, "wait");
+      const now = pro(w).offers!;
+      expect(now.length).toBe(was.length - 1);
+      for (const o of now) expect(o.apy).toBeLessThan(was.find((x) => x.t === o.t)!.apy);
+      expect(W.now(w, m.p).todos[0]!.note).not.toBe("Offers on the table.");
+      was = now;
+    }
+    // (One of those can still be signed.)
+    const signed = act(w, m.p, String(was[0]!.t));
+    expect(leagueMe(pro(signed).league, m.p)!.t).toBe(was[0]!.t);
+    w = act(w, m.p, "wait");
+    expect(pro(w).offers).toBeUndefined();
+    expect(leagueMe(pro(w).league, m.p)!.t).toBe(-1);
+  }, 120_000);
+  it("ends with a call on the last day and a one-year deal, never on a practice squad", () => {
+    for (const [ovr, seed] of [[89, 1], [89, 2], [80, 3], [74, 4]] as const) {
+      const m = market(ovr, seed);
+      let w = m.w;
+      for (let i = 0; i < 9 && pro(w).phase !== "season"; i++) w = act(w, m.p, pro(w).offers ? "wait" : W.now(w, m.p).todos[0]!.id === "p:retire" ? "play" : undefined);
+      const l = pro(w).league, him = leagueMe(l, m.p)!;
+      expect([ovr, him.t >= 0, him.st]).toEqual([ovr, true, "act"]);
+      expect(him.k!.base.length + him.k!.s - l.season).toBe(1);
+      expect(him.k!.base[0]! + him.k!.pro[0]!).toBeGreaterThan(ovr > 85 ? 5000 : 200);
       expect(rosterOf(l, him.t).filter((x) => x.st === "act").length).toBeLessThanOrEqual(53);
+    }
+  }, 240_000);
+  it("a star stuck on a practice squad since before is up after the next week; somebody who belongs there stays", () => {
+    for (const [ovr, st] of [[89, "act"], [61, "ps"]] as const) {
+      const { w, p, league, me } = career("open: nfl rookie");
+      me.st = "ps";
+      me.k = { s: league.season, base: [260], pro: [0], gtd: [0] };
+      delete me.inj;
+      me.ovr = ovr;
+      // (Three better ones before the second man, so he starts for nobody.)
+      if (st === "ps") for (const x of league.players.filter((y) => y.t === me.t && y.p === me.p && y.id !== me.id && y.st === "act").slice(0, 4)) x.ovr = 88;
+      const facts: Fact[] = [], notes: string[] = [];
+      const low = Object.fromEntries(Object.entries(p.now).map(([k, v]) => [k, Math.round(v * 0.66)])) as typeof p.now;
+      stepWeek(w, st === "ps" ? { ...p, now: low } : p, facts, notes);
+      expect(leagueMe(league, p)!.st, String(ovr)).toBe(st);
+      if (st === "act") expect(notes).toContain("Called up to the active roster.");
     }
   }, 120_000);
 });

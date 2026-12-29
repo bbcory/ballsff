@@ -134,6 +134,9 @@ export interface StoryState {
   log: Played[];
   /** Scenes waiting to be shown. */
   queue: Played[];
+  /** The pro club he was with at the last step, and the step he came to it (not for his first one). */
+  club?: string;
+  moved?: number;
   /** Scenes that wait for their gap, and how many have come in this one (tale/gap.ts). */
   held?: Played[];
   gap?: number;

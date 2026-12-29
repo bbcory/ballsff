@@ -161,6 +161,8 @@ export interface ProState {
   ask?: number;
   /** Offers when his deal ran out (team index → [years, apy $K]). */
   offers?: { t: number; years: number; apy: number }[];
+  /** How often he has waited for a better call this summer. */
+  waited?: number;
   retired?: boolean;
   /** Season-by-season pro lines already filed. */
   filed: number[];

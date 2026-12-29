@@ -17,6 +17,7 @@
 import { advanceOffseason, simOffseason } from "@/lib/rebuild/offseason";
 import { buildDeal, capScale, marketApy, minSalary, yearsLeft } from "@/lib/rebuild/contracts";
 import { autoDepth } from "@/lib/rebuild/depth";
+import { capSheet, promote, releasePlayer } from "@/lib/rebuild/office";
 import { needAt } from "@/lib/rebuild/trade";
 import { DEPTH_SIZE, POS_ATTRS, STARTERS, ovrFrom } from "@/lib/rebuild/positions";
 import { SEASON_OVER, newSave, playoffSeeds, rosterOf, simWeek, type RebuildSave } from "@/lib/rebuild/season";
@@ -298,6 +299,21 @@ function fixPlayoff(save: RebuildSave, g: { h: number; a: number; po?: number },
   if (g.po === 4) save.champion = won ? t : opp;
 }
 
+/** Nobody this good belongs on a practice squad: the middle of a 53 is 74. */
+const NOT_THERE = 75;
+/** On the practice squad though he would start for them, or is too good for any (careers from before Dec 29, 2026 got stuck there): up he goes. */
+function offPracticeSquad(save: RebuildSave, p: CareerPlayer) {
+  const me = leagueMe(save, p);
+  if (!me || me.st !== "ps" || me.t < 0 || me.ovr < 60 || (me.ovr < NOT_THERE && standsAt(save, me, me.t) > (STARTERS[me.p] ?? 1))) return;
+  if (!promote(save, me.id, me.t).ok) {
+    // (No room, or no money for it: the last man at his spot goes.)
+    const last = rosterOf(save, me.t).filter((x) => x.st === "act" && x.p === me.p).sort((a, b) => a.ovr - b.ovr)[0];
+    if (last) releasePlayer(save, last.id, me.t);
+    if (!promote(save, me.id, me.t).ok) me.st = "act";
+  }
+  save.depth[me.t] = autoDepth(rosterOf(save, me.t));
+}
+
 /** One league week (his game included as the league plays it), then what changed for him. */
 export function stepWeek(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
   const pro = w.pro as ProState;
@@ -317,6 +333,7 @@ export function stepWeek(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: str
     (pro.boxes ??= {})[g.id] = footballBox(lg.players, lg.side, g.h === mine.t ? 0 : 1, (id) => names.get(id), "");
   }
   syncMe(save, p);
+  offPracticeSquad(save, p);
   readChanges(w, p, before, facts, notes);
 }
 
@@ -501,7 +518,7 @@ function decideTodos(w: NflWorld, p: CareerPlayer): Todo[] {
     return [{ id: "p:contract", kind: "contract", title: "Your contract is up", note: offer ? `The ${tm?.nick} want you back.` : `The ${tm?.nick} are moving on.`, options: opts }];
   }
   if (pro.offers) {
-    return [{ id: "p:fa", kind: "contract", title: "Free agency: pick your team", note: pro.offers.length ? "Offers on the table." : "No offers yet. You can wait for a call.", options: [...pro.offers.map((o) => ({ id: String(o.t), label: save.teams[o.t]?.n ?? "", c: save.teams[o.t]?.c ?? "#374151", note: `${o.years} year${o.years === 1 ? "" : "s"}, ${money(o.apy)} a year` })), { id: "wait", label: "Wait for a better call" }] }];
+    return [{ id: "p:fa", kind: "contract", title: "Free agency: pick your team", note: pro.offers.length ? ["Offers on the table.", "Some teams found somebody else. The offers are a little lower now.", "Camp opens in a few days. This is about what's left."][Math.min(2, pro.waited ?? 0)]! : "No offers yet. You can wait for a call.", options: [...pro.offers.map((o) => ({ id: String(o.t), label: save.teams[o.t]?.n ?? "", c: save.teams[o.t]?.c ?? "#374151", note: `${o.years} year${o.years === 1 ? "" : "s"}, ${money(o.apy)} a year` })), { id: "wait", label: "Wait for a better call" }] }];
   }
   if (!done.includes("trade") && me && me.t >= 0) {
     return [{ id: "p:camp", kind: "decision", title: "Next season", note: "Training camp opens soon.", options: [{ id: "camp", label: "Report to camp" }, { id: "trade", label: "Ask for a trade", note: "The team may move you, and some won't like it" }] }];
@@ -547,6 +564,34 @@ export function faOffers(save: RebuildSave, me: Player, seed: number): { t: numb
     .map(({ t, v }) => ({ t, years: me.age <= 27 ? 3 + rng.int(2) : me.age <= 31 ? 2 : 1, apy: Math.max(minSalary(me.exp), Math.round(base * clamp(0.85 + v * 0.2, 0.8, 1.25))) }));
 }
 
+/** How often he can wait before camp, and what every wait costs him. */
+export const WAITS = 3, WAIT_COST = 0.88;
+/** He waits: the teams that needed him least have found somebody else, the others offer a little less. Null: it is camp, nobody asks any more. */
+export function waitOffers(pro: ProState, save: RebuildSave, me: Player): ProState["offers"] | null {
+  const n = (pro.waited = (pro.waited ?? 0) + 1), left = pro.offers ?? [];
+  if (n >= WAITS || !left.length) return null;
+  const need = (o: { t: number }) => needAt(save, o.t, me.p);
+  const stay = left.length > 1 ? left.filter((o) => o !== [...left].sort((a, b) => need(a) - need(b))[0]) : left;
+  return stay.map((o) => ({ ...o, years: Math.max(1, Math.min(o.years, n > 1 ? 2 : o.years)), apy: Math.max(minSalary(me.exp), Math.round(o.apy * WAIT_COST)) }));
+}
+/** Where he would stand on that team's chart by rating alone, from 1. */
+const standsAt = (save: RebuildSave, me: Player, t: number) => 1 + save.players.filter((x) => x.t === t && x.id !== me.id && x.p === me.p && x.st === "act" && x.ovr >= me.ovr).length;
+/** Good enough that no team would keep him off its 53: among the men it dresses at his spot, the last one not counted, and 60 at least. */
+export const belongs = (save: RebuildSave, me: Player, t: number) => me.ovr >= 60 && standsAt(save, me, t) <= Math.max(1, (DEPTH_SIZE[me.p] ?? 3) - 1);
+/** What a club pays somebody it calls the day before camp, against his price. */
+const LAST_CALL = 0.6;
+/** Camp opens and he has no team: the one that needs him most calls, for a year. Nobody does if he is no better than what they have. */
+export function lastCall(save: RebuildSave, me: Player): number | null {
+  if (me.t >= 0) return null;
+  const teams = save.teams.map((_, t) => t).filter((t) => belongs(save, me, t)).sort((a, b) => needAt(save, b, me.p) - needAt(save, a, me.p) || a - b);
+  const price = Math.round(marketApy(me.p, me.ovr, me.age, me.exp, capScale(save.cap)) * LAST_CALL), floor = minSalary(me.exp);
+  // (The one that needs him most and has the money; if none has, the one that needs him most makes room, as with every offer.)
+  const t = teams.find((x) => capSheet(save, x).space >= price) ?? teams[0];
+  if (t === undefined) return null;
+  signMe(save, me, t, 1, Math.max(floor, price), true);
+  return t;
+}
+
 /** Sign him to a team: a new deal from next season. `whole`: it lasts as many seasons as it says (before, one signed in the summer ran out a year early). */
 export function signMe(save: RebuildSave, me: Player, t: number, years: number, apy: number, whole = false) {
   const season = save.season + (save.off ? 1 : 0);
@@ -589,6 +634,9 @@ export function finishOffseason(w: NflWorld, p: CareerPlayer, facts: Fact[], not
   const before = snapshot(save, p);
   // (Without this the league gives him a new deal like anybody else, a year before he would be asked. Also in a career begun before Dec 28, 2026.)
   save.own = meId(p);
+  // (Turned everything down: he used to end up on somebody's practice squad.)
+  const free = leagueMe(save, p), called = free ? lastCall(save, free) : null;
+  if (called !== null) notes.push(`The ${save.teams[called]?.nick} called on the last day before camp: one year.`);
   advanceToStage(save, p, "__none__");
   // advanceToStage stops when the offseason is over (the new season has started).
   if (save.off) {
@@ -605,6 +653,7 @@ export function finishOffseason(w: NflWorld, p: CareerPlayer, facts: Fact[], not
   pro.phase = "season";
   pro.decided = [];
   delete pro.offers;
+  delete pro.waited;
   trimLeague(save);
 }
 

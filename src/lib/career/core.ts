@@ -17,7 +17,7 @@ import { climbFrom } from "./climb";
 import { OPEN } from "./prospect";
 import { categories, fitBadges, spendOf, usedIn } from "./badge-points";
 import { abilitiesOf } from "./pie";
-import { advance, answer, newStory, relOf } from "./story/engine";
+import { advance, answer, atClub, newStory, relOf } from "./story/engine";
 import type { Effect, Scene, StoryNow } from "./story/types";
 import { answerTale, isTale, startTale, taleBefore, tell as tellTale, type TaleStep } from "./tale/engine";
 import type { TalePack } from "./tale/types";
@@ -149,7 +149,10 @@ function tell(k: Kit, s: CareerSave, last?: StoryNow["last"], one = false, step:
     const out = tellTale(k.tale, k, gathered(s), now, one, step);
     return spread(k.tale, s, out, { games: step.games ?? 0, inSeason: gameAhead(k, out) });
   }
-  return { ...s, story: advance(k.scenes, s, now, one) };
+  // (A new club: its veteran and its teammate are other men.)
+  const club = now.stage === "pro" && now.team?.ab !== "FA" ? now.team?.ab : undefined;
+  const at = club ? { ...s, story: atClub(s.story, s.seed, s.player.last, club, k.world.history?.(s.world).filter((l) => l.stage === "pro").at(-1)?.ab) } : s;
+  return { ...at, story: advance(k.scenes, at, now, one) };
 }
 
 function file(s: CareerSave, facts: Fact[], season: number): CareerSave {
