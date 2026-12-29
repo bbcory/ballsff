@@ -49,7 +49,7 @@ html[data-poster] .nb .nb-clock[data-calm="true"] { background: var(--surface-2)
 /* The five on a real floor. */
 html[data-poster] .nb { --nb-wood: #9a6d3f; --nb-wood-2: #936739; --nb-paint: #f3e6cf; } /* (The floor is paint, like a court in a game: the only colors of its own in here.) */
 html[data-poster] .nb .nb-court { border: 3px solid var(--ps-line, var(--ink)); border-radius: 14px; background: repeating-linear-gradient(90deg, var(--nb-wood) 0 22px, var(--nb-wood-2) 22px 44px); color: color-mix(in oklab, var(--nb-paint) 62%, transparent); }
-html[data-poster] .nb .nb-court ~ div .text-muted-foreground { color: var(--nb-paint); font-weight: 700; text-shadow: 0 1px 2px rgb(0 0 0 / .7); }
+html[data-poster] .nb .nb-court ~ .absolute .text-muted-foreground { color: var(--nb-paint); font-weight: 700; text-shadow: 0 1px 2px rgb(0 0 0 / .7); }
 
 /* A game coached or watched: the same night behind it. */
 html[data-poster] .nb.fixed.bg-background { background: var(--night); }
