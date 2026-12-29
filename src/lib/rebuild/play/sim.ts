@@ -1434,7 +1434,7 @@ export class PlaySim {
     const vis = A(this.mine(c)!, "vis", 60);
     // (Every other step: a look is a second of the down played ahead, and a phone has a picture to draw as well.)
     this.finder ??= new LaneFinder();
-    if (this.tick % 2 === 0) this.finder.look(this, c.id, FIELD_W);
+    if (this.tick % 2 === 0) this.finder.look(this, c.id, FIELD_W, this.rule(c.id).lane?.sees);
     const w = this.finder.lane;
     const from = laneAfter(vis);
     this.lane = w && this.t >= (this.rule(c.id).lane?.after?.(from) ?? from) ? w : null;
