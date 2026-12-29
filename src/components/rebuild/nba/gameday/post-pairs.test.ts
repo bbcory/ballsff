@@ -4,7 +4,7 @@ import { PostPairs, postPairs, type Leaner } from "./post-pairs";
 import type { Ent } from "@/lib/rebuild/nba/play/sim";
 
 const man = (side: number, x: number, y: number, stance?: string) => ({ side, x, y, stance }) as unknown as Ent;
-const rigs = (n: number): Leaner[] => Array.from({ length: n }, () => ({ aside: { x: 0, z: 0 }, posed: null }));
+const rigs = (n: number): Leaner[] => Array.from({ length: n }, () => ({ aside: { x: 0, z: 0 }, posed: null, facing: null }));
 const at = (e: Ent) => ({ x: e.x, z: e.y });
 
 describe("who is leaning on whom", () => {
@@ -15,6 +15,15 @@ describe("who is leaning on whom", () => {
     expect(postPairs([man(0, 0, 0, "seal"), man(0, 0.2, 0), man(1, 3, 0), man(1, 1, 0)])).toEqual([[0, 3]]);
     expect(postPairs([man(1, 0, 0, "boxout"), man(0, 2, 0, "boxed"), man(0, 1, 0)])).toEqual([[0, 1]]);
     expect(postPairs([man(0, 0, 0), man(1, 1, 0)])).toEqual([]);
+  });
+  it("turns both the same way, away from the man behind, and lets go after", () => {
+    const post = new PostPairs();
+    const r = rigs(2);
+    post.place([man(0, 0, 0, "back"), man(1, 0, -3, "backed")], r, at, { x: 0, z: -20 }, 1 / 30, true);
+    expect(r[0]!.facing).toBeCloseTo(0);
+    expect(r[1]!.facing).toBeCloseTo(0);
+    post.place([man(0, 0, 0), man(1, 0, -3)], r, at, { x: 0, z: -20 }, 1 / 30, false);
+    expect(r[0]!.facing).toBeNull();
   });
   it("brings the second man to the first one's back over a few frames, and lets him go again", () => {
     const post = new PostPairs();

@@ -9,6 +9,8 @@ import type { Ent } from "@/lib/rebuild/nba/play/sim";
 /** What this needs of a drawn man (Rig). */
 export interface Leaner {
   readonly aside: Body;
+  /** Which way he is turned (radians, as player3d.ts has it), or null: the way he goes. */
+  facing: number | null;
   readonly posed: (Posed & { left: boolean }) | null;
 }
 
@@ -46,11 +48,15 @@ export class PostPairs {
   private pairs: [number, number][] = [];
   /** By the second man: how far he is drawn over, and how much of it he has got to. */
   private by: (Body & { k: number; on: boolean })[] = [];
+  /** Who was turned last frame, to be let go of. */
+  private turned: number[] = [];
 
   /** After everybody's `aside` for this frame is set, before they are posed. `rim`: the basket, where it is drawn. */
   place(ents: readonly Ent[], rigs: readonly Leaner[], at: (e: Ent) => Body, rim: Body, dt: number, snap: boolean) {
     this.pairs = postPairs(ents);
     for (const m of this.by) if (m) m.on = false;
+    for (const i of this.turned) if (rigs[i]) rigs[i]!.facing = null;
+    this.turned = [];
     for (const [i, j] of this.pairs) {
       const [a, b] = [at(ents[i]!), at(ents[j]!)];
       const held = { x: a.x + rigs[i]!.aside.x, z: a.z + rigs[i]!.aside.z };
@@ -58,7 +64,12 @@ export class PostPairs {
       // (Should they be in one spot: backing down, the other is on the basket's side of him; boxing out, he is on the far side.)
       const s = stanceOf(ents[i]!) === "back" ? 1 : -1;
       const off = leanOn(held, other, { x: (rim.x - held.x) * s, z: (rim.z - held.z) * s });
-      if (off) this.by[j] = { x: off.x, z: off.z, k: this.by[j]?.k ?? 0, on: true };
+      if (!off) continue;
+      this.by[j] = { x: off.x, z: off.z, k: this.by[j]?.k ?? 0, on: true };
+      // (Back against chest: both turned the same way, away from the man behind.)
+      const yaw = Math.atan2(held.x - (other.x + off.x), held.z - (other.z + off.z));
+      rigs[i]!.facing = rigs[j]!.facing = yaw;
+      this.turned.push(i, j);
     }
     this.by.forEach((m, j) => {
       if (!m) return;
