@@ -96,7 +96,7 @@ export const TUNE = {
     /** The parent's hands: behind his neck (from where on his head, in his head's own turn) and low on his back. */
     headArm: 1, head: [1, -0.6, -0.4], headR: 0.06, headUp: -0.04, backHigh: -0.3,
     /** His hands behind the parent: how far up their back (0 the small of it, 1 the shoulders) and how far round each side. */
-    near: [0.1, 0.8], far: [0.6, -1.2], nearR: 0.12,
+    near: [0.1, 0.8], far: [0.6, -0.9], nearR: 0.12,
     dist: 1.45, drop: 0.14, lift: 0.12, shift: 0.15,
   },
   low: {
