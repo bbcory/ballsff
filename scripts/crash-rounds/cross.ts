@@ -76,6 +76,49 @@ const read = async () => {
 };
 const start = await at();
 console.log(`SUMMARY in the City after ${((Date.now() - t0) / 1000).toFixed(1)} s, in ${start?.part}: ${await read()}`);
+// (FACES=1: Coral Street's picture before the glow: dots that are no numbers, endless or far too bright, and which material makes them.)
+if (process.env["FACES"]) {
+  await p.waitForTimeout(5000);
+  await p.screenshot({ path: `${out}/coral-${HOUR}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+  const said = await f.evaluate(async () => {
+    const T = (window as any).TOWN.town, r = T.r, real = r.render, orig = real.bind(r), lines: string[] = [];
+    let got: any = null;
+    r.render = (s: any, cam: any) => { const t = r.getRenderTarget(); if (t && s.isScene) { let n = 0; s.traverse((o: any) => o.isMesh && n++); if (!got || n > got.n) got = { s, cam, t, n }; } orig(s, cam); };
+    for (let i = 0; i < 20; i++) await new Promise((ok) => requestAnimationFrame(ok));
+    r.render = real;
+    if (!got) return ["no picture of the street into a buffer was seen (at " + T.at + ")"];
+    const t = got.t, W = t.width, H = t.height, type = t.texture.type;
+    const buf: any = type === 1016 ? new Uint16Array(W * H * 4) : type === 1015 ? new Float32Array(W * H * 4) : null;
+    lines.push(`at ${T.at}, buffer ${W}x${H} type ${type} samples ${t.samples}, ${got.n} meshes`);
+    if (!buf) return [...lines, "the buffer holds whole numbers only: nothing endless can be in it"];
+    const measure = () => {
+      const was = r.getRenderTarget();
+      r.setRenderTarget(t); orig(got.s, got.cam); r.readRenderTargetPixels(t, 0, 0, W, H, buf); r.setRenderTarget(was);
+      let bad = 0, big = 0, set = 0;
+      for (let i = 0; i < buf.length; i += 4) {
+        let b = false, g = false;
+        for (let k = 0; k < 3; k++) { const v = buf[i + k]; if (type === 1016) { if ((v & 0x7c00) === 0x7c00) b = true; else if (v < 0x8000 && v >= 0x4800) g = true; } else if (!Number.isFinite(v)) b = true; else if (v >= 8) g = true; }
+        if (b) bad++; else if (g) big++;
+        if (buf[i] || buf[i + 1] || buf[i + 2]) set++;
+      }
+      return { bad, big, set };
+    };
+    const base = measure();
+    lines.push(`dots not black ${base.set} of ${W * H}; NOT A NUMBER OR ENDLESS ${base.bad}; 8 times white or more ${base.big}`);
+    if (base.bad + base.big === 0) return lines;
+    const mats = new Map<any, string[]>();
+    got.s.traverse((o: any) => { if (o.isMesh || o.isPoints || o.isSprite) for (const m of [o.material].flat()) if (m.visible) (mats.get(m) ?? mats.set(m, []).get(m)!).push(o.name || o.parent?.name || o.type); });
+    const by: [number, string][] = [];
+    for (const [m, meshes] of mats) {
+      m.visible = false; const x = measure(); m.visible = true;
+      const gone = base.bad + base.big - x.bad - x.big;
+      if (gone > 0) by.push([gone, `${m.type} "${m.name}" key ${String(m.customProgramCacheKey()).replace(/\s+/g, " ").slice(0, 70)} vc ${m.vertexColors} map ${!!m.map} transparent ${m.transparent} blending ${m.blending}; on ${meshes.length}: ${[...new Set(meshes)].slice(0, 3).join(",")} (without it: bad ${x.bad}, bright ${x.big})`]);
+    }
+    for (const [n, what] of by.sort((a, b) => b[0] - a[0]).slice(0, 7)) lines.push(`${n} dots from ${what}`);
+    return [...lines, `${mats.size} materials tried`];
+  }).catch((e: any) => ["the reading failed: " + String(e.message).slice(0, 300)]);
+  for (const l of said) console.log(`SUMMARY faces ${HOUR}: ${l}`);
+}
 // Coral Street > Hoops Street > Coral > the football part > Coral, and round again.
 if (start && start.part !== "coral") await to(0, 45, 90000, "coral");
 const ROUTE = ["hoops", "coral", "field", "coral"];
@@ -138,13 +181,36 @@ if (process.env["GYM"] && !dead) {
     }
   }
 }
+// (With GYM: then from Gym Street to Hoops and straight on north to Coral at a run, the thumb never resting, a picture each half second.)
+if (process.env["GYM"] && !dead && (await at())?.part === "hoops") {
+  const WAY = [[0, 45], [-20, -119], [0, -95], [0, 60]] as const; // (Gym Street's top, where one comes out on Hoops, the middle of it, and on into Coral.)
+  let leg = 0, shooting = true, k = 0;
+  const began = Date.now();
+  const pictures = (async () => { while (shooting && k < 80) { const ms = Date.now() - began, pic = await p.screenshot({ scale: "css", timeout: 60000 }).catch(() => null); if (pic) { const name = `${HOUR}-north-${String(k).padStart(2, "0")}`; await Bun.write(`${out}/${name}.png`, pic); const q = await at(); seen.push({ name: `${name} ${q?.part} ${q?.z.toFixed(0)}`, ms, png: pic.toString("base64") }); } k++; await p.waitForTimeout(Math.max(0, began + k * 500 - Date.now())); } })();
+  await thumb("pointerdown", tx, ty);
+  let coral = 0;
+  while (Date.now() - began < 90000 && !dead) {
+    const q = await at();
+    if (!q) break;
+    // (On Hoops once he is out at its west end; in Coral Street once the part says so.)
+    if (leg === 0 && q.z < -90) { leg = 2; await thumb("pointerup", tx, ty); await thumb("pointerdown", tx, ty); }
+    else if (leg === 2 && Math.hypot(q.x, q.z + 95) < 8) leg = 3;
+    if (q.part === "coral") { if (!coral) { coral = Date.now(); console.log(`SUMMARY north: in Coral after ${((coral - began) / 1000).toFixed(1)} s`); await thumb("pointerup", tx, ty); } if (Date.now() - coral > 5000) break; await p.waitForTimeout(200); continue; }
+    const [gx, gz] = WAY[leg === 0 ? 0 : leg]!, dx = gx - q.x, dz = gz - q.z, l = Math.hypot(dx, dz) || 1, fx = Math.sin(q.yaw), fz = Math.cos(q.yaw);
+    await thumb("pointermove", tx + ((dx * -fz + dz * fx) / l) * 56, ty - ((dx * fx + dz * fz) / l) * 56);
+    await p.waitForTimeout(100);
+  }
+  await thumb("pointerup", tx, ty);
+  shooting = false; await pictures;
+  if (!coral) console.log(`SUMMARY north: never got to Coral (${JSON.stringify(await at())})`);
+}
 // (All of them on one sheet, and how dark each is: the mean brightness of 255, and the share of nearly black dots.)
 if (seen.length) {
   const sheet = await c.newPage();
   await sheet.setViewportSize({ width: 1310, height: 800 });
   await sheet.setContent(`<body style="margin:0;background:#f0f;display:grid;grid-template-columns:repeat(5,262px);gap:0;font:11px sans-serif">${seen.map((s) => `<div style="position:relative"><img style="width:262px;display:block" src="data:image/png;base64,${s.png}"><b style="position:absolute;left:0;bottom:0;background:#000;color:#ff0">${s.name} ${s.ms}ms</b></div>`).join("")}</body>`);
   const dark = (await sheet.evaluate(async () => Promise.all([...document.images].map(async (img) => { await img.decode(); const cv = document.createElement("canvas"); cv.width = 218; cv.height = 100; const g = cv.getContext("2d")!; g.drawImage(img, 0, 0, 218, 100); const d = g.getImageData(0, 0, 218, 100).data; let sum = 0, black = 0; for (let i = 0; i < d.length; i += 4) { const l = 0.3 * d[i]! + 0.6 * d[i + 1]! + 0.1 * d[i + 2]!; sum += l; if (l < 8) black++; } return [Math.round(sum / 21800), Math.round(black / 218)]; })))) as [number, number][];
-  await sheet.screenshot({ path: `${out}/sheet-${HOUR}.png`, fullPage: true, timeout: 60000 }).catch(() => undefined);
+  await sheet.screenshot({ path: `${out}/sheet-${HOUR}${process.env["GYM"] ? "-north" : ""}.png`, fullPage: true, timeout: 60000 }).catch(() => undefined);
   const bad = seen.map((s, i) => ({ ...s, mean: dark[i]![0], black: dark[i]![1] })).filter((s) => s.ms > 700 && (s.mean < 25 || s.black > 40));
   const means = dark.map((d) => d[0]).sort((a, b) => a - b), blacks = dark.map((d) => d[1]).sort((a, b) => a - b);
   console.log(`SUMMARY blink: ${seen.length} pictures, brightness lowest ${means[0]} middle ${means[means.length >> 1]}, most nearly-black ${blacks[blacks.length - 1]}%; dark after 0.7 s: ${bad.length}${bad.length ? " " + bad.slice(0, 6).map((s) => `${s.name}@${s.ms}ms mean ${s.mean}`).join(", ") : ""}`);
