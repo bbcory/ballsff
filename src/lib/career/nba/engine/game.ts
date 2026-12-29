@@ -385,6 +385,23 @@ export class CareerGame {
     return { min: Math.round(r[BX.min]! / 60), pts: r[BX.pts]!, reb: r[BX.orb]! + r[BX.drb]!, ast: r[BX.ast]!, pf: r[BX.pf]! };
   }
 
+  /** The scoreboard and his line this moment, a stretch in progress counted in; `midway` = some of it has been played. */
+  nowShows(): { score: [number, number]; line: ReturnType<CareerGame["lineSoFar"]>; midway: boolean; clock: number } {
+    const h = this.hoop;
+    const line = this.lineSoFar();
+    const midway = !!h && this.log[this.log.length - 1]?.[0] === "steps";
+    if (!h || !midway) return { score: this.score, line, midway, clock: this.eng.left };
+    h.box[this.side].forEach((b, k) => {
+      if (this.map[this.side][k] !== this.idx) return;
+      line.pts += b.pts;
+      line.reb += b.orb + b.drb;
+      line.ast += b.ast;
+      line.pf += b.pf - this.from!.pf[this.side][k]!;
+      line.min += Math.round(b.sec / 60);
+    });
+    return { score: [h.score[this.side], h.score[1 - this.side]!], line, midway, clock: h.gclock / HZ };
+  }
+
   /** Let the engine play up to his next stretch. False = the game ended on the way there. */
   carry(): boolean {
     return this.asked("carry", () => this.carryOn());

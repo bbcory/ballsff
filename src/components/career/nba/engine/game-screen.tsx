@@ -100,7 +100,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       ref.current = game;
       const on = !!game.hoop;
       if (!on && game.eng.done) setResult(game.result());
-      setStage(game.bench ? "bench" : on ? "ready" : "final");
+      // (Reopened partway through a stretch: the bench he came from has been seen.)
+      setStage(game.bench && !game.nowShows().midway ? "bench" : on ? "ready" : "final");
     };
     const start = () => {
       const game = fresh();
@@ -341,8 +342,12 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         {back === null ? null : `Getting your game back… ${back}%`}
       </div>
     );
-  const [us, them] = game.score;
-  const line = game.lineSoFar();
+  const {
+    score: [us, them],
+    line,
+    midway,
+    clock: floorLeft,
+  } = game.nowShows();
   const w = game.now;
   const c = game.carried;
   const benchPts = c ? `${c.to[game.side] - c.from[game.side]}–${c.to[1 - game.side]! - c.from[1 - game.side]!}` : "";
@@ -400,10 +405,10 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         <span className="mt-3 block max-w-[46ch] text-[16px] font-semibold leading-snug">{tipText}</span>
       </button>
     )) : stage === "ready" && w && game.coach ? (
-      <Card title={w.title} note={stretchN.current || !own ? w.note : `${w.note} The meter at the top right is your takeover, ${own.name}. It fills as you play well: tap it when it is full.`} us={ask.us.ab} them={ask.them.ab} score={[us, them]} line={stretchN.current ? stats : planLine(ask, game.coach.minutes())} go={stretchN.current ? "Keep playing" : "Take the floor"} onGo={go} alt="Sim my shift" onAlt={simShift} onLeave={onQuit} />
+      <Card title={midway ? `${clock(floorLeft)} left in ${qName(w.per)}` : w.title} note={stretchN.current || !own ? w.note : `${w.note} The meter at the top right is your takeover, ${own.name}. It fills as you play well: tap it when it is full.`} us={ask.us.ab} them={ask.them.ab} score={[us, them]} line={stretchN.current ? stats : planLine(ask, game.coach.minutes())} go={stretchN.current ? "Keep playing" : "Take the floor"} onGo={go} alt="Sim my shift" onAlt={simShift} onLeave={onQuit} />
     ) : stage === "ready" && w ? (
       <Card
-        title={w.title}
+        title={midway ? `${clock(floorLeft)} left in ${qName(w.per)}` : w.title}
         note={[game.sat, stretchN.current > 0 && c && c.to[0] + c.to[1] > c.from[0] + c.from[1] ? `Since you last had the controls: ${benchPts}.` : null, w.note].filter(Boolean).join(" ")}
         us={ask.us.ab}
         them={ask.them.ab}
