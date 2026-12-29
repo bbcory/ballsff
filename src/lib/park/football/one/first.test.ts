@@ -22,6 +22,14 @@ describe("the words of a first go", () => {
       expect(firstWord(s, nothingDone())).toBeNull();
     }
   });
+  it("tells him to cut before the throw where running decides, until the passer has seen him open", () => {
+    const done = nothingDone(), before = (since: number, sawOpen: boolean | null = null) => ({ ...ball(2), flying: false, since, sawOpen });
+    expect(firstWord(before(1), nothingDone())).toBeNull();
+    expect(firstWord(before(0.1), done, true)).toBeNull();
+    expect(firstWord(before(1), done, true)).toBe("cut");
+    expect(firstWord(before(1.4, true), done, true)).toBeNull();
+    expect(firstWord(before(1), done, true)).toBeNull();
+  });
   it("comes again on the next ball for what he hasn't done", () => {
     const done = nothingDone();
     expect(firstWord(ball(1.6), done)).toBe("run");

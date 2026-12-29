@@ -1,10 +1,10 @@
 /**
- * ONE ON ONE, somebody's very first go: three short words as they are needed, "Run here", "Jump now", "Caught! Run". Each is gone as soon as he
+ * ONE ON ONE, somebody's very first go: short words as they are needed, "Cut to get open" (where running decides who gets the ball: open.ts), "Run here", "Jump now", "Caught! Run". Each is gone as soon as he
  * has done it, and after that go they never come again. Pure: which word is due in this picture. Where they stand: components/park/football/first-words.tsx.
  */
 import { LEAP } from "@/lib/rebuild/play/air";
 
-export type FirstWord = "run" | "jump" | "take";
+export type FirstWord = "cut" | "run" | "jump" | "take";
 export const FIRST = {
   /** So long before the best moment for his thumb JUMP is there: time to see it and press (seconds). */
   sees: 0.4,
@@ -14,12 +14,17 @@ export const FIRST = {
   jumps: 3,
   /** So many yards after the catch he has understood. */
   takes: 5,
+  /** He runs for so long before he is told to cut (seconds): whoever does it by himself never reads it. */
+  runs: 0.35,
 } as const;
 
 /** What is read of the practice (rebuild/play/air-practice.ts), nothing else. */
 export interface FirstSeen {
   phase: string;
   flying: boolean;
+  /** Seconds since the snap, and whether the passer has seen him open for this ball (rebuild/play/open-one.ts). */
+  since?: number;
+  sawOpen?: boolean | null;
   end: unknown;
   me: { x: number; y: number; leap: { kind: string } | null };
   free: { t: number; ball: { aim: { x: number; y: number; t: number }; needs?: "feet" | "jump" | "dive" } | null };
@@ -30,16 +35,18 @@ export const playing = (s: Pick<FirstSeen, "phase" | "end" | "carry">) => s.phas
 
 /** What he has done in this go; it grows as he plays. */
 export type FirstDone = Record<FirstWord, boolean>;
-export const nothingDone = (): FirstDone => ({ run: false, jump: false, take: false });
+export const nothingDone = (): FirstDone => ({ cut: false, run: false, jump: false, take: false });
 
 /** The word for this picture, or none. Moves `done` on. */
-export function firstWord(s: FirstSeen, done: FirstDone): FirstWord | null {
+export function firstWord(s: FirstSeen, done: FirstDone, /** Running decides who gets the ball. */ opens = false): FirstWord | null {
+  if (s.sawOpen) done.cut = true;
   const c = s.carry;
   if (c) {
     // (Whoever has it in his hands got there and went up for it, however.)
     if (c.over || c.yards >= FIRST.takes) done.take = true;
     return done.take ? null : "take";
   }
+  if (opens && !done.cut && !s.flying && !s.end && s.phase !== "pre" && (s.since ?? 0) >= FIRST.runs) return "cut";
   const b = s.free.ball;
   if (!s.flying || s.end || !b) return null;
   if (s.me.leap) {
