@@ -100,15 +100,17 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
   const max = rosterMax(save);
   return (
     <>
-      <div className="text-xs font-semibold text-muted-foreground">
-        {yr} cap space{sheet.projected ? " · as the league year will open" : ""}
+      <div className="ps-paper ps-pad">
+        <div className="text-xs font-semibold text-muted-foreground">
+          {yr} cap space{sheet.projected ? " · as the league year will open" : ""}
+        </div>
+        <div className={`rb-num mt-1 text-[3.6rem] ${sheet.space < 0 ? "text-destructive" : ""}`}>{fmtMoney(sheet.space)}</div>
+        <StackBar className="mt-3" parts={parts} total={total} />
+        <Legend parts={parts} fmt={fmtMoney} />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Working cap {fmtMoney(total)}: the {fmtMoney(sheet.cap)} league cap{sheet.carry > 0 ? ` plus ${fmtMoney(sheet.carry)} of unused room carried over from ${yr - 1}` : ""}.
+        </p>
       </div>
-      <div className={`rb-num mt-1 text-[3.6rem] ${sheet.space < 0 ? "text-destructive" : ""}`}>{fmtMoney(sheet.space)}</div>
-      <StackBar className="mt-3" parts={parts} total={total} />
-      <Legend parts={parts} fmt={fmtMoney} />
-      <p className="mt-2 text-xs text-muted-foreground">
-        Working cap {fmtMoney(total)}: the {fmtMoney(sheet.cap)} league cap{sheet.carry > 0 ? ` plus ${fmtMoney(sheet.carry)} of unused room carried over from ${yr - 1}` : ""}.
-      </p>
       <StatStrip
         className="mt-3 border-t border-border/70 pt-2"
         cells={[
@@ -140,37 +142,41 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
       </Section>
 
       <Section title="Five-year outlook" action={<span className="shrink-0 text-[11px] text-muted-foreground">Signed players only</span>}>
-        <div className="space-y-2">
-          {outlook.map((y, i) => (
-            <div key={y.season} className="grid grid-cols-[2.4rem_minmax(0,1fr)_4.2rem] items-center gap-2">
-              <span className={`text-sm tabular-nums ${i === 0 ? "font-semibold" : "text-muted-foreground"}`}>{y.season}</span>
-              <div>
-                <div className="flex h-3 bg-surface-2">
-                  <i className="h-full" style={{ width: `${(y.committed / capTop) * 100}%`, background: "var(--foreground)", opacity: i === 0 ? 1 : 0.6 }} />
-                  <i className="h-full bg-destructive" style={{ width: `${(y.dead / capTop) * 100}%` }} />
+        <div className="ps-paper ps-pad">
+          <div className="space-y-2">
+            {outlook.map((y, i) => (
+              <div key={y.season} className="grid grid-cols-[2.4rem_minmax(0,1fr)_4.2rem] items-center gap-2">
+                <span className={`text-sm tabular-nums ${i === 0 ? "font-semibold" : "text-muted-foreground"}`}>{y.season}</span>
+                <div>
+                  <div className="ps-bar flex h-3 bg-surface-2">
+                    <i className="h-full" style={{ width: `${(y.committed / capTop) * 100}%`, background: "var(--foreground)", opacity: i === 0 ? 1 : 0.6 }} />
+                    <i className="h-full bg-destructive" style={{ width: `${(y.dead / capTop) * 100}%` }} />
+                  </div>
+                  <div className="mt-0.5 text-[10px] text-muted-foreground">
+                    {fmtMoney(y.committed + y.dead)} committed · {y.players} signed
+                  </div>
                 </div>
-                <div className="mt-0.5 text-[10px] text-muted-foreground">
-                  {fmtMoney(y.committed + y.dead)} committed · {y.players} signed
-                </div>
+                <span className={`rb-num text-right text-lg ${y.space < 0 ? "text-destructive" : "text-success"}`}>{fmtMoney(y.space)}</span>
               </div>
-              <span className={`rb-num text-right text-lg ${y.space < 0 ? "text-destructive" : "text-success"}`}>{fmtMoney(y.space)}</span>
-            </div>
-          ))}
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">The right-hand number is room under that year's cap. Later years look roomier than they will be: re-signings, draft picks and free agents aren't in them yet.</p>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">The right-hand number is room under that year's cap. Later years look roomier than they will be: re-signings, draft picks and free agents aren't in them yet.</p>
       </Section>
 
       <Section title={`Where the ${yr} money goes`}>
-        <div className="space-y-1.5">
-          {byGroup.map((g) => (
-            <div key={g.label} className="grid grid-cols-[6.5rem_minmax(0,1fr)_3.6rem] items-center gap-2 text-sm">
-              <span className="truncate text-muted-foreground">{g.label}</span>
-              <span className="h-2 bg-surface-2">
-                <i className="block h-full" style={{ width: `${(g.v / topGroup) * 100}%`, background: "var(--tm-ink)" }} />
-              </span>
-              <span className="rb-num text-right text-base">{fmtMoney(g.v)}</span>
-            </div>
-          ))}
+        <div className="ps-paper ps-pad">
+          <div className="space-y-1.5">
+            {byGroup.map((g) => (
+              <div key={g.label} className="grid grid-cols-[6.5rem_minmax(0,1fr)_3.6rem] items-center gap-2 text-sm">
+                <span className="truncate text-muted-foreground">{g.label}</span>
+                <span className="ps-bar h-2 bg-surface-2">
+                  <i className="block h-full" style={{ width: `${(g.v / topGroup) * 100}%`, background: "var(--tm-ink)" }} />
+                </span>
+                <span className="rb-num text-right text-base">{fmtMoney(g.v)}</span>
+              </div>
+            ))}
+          </div>
         </div>
       </Section>
 
@@ -191,7 +197,7 @@ function CapView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: str
                     `Deal ended after ${lastSeason(p.k as NonNullable<typeof p.k>)} · free agent unless re-signed`
                   ) : (
                     <span className="flex items-center gap-2">
-                      <span className="h-1 w-16 shrink-0 bg-surface-2">
+                      <span className="ps-bar h-1 w-16 shrink-0 bg-surface-2">
                         <i className="block h-full bg-foreground/70" style={{ width: `${(hit / topHit) * 100}%` }} />
                       </span>
                       <span className="truncate">
@@ -249,7 +255,7 @@ function MovesView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: s
           { v: "all", label: "Whole league" },
         ]}
       />
-      <div className="mt-2">
+      <div className={list.length ? "ps-paper ps-pad ps-moves mt-2" : "mt-2"}>
         {list.map((x, i) => {
           const when = `${x.s} · ${x.w <= 0 ? "Offseason" : weekLabel(x.w)}`;
           const head = when !== last;
@@ -265,7 +271,7 @@ function MovesView({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: s
           );
         })}
       </div>
-      {list.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{mine ? "You haven't made a move yet. Signings, releases, trades and claims are logged here." : "No moves in the league yet."}</p>}
+      {list.length === 0 && <p className="ps-note py-8 text-center text-sm text-muted-foreground">{mine ? "You haven't made a move yet. Signings, releases, trades and claims are logged here." : "No moves in the league yet."}</p>}
     </>
   );
 }
