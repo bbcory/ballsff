@@ -12,11 +12,12 @@ export const stanceOf = (e: Ent): Stance | null => (e as Ent & { stance?: Stance
 
 /** The loops he goes about in for as long as it lasts (arcade-walk.ts knows which strides go with them), or null. `left`: the ball is in the
  *  left hand of the man he leans on. */
-export function postLoops(e: Ent, ball: boolean, left: boolean): { handle?: string; guard?: string; stand?: Move; low?: boolean } | null {
+export function postLoops(e: Ent, ball: boolean, left: boolean): { handle?: string; guard?: string; stand?: Move; low?: boolean; hoops?: boolean } | null {
   const s = stanceOf(e);
   if (!s || e.shot || e.jump > 0 || !has("ps_back", "nba")) return null;
   if (s === "back" && ball) return { handle: "ps_set" };
-  if (s === "backed") return { guard: left ? "ps_lean-" : "ps_lean", low: true };
+  // (`hoops` off: a guard's busy hands would go over the two he has on his man, one of them up at his own forehead.)
+  if (s === "backed") return { guard: left ? "ps_lean-" : "ps_lean", low: true, hoops: false };
   if (s === "screen" && !ball) return { stand: ready<Move>("ps_screen", "nba"), low: false };
   if (s === "seal" && !ball) return { stand: ready<Move>("ps_seal", "nba"), low: false };
   return null;
