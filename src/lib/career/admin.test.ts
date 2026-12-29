@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, careerIdOf, takes, type Op } from "./admin";
+import { applyAction, careerIdOf, takes, unwear, type Op } from "./admin";
 import type { CareerSave } from "./contract";
 
 const save = () =>
@@ -31,6 +31,19 @@ describe("admin changes to a career", () => {
     expect(u.points).toBe(2);
     expect(u.admin?.badges).toEqual({});
     expect(u.admin?.gear).toEqual({});
+  });
+  it("undoing a given badge takes it off a build without a pie, and puts a taken one back", () => {
+    const gave = go([{ t: "badge", id: "b", name: "B", to: 3 }]);
+    expect(go(gave.undo, gave.save, "2").save.player.badges["b"]).toBeUndefined();
+    const had = { ...save(), player: { ...save().player, badges: { b: { xp: 40, tier: 2 as const } } } };
+    const took = go([{ t: "badge", id: "b", name: "B", to: 0 }], had);
+    expect(go(took.undo, took.save, "2").save.player.badges["b"]).toEqual({ xp: 40, tier: 2 });
+    expect(takes(gave.undo)).toBe(true);
+  });
+  it("gear and moves taken off come off him", () => {
+    const p = unwear({ ...save().player, anims: { td: "spin", run: "x" } }, ["gloves:gold"], ["spin"]);
+    expect(p.gear["home"]).toEqual({ shoe: "a" });
+    expect(p.anims).toEqual({ run: "x" });
   });
   it("an old career with nothing of the admin's on it loads and takes a change", () => {
     expect(go([{ t: "move", id: "m", name: "Spin", to: true }]).save.player.admin?.moves).toEqual({ m: true });

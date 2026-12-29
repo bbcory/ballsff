@@ -11,7 +11,7 @@ describe("the career admin tables", () => {
     for (const s of all) expect(s).toMatch(/career_(builds|admin_actions)/);
   });
   it("can run twice", () => {
-    for (const s of all.filter((s) => /^CREATE (TABLE|INDEX)/.test(s))) expect(s).toContain("IF NOT EXISTS");
+    for (const s of all.filter((s) => /^CREATE (UNIQUE )?(TABLE|INDEX)/.test(s))) expect(s).toContain("IF NOT EXISTS");
     all.forEach((s, i) => s.startsWith("CREATE POLICY") && expect(all[i - 1]).toMatch(/^DROP POLICY IF EXISTS/));
   });
   it("has row security on, people read only their own, and only the server writes", () => {

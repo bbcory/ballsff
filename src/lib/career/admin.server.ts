@@ -62,17 +62,18 @@ export async function send(adminId: string, a: { userId: string; sport: string; 
   check(await db().from("career_admin_actions").insert({ user_id: a.userId, sport: a.sport, slot: a.slot, career_id: a.careerId, summary: a.summary, ops: a.ops, admin_id: adminId }));
 }
 
-/** Not picked up yet: it is called off. In already: the opposite is sent. */
+type Sent = { user_id: string; sport: string; slot: number; career_id: string; summary: string };
+async function opposite(adminId: string, row: Sent, ops: Op[], id: string) {
+  check(await db().from("career_admin_actions").insert({ user_id: row.user_id, sport: row.sport, slot: row.slot, career_id: row.career_id, summary: `Undo: ${row.summary}`.slice(0, 200), ops, admin_id: adminId, undoes: id }));
+}
+
+/** Not picked up yet: it is called off. In already: the opposite is sent (by ack() if the phone's word is still on its way). */
 export async function undo(adminId: string, id: string): Promise<void> {
-  const row = check<{ user_id: string; sport: string; slot: number; career_id: string; summary: string; undo_ops: Op[] | null; applied_at: string | null; undone_at: string | null; undoes: string | null } | null>(
-    await db().from("career_admin_actions").select("user_id, sport, slot, career_id, summary, undo_ops, applied_at, undone_at, undoes").eq("id", id).maybeSingle(),
-  );
+  const row = check<(Sent & { undoes: string | null }) | null>(await db().from("career_admin_actions").select("user_id, sport, slot, career_id, summary, undoes").eq("id", id).maybeSingle());
   if (!row || row.undoes) throw new Error("That can't be undone.");
-  // Claim it first, so two taps can't send two opposites.
-  const claimed = check<{ id: string }[]>(await db().from("career_admin_actions").update({ undone_at: new Date().toISOString() }).eq("id", id).is("undone_at", null).select("id"));
-  if (!claimed.length) return;
-  if (!row.applied_at) return;
-  check(await db().from("career_admin_actions").insert({ user_id: row.user_id, sport: row.sport, slot: row.slot, career_id: row.career_id, summary: `Undo: ${row.summary}`.slice(0, 200), ops: row.undo_ops ?? [], admin_id: adminId, undoes: id }));
+  // Claimed first, so two taps can't send two opposites; what it says is what is true at that moment.
+  const claimed = check<{ applied_at: string | null; undo_ops: Op[] | null }[]>(await db().from("career_admin_actions").update({ undone_at: new Date().toISOString() }).eq("id", id).is("undone_at", null).select("applied_at, undo_ops"));
+  if (claimed[0]?.applied_at) await opposite(adminId, row, claimed[0].undo_ops ?? [], id);
 }
 
 /** The changes waiting for one person's career, oldest first. A called-off one never goes out. */
@@ -85,7 +86,17 @@ export async function waiting(userId: string, careerId: string): Promise<{ id: s
 }
 
 export async function ack(userId: string, a: { id: string; undo: Op[]; before: unknown; after: unknown }): Promise<void> {
-  check(await db().from("career_admin_actions").update({ applied_at: new Date().toISOString(), undo_ops: a.undo, before: a.before, after: a.after }).eq("id", a.id).eq("user_id", userId).is("applied_at", null));
+  const rows = check<(Sent & { id?: string; admin_id: string; undone_at: string | null; undoes: string | null })[]>(
+    await db().from("career_admin_actions").update({ applied_at: new Date().toISOString(), undo_ops: a.undo, before: a.before, after: a.after }).eq("id", a.id).eq("user_id", userId).is("applied_at", null).select("user_id, sport, slot, career_id, summary, admin_id, undone_at, undoes"),
+  );
+  const row = rows[0];
+  // Undone while the phone's word was on its way: the change is in, so the opposite goes now.
+  if (row?.undone_at && !row.undoes) await opposite(row.admin_id, row, a.undo, a.id);
+}
+
+export async function dropBuild(userId: string, c: { sport: string; slot: number; careerId: string }): Promise<void> {
+  const r = await db().from("career_builds").delete().eq("user_id", userId).eq("sport", c.sport).eq("slot", c.slot).eq("career_id", c.careerId);
+  if (!notThere(r.error)) check(r);
 }
 
 /** The owner's own copy. Quiet when the table isn't there. */

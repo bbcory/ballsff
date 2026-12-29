@@ -18,7 +18,7 @@ export interface AdminKept {
 export type Op =
   | { t: "ratings"; by: Record<string, number>; /** Only on an undo: what was open to him before. */ ceil?: Record<string, number> }
   | { t: "points"; by: number }
-  | { t: "badge"; id: string; name: string; to: Tier | null }
+  | { t: "badge"; id: string; name: string; to: Tier | null; /** Only on an undo: the tier he showed before (null: he had no such badge). */ had?: Tier | null }
   | { t: "gear"; id: string; name: string; to: boolean | null }
   | { t: "move"; id: string; name: string; to: boolean | null };
 
@@ -72,15 +72,19 @@ export function applyAction(save: CareerSave, a: AdminAction): Applied | null {
       undo.push({ t: "points", by: p.points - to });
       p = { ...p, points: to };
     } else if (op.t === "badge") {
-      undo.push({ ...op, to: put(k.badges, op.id, op.to) });
-      if (op.to !== null) p = { ...p, badges: { ...p.badges, [op.id]: { xp: p.badges[op.id]?.xp ?? 0, tier: op.to } } };
+      const worn = p.badges[op.id];
+      undo.push({ t: "badge", id: op.id, name: op.name, to: put(k.badges, op.id, op.to), had: worn?.tier ?? null });
+      const tier = op.to ?? (op.had === undefined ? undefined : (op.had ?? 0));
+      if (tier !== undefined) {
+        const badges = { ...p.badges, [op.id]: { xp: worn?.xp ?? 0, tier } };
+        // He had no such badge and nothing earned toward it since: it goes altogether.
+        if (op.to === null && op.had === null && !worn?.xp) delete badges[op.id];
+        p = { ...p, badges };
+      }
     } else if (op.t === "gear") {
       undo.push({ ...op, to: put(k.gear, op.id, op.to) });
       // Taken away: it comes off him.
-      if (op.to === false) {
-        const [slot, option] = op.id.split(":");
-        p = { ...p, gear: Object.fromEntries(Object.entries(p.gear).map(([n, pick]) => [n, pick[slot!] === option ? Object.fromEntries(Object.entries(pick).filter(([s]) => s !== slot)) : pick])) };
-      }
+      if (op.to === false) p = unwear(p, [op.id], []);
     } else undo.push({ ...op, to: put(k.moves, op.id, op.to) });
   }
   p = { ...p, admin: { ...k, done: [...(kept.done ?? []), a.id].slice(-200) } };
@@ -88,9 +92,19 @@ export function applyAction(save: CareerSave, a: AdminAction): Applied | null {
   return { save: { ...save, player: p }, undo: undo.reverse() };
 }
 
+/** Off him: gear by "slot:option", moves by id. */
+export function unwear(p: CareerPlayer, gear: readonly string[], moves: readonly string[]): CareerPlayer {
+  const off = (slot: string, option: string | undefined) => gear.includes(`${slot}:${option}`);
+  return {
+    ...p,
+    gear: Object.fromEntries(Object.entries(p.gear).map(([n, pick]) => [n, Object.fromEntries(Object.entries(pick).filter(([slot, o]) => !off(slot, o)))])),
+    anims: Object.fromEntries(Object.entries(p.anims ?? {}).filter(([, id]) => !moves.includes(id))),
+  };
+}
+
 /** Something was taken off him: the card says "changed", not "gave you". */
 export const takes = (ops: readonly Op[]) =>
-  ops.some((o) => (o.t === "ratings" ? Object.values(o.by).some((d) => d < 0) : o.t === "points" ? o.by < 0 : o.t === "badge" ? o.to === 0 : o.to === false));
+  ops.some((o) => (o.t === "ratings" ? Object.values(o.by).some((d) => d < 0) : o.t === "points" ? o.by < 0 : o.to === null || (o.t === "badge" ? o.to === 0 : o.to === false)));
 
 /** The copy of a build the server keeps: what the admin page needs, and nothing of the story. */
 export interface BuildCopy {
@@ -115,7 +129,7 @@ export function describe(op: Op, names: (rating: string) => string, rarity: read
     return all.length > 4 ? `${all.length} ratings ${all.every(([, d]) => d > 0) ? "up" : all.every(([, d]) => d < 0) ? "down" : "changed"}` : all.map(([r, d]) => `${names(r)} ${up(d)}`).join(", ");
   }
   if (op.t === "points") return `${up(op.by)} points to spend on ratings`;
-  if (op.t === "badge") return op.to === null ? `${op.name} badge as you earn it` : op.to === 0 ? `${op.name} badge taken off` : `${op.name} badge (${rarity[op.to - 1]})`;
+  if (op.t === "badge") return op.to === null ? (op.had === undefined ? `${op.name} badge as you earn it` : op.had ? `${op.name} badge back to ${rarity[op.had - 1]}` : `${op.name} badge taken back`) : op.to === 0 ? `${op.name} badge taken off` : `${op.name} badge (${rarity[op.to - 1]})`;
   if (op.t === "gear") return op.to === null ? `${op.name} as you earn it` : op.to ? op.name : `${op.name} taken back`;
   return op.to === null ? `${op.name} move as your ratings open it` : op.to ? `${op.name} move` : `${op.name} move locked`;
 }

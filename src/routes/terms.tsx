@@ -82,6 +82,12 @@ function TermsPage() {
         below apply to them.
       </p>
 
+      <h2>Career mode</h2>
+      <p>
+        The site admin may change your career, including giving or taking away ratings, badges, gear and
+        moves. These are game items with no money value.
+      </p>
+
       <h2>Player Cards and packs</h2>
       <ul>
         <li>

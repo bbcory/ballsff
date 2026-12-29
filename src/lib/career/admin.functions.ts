@@ -18,7 +18,7 @@ const nums = z.record(word, num).refine((r) => Object.keys(r).length <= 60);
 export const opSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("ratings"), by: nums, ceil: z.record(word, z.number().int().min(0).max(99)).optional() }),
   z.object({ t: z.literal("points"), by: z.number().int().min(-500).max(500) }),
-  z.object({ t: z.literal("badge"), id: word, name: word, to: z.number().int().min(0).max(5).nullable() }),
+  z.object({ t: z.literal("badge"), id: word, name: word, to: z.number().int().min(0).max(5).nullable(), had: z.number().int().min(0).max(5).nullable().optional() }),
   z.object({ t: z.literal("gear"), id: word, name: word, to: z.boolean().nullable() }),
   z.object({ t: z.literal("move"), id: word, name: word, to: z.boolean().nullable() }),
 ]);
@@ -34,6 +34,12 @@ export const saveBuild = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => build.parse(d))
   .handler(async ({ data, context }) => (await server()).keepBuild((context as unknown as Ctx).userId, data as unknown as BuildCopy));
+
+/** A career deleted on the phone: its copy goes too. The record of changes stays. */
+export const dropCareerBuild = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ sport, slot, careerId }).parse(d))
+  .handler(async ({ data, context }) => (await server()).dropBuild((context as unknown as Ctx).userId, data));
 
 export const myCareerChanges = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
