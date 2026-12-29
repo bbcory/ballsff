@@ -24,5 +24,12 @@ it("walks and looks with any finger, and lets go of one lifted elsewhere", async
     expect(Math.abs(you.view(5).yaw - was)).toBeGreaterThan(0.05);
     go("pointerup", { pointerId });
   }
+  // A thumb that starts on a speech bubble over the street: the canvas never hears it, he walks all the same.
+  const bubble = { closest: () => true };
+  win["pointerdown"]!.forEach((f) => f({ pointerId: 5, clientX: 80, clientY: 600, target: bubble }));
+  win["pointermove"]!.forEach((f) => f({ pointerId: 5, clientX: 80, clientY: 540, target: bubble }));
+  expect(you.push().much).toBeGreaterThan(0.5);
+  win["pointerup"]!.forEach((f) => f({ pointerId: 5 }));
+  expect(you.push().much).toBe(0);
   vi.unstubAllGlobals();
 });

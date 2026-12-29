@@ -27,7 +27,7 @@ import { GYM_ST, HOOPS_ST, outOf, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
 import { CAM, goes, paceOf, press, pressing, putAt, turnTo, type Post } from "./walk-map";
 import { ghostAt, ghostly } from "./ghost";
-import { backOf, camOf, youWalk, turned } from "./you-walk";
+import { backOf, camOf, youWalk, turned, UP_TIP } from "./you-walk";
 import { skateboard } from "./board-street";
 import { follows } from "./board-ride";
 import { FULL, NEAR } from "./people";
@@ -514,7 +514,7 @@ if (LIVE) {
       },
       behind: () => {
         const c = camOf(me.x, now.street.y(me.x, me.z), me.z, me.yaw, hand.view(0).pitch, me.back, map.seat);
-        if (Ht > W) c.to[1] -= 9.4;
+        if (Ht > W) c.to[1] -= UP_TIP;
         return { from: c.from, to: c.to, deg: foot.fov };
       },
       turn: (yaw) => (hand.look(yaw), (me.yaw = yaw)),
@@ -614,7 +614,7 @@ if (LIVE) {
         wider(ride.wide);
       }
       me.eye = c.seen;
-      if (Ht > W) c.to[1] -= 9.4;
+      if (Ht > W) c.to[1] -= UP_TIP;
       // A shot: the picture turns calmly so that the rim, the ball and he are in it, once, and back after.
       const rim = now.ball?.aimed(t) ?? null;
       if (rim && (rim !== atRim || turnedTo < 0.02)) {
