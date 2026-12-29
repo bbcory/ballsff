@@ -30,9 +30,9 @@ const mix = (a: Partial<Features>, b: Partial<Features>, k: number) =>
 const WAIT = { smile: -0.1, press: 0.5, brow: 0.25, inner: 0.55, eyes: 0.25 };
 /** He hears it: eyes wide, mouth coming open, still growing when it cuts. */
 const WOW = { smile: 0.15, open: 0.55, wide: -0.1, brow: 1, inner: 0.6, eyes: 1, teeth: 0.6 };
-const JOY = { smile: 1, open: 0.45, wide: 0.3, teeth: 1, brow: 0.3, inner: 0.95, eyes: -0.75, under: 1, fold: 1, frown: 0.35 };
-const MELT = { smile: 0.15, press: 0.2, inner: 1, brow: 0.15, eyes: -0.65, under: 0.6, frown: 0.45, fold: 0.4 };
-const PROUD = { smile: 0.8, wide: 0.15, brow: 0.1, inner: 1, eyes: -0.6, under: 1, fold: 1, press: 0.3 };
+const JOY = { smile: 0.35, inner: 0.95, brow: 0.2, eyes: -0.7, under: 0.3 };
+const MELT = { smile: 0.1, press: 0.1, inner: 1, brow: 0.15, eyes: -0.65, under: 0.3, frown: 0.15 };
+const PROUD = { smile: 0.3, brow: 0.1, inner: 1, eyes: -0.6, under: 0.3 };
 
 /** What the faces and the little squeeze do at `t`. The arms do not move: they are round from the cut on. */
 export function at(t: number) {
@@ -92,22 +92,25 @@ export const TUNE = {
   tall: {
     yaw: 0.45, side: 0.075, gap: 0.18, bend: 0.1, sink: 0,
     him: { spine: [0.1, 0, 0], chest: [0.08, 0, 0], neck: [0, 0.15, 0], head: [-0.15, 0.35, 0] },
-    them: { spine: [0.06, 0, 0], chest: [0, 0, 0], neck: [-0.05, -0.5, 0], head: [-0.05, -1.1, -0.15] },
+    them: { spine: [0.06, 0, 0], chest: [0, 0, 0], neck: [-0.05, -0.35, 0], head: [-0.05, -0.75, -0.1] },
     /** The parent's hands: behind his neck (from where on his head, in his head's own turn) and low on his back. */
     headArm: 1, head: [1, -0.6, -0.4], headR: 0.06, headUp: -0.04, backHigh: -0.3,
     /** His hands behind the parent: how far up their back (0 the small of it, 1 the shoulders) and how far round each side. */
     near: [-0.3, 0.8], far: [0.6, -0.5],
-    dist: 0.98, drop: 0.1, lift: 0.12, shift: 0.15,
+    dist: 1.45, drop: 0.14, lift: 0.12, shift: 0.15,
   },
   low: {
     yaw: 0.45, side: 0.1, gap: 0.25, bend: 0.2, sink: 0.15,
     him: { spine: [0.1, 0, 0], chest: [0.08, 0, 0], neck: [0, 0.15, 0], head: [-0.15, 0.35, 0] },
-    them: { spine: [0.06, 0, 0], chest: [0, 0, 0], neck: [-0.05, -0.5, 0], head: [-0.05, -1.1, -0.15] },
+    them: { spine: [0.06, 0, 0], chest: [0, 0, 0], neck: [-0.05, -0.35, 0], head: [-0.05, -0.75, -0.1] },
     headArm: 1, head: [1, -0.6, -0.4], headR: 0.06, headUp: -0.04, backHigh: -0.3,
     near: [-0.6, 0.5], far: [0.6, -0.5],
-    dist: 1.18, drop: 0.16, lift: 0.12, shift: 0.1,
+    dist: 1.75, drop: 0.2, lift: 0.12, shift: 0.1,
   },
 };
+
+/** So far apart their heads stand at least, in the two heights together: cheek to cheek, neither face in the other. */
+const HEADS = 0.085;
 
 /** The parent is well below him: their head is under his, not beside it. */
 const low = (him: Person, them: Person) => him.H - them.H > 0.35;
@@ -170,7 +173,7 @@ function held(him: Person, them: Person, n: typeof TUNE.tall, more: number) {
     him.at.updateMatrixWorld(true);
     them.at.updateMatrixWorld(true);
     // Neither goes into the other: where the trunks or heads meet, they stand that much further off.
-    const over = inside(him, them);
+    const over = Math.max(inside(him, them), HEADS * (him.H + them.H) - where(him, "head", A).distanceTo(where(them, "head", B)));
     if (over <= 0.04 || go === 7) break;
     gap += over * 0.8;
   }
@@ -250,7 +253,7 @@ export function view(him: Person, them: Person, t: number, aspect: number, cam: 
   const tanW = Math.tan((30 * Math.PI) / 360) * Math.min(aspect, 1.2);
   if (t < HOLDS) {
     where(him, "head", A);
-    const d = ((1.12 - 0.22 * ease(t / HOLDS)) * size) / tanW;
+    const d = ((1.65 - 0.3 * ease(t / HOLDS)) * size) / tanW;
     cam.position.set(A.x, A.y - 0.05 * size, A.z + d);
     cam.lookAt(A.x, A.y - 0.05 * size, A.z);
   } else {
