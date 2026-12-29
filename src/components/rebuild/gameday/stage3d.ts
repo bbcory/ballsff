@@ -5481,6 +5481,11 @@ export class Stage {
     return (id ? this.rigs.get(id)?.feet : undefined) ?? -1;
   }
 
+  /** The move a man is drawn in ("" = none; for the sound). */
+  doingOf(id: string): string {
+    return this.rigs.get(id)?.doing ?? "";
+  }
+
   /** How high a man's hips are in the picture, in his own heights; null = it doesn't say (for the sound: whether he is on the ground). */
   hipsOf(id: string): number | null {
     const r = this.rigs.get(id), up = r?.hipsAt()?.up;

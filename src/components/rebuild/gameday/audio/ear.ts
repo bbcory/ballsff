@@ -340,6 +340,13 @@ export class Ear {
     return true;
   }
 
+  private cheered = -9;
+  /** The recorded cheer: a touchdown, a dunk over somebody, the last basket. Outdoors on the street there are fewer of them. */
+  cheers(late = 0) {
+    if (this.venue === "empty" || this.now + late - this.cheered < 4) return;
+    if (this.say("posterRoar", STREET[this.venue] ? 0.45 : 0.65, HERE, late))
+      this.cheered = this.now + late;
+  }
   /** The one thing nobody talks over, and that talks over everybody: they have lost their minds. */
   protected goWild(late: number) {
     this.stir = 1;
