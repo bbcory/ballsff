@@ -885,7 +885,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         help.current?.note(["Covered", "Too tight", "He kept it"][ev.why]!);
       } else if (ev.k === "box") {
         buzz(ev.how === "got" ? "medium" : "warning");
-        help.current?.note({ got: "You've got him", late: "Too late", far: "Too far", strong: "He's stronger" }[ev.how]);
+        help.current?.note({ got: "You've got him", late: "Too late", far: "Too far", strong: "He's stronger", slipped: "He got around you" }[ev.how]);
       } else if (ev.k === "screen") {
         buzz(ev.how === "hit" ? "medium" : "light");
         // (The first times, how to get the other one: lean away from the basket to pop.)

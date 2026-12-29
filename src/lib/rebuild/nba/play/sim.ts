@@ -308,7 +308,7 @@ export type Ev =
   | { k: "answer"; n: number; e: number; why: 0 | 1 | 2 }
   | { k: "screen"; n: number; e: number; how: "set" | "hit" | "roll" | "pop" }
   /** He pressed BOX OUT, and at once: he has his man, or why not (too late, too far from him, the man is stronger). */
-  | { k: "box"; n: number; e: number; how: "got" | "late" | "far" | "strong" }
+  | { k: "box"; n: number; e: number; how: "got" | "late" | "far" | "strong" | "slipped" }
   /** Backing a man down, a shoulder into him: `moved` when the stronger man's lands and shifts him. */
   | { k: "bump"; n: number; e: number; on: number; moved: boolean }
   | { k: "catch"; n: number; e: number }
@@ -3284,7 +3284,7 @@ export class HoopSim {
       // (`flow`: a ball that has got away from everybody is picked up from further off the longer it lies there.)
       if (d <= reachy && b.z <= reach) ready = true;
       const big = bigOn(this);
-      const sc = rate * (big ? BIG.rate : 0.45) + (e.box ?? 0) + atHome(this, e) + boards(this, e) + (e.side === 1 ? (big ? BIG.inside : this.arc ? ARC.inside : 14) : 0) + (e.z > 0.5 ? inTheAir(this, e.big === 2 ? 34 : 12) : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * (big ? BIG.dice : 60) + (this.career ? (all ? FULL.reb.pull : 0) + this.bx(e.pl, "rebchaser") + this.bx(e.pl, e.side === 1 ? "boxout" : "worm") + this.sig(e.pl, "sig.glass") : 0);
+      const sc = rate * (big ? BIG.rate : 0.45) + (e.box ?? 0) + atHome(this, e) - glutted(this, e) * (this.steering(e.side) ? BIG.glutBoxed : BIG.glutCost) + boards(this, e) + (e.side === 1 ? (big ? BIG.inside : this.arc ? ARC.inside : 14) : 0) + (e.z > 0.5 ? inTheAir(this, e.big === 2 ? 34 : 12) : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * (big ? BIG.dice : 60) + (this.career ? (all ? FULL.reb.pull : 0) + this.bx(e.pl, "rebchaser") + this.bx(e.pl, e.side === 1 ? "boxout" : "worm") + this.sig(e.pl, "sig.glass") : 0);
       // (Arcade: it goes to somebody who has a hand there, or as good as. One who has only just arrived under it wins it from nobody.)
       const close = this.arc ? ARC.grab[e.side]! + nose(this, e, rate) : 0;
       const at = !this.arc || (d <= reachy + close && b.z <= reach + close);
