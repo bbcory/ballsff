@@ -246,6 +246,11 @@ export function CallGame({ save, update, mode, onClose, openBox }: { save: Rebui
     update((s) => {
       ref.current = startCall(s, mode);
     });
+    // No game left to call (this week's is already over): back to the franchise, not an empty screen.
+    if (!ref.current) {
+      finished.current = true;
+      return onClose();
+    }
     setTick((x) => x + 1);
     return () => {
       // Leaving mid-game: the coordinators finish it (calls already made stand).
