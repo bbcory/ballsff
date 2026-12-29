@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { Extra } from "./tale/extra";
 import { modelOf, someone, useStills, type Colors } from "./tale/people";
-import type { CareerSave } from "@/lib/career/core";
+import type { CareerSave } from "@/lib/career/contract";
 import type { arriveWords } from "@/lib/career/arrive-words";
 import "./arrival.css";
 

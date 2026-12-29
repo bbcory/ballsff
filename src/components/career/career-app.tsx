@@ -172,7 +172,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     if (!open?.save.arrive) return;
     const { arrive: _, ...rest } = open.save;
     open.set(rest);
-    if (!arcade || !townOn(true) || open.kit.world.now(rest.world, rest.player).stage !== "hs") return;
+    // (A small-town career keeps its own first scene: its town is a long ride from Banner Bay.)
+    if (!arcade || !townOn(true) || rest.player.origin === "smalltown" || open.kit.world.now(rest.world, rest.player).stage !== "hs") return;
     setStraight(null);
     setReading(false);
     setArriving(true);

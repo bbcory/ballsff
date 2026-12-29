@@ -27,7 +27,7 @@ export async function cityYou(load: Load = loadCareer, store = phone()): Promise
   const from = asked();
   // (From a career, with no clothes of his own picked: his team's color, as his home screen shows him.)
   const mine = myOutfit();
-  const wear: Outfit = from?.colors && !store.getItem("bb-park-outfit") ? { ...mine, topA: from.colors.c, topB: from.colors.c2 } : mine;
+  const wear: Outfit = from?.colors && !store?.getItem("bb-park-outfit") ? { ...mine, topA: from.colors.c, topB: from.colors.c2 } : mine;
   const look: (readonly ["nba" | "nfl", number])[] = [...(from ? [[from.sport, from.slot] as const] : []), ...(["nba", "nfl"] as const).flatMap((s) => spots(whoIsYou(store, s)).map((n) => [s, n] as const))];
   for (const [sport, slot] of look) {
       const p = (await load(sport, slot).catch(() => null))?.player;
