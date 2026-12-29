@@ -1344,7 +1344,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (me.knock >= 0.25) through(false);
   };
   if (walking || PAGE) {
-    sign.style.cssText = `position:fixed;z-index:8;left:50%;top:${SIGN_TOP};transform:translateX(-50%);padding:7px 14px;border-radius:10px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap`;
+    sign.style.cssText = `position:fixed;z-index:8;left:50%;top:${SIGN_TOP};transform:translateX(-50%);padding:7px 14px;border-radius:10px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:calc(100vw - 132px);text-align:center`;
     dim.style.cssText = "position:fixed;inset:0;z-index:7;background:#0d1320;opacity:0;pointer-events:none";
     shelf.style.cssText = "position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 46px);width:min(92vw,400px);display:none;flex-wrap:wrap;gap:6px";
     // (A door's sign says where he is; the button says what to do, in the same place as on the other streets.)
