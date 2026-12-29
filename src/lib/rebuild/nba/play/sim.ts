@@ -22,6 +22,7 @@ import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
 import { ownStep } from "./takeovers";
 import { deadBall } from "./takeovers/defense";
+import { boardUp, offHisShot, outlet, REB, tapAhead, upAgain } from "./takeovers/rebounding";
 import { anew, forget } from "./takeovers/base";
 import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, nose, inTheAir, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
 import { roomy } from "./glass";
@@ -958,6 +959,7 @@ export class HoopSim {
     if (!this.human[side] || this.phase === "dead" || (this.arc?.out && !this.arc.out.taken)) return;
     const e = this.ents[this.ctrl[side]];
     if (!e) return;
+    if (code === IN.pass) tapAhead(this, e, a);
     if (code === IN.contest && side === 1) return this.doContest(e);
     if (code === IN.steal && side === 1) return this.doReach(e, true);
     if (code === IN.swap && side === 1 && this.arc) return takeBall(this, e);
@@ -1176,7 +1178,7 @@ export class HoopSim {
       const lane = Math.hypot(e.x + dx * u - d.x, e.y + dy * u - d.y);
       const reach = 2.1 + (d.pl.a.stl - 60) * 0.035 + (d.pl.ht - 78) * 0.02 + this.bx(d.pl, "interceptor");
       if (lane >= reach) continue;
-      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - (pas.pac + pas.vsn) / 2) * 0.0065 + len * 0.004) * (this.cover === "press" ? 1.6 : 1) * (1 - this.bx(e.pl, "needle")) * (this.sig(e.pl, "sig.maestro") ? 0.3 : 1) * (taking(this, e) === "ply" ? 0 : 1), 0, 0.85);
+      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - (pas.pac + pas.vsn) / 2) * 0.0065 + len * 0.004) * (this.cover === "press" ? 1.6 : 1) * (1 - this.bx(e.pl, "needle")) * (this.sig(e.pl, "sig.maestro") ? 0.3 : 1) * (taking(this, e) === "ply" ? 0 : 1) * (outlet(this, e) ? REB.risk : 1), 0, 0.85);
       if (p > best.p) best = { p, by: d.i, at: u };
     }
     return best;
@@ -1273,7 +1275,7 @@ export class HoopSim {
     b.py = e.y;
     b.pz = 4.6;
     // A passer's rating is how hard and how flat he throws it: a 90 gets it there half again as fast as a 50.
-    const speed = 50 + (fineOf(e.pl).pac - 70) * 0.45 + zips(this, e) + (taking(this, e) === "ply" ? FULL.ply.zip : 0);
+    const speed = 50 + (fineOf(e.pl).pac - 70) * 0.45 + zips(this, e) + (taking(this, e) === "ply" ? FULL.ply.zip : 0) + (outlet(this, e) ? REB.zip : 0);
     b.pT = Math.max(6, Math.round((Math.hypot(t.x - e.x, t.y - e.y) / speed) * HZ));
     b.lob = lob;
     if (this.arc) this.arc.stunt = lob && stunting(this) ? { press: -1, glass: null } : null;
@@ -1466,7 +1468,8 @@ export class HoopSim {
 
   /** A defender leaves the floor. Timed so he is at the top as the ball leaves, it bothers the shot most. */
   doContest(d: Ent) {
-    if (d.jump > 0 || d.stun > 0) return;
+    if ((d.jump > 0 && !upAgain(this, d)) || d.stun > 0) return;
+    offHisShot(this, d);
     if (this.arc && d.side === 1) return arcContest(this, d);
     // Something to go up for: a shot on its way up near him, or a ball coming off the rim.
     const up = this.ents.some((o) => o.side !== d.side && o.shot && o.shot.rel < 0 && Math.hypot(o.x - d.x, o.y - d.y) < 9.5);
@@ -3335,6 +3338,7 @@ export class HoopSim {
       this.playT = 60;
       for (const e of this.ents) e.slot = -1;
     } else this.endTrip({ k: this.blockBy >= 0 ? "block" : "miss", pts: 0, e: this.lastMiss.e, by: this.blockBy, three: this.lastMiss.three });
+    if (boardUp(this, best)) this.breakUntil = this.n + REB.run;
   }
 
   /** Shootaround: the ball is thrown back out to the shooter. */
