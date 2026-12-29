@@ -308,7 +308,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   const has = new Set(step.facts.map((f) => f.k));
   // The world files wins, losses and big moments; anything it left out is filed here so the story always has them.
   const extra: Fact[] = [];
-  if (!has.has("game.win") && !has.has("game.loss")) extra.push({ k: r.won ? "game.win" : "game.loss", v: ask.them.ab });
+  if (!has.has("game.win") && !has.has("game.loss") && !has.has("game.tie")) extra.push({ k: r.won ? "game.win" : "game.loss", v: ask.them.ab });
   if (!has.has("game.big")) for (const m of r.moments.filter((x) => x.text.length > 14).slice(0, 2)) extra.push({ k: "game.big", v: m.k, t: m.text });
   const followers = Math.round(followersAfter(s, now.stage, ovrOf(k, s.player), r.grade) * (step.player?.fans ?? 1));
   let mid2: CareerSave = { ...take(k, mid, step, extra), story: { ...s.story, followers } };

@@ -200,7 +200,10 @@ export function fillRoster(save: RebuildSave, t: number) {
     const vets = rosterOf(save, t).filter((x) => x.st === "ps" && x.exp > 2).length;
     const p = bestFree((x) => x.exp <= 2 && x.age <= 25) ?? (vets < 6 ? bestFree((x) => x.exp <= 9 && x.age <= 29) : undefined);
     if (!p) break;
-    sign(p, true);
+    // (Career's man, good enough for the 53: he takes the weakest one's place there. A star who turned his offers down was on the practice squad.)
+    const last = p.id === save.own ? rosterOf(save, t).filter((x) => x.st === "act" && x.p === p.p).sort((a, b) => keepScore(a) - keepScore(b))[0] : undefined;
+    if (last && keepScore(p) > keepScore(last) && releasePlayer(save, last.id, t).ok) sign(p, false);
+    else sign(p, true);
   }
 }
 

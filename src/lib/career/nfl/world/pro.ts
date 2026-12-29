@@ -134,10 +134,12 @@ export function proTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   if (!me) return [{ id: "p:week", kind: "advance", title: "Waiting", note: "You're not in the league right now." }];
   const wk = save.week;
   if (me.t < 0) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: free agent`, note: "Stay ready. A team can call any week." }, skipTodo(wk <= 18)];
+  const g = proGameOf(save, me.t);
+  // (Out of it, or never in it: nobody needs him well by then.)
+  if (!g && wk >= 19 && !restsNow(save, me.t)) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: no game`, note: "Your season is over. The playoffs go on." }];
   if (me.st === "ps") return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: practice squad`, note: "You practice with the team and wait for a call-up." }, skipTodo(wk <= 18)];
   if (me.inj && me.inj.w > 0) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: out hurt`, note: `${me.inj.t}. ${me.inj.w >= 99 ? "Out for the season." : `${me.inj.w} more week${me.inj.w === 1 ? "" : "s"}.`}` }];
-  const g = proGameOf(save, me.t);
-  if (!g) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: no game`, note: wk < 19 ? "A week off." : restsNow(save, me.t) ? "Your team is the top seed and has this week off. You play in the next round." : "Your season is over. The playoffs go on." }];
+  if (!g) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: no game`, note: wk < 19 ? "A week off." : "Your team is the top seed and has this week off. You play in the next round." }];
   const out: Todo[] = [];
   const key = `${save.season}:${wk}`;
   if (DRILLS_ON && !(pro.drilled ?? []).includes(key)) {
@@ -266,7 +268,8 @@ export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fa
     facts.push({ k: "injury", v: r.injury.what, t: `${r.injury.what}: out ${r.injury.weeks} week${r.injury.weeks === 1 ? "" : "s"}` });
   }
   const opp = save.teams[home ? played.a : played.h];
-  facts.push({ k: r.won ? "game.win" : "game.loss", v: opp?.ab ?? "", t: `${r.won ? "Beat" : "Lost to"} the ${opp?.n ?? ""} ${r.score[0]}-${r.score[1]}` });
+  const level = r.score[0] === r.score[1];
+  facts.push({ k: r.won ? "game.win" : level ? "game.tie" : "game.loss", v: opp?.ab ?? "", t: `${r.won ? "Beat" : level ? "Tied" : "Lost to"} the ${opp?.n ?? ""} ${r.score[0]}-${r.score[1]}` });
   for (const m of r.moments.slice(0, 2)) if (m.k !== "game.win" && m.k !== "game.loss") facts.push({ k: m.k, v: opp?.ab ?? "", t: m.text });
   if (played.po === 4 && r.won) {
     facts.push({ k: "title", v: "pro", t: "Won the championship" });

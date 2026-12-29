@@ -4,7 +4,7 @@ import { ArrowUp, Mail, Sparkles, Star } from "lucide-react";
 import type { CareerSport, GameAsk, GameResult } from "@/lib/career/contract";
 import { RARITIES } from "@/lib/career/contract";
 import type { Kit, Out } from "@/lib/career/core";
-import { followers, gameLine } from "@/lib/career/stats";
+import { followers, gameLine, oneStat } from "@/lib/career/stats";
 import { towardLine } from "@/lib/career/practice";
 import { isOffer, newsOf } from "@/lib/career/week";
 import { useArcade } from "./arcade-place";
@@ -35,14 +35,15 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, col
   const arcade = useArcade();
   const { news, rest } = arcade ? newsOf(out.notes, badly) : { news: [], rest: out.notes };
   // (Arcade: the one line under his grade. The rest of the night sits smaller, further down.)
-  const headline = line.slice(0, 2).map((x) => `${x.v} ${x.name.charAt(0).toLowerCase()}${String(x.v) === "1" ? x.name.slice(1).replace(/ches$/, "ch").replace(/s$/, "") : x.name.slice(1)}`).join(", ");
+  const headline = line.slice(0, 2).map((x) => `${x.v} ${((n) => n.charAt(0).toLowerCase() + n.slice(1))(String(x.v) === "1" ? oneStat(x.name) : x.name)}`).join(", ");
+  const level = result.score[0] === result.score[1];
   const score = (
     <div className={arcade ? "ar-score" : "cr-score"} style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
       <span data-won={result.won ? "1" : undefined}>
         <small>{ask.us.ab}</small>
         <b>{result.score[0]}</b>
       </span>
-      <span data-won={result.won ? undefined : "1"}>
+      <span data-won={result.won || level ? undefined : "1"}>
         <small>{ask.them.ab}</small>
         <b>{result.score[1]}</b>
       </span>
@@ -56,7 +57,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, col
   const main = onNextGame ? { label: "Next game", go: onNextGame } : out_.find((x) => x.main)!;
   const small = out_.filter((x) => onNextGame || !x.main);
   return (
-    <Page title={result.won ? "Win" : "Loss"} onBack={onDone} style={arcade ? ({ "--hm-room": headerRoom(ask.us.c, ask.us.c2 ?? "").room } as React.CSSProperties) : undefined} foot={small.length ? (
+    <Page title={result.won ? "Win" : level ? "Tie" : "Loss"} onBack={onDone} style={arcade ? ({ "--hm-room": headerRoom(ask.us.c, ask.us.c2 ?? "").room } as React.CSSProperties) : undefined} foot={small.length ? (
       <div className="ar-foot grid w-full gap-1">
         <button type="button" onClick={main.go} className="rx-cta">{main.label}</button>
         <div className="ar-small flex justify-center gap-2">
@@ -69,7 +70,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, col
       <button type="button" onClick={main.go} className="rx-cta">{main.label}</button>
     )}>
       {arcade ? (
-        <div className="ar-top" data-loss={result.won ? undefined : "1"}>
+        <div className="ar-top" data-loss={result.won || level ? undefined : "1"}>
           <div className="ar-stage">
             <HisFigure kit={kit} save={out.save} colors={colors} mood={afterGame({ us: result.score[0], them: result.score[1], sport: ask.sport, greatGame: result.grade >= 80, hurt: !!result.injury })} className="ar-fig" />
           </div>
@@ -104,7 +105,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, col
             {line.slice(2, 6).map((x) => (
               <div key={x.k}>
                 <dd>{x.v}</dd>
-                <dt>{String(x.v) === "1" ? x.name.replace(/ches$/, "ch").replace(/s$/, "") : x.name}</dt>
+                <dt>{String(x.v) === "1" ? oneStat(x.name) : x.name}</dt>
               </div>
             ))}
           </dl>
@@ -147,7 +148,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, col
           Box score
         </button>
       )}
-      {box && result.box && <BoxPage sport={sport} box={result.box} us={ask.us.name} them={ask.them.name} head={`${result.won ? "Won" : "Lost"} ${result.score[0]}-${result.score[1]}`} onBack={() => setBox(false)} />}
+      {box && result.box && <BoxPage sport={sport} box={result.box} us={ask.us.name} them={ask.them.name} head={`${result.won ? "Won" : level ? "Tied" : "Lost"} ${result.score[0]}-${result.score[1]}`} onBack={() => setBox(false)} />}
       {(ask.goals?.length ?? 0) > 0 && (
         <ul className="rx-panel rx-rows mt-4">
           {ask.goals!.map((g, i) => (
