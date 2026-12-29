@@ -112,9 +112,10 @@ function wayOn(k: BehindKit, { box, add, seen }: Pick<ReturnType<typeof kitOf>, 
         const how = seen(col(hex), air + 0.06, 0.8);
         add(new THREE.PlaneGeometry(long, tall), col(hex), new THREE.Matrix4().makeTranslation(face, y + tall / 2, from + long / 2).multiply(turn), glow ? { dayGlow: how.dayGlow, glow } : how);
       };
-      pane(z + 0.6, w - 1.2, 0.4, 6.4, "#5a6a74");
+      // (Three windows to a shop front, warm and not all alike: one long lit band was a strip light.)
+      for (let n = 0; n < 3; n++) pane(z + 0.8 + (n * (w - 1.2)) / 3, (w - 1.2) / 3 - 1.1, 0.9, 5, "#5a6a74", new THREE.Color(0.85, 0.5, 0.2).multiplyScalar((0.1 + 0.4 * rnd() ** 2) * (1 - air * 0.6)));
       for (let y = 9.5; y + 5 < h - 1; y += 8)
-        for (let n = Math.floor(w / 6), k2 = 0; k2 < n; k2++) pane(z + (w * (k2 + 0.3)) / n, (w * 0.4) / n, y, 4.8, "#4d6478", rnd() < 0.2 ? new THREE.Color(0.7, 0.47, 0.22).multiplyScalar(1 - air * 0.6) : undefined);
+        for (let n = Math.floor(w / 6), k2 = 0; k2 < n; k2++) pane(z + (w * (k2 + 0.3)) / n, (w * 0.4) / n, y, 4.8, "#4d6478", rnd() < 0.34 ? new THREE.Color(0.98, 0.66, 0.3).multiplyScalar(1 - air * 0.6) : undefined);
       z += w + 0.6;
     }
   }
@@ -124,6 +125,10 @@ function wayOn(k: BehindKit, { box, add, seen }: Pick<ReturnType<typeof kitOf>, 
       box(x - 0.45, x + 0.45, 0, 6, z, z + 0.9, col("#7a5a44"), 0.1 + z / 1500);
       // (Round heads of leaves, two to a tree: square ones were green crates.)
       const leaf = col(i % 2 ? "#5f9070" : "#4f8064"), air = 0.1 + z / 1500;
+      // (A lamp between each two trees: after dark they lead the eye down the way.)
+      const lamp = col("#4a4f5c"), head = seen(col("#d8d2c0"), air);
+      box(x - 0.15, x + 0.15, 0, 11, z + 22, z + 22.3, lamp, air);
+      add(new THREE.IcosahedronGeometry(0.75, 0), col("#d8d2c0"), new THREE.Matrix4().makeTranslation(x, 11.6, z + 22.15), { dayGlow: head.dayGlow, glow: new THREE.Color(1.25, 0.9, 0.5).multiplyScalar(1 - air * 0.45) });
       for (const [dx, y, r] of [[0, 7.6, 2.9], [-side * 0.9, 9.8, 2.1]] as const) add(new THREE.IcosahedronGeometry(1, 1), leaf, new THREE.Matrix4().compose(new THREE.Vector3(x + dx, y, z + 0.4), new THREE.Quaternion(), new THREE.Vector3(r, r * 0.95, r)), seen(leaf, air));
     }
   }

@@ -102,6 +102,11 @@ export function bay(o: { n: { value: number }; t: { value: number }; sun: THREE.
           float column = step(0.4, h2(vec2(floor((a + tear) * 70.0), 3.0)));
           day = mix(day, i == 0 ? vec3(0.9, 0.76, 0.72) : vec3(0.03, 0.09, 0.26), k * torn * smoothstep(0.02, 0.45, far) * (i == 0 ? 0.85 : 0.5 + 0.45 * column));
         }
+        // The hills over there stand in the last of the water, dark and ragged; short upright breaks cut the long stripes into water.
+        float ragged = vn(vec2(a * 26.0, 4.0)) * 0.12;
+        day = mix(day, vec3(0.16, 0.34, 0.4), smoothstep(0.66 - ragged, 0.82, far) * (0.35 + 0.45 * torn));
+        float chop = vn(vec2(a * 150.0 + t * 0.2, row * 1.1 - t * 0.3));
+        day *= 1.0 + (chop - 0.5) * 0.3 * small * (1.0 - smoothstep(0.6, 0.85, far));
         day *= tint;
         // (While the sky is red the backs of the waves are too.)
         day = mix(day, mix(vec3(0.1, 0.13, 0.27), vec3(0.86, 0.46, 0.45), clamp(lean * 0.62 * (0.5 + 0.5 * far) + crest * 0.3, 0.0, 1.0)) + sunC * glow * (0.07 + 0.34 * crest + 0.12 * lean) * vec3(1.0, 0.72, 0.42), gold * 0.86 * (1.0 - clamp(foam, 0.0, 1.0) * 0.8));
