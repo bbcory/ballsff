@@ -46,7 +46,7 @@ import {
 import { priorSeason, record } from "@/lib/rebuild/hq";
 import { AGE_NOTE, agePhase, keepBrief, leagueRooms, NEED_LABEL, ordinal, schemeFit, slotOn, teamNeeds, trendOf } from "@/lib/rebuild/insight";
 import { changeBrief } from "@/lib/rebuild/dev-view";
-import { capOutlook, capSheetNow, PS_MAX, releasePlayer, rosterMax } from "@/lib/rebuild/office";
+import { capOutlook, capSheetNow, PS_MAX, PS_TOP, releasePlayer, rosterMax } from "@/lib/rebuild/office";
 import { GOAL_LABEL } from "@/lib/rebuild/owner";
 import { advanceOffseason, autoCutdown, beginOffseason, blocker, keepers, moveToPracticeSquad } from "@/lib/rebuild/offseason";
 import { POSITIONS } from "@/lib/rebuild/positions";
@@ -1282,7 +1282,7 @@ function CutdownCard({ save, update, openPlayer }: Props) {
                 onClick={() => openPlayer(p.id)}
               />
             </div>
-            {p.exp <= 2 && (
+            {p.exp <= 2 && p.ovr <= PS_TOP && (
               <RowBtn quiet label={`Move ${p.n} to the practice squad`} onClick={() => act(update, (s) => moveToPracticeSquad(s, p.id), `${p.n} to the practice squad.`)}>
                 PS
               </RowBtn>
