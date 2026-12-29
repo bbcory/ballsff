@@ -5,6 +5,8 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { askConfirm } from "@/components/confirm-host";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Minus, Plus, Sparkles, X } from "lucide-react";
 import { fmtMoney, lastSeason } from "@/lib/rebuild/contracts";
 import { classGrades } from "@/lib/rebuild/draft";
@@ -393,6 +395,19 @@ function ResignCard({ save, update, openPlayer }: Props) {
     .slice(0, 12);
   const tagUsed = off?.tags[String(me)];
   const open = list.filter((p) => !off?.talks[p.id]?.done);
+  // A franchise or transition tag is the one a team gets all year, so the new look asks first.
+  const tag = async (p: Player, k: TagKind) => {
+    if (arcadeOn() && (k === "F" || k === "T")) {
+      const name = k === "F" ? "Franchise" : "Transition";
+      const ok = await askConfirm({
+        title: `${name} tag ${p.n}?`,
+        description: `One year at ${fmtMoney(tagCost(save, p, k))}. It uses your one tag this year.`,
+        confirmLabel: `${name} tag`,
+      });
+      if (!ok) return;
+    }
+    act(update, (s) => applyTag(s, p.id, k), `${p.n} tagged.`);
+  };
   const askTotal = open.filter((p) => slotOn(save, me, p).starter).reduce((s, p) => s + marketAsk(save, p).apy, 0);
   return (
     <>
@@ -477,9 +492,12 @@ function ResignCard({ save, update, openPlayer }: Props) {
                         {kind === "ufa" ? "Make an offer" : "Offer a deal"}
                       </RowBtn>
                       {tags.map((k) => (
-                        <RowBtn key={k} quiet onClick={() => act(update, (s) => applyTag(s, p.id, k), `${p.n} tagged.`)}>
-                          {k === "F" ? "Franchise" : k === "T" ? <Hard w="nfl.transition">Transition</Hard> : k === "R" ? <Hard w="nfl.tender">Tender</Hard> : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
-                        </RowBtn>
+                        <span key={k} className="inline-flex items-center">
+                          <RowBtn quiet onClick={() => void tag(p, k)}>
+                            {k === "F" ? "Franchise" : k === "T" ? "Transition" : k === "R" ? "Tender" : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
+                          </RowBtn>
+                          {k === "T" ? <Hard w="nfl.transition" /> : k === "R" ? <Hard w="nfl.tender" /> : null}
+                        </span>
                       ))}
                     </div>
                   </>
