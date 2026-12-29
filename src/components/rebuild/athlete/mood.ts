@@ -34,6 +34,9 @@ export interface Features {
   /** Eyes: wider open (+) or narrower; the lower lid up (a real smile). */
   eyes: number;
   under: number;
+  /** Shut outright (1), over any blink; happy tears down the cheeks (0 to 1). */
+  shut: number;
+  tears: number;
   /** Where he looks: to his left, up. */
   left: number;
   up: number;
@@ -46,7 +49,7 @@ export interface Features {
   tip: number;
   shoulders: number;
 }
-const NONE: Features = { smile: 0, skew: 0, open: 0, wide: 0, press: 0, teeth: 0, brow: 0, inner: 0, one: 0, eyes: 0, under: 0, left: 0, up: 0, fold: 0, frown: 0, down: 0, turn: 0, tip: 0, shoulders: 0 };
+const NONE: Features = { smile: 0, skew: 0, open: 0, wide: 0, press: 0, teeth: 0, brow: 0, inner: 0, one: 0, eyes: 0, under: 0, shut: 0, tears: 0, left: 0, up: 0, fold: 0, frown: 0, down: 0, turn: 0, tip: 0, shoulders: 0 };
 const KEYS = Object.keys(NONE) as (keyof Features)[];
 const LOOKS: Record<Mood, Partial<Features>> = {
   calm: {},
@@ -71,13 +74,14 @@ export function says(t: number, seed: number): { open: number; wide: number } {
   return { open: Math.sin(Math.PI * u) ** 0.8 * (0.4 + 0.45 * r(1)) * rest, wide: (r(2) - 0.62) * 0.55 };
 }
 
-/** What his head's paint offers (arcade.ts puts it there): `mouth` is curve, open, inner brow, both brows; `lips` open, curve, teeth, wide; `lines` fold, frown, one corner, press; `more` his left brow, gaze. */
+/** What his head's paint offers (arcade.ts puts it there): `mouth` is curve, open, inner brow, both brows; `lips` open, curve, teeth, wide; `lines` fold, frown, one corner, press; `more` his left brow, gaze; `wet` eyes shut, tears. */
 interface Paint {
   mouth: THREE.Vector4;
   eyes: THREE.Vector2;
   lips: THREE.Vector4;
   lines: THREE.Vector4;
   more: THREE.Vector3;
+  wet: THREE.Vector2;
 }
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 /** Pure: those numbers for one moment. `talk` (0 to 1): he is speaking, `say` how his mouth is just then. All zero: his own face. */
@@ -91,6 +95,7 @@ export function painted(n: Features, talk = 0, say = { open: 0, wide: 0 }) {
     lips: [clamp(n.open * (1 - 0.45 * talk) + say.open * talk, 0, 1), clamp(n.smile * (1 - 0.15 * talk), -1, 1), Math.max(n.teeth, clamp(1.4 * say.open - 0.5, 0, 0.6) * talk) * clamp(1 + 4 * (wide + 0.1), 0, 1), wide] as const,
     lines: [n.fold, n.frown, n.skew, n.press * (1 - talk)] as const,
     more: [0.0052 * n.one, 0.0046 * n.left, 0.0034 * n.up] as const,
+    wet: [clamp(n.shut, 0, 1), clamp(n.tears, 0, 1)] as const,
   };
 }
 
@@ -147,7 +152,7 @@ export class Face {
     // (A laugh goes on after the words: his shoulders and his mouth shake with it.)
     const shakes = this.mood === "laugh" ? n.open * (1 - w) * Math.max(0, Math.sin(t * 1.7 + 0.6)) * Math.sin(t * 19) : 0;
     for (const k of this.paints) {
-      k.mouth.set(...p.mouth), k.eyes.set(...p.eyes), k.lips.set(...p.lips), k.lines.set(...p.lines), k.more.set(...p.more);
+      k.mouth.set(...p.mouth), k.eyes.set(...p.eyes), k.lips.set(...p.lips), k.lines.set(...p.lines), k.more.set(...p.more), k.wet.set(...p.wet);
       if (shakes) k.lips.x = clamp(k.lips.x + 0.12 * shakes, 0, 1);
     }
     // Head and shoulders, over whatever they do already.
