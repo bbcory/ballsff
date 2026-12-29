@@ -3,6 +3,7 @@
  * quarter-by-quarter line, the star of your side and how the two teams compare.
  * Used by franchise games and exhibition games.
  */
+import { yds } from "@/lib/rebuild/yards";
 import { useEffect } from "react";
 import { TeamMark } from "@/components/rebuild/kit";
 import type { GameResult } from "@/lib/rebuild/sim";
@@ -20,9 +21,9 @@ export function gameScore(s: StatLine): number {
 /** His night in one line: the part of the box score that got him here. */
 export function statText(s: StatLine): string {
   const parts: string[] = [];
-  if (n(s.pa) >= 8) parts.push(`${n(s.pc)}/${n(s.pa)}, ${n(s.py)} yds${n(s.ptd) ? `, ${n(s.ptd)} TD` : ""}${n(s.int) ? `, ${n(s.int)} INT` : ""}`);
-  if (n(s.ra) >= 4 || n(s.rtd) > 0) parts.push(`${n(s.ra)} car, ${n(s.ry)} yds${n(s.rtd) ? `, ${n(s.rtd)} TD` : ""}`);
-  if (n(s.rc) > 0) parts.push(`${n(s.rc)} rec, ${n(s.wy)} yds${n(s.wtd) ? `, ${n(s.wtd)} TD` : ""}`);
+  if (n(s.pa) >= 8) parts.push(`${n(s.pc)}/${n(s.pa)}, ${yds(n(s.py))}${n(s.ptd) ? `, ${n(s.ptd)} TD` : ""}${n(s.int) ? `, ${n(s.int)} INT` : ""}`);
+  if (n(s.ra) >= 4 || n(s.rtd) > 0) parts.push(`${n(s.ra)} car, ${yds(n(s.ry))}${n(s.rtd) ? `, ${n(s.rtd)} TD` : ""}`);
+  if (n(s.rc) > 0) parts.push(`${n(s.rc)} rec, ${yds(n(s.wy))}${n(s.wtd) ? `, ${n(s.wtd)} TD` : ""}`);
   if (!parts.length) {
     const d: string[] = [];
     if (n(s.tk)) d.push(`${n(s.tk)} tkl`);

@@ -2,6 +2,7 @@
  * Career · Football world — pieces every stage shares: a season run (his schedule, totals, grades),
  * taking a finished game into it, the weekly off-the-field choice and its effects, cast names.
  */
+import { yds } from "@/lib/rebuild/yards";
 import { addToBook, bookRows } from "../../box";
 import type { BoxScore, CareerPlayer, Fact, GameResult, Person, SeasonLine, Squad, Stage } from "../../contract";
 import type { NflWorld, SchedGame, SeasonRun, TeamTag } from "./state";
@@ -58,9 +59,9 @@ export const record = (run: SeasonRun) => {
 export function statLine(s: Record<string, number>): string {
   const parts: string[] = [];
   const g = (k: string) => s[k] ?? 0;
-  if (g("att")) parts.push(`${g("cmp")}/${g("att")}, ${g("pyd")} yds, ${g("ptd")} TD${g("int") ? `, ${g("int")} INT` : ""}`);
-  if (g("car") >= 3 || g("rtd")) parts.push(`${g("car")} car, ${g("ryd")} yds${g("rtd") ? `, ${g("rtd")} TD` : ""}`);
-  if (g("tgt")) parts.push(`${g("rec")} rec, ${g("recyd")} yds${g("rectd") ? `, ${g("rectd")} TD` : ""}`);
+  if (g("att")) parts.push(`${g("cmp")}/${g("att")}, ${yds(g("pyd"))}, ${g("ptd")} TD${g("int") ? `, ${g("int")} INT` : ""}`);
+  if (g("car") >= 3 || g("rtd")) parts.push(`${g("car")} car, ${yds(g("ryd"))}${g("rtd") ? `, ${g("rtd")} TD` : ""}`);
+  if (g("tgt")) parts.push(`${g("rec")} rec, ${yds(g("recyd"))}${g("rectd") ? `, ${g("rectd")} TD` : ""}`);
   if (g("tkl") || g("sack") || g("pd") || g("dint")) {
     const d = [`${g("tkl")} tkl`];
     if (g("tfl")) d.push(`${g("tfl")} TFL`);
