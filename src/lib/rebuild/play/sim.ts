@@ -26,7 +26,7 @@ import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole"
 import { goalYards, mindedAt, pushed } from "./goal";
 import { RULES, type Ctx, type Take, type TakeRule } from "./takes";
 import { BAT, CARRY, CHASE, CLEAN, COVER, craft, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, shy, STACKED, STAR, star, SURGE, TACKLE } from "./rated";
-import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
+import { DEEP, LAST, LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
 
 export const DT = 1 / 60;
@@ -1429,6 +1429,12 @@ export class PlaySim {
   private met = false;
   /** He has had his one go at this throw. */
   private batted = false;
+  /** The deepest safety who can still play, or nobody (the runner is past him, or far enough gone). */
+  private lastMan(c: Ent): Ent | null {
+    let last: Ent | null = null;
+    if (c.y < LAST.until) for (const e of this.ents) if (e.role.startsWith("S") && e.side === "d" && !e.man && !e.blk && e.stun <= 0 && e.y > c.y && (!last || e.y > last.y)) last = e;
+    return last;
+  }
   /** Arcade career: the lane he sees (his Vision), or null: too early, too late, or he never does. */
   lane: Lane | null = null;
   private finder: LaneFinder | null = null;
@@ -3198,6 +3204,12 @@ export class PlaySim {
         for (let i = 0; i < 3; i++) lead = Math.min(2.2, dist(e.x, e.y, carrier.x + carrier.vx * lead, carrier.y + carrier.vy * lead) / sp);
         // Near the line there are blockers and cutbacks to respect, so nobody takes a perfect angle there; in the open field they do.
         lead *= carrier.y > 4 ? 1 : 0.35;
+        // (Career: the last man stays over the top. sight.ts DEEP.)
+        if (DEEP.honest && star && this.o.rated === carrier.id && this.o.play.run && !this.scramble && e === this.lastMan(carrier) && e.y - carrier.y > LAST.meets) {
+          this.go(e, clamp(carrier.x + carrier.vx * 0.4, 0.5, FIELD_W - 0.5), carrier.y + LAST.cushion, sp, dt);
+          e.pose = "run";
+          continue;
+        }
         // Safeties are the last line: until the runner is through the front they fill downhill under control and
         // mirror him from depth, so one missed tackle at the line isn't a touchdown.
         if (e.role.startsWith("S") && !e.man && carrier.y < 3 && e.y > carrier.y + 4) this.go(e, clamp(carrier.x + carrier.vx * 0.5, 0.5, FIELD_W - 0.5), Math.max(6, carrier.y + 5), sp * 0.8, dt);
