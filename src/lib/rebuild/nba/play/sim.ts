@@ -20,6 +20,8 @@ import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, 
 import { KEY, keyedCost, keying } from "./keyed";
 import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
+import { ownStep } from "./takeovers";
+import { anew, forget } from "./takeovers/base";
 import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, nose, inTheAir, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
 import { roomy } from "./glass";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
@@ -2013,7 +2015,7 @@ export class HoopSim {
   bx(pl: PPlayer, id: BadgeId): number {
     const c = this.career;
     if (!c) return 0;
-    const v = fxOf(pl, id) + (pl.id === c.id && this.n < this.sigUntil ? (pl.cx?.hot?.[id] ?? 0) : 0);
+    const v = fxOf(pl, id) + (pl.id === c.id && this.n < this.sigUntil && !anew(this, pl.cx?.sig) ? (pl.cx?.hot?.[id] ?? 0) : 0);
     return SHARES.has(id) ? Math.min(0.92, v) : v;
   }
   /** His badge did something: tell the screen (once a trip for each badge, and only for the person's own player). */
@@ -2056,15 +2058,18 @@ export class HoopSim {
     this.sigLeft = left;
     this.sigBall = this.offTeam;
     this.sigUntil = left > 0 ? Number.MAX_SAFE_INTEGER : -1;
+    forget(this);
   }
   /** His takeover went out: his other one is next. Kept on him, so it is still that one's turn after he has sat. */
   private nextSig() {
     const cx = this.career ? this.rosters[this.career.team].find((p) => p.id === this.career!.id)?.cx : undefined;
     if (!cx?.also || !cx.sig || !cx.kind) return;
-    const was = { sig: cx.sig, kind: cx.kind, ...(cx.hot ? { hot: cx.hot } : {}) };
+    const was = { sig: cx.sig, kind: cx.kind, ...(cx.hot ? { hot: cx.hot } : {}), ...(cx.rare ? { rare: cx.rare } : {}) };
     [cx.sig, cx.kind] = [cx.also.sig, cx.also.kind];
     if (cx.also.hot) cx.hot = cx.also.hot;
     else delete cx.hot;
+    if (cx.also.rare) cx.rare = cx.also.rare;
+    else delete cx.rare;
     cx.also = was;
   }
   /** With the tap: trips go by, and one he never used comes on by itself late in the game. */
@@ -2081,7 +2086,7 @@ export class HoopSim {
   /** Is this player's signature ability `id` lit right now? Returns what it is worth, or 0. */
   sig(pl: PPlayer, id: BadgeId): number {
     const c = this.career;
-    if (!c || pl.id !== c.id || pl.cx?.sig !== id || this.n >= this.sigUntil) return 0;
+    if (!c || pl.id !== c.id || pl.cx?.sig !== id || this.n >= this.sigUntil || anew(this, id)) return 0;
     return fxOf(pl, id);
   }
   /** Good plays charge it; at 100 it lights for 25 seconds and starts again from nothing. */
@@ -2205,7 +2210,7 @@ export class HoopSim {
 
   step() {
     this.n++;
-    if (this.career?.tap) this.sigStep();
+    if (this.career?.tap) this.sigStep(), ownStep(this);
     this.pin();
     if (this.career && this.phase === "live" && this.me()) this.handSec += DT;
     if (this.mode === "half") {

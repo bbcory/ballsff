@@ -1,0 +1,91 @@
+/**
+ * Rebuild NBA · Gameday — fifteen takeovers, each with one thing of its own (TAKEOVERS-BASKETBALL.md). The part they share. Pure.
+ *
+ * Told apart by the takeover's own id, not by its kind. Only for the person's own man, in an arcade career game where he turns it on himself
+ * (`career.tap`): ranked, online, Park, franchise and the old look never get here. One file for each kind beside this one holds its three rules.
+ *
+ * To build one: ask `owns(sim, e, id)` where the rules have to know, keep what it has to remember in `mem(sim)`, say in the kind's file what goes on
+ * from step to step (`step`) and what is seen on the floor (`sights`). Nothing here may roll `sim`'s dice while no takeover is on.
+ */
+import type { Ent, HoopSim } from "../sim";
+import type { Take } from "../takeover";
+
+export type OwnId =
+  | "sig.downhill" | "hot.fin" | "pure.fin"
+  | "sig.zone" | "hot.sht" | "pure.sht"
+  | "sig.maestro" | "hot.ply" | "pure.ply"
+  | "sig.lockin" | "hot.def" | "pure.def"
+  | "sig.glass" | "hot.reb" | "pure.reb";
+/** Every one of them, by the name he knows it by, and its kind. */
+export const OWN: Record<OwnId, { name: string; kind: Take }> = {
+  "sig.downhill": { name: "Downhill Attack", kind: "fin" },
+  "hot.fin": { name: "Rim Rocker", kind: "fin" },
+  "pure.fin": { name: "Through Contact", kind: "fin" },
+  "sig.zone": { name: "Automatic", kind: "sht" },
+  "hot.sht": { name: "Tough Shot Maker", kind: "sht" },
+  "pure.sht": { name: "From Anywhere", kind: "sht" },
+  "sig.maestro": { name: "Dime Time", kind: "ply" },
+  "hot.ply": { name: "Ankle Breaker", kind: "ply" },
+  "pure.ply": { name: "Everybody Eats", kind: "ply" },
+  "sig.lockin": { name: "Lockdown", kind: "def" },
+  "hot.def": { name: "Rim Protector", kind: "def" },
+  "pure.def": { name: "Nightmare", kind: "def" },
+  "sig.glass": { name: "Glass Cleaner", kind: "reb" },
+  "hot.reb": { name: "Second Chance", kind: "reb" },
+  "pure.reb": { name: "Board Boss", kind: "reb" },
+};
+/**
+ * The kinds where all three do their own thing: what they shared (takeover.ts FULL), the badge numbers and the old signature numbers are gone there. A kind goes in
+ * only when all three of it are built and measured, or one of them would still do the old thing. (Tests and films put a kind in for themselves, and take it out again.)
+ */
+export const LIVE = new Set<Take>();
+
+/** Is it his own man, with a takeover on that has its own thing? Then which one. */
+export function own(sim: HoopSim, e: Ent | null | undefined): OwnId | null {
+  const c = sim.career;
+  if (!LIVE.size || !c?.tap || !sim.arc || !e || sim.n >= sim.sigUntil || e.team !== c.team || e.pl.id !== c.id) return null;
+  const id = e.pl.cx?.sig as OwnId | undefined;
+  return id && id in OWN && LIVE.has(OWN[id].kind) ? id : null;
+}
+export const owns = (sim: HoopSim, e: Ent | null | undefined, id: OwnId): boolean => own(sim, e) === id;
+/** Does the takeover he carries (on or not) work the new way in this game? Then its old numbers count for nothing. */
+export const anew = (sim: HoopSim, sig: string | undefined): boolean => LIVE.size > 0 && !!sim.career?.tap && !!sim.arc && !!sig && sig in OWN && LIVE.has(OWN[sig as OwnId].kind);
+/** How rare his is, 0 (Bronze) … 1 (Legend): how strong its one thing may be. */
+export const rare = (e: Ent): number => (Math.min(5, Math.max(1, e.pl.cx?.rare ?? e.pl.cx?.b?.[e.pl.cx.sig ?? ""] ?? 1)) - 1) / 4;
+
+/** What is seen on the floor while it is on, in feet. How it looks is the screen's business (gameday/takeover-floor.ts). */
+export type Sight =
+  /** A line across the floor, `r` from the rim; `at` 0 … 1: how near he is to where it counts. */
+  | { k: "line"; r: number; at: number }
+  /** A place on the floor that is lit. */
+  | { k: "spot"; x: number; y: number; r: number }
+  /** A ring where something comes down: sure (gold) or a good guess (gray). `at` 0 … 1: how far it has closed. */
+  | { k: "ring"; x: number; y: number; r: number; sure: boolean; at: number }
+  /** A man who glows, or lifts his hand: he is the one to throw it to. */
+  | { k: "man"; e: number; how: "glow" | "hand" }
+  /** Something trails behind him: his feet on the floor, or his hands. */
+  | { k: "trail"; e: number; of: "feet" | "hands" };
+
+/** What one of them remembers while it is on. Empty again each time one comes on. Each kind keeps its own part, in its own file's type. */
+export interface Mem {
+  /** The step it came on. */
+  since: number;
+  fin?: unknown;
+  sht?: unknown;
+  ply?: unknown;
+  def?: unknown;
+  reb?: unknown;
+}
+const MEM = new WeakMap<HoopSim, Mem>();
+export function mem(sim: HoopSim): Mem {
+  let m = MEM.get(sim);
+  if (!m) MEM.set(sim, (m = { since: sim.n }));
+  return m;
+}
+export const forget = (sim: HoopSim): void => void MEM.set(sim, { since: sim.n });
+
+/** One kind's file: what goes on every step while one of its three is on, and what is seen of it. */
+export interface Kind {
+  step?(sim: HoopSim, me: Ent, id: OwnId): void;
+  sights?(sim: HoopSim, me: Ent, id: OwnId): Sight[];
+}
