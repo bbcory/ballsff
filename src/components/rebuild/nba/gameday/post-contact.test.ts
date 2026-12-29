@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { leanOn, POST_GAP } from "./post-contact";
+import { readFileSync } from "node:fs";
+import * as THREE from "three";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { armIn, lean, leanOn, POST_GAP, TOUCH, type Posed } from "./post-contact";
 
 const rim = { x: 0, z: -1 };
 const after = (held: { x: number; z: number }, other: { x: number; z: number }) => {
@@ -17,4 +19,49 @@ describe("two bodies leaning on each other", () => {
   it("leaves a man who is nowhere near", () => {
     expect(leanOn({ x: 0, z: 0 }, { x: 8, z: 0 }, rim)).toBeNull();
   });
+});
+
+describe("on the post poses", () => {
+  afterAll(() => vi.unstubAllGlobals());
+  it("has no arm in the other man, and leaves the feet and the ball hand", async () => {
+    const store = { getItem: (k: string) => (k === "bb-arcade" ? "1" : null), setItem: () => undefined };
+    vi.stubGlobal("localStorage", store);
+    vi.stubGlobal("window", { location: { search: "?arcade=1", href: "http://x/" }, localStorage: store });
+    vi.stubGlobal("location", { search: "?arcade=1", href: "http://x/" });
+    vi.stubGlobal("fetch", async (u: string) => new Response(readFileSync(`public${String(u).replace(/^https?:\/\/[^/]+/, "")}`)));
+    const { Athlete, Drive, loadAthletes, BI } = await import("@/components/rebuild/athlete/athlete");
+    const { want } = await import("@/components/rebuild/athlete/packs");
+    await loadAthletes("nba");
+    expect(await want("nba-post")).toBe(true);
+    const H = 6.75;
+    const men = [new Athlete(H, undefined, "arcade", true), new Athlete(H, undefined, "arcade", true)] as const;
+    const posed = men.map((m) => ({ bones: m.bones, H })) as [Posed, Posed];
+    const pose = (m: 0 | 1, id: string, u: number) => {
+      const a = men[m];
+      a.play(id as never, 1, { hold: true, in: 0.001 });
+      a.seek(u);
+      a.move({ dt: 0.5, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, hoops: true, snap: true, clock: 0, seed: 0 } as never);
+      a.finish(new Drive(), 1, true);
+      a.root.updateMatrixWorld(true);
+    };
+    const kept = () => [[0, BI.footp], [0, BI.footn], [0, BI.handn], [1, BI.footp], [1, BI.footn]].map(([m, b]) => men[m!]!.bones[b!]!.getWorldPosition(new THREE.Vector3()));
+    let before = 0;
+    let after = 0;
+    for (const [x, y] of [["ps_set", "ps_lean"], ["ps_back", "ps_ride"], ["ps_bump", "ps_give"]] as const)
+      for (let k = 0; k <= 10; k++) {
+        pose(0, x, k / 10);
+        pose(1, y, k / 10);
+        men[1].root.position.set(0, 0, -POST_GAP);
+        men[1].root.updateMatrixWorld(true);
+        const was = kept();
+        const worst = () => Math.max(armIn(posed[0], 0, posed[1]), armIn(posed[1], 0, posed[0]), armIn(posed[1], 1, posed[0]));
+        before = Math.max(before, worst());
+        lean(posed[0], posed[1], 1);
+        after = Math.max(after, worst());
+        kept().forEach((v, i) => expect(v.distanceTo(was[i]!)).toBeLessThan(1e-6));
+      }
+    console.log("arm in the other man, feet: before", before.toFixed(2), "after", after.toFixed(2));
+    expect(before).toBeGreaterThan(0.3);
+    expect(after).toBeLessThan(TOUCH + 0.05);
+  }, 120_000);
 });
