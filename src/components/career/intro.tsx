@@ -17,7 +17,7 @@ const STEPS: GuideStep[] = [
   // Under his picture, so it doesn't cover his head.
   { say: "Give your player a name and a position. Then play your first game.", at: () => document.querySelector(".ct-shuffle")?.parentElement ?? document.querySelector(".rx-page"), open: true },
   { say: "Play the whole game, just the big moments, or sim it.", at: q(".cr-ways") },
-  { say: "The gold button always shows what's next.", at: q("[data-next]") },
+  { say: "The big button always shows what's next.", at: q("[data-next]") },
   { say: "Tap City to walk around town and meet people. You can always skip it.", at: button(".hm-tiles", "City") },
   { say: "People text you here.", at: button(".rx-nav-bar", "Phone") },
 ];
