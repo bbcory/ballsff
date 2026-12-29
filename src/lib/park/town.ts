@@ -28,8 +28,8 @@ export interface CityAsk {
   next: { at: "home" | "gym" | "lot"; title: string; go: string } | null;
   /** The next game, where `next` is something else: it stays one tap away. */
   game?: { title: string } | null;
-  /** A new career's first moment (scripts/city/arrive.ts): who says the one line, and the line. */
-  arrive?: { who: string; line: string };
+  /** A new career's first moment (scripts/city/arrive.ts): who speaks, what is called from the doorway, and what is said at the door. */
+  arrive?: { who: string; first: string; line: string };
 }
 /** Which street he starts on, so that the thing is on it. */
 export const townPage = (ask?: CityAsk | null): string => (ask?.arrive ? TOWN_PAGE : ask?.next?.at === "gym" ? `${TOWN_PAGE}?place=gym` : ask?.next?.at === "lot" ? `${TOWN_PAGE}?place=field` : TOWN_PAGE);

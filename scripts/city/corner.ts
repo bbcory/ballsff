@@ -659,6 +659,8 @@ let now = await stand(daylight.n.value > 0.5);
 /** What waits only in the evening waits from sunset to sunrise (the town's own clock). */
 const itsHour = (room: TownRoom): boolean => !PLACES[room]?.evening || daylight.look.sun < 0.2;
 /** The scenes of his career that wait on this street, their marks (tale-town.ts), and the one that is being told out here. */
+// (Up here with the scenes': the pictures made while the town goes up already ask for it.)
+let arriving: ReturnType<typeof arrival> | null = null, arrived = !asked()?.arrive;
 let tale: TaleTown = NOBODY, marks: TaleMark[] = [], extras: Partial<Record<TownRoom, Cast>> = {}, telling: StreetTale | null = null, panel: ReturnType<typeof wallPanel> | null = null;
 let ms = 0;
 if (town.on) {
@@ -795,7 +797,6 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   /** The timer that takes the sign away again. */
   let told = 0;
   /** A new career's first moment (arrive.ts): once, when the cover has gone. */
-  let arriving: ReturnType<typeof arrival> | null = null, arrived = !asked()?.arrive;
   const behind = () => {
     const back = backOf(me.x, me.z, me.yaw, SEAT), c = camOf(me.x, groundY(me.x), me.z, me.yaw, hand!.view(0).pitch, back, SEAT);
     me.back = back;
@@ -892,7 +893,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       skate?.walks(u, now.scene, dt);
     }
     him(me.x, y, me.z);
-    nextAt("home", now.scene, me.x, me.z, t);
+    nextAt("home", now.scene, me.x, me.z, t, sign.style.opacity === "1");
     if (!skate?.on) treads(u, went, dt, false);
     sound.where(me.z);
     sound.speaker(me.x, me.z, me.yaw, daylight.n.value > 0.5);
