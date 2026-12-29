@@ -563,6 +563,8 @@ export class Court3D {
   private yaw = 0;
   private ringOut: THREE.Mesh;
   private drop: THREE.Mesh;
+  private dropClose: THREE.Mesh;
+  private boxed: THREE.Mesh;
   private ringIn: THREE.Mesh;
   private ringMat: THREE.MeshBasicMaterial;
   private mark: THREE.Mesh;
@@ -766,14 +768,26 @@ export class Court3D {
       this.scene.add(m);
     }
     // Career: where a ball off the rim comes down (bigman.ts).
-    const dropGeo = new THREE.RingGeometry(0.95, 1.3, 40);
-    const dropMat = new THREE.MeshBasicMaterial({ color: 0x5fe0ff, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+    // (Gold like the other good spots, thick and big, with a ring that closes on it as the ball comes down: when to jump.)
+    const dropGeo = new THREE.RingGeometry(1.7, 2.6, 48);
+    const closeGeo = new THREE.RingGeometry(2.45, 2.7, 48);
+    const onGeo = new THREE.RingGeometry(1.5, 1.9, 40);
+    const dropMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
     this.drop = new THREE.Mesh(dropGeo, dropMat);
+    this.dropClose = new THREE.Mesh(closeGeo, dropMat);
+    this.drop.add(this.dropClose);
+    // The man he is boxing out.
+    const onMat = new THREE.MeshBasicMaterial({ color: 0x5fe0ff, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+    this.boxed = new THREE.Mesh(onGeo, onMat);
+    this.boxed.rotation.x = -Math.PI / 2;
+    this.boxed.renderOrder = 2;
+    this.boxed.visible = false;
+    this.scene.add(this.boxed);
     this.drop.rotation.x = -Math.PI / 2;
     this.drop.renderOrder = 2;
     this.drop.visible = false;
     this.scene.add(this.drop);
-    this.disposables.push(dropGeo, dropMat);
+    this.disposables.push(dropGeo, closeGeo, onGeo, dropMat, onMat);
     // Your player: a ring under his feet.
     this.markMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
     const markGeo = new THREE.RingGeometry(1.25, 1.85, 48);
@@ -3159,7 +3173,15 @@ export class Court3D {
     if (me && this.underArt?.mesh.visible) this.mark.visible = false;
     const at = landing(sim);
     this.drop.visible = !!at;
-    if (at) this.drop.position.set(this.wx(at[0]), 0.05, this.wz(at[1]));
+    if (at) {
+      this.drop.position.set(this.wx(at[0]), 0.05, this.wz(at[1]));
+      // (On the gold ring itself as the ball gets down to hand height.)
+      const wide = 1 + Math.min(1, at[2]) * 1.1;
+      this.dropClose.scale.set(wide, wide, 1);
+    }
+    const man = sim.boxOn >= 0 ? sim.ents[sim.boxOn] : undefined;
+    this.boxed.visible = !!man;
+    if (man) this.boxed.position.set(this.wx(man.x), 0.048, this.wz(man.y));
     if (me && this.mark.visible) {
       this.mark.position.set(this.wx(me.x), 0.035, this.wz(me.y));
       // (Under him where he lies, not where the game has him on his way to.)
