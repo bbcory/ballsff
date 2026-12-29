@@ -102,8 +102,8 @@ function wayOn(k: BehindKit, { box, add, seen }: Pick<ReturnType<typeof kitOf>, 
     // (House by house from the near end, none before it: each with a roof edge, a dark foot and rows of windows that face the road.)
     const rnd = roll(3300 + side);
     for (let z = 58.6, i = 0; z < 660; i++) {
-      const w = 18 + 16 * rnd(), h = 21 + 11 * rnd() + Math.min(14, z / 40), air = Math.min(0.62, 0.06 + z / 1100);
-      const c = col(["#e8c9ac", "#d9b7a6", "#e9ddc6", "#b9c6c4", "#d3a28c", "#e2d2a8"][(i * 5 + (side < 0 ? 0 : 2)) % 6]!);
+      const w = 18 + 16 * rnd(), h = 21 + 11 * rnd() + Math.min(14, z / 40), air = Math.min(0.5, 0.01 + z / 1600);
+      const c = col(["#e6ad78", "#c8745a", "#ecd29a", "#7fb0ae", "#d98a66", "#e8c36c"][(i * 5 + (side < 0 ? 0 : 2)) % 6]!);
       const [x0, x1] = side < 0 ? [-WAY_ON - 20, -WAY_ON] : [WAY_ON, WAY_ON + 20];
       box(x0, x1, 0, h, z, z + w, c, air);
       box(x0 - 0.6, x1 + 0.6, h, h + 1.6, z - 0.4, z + w + 0.4, col("#a3745e"), air);
@@ -115,7 +115,7 @@ function wayOn(k: BehindKit, { box, add, seen }: Pick<ReturnType<typeof kitOf>, 
       // (Three windows to a shop front, warm and not all alike: one long lit band was a strip light.)
       for (let n = 0; n < 3; n++) pane(z + 0.8 + (n * (w - 1.2)) / 3, (w - 1.2) / 3 - 1.1, 0.9, 5, "#5a6a74", new THREE.Color(0.85, 0.5, 0.2).multiplyScalar((0.1 + 0.4 * rnd() ** 2) * (1 - air * 0.6)));
       for (let y = 9.5; y + 5 < h - 1; y += 8)
-        for (let n = Math.floor(w / 6), k2 = 0; k2 < n; k2++) pane(z + (w * (k2 + 0.3)) / n, (w * 0.4) / n, y, 4.8, "#4d6478", rnd() < 0.34 ? new THREE.Color(0.98, 0.66, 0.3).multiplyScalar(1 - air * 0.6) : undefined);
+        for (let n = Math.floor(w / 6), k2 = 0; k2 < n; k2++) pane(z + (w * (k2 + 0.3)) / n, (w * 0.5) / n, y, 4.8, "#4d6478", rnd() < 0.5 ? new THREE.Color(0.98, 0.66, 0.3).multiplyScalar(1 - air * 0.6) : undefined);
       z += w + 0.6;
     }
   }
