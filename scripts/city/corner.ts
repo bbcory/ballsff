@@ -25,7 +25,7 @@ import { corner, shadowOf, SUN, type CornerOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
 import { Feet, floorAt, followSetting, type Body as Treader } from "./city-steps";
 import { dripRoom } from "./drip-room";
-import { HOME_IN, buildHome, type Home } from "./his-walk";
+import { HOME_IN, WIDE, buildHome, type Home } from "./his-walk";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { type CityYou, cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
@@ -75,6 +75,7 @@ import { fullOf, nearFar } from "./near-far";
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades, spared } from "./fewer";
 import { heard as lifeHeard } from "./life";
+import { OUT, OUT_CSS, SIGN_TOP } from "./out";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, wayTo, within as tellWithin } from "./town";
 
 const q = new URLSearchParams(location.search);
@@ -931,7 +932,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (!door && tells(dt, p.much === 0 && went < 0.1)) me.door = null;
     else if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
-      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : behindDoor(door) ? `${door} · ${behindDoor(door)!.line}` : `${door} · walk in, or tap`) : on;
+      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · across the lane" : behindDoor(door) ? `${door} · ${behindDoor(door)!.line}` : door) : on;
       // (DRIP SHOP is walked into: its shaders are asked for at its door, or its first picture waits two seconds for them.)
       if (door === "YOUR PLACE" && !readied && !homing && behindDoor(door)) void ready(behindDoor(door)).catch(() => (readied = null));
       if (door === "DRIP SHOP" && shopAsked !== now) ((shopAsked = now), void now.ahead());
@@ -1057,7 +1058,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         else home?.cut(0);
         now.view([ROOM_AT[0] + from[0], ROOM_AT[1] + from[1], ROOM_AT[2] + from[2]], [ROOM_AT[0] + to[0], ROOM_AT[1] + to[1], ROOM_AT[2] + to[2]], deg, 0.5);
       },
-      behind: () => { const c = roomCam(Ht > W); return { from: c.from, to: c.to, deg: c.fov }; },
+      behind: () => { const c = roomCam(Ht > W, me.x, me.z, 0, WIDE); return { from: c.from, to: c.to, deg: c.fov }; },
       turn: (yaw) => (hand!.look(yaw), (me.yaw = yaw)),
       says: saysNow, ...does, does: (d) => (d.line && who.hears(d.line.t), does.does?.(d)),
     }, (pick) => ((done = true), answered(at, pick)));
@@ -1274,6 +1275,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const [x, z] = inn ? [ax, az] : putAt(ax, az, now.others), yaw = inn ? heading : outView(leaving ? "YOUR PLACE" : "DRIP SHOP");
     sound.life("door", 0, 0.1);
     sound.room(inn ? (his ? "YOUR PLACE" : "DRIP SHOP") : null);
+    tellWithin(inn);
+    way.style.display = inn ? "block" : "none";
     Object.assign(me, { shop: inn, home: inn && his, x, z, heading, knock: 0, yaw, back: CAM.back, door: null, rack: "", wait: true });
     hand!.look(yaw);
     if (leaving) (company?.gone(), (company = null), (companyFor = ""), home?.holds([]));
@@ -1287,6 +1290,11 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     requestAnimationFrame(() => requestAnimationFrame(() => ((dim.style.transition = "opacity .35s"), (dim.style.opacity = "0"))));
     if (!inn) stride(0, hour());
   };
+  /** The way out of a room walked in (walking back through the door does the same). */
+  const way = document.createElement("button");
+  way.textContent = OUT;
+  way.style.cssText = OUT_CSS + ";display:none";
+  way.onclick = () => through(false);
   /** The three pieces of the rack he stands at: name, price, a tap puts it on. */
   const shelf = document.createElement("div");
   let dressing = false;
@@ -1338,11 +1346,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     him(ROOM_AT[0] + me.x, ROOM_AT[1], ROOM_AT[2] + me.z);
     u.step(dt, went);
     treads(u, went, dt, true);
-    const c = roomCam(Ht > W);
-    const [ox, oz] = [c.from[0] - c.to[0], c.from[2] - c.to[2]];
-    const [ex, ez] = [c.to[0] + ox * Math.cos(swing) + oz * Math.sin(swing), c.to[2] + oz * Math.cos(swing) - ox * Math.sin(swing)];
-    if (me.home) home?.cut(swing);
-    now.view([ROOM_AT[0] + ex, c.from[1], ROOM_AT[2] + ez], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
+    const c = roomCam(Ht > W, me.x, me.z, swing, me.home ? WIDE : SHOP.bounds.x1);
+    // (Inside the room every wall stands; only from outside the doorway is that wall cut away.)
+    if (me.home) (c.from[2] < -0.9 ? home?.whole() : home?.cut(0));
+    now.view([ROOM_AT[0] + c.from[0], c.from[1], ROOM_AT[2] + c.from[2]], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
     const rack = me.home ? null : rackAt(me.x, me.z);
     if ((rack?.name ?? "") !== me.rack) {
       me.rack = rack?.name ?? "";
@@ -1354,10 +1361,16 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (me.knock >= 0.25) through(false);
   };
   if (walking || PAGE) {
-    sign.style.cssText = "position:fixed;z-index:8;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);padding:7px 14px;border-radius:10px;margin-top:44px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap";
+    sign.style.cssText = `position:fixed;z-index:8;left:50%;top:${SIGN_TOP};transform:translateX(-50%);padding:7px 14px;border-radius:10px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:calc(100vw - 132px);text-align:center`;
     dim.style.cssText = "position:fixed;inset:0;z-index:7;background:#0d1320;opacity:0;pointer-events:none";
     shelf.style.cssText = "position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 46px);width:min(92vw,400px);display:none;flex-wrap:wrap;gap:6px";
-    document.body.append(sign, dim, shelf);
+    // (A door's sign says where he is; the button says what to do, in the same place as on the other streets.)
+    const goIn = document.createElement("button");
+    goIn.textContent = "Go in";
+    goIn.style.cssText = "position:fixed;z-index:8;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));min-width:132px;height:64px;border:0;border-radius:16px;background:#f0b84a;color:#20242c;font:800 20px system-ui,sans-serif;display:none;box-shadow:0 4px 18px rgba(0,0,0,.4)";
+    goIn.onclick = (e) => void sign.onclick?.(e);
+    new MutationObserver(() => (goIn.style.display = sign.style.pointerEvents === "auto" && sign.style.opacity === "1" ? "block" : "none")).observe(sign, { attributeFilter: ["style"] });
+    document.body.append(sign, dim, shelf, way, goIn);
     hand = youWalk(cv);
     skate = skateboard(hand);
     hand.look(me.yaw);

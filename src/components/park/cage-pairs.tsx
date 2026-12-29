@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
-import { setParkCourt } from "@/lib/park/court";
+import { ownerOf, setParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
 import { afterPairs, bestPairs, keepPairs, keptPairs, matesOf, pairOfTwo, pairsSetup, TWOS, type MateId } from "@/lib/park/game/pairs";
 import { CALLS, type PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -31,7 +31,7 @@ export function CagePairs({ me, onDone }: { me: PPlayer | null; onDone: () => vo
   const [number, setNumber] = useState(() => kept.row + 1);
   const them = useMemo(() => pairOfTwo(number), [number]);
   useEffect(() => {
-    setParkCourt("cage", false, { name: them.team.name, ab: them.team.ab, c: them.team.c, c2: them.team.c2 }, number - 1);
+    setParkCourt("cage", false, ownerOf(them.team), number - 1);
     return () => setParkCourt(null);
   }, [them, number]);
   const hold = useRef(false);

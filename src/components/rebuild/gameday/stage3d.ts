@@ -2861,6 +2861,8 @@ export class Stage {
     if (kept) (this.closet.delete(key), kept.reset());
     const rig = kept ?? new Rig(e, m, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id], this.looks[e.id]);
     if (this.lags) rig.hangs();
+    // (Nor kept switched off: one put away while clear() had him out of the camera's way came back unseen.)
+    rig.root.visible = rig.shadow.visible = true;
     if (key && rig.whole) this.keys.set(e.id, key);
     this.rigs.set(e.id, rig);
     this.wore.set(e.id, wearing(e.id));

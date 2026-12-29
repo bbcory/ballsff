@@ -12,7 +12,7 @@ import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import { COMES } from "@/components/rebuild/nba/gameday/comes-in";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
-import { setParkCourt } from "@/lib/park/court";
+import { ownerOf, setParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
 import { ONE, oneMan, oneSetup } from "@/lib/park/game/one";
 import { firstBasket, firstDone, phone } from "@/lib/park/kept";
@@ -38,11 +38,11 @@ const neverHere = () => {
 /** An even seed gives him the ball first (game.ts): for his very first game, to try walking and shooting in peace. */
 const hisBall = (seed: number) => seed - (seed % 2);
 
-/** The Cage, in his team's colors and under his own name. */
+/** The Cage, in his team's colors and under his team's name. */
 function hisCourt(number: number) {
-  const m = oneMan(number), t = m.team;
+  const t = oneMan(number).team;
   // (The place notices how far his row has come: courts/cage.ts. The man's number is one more than the wins before him.)
-  setParkCourt("cage", false, { name: m.player.n, ab: t.ab, c: t.c, c2: t.c2 }, number - 1);
+  setParkCourt("cage", false, ownerOf(t), number - 1);
 }
 
 /** `me`: his player. `you`: which of his career players that is (null = the stand-in). */
