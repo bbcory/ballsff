@@ -11,7 +11,7 @@ import { turnPro } from "./traits";
 import { personalityScore } from "./people";
 import { assistLog, skipped, type Skip } from "./assist-core";
 import { makeRng, mixSeed } from "../games/rng";
-import { applyRestructure, buildDeal, capHit, capScale, fmtMoney, lastSeason, marketApy, minSalary, oneYear, PS_PAY, restructurePlan } from "./contracts";
+import { applyRestructure, buildDeal, capHit, capScale, cutCost, fmtMoney, lastSeason, marketApy, minSalary, oneYear, PS_PAY, restructurePlan } from "./contracts";
 import { ACTIVE_MAX, capSpace, cutPreview, freeAgents, log, PS_MAX, PS_TOP, releasePlayer, rosterMax, capSheet, type Result } from "./office";
 import { STARTERS } from "./positions";
 import { hashId } from "./ratings";
@@ -322,7 +322,8 @@ export function aiCapFix(save: RebuildSave, skip = save.team) {
     let guard = 12;
     while (short() && guard-- > 0) {
       const p = rosterOf(save, t)
-        .filter((x) => x.k && capHit(x.k, save.season) > 1_500)
+        // (Only somebody whose leaving frees money: a team in trouble fired the ones it still owed most, and had 280 million and more for nobody.)
+        .filter((x) => x.k && capHit(x.k, save.season) > 1_500 && cutCost(x.k, save.season, 0).saved > 0)
         .sort((a, b) => a.ovr / Math.max(1, capHit(a.k, save.season)) - b.ovr / Math.max(1, capHit(b.k, save.season)))[0];
       if (!p) break;
       p.t = -1;
