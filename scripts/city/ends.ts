@@ -48,8 +48,20 @@ export function closedEnds(t: EndTools): void {
   }
   for (const [a, b] of [[-25, -WAY], [WAY, 32]] as const) slab(a, b, TALL, TALL + 0.5, HOARDING - 0.2, HOARDING + 0.5, steel);
   // The arch over the road: which way is which.
-  for (const x of [-WAY - 0.6, WAY + 0.6]) slab(x - 0.35, x + 0.35, 0, 12.4, ARCH - 0.35, ARCH + 0.35, steel);
-  slab(-WAY - 1, WAY + 1, 12.1, 12.6, ARCH - 0.3, ARCH + 0.3, steel);
+  // (Brick posts with stone feet and caps, a stone beam under a little tiled roof: thin steel read as scaffolding for two boards.)
+  const [brick, stone, tile] = ["#a9533c", "#d8cdb6", "#b5543d"].map(col) as [THREE.Color, THREE.Color, THREE.Color];
+  for (const s of [-1, 1]) {
+    const span = (a: number, b: number) => (s < 0 ? [-b, -a] : [a, b]) as [number, number];
+    slab(...span(WAY + 0.2, WAY + 2.2), 0, 12.4, ARCH - 0.8, ARCH + 0.8, brick);
+    slab(...span(WAY, WAY + 2.4), 0, 1.3, ARCH - 1, ARCH + 1, stone);
+    slab(...span(WAY, WAY + 2.4), 12.4, 13, ARCH - 1, ARCH + 1, stone);
+    for (let y = 2.6; y < 12; y += 1.5) slab(...span(WAY + 0.18, WAY + 2.22), y, y + 0.14, ARCH - 0.84, ARCH + 0.84, stone);
+  }
+  slab(-WAY - 0.4, WAY + 0.4, 12.2, 13.4, ARCH - 0.6, ARCH + 0.6, stone);
+  slab(-WAY - 3, WAY + 3, 13.4, 14, ARCH - 1.4, ARCH + 1.4, tile);
+  slab(-WAY - 2.2, WAY + 2.2, 14, 14.5, ARCH - 0.8, ARCH + 0.8, tile);
+  // The straps the boards hang by.
+  for (const x of [-7.7, -1.7, 1.7, 7.7]) slab(x - 0.1, x + 0.1, 11.6, 12.2, ARCH - 0.3, ARCH - 0.1, steel);
   for (let i = 0; i < 12; i++) slab(31.6, 32, 0, TALL, -10 + i * 4.75, -10 + (i + 1) * 4.75 - 0.1, paint[i % 4]!);
   slab(31.4, 32.2, TALL, TALL + 0.5, -10, HOARDING + 0.5, steel);
   slab(26, 31.6, 0.2, 0.5, -10, HOARDING, col("#8d8578"));
@@ -60,12 +72,16 @@ export function closedEnds(t: EndTools): void {
   for (let x = -7; x <= 21; x += 4) bar([x, 0, -72.8], [x, 3.3, -72.8], 0.16, steel);
   // What the arch says. (Walking up, x below nothing is on the right: that way football, the other the courts.)
   if (typeof document === "undefined") return;
-  for (const [words, x] of [["FOOTBALL", -5.4], ["HOOPS STREET", 5.4]] as const) {
+  // (Nearer the middle than they were: from the near end the screen's edge cut FOOTBALL off. Each with an arrow to its side.)
+  for (const [words, x] of [["FOOTBALL  \u2192", -4.7], ["\u2190  HOOPS ST", 4.7]] as const) {
     const cv = document.createElement("canvas");
     [cv.width, cv.height] = [512, 128];
     const g = cv.getContext("2d")!;
     g.fillStyle = "#1f8f95";
     g.fillRect(0, 0, 512, 128);
+    g.strokeStyle = "#fff6e4";
+    g.lineWidth = 7;
+    g.strokeRect(9, 9, 494, 110);
     g.fillStyle = "#fff6e4";
     g.textAlign = "center";
     g.textBaseline = "middle";
@@ -73,13 +89,13 @@ export function closedEnds(t: EndTools): void {
     g.fillText(words, 256, 68);
     const map = new THREE.CanvasTexture(cv);
     map.colorSpace = THREE.SRGBColorSpace;
-    const face = new THREE.PlaneGeometry(10, 2.5);
+    const face = new THREE.PlaneGeometry(8.6, 2.15);
     const skin = new THREE.MeshBasicMaterial({ map, color: t.night ? 0xb0b0b0 : 0xffffff });
     t.keep(map);
     t.keep(face);
     t.keep(skin);
     const sign = new THREE.Mesh(face, skin);
-    sign.position.set(x, 10.8, ARCH - 0.36);
+    sign.position.set(x, 10.55, ARCH - 0.36);
     sign.rotation.y = Math.PI;
     t.group.add(sign);
   }
