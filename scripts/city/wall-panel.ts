@@ -4,7 +4,9 @@
  */
 import * as THREE from "three";
 
-export type Panel = "chalk" | "draft" | "start" | "ball" | "grey";
+export type Panel = "chalk" | "draft" | "start" | "ball" | "grey" | "nobody" | "back" | "over" | "gate" | "last" | "tape" | "else" | "helmet";
+/** Football: with Vickery small in a corner of it, where he has been painted already. */
+export type Shown = Panel | `${Panel}+v`;
 const [W, H] = [640, 480];
 const [CORAL, CREAM, TEAL, NAVY, SUN, INK, SEA, BROWN, GREY] = ["#e8735a", "#f3e6cc", "#1f8f95", "#27324f", "#f0b84a", "#20242c", "#8fd0cc", "#7a4a30", "#a3a6a8"];
 type C = CanvasRenderingContext2D;
@@ -25,8 +27,130 @@ const ballOf = (c: C, x: number, y: number, r: number) => {
   c.stroke();
   for (const s of [-1, 1]) (c.beginPath(), c.arc(x + s * r * 1.35, y, r * 0.95, s < 0 ? -0.82 : Math.PI - 0.82, s < 0 ? 0.82 : Math.PI + 0.82), c.stroke());
 };
+/** Somebody in chalk: a head and shoulders, nobody's face. */
+const outline = (c: C, x = 320, k = 1) => {
+  c.save();
+  c.translate(x, 480);
+  c.scale(k, k);
+  c.strokeStyle = "rgba(255,255,255,.85)";
+  c.lineWidth = 8;
+  c.setLineDash([40, 6, 22, 5]);
+  c.beginPath();
+  c.ellipse(0, -310, 66, 82, 0, 0, 7);
+  c.moveTo(-170, 0);
+  c.bezierCurveTo(-170, -150, -120, -190, -40, -212);
+  c.moveTo(170, 0);
+  c.bezierCurveTo(170, -150, 120, -190, 40, -212);
+  c.stroke();
+  c.restore();
+};
+const chalkSquare = (c: C) => {
+  c.strokeStyle = "rgba(255,255,255,.85)";
+  c.lineWidth = 7;
+  c.setLineDash([46, 7, 19, 5]);
+  c.strokeRect(20, 20, W - 40, H - 40);
+  c.setLineDash([]);
+};
+/** Small, off to the side: the one who came after him, taping his wrist. */
+const vickery = (c: C) => {
+  poly(c, TEAL, [500, 456], [512, 372], [540, 352], [580, 352], [608, 372], [620, 456]);
+  disc(c, "#c78d63", 560, 318, 24, 30);
+  poly(c, "#35231a", [534, 314], [540, 286], [580, 286], [586, 314], [560, 300]);
+  poly(c, "#c78d63", [508, 384], [500, 416], [556, 424], [558, 408]);
+  c.fillStyle = CREAM;
+  c.fillRect(538, 404, 14, 20);
+};
 const PAINT: Record<Panel, (c: C, num: string) => void> = {
   chalk: () => undefined,
+  last: () => undefined,
+  nobody: (c) => (chalkSquare(c), outline(c)),
+  // The night he came back: out of the tunnel, from behind, everybody's light on him.
+  back: (c, num) => {
+    c.fillStyle = NAVY;
+    c.fillRect(0, 0, W, H);
+    poly(c, "#f7dfa3", [190, 90], [450, 90], [560, 480], [80, 480]);
+    for (let i = 0; i < 26; i++) disc(c, [CORAL, SEA, SUN, CREAM][i % 4]!, 205 + (i % 13) * 19, 108 + Math.floor(i / 13) * 22 + (i % 2) * 6, 7);
+    poly(c, CORAL, [214, 480], [226, 300], [282, 262], [358, 262], [414, 300], [426, 480]);
+    disc(c, BROWN, 320, 206, 46, 56);
+    poly(c, INK, [274, 200], [280, 156], [320, 142], [360, 156], [366, 200]);
+    c.fillStyle = CREAM;
+    c.font = "900 130px system-ui, sans-serif";
+    c.textAlign = "center";
+    c.fillText(num, 320, 410);
+  },
+  // Who came over: a door open at night, somebody in it, and a pair of shoes on the mat.
+  over: (c) => {
+    c.fillStyle = "#31406a";
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = TEAL;
+    c.fillRect(196, 50, 250, 400);
+    c.fillStyle = "#f7dfa3";
+    c.fillRect(216, 70, 210, 380);
+    poly(c, "#f5cb74", [216, 450], [426, 450], [520, 480], [120, 480]);
+    poly(c, NAVY, [262, 450], [272, 262], [300, 236], [344, 236], [372, 262], [382, 450]);
+    disc(c, NAVY, 322, 188, 34, 42);
+    for (const x of [470, 528]) (poly(c, CREAM, [x, 440], [x + 6, 404], [x + 26, 404], [x + 30, 424], [x + 48, 432], [x + 48, 448], [x, 448]), (c.fillStyle = CORAL), c.fillRect(x, 446, 48, 8));
+  },
+  // The court's gate, standing open.
+  gate: (c) => {
+    c.fillStyle = SEA;
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = CORAL;
+    c.fillRect(0, 392, W, 88);
+    c.strokeStyle = CREAM;
+    const mesh = (x0: number, x1: number, up: number) => {
+      c.save();
+      c.beginPath(), c.moveTo(x0, 90), c.lineTo(x1, 90 + up), c.lineTo(x1, 420 + up), c.lineTo(x0, 420), c.clip();
+      c.lineWidth = 4;
+      for (let i = -14; i < 30; i++) (c.beginPath(), c.moveTo(i * 30, 60), c.lineTo(i * 30 + 420, 480), c.moveTo(i * 30, 480), c.lineTo(i * 30 + 420, 60), c.stroke());
+      c.restore();
+      c.lineWidth = 14;
+      c.beginPath(), c.moveTo(x0, 90), c.lineTo(x1, 90 + up), c.lineTo(x1, 420 + up), c.lineTo(x0, 420), c.closePath(), c.stroke();
+    };
+    mesh(20, 210, 0), mesh(430, 620, 0), mesh(210, 300, 42);
+    ballOf(c, 362, 410, 34);
+  },
+  // Football: a roll of white tape, a strip of it, his number.
+  tape: (c, num) => {
+    rays(c, 250, 250, TEAL, "#268f96");
+    poly(c, CREAM, [286, 330], [520, 400], [508, 446], [250, 372]);
+    disc(c, "#d8cfbb", 262, 246, 134, 134);
+    disc(c, CREAM, 236, 232, 134, 134);
+    disc(c, "#b9ab90", 236, 232, 58, 58);
+    disc(c, NAVY, 244, 238, 50, 50);
+    c.save();
+    c.translate(396, 408);
+    c.rotate(0.27);
+    c.fillStyle = INK;
+    c.font = "900 44px system-ui, sans-serif";
+    c.fillText(num, 0, 0);
+    c.restore();
+  },
+  // Somebody else: he hasn't said who, so nobody yet, in colour.
+  else: (c) => {
+    rays(c, 260, 260, SUN, "#f5cb74");
+    outline(c, 260, 0.95);
+  },
+  // The painter's own choice: his helmet, on a shelf.
+  helmet: (c, num) => {
+    c.fillStyle = CORAL;
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = "#7a4a30";
+    c.fillRect(60, 384, 420, 26);
+    poly(c, "#5d3622", [96, 410], [130, 410], [130, 446]), poly(c, "#5d3622", [410, 410], [444, 410], [410, 446]);
+    c.beginPath(), c.moveTo(136, 384), c.bezierCurveTo(96, 170, 220, 110, 300, 116), c.bezierCurveTo(390, 122, 420, 200, 414, 262), c.lineTo(330, 276), c.lineTo(322, 384), c.closePath();
+    (c.fillStyle = NAVY), c.fill();
+    c.strokeStyle = CREAM;
+    c.lineWidth = 13;
+    c.lineCap = "round";
+    for (const y of [290, 326, 362]) (c.beginPath(), c.moveTo(330, y), c.quadraticCurveTo(410, y - 4, 440, y + 6), c.stroke());
+    c.beginPath(), c.moveTo(440, 288), c.quadraticCurveTo(452, 330, 440, 372), c.stroke();
+    disc(c, "#1b2233", 246, 276, 22);
+    c.fillStyle = CREAM;
+    c.font = "900 84px system-ui, sans-serif";
+    c.textAlign = "center";
+    c.fillText(num, 226, 226);
+  },
   grey: () => undefined,
   // The suit, the cap, and the shirt held up.
   draft: (c, num) => {
@@ -72,29 +196,25 @@ const PAINT: Record<Panel, (c: C, num: string) => void> = {
   },
 };
 /** `k`: how much of it is painted (0 to 1, from the top down). */
-export function wallPanel(): { mesh: THREE.Mesh; show(p: Panel, num: string, k?: number): void; gone(): void } {
+export function wallPanel(at: { x: number } = PANEL): { mesh: THREE.Mesh; show(p: Shown, num: string, k?: number): void; gone(): void } {
   const cv = Object.assign(document.createElement("canvas"), { width: W, height: H }), c = cv.getContext("2d")!;
   const map = new THREE.CanvasTexture(cv);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(PANEL.w, PANEL.h), new THREE.MeshStandardMaterial({ map, roughness: 0.95 }));
-  mesh.position.set(PANEL.x, PANEL.y, PANEL.z);
+  mesh.position.set(at.x, PANEL.y, PANEL.z);
   mesh.receiveShadow = true;
   return {
     mesh,
-    show(p, num, k = 1) {
+    show(shown, num, k = 1) {
+      const small = shown.endsWith("+v"), p = shown.replace("+v", "") as Panel;
       c.fillStyle = GREY;
       c.fillRect(0, 0, W, H);
-      const chalk = () => {
-        c.strokeStyle = "rgba(255,255,255,.85)";
-        c.lineWidth = 7;
-        c.setLineDash([46, 7, 19, 5]);
-        c.strokeRect(20, 20, W - 40, H - 40);
-        c.setLineDash([]);
-      };
-      if (p === "chalk") chalk();
+      const chalk = () => chalkSquare(c);
+      if (p === "chalk" || p === "last") chalk();
       else {
-        if (k < 1) chalk();
+        // (The second square has somebody in chalk in it already.)
+        if (k < 1) chalk(), ["back", "over", "gate"].includes(p) && outline(c);
         c.save();
         c.beginPath();
         // (A roller: strips from side to side, the last one only as far as it has come.)
@@ -106,6 +226,7 @@ export function wallPanel(): { mesh: THREE.Mesh; show(p: Panel, num: string, k?:
         else PAINT[p](c, num);
         c.restore();
       }
+      if (small) vickery(c);
       map.needsUpdate = true;
     },
     gone: () => (mesh.removeFromParent(), map.dispose(), mesh.geometry.dispose(), (mesh.material as THREE.Material).dispose()),
@@ -113,6 +234,8 @@ export function wallPanel(): { mesh: THREE.Mesh; show(p: Panel, num: string, k?:
 }
 /** On the grey end wall across the lane (feet). */
 export const PANEL = { x: -35, y: 6.6, z: -99.86, w: 12, h: 9 } as const;
+/** The second square beside it, half done for years (over the old posters). */
+export const SQUARE = { x: -48.4 } as const;
 /** The painter's steps: he stands on the third (`TOP` over the pavement). */
 export const TOP = 2.6;
 export function steps(): THREE.Group {

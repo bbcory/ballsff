@@ -6,10 +6,19 @@ import { CHAIR } from "../nba/tale/chair";
 import { PACK } from "../nba/tale/index";
 import { begin, run, stageOf, testKit } from "../nba/world/testkit";
 import { show, startTale, taleNow } from "./engine";
-import { IN_TOWN, forget, louBoard, soapOnMirror, takeUp, tellTown, toldInTown, waitingInTown } from "./in-town";
+import { IN_TOWN, forget, louBoard, soapOnMirror, squareOf, takeUp, tellTown, toldInTown, waitingInTown, wallOf } from "./in-town";
+import { SOMEBODY } from "../nba/tale/somebody";
+import { NAME } from "../nba/tale/name";
+import { TURN } from "../nba/tale/turn";
+import { AGAIN } from "../nba/tale/again";
+import { LAST } from "../nba/tale/last";
+import { PACK as FOOTBALL } from "../nfl/tale/index";
+import { YEARS } from "../nfl/tale/years";
 import { SHARED } from "./shared";
 
 const ID = "nba.town.two-chairs";
+/** Every chapter of basketball's league story. */
+const LEAGUE = [CHAIR, SOMEBODY, NAME, TURN, AGAIN, LAST].flatMap((p) => p.moments);
 const k = { ...testKit(), tale: [PACK, SHARED, CHAIR] };
 const first = (() => {
   const s = { ...begin(k, { seed: 41, pos: "SG", up: 6 }), storyMode: "full" as const };
@@ -29,7 +38,37 @@ beforeEach(() => {
 
 describe("a scene in the town", () => {
   it("only names scenes there are", () => {
-    for (const id of Object.keys(IN_TOWN)) expect(CHAIR.moments.some((m) => m.id === id), id).toBe(true);
+    const all = [...PACK.moments, ...LEAGUE, ...FOOTBALL.moments, ...YEARS.moments];
+    for (const id of Object.keys(IN_TOWN)) expect(all.some((m) => m.id === id), id).toBe(true);
+  });
+  it("says of a scene the story must have that it is one, and of no other", () => {
+    for (const m of [...PACK.moments, ...LEAGUE, ...FOOTBALL.moments, ...YEARS.moments].filter((x) => IN_TOWN[x.id])) expect(!!IN_TOWN[m.id]!.main, m.id).toBe(!!m.must);
+  });
+  it("has something to go to from high school on, in both sports", () => {
+    for (const all of [[...PACK.moments, ...LEAGUE], [...FOOTBALL.moments, ...YEARS.moments]]) {
+      const here = all.filter((m) => IN_TOWN[m.id]);
+      for (const stage of ["hs", "predraft", "pro"] as const) expect(here.some((m) => m.stage.includes(stage)), stage).toBe(true);
+      expect(here.filter((m) => m.must).length).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it("two wait at once and no more, one the story turns on before a small one", () => {
+    const q = (id: string) => ({ ...waits.story.queue.at(-1)!, id }) as never;
+    const s = { ...waits, story: { ...waits.story, queue: [q("nba.town.two-chairs"), q("nba.junie.left"), q("nba.town.wall"), q("nba.town.board")] } };
+    expect(waitingInTown(s).map((w) => w.show.id)).toEqual(["nba.town.wall", "nba.town.two-chairs"]);
+  });
+  it("one before the draft that nobody answers has an answer of its own, so that it doesn't wait for ever", () => {
+    for (const m of [...PACK.moments, ...LEAGUE, ...FOOTBALL.moments].filter((x) => IN_TOWN[x.id] && x.stage.includes("predraft") && x.choices)) {
+      expect(m.lapses?.length, m.id).toBeGreaterThan(0);
+      expect(m.choices!.some((c) => c.id === m.lapses![0] && !c.if), m.id).toBe(true);
+    }
+  });
+  it("football: Lou's board has his name once Lou sells it, and \"resting\" under it until somebody orders it again", () => {
+    const seen = (s: Record<string, { at: number; pick?: string }>) => ({ ...pro, sport: "nfl" as const, story: { ...pro.story, queue: [] }, tale: { ...pro.tale!, seen: s } }), his = `THE ${pro.player.last}`.toUpperCase();
+    expect(louBoard(seen({ "nfl.tape.sandwich": { at: 1, pick: "what" } }))).toBeNull();
+    expect(louBoard(seen({ "nfl.board.resting": { at: 1, pick: "sut" } }))).toEqual({ words: his, big: false });
+    const down = seen({ "nfl.board.resting": { at: 1, pick: "down" } });
+    expect(louBoard(down)).toEqual({ words: his, big: false, under: "resting" });
+    expect(louBoard(down, [{ sport: "nfl", slot: down.slot, seed: down.seed, id: "nfl.byname.small", pick: "sold" }])).toEqual({ words: his, big: false });
   });
   it("waits while it waits in the career, and not once it is answered", () => {
     const here = (s: CareerSave, told = [] as Parameters<typeof waitingInTown>[1]) => waitingInTown(s, told).map((w) => w.room).filter((r) => r === "FRESH CUTS").length;
@@ -65,6 +104,16 @@ describe("a scene in the town", () => {
     expect(louBoard(back, [been])).toEqual({ words: his, big: true });
     expect(takeUp(back, [been], say).save).toEqual(say(back, "nba.town.earned-back"));
     expect(louBoard(takeUp(back, [been], say).save)?.big).toBe(true);
+  });
+  it("the wall: the second square is somebody without a face until he says, and leaves the first alone; football's has Vickery in it where he is", () => {
+    const with_ = (seen: Record<string, { at: number; pick?: string }>, marks = {}, sport: "nba" | "nfl" = "nba") => ({ ...pro, sport, story: { ...pro.story, queue: [] as never[] }, tale: { ...pro.tale!, seen, marks } });
+    const both = with_({ "nba.town.wall": { at: 1, pick: "ball" } });
+    expect([wallOf(both), squareOf(both)]).toEqual(["ball", null]);
+    const asks = { ...both, story: { ...both.story, queue: [{ ...waits.story.queue.at(-1)!, id: "nba.chalk.square" }] } } as never;
+    expect([wallOf(asks), squareOf(asks)]).toEqual(["ball", "nobody"]);
+    expect(squareOf(asks, [{ ...answer("gate"), id: "nba.chalk.square" }])).toBe("gate");
+    expect(wallOf(with_({ "nfl.lastpanel.a": { at: 1, pick: "choose" } }, {}, "nfl"))).toBe("helmet");
+    expect(wallOf(with_({ "nfl.lastpanel.a": { at: 1, pick: "tape" } }, { "again.painted": { at: 1 } }, "nfl"))).toBe("tape+v");
   });
   it("keeps the word on the mirror", () => {
     expect(soapOnMirror(waits)).toBe(false);

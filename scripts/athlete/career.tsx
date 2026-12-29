@@ -46,7 +46,7 @@ function make(kit: Kit): CareerSave {
   const t = kit.engine.tables[pos]!;
   const pie = t.pies.sets.skill[0] ? pieOf(t, t.pies.sets.skill[0], t.pies.sets.body.at(-1)!) : undefined;
   const build = settle(t, blankBuild(t, undefined, pie));
-  return newCareer(kit, sport, Number(q.get("seed") ?? 0), { first: q.get("first") ?? "Jay", last: q.get("last") ?? "Rivers", num: q.get("num") ?? "7", town: "Akron", origin: kit.world.origins[0]!.id, build, look: LOOK as never, gear: { home: DRESSED } }, 2026, 7, 1);
+  return newCareer(kit, sport, 0, { first: q.get("first") ?? "Jay", last: q.get("last") ?? "Rivers", num: q.get("num") ?? "7", town: "Akron", origin: kit.world.origins[0]!.id, build, look: LOOK as never, gear: { home: DRESSED } }, 2026, 7, 1);
 }
 const say = (t: string, who = "coach") => ({ who, name: who === "narrator" ? "" : "Coach Hale", t });
 const scene = (place: string) => ({
@@ -71,17 +71,19 @@ function Screen({ kit, save }: { kit: Kit; save: CareerSave }): ReactNode {
   if (go === "home" || go === "player" || go === "phone" || go === "season" || go === "legacy") return <CareerApp sport={sport} slot={0} view={go} go={nothing} onExit={nothing} />;
   if (go === "front") return <div className="rebuild gmd rx-hub"><main className="rx-main"><CareerTab /></main></div>;
   if (go === "story") return <StoryView scene={scene(q.get("place") ?? "locker") as never} save={save} me={me} colors={colors} onDone={nothing} onSkipAll={nothing} more={1} />;
+  // (These open on top of the career: the look they inherit comes with a stand-in for it.)
+  const under = q.get("arcade") ? <div hidden className="cr" data-arcade="1" /> : null;
   if (go === "draft") {
     const hit = q.get("hit");
     const names = ["Marcus Bell", "Theo Grant", "Dre Whitlock", "Omar Diallo", "Cal Reyes"];
     const picks = names.map((name, i) => ({ round: 1, pick: i + 1, team: `The ${TEAMS[i]!.name}`, ab: TEAMS[i]!.ab, c: TEAMS[i]!.c, name, pos: "SG", from: "State" }));
     const mine = { round: 1, pick: 1, team: `The ${team.name}`, ab: team.ab, c: team.c, name: "Jay Rivers", pos: "SG", from: "Akron", me: true, say: "He'll start on day one." };
-    return <DraftNight picks={(hit ? [mine] : [...picks, mine]) as never} me={me} onDone={nothing} />;
+    return <>{under}<DraftNight picks={(hit ? [mine] : [...picks, mine]) as never} me={me} onDone={nothing} /></>;
   }
   if (go === "contract" || go === "sign") {
     const todo = { id: "c", kind: "contract", title: "Free agency", options: TEAMS.slice(0, 4).map((t, i) => ({ id: "o" + i, label: `${i ? "" : "Re-sign with the "}${t.name}`, note: `${4 - i} years, $${22 + i * 3}M a year`, c: t.c })).concat([{ id: "w", label: "Wait a week", note: "See who else calls", c: "" }] as never) };
     if (go === "sign") setTimeout(() => document.querySelectorAll<HTMLButtonElement>(".cr-offer")[Number(q.get("kit") ?? 0)]?.click(), 400);
-    return <ContractTalks todo={todo as never} me={me} agent="Dana Cole" team={team} onPick={nothing} onBack={nothing} />;
+    return <>{under}<ContractTalks todo={todo as never} me={me} agent="Dana Cole" team={team} onPick={nothing} onBack={nothing} /></>;
   }
   if (go === "bye") return <Farewell kit={kit} save={save} vote={{ k: "hof", v: true, n: 91 } as never} colors={colors} onDone={nothing} />;
   if (go === "drills") {
@@ -108,6 +110,14 @@ kit.world.now = (w, p) => {
   return { ...n, todos, team: n.team && { ...n.team, c: paint(q.get("c"), n.team.c), c2: paint(q.get("c2"), n.team.c2) } };
 };
 const save = q.get("old") ? ((await (await fetch(q.get("old")!)).json()) as CareerSave) : make(kit);
+// (&lose=1: the next game comes out the other way round.)
+if (q.get("lose")) {
+  const sim = kit.world.sim.bind(kit.world);
+  kit.world.sim = (a) => {
+    const r = sim(a);
+    return { ...r, score: [Math.min(...r.score), Math.max(...r.score)], won: false };
+  };
+}
 if (go === "front" && !q.get("cards")) await deleteCareer(sport, 0);
 else await writeCareer(q.get("quiet") ? { ...save, story: { ...save.story, queue: [] } } : save, cardOf(kit, save, 71));
 const root = createRootRoute({ component: () => <Screen kit={kit} save={save} /> });

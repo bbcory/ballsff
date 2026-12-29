@@ -100,7 +100,7 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean, sfx: typeof p
 /** How many times each first-snaps reminder shows on this device. */
 const COACH_TIMES = 3;
 const COACH_KEY = "bb-jumpin-coach";
-type Coach = "pass" | "run" | "swipe" | "rush";
+type Coach = "pass" | "run" | "swipe" | "rush" | "fake";
 function coachCount(kind: Coach): number {
   try {
     const v = JSON.parse(localStorage.getItem(COACH_KEY) ?? "{}") as Record<string, unknown>;
@@ -242,6 +242,18 @@ function DuelHint({ n, air, asks, how, guard }: { n: number; air: boolean; asks:
 }
 
 /** The back at the hole, for the first few of them. */
+/** Career, he runs a route and somebody is on him: a cut of his own in his first second. Later he is up the field, where the deep men help (BB Players/GET-OPEN-CAREER.md). */
+const EARLY = 1;
+const fakes = (s: PlaySim | null, me: string | undefined) => !!s && !!me && s.o.play.kind === "pass" && s.targets.some((e) => e.id === me) && s.ents.some((e) => e.side === "d" && e.man === me);
+/** Said over his stick until he has done it once. */
+function FakeHint() {
+  return (
+    <div className="pointer-events-none absolute bottom-[152px] left-3 z-10 rounded-2xl bg-foreground px-4 py-2 font-display text-2xl leading-none text-background" style={{ marginLeft: "var(--side-l, 0px)" }}>
+      Fake early, right off the line
+      <i className="absolute -bottom-1.5 left-10 h-4 w-4 rotate-45 bg-foreground" aria-hidden />
+    </div>
+  );
+}
 function HoleHint({ n }: { n: number }) {
   if (n > 8) return null;
   return (
@@ -500,6 +512,8 @@ export function PlayField({
   /** What to do with that thumb, for the first few runs only. */
   const [hint, setHint] = useState(false);
   const hinted = useRef<PlaySim | null>(null);
+  /** He has faked early once: that is never said again. */
+  const [faked, setFaked] = useState(() => coachCount("fake") > 0);
   useEffect(() => {
     if (!arc) return;
     // (Settings can change while the field is up: both are read again as each down starts.)
@@ -761,6 +775,7 @@ export function PlayField({
       const o0 = stage.current;
       ears?.frame(s, myMan(s, onD), dt, { seen: o0 ? (x, y, z) => { const p = o0.project(x, y, z); return p[3] ? [p[0], p[1]] : null; } : undefined, w: view.current.w, feet: o0?.feetOf(myMan(s, onD)) ?? -1, hips: o0 ? (id) => o0.hipsOf(id) : undefined, paused: held || replayAt.current !== null });
       if (frameEvents.some((e) => e === "motion" || e === "set" || e === "audible" || e === "shift")) cb.current.onLine?.();
+      if (arc && cb.current.career?.job === "skill" && s.t < EARLY && frameEvents.some((e) => e === "cut:good" || e === "cut:none") && fakes(s, cb.current.career.me)) bumpCoach("fake"), setFaked(true);
       for (const e of frameEvents) {
         // On defense the screen moves you to the play: the ball's in the air, or somebody just got it.
         if (onD && cb.current.autoSwitch && !cb.current.career && (e.startsWith("throw:") || e === "catch" || e === "handoff" || e === "scramble")) {
@@ -1443,6 +1458,7 @@ export function PlayField({
       {replaying && <div className={`pointer-events-none absolute right-3 top-[120px] z-20 rounded bg-destructive px-2 py-0.5 ${small("text-[10px]")} font-black uppercase tracking-widest text-destructive-foreground`}>Replay</div>}
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       {inDuel(sim) && (phase === "live" || airNow || theirBall) && <DuelHint n={duels.current} air={airNow || theirBall} asks={asks} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />}
+      {arc && !faked && career?.job === "skill" && (phase === "pre" || phase === "live") && fakes(sim, career.me) && <FakeHint />}
       {sim?.gap && !sim.gap.said && phase === "run" && <HoleHint n={duels.current} />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {phase === "pre" && !calling && !covered && !locked && (arcNow.heat >= 10 || arcNow.lit) && meter}

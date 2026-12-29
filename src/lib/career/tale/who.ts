@@ -8,7 +8,7 @@
  *   { ...figurePlayer(w.face, w.outfit ? gearOfOutfit(w.outfit) : {}), sport: w.sport }   // no outfit: the uniform of his team, `num` on it
  */
 import type { Outfit } from "@/components/park/clothes/wear";
-import { mixSeed } from "@/lib/games/rng";
+import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { CareerSave } from "../contract";
 import { AGENTS } from "../nfl/world/predraft";
 import { castName } from "../nfl/world/run";
@@ -171,6 +171,36 @@ const EXTRAS: readonly TaleFace[] = [
 ];
 /** Two of them are people the story has already made. */
 const SAME: Readonly<Record<string, TaleFace>> = { "The barber": BARBER, "Man in chair two": CHAIR, "The man": THE_MAN };
+// ── whoever has a name and no face made by hand: one of his own from the heads, cuts and beards there are, by the name and by nothing else ──
+type Job = "coach" | "gm" | "owner" | "voice" | "agent";
+/** Youngest and oldest: 0 is about twenty-five, 1 is old. */
+const AGE: Readonly<Record<Job, readonly [number, number]>> = { coach: [0.3, 1], gm: [0.35, 0.9], owner: [0.55, 1], voice: [0.2, 0.8], agent: [0.1, 0.7] };
+const DEEP = ["#5f3a26", "#603a26", "#6f442d", "#8d5a3c", "#a87450"], FAIR = ["#c78d63", "#d08f62", "#d5a27c", "#d9a684", "#dcae8c"];
+const COATS = ["#27324f", "#3a3f49", "#4a4f5c", "#6a2f4a", "#4a6a7a", "#6d4a35", "#5d6673", "#20242c"];
+/** What people are called without being named. */
+const NO_NAME = /^(your |the |a |an )?(head |position )?coach$|^(your|the|a|an) /i;
+const last = (name: string) => name.trim().split(/\s+/).at(-1)!.toLowerCase();
+const isHer = (name: string) => HERS.has(name.replace(/^Coach /, "").split(" ")[0]!);
+const named = new Map<string, TaleFace>();
+export function faceByName(name: string, job: Job): TaleFace {
+  const her = isHer(name), key = `${job}|${her}|${last(name)}`, had = named.get(key);
+  if (had) return had;
+  // (The head goes by the name alone: the same person in another job is still the same person. The number: with it no two names the game gives look alike.)
+  const r = makeRng(mixSeed(1109, `face-${her ? "her" : "him"}-${last(name)}`)), pick = <T,>(xs: readonly T[]) => xs[r.int(xs.length)]!;
+  const deep = r.next() < 0.5, u = r.next(), skin = pick(deep ? DEEP : FAIR), head = pick(her ? ["f", "j", "h", "f"] : deep ? ["b", "e", "g", "h", "k", "m", "p"] : ["a", "c", "e", "h", "k", "l", "o", "p", "r", "t"]);
+  const style = pick(her ? (deep ? ["long", "bigcurl", "longbraids", "miniafro", "curly"] : ["long", "bigcurl", "wavy", "straight", "curly"]) : deep ? ["bald", "buzz", "crew", "shaved", "afrofade", "twistfade", "miniafro"] : ["sidepart", "crew", "buzz", "messy", "slick", "straight", "bald"]);
+  const [from, to] = AGE[job], age = from + (to - from) * u, own = deep ? "#15110f" : pick(["#35231a", "#4f3322", "#74502f", "#8a4526"]);
+  const tone = age > 0.8 ? SALT : age > 0.5 ? pick([GRAY, GRAY, own]) : own, beard = her ? "none" : pick(["none", "none", "mustache", "circle", "stubble", "shadow", "beard"]);
+  const build = pick(her ? (["slight", "soft", "natural"] as const) : (["natural", "thick", "lean", "soft"] as const)), glass = r.next() < 0.35 ? { glasses: "round" as const, glassC: pick([INK, BROWN, SLATE]) } : {};
+  const usual = job === "coach" ? wear([pick(["polo", "zipped", "ltee"] as const), TEAM, CREAM], pick([["longs", SAND, BROWN], ["track", INK, ASH], ["longs", INK, ASH]] as const) as [Outfit["low"], string, string], LIGHT, r.next() < 0.25 ? ["cap", TEAM, CREAM] : bare, glass) : SUIT(pick(COATS), pick([WHITE, CREAM]), glass);
+  const f: TaleFace = { id: `named-${job}-${her ? "her" : "him"}-${last(name)}`, name, ht: Math.round((her ? 64 : 69) + r.next() * (her ? 5 : 7)), wt: Math.round((her ? 135 : 175) + r.next() * (her ? 30 : 55)), num: "",
+    look: born({ skin, head, frame: build, face: { ...(her ? HERS_FACE : {}), age, fold: Math.max(0, age - 0.25), bags: Math.max(0, age - 0.4) * r.next() * 1.4, smile: -0.2 + r.next() * 0.5, lids: r.next() * 0.35, nose: -0.3 + r.next() * 0.6, jaw: (her ? -0.4 : -0.15) + r.next() * 0.4 }, hair: style === "straight" && !her ? ["straight", tone, "back"] : [style, tone], beard: [beard, tone], brow: [her ? 5 : pick([3, 4, 6, 8, 9]), tone === SALT ? GRAY : tone], eye: pick(deep ? ["#2a1509", "#4a2a16"] : ["#4a6a7a", "#4a2a16", "#2a1509"]), ...(her ? { shape: HERS_SHAPE } : {}) }),
+    wear: { usual } };
+  named.set(key, f);
+  return f;
+}
+/** Those a story has made by hand, by their last name: whoever is called that anywhere is that one. */
+const MADE = new Map([...ROOKIE_STAFF, ...PLAYERS, ...UNIFORMED.filter((f) => !/^(A|The) /.test(f.name)), DUNN].map((f) => [last(f.name), f]));
 const BY_ID = new Map([...UNIFORMED, ...EXTRAS].map((f) => [f.id, f]));
 
 export const OTHERS: readonly TaleFace[] = [...COACHES, DUNN, SCOUT, NOTEBOOK_HER, NOTEBOOK_HIM, LAMP, PRUITT, TULL, TRE, kid(false), kid(true), ...PLAYERS, ...ROOKIE_STAFF, ...CALL_PEOPLE, ...UNIFORMED, ...EXTRAS, ...Object.values(AGENT_FACES)];
@@ -230,6 +260,10 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
   // Everybody with no other place here.
   const extra = BY_ID.get(id) ?? SAME[id];
   if (extra) return UNIFORMED.includes(extra) ? uniform(extra) : as(extra, extra.wear["usual"], false);
+  if (id === "gm" || id === "owner" || id === "voice" || (id === "agent" && !football)) {
+    const f = faceOf(name) ?? (id === "voice" && /quade/i.test(name) ? BY_ID.get("quade")! : faceByName(name || id, id));
+    return as(f, f.wear["usual"], false);
+  }
   // Family.
   if (id === "parent" || /^(mom|dad)$/i.test(id)) {
     const f = parentFace({ look: p.look, ht: p.body.ht }, /dad/i.test(id === "parent" ? name : id) ? "dad" : "mom", save.seed);
@@ -250,10 +284,16 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
     // (Three men for three stages: high school's, the college's who made the promise, the club's. Which is which, the career's seed says.)
     const at = (save.world as { stage?: string } | undefined)?.stage;
     const stage = id === "coach.hs" ? 0 : id === "promiser" ? 1 : !at || at === "hs" ? 0 : at === "college" || at === "predraft" ? 1 : 2;
-    const f = COACHES[(Math.abs(mixSeed(save.seed, "tale-coach")) + stage) % COACHES.length]!;
+    // (Said without a name, it is the one he has now: by name as everywhere else. A career that doesn't know it: one of the three, by its seed.)
+    const his = stage === 0 ? save.story?.cast["hsCoach"] : ((save.tale?.notes?.["base.coach"] as string | undefined) ?? save.story?.cast["coach"]);
+    const called = NO_NAME.test(name) || !name ? his : name, hand = called && (faceOf(called) ?? MADE.get(last(called)));
+    const f = hand || (called ? faceByName(called, "coach") : COACHES[(Math.abs(mixSeed(save.seed, "tale-coach")) + stage) % COACHES.length]!);
     const on = f.wear["usual"]!, usual = { ...on, topA: on.topA === TEAM ? team : on.topA, hatA: on.hatA === TEAM ? team : on.hatA };
     return as({ ...f, wear: { usual } }, usual, true);
   }
+  // (A teammate of the old scenes who has a face in the new ones.)
+  const mate_ = /^(teammate|mentor|rookie|friend|rival):/.test(id) ? MADE.get(last(name)) : undefined;
+  if (mate_?.num) return uniform(mate_);
   const known = faceOf(id) ?? faceOf(name);
   return known ? as(known) : null;
 }

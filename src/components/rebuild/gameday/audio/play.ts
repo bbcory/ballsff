@@ -217,6 +217,9 @@ export function playCrowd(a: Answer, k = 1) {
   let1(ear);
 }
 
+/** So old (seconds) a sound may be and still be played. */
+const LATE = 0.3;
+
 abstract class Hearing<E extends Ear> {
   protected constructor(
     protected readonly ear: E,
@@ -237,6 +240,8 @@ abstract class Hearing<E extends Ear> {
       .take()
       .map((c) => (this.sport === "foot" && c.id === "whistle" ? { ...c, vol: c.vol / 2 } : c));
     const stops = this.ear.stops();
+    // (A screen that showed something else for a while, the bench or a replay's end, sent nothing: what is old by now is not played all at once.)
+    const fresh = cues.filter((c) => c.at > this.ear.now - LATE);
     const d = desk();
     if (!d) return;
     d.echoes(this.dry);
@@ -244,7 +249,7 @@ abstract class Hearing<E extends Ear> {
     d.stop(stops);
     // (Asked for once a game is being drawn, a few seconds in.)
     fetchTape(this.sport, d.ctx);
-    if (cues.length && !paused) d.play(cues, this.ear.now);
+    if (fresh.length && !paused) d.play(fresh, this.ear.now);
     d.murmur(paused ? -1 : this.ear.stir);
   }
 }
