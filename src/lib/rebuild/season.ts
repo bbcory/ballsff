@@ -88,6 +88,8 @@ export interface RebuildSave {
   players: Player[];
   /** Depth chart per team index. */
   depth: DepthChart[];
+  /** Whom he picked for the fullback's spot on the lineup page (formations.ts). Nobody is listed as one. */
+  fullback?: string;
   schedule: ScheduledGame[];
   /** Regular-season totals by player id (real stats before the save + simulated games). */
   stats: Record<string, StatLine>;
