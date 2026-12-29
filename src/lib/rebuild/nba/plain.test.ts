@@ -14,7 +14,7 @@ const lines = () => {
     save.team = t;
     const b = (t + 7) % save.teams.length, mine = rosterOf(save, t).sort((x, y) => salaryIn(y, save.season) - salaryIn(x, save.season)), theirs = rosterOf(save, b).sort((x, y) => salaryIn(y, save.season) - salaryIn(x, save.season));
     save.fo[t]!.hard = (t % 3) as never;
-    for (const [i, j, n] of [[0, 0, 1], [5, 0, 1], [0, 5, 1], [3, 0, 2], [6, 1, 3], [9, 0, 1]] as const) { const c = checkDeal(save, { a: t, b, give: mine.slice(i, i + n).map((p) => p.id), get: [theirs[j]!.id] } as never); for (const l of [...c.blocks, ...c.notes]) out.add(l); }
+    for (const [i, j, n] of [[0, 0, 1], [5, 0, 1], [0, 5, 1], [3, 0, 2], [6, 1, 3], [9, 0, 1]] as const) { const c = checkDeal(save, { a: t, b, give: mine.slice(i, i + n).map((p) => p.id), get: [theirs[j]!.id] } as never); for (const l of [...c.blocks, ...c.notes, ...c.sides.map((s) => s.rule)]) out.add(l); }
     for (const j of [0, 1, 4]) { const w = whatWouldItTake(save, b, [theirs[j]!.id]); if ("why" in w) out.add(w.why); }
   }
   return [...out];

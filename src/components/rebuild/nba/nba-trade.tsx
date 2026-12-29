@@ -171,7 +171,7 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
                   <Money label="Takes back" v={s.in} bad={!s.ok} />
                   <Money label="Could take" v={Math.max(0, s.limit)} />
                 </div>
-                {(s.out > 0 || s.in > 0) && <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{s.rule}</p>}
+                {(s.out > 0 || s.in > 0) && <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{arcadeOn() ? plainWhy(s.rule).t : s.rule}</p>}
                 {zoneOf(s.after, lv) !== zoneOf(s.before, lv) && <p className="mt-1 text-[12px] font-semibold">Ends up: {ZONE_NAME[zoneOf(s.after, lv)].toLowerCase()}.</p>}
               </div>
             );

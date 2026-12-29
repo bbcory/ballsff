@@ -18,6 +18,9 @@ const RULES: [RegExp, WordKey, (m: RegExpExecArray) => string][] = [
   [new RegExp(String.raw`^(.+) would be over the first apron \(${$}\), so they can't take back more salary than they send\. They send ${$} and take back ${$}: ${$} too much\.`), "nba.apron1", (m) => `The ${m[1]} can't take back more salary than they send. They send ${m[3]} and get ${m[4]}: ${m[5]} too much.`],
   [new RegExp(String.raw`^(.+) would be over the second apron \(${$}\), and teams there can't combine contracts to take back a bigger one\.`), "nba.apron2", (m) => `The ${m[1]} pay too much to add salaries together. They need one player who earns as much as the one they get.`],
   [new RegExp(String.raw`^(.+) are over the cap, so what they take back is tied to what they send: up to ${$} for ${$} going out\. They send ${$} and take back ${$}: ${$} too much\.`), "nba.match", (m) => `The ${m[1]} may take back up to ${m[2]} for the ${m[3]} they send. This is ${m[6]} too much.`],
+  // (The same three as they stand by themselves, under each team's sums.)
+  [new RegExp(String.raw`^(.+) would be over the first apron \(${$}\), so they can't take back more salary than they send\.$`), "nba.apron1", (m) => `The ${m[1]} can't take back more salary than they send.`],
+  [new RegExp(String.raw`^(.+) are over the cap, so what they take back is tied to what they send: up to ${$} for ${$} going out\.$`), "nba.match", (m) => `The ${m[1]} may take back up to ${m[2]} for the ${m[3]} they send.`],
   [new RegExp(String.raw`^(.+) would be locked under the (?:first|second) apron for the rest of the season`), "nba.hardcap", (m) => `This gives the ${m[1]} a payroll limit for the rest of the season.`],
 ];
 export function plainWhy(line: string): Plain {
