@@ -115,7 +115,7 @@ function putDown(sim: HoopSim, d: Ent, by: Ent, how: Fell, T: number, ux: number
  */
 export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: boolean, move: MoveKind, dx: number, dy: number, /** `read`: it was asked of him and he never answered. */ missed = false, /** He was leaning, or had just reached, as the move began: the moment for it. */ caught = false): number {
   const a = sim.arc!;
-  const two = sitsDown(sim, h, d, beat);
+  const two = sitsDown(sim, h, d, beat, wrong || caught);
   if ((beat < 17 && !missed && !two) || d.down || (dx === 0 && dy === 0)) return beat;
   const was = a.lately.broke[h.team];
   const same = was.move === move && sim.n - was.n < PLAYS2.memory;
