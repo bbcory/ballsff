@@ -4,6 +4,7 @@
  * never feels empty: matches, top binders to trade with, recent trades across
  * BB Sports and your spares always have something to show.
  */
+import { useAskBeforeLeaving } from "@/lib/leave-guard";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -471,6 +472,7 @@ function ListingComposer({ open, onOpenChange, settings }: { open: boolean; onOp
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [note, setNote] = useState("");
   const [wants, setWants] = useState<Array<{ sport: CardSport; athleteId: string; name: string }>>([]);
+  useAskBeforeLeaving(sel.size > 0 || note.trim() !== "" || wants.length > 0, "The listing you were making hasn't been posted.");
   const post = useMutation({
     mutationFn: () => postTradeListing({ data: { cardIds: [...sel], note, wants } }),
     onSuccess: () => { toast.success("Listing posted."); setSel(new Set()); setNote(""); setWants([]); onOpenChange(false); void qc.invalidateQueries({ queryKey: ["cards"] }); },

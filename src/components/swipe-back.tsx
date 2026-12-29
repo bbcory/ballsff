@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 
-import { askConfirm } from "@/components/confirm-host";
 import { backArrow, swipeNeeds, swipeProgress } from "@/lib/back-swipe";
+import { askToLeave } from "@/lib/leave-guard";
 import { smartBack, trackNavigation } from "@/lib/nav-history";
 
 /**
@@ -56,9 +56,14 @@ export function SwipeBackNavigator() {
     };
 
     // An open sheet or pop-up closes first; the page underneath stays.
+    const escape = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     const goBack = () => {
       if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) {
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+        // A sheet with something half made in it (`data-back-asks`) is asked about before it closes.
+        const made = document.querySelector<HTMLElement>('[role="dialog"][data-state="open"] [data-back-asks]');
+        if (!made || document.querySelector('[role="alertdialog"][data-state="open"]')) return escape();
+        // (The question has to be gone before Escape reaches the sheet under it.)
+        void askToLeave(made.dataset["backAsks"]).then((ok) => { if (ok) window.setTimeout(escape, 300); });
         return;
       }
       const arrow = backArrow(document);
@@ -66,7 +71,7 @@ export function SwipeBackNavigator() {
       if (!arrow) return smartBack(router);
       const asks = arrow.dataset["backAsks"];
       if (!asks) return arrow.click();
-      void askConfirm({ title: asks, confirmLabel: "Leave", cancelLabel: "Stay" }).then((ok) => { if (ok) arrow.click(); });
+      void askToLeave(asks, "").then((ok) => { if (ok) arrow.click(); });
     };
 
     // A row that scrolls sideways and isn't at its start: the finger is pulling the row back,

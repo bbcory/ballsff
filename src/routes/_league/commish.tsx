@@ -1,3 +1,4 @@
+import { useAskBeforeLeaving } from "@/lib/leave-guard";
 import { CommishLineupsPanel } from "@/components/league/commish-lineups";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -560,22 +561,26 @@ function RankingsPanel() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [meta, setMeta] = useState({ season: new Date().getFullYear(), week: 1, intro: "" });
   const [order, setOrder] = useState<{ team_id: string; note: string }[]>([]);
+  const [opened, setOpened] = useState("");
+  useAskBeforeLeaving(open && JSON.stringify([meta, order]) !== opened);
 
   function startNew() {
     const latest = data.weeks[0];
     const latestEntries = latest
       ? data.entries.filter((e) => e.week_id === latest.id).sort((a, b) => a.rank - b.rank)
       : [];
-    setOrder(
+    const rows =
       latestEntries.length > 0
         ? latestEntries.map((e) => ({ team_id: e.team_id, note: "" }))
-        : data.teams.map((t) => ({ team_id: t.id, note: "" })),
-    );
-    setMeta({
+        : data.teams.map((t) => ({ team_id: t.id, note: "" }));
+    const next = {
       season: latest?.season ?? new Date().getFullYear(),
       week: (latest?.week ?? 0) + 1,
       intro: "",
-    });
+    };
+    setOrder(rows);
+    setMeta(next);
+    setOpened(JSON.stringify([next, rows]));
     setEditingId(null);
     setOpen(true);
   }
@@ -584,8 +589,11 @@ function RankingsPanel() {
     const week = data.weeks.find((w) => w.id === weekId);
     if (!week) return;
     const rows = data.entries.filter((e) => e.week_id === week.id).sort((a, b) => a.rank - b.rank);
-    setOrder(rows.map((e) => ({ team_id: e.team_id, note: e.note })));
-    setMeta({ season: week.season, week: week.week, intro: week.intro });
+    const made = rows.map((e) => ({ team_id: e.team_id, note: e.note }));
+    const next = { season: week.season, week: week.week, intro: week.intro };
+    setOrder(made);
+    setMeta(next);
+    setOpened(JSON.stringify([next, made]));
     setEditingId(week.id);
     setOpen(true);
   }

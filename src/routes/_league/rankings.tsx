@@ -1,3 +1,4 @@
+import { useAskBeforeLeaving } from "@/lib/leave-guard";
 import { OddsChip, usePlayoffOdds } from "@/components/league/playoff-odds";
 import { useActiveLeague } from "@/lib/active-league";
 import { toast } from "sonner";
@@ -89,26 +90,34 @@ function RankingsPage() {
   const [editingWeekId, setEditingWeekId] = useState<string | null>(null);
   const [meta, setMeta] = useState({ season: new Date().getFullYear(), week: 1, intro: "" });
   const [order, setOrder] = useState<DraftEntry[]>([]);
+  /** What the editor held when it opened; a written-for-him draft was never saved at all. */
+  const [opened, setOpened] = useState("");
+  useAskBeforeLeaving(editorOpen && JSON.stringify([meta, order]) !== opened);
 
   function startNewWeek() {
     const base =
       entries.length > 0
         ? entries.map((e) => ({ team_id: e.team_id, note: "" }))
         : data.teams.map((t) => ({ team_id: t.id, note: "" }));
-    setOrder(base);
-    setMeta({
+    const next = {
       season: selected?.season ?? new Date().getFullYear(),
       week: (selected?.week ?? 0) + 1,
       intro: "",
-    });
+    };
+    setOrder(base);
+    setMeta(next);
+    setOpened(JSON.stringify([next, base]));
     setEditingWeekId(null);
     setEditorOpen(true);
   }
 
   function startEditWeek() {
     if (!selected) return;
-    setOrder(entries.map((e) => ({ team_id: e.team_id, note: e.note, stats: powerStatsOf(e) })));
-    setMeta({ season: selected.season, week: selected.week, intro: selected.intro });
+    const rows = entries.map((e) => ({ team_id: e.team_id, note: e.note, stats: powerStatsOf(e) }));
+    const next = { season: selected.season, week: selected.week, intro: selected.intro };
+    setOrder(rows);
+    setMeta(next);
+    setOpened(JSON.stringify([next, rows]));
     setEditingWeekId(selected.id);
     setEditorOpen(true);
   }
@@ -143,6 +152,7 @@ function RankingsPage() {
                   try {
                     const d = await generate();
                     setOrder(d.entries);
+                    setOpened("");
                     setMeta({ season: d.season, week: d.week, intro: d.intro });
                     setEditingWeekId(d.existingId);
                     setEditorOpen(true);
