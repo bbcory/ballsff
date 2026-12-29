@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { piecesOf, type Outfit } from "@/components/park/clothes/wear";
 import type { CityFigures } from "./figures";
-import { inSight } from "./fewer";
+import { inSight, looking } from "./fewer";
 import { alive, loadFull, walker, wardrobe } from "./full";
 import { carried } from "./carried";
 import { BI } from "@/components/rebuild/athlete/athlete";
@@ -78,6 +78,8 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
   return (_t: number, dt: number) => {
     // (Asked for now: the camera is made after the people.)
     const cam = camOf();
+    // (Which way this street's camera looks. Only Coral Street said so: on the others whoever came near was asked for in Coral's last picture, and vanished.)
+    looking(cam);
     for (const a of all) if (a.on && a.s.away) (a.on = false), (a.one.ath.root.visible = false);
     const here = all.filter((a) => a.s.figs && !a.s.away).map((a) => {
       const w = a.s.figs!.where(a.s.i);
