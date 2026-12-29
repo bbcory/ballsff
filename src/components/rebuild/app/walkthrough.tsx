@@ -1,29 +1,24 @@
 /**
- * The first time anyone opens Rebuild: what it is, which sport, which team, how he wants to play,
- * then straight into it. Four short screens; every one can be skipped. Replay from More.
+ * The first time anyone opens Rebuild: what it is, which sport, which team, then straight into
+ * it. Three short screens; every one can be skipped. Replay from More.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Stage, TeamObject, Word } from "./stage";
 import { useApp } from "./use-app";
+import { helloSkipped } from "@/lib/app-intro";
 import { TeamPicker, varsOf } from "@/components/gameday/parts";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
-import { SPORT_KEYS, SPORTS, type SportKey, type Style } from "@/lib/rebuild/app";
+import { SPORT_KEYS, SPORTS, type SportKey } from "@/lib/rebuild/app";
 
-export type Finish = "franchise" | "jump" | "look";
-
-const STYLES: { k: Style; t: string; x: string }[] = [
-  { k: "office", t: "Run the team", x: "Trades, contracts, the draft. The games play themselves, and you can step in when it matters." },
-  { k: "field", t: "Play the games", x: "Gameday puts you on the field: against the computer, someone online, or ranked." },
-  { k: "both", t: "Both", x: "Build the team, then go win with it." },
-];
+export type Finish = "franchise" | "look";
 
 export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey, team: number | undefined) => void }) {
   const [app, set] = useApp();
-  const [step, setStep] = useState(0);
+  // Somebody who already chose "franchise" on the app's welcome starts at the sport.
+  const [step, setStep] = useState(helloSkipped() ? 1 : 0);
   const [sport, setSport] = useState<SportKey>(app.sport);
   const [team, setTeam] = useState<number | undefined>(app.teams[app.sport]);
-  const [style, setStyle] = useState<Style>(app.style);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
     top.current?.scrollTo({ top: 0 });
@@ -39,11 +34,9 @@ export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey,
   const t = team === undefined ? undefined : APP_TEAMS[sport][team];
   const info = SPORTS[sport];
   const finish = (how: Finish) => {
-    set({ seen: true, sport, style, teams: { ...app.teams, ...(team === undefined ? {} : { [sport]: team }) } });
+    set({ seen: true, sport, teams: { ...app.teams, ...(team === undefined ? {} : { [sport]: team }) } });
     onDone(how, sport, team);
   };
-  // Playing the games yourself only exists where Gameday does.
-  const canPlay = info.jump;
 
   return (
     <div className="rebuild fixed inset-0 z-[70] flex flex-col bg-background" style={varsOf(sport, team)} role="dialog" aria-modal="true" aria-label="Welcome to Gameday">
@@ -56,8 +49,8 @@ export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey,
           <span className="h-10 w-10" />
         )}
         {step > 0 && (
-          <span className="flex gap-1.5" aria-label={`Step ${step} of 3`}>
-            {[1, 2, 3].map((n) => (
+          <span className="flex gap-1.5" aria-label={`Step ${step} of 2`}>
+            {[1, 2].map((n) => (
               <i key={n} aria-hidden className={`h-1.5 w-8 rounded-full ${n <= step ? "bg-primary" : "bg-surface-3"}`} />
             ))}
           </span>
@@ -93,7 +86,6 @@ export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey,
                     onClick={() => {
                       if (k !== sport) setTeam(app.teams[k]);
                       setSport(k);
-                      if (!SPORTS[k].jump && style === "field") setStyle("both");
                       setStep(2);
                     }}
                     data-on={sport === k ? "1" : undefined}
@@ -118,24 +110,6 @@ export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey,
               </div>
             </>
           )}
-          {step === 3 && (
-            <>
-              <h1 className="mt-2 font-display text-4xl leading-none">How do you want to play?</h1>
-              <div className="mt-5 space-y-2.5">
-                {STYLES.filter((x) => canPlay || x.k !== "field").map(({ k, t: name, x }) => (
-                  <button key={k} type="button" aria-pressed={style === k} data-on={style === k ? "1" : undefined} onClick={() => setStyle(k)} className="rx-tile min-h-[8.2rem] w-full items-center p-4" style={(t ? { "--rx-a": t.c } : {}) as CSSProperties}>
-                    {k !== "field" && <img src="/gameday/trophy.webp" alt="" draggable={false} className="rx-obj" style={{ width: 122, height: 122, right: k === "both" ? 52 : 4, top: 5 }} />}
-                    {k !== "office" && <TeamObject sport={sport} ab={t?.ab} left size={k === "both" ? 112 : 136} style={{ right: -10, top: k === "both" ? 22 : -2 }} />}
-                    <span className="max-w-[62%]">
-                      <span className="block font-display text-[1.7rem] leading-none">{name}</span>
-                      <span className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">{x}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <p className="mt-4 text-[13px] leading-snug text-muted-foreground">Franchises save by themselves on this phone. Leagues with friends and online games need a BB Sports account.</p>
-            </>
-          )}
         </div>
       </div>
 
@@ -152,14 +126,9 @@ export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey,
             </button>
           )}
           {step === 2 && (
-            <button type="button" onClick={() => setStep(3)} className="rx-cta">
-              {t ? t.n : "I don't have a team"}
-            </button>
-          )}
-          {step === 3 && (
             <>
-              <button type="button" onClick={() => finish(style === "field" ? "jump" : "franchise")} className="rx-cta">
-                {style === "field" ? "Play a game" : t ? `Take over the ${t.nick}` : "Start a franchise"}
+              <button type="button" onClick={() => finish("franchise")} className="rx-cta">
+                {t ? `Take over the ${t.nick}` : "Start a franchise"}
               </button>
               <button type="button" onClick={() => finish("look")} className="mt-1 h-11 w-full text-sm font-semibold text-muted-foreground">
                 Look around first

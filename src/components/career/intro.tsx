@@ -36,6 +36,9 @@ const write = (v: string) => {
   }
 };
 
+/** "Show me again". */
+export const replayCareer = () => write("");
+
 /** Called from Career's front page: decides once, for good, whether he is new. */
 export async function startIntro(): Promise<void> {
   if (read() !== null) return;

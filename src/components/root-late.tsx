@@ -18,6 +18,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "rea
 import { useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "@/lib/auth";
+import { introRunning, useIntro } from "@/lib/app-intro";
 import { ActivityTracker } from "@/lib/activity";
 import { giftBoxQuery } from "@/lib/gift-box-query";
 import { releaseLateEvents } from "@/lib/late-events";
@@ -90,26 +91,28 @@ export default function RootLateParts() {
 function Parts() {
   // Parents' effects run after their children's: every listener below is in place by now.
   useEffect(() => { releaseLateEvents(); }, []);
+  // Pop-ups wait until the first-time welcome is over.
+  const quiet = introRunning(useIntro());
   return (
     <>
       <SpeedSwitchSync />
       <ActivityTracker />
       <DraftJoinWatcher />
-      <DraftNightPrompt />
-      <GiftBoxGate />
-      <LaunchPopup />
-      <RebuildLaunchPopup />
-      <NotificationBanner />
+      {!quiet && <DraftNightPrompt />}
+      {!quiet && <GiftBoxGate />}
+      {!quiet && <LaunchPopup />}
+      {!quiet && <RebuildLaunchPopup />}
+      {!quiet && <NotificationBanner />}
       <WarmScreens />
       <CelebrationHost />
       <OnEvent events={SHARE_EVENTS}><ShareHost /></OnEvent>
       <AdminFindHost />
-      <SeasonFinalePrompt />
-      <SeasonRevealGate />
-      <BracketPrompt />
-      <GetAppBanner />
-      <WhatsNewPopup />
-      <CardsIntroGate />
+      {!quiet && <SeasonFinalePrompt />}
+      {!quiet && <SeasonRevealGate />}
+      {!quiet && <BracketPrompt />}
+      {!quiet && <GetAppBanner />}
+      {!quiet && <WhatsNewPopup />}
+      {!quiet && <CardsIntroGate />}
     </>
   );
 }

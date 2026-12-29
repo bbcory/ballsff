@@ -24,7 +24,7 @@ export const button = (within: string, name: string) => () => [...document.query
 type Box = { x: number; y: number; w: number; h: number };
 const PAD = 5;
 
-export function Guide({ steps, end, onDone, onSkip = onDone }: { steps: GuideStep[]; end: string; onDone: () => void; onSkip?: () => void }) {
+export function Guide({ steps, end, onDone, onSkip = onDone, tip }: { steps: GuideStep[]; end: string; onDone: () => void; onSkip?: () => void; tip?: boolean }) {
   const [i, setI] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
   const [ready, setReady] = useState(false);
@@ -75,7 +75,7 @@ export function Guide({ steps, end, onDone, onSkip = onDone }: { steps: GuideSte
   const below = box ? box.y + box.h / 2 < window.innerHeight / 2 : false;
   // On the body, over pages that slide in; its own styles, so it looks the same from anywhere.
   return createPortal(
-    <div role="dialog" aria-label="Getting started" className="rebuild ps-guide" data-arcade={arcadeOn() ? "1" : undefined}>
+    <div role="dialog" aria-label="Getting started" className="rebuild ps-guide" data-arcade={arcadeOn() ? "1" : undefined} data-tip={tip ? "1" : undefined}>
       {step.open ? null : box ? (
         <>
           <div className={`${dim} inset-x-0 top-0 z-[60]`} style={{ height: Math.max(0, box.y) }} />
