@@ -16,6 +16,7 @@ import type { Sport } from "./tapes";
 import type { Cue, Venue } from "./ear";
 import { familyOf } from "./ear";
 import { echo, ROOM } from "./room";
+import { houseNow, houseQuiet } from "./house";
 import { BED, BEDS } from "./beds";
 
 /** Voices at once. */
@@ -269,13 +270,15 @@ export class Mix {
       this.bed = { gain, src, out };
     }
     this.bed.out.gain.value = LOUDNESS * volumeOf("bed");
-    if (this.ctx.currentTime < this.under) return;
-    this.bed.gain.gain.setTargetAtTime(to, this.ctx.currentTime, stir < 0 ? 0.15 : 0.9);
+    // (A score: up or down with the lights (house.ts), and no whistle holds it back.)
+    const house = stir < 0 ? null : houseNow();
+    if (!house && this.ctx.currentTime < this.under) return;
+    this.bed.gain.gain.setTargetAtTime(to * (house?.k ?? 1), this.ctx.currentTime, stir < 0 ? 0.15 : (house?.ease ?? 0.9));
   }
   /** Until when the bed stands back for a whistle. */
   private under = 0;
   private standBack(at: number) {
-    if (!this.bed) return;
+    if (!this.bed || houseNow()) return;
     const g = this.bed.gain.gain;
     g.setTargetAtTime(BED[this.venue!] * 0.45, at, 0.05);
     this.under = at + 0.9;
@@ -283,6 +286,7 @@ export class Mix {
 
   /** Everything stops, softly: the screen is left, or the sound is turned off. */
   hush() {
+    houseQuiet();
     const t = this.ctx.currentTime;
     for (const l of [...this.live]) this.end(l, t);
     if (this.bed) {

@@ -47,7 +47,7 @@ function balls(way: Way, level: number, feel: "B" | "C" = "C", /** One after the
 }
 
 describe("ONE ON ONE, getting open counts", () => {
-  it("is off until Cory has played it", () => expect(getOpenOn()).toBe(false));
+  it("is on", () => expect(getOpenOn()).toBe(true));
   it("he runs first, and it always comes", () => {
     for (const w of Object.values(WAYS)) {
       const b = balls(w, 0.5);

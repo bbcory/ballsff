@@ -19,6 +19,7 @@ import { ArcadeRibbons, ArcadeSparks, Casts, Contact, Party, Rings, type Shared 
 import { Air } from "./arcade-air";
 import { GROUND_FRAG, GROUND_VERT, groundUniforms } from "./arcade-ground";
 import { six, sixes } from "./arcade-six";
+import { houseSays } from "./audio/house";
 import { type Home, homeOf, type Hour, type HourId, HOURS, hourOf } from "./arcade-hours";
 import {
   css,
@@ -1493,6 +1494,7 @@ export class Arena {
         // (`near` is the side with the ball, `far` the one without.)
         this.glee = { at: this.now, away: (back ? t.farName : t.nearName) !== t.homeName, far: !back };
         (this.shared["uGleeCol"]!.value as THREE.Color).copy(back ? t.far : t.near);
+        houseSays(this.glee.away ? "sag" : "lift");
       }
     } else if (ev === "pick" || ev === "fumble") {
       this.party.confetti(
