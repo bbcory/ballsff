@@ -2932,6 +2932,7 @@ export class Stage {
       this.ring(air.x1, air.y1, 1.4, 0xcfe4ff, 0.95);
       this.ring(air.x1, air.y1, 1.4 + (1 - air.t / air.dur) * 4, 0xcfe4ff, 0.55);
     }
+    this.lineMarks(sim, clock);
     const seen = sim.o.take?.what === "xray" ? sim.foresee() : [];
     seen.forEach((g, i) => {
       const man = (this.ghosts[i] ??= this.ghost());
@@ -2958,6 +2959,39 @@ export class Stage {
       if (r) for (let k = 1; k < 8; k++) this.ring(r.x + ((g.x - r.x) * k) / 8, r.y + ((g.y - r.y) * k) / 8, g.open ? 0.4 : 0.26, color, 0.95, true);
     });
     for (let i = seen.length; i < this.ghosts.length; i++) (this.ghosts[i] as THREE.Group).visible = false;
+  }
+
+  /** The pressure and running takeovers on the grass: what is guarding him, and the ring that bursts when it saves him. */
+  private lineMarks(sim: PlaySim, clock: number) {
+    const what = sim.o.take?.what, qb = sim.qb;
+    if (what !== "calm" && what !== "pocket" && what !== "slip" && what !== "keep") return;
+    const live = sim.phase === "live", burst = (at: number | undefined, color: number) => {
+      const age = at === undefined ? -1 : sim.t - at;
+      if (age < 0 || age > 0.7) return;
+      const man = sim.byId.get(sim.ball.held ?? "") ?? qb;
+      this.ring(man.x, man.y, 1 + age * 5, color, 1 - age / 0.7);
+      this.ring(man.x, man.y, 0.6 + age * 3, color, 0.8 * (1 - age / 0.7));
+      if (age < 0.08) this.sparks.burst(man.x - HALF, 1, -man.y, 30, 6, color, 0.3, 4);
+    };
+    if (what === "pocket" && live) {
+      // His blockers dig in: gold underfoot wherever one has hold of a man.
+      for (const e of sim.ents) if (e.side === "d" && e.blk) {
+        const b = sim.byId.get(e.blk);
+        if (b) (this.ring(b.x, b.y, 0.9, 0xffd21f, 0.9), this.ring(b.x, b.y, 0.9, 0xffd21f, 0.3, true));
+      }
+    }
+    if (what === "calm" && live) {
+      // Ice under his feet, and it spreads when somebody is on him.
+      const hot = sim.pressure > 0.55, beat = 1 + Math.sin(clock * (hot ? 9 : 3)) * 0.07;
+      this.ring(qb.x, qb.y, (hot ? 1.9 : 1.2) * beat, 0x8fe9ff, 0.95);
+      this.ring(qb.x, qb.y, hot ? 1.9 : 1.2, 0x8fe9ff, hot ? 0.45 : 0.25, true);
+      if (hot) this.sparks.emit(qb.x - HALF + Math.sin(clock * 23) * 0.8, 0.2, -qb.y + Math.cos(clock * 17) * 0.8, 0, 1.6, 0, 0xcdf4ff, 0.22, 0);
+    }
+    // (Still to be used: a ring that goes once it has been.)
+    if (what === "slip" && live && !sim.takeMemo["met"]) this.ring(qb.x, qb.y, 1.4 + Math.sin(clock * 5) * 0.1, 0x46f0b0, 0.9);
+    if (what === "keep" && !sim.takeMemo["met"] && sim.ball.held === qb.id && (live || sim.phase === "run")) this.ring(qb.x, qb.y, 1.4 + Math.sin(clock * 5) * 0.1, 0xff8a1f, 0.95);
+    burst(sim.takeMemo["slipAt"], 0x46f0b0);
+    burst(sim.takeMemo["shrugAt"], 0xff8a1f);
   }
 
   /** A see-through runner, going where a man isn't yet. Seen through everybody. */

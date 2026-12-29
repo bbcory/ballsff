@@ -924,6 +924,7 @@ export class PlaySim {
         r.winAt = clamp(3.85 - (LOOKS[look].rush.length ? 0.75 : 0) - (this.o.play.pa ? 0.2 : 0) + (A(b.p, "pbk") - rush) * 0.07 + rng.normal() * 0.7 + ease + (b.ab === "anchor" ? 0.6 : 0) - (r.ab === "wrecker" ? 0.45 : 0) - this.pk(r, "rushWin") + this.pk(b, "pblock") - (this.mine(this.qb) ? PASS.rushed(this.mine(this.qb)!) : 0), 1.7, 8);
         const known = this.mine(r);
         if (known) r.winAt = rng.next() < RUSH.jump(known) ? RUSH.jumpAt : r.winAt + RESPECT.pass(known);
+        r.winAt += this.rule(this.qb.id).hold ?? 0;
       } else {
         // Unblocked: he's coming.
         r.winAt = 1.1 + ease * 0.5;
@@ -949,6 +950,7 @@ export class PlaySim {
           if (known) e.shedAt += RESPECT.run(known);
           const his = this.mine(this.runner ?? undefined);
           if (his) e.shedAt *= 1 - STACKED(his);
+          e.shedAt += this.rule(this.qb.id).hold ?? 0;
         } else if (e.pose === "rush") {
           // A blitzer nobody picked up is charging at the quarterback: he has to find the ball before he can chase it.
           // Often he guesses the wrong gap and runs himself out of the play.
@@ -1244,6 +1246,17 @@ export class PlaySim {
   /** A rusher has got to the quarterback: does he slip him? */
   private slips(e: Ent): boolean {
     if (this.holdFor(`s${e.id}`, this.o.arcade?.far !== "d")) return true;
+    const slip = this.rule(this.qb.id).slip;
+    if (slip !== undefined && !this.takeMemo["met"]) {
+      this.takeMemo["met"] = 1;
+      if (this.o.rng.next() < slip) {
+        this.takeMemo["slipAt"] = this.t;
+        e.stun = 1;
+        this.events.push("broken", "shrug");
+        this.say("take:slip");
+        return true;
+      }
+    }
     const own = this.mine(this.qb);
     if (own && !this.shrugged && this.luck(PASS.shrug(own))) {
       // Once a play: it runs off him.
@@ -2148,6 +2161,7 @@ export class PlaySim {
     const r = this.byId.get(id);
     if (!r || !this.targets.includes(r)) return false;
     const qb = this.qb;
+    if (this.rule(qb.id).calm) this.takeMemo["hotThrow"] = this.pressure > 0.55 ? 1 : 0;
     const k = this.kindOf(kind ?? (hold < 0.18 ? "bullet" : hold < 0.45 ? "touch" : "lob"));
     const v = this.ballSpeed(k);
     // Where will he be when the ball gets there?
@@ -2290,7 +2304,7 @@ export class PlaySim {
     let sigma = (0.3 + (92 - A(P, accKey, 75)) * 0.045 + depth * 0.022 + (qb.ab === "cannon" ? 0 : Math.max(0, depth - 20) * 0.03)) * (kind === "lob" ? 1.1 : 1) * spray * (qb.ab === "dime" ? 0.78 : 1);
     const own = this.mine(qb);
     if (own) sigma *= (1 - PASS.true(own, depth)) * (this.pressure > 0.55 ? 1 - PASS.calm(own) : 1) * (Math.hypot(qb.vx, qb.vy) > 2 ? 1 - PASS.move(own) : 1);
-    if (this.pressure > 0.55) sigma *= 1 + (0.7 - (A(P, "tup", 70) - 70) * 0.015) * (1 - this.pk(qb, "pressAcc"));
+    if (this.pressure > 0.55 && !this.rule(qb.id).calm) sigma *= 1 + (0.7 - (A(P, "tup", 70) - 70) * 0.015) * (1 - this.pk(qb, "pressAcc"));
     const moving = Math.hypot(qb.vx, qb.vy) > 2;
     if (moving && qb.ab !== "escape") sigma *= 1 + (0.3 - (A(P, "tor", 70) - 70) * 0.01) * (1 - this.pk(qb, "moveAcc"));
     sigma *= 1 - (depth >= 20 ? this.pk(qb, "deepAcc") : depth < 10 ? this.pk(qb, "shortAcc") : 0);
@@ -4378,7 +4392,7 @@ export class PlaySim {
       best.blk = e.id;
       e.eng = best.id;
       const rush = Math.max(A(best.p, "bli", 60), A(best.p, "prf", 55), A(best.p, "prp", 55));
-      best.shedAt = this.t + clamp(1.25 + (A(e.p, "pbk", 55) - rush) * 0.02 + this.o.rng.normal() * 0.3 + this.ease * 0.3 + this.pk(e, "pblock") - this.pk(best, "shed"), 0.5, 2.6) + (this.mine(e) ? HOLD.pass(this.mine(e)!) : 0);
+      best.shedAt = this.t + clamp(1.25 + (A(e.p, "pbk", 55) - rush) * 0.02 + this.o.rng.normal() * 0.3 + this.ease * 0.3 + this.pk(e, "pblock") - this.pk(best, "shed"), 0.5, 2.6) + (this.mine(e) ? HOLD.pass(this.mine(e)!) : 0) + (this.rule(this.qb.id).hold ?? 0);
       this.events.push("block");
       if (e.id === this.userOff) this.events.push(`myblock:${best.id}`);
       this.flatten(e, best, true);
@@ -4457,7 +4471,7 @@ export class PlaySim {
     // long one over the shoulder a little harder still. (It was 0.975 less up to a quarter for depth alone.)
     let p = 0.995 + Math.min(0, A(r.p, "cth", 70) - 82) * 0.004 - Math.max(0, dR - 1) * 0.13 - Math.max(0, depth - 22) * 0.003 + this.pk(r, "hands") + this.ease * 0.02;
     const throws = this.rule(this.qb.id), catches = this.rule(r.id);
-    p += throws.throwOdds?.({ depth, deep, at: this.ball.air ? this.thrownAt : this.t }) ?? 0;
+    p += throws.throwOdds?.({ depth, deep, at: this.ball.air ? this.thrownAt : this.t }, this.ctx(this.qb)) ?? 0;
     // A throw behind the line is a hand-off through the air: only a defender right on him bothers it.
     const his = this.mine(this.qb);
     if (his) p += PASS.soft(his, depth) + (this.pressure > 0.55 ? PASS.steady(his) : 0) + (Math.hypot(this.qb.vx, this.qb.vy) > 2 ? PASS.moveSoft(his) : 0) - PASS.known(his);

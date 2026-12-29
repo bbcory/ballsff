@@ -8,6 +8,7 @@ import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { tables } from "@/lib/career/nfl/engine/tables";
 import { makeRng } from "@/lib/games/rng";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
+import { RULES, takeOf } from "@/lib/rebuild/play/takes";
 import { thumbDown } from "./thumbs";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [which, mode, skill, N] = [
@@ -16,7 +17,7 @@ const [which, mode, skill, N] = [
   Number(process.argv[4] ?? 0.55),
   Number(process.argv[5] ?? 2),
 ];
-const id = { rocket: "main.arm", moon: "pure.arm", xray: "hot.arm" }[which]!;
+const id = { rocket: "main.arm", moon: "pure.arm", xray: "hot.arm", calm: "main.mind", pocket: "hot.mind", slip: "main.run", keep: "hot.run" }[which]!;
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3);
 const side = (t: number) => ({
   name: save.teams[t]!.nick,
@@ -29,7 +30,10 @@ const side = (t: number) => ({
 const t = tables().QB as any;
 const build = scratch(t, blankBuild(t).body, pieOf(t, t.pies.sets.skill[0], t.pies.sets.body[0]));
 const now = Object.fromEntries(Object.keys(t.start(t.starters[0].build, 27)).map((k) => [k, 97]));
+const taken = takeOf("QB", id)!, rule = RULES[taken];
+// (Before: the same takeover as it is today. Its rule is taken out, not switched off afterwards: some of it is decided as a down is built.)
 for (const off of [true, false]) {
+  RULES[taken] = off ? {} : rule;
   const seasons: Record<string, number>[] = [];
   for (let y = 0; y < N; y++) {
     const sum: Record<string, number> = { deepA: 0, deepC: 0, long: 0, lit: 0, downs: 0 };
@@ -79,7 +83,11 @@ for (const off of [true, false]) {
         if (mode === "always") [me.heat, me.hotLeft] = [1, 0];
         if (mode !== "none" && s.takeOver()) b = me.beat;
         if (b.down.sim.o.take) sum["lit"]!++;
-        if (off) b.down.sim.o.take = undefined; // (Before: the same takeover as it is today.)
+        // (A man who keeps it has to run for his takeover to count: he takes off when they get to him.)
+        if (which === "keep") {
+          const sim = b.down.sim, step = sim.step.bind(sim);
+          sim.step = () => (sim.phase === "live" && sim.pressure > 0.6 && sim.ball.held === sim.qb.id && sim.moveQb(sim.qb.x > 26 ? 0.3 : -0.3, 1), step());
+        }
         const report = thumbDown(b.down, skill, rng) as any;
         const res = b.down.sim.result;
         sum["downs"]!++;
@@ -100,6 +108,6 @@ for (const off of [true, false]) {
     top = (k: string) => Math.max(...seasons.map((x) => x[k] ?? 0));
   const n = (x: number) => x.toFixed(0);
   console.log(
-    `${which.padEnd(6)} ${mode.padEnd(6)} thumb ${skill} ${off ? "before" : "after "} | yds ${n(avg("pyd"))} (best ${n(top("pyd"))}) td ${n(avg("ptd"))} (best ${n(top("ptd"))}) int ${n(avg("int"))} | comp ${((100 * avg("cmp")) / Math.max(1, avg("att"))).toFixed(1)}% y/a ${(avg("pyd") / Math.max(1, avg("att"))).toFixed(1)} deep ${n(avg("deepC"))}/${n(avg("deepA"))} 40+ ${n(avg("long"))} | lit ${((100 * avg("lit")) / avg("downs")).toFixed(0)}% of downs`,
+    `${which.padEnd(6)} ${mode.padEnd(6)} thumb ${skill} ${off ? "before" : "after "} | yds ${n(avg("pyd"))} (best ${n(top("pyd"))}) td ${n(avg("ptd"))} (best ${n(top("ptd"))}) int ${n(avg("int"))} | comp ${((100 * avg("cmp")) / Math.max(1, avg("att"))).toFixed(1)}% y/a ${(avg("pyd") / Math.max(1, avg("att"))).toFixed(1)} deep ${n(avg("deepC"))}/${n(avg("deepA"))} 40+ ${n(avg("long"))} sacks ${n(avg("sck"))} runs ${n(avg("car"))} for ${n(avg("ryd"))} | lit ${((100 * avg("lit")) / avg("downs")).toFixed(0)}% of downs`,
   );
 }
