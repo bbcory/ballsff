@@ -58,7 +58,7 @@ import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { exchange, hourOf, keep, pick as talkPick, recall, said as noted, type Told } from "@/lib/city/talk";
 import { TALK } from "@/lib/city/talk-words";
 import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
-import { type Box, Speech, readTime, split } from "./speech";
+import { answering, type Box, Speech, readTime, split } from "./speech";
 import { cutsAhead, freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
@@ -67,7 +67,7 @@ import { COVER_MOST } from "./cover";
 import { CHIN, CUTS } from "./cuts-data";
 import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
-import { Loop, touching, SOMEBODY } from "./strollers";
+import { Aside, Loop, touching, SOMEBODY } from "./strollers";
 import { him, says as saysNow } from "./notice";
 import { BODY, type Box2, CAM, free, outView, putAt, SEAT, ROOMS, doorAt, goes, groundY, paceOf, press, pressing, roomAt, turnTo, walk, STREET, type Post, type Room, type Ground } from "./walk-map";
 import { MORE } from "./crowd-full";
@@ -372,9 +372,14 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       Object.assign(far, { "city-dee": 2, "city-lou": 2, "city-pell": 2 });
       // (The nearest to where he starts first: whoever the cover does not wait for is far off.)
       const away = (id: string) => Math.hypot((where[id]?.[0] ?? 999) + 3, (where[id]?.[2] ?? 999) - 17);
+      // (Those who only stand and chat step aside when he comes at them, as everybody on the other streets: not while they answer him, nor while a scene is told.)
+      const ASIDE = new Set(["city-renata", "city-moe", "city-junie"]);
+      const room = new Aside((x, z) => free(x, z), () => [...place.strollers.bodies(), ...rovers.map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 })), ...Object.entries(place.spots).filter(([id]) => id !== "you" && !roverOf[id] && !ASIDE.has(id)).map(([, s]) => ({ x: s![0], z: s![2], r: 1.1 }))]);
+      if (LIVE) movers.push((t) => room.step(t));
       for (const q2 of [...FULL, ...NEAR, ...MORE].sort((a, b) => away(a.id) - away(b.id))) {
         const p = asParent(q2, home);
-        const spot = where[p.id];
+        // (A place of its own: some are written down once for every time the street is built.)
+        const spot = where[p.id] && (where[p.id] = [...where[p.id]!]);
         if (!spot) continue;
         await rest?.();
         // (Dad and Mrs. Pell are caught in a step, and both look over at you.)
@@ -451,6 +456,16 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             dark?.position.set(px, y + 0.06, pz);
           });
         } else if (LIVE) {
+          let gone = 0;
+          const moved = ASIDE.has(p.id) && !one.seat ? room.add({
+            figs: { walker: (_i, x, z) => {
+              const at = one.ath.root.position;
+              gone += Math.hypot(x - at.x, z - at.z);
+              at.x = x, at.z = z, (spot[0] = x), (spot[2] = z);
+              if (dark) (dark.position.x = x), (dark.position.z = z);
+            } },
+            i: 0, turn, stride: 4, at: [x, z], busy: () => telling !== null || answering.has(p.id),
+          }) : null;
           const two = place.hours[p.id];
           if (two) {
             let on = night;
@@ -461,12 +476,14 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
                 one.ath.root.position.set(x, y, z), (one.ath.root.rotation.y = turn), one.ath.root.updateMatrixWorld(true);
                 dark?.position.set(x, y + 0.06, z);
                 place.spots[p.id]!.splice(0, 4, x, y, z, turn);
+                moved?.(x, z, turn);
                 on = n;
               },
             }, on);
           }
           movers.push((_t, dt) => {
-            if ((one.ath.root.visible = here() && inSight(one.ath.root.position, cam))) one.step(dt, 0);
+            if ((one.ath.root.visible = here() && inSight(one.ath.root.position, cam))) one.step(dt, dt > 0 && gone < 1 ? gone / dt : 0);
+            gone = 0;
           });
         }
       }
