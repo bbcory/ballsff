@@ -182,6 +182,14 @@ function PrivacyPage() {
         <li>
           <strong>Chat polls</strong> — your vote on a league chat poll, visible to the league as a count.
         </li>
+        <li>
+          <strong>Career mode</strong> — Your careers are saved on your phone. If you are signed in, a copy
+          of each build is also sent to us: the sport, your player's name, position, height, ratings,
+          overall, badges, team, season, points, what they have unlocked and when you last played. Story
+          text and chats are not sent. The site admin can see this copy and can change a career, for example
+          to raise or lower ratings or to give or take back a badge, a piece of gear or a move. Your app
+          tells you when that happens, and we keep a record of each change.
+        </li>
       </ul>
 
       <h2>What we do not collect</h2>
@@ -276,6 +284,10 @@ function PrivacyPage() {
       <p>
         Account and league data is kept while your account is open. In-app usage and sign-in
         session records are deleted automatically after 90 days.
+      </p>
+      <p>
+        The copy of a build is kept until you delete that career or your account. The record of changes is
+        kept until you delete your account.
       </p>
       <p>
         When you delete your account we immediately delete your profile, settings, notifications,

@@ -28,6 +28,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         insert: (row: Row) => ((write = () => [(tables[name] ??= []).at((tables[name]!.push({ id: `id${++n}`, ...row }), -1))!]), q),
         update: (set: Row) => ((write = () => (tables[name] ??= []).filter((r) => where.every((f) => f(r))).map((r) => Object.assign(r, set))), q),
         upsert: (row: Row) => ((write = () => ((tables[name] = [...(tables[name] ?? []).filter((r) => !(r["user_id"] === row["user_id"] && r["sport"] === row["sport"] && r["slot"] === row["slot"])), row]), [row])), q),
+        delete: () => ((write = () => { const gone = (tables[name] ??= []).filter((r) => where.every((f) => f(r))); tables[name] = tables[name]!.filter((r) => !gone.includes(r)); return gone; }), q),
         then: (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(run()).then(ok, bad),
       };
       return q;
@@ -82,6 +83,27 @@ describe("career admin on the server", () => {
     expect(rows()).toHaveLength(2);
     expect(await s.waiting("u", "c1")).toEqual([{ id: rows()[1]!["id"], ops: [{ t: "points", by: -3 }] }]);
     await expect(s.undo("boss", rows()[1]!["id"])).rejects.toThrow("can't be undone");
+  });
+  it("an undo that beats the phone's word still sends the opposite, once", async () => {
+    await send();
+    const id = rows()[0]!["id"];
+    // Picked up and put in on the phone, not heard of yet.
+    await s.undo("boss", id);
+    expect(rows()).toHaveLength(1);
+    await s.ack("u", { id, undo: [{ t: "points", by: -3 }], before: {}, after: {} });
+    await s.ack("u", { id, undo: [{ t: "points", by: -3 }], before: {}, after: {} });
+    expect(rows()).toHaveLength(2);
+    expect(await s.waiting("u", "c1")).toEqual([{ id: rows()[1]!["id"], ops: [{ t: "points", by: -3 }] }]);
+  });
+  it("a deleted career's copy goes, only for its own person and only that career; the record stays", async () => {
+    await send();
+    await s.dropBuild("someone else", { sport: "nfl", slot: 0, careerId: "c1" });
+    await s.dropBuild("u", { sport: "nfl", slot: 0, careerId: "a newer one" });
+    expect(tables["career_builds"]).toHaveLength(1);
+    await s.dropBuild("u", { sport: "nfl", slot: 0, careerId: "c1" });
+    expect(tables["career_builds"]).toHaveLength(0);
+    expect(rows()).toHaveLength(1);
+    await expect(send()).rejects.toThrow("isn't there");
   });
   it("without the tables the app's own calls stay quiet", async () => {
     missing = true;

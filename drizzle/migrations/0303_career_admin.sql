@@ -1,4 +1,4 @@
--- Careers live on each phone. This is the site admin's window on them (Cory, Dec 29, 2026):
+-- Careers live on each phone. This is the site admin's window on them:
 --   career_builds: a small copy of each build. No story text, no chats.
 --   career_admin_actions: what the admin changed, waiting to be picked up by the owner's app, and the log of it.
 -- Both are written by the server only, after its own checks; a signed-in person can read their own rows and
@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS public.career_admin_actions (
 );
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS career_admin_actions_person_idx ON public.career_admin_actions (user_id, sport, slot, created_at DESC);
+--> statement-breakpoint
+-- One opposite for one change, whoever asks first.
+CREATE UNIQUE INDEX IF NOT EXISTS career_admin_actions_one_undo ON public.career_admin_actions (undoes);
 --> statement-breakpoint
 ALTER TABLE public.career_admin_actions ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
