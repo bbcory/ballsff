@@ -19,6 +19,8 @@ describe("a game left in the middle waits for him", () => {
   it("no franchise screen finishes a waiting game by itself", () => {
     expect(read("src/components/rebuild/nfl-franchise.tsx")).toMatch(/!nflWaiting\(save\)\) update\(\(s\) => void finishCall/);
     expect(read("src/components/rebuild/nba/nba-franchise.tsx")).toMatch(/!nbaWaiting\(save\)\) update\(\(s\) => void finishLive/);
+    expect(read("src/components/rebuild/nhl/nhl-franchise.tsx")).toMatch(/!nhlWaiting\(save\)\) update\(\(s\) => void finishLive/);
+    expect(read("src/components/rebuild/mlb/mlb-franchise.tsx")).toMatch(/!mlbWaiting\(save\)\) update\(\(s\) => void finishManaged/);
     // (Closing the game screen is not an answer: only "Leave" is, or the waiting card.)
     for (const p of ["src/components/rebuild/gameday.tsx", "src/components/rebuild/gameday/game.tsx"]) expect(read(p)).not.toMatch(/return \(\) => \{[\s\S]{0,200}finishCall/);
   });
