@@ -372,6 +372,8 @@ function BlockManager({ open, onOpenChange, settings }: { open: boolean; onOpenC
   const cards = useMemo(() => (binder.data?.cards ?? []).filter((c) => !c.locked), [binder.data]);
   const [sel, setSel] = useState<Set<string> | null>(null);
   const current = sel ?? new Set(cards.filter((c) => c.onBlock).map((c) => c.id));
+  // (Picks that aren't saved are lost when the sheet closes, so a back swipe asks first.)
+  const changed = sel !== null && (sel.size !== cards.filter((c) => c.onBlock).length || cards.some((c) => c.onBlock && !sel.has(c.id)));
   const save = useMutation({
     mutationFn: async () => {
       const was = new Set(cards.filter((c) => c.onBlock).map((c) => c.id));
@@ -387,7 +389,7 @@ function BlockManager({ open, onOpenChange, settings }: { open: boolean; onOpenC
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!o) setSel(null); onOpenChange(o); }}>
       <SheetContent side="bottom" className="flex h-[92dvh] flex-col p-0">
-        <SheetHeader className="border-b border-border px-4 pb-3 pt-4">
+        <SheetHeader className="border-b border-border px-4 pb-3 pt-4" data-back-asks={changed ? "Close without saving your block?" : undefined}>
           <SheetTitle className="font-display text-2xl uppercase">Your trade block</SheetTitle>
           <p className="text-[12px] text-muted-foreground">Tap cards to put them on or take them off. Locked Moments can't be traded.</p>
         </SheetHeader>
@@ -472,7 +474,8 @@ function ListingComposer({ open, onOpenChange, settings }: { open: boolean; onOp
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [note, setNote] = useState("");
   const [wants, setWants] = useState<Array<{ sport: CardSport; athleteId: string; name: string }>>([]);
-  useAskBeforeLeaving(sel.size > 0 || note.trim() !== "" || wants.length > 0, "The listing you were making hasn't been posted.");
+  const made = sel.size > 0 || note.trim() !== "" || wants.length > 0;
+  useAskBeforeLeaving(made, "The listing you were making hasn't been posted.");
   const post = useMutation({
     mutationFn: () => postTradeListing({ data: { cardIds: [...sel], note, wants } }),
     onSuccess: () => { toast.success("Listing posted."); setSel(new Set()); setNote(""); setWants([]); onOpenChange(false); void qc.invalidateQueries({ queryKey: ["cards"] }); },
@@ -481,7 +484,7 @@ function ListingComposer({ open, onOpenChange, settings }: { open: boolean; onOp
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="flex h-[94dvh] flex-col p-0">
-        <SheetHeader className="border-b border-border px-4 pb-3 pt-4"><SheetTitle className="font-display text-2xl uppercase">Post a listing</SheetTitle></SheetHeader>
+        <SheetHeader className="border-b border-border px-4 pb-3 pt-4" data-back-asks={made ? "Close the listing before posting it?" : undefined}><SheetTitle className="font-display text-2xl uppercase">Post a listing</SheetTitle></SheetHeader>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
           <input value={note} onChange={(e) => setNote(e.target.value.slice(0, 280))} placeholder="What are you after? (e.g. any Jokić Gold)" className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm outline-none" />
           <div>
