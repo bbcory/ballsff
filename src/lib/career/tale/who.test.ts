@@ -79,6 +79,12 @@ describe("who is standing there", () => {
       if (first === "Dana") expect(l.beard.style, f.id).toBe("none");
     }
   });
+  it("who sells players or runs a club is no boy: thirty-five or older, and an agent with a man's name is a man", () => {
+    const old = (sport: "nba" | "nfl", id: string, name: string) => whoIs(save(sport), id, name)!.face.look.face["age"]!;
+    for (const n of ["Bishop", "Reyes", "Boone", "Vega", "Sato", "Hale", "Nash", "Knox"]) for (const id of ["agent", "gm", "owner"]) expect(old("nba", id, `Seth ${n}`), `${id} ${n}`).toBeGreaterThanOrEqual(0.5);
+    const three = OTHERS.filter((f) => f.id.startsWith("agent-"));
+    expect(three.map((f) => [f.look.face["age"]! >= 0.5, f.look.hair.style === "long"])).toEqual([[true, false], [true, false], [true, false]]);
+  });
   it("whoever a story has made by hand is that one under his name, whatever he is called for", () => {
     expect([whoIs(save("nfl"), "posCoach", "Coach Mulgrew")!.face.id, whoIs(save("nfl"), "teammate:Dooley", "Dooley")!.face.id, whoIs(save("nba"), "coach", "Coach Amos")!.face.id]).toEqual(["mulgrew", "Dooley", "amos"]);
   });

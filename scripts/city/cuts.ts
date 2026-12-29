@@ -489,7 +489,7 @@ await roomShaders(r, scene, camera, false);
 }
 // A scene of his career first: the room's own buttons come when it is over.
 const own = [sh.getElementById("bar")!, sh.getElementById("out")!];
-const show = (on: boolean) => own.forEach((e) => ((e.style.opacity = on ? "1" : "0"), (e.style.pointerEvents = on ? "auto" : "none"), (e.style.transition = "opacity .4s")));
+const show = (on: boolean) => own.forEach((e) => ((e.style.opacity = on ? "1" : "0"), (e.style.pointerEvents = on ? "auto" : "none"), (e.style.visibility = on ? "" : "hidden"), (e.style.transition = on ? "opacity .4s" : "none")));
 if (tale) show(false);
 const told = tale ? new CutsTale({
   over: sh.getElementById("room")!, scene, camera, front: [front, glass.g], people: { you: self.two[0]!, barber: barber.two[0]!, two: two.two[0]!, three: old.two[0]! },

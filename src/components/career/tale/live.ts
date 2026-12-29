@@ -52,7 +52,7 @@ export function useLive({ list, pics, line, order, turns: facing = {}, near = "b
     void (async () => {
       const [{ PlayerView: View, lookPatch }, { want }] = await Promise.all([import("../player3d-view"), import("@/components/rebuild/athlete/packs")]);
       if (!(await want("nba-talk")) || gone) return;
-      const view = new View(near === "bust" ? CLOSE : SIZE);
+      const view = new View(near === "bust" ? CLOSE : SIZE, true);
       const canvas = view.canvas;
       stage.current = { view, canvas, here: new Set(), on: null };
       const turns = [...new Set([...order, ...list.map((x) => x.id)])].map((id) => list.find((x) => x.id === id)).filter((x) => !!x);
