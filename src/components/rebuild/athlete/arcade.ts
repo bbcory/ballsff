@@ -114,6 +114,30 @@ function load(level: Level, football: boolean): Promise<void> {
       throw e;
     }));
 }
+/**
+ * The front of the jaw, the chin and the lower lip are part of the head. They came partly weighted to the neck: with his head tipped (two people
+ * close, a look down) they stayed behind, and a mouth creased and a chin went to a point. The throat and the back of the jaw blend as before.
+ */
+export function jawWithHead(d: Pick<Shaped, "v" | "rest" | "bi" | "bw">): void {
+  for (let i = 0; i < d.v; i++) {
+    const k = smooth((d.rest[i * 3 + 1]! - UP - 0.855) / 0.01) * smooth((d.rest[i * 3 + 2]! - 0.015) / 0.03);
+    if (k <= 0) continue;
+    let neck = -1, head = -1;
+    for (let j = i * 4; j < i * 4 + 4; j++) {
+      if (!d.bw[j]) continue;
+      if (d.bi[j] === BI.neck) neck = j;
+      else if (d.bi[j] === BI.head) head = j;
+    }
+    if (neck < 0) continue;
+    if (head < 0) {
+      if (k > 0.5) d.bi[neck] = BI.head;
+      continue;
+    }
+    const move = Math.round(d.bw[neck]! * k);
+    d.bw[neck] = d.bw[neck]! - move;
+    d.bw[head] = d.bw[head]! + move;
+  }
+}
 export function decode(bin: ArrayBuffer, level: number, what: Record<string, HeroPart> = ARCADE_LEVELS[level]!): Parts {
   const out: Parts = {};
   for (const [name, { v, t, at, m }] of Object.entries(what)) {
@@ -147,7 +171,7 @@ export function decode(bin: ArrayBuffer, level: number, what: Record<string, Her
         o += (4 - ((o - m) % 4)) % 4;
       }
     }
-    if (name === "skin") fingerSkin(v, (i, k) => rest[i * 3 + k]!, d.bi, d.bw, "arcade");
+    if (name === "skin") fingerSkin(v, (i, k) => rest[i * 3 + k]!, d.bi, d.bw, "arcade"), jawWithHead(d);
     out[name] = d;
   }
   return out;
@@ -1236,8 +1260,13 @@ ${MOUTH_GLSL}
     float up0 = min( lidK.x * pow( 1.0 - pow( t, 2.4 ), 0.72 ), lidK.z - 0.05 * max( u, 0.0 ) ) * moodE.x, dn = - lidK.y * moodE.y * pow( 1.0 - pow( clamp( abs( u - 0.0022 ) / 0.0202, 0.0, 1.0 ), 2.6 ), 0.8 );
     float up = mix( up0, dn + 0.0004, max( lookK.z, wetK.x ) ); float edge = aa( s - 1.0 );
     // The fold over it, and the shade it lies in.
-    float fold = up0 + 0.0050 - 0.0016 * t; col *= 1.0 - 0.42 * exp( - pow( ( v - fold ) / 0.0009, 2.0 ) ) * smoothstep( 1.28, 0.75, s );
-    col *= 1.0 - 0.20 * smoothstep( 0.0, 0.0012, fold - v ) * step( up, v ) * smoothstep( 1.15, 0.8, s );
+    float fold = up0 + 0.0050 - 0.0016 * t; col *= 1.0 - 0.42 * ( 1.0 - 0.6 * wetK.x ) * exp( - pow( ( v - fold ) / 0.0009, 2.0 ) ) * smoothstep( 1.28, 0.75, s );
+    col *= 1.0 - 0.20 * ( 1.0 - wetK.x ) * smoothstep( 0.0, 0.0012, fold - v ) * step( up, v ) * smoothstep( 1.15, 0.8, s );
+    // Shut outright (a scene): a lid, round over the eye. Lit on its swell, shaded under the fold, at the lashes and into the corners; no flat disc.
+    if ( wetK.x > 0.0 ) {
+      float h = clamp( ( v - dn ) / max( fold - dn, 0.001 ), 0.0, 1.0 ); float on = wetK.x * step( dn, v ) * step( v, fold + 0.001 ) * smoothstep( 1.3, 0.6, s );
+      col *= 1.0 + on * ( 0.09 * exp( - pow( ( h - 0.42 ) / 0.24, 2.0 ) - s * s * 1.6 ) - 0.12 * smoothstep( 0.35, 0.0, h ) - 0.09 * smoothstep( 0.55, 1.0, h ) - 0.07 * s * s );
+    }
     col *= 1.0 - 0.22 * exp( - pow( ( v - dn + 0.0042 ) / 0.0018, 2.0 ) ) * smoothstep( 1.1, 0.5, s );
     float e = aa( max( v - up, dn - v ) ) * edge;
     vec3 ec = vec3( 0.90, 0.885, 0.87 ) * ( 1.0 - 0.30 * smoothstep( 0.45, 1.0, s ) );
@@ -1255,9 +1284,13 @@ ${MOUTH_GLSL}
     col = mix( col, toneC * vec3( 0.30, 0.22, 0.20 ), 0.62 * aa( abs( v - dn ) - 0.00042 ) * edge );
   }
 } else if ( kind == ${K.hair} || kind == ${K.beard} ) {
-  if ( kind == ${K.beard} && vR.w < 1.5 && beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 ) discard;
+  // (How near: 0 in a game, 1 where a face fills the screen. inkPx is how much of him one pixel covers.)
+  float close_ = smoothstep( 0.0011, 0.0005, inkPx );
+  float grain = close_ > 0.0 ? vn( vec2( atan( vR.x, vR.z - 0.018 ) * 260.0, vR.y * 520.0 ) ) : 0.5;
+  // (Up close a short beard's edge is hairs, not a cut-out.)
+  if ( kind == ${K.beard} && vR.w < 1.5 && beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 + close_ * 0.5 * ( grain - 0.5 ) ) discard;
   if ( kind == ${K.beard} && mouthBare( vM ) ) discard;
-  bool bare = false;
+  float bare = 0.0;
   vec3 base = kind == ${K.beard} ? beardC : mix( hairC, tipC, smoothstep( 0.45, 0.62, vK.x ) ); float lit;
   if ( vR.w > 2.5 ) { float sw = sin( 6.2832 * vMapUv.x + vMapUv.y * 6.5 + vK.z * 6.0 ); lit = mix( 0.34, 1.22, smoothstep( 0.42, 0.95, vK.x ) ) * mix( 0.80, 1.14, smoothstep( -0.5, 0.6, sw ) ) * ( 0.90 + 0.20 * vK.z ); }
   if ( vR.w > 2.5 && coilK > 1.5 ) lit = mix( 0.62, 1.1, smoothstep( 0.3, 0.95, vK.x ) ) * ( 0.78 + 0.44 * vn( vMapUv * vec2( 11.0, 6.0 ) + vK.z * 17.0 ) );
@@ -1272,7 +1305,9 @@ ${MOUTH_GLSL}
       // Coils big enough to see on a phone, lit on their crowns; broken at the hairline, and thin enough down a fade for skin to show.
       vec3 cq = vec3( vR.xyz * 215.0 ); float c1 = vn( cq.xy + cq.z * 0.71 ); float c2 = vn( cq.zy * 1.13 + 7.3 - cq.x * 0.57 ); coil = mix( 0.58, 1.36, smoothstep( 0.22, 0.78, 0.5 * ( c1 + c2 ) ) );
       float dl = vMapUv.x - lineAt( vMapUv.y ).x; float fu = fadeK.x > 0.0 ? fadeAt( vec3( vR.x, vMapUv.x, vR.z ) ) : 1.0; float dn = vn( vec2( atan( vR.x, vR.z - 0.018 ) * 46.0, vR.y * 520.0 ) );
-      if ( dl < 0.0065 * dn - 0.0012 || dn > 0.22 + 1.1 * fu ) bare = true;
+      bare = dl < 0.0065 * dn - 0.0012 || dn > 0.22 + 1.1 * fu ? 1.0 : 0.0;
+      // (Up close those bits read as torn skin: there the hair thins into it softly.)
+      if ( close_ > 0.0 ) bare = mix( bare, 0.6 * max( smoothstep( 0.004, -0.002, dl - 0.002 ), smoothstep( -0.25, 0.25, dn - 0.22 - 1.1 * fu ) ), close_ );
     }
     // Combed hair: the same clumps its shape has, with fine strands in them.
     float fu = vMapUv.x + 0.13 * sin( vMapUv.y * 1.7 + sin( vMapUv.x * 0.9 ) * 2.0 ); float ed = abs( fract( fu ) - 0.5 ) * 2.0;
@@ -1285,11 +1320,14 @@ ${MOUTH_GLSL}
     // Braids and locs: wound round.
     float tw = vK.y * 3.19; float ro = tw < 0.1 ? 0.66 + 0.20 * sin( vMapUv.x * 25.0 + vK.z * 9.0 ) : tw < 0.9 ? 0.35 + 0.5 * vn( vec2( vMapUv.x * 5.0, vMapUv.y * 0.9 + vK.z * 30.0 ) ) : tw > 1.5 ? abs( sin( vMapUv.y * 1.25 + ( vMapUv.x < 0.5 ? 1.0 : -1.0 ) * vMapUv.x * 6.283 ) ) : 0.5 + 0.5 * sin( vMapUv.y * 1.7 + vMapUv.x * 6.283 ); lit = mix( 0.50, 1.20, ro ) * ( 0.84 + 0.32 * vK.z );
   }
+  // Up close a beard is many fine hairs: the locks' own light and dark (scales, from near) is evened out, and a flat short one gets a grain.
+  if ( kind == ${K.beard} && close_ > 0.0 ) lit = mix( lit, ( vR.w > 1.5 ? 0.90 : mix( 0.9, lit, 0.4 ) ) * ( 0.62 + 0.76 * grain ), 0.75 * close_ );
   col = base * lit; rough = 0.74; rimK = 1.5;
+  if ( kind == ${K.beard} && vR.w < 1.5 && close_ > 0.0 ) col = mix( col, toneC * 0.6, 0.55 * close_ * smoothstep( 0.85, 0.5, beardAt( vR.xyz, 0.0, 0.0 ) ) );
   // Coiled hair is matte, with a soft light on top and none of the hard edge.
   if ( kind == ${K.hair} && vR.w > 0.5 && coilK > 0.5 ) { rough = 0.93; rimK = 0.8; col *= 1.0 + 0.34 * smoothstep( 0.955, 1.04, vR.y ); }
   // (Skin showing through: painted, never cut away, so nothing behind his head can be seen through his hair.)
-  if ( bare ) col = mix( toneC * 0.72, col, 0.52 );
+  if ( bare > 0.0 ) col = mix( col, mix( toneC * 0.72, col, 0.52 ), bare );
 } else if ( kind == ${K.tie} ) { col = vec3( 0.022 ); }
 else if ( kind == ${KIND.kit} ) {
   bool front = vR.z > -0.004; vec2 uv = vec2( ( front ? vR.x : - vR.x ) / 0.30 + 0.5, ( vR.y - 0.575 ) / 0.30 );
