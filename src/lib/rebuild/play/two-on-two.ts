@@ -124,6 +124,8 @@ export interface Throws {
   back: number;
   /** The ball: yards a second, seconds more for a flat and for a high one, the least and the most in the air. */
   pace: number;
+  /** So much harder to a man who gets free where the field ends, with the corner who thinks (measured: the others are no better with it, the hard thrower worse). */
+  fires?: number;
   flat: number;
   high: number;
   air: readonly [number, number];
@@ -134,7 +136,7 @@ export interface Throws {
 }
 export const ARMS: Readonly<Record<Arm, Throws>> = {
   // Waits for the open man.
-  calm: { open: TWO.open, last: TWO.last, late: TWO.late, first: TWO.first, back: 0.75, pace: TWO.pace, flat: 0.12, high: 0.42, air: [TWO.air[0], 1.7], wild: 1, lobs: 0 },
+  calm: { open: TWO.open, last: TWO.last, late: TWO.late, first: TWO.first, back: 0.75, pace: TWO.pace, fires: 1.4, flat: 0.12, high: 0.42, air: [TWO.air[0], 1.7], wild: 1, lobs: 0 },
   // Hard and flat, there at once.
   loud: { open: 2.9, last: 0.7, late: 3.6, first: 1.35, back: 0.75, pace: 30, flat: 0.05, high: 0.12, air: [0.5, 1.15], wild: 1.4, lobs: 0 },
   // High and soft, it hangs; he takes his time.
@@ -381,11 +383,18 @@ export class TwoOnTwo extends AirPractice {
     }
     const A = this.throwsLike(), c = this.cb!, high = p.throws!.high, top = m.top * (this.feel === "C" ? 1.1 : 1), moving = Math.hypot(m.vx, m.vy);
     // Where he will be if he runs on as he does now; a man who stands or comes back gets it where he is.
-    let air = 1, x = m.x, y = m.y;
+    let air = 1, x = m.x, y = m.y, fires = 1;
     for (let i = 0; i < 4; i++) {
-      air = Math.max(A.air[0], Math.min(A.air[1], Math.hypot(x - e.x, y - e.y) / A.pace + (high ? A.high : A.flat)));
+      air = Math.max(A.air[0], Math.min(A.air[1], Math.hypot(x - e.x, y - e.y) / (A.pace * fires) + (high ? A.high : A.flat)));
       const k = air * (moving > 2 ? (this.feel === "A" ? 0.94 : 0.88) : 0.25);
       [x, y] = [m.x + m.vx * k, m.y + m.vy * k];
+      // (Free toward the sideline or the back line, with the corner who can be shaken: he runs out of field, so the ball is fired at the last spot inside. Led to where he would be out there it hung in
+      // the air until the corner he had left five yards behind was back.)
+      if (this.head && m === this.first1) {
+        const inside = [Math.max(1.8, Math.min(FIELD_W - 1.8, x)), Math.min(y, this.room.far - 1.5)] as const;
+        if (inside[0] !== x || inside[1] !== y) fires = A.fires ?? 1;
+        [x, y] = inside;
+      }
     }
     void top;
     const off = A.wild * (TWO.wild[0] + TWO.wild[1] * Math.hypot(x - e.x, y - e.y)), away = c.x > x ? -1 : 1;
