@@ -6,14 +6,14 @@
 import { Fragment, memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, Lock, Minus, Plus } from "lucide-react";
 import { CAREER_POSITIONS, RARITIES, type Build, type BuilderTable, type CareerPlayer, type CareerPos, type EngineKit, type Ratings } from "@/lib/career/contract";
-import { push } from "@/lib/career/build";
+import { freeOf, nudge } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
 import { blankBuild, fillRest } from "@/lib/career/math";
 import { pieOf, ranked } from "@/lib/career/pie";
 import { BOTTOM, canSpend, openFinish, forIdle, isIdle, limitsMoved, openBody, openMax, openPie, openShown, openYoung, overallFor, openSet, pointsLeft, tapDown, tapUp, openStyles, pieShown, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
 import { changes, measured, type Change } from "@/lib/career/felt";
 import { openName } from "@/lib/career/open-names";
-import { doesFor, doesWhat, gemsOf, marksOf, moveSays, moveSlots, nextBuy, nextMark } from "@/lib/career/open-view";
+import { doesFor, doesWhat, gemsOf, marksOf, moveSays, moveSlots, nextBuy, nextMark, sliceSays } from "@/lib/career/open-view";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
@@ -87,8 +87,8 @@ export function Step({ at, him, why, children, foot, wide, tall }: { at: string;
     </div>
   );
 }
-export const NextButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
-  <button type="button" onClick={onClick} className="rx-cta">
+export const NextButton = ({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: ReactNode }) => (
+  <button type="button" onClick={onClick} disabled={disabled} className="rx-cta">
     {children}
   </button>
 );
@@ -387,17 +387,26 @@ export function RatingsStep({ table: t, engine, build: b, who, colors, onBuild, 
 
 // ---------------------------------------------------------------- the two pies: what is cheap for him
 
-export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: StepProps & { kind: "skill" | "body"; foot: ReactNode }) {
-  const pie = b.pie!;
+export function PieStep({ table: t, engine, build: b, onBuild, kind, half, onHalf, foot }: StepProps & { kind: "skill" | "body"; /** His cut while some of the 100 is free: kept beside the build, never on it. */ half: Record<string, number> | null; onHalf: (cut: Record<string, number> | null) => void; foot: ReactNode }) {
+  const whole = b.pie!;
+  const pie = half ? { ...whole, [kind]: half } : whole;
+  const free = freeOf(pie[kind]);
   const list = t.pies[kind];
   const by = ranked(t, pie, kind);
   // In the order they had when he came in: a row that moves away under the thumb gets the next press wrong.
   const order = useRef(by.map((x) => x.slice.k)).current;
   const rows = order.map((k) => by.find((x) => x.slice.k === k)!);
-  const points = useMemo(() => (kind === "skill" ? maxPoints(t, { pos: b.pos, pie }, engine.badges) : {}), [t, b.pos, pie, engine.badges, kind]);
+  const points = useMemo(() => (kind === "skill" ? maxPoints(t, { pos: b.pos, pie }, engine.badges) : {}), [t, b.pos, whole, half, engine.badges, kind]);
   const sets = t.pies.sets[kind];
   const at = sets.findIndex((c) => c.every((v, i) => pie[kind][list[i]!.k] === v));
-  const cut = (next: typeof pie) => (haptic("light"), onBuild(openPie(t, b, next)));
+  const cut = (next: typeof pie) => (haptic("light"), onHalf(null), onBuild(openPie(t, b, next)));
+  /** One slice up or down. His ratings are priced again only once all 100 is placed. */
+  const step = (next: Record<string, number> | null) => {
+    if (!next) return;
+    if (freeOf(next) > 0) return (haptic("light"), onHalf(next));
+    if (list.every((s) => next[s.k] === whole[kind][s.k])) return (haptic("light"), onHalf(null));
+    cut({ ...whole, [kind]: next });
+  };
   return (
     <div className="cr-mk" data-step="open" data-at="pie" data-tall="1">
       <div className="cr-mk-stand cr-op-pie">
@@ -405,25 +414,35 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
       </div>
       <div className="cr-mk-side">
         <p className="cr-op-why">{kind === "skill" ? "Soon you get 100 points for his ratings. A bigger slice makes its ratings cost less, and lets him use more badges there. Nothing gets locked." : "The same for his body: a bigger slice costs less to raise."}</p>
+        <p className="cr-op-free" data-free={free > 0 ? "1" : undefined} aria-live="polite">
+          {free > 0 ? (
+            <>
+              <b>{free}%</b> left to use
+            </>
+          ) : (
+            <>All 100% used. Lower something first to raise another.</>
+          )}
+        </p>
         <div className="cr-mk-scroll">
           <ul className="cr-op-slices">
             {rows.map(({ slice: s, pct }, n) => {
               const off = Math.round((sliceFactor(pct, list.length) - 1) * 100);
-              const [up, down] = [push(t, pie, kind, s.k, 1), push(t, pie, kind, s.k, -1)];
+              const [up, down] = [nudge(t, pie[kind], kind, s.k, 1), nudge(t, pie[kind], kind, s.k, -1)];
               return (
                 <li key={s.k} style={{ "--c": color(list.indexOf(s)) } as CSSProperties}>
-                  <button type="button" aria-label={`Less ${low(s.name)}`} disabled={!down} onClick={() => down && cut(down.pie)}>
+                  <button type="button" aria-label={`Less ${low(s.name)}`} disabled={!down} onClick={() => step(down)}>
                     <Minus aria-hidden />
                   </button>
                   <span>
                     <b>{s.name}</b>
                     <b>{pct}%</b>
+                    {kind === "skill" && <small className="cr-op-says">{sliceSays(s)}</small>}
                     <small>
                       {kind === "skill" ? `${points[s.k] ?? 0} badge points` : s.attrs.map((k, i) => (i ? low(doesWhat(t, k)) : doesWhat(t, k))).join(", ")}
                     </small>
                     <small data-cheap={off < 0 ? "1" : undefined}>{off === 0 ? "Usual price" : off <= -15 ? "Much cheaper" : off < 0 ? "Cheaper" : off < 25 ? "Costs more" : "Costs a lot more"}</small>
                   </span>
-                  <button type="button" aria-label={`More ${low(s.name)}`} disabled={!up} onClick={() => up && cut(up.pie)}>
+                  <button type="button" aria-label={free > 0 ? `More ${low(s.name)}` : `More ${low(s.name)}. Lower something first`} disabled={!up} onClick={() => step(up)}>
                     <Plus aria-hidden />
                   </button>
                 </li>
