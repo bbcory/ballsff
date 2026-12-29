@@ -65,13 +65,13 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   /** A point a share of the way from a to b. */
   const mid = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   /** Floors of flats over a shop: `n` bays a floor from a to b (left to right as you face it), each one of `looks`. */
-  const flats = (a: V3, b: V3, y: number, floors: number, tall: number, n: number, looks: UV[], warm: number, cell = 4) => {
+  const flats = (a: V3, b: V3, y: number, floors: number, tall: number, n: number, looks: UV[], warm: number, cell = 4, k_ = 1) => {
     for (let f = 0; f < floors; f++)
       for (let i = 0; i < n; i++) {
         const [p, q] = [mid(a, b, i / n), mid(a, b, (i + 1) / n)];
         const lit = rnd() < warm;
         const k = 0.7 + rnd() * 0.8;
-        F.wall([p[0], y + f * tall, p[2]], [q[0], y + f * tall, q[2]], tall, looks[Math.floor(rnd() * looks.length)]!, { cell, glow: lit ? (rnd() < 0.15 ? c3(1.6 * k, 2.2 * k, 3.4 * k) : c3(3.4 * k, 2.7 * k, 1.9 * k)) : c3(0, 0, 0) });
+        F.wall([p[0], y + f * tall, p[2]], [q[0], y + f * tall, q[2]], tall, looks[Math.floor(rnd() * looks.length)]!, { cell, k: k_, glow: lit ? (rnd() < 0.15 ? c3(1.6 * k, 2.2 * k, 3.4 * k) : c3(3.4 * k, 2.7 * k, 1.9 * k)) : c3(0, 0, 0) });
       }
   };
   /** A plain block, no rounded edges (small things, and many of them). */
