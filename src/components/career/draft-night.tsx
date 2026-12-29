@@ -6,6 +6,7 @@ import type { CareerPlayer, CareerSave, DraftPick } from "@/lib/career/contract"
 import { haptic } from "@/lib/haptics";
 import { clean } from "./bits";
 import { ArcadePlace, useArcade } from "./arcade-place";
+import { DraftHallView } from "./draft-hall-view";
 import { Figure } from "./figure";
 import { HugNight } from "./draft-hug/hug-night";
 
@@ -45,6 +46,7 @@ export function DraftNight({ picks, me, save, onDone }: { picks: DraftPick[]; me
     {createPortal(
     <div className="rebuild gmd cr-draft" data-hit={hit ? "1" : undefined} data-arcade={arcade} role="dialog" aria-modal="true" aria-label="Draft night" style={{ "--cr-a": clean(now.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
       {arcade && <ArcadePlace key={hit ? "hit" : "wait"} place="stage" c={clean(now.c)} c2="#f4f4f2" />}
+      {arcade && <DraftHallView color={clean(now.c)} mine={hit} />}
       <div className="cr-draft-top">
         <span>Round {now.round}</span>
         <b>{undrafted ? "The draft is over" : `Pick ${now.pick}`}</b>
