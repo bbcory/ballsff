@@ -163,7 +163,8 @@ export function RideAndSeat({ ask, message, onDone }: { ask: GameAsk; /** On the
           ask={ask}
           key={walk ? "walk" : "ride"}
           message={walk ? undefined : message}
-          rest={walk}
+          // With nothing to read it is no step of its own: it only covers until his seat is there.
+          rest={walk || !message}
           nearly={() => near.current()}
           onDone={() => {
             const s = held.current;

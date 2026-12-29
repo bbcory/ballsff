@@ -43,7 +43,8 @@ export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: Caree
         {mainStats(save.sport, p.pos).map((k) => (
           <div key={k}>
             <dd>{readStat(save.sport, k, s.stats[k] ?? 0, gp)}</dd>
-            <dt>{STAT_NAME[k]}</dt>
+            {/* (One of anything is one.) */}
+            <dt>{arcade && String(readStat(save.sport, k, s.stats[k] ?? 0, gp)) === "1" ? STAT_NAME[k]?.replace(/ches$/, "ch").replace(/s$/, "") : STAT_NAME[k]}</dt>
           </div>
         ))}
       </dl>

@@ -106,7 +106,9 @@ const waitingFrom = (q: Played) => {
   if (q.kind === "feed" || q.kind === "headline") return "News";
   if (q.kind === "group") return "Team";
   if (q.from === "hsCoach" || q.from === "coach") return "Coach";
-  return (q.name || "Message").split(" ")[0]!;
+  // (Never a lone article: "The barber" is "Barber".)
+  const [a = "Message", b] = (q.name || "Message").split(" ");
+  return b && /^(the|an?)$/i.test(a) ? b.charAt(0).toUpperCase() + b.slice(1) : a;
 };
 
 export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSport; slot: number; view: CareerView; go: (v: CareerView) => void; onExit: () => void }) {

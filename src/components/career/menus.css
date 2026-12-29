@@ -182,3 +182,22 @@ body:has(.cr[data-arcade]) .cr-agent b { color: var(--ink); }
   .ar-proud + .cr-legacy { min-height: 12rem; }
   .ar-proud ~ :not(.cr-legacy) { clear: both; }
 }
+/* The main story shows on the first screen, above the bar, as one short card. */
+.hm-first:has(+ .hm-more [aria-label="Main story"]) { min-height: calc(100dvh - 10.6rem - var(--safe-bottom, 0px)); }
+.hm .hm-more [aria-label="Main story"] { margin-top: -.5rem; padding: .45rem .8rem .5rem; }
+.hm .hm-more [aria-label="Main story"] b { font-size: 1.15rem; }
+.hm .hm-more [aria-label="Main story"] [role="progressbar"] { margin-top: .3rem; height: .45rem; }
+.hm .hm-more [aria-label="Main story"] p:last-child { margin-top: .25rem; font-size: .8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Sideways it starts under the fold, whole, not half under the bar; and the sheet's buttons stay clear of the bar. */
+  .hm-first:has(+ .hm-more [aria-label="Main story"]) { min-height: 0; }
+  .hm-more { margin-top: 5.6rem; }
+  .hm .hm-more [aria-label="Main story"] { margin-top: 0; }
+  .hm-sheet { padding: .9rem .7rem .5rem; }
+  .hm-sheet h2 { font-size: 1.45rem; }
+  .hm-tiles { margin-top: .4rem; }
+}
+/* The way to the game, in the family: paper on the dark, the game's name on a sticker, gold to go on. */
+body:has(.cr[data-arcade]) > .cr-shell .cr-ride > span:first-child { padding: .35rem 1rem; border: 3px solid #1b2233; border-radius: 12px; background: #fff5df; color: #1b2233; rotate: -2deg; box-shadow: 0 4px 0 rgb(0 0 0 / .4); font-family: "Bangers", Impact, sans-serif; letter-spacing: .02em; }
+body:has(.cr[data-arcade]) > .cr-shell .cr-ride .bg-surface { --foreground: #1b2233; --muted-foreground: #4a5268; --muted: rgb(27 34 51 / .12); --primary: #ffc738; --primary-foreground: #1b2233; border: 3px solid #1b2233; border-radius: 16px; background: #fff5df; color: #1b2233; box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
+body:has(.cr[data-arcade]) > .cr-shell .cr-ride > button:last-child.bg-primary { border: 3px solid #1b2233; background: #ffc738; color: #1b2233; box-shadow: 0 4px 0 rgb(0 0 0 / .4); }
