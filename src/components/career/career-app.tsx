@@ -367,11 +367,10 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     // The short way to play: he has the ball a lot in it, and it's over in a few minutes. Every other game asks him how he wants it.
     if (t) void play(t, "moments");
   };
-  const readAll = () => {
-    let s = save;
-    // Skipping answers nothing: whoever asked just doesn't hear back. (The new story's people wait for their answer.)
-    for (const q of known) s = reply(kit, s, q.id);
-    set(s);
+  // Skip: past the story with one tap. This one closes (it answers nothing: whoever asked just doesn't hear back, and the new story's people wait for
+  // their answer), and what else waits goes on waiting on his home page: it doesn't open one after another.
+  const skipOne = (pick?: string) => {
+    readOne(pick);
     setReading(false);
   };
   const readOne = (pick?: string) => {
@@ -685,6 +684,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           more={waiting.filter((q) => q !== front && (over || !isTale(q) || q.at >= save.story.step)).length}
           onDone={(pick) => readOne(pick)}
           onLater={() => readOne()}
+          onSkip={skipOne}
         />
       )}
       {reading && scene && !isTale(scene) && arcade && TALKS.has(scene.kind) && !after && !night && (
@@ -695,6 +695,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           colors={colors}
           more={waiting.filter((q) => q !== front && (over || !isTale(q) || q.at >= save.story.step)).length}
           onDone={readOne}
+          onSkip={skipOne}
         />
       )}
       {reading && scene && !isTale(scene) && !(arcade && TALKS.has(scene.kind)) && !after && !night && (
@@ -705,7 +706,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           me={p}
           colors={colors}
           more={waiting.filter((q) => q !== front && (over || !isTale(q) || q.at >= save.story.step)).length}
-          onSkipAll={readAll}
+          onSkipAll={skipOne}
           onDone={readOne}
         />
       )}

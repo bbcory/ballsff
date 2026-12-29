@@ -11,6 +11,7 @@ const play = (s: Scene): Played => ({ id: s.id, kind: s.kind, from: s.from, name
 const sports = ["nfl", "nba"] as const;
 const all = (await Promise.all(sports.map(async (sport) => (await loadScenes(sport, ((await import(`../../../lib/career/${sport}/world/index.ts`)) as { world: WorldKit }).world.scenes)).filter((s) => TALKS.has(s.kind)).map((s) => ({ sport, p: play(s) }))))).flat();
 
+const of = (sport: "nfl" | "nba", people = {}) => ({ seed: 5, tale: { people, notes: {} }, player: { sport, age: 19, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "fade", color: "#111" }, beard: { style: "none", color: "#111" }, shape: {}, tattoos: {} }, body: { ht: 76, wt: 200 } } }) as unknown as CareerSave;
 describe("the scenes from before the new story, on its screen", () => {
   it("there are hundreds of them, of every kind that is a talk", () => {
     expect(all.length).toBeGreaterThan(300);
@@ -18,22 +19,25 @@ describe("the scenes from before the new story, on its screen", () => {
   });
   it("keep every word, every answer and its id, in their order", () => {
     for (const { sport, p } of all) {
-      const t = asTalk(p, sport);
+      const t = asTalk(p, of(sport));
       expect(t.beats.map((b) => [b.t, b.name, b.who === "me" || b.who === "narrator" ? b.who : "somebody"])).toEqual(p.beats.map((b) => [b.t, b.name, b.who === "me" || b.who === "narrator" ? b.who : "somebody"]));
       expect(t.choices?.map((c) => [c.id, c.t, c.then?.map((b) => b.t)])).toEqual(p.choices?.map((c) => [c.id, c.t, [...(c.act ? [c.act] : []), ...(c.then ?? []).map((b) => b.t)]]));
       expect([t.id, t.at, t.when, t.title, t.kind]).toEqual([p.id, p.at, p.when, p.title, p.kind]);
     }
   });
   it("have somebody to see for everybody who speaks: made by hand, or a player of the team", () => {
-    const save = (sport: "nfl" | "nba") => ({ seed: 5, player: { sport, age: 19, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "fade", color: "#111" }, beard: { style: "none", color: "#111" }, shape: {}, tattoos: {} }, body: { ht: 76, wt: 200 } } }) as unknown as CareerSave;
-    for (const { sport, p } of all) for (const id of asTalk(p, sport).tale.with) expect(/^(teammate|mentor|rookie|anon):/.test(id) || !!whoIs(save(sport), id, "Lee Moss"), `${p.id}: ${id}`).toBe(true);
+    for (const { sport, p } of all) for (const id of asTalk(p, of(sport)).tale.with) expect(/^(teammate|mentor|rookie|anon|friend|rival):/.test(id) || !!whoIs(of(sport), id, "Lee Moss"), `${p.id}: ${id}`).toBe(true);
   });
   it("two coaches in one scene are two men, and two teammates two", () => {
     const save = { seed: 5, world: { stage: "pro" }, player: { sport: "nfl", age: 24 } } as unknown as CareerSave;
     expect(whoIs(save, "coach", "Coach A")!.face.id).not.toBe(whoIs(save, "posCoach", "Coach B")!.face.id);
-    expect(idOf("teammate", "Dee Cole", "nfl")).not.toBe(idOf("teammate", "Ty Reed", "nfl"));
+    expect(idOf("teammate", "Dee Cole", save)).not.toBe(idOf("teammate", "Ty Reed", save));
+  });
+  it("the rival and the friend are the new story's only where they carry its names", () => {
+    const save = of("nba", { bell: { name: "Marcus Bell" }, tay: { name: "Tay" } });
+    expect([idOf("rival", "Marcus Bell", save), idOf("friend", "Tay Moss", save), idOf("rival", "Dre Coles", save), idOf("friend", "Gus Pearce", of("nba"))]).toEqual(["bell", "tay", "rival:Dre Coles", "friend:Gus Pearce"]);
   });
   it("whoever is on the phone or on television is never in the room", () => {
-    for (const { sport, p } of all) expect(asTalk(p, sport).tale.apart).toBe(p.kind === "call" ? "call" : p.kind === "show" ? "show" : undefined);
+    for (const { sport, p } of all) expect(asTalk(p, of(sport)).tale.apart).toBe(p.kind === "call" ? "call" : p.kind === "show" ? "show" : undefined);
   });
 });
