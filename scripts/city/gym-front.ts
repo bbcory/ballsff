@@ -87,14 +87,16 @@ export function playSign(k: Tools, at: V3, turn: number, r: number): void {
 const STROKES: Record<string, readonly (readonly [number, number, number, number])[]> = {
   T: [[0, 4, 2.4, 4], [1.2, 0, 1.2, 4]], H: [[0, 0, 0, 4], [2.4, 0, 2.4, 4], [0, 2, 2.4, 2]], E: [[0, 0, 0, 4], [0, 4, 2.2, 4], [0, 2, 1.8, 2], [0, 0, 2.2, 0]],
   S: [[2.3, 4, 0, 4], [0, 4, 0, 2.1], [0, 2.1, 2.3, 2.1], [2.3, 2.1, 2.3, 0], [2.3, 0, 0, 0]], O: [[0, 0, 0, 4], [2.4, 0, 2.4, 4], [0, 4, 2.4, 4], [0, 0, 2.4, 0]], R: [[0, 0, 0, 4], [0, 4, 2.2, 4], [2.2, 4, 2.2, 2.1], [0, 2.1, 2.2, 2.1], [1, 2.1, 2.3, 0]],
+  L: [[0, 0, 0, 4], [0, 0, 2.2, 0]], C: [[2.3, 4, 0, 4], [0, 4, 0, 0], [0, 0, 2.3, 0]], P: [[0, 0, 0, 4], [0, 4, 2.2, 4], [2.2, 4, 2.2, 1.9], [0, 1.9, 2.2, 1.9]], A: [[0, 0, 0, 4], [2.4, 0, 2.4, 4], [0, 4, 2.4, 4], [0, 1.8, 2.4, 1.8]],
 };
-function boards(k: Tools, words: string, x: number, y: number, z: number, h: number, c: THREE.Color, glow: THREE.Color, day: THREE.Color): void {
+export function boards(k: Tools, words: string, x: number, y: number, z: number, h: number, c: THREE.Color, glow: THREE.Color, day: THREE.Color, turn = 0): void {
+  const place = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(turn));
   const u = h / 4, gap = 3.85, wide = [...words].reduce((a, q) => a + (q === " " ? 1.8 : gap), -gap + 2.4) * u;
-  let at = x - wide / 2;
+  let at = -wide / 2;
   for (const q of words) {
     for (const [x0, y0, x1, y1] of STROKES[q] ?? []) {
       const [dx, dy] = [(x1 - x0) * u, (y1 - y0) * u], long = Math.hypot(dx, dy) + u * 0.5;
-      k.T.add(new THREE.BoxGeometry(long, u * 0.5, u * 0.5), c, new THREE.Matrix4().makeTranslation(at + ((x0 + x1) * u) / 2, y + ((y0 + y1) * u) / 2, z).multiply(new THREE.Matrix4().makeRotationZ(Math.atan2(dy, dx))), { glow, dayGlow: day });
+      k.T.add(new THREE.BoxGeometry(long, u * 0.5, u * 0.5), c, place.clone().multiply(new THREE.Matrix4().makeTranslation(at + ((x0 + x1) * u) / 2, ((y0 + y1) * u) / 2, 0)).multiply(new THREE.Matrix4().makeRotationZ(Math.atan2(dy, dx))), { glow, dayGlow: day });
     }
     at += (q === " " ? 1.8 : gap) * u;
   }
