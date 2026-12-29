@@ -33,6 +33,21 @@ describe("status from a headline", () => {
   });
 });
 
+describe("a hedged season-ending (Dec 26, 2026: DJ Moore caught the game-winning TD and was read as IR)", () => {
+  const headline = "Bills WR DJ Moore returns from injury scare to catch game-winning TD";
+  const summary = "DJ Moore bounced back from what looked like could be a season-ending injury to catch the game-deciding TD off a 46-yard heave from Josh Allen.";
+  it("is not IR", () => {
+    expect(statusFromHeadline(summary)).toBeNull();
+    expect(statusForPlayer(headline, summary, "dj moore", false)).not.toBe("IR");
+    expect(statusFromHeadline("Jaguars fear season-ending injury for Travis Hunter")).toBeNull();
+    expect(statusFromHeadline("Ladd McConkey avoids what could have been a season-ending injury")).toBeNull();
+  });
+  it("a plain one still is", () => {
+    expect(statusFromHeadline("Tank Dell suffers season-ending knee injury")).toBe("IR");
+    expect(statusFromHeadline("Jake Ferguson has season-ending surgery")).toBe("IR");
+  });
+});
+
 describe("does the news status apply", () => {
   it("worse news always applies", () => {
     expect(newsStatusApplies("", "Out", "")).toBe(true);
@@ -272,6 +287,16 @@ describe("a status for a game that is already over is not news (Dec 16, 2026)", 
     expect(aboutAFinishedGame("IR", "Bears place D'Andre Swift on IR after injury vs. Dolphins", bears, wednesday)).toBe(false);
     expect(aboutAFinishedGame("Out", stale, null, wednesday)).toBe(false);
     expect(aboutAFinishedGame("Out", stale, {}, wednesday)).toBe(false);
+  });
+  it("a status for a named night game that isn't this week's game: skipped (Dec 29, 2026: 'Lions' Isaac TeSlaa inactive for MNF' came in Tuesday morning and put him Out for a Sunday game)", () => {
+    const lions = { opp: "CHI", kickoff: "2027-01-03T21:25:00Z", prevOpp: "NYG" };
+    const tuesday = Date.parse("2026-12-29T14:52:00Z");
+    expect(aboutAFinishedGame("Out", "Lions' Isaac TeSlaa inactive for MNF due to rules violation", lions, tuesday)).toBe(true);
+    expect(aboutAFinishedGame("Out", "Isaac TeSlaa Won't play Monday night", lions, tuesday)).toBe(true);
+    // The night game IS this week's game: counts.
+    const mnf = { opp: "DET", kickoff: "2026-12-29T01:15:00Z", prevOpp: "MIN" };
+    expect(aboutAFinishedGame("Out", "Darnell Mooney Ruled Out for Monday Night Football", mnf, Date.parse("2026-12-26T21:34:00Z"))).toBe(false);
+    expect(aboutAFinishedGame("Out", "Tank Dell is inactive on Thursday night", { opp: "PHI", kickoff: "2026-12-25T01:15:00Z", prevOpp: "JAX" }, Date.parse("2026-12-24T23:55:00Z"))).toBe(false);
   });
   it("a rematch the very next week still counts", () => {
     expect(aboutAFinishedGame("Out", "D'Andre Swift out vs. Packers", { opp: "GB", kickoff: "2026-12-27T18:00:00Z", prevOpp: "GB" }, Date.parse("2026-12-23T18:00:00Z"))).toBe(false);

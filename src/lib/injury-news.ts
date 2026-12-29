@@ -20,7 +20,14 @@ const NEGATED = /\b(not|n't|never|avoid(?:s|ed)?|escape(?:s|d)?|dodge(?:s|d)?|wo
  * one, but showed Out at 0 points for days off the in-game report.
  */
 const IN_GAME = /\b(?:rest|remainder|balance) of (?:the |sunday's |monday's |thursday's |saturday's |tonight's |today's |this )?(?:game|contest|night|half|week \d+ game)\b|\b(?:won't|will not|not expected to|unlikely to|doubtful to|questionable to|probable to) return\b|\breturn to (?:the|sunday's|monday's|thursday's|saturday's|tonight's|today's) (?:game|contest)\b|\bfor the (?:rest|remainder) of (?:the )?(?:day|night|afternoon|evening)\b|\b(?:exits?|exited|leaves?|left|carted off|carted to)\b[^.;!?]{0,40}\b(?:game|contest|locker room)\b/i;
-const IR = /\bplac(?:e|es|ing)\b[^.;,:]{0,40}\bon\s+(the\s+)?(injured reserve|ir)\b|\b(placed on|moved to|lands? on|landed on|goes on|going on|heads? to|headed to|sent to|to)\s+(the\s+)?(injured reserve|ir)\b|\bseason[- ]ending\b|\bout for the (rest of the )?season\b/i;
+/**
+ * "Season-ending" said as a fear, not a fact: "what looked like could be a season-ending injury", "fears a
+ * season-ending injury". Dec 26, 2026: DJ Moore caught the game-winning TD and was read as IR from that wording.
+ */
+const HEDGED_SEASON = /\b(?:could|might|may|feared|fears?|possible|possibly|potential(?:ly)?|looked like|looks like|appeared|seemed|scare)\b[^.;!?]{0,40}\bseason[- ]ending\b/i;
+/** Placed on IR or out for the season: a fact, whatever else the line says. */
+const IR_PLACED = /\bplac(?:e|es|ing)\b[^.;,:]{0,40}\bon\s+(the\s+)?(injured reserve|ir)\b|\b(placed on|moved to|lands? on|landed on|goes on|going on|heads? to|headed to|sent to|to)\s+(the\s+)?(injured reserve|ir)\b|\bout for the (rest of the )?season\b/i;
+const SEASON_ENDING = /\bseason[- ]ending\b/i;
 /**
  * Verbs that take "out" without meaning unavailable: "airs it out against the Ravens", "can he break out vs.
  * the Jets", "speaks out against the call". Nov 29, 2026: "CJ Stroud aires it out against horrid defense" read
@@ -60,6 +67,11 @@ export function namedOpponent(text: string): string | null {
   return null;
 }
 
+/** Night-game names and their Eastern weekday (0 = Sunday). Plain day names aren't here: "won't practice Monday" isn't a game. */
+const NIGHT_GAME: Array<[RegExp, number]> = [[/\b(?:mnf|monday night)\b/i, 1], [/\b(?:tnf|thursday night)\b/i, 4], [/\b(?:snf|sunday night)\b/i, 0]];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const easternWeekday = (ms: number) => WEEKDAYS.indexOf(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(new Date(ms)));
+
 /** What the schedule says about a player's team: this week's opponent and kickoff, and last week's opponent. */
 export interface TeamWeek { opp?: string | null; kickoff?: string | null; prevOpp?: string | null }
 
@@ -70,6 +82,11 @@ export interface TeamWeek { opp?: string | null; kickoff?: string | null; prevOp
  */
 export function aboutAFinishedGame(code: string, text: string, team: TeamWeek | null | undefined, now = Date.now()): boolean {
   if (code === "IR" || !team) return false;
+  // A named night game that isn't on this week's game day is a game already played (Dec 29, 2026: "inactive for
+  // MNF" arrived Tuesday morning and put Isaac TeSlaa Out for the Lions' Sunday game).
+  const slot = NIGHT_GAME.find(([re]) => re.test(text));
+  const kickMs = team.kickoff ? Date.parse(team.kickoff) : NaN;
+  if (slot && Number.isFinite(kickMs) && easternWeekday(kickMs) !== slot[1]) return true;
   const named = namedOpponent(text);
   if (!named) return false;
   if (team.prevOpp && named === team.prevOpp && named !== team.opp) return true;
@@ -84,7 +101,7 @@ export function statusFromHeadline(text: string): NewsStatus | null {
   if (NEGATED.test(t)) return null;
   // About the game being played, not the next one: says nothing about his status for the week.
   if (IN_GAME.test(t)) return null;
-  if (IR.test(t)) return "IR";
+  if (IR_PLACED.test(t) || (SEASON_ENDING.test(t) && !HEDGED_SEASON.test(t))) return "IR";
   if (OUT.test(t)) return "Out";
   if (DOUBTFUL.test(t)) return "Doubtful";
   if (QUESTIONABLE.test(t)) return "Questionable";
