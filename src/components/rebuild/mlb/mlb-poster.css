@@ -1,40 +1,40 @@
 /* Baseball's screens in the menus' Poster look (app/poster.css is the shared part). Only matches while <html> carries data-poster. */
 html[data-poster] :is(.rx-shell, .rx-hub) .mb .mb-sec, html[data-poster] .mb[role="dialog"], html[data-poster] :is(.rx-shell, .rx-hub) .mb :is(.mb-box, .mb-empty) {
-  --foreground: #1b2233; --muted-foreground: #4a5268; --background: #fff5df; --surface: #fff5df; --surface-2: #fff; --surface-3: rgb(27 34 51 / .14); --card: #fff5df;
-  --border: rgb(27 34 51 / .24); --muted: rgb(27 34 51 / .12); --secondary: rgb(27 34 51 / .1); --primary: #1d5fd1; --primary-foreground: #fff;
-  --success: #12663a; --destructive: #b3122b; --warning: #855500; --tm-ink: #1b2233; --tm2: #1b2233; --mb-chalk: rgb(27 34 51 / .34);
-  color: #1b2233;
+  --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --background: var(--ps-paper); --surface: var(--ps-paper); --surface-2: var(--ps-raised); --surface-3: var(--ps-hair); --card: var(--ps-paper);
+  --border: var(--ps-hair); --muted: var(--ps-hair); --secondary: var(--ps-hair); --primary: var(--ps-link); --primary-foreground: var(--ps-link-ink);
+  --success: var(--ps-good); --destructive: var(--ps-bad); --warning: var(--ps-warn); --tm-ink: var(--ps-ink); --tm2: var(--ps-ink); --mb-chalk: var(--ps-hair);
+  color: var(--ps-ink);
 }
-html[data-poster] :is(.rx-shell, .rx-hub) .mb :is(.mb-sec, .mb-box, .mb-empty) { border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--ps-shadow); }
+html[data-poster] :is(.rx-shell, .rx-hub) .mb :is(.mb-sec, .mb-box, .mb-empty) { border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); box-shadow: var(--ps-shadow); }
 html[data-poster] :is(.rx-shell, .rx-hub) .mb .mb-sec { margin-top: 1rem; padding: .55rem .5rem .6rem; }
 html[data-poster] :is(.rx-shell, .rx-hub) .mb .mb-sec:first-child { margin-top: 0; }
 /* A card never holds a second card's edge. */
-html[data-poster] .mb .mb-sec :is(.mb-box, .mb-empty, .ps-paper.ps-strip) { border: 2px solid rgb(27 34 51 / .24); border-radius: 12px; box-shadow: none; }
+html[data-poster] .mb .mb-sec :is(.mb-box, .mb-empty, .ps-paper.ps-strip) { border: 2px solid var(--ps-hair); border-radius: 12px; box-shadow: none; }
 html[data-poster] .mb .mb-sec .ps-paper.ps-strip { border: 0; border-radius: 0; padding: .1rem 0; }
 
 /* Section titles are stickers; what stands beside one is a pill. */
 html[data-poster] .mb .mb-sec-h { border-bottom: 0; margin-bottom: .55rem; justify-content: space-between; }
 html[data-poster] .mb .mb-base { display: none; }
-html[data-poster] .mb .mb-sec-h h2 { flex: 0 1 auto; rotate: -2deg; padding: .15rem .8rem 0; border: 2.5px solid #1b2233; border-radius: 8px; background: #ffc738; color: #1b2233; font: 400 1.2rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
-html[data-poster] .mb .mb-sec-h > button { min-height: 2.75rem; padding: 0 .7rem; border: 2px solid #1b2233; border-radius: 99px; background: #fff; color: #1b2233; font-size: .8125rem; font-weight: 700; }
+html[data-poster] .mb .mb-sec-h h2 { flex: 0 1 auto; rotate: -2deg; padding: .15rem .8rem 0; border: 2.5px solid var(--ps-line); border-radius: 8px; background: var(--ps-sticker); color: var(--ps-ink); font: 400 1.2rem/1.4 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+html[data-poster] .mb .mb-sec-h > button { min-height: 2.75rem; padding: 0 .7rem; border: 2px solid var(--ps-line); border-radius: 99px; background: var(--ps-raised); color: var(--ps-ink); font-size: .8125rem; font-weight: 700; }
 
 /* Tabs: paper, the chosen one gold, and all of them on the screen (they wrap, none hides off the edge). */
-html[data-poster] .mb .mb-tabs { flex-wrap: wrap; overflow: visible; gap: .25rem; margin: 0 0 1rem; padding: .3rem; border: 3px solid var(--ink); border-radius: 16px; background: var(--paper); box-shadow: var(--ps-shadow); }
-html[data-poster] .mb .mb-tab { flex: 1 1 auto; height: 2.75rem; padding: 0 .6rem; border-radius: 10px; color: #4a5268; }
-html[data-poster] .mb .mb-tab[aria-selected="true"] { background: var(--gold); color: var(--ink); box-shadow: inset 0 0 0 2.5px var(--ink); }
+html[data-poster] .mb .mb-tabs { flex-wrap: wrap; overflow: visible; gap: .25rem; margin: 0 0 1rem; padding: .3rem; border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-paper); box-shadow: var(--ps-shadow); }
+html[data-poster] .mb .mb-tab { flex: 1 1 auto; height: 2.75rem; padding: 0 .6rem; border-radius: 10px; color: var(--ps-quiet); }
+html[data-poster] .mb .mb-tab[aria-selected="true"] { background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: inset 0 0 0 2.5px var(--ps-line); }
 html[data-poster] .mb .mb-tab[aria-selected="true"]::after { display: none; }
 html[data-poster] .mb .mb-tab span { color: inherit; }
 
 /* One gold button; the rest white; all inked. */
-html[data-poster] .mb .mb-cta.mb-cta { border: 3px solid #1b2233; border-radius: 16px; background: #ffc738; color: #1b2233; box-shadow: 0 5px 0 rgb(0 0 0 / .35); text-shadow: none; font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; letter-spacing: .05em; text-transform: uppercase; }
-html[data-poster] .mb .mb-cta.mb-cta:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 rgb(0 0 0 / .35); }
-html[data-poster] .mb .mb-cta.mb-cta:disabled { background: #d9cfb8; color: #4a5268; opacity: 1; }
+html[data-poster] .mb .mb-cta.mb-cta { border: 3px solid var(--ps-line); border-radius: 16px; background: var(--ps-accent); color: var(--ps-accent-ink); box-shadow: 0 5px 0 rgb(var(--ps-shade) / .35); text-shadow: none; font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; letter-spacing: .05em; text-transform: uppercase; }
+html[data-poster] .mb .mb-cta.mb-cta:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 rgb(var(--ps-shade) / .35); }
+html[data-poster] .mb .mb-cta.mb-cta:disabled { background: var(--ps-off); color: var(--ps-quiet); opacity: 1; }
 html[data-poster] .mb .mb-cta span { text-transform: none; }
 html[data-poster] .mb .mb-cta > span > span:first-child { text-transform: uppercase; }
-html[data-poster] .mb .mb-ghost { --muted-foreground: #4a5268; border: 2.5px solid #1b2233; border-radius: 14px; background: #fff; color: #1b2233; box-shadow: 0 3px 0 rgb(0 0 0 / .35); }
+html[data-poster] .mb .mb-ghost { --muted-foreground: var(--ps-quiet); border: 2.5px solid var(--ps-line); border-radius: 14px; background: var(--ps-raised); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .35); }
 html[data-poster] .mb .mb-row-btn { border-radius: 10px; }
-html[data-poster] .mb .mb-chips > button { border: 2.5px solid #1b2233; border-radius: 99px; background: #fff; color: #4a5268; }
-html[data-poster] .mb .mb-chips > button[aria-pressed="true"] { background: #ffc738; color: #1b2233; }
+html[data-poster] .mb .mb-chips > button { border: 2.5px solid var(--ps-line); border-radius: 99px; background: var(--ps-raised); color: var(--ps-quiet); }
+html[data-poster] .mb .mb-chips > button[aria-pressed="true"] { background: var(--ps-accent); color: var(--ps-accent-ink); }
 html[data-poster] .mb :is(.mb-plate, .mb-pos) { border-radius: .42rem; }
 
 /* What stands outside a card, on the night page. */
@@ -42,8 +42,8 @@ html[data-poster] .rx-shell .mb > .ps-paper.ps-strip, html[data-poster] .rx-shel
 html[data-poster] .rx-shell .mb .mb-empty { padding: 1.75rem 1rem; }
 
 /* A sheet is a page of paper. */
-html[data-poster] .mb[role="dialog"] { background: #fff5df; }
-html[data-poster] .mb[role="dialog"] .mb-sheet-top { border-bottom: 3px solid #1b2233; }
+html[data-poster] .mb[role="dialog"] { background: var(--ps-paper); }
+html[data-poster] .mb[role="dialog"] .mb-sheet-top { border-bottom: 3px solid var(--ps-line); }
 html[data-poster] .mb[role="dialog"] .mb-sec { margin-top: 1.25rem; }
 
 /* Six tabs make two even rows. */
@@ -51,28 +51,36 @@ html[data-poster] .mb .mb-tabs:has(> :nth-child(6)) .mb-tab { flex-basis: 30%; }
 
 /* A list that stands by itself gets a card of its own. */
 html[data-poster] .rx-shell .mb .mb-list:not(.mb-sec .mb-list) {
-  --foreground: #1b2233; --muted-foreground: #4a5268; --background: #fff5df; --surface-2: #fff; --border: rgb(27 34 51 / .24); --primary: #1d5fd1; --primary-foreground: #fff;
-  --success: #12663a; --destructive: #b3122b; --warning: #855500; --tm-ink: #1b2233;
-  color: #1b2233; margin-top: .6rem; padding: .25rem .6rem; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: var(--ps-shadow);
+  --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --background: var(--ps-paper); --surface: var(--ps-paper); --surface-2: var(--ps-raised); --surface-3: var(--ps-hair); --card: var(--ps-paper);
+  --border: var(--ps-hair); --muted: var(--ps-hair); --secondary: var(--ps-hair); --primary: var(--ps-link); --primary-foreground: var(--ps-link-ink);
+  --success: var(--ps-good); --destructive: var(--ps-bad); --warning: var(--ps-warn); --tm-ink: var(--ps-ink); --tm2: var(--ps-ink); --mb-chalk: var(--ps-hair);
+  color: var(--ps-ink); margin-top: .6rem; padding: .25rem .6rem; border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); box-shadow: var(--ps-shadow);
 }
 /* Words that stand on the night page are light enough to read on the burst. */
-html[data-poster] .rx-shell .mb p:not(.mb-sec p, .mb-list p, .mb-box p, .mb-empty p) { --muted-foreground: #e8e2d2; color: #e8e2d2; text-shadow: 0 1px 2px rgb(0 0 0 / .8); }
+html[data-poster] .rx-shell .mb p:not(.mb-sec p, .mb-list p, .mb-box p, .mb-empty p) { --muted-foreground: var(--ps-on-page-quiet); color: var(--ps-on-page-quiet); text-shadow: 0 1px 2px rgb(var(--ps-shade) / .8); }
 /* The field is a card too. */
-html[data-poster] .rx-shell .mb .mb-field:not(.mb-sec .mb-field) { border: 3px solid var(--ink); border-radius: 18px; background: var(--night); box-shadow: var(--ps-shadow); }
+html[data-poster] .rx-shell .mb .mb-field:not(.mb-sec .mb-field) { border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-page); box-shadow: var(--ps-shadow); }
 /* The same for the small grey words beside the record, and the quiet buttons that stand on the burst. */
-html[data-poster] .rx-shell .mb .mb-board .text-muted-foreground, html[data-poster] .rx-shell .mb button.w-full.text-muted-foreground:not(.mb-sec button) { --muted-foreground: #e8e2d2; color: #e8e2d2; text-shadow: 0 1px 2px rgb(0 0 0 / .8); }
+html[data-poster] .rx-shell .mb .mb-board .text-muted-foreground, html[data-poster] .rx-shell .mb button.w-full.text-muted-foreground:not(.mb-sec button) { --muted-foreground: var(--ps-on-page-quiet); color: var(--ps-on-page-quiet); text-shadow: 0 1px 2px rgb(var(--ps-shade) / .8); }
 
 /* The team header stands on the rays: its small words are white. */
-html[data-poster] .rx-shell .mb .rx-hq .text-muted-foreground { --muted-foreground: #fff; color: #fff; font-weight: 700; text-shadow: 0 1px 3px rgb(0 0 0 / .9); }
+html[data-poster] .rx-shell .mb .rx-hq .text-muted-foreground { --muted-foreground: var(--ps-on-page); color: var(--ps-on-page); font-weight: 700; text-shadow: 0 1px 3px rgb(var(--ps-shade) / .9); }
 
 /* The lineup's field is a real one: mown grass, brown dirt, cream lines, the names on small paper tags. */
-html[data-poster] .rx-shell .mb .mb-field { overflow: hidden; background: repeating-linear-gradient(90deg, #1f6b35 0 2.2rem, #24783c 2.2rem 4.4rem); }
-html[data-poster] .mb .mb-grass { fill: #3a9a4c; }
-html[data-poster] .mb .mb-dirt { fill: #b5763f; }
-html[data-poster] .mb .mb-chalk { stroke: #fff5df; }
-html[data-poster] .mb .mb-bag { fill: #fff; stroke: #1b2233; stroke-width: .35; }
+html[data-poster] .rx-shell .mb .mb-field { overflow: hidden; background: repeating-linear-gradient(90deg, color-mix(in oklab, #1f6b35 var(--ps-calm), var(--ps-page)) 0 2.2rem, color-mix(in oklab, #24783c var(--ps-calm), var(--ps-page)) 2.2rem 4.4rem); }
+html[data-poster] .mb .mb-grass { fill: color-mix(in oklab, #3a9a4c var(--ps-calm), var(--ps-page)); }
+html[data-poster] .mb .mb-dirt { fill: color-mix(in oklab, #b5763f var(--ps-calm), var(--ps-page)); }
+html[data-poster] .mb .mb-chalk { stroke: color-mix(in oklab, #fff5df var(--ps-calm), var(--ps-page)); }
+html[data-poster] .mb .mb-bag { fill: color-mix(in oklab, #fff var(--ps-calm), var(--ps-page)); stroke: var(--ps-page); stroke-width: .35; }
 html[data-poster] .mb .mb-spot {
-  --foreground: #1b2233; --muted-foreground: #4a5268; --background: #fff5df; --surface-2: #fff; --border: rgb(27 34 51 / .24); --primary: #1d5fd1; --primary-foreground: #fff;
-  width: auto; min-width: 3.6rem; max-width: 5.4rem; gap: 0; padding: 3px .3rem 1px; border: 2.5px solid #1b2233; border-radius: 10px; background: #fff5df; color: #1b2233; box-shadow: 0 3px 0 rgb(0 0 0 / .4);
+  --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --background: var(--ps-paper); --surface: var(--ps-paper); --surface-2: var(--ps-raised); --surface-3: var(--ps-hair); --card: var(--ps-paper);
+  --border: var(--ps-hair); --muted: var(--ps-hair); --secondary: var(--ps-hair); --primary: var(--ps-link); --primary-foreground: var(--ps-link-ink);
+  --success: var(--ps-good); --destructive: var(--ps-bad); --warning: var(--ps-warn); --tm-ink: var(--ps-ink); --tm2: var(--ps-ink); --mb-chalk: var(--ps-hair);
+  width: auto; min-width: 3.6rem; max-width: 5.4rem; gap: 0; padding: 3px .3rem 1px; border: 2.5px solid var(--ps-line); border-radius: 10px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4);
 }
 html[data-poster] .mb .mb-spot-n { background: none; }
+
+/* The app's own "chosen" fill is its word color, which on a dark card is a white block: here it is the accent. */
+html[data-poster] .mb button.bg-foreground, html[data-poster] .mb button span.bg-foreground { background: var(--ps-accent); border-color: var(--ps-line); color: var(--ps-accent-ink); }
+/* A rating's color means the same in every accent: gold is the best. */
+html[data-poster] .rebuild .mb .mb-plate[data-tier="elite"] { background: var(--honor-gold); color: var(--ps-page); }

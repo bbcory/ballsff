@@ -15,6 +15,7 @@ import type { Update } from "./use-mlb-save";
 import { Offers } from "./mlb-home";
 import { ceilText } from "./mlb-player";
 import { Hard } from "../hard";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Chips, Cta, Empty, Flag, Ghost, Mark, Plate, PlayerRow, RowBtn, Rule, Section, Sheet, StatRow, Tabs } from "./mlb-ui";
 
 export type OfficeView = "payroll" | "trade" | "agents" | "contracts";
@@ -38,7 +39,7 @@ function Payroll({ save }: { save: MlbSave }) {
   const years = commitments(save, save.team, 5);
   const top = Math.max(p.line * 1.12, p.budget, p.taxable);
   const pct = (x: number) => `${Math.min(100, (x / top) * 100)}%`;
-  const parts = [["Signed deals", "var(--tm-ink)"], ["Arbitration", "var(--foreground)"], ["Club control", "var(--muted-foreground)"], ["Owed to former players", "var(--destructive)"]] as const;
+  const parts = [["Signed deals", arcadeOn() ? "var(--ps-accent)" : "var(--tm-ink)"], ["Arbitration", "var(--foreground)"], ["Club control", "var(--muted-foreground)"], ["Owed to former players", "var(--destructive)"]] as const;
   const yTop = Math.max(...years.map((y) => Math.max(y.line, y.deals + y.arb + y.min + Math.max(0, y.owed))));
   return (
     <>
