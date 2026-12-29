@@ -15,6 +15,8 @@ import { isPitcherPos, LEVEL_SHORT, type MPlayer } from "@/lib/rebuild/mlb/types
 import type { HomeProps } from "./mlb-home";
 import { act } from "./use-mlb-save";
 import { ceilText } from "./mlb-player";
+import { Hard } from "../hard";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Cta, Empty, Ghost, Lamps, Mark, Plate, PlayerRow, RowBtn, Rule, Section, StatRow } from "./mlb-ui";
 
 export function WinterDesk(props: HomeProps) {
@@ -75,7 +77,7 @@ function StageBody({ save, update, openPlayer, go }: HomeProps) {
   const money = (
     <Section title="Your books">
       <StatRow cells={[{ label: "Payroll", v: fmtMoney(pay.total) }, { label: "Owner's budget", v: fmtMoney(pay.budget) }, { label: pay.room >= 0 ? "Left to spend" : "Over budget", v: fmtMoney(Math.abs(pay.room)), tone: pay.room < 0 ? "bad" : "good" }]} />
-      <p className="mt-2 text-xs text-muted-foreground">40-man roster: {fortyCount(save, save.team)} of {RULES.fortyMan}.{pay.tax > 0 ? ` What's left counts a ${fmtMoney(pay.tax)} luxury tax bill.` : ""}</p>
+      <p className="mt-2 text-xs text-muted-foreground">40-man roster: {fortyCount(save, save.team)} of {RULES.fortyMan}.<Hard w="mlb.forty" />{pay.tax > 0 ? ` What's left counts a ${fmtMoney(pay.tax)} luxury tax bill.` : ""}{pay.tax > 0 ? <Hard w="mlb.tax" now={`Your bill this year: ${fmtMoney(pay.tax)}.`} /> : null}</p>
     </Section>
   );
 
@@ -121,10 +123,10 @@ function StageBody({ save, update, openPlayer, go }: HomeProps) {
     const inbox = save.inbox.filter((i) => i.id);
     return (
       <>
-        <Section title="Club options">
+        <Section title={<>Club options<Hard w="mlb.option" /></>}>
           {opts.length ? <List>{opts.map((o, i) => { const p = getPlayer(save, o.id); return p ? row(p, <Pick on={o.take} yes="Keep" no="Decline" onChange={(v) => update((s) => { const x = s.winter?.optsMine?.[i]; if (x) x.take = v; })} />, `${fmtMoney(o.sal)} this year${o.buy ? `, or a ${fmtMoney(o.buy)} buyout` : ""} · overall ${p.ovr}`) : null; })}</List> : <p className="text-sm text-muted-foreground">You have no club options to decide.</p>}
         </Section>
-        <Section title="Qualifying offers">
+        <Section title={<>Qualifying offers<Hard w="mlb.qo" /></>}>
           {qos.length ? <List>{qos.map((q, i) => { const p = getPlayer(save, q.id); return p ? row(p, <Pick on={q.offer} yes="Offer" no="Pass" onChange={(v) => update((s) => { const x = s.winter?.qoMine?.[i]; if (x) x.offer = v; })} />, `Overall ${p.ovr} · age ${ageOf(save, p)}`) : null; })}</List> : <p className="text-sm text-muted-foreground">Nobody leaving this winter can get one.</p>}
           <Rule>If he accepts, he's back for one year at {fmtMoney(qualifyingOffer(save.season))}.</Rule>
         </Section>
@@ -140,12 +142,13 @@ function StageBody({ save, update, openPlayer, go }: HomeProps) {
     const after = n + adds - cuts;
     return (
       <>
-        <Section title="Protect from the Rule 5 draft" action={<span className={`text-xs font-semibold tabular-nums ${after > 39 ? "text-destructive" : ""}`}>40-man: {after}</span>}>
+        <Section title={<>{arcadeOn() ? "Protect or risk it" : "Protect from the Rule 5 draft"}<Hard w="mlb.rule5" /></>} action={<span className={`text-xs font-semibold tabular-nums ${after > 39 ? "text-destructive" : ""}`}>40-man: {after}</span>}>
           {w.protectMine?.length ? <List>{w.protectMine.map((x, i) => { const p = getPlayer(save, x.id); return p ? row(p, <><Plate v={p.ovr} size="sm" /><Pick on={x.add} yes="Protect" no="Risk it" onChange={(v) => update((s) => { const y = s.winter?.protectMine?.[i]; if (y) y.add = v; })} /></>, `${LEVEL_SHORT[p.lv]} · ceiling ${ceilText(save, p)}`) : null; })}</List> : <p className="text-sm text-muted-foreground">Nobody worth protecting is eligible this winter.</p>}
           {after > 39 && <Rule>There's room for {Math.max(0, 39 - n + cuts)} here. Players are added from the top of the list until it's full; designate someone or let an arbitration player go to make more.</Rule>}
         </Section>
-        <Section title="Tender a contract">
-          {w.tenderMine?.length ? <List>{w.tenderMine.map((x, i) => { const p = getPlayer(save, x.id); return p ? row(p, <Pick on={x.keep} yes="Tender" no="Let go" onChange={(v) => update((s) => { const y = s.winter?.tenderMine?.[i]; if (y) y.keep = v; })} />, `Overall ${p.ovr} · about ${fmtMoney(x.sal)}`) : null; })}</List> : <p className="text-sm text-muted-foreground">No arbitration players this winter.</p>}
+        <Section title={<>{arcadeOn() ? "Keep or let go" : "Tender a contract"}<Hard w="mlb.tender" /></>}>
+          {arcadeOn() ? <p className="mb-1 text-xs text-muted-foreground">Keep him for next season, or let him go for nothing.</p> : null}
+          {w.tenderMine?.length ? <List>{w.tenderMine.map((x, i) => { const p = getPlayer(save, x.id); return p ? row(p, <Pick on={x.keep} yes={arcadeOn() ? "Keep" : "Tender"} no="Let go" onChange={(v) => update((s) => { const y = s.winter?.tenderMine?.[i]; if (y) y.keep = v; })} />, `Overall ${p.ovr} · about ${fmtMoney(x.sal)}`) : null; })}</List> : <p className="text-sm text-muted-foreground">No arbitration players this winter.</p>}
         </Section>
         {money}
       </>
@@ -155,7 +158,7 @@ function StageBody({ save, update, openPlayer, go }: HomeProps) {
     const full = fortyCount(save, save.team) >= RULES.fortyMan;
     const pool = rule5Pool(save).filter((p) => p.t !== save.team).slice(0, 25);
     return (
-      <Section title="Who's available">
+      <Section title={<>Who's available<Hard w="mlb.rule5" /></>}>
         {full && <Rule>Your 40-man is full, so you can't pick. Open a spot in Team → Roster first.</Rule>}
         <List>
           {pool.map((p) => row(p, <><Plate v={p.ovr} size="sm" /><RowBtn disabled={full} quiet={w.r5Mine !== p.id} onClick={() => update((s) => { if (!s.winter) return; if (s.winter.r5Mine === p.id) delete s.winter.r5Mine; else s.winter.r5Mine = p.id; })}>{w.r5Mine === p.id ? "Your pick" : "Pick"}</RowBtn></>, `${save.teams[p.t]?.ab} · age ${ageOf(save, p)} · ceiling ${ceilText(save, p)}`))}
@@ -216,7 +219,7 @@ function StageBody({ save, update, openPlayer, go }: HomeProps) {
     const arb = orgOf(save, save.team).filter((p) => p.r40 && p.c?.k === "arb").sort((a, b) => salaryIn(b, save.season) - salaryIn(a, save.season));
     return (
       <>
-        <Section title="Your arbitration players">
+        <Section title={<>Your arbitration players<Hard w="mlb.arb" /></>}>
           {arb.length ? <List>{arb.map((p) => row(p, <span className="mb-num text-lg">{fmtMoney(salaryIn(p, save.season))}</span>, `Overall ${p.ovr} · age ${ageOf(save, p)}`))}</List> : <p className="text-sm text-muted-foreground">None this winter.</p>}
           <Rule>Want one locked up? Open him and talk extension.</Rule>
         </Section>

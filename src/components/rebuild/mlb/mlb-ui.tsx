@@ -160,11 +160,11 @@ export function PlayerRow({ save, p, sub, note, right, onClick, tag, pos, tone, 
   );
 }
 
-export function StatRow({ cells }: { cells: { label: string; v: ReactNode; sub?: ReactNode; tone?: "good" | "bad" | undefined }[] }) {
+export function StatRow({ cells }: { cells: { label: ReactNode; v: ReactNode; sub?: ReactNode; tone?: "good" | "bad" | undefined }[] }) {
   return (
     <div className="ps-paper ps-strip grid" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
-      {cells.map((c) => (
-        <div key={c.label} className="min-w-0 border-l border-border/70 px-2.5 py-0.5 first:border-0 first:pl-0">
+      {cells.map((c, i) => (
+        <div key={i} className="min-w-0 border-l border-border/70 px-2.5 py-0.5 first:border-0 first:pl-0">
           <div className="text-[11px] font-semibold leading-tight text-muted-foreground">{c.label}</div>
           <div className={`mb-num mt-1 text-[1.5rem] ${c.tone === "bad" ? "text-destructive" : c.tone === "good" ? "text-success" : ""}`}>{c.v}</div>
           {c.sub != null && <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{c.sub}</div>}

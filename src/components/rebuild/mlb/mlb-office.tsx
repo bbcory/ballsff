@@ -14,6 +14,7 @@ import { isPitcherPos, LEVEL_SHORT, type MPlayer } from "@/lib/rebuild/mlb/types
 import type { Update } from "./use-mlb-save";
 import { Offers } from "./mlb-home";
 import { ceilText } from "./mlb-player";
+import { Hard } from "../hard";
 import { Chips, Cta, Empty, Flag, Ghost, Mark, Plate, PlayerRow, RowBtn, Rule, Section, Sheet, StatRow, Tabs } from "./mlb-ui";
 
 export type OfficeView = "payroll" | "trade" | "agents" | "contracts";
@@ -43,7 +44,7 @@ function Payroll({ save }: { save: MlbSave }) {
     <>
       <StatRow cells={[{ label: "Payroll", v: fmtMoney(p.total) }, { label: "Owner's budget", v: fmtMoney(p.budget) }, { label: p.room >= 0 ? "Left to spend" : "Over budget", v: fmtMoney(Math.abs(p.room)), tone: p.room >= 0 ? "good" : "bad" }]} />
       {p.tax > 0 && <p className="mt-2 text-xs text-muted-foreground">What's left counts your {fmtMoney(p.tax)} luxury tax bill.</p>}
-      <Section title="Against the tax line">
+      <Section title={<>Against the tax line<Hard w="mlb.tax" now={p.tax > 0 ? `Your bill this year: ${fmtMoney(p.tax)}.` : `You're ${fmtMoney(p.line - p.taxable)} under the line.`} /></>}>
         <div className="relative mt-5 h-7 bg-surface-2">
           <div className="absolute inset-y-0 left-0" style={{ width: pct(p.taxable), background: p.tax > 0 ? "var(--destructive)" : "var(--tm-ink)" }} />
           <div className="absolute -top-4 bottom-0 border-l-2 border-foreground" style={{ left: pct(p.line) }}><span className="absolute -top-0.5 right-1 whitespace-nowrap text-[10px] font-semibold">Tax line {fmtMoney(p.line)}</span></div>
@@ -213,7 +214,7 @@ function Agents({ save, update, openPlayer }: { save: MlbSave; update: Update; o
   const offers = save.winter?.offers ?? {};
   return (
     <>
-      <StatRow cells={[{ label: "Left to spend", v: fmtMoney(pay.room), tone: pay.room < 0 ? "bad" : "good" }, { label: "40-man", v: `${fortyCount(save, save.team)}/40`, sub: fortyCount(save, save.team) >= RULES.fortyMan ? "Make room to sign" : undefined }]} />
+      <StatRow cells={[{ label: "Left to spend", v: fmtMoney(pay.room), tone: pay.room < 0 ? "bad" : "good" }, { label: <>40-man<Hard w="mlb.forty" now={`You have ${fortyCount(save, save.team)} of 40.`} /></>, v: `${fortyCount(save, save.team)}/40`, sub: fortyCount(save, save.team) >= RULES.fortyMan ? "Make room to sign" : undefined }]} />
       <Rule>{live ? "Offers stand until he signs somewhere. At the end of each week he takes the best one he likes: money first, then winning and the size of the market. Asking prices fall as the weeks go by." : later ? "Free agency's rush is over. Whoever is left takes one year at a discount, today." : save.phase === "winter" ? "Free agency opens later this winter. Look around now." : "Nobody can be signed right now."}</Rule>
       <div className="mt-3"><Chips value={f} onChange={setF} options={[{ v: "all", label: "Best first" }, { v: "fit", label: "Would start for you" }, { v: "bat", label: "Hitters" }, { v: "arm", label: "Pitchers" }]} /></div>
       <div className="mb-list">
@@ -262,7 +263,7 @@ function Talk({ save, id, onClose, update }: { save: MlbSave; id: string | null;
       ))}
       <button type="button" aria-pressed={!!prom} onClick={() => setProm(prom ? undefined : role)} className={`mt-4 min-h-11 w-full border px-3 text-sm font-semibold ${prom ? "border-foreground bg-foreground text-background" : "border-border"}`}>{prom ? "Promised: " : "Promise "}{role === "rotation" ? "a rotation spot" : role === "closer" ? "the ninth inning" : "an everyday job"}</button>
       <Section title="How he sees it"><AlertRow tone={r.ok ? "good" : "warn"} title={r.text} /></Section>
-      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">You'd have {fmtMoney(Math.abs(pay.room - aav))} {pay.room - aav >= 0 ? "left" : "over the owner's budget"} this year.{p.qo ? " He turned down a qualifying offer, so signing him costs you a draft pick." : ""}</p>
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">You'd have {fmtMoney(Math.abs(pay.room - aav))} {pay.room - aav >= 0 ? "left" : "over the owner's budget"} this year.{p.qo ? " He turned down a qualifying offer, so signing him costs you a draft pick." : ""}{p.qo ? <Hard w="mlb.qo" /> : null}</p>
       {had && <Ghost className="mt-3 w-full" onClick={() => { update((s) => pullOffer(s, p.id)); onClose(); }}>Pull the offer</Ghost>}
     </Sheet>
   );
