@@ -50,6 +50,8 @@ export const TWO = {
   open: 2.7, tight: 1.9, /** At the end of his patience he puts it up for a man with at least so much: a jump ball. */ last: 0.7, settles: 0.35,
   /** A ball's way: so many yards a second, and so long in the air at least and at most. */
   pace: 19, air: [0.75, 1.9],
+  /** So much harder to a man who gets free where the field ends (only with the corner who thinks). */
+  fires: 1.4,
   /** How far off his throws are (yards, and more for every yard). */
   wild: [0.22, 0.018],
   /** A corner whom the other receiver is in the way of: this near. */
@@ -381,11 +383,18 @@ export class TwoOnTwo extends AirPractice {
     }
     const A = this.throwsLike(), c = this.cb!, high = p.throws!.high, top = m.top * (this.feel === "C" ? 1.1 : 1), moving = Math.hypot(m.vx, m.vy);
     // Where he will be if he runs on as he does now; a man who stands or comes back gets it where he is.
-    let air = 1, x = m.x, y = m.y;
+    let air = 1, x = m.x, y = m.y, fires = 1;
     for (let i = 0; i < 4; i++) {
-      air = Math.max(A.air[0], Math.min(A.air[1], Math.hypot(x - e.x, y - e.y) / A.pace + (high ? A.high : A.flat)));
+      air = Math.max(A.air[0], Math.min(A.air[1], Math.hypot(x - e.x, y - e.y) / (A.pace * fires) + (high ? A.high : A.flat)));
       const k = air * (moving > 2 ? (this.feel === "A" ? 0.94 : 0.88) : 0.25);
       [x, y] = [m.x + m.vx * k, m.y + m.vy * k];
+      // (Free toward the sideline or the back line, with the corner who can be shaken: he runs out of field, so the ball is fired at the last spot inside. Led to where he would be out there it hung in
+      // the air until the corner he had left five yards behind was back.)
+      if (this.head && m === this.first1) {
+        const inside = [Math.max(1.8, Math.min(FIELD_W - 1.8, x)), Math.min(y, this.room.far - 1.5)] as const;
+        if (inside[0] !== x || inside[1] !== y) fires = TWO.fires;
+        [x, y] = inside;
+      }
     }
     void top;
     const off = A.wild * (TWO.wild[0] + TWO.wild[1] * Math.hypot(x - e.x, y - e.y)), away = c.x > x ? -1 : 1;
