@@ -13,10 +13,12 @@ const OLD = "bb-career-toured";
 const q = (css: string) => () => document.querySelector(css);
 
 const STEPS: GuideStep[] = [
-  { say: "One player, high school to the Hall of Fame. Tap Create your player.", at: q(".cr-front > .rx-cta:not(:disabled)"), tap: true },
-  { say: "Name him and pick a position. Then play your first game.", at: q(".rx-page"), open: true },
-  { say: "Play it, just the big moments, or sim it.", at: q(".cr-ways") },
-  { say: "The gold button is always your next thing.", at: q("[data-next]") },
+  { say: "Take one player from high school to the Hall of Fame. Tap Create your player.", at: q(".cr-front .rx-cta:not(:disabled)"), tap: true },
+  // Under his picture, so it doesn't cover his head.
+  { say: "Give your player a name and a position. Then play your first game.", at: () => document.querySelector(".ct-shuffle")?.parentElement ?? document.querySelector(".rx-page"), open: true },
+  { say: "Play the whole game, just the big moments, or sim it.", at: q(".cr-ways") },
+  { say: "The gold button always shows what's next.", at: q("[data-next]") },
+  { say: "Tap City to walk around town and meet people. You can always skip it.", at: button(".hm-tiles", "City") },
   { say: "People text you here.", at: button(".rx-nav-bar", "Phone") },
 ];
 const ALL = STEPS.map((_, i) => i).join("");
@@ -52,6 +54,13 @@ export async function startIntro(): Promise<void> {
   if (read() === null) write(old || saved.length ? ALL : "");
 }
 
+/** `seen` holds a digit for a step that is over, and a letter for one that was up once. */
+const mark = (ch: string) => {
+  const seen = read();
+  if (seen !== null && !seen.includes(ch)) write(seen + ch);
+};
+const letter = (i: number) => "abcdef"[i]!;
+
 /** Whether he could tap it: on screen, with nothing over it. */
 function clear(el: Element): boolean {
   const r = el.getBoundingClientRect();
@@ -70,7 +79,7 @@ export function CareerIntro() {
           return el && clear(el) ? now : null;
         }
         const seen = read();
-        if (seen === null || seen === ALL) return null;
+        if (seen === null || [...ALL].every((d) => seen.includes(d))) return null;
         const found = STEPS.findIndex((s, i) => {
           const el = !seen.includes(String(i)) && s.at?.();
           return !!el && clear(el);
@@ -80,14 +89,13 @@ export function CareerIntro() {
     const t = setInterval(look, 500);
     return () => clearInterval(t);
   }, []);
-  // A step counts as seen the moment it is up: never twice.
+  // Up for the second time, it is over whatever happens next.
   useEffect(() => {
-    const seen = read();
-    if (at !== null && seen !== null && !seen.includes(String(at))) write([...seen, String(at)].sort().join(""));
+    if (at !== null) mark(read()?.includes(letter(at)) ? String(at) : letter(at));
   }, [at]);
   const step = at === null ? undefined : STEPS[at];
   const one = useStable(step);
-  return one ? <Guide key={at} steps={one} end="Got it" onDone={() => setAt(null)} onSkip={() => (write(ALL), setAt(null))} /> : null;
+  return one ? <Guide key={at} steps={one} end="Got it" onDone={() => (mark(String(at)), setAt(null))} onSkip={() => (write(ALL), setAt(null))} /> : null;
 }
 
 /** The same one-step list for as long as it is the same step (the pointer watches the list itself). */

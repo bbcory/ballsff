@@ -73,7 +73,7 @@ export function NhlFranchise({ slot, search, go }: { slot: number; search: NhlSe
 
   const bottom = <Dock label="Franchise" value={tab} items={[["hub", "Home", Home], ["team", "Team", Users], ["office", "Office", Briefcase], ["draft", "Draft", ClipboardList], ["league", "League", Trophy]] as const} onPick={(k) => (go({ tab: k, view: undefined, deal: undefined }, true), window.scrollTo({ top: 0 }))} />;
   return (
-    <RebuildShell title={team.n} subtitle={`${seasonLabel(save.season)} · ${whenOf(save)}`} team={{ c: team.c, c2: team.c2 } as never} bottom={bottom} focus>
+    <RebuildShell title={team.n} subtitle={`${seasonLabel(save.season)} · ${whenOf(save)}`} team={{ c: team.c, c2: team.c2 } as never} bottom={bottom} focus noGame={save.phase !== "season" && save.phase !== "playoffs"}>
       <div className="nh" data-v={version} aria-busy={!!busy}>
         {tab === "hub" && <NhlHome save={save} update={update} work={work} roll={roll} busy={busy} openPlayer={openPlayer} openGame={openGame} go={(n) => go({ ...n })} bench={coach} />}
         {tab === "team" && <TeamTab save={save} view={pick<TeamView>(TEAM_VIEWS, v, "lines")} setView={(x) => go({ view: x }, true)} update={update} openPlayer={openPlayer} />}

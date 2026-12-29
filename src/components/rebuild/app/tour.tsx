@@ -1,95 +1,81 @@
 /**
- * The first time anyone opens a franchise: the first week, pointed at one real button at a time (guide.tsx).
- * TabTour, a walk along the bottom tabs, is what Career still uses.
+ * The first time anyone opens a franchise: the first week, pointed at one real button at a time (guide.tsx;
+ * the words and the rules are in lib/rebuild/first-week.ts).
  */
 import { useEffect, useState } from "react";
 import { useApp } from "./use-app";
 import { button, Guide, type GuideStep } from "./guide";
+import { listEverySave, loadPrefs, savePrefs } from "@/lib/rebuild/app";
+import { comeBack, firstWeek, newToFranchises, type Place, type WeekSport } from "@/lib/rebuild/first-week";
 
-const tab = (name: string) => button(".rx-nav-bar", name);
-const view = (name: string) => button("[role=tablist]", name);
-
-/** A franchise's first week: the same steps in every sport, with that sport's own screen names. */
-const firstWeek = (o: { rule: string; lineup: string; say: string; more: GuideStep[]; trades: string; home: string }): GuideStep[] => [
-  { say: `You're the boss now. ${o.rule}` },
-  { say: "This is who plays for you. Tap Team.", at: tab("Team"), tap: true },
-  // Football's depth chart is a tap away; the others open on theirs.
-  o.more.length ? { say: `${o.say} Tap it.`, at: view(o.lineup), tap: true } : { say: o.say, at: view(o.lineup) },
-  ...o.more,
-  { say: "Office: this is your money left.", at: tab("Office"), tap: true },
-  { say: `Want somebody? Tap ${o.trades} and pick a team.`, at: view(o.trades), tap: true },
-  { say: `Back to ${o.home}. Play the game, or sim it.`, at: tab(o.home), tap: true },
-];
-const CAP = "Win games and stay under the cap.";
+const DECIDED = "bb-week-decided";
+const PLACE = "bb-week-place";
 /** By the first letter of the saved franchise's address: a number is football. */
-const WEEKS: Record<string, GuideStep[]> = {
-  "": firstWeek({ rule: CAP, lineup: "Depth chart", say: "Depth chart: who starts.", more: [{ say: "Set it yourself, or tap Auto-set.", at: button(".rx-shell main", "Auto-set the whole") }], trades: "Trades", home: "Hub" }),
-  n: firstWeek({ rule: CAP, lineup: "Rotation", say: "Rotation: who plays, and how long.", more: [], trades: "Trades", home: "Home" }),
-  m: firstWeek({ rule: "Win games and stay on budget.", lineup: "Lineup", say: "Lineup: who bats, and where.", more: [], trades: "Trades", home: "Home" }),
-  h: firstWeek({ rule: CAP, lineup: "Lines", say: "Lines: who skates with who.", more: [], trades: "Trade", home: "Home" }),
+const SPORT: Record<string, WeekSport> = { "": "nfl", n: "nba", m: "mlb", h: "nhl" };
+
+const get = (k: string) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const put = (k: string, v: string | null) => {
+  try {
+    if (v === null) localStorage.removeItem(k);
+    else localStorage.setItem(k, v);
+  } catch {
+    /* private mode */
+  }
 };
 
-export function FranchiseTour() {
-  const [app, set] = useApp();
-  const [steps, setSteps] = useState<GuideStep[] | null>(null);
-  useEffect(() => {
-    const m = /\/rebuild\/([a-z]?)\d+$/.exec(window.location.pathname);
-    setSteps(WEEKS[m?.[1] ?? ""] ?? WEEKS[""]!);
-  }, []);
-  return app.toured || !steps ? null : <Guide steps={steps} end="Get to work" onDone={() => set({ toured: true })} />;
+let deciding: Promise<void> | null = null;
+/** Run when Gameday opens, before he can make a franchise: somebody who has one already is never walked through it. */
+export function decideWeek(): Promise<void> {
+  return (deciding ??= (async () => {
+    if (get(DECIDED)) return;
+    const saved = await listEverySave().then((l) => l.length, () => 0);
+    const prefs = loadPrefs();
+    const toured = newToFranchises(false, saved, prefs.toured);
+    if (toured !== prefs.toured) savePrefs({ ...prefs, toured });
+    put(DECIDED, "1");
+  })());
 }
 
-/** The walk itself, for any screen with the bottom tabs. `say` = what each tab is for, by its name. */
-export function TabTour({ say, last: end, onDone: done }: { say: Record<string, string>; last: string; onDone: () => void }) {
-  const [i, setI] = useState(0);
-  const [tabs, setTabs] = useState<{ name: string; x: number; w: number; top: number }[]>([]);
+export function FranchiseTour({ noGame }: { noGame?: boolean | undefined }) {
+  const [app, set] = useApp();
+  const [walk, setWalk] = useState<{ steps: GuideStep[]; from: number; back: boolean } | null>(null);
   useEffect(() => {
-    const measure = () => {
-      const bar = document.querySelector<HTMLElement>(".rx-nav-bar");
-      if (!bar) return;
-      setTabs(
-        [...bar.querySelectorAll("button")].map((b) => {
-          const r = b.getBoundingClientRect();
-          return { name: b.textContent?.trim() ?? "", x: r.left, w: r.width, top: bar.getBoundingClientRect().top };
-        }),
-      );
-    };
-    const t = setTimeout(measure, 350);
-    window.addEventListener("resize", measure);
+    if (app.toured) return setWalk(null);
+    let on = true;
+    void decideWeek().then(() => {
+      if (!on || loadPrefs().toured) return;
+      const m = /\/rebuild\/([a-z]?)\d+$/.exec(window.location.pathname);
+      const list = firstWeek(SPORT[m?.[1] ?? ""] ?? "nfl", noGame);
+      const at = JSON.parse(get(PLACE) ?? "null") as Place | null;
+      const { from, seen } = comeBack(list, at);
+      if (seen) return void (put(PLACE, null), set({ toured: true }));
+      const steps = list.map((s): GuideStep => ({
+        say: s.say,
+        at: s.tab ? button(".rx-nav-bar", s.tab) : s.view ? button("[role=tablist]", s.view) : s.button ? button(".rx-shell main", s.button) : undefined,
+        tap: !!s.tap,
+      }));
+      setWalk({ steps, from, back: from > 0 });
+    });
     return () => {
-      clearTimeout(t);
-      window.removeEventListener("resize", measure);
+      on = false;
     };
-  }, []);
-  const list = tabs.filter((t) => say[t.name]);
-  const at = list[i];
-  if (!at) return null;
-  const last = i === list.length - 1;
+    // Once per franchise screen; the sim state is read when it starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.toured]);
+  if (app.toured || !walk) return null;
   return (
-    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Getting around">
-      <div className="absolute inset-0 bg-background/80" onClick={done} />
-      <span aria-hidden className="rx-spot" style={{ left: at.x + 4, top: at.top + 4, width: at.w - 8 }}>
-        {at.name}
-      </span>
-      <div className="rx-panel !absolute inset-x-3 mx-auto max-w-md p-4" style={{ bottom: `calc(100dvh - ${at.top - 14}px)` }}>
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-display text-3xl leading-none">{at.name}</h2>
-          <span className="text-xs text-muted-foreground">
-            {i + 1} of {list.length}
-          </span>
-        </div>
-        <p className="mt-2 text-[15px] leading-snug">{say[at.name]}</p>
-        <div className="mt-4 flex gap-2">
-          {!last && (
-            <button type="button" onClick={done} className="rx-alt flex-1">
-              Skip
-            </button>
-          )}
-          <button type="button" onClick={() => (last ? done() : setI(i + 1))} className="rx-cta !min-h-12 flex-[2]">
-            {last ? end : "Next"}
-          </button>
-        </div>
-      </div>
-    </div>
+    <Guide
+      steps={walk.steps}
+      from={walk.from}
+      onStep={(i) => put(PLACE, JSON.stringify({ i, back: walk.back } satisfies Place))}
+      end="Get to work"
+      onDone={() => (put(PLACE, null), set({ toured: true }))}
+    />
   );
 }
