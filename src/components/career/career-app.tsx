@@ -1,7 +1,7 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
-import { loadCareer } from "@/lib/career/store";
+import { cardOf, writeStep } from "@/lib/career/store";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
 import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
@@ -135,6 +135,12 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   }, [view]);
   useEffect(askOnTap, []);
   const [busy, setBusy] = useState(false);
+  /** False once he has left (Back, a swipe): a step still running must not touch the screen. */
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => void (onScreen.current = false);
+  }, []);
   const [bye, setBye] = useState<{ vote: Fact; colors: { c: string; c2: string; word: string } } | null>(null);
   const [can, setCan] = useState({ game: false, drill: false });
   useEffect(() => {
@@ -318,9 +324,13 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     setBusy(true);
     void offPage<Out>({ kind: "act", sport, save, todo: t.id, input, show: !!arcade }, here)
       .then(async (out) => {
-        // (Only over the career it started from: one changed or deleted meanwhile is left as it is.)
-        const kept = await loadCareer(sport, slot).catch(() => undefined);
-        if (kept === null || (kept && kept.updated > save.updated)) return void (toast.error("Your career changed while that was running. Open it again."), onExit());
+        // (Lands only on the career it began with. If he only left the screen and nothing else changed, it is still kept.)
+        const next = { ...out.save, updated: Date.now() };
+        if (!(await writeStep(save, next, cardOf(kit, next, ovrOf(kit, next.player))))) {
+          if (onScreen.current) (toast.error("Your career changed while that was running. Open it again."), onExit());
+          return;
+        }
+        if (!onScreen.current) return;
         settle(out, picked);
         then?.();
       })

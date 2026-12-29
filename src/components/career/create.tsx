@@ -1,7 +1,7 @@
 /**
  * Career — making him. The quick way: one page with everything filled in. Or change the build and his look behind it (maker.tsx, look-editor.tsx).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Build, CareerPos, CareerSport, CareerSave, Pie } from "@/lib/career/contract";
 import { CAREER_POSITIONS, nextDraft, startYear } from "@/lib/career/contract";
 import { stylesOf } from "@/lib/career/build";
@@ -66,6 +66,12 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
   const arcade = useArcade();
   const [where, setWhere] = useState<StartWhere>("hs");
   const [busy, setBusy] = useState(false);
+  /** False once he has left this screen: a career still being made then is not kept. */
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => void (onScreen.current = false);
+  }, []);
   /** A skipped school takes a moment to play: the button says so first. */
   const start = () => {
     if (!arcade || where === "hs") return void begin();
@@ -79,6 +85,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
       // (A skipped school is played off the page: seconds of work, and the page stays alive.)
       const at = arcade && where !== "hs" ? await offPage<typeof save>({ kind: "start", sport, save, where }, () => startAt(kit, save, where)) : save;
       if (at === save) firstGame(save.seed);
+      if (!onScreen.current) return;
       onDone(at);
     } catch (e) {
       setBusy(false);
