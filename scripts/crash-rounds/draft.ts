@@ -78,7 +78,7 @@ if (d.before) {
   await p.waitForTimeout(8000);
   mem();
   await p.evaluate(() => { (window as any).LONG = 0; });
-  const btn = p.getByRole("button", { name: new RegExp(d.before.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") }).or(p.getByRole("button", { name: /draft/i })).first();
+  const btn = p.getByRole("button", { name: /^watch it$/i }).first();
   const t0 = Date.now();
   const tapped = await btn.click({ timeout: 30000 }).then(() => true, () => false);
   let opened = 0;
