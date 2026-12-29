@@ -23,6 +23,8 @@ export const TOWN_KEY = "BB_TOWN";
 
 /** What a career hands the town when it opens it: which one, and the one next thing with its place (scripts/city/next-mark.ts). */
 export interface CityAsk {
+  /** His team's two colors: what he has on in the City while he has picked no clothes of his own. */
+  colors?: { c: string; c2: string };
   sport: "nba" | "nfl";
   slot: number;
   next: { at: "home" | "gym" | "lot"; title: string; go: string } | null;

@@ -874,7 +874,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       skate?.walks(u, now.scene, dt);
     }
     him(me.x, y, me.z);
-    nextAt("home", now.scene, me.x, me.z, t);
+    nextAt("home", now.scene, me.x, me.z, t, sign.style.opacity === "1");
     if (!skate?.on) treads(u, went, dt, false);
     sound.where(me.z);
     sound.speaker(me.x, me.z, me.yaw, daylight.n.value > 0.5);

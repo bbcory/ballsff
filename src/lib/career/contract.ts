@@ -764,6 +764,8 @@ export const startYear = (sport: CareerSport, draft: number): number => draft - 
 // ---------------------------------------------------------------- the save
 
 export interface CareerSave<W = unknown> {
+  /** A new career's opening is still to come (components/career/arrival.tsx). */
+  arrive?: boolean;
   v: 1;
   sport: CareerSport;
   slot: number;

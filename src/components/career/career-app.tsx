@@ -53,6 +53,8 @@ import { TaleView } from "./tale/tale-view";
 import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "./slots";
 import { Face, StoryView } from "./story-view";
 import { fromTown, useCareer } from "./use-career";
+import { arriveWords } from "@/lib/career/arrive-words";
+import { Arrival } from "./arrival";
 import { useFirsts } from "./use-firsts";
 
 /** A game being played by hand: if the app goes away in the middle of it, he is told what happened when he comes back. */
@@ -92,14 +94,13 @@ const WALL = /^(nfl\.lastpanel\.a|nba\.lastsquare\.ladder)$/;
 
 /** The City, walked, opened from his career (components/park/town-screen.tsx). Nothing of it is fetched before he opens it. */
 const TownScreen = lazy(() => import("@/components/park/town-screen").then((m) => ({ default: m.TownScreen })));
-/** The next thing as the City shows it: where it is and what the button there says. Anything else waits in the menu. */
+/** The next thing as the City shows it: where it is and what the button there says. A game or a practice on its floor, everything else at his place. */
 const cityNext = (t: Todo | undefined, sport: CareerSport): CityAsk["next"] => {
   if (!t) return null;
   const floor = sport === "nfl" ? "lot" : "gym";
   if (t.kind === "game") return { at: floor, title: t.title, go: "Play the game" };
   if (t.kind === "drill" || t.kind === "combine") return { at: floor, title: t.title, go: "Start practice" };
-  if (t.kind === "choice" || t.kind === "decision") return { at: "home", title: t.title, go: "Decide" };
-  return null;
+  return { at: "home", title: t.title, go: t.kind === "advance" || t.kind === "draft" ? "Go on" : "Decide" };
 };
 
 /** A word for who is waiting, short enough for a small button. */
@@ -165,6 +166,18 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   useEffect(() => {
     if (open && takeFirst(open.save.seed)) setStraight("talk");
   }, [open]);
+  /** A new career's first moment (arrival.tsx), once: before any game, and marked as had the moment it is begun (skipped or not). */
+  const [arriving, setArriving] = useState(false);
+  useEffect(() => {
+    if (!open?.save.arrive) return;
+    const { arrive: _, ...rest } = open.save;
+    open.set(rest);
+    // (A small-town career keeps its own first scene: its town is a long ride from Banner Bay.)
+    if (!arcade || !townOn(true) || rest.player.origin === "smalltown" || open.kit.world.now(rest.world, rest.player).stage !== "hs") return;
+    setStraight(null);
+    setReading(false);
+    setArriving(true);
+  }, [open, arcade]);
   const goPlay = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (straight && !reading) goPlay.current();
@@ -519,11 +532,13 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       </FiguresOff.Provider>
       <Dock label="Career" value={view} items={TABS} onPick={go} />
 
+      {arriving && <Arrival save={save} colors={colors} words={arriveWords(save.story.cast.parent)} first={next?.title ?? null} onDone={() => setArriving(false)} />}
+
       {city && (
         <Suspense fallback={null}>
           <TownScreen
             back="Back to your career"
-            ask={{ sport, slot, next: cityNext(next, sport), game: next?.kind === "game" ? null : (now.todos.find((t) => t.kind === "game") ?? null) }}
+            ask={{ sport, slot, colors: { c: colors.c, c2: colors.c2 }, next: cityNext(next, sport), game: next?.kind === "game" ? null : (now.todos.find((t) => t.kind === "game") ?? null) }}
             onBack={() => {
               setCity(false);
               setFromCity(false);

@@ -54,12 +54,13 @@ function make() {
   document.body.append(line, go);
   return { at: next.at, mark, line, go };
 }
-/** Each picture, from the street he is walking: `here` is the spot that street has. True: its button is up, and the door's own stands aside. */
-export function nextAt(here: Spot, scene: THREE.Object3D, x: number, z: number, t: number): boolean {
+/** Each picture, from the street he is walking: `here` is the spot that street has. True: its button is up, and the door's own stands aside.
+ *  `named`: the place he stands at has its own line up at the top: that one wins, and "Next" comes back when it has gone. */
+export function nextAt(here: Spot, scene: THREE.Object3D, x: number, z: number, t: number, named = false): boolean {
   if (made === undefined) made = make();
   if (!made) return false;
   const p = SPOT[made.at], on = made.at === here, inside = document.documentElement.dataset["within"] === "1";
-  made.line.style.display = inside ? "none" : "";
+  made.line.style.display = inside || named ? "none" : "";
   if (!on) return ((made.go.style.display = "none"), false);
   if (made.mark.parent !== scene) scene.add(made.mark);
   const far = Math.hypot(x - p.x, z - p.z);
