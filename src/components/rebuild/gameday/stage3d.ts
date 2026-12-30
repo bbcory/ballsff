@@ -32,6 +32,7 @@ import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
 import { along, eyeAt, glide, pick, type Post, VIEW, type View } from "./pile-view";
 import { type Body, CROWD, goHome, keepApart, type Line2 } from "./crowd";
+import { GivesWay, lungeBeside } from "./gives-way";
 import { type Held, ring, spread } from "./ring";
 import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { lastPlans, type LastWhistle, type Two } from "./last-whistle";
@@ -4039,6 +4040,33 @@ export class Stage {
     }
     return by;
   }
+  private readonly gave = new Map<string, GivesWay>();
+  /** The other side's men beside the one with the ball, or beside the one it is coming to, are drawn out of his body (gives-way.ts). */
+  private stepAside(sim: PlaySim, dt: number, cut: boolean): void {
+    if (cut) this.gave.clear();
+    const free = sim.free ? (sim as unknown as { wr?: Ent; flying?: boolean; carry?: { over?: unknown } | null }) : null;
+    const id = free ? (free.flying || (free.carry && !free.carry.over) ? free.wr?.id : undefined) : (sim.ball.air?.to ?? (sim.phase === "run" || sim.phase === "ret" ? sim.ball.held : undefined));
+    const h = id ? sim.byId.get(id) : undefined, at = id ? this.rigs.get(id)?.hipsAt() : undefined;
+    for (const e of sim.ents) {
+      const r = this.rigs.get(e.id);
+      if (!r) continue;
+      // (A man who has missed, or has nothing of his own: every other move has its own place for him, hands on the ball or on the man.)
+      const miss = /^(miss|ls|adStumble|ovSlide|ovPound)/.test(r.doing);
+      const his = !!h && !!at && e.side !== h.side && (miss || (!r.doing && !r.lock && e.pose !== "down")) && Math.hypot(e.x - h.x, e.y - h.y) < 4;
+      let g = this.gave.get(e.id);
+      if (!his && !g) continue;
+      const me = r.hipsAt();
+      if (!me) continue;
+      if (!g) this.gave.set(e.id, (g = new GivesWay()));
+      g.step(me, his ? at! : null, dt, cut, /^(tk|ly|ko)/.test(r.doing));
+      r.root.position.x += g.x;
+      r.root.position.z -= g.y;
+    }
+  }
+  /** The new look: the lunge of a miss goes past the man (gives-way.ts); a tackle that takes hold of him goes at him as ever. */
+  private aside7(id: string): boolean {
+    return arcadeFootball() && /^miss/.test(id);
+  }
   private ring9: { of: unknown; cx: number; cy: number; held: Held } | null = null;
   /** He has been brought down in free football (arcade): the others stay out of a ring round the two (ring.ts), and turn to them from its edge. */
   private apart(sim: PlaySim, dt: number): Map<string, [number, number]> | null {
@@ -5569,7 +5597,7 @@ export class Stage {
       r.lost = true;
       this.laid.add(f.id);
       const a = run ? turn(run.heading, Math.atan2(r.spot[0] - run.spot[0], r.spot[1] - run.spot[1])) : 0;
-      const face = by !== "hurdle" && run ? Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1]) : r.heading;
+      const face = by !== "hurdle" && run ? (this.aside7(id) ? lungeBeside({ x: r.spot[0], y: r.spot[1] }, { x: run.spot[0], y: run.spot[1] }, run.heading) : Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1])) : r.heading;
       return r.show(id, { flip: a > 0, hold: id.startsWith("tkWh"), speed: 1.1, in: 0.1, out: 0.3, ...(over ? { from: 8 / 46 } : {}), ground: { x: r.spot[0], y: r.spot[1], face } });
     }
     if (ev === "juke" || ev === "spin" || ev === "truck" || ev === "dive") {
@@ -5763,7 +5791,7 @@ export class Stage {
         const m = missMove(id, r.about(foe), when(r), r.last["miss"]);
         r.last["miss"] = m;
         this.laid.add(foe.id);
-        r.show(m, { flip: a > 0, speed: 1.1, out: 0.4, ground: { x: r.spot[0], y: r.spot[1], face: Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1]) } });
+        r.show(m, { flip: a > 0, speed: 1.1, out: 0.4, ground: { x: r.spot[0], y: r.spot[1], face: this.aside7(m) ? lungeBeside({ x: r.spot[0], y: r.spot[1] }, { x: run.spot[0], y: run.spot[1] }, run.heading) : Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1]) } });
       }
       return true;
     }
@@ -6473,6 +6501,7 @@ export class Stage {
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));
     }
     this.apartOf = sim;
+    if (arcadeFootball() && this.real) this.stepAside(sim, dt, cut);
     this.linePads(sim, dt);
 
     // Ball.

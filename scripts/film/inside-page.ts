@@ -20,6 +20,9 @@ document.body.append(cv);
 st.resize(320, 180, 1);
 const draws = st.look.render.bind(st.look);
 st.look.render = () => undefined;
+/** What the blockers' mend costs: milliseconds a picture. */
+const cost: number[] = [], pads0 = Stage.prototype.linePads;
+Stage.prototype.linePads = function (this: Any, ...x: Any[]) { const t = W.__real(); pads0?.apply(this, x); cost.push(W.__real() - t); };
 const kit = draw.kitFor({ name: "Banner Bay", nick: "Bay", ab: "BB", c: "#0a5c66", c2: "#f6efdf" }, { name: "Marsh", nick: "Marsh", ab: "MA", c: "#6b0f28", c2: "#d9d2c6" });
 W.count = async (pos: string, take: string, g: number, from: number, downs: number, secs = 60) => {
   const s = new CareerSession(madeAsk(pack, pos, g, take), { rotate: true }), out: Any[] = [], end = W.__real() + secs * 1000;
@@ -70,7 +73,8 @@ W.count = async (pos: string, take: string, g: number, from: number, downs: numb
     if (b) b = lit(s, b);
   }
   const mv = ((W.__move ?? []) as number[]).splice(0).sort((x, y) => x - y);
-  return { move: mv.length ? [mv.length, mv[mv.length >> 1], mv[Math.floor(mv.length * 0.99)], mv[mv.length - 1]].map((x) => +x!.toFixed(4)) : null, pos, g, played, last: k, hits: out, dbg: W.__dbg?.splice(0) };
+  const ms = cost.splice(0).sort((x, y) => x - y);
+  return { ms: [ms[ms.length >> 1], ms[Math.floor(ms.length * 0.99)]].map((x) => +(x ?? 0).toFixed(3)), move: mv.length ? [mv.length, mv[mv.length >> 1], mv[Math.floor(mv.length * 0.99)], mv[mv.length - 1]].map((x) => +x!.toFixed(4)) : null, pos, g, played, last: k, hits: out, dbg: W.__dbg?.splice(0) };
 };
 /** The same down once more with pictures of the line at `times` (seconds from the snap), from low beside it and from where one plays. `asIs`: without the blockers' mend. */
 W.pics = async (pos: string, take: string, g: number, k0: number, times: number[], asIs: boolean) => {
