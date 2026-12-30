@@ -896,6 +896,7 @@ export class Rig {
   /** How far he is drawn from where he would be, so that no blocker stands in his man (pads.ts; scene). */
   readonly part: [number, number] = [0, 0];
   readonly pace: [number, number] = [0, 0];
+  readonly lately: [number, number] = [0, 0];
   private readonly barsNow = roomFor();
   /** His body as bars, just as it stands now; nothing for the plain body. */
   bars(): Float64Array | null {
@@ -4932,8 +4933,8 @@ export class Stage {
       const bars = near || comes || foe ? rig.bars() : null;
       // (In a tackle both are drawn from one place on the grass: where they are is where their hips are. And there he is moved straight away from the runner.)
       const into = comes && tackles;
-      if (bars) men.push({ rig, bars, x: bars[0]!, z: bars[2]!, part: rig.part, pace: rig.pace, still: fixed, v: into ? [it!.vx, -it!.vy] : [e.vx, -e.vy], runs: into });
-      else if (((rig.pace[0] = rig.pace[1] = 0), eased(rig.part, dt))) (rig.root.position.x += rig.part[0]), (rig.root.position.z += rig.part[1]);
+      if (bars) men.push({ rig, bars, x: bars[0]!, z: bars[2]!, part: rig.part, pace: rig.pace, lately: rig.lately, still: fixed, v: into ? [it!.vx, -it!.vy] : [e.vx, -e.vy], runs: into });
+      else if (((rig.pace[0] = rig.pace[1] = rig.lately[0] = rig.lately[1] = 0), eased(rig.part, dt, e.pose === "down" || rig.lying ? 6 : 2.5))) (rig.root.position.x += rig.part[0]), (rig.root.position.z += rig.part[1]);
     }
     if (men.length && his) men.push({ rig: him!, bars: his, x: his[0]!, z: his[2]!, part: NOWHERE, v: [it!.vx, -it!.vy], still: true });
     if (men.length) partPads(men, dt);

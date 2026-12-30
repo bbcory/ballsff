@@ -52,6 +52,19 @@ describe("pads to pads", () => {
     for (let i = 0; i < 9; i++) partPads(soft, 1 / 60);
     expect(deepIn(soft[0]!.bars, soft[1]!.bars, 0, soft[1]!.part[1] - soft[0]!.part[1])).toBeLessThan(0.05);
   });
+  it("gives way in one direction: a short push back the other way hardly moves him, a lasting one does", () => {
+    const back = (on: boolean, frames: number) => {
+      const two = [0, 0.2].map((z): Padded => ({ bars: man(z), x: 0, z, part: [0, 0], pace: [0, 0], ...(on ? { lately: [0, 0] as [number, number] } : {}) }));
+      for (let i = 0; i < 12; i++) partPads(two, 1 / 60);
+      const was = two[0]!.part[1];
+      (two[1]!.bars = man(-0.25)), (two[1]!.z = -0.25);
+      for (let i = 0; i < frames; i++) partPads(two, 1 / 60);
+      return two[0]!.part[1] - was;
+    };
+    expect(back(false, 3)).toBeGreaterThan(0.02);
+    expect(back(true, 3)).toBeLessThan(back(false, 3) * 0.5);
+    expect(back(true, 45)).toBeGreaterThan(0.05);
+  });
   it("one held in a move of his own stays, who blocks him makes room", () => {
     const [he, it]: Padded[] = [{ bars: man(0), x: 0, z: 0, part: [0, 0], still: true }, { bars: man(0.2), x: 0, z: 0.2, part: [0, 0] }];
     for (let i = 0; i < 20; i++) partPads([he!, it!], 1 / 60);
