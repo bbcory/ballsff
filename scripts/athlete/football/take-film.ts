@@ -5,6 +5,8 @@ import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { type PackId, want } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
+import * as THREE from "three";
+import { TakeMarks } from "@/components/rebuild/gameday/take-marks";
 import { stageWord } from "@/components/rebuild/gameday/arcade-hud";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { stageReady } from "@/components/rebuild/gameday/stage3d";
@@ -35,36 +37,30 @@ function play(g: number, at: (n: number, b: Any, s: Any) => void, until = 300) {
     if (s.takeOver()) b = s.beat;
     if (q.get("now")) b.down.sim.o.take = undefined;
     knows(b.down.sim, s.me.id, skill, own, id);
+    // (Off the line before the snap: what Drop and Rob and Ninth Man ask for.)
+    if (/\.drop$/.test(id) && b.down.sim.o.take) { const e = b.down.sim.byId.get(s.me.id); if (e?.role.startsWith("DL") && e.y < 4) (e.y = e.sy = 4), (e.walked = true); }
     at(n, b, s);
     s.done(thumbDown(b.down, skill, rng));
   }
 }
-const is = (e: string, me: string) => {
-  const [k, m, by, , how] = e.split(":");
-  // (The word of a takeover that has no move of its own.)
-  const own = ({ "hot.block": "pancake", "main.block": "broken", "pure.block": "wide", "hot.catch": "escort", "main.catch": "call", "hot.shift": "frenzy", "pure.power": "pile", "hot.power": "drag", "main.zone": "jumpgo", "pure.ball": "convoy" } as Any)[id];
-  if (own ? k === own : id === "pure.catch" && (k === "shook" || k === "step") && m === me) return true;
-  return k === "cutback" || (k === "beat" && by === me && how === "2" && m === ({ "main.shift": "juke", "main.power": "power", "pure.shift": "hurdle" } as Any)[id]);
-};
 W.found = [];
 if (!q.get("to")) {
   for (let g = N("g", 0); g < N("g", 0) + N("games", 2); g++)
     play(g, (n, b, s) => {
-      const sim = b.down.sim, say = sim.say, what: Any[] = [];
-      let lane = 0;
-      sim.say = function (this: Any, ...e: string[]) { if (this === sim) for (const x of e) if (is(x, s.me.id)) what.push(+sim.t.toFixed(2)); return say.apply(this, e); };
-      // (Those that no word tells of: take-marks.ts `watch`.)
-      const quiet = (S: Any): boolean => {
-        const me = S.byId.get(s.me.id), man = me?.man && S.byId.get(me.man), off = man ? Math.hypot(man.x - me.x, man.y - me.y) : 0, air = S.ball.air, w = S.o.take?.what;
-        if (w === "island") return !!air && !!man && air.to === man.id && off > 1.2;
-        if (w === "erased") return !!man && S.phase === "live" && S.t > 0.5;
-        if (w === "bait") return !!man && !!air && air.to === man.id && !!S.lured;
-        return false;
+      // (The marks themselves say when one of them lights up: take-marks.ts.)
+      const sim = b.down.sim, at: number[] = [], spot = (x: string) => { const e = sim.byId.get(x); return e && { x: e.x - 26.65, y: 1.4, z: -e.y }; };
+      const marks = new TakeMarks(26.65, () => ({ mesh: new THREE.Group(), mat: new THREE.MeshBasicMaterial() }), undefined, spot), lens = new THREE.PerspectiveCamera();
+      let told = 0, up = false, lane = false;
+      const step = sim.step, look = (S: Any) => {
+        for (; told < S.events.length; told++) marks.said(S, stageWord(S.events[told], S.o.take), spot);
+        const e = S.byId.get(s.me.id);
+        marks.tick(S, e ? { ...spot(s.me.id)!, face: e.dir } : null, lens, 1 / 60);
+        if (marks.showing && !up) at.push(+S.t.toFixed(2));
+        up = marks.showing;
       };
-      const step = sim.step;
-      sim.step = function (this: Any) { const r = step.call(this); if (this === sim && sim.o.take?.what === "bait" && sim.phase === "live") { const me = sim.byId.get(s.me.id), man = me?.man && sim.byId.get(me.man); if (man && Math.hypot(man.x - me.x, man.y - me.y) > 3) (sim as Any).lured = true; } if (this === sim && !what.length && quiet(sim)) what.push(+sim.t.toFixed(2)); if (this === sim && !lane && sim.lane) lane = sim.ball.held === s.me.id ? 1 : 2; return r; };
+      sim.step = function (this: Any) { const r = step.call(this); if (this === sim) look(sim), (lane ||= !!sim.lane && sim.ball.held !== s.me.id); return r; };
       const done = b.down.report.bind(b.down);
-      b.down.report = () => { const r = sim.result; if ((id === "pure.press" && r?.kind === "inc" && r.by === s.me.id && sim.events.includes("swat")) || (id === "hot.ball" && sim.events.includes("fumble") && r?.by === s.me.id)) what.push(-1); if (id === "main.block" && sim.o.take && sim.events.includes("broken") && (r?.target === s.me.id || sim.o.play.kind === "run")) what.push(-1); if (!sim.o.take) what.length = 0; if (what.length || (lane === 2 && id === "main.eyes")) W.found.push({ g, n, at: what, run: sim.o.play.kind === "run", yds: r?.yards, los: sim.o.los, kind: r?.kind, t: +sim.t.toFixed(1), take: sim.o.take?.what }); return done(); };
+      b.down.report = () => { look(sim); const r = sim.result; if ((!q.get("only") || sim.o.take?.what === q.get("only")) && (at.length || (lane && id === "main.eyes"))) W.found.push({ g, n, at, run: sim.o.play.kind === "run", yds: r?.yards, los: sim.o.los, kind: r?.kind, t: +sim.t.toFixed(1), take: sim.o.take?.what }); marks.dispose(); return done(); };
     });
   document.title = "done";
 } else {
