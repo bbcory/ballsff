@@ -790,6 +790,9 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         float most = max(pt.r, max(pt.g, pt.b)), hue = smoothstep(0.35, 0.6, (most - min(pt.r, min(pt.g, pt.b))) / max(most, 0.001)), tarOn = road * (1.0 - smoothstep(0.22, 0.5, most)) * (1.0 - hue);
         day *= mix(mix(vec3(1.0), mix(mix(vec3(0.98, 1.17, 1.6), vec3(1.36, 1.2, 0.94), clamp((uTint.r - uTint.b) * 2.5, 0.0, 1.0)), vec3(1.24, 1.34, 1.68), uHigh), tarOn), mix(mix(vec3(1.6, 1.5, 1.32), vec3(3.4, 2.4, 1.55), hue), vec3(2.3, 2.5, 2.65), tarOn), clamp(sh, 0.0, 1.0));
         vec3 pools = lt.rgb * lt.rgb; pools *= (0.12 + 2.6 * max(pools.r, max(pools.g, pools.b))) * vec3(2.6, 1.75, 0.92);
+        // (Where a lamp and a lit door fall on one spot, no brighter than right under one lamp.)
+        float peak = max(pools.r, max(pools.g, pools.b));
+        pools *= (min(peak, 1.4) + 0.22 * max(peak - 1.4, 0.0)) / max(peak, 0.001);
         float sheenN = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), moon), 0.0), 20.0);
         // The road was hosed at dusk: where it is still wet the lamps and the shop windows lie in it, drawn out toward you.
         vec2 away = normalize(vW.xz - cameraPosition.xz) / area.zw;
