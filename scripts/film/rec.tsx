@@ -8,7 +8,7 @@ import { Stage } from "@/components/rebuild/gameday/stage3d";
 import { CareerDown } from "@/lib/career/nfl/engine/down";
 import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { makeRng } from "@/lib/games/rng";
-import { doubleStep, recAsk } from "./rec-ask";
+import { recAsk, recStep } from "./rec-ask";
 const q = new URLSearchParams(location.search), W = window as any, g = Number(q.get("g") ?? 11), k = Number(q.get("k") ?? 32);
 localStorage.setItem("bb-arcade", "1");
 const log = (W.__log = [] as any[]), note = (w: string, o: object = {}) => log.push({ f: W.__pic ?? 0, k: w, ...o });
@@ -21,7 +21,7 @@ const lit = (s: any, b: any) => ((s.heat = 1), (s.hotLeft = 0), s.takeOver() ? s
     been = true;
     for (n = 0; n < k; n++) {
       const b = lit(this, next0.call(this)), d = b.down, w = { faked: -9 }, rng = makeRng(g * 100 + n);
-      for (let i = 0; i < 2400 && !d.sim.result; i++) { if (d.sim.phase === "pre" && i > 5) d.sim.snap(); doubleStep(d, rng, w as any); step0.call(d); }
+      for (let i = 0; i < 2400 && !d.sim.result; i++) { if (d.sim.phase === "pre" && i > 5) d.sim.snap(); recStep(d, rng, w as any); step0.call(d); }
       this.done(d.report());
     }
   }
@@ -31,9 +31,9 @@ const lit = (s: any, b: any) => ((s.heat = 1), (s.hotLeft = 0), s.takeOver() ? s
 };
 (CareerDown.prototype as any).step = function (this: any) {
   const t = thumbs.get(this), sim = this.sim, was = sim.events.length;
-  if (t && !sim.result) doubleStep(this, t.rng, t.w);
+  if (t && !sim.result) recStep(this, t.rng, t.w);
   step0.call(this);
-  if (t) for (const e of sim.events.slice(was)) if (/^(lean:me|take:|snap|throw|catch|cut)/.test(e)) note("ev", { e });
+  if (t) for (const e of sim.events.slice(was)) if (/^(lean:me|take:|snap|throw|catch|cut|spin|drop|broken|tackle)/.test(e)) note("ev", { e });
   if (t && sim.result && !this.__said) (this.__said = true), note("end", { y: sim.result.yards, kind: sim.result.kind });
 };
 const frame0 = Stage.prototype.frame;
