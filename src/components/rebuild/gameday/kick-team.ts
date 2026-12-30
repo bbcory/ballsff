@@ -27,6 +27,14 @@ export function kickerMove(kick: TeamKick, way: KickWay | undefined, yards: numb
 /** What the others do from the pull on: the center (not on a punt: there the ball is back already) and the holder. */
 export const othersMoves = (kick: TeamKick): { center?: string; holder?: string } => (kindOf(kick) === "place" ? { center: "kkSnap", holder: "kkPlace" } : {});
 
+/** What they make of it: the kicker, his holder, a man or two of the line. `big`: it counted for a lot (not an ordinary extra point). Never the same all day, always the same on every phone. */
+export function afterKick(good: boolean, big: boolean, n: number): [id: string, move: string][] {
+  const of = <T,>(l: readonly T[], k: number): T => l[(((Math.round(n) * 7 + k) % l.length) + l.length) % l.length]!;
+  if (!good) return [["K", of(["idKnees", "frArms"], 0)], ["H", "frArms"]];
+  if (!big) return [["K", "gsClap"]];
+  return [["K", of(["clPump", "clArms", "clRoar"], 1)], ["H", of(["gsClap", "clArms"], 2)], [of(["OL2", "OL4"], 3), "clArms"]];
+}
+
 /** Where the kicker has to stand so that his foot meets a ball at `ball` (field: to the right, up the field), for a man `tall` yards high who faces up the field. */
 export function kickerSpot(kick: TeamKick, ball: Spot, tall: number): [number, number] {
   const { at } = MEETS[kindOf(kick)];

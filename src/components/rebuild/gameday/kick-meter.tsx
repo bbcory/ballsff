@@ -13,7 +13,9 @@ import type { Kit } from "./draw";
 import { KickByHand } from "./kick-by-hand";
 import { kickCam, type KickShot } from "./kick-cam";
 import { kickSet, type KickSet } from "./kick-set";
+import { holderSpot, kickerSpot } from "./kick-team";
 import { kickUnit } from "./kick-unit";
+import { want } from "@/components/rebuild/athlete/packs";
 import { isSideways } from "./sideways";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { Stage } from "./stage3d";
@@ -124,6 +126,8 @@ export function KickMeter({
     const far = 110 - scene.yl; // yards from the line to the goalposts
     if (kind === "onside") return;
     const { fake, ball, sim } = kickUnit(kind, scene.yl, scene.who);
+    // (By hand: the moves with a run-up. Until they are here it is the old kick.)
+    if (byHand) void want("nfl-kicks");
     void import("./stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
       if (dead || !m.canStage()) return;
       const lent = m.borrowStage(cv);
@@ -140,6 +144,12 @@ export function KickMeter({
       let called = false;
       let swung = false;
       let woundAt = 0;
+      const kick = xp ? "xp" : "fg", K = fake.byId.get("K"), H = fake.byId.get("H");
+      /** The new moves are on: the ball leaves with the foot, whatever the thumb does. */
+      let team = false;
+      /** On its way before the thumb has let go: straight ahead, until it is known where to; then softly over to its own way. */
+      const early = { t: 0.22, k: { power: 1, aim: 0 } as KickInput, sent: false }, off = [0, 0, 0];
+      let known = false;
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop);
         if (!st) return;
@@ -147,10 +157,26 @@ export function KickMeter({
         prev = now;
         clock += dt;
         if (cv.width !== Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1))) st.resize(cv.clientWidth, cv.clientHeight, Math.min(2, devicePixelRatio || 1));
-        const f = flight.current;
+        // (Where the two have to be so that foot, ball and hand meet: by how tall they are.)
+        if (byHand && !wound.current && K && H) {
+          const [k, h] = [st.tallOf("K"), st.tallOf("H")];
+          if (k) [K.x, K.y] = kickerSpot(kick, [20, -7], k);
+          if (h) [H.x, H.y] = holderSpot([20, -7], h);
+        }
+        const mine = flight.current, f = mine ?? (team && woundAt + dt >= RING.time ? early : null);
+        if (team && mine && !known) {
+          known = true;
+          if (early.t > 0.22) (mine.t = early.t), (off[0] = ball.x), (off[1] = ball.y), (off[2] = ball.z);
+        }
         // (By hand: the leg starts with the pull, and the ball leaves when the foot gets there, however early the thumb let go.)
         if (wound.current) woundAt += dt;
         const waits = wound.current && woundAt < RING.time;
+        if (wound.current && !swung && woundAt <= dt && st.kickTeam(kick, undefined, dist)) {
+          team = swung = true;
+          // (The line stands its ground: blockers and rushers are what the stage calls them.)
+          fake.phase = "live";
+          for (const e of fake.ents) if (/^OL|^DL/.test(e.id)) e.pose = e.side === "o" ? "block" : "rush";
+        }
         if (wound.current && !swung && woundAt >= RING.time - 0.22) {
           swung = true;
           st.play("K", "kick", 0.5);
@@ -177,12 +203,18 @@ export function KickMeter({
             ball.x = 20 + (endX - 20) * k;
             ball.y = (kind === "fg" ? -7 : -13) + (endY - (kind === "fg" ? -7 : -13)) * k;
             ball.z = 4 * peak * k * (1 - k) + (kind === "fg" && !short ? 4.2 * k : 0);
+            if (known && early.t > 0.22) {
+              // (From where it was over to its own way, in a quarter of a second.)
+              if (!off[3]) (off[0]! -= ball.x), (off[1]! -= ball.y), (off[2]! -= ball.z), (off[3] = 1);
+              const soft = Math.exp(-(f.t - early.t) * 14);
+              (ball.x += off[0]! * soft), (ball.y += off[1]! * soft), (ball.z += off[2]! * soft);
+            }
             ball.air = k < 1 ? { x0: 20, y0: -7, x1: endX, y1: endY, t, dur, peak, to: "", kind: "lob" } : null;
             camY = Math.min(-15 + Math.max(0, ball.y) * 0.4, Math.max(-15, far - 45));
           }
-          if (t > dur * (kind === "fg" ? 0.78 : 1) && !called) set?.say(res?.good ? "good" : "no");
-          if (t > dur * (kind === "fg" ? 0.78 : 1) && !called && (called = true)) setCall(kind === "fg" ? (res?.good ? "IT'S GOOD" : res?.why === "short" ? "SHORT" : res?.why === "wide left" ? "WIDE LEFT" : "WIDE RIGHT") : `${Math.max(5, Math.min(75, net))}-YARD PUNT`);
-          if (t > dur + (quick ? 0.4 : 0.9) && !f.sent) {
+          if (t > dur * (kind === "fg" ? 0.78 : 1) && !called && f === mine) (set?.say(res?.good ? "good" : "no"), team && st.kickDone(!!res?.good, !xp));
+          if (t > dur * (kind === "fg" ? 0.78 : 1) && !called && f === mine && (called = true)) setCall(kind === "fg" ? (res?.good ? "IT'S GOOD" : res?.why === "short" ? "SHORT" : res?.why === "wide left" ? "WIDE LEFT" : "WIDE RIGHT") : `${Math.max(5, Math.min(75, net))}-YARD PUNT`);
+          if (t > dur + (quick ? 0.4 : 0.9) && !f.sent && f === mine) {
             f.sent = true;
             done.current(f.k);
           }

@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { ARCADE as CORE } from "@/components/rebuild/athlete/football-arcade-data";
+import { RING } from "@/lib/rebuild/play/kick-hand";
 import PACK from "@/components/rebuild/athlete/packs/nfl-kicks";
-import { ballBefore, FOOT_AT, holderSpot, kickerMove, kickerSpot, othersMoves, type BallNow, type KickWay, type TeamKick } from "./kick-team";
+import { afterKick, ballBefore, FOOT_AT, holderSpot, kickerMove, kickerSpot, othersMoves, type BallNow, type KickWay, type TeamKick } from "./kick-team";
 
 const KICKS: [TeamKick, KickWay | undefined][] = [["fg", undefined], ["xp", undefined], ["punt", "far"], ["punt", "high"], ["punt", "pin"], ["kickoff", "deep"], ["kickoff", "squib"], ["onside", undefined]];
 const at = (b: BallNow) => ("at" in b ? b.at : null);
 describe("the kicking team", () => {
+  it("keeps the same time as the ring on the screen", () => {
+    expect(RING.time).toBe(FOOT_AT);
+  });
   it("has a move of its own for every kick, and every one is in the pack", () => {
     const moves = KICKS.map(([k, w]) => kickerMove(k, w, 40));
     expect(new Set(moves).size).toBe(8);
@@ -24,6 +29,15 @@ describe("the kicking team", () => {
     expect(was.slice(0, 2)).toEqual([20, 30]);
     expect(at(ballBefore("fg", 0.7, o))).toEqual(was);
     expect(Math.hypot(holderSpot([20, 30], 2)[0] - 20, holderSpot([20, 30], 2)[1] - 30)).toBeLessThan(1);
+  });
+  it("has something for afterwards, good or not, from moves the game has", () => {
+    for (const good of [true, false]) for (const big of [true, false]) for (let n = 0; n < 40; n++) {
+      const all = afterKick(good, big, n);
+      expect(all[0]![0]).toBe("K");
+      expect(new Set(all.map((x) => x[0])).size).toBe(all.length);
+      for (const [, m] of all) expect(CORE).toHaveProperty(m);
+    }
+    expect(new Set(Array.from({ length: 12 }, (_, n) => afterKick(true, true, n)[0]![1])).size).toBe(3);
   });
   it("a punter has it in his hands, lets it go and it is on his foot in time", () => {
     const o = { ball: [20, 30] as const, tall: 2 };
