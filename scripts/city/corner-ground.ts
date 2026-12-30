@@ -921,7 +921,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             float hop = max(abs(bar1(hs, vec2(0.0), vec2(0.8))) - 0.2, abs(hp.y) - 5.75);
             float hop1 = 1.0 - smoothstep(-aa, aa, hop);
             float dust = 0.72 + 0.28 * vf(vW.xz * 13.0);
-            laid = mix(laid, vec3(0.98, 0.97, 0.92), chalk1 * dust);
+            laid = mix(laid, vec3(0.93, 0.2, 0.14), chalk1 * dust);
             laid = mix(laid, mod(row1, 3.0) < 0.5 ? vec3(1.0, 0.36, 0.55) : mod(row1, 3.0) < 1.5 ? vec3(0.16, 0.6, 0.95) : vec3(1.0, 0.75, 0.1), hop1 * dust);
             laid *= 0.6;
             // (The street's name painted on it stays.)
@@ -932,7 +932,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           } else {
             // Field: near-black blue-grey asphalt, crisp white yard lines, numbers big enough to read from afar, their tops away from whoever arrives.
             float on1 = onWay * (1.0 - vKerb) * (1.0 - iron);
-            vec3 tar = vec3(0.04, 0.047, 0.066) * (0.85 + 0.3 * vn(vW.xz * 0.21)) * (1.0 + grain * (gh - 0.5) * 0.7);
+            vec3 tar = vec3(0.022, 0.03, 0.055) * (0.85 + 0.3 * vn(vW.xz * 0.21)) * (1.0 + grain * (gh - 0.5) * 0.7);
             float aa = max(fwidth(vW.x), fwidth(vW.z)) * 0.8 + 0.001;
             // (A number every 24 feet from z 12: ten to fifty and down again. Between two, a yard line.)
             float k = floor((24.0 - vW.z) / 24.0), zc = 12.0 - k * 24.0;
@@ -967,7 +967,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         // (Nobody may see a band: they wander, their edge is as wide as they are, and they come and go along the road.)
         float wander = (vn(vec2(vW.z * 0.045, vW.x > 0.0 ? 3.0 : 9.0)) - 0.5) * 2.6;
         float track = road * (1.0 - smoothstep(0.0, 2.6, abs(abs(vW.x) - 3.4 + wander))) * smoothstep(0.3, 0.75, vn(vec2(vW.x * 0.35, vW.z * 0.11) + 7.0));
-        day += sunC * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 4.0) * track * 0.07 * (1.0 - sh);
+        day += sunC * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 4.0) * track * 0.07 * (1.0 - sh) * (1.0 - onWay * step(2.5, way.y));
         float damp = road * smoothstep(0.5, 0.7, vn(vW.xz * 0.11 + 4.0));
         day = day * (1.0 - damp * 0.16) + sunC * glare * damp * 0.22 * (1.0 - sh);
         // (Never so bright that the road loses its grain.)
