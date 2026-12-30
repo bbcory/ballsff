@@ -211,7 +211,7 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
   return (
     <Page title="Offers" onBack={onBack}>
       {gone}
-      {agentLine(table.offers.length ? table.hand.say : acts.at(-1)?.do === "tryout" ? "The tryout didn't get you a deal. We keep going." : "The phone hasn't rung.")}
+      {agentLine(table.offers.length ? table.hand.say : acts.at(-1)?.do === "tryout" ? "The tryout didn't get you a deal. We keep going." : walked ? "That was the only one. We keep going." : "The phone hasn't rung.")}
       <div className="cr-offers grid gap-3" data-arcade={arcade}>
         {table.offers.map((o) => (
           <button key={o.t} type="button" onClick={() => (haptic("light"), setPicked(o.t))} className="cr-offer" style={{ "--cr-o": clean(o.color) } as React.CSSProperties}>
