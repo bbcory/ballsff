@@ -241,7 +241,10 @@ export function hsTodos(w: NflWorld): Todo[] {
     const open = w.short ? i : i - 2;
     if (hs.visits.length < Math.min(MAX_VISITS, open) && (w.short || i >= 3) && hs.offers.length) out.push(visitTodo(hs));
     if (!run.chose.includes(i)) out.push({ id: `hs:choice:${i}`, kind: "choice", title: "This week, off the field", options: weekOptions("hs", w.followers) });
+    // (Five games now: the rest of them can go by in one tap. The game itself stays first.)
+    const skip: Todo | null = offersNew() && w.short ? { id: "skip", kind: "choice", title: "Skip ahead", note: "Games are simmed from your ratings.", options: [{ id: "season", label: `Sim the rest of the season`, note: `${run.games.length - i} game${run.games.length - i === 1 ? "" : "s"} left` }] } : null;
     out.push({ id: g.id, kind: "game", title: `${g.when}: ${g.home ? "vs" : "at"} ${g.vs.name}`, note: scoutsLine(hs) });
+    if (skip) out.push(skip);
     return out;
   }
   if (!hs.top3 || hs.top3.length < 3) {
