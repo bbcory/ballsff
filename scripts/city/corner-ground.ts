@@ -998,7 +998,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         // (Gold where the sun lies on the tar, a clear blue one can see into where it doesn't; what is painted on it stays as it is. High sun: whiter.)
         // (On the roadway it is what was laid there that counts, not the paint sheet under it.)
         vec3 laidOn = mix(pt.rgb, c, onWay);
-        float most = max(laidOn.r, max(laidOn.g, laidOn.b)), hue = smoothstep(0.35, 0.6, (most - min(laidOn.r, min(laidOn.g, laidOn.b))) / max(most, 0.001)), tarOn = road * (1.0 - smoothstep(0.22, 0.5, most)) * (1.0 - hue);
+        float most = max(laidOn.r, max(laidOn.g, laidOn.b)), hue = smoothstep(0.35, 0.6, (most - min(laidOn.r, min(laidOn.g, laidOn.b))) / max(most, 0.001)), tarOn = road * (1.0 - smoothstep(0.22, 0.5, most)) * (1.0 - hue) * (1.0 - 0.85 * onWay);
         day *= mix(mix(vec3(1.0), mix(vec3(1.34, 1.2, 0.98), vec3(1.36, 1.22, 1.0), uHigh), tarOn), mix(mix(vec3(1.35, 1.45, 1.55), vec3(3.4, 2.4, 1.55), hue), vec3(2.0, 2.6, 3.3), tarOn), clamp(sh, 0.0, 1.0));
         day += sunC * steel * (0.06 + 0.5 * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 5.0)) * (1.0 - sh);
         vec3 pools = lt.rgb * lt.rgb; pools *= (0.12 + 2.6 * max(pools.r, max(pools.g, pools.b))) * vec3(2.6, 1.8, 1.05);
@@ -1011,7 +1011,8 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         smear *= (0.08 + 0.92 * smoothstep(0.35, 1.3, max(smear.r, max(smear.g, smear.b)))) * vec3(1.15, 0.86, 0.62);
         float wet = road * (0.25 + 0.75 * smoothstep(0.42, 0.66, vn(vW.xz * 0.11 + 4.0))) * (0.7 + 0.5 * g1);
         float graze = pow(1.0 - V.y, 3.0);
-        vec3 night = c * (nightAmb + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * 0.5 * graze;
+        // (The navy of a night is set for near-black tar; the roadway laid here is paler and went royal blue, so it takes less of the blue.)
+        vec3 night = c * (mix(nightAmb, nightAmb * vec3(1.7, 1.0, 0.45), onWay) + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * 0.5 * graze;
         // (What is painted on the road keeps some of its color after dark, more under a lamp.)
         night *= 1.0 + road * smoothstep(0.09, 0.15, max(pt.r, max(pt.g, pt.b))) * (0.45 + 0.35 * clamp(pools.r, 0.0, 1.0));
         if (hi > 0.5) {
