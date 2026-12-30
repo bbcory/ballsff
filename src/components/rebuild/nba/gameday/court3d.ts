@@ -10,6 +10,7 @@
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
 import { landing } from "@/lib/rebuild/nba/play/bigman";
+import { PlayFaces } from "./play-faces";
 import { SceneFaces, type SceneLooks } from "./scene-faces";
 import { courtRenderer, keepCourtSurface } from "./court-surface";
 import { emptied } from "@/components/rebuild/gameday/let-go";
@@ -2130,6 +2131,7 @@ export class Court3D {
   /** React to what just happened in the game (net, rim, release flash). */
   events(sim: HoopSim, evs: readonly Ev[]) {
     for (const ev of evs) {
+      if (arcadeMoves()) this.playFaces.looks.hears(ev);
       if (ev.k === "move" && this.rigs[ev.e]) this.rigs[ev.e]!.movedAt = ev.n;
       if (ev.k === "steal" || ev.k === "reb") this.wonAt = ev.n;
       if (ev.k === "move" && sim.ents[ev.e]) this.rigs[arcadeMoves() ? beatenMan(sim.ents[ev.e]!, ev.beat, sim.ents) : sim.ents[ev.e]!.man]?.beat(ev.timed ? ev.beat : 0, ev.n);
@@ -2587,6 +2589,8 @@ export class Court3D {
       if (home(ev.by)) a?.cheer(0.75);
     } else if (ev.k === "foul") {
       if (!this.rigs[ev.by]?.risen("foul", ev.n)) this.rigs[ev.by]?.act((ev.n & 1) === 0 ? "what" : "sad");
+      // (It went in as well: he lets everybody know. It waits until he is down, and the ball at the line ends it.)
+      if (arcadeMoves() && ev.shots === 1) this.rigs[ev.on]?.act("slam", undefined, undefined, ev.n);
       this.shared(sim, ev.on, ev.n, 0.5);
     } else if (ev.k === "ft") this.shared(sim, ev.e, ev.n, 0.35);
     else if (ev.k === "final" && (!sim.opts.start || this.park(sim))) {
@@ -2769,6 +2773,7 @@ export class Court3D {
   /** The scene before a game (pregame/basketball-show.ts): what its camera and lights want for this picture, or null. */
   private staged: ShowCam | null = null;
   private readonly faces = new SceneFaces();
+  private readonly playFaces = new PlayFaces();
   /** Whether this phone draws the arcade building well enough for one. */
   get canStage() {
     return !!this.arc && !!this.arena && this.quality <= 1;
@@ -3007,6 +3012,7 @@ export class Court3D {
       cx.stop = sim.phase === "live" && !this.park(sim)?.check ? sim.n : cx.stop;
       cx.n = sim.n;
       cx.park = !!this.park(sim);
+      this.rigs[i]!.roars = arcadeMoves() && !this.staged && this.playFaces.looks.roars(i, sim.n);
       this.rigs[i]!.wild = cx.park && (e.pl.a.blk >= 80 || this.burning(sim, i));
       const tell = sim.arc?.tell;
       // (A person's own move is on its way already: that one is its own picture.)
@@ -3538,6 +3544,9 @@ export class Court3D {
       }
     }
 
+    // (Their faces go with the play; in a scene they are the scene's: play-faces.ts.)
+    if (this.staged || !arcadeMoves()) this.playFaces.off();
+    else this.playFaces.frame(sim.ents, this.rigs, sim.n, dt);
     if (!draw) return;
     // (Before anything is drawn: a step down gives the canvas another size, and that empties it. After the draw it was one blank picture.)
     this.adapt(dt);
