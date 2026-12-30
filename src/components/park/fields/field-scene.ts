@@ -8,6 +8,7 @@
  * Football's world is in yards; everything here is built in feet, as the courts are, inside a group a third the size.
  * In those feet the sidelines are x = ±60, the goal lines z = 0 and z = -300, the end lines z = 30 and z = -330.
  */
+import { palm } from "../courts/houses";
 import * as THREE from "three";
 import type { Kit } from "@/components/rebuild/gameday/draw";
 import { make as lotMake } from "./lot";
@@ -122,6 +123,7 @@ const boxer =
       o.glow ? c : bk.lit(c),
       at(x, y, z, o.rx ?? 0, o.ry ?? 0),
     );
+export { palm };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** A flat piece of ground. */
 const floor = (
@@ -164,52 +166,6 @@ function sideline(
         });
       }
   return all;
-}
-
-/** A palm: fat rings up a leaning trunk and a crown of drooping fronds. */
-export function palm(
-  m: Mass,
-  bk: Baker,
-  rnd: () => number,
-  x: number,
-  z: number,
-  tall: number,
-  lean: number,
-) {
-  const trunk = col("#b98a58");
-  for (let i = 0; i < 6; i++) {
-    const u = i / 6;
-    m.add(
-      new THREE.CylinderGeometry(0.62 - u * 0.2, 0.74 - u * 0.2, tall / 6 + 0.1, 7),
-      bk.lit(i % 2 ? trunk : mixed(trunk, col("#7a5632"), 0.4)),
-      at(x + lean * u * u * 5, tall * (u + 0.5 / 6), z, 0, 0, -lean * u * 0.5),
-    );
-  }
-  const [cx, cy] = [x + lean * 5, tall];
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU + rnd();
-    const len = 9 + rnd() * 3;
-    for (let s = 0; s < 3; s++) {
-      const [r0, r1] = [(s / 3) * len, ((s + 1) / 3) * len];
-      const drop = (r: number) => 1.6 - (r / len) ** 2 * 6;
-      const p = (r: number, side: number) =>
-        V(
-          cx + Math.cos(a) * r - Math.sin(a) * side,
-          cy + drop(r),
-          z + Math.sin(a) * r + Math.cos(a) * side,
-        );
-      const wide = (r: number) => 1.5 * Math.sin(Math.min(1, r / len + 0.12) * Math.PI);
-      const green = bk.at(col(i % 2 ? "#2f9a3c" : "#49b848"), cx, cy, z, 0, 1, 0);
-      m.quad(
-        p(r0, -wide(r0)),
-        p(r0, wide(r0)),
-        p(r1, wide(r1)),
-        p(r1, -wide(r1)),
-        green,
-        green.clone().multiplyScalar(0.8),
-      );
-    }
-  }
 }
 
 // ── the Sand ────────────────────────────────────────────────────────────────

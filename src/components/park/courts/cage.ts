@@ -12,6 +12,8 @@ import { glassOnly } from "@/components/rebuild/glass";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import { halfPaint, layGround, lines, six, type HalfPaint } from "./ground";
 import { Hoops } from "./hoop";
+import { coralSky } from "../../../../scripts/city/coral-sky";
+import { paintFront, palm } from "./houses";
 import {
   at,
   Baker,
@@ -28,7 +30,6 @@ import {
   People,
   roll,
   Sheet,
-  sky,
   solid,
   speed,
   star,
@@ -157,63 +158,8 @@ function paintSheet(ctx: PlaceCtx, cn: Corner): HTMLCanvasElement {
   const { k, kit } = ctx;
   const rnd = roll(23);
 
-  // Upper floors: four buildings, each a flat wall color, rows of windows, a few of them lit.
-  const WALLS = ["#3b2a3f", "#2d2f4f", "#44313a", "#262a45"];
-  for (let i = 0; i < 4; i++) {
-    const x0 = i * 512;
-    const g = c.createLinearGradient(0, 0, 0, 320);
-    g.addColorStop(0, css(mixed(col(WALLS[i]!), NIGHT, 0.45)));
-    g.addColorStop(1, WALLS[i]!);
-    c.fillStyle = g;
-    c.fillRect(x0, 0, 512, 320);
-    // The cornice.
-    c.fillStyle = css(mixed(col(WALLS[i]!), col("#9a8fc0"), 0.25));
-    c.fillRect(x0, 0, 512, 16);
-    c.fillStyle = "rgba(8,6,26,0.5)";
-    c.fillRect(x0, 16, 512, 7);
-    const cols = i % 2 ? 5 : 6;
-    const cw = 512 / cols;
-    for (let r = 0; r < 4; r++)
-      for (let j = 0; j < cols; j++) {
-        const x = x0 + j * cw + cw * 0.22;
-        const y = 42 + r * 70;
-        const w = cw * 0.56;
-        const lit = rnd() < 0.3;
-        c.fillStyle = "rgba(8,6,26,0.55)";
-        c.fillRect(x - 5, y - 5, w + 10, 54);
-        if (lit) {
-          const tone = rnd();
-          const a =
-            tone < 0.6
-              ? ["#ffd58a", "#e08a3a"]
-              : tone < 0.85
-                ? ["#9fd8ff", "#3f78c0"]
-                : ["#ffa0c8", "#b04a90"];
-          const wg = c.createLinearGradient(0, y, 0, y + 44);
-          wg.addColorStop(0, a[0]!);
-          wg.addColorStop(1, a[1]!);
-          c.fillStyle = wg;
-          c.fillRect(x, y, w, 44);
-          // A blind half down, or somebody's shape.
-          c.fillStyle = "rgba(20,12,40,0.5)";
-          if (rnd() < 0.5) c.fillRect(x, y, w, 10 + rnd() * 16);
-          else {
-            c.beginPath();
-            c.ellipse(x + w * (0.3 + rnd() * 0.4), y + 44, 9, 22, 0, 0, TAU);
-            c.fill();
-          }
-        } else {
-          c.fillStyle = "#171a38";
-          c.fillRect(x, y, w, 44);
-          c.fillStyle = "rgba(120,130,220,0.16)";
-          c.fillRect(x, y, w, 12);
-        }
-        c.fillStyle = "rgba(8,6,26,0.7)";
-        c.fillRect(x + w / 2 - 1.5, y, 3, 44);
-        c.fillStyle = css(mixed(col(WALLS[i]!), col("#9a8fc0"), 0.2));
-        c.fillRect(x - 7, y + 46, w + 14, 5);
-      }
-  }
+  // Upper floors: four houses, windows with shutters and balconies, a few of them lit.
+  for (let i = 0; i < 4; i++) paintFront(c, i * 512, 320, i, false, rnd);
 
   // Shop fronts: a big lit window with what is inside in shadow, a door, an awning, and its name in lights.
   cn.shops.forEach((si, i) => {
@@ -1023,17 +969,22 @@ class Cage extends Spot {
     this.ground.uNeon.value.copy(this.cn.neon);
 
     this.group.add(
-      sky(
+      coralSky(
         {
           low: col("#47286a"),
           mid: col("#221b56"),
           high: col("#0a0a26"),
           orb: [-0.55, 0.42, -0.72],
           orbC: col("#cfd6ff").multiplyScalar(0.9),
-          orbSize: 0.0016,
-          stars: ctx.lite ? 0 : 0.8,
+          lit: col("#2a2c50"),
+          belly: col("#12142c"),
+          much: 0.45,
         },
+        this.u.t,
         this.keep,
+        undefined,
+        undefined,
+        1,
       ),
     );
     layGround(
@@ -1100,6 +1051,14 @@ class Cage extends Spot {
         o: { r?: number; ry?: number; rx?: number; glow?: boolean } = {},
       ) =>
         m.add(chunk(w, h, d, o.r ?? 0.1), o.glow ? c : bk.lit(c), M(x, y, z, o.rx ?? 0, o.ry ?? 0));
+
+      // Palms along the far pavement and away down the street behind the basket, in front of the houses.
+      for (const side of [-1, 1])
+        // (On the left the near one stands further out, clear of the sign that hangs down that side of the street.)
+        for (const [x, z, tall] of [[side < 0 ? GAP + 7 : GAP - 3, -FAR - 2.5, side < 0 ? 15 : 23], [GAP - 3, -SHOPS - 46, 27]] as const) {
+          const [px, , pz] = P(side * x, 0, z);
+          palm(hard, bk, roll(x + z + side + 400), px, pz, tall, -Math.sign(px) * 0.3);
+        }
 
       // Shop fronts on both corners, upper floors over them, and the roofs.
       const blocks = end ? [3, 2, 1, 0] : [0, 1, 2, 3];
