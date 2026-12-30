@@ -178,7 +178,7 @@ export class TakeMarks {
     const { mesh: man, mat } = this.twin();
     mat.color.setHex(0x9aa3ad, THREE.SRGBColorSpace);
     man.visible = true;
-    const flakes = Array.from({ length: 16 }, () => ({ x: (this.rnd() - 0.5) * 1.5, y: 0.3 + this.rnd() * 1.8, z: (this.rnd() - 0.5) * 0.8, v: 2.5 + this.rnd() * 3, s: 0.32 + this.rnd() * 0.34, at: this.rnd() * 0.5 }));
+    const flakes = Array.from({ length: 11 }, () => ({ x: (this.rnd() < 0.5 ? -1 : 1) * (0.5 + this.rnd() * 0.5), y: 0.3 + this.rnd() * 1.8, z: (this.rnd() - 0.5) * 0.8, v: 2.5 + this.rnd() * 3, s: 0.18 + this.rnd() * 0.18, at: this.rnd() * 0.5 }));
     this.put(LASTS.gone, [[0xe6ebf0, 0.95], [0xdfe5ec, 0.95], [0x10151c, 0.6]], (mesh, [ring, flake, dark]) => {
       const r = new THREE.Mesh(new THREE.RingGeometry(2.05, 2.35, 32, 1, 0, Math.PI * 1.6), ring), out = new THREE.Mesh(new THREE.CircleGeometry(2.1, 32), dark);
       out.rotation.x = -Math.PI / 2;
@@ -208,7 +208,7 @@ export class TakeMarks {
       });
       const out = mesh?.children[2] as THREE.Mesh | undefined;
       if (out) (out.material as THREE.MeshBasicMaterial).opacity = 0.62 * Math.min(1, u * 6) * Math.min(1, (1 - u) * 3);
-      mat.opacity = 0.42 * Math.min(1, u * 6) * Math.min(1, (1 - u) * 3);
+      mat.opacity = 0.34 * Math.min(1, u * 6) * Math.min(1, (1 - u) * 3);
     });
   }
   /** A shock where two meet: a ring in this color, `far` yards at its widest, and half of one that stands. */
@@ -255,8 +255,9 @@ export class TakeMarks {
         });
         mesh.add(half);
       }
-      mesh.position.set(at.x, 2.5, at.z);
-      mesh.scale.setScalar(1.7);
+      // (Low enough that the passer beyond it is seen over it.)
+      mesh.position.set(at.x, this.big < 1 ? 1.5 : 2.5, at.z);
+      mesh.scale.setScalar(this.big < 1 ? 1.05 : 1.7);
       this.toLens(mesh);
     }, (u, t) => {
       const go = Math.max(0, t - 0.08);
@@ -329,7 +330,7 @@ export class TakeMarks {
       add(new THREE.CircleGeometry(0.62, 24), green!, -1, 2);
     }, (_u, t) => {
       this.stay(true, 4.9);
-      this.up?.mesh.scale.setScalar(0.35 + 0.35 * Math.min(1, t / 0.1));
+      this.up?.mesh.scale.setScalar((this.big < 1 ? 0.7 : 1) * (0.5 + 0.5 * Math.min(1, t / 0.1)));
       this.up?.mesh.children[4]?.scale.setScalar(t < 0.08 ? 0.6 : 1 + 0.35 * Math.max(0, 1 - (t - 0.08) / 0.2));
     }, 0.65);
   }
@@ -464,8 +465,9 @@ export class TakeMarks {
   private again() {
     this.put(LASTS.again, [[0xff2a1f, 0.95], [0xffffff, 0.95]], (mesh, mats) => {
       mats.forEach((c, k) => {
-        const o = new THREE.Mesh(this.spikes(7, 1.7, 0.75), c);
-        o.position.set(k ? 0.5 : -0.5, 1.9, k * 0.05);
+        const o = new THREE.Mesh(this.spikes(7, 0.95, 0.42), c);
+        // (Out at his hands, so that he himself stays in sight.)
+        o.position.set(k ? 1.05 : -1.05, 1.9, k * 0.05);
         o.renderOrder = 7 + k;
         mesh.add(o);
       });
@@ -474,6 +476,7 @@ export class TakeMarks {
       if (!him || !mesh) return;
       mesh.position.set(him.x, 0, him.z);
       this.toLens(mesh);
+      mesh.scale.setScalar(this.big < 1 ? 1 : 1.5);
       mesh.children[0]?.scale.setScalar(Math.max(0.01, t < 0.18 ? 0.4 + t * 5 : 1.3 - (t - 0.18) * 7));
       mesh.children[1]?.scale.setScalar(t < 0.16 ? 0.01 : Math.min(1.35, 0.3 + (t - 0.16) * 9));
     }, 0.7);
@@ -589,7 +592,7 @@ export class TakeMarks {
   }
   /** Pick Artist: a gold wave, and the ones it reaches stand in gold up to their chests for a moment. */
   private awe(from: Spot, ids: string[]) {
-    this.put(LASTS.awe, [[0xffc21f, 0.9], [0xffe99a, 0.5]], (mesh, [c, shell]) => {
+    this.put(LASTS.awe, [[0xffc21f, 0.9], [0xffe99a, 0.26]], (mesh, [c, shell]) => {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), c);
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(from.x, 0.12, from.z);
@@ -673,11 +676,12 @@ export class TakeMarks {
   }
   /** Bulldozer: the earth goes out to both sides in front of him, like off a plough. */
   private wedge(at: Spot & { face?: number }) {
-    const f = at.face ?? 0, [ux, uz] = [Math.sin(f), -Math.cos(f)], from = { x: at.x + ux * 1.2, y: 0, z: at.z + uz * 1.2 };
-    for (let i = 0; i < 46; i++) {
-      const a = (i % 2 ? 1 : -1) * (0.55 + this.rnd() * 0.45), [c, s] = [Math.cos(a), Math.sin(a)];
+    const f = at.face ?? 0, [ux, uz] = [Math.sin(f), -Math.cos(f)];
+    for (let i = 0; i < 36; i++) {
+      // (To the sides and low: over him or into the hole it would hide what counts.)
+      const side = i % 2 ? 1 : -1, a = side * (1 + this.rnd() * 0.45), [c, s] = [Math.cos(a), Math.sin(a)], from = { x: at.x + ux * 0.8 - uz * side * 1.4, y: 0, z: at.z + uz * 0.8 + ux * side * 1.4 };
       // (A clod flies away from the way it is given.)
-      this.clod(from, -(ux * c - uz * s), -(uz * c + ux * s), 1.5, 0.25);
+      this.clod(from, -(ux * c - uz * s), -(uz * c + ux * s), 1.5, 0.25, 0.6);
     }
   }
   /** Cutback King: where he came from, where he turned and where he went, burnt into the grass: a V. */
@@ -696,6 +700,8 @@ export class TakeMarks {
     if (this.lens) o.rotation.y = Math.atan2(this.lens.x - o.position.x, this.lens.z - o.position.z);
   }
   private lens: THREE.Vector3 | null = null;
+  /** The big ones' size: whole on a phone held upright, where the line is tiny, two thirds sideways, where the camera is close and they would hide the man with the ball. */
+  private big = 1;
   private spikes(n: number, out: number, inner: number): THREE.ShapeGeometry {
     const s = new THREE.Shape();
     for (let i = 0; i <= n * 2; i++) {
@@ -716,7 +722,7 @@ export class TakeMarks {
       });
       mesh.position.set(at.x, 1.7, at.z);
       this.toLens(mesh);
-    }, (_u, t) => this.up?.mesh.scale.setScalar(0.4 + 0.75 * Math.min(1, t / 0.1)), 0.35);
+    }, (_u, t) => this.up?.mesh.scale.setScalar(this.big * (0.4 + 0.75 * Math.min(1, t / 0.1))), 0.35);
   }
   /** Body Armor: a shield of steel stands around him for a moment. Only its rim is solid: he stays in sight. */
   private shield() {
@@ -739,14 +745,14 @@ export class TakeMarks {
       if (!him || !mesh) return;
       mesh.position.set(him.x, him.y + 0.35, him.z);
       this.toLens(mesh);
-      mesh.scale.setScalar(1.25 - 0.25 * Math.min(1, t / 0.12));
+      mesh.scale.setScalar((this.big < 1 ? 0.74 : 1) * (1.25 - 0.25 * Math.min(1, t / 0.12)));
     });
   }
   /** Extra Lineman: a wall of light between him and the two of them. */
   private wall(me: Spot, other: Spot | undefined) {
     if (!other) return;
     const face = this.was[this.was.length - 1]?.face ?? 0, a = Math.atan2(other.x - me.x, -(other.z - me.z)), w = Number.isFinite(a) ? a : face;
-    this.put(LASTS.wall, [[0x12e0c8, 0.5], [0xeafffb, 0.95]], (mesh, [pane, bar]) => {
+    this.put(LASTS.wall, [[0x12e0c8, this.big < 1 ? 0.24 : 0.5], [0xeafffb, this.big < 1 ? 0.7 : 0.95]], (mesh, [pane, bar]) => {
       const p = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.4), pane);
       p.position.y = 1.7;
       mesh.add(p);
@@ -783,10 +789,13 @@ export class TakeMarks {
   /** Screen Game: he has the ball, and arrows run ahead of the two linemen who are out for him. */
   private runners(ids: string[]) {
     if (!ids.length) return;
-    this.put(LASTS.run, [[0xff7a1a, 0.95], [0xffffff, 0.95]], (mesh, [m, rim]) => ids.forEach(() => mesh.add(this.chevrons(m!, rim!))), (_u, t) => {
+    this.put(LASTS.run, [[0xff7a1a, 0.95], [0xffffff, 0.95]], (mesh, [m, rim]) => {
+      ids.forEach(() => mesh.add(this.chevrons(m!, rim!)));
+    }, (_u, t) => {
       this.up?.mesh.children.forEach((c, i) => {
         const at = this.at(ids[i]!);
-        if (at) c.position.set(at.x, 0.14, at.z - 0.6);
+        // (Sideways the men are big: a step farther on, past them.)
+        if (at) c.position.set(at.x, 0.14, at.z - (this.big < 1 ? 2.2 : 0.6));
         c.children.forEach((x, k) => x.scale.setScalar(1.05 + 0.4 * Math.max(0, Math.sin(t * 14 - k * 1.1))));
       });
     }, 0.65);
@@ -810,8 +819,8 @@ export class TakeMarks {
     this.put(LASTS.call, [[0x2f9bff, 0.55], [0xdff1ff, 0.95]], (mesh, mats) => mats.forEach((m) => mesh.add(new THREE.Mesh(new THREE.BufferGeometry(), m))), (u, t) => {
       const [a, b] = [this.at(from), this.at(to)], mesh = this.up?.mesh;
       if (!a || !b || !mesh) return;
-      const k = Math.min(1, t / 0.18), line = Array.from({ length: 16 }, (_, i) => new THREE.Vector3(a.x + (b.x - a.x) * (i / 15) * k, 1.6 + Math.sin((i / 15) * Math.PI) * 1.4, a.z + (b.z - a.z) * (i / 15) * k)), curve = new THREE.CatmullRomCurve3(line);
-      mesh.children.forEach((c, i) => ((c as THREE.Mesh).geometry.dispose(), ((c as THREE.Mesh).geometry = new THREE.TubeGeometry(curve, 24, i ? 0.09 : 0.26, 6))));
+      const k = Math.min(1, t / 0.18), line = Array.from({ length: 16 }, (_, i) => new THREE.Vector3(a.x + (b.x - a.x) * (i / 15) * k, 1.6 + Math.sin((i / 15) * Math.PI) * 1.4 * Math.min(1, Math.hypot(b.x - a.x, b.z - a.z) / 8), a.z + (b.z - a.z) * (i / 15) * k)), curve = new THREE.CatmullRomCurve3(line);
+      mesh.children.forEach((c, i) => ((c as THREE.Mesh).geometry.dispose(), ((c as THREE.Mesh).geometry = new THREE.TubeGeometry(curve, 24, (i ? 0.09 : 0.26) * this.big, 6))));
       void u;
     }, 0.6);
   }
@@ -898,7 +907,7 @@ export class TakeMarks {
     this.group.add(mesh);
     this.shoves.push({ mesh, t: 0, mats, kind, far: m });
   }
-  /** Sees Everything: light falls from above on the place, before the ball is even on its way. */
+  /** Sees Everything: light falls from above on the place, before the ball is even on its way. (From then on the game's own spot shows it to everybody.) */
   private light(at: Spot | null, dt: number) {
     if (!at && !this.beam) return;
     const b = (this.beam ??= (() => {
@@ -931,22 +940,23 @@ export class TakeMarks {
     this.group.add(mesh);
     this.furrow = { from: { ...at }, to: { ...at }, t: 0, on: true, mesh };
   }
-  private clod(at: Spot, ux: number, uz: number, hard = 1, wide = 1) {
+  private clod(at: Spot, ux: number, uz: number, hard = 1, wide = 1, high = 1) {
     const b = this.bits[(this.next = (this.next + 1) % CLODS)]!, a = (this.rnd() - 0.5) * 2.2 * wide, v = (2.5 + this.rnd() * 4) * hard;
     const [c, s] = [Math.cos(a), Math.sin(a)];
     // (Behind them and to both sides, and high: over the heads it can be seen.)
-    Object.assign(b, { x: at.x, y: 0.2, z: at.z, vx: (-ux * c + uz * s) * v, vz: (-uz * c - ux * s) * v, vy: 7.5 + this.rnd() * 6, s: 0.55 + this.rnd() * 1, r: this.rnd() * 6, life: 1, age: 0 });
+    Object.assign(b, { x: at.x, y: 0.2, z: at.z, vx: (-ux * c + uz * s) * v, vz: (-uz * c - ux * s) * v, vy: (7.5 + this.rnd() * 6) * high, s: 0.55 + this.rnd() * 1, r: this.rnd() * 6, life: 1, age: 0 });
     this.clods.visible = true;
   }
 
   /** Something is up (for finding downs to film: scripts/athlete/football/take-film.ts). */
   get showing(): boolean {
-    return !!this.up || !!this.wings || !!this.furrow || this.waves.length + this.shoves.length + this.twins.length > 0 || (this.beam?.a ?? 0) > 0.5;
+    return !!this.up || !!this.wings || !!this.furrow || this.waves.length + this.shoves.length + this.twins.length > 0 || (this.beam?.a ?? 0) > 0.5 || this.bits.some((b) => b.life > 0);
   }
   /** `him` = his hips as he is drawn (scene), and the way he faces. `toLens` turns what stands up toward the camera. */
   tick(sim: PlaySim, him: (Spot & { face: number }) | null, camera: THREE.Camera, dt: number) {
     this.clock += dt;
     this.lens = camera.position;
+    this.big = ((camera as THREE.PerspectiveCamera).aspect ?? 1) > 1.1 ? 0.66 : 1;
     if (him && sim.o.take) {
       this.was.push({ ...him, t: this.clock });
       while (this.was.length > 60) this.was.shift();
@@ -967,7 +977,7 @@ export class TakeMarks {
       a.mesh.rotation.y = Math.atan2(camera.position.x - a.mesh.position.x, camera.position.z - a.mesh.position.z);
       a.mesh.children.forEach((w, i) => {
         const side = i ? 1 : -1;
-        w.scale.set(side * WIDE * (0.25 + 0.75 * open), WIDE * (0.4 + 0.6 * open), 1);
+        w.scale.set(side * WIDE * this.big * (0.25 + 0.75 * open), WIDE * this.big * (0.4 + 0.6 * open), 1);
         w.rotation.z = side * beat;
       });
       a.mats.forEach((m, i) => (m.opacity = [0.85, 0.92, 0.95][i]! * k));
@@ -975,7 +985,7 @@ export class TakeMarks {
     }
     this.waves = this.waves.filter((w) => {
       w.t += dt;
-      const k = left(w.t, LASTS.wave, 0.25), r = 0.8 + 6.2 * (1 - (1 - Math.min(1, w.t / LASTS.wave)) ** 2.2);
+      const k = left(w.t, LASTS.wave, 0.25), r = 0.8 + 6.2 * (this.big < 1 ? 0.55 : 1) * (1 - (1 - Math.min(1, w.t / LASTS.wave)) ** 2.2);
       w.mesh.scale.setScalar(r);
       (w.mesh.children[2] as THREE.Mesh).rotation.y = Math.atan2(camera.position.x - w.mesh.position.x, camera.position.z - w.mesh.position.z);
       w.mats.forEach((m, i) => (m.opacity = [0.95, 0.95, 0.7][i]! * k));
@@ -998,7 +1008,7 @@ export class TakeMarks {
       if (k <= 0) this.drop(w.mesh);
       return k > 0;
     });
-    const sees = sim.o.take?.what === "sees" && !sim.result ? (sim.ball.air ? ([sim.ball.air.x1, sim.ball.air.y1] as const) : sim.mightLand()) : null;
+    const sees = sim.o.take?.what === "sees" && !sim.result ? (sim.ball.air ? null : sim.mightLand()) : null;
     this.light(sees ? { x: sees[0] - this.half, y: 0, z: -sees[1] } : null, dt);
     // (An edge rusher's Freight Train: the same earth, out from under the man he drives back.)
     const pulls = sim as unknown as { drag: unknown; drive: { until: number } }, bull = sim.o.take?.what === "bull" && sim.phase === "live" && !!pulls.drive && sim.t < pulls.drive.until;

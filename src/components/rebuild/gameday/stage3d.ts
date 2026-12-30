@@ -2956,7 +2956,9 @@ export class Stage {
       (man.userData["arms"] as THREE.Group[]).forEach((arm, k) => (arm.rotation.x = Math.sin(clock * 11 + k * Math.PI) * 1.1));
       const mat = man.userData["mat"] as THREE.MeshBasicMaterial;
       mat.color.setHex(color, THREE.SRGBColorSpace);
-      mat.opacity = foes ? 0.5 : g.open ? 0.85 : 0.6;
+      // (A tackler who is on him already needs no ghost: it would only stand over the man with the ball.)
+      const near = foes && sim.carrier() ? Math.hypot(g.x - sim.carrier()!.x, g.y - sim.carrier()!.y) : 9;
+      mat.opacity = foes ? 0.5 * Math.max(0.12, Math.min(1, (near - 0.8) / 2.2)) : g.open ? 0.85 : 0.6;
       this.ring(g.x, g.y, g.open ? 2.2 : 1.5, color, 1);
       this.ring(g.x, g.y, g.open ? 2.2 : 1.5, color, 0.35, true);
       // Dots from the man to where he is going.
