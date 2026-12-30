@@ -895,7 +895,7 @@ export function PlayField({
         if (says || was) bits.current.tags = [...bits.current.tags.filter((t) => t.id !== by && t.text !== "SPUN HIM!"), says ? { id: by, text: says, life: TAG_WAITS + SHOWS, take: true } : was!];
       }
       for (const e of cb.current.early?.(s) ?? []) stage.current?.early(s, e);
-      stage.current?.events(s, s.arc ? frameEvents.map(stageWord) : frameEvents);
+      stage.current?.events(s, s.arc ? frameEvents.map((e) => stageWord(e, s.o.take)) : frameEvents);
       // The ball is up: show CATCH, with a ring that closes as it comes down (press as the ring meets the button).
       const up = !onD && s.phase === "air" && !!s.ball.air && (!cb.current.career || s.ball.air.to === cb.current.career.me);
       const mine = ballMine(s);

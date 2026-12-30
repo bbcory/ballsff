@@ -1,14 +1,16 @@
 /**
  * Takeovers of the runner and the defense, each with one picture that fills its moment for about half a second and that somebody knows without reading the name (a ring at his feet is gone on a phone):
  * the wings he opens over a man, the dirt that flies as he drags one along, the wave that goes through the crowd he broke, the two of him that a second juke leaves behind, the light that falls where the
- * passer is about to throw. Drawn over
+ * passer is about to throw. Never two at once. Drawn over
  * everybody, never over the whole field, and only while it happens. Picture only: nothing here is asked by the rules.
  */
 import * as THREE from "three";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 
 /** Seconds each of them stays. */
-export const LASTS = { wings: 0.85, wave: 0.5, twin: 0.75, furrow: 0.9, shove: 0.6 } as const;
+export const LASTS = { wings: 0.85, wave: 0.5, twin: 0.75, furrow: 0.6, shove: 0.6, cracks: 0.8, burn: 0.85, star: 0.5, shield: 0.5, wall: 0.7, run: 0.95, knot: 0.75, call: 0.6 } as const;
+/** Seconds a clod is in the air at most: the earth is gone within a second. */
+const CLOD = 0.85;
 /** How big the wings are: seen from the game's own height, on a phone. */
 const WIDE = 1.5;
 const CLODS = 110;
@@ -16,6 +18,9 @@ const CLODS = 110;
 export const left = (t: number, lasts: number, hold = 0.45): number => (t >= lasts ? 0 : t <= lasts * hold ? 1 : 1 - (t - lasts * hold) / (lasts * (1 - hold)));
 
 type Spot = { x: number; y: number; z: number };
+type At = (id: string) => Spot | undefined;
+/** One that is up: its shapes, its colors with how strong each is, and what it does as it goes (`u` 0 to 1). */
+interface Up { mesh: THREE.Group; mats: THREE.MeshBasicMaterial[]; most: number[]; t: number; lasts: number; hold: number; go?: (u: number, t: number) => void }
 const glow = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
 
 export class TakeMarks {
@@ -25,21 +30,24 @@ export class TakeMarks {
   private clock = 0;
   private wings: { mesh: THREE.Group; t: number; mats: THREE.MeshBasicMaterial[] } | null = null;
   private waves: { mesh: THREE.Group; t: number; mats: THREE.MeshBasicMaterial[] }[] = [];
+  /** The one of the small ones that is up. */
+  private up: Up | null = null;
+  private at: At = () => undefined;
   private beam: { mesh: THREE.Group; mats: THREE.MeshBasicMaterial[]; a: number } | null = null;
   private shoves: { mesh: THREE.Group; t: number; mats: THREE.MeshBasicMaterial[]; kind: "fan" | "arrow"; far: number }[] = [];
   private twins: { mesh: THREE.Group; t: number; mat: THREE.MeshBasicMaterial }[] = [];
   private clods: THREE.InstancedMesh;
-  private bits = Array.from({ length: CLODS }, () => ({ x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, s: 0, r: 0, life: 0 }));
+  private bits = Array.from({ length: CLODS }, () => ({ x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, s: 0, r: 0, life: 0, age: 0 }));
   private next = 0;
   private furrow: { from: Spot; to: Spot; t: number; on: boolean; mesh: THREE.Mesh } | null = null;
   private tmp = new THREE.Object3D();
   private seed = 7;
 
-  constructor(private readonly half: number, private readonly twin: () => { mesh: THREE.Group; mat: THREE.MeshBasicMaterial }) {
-    this.clods = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.27, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x2a1c0c, depthTest: false }), CLODS);
+  constructor(private readonly half: number, private readonly twin: () => { mesh: THREE.Group; mat: THREE.MeshBasicMaterial }, private readonly trips?: (id: string) => void) {
+    this.clods = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.27, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x120b05, depthTest: false }), CLODS);
     // (Light, and over everybody: dark ones drown in a crowd.)
     this.clods.renderOrder = 7;
-    const dirt = [0xb98247, 0x8f5f2e, 0xc79a62, 0x6fae45, 0xa8713a].map((c) => new THREE.Color(c));
+    const dirt = [0x7a5230, 0x5f3d20, 0x8c623c, 0x4e6b2a, 0x6b4627, 0x553518, 0x7a5230].map((c) => new THREE.Color(c));
     for (let i = 0; i < CLODS; i++) this.clods.setColorAt(i, dirt[i % dirt.length]!);
     this.clods.frustumCulled = false;
     this.clods.visible = false;
@@ -52,17 +60,228 @@ export class TakeMarks {
     return this.seed / 0x7fffffff;
   }
 
-  said(sim: PlaySim, ev: string, at?: (id: string) => Spot | undefined) {
-    const what = sim.o.take?.what, now = this.was[this.was.length - 1];
+  said(sim: PlaySim, ev: string, at?: At) {
+    const what = sim.o.take?.what, me = sim.o.take?.by, now = this.was[this.was.length - 1];
     if (!what || !now) return;
-    if (what === "reel" && ev === "hurdle" && sim.carrier()?.id === sim.o.take!.by) this.fly();
-    if (what === "wreck" && ev.startsWith("pile:")) this.wave(now);
-    if (what === "frenzy" && ev === "frenzy") this.leave(now);
-    if (what === "freight" && ev.startsWith("drag:")) this.plough(now);
-    if ((what === "bully" || what === "reroute") && ev.startsWith("shove:")) {
-      const man = at?.(ev.split(":")[2] ?? "");
-      if (man) this.shove(now, man, what === "bully" ? "fan" : "arrow");
+    if (at) this.at = at;
+    const [word, a, b, c] = ev.split(":"), man = (id: string | undefined) => (id ? at?.(id) : undefined);
+    if (what === "reel" && ev === "hurdle" && sim.carrier()?.id === me) this.hush(), this.fly();
+    else if (what === "wreck" && word === "pile") this.hush(), this.wave(now);
+    else if (what === "frenzy" && word === "frenzy") this.hush(), this.leave(now);
+    else if (what === "freight" && word === "drag") this.hush(), this.plough(now);
+    else if ((what === "bully" || what === "reroute") && word === "shove") {
+      const m = man(b);
+      if (m) this.hush(), this.shove(now, m, what === "bully" ? "fan" : "arrow");
+    } else if (what === "ankles" && ev.startsWith(`beat:juke:${me}:`)) this.crack(man(c));
+    else if (what === "dozer" && ev.startsWith(`beat:power:${me}:`)) this.hush(), this.wedge(now);
+    else if (what === "cutback" && word === "cutback") this.burn();
+    else if (what === "angry" && word === "pancake") this.star(man(a));
+    else if (what === "armor" && ev === "broken" && sim.carrier()?.id === me) this.shield();
+    else if (what === "extra" && word === "wide") this.wall(now, man(b));
+    else if (what === "screen" && word === "catch" && b === me) this.runners(Object.keys(sim.takeMemo).filter((k) => k.startsWith("out:")).map((k) => k.slice(4)));
+    else if (what === "slot" && /^(shook|step)$/.test(word!) && a === me) this.knot(b ?? this.nearest(sim, me!));
+    else if (what === "caller" && word === "call" && a === me) this.line(sim.qb.id, me!);
+  }
+  private nearest(sim: PlaySim, id: string): string | undefined {
+    const e = sim.byId.get(id);
+    return e && sim.ents.filter((d) => d.side === "d").sort((p, q) => Math.hypot(p.x - e.x, p.y - e.y) - Math.hypot(q.x - e.x, q.y - e.y))[0]?.id;
+  }
+  /** Whatever is still up makes room. */
+  private hush() {
+    this.end("wings");
+    this.end("furrow");
+    for (const w of [...this.waves, ...this.shoves]) this.drop(w.mesh);
+    for (const w of this.twins) this.group.remove(w.mesh);
+    [this.waves, this.shoves, this.twins] = [[], [], []];
+    if (this.up) this.drop(this.up.mesh);
+    this.up = null;
+  }
+  private put(lasts: number, colors: [color: number, most: number][], build: (mesh: THREE.Group, mats: THREE.MeshBasicMaterial[]) => void, go?: Up["go"], hold = 0.5) {
+    this.hush();
+    const mesh = new THREE.Group(), mats = colors.map(([c, o]) => glow(c, o));
+    build(mesh, mats);
+    mesh.traverse((m) => ((m.renderOrder ||= 7), (m.frustumCulled = false)));
+    this.group.add(mesh);
+    this.up = { mesh, mats, most: colors.map((x) => x[1]), t: 0, lasts, hold, ...(go ? { go } : {}) };
+    go?.(0, 0);
+  }
+  /** A strip on the ground along points, `w` wide in the middle and pointed at its ends if asked. */
+  private strip(pts: readonly { x: number; z: number }[], w: number, y: number, pointed = false): THREE.BufferGeometry {
+    const v: number[] = [], ix: number[] = [];
+    pts.forEach((p, i) => {
+      const [q, n] = [pts[Math.max(0, i - 1)]!, pts[Math.min(pts.length - 1, i + 1)]!], m = Math.hypot(n.x - q.x, n.z - q.z) || 1, k = (w / 2) * (pointed ? 1 - i / (pts.length - 0.7) : 1);
+      const [nx, nz] = [(-(n.z - q.z) / m) * k, ((n.x - q.x) / m) * k];
+      v.push(p.x + nx, y, p.z + nz, p.x - nx, y, p.z - nz);
+      if (i) ix.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+    g.setIndex(ix);
+    return g;
+  }
+  /** Ankle Breaker: the ground breaks under the man who falls like a pane of glass: ten thin jagged arms and the breaks between them, glowing where they are deepest. */
+  private crack(at: Spot | undefined) {
+    if (!at) return;
+    this.put(LASTS.cracks, [[0x140b06, 0.95], [0xffb03a, 0.95]], (mesh, [dark, hot]) => {
+      const arms: { x: number; z: number }[][] = [];
+      for (let i = 0; i < 10; i++) {
+        const long = 2.6 + this.rnd() * 1.6, pts = [{ x: 0, z: 0 }];
+        let a = (i / 10) * Math.PI * 2 + (this.rnd() - 0.5) * 0.5;
+        for (let k = 1; k <= 5; k++) (a += (k % 2 ? 1 : -1) * (0.3 + this.rnd() * 0.3)), pts.push({ x: pts[k - 1]!.x + (Math.sin(a) * long) / 5, z: pts[k - 1]!.z + (Math.cos(a) * long) / 5 });
+        mesh.add(new THREE.Mesh(this.strip(pts, 0.4, 0.1, true), dark), new THREE.Mesh(this.strip(pts.slice(0, 5), 0.15, 0.12, true), hot));
+        arms.push(pts);
+      }
+      // (From one arm to the next, farther out each: plates of ground, not legs.)
+      arms.forEach((p, i) => {
+        const n = arms[(i + 1) % arms.length]!;
+        for (const k of i % 2 ? [2, 4] : [3]) mesh.add(new THREE.Mesh(this.strip([p[k]!, n[k]!], 0.2, 0.1), dark));
+      });
+      mesh.position.set(at.x, 0, at.z);
+    }, (u, t) => this.up?.mesh.scale.setScalar(0.3 + 0.7 * Math.min(1, t / 0.12)));
+  }
+  /** Bulldozer: the earth goes out to both sides in front of him, like off a plough. */
+  private wedge(at: Spot & { face?: number }) {
+    const f = at.face ?? 0, [ux, uz] = [Math.sin(f), -Math.cos(f)], from = { x: at.x + ux * 1.2, y: 0, z: at.z + uz * 1.2 };
+    for (let i = 0; i < 46; i++) {
+      const a = (i % 2 ? 1 : -1) * (0.55 + this.rnd() * 0.45), [c, s] = [Math.cos(a), Math.sin(a)];
+      // (A clod flies away from the way it is given.)
+      this.clod(from, -(ux * c - uz * s), -(uz * c + ux * s), 1.5, 0.25);
     }
+  }
+  /** Cutback King: where he came from, where he turned and where he went, burnt into the grass: a V. */
+  private burn() {
+    const start = this.was.filter((p) => this.clock - p.t < 0.42), pts = start.map((p) => ({ x: p.x, z: p.z }));
+    this.put(LASTS.burn, [[0xff5a1a, 0.9], [0xffe27a, 0.95]], (mesh, mats) => mats.forEach((m) => mesh.add(new THREE.Mesh(new THREE.BufferGeometry(), m))), (_u, t) => {
+      const him = this.was[this.was.length - 1], mesh = this.up?.mesh;
+      if (him && t < 0.42) pts.push({ x: him.x, z: him.z });
+      if (!mesh || pts.length < 3) return;
+      const thin = pts.filter((_, i) => i % 3 === 0 || i === pts.length - 1);
+      mesh.children.forEach((c, i) => ((c as THREE.Mesh).geometry.dispose(), ((c as THREE.Mesh).geometry = this.strip(thin, i ? 0.32 : 0.95, 0.1 + i * 0.02))));
+    });
+  }
+  /** Turned to the camera, wherever it is. */
+  private toLens(o: THREE.Object3D) {
+    if (this.lens) o.rotation.y = Math.atan2(this.lens.x - o.position.x, this.lens.z - o.position.z);
+  }
+  private lens: THREE.Vector3 | null = null;
+  private spikes(n: number, out: number, inner: number): THREE.ShapeGeometry {
+    const s = new THREE.Shape();
+    for (let i = 0; i <= n * 2; i++) {
+      const a = (i / (n * 2)) * Math.PI * 2, l = i % 2 ? inner : out * (i % 4 ? 0.72 : 1), [x, y] = [Math.sin(a) * l, Math.cos(a) * l];
+      i ? s.lineTo(x, y) : s.moveTo(x, y);
+    }
+    return new THREE.ShapeGeometry(s);
+  }
+  /** Angry Runner: a red star where his shoulder meets the man, just before he goes over. */
+  private star(at: Spot | undefined) {
+    if (!at) return;
+    this.put(LASTS.star, [[0xff2a1f, 0.95], [0xffd23a, 0.95], [0xffffff, 0.95]], (mesh, mats) => {
+      mats.forEach((m, i) => {
+        const o = new THREE.Mesh(this.spikes(9, [2.6, 1.8, 1][i]!, [1.35, 0.95, 0.5][i]!), m);
+        o.position.z = i * 0.03;
+        o.renderOrder = 7 + i;
+        mesh.add(o);
+      });
+      mesh.position.set(at.x, 1.7, at.z);
+      this.toLens(mesh);
+    }, (_u, t) => this.up?.mesh.scale.setScalar(0.4 + 0.75 * Math.min(1, t / 0.1)), 0.35);
+  }
+  /** Body Armor: a shield of steel stands around him for a moment. Only its rim is solid: he stays in sight. */
+  private shield() {
+    this.put(LASTS.shield, [[0xf4f8ff, 0.95], [0x5f8fc4, 0.34], [0x1c3f78, 0.95]], (mesh, [rim, face, edge]) => {
+      const out = (k: number) => {
+        const s = new THREE.Shape();
+        s.moveTo(-1.5 * k, 1.55 * k);
+        s.quadraticCurveTo(0, 2.05 * k, 1.5 * k, 1.55 * k);
+        s.quadraticCurveTo(1.6 * k, -0.6 * k, 0, -1.9 * k);
+        s.quadraticCurveTo(-1.6 * k, -0.6 * k, -1.5 * k, 1.55 * k);
+        return s;
+      };
+      const ring = out(1.12);
+      ring.holes.push(new THREE.Path(out(0.9).getPoints(10)));
+      const outer = out(1.27);
+      outer.holes.push(new THREE.Path(out(1.12).getPoints(10)));
+      mesh.add(new THREE.Mesh(new THREE.ShapeGeometry(ring, 10), rim), new THREE.Mesh(new THREE.ShapeGeometry(outer, 10), edge), new THREE.Mesh(new THREE.ShapeGeometry(out(0.9), 10), face));
+    }, (_u, t) => {
+      const him = this.was[this.was.length - 1], mesh = this.up?.mesh;
+      if (!him || !mesh) return;
+      mesh.position.set(him.x, him.y + 0.35, him.z);
+      this.toLens(mesh);
+      mesh.scale.setScalar(1.25 - 0.25 * Math.min(1, t / 0.12));
+    });
+  }
+  /** Extra Lineman: a wall of light between him and the two of them. */
+  private wall(me: Spot, other: Spot | undefined) {
+    if (!other) return;
+    const face = this.was[this.was.length - 1]?.face ?? 0, a = Math.atan2(other.x - me.x, -(other.z - me.z)), w = Number.isFinite(a) ? a : face;
+    this.put(LASTS.wall, [[0x12e0c8, 0.5], [0xeafffb, 0.95]], (mesh, [pane, bar]) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.4), pane);
+      p.position.y = 1.7;
+      mesh.add(p);
+      for (const y of [0.05, 1.7, 3.4]) {
+        const b = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 0.2), bar);
+        b.position.y = y;
+        mesh.add(b);
+      }
+      for (let i = 0; i < 5; i++) {
+        const b = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 3.4), bar);
+        b.position.set(-3.2 + i * 1.6, 1.7, 0);
+        mesh.add(b);
+      }
+      mesh.position.set(me.x + Math.sin(w) * 0.9, 0, me.z - Math.cos(w) * 0.9);
+      this.toLens(mesh);
+    }, (_u, t) => this.up?.mesh.scale.set(0.2 + 0.8 * Math.min(1, t / 0.14), 1, 1));
+  }
+  private chevrons(mat: THREE.Material, rim: THREE.Material): THREE.Group {
+    const g = new THREE.Group(), s = new THREE.Shape();
+    for (const [i, p] of ([[-1.15, -0.5], [0, 0.55], [1.15, -0.5], [1.15, 0.15], [0, 1.2], [-1.15, 0.15]] as const).entries()) i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1]);
+    for (let i = 0; i < 3; i++) {
+      const c = new THREE.Group(), r = new THREE.Mesh(new THREE.ShapeGeometry(s), rim), f = new THREE.Mesh(new THREE.ShapeGeometry(s), mat);
+      r.scale.set(1.2, 1.35, 1);
+      r.position.y = -0.12;
+      r.renderOrder = 7;
+      f.renderOrder = 8;
+      c.add(r, f);
+      c.position.y = 1.4 + i * 1.7;
+      g.add(c);
+    }
+    g.rotation.x = -Math.PI / 2;
+    return g;
+  }
+  /** Screen Game: he has the ball, and arrows run ahead of the two linemen who are out for him. */
+  private runners(ids: string[]) {
+    if (!ids.length) return;
+    this.put(LASTS.run, [[0xff7a1a, 0.95], [0xffffff, 0.95]], (mesh, [m, rim]) => ids.forEach(() => mesh.add(this.chevrons(m!, rim!))), (_u, t) => {
+      this.up?.mesh.children.forEach((c, i) => {
+        const at = this.at(ids[i]!);
+        if (at) c.position.set(at.x, 0.14, at.z - 0.6);
+        c.children.forEach((x, k) => x.scale.setScalar(1.05 + 0.4 * Math.max(0, Math.sin(t * 14 - k * 1.1))));
+      });
+    }, 0.65);
+  }
+  /** Slot Receiver: his man's feet tangle: a thin rope of light winds round his shins and pulls tight, and he stumbles. */
+  private knot(id: string | undefined) {
+    if (!id || !this.at(id)) return;
+    this.trips?.(id);
+    const pts = Array.from({ length: 40 }, (_, i) => new THREE.Vector3(Math.cos((i / 39) * Math.PI * 5) * (1 + (i / 39) * 0.45), 0.12 + (i / 39) * 0.5, Math.sin((i / 39) * Math.PI * 5) * (1 + (i / 39) * 0.45)));
+    this.put(LASTS.knot, [[0xff7a1f, 0.95]], (mesh, [m]) => mesh.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, 0.075, 5), m)), (_u, t) => {
+      const at = this.at(id), mesh = this.up?.mesh;
+      if (!at || !mesh) return;
+      mesh.position.set(at.x, 0, at.z);
+      mesh.rotation.y = t * 7;
+      const k = 1.5 - 0.75 * Math.min(1, t / 0.4);
+      mesh.scale.set(k, 1, k);
+    });
+  }
+  /** Pass Catcher: a blue line of light from the passer to him as he calls, and it runs his way. */
+  private line(from: string, to: string) {
+    this.put(LASTS.call, [[0x2f9bff, 0.55], [0xdff1ff, 0.95]], (mesh, mats) => mats.forEach((m) => mesh.add(new THREE.Mesh(new THREE.BufferGeometry(), m))), (u, t) => {
+      const [a, b] = [this.at(from), this.at(to)], mesh = this.up?.mesh;
+      if (!a || !b || !mesh) return;
+      const k = Math.min(1, t / 0.18), line = Array.from({ length: 16 }, (_, i) => new THREE.Vector3(a.x + (b.x - a.x) * (i / 15) * k, 1.6 + Math.sin((i / 15) * Math.PI) * 1.4, a.z + (b.z - a.z) * (i / 15) * k)), curve = new THREE.CatmullRomCurve3(line);
+      mesh.children.forEach((c, i) => ((c as THREE.Mesh).geometry.dispose(), ((c as THREE.Mesh).geometry = new THREE.TubeGeometry(curve, 24, i ? 0.09 : 0.26, 6))));
+      void u;
+    }, 0.6);
   }
 
   /** Up he goes: two wings open on his back, where the camera looks. Three rows of feathers each, the outer ones the longest. */
@@ -81,7 +300,8 @@ export class TakeMarks {
           shape.quadraticCurveTo(l * 0.7, 0.3, 0, 0.12);
           const f = new THREE.Mesh(new THREE.ShapeGeometry(shape, 5), mat);
           f.rotation.z = 0.95 - k * 1.35;
-          f.position.set(0.1 + k * 0.05, 0.15 - k * 0.45, row * 0.02);
+          // (They begin beside him: he stays in sight between them.)
+          f.position.set(0.32 + k * 0.05, 0.15 - k * 0.45, row * 0.02);
           f.renderOrder = 7 + row;
           f.frustumCulled = false;
           wing.add(f);
@@ -179,21 +399,29 @@ export class TakeMarks {
     this.group.add(mesh);
     this.furrow = { from: { ...at }, to: { ...at }, t: 0, on: true, mesh };
   }
-  private clod(at: Spot, ux: number, uz: number) {
-    const b = this.bits[(this.next = (this.next + 1) % CLODS)]!, a = (this.rnd() - 0.5) * 2.2, v = 2.5 + this.rnd() * 4;
+  private clod(at: Spot, ux: number, uz: number, hard = 1, wide = 1) {
+    const b = this.bits[(this.next = (this.next + 1) % CLODS)]!, a = (this.rnd() - 0.5) * 2.2 * wide, v = (2.5 + this.rnd() * 4) * hard;
     const [c, s] = [Math.cos(a), Math.sin(a)];
     // (Behind them and to both sides, and high: over the heads it can be seen.)
-    Object.assign(b, { x: at.x, y: 0.2, z: at.z, vx: (-ux * c + uz * s) * v, vz: (-uz * c - ux * s) * v, vy: 7.5 + this.rnd() * 6, s: 0.55 + this.rnd() * 1, r: this.rnd() * 6, life: 1 });
+    Object.assign(b, { x: at.x, y: 0.2, z: at.z, vx: (-ux * c + uz * s) * v, vz: (-uz * c - ux * s) * v, vy: 7.5 + this.rnd() * 6, s: 0.55 + this.rnd() * 1, r: this.rnd() * 6, life: 1, age: 0 });
     this.clods.visible = true;
   }
 
   /** `him` = his hips as he is drawn (scene), and the way he faces. `toLens` turns what stands up toward the camera. */
   tick(sim: PlaySim, him: (Spot & { face: number }) | null, camera: THREE.Camera, dt: number) {
     this.clock += dt;
+    this.lens = camera.position;
     if (him && sim.o.take) {
       this.was.push({ ...him, t: this.clock });
       while (this.was.length > 60) this.was.shift();
     } else this.was = [];
+    const o = this.up;
+    if (o) {
+      o.t += dt;
+      const k = left(o.t, o.lasts, o.hold);
+      if (k <= 0) this.drop(o.mesh), (this.up = null);
+      else o.go?.(o.t / o.lasts, o.t), o.mats.forEach((m, i) => (m.opacity = o.most[i]! * k));
+    }
     const a = this.wings;
     if (a) {
       a.t += dt;
@@ -243,7 +471,8 @@ export class TakeMarks {
       const on = f.on && !!him && !sim.result && (!!pulls.drag || bull);
       if (f.on && him) f.to = { ...him };
       const [dx, dz] = [f.to.x - f.from.x, f.to.z - f.from.z], m = Math.hypot(dx, dz), face = him?.face ?? 0, [ux, uz] = m > 0.15 ? [dx / m, dz / m] : [Math.sin(face), -Math.cos(face)];
-      if (on) for (let i = 0; i < 3; i++) this.clod(f.to, ux, uz);
+      // (Two fountains, one on either side: he stays in sight between them.)
+      if (on) for (const side of [-1, 1]) this.clod({ x: f.to.x - uz * side * 1.3 - ux * 0.7, y: 0, z: f.to.z + ux * side * 1.3 - uz * 0.7 }, uz * side + ux * 0.6, -ux * side + uz * 0.6, 0.9, 0.4);
       else (f.on = false), (f.t += dt);
       f.mesh.position.set((f.from.x + f.to.x) / 2 - ux * 0.5, 0.06, (f.from.z + f.to.z) / 2 - uz * 0.5);
       f.mesh.rotation.z = Math.atan2(-ux, -uz);
@@ -257,8 +486,9 @@ export class TakeMarks {
       this.bits.forEach((b, i) => {
         if (b.life > 0) {
           b.vy -= 15 * dt;
+          if ((b.age += dt) > CLOD) b.life -= dt * 7;
           (b.x += b.vx * dt), (b.y += b.vy * dt), (b.z += b.vz * dt), (b.r += dt * 9);
-          if (b.y < 0.06 && b.vy < 0) (b.y = 0.06), (b.vx *= 0.8), (b.vz *= 0.8), (b.vy = 0), (b.life -= dt * 2.5);
+          if (b.y < 0.06 && b.vy < 0) (b.y = 0.06), (b.vx *= 0.8), (b.vz *= 0.8), (b.vy = 0), (b.life -= dt * 5);
           some = true;
         }
         this.tmp.position.set(b.x, b.life > 0 ? b.y : -9, b.z);
@@ -284,6 +514,7 @@ export class TakeMarks {
   }
   /** Another down: nothing of the last one is left. */
   clear() {
+    this.hush();
     this.end("wings");
     this.end("furrow");
     for (const w of [...this.waves, ...this.shoves]) this.drop(w.mesh);

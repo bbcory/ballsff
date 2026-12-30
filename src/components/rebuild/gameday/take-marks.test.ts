@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import { stageWord } from "./arcade-hud";
 import { LASTS, left, TakeMarks } from "./take-marks";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const twin = () => { const mat = new THREE.MeshBasicMaterial(), mesh = new THREE.Group(); mesh.add(new THREE.Mesh(new THREE.BoxGeometry(), mat)); return { mesh, mat }; };
 const camera = new THREE.PerspectiveCamera();
-const sim = (what: string) => ({ o: { take: { by: "me", what } }, carrier: () => ({ id: "me" }), result: null, drag: null, drive: null, ball: { air: null }, mightLand: () => null, phase: "run", t: 0 }) as any;
+const sim = (what: string) => ({ o: { take: { by: "me", what } }, carrier: () => ({ id: "me" }), result: null, drag: null, drive: null, ball: { air: null }, mightLand: () => null, phase: "run", t: 0, takeMemo: { "out:x": 1 }, qb: { id: "qb" }, ents: [{ id: "x", side: "d", x: 1, y: 1 }], byId: new Map([["me", { x: 0, y: 0 }]]) }) as any;
 const him = (t: number, y = 1.4) => ({ x: t * 6, y, z: -t * 8, face: 0.6 });
 /** He runs for a while; `at` = said then. How many things are up at each moment. */
 const run = (what: string, ev: string, at = 0.5, secs = 2.5, drag = 0) => {
@@ -21,9 +22,34 @@ const run = (what: string, ev: string, at = 0.5, secs = 2.5, drag = 0) => {
 };
 describe("the runner's takeovers, one picture each", () => {
   it("each comes with its own word, fills its moment, and is gone about half a second later", () => {
-    for (const [what, ev, lasts] of [["wreck", "pile:me", LASTS.wave], ["frenzy", "frenzy", LASTS.twin], ["reel", "hurdle", LASTS.wings], ["bully", "shove:me:x", LASTS.shove], ["reroute", "shove:me:x", LASTS.shove]] as const) {
+    for (const [what, ev, lasts] of [["wreck", "pile:me", LASTS.wave], ["frenzy", "frenzy", LASTS.twin], ["reel", "hurdle", LASTS.wings], ["bully", "shove:me:x", LASTS.shove], ["reroute", "shove:me:x", LASTS.shove],
+      ["ankles", "beat:juke:me:x", LASTS.cracks], ["cutback", "cutback", LASTS.burn], ["angry", "pancake:x", LASTS.star], ["armor", "broken", LASTS.shield], ["extra", "wide:me:x", LASTS.wall], ["screen", "catch:hands:me", LASTS.run], ["slot", "shook:me:x", LASTS.knot], ["caller", "call:me", LASTS.call]] as const) {
       const r = run(what, ev);
       expect([what, r.at(0.4), r.at(0.7) > 0, r.at(0.5 + lasts + 0.1)]).toEqual([what, 0, true, 0]);
+    }
+  });
+  it("the stage hears who was beaten when it is the takeover's own move, and only then", () => {
+    const t = (what: string) => ({ by: "me", what });
+    expect(stageWord("beat:juke:me:x:2", t("ankles"))).toBe("beat:juke:me:x:2");
+    expect(stageWord("beat:power:me:x:1", t("dozer"))).toBe("beat:power:me:x:1");
+    for (const [e, what] of [["beat:spin:me:x:2", "ankles"], ["beat:juke:other:x:2", "ankles"], ["beat:juke:me:x:2", "reel"]] as const) expect(stageWord(e, t(what))).toBe("ankles");
+    expect(stageWord("beat:juke:me:x:2")).toBe("ankles");
+  });
+  it("Bulldozer: earth flies, and is gone within a second", () => {
+    const r = run("dozer", "beat:power:me:x");
+    expect([r.at(0.4), r.at(0.7), r.at(1.5)]).toEqual([0, 1, 0]);
+  });
+  it("never two at once: the next one takes the place of the last", () => {
+    for (const [what, ev] of [["wreck", "pile:me"], ["frenzy", "frenzy"], ["reel", "hurdle"], ["ankles", "beat:juke:me:x"], ["armor", "broken"], ["bully", "shove:me:x"]] as const) {
+      const m = new TakeMarks(20, twin), s = sim(what), up = () => m.group.children.filter((x) => x.visible).length;
+      for (let i = 0; i < 40; i++) m.tick(s, him(i / 60), camera, 1 / 60);
+      m.said(s, ev, () => ({ x: 1, y: 1.4, z: -6 }));
+      m.tick(s, him(0.7), camera, 1 / 60);
+      const one = up();
+      for (let i = 0; i < 6; i++) m.tick(s, him(0.7 + i / 60), camera, 1 / 60);
+      m.said(s, ev, () => ({ x: 2, y: 1.4, z: -7 }));
+      m.tick(s, him(0.8), camera, 1 / 60);
+      expect([what, up()]).toEqual([what, one]);
     }
   });
   it("Freight Train: dirt flies as long as he drags him, and the furrow stays a moment", () => {
