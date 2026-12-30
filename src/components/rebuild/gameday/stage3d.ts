@@ -10,6 +10,7 @@
  * In three.js that is X = x − FIELD_W/2, Y = height, Z = −y (downfield is −Z).
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
+import { behind, groupFor, type Spot as GroupSpot } from "./group-td";
 import { TakeShow } from "./take-show";
 import { TakeReady } from "./take-ready";
 import * as THREE from "three";
@@ -4813,6 +4814,7 @@ export class Stage {
           return;
         }
       }
+      if (arcadeFootball() && this.grouped(sim, e, r)) return;
       if (this.together(sim, e, r)) return;
       if (r.mood && this.over > r.moodAt && !r.going) {
         const own = this.anims[e.id] ? (this.anims[e.id]!["td"] ?? "") : undefined;
@@ -5442,6 +5444,43 @@ export class Stage {
    *  there as men walk anywhere after the whistle, and start when both are standing where they belong. */
   private pair: { a: string; b: string; id: string } | null = null;
   private paired = false;
+  /** The whole lot of them with the man who scored (group-td.ts): where each stands and what he does. `from`: when they began. */
+  private group: { of: PlaySim; id: string; spots: GroupSpot[]; from: number; done: Set<string> } | null = null;
+  private groupLast: string | undefined;
+  /** True: he is in it, and has nothing else to do. It is settled while the man who scored still does his own; they are on their way then. */
+  private grouped(sim: PlaySim, e: Ent, r: Rig): boolean {
+    const td = sim.result?.td ? (sim.result.defTd ? "d" : "o") : null;
+    if (!td || this.ended || parkField() || e.side !== td) return false;
+    if (this.group?.of !== sim) {
+      if (this.paired || this.over < 0.9 || this.over > 5) return false;
+      const star = sim.ents.find((x) => x.side === td && this.rigs.get(x.id)?.last["td"] && (x.pose !== "down" || this.rigs.get(x.id)?.risen)), o = star && this.rigs.get(star.id);
+      if (!star || !o || this.wild) return false;
+      const fan = (x: Ent, k: Rig) => ({ id: x.id, x: k.spot[0], y: k.spot[1], wt: k.about(x).wt });
+      const free = sim.ents.flatMap((x) => { const k = this.rigs.get(x.id); return x !== star && x.side === td && k?.real && (x.pose !== "down" || k.risen) && !k.lying ? [fan(x, k)] : []; });
+      // (Out toward the back of the end zone: that is where a score is looked at from, once the picture has swung round.)
+      const g = groupFor(fan(star, o), free, { x: o.spot[0], y: o.spot[1] + (this.cam.side >= 0 ? 10 : -10) }, FIELD_W, o.about(star).seed, this.when(sim, o), this.groupLast);
+      this.paired = !!g;
+      this.group = { of: sim, id: g?.id ?? "", spots: g?.spots ?? [], from: -1, done: new Set() };
+      if (g) this.groupLast = g.id;
+    }
+    const g = this.group, me = g.spots.find((q) => q.id === e.id);
+    if (!me && g.id) {
+      // (The rest of them look on from behind: standing round him they stood in front of it all.)
+      const star = g.spots[0]!, rest = sim.ents.filter((x) => x.side === td && !g.spots.some((q) => q.id === x.id)), at = behind(star, star.face, rest.indexOf(e), rest.length, FIELD_W);
+      if (r.back?.x !== at.x || r.back.y !== at.y) r.back = { ...at, lx: star.x, ly: star.y, pace: 5 };
+    }
+    if (!me || this.over > 11) return false;
+    r.mood = null;
+    if (g.done.has(e.id)) return g.from >= 0 && this.over - g.from < 6;
+    r.back = { x: me.x, y: me.y, lx: me.x + Math.sin(me.face) * 9, ly: me.y + Math.cos(me.face) * 9, pace: 6 };
+    const there = (q: GroupSpot) => { const k = this.rigs.get(q.id); return !!k && !k.going && (!k.doing || k.amble) && Math.hypot(k.spot[0] - q.x, k.spot[1] - q.y) < 0.7 && Math.abs(turn(k.heading, q.face)) < 0.5; };
+    // (All of them; or, four seconds after the whistle, whoever is there: one who is late joins in when he comes.)
+    if (g.from < 0 && (g.spots.every(there) || (this.over > 4 && there(g.spots[0]!) && g.spots.filter(there).length > 1))) g.from = this.over;
+    if (g.from < 0 || this.over < g.from + me.late || !there(me)) return true;
+    g.done.add(e.id);
+    r.show(me.move, { in: 0.22, out: 0.35, ground: { x: r.spot[0], y: r.spot[1], face: me.face } });
+    return true;
+  }
   /** Career: the last whistle is being seen (last-whistle.ts), and who does something together in it. */
   private ended: LastWhistle | null = null;
   private twos: Two[] = [];
