@@ -78,15 +78,16 @@ class Stripe {
   private at: [number, number][] = [];
   private since = 0;
   constructor() {
-    const g = new THREE.BufferGeometry(), idx: number[] = [], c = new Float32Array(LONG * 6);
+    const g = new THREE.BufferGeometry(), idx: number[] = [], c = new Float32Array(LONG * 8).fill(1);
     for (let i = 0; i < LONG; i++) {
-      c.fill((1 - i / (LONG - 1)) ** 1.3, i * 6, i * 6 + 6);
+      // (How much of it is there, not how bright: added light of a cold color turns pink on the wood.)
+      c[i * 8 + 3] = c[i * 8 + 7] = 0.9 * (1 - i / (LONG - 1)) ** 1.2;
       if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1);
     }
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(LONG * 6), 3));
-    g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(c, 4));
     g.setIndex(idx);
-    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true }));
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexColors: true }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
   }
@@ -104,7 +105,7 @@ class Stripe {
     const p = this.mesh.geometry.getAttribute("position") as THREE.BufferAttribute, n = this.at.length;
     let [ax, ay] = [0, 1];
     for (let i = 0; i < LONG; i++) {
-      const [x, y] = this.at[Math.min(i, n - 1)]!, [u, v] = this.at[Math.min(i + 1, n - 1)]!, d = Math.hypot(x - u, y - v), w = 1.15 * (1 - i / LONG) ** 0.6;
+      const [x, y] = this.at[Math.min(i, n - 1)]!, [u, v] = this.at[Math.min(i + 1, n - 1)]!, d = Math.hypot(x - u, y - v), w = 1.5 * (1 - i / LONG) ** 0.6;
       if (d > 0.02) [ax, ay] = [(y - v) / d, (u - x) / d];
       p.setXYZ(i * 2, x + ax * w, 0.012, y + ay * w);
       p.setXYZ(i * 2 + 1, x - ax * w, 0.012, y - ay * w);
