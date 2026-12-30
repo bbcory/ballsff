@@ -4565,7 +4565,7 @@ export class PlaySim {
       e.eng = best.id;
       const rush = Math.max(A(best.p, "bli", 60), A(best.p, "prf", 55), A(best.p, "prp", 55));
       best.shedAt = this.t + clamp(1.25 + (A(e.p, "pbk", 55) - rush) * 0.02 + this.o.rng.normal() * 0.3 + this.ease * 0.3 + this.pk(e, "pblock") - this.pk(best, "shed"), 0.5, 2.6) + (this.mine(e) ? HOLD.pass(this.mine(e)!) : 0);
-      this.second(best);
+      this.meetsHim(best);
       this.events.push("block");
       if (e.id === this.userOff) this.events.push(`myblock:${best.id}`);
       this.flatten(e, best, true, 1);
@@ -4578,7 +4578,7 @@ export class PlaySim {
    * long the block holds is run blocking against block shedding.
    */
   /** Somebody picks him up in the open, after the line has met: what his takeover makes of that (takes/rule.ts `picked`). */
-  private second(d: Ent) {
+  private meetsHim(d: Ent) {
     const picked = this.rule(d.id).picked;
     if (picked) d.shedAt = this.t + picked(d.shedAt - this.t, this.ctx(d));
   }
@@ -4624,7 +4624,7 @@ export class PlaySim {
       best.blk = e.id;
       e.eng = best.id;
       best.shedAt = this.t + clamp((line ? (this.o.play.screen ? 1.7 : 1.2) : this.o.play.screen ? 1.8 : 1.35) + (A(e.p, "rbk", 58) - A(best.p, "rsh", 56)) * 0.04 + this.o.rng.normal() * 0.35 + this.ease * 0.3 + this.pk(e, "rblock") - this.pk(best, "shed"), 0.3, 3.5);
-      this.second(best);
+      this.meetsHim(best);
       if (this.mine(best) && this.phase === "run" && !best.role.startsWith("DL")) best.shedAt = this.t + (best.shedAt - this.t) * (1 - COVER.sheds(this.mine(best)!));
       e.pose = "block";
       this.events.push("block");

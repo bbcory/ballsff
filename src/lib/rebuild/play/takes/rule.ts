@@ -15,6 +15,8 @@ export interface Ctx {
 }
 
 export interface TakeRule {
+  /** It is instead of what this takeover was before: the badges that counted twice while it was on don't any more (session.ts `make`). */
+  instead?: true;
   // --- how long it stays on (any position; the session asks when a down is over)
   /**
    * The one moment it is for (his pick, a ball knocked loose, a catch at the sideline). With it left out a takeover is on for its usual downs. With it: if the moment hasn't come by then
