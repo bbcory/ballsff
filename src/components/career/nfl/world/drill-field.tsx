@@ -171,7 +171,7 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
         </button>
       </header>
       {stage === "seen" && last !== undefined && (
-        <div className="pointer-events-none absolute inset-x-0 top-[17%] flex justify-center" role="status">
+        <div className={`pointer-events-none absolute inset-x-0 flex justify-center ${drill === "hands" ? "top-[58%]" : "top-[17%]"}`} role="status">
           <span className={`jump-slam jp-result px-4 py-1.5 font-display text-[1.9rem] uppercase leading-none ${last >= 0.5 ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground"}`}>{wordFor(drill, last >= 0.5)}</span>
         </div>
       )}
