@@ -51,8 +51,9 @@ describe("a receiver's takeovers", () => {
     for (const what of Object.values(REC_IDS)) expect(RULES[what].instead).toBe(true);
   });
   it("Double Move: he bites more often than without it, not always, and who bit is left behind; it is instead of badges counted twice", () => {
-    const now = downs("hot.route", true), was = downs("hot.route", false), of = (a: typeof now, f: (x: (typeof now)[number]) => boolean) => a.filter((x) => x.faked && f(x)).length / a.filter((x) => x.faked).length;
-    expect(now.every((x) => x.take === "double") && was.every((x) => x.take === undefined)).toBe(true);
+    // (One he never taps lights by itself in the last quarter: those downs are not "without it".)
+    const now = downs("hot.route", true), was = downs("hot.route", false).filter((x) => x.take === undefined), of = (a: typeof now, f: (x: (typeof now)[number]) => boolean) => a.filter((x) => x.faked && f(x)).length / a.filter((x) => x.faked).length;
+    expect(now.every((x) => x.take === "double") && was.length > 100).toBe(true);
     expect(of(now, (x) => x.bit)).toBeGreaterThan(of(was, (x) => x.bit) + 0.1);
     expect(of(now, (x) => x.bit)).toBeLessThan(0.97);
     const room = (a: typeof now, bit: boolean) => mid(a.filter((x) => x.faked && x.bit === bit && x.room >= 0).map((x) => x.room));
