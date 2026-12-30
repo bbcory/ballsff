@@ -2975,17 +2975,19 @@ export class Stage {
       if (age < 0.08) this.sparks.burst(man.x - HALF, 1, -man.y, 30, 6, color, 0.3, 4);
     };
     if (what === "pocket" && live) {
-      // His blockers dig in: gold underfoot wherever one has hold of a man.
-      for (const e of sim.ents) if (e.side === "d" && e.blk) {
-        const b = sim.byId.get(e.blk);
-        if (b) (this.ring(b.x, b.y, 0.9, 0xffd21f, 0.9), this.ring(b.x, b.y, 0.9, 0xffd21f, 0.3, true));
+      // His blockers dig in: gold underfoot wherever one still has his man (b.mark = the rusher he has).
+      for (const b of sim.ents) {
+        const r = b.side === "o" && b.mark ? sim.byId.get(b.mark) : undefined;
+        if (r && r.side === "d" && r.pose === "rush" && !r.free) (this.ring(b.x, b.y, 1.1, 0xffc400, 1), this.ring(b.x, b.y, 1.1, 0xffc400, 0.5, true));
       }
     }
     if (what === "calm" && live) {
       // Ice under his feet, and it spreads when somebody is on him.
       const hot = sim.pressure > 0.55, beat = 1 + Math.sin(clock * (hot ? 9 : 3)) * 0.07;
-      this.ring(qb.x, qb.y, (hot ? 1.9 : 1.2) * beat, 0x8fe9ff, 0.95);
-      this.ring(qb.x, qb.y, hot ? 1.9 : 1.2, 0x8fe9ff, hot ? 0.45 : 0.25, true);
+      // (Deep blue and filled: pale ice read as the ring he always has.)
+      this.ring(qb.x, qb.y, (hot ? 2.4 : 1.7) * beat, 0x0a8cff, 1);
+      this.ring(qb.x, qb.y, (hot ? 2.1 : 1.45) * beat, 0x6fdcff, 1);
+      this.ring(qb.x, qb.y, hot ? 2.4 : 1.7, 0x0a8cff, hot ? 0.6 : 0.4, true);
       if (hot) this.sparks.emit(qb.x - HALF + Math.sin(clock * 23) * 0.8, 0.2, -qb.y + Math.cos(clock * 17) * 0.8, 0, 1.6, 0, 0xcdf4ff, 0.22, 0);
     }
     // (Still to be used: a ring that goes once it has been.)
