@@ -104,6 +104,11 @@ export function walkingFrom(s: RoomState | null, me: string, wire: Wire, hidden:
  */
 export const GATE = { window: 10_000, again: 1000, quiet: 4000 } as const;
 export type GateName = "cage" | "lot";
+/**
+ * Four at the Cage: Park's room holds three against the computer, so with three friends beside him the maker's room opens with people on
+ * both teams (two and two, the computer's one man each). The room shares them out as they come. `atGate`: friends at his gate, not him.
+ */
+export const bothTeams = (gate: GateName, atGate: number): boolean => gate === "cage" && atGate >= 3;
 export const GATES: Record<GateName, string> = { cage: "the Cage", lot: "the Lot" };
 const gateName = (v: unknown): GateName | "" => (v === "cage" || v === "lot" ? v : "");
 export const gateChannel = (code: string) => `gate-${code}`;

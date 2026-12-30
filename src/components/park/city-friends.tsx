@@ -7,7 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { takeCityInvite } from "@/lib/city/friends-invite";
-import { cleanGate, GATE, gateChannel, gateHear, gateNow, GATES, noGate, SAY_EVERY, SAYS, seatOf, testWire, walkingFrom, type Gate, type GateName, type Walking } from "@/lib/park/net/city-friends";
+import { bothTeams, cleanGate, GATE, gateChannel, gateHear, gateNow, GATES, noGate, SAY_EVERY, SAYS, seatOf, testWire, walkingFrom, type Gate, type GateName, type Walking } from "@/lib/park/net/city-friends";
 import { CITY_ROOM, cleanCode, newCode, ParkRoom, ROOM, shownNames, type RoomState } from "@/lib/park/net/room";
 import { supabaseWire } from "@/lib/park/net/supabase-wire";
 
@@ -27,7 +27,7 @@ const WHY: Partial<Record<RoomState["at"], string>> = {
  * `hidden`: the town has its own screen up, or the two are in a Park game: nothing shows, the room stays.
  * `goIn`: into Park's friends room together; `make` is whoever tapped Go in.
  */
-export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: (w: Walking | undefined) => void; hidden: boolean; goIn: (park: { code: string; make: boolean; gate: GateName }) => void }) {
+export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: (w: Walking | undefined) => void; hidden: boolean; goIn: (park: { code: string; make: boolean; gate: GateName; versus?: boolean }) => void }) {
   const gate = useRef<Gate>(noGate());
   const atGate = useCallback((g: GateName | "") => void (gate.current = { ...gate.current, mine: g, ...(g ? {} : { asked: null }) }), []);
   /** The room whose gate this phone listens on, what it is saying of its own Go in, and when it last spoke. */
@@ -95,7 +95,7 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
     // (Said at once, not at the next beat: the town is about to be put away.)
     spoke.current = 0;
     if (room.current) atTheGate(room.current.state());
-    goIn({ code: park, make: true, gate: at });
+    goIn({ code: park, make: true, gate: at, ...(bothTeams(at, atCage?.friends.length ?? 0) ? { versus: true } : {}) });
   };
   const join = (park: string, at: GateName) => {
     gate.current = { ...gate.current, mine: "", asked: null, done: park };
