@@ -18,6 +18,7 @@ import type { Teach } from "./takeover-teach/types";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [id = "sig.lockin", pos = "SG", S = "2", G = "82", first = "1", arms = "none,old,new", hands = "sharp"] = process.argv.slice(2);
 /** "sharp": a very good thumb. "ordinary": most people. It sees what its one thing offers only half the time. */
+// (The rules are the app's own for a career game, career/nba/engine/game-screen.tsx: gold on his jump shots and Park's defense; no reading test.)
 const sees = (n: number) => hands !== "ordinary" || Math.abs(Math.sin(Math.floor(n / 45) * 12.9898) * 43758.5453) % 1 < 0.5;
 if (!(id in OWN)) throw new Error(`no such takeover: ${id}`);
 const kind = OWN[id as OwnId].kind;
@@ -50,7 +51,7 @@ for (const arm of arms.split(",")) {
     const sum: Record<string, number> = Object.fromEntries(KEYS.map((k) => [k, 0]));
     for (let i = 0; i < Number(G); i++) {
       const seed = Number(first) * 100000 + y * 1000 + i;
-      const g = new CareerGame(askFor("full", seed, { player, role: { starter: true, share: 0.85 }, trust: 90, chem: 70 }), { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true, read: true } as any);
+      const g = new CareerGame(askFor("full", seed, { player, role: { starter: true, share: 0.85 }, trust: 90, chem: 70 }), { ease: 0.3, cpu: 0, arcade: true, shifts: true, trips: true, flow: true, plays: true, stunts: true, guard: true } as any);
       const rng = makeRng(seed + 17);
       while (g.carry()) {
         const h = g.hoop as any;
