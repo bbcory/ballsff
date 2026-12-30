@@ -2,7 +2,7 @@
  * Park · the town, as a screen: Coral Street and the basketball part, walked. (lib/park/town.ts says why it is a page in a frame.)
  * Nothing of the town is fetched before this screen is open; Back takes the frame away, and with it everything the town held.
  */
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { TOWN_FRAME, TOWN_KEY, TOWN_PAGE, townPage, type CityAsk } from "@/lib/park/town";
 import { useAuth } from "@/lib/auth";
 import type { Walking } from "@/lib/park/net/city-friends";
@@ -12,12 +12,17 @@ import { friendsOn } from "@/lib/park/net/city-friends-switch";
 const CityFriends = lazy(() => import("@/components/park/city-friends").then((m) => ({ default: m.CityFriends })));
 
 /** Park with friends, come into from the City's gate: the same room and game as from Park. */
-const ParkFriends = lazy(() =>
-  Promise.all([import("@/components/park/friends"), import("@/lib/park/net/city-friends"), import("@/lib/park/net/supabase-wire")]).then(([m, { testWire }, { supabaseWire }]) => {
-    const gameWire = () => testWire(supabaseWire());
-    return { default: (p: Omit<Parameters<typeof m.ParkFriends>[0], "makeWire">) => <m.ParkFriends {...p} makeWire={gameWire} /> };
-  }),
-);
+/** The wire a game from a gate goes over: fetched with the game, never with the town. */
+const withWire = <P extends { makeWire?: unknown }>(load: () => Promise<ComponentType<P>>) =>
+  lazy(() =>
+    Promise.all([load(), import("@/lib/park/net/city-friends"), import("@/lib/park/net/supabase-wire")]).then(([Game, { testWire }, { supabaseWire }]) => {
+      const gameWire = () => testWire(supabaseWire());
+      return { default: (p: Omit<P, "makeWire">) => <Game {...(p as P)} makeWire={gameWire} /> };
+    }),
+  );
+const ParkFriends = withWire(() => import("@/components/park/friends").then((m) => m.ParkFriends));
+/** And football with a friend, from the Lot's gate: two on two, the two of them on one team. */
+const FootFriends = withWire(() => import("@/components/park/foot-friends").then((m) => m.FootFriends));
 
 /** What the town's page reads from this window while the town is open. */
 interface Told {
@@ -49,8 +54,9 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     else if (t) delete t.friends;
   }, []);
   /** In Park with the friend from the gate (the town is put away meanwhile: a phone holds one or the other), and back from it. */
-  const [game, setGame] = useState<{ code: string; make: boolean } | null>(null);
-  const [played, setPlayed] = useState(false);
+  const [game, setGame] = useState<{ code: string; make: boolean; gate: "cage" | "lot" } | null>(null);
+  const [played, setPlayed] = useState<"cage" | "lot" | null>(null);
+  const done = () => (setPlayed(game?.gate ?? null), setGame(null), setWithin(false));
   const me = profile?.display_name || profile?.username || "Player";
   const of = ask ? `${ask.sport}:${ask.slot}` : "";
   const [cover] = useState(() => (of && left?.of === of ? left.url : ""));
@@ -97,13 +103,13 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     {/* (Outside the town's own layer: the room is a page over the page, and lay underneath it, all dark.) */}
     {game && (
       <Suspense fallback={null}>
-        <ParkFriends city={game} name={me} onClose={() => (setGame(null), setPlayed(true), setWithin(false))} />
+        {game.gate === "lot" ? <FootFriends two city={game} name={me} onClose={done} /> : <ParkFriends city={game} name={me} onClose={done} />}
       </Suspense>
     )}
     {/* (Dark from the tap on, as the town's own loading cover is: in a light app it flashed white, then dark.) */}
     <div className={game ? "hidden" : "dark fixed inset-0 z-[60] bg-background text-foreground"}>
       {game ? null : told ? (
-        <iframe ref={frame} onLoad={(e) => watch(e.currentTarget.contentDocument)} title="The City" name={TOWN_FRAME} src={played ? `${TOWN_PAGE}?at=cage` : townPage(ask)} allow="autoplay; fullscreen" className="absolute inset-0 h-full w-full border-0" />
+        <iframe ref={frame} onLoad={(e) => watch(e.currentTarget.contentDocument)} title="The City" name={TOWN_FRAME} src={played === "cage" ? `${TOWN_PAGE}?at=cage` : played === "lot" ? `${TOWN_PAGE}?place=field&at=lot` : townPage(ask)} allow="autoplay; fullscreen" className="absolute inset-0 h-full w-full border-0" />
       ) : (
         <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm font-bold">{told === false ? "The City didn't load. Go back and try again." : "Loading Banner Bay"}</p>
       )}

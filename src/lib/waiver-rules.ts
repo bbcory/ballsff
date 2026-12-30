@@ -138,3 +138,21 @@ export function nextFantasyWeekStart(now: Date): Date {
   const at = nyInstant(p.y, p.m, p.d + ahead, 0, 0);
   return at.getTime() > now.getTime() ? at : nyInstant(p.y, p.m, p.d + ahead + 7, 0, 0);
 }
+
+/** Is this waiver time still ahead? A time that has passed, or one that can't be read, is no waiver. */
+export function stillOnWaivers(until: string | null | undefined, now: number): boolean {
+  if (!until) return false;
+  const t = Date.parse(until);
+  return Number.isFinite(t) && t > now;
+}
+
+/** The soonest waiver time still ahead in a list (ms), or null. Screens re-check their list when it passes. */
+export function nextWaiverClear(untils: (string | null | undefined)[], now: number): number | null {
+  let best: number | null = null;
+  for (const u of untils) {
+    if (!stillOnWaivers(u, now)) continue;
+    const t = Date.parse(u!);
+    if (best === null || t < best) best = t;
+  }
+  return best;
+}

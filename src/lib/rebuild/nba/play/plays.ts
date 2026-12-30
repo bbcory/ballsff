@@ -9,6 +9,7 @@
 import { fineOf } from "./career";
 import { clamp, CT, rimDist } from "./court";
 import { type Ent, type HoopSim, type MoveKind } from "./sim";
+import { BREAKER, sitsDown } from "./takeovers/playmaking";
 
 export const PLAYS2 = {
   /** Off balance: steps, and how fast he slides away (feet a second). */
@@ -94,7 +95,7 @@ export class Lately {
 }
 
 /** Off his feet (or nearly): he slides the way he is sent and is out of it for `T` steps. */
-function putDown(sim: HoopSim, d: Ent, by: Ent, how: Fell, T: number, ux: number, uy: number, speed: number) {
+export function putDown(sim: HoopSim, d: Ent, by: Ent, how: Fell, T: number, ux: number, uy: number, speed: number) {
   const l = Math.hypot(ux, uy) || 1;
   d.down = T;
   d.stun = Math.max(d.stun, T);
@@ -114,7 +115,8 @@ function putDown(sim: HoopSim, d: Ent, by: Ent, how: Fell, T: number, ux: number
  */
 export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: boolean, move: MoveKind, dx: number, dy: number, /** `read`: it was asked of him and he never answered. */ missed = false, /** He was leaning, or had just reached, as the move began: the moment for it. */ caught = false): number {
   const a = sim.arc!;
-  if ((beat < 17 && !missed) || d.down || (dx === 0 && dy === 0)) return beat;
+  const two = sitsDown(sim, h, d, beat, wrong || caught);
+  if ((beat < 17 && !missed && !two) || d.down || (dx === 0 && dy === 0)) return beat;
   const was = a.lately.broke[h.team];
   const same = was.move === move && sim.n - was.n < PLAYS2.memory;
   const edge = fineOf(h.pl).hnd - d.pl.a.pdf;
@@ -133,11 +135,12 @@ export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: bool
   const v = Math.hypot(d.vx, d.vy);
   const on = v > 2 && d.vx * dx + d.vy * dy < 0 ? [d.vx, d.vy] : [-dx, -dy];
   h.burst = Math.max(h.burst, 40);
-  if (sim.rng.next() < (p || earned)) {
+  if (sim.rng.next() < Math.max(p || earned, two && rested ? two * (same ? PLAYS2.again : 1) : 0)) {
     const T = Math.round(clamp(PLAYS2.broken[0] + 16 + edge * 0.5, PLAYS2.broken[0], PLAYS2.broken[1]));
     a.lately.broke[h.team] = { move, n: sim.n };
     a.lately.fell.set(d.pl.id, sim.n);
-    putDown(sim, d, h, "ankles", T, on[0]!, on[1]!, PLAYS2.slide);
+    // (Ankle Breaker: he stays down longer. Nobody is home for no longer than ever.)
+    putDown(sim, d, h, "ankles", two ? T + BREAKER.stays : T, on[0]!, on[1]!, PLAYS2.slide);
     // Nobody is home for him until somebody leaves his own man to come.
     a.gone = { e: h.i, until: sim.n + T };
     for (const o of sim.ents) if (o.side === d.side && o !== d) o.late = Math.max(o.late, PLAYS2.help);

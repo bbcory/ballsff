@@ -6,15 +6,16 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
+import { LIMIT, openChrome } from "./chrome";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [out = ".", query = "", many = "900", list = ""] = process.argv.slice(2), N = Number(many), ranges = list.split(",").filter(Boolean).map((x) => x.split("-").map(Number) as [number, number]);
 mkdirSync(out, { recursive: true });
-const lab = await createServer({ configFile: "scripts/gameday/arcade-play.config.ts", root: fileURLToPath(new URL(".", import.meta.url)), cacheDir: `${tmpdir()}/bb-film-foot`, optimizeDeps: { entries: ["foot.html", "career.html"] }, server: { port: 5410 + Math.floor(Math.random() * 40), strictPort: false }, logLevel: "error" });
+const lab = await createServer({ configFile: "scripts/gameday/arcade-play.config.ts", root: fileURLToPath(new URL(".", import.meta.url)), cacheDir: `${tmpdir()}/bb-film-foot`, optimizeDeps: { entries: ["foot.html", "career.html", "rec.html"] }, server: { port: 5410 + Math.floor(Math.random() * 40), strictPort: false }, logLevel: "error" });
 await lab.listen();
 const port = (lab.httpServer!.address() as { port: number }).port, dbg = 9400 + Math.floor(Math.random() * 90);
-const chrome = Bun.spawn(["C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--use-angle=d3d11", "--ignore-gpu-blocklist", `--remote-debugging-port=${dbg}`, `--user-data-dir=${tmpdir()}/bb-film-chrome-${dbg}`, "--no-first-run", "--mute-audio", "--hide-scrollbars", "about:blank"], { stdout: "ignore", stderr: "ignore" });
-const stop = async (why = "") => { if (why) console.log("stopped:", why); Bun.spawnSync(["taskkill", "/F", "/T", "/PID", String(chrome.pid)], { stdout: "ignore", stderr: "ignore" }); process.exit(why ? 1 : 0); };
-setTimeout(() => void stop("time is up"), Number(process.env["SECS"] ?? 540) * 1000);
+const { close } = openChrome("film-chrome", dbg, ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars"]);
+const stop = async (why = "") => { if (why) console.log("stopped:", why); close(); process.exit(why ? 1 : 0); };
+setTimeout(() => void stop("time is up"), LIMIT * 1000);
 for (let i = 0; i < 80 && !(await fetch(`http://127.0.0.1:${dbg}/json/version`).then((r) => r.ok, () => false)); i++) await Bun.sleep(200);
 const SPY = `(() => {
   const V = (window.V = { on: false, t: 0, t0: 0, raf: [], timers: [], id: 1e6 }), real = performance.now.bind(performance), rAF = window.requestAnimationFrame.bind(window), sT = window.setTimeout.bind(window), cT = window.clearTimeout.bind(window), cR = window.cancelAnimationFrame.bind(window), D = Date.now.bind(Date), d0 = D();
@@ -73,6 +74,8 @@ for (let i = 1; i <= N; i++) {
 }
 console.log(`${N} pictures in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 writeFileSync(`${out}/log.json`, (await js("JSON.stringify(window.__log)")) ?? "[]");
+const ms = await js("JSON.stringify(window.__ms ?? null)");
+if (ms && ms !== "null") writeFileSync(`${out}/ms.json`, ms);
 const len = await js("V.wav()");
 if (len) {
   const parts: Buffer[] = []; for (let a = 0; a < len; a += 480000) parts.push(Buffer.from(await js(`V.part(${a}, ${Math.min(480000, len - a)})`), "base64"));

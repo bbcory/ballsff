@@ -63,7 +63,21 @@ function roleScore(p: LabPlayer, u: RoleUsageWeek[] | undefined) {
  * are dropped from the chart (the next man becomes the lead); a lead who is out
  * short-term keeps his job and his backup is flagged as a fill-in.
  */
-export function depthChart(players: LabPlayer[], usage: Record<string, RoleUsageWeek[]> | null | undefined) {
+export function depthChart(players: LabPlayer[], usage: Record<string, RoleUsageWeek[]> | null | undefined): Map<string, RoleInfo> {
+  // (The chart is shared between callers: read it, never change it.)
+  // The same list and the same usage give the same chart, and screens ask for it over and over (the pickup grade asked
+  // once per player on the list: a quarter of a second on a fast computer, over a second on a phone). Kept per list.
+  const byUsage = charts.get(players) ?? charts.set(players, new WeakMap()).get(players)!;
+  const hit = byUsage.get(usage ?? NO_USAGE);
+  if (hit) return hit;
+  const made = buildDepthChart(players, usage);
+  byUsage.set(usage ?? NO_USAGE, made);
+  return made;
+}
+const NO_USAGE = {};
+const charts = new WeakMap<LabPlayer[], WeakMap<object, Map<string, RoleInfo>>>();
+
+function buildDepthChart(players: LabPlayer[], usage: Record<string, RoleUsageWeek[]> | null | undefined) {
   const out = new Map<string, RoleInfo>();
   const groups = new Map<string, LabPlayer[]>();
   for (const p of players) if (p.team && ["QB", ...SHARE_POS].includes(p.pos)) (groups.get(`${p.team}|${p.pos}`) ?? groups.set(`${p.team}|${p.pos}`, []).get(`${p.team}|${p.pos}`)!).push(p);

@@ -37,6 +37,11 @@ import { boardAt, boardSwing, hardness, LET, offBoard } from "./off-board";
 import { Duo } from "./duo";
 import { type Ending, NightEnd } from "./night-end";
 import { Landing } from "./landing";
+import { TakeoverFloor, Trails } from "./takeover-floor";
+import { TakeoverPics } from "./takeover-pics";
+import { FirstDraw, hisOwn, shows } from "./takeover-ready";
+import { sights } from "@/lib/rebuild/nba/play/takeovers";
+import { owns } from "@/lib/rebuild/nba/play/takeovers/base";
 import { PostPairs } from "./post-pairs";
 import { Across, passOf, PASSES, Check, CHECK_GAP, CHECK_LONG, CHECK_SHORT, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -2458,7 +2463,15 @@ export class Court3D {
     else if (own.k === "down") {
       // (Which way he slides is on the game's floor: turned round for the away team, as a wind-up is. The falls drawn for it once they are here.)
       const [x, z] = this.flip ? [-(own.dx ?? 0), -(own.dy ?? 0)] : [own.dx ?? 0, own.dy ?? 0];
-      if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n, ev.slide ? "bk_slide" : "");
+      // (Ankle Breaker: he sits there, and the camera stays on it for half a second.)
+      const brokeHim = ev.k === "down" && ev.how === "ankles" && owns(sim, sim.ents[ev.by], "hot.ply");
+      // (Through Contact: he is knocked back onto his seat, with a flash where they met.)
+      const bumped = ev.k === "down" && ev.how === "stumble" && owns(sim, sim.ents[ev.by], "pure.fin");
+      const [p, q] = bumped ? [this.rigs[ev.e]?.root.position, this.rigs[ev.by]?.root.position] : [];
+      if (p && q) for (const [kind, s1, T] of [["star", 9, 0.34], ["glow", 7, 0.42]] as const) this.fx.spawn(kind, (p.x + q.x) / 2, 4.2, (p.z + q.z) / 2 + 0.6, kind === "star" ? 0xffffff : 0x6fb4ff, 2, s1, T, 1);
+      if (bumped) this.punch = Math.max(this.punch, 0.9);
+      if (brokeHim) this.stands = 0.5;
+      if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n, ev.slide ? "bk_slide" : brokeHim ? "bk_sit" : bumped ? "pf_sat" : "");
       else this.rigs[own.e]?.falls(own.T ?? 60, x, z);
       // (Broken: the man with the ball has a moment to look at him.)
       if (ev.k === "down" && ev.how === "ankles") this.rigs[ev.by]?.admires(this.rigs[ev.e]!.root.position, ev.n);
@@ -2807,6 +2820,28 @@ export class Court3D {
 
   /** A career player's takeover: its emblem on the floor under him while it's on (set by the game screen every frame). */
   under: { key: string; canvas: HTMLCanvasElement; color: string } | null = null;
+  private ownFloor: TakeoverFloor | null = null;
+  private ownTrails = new Trails();
+  private ownPics: TakeoverPics | null = null;
+  private readonly ownFirst = new FirstDraw();
+  private ownMade = "";
+  /** What his takeover will show is made now, with the rest of the court or off the frame, and not the first time it is seen (takeover-ready.ts). */
+  private ownAhead(sim: HoopSim) {
+    const his = hisOwn(sim), key = his ? [...his.ids].sort().join() : "";
+    if (!his || key === this.ownMade) return;
+    this.ownMade = key;
+    const all = his.ids.flatMap((id) => shows(id, his.pl)), pics = all.filter((s) => s.k === "pic");
+    this.ownFloor ??= new TakeoverFloor(this.scene, (x) => this.wx(x), (y) => this.wz(y));
+    if (pics.length) this.ownPics ??= new TakeoverPics(this.scene, (x) => this.wx(x), (y) => this.wz(y));
+    const made = [...this.ownFloor.prepare(all, this.cam), ...(this.ownPics?.prepare(pics, this.cam) ?? [])];
+    // (While the court is being built it is built with it. Later on: off the frame first.)
+    if (this.paints !== 2) return this.ownFirst.add(made);
+    let n = made.length;
+    for (const m of made) this.ready(m, () => void (--n || this.ownFirst.add(made)));
+  }
+  /** Seconds the camera stays where it is. */
+  private stands = 0;
+  private ownColor = new THREE.Color();
   private underArt: { key: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; in: number } | null = null;
   private paintUnder(e: Ent | undefined, dt: number) {
     const art = this.under;
@@ -2861,6 +2896,7 @@ export class Court3D {
     try {
       this.kitsNow = kits;
       this.sync(sim, kits);
+      this.ownAhead(sim);
       const r = this.renderer;
       // (For the picture it will be drawn into: built for the screen it would be built again.)
       r.setRenderTarget(this.picture?.target ?? null);
@@ -2917,7 +2953,7 @@ export class Court3D {
     else if (arcadeMoves()) {
       // (Whoever has it, is shooting it or is about to catch it stays where the game has him.)
       const at = this.room.step(
-        sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp(((e.pl.wt ?? 212) - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0), star: e.shot?.kind === "layup" || e.shot?.kind === "dunk" })),
+        sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp(((e.pl.wt ?? 212) - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0), star: e.shot?.kind === "layup" || e.shot?.kind === "dunk", drawn: this.rigs[i]!.root.position.x + this.rigs[i]!.hipOff.x })),
         dt,
         // (Where the game goes on without a stop the ball changes hands and nobody is put anywhere: they keep the room they had.)
         this.snap || (this.swing <= dt && !(sim.arc?.rules as { flow?: boolean } | undefined)?.flow),
@@ -2953,6 +2989,9 @@ export class Court3D {
       const coming = own.team === 1 && arcadeMoves() ? this.nextMan.step(this.nextIn, own, dt, sim.handler()?.i === own.i) : null;
       const e = coming ?? own;
       cx.has = holder === i;
+      if (i === 0 && holder >= 0) this.rigs[holder]!.chestAt(this.runsAt);
+      const run = holder >= 0 && holder !== i && sim.ents[holder]!.side !== own.side ? sim.ents[holder]! : null;
+      cx.runs = run ? { x: this.wx(run.x), z: this.wz(run.y), vx: this.wx(run.x + run.vx) - this.wx(run.x), vz: this.wz(run.y + run.vy) - this.wz(run.y), ball: cx.ball, chest: this.runsAt } : null;
       // (Once it is in his hands: thrown to him out of the net it is his in the game a good while before that.)
       cx.carry = cx.has && !!sim.park?.check && sim.park.check.given < 0 && this.shown.distanceTo(this.rigs[i]!.root.position) < 4.6;
       cx.guard = sim.mode === "half" && e.side === 1;
@@ -3006,6 +3045,7 @@ export class Court3D {
         cx.show = this.shows = showsOff(this.park(sim)?.still ?? 0, best, this.shows);
       }
       this.rigs[i]!.update(e, cx);
+      if (arcadeMoves()) this.rigs[i]!.keepsHips();
       this.rigs[i]!.sway?.step(dt, this.snap);
     }
     if (arcadeMoves() && !this.staged) this.post.arms(this.rigs, holder);
@@ -3240,6 +3280,15 @@ export class Court3D {
     }
     this.paintUnder(me && !(this.ringOut.visible && cueOn === me) ? me : undefined, dt);
     if (me && this.underArt?.mesh.visible) this.mark.visible = false;
+    // (A takeover with a thing of its own: what of it lies on the floor.)
+    this.ownAhead(sim);
+    this.ownFirst.rest();
+    const own = sights(sim);
+    if (own.length) this.ownFloor ??= new TakeoverFloor(this.scene, (x) => this.wx(x), (y) => this.wz(y));
+    if (this.ownFloor && (own.length || !this.ownFloor.still)) this.ownFloor.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), sim.ents, this.clock, dt, this.cam, this.ball.position);
+    if (own.some((s) => s.k === "pic")) this.ownPics ??= new TakeoverPics(this.scene, (x) => this.wx(x), (y) => this.wz(y));
+    this.ownPics?.show(own, sim.ents, this.cam, this.ball.position, this.rigs);
+    if (own.length) this.ownTrails.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), this.rigs, this.fx, dt);
     const at = landing(sim);
     this.drop.visible = !!at;
     if (at) {
@@ -3291,7 +3340,8 @@ export class Court3D {
     const lookZ = (five ? lerp(deep * 0.62 + 4 - far * 0.02, back - 15, upK) : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
     // (`flow`: where it is going to is settled at once; how it gets there is `turnAt`.)
     const there = this.snap || (!!this.turnAt && this.swing <= dt);
-    const k = there ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
+    this.stands = Math.max(0, this.stands - dt);
+    const k = there ? 1 : this.stands > 0 ? 0 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     // The arcade building is worth seeing: a touch lower and flatter, so the basket and the stands behind it are in the picture.
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, this.arc ? cy * 0.94 : cy, cz), k);
     // (The park: a man who goes that high takes the picture up with him, a little, and it comes back down as he does. Nothing turns.)
@@ -3487,6 +3537,9 @@ export class Court3D {
     }
 
     if (!draw) return;
+    // (Before anything is drawn: a step down gives the canvas another size, and that empties it. After the draw it was one blank picture.)
+    this.adapt(dt);
+    this.ownFirst.next();
     if (this.staged) this.faces.heads(this.cam.position);
     this.renderer.shadowMap.needsUpdate = true;
     this.mirror();
@@ -3497,9 +3550,10 @@ export class Court3D {
       this.picture.kick = this.punch * k;
       this.picture.render(this.renderer, this.scene, this.cam);
     } else this.renderer.render(this.scene, this.cam);
-    this.adapt(dt);
   }
 
+  /** The chest of the man with the ball, as he was drawn last. */
+  private readonly runsAt = new THREE.Vector3();
   /** Step the picture down when frames run long: fewer pixels first, then no shadow map. */
   private adapt(dt: number) {
     // The first seconds are spent building things; don't judge the phone on those.
@@ -3617,6 +3671,8 @@ export class Court3D {
   dispose() {
     // (First, while the men are still in the scene. Or this whole court stays in memory, held by what it shares with the next one: let-go.ts.)
     letGo(this.renderer, this.scene, this.blobGeo);
+    this.ownFloor?.dispose();
+    this.ownPics?.dispose();
     this.guestRig?.rig.dispose();
     this.guestRig = null;
     this.coming.forEach((c) => c?.rig.dispose());

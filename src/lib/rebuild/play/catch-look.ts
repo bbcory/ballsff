@@ -11,14 +11,21 @@ export type CatchLook = "dive" | "jump" | "onehand" | "toe" | "traffic" | "strid
 /** Seconds before the ball arrives that he starts going for it. */
 export const CATCH_LEAD = 0.36;
 
-export function catchLook(c: { dR: number; contested: boolean; kind: ThrowKind; x: number; y: number; hands: number; /** One who goes up for everything. */ up?: boolean }): CatchLook {
+export function catchLook(c: { dR: number; contested: boolean; kind: ThrowKind; x: number; y: number; hands: number; /** One who goes up for everything. */ up?: boolean; /** His takeover keeps his feet in here (`toesIn`). */ toes?: boolean }): CatchLook {
   return c.dR > 1.7 ? "dive"
+    : c.toes ? "toe"
     : (c.contested || c.up) && c.kind !== "bullet" ? "jump"
     : c.dR > 1.15 && c.hands >= 86 ? "onehand"
     : c.x < 3.2 || c.x > FIELD_W - 3.2 ? "toe"
     : c.contested ? "traffic"
     : c.y >= 16 ? "stride"
     : "hands";
+}
+
+/** Sideline King, Back Line (takes/rec.ts): the ball comes down so near the line that it is about his feet. */
+export function toesIn(sim: PlaySim, r: Ent, x: number, y: number): boolean {
+  const t = sim.feetIn(r.id);
+  return !!t && ((t.side !== undefined && Math.min(x, FIELD_W - x) < t.side) || (t.back !== undefined && sim.o.los + y > 110 - t.back));
 }
 
 /** How long he needs to come down with it before anything else can happen to him (seconds). */
@@ -39,5 +46,5 @@ export function comingCatch(sim: PlaySim): { to: Ent; look: CatchLook; by: Ent |
     const d = gap(e);
     if (d < near) [by, near] = [e, d];
   }
-  return { to, look: catchLook({ dR: gap(to), contested: !!by, kind: air.kind, x: air.x1, y: air.y1, hands: to.p.a.cth ?? 70, up: to.p.way === "up" }), by, left };
+  return { to, look: catchLook({ dR: gap(to), contested: !!by, kind: air.kind, x: air.x1, y: air.y1, hands: to.p.a.cth ?? 70, up: to.p.way === "up", toes: toesIn(sim, to, air.x1, air.y1) }), by, left };
 }

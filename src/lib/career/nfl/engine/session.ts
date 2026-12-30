@@ -32,7 +32,8 @@ import { keenOf, keepOf } from "./keen";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { gainOf, playQuality } from "./growth";
 import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
-import { takeOf } from "@/lib/rebuild/play/takes";
+import { GOAL } from "@/lib/rebuild/play/goal";
+import { downsLeft, RULES, takeOf } from "@/lib/rebuild/play/takes";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, onScale, satDown, seriesOf } from "./me";
 
@@ -110,7 +111,7 @@ export const HEAT_OTHER = 0.8;
 const HEAT_LOSS = 0.1;
 /** With the tap: this much of the last quarter left (seconds), and one he never used comes on by itself. */
 const HEAT_LATE = 240;
-/** Receiver against corner: he plays a dozen downs, and in some games none of them in the last four minutes. His whole last quarter, or it would be lost. */
+/** A receiver sees few downs (against his corner, a dozen), and in some games none in the last four minutes. His whole last quarter, or it would be lost. */
 const HEAT_LATE_DUEL = 900;
 /** Receiver against corner: of a hundred snaps, how many look for him, usually and when it matters. */
 const HIS = [10, 30] as const;
@@ -181,6 +182,8 @@ export interface KeptDown {
   oo: { stance: Stance; breaks: (-1 | 1)[] } | null;
   /** He turned his takeover on for it. */
   take: boolean;
+  /** The one moment his takeover waits for came on it (rebuild/play/takes/rule.ts `moment`). */
+  came?: boolean;
 }
 
 export class CareerSession {
@@ -231,6 +234,13 @@ export class CareerSession {
   }
   heat = 0;
   hotLeft = 0;
+  /** Downs it has been on since he tapped it, and whether the one moment it is for has come. */
+  private litFor = 0;
+  private came = false;
+  /** Its usual downs are over and it is still on, for that one moment. */
+  get waitsOn(): boolean {
+    return this.hotLeft > 0 && this.litFor >= this.lasts;
+  }
   private beat: Beat | null = null;
   /** Route help (the person's setting): let go of the stick and he runs the called route by himself. */
   help = false;
@@ -520,7 +530,7 @@ export class CareerSession {
       } else play = this.coachPlay(q);
     }
     // One he never used comes on by itself late in the game.
-    if (this.waiting && q.q >= 4 && q.clock <= (this.few ? HEAT_LATE_DUEL : HEAT_LATE)) this.light();
+    if (this.waiting && q.q >= 4 && q.clock <= (this.few || this.pos === "WR" || this.pos === "TE" ? HEAT_LATE_DUEL : HEAT_LATE)) this.light();
     const down = this.make(q, off, def, play, look, seed);
     const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
     const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
@@ -538,7 +548,7 @@ export class CareerSession {
     return this.sig ? (this.duels ? Math.min(3, this.sig.downs) : this.sig.downs) : 0;
   }
   private light() {
-    if (this.sig) [this.hotLeft, this.heat] = [this.lasts, 0];
+    if (this.sig) [this.hotLeft, this.heat, this.litFor, this.came] = [this.lasts, 0, 0, false];
   }
 
   /**
@@ -558,7 +568,8 @@ export class CareerSession {
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
     const own = this.arcade && this.job === "skill" && cutsOn();
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), ...(own ? { ownCuts: true } : {}), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, take: this.arcade && this.hotLeft > 0 ? takeOf(this.pos, this.sig?.id) : undefined, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : undefined, ...(this.arcade ? { keep: keepOf(this.pos, this.me.id, this.reports, this.grown), arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    const take = this.arcade && this.hotLeft > 0 ? takeOf(this.pos, this.sig?.id) : undefined, twice = !(take && RULES[take].instead);
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), ...(own ? { ownCuts: true } : {}), perks: twice && this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, take, goal: !!this.arcade && GOAL.honest, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : undefined, ...(this.arcade ? { keep: keepOf(this.pos, this.me.id, this.reports, this.grown), arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -671,7 +682,8 @@ export class CareerSession {
     const d = as ?? this.keptDown(report);
     if (!b || !d) return;
     const r: PlayResult = report.result;
-    this.downs.push({ ...d, take: this.took });
+    const down = { ...d, take: this.took };
+    this.downs.push(down);
     this.took = false;
     this.reports.push(report);
     if (this.arcade && this.pos === "QB" && (r.kind === "pass" || r.kind === "inc" || r.kind === "int") && r.target && r.target !== this.me.id) {
@@ -693,7 +705,13 @@ export class CareerSession {
     if (this.sig) {
       if (this.hotLeft > 0) {
         // It is over: the other one is next.
-        if (--this.hotLeft === 0) this.turn++;
+        // (One that waits for its moment stays on for it, takes/rule.ts.)
+        const what = this.arcade ? takeOf(this.pos, this.sig.id) : undefined, waits = what && RULES[what].moment;
+        this.litFor++;
+        this.came ||= as ? !!as.came : !!waits?.(r, { sim: b.down.sim, me: b.down.me });
+        if (this.came) down.came = true;
+        this.hotLeft = downsLeft(this.hotLeft, this.litFor, this.lasts, !!waits, this.came);
+        if (this.hotLeft === 0) this.turn++;
       }
       else {
         // A good play of his own kind (the slice the ability comes from) counts for more, any other for a little less.

@@ -11,6 +11,7 @@
  *   reb  Every ball off the rim is his, and he puts it straight back in.
  */
 import type { Ent, HoopSim } from "./sim";
+import { asBefore, LIVE } from "./takeovers/base";
 
 export type Take = "fin" | "sht" | "ply" | "def" | "reb";
 export const FULL = {
@@ -29,16 +30,21 @@ export const FULL = {
 const OF: Record<string, Take> = { "sig.downhill": "fin", "sig.zone": "sht", "sig.maestro": "ply", "sig.lockin": "def", "sig.glass": "reb" };
 const KINDS: ReadonlySet<string> = new Set(["fin", "sht", "ply", "def", "reb"]);
 
-/** Which one this man has on right now, at full power; null for everybody else. */
-export function taking(sim: HoopSim, e: Ent | null | undefined): Take | null {
+/** The kind of the one this man has on right now, whichever way that kind works; null for everybody else. */
+export function lit(sim: HoopSim, e: Ent | null | undefined): Take | null {
   const c = sim.career;
   if (!c?.tap || !sim.arc || !e || sim.n >= sim.sigUntil || e.team !== c.team || e.pl.id !== c.id) return null;
   const k = e.pl.cx?.kind ?? OF[e.pl.cx?.sig ?? ""];
   return k && KINDS.has(k) ? (k as Take) : null;
 }
+/** Which one he has on at full power, the way all three of a kind share it. Null as well for a kind where each has its own thing by now (takeovers/base.ts LIVE). */
+export function taking(sim: HoopSim, e: Ent | null | undefined): Take | null {
+  const k = lit(sim, e);
+  return k && (!LIVE.has(k) || asBefore(e)) ? k : null;
+}
 /** His teammates get him the ball: any takeover that is about scoring or making others score. */
 export function feeds(sim: HoopSim, me: Ent | null | undefined): boolean {
-  const k = taking(sim, me);
+  const k = lit(sim, me);
   return k === "fin" || k === "sht" || k === "ply";
 }
 /** His takeover is a stopper's: what his team gets out of running the other way before they are back. */

@@ -14,6 +14,7 @@
  * ball; with the ball, dragging on the field steers too, a sideways flick is a
  * juke, up lowers the shoulder, down dives.
  */
+import { REC_SAYS } from "@/lib/rebuild/play/takes/rec";
 import { isBigPlay } from "./big-play";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -26,7 +27,7 @@ import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { drawDuel, drawHole, duelShot, holeShot, inDuel, inHole, overMe, parkWord } from "./duel-hud";
-import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
+import { drawFrame, fitView, Fx, SHOWS, TAG_WAITS, toWorld, type Kit, type View } from "./draw";
 import { arcadeNow, arcadeWord, drawArcade, koSays, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
 import { ArcadeMeter, ArcadePad, DodgeButton } from "./arcade-pad";
 import { CareerPad, padOf, type PadMode } from "./career-pad";
@@ -79,6 +80,7 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean, sfx: typeof p
   else if (e === "snag:early") (sfx.tick(), b("light"));
   else if (e === "juke" || e === "spin" || e === "dive" || e === "lunge" || e === "strip" || e === "swat" || e === "shed") (sfx.juke(), b("light"));
   // Career: the presses a man without the ball makes.
+  else if (REC_SOUND.has(e.split(":").slice(0, 2).join(":")) && !/^take:spin(:none)?$/.test(e)) (sfx.juke(), sfx.star(), b("success"));
   else if (e === "cut:perfect" || e.startsWith("won:") || e === "fit:2" || e.startsWith("jumpgo:") || e === "read:right") (sfx.star(), b("success"));
   else if (e === "cut:good" || e === "cut:none" || e === "cut:fake" || e.startsWith("drive:") || e === "fit:1") (sfx.juke(), b("light"));
   else if (e.startsWith("pancake:") || e.startsWith("chop:")) (sfx.bigHit(), b("medium"));
@@ -247,9 +249,9 @@ function DuelHint({ n, air, asks, how, guard }: { n: number; air: boolean; asks:
 const EARLY = 1;
 const fakes = (s: PlaySim | null, me: string | undefined) => !!s && !!me && s.o.play.kind === "pass" && s.targets.some((e) => e.id === me) && s.ents.some((e) => e.side === "d" && e.man === me);
 /** Said over his stick until he has done it once. */
-function FakeHint() {
+function FakeHint({ up }: { /** The FIRE button is there: above it. */ up: boolean }) {
   return (
-    <div className="pointer-events-none absolute bottom-[152px] left-3 z-10 rounded-2xl bg-foreground px-4 py-2 font-display text-2xl leading-none text-background" style={{ marginLeft: "var(--side-l, 0px)" }}>
+    <div className={`pointer-events-none absolute ${up ? "bottom-[190px]" : "bottom-[152px]"} left-3 z-10 rounded-2xl bg-foreground px-4 py-2 font-display text-2xl leading-none text-background`} style={{ marginLeft: "var(--side-l, 0px)" }}>
       Fake early, right off the line
       <i className="absolute -bottom-1.5 left-10 h-4 w-4 rotate-45 bg-foreground" aria-hidden />
     </div>
@@ -268,6 +270,10 @@ function HoleHint({ n }: { n: number }) {
   );
 }
 
+/** The moment of a receiver's takeover (takes/rec.ts). */
+/** What stands over him for this (`drag:` is the runner's too, `shook:` everybody's: only with this takeover). */
+const recSays = (e: string, what: string) => (e.startsWith("drag:") ? (what === "haul" ? REC_SAYS["drag"] : undefined) : e.startsWith("shook:") ? (what === "gap" ? REC_SAYS["shook"] : undefined) : REC_SAYS[e.startsWith("take:spin") ? e : e.split(":").slice(0, 2).join(":")]);
+const REC_SOUND: ReadonlySet<string> = new Set(["take:double", "take:spin", "take:go", "take:sideline", "take:backline", "take:magnet", "take:jump", "take:above", "take:chains", "take:grip", "take:vise", "take:house", "take:flat"]);
 /** Nothing has happened yet in this down: before the snap, or the very moment of it (the SNAP button). */
 const notYet = (s: PlaySim | null) => !!s && (s.phase === "pre" || s.phase === "motion" || (s.phase === "live" && s.t < 0.05));
 
@@ -883,8 +889,13 @@ export function PlayField({
         if (ears) ears.event(e, s, onD, myMan(s, onD));
         react(e, s, onD, cb.current.buzz, ears ? none : plain, ears ? () => undefined : crowdBed);
       }
+      // A receiver's takeover at its moment: its name over him, and no second word next to it (takes/rec.ts).
+      if (s.o.take) {
+        const by = s.o.take.by, e = frameEvents.find((x) => recSays(x, s.o.take!.what)), says = e && recSays(e, s.o.take.what), was = bits.current.tags.find((t) => t.id === by && t.take);
+        if (says || was) bits.current.tags = [...bits.current.tags.filter((t) => t.id !== by && t.text !== "SPUN HIM!"), says ? { id: by, text: says, life: TAG_WAITS + SHOWS, take: true } : was!];
+      }
       for (const e of cb.current.early?.(s) ?? []) stage.current?.early(s, e);
-      stage.current?.events(s, s.arc ? frameEvents.map(stageWord) : frameEvents);
+      stage.current?.events(s, s.arc ? frameEvents.map((e) => stageWord(e, s.o.take)) : frameEvents);
       // The ball is up: show CATCH, with a ring that closes as it comes down (press as the ring meets the button).
       const up = !onD && s.phase === "air" && !!s.ball.air && (!cb.current.career || s.ball.air.to === cb.current.career.me);
       const mine = ballMine(s);
@@ -1189,7 +1200,7 @@ export function PlayField({
     if (s.phase === "pre" || s.phase === "motion") {
       // A tap on (or near) one of your backs or receivers picks him for a hot route. How near is measured on the
       // screen, in thumb widths: judged in yards, a tap a hair off a small, far-away receiver used to snap the ball.
-      if (cb.current.onPick && s.phase === "pre") {
+      if ((cb.current.onPick || s.o.take?.what === "audible") && s.phase === "pre") {
         const st = stage.current;
         let best: Slot | null = null;
         let bd = 46;
@@ -1207,6 +1218,12 @@ export function PlayField({
           }
           if (d < bd) [best, bd] = [r.role as Slot, d];
         }
+        // (A takeover that changes routes: a tap on a man is that, and a tap on the grass still snaps.)
+        if (best && s.o.take?.what === "audible") {
+          s.reroute(best);
+          if (cb.current.buzz) haptic("light");
+          return;
+        }
         // Arcade: a quick tap always snaps, wherever it lands; holding on a man is what picks him. (A thumb going for the
         // snap used to give the nearest receiver a new route.) With his tray already open a tap still goes to the next man.
         if (best && s.arc && !cb.current.busy) {
@@ -1221,7 +1238,7 @@ export function PlayField({
           hold.current = { id: e.pointerId, timer };
           return;
         }
-        if (best) return cb.current.onPick(best);
+        if (best && cb.current.onPick) return cb.current.onPick(best);
       }
       // With a tray open a tap on the grass only puts it away.
       if (cb.current.busy) return cb.current.onPick?.(null);
@@ -1332,6 +1349,11 @@ export function PlayField({
       s.moveDef(0, 0);
       // A quick tap on the left half during the play: take the defender nearest the ball.
       if (!cb.current.career && s.phase !== "pre" && !s.result && now - t.at < 220 && Math.hypot(px - t.x, py - t.y) <= 12) s.switchDef();
+      // (Career, Travels With Him: a tap on a receiver before the snap, and he is his man. A drag walks him as ever.)
+      if (s.travels && Math.hypot(px - t.x, py - t.y) <= 12) {
+        const [wx, wy] = worldAt(px, py), r = [...s.targets].sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+        if (r && Math.hypot(r.x - wx, r.y - wy) <= 3) s.travel(r.id);
+      }
       if (!cb.current.career && s.phase === "pre" && Math.hypot(px - t.x, py - t.y) <= 12) {
         const [wx, wy] = worldAt(px, py);
         const near = s.ents.filter((x) => x.side === "d").sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
@@ -1491,7 +1513,7 @@ export function PlayField({
       {replaying && <div className={`pointer-events-none absolute right-3 top-[120px] z-20 rounded bg-destructive px-2 py-0.5 ${small("text-[10px]")} font-black uppercase tracking-widest text-destructive-foreground`}>Replay</div>}
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       {inDuel(sim) && (phase === "live" || airNow || theirBall) && <DuelHint n={duels.current} air={airNow || theirBall} asks={asks} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />}
-      {arc && !faked && career?.job === "skill" && (phase === "pre" || phase === "live") && fakes(sim, career.me) && <FakeHint />}
+      {arc && !faked && career?.job === "skill" && (phase === "pre" || (phase === "live" && !airNow)) && fakes(sim, career.me) && <FakeHint up={arcNow.heat >= 10 || arcNow.lit} />}
       {sim?.gap && !sim.gap.said && phase === "run" && <HoleHint n={duels.current} />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {phase === "pre" && !calling && !covered && !locked && (arcNow.heat >= 10 || arcNow.lit) && meter}
