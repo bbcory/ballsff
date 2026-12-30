@@ -6,6 +6,8 @@ import type { CareerSave } from "@/lib/career/contract";
 import type { Kit } from "@/lib/career/core";
 import { clean, teamVars } from "./bits";
 import { HisFigure } from "./his-figure";
+import { light } from "./home-colors";
+import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { haptic } from "@/lib/haptics";
 
 const Numbers = ({ rows }: { rows: Recap["rows"] }) => (
@@ -22,24 +24,24 @@ const Head = ({ children }: { children: string }) => <h2 className="mb-2 mt-5 fo
 
 export function SeasonPage({ recap, kit, save, colors, onDone }: { recap: Recap; kit: Kit; save: CareerSave; colors: { c: string; c2: string; word: string }; onDone: (goal?: SeasonGoal) => void }) {
   const [pick, setPick] = useState<SeasonGoal | null>(null);
+  // The team the season was with: by the time it is read he may be between deals, and would stand in nobody's kit.
+  const club = APP_TEAMS[save.sport].find((t) => t.n === recap.team);
+  const kitColors = club ? { c: club.c, c2: club.c2, word: club.ab } : colors;
+  const bright = clean(light(kitColors.c) < 0.05 ? kitColors.c2 : kitColors.c);
   return createPortal(
-    <div className="rebuild gmd fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-background text-foreground" style={teamVars(colors)} role="dialog" aria-modal="true" aria-label={`Season ${recap.n}`} data-no-pull data-no-swipe-back>
+    <div className="rebuild gmd fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-background text-foreground" style={teamVars(kitColors)} role="dialog" aria-modal="true" aria-label={`Season ${recap.n}`} data-no-pull data-no-swipe-back>
       <div className="mx-auto max-w-md pb-8" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 2rem)" }}>
         {/* The top, in his team's colors: him, the season and the record. */}
-        <header className="relative h-[20rem] overflow-hidden px-4" style={{ paddingTop: "calc(env(safe-area-inset-top) + 0.75rem)", background: `radial-gradient(90% 75% at 72% 38%, color-mix(in oklab, ${clean(colors.c)} 85%, white), transparent 80%), linear-gradient(180deg, color-mix(in oklab, ${clean(colors.c)} 55%, var(--background)), var(--background))` }}>
-          <HisFigure kit={kit} save={save} colors={colors} className="!absolute bottom-0 right-0 top-6 w-[58%]" />
+        <header className="relative h-[20rem] overflow-hidden px-4" style={{ paddingTop: "calc(env(safe-area-inset-top) + 0.75rem)", background: `radial-gradient(90% 75% at 72% 38%, color-mix(in oklab, ${bright} 85%, white), transparent 80%), linear-gradient(180deg, color-mix(in oklab, ${bright} 55%, var(--background)), var(--background))` }}>
+          <HisFigure kit={kit} save={save} colors={kitColors} className="!absolute bottom-0 right-0 top-6 w-[58%]" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-background to-transparent" />
           <button type="button" onClick={() => onDone()} className="absolute right-4 z-10 h-11 rounded-full border border-border bg-background/60 px-4 text-[15px] font-semibold" style={{ top: "calc(env(safe-area-inset-top) + 0.75rem)" }}>
             Skip
           </button>
-          <div className="relative flex h-full max-w-[52%] flex-col justify-end pb-3">
-            <h1 className="font-display text-[4.4rem] leading-[0.82]">
-              Season
-              <br />
-              {recap.n}
-            </h1>
+          <div className="relative flex h-full flex-col justify-end pb-3">
+            <h1 className="whitespace-nowrap font-display text-[4rem] leading-[0.82]">Season {recap.n}</h1>
             {recap.record && <p className="mt-2 font-display text-[2rem] leading-none">{recap.record}</p>}
-            <p className="mt-1 text-[14px] leading-snug">
+            <p className="mt-1 max-w-[52%] text-[14px] leading-snug">
               {recap.team}
               {recap.finish ? `. ${recap.finish.replace(/\.$/, "")}.` : ""}
             </p>
