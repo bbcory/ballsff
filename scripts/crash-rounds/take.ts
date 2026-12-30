@@ -124,7 +124,7 @@ const timed = async (page: string, query: string, none: boolean, want: number[],
   await c.close();
   return { ms, at, notes, inStage };
 };
-for (const [page, query] of STUTTER && !process.env["REAL"] && !process.env["OTHER"] ? WHAT.filter((w) => !only || w[1].includes(only)) : []) {
+for (const [page, query] of STUTTER && !process.env["REAL"] && !process.env["OTHER"] && !process.env["KICK"] ? WHAT.filter((w) => !only || w[1].includes(only)) : []) {
   const name = query.replace(/^(pos=\w+&take=|id=)/, "").replace(/[&=].*$/, "");
   const on = await timed(page, query, false, []);
   if (!on.at.length) { console.log(`SUMMARY stutter ${name}: no moment came in ${on.ms.length} pictures`); continue; }
@@ -209,6 +209,20 @@ if (process.env["OTHER"]) {
   for (const [v, a] of Object.entries(took)) console.log(`SUMMARY loadgame ${v} middle of ${a.length}: ${[...a].sort((x, y) => x - y)[a.length >> 1]} ms (${a.join(", ")})`);
   two.kill();
 }
+// (KICK=1: a field goal on the kicking screen: aim, kick, and what is on screen before and after.)
+if (process.env["KICK"]) {
+  const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
+  const p = await c.newPage(), errs: string[] = [];
+  p.on("pageerror", (e: any) => errs.push(e.message.slice(0, 200)));
+  await p.goto(`${home}arcade-play.html?arcade=1&go=kick`, { timeout: 200000 });
+  const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); await x.dispatchEvent("pointerdown", { pointerId: 1, bubbles: true }); };
+  const shot = (n: string) => p.screenshot({ path: `${out}/kick-${n}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+  let how = "kicked";
+  try { await p.waitForTimeout(8000); await shot("1-aim"); await press(/set aim/i); await p.waitForTimeout(1200); await shot("2-power"); await press(/^kick$/i); for (let i = 3; i <= 7; i++) { await p.waitForTimeout(900); await shot(`${i}-after`); } } catch (e: any) { how = `did not get to kick: ${String(e.message).slice(0, 160)}`; await shot("stuck"); }
+  console.log(`SUMMARY field goal: ${how}; ${errs.length ? "errors " + errs.slice(0, 3).join(" | ") : "no errors"}; screen says: ${(await p.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 160)).catch(() => "nothing"))}`);
+  await c.close();
+}
 // (STEPS=1, basketball: a game with a takeover's page, on the real clock, its frames made slow until the court lowers its quality.)
 if (process.env["STEPS"] && !foot) {
   const { watchSteps, tellSteps } = await import("./steps");
@@ -226,7 +240,7 @@ if (process.env["STEPS"] && !foot) {
   await p.screenshot({ path: `${out}/after-steps.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
   await c.close();
 }
-for (const [page, query] of STUTTER || process.env["STEPS"] || process.env["OTHER"] ? [] : WHAT.filter((w) => !only || w[1].includes(only))) {
+for (const [page, query] of STUTTER || process.env["STEPS"] || process.env["OTHER"] || process.env["KICK"] ? [] : WHAT.filter((w) => !only || w[1].includes(only))) {
   const name = query.replace(/^(pos=\w+&take=|id=)/, "").replace(/[&=].*$/, "");
   const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });

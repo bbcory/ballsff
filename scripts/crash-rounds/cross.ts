@@ -32,6 +32,9 @@ await press(/^(Go to the City|Back to the City|City|Back to City)$/);
 let f: any = null;
 for (let i = 0; i < 900; i++) { f = p.frames().find((x: any) => x.url().includes("park-town.html")); if (f && (await f.evaluate(() => document.title === "done" && !!(window as any).TOWN).catch(() => false))) break; f = null; await p.waitForTimeout(200); }
 if (!f) { console.log("SUMMARY the town never stood"); process.exit(0); }
+// (From the tap on City to the first whole second in which no picture took over 50 ms.)
+const smooth = await f.evaluate(() => new Promise<number>((ok) => { const began = performance.now(); let was = began, from = began; const go = () => { const n = performance.now(); if (n - was > 50) from = n; was = n; if (n - from >= 1000) return ok(n - began); if (n - began > 60000) return ok(-1); requestAnimationFrame(go); }; requestAnimationFrame(go); })).catch(() => -1);
+console.log(`SUMMARY tap to the first smooth second: ${smooth < 0 ? "none within a minute of standing" : `${((Date.now() - t0) / 1000).toFixed(1)} s (${(smooth / 1000).toFixed(1)} s after the street stood)`}`);
 // Where he is and stands, by the street he is in; null while a page no longer answers.
 const at = async (): Promise<{ part: string; x: number; z: number; yaw: number } | null> => Promise.race([
   f.evaluate(() => { const w = window as any, part = w.TOWN.town.at, me = w.WALK; return { part, x: me.x, z: me.z, yaw: me.yaw }; }).catch(() => null),

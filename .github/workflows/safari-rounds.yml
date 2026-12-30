@@ -14,10 +14,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: mend-rim, n: 1, sport: basketball, stutter: 1, only: hot.def, sha: 50fe740f6eb69438c6f54c6ba6a7457375f9e222 }
-          - { kind: takes, version: mend-rim, n: 2, sport: basketball, stutter: 1, only: hot.def, sha: 50fe740f6eb69438c6f54c6ba6a7457375f9e222 }
-          - { kind: takes, version: mend-shoot, n: 1, sport: basketball, stutter: 1, only: pure.sht, sha: 50fe740f6eb69438c6f54c6ba6a7457375f9e222 }
-          - { kind: takes, version: mend-load, n: 1, sport: basketball, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466, sha2: 50fe740f6eb69438c6f54c6ba6a7457375f9e222 }
+          - { kind: cross, version: seven-13, n: 1, crossings: "4", faces: 1, hour: "13", sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
+          - { kind: cross, version: seven-18, n: 1, crossings: "4", faces: 1, hour: "18", sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
+          - { kind: cross, version: seven-22, n: 1, crossings: "4", faces: 1, hour: "22", sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
+          - { kind: takes, version: seven-rim, n: 1, sport: basketball, only: hot.def, sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
+          - { kind: takes, version: seven-blitz, n: 1, sport: football, only: hot.blitz, sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
+          - { kind: takes, version: seven-kick, n: 1, sport: basketball, kick: 1, sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
+          - { kind: smooth, version: seven-field, n: 1, sha: daa91735568192884de3acf1229b47f292f18c09, sha2: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -163,6 +166,7 @@ jobs:
           STEPS: ${{ matrix.steps }}
           LOOK: ${{ matrix.look }}
           REAL: ${{ matrix.real }}
+          KICK: ${{ matrix.kick }}
         run: |
           # (An older version without the film pages gets this version's, over its own game code.)
           if [ -n "${{ matrix.film }}" ]; then git -C app fetch -q --depth 1 origin ${{ matrix.film }} && git -C app checkout -q FETCH_HEAD -- scripts/film; fi
