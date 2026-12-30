@@ -31,7 +31,7 @@ for (let k = process.env["WARM"] ? 0 : 1; k <= TIMES; k++)
     const p = await c.newPage();
     const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); await x.click({ timeout: 60000 }); };
     try {
-      await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=nfl`, { timeout: 200000 });
+      await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=${process.env["SPORT"] || "nfl"}`, { timeout: 200000 });
       if (process.env["START"] !== "coral") { await press(/^Decide$/); await press(/^Extra reps/); }
       await p.waitForTimeout(3000);
       asked = Date.now();
