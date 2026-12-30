@@ -14,13 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: look-13, n: 1, crossings: "0", faces: 1, hour: "13", sha: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
-          - { kind: cross, version: look-18, n: 1, crossings: "0", faces: 1, hour: "18", sha: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
-          - { kind: cross, version: look-22, n: 1, crossings: "0", faces: 1, hour: "22", sha: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
-          - { kind: load, version: look-coral, n: 1, times: 6, start: coral, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, sha2: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
-          - { kind: cross, version: look-ten-live, n: 1, crossings: "10", sha: 38c841621541b559066c0e3ff7d1108ee221aa8a }
-          - { kind: cross, version: look-ten-new, n: 1, crossings: "10", sha: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
-          - { kind: smooth, version: look-field, n: 1, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, sha2: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
+          - { kind: takes, version: qb-look-free, n: 1, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: qb-look-held, n: 1, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466, look: 1 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -164,6 +159,7 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
           STUTTER: ${{ matrix.stutter }}
           STEPS: ${{ matrix.steps }}
+          LOOK: ${{ matrix.look }}
         run: |
           # (An older version without the film pages gets this version's, over its own game code.)
           if [ -n "${{ matrix.film }}" ]; then git -C app fetch -q --depth 1 origin ${{ matrix.film }} && git -C app checkout -q FETCH_HEAD -- scripts/film; fi

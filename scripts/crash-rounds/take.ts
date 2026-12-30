@@ -74,11 +74,13 @@ const b = await webkit.launch({ headless: true });
 /** Each drawn picture's own time, 1/60 s of the game apart (so the game never thinks the phone is slow and steps its quality down), with the court waited for. */
 const timed = async (page: string, query: string, none: boolean, want: number[], shots: number[] = []) => {
   const notes: [number, string][] = [], inStage: number[] = [];
+  let look = "";
   let state = "";
   const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
   await c.addInitScript(() => { (window as any).__real = performance.now.bind(performance); });
   if (foot) await c.addInitScript(clock);
+  if (process.env["LOOK"]) await c.addInitScript(() => { (window as any).__LOOK = 1; });
   const p = await c.newPage();
   await p.goto(`${home}${page}.html?arcade=1&${query}${none ? "&none=1" : ""}`, { timeout: 200000 });
   const ms: number[] = [], at: number[] = [];
@@ -106,13 +108,15 @@ const timed = async (page: string, query: string, none: boolean, want: number[],
           const L = w.__log ?? [], S = w.__sim;
           for (w.__seen ??= 0; w.__seen < L.length; w.__seen++) said.push([out.length - 1, String(L[w.__seen].e ?? L[w.__seen].k)]);
           if (S) said.push([out.length - 1, `state take=${S.take} phase=${S.phase}`]);
+          const G = w.__stage;
+          if (G) said.push([out.length - 1, `look level=${G.pace?.level} width=${G.renderer?.domElement.width}`]);
         }
       }
       return { out, hits, said, own };
     }, [foot, n]).catch(() => null);
     if (!s) continue;
     for (const h of s.hits) if (!at.length || ms.length + h - at.at(-1)! > 90) at.push(ms.length + h);
-    for (const [i, e] of s.said) { if (e.startsWith("state")) { if (e === state) continue; state = e; } notes.push([ms.length + i, e]); }
+    for (const [i, e] of s.said) { if (e.startsWith("look")) { if (e === look) continue; look = e; } else if (e.startsWith("state")) { if (e === state) continue; state = e; } notes.push([ms.length + i, e]); }
     ms.push(...s.out); inStage.push(...s.own);
     if (s.out.length && shots.includes(ms.length - 1)) await p.screenshot({ path: `${out}/picture-${ms.length - 1}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
     if (shots.length ? ms.length > Math.max(...shots) : none ? ms.length > Math.max(...want) + 90 : at.length >= 2 && (extra += s.out.length) > 90) break;
@@ -129,6 +133,7 @@ for (const [page, query] of STUTTER ? WHAT.filter((w) => !only || w[1].includes(
   const worst = (all: number[], i: number) => Math.round(Math.max(0, ...all.slice(Math.max(0, i - 30), i + 31)));
   const usual = (all: number[]) => { const m: number[] = []; for (let i = 120; i + 61 <= all.length; i += 61) m.push(Math.max(...all.slice(i, i + 61))); m.sort((a, b) => a - b); return Math.round(m[m.length >> 1] ?? 0); };
   console.log(`SUMMARY stutter ${name}: ${on.at.slice(0, 2).map((i, n) => `moment ${n + 1} (picture ${i}): longest ${worst(on.ms, i)} ms, without takeover ${worst(off.ms, i)} ms`).join("; ")}; usual longest in any second ${usual(on.ms)} ms (without ${usual(off.ms)} ms)`);
+  console.log(`SUMMARY look ${name}: every change of level or width: ${on.notes.filter(([, e]) => e.startsWith("look")).map(([i, e]) => `${i}:${e.slice(5)}`).join(" | ")}`);
   const early = (all: number[]) => `${Math.round(Math.max(0, ...all.slice(0, 120)))} ms (next longest ${Math.round([...all.slice(0, 120)].sort((a, b) => b - a)[1] ?? 0)})`;
   console.log(`SUMMARY stutter ${name}: first two seconds of the first down (it lights there): longest ${early(on.ms)}, without takeover ${early(off.ms)}`);
   // (The longest picture around the second moment: what happened there, and the pictures before, at and after it.)
@@ -162,6 +167,7 @@ for (const [page, query] of STUTTER || process.env["STEPS"] ? [] : WHAT.filter((
   await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
   await c.addInitScript(hook);
   if (foot) await c.addInitScript(clock);
+  if (process.env["LOOK"]) await c.addInitScript(() => { (window as any).__LOOK = 1; });
   const p = await c.newPage(), errs: string[] = [];
   p.on("pageerror", (e: any) => errs.push(e.message.slice(0, 160)));
   p.on("crash", () => errs.push("PAGE DIED"));
