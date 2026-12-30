@@ -61,10 +61,11 @@ const came = (_: unknown, { sim }: Ctx) => !!sim.takeMemo["came"];
 const goesUp = (pressed: number | null, sim: Ctx["sim"]) => pressed === UP || !sim.ball.air;
 const cap = (which: keyof typeof REC.most, men: number) => REC.most[which][men > 1 ? 1 : 0]!;
 /** Two of them where it comes down (or round him, as long as nobody has thrown it). */
-const crowded = ({ sim, me }: Ctx) => {
+const atBall = ({ sim, me }: Ctx) => {
   const at = sim.ball.air?.to === me.id ? { x: sim.ball.air.x1, y: sim.ball.air.y1 } : me;
-  return sim.ents.filter((d) => d.side === "d" && d.stun <= 0 && Math.hypot(d.x - at.x, d.y - at.y) < REC.above.room).length > 1;
+  return sim.ents.filter((d) => d.side === "d" && d.stun <= 0 && Math.hypot(d.x - at.x, d.y - at.y) < REC.above.room).length;
 };
+const crowded = (ctx: Ctx) => atBall(ctx) > 1;
 /** The ball is coming down in the red zone (or he is there, as long as nobody has thrown it). */
 const inEnd = ({ sim, me }: Ctx) => sim.o.los + (sim.ball.air?.to === me.id ? sim.ball.air.y1 : me.y) >= REC.backline.from;
 /** The ball is coming down by the sideline (or he is there, as long as nobody has thrown it). */
@@ -158,7 +159,13 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
   },
   jump: {
     instead: true,
-    catching: (x, { sim }) => ({ ...x, jump: x.jump + (goesUp(x.pressed, sim) ? REC.jump.sure : 0) }),
+    catching: (x, { sim, me }) => {
+      const up = goesUp(x.pressed, sim);
+      if (sim.ball.air) sim.takeMemo["jump"] = up && atBall({ sim, me }) ? 1 : 0;
+      return up ? { ...x, jump: x.jump + REC.jump.sure } : x;
+    },
+    // (Somebody was there and he took it off him.)
+    kept: (keep, { sim }) => (sim.takeMemo["jump"] && sim.takeSaid("take:jump"), keep),
     most: (most, { men, pressed }, { sim }) => (goesUp(pressed, sim) ? cap("jump", men) : most),
   },
   above: {

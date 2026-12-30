@@ -27,6 +27,6 @@ export function recThumb(d: CareerDown, skill: number, rng: Rng, which: string, 
     for (const e of [...sim.events, ...(sim.pressed ?? [])] as string[]) void e;
   };
   const say = sim.say.bind(sim);
-  sim.say = (...e: string[]) => { for (const x of e) (x.startsWith(`lean:${me.id}`) && add("bit")), (x.startsWith("take:double") && add("paid")), x === "take:spin" && add("fakes"), x === "take:spin:none" && add("bit"), x === "take:spin:won" && add("paid"), (x === "take:go" || x === "take:sideline" || x === "take:backline" || x === "take:magnet" || x === "take:above") && add("paid"); say(...e); };
+  sim.say = (...e: string[]) => { for (const x of e) (x.startsWith(`lean:${me.id}`) && add("bit")), (x.startsWith("take:double") && add("paid")), x === "take:spin" && add("fakes"), x === "take:spin:none" && add("bit"), x === "take:spin:won" && add("paid"), (x === "take:go" || x === "take:sideline" || x === "take:backline" || x === "take:magnet" || x === "take:jump" || x === "take:above") && add("paid"); say(...e); };
   return thumbDown(d, skill, rng);
 }

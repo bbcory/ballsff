@@ -79,7 +79,7 @@ const LAND = GUARD.contact;
 /** What a receiver's takeover throws up when its moment comes (takes/rec.ts): how high (yards), how many, how wide, what color. */
 const TURF = 0x3f7a34, GOLD_DUST = 0xffd21f;
 const REC_BURST: Record<string, readonly [number, number, number, number]> = {
-  "take:spin:won": [0.15, 26, 6, TURF], "take:go": [0.15, 34, 7, TURF], "take:sideline": [0.15, 22, 4, 0xf2f2ee], "take:backline": [0.15, 22, 4, 0xf2f2ee], "take:magnet": [1.7, 24, 5, GOLD_DUST], "take:above": [2.6, 40, 7, GOLD_DUST],
+  "take:spin:won": [0.15, 26, 6, TURF], "take:go": [0.15, 34, 7, TURF], "take:sideline": [0.15, 22, 4, 0xf2f2ee], "take:backline": [0.15, 22, 4, 0xf2f2ee], "take:magnet": [1.7, 24, 5, GOLD_DUST], "take:jump": [2.4, 26, 5, GOLD_DUST], "take:above": [2.6, 40, 7, GOLD_DUST],
 };
 /** The frame a corner's shoulder is in the man (cbPop, cbPopOff). */
 const POP = 4;

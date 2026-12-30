@@ -1,3 +1,4 @@
+import { catchLook } from "../catch-look";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
@@ -110,5 +111,9 @@ describe("a receiver's takeovers", () => {
     const at = (los: number) => catching({ o: { los }, ball: { air: { to: "me", x1: 20, y1: 12 } } }), rule = RULES.backline;
     expect([rule.most!(0.7, { men: 1, pressed: 1 }, at(70)), rule.most!(0.7, { men: 1, pressed: 1 }, at(60))]).toEqual([REC.most.backline[0], 0.7]);
     expect([rule.miss!(2, at(90)), rule.miss!(2, at(60))]).toEqual([2 * REC.backline.reach, 2]);
+  });
+  it("with his feet at the line it is a toe catch, unless he has to dive; nobody else's changes", () => {
+    const c = { dR: 0.4, contested: true, kind: "touch" as const, x: 25, y: 10, hands: 80 };
+    expect([catchLook({ ...c, toes: true }), catchLook({ ...c, toes: true, dR: 2 }), catchLook(c)]).toEqual(["toe", "dive", "jump"]);
   });
 });
