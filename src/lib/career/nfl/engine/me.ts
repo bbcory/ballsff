@@ -21,7 +21,7 @@ const REAL = 27 / 35;
  * Counted on single runs, scripts/gameday/lane-runs.ts: 8.1 yards a run as an 87, 6.2 as a 90, 5.3 as a 93; over seasons with a takeover a 90 still had 1,850 to 1,990 yards, best 2,351. (The 87 is from before the lit lane: minded as the 95 on his card he had 1.9.)
  * It comes in from 80 up: a back on his way there is minded exactly as he was, and never as more than his card says.
  */
-export const MINDED = { honest: true };
+export const MINDED = { honest: false };
 const REAL_BACK = 32 / 35, FROM = 80;
 const backAs = (ovr: number) => REAL + (REAL_BACK - REAL) * Math.max(0, Math.min(1, (ovr - FROM) / (95 - FROM)));
 /** The career player as a Rebuild player, at today's ratings. */

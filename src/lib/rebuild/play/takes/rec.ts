@@ -11,7 +11,7 @@ export type RecTake = "double" | "spin" | "go" | "sideline" | "magnet" | "jump" 
  * THE SWITCH for the career's harder covered catches (sim.ts COVERED): a ball with a man on it is caught 70 of 100 at most. Off: as it was, and the takeovers that win such balls (`NEEDS_CAP`) are what
  * they were before they had a rule of their own, because then there is nothing for them to win.
  */
-export const CATCH_CAP = { on: true };
+export const CATCH_CAP = { on: false };
 export const NEEDS_CAP: ReadonlySet<string> = new Set<RecTake>(["magnet", "jump", "above"]);
 
 export const REC_IDS: Record<string, RecTake> = { "hot.route": "double", "hot.yac": "spin", "main.yac": "go", "main.move": "go", "hot.jump": "sideline", "main.hands": "magnet", "main.jump": "jump", "pure.jump": "above" };

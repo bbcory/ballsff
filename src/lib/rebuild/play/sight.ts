@@ -29,12 +29,12 @@ const LOOK = 54, GO = 30;
  * THE SWITCH. true: the lane is an honest guess, what a runner sees at a glance (`glance`). false: as it was, the best of seven copies of the down played almost a second ahead, with
  * everything the defense was still going to do in it. That light was never wrong: a back who followed it ran for 2,125 yards a season on average (the record is 2,105).
  */
-export const LANE = { honest: true };
+export const LANE = { honest: false };
 /**
  * THE SWITCH for the last man. true: on a career player's own runs the deepest safety stays over the top: he keeps his distance and meets him, and only then goes for him. false: as it
  * was, both safeties came down into the crowd, and 12 yards on there was nobody left in front of him (nearly every second run of 20 yards went all the way).
  */
-export const DEEP = { honest: true };
+export const DEEP = { honest: false };
 /** So far in front of him (yards) until he is this near, and up to this far past the line. */
 export const LAST = { cushion: 7, meets: 3, until: 22 };
 
