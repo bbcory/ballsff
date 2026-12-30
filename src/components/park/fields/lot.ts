@@ -698,11 +698,11 @@ export function make(
       const wall = col(["#3b2a36", "#2d2f44", "#44313a", "#2a2a3e"][(i + (s > 0 ? 1 : 0)) % 4]!);
       if (S) row.push({ i, x: s * SHOP, z, turn: s > 0 ? 0 : Math.PI, tall });
       if (S) {
-        // Behind the row, pale with distance, a second one (its floors as bands), and a palm on the pavement before every other house.
+        // Behind the row, pale with distance, a second one (its floors as bands), and a palm on the pavement between two houses, where no sign stands out.
         const back = 74 + ((i * 29) % 5) * 9;
         box(hard, 40, back, 66, by("#1d1a3a", "#a9bdd4"), s * (SHOP + 130), back / 2, z - 30, { r: 0.4 });
         for (let y = 18; y < back - 6; y += 11) box(hard, 0.4, 3.4, 58, by("#2b2850", "#8aa0c0"), s * (SHOP + 109.8), y, z - 30, { r: 0.1 });
-        if (i % 2 === (s > 0 ? 1 : 0)) palm(hard, bk, roll(900 + i * 2 + s), s * (WALK + 6), z - 30, 34 + ((i * 3) % 4) * 3, -s * 0.35);
+        if (i % 2 === (s > 0 ? 1 : 0)) palm(hard, bk, roll(900 + i * 2 + s), s * (WALK + 6), z + 30, 34 + ((i * 3) % 4) * 3, -s * 0.35);
       }
       else box(hard, 64, tall, 58, D ? col(["#b7805f", "#8c9fb4", "#cfae86", "#a3705f"][(i + (s > 0 ? 1 : 0)) % 4]!) : wall, s * (SHOP + 32), tall / 2, z, { r: 0.4 });
       const face = s * (SHOP - 0.4);
