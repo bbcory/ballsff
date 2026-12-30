@@ -1,6 +1,7 @@
 // The basketball part of town as pictures: /hoops.html?place=street|gym&hour=day|night&w=844&h=390 (corner-serve.ts serves it, hoops-shot.ts takes
 // them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
+import { fitted } from "./slice";
 import { SIGN_TOP } from "./out";
 import { nextAt, second } from "./next-mark";
 import { ElsewhereTale } from "./elsewhere-tale";
@@ -131,15 +132,8 @@ async function stand(id: Id, rest?: () => Promise<void>) {
 }
 type Stand = Awaited<ReturnType<typeof stand>>;
 const t0 = performance.now();
-/** (With Coral Street walked in front of it: a few milliseconds of it between the pictures.) */
-const breath = () => {
-  let since = performance.now();
-  return async () => {
-    if (performance.now() - since < 5) return;
-    await new Promise((ok) => requestAnimationFrame(ok));
-    since = performance.now();
-  };
-};
+/** (With Coral Street walked in front of it: a few milliseconds of it between the pictures, more while they come on time: slice.ts.) */
+const breath = () => fitted();
 let now = await stand(q.get("place") === "gym" ? "gym" : "street", town.on ? breath() : undefined);
 stats["firstMs"] = Math.round(performance.now() - t0);
 Object.assign(stats, now.place.counts);
@@ -233,16 +227,10 @@ async function ready(id: Id | "coral" | null) {
   next = nextId = null;
   if (!id) return;
   building = id;
-  let since = performance.now();
-  const t = since;
+  const t = performance.now();
   /** The longest pieces of it (ms), for STATS. */
   const pieces: [string, number][] = [];
-  const rest = async () => {
-    if (performance.now() - since < 5) return;
-    pieces.push([new Error().stack?.split("\n")[2]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "", Math.round(performance.now() - since)]);
-    await new Promise((ok) => requestAnimationFrame(ok));
-    since = performance.now();
-  };
+  const rest = fitted((ms) => void pieces.push([new Error().stack?.split("\n")[3]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "", Math.round(ms)]));
   try {
     if (id === "coral") {
       await town.coral?.build(rest);
@@ -283,13 +271,8 @@ if (town.on) {
     building = "street";
     try {
     const t = performance.now();
-    let since = t, worst = 0;
-    const rest = async () => {
-      if (performance.now() - since < 5) return;
-      worst = Math.max(worst, performance.now() - since);
-      await new Promise((ok) => requestAnimationFrame(ok));
-      since = performance.now();
-    };
+    let worst = 0;
+    const rest = fitted((ms) => void (worst = Math.max(worst, ms)));
     if (part === "field") {
       letCage();
       now?.gone();
