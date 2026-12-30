@@ -7,7 +7,6 @@
 import * as THREE from "three";
 import { EDGE, EDGE_GLSL } from "./edge";
 import { type Athlete, BI, fingerSkin, hostOf, shaper } from "./athlete";
-import { ears } from "./ears";
 import { even, rounded } from "./round";
 import type { HeroPart } from "./hero-data";
 import { ARCADE_FILES, ARCADE_LEVELS, ARCADE_SHAPES, ARCADE_UP as UP } from "./arcade-data";
@@ -176,8 +175,8 @@ export function decode(bin: ArrayBuffer, level: number, what: Record<string, Her
       }
     }
     if (name === "skin") fingerSkin(v, (i, k) => rest[i * 3 + k]!, d.bi, d.bw, "arcade"), jawWithHead(d);
-    // (The biggest head is seen close: it has ears of its own shape, and its few large triangles on jaw and neck are made round.)
-    out[name] = name === "skin" && level === 0 ? rounded(ears(d, UP), UP + 0.81) : d;
+    // (The biggest head is seen close: its few large triangles on jaw and neck are made round.)
+    out[name] = name === "skin" && level === 0 ? rounded(d, UP + 0.81) : d;
   }
   return out;
 }
