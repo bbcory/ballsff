@@ -788,7 +788,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         day /= 1.0 + 0.3 * max(max(day.r, max(day.g, day.b)) - 0.45, 0.0) * road;
         // (Gold where the sun lies on the tar, a clear blue one can see into where it doesn't; what is painted on it stays as it is. High sun: whiter.)
         float most = max(pt.r, max(pt.g, pt.b)), tarOn = road * (1.0 - smoothstep(0.22, 0.5, most)) * (1.0 - smoothstep(0.35, 0.6, (most - min(pt.r, min(pt.g, pt.b))) / max(most, 0.001)));
-        day *= mix(mix(vec3(1.0), mix(vec3(1.34, 1.2, 0.98), vec3(1.36, 1.22, 1.0), uHigh), tarOn), mix(vec3(1.15, 1.25, 1.42), vec3(2.0, 2.6, 3.3), tarOn), clamp(sh, 0.0, 1.0));
+        day *= mix(mix(vec3(1.0), mix(vec3(1.34, 1.2, 0.98), vec3(1.36, 1.22, 1.0), uHigh), tarOn), mix(vec3(1.35, 1.45, 1.55), vec3(2.0, 2.6, 3.3), tarOn), clamp(sh, 0.0, 1.0));
         vec3 pools = lt.rgb * lt.rgb; pools *= (0.12 + 2.6 * max(pools.r, max(pools.g, pools.b))) * vec3(2.6, 1.8, 1.05);
         float sheenN = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), moon), 0.0), 20.0);
         // The road was hosed at dusk: where it is still wet the lamps and the shop windows lie in it, drawn out toward you.
