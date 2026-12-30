@@ -1054,7 +1054,8 @@ class Cage extends Spot {
 
       // Palms along the far pavement and away down the street behind the basket, in front of the houses.
       for (const side of [-1, 1])
-        for (const [x, z, tall] of [[GAP - 3, -FAR - 2.5, 23], [GAP - 3, -SHOPS - 46, 27]] as const) {
+        // (On the left the near one stands further out, clear of the sign that hangs down that side of the street.)
+        for (const [x, z, tall] of [[side < 0 ? GAP + 7 : GAP - 3, -FAR - 2.5, side < 0 ? 15 : 23], [GAP - 3, -SHOPS - 46, 27]] as const) {
           const [px, , pz] = P(side * x, 0, z);
           palm(hard, bk, roll(x + z + side + 400), px, pz, tall, -Math.sign(px) * 0.3);
         }
