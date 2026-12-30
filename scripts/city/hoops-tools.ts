@@ -214,6 +214,8 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   };
   /** Hoops' own pictures (hoops-paint.ts), on a sheet of their own. */
   const G = new Faces(H);
+  /** The same pictures, seen from their front only: a board with a face each way, so neither shows under the other. */
+  const G1 = new Faces(H);
   /** A tall pole with a white lamp that looks at (tx, tz): a court's own light. */
   const flood = (x: number, z: number, h: number, tx: number, tz: number, wide = 17) => {
     tube(x, z, 0, h, 0.36, 0.22, steel);
@@ -227,7 +229,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
       beams.push({ from: [x + ux * 1.6, h - 2, z + uz * 1.6], to: [x + (tx - x) * 0.55, 0.3, z + (tz - z) * 0.55], r0: 1, r1: wide, c: c3(0.4, 0.47, 0.62) });
     }
   };
-  return { U, skin, H, T, F, C, X, G, L, K, M, D, sheet, holes, own, casters, halos, beams, pits, night, rnd, lamps, up, bulb, paleBulb, steel, box, tube, bar, ball, block, sub, mid, flats, slab, ledge, pane, pushed, awning, slung, post, palm, fence, leaf: (a: V3, b: V3, tall = 12) => fence(a, b, tall, XT), XT, hoop, flood };
+  return { U, skin, H, T, F, C, X, G, G1, L, K, M, D, sheet, holes, own, casters, halos, beams, pits, night, rnd, lamps, up, bulb, paleBulb, steel, box, tube, bar, ball, block, sub, mid, flats, slab, ledge, pane, pushed, awning, slung, post, palm, fence, leaf: (a: V3, b: V3, tall = 12) => fence(a, b, tall, XT), XT, hoop, flood };
 }
 export type Tools = ReturnType<typeof tools>;
 
@@ -386,6 +388,12 @@ export async function finishPlace(k: Tools, o: {
   const { walls: wallTex, cuts: cutTex, own: ownTex } = textures(o.aniso);
   for (const make of [() => k.U.mesh(keep, u, o.aniso, true), () => k.T.mesh(keep, u.n, daylight, true), () => k.F.mesh(wallTex, "solid", keep, u, daylight, "whole"), () => k.G.mesh(ownTex, "solid", keep, u, daylight, "whole"), () => k.C.mesh(cutTex, "cut", keep, u, daylight, "whole"), () => k.X.mesh(cutTex, "blend", keep, u, daylight), () => k.XT.mesh(cutTex, "blend", keep, u, daylight, true)]) {
     group.add(make());
+    await o.rest();
+  }
+  if (k.G1.triangles) {
+    const one = k.G1.mesh(ownTex, "solid", keep, u, daylight, "whole");
+    (one.material as THREE.ShaderMaterial).side = THREE.FrontSide;
+    group.add(one);
     await o.rest();
   }
   if (halos.length) group.add(pass.glows(halos, u.t));
