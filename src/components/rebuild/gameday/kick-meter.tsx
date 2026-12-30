@@ -181,7 +181,7 @@ export function KickMeter({
           if (early.t > 0.22) (mine.t = early.t), (off[0] = ball.x), (off[1] = ball.y), (off[2] = ball.z);
         }
         // (By hand: the leg starts with the pull, and the ball leaves when the foot gets there, however early the thumb let go.)
-        if (wound.current) woundAt += dt;
+        if (wound.current) (woundAt += dt), (fake.t = woundAt);
         const waits = wound.current && woundAt < RING.time;
         if (wound.current && !swung && woundAt <= dt && st.kickTeam(kick, punting ? wayRef.current : undefined, dist)) {
           team = swung = true;
