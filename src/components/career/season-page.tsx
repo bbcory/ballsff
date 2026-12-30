@@ -83,6 +83,8 @@ export function SeasonPage({ recap, kit, save, colors, onDone }: { recap: Recap;
           ))}
         </ul>
 
+        {recap.closing && <p className="mt-6 text-[17px] font-semibold leading-snug">{recap.closing}</p>}
+
         {recap.next.length > 0 && (
           <>
             <Head>What are you after next season?</Head>
