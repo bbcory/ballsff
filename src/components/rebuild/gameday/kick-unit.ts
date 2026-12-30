@@ -23,6 +23,10 @@ export function kickUnit(kind: "fg" | "punt" | "ko", yl: number, who?: { off: Li
     [o.TE[0], o.OT[0], o.IOL[0], o.IOL[1], o.IOL[2], o.OT[1], o.TE[1]].forEach((p, i) => (men[`OL${i}`] = [p]));
     [d.EDGE[0], d.IDL[0], d.IDL[1], d.LB[0], d.LB[1], d.EDGE[1], d.S[0]].forEach((p, i) => (men[`DL${i}`] = [p]));
     men["R"] = [d.CB[2], d.CB[1]];
+    if (kind === "punt") {
+      [o.CB[1], o.WR[3], o.S[1]].forEach((p, i) => (men[`KC${i}`] = [p]));
+      [d.CB[0], d.CB[1], d.S[1]].forEach((p, i) => (men[`KR${i}`] = [p]));
+    }
     if (ko) {
       [o.CB[1], o.S[1], o.LB[1], o.LB[2], o.S[0], o.LB[0], o.CB[2], o.TE[1], o.CB[0], o.WR[3]].forEach((p, i) => (men[`KC${i}`] = [p]));
       [d.TE[1], d.LB[1], d.LB[2], d.TE[0], d.S[1], d.LB[0], d.S[0], d.RB[1], d.CB[0]].forEach((p, i) => (men[`KR${i}`] = [p]));
@@ -46,7 +50,9 @@ export function kickUnit(kind: "fg" | "punt" | "ko", yl: number, who?: { off: Li
       ...(kind === "fg" ? [mk("H", "QB", "o", 20.6, -7, "9")] : []),
       ...[0, 1, 2, 3, 4, 5, 6].map((i) => mk(`OL${i}`, `OL${i}`, "o", 14 + i * 2, -0.7, String(60 + i * 3))),
       ...[0, 1, 2, 3, 4, 5, 6].map((i) => mk(`DL${i}`, `DL${i}`, "d", 14 + i * 2, 0.9, String(90 + i))),
-      ...(kind === "punt" ? [mk("R", "CB1", "d", 20, Math.min(far - 12, 44), "11")] : []),
+      ...(kind === "punt" ? [mk("R", "CB1", "d", 20, Math.min(far - 12, 44), "11"),
+        // (The two who run down on him from the outside, the one who stands before the punter, and theirs across from them.)
+        mk("KC0", "S1", "o", 4, -0.6, "24"), mk("KC1", "S1", "o", 36, -0.6, "29"), mk("KC2", "S1", "o", 21.8, -5.5, "33"), mk("KR0", "S1", "d", 4.2, 1.6, "21"), mk("KR1", "S1", "d", 35.8, 1.6, "26"), mk("KR2", "S1", "d", 20, 13, "31")] : []),
     ];
     const ball = { x: 20, y: ko ? 0 : kind === "fg" ? -7 : -13, z: 0, held: null as string | null, air: null as null | { x0: number; y0: number; x1: number; y1: number; t: number; dur: number; peak: number; to: string; kind: "lob" } };
     const fake = { o: { los: yl, look: "man", play: { read: "" } }, ents, byId: new Map(ents.map((e) => [e.id, e])), ball, t: 0, phase: "pre", result: null, userDef: null, targets: [], rings: {}, skill: [], qb: ents[0], runner: null, mover: null, motion: null, pressure: 0, carrier: () => undefined, runPath: () => [], routePath: () => [], routes: {} };
