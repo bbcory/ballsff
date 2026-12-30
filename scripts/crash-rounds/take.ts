@@ -1,17 +1,28 @@
 // Takeovers on the career's own game screen in Safari's engine, upright: does the picture show, are there dots that are no numbers or far too bright,
 // does the screen go white.   PW=<playwright> bun take.ts <app> <out> <football|basketball>
-import { mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { webkit } = await import(process.env["PW"]!);
 const [app, out, sport] = process.argv.slice(2);
 mkdirSync(out!, { recursive: true });
 const foot = sport === "football";
+// (Shooting, finishing and playmaking draw on the floor, not as a moment picture: their test page, this run's copy only, counts what comes up there.)
+if (!foot) appendFileSync(`${app}/scripts/gameday/takeover-look.tsx`, `
+import { TakeoverFloor } from "@/components/rebuild/nba/gameday/takeover-floor";
+const show0 = TakeoverFloor.prototype.show; let now0 = new Set<string>();
+(TakeoverFloor.prototype as any).show = function (this: any, list: any[], ...rest: any[]) {
+  const now = new Set<string>(list.filter((s) => s.k === "shock" || s.k === "fall" || (s.k === "zone" && s.at > 0)).map((s) => s.k as string));
+  for (const k of now) if (!now0.has(k)) (W.__floor = (W.__floor ?? 0) + 1);
+  now0 = now;
+  return (show0 as any).call(this, list, ...rest);
+};
+`);
 const srv = Bun.spawn(["bun", "x", "vite", "--config", foot ? "scripts/film/vite.mac.config.ts" : "scripts/gameday/arcade-play.config.ts", "--port", "5277", "--strictPort", "--host", "127.0.0.1"], { cwd: app, stdout: "inherit", stderr: "inherit" });
 const home = `http://127.0.0.1:5277/`;
 for (let n = 0; n < 120; n++) { if (await fetch(home + (foot ? "def.html" : "takeover-look.html")).then((r) => r.ok, () => false)) break; await Bun.sleep(1000); }
 const WHAT: [string, string][] = foot
   ? [["def", "pos=LB&take=hot.blitz&g=1"], ["def", "pos=LB&take=hot.thump&g=1"], ["def", "pos=CB&take=hot.zone&g=1"], ["def", "pos=EDGE&take=hot.pow&g=1"], ["rec", "pos=WR&take=hot.route&g=11&k=2"], ["rec", "pos=WR&take=hot.yac&g=11&k=2"]]
-  : [["takeover-look", "id=pure.sht&pos=SG"], ["takeover-look", "id=hot.def&pos=C"], ["takeover-look", "id=pure.reb&pos=C"], ["takeover-look", "id=pure.fin&pos=PF"]];
+  : [["takeover-look", "id=pure.sht&pos=SG"], ["takeover-look", "id=pure.fin&pos=PF"], ["takeover-look", "id=hot.ply&pos=PG"]];
 // (Every buffer of fractions that is resolved while `__count` is on is read back; the worst is kept.)
 const hook = () => {
   const G = WebGL2RenderingContext.prototype as any, w = window as any;
@@ -64,7 +75,7 @@ for (const [page, query] of WHAT) {
     // (Up to `n` pictures of 1/30 s. It stops at once on a new moment: basketball's is the takeover's own count of them, football's is its marks coming up.)
     const run = (n: number, stop: boolean) => p.evaluate(async ([foot, n, stop]: any) => {
       const w = window as any;
-      const up = () => (foot ? (w.__stage?.marks?.showing ? 1 : 0) : (w.__moments ?? 0));
+      const up = () => (foot ? (w.__stage?.marks?.showing ? 1 : 0) : (w.__moments ?? 0) + (w.__floor ?? 0));
       const ready = foot ? !!w.__stage : (w.__sim?.sigLeft ?? 0) > 0;
       if (ready) foot ? w.__vgo() : w.__virt || w.__go();
       else if (!foot) [...document.querySelectorAll("button")].find((x) => /^(tip ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click();
