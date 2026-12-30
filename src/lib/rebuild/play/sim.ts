@@ -2329,6 +2329,13 @@ export class PlaySim {
   }
 
   /** Where the ball meets a receiver if it leaves now: his spot when it gets there, and how long that takes. */
+  /** Sees Everything (takes/def.ts): where the ball would come down if he let it go now to the man he is looking at. */
+  mightLand(): [number, number] | null {
+    const r = this.phase === "live" && this.eyes && this.t > 0.5 ? this.byId.get(this.eyes) : undefined;
+    if (!r || r === this.qb) return null;
+    const at = this.meet(r, r.y > 14 ? "lob" : "touch");
+    return [at[0], at[1]];
+  }
   private meet(r: Ent, kind: ThrowKind): [number, number, number] {
     const qb = this.qb;
     const v = this.ballSpeed(kind, r.y);
@@ -2727,7 +2734,7 @@ export class PlaySim {
         }
         continue;
       }
-      this.battle(e, d, turn, sx, sy, cutUp);
+      this.battle(e, d, turn, sx, sy, this.rule(e.id).breaks?.(cutUp, this.ctx(e)) ?? cutUp);
     }
   }
   /** One cut against one defender: who won it, and by how much (the lines in BREAK). */

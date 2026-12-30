@@ -56,7 +56,9 @@ export class LaneLight {
     if (on) {
       const [p, q] = [path[path.length - 2]!, path[path.length - 1]!];
       const m = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-      const want = even([from, ...path.slice(1), [q[0] + ((q[0] - p[0]) / m) * ON, q[1] + ((q[1] - p[1]) / m) * ON]], N);
+      // (He has run on since he looked: what is behind him by now is left out, or the light folds back and a corner of it sticks out behind his feet.)
+      const [ux, uy] = [(q[0] - p[0]) / m, (q[1] - p[1]) / m], ahead = path.slice(1).filter(([x, y]) => (x - from[0]) * ux + (y - from[1]) * uy > 0.4);
+      const want = even([from, ...ahead, [q[0] + ((q[0] - p[0]) / m) * ON, q[1] + ((q[1] - p[1]) / m) * ON]], N);
       const k = 1 - Math.exp(-dt * 10);
       this.now = this.now ? this.now.map(([x, y], i) => [x + (want[i]![0] - x) * k, y + (want[i]![1] - y) * k]) : want;
       this.now[0] = [from[0], from[1]];
@@ -73,7 +75,7 @@ export class LaneLight {
       pos.setXYZ(i * 2 + 1, l[i]![0] + nx - half, 0.08, -(l[i]![1] + ny));
     }
     pos.needsUpdate = true;
-    this.mesh.material.uniforms["a"]!.value = this.a * (gold ? 1.5 : 0.85);
+    this.mesh.material.uniforms["a"]!.value = this.a * (gold ? 0.95 : 0.85);
   }
   dispose() {
     this.mesh.geometry.dispose();

@@ -91,7 +91,7 @@ export const DEF_LINES: Record<DefTake, string> = {
   erased: "The quarterback rarely looks at your man. Fewer balls come your way, and now and then one still does",
   leap: "Your jump on a route is longer and faster. A double move burns you all the same",
   bait: "Hang off your man and the quarterback thinks he is open. He may not bite",
-  sees: "You see where the ball comes down as it leaves his hand. You still have to get there",
+  sees: "You see where the ball would come down before he throws it. He can still look at somebody else",
   bully: "Stand close at the snap and your hands stop him. Miss and he is past you",
   reroute: "Stand close and you shove him off his path. Miss and he runs it as drawn",
   street: "Your swat rips the ball out of his hands. Too early and it does nothing",
