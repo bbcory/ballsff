@@ -55,6 +55,13 @@ export const anew = (sim: HoopSim, sig: string | undefined): boolean => LIVE.siz
 /** How rare his is, 0 (Bronze) … 1 (Legend): how strong its one thing may be. */
 export const rare = (e: Ent): number => (Math.min(5, Math.max(1, e.pl.cx?.rare ?? e.pl.cx?.b?.[e.pl.cx.sig ?? ""] ?? 1)) - 1) / 4;
 
+/**
+ * Defense and rebounding only get their chance on some trips, so theirs stay lit longer: this many times the ball changes hands (the others: 6). 0: as the
+ * others.
+ */
+export const LONG = 10;
+export const longer = (sim: HoopSim, sig: string | undefined): number => (anew(sim, sig) && /^(def|reb)$/.test(OWN[sig as OwnId].kind) ? LONG : 0);
+
 /** What is seen on the floor while it is on, in feet. How it looks is the screen's business (gameday/takeover-floor.ts). */
 export type Sight =
   /** The floor from `r` feet off the rim to half court; `at`: how far off he stands in it (0: he isn't, or has no ball). */

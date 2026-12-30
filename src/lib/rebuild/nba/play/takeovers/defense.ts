@@ -11,9 +11,12 @@ export const DEF = {
   /** Lockdown: how long the dribble stays dead (steps), Bronze to Legend. A screen on his man this near (feet) ends it. */
   dead: [96, 210] as const,
   screen: 3,
+  /** Lockdown: he need only be in the way, this near (feet, Bronze to Legend), of a man who starts to go. Not again for this long (steps). */
+  cut: [4.5, 6] as const,
+  rest: 240,
   /** Rim Protector: feet more that his block reaches, Bronze to Legend, on a shot this near the rim; and how short of the shooter he lands. */
-  reach: [2.5, 5] as const,
-  lane: 14,
+  reach: [4, 7] as const,
+  lane: 18,
   short: 3.4,
   /** Nightmare: steps off balance and before he can go again, Bronze to Legend. */
   stun: 3,
@@ -26,6 +29,8 @@ const rim = (e: { x: number; y: number }) => Math.hypot(e.x - CT.rimX, e.y - CT.
 interface Def {
   /** Lockdown: the man whose dribble is dead, who did it, and until when at the latest. */
   dead?: { h: number; by: number; until: number };
+  /** The step he was last stopped. */
+  last?: number;
 }
 const def = (sim: HoopSim): Def => (mem(sim).def ??= {}) as Def;
 
@@ -34,6 +39,7 @@ const def = (sim: HoopSim): Def => (mem(sim).def ??= {}) as Def;
 /** `d` has stopped `h` cold (arcade.ts, the wall). */
 export function cutOff(sim: HoopSim, h: Ent, d: Ent) {
   if (!owns(sim, d, "sig.lockin")) return;
+  def(sim).last = sim.n;
   def(sim).dead = { h: h.i, by: d.i, until: sim.n + Math.round(at(DEF.dead, d)) };
   moment(sim, h);
 }
@@ -55,6 +61,7 @@ export function flyTo(sim: HoopSim, d: Ent, o: Ent | undefined) {
   if (gap <= DEF.short + 0.6) return;
   const u = (gap - DEF.short) / gap;
   d.dash = [d.x + (o.x - d.x) * u, d.y + (o.y - d.y) * u, 12];
+  moment(sim, d);
 }
 
 // ── the three, every step ───────────────────────────────────────────────────
@@ -62,10 +69,12 @@ export function flyTo(sim: HoopSim, d: Ent, o: Ent | undefined) {
 function step(sim: HoopSim, me: Ent) {
   const id = own(sim, me);
   // His block, his steal: that is the moment of the other two.
-  const got = id === "hot.def" ? "block" : id === "pure.def" ? "steal" : null;
-  const his = got ? sim.events.find((x) => x.k === got && x.by === me.i && sim.n - x.n <= 1) : undefined;
-  if (his && mem(sim).mom?.n !== sim.n - 1) moment(sim, me);
+  // His block; every reach of his, got or not: those are the moments of the other two.
+  const his = sim.events.some((x) => sim.n - x.n <= 1 && (id === "hot.def" ? x.k === "block" && x.by === me.i : id === "pure.def" && x.k === "reach" && x.e === me.i));
+  if (his && (mem(sim).mom?.n ?? -9) < sim.n - 2) moment(sim, me);
   if (id === "sig.lockin") {
+    const go = sim.handler();
+    if (go && !def(sim).dead && go.man === me.i && go.side !== me.side && (go.burst > 0 || go.mv > 0 || sim.drive) && sim.n - (def(sim).last ?? -DEF.rest) >= DEF.rest && rim(me) < rim(go) && Math.hypot(go.x - me.x, go.y - me.y) < at(DEF.cut, me)) cutOff(sim, go, me);
     const k = def(sim).dead;
     if (!k) return;
     const h = sim.ents[k.h]!;

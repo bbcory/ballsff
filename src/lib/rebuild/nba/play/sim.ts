@@ -22,8 +22,8 @@ import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
 import { ownStep } from "./takeovers";
 import { deadBall } from "./takeovers/defense";
-import { again, boardUp, offHisShot, outlet, REB, tapAhead, upAgain } from "./takeovers/rebounding";
-import { anew, forget } from "./takeovers/base";
+import { again, boardMore, boardUp, offHisShot, outlet, REB, tapAhead, upAgain } from "./takeovers/rebounding";
+import { anew, forget, longer } from "./takeovers/base";
 import { BUMP, comesOutOf, fromTheLine, intoHim, moves, through } from "./takeovers/finishing";
 import { atOnce, atTheRim, thrownTo, upToHim } from "./takeovers/playmaking";
 import { farAs, inAir, inSpot, letsGo, second, shotFrom, staysUp, wentIn } from "./takeovers/shooting";
@@ -2077,7 +2077,7 @@ export class HoopSim {
     const me = this.me();
     if (!this.sigReady || !me?.pl.cx?.sig || this.phase === "final") return false;
     this.sigHeat = 0;
-    this.lightFor(SIG_TRIPS);
+    this.lightFor(longer(this, me.pl.cx.sig) || SIG_TRIPS);
     this.events.push({ k: "badge", n: this.n, e: me.i, id: me.pl.cx.sig });
     return true;
   }
@@ -3314,17 +3314,18 @@ export class HoopSim {
       const reachy = flowing(this) ? 2.7 + clamp((b.dead - 45) * 0.12, 0, 4) : 2.7;
       // (Arcade: only somebody it could really get to. It used to go to the best of them within seven feet.)
       const all = taking(this, e) === "reb";
-      if (d > (this.arc ? (all ? FULL.reb.reach : Math.max(3.5, reachy)) : 7) * (1 - glutted(this, e))) continue;
+      const more = boardMore(this, e);
+      if (d > (this.arc ? (all ? FULL.reb.reach : Math.max(3.5, reachy)) : 7) * (1 - glutted(this, e)) + more) continue;
       const rate = e.side === 0 ? e.pl.a.orb : e.pl.a.drb;
       const reach = (e.pl.ht / 12) * 1.3 + hangs(this, e.z) + (rate - 70) * 0.012;
       // The fight starts when the first hand can get there; everyone around the ball is in it.
       // (`flow`: a ball that has got away from everybody is picked up from further off the longer it lies there.)
-      if (d <= reachy && b.z <= reach) ready = true;
+      if (d <= reachy + more && b.z <= reach) ready = true;
       const big = bigOn(this);
       const sc = rate * (big ? BIG.rate : 0.45) + (e.box ?? 0) + atHome(this, e) - glutted(this, e) * (this.steering(e.side) ? BIG.glutBoxed : BIG.glutCost) + boards(this, e) + (e.side === 1 ? (big ? BIG.inside : this.arc ? ARC.inside : 14) : 0) + (e.z > 0.5 ? inTheAir(this, e.big === 2 ? 34 : 12) : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * (big ? BIG.dice : 60) + (this.career ? (all ? FULL.reb.pull : 0) + this.bx(e.pl, "rebchaser") + this.bx(e.pl, e.side === 1 ? "boxout" : "worm") + this.sig(e.pl, "sig.glass") : 0);
       // (Arcade: it goes to somebody who has a hand there, or as good as. One who has only just arrived under it wins it from nobody.)
       const close = this.arc ? ARC.grab[e.side]! + nose(this, e, rate) : 0;
-      const at = !this.arc || (d <= reachy + close && b.z <= reach + close);
+      const at = !this.arc || (d <= reachy + close + more && b.z <= reach + close);
       if ((at && !there) || (at === there && sc > top)) {
         top = sc;
         best = e;

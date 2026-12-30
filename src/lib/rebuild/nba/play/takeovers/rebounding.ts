@@ -12,7 +12,11 @@ export const REB = {
   /** Glass Cleaner: how far off the gray ring may be (feet), Bronze to Legend. */
   off: [4, 1.2] as const,
   /** Second Chance: with this many steps or fewer left of a jump (of 28) he is up again, Bronze to Legend. Never at the top or before it. */
-  again: [6, 12] as const,
+  again: [11, 14] as const,
+  /** Second Chance: feet the second jump carries him toward the ball. */
+  hop: 3,
+  /** Board Boss: feet more he reaches a loose ball from, Bronze to Legend. */
+  grab: [1.5, 3] as const,
   /** Board Boss: steps after the catch that the outlet is his, Bronze to Legend; feet a second it flies faster; what is left of the chance it is picked off; steps his side runs. */
   outlet: [50, 100] as const,
   zip: 12,
@@ -53,6 +57,8 @@ export const upAgain = (sim: HoopSim, d: Ent): boolean => !!sim.career?.tap && o
 /** He goes again from the height he has come down to, rising: no drop to the floor first, and at the top again that much sooner. */
 export function again(sim: HoopSim, d: Ent) {
   moment(sim, d);
+  const b = sim.ball, gap = Math.hypot(b.x - d.x, b.y - d.y), u = Math.min(1, REB.hop / (gap || 1));
+  d.dash = [d.x + (b.x - d.x) * u, d.y + (b.y - d.y) * u, 10];
   d.jump = 28 - d.jump;
   d.took = sim.n;
 }
@@ -66,6 +72,8 @@ export function offHisShot(sim: HoopSim, d: Ent) {
 
 // ── Board Boss ──────────────────────────────────────────────────────────────
 
+/** Feet more he reaches a loose ball from: nothing for anybody else. */
+export const boardMore = (sim: HoopSim, e: Ent): number => (sim.career?.tap && owns(sim, e, "pure.reb") ? at(REB.grab, e) : 0);
 /** The ball off a miss is his. True: his side runs. */
 export function boardUp(sim: HoopSim, e: Ent): boolean {
   if (sim.career?.tap && (owns(sim, e, "sig.glass") || owns(sim, e, "pure.reb"))) moment(sim, e);
