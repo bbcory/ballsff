@@ -9,7 +9,7 @@ export interface Opts {
 }
 
 function fresh(ask: GameAsk, o: Opts): CareerSession {
-  const s = new CareerSession(ask, { rotate: o.rotate });
+  const s = new CareerSession(ask, { rotate: o.rotate, kicks: o.arcade });
   if (o.arcade) s.arcade = [0, 0];
   return s;
 }

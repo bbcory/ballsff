@@ -33,6 +33,7 @@ import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from
 import { gainOf, playQuality } from "./growth";
 import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
 import { GOAL } from "@/lib/rebuild/play/goal";
+import { type Kick, kickAfter, KICKS } from "./kicks";
 import { downsLeft, RULES, takeOf } from "@/lib/rebuild/play/takes";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, onScale, satDown, seriesOf } from "./me";
@@ -58,6 +59,8 @@ export interface Beat {
   why?: string | undefined;
   /** What happened since his last snap, one line each (the fast-forward). */
   since: string[];
+  /** The kick that ended the series he was out there for (kicks.ts switched on). */
+  kick?: Kick | undefined;
   /** Rotation on: how many of his side's snaps he sat since his last one, and why, in the coach's words. */
   sat?: Sat | undefined;
   /** His signature ability is hot for this snap; and how full the meter is, 0…1. */
@@ -258,7 +261,7 @@ export class CareerSession {
   private out: { n: number; why: Partial<Record<Why, number>>; first?: OffFor } = { n: 0, why: {} };
 
   /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
-  constructor(raw: GameAsk, opts: { rotate?: boolean } = {}) {
+  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean } = {}) {
     const { ask, me } = onScale(raw);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
@@ -346,6 +349,8 @@ export class CareerSession {
   /** How the corners stood on him, newest first. */
   private stood: Stance[] = [];
   private asked(q: Question): string | null | undefined {
+    // (The coach is asked before he is: a punt or a field goal is nobody's snap.)
+    if (q.kind === "fourth" && KICKS.honest && this.opts.kicks) return this.game.fourthDown();
     if (q.kind !== "off" && q.kind !== "def") return null;
     if (q.off !== this.lastOff) {
       this.lastOff = q.off;
@@ -503,7 +508,7 @@ export class CareerSession {
     if (this.beat) return this.beat;
     const q = this.game.waiting;
     if (this.game.over || !q) return null;
-    const since = this.sideline();
+    const since = this.sideline(), kick = KICKS.honest && this.opts.kicks && this.reports.length ? kickAfter(this.game.plays.slice(this.from), this.side) : null;
     const seed = mixSeed(this.ask.seed, `down:${this.snapNo}`);
     let options: Pick[] = [];
     let off: Lineup;
@@ -535,7 +540,7 @@ export class CareerSession {
     const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
     const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
     this.out = { n: 0, why: {} };
-    this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.lasts, ready: this.waiting };
+    this.beat = { q, down, options, ...(kick ? { kick } : {}), ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.lasts, ready: this.waiting };
     return this.beat;
   }
 
