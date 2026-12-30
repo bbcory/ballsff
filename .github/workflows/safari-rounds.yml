@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: starts, version: less-one, n: 1, ids: "daa91735568192884de3acf1229b47f292f18c09 a769a56175a3c45c29b604d2a33597d794520990 a769a56175a3c45c29b604d2a33597d794520990?less=rails a769a56175a3c45c29b604d2a33597d794520990?less=people a769a56175a3c45c29b604d2a33597d794520990?less=shadow a769a56175a3c45c29b604d2a33597d794520990?less=sky a769a56175a3c45c29b604d2a33597d794520990?less=branch a769a56175a3c45c29b604d2a33597d794520990?less=grit", times: 2, sha: daa91735568192884de3acf1229b47f292f18c09 }
+          - { kind: final, version: f54, n: 1, sha: daa91735568192884de3acf1229b47f292f18c09, sha2: f54dfc3170b37f8c02b6838b90b30a1df87bd51d }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -123,6 +123,20 @@ jobs:
             sides="$sides$n-${sha:0:9}${query:+-$query}|$dist|$dir/public|$query;"
           done
           SIDES="$sides" bun tool/scripts/crash-rounds/load-town.ts 2>&1 | tee "$RUNNER_TEMP/load.log"
+      # The final version's check in one job: Coral start, the career's season page and one career game a sport, main then new.
+      - name: Final
+        if: matrix.kind == 'final'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          OUT: ${{ runner.temp }}/shots/coral
+        run: |
+          SIDES="main|$RUNNER_TEMP/built/career|$GITHUB_WORKSPACE/app/public|;new|$RUNNER_TEMP/built/other|$GITHUB_WORKSPACE/app2/public|" START=coral TIMES=1 WARM=1 bun tool/scripts/crash-rounds/load-town.ts 2>&1 | tee "$RUNNER_TEMP/load.log"
+          for v in main new; do
+            mkdir -p "$RUNNER_TEMP/tour-$v"
+            if [ $v = main ]; then ln -s "$RUNNER_TEMP/built/career" "$RUNNER_TEMP/tour-$v/career"; pub="$GITHUB_WORKSPACE/app/public"; else ln -s "$RUNNER_TEMP/built/other" "$RUNNER_TEMP/tour-$v/career"; pub="$GITHUB_WORKSPACE/app2/public"; fi
+            ONLY="career home|basketball career game|football career game|career home again" bun tool/scripts/crash-rounds/tour.ts "$RUNNER_TEMP/tour-$v" "$pub" "$RUNNER_TEMP/shots/$v" 30 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$RUNNER_TEMP/tour.log"
+          done
       - name: Faces
         if: matrix.kind == 'faces'
         timeout-minutes: 45
