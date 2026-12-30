@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { NAttrs } from "../../types";
 import { fineOf } from "../career";
 import { HoopSim, type Flight, type PPlayer } from "../sim";
-import { LIVE, type OwnId, OWN } from "./base";
-import { again, boardUp, downAt, guessAt, outlet, REB, REBOUNDING, tapAhead, upAgain } from "./rebounding";
+import { LIVE, mem, type OwnId, OWN } from "./base";
+import { again, boardMore, boardUp, downAt, guessAt, outlet, REB, REBOUNDING, tapAhead, upAgain } from "./rebounding";
 
 const man = (tag: string, k: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: Object.fromEntries("ins mid tp ft hnd pas orb drb pdf idf stl blk ath iq".split(" ").map((x) => [x, 76])) as unknown as NAttrs, td: { us: 60, t3: 50, rim: 50, fd: 50, to: 50, sh: 50 } as PPlayer["td"] });
 const team = (tag: string) => Array.from({ length: 10 }, (_, k) => man(tag, k));
@@ -49,6 +49,20 @@ describe("Second Chance", () => {
     const other = s.ents.find((e) => e !== me)!;
     other.jump = 6;
     expect(upAgain(s, other)).toBe(false);
+  });
+  it("shows nothing for the jump itself, only for the board it wins, four times a spell at the most", () => {
+    const { s, me } = game("hot.reb");
+    for (let i = 0; i < 6; i++) {
+      s.ball.state = "loose";
+      me.jump = 6;
+      again(s, me);
+      expect(mem(s).mom?.n).not.toBe(s.n);
+      expect(boardMore(s, me)).toBeGreaterThan(0);
+      boardUp(s, me);
+      expect(mem(s).mom?.n === s.n).toBe(i < REB.most);
+      expect(boardMore(s, me)).toBe(0);
+      s.n += 100;
+    }
   });
 });
 
