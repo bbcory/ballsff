@@ -1876,7 +1876,8 @@ export function makeArcade(
     part(shaped(d["sock"]!, w), K.sock, { k1: 0 });
     part(d["shoes"]!, K.shoe);
     if (fb.helmet) {
-      part(pd["helmet"]!, K.helmet);
+      // (The helmet is the biggest thing on him: in play it is the next size up, round, its edges far less ragged. Loaded with the rest.)
+      part((level === 2 ? (pads[1] ?? pd) : pd)["helmet"]!, K.helmet);
       part(pd["cage"]!, K.cage);
       const flat = (p: Part, kind: number, hex: string) => {
         const c = tint(hex);
