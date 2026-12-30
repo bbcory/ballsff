@@ -3,6 +3,7 @@
  * fences and hoops as on the first corner (corner-scene.ts, whose makers these are), and what every place ends with: its people, the dark under
  * them, ground, sky, glow. Scripts only: nothing in the app reads this. Feet; the street runs toward -z.
  */
+import type { Way } from "./corner-ground";
 import { FINE } from "./pace";
 import * as THREE from "three";
 import { type Surf, Surfaces } from "./surface";
@@ -273,6 +274,8 @@ export async function finishPlace(k: Tools, o: {
   spills: { at: [number, number]; rx: number; rz: number; c: THREE.Color }[];
   /** How far the flat ground goes. */
   end: number;
+  /** What the road itself carries (corner-ground.ts). */
+  way: Way;
   key: V3;
   more?: THREE.Object3D[];
   /** Pieces of its own that move, told the moment. */
@@ -370,7 +373,7 @@ export async function finishPlace(k: Tools, o: {
   await o.rest();
   group.add(
     await ground(
-      { walks: o.walks, pits: k.pits, casters, lamps, spills: o.spills, sun: k.H.sun, paint: o.paint, end: o.end },
+      { walks: o.walks, pits: k.pits, casters, lamps, spills: o.spills, sun: k.H.sun, paint: o.paint, end: o.end, way: o.way },
       pass.ground(),
       keep,
       o.aniso,

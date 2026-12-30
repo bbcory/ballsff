@@ -6,7 +6,7 @@
 import { shines } from "./lamp-light";
 import * as THREE from "three";
 import { standIns } from "./sun";
-import { groundMaterial, kerbStones, wetFor, fineFor, unevenly } from "./corner-ground";
+import { groundMaterial, kerbStones, wetFor, fineFor, unevenly, type Way } from "./corner-ground";
 import { surfaceArrays, surfacesReady } from "./surface";
 import { wetted, WET } from "./rain";
 import { roll, type Keep, type Lamp } from "@/components/park/courts/kit";
@@ -70,6 +70,8 @@ export interface GroundPlan {
   paint: Paints;
   /** How far away the flat ground ends (z). */
   end: number;
+  /** What the road itself carries (corner-ground.ts). */
+  way: Way;
 }
 
 /** As `Atlas.solid`, a band at a time: color, and the second sheet in the fourth channel. */
@@ -309,7 +311,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   light.wrapS = light.wrapT = paint.wrapS = paint.wrapT = THREE.ClampToEdgeWrapping;
   await surfacesReady(rest);
   const lamps = [...p.lamps].filter((q) => q.at[1] > 7).sort((a, b) => Math.hypot(a.at[0], a.at[2] + 45) - Math.hypot(b.at[0], b.at[2] + 45));
-  const m = groundMaterial(keep, surfaceArrays(aniso), paint, light, AREA, p.sun, l, dry(wetFor(14)), lamps, fineFor(AREA));
+  const m = groundMaterial(keep, surfaceArrays(aniso), paint, light, AREA, p.sun, l, dry(wetFor(14)), lamps, fineFor(AREA), p.way);
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;

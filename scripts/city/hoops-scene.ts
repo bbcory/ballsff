@@ -479,6 +479,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
       { at: [22, 14], rx: 10, rz: 20, c: c3(0.5, 0.35, 0.2) },
     ],
     end: -2600,
+    way: { edge: 14, lead: "lane", z0: -240, z1: 44 },
     key: [-10, 14, -6],
     spots: {
       // (The court keeper by his gate, on an upturned bucket at night as by day.)
@@ -844,6 +845,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
       { at: [0, -139], rx: 30, rz: 8, c: c3(0.9, 0.62, 0.32) },
     ],
     end: -214,
+    way: { edge: 14, lead: "chalk", z0: -140, z1: 44 },
     key: [12, 12, -30],
     spots: {
       // Junie waits by the steps with her ball.
