@@ -706,7 +706,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             ))}
           </div>
           {/* (Arcade: whoever only wants to play gets past every stop.) */}
-          {arcade && decideFor(todo).length > 0 && !(todo.id === "skip" && todo.options.length < 2 && offersNew()) && (
+          {arcade && decideFor(todo).length > 0 && !(todo.id === "skip" && (todo.options?.length ?? 0) < 2 && offersNew()) && (
             <button type="button" onClick={() => (haptic("light"), todo.many ? doSeveral(todo, decideFor(todo)) : doTodo(todo, { option: decideFor(todo)[0]! }))} className="ar-decide">
               Decide for me
             </button>
