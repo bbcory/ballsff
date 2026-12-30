@@ -231,6 +231,9 @@ export class CareerSession {
   }
   heat = 0;
   hotLeft = 0;
+  /** A takeover that waits for its moment (takes/rule.ts): it has come; and so many downs it has been kept for it. */
+  private came = false;
+  private waited = 0;
   private beat: Beat | null = null;
   /** Route help (the person's setting): let go of the stick and he runs the called route by himself. */
   help = false;
@@ -538,7 +541,7 @@ export class CareerSession {
     return this.sig ? (this.duels ? Math.min(3, this.sig.downs) : this.sig.downs) : 0;
   }
   private light() {
-    if (this.sig) [this.hotLeft, this.heat] = [this.lasts, 0];
+    if (this.sig) [this.hotLeft, this.heat, this.came, this.waited] = [this.lasts, 0, false, 0];
   }
 
   /**
@@ -694,7 +697,11 @@ export class CareerSession {
     if (this.sig) {
       if (this.hotLeft > 0) {
         // It is over: the other one is next.
-        if (--this.hotLeft === 0) this.turn++;
+        const what = this.beat?.down.sim.o.take?.what;
+        if (this.beat?.down.sim.takeMemo["came"]) this.came = true;
+        // (One that needs its moment stays for it.)
+        if (this.hotLeft > 1 || !what || !RULES[what].waits || this.came || ++this.waited > this.lasts) this.hotLeft--;
+        if (this.hotLeft === 0) this.turn++;
       }
       else {
         // A good play of his own kind (the slice the ability comes from) counts for more, any other for a little less.

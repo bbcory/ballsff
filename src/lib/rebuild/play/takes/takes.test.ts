@@ -8,7 +8,7 @@ describe("the deep takeovers", () => {
       "moon",
       "xray",
     ]);
-    expect([takeOf("WR", "main.arm"), takeOf("QB", "main.acc"), takeOf("QB", undefined)]).toEqual([
+    expect([takeOf("WR", "main.arm"), takeOf("QB", "two.acc"), takeOf("QB", undefined)]).toEqual([
       undefined,
       undefined,
       undefined,

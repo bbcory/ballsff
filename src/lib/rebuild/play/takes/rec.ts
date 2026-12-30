@@ -13,7 +13,7 @@ export const REC_LINES: Record<RecTake, string> = {
   spin: "Your spin keeps full speed, again and again. Spin at nobody and you stumble",
   go: "Press RUN and you are gone, faster than ever for a second. With a man on you, you drop more",
   sideline: "Along the sideline you catch nearly anything, feet in. You fall where you catch it",
-  magnet: "A ball off target still sticks, even with a man on you. You stop dead when you catch it",
+  magnet: "A ball up to three yards off still sticks. You stop dead when you catch it",
   jump: "GO UP over one man and it is mostly yours. Over two it mostly isn't",
   above: "GO UP between two men and come down with it, on your back. Against one it does nothing",
 };
@@ -23,21 +23,21 @@ export const REC = {
    * THE CATCHING ONES, all their odds in one place (Dec 29, 2026). A ball with a man on it is caught 70 of 100 at most (sim.ts COVERED); these are the most with one of them lit, with one man there and
    * with two. If that cap goes, these go: then set `sure` (what he is better by) down to nothing much, and their picture has to carry them.
    */
-  most: { magnet: [0.8, 0.7], jump: [0.82, 0.58], above: [0.7, 0.76], sideline: [0.8, 0.72] },
-  /** Magnet Hands: a ball up to so far off counts as this near; he keeps this much of his speed. */
-  magnet: { pull: 3.4, as: 1, keeps: 0.12, sure: 0.12 },
+  most: { magnet: [0.74, 0.66], jump: [0.82, 0.58], above: [0.7, 0.8], sideline: [0.8, 0.76] },
+  /** Magnet Hands: a ball up to so far off counts as this near; he keeps this much of his speed, and stands there so much longer. */
+  magnet: { pull: 3.4, as: 1, keeps: 0.12, stops: 0.1 },
   /** Jump Ball: his edge in the air over one man. */
   jump: { sure: 0.12 },
-  /** Above Everybody: his edge with two there; then he keeps this much of his speed, and is down so much longer. */
-  above: { sure: 0.3, keeps: 0.05, down: 0.8 },
+  /** Above Everybody: his edge with two there (both this near, yards), and a ball off his hands counts only this share of how far; then he keeps this much of his speed, and is down so much longer. */
+  above: { room: 4.5, sure: 0.5, reach: 0.55, keeps: 0.05, down: 0.8 },
   /** Double Move. He goes for the fake more often, for longer and farther; it is a real stop. A cut while he is still going for it leaves him: he runs on the old way for `gone` seconds. Any other cut is worth less. */
   double: { more: 0.28, most: 0.88, time: 1.3, far: 0.95, keep: 0.5, pays: 1, gone: 1.1, plain: 0.6 },
   /** Make Them Miss. A spin takes nothing off his speed and is as good the second time; his other moves are worth less. With nobody this near (yards) it turns him into a stumble (seconds, share of his speed). */
   spin: { free: 1.25, wait: 0.7, others: 0.6, near: 3.4, stumbles: 0.7, slow: 0.55 },
   /** Catch and Go. RUN pressed in time: he keeps this much of his speed, has it safe in this share of the time, and for so many seconds he is this much faster than he ever is; a man near the ball gets it out so much more. */
   go: { keeps: 1, safe: 0.3, risk: 0.2, bursts: 1.2, fast: 1.16 },
-  /** Sideline King. This near the line (yards) he is so much surer with a man on him, and a ball so far past it is still his; there he falls toward it: he keeps this much of his speed, and it takes him so much longer to turn. */
-  sideline: { near: 7.5, out: 1.8, sure: 0.3, keeps: 0.15, drags: 0.35 },
+  /** Sideline King. This near the line (yards) he is so much surer with a man on him, a ball so far past it is still his, and one off his hands counts only this share of how far; there he falls toward it: he keeps this much of his speed, and it takes him so much longer to turn. */
+  sideline: { near: 7.5, out: 1.8, sure: 0.5, reach: 0.55, keeps: 0.15, drags: 0.35 },
 } as const;
 
 /** How he pressed: 1 = GO UP, 2 = RUN. */
@@ -46,6 +46,11 @@ const UP = 1;
 /** He goes up for it, or will: nobody has thrown it yet, and the passer counts on it. */
 const goesUp = (pressed: number | null, sim: Ctx["sim"]) => pressed === UP || !sim.ball.air;
 const cap = (which: keyof typeof REC.most, men: number) => REC.most[which][men > 1 ? 1 : 0]!;
+/** Two of them where it comes down (or round him, as long as nobody has thrown it). */
+const crowded = ({ sim, me }: Ctx) => {
+  const at = sim.ball.air?.to === me.id ? { x: sim.ball.air.x1, y: sim.ball.air.y1 } : me;
+  return sim.ents.filter((d) => d.side === "d" && d.stun <= 0 && Math.hypot(d.x - at.x, d.y - at.y) < REC.above.room).length > 1;
+};
 /** The ball is coming down by the sideline (or he is there, as long as nobody has thrown it). */
 const byLine = ({ sim, me }: Ctx) => { const x = sim.ball.air?.to === me.id ? sim.ball.air.x1 : me.x; return Math.min(x, FIELD_W - x) < REC.sideline.near; };
 /** The man on him, if anybody is. */
@@ -96,12 +101,15 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
   },
   sideline: {
     instead: true,
+    waits: true,
     most: (most, { men }, ctx) => (byLine(ctx) ? cap("sideline", men) : most),
     edge: REC.sideline.out,
+    miss: (off, ctx) => (byLine(ctx) ? off * REC.sideline.reach : off),
     catching: (x, ctx) => ({ ...x, jump: x.jump + (byLine(ctx) ? REC.sideline.sure : 0) }),
     kept: (keep, ctx) => {
       if (!byLine(ctx)) return keep;
       ctx.sim.takeSaid("take:sideline");
+      ctx.sim.takeMemo["came"] = 1;
       return Math.min(keep, REC.sideline.keeps);
     },
     down: (secs, ctx) => (byLine(ctx) ? secs + REC.sideline.drags : secs),
@@ -109,9 +117,9 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
   magnet: {
     instead: true,
     miss: (off, { sim }) => (off > REC.magnet.as && off <= REC.magnet.pull ? (sim.takeSaid("take:magnet"), REC.magnet.as) : off),
-    catching: (x) => ({ ...x, jump: x.jump + REC.magnet.sure }),
     most: (_, { men }) => cap("magnet", men),
     kept: () => REC.magnet.keeps,
+    down: (secs) => secs + REC.magnet.stops,
   },
   jump: {
     instead: true,
@@ -120,14 +128,15 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
   },
   above: {
     instead: true,
+    waits: true,
+    miss: (off, ctx) => (ctx.sim.grabKind === UP && crowded(ctx) ? off * REC.above.reach : off),
     catching: (x, { sim, me }) => {
-      const at = sim.ball.air?.to === me.id ? { x: sim.ball.air.x1, y: sim.ball.air.y1 } : me, two = sim.ents.filter((d) => d.side === "d" && d.stun <= 0 && Math.hypot(d.x - at.x, d.y - at.y) < 3).length > 1;
-      const up = two && goesUp(x.pressed, sim);
+      const up = crowded({ sim, me }) && goesUp(x.pressed, sim);
       if (sim.ball.air) sim.takeMemo["above"] = up ? 1 : 0;
       return up ? { ...x, help: 0, jump: x.jump + REC.above.sure } : x;
     },
-    most: (most, { men, pressed }, { sim }) => (men > 1 && goesUp(pressed, sim) ? cap("above", men) : most),
-    kept: (keep, { sim }) => (sim.takeMemo["above"] ? (sim.takeSaid("take:above"), REC.above.keeps) : keep),
+    most: (most, { pressed }, ctx) => (crowded(ctx) && goesUp(pressed, ctx.sim) ? cap("above", 2) : most),
+    kept: (keep, { sim }) => (sim.takeMemo["above"] ? (sim.takeSaid("take:above"), (sim.takeMemo["came"] = 1), REC.above.keeps) : keep),
     down: (secs, { sim }) => (sim.takeMemo["above"] ? secs + REC.above.down : secs),
   },
 };

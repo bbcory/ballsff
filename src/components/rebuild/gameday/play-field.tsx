@@ -79,7 +79,7 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean, sfx: typeof p
   else if (e === "snag:early") (sfx.tick(), b("light"));
   else if (e === "juke" || e === "spin" || e === "dive" || e === "lunge" || e === "strip" || e === "swat" || e === "shed") (sfx.juke(), b("light"));
   // Career: the presses a man without the ball makes.
-  else if (e.startsWith("take:double:") || e === "take:spin:won") (sfx.juke(), sfx.star(), b("success"));
+  else if (e.startsWith("take:double:") || REC_SOUND.has(e)) (sfx.juke(), sfx.star(), b("success"));
   else if (e === "cut:perfect" || e.startsWith("won:") || e === "fit:2" || e.startsWith("jumpgo:") || e === "read:right") (sfx.star(), b("success"));
   else if (e === "cut:good" || e === "cut:none" || e === "cut:fake" || e.startsWith("drive:") || e === "fit:1") (sfx.juke(), b("light"));
   else if (e.startsWith("pancake:") || e.startsWith("chop:")) (sfx.bigHit(), b("medium"));
@@ -269,6 +269,8 @@ function HoleHint({ n }: { n: number }) {
   );
 }
 
+/** The moment of a receiver's takeover (takes/rec.ts). */
+const REC_SOUND: ReadonlySet<string> = new Set(["take:spin:won", "take:go", "take:sideline", "take:magnet", "take:above"]);
 /** Nothing has happened yet in this down: before the snap, or the very moment of it (the SNAP button). */
 const notYet = (s: PlaySim | null) => !!s && (s.phase === "pre" || s.phase === "motion" || (s.phase === "live" && s.t < 0.05));
 

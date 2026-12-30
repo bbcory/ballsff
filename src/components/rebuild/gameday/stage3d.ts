@@ -76,6 +76,11 @@ let parkFields: typeof import("@/components/park/fields/own-arena") | null = nul
 /** His street clothes as one text, to tell whether he has changed. */
 const wearing = (id: string): string => JSON.stringify(street.of?.(id) ?? 0);
 const LAND = GUARD.contact;
+/** What a receiver's takeover throws up when its moment comes (takes/rec.ts): how high (yards), how many, how wide, what color. */
+const TURF = 0x3f7a34, GOLD_DUST = 0xffd21f;
+const REC_BURST: Record<string, readonly [number, number, number, number]> = {
+  "take:spin:won": [0.15, 26, 6, TURF], "take:go": [0.15, 34, 7, TURF], "take:sideline": [0.15, 22, 4, 0xf2f2ee], "take:magnet": [1.7, 24, 5, GOLD_DUST], "take:above": [2.6, 40, 7, GOLD_DUST],
+};
 /** The frame a corner's shoulder is in the man (cbPop, cbPopOff). */
 const POP = 4;
 const fieldKey = () => {
@@ -5333,9 +5338,11 @@ export class Stage {
       return r.show(down ? "bxKnee" : "cbStumble", { flip: d.bdx * Math.cos(d.dir) > 0, in: 0.08, out: 0.25 });
     }
     // Make Them Miss: turf flies off the turn that got him by. (The spin itself is the one he always has.)
-    if (ev === "take:spin:won" && sim.o.take) {
-      const e = sim.byId.get(sim.o.take.by);
-      if (e) this.sparks.burst(e.x - HALF, 0.15, -e.y, 26, 6, 0x3f7a34, 0.45, 9);
+    // The others: turf at his feet where he stops, drags them or is gone; a gold burst up at the ball where he had no business having it.
+    const burst = sim.o.take && REC_BURST[ev];
+    if (burst) {
+      const e = sim.byId.get(sim.o.take!.by), [high, n, wide, color] = burst;
+      if (e) this.sparks.burst(e.x - HALF, high, -e.y, n, wide, color, 0.45, 9);
       return true;
     }
     if (ev.startsWith("shook:")) {

@@ -17,6 +17,8 @@ export interface Ctx {
 export interface TakeRule {
   /** It is instead of what this takeover was before: the badges that counted twice while it was on don't any more (session.ts `make`). */
   instead?: true;
+  /** It needs one moment that may not come in a few downs: lit until it has (`takeMemo.came`), at most twice as long as it lasts. */
+  waits?: true;
   // --- his throw (asked of the passer)
   /** Yards added to how far he can throw. */
   range?: number;

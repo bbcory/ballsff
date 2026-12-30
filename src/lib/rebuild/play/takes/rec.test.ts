@@ -70,7 +70,7 @@ describe("a receiver's takeovers", () => {
     const fits = (move: "spin" | "juke", timed: boolean) => rule.fits!(1, { move, how: "side", timed }, near);
     expect([fits("spin", true), fits("spin", false), fits("juke", true)]).toEqual([2, 1, 1]);
   });
-  const catching = (over: object) => ({ me: { id: "me", x: 20 }, sim: { grabKind: 0, takeSaid: () => undefined, ball: { air: null }, ...over } }) as unknown as Ctx, ball = { reach: 1.9, help: 0, jump: 0, depth: 8, pressed: null as number | null };
+  const catching = (over: object) => ({ me: { id: "me", x: 20 }, sim: { grabKind: 0, t: 1, takeMemo: {}, ents: [], takeSaid: () => undefined, ball: { air: null }, ...over } }) as unknown as Ctx, ball = { reach: 1.9, help: 0, jump: 0, depth: 8, pressed: null as number | null };
   it("Catch and Go: only with RUN, then nothing is lost, and with a man there it gets loose more", () => {
     const go = RULES.go, run = catching({ grabKind: 2 }), other = catching({ grabKind: 1 });
     expect([go.kept!(0.4, run), go.kept!(0.4, other)]).toEqual([1, 0.4]);
@@ -84,5 +84,14 @@ describe("a receiver's takeovers", () => {
     expect(king.catching!(ball, mid).jump).toBe(0);
     expect(king.kept!(0.8, by)).toBeLessThan(0.2);
     expect(king.kept!(0.8, mid)).toBe(0.8);
+  });
+  it("the catching ones: never sure, one man there or two, and each only in its own case", () => {
+    const thrown = catching({ ball: { air: { to: "me", x1: 20, y1: 12 } } }), most = (what: "magnet" | "jump" | "above" | "sideline", men: number, pressed: number | null) => RULES[what].most!(0.7, { men, pressed }, thrown);
+    for (const [a, b] of Object.values(REC.most)) expect(Math.max(a!, b!)).toBeLessThanOrEqual(0.82);
+    expect([most("jump", 1, 1), most("jump", 1, 2), most("jump", 2, 1)]).toEqual([REC.most.jump[0], 0.7, REC.most.jump[1]]);
+    const two = catching({ ball: { air: { to: "me", x1: 20, y1: 12 } }, ents: [1, 3].map((y) => ({ side: "d", stun: 0, x: 20, y: 12 + y })) }), over = (ctx: Ctx, pressed: number | null) => RULES.above.most!(0.7, { men: 2, pressed }, ctx);
+    expect([over(thrown, 1), over(two, 1), over(two, null)]).toEqual([0.7, REC.most.above[1], 0.7]);
+    expect(REC.most.jump[1]).toBeLessThan(0.7);
+    expect([RULES.magnet.miss!(3, thrown), RULES.magnet.miss!(4, thrown), RULES.magnet.miss!(0.5, thrown)]).toEqual([REC.magnet.as, 4, 0.5]);
   });
 });
