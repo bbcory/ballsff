@@ -393,27 +393,28 @@ export interface Person {
   skin: number;
   /** Black and white stripes down the shirt. */
   ref?: boolean;
-  /** Which side's score gets him jumping: 1 = home, −1 = away, 0 = he's working. */
+  /** Whose man he is: 1 = the offense's bench, −1 = the defense's, 0 = he's working and nothing gets to him. */
   side?: number;
 }
 
 const PERSON_VERT = `attribute vec2 aOwn; attribute vec4 iPlace, iKind, iShirt, iPants, iHat, iTrim, iSkin; attribute float iSize;
-  uniform float uTime, uHype; varying vec3 vCol, vN, vV, vW; varying vec2 vChest; varying float vRef, vGloss;
+  uniform float uTime, uHype, uJoy; varying vec3 vCol, vN, vV, vW; varying vec2 vChest; varying float vRef, vGloss;
   vec2 rot( vec2 v, float a ) { float s = sin( a ), c = cos( a ); return vec2( v.x * c - v.y * s, v.x * s + v.y * c ); }
   void main() {
     vec3 p = position, n = normal; float part = aOwn.x, j = aOwn.y, s = sign( j ), r = iKind.z;
-    float cheer = iKind.w > 0.5 ? step( r * 0.7 + 0.08, uHype ) : 0.0; float beat = uTime * ( 6.0 + r * 3.0 ) + r * 30.0;
+    // His own side's play gets him jumping; the other side's, and his hands go to his head. (uJoy 0: nobody knows whose it was, and both jump.)
+    float own = ( iKind.w > 1.5 ? - 1.0 : 1.0 ) * uJoy, moved = iKind.w > 0.5 ? step( r * 0.7 + 0.08, uHype ) : 0.0, cheer = own > - 0.5 ? moved : 0.0, glum = moved - cheer; float beat = uTime * ( 6.0 + r * 3.0 ) + r * 30.0;
     // Which hat he has on: the others fold away to nothing.
     float top = iKind.y; float show = part < 3.5 || part > 7.5 ? 1.0 : part < 4.5 ? step( 0.5, top ) * step( top, 1.5 ) : part < 5.5 || part > 6.5 ? step( 1.5, top ) : step( top, 0.5 );
     if ( abs( j ) > 0.5 ) {
       // Shoulder out and forward, elbow in and forward, for each way of standing about.
       vec4 a = iKind.x < 0.5 ? vec4( 0.2, 0.0, 0.1, 0.35 ) : iKind.x < 1.5 ? vec4( 0.85, -0.1, -1.75, 0.0 ) : iKind.x < 2.5 ? vec4( 0.25, 0.55, -1.25, 1.25 ) : iKind.x < 3.5 ? vec4( 0.35, 0.75, -0.75 + 0.35 * sin( uTime * 9.0 + r * 20.0 ), 0.9 ) : vec4( 0.2, 0.25, -0.35, 1.5 );
-      a = mix( a, vec4( 2.65 + 0.25 * sin( beat ), 0.1, 0.25, 0.1 ), cheer ); a.xy += 0.05 * sin( uTime * 1.3 + r * 40.0 );
+      a = mix( a, vec4( 2.65 + 0.25 * sin( beat ), 0.1, 0.25, 0.1 ), cheer ); a = mix( a, vec4( 1.95, 0.35, 1.75, 0.35 ), glum ); a.xy += 0.05 * sin( uTime * 1.3 + r * 40.0 );
       vec3 sh = vec3( s * 0.37, 1.42, 0.0 ), el = vec3( s * 0.37, 1.12, 0.0 );
       if ( abs( j ) > 1.5 ) { vec3 q = p - el; q.yz = rot( q.yz, - a.w ); n.yz = rot( n.yz, - a.w ); q.xy = rot( q.xy, s * a.z ); n.xy = rot( n.xy, s * a.z ); p = q + el; }
       vec3 q = p - sh; q.yz = rot( q.yz, - a.y ); n.yz = rot( n.yz, - a.y ); q.xy = rot( q.xy, s * a.x ); n.xy = rot( n.xy, s * a.x ); p = q + sh;
     }
-    float bob = sin( uTime * ( 1.1 + r ) + r * 50.0 ); if ( p.y > 0.6 ) p.x += bob * 0.02 * ( p.y - 0.6 );
+    float bob = sin( uTime * ( 1.1 + r ) + r * 50.0 ); if ( p.y > 0.6 ) p.x += bob * 0.02 * ( p.y - 0.6 ); if ( p.y > 0.75 ) p.z -= glum * 0.22 * ( p.y - 0.75 );
     if ( iShirt.a < 0.5 && part > 7.5 && part < 8.5 ) show = 0.0; p.y += cheer * abs( sin( beat ) ) * 0.28; 
     // Somebody right in front of the lens steps out of the shot, all of him at once.
     p *= show * step( 5.0, distance( cameraPosition.xz, ( modelMatrix * vec4( iPlace.xyz, 1.0 ) ).xz ) );
@@ -470,7 +471,8 @@ export class Folk {
           POSES.indexOf(p.pose),
           p.top === "bare" ? 0 : p.top === "cap" ? 1 : 2,
           r(),
-          p.side ? 1 : 0,
+          // (0 nobody's, 1 the offense's, 2 the defense's.)
+          p.side ? (p.side > 0 ? 1 : 2) : 0,
         ],
         i * 4,
       );
@@ -546,7 +548,7 @@ export function sidelines(
         hat: kit.hat,
         trim: kit.trim,
         skin: Math.floor(r() * 6),
-        side: 1,
+        side: -sx,
       });
     }
     for (let i = 0; i < 7; i++)
@@ -562,7 +564,7 @@ export function sidelines(
         hat: kit === whites ? kit.trim : kit.hat,
         trim: white,
         skin: Math.floor(r() * 6),
-        side: 1,
+        side: -sx,
       });
     for (let i = 0; i < 5; i++)
       for (const far of [true, false])

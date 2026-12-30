@@ -309,6 +309,18 @@ export class CareerSession {
   get lateScorer(): string | null {
     return [...this.game.plays].reverse().find((p) => p.td && p.q >= 4 && p.o === this.side)?.w ?? null;
   }
+  /** The two teams lined up as they will be for his first down, only to be looked at: the field is built with it before kick-off (field-ahead.tsx). Its own dice. */
+  lineUp(): PlaySim {
+    const d = this.job === "def", rng = makeRng(mixSeed(this.ask.seed, "line-up"));
+    return new PlaySim({ off: d ? this.them : this.mine.inn, def: d ? this.mine.inn : this.them, play: pickOffPlay(1, 10, 35, rng), look: "zone", los: 35, rng, ...(this.arcade ? { arcade: { o: 0, d: 0 } } : {}) });
+  }
+  /** After his last kick the game went on without him: how much was left, and whether anybody scored again. Null: it ended with it, or there was no kick. */
+  get afterKick(): { left: number; more: boolean } | null {
+    const k = this.lastKick;
+    if (!k || k.left < 10) return null;
+    const plays = this.game.plays, at = plays.findIndex((x, i) => i >= this.from && x.k !== "pen");
+    return { left: k.left, more: plays.slice(at + 1).some((x) => !!x.s) };
+  }
   /** "later": that last down as it stood at the whistle. Only to be looked at. */
   lastDown(): PlaySim | null {
     const at = [...this.game.plays].reverse().find((p) => SNAPS.has(p.k)), d = this.job === "def";

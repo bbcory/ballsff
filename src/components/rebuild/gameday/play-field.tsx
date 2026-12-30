@@ -14,6 +14,7 @@
  * ball; with the ball, dragging on the field steers too, a sideways flick is a
  * juke, up lowers the shoulder, down dives.
  */
+import { painted } from "./painted-field";
 import { REC_SAYS } from "@/lib/rebuild/play/takes/rec";
 import { isBigPlay } from "./big-play";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -1489,8 +1490,8 @@ export function PlayField({
       <canvas ref={canvas} className="relative block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
       {/* (While he chooses a play it lies under the plays; else over everything.) */}
       {!fieldUp && (
-        <div className={`absolute inset-0 ${covered && phase === "pre" && !intro.on ? "z-[14]" : "z-[60]"} flex items-center justify-center bg-background`} onPointerDown={(e) => e.stopPropagation()}>
-          <p role="status" className="animate-pulse text-sm font-semibold text-muted-foreground">Loading the field…</p>
+        <div className={`absolute inset-0 ${covered && phase === "pre" && !intro.on ? "z-[14]" : "z-[60]"} flex items-center justify-center bg-background`} style={arcadeOn() ? { background: painted(kit.oc) } : undefined} onPointerDown={(e) => e.stopPropagation()}>
+          <p role="status" className={arcadeOn() ? "rounded-full bg-background/90 px-4 py-2 text-[15px] font-semibold text-foreground" : "animate-pulse text-sm font-semibold text-muted-foreground"}>Loading the field…</p>
         </div>
       )}
       {/* Heads-up display: everything below floats on the field and lets touches through wherever there's no button. */}
