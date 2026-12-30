@@ -6102,6 +6102,8 @@ export class Stage {
   private byHand: { kick: TeamKick; t: number; ball: [number, number]; center: [number, number]; up: boolean; swung: boolean } | null = null;
   /** It has left a foot, this high up: it comes up from there, not out of a hand. */
   private offFoot = 0;
+  /** Where the trail of a kick by hand got to. */
+  private kickTail: THREE.Vector3 | null = null;
   /** How tall he is drawn (yards); 0 = he isn't here yet. */
   tallOf(id: string): number {
     const r = this.rigs.get(id);
@@ -6867,6 +6869,12 @@ export class Stage {
     if (sim.free && LOOKS[feelOf(sim)]) this.homes(b.held ?? null, o.wall ?? dt, dt, Math.hypot(sim.free.ball?.vx ?? 0, sim.free.ball?.vy ?? 0, sim.free.ball?.vz ?? 0));
     else this.homing = null;
     this.ball.scale.setScalar(PS * 0.98 * size);
+    if (o.kickBall) {
+      this.ball.scale.multiplyScalar(1 + o.kickBall);
+      const at = this.ball.position, was = this.kickTail ?? at.clone();
+      for (let i = 1; i <= 24; i++) this.sparks.emit(was.x + ((at.x - was.x) * ((i % 12) + 1)) / 12, was.y + ((at.y - was.y) * ((i % 12) + 1)) / 12 + (i > 12 ? 0.07 : -0.07), was.z + ((at.z - was.z) * ((i % 12) + 1)) / 12, 0, 0, 0, i > 12 ? 0xffd24a : 0xfff3b0, 0.42, 0);
+      this.kickTail = (this.kickTail ?? new THREE.Vector3()).copy(at);
+    } else this.kickTail = null;
     // (Pressed together in his hands for a moment as he takes it: free football.)
     if (o.squeeze) this.ball.scale.multiply(_b1.set(1 + 0.22 * o.squeeze, 1 + 0.22 * o.squeeze, 1 - 0.26 * o.squeeze));
 

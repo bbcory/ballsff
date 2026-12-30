@@ -97,6 +97,8 @@ export interface Overlay {
   plain?: boolean | undefined;
   /** A kick: nobody of the made-up down gets the ring of a man with a job (its "passer" is the kicker, who runs off it). */
   noRing?: boolean | undefined;
+  /** A kick by hand in the air, 0 to 1: the ball up to twice its size, with a bright trail, so it reads against the stands. */
+  kickBall?: number | undefined;
   /** Turn the field around so the offense comes down the screen at you (the defense's view). */
   flip?: boolean | undefined;
 }

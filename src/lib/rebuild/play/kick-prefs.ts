@@ -5,7 +5,7 @@
  * "the kicker takes extra points" is on. "Show kicks" is about the ones he does NOT take himself, which are only watched: one he
  * takes is always on screen, he is doing it. Kept on the phone, about his thumbs, not about a save.
  */
-import type { Kickoff, Punt } from "./kick-hand";
+import { RING, type Kickoff, type Punt } from "./kick-hand";
 
 export type KickKind = "fg" | "xp" | "punt" | "kickoff";
 export type Kicks = "me" | "kicker";
@@ -104,6 +104,25 @@ export function markTold(kind: KickKind): void {
     /* private mode */
   }
 }
+const TAKEN = "bb-kick-taken";
+/** How many kicks he has made by hand on this phone. */
+export function kicksTaken(): number {
+  try {
+    return Number(localStorage.getItem(TAKEN)) || 0;
+  } catch {
+    return 0;
+  }
+}
+export function tookKick(): void {
+  try {
+    localStorage.setItem(TAKEN, String(kicksTaken() + 1));
+  } catch {
+    /* private mode */
+  }
+}
+/** The first few kicks the ring closes a third slower. */
+export const ringTime = (taken: number): number => (taken < 5 ? (RING.time * 4) / 3 : RING.time);
+
 /** "Show me again". */
 export function replayKickCards(): void {
   try {

@@ -247,7 +247,7 @@ export function KickMeter({
           cut = c.cut;
           set?.tick(dt);
         } else st.aim({ fx: 20, fy: camY, back: 11, height: 8, ahead: 40, flip: false, lift: cv.clientWidth > cv.clientHeight ? 0 : f ? 40 : 170, speed: 3 }, dt, clock < 0.05);
-        st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o", noRing: byHand }, dt);
+        st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o", noRing: byHand, kickBall: byHand && ball.air ? Math.min(1, ball.air.t * 3) : 0 }, dt);
       };
       raf = requestAnimationFrame(loop);
     });
