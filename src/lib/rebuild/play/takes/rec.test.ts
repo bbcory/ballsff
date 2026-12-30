@@ -11,7 +11,7 @@ import { CATCH_CAP, NEEDS_CAP, REC, REC_IDS, TE_IDS } from "./rec";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8"));
 /** Downs of one receiver with his takeover lit (or never), and what became of his fakes. */
-function downs(take: string, lit: boolean, games = 6) {
+function downs(take: string, lit: boolean, games = 40) {
   const all: { take: unknown; faked: boolean; bit: boolean; paid: boolean; room: number; perks: unknown }[] = [];
   for (let g = 1; g <= games; g++) {
     const s = new CareerSession(recAsk(pack, "WR", g, take), { rotate: true }) as any;
