@@ -35,7 +35,7 @@ export const OWN: Record<OwnId, { name: string; kind: Take }> = {
   "pure.reb": { name: "Board Boss", kind: "reb" },
 };
 /** THE switch, for all fifteen at once: true = each does its own thing in Career, false = as it was. */
-export const NEW_TAKEOVERS = false as boolean;
+export const NEW_TAKEOVERS = true as boolean;
 /**
  * The kinds where all three do their own thing: what they shared (takeover.ts FULL), the badge numbers and the old signature numbers are gone there. All or none by
  * the switch above. (Tests, counts and films put a kind in for themselves, and take it out again.)
