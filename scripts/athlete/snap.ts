@@ -8,7 +8,7 @@ const pages = process.argv.slice(2), port = 5297;
 const lab = await createServer({ configFile: "scripts/athlete/vite.anim.config.ts", server: { port, strictPort: true }, logLevel: "error" });
 await lab.listen();
 const dbg = 9800 + Math.floor(Math.random() * 90), dir = `${tmpdir()}/bb-snap-${dbg}`;
-const chrome = Bun.spawn([process.env["BROWSER_EXE"] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", `--remote-debugging-port=${dbg}`, `--user-data-dir=${dir}`, "--no-first-run", "--window-size=1500,1000", "about:blank"], { stdout: "ignore", stderr: "ignore" });
+const chrome = Bun.spawn([process.env["BROWSER_EXE"] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--mute-audio", `--remote-debugging-port=${dbg}`, `--user-data-dir=${dir}`, "--no-first-run", "--window-size=1500,1000", "about:blank"], { stdout: "ignore", stderr: "ignore" });
 const stop = async (why = "") => {
   if (why) console.log("stopped:", why);
   Bun.spawnSync(["taskkill", "/F", "/T", "/PID", String(chrome.pid)], { stdout: "ignore", stderr: "ignore" });
