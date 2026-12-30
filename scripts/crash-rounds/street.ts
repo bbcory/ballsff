@@ -35,7 +35,9 @@ for (const sport of ["nfl", "nba"]) {
     const began = Date.now();
     let steps = "";
     while (!(await inIt.count()) && Date.now() - began < 150000) {
-      if (await press(button(/Play the game/), 2000)) steps += "p";
+      if (await press(button(/^\s*(Tap to go|Put the phone away)\s*$/i), 800)) steps += "r";
+      else if (await press(button(/(borrow|bring it|\?|\.)\s*$/i), 800)) steps += "a";
+      else if (await press(button(/Play the game/), 2000)) steps += "p";
       else if (await press(button(/^\s*(put the phone away|kick ?off|tip ?off|got it|continue|start|play)\s*$/i), 1000)) steps += "k";
       else if (await press(button(/^\s*(Tap|Full game|Play it)\s*$/), 1000)) steps += "g";
       // (A story scene: its first choice sits here, and a tap anywhere reads on.)

@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: night, version: mend-d62ccf9-hug, n: 1, sha: d62ccf9a001e8ada13248fa1dfba086b451377cf }
-          - { kind: faces, version: live-vs-d62ccf9, n: 1, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: d62ccf9a001e8ada13248fa1dfba086b451377cf }
+          - { kind: street, version: next5-d62, n: 1, sha: d62ccf9a001e8ada13248fa1dfba086b451377cf }
     steps:
       - uses: actions/checkout@v4
         with:
