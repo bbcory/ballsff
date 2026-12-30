@@ -56,7 +56,7 @@ def tkSide1():
     return [a, reach(b)]
 
 
-# (Counted in 216 real downs: these three went into the man with the ball by up to 29 cm, the second man of tkGang1 right through him. They were
+# (Counted in 216 real downs: these two went into the man with the ball by up to 29 cm, the second man of tkGang1 right through him. They were
 # worked out as plain men, who are thinner than the arcade draws them.)
 @move
 def tkGang1():
@@ -66,14 +66,6 @@ def tkGang1():
     return fight(roomy([a, b, c], BROAD + [1.35]), [OFF(1, 1), OFF(1, 1), OFF(3)], [LAND] + [[(0, 0.3), (12, 0.1), (30, 0.03), (36, 0.006)]] * 2,
                  grips=[(1, "handp", 0, "hips", 0.16, 3, 34), (1, "handn", 0, "hips", 0.16, 3, 34), (2, "handp", 0, "chest", 0.17, 4, 34), (2, "handn", 0, "chest", 0.17, 4, 34)],
                  shoves=[(1, 2, 11, (0, 0, -11), None), (2, 4, 12, (8, -2, -3), None)], size=[1, 1.1, 1.05], girth=BROAD + [1.35])
-
-
-@move
-def tkFront3():
-    a = into(carrier(N, 2.4), ("split", [(0, 0), (2, 0), (7, 1), (16, 1), (22, 0.3)]), ("long", [(0, 0), (12, 0), (20, 0.8)]))
-    b = into(tackler(N, 2.0, (0.05, 0.54), PI2, 0.95, 0.29, "low"), ("low", [(0, 0), (3, 0), (7, 1)]))
-    return fight(roomy([a, b], BROAD), [OFF(1, 1), OFF(1, 1)], [[(0, 0.2), (6, 0.08), (30, 0.03), (36, 0.006)], [(0, 0.3), (12, 0.1), (30, 0.03), (36, 0.006)]],
-                 grips=[(1, "handp", 0, "shinn", 0.10, 3, 16), (1, "handn", 0, "shinp", 0.10, 3, 16)], shoves=[(0, 2, 7, (0, 2, 7), ["chest", "neck", "armp", "armn"])], size=[1, 1.1], girth=BROAD)
 
 
 # side, at the ankles: tripped and stretched out. (This one comes in another way: his foot snapped round as he went down for it.)

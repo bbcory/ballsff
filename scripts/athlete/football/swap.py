@@ -35,7 +35,7 @@ def packed(m, ground):
 
 new = {}
 for k in names:
-    men = tackle.men(*hits.CORE[k]()) if k in hits.CORE else atackle.stop(k, tackle.men(*acore.ALL[k]()))
+    men = tackle.men(*hits.CORE[k]()) if k in hits.CORE else atackle.stop(k, tackle.men(*{**tackle.ALL, **atackle.ALL, **acore.ALL}[k]()))
     men = hits.reel(men, hits.LOOSE.get(k, hits.FAR)) if k[:2] == "tk" or k == "sack1" else men
     for i, m in enumerate(men):
         new[k + ("" if i == 0 else "bcd"[i - 1])] = packed(grass.clear(settle.kept(m, 1e9)), k in arcade.GR)
