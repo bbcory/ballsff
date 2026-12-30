@@ -1,9 +1,9 @@
 /**
  * The defense's takeovers. The four that several positions share keep the rule they always had, the built-in edge of the ability itself (sim.ts asks for `ab`: enforcer, lockdown, hawk,
- * wrecker), so none of them changes a number here. What they have now is a name that says what they do, and a moment one can see (stage3d.ts `shows`): the engine says it with
+ * wrecker), so none of them changes a number here (Ball Hawk waits for his pick: `moment`). What they have now is a name that says what they do, and a moment one can see (stage3d.ts `shows`): the engine says it with
  * `star:<id>` and `won:<id>:<move>`.
  */
-import type { TakeRule } from "./rule";
+import { PICKED, type TakeRule } from "./rule";
 
 export type DefTake = "enforcer" | "lockdown" | "hawk" | "wrecker";
 
@@ -27,4 +27,4 @@ export const DEF_LINES: Record<DefTake, string> = {
   hawk: "Get to the ball and you hang on to it. Out of reach is still out of reach",
   wrecker: "You are off the ball first, and the right swipe frees you sooner. The wrong one still stalls you",
 };
-export const DEF_RULES: Record<DefTake, TakeRule> = { enforcer: {}, lockdown: {}, hawk: {}, wrecker: {} };
+export const DEF_RULES: Record<DefTake, TakeRule> = { enforcer: {}, lockdown: {}, hawk: { moment: PICKED }, wrecker: {} };

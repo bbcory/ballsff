@@ -10,6 +10,7 @@ import { REC_IDS, REC_LINES, REC_RULES, type RecTake } from "./rec";
 import type { TakeRule } from "./rule";
 
 export type { Ctx, TakeRule } from "./rule";
+export { downsLeft } from "./rule";
 export { TAKE } from "./qb";
 
 export type Take = QbTake | RbTake | RecTake | DefTake;

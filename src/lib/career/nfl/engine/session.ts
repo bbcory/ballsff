@@ -33,7 +33,7 @@ import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from
 import { gainOf, playQuality } from "./growth";
 import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
 import { GOAL } from "@/lib/rebuild/play/goal";
-import { takeOf } from "@/lib/rebuild/play/takes";
+import { downsLeft, RULES, takeOf } from "@/lib/rebuild/play/takes";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, onScale, satDown, seriesOf } from "./me";
 
@@ -182,6 +182,8 @@ export interface KeptDown {
   oo: { stance: Stance; breaks: (-1 | 1)[] } | null;
   /** He turned his takeover on for it. */
   take: boolean;
+  /** The one moment his takeover waits for came on it (rebuild/play/takes/rule.ts `moment`). */
+  came?: boolean;
 }
 
 export class CareerSession {
@@ -232,6 +234,13 @@ export class CareerSession {
   }
   heat = 0;
   hotLeft = 0;
+  /** Downs it has been on since he tapped it, and whether the one moment it is for has come. */
+  private litFor = 0;
+  private came = false;
+  /** Its usual downs are over and it is still on, for that one moment. */
+  get waitsOn(): boolean {
+    return this.hotLeft > 0 && this.litFor >= this.lasts;
+  }
   private beat: Beat | null = null;
   /** Route help (the person's setting): let go of the stick and he runs the called route by himself. */
   help = false;
@@ -539,7 +548,7 @@ export class CareerSession {
     return this.sig ? (this.duels ? Math.min(3, this.sig.downs) : this.sig.downs) : 0;
   }
   private light() {
-    if (this.sig) [this.hotLeft, this.heat] = [this.lasts, 0];
+    if (this.sig) [this.hotLeft, this.heat, this.litFor, this.came] = [this.lasts, 0, 0, false];
   }
 
   /**
@@ -672,7 +681,8 @@ export class CareerSession {
     const d = as ?? this.keptDown(report);
     if (!b || !d) return;
     const r: PlayResult = report.result;
-    this.downs.push({ ...d, take: this.took });
+    const down = { ...d, take: this.took };
+    this.downs.push(down);
     this.took = false;
     this.reports.push(report);
     if (this.arcade && this.pos === "QB" && (r.kind === "pass" || r.kind === "inc" || r.kind === "int") && r.target && r.target !== this.me.id) {
@@ -694,7 +704,13 @@ export class CareerSession {
     if (this.sig) {
       if (this.hotLeft > 0) {
         // It is over: the other one is next.
-        if (--this.hotLeft === 0) this.turn++;
+        // (One that waits for its moment stays on for it, takes/rule.ts.)
+        const what = this.arcade ? takeOf(this.pos, this.sig.id) : undefined, waits = what && RULES[what].moment;
+        this.litFor++;
+        this.came ||= as ? !!as.came : !!waits?.(r, { sim: b.down.sim, me: b.down.me });
+        if (this.came) down.came = true;
+        this.hotLeft = downsLeft(this.hotLeft, this.litFor, this.lasts, !!waits, this.came);
+        if (this.hotLeft === 0) this.turn++;
       }
       else {
         // A good play of his own kind (the slice the ability comes from) counts for more, any other for a little less.
