@@ -3077,7 +3077,8 @@ export class Stage {
       const his = this.shower().ahead(what, sim.byId.get(sim.o.take!.by)?.p.p === "TE");
       ready.ask(his ? [his] : this.piecesOf(what));
     }
-    this.takeReady?.step(calm);
+    // (Only in a picture that is really drawn: while the field still loads they would count as seen, and come up in the middle of a play after all.)
+    this.takeReady?.step(calm && this.up && !this.blank);
   }
 
   private fxMake() {
