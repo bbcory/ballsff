@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: floor-basketball, n: 1, sport: basketball, sha: 86884c7fb8cc0f30e739ca7372559604e4e6daf9 }
+          - { kind: takes, version: blank-again, n: 1, sport: basketball, only: pure.sht, sha: 86884c7fb8cc0f30e739ca7372559604e4e6daf9 }
+          - { kind: takes, version: blank-again, n: 2, sport: basketball, only: pure.sht, sha: 86884c7fb8cc0f30e739ca7372559604e4e6daf9 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -158,7 +159,7 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
           mkdir -p app/scripts/film && cp tool/scripts/crash-rounds/take/vite.mac.config.ts app/scripts/film/
-          bun tool/scripts/crash-rounds/take.ts "$GITHUB_WORKSPACE/app" "$RUNNER_TEMP/shots" ${{ matrix.sport }} 2>&1 | tee "$RUNNER_TEMP/takes.log"
+          bun tool/scripts/crash-rounds/take.ts "$GITHUB_WORKSPACE/app" "$RUNNER_TEMP/shots" ${{ matrix.sport }} ${{ matrix.only }} 2>&1 | tee "$RUNNER_TEMP/takes.log"
       - name: First draft night, nothing kept
         if: matrix.kind == 'cold'
         timeout-minutes: 20

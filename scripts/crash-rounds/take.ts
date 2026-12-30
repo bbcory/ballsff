@@ -3,7 +3,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { webkit } = await import(process.env["PW"]!);
-const [app, out, sport] = process.argv.slice(2);
+const [app, out, sport, only] = process.argv.slice(2);
 mkdirSync(out!, { recursive: true });
 const foot = sport === "football";
 // (Shooting, finishing and playmaking draw on the floor, not as a moment picture: their test page, this run's copy only, counts what comes up there.)
@@ -59,7 +59,7 @@ const clock = () => {
   w.__vtick = (ms: number) => { t += ms; run(t); };
 };
 const b = await webkit.launch({ headless: true });
-for (const [page, query] of WHAT) {
+for (const [page, query] of WHAT.filter((w) => !only || w[1].includes(only))) {
   const name = query.replace(/^(pos=\w+&take=|id=)/, "").replace(/[&=].*$/, "");
   const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
@@ -71,7 +71,7 @@ for (const [page, query] of WHAT) {
   try {
     await p.goto(`${home}${page}.html?arcade=1&${query}`, { timeout: 200000 });
     const began = Date.now();
-    let shots = 0, bursts = 0, bad = 0, big = 0, read = 0, steps = 0;
+    let shots = 0, bursts = 0, bad = 0, big = 0, read = 0, steps = 0, blank = 0;
     // (Up to `n` pictures of 1/30 s. It stops at once on a new moment: basketball's is the takeover's own count of them, football's is its marks coming up.)
     const run = (n: number, stop: boolean) => p.evaluate(async ([foot, n, stop]: any) => {
       const w = window as any;
@@ -98,7 +98,11 @@ for (const [page, query] of WHAT) {
       await p.evaluate(() => { const w = window as any; w.__seenDots = { read: 0, bad: 0, big: 0 }; w.__count = true; });
       for (let k = 1; k <= 8; k++) {
         await run(k === 1 ? 2 : 3, false);
-        await p.screenshot({ path: `${out}/${name}-m${bursts}-${k}.png`, scale: "css", timeout: 60000 });
+        const png = await p.screenshot({ path: `${out}/${name}-m${bursts}-${k}.png`, scale: "css", timeout: 60000 });
+        // (A picture with the court missing is a small file: say what the court's canvas was just then.)
+        const court = await p.evaluate(() => { const c = [...document.querySelectorAll("canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0]; return c ? `${c.width}x${c.height}` : "none"; });
+        if (png.length < 90000) blank++;
+        console.log(`SHOT ${name}-m${bursts}-${k}: court canvas ${court}, ${Math.round(png.length / 1024)} KB${png.length < 90000 ? " BLANK" : ""}`);
         shots++;
       }
       const d = await p.evaluate(() => { const w = window as any; w.__count = false; return w.__seenDots; });
@@ -106,7 +110,7 @@ for (const [page, query] of WHAT) {
       await run(45, false);
     }
     if (!shots) await p.screenshot({ path: `${out}/${name}-none.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
-    console.log(`SUMMARY take ${sport} ${name}: ${shots ? `${bursts} moments caught, ${shots} pictures, ${((Date.now() - began) / 1000).toFixed(0)} s` : `NO MOMENT CAUGHT (game steps ${steps})`}; ${read ? `bad or endless dots ${bad}, 8 times white or more ${big} (worst of ${read} reads)` : "dots NOT MEASURED"}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : " no errors"}`);
+    console.log(`SUMMARY take ${sport} ${name}: ${shots ? `${bursts} moments caught, ${shots} pictures, ${blank} with the court blank, ${((Date.now() - began) / 1000).toFixed(0)} s` : `NO MOMENT CAUGHT (game steps ${steps})`}; ${read ? `bad or endless dots ${bad}, 8 times white or more ${big} (worst of ${read} reads)` : "dots NOT MEASURED"}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : " no errors"}`);
   } catch (e: any) {
     console.log(`SUMMARY take ${sport} ${name}: FAILED ${String(e.message).slice(0, 200)}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : ""}`);
     await p.screenshot({ path: `${out}/${name}-failed.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
