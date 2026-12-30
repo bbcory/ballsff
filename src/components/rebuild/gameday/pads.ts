@@ -46,9 +46,11 @@ const FAST = 3.2, RUNS = 7, HURRY = 3;
 /** Two who come together are parted this long before they touch (seconds; never more than LEAD_MOST yards of air), so that the first push begins at the pads and not behind them. */
 const LEAD = 0.03, LEAD_MOST = 0.12;
 /** One of them: his bars where the game draws him, where he stands (scene), and how far he is moved just now. */
-export interface Padded { bars: Float64Array; x: number; z: number; part: [number, number]; /** How he was moved on the last picture: he sets off and stops softly. */ pace?: [number, number]; /** Which way and how fast he goes (scene, yards a second); not said = he stands. */ v?: readonly [number, number]; /** The man with the ball: he stays where he is drawn, the other goes all the way. */ still?: boolean; /** He is on his way into a tackle, at a run: he may be moved as fast as he runs. */ runs?: boolean }
+export interface Padded { bars: Float64Array; x: number; z: number; part: [number, number]; /** How he was moved on the last picture: he sets off and stops softly. */ pace?: [number, number]; /** Which way he has been giving way lately (yards, fading): back against it he goes only slowly. */ lately?: [number, number]; /** Which way and how fast he goes (scene, yards a second); not said = he stands. */ v?: readonly [number, number]; /** The man with the ball: he stays where he is drawn, the other goes all the way. */ still?: boolean; /** He is on his way into a tackle, at a run: he may be moved as fast as he runs. */ runs?: boolean }
 /** How softly he sets off and stops (a second). Without it he went from standing to full speed between two pictures. */
 const SOFT = 45;
+/** How much of a step back against the way he has been giving is left, and how fast that way is forgotten (a second). */
+const AGAINST = 0.15, FADE = 4;
 const want: [number, number][] = [], /** How fast somebody comes at him (yards a second). */ comes: number[] = [], moved: number[] = [];
 /**
  * Which way the second is moved from the first. Two who stand: away from each other. One who runs past the other: aside, round the side he is on already. (Away from him he was pushed back until his middle
@@ -81,7 +83,7 @@ export function partPads(men: readonly Padded[], dt: number): void {
   while (want.length < men.length) want.push([0, 0]);
   // (From where he is drawn just now, a little back towards his own place: only what is missing is added. Reckoned from his own place, an old push could hold him in the next man. Back only slowly: their
   // legs go all the time, and a pair that closed up after every step would be in each other at the next.)
-  const come = 1 - Math.exp(-40 * dt), at1 = 1 - Math.exp(-120 * dt), back = Math.exp(-14 * dt), go = Math.exp(-0.7 * dt), soft = 1 - Math.exp(-SOFT * dt);
+  const come = 1 - Math.exp(-40 * dt), at1 = 1 - Math.exp(-120 * dt), back = Math.exp(-14 * dt), go = Math.exp(-0.7 * dt), soft = 1 - Math.exp(-SOFT * dt), fade = Math.exp(-FADE * dt);
   men.forEach((m, i) => { const k = m.runs ? back : go; (want[i]![0] = m.part[0] * k), (want[i]![1] = m.part[1] * k), (comes[i] = 0), (moved[i] = 0); });
   // (A few times round: legs that cross need more than they are deep, and one who is pushed out of one man may be pushed into the next.)
   for (let n = 0, more = true; n < 7 && more; n++) {
@@ -100,14 +102,20 @@ export function partPads(men: readonly Padded[], dt: number): void {
       const l = Math.hypot(x, z), most = Math.hypot(dx, dz);
       if (l > most) (x *= most / l), (z *= most / l);
     }
+    if (m.lately) {
+      // (He gives way in one direction until the two are apart: to and fro, a lineman trembles.)
+      const q = m.lately, l = Math.hypot(q[0], q[1]), against = l > 0.02 ? (x * q[0] + z * q[1]) / l : 0;
+      if (against < 0) (x -= (q[0] / l) * against * (1 - AGAINST)), (z -= (q[1] / l) * against * (1 - AGAINST));
+      (q[0] = q[0] * fade + x), (q[1] = q[1] * fade + z);
+    }
     if (m.pace) (m.pace[0] = x), (m.pace[1] = z);
     (m.part[0] += x), (m.part[1] += z);
   });
 }
 /** One who isn't asked any more (he is tackled, he has the ball): back to where the game has him, softly. */
-export function eased(part: [number, number], dt: number): boolean {
+export function eased(part: [number, number], dt: number, /** How fast (a second). */ rate = 6): boolean {
   if (!part[0] && !part[1]) return false;
-  const k = Math.exp(-6 * dt);
+  const k = Math.exp(-rate * dt);
   (part[0] *= k), (part[1] *= k);
   if (Math.hypot(part[0], part[1]) < 0.004) part[0] = part[1] = 0;
   return true;
