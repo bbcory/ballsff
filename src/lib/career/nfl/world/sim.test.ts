@@ -137,7 +137,6 @@ describe("overtime when he doesn't play it", () => {
     const was = run();
     FIX.overtime = true;
     const now = run();
-    FIX.overtime = true;
     forceArcade(false);
     const level = (s: string) => s.split("-")[0] === s.split("-")[1];
     expect(was.filter(level).length).toBeGreaterThan(0);

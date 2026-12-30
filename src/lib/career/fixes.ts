@@ -1,6 +1,6 @@
 /**
  * Career · mends of made-up details that break real sports (Checking's job 149; BB Players notes made-up-details-149.md). Each changes what a career records from here
- * on, so each has its own switch (all six on since Dec 30, Cory's yes), and none ever runs in the old look. A game already played stays as it was booked.
+ * on, so each has its own switch (all on: Cory said yes, Dec 30), and none ever runs in the old look. A game already played stays as it was booked.
  */
 import { arcadeOn } from "@/lib/rebuild/arcade";
 
