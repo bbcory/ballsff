@@ -2946,7 +2946,7 @@ export class Stage {
       this.ring(air.x1, air.y1, 1.4, 0xcfe4ff, 0.95);
       this.ring(air.x1, air.y1, 1.4 + (1 - air.t / air.dur) * 4, 0xcfe4ff, 0.55);
     }
-    this.takeShow?.step(sim);
+    this.takeShow?.step(sim, (id) => this.rigs.get(id)?.headTop(new THREE.Vector3()));
     this.lineMarks(sim, clock);
     this.moments(sim, clock);
     this.aimMarks(sim, clock);

@@ -53,7 +53,7 @@ const curtain = (long: number, high: number): THREE.BufferGeometry => {
 };
 
 /** One step of a picture: where things are, `age` seconds in. */
-type Step = (x: { age: number; on: number; me: Ent; him: Ent | undefined; sim: PlaySim }) => void;
+type Step = (x: { age: number; on: number; me: Ent; him: Ent | undefined; sim: PlaySim; /** Where the top of his helmet is (scene). */ head: THREE.Vector3 | undefined }) => void;
 interface Picture {
   root: THREE.Object3D;
   mats: Mat[];
@@ -95,7 +95,7 @@ export class TakeShow {
     this.now = null;
   }
   /** Every frame, after the men stand where they stand. */
-  step(sim: PlaySim) {
+  step(sim: PlaySim, head?: (id: string) => THREE.Vector3 | undefined) {
     const n = this.now;
     if (!n) return;
     const me = sim.o.take && sim.byId.get(sim.o.take.by), age = sim.t - n.at, all = this.made.get(n.kind)?.secs ?? SHOWS;
@@ -105,10 +105,15 @@ export class TakeShow {
     const on = swell(age, p.secs);
     p.root.visible = true;
     for (const m of p.mats) m.opacity = (m.userData["full"] as number ?? 1) * on;
-    p.step({ age, on, me, him: n.him ? sim.byId.get(n.him) : undefined, sim });
+    p.step({ age, on, me, him: n.him ? sim.byId.get(n.him) : undefined, sim, head: head?.(me.id) });
   }
   private at(o: THREE.Object3D, x: number, y: number, up = 0) {
     o.position.set(x - this.half, up, -y);
+  }
+  /** Over his helmet, wherever that is just now (he may be lying). */
+  private over(o: THREE.Object3D, me: Ent, head: THREE.Vector3 | undefined, up: number) {
+    if (head) o.position.set(head.x, head.y + up, head.z);
+    else this.at(o, me.x, me.y, 2.8 + up);
   }
   /** The see-through runner as `Picture`: running on the spot he is put. */
   private ghost(color: number, opacity: number): { g: THREE.Group; mat: Mat; run: (age: number) => void } {
@@ -148,24 +153,21 @@ export class TakeShow {
       }
       // Catch and Go: arrows on the grass ahead of him, lit one after the other, the way he goes.
       case "go": {
-        const v = flat([[-1.5, -0.7], [0, 0.6], [1.5, -0.7], [1.5, 0.15], [0, 1.45], [-1.5, 0.15]], 0.02), mats = Array.from({ length: 4 }, () => paint(ORANGE));
-        mats.forEach((m, i) => (put(root, v, m, 0, 0.09, -(2.2 + i * 2)).rotation.x = -Math.PI / 2));
+        const v = flat([[-1.7, -0.9], [0, 0.5], [1.7, -0.9], [1.7, 0.25], [0, 1.65], [-1.7, 0.25]], 0.02), mats = Array.from({ length: 4 }, () => paint(0xff6a00));
+        mats.forEach((m, i) => (put(root, v, m, 0, 0.09, -(2.6 + i * 2.2)).rotation.x = -Math.PI / 2));
         return stand(mats, ({ age, on, me }) => {
           this.at(root, me.x, me.y);
           root.rotation.y = -Math.atan2(me.vx, Math.max(0.5, me.vy));
-          mats.forEach((m, i) => (m.opacity = on * (0.3 + 0.7 * Math.max(0, 1 - Math.abs(((age * 9) % 4) - i)))));
+          mats.forEach((m, i) => (m.opacity = on * (0.6 + 0.4 * Math.max(0, 1 - Math.abs(((age * 9) % 4) - i)))));
         }, 0.8);
       }
-      // Sideline King: chalk flies up all along the line where he keeps his feet in.
+      // Sideline King: chalk shoots up along the line where he keeps his feet in, jet by jet.
       case "sideline": {
-        const m = paint(WHITE, 0.95);
-        m.vertexColors = true;
-        const w = put(root, curtain(9, 2), m);
-        w.rotation.y = Math.PI / 2;
+        const jet = flat([[-0.18, 0], [0.18, 0], [0.62, 2.1], [0.3, 1.8], [0.12, 2.6], [-0.12, 2.0], [-0.4, 2.35], [-0.62, 1.7]], 0.02), m = paint(WHITE, 0.97), jets = Array.from({ length: 6 }, (_, i) => put(root, jet, m, 0, 0, 1.6 - i * 1.5));
         return stand([m], ({ age, me }) => {
-          this.at(root, me.x < this.wide / 2 ? -0.35 : this.wide + 0.35, me.y);
-          w.scale.set(0.5 + Math.min(0.5, age * 3), Math.min(1, age * 7), 1);
-        });
+          this.at(root, me.x < this.wide / 2 ? -0.2 : this.wide + 0.2, me.y);
+          jets.forEach((j, i) => ((j.scale.y = Math.max(0.01, Math.sin(Math.min(1, Math.max(0, age - i * 0.045) / 0.3) * Math.PI * 0.6))), (j.scale.x = i % 2 ? -1.15 : 1.15)));
+        }, 0.7);
       }
       // Back Line: the line at the back of the end zone stands up in gold, from side to side.
       case "backline": {
@@ -182,33 +184,38 @@ export class TakeShow {
         const red = paint(RED), tip = paint(WHITE);
         put(root, new THREE.TorusGeometry(0.75, 0.27, 10, 22, Math.PI), red, 0, 0.85, 0);
         for (const x of [-0.75, 0.75]) (put(root, new THREE.CylinderGeometry(0.27, 0.27, 0.45, 12), red, x, 0.62, 0), put(root, new THREE.CylinderGeometry(0.28, 0.28, 0.36, 12), tip, x, 0.22, 0));
-        return stand([red, tip], ({ age, on, me }) => {
-          this.at(root, me.x, me.y, 3.1 + Math.sin(age * 38) * 0.05);
+        return stand([red, tip], ({ age, on, me, head }) => {
+          this.over(root, me, head, 0.3 + Math.sin(age * 38) * 0.05);
           root.scale.setScalar(1.2 * (0.6 + 0.4 * on));
         });
       }
-      // Jump Ball: a spring under him, squeezed and then long.
+      // Jump Ball: a spring under him, squeezed and then long. (Single rings, a dark one under each: a wound tube is a bucket from up here.)
       case "jump": {
-        const m = paint(GOLD), pts = Array.from({ length: 90 }, (_, i) => new THREE.Vector3(Math.cos(i * 0.32) * 0.75, i / 90, Math.sin(i * 0.32) * 0.75));
-        const coil = put(root, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.13, 7), m);
-        return stand([m], ({ age, me }) => {
-          this.at(root, me.x, me.y, 0.05);
-          coil.scale.y = 0.35 + 1.15 * Math.sin(Math.min(1, age / 0.28) * Math.PI * 0.5);
+        const light = paint(GOLD), dark = paint(0x7a4b00), ring = new THREE.TorusGeometry(0.8, 0.1, 8, 28), coils = Array.from({ length: 4 }, () => {
+          const c = new THREE.Group();
+          put(c, ring, dark, 0, -0.1, 0).renderOrder = 7;
+          put(c, ring, light);
+          c.children.forEach((o) => (o.rotation.x = Math.PI / 2 - 0.16));
+          root.add(c);
+          return c;
+        });
+        return stand([light, dark], ({ age, me }) => {
+          this.at(root, me.x, me.y, 0.15);
+          const long = 0.12 + 0.42 * Math.sin(Math.min(1, age / 0.25) * Math.PI * 0.62);
+          coils.forEach((c, i) => (c.position.y = i * long));
         });
       }
-      // Above Everybody: a crown comes down on his helmet.
+      // Above Everybody: a crown comes down on his helmet. (Flat, and turned to the camera: that is a crown at any size.)
       case "above": {
-        const m = paint(GOLD), dark = paint(0xd98a00), jewel = paint(RED);
-        put(root, new THREE.CylinderGeometry(0.72, 0.62, 0.34, 20, 1, true), dark, 0, 0.17, 0);
-        for (let i = 0; i < 7; i++) {
-          const a = (i / 7) * Math.PI * 2, spike = put(root, new THREE.ConeGeometry(0.3, 0.8, 4), m, Math.sin(a) * 0.68, 0.68, Math.cos(a) * 0.68);
-          spike.rotation.y = a;
-          put(root, new THREE.SphereGeometry(0.11, 8, 6), jewel, Math.sin(a) * 0.68, 1.12, Math.cos(a) * 0.68);
-        }
-        return stand([m, dark, jewel], ({ age, me }) => {
-          this.at(root, me.x, me.y, 3 + Math.max(0, 0.18 - age) * 9);
-          root.rotation.y = age * 2.5;
-          root.scale.setScalar(1.25);
+        const m = paint(GOLD), dark = paint(0xb86e00), jewel = paint(RED), shape: [number, number][] = [[-1, 0], [1, 0], [1.25, 1.35], [0.62, 0.75], [0, 1.6], [-0.62, 0.75], [-1.25, 1.35]];
+        const edge = put(root, flat(shape.map(([x, y]) => [x * 1.12, y * 1.1 - 0.07]), 0.02), dark, 0, 0, -0.05);
+        edge.renderOrder = 7;
+        put(root, flat(shape, 0.02), m);
+        put(root, new THREE.PlaneGeometry(2, 0.22), dark, 0, 0.22, 0.05);
+        for (const [x, y] of [[1.25, 1.45], [0, 1.72], [-1.25, 1.45]] as const) put(root, new THREE.CircleGeometry(0.17, 14), jewel, x, y, 0.05);
+        return stand([m, dark, jewel], ({ age, me, head }) => {
+          this.over(root, me, head, 0.25 + Math.max(0, 0.18 - age) * 9);
+          root.scale.setScalar(1.05);
         }, 0.8);
       }
       // Separation: a bar between him and his man that gets longer, an arrow at each end.
@@ -230,7 +237,7 @@ export class TakeShow {
         return { root: g, mats: [mat], secs: 0.7, step: ({ age, me }) => {
           this.at(g, me.x, me.y);
           g.rotation.y = Math.atan2(me.vx, -Math.max(0.3, me.vy));
-          g.scale.setScalar(1.5 + 0.5 * Math.sin(Math.min(1, age / 0.3) * Math.PI * 0.5));
+          g.scale.setScalar(1.45 + 0.35 * Math.sin(Math.min(1, age / 0.3) * Math.PI * 0.5));
           run(age);
         } };
       }
