@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: runner, n: 1, sport: football, only: hot.block, sha: e8e4bc57a23db2f64b24e4698cc27e4114089f04 }
+          - { kind: takes, version: stutter-basketball, n: 1, sport: basketball, stutter: 1, only: hot.def, sha: 86884c7fb8cc0f30e739ca7372559604e4e6daf9 }
+          - { kind: takes, version: stutter-football, n: 1, sport: football, stutter: 1, only: hot.blitz, sha: e8e4bc57a23db2f64b24e4698cc27e4114089f04 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -156,6 +157,7 @@ jobs:
         timeout-minutes: 35
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          STUTTER: ${{ matrix.stutter }}
         run: |
           mkdir -p app/scripts/film && cp tool/scripts/crash-rounds/take/vite.mac.config.ts app/scripts/film/
           bun tool/scripts/crash-rounds/take.ts "$GITHUB_WORKSPACE/app" "$RUNNER_TEMP/shots" ${{ matrix.sport }} ${{ matrix.only }} 2>&1 | tee "$RUNNER_TEMP/takes.log"

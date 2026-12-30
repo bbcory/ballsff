@@ -5,7 +5,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 const { webkit } = await import(process.env["PW"]!);
 const [app, out, sport, only] = process.argv.slice(2);
 mkdirSync(out!, { recursive: true });
-const foot = sport === "football";
+const foot = sport === "football", STUTTER = !!process.env["STUTTER"];
 // (Shooting, finishing and playmaking draw on the floor, not as a moment picture: their test page, this run's copy only, counts what comes up there.)
 if (!foot) appendFileSync(`${app}/scripts/gameday/takeover-look.tsx`, `
 import { TakeoverFloor } from "@/components/rebuild/nba/gameday/takeover-floor";
@@ -17,6 +17,15 @@ const show0 = TakeoverFloor.prototype.show; let now0 = new Set<string>();
   return (show0 as any).call(this, list, ...rest);
 };
 `);
+// (The same play with the takeover never coming on: a switch in this run's copy of the pages, ?none=1.)
+if (STUTTER) {
+  if (!foot) appendFileSync(`${app}/scripts/gameday/takeover-look.tsx`, `
+if (q.get("none")) (HoopSim.prototype as any).takeOver = () => false;
+`);
+  else for (const f of ["def", "rec"]) appendFileSync(`${app}/scripts/film/${f}.tsx`, `
+if (q.get("none")) (CareerSession.prototype as any).takeOver = () => false;
+`);
+}
 const srv = Bun.spawn(["bun", "x", "vite", "--config", foot ? "scripts/film/vite.mac.config.ts" : "scripts/gameday/arcade-play.config.ts", "--port", "5277", "--strictPort", "--host", "127.0.0.1"], { cwd: app, stdout: "inherit", stderr: "inherit" });
 const home = `http://127.0.0.1:5277/`;
 for (let n = 0; n < 120; n++) { if (await fetch(home + (foot ? "def.html" : "takeover-look.html")).then((r) => r.ok, () => false)) break; await Bun.sleep(1000); }
@@ -59,7 +68,56 @@ const clock = () => {
   w.__vtick = (ms: number) => { t += ms; run(t); };
 };
 const b = await webkit.launch({ headless: true });
-for (const [page, query] of WHAT.filter((w) => !only || w[1].includes(only))) {
+/** Each drawn picture's own time, 1/60 s of the game apart (so the game never thinks the phone is slow and steps its quality down), with the court waited for. */
+const timed = async (page: string, query: string, none: boolean, want: number[]) => {
+  const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
+  await c.addInitScript(() => { (window as any).__real = performance.now.bind(performance); });
+  if (foot) await c.addInitScript(clock);
+  const p = await c.newPage();
+  await p.goto(`${home}${page}.html?arcade=1&${query}${none ? "&none=1" : ""}`, { timeout: 200000 });
+  const ms: number[] = [], at: number[] = [];
+  const began = Date.now();
+  let extra = 0;
+  while (Date.now() - began < 300000) {
+    const s = await p.evaluate(async ([foot]: any) => {
+      const w = window as any, out: number[] = [], hits: number[] = [];
+      const up = () => (foot ? (location.pathname.includes("rec") ? (w.__log ?? []).filter((x: any) => /^take:/.test(x.e ?? "") && !x.e.endsWith(":no")).length : w.__stage?.marks?.showing ? 1 : 0) : (w.__moments ?? 0) + (w.__floor ?? 0));
+      const ready = foot ? !!w.__stage : (w.__steps ?? 0) > 0;
+      if (ready) foot ? w.__vgo() : w.__virt || w.__go();
+      else if (!foot) [...document.querySelectorAll("button")].find((x) => /^(tip ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click();
+      const court = () => [...document.querySelectorAll("canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0]?.getContext("webgl2");
+      for (let i = 0; i < 30; i++) {
+        const was = up(), from = w.__real();
+        if (foot) { w.__on = true; w.__pic = (w.__pic ?? 0) + 1; w.__tick?.(); if (ready) w.__vtick(1000 / 60); }
+        else if (w.__virt) w.__tick(1000 / 60);
+        const gl = court();
+        if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        const took = w.__real() - from;
+        await new Promise((ok) => setTimeout(ok, ready ? 0 : 33));
+        if (ready) { out.push(took); if (up() > was) hits.push(out.length - 1); }
+      }
+      return { out, hits };
+    }, [foot]).catch(() => null);
+    if (!s) continue;
+    for (const h of s.hits) if (!at.length || ms.length + h - at.at(-1)! > 90) at.push(ms.length + h);
+    ms.push(...s.out);
+    if (none ? ms.length > Math.max(...want) + 90 : at.length >= 2 && (extra += s.out.length) > 90) break;
+  }
+  await c.close();
+  return { ms, at };
+};
+for (const [page, query] of STUTTER ? WHAT.filter((w) => !only || w[1].includes(only)) : []) {
+  const name = query.replace(/^(pos=\w+&take=|id=)/, "").replace(/[&=].*$/, "");
+  const on = await timed(page, query, false, []);
+  if (!on.at.length) { console.log(`SUMMARY stutter ${name}: no moment came in ${on.ms.length} pictures`); continue; }
+  const off = await timed(page, query, true, on.at.slice(0, 2));
+  // (The second around it: 30 pictures of 1/60 s each way.)
+  const worst = (all: number[], i: number) => Math.round(Math.max(0, ...all.slice(Math.max(0, i - 30), i + 31)));
+  const usual = (all: number[]) => { const m: number[] = []; for (let i = 120; i + 61 <= all.length; i += 61) m.push(Math.max(...all.slice(i, i + 61))); m.sort((a, b) => a - b); return Math.round(m[m.length >> 1] ?? 0); };
+  console.log(`SUMMARY stutter ${name}: ${on.at.slice(0, 2).map((i, n) => `moment ${n + 1} (picture ${i}): longest ${worst(on.ms, i)} ms, without takeover ${worst(off.ms, i)} ms`).join("; ")}; usual longest in any second ${usual(on.ms)} ms (without ${usual(off.ms)} ms)`);
+}
+for (const [page, query] of STUTTER ? [] : WHAT.filter((w) => !only || w[1].includes(only))) {
   const name = query.replace(/^(pos=\w+&take=|id=)/, "").replace(/[&=].*$/, "");
   const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
