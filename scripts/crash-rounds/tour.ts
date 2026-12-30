@@ -31,7 +31,9 @@ const SCREENS: [string, string, string][] = [
   ["career home again", "career", "career.html?arcade=1&go=home&sport=nba"],
 ];
 const WORDS = /^(deuce|ready|again|kick ?off|tip ?off|start|play|resume|continue|got it|next|snap|hike|man|two-man|blitz|cover|zone|inside|outside|quick|deep|screen|slant|mesh|verts|four verts|run)\b/i;
-for (const [name, d, path] of SCREENS.filter(([n]) => !process.env["ONLY"] || process.env["ONLY"]!.split("|").includes(n))) {
+// (SEQ="name|name|...": these screens in this order, a name as often as it is named. Each is a new page load in the one tab.)
+const ORDER = process.env["SEQ"] ? process.env["SEQ"]!.split("|").map((n) => SCREENS.find(([m]) => m === n)!) : SCREENS.filter(([n]) => !process.env["ONLY"] || process.env["ONLY"]!.split("|").includes(n));
+for (const [name, d, path] of ORDER) {
   if (crashed) break;
   dir = d; web = gpu = 0; errs = [];
   let taps = 0, note = "";
@@ -55,6 +57,13 @@ for (const [name, d, path] of SCREENS.filter(([n]) => !process.env["ONLY"] || pr
   }
   const ctx = await p.evaluate(() => (window as any).CTX.filter((g: any) => !g.isContextLost()).length).catch(() => "?");
   await p.screenshot({ path: `${out}/${name.replace(/\W+/g, "-")}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+  // (What it holds as it is left, beside the highest of the screen.)
+  const peak = [web, gpu];
+  web = gpu = 0;
+  await p.waitForTimeout(3000);
+  const end = [web, gpu];
+  [web, gpu] = [peak[0]!, peak[1]!];
+  if (process.env["SEQ"]) console.log(`SUMMARY ${name}: at the end web ${end[0]} gpu ${end[1]} MB`);
   console.log(`SUMMARY ${name}: opened ${opened.toFixed(1)} s, ${taps} taps, web ${web} gpu ${gpu} MB, ctx ${ctx}${crashed ? " CRASH" : ""}${note ? " " + note : ""}${errs.length ? " ERR " + errs[0] : ""}`);
 }
 console.log("SUMMARY TOUR END " + (crashed ? "CRASHED" : "no crash"));
