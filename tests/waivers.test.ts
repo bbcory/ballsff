@@ -43,3 +43,17 @@ describe("waiver rules", () => {
     expect(validBid(-1, 100)).toBe(false);
   });
 });
+
+import { nextWaiverClear, stillOnWaivers } from "../src/lib/waiver-rules";
+describe("a waiver time that has passed is no waiver", () => {
+  const now = Date.parse("2026-12-30T13:39:00Z"); // Wed 8:39 AM ET, after the 6:00 AM clear
+  it("tells a passed time from one ahead", () => {
+    expect(stillOnWaivers("2026-12-30T11:00:00Z", now)).toBe(false);
+    expect(stillOnWaivers("2027-01-06T11:00:00Z", now)).toBe(true);
+    expect([stillOnWaivers(null, now), stillOnWaivers("", now), stillOnWaivers("nonsense", now)]).toEqual([false, false, false]);
+  });
+  it("finds the next time to re-check a list at", () => {
+    expect(nextWaiverClear(["2026-12-30T11:00:00Z", null, "2027-01-06T11:00:00Z", "2026-12-31T11:00:00Z"], now)).toBe(Date.parse("2026-12-31T11:00:00Z"));
+    expect(nextWaiverClear(["2026-12-30T11:00:00Z"], now)).toBeNull();
+  });
+});

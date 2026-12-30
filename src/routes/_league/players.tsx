@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { useActiveLeague } from '@/lib/active-league';
+import { nextWaiverClear, stillOnWaivers } from '@/lib/waiver-rules';
 import { leagueBundleQuery, leagueWatchlistQuery, playerPoolQuery } from '@/lib/engine-queries';
 import { storedActiveLeagueId } from '@/lib/my-team-cache';
 import { refreshPlayerFeed, toggleWatchPlayer } from '@/lib/engine.functions';
@@ -109,13 +110,29 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   const watchedIds = new Set((watch.data?.watchlist ?? []).map(w => w.playerId));
   for (const [id, on] of Object.entries(starOverride)) { if (on) watchedIds.add(id); else watchedIds.delete(id); }
   const ownership = market.data?.players ?? {};
+  // A waiver time that has passed is no waiver (Dec 30, 2026, Cory: "it says on waivers Wed 6:00 AM but that's already
+  // passed"). The list on screen can be a saved copy or one fetched before the clear; the tag and the Claim button used
+  // to read the time as it was. `clock` moves when the next time passes, and the list is asked for again then.
+  const [clock, setClock] = useState(() => Date.now());
   const all = useMemo(() => {
     const base = pool.data?.players ?? [];
     const extra = remoteQ.length >= 2 ? (remote.data?.players ?? []) : [];
-    if (!extra.length) return base;
     const seen = new Set(base.map(p => p.id));
-    return [...base, ...extra.filter(p => !seen.has(p.id))];
-  }, [pool.data, remote.data, remoteQ]);
+    const list = extra.length ? [...base, ...extra.filter(p => !seen.has(p.id))] : base;
+    return list.some(p => p.waiverUntil && !stillOnWaivers(p.waiverUntil, clock)) ? list.map(p => (p.waiverUntil && !stillOnWaivers(p.waiverUntil, clock) ? { ...p, waiverUntil: null } : p)) : list;
+  }, [pool.data, remote.data, remoteQ, clock]);
+  const nextClear = useMemo(() => nextWaiverClear((pool.data?.players ?? []).map(p => p.waiverUntil), clock), [pool.data, clock]);
+  useEffect(() => {
+    if (nextClear === null) return;
+    const t = setTimeout(() => { setClock(Date.now()); void qc.invalidateQueries({ queryKey: ['engine', 'pool', leagueId] }); }, Math.min(Math.max(nextClear - Date.now(), 0) + 1500, 2_000_000_000));
+    return () => clearTimeout(t);
+  }, [nextClear, leagueId, qc]);
+  // Coming back to the app after a clear: the timer above may not have run while the phone slept.
+  useEffect(() => {
+    const wake = () => { if (document.visibilityState === 'visible') setClock(Date.now()); };
+    document.addEventListener('visibilitychange', wake);
+    return () => document.removeEventListener('visibilitychange', wake);
+  }, []);
   const teamNames = useMemo(() => new Map((bundle.data?.teams ?? []).map(t => [t.id, t.name])), [bundle.data]);
   const movers = risingAvailable(all, ownership);
   const presentPositions = useMemo(() => new Set(all.flatMap(p => p.position.split('/'))), [all]);

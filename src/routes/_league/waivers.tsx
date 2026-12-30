@@ -1,3 +1,4 @@
+import { stillOnWaivers } from "@/lib/waiver-rules";
 import { useState } from "react";
 import { storedActiveLeagueId } from "@/lib/my-team-cache";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -74,7 +75,8 @@ function WaiversPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const onWaivers = waivers.data?.onWaivers ?? [];
+  // (A time that has passed is no waiver: a saved copy of this screen can be from before the clear.)
+  const onWaivers = (waivers.data?.onWaivers ?? []).filter((w) => stillOnWaivers(w.clearsAt, Date.now()));
   const claims = waivers.data?.claims ?? [];
   const pending = claims.filter((c) => c.status === "pending");
   const settled = claims.filter((c) => c.status !== "pending");
