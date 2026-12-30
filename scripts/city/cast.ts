@@ -22,6 +22,8 @@ export const isWoman = (id: string): boolean => WOMEN.has(kinOf(id));
 
 const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) as [number, number, number];
 const apart = (a: string, b: string) => { const [p, q] = [rgb(a), rgb(b)]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+/** A shirt this near somebody's own skin reads as no shirt at all, under the night's lamps most of all. */
+export const reads = (shirt: string, skin: string): boolean => apart(shirt, skin) >= 0.35;
 /** How unlike two are at a glance, 0 to about 5: the shirt first, then what is on the head, the pattern, the trousers, how tall. */
 export function unlike(a: FigureLook, b: FigureLook): number {
   const shirt = Math.min(1, Math.min(apart(a.shirt, b.shirt), apart(a.night.shirt, b.night.shirt) + 0.15) * 1.6), [p, q] = [styleOf(a.id).paint, styleOf(b.id).paint];
@@ -36,10 +38,10 @@ export function another(l: FigureLook, n: number): FigureLook {
   const pick = <T,>(list: readonly T[]): T => list[Math.floor(roll() * list.length)]!;
   const her = isWoman(l.id), child = l.size < 0.8, old = l.age > 55;
   const [skin, own] = pick(PEOPLE), heads = (her ? HERS : HIS)!.filter((h) => (h !== "bald" || l.age > 38) && (h !== "sun" || l.age > 30) && (!child || !["bald", "bun", "beanie"].includes(h)));
-  const shirt = pick(SHIRTS), legs = pick(LEGS.filter((c) => apart(c, shirt) > 0.35)), size = child ? 0.62 + roll() * 0.12 : Math.max(0.84, Math.min(1.1, l.size + (roll() - 0.5) * 0.14));
+  const shirt = pick(SHIRTS.filter((c) => reads(c, skin))), legs = pick(LEGS.filter((c) => apart(c, shirt) > 0.35)), size = child ? 0.62 + roll() * 0.12 : Math.max(0.84, Math.min(1.1, l.size + (roll() - 0.5) * 0.14));
   return {
     ...l, id: `${kinOf(l.id)}~${n}`, skin, hair: old ? pick(GRAY) : own, head: pick(heads), shirt, legs, second: pick(HATS.filter((c) => apart(c, shirt) > 0.3)), shoes: pick(SHOES),
-    size: Math.round(size * 1000) / 1000, wide: Math.round(Math.max(0.82, Math.min(1.2, l.wide + (roll() - 0.5) * 0.18)) * 1000) / 1000, night: { shirt: pick(EVENING.filter((c) => c !== shirt)) },
+    size: Math.round(size * 1000) / 1000, wide: Math.round(Math.max(0.82, Math.min(1.2, l.wide + (roll() - 0.5) * 0.18)) * 1000) / 1000, night: { shirt: pick(EVENING.filter((c) => c !== shirt && reads(c, skin))) },
   };
 }
 
