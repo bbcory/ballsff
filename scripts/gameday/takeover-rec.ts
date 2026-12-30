@@ -33,8 +33,10 @@ const t = (tables() as any)[POS] as any;
 const RATED = process.env.RATED ?? "97", slice = id.split(".")[1]!, cut = RATED === "real" ? [...t.pies.sets.skill].sort((a: any, b: any) => share(b) - share(a))[0] : t.pies.sets.skill[0];
 function share(s: any) { const p = pieOf(t, s, t.pies.sets.body[0]) as any; return p.skill?.[slice] ?? p[slice] ?? 0; }
 const pie = pieOf(t, cut, t.pies.sets.body[0]), bare = scratch(t, blankBuild(t).body, pie);
-const build = RATED === "real" ? rolesOf(t).map((r) => spendFor(t, bare, r)).sort((a, b) => t.overall(b.ceil) - t.overall(a.ceil))[0]! : bare;
+const build = RATED === "real" ? rolesOf(t).map((r) => spendFor(t, bare, r)).sort((a, b) => t.overall(b.ceil) - t.overall(a.ceil))[Number(process.env.ROLE ?? 0)]! : bare;
 const now = RATED === "real" ? { ...build.ceil } : Object.fromEntries(Object.keys(t.start(t.starters[0].build, 27)).map((k) => [k, Number(RATED)]));
+// MORE={"acc":80}: that one changed by hand, to see what it does. ROLE=n: the n-th best role of the build in place of the best.
+Object.assign(now, JSON.parse(process.env.MORE ?? "{}"));
 console.log("PLAYER", RATED, "overall", t.overall(now), JSON.stringify(now), JSON.stringify((build as any).pie ?? pie).slice(0, 200));
 for (const off of [true, false]) {
   // (Before: the id without a rule is the takeover it was.)
