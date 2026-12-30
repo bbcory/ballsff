@@ -166,6 +166,8 @@ export interface ProState {
   offers?: { t: number; years: number; apy: number }[];
   /** How often he has waited for a better call this summer. */
   waited?: number;
+  /** What he has tapped in the contract talks that are open (lib/career/talks.ts). */
+  talk?: import("../../talks").Act[];
   retired?: boolean;
   /** Season-by-season pro lines already filed. */
   filed: number[];
