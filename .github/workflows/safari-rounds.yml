@@ -147,6 +147,8 @@ jobs:
           set +e
           T=tool/scripts/crash-rounds; R="$RUNNER_TEMP"
           A="$R/built/career"; AP="$GITHUB_WORKSPACE/app/public"; B="$R/built/other"; BP="$GITHUB_WORKSPACE/app2/public"
+          # (Two Macs: one for starts and walks, one for the Gym, the games, the Lot and the Cage; one alone would not finish in time.)
+          if [ "${{ matrix.n }}" = 1 ]; then
           for s in "coral nfl" "field nfl" "hoops nba"; do set -- $s
             SIDES="live|$A|$AP|;new|$B|$BP|" START=$1 SPORT=$2 TIMES=2 WARM=1 OUT="$R/shots/start-$1" timeout 900 bun $T/load-town.ts 2>&1 | sed "s/^SUMMARY /SUMMARY start-$1 /" | tee -a "$R/load.log"
           done
@@ -154,6 +156,7 @@ jobs:
             if [ $v = live ]; then d="$A"; pub="$AP"; else d="$B"; pub="$BP"; fi
             for w in 1 coral; do WALKTIME=$w CROSSINGS=0 timeout 400 bun $T/cross.ts "$d" "$pub" "$R/shots/walk-$v" 2>&1 | grep "^SUMMARY" | sed "s/^SUMMARY /SUMMARY $v$n street-$w /" | tee -a "$R/smooth.log"; done
           done; done
+          else
           for v in live new; do
             if [ $v = live ]; then d="$A"; pub="$AP"; else d="$B"; pub="$BP"; fi
             GYM=1 CROSSINGS=1 timeout 500 bun $T/cross.ts "$d" "$pub" "$R/shots/gym-$v" 2>&1 | grep "^SUMMARY" | sed "s/^SUMMARY /SUMMARY $v gym /" | tee -a "$R/cross.log"
@@ -161,6 +164,7 @@ jobs:
             ONLY="career home|basketball career game|football career game|career home again" timeout 500 bun $T/tour.ts "$R/tour-$v" "$pub" "$R/shots/tour-$v" 30 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$R/tour.log"
             timeout 600 bun $T/places.ts "$d" "$pub" "$R/shots/places-$v" 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$R/street.log"
           done
+          fi
       - name: Faces
         if: matrix.kind == 'faces'
         timeout-minutes: 45
