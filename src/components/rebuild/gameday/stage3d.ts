@@ -3029,7 +3029,7 @@ export class Stage {
       booms: Array.from({ length: 3 }, () => mesh(new THREE.TorusGeometry(1, 0.11, 8, 40), 0xffffff, 7, false)),
       frame: Array.from({ length: 8 }, () => mesh(new THREE.BoxGeometry(1, 0.2, 0.2), 0xff2fd0, 7, false)),
       pillar,
-      pages: Array.from({ length: 22 }, (_, i) => mesh(new THREE.PlaneGeometry(0.55, 0.75), i % 4 ? 0xf4fff0 : 0x6dff4a, 7, false)),
+      pages: Array.from({ length: 22 }, (_, i) => mesh(new THREE.PlaneGeometry(1.2, 1.6), i % 4 ? 0xf4fff0 : 0x6dff4a, 7, false)),
       dim: mesh(new THREE.PlaneGeometry(6, 6), 0x02061a, 4, false),
       flash: mesh(new THREE.SphereGeometry(1, 24, 16), 0x7fd8ff, 6),
       frost: mesh(new THREE.CapsuleGeometry(0.62, 1.3, 6, 16), 0x3aa8ff, 7),
@@ -3155,12 +3155,12 @@ export class Stage {
     }
     if (what === "place" && air) {
       // Four corners closing on where it will be.
-      const half = 1.1 + 2.2 * Math.max(0, 1 - since / 0.4), len = 0.8, side = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion), rise = new THREE.Vector3(0, 1, 0);
+      const half = 2.8 + 4 * Math.max(0, 1 - since / 0.4), len = 2.2, side = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion), rise = new THREE.Vector3(0, 1, 0);
       f.frame.forEach((m, i) => {
         const corner = i >> 1, sx = corner % 2 ? 1 : -1, sy = corner > 1 ? 1 : -1, flat = i % 2 === 0;
         m.position.set(air.x1 - HALF, 2.2, -air.y1).addScaledVector(side, sx * (half - (flat ? len / 2 : 0))).addScaledVector(rise, sy * (half - (flat ? 0 : len / 2)));
         m.rotation.set(0, 0, flat ? 0 : Math.PI / 2);
-        m.scale.set(len, 1, 1);
+        m.scale.set(len, 2.8, 2.8);
         fade(m, 0.95);
       });
     }
@@ -3171,15 +3171,15 @@ export class Stage {
       if (man && now.told) {
         const age = clock - now.told.at;
         f.pillar.position.set(man.x - HALF, 0, -man.y);
-        f.pillar.scale.set(1.2, 2 + 6 * Math.min(1, age / 0.25), 1.2);
-        fade(f.pillar, age < 1.4 ? 0.75 : Math.max(0.3, 0.75 - (age - 1.4)));
+        f.pillar.scale.set(0.9, 3 + 11 * Math.min(1, age / 0.25), 0.9);
+        fade(f.pillar, age < 1.4 ? 0.6 : Math.max(0.3, 0.6 - (age - 1.4)));
       }
     }
     if (what === "script" && sim.takeMemo["broke"] && sim.ball.held === qb.id) now.broke ??= clock;
     const torn = now.broke === undefined ? 9 : clock - now.broke;
     if (what === "script" && torn < 1.3)
       f.pages.forEach((m, i) => {
-        const a = (i / f.pages.length) * Math.PI * 2 + (i % 3) * 0.3, out = 0.6 + torn * (3 + (i % 5));
+        const a = (i / f.pages.length) * Math.PI * 2 + (i % 3) * 0.3, out = 1 + torn * (4 + (i % 5) * 1.4);
         m.position.set(qb.x - HALF + Math.cos(a) * out, 1.6 + torn * (2 + (i % 4) * 1.5) - torn * torn * 4, -qb.y + Math.sin(a) * out * 0.6);
         m.rotation.set(clock * 7 + i, clock * 5 + i * 2, i);
         fade(m, Math.min(1, (1.3 - torn) * 2));
