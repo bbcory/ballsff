@@ -167,6 +167,8 @@ export interface ProState {
   swap?: number;
   asked?: 1;
   waits: number;
+  /** What he has tapped in the contract talks that are open (lib/career/talks.ts). */
+  talk?: import("../../talks").Act[];
   retireAsk?: 1;
   captain?: 1;
   form?: Form;
