@@ -4982,7 +4982,7 @@ export class Stage {
         continue;
       }
       if (!it || e.side === it.side) continue;
-      const past = /^tkWh/.test(rig.doing), miss = up && (past ? rig.through < 0.6 : !rig.lying && !/^(tk\w+[bcd]|sack|ly|rb|ko|th)/.test(rig.doing)) && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 6;
+      const past = /^(tkWh|miss)/.test(rig.doing), miss = up && (past ? rig.through < 0.6 : !rig.lying && !/^(tk\w+[bcd]|sack|ly|rb|ko|th)/.test(rig.doing)) && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 6;
       rig.armsOff(miss ? his : null, dt);
     }
   }
