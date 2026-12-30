@@ -7,6 +7,7 @@
  * The screen only passes thumbs to the game (lib/rebuild/nba/play/sim.ts) and draws what it says. Nothing here
  * decides a make or a miss.
  */
+import { hoopTips, LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { bigOn, canPost, sealed } from "@/lib/rebuild/nba/play/bigman";
 import { courtCanvas, courtUnused } from "./court-surface";
 import { reportClientError } from "@/lib/client-error-report";
@@ -111,6 +112,9 @@ interface Final {
   lines: [string[], string[]];
 }
 const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
+
+/** A button's second line: what it does, for a word that doesn't say it. */
+const Why = ({ children }: { children: string }) => <span className={`block ${small("text-[9px]")} font-bold normal-case leading-none opacity-80`}>{children}</span>;
 
 /** What the buttons do. On the practice court they go straight to the game; online the far phone sends them. */
 export interface Pad {
@@ -1380,8 +1384,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {apart && !intro.on && <style>{"[data-opening] > :not(canvas):not([data-opening-layer]) { visibility: hidden }"}</style>}
 
         {(!up || no3d) && (
-          <div className={`absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground ${failed || no3d ? "" : "animate-pulse"}`}>
-            {failed ? "Couldn't load the game. Check your connection and try again." : no3d ? lost ? "Your phone ran out of graphics memory. Close other apps, then come back and try again." : "This phone's browser can't draw the 3D court." : "Loading the court…"}
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
+            <span className={failed || no3d ? "" : "animate-pulse"}>{failed ? "Couldn't load the game. Check your connection and try again." : no3d ? lost ? "Your phone ran out of graphics memory. Close other apps, then come back and try again." : "This phone's browser can't draw the 3D court." : "Loading the court…"}</span>
+            {!failed && !no3d && clean && <LoadingTip kinds={hoopTips({ men: online?.sim.ents.length ?? 10, park: !!online?.sim.park, swipes })} />}
           </div>
         )}
 
@@ -1558,9 +1563,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 type="button"
                 title={COVER_HINT[p]}
                 onPointerDown={() => (pad.current.callCover(cover === p ? "man" : p), setHand(false))}
-                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "h-11 min-w-11 text-[12px]" : "h-9 text-[11px]"} ${cover === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
+                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "min-h-11 min-w-11 max-w-[230px] py-1 text-left text-[12px]" : "h-9 text-[11px]"} ${cover === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
               >
                 {COVER_NAME[p]}
+                {clean && <Why>{COVER_HINT[p]}</Why>}
               </button>
             ))}
           </div>
@@ -1573,9 +1579,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 type="button"
                 title={PLAY_HINT[p]}
                 onPointerDown={() => (pad.current.callPlay(play === p ? "motion" : p), setHand(false))}
-                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "h-11 min-w-11 text-[12px]" : "h-9 text-[11px]"} ${play === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
+                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "min-h-11 min-w-11 max-w-[230px] py-1 text-left text-[12px]" : "h-9 text-[11px]"} ${play === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
               >
                 {PLAY_NAME[p]}
+                {clean && <Why>{PLAY_HINT[p]}</Why>}
               </button>
             ))}
           </div>
@@ -1660,6 +1667,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 26px)", touchAction: "none" }}
             >
               SCREEN
+              <Why>for him</Why>
             </button>
             <button
               type="button"
@@ -1674,6 +1682,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
             >
               CALL
+              <Why>for the ball</Why>
             </button>
           </>
         )}
@@ -1694,6 +1703,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
           >
             {boxable ? "BOX OUT" : "POST UP"}
+            {boxable && <Why>for the board</Why>}
           </button>
         )}
         {/* What the thumbs do with his back to him, for as long as he is posting. */}
@@ -1721,6 +1731,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
             >
               {lab ? lab.top : side ? "STEAL" : "PASS"}
+              {clean && side !== 0 && <Why>reach in</Why>}
               {!clean && <RateTag v={rate[0]} />}
             </button>
             <button
@@ -1735,6 +1746,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 138px)", touchAction: "none" }}
             >
               {lab ? lab.low : side ? "SWITCH" : "MOVE"}
+              {clean && lab?.low === "TAKE" && <Why>a charge</Why>}
               {!side && !clean && <RateTag v={rate[1]} />}
             </button>
           </>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { myOutfit } from "@/components/park/clothes/mine";
 import { makeRng } from "@/lib/games/rng";
-import { CITY_FRIENDS, cleanGate, cleanThem, friendsOn, GATE, gateHear, gateNow, noGate, testWire, walkingFrom } from "./city-friends";
+import { CITY_FRIENDS, cleanGate, cleanSay, cleanThem, friendsOn, GATE, gateHear, gateNow, noGate, SAYS, seatOf, testWire, walkingFrom } from "./city-friends";
 import { PretendLine } from "./line";
 import { CITY_ROOM, ParkRoom } from "./room";
 
@@ -28,7 +28,7 @@ describe("the City with a friend", () => {
   it("takes a friend's look only as far as it makes sense", () => {
     const good = cleanThem({ w: 2, you: { ht: 500, wt: "heavy", num: "<b>", wear: myOutfit() } })!;
     expect([good.you.ht, good.you.wt, good.you.num]).toEqual([90, 212, "7"]);
-    expect(cleanThem({ w: 9, you: { wear: myOutfit() } })).toBeNull();
+    expect(cleanThem({ w: -1, you: { wear: myOutfit() } })).toBeNull();
     expect(cleanThem({ w: 1, you: { wear: 4 } })).toBeNull();
     expect(cleanThem(null)).toBeNull();
   });
@@ -39,8 +39,10 @@ describe("the City with a friend", () => {
     // (Not at the gate: not asked.)
     expect(gateHear(g, go, 2, 0).asked).toBeNull();
     g = gateHear({ ...g, mine: "cage" }, cleanGate({ y: "at", w: 1, gate: "cage" })!, 2, 1000);
-    expect(gateNow(g, 1500)).toEqual({ at: "cage", friend: true, join: null });
-    expect(gateNow(g, 1000 + GATE.quiet + 1)!.friend).toBe(false);
+    expect(gateNow(g, 1500)).toEqual({ at: "cage", friends: [1], join: null });
+    expect(gateNow(g, 1000 + GATE.quiet + 1)!.friends).toEqual([]);
+    // (Two at the gate are both named.)
+    expect(gateNow(gateHear(g, cleanGate({ y: "at", w: 3, gate: "cage" })!, 2, 1200), 1500)!.friends).toEqual([1, 3]);
     g = gateHear(g, go, 2, 2000);
     expect(gateNow(g, 2000 + GATE.window - 1)!.join).toBe("HJKMN");
     expect(gateNow(g, 2000 + GATE.window)!.join).toBeNull();
@@ -50,19 +52,48 @@ describe("the City with a friend", () => {
     expect(cleanGate({ y: "go", w: 1, gate: "bank", park: "HJKMN" })).toBeNull();
     // (A Go in at the Lot asks nobody at the Cage.)
     expect(gateHear({ ...g, mine: "cage", asked: null }, cleanGate({ y: "go", w: 1, gate: "lot", park: "HJKMN" })!, 2, 0).asked).toBeNull();
-    expect(gateNow({ ...noGate(), mine: "lot" }, 0)).toEqual({ at: "lot", friend: false, join: null });
+    expect(gateNow({ ...noGate(), mine: "lot" }, 0)).toEqual({ at: "lot", friends: [], join: null });
     expect(cleanGate({ y: "at", w: 1, gate: "bank" })).toEqual({ y: "at", w: 1, gate: "" });
   });
-  it("puts two phones in one room, numbered 1 and 2, and no third", () => {
+  it("takes only a number for a wave or a line, never words", () => {
+    expect(SAYS[0]).toBe("");
+    expect(cleanSay({ w: 5, n: 1, text: "x" })).toEqual({ w: 5, n: 1 });
+    for (const bad of [{ w: 5, n: SAYS.length }, { w: 5, n: -1 }, { w: 5, n: "Nice" }, { w: 0, n: 1 }, null]) expect(cleanSay(bad)).toBeNull();
+  });
+  const four = () => {
     const line = new PretendLine(makeRng(7), { ms: 75, lost: 0.02 });
-    const wires = [1, 2, 3].map((k) => line.wire(k));
+    const wires = [1, 2, 3, 4, 5].map((k) => line.wire(k));
     const rooms = wires.map((wire, k) => new ParkRoom({ wire, code: "HOOPS", me: { id: `id${k}`, name: `P${k}` }, make: k === 0, foe: CITY_ROOM }));
-    for (let t = 0; t < 12000; t += 100) {
-      line.advance(t);
-      rooms.forEach((r, k) => (k < 2 || t > 6000) && r.tick(t));
-    }
-    const [a, b] = [0, 1].map((k) => walkingFrom(rooms[k]!.state(), `id${k}`, wires[k]!)!);
-    expect([a!.w, a!.here, b!.w, b!.here]).toEqual([1, [2], 2, [1]]);
-    expect(rooms[2]!.state().at).toBe("full");
+    let t = 0;
+    const run = (to: number, who = (_k: number) => true) => {
+      for (; t < to; t += 100) {
+        line.advance(t);
+        rooms.forEach((r, k) => who(k) && r.tick(t));
+      }
+    };
+    run(12000, (k) => k < 4 || t > 6000);
+    return { rooms, wires, run };
+  };
+  it("puts four phones in one room, each with their own number, and no fifth", () => {
+    const { rooms, wires } = four();
+    const seen = [0, 1, 2, 3].map((k) => walkingFrom(rooms[k]!.state(), `id${k}`, wires[k]!)!);
+    expect(seen.map((s) => s.w)).toEqual([0, 1, 2, 3].map((k) => seatOf(`id${k}`)));
+    expect(new Set(seen.map((s) => s.w)).size).toBe(4);
+    expect([...seen[0]!.here].sort()).toEqual([1, 2, 3].map((k) => seatOf(`id${k}`)).sort());
+    expect(seen[1]!.names[seatOf("id3")]).toBe("P3");
+    // (Hidden on this phone only.)
+    expect(walkingFrom(rooms[0]!.state(), "id0", wires[0]!, new Set(["id2"]))!.hidden).toEqual([seatOf("id2")]);
+    expect(rooms[4]!.state().at).toBe("full");
+  });
+  it("lets only the maker remove somebody, who is told and stays out", () => {
+    const { rooms, run } = four();
+    rooms[1]!.remove("id2");
+    run(16000, (k) => k < 4);
+    expect(rooms[0]!.state().members).toHaveLength(4);
+    rooms[0]!.remove("id2");
+    run(30000, (k) => k < 4);
+    expect(rooms[0]!.state().members.map((m) => m.id).sort()).toEqual(["id0", "id1", "id3"]);
+    expect(rooms[1]!.state().members).toHaveLength(3);
+    expect(rooms[2]!.state()).toMatchObject({ at: "gone", removed: true });
   });
 });

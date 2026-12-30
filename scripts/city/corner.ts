@@ -696,19 +696,23 @@ const itsHour = (room: TownRoom, night?: true): boolean => !(PLACES[room]?.eveni
 /** The scenes of his career that wait on this street, their marks (tale-town.ts), and the one that is being told out here. */
 let tale: TaleTown = NOBODY, marks: TaleMark[] = [], extras: Partial<Record<TownRoom, Cast>> = {}, telling: StreetTale | null = null, panel: ReturnType<typeof wallPanel> | null = null, square: ReturnType<typeof wallPanel> | null = null;
 let ms = 0;
+/** He starts on Hoops or Gym Street: nobody sees this one before he walks here, so nobody waits for its shaders or its picture. */
+const unseen = town.on && (q.get("place") === "gym" || q.get("at") === "cage");
 if (town.on) {
   // (Every shader asked for at once, so the chip can work on all of them together, and only then the first picture.)
   r.debug.checkShaderErrors = false;
   now.frame();
-  await now.shaders();
-  town.mark("shaders");
+  const made = now.shaders();
+  // (Unseen: the chip still puts them together, meanwhile; what each takes is asked between pictures when they are ready.)
+  if (unseen) void made.then(async () => { const rest = sliced(); for (const p of r.info.programs ?? []) (p.getUniforms(), await rest()); });
+  else await made, town.mark("shaders");
 }
 // (The first picture asks every shader what it takes, all in one go: a third of a second on this PC. Asked one by one here, pictures in between.)
-if (town.on) {
+if (town.on && !unseen) {
   const rest = sliced();
   for (const p of r.info.programs ?? []) (p.getUniforms(), await rest());
 }
-for (let i = 0; i < (town.on ? 1 : 24); i++) {
+for (let i = 0; i < (unseen ? 0 : town.on ? 1 : 24); i++) {
   now.move(num("t", 40) + i / 30, 0);
   const a = performance.now();
   now.draw();
@@ -1192,7 +1196,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       if (!nameOf[v.id] || Object.values(extras).some((c) => c.instead === v.id && c.ath.root.visible)) continue;
       seenNow.add(v.id);
       const was = heard[v.id] ?? fresh();
-      const h = (heard[v.id] = hear(was, Math.hypot(v.x - mx, v.z - mz), t, busy));
+      // (Nobody calls out where it cannot be seen: it waits until they are on the screen.)
+      const spot = !me.shop && !me.home && wholeAt(v.x, v.z) < 0.5 ? null : now.screen(v.x, v.y - 1.9, v.z), unseen = !spot || !inView(spot, window.innerWidth, window.innerHeight);
+      const h = (heard[v.id] = hear(was, Math.hypot(v.x - mx, v.z - mz), t, busy || unseen));
       busy ||= h.show === "pass";
       saysNow(v.id, h.show === "pass" || h.show === "tap");
       const b = (bubbles[v.id] ??= new Speech(() => {
@@ -1200,10 +1206,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         shown[v.id] = "";
       }));
       // (Whoever has gone from before the lens takes the bubble with him.)
-      const p = h.show === "none" || (!me.shop && !me.home && wholeAt(v.x, v.z) < 0.5) ? null : now.screen(v.x, v.y - 1.9, v.z);
+      const p = h.show === "none" ? null : spot;
       if (!p || !inView(p, window.innerWidth, window.innerHeight)) {
         // (Called out behind the camera: nobody saw it, and nobody else waits for it.)
-        if (h.show === "pass") heard[v.id] = { ...h, show: "chip" };
+        if (h.show === "pass") heard[v.id] = { ...h, show: "chip", owes: true };
         b.hide();
         continue;
       }

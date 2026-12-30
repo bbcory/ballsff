@@ -2,6 +2,7 @@
  * One ball after another (free football, slice A; rules in lib/rebuild/play/air.ts). Left thumb runs him anywhere, right thumb: JUMP, and DIVE. The ball has a tail and
  * one ring where it is meant to be met. Nothing else is on the field.
  */
+import { LoadingTip } from "./loading-tip";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { ArrowUpLeft, ArrowUpRight, Repeat } from "lucide-react";
 import { haptic } from "@/lib/haptics";
@@ -716,6 +717,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
             <span role="status" className={stuck ? "" : "animate-pulse"}>
               {stuck ? "The field isn't loading on this phone right now." : one || flow ? "Loading the field…" : "Getting the field ready"}
             </span>
+            {!stuck && (one || flow) && !one?.makes && <LoadingTip kinds={["catch"]} />}
             <button type="button" onClick={onClose} className={stuck ? "h-11 rounded-xl bg-primary px-5 text-[13px] font-bold text-primary-foreground" : "absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] h-11 rounded-xl bg-surface px-4 text-[13px] font-bold text-foreground"}>
               {stuck ? "Go back" : "Done"}
             </button>

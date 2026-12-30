@@ -1036,6 +1036,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const made = [{ v: [] as number[], c: [] as number[] }, { v: [] as number[], c: [] as number[] }] as const;
     // (For every corner of a wing: how far out along it, and whose it is, so each bird beats in its own time.)
     const wing: [number, number][] = [];
+    // (For every corner of everything: where its bird is, so that one right before the lens can be left out whole.)
+    const home: [number[], number[]] = [[], []];
     const r2 = roll(77), dim = 1;
     for (let i = 0; i < 7; i++) {
       const [ox, oz, turn, s] = [(r2() - 0.5) * 7, (r2() - 0.5) * 6, (r2() - 0.5) * 0.8, 0.8 + r2() * 0.4];
@@ -1072,17 +1074,22 @@ export async function corner(o: CornerOf): Promise<Corner> {
         tri(1, "#3f4552", [side * 0.95, 0.48, -0.08], [side * 0.16, 0.46, -0.26], [side * 1.35, 0.46, -0.45]);
         for (const out of [0, 0, 0.8, 0.8, 0, 1.2]) wing.push([out * s, i]);
       }
+      for (const part of [0, 1] as const) while (home[part].length < made[part].v.length) home[part].push(...place(0, 0.4, 0));
     }
     const flock = new THREE.Group();
     const mat = keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    for (const m of made) {
+    // (No bird within a few feet of the camera: that one is not drawn at all, every corner of it in one spot. Never half of one.)
+    mat.onBeforeCompile = (sh) => void (sh.vertexShader = "attribute vec3 aHome;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  if (distance((modelMatrix * vec4(aHome, 1.0)).xyz, cameraPosition) < 9.0) transformed = aHome;"));
+    mat.customProgramCacheKey = () => "pigeons";
+    made.forEach((m, part) => {
       const g = keep(new THREE.BufferGeometry());
+      g.setAttribute("aHome", new THREE.Float32BufferAttribute(home[part]!, 3));
       g.setAttribute("position", new THREE.Float32BufferAttribute(m.v, 3));
       g.setAttribute("color", new THREE.Float32BufferAttribute(m.c, 3));
       const mesh = new THREE.Mesh(g, mat);
       mesh.frustumCulled = false;
       flock.add(mesh);
-    }
+    });
     const pale = new THREE.Color(1, 1, 1), dark = new THREE.Color(0.5, 0.5, 0.5);
     tells.push((l) => void mat.color.copy(pale).multiply(new THREE.Color(...l.tint)).lerp(dark, l.n));
     flock.position.set(...FLOCK);

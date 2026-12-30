@@ -20,6 +20,7 @@ import { gearComing } from "@/components/rebuild/gameday/gear3d";
 import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
 import { TakeoverOn } from "./takeover-on";
 import type { Kick } from "@/lib/career/nfl/engine/kicks";
+import { FieldAhead } from "@/components/rebuild/gameday/field-ahead";
 import { KickWatch } from "./kick-watch";
 import { Sideline } from "./sideline";
 import { MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
@@ -79,6 +80,9 @@ const HOW_ARCADE: Record<"ball" | "buttons" | "asked" | "def", string> = {
   def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
 };
 
+/** Arcade: the two meters that look alike until somebody says which is which, and who kicks. */
+const HOW_TWO = ["Your takeover is the ring in the corner: yours alone. FIRE, over the stick, is your whole team's, for one play.", "Coach calls the punts and field goals. You see how they come out."];
+
 /** Arcade, a receiver or tight end: he against the man on him (rebuild/play/duel.ts), instead of the route by hand. */
 const HOW_DUEL: string[] = [
   "At the line: look which side he's on. Flick the other way with your right thumb.",
@@ -102,6 +106,29 @@ const HOW_BACK: string[] = [
 ];
 const duels = (pos: FootballPos) => DUELS.on && (pos === "WR" || pos === "TE" || pos === "CB");
 const howDuel = (pos: FootballPos) => (pos === "CB" ? HOW_GUARD : pos === "RB" ? HOW_BACK : HOW_DUEL);
+
+/** How long the first field takes, from Kick off (scripts/gameday/load-time.ts reads it): "kickoff", then "field". */
+function clockIt(what: "kickoff" | "field") {
+  try {
+    if (what === "kickoff") return void performance.mark("bb:career:kickoff");
+    if (performance.getEntriesByName("bb:career:kickoff").length && !performance.getEntriesByName("bb:career:field").length) performance.measure("bb:career:field", "bb:career:kickoff");
+  } catch {
+    // (A phone without it loses nothing.)
+  }
+}
+const BLOCKED = "bb-career-blocked";
+const blockTold = () => {
+  try {
+    localStorage.setItem(BLOCKED, "1");
+  } catch {
+    // (Told again next time.)
+  }
+};
+/** The rest of a game after his last kick, in a line. */
+export const ranOut = (x: { left: number; more: boolean }) => {
+  const m = Math.floor(x.left / 60), t = m ? `${m}:${String(x.left % 60).padStart(2, "0")}` : `${x.left} seconds`;
+  return x.more ? `There were ${t} left after the kick, and it wasn't the last score.` : `The last ${t} ran out after the kick. Nobody scored again.`;
+};
 
 /** A play that can move the chains. */
 const moved = (r: PlayResult) => !r.td && (r.kind === "pass" || r.kind === "run");
@@ -304,6 +331,18 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   }, [played]);
   const looks = useMemo(() => ({ ...(arcadeOn() ? looksOf(ask) : {}), [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair, hero: heroLook(ask.player.look) } }), [ask, sess]);
   const down = beat?.down ?? null;
+  /** The two teams lined up, for the field that is built behind the card before kick-off. */
+  const [lined] = useState(() => (sess.arcade ? sess.lineUp() : null));
+  // A receiver's or tight end's first run play on this phone: what a block is for. (Told once.)
+  const blocks = sess.arcade && (pos === "WR" || pos === "TE") && !!down && down.sim.o.play.kind === "run" && down.sim.o.play.run?.carrier !== down.me.role;
+  const [toldBlock, setToldBlock] = useState(() => {
+    try {
+      return !!localStorage.getItem(BLOCKED);
+    } catch {
+      return true;
+    }
+  });
+  const firstBlock = blocks && !toldBlock;
   const own = sess.sig?.icon ? { name: sess.sig.name, icon: sess.sig.icon, i: sliceIndex(SKILL[pos], sess.sig.slice), note: takeLine(pos, sess.sig.id, sess.sig.note) } : null;
   const lit = !!beat?.hot;
   const under = useMemo(() => (lit && own ? groundArt(own.icon, own.i) : undefined), [lit, own?.icon, own?.i]);
@@ -351,8 +390,9 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   if (stage === "intro") {
     return (
       <Screen team={us} leaveNote={leaveNote} className="flex flex-col bg-background">
-        {header}
-        <div className="[container-type:size] flex min-h-0 flex-1 items-center justify-center px-6 pb-2">
+        {lined && <FieldAhead sim={lined} kit={kit} gear={gear} looks={looks} />}
+        <div className="relative">{header}</div>
+        <div className="relative [container-type:size] flex min-h-0 flex-1 items-center justify-center px-6 pb-2">
           {/* (Kick off is always on the screen: what doesn't fit scrolls under it.) */}
           <div className="max-h-full w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-4 [@container(max-height:420px)]:max-w-3xl [@container(max-height:420px)]:py-2" style={{ touchAction: "pan-y" }}>
             {/* (A phone held sideways: who it is on the left, how to play on the right, so that every line is there above Kick off.) */}
@@ -388,7 +428,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             </div>
             <div>
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : x)), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
+              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : x)), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : []), ...HOW_TWO] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
@@ -402,7 +442,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             </div>
             </div>
             <div className="sticky -bottom-4 -mx-4 -mb-4 bg-surface px-4 pb-4 pt-3 [@container(max-height:420px)]:-bottom-2 [@container(max-height:420px)]:-mb-2 [@container(max-height:420px)]:pb-2 [@container(max-height:420px)]:pt-1.5">
-              <button type="button" onClick={() => (askThumb && setPrefs({ moves: prefs.moves ?? "swipe" }), toNext())} className="rb-cta w-full">
+              <button type="button" onClick={() => (askThumb && setPrefs({ moves: prefs.moves ?? "swipe" }), clockIt("kickoff"), toNext())} className="rb-cta w-full">
                 {sess.downs.length ? "Go on" : "Kick off"}
               </button>
             </div>
@@ -431,6 +471,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             <div className="min-w-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-3" style={{ touchAction: "pan-y" }}>
               <div className={`${small("text-[11px]")} font-bold uppercase tracking-widest text-muted-foreground`}>Your line</div>
               <div className="mt-0.5 text-sm font-semibold leading-snug">{lineText(pos, r.stats)}</div>
+              {sess.arcade && sess.afterKick && <div className="mt-1 text-[13px] leading-snug">{ranOut(sess.afterKick)}</div>}
               {r.moments.length > 0 && (
                 <ul className="mt-2 text-[13px] leading-snug">
                   {r.moments.slice(0, 3).map((m, i) => (
@@ -497,7 +538,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     <Screen team={us} leaveNote={leaveNote} extra={thumb} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       <PlayField
         sim={sim}
-        onShown={arc ? () => setShown(true) : undefined}
+        onShown={arc ? () => (clockIt("field"), setShown(true)) : undefined}
         onFrame={arc ? (s) => setGone(s.phase === "air" || s.phase === "run" || s.phase === "ret" || s.phase === "done") : undefined}
         kit={kit}
         side={onD ? "d" : "o"}
@@ -602,6 +643,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
                   {sess.sig && !own && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${sess.sig.name} is on` : `${sess.sig.name} ${Math.round(beat.heat * 100)}%`}</span>}
                 </div>
                 <div className="mt-0.5 text-[15px] font-semibold leading-snug">{down.task}</div>
+                {firstBlock && <div className="mt-0.5 text-[13px] leading-snug">Most plays go somewhere else. On this one you clear the way: run to the ringed man and tap BLOCK as he reaches you. A good block lifts your grade.</div>}
                 {sim?.oo?.guard && <div className="text-xs text-muted-foreground">Flick the field to pick your side of him. Up: right in his face. Down: give ground.</div>}
                 {beat.options.length > 1 && (
                   <div className="mt-1.5 flex gap-1.5">
@@ -625,7 +667,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
                   <TakeoverMeter {...own} fill={1} on={false} ready onTap={turnOn} />
                 </div>
               )}
-              <button type="button" onClick={() => (setStage("play"), job === "qb" ? undefined : setReady(true))} className="jp-snap !ml-0">
+              <button type="button" onClick={() => (firstBlock && (setToldBlock(true), blockTold()), setStage("play"), job === "qb" ? undefined : setReady(true))} className="jp-snap !ml-0">
                 {job === "qb" ? "BREAK" : "READY"}
                 <span>{job === "qb" ? "then tap to snap" : "the ball is snapped for you"}</span>
               </button>
