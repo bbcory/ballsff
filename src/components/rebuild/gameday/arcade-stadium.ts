@@ -585,29 +585,6 @@ function standing(t: Teams, h: Home): Baked {
         [0, back, 0],
       );
     }
-    // Blow-up arches in the corners, where the teams run out.
-    const col = far ? t.away : t.home;
-    for (const sx of [-1, 1]) {
-      const a = 0.86;
-      const [ax, az] = [
-        sx * (A - R + Math.sin(a) * (R - 2.6)),
-        -50 + e * (B - R + Math.cos(a) * (R - 2.6)),
-      ];
-      const face = Math.atan2(-sx * Math.sin(a), -e * Math.cos(a));
-      b.add(
-        new THREE.TorusGeometry(3.3, 0.85, 9, 18, Math.PI),
-        (x, y) => (Math.floor((Math.atan2(y, x) / Math.PI) * 9 + 0.001) % 2 ? WHITE : col),
-        [ax, 0, az],
-        [0, face, 0],
-      );
-      b.add(
-        new THREE.CircleGeometry(2.6, 16, 0, Math.PI),
-        new THREE.Color(0.75, 0.5, 0.24),
-        [ax - Math.sin(face) * 0.5, 0, az - Math.cos(face) * 0.5],
-        [0, face, 0],
-        true,
-      );
-    }
     // Pylons: fat, orange, lit.
     for (const [px, abs] of [
       [-HALF, 0],
@@ -667,6 +644,32 @@ function standing(t: Teams, h: Home): Baked {
   for (const f of flagsOf(h)) b.add(pipe(0.14, 6.4, 5), WHITE, [f[0], f[1] - 1.6, f[2]]);
   return b.done();
 }
+/** The four corners with a blow-up arch: which end (-1 = the far one) and which side. */
+const CORNERS = [-1, 1].flatMap((e) => [-1, 1].map((sx) => [e, sx] as const));
+/** Where an arch stands (the far end's two have the visitors' color). */
+const cornerAt = (e: number, sx: number) => [sx * (A - R + Math.sin(0.86) * (R - 2.6)), 0, -50 + e * (B - R + Math.cos(0.86) * (R - 2.6))] as const;
+/** A blow-up arch in a corner, where the teams run out. Its own mesh, so it can leave the picture (`corners`). */
+function arch(t: Teams, e: number, sx: number): Baked {
+  const b = new Bake().shiny(0.12);
+  const col = e < 0 ? t.away : t.home;
+  const [ax, , az] = cornerAt(e, sx);
+  const face = Math.atan2(-sx * Math.sin(0.86), -e * Math.cos(0.86));
+  b.add(
+    new THREE.TorusGeometry(3.3, 0.85, 9, 18, Math.PI),
+    (x, y) => (Math.floor((Math.atan2(y, x) / Math.PI) * 9 + 0.001) % 2 ? WHITE : col),
+    [ax, 0, az],
+    [0, face, 0],
+  );
+  b.add(
+    new THREE.CircleGeometry(2.6, 16, 0, Math.PI),
+    new THREE.Color(0.75, 0.5, 0.24),
+    [ax - Math.sin(face) * 0.5, 0, az - Math.cos(face) * 0.5],
+    [0, face, 0],
+    true,
+  );
+  return b.done();
+}
+
 /** Where the smoke comes from: just inside each corner arch. */
 const TUNNELS = [-1, 1].flatMap((e) =>
   [-1, 1].map(
@@ -873,6 +876,8 @@ export class Arena {
   private coaches: Folk;
   private crewAt: [THREE.Group, number, number][] = [];
   private set!: THREE.Mesh;
+  /** Each in a group of its own: a Park field hides the meshes, and that is left alone here. */
+  private arches: THREE.Group[] = [];
   private poles!: THREE.Mesh;
   private flags!: THREE.Mesh;
   private ledMesh!: THREE.Mesh;
@@ -1263,6 +1268,7 @@ export class Arena {
         vertexColors: true,
         side: THREE.DoubleSide,
       });
+      for (const g of this.arches) this.group.remove(g), (g.children[0] as THREE.Mesh).geometry.dispose();
       for (const m of [this.set, this.poles])
         if (m) {
           this.group.remove(m);
@@ -1281,6 +1287,14 @@ export class Arena {
         }),
       );
       this.poles.castShadow = true;
+      this.arches = CORNERS.map(([e, sx]) => {
+        const m = new THREE.Mesh(geometryOf(keep(`arch ${e} ${sx}`, house, () => arch(t, e, sx))), paint);
+        m.frustumCulled = false;
+        m.renderOrder = 4;
+        const g = new THREE.Group().add(m);
+        this.group.add(g);
+        return g;
+      });
       for (const [m, order] of [
         [this.set, 4],
         [this.poles, 0],
@@ -1537,6 +1551,15 @@ export class Arena {
     this.men.learnAll(bodies);
     this.casts.set(bodies);
   }
+  /** Once a play is over (a touchdown), an arch the camera stands close to is left out: it filled half the picture. */
+  corners(camera: THREE.Camera, over: boolean) {
+    const shift = this.group.parent?.position.z ?? 0;
+    this.arches.forEach((m, i) => {
+      const [x, , z] = cornerAt(...CORNERS[i]!);
+      m.visible = !over || Math.hypot(camera.position.x - x, camera.position.z - z - shift) > 22;
+    });
+  }
+
   /** Once a frame, after the camera has moved (see-men.ts). */
   watch(...a: Parameters<SeeMen["watch"]>) {
     this.men.watch(...a);
