@@ -15,19 +15,11 @@ const buttons = async () => (await p.locator("button:visible").allInnerTexts().c
 const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 40000 }); await x.click({ timeout: 30000 }); await p.waitForTimeout(2500); };
 const step = async (what: string, run: () => Promise<void>) => { try { await run(); } catch (e: any) { console.log(`SUMMARY ${what}: did not get there (${String(e.message).split("\n")[0]!.slice(0, 100)}); buttons: ${await buttons()}`); await shot(`stuck-${what}`); } };
 for (const sport of ["nfl", "nba"]) {
-  const builderOnly = !!process.env["BUILDER"];
   await step(`builder-${sport}`, async () => {
-    await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=${sport}`, { timeout: 200000 });
+    // (The test page stays on the view its address names: its tab bar does nothing.)
+    await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=player&sport=${sport}`, { timeout: 200000 });
     await p.locator("button:visible").first().waitFor({ timeout: 150000 });
-    await p.waitForTimeout(4000);
-    await p.waitForTimeout(8000);
-    for (let i = 0; i < 4 && !(await p.getByRole("button", { name: /look and gear/i }).count()); i++) {
-      const tab = p.locator("button:visible").filter({ hasText: /^Player$/ }).last();
-      if (i < 2) await tab.click({ timeout: 20000 }).catch((e: any) => console.log(`SUMMARY tab click: ${String(e.message).split("\n").slice(0, 6).join(" | ").slice(0, 400)}`));
-      else await tab.dispatchEvent("click").catch(() => undefined);
-      await p.waitForTimeout(4000);
-      console.log(`SUMMARY after tab ${i}: ${await buttons()}`);
-    }
+    await p.waitForTimeout(6000);
     await press(/look and gear/i);
     await press(/^Hair$/i);
     await press(/long dreads/i);
@@ -36,7 +28,6 @@ for (const sport of ["nfl", "nba"]) {
     await press(/^Done$/);
     await shot(`you-tab-${sport}`);
   });
-  if (builderOnly) continue;
   await step(`home-${sport}`, async () => {
     await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=${sport}`, { timeout: 200000 });
     await p.locator("canvas, button:visible").first().waitFor({ state: "attached", timeout: 150000 });
