@@ -10,8 +10,8 @@ export const SHOWS = 0.6;
 /** 0 → 1 as it comes, 1 while it stands, → 0 as it goes. `age` = seconds since the moment. */
 export const swell = (age: number, all: number = SHOWS): number => (age < 0 || age >= all ? 0 : Math.min(1, age / 0.09) * Math.min(1, (all - age) / 0.22));
 
-/** Double Move: how long the other one runs, how fast (yards a second), how big (times a man), and his badge's blue. */
-const TWIN = { secs: 0.75, fast: 8, big: 1.7, color: 0x59c2ff } as const;
+/** Double Move: how long the other one runs, how fast (yards a second), how far to the side of the man who bit (yards), how big, and his badge's blue. */
+const TWIN = { secs: 0.8, fast: 10, aside: 2, big: 2.2, color: 0x59c2ff } as const;
 
 /** Make Them Miss: a whirlwind. Three bands wound round him, narrow at his feet and wide over his head, thin enough that he is seen in it. */
 export function whirl(bands = 3, turns = 1.1, steps = 44): THREE.BufferGeometry {
@@ -56,9 +56,9 @@ export class TakeShow {
     // Double Move: there are two of him. The other one runs on where the fake was going, and the man who bit goes with that one.
     const cut = sim.takeMemo["twinAt"], age = cut === undefined ? -1 : sim.t - cut, on = swell(age, TWIN.secs);
     if (on > 0) {
-      const g = (this.twin ??= this.runner()), [x, y, dx, dy] = ["twinX", "twinY", "twinDx", "twinDy"].map((n) => sim.takeMemo[n] ?? 0) as [number, number, number, number], far = 0.6 + age * TWIN.fast, swing = Math.sin(age * 17) * 0.9;
+      const g = (this.twin ??= this.runner()), [x, y, dx, dy] = ["twinX", "twinY", "twinDx", "twinDy"].map((n) => sim.takeMemo[n] ?? 0) as [number, number, number, number], side = (sim.takeMemo["twinSide"] ?? 1) * TWIN.aside * Math.min(1, 0.35 + age * 5), far = 0.8 + age * TWIN.fast, swing = Math.sin(age * 17) * 0.9;
       g.visible = true;
-      g.position.set(x + dx * far - this.half, 0, -(y + dy * far));
+      g.position.set(x + dx * far + dy * side - this.half, 0, -(y + dy * far - dx * side));
       g.rotation.y = Math.atan2(dx, -dy);
       g.scale.setScalar(TWIN.big);
       const { mat, legs, arms } = g.userData as { mat: THREE.MeshBasicMaterial; legs: THREE.Object3D[]; arms: THREE.Object3D[] };

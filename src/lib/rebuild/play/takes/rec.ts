@@ -91,7 +91,7 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
         [him.bdx, him.bdy] = [(ctx.me.x - ctx.me.sx) / v, (ctx.me.y - ctx.me.sy) / v];
         ctx.sim.takeSaid(`take:double:${him.id}`);
         // (For the drawing, take-show.ts: where the other one of him runs on from, and which way.)
-        Object.assign(ctx.sim.takeMemo, { twinAt: ctx.sim.t, twinX: ctx.me.x, twinY: ctx.me.y, twinDx: him.bdx, twinDy: him.bdy });
+        Object.assign(ctx.sim.takeMemo, { twinAt: ctx.sim.t, twinX: ctx.me.x, twinY: ctx.me.y, twinDx: him.bdx, twinDy: him.bdy, twinSide: (him.x - ctx.me.x) * him.bdy - (him.y - ctx.me.y) * him.bdx > 0 ? -1 : 1 });
       }
       return worth + (bit ? REC.double.pays : -REC.double.plain);
     },
