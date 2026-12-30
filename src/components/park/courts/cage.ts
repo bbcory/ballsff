@@ -640,7 +640,8 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   crack(20, 31, 1.2, 8, 0.06);
   for (const [x0, y0, dir0, len] of [
     [-9, 20, 0.15, 30],
-    [28, 47, -1.75, 17],
+    // (From the middle of the line: their half is this painting turned round, so the two meet and it runs through.)
+    [25, 47, -1.75, 17],
   ] as const) {
     let [x, y, dir] = [x0 as number, y0 as number, dir0 as number];
     c.strokeStyle = "rgba(12,11,30,0.62)";
