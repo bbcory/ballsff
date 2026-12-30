@@ -231,7 +231,7 @@ export const LAST: Moment[] = [
     ],
     choices: [
       a("town", "Thank the town.", [see("You thank the barber, the sandwich man, and whoever finally fixed your street. The barber stands up so everybody knows which one he is.")]),
-      a("room", "Thank the locker room.", [see("You get through three names before you have to stop for a while. Harold's one of them, and he suddenly has to look at his shoe.")]),
+      a("room", "Thank the locker room.", [see("You get through three names before you have to stop for a while. The man who does the helmets is one of them, and he suddenly has to look at his shoe.")]),
       a("short", "\"Thank you. That's all I've got.\"", [see("Nobody claps right away, because they think there's more. Then it gets really loud, and it stays that way while you walk off.")]),
     ],
   }),
