@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: final-qb-time, n: 1, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: court-steps-unmended, n: 1, sport: basketball, steps: 1, sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
     steps:
       - uses: actions/checkout@v4
         with:
