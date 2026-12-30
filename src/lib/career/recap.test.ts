@@ -37,6 +37,15 @@ describe("the season page", () => {
     expect(next.goal).toEqual({ text: "Win the title", made: true });
     for (const x of next.said) expect(read.tale!.notes["base.said"]).not.toContain(x.id);
   });
+  it("asks nothing about next year after the season he said would be his last", () => {
+    for (const bye of [1, 9, { y: 1 }]) {
+      const s = closeSeason(k, save()), world = { ...(s.world as object), tale: { bye } };
+      const r = recapOf(k, { ...s, world } as typeof s)!;
+      const lastOne = bye !== 9;
+      expect([!!r.closing, r.next.length]).toEqual(lastOne ? [true, 0] : [false, 3]);
+    }
+  });
+
   it("is nothing for a career without the league story", () => {
     const old = save({ tale: { notes: {}, people: {} } });
     expect(closeSeason(k, old)).toBe(old);

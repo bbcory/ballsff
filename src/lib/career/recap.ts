@@ -30,6 +30,8 @@ export interface Recap {
   record: string;
   finish: string;
   awards: string[];
+  /** The season he had said would be his last: a line to close it, and nothing asked about the next. */
+  closing?: string;
   /** The one number the season is told by, and the small ones. */
   big: { k: string; label: string; value: string };
   rows: { k: string; label: string; value: string }[];
@@ -175,6 +177,13 @@ export function closeSeason(k: Kit, s: CareerSave): CareerSave {
 /** Was this season told on its page? (Then the two-line card for a skipped one has nothing to add.) */
 export const paged = (s: CareerSave, year: number): boolean => s.tale?.notes[PAGED] === year;
 
+const CLOSING = "You said this one would be the last. There's nothing left you have to go and get.";
+/** Was this the season he had said would be his last? (Basketball keeps the year, football the year and whether it was taken back once.) */
+const lastSaid = (s: CareerSave, year: number): boolean => {
+  const bye = (s.world as { tale?: { bye?: number | { y: number } } }).tale?.bye;
+  return bye !== undefined && (typeof bye === "number" ? bye : bye.y) <= year;
+};
+
 /** The page waiting to be read, or null. */
 export function recapOf(k: Kit, s: CareerSave): Recap | null {
   const page = note<{ y: number; n: number; said: Said[]; goal?: { text: string; made: boolean } }>(s, PAGE);
@@ -200,7 +209,8 @@ export function recapOf(k: Kit, s: CareerSave): Recap | null {
     ...(night && night.y === page.y ? { night: { head: `${night.won ? "Won" : night.us === night.them ? "Tied" : "Lost"} ${night.us} to ${night.them}${night.foe ? ` against ${night.foe}` : ""}${night.where ? `, ${night.where}` : ""}`, rows: rows(night.stats, 1, 3).map((x) => ({ ...x, value: (night.stats[x.k] ?? 0).toLocaleString("en-US") })) } } : {}),
     said: page.said,
     ...(page.goal ? { goal: page.goal } : {}),
-    next: s.facts.some((f) => f.k === "retire") ? [] : goalsFrom(s, l),
+    ...(lastSaid(s, l.season) ? { closing: CLOSING } : {}),
+    next: lastSaid(s, l.season) || s.facts.some((f) => f.k === "retire") ? [] : goalsFrom(s, l),
   };
 }
 
