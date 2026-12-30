@@ -6,7 +6,7 @@ import { yds } from "@/lib/rebuild/yards";
 import { addToBook, bookRows } from "../../box";
 import type { BoxScore, CareerPlayer, Fact, GameResult, Person, SeasonLine, Squad, Stage } from "../../contract";
 import type { NflWorld, SchedGame, SeasonRun, TeamTag } from "./state";
-import { FIRST, LAST, clamp, madeUpName, rngFor, type Rng } from "./util";
+import { FIRST, LAST, castName, clamp, madeUpName, rngFor, type Rng } from "./util";
 
 export const newRun = (year: number, games: SchedGame[]): SeasonRun => ({ year, games, stats: {}, gp: 0, gs: 0, grades: [], hurt: 0, chose: [] });
 
@@ -161,9 +161,7 @@ export function abbrev(place: string): string {
 }
 
 /** A person of the cast. Same seed and role give the same person. */
-export function castName(seed: number, role: string, salt = ""): string {
-  return madeUpName(rngFor(seed, "cast", role, salt));
-}
+export { castName };
 
 /** A parent shares his last name. */
 export function parentName(seed: number, last: string): string {

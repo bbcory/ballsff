@@ -10,8 +10,7 @@
 import type { Outfit } from "@/components/park/clothes/wear";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { CareerSave } from "../contract";
-import { AGENTS } from "../nfl/world/predraft";
-import { castName } from "../nfl/world/run";
+import { AGENTS, castName } from "../nfl/world/util";
 import { born, faceOf, HERS_FACE, HERS_SHAPE, inMood, parentFace, wear, type TaleFace } from "./faces";
 
 const [INK, CREAM, WHITE, SAND, NAVY, SLATE, COAL, BROWN, ASH] = ["#20242c", "#f3e6cc", "#f4f4f0", "#d8c39a", "#27324f", "#5d6673", "#3a3f49", "#6d4a35", "#8b919c"];
