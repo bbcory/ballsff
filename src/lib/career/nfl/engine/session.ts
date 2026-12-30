@@ -294,9 +294,13 @@ export class CareerSession {
   get lastKick(): Kick | null {
     return this.over && this.kicks && this.reports.length ? kickAfter(this.game.plays, this.from, this.side) : null;
   }
+  /** The kicks are seen. (Also in a game begun before the coach's kicks: looking changes nothing. There his own fourth downs stay his.) */
+  private get seesKicks(): boolean {
+    return this.kicks || (KICKS.all && !!this.arcade);
+  }
   /** The game is over: every kick there was after his last down. */
   get lastKicks(): Kick[] {
-    return this.over && this.kicks && this.reports.length ? this.kicksSince() : [];
+    return this.over && this.seesKicks && this.reports.length ? this.kicksSince() : [];
   }
   private kicksSince(): Kick[] {
     if (KICKS.all) return kicksAfter(this.game.plays, this.from, this.side);
@@ -548,7 +552,7 @@ export class CareerSession {
     if (this.beat) return this.beat;
     const q = this.game.waiting;
     if (this.game.over || !q) return null;
-    const since = this.sideline(), kick = this.kicks && this.reports.length ? kickAfter(this.game.plays, this.from, this.side) : null, kicks = this.kicks && this.reports.length ? this.kicksSince() : [];
+    const since = this.sideline(), kick = this.kicks && this.reports.length ? kickAfter(this.game.plays, this.from, this.side) : null, kicks = this.seesKicks && this.reports.length ? this.kicksSince() : [];
     const seed = mixSeed(this.ask.seed, `down:${this.snapNo}`);
     let options: Pick[] = [];
     let off: Lineup;
@@ -821,7 +825,7 @@ export class CareerSession {
         run.y += p.k === "run" || p.k === "pass" || p.k === "sack" ? p.y : 0;
         if (p.td) flush("Touchdown.");
         else if (p.k === "int" || p.k === "fum") flush(p.k === "int" ? "Intercepted." : "Fumble.");
-      } else if (p.k === "ko" && this.kicks && KICKS.all && !(KICKS.kickoffs && this.reports.length)) flush(""), out.push(kickoffLine(small(p, this.side)));
+      } else if (p.k === "ko" && this.seesKicks && KICKS.all && !(KICKS.kickoffs && this.reports.length)) flush(""), out.push(kickoffLine(small(p, this.side)));
       else if (p.k === "punt") flush("Punt.");
       else if (p.k === "fg") flush("Field goal.");
       else if (p.k === "fgx") flush("Missed field goal.");
