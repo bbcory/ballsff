@@ -24,6 +24,8 @@ for (const [pos, take] of all) {
     const player: any = { id: "me-1", first: "T", last: "P", num: "7", town: "", origin: "", sport: "nfl", pos, age: 27, body: build.body, ceil: now, now, part: {}, points: 0, breaks: 0, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "short", color: "#111" } }, sig: null, badges: {}, loadouts: [[]], loadout: 0, pie: { ...(build as any).pie, open: true, ...(take ? { main: take } : {}) } };
     const s = new CareerSession({ sport: "nfl", mode: "full", level: "pro", seed: 500 + g, player, us: side(g % 32), them: side((g * 7 + 5) % 32), home: true, role: { starter: true, share: 1 }, trust: 70, chem: 70 } as any) as any, rng = makeRng(g + 9);
     s.arcade = [0, 0];
+    // (One he never taps lights by itself late in the game: none at all, then.)
+    if (!take) Object.defineProperty(s, "sig", { value: null });
     if (take && s.sig?.id !== take) throw new Error(`takeover is ${s.sig?.id}, not ${take}`);
     for (let b = s.next(), n = 0; b && n < 300; b = s.next(), n++) {
       if (take && s.takeOver()) b = s.beat;

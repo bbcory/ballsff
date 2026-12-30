@@ -12,7 +12,7 @@ export function recAsk(pack: any, pos: string, seed: number, take: string): any 
   const build = scratch(t, blankBuild(t).body, pieOf(t, t.pies.sets.skill[0], t.pies.sets.body[0])) as any;
   Object.assign(ask.player, { first: "Marcus", last: "Bell", body: build.body, now: Object.fromEntries(Object.keys(ask.player.now).map((k) => [k, 90])), pie: { ...build.pie, open: true, main: take } });
   let i = 0;
-  for (const [team, x] of [[ask.us, { name: "Harbor Kings", ab: "HAR", c: "#0b5f6b", c2: "#f2b632" }], [ask.them, { name: "Silver Lake Rams", ab: "SLR", c: "#7a1f2b", c2: "#e9e4d8" }]] as const) {
+  for (const [team, x] of [[ask.us, { name: "Harbor Kings", ab: "HAR", c: "#0b5f6b", c2: "#f2b632" }], [ask.them, { name: "Silver Lake Herons", ab: "SLR", c: "#7a1f2b", c2: "#e9e4d8" }]] as const) {
     Object.assign(team, x);
     team.roster = team.roster.map((p: any) => ({ ...p, n: `${FIRST[i % FIRST.length]} ${LAST[i++ % LAST.length]}` }));
   }
