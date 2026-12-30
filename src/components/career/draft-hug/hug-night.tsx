@@ -48,6 +48,8 @@ export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: Car
       const lent = view.lend("0", "1");
       if (gone || !lent) throw new Error("not made");
       const [him, them] = lent.people.map((p): Person => ({ at: p.root.parent!, ath: p.ath, face: p.face, H: p.H })) as [Person, Person];
+      // Given back small: the surface is kept for whoever comes next, size and all, and a whole screen's worth of it stayed for good.
+      drop = () => (lent.r.setSize(8, 8, false), view.dispose());
       for (const p of lent.people) p.root.visible = true;
       ready(him);
       ready(them);
@@ -56,13 +58,28 @@ export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: Car
       // and the light of the room round him are turned up for that shot.
       const front = lent.scene.children.find((o): o is THREE.DirectionalLight => (o as THREE.DirectionalLight).isDirectionalLight && o.position.z > 0);
       const own = front?.intensity ?? 0, room = lent.scene.environmentIntensity;
+      const { r } = lent;
+      const size = () => {
+        const el = box.current!;
+        r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+        r.setSize(el.clientWidth || window.innerWidth, el.clientHeight || window.innerHeight, false);
+      };
+      // Drawn once unseen, one of them at a time, while the names before his are still read: shapes, cloth, faces and the shadow's paint go to the
+      // graphics now, and not in the first picture of the hug.
+      const turn = () => new Promise<void>((ok) => window.setTimeout(ok, 0));
+      for (const p of lent.people) p.root.visible = false;
+      for (const p of lent.people) {
+        await turn();
+        if (gone) return;
+        p.root.visible = true;
+        size();
+        pose(him, them, 0, 1 / 60);
+        look(him, them, 0, (box.current!.clientWidth || window.innerWidth) / Math.max(1, box.current!.clientHeight || window.innerHeight), cam);
+        r.render(lent.scene, cam);
+      }
       const play = () => {
-        const canvas = view.canvas, el = box.current!, { r } = lent;
+        const canvas = view.canvas, el = box.current!;
         el.append(canvas);
-        const size = () => {
-          r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-          r.setSize(el.clientWidth, el.clientHeight, false);
-        };
         size();
         const watch = new ResizeObserver(size);
         watch.observe(el);
