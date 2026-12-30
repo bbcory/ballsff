@@ -14,6 +14,7 @@ import { MINDED } from "@/lib/career/nfl/engine/me";
 import { GOAL } from "@/lib/rebuild/play/goal";
 import { DEEP, LANE } from "@/lib/rebuild/play/sight";
 import { CATCH_CAP } from "@/lib/rebuild/play/takes/rec";
+import { QB_RULES } from "@/lib/rebuild/play/takes/qb";
 import { recThumb } from "./rec-thumb";
 import { knows } from "./takeover-down";
 import { thumbDown } from "./thumbs";
@@ -40,6 +41,8 @@ for (const arm of arms) {
   if (arm === "all") for (const f of Object.values(WAIT)) f();
   // (ARMS=none,lane+minded: several of them together.)
   else for (const x of arm.split("+")) WAIT[x]?.();
+  Object.assign(QB_RULES.rocket, arm.includes("small") ? { speed: 1.09, range: 2 } : { speed: 1.18, range: 4 });
+  Object.assign((QB_RULES.xray as any).ghosts, arm.includes("small") ? { secs: 0.8, room: 5 } : { secs: 1.1, room: 3 });
   const all: Record<string, number>[] = [];
   for (let y = 0; y < N; y++) {
     const sum: Record<string, number> = {}, add = (k: string, v = 1) => (sum[k] = (sum[k] ?? 0) + v);
@@ -51,10 +54,12 @@ for (const arm of arms) {
       };
       const s = new CareerSession({ sport: "nfl", mode, level, seed: 100 + g, player, us: side(g % 32), them: side((g * 7 + 5) % 32), home: i % 2 === 0, role: { starter: true, share: 1 }, trust: 70, chem: 70 } as any, { kicks: true });
       s.arcade = [0, 0];
+      // (A passer's arm takeovers: never tapped, or on for half as many downs, or a smaller rule.)
+      if (arm.includes("half")) for (const x of (s as any).sigs) x.downs = Math.ceil(x.downs / 2);
       if (s.sig?.id !== id) throw new Error(`takeover is ${s.sig?.id}, not ${id}`);
       const rng = makeRng(g + 9), own = makeRng(g + 77);
       for (let b = s.next() as any, n = 0; b && n < 400; b = s.next(), n++) {
-        if (s.takeOver()) b = (s as any).beat;
+        if (arm !== "untapped" && s.takeOver()) b = (s as any).beat;
         add("his"), b.q.down === 4 && add("his4"), b.kick && add("seen");
         // (The back runs where the light is, and knows his takeover.)
         if (pos === "RB") knows(b.down.sim, "me-1", skill, own, id);

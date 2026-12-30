@@ -43,6 +43,10 @@ const free = (o: THREE.Object3D) =>
     if (m.isMesh) m.geometry.dispose(), (m.material as THREE.Material).dispose();
   });
 
+/** A drawn field for as long as the real one is on its way (a slow phone: many seconds), or if it never comes: sky in his color, grass and lines. Never a dark screen. */
+const painted = (c: string) =>
+  [`linear-gradient(to bottom, color-mix(in oklab, ${c} 55%, #5b7ba8) 0 27%, #eef2f4 27% 27.5%, transparent 27.5%)`, "repeating-linear-gradient(to bottom, transparent 0 8.7%, rgb(255 255 255 / 0.7) 8.7% 9%)", "repeating-linear-gradient(to bottom, #3f8a35 0 9%, #4a9a3e 9% 18%)"].join(", ");
+
 /** The field behind the buttons. What goes on is read from `now` every picture. */
 interface Now { scene: Scene; t: number; cue: number; act: Act | null; taps: number; stop: boolean; /** A move of the stage's he makes when he presses (the jumps). */ jump: string | undefined }
 function Field({ now, colors, look, onThere }: { now: { current: Now }; colors: { c: string; c2: string; word: string }; look: ReturnType<typeof lookOf>; onThere: () => void }) {
@@ -144,10 +148,13 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
   }, [stage]);
   const box = (
     <div className="rebuild gmd fixed inset-0 z-[1000] overflow-hidden text-foreground" style={{ touchAction: "manipulation", background: `color-mix(in oklab, ${colors.c} 40%, var(--background))` }}>
+      <div aria-hidden className="absolute inset-0" style={{ background: painted(colors.c) }} />
       <Field now={now} colors={colors} look={look} onThere={() => setStage((s) => (s === "load" ? "ready" : s))} />
-      <div className={`pointer-events-none absolute inset-0 grid bg-background transition-opacity duration-500 place-items-center text-[15px] text-muted-foreground ${stage === "load" ? "opacity-100" : "opacity-0"}`}>Loading the field…</div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-background via-background/70 to-transparent" />
-      <header className="absolute inset-x-3 top-[max(env(safe-area-inset-top),12px)] flex items-start justify-between gap-3 rounded-2xl border-2 border-border bg-background/85 px-4 py-2.5">
+      <div className={`pointer-events-none absolute inset-0 grid place-items-center transition-opacity duration-500 ${stage === "load" ? "opacity-100" : "opacity-0"}`}>
+        <span className="rounded-full bg-background/90 px-4 py-2 text-[15px] text-foreground">Loading the field…</span>
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-background/85 via-background/35 to-transparent" />
+      <header className="absolute inset-x-3 top-[max(env(safe-area-inset-top),12px)] flex items-start justify-between gap-3 rounded-2xl border-2 border-border bg-background px-4 py-2.5">
         <div className="min-w-0">
           <div className="font-display text-[1.35rem] uppercase leading-none">{setup.name}</div>
           <div className="mt-1 text-[14px] leading-snug text-muted-foreground">{setup.how}</div>
@@ -168,7 +175,7 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
           <span className={`jump-slam jp-result px-4 py-1.5 font-display text-[1.9rem] uppercase leading-none ${last >= 0.5 ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground"}`}>{wordFor(drill, last >= 0.5)}</span>
         </div>
       )}
-      <main className="absolute inset-x-0 bottom-0 flex min-h-[34%] flex-col items-center justify-end px-5 pb-[max(env(safe-area-inset-bottom),24px)]">
+      <main className="absolute inset-x-0 bottom-0 flex min-h-[34%] flex-col items-center justify-end px-5 pb-[max(env(safe-area-inset-bottom),24px)] [text-shadow:0_1px_3px_rgb(0_0_0/0.75)]">
         {done ? (
           <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border-2 border-border bg-background/90 p-5">
             <div className="font-display text-[5rem] leading-none tabular-nums">{total}</div>
