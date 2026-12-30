@@ -59,6 +59,19 @@ describe("nobody is drawn inside the man with the ball", () => {
     expect(was).toBeGreaterThan(2.1);
     expect(g.reels({ x: 1.5, z: 0 }, null, DT, false)).toEqual({ x: 0, z: 0 });
   });
+  it("moves a man out from under one who comes down on him, a little at a time, and back again", () => {
+    const g = new GivesWay();
+    let was = 0;
+    for (let t = 0; t < 30; t++) {
+      const o = g.under({ x: 0.3, z: 0 }, { x: 0, z: 0 }, Math.max(0, 4 - t * 0.25), DT, false);
+      expect(Math.abs(o.x - was)).toBeLessThan(0.3);
+      was = o.x;
+    }
+    expect(was + 0.3).toBeGreaterThan(1.8);
+    for (let t = 0; t < 120; t++) g.under({ x: 0.3, z: 0 }, null, 0, DT, false);
+    expect(g.under({ x: 0.3, z: 0 }, null, 0, DT, false)).toMatchObject({ x: 0, z: 0 });
+    expect(new GivesWay().under({ x: 0.3, z: 0 }, { x: 0, z: 0 }, 6, DT, false).x).toBe(0);
+  });
   it("knows a man who is in front of him again from one who is left behind", () => {
     const h = { x: 0, z: 0, vx: 0, vz: -10 };
     expect(stillAhead({ x: 0, z: -2.3 }, { x: 2, z: 0 }, h)).toBe(true);

@@ -18,6 +18,8 @@ export interface GameScreenProps {
 export interface DrillScreenProps {
   id: string;
   player: CareerPlayer;
+  /** His team's colors and letters (new look: what he wears at practice). */
+  colors?: { c: string; c2: string; word: string } | undefined;
   onDone: (score: number) => void;
   onQuit: () => void;
 }

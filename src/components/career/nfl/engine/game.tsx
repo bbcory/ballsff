@@ -19,6 +19,8 @@ import { LineBar, MotionTell, type Tray } from "@/components/rebuild/gameday/lin
 import { gearComing } from "@/components/rebuild/gameday/gear3d";
 import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
 import { TakeoverOn } from "./takeover-on";
+import type { Kick } from "@/lib/career/nfl/engine/kicks";
+import { KickWatch } from "./kick-watch";
 import { Sideline } from "./sideline";
 import { MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
@@ -101,6 +103,9 @@ const HOW_BACK: string[] = [
 const duels = (pos: FootballPos) => DUELS.on && (pos === "WR" || pos === "TE" || pos === "CB");
 const howDuel = (pos: FootballPos) => (pos === "CB" ? HOW_GUARD : pos === "RB" ? HOW_BACK : HOW_DUEL);
 
+/** A play that can move the chains. */
+const moved = (r: PlayResult) => !r.td && (r.kind === "pass" || r.kind === "run");
+
 /** The stat line a person reads after a game, from the contract's stat keys. */
 export function lineText(pos: FootballPos, s: Record<string, number>): string {
   const g = (k: string) => s[k] ?? 0;
@@ -120,13 +125,14 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const [book] = useState(() => ({ ask: arcadeOn() ? theirWay(ask) : ask, o: { arcade: arcadeOn(), rotate: arcadeOn() } }));
   const [sess] = useState(() => openSession(book.ask, book.o));
   const [beat, setBeat] = useState<Beat | null>(null);
-  const [stage, setStage] = useState<"intro" | "sideline" | "takeover" | "huddle" | "play" | "after" | "end" | "final">("intro");
+  const [stage, setStage] = useState<"intro" | "kick" | "sideline" | "takeover" | "huddle" | "play" | "after" | "end" | "final">("intro");
   const [rep, setRep] = useState<DownReport | null>(null);
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<FieldPhase>("pre");
   // At the line (a quarterback his coach trusts): the open tray, and whose route is being changed.
   const [tray, setTray] = useState<Tray>(null);
   const [gone, setGone] = useState(false);
+  const [kick, setKick] = useState<Kick | null>(null);
   const [shown, setShown] = useState(false);
   const [picked, setPicked] = useState<Slot | null>(null);
   const [, bump] = useState(0);
@@ -176,6 +182,8 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const [home, away] = ask.home ? [ask.us, ask.them] : [ask.them, ask.us];
   const us = useMemo(() => asTeam(ask.us), [ask.us]);
   const kit = useMemo(() => (onD ? kitForDefense : kitFor)({ c: ask.us.c, c2: ask.us.c2, nick: ask.us.name, ab: ask.us.ab }, { c: ask.them.c, c2: ask.them.c2, nick: ask.them.name, ab: ask.them.ab }, { c: home.c, ab: home.ab }), [ask, onD, home]);
+  /** The same with the other team in front: for the kick at the end of a series. */
+  const kickKit = useMemo(() => (onD ? kitFor : kitForDefense)({ c: ask.us.c, c2: ask.us.c2, nick: ask.us.name, ab: ask.us.ab }, { c: ask.them.c, c2: ask.them.c2, nick: ask.them.name, ab: ask.them.ab }, { c: home.c, ab: home.ab }), [ask, onD, home]);
 
   // The words that flash over him when one of his own badges fires.
   useEffect(() => {
@@ -198,16 +206,23 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     setReady(false);
     setTray(null);
     setPicked(null);
+    // (Arcade: the kick that ended his series, or the game: lib/career/nfl/engine/kicks.ts.)
+    const end = b ? (b.kick ?? null) : sess.lastKick;
+    setKick(end);
     if (!b) {
       final.current = sess.result();
       setBeat(null);
-      setStage("final");
+      setStage(end && sess.arcade ? "kick" : "final");
     } else {
       setBeat(b);
-      // (Arcade: he came off for a few snaps. A moment on the sideline before he goes back in.)
-      if (b.sat && b.sat.snaps > 0 && b.sat.lines.length > 0) setStage("sideline");
-      else toCard(b);
+      if (end && sess.arcade) setStage("kick");
+      else goOn(b);
     }
+  };
+  const goOn = (b: Beat) => {
+    // (Arcade: he came off for a few snaps. A moment on the sideline before he goes back in.)
+    if (b.sat && b.sat.snaps > 0 && b.sat.lines.length > 0) setStage("sideline");
+    else toCard(b);
   };
   /** The down is over: booked, and on to the next one. After the last of them, if he was out there to the end, the end is seen first. */
   const booked = () => {
@@ -454,6 +469,14 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
       </Screen>
     );
   }
+  if (stage === "kick" && kick) {
+    const [mine, theirs] = [sess.game.L[ask.home ? 0 : 1], sess.game.L[ask.home ? 1 : 0]], k = kick;
+    return (
+      <Screen team={us} leaveNote={leaveNote} className="bg-background">
+        <KickWatch key={sess.reports.length} kick={k} kit={k.ours === onD ? kickKit : kit} who={k.ours ? { off: mine, def: theirs } : { off: theirs, def: mine }} onDone={() => (beat ? goOn(beat) : setStage("final"))} />
+      </Screen>
+    );
+  }
   if (!beat || !down || !q) return <Screen team={us} className="bg-background">{header}</Screen>;
   if (stage === "play" || stage === "after") left.current = { down, career, score: [g.score[0], g.score[1]], q: q.q, clock: q.clock };
   // On the sideline the field behind is the play he just came off, never the next one with him already lined up in it.
@@ -507,7 +530,9 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
         top={
           stage === "sideline" || stage === "takeover" || stage === "end" ? null : stage === "after" && r && rep ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
-              <ResultBanner r={r} def={onD} />
+              {/* (Said nowhere before: a man who had never seen the game didn't know why the ball was suddenly theirs.) */}
+              <ResultBanner r={r} def={onD} first={!!sess.arcade && !onD && moved(r) && r.yards >= q.togo} />
+              {sess.arcade && q.down === 4 && !r.td && r.kind !== "int" && r.kind !== "fum" && r.yards < q.togo && <span className="jp-chip">{onD ? "Stopped on fourth down. Your ball" : "Stopped on fourth down. Their ball"}</span>}
               {newLine && <span className="jp-chip">{rep.line}</span>}
               {rep.score !== 0 && (
                 <span className={`rounded px-2 py-0.5 ${small("text-[11px]")} font-black uppercase tracking-wider ${rep.score > 0 ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>

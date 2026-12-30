@@ -10,7 +10,7 @@ export const ghostAt = (x: number, y: number, z: number): void => void GHOST.val
 export const ghostOff = (): void => void (GHOST.value.w = 0);
 
 /** Nearer the camera than this (feet, to the middle of them) somebody is gone altogether, wherever in the picture. */
-export const BESIDE = 5.5;
+export const BESIDE = 4.3;
 /** How long it takes to go or to come back (seconds). */
 export const FADE = 0.22;
 /** The weave: a dot is drawn while the number is above it. At 0 none is, at 1 all are. */
@@ -26,9 +26,9 @@ export const ghostBody = (q: string): string => `
       vec3 gq = ${q}; vec3 gh = (viewMatrix * vec4(uGhost.xyz, 1.0)).xyz;
       if (length(gq) < ${BESIDE.toFixed(1)}) discard;
       if (-gq.z < -gh.z - 2.0) {
-        vec2 off = abs(gq.xy * (gh.z / gq.z) - gh.xy);
-        float over = (1.0 - smoothstep(1.7, 2.8, off.x)) * (1.0 - smoothstep(3.6, 4.8, off.y)) * smoothstep(2.0, 3.0, -gh.z + gq.z);
-        if (smoothstep(0.1, 0.3, over) > ${WEAVE}) discard;
+        vec2 off = gq.xy * (gh.z / gq.z) - gh.xy;
+        float over = (1.0 - smoothstep(0.82, 1.06, length(off / vec2(2.7, off.y < 0.0 ? 3.4 : 4.7)))) * smoothstep(2.0, 3.0, -gh.z + gq.z);
+        if (over > ${WEAVE}) discard;
       }
     }`;
 /** Each piece of the street has a number (0: none) and its place in this small picture says how much of it is there. */

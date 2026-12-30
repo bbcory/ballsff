@@ -33,6 +33,7 @@ import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
 import { along, eyeAt, glide, pick, type Post, VIEW, type View } from "./pile-view";
 import { type Body, CROWD, goHome, keepApart, type Line2 } from "./crowd";
+import { GivesWay, lungeBeside } from "./gives-way";
 import { type Held, ring, spread } from "./ring";
 import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { lastPlans, type LastWhistle, type Two } from "./last-whistle";
@@ -48,6 +49,7 @@ import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
 import { TakeWarm } from "./take-warm";
+import { barsOf, eased, type Padded, partPads, roomFor } from "./pads";
 import { TakeMarks } from "./take-marks";
 import { giveWay, type Leg, plans, roll, toneOf, waits } from "./after";
 import { footballSkills, type Skills } from "./fit";
@@ -65,7 +67,7 @@ import { gearDresser, gearHere } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
 import { chipDone } from "./chip-done";
-import { Pace, savedTier, saveTier, TIERS } from "./pace";
+import { calmNow, Crawl, Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
 import type { Arena } from "./arcade-stadium";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -888,6 +890,15 @@ export class Rig {
   eyed: { id: string; way: number } | null = null;
   /** The man he is locked up with, and how he fights him. */
   lock: { foe: string; id: string } | null = null;
+  /** How far he is drawn from where he would be, so that no blocker stands in his man (pads.ts; scene). */
+  readonly part: [number, number] = [0, 0];
+  private readonly barsNow = roomFor();
+  /** His body as bars, just as it stands now; nothing for the plain body. */
+  bars(): Float64Array | null {
+    if (!this.ath) return null;
+    this.root.updateMatrixWorld(true);
+    return barsOf(this.ath.bones, BI, this.barsNow);
+  }
   /** A number the two of them share. */
   pair = 0;
   /** Stepping clear of the pile, before he walks back. */
@@ -2459,6 +2470,11 @@ export class Stage {
   private sun: THREE.DirectionalLight;
   /** How much of the picture this phone can carry (pace.ts), and what draws the last of it (look3d.ts). */
   private pace: Pace;
+  /** The level it is drawn at, and what of a new one is still to be done (first the size, a picture later the shadows), since how long. */
+  private level = 0;
+  private owed = 0;
+  private crawl = new Crawl();
+  private held = 0;
   private look: Finish;
   private turfs: THREE.MeshStandardMaterial[] = [];
   /** 0 to 1: how far into a close-up the lens is, and how far away the man in it stands. */
@@ -2531,6 +2547,7 @@ export class Stage {
     // (For checking a level: scripts/athlete/football/look.ts.)
     const set = (globalThis as { __LOOK?: number }).__LOOK;
     this.pace = new Pace(set ?? savedTier());
+    this.level = this.pace.level;
     this.look = new Finish(this.renderer, this.tier);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -2750,7 +2767,7 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.look.resize(px.x, px.y, this.tier);
-    this.arena?.level(this.pace.level, px.y, px.x);
+    this.arena?.level(this.level, px.y, px.x);
   }
   private paints = 0;
   /** Paint has just been built in the middle of it (a ball in his hands, a board, a crowd on its feet): how long that took says nothing. */
@@ -2760,7 +2777,7 @@ export class Stage {
     return more;
   }
   private get tier() {
-    return TIERS[this.pace.level] ?? TIERS[0]!;
+    return TIERS[this.level] ?? TIERS[0]!;
   }
   /** Grass for one patch of ground. */
   private turf(paint: THREE.Texture | null, color?: number) {
@@ -2775,6 +2792,16 @@ export class Stage {
     if (on) m.defines = { ...m.defines, BLADES: "1" };
     else delete m.defines?.["BLADES"];
     m.needsUpdate = true;
+  }
+  /** One step of a new level. */
+  private lighten() {
+    if (this.owed-- === 2) {
+      this.level = this.pace.level;
+      return this.resize(this.w, this.h, this.dpr);
+    }
+    this.shade();
+    // (The same for the grass: a stage whose paints are built keeps it until next time.)
+    if (!this.ready) for (const m of this.turfs) this.blades(m);
   }
   /** Shadows the way this level wants them. */
   private shade() {
@@ -3050,7 +3077,8 @@ export class Stage {
       const his = this.shower().ahead(what, sim.byId.get(sim.o.take!.by)?.p.p === "TE");
       ready.ask(his ? [his] : this.piecesOf(what));
     }
-    this.takeReady?.step(calm);
+    // (Only in a picture that is really drawn: while the field still loads they would count as seen, and come up in the middle of a play after all.)
+    this.takeReady?.step(calm && this.up && !this.blank);
   }
 
   private fxMake() {
@@ -4063,6 +4091,37 @@ export class Stage {
     }
     return by;
   }
+  private readonly gave = new Map<string, GivesWay>();
+  /** The other side's men beside the one with the ball, or beside the one it is coming to, are drawn out of his body (gives-way.ts). */
+  private stepAside(sim: PlaySim, dt: number, cut: boolean): void {
+    if (cut) this.gave.clear();
+    const free = sim.free ? (sim as unknown as { wr?: Ent; flying?: boolean; carry?: { over?: unknown } | null }) : null;
+    const id = free ? (free.flying || (free.carry && !free.carry.over) ? free.wr?.id : undefined) : (sim.ball.air?.to ?? (sim.phase === "run" || sim.phase === "ret" ? sim.ball.held : undefined));
+    const h = id ? sim.byId.get(id) : undefined, at = id ? this.rigs.get(id)?.hipsAt() : undefined;
+    // (The ball is in the air: whoever has nothing of his own also slides round the man who has just thrown it, not through him.)
+    const up = (free ? !!free.flying : !!sim.ball.air) && !(globalThis as { __old?: boolean }).__old, qb = up ? (sim as { qb?: Ent }).qb : undefined, qbAt = qb && this.rigs.get(qb.id)?.hipsAt();
+    for (const e of sim.ents) {
+      const r = this.rigs.get(e.id);
+      if (!r) continue;
+      // (A man who has missed, or has nothing of his own: every other move has its own place for him, hands on the ball or on the man.)
+      const miss = /^(miss|ls|adStumble|ovSlide|ovPound)/.test(r.doing);
+      const his = !!h && !!at && e.side !== h.side && (miss || (!r.doing && !r.lock && e.pose !== "down")) && Math.hypot(e.x - h.x, e.y - h.y) < 4;
+      let g = this.gave.get(e.id);
+      const by = !his && qb && qbAt && e.id !== qb.id && e.id !== id && !r.doing && !r.lock && e.pose !== "down" && !r.lying && !r.grounded && Math.hypot(e.x - qb.x, e.y - qb.y) < 2 ? qbAt : null;
+      if (!his && !by && !g) continue;
+      const me = r.hipsAt();
+      if (!me) continue;
+      if (!g) this.gave.set(e.id, (g = new GivesWay()));
+      g.of(his ? id! : by ? qb!.id : "");
+      g.step(me, his ? at! : by, dt, cut, /^(tk|ly|ko)/.test(r.doing), !!by);
+      r.root.position.x += g.x;
+      r.root.position.z -= g.y;
+    }
+  }
+  /** The new look: the lunge of a miss goes past the man (gives-way.ts); a tackle that takes hold of him goes at him as ever. */
+  private aside7(id: string): boolean {
+    return arcadeFootball() && /^miss/.test(id);
+  }
   private ring9: { of: unknown; cx: number; cy: number; held: Held } | null = null;
   /** He has been brought down in free football (arcade): the others stay out of a ring round the two (ring.ts), and turn to them from its edge. */
   private apart(sim: PlaySim, dt: number): Map<string, [number, number]> | null {
@@ -4827,6 +4886,24 @@ export class Stage {
     } else if (e.pose === "set") r.held = { id: arcadeFootball() && e.side === "o" && sim.phase === "live" ? "blBack" : "stRb2", flip: false };
   }
 
+  /** Pads to pads (pads.ts): the blockers and those they block, moved out of each other after everybody has been placed. Not the man with the ball, nor who is in a move made for two or on the ground. */
+  private linePads(sim: PlaySim, dt: number): void {
+    if (!arcadeFootball() || !this.real) return;
+    const men: (Padded & { rig: Rig })[] = [];
+    for (const e of sim.ents) {
+      const rig = this.rigs.get(e.id);
+      if (!rig) continue;
+      const on = !sim.free && sim.phase !== "pre" && sim.phase !== "motion" && (rig.lock || e.pose === "block" || e.pose === "rush" || e.pose === "set") && e.pose !== "down" && sim.ball.held !== e.id && !rig.lying && !rig.grounded && !/^(tk|ko|ly|pnCake|sack|th|ct)/.test(rig.doing);
+      const near = on && sim.ents.some((x) => x !== e && Math.hypot(x.x - e.x, x.y - e.y) < 2);
+      const bars = near ? rig.bars() : null;
+      if (bars) men.push({ rig, bars, x: rig.root.position.x, z: rig.root.position.z, part: rig.part, v: [e.vx, -e.vy] });
+      else if (eased(rig.part, dt)) (rig.root.position.x += rig.part[0]), (rig.root.position.z += rig.part[1]);
+    }
+    if (!men.length) return;
+    partPads(men, dt);
+    for (const m of men) (m.rig.root.position.x += m.part[0]), (m.rig.root.position.z += m.part[1]);
+  }
+
   /** The down before this one was played out: whoever is on the field comes up from somewhere. */
   private cameUp = false;
   /** A play is being picked (arcade): nobody is in his stance yet. `up` = this down has only just begun: they come walking up to it. */
@@ -5575,7 +5652,7 @@ export class Stage {
       r.lost = true;
       this.laid.add(f.id);
       const a = run ? turn(run.heading, Math.atan2(r.spot[0] - run.spot[0], r.spot[1] - run.spot[1])) : 0;
-      const face = by !== "hurdle" && run ? Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1]) : r.heading;
+      const face = by !== "hurdle" && run ? (this.aside7(id) ? lungeBeside({ x: r.spot[0], y: r.spot[1] }, { x: run.spot[0], y: run.spot[1] }, run.heading) : Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1])) : r.heading;
       return r.show(id, { flip: a > 0, hold: id.startsWith("tkWh"), speed: 1.1, in: 0.1, out: 0.3, ...(over ? { from: 8 / 46 } : {}), ground: { x: r.spot[0], y: r.spot[1], face } });
     }
     if (ev === "juke" || ev === "spin" || ev === "truck" || ev === "dive") {
@@ -5769,7 +5846,7 @@ export class Stage {
         const m = missMove(id, r.about(foe), when(r), r.last["miss"]);
         r.last["miss"] = m;
         this.laid.add(foe.id);
-        r.show(m, { flip: a > 0, speed: 1.1, out: 0.4, ground: { x: r.spot[0], y: r.spot[1], face: Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1]) } });
+        r.show(m, { flip: a > 0, speed: 1.1, out: 0.4, ground: { x: r.spot[0], y: r.spot[1], face: this.aside7(m) ? lungeBeside({ x: r.spot[0], y: r.spot[1] }, { x: run.spot[0], y: run.spot[1] }, run.heading) : Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1]) } });
       }
       return true;
     }
@@ -6222,14 +6299,19 @@ export class Stage {
     this.sun.target.position.copy(at);
     this.sun.position.copy(at).add(this.arena?.sunAt ?? SUN_AT);
     // A phone that can't keep up gets a lighter picture (pace.ts), and starts there next time.
+    const crawls = this.crawl.tick(performance.now());
     // (Not by how it does while it is still loading: a good phone was given the plainest picture for that, and kept it for two weeks.)
-    if (this.ahead && arcadeFootball() && (this.painting || !this.ready || !this.up || this.blank || this.toMake.length || this.newPaint())) this.pace.skip(this.painting && !this.ready ? performance.now() : -1);
-    else if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.pace.tick(performance.now()) !== null) {
+    if (this.ahead && arcadeFootball() && (this.painting || !this.ready || !this.up || this.blank || this.toMake.length || this.newPaint())) this.crawl.reset(), this.pace.skip(this.painting && !this.ready ? performance.now() : -1);
+    else if (this.owed) {
+      // (Not judged meanwhile.)
+      this.pace.skip();
+      this.held += dt;
+      if (calmNow(sim.phase, sim.result ? this.over : 0, this.held, crawls)) this.lighten();
+    } else if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.pace.tick(performance.now()) !== null) {
       saveTier(this.pace.level);
-      this.shade();
-      // (The same for the grass: a stage whose paints are built keeps it until next time.)
-      if (!this.ready) for (const m of this.turfs) this.blades(m);
-      this.resize(this.w, this.h, this.dpr);
+      [this.owed, this.held] = [2, 0];
+      // (Only the new look waits for a quiet moment. The Lot has none: it plays on.)
+      if (!arcadeFootball() || sim.free) this.lighten(), this.lighten();
     }
 
     // Camera.
@@ -6479,6 +6561,8 @@ export class Stage {
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));
     }
     this.apartOf = sim;
+    if (arcadeFootball() && this.real) this.stepAside(sim, dt, cut);
+    this.linePads(sim, dt);
 
     // Ball.
     const b = sim.ball;
@@ -6839,6 +6923,7 @@ export class Stage {
         const all = [...this.rigs.values()];
         this.arena.breathe(all[Math.floor(o.clock * 9) % all.length]!.headTop(_b1));
       }
+      this.arena.corners?.(this.camera, !!sim.result); // (A Park field of its own has none.)
       this.arena.seeThrough(this.rigGroup);
       // (A cut to one man: nothing of the last play is still being seen through.)
       // (Nor the men who have him: the ones of the same hit, and a free man who is right on top of him.)
@@ -6987,6 +7072,14 @@ export class Stage {
   }
 
   /** The next screen is about to use it: nothing left over from the last one but the building, the men and the paint. */
+  /** Something of a screen's own on the grass (practice: cones, the sled), and gone with it. Yards from the line, x across: sim coordinates. */
+  put3d(o: THREE.Object3D, x: number, y: number) {
+    if (o.parent !== this.scene) this.scene.add(o);
+    o.position.set(x - HALF, 0, -y);
+  }
+  take3d(o: THREE.Object3D) {
+    this.scene.remove(o);
+  }
   rest() {
     this.skew = this.now;
     this.seen = this.settling = false;

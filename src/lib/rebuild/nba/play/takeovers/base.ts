@@ -51,8 +51,8 @@ export function own(sim: HoopSim, e: Ent | null | undefined): OwnId | null {
 }
 export const owns = (sim: HoopSim, e: Ent | null | undefined, id: OwnId): boolean => own(sim, e) === id;
 /**
- * A big man's Lockdown is still the live one (the numbers all defense takeovers shared, and its own), with the new picture when he stops a man cold: the
- * dead dribble made the other side score more out of his hands. Until he has one of his own.
+ * A big man's Lockdown keeps the live one underneath (the numbers all defense takeovers shared, and its own), and holds his ground on top of it
+ * (takeovers/defense.ts). On its own, holding his ground was worth about nothing over a season.
  */
 export const asBefore = (e: Ent | null | undefined): boolean => !!e && e.pl.cx?.sig === "sig.lockin" && (e.pl.p === "C" || e.pl.p === "PF");
 /** Does the takeover he carries (on or not) work the new way in this game? Then its old numbers count for nothing. */

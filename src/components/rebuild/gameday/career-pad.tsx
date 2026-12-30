@@ -22,7 +22,7 @@ export function padOf(sim: PlaySim, me: string, job: "qb" | "skill" | "def"): Pa
 }
 
 /** How the man blocking him is set, in words. Reading it is the skill, so the buttons never light up the answer. */
-export const TELL = ["Back on his heels", "Overset outside", "Square and leaning"] as const;
+export const TELL = ["Off balance", "Too wide", "Leaning in"] as const;
 
 const round = "pointer-events-auto flex flex-col items-center justify-center rounded-full font-display leading-none active:scale-95";
 const main = `${round} h-[92px] w-[92px] bg-primary text-xl text-primary-foreground`;

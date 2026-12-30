@@ -171,13 +171,44 @@ function camWide(s: PlaySim, onD: boolean, h: number, cover: number): CamWant {
  * Where the 3D camera wants to be for this moment of the down. Behind your own team, high and wide while the
  * quarterback reads the field, then down and in close behind whoever has the ball.
  */
-/** Close on one man from in front of him and a little outside, where nobody stands between; `on` = it has begun, and creeps in. */
-export function starShot(e: { x: number; y: number; role: string }, onD: boolean, on: boolean): CamWant {
+/**
+ * Close on one man from in front of him and a little outside; `on` = it has begun, and creeps in. All of him is in the picture, arms up
+ * too (a sideways picture is short, so the camera stands farther off and looks higher). The camera, never the men, goes where nobody
+ * shows beside him: `others` are everybody else.
+ */
+export function starShot(e: { x: number; y: number; role: string }, onD: boolean, on: boolean, wide = false, others: readonly { x: number; y: number }[] = []): CamWant {
   // (A man in the line has another a yard in front of him: him from the side.)
   const line = /^(OL|DL|TE)/.test(e.role);
   const out = e.x < FIELD_W / 2 ? -1 : 1;
-  const turn = (line ? 1.75 : 2.6) * out;
-  return { fx: e.x, fy: e.y, back: on ? 4.6 : 5.6, height: 2.1, ahead: 0, flip: onD, lift: 0, speed: 3, orbit: turn, pan: 1, lookUp: 1.1 };
+  const back = wide ? (on ? 6.2 : 7.2) : on ? 4.6 : 5.6;
+  // (Chosen for the nearer stand of the two, so it does not change sides as it creeps in.)
+  const turn = starTurn(e, onD, wide ? 6.2 : 4.6, (line ? [1.75, 1.4, 2.1] : [2.6, 2.2, 3, 1.9]).flatMap((a) => [a * out, -a * out]), wide, others);
+  return { fx: e.x, fy: e.y, back, height: 2.1, ahead: 0, flip: onD, lift: 0, speed: 3, orbit: turn, pan: 1, lookUp: wide ? 1.6 : 1.1 };
+}
+
+/** The first of these angles from which nobody shows beside him; failing that, the one where the least of anybody does. */
+function starTurn(e: { x: number; y: number }, onD: boolean, back: number, turns: number[], wide: boolean, others: readonly { x: number; y: number }[]): number {
+  // (Half of what the picture takes in across, and half of him with his arms out, in yards at his distance.)
+  const view = Math.atan(Math.tan(((wide ? 82 : 54) * Math.PI) / 360));
+  let best = turns[0]!;
+  let least = Infinity;
+  for (const turn of turns) {
+    const [cx, cy] = [e.x + Math.sin(turn) * back, e.y - (onD ? -1 : 1) * Math.cos(turn) * back];
+    const [dx, dy] = [(e.x - cx) / back, (e.y - cy) / back];
+    let bad = 0;
+    for (const m of others) {
+      const [x, y] = [m.x - cx, m.y - cy];
+      const along = x * dx + y * dy;
+      const aside = Math.abs(x * dy - y * dx);
+      // (Behind the lens; or nearer than him, or right at his back: those are not drawn (stage3d `clear`). Far behind he is only background.)
+      if (along < 0.5 || (Math.hypot(x, y) < back + 1.5 && (along < back - 0.6 || aside < 1.3)) || along > back + 9) continue;
+      const off = Math.atan2(aside, along);
+      if (off < view) bad += Math.max(0, Math.atan(1.3 / back) + Math.atan(0.7 / along) - off);
+    }
+    if (bad < least) (best = turn), (least = bad);
+    if (!bad) break;
+  }
+  return best;
 }
 
 function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolean): CamWant {
@@ -1059,7 +1090,7 @@ export function PlayField({
         starOf.current = star ? s : null;
         const hidden = cb.current.covered;
         if (hidden) introFor.current = s.o.los;
-        if (star) o3.aim(starShot(star, onD, starred === s), dt, starred !== s);
+        if (star) o3.aim(starShot(star, onD, starred === s, v.w > v.h, s.ents.filter((e) => e !== star)), dt, starred !== s);
         else if (starred === s) o3.aim(want, dt, true);
         else if (((was !== s && !sameDown) || (introFor.current !== null && !hidden)) && s.phase === "pre") {
           introFor.current = null;

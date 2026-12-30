@@ -50,7 +50,7 @@ export function StartStep({ sport, ready, pos, onPos, who, onWho, man, colors, o
           ))}
         </div>
         <div>
-          <span className="rx-set-h">Position</span>
+          <span className="rx-set-h">Position: {POS_LONG[pos].toLowerCase()}</span>
           <div className="ct-pos" role="radiogroup" aria-label="Position">
             {CAREER_POSITIONS[sport].map((p) => (
               <button key={p} type="button" role="radio" aria-checked={p === pos} aria-label={POS_LONG[p]} disabled={!ready(p)} onClick={() => (haptic("light"), p !== pos && onPos(p))}>
@@ -92,7 +92,7 @@ export function StartFoot({ named, err, built, busy, where, onBuild, onPlay, mor
     <>
       {(err || !named) && <p className="mb-2 text-center text-[13px] text-muted-foreground">{err ?? "He needs a first and a last name."}</p>}
       <button type="button" disabled={!named || busy} onClick={built ? onPlay : onBuild} className="rx-cta">
-        {busy ? "Getting him there…" : !built ? "Build your player" : where === "hs" ? "Play your first game" : "Start his career"}
+        {busy ? "Getting him there…" : !built ? "Build your player" : "Start his career"}
       </button>
       {!built && (
         <button type="button" disabled={!named || busy} onClick={onPlay} className="rx-alt mt-2">

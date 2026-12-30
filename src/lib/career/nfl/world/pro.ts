@@ -137,7 +137,8 @@ export function proTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   if (me.t < 0) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: free agent`, note: "Stay ready. A team can call any week." }, skipTodo(wk <= 18)];
   const g = proGameOf(save, me.t);
   // (Out of it, or never in it: nobody needs him well by then.)
-  if (!g && wk >= 19 && !restsNow(save, me.t)) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: no game`, note: "Your season is over. The playoffs go on." }];
+  // (New look: the rounds he only watches can also be gone past with one button. It runs the same weeks in the same order.)
+  if (!g && wk >= 19 && !restsNow(save, me.t)) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: no game`, note: "Your season is over. The playoffs go on." }, ...(w.tale?.arcade ? [{ id: "p:off", kind: "advance" as const, title: "Go to the offseason", note: "Skips the rest of the playoffs." }] : [])];
   if (me.st === "ps") return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: practice squad`, note: "You practice with the team and wait for a call-up." }, skipTodo(wk <= 18)];
   if (me.inj && me.inj.w > 0) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: out hurt`, note: `${me.inj.t}. ${me.inj.w >= 99 ? "Out for the season." : `${me.inj.w} more week${me.inj.w === 1 ? "" : "s"}.`}` }];
   if (!g) return [{ id: "p:week", kind: "advance", title: `${wkName(wk)}: no game`, note: wk < 19 ? "A week off." : "Your team is the top seed and has this week off. You play in the next round." }];

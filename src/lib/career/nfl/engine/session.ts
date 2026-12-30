@@ -12,6 +12,7 @@
  *
  * Pure and seeded. No drawing.
  */
+import { boxGrade, GRADES } from "../../fair";
 import { BIG, bigDay, cutsOn } from "./cuts";
 import { DUELS, type Stance } from "@/lib/rebuild/play/duel";
 import { Rotation, WHY, type Why } from "./rotation";
@@ -33,6 +34,7 @@ import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from
 import { gainOf, playQuality } from "./growth";
 import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
 import { GOAL } from "@/lib/rebuild/play/goal";
+import { type Kick, kickAfter, KICKS } from "./kicks";
 import { downsLeft, RULES, takeOf } from "@/lib/rebuild/play/takes";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, onScale, satDown, seriesOf } from "./me";
@@ -58,6 +60,8 @@ export interface Beat {
   why?: string | undefined;
   /** What happened since his last snap, one line each (the fast-forward). */
   since: string[];
+  /** The kick that ended the series he was out there for (kicks.ts switched on). */
+  kick?: Kick | undefined;
   /** Rotation on: how many of his side's snaps he sat since his last one, and why, in the coach's words. */
   sat?: Sat | undefined;
   /** His signature ability is hot for this snap; and how full the meter is, 0…1. */
@@ -258,7 +262,7 @@ export class CareerSession {
   private out: { n: number; why: Partial<Record<Why, number>>; first?: OffFor } = { n: 0, why: {} };
 
   /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
-  constructor(raw: GameAsk, opts: { rotate?: boolean } = {}) {
+  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean } = {}) {
     const { ask, me } = onScale(raw);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
@@ -280,6 +284,14 @@ export class CareerSession {
     this.game.advance();
   }
 
+  /** This game is played with the coach's kicks. */
+  get kicks(): boolean {
+    return KICKS.honest && !!this.opts.kicks;
+  }
+  /** The game is over, and a kick right after his last down was the end of it. */
+  get lastKick(): Kick | null {
+    return this.over && this.kicks && this.reports.length ? kickAfter(this.game.plays, this.from, this.side) : null;
+  }
   get over() {
     return this.game.over;
   }
@@ -345,7 +357,17 @@ export class CareerSession {
   private broke: (-1 | 1)[] = [];
   /** How the corners stood on him, newest first. */
   private stood: Stance[] = [];
+  /** Fourth down, and they are kicking it: the defense isn't asked either. */
+  private kicking = false;
   private asked(q: Question): string | null | undefined {
+    // (The coach is asked before he is: a punt or a field goal is nobody's snap.)
+    if (q.kind === "fourth" && this.kicks) {
+      const call = this.game.fourthDown();
+      this.kicking = call !== "go";
+      return call;
+    }
+    if (this.kicking && q.down === 4) return null;
+    this.kicking = false;
     if (q.kind !== "off" && q.kind !== "def") return null;
     if (q.off !== this.lastOff) {
       this.lastOff = q.off;
@@ -503,7 +525,7 @@ export class CareerSession {
     if (this.beat) return this.beat;
     const q = this.game.waiting;
     if (this.game.over || !q) return null;
-    const since = this.sideline();
+    const since = this.sideline(), kick = this.kicks && this.reports.length ? kickAfter(this.game.plays, this.from, this.side) : null;
     const seed = mixSeed(this.ask.seed, `down:${this.snapNo}`);
     let options: Pick[] = [];
     let off: Lineup;
@@ -535,7 +557,7 @@ export class CareerSession {
     const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
     const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
     this.out = { n: 0, why: {} };
-    this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.lasts, ready: this.waiting };
+    this.beat = { q, down, options, ...(kick ? { kick } : {}), ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.lasts, ready: this.waiting };
     return this.beat;
   }
 
@@ -812,7 +834,10 @@ export class CareerSession {
     // (Snaps nobody played are scored on the old scale, so they are moved over to this one.)
     const mean = (hand + sim.sum * (1 - share) * 0.8 + simN * (HAND[this.pos] - PAR[this.job])) / Math.max(1, this.reports.length + simN);
     // (Dressed and never got in: nothing to grade him on, good or bad.)
-    const grade = this.reports.length + this.simSnaps > 0 ? gradeOf(this.pos, mean) : 62;
+    const plays = this.reports.length + this.simSnaps > 0 ? gradeOf(this.pos, mean) : 62;
+    // (The new look, when it is switched on: half of it is his box score. Not for a man who came in for a series: his is small whatever he does.)
+    const box = GRADES.honest && this.arcade ? boxGrade(this.pos, stats) : null, half = this.reports.length + this.simSnaps >= 30 ? 0.5 : 0;
+    const grade = box === null ? plays : Math.round(plays * (1 - half) + box * half);
     // Growth: what he did by hand in full, what was simulated at the smaller rate.
     const by: Record<string, number> = {};
     for (const r of this.reports) for (const g of r.growth) by[g.group] = (by[g.group] ?? 0) + g.amount;
@@ -820,7 +845,7 @@ export class CareerSession {
     for (const g of lineGrowth(this.job, simStats, this.simSnaps)) by[g.group] = (by[g.group] ?? 0) + g.amount * 0.7;
     // How well he played scales what he takes from it (an A game the lot, an ordinary one 85%, a poor one 70%), then
     // each group is brought to the size the simulated-careers check asks for (growth.ts GAIN).
-    const quality = playQuality(grade);
+    const quality = playQuality(plays);
     const growth = Object.entries(by).map(([group, amount]) => ({ group, amount: Math.round(amount * quality * gainOf(this.pos, group, this.ask.player.age) * 100) / 100 })).filter((g) => g.amount > 0);
     const feats: Record<string, number> = {};
     for (const r of this.reports) for (const [k, v] of Object.entries(r.feats)) feats[k] = (feats[k] ?? 0) + v;

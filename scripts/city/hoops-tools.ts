@@ -3,6 +3,8 @@
  * fences and hoops as on the first corner (corner-scene.ts, whose makers these are), and what every place ends with: its people, the dark under
  * them, ground, sky, glow. Scripts only: nothing in the app reads this. Feet; the street runs toward -z.
  */
+import type { Way } from "./corner-ground";
+import { deep } from "./deep";
 import { FINE } from "./pace";
 import * as THREE from "three";
 import { type Surf, Surfaces } from "./surface";
@@ -14,7 +16,8 @@ import { at, chunk, col, type cones, type dots, People, softDot, TAU, type Keep,
 import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { Cast } from "./cast";
-import type { FigureLook, FigurePose } from "./people";
+import { FIGURES, wear, type FigureLook, type FigurePose } from "./people";
+import type { WayName } from "./stances";
 import type { Scene } from "./street-scenes";
 import { CityFigures, facedSpot, strideOf, type Spot, standsAs } from "./figures";
 import type { Swap } from "./near-far";
@@ -28,6 +31,9 @@ export const SUN: V3 = [0.42, 0.29, -0.86];
 export const MOON: V3 = [0.36, 0.3, -0.88];
 
 /** The lights of a place, and everything it is built with. */
+/** The game at the far end by the water, in swim things. Who plays at the Cage is dressed. */
+export const atShore = (list: readonly { z: number }[]) => list.every((q) => q.z < -150);
+
 export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   const { night, rnd, lamps } = o;
   const H = new Hours({ sun: SUN, sunC: DAY.sunC, dayShade: DAY.shade, dayTop: DAY.top, dayHaze: DAY.haze, moon: MOON, moonC: NIGHT.moonC, nightShade: NIGHT.shade, nightTop: NIGHT.top, nightHaze: NIGHT.haze, lamps, ...FAR });
@@ -71,7 +77,10 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
         const [p, q] = [mid(a, b, i / n), mid(a, b, (i + 1) / n)];
         const lit = rnd() < warm;
         const k = 0.7 + rnd() * 0.8;
-        F.wall([p[0], y + f * tall, p[2]], [q[0], y + f * tall, q[2]], tall, looks[Math.floor(rnd() * looks.length)]!, { cell, k: k_, glow: lit ? (rnd() < 0.15 ? c3(1.6 * k, 2.2 * k, 3.4 * k) : c3(3.4 * k, 2.7 * k, 1.9 * k)) : c3(0, 0, 0) });
+        const kind = Math.floor(rnd() * looks.length);
+        F.wall([p[0], y + f * tall, p[2]], [q[0], y + f * tall, q[2]], tall, looks[kind]!, { cell, k: k_, glow: lit ? (rnd() < 0.15 ? c3(1.6 * k, 2.2 * k, 3.4 * k) : c3(3.4 * k, 2.7 * k, 1.9 * k)) : c3(0, 0, 0) });
+        const bay = looks === L.brickBay ? "brick" : looks === L.coralBay ? "coral" : looks === L.creamBay ? "cream" : null;
+        if (bay) deep(ledge, p, q, y + f * tall, tall, bay, kind);
       }
   };
   /** A plain block, no rounded edges (small things, and many of them). */
@@ -229,7 +238,7 @@ export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
       beams.push({ from: [x + ux * 1.6, h - 2, z + uz * 1.6], to: [x + (tx - x) * 0.55, 0.3, z + (tz - z) * 0.55], r0: 1, r1: wide, c: c3(0.4, 0.47, 0.62) });
     }
   };
-  return { U, skin, H, T, F, C, X, G, G1, L, K, M, D, sheet, holes, own, casters, halos, beams, pits, night, rnd, lamps, up, bulb, paleBulb, steel, box, tube, bar, ball, block, sub, mid, flats, slab, ledge, pane, pushed, awning, slung, post, palm, fence, leaf: (a: V3, b: V3, tall = 12) => fence(a, b, tall, XT), XT, hoop, flood };
+  return { U, skin, H, T, F, C, X, G, G1, L, K, M, D, sheet, holes, own, casters, halos, beams, pits, night, rnd, lamps, up, bulb, paleBulb, steel, box, tube, bar, ball, block, sub, mid, flats, slab, ledge, pane, pushed, awning, slung, post, palm, fence, leaf: (a: V3, b: V3, tall = 12) => fence(a, b, tall, XT), XT, hoop, flood, extra: [] as Spot[] };
 }
 export type Tools = ReturnType<typeof tools>;
 
@@ -259,6 +268,20 @@ export interface View {
   you: [number, number, number, number];
 }
 
+const KIT_WHITE = "#f4f4f0", KIT_NAVY = "#1c2a52";
+/** The Cage's five: white tops, navy shorts, the team's color in the trim. Never a color a body could be taken for. */
+export const teamLook = (i: number, trim: string): FigureLook => {
+  const id = (["hooper", "runner", "big-man", "skater", "student"] as const)[i % 5]!, base = FIGURES.find((f) => f.id === id)!;
+  return {
+    ...base, id: `${id}-five`, size: 1.04 + (i % 3) * 0.03, wide: 1.1, head: (["short", "big", "short", "back", "bald"] as const)[i % 5]!, shirt: KIT_WHITE, legs: KIT_NAVY, second: trim, shoes: KIT_WHITE, bare: true, shorts: true,
+    night: { shirt: KIT_WHITE },
+    outfit: wear(["tee", KIT_WHITE, KIT_NAVY], ["shorts", KIT_NAVY, trim], ["hightop", trim, KIT_WHITE, KIT_WHITE], ["none", trim, KIT_WHITE], { band: "wide", bandC: trim, wrist: "left", wristC: trim, socks: "high", sockC: KIT_WHITE }),
+  };
+};
+const WAITS_AT: readonly WayName[] = ["easy", "akimbo", "tells", "folded", "hip"];
+const fives = (t: NonNullable<Parameters<typeof finishPlace>[1]["team"]>, casters: Caster[]): Spot[] =>
+  t.at.map(([x, z, turn], i) => (casters.push({ pole: [x, z], h: 6, r: 0.8 }), { look: teamLook(i, t.trim), x, y: t.y, z, turn, way: WAITS_AT[i % 5]! }));
+
 /** People, the dark under them, the ground, the sky and the glow: the end of every place. */
 export async function finishPlace(k: Tools, o: {
   keep: Keep;
@@ -266,6 +289,10 @@ export async function finishPlace(k: Tools, o: {
   live: boolean;
   /** The street's own people: who, where, which way, how high, doing what. */
   figures: [FigureLook["id"], number, number, number, number, FigurePose?][];
+  /** Small groups: who, x, z, which way, how they stand, how high (else on the road). */
+  groups?: [FigureLook["id"], number, number, number, WayName, number?][];
+  /** A team in one kit, standing about: x, z, which way. `trim`: the team's own color, on wrists, head and shoes. */
+  team?: { at: [number, number, number][]; y: number; trim: string };
   /** Others, by what they wear. `play`: in a game. */
   folk: (Person & { play?: boolean })[];
   walks: Slab[];
@@ -273,6 +300,8 @@ export async function finishPlace(k: Tools, o: {
   spills: { at: [number, number]; rx: number; rz: number; c: THREE.Color }[];
   /** How far the flat ground goes. */
   end: number;
+  /** What the road itself carries (corner-ground.ts). */
+  way: Way;
   key: V3;
   more?: THREE.Object3D[];
   /** Pieces of its own that move, told the moment. */
@@ -281,6 +310,8 @@ export async function finishPlace(k: Tools, o: {
   looks: Place["looks"];
   cam: Place["cam"];
   rest: () => Promise<void> | void;
+  /** Whose clouds (sky-clouds.ts). */
+  sky?: number;
   /** Something going on (street-scenes.ts). */
   scene?: Scene;
 }): Promise<Place & { u: { n: { value: number }; t: { value: number } } }> {
@@ -312,6 +343,13 @@ export async function finishPlace(k: Tools, o: {
     return { look, x, y, z, turn, ...(pose ? { pose } : {}) };
   });
   spots.push(...faced);
+  for (const [id, x, z, turn, way, y = 0] of o.groups ?? []) {
+    const look = cast.at(id, x, z);
+    casters.push({ pole: [x, z], h: 5.6 * look.size, r: 0.75 });
+    spots.push({ look, x, y, z, turn, way });
+  }
+  if (o.team) spots.push(...fives(o.team, casters));
+  spots.push(...k.extra);
   // (Only where the street is walked: elsewhere it is one picture and nothing in it moves.)
   const playing = o.live && o.scene ? o.scene : undefined, placed = new Map<number, [CityFigures, number]>();
   if (playing) spots.push(...playing.spots);
@@ -329,8 +367,8 @@ export async function finishPlace(k: Tools, o: {
     const figs = await CityFigures.of(list, lit(i), keep, night, !!o.live, o.rest);
     group.add(figs.group);
     list.forEach((sp, j) => void (sp.play && placed.set(playing!.spots.indexOf(sp), [figs, j])));
-    if (o.live) list.forEach((sp, j) => void (sp.play || swaps.push({ look: sp.look, figs, i: j, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) })));
-    if (o.live) for (const [j, sp] of list.entries()) if (!sp.play && !/^(walk|carry|sit|rail|fence)/.test(sp.pose ?? (sp.way ? "" : sp.look.pose)) && (sp.y ?? 0) < 1) {
+    if (o.live) list.forEach((sp, j) => void (sp.play || sp.still || swaps.push({ look: sp.look, figs, i: j, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) })));
+    if (o.live) for (const [j, sp] of list.entries()) if (!sp.play && !sp.still && !/^(walk|carry|sit|rail|fence)/.test(sp.pose ?? (sp.way ? "" : sp.look.pose)) && (sp.y ?? 0) < 1) {
       const now: [number, number] = [sp.x, sp.z];
       now_.set(spots.indexOf(sp), now), room.add({ figs, i: j, turn: sp.turn, stride: strideOf(sp.look), at: now });
     }
@@ -344,11 +382,11 @@ export async function finishPlace(k: Tools, o: {
   }
   const crowds: [People, boolean][] = [];
   let seed = 11;
-  for (const play of [false, true]) for (const [i, list] of by(folk.filter((p) => !!p.play === play), (q) => [q.x, q.z])) (await o.rest(), 0) || crowds.push([new People(list, lit(i), keep, seed++, false, play), play]);
+  for (const play of [false, true]) for (const [i, list] of by(folk.filter((p) => !!p.play === play), (q) => [q.x, q.z])) (await o.rest(), 0) || crowds.push([new People(list, lit(i), keep, seed++, false, play && atShore(list)), play]);
   for (const [p] of crowds) group.add(p.group);
   await o.rest();
   // (A soft dark spot under everybody, so nobody floats.)
-  const feet = [...spots.filter((q) => !q.play).map((q) => [q.x, Math.min(q.y ?? 0, 0.5), q.z, 1.7 * q.look.size]), ...folk.map((q) => [q.x, Math.min(q.y, 0.5), q.z, 1.8 * q.size])] as [number, number, number, number][];
+  const feet = [...spots.filter((q) => !q.play && !q.still).map((q) => [q.x, Math.min(q.y ?? 0, 0.5), q.z, 1.7 * q.look.size]), ...folk.map((q) => [q.x, Math.min(q.y, 0.5), q.z, 1.8 * q.size])] as [number, number, number, number][];
   const [pos, uv, ix]: [number[], number[], number[]] = [[], [], []];
   feet.forEach(([x, y, z, r], i) => {
     pos.push(x - r, y + 0.05, z + r, x + r, y + 0.05, z + r, x + r, y + 0.05, z - r, x - r, y + 0.05, z - r);
@@ -370,13 +408,13 @@ export async function finishPlace(k: Tools, o: {
   await o.rest();
   group.add(
     await ground(
-      { walks: o.walks, pits: k.pits, casters, lamps, spills: o.spills, sun: k.H.sun, paint: o.paint, end: o.end },
+      { walks: o.walks, pits: k.pits, casters, lamps, spills: o.spills, sun: k.H.sun, paint: o.paint, end: o.end, way: o.way },
       pass.ground(),
       keep,
       o.aniso,
       o.rest,
     ),
-    pass.sky(u.t),
+    pass.sky(u.t, o.sky ?? 1),
   );
   {
     for (let i = 0; i < 140; i++) {

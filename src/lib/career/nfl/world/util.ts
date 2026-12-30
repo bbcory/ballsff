@@ -16,6 +16,17 @@ export function madeUpName(rng: Rng): string {
   return `${rng.pick(FIRST)} ${rng.pick(LAST)}`;
 }
 
+/** A person of the story, by role: the same career has the same name. (Here, and the agents, so a screen that only names somebody loads this file and not the whole league.) */
+export function castName(seed: number, role: string, salt = ""): string {
+  return madeUpName(rngFor(seed, "cast", role, salt));
+}
+
+export const AGENTS = [
+  { id: "deal", name: "The dealmaker", note: "Gets the most out of every contract." },
+  { id: "brand", name: "The marketer", note: "Sponsors and followers come faster." },
+  { id: "steady", name: "The straight shooter", note: "Keeps teams honest about you: interviews count a little more." },
+];
+
 /** Plain ordinal: 1st, 2nd, 23rd. */
 export function ord(n: number): string {
   const s = n % 100;

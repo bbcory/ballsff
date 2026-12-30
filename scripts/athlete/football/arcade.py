@@ -61,7 +61,7 @@ def legs(self, out=0.10, reach=0.985):
     return _legs(self, out * 1.5, 0.992)
 
 
-def fight(men, free, hold=0.10, loose=None, grips=(), shoves=(), size=None, ground_mu=0.8, sub=8, body_mu=0.35):
+def fight(men, free, hold=0.10, loose=None, grips=(), shoves=(), size=None, ground_mu=0.8, sub=8, body_mu=0.35, girth=None):
     """Harder, higher, and they hang there a moment."""
     # (Whoever is doing the hitting runs on through it for a step.)
     if len(men) > 1:
@@ -74,7 +74,7 @@ def fight(men, free, hold=0.10, loose=None, grips=(), shoves=(), size=None, grou
         hold = [[(t, max(v, 0.022)) for t, v in h] if isinstance(h, (list, tuple)) else h for h in hold]
     g, phys.G9 = phys.G9, 5.3 if one else 4.3
     try:
-        return _fight(men, free, hold, loose, grips, s, size, ground_mu, sub, body_mu)
+        return _fight(men, free, hold, loose, grips, s, size, ground_mu, sub, body_mu, girth)
     finally:
         phys.G9 = g
 

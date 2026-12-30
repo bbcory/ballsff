@@ -199,7 +199,7 @@ export function shoreGate(k: Tools): void {
   slab(-11, 11, 15.4, 16.2, z - 0.4, z + 0.4, WOOD);
   slab(-10.4, 10.4, 10.2, 10.9, z - 0.35, z + 0.35, WOOD);
   slab(-9.8, 9.8, 10.9, 15.4, z - 0.12, z + 0.12, TEAL, { dayGlow: TEAL.clone().multiplyScalar(0.95), glow: c3(0.05, 0.26, 0.28) });
-  boards(k, "THE SHORE", 0, 12, z + 0.35, 2.35, CREAM, c3(4.4, 3.4, 1.9), c3(1.15, 1.05, 0.86));
+  boards(k, "THE SHORE", 0, 12, z + 0.64, 2.35, CREAM, c3(4.4, 3.4, 1.9), c3(1.15, 1.05, 0.86));
   playSign(k, [0, 19.4, z], 0, 1.9);
   slung([-8.6, 10, z], [8.6, 10, z], 1, 9);
   // The way in itself: low painted leaves, as at the Cage. (They stand where he stops, so there is no bare rail there.)

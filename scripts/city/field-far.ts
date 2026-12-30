@@ -18,7 +18,7 @@ export function fieldEnd(k: FarOf & { beams: Parameters<typeof cones>[0] }, gara
   const tree = (x: number, z: number, y: number, r: number, air: number, c: string, near = 1) => {
     const high = r * (near ? 1.05 : 0.5);
     box(x - r * 0.07, x + r * 0.07, y - 0.4, y + high, z - r * 0.07, z + r * 0.07, col("#6b4c38"), air);
-    for (const [i, [dx, dy, dz, w, light]] of CROWN.entries()) if (near || i < 3) put(leafy(Math.round(x) * 3 + i), col(c).multiplyScalar(light * 1.12), at(x + dx * r, y + high + r * (0.32 + dy), z + dz * r).multiply(new THREE.Matrix4().makeScale(w * r, w * r, w * r)), air);
+    for (const [i, [dx, dy, dz, w, light]] of CROWN.entries()) if (near || i < 3) put(leafy(Math.round(x) * 3 + i, 0), col(c).multiplyScalar(light * 1.12), at(x + dx * r, y + high + r * (0.32 + dy), z + dz * r).multiply(new THREE.Matrix4().makeScale(w * r, w * r, w * r)), air);
   };
   // ── houses across the end, left of the way through; they stop where the stadium begins to show ──
   t.row(-298, -190, -38, 30, 27, 46, 0.03, true);

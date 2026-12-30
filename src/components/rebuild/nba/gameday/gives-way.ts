@@ -16,6 +16,10 @@ export const GIVES = {
   /** Off balance beside him (a lunge, a stumble): his body no nearer than this, and drawn back by so much at the most. */
   reel: 2.15,
   drawn: 0.9,
+  /** The half second after a shot, as he comes down: this far from him, by so much at the most, and how far over or under him it begins (feet). */
+  down: 2.1,
+  under: 2,
+  high: [1.5, 4],
   /** Slower than this he runs by nobody. */
   runs: 3,
   quick: 17,
@@ -81,6 +85,28 @@ export class GivesWay {
     if (!h || d < 0.05 || d >= GIVES.reel) return { x: 0, z: 0 };
     const by = (Math.min(GIVES.drawn, GIVES.reel - d) * this.reeling) / d;
     return { x: dx * by, z: dz * by };
+  }
+  private readonly off_ = { x: 0, z: 0 };
+  /** The man who has just shot comes down (`h`: his chest as drawn, `me`: this man's; `up`: how far one is over the other): not into each other. What to add. */
+  under(me: Spot, h: Spot | null, up: number, dt: number, snap: boolean): Spot {
+    const o = this.off_;
+    let [gx, gz] = [0, 0];
+    if (h) {
+      const [dx, dz] = [me.x - h.x, me.z - h.z];
+      const d = Math.hypot(dx, dz);
+      const [lo, hi] = GIVES.high;
+      const near = 1 - Math.min(1, Math.max(0, (Math.abs(up) - lo) / (hi - lo)));
+      const by = d < GIVES.down ? Math.min(GIVES.under, GIVES.down - d) * near * near * (3 - 2 * near) : 0;
+      // (Right over him there is no side: the one he is moved to already, or across the picture.)
+      const l = Math.hypot(o.x, o.z);
+      const [ux, uz] = d > 0.15 ? [dx / d, dz / d] : l > 0.05 ? [o.x / l, o.z / l] : [1, 0];
+      [gx, gz] = [ux * by, uz * by];
+    }
+    const k = snap ? 1 : 1 - Math.exp(-dt * (Math.hypot(gx, gz) > Math.hypot(o.x, o.z) ? 24 : 5));
+    o.x += (gx - o.x) * k;
+    o.z += (gz - o.z) * k;
+    if (!gx && !gz && Math.hypot(o.x, o.z) < 0.02) o.x = o.z = 0;
+    return o;
   }
   private axis = { x: 1, z: 0 };
   /** As he goes up, (x, z) from him: beside him if he comes from behind, or else where he stands. */

@@ -10,8 +10,7 @@
 import type { Outfit } from "@/components/park/clothes/wear";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { CareerSave } from "../contract";
-import { AGENTS } from "../nfl/world/predraft";
-import { castName } from "../nfl/world/run";
+import { AGENTS, castName } from "../nfl/world/util";
 import { born, faceOf, HERS_FACE, HERS_SHAPE, inMood, parentFace, wear, type TaleFace } from "./faces";
 
 const [INK, CREAM, WHITE, SAND, NAVY, SLATE, COAL, BROWN, ASH] = ["#20242c", "#f3e6cc", "#f4f4f0", "#d8c39a", "#27324f", "#5d6673", "#3a3f49", "#6d4a35", "#8b919c"];
@@ -169,6 +168,30 @@ const EXTRAS: readonly TaleFace[] = [
   grown("The bus driver", "The bus driver", 69, 205, "#a87450", "e", ["buzz", "#77726c"], 0.6, PLAIN("zipped", SLATE, WHITE, "longs"), { beard: "circle" }),
   grown("The GM", "The GM", 72, 195, "#d9a684", "r", ["sidepart", "#35231a"], 0.55, SUIT("#3a3f49", WHITE, { glasses: "round", glassC: SLATE })),
   grown("A man you have never met", "A man you have never met", 69, 176, "#8d5a3c", "g", ["curly", "#35231a"], 0.3, PLAIN("ltee", "#8b919c", INK)),
+  grown("The rim checker", "The rim checker", 71, 188, "#c78d63", "c", ["crew", "#74502f"], 0.5, PLAIN("zipped", SLATE, CREAM, "cargo"), { beard: "stubble" }),
+  grown("The ball man", "The ball man", 68, 160, "#8d5a3c", "j", ["buzz", "#15110f"], 0.2, PLAIN("hoodie", INK, ASH, "track")),
+  grown("The organ player", "The organ player", 69, 150, "#dcae8c", "r", ["sidepart", "#77726c"], 0.85, PLAIN("polo", BROWN, CREAM, "longs", { glasses: "round", glassC: BROWN })),
+  grown("The mascot", "The mascot", 67, 148, "#a87450", "f", ["miniafro", "#241812"], 0.2, PLAIN("tee", "#a5533c", WHITE, "shorts"), { her: true }),
+  grown("An usher", "An usher", 70, 185, "#603a26", "k", ["shaved", "#77726c"], 0.8, SUIT(NAVY, WHITE), { beard: "mustache" }),
+  grown("The scorekeeper", "The scorekeeper", 65, 140, "#d9a684", "f", ["long", "#4f3322"], 0.55, PLAIN("jacket", SLATE, CREAM, "longs", { glasses: "round", glassC: INK }), { her: true }),
+  grown("The trainer", "The trainer", 70, 180, "#8d5a3c", "m", ["afrofade", "#15110f"], 0.4, PLAIN("polo", NAVY, WHITE, "track")),
+  grown("The popcorn seller", "The popcorn seller", 68, 195, "#d5a27c", "h", ["messy", "#35231a"], 0.35, wear(["polo", "#a5533c", CREAM], ["longs", COAL, SAND], WALK, ["cap", "#a5533c", CREAM]), { beard: "shadow" }),
+  grown("The net guy", "The net guy", 72, 200, "#6f442d", "e", ["bald", "#241812"], 0.65, PLAIN("ltee", "#69704a", SAND, "cargo"), { beard: "circle" }),
+  // (The spares, spare.ts: people he meets once.)
+  grown("The mail carrier", "The mail carrier", 66, 152, "#8d5a3c", "j", ["curly", "#35231a"], 0.45, PLAIN("polo", "#4a6a7a", CREAM, "shorts", { bag: "yes", bagC: BROWN }), { her: true }),
+  grown("A window cleaner", "A window cleaner", 70, 165, "#c78d63", "k", ["messy", "#4f3322"], 0.2, PLAIN("tee", SLATE, WHITE, "cargo"), { beard: "stubble" }),
+  grown("The night guard", "The night guard", 72, 232, "#5f3a26", "e", ["shaved", SALT], 0.75, PLAIN("zipped", INK, ASH, "longs"), { beard: "mustache", frame: "thick" }),
+  grown("Woman at the laundry", "Woman at the laundry", 63, 150, "#d5a27c", "f", ["bigcurl", GRAY], 0.8, PLAIN("ltee", "#d98a7c", CREAM), { her: true }),
+  grown("The dentist", "The dentist", 67, 140, "#603a26", "j", ["miniafro", "#241812"], 0.35, PLAIN("polo", "#4a6a5a", WHITE, "longs", { glasses: "round", glassC: INK }), { her: true }),
+  grown("The baker", "The baker", 69, 208, "#d9a684", "r", ["bald", "#241812"], 0.65, PLAIN("tee", CREAM, SAND, "longs"), { beard: "beard", frame: "soft" }),
+  grown("A delivery kid", "A delivery kid", 68, 135, "#a87450", "a", ["messy", "#15110f"], -0.7, PLAIN("hoodie", "#a5533c", CREAM), { frame: "lean" }),
+  grown("The intern", "The intern", 70, 150, "#dcae8c", "o", ["sidepart", "#94693a"], -0.6, PLAIN("polo", NAVY, WHITE, "longs", { glasses: "round", glassC: BROWN }), { frame: "lean" }),
+  grown("A cab driver", "A cab driver", 68, 195, "#8d5a3c", "h", ["straight", SALT, "back"], 0.7, PLAIN("jacket", BROWN, SAND), { beard: "circle" }),
+  grown("Man at the hardware store", "Man at the hardware store", 73, 215, "#d08f62", "p", ["buzz", GRAY], 0.85, PLAIN("zipped", "#69704a", SAND, "longs", { glasses: "round", glassC: SLATE }), { beard: "mustache" }),
+  grown("The floor sweeper", "The floor sweeper", 68, 170, "#a87450", "t", ["crew", GRAY], 0.8, PLAIN("tee", SLATE, WHITE, "cargo"), { beard: "stubble" }),
+  grown("The anthem singer", "The anthem singer", 65, 142, "#6f442d", "f", ["longbraids", "#15110f"], 0.15, PLAIN("jacket", "#6a2f4a", CREAM, "longs"), { her: true }),
+  grown("The groundskeeper", "The groundskeeper", 71, 200, "#d5a27c", "c", ["crew", SALT], 0.7, PLAIN("ltee", "#69704a", SAND, "cargo", { hat: "cap", hatA: BROWN, hatB: SAND }), { beard: "stubble" }),
+  grown("The long snapper", "The long snapper", 74, 245, "#d9a684", "l", ["buzz", "#74502f"], 0.25, PLAIN("hoodie", INK, ASH, "track"), { beard: "beard", frame: "thick" }),
 ];
 /** Two of them are people the story has already made. */
 const SAME: Readonly<Record<string, TaleFace>> = { "The barber": BARBER, "Man in chair two": CHAIR, "The man": THE_MAN };

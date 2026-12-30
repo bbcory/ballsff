@@ -40,3 +40,31 @@ describe.each(["nba", "nfl"])("never a pile of scenes (%s)", (sport) => {
     }
   });
 });
+
+describe("what has its own place in the story", () => {
+  const packs = [{ chapter: true, moments: [{ id: "nba.chair.young-man", when: "between" }, { id: "nba.chair.knee", when: "between", drops: ["nba.chair.young-man"] }, { id: "nfl.call.night-none", when: "event" }, { id: "nfl.tape.cheap-tape", when: "event" }] }] as unknown as TalePack[];
+  const q = (id: string, thread: string) => ({ id, at: 1, tale: { thread } });
+  const save = (story: object, notes: object = {}, seen: object = {}) => ({ story: { step: 1, queue: [], ...story }, tale: { notes, seen } }) as unknown as CareerSave;
+  const ids = (s: CareerSave) => [s.story.queue.map((x) => x.id), (s.story.held ?? []).map((x) => x.id)];
+  const next = (before: CareerSave, come: unknown[], o: { games: number; inSeason: boolean }) => {
+    const all = gathered(before);
+    return spread(packs, before, { ...all, story: { ...all.story, step: all.story.step + 1, queue: [...all.story.queue, ...come] } } as unknown as CareerSave, o);
+  };
+  const rookie = { "base.stage": "pro", "base.games": 0 };
+
+  it("draft night is not held back by what draft week left waiting", () => {
+    const before = save({ held: [q("a", "x"), q("b", "y")], gap: 2 }, rookie);
+    expect(ids(next(before, [q("nfl.call.night-none", "nfl.call")], { games: 0, inSeason: true }))[0]).toContain("nfl.call.night-none");
+  });
+  it("an old career past its first game does not get camp afterwards", () => {
+    const before = save({ held: [q("nfl.tape.cheap-tape", "nfl.tape")] }, { "base.stage": "pro", "base.games": 3 });
+    expect(ids(next(before, [], { games: 1, inSeason: true }))).toEqual([[], []]);
+  });
+  it("Dez is met before he is hurt, and never after", () => {
+    const met = q("nba.chair.young-man", "chair"), knee = q("nba.chair.knee", "chair");
+    const both = next(save({ held: [q("a", "x"), q("b", "y"), met] }, {}, { "nba.chair.knee": {} }), [knee], { games: 1, inSeason: true });
+    expect(ids(both)[0]).toEqual(["nba.chair.young-man", "nba.chair.knee"]);
+    const old = next(save({ held: [met] }, {}, { "nba.chair.knee": {} }), [], { games: 1, inSeason: true });
+    expect(ids(old)).toEqual([[], []]);
+  });
+});

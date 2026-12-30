@@ -11,6 +11,7 @@
  *
  * Only for a build with `open`. One made before keeps the rules it was made under (math.ts, pie.ts), and everything it has.
  */
+import { SPEND } from "./fair";
 import type { Body, Build, BuilderTable, Pie, Ratings, Slice, SliceAbility, Tier } from "./contract";
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -270,10 +271,10 @@ export function limitsMoved(t: BuilderTable, from: Body, to: Body): { up: { k: s
 }
 
 /** Spends what is left for one role: always the point that gives it the most for its price. */
-export function spendFor(t: BuilderTable, b: Build, role: Role): Build {
+export function spendFor(t: BuilderTable, b: Build, role: Role, /** Not over these. */ most?: Ratings): Build {
   const { attrs } = know(t);
   const ceil: Ratings = Object.fromEntries(attrs.map((k) => [k, b.ceil[k] ?? BOTTOM]));
-  const max = Object.fromEntries(attrs.map((k) => [k, openMax(t, b.body, k)]));
+  const max = Object.fromEntries(attrs.map((k) => [k, Math.min(openMax(t, b.body, k), most?.[k] ?? 99)]));
   let have = openPool(t) - openSpent(t, ceil, b.pie);
   for (;;) {
     let [pick, rate, price] = ["", 0, 0];
@@ -309,6 +310,14 @@ function aim(t: BuilderTable, b: Build): Slice | null {
  * more into another one himself.
  */
 export function openRest(t: BuilderTable, b: Build): Build {
+  if (SPEND.honest) {
+    const most = held(t, b);
+    if (most) {
+      // (What is left after that goes where it always went: every point is spent.)
+      const x = follow(t, b, undefined, most);
+      return follow(t, x);
+    }
+  }
   const x = follow(t, b);
   // Nothing is bought for him that wouldn't count: no jumping for a point guard who can't dunk. (What he raised himself stays.)
   const idle = Object.entries(t.open.only ?? {}).filter(([k, o]) => x.ceil[k]! > (b.ceil[k] ?? BOTTOM) && x.ceil[o.k]! < o.at).map(([k]) => k);
@@ -319,9 +328,16 @@ export const counts = (t: BuilderTable, ceil: Ratings, k: string): boolean => {
   const o = t.open.only?.[k];
   return !o || (ceil[o.k] ?? BOTTOM) >= o.at;
 };
-function follow(t: BuilderTable, b: Build, never?: Set<string>): Build {
+/** His legs and his strength, no further than usual for his position where that is little, unless a skill he put 30% or more into lives on them (fair.ts SPEND). */
+function held(t: BuilderTable, b: Build): Ratings | null {
+  if (!t.attrName["thp"] || !b.pie) return null;
+  const norm = usual(t), lives = new Set(t.pies.skill.filter((s) => (b.pie!.skill[s.k] ?? 0) >= 30).flatMap((s) => s.attrs).flatMap((k) => GOES_WITH[k] ?? []));
+  const over = t.pies.body.flatMap((s) => s.attrs).filter((k) => norm[k]! < 80 && !lives.has(k));
+  return over.length ? Object.fromEntries(over.map((k) => [k, Math.max(b.ceil[k] ?? BOTTOM, Math.round(norm[k]!))])) : null;
+}
+function follow(t: BuilderTable, b: Build, never?: Set<string>, most?: Ratings): Build {
   const not = (k: string) => (never?.has(k) ? 0 : 1);
-  const plain = restOf(t, b, not);
+  const plain = restOf(t, b, not, most);
   // What he raised says what kind of man he is: a dunker and a post scorer share their pies, and shouldn't come out the same. So what goes with it
   // is wanted more and the rest less, as far as that costs him two points of overall at the most.
   const mine = new Set(know(t).attrs.filter((k) => (b.ceil[k] ?? BOTTOM) >= RAISED));
@@ -332,7 +348,7 @@ function follow(t: BuilderTable, b: Build, never?: Set<string>): Build {
     const body = new Set(t.pies.body.flatMap((s) => s.attrs));
     const lives = new Set(want.attrs.flatMap((k) => GOES_WITH[k] ?? []).filter((k) => body.has(k)));
     for (const by of [3, 1.9, 1.4]) {
-      const x = restOf(t, b, (k) => not(k) * (lives.has(k) ? by : 1));
+      const x = restOf(t, b, (k) => not(k) * (lives.has(k) ? by : 1), most);
       if (openOverall(t, x.ceil) >= openOverall(t, plain.ceil) - 1 && skillsOf(t, x.ceil, x.pie)[0]!.slice === skillsOf(t, plain.ceil, plain.pie)[0]!.slice) return x;
     }
     return plain;
@@ -347,7 +363,7 @@ function follow(t: BuilderTable, b: Build, never?: Set<string>): Build {
   // (Nothing of it raised yet: then none of it is left behind either.)
   const ours = !!want && !want.attrs.some((k) => mine.has(k));
   for (const by of [12, 5, 2.4, 1.6]) {
-    const x = restOf(t, b, (k) => not(k) * (mine.has(k) ? 1 : near.has(k) ? by ** (2 * near.get(k)! - 1) : ours && want!.attrs.includes(k) ? 1 : 1 / by));
+    const x = restOf(t, b, (k) => not(k) * (mine.has(k) ? 1 : near.has(k) ? by ** (2 * near.get(k)! - 1) : ours && want!.attrs.includes(k) ? 1 : 1 / by), most);
     if (openOverall(t, x.ceil) >= least && (main(plain) !== want || main(x) === want)) return x;
   }
   return plain;
@@ -363,15 +379,15 @@ const GOES_WITH: Record<string, string[]> = {
   cth: ["awr", "bsc", "rte"], rte: ["agi", "rel", "cth"], rel: ["rte", "acc"], cit: ["str", "cth", "vrt"], yac: ["elu", "spd", "acc"], pbk: ["rbk", "str"], rbk: ["pbk", "str"],
   prf: ["acc", "agi", "spd"], prp: ["str", "rsh"], rsh: ["str", "tak"], tak: ["pur", "str"], pur: ["tak", "spd"], zon: ["awr", "bsk"], man: ["agi", "spd", "prs"], prs: ["str", "man"], bsk: ["zon", "awr"], bli: ["acc", "prf", "tak"], awr: ["pur", "zon", "vis", "tup"],
 };
-function restOf(t: BuilderTable, b: Build, lean: (k: string) => number = () => 1): Build {
+function restOf(t: BuilderTable, b: Build, lean: (k: string) => number = () => 1, most?: Ratings): Build {
   const all = rolesOf(t).map((r) => ({ ...r, weight: Object.fromEntries(Object.entries(r.weight).map(([k, w]) => [k, w * lean(k)])) }));
   const want = aim(t, b);
   const best = (l: Build[]) => l.reduce((x, y) => (openOverall(t, y.ceil) > openOverall(t, x.ceil) ? y : x));
-  if (!want) return best(all.map((r) => spendFor(t, b, r)));
+  if (!want) return best(all.map((r) => spendFor(t, b, r as Role, most)));
   const roles = all.filter((r) => r.skill.includes(want.k));
   // Each time another skill stands out more than the one he picked, that one is wanted less: size stops a small forward's rebounding, and what is
   // left then goes round to his passing and his defense, not into making him a better finisher than rebounder.
-  let tries = roles.map((r) => ({ weight: { ...r.weight }, x: spendFor(t, b, r) }));
+  let tries = roles.map((r) => ({ weight: { ...r.weight }, x: spendFor(t, b, r as Role, most) }));
   for (let round = 0; ; round++) {
     const ok = tries.filter(({ x }) => skillsOf(t, x.ceil, x.pie)[0]!.slice === want);
     if (ok.length || round > 11) return best((ok.length ? ok : tries).map(({ x }) => x));
@@ -380,7 +396,7 @@ function restOf(t: BuilderTable, b: Build, lean: (k: string) => number = () => 1
     tries = tries.map(({ weight, x }) => {
       const over = skillsOf(t, x.ceil, x.pie)[0]!.slice;
       const w = Object.fromEntries(Object.entries(weight).map(([k, v]) => [k, over.attrs.includes(k) ? v / 2 : Math.max(v, 0.004) * (want.attrs.includes(k) ? 1.5 : 1)]));
-      return { weight: w, x: spendFor(t, b, { skill: [], body: null, weight: w }) };
+      return { weight: w, x: spendFor(t, b, { skill: [], body: null, weight: w }, most) };
     });
   }
 }

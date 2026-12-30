@@ -96,6 +96,9 @@ export interface RigCtx {
   lob?: boolean;
   /** The other team's man with the ball and how he is going (scene feet): nobody is drawn inside him. */
   runs?: { x: number; z: number; vx: number; vz: number; ball: THREE.Vector3; chest: THREE.Vector3 } | null;
+  /** The half second after a shot: whoever it is he is not to be drawn inside of as the shooter comes down (that man's chest). */
+  under?: THREE.Vector3 | null;
+
   /** Where a pass that is on its way to him is going to be caught. */
   meet?: THREE.Vector3 | undefined;
   /** The rim the offense is attacking. */
@@ -3176,7 +3179,8 @@ export class Rig {
   private get reeling() {
     return !this.rooted && !this.rise && !!this.ath?.playing?.startsWith("x_");
   }
-  keepsHips() {
+  keepsHips(under = false) {
+    if (under) this.chestAt(this.chestOff).sub(this.root.position);
     if (!this.rooted && !this.rise && !this.reeling) return void this.hipOff.set(0, 0);
     // (Off balance he leans: it is his chest that gets there first.)
     const h = this.reeling ? this.chestAt(_bp1) : this.hipsAt(_bp1);
@@ -3199,8 +3203,15 @@ export class Rig {
     const reel = g.reels({ x: me.x + g.x, z: me.z + g.z }, this.reeling && cx.runs && !cx.has && !e.down ? cx.runs.chest : null, dt, snap);
     p.x += reel.x;
     p.z += reel.z;
+    // (His hand is on the ball: he stays with it.)
+    const busy = e.down || (r && r.t < r.hit + 6 && (r.res === "swat" || r.res === "reject" || r.res === "pin"));
+    const low = g.under({ x: p.x + this.chestOff.x, z: p.z + this.chestOff.z }, cx.under && !busy ? cx.under : null, cx.under ? p.y + this.chestOff.y - cx.under.y : 0, dt, snap);
+    p.x += low.x;
+    p.z += low.z;
     this.root.rotation.y += g.yaw;
   }
+  /** Where his chest was from his spot in the last picture. */
+  private readonly chestOff = new THREE.Vector3(0, 4.5, 0);
   private leanOut(e: Ent, cx: RigCtx, dt: number, snap: boolean) {
     const [l, b] = [this.leaned, cx.habit];
     const on = this.ath?.playing ?? "", up = e.shot || e.down || e.jump > 0 || this.rimHold || cx.dead;

@@ -9,13 +9,9 @@ import { combineGrade, combineNumbers, combineZ, COMBINE_NAME, COMBINE_UNIT, ent
 import { COMBINE_EVENTS, combineShift } from "./drills";
 import { castName, setPerson } from "./run";
 import type { NflWorld, PreState, SchedGame } from "./state";
-import { rngFor } from "./util";
+import { AGENTS, rngFor } from "./util";
 
-export const AGENTS = [
-  { id: "deal", name: "The dealmaker", note: "Gets the most out of every contract." },
-  { id: "brand", name: "The marketer", note: "Sponsors and followers come faster." },
-  { id: "steady", name: "The straight shooter", note: "Keeps teams honest about you: interviews count a little more." },
-];
+export { AGENTS };
 
 const ANSWERS = [
   { id: "own", label: "Own the bad games", note: "Talk about what went wrong and what you fixed" },

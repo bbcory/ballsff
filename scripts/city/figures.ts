@@ -16,7 +16,7 @@ import { FIGURES, styleOf, type FigureLook, type FigurePose } from "./people";
 import { handShape, settle, waysOn } from "./figure-ways";
 import { clothes, shoulderBall } from "./figure-clothes";
 import { carried } from "./carried";
-import { another } from "./cast";
+import { another, reads } from "./cast";
 import { Nums, weld } from "./weld";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
@@ -34,6 +34,8 @@ export interface Spot {
   night?: boolean;
   /** One of a scene's (street-scenes.ts): placed by it every picture; never swapped, never in anybody's way. */
   play?: boolean;
+  /** Far off and staying there (a crowd on its seats): never made in full, never makes room. */
+  still?: boolean;
   /** Not a person but a thing that the scene moves: pieces and their colours. `look` only says "full size". */
   thing?: [THREE.BufferGeometry, string][];
 }
@@ -610,7 +612,7 @@ export class CityFigures {
 /** A painted bystander (no face) as one of the plain ones, in the same clothes, spot and size. `n`: which of them, so no two neighbours match. */
 export function facedSpot(p: { x: number; y: number; z: number; turn: number; shirt: THREE.Color; legs: THREE.Color; pose: number; size: number }, n: number): Spot {
   // (A grown one, and nobody's double: cast.ts.)
-  const grown = FIGURES.filter((f) => f.age > 12), l = another(grown[(n * 5 + 3) % grown.length]!, 700 + n), shirt = `#${p.shirt.getHexString()}`, legs = `#${p.legs.getHexString()}`;
+  const grown = FIGURES.filter((f) => f.age > 12), l = another(grown[(n * 5 + 3) % grown.length]!, 700 + n), painted = `#${p.shirt.getHexString()}`, shirt = reads(painted, l.skin) ? painted : l.shirt, legs = `#${p.legs.getHexString()}`;
   const pose = (p.pose === 1 ? "sitB" : p.pose === 2 || p.y > 3 ? "rail" : (["pocket", "fold", "film"] as const)[n % 3]!) as FigurePose;
   return { look: { ...l, shirt, legs, size: p.size, night: { ...l.night, shirt } }, x: p.x, y: p.y, z: p.z, turn: p.turn, pose };
 }

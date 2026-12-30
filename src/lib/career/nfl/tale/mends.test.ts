@@ -1,4 +1,5 @@
 /** The faults a tester found in two whole football careers (Dec 28, 2026), one test each. */
+import { clubFolk } from "./later";
 import { describe, expect, it } from "vitest";
 import type { CareerSave } from "../../contract";
 import { loadScenes } from "../../story";
@@ -210,6 +211,14 @@ describe("the faults of two whole careers", () => {
     expect([ask(16), ask(17), ask(18), then(18), then(19)]).toEqual([false, false, true, false, true]);
     const s = man({ bye: { y: 2040 }, week: 17, age: 34 }), k: TaleKit = { world: { now: () => ({ stage: "pro", season: 2040, when: "Week 17", team: null, todos: [] }) as never } };
     expect(taleBefore([PACK, SHARED, { ...YEARS, chapter: true }], k, s, "p:17").story.queue[0]?.id).toBe("nfl.sign.a");
+  });
+  it("the microphone comes out after the last home game, and only when the sign was held up", () => {
+    const said = (week: number, seen: string[]) => can(LAST, "nfl.speech.a", man({ bye: { y: 2040 }, week, age: 34, seen }));
+    expect([said(18, ["nfl.sign.a"]), said(18, []), said(16, ["nfl.sign.a"])]).toEqual([true, false, false]);
+    const speech = LAST.find((m) => m.id === "nfl.speech.a")!;
+    expect(speech.when).toBe("after-game");
+    // (It names nobody who stayed behind at an old club, so a man who moved still gets it.)
+    expect(clubFolk([speech])[0]).toBe(speech);
   });
   it("Vickery only ever gets the job of somebody the player sits behind anyway, and the player's place stays", () => {
     const ahead = { id: "x", n: "Al Stone", p: "QB", t: 0, st: "act", ovr: 87, pot: 87, age: 33, exp: 10, a: {} };

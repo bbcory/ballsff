@@ -17,9 +17,12 @@ const narr = (t: TaleLine["t"]): TaleLine => ({ who: "narrator", t });
 const par = (t: string, o: Omit<TaleLine, "who" | "t"> = {}): TaleLine => ({ who: "parent", t, ...o });
 const ring = (n: TaleNow) => n.save.facts.some((f) => f.k === "title" && f.v === "pro");
 
+/** Some of the last chapter's scenes come a season early: whoever has had the goodbye itself has had his ending. */
+const hadGoodbye = (n: TaleNow) => !!(n.tale.seen["nba.lastone.speech"] || n.tale.seen["nfl.sign.a"]);
+
 const SHORT_END: Moment = {
   id: "all.ending.short", thread: "all.ending", kind: "talk", when: "between", stage: ["retired"], must: true, place: "home", title: "The last one",
-  if: (n) => seasons(n) > 0 && seasonOf(n.save.tale)!.ch !== "last",
+  if: (n) => seasons(n) > 0 && seasonOf(n.save.tale)!.ch !== "last" && !hadGoodbye(n),
   lines: [
     narr((n) => `${seasons(n) === 1 ? "One season" : `${seasons(n)} seasons`}, and that's it. ${parent(n)} puts a plate down before you even sit.`),
     par("I keep looking at that ring. You really went and did it, didn't you?", { if: ring }),

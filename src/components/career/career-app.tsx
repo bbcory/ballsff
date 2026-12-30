@@ -18,6 +18,7 @@ import { worthAsking } from "@/lib/career/week";
 import { castOf } from "@/lib/career/story/engine";
 import type { Played } from "@/lib/career/story/types";
 import { answered, offered } from "@/lib/career/tale/waiting";
+import { CAMP } from "@/lib/career/tale/gap";
 import { isTale, readsOn } from "@/lib/career/tale/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
@@ -35,6 +36,8 @@ import { teamVars } from "./bits";
 import { ContractTalks } from "./contract-talks";
 import { DraftNight } from "./draft-night";
 import { Farewell } from "./farewell";
+import { SeasonPage } from "./season-page";
+import { recapOf, shutRecap } from "@/lib/career/recap";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure, FiguresOff } from "./figure";
 import { HisFigure } from "./his-figure";
@@ -242,6 +245,32 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it.
   unread.current = waiting.some((q) => !putOff(q));
   const next = now.todos[0];
+  // The week's off-field answer (new look): what he picked last time comes first. Kept on the phone, not in the career.
+  const weekKey = `bb-career-week:${save.sport}:${save.slot}:${save.seed}`;
+  const weekly = (t: Todo) => !!arcade && t.kind === "choice" && !t.many && /choice/.test(t.id);
+  const usual = (t: Todo): string | null => {
+    if (!weekly(t)) return null;
+    try {
+      const id = localStorage.getItem(weekKey);
+      return t.options?.some((o) => o.id === id && !o.locked) ? id : null;
+    } catch {
+      return null;
+    }
+  };
+  const lastFirst = (t: Todo) => {
+    const id = usual(t), all = t.options ?? [];
+    return id ? [...all.filter((o) => o.id === id), ...all.filter((o) => o.id !== id)] : all;
+  };
+  const remember = (t: Todo, id: string) => {
+    if (!weekly(t)) return;
+    try {
+      localStorage.setItem(weekKey, id);
+    } catch {
+      /* private mode: nothing is remembered */
+    }
+  };
+  // The season that just ended, on its page: before anything else is looked at, never over a game or another page.
+  const recap = arcade && view === "home" && !game && !drill && !todo && !bye && !reading && !busy ? recapOf(kit, save) : null;
   const nextGame = now.todos.find((t) => t.kind === "game");
   /** The City, from any button or result of his career. */
   const openCity = () => (haptic("light"), setCity(true));
@@ -349,6 +378,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     // The new story's word before a game: on screen first, and the game right behind it.
     const told = t.kind === "game" ? beforeGame(kit, save, t.id) : save;
     if (told !== save) set(told);
+    // Draft night and camp still unread: they are heard now, before anything of the season is played.
+    if (arcade && now.stage === "pro" && waiting.some((q) => CAMP.test(q.id))) setReading(true);
     if (told.story.queue.length > save.story.queue.length) setReading(true);
     if (arcade && t.kind === "game" && scene && now.stage === "hs" && !save.facts.some((f) => /^game\.(win|loss)$/.test(f.k))) setReading(true);
     if (t.kind === "advance") return doTodo(t);
@@ -645,7 +676,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         >
           {todo.note && <p className="mb-4 text-[16px] leading-snug text-muted-foreground">{todo.note}</p>}
           <div className="grid gap-3">
-            {(todo.options ?? []).map((o) => (
+            {lastFirst(todo).map((o) => (
               <button
                 key={o.id}
                 type="button"
@@ -654,7 +685,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 onClick={() => {
                   haptic("medium");
                   // (Several on one page: a tap picks it or puts it back; the button under them does them all.)
-                  if (!todo.many || o.id === todo.many.also) return doTodo(todo, { option: o.id });
+                  if (!todo.many || o.id === todo.many.also) return remember(todo, o.id), doTodo(todo, { option: o.id });
                   setSeveral((was) => (was.includes(o.id) ? was.filter((x) => x !== o.id) : was.length < todo.many!.n ? [...was, o.id] : was));
                 }}
                 className="rx-choice disabled:opacity-50"
@@ -664,6 +695,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 <span className="min-w-0 flex-1">
                   <b>{o.label}</b>
                   {(o.locked ?? o.note) && <span>{o.locked ?? o.note}</span>}
+                  {o.id === usual(todo) && <span>Same as last week</span>}
                 </span>
                 {todo.many && o.id !== todo.many.also ? <b className="shrink-0 text-[18px] tabular-nums" aria-hidden>{several.includes(o.id) ? several.indexOf(o.id) + 1 : ""}</b> : <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />}
               </button>
@@ -696,7 +728,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         />
         </GameShell>
       )}
-      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
+      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} colors={colors} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
       {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} colors={colors} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity || (arcade && townOn(true)) ? { onCity: () => (setAfter(null), setReading(false), openCity()), fromCity } : {})} {...(arcade && nextGame ? { onNextGame: () => (setAfter(null), start(nextGame)) } : {})} />}
       {cut && !game && (
         <div className="rx-sheet-back" role="dialog" aria-label={back ? "Your game is waiting" : "Your game was cut off"}>
@@ -714,6 +746,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           </div>
         </div>
       )}
+      {recap && <SeasonPage recap={recap} kit={kit} save={save} colors={colors} onDone={(goal) => void set(shutRecap(kit, save, goal))} />}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
       <CareerIntro />
       <AdminGift kit={kit} save={save} set={set} busy={busy || !!game || !!drill} />
@@ -873,7 +906,7 @@ function Pregame({ stage, ask, canPlay, onPlay }: { stage: Stage; ask: GameAsk; 
   const [a, b] = ask.home ? [ask.them, ask.us] : [ask.us, ask.them];
   const about = (
     <>
-      {ask.role.mins !== undefined ? <Minutes ask={ask} /> : <p className="mt-1.5 text-center text-[14px] text-muted-foreground">{ask.role.starter ? "You're starting." : ask.role.share > 0.3 ? "You're coming off the bench." : "Be ready. You may not get much."}</p>}
+      {ask.role.mins !== undefined ? <Minutes ask={ask} /> : <p className="mt-1.5 text-center text-[14px] text-muted-foreground">{ask.role.starter ? "You're starting." : ask.role.share >= 0.2 ? "You're coming off the bench." : "Be ready. You may not get much."}</p>}
       {(ask.goals?.length ?? 0) > 0 && <h2 className="rx-h !mb-2 mt-5">{ask.goals!.length === 1 ? "Tonight's goal" : "Tonight's goals"}</h2>}
       {(ask.goals?.length ?? 0) > 0 && (
         <ul className="rx-panel rx-rows">
