@@ -8,9 +8,9 @@ import { LegPhone, type Truth } from "./legs";
 import { makeBoard, type Board } from "./board";
 import { BoardBody, LASTS } from "./board-body";
 import { cityYou } from "./city-you";
-import { he } from "./notice";
+import { he, pals } from "./notice";
 import { you as manOf } from "./street-you";
-import { town } from "./town";
+import { town, type Spot } from "./town";
 import { groundY } from "./walk-map";
 import { turned } from "./you-walk";
 
@@ -70,7 +70,7 @@ export async function friendsIn(told: () => Walking | undefined, log?: (what: un
   // Where this player is: taken from what the street puts him at.
   const own = town.you!()!;
   const put = own.put.bind(own);
-  own.put = (x, y, z, turn) => (town.at !== "field" && !document.documentElement.dataset["within"] && Object.assign(me, { x, z, turn, set: true }), put(x, y, z, turn));
+  own.put = (x, y, z, turn) => (!document.documentElement.dataset["within"] && Object.assign(me, { x, z, turn, set: true }), put(x, y, z, turn));
 
   let room: { is: Walking; phone: LegPhone } | null = null;
   const friends = new Map<number, Friend | null>();
@@ -105,13 +105,14 @@ export async function friendsIn(told: () => Walking | undefined, log?: (what: un
     room.is.wire.leave(`who-${room.is.code}`);
     room.is.wire.leave(room.phone.channel);
     room = null;
+    pals.length = 0;
   };
 
   // (This town is put away, for a game or for good: off the line at once. The line lives on in the app's page, and a listener left on it
   // from here would keep the next town from ever hearing them.)
   let dead = false;
   window.addEventListener("pagehide", () => ((dead = true), leave()));
-  let last = performance.now(), was = { x: 0, z: 0 }, way = 0, speed = 0, said = 0, gate = "", part: string = town.at;
+  let last = performance.now(), was = { x: 0, z: 0 }, way = 0, speed = 0, said = 0, gate = "", part = 0;
   const loop = () => {
     if (dead) return;
     requestAnimationFrame(loop);
@@ -121,25 +122,26 @@ export async function friendsIn(told: () => Walking | undefined, log?: (what: un
     if (room && (!is || is.code !== room.is.code || is.w !== room.is.w)) leave();
     if (is && !room) join(is);
     taken.n = friends.size;
+    pals.length = 0;
     if (!room || !is || !me.set || dt <= 0) return;
     for (const w of [...friends.keys()]) if (!is.here.includes(w)) drop(w);
     // (Said again every two seconds while somebody in the room has not been heard from: a first word can be lost.)
     if (is.here.some((w) => !friends.has(w)) && now - said > 2000) (said = now), hello();
-    const court = town.at === "hoops" ? town.court : undefined;
-    const g = court?.gate() ?? "";
+    const spot: Spot | null | undefined = town.at === "hoops" ? town.court?.() : town.at === "field" ? town.lot?.() : null;
+    const g = spot?.gate ?? "";
     if (g !== gate) is.atGate?.((gate = g));
-    const scene = town.at === "coral" ? town.scene : court?.scene();
-    const at: Ground | null = scene ? { scene, y: court ? court.ground : (x) => groundY(x) } : null;
+    const street = spot?.street ?? 0;
+    const at: Ground | null = spot ? { scene: spot.scene, y: spot.ground } : town.at === "coral" && town.scene ? { scene: town.scene, y: (x) => groundY(x) } : null;
     const away = !at || !!document.documentElement.dataset["within"];
     // (Into the other street is not a run across town.)
-    if (town.at !== part) (part = town.at), (was = { x: me.x, z: me.z }), (speed = 0);
+    if (street !== part) (part = street), (was = { x: me.x, z: me.z }), (speed = 0);
     const [dx, dz] = [me.x - was.x, me.z - was.z];
     const step = Math.hypot(dx, dz);
     speed += (Math.min(40, step / dt) - speed) * Math.min(1, dt * 12);
     if (step > 0.01) way = Math.atan2(dz, dx);
     was = { x: me.x, z: me.z };
     // (A man's turn is from +z toward +x; a leg's way is from +x toward +z. Off the street he is "through a door": not drawn.)
-    const truth: Truth = { x: me.x / FT, z: me.z / FT, h: way, p: away ? 0 : speed / FT, door: away ? 0 : -1, face: Math.PI / 2 - me.turn, board: !away && he.board, other: town.at === "hoops" };
+    const truth: Truth = { x: me.x / FT, z: me.z / FT, h: way, p: away ? 0 : speed / FT, door: away ? 0 : -1, face: Math.PI / 2 - me.turn, board: !away && he.board, street };
     const { phone } = room;
     phone.walk(now, dt);
     phone.say(now, truth);
@@ -148,7 +150,7 @@ export async function friendsIn(told: () => Walking | undefined, log?: (what: un
       if (!f) continue;
       const heard = s.leg.t !== (f as Friend & { t?: number }).t;
       if (heard) (f.heard = now), ((f as Friend & { t?: number }).t = s.leg.t);
-      f.root.visible = !away && (s.leg.d ?? -1) < 0 && !!s.leg.q === (town.at === "hoops") && now - f.heard < QUIET;
+      f.root.visible = !away && (s.leg.d ?? -1) < 0 && (s.leg.q ?? 0) === street && now - f.heard < QUIET;
       const [x, z] = [s.x * FT, s.z * FT];
       // (First seen: they are there, not come running from the corner of the map.)
       if (!f.x && !f.z) [f.x, f.z] = [x, z];
@@ -161,8 +163,10 @@ export async function friendsIn(told: () => Walking | undefined, log?: (what: un
       // (Both of them come in on the same spot: somebody standing inside the player is drawn a step to one side, or is not seen at all.)
       const aside = !moving && speed < 0.6 && Math.hypot(x - me.x, z - me.z) < 1.5 ? 2.2 : 0;
       if (at) f.draw(at, dt, x + aside, z, moving ? f.speed : 0, f.turn, !!s.leg.b && f.root.visible);
+      // (The people who walk go round him too: strollers.ts.)
+      if (f.root.visible) pals.push({ x: x + aside, z, r: 1.4, vx: moving ? Math.sin(f.turn) * f.speed : 0, vz: moving ? Math.cos(f.turn) * f.speed : 0 });
     }
-    log?.({ part: town.at, scene: !!town.court?.scene(), where: [...friends].map(([w, f]) => (f ? [w, f.root.visible, !!(f.root as unknown as { parent: unknown }).parent, (f.root as unknown as { parent: unknown }).parent === town.court?.scene(), (f.root as unknown as { position: { toArray(): number[] } }).position.toArray().map((n) => Math.round(n * 10) / 10), room!.phone.seen.get(w)?.leg] : [w, "building"])), me: [me.x, me.z], on: he.board, gave: taken.gave, see: [...friends].flatMap(([w, f]) => (f ? [[w, f.x, f.z]] : [])), low: [...friends].flatMap(([, f]) => (f?.root.visible ? [[Math.round(f.speed), Math.round(f.hips() * 100) / 100]] : [])) });
+    log?.({ me: [me.x, me.z], on: he.board, gave: taken.gave, see: [...friends].flatMap(([w, f]) => (f ? [[w, f.x, f.z]] : [])), low: [...friends].flatMap(([, f]) => (f?.root.visible ? [[Math.round(f.speed), Math.round(f.hips() * 100) / 100]] : [])) });
   };
   requestAnimationFrame(loop);
   return { friends };

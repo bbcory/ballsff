@@ -14,6 +14,8 @@ const CityFriends = lazy(() => import("@/components/park/city-friends").then((m)
 /** Park with friends, come into from the City's gate: the same room and game as from Park. */
 const ParkFriends = lazy(() => import("@/components/park/friends").then((m) => ({ default: m.ParkFriends })));
 const gameWire = () => testWire(supabaseWire());
+/** And football with a friend, from the Lot's gate: two on two, the two of them on one team. */
+const FootFriends = lazy(() => import("@/components/park/foot-friends").then((m) => ({ default: m.FootFriends })));
 
 /** What the town's page reads from this window while the town is open. */
 interface Told {
@@ -45,8 +47,9 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     else if (t) delete t.friends;
   }, []);
   /** In Park with the friend from the gate (the town is put away meanwhile: a phone holds one or the other), and back from it. */
-  const [game, setGame] = useState<{ code: string; make: boolean } | null>(null);
-  const [played, setPlayed] = useState(false);
+  const [game, setGame] = useState<{ code: string; make: boolean; gate: "cage" | "lot" } | null>(null);
+  const [played, setPlayed] = useState<"cage" | "lot" | null>(null);
+  const done = () => (setPlayed(game?.gate ?? null), setGame(null), setWithin(false));
   const me = profile?.display_name || profile?.username || "Player";
   const of = ask ? `${ask.sport}:${ask.slot}` : "";
   const [cover] = useState(() => (of && left?.of === of ? left.url : ""));
@@ -93,13 +96,13 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     {/* (Outside the town's own layer: the room is a page over the page, and lay underneath it, all dark.) */}
     {game && (
       <Suspense fallback={null}>
-        <ParkFriends city={game} name={me} makeWire={gameWire} onClose={() => (setGame(null), setPlayed(true), setWithin(false))} />
+        {game.gate === "lot" ? <FootFriends two city={game} name={me} makeWire={gameWire} onClose={done} /> : <ParkFriends city={game} name={me} makeWire={gameWire} onClose={done} />}
       </Suspense>
     )}
     {/* (Dark from the tap on, as the town's own loading cover is: in a light app it flashed white, then dark.) */}
     <div className={game ? "hidden" : "dark fixed inset-0 z-[60] bg-background text-foreground"}>
       {game ? null : told ? (
-        <iframe ref={frame} onLoad={(e) => watch(e.currentTarget.contentDocument)} title="The City" name={TOWN_FRAME} src={played ? `${TOWN_PAGE}?at=cage` : townPage(ask)} allow="autoplay; fullscreen" className="absolute inset-0 h-full w-full border-0" />
+        <iframe ref={frame} onLoad={(e) => watch(e.currentTarget.contentDocument)} title="The City" name={TOWN_FRAME} src={played === "cage" ? `${TOWN_PAGE}?at=cage` : played === "lot" ? `${TOWN_PAGE}?place=field&at=lot` : townPage(ask)} allow="autoplay; fullscreen" className="absolute inset-0 h-full w-full border-0" />
       ) : (
         <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm font-bold">{told === false ? "The City didn't load. Go back and try again." : "Loading Banner Bay"}</p>
       )}

@@ -73,7 +73,10 @@ export function FootFriends({
   onClose,
   to,
   two,
+  city,
 }: {
+  /** Come from the City's gate with a friend: the code is agreed already, `make` says whose room it is. */
+  city?: { code: string; make: boolean } | undefined;
   /** TWO ON TWO together (the two friends are the two receivers) and not five on five against each other. */
   two?: boolean | undefined;
   /** His own football player (football/you.ts); left out, the stand-in. */
@@ -100,9 +103,17 @@ export function FootFriends({
   // Opened from an invitation's link: the code is in the address, and he is in with that one tap.
   useEffect(() => {
     const code = takeInvite("foot");
-    if (code) join(code);
+    if (city) (city.make ? room.makeAs : join)(city.code);
+    else if (code) join(code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // (From the City: out of the room is back to the gate, not to football Park's page of codes.)
+  const been = useRef(false);
+  useEffect(() => {
+    if (at !== "door") been.current = true;
+    else if (city && been.current) onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at]);
   // The maker's phone says what the room is for: football, one person a side.
   const foot = team.startsWith(`${FOOT_ROOM}-`);
   useEffect(() => {

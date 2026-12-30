@@ -106,12 +106,14 @@ async function stand(night: boolean, rest?: () => Promise<void>) {
 }
 /** (In the town it is built once somebody walks toward it: town.field, below.) */
 let now: Awaited<ReturnType<typeof stand>> = town.on ? (null as never) : await stand(q.get("hour") === "night");
-const from = town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number);
+/** (Back from a game with a friend the town opens again at the Lot's gate: at=lot.) */
+const atLot = town.on && q.get("at") === "lot";
+const from = atLot ? [LOT_OUT.x, LOT_OUT.z] : town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number);
 /** (In the town `at` is a door's name, and he comes in from Coral Street.) */
 /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
 /** His career's next thing is at the gate and he stands by it (next-mark.ts). */
 let careers = false;
-const me = { eye: Math.PI, x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false, knock: 0, barred: false };
+const me = { eye: Math.PI, x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false, knock: 0, barred: atLot };
 const round = pressing();
 /** How far the camera has come over his shoulder (0 to 1): the kid's game. */
 let shoulder = 0;
@@ -281,6 +283,7 @@ const loop = (at: number) => {
   last = at;
 };
 if (town.on) {
+  town.lot = () => (now ? { street: 3, scene: now.scene, ground: (x, z) => groundAt(x, z), gate: !busy && me.ring ? "lot" : "" } : null);
   town.field = {
     async build(rest) {
       now = await stand(town.night ?? q.get("hour") === "night", rest);

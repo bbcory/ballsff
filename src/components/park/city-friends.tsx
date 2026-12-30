@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cleanGate, GATE, gateChannel, gateHear, gateNow, noGate, testWire, walkingFrom, type Gate, type Walking } from "@/lib/park/net/city-friends";
+import { cleanGate, GATE, gateChannel, gateHear, gateNow, GATES, noGate, testWire, walkingFrom, type Gate, type GateName, type Walking } from "@/lib/park/net/city-friends";
 import { CITY_ROOM, cleanCode, newCode, ParkRoom, ROOM, shownNames, type RoomState } from "@/lib/park/net/room";
 import { supabaseWire } from "@/lib/park/net/supabase-wire";
 
@@ -22,12 +22,12 @@ const WHY: Partial<Record<RoomState["at"], string>> = {
  * `hidden`: the town has its own screen up, or the two are in a Park game: nothing shows, the room stays.
  * `goIn`: into Park's friends room together; `make` is whoever tapped Go in.
  */
-export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: (w: Walking | undefined) => void; hidden: boolean; goIn: (park: { code: string; make: boolean }) => void }) {
+export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: (w: Walking | undefined) => void; hidden: boolean; goIn: (park: { code: string; make: boolean; gate: GateName }) => void }) {
   const gate = useRef<Gate>(noGate());
-  const atGate = useCallback((g: string) => void (gate.current = { ...gate.current, mine: g, ...(g ? {} : { asked: null }) }), []);
+  const atGate = useCallback((g: GateName | "") => void (gate.current = { ...gate.current, mine: g, ...(g ? {} : { asked: null }) }), []);
   /** The room whose gate this phone listens on, what it is saying of its own Go in, and when it last spoke. */
   const heard = useRef("");
-  const going = useRef<{ park: string; until: number } | null>(null);
+  const going = useRef<{ park: string; gate: GateName; until: number } | null>(null);
   const spoke = useRef(0);
   const [atCage, setAtCage] = useState<ReturnType<typeof gateNow>>(null);
   const [open, setOpen] = useState(false);
@@ -65,7 +65,7 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
     if (now - spoke.current >= GATE.again) {
       spoke.current = now;
       w.send(channel, { y: "at", w: mine, gate: gate.current.mine });
-      if (going.current && now < going.current.until) w.send(channel, { y: "go", w: mine, park: going.current.park });
+      if (going.current && now < going.current.until) w.send(channel, { y: "go", w: mine, gate: going.current.gate, park: going.current.park });
     }
     setAtCage(gateNow(gate.current, now));
   };
@@ -76,20 +76,20 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
     gate.current = noGate();
     setAtCage(null);
   };
-  const together = () => {
+  const together = (at: GateName) => {
     const park = newCode();
-    going.current = { park, until: performance.now() + GATE.window };
+    going.current = { park, gate: at, until: performance.now() + GATE.window };
     // (In the game one stands at no gate; the town says so again on the way out.)
     atGate("");
     // (Said at once, not at the next beat: the town is about to be put away.)
     spoke.current = 0;
     if (room.current) atTheGate(room.current.state());
-    goIn({ code: park, make: true });
+    goIn({ code: park, make: true, gate: at });
   };
-  const join = (park: string) => {
+  const join = (park: string, at: GateName) => {
     gate.current = { ...gate.current, mine: "", asked: null, done: park };
     setAtCage(null);
-    goIn({ code: park, make: false });
+    goIn({ code: park, make: false, gate: at });
   };
   const enter = (code: string, make: boolean) => {
     room.current?.close();
@@ -137,14 +137,14 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
     <>
     {st?.at === "in" && atCage && (
       <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+12px)] left-1/2 w-64 -translate-x-1/2 space-y-2 rounded-lg border border-border bg-background p-3 text-center text-sm">
-        <p className="font-bold">At the Cage</p>
+        <p className="font-bold">At {GATES[atCage.at]}</p>
         <p>{atCage.friend ? `You and ${friend}` : `You. ${friend} isn't at the gate yet.`}</p>
         {atCage.join ? (
-          <Button type="button" className="w-full" onClick={() => join(atCage.join!)}>
+          <Button type="button" className="w-full" onClick={() => join(atCage.join!, atCage.at)}>
             Join {friend}
           </Button>
         ) : (
-          <Button type="button" className="w-full" disabled={!atCage.friend} onClick={together}>
+          <Button type="button" className="w-full" disabled={!atCage.friend} onClick={() => together(atCage.at)}>
             Go in together
           </Button>
         )}

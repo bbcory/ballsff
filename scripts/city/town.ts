@@ -9,6 +9,13 @@ import type * as THREE from "three";
 import type { Picture } from "@/components/rebuild/nba/gameday/picture";
 
 export type Part = "coral" | "hoops" | "field";
+/** The street he is on: which (1 Hoops, 2 Gym, 3 football), its picture and ground, and the gate he stands at ("" none). */
+export interface Spot {
+  street: 1 | 2 | 3;
+  scene: THREE.Scene;
+  ground(x: number, z: number): number;
+  gate: "" | "cage" | "lot";
+}
 /** He himself, whichever street he is in. */
 export interface Walker {
   put(x: number, y: number, z: number, heading: number): void;
@@ -34,8 +41,9 @@ export interface Town {
   env?: THREE.Texture;
   picture?: Picture | null;
   you?: () => Walker | undefined;
-  /** Hoops Street as a friend is drawn on it (friends-town.ts): its picture, its ground, and the gate he stands at ("" none). */
-  court?: { scene(): THREE.Scene | null; ground(x: number, z: number): number; gate(): string };
+  /** The other streets as a friend is drawn on them (friends-town.ts): the basketball part's two, and the football one. */
+  court?: () => Spot | null;
+  lot?: () => Spot | null;
   /** Coral Street itself. */
   scene?: THREE.Scene;
   /** One picture of it, and its new size. */
