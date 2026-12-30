@@ -34,6 +34,8 @@ export interface Spot {
   night?: boolean;
   /** One of a scene's (street-scenes.ts): placed by it every picture; never swapped, never in anybody's way. */
   play?: boolean;
+  /** Far off and staying there (a crowd on its seats): never made in full, never makes room. */
+  still?: boolean;
   /** Not a person but a thing that the scene moves: pieces and their colours. `look` only says "full size". */
   thing?: [THREE.BufferGeometry, string][];
 }

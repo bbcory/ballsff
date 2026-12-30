@@ -27,8 +27,8 @@ export const ghostBody = (q: string): string => `
       if (length(gq) < ${BESIDE.toFixed(1)}) discard;
       if (-gq.z < -gh.z - 2.0) {
         vec2 off = abs(gq.xy * (gh.z / gq.z) - gh.xy);
-        float over = (1.0 - smoothstep(1.7, 2.8, off.x)) * (1.0 - smoothstep(3.6, 4.8, off.y)) * smoothstep(2.0, 3.0, -gh.z + gq.z);
-        if (smoothstep(0.1, 0.3, over) > ${WEAVE}) discard;
+        float over = (1.0 - smoothstep(0.6, 1.15, length(off / vec2(2.7, 4.7)))) * smoothstep(2.0, 3.0, -gh.z + gq.z);
+        if (over > ${WEAVE}) discard;
       }
     }`;
 /** Each piece of the street has a number (0: none) and its place in this small picture says how much of it is there. */
