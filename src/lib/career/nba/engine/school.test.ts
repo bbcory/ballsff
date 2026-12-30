@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NGameSim } from "@/lib/rebuild/nba/engine";
+import { BX } from "@/lib/rebuild/nba/types";
 import { boxOf, schoolRules, sidesOf } from "../world/sim";
 import { CareerGame } from "./game";
 import { askFor } from "./made-up";
@@ -10,9 +11,9 @@ function games(level: "hs" | "college" | "pro", five: boolean, n = 300) {
   let extra = 0, points = 0;
   for (let i = 0; i < n; i++) {
     const { box, eng } = boxOf(askFor("sim", 100 + i, { level, ...(five ? { five: true as const } : {}) }));
-    for (const line of [...box.hl, ...box.al]) fouls.push(line.pf);
+    for (const s of eng!.sides) for (const row of s.st) fouls.push(row[BX.pf]!);
     points += box.hs + box.as;
-    if (box.ot) (extra++, expect(eng.ot).toBe(five && level === "hs" ? 240 : undefined));
+    if (box.ot) (extra++, expect(eng!.ot).toBe(five && level === "hs" ? 240 : undefined));
   }
   return { most: Math.max(...fouls), extra, points: points / n };
 }

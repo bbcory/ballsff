@@ -2,7 +2,7 @@
  * Career · Basketball world — senior year of high school: five games with scouts in the gym, a star rating that moves
  * with how he plays, offers from real schools that need his position, visits, a top three and signing day.
  */
-import { EARN, earnedOf, roleTonight } from "./minutes";
+import { EARN, earnedOf, earning, roleTonight } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { clamp, NPOS, type NPos } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
@@ -188,6 +188,16 @@ export function offerLine(w: HoopsWorld, o: Offer): string {
  */
 const gapOf = (rs: number, open = false) => open ? START.gap : clamp(6 + (starsOf(rs) - 3) * 2.5, 3, 11);
 
+/** What is left of his usual minutes when he plays hurt. */
+const LIMIT = 0.55;
+
+/** Can the last game still be a regional final? Not for a team that would have a losing record even if it won it. */
+export function inRegional(hs: HsState): boolean {
+  const past = hs.games.slice(0, -1).filter((g) => g.res);
+  const won = past.filter((g) => g.res![0] > g.res![1]).length;
+  return won + 1 >= past.length - won;
+}
+
 export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode, earn = false): GameAsk {
   const hs = w.hs!;
   const g = hs.games[i]!;
@@ -207,10 +217,14 @@ export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode,
   const share = clamp(0.72 + (hs.trust - 50) * 0.003, 0.6, 0.88);
   // (Earned minutes: his rating against the others at his spot, not only what the coach thinks of him.)
   const base = earn ? roleOn(p, mates.map((m) => fullMate(w.seed, m)), { trust: hs.trust, edge: earnedOf(w) * EARN.rating, floor: 0.25 }) : null;
-  const { role, late } = benched(w, i, base ? roleTonight(w, p, "hs", base, base.depth, 0.25) : { starter: true, share });
+  const rest = benched(w, i, base ? roleTonight(w, p, "hs", base, base.depth, 0.25) : { starter: true, share });
+  const { late } = rest;
+  // (Hurt in the last one: he dresses, on a minutes limit.)
+  const hurt = earn ? hs.hurt : undefined;
+  const role = hurt ? { ...rest.role, share: rest.role.share * LIMIT, ...(rest.role.mins ? { mins: Math.round(rest.role.mins * LIMIT) } : {}) } : rest.role;
   const us = side(hs.school, hs.school.slice(0, 4).toUpperCase(), hs.c, hs.c2, [mePlayer(p), ...mates.map((m) => fullMate(w.seed, m))]);
   const seed = mixSeed(w.seed, `hsg:${i}`);
-  return { sport: "nba", mode, level: "hs", ...(earn ? { five: true as const } : {}), seed, player: p, us, them: side(g.opp, g.ab, g.c, g.c2, them.map((m) => fullMate(w.seed, m))), home: g.home, role, trust: hs.trust, chem: 55, stakes: g.note, ...(i >= 3 ? { big: true } : {}), goals: goalsFor(p, late ? role.share : share, 32, seed), ...(late ? { late } : {}) };
+  return { sport: "nba", mode, level: "hs", ...(earn ? { five: true as const } : {}), seed, player: p, us, them: side(g.opp, g.ab, g.c, g.c2, them.map((m) => fullMate(w.seed, m))), home: g.home, role, trust: hs.trust, chem: 55, stakes: hurt ? `${hurt}: the coach has you on a minutes limit.` : earn && i === hs.games.length - 1 && !inRegional(hs) ? "Last game of the season. Too many losses for a regional: play it for the scouts." : g.note, ...(i >= 3 ? { big: true } : {}), goals: goalsFor(p, late ? role.share : share, 32, seed), ...(late ? { late } : {}) };
 }
 
 export const goingTo = (hs: HsState) => hs.offers.find((x) => x.s === hs.going)!;
@@ -298,9 +312,17 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   trust(w, (r.grade - 58) * 0.06);
   fans(w, log, 1 + clamp((r.grade - 50) / 220, 0, 0.3));
   train(w, log, 0.15);
+  if (earning(w)) {
+    delete hs.hurt;
+    if (r.injury && i < hs.games.length - 1) {
+      hs.hurt = r.injury.what;
+      log.fact("injury", r.injury.what, `${r.injury.what}, on a minutes limit`);
+      log.note(`${r.injury.what}. You'll dress for the next one, on a minutes limit.`);
+    }
+  }
   recruit(w, p, log);
   if (i === hs.games.length - 1) {
-    log.fact("regional", r.won ? "win" : "loss", r.won ? "Won the regional final" : "Lost the regional final");
+    if (!earning(w) || inRegional(hs)) log.fact("regional", r.won ? "win" : "loss", r.won ? "Won the regional final" : "Lost the regional final");
     hs.step = "visits";
     if (isOpen(w)) {
       const stars = starsOf(hs.rs), id = nameOf(w.prospect!.nights, stars);
