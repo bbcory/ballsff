@@ -26,6 +26,17 @@ describe("gives way", () => {
     for (let i = 0; i < 12; i++) g.step(still(0.1, 0), null, 1 / 60, false, true);
     expect(Math.abs(g.x)).toBeLessThan(0.08);
   });
+  test("two crossing, both going somewhere, slide past shoulder to shoulder", () => {
+    const g = new GivesWay();
+    let least = 9;
+    g.of("b");
+    for (let i = 0; i <= 60; i++) {
+      const at = -3 + i * 0.1, me = still(at, 0.05), him = still(0, -at);
+      g.step(me, him, 1 / 60, false, false, true);
+      least = Math.min(least, Math.hypot(me.x + g.x - him.x, me.y + g.y - him.y));
+    }
+    expect(least).toBeGreaterThan(0.5);
+  });
   test("alone again he comes back", () => {
     const g = new GivesWay();
     for (let i = 0; i < 30; i++) g.step(still(0.1, 0), still(0, 0), 1 / 60, false);
