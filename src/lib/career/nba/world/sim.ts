@@ -112,9 +112,12 @@ export function sidesOf(ask: GameAsk) {
   h.slow = lv.slow;
   return { h, w, all, at, mins: lv.mins };
 }
+/** A school game in the new look (`ask.five`): five fouls put a man out, and a high school overtime is four minutes. */
+export const schoolRules = (ask: GameAsk): { foulOut?: number; ot?: number } => (ask.five ? { foulOut: 5, ...(ask.level === "hs" ? { ot: 240 } : {}) } : {});
+
 export function boxOf(ask: GameAsk): FullBox {
   const { h, w, all, at, mins } = sidesOf(ask);
-  const eng = new NGameSim(h, w, ask.seed, { mins });
+  const eng = new NGameSim(h, w, ask.seed, { mins, ...schoolRules(ask) });
   return { box: eng.runAll(), ids: all.map((p) => p.id), at, eng };
 }
 

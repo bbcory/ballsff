@@ -75,9 +75,58 @@ function openRound(w: HoopsWorld, wk: number, slot: number): [number, number][] 
   }
   return out;
 }
+/**
+ * A season in the new look (`col.fair`): a league plays itself twice over at most, home and then away, and the dates a small league has left
+ * go to schools from other leagues. Outside the league nobody meets somebody twice. All of those rounds are drawn in order, so each one knows
+ * who has already met.
+ */
+function openSeason(w: HoopsWorld): Map<number, [number, number][]> {
+  const out = new Map<number, [number, number][]>();
+  const met = new Set<number>();
+  const key = (a: number, b: number) => Math.min(a, b) * 1000 + Math.max(a, b);
+  const rivals: [number, number][] = [];
+  const used = new Set<number>();
+  for (const s of SCHOOLS) {
+    const r = s.rival ? schoolAb(s.rival) : undefined;
+    if (!r || r.conf === s.conf || used.has(s.i) || used.has(r.i)) continue;
+    used.add(s.i).add(r.i);
+    met.add(key(s.i, r.i));
+    rivals.push((w.season + s.i) % 2 ? [s.i, r.i] : [r.i, s.i]);
+  }
+  for (let r = 0; r < WEEKS * 2; r++) {
+    const wk = Math.floor(r / 2) + 1, slot = r % 2;
+    // (Who has no league game this round: everybody before league play, then the leagues that have been round twice.)
+    const free = wk <= NON_WEEKS ? SCHOOLS : CONFS.flatMap((_, c) => ((wk - NON_WEEKS - 1) * 2 + slot >= 2 * cycle(c) ? inConf(c) : []));
+    if (!free.length) continue;
+    const rng = rngOf(w, `op:${wk}:${slot}`);
+    const list = free.map((s) => ({ s, v: s.pr + rng.normal() * (slot === 0 ? 16 : 200) })).sort((a, b) => b.v - a.v).map((x) => x.s.i);
+    const games: [number, number][] = wk === 4 && slot === 0 ? [...rivals] : [];
+    const busy = new Set(games.flat());
+    const left = list.filter((i) => !busy.has(i));
+    while (left.length > 1) {
+      const a = left.shift()!;
+      // (A school with nobody new from another league left to it sits the date out.)
+      const k = left.findIndex((b) => SCHOOLS[b]!.conf !== SCHOOLS[a]!.conf && !met.has(key(a, b)));
+      if (k < 0) continue;
+      const b = left.splice(k, 1)[0]!;
+      met.add(key(a, b));
+      games.push(SCHOOLS[a]!.pr >= SCHOOLS[b]!.pr === rng.next() < 0.72 ? [a, b] : [b, a]);
+    }
+    out.set(r, games);
+  }
+  return out;
+}
+/** Rounds it takes a league to play itself once. */
+const cycle = (conf: number) => {
+  const n = inConf(conf).length;
+  return n + (n % 2) - 1;
+};
 /** Everybody's games in a week (1 to 15), two rounds of them. */
 export function weekPairs(w: HoopsWorld, wk: number, slot: number): [number, number][] {
-  if (wk <= NON_WEEKS) return openRound(w, wk, slot);
+  const fair = !!w.col?.fair;
+  const r = (wk - NON_WEEKS - 1) * 2 + slot;
+  if (wk <= NON_WEEKS) return fair ? (openSeason(w).get((wk - 1) * 2 + slot) ?? []) : openRound(w, wk, slot);
+  if (fair) return [...CONFS.flatMap((_, c) => (r < 2 * cycle(c) ? confRound(w, c, r) : [])), ...(openSeason(w).get((wk - 1) * 2 + slot) ?? [])];
   return CONFS.flatMap((_, c) => confRound(w, c, (wk - NON_WEEKS - 1) * 2 + slot));
 }
 
@@ -166,6 +215,7 @@ export function startCollege(w: HoopsWorld, p: CareerPlayer, s: number, yr: numb
   const follow = was?.left?.to === s;
   w.col = {
     s,
+    ...(earning(w) ? { fair: 1 as const } : {}),
     yr,
     wk: 1,
     ph: "season",
@@ -291,7 +341,7 @@ export function collegeAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: Game
   const us = side(a.name, a.ab, a.c, a.c2, [mePlayer(p), ...squadPlayers(w)]);
   const them = side(b.name, b.ab, b.c, b.c2, rosterAt(w, g.opp));
   const seed = mixSeed(w.seed, `cg:${w.season}:${i}`);
-  return { sport: "nba", mode, level: "college", seed, player: p, us, them, home: g.home, role, trust: Math.round(c.tr.hc), chem: Math.round(c.chem), stakes: gameNote(w, g), ...(g.rival || g.k === "ct" || g.k === "nt" ? { big: true } : {}), goals: goalsFor(p, role.share, 40, seed) };
+  return { sport: "nba", mode, level: "college", ...(earn ? { five: true as const } : {}), seed, player: p, us, them, home: g.home, role, trust: Math.round(c.tr.hc), chem: Math.round(c.chem), stakes: gameNote(w, g), ...(g.rival || g.k === "ct" || g.k === "nt" ? { big: true } : {}), goals: goalsFor(p, role.share, 40, seed) };
 }
 
 function record(c: CollegeState, home: number, away: number, res: [number, number], conf: boolean) {
@@ -378,7 +428,8 @@ export function collegePlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: Game
     log.game(r, SCHOOLS[g.opp]!);
     c.form = form(log, c.form, r, { every: 11, bench: 7, mins: 11 });
     if (r.injury && !c.hurt) {
-      c.hurt = r.injury.weeks;
+      // (The week he got hurt in ends before he can miss anything: one more, so that "out" means he misses games.)
+      c.hurt = r.injury.weeks + (earning(w) && g.k !== "ct" && g.k !== "nt" ? 1 : 0);
       c.hurtWhat = r.injury.what;
       w.missed += r.injury.weeks;
       log.fact("injury", r.injury.what, `${r.injury.what}, out about ${r.injury.weeks} week${r.injury.weeks === 1 ? "" : "s"}`);

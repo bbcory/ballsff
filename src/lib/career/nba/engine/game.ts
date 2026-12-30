@@ -29,7 +29,7 @@ import { STRETCH_CLOCK } from "@/lib/rebuild/nba/play/arcade";
 import { applyPlayed, into, plain, putStand, takeStand, type Stand } from "@/lib/rebuild/nba/play/stretch";
 import { HoopSim, HZ, type PPlayer, type PStat } from "@/lib/rebuild/nba/play/sim";
 import { asLeague, meId, mePlayer, onScale, overall } from "../world/ratings";
-import { LEVELS } from "../world/sim";
+import { LEVELS, schoolRules } from "../world/sim";
 import { setAutoBadges } from "@/lib/rebuild/nba/play/career";
 import { badgesOfPlayer } from "./badges";
 import { finish } from "./result";
@@ -396,7 +396,7 @@ export class CareerGame {
     home.slow = lv.slow;
     this.plen = (lv.mins / 4) * 60;
     const shifts = !!tune.shifts && ask.mode === "full";
-    this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins, ...(shifts ? { log: true } : {}) });
+    this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins, ...schoolRules(ask), ...(shifts ? { log: true } : {}) });
     // How fast a man of his rating scores among these (the same line the coach's targets come from), and a third more.
     // (In college, and for a center, his man is up on him sooner.)
     const tight = ask.level === "college" || ask.player.pos === "C";
@@ -485,7 +485,7 @@ export class CareerGame {
     let opened = false;
     let guard = 0;
     // He goes in on a whistle too: until one comes he waits at the table (nobody waits more than a minute: then his coach stops it).
-    let whistle = e.left === this.plen || e.per >= 4 && e.left === 300;
+    let whistle = e.left === this.plen || e.per >= 4 && e.left === (e.ot ?? 300);
     let waited = -1;
     let seen = start;
     let out = -1;
@@ -521,7 +521,7 @@ export class CareerGame {
           let i = this.cameOn >= 0 && s.on.includes(this.cameOn) ? this.cameOn : s.on.filter((x) => !five.includes(this.idx) || !five.includes(x)).sort((a, b) => Math.abs(s.inp.pl[a]!.ht - me.ht) - Math.abs(s.inp.pl[b]!.ht - me.ht) || a - b)[0];
           // One man is in for him: the one he saw get up, or the one behind him. If the plan sent somebody else, those two change places.
           const one = this.cameOn >= 0 ? this.cameOn : this.backup;
-          if (i !== undefined && one >= 0 && one !== i && !s.on.includes(one) && s.st[one]![BX.pf]! < 6) (e.trade(this.side, i, one), (i = one));
+          if (i !== undefined && one >= 0 && one !== i && !s.on.includes(one) && s.st[one]![BX.pf]! < this.foulOut) (e.trade(this.side, i, one), (i = one));
           if (i !== undefined) relief = { i, was: [...s.st[i]!] };
         }
       } else if (!this.skip && e.left > 4) {
@@ -598,7 +598,7 @@ export class CareerGame {
     let pick = -1;
     let top = -1e9;
     roster.forEach((p, k) => {
-      if (on.has(k) || h.box[this.side][k]!.pf >= 6) return;
+      if (on.has(k) || h.box[this.side][k]!.pf >= this.foulOut) return;
       const sc = h.energy[this.side][k]! * 30 - Math.abs(p.ht - me.ht) * 2;
       if (sc > top) [top, pick] = [sc, k];
     });
@@ -610,11 +610,11 @@ export class CareerGame {
       .on.filter((i) => i !== this.idx)
       .sort((a, b) => near(a) - near(b) || a - b)
       .map((i) => this.map[this.side].indexOf(i))
-      .find((k) => k >= 0 && !on.has(k) && h.box[this.side][k]!.pf < 6);
+      .find((k) => k >= 0 && !on.has(k) && h.box[this.side][k]!.pf < this.foulOut);
     if (sent !== undefined) pick = sent;
     // The man behind him first, whenever he is free to come.
     const mine = this.backup >= 0 ? this.map[this.side].indexOf(this.backup) : -1;
-    if (mine >= 0 && !on.has(mine) && h.box[this.side][mine]!.pf < 6) pick = mine;
+    if (mine >= 0 && !on.has(mine) && h.box[this.side][mine]!.pf < this.foulOut) pick = mine;
     if (h.stops) [h.stops.since, h.stops.relief] = [h.n, pick];
     if (pick >= 0) {
       this.leaving = { why: said, name: roster[pick]!.n, id: roster[pick]!.id, since: left };
@@ -732,7 +732,7 @@ export class CareerGame {
     if (!s.on.includes(this.idx)) {
       // The plan has him out there now. If the engine sat him for fouls it knows better; otherwise put him in.
       const pf = s.st[this.idx]![BX.pf]!;
-      if (pf >= 5 || this.holdUntil >= 0) return false;
+      if (pf >= this.foulOut - 1 || this.holdUntil >= 0) return false;
       const me = s.inp.pl[this.idx]!;
       const out = [...s.on].sort((a, b) => Math.abs(s.inp.pl[a]!.ht - me.ht) - Math.abs(s.inp.pl[b]!.ht - me.ht))[0]!;
       if (!e.act(this.side, { k: "sub", out, in: this.idx })) return false;
@@ -741,7 +741,7 @@ export class CareerGame {
     }
     const rosters = ([0, 1] as const).map((t) => {
       const sd = e.sides[t];
-      const ok = (i: number) => sd.st[i]![BX.pf]! < 6;
+      const ok = (i: number) => sd.st[i]![BX.pf]! < this.foulOut;
       const five: number[] = [];
       for (const i of [...sd.on, ...sd.inp.order]) if (five.length < 5 && ok(i) && !five.includes(i)) five.push(i);
       // Smallest to biggest, the way the engine matches people up; the best handler of the three smallest brings it up.
@@ -781,7 +781,7 @@ export class CareerGame {
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
       ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}), ...(this.tune.guard ? { guard: true } : {}), ...(this.tune.thief ? { thief: this.tune.thief } : {}) } } : {}),
-      career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], boards: this.byHand.orb + this.byHand.drb, ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
+      career: { team: this.side, id: this.id, ...(this.eng.foulOut ? { foulOut: this.eng.foulOut } : {}), level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], boards: this.byHand.orb + this.byHand.drb, ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);
     if (w.trip) {
@@ -849,6 +849,10 @@ export class CareerGame {
     return h.gclock <= w.to * HZ && ((h.phase === "dead" && !h.lining) || (!!h.arc?.out && !h.arc.out.taken));
   }
 
+  private get foulOut(): number {
+    return this.eng.foulOut ?? 6;
+  }
+
   /** The coach, and the moments worth a headline. */
   private watch(h: HoopSim, i: number) {
     const ev = h.events[i]!;
@@ -904,8 +908,8 @@ export class CareerGame {
   /** Why the coach takes him out right now, or null. Fouls first, then legs, then a short leash for a player he doesn't trust yet. */
   private coachSits(h: HoopSim, pf: number, legs: number): string | null {
     const late = h.q >= 4 && h.gclock < 4 * 60 * HZ;
-    const limit = h.q === 1 ? 2 : h.q === 2 ? 3 : h.q === 3 ? 4 : 5;
-    if (pf >= 6) return "Fouled out.";
+    const limit = h.q === 1 ? 2 : h.q === 2 ? 3 : h.q === 3 ? 4 : this.foulOut - 1;
+    if (pf >= this.foulOut) return "Fouled out.";
     if (pf >= limit && !late) return `${pf} fouls. Coach is saving you.`;
     if (legs < 0.26) return "You're out of gas. Coach gave you a breather.";
     const g = this.grader;
@@ -974,7 +978,7 @@ export class CareerGame {
       const s = e.sides[this.side];
       if (s.on.includes(this.idx)) {
         const me = s.inp.pl[this.idx]!;
-        const inn = s.inp.order.filter((i) => !s.on.includes(i) && s.st[i]![BX.pf]! < 6).sort((a, b) => Math.abs(s.inp.pl[a]!.ht - me.ht) - Math.abs(s.inp.pl[b]!.ht - me.ht))[0];
+        const inn = s.inp.order.filter((i) => !s.on.includes(i) && s.st[i]![BX.pf]! < this.foulOut).sort((a, b) => Math.abs(s.inp.pl[a]!.ht - me.ht) - Math.abs(s.inp.pl[b]!.ht - me.ht))[0];
         if (inn !== undefined && e.act(this.side, { k: "sub", out: this.idx, in: inn })) this.holdUntil = e.n + 14;
       }
     }

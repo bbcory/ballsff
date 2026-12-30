@@ -310,7 +310,13 @@ export class NGameSim {
   /** Seconds in a period: 12 minutes, or shorter for school games (Career mode). */
   private readonly plen: number;
 
-  constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number } = {}) {
+  /** Career school games only (both left out everywhere else): fouls that put a man out (6), seconds in an overtime (300). */
+  declare readonly foulOut?: number;
+  declare readonly ot?: number;
+
+  constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number; foulOut?: number; ot?: number } = {}) {
+    if (opts.foulOut) this.foulOut = opts.foulOut;
+    if (opts.ot) this.ot = opts.ot;
     this.rng = makeRng(seed);
     this.plen = opts.mins ? (opts.mins / 4) * 60 : PERIOD;
     this.left = this.plen;
@@ -415,13 +421,18 @@ export class NGameSim {
   }
 
   private canPlay(s: Side, i: number): boolean {
-    return s.st[i]![S_PF]! < 6;
+    return s.st[i]![S_PF]! < (this.foulOut ?? 6);
+  }
+
+  /** School games: a man already out who is still on the floor (until the next whistle) is not given another; a teammate is. */
+  private eligible(s: Side, i: number): number {
+    return this.foulOut && !this.canPlay(s, i) ? (s.on.find((j) => this.canPlay(s, j)) ?? i) : i;
   }
 
   /** Foul trouble: sit a player with too many for this point of the game, unless it's winning time. */
   private inTrouble(s: Side, i: number): boolean {
     const pf = s.st[i]![S_PF]!;
-    if (this.per >= 3) return pf >= 5 && this.left > 360 && this.per === 3;
+    if (this.per >= 3) return pf >= (this.foulOut ?? 6) - 1 && this.left > 360 && this.per === 3;
     return pf >= this.per + 2;
   }
 
@@ -601,7 +612,7 @@ export class NGameSim {
 
   private foulOn(d: Side, guard: number): number {
     // Usually the man guarding the ball; otherwise whoever fouls most (bigs, mostly).
-    const who = this.rng.next() < 0.55 ? guard : this.pickBy(d, (e) => e.foulW);
+    const who = this.eligible(d, this.rng.next() < 0.55 ? guard : this.pickBy(d, (e) => e.foulW));
     d.st[who]![S_PF]!++;
     d.tf++;
     return who;
@@ -680,7 +691,7 @@ export class NGameSim {
         this.fast = true;
         this.ev({ k: "tov", s: os, p: who, p2: st });
       } else {
-        if (r > 1 - TUNE.offFoulShare) o.st[who]![S_PF]!++;
+        if (r > 1 - TUNE.offFoulShare) o.st[this.eligible(o, who)]![S_PF]!++;
         this.ev({ k: "tov", s: os, p: who });
       }
       return false;
@@ -790,7 +801,7 @@ export class NGameSim {
       // The team ahead gets fouled on purpose late.
       if (lead > 0 && lead <= 9 && this.left <= 32 && d.foulLate) {
         const who = this.pickBy(o, (e) => e.use);
-        const f = this.pickBy(d, (e) => e.foulW);
+        const f = this.eligible(d, this.pickBy(d, (e) => e.foulW));
         d.st[f]![S_PF]!++;
         d.tf++;
         this.left -= 2 + rng.next() * 3;
@@ -837,7 +848,7 @@ export class NGameSim {
       return;
     }
     this.per++;
-    this.left = this.per >= 4 ? OT : this.plen;
+    this.left = this.per >= 4 ? (this.ot ?? OT) : this.plen;
     for (const s of this.sides) {
       s.q.push(0);
       s.tf = 0;
