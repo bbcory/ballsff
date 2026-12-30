@@ -160,6 +160,7 @@ jobs:
             for w in 1 coral; do WALKTIME=$w CROSSINGS=0 bun $T/cross.ts "$d" "$pub" "$R/shots/walk-$v" 2>&1 | grep "^SUMMARY" | sed "s/^SUMMARY /SUMMARY $v$n street-$w /" | tee -a "$R/smooth.log"; done
           done; done
           else
+          bun $T/scored.ts "$B" "$BP" "$R/shots/scored" 2>&1 | tee -a "$R/tour.log"
           for v in live new; do
             if [ $v = live ]; then d="$A"; pub="$AP"; else d="$B"; pub="$BP"; fi
             GYM=1 CROSSINGS=1 bun $T/cross.ts "$d" "$pub" "$R/shots/gym-$v" 2>&1 | grep "^SUMMARY" | sed "s/^SUMMARY /SUMMARY $v gym /" | tee -a "$R/cross.log"
