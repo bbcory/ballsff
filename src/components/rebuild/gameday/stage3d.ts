@@ -6800,6 +6800,7 @@ export class Stage {
         const all = [...this.rigs.values()];
         this.arena.breathe(all[Math.floor(o.clock * 9) % all.length]!.headTop(_b1));
       }
+      this.arena.corners?.(this.camera, !!sim.result); // (A Park field of its own has none.)
       this.arena.seeThrough(this.rigGroup);
       // (A cut to one man: nothing of the last play is still being seen through.)
       // (Nor the men who have him: the ones of the same hit, and a free man who is right on top of him.)
