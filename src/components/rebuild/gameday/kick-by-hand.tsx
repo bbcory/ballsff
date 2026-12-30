@@ -1,0 +1,184 @@
+/**
+ * The kick by hand on the screen: the right half of the screen pulls, like the throw. Once the pull is real a ring closes on
+ * the ball; let go as it gets there. The line shows where it goes, its length how hard. "Sim it" hands it to the coach's kicker.
+ */
+import { useEffect, useRef, useState } from "react";
+
+import { haptic } from "@/lib/haptics";
+import { pullOf, RING, type Pull } from "@/lib/rebuild/play/kick-hand";
+
+export function KickByHand({
+  title,
+  onWindup,
+  onKick,
+  onSim,
+  choices,
+  choice,
+  onChoose,
+}: {
+  /** A punt's (later a kickoff's) kinds: picked before the pull, along the bottom. */
+  choices?: readonly (readonly [string, string])[] | undefined;
+  choice?: string | undefined;
+  onChoose?: ((c: string) => void) | undefined;
+  /** "47-yard field goal", "Extra point". */
+  title: string;
+  /** The pull is real: the foot meets the ball in RING.time seconds. */
+  onWindup?: (() => void) | undefined;
+  onKick: (pull: Pull) => void;
+  onSim: () => void;
+}) {
+  const down = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    dx: number;
+    dy: number;
+    since: number;
+    full: number;
+  } | null>(null);
+  const ring = useRef<SVGCircleElement | null>(null);
+  const line = useRef<SVGLineElement | null>(null);
+  const [wound, setWound] = useState(false);
+  const done = useRef(false);
+
+  const let_go = () => {
+    const d = down.current;
+    down.current = null;
+    if (!d || done.current) return;
+    // (Not pulled far enough to be a kick: nothing has happened.)
+    if (!d.since) return;
+    done.current = true;
+    haptic("medium");
+    onKick(pullOf(d.dx, d.dy, d.full, (performance.now() - d.since) / 1000));
+  };
+
+  useEffect(() => {
+    let raf = 0;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const d = down.current;
+      if (!d?.since || !ring.current) return;
+      const held = (now - d.since) / 1000;
+      ring.current.setAttribute("r", String(Math.max(14, 14 + (1 - held / RING.time) * 56)));
+      // (Held past the ball: the foot is through it anyway.)
+      if (held > RING.time + RING.over) let_go();
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div
+      className="absolute inset-0 select-none"
+      style={{ touchAction: "none" }}
+      onPointerDown={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        if (down.current || done.current || e.clientX - r.left < r.width / 2) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        down.current = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          dx: 0,
+          dy: 0,
+          since: 0,
+          full: Math.max(80, Math.min(150, r.height * 0.28)),
+        };
+      }}
+      onPointerMove={(e) => {
+        const d = down.current;
+        if (!d || d.id !== e.pointerId) return;
+        d.dx = e.clientX - d.x;
+        d.dy = e.clientY - d.y;
+        if (!d.since && d.dy > d.full * RING.start) {
+          d.since = performance.now();
+          setWound(true);
+          haptic("light");
+          onWindup?.();
+        }
+        // The slingshot: the ball goes opposite to the thumb.
+        line.current?.setAttribute("x2", `${50 - (d.dx / d.full) * 14}%`);
+        line.current?.setAttribute(
+          "y2",
+          `${66 - (Math.max(0, Math.min(d.dy, d.full)) / d.full) * 34}%`,
+        );
+      }}
+      onPointerUp={let_go}
+      // (The run-up has started: a pull the phone takes away is still a kick.)
+      onPointerCancel={let_go}
+    >
+      <svg
+        className="pointer-events-none absolute inset-0 h-full w-full text-foreground"
+        aria-hidden
+      >
+        <line
+          ref={line}
+          x1="50%"
+          y1="66%"
+          x2="50%"
+          y2="66%"
+          stroke="currentColor"
+          strokeWidth={3}
+          strokeDasharray="4 8"
+          opacity={wound ? 0.9 : 0}
+        />
+        <circle
+          cx="50%"
+          cy="66%"
+          r={14}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          opacity={0.6}
+        />
+        <circle
+          ref={ring}
+          cx="50%"
+          cy="66%"
+          r={70}
+          fill="none"
+          className="text-primary"
+          stroke="currentColor"
+          strokeWidth={5}
+          opacity={wound ? 1 : 0}
+        />
+      </svg>
+      <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
+        <span className="rounded-2xl bg-background/85 px-4 py-2 text-center">
+          <span className="block font-display text-xl">{title}</span>
+          <span className="block text-xs text-muted-foreground">
+            Pull back on the right. Let go as the ring meets the ball.
+          </span>
+        </span>
+      </div>
+      {choices && !wound && (
+        <div className="absolute bottom-[calc(1rem+var(--safe-bottom,0px))] left-1/2 flex -translate-x-1/2 gap-2">
+          {choices.map(([id, name]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === choice}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => onChoose?.(id)}
+              className={`h-12 rounded-xl px-4 text-sm font-semibold ${id === choice ? "bg-primary text-primary-foreground" : "bg-background/85"}`}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      <button
+        type="button"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => {
+          done.current = true;
+          onSim();
+        }}
+        className="absolute bottom-[calc(1rem+var(--safe-bottom,0px))] left-4 h-12 rounded-xl bg-background/85 px-5 text-sm font-semibold"
+      >
+        Sim it
+      </button>
+    </div>
+  );
+}
