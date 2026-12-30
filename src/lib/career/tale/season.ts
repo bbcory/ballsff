@@ -295,7 +295,7 @@ function waited(s: CareerSave, d: Season, x: Slot): number {
   return (gone(s, d) - x.at) / (to - x.at);
 }
 /** From then on a place takes what was meant for another one; and, in a season with too little in it, what belongs to somebody else's season. */
-const LENDS = 0.25, OPENS = 0.4, LEAST = 4;
+const LENDS = 0.25, OPENS = 0.4, LEAST = 4, THIN = 3;
 /**
  * What the season lets play now: asked once by the engine, each time it looks for the next moment, then told of every moment. `ready`: could this one play at once, if it may?
  * (Its own `if`, and its time of day.) A place first waits for what it is for; then, rather than stay empty, it takes what there is.
@@ -314,8 +314,10 @@ export function gate(packs: readonly TalePack[], s: CareerSave, ready: (m: Momen
     const could = all.filter((m) => free(m) && ready(m)), of = (l: Tagged[]) => (l.length ? l : null);
     const strict = could.filter((m) => fits(m, s, d, slot.beat, t));
     const take = of(strict.filter((m) => m.tag.for === slot.kind)) ?? (late >= LENDS ? of(strict) : null) ?? (late >= OPENS && few ? of(could.filter((m) => fits(m, s, d, slot.beat, t, true))) : null);
-    // Nothing at all for this place, and its time half gone: one of the spares, so that no season is left with a gap.
-    const spare = !take && late >= OPENS ? all.filter((m) => m.tag.filler && !m.tag.then && !s.tale!.seen[m.id] && ready(m) && suits(m, t)) : [];
+    // Nothing at all for this place, and its time half gone: one of the spares. They are few and each comes once, so they are kept for a season that is running thin:
+    // never the first, not before a third of it, and two at the most.
+    const thin = d.n > 1 && slot.at >= 0.34 && d.slots.filter((x) => x.by && x.by !== "-").length + (d.extra ?? 0) < THIN && d.slots.filter((x) => x.by?.includes(".spare.")).length < 2;
+    const spare = !take && late >= OPENS && thin ? all.filter((m) => m.tag.filler && !m.tag.then && !s.tale!.seen[m.id] && ready(m) && suits(m, t)) : [];
     for (const m of take ?? spare) mine.add(m.id);
   }
   return (m) => {
