@@ -11,8 +11,8 @@ import { mem, owns, rare, type Kind } from "./base";
 
 /** What the three of them remember: how fast he was as his last move began, and the man he went through on this shot. */
 interface Fin {
-  pace?: number;
-  through?: number;
+  pace?: number | undefined;
+  through?: number | undefined;
 }
 const own = (sim: HoopSim): Fin => (mem(sim).fin ??= {}) as Fin;
 
