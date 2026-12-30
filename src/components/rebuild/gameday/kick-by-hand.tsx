@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { haptic } from "@/lib/haptics";
 import { pullOf, RING, type Pull } from "@/lib/rebuild/play/kick-hand";
+import { kicksTaken, ringTime, tookKick } from "@/lib/rebuild/play/kick-prefs";
+import { localDelta, localXY } from "./sideways";
 
 export function KickByHand({
   title,
@@ -40,6 +42,15 @@ export function KickByHand({
   const line = useRef<SVGLineElement | null>(null);
   const [wound, setWound] = useState(false);
   const done = useRef(false);
+  // (The first few kicks the ring is slower; the run-up still takes RING.time, so it starts that much after the pull.)
+  const [time] = useState(() => ringTime(kicksTaken()));
+  const [first] = useState(() => kicksTaken() === 0);
+  const running = useRef(false);
+  const run = () => {
+    if (running.current) return;
+    running.current = true;
+    onWindup?.();
+  };
 
   const let_go = () => {
     const d = down.current;
@@ -49,7 +60,9 @@ export function KickByHand({
     if (!d.since) return;
     done.current = true;
     haptic("medium");
-    onKick(pullOf(d.dx, d.dy, d.full, (performance.now() - d.since) / 1000));
+    run();
+    tookKick();
+    onKick(pullOf(d.dx, d.dy, d.full, (performance.now() - d.since) / 1000, time));
   };
 
   useEffect(() => {
@@ -59,9 +72,10 @@ export function KickByHand({
       const d = down.current;
       if (!d?.since || !ring.current) return;
       const held = (now - d.since) / 1000;
-      ring.current.setAttribute("r", String(Math.max(14, 14 + (1 - held / RING.time) * 56)));
+      ring.current.setAttribute("r", String(Math.max(14, 14 + (1 - held / time) * 56)));
+      if (held >= time - RING.time) run();
       // (Held past the ball: the foot is through it anyway.)
-      if (held > RING.time + RING.over) let_go();
+      if (held > time + RING.over) let_go();
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
@@ -74,7 +88,9 @@ export function KickByHand({
       style={{ touchAction: "none" }}
       onPointerDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
-        if (down.current || done.current || e.clientX - r.left < r.width / 2) return;
+        // (A phone held upright has the game lying on its side: the thumb is read the way the picture is.)
+        const [px, , pw, ph] = localXY(e.clientX, e.clientY, r);
+        if (down.current || done.current || px < pw / 2) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         down.current = {
           id: e.pointerId,
@@ -83,19 +99,17 @@ export function KickByHand({
           dx: 0,
           dy: 0,
           since: 0,
-          full: Math.max(80, Math.min(150, r.height * 0.28)),
+          full: Math.max(80, Math.min(150, ph * 0.28)),
         };
       }}
       onPointerMove={(e) => {
         const d = down.current;
         if (!d || d.id !== e.pointerId) return;
-        d.dx = e.clientX - d.x;
-        d.dy = e.clientY - d.y;
+        [d.dx, d.dy] = localDelta(e.clientX - d.x, e.clientY - d.y);
         if (!d.since && d.dy > d.full * RING.start) {
           d.since = performance.now();
           setWound(true);
           haptic("light");
-          onWindup?.();
         }
         // The slingshot: the ball goes opposite to the thumb.
         line.current?.setAttribute("x2", `${50 - (d.dx / d.full) * 14}%`);
@@ -147,11 +161,16 @@ export function KickByHand({
       <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
         <span className="rounded-2xl bg-background/85 px-4 py-2 text-center">
           <span className="block font-display text-xl">{title}</span>
-          <span className="block text-xs text-muted-foreground">
-            Pull back on the right. Let go as the ring meets the ball.
-          </span>
         </span>
       </div>
+      {first && !wound && (
+        <div className={`pointer-events-none absolute right-0 flex w-1/2 justify-center ${choices ? "bottom-[calc(5.5rem+var(--safe-bottom,0px))]" : "bottom-[calc(1.5rem+var(--safe-bottom,0px))]"}`}>
+          <span className="rounded-2xl bg-background/90 px-5 py-3 text-center font-display text-3xl leading-tight">
+            <span className="block">Pull back here.</span>
+            <span className="block">Let go on the ball.</span>
+          </span>
+        </div>
+      )}
       {choices && !wound && (
         <div className="absolute bottom-[calc(1rem+var(--safe-bottom,0px))] left-1/2 flex -translate-x-1/2 gap-2">
           {choices.map(([id, name]) => (

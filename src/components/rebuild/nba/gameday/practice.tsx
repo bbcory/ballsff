@@ -113,6 +113,9 @@ interface Final {
 }
 const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
 
+/** A button's second line: what it does, for a word that doesn't say it. */
+const Why = ({ children }: { children: string }) => <span className={`block ${small("text-[9px]")} font-bold normal-case leading-none opacity-80`}>{children}</span>;
+
 /** What the buttons do. On the practice court they go straight to the game; online the far phone sends them. */
 export interface Pad {
   stick(dx: number, dy: number): void;
@@ -1560,9 +1563,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 type="button"
                 title={COVER_HINT[p]}
                 onPointerDown={() => (pad.current.callCover(cover === p ? "man" : p), setHand(false))}
-                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "h-11 min-w-11 text-[12px]" : "h-9 text-[11px]"} ${cover === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
+                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "min-h-11 min-w-11 max-w-[230px] py-1 text-left text-[12px]" : "h-9 text-[11px]"} ${cover === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
               >
                 {COVER_NAME[p]}
+                {clean && <Why>{COVER_HINT[p]}</Why>}
               </button>
             ))}
           </div>
@@ -1575,9 +1579,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 type="button"
                 title={PLAY_HINT[p]}
                 onPointerDown={() => (pad.current.callPlay(play === p ? "motion" : p), setHand(false))}
-                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "h-11 min-w-11 text-[12px]" : "h-9 text-[11px]"} ${play === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
+                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "min-h-11 min-w-11 max-w-[230px] py-1 text-left text-[12px]" : "h-9 text-[11px]"} ${play === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
               >
                 {PLAY_NAME[p]}
+                {clean && <Why>{PLAY_HINT[p]}</Why>}
               </button>
             ))}
           </div>
@@ -1662,6 +1667,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 26px)", touchAction: "none" }}
             >
               SCREEN
+              <Why>for him</Why>
             </button>
             <button
               type="button"
@@ -1676,6 +1682,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
             >
               CALL
+              <Why>for the ball</Why>
             </button>
           </>
         )}
@@ -1696,6 +1703,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
           >
             {boxable ? "BOX OUT" : "POST UP"}
+            {boxable && <Why>for the board</Why>}
           </button>
         )}
         {/* What the thumbs do with his back to him, for as long as he is posting. */}
@@ -1723,6 +1731,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
             >
               {lab ? lab.top : side ? "STEAL" : "PASS"}
+              {clean && side !== 0 && <Why>reach in</Why>}
               {!clean && <RateTag v={rate[0]} />}
             </button>
             <button
@@ -1737,6 +1746,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 138px)", touchAction: "none" }}
             >
               {lab ? lab.low : side ? "SWITCH" : "MOVE"}
+              {clean && lab?.low === "TAKE" && <Why>a charge</Why>}
               {!side && !clean && <RateTag v={rate[1]} />}
             </button>
           </>

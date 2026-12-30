@@ -3,6 +3,7 @@
  * ("bb-rebuild", stores "saves" and "meta"), in its own slot range (100+), so nothing about
  * football's saves or the store's version changes. Browser only.
  */
+import { fitNumbers } from "./nums";
 import { nbaBiosUrl, nbaPackUrl, NBA_PACK_VERSION, type NbaBios, type NbaPack } from "./pack";
 import { recordOf } from "./league";
 import { mendCoachNames } from "./people";
@@ -86,10 +87,12 @@ export async function loadNbaSave(slot: number): Promise<NbaSave | null> {
   const save = ((await run<NbaSave>(STORE, "readonly", (s) => s.get(key(slot)))) as NbaSave | undefined) ?? null;
   if (!save || save.sport !== "nba") return null;
   mendCoachNames(save);
+  fitNumbers(save);
   return save;
 }
 
 export async function writeNbaSave(save: NbaSave): Promise<void> {
+  fitNumbers(save);
   await run(STORE, "readwrite", (s) => s.put(save, key(save.slot)));
   await run(META, "readwrite", (s) => s.put(metaOf(save), key(save.slot)));
 }

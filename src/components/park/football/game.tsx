@@ -668,7 +668,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
       />
       {buttons && stage === "play" && <LotThrows ref={throws} />}
       {stage !== "over" && (
-        <ParkSettings solo={!drive} between={between} how={[buttons ? LOT_SAYS.tap : LOT_SAYS.throw, ...LOT_HOW]} sound={prefs.sound} onSound={(on) => setPrefs({ sound: on })} onLeave={onLeave} />
+        <ParkSettings solo={!drive} between={between} how={[buttons ? LOT_SAYS.tap : drive ? LOT_SAYS.throwAny : LOT_SAYS.throw, ...LOT_HOW]} sound={prefs.sound} onSound={(on) => setPrefs({ sound: on })} onLeave={onLeave} />
       )}
       {/* One line: what happened, low between the thumbs; what he is there to do, up under the score for two seconds and gone at the snap. */}
       {word && stage !== "over" && (
@@ -690,7 +690,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
       {tip && passer && stage === "play" && (
         <div data-lot-throw className="pointer-events-none absolute inset-x-0 top-[88px] z-20 flex justify-center px-6">
           <span className="animate-in fade-in zoom-in-95 rounded-2xl bg-background/85 px-4 py-2 text-center text-sm font-semibold leading-snug shadow-lg duration-200">
-            {buttons ? LOT_SAYS.tap : LOT_SAYS.throw}
+            {buttons ? LOT_SAYS.tap : drive ? LOT_SAYS.throwAny : LOT_SAYS.throw}
             <span className={`mt-0.5 block ${small("text-[11px]")} font-normal text-muted-foreground`}>{LOT_SAYS.stick}</span>
           </span>
         </div>

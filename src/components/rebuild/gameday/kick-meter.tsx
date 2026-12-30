@@ -13,7 +13,7 @@ import type { Kit } from "./draw";
 import { KickByHand } from "./kick-by-hand";
 import { kickCam, type KickShot } from "./kick-cam";
 import { kickSet, type KickSet } from "./kick-set";
-import { holderSpot, kickerSpot } from "./kick-team";
+import { HOLDER_FACES, holderSpot, kickerSpot } from "./kick-team";
 import { kickUnit } from "./kick-unit";
 import { want } from "@/components/rebuild/athlete/packs";
 import { isSideways } from "./sideways";
@@ -173,7 +173,7 @@ export function KickMeter({
         if (byHand && !wound.current && K) {
           const [k, h] = [st.tallOf("K"), H ? st.tallOf("H") : 0];
           if (k) [K.x, K.y] = kickerSpot(kick, [20, shot.from], k);
-          if (h && H) [H.x, H.y] = holderSpot([20, shot.from], h);
+          if (h && H) ([H.x, H.y] = holderSpot([20, shot.from], h)), (H.dir = HOLDER_FACES);
         }
         const mine = flight.current, f = mine ?? (team && woundAt + dt >= RING.time ? early : null);
         if (team && mine && !known) {
@@ -191,6 +191,8 @@ export function KickMeter({
           fake.phase = "live";
           for (const e of fake.ents) if (/^OL|^DL/.test(e.id)) e.pose = e.side === "o" ? "block" : "rush";
         }
+        // (The stage's play has a clock; this stand-in has one from here on.)
+        if (team) Object.assign(fake, { t: woundAt });
         if (wound.current && !swung && woundAt >= RING.time - 0.22) {
           swung = true;
           st.play("K", "kick", 0.5);
@@ -247,7 +249,7 @@ export function KickMeter({
           cut = c.cut;
           set?.tick(dt);
         } else st.aim({ fx: 20, fy: camY, back: 11, height: 8, ahead: 40, flip: false, lift: cv.clientWidth > cv.clientHeight ? 0 : f ? 40 : 170, speed: 3 }, dt, clock < 0.05);
-        st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o", noRing: byHand }, dt);
+        st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o", noRing: byHand, kickBall: byHand && ball.air ? Math.min(1, ball.air.t * 3) : 0 }, dt);
       };
       raf = requestAnimationFrame(loop);
     });

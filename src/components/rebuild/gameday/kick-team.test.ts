@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ARCADE as CORE } from "@/components/rebuild/athlete/football-arcade-data";
 import { RING } from "@/lib/rebuild/play/kick-hand";
 import PACK from "@/components/rebuild/athlete/packs/nfl-kicks";
-import { afterKick, ballBefore, FOOT_AT, holderSpot, kickerMove, kickerSpot, othersMoves, type BallNow, type KickWay, type TeamKick } from "./kick-team";
+import { afterKick, ballBefore, BLOCK_AT, blockedBall, FOOT_AT, holderSpot, kickerMove, kickerSpot, othersMoves, type BallNow, type KickWay, type TeamKick } from "./kick-team";
 
 const KICKS: [TeamKick, KickWay | undefined][] = [["fg", undefined], ["xp", undefined], ["punt", "far"], ["punt", "high"], ["punt", "pin"], ["kickoff", "deep"], ["kickoff", "squib"], ["onside", undefined]];
 const at = (b: BallNow) => ("at" in b ? b.at : null);
@@ -35,9 +35,20 @@ describe("the kicking team", () => {
       const all = afterKick(good, big, n);
       expect(all[0]![0]).toBe("K");
       expect(new Set(all.map((x) => x[0])).size).toBe(all.length);
-      for (const [, m] of all) expect(CORE).toHaveProperty(m);
+      for (const [, m] of all) expect(m in CORE || m in PACK.like, m).toBe(true);
     }
-    expect(new Set(Array.from({ length: 12 }, (_, n) => afterKick(true, true, n)[0]![1])).size).toBe(3);
+    expect(new Set(Array.from({ length: 12 }, (_, n) => afterKick(true, true, n)[0]![1])).size).toBeGreaterThan(2);
+    // (The slap needs both of them.)
+    for (let n = 0; n < 40; n++) { const all = new Map(afterKick(true, true, n)); expect(all.get("K") === "kkPatted").toBe(all.get("H") === "kkPats"); }
+  });
+  it("a blocked ball goes from the foot to the hand, comes back down and lies still, without a jump anywhere", () => {
+    const foot = [20, 30, 0.2] as const, hand = [20.4, 37, 3.7] as const;
+    let was: number[] = blockedBall(0, foot, hand);
+    expect(was).toEqual([20, 30, 0.2]);
+    expect(blockedBall(BLOCK_AT, foot, hand)).toEqual([...hand]);
+    for (let t = 1 / 60; t < 5; t += 1 / 60) { const now = blockedBall(t, foot, hand); expect(Math.hypot(...now.map((v, i) => v - was[i]!))).toBeLessThan(0.65); expect(now[2]).toBeGreaterThan(0.16); was = now; }
+    expect(Math.hypot(...blockedBall(5, foot, hand).map((v, i) => v - blockedBall(4.9, foot, hand)[i]!))).toBeLessThan(0.02);
+    expect(was[1]).toBeLessThan(hand[1]);
   });
   it("a punter has it in his hands, lets it go and it is on his foot in time", () => {
     const o = { ball: [20, 30] as const, tall: 2 };

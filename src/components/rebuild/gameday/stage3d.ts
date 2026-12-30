@@ -27,7 +27,7 @@ import { arcadeFootball, flatOut, RELEASE } from "@/components/rebuild/athlete/f
 import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP, CUT_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2, waitsOpen } from "./football-moves2";
 import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
-import { afterKick, ballBefore, FOOT_AT, kickerMove, type KickWay, othersMoves, type TeamKick } from "./kick-team";
+import { afterKick, ballBefore, BLOCK_AT, blockedBall, FOOT_AT, REACH_AT, REACHES, kickerMove, type KickWay, othersMoves, type TeamKick } from "./kick-team";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
@@ -4708,7 +4708,8 @@ export class Stage {
       if (this.waiting && this.waiting.but !== e.id) return this.wait(sim, e, r);
       // (The front is down as rushing before the ball is snapped. Arcade: it lines up like everybody else.)
       if ((e.pose !== "set" && !(arcadeFootball() && e.pose === "rush" && e.role.startsWith("DL"))) || r.going) return;
-      if (e.id === "H") r.held = { id: kickWait("kkHold", m, n), flip: false };
+      // (By hand he kneels beside the ball and faces it: the snap comes from his other side.)
+      if (e.id === "H") r.held = { id: kickWait("kkHold", m, n), flip: Math.abs(Math.sin(e.dir)) > 0.5 };
       else if (e.role === "K") r.held = { id: kickWait(sim.byId.has("H") ? "kkReady" : "kkPReady", m, n), flip: false };
       else {
         const at = { wide: line, deep: Math.abs(e.y), under: e.y > -2.5, left: (e.x < HALF) === Math.cos(e.dir) >= 0, goal: 100 - sim.o.los, pos: e.p.p };
@@ -6099,9 +6100,11 @@ export class Stage {
   }
 
   /** A kick by hand, from the moment the pull is real (kick-team.ts): how long ago that was, and where the ball lies and comes from. */
-  private byHand: { kick: TeamKick; t: number; ball: [number, number]; center: [number, number]; up: boolean; swung: boolean } | null = null;
+  private byHand: { kick: TeamKick; t: number; ball: [number, number]; center: [number, number]; up: boolean; swung: boolean; /** Somebody gets a hand on it (picture only: whoever asks for it has decided that already). */ blocked?: { by: string; hand: [number, number, number] | null } } | null = null;
   /** It has left a foot, this high up: it comes up from there, not out of a hand. */
   private offFoot = 0;
+  /** Where the trail of a kick by hand got to. */
+  private kickTail: THREE.Vector3 | null = null;
   /** How tall he is drawn (yards); 0 = he isn't here yet. */
   tallOf(id: string): number {
     const r = this.rigs.get(id);
@@ -6119,11 +6122,35 @@ export class Stage {
     this.byHand = { kick, t: 0, ball: [sim.ball.x, sim.ball.y], center: [sim.ball.x, (center?.y ?? -0.7) + 0.6], up: false, swung: false };
     return true;
   }
+  /** The run back is over: `by` brings the man back down, with `second` if he is there (two or three men in one of the game's own tackles, picked as in every down). */
+  kickTackle(by: string, second?: string): boolean {
+    const sim = this.sim, it = sim?.byId.get("R"), e = sim?.byId.get(by), him = this.rigs.get("R"), foe = this.rigs.get(by);
+    if (!sim || !it || !e || !him?.real || !foe?.real || !arcadeFootball()) return false;
+    const [x, y] = him.spot, going = Math.hypot(it.vx, it.vy) > 1.5 ? Math.atan2(it.vx, it.vy) : him.heading, from = turn(going, Math.atan2(foe.spot[0] - x, foe.spot[1] - y));
+    // (Only one who comes from the other side of him: the three were made that way.)
+    const h = second ? this.rigs.get(second) : undefined, two = h?.real && turn(going, Math.atan2(h.spot[0] - x, h.spot[1] - y)) * (from || 1) < 0 ? h : undefined;
+    const id = tackleMove({ from, runner: Math.hypot(it.vx, it.vy), tackler: Math.max(4, Math.hypot(e.vx, e.vy)), sack: false, help: !!two, load: 0.2, heavier: (e.p.wt || 210) - (it.p.wt || 195) }, foe.about(e), Math.round(sim.o.los * 7 + y), foe.last["tackle"], undefined);
+    const o = { flip: from > 0, hold: true, in: 0.1, ground: { x, y, face: going } }, into = (r: Rig) => clamp(0.1 + 0.1 * Math.abs(Math.hypot(r.spot[0] - x, r.spot[1] - y) - 1.3), 0.12, 0.28);
+    foe.last["tackle"] = id;
+    him.show(id, o);
+    foe.show(`${id}b`, { ...o, in: into(foe), far: him.tall / foe.tall });
+    if (two && /^(tkGang|lyTwo)/.test(id)) two.show(`${id}c`, { ...o, in: into(two), far: him.tall / two.tall });
+    return true;
+  }
+  /** After kickTeam, before the foot: this one is blocked. The ball stays the stage's own to the end; the screen lets it (no `air`). False = nobody is there to do it. */
+  kickBlocked(by = "DL3"): boolean {
+    const r = this.rigs.get(by);
+    if (!this.byHand || !r?.real || !has("kkGot", "nfl")) return false;
+    this.byHand.blocked = { by, hand: null };
+    return true;
+  }
   /** What the kicker and those by him make of it. */
   kickDone(good: boolean, big: boolean) {
     for (const [id, move] of afterKick(good, big, Math.round(this.sim?.o.los ?? 0))) {
       const r = this.rigs.get(id);
-      if (r?.real && has(move, "nfl")) r.show(move, { ground: { x: r.spot[0], y: r.spot[1], face: r.heading }, in: 0.22, out: 0.3, hold: true });
+      // (Where his run has taken him: the game still has him where he started. In at once: his last pose fades over it anyway, and a slow start showed him back at that place in between.)
+      const h = r?.real && has(move, "nfl") ? r.hips(_b1) : null;
+      if (r && h) r.show(move, { ground: { x: h.x + HALF, y: -h.z, face: r.placed ? -r.root.rotation.y : r.heading }, in: 0.02, out: 0.3, hold: true });
     }
   }
   /** The ball until the foot is on it. */
@@ -6133,9 +6160,22 @@ export class Stage {
     if (!h.up && h.kick !== "kickoff" && h.kick !== "onside" && h.t > FOOT_AT - 0.35) {
       // (Up front they go up for it, so that they are at the top as it comes over them.)
       h.up = true;
-      if (h.kick !== "punt") for (const i of blockers(this.sim!.o.los)) this.rigs.get(`DL${i}`)?.show("kkBlock", { in: 0.1, out: 0.3, flip: i % 2 === 0 });
+      if (h.kick !== "punt") for (const i of blockers(this.sim!.o.los)) if (`DL${i}` !== h.blocked?.by) this.rigs.get(`DL${i}`)?.show("kkBlock", { in: 0.1, out: 0.3, flip: i % 2 === 0 });
+    }
+    const got = h.blocked, who = got && this.rigs.get(got.by);
+    if (got && who && !got.hand && h.t >= FOOT_AT + BLOCK_AT - REACH_AT) {
+      // (He goes up where he stands; his hand and the ball are there at the same moment.)
+      const [x, y] = [who.root.position.x + HALF, -who.root.position.z], [c, s] = [Math.cos(who.heading), Math.sin(who.heading)], H = who.tall;
+      got.hand = [x + (REACHES[1] * s - REACHES[0] * c) * H, y + (REACHES[1] * c + REACHES[0] * s) * H, REACHES[2] * H];
+      who.show("kkGot", { ground: { x, y, face: who.heading }, in: 0.08, out: 0.3, hold: true });
     }
     if (!h.swung && h.t > FOOT_AT - 0.22) (h.swung = true), this.arena?.kick();
+    if (got?.hand && h.t > FOOT_AT) {
+      const [x, y, z] = blockedBall(h.t - FOOT_AT, [h.ball[0], h.ball[1], h.kick === "punt" ? 0.31 * kicker.tall : 0.17], got.hand);
+      this.ball.position.set(x - HALF, z, -y);
+      this.ball.rotation.set(this.spin * 0.35, kicker.root.rotation.y, 0.5);
+      return;
+    }
     const now = ballBefore(h.kick, Math.min(h.t, FOOT_AT), { ball: h.ball, center: h.center, tall: kicker.tall, ...(this.tallOf("H") ? { holder: this.tallOf("H") } : {}) });
     if ("at" in now) this.ball.position.set(now.at[0] - HALF, now.at[2], -now.at[1]);
     else if ("drop" in now) {
@@ -6874,6 +6914,12 @@ export class Stage {
     if (sim.free && LOOKS[feelOf(sim)]) this.homes(b.held ?? null, o.wall ?? dt, dt, Math.hypot(sim.free.ball?.vx ?? 0, sim.free.ball?.vy ?? 0, sim.free.ball?.vz ?? 0));
     else this.homing = null;
     this.ball.scale.setScalar(PS * 0.98 * size);
+    if (o.kickBall) {
+      this.ball.scale.multiplyScalar(1 + o.kickBall);
+      const at = this.ball.position, was = this.kickTail ?? at.clone();
+      for (let i = 1; i <= 24; i++) this.sparks.emit(was.x + ((at.x - was.x) * ((i % 12) + 1)) / 12, was.y + ((at.y - was.y) * ((i % 12) + 1)) / 12 + (i > 12 ? 0.07 : -0.07), was.z + ((at.z - was.z) * ((i % 12) + 1)) / 12, 0, 0, 0, i > 12 ? 0xffd24a : 0xfff3b0, 0.42, 0);
+      this.kickTail = (this.kickTail ?? new THREE.Vector3()).copy(at);
+    } else this.kickTail = null;
     // (Pressed together in his hands for a moment as he takes it: free football.)
     if (o.squeeze) this.ball.scale.multiply(_b1.set(1 + 0.22 * o.squeeze, 1 + 0.22 * o.squeeze, 1 - 0.26 * o.squeeze));
 

@@ -99,8 +99,8 @@ export function resultOf(ask: KickAsk, k: KickInput, choice?: KickChoice): KickR
 export const RING = { time: 1.1, start: 0.25, over: 0.15 } as const;
 
 /** A thumb `dx`, `dy` from where it came down, `full` points being a full pull, let go `held` seconds after the pull was real. */
-export function pullOf(dx: number, dy: number, full: number, held: number): Pull {
-  return { x: clamp(dx / full, -1, 1), y: clamp(dy / full, 0, 1), late: held - RING.time };
+export function pullOf(dx: number, dy: number, full: number, held: number, ring: number = RING.time): Pull {
+  return { x: clamp(dx / full, -1, 1), y: clamp(dy / full, 0, 1), late: held - ring };
 }
 
 export interface Pull {

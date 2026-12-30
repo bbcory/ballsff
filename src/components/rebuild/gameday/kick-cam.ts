@@ -54,9 +54,13 @@ export const SCRIPTS: Record<CamKind, readonly (readonly (readonly [number, CutN
 
 /** Which cut at `t` seconds after the foot (before it: below nothing). */
 export function cutAt(s: KickShot, t: number): { name: CutName; cut: number } {
+  // (It is through, or it isn't: back to the two of them, whole, for what they make of it.)
+  if (atGoal(s.kind) && t > s.hang * 0.95) return { name: "behind", cut: 9 };
   const all = SCRIPTS[s.kind], script = all[Math.abs(Math.trunc(s.seed)) % all.length]!;
   let cut = 0;
   for (let i = 1; i < script.length; i++) if (t >= script[i]![0] * s.hang) cut = i;
+  // (At the posts, straight after the foot: to the ball. Looking up from behind the two of them cut them off at the waist.)
+  if (atGoal(s.kind) && t > 0.15 && script[cut]![1] === "behind") return { name: "flight", cut: cut + 0.5 };
   return { name: script[cut]![1], cut };
 }
 
@@ -65,6 +69,7 @@ const atGoal = (k: CamKind) => k === "fg" || k === "xp";
 /** The camera for this moment. `man`: who is under it (punt, kickoff). A new `cut` is a new shot: snap to it. */
 export function kickCam(s: KickShot, t: number, ball: Spot, man?: { x: number; y: number }, /** The picture's size: without it nothing is shifted. */ screen?: { w: number; h: number }): { want: CamWant; cut: number; name: CutName } {
   const { name, cut } = cutAt(s, t);
+  if (cut === 9) t = -1;
   const want = (w: Partial<CamWant> & Pick<CamWant, "fx" | "fy" | "back" | "height" | "ahead">): CamWant => ({ pan: 1, flip: false, lift: 0, speed: 12, lookUp: 0, ...w });
   let w: CamWant;
   if (name === "behind") {
@@ -77,7 +82,8 @@ export function kickCam(s: KickShot, t: number, ball: Spot, man?: { x: number; y
     const lift = !up && screen && screen.w > screen.h ? screen.h * 0.23 : 0;
     w = want({ lift, fx: 20, fy, back, height: 4.2, ahead: up ? Math.max(10, ball.y - fy) : look - fy, lookUp: up ? Math.max(1.5, ball.z * 0.85) : atGoal(s.kind) ? 3.2 : 1.5 });
   } else if (name === "flight") {
-    w = want({ fx: ball.x, fy: ball.y, back: 14, height: Math.max(6, ball.z + 2.5), ahead: 4, lookUp: ball.z });
+    // (A kick at goal climbs fast: every part of the camera keeps up, not only where it stands.)
+    w = want({ fx: ball.x, fy: ball.y, back: 14, height: Math.max(6, ball.z + 2.5), ahead: 4, lookUp: ball.z, ...(atGoal(s.kind) ? { rate: 14, lookUp: ball.z + 3.5 } : {}) });
   } else if (name === "side") {
     // (From beyond the sideline, level with the ball.)
     w = want({ fx: 20, fy: ball.y, back: 30, height: 8, ahead: 0, orbit: Math.PI / 2, round: true, lookUp: ball.z * 0.8 });

@@ -4,6 +4,7 @@
  * saves comes in a later phase; until then a save lives on the device it was
  * started on.
  */
+import { fitNumbers } from "./nums";
 import { rebuildPackUrl, REBUILD_PACK_VERSION, type RebuildPack } from "./pack";
 import { migrateSave, SAVE_SLOTS, SAVE_VERSION, type RebuildSave } from "./season";
 
@@ -74,11 +75,15 @@ export async function listSaves(): Promise<(SaveMeta | null)[]> {
 
 export async function loadSave(slot: number): Promise<RebuildSave | null> {
   const save = ((await run<RebuildSave>(STORE, "readonly", (s) => s.get(slot))) as RebuildSave | undefined) ?? null;
-  if (save && (save.v ?? 1) < SAVE_VERSION) return migrateSave(save, await loadPack());
-  return save;
+  if (!save) return null;
+  const up = (save.v ?? 1) < SAVE_VERSION ? migrateSave(save, await loadPack()) : save;
+  fitNumbers(up);
+  return up;
 }
 
 export async function writeSave(save: RebuildSave, record: string): Promise<void> {
+  // (Whoever joined since the last time: draft picks arrive with no number.)
+  fitNumbers(save);
   await run(STORE, "readwrite", (s) => s.put(save, save.slot));
   await run(META, "readwrite", (s) => s.put(metaOf(save, record), save.slot));
 }

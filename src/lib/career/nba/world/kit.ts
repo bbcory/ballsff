@@ -25,6 +25,7 @@ import { fullNameOf, meId, overall } from "./ratings";
 import { SCENES } from "./scenes";
 import { CONFS, SCHOOLS, stateOf } from "./schools";
 import { simGame } from "./sim";
+import { fitAsk, fitNumbers } from "./nums";
 import { Log, type HoopsWorld, type HStep } from "./state";
 import { autoScore, train, trust } from "./week";
 import { follow, keep, schoolYear, watching } from "../tale/world";
@@ -33,9 +34,10 @@ const copy = (w: HoopsWorld): HoopsWorld => structuredClone(w);
 
 /** What the shared legacy score reads (career/math.ts `legacyOf`). */
 const COUNTS = new Set(["mvp", "allpro", "allstar", "title", "record", "milestone", "allamerican", "award"]);
-function finish(w: HoopsWorld, log: Log): HStep {
+function finish(w: HoopsWorld, p: CareerPlayer, log: Log): HStep {
   w.n++;
   follow(w);
+  fitNumbers(w, log.num ?? p.num);
   const won = log.facts.filter((f) => COUNTS.has(f.k)).map((f) => ({ ...f, s: w.season, at: w.n }));
   if (won.length) w.book = [...(w.book ?? []), ...won];
   const player: NonNullable<HStep["player"]> = {};
@@ -81,6 +83,7 @@ export const kit: WorldKit<HoopsWorld> = {
     // gone by starts later, and the league plays its own seasons on until he gets there.
     const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: (player.climb && player.origin === OPEN) || ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [], ...(player.climb ? { short: true as const } : {}), ...(arcadeOn() ? { lines: {} } : {}), ...(player.sight ? { sight: true as const } : {}) };
     startHs(w, player);
+    fitNumbers(w, player.num);
     return w;
   },
 
@@ -123,7 +126,7 @@ export const kit: WorldKit<HoopsWorld> = {
       if (ok && w.hs!.step === "done") {
         const o = goingTo(w.hs!);
         const s = o.s;
-        w.hist.push({ season: w.season, stage: "hs", team: w.hs!.school, ab: w.hs!.school.slice(0, 4).toUpperCase(), gp: w.hs!.gp ?? 0, gs: w.hs!.gp ?? 0, stats: { ...(w.hs!.stats ?? {}) }, record: `${w.hs!.games.filter((g) => g.res![0] > g.res![1]).length}-${w.hs!.games.filter((g) => g.res![0] < g.res![1]).length}`, finish: w.hs!.games.at(-1)!.res![0] > w.hs!.games.at(-1)!.res![1] ? "Regional champions" : "Lost the regional final", awards: [], ovr: Math.round(overall(p)) });
+        w.hist.push({ season: w.season, stage: "hs", team: w.hs!.school, ab: w.hs!.school.slice(0, 4).toUpperCase(), gp: w.hs!.gp ?? 0, gs: w.hs!.gp ?? 0, stats: { ...(w.hs!.stats ?? {}) }, record: `${w.hs!.games.filter((g) => g.res![0] > g.res![1]).length}-${w.hs!.games.filter((g) => g.res![0] < g.res![1]).length}`, finish: w.hs!.games.at(-1)!.res![0] > w.hs!.games.at(-1)!.res![1] ? (arcadeOn() ? "Won the regional final" : "Regional champions") : "Lost the regional final", awards: [], ovr: Math.round(overall(p)) });
         nextYear(w, p, s, 1, log, o.say ? { promise: o.say } : {});
         log.fact("stage", "college", `First day at ${SCHOOLS[s]!.name}`);
       } else if (ok) behind(w);
@@ -166,17 +169,17 @@ export const kit: WorldKit<HoopsWorld> = {
       if ((w.stage as string) === "retired") log.fact("stage", "retired");
     } else ok = false;
     if (!ok) return { world: w0, facts: [], notes: ["That isn't on the table right now."] };
-    return finish(w, log);
+    return finish(w, p, log);
   },
 
   ask(w, p, todo, mode, o): GameAsk {
     const id = todo.replace(/^game:/, "");
-    if (w.stage === "hs") return watching(w, hsAsk(w, p, Number(id), mode, o?.earn));
-    if (w.stage === "college") return watching(w, collegeAsk(w, p, Number(id), mode, o?.earn));
-    if (w.stage === "predraft") return showAsk(w, p, mode, o?.earn);
+    if (w.stage === "hs") return watching(w, fitAsk(w, p, hsAsk(w, p, Number(id), mode, o?.earn)));
+    if (w.stage === "college") return watching(w, fitAsk(w, p, collegeAsk(w, p, Number(id), mode, o?.earn)));
+    if (w.stage === "predraft") return fitAsk(w, p, showAsk(w, p, mode, o?.earn));
     const x = copy(w);
     syncMe(x.lg, p);
-    return watching(x, proAsk(x, p, id, mode, o?.earn));
+    return watching(x, fitAsk(x, p, proAsk(x, p, id, mode, o?.earn)));
   },
 
   sim: simGame,
@@ -201,7 +204,7 @@ export const kit: WorldKit<HoopsWorld> = {
       syncMe(w.lg, p);
       proPlayed(w, p, id, result, log);
     }
-    return finish(w, log);
+    return finish(w, p, log);
   },
 
   season: (w, p) => seasonView(w, p),
@@ -239,6 +242,8 @@ export const kit: WorldKit<HoopsWorld> = {
     else trust(w, by / 8, 0);
     return w;
   },
+
+  mend: (w, p) => fitNumbers(w, p.num),
 
   card(w, p) {
     const n = this.now(w, p);

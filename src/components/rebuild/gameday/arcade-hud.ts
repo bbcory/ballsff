@@ -132,10 +132,50 @@ export function drawArcade(c: CanvasRenderingContext2D, st: Stage, sim: PlaySim,
   }
 }
 
+/** Who has FIRE: flames round the feet of everybody on that side, and a streak behind a man who runs. Gone with the play. */
+export function drawFire(c: CanvasRenderingContext2D, st: Stage, sim: PlaySim, clock: number) {
+  if (sim.result || (!sim.lit.o && !sim.lit.d)) return;
+  c.save();
+  c.globalCompositeOperation = "lighter";
+  c.lineCap = "round";
+  for (const e of sim.ents) {
+    if (!sim.lit[e.side]) continue;
+    const p = st.project(e.x, e.y, 0);
+    if (!p[3]) continue;
+    const flick = 1 + Math.sin(clock * 17 + e.x * 3 + e.y) * 0.12;
+    const r = Math.max(9, p[2] * 0.95) * flick;
+    const speed = Math.hypot(e.vx, e.vy);
+    if (speed > 2.5) {
+      const back = st.project(e.x - e.vx * 0.22, e.y - e.vy * 0.22, 0);
+      if (back[3]) {
+        c.strokeStyle = "rgba(255,106,20,0.55)";
+        c.lineWidth = r * 0.55;
+        c.beginPath();
+        c.moveTo(p[0], p[1]);
+        c.lineTo(back[0], back[1]);
+        c.stroke();
+      }
+    }
+    c.fillStyle = "rgba(255,110,20,0.28)";
+    c.beginPath();
+    c.ellipse(p[0], p[1], r, r * 0.45, 0, 0, Math.PI * 2);
+    c.fill();
+    // (The near half only, so it never crosses his legs.)
+    c.strokeStyle = "rgba(255,150,40,0.95)";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.ellipse(p[0], p[1], r, r * 0.45, 0, 0, Math.PI);
+    c.stroke();
+  }
+  c.restore();
+}
+
 /** The words for a thing that just happened, over the man it happened to. */
 export function arcadeWord(e: string): { id: string; text: string; big: boolean } | null {
   const [k, a = "", b = "", c = "", how = ""] = e.split(":");
   if (k === "beat") return a === "dodge" ? { id: b, text: how === "2" ? "SLIPPED HIM!" : "GOT AWAY", big: how === "2" } : { id: c, text: how === "2" ? ({ juke: "BROKE HIS ANKLES!", spin: "SPUN HIM!", power: "GET OFF ME!", hurdle: "OVER HIM!" }[a] ?? "WHIFF!") : "GOT BY", big: how === "2" };
+  // (Only when the dice say it was FIRE: sim.ts.)
+  if (k === "fired") return { id: b, text: a === "broke" ? "FIRE: BROKE THE TACKLE" : a === "catch" ? "FIRE: HELD ON" : "FIRE: MADE THE TACKLE", big: true };
   if (k === "bighit") return { id: a, text: "BIG HIT!", big: true };
   return null;
 }
