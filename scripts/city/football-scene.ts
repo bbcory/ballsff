@@ -130,7 +130,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   }
   bar([-GATE.x, GATE.bar, 0], [GATE.x, GATE.bar, 0], 0.4, YELLOW, 0.4, { glow: c3(1.5, 1.0, 0.28) });
   for (const x of [-7.6, 7.6]) bar([x, GATE.bar, 0], [x, GATE.bar + 1.2, 0], 0.07, col("#2b2f36"));
-  G.wall([-9.4, GATE.bar + 0.9, 0.12], [9.4, GATE.bar + 0.9, 0.12], 3.57, W.gate, { cell: 3, glow: c3(1.7, 1.35, 0.8) });
+  // (`flat`: its front looks away from the sun, and by day the name sank into the blue shade.)
+  G.wall([-9.4, GATE.bar + 0.9, 0.12], [9.4, GATE.bar + 0.9, 0.12], 3.57, W.gate, { cell: 3, flat: c3(1.2, 1.05, 0.85), glow: c3(1.7, 1.35, 0.8) });
   G.wall([9.4, GATE.bar + 0.9, -0.12], [-9.4, GATE.bar + 0.9, -0.12], 3.57, W.gate, { cell: 3, glow: c3(1.7, 1.35, 0.8) });
   // The kid's tee by the left post: there by night too.
   tube(-6.5, 12, 0, 0.35, 0.5, 0.3, col("#e8735a"), {}, 8);

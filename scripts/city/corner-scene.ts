@@ -700,7 +700,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const [x0, x1, y0, y1, z] = [-23.2, -15.6, 12.6, 31.2, -100.4];
     const iron = col("#23302f");
     slab(x0 - 0.15, x1 + 0.15, y0 - 0.15, y1 + 0.15, z - 0.5, z - 0.05, col("#1b2140"));
-    F.wall([x0, y0, z], [x1, y0, z], y1 - y0, L.packTall, { cell: 9, k: 1.7, glow: c3(1.3, 1.15, 0.85) });
+    F.wall([x0, y0, z], [x1, y0, z], y1 - y0, L.packTall, { cell: 9, k: 1.7, flat: c3(1.2, 1.05, 0.85), glow: c3(1.3, 1.15, 0.85) });
     for (const y of [y0 + 2, y1 - 2]) bar([-24.4, y, z - 0.3], [x0, y, z - 0.3], 0.12, iron);
     halos.push({ at: [(x0 + x1) / 2, 22, z + 0.6], size: 17, kind: 0, c: c3(0.45, 0.33, 0.16) });
   }

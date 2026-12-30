@@ -39,13 +39,13 @@ const step = (a: number, b: number, x: number) => {
   return k * k * (3 - 2 * k);
 };
 type Three = [number, number, number];
-/** Hour, and what the sun's color is then. Evening: gold, copper, rose, then blue. Morning: blue, pale rose, pale gold. */
+/** Hour, and what the sun's color is then. Evening: gold, copper, rose, then blue. Morning: blue, pale rose, then fresh and a little cool. */
 const TINTS: [number, Three][] = [
   [0, [0.5, 0.56, 0.8]],
   [5, [0.5, 0.56, 0.8]],
   [6, [0.78, 0.66, 0.78]],
   [6.8, [1.02, 0.84, 0.72]],
-  [8, [1, 0.97, 0.92]],
+  [8, [0.95, 0.99, 1.06]],
   [9.5, [1, 1, 1]],
   [16.5, [1, 1, 1]],
   [18.2, [1.12, 0.88, 0.6]],
@@ -78,7 +78,7 @@ const SHADE: Three = [0.7, 0.66, 0.94];
 const LAST = typeof location === "undefined" || new URLSearchParams(location.search).get("last") !== "0";
 export const highSun = (l: DayLook): number => (LAST ? step(0.5, 1, l.sun) * (1 - Math.min(1, l.n * 2)) * (1 - Math.min(1, l.glow * 2)) * (1 - (l.gray ?? 0)) : 0);
 /** (Dec 30: the shade had been lifted to 3.6 times and the sunny walls made blue, until one was as bright as the other. Now the sun is warm and the shade clearly under it, cool, but never black.) */
-const HIGH = { shade: [2.5, 2.15, 1.65] as Three, walls: [1.16, 1.06, 1.0] as Three, people: 1.5 };
+const HIGH = { shade: [2.5, 2.15, 1.65] as Three, walls: [1.12, 1.12, 1.22] as Three, people: 1.5 };
 /** The color of what the sun doesn't reach: the hour's own, and in the evening (and a little in the morning) the sky's. Gone before the lamps' night takes over. */
 export function shadeTint(l: DayLook): Three {
   const k = l.glow * (l.morning ? 0.5 : 1) * Math.max(0, 1 - 2 * l.n) * (1 - (l.gray ?? 0));
