@@ -275,7 +275,7 @@ export function wordOf(hs: HsState, ab: string): string {
   if (!hs.offers.includes(ab)) return "Watching";
   return hs.visits.includes(ab) || hs.promise[ab] || (hs.interest[ab] ?? 0) >= ALL_IN ? "All in on you" : "Wants you";
 }
-const ALL_IN = 62;
+const ALL_IN = 92;
 
 /** "Colleges after you": every offer, the keenest first, then the schools still looking. */
 export function boardOf(hs: HsState, pos: string): { name: string; c: string; offer: boolean; word: string; sub?: string; me?: boolean }[] {
