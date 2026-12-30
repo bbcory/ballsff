@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { pullOf, RING, type Pull } from "@/lib/rebuild/play/kick-hand";
 import { kicksTaken, ringTime, tookKick } from "@/lib/rebuild/play/kick-prefs";
+import { localDelta, localXY } from "./sideways";
 
 export function KickByHand({
   title,
@@ -87,7 +88,9 @@ export function KickByHand({
       style={{ touchAction: "none" }}
       onPointerDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
-        if (down.current || done.current || e.clientX - r.left < r.width / 2) return;
+        // (A phone held upright has the game lying on its side: the thumb is read the way the picture is.)
+        const [px, , pw, ph] = localXY(e.clientX, e.clientY, r);
+        if (down.current || done.current || px < pw / 2) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         down.current = {
           id: e.pointerId,
@@ -96,14 +99,13 @@ export function KickByHand({
           dx: 0,
           dy: 0,
           since: 0,
-          full: Math.max(80, Math.min(150, r.height * 0.28)),
+          full: Math.max(80, Math.min(150, ph * 0.28)),
         };
       }}
       onPointerMove={(e) => {
         const d = down.current;
         if (!d || d.id !== e.pointerId) return;
-        d.dx = e.clientX - d.x;
-        d.dy = e.clientY - d.y;
+        [d.dx, d.dy] = localDelta(e.clientX - d.x, e.clientY - d.y);
         if (!d.since && d.dy > d.full * RING.start) {
           d.since = performance.now();
           setWound(true);

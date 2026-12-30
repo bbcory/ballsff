@@ -83,7 +83,7 @@ export function kickCam(s: KickShot, t: number, ball: Spot, man?: { x: number; y
     w = want({ lift, fx: 20, fy, back, height: 4.2, ahead: up ? Math.max(10, ball.y - fy) : look - fy, lookUp: up ? Math.max(1.5, ball.z * 0.85) : atGoal(s.kind) ? 3.2 : 1.5 });
   } else if (name === "flight") {
     // (A kick at goal climbs fast: every part of the camera keeps up, not only where it stands.)
-    w = want({ fx: ball.x, fy: ball.y, back: 14, height: Math.max(6, ball.z + 2.5), ahead: 4, lookUp: ball.z, ...(atGoal(s.kind) ? { rate: 14 } : {}) });
+    w = want({ fx: ball.x, fy: ball.y, back: 14, height: Math.max(6, ball.z + 2.5), ahead: 4, lookUp: ball.z, ...(atGoal(s.kind) ? { rate: 14, lookUp: ball.z + 3.5 } : {}) });
   } else if (name === "side") {
     // (From beyond the sideline, level with the ball.)
     w = want({ fx: 20, fy: ball.y, back: 30, height: 8, ahead: 0, orbit: Math.PI / 2, round: true, lookUp: ball.z * 0.8 });
