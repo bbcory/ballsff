@@ -4,7 +4,7 @@
  */
 import { LIVE, OWN, type OwnId } from "./base";
 
-const WORDS: Partial<Record<OwnId, string>> = {
+const WORDS: Record<OwnId, string> = {
   "sig.downhill": "Dribble moves don't slow you down. Make one on the run and keep going at the rim.",
   "hot.fin": "Run at the rim and dunk from the lit line.",
   "pure.fin": "Go up into your man and he bounces off. Not if he is standing still in front of you.",
@@ -14,6 +14,12 @@ const WORDS: Partial<Record<OwnId, string>> = {
   "sig.maestro": "Throw it up to anybody near the rim with a ring under him, even if he is covered.",
   "hot.ply": "Two different dribble moves in a row can put your man on the floor.",
   "pure.ply": "Open teammates glow. Pass to one and he shoots right away.",
+  "sig.lockin": "Cut your man off and his dribble is dead: he can only pass or shoot.",
+  "hot.def": "Press BLOCK from across the lane and you fly over to the shot.",
+  "pure.def": "Miss a steal and you're right back in front of him. Reach again.",
+  "sig.glass": "A ring shows you where the rebound comes down. Get there first.",
+  "hot.reb": "Missed it? Jump again right away, before anybody else is up.",
+  "pure.reb": "Grab the rebound and pass at once: it flies up the floor to your runner.",
 };
 export const wordsOf = (id: string): string | undefined => (id in OWN && LIVE.has(OWN[id as OwnId].kind) ? WORDS[id as OwnId] : undefined);
 /** Has these say the new line wherever theirs is read, as soon as (and only while) their kind is live. */

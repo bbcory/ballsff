@@ -34,11 +34,13 @@ export const OWN: Record<OwnId, { name: string; kind: Take }> = {
   "hot.reb": { name: "Second Chance", kind: "reb" },
   "pure.reb": { name: "Board Boss", kind: "reb" },
 };
+/** THE switch, for all fifteen at once: true = each does its own thing in Career, false = as it was. */
+export const NEW_TAKEOVERS = false as boolean;
 /**
- * The kinds where all three do their own thing: what they shared (takeover.ts FULL), the badge numbers and the old signature numbers are gone there. A kind goes in
- * only when all three of it are built and measured, or one of them would still do the old thing. (Tests and films put a kind in for themselves, and take it out again.)
+ * The kinds where all three do their own thing: what they shared (takeover.ts FULL), the badge numbers and the old signature numbers are gone there. All or none by
+ * the switch above. (Tests, counts and films put a kind in for themselves, and take it out again.)
  */
-export const LIVE = new Set<Take>();
+export const LIVE = new Set<Take>(NEW_TAKEOVERS ? ["fin", "sht", "ply", "def", "reb"] : []);
 
 /** Is it his own man, with a takeover on that has its own thing? Then which one. */
 export function own(sim: HoopSim, e: Ent | null | undefined): OwnId | null {
