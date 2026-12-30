@@ -1440,6 +1440,10 @@ export class Arena {
     this.end6.set(this.glee.far ? 1 : 0, a >= 0 && a < 1.4 ? Math.sin((a / 1.4) * Math.PI) ** 2 * 0.8 : 0);
   }
 
+  /** What was being celebrated is over: the signs are themselves again and no more paper comes down. */
+  quiet() {
+    this.until = this.rain = 0;
+  }
   private score: { x: number; z: number; e: number } | null = null;
   private inWhite = WHITE;
   private paper: THREE.Color[] = [];
