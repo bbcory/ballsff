@@ -2944,6 +2944,7 @@ export class Stage {
     if (sim.o.take) (this.takeShow ??= new TakeShow(this.scene, HALF, () => this.ghost()));
     this.takeShow?.step(sim);
     this.lineMarks(sim, clock);
+    this.moments(sim, clock);
     this.aimMarks(sim, clock);
     // (The runner's, Sees It First: the men who are about to get to him, red.)
     const foes = sim.o.take?.what === "seer", seen = sim.o.take?.what === "xray" ? sim.foresee() : foes ? sim.hunters().map((g) => ({ ...g, open: false })) : [];
@@ -2952,7 +2953,7 @@ export class Stage {
       const color = foes ? 0xff6a55 : g.open ? 0xffd21f : 0x7fd4ff, beat = g.open ? 1 + Math.sin(clock * 12) * 0.08 : 1;
       man.visible = true;
       man.position.set(g.x - HALF, 0, -g.y);
-      man.scale.setScalar((g.open ? 2.9 : 2.3) * beat);
+      man.scale.setScalar((foes ? 1.75 : g.open ? 2.9 : 2.3) * beat);
       // He runs the way he is headed, turned a little so his stride shows from behind the passer.
       const from = sim.byId.get(g.id);
       if (from) man.rotation.y = Math.atan2(g.x - from.x, -(g.y - from.y)) + (g.x > from.x ? -0.7 : 0.7);
@@ -2964,7 +2965,7 @@ export class Stage {
       (man.userData["arms"] as THREE.Group[]).forEach((arm, k) => (arm.rotation.x = Math.sin(clock * 11 + k * Math.PI) * 1.1));
       const mat = man.userData["mat"] as THREE.MeshBasicMaterial;
       mat.color.setHex(color, THREE.SRGBColorSpace);
-      mat.opacity = g.open ? 0.85 : 0.6;
+      mat.opacity = foes ? 0.5 : g.open ? 0.85 : 0.6;
       this.ring(g.x, g.y, g.open ? 2.2 : 1.5, color, 1);
       this.ring(g.x, g.y, g.open ? 2.2 : 1.5, color, 0.35, true);
       // Dots from the man to where he is going.
@@ -2986,18 +2987,13 @@ export class Stage {
       this.ring(man.x, man.y, 0.6 + age * 3, color, 0.8 * (1 - age / 0.7));
       if (age < 0.08) this.sparks.burst(man.x - HALF, 1, -man.y, 30, 6, color, 0.3, 4);
     };
-    if (what === "pocket" && live) {
-      // His blockers dig in: gold underfoot wherever one has hold of a man.
-      for (const e of sim.ents) if (e.side === "d" && e.blk) {
-        const b = sim.byId.get(e.blk);
-        if (b) (this.ring(b.x, b.y, 0.9, 0xffd21f, 0.9), this.ring(b.x, b.y, 0.9, 0xffd21f, 0.3, true));
-      }
-    }
     if (what === "calm" && live) {
       // Ice under his feet, and it spreads when somebody is on him.
       const hot = sim.pressure > 0.55, beat = 1 + Math.sin(clock * (hot ? 9 : 3)) * 0.07;
-      this.ring(qb.x, qb.y, (hot ? 1.9 : 1.2) * beat, 0x8fe9ff, 0.95);
-      this.ring(qb.x, qb.y, hot ? 1.9 : 1.2, 0x8fe9ff, hot ? 0.45 : 0.25, true);
+      // (Deep blue and filled: pale ice read as the ring he always has.)
+      this.ring(qb.x, qb.y, (hot ? 2.4 : 1.7) * beat, 0x0a8cff, 1);
+      this.ring(qb.x, qb.y, (hot ? 2.1 : 1.45) * beat, 0x6fdcff, 1);
+      this.ring(qb.x, qb.y, hot ? 2.4 : 1.7, 0x0a8cff, hot ? 0.6 : 0.4, true);
       if (hot) this.sparks.emit(qb.x - HALF + Math.sin(clock * 23) * 0.8, 0.2, -qb.y + Math.cos(clock * 17) * 0.8, 0, 1.6, 0, 0xcdf4ff, 0.22, 0);
     }
     // (Still to be used: a ring that goes once it has been.)
@@ -3005,6 +3001,127 @@ export class Stage {
     if (what === "keep" && !sim.takeMemo["met"] && sim.ball.held === qb.id && (live || sim.phase === "run")) this.ring(qb.x, qb.y, 1.4 + Math.sin(clock * 5) * 0.1, 0xff8a1f, 0.95);
     burst(sim.takeMemo["slipAt"], 0x46f0b0);
     burst(sim.takeMemo["shrugAt"], 0xff8a1f);
+  }
+
+  private fx: {
+    dim: THREE.Mesh; flash: THREE.Mesh; frost: THREE.Mesh; chill: THREE.Mesh; wall: THREE.Mesh; image: THREE.Group; shell: THREE.Mesh; shards: THREE.Mesh[];
+  } | null = null;
+  /** When each picture started (stage clock), and where. A new play starts over. */
+  private fxFor: { sim: PlaySim; cold?: number; slip?: { at: number; x: number; y: number }; shrug?: number } | null = null;
+
+  private fxMake() {
+    const mesh = (geo: THREE.BufferGeometry, color: number, order: number, add = true) => {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, ...(add ? { blending: THREE.AdditiveBlending } : {}) }));
+      (m.material as THREE.MeshBasicMaterial).color.setHex(color, THREE.SRGBColorSpace);
+      m.renderOrder = order;
+      m.visible = false;
+      m.frustumCulled = false;
+      this.scene.add(m);
+      return m;
+    };
+    // (The wall: solid light most of the way up, gone at its top. Not added light: on green grass in daylight that washed out to nothing.)
+    const sheet = new THREE.PlaneGeometry(1, 1, 1, 10).translate(0, 0.5, 0), at = sheet.getAttribute("position");
+    sheet.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: at.count }, (_, i) => [1, 1, 1, Math.min(1, (1 - at.getY(i)) / 0.4)]).flat(), 4));
+    const wall = mesh(sheet, 0xffc400, 5, false);
+    (wall.material as THREE.MeshBasicMaterial).vertexColors = true;
+    wall.material && ((wall.material as THREE.MeshBasicMaterial).depthTest = true);
+    const image = this.ghost();
+    image.visible = false;
+    return (this.fx = {
+      dim: mesh(new THREE.PlaneGeometry(6, 6), 0x02061a, 4, false),
+      flash: mesh(new THREE.SphereGeometry(1, 24, 16), 0x7fd8ff, 6),
+      frost: mesh(new THREE.CapsuleGeometry(0.62, 1.3, 6, 16), 0x3aa8ff, 7),
+      chill: mesh(new THREE.SphereGeometry(0.5, 16, 12), 0x8fe4ff, 7),
+      wall,
+      image,
+      shell: mesh(new THREE.IcosahedronGeometry(1.5, 1), 0xff7a10, 6),
+      shards: Array.from({ length: 14 }, () => mesh(new THREE.TetrahedronGeometry(0.34), 0xff8a1f, 7)),
+    });
+  }
+
+  /**
+   * The one picture each takeover has when its moment comes, big enough to be told apart without its name: Ice Cold a cold flash in a darkened half
+   * second, Unrushed a wall of gold before the line that runs down with his extra second, Escape Artist a teal man left in the rusher's arms, Keep It
+   * Yourself an orange shell that breaks on the first tackler. Only what the game has decided is shown.
+   */
+  private moments(sim: PlaySim, clock: number) {
+    const what = sim.o.take?.what;
+    if (what !== "calm" && what !== "pocket" && what !== "slip" && what !== "keep" && !this.fx) return;
+    const f = this.fx ?? this.fxMake(), qb = sim.qb, live = sim.phase === "live";
+    for (const m of [f.dim, f.flash, f.frost, f.chill, f.wall, f.image, f.shell, ...f.shards]) m.visible = false;
+    if (this.fxFor?.sim !== sim) this.fxFor = { sim };
+    const now = this.fxFor, fade = (m: THREE.Mesh, alpha: number) => ((m.visible = alpha > 0.01), ((m.material as THREE.MeshBasicMaterial).opacity = alpha));
+    if (what === "calm") {
+      if (sim.takeMemo["hotThrow"] === 1) now.cold ??= clock;
+      const age = now.cold === undefined ? 9 : clock - now.cold;
+      if (age < 0.9) {
+        const k = age < 0.5 ? 1 : 1 - (age - 0.5) / 0.4;
+        this.camera.getWorldDirection(f.dim.position).multiplyScalar(1).add(this.camera.position);
+        f.dim.quaternion.copy(this.camera.quaternion);
+        fade(f.dim, 0.5 * k);
+        f.flash.position.set(qb.x - HALF, 1, -qb.y);
+        f.flash.scale.setScalar(0.8 + age * 11);
+        fade(f.flash, 0.55 * Math.max(0, 1 - age / 0.45));
+        f.frost.position.set(qb.x - HALF, 1.2, -qb.y);
+        fade(f.frost, 0.75 * k);
+        f.chill.position.set(sim.ball.x - HALF, Math.max(0.6, sim.ball.z + 1), -sim.ball.y);
+        fade(f.chill, 0.9 * k);
+        this.sparks.emit(sim.ball.x - HALF, Math.max(0.6, sim.ball.z + 1), -sim.ball.y, 0, 0.5, 0, 0xcdf4ff, 0.4, 0);
+      }
+    }
+    if (what === "pocket" && live && sim.ball.held === qb.id) {
+      let first = Infinity, x0 = Infinity, x1 = -Infinity, y = -Infinity;
+      for (const e of sim.ents) {
+        if (e.side === "d" && e.winAt !== undefined) first = Math.min(first, e.winAt);
+        const r = e.side === "o" && e.mark ? sim.byId.get(e.mark) : undefined;
+        if (r && r.side === "d" && r.pose === "rush") (x0 = Math.min(x0, e.x)), (x1 = Math.max(x1, e.x)), (y = Math.max(y, e.y, r.y));
+      }
+      // (`first` has the extra second in it: full until the second starts, gone when it is spent.)
+      const left = Math.min(1, Math.max(0, first - sim.t));
+      if (x1 > x0 && left > 0) {
+        f.wall.position.set((x0 + x1) / 2 - HALF, 0, -(y + 0.5));
+        f.wall.scale.set(x1 - x0 + 5, 2 + 4 * left, 1);
+        fade(f.wall, (0.45 + 0.4 * left) * (0.92 + Math.sin(clock * 8) * 0.08) * Math.min(1, 0.25 + left));
+        this.ring((x0 + x1) / 2, y + 0.5, 0.3, 0xffc400, 1, true);
+      }
+    }
+    if (what === "slip") {
+      const at = sim.takeMemo["slipAt"];
+      if (at !== undefined && !now.slip) {
+        // (Left where the man who grabbed for him is: that is who has it.)
+        const e = sim.ents.filter((d) => d.side === "d" && d.stun > 0).sort((a, b) => Math.hypot(a.x - qb.x, a.y - qb.y) - Math.hypot(b.x - qb.x, b.y - qb.y))[0];
+        const d = e ? Math.hypot(e.x - qb.x, e.y - qb.y) || 1 : 1;
+        now.slip = { at: clock, x: qb.x + (e ? ((e.x - qb.x) / d) * 1.8 : 1.8), y: qb.y + (e ? ((e.y - qb.y) / d) * 1.8 : 0) };
+      }
+      const age = now.slip ? clock - now.slip.at : 9;
+      if (now.slip && age < 1.2) {
+        f.image.visible = true;
+        f.image.position.set(now.slip.x - HALF, 0, -now.slip.y);
+        f.image.scale.setScalar(2.4);
+        const mat = f.image.userData["mat"] as THREE.MeshBasicMaterial;
+        mat.color.setHex(0x2affc0, THREE.SRGBColorSpace);
+        mat.opacity = 0.85 * Math.min(1, (1.2 - age) / 0.5);
+        this.ring(now.slip.x, now.slip.y, 1.5, 0x46f0b0, mat.opacity, true);
+      }
+    }
+    if (what === "keep" && sim.ball.held === qb.id && (live || sim.phase === "run")) {
+      const at = sim.takeMemo["shrugAt"], man = f.shell.position.set(qb.x - HALF, 1.2, -qb.y);
+      if (at === undefined) {
+        f.shell.rotation.y = clock * 1.5;
+        const m = f.shell.material as THREE.MeshBasicMaterial;
+        m.wireframe = true;
+        fade(f.shell, 0.7);
+      } else now.shrug ??= clock;
+      const age = now.shrug === undefined ? 9 : clock - now.shrug;
+      if (age < 0.7)
+        f.shards.forEach((m, i) => {
+          const a = (i / f.shards.length) * Math.PI * 2, out = 1.4 + age * 8;
+          m.position.set(man.x + Math.cos(a) * out, 1.2 + Math.sin(i * 2.3) * 0.8 + age * (i % 3), man.z + Math.sin(a) * out);
+          m.rotation.set(clock * 9 + i, clock * 7, 0);
+          m.scale.setScalar(2 - age * 2);
+          fade(m, 1 - age / 0.7);
+        });
+    }
   }
 
   /** The accuracy takeovers, the audible and the broken play on the grass. */
@@ -3039,6 +3156,27 @@ export class Stage {
     }
   }
 
+  /**
+   * The takeovers that have no move of their own (takes/): what flew, where, as it worked. Only what one can see there anyway: turf under a foot, a clash of pads, never a word.
+   */
+  private sees(sim: PlaySim, ev: string) {
+    const t = sim.o.take, [word, a, b] = ev.split(":"), his = t ? sim.byId.get(t.by) : undefined;
+    if (!t || !his) return;
+    const GRASS = 0x8fd47f, DUST = 0xd8c39a, STEEL = 0xdfe7f2, at = (id: string | undefined, high: number, n: number, col: number, fast = 6) => {
+      const e = id ? sim.byId.get(id) : undefined;
+      if (e) this.sparks.burst(e.x - HALF, high, -e.y, n, fast, col, 0.55, 16);
+    };
+    const big = (k: number) => (this.hype = Math.max(this.hype, k));
+    if (word === "frenzy") at(t.by, 0.15, 24, GRASS, 7), big(0.6);
+    else if (word === "pile") at(t.by, 0.9, 12, DUST, 6), big(0.9);
+    else if (ev === "broken" && t.what === "armor") at(t.by, 1.3, 26, STEEL, 8), big(0.7);
+    else if (word === "shook" && a === t.by && t.what === "slot") at(b, 0.15, 24, GRASS), big(0.6);
+    else if (word === "pancake" && t.what === "angry") at(a, 0.3, 14, DUST, 6), big(1);
+    else if (word === "wide") at(a, 1.2, 20, STEEL), at(b, 1.2, 20, STEEL), big(0.6);
+    else if (word === "shove") at(b, 1.2, 22, STEEL), big(0.5);
+    else if (word === "scares") at(b, 2, 18, STEEL);
+    else if (word === "convoy") big(1);
+  }
   /** The defense's takeovers (takes/def.ts): the moment it worked, where it happened. True: that was it, and the ordinary glitter stays away. */
   private shows(sim: PlaySim, ev: string): boolean {
     const t = sim.o.take, [word, id] = ev.split(":"), me = t && id === t.by ? sim.byId.get(id) : undefined;
@@ -3299,8 +3437,8 @@ export class Stage {
   events(sim: PlaySim, events: string[]) {
     // (What a runner's takeover is seen by: takes/rb.ts.)
     const his = sim.o.take?.what;
-    if (his === "ankles") void want("nfl-lay");
-    else if (his === "dozer") void want("nfl-knockouts");
+    if (his === "ankles" || his === "freight") void want("nfl-lay");
+    else if (his === "dozer" || his === "angry") void want("nfl-knockouts");
     else if (his === "reel") void Promise.all([want("nfl-fpark"), want("nfl-wild")]);
     if (events.length && !sim.free && (parkField() || (this.career && arcadeFootball()))) void want("nfl-lay");
     for (const ev of events) {
@@ -3386,6 +3524,7 @@ export class Stage {
       if (ev === "td" || ev === "pick" || ev === "fumble" || ev.startsWith("ko:")) this.hype = 1;
       else if (ev === "sack" || ev === "catch" || ev === "broken" || ev === "truck") this.hype = Math.max(this.hype, 0.55);
       const st = (id: string | undefined | null, slot: string) => this.style(id, slot);
+      this.sees(sim, ev);
       // (Cutback King: the turf flies where he plants and goes the other way.)
       if (ev.startsWith("cutback:") && car) this.sparks.burst(car.x - HALF, 0.15, -car.y, 34, 6, 0x8fd47f, 0.6, 20), (this.hype = Math.max(this.hype, 0.7));
       if (this.real && this.made(sim, ev)) continue;
@@ -3394,7 +3533,8 @@ export class Stage {
       else if (ev === "truck") rig(car?.id)?.start("truck", 0.5, 1, st(car?.id, "power"));
       else if (ev === "spin") rig(car?.id)?.start("spin", 0.42, (car?.vx ?? 0) >= 0 ? 1 : -1, st(car?.id, "spin"));
       else if (ev === "dive") rig(car?.id)?.start("dive", 0.6, 1, st(car?.id, "dive"));
-      else if (ev === "broken" || ev === "ankles") rig(car?.id)?.start("stumble", 0.5);
+      // (Body Armor: an arm on him doesn't make him stagger.)
+      else if ((ev === "broken" && sim.o.take?.what !== "armor") || ev === "ankles") rig(car?.id)?.start("stumble", 0.5);
       else if (ev === "lunge") {
         rig(sim.userDef)?.start("tackle", 0.6, 1, st(sim.userDef, "tackle"));
         if (sim.userDef && st(sim.userDef, "tackle") !== "wrap") this.laid.add(sim.userDef);
@@ -5226,6 +5366,24 @@ export class Stage {
       this.laid.add(f.id);
       return r.show("koTruck", { hold: true, in: 0.08, out: 0.3, ground: { x: r.spot[0], y: r.spot[1], face: Math.atan2(by.x - f.x, by.y - f.y) } });
     }
+    if (ev.startsWith("pancake:") && sim.o.take?.what === "angry") {
+      // Angry Runner (takes/rb.ts): his block puts the man on his back.
+      const f = sim.byId.get(ev.slice(8)), r = f && this.rigs.get(f.id), him = this.rigs.get(sim.o.take.by);
+      if (!f || !r || !him || !has("koTruck", "nfl")) return false;
+      r.lost = true;
+      this.laid.add(f.id);
+      return r.show("koTruck", { hold: true, in: 0.08, out: 0.3, ground: { x: r.spot[0], y: r.spot[1], face: Math.atan2(him.spot[0] - r.spot[0], him.spot[1] - r.spot[1]) } });
+    }
+    if (ev.startsWith("drag:")) {
+      // Freight Train (takes/rb.ts): the man hangs on to him from behind and comes along, his arms round him and his legs on the grass, for as long as it lasts.
+      const [, by, who] = ev.split(":"), r = who ? this.rigs.get(who) : undefined, him = by ? this.rigs.get(by) : undefined;
+      if (!r || !him || !has("lyDragb", "nfl")) return false;
+      this.sparks.burst(r.spot[0] - HALF, 0.15, -r.spot[1], 16, 4, 0x8fd47f, 0.5, 18);
+      this.hype = Math.max(this.hype, 0.8);
+      // (Bent forward, his legs working: the front half of the same two-man move, long before his knees go.)
+      him.show("lyDrag", { in: 0.1, out: 0.12, speed: 0.4 });
+      return r.show("lyDragb", { in: 0.08, out: 0.1, speed: 0.4 });
+    }
     if (ev.startsWith("beat:") && !ev.startsWith("beat:dodge:")) {
       const [, by, , who, how] = ev.split(":");
       const f = who ? sim.byId.get(who) : undefined;
@@ -5243,7 +5401,7 @@ export class Stage {
       if (his === "dozer" && by === "power" && run && has("koTruck", "nfl")) {
         r.lost = true;
         this.laid.add(f.id);
-        this.sparks.burst(r.spot[0] - HALF, 0.4, -r.spot[1], 22, 5, 0xd8c39a, 0.5, 18);
+        this.sparks.burst(r.spot[0] - HALF, 0.4, -r.spot[1], 9, 4, 0xd8c39a, 0.45, 18);
         this.hype = 1;
         return r.show("koTruck", { hold: true, in: 0.08, out: 0.3, ground: { x: r.spot[0], y: r.spot[1], face: Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1]) } });
       }
@@ -6575,28 +6733,34 @@ export class Stage {
   /** Career: what the man he is playing needs to see on the grass. His route, his block, the quarterback's eyes, the end he reads. */
   /** What a defender's takeover lets him see (takes/def.ts): the run's way at the snap, run or pass and which side, one man's route, where the ball comes down. */
   private foretells(sim: PlaySim, id: string, clock: number) {
-    const t = sim.o.take, rb = this.ribbons, play = sim.o.play;
-    if (!t || t.by !== id) return;
-    const pre = sim.phase === "pre" || sim.phase === "motion", run = play.run, back = sim.runner ?? sim.ents.find((e) => e.side === "o" && e.role === "RB");
+    const t = sim.o.take, rb = this.ribbons, play = sim.o.play, e = sim.byId.get(id);
+    if (!t || t.by !== id || !e) return;
+    const pre = sim.phase === "pre" || sim.phase === "motion", run = play.run, back = sim.runner ?? sim.ents.find((x) => x.side === "o" && x.role === "RB");
     // (A fake shows what it is meant to show: a run up the middle.)
     const way: [number, number] | null = run ? [run.aim[0], run.aim[1]] : play.pa && back ? [back.x, 3] : null;
     if (t.what === "downhill" && way && back && !pre && sim.t < 1.1 && (sim.phase === "run" || sim.phase === "live")) rb.path([[back.x, Math.min(back.y, 0)], way, [way[0], way[1] + 4]], 0.9, 0xffc933, 0.55, 0.5);
     if (t.what === "sawit" && pre) {
-      const y = 1.6 + Math.sin(clock * 5) * 0.15;
-      if (way) {
-        const side = Math.abs(way[0] - sim.qb.sx) < 2 ? 0 : Math.sign(way[0] - sim.qb.sx);
-        rb.arrow(sim.qb.sx + side * 2, y, sim.qb.sx + side * 6, y + (side ? 0.6 : 3.4), 1.5, 0xffc933, 0.95);
-      } else rb.arrow(sim.qb.sx, y, sim.qb.sx, y + 6, 1.5, 0x7fd4ff, 0.95);
+      // (Toward him: up the middle or around a side; a pass is blue and goes deep.)
+      const y = 1.4 + Math.sin(clock * 5) * 0.15, side = way && Math.abs(way[0] - sim.qb.sx) >= 2 ? Math.sign(way[0] - sim.qb.sx) : 0, x = sim.qb.sx, col = way ? 0xffc933 : 0x7fd4ff;
+      const to: [number, number] = way ? (side ? [x + side * 7, y + 2.6] : [x, y + 5]) : [x, y + 10], from: [number, number] = [x + side * 1.5, y];
+      rb.path([from, to], 0.75, col, 0.85);
+      rb.arrow(from[0], from[1], to[0] + (to[0] - from[0]) * 0.12, to[1] + (to[1] - from[1]) * 0.12, 2.1, col, 0.95);
     }
     if (t.what === "knows" && pre) {
-      // One of them, the same one throughout the down.
-      const men = sim.targets.filter((r) => sim.guide(r).length > 1), one = men[(Math.round(sim.o.los) + play.id.length) % Math.max(1, men.length)];
-      if (one) rb.path(sim.guide(one), 0.26, 0xffc933, 0.85, 0.7);
+      // One of them, the one lined up nearest to him. (Not the back: his way is hidden behind the line.)
+      const one = sim.targets.filter((r) => r.role !== "RB" && sim.guide(r).length > 1).sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0], g = one ? sim.guide(one) : [];
+      if (one && g.length > 1) {
+        const [a, b] = [g[g.length - 2]!, g[g.length - 1]!];
+        rb.path(g, 0.5, 0xffc933, 0.9);
+        rb.arrow(a[0], a[1], b[0], b[1], 1.6, 0xffc933, 0.95);
+        this.ring(one.x, one.y, 1.3, 0xffc933, 0.9);
+      }
     }
-    const air = sim.ball.air;
-    if (t.what === "sees" && air) {
-      this.ring(air.x1, air.y1, 1.1 + 0.15 * Math.sin(clock * 9), 0xffd21f, 0.95);
-      this.ring(air.x1, air.y1, 0.5, 0xffd21f, 0.4, true);
+    // (Where the ball comes down everybody sees once it is in the air. He sees where it would, while the passer still has it.)
+    const at = t.what === "sees" ? sim.mightLand() : null;
+    if (at) {
+      this.ring(at[0], at[1], 1.5 + 0.15 * Math.sin(clock * 9), 0xffd21f, 0.95);
+      this.ring(at[0], at[1], 0.6, 0xffd21f, 0.45, true);
     }
   }
   private careerMarks(sim: PlaySim, id: string, clock: number) {

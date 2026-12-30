@@ -72,6 +72,8 @@ export interface TakeRule {
   ) => { chance: number; time: number; far: number; keep: number };
   /** What a cut is worth against the man on him. */
   cut?: (worth: number, ctx: Ctx) => number;
+  /** The same for a break of the route as drawn, that he runs without a press. */
+  breaks?: (worth: number, ctx: Ctx) => number;
   /** The ball arriving (or about to leave): how near a defender counts, how many more are under it, and his edge in the air. `pressed` = his catch press, null when none. */
   catching?: (
     x: { reach: number; help: number; jump: number; depth: number; pressed: number | null },
