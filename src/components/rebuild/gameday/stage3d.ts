@@ -48,6 +48,7 @@ import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
+import { joyOf } from "./sideline-joy";
 import { TakeWarm } from "./take-warm";
 import { barsOf, eased, type Padded, partPads, roomFor } from "./pads";
 import { armFor, armOff } from "./arm-off";
@@ -3714,6 +3715,8 @@ export class Stage {
       }
       if (ev === "juke" || ev === "spin") this.sparks.burst(sim.ball.x - HALF, 0.2, -sim.ball.y, 10, 4, 0x8fd47f, 0.35, 18);
       if (ev === "snag:perfect" || ev === "snag:good") this.sparks.burst(sim.ball.x - HALF, 2.4, -sim.ball.y, 18, 6, 0x9fe8ff, 0.45, 6);
+      const joy = this.arena ? joyOf(ev, sim) : null;
+      if (joy && this.arena) this.arena.joy = joy;
       if (ev === "td" || ev === "pick" || ev === "fumble" || ev.startsWith("ko:")) this.hype = 1;
       else if (ev === "sack" || ev === "catch" || ev === "broken" || ev === "truck") this.hype = Math.max(this.hype, 0.55);
       const st = (id: string | undefined | null, slot: string) => this.style(id, slot);
@@ -3962,6 +3965,11 @@ export class Stage {
     }
   }
 
+  /** Something went one side's way that the down itself doesn't say (a field goal, made or missed): its bench jumps, and the stands with it. */
+  gladFor(side: "o" | "d") {
+    this.hype = 1;
+    if (this.arena) this.arena.joy = side === "o" ? 1 : -1;
+  }
   cheer(sim: PlaySim, big: boolean, way = 1) {
     this.hype = Math.max(this.hype, big ? 1 : 0.6);
     if (!big) return;

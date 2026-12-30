@@ -83,7 +83,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
         man.pose = k > 0.88 && !after ? "catch" : Math.hypot(man.vx, man.vy) > 0.5 ? "run" : "set";
         if (after > 0) (ball.held = "R"), (ball.x = man.x), (ball.y = man.y), (ball.z = 1.1);
       }
-      if (k > (fg ? 0.78 : 0.97) && !told && (told = 1)) setCall("there");
+      if (k > (fg ? 0.78 : 0.97) && !told && (told = 1)) setCall("there"), fg && st?.gladFor(kick.good ? "o" : "d");
       if (told === 1 && t > LOOK + 0.22 + dur + runs && (told = 2)) setCall("over");
       if (st) {
         const pr = Math.min(2, devicePixelRatio || 1), posts = 110 - kick.yl;

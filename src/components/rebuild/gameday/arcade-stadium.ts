@@ -833,6 +833,7 @@ export class Arena {
   private shared: Shared = {
     uTime: { value: 0 },
     uHype: { value: 0 },
+    uJoy: { value: 0 },
     uFlash: { value: new THREE.Color(0, 0, 0) },
     uDim: { value: 1 },
     uHaze: { value: new THREE.Color() },
@@ -870,6 +871,8 @@ export class Arena {
   private high = { value: 700 };
   private party: Party;
   private crowd: Crowd | null = null;
+  /** Whose bench is glad (sideline-joy.ts): 1 the offense's, −1 the defense's, 0 both. */
+  joy = 0;
   private bench: Folk;
   private crew: Folk;
   /** The coaches at the edge of the grass, who end up right in front of a low camera: the same people, rounder. */
@@ -1602,6 +1605,7 @@ export class Arena {
     this.hype = hype;
     this.shared.uTime.value = clock;
     this.shared.uHype.value = hype;
+    this.shared["uJoy"]!.value = this.joy;
     const u = this.shared as Record<string, { value: number }>;
     const left = this.until - clock;
     u["uParty"]!.value = left > 0 ? Math.min(1, (4.5 - left) * 5) * Math.min(1, left * 3) : 0;
