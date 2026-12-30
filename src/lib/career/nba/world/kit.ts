@@ -305,7 +305,9 @@ function seasonView(w: HoopsWorld, p: CareerPlayer): SeasonView {
   const stats = gl ? x.pro.glStats : { min: Math.round(s.min * 10) / 10, pts: s.pts, reb: s.orb + s.drb, orb: s.orb, ast: s.ast, stl: s.stl, blk: s.blk, tov: s.tov, fgm: s.fgm, fga: s.fga, tpm: s.tpm, tpa: s.tpa, ftm: s.ftm, fta: s.fta, pf: s.pf, pm: s.pm };
   if (me.t < 0) return { schedule: [], stats, standing: "Free agent", depth: [], trust: [], awards: [] };
   const t = me.t;
-  const mine = save.games.filter((g) => g.h === t || g.a === t).sort((a, b) => a.d - b.d);
+  // A rookie in the summer after his draft: the games still on the books are the season before he got here.
+  const before = save.phase === "off" && me.exp === 0 && me.s.gp === 0;
+  const mine = before ? [] : save.games.filter((g) => g.h === t || g.a === t).sort((a, b) => a.d - b.d);
   const at = mine.findIndex((g) => g.hs === undefined);
   const from = Math.max(0, (at < 0 ? mine.length : at) - 6);
   const rows = confOrder(save, save.teams[t]!.conf);

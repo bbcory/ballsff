@@ -88,16 +88,68 @@ function kitOf(k: BehindKit, frame: THREE.Matrix4, dice: number) {
   return { rnd, add, seen, box, flat, row };
 }
 
+/** Half the width of the way that goes on behind the near end, house front to house front (feet). */
+const WAY_ON = 13;
+
+/** That way: its road and line, the pavements, houses that face it from both sides and get paler the further off, and trees. */
+function wayOn(k: BehindKit, { box, add, seen }: Pick<ReturnType<typeof kitOf>, "box" | "add" | "seen">): void {
+  const kerb = WAY_ON - 3.5;
+  box(-kerb, kerb, -0.14, -0.04, 56, 760, col("#4a4a55"), 0.1);
+  for (let z = 70; z < 700; z += 22) box(-0.35, 0.35, -0.04, 0.02, z, z + 9, col("#e9e1cc"), 0.1 + z / 2000);
+  for (const side of [-1, 1]) {
+    const [a, b] = side < 0 ? [-WAY_ON, -kerb] : [kerb, WAY_ON];
+    box(a, b, -0.1, 0.35, 56, 700, col("#b9b0a2"), 0.12);
+    // (House by house from the near end, none before it: each with a roof edge, a dark foot and rows of windows that face the road.)
+    const rnd = roll(3300 + side);
+    for (let z = 58.6, i = 0; z < 660; i++) {
+      const w = 18 + 16 * rnd(), h = 21 + 11 * rnd() + Math.min(14, z / 40), air = Math.min(0.5, 0.01 + z / 1600);
+      const c = col(["#e6ad78", "#c8745a", "#ecd29a", "#7fb0ae", "#d98a66", "#e8c36c"][(i * 5 + (side < 0 ? 0 : 2)) % 6]!);
+      const [x0, x1] = side < 0 ? [-WAY_ON - 20, -WAY_ON] : [WAY_ON, WAY_ON + 20];
+      box(x0, x1, 0, h, z, z + w, c, air);
+      box(x0 - 0.6, x1 + 0.6, h, h + 1.6, z - 0.4, z + w + 0.4, col("#a3745e"), air);
+      const face = side * (WAY_ON - 0.12), turn = new THREE.Matrix4().makeRotationY((-side * Math.PI) / 2);
+      const pane = (from: number, long: number, y: number, tall: number, hex: string, glow?: THREE.Color) => {
+        const how = seen(col(hex), air + 0.06, 0.8);
+        add(new THREE.PlaneGeometry(long, tall), col(hex), new THREE.Matrix4().makeTranslation(face, y + tall / 2, from + long / 2).multiply(turn), glow ? { dayGlow: how.dayGlow, glow } : how);
+      };
+      // (Three windows to a shop front, warm and not all alike: one long lit band was a strip light.)
+      for (let n = 0; n < 3; n++) pane(z + 0.8 + (n * (w - 1.2)) / 3, (w - 1.2) / 3 - 1.1, 0.9, 5, "#5a6a74", new THREE.Color(0.85, 0.5, 0.2).multiplyScalar((0.1 + 0.4 * rnd() ** 2) * (1 - air * 0.6)));
+      for (let y = 9.5; y + 5 < h - 1; y += 8)
+        for (let n = Math.floor(w / 6), k2 = 0; k2 < n; k2++) pane(z + (w * (k2 + 0.3)) / n, (w * 0.5) / n, y, 4.8, "#4d6478", rnd() < 0.5 ? new THREE.Color(0.98, 0.66, 0.3).multiplyScalar(1 - air * 0.6) : undefined);
+      z += w + 0.6;
+    }
+  }
+  for (let z = 84, i = 0; z < 560; z += 46, i++) {
+    for (const side of [-1, 1]) {
+      const x = side * (WAY_ON - 1.8);
+      box(x - 0.45, x + 0.45, 0, 6, z, z + 0.9, col("#7a5a44"), 0.1 + z / 1500);
+      // (Round heads of leaves, two to a tree: square ones were green crates.)
+      const leaf = col(i % 2 ? "#5f9070" : "#4f8064"), air = 0.1 + z / 1500;
+      // (A lamp between each two trees: after dark they lead the eye down the way.)
+      const lamp = col("#4a4f5c"), head = seen(col("#d8d2c0"), air);
+      box(x - 0.15, x + 0.15, 0, 11, z + 22, z + 22.3, lamp, air);
+      add(new THREE.IcosahedronGeometry(0.75, 0), col("#d8d2c0"), new THREE.Matrix4().makeTranslation(x, 11.6, z + 22.15), { dayGlow: head.dayGlow, glow: new THREE.Color(1.25, 0.9, 0.5).multiplyScalar(1 - air * 0.45) });
+      for (const [dx, y, r] of [[0, 7.6, 2.9], [-side * 0.9, 9.8, 2.1]] as const) add(new THREE.IcosahedronGeometry(1, 1), leaf, new THREE.Matrix4().compose(new THREE.Vector3(x + dx, y, z + 0.4), new THREE.Quaternion(), new THREE.Vector3(r, r * 0.95, r)), seen(leaf, air));
+    }
+  }
+}
+
 export function behind(k: BehindKit): void {
   const { rnd, add, seen, box, flat, row } = kitOf(k, new THREE.Matrix4(), 7719);
-  row([BEHIND_FROM, -330, 330, 44, 20, 44, 0.17]);
-  row([270, -560, 560, 58, 34, 80, 0.4]);
-  row([430, -860, 860, 84, 50, 124, 0.6]);
+  // The road goes on between them, so every row is broken in the middle: one house square across it read as a painted set.
+  for (const side of [-1, 1]) {
+    const span = (near: number, far: number) => (side < 0 ? [-far, -near] : [near, far]) as [number, number];
+    row([BEHIND_FROM, ...span(WAY_ON + 34, 330), 44, 20, 44, 0.17]);
+    row([270, ...span(WAY_ON + 40, 560), 58, 34, 80, 0.4]);
+    row([430, ...span(WAY_ON + 46, 860), 84, 50, 124, 0.6]);
+  }
+  wayOn(k, { box, add, seen });
   // Hedges and a few round trees at the foot of the first row: the ground does not end in a line.
   box(-900, 900, -1.2, -0.15, 60, 1250, col("#7f9a80"), 0.2);
-  box(-420, 420, 0, 6.5, BEHIND_FROM - 9, BEHIND_FROM - 5, col("#5d8a68"), 0.12);
+  for (const [a, b] of [[-420, -WAY_ON - 6], [WAY_ON + 6, 420]] as const) box(a, b, 0, 6.5, BEHIND_FROM - 9, BEHIND_FROM - 5, col("#5d8a68"), 0.12);
   for (let x = -300, i = 0; x < 300; x += 38 + 22 * rnd(), i++) {
     const [r, c] = [6 + 4 * rnd(), col(i % 2 ? "#5f9070" : "#4f8064")];
+    if (Math.abs(x) < WAY_ON + 14) continue;
     add(new THREE.IcosahedronGeometry(1, 1), c, new THREE.Matrix4().compose(new THREE.Vector3(x, r * 1.5, BEHIND_FROM - 8), new THREE.Quaternion(), new THREE.Vector3(r, r * 1.1, r * 0.8)), seen(c, 0.14));
   }
   // A church over the roofs, left of the street's middle; a crane where they are still building.

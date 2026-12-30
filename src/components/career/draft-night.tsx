@@ -61,6 +61,7 @@ export function DraftNight({ picks, me, save, onDone }: { picks: DraftPick[]; me
         )}
       </div>
       {hit && (!hugs || dressed) && <Figure player={me} colors={{ c: clean(now.c), c2: "#f4f4f2", word: now.ab }} {...(wide ? {} : { shot: "body" as const })} className="cr-draft-fig" />}
+      {hit && hugs && !hugging && <Cheer colors={[clean(now.c), "#f4f4f2"]} />}
       <div className="cr-draft-card" key={at}>
         <small>{undrafted ? "Your phone is on the table" : `${now.team} select`}</small>
         <h2>{undrafted ? "Nobody called" : now.name}</h2>
@@ -93,4 +94,11 @@ export function DraftNight({ picks, me, save, onDone }: { picks: DraftPick[]; me
     )}
     </>
   );
+}
+
+/** His name is read and the two aren't on the screen yet: the confetti falls until they are, so a slow phone never shows a still picture. */
+function Cheer({ colors }: { colors: [string, string] }) {
+  return Array.from({ length: 36 }, (_, i) => (
+    <i key={i} className="g-confetti-bit" aria-hidden style={{ left: `${(i * 37) % 100}vw`, background: colors[i % 2], "--dx": `${((i * 13) % 17) - 8}vw`, "--rot": `${(((i * 97) % 9) - 4) * 180}deg`, "--dur": `${2 + ((i * 7) % 10) / 6}s`, animationDelay: `${((i * 11) % 20) / 10}s`, animationIterationCount: "infinite", animationFillMode: "both" } as React.CSSProperties} />
+  ));
 }

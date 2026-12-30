@@ -552,7 +552,7 @@ uniform float finK, handK;
 vec3 chromeOf( vec3 tint, vec3 n ) { vec3 r = reflect( - normalize( vViewPosition ), normalize( n ) ); float h = r.y * 0.5 + 0.44 + 0.02 * sin( r.x * 6.0 ); float w = fwidth( h );
   vec3 c = mix( mix( vec3( 0.02, 0.025, 0.06 ), vec3( 0.26, 0.28, 0.36 ), smoothstep( 0.1, 0.5, h ) ), mix( vec3( 1.1 ), vec3( 0.13, 0.24, 0.62 ), smoothstep( 0.52, 0.9, h ) ), smoothstep( 0.5 - w, 0.5 + w, h ) ); return c * tint; }`;
 const BODY = `else if ( kind == ${CHROME} ) { col = chromeOf( vR.rgb, vNormal ); rough = 0.25; }
-else if ( kind == ${GLARE} ) { vec3 q3 = normalize( vNormal ); float s = q3.x * 1.0 + q3.y * 0.35; float g = max( aa( abs( s + 0.42 ) - 0.085 ), aa( abs( s + 0.2 ) - 0.03 ) ); g = max( g, aa( 0.9 - abs( vK.x * 2.0 - 1.0 ) ) ); if ( g < 0.5 ) discard; col = vec3( 0.95, 0.98, 1.0 ); rough = 0.2; }
+else if ( kind == ${GLARE} ) { vec3 q3 = normalize( vNormal ); float s = q3.x * 1.0 + q3.y * 0.35; float g = max( aa( ( abs( s + 0.42 ) - 0.085 ) / 40.0 ), aa( ( abs( s + 0.2 ) - 0.03 ) / 40.0 ) ); g = max( g, aa( ( 0.9 - abs( vK.x * 2.0 - 1.0 ) ) / 40.0 ) ); if ( g < 0.5 ) discard; col = vec3( 0.95, 0.98, 1.0 ); rough = 0.2; }
 `;
 /** The two lines of his own paint the gear changes: how a helmet shines, and which hands are gloved. */
 export const FIXES: readonly (readonly [string, string])[] = [

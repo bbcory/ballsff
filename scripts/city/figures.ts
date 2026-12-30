@@ -16,6 +16,7 @@ import { FIGURES, styleOf, type FigureLook, type FigurePose } from "./people";
 import { handShape, settle, waysOn } from "./figure-ways";
 import { clothes, shoulderBall } from "./figure-clothes";
 import { carried } from "./carried";
+import { another } from "./cast";
 import { Nums, weld } from "./weld";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
@@ -86,6 +87,10 @@ const EASY: typeof STEPS = {
 };
 /** How far a leg swings either way (the sine of it), and from hip to ankle. */
 const [SWING, LEG] = [0.45, 2.63];
+/** The people already made (CityFigures.part), the longest unasked first; and the most of them that are kept, in bytes. */
+const MADE = new Map<string, { p: Float32Array; n: Float32Array; c: Float32Array; k: Float32Array; limb: Float32Array; index: Uint16Array; side: Uint8Array; bytes: number }>();
+const KEPT = 24e6;
+let madeBytes = 0;
 type Out = { p: Nums; n: Nums; c: Nums; limb: Nums; kind: Nums; side: Side[] };
 /** One set of lists for every figure that is made: emptied, never thrown away. */
 const SCRATCH: Out = { p: new Nums(), n: new Nums(), c: new Nums(), limb: new Nums(), kind: new Nums(), side: [] };
@@ -96,6 +101,8 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
   const steps = as in STEPS && !live && !as.startsWith("s-");
   const lies = as.startsWith("s-lie");
   const goes = as in STEPS && live;
+  // (Who stands has legs that can step as well: he makes room for somebody who comes at him, strollers.ts Aside.)
+  const treads = live && !goes && !/^(s-|sit|rail|fence)/.test(as);
   const way = as.startsWith("way-") ? WAYS[as.slice(4) as WayName] : null;
   const pose = way ? (farPose(asBuilt(way, l.age, l.wide)) as (typeof POSES)[string]) : (as as string) === "cheer" ? CHEERING : ((live ? EASY : STEPS)[as] ?? POSES[as]!);
   // (Every third walker has a hand in the pocket, and that arm doesn't swing.)
@@ -153,7 +160,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     // (For the finish: 1 skin, 2 hair, 0 everything that is cloth or a thing.)
     out.kind.push(part === 1 || skinned.has(part) ? 1 : part === 2 || hairy.has(part) ? 2 : part === 5 || part === 6 || part > 7 ? 3 : printed / 10);
     out.side.push(at_);
-    out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) && !(pocketed && limb === 2) && !(as.startsWith("s-") && Math.abs(limb) === 2) ? limb : 0);
+    out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) && !(pocketed && limb === 2) && !(as.startsWith("s-") && Math.abs(limb) === 2) ? limb : treads && Math.abs(limb) === 1 ? limb : 0);
   };
   for (let t = 0; t < P.count; t += 3) {
     let part = K.getX(t);
@@ -443,6 +450,16 @@ const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body
  *   figures.walker(i, x, z, turn, phase)   every picture. i = the place in `list`. phase = how far they have come / strideOf(look), any number
  *   from 0 up; -1 = stands. how = 0 to 1 at the end: how big the step is, to start and stop in about 0.3 s. The height stays what the Spot said.
  */
+/** The same shape in less room: which way a corner faces, whose it is and of which limb need no whole numbers of 32 bits each. */
+function slim(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const [n, who] = [g.getAttribute("normal"), g.getAttribute("aWho")];
+  if (!(n?.array instanceof Float32Array) || !(who?.array instanceof Float32Array)) return g;
+  const [a, b] = [new Int16Array(n.count * 4), new Int16Array(who.array)];
+  for (let i = 0; i < n.count; i++) (a[i * 4] = Math.round(n.getX(i) * 32767)), (a[i * 4 + 1] = Math.round(n.getY(i) * 32767)), (a[i * 4 + 2] = Math.round(n.getZ(i) * 32767));
+  g.setAttribute("normal", new THREE.BufferAttribute(a, 4, true));
+  g.setAttribute("aWho", new THREE.BufferAttribute(b, 2));
+  return g;
+}
 export class CityFigures {
   readonly group = new THREE.Group();
   readonly at: THREE.Vector4[] = [];
@@ -463,7 +480,7 @@ export class CityFigures {
       this.whole.push(1);
       this.looks.push(s.look);
     }
-    const g = keep(made ?? CityFigures.shape(list, night, moves));
+    const g = keep(slim(made ?? CityFigures.shape(list, night, moves)));
     const mesh = new THREE.Mesh(g, keep(light ? lit(light, this.whole, moves ? { at: this.at, body: this.body, look: this.look, stir: this.stir } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
     const swap = headSwap(mesh, this.at, this.body);
     mesh.onBeforeRender = (_r, _s, camera) => {
@@ -480,13 +497,44 @@ export class CityFigures {
   static async of(list: readonly Spot[], light: PeopleLight | null, keep: <T extends { dispose(): void }>(o: T) => T, night: boolean, live: boolean, rest: () => Promise<void> | void) {
     if (!live || !light || !list.length) return new CityFigures(list, light, keep, night, live);
     const parts: THREE.BufferGeometry[] = [];
-    for (const [i, s] of list.entries()) (await rest(), parts.push(CityFigures.shape([s], night, true, i)));
+    for (const [i, s] of list.entries()) (await rest(), parts.push(CityFigures.part(s, night, i)));
     await rest();
     const all = mergeGeometries(parts);
     all.userData["heads"] = parts.flatMap((g) => g.userData["heads"] as number[]);
     for (const g of parts) g.dispose();
     await rest();
     return new CityFigures(list, light, keep, night, live, all);
+  }
+  /**
+   * One who can walk, as number `i`: shape([s], night, true, i), made once and kept for the next time his street is built. The same somebody
+   * (all there is to him, his pose and the hour) has the same corners wherever he stands. The answer is only for putting together (of):
+   * its lists are the kept ones.
+   */
+  private static part(s: Spot, night: boolean, i: number): THREE.BufferGeometry {
+    if (s.thing) return CityFigures.shape([s], night, true, i);
+    const key = JSON.stringify([s.look, standsAs(s) ?? "", s.pose ?? "", s.night ?? night, waysOn]);
+    let had = MADE.get(key);
+    if (had) MADE.delete(key);
+    else {
+      const g = CityFigures.shape([s], night, true, 0);
+      const of = (n: string) => g.getAttribute(n).array as Float32Array, who = of("aWho");
+      had = { p: of("position"), n: of("normal"), c: of("color"), k: of("aKind"), limb: who.filter((_, j) => j % 2 === 1), index: g.index!.array as Uint16Array, side: Uint8Array.from(g.userData["heads"] as number[]), bytes: 0 };
+      had.bytes = [had.p, had.n, had.c, had.k, had.limb, had.index, had.side].reduce((t, a) => t + a.byteLength, 0);
+      madeBytes += had.bytes;
+    }
+    // (Last asked for, last let go.)
+    MADE.set(key, had);
+    for (const [old, v] of MADE) {
+      if (madeBytes <= KEPT) break;
+      MADE.delete(old);
+      madeBytes -= v.bytes;
+    }
+    const g = new THREE.BufferGeometry(), who = new Float32Array(had.limb.length * 2);
+    for (let j = 0; j < had.limb.length; j++) (who[j * 2] = i), (who[j * 2 + 1] = had.limb[j]!);
+    for (const [name, a, size] of [["position", had.p, 3], ["normal", had.n, 3], ["color", had.c, 3], ["aKind", had.k, 1], ["aWho", who, 2]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, size));
+    g.setIndex(new THREE.BufferAttribute(had.index, 1));
+    g.userData["heads"] = Array.from(had.side, (side) => i * 4 + side);
+    return g;
   }
   /** What they are made of, in one. `from`: the number of the first. */
   private static shape(list: readonly Spot[], night: boolean, moves: boolean, from = 0): THREE.BufferGeometry {
@@ -514,12 +562,8 @@ export class CityFigures {
     for (let k = 0; k < count; k++) (whose[k * 2] = who[k]!), (whose[k * 2 + 1] = out.limb.a[k]!);
     const parts = [["position", out.p.floats(), 3], ["normal", out.n.floats(), 3], ["color", out.c.floats(), 3], ["aKind", out.kind.floats(), 1], ["aWho", whose, 2]] as const;
     // Moving, every corner costs: triangles that meet share theirs, so a step is worked out once for each and not up to six times.
-    let g: THREE.BufferGeometry;
-    if (moves) g = weld(parts, count, 1e-3);
-    else {
-      g = new THREE.BufferGeometry();
-      for (const [name, a, size] of parts) g.setAttribute(name, new THREE.BufferAttribute(a, size));
-    }
+    // (Also for those who stand still: a third of the room.)
+    const g = weld(parts, count, 1e-3);
     // (Corner by corner, in the order they are drawn: whose, and of which head.)
     g.userData["heads"] = out.side.map((s, k) => who[k]! * 4 + s);
     if (!g.index) g.setIndex([...Array(out.side.length).keys()]);
@@ -565,7 +609,8 @@ export class CityFigures {
 
 /** A painted bystander (no face) as one of the plain ones, in the same clothes, spot and size. `n`: which of them, so no two neighbours match. */
 export function facedSpot(p: { x: number; y: number; z: number; turn: number; shirt: THREE.Color; legs: THREE.Color; pose: number; size: number }, n: number): Spot {
-  const l = FIGURES[(n * 5 + 3) % FIGURES.length]!, shirt = `#${p.shirt.getHexString()}`, legs = `#${p.legs.getHexString()}`;
+  // (A grown one, and nobody's double: cast.ts.)
+  const grown = FIGURES.filter((f) => f.age > 12), l = another(grown[(n * 5 + 3) % grown.length]!, 700 + n), shirt = `#${p.shirt.getHexString()}`, legs = `#${p.legs.getHexString()}`;
   const pose = (p.pose === 1 ? "sitB" : p.pose === 2 || p.y > 3 ? "rail" : (["pocket", "fold", "film"] as const)[n % 3]!) as FigurePose;
   return { look: { ...l, shirt, legs, size: p.size, night: { ...l.night, shirt } }, x: p.x, y: p.y, z: p.z, turn: p.turn, pose };
 }
