@@ -5,12 +5,12 @@
 import { fromHome, type FromHome } from "@/lib/city/from-home";
 import { told, type Told } from "@/lib/city/talk";
 import { listCareers, loadCareer } from "@/lib/career/store";
-import { mine } from "./from-career";
+import { theirs } from "./from-career";
 import { NEAR, type FullPerson } from "./people";
 
 export async function cityHome(list: typeof listCareers = listCareers, load: typeof loadCareer = loadCareer): Promise<(FromHome & { told?: Told | null }) | null> {
   try {
-    const cards = mine((await Promise.all([list("nba"), list("nfl")])).flat().flatMap((c) => (c ? [c] : [])));
+    const cards = theirs((await Promise.all([list("nba"), list("nfl")])).flat().flatMap((c) => (c ? [c] : [])));
     for (const c of cards) {
       const save = await load(c.sport, c.slot).catch(() => null);
       if (save) {
