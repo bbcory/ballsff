@@ -128,6 +128,10 @@ export interface TakeRule {
   reach?: (runner: Ent, ctx: Ctx) => number;
   /** Seconds on the ground after a dive that got nobody. */
   up?: (secs: number, ctx: Ctx) => number;
+  /** A lineman who may be dragged off the line before the snap: standing this deep (yards) he drops into coverage and doesn't rush. */
+  drops?: number;
+  /** Before the snap he picks the receiver he covers (a tap on the man, sim.ts `travel`); without a tap it is their best one. */
+  travels?: boolean;
   /** The quarterback can't step up into the room in front of him. */
   walls?: (ctx: Ctx) => boolean;
   /** The quarterback doesn't count him when he looks who is open. */
@@ -136,8 +140,8 @@ export interface TakeRule {
   jumps?: number;
   /** His JUMP itself: times how long he breaks, and times how fast. */
   leap?: { long: number; fast: number };
-  /** Standing close at the snap: the odds that he gets his hands on his man, how long that costs the man (seconds), how far aside it sends him (yards a second), and what it costs himself if he misses. */
-  jam?: { odds: number; slow: number; aside: number; miss: number };
+  /** Standing this near a receiver at the snap (`from`, yards), man coverage or not: the odds that he gets his hands on him, how long that costs the man (seconds), how far aside it sends him (yards a second), and what it costs himself if he misses. */
+  jam?: { from: number; odds: number; slow: number; aside: number; miss: number };
   /** The odds (0 to 1) that the computer's passer looks past his man, as long as the man isn't wide open. */
   hides?: number;
   /** Times his speed at a ball in the air. */
