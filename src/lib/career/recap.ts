@@ -130,7 +130,7 @@ const LINES: readonly [string, Voice, string][] = [
   ["playoffs", "writer", "Your team went further than I wrote they would. I'll be saying I always knew."],
   ["playoffs", "lou", "All those extra games, my stand stayed open late. I sold a lot of fish. Thank you."],
   ["missed", "parent", "So you're home early. I'm not happy about why, but I made the big pot."],
-  ["missed", "lou", "Short season, huh? Sit down. You can be sad and eat at the same time."],
+  ["missed", "lou", "No playoffs, huh? Sit down. You can be sad and eat at the same time."],
   ["missed", "coach", "That one's on all of us, me too. I don't want to hear sorry. I want to see you in May."],
   ["starter", "writer", "You were out there nearly every time I looked. That's harder than it sounds."],
   ["starter", "barber", "Every week, there you are. Chair two had to find somebody else to argue about."],
