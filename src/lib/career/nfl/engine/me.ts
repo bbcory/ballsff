@@ -17,12 +17,12 @@ export const withLift = (p: Player, c: Pick<CareerPlayer, "open">): Player => (c
 /** What a point of his number over 60 is worth beside the league's own players: 95 is about their 87. (Counted, Dec 28: scripts/career-review/levels.ts.) */
 const REAL = 27 / 35;
 /**
- * THE SWITCH. true: a finished back is minded as a 90. false: as an 87, like everybody else, and then he ran for about 2,000 yards a season on average (the record is 2,105).
- * Counted on single runs, scripts/gameday/lane-runs.ts: 8.1 yards a run as an 87, 6.2 as a 90, 5.3 as a 93. (The 87 is from before the lit lane: minded as the 95 on his card he had 1.9.)
+ * THE SWITCH. true: a finished back is minded as a 92, under the 95 on his card. false: as an 87, like everybody else, and then he ran for about 2,000 yards a season on average (the record is 2,105).
+ * Counted on single runs, scripts/gameday/lane-runs.ts: 8.1 yards a run as an 87, 6.2 as a 90, 5.3 as a 93; over seasons with a takeover a 90 still had 1,850 to 1,990 yards, best 2,351. (The 87 is from before the lit lane: minded as the 95 on his card he had 1.9.)
  * It comes in from 80 up: a back on his way there is minded exactly as he was, and never as more than his card says.
  */
 export const MINDED = { honest: true };
-const REAL_BACK = 30 / 35, FROM = 80;
+const REAL_BACK = 32 / 35, FROM = 80;
 const backAs = (ovr: number) => REAL + (REAL_BACK - REAL) * Math.max(0, Math.min(1, (ovr - FROM) / (95 - FROM)));
 /** The career player as a Rebuild player, at today's ratings. */
 export function toPlayer(c: CareerPlayer): Player {
