@@ -4,7 +4,11 @@
  * stands in his way, a wall, a car, a bench: at a flat angle he slides along it and rolls on, straight at it he pulls up and stands. Only the button takes him off. Pure: no page, no picture. Feet, seconds, radians (a heading of 0 looks toward +z, + to his left).
  * What it says each picture (`Shot`) is all that whoever draws him needs.
  */
+import { TRY } from "./try";
 import { turnTo } from "./walk-map";
+
+/** try=skate: a kerb takes its speed over a moment, turning on the spot begins softly, an edge draws him on more slowly, no push in a hard curve. */
+const SOFT = TRY.has("skate");
 
 /** His run is 17 (walk-map.ts STICK). */
 export const BOARD = {
@@ -125,6 +129,8 @@ export class Board {
   private pushes = 0;
   private kerb = 99;
   private kerbUp = false;
+  /** Speed a kerb still has to take (try=skate). */
+  private owed = 0;
   private up: boolean | null = null;
   private stuck = 0;
   private hit = false;
@@ -166,6 +172,7 @@ export class Board {
     if (this.state !== "off") return;
     this.go("on");
     [this.v, this.turn, this.pushes, this.kerb, this.up, this.stuck, this.hit, this.by] = [speed, 0, 0, 99, null, 0, false, 0];
+    this.owed = 0;
     [this.from.t, this.on, this.base, this.line, this.later] = [0, null, null, 0, false];
   }
   hopoff(hit = false) {
@@ -222,7 +229,7 @@ export class Board {
   /** How high his wheels are over the street, when that isn't nothing or a hop from the street. */
   private get high(): number | undefined {
     if (this.state === "grind") {
-      const k = Math.min(1, this.t / BOARD.grind.draws);
+      const k = Math.min(1, this.t / (SOFT ? 0.26 : BOARD.grind.draws));
       return this.on!.y + this.on!.more * (1 - k) * (1 - k);
     }
     if (this.state === "drop") return Math.max(0, this.base! - this.down * this.t - BOARD.grind.falls * this.t * this.t);
@@ -240,6 +247,10 @@ export class Board {
   private bit(me: Rider, h: number, way: number | null, much: number, s: Street) {
     this.t += h;
     this.kerb += h;
+    if (this.owed > 0) {
+      const off = Math.min(this.owed, 60 * h);
+      [this.v, this.owed] = [Math.max(0, this.v - off), this.owed - off];
+    }
     if (this.state === "leave") {
       this.turn = 0;
       this.move(me, h, s);
@@ -293,7 +304,7 @@ export class Board {
     if (ahead && this.v > 3 && this.state !== "brake") this.go("brake"), (this.stops = true);
 
     // ── pushing ──
-    if (!ahead && (this.state === "glide" || this.state === "stand") && way !== null && Math.abs(round) < 0.9 && this.v < goal - BOARD.again) this.pushing(goal);
+    if (!ahead && (this.state === "glide" || this.state === "stand") && way !== null && Math.abs(round) < (SOFT ? 0.45 : 0.9) && this.v < goal - BOARD.again) this.pushing(goal);
     if (this.state === "push") {
       const p = BOARD.push, from = p.down;
       if (this.t > from && this.given < this.gives) {
@@ -308,7 +319,7 @@ export class Board {
       } else this.touch = false;
       if (this.t >= p.long) {
         this.go("glide");
-        if (!ahead && way !== null && Math.abs(round) < 0.9 && this.v < goal - BOARD.again) this.pushing(goal);
+        if (!ahead && way !== null && Math.abs(round) < (SOFT ? 0.45 : 0.9) && this.v < goal - BOARD.again) this.pushing(goal);
       }
     }
     if (this.state === "glide" && (way === null || ahead) && this.v < 1) [this.v, this.turn] = [0, 0], this.go("stand");
@@ -326,8 +337,8 @@ export class Board {
       // (A slow run-up, or the button a little early: he is carried on the way, or he would come down short of it.)
       if (this.v < this.needs) this.v = Math.min(this.needs, this.v + BOARD.grind.gathers * 1.5 * h);
     }
-    else this.turn += clamp((this.air ? 0 : turn) - this.turn, -BOARD.eases * h, BOARD.eases * h);
-    if (this.v < 3 && !this.air) this.turn = turn;
+    else this.turn += clamp((this.air ? 0 : turn) - this.turn, -(SOFT && this.v < 3 ? 30 : BOARD.eases) * h, (SOFT && this.v < 3 ? 30 : BOARD.eases) * h);
+    if (!SOFT && this.v < 3 && !this.air) this.turn = turn;
     me.heading += this.turn * h;
     this.move(me, h, s, round);
   }
@@ -369,7 +380,7 @@ export class Board {
   }
   /** Along the edge he is on; off the end of it he falls. */
   private slides(me: Rider, h: number) {
-    const e = this.on!, k = this.state === "grind" ? Math.max(0, 1 - this.t / BOARD.grind.draws) : 0, r = k * k * (3 - 2 * k);
+    const e = this.on!, k = this.state === "grind" ? Math.max(0, 1 - this.t / (SOFT ? 0.26 : BOARD.grind.draws)) : 0, r = k * k * (3 - 2 * k);
     if (this.state === "grind" && this.v < BOARD.grind.least) this.v = Math.min(BOARD.grind.least, this.v + BOARD.grind.gathers * h);
     e.at += this.v * h;
     [me.x, me.z] = [e.x + e.dx * e.at - e.dz * e.side * r, e.z + e.dz * e.at + e.dx * e.side * r];
@@ -444,7 +455,11 @@ export class Board {
     else if (this.up ? y < 0.1 : y > 0.4) {
       this.up = !this.up;
       [this.kerb, this.kerbUp] = [0, this.up];
-      if (!this.air) this.v = Math.max(Math.min(this.v, BOARD.kerb.least), this.v * (this.up ? BOARD.kerb.up : BOARD.kerb.down));
+      if (!this.air) {
+        const left = Math.max(Math.min(this.v, BOARD.kerb.least), this.v * (this.up ? BOARD.kerb.up : BOARD.kerb.down));
+        if (SOFT) this.owed = this.v - left;
+        else this.v = left;
+      }
     }
     // ── held: along it if it goes along, off the board if it doesn't ──
     const bent = got > 1e-6 ? turnTo(me.heading, Math.atan2(dx, dz)) : 0;
