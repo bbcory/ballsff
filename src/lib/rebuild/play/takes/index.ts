@@ -41,7 +41,8 @@ const BY_POS: Record<string, Record<string, Take>> = {
 };
 export const takeOf = (pos: string, id: string | undefined): Take | undefined => {
   const take = id ? BY_POS[pos]?.[id] : undefined;
-  return take && !CATCH_CAP.on && NEEDS_CAP.has(take) ? undefined : take;
+  // (Nor for a tight end: the cap leaves him out, sim.ts.)
+  return take && NEEDS_CAP.has(take) && (!CATCH_CAP.on || pos === "TE") ? undefined : take;
 };
 
 /** The line under a takeover's name: the new one under the new look where it has a rule of its own, its own otherwise. */

@@ -44,7 +44,7 @@ const mid = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1]!;
 
 describe("a receiver's takeovers", () => {
   it("are the receiver's and the tight end's, by the ids old careers have", () => {
-    for (const [pos, ids] of [["WR", REC_IDS], ["TE", TE_IDS]] as const) for (const [id, what] of Object.entries(ids)) expect(takeOf(pos, id)).toBe(!CATCH_CAP.on && NEEDS_CAP.has(what) ? undefined : what);
+    for (const [pos, ids] of [["WR", REC_IDS], ["TE", TE_IDS]] as const) for (const [id, what] of Object.entries(ids)) expect(takeOf(pos, id)).toBe(NEEDS_CAP.has(what) && (!CATCH_CAP.on || pos === "TE") ? undefined : what);
     expect([takeOf("WR", "hot.jump"), takeOf("TE", "hot.jump")]).toEqual(["sideline", "backline"]);
     for (const id of Object.keys(REC_IDS)) expect(takeOf("QB", id)).toBeUndefined();
     for (const what of Object.values(REC_IDS)) expect(TAKE_LINE[what].length).toBeLessThan(105);
@@ -104,6 +104,7 @@ describe("a receiver's takeovers", () => {
       expect(ids.map((id) => takeOf("WR", id))).toEqual([undefined, undefined, undefined, "double"]);
       CATCH_CAP.on = true;
       expect(ids.map((id) => takeOf("WR", id))).toEqual(["magnet", "jump", "above", "double"]);
+      expect(ids.map((id) => takeOf("TE", id))).toEqual([undefined, undefined, undefined, "double"]);
     } finally {
       CATCH_CAP.on = was;
     }
