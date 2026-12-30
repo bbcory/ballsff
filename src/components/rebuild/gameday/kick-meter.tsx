@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { haptic } from "@/lib/haptics";
 import { fgGood, fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib/rebuild/play/kick";
-import { RING, strike, XP_YARDS, type Pull } from "@/lib/rebuild/play/kick-hand";
+import { RING, strike, type Pull } from "@/lib/rebuild/play/kick-hand";
 
 import type { Kit } from "./draw";
 import { KickByHand } from "./kick-by-hand";
@@ -39,7 +39,13 @@ export function KickMeter({
   onCancel,
   scene,
   hand = false,
+  xp = false,
+  title,
 }: {
+  /** An extra point: quick, and called one. */
+  xp?: boolean | undefined;
+  /** Over the picture, by hand: instead of "47-yard field goal". */
+  title?: string | undefined;
   /** A field goal or extra point by pull and release instead of the two taps (kick-hand.ts). Never between two phones. */
   hand?: boolean | undefined;
   /** Show the kick on the 3D field: uniforms and where the ball is (yards from your own goal line). Without it, only the meter shows. */
@@ -91,7 +97,8 @@ export function KickMeter({
     const tick = setInterval(() => {
       const s = seconds - Math.floor((performance.now() - t0) / 1000);
       setLeft(Math.max(0, s));
-      if (s <= 0 && stepRef.current !== "done") {
+      // (By hand there is no clock to see, so none runs out: "Sim it" is on the screen.)
+      if (s <= 0 && stepRef.current !== "done" && !byHand) {
         stepRef.current = "done";
         setStep("done");
         done.current(null);
@@ -124,7 +131,7 @@ export function KickMeter({
       let prev = performance.now();
       let clock = 0;
       // (By hand: the kick's own cameras, the net and the two officials under the posts.)
-      const shot: KickShot = { kind: dist <= XP_YARDS ? "xp" : "fg", from: -7, hang: dist <= XP_YARDS ? 1.2 : 1.9, posts: far, seed: scene.yl };
+      const shot: KickShot = { kind: xp ? "xp" : "fg", from: -7, hang: xp ? 1.2 : 1.9, posts: far, seed: scene.yl };
       if (byHand) {
         set = kickSet({ kind: "goal", y: far });
         st.put3d(set.group, 20, 0);
@@ -156,7 +163,7 @@ export function KickMeter({
           const res = kind === "fg" ? fgGood(dist, kpw, kac, f.k) : null;
           const net = kind === "punt" ? puntNet(kpw, f.k) + 5 : 0;
           // (An extra point is over quickly: every touchdown has one.)
-          const quick = byHand && dist <= XP_YARDS;
+          const quick = byHand && xp;
           const dur = kind === "fg" ? (quick ? 1.2 : 1.9) : 2.7;
           const t = Math.max(0, f.t - 0.22);
           const k = Math.min(1, t / dur);
@@ -244,7 +251,7 @@ export function KickMeter({
           <span className="animate-in zoom-in-75 fade-in rounded-2xl bg-background/85 px-5 py-2 font-display text-4xl duration-200">{call}</span>
         </div>
       )}
-      {byHand && step !== "done" && <KickByHand title={dist <= XP_YARDS ? "Extra point" : `${dist}-yard field goal`} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} />}
+      {byHand && step !== "done" && <KickByHand title={title ?? (xp ? "Extra point" : `${dist}-yard field goal`)} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} />}
       <div className={`${byHand ? "hidden " : ""}relative w-full rounded-2xl border border-border ${wide ? "max-w-[320px] p-3" : "max-w-sm p-4"} transition-opacity duration-300 ${has3d ? "bg-background/85 backdrop-blur-md" : "bg-background"} ${step === "done" && has3d ? "pointer-events-none opacity-0" : ""}`}>
         <div className="flex items-baseline justify-between">
           <div className="font-display text-2xl">{kind === "fg" ? `${dist}-yard field goal` : kind === "onside" ? "Onside kick" : "Punt"}</div>
