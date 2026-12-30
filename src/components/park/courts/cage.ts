@@ -1873,6 +1873,9 @@ class Cage extends Spot {
     this.callT = 2.4;
     if (/ON FIRE/.test(text)) this.fire = 10;
     const big = /DUNK|OOP|GLASS/.test(text);
+    if (big) this.people.react(1);
+    else if (/ANKLES/.test(text)) this.people.react(2);
+    else if (/BLOCK/.test(text)) this.people.react(3);
     if (big || /BLOCK/.test(text)) {
       // The fence behind that basket takes it; a dunk whips the chains too and has the fence row climbing.
       this.slam = big ? 1 : 0.5;
@@ -1905,6 +1908,7 @@ class Cage extends Spot {
     g.uFire.value = this.heat;
     if (this.boardMesh)
       this.boardMesh.position.y = Math.sin(clock * 34) * 0.14 * this.shake.uShake.value;
+    this.people.watch(this.ball.x, this.ball.y);
     this.people.tick(clock, Math.max(this.u.loud.value, this.buzz), this.u.hush.value, was > 0.55 ? 1 : 0);
     if (this.callT > 0 && (this.callT -= dt) <= 0) {
       this.call = null;

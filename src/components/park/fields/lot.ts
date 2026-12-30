@@ -1198,6 +1198,8 @@ export function make(
     dust: D ? 0xe6cfa6 : 0x8a8894,
     play(x, z) {
       u.uPlay.value.set(x, z);
+      // (The people's heads follow the ball.)
+      people.watch(x, z);
     },
     setKit(kit) {
       const key = `${kit.ez}|${kit.ezName}|${kit.own?.c}|${kit.own?.name}|${kit.oc}`;
@@ -1219,6 +1221,7 @@ export function make(
     event(ev, at) {
       // A touchdown: every car's headlights and the floods. A big hit: the lights jolt and everybody starts. On fire:
       // the pools of light go to embers for as long as it is hot (ten seconds a time; the game says when it starts).
+      if (ev === "td" || ev === "sack" || ev === "truck" || ev.startsWith("ko:")) people.react(ev === "td" ? 1 : ev === "sack" ? 3 : 2);
       if (ev === "td") td = 3.2;
       else if (ev === "sack" || ev === "truck" || ev.startsWith("ko:")) {
         hit = 1;
