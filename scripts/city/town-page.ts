@@ -57,6 +57,27 @@ await import("./corner");
 const size = () => window.innerWidth > 50 && window.innerHeight > 50 && town.size?.(window.innerWidth, window.innerHeight);
 window.addEventListener("resize", size);
 window.addEventListener("orientationchange", () => setTimeout(size, 300));
+/**
+ * The street is seen only when the chip has done its first picture: asked for, that picture takes it some seconds (every shader is put together for
+ * the chip the first time it draws), and a cover lifted before that lifts on a page that stands still (3 s on the Macs). So the street draws under the
+ * cover, and a fence behind what it drew is looked at until the chip is past it: the page stays free and the bar keeps moving. Five seconds at most.
+ */
+async function drawn(most = 5000): Promise<void> {
+  const later = (ms: number) => new Promise<void>((ok) => void setTimeout(ok, ms));
+  const look = async () => {
+    // (Two pictures: the street that stands now has then drawn itself once.)
+    for (let i = 0; i < 2; i++) await new Promise((ok) => requestAnimationFrame(ok));
+    const gl = town.r!.getContext() as WebGL2RenderingContext;
+    const fence = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!fence) return;
+    gl.flush();
+    const until = performance.now() + most;
+    while (!gl.isContextLost() && performance.now() < until && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) await later(50);
+    gl.deleteSync(fence);
+  };
+  // (A page that is put away gets no pictures: the five seconds stand for that too.)
+  await Promise.race([look(), later(most)]);
+}
 // From here: the eight in full one at a time, a picture between two, whether a thumb is down or not; the other streets when he walks up
 // toward them; how sharp it is drawn goes by how the walking goes.
 const pace = pacer(), held = new Set<number>();
@@ -116,6 +137,8 @@ if (field) {
   town.at = "hoops";
   town.come.hoops?.(NaN, null);
 }
+await drawn();
+town.mark("the chip is done");
 dark.style.opacity = "0";
 over.lift();
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
