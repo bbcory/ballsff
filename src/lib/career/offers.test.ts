@@ -11,7 +11,7 @@ describe("school offers, the new rule", () => {
     expect(starsOver([huge, huge, huge, huge, bad])).toBeGreaterThanOrEqual(4.5);
     expect(Math.round(starsOver([plain, plain, plain, plain, plain]))).toBe(3);
     expect(Math.round(starsOver([bad, bad, bad, bad, bad]))).toBe(2);
-    expect([offersBy(5, 5, 5), offersBy(4, 5, 5), offersBy(3, 5, 5), offersBy(2, 5, 5), offersBy(5, 0, 5)]).toEqual([28, 16, 8, 3, 0]);
+    expect([offersBy(5, 5, 5), offersBy(4, 5, 5), offersBy(3, 5, 5), offersBy(2, 5, 5), offersBy(5, 0, 5)]).toEqual([28, 16, 6, 2, 0]);
     expect(offersBy(5, 1, 5)).toBeLessThan(offersBy(5, 3, 5));
   });
 });

@@ -195,8 +195,9 @@ export function moreGames(w: NflWorld, p: CareerPlayer) {
   const nights = w.prospect?.nights ?? [];
   games.filter((g) => g.res).forEach((g, i) => {
     const n = nights[i];
-    const line = hs.run.boxes?.[g.id]?.us.find((x) => x.me)?.stats;
-    if (n && line) Object.assign(n, nightDone(p, line, g));
+    // (The box score where the save has it; a game without one is judged on his average over the season's totals.)
+    const line = hs.run.boxes?.[g.id]?.us.find((x) => x.me)?.stats ?? (hs.run.gp ? Object.fromEntries(Object.entries(hs.run.stats).map(([k, v]) => [k, v / hs.run.gp])) : undefined);
+    if (n && line) Object.assign(n, nightDone(p, line, g), g.res!.mode === "sim" ? { sim: true } : {});
   });
   if (!nights.length) return;
   delete w.prospect!.id;

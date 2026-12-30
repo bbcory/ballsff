@@ -750,7 +750,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       guysAfterGame(w, p, r.box, r.grade, notes);
       const before = starsShown(hs.stars);
       if (w.origin === OPEN && offersNew()) {
-        const night: Night = { ...nightOf("nfl", p.pos, r, growth.hand), ...nightDone(p, r.stats, g) };
+        const night: Night = { ...nightOf("nfl", p.pos, r, growth.hand), ...nightDone(p, r.stats, g), ...(r.mode === "sim" ? { sim: true } : {}) };
         const nights = (w.prospect ??= { nights: [] }).nights;
         nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length - (hs.camps?.length ?? 0) } : night);
         hs.stars = starsOver(nights);

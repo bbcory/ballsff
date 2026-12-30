@@ -22,6 +22,8 @@ export interface Night {
   had?: number;
   /** New offers rule only (below): what he did by the box score (`didOf`), whether they won, and how much better the other side was. */
   did?: number;
+  /** Nobody played it: the box score says most of it. */
+  sim?: boolean;
   won?: boolean;
   opp?: number;
 }
@@ -128,7 +130,7 @@ export const OFFERS_NEW = { on: false };
 export const offersNew = (): boolean => OFFERS_NEW.on && arcadeOn();
 
 /** Offers after the last game, by his stars. */
-export const OFFERS_BIG = [0, 0, 3, 8, 16, 28] as const;
+export const OFFERS_BIG = [0, 0, 2, 6, 16, 28] as const;
 /** How many of them have come after `played` of `games`: the board moves every week. */
 export const offersBy = (stars: number, played: number, games: number): number => (played ? Math.round(OFFERS_BIG[Math.max(2, Math.min(5, stars))]! * (0.25 + 0.75 * Math.min(1, played / Math.max(1, games)))) : 0);
 
@@ -146,7 +148,7 @@ export function didOf(sport: CareerSport, pos: CareerPos, s: Record<string, numb
 }
 
 /** One night, thumb and box score together. A man who played it himself is judged a little on each; a simmed night has the box score and the grade. */
-const worth = (n: Night): number => 0.45 * n.q + 0.55 * (n.did ?? 0) + (n.won ? 0.1 : -0.05) + Math.max(-0.1, Math.min(0.15, (n.opp ?? 0) / 60));
+const worth = (n: Night): number => (n.sim ? 0.2 * n.q + 0.8 * (n.did ?? 0) : 0.45 * n.q + 0.55 * (n.did ?? 0)) + (n.won ? 0.1 : -0.05) + Math.max(-0.1, Math.min(0.15, (n.opp ?? 0) / 60));
 /** His stars from every night so far. From the third on, the worst one is forgiven. */
 export function starsOver(nights: readonly Night[]): number {
   const all = nights.map(worth).sort((a, b) => b - a), list = all.length >= 3 ? all.slice(0, -1) : all;
