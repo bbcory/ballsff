@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { NAttrs } from "../../types";
 import { fineOf } from "../career";
 import { HoopSim, type Ent, type PPlayer } from "../sim";
-import { taking } from "../takeover";
-import { anew, LIVE, mem, type OwnId, OWN } from "./base";
-import { cutOff, deadBall, DEF, DEFENSE, reachMore } from "./defense";
+import { LIVE, mem, type OwnId, OWN } from "./base";
+import { cutOff, deadBall, DEF, DEFENSE, driveLeft, holdsPost, reachMore, shotOver } from "./defense";
 
 const man = (tag: string, k: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: Object.fromEntries("ins mid tp ft hnd pas orb drb pdf idf stl blk ath iq".split(" ").map((x) => [x, 76])) as unknown as NAttrs, td: { us: 60, t3: 50, rim: 50, fd: 50, to: 50, sh: 50 } as PPlayer["td"] });
 const team = (tag: string) => Array.from({ length: 10 }, (_, k) => man(tag, k));
@@ -54,18 +53,20 @@ describe("Lockdown", () => {
 });
 
 describe("Lockdown, the man who only starts to go", () => {
-  it("stops him for a guard, not for a big man, who keeps the live rule and gets the picture", () => {
-    const big = game("sig.lockin", 3, "C");
-    cutOff(big.s, big.h, big.me);
-    expect(deadBall(big.s, big.h)).toBe(false);
-    expect(mem(big.s).mom?.e).toBe(big.h.i);
-    expect(taking(big.s, big.me)).toBe("def");
-    expect(anew(big.s, "sig.lockin")).toBe(false);
+  it("a big man holds his ground: no drive or post gets through, and a shot over him at the rim is harder", () => {
+    const { s, me, h } = game("sig.lockin", 3, "C");
+    [me.x, me.y, h.x, h.y, h.tx, h.ty] = [25, 8, 25, 10, 25, 5];
+    expect(driveLeft(s, h)).toBe(DEF.stuck);
+    expect(holdsPost(s, h, me)).toBe(true);
+    expect(shotOver(s, h)).toBeGreaterThanOrEqual(DEF.over[0]);
+    expect(mem(s).mom?.e).toBe(h.i);
+    h.ty = 20;
+    expect(driveLeft(s, h)).toBe(1);
     const guard = game("sig.lockin");
-    expect(taking(guard.s, guard.me)).toBe(null);
-    expect(anew(guard.s, "sig.lockin")).toBe(true);
-    LIVE.clear();
-    LIVE.add("def");
+    [guard.me.x, guard.me.y, guard.h.x, guard.h.y] = [25, 8, 25, 10];
+    expect(shotOver(guard.s, guard.h)).toBe(0);
+  });
+  it("stops him for a guard, not for a big man", () => {
     for (const [p, stops] of [["SG", true], ["C", false]] as const) {
       const { s, me, h } = game("sig.lockin", 3, p);
       h.man = me.i;

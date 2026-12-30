@@ -11,7 +11,7 @@
  *   reb  Every ball off the rim is his, and he puts it straight back in.
  */
 import type { Ent, HoopSim } from "./sim";
-import { asBefore, LIVE } from "./takeovers/base";
+import { LIVE } from "./takeovers/base";
 
 export type Take = "fin" | "sht" | "ply" | "def" | "reb";
 export const FULL = {
@@ -40,7 +40,7 @@ export function lit(sim: HoopSim, e: Ent | null | undefined): Take | null {
 /** Which one he has on at full power, the way all three of a kind share it. Null as well for a kind where each has its own thing by now (takeovers/base.ts LIVE). */
 export function taking(sim: HoopSim, e: Ent | null | undefined): Take | null {
   const k = lit(sim, e);
-  return k && (!LIVE.has(k) || asBefore(e)) ? k : null;
+  return k && !LIVE.has(k) ? k : null;
 }
 /** His teammates get him the ball: any takeover that is about scoring or making others score. */
 export function feeds(sim: HoopSim, me: Ent | null | undefined): boolean {

@@ -50,13 +50,8 @@ export function own(sim: HoopSim, e: Ent | null | undefined): OwnId | null {
   return id && id in OWN && LIVE.has(OWN[id].kind) ? id : null;
 }
 export const owns = (sim: HoopSim, e: Ent | null | undefined, id: OwnId): boolean => own(sim, e) === id;
-/**
- * A big man's Lockdown is still the live one (the numbers all defense takeovers shared, and its own), with the new picture when he stops a man cold: the
- * dead dribble made the other side score more out of his hands. Until he has one of his own.
- */
-export const asBefore = (e: Ent | null | undefined): boolean => !!e && e.pl.cx?.sig === "sig.lockin" && (e.pl.p === "C" || e.pl.p === "PF");
 /** Does the takeover he carries (on or not) work the new way in this game? Then its old numbers count for nothing. */
-export const anew = (sim: HoopSim, sig: string | undefined): boolean => LIVE.size > 0 && !!sim.career?.tap && !!sim.arc && !!sig && sig in OWN && LIVE.has(OWN[sig as OwnId].kind) && !(sig === "sig.lockin" && asBefore(sim.me()));
+export const anew = (sim: HoopSim, sig: string | undefined): boolean => LIVE.size > 0 && !!sim.career?.tap && !!sim.arc && !!sig && sig in OWN && LIVE.has(OWN[sig as OwnId].kind);
 /** How rare his is, 0 (Bronze) … 1 (Legend): how strong its one thing may be. */
 export const rare = (e: Ent): number => (Math.min(5, Math.max(1, e.pl.cx?.rare ?? e.pl.cx?.b?.[e.pl.cx.sig ?? ""] ?? 1)) - 1) / 4;
 

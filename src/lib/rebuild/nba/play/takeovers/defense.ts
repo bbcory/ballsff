@@ -5,7 +5,7 @@
  */
 import { CT } from "../court";
 import type { Ent, HoopSim } from "../sim";
-import { asBefore, mem, moment, own, owns, pictured, rare, type Kind, type Sight } from "./base";
+import { mem, moment, own, owns, pictured, rare, type Kind, type Sight } from "./base";
 
 export const DEF = {
   /** Lockdown: how long the dribble stays dead (steps), Bronze to Legend. A screen on his man this near (feet) ends it. */
@@ -21,6 +21,15 @@ export const DEF = {
   /** Nightmare: steps off balance and before he can go again, Bronze to Legend. */
   stun: 3,
   again: [28, 14] as const,
+  /**
+   * Lockdown, a big man's own: he holds his ground. This near (feet), a man coming at the rim through him keeps this much of his speed; a shot within
+   * `paint` feet of the rim over him loses this much of its chance, Bronze to Legend; one picture for a drive or a post up, not again for this long (steps).
+   */
+  near: 3.2,
+  stuck: 0.15,
+  paint: 9,
+  over: [0.06, 0.14] as const,
+  calm: 150,
 } as const;
 
 const at = (of: readonly [number, number], e: Ent) => of[0] + (of[1] - of[0]) * rare(e);
@@ -31,16 +40,52 @@ interface Def {
   dead?: { h: number; by: number; until: number };
   /** The step he was last stopped. */
   last?: number;
+  /** A big man's: the step of the last picture for holding his ground. */
+  stood?: number;
 }
 const def = (sim: HoopSim): Def => (mem(sim).def ??= {}) as Def;
 
 // ── Lockdown ────────────────────────────────────────────────────────────────
 
+/** A center or power forward: his Lockdown is its own (a dead dribble out of his man's hands made the other side score more). */
+const big = (e: Ent) => e.pl.p === "C" || e.pl.p === "PF";
+/** The big man with it on, set between `o` and the rim and right up on him; null for everybody else. */
+function ground(sim: HoopSim, o: Ent, near: number): Ent | null {
+  const me = sim.career?.tap ? sim.me() : null;
+  if (!me || !owns(sim, me, "sig.lockin") || !big(me) || me.side === o.side || me.stun > 0) return null;
+  return rim(me) < rim(o) && Math.hypot(o.x - me.x, o.y - me.y) < near ? me : null;
+}
+function stood(sim: HoopSim, o: Ent) {
+  if (sim.n - (def(sim).stood ?? -DEF.calm) >= DEF.calm) moment(sim, o);
+  def(sim).stood = sim.n;
+}
+/** `h` backs him down: nowhere. */
+export function holdsPost(sim: HoopSim, h: Ent, d: Ent): boolean {
+  if (ground(sim, h, BACKED) !== d) return false;
+  stood(sim, h);
+  return true;
+}
+/** `h` comes at the rim through him, with the ball: what is left of his speed. */
+export function driveLeft(sim: HoopSim, h: Ent): number {
+  if ((h.tx - h.x) * (CT.rimX - h.x) + (h.ty - h.y) * (CT.rimY - h.y) <= 0 || !ground(sim, h, DEF.near)) return 1;
+  stood(sim, h);
+  return DEF.stuck;
+}
+/** A shot over him near the rim: what it loses. */
+export function shotOver(sim: HoopSim, o: Ent): number {
+  const me = rim(o) < DEF.paint ? ground(sim, o, BACKED) : null;
+  if (!me) return 0;
+  moment(sim, o);
+  return at(DEF.over, me);
+}
+/** How close a man is who leans on him or shoots over him (feet). */
+const BACKED = 4.4;
+
 /** `d` has stopped `h` cold (arcade.ts, the wall). */
 export function cutOff(sim: HoopSim, h: Ent, d: Ent) {
   if (!owns(sim, d, "sig.lockin")) return;
-  // (A big man: the picture of the bump, and nothing else of the new rule.)
-  if (asBefore(d)) return moment(sim, h);
+  // (A big man: the picture of the bump; his own thing is holding his ground.)
+  if (big(d)) return moment(sim, h);
   def(sim).last = sim.n;
   def(sim).dead = { h: h.i, by: d.i, until: sim.n + Math.round(at(DEF.dead, d)) };
   moment(sim, h);
@@ -78,7 +123,7 @@ function step(sim: HoopSim, me: Ent) {
   if (his && (id === "hot.def" ? !(m?.hit && sim.n - m.n < 3) : (m?.n ?? -9) < sim.n - 2)) moment(sim, me, id === "hot.def");
   if (id === "sig.lockin") {
     const go = sim.handler();
-    if (go && !asBefore(me) && !def(sim).dead && go.man === me.i && go.side !== me.side && (go.burst > 0 || go.mv > 0 || sim.drive) && sim.n - (def(sim).last ?? -DEF.rest) >= DEF.rest && rim(me) < rim(go) && Math.hypot(go.x - me.x, go.y - me.y) < at(DEF.cut, me)) cutOff(sim, go, me);
+    if (go && !big(me) && !def(sim).dead && go.man === me.i && go.side !== me.side && (go.burst > 0 || go.mv > 0 || sim.drive) && sim.n - (def(sim).last ?? -DEF.rest) >= DEF.rest && rim(me) < rim(go) && Math.hypot(go.x - me.x, go.y - me.y) < at(DEF.cut, me)) cutOff(sim, go, me);
     const k = def(sim).dead;
     if (!k) return;
     const h = sim.ents[k.h]!;

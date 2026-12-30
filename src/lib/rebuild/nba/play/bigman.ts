@@ -6,6 +6,7 @@
  */
 import { CT, rimDist } from "./court";
 import { fineOf } from "./career";
+import { holdsPost } from "./takeovers/defense";
 import type { Ent, HoopSim } from "./sim";
 
 export const BIG = {
@@ -331,7 +332,7 @@ function posting(sim: HoopSim, me: Ent) {
   const leaning = mine ? sim.steering(0) && sim.sx[0] * ux + sim.sy[0] * uy > 0.3 * Math.hypot(sim.sx[0], sim.sy[0]) : true;
   if (leaning && out > 3.5) {
     // (Feet a second. The weaker man gets nowhere, and much the weaker is pushed off his spot.)
-    const step = Math.max(-0.8, Math.min(4.5, 1.6 + (mass(sim, h) - mass(sim, d)) * 0.11)) / 60;
+    const step = Math.min(holdsPost(sim, h, d) ? 0 : 4.5, Math.max(-0.8, 1.6 + (mass(sim, h) - mass(sim, d)) * 0.11)) / 60;
     for (const m of [h, d]) {
       m.x += ux * step;
       m.y += uy * step;
@@ -339,7 +340,7 @@ function posting(sim: HoopSim, me: Ent) {
   }
   // A shoulder into him, at the start and every so often: the stronger man moves him, anybody else bounces off.
   if (leaning && (sim.n - p.since) % 48 === 12) {
-    const moved = mass(sim, h) - mass(sim, d) >= 5;
+    const moved = mass(sim, h) - mass(sim, d) >= 5 && !holdsPost(sim, h, d);
     if (moved && out > 4) for (const m of [h, d]) (m.x += ux * 0.5), (m.y += uy * 0.5);
     sim.events.push({ k: "bump", n: sim.n, e: h.i, on: d.i, moved });
   }
