@@ -4,6 +4,7 @@
  * words of the four backgrounds there used to be. It can change once a college season, by where the boards have him. Older careers keep the background they were
  * made with and never come here. Pure.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { CareerPos, CareerSport, GameResult, GrowthTable } from "./contract";
 import { handOf } from "./form";
 
@@ -19,6 +20,10 @@ export interface Night {
   /** His grade that night, and the offers he had going into it (camps apart). Careers made from Dec 28, 2026 on (`scouts`): the line at the end tells both nights, and a D or an F brings no new offer. */
   g?: number;
   had?: number;
+  /** New offers rule only (below): what he did by the box score (`didOf`), whether they won, and how much better the other side was. */
+  did?: number;
+  won?: boolean;
+  opp?: number;
 }
 /** What the world keeps of it: his nights, and the name he has (none before his last high school game). */
 export interface Prospect { nights: Night[]; id?: ProspectId }
@@ -96,7 +101,8 @@ export function nameLine(id: ProspectId, stars: number, nights: readonly Night[]
   const first = nights[0], last = nights.at(-1), star = `${COUNT[stars]}-star`;
   if (nights.length > 1 && fineNight(first) && poorNight(last)) return `${PROSPECT[id]}: One good night, one bad one. You're ${was === stars ? `still a ${star}` : `a ${star} now`}.`;
   if (nights.length > 1 && poorNight(first) && fineNight(last)) return `${PROSPECT[id]}: You bounced back. You're a ${star} now.`;
-  return `${PROSPECT[id]}: ${WHY[id]} You're a ${star} now.`;
+  const why = id === "bluechip" && nights.length > 2 ? "Big night after big night." : WHY[id];
+  return `${PROSPECT[id]}: ${why} You're a ${star} now.`;
 }
 /** How many more people follow him once the stars are out. */
 export const fansFor = (stars: number): number => [1, 1, 1, 1.6, 4, 10][stars] ?? 1;
@@ -113,4 +119,39 @@ export function nameAfterCollege(was: ProspectId, pick: number | null, sport: Ca
   if (pick <= 10) return was === "smalltown" ? to("latebloomer", `Nobody had you in high school. The boards have you No. ${pick}.`) : to("bluechip", `The boards have you No. ${pick}.`);
   if (was === "smalltown") return pick > early ? null : to("latebloomer", `Nobody had you in high school. The boards have you around No. ${pick}.`);
   return was === "bluechip" && pick > round1 ? to(OPEN, `The boards have you around No. ${pick}. The top is a way off.`) : null;
+}
+
+// ---------------------------------------------------------------- school offers, the new rule (Cory, Dec 30, 2026: CAREER-OFFERS-CONTRACTS.md section 2)
+
+/** Off until Cory has said yes: what a game did counts as much as the thumb, five games, and as many as 28 offers. Never in the old look. */
+export const OFFERS_NEW = { on: false };
+export const offersNew = (): boolean => OFFERS_NEW.on && arcadeOn();
+
+/** Offers after the last game, by his stars. */
+export const OFFERS_BIG = [0, 0, 3, 8, 16, 28] as const;
+/** How many of them have come after `played` of `games`: the board moves every week. */
+export const offersBy = (stars: number, played: number, games: number): number => (played ? Math.round(OFFERS_BIG[Math.max(2, Math.min(5, stars))]! * (0.25 + 0.75 * Math.min(1, played / Math.max(1, games)))) : 0);
+
+/** An ordinary high school night in yardage-like points, and how far a big one lies above it (60 simmed games a spot, Dec 30, 2026). Basketball: points, boards and passes. */
+const DONE: Partial<Record<CareerPos, [number, number]>> = { QB: [257, 170], RB: [160, 100], WR: [115, 80], TE: [82, 60], LB: [115, 60], EDGE: [90, 55], CB: [45, 55], S: [65, 55] };
+/** What he did, by the box score: -1 nothing, 0 ordinary, 2 the best night anybody has. */
+export function didOf(sport: CareerSport, pos: CareerPos, s: Record<string, number>): number {
+  const v = (k: string) => s[k] ?? 0;
+  const [par, far] = sport === "nba" ? [22, 10] : DONE[pos] ?? [115, 70];
+  const got =
+    sport === "nba"
+      ? v("pts") + v("reb") + 1.5 * v("ast") + 2 * (v("stl") + v("blk")) - v("tov")
+      : v("pyd") + v("ryd") + v("recyd") + (pos === "WR" || pos === "TE" ? 10 * v("rec") : 0) + 60 * (v("ptd") + v("rtd") + v("rectd")) + 100 * v("dtd") - 80 * (v("int") + v("fum")) - 30 * v("drop") + 10 * v("tkl") + 20 * v("tfl") + 40 * v("sack") + 8 * v("prs") + 20 * v("pd") + 80 * v("dint") + 60 * v("ff") - 10 * v("allow");
+  return Math.round(Math.max(-1, Math.min(2, (got - par) / far)) * 1000) / 1000;
+}
+
+/** One night, thumb and box score together. A man who played it himself is judged a little on each; a simmed night has the box score and the grade. */
+const worth = (n: Night): number => 0.45 * n.q + 0.55 * (n.did ?? 0) + (n.won ? 0.1 : -0.05) + Math.max(-0.1, Math.min(0.15, (n.opp ?? 0) / 60));
+/** His stars from every night so far. From the third on, the worst one is forgiven. */
+export function starsOver(nights: readonly Night[]): number {
+  const all = nights.map(worth).sort((a, b) => b - a), list = all.length >= 3 ? all.slice(0, -1) : all;
+  if (!list.length) return 2.3;
+  // (Two nights say less than five: what they add or take is held back a little until there are more.)
+  const sure = Math.min(1, 0.7 + 0.1 * all.length), mean = list.reduce((a, b) => a + b, 0) / list.length;
+  return Math.round(Math.max(2, Math.min(5, 3 + 1.6 * mean * sure)) * 10) / 10;
 }
