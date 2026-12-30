@@ -171,6 +171,16 @@ export class FootEar extends Ear {
     this.say(this.stone ? "downStone" : "downGrass", 0.5, this.at(m));
   }
 
+  /** The runner's takeovers (takes/rb.ts). Only what is on for everybody (switches.ts): the man a juke fooled hits the grass, the one run over takes it on the pads first. */
+  private takes(word: string, [, move, by, who]: string[], s: PlaySim, ball: Where): boolean {
+    const t = s.o?.take;
+    if (word !== "beat" || !t || t.by !== by) return false;
+    const at = this.at(this.man(s, who)) ?? ball;
+    if (t.what === "ankles" && move === "juke") this.ground(at, 0.34, 0.32);
+    else if (t.what === "dozer" && move === "power") this.say("padsHard", 0.8, at), this.ground(at, 0.42, 0.4);
+    else return false;
+    return true;
+  }
   /** One word from the down. `onD` = the person is on defense (the crowd is theirs), `me` = the man they have. */
   event(e: string, s: PlaySim, onD: boolean, me: string | null) {
     const [word = "", a, b] = e.split(":");
@@ -178,6 +188,11 @@ export class FootEar extends Ear {
     const ball = this.see(s.ball.x, s.ball.y);
     if (word === "oo")
       return this.duel(a ?? "", b ?? "", Number(e.split(":").at(-1)) || 0, this.at(him) ?? ball);
+    // (A takeover's own moment. Only the shrugged hit sounds, a hit one sees: there is no recording yet for the others to have one each.)
+    if (word === "take") {
+      if (a === "shrug") this.say("padsHard", 0.45, this.at(him) ?? ball);
+      return;
+    }
     // (Held up at the line: his own only, the others' are too far off to see. In the duel it has its own word.)
     if (word === "jam")
       return void (
@@ -185,6 +200,7 @@ export class FootEar extends Ear {
         !(s as { oo?: unknown }).oo &&
         this.say("padsSoft", 0.24, this.at(him) ?? ball)
       );
+    if (this.takes(word, e.split(":"), s, ball)) return;
     if (word === "snap") {
       this.say("leather", 0.16, ball);
       this.say("line", 0.26, ball, 0.2);

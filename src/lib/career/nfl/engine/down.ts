@@ -8,12 +8,14 @@
  * Pure: no drawing, no clock. The screen calls `step()` where it would have called `sim.step()`; tests and the
  * simulated-careers script drive it with `auto.ts`.
  */
+import { CATCH_CAP } from "@/lib/rebuild/play/takes/rec";
 import type { Take } from "@/lib/rebuild/play/takes";
 import type { Stance } from "@/lib/rebuild/play/duel";
 import type { Rng } from "@/lib/games/rng";
 import { ratedAt } from "@/lib/rebuild/play/rated";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { DefLook, Play } from "@/lib/rebuild/play/design";
+import { RULES } from "@/lib/rebuild/play/takes";
 import { CALL_LASTS, RING_TIGHT, botRun, botStep, cpuCarry, PlaySim, type Ent, type PlayResult } from "@/lib/rebuild/play/sim";
 import type { ArcadeStart } from "@/lib/rebuild/play/arcade";
 import type { Ability } from "@/lib/rebuild/play/stars";
@@ -53,6 +55,8 @@ export interface DownSetup {
   hot?: Ability | null | undefined;
   /** A quarterback's deep takeover, while it is on (rebuild/play/take.ts). Arcade only. */
   take?: Take | undefined;
+  /** Tackled short of the goal line is short (rebuild/play/goal.ts). */
+  goal?: boolean | undefined;
   /** How often what he takes away, or the passer he gets to, is his (keen.ts `keepOf`). Arcade only. */
   keep?: number | undefined;
   /** How much the defense minds him for what he has done lately (keen.ts). Arcade only. */
@@ -149,7 +153,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.ownCuts && this.job === "skill" ? { ownCuts: true } : {}), ...(s.hole && s.play.kind === "run" ? { hole: { me: s.me } } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.take ? { take: { by: s.me, what: s.take } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : { both: true }), ...(s.duel.stood ? { stood: s.duel.stood } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(s.keep !== undefined && s.keep < 1 ? { keep: { id: s.me, odds: s.keep } } : {}), ...(ratedAt(s.pos, [s.def.CB].flat().find((p) => p?.id === s.me)) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.ownCuts && this.job === "skill" ? { ownCuts: true } : {}), ...(s.hole && s.play.kind === "run" ? { hole: { me: s.me } } : {}), ...(s.goal ? { goal: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.take ? { take: { by: s.me, what: s.take }, togo: s.togo } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : { both: true }), ...(s.duel.stood ? { stood: s.duel.stood } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(CATCH_CAP.on ? { covered: true } : {}), ...(s.keep !== undefined && s.keep < 1 ? { keep: { id: s.me, odds: s.keep } } : {}), ...(ratedAt(s.pos, [s.def.CB].flat().find((p) => p?.id === s.me)) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;
@@ -661,7 +665,9 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0, mos
     if (sim.t < 3 && sim.pressure < 0.82) return;
   }
   // He sees the arm go up a beat after it does, sooner when they know each other.
-  const heard = since >= clamp(0.22 - chem * 0.0014, 0.1, 0.22) && since < CALL_LASTS;
+  // (Pass Catcher, takes/rb.ts: at once, and he throws it to him covered too.)
+  const answers = sim.o.take?.by === me.id && !!RULES[sim.o.take.what].answers;
+  const heard = since >= (answers ? 0.1 : clamp(0.22 - chem * 0.0014, 0.1, 0.22)) && since < CALL_LASTS;
   if (sim.t < (heard ? Math.min(start, 0.75) : start)) return;
   const order = [...sim.targets].sort((a, b) => (a.role === play.read ? -1 : b.role === play.read ? 1 : 0));
   const i = order.findIndex((e) => e.id === me.id);
@@ -692,7 +698,7 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0, mos
     // Covered all the way: does he throw it up for him anyway? That's trust. (Off the moment of the call, not the dice,
     // so a recorded down plays back the same.)
     const roll = Math.abs(Math.sin(sim.callAt * 1234.5 + me.sx) * 43758.5) % 1;
-    const dare = roll < clamp(0.3 + chem * 0.006, 0.3, 0.9);
+    const dare = answers || roll < clamp(0.3 + chem * 0.006, 0.3, 0.9);
     if (heard && (step || p >= 0.62 || (p >= RING_TIGHT && since > 0.25) || (since > 0.55 && (p > LATE - chem * 0.0015 || dare)))) return sim.turning ? undefined : void sim.throwTo(me.id, me.y > 16 ? 0.4 : me.y > 8 ? 0.2 : 0.05);
     if (since < CALL_HOLD) return;
   }

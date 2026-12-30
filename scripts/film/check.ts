@@ -1,11 +1,11 @@
 /** The finished mp4 as a player gets it: bun check.ts <mp4> <list.json> <folder> t,t,t : pictures at those seconds, its length, and how far its sound is from the clips' own (ms). */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { openChrome } from "./chrome";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [file, listPath, out, times] = process.argv.slice(2) as [string, string, string, string]; mkdirSync(out, { recursive: true });
 const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch(r) { const p = new URL(r.url).pathname; if (p === "/v.mp4") { const f = Bun.file(file), m = /bytes=(\d+)-(\d*)/.exec(r.headers.get("range") ?? ""); if (!m) return new Response(f, { headers: { "accept-ranges": "bytes" } }); const a = Number(m[1]), b = m[2] ? Number(m[2]) : f.size - 1; return new Response(f.slice(a, b + 1), { status: 206, headers: { "content-range": `bytes ${a}-${b}/${f.size}`, "accept-ranges": "bytes", "content-type": "video/mp4" } }); } return new Response("<video id=v muted src=/v.mp4 preload=auto></video>", { headers: { "content-type": "text/html" } }); } });
-const dbg = 9600 + Math.floor(Math.random() * 90), chrome = Bun.spawn(["C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", `--remote-debugging-port=${dbg}`, `--user-data-dir=${tmpdir()}/bb-check-${dbg}`, "--no-first-run", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdout: "ignore", stderr: "ignore" });
-const stop = () => { Bun.spawnSync(["taskkill", "/F", "/T", "/PID", String(chrome.pid)], { stdout: "ignore", stderr: "ignore" }); process.exit(0); }; setTimeout(stop, 150_000);
+const dbg = 9600 + Math.floor(Math.random() * 90), { close } = openChrome("check", dbg, ["--autoplay-policy=no-user-gesture-required"]);
+const stop = () => { close(); process.exit(0); }; setTimeout(stop, 150_000);
 for (let i = 0; i < 80 && !(await fetch(`http://127.0.0.1:${dbg}/json/version`).then((r) => r.ok, () => false)); i++) await Bun.sleep(200);
 const page = (await (await fetch(`http://127.0.0.1:${dbg}/json/new?http://127.0.0.1:${srv.port}/`, { method: "PUT" })).json()) as any, ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((ok) => (ws.onopen = ok));
 let id = 0; const waits = new Map<number, (v: any) => void>(); ws.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.id) waits.get(m.id)?.(m.result ?? m.error); };

@@ -144,5 +144,8 @@ export function koSays(e: string): string | null {
   const [k, name = "", by = "", on = ""] = e.split(":");
   return k === "ko" && name in KO_WORDS ? koText(name as KoName, by, on) : null;
 }
+/** The move whose beaten man a runner's takeover shows in its own way (stage3d.ts `made`): Ankle Breaker and Bulldozer. */
+const OWN: Record<string, string> = { ankles: "juke", dozer: "power" };
 /** The same event as the player models know it, until they have a move of their own for it. */
-export const stageWord = (e: string): string => (e.startsWith("beat:") && !e.startsWith("beat:dodge") ? "ankles" : e);
+export const stageWord = (e: string, take?: { by: string; what: string }): string =>
+  e.startsWith("beat:") && !e.startsWith("beat:dodge") && !(take && OWN[take.what] && e.startsWith(`beat:${OWN[take.what]}:${take.by}:`)) ? "ankles" : e;

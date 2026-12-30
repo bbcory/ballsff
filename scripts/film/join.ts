@@ -1,28 +1,30 @@
 /**
  * Pictures and sound of shoot.ts, cut together with captions into one mp4 (H.264, AAC), by Chrome's own encoders; nothing is installed.
- *   bun scripts/film/join.ts <list.json> <out.mp4> [megabits]      list: [{ "dir", "from", "to", "say", "says"?: seconds it stands, "note"? }]
+ *   bun scripts/film/join.ts <list.json> <out.mp4> [megabits]      list: [{ "dir", "from", "to", "say", "says"?: seconds it stands, "slow"?: half speed, "note"? }]
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { LIMIT, openChrome } from "./chrome";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const [listPath, out, mb = "2.3"] = process.argv.slice(2) as [string, string, string], list = JSON.parse(readFileSync(listPath, "utf8")) as { dir: string; from: number; to: number; say: string; says?: number }[];
+const [listPath, out, mb = "2.3"] = process.argv.slice(2) as [string, string, string], list = JSON.parse(readFileSync(listPath, "utf8")) as { dir: string; from: number; to: number; say: string; says?: number; slow?: boolean }[];
+/** Pictures a clip takes: `slow` = half speed, every one twice, without a sound. */
+const long = (c: { from: number; to: number; slow?: boolean }) => (c.to - c.from + 1) * (c.slow ? 2 : 1);
 const FPS = 30, RATE = 48000, W = 1748, H = 804, name = (d: string, i: number) => `${d}/p${String(i).padStart(5, "0")}.jpg`;
 const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch(r) { const u = new URL(r.url); if (u.pathname === "/") return new Response("<!doctype html><title>join</title>", { headers: { "content-type": "text/html" } }); const [, a, b] = u.pathname.split("/"); return new Response(Bun.file(name(list[Number(a)]!.dir, Number(b)))); } });
 // Sound: every clip's own stretch, 30 ms in and 180 ms out, so no cut is heard as a click.
-const total = list.reduce((n, c) => n + c.to - c.from + 1, 0), pcm = new Float32Array(Math.round((total / FPS) * RATE) * 2);
+const total = list.reduce((n, c) => n + long(c), 0), pcm = new Float32Array(Math.round((total / FPS) * RATE) * 2);
 let at = 0;
 for (const c of list) {
-  const w = readFileSync(`${c.dir}/sound.wav`), n = ((c.to - c.from + 1) * RATE) / FPS, a = ((c.from - 1) * RATE) / FPS;
-  for (let i = 0; i < n; i++) { const o = 44 + (a + i) * 4, k = Math.min(1, i / 1440, (n - i) / 8640); if (o + 4 <= w.length) for (let e = 0; e < 2; e++) pcm[(at + i) * 2 + e] = (w.readInt16LE(o + e * 2) / 32768) * k; }
+  const w = readFileSync(`${c.dir}/sound.wav`), n = (long(c) * RATE) / FPS, a = ((c.from - 1) * RATE) / FPS;
+  for (let i = 0; i < n && !c.slow; i++) { const o = 44 + (a + i) * 4, k = Math.min(1, i / 1440, (n - i) / 8640); if (o + 4 <= w.length) for (let e = 0; e < 2; e++) pcm[(at + i) * 2 + e] = (w.readInt16LE(o + e * 2) / 32768) * k; }
   at += n;
 }
 let top = 0; for (const v of pcm) top = Math.max(top, Math.abs(v));
 const gain = Math.min(1.6, 0.89 / Math.max(0.01, top));
 for (let i = 0; i < pcm.length; i++) pcm[i]! *= gain;
 console.log(`${(total / FPS).toFixed(1)} s, sound's top ${top.toFixed(2)}, times ${gain.toFixed(2)}`);
-const dbg = 9500 + Math.floor(Math.random() * 90), chrome = Bun.spawn(["C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", `--remote-debugging-port=${dbg}`, `--user-data-dir=${tmpdir()}/bb-join-${dbg}`, "--no-first-run", "--mute-audio", "about:blank"], { stdout: "ignore", stderr: "ignore" });
-const stop = (why = "") => { if (why) console.log("stopped:", why); Bun.spawnSync(["taskkill", "/F", "/T", "/PID", String(chrome.pid)], { stdout: "ignore", stderr: "ignore" }); process.exit(why ? 1 : 0); };
-setTimeout(() => stop("time is up"), 540_000);
+const dbg = 9500 + Math.floor(Math.random() * 90), { close } = openChrome("join", dbg);
+const stop = (why = "") => { if (why) console.log("stopped:", why); close(); process.exit(why ? 1 : 0); };
+setTimeout(() => stop("time is up"), LIMIT * 1000);
 for (let i = 0; i < 80 && !(await fetch(`http://127.0.0.1:${dbg}/json/version`).then((r) => r.ok, () => false)); i++) await Bun.sleep(200);
 const page = (await (await fetch(`http://127.0.0.1:${dbg}/json/new?http://127.0.0.1:${srv.port}/`, { method: "PUT" })).json()) as any, ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((ok) => (ws.onopen = ok));
@@ -39,7 +41,7 @@ await js(`(() => { const X = (window.X = { v: [], a: [], fail: "" }), b64 = (u) 
     const f2 = new VideoFrame(X.cv, { timestamp: Math.round(X.n * 1e6 / ${FPS}), duration: Math.round(1e6 / ${FPS}) }); X.ve.encode(f2, { keyFrame: X.n % 60 === 0 }); f2.close(); b.close(); X.n++; while (X.ve.encodeQueueSize > 8) await new Promise((ok) => setTimeout(ok, 4)); if (X.fail) throw new Error(X.fail); };
   X.snd = (s, at) => { const r = atob(s), u = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); const d = new AudioData({ format: "f32", sampleRate: ${RATE}, numberOfFrames: u.length / 8, numberOfChannels: 2, timestamp: Math.round(at * 1e6 / ${RATE}), data: u.buffer }); X.ae.encode(d); d.close(); };
   X.end = async () => { await X.ve.flush(); await X.ae.flush(); return [X.v.length, X.a.length, X.vcfg, X.acfg, X.fail]; }; })()`);
-for (const [i, c] of list.entries()) for (let f = c.from; f <= c.to; f++) { const t = (f - c.from) / FPS, s = c.says ?? 4; await js(`X.pic(${i}, ${f}, ${JSON.stringify(c.say)}, ${Math.max(0, Math.min(1, (t - 0.1) / 0.2, (s - t) / 0.3)).toFixed(2)})`); }
+for (const [i, c] of list.entries()) for (let q = 0; q < long(c); q++) { const f = c.from + (c.slow ? q >> 1 : q), t = q / FPS, s = c.says ?? 4; await js(`X.pic(${i}, ${f}, ${JSON.stringify(c.say)}, ${Math.max(0, Math.min(1, (t - 0.1) / 0.2, (s - t) / 0.3)).toFixed(2)})`); }
 for (let a = 0; a < pcm.length / 2; a += 48000) await js(`X.snd("${Buffer.from(pcm.buffer, a * 8, Math.min(48000, pcm.length / 2 - a) * 8).toString("base64")}", ${a})`);
 const [nv, na, vcfg, acfg] = await js("X.end()");
 const get = async (k: string, n: number) => { const o: [Buffer, number, number][] = []; for (let i = 0; i < n; i += 100) for (const x of await js(`X.${k}.slice(${i}, ${i + 100})`)) o.push([Buffer.from(x[0], "base64"), x[1], x[2]]); return o; };
