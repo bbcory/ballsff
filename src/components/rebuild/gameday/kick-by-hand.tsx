@@ -12,7 +12,14 @@ export function KickByHand({
   onWindup,
   onKick,
   onSim,
+  choices,
+  choice,
+  onChoose,
 }: {
+  /** A punt's (later a kickoff's) kinds: picked before the pull, along the bottom. */
+  choices?: readonly (readonly [string, string])[] | undefined;
+  choice?: string | undefined;
+  onChoose?: ((c: string) => void) | undefined;
   /** "47-yard field goal", "Extra point". */
   title: string;
   /** The pull is real: the foot meets the ball in RING.time seconds. */
@@ -145,6 +152,22 @@ export function KickByHand({
           </span>
         </span>
       </div>
+      {choices && !wound && (
+        <div className="absolute bottom-[calc(1rem+var(--safe-bottom,0px))] left-1/2 flex -translate-x-1/2 gap-2">
+          {choices.map(([id, name]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === choice}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => onChoose?.(id)}
+              className={`h-12 rounded-xl px-4 text-sm font-semibold ${id === choice ? "bg-primary text-primary-foreground" : "bg-background/85"}`}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
       <button
         type="button"
         onPointerDown={(e) => e.stopPropagation()}

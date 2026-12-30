@@ -4,10 +4,10 @@
  */
 import type { Kit } from "@/components/rebuild/gameday/draw";
 import { KickMeter } from "@/components/rebuild/gameday/kick-meter";
-import { fgWord, SIM_IT, xpWord, type KickAsk } from "@/lib/career/nfl/engine/my-kick";
+import { fgWord, puntWord, SIM_IT, xpWord, type KickAsk } from "@/lib/career/nfl/engine/my-kick";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { fgGood } from "@/lib/rebuild/play/kick";
-import { XP_YARDS } from "@/lib/rebuild/play/kick-hand";
+import { punt, XP_YARDS } from "@/lib/rebuild/play/kick-hand";
 
 const NAME = { fg: "field goal", xp: "Extra point", punt: "Punt", kickoff: "Kickoff" } as const;
 export const title = (a: KickAsk) =>
@@ -48,11 +48,23 @@ export function MyKick({
       />
     );
   }
+  if (ask.kind === "punt")
+    return (
+      <KickMeter
+        kind="punt"
+        hand
+        dist={0}
+        kpw={ask.kpw}
+        kac={ask.kac}
+        scene={{ kit, yl: 100 - ask.toGoal, who }}
+        onDone={(k, way) => onDone(k && way ? puntWord(punt(way, ask.kpw, ask.toGoal, k)) : SIM_IT)}
+      />
+    );
   return (
     <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-background text-foreground">
       <span className="jp-chip">{ask.togo ? `4th & ${ask.togo}` : ask.name}</span>
       <span className="font-display text-3xl uppercase leading-none">{title(ask)}</span>
-      {/* (A: punts and kickoffs by hand, still to come.) */}
+      {/* (A: kickoffs by hand, still to come.) */}
       <button type="button" className="rb-cta px-8" onClick={() => onDone(SIM_IT)}>
         Sim it
       </button>
