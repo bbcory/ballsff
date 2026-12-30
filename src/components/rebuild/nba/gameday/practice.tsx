@@ -7,6 +7,7 @@
  * The screen only passes thumbs to the game (lib/rebuild/nba/play/sim.ts) and draws what it says. Nothing here
  * decides a make or a miss.
  */
+import { hoopTips, LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { bigOn, canPost, sealed } from "@/lib/rebuild/nba/play/bigman";
 import { courtCanvas, courtUnused } from "./court-surface";
 import { reportClientError } from "@/lib/client-error-report";
@@ -1380,8 +1381,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {apart && !intro.on && <style>{"[data-opening] > :not(canvas):not([data-opening-layer]) { visibility: hidden }"}</style>}
 
         {(!up || no3d) && (
-          <div className={`absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground ${failed || no3d ? "" : "animate-pulse"}`}>
-            {failed ? "Couldn't load the game. Check your connection and try again." : no3d ? lost ? "Your phone ran out of graphics memory. Close other apps, then come back and try again." : "This phone's browser can't draw the 3D court." : "Loading the court…"}
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
+            <span className={failed || no3d ? "" : "animate-pulse"}>{failed ? "Couldn't load the game. Check your connection and try again." : no3d ? lost ? "Your phone ran out of graphics memory. Close other apps, then come back and try again." : "This phone's browser can't draw the 3D court." : "Loading the court…"}</span>
+            {!failed && !no3d && clean && <LoadingTip kinds={hoopTips({ men: online?.sim.ents.length ?? 10, park: !!online?.sim.park, swipes })} />}
           </div>
         )}
 

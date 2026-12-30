@@ -14,6 +14,7 @@
  * ball; with the ball, dragging on the field steers too, a sideways flick is a
  * juke, up lowers the shoulder, down dives.
  */
+import { LoadingTip } from "./loading-tip";
 import { REC_SAYS } from "@/lib/rebuild/play/takes/rec";
 import { isBigPlay } from "./big-play";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -1489,8 +1490,10 @@ export function PlayField({
       <canvas ref={canvas} className="relative block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
       {/* (While he chooses a play it lies under the plays; else over everything.) */}
       {!fieldUp && (
-        <div className={`absolute inset-0 ${covered && phase === "pre" && !intro.on ? "z-[14]" : "z-[60]"} flex items-center justify-center bg-background`} onPointerDown={(e) => e.stopPropagation()}>
+        <div className={`absolute inset-0 ${covered && phase === "pre" && !intro.on ? "z-[14]" : "z-[60]"} flex flex-col items-center justify-center gap-3 bg-background px-6`} onPointerDown={(e) => e.stopPropagation()}>
           <p role="status" className="animate-pulse text-sm font-semibold text-muted-foreground">Loading the field…</p>
+          {/* (The Lot has a loading screen of its own over this one, with its own line.) */}
+          {!park && !(covered && phase === "pre" && !intro.on) && <LoadingTip kinds={[career ? career.job : "football"]} />}
         </div>
       )}
       {/* Heads-up display: everything below floats on the field and lets touches through wherever there's no button. */}

@@ -6,6 +6,7 @@
  * `LotFootball` is the part a page mounts (behind its own switch): it sets the Lot as the field, plays one team after another and
  * remembers who he has beaten (lib/park/football/lot/kept.ts).
  */
+import { LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { Repeat, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
@@ -194,6 +195,7 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, pract
       {field !== "there" && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background text-center" role="status">
           <p className="animate-pulse font-display text-3xl">Loading the field…</p>
+          {field === "wait" && <LoadingTip kinds={["lot"]} />}
           {field === "late" && (
             <>
               <p className="max-w-xs text-[13px] text-muted-foreground">This is taking longer than it should.</p>
