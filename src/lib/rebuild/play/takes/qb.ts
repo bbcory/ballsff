@@ -68,7 +68,7 @@ export const TAKE = {
   /** How often the first one there misses. */
   slip: { odds: 0.85 },
   laser: { aimed: 0.15 },
-  quick: { deep: 15, speed: 1.3, late: 1.7 },
+  quick: { deep: 15, speed: 1.3, late: 1.35 },
   place: { yards: 1.5 },
   script: { out: 4 },
   /** What is left of the first tackler's chance, unless he is a big hitter. */

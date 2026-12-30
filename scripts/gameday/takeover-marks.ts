@@ -124,7 +124,7 @@ for (const off of [true, false]) {
             );
           };
         }
-        if (which === "audible") b.down.sim.reroute("X");
+        if (which === "audible") b.down.sim.reroute("WR1");
         if (which === "script") {
           const sim = b.down.sim,
             step = sim.step.bind(sim);
