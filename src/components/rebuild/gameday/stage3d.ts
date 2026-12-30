@@ -45,6 +45,7 @@ import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
+import { TakeMarks } from "./take-marks";
 import { giveWay, type Leg, plans, roll, toneOf, waits } from "./after";
 import { footballSkills, type Skills } from "./fit";
 import { ballMove, beatenMove, beatMove, bigHit, bobbles, breakMove, CATCH_AT, choose, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, runBlock, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
@@ -729,6 +730,10 @@ export class Rig {
   /** How fast he is going after the whistle. */
   get drift(): readonly [number, number] {
     return this.coast ? [this.coast.vx, this.coast.vy] : [0, 0];
+  }
+  /** His hips as he is drawn (scene), or nothing for the plain body. */
+  hips(out: THREE.Vector3): THREE.Vector3 | undefined {
+    return this.ath?.bones[0]?.getWorldPosition(out);
   }
   get real() {
     return !!this.ath;
@@ -2967,6 +2972,7 @@ export class Stage {
   private sees(sim: PlaySim, ev: string) {
     const t = sim.o.take, [word, a, b] = ev.split(":"), his = t ? sim.byId.get(t.by) : undefined;
     if (!t || !his) return;
+    this.marks?.said(sim, ev);
     const GRASS = 0x8fd47f, DUST = 0xd8c39a, STEEL = 0xdfe7f2, at = (id: string | undefined, high: number, n: number, col: number, fast = 6) => {
       const e = id ? sim.byId.get(id) : undefined;
       if (e) this.sparks.burst(e.x - HALF, high, -e.y, n, fast, col, 0.55, 16);
@@ -3116,6 +3122,27 @@ export class Stage {
     }
   }
   private laneLight: LaneLight | null = null;
+  private markedOf: PlaySim | null = null;
+  /** The runner's takeovers, each its own picture (take-marks.ts). Made for the first one that has one. */
+  private marks: TakeMarks | null = null;
+  private marked(sim: PlaySim, cut: boolean, dt: number) {
+    const t = sim.o.take;
+    if (cut) this.marks?.clear();
+    if (!t || !/^(reel|wreck|frenzy|freight)$/.test(t.what)) return void this.marks?.tick(sim, null, this.camera, dt);
+    if (!this.marks) {
+      this.marks = new TakeMarks(() => {
+        // (Caught in a stride, as broad as a man in pads.)
+        const mesh = this.ghost(), { mat, legs, arms } = mesh.userData as { mat: THREE.MeshBasicMaterial; legs: THREE.Group[]; arms: THREE.Group[] };
+        mesh.scale.set(1.9, 1.4, 1.9);
+        legs.forEach((l, k) => ((l.rotation.x = k ? -0.75 : 0.6), ((l.children[1] as THREE.Group).rotation.x = k ? 0.5 : 1.1)));
+        arms.forEach((a, k) => (a.rotation.x = k ? 0.8 : -0.8));
+        return { mesh, mat };
+      });
+      this.scene.add(this.marks.group);
+    }
+    const r = this.rigs.get(t.by), hips = r?.hips(_b1);
+    this.marks.tick(sim, r && hips ? { x: hips.x, y: hips.y, z: hips.z, face: r.heading } : null, this.camera, dt);
+  }
   /** A Career player's takeover has just come on: he makes something of it, once, before the snap and only if nothing else is going on. */
   private came: { sim: PlaySim; at: [number, number] } | null = null;
   private comesOn(sim: PlaySim, me: string, id: string | undefined, star: boolean) {
@@ -6313,6 +6340,8 @@ export class Stage {
     }
     if (o.me) this.you = o.me;
     if (o.me && !sim.result) this.careerMarks(sim, o.me, o.clock);
+    this.marked(sim, this.markedOf !== sim, dt);
+    this.markedOf = sim;
     // The lane he sees (his Vision), as light on the grass.
     const way = o.me && !sim.result && !sim.holeOn && !(sim.gap?.said && sim.t - sim.gap.said.at < 0.5) && arcadeFootball() && this.real ? (sim.lane?.path ?? null) : null;
     if (way && !this.laneLight) this.scene.add((this.laneLight = new LaneLight()).mesh);
@@ -6638,6 +6667,7 @@ export class Stage {
     this.hype = this.over = this.flash = this.rush = 0;
     this.judge = 27;
     this.waves = [];
+    this.marks?.clear();
     this.hot.clear();
     this.anims = this.gear = {};
     this.looks = {};
