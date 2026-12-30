@@ -683,7 +683,7 @@ function skipAhead(w: NflWorld, p0: CareerPlayer, span: string): Step<NflWorld> 
       const s = playedOn(w, p, id, r);
       w = s.world;
       facts.push(...s.facts);
-      notes.push(...s.notes);
+      notes.push(...(s.notes ?? []));
       // (The name his games give him, and the people who start following, go on to him.)
       if (s.player?.origin) named = { origin: s.player.origin, ...(s.player.fans ? { fans: s.player.fans } : {}) };
       p = { ...p, wear: Math.min(100, p.wear + r.wear) };

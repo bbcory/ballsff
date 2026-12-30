@@ -15,9 +15,9 @@ describe("high school: skip ahead", () => {
     expect(hsTodos(w).map((t) => t.id)).toContain("skip");
     const s = world.act(w, p, "skip", { option: "season" });
     forceArcade(false);
-    expect(s.world.hs!.run.games.every((g) => g.res)).toBe(true);
-    expect(s.world.hs!.offers.length).toBeGreaterThanOrEqual(0);
-    expect(s.world.prospect?.id).toBeTruthy();
+    expect((s.world as NflWorld).hs!.run.games.every((g) => g.res)).toBe(true);
+    expect((s.world as NflWorld).hs!.offers.length).toBeGreaterThanOrEqual(0);
+    expect((s.world as NflWorld).prospect?.id).toBeTruthy();
     expect(s.results?.length).toBe(5);
   });
 });
