@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: load, version: seven-start, n: 1, start: "coral field", times: 3, sha: daa91735568192884de3acf1229b47f292f18c09, sha2: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
-          - { kind: cross, version: seven-22b, n: 1, crossings: "4", faces: 1, hour: "22", sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
+          - { kind: starts, version: parts-a, n: 1, ids: "daa91735568192884de3acf1229b47f292f18c09 65fca9aa7c82753840fd59166fd761c10c03d5dd 6429eee8f4e7c59cc981a6968752da400bb61c91 84fed180a2a7a6fef730c6d3de7c156fbced6d7b", times: 2, sha: daa91735568192884de3acf1229b47f292f18c09 }
+          - { kind: starts, version: parts-b, n: 1, ids: "daa91735568192884de3acf1229b47f292f18c09 65fca9aa7c82753840fd59166fd761c10c03d5dd 734fd723235087ee752e9cc6c0eb5dd6af60e23c 79fb45fc26dcc75930533fe40fd7315212782ad6 4ac4630941ad972115f602e184bc278493acf7a9", times: 2, sha: daa91735568192884de3acf1229b47f292f18c09 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -95,6 +95,35 @@ jobs:
           for s in ${{ matrix.start || 'field' }}; do
             START=$s bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/$s" 2>&1 | sed "s/^SUMMARY /SUMMARY $s /" | tee -a "$RUNNER_TEMP/load.log"
           done
+      # ids: up to four of "<full sha>" or "<full sha>?switch=1", taking turns on this Mac. (matrix.sha is built already.)
+      - name: Starts, in turns
+        if: matrix.kind == 'starts'
+        timeout-minutes: 60
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          VITE_CAREER_OPEN: "1"
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
+          IDS: ${{ matrix.ids }}
+          TIMES: ${{ matrix.times }}
+          START: coral
+          WARM: "1"
+          OUT: ${{ runner.temp }}/shots
+        run: |
+          sides=""; n=0
+          for id in $IDS; do
+            n=$((n+1)); sha="${id%%\?*}"; query=""; [ "$sha" != "$id" ] && query="${id#*\?}"
+            dist="$RUNNER_TEMP/built/career"; dir="$GITHUB_WORKSPACE/app"
+            if [ "$sha" != "${{ matrix.sha }}" ]; then
+              dir="$GITHUB_WORKSPACE/v-$sha"; dist="$RUNNER_TEMP/built/v-$sha"
+              if [ ! -d "$dir" ]; then
+                git -C app fetch -q --depth 1 origin "$sha" && git -C app worktree add -q "$dir" "$sha"
+                (cd "$dir" && bun install --frozen-lockfile >/dev/null && bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$dist" > "$RUNNER_TEMP/build-v.log" 2>&1) || { tail -40 "$RUNNER_TEMP/build-v.log"; exit 1; }
+              fi
+            fi
+            sides="$sides$n-${sha:0:9}${query:+-$query}|$dist|$dir/public|$query;"
+          done
+          SIDES="$sides" bun tool/scripts/crash-rounds/load-town.ts 2>&1 | tee "$RUNNER_TEMP/load.log"
       - name: Faces
         if: matrix.kind == 'faces'
         timeout-minutes: 45
