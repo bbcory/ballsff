@@ -62,7 +62,7 @@ def run_up(n, start=9, high=0.42, across=0.10, hop=0.05, coil=1.0, nod=0.0, end=
         U = dict(lf=(0.1, 0.98, 0.1), rf=(0.1, 0.98, 0.1), lp=(-0.9, 0, 0.3), rp=(-0.9, 0, 0.3), le=(1, 0.1, -0.1), re=(1, 0.1, -0.1))
         keys += [(k + 30, dict(e="io", h=(0, 0.475, 0.0), t=(0.04, 0, 0.0))), (k + 36, dict(e="snap", h=(0, 0.50, 0.0), t=(-0.06, 0, 0), b=(-0.05, 0, 0), l=(0.22, 1.12, 0.06), r=(0.22, 1.12, 0.06), **U)), (n - 1, dict(e="io"))]
     else:
-        keys += [(k + 24, dict(e="io", h=(0, 0.475, 0.0), t=(0.10, 0, 0.0))), (n - 1, dict(e="io"))]
+        keys += [(n - 1, dict(e="io", h=(0, 0.473, 0.0), t=(0.10, 0, 0.0)))]
     # The kicking leg: from the grass behind him right through the ball and up. Speed is what this is about: never still on the way.
     f0, w = c - 4, lambda f, x, y, z: (f, (x - P[f][0], y, z - P[f][1]))
     foot = [w(f0, R1[0], ANK + 0.012, R1[2]), w(c - 1, R1[0] - 0.02, ANK + 0.19 * coil, R1[2] + 0.02), w(c + 1, bx - 0.10, ANK + 0.22 * coil, bz - 0.56),
@@ -79,24 +79,24 @@ def run_up(n, start=9, high=0.42, across=0.10, hop=0.05, coil=1.0, nod=0.0, end=
 
 @kk("kkRun", "kkGoal", "Field goal with a run-up, plain and sure", tags=["fg", "run"])
 def _():
-    return run_up(66)
+    return run_up(58)
 
 
 @kk("kkRunFar", "kkGoal", "Field goal with a run-up, all of it", tags=["fg", "run", "far"])
 def _():
-    return run_up(68, start=7, high=0.56, across=0.15, hop=0.09, coil=1.25)
+    return run_up(58, start=7, high=0.56, across=0.15, hop=0.09, coil=1.25)
 
 
 @kk("kkRunShort", "kkGoal2", "Extra point: short swing, head down", tags=["xp", "run", "near"])
 def _():
-    return run_up(62, start=11, high=0.24, across=0.05, hop=0.0, coil=0.75, nod=0.10)
+    return run_up(56, start=11, high=0.24, across=0.05, hop=0.0, coil=0.75, nod=0.10)
 
 
 # ── the two before him ───────────────────────────────────────────────────────────────────────────────────────────────────
 @kk("kkSnap", "stOlC", "Long snap: back between his legs, then he holds his ground", tags=["snap"])
 def _():
     # The ball leaves his hands at frame 2; it is one yard before his own feet, his head upside down between his knees until then.
-    n = 46
+    n = 44
     G = dict(lf=(0, -0.8, 0.5), rf=(0, -0.8, 0.5), lp=(-0.9, 0, -0.1), rp=(-0.9, 0, -0.1), le=(0.9, 0.2, -0.3), re=(0.9, 0.2, -0.3))
     m = act(n, [
         (0, dict(h=(0, 0.445, -0.05), t=(1.30, 0, 0), b=(0.14, 0, 0), p=(0.225, ANK, -0.05, 0.1, 0.35), n=(0.225, ANK, -0.05, 0.1, 0.35), eye=(0, -0.4, -1.5), l=(0.05, 0.42, 0.40), r=(0.05, 0.42, 0.40), **G)),
@@ -106,6 +106,9 @@ def _():
         (12, dict(e="snap", h=(0, 0.42, -0.03), t=(0.36, 0, 0), b=(0.10, 0, 0), eye=(0, 0.8, 4), p=(0.23, ANK, 0.05, 0, 0.3), n=(0.22, ANK, -0.10, 0.3, 0.3), l=(0.19, 0.74, 0.27), r=(0.19, 0.74, 0.27), lf=(0, 0.8, 0.5), rf=(0, 0.8, 0.5), lp=(-0.3, 0, 0.95), rp=(-0.3, 0, 0.95), le=(0.8, -0.5, -0.2), re=(0.8, -0.5, -0.2))),
         (20, dict(e="io", h=(0.012, 0.405, 0.0), t=(0.40, 0.03, 0.04))), (28, dict(e="io", h=(-0.012, 0.415, -0.02), t=(0.34, -0.03, -0.04))),
         (36, dict(e="io", h=(0.0, 0.44, -0.01), t=(0.24, 0, 0))), (n - 1, dict(e="io", h=(0, 0.47, 0), t=(0.14, 0, 0), b=(0.05, 0, 0), **LOOSE_))], tight=1.5)
+    # (Both hands on it before him, then low between his knees and out behind.)
+    for d, x in (("p", 1), ("n", -1)):
+        m.hand(d, [(0, (x * 0.065, 0.085, 0.33)), (1, (x * 0.060, 0.11, 0.22)), (3, (x * 0.055, 0.27, -0.17)), (5, (x * 0.09, 0.30, -0.12))], [(0, (0, -0.8, 0.5)), (3, (0, 0.1, -1))], [(0, (-x * 0.9, 0, -0.1))], [(0, (x * 0.9, 0.2, -0.3))], [(0, 1), (4, 1), (9, 0)])
     return m.out()
 
 
@@ -116,17 +119,17 @@ CAUGHT, DOWN_ = 12, 20
 @kk("kkPlace", "kkHold", "Holder: takes the snap, sets it down, one finger on top", tags=["hold"])
 def _():
     # On his right knee, the spot at his left hand: hands out to the snap, down with it in one go, the near hand away, then he looks after it.
-    n = 66
+    n = 54
     P_, N_ = (0.13, ANK, 0.18, 0, 0.25), (0.10, 0.075, -0.24, 1.25, 0.0)
     m = act(n, [
-        (0, dict(h=(0, 0.290, -0.02), t=(0.30, 0.02, 0.42), b=(0.10, 0, 0.22), p=P_, n=N_, eye=(3.0, 0.55, 1.2))),
-        (CAUGHT - 3, dict(e="io", h=(0.01, 0.300, -0.01), t=(0.26, 0.0, 0.46), b=(0.08, 0, 0.24))),
-        (CAUGHT, dict(e="hit", h=(0.0, 0.292, -0.02), t=(0.32, 0.02, 0.40), b=(0.14, 0, 0.18), eye=(1.3, 0.45, 0.8))),
+        (0, dict(h=(0, 0.290, -0.02), t=(0.30, 0.02, 0.16), b=(0.10, 0, 0.08), p=P_, n=N_, eye=(0.2, 0.42, 3.5))),
+        (CAUGHT - 3, dict(e="io", h=(0.01, 0.300, -0.01), t=(0.26, 0.0, 0.16), b=(0.08, 0, 0.08))),
+        (CAUGHT, dict(e="hit", h=(0.0, 0.292, -0.02), t=(0.34, 0.02, 0.18), b=(0.16, 0, 0.08), eye=(0.25, 0.40, 1.0))),
         (DOWN_, dict(e="io", h=(0.01, 0.282, 0.0), t=(0.52, 0.0, 0.18), b=(0.26, 0, 0.0), eye=(0.35, 0.0, 0.62))),
         (FOOT, dict(e="io", h=(0.0, 0.282, 0.0), t=(0.50, 0.03, 0.16))),
         # (It's gone: he leans out of the way and his head goes round after it.)
-        (FOOT + 5, dict(e="snap", h=(-0.02, 0.292, -0.03), t=(0.24, 0.10, 0.30), b=(0.06, 0.04, 0.12), eye=(2.0, 0.6, 1.5))),
-        (FOOT + 14, dict(e="io", h=(0, 0.296, -0.02), t=(0.16, 0.02, 0.44), b=(0.02, 0, 0.22), eye=(3.5, 2.2, 1.4))), (n - 1, dict(e="io"))], tight=1.2)
+        (FOOT + 5, dict(e="snap", h=(-0.02, 0.292, -0.03), t=(0.24, 0.10, 0.10), b=(0.06, 0.04, 0.04), eye=(0.1, 0.7, 2.0))),
+        (FOOT + 14, dict(e="io", h=(0, 0.296, -0.02), t=(0.12, 0.02, 0.08), b=(0.0, 0, 0.04), eye=(0.0, 2.2, 4))), (n - 1, dict(e="io"))], tight=1.2)
     B = np.array([0.20, 0.0, 0.30])  # the spot, from him
     c1, c2 = B + [0, 0.235, 0.02], B + [0.02, 0.10, 0.045]
     m.hand("p", [(0, (0.27, 0.47, 0.24)), (CAUGHT - 4, (0.30, 0.50, 0.24)), (CAUGHT, (0.25, 0.44, 0.24)), (DOWN_, tuple(c1)), (FOOT, tuple(c1)), (FOOT + 3, (0.26, 0.40, 0.20)), (n - 1, (0.22, 0.30, 0.18))],
@@ -184,17 +187,17 @@ def punt(n, high=0.72, across=0.12, lean=0.10, up=0.05, yaw=0.0, side=0.0, coil=
 
 @kk("kkBoom", "kkPunt", "Punt, far: right through it", tags=["punt", "far"])
 def _():
-    return punt(68)
+    return punt(58)
 
 
 @kk("kkSky", "kkPunt", "Punt, high: leaning back, up on his toes", tags=["punt", "high"])
 def _():
-    return punt(70, high=0.86, across=0.07, lean=0.20, up=0.09, coil=1.1)
+    return punt(58, high=0.86, across=0.07, lean=0.20, up=0.09, coil=1.1)
 
 
 @kk("kkCorner", "kkPunt", "Punt, pinned: turned to the corner, half a swing", tags=["punt", "pin"])
 def _():
-    return punt(64, high=0.48, across=-0.04, lean=0.03, up=0.0, yaw=-0.30, side=-0.03, coil=0.85)
+    return punt(56, high=0.48, across=-0.04, lean=0.03, up=0.0, yaw=-0.30, side=-0.03, coil=0.85)
 
 
 # ── kickoffs: a real run at it, off a tee ────────────────────────────────────────────────────────────────────────────────
@@ -239,14 +242,14 @@ def kickoff(n, high=0.60, across=0.14, hop=0.10, speed=1.0, low=False, slow=Fals
 
 @kk("kkOff", "kkGoal", "Kickoff, deep: runs through it, right off the grass", tags=["kickoff", "deep"])
 def _():
-    return kickoff(66)
+    return kickoff(58)
 
 
 @kk("kkSquib", "kkGoal2", "Kickoff, squib: over the top of it, low", tags=["kickoff", "squib"])
 def _():
-    return kickoff(62, high=0.22, across=0.10, hop=0.0, low=True)
+    return kickoff(56, high=0.22, across=0.10, hop=0.0, low=True)
 
 
 @kk("kkDribbler", "kkGoal2", "Onside: jogs up and clips the top of it", tags=["onside"])
 def _():
-    return kickoff(58, high=0.10, across=0.30, hop=0.0, low=True, slow=True)
+    return kickoff(56, high=0.10, across=0.30, hop=0.0, low=True, slow=True)
