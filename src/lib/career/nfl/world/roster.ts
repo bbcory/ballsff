@@ -12,7 +12,8 @@ import type { CareerPlayer, FootballPos, Level } from "../../contract";
 import { overallFor } from "../../open";
 import { withLift } from "../engine/me";
 import { tables } from "../engine/tables";
-import { clamp, madeUpName, rngFor } from "./util";
+import { dress } from "../../numbers";
+import { clamp, madeUpName, mixSeed, rngFor } from "./util";
 
 /** How many of each position a sim roster carries (enough for the engine's lineup plus a little depth). */
 export const ROSTER_MIX: Record<Pos, number> = { QB: 3, RB: 4, WR: 6, TE: 3, OT: 4, IOL: 5, EDGE: 4, IDL: 4, LB: 4, CB: 5, S: 4, K: 1, P: 1 };
@@ -50,7 +51,7 @@ export function makeRoster(seed: number, key: string, strength: number, level: L
         n: madeUpName(rng),
         p,
         t: 0,
-        j: String(1 + rng.int(99)),
+        j: String(rng.int(99)), // (Only for the row of dice to go on as it always did: numbers.ts gives him his.)
         age: level === "hs" ? 17 : level === "college" ? 18 + exp : 22 + exp,
         ht: Math.round(h0 + rng.normal() * 1.5),
         wt: Math.round(w0 - hsLight + rng.normal() * 8),
@@ -70,6 +71,7 @@ export function makeRoster(seed: number, key: string, strength: number, level: L
       });
     }
   }
+  dress(out, { sport: "nfl", level, seed: mixSeed(seed, `num:${key}:${season}`), made: () => true, fresh: true });
   return out;
 }
 

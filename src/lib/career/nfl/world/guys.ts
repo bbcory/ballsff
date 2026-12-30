@@ -24,6 +24,7 @@ import { statLine } from "./run";
 import { school, schoolsIn } from "./schools";
 import type { ColState, GuyState, NflWorld } from "./state";
 import { FRIEND, RIVAL_ID } from "../tale/friend";
+import { joinsAs, stays } from "./nums";
 import { clamp, rngFor } from "./util";
 
 /** How many he can star himself, and how many the world adds at each level. */
@@ -300,7 +301,7 @@ export function seatGuys(w: NflWorld, p: CareerPlayer, col: ColState) {
     const pos = g.pos as Pos;
     const a = buildAttrs(pos, g.ovr ?? 55, {}, rngFor(w.seed, "guy-attrs", g.id).int(2 ** 31));
     const exp = clamp(col.run.year - (g.cls + 1), 0, 4);
-    const pl: Player = { id: g.id, n: g.name, p: pos, t: 0, j: String(1 + rngFor(w.seed, "guy-num", g.id).int(98)), age: 18 + exp, ht: 73, wt: 205, col: "", exp, dy: 0, dr: 0, dp: 0, h: "", e: "", ovr: ovrFrom(pos, a), pot: ovrFrom(pos, a) + 8, dev: 2, arch: archetypeFor(pos, a), a, st: "act" };
+    const pl: Player = { id: g.id, n: g.name, p: pos, t: 0, j: joinsAs(g.id, pos, "college", new Set([p.num, ...col.roster.filter((x) => stays(x.id)).map((x) => x.j)]), w.seed, g.id === FRIEND ? w.tale?.num : undefined), age: 18 + exp, ht: 73, wt: 205, col: "", exp, dy: 0, dr: 0, dp: 0, h: "", e: "", ovr: ovrFrom(pos, a), pot: ovrFrom(pos, a) + 8, dev: 2, arch: archetypeFor(pos, a), a, st: "act" };
     col.roster.push(pl);
     any = true;
   }

@@ -9,7 +9,7 @@ const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const [folder = "."] = process.argv.slice(2), port = 5436, dbg = 9296, here = process.platform === "win32";
 const v = await createServer({ configFile: false, plugins: [crowd], root: at("."), publicDir: at("../../public"), resolve: { alias: { "@": at("../../src") } }, server: { host: "127.0.0.1", port, strictPort: true, fs: { strict: false }, hmr: false }, cacheDir: `${tmpdir()}/vite-city-${port}`, logLevel: "error" });
 await v.listen();
-const c = spawn(here ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome", ["--headless=new", "--no-first-run", "--hide-scrollbars", `--remote-debugging-port=${dbg}`, `--user-data-dir=${tmpdir()}/chrome-cuts`, "about:blank"], { stdio: "ignore" });
+const c = spawn(here ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome", ["--headless=new", "--mute-audio", "--no-first-run", "--hide-scrollbars", `--remote-debugging-port=${dbg}`, `--user-data-dir=${tmpdir()}/chrome-cuts`, "about:blank"], { stdio: "ignore" });
 let tab: { webSocketDebuggerUrl: string } | undefined;
 for (let i = 0; i < 60 && !tab; i++) try { tab = (await (await fetch(`http://127.0.0.1:${dbg}/json/new?about:blank`, { method: "PUT" })).json()) as never; } catch { await Bun.sleep(500); }
 const ws = new WebSocket(tab!.webSocketDebuggerUrl);

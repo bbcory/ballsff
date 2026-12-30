@@ -14,6 +14,7 @@ import "./app/poster-league.css";
 import { Chips, Face, Segmented, TeamMark } from "./kit";
 import { AwardsView, HistoryView, NewsView, RecordsView } from "./league-extra";
 import { Form, Section, Tabs } from "./ui";
+import { stampOf } from "./use-save";
 
 export type LeagueView = "schedule" | "standings" | "leaders" | "news" | "awards" | "records" | "history";
 
@@ -56,7 +57,7 @@ function ScheduleView({ save, openGame }: { save: RebuildSave; openGame: (id: st
   const me = save.team;
   const mine = save.schedule.filter((g) => g.h === me || g.a === me).sort((a, b) => a.week - b.week);
   const wi = weeks.indexOf(week);
-  const ranks = useMemo(() => leagueRanks(save), [save]);
+  const ranks = useMemo(() => leagueRanks(save), [save, stampOf(save)]);
   const rows = standings(save);
   const myRow = rows[me];
   const next = mine.find((g) => !isPlayed(g));

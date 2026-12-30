@@ -54,7 +54,7 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     else if (t) delete t.friends;
   }, []);
   /** In Park with the friend from the gate (the town is put away meanwhile: a phone holds one or the other), and back from it. */
-  const [game, setGame] = useState<{ code: string; make: boolean; gate: "cage" | "lot" } | null>(null);
+  const [game, setGame] = useState<{ code: string; make: boolean; gate: "cage" | "lot"; versus?: boolean } | null>(null);
   const [played, setPlayed] = useState<"cage" | "lot" | null>(null);
   const done = () => (setPlayed(game?.gate ?? null), setGame(null), setWithin(false));
   const me = profile?.display_name || profile?.username || "Player";
@@ -103,7 +103,7 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     {/* (Outside the town's own layer: the room is a page over the page, and lay underneath it, all dark.) */}
     {game && (
       <Suspense fallback={null}>
-        {game.gate === "lot" ? <FootFriends two city={game} name={me} onClose={done} /> : <ParkFriends city={game} name={me} onClose={done} />}
+        {game.gate === "lot" ? <FootFriends two city={game} name={me} onClose={done} /> : <ParkFriends city={game} versus={!!game.versus} name={me} onClose={done} />}
       </Suspense>
     )}
     {/* (Dark from the tap on, as the town's own loading cover is: in a light app it flashed white, then dark.) */}

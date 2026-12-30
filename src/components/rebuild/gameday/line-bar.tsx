@@ -14,17 +14,20 @@ import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { LOOK_NOTE, LOOK_SHORT } from "./call-sheet";
 import { defJob, lastOf } from "./calls";
 import { LookArt, PlayArt, RouteGlyph } from "./play-art";
-import "@/components/rebuild/gameday/small";
+import { small } from "@/components/rebuild/gameday/small";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 
 /** What can be changed at the line. */
 export type LineTool = "audible" | "flip" | "motion" | "hot" | "protect";
 export type Tray = "audible" | "hot" | "motion" | "protect" | null;
 
-function BarButton({ icon, label, on, disabled, dot, onClick }: { icon: ReactNode; label: string; on?: boolean; disabled?: boolean | undefined; dot?: boolean; onClick: () => void }) {
+function BarButton({ icon, label, why, on, disabled, dot, onClick }: { icon: ReactNode; label: string; /** New look: what it does, in two words. */ why: string; on?: boolean; disabled?: boolean | undefined; dot?: boolean; onClick: () => void }) {
+  const [arcade] = useState(arcadeOn);
   return (
     <button type="button" className="jp-tool" data-on={on || undefined} disabled={disabled} onClick={onClick}>
       {icon}
       <span>{label}</span>
+      {arcade && <span className={`${small("text-[9px]")} font-semibold normal-case leading-none opacity-70`}>{why}</span>}
       {dot && <i />}
     </button>
   );
@@ -184,11 +187,11 @@ export function LineBar({
             {key ? KEY_TEXT[key] : `${formOf(play).name}${play.flip ? ", flipped" : ""}`}
           </span>
         </button>
-        {can("audible") && <BarButton icon={<Shuffle className="h-5 w-5" />} label="Audible" on={tray === "audible"} onClick={() => toggle("audible")} />}
-        {can("hot") && <BarButton icon={<RouteIcon className="h-5 w-5" />} label="Hot route" on={tray === "hot"} dot={hotOn} disabled={run} onClick={() => toggle("hot")} />}
-        {can("motion") && <BarButton icon={<ArrowRightLeft className="h-5 w-5" />} label="Motion" on={tray === "motion" || moving} dot={!!sim.tell} disabled={!motions.length} onClick={() => toggle("motion")} />}
-        {can("protect") && <BarButton icon={<Shield className="h-5 w-5" />} label="Protect" on={tray === "protect"} dot={call.protect !== "base"} disabled={run} onClick={() => toggle("protect")} />}
-        {can("flip") && <BarButton icon={<ArrowLeftRight className="h-5 w-5" />} label="Flip" dot={!!play.flip} onClick={() => put({ play: flipPlay(play), motion: "none" })} />}
+        {can("audible") && <BarButton icon={<Shuffle className="h-5 w-5" />} label="Audible" why="new play" on={tray === "audible"} onClick={() => toggle("audible")} />}
+        {can("hot") && <BarButton icon={<RouteIcon className="h-5 w-5" />} label="Hot route" why="one man" on={tray === "hot"} dot={hotOn} disabled={run} onClick={() => toggle("hot")} />}
+        {can("motion") && <BarButton icon={<ArrowRightLeft className="h-5 w-5" />} label="Motion" why="send one" on={tray === "motion" || moving} dot={!!sim.tell} disabled={!motions.length} onClick={() => toggle("motion")} />}
+        {can("protect") && <BarButton icon={<Shield className="h-5 w-5" />} label="Protect" why="keep in" on={tray === "protect"} dot={call.protect !== "base"} disabled={run} onClick={() => toggle("protect")} />}
+        {can("flip") && <BarButton icon={<ArrowLeftRight className="h-5 w-5" />} label="Flip" why="mirror" dot={!!play.flip} onClick={() => put({ play: flipPlay(play), motion: "none" })} />}
         <button type="button" className="jp-snap" onClick={onSnap}>
           SNAP
           {clock != null && <span>{clock}s</span>}

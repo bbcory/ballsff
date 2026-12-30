@@ -14,6 +14,7 @@ import { figurePlayer } from "@/lib/career/tale/faces";
 import { keeper, lender } from "./stills";
 import { type Person, whoIs } from "@/lib/career/tale/who";
 import type { CareerLook, CareerPlayer, CareerSave } from "@/lib/career/contract";
+import { wearNumber } from "@/lib/career/numbers";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 
 export type Colors = { c: string; c2: string; word: string };
@@ -145,6 +146,8 @@ const picked = () => {
 };
 /** The player himself: as he is in uniform, or away from the game in the clothes picked in the closet. */
 export const mine = (me: CareerPlayer, colors: Colors, street: boolean, seed: number): Drawn => ({ id: "me", model: street ? dressed(me, picked() ? myOutfit() : ownClothes(seed)) : me, colors });
+/** A number for a player nobody gave one, never the user's: one that is worn where the user plays. */
+const shirtOf = (w: Someone, me: CareerPlayer) => wearNumber(me.sport, me.pos, "college", new Set([me.num]), w.seed);
 /** The model of somebody who isn't him. `street`: away from the game, so nobody is in a uniform. */
 export function modelOf(w: Someone, me: CareerPlayer, colors: Colors, street = false): Drawn {
   const shirt = w.mate ? colors : plain;
@@ -158,12 +161,12 @@ export function modelOf(w: Someone, me: CareerPlayer, colors: Colors, street = f
       // (Junie's ball, Coach Amos's book, Lou's apron.)
       return { id: w.id, model: face.holds ? { ...m, gear: { home: { ...m.gear["home"], holds: face.holds } } } : m, colors: shirt };
     }
-    const num = face.game ? Object.values(face.game)[0]! : face.num || String((w.seed % 54) + 1);
+    const num = face.game ? Object.values(face.game)[0]! : face.num || shirtOf(w, me);
     return { id: w.id, model: { ...model, sport: me.sport, num: num === me.num ? "8" : num }, colors: shirt };
   }
   const ht = Math.round(me.body.ht + (r.next() - 0.5) * 5), wt = Math.round(me.body.wt + (r.next() - 0.5) * 24);
   const model: Model = { id: `tale-${w.id}`, last: w.name.split(" ").at(-1) ?? "", num: "8", sport: me.sport, body: { ...me.body, ht, wt }, look: lookFor(w, me.age), gear: {} };
   // (A player nobody made by hand wears what the team wears, where they play and train.)
-  if (!street && PLAYER.test(w.id)) return { id: w.id, model: { ...model, num: String((w.seed % 54) + 1) === me.num ? "8" : String((w.seed % 54) + 1) }, colors: shirt };
+  if (!street && PLAYER.test(w.id)) return { id: w.id, model: { ...model, num: shirtOf(w, me) }, colors: shirt };
   return { id: w.id, model: dressed(model, ownClothes(w.seed)), colors: shirt };
 }

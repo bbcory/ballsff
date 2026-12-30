@@ -18,6 +18,7 @@ import { makeRng, mixSeed } from "@/lib/games/rng";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { lookPatch } from "./player3d-view";
 import { lookFor } from "./tale/people";
+import { wearNumber } from "@/lib/career/numbers";
 
 /** When what happens (seconds), and how long it all takes. */
 export const SEAT = { off: 1.1, lace: 2.5, coach: 3.2, says: 5.3, nod: 6.5, up: 7.5, out: 8.4, end: 9.6 } as const;
@@ -158,7 +159,7 @@ export class SeatScene {
     await rest();
     for (const side of [1, -1]) {
       const ht = 75 + r.int(6);
-      const m = this.man({ id: `seat-mate${side}`, ht, wt: ask.sport === "nfl" ? 225 + r.int(60) : 205 + r.int(30), ...like(`seat-mate${side}`, 24, {}), num: String(10 + r.int(40)), name: "", uniform: true, helmet: side > 0 });
+      const m = this.man({ id: `seat-mate${side}`, ht, wt: ask.sport === "nfl" ? 225 + r.int(60) : 205 + r.int(30), ...like(`seat-mate${side}`, 24, {}), num: wearNumber(ask.sport, ask.sport === "nfl" ? "LB" : "SF", ask.level, new Set([p.num]), r.int(2 ** 31)), name: "", uniform: true, helmet: side > 0 });
       m.ath.root.position.set(side * 0.66 * H, 0, 0.01 * H);
       m.ath.root.rotation.y = side * -0.12;
       m.t.does("sit");
