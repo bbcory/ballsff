@@ -47,6 +47,11 @@ export function saveTier(q: number, now = Date.now()) {
   }
 }
 
+/** A new level is a new screen and a new shadow picture, one long picture (100 to 250 ms) on some phones: never while the ball is live, or it is the snap that hangs. This long it waits at most (seconds). */
+export const HOLDS = 9;
+/** Nothing to miss: before the snap, or a moment after the whistle. */
+export const calmNow = (phase: string, over: number, held: number): boolean => phase === "pre" || over > 0.5 || held > HOLDS;
+
 /** Slower than this (about 48 pictures a second) for a stretch and the picture gets lighter. */
 const SLOW = 21;
 /** How long it has to be slow, and how long a new level gets before it is judged. */

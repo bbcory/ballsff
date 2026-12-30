@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Pace, TIERS } from "./pace";
+import { calmNow, HOLDS, Pace, TIERS } from "./pace";
 
 /** Runs a made-up phone for `secs`: `ms(level)` is how long it takes to draw one picture at that level. */
 const run = (ms: (level: number) => number, secs: number, p = new Pace()) => {
@@ -57,5 +57,9 @@ describe("the picture levels", () => {
       expect(b.shadow).toBeLessThanOrEqual(a.shadow);
       expect(b.glow).toBeLessThanOrEqual(a.glow);
     }
+  });
+  it("a new level waits for a quiet moment, but not for ever", () => {
+    expect(["pre", "motion", "live", "air", "run", "ret"].map((p) => calmNow(p, 0, 1))).toEqual([true, false, false, false, false, false]);
+    expect([calmNow("done", 0.2, 1), calmNow("done", 0.6, 1), calmNow("live", 0, HOLDS + 0.1)]).toEqual([false, true, true]);
   });
 });
