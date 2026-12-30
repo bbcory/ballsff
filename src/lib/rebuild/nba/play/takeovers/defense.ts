@@ -33,6 +33,8 @@ interface Def {
   last?: number;
 }
 const def = (sim: HoopSim): Def => (mem(sim).def ??= {}) as Def;
+/** A center or power forward. */
+const big = (e: Ent) => e.pl.p === "C" || e.pl.p === "PF";
 
 // ── Lockdown ────────────────────────────────────────────────────────────────
 
@@ -76,7 +78,8 @@ function step(sim: HoopSim, me: Ent) {
   if (his && (id === "hot.def" ? !(m?.hit && sim.n - m.n < 3) : (m?.n ?? -9) < sim.n - 2)) moment(sim, me, id === "hot.def");
   if (id === "sig.lockin") {
     const go = sim.handler();
-    if (go && !def(sim).dead && go.man === me.i && go.side !== me.side && (go.burst > 0 || go.mv > 0 || sim.drive) && sim.n - (def(sim).last ?? -DEF.rest) >= DEF.rest && rim(me) < rim(go) && Math.hypot(go.x - me.x, go.y - me.y) < at(DEF.cut, me)) cutOff(sim, go, me);
+    // (Not a big man: making his man pick it up out there only got the ball to a better scorer, and the other side scored more. The wall still does it.)
+    if (go && !big(me) && !def(sim).dead && go.man === me.i && go.side !== me.side && (go.burst > 0 || go.mv > 0 || sim.drive) && sim.n - (def(sim).last ?? -DEF.rest) >= DEF.rest && rim(me) < rim(go) && Math.hypot(go.x - me.x, go.y - me.y) < at(DEF.cut, me)) cutOff(sim, go, me);
     const k = def(sim).dead;
     if (!k) return;
     const h = sim.ents[k.h]!;
