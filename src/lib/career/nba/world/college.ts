@@ -11,6 +11,7 @@ import { clamp, NPOS, type NPos, type NStat, zeroStat } from "@/lib/rebuild/nba/
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
 import { addLine, boxOf, quickGame, zeroLine } from "./sim";
 import { bellAt } from "../tale/world";
+import { oldNum, type Man } from "../../numbers";
 import { bestAt, fullMate, madeName, makeCoach, makeMate, needAt, schoolRoster, YEAR, type Mate } from "./people";
 import { mePlayer, overall } from "./ratings";
 import { CONFS, inConf, near, schoolAb, SCHOOLS } from "./schools";
@@ -116,11 +117,13 @@ export function collegeRole(w: HoopsWorld, p: CareerPlayer, earn = false): Role 
 function newSquad(w: HoopsWorld, p: CareerPlayer, s: number, stay: boolean): Mate[] {
   const rng = rngOf(w, `squad:${s}`);
   const fresh = schoolRoster(w.seed, s, w.season);
+  /** Those who were here wear what they wore. (The dice below go by the old numbers: career/numbers.ts `oldNum`.) */
+  const wore = new Map(stay && w.col ? w.col.squad.map((m) => [m.id, m.j]) : []);
   let list: Mate[];
   if (stay && w.col) {
     list = w.col.squad
       .filter((m) => m.yr < 4 && !isStar(m.id) && !(m.ovr >= 73 && rng.next() < 0.6) && rng.next() > 0.13)
-      .map((m) => ({ ...m, yr: m.yr + 1, ovr: clamp(Math.round(m.ovr + 1.6 + rng.normal() * 1.6), 40, 82) }));
+      .map((m) => ({ ...m, j: oldNum(m), yr: m.yr + 1, ovr: clamp(Math.round(m.ovr + 1.6 + rng.normal() * 1.6), 40, 82) }));
     const taken = new Set([p.num, ...list.map((m) => m.j)]);
     // Recruits and transfers fill the holes, at the level the program pulls in.
     const best = bestAt(SCHOOLS[s]!.pr);
@@ -144,6 +147,11 @@ function newSquad(w: HoopsWorld, p: CareerPlayer, s: number, stay: boolean): Mat
   for (const m of list) {
     while (seen.has(m.j)) m.j = String((Number(m.j) + 7) % 56);
     seen.add(m.j);
+  }
+  for (const m of list) {
+    const j = wore.get(m.id);
+    delete (m as Man).j0;
+    if (j !== undefined && j !== m.j) Object.assign(m, { j, j0: m.j });
   }
   return list;
 }

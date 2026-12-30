@@ -9,7 +9,7 @@ import type { Player } from "@/lib/rebuild/types";
 import type { BoxLine, BoxScore, FootballPos } from "../../contract";
 import type { GuyState, NflWorld } from "../world/state";
 import { school } from "../world/schools";
-import { makeRng, mixSeed } from "../world/util";
+import { FRIEND_NUM, joinsAs } from "../world/nums";
 import type { Names } from "./names";
 
 export const FRIEND = "guy-friend";
@@ -72,9 +72,7 @@ export function beginFriend(w: NflWorld, pos: FootballPos, names: Names, roster:
   const him = men[0];
   if (!him) return;
   const starters = him.p === "WR" ? 3 : him.p === "LB" ? (pos === "LB" ? 1 : 2) : him.p === "S" ? 2 : 1;
-  let n = 10 + makeRng(mixSeed(w.seed, "nfl-tale-num")).int(79);
-  if (String(n) === mine) n++;
-  const num = String(n);
+  const num = joinsAs(FRIEND, him.p, "hs", new Set([mine]), w.seed, FRIEND_NUM);
   const next = men[Math.min(starters, men.length - 1)] as Player;
   // The third row: of the schools within the two boys' reach, the one that wants the player most.
   const dunn = Object.entries(w.hs.interest).filter(([ab]) => school(ab).p <= 72).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
