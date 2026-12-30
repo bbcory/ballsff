@@ -19,7 +19,7 @@ describe("the shared defense takeovers", () => {
     expect([...found].sort()).toEqual(Object.keys(DEF_IDS).sort());
   });
   it("they change no number: the rule is the ability's own", () => {
-    for (const r of Object.values(DEF_RULES)) expect(r).toEqual({});
+    for (const r of Object.values(DEF_RULES)) expect(Object.keys(r).filter((k) => k !== "moment")).toEqual([]);
     for (const l of Object.values(DEF_LINES)) expect(l.split(". ").length).toBe(2);
   });
 });

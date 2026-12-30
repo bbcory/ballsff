@@ -6,7 +6,7 @@
  * what it needs between hooks in `ctx.sim.takeMemo`, and tell the screen and the sounds what happened with `ctx.sim.takeSaid`.
  */
 import type { Move, How } from "../arcade";
-import type { Ent, PlaySim, ThrowKind } from "../sim";
+import type { Ent, PlayResult, PlaySim, ThrowKind } from "../sim";
 
 export interface Ctx {
   sim: PlaySim;
@@ -15,6 +15,13 @@ export interface Ctx {
 }
 
 export interface TakeRule {
+  // --- how long it stays on (any position; the session asks when a down is over)
+  /**
+   * The one moment it is for (his pick, a ball knocked loose, a catch at the sideline). With it left out a takeover is on for its usual downs. With it: if the moment hasn't come by then
+   * it stays on until it has, once, and at most for twice the usual downs (`STAYS`).
+   */
+  moment?: (r: PlayResult, ctx: Ctx) => boolean;
+
   // --- his throw (asked of the passer)
   /** Yards added to how far he can throw. */
   range?: number;
@@ -110,3 +117,13 @@ export interface TakeRule {
   /** Seconds before he reacts to the ball. */
   react?: (secs: number, ctx: Ctx) => number;
 }
+
+/** Times the usual downs that a takeover with a `moment` can last while it waits for it. */
+export const STAYS = 2;
+/** Downs left after this one. `used` = downs it has been on, this one counted; `usual` = its usual length; `came` = its moment has come since it was lit. */
+export const downsLeft = (left: number, used: number, usual: number, waits: boolean, came: boolean): number =>
+  left > 1 ? left - 1 : waits && !came && used < usual * STAYS ? 1 : 0;
+/** Moments several of them share. */
+export const PICKED: NonNullable<TakeRule["moment"]> = (r, { me }) => r.kind === "int" && r.by === me.id;
+/** (Whoever fell on it: he knocked it out.) */
+export const KNOCKED_LOOSE: NonNullable<TakeRule["moment"]> = (r, { me, sim }) => r.by === me.id && (r.kind === "fum" || sim.events.includes("fumble") || /^Fumbled/.test(r.note));

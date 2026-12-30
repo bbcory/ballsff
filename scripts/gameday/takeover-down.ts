@@ -7,14 +7,14 @@ import { tables } from "@/lib/career/nfl/engine/tables";
 import { makeRng, type Rng } from "@/lib/games/rng";
 import { rosterOf } from "@/lib/rebuild/season";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export function backGame(save: any, id: string, g: number, rated = 97) {
+export function backGame(save: any, id: string, g: number, rated = 97, pos = "RB") {
   const cut = id.split(".")[1]!;
   const side = (t: number) => ({ name: save.teams[t]!.nick, ab: save.teams[t]!.ab, c: "#111", c2: "#eee", ovr: 80, roster: rosterOf(save, t) });
-  const t = tables().RB as any;
+  const t = (tables() as any)[pos];
   const skillSet = t.pies.sets.skill.find((x: any) => JSON.stringify(x).includes(`"${cut}"`)) ?? t.pies.sets.skill[0];
   const build = scratch(t, blankBuild(t).body, pieOf(t, skillSet, t.pies.sets.body[0]));
   const now = Object.fromEntries(Object.keys(t.start(t.starters[0].build, 27)).map((k) => [k, rated]));
-  const player: any = { id: "me-1", first: "T", last: "P", num: "7", town: "", origin: "", sport: "nfl", pos: "RB", age: 27, body: build.body, ceil: now, now, part: {}, points: 0, breaks: 0, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "short", color: "#111" } }, sig: null, badges: {}, loadouts: [[]], loadout: 0, pie: { ...(build as any).pie, open: true, main: id } };
+  const player: any = { id: "me-1", first: "T", last: "P", num: "7", town: "", origin: "", sport: "nfl", pos, age: 27, body: build.body, ceil: now, now, part: {}, points: 0, breaks: 0, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "short", color: "#111" } }, sig: null, badges: {}, loadouts: [[]], loadout: 0, pie: { ...(build as any).pie, open: true, main: id } };
   const s = new CareerSession({ sport: "nfl", mode: "full", level: "pro", seed: 100 + g, player, us: side(g % 32), them: side((g * 7 + 5) % 32), home: true, role: { starter: true, share: 1 }, trust: 70, chem: 70 } as any);
   s.arcade = [0, 0];
   if (s.sig?.id !== id) throw new Error(`takeover is ${s.sig?.id}, not ${id}`);
