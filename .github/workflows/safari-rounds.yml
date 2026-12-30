@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: light-final-22, n: 1, crossings: 0, faces: 1, hour: "22", sha: 65fca9aa7c82753840fd59166fd761c10c03d5dd }
-          - { kind: cross, version: light-final-13, n: 1, crossings: 0, faces: 1, hour: "13", sha: 65fca9aa7c82753840fd59166fd761c10c03d5dd }
+          - { kind: takes, version: stutter-basketball-2, n: 1, sport: basketball, stutter: 1, only: hot.def, sha: 86884c7fb8cc0f30e739ca7372559604e4e6daf9 }
     steps:
       - uses: actions/checkout@v4
         with:
