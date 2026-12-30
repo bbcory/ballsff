@@ -10,7 +10,7 @@ import { LIMIT, openChrome } from "./chrome";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [out = ".", query = "", many = "900", list = ""] = process.argv.slice(2), N = Number(many), ranges = list.split(",").filter(Boolean).map((x) => x.split("-").map(Number) as [number, number]);
 mkdirSync(out, { recursive: true });
-const lab = await createServer({ configFile: "scripts/gameday/arcade-play.config.ts", root: fileURLToPath(new URL(".", import.meta.url)), cacheDir: `${tmpdir()}/bb-film-foot`, optimizeDeps: { entries: ["foot.html", "career.html"] }, server: { port: 5410 + Math.floor(Math.random() * 40), strictPort: false }, logLevel: "error" });
+const lab = await createServer({ configFile: "scripts/gameday/arcade-play.config.ts", root: fileURLToPath(new URL(".", import.meta.url)), cacheDir: `${tmpdir()}/bb-film-foot`, optimizeDeps: { entries: ["foot.html", "career.html", "rec.html"] }, server: { port: 5410 + Math.floor(Math.random() * 40), strictPort: false }, logLevel: "error" });
 await lab.listen();
 const port = (lab.httpServer!.address() as { port: number }).port, dbg = 9400 + Math.floor(Math.random() * 90);
 const { close } = openChrome("film-chrome", dbg, ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars"]);

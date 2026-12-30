@@ -120,6 +120,31 @@ describe("the runner's takeovers, one picture each", () => {
     expect(seen("droprob", "live", "-", (s) => (s.byId.get("me").pose = "cover"))).toEqual(yes);
     expect(seen("ninth", "live", "jumpgo:me")).toEqual(yes);
   });
+  it("the linebacker's and the safety's: each at its own moment, and gone within a second", () => {
+    const seen = (what: string, ev: string, set: (s: any, me: any) => void) => {
+      const me = { id: "me", side: "d", role: "LB1", x: 3, y: 4, sx: 3, vx: 0, vy: 0, pose: "cover" }, wr = { ...me, id: "wr", side: "o", role: "WR1", y: 18 }, qb = { ...me, id: "qb", side: "o", role: "QB", y: -4 }, m = new TakeMarks(20, twin, undefined, () => ({ x: 1, y: 1.4, z: -6 })), s = sim(what), up = () => m.group.children.filter((x) => x.visible).length;
+      Object.assign(s, { phase: "pre", t: 0, qb, takeMemo: {}, ents: [me, wr, qb], byId: new Map([["me", me], ["wr", wr], ["qb", qb]]), ball: { air: null, x: 3, y: 4 }, carrier: () => null });
+      for (let i = 0; i < 20; i++) m.tick(s, him(i / 60), camera, 1 / 60);
+      const was = up();
+      set(s, me);
+      m.said(s, ev);
+      for (let i = 0; i < 6; i++) m.tick(s, him(0.4 + i / 60), camera, 1 / 60);
+      const then = up();
+      for (let i = 0; i < 70; i++) m.tick(s, him(0.5 + i / 60), camera, 1 / 60);
+      return [was, then, up()];
+    };
+    const yes = [0, 1, 0], no = [0, 0, 0], live = (s: any, t: number) => ((s.phase = "live"), (s.t = t));
+    expect([seen("greenlight", "-", (s, me) => (live(s, 0.2), (me.vy = -4))), seen("greenlight", "-", (s) => live(s, 0.2))]).toEqual([yes, no]);
+    expect(seen("freerunner", "-", (s) => (live(s, 1), (s.takeMemo.slipped = 1)))).toEqual(yes);
+    expect([seen("robber", "-", (s) => live(s, 1)), seen("robber", "-", (s, me) => (live(s, 1), (me.vx = 5)))]).toEqual([yes, no]);
+    const run = (s: any, y: number) => ((s.phase = "run"), (s.t = 1), (s.carrier = () => ({ side: "o", x: 3, y, vx: 0 })));
+    expect([seen("wall", "-", (s) => run(s, 1)), seen("wall", "-", (s) => run(s, 9))]).toEqual([yes, no]);
+    const sack = (s: any) => (live(s, 2), Object.assign(s.byId.get("qb"), { x: 3, y: 3.5 }));
+    expect([seen("jars", "fumble", sack), seen("jars", "fumble", (s) => live(s, 2))]).toEqual([yes, no]);
+    expect(seen("nofly", "scares:me:wr", (s) => live(s, 2))).toEqual(yes);
+    expect([seen("everywhere", "swat", (s) => (s.ball.air = { to: "wr", x1: 5, y1: 8 })), seen("everywhere", "swat", () => undefined)]).toEqual([yes, no]);
+    expect(seen("lightsout", "fumble", (s) => live(s, 2))).toEqual(yes);
+  });
   it("nobody else's word brings one, and another down starts empty", () => {
     expect(Math.max(...run("ankles", "hurdle").up, ...run("wreck", "frenzy").up)).toBe(0);
     const r = run("wreck", "pile:me", 0.5, 0.6);

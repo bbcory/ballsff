@@ -8,7 +8,7 @@ import * as THREE from "three";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 
 /** Seconds each of them stays. */
-export const LASTS = { wings: 0.85, wave: 0.5, twin: 0.75, furrow: 0.6, shove: 0.6, cracks: 0.8, burn: 0.85, star: 0.5, shield: 0.5, wall: 0.7, run: 0.95, knot: 0.75, call: 0.6, close: 0.9, gone: 1, leap: 0.7, lure: 1, bite: 0.5, claws: 0.4, pop: 0.6, awe: 0.8, bend: 0.9, left: 0.6, bump: 0.5, snap: 0.65, pen: 0.9, gap: 0.45, fence: 0.9, again: 0.5, legs: 0.9, veil: 1, two: 0.8 } as const;
+export const LASTS = { wings: 0.85, wave: 0.5, twin: 0.75, furrow: 0.6, shove: 0.6, cracks: 0.8, burn: 0.85, star: 0.5, shield: 0.5, wall: 0.7, run: 0.95, knot: 0.75, call: 0.6, close: 0.9, gone: 1, leap: 0.7, lure: 1, bite: 0.5, claws: 0.4, pop: 0.6, awe: 0.8, bend: 0.9, left: 0.6, bump: 0.5, snap: 0.65, pen: 0.9, gap: 0.45, fence: 0.9, again: 0.5, legs: 0.9, veil: 1, two: 0.8, bricks: 1, charge: 1, lamp: 0.8, dome: 0.8, hand: 0.55, dark: 0.6 } as const;
 /** Seconds a clod is in the air at most: the earth is gone within a second. */
 const CLOD = 0.85;
 /** How big the wings are: seen from the game's own height, on a phone. */
@@ -91,6 +91,11 @@ export class TakeMarks {
       else if (what === "stuffer" && b === "1" && sim.phase === "run") this.gap(now, man(sim.ball.held ?? sim.qb.id));
     } else if (what === "neverquits" && word === "stuffed" && a === me) this.again();
     else if (what === "ninth" && word === "jumpgo" && a === me) this.two(sim);
+    // The linebacker's and the safety's.
+    else if (what === "jars" && ev === "fumble" && this.near(sim, me!, 4) && this.near(sim, sim.qb.id, 2)) this.pop(this.ball(sim), 0xff8a1f);
+    else if (what === "nofly" && word === "scares" && a === me) this.dome(b!);
+    else if (what === "everywhere" && ev === "swat" && sim.ball.air) this.hand(sim);
+    else if (what === "lightsout" && ev === "fumble" && this.near(sim, me!, 3.5)) this.dark(this.ball(sim));
     // The corner's.
     else if (what === "leap" && word === "jumpgo" && a === me) this.streak(0x1f5bff, 0xffffff, LASTS.leap, true);
     else if (what === "street" && ev === "inc" && sim.result?.by === me) this.claws(this.ball(sim));
@@ -126,7 +131,15 @@ export class TakeMarks {
     }
     // (As he comes off the block, not while he is still in it.)
     if (t.what === "corner" && this.beat?.move === "2" && sim.phase === "live" && sim.t - this.beat.t < 1.4 && !me.blk && Math.hypot(me.vx, me.vy) > 4 && this.first("bend")) this.streak(0xff7a1a, 0x5a1c00, LASTS.bend, true);
+    const quick = Math.hypot(me.vx, me.vy), him = this.was[this.was.length - 1];
+    if (t.what === "greenlight" && (sim.phase === "live" || sim.phase === "run") && sim.t < 1 && quick > 1.5 && this.first("lamp")) this.lamp();
+    if (t.what === "freerunner" && sim.takeMemo["slipped"] && him && this.first("slipped")) this.shed(him, 0x19e6d2, 0xbffff6);
+    if (t.what === "robber" && !me.man) {
+      if (sim.phase === "live" && sim.t > 0.7 && quick < 1.6 && this.first("charge")) this.charge();
+      if (air && him && this.once.has("charge") && this.first("breaks")) this.bump(him, 0xffd21f, 3.6);
+    }
     const c = sim.carrier() ?? null, side = Math.sign(me.x - sim.qb.sx) || 1;
+    if (t.what === "wall" && sim.phase === "run" && c && Math.abs(c.y) < 3.5 && quick < 3 && Math.hypot(c.x - me.x, c.y - me.y) < 7 && this.first("wall")) this.bricks();
     if (t.what === "noyards" && sim.phase === "run" && c && Math.hypot(c.x - me.x, c.y - me.y) < 6 && (c.x - me.x) * side > -1 && c.vx * side > 1 && this.first("fence")) this.fence(side);
     if (t.what === "fresh" && c && c.side !== me.side && c.y > me.y + 1.5 && Math.hypot(me.vx, me.vy) > 5 && this.first("fresh")) this.streak(0xff3df0, 0xffffff, LASTS.legs, false, 2, 1.7);
     if (t.what === "droprob" && sim.phase === "live" && sim.t > 0.35 && me.pose !== "rush" && !me.blk && this.first("veil")) this.veil(me.id);
@@ -208,13 +221,13 @@ export class TakeMarks {
       this.toLens(mesh);
     }, (u) => this.up?.mesh.scale.setScalar(0.5 + (far - 0.5) * (1 - (1 - u) ** 2)), 0.4);
   }
-  /** Untouchable: what the second blocker gets hold of is a violet shadow of him, left where he was. */
-  private shed(at: Spot & { face?: number }) {
+  /** Untouchable: what the second blocker gets hold of is a violet shadow of him, left where he was. (Free Runner's is turquoise.) */
+  private shed(at: Spot & { face?: number }, color = 0xa64dff, edge = 0xd9b3ff) {
     const { mesh: man, mat } = this.twin();
-    mat.color.setHex(0xa64dff, THREE.SRGBColorSpace);
+    mat.color.setHex(color, THREE.SRGBColorSpace);
     man.scale.multiplyScalar(1.2);
     man.visible = true;
-    this.put(LASTS.left, [[0xd9b3ff, 0.95]], (mesh, [m]) => {
+    this.put(LASTS.left, [[edge, 0.95]], (mesh, [m]) => {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.12, 28), m);
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.1;
@@ -254,6 +267,137 @@ export class TakeMarks {
       });
       void u;
     }, 0.5);
+  }
+  /** Follows him, turned to the camera or not. */
+  private stay(turn = true, y = 0) {
+    const him = this.was[this.was.length - 1], mesh = this.up?.mesh;
+    if (!him || !mesh) return;
+    mesh.position.set(him.x, y, him.z);
+    if (turn) this.toLens(mesh);
+  }
+  /** Wall in the Middle: a wall of bricks as wide as three men, for as long as he stands there. He can be seen through it. */
+  private bricks() {
+    this.put(LASTS.bricks, [[0xc2502a, 0.6], [0xffd9b8, 0.9]], (mesh, [brick, edge]) => {
+      // (Just beyond him, and he stands in front of it.)
+      for (const m of [brick!, edge!]) m.depthTest = true;
+      for (let r = 0; r < 4; r++)
+        for (let i = 0; i < 5; i++) {
+          const w = r % 2 && (i === 0 || i === 4) ? 0.45 : r % 2 ? 1 : 0.92, x = r % 2 ? (i === 0 ? -2.25 : i === 4 ? 2.25 : (i - 2) * 1.12) : (i - 2) * 1;
+          const b = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.94, 0.56), brick);
+          b.position.set(x, 0.33 + r * 0.62, 0);
+          mesh.add(b);
+        }
+      for (const y of [0.02, 2.52]) {
+        const e = new THREE.Mesh(new THREE.PlaneGeometry(5, 0.13), edge);
+        e.position.y = y;
+        mesh.add(e);
+      }
+    }, (_u, t) => {
+      this.stay();
+      this.up?.mesh.translateZ(-0.9);
+      // (Row by row, bottom first.)
+      this.up?.mesh.children.forEach((c, i) => i < 20 && (c.visible = t > Math.floor(i / 5) * 0.045));
+    }, 0.65);
+  }
+  /** Robber: he waits, and it gathers under him, yellow, tighter and tighter. */
+  private charge() {
+    this.put(LASTS.charge, [[0xffd21f, 0.4], [0xffc400, 0.95]], (mesh, [disc, ring]) => {
+      const d = new THREE.Mesh(new THREE.CircleGeometry(1.5, 30), disc);
+      mesh.add(d);
+      for (let i = 0; i < 2; i++) mesh.add(new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 36), ring));
+      for (const o of mesh.children) (o.rotation.x = -Math.PI / 2), (o.position.y = 0.1);
+    }, (u) => {
+      this.stay(false);
+      const kids = this.up?.mesh.children ?? [];
+      kids[0]?.scale.setScalar(0.3 + 0.8 * u);
+      [0, 0.5].forEach((off, i) => kids[i + 1]?.scale.setScalar(3 - 2 * ((u * 2 + off) % 1)));
+    }, 0.8);
+  }
+  /** Green Light: a small traffic light over his head jumps to green as he goes. */
+  private lamp() {
+    this.put(LASTS.lamp, [[0x141a22, 0.95], [0xffffff, 0.95], [0x5a1c1c, 0.95], [0x5a481c, 0.95], [0x2dff5a, 1]], (mesh, [box, rim, red, amber, green]) => {
+      const add = (geo: THREE.BufferGeometry, m: THREE.Material, y: number, k: number) => {
+        const o = new THREE.Mesh(geo, m);
+        o.position.set(0, y, k * 0.02);
+        o.renderOrder = 7 + k;
+        mesh.add(o);
+      };
+      add(new THREE.PlaneGeometry(1.42, 3.42), rim!, 0, 0);
+      add(new THREE.PlaneGeometry(1.2, 3.2), box!, 0, 1);
+      add(new THREE.CircleGeometry(0.42, 20), red!, 1, 2);
+      add(new THREE.CircleGeometry(0.42, 20), amber!, 0, 2);
+      add(new THREE.CircleGeometry(0.62, 24), green!, -1, 2);
+    }, (_u, t) => {
+      this.stay(true, 4.9);
+      this.up?.mesh.scale.setScalar(0.35 + 0.35 * Math.min(1, t / 0.1));
+      this.up?.mesh.children[4]?.scale.setScalar(t < 0.08 ? 0.6 : 1 + 0.35 * Math.max(0, 1 - (t - 0.08) / 0.2));
+    }, 0.65);
+  }
+  /** No Fly Zone: a red dome comes down over the man he comes for. */
+  private dome(id: string) {
+    this.put(LASTS.dome, [[0xff2f3f, 0.3], [0xffb0b0, 0.95]], (mesh, [skin, rib]) => {
+      mesh.add(new THREE.Mesh(new THREE.SphereGeometry(2.5, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), skin));
+      for (let i = 0; i < 3; i++) {
+        const r = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.07, 4, 24, Math.PI), rib);
+        r.rotation.y = (i * Math.PI) / 3;
+        mesh.add(r);
+      }
+      const foot = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.1, 4, 36), rib);
+      foot.rotation.x = Math.PI / 2;
+      foot.position.y = 0.1;
+      mesh.add(foot);
+    }, (_u, t) => {
+      const at = this.at(id), mesh = this.up?.mesh;
+      if (!at || !mesh) return;
+      mesh.position.set(at.x, 0, at.z);
+      mesh.scale.set(1, 0.2 + 0.8 * Math.min(1, t / 0.12), 1);
+    });
+  }
+  /** Everywhere at Once: a long golden arm goes out to where the ball is, an open hand at its end. */
+  private hand(sim: PlaySim) {
+    this.put(LASTS.hand, [[0x5a3a00, 0.9], [0xffc21f, 0.95]], (mesh, mats) => mats.forEach((m, k) => {
+      const grow = k ? 0 : 0.13, arm = new THREE.Mesh(new THREE.BufferGeometry(), m), palm = new THREE.Group();
+      arm.renderOrder = 7 + k;
+      const c = new THREE.Mesh(new THREE.CircleGeometry(0.52 + grow, 18), m);
+      palm.add(c);
+      for (let i = 0; i < 5; i++) {
+        const a = -0.95 + i * 0.48, f = new THREE.Mesh(new THREE.PlaneGeometry(0.24 + grow * 2, (i === 0 ? 0.62 : 0.85) + grow * 2), m);
+        f.position.set(Math.sin(a) * 0.82, Math.cos(a) * 0.82, 0);
+        f.rotation.z = -a;
+        palm.add(f);
+      }
+      palm.children.forEach((o) => (o.renderOrder = 7 + k));
+      mesh.add(arm, palm);
+    }), (_u, t) => {
+      const him = this.was[this.was.length - 1], kids = this.up?.mesh.children ?? [];
+      if (!him) return;
+      const b = sim.ball.air ?? null, to = b ? { x: b.x1 - this.half, z: -b.y1 } : { x: sim.ball.x - this.half, z: -sim.ball.y }, [dx, dz] = [to.x - him.x, to.z - him.z], m = Math.hypot(dx, dz) || 1, long = Math.min(m, 6) * Math.min(1, t / 0.12), end = { x: him.x + (dx / m) * long, z: him.z + (dz / m) * long };
+      [0, 1].forEach((k) => {
+        const arm = kids[k * 2] as THREE.Mesh | undefined, palm = kids[k * 2 + 1];
+        arm?.geometry.dispose();
+        if (arm) arm.geometry = this.strip([him, end], k ? 0.42 : 0.68, 2.1);
+        if (!palm) return;
+        palm.position.set(end.x, 2.1 + k * 0.02, end.z);
+        palm.rotation.set(-Math.PI / 2, 0, Math.atan2(-dx, -dz));
+      });
+    }, 0.6);
+  }
+  /** Lights Out: one soft white flash where it lands, and a dark wave that takes the light with it. */
+  private dark(at: Spot) {
+    this.put(LASTS.dark, [[0x05070c, 0.72], [0xffffff, 0.85]], (mesh, [night, white]) => {
+      const wave = new THREE.Mesh(new THREE.RingGeometry(0.35, 1, 44), night), edge = new THREE.Mesh(new THREE.RingGeometry(1, 1.06, 44), white), burst = new THREE.Mesh(this.spikes(8, 2.6, 0.8), white);
+      for (const o of [wave, edge]) (o.rotation.x = -Math.PI / 2), (o.position.y = 0.1);
+      burst.position.y = 1.6;
+      burst.renderOrder = 8;
+      mesh.add(wave, edge, burst);
+      mesh.position.set(at.x, 0, at.z);
+      this.toLens(mesh);
+    }, (u, t) => {
+      const [wave, edge, burst] = this.up?.mesh.children ?? [], r = 0.8 + 5 * (1 - (1 - u) ** 2);
+      wave?.scale.setScalar(r);
+      edge?.scale.setScalar(r);
+      burst?.scale.setScalar(Math.max(0.01, t < 0.08 ? t / 0.08 : 1 - (t - 0.08) / 0.16));
+    }, 0.45);
   }
   /** Collapse the Pocket: a red wall where the passer would step up. */
   private pen(id: string) {

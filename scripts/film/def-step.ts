@@ -1,0 +1,43 @@
+/** A made-up defender with one takeover, always lit, and the thumb that plays him one step at a time: for finding downs (find-def.ts) and filming them (def.html). */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import * as THREE from "three";
+import { TakeMarks } from "../../src/components/rebuild/gameday/take-marks";
+import { stageWord } from "../../src/components/rebuild/gameday/arcade-hud";
+import { autoStep } from "../../src/lib/career/nfl/engine/auto";
+import { makeRng } from "../../src/lib/games/rng";
+import { defenseThumb } from "../../src/lib/rebuild/play/thumbs";
+const SKILL = 0.95, HALF = 26.65;
+export interface Hand { rng: any; runs: boolean; pre: number; dives: boolean }
+export const handOf = (d: any, g: number, n: number): Hand => {
+  const rng = makeRng(g * 100 + n), runs = rng.next() < 0.3 + SKILL * 0.65;
+  d.sim.switchDef = () => false;
+  return { rng, runs, pre: 0, dives: /^(jars|lightsout)$/.test(d.sim.o.take?.what ?? "") };
+};
+/** What his thumb does before this step (the play is snapped a moment in). */
+export function defStep(d: any, h: Hand) {
+  const sim = d.sim;
+  if (sim.phase === "pre") return void (++h.pre > 5 && sim.snap());
+  if (d.job !== "def") return autoStep(d, SKILL, h.rng);
+  if (sim.phase === "run") {
+    const c = sim.carrier(), near = c && Math.hypot(c.x - d.me.x, c.y - d.me.y) < 4;
+    if (near || sim.lockedBy || (h.runs && sim.t > 0.9 - SKILL * 0.5)) defenseThumb(sim, SKILL, h.rng);
+  } else if (sim.ball.air) defenseThumb(sim, SKILL, h.rng);
+  else autoStep(d, SKILL, h.rng);
+  // (Into the passer with a dive: what Jars the Ball is for.)
+  if (h.dives && sim.phase === "live" && !sim.ball.air && Math.hypot(sim.qb.x - d.me.x, sim.qb.y - d.me.y) < 2.2) sim.lunge?.();
+}
+/** Lit again as soon as it has run out, not on every down: the card with its name only comes on the first. */
+export const lit = (s: any, b: any) => (s.hotLeft > 0 ? b : ((s.heat = 1), s.takeOver() ? s.beat : b));
+/** The marks themselves, unseen: when does one light up? */
+export function watcher(d: any) {
+  const sim = d.sim, me = d.me.id, at: number[] = [], spot = (x: string) => { const e = sim.byId.get(x); return e && { x: e.x - HALF, y: 1.4, z: -e.y }; };
+  const marks = new TakeMarks(HALF, () => ({ mesh: new THREE.Group(), mat: new THREE.MeshBasicMaterial() }), undefined, spot), lens = new THREE.PerspectiveCamera();
+  let told = 0, up = false;
+  return { at, look() {
+    for (; told < sim.events.length; told++) marks.said(sim, stageWord(sim.events[told], sim.o.take), spot);
+    const e = sim.byId.get(me);
+    marks.tick(sim, e ? { ...spot(me)!, face: e.dir } : null, lens, 1 / 60);
+    if (marks.showing && !up) at.push(+sim.t.toFixed(2));
+    up = marks.showing;
+  } };
+}
