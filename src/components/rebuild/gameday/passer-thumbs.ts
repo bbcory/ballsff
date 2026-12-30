@@ -17,6 +17,15 @@ export function pushOf(dx: number, dy: number): [number, number] {
   return [dx * k, dy * k];
 }
 
+/** A thumb has to go this far (pixels) before it is a pull at all: less is a wobble and throws nothing. Once it was one it may come back as short as the throw allows (14, sim.ts slingshot), so a short
+ * throw is as short as ever; closer than that to where it began, it is called off. */
+export const PULL_FROM = 24, PULL_OFF = 14;
+export type PullState = "none" | "pull" | "off";
+export function pullOf(was: PullState, far: number): PullState {
+  if (was === "none") return far >= PULL_FROM ? "pull" : "none";
+  return far < PULL_OFF ? "off" : "pull";
+}
+
 const KEY = "bb-passer-thumbs";
 /** Said over the field on his first dropbacks, then never again. */
 export const THUMBS_TOLD = 3;

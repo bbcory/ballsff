@@ -41,7 +41,7 @@ import { footballShow, MOVES } from "./pregame/football-show";
 import { useOpening } from "./pregame/opening";
 import { has } from "../athlete/packs";
 import { small } from "@/components/rebuild/gameday/small";
-import { pushOf, thumbAt, THUMBS, thumbsToTell } from "@/components/rebuild/gameday/passer-thumbs";
+import { pullOf, type PullState, pushOf, thumbAt, THUMBS, thumbsToTell } from "@/components/rebuild/gameday/passer-thumbs";
 import { readFor } from "@/components/rebuild/gameday/read-time";
 
 /** The parts of a pointer event the field uses. */
@@ -50,7 +50,7 @@ type PEvent = { clientX: number; clientY: number; pointerId: number; currentTarg
 export type FieldPhase = "pre" | "live" | "run" | "done";
 
 type Touch =
-  | { kind: "aim"; id: number; at: number; x: number; y: number; cx: number; cy: number; dragAt: number; running?: boolean }
+  | { kind: "aim"; id: number; at: number; x: number; y: number; cx: number; cy: number; dragAt: number; running?: boolean; /** The halves (passer-thumbs.ts): is it a pull yet, or one he has called off. */ pull?: PullState }
   | { kind: "steer"; id: number; at: number; x: number; y: number };
 
 /** Pixels of pull for a full-power throw. */
@@ -538,6 +538,8 @@ export function PlayField({
   const coached = useRef<PlaySim | null>(null);
   /** His first dropbacks with a half of the picture for each thumb (passer-thumbs.ts): said over the field. */
   const [halves, setHalves] = useState(false);
+  /** He has brought his pull back to where it began: letting go now throws nothing. */
+  const [calledOff, setCalledOff] = useState(false);
   const halvesOf = useRef<PlaySim | null>(null);
   useEffect(() => {
     if (phase !== "live") return setHalves(false);
@@ -784,6 +786,7 @@ export function PlayField({
   /** Where the slingshot is pointing right now, in yards. */
   const aimOf = (s: PlaySim, t: Extract<Touch, { kind: "aim" }>) => {
     // The throw goes opposite to the pull, in any direction except clearly backwards (see slingshot).
+    if (t.pull && t.pull !== "pull") return null;
     const sl = slingshot(t.cx - t.x, t.cy - t.y, FULL_PULL);
     if (!sl) return null;
     const d = Math.max(3, sl.power * s.armRange);
@@ -1310,7 +1313,7 @@ export function PlayField({
       return;
     }
     const now = performance.now();
-    if (s.phase === "live") touch.current = { kind: "aim", id: e.pointerId, at: now, x: px, y: py, cx: px, cy: py, dragAt: now };
+    if (s.phase === "live") touch.current = { kind: "aim", id: e.pointerId, at: now, x: px, y: py, cx: px, cy: py, dragAt: now, ...(halved(s) ? { pull: "none" as const } : {}) };
     else if (s.phase === "run") touch.current = { kind: "steer", id: e.pointerId, at: now, x: px, y: py };
   };
   /** He is the passer and the picture is halved for his thumbs. */
@@ -1340,6 +1343,10 @@ export function PlayField({
       const was = Math.hypot(t.x - t.cx, t.y - t.cy) < 14;
       t.cx = px;
       t.cy = py;
+      if (t.pull) {
+        t.pull = pullOf(t.pull, Math.hypot(px - t.x, py - t.y));
+        setCalledOff(t.pull === "off");
+      }
       if (was) t.dragAt = performance.now();
       // Arcade: the defense sees who he is really pulling toward.
       if (s.arc && s.phase === "live") {
@@ -1419,6 +1426,7 @@ export function PlayField({
     const t = touch.current;
     if (!s || !t || t.id !== e.pointerId) return;
     touch.current = null;
+    setCalledOff(false);
     const [px, py] = at(e);
     const now = performance.now();
     if (t.kind === "aim") {
@@ -1471,6 +1479,7 @@ export function PlayField({
     const t = touch.current;
     if (!t || t.id !== e.pointerId) return;
     touch.current = null;
+    setCalledOff(false);
     simRef.current?.moveQb(0, 0);
     simRef.current?.steerDir(0, 0);
     if (cb.current.career?.job === "skill") simRef.current?.moveMe(0, 0);
@@ -1557,6 +1566,9 @@ export function PlayField({
         {!covered && top}
       </div>
       {covered && phase === "pre" && <div className="absolute inset-0 z-[15]">{sheet}</div>}
+      {calledOff && phase === "live" && !locked && (
+        <div className="pointer-events-none absolute left-3/4 top-[34%] z-10 -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">Let go: no throw</div>
+      )}
       {halves && !locked && (
         <div className="pointer-events-none absolute inset-0 z-10 grid grid-cols-2 items-center text-center" aria-live="polite">
           <span className="h-full border-r-2 border-dashed border-foreground/40" />
