@@ -89,10 +89,15 @@ const start = await at();
 // (STEPS=1: the street's frames made slow until it lowers its sharpness, then let go again; every picture around each change.)
 if (process.env["STEPS"]) {
   const { tellSteps } = await import("./steps");
-  for (const [slow, secs] of [[0, 4], [55, 25], [0, 30], [70, 25]] as const) {
-    await f.evaluate(([slow]: any) => Object.assign((window as any).__steps2, { on: true, slow }), [slow]);
-    await p.waitForTimeout(secs * 1000);
-  }
+  // (The street judges itself only with a thumb on the screen, one step each five seconds of it, and only the fifth step on changes the
+  // sharpness: so the thumb stays down, without moving, through a long slow stretch.)
+  await f.evaluate(() => Object.assign((window as any).__steps2, { on: true, slow: 0 }));
+  await p.waitForTimeout(4000);
+  await thumb("pointerdown", size.w * 0.2, size.h * 0.65);
+  await f.evaluate(() => Object.assign((window as any).__steps2, { slow: 55 }));
+  await p.waitForTimeout(75000);
+  await thumb("pointerup", size.w * 0.2, size.h * 0.65);
+  console.log(`SUMMARY steps street ladder: ${await f.evaluate(() => JSON.stringify((window as any).SHARP ?? null))}`);
   const frames = await f.evaluate(() => { const S = (window as any).__steps2; S.on = false; S.slow = 0; return S.frames; });
   tellSteps("street", frames);
   await p.screenshot({ path: `${out}/after-steps.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
