@@ -5,6 +5,7 @@
  * Rosters are rebuilt from a seed whenever they are needed (opponents) and only his own team's is kept in
  * the world, by id. Names are made up (util FIRST/LAST); no real high school or college player appears.
  */
+import { fixOn } from "../../fixes";
 import { buildAttrs } from "@/lib/rebuild/ratings";
 import { POS_ATTRS, ovrFrom, archetypeFor, clampRating } from "@/lib/rebuild/positions";
 import type { Attrs, Player, Pos } from "@/lib/rebuild/types";
@@ -27,6 +28,17 @@ const SIZE: Record<Pos, [number, number]> = {
 /** Class year labels for depth charts. `exp` on a college player = years in school (0 freshman … 3 senior, 4 = fifth year). */
 export const YEAR = ["FR", "SO", "JR", "SR", "5Y"];
 
+const LINE = new Set<Pos>(["OT", "IOL", "IDL"]);
+/** A high school player: his class (0 freshman to 3 senior) and his size. Linemen 230 to 300 pounds. */
+export function schoolBoy(seed: number, key: string, p: Pos, starter: boolean): { cls: number; ht: number; wt: number } {
+  const rng = rngFor(seed, "boy", key);
+  const cls = starter ? 1 + rng.int(3) : rng.int(3);
+  const [h0, w0] = SIZE[p];
+  const ht = Math.min(78, Math.round(h0 - 1 - (cls < 2 ? 1 : 0) + rng.normal() * 1.5));
+  const wt = Math.round(w0 - (LINE.has(p) ? 50 : 22) - (3 - cls) * 7 + rng.normal() * 9);
+  return { cls, ht, wt: LINE.has(p) ? clamp(wt, 230, 300) : wt };
+}
+
 /**
  * One made-up team. `strength` is the overall of an average starter on this team, on the 0–99 scale
  * (a strong high school 52, a top college 72, a weak college 58). Starters sit near it; depth falls off.
@@ -45,6 +57,8 @@ export function makeRoster(seed: number, key: string, strength: number, level: L
       const a = buildAttrs(p, target, {}, (rng.next() * 2 ** 31) | 0);
       const [h0, w0] = SIZE[p];
       const hsLight = level === "hs" ? 18 : 0;
+      // (A high school: freshmen to seniors, the starters older, and no man the size of a pro. Its own dice, so nothing else moves.)
+      const boy = level === "hs" && fixOn("sizes") ? schoolBoy(seed, `${key}-${p}${i}:${season}`, p, i < starters) : null;
       const exp = level === "college" ? (i < starters ? 1 + rng.int(4) : rng.int(3)) : level === "hs" ? 3 : 1 + rng.int(9);
       out.push({
         id: `${key}-${p}${i}`,
@@ -52,11 +66,10 @@ export function makeRoster(seed: number, key: string, strength: number, level: L
         p,
         t: 0,
         j: String(rng.int(99)), // (Only for the row of dice to go on as it always did: numbers.ts gives him his.)
-        age: level === "hs" ? 17 : level === "college" ? 18 + exp : 22 + exp,
-        ht: Math.round(h0 + rng.normal() * 1.5),
-        wt: Math.round(w0 - hsLight + rng.normal() * 8),
+        age: boy ? 15 + boy.cls : level === "hs" ? 17 : level === "college" ? 18 + exp : 22 + exp,
+        ...(boy ? (rng.normal(), rng.normal(), { ht: boy.ht, wt: boy.wt }) : { ht: Math.round(h0 + rng.normal() * 1.5), wt: Math.round(w0 - hsLight + rng.normal() * 8) }),
         col: "",
-        exp,
+        exp: boy ? boy.cls : exp,
         dy: 0,
         dr: 0,
         dp: 0,
