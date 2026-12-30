@@ -702,23 +702,19 @@ const itsHour = (room: TownRoom, night?: true): boolean => !(PLACES[room]?.eveni
 /** The scenes of his career that wait on this street, their marks (tale-town.ts), and the one that is being told out here. */
 let tale: TaleTown = NOBODY, marks: TaleMark[] = [], extras: Partial<Record<TownRoom, Cast>> = {}, telling: StreetTale | null = null, panel: ReturnType<typeof wallPanel> | null = null, square: ReturnType<typeof wallPanel> | null = null;
 let ms = 0;
-/** He starts on Hoops or Gym Street: nobody sees this one before he walks here, so nobody waits for its shaders or its picture. */
-const unseen = town.on && (q.get("place") === "gym" || q.get("at") === "cage");
 if (town.on) {
   // (Every shader asked for at once, so the chip can work on all of them together, and only then the first picture.)
   r.debug.checkShaderErrors = false;
   now.frame();
-  const made = now.shaders();
-  // (Unseen: the chip still puts them together, meanwhile; what each takes is asked between pictures when they are ready.)
-  if (unseen) void made.then(async () => { const rest = sliced(); for (const p of r.info.programs ?? []) (p.getUniforms(), await rest()); });
-  else await made, town.mark("shaders");
+  await now.shaders();
+  town.mark("shaders");
 }
 // (The first picture asks every shader what it takes, all in one go: a third of a second on this PC. Asked one by one here, pictures in between.)
-if (town.on && !unseen) {
+if (town.on) {
   const rest = sliced();
   for (const p of r.info.programs ?? []) (p.getUniforms(), await rest());
 }
-for (let i = 0; i < (unseen ? 0 : town.on ? 1 : 24); i++) {
+for (let i = 0; i < (town.on ? 1 : 24); i++) {
   now.move(num("t", 40) + i / 30, 0);
   const a = performance.now();
   now.draw();
