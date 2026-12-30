@@ -33,7 +33,7 @@ export const RAIN_EVENINGS: boolean = false;
 export const dayOf = (now: Date): number => Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000);
 export function eveningAt(hour: number, kind: Evening): Weather {
   const on = (a: number, b: number, c: number, d: number) => step(a, b, hour) * (1 - step(c, d, hour));
-  if (kind === "rain") return { gray: 0.55 * on(16.6, 17.3, 20, 20.8), fall: on(17.1, 17.6, 19.7, 20.3), soak: on(17.2, 17.9, 20.4, 22) };
+  if (kind === "rain") return { gray: 0.88 * on(16.6, 17.3, 20, 20.8), fall: on(17.1, 17.6, 19.7, 20.3), soak: on(17.2, 17.9, 20.4, 22) };
   if (kind === "fog") return { gray: 0.12 * on(16.6, 17.6, 20.2, 21.2), fall: 0, soak: 0, fog: on(16.8, 17.8, 20, 21) };
   return { gray: 0, fall: 0, soak: 0 };
 }
@@ -59,7 +59,7 @@ export function weatherAt(secs: number, seed: number): Weather {
 }
 
 /** The numbers themselves, as the shaders have them. */
-export const weather = { fall: { value: 0 }, soak: { value: 0 }, fog: { value: 0 }, gray: 0, t: { value: 0 }, /** This phone has trouble: no more showers. */ weak: false };
+export const weather = { fall: { value: 0 }, soak: { value: 0 }, fog: { value: 0 }, gray: 0, /** The same for the ground's shader: under cloud the sun's shadows go soft. */ dull: { value: 0 }, t: { value: 0 }, /** This phone has trouble: no more showers. */ weak: false };
 let skips = false;
 export function setWeather(w: Weather): void {
   // (Once it has begun it ends as it should; the next one doesn't come.)
@@ -68,21 +68,25 @@ export function setWeather(w: Weather): void {
   weather.fall.value = w.fall * k;
   weather.soak.value = w.soak * k;
   weather.gray = w.gray * k;
+  weather.dull.value = w.gray * k;
   weather.fog.value = (w.fog ?? 0) * k;
 }
 
 // ── the ground ─────────────────────────────────────────────────────────────
 /** Both streets' ground shaders know the wet: a darker road and pavement with the sky or the lamps in it, puddles in the low places, rings where drops fall. */
-export const WET = { uFall: weather.fall, uSoak: weather.soak, wt: weather.t };
+export const WET = { uDull: weather.dull, uFall: weather.fall, uSoak: weather.soak, wt: weather.t };
 export function wetted(shader: string): string {
   const put = (s: string, before: string, code: string) => {
     if (!s.includes(before)) throw new Error("rain.ts: the ground has changed: " + before);
     return s.replace(before, () => code + before);
   };
-  let s = "uniform float uFall; uniform float uSoak; uniform float wt;\n" + shader;
+  let s = "uniform float uDull; uniform float uFall; uniform float uSoak; uniform float wt;\n" + shader;
+  s = put(s, "vec3 day = c *", "sh *= 1.0 - 0.9 * uDull;\n        ");
   s = put(s, "vec3 night = c *", `if (uSoak > 0.001) {
           float low = smoothstep(0.5, 0.66, vn(vW.xz * 0.075 + 2.0)), soaked = uSoak * (road + 0.55 * stone + 0.4 * wood);
-          day = day * (1.0 - 0.34 * soaked) + hazeDay * soaked * graze * (0.12 + 0.5 * low);
+          day = day * (1.0 - 0.46 * soaked) + hazeDay * soaked * graze * (0.3 + 0.7 * low);
+          // (The sky lies in the low places.)
+          day = mix(day, hazeDay * 0.8, clamp(soaked, 0.0, 1.0) * low * 0.42);
           wet = max(wet, soaked * (0.95 + 1.15 * low) * (0.8 + 0.3 * g1));
         }
         `);
@@ -97,7 +101,7 @@ export function wetted(shader: string): string {
 }
 
 // ── the drops ──────────────────────────────────────────────────────────────
-const [MANY, BOX] = [900, new THREE.Vector3(44, 28, 44)];
+const [MANY, BOX] = [2200, new THREE.Vector3(44, 28, 44)];
 /** Streaks in a box that goes with the eye: one draw. More of them the more it rains. */
 export function drops(keep: Keep, n: { value: number }): THREE.Mesh {
   const [seed, corner, ix]: [number[], number[], number[]] = [[], [], []];
@@ -120,12 +124,12 @@ export function drops(keep: Keep, n: { value: number }): THREE.Mesh {
       uniforms: { n, fall: weather.fall, wt: weather.t, box: { value: BOX } },
       vertexShader: `attribute vec4 aSeed; attribute vec2 aCorner; uniform float fall; uniform float wt; uniform vec3 box; varying float vA;
       void main() {
-        vec3 way = normalize(vec3(0.07, -1.0, 0.04));
+        vec3 way = normalize(vec3(0.2, -1.0, 0.08));
         vec3 w = aSeed.xyz * box + way * mod(wt * (38.0 + aSeed.w * 9.0), box.y * 40.0);
         w = cameraPosition + mod(w - cameraPosition, box) - box * 0.5;
         vec3 eye = w - cameraPosition; float d = length(eye);
         vec3 side = normalize(cross(way, eye));
-        w += way * aCorner.y * (0.9 + aSeed.w * 0.7) + side * aCorner.x * (0.005 + d * 0.0008);
+        w += way * aCorner.y * (0.6 + aSeed.w * 0.5) + side * aCorner.x * (0.0022 + d * 0.00045);
         // (None in his face, and fewer at first.)
         vA = step(aSeed.w, fall) * smoothstep(3.0, 7.0, d) * (1.0 - smoothstep(17.0, 23.0, d)) * (1.0 - aCorner.y * 0.6);
         gl_Position = vA > 0.0 ? projectionMatrix * viewMatrix * vec4(w, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
