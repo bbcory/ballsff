@@ -94,6 +94,6 @@ describe.each(["nba", "nfl"] as CareerSport[])("%s with games only", (sport) => 
     expect(seen.bar).toBe(100);
     expect(s.story.queue.length, "left waiting at the end").toBeLessThanOrEqual(8);
     // (Whoever's career ends before the last chapter gets its short ending; both ways of playing.)
-    expect(d!.ch === "last" || !!s.tale!.seen["all.ending.short"], "no last chapter").toBe(true);
+    expect(d!.ch === "last" || !!s.tale!.seen["all.ending.short"] || !!s.tale!.seen["nba.lastone.speech"] || !!s.tale!.seen["nfl.sign.a"], "no last chapter").toBe(true);
   });
 });

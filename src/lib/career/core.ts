@@ -7,6 +7,7 @@ import { thin } from "./tale/waiting";
 import { gathered, spread, spreads } from "./tale/gap";
 import { GOAL, GOAL_FANS, type GoalPay } from "./goals";
 import { isPractice, practiceOf, SKIPPED, type Practice } from "./practice";
+import { closeSeason, keepNight } from "./recap";
 import { followersFrom, isWeek, moreFans, moved } from "./week";
 import { newGear } from "./gear-open";
 import { makeRng, mixSeed } from "@/lib/games/rng";
@@ -246,9 +247,16 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
     const more = moved(stage, seen(s), seen(mid));
     if (more) notes[0] = notes[0] ? `${notes[0]} ${more}` : more;
   }
+  // The season's best night, for its page at the end (recap.ts).
+  if (o?.show) {
+    const at = k.world.now(s.world, s.player);
+    if (at.stage === "pro") for (const r of step.results ?? []) mid = keepNight(mid, at.season, r);
+  }
   const n = step.results?.length ?? 0;
   const final = step.results?.at(-1);
   if (final) mid = { ...mid, story: { ...mid.story, last: { won: final.won, score: final.score, stats: final.stats, stage: k.world.now(s.world, s.player).stage, at: mid.facts.length } } };
+  // The pro season is in the books: its page is put by (both sports' last step of a season).
+  if (o?.show && (todo === "p:season-end" || todo === "review") && k.world.now(s.world, s.player).stage === "pro") mid = closeSeason(k, mid);
   const save = fitLoadouts(k, tell(k, mid, undefined, o?.show, { games: n, when: k.world.now(s.world, s.player).when, ...(final ? { last: taleGame(final) } : {}) }));
   if (n > 1) {
     const [was, is] = [ovrOf(k, s.player), ovrOf(k, save.player)];
@@ -326,6 +334,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
     const fans = moreFans(followers, met * GOAL_FANS, followersNear(s, now.stage, ovrOf(k, s.player), 65));
     mid2 = { ...mid2, world: g.world, player: { ...mid2.player, points: mid2.player.points + g.points }, story: { ...mid2.story, followers: fans } };
   }
+  if (o?.show && now.stage === "pro") mid2 = keepNight(mid2, now.season, r, ask.them.name);
   mid2 = { ...mid2, story: { ...mid2.story, last: { won: r.won, score: r.score, stats: r.stats, stage: now.stage, foe: ask.them.name, started: ask.role.starter, at: mid2.facts.length } } };
   const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }, o?.show, { games: 1, when: now.when, last: taleGame(r, ask.role.starter) }));
   const notes = [...(step.notes ?? [])];
