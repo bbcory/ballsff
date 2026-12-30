@@ -39,6 +39,7 @@ import { type Ending, NightEnd } from "./night-end";
 import { Landing } from "./landing";
 import { TakeoverFloor, Trails } from "./takeover-floor";
 import { TakeoverPics } from "./takeover-pics";
+import { FirstDraw, hisOwn, shows } from "./takeover-ready";
 import { sights } from "@/lib/rebuild/nba/play/takeovers";
 import { owns } from "@/lib/rebuild/nba/play/takeovers/base";
 import { PostPairs } from "./post-pairs";
@@ -2822,6 +2823,22 @@ export class Court3D {
   private ownFloor: TakeoverFloor | null = null;
   private ownTrails = new Trails();
   private ownPics: TakeoverPics | null = null;
+  private readonly ownFirst = new FirstDraw();
+  private ownMade = "";
+  /** What his takeover will show is made now, with the rest of the court or off the frame, and not the first time it is seen (takeover-ready.ts). */
+  private ownAhead(sim: HoopSim) {
+    const his = hisOwn(sim), key = his ? [...his.ids].sort().join() : "";
+    if (!his || key === this.ownMade) return;
+    this.ownMade = key;
+    const all = his.ids.flatMap((id) => shows(id, his.pl)), pics = all.filter((s) => s.k === "pic");
+    this.ownFloor ??= new TakeoverFloor(this.scene, (x) => this.wx(x), (y) => this.wz(y));
+    if (pics.length) this.ownPics ??= new TakeoverPics(this.scene, (x) => this.wx(x), (y) => this.wz(y));
+    const made = [...this.ownFloor.prepare(all, this.cam), ...(this.ownPics?.prepare(pics, this.cam) ?? [])];
+    // (While the court is being built it is built with it. Later on: off the frame first.)
+    if (this.paints !== 2) return this.ownFirst.add(made);
+    let n = made.length;
+    for (const m of made) this.ready(m, () => void (--n || this.ownFirst.add(made)));
+  }
   /** Seconds the camera stays where it is. */
   private stands = 0;
   private ownColor = new THREE.Color();
@@ -2879,6 +2896,7 @@ export class Court3D {
     try {
       this.kitsNow = kits;
       this.sync(sim, kits);
+      this.ownAhead(sim);
       const r = this.renderer;
       // (For the picture it will be drawn into: built for the screen it would be built again.)
       r.setRenderTarget(this.picture?.target ?? null);
@@ -3262,6 +3280,8 @@ export class Court3D {
     this.paintUnder(me && !(this.ringOut.visible && cueOn === me) ? me : undefined, dt);
     if (me && this.underArt?.mesh.visible) this.mark.visible = false;
     // (A takeover with a thing of its own: what of it lies on the floor.)
+    this.ownAhead(sim);
+    this.ownFirst.rest();
     const own = sights(sim);
     if (own.length) this.ownFloor ??= new TakeoverFloor(this.scene, (x) => this.wx(x), (y) => this.wz(y));
     if (this.ownFloor && (own.length || !this.ownFloor.still)) this.ownFloor.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), sim.ents, this.clock, dt, this.cam, this.ball.position);
@@ -3518,6 +3538,7 @@ export class Court3D {
     if (!draw) return;
     // (Before anything is drawn: a step down gives the canvas another size, and that empties it. After the draw it was one blank picture.)
     this.adapt(dt);
+    this.ownFirst.next();
     if (this.staged) this.faces.heads(this.cam.position);
     this.renderer.shadowMap.needsUpdate = true;
     this.mirror();
