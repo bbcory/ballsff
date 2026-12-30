@@ -32,17 +32,19 @@ interface Shop {
   in: "shoes" | "jars" | "nets" | "film" | "wash" | "cups" | "bikes" | "radio";
   /** Serves over a lit counter, where the others have a door. */
   counter?: boolean;
+  /** Why the shutter is down, in two short lines: no two shops give the same. */
+  away?: [string, string];
 }
 const SHOPS = {
-  soles: { name: "SOLE DOCTOR", says: "torn? bring it in", wall: "#c9785c", wood: "#1f6f74", ink: "#f6efe2", in: "shoes" },
+  soles: { name: "SOLE DOCTOR", says: "torn? bring it in", wall: "#c9785c", wood: "#1f6f74", ink: "#f6efe2", in: "shoes", away: ["GONE FOR", "LACES"] },
   joy: { name: "MAMA JOY'S", says: "ice · fruit · cold water", wall: "#e9b44a", wood: "#8a3b2f", ink: "#fff6e2", in: "jars", counter: true },
-  nets: { name: "NETS & RIMS", says: "mended while you play", wall: "#8fb7ae", wood: "#27324f", ink: "#f6efe2", in: "nets" },
-  film: { name: "THE FILM ROOM", says: "tuesdays at eight", wall: "#a5533c", wood: "#2b2f36", ink: "#ffd9a0", in: "film" },
-  wash: { name: "NIGHT WASH", says: "uniforms by morning", wall: "#d8d2c4", wood: "#2f7f6a", ink: "#f6efe2", in: "wash" },
+  nets: { name: "NETS & RIMS", says: "mended while you play", wall: "#8fb7ae", wood: "#27324f", ink: "#f6efe2", in: "nets", away: ["AT THE", "COURT"] },
+  film: { name: "THE FILM ROOM", says: "tuesdays at eight", wall: "#a5533c", wood: "#2b2f36", ink: "#ffd9a0", in: "film", away: ["TUESDAY", "AT 8"] },
+  wash: { name: "NIGHT WASH", says: "uniforms by morning", wall: "#d8d2c4", wood: "#2f7f6a", ink: "#f6efe2", in: "wash", away: ["SPIN", "CYCLE"] },
   cafe: { name: "SIXTH MAN", says: "coffee for who waits", wall: "#f1e2c2", wood: "#b23a48", ink: "#fff6e2", in: "cups", counter: true },
-  wheels: { name: "SPOKES", says: "bikes lent, bring it back", wall: "#e58a6e", wood: "#3b5a7a", ink: "#f6efe2", in: "bikes" },
-  radio: { name: "RADIO 88", says: "the whole street's scores", wall: "#8a6a86", wood: "#3b2a22", ink: "#ffe7b0", in: "radio" },
-  cleats: { name: "CLEAT WORKS", says: "mud is extra", wall: "#8fae7a", wood: "#2d4a34", ink: "#f6efe2", in: "shoes" },
+  wheels: { name: "SPOKES", says: "bikes lent, bring it back", wall: "#e58a6e", wood: "#3b5a7a", ink: "#f6efe2", in: "bikes", away: ["TEST", "RIDE"] },
+  radio: { name: "RADIO 88", says: "the whole street's scores", wall: "#8a6a86", wood: "#3b2a22", ink: "#ffe7b0", in: "radio", away: ["ON", "AIR"] },
+  cleats: { name: "CLEAT WORKS", says: "mud is extra", wall: "#8fae7a", wood: "#2d4a34", ink: "#f6efe2", in: "shoes", away: ["OFF TO", "PRACTICE"] },
 } satisfies Record<string, Shop>;
 export type ShopKey = keyof typeof SHOPS;
 const KEYS = Object.keys(SHOPS) as ShopKey[];
@@ -170,8 +172,9 @@ function front(c: C2, g: C2, s: Shop, seed: number) {
     c.fillStyle = "#f6efe2";
     rr(c, 18, 104, 52, 40, 4);
     c.fill();
-    text(c, "BACK", 44, 119, SIGN(18), "#1b2233", "center", 46);
-    text(c, "SOON", 44, 137, SIGN(18), "#1b2233", "center", 46);
+    const [why, more] = (s as Shop).away ?? ["BACK", "SOON"];
+    text(c, why, 44, 119, SIGN(17), "#1b2233", "center", 46);
+    text(c, more, 44, 137, SIGN(17), "#1b2233", "center", 46);
   }
   // The window: a warm room, what is kept in it, the bars of the glass.
   const [wx, wy, ww, wh] = [90, 66, 98, 118];

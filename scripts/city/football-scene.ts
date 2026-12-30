@@ -486,6 +486,21 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       }
       block({ x0: a, x1: b, y0: 0, y1: 14, z0: w1, z1: w1 + 30 });
     }
+    // The end of the last shed, nearest the sea, was one bare sheet: a hatch with cloth over it, a downpipe, and boards left leaning there.
+    {
+      const w = w1 - 0.1;
+      slab(234.4, 242.6, 4.2, 9.4, w - 0.25, w, col("#efe6d6"));
+      slab(235, 242, 4.8, 8.8, w - 0.3, w - 0.2, col("#27324f"), { glow: c3(1.4, 1.0, 0.55) });
+      slab(238.35, 238.65, 4.8, 8.8, w - 0.38, w - 0.28, col("#efe6d6"));
+      slab(234, 243, 3.9, 4.3, w - 0.9, w, col("#b5794a"));
+      S.F.quad([243.4, 9.7, w - 2.4], [233.6, 9.7, w - 2.4], [233.6, 11.2, w - 0.1], [243.4, 11.2, w - 0.1], L.awnCoral, { cell: 5, k: 1.15 });
+      tube(233.4, w - 0.3, 0.5, 13.4, 0.18, 0.18, col("#7d8890"));
+      for (const [x, tall, tone, stripe] of [[235.6, 7.4, "#f3e6cc", "#c8423a"], [238.4, 8.2, "#1f8f95", "#f3e6cc"], [241, 6.6, "#f0b84a", "#27324f"]] as const) {
+        const half = (tall - 0.5) / 2;
+        S.T.add(new THREE.SphereGeometry(1, 14, 10).scale(0.95, half, 0.22), col(tone), at(x, 0.5 + half, w - 1.1));
+        slab(x - 0.1, x + 0.1, 1.5, tall - 1, w - 1.36, w - 1.3, col(stripe));
+      }
+    }
     // The rail at the end, a board, a bench; steps in the middle down to the sand.
     const e = RAMP.x1 - 0.6;
     for (const [z0, z1] of [[w0, -243], [-229, w1]] as const) {
