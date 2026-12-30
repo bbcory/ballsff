@@ -24,7 +24,7 @@ import { FieldAhead } from "@/components/rebuild/gameday/field-ahead";
 import { KickWatch } from "./kick-watch";
 import { MyKick } from "./my-kick";
 import type { KickAsk } from "@/lib/career/nfl/engine/my-kick";
-import { kickPrefs, shows, takes } from "@/lib/rebuild/play/kick-prefs";
+import { type KickKind, kickPrefs, shows, takes } from "@/lib/rebuild/play/kick-prefs";
 import { Sideline } from "./sideline";
 import { MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
@@ -129,6 +129,8 @@ const blockTold = () => {
     // (Told again next time.)
   }
 };
+/** The kicks there is a screen for by hand (my-kick.tsx). The rest are the kicker's until there is one. */
+const ON_SCREEN: ReadonlySet<KickKind> = new Set(["fg", "xp", "punt"]);
 /** The rest of a game after his last kick, in a line. */
 export const ranOut = (x: { left: number; more: boolean }) => {
   const m = Math.floor(x.left / 60), t = m ? `${m}:${String(x.left % 60).padStart(2, "0")}` : `${x.left} seconds`;
@@ -246,7 +248,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const toNext = () => {
     sess.help = !!prefs.routeHelp;
     // (His own kick comes first, and before it the ones he watches.)
-    sess.wants = (k) => takes(k, kickPrefs());
+    sess.wants = (k) => ON_SCREEN.has(k) && takes(k, kickPrefs());
     sess.settle();
     const foot = sess.myKick;
     setMine1(foot);
