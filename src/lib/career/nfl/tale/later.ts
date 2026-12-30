@@ -14,6 +14,7 @@ import type { Moment, TaleChoice, TaleLine, TaleNow, Test } from "../../tale/typ
 import { leagueMe, signMe } from "../world/pro";
 import type { NflWorld } from "../world/state";
 import { castName } from "../world/run";
+import { joinsAs } from "../world/nums";
 import { rngFor } from "../world/util";
 import { boothAgent } from "./call";
 import { friendIn } from "./friend";
@@ -102,10 +103,9 @@ export function seatVickery(s: CareerSave): CareerSave {
   let want = low - 1, a = buildAttrs(me.p, want, {}, at);
   while (ovrFrom(me.p, a) >= low && want > 20) a = buildAttrs(me.p, --want, {}, at);
   const worn = new Set(l.players.filter((x) => x.t === me.t).map((x) => x.j));
-  let num = 1 + rng.int(98);
-  while (worn.has(String(num))) num = 1 + (num % 98);
+  const num = joinsAs(VICKERY, me.p, "pro", worn, s.seed);
   const ovr = ovrFrom(me.p, a);
-  const him: Player = { id: VICKERY, n: "Cole Vickery", p: me.p, t: me.t, j: String(num), age: 22, ht: me.ht, wt: me.wt, col: "", exp: 0, dy: w.year, dr: 3, dp: 80, h: "", e: "", ovr, pot: me.ovr + 3, dev: 1, arch: archetypeFor(me.p, a), a, st: "act" };
+  const him: Player = { id: VICKERY, n: "Cole Vickery", p: me.p, t: me.t, j: num, age: 22, ht: me.ht, wt: me.wt, col: "", exp: 0, dy: w.year, dr: 3, dp: 80, h: "", e: "", ovr, pot: me.ovr + 3, dev: 1, arch: archetypeFor(me.p, a), a, st: "act" };
   const league = { ...l, players: [...l.players, him] };
   return { ...s, world: { ...w, pro: { ...w.pro!, league } } };
 }

@@ -38,7 +38,8 @@ import { addGame, addGameWithout, avgGrade, castName, newRun, record, seasonLine
 import { CONFERENCES, SCHOOLS, confAt, rivalOf, school, schoolsIn, type ConfId, type School } from "./schools";
 import { quickScore, simWithout } from "./sim";
 import type { ColState, NflWorld, SchedGame, TeamTag } from "./state";
-import { clamp, madeUpName, ord, rngFor } from "./util";
+import { wearNumber } from "../../numbers";
+import { clamp, madeUpName, mixSeed, ord, rngFor } from "./util";
 
 export const tagOf = (s: School): TeamTag => ({ name: s.name, ab: s.ab, c: s.c, c2: s.c2 });
 
@@ -101,7 +102,9 @@ export function collegeYear(w: NflWorld, p: CareerPlayer, ab: string, year: numb
 function makeRival(seed: number, ab: string, pos: Pos, ovr: number, year: number, id: string): Player {
   const rng = rngFor(seed, "rival", ab, year);
   const a = buildAttrs(pos, clamp(ovr + rng.normal() * 2 + 1, 40, 80), {}, (rng.next() * 2 ** 31) | 0);
-  return { id, n: madeUpName(rng), p: pos, t: 0, j: String(1 + rng.int(99)), age: 18, ht: 73, wt: 210, col: "", exp: 0, dy: 0, dr: 0, dp: 0, h: "", e: "", ovr: ovrFrom(pos, a), pot: ovrFrom(pos, a) + 10, dev: 2, arch: archetypeFor(pos, a), a, st: "act" };
+  const n = madeUpName(rng);
+  rng.int(99);
+  return { id, n, p: pos, t: 0, j: wearNumber("nfl", pos, "college", new Set(), mixSeed(seed, `num:${id}`)), age: 18, ht: 73, wt: 210, col: "", exp: 0, dy: 0, dr: 0, dp: 0, h: "", e: "", ovr: ovrFrom(pos, a), pot: ovrFrom(pos, a) + 10, dev: 2, arch: archetypeFor(pos, a), a, st: "act" };
 }
 
 /** A year older: the rival grows a few points, like a normal good college player. */

@@ -718,6 +718,8 @@ export interface WorldKit<W = unknown> {
   give?(w: W, part: number): { world: W; points: number };
   /** The story changed how a coach feels about him (−100…100 step, usually 3 to 8). Move that coach's trust by about a third of it. */
   nudge?(w: W, who: "coach" | "posCoach", by: number): W;
+  /** A save just read from the phone, before anybody sees it: what is mended in every career (numbers.ts). Changes `w` itself; a second time changes nothing. */
+  mend?(w: W, p: CareerPlayer): void;
   /** What goes on the shelf card for this career. */
   card(w: W, p: CareerPlayer): { team: string; ab: string; c: string; c2: string; when: string; line: string };
 }

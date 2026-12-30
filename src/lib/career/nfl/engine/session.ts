@@ -34,7 +34,7 @@ import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from
 import { gainOf, playQuality } from "./growth";
 import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
 import { GOAL } from "@/lib/rebuild/play/goal";
-import { type Kick, kickAfter, KICKS } from "./kicks";
+import { type Kick, kickAfter, KICKS, kickoffLine, kicksAfter, small } from "./kicks";
 import { downsLeft, RULES, takeOf } from "@/lib/rebuild/play/takes";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, onScale, satDown, seriesOf } from "./me";
@@ -62,6 +62,8 @@ export interface Beat {
   since: string[];
   /** The kick that ended the series he was out there for (kicks.ts switched on). */
   kick?: Kick | undefined;
+  /** Every kick since his last down, that one among them (kicks.ts `all`). */
+  kicks?: Kick[];
   /** Rotation on: how many of his side's snaps he sat since his last one, and why, in the coach's words. */
   sat?: Sat | undefined;
   /** His signature ability is hot for this snap; and how full the meter is, 0…1. */
@@ -291,6 +293,19 @@ export class CareerSession {
   /** The game is over, and a kick right after his last down was the end of it. */
   get lastKick(): Kick | null {
     return this.over && this.kicks && this.reports.length ? kickAfter(this.game.plays, this.from, this.side) : null;
+  }
+  /** The kicks are seen. (Also in a game begun before the coach's kicks: looking changes nothing. There his own fourth downs stay his.) */
+  private get seesKicks(): boolean {
+    return this.kicks || (KICKS.all && !!this.arcade);
+  }
+  /** The game is over: every kick there was after his last down. */
+  get lastKicks(): Kick[] {
+    return this.over && this.seesKicks && this.reports.length ? this.kicksSince() : [];
+  }
+  private kicksSince(): Kick[] {
+    if (KICKS.all) return kicksAfter(this.game.plays, this.from, this.side);
+    const one = kickAfter(this.game.plays, this.from, this.side);
+    return one ? [one] : [];
   }
   get over() {
     return this.game.over;
@@ -525,7 +540,7 @@ export class CareerSession {
     if (this.beat) return this.beat;
     const q = this.game.waiting;
     if (this.game.over || !q) return null;
-    const since = this.sideline(), kick = this.kicks && this.reports.length ? kickAfter(this.game.plays, this.from, this.side) : null;
+    const since = this.sideline(), kick = this.kicks && this.reports.length ? kickAfter(this.game.plays, this.from, this.side) : null, kicks = this.seesKicks && this.reports.length ? this.kicksSince() : [];
     const seed = mixSeed(this.ask.seed, `down:${this.snapNo}`);
     let options: Pick[] = [];
     let off: Lineup;
@@ -557,7 +572,7 @@ export class CareerSession {
     const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
     const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
     this.out = { n: 0, why: {} };
-    this.beat = { q, down, options, ...(kick ? { kick } : {}), ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.lasts, ready: this.waiting };
+    this.beat = { q, down, options, ...(kick ? { kick } : {}), ...(kicks.length ? { kicks } : {}), ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.lasts, ready: this.waiting };
     return this.beat;
   }
 
@@ -798,7 +813,8 @@ export class CareerSession {
         run.y += p.k === "run" || p.k === "pass" || p.k === "sack" ? p.y : 0;
         if (p.td) flush("Touchdown.");
         else if (p.k === "int" || p.k === "fum") flush(p.k === "int" ? "Intercepted." : "Fumble.");
-      } else if (p.k === "punt") flush("Punt.");
+      } else if (p.k === "ko" && this.seesKicks && KICKS.all && !(KICKS.kickoffs && this.reports.length)) flush(""), out.push(kickoffLine(small(p, this.side)));
+      else if (p.k === "punt") flush("Punt.");
       else if (p.k === "fg") flush("Field goal.");
       else if (p.k === "fgx") flush("Missed field goal.");
       else if (p.k === "turnover") flush("Turned over on downs.");

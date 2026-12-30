@@ -34,7 +34,8 @@ const lit = (s: any, b: any) => ((s.heat = 1), (s.hotLeft = 0), s.takeOver() ? s
   return b;
 };
 (CareerDown.prototype as any).step = function (this: any) {
-  const t = thumbs.get(this), sim = this.sim, was = sim.events.length;
+  // (?hands=off: nobody plays him but whoever touches the glass.)
+  const t = q.get("hands") === "off" ? undefined : thumbs.get(this), sim = this.sim, was = sim.events.length;
   // (A passer snaps it himself: a second and a half after the men stand.)
   if (t && sim.phase === "pre" && (q.get("pos") ?? "WR") === "QB" && ++t.w.stood > 45) sim.snap();
   if (t && !sim.result) recStep(this, t.rng, t.w);
