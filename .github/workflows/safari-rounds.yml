@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: faces, version: builder, n: 2, only: true, sha: 754c78366ac301e96bb8a982d17d365766d637ea, sha2: 398b29de0c6d210c2033794e4b61322583b6d493 }
+          - { kind: load, version: live-vs-coral, n: 1, times: 6, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: b28c0ec9584fff9b9b9f95854140a63fabe6b124 }
     steps:
       - uses: actions/checkout@v4
         with:
