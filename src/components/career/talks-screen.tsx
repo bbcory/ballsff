@@ -91,6 +91,22 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
     </button>
   );
 
+  // (A club that walked is off the table, so what it said is shown wherever he is.)
+  const walked = table.answer?.outcome === "pulled" ? table.answer : null;
+  const gone = walked && (
+    <div className="rx-panel mb-3 p-3" role="status">
+      <p className="text-[15px]">
+        {clubOf(walked.t)?.name}: “{walked.say}”
+      </p>
+      <p className="mt-1 text-[15px] font-bold">{CAME.pulled}</p>
+    </div>
+  );
+  const wait = table.ways.includes("wait") && (
+    <button type="button" onClick={() => act({ do: "wait" })} className={other}>
+      <b>Wait for a better call</b>
+    </button>
+  );
+
   if (ask)
     return (
       <Page title="Your agent" onBack={() => setAsk(false)}>
@@ -108,8 +124,7 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
 
   if (open && counter) {
     const lim = rules;
-    // (The limit on guaranteed money may be a share of the deal or an amount.)
-    const top = (t: Terms) => (lim.gtdMax <= 1 ? Math.round(lim.gtdMax * t.perYear * t.years) : lim.gtdMax);
+    const top = (t: Terms) => Math.round(lim.gtdMax * t.perYear * t.years);
     const set = (next: Terms) => (haptic("light"), setCounter({ ...next, guaranteed: Math.min(next.guaranteed, top(next)) }));
     const row = (label: string, shown: string, theirs: string, down: number, up: number, now: number, floor: number, cap: number, put: (v: number) => Terms) => (
       <div className="rx-panel mt-2.5 flex items-center gap-3 p-3">
@@ -148,13 +163,14 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
     const rookie = rules.kind === "rookie";
     return (
       <Page title={open.name} onBack={only ? onBack : () => setPicked(-1)}>
-        {answer && (
+        {gone}
+        {answer && answer !== walked && (
           <div className="rx-panel mb-3 p-3" role="status">
             <p className="text-[15px]">
               {open.name}: “{answer.say}”
             </p>
             <p className="mt-1 text-[15px] font-bold">
-              {CAME[answer.outcome]} {patience(open)}
+              {CAME[answer.outcome]} {answer.outcome === "met" ? "" : patience(open)}
             </p>
           </div>
         )}
@@ -169,7 +185,8 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
             </span>
           </div>
         </div>
-        <div className="mt-3">{agentLine(rookie ? "Rookie deals are set by where you were picked." : table.hand.say)}</div>
+        {/* (A rookie deal says why in the offer's own note.) */}
+        {!rookie && <div className="mt-3">{agentLine(table.hand.say)}</div>}
         <div className="mt-4 grid gap-2.5">
           <button type="button" onClick={() => act({ do: "take", t: open.t })} className={main}>
             {rookie ? "Sign" : "Take it"}
@@ -180,6 +197,7 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
             </button>
           )}
           {byAgent}
+          {only && wait}
           {!rookie && (
             <button type="button" onClick={() => act({ do: "turnDown", t: open.t })} className="h-11 text-[15px] font-semibold text-muted-foreground">
               Turn it down
@@ -192,7 +210,8 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
 
   return (
     <Page title="Offers" onBack={onBack}>
-      {agentLine(table.offers.length ? table.hand.say : (table.answer?.say ?? "The phone hasn't rung."))}
+      {gone}
+      {agentLine(table.offers.length ? table.hand.say : acts.at(-1)?.do === "tryout" ? "The tryout didn't get you a deal. We keep going." : "The phone hasn't rung.")}
       <div className="cr-offers grid gap-3" data-arcade={arcade}>
         {table.offers.map((o) => (
           <button key={o.t} type="button" onClick={() => (haptic("light"), setPicked(o.t))} className="cr-offer" style={{ "--cr-o": clean(o.color) } as React.CSSProperties}>
@@ -208,15 +227,16 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
       <div className="mt-4 grid gap-2.5">
         {byAgent}
         {table.ways.includes("tryout") && (
-          <button type="button" onClick={() => act({ do: "tryout" })} className={table.offers.length ? other : main}>
+          <button type="button" onClick={() => act({ do: "tryout" })} className={main}>
             Go to a tryout
           </button>
         )}
-        {table.ways.includes("wait") && (
-          <button type="button" onClick={() => act({ do: "wait" })} className={other}>
-            <b>Wait for a call</b>
+        {table.ways.includes("minimum") && (
+          <button type="button" onClick={() => act({ do: "minimum" })} className={other}>
+            <b>Take a minimum deal</b>
           </button>
         )}
+        {wait}
       </div>
     </Page>
   );
