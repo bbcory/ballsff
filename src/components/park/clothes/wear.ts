@@ -902,8 +902,8 @@ function wear(gear: GearPick, level: Level): Street | null {
           const t = (y - 0.042) / 0.26;
           const [cx, cz] = [Math.sign(x) * lerp(0.1105, 0.0799, t), lerp(0.0054, 0.0168, t)];
           const rim = over(sock);
-          // Into the sock (or the high shoe) below, up into the shorts above.
-          const k = lerp(0.68, 1, smooth((y - rim + 0.016) / 0.02)) * lerp(1, 0.66, smooth((y - (longs ? 0.21 : 0.304)) / 0.026));
+          // Into the sock (or the high shoe) below, up into the shorts above. (Short ones ride up a raised knee: the thigh came through the cloth there.)
+          const k = lerp(0.68, 1, smooth((y - rim + 0.016) / 0.02)) * (longs ? lerp(1, 0.66, smooth((y - 0.21) / 0.026)) : lerp(1, 0.5, smooth((y - 0.298) / 0.024)));
           out[0] = cx + (x - cx) * k;
           out[2] = cz + (z - cz) * k;
         }
