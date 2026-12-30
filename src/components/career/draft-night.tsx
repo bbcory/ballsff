@@ -9,6 +9,7 @@ import { ArcadePlace, useArcade } from "./arcade-place";
 import { DraftHallView } from "./draft-hall-view";
 import { Figure } from "./figure";
 import { HugNight } from "./draft-hug/hug-night";
+import { held as heldBack } from "./draft-hug/held";
 
 export function DraftNight({ picks, me, save, onDone }: { picks: DraftPick[]; me: CareerPlayer; /** For the parent who holds him when his name is read. */ save?: CareerSave; onDone: () => void }) {
   const mine = picks.findIndex((p) => p.me);
@@ -43,7 +44,10 @@ export function DraftNight({ picks, me, save, onDone }: { picks: DraftPick[]; me
   const hit = over && mine >= 0;
   const undrafted = over && mine < 0;
   // Arcade, drafted: his parent holds him before he goes up. Nobody called: no hug.
-  const hugs = !!arcade && !!save && mine >= 0 && !hugged && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wants = !!arcade && !!save && mine >= 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const hugs = wants && !hugged;
+  /** His name is read and the hug is still to be seen: nothing to go on with yet, or he'd tap past it. */
+  const held = heldBack(hit, wants, hugged);
   return (
     <>
     {hugs && end - at <= 4 && <HugNight save={save} colors={{ c: clean(picks[end]!.c), c2: "#f4f4f2", word: picks[end]!.ab }} go={hit} line={{ team: picks[end]!.team, name: picks[end]!.name }} onPlay={() => (setHugging(true), window.setTimeout(() => setDressed(true), 1800))} onDone={() => (setHugging(false), setHugged(true))} />}
@@ -60,6 +64,11 @@ export function DraftNight({ picks, me, save, onDone }: { picks: DraftPick[]; me
           </button>
         )}
       </div>
+      {held && !hugging && (
+        <button type="button" className="cr-hug-skip" onClick={() => setHugged(true)}>
+          Skip
+        </button>
+      )}
       {hit && (!hugs || dressed) && <Figure player={me} colors={{ c: clean(now.c), c2: "#f4f4f2", word: now.ab }} {...(wide ? {} : { shot: "body" as const })} className="cr-draft-fig" />}
       {hit && hugs && !hugging && <Cheer colors={[clean(now.c), "#f4f4f2"]} />}
       <div className="cr-draft-card" key={at}>
@@ -82,7 +91,7 @@ export function DraftNight({ picks, me, save, onDone }: { picks: DraftPick[]; me
       </ol>
       <div className="cr-draft-foot">
         {over ? (
-          <button type="button" onClick={onDone} className="rx-cta">
+          <button type="button" onClick={onDone} className="rx-cta" style={held ? { visibility: "hidden" } : undefined}>
             {hit ? `Go shake hands, ${me.first}` : "Answer the phone"}
           </button>
         ) : (
