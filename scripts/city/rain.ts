@@ -18,12 +18,12 @@ export interface Weather {
 /** Off (the lead, Dec 28): no shower comes by itself. `rain=1` in the address still shows one. */
 export const SHOWERS: boolean = false;
 /**
- * Some evenings are not dry (NEXT.md 131): one day in four it rains from about half past five until eight, one in four a fog stands in the street.
+ * Some evenings are not dry (NEXT.md 131), and rarely: one day in eight it rains from about half past five until eight, one in eight a fog stands in the street.
  * By the phone's own date, so it is the same evening however often he comes back. Looks only.
  */
 export const EVENINGS: boolean = true;
 export type Evening = "" | "rain" | "fog";
-export const eveningOf = (day: number): Evening => (["", "rain", "", "fog"] as const)[((day % 4) + 4) % 4]!;
+export const eveningOf = (day: number): Evening => (["", "rain", "", "", "", "fog", "", ""] as const)[((day % 8) + 8) % 8]!;
 /** The phone's date as a number that goes up by one at its own midnight. */
 export const dayOf = (now: Date): number => Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000);
 export function eveningAt(hour: number, kind: Evening): Weather {

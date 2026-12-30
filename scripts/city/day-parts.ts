@@ -11,16 +11,23 @@ import { drops, Umbrellas, weather, type Under, mist } from "./rain";
 
 type Three = [number, number, number];
 /** What falls and the umbrellas, in this street. */
-export function shower(group: THREE.Group, keep: Keep, max: number, who: () => readonly Under[]): (t: number) => void {
-  const [d, up] = [drops(keep, daylight.n), new Umbrellas(max, keep, daylight.n, daylight.tint)];
-  const veil = mist(keep, daylight.n);
-  d.visible = weather.fall.value > 0;
-  veil.visible = weather.fog.value > 0;
-  group.add(d, veil, up.mesh);
-  return (t) => {
+/** What is in the air of a street: the drops and the fog, each only there while there is some. */
+export function falling(group: THREE.Object3D, keep: Keep): (t: number) => void {
+  const [d, veil] = [drops(keep, daylight.n), mist(keep, daylight.n)];
+  group.add(d, veil);
+  const tick = (t: number) => {
     weather.t.value = t;
     d.visible = weather.fall.value > 0;
     veil.visible = weather.fog.value > 0;
+  };
+  tick(0);
+  return tick;
+}
+export function shower(group: THREE.Group, keep: Keep, max: number, who: () => readonly Under[]): (t: number) => void {
+  const [sky, up] = [falling(group, keep), new Umbrellas(max, keep, daylight.n, daylight.tint)];
+  group.add(up.mesh);
+  return (t) => {
+    sky(t);
     up.tick(t, who);
   };
 }
