@@ -2561,7 +2561,10 @@ export class PlaySim {
     if (put) [tx, ty] = put;
     const depth = Math.max(0, ty);
     const ease = this.ease;
-    const sigma = this.spread(depth, kind, spray);
+    // (Jars the Ball: he is on him as he throws.)
+    const him = this.o.take ? this.byId.get(this.o.take.by) : undefined, at = him && this.rule(him.id).rattles, late = !!at && him!.side === "d" && !him!.blk && him!.stun <= 0 && dist(him!.x, him!.y, qb.x, qb.y) <= at.near;
+    if (late) (this.takeMemo["rattled"] = 1), this.takeSaid(`rattled:${him!.id}`);
+    const sigma = this.spread(depth, kind, spray) * (late ? at!.off : 1);
     const moving = Math.hypot(qb.vx, qb.vy) > 2;
     if (this.pressure > 0.55) this.fire(qb, "pressAcc");
     if (moving) this.fire(qb, "moveAcc");
