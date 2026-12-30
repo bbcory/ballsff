@@ -4138,7 +4138,7 @@ export class Rig {
     }
     const busy = ball ? (ath.flight < 0 ? (ath.hand > 0 ? 1 : 0) : -1) : -1;
     const g = whole ? ath.holding() : null;
-    for (const i of [0, 1] as const) ath.shape[i] = this.grips !== null ? (this.grips ? "ball" : "open") : g ? (g[i] > 0.3 ? "ball" : "open") : whole && ath.playing && handsOf(ath.playing) ? handsOf(ath.playing)! : cx.dead && !cx.has ? "easy" : busy === i || (cx.has && !ball) ? "ball" : (low && vf < 7) || e.jump > 0 || e.hands > 0 || cx.incoming >= 0 ? "open" : vf > 11 && !ball ? "fist" : "easy";
+    for (const i of [0, 1] as const) ath.shape[i] = this.grips !== null ? (this.grips ? "ball" : "open") : g ? (g[i] > 0.3 ? "ball" : "open") : this.roars && !cx.has && this.up <= 0.05 && e.jump <= 0 && (!ath.playing || /^[xdlkg]_/.test(ath.playing)) ? "fist" : whole && ath.playing && handsOf(ath.playing) ? handsOf(ath.playing)! : cx.dead && !cx.has ? "easy" : busy === i || (cx.has && !ball) ? "ball" : (low && vf < 7) || e.jump > 0 || e.hands > 0 || cx.incoming >= 0 ? "open" : vf > 11 && !ball ? "fist" : "easy";
     ath.ballBeat = this.drib;
     const mv = this.moveOn(ath, e, ball, dt);
     const act = arcadeMoves() ? this.postActs.step(e, dt) : null;
@@ -4339,6 +4339,8 @@ export class Rig {
   private lastMove = "";
   private inHand: 0 | 1 = 1;
   private lowBall = false;
+  /** Arcade: he is shouting about what he just did, with his hands shut (play-faces.ts). */
+  roars = false;
   /** Feel B (FEEL.md), Park only: where the thumb of the one who plays him points, or null (off, and everybody else). */
   thumb: readonly [number, number] | null = null;
   private readonly felt = new Feel();
