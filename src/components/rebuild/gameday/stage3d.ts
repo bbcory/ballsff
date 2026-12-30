@@ -895,6 +895,7 @@ export class Rig {
   lock: { foe: string; id: string } | null = null;
   /** How far he is drawn from where he would be, so that no blocker stands in his man (pads.ts; scene). */
   readonly part: [number, number] = [0, 0];
+  readonly pace: [number, number] = [0, 0];
   private readonly barsNow = roomFor();
   /** His body as bars, just as it stands now; nothing for the plain body. */
   bars(): Float64Array | null {
@@ -4925,11 +4926,14 @@ export class Stage {
       const at = !!it && !!his && e.side !== it.side && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 1.6, tackles = /^(tk\w+[bcd]|sack\w*b|ly\w+[bc]|rb\w+b)$/.test(rig.doing);
       const comes = at && !/^(ko|th|pnCake)/.test(rig.doing) && (tackles ? rig.since < 0.2 : up && e.pose !== "down" && !rig.grounded);
       const near = line && sim.ents.some((x) => x !== e && Math.hypot(x.x - e.x, x.y - e.y) < 2);
-      const bars = near || comes ? rig.bars() : null;
+      // (A blocker or a rusher on the run is one too, as soon as his man is at him. One who dives for the runner, or has just missed him, stays in his move: who is blocking him makes room.)
+      const foe = live && !line && !comes && !sim.ball.air && !rig.lying && sim.ball.held !== e.id && sim.ents.some((x) => x.side !== e.side && (x.blk === e.id || e.blk === x.id || x.pose === "block" || x.pose === "rush") && Math.hypot(x.x - e.x, x.y - e.y) < 1.5);
+      const fixed = foe && (e.pose === "down" || rig.grounded || /^(tk|ko|ly|pnCake|sack|th|ct)/.test(rig.doing));
+      const bars = near || comes || foe ? rig.bars() : null;
       // (In a tackle both are drawn from one place on the grass: where they are is where their hips are. And there he is moved straight away from the runner.)
       const into = comes && tackles;
-      if (bars) men.push({ rig, bars, x: bars[0]!, z: bars[2]!, part: rig.part, v: into ? [it!.vx, -it!.vy] : [e.vx, -e.vy], runs: into });
-      else if (eased(rig.part, dt)) (rig.root.position.x += rig.part[0]), (rig.root.position.z += rig.part[1]);
+      if (bars) men.push({ rig, bars, x: bars[0]!, z: bars[2]!, part: rig.part, pace: rig.pace, still: fixed, v: into ? [it!.vx, -it!.vy] : [e.vx, -e.vy], runs: into });
+      else if (((rig.pace[0] = rig.pace[1] = 0), eased(rig.part, dt))) (rig.root.position.x += rig.part[0]), (rig.root.position.z += rig.part[1]);
     }
     if (men.length && his) men.push({ rig: him!, bars: his, x: his[0]!, z: his[2]!, part: NOWHERE, v: [it!.vx, -it!.vy], still: true });
     if (men.length) partPads(men, dt);
