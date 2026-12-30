@@ -690,6 +690,8 @@ if (town.on) town.night = nightAt(q.get("hour"));
 setDay(town.hour !== undefined ? lookAt(town.hour) : q.has("clock") ? lookAt(num("clock", 12)) : plain(nightAt(q.get("hour"))));
 // (&rain=1: it rains and goes on raining.)
 if (q.get("rain") === "1") (clock.wet = true), setWeather({ fall: 1, soak: 1, gray: 1 }), setDay(under(daylight.look, 1));
+// (&fog=1: a fog stands.)
+if (q.get("fog") === "1") (clock.wet = true), setWeather({ fall: 0, soak: 0, gray: 0.6, fog: 1 }), setDay(under(daylight.look, 0.6));
 let now = await stand(daylight.n.value > 0.5);
 /** What waits only in the evening waits from sunset to sunrise (the town's own clock). */
 const itsHour = (room: TownRoom, night?: true): boolean => !(PLACES[room]?.evening || night) || daylight.look.sun < 0.2;

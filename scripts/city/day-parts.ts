@@ -7,17 +7,20 @@ import { cones, dots, type Keep, type Lamp, type PeopleLight } from "@/component
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, NIGHT, skyOf, NIGHT_ROAD } from "./town-light";
 import { daylight, peopleNow, shadeTint, skyNow, whenDark, type DayLook } from "./town-day";
-import { drops, Umbrellas, weather, type Under } from "./rain";
+import { drops, Umbrellas, weather, type Under, mist } from "./rain";
 
 type Three = [number, number, number];
 /** What falls and the umbrellas, in this street. */
 export function shower(group: THREE.Group, keep: Keep, max: number, who: () => readonly Under[]): (t: number) => void {
   const [d, up] = [drops(keep, daylight.n), new Umbrellas(max, keep, daylight.n, daylight.tint)];
+  const veil = mist(keep, daylight.n);
   d.visible = weather.fall.value > 0;
-  group.add(d, up.mesh);
+  veil.visible = weather.fog.value > 0;
+  group.add(d, veil, up.mesh);
   return (t) => {
     weather.t.value = t;
     d.visible = weather.fall.value > 0;
+    veil.visible = weather.fog.value > 0;
     up.tick(t, who);
   };
 }

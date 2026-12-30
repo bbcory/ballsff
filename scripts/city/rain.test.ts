@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beginsIn, EVERY, LONG, setWeather, weather, weatherAt } from "./rain";
+import { beginsIn, dayOf, eveningAt, eveningOf, EVERY, LONG, setWeather, weather, weatherAt } from "./rain";
 
 describe("the showers of the town", () => {
   it("come once in every nine minutes, never as he arrives, and are over in good time", () => {
@@ -38,5 +38,28 @@ describe("the showers of the town", () => {
     setWeather({ fall: 1, soak: 1, gray: 1 });
     expect(weather.fall.value).toBe(0);
     weather.weak = false;
+  });
+});
+
+describe("an evening that is not dry", () => {
+  it("is every other day, rain and fog by turns, and the same all day", () => {
+    expect([0, 1, 2, 3, 4, 5].map(eveningOf)).toEqual(["", "rain", "", "fog", "", "rain"]);
+    expect(dayOf(new Date(2026, 11, 30, 0, 5))).toBe(dayOf(new Date(2026, 11, 30, 23, 55)));
+    expect(dayOf(new Date(2026, 11, 31, 0, 5))).toBe(dayOf(new Date(2026, 11, 30, 12)) + 1);
+  });
+  it("keeps to the evening, and comes and goes without a jump", () => {
+    for (const kind of ["rain", "fog"] as const) {
+      for (const h of [0, 8, 12, 16.5, 22.5]) expect(Object.values(eveningAt(h, kind)).every((v) => v === 0)).toBe(true);
+      let was = eveningAt(0, kind);
+      // (A tenth of an hour is five seconds of play.)
+      for (let h = 0; h < 24; h += 0.01) {
+        const w = eveningAt(h, kind);
+        for (const k of ["fall", "soak", "gray"] as const) expect(Math.abs(w[k] - was[k])).toBeLessThan(0.05);
+        was = w;
+      }
+    }
+    expect(eveningAt(18.5, "rain")).toEqual({ gray: 1, fall: 1, soak: 1 });
+    expect(eveningAt(18.5, "fog")).toEqual({ gray: 0.6, fall: 0, soak: 0, fog: 1 });
+    expect(eveningAt(18.5, "")).toEqual({ gray: 0, fall: 0, soak: 0 });
   });
 });
