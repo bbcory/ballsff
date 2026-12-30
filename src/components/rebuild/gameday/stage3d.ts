@@ -4708,7 +4708,8 @@ export class Stage {
       if (this.waiting && this.waiting.but !== e.id) return this.wait(sim, e, r);
       // (The front is down as rushing before the ball is snapped. Arcade: it lines up like everybody else.)
       if ((e.pose !== "set" && !(arcadeFootball() && e.pose === "rush" && e.role.startsWith("DL"))) || r.going) return;
-      if (e.id === "H") r.held = { id: kickWait("kkHold", m, n), flip: false };
+      // (By hand he kneels beside the ball and faces it: the snap comes from his other side.)
+      if (e.id === "H") r.held = { id: kickWait("kkHold", m, n), flip: Math.abs(Math.sin(e.dir)) > 0.5 };
       else if (e.role === "K") r.held = { id: kickWait(sim.byId.has("H") ? "kkReady" : "kkPReady", m, n), flip: false };
       else {
         const at = { wide: line, deep: Math.abs(e.y), under: e.y > -2.5, left: (e.x < HALF) === Math.cos(e.dir) >= 0, goal: 100 - sim.o.los, pos: e.p.p };
@@ -6121,6 +6122,21 @@ export class Stage {
     this.byHand = { kick, t: 0, ball: [sim.ball.x, sim.ball.y], center: [sim.ball.x, (center?.y ?? -0.7) + 0.6], up: false, swung: false };
     return true;
   }
+  /** The run back is over: `by` brings the man back down, with `second` if he is there (two or three men in one of the game's own tackles, picked as in every down). */
+  kickTackle(by: string, second?: string): boolean {
+    const sim = this.sim, it = sim?.byId.get("R"), e = sim?.byId.get(by), him = this.rigs.get("R"), foe = this.rigs.get(by);
+    if (!sim || !it || !e || !him?.real || !foe?.real || !arcadeFootball()) return false;
+    const [x, y] = him.spot, going = Math.hypot(it.vx, it.vy) > 1.5 ? Math.atan2(it.vx, it.vy) : him.heading, from = turn(going, Math.atan2(foe.spot[0] - x, foe.spot[1] - y));
+    // (Only one who comes from the other side of him: the three were made that way.)
+    const h = second ? this.rigs.get(second) : undefined, two = h?.real && turn(going, Math.atan2(h.spot[0] - x, h.spot[1] - y)) * (from || 1) < 0 ? h : undefined;
+    const id = tackleMove({ from, runner: Math.hypot(it.vx, it.vy), tackler: Math.max(4, Math.hypot(e.vx, e.vy)), sack: false, help: !!two, load: 0.2, heavier: (e.p.wt || 210) - (it.p.wt || 195) }, foe.about(e), Math.round(sim.o.los * 7 + y), foe.last["tackle"], undefined);
+    const o = { flip: from > 0, hold: true, in: 0.1, ground: { x, y, face: going } }, into = (r: Rig) => clamp(0.1 + 0.1 * Math.abs(Math.hypot(r.spot[0] - x, r.spot[1] - y) - 1.3), 0.12, 0.28);
+    foe.last["tackle"] = id;
+    him.show(id, o);
+    foe.show(`${id}b`, { ...o, in: into(foe), far: him.tall / foe.tall });
+    if (two && /^(tkGang|lyTwo)/.test(id)) two.show(`${id}c`, { ...o, in: into(two), far: him.tall / two.tall });
+    return true;
+  }
   /** After kickTeam, before the foot: this one is blocked. The ball stays the stage's own to the end; the screen lets it (no `air`). False = nobody is there to do it. */
   kickBlocked(by = "DL3"): boolean {
     const r = this.rigs.get(by);
@@ -6134,7 +6150,7 @@ export class Stage {
       const r = this.rigs.get(id);
       // (Where his run has taken him: the game still has him where he started. In at once: his last pose fades over it anyway, and a slow start showed him back at that place in between.)
       const h = r?.real && has(move, "nfl") ? r.hips(_b1) : null;
-      if (r && h) r.show(move, { ground: { x: h.x + HALF, y: -h.z, face: r.heading }, in: 0.02, out: 0.3, hold: true });
+      if (r && h) r.show(move, { ground: { x: h.x + HALF, y: -h.z, face: r.placed ? -r.root.rotation.y : r.heading }, in: 0.02, out: 0.3, hold: true });
     }
   }
   /** The ball until the foot is on it. */

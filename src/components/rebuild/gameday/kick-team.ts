@@ -11,7 +11,7 @@ type Spot = readonly [left: number, ahead: number];
 /** From where the kicker stands at the start to the ball he meets, in his own heights: to his left, ahead. And how high it is then. */
 const MEETS: Record<"place" | "punt" | "tee", { at: Spot; high: number }> = { place: { at: [-0.6, 1.2], high: 0.07 }, punt: { at: [-0.075, 1.5], high: 0.31 }, tee: { at: [-0.75, 2.55], high: 0.1 } };
 /** The holder: the spot from where he kneels, and when he has the ball and when it stands (frames of his move, 30 a second). */
-const HOLDER = { spot: [0.2, 0.3] as Spot, hands: [0.21, 0.42, 0.26] as const, has: 12 / 30, down: 20 / 30 };
+const HOLDER = { spot: [0.17, 0.31] as Spot, hands: [-0.09, 0.43, 0.27] as const, has: 12 / 30, down: 20 / 30 };
 /** The long snap leaves the center's hands. The punter lets go of the ball. */
 const SNAPPED = 2 / 30, DROPPED = 24 / 30;
 const kindOf = (k: TeamKick): keyof typeof MEETS => (k === "punt" ? "punt" : k === "fg" || k === "xp" ? "place" : "tee");
@@ -67,8 +67,12 @@ export function kickerSpot(kick: TeamKick, ball: Spot, tall: number): [number, n
   const { at } = MEETS[kindOf(kick)];
   return [ball[0] + at[0] * tall, ball[1] - at[1] * tall];
 }
-/** Where the holder has to kneel so that he sets the ball down at `ball`. */
-export const holderSpot = (ball: Spot, tall: number): [number, number] => [ball[0] + HOLDER.spot[0] * tall, ball[1] - HOLDER.spot[1] * tall];
+/** Which way the holder faces: across the field, at the ball and the kicker. (Facing up the field he knelt so near the ball that the kicking leg went through his thigh and his arm.) */
+export const HOLDER_FACES = -1.2;
+/** A place of his own (to his left, ahead; heights) as a step on the field (right, up). */
+const his = ([l, a]: Spot, tall: number): [number, number] => [(a * Math.sin(HOLDER_FACES) - l * Math.cos(HOLDER_FACES)) * tall, (a * Math.cos(HOLDER_FACES) + l * Math.sin(HOLDER_FACES)) * tall];
+/** Where the holder has to kneel, facing HOLDER_FACES, so that he sets the ball down at `ball`. */
+export const holderSpot = (ball: Spot, tall: number): [number, number] => { const [x, y] = his(HOLDER.spot, tall); return [ball[0] - x, ball[1] - y]; };
 
 /** Where the ball is, `t` seconds after the pull (field: right, up the field, height in yards), up to the foot. "hands": the punter has it, wherever his hands are; `down`: 0 in his hands … 1 on his foot. */
 export type BallNow = { at: [number, number, number]; hands?: false } | { hands: true } | { hands?: false; drop: number; to: [number, number, number] };
@@ -81,7 +85,7 @@ export function ballBefore(kick: TeamKick, t: number, o: { /** Where it is kicke
     // (It falls: slowly first.)
     return { drop: u * u, to: [o.ball[0], o.ball[1], MEETS.punt.high * o.tall] };
   }
-  const h = o.holder ?? o.tall, knee = holderSpot(o.ball, h), hands: [number, number, number] = [knee[0] - HOLDER.hands[0] * h, knee[1] + HOLDER.hands[2] * h, HOLDER.hands[1] * h], rest: [number, number, number] = [o.ball[0], o.ball[1], 0.17], from = o.center ?? [o.ball[0], o.ball[1] + 7];
+  const h = o.holder ?? o.tall, knee = holderSpot(o.ball, h), at = his([HOLDER.hands[0], HOLDER.hands[2]], h), hands: [number, number, number] = [knee[0] + at[0], knee[1] + at[1], HOLDER.hands[1] * h], rest: [number, number, number] = [o.ball[0], o.ball[1], 0.17], from = o.center ?? [o.ball[0], o.ball[1] + 7];
   const between = (a: readonly number[], b: readonly number[], u: number, up = 0): { at: [number, number, number] } => ({ at: [a[0]! + (b[0]! - a[0]!) * u, a[1]! + (b[1]! - a[1]!) * u, a[2]! + (b[2]! - a[2]!) * u + up * 4 * u * (1 - u)] });
   if (t <= SNAPPED) return { at: [from[0], from[1], 0.17] };
   if (t < HOLDER.has) return between([from[0], from[1], 0.35], hands, (t - SNAPPED) / (HOLDER.has - SNAPPED), 0.12);
