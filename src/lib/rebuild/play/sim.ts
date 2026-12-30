@@ -1390,7 +1390,10 @@ export class PlaySim {
 
   /** His first steps once he is free, and his speed after the ball. */
   private kick(e: Ent): number {
-    const p = this.mine(e);
+    const p = this.mine(e), chase = this.rule(e.id).chase, k = p ? this.kick0(e, p) : 1;
+    return chase?.(k, this.ctx(e)) ?? k;
+  }
+  private kick0(e: Ent, p: Player): number {
     return p ? 1 + (this.t < this.burstTo ? RUSH.burst(p) : 0) + (this.phase === "live" && !e.role.startsWith("DL") && this.rushes(e) ? COVER.blitz(p) : 0) + (this.phase === "run" || this.phase === "air" ? (e.role.startsWith("DL") ? CHASE(p) : COVER.chases(p, this.o.play.kind === "run")) : 0) : 1;
   }
   /** This one isn't his after all (`keep`). Only a man who has it uses the down's dice. */
@@ -1785,14 +1788,15 @@ export class PlaySim {
     const mine = run ? A(e.p, "rsh", 62) : k === 0 ? A(e.p, "prp", 60) : k === 1 ? A(e.p, "prf", 60) * 0.6 + A(e.p, "agi", 70) * 0.4 : A(e.p, "prf", 60) * 0.7 + A(e.p, "acc", 70) * 0.3;
     const gain = right ? clamp(0.6 + (mine - A(b.p, run ? "rbk" : "pbk", 70)) * 0.018 + this.pk(e, "rushWin") * 0.3 + (e.ab === "wrecker" ? 0.2 : 0), 0.3, 1.2) : -0.15;
     const more = !p ? 0 : !right ? Math.min(0.15, RUSH.forgive(p)) : run ? RUSH.shed(p) : k === 0 ? RUSH.bull(p) : RUSH.past(p);
-    this.shedCd = right ? 0.42 : Math.max(0.3, 0.7 - (p ? RUSH.again(p) : 0));
+    const wait = right ? 0.42 : Math.max(0.3, 0.7 - (p ? RUSH.again(p) : 0)), his = this.rule(e.id), to = his.swipe?.({ move: k, right, run, gain, wait }, this.ctx(e)) ?? { gain, wait };
+    this.shedCd = to.wait;
     this.moveN++;
     this.moveAt = this.t;
-    if (p && right && k === 0) this.drive = { until: this.t + RUSH.driveFor, v: RUSH.drive(p) / RUSH.driveFor };
-    if (e.blk) e.shedAt -= gain + more;
-    else if (this.t < this.stallT) this.stallT -= gain + more;
+    if (p && right && k === 0) this.drive = { until: this.t + RUSH.driveFor * (his.bull?.long ?? 1), v: (RUSH.drive(p) / RUSH.driveFor) * (his.bull?.hard ?? 1) };
+    if (e.blk) e.shedAt -= to.gain + more;
+    else if (this.t < this.stallT) this.stallT -= to.gain + more;
     // (Hands off, he fights on the line's own clock, which runs longer.)
-    else e.winAt = (e.winAt ?? 3) - gain * 1.1 - more;
+    else e.winAt = (e.winAt ?? 3) - to.gain * 1.1 - more;
     this.say(right ? `won:${e.id}:${k}` : `stuffed:${e.id}`);
     if (right) this.earn("d", EARN.rush);
     if (right) this.say("shed");
@@ -3011,7 +3015,8 @@ export class PlaySim {
           const sp = e.top * 0.9 * feel * (e.ab === "escape" ? 1.08 : 1) * (own ? 1 + PASS.feet(own) : 1);
           e.accel = (15 + (A(e.p, "acc", 65) - 60) * 0.3) * 1.5 * feel;
           const tx = clamp(e.x + this.qbMove[0] * 4, 1.5, FIELD_W - 1.5);
-          const ty = clamp(e.y + this.qbMove[1] * 4, -14, 2);
+          const wall = this.o.take && this.rule(this.o.take.by).walls, him = wall ? this.byId.get(this.o.take!.by) : undefined;
+          const ty = clamp(e.y + this.qbMove[1] * 4, -14, him && wall!(this.ctx(him)) ? Math.min(2, e.y) : 2);
           const still = Math.hypot(this.qbMove[0], this.qbMove[1]) < 0.1;
           this.dodgeCd = Math.max(0, this.dodgeCd - dt);
           if (this.dodgeT > 0) {
@@ -3185,7 +3190,8 @@ export class PlaySim {
           e.pose = "run";
           continue;
         }
-        if (r && this.ball.air?.to === r.id) {
+        const near = this.rule(e.id).jumps, at = this.ball.air ? this.byId.get(this.ball.air.to) : undefined;
+        if (r && at && (at === r || (near !== undefined && dist(at.x, at.y, r.x, r.y) <= near))) {
           // It's coming here, and he was gone before it was.
           e.react = 0;
           [e.jumpT, e.jumpD] = [1, 0.9];
@@ -3212,6 +3218,8 @@ export class PlaySim {
             this.stallT = this.t + (dl ? clamp(2.0 + (A(b.p, "pbk", 70) - rush) * 0.05 + star + this.o.rng.normal() * 0.25, 0.9, 3.8) : clamp(1.0 + (A(b.p, "pbk", 70) - rush) * 0.03 + this.o.rng.normal() * 0.2, 0.35, 2.2));
             const own = this.mine(e);
             if (own && !dl) this.stallT = this.t + (this.stallT - this.t) * (1 - COVER.past(own));
+            const holds = this.rule(e.id).picked;
+            if (holds) this.stallT = this.t + holds(this.stallT - this.t, this.ctx(e));
             this.stallFree = this.stallT + 1.2;
             this.events.push("block");
           }
@@ -3223,7 +3231,8 @@ export class PlaySim {
           e.x = clamp(e.x + ux * e.top * 1.5 * dt, 0.3, FIELD_W - 0.3);
           e.y += uy * e.top * 1.5 * dt;
           e.pose = "down";
-          if (this.lungeT <= 0) e.stun = (this.arc ? 0.8 : 0.55) * (this.mine(e) ? 1 - COVER.back(this.mine(e)!) : 1); // he's on the ground either way
+          const lies = (this.arc ? 0.8 : 0.55) * (this.mine(e) ? 1 - COVER.back(this.mine(e)!) : 1);
+          if (this.lungeT <= 0) e.stun = this.rule(e.id).up?.(lies, this.ctx(e)) ?? lies; // he's on the ground either way
         } else {
           const [mx, my] = this.defMove;
           e.accel = (15 + (A(e.p, "acc", 65) - 60) * 0.3) * clamp(1.2 + (A(e.p, "agi", 70) - 60) * 0.04, 1.1, 2.8);
@@ -3249,7 +3258,7 @@ export class PlaySim {
         // "time to reach where he'll be" settle it.) A defender who can't win the race just runs him down from behind.
         const star = this.mine(carrier);
         const met = this.gap?.foe === e.id && !!this.gap.said && this.gap.said.k !== "through" && this.t - this.gap.said.at < 0.8;
-        const sp = e.top * (1.05 + (A(e.p, "pur", 70) - 75) * 0.006 + (star ? CROWD.quick(star) : 0)) * (met ? HOLE.meets : this.gap?.said ? HOLE.chase : 1);
+        const sp = e.top * (1.05 + (A(e.p, "pur", 70) - 75) * 0.006 + (star ? CROWD.quick(star) : 0)) * (met ? HOLE.meets : this.gap?.said ? HOLE.chase : 1) * (this.rule(e.id).chase?.(1, this.ctx(e)) ?? 1);
         let lead = dist(e.x, e.y, carrier.x, carrier.y) / sp;
         for (let i = 0; i < 3; i++) lead = Math.min(2.2, dist(e.x, e.y, carrier.x + carrier.vx * lead, carrier.y + carrier.vy * lead) / sp);
         // Near the line there are blockers and cutbacks to respect, so nobody takes a perfect angle there; in the open field they do.
@@ -3696,7 +3705,7 @@ export class PlaySim {
           // (Through the hole: nobody who has a man on him gets a hand on him there, and the man he beat has none to give.)
           if (this.gap && ((this.slipT > 0 && (e.blk || e.role.startsWith("DL"))) || this.holeOn || (e.id === this.gap.foe && e.beat > 0))) continue;
           const me = e.id === this.userDef;
-          if (dist(e.x, e.y, carrier.x, carrier.y) < (e.blk ? 0.8 : me && this.lungeT > 0 ? 1.5 : me && this.wrapT > 0 ? 1.15 : 0.95) + (this.mine(e) && !e.blk ? TACKLE.reach(this.mine(e)!) * (e.role.startsWith("DL") ? 1 : COVER.grip) : 0)) {
+          if (dist(e.x, e.y, carrier.x, carrier.y) < (e.blk ? 0.8 : me && this.lungeT > 0 ? 1.5 : me && this.wrapT > 0 ? 1.15 : 0.95) + (this.mine(e) && !e.blk ? TACKLE.reach(this.mine(e)!) * (e.role.startsWith("DL") ? 1 : COVER.grip) : 0) + (e.blk ? 0 : (this.rule(e.id).reach?.(carrier, this.ctx(e)) ?? 0))) {
             // (Only a contact the far player has a say in: any tackle when he's the runner, his own man's when he's defending.)
             if (this.holdFor(`t${e.id}`, this.o.arcade?.far !== "d" || me)) return;
             this.hung.delete(`t${e.id}`);
@@ -4463,6 +4472,7 @@ export class PlaySim {
       e.eng = best.id;
       const rush = Math.max(A(best.p, "bli", 60), A(best.p, "prf", 55), A(best.p, "prp", 55));
       best.shedAt = this.t + clamp(1.25 + (A(e.p, "pbk", 55) - rush) * 0.02 + this.o.rng.normal() * 0.3 + this.ease * 0.3 + this.pk(e, "pblock") - this.pk(best, "shed"), 0.5, 2.6) + (this.mine(e) ? HOLD.pass(this.mine(e)!) : 0);
+      this.second(best);
       this.events.push("block");
       if (e.id === this.userOff) this.events.push(`myblock:${best.id}`);
       this.flatten(e, best, true, 1);
@@ -4474,6 +4484,11 @@ export class PlaySim {
    * defender who threatens `protect` most, get between them and lock on. How
    * long the block holds is run blocking against block shedding.
    */
+  /** Somebody picks him up in the open, after the line has met: what his takeover makes of that (takes/rule.ts `picked`). */
+  private second(d: Ent) {
+    const picked = this.rule(d.id).picked;
+    if (picked) d.shedAt = this.t + picked(d.shedAt - this.t, this.ctx(d));
+  }
   private blockStep(e: Ent, protect: { x: number; y: number; id?: string }, dt: number, claimed: Set<string>) {
     const d = e.eng ? this.byId.get(e.eng) : undefined;
     if (d && d.blk === e.id && this.t < d.shedAt && d.stun <= 0) {
@@ -4515,6 +4530,7 @@ export class PlaySim {
       best.blk = e.id;
       e.eng = best.id;
       best.shedAt = this.t + clamp((line ? (this.o.play.screen ? 1.7 : 1.2) : this.o.play.screen ? 1.8 : 1.35) + (A(e.p, "rbk", 58) - A(best.p, "rsh", 56)) * 0.04 + this.o.rng.normal() * 0.35 + this.ease * 0.3 + this.pk(e, "rblock") - this.pk(best, "shed"), 0.3, 3.5);
+      this.second(best);
       if (this.mine(best) && this.phase === "run" && !best.role.startsWith("DL")) best.shedAt = this.t + (best.shedAt - this.t) * (1 - COVER.sheds(this.mine(best)!));
       e.pose = "block";
       this.events.push("block");
@@ -4595,6 +4611,7 @@ export class PlaySim {
       if (e.side !== "d" || e.pose === "rush" || e.blk) continue;
       // (Career: a defender who has just jumped the route. The quarterback hasn't seen him leave yet: he's the bait.)
       if (e.id === this.hero && this.jumpGo > (this.solo ? 0.4 : 0.12)) continue;
+      if (this.rule(e.id).unseen?.(this.ctx(e))) continue;
       // Deep, a defender already over the top of the route keeps running with it while the ball is up: he will be there.
       const over = depth > 18 && e.y > r.y - 1 && Math.abs(e.x - spot[0]) < 12;
       if (!over && dist(e.x, e.y, spot[0], spot[1]) > (e.man === r.id ? 14 : helpRange(T))) continue;

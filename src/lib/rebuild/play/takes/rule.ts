@@ -116,6 +116,24 @@ export interface TakeRule {
   hit?: (p: number, ctx: Ctx) => number;
   /** Seconds before he reacts to the ball. */
   react?: (secs: number, ctx: Ctx) => number;
+  /** A swipe at his blocker: `move` 0 bull, 1 inside, 2 speed; `right` = it was the answer to how he is set. What it takes off his block (seconds) and how long until the next. */
+  swipe?: (x: { move: number; right: boolean; run: boolean; gain: number; wait: number }, ctx: Ctx) => { gain: number; wait: number };
+  /** How long the bull pushes (times), and how hard (times). */
+  bull?: { long: number; hard: number };
+  /** Seconds that a blocker who picks him up on his way in holds him. 0 = he doesn't get hold of him. */
+  picked?: (secs: number, ctx: Ctx) => number;
+  /** His speed after somebody (times). */
+  chase?: (times: number, ctx: Ctx) => number;
+  /** Yards added to how far he reaches for the man with the ball. */
+  reach?: (runner: Ent, ctx: Ctx) => number;
+  /** Seconds on the ground after a dive that got nobody. */
+  up?: (secs: number, ctx: Ctx) => number;
+  /** The quarterback can't step up into the room in front of him. */
+  walls?: (ctx: Ctx) => boolean;
+  /** The quarterback doesn't count him when he looks who is open. */
+  unseen?: (ctx: Ctx) => boolean;
+  /** His JUMP is on a ball to anybody this near the man he jumped (yards). */
+  jumps?: number;
 }
 
 /** Times the usual downs that a takeover with a `moment` can last while it waits for it. */
