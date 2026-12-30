@@ -14,11 +14,11 @@ const made = (pos: FootballPos, role: number, base: boolean) => {
   return { id: "me", first: "A", last: "B", num: "1", pos, sport: "nfl", age: 26, body: b.body, ceil: b.ceil, now: b.ceil, pie: b.pie, open: true, norm, ...(base ? { base: Math.min(openNorm(t, now), norm - 1) } : {}) } as unknown as CareerPlayer;
 };
 describe("what the defense minds", () => {
-  it("a finished one of the new builder is a 95 to look at and an 87 to stop (a back a 90), whatever his points went into", () => {
+  it("a finished one of the new builder is a 95 to look at and an 87 to stop (a back a 92), whatever his points went into", () => {
     for (const pos of ["RB", "WR", "TE"] as const) for (const role of [0, 3, 7]) {
       const p = toPlayer(made(pos, role, true)) as any;
       expect(p.ovr).toBe(95);
-      expect(Math.round(p.worth)).toBe(pos === "RB" ? 90 : 87);
+      expect(Math.round(p.worth)).toBe(pos === "RB" ? 92 : 87);
       const as95 = { ...p, worth: undefined };
       expect(KEYED(p)).toBeLessThan(KEYED(as95));
       expect(CROWD.quick(p)).toBeLessThan(CROWD.quick(as95));
@@ -29,7 +29,7 @@ describe("what the defense minds", () => {
     MINDED.honest = false;
     const was = (["RB", "WR", "CB"] as const).map((p) => Math.round((toPlayer(made(p, 0, true)) as any).worth));
     MINDED.honest = true;
-    expect([was, (["RB", "WR", "CB"] as const).map((p) => Math.round((toPlayer(made(p, 0, true)) as any).worth))]).toEqual([[87, 87, 87], [90, 87, 87]]);
+    expect([was, (["RB", "WR", "CB"] as const).map((p) => Math.round((toPlayer(made(p, 0, true)) as any).worth))]).toEqual([[87, 87, 87], [92, 87, 87]]);
   });
   it("a back on his way is minded as he was up to 80, then a little more each point, and never as more than his card says", () => {
     const p = made("RB", 0, true) as any, t = tables().RB, lo = t.start({ ...p, ceil: p.ceil } as any, 17) as any;
