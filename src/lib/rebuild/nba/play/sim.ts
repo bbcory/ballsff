@@ -23,7 +23,7 @@ import { FULL, runs, smothers, taking } from "./takeover";
 import { ownStep } from "./takeovers";
 import { deadBall } from "./takeovers/defense";
 import { again, boardMore, boardUp, offHisShot, outlet, REB, tapAhead, upAgain } from "./takeovers/rebounding";
-import { anew, forget, longer } from "./takeovers/base";
+import { anew, forget, longer, spentIt } from "./takeovers/base";
 import { BUMP, comesOutOf, fromTheLine, intoHim, moves, through } from "./takeovers/finishing";
 import { atOnce, atTheRim, thrownTo, upToHim } from "./takeovers/playmaking";
 import { farAs, inAir, inSpot, letsGo, second, shotFrom, staysUp, wentIn } from "./takeovers/shooting";
@@ -2077,7 +2077,7 @@ export class HoopSim {
     const me = this.me();
     if (!this.sigReady || !me?.pl.cx?.sig || this.phase === "final") return false;
     this.sigHeat = 0;
-    this.lightFor(longer(this, me.pl.cx.sig) || SIG_TRIPS);
+    this.lightFor(longer(this, me.pl.cx.sig, SIG_TRIPS) || SIG_TRIPS);
     this.events.push({ k: "badge", n: this.n, e: me.i, id: me.pl.cx.sig });
     return true;
   }
@@ -2103,7 +2103,8 @@ export class HoopSim {
   private sigStep() {
     if (this.sigLeft > 0 && this.offTeam !== this.sigBall) {
       this.sigBall = this.offTeam;
-      if (--this.sigLeft <= 0) {
+      if (--this.sigLeft <= 0 || spentIt(this, this.me()?.pl.cx?.sig, this.sigLeft, SIG_TRIPS)) {
+        this.sigLeft = 0;
         this.sigUntil = this.n;
         this.nextSig();
       }

@@ -46,7 +46,7 @@ HoopSim.prototype.step = function (this: HoopSim) {
     const was = me ? { hung: !!me.shot?.hung, d: Math.hypot(me.x - 25, me.y - 5.25), v: Math.hypot(me.vx, me.vy), spot: inSpot(this, me), free: s.ents.filter((o: any) => glows(this, me, o)).map((o: any) => o.i) } : null;
     step0.call(this);
     const mom = mem(this).mom;
-    if (mom && mom !== had) (had = mom), (W.__moments = (W.__moments ?? 0) + 1);
+    if (mom && mom !== had) (had = mom), (W.__moments = (W.__moments ?? 0) + 1), mom.hit && (W.__hits = (W.__hits ?? 0) + 1);
     for (; at < s.events.length; at++) {
       const e = s.events[at];
       if (s.sigLeft > 0 && ["release", "make", "miss", "pass", "move", "down", "block", "steal", "lob", "foul", "badge"].includes(e.k)) W.__seen.push({ ...e, mine: e.e === me?.i, ...was, hid: hides(e.k === "pass" ? e.to : e.e) + (me ? hides(me.i) : 0) });

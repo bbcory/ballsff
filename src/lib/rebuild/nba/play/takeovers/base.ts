@@ -60,12 +60,16 @@ export const rare = (e: Ent): number => (Math.min(5, Math.max(1, e.pl.cx?.rare ?
  * others.
  */
 export const LONG = 10;
-export const longer = (sim: HoopSim, sig: string | undefined): number => (anew(sim, sig) && /^(def|reb)$/.test(OWN[sig as OwnId].kind) ? LONG : 0);
+/** These three get their chance least: they stay until it has come once, twice the usual times at the most. */
+const RARE = new Set(["sig.lockin", "hot.def", "pure.reb"]);
+export const longer = (sim: HoopSim, sig: string | undefined, usual: number): number => (!anew(sim, sig) || !/^(def|reb)$/.test(OWN[sig as OwnId].kind) ? 0 : RARE.has(sig!) ? usual * 2 : LONG);
+/** One of those three, past the usual times, with its chance come and gone: over. */
+export const spentIt = (sim: HoopSim, sig: string | undefined, left: number, usual: number): boolean => anew(sim, sig) && RARE.has(sig!) && left <= usual && !!mem(sim).mom;
 
 /** The picture of the last moment, for the half second (steps) after it. Null: none now. */
 export function pictured(sim: HoopSim, pic: Extract<Sight, { k: "pic" }>["pic"]): Sight[] {
   const m = mem(sim).mom;
-  return m && sim.n - m.n < 30 ? [{ k: "pic", pic, e: m.e, x: m.x, y: m.y, at: (sim.n - m.n) / 30 }] : [];
+  return m && sim.n - m.n < 30 ? [{ k: "pic", pic, e: m.e, x: m.x, y: m.y, at: (sim.n - m.n) / 30, ...(m.hit ? { hit: m.hit } : {}) }] : [];
 }
 
 /** What is seen on the floor while it is on, in feet. How it looks is the screen's business (gameday/takeover-floor.ts). */
@@ -87,7 +91,7 @@ export type Sight =
   /** Two bodies have just met here; `at` 0 … 1: how far the ring has gone out. */
   | { k: "shock"; x: number; y: number; at: number }
   /** The one picture of a defense or rebounding takeover's moment (gameday/takeover-pics.ts). `at` 0 … 1: its half second. `x`, `y`: where it happened. */
-  | { k: "pic"; pic: "wall" | "hand" | "streak" | "back" | "burst"; e: number; x: number; y: number; at: number }
+  | { k: "pic"; pic: "wall" | "hand" | "streak" | "back" | "burst"; e: number; x: number; y: number; at: number; hit?: true }
   /** Something trails behind him: his feet on the floor, or his hands. */
   | { k: "trail"; e: number; of: "feet" | "hands" };
 
@@ -101,7 +105,7 @@ export interface Mem {
   def?: unknown;
   reb?: unknown;
   /** The last time its one thing happened: the step, who it happened to, and where. */
-  mom?: { n: number; e: number; x: number; y: number };
+  mom?: { n: number; e: number; x: number; y: number; /** Rim Protector: the ball was hit. */ hit?: true };
 }
 const MEM = new WeakMap<HoopSim, Mem>();
 export function mem(sim: HoopSim): Mem {
@@ -110,7 +114,7 @@ export function mem(sim: HoopSim): Mem {
   return m;
 }
 /** Its one thing has just happened, to `e`: the screen draws its picture from this, and a count counts it. */
-export const moment = (sim: HoopSim, e: Ent): void => void (mem(sim).mom = { n: sim.n, e: e.i, x: e.x, y: e.y });
+export const moment = (sim: HoopSim, e: Ent, hit?: boolean): void => void (mem(sim).mom = { n: sim.n, e: e.i, x: e.x, y: e.y, ...(hit ? { hit: true as const } : {}) });
 export const forget = (sim: HoopSim): void => void MEM.set(sim, { since: sim.n });
 
 /** One kind's file: what goes on every step while one of its three is on, and what is seen of it. */

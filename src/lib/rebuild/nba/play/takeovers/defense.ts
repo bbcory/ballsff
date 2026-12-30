@@ -71,7 +71,9 @@ function step(sim: HoopSim, me: Ent) {
   // His block, his steal: that is the moment of the other two.
   // His block; every reach of his, got or not: those are the moments of the other two.
   const his = sim.events.some((x) => sim.n - x.n <= 1 && (id === "hot.def" ? x.k === "block" && x.by === me.i : id === "pure.def" && x.k === "reach" && x.e === me.i));
-  if (his && (mem(sim).mom?.n ?? -9) < sim.n - 2) moment(sim, me);
+  const m = mem(sim).mom;
+  // (A block after he flew to it is told from the flight: that one is the hit.)
+  if (his && (id === "hot.def" ? !(m?.hit && sim.n - m.n < 3) : (m?.n ?? -9) < sim.n - 2)) moment(sim, me, id === "hot.def");
   if (id === "sig.lockin") {
     const go = sim.handler();
     if (go && !def(sim).dead && go.man === me.i && go.side !== me.side && (go.burst > 0 || go.mv > 0 || sim.drive) && sim.n - (def(sim).last ?? -DEF.rest) >= DEF.rest && rim(me) < rim(go) && Math.hypot(go.x - me.x, go.y - me.y) < at(DEF.cut, me)) cutOff(sim, go, me);

@@ -3263,7 +3263,7 @@ export class Court3D {
     if (own.length) this.ownFloor ??= new TakeoverFloor(this.scene, (x) => this.wx(x), (y) => this.wz(y));
     if (this.ownFloor && (own.length || !this.ownFloor.still)) this.ownFloor.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), sim.ents, this.clock, dt, this.cam, this.ball.position);
     if (own.some((s) => s.k === "pic")) this.ownPics ??= new TakeoverPics(this.scene, (x) => this.wx(x), (y) => this.wz(y));
-    this.ownPics?.show(own, sim.ents, this.cam, this.ball.position);
+    this.ownPics?.show(own, sim.ents, this.cam, this.ball.position, this.rigs);
     if (own.length) this.ownTrails.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), this.rigs, this.fx, dt);
     const at = landing(sim);
     this.drop.visible = !!at;
