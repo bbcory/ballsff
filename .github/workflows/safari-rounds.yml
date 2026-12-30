@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: qb, version: quick1, n: 1, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f }
+          - { kind: coralwalk, version: coral3, n: 1, sha: f54dfc3170b37f8c02b6838b90b30a1df87bd51d, sha2: 853f3fa5fb01d121e10b513cbd5f9ba3efb6866c }
     steps:
       - uses: actions/checkout@v4
         with:

@@ -48,6 +48,7 @@ for (const [start, query, sport] of STARTS)
             const q = await at();
             if (!q) break;
             if (q.part === goal) return { ok: true, s: (Date.now() - began) / 1000, waits };
+            if (goal.startsWith("nowhere")) { const [tx2, tz2] = points(q, leg); if (Math.hypot(q.x - tx2, q.z - tz2) < 4 || Date.now() - began > 20000) { await thumb("pointerup", tx, ty); return { ok: true, s: 0, waits }; } }
             const was_leg = leg;
             leg = next(q, leg);
             if (leg !== was_leg) { await thumb("pointerup", tx, ty); await thumb("pointerdown", tx, ty); }
@@ -62,14 +63,19 @@ for (const [start, query, sport] of STARTS)
           await thumb("pointerup", tx, ty);
           return { ok: false, s: (Date.now() - began) / 1000, waits };
         };
-        // (North to Coral: the Gym Street's top first, then the middle of Hoops, and on. From the Cage: the middle, and on.)
-        const NORTH = [[0, 45], [-20, -119], [0, -95], [0, 60]] as const;
-        let leg0 = start === "cage" ? 2 : 0;
-        const a = await walk((_q, leg) => [...NORTH[leg === 0 ? leg0 : leg]!] as [number, number], (q, leg) => { const l = leg || leg0; if (l === 0 && q.z < -90) return 2; if (l === 2 && Math.hypot(q.x, q.z + 95) < 8) return 3; return leg; }, "coral");
+        // (To Coral from where he stands on Hoops: the crossing that has worked all day, down the street, then over its top.)
+        const NORTH = [[0, -10], [0, 12], [0, 60]] as const;
+        const a = await walk((_q, leg) => [...NORTH[leg]!] as [number, number], (q, leg) => (leg < 2 && Math.hypot(q.x - NORTH[leg]![0], q.z - NORTH[leg]![1]) < 5 ? leg + 1 : leg), "coral");
         await shot("1-coral-arrived");
         console.log(`SUMMARY ${tag}: ${a.ok ? `in Coral after ${a.s.toFixed(0)} s` : "NEVER REACHED CORAL"}; longest still ${await worst()} ms${a.waits ? "; " + a.waits : ""}`);
         await p.waitForTimeout(2500);
         await shot("2-coral-2s-later");
+        if (a.ok) for (const [i, z] of [20, -20, -55].entries()) {
+          await walk((_q, _leg) => [0, z], (q, leg) => leg, "nowhere-" + i).catch(() => undefined);
+          const q = await at();
+          await shot(`2-coral-road-${i}`);
+          console.log(`SUMMARY ${tag}: on the Coral road, picture ${i} at ${q?.part} ${q?.x.toFixed(0)}, ${q?.z.toFixed(0)}`);
+        }
         const south = [[0, -10], [-9, 12], [-9, 60]] as const;
         const to = await walk((_q, leg) => [...south[leg]!] as [number, number], (q, leg) => (leg < 2 && Math.hypot(q.x - south[leg]![0], q.z - south[leg]![1]) < 5 ? leg + 1 : leg), "field");
         await shot("3-field-arrived");
