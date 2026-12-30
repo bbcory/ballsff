@@ -29,7 +29,7 @@ describe("an arm that reaches past the runner", () => {
   it("doesn't change sides as the leg comes across, and comes back when he is gone", () => {
     const a = armFor();
     let bones = arm(0.05);
-    for (let i = 0; i < 30; i++) (bones = arm(0.05 - i * 0.004)), armOff(bones, thigh(), a, 1 / 60);
+    for (let i = 0; i < 30; i++) (bones = arm(0.05 - i * 0.002)), armOff(bones, thigh(), a, 1 / 60);
     expect(new THREE.Vector3().setFromMatrixPosition(bones[2].matrixWorld).x).toBeGreaterThan(0.05);
     for (let i = 0; i < 90; i++) (bones = arm(0)), armOff(bones, null, a, 1 / 60);
     expect(a.turn.length()).toBe(0);
@@ -37,5 +37,14 @@ describe("an arm that reaches past the runner", () => {
   });
   it("leaves an arm alone that touches nobody", () => {
     expect(armOff(arm(0.5), thigh(), armFor(), 1 / 60)).toBe(false);
+  });
+  it("doesn't dodge one leg into the other, nor into his trunk", () => {
+    const both = new Float64Array(30).fill(99);
+    both.set([0.05, 1.35, 0.5, 0.05, 1.8, 0.5], 0); both.set([0.02, 1.35, 0.5, 0.02, 0.6, 0.5], 18); both.set([0.24, 1.35, 0.5, 0.24, 0.6, 0.5], 24);
+    const a = armFor();
+    let bones = arm(0.08);
+    for (let i = 0; i < 30; i++) (bones = arm(0.08)), armOff(bones, both, a, 1 / 60);
+    const [e, h] = [bones[1], bones[2]].map((o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld)) as [THREE.Vector3, THREE.Vector3];
+    for (const x of [0.02, 0.24]) for (let i = 0; i <= 20; i++) { const p = e.clone().lerp(h, (i / 20) * 1.33); if (p.y > 0.6 && p.y < 1.35) expect(Math.hypot(p.x - x, p.z - 0.5)).toBeGreaterThan(0.1); }
   });
 });

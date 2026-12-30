@@ -907,12 +907,12 @@ export class Rig {
   sinceOf = "";
   private readonly arms2 = [armFor(), armFor()] as const;
   /** His arms led round another man (`bars`), or let back (null). */
-  armsOff(bars: Float64Array | null, dt: number): void {
+  armsOff(bars: Float64Array | null, dt: number, /** They are his own legs (the ball goes with his hand). */ own = false): void {
     if (!this.ath || (!bars && !this.arms2[0].turn.lengthSq() && !this.arms2[1].turn.lengthSq())) return;
     this.root.updateMatrixWorld(true);
     const b = this.ath.bones;
-    armOff([b[BI.armp]!, b[BI.armp + 1]!, b[BI.handp]!], bars, this.arms2[0], dt);
-    armOff([b[BI.armn]!, b[BI.armn + 1]!, b[BI.handn]!], bars, this.arms2[1], dt);
+    armOff([b[BI.armp]!, b[BI.armp + 1]!, b[BI.handp]!], bars, this.arms2[0], dt, own);
+    armOff([b[BI.armn]!, b[BI.armn + 1]!, b[BI.handn]!], bars, this.arms2[1], dt, own);
   }
   /** A number the two of them share. */
   pair = 0;
@@ -4935,8 +4935,11 @@ export class Stage {
     // The arms of those who miss him slide along him.
     for (const e of sim.ents) {
       const rig = this.rigs.get(e.id);
-      if (!rig || !it || e.side === it.side) continue;
-      const miss = up && !rig.lying && !/^(tk\w+[bcd]|sack|ly|rb|ko|th)/.test(rig.doing) && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 1.8;
+      if (!rig) continue;
+      // (The runner's own arms, when a knee comes up high: past his leg, not through his pants.)
+      if (rig === him) rig.armsOff(up && e.pose !== "down" && !/^(tk|ly|th|ct|cl)/.test(rig.doing) ? his : null, dt, true);
+      if (!it || e.side === it.side) continue;
+      const miss = up && !rig.lying && (/^tkWh/.test(rig.doing) || !/^(tk\w+[bcd]|sack|ly|rb|ko|th)/.test(rig.doing)) && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 1.8;
       rig.armsOff(miss ? his : null, dt);
     }
   }
