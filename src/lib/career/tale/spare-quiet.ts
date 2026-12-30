@@ -8,7 +8,7 @@ const barber = by("The new barber"), vet = by("The vet"), teach = by("A third gr
 const porter = by("The hotel porter"), wake = by("The front desk"), cook = by("The night cook"), mech = by("The mechanic"), neighbor = by("Your neighbor");
 const photo = by("The photographer"), eye = by("The eye doctor"), pharm = by("The pharmacist"), mover = by("A mover"), lib = by("The librarian");
 const park = by("Parking attendant"), garden = by("Woman with a hose"), seamstress = by("Shoe repair man"), crossing = by("The crossing guard"), tattoo = by("Man in line");
-const paint = by("The painter"), coffee = by("Coffee shop kid"), ferry = by("The ticket taker"), sleep = by("The sleep coach"), phone = by("Phone store guy");
+const paint = by("The house painter"), coffee = by("Coffee shop kid"), ferry = by("The ticket taker"), sleep = by("The sleep coach"), phone = by("Phone store guy");
 
 export const QUIET: Spare[] = [
   { id: "barber", place: "home", title: "New chair",
