@@ -895,19 +895,19 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           } else if (way.y < 2.5) {
             // Gym: big warm concrete slabs with grass in the joints, and on them one drawing in strong chalk: a great court circle and hopscotch.
             float on1 = onWay * (1.0 - vKerb) * (1.0 - iron);
-            vec2 uvr = vec2(vW.x / 6.5 + 0.5, vW.z / 7.5);
+            vec2 uvr = vec2(vW.x / 4.2 + 0.5, vW.z / 4.6);
             uvr.y += 0.5 * mod(floor(uvr.x), 2.0);
-            vec2 ci = floor(uvr), cf = (uvr - ci - 0.5) * vec2(6.5, 7.5);
+            vec2 ci = floor(uvr), cf = (uvr - ci - 0.5) * vec2(4.2, 4.6);
             float aa = max(fwidth(vW.x), fwidth(vW.z)) * 0.8 + 0.001;
             float ch = h2(ci + 4.0);
-            vec3 slab = mix(vec3(0.54, 0.47, 0.36), vec3(0.6, 0.51, 0.38), h2(ci)) * (0.92 + 0.16 * vn(vW.xz * 0.45)) * (0.96 + 0.08 * g1) * (1.0 + grain * (gh - 0.5) * 0.3);
+            vec3 slab = mix(vec3(0.27, 0.285, 0.3), vec3(0.34, 0.345, 0.345), h2(ci)) * (0.92 + 0.16 * vn(vW.xz * 0.45)) * (0.96 + 0.08 * g1) * (1.0 + grain * (gh - 0.5) * 0.3);
             float crack = abs(cf.y - (ch - 0.5) * 4.0 - cf.x * (h2(ci + 8.0) - 0.5) - (vn(cf * 1.4 + ci) - 0.5) * 1.3);
             slab *= 1.0 - (1.0 - smoothstep(0.02, 0.05 + aa, crack)) * step(0.72, ch) * 0.4;
-            float seam = min(6.5 * 0.5 - abs(cf.x), 7.5 * 0.5 - abs(cf.y)) + (vf(vW.xz * 4.0) - 0.5) * 0.07;
-            float joint = 1.0 - smoothstep(0.09 - aa, 0.09 + aa, seam);
+            float seam = min(4.2 * 0.5 - abs(cf.x), 4.6 * 0.5 - abs(cf.y)) + (vf(vW.xz * 4.0) - 0.5) * 0.07;
+            float joint = 1.0 - smoothstep(0.13 - aa, 0.13 + aa, seam);
             float tuft = smoothstep(0.47, 0.66, vn(vW.xz * 0.6 + 2.0)) * (1.0 - smoothstep(0.1, 0.3 + aa, seam - (vf(vW.xz * 6.0) - 0.4) * 0.45));
-            vec3 laid = mix(slab, vec3(0.27, 0.22, 0.17), joint);
-            laid = mix(laid, mix(vec3(0.2, 0.52, 0.1), vec3(0.52, 0.76, 0.18), vf(vW.xz * 11.0)), tuft);
+            vec3 laid = mix(slab, vec3(0.17, 0.15, 0.14), joint);
+            laid = mix(laid, mix(vec3(0.07, 0.24, 0.11), vec3(0.17, 0.36, 0.17), vf(vW.xz * 11.0)), tuft);
             // (Every 44 feet: the circle ahead of whoever arrives, and hopscotch beside it.)
             vec2 wob = vec2(vf(vW.xz * 5.0), vf(vW.xz * 5.0 + 5.0)) * 0.12 - 0.06;
             vec2 q = vec2(vW.x, mod(vW.z - 6.0 + 22.0, 44.0) - 22.0) + wob;
@@ -915,14 +915,16 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             float circle1 = min(abs(r1 - 9.0), abs(r1 - 3.0));
             circle1 = min(circle1, max(abs(q.y), r1 - 9.0));
             float chalk1 = 1.0 - smoothstep(0.48 - aa, 0.48 + aa, circle1);
-            vec2 hp = vec2(vW.x + 3.6, mod(vW.z - 21.0 + 22.0, 44.0) - 22.0) + wob;
+            vec2 hp = vec2(vW.x + 3.6, mod(vW.z - 21.0 + 22.0, 44.0) - 22.0) + wob * 0.35;
             float row1 = floor((hp.y + 5.6) / 1.6), two = step(0.5, mod(row1, 2.0));
             vec2 hs = vec2(abs(hp.x) - 0.8 * two, mod(hp.y + 5.6, 1.6) - 0.8);
             float hop = max(abs(bar1(hs, vec2(0.0), vec2(0.8))) - 0.2, abs(hp.y) - 5.75);
             float hop1 = 1.0 - smoothstep(-aa, aa, hop);
             float dust = 0.72 + 0.28 * vf(vW.xz * 13.0);
             laid = mix(laid, vec3(0.93, 0.2, 0.14), chalk1 * dust);
-            laid = mix(laid, mod(row1, 3.0) < 0.5 ? vec3(1.0, 0.36, 0.55) : mod(row1, 3.0) < 1.5 ? vec3(0.16, 0.6, 0.95) : vec3(1.0, 0.75, 0.1), hop1 * dust);
+            float fill1 = 1.0 - smoothstep(-aa, aa, max(bar1(hs, vec2(0.0), vec2(0.68)), abs(hp.y) - 5.6));
+            laid = mix(laid, mod(row1, 3.0) < 0.5 ? vec3(0.95, 0.27, 0.45) : mod(row1, 3.0) < 1.5 ? vec3(0.1, 0.5, 0.9) : vec3(0.98, 0.68, 0.06), fill1 * (0.6 + 0.2 * dust));
+            laid = mix(laid, vec3(1.0, 0.99, 0.95), hop1);
             laid *= 0.6;
             // (The street's name painted on it stays.)
             float most = max(pt.r, max(pt.g, pt.b)), least = min(pt.r, min(pt.g, pt.b));
@@ -960,14 +962,14 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         float real = sunShade(vW, vW + vec3(0.0, 0.08, 0.0)), sh = lt.a * uPainted * (1.0 - sunIn(vW)) + real;
         vec3 V = normalize(cameraPosition - vW);
         float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0) * mix(0.95, 0.6, clamp(uTint.r - uTint.b, 0.0, 0.7) / 0.7);
-        glare *= 1.0 - 0.85 * onWay * step(2.5, way.y);
+        glare *= 1.0 - 0.85 * onWay * step(1.5, way.y);
         // (By day the road a step up, so that he and his shadow stand on something.)
         vec3 day = c * (1.0 + 0.75 * road) * (dayAmb + sunC * sun.y * (1.0 - sh * 0.96)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
         // The two tracks the wheels have polished: they throw the low sun back.
         // (Nobody may see a band: they wander, their edge is as wide as they are, and they come and go along the road.)
         float wander = (vn(vec2(vW.z * 0.045, vW.x > 0.0 ? 3.0 : 9.0)) - 0.5) * 2.6;
         float track = road * (1.0 - smoothstep(0.0, 2.6, abs(abs(vW.x) - 3.4 + wander))) * smoothstep(0.3, 0.75, vn(vec2(vW.x * 0.35, vW.z * 0.11) + 7.0));
-        day += sunC * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 4.0) * track * 0.07 * (1.0 - sh) * (1.0 - onWay * step(2.5, way.y));
+        day += sunC * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 4.0) * track * 0.07 * (1.0 - sh) * (1.0 - onWay * step(1.5, way.y));
         float damp = road * smoothstep(0.5, 0.7, vn(vW.xz * 0.11 + 4.0));
         day = day * (1.0 - damp * 0.16) + sunC * glare * damp * 0.22 * (1.0 - sh);
         // (Never so bright that the road loses its grain.)
