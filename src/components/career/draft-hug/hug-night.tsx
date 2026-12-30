@@ -17,8 +17,8 @@ import "./hug-night.css";
 const SUIT = gearOfOutfit({ top: "ltee", topA: "#f6efdf", topB: "#ff6b4a", topP: "plain", low: "longs", lowA: "#23262f", lowB: "#23262f", shoes: "runner", shoe: "#23262f", shoeB: "#f6efdf", sole: "#f4f4f0", hat: "none", hatA: "#23262f", hatB: "#ffffff" });
 const FILL = 2.8;
 const FILL_ROOM = 1.7;
-/** So long the draft waits for the two of them once his name is up (ms). */
-const PATIENCE = 4000;
+/** So long the draft waits for the two of them once his name is up (ms): a slow phone should get them late, not never. Nothing covers the screen meanwhile. */
+const PATIENCE = 10_000;
 
 export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: CareerSave; colors: Colors; /** His name has been read. */ go: boolean; line: { team: string; name: string }; /** The two are on the screen: the draft behind them steps back. */ onPlay: () => void; onDone: () => void }) {
   const box = useRef<HTMLDivElement>(null);
