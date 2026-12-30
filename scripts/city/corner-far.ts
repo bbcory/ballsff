@@ -187,10 +187,21 @@ export function farShore(k: FarKit, look: FarLook): { lamp: V3 } {
         const h = most * (0.3 + rnd() * 0.7) * (0.6 + 0.4 * Math.sin((i / n) * Math.PI));
         const y = seaY(z) - 4;
         const tall = h > most * 0.62;
-        const tint = c3(0.85 + rnd() * 0.3, 0.9 + rnd() * 0.2, 0.95 + rnd() * 0.2);
+        // (Each its own stone: cream, brick rose, sea green, slate; and the further row paler and bluer, through more air.)
+        const dye = [[1.08, 0.97, 0.84], [1.1, 0.74, 0.64], [0.68, 0.96, 0.93], [0.74, 0.83, 1.06], [1.02, 0.86, 0.66]][(i * 3 + Math.round(-z / 300)) % 5]!;
+        const air = Math.min(0.75, Math.max(0, (-z - 1100) / 1500));
+        const light = 0.94 + rnd() * 0.14;
+        const tint = c3(dye[0]! * light, dye[1]! * light, dye[2]! * light).lerp(c3(0.92, 1.04, 1.22), air);
         F.wall([x, y, z], [x + w, y, z], h, tall ? k.tower : k.farBlock[i % 2]!, { cell: 80, glow: c3(1.9, 1.3, 0.7), tint });
         F.wall([x + w, y, z], [x + w, y, z - w * 0.8], h, tall ? k.tower : k.farBlock[(i + 1) % 2]!, { cell: 80, glow: c3(1.6, 1.1, 0.6), tint: tint.clone().multiplyScalar(1.12) });
         if (tall) {
+          // A step back near the top, and a crown: no two ends alike in a row.
+          const top = y + h, in1 = w * 0.16, up = h * 0.09;
+          F.wall([x + in1, top, z - in1], [x + w - in1, top, z - in1], up, k.tower, { cell: 80, glow: c3(1.9, 1.3, 0.7), tint });
+          F.wall([x + w - in1, top, z - in1], [x + w - in1, top, z - w * 0.8 + in1], up, k.tower, { cell: 80, glow: c3(1.6, 1.1, 0.6), tint: tint.clone().multiplyScalar(1.12) });
+          box(x - 1.5, x + w + 1.5, top - 3, top + 1, z - w * 0.8 - 1.5, z + 1.5, col("#efe4cf"));
+          box(x + in1 - 1, x + w - in1 + 1, top + up - 2, top + up + 1, z - w * 0.8 + in1 - 1, z - in1 + 1, col("#efe4cf"));
+          if (i % 2) tube(x + w / 2, z - w * 0.4, top + up, top + up + w * 0.55, w * 0.36, 0.6, col(i % 4 === 1 ? "#4f8f86" : "#b8644a"), {}, 4);
           tube(x + w / 2, z - w * 0.4, y + h, y + h + 40 + rnd() * 50, 1.6, 0.5, col("#c9cdd2"), {}, 6);
           if (night) halos.push({ at: [x + w / 2, y + h + 60, z - w * 0.4], size: 22, kind: 2, c: c3(1.0, 0.13, 0.09) });
         } else box(x + w * 0.2, x + w * 0.6, y + h, y + h + 12, z - w * 0.5, z - w * 0.2, col("#8a9096"));
