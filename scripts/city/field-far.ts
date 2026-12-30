@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { at, col, type cones } from "@/components/park/courts/kit";
 import { folded, pleats, uplit } from "./pleats";
+import { CROWN, leafy } from "./field-walls";
 import { afterDark, farTown, floodHead, throughAir, type FarOf } from "./far-town";
 
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
@@ -12,7 +13,13 @@ const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 export const STADIUM = { x: 4, z: -690, r: 158, flat: 0.72 } as const;
 
 export function fieldEnd(k: FarOf & { beams: Parameters<typeof cones>[0] }, garage: { x0: number; x1: number; z1: number }, coil: { x: number; z: number }): void {
-  const t = farTown(k, 9103), { put, box, flat, tree, rnd } = t;
+  const t = farTown(k, 9103), { put, box, flat, rnd } = t;
+  /** A tree with a trunk and a broken edge (they were smooth green balls); `near`: with all its lumps. */
+  const tree = (x: number, z: number, y: number, r: number, air: number, c: string, near = 1) => {
+    const high = r * (near ? 1.05 : 0.5);
+    box(x - r * 0.07, x + r * 0.07, y - 0.4, y + high, z - r * 0.07, z + r * 0.07, col("#6b4c38"), air);
+    for (const [i, [dx, dy, dz, w, light]] of CROWN.entries()) if (near || i < 3) put(leafy(Math.round(x) * 3 + i), col(c).multiplyScalar(light * 1.12), at(x + dx * r, y + high + r * (0.32 + dy), z + dz * r).multiply(new THREE.Matrix4().makeScale(w * r, w * r, w * r)), air);
+  };
   // ── houses across the end, left of the way through; they stop where the stadium begins to show ──
   t.row(-298, -190, -38, 30, 27, 46, 0.03, true);
   // Further back, both sides, paler: the stadium stands between them.
@@ -114,7 +121,7 @@ export function fieldEnd(k: FarOf & { beams: Parameters<typeof cones>[0] }, gara
       k.halos.push({ at: [6 + s * 17, 13, z - 18], size: 7, kind: 2, c: c3(1.0, 0.75, 0.42) });
       box(6 + s * 17 - 0.3, 6 + s * 17 + 0.3, 0, 13, z - 18.3, z - 17.7, col("#3a4654"), 0.08);
     }
-  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) tree(6 + s * (62 + i * 17), gz + 14 + 5 * Math.sin(i * 2.1), 0, 9 + 3 * rnd(), 0.2, i % 3 ? "#4f8a5c" : "#64995f", 1);
+  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) tree(6 + s * (62 + i * 17), gz + 14 + 5 * Math.sin(i * 2.1), 0, 9 + 3 * rnd(), 0.2, i % 3 ? "#4f8a5c" : "#64995f", 0);
 
   // ── hills, two rows, the far one hardly more than air ──
   for (const [x, w, h] of [[-900, 520, 190], [-240, 560, 150], [520, 600, 205], [1200, 460, 160]] as const) t.hill(x, -1900, w, h, 200, "#6f9a80", 0.66);

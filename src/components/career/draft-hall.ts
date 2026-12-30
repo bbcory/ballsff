@@ -19,6 +19,8 @@ export type DraftHall = {
   /** The team on the clock: `mine` washes the whole hall in its color. */
   light(color: string, mine: boolean): void;
   draw(): void;
+  /** Coarser while it is only a blurred backdrop, and drawn again. */
+  soft(on: boolean): void;
   /** Resolves once the first picture is drawn. */
   ready: Promise<void>;
   dispose(): void;
@@ -181,7 +183,7 @@ export function makeHall(canvas: HTMLCanvasElement, still = false): DraftHall {
   });
   many(new THREE.BoxGeometry(1.7, 1.9, 0.3), solid("#3a1838"), seats);
 
-  let w = 0, h = 0, dead = false, warm = false, frame = 0;
+  let w = 0, h = 0, sharp = 1.5, dead = false, warm = false, frame = 0;
   const draw = () => {
     if (dead || !warm) return;
     const W = canvas.clientWidth, H = canvas.clientHeight;
@@ -189,13 +191,18 @@ export function makeHall(canvas: HTMLCanvasElement, still = false): DraftHall {
     if (W !== w || H !== h) {
       w = W;
       h = H;
-      r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      r.setPixelRatio(Math.min(window.devicePixelRatio || 1, sharp));
       r.setSize(W, H, false);
       camera.aspect = W / H;
       camera.setViewOffset(W, H, 0, -H * 0.05, W, H);
       camera.updateProjectionMatrix();
     }
     r.render(scene, camera);
+  };
+  const soft = (on: boolean) => {
+    sharp = on ? 1 : 1.5;
+    w = 0;
+    draw();
   };
   const mark = new Image();
   mark.onload = () => {
@@ -251,6 +258,8 @@ export function makeHall(canvas: HTMLCanvasElement, still = false): DraftHall {
     });
     r.dispose();
     r.forceContextLoss();
+    // (Safari holds a dropped canvas's memory long after.)
+    canvas.width = canvas.height = 1;
   };
 
   // The hall is still unseen, so it is warmed in small turns and the draft never stalls: the shaders first (off the main
@@ -278,5 +287,5 @@ export function makeHall(canvas: HTMLCanvasElement, still = false): DraftHall {
     warm = true;
     draw();
   })();
-  return { scene, camera, spot: new THREE.Vector3(0, FLOOR, FRONT - 6), light, draw, ready, dispose };
+  return { scene, camera, spot: new THREE.Vector3(0, FLOOR, FRONT - 6), light, draw, soft, ready, dispose };
 }

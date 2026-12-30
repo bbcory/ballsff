@@ -115,7 +115,7 @@ export function lineText(pos: FootballPos, s: Record<string, number>): string {
   return parts.join(" · ") || `${g("snaps")} snaps`;
 }
 
-export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
+export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenProps) {
   // (A game he left in the middle goes on: the downs already played are booked again, open.ts.)
   const [book] = useState(() => ({ ask: arcadeOn() ? theirWay(ask) : ask, o: { arcade: arcadeOn(), rotate: arcadeOn() } }));
   const [sess] = useState(() => openSession(book.ask, book.o));
@@ -323,6 +323,14 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     <ScoreBug home={asTeam(home)} away={asTeam(away)} score={g.score} q={g.q} clock={g.clock} down={over ? undefined : q?.down} togo={over ? undefined : q?.togo} yl={over ? undefined : q?.yl} note={over ? "Final" : (ask.stakes ?? "")} onClose={onQuit} />
   );
   const leaveNote = "You can leave. Play this game again and it goes on from here.";
+
+  // Back into a game that was cut off: he has read what comes before the first down. (Once; nothing kept, and the card is there.)
+  const wentBack = useRef(false);
+  useEffect(() => {
+    if (!resume || wentBack.current || stage !== "intro" || !sess.downs.length) return;
+    wentBack.current = true;
+    toNext();
+  });
 
   // ---- before kick-off
   if (stage === "intro") {

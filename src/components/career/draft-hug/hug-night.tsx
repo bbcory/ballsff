@@ -9,6 +9,7 @@ import { gearOfOutfit, loadPrints, loadStreet, piecesOf } from "@/components/par
 import type { CareerSave } from "@/lib/career/contract";
 import { clean } from "../bits";
 import { modelOf, someone, type Colors } from "../tale/people";
+import { fit } from "./fit";
 import { ENDS, HOLDS, pose, ready, view as look, type Person } from "./hug";
 import "./hug-night.css";
 
@@ -16,8 +17,8 @@ import "./hug-night.css";
 const SUIT = gearOfOutfit({ top: "ltee", topA: "#f6efdf", topB: "#ff6b4a", topP: "plain", low: "longs", lowA: "#23262f", lowB: "#23262f", shoes: "runner", shoe: "#23262f", shoeB: "#f6efdf", sole: "#f4f4f0", hat: "none", hatA: "#23262f", hatB: "#ffffff" });
 const FILL = 2.8;
 const FILL_ROOM = 1.7;
-/** So long the draft waits for the two of them once his name is up (ms). */
-const PATIENCE = 4000;
+/** So long the draft waits for the two of them once his name is up (ms): a slow phone should get them late, not never. Nothing covers the screen meanwhile. */
+const PATIENCE = 10_000;
 
 export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: CareerSave; colors: Colors; /** His name has been read. */ go: boolean; line: { team: string; name: string }; /** The two are on the screen: the draft behind them steps back. */ onPlay: () => void; onDone: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -48,6 +49,8 @@ export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: Car
       const lent = view.lend("0", "1");
       if (gone || !lent) throw new Error("not made");
       const [him, them] = lent.people.map((p): Person => ({ at: p.root.parent!, ath: p.ath, face: p.face, H: p.H })) as [Person, Person];
+      // Given back small: the surface is kept for whoever comes next, size and all, and a whole screen's worth of it stayed for good.
+      drop = () => (lent.r.setSize(8, 8, false), view.dispose());
       for (const p of lent.people) p.root.visible = true;
       ready(him);
       ready(them);
@@ -56,13 +59,25 @@ export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: Car
       // and the light of the room round him are turned up for that shot.
       const front = lent.scene.children.find((o): o is THREE.DirectionalLight => (o as THREE.DirectionalLight).isDirectionalLight && o.position.z > 0);
       const own = front?.intensity ?? 0, room = lent.scene.environmentIntensity;
+      const { r } = lent;
+      const size = () => fit(r, box.current);
+      // Drawn once unseen, one of them at a time, while the names before his are still read: shapes, cloth, faces and the shadow's paint go to the
+      // graphics now, and not in the first picture of the hug.
+      const turn = () => new Promise<void>((ok) => window.setTimeout(ok, 0));
+      for (const p of lent.people) p.root.visible = false;
+      for (const p of lent.people) {
+        await turn();
+        const el = box.current;
+        if (gone || !el) return;
+        p.root.visible = true;
+        size();
+        pose(him, them, 0, 1 / 60);
+        look(him, them, 0, (el.clientWidth || window.innerWidth) / Math.max(1, el.clientHeight || window.innerHeight), cam);
+        r.render(lent.scene, cam);
+      }
       const play = () => {
-        const canvas = view.canvas, el = box.current!, { r } = lent;
+        const canvas = view.canvas, el = box.current!;
         el.append(canvas);
-        const size = () => {
-          r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-          r.setSize(el.clientWidth, el.clientHeight, false);
-        };
         size();
         const watch = new ResizeObserver(size);
         watch.observe(el);
@@ -83,7 +98,7 @@ export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: Car
           if (root.current) root.current.dataset["beat"] = t < 0.4 ? "wait" : t > ENDS - 0.35 ? "out" : "in";
         };
         raf = requestAnimationFrame(frame);
-        return () => (cancelAnimationFrame(raf), watch.disconnect(), canvas.remove());
+        return () => (watch.disconnect(), cancelAnimationFrame(raf), canvas.remove());
       };
       setBuilt({ play });
     })().catch(() => {
