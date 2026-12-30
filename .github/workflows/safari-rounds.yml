@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: coralwalk, version: jump1, n: 1, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: b9c0cd2017fd793f304d49552d816ac8006f9c18 }
+          - { kind: memwalk, version: now, n: 1, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: b9c0cd2017fd793f304d49552d816ac8006f9c18 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -214,7 +214,13 @@ jobs:
         timeout-minutes: 40
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
-        run: bun tool/scripts/crash-rounds/coraljump.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/street.log"
+        run: bun tool/scripts/crash-rounds/finalwalk.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/street.log"
+      - name: City memory on a walk
+        if: matrix.kind == 'memwalk'
+        timeout-minutes: 40
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: bun tool/scripts/crash-rounds/memwalk.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/street.log"
       - name: Faces
         if: matrix.kind == 'faces'
         timeout-minutes: 45
