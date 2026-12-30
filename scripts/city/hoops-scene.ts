@@ -33,7 +33,8 @@ import { WALLS } from "./walls";
 import { SCENES } from "./street-scenes";
 import { chalkFront, FRONT_WHO, parkedOn, streetFront } from "./street-front";
 import { Shine, shines } from "./shine";
-import { c3, finishPlace, MOON, tools, type Place } from "./hoops-tools";
+import { c3, finishPlace, tools, type Place } from "./hoops-tools";
+import { MOON_SEEN } from "./coral-sky";
 
 const R = Math.PI / 2;
 const WARM = c3(2.6, 1.7, 0.85);
@@ -854,8 +855,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     looks: {},
     cam: { wide: { fov: 40, from: [-2.4, 6.2, 33], to: [3.4, 7.2, -60], you: [-6.8, 0, 14, Math.PI - 0.5] }, tall: { fov: 64, from: [-2, 5.4, 33], to: [5, 11, -46], you: [-3.2, 0, 14, Math.PI - 0.4] } },
   });
-  const moon = new THREE.Vector3(...MOON).normalize();
-  p.group.add(bay({ n: p.u.n, t: p.u.t, sun: k.H.sun, sunC: c3(5, 3.4, 1.9), tint: daylight.tint, streaks: [{ at: [moon.x * 6000, moon.z * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }, { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) },
+  p.group.add(bay({ n: p.u.n, t: p.u.t, sun: k.H.sun, sunC: c3(5, 3.4, 1.9), tint: daylight.tint, streaks: [{ at: [MOON_SEEN[0] * 6000, MOON_SEEN[2] * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }, { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) },
     // (The bridge's two towers, red, and the lamps along its road.)
     { at: [-60, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [560, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [120, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }, { at: [380, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }] }, keep));
   // (Moths at the lamp over the arch.)

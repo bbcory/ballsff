@@ -7,6 +7,8 @@ import * as THREE from "three";
 import type { Keep } from "@/components/park/courts/kit";
 import { CLOUD_H, CLOUD_W, paintClouds, softOnce } from "./sky-clouds";
 
+/** Where the moon is seen: a little left of the light it sheds, so it shows on an upright phone. Its streak on the water lies under it. */
+export const MOON_SEEN = [0.15, 0.37, -0.92] as const;
 export interface SkyLook {
   low: THREE.Color;
   mid: THREE.Color;
@@ -91,7 +93,7 @@ export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { v
         c += orbC * (pow(a, 120.0) * 0.4 + pow(a, 14.0) * 0.12) * (1.0 - night * 0.7);
 
         // ── night: stars in three sizes and a moon with a soft glow (no winking) ──
-        vec3 moonAt = normalize(vec3(0.15, 0.37, -0.92));
+        vec3 moonAt = normalize(vec3(${MOON_SEEN.join(", ")}));
         float md = length(d - moonAt);
         if (night * clear > 0.01) {
           for (int i = 0; i < 3; i++) {
