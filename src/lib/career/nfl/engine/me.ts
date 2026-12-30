@@ -81,6 +81,25 @@ export const elsewhere = (l: Lineup, me: Player): boolean =>
 
 export const lineupOf = (side: Side): Lineup => lineupFrom(autoDepth(side.roster as Player[]), side.roster as Player[]);
 
+/**
+ * A passer's way up (new look; Cory, Dec 30: "gets harder as i go if my rating doesnt match"). Counted first (BB Players/CAREER-OFFERS-CONTRACTS.md, section 6): college was barely harder than high
+ * school, because his own arm was lifted with everybody's (a 67 threw like a 90); the pros were a cliff for a 60 (seven sacks a game) and no harder than college for a 90.
+ * `lift`: how much of a level's lift his throws get. `rush`: how much softer the pass rush is on somebody up to 70, who is far from ready, and how much harder on a 90, whom they take seriously; in
+ * between, in between. `gap`, `open`: of what their rush is better than his line, and their coverage than his receivers, so much is taken off up to 70 (nothing for a 90): a weak passer against a
+ * strong team has a bad day, not nine sacks. `cover`: how much better a 90 is covered.
+ */
+export const LEVELS = { on: true, college: { lift: 0.35, rush: [6, 0], gap: 0.9, open: 1.2, cover: 0 }, pro: { rush: [11, -6], gap: 0.9, open: 1.2, cover: 10 } };
+const THROWS = ["thp", "ths", "thm", "thd"] as const;
+const more = (p: Player, keys: readonly (keyof Attrs)[], by: number): Player => (by ? { ...p, a: { ...p.a, ...Object.fromEntries(keys.filter((k) => p.a[k] !== undefined).map((k) => [k, clampRating(Math.round(p.a[k]! + by))])) } } : p);
+/** The two teams as a passer of his rating meets them. */
+function passerIn(ask: GameAsk, me: Player, l: { rush: number[]; gap: number; open: number; cover: number }): GameAsk {
+  const far = Math.max(0, Math.min(1, (me.ovr - 70) / 20)), us = ask.us.roster as Player[], them = ask.them.roster as Player[];
+  const best = (r: Player[], pos: string[], k: keyof Attrs, n: number) => r.filter((p) => pos.includes(p.p)).map((p) => p.a[k] ?? 60).sort((a, b) => b - a).slice(0, n).reduce((t, x) => t + x / n, 0);
+  const over = Math.max(0, best(them, ["EDGE", "IDL"], "prp", 4) - best(us, ["OT", "IOL"], "pbk", 5));
+  const soft = l.rush[0]! + (l.rush[1]! - l.rush[0]!) * far + over * l.gap * (1 - far), tight = l.cover * far - Math.max(0, best(them, ["CB", "S", "LB"], "man", 6) - best(us, ["WR", "TE"], "rte", 4)) * l.open * (1 - far);
+  return { ...ask, us: { ...ask.us, roster: us.map((p) => more(p, ["pbk"], soft / 2)) }, them: { ...ask.them, roster: them.map((p) => more(more(p, ["man", "zon", "bsk"], tight), ["prp", "prf"], -soft)) } };
+}
+
 /** Where the game engine is tuned: an average pro starter. */
 const TUNED = 79;
 const LEGS = new Set(["spd", "acc", "agi", "elu"]);
@@ -99,9 +118,9 @@ const shifted = (p: Player, by: number): Player => {
  * teams and he are lifted by the same amount until the average starter on the field is a pro one, the same way the
  * world's Sim does it. The pros are left alone.
  */
-export function onScale(ask: GameAsk): { ask: GameAsk; me: Player } {
-  const me = toPlayer(ask.player);
-  if (ask.level === "pro") return { ask, me };
+export function onScale(ask: GameAsk, steps = false): { ask: GameAsk; me: Player } {
+  const me = toPlayer(ask.player), hard = steps && me.p === "QB";
+  if (ask.level === "pro") return { ask: hard ? passerIn(ask, me, LEVELS.pro) : ask, me };
   const best = (r: Player[]) => {
     const l = lineupFrom(autoDepth(r), r);
     const xs = Object.values(l).flat().filter((x): x is Player => !!x && typeof x === "object" && "ovr" in x && x.p !== "K" && x.p !== "P");
@@ -110,5 +129,12 @@ export function onScale(ask: GameAsk): { ask: GameAsk; me: Player } {
   const us = (ask.us.roster as Player[]).filter((p) => p.id !== me.id);
   const them = ask.them.roster as Player[];
   const by = Math.round(TUNED - (best(us) + best(them)) / 2);
+  if (hard && ask.level === "college") {
+    // (His arm and his aim are more his own here: the men round him are lifted all the way, his throws only so far.)
+    const m = shifted(me, by), a = { ...m.a };
+    for (const k of THROWS) a[k] = clampRating(Math.round((me.a[k] ?? 50) + by * LEVELS.college.lift));
+    const all = { ...ask, us: { ...ask.us, roster: us.map((p) => shifted(p, by)) }, them: { ...ask.them, roster: them.map((p) => shifted(p, by)) } };
+    return { me: { ...m, a }, ask: passerIn(all, me, LEVELS.college) };
+  }
   return { me: shifted(me, by), ask: { ...ask, us: { ...ask.us, roster: us.map((p) => shifted(p, by)) }, them: { ...ask.them, roster: them.map((p) => shifted(p, by)) } } };
 }
