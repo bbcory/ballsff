@@ -28,6 +28,9 @@ export const SUN: V3 = [0.42, 0.29, -0.86];
 export const MOON: V3 = [0.36, 0.3, -0.88];
 
 /** The lights of a place, and everything it is built with. */
+/** The game at the far end by the water, in swim things. Who plays at the Cage is dressed. */
+export const atShore = (list: readonly { z: number }[]) => list.every((q) => q.z < -150);
+
 export function tools(o: { night: boolean; rnd: () => number; lamps: Lamp[] }) {
   const { night, rnd, lamps } = o;
   const H = new Hours({ sun: SUN, sunC: DAY.sunC, dayShade: DAY.shade, dayTop: DAY.top, dayHaze: DAY.haze, moon: MOON, moonC: NIGHT.moonC, nightShade: NIGHT.shade, nightTop: NIGHT.top, nightHaze: NIGHT.haze, lamps, ...FAR });
@@ -344,7 +347,7 @@ export async function finishPlace(k: Tools, o: {
   }
   const crowds: [People, boolean][] = [];
   let seed = 11;
-  for (const play of [false, true]) for (const [i, list] of by(folk.filter((p) => !!p.play === play), (q) => [q.x, q.z])) (await o.rest(), 0) || crowds.push([new People(list, lit(i), keep, seed++, false, play), play]);
+  for (const play of [false, true]) for (const [i, list] of by(folk.filter((p) => !!p.play === play), (q) => [q.x, q.z])) (await o.rest(), 0) || crowds.push([new People(list, lit(i), keep, seed++, false, play && atShore(list)), play]);
   for (const [p] of crowds) group.add(p.group);
   await o.rest();
   // (A soft dark spot under everybody, so nobody floats.)

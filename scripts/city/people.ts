@@ -201,13 +201,16 @@ export const NEAR: readonly FullPerson[] = [
   },
 ];
 
+/** Half of them in one plain colour: with nearly everybody in checks or two halves a knot of people reads as blotches (the walk of Dec 30). */
+const PAINTS = [0, 1, 0, 3, 0, 2, 0, 4] as const;
+
 /**
  * What one of the plain ones has on, from their name: the same far off (figures.ts paints it) and near (near-far.ts dresses them in it).
  * `paint`: 0 plain, 1 stripes, 2 two halves, 3 checks, 4 a second color over the shoulders, 5 a vest.
  */
 export function styleOf(id: string): { n: number; paint: number; bag: boolean } {
   const n = id.split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
-  return id === "porter" ? { n, paint: 5, bag: false } : { n, paint: [1, 3, 4, 3, 2, 0, 4, 3][n % 8]!, bag: n % 6 === 0 };
+  return id === "porter" ? { n, paint: 5, bag: false } : { n, paint: PAINTS[n % PAINTS.length]!, bag: n % 6 === 0 };
 }
 
 /** What is on somebody's head: the courts' own (courts/people.ts), and four new ones. */
