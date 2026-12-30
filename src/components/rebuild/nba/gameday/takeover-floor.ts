@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Sight } from "@/lib/rebuild/nba/play/takeovers/base";
 
-const GRAY = new THREE.Color(0xcfd6dd), GOLD = new THREE.Color(0xffc83a), DARK = new THREE.Color(0x05070d);
+const GRAY = new THREE.Color(0xcfd6dd), GOLD = new THREE.Color(0xffc83a), DARK = new THREE.Color(0x05070d), WHITE = new THREE.Color(0xffffff);
 /** Over the wood and the paint on it, under the rings the game itself puts down. */
 const UP = 0.028;
 type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -71,52 +71,86 @@ export class Trails {
   }
 }
 
-/** Where he has been this last second: a stripe of light on the floor, wide at his heels and gone at its end. */
-const LONG = 34, STEP = 0.03;
+/**
+ * Where something has been: a stripe of light behind it, widest at its head and gone at its end. On the floor, or (`up`) standing on edge as well, so that it is
+ * seen from every side: behind a ball in the air.
+ */
 class Stripe {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private at: [number, number][] = [];
+  private at: [number, number, number][] = [];
   private since = 0;
-  constructor() {
-    const g = new THREE.BufferGeometry(), idx: number[] = [], c = new Float32Array(LONG * 8).fill(1);
-    for (let i = 0; i < LONG; i++) {
-      // (How much of it is there, not how bright: added light of a cold color turns pink on the wood.)
-      c[i * 8 + 3] = c[i * 8 + 7] = 0.9 * (1 - i / (LONG - 1)) ** 1.2;
-      if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1);
-    }
-    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(LONG * 6), 3));
+  constructor(private long: number, private every: number, private wide: number, private up = false) {
+    const g = new THREE.BufferGeometry(), idx: number[] = [], sides = up ? 2 : 1, c = new Float32Array(long * 8 * sides).fill(1);
+    for (let q = 0; q < sides; q++)
+      for (let i = 0; i < long; i++) {
+        const v = (q * long + i) * 2;
+        // (How much of it is there, not how bright: added light of a cold color turns pink on the wood.)
+        c[v * 4 + 3] = c[v * 4 + 7] = 0.92 * (1 - i / (long - 1)) ** 1.1;
+        if (i) idx.push(v - 2, v - 1, v, v, v - 1, v + 1);
+      }
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(long * 6 * sides), 3));
     g.setAttribute("color", new THREE.BufferAttribute(c, 4));
     g.setIndex(idx);
-    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexColors: true }));
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexColors: true, toneMapped: false }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
   }
-  /** `on`: he leaves one just now; else what there is runs out behind him. */
-  step(on: { x: number; y: number } | null, color: THREE.Color, dt: number) {
+  /** `on`: it leaves one just now; else what there is runs out behind it. */
+  step(on: readonly [number, number, number] | null, color: THREE.Color, dt: number) {
     this.since += dt;
-    if (on && !this.at.length) this.at.push([on.x, on.y]);
-    if (this.since >= STEP) {
+    if (on && !this.at.length) this.at.push([...on]);
+    if (this.since >= this.every) {
       this.since = 0;
-      if (on) this.at.unshift([on.x, on.y]);
-      if (!on || this.at.length > LONG) this.at.pop();
-    } else if (on) this.at[0] = [on.x, on.y];
+      if (on) this.at.unshift([...on]);
+      if (!on || this.at.length > this.long) this.at.pop();
+      if (!on) this.at.pop();
+    } else if (on) this.at[0] = [...on];
     this.mesh.visible = this.at.length > 1;
     if (!this.mesh.visible) return;
     const p = this.mesh.geometry.getAttribute("position") as THREE.BufferAttribute, n = this.at.length;
-    let [ax, ay] = [0, 1];
-    for (let i = 0; i < LONG; i++) {
-      const [x, y] = this.at[Math.min(i, n - 1)]!, [u, v] = this.at[Math.min(i + 1, n - 1)]!, d = Math.hypot(x - u, y - v), w = 1.5 * (1 - i / LONG) ** 0.6;
-      if (d > 0.02) [ax, ay] = [(y - v) / d, (u - x) / d];
-      p.setXYZ(i * 2, x + ax * w, 0.012, y + ay * w);
-      p.setXYZ(i * 2 + 1, x - ax * w, 0.012, y - ay * w);
+    let [ax, az] = [1, 0];
+    for (let i = 0; i < this.long; i++) {
+      const [x, y, z] = this.at[Math.min(i, n - 1)]!, [u, , w] = this.at[Math.min(i + 1, n - 1)]!, d = Math.hypot(x - u, z - w), r = this.wide * (1 - (i / this.long) * (this.up ? 0.9 : 0.35));
+      if (d > 0.02) [ax, az] = [(z - w) / d, (u - x) / d];
+      p.setXYZ(i * 2, x + ax * r, y, z + az * r);
+      p.setXYZ(i * 2 + 1, x - ax * r, y, z - az * r);
+      if (this.up) (p.setXYZ((this.long + i) * 2, x, y + r, z), p.setXYZ((this.long + i) * 2 + 1, x, y - r, z));
     }
     p.needsUpdate = true;
     this.mesh.material.color.copy(color);
   }
+  dispose() {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+/** A floor that has given way: jagged lines out from the middle, thinner as they go. The same one every time. */
+function crack(): THREE.BufferGeometry {
+  const p: number[] = [], bit = (x: number, y: number, u: number, v: number, a: number, b: number) => {
+    const d = Math.hypot(u - x, v - y) || 1, [ax, ay] = [(v - y) / d, (x - u) / d];
+    p.push(x + ax * a, y + ay * a, 0, x - ax * a, y - ay * a, 0, u + ax * b, v + ay * b, 0, u + ax * b, v + ay * b, 0, x - ax * a, y - ay * a, 0, u - ax * b, v - ay * b, 0);
+  };
+  const w = (k: number) => { const n = Math.sin(k * 127.1) * 43758.5453; return n - Math.floor(n); };
+  for (let i = 0; i < 9; i++) {
+    let [x, y, a] = [0, 0, (i / 9) * Math.PI * 2 + w(i) * 0.4];
+    const parts = 4, len = 0.75 + w(i + 20) * 0.6;
+    for (let j = 0; j < parts; j++) {
+      a += (w(i * 7 + j) - 0.5) * 1.1;
+      const [u, v] = [x + Math.cos(a) * len, y + Math.sin(a) * len], k = 0.13 * (1 - j / parts);
+      bit(x, y, u, v, k, k * 0.6);
+      if (j === 1) bit(u, v, u + Math.cos(a + 0.9) * len, v + Math.sin(a + 0.9) * len, k * 0.6, 0.01);
+      [x, y] = [u, v];
+    }
+  }
+  return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
 }
 
 export class TakeoverFloor {
   private stripe: Stripe | null = null;
+  private comet: Stripe | null = null;
+  private shade: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
+  private shaded = 0;
+  private hot = new THREE.Color();
   private group = new THREE.Group();
   private made = new Map<string, Flat>();
   private near = new Map<string, number>();
@@ -143,6 +177,21 @@ export class TakeoverFloor {
     return m;
   }
   private seen = new Set<string>();
+  /** Everything a touch darker, but what is lit after it (the beams, the lines, the rings). */
+  private dim(a: number, cam: THREE.Camera, dt: number) {
+    this.shaded += (a - this.shaded) * Math.min(1, dt * 8);
+    if (this.shaded < 0.004 && !this.shade) return;
+    if (!this.shade) {
+      this.shade = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), new THREE.MeshBasicMaterial({ color: 0x03050b, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
+      this.shade.renderOrder = 1;
+      this.shade.frustumCulled = false;
+      this.group.parent?.add(this.shade);
+    }
+    this.shade.visible = this.shaded > 0.004;
+    this.shade.material.opacity = this.shaded;
+    this.shade.quaternion.copy(cam.quaternion);
+    this.shade.position.set(0, 0, -2.5).applyQuaternion(cam.quaternion).add(cam.position);
+  }
   /** Light from above on one man. (Made and faded like the flat things, only that it stands.) */
   private light(key: string, x: number, y: number, color: THREE.Color, a: number, dt: number) {
     let m = this.made.get(key);
@@ -161,16 +210,19 @@ export class TakeoverFloor {
     m.position.set(x, 0, y);
   }
   /** Every picture. `color`: his takeover's own. */
-  show(list: readonly Sight[], color: THREE.Color, men: readonly { x: number; y: number }[], clock: number, dt: number) {
+  show(list: readonly Sight[], color: THREE.Color, men: readonly { x: number; y: number }[], clock: number, dt: number, cam: THREE.Camera, ball: THREE.Vector3) {
     this.seen.clear();
     this.group.position.set(this.wx(0), UP, this.wz(0));
     this.group.scale.set(this.wx(1) - this.wx(0), 1, this.wz(1) - this.wz(0));
     const beat = 0.5 + 0.5 * Math.sin(clock * 3.2);
-    const run = list.find((s) => s.k === "trail" && s.of === "feet"), him = run?.k === "trail" ? (men[run.e] ?? null) : null;
-    if (him && !this.stripe) this.group.add((this.stripe = new Stripe()).mesh);
-    this.stripe?.step(him, color, dt);
-    // (Somebody it is about: the floor around goes a little darker, and there is light on him.)
-    if (list.some((s) => s.k === "man")) this.flat("dim", () => new THREE.PlaneGeometry(CT.w, CT.half + 6).translate(CT.w / 2, CT.half / 2, 0), DARK, 0.34, dt).position.y = -0.006;
+    const run = list.find((s) => s.k === "trail" && s.of === "feet"), him = run?.k === "trail" ? men[run.e] : undefined;
+    // (As wide as he is, and long enough to reach back to where the drive began.)
+    if (him && !this.stripe) this.group.parent?.add((this.stripe = new Stripe(64, 0.035, 1.7)).mesh);
+    this.stripe?.step(him ? [this.wx(him.x), UP + 0.012, this.wz(him.y)] : null, color, dt);
+    const fly = list.some((s) => s.k === "comet");
+    if (fly && !this.comet) this.group.parent?.add((this.comet = new Stripe(26, 0.018, 0.62, true)).mesh);
+    this.comet?.step(fly ? [ball.x, ball.y, ball.z] : null, GOLD, dt);
+    this.dim(list.some((s) => (s.k === "man" && s.how === "glow") || s.k === "fall") ? 0.34 : fly ? 0.2 : 0, cam, dt);
     list.forEach((s, i) => {
       if (s.k === "zone") {
         const on = s.at > 0;
@@ -196,7 +248,38 @@ export class TakeoverFloor {
         const m = this.flat(`man${s.e}`, () => new THREE.RingGeometry(1.35, 2, 40), color, s.how === "glow" ? 0.75 + beat * 0.25 : 0.6, dt);
         m.position.set(p.x, 0.004, p.y);
         m.scale.setScalar(1 + beat * 0.08);
-        this.light(`light${s.e}`, p.x, p.y, color, s.how === "glow" ? 0.85 + beat * 0.15 : 0.75, dt);
+        if (s.how !== "glow") return;
+        this.light(`light${s.e}`, p.x, p.y, GOLD, 1, dt);
+        const o = s.from === undefined ? undefined : men[s.from], far = o ? Math.hypot(p.x - o.x, p.y - o.y) : 0;
+        if (!o || far < 4) return;
+        const l = this.flat(`way${s.e}`, () => new THREE.PlaneGeometry(1, 0.3).translate(0.5, 0, 0), GOLD, 0.95, dt);
+        l.position.set(o.x + ((p.x - o.x) * 1.8) / far, 0.008, o.y + ((p.y - o.y) * 1.8) / far);
+        l.rotation.y = Math.atan2(-(p.y - o.y), p.x - o.x);
+        l.scale.set(far - 3.8, 1, 1);
+      } else if (s.k === "comet") {
+        // (Level with the rim: it closes as the ball gets there.)
+        const m = this.flat("catch", () => new THREE.RingGeometry(0.8, 1, 48), GOLD, 1, dt), k = 1.6 + 3 * (1 - s.at);
+        m.position.set(s.x, CT.rimH + 0.5 - UP, s.y);
+        m.scale.set(k, 1, k);
+      } else if (s.k === "fall") {
+        const p = men[s.e];
+        if (!p) return;
+        // (It lies where he sits. The ring of dust goes out once, the crack stays as long as he does.)
+        const m = this.flat(`crack${s.e}`, crack, DARK, 0.9, dt), k = Math.min(1, 0.4 + s.at / 9), q = this.flat(`dust${s.e}`, () => new THREE.RingGeometry(0.8, 1, 44), GOLD, Math.max(0, 1 - s.at / 40), dt), w = 1.5 + 5.5 * (1 - (1 - Math.min(1, s.at / 34)) ** 2);
+        m.position.set(p.x, 0.006, p.y);
+        m.scale.set(k, 1, k);
+        q.position.set(p.x, 0.01, p.y);
+        q.scale.set(w, 1, w);
+        this.light(`light${s.e}`, p.x, p.y, GOLD, 0.9, dt);
+      } else if (s.k === "shock") {
+        const out = 1 - (1 - s.at) ** 2.4;
+        // (White-hot first, then his color; strong until it is nearly out.)
+        this.hot.copy(color).lerp(WHITE, Math.max(0, 0.85 - s.at * 1.1));
+        for (const [q, late, a] of [[0, 0, 1], [1, 0.16, 0.85]] as const) {
+          const m = this.flat(`shock${q}`, () => new THREE.RingGeometry(0.72, 1, 48), this.hot, a * Math.min(1, (1 - s.at) * 2.2), Math.max(dt, 0.12)), w = 0.8 + 8.5 * Math.max(0, out - late);
+          m.position.set(s.x, 0.01 + q * 2.6, s.y);
+          m.scale.set(w, 1, w);
+        }
       }
     });
     // (What isn't there any more goes the way it came.)
@@ -209,12 +292,13 @@ export class TakeoverFloor {
   }
   /** Nothing left to show or to fade. */
   get still(): boolean {
-    return !this.stripe?.mesh.visible && ![...this.made.values()].some((m) => m.visible);
+    return !this.stripe?.mesh.visible && !this.comet?.mesh.visible && !this.shade?.visible && ![...this.made.values()].some((m) => m.visible);
   }
   dispose() {
     this.group.removeFromParent();
     for (const m of this.made.values()) (m.geometry.dispose(), m.material.dispose());
     this.made.clear();
-    if (this.stripe) (this.stripe.mesh.geometry.dispose(), this.stripe.mesh.material.dispose());
+    for (const t of [this.stripe, this.comet]) (t?.mesh.removeFromParent(), t?.dispose());
+    if (this.shade) (this.shade.removeFromParent(), this.shade.geometry.dispose(), this.shade.material.dispose());
   }
 }

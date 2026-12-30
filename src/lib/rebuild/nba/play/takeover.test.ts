@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NAttrs } from "../types";
 import { fineOf } from "./career";
 import { HoopSim, type PPlayer } from "./sim";
+import { LIVE } from "./takeovers/base";
 import { feeds, FULL, smothers, type Take, taking } from "./takeover";
 
 const man = (tag: string, k: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: Object.fromEntries("ins mid tp ft hnd pas orb drb pdf idf stl blk ath iq".split(" ").map((x) => [x, 76])) as unknown as NAttrs, td: { us: 60, t3: 50, rim: 50, fd: 50, to: 50, sh: 50 } as PPlayer["td"] });
@@ -22,6 +23,11 @@ function spot(kind: Take, on: boolean, x: number, y: number, vy = 0, d?: number,
   if (on) s.sigUntil = Number.MAX_SAFE_INTEGER;
   return { s, me, m };
 }
+
+// (The old way: what holds where the switch in takeovers/base.ts is off.)
+const live = [...LIVE];
+beforeAll(() => LIVE.clear());
+afterAll(() => live.forEach((k) => LIVE.add(k)));
 
 describe("a takeover at full power", () => {
   it("a finisher throws it down over somebody he would have laid it up on", () => {

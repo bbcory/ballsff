@@ -41,14 +41,16 @@ HoopSim.prototype.step = function (this: HoopSim) {
     // (Before the thumb: what it presses happens at once.)
     const stun = s.ents.map((o: any) => o.stun);
     if (!(me && teach(this, id, rng))) thumb!.press();
+    // (How many stand between him and the camera, which looks from midcourt.)
+    const hides = (i: number) => { const p = s.ents[i]; return p ? s.ents.filter((o: any) => o !== p && o !== me && Math.abs(o.x - p.x) < 3.4 && o.y > p.y - 0.5 && o.y < p.y + 13).length : 9; };
     const was = me ? { hung: !!me.shot?.hung, d: Math.hypot(me.x - 25, me.y - 5.25), v: Math.hypot(me.vx, me.vy), spot: inSpot(this, me), free: s.ents.filter((o: any) => glows(this, me, o)).map((o: any) => o.i) } : null;
     step0.call(this);
     for (; at < s.events.length; at++) {
       const e = s.events[at];
-      if (s.sigLeft > 0 && ["release", "make", "miss", "pass", "move", "down", "block", "steal", "lob", "foul", "badge"].includes(e.k)) W.__seen.push({ ...e, mine: e.e === me?.i, ...was });
+      if (s.sigLeft > 0 && ["release", "make", "miss", "pass", "move", "down", "block", "steal", "lob", "foul", "badge"].includes(e.k)) W.__seen.push({ ...e, mine: e.e === me?.i, ...was, hid: hides(e.k === "pass" ? e.to : e.e) + (me ? hides(me.i) : 0) });
     }
     // Through Contact: a man has just bounced off him.
-    if (me?.shot && was && s.sigLeft > 0) for (const o of s.ents) if (o.side !== me.side && o.stun >= 28 && stun[o.i] < 20 && Math.hypot(o.x - me.x, o.y - me.y) < 7) W.__seen.push({ k: "bump", e: o.i, mine: true, steps: me.shot.t, ...was });
+    if (me?.shot && was && s.sigLeft > 0) for (const o of s.ents) if (o.side !== me.side && o.stun >= 28 && stun[o.i] < 20 && Math.hypot(o.x - me.x, o.y - me.y) < 7) W.__seen.push({ k: "bump", hid: hides(o.i) + hides(me.i), e: o.i, mine: true, steps: me.shot.t, ...was });
     W.__steps = (W.__steps ?? 0) + 1;
     if (W.__seen.length && W.__seen.at(-1).at === undefined) for (let i = W.__seen.length - 1; i >= 0 && W.__seen[i].at === undefined; i--) W.__seen[i].at = W.__steps;
     return;

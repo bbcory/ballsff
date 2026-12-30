@@ -9,7 +9,7 @@
 import { fineOf } from "./career";
 import { clamp, CT, rimDist } from "./court";
 import { type Ent, type HoopSim, type MoveKind } from "./sim";
-import { sitsDown } from "./takeovers/playmaking";
+import { BREAKER, sitsDown } from "./takeovers/playmaking";
 
 export const PLAYS2 = {
   /** Off balance: steps, and how fast he slides away (feet a second). */
@@ -139,7 +139,8 @@ export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: bool
     const T = Math.round(clamp(PLAYS2.broken[0] + 16 + edge * 0.5, PLAYS2.broken[0], PLAYS2.broken[1]));
     a.lately.broke[h.team] = { move, n: sim.n };
     a.lately.fell.set(d.pl.id, sim.n);
-    putDown(sim, d, h, "ankles", T, on[0]!, on[1]!, PLAYS2.slide);
+    // (Ankle Breaker: he stays down longer. Nobody is home for no longer than ever.)
+    putDown(sim, d, h, "ankles", two ? T + BREAKER.stays : T, on[0]!, on[1]!, PLAYS2.slide);
     // Nobody is home for him until somebody leaves his own man to come.
     a.gone = { e: h.i, until: sim.n + T };
     for (const o of sim.ents) if (o.side === d.side && o !== d) o.late = Math.max(o.late, PLAYS2.help);
