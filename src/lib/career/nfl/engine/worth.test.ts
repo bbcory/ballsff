@@ -6,7 +6,7 @@ import { openNorm, rolesOf, scratch, spendFor } from "../../open";
 import { pieOf } from "../../pie";
 import { CLEAN, COVER, craft, CROWD, KEYED, ratedAt, SHADOWED, shy, star } from "@/lib/rebuild/play/rated";
 import { keenOf, keepOf, throwsOf } from "./keen";
-import { toPlayer } from "./me";
+import { MINDED, toPlayer } from "./me";
 import { tables } from "./tables";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const made = (pos: FootballPos, role: number, base: boolean) => {
@@ -14,16 +14,22 @@ const made = (pos: FootballPos, role: number, base: boolean) => {
   return { id: "me", first: "A", last: "B", num: "1", pos, sport: "nfl", age: 26, body: b.body, ceil: b.ceil, now: b.ceil, pie: b.pie, open: true, norm, ...(base ? { base: Math.min(openNorm(t, now), norm - 1) } : {}) } as unknown as CareerPlayer;
 };
 describe("what the defense minds", () => {
-  it("a finished one of the new builder is a 95 to look at and an 87 to stop, whatever his points went into", () => {
+  it("a finished one of the new builder is a 95 to look at and an 87 to stop (a back a 90), whatever his points went into", () => {
     for (const pos of ["RB", "WR", "TE"] as const) for (const role of [0, 3, 7]) {
       const p = toPlayer(made(pos, role, true)) as any;
       expect(p.ovr).toBe(95);
-      expect(Math.round(p.worth)).toBe(87);
+      expect(Math.round(p.worth)).toBe(pos === "RB" ? 90 : 87);
       const as95 = { ...p, worth: undefined };
       expect(KEYED(p)).toBeLessThan(KEYED(as95));
       expect(CROWD.quick(p)).toBeLessThan(CROWD.quick(as95));
       expect(SHADOWED.tight(p)).toBeLessThan(SHADOWED.tight(as95));
     }
+  });
+  it("the back's switch: off, he is an 87 like the others, and nobody else has it either way", () => {
+    MINDED.honest = false;
+    const was = (["RB", "WR", "CB"] as const).map((p) => Math.round((toPlayer(made(p, 0, true)) as any).worth));
+    MINDED.honest = true;
+    expect([was, (["RB", "WR", "CB"] as const).map((p) => Math.round((toPlayer(made(p, 0, true)) as any).worth))]).toEqual([[87, 87, 87], [90, 87, 87]]);
   });
   it("a finished corner is felt, a first-day one is as he was, and one made before isn't rated at all", () => {
     const done = toPlayer(made("CB", 0, true)) as any, first = { ...done, grown: 0 }, old = toPlayer(made("CB", 0, false)) as any;

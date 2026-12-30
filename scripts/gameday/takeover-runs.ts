@@ -3,6 +3,7 @@
 // `none` never taps it, `now` is the takeover as it was (badges or an edge), `own` with its own rule.
 import { readFileSync } from "node:fs";
 import { makeRng } from "@/lib/games/rng";
+import { MINDED } from "@/lib/career/nfl/engine/me";
 import { GOAL } from "@/lib/rebuild/play/goal";
 import { DEEP, GLANCE, LANE } from "@/lib/rebuild/play/sight";
 import { newSave } from "@/lib/rebuild/season";
@@ -14,7 +15,8 @@ const rated = Number(process.env["RATED"] ?? 97), cut = id.split(".")[1]!;
 // LOOK=0.55: how far on the honest light sees (seconds). LOOK=was: the light as it was.
 if (process.env["LOOK"] === "was") LANE.honest = false;
 else if (process.env["LOOK"]) Object.assign(GLANCE, { secs: Number(process.env["LOOK"]) });
-// DEEP=0: the last safety as he was. GOAL=0: the goal line as it was.
+// MINDED=0: a finished back minded as an 87, as it was. DEEP=0: the last safety as he was. GOAL=0: the goal line as it was.
+if (process.env["MINDED"] === "0") MINDED.honest = false;
 if (process.env["DEEP"] === "0") DEEP.honest = false;
 if (process.env["GOAL"] === "0") GOAL.honest = false;
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3);
