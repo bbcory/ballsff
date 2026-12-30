@@ -101,7 +101,9 @@ vec3 sunEdge(vec3 c, float dim) {
 vec3 sunLit(vec3 c, vec3 w) {
   if (sunOn < 0.5) return c;
   float k = sunIn(w);
-  vec3 n = normalize(cross(dFdx(w), dFdy(w)));
+  vec3 n = cross(dFdx(w), dFdy(w));
+  float nL = dot(n, n);
+  n = nL > 1e-16 ? n * inversesqrt(nL) : vec3(0.0, 1.0, 0.0);
   if (dot(n, cameraPosition - w) < 0.0) n = -n;
   // (Two tones to a house from any distance, by which way a wall looks; the real shadow only near him.)
   float face = smoothstep(-0.05, 0.25, dot(n, sunWay));

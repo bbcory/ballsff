@@ -8,10 +8,13 @@ import { backGame } from "./takeover-down";
 import { thumbDown } from "./thumbs";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [G, K, skill] = [2, 3, 4].map((i, k) => Number(process.argv[i] ?? [3, 4, 0.95][k])) as [number, number, number], ways = process.argv.length > 5 ? process.argv.slice(5) : ["none", "honest", "was"];
+import { MINDED } from "@/lib/career/nfl/engine/me";
+if (process.env["MINDED"] === "0") MINDED.honest = false;
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3);
 const sum: Record<string, number[]> = Object.fromEntries(ways.map((w) => [w, []]));
 for (let g = 0; g < G; g++) {
-  const s = backGame(save, "main.eyes", g, Number(process.env["RATED"] ?? 97)) as any, rng = makeRng(g + 9);
+  const s = backGame(save, "main.eyes", g, Number(process.env["RATED"] ?? 0)) as any, rng = makeRng(g + 9);
+  if (!g) console.log(`card ${s.me.ovr}, minded as ${Math.round((s.me.worth ?? s.me.ovr) * 10) / 10}`);
   for (let b = s.next(), k = 0; b && k < 7; b = s.next()) {
     const { play, look } = b.down.sim.o;
     if (play.kind === "run" && b.down.sim.runner?.id === s.me.id && ++k)

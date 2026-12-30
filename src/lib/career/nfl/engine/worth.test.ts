@@ -31,6 +31,23 @@ describe("what the defense minds", () => {
     MINDED.honest = true;
     expect([was, (["RB", "WR", "CB"] as const).map((p) => Math.round((toPlayer(made(p, 0, true)) as any).worth))]).toEqual([[87, 87, 87], [90, 87, 87]]);
   });
+  it("a back on his way is minded as he was up to 80, then a little more each point, and never as more than his card says", () => {
+    const p = made("RB", 0, true) as any, t = tables().RB, lo = t.start({ ...p, ceil: p.ceil } as any, 17) as any;
+    let last = 0, seen = 0;
+    for (let i = 0; i <= 20; i++) {
+      const now = Object.fromEntries(Object.entries(p.ceil as Record<string, number>).map(([k, v]) => [k, Math.round(lo[k] + (v - lo[k]) * (i / 20))]));
+      const on = toPlayer({ ...p, now }) as any;
+      MINDED.honest = false;
+      const off = toPlayer({ ...p, now }) as any;
+      MINDED.honest = true;
+      if (on.ovr <= 80) (seen++, expect(on.worth).toBe(off.worth));
+      else expect(on.worth).toBeGreaterThan(off.worth);
+      expect(on.worth).toBeLessThanOrEqual(Math.max(60, on.ovr));
+      expect(on.worth).toBeGreaterThanOrEqual(last);
+      last = on.worth;
+    }
+    expect(seen).toBeGreaterThan(5);
+  });
   it("a finished corner is felt, a first-day one is as he was, and one made before isn't rated at all", () => {
     const done = toPlayer(made("CB", 0, true)) as any, first = { ...done, grown: 0 }, old = toPlayer(made("CB", 0, false)) as any;
     expect(COVER.stays(done)).toBeGreaterThan(COVER.stays({ ...done, grown: 0.6 }) * 2);

@@ -18,10 +18,12 @@ export const withLift = (p: Player, c: Pick<CareerPlayer, "open">): Player => (c
 const REAL = 27 / 35;
 /**
  * THE SWITCH. true: a finished back is minded as a 90. false: as an 87, like everybody else, and then he ran for about 2,000 yards a season on average (the record is 2,105).
- * Counted on single runs, scripts/gameday/lane-runs.ts: 8.1 yards a run as an 87, 6.2 as a 90, 5.3 as a 93.
+ * Counted on single runs, scripts/gameday/lane-runs.ts: 8.1 yards a run as an 87, 6.2 as a 90, 5.3 as a 93. (The 87 is from before the lit lane: minded as the 95 on his card he had 1.9.)
+ * It comes in from 80 up: a back on his way there is minded exactly as he was, and never as more than his card says.
  */
 export const MINDED = { honest: true };
-const REAL_BACK = 30 / 35;
+const REAL_BACK = 30 / 35, FROM = 80;
+const backAs = (ovr: number) => REAL + (REAL_BACK - REAL) * Math.max(0, Math.min(1, (ovr - FROM) / (95 - FROM)));
 /** The career player as a Rebuild player, at today's ratings. */
 export function toPlayer(c: CareerPlayer): Player {
   const pos = c.pos as FootballPos;
@@ -29,7 +31,7 @@ export function toPlayer(c: CareerPlayer): Player {
   // Made since every build starts at 60 and ends at 95 (`base`): his number says how far along he is, not how good, and a finished one has fewer points than the
   // league's own 95s. The defense minds him as the 87 he is, whatever he put them in: a point he spends must never make him worse.
   // (`grown`: how far along he is, from 0 to 1, whatever league he is in.)
-  const ovr = overallFor(tables()[pos], c, c.now), worth = c.open && c.base !== undefined ? { worth: 60 + (ovr - 60) * (pos === "RB" && MINDED.honest ? REAL_BACK : REAL), grown: (ovr - 60) / 35 } : {};
+  const ovr = overallFor(tables()[pos], c, c.now), worth = c.open && c.base !== undefined ? { worth: 60 + (ovr - 60) * (pos === "RB" && MINDED.honest ? backAs(ovr) : REAL), grown: (ovr - 60) / 35 } : {};
   return withLift({
     ...worth,
     id: c.id, n: `${c.first} ${c.last}`.trim(), p: pos, t: 0, j: c.num, age: c.age, ht: c.body.ht, wt: c.body.wt, col: "", exp: 0, dy: 0, dr: 0, dp: 0, h: "", e: "",
