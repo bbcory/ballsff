@@ -8,6 +8,15 @@ import { toast } from "sonner";
 import { standings, type RebuildSave } from "@/lib/rebuild/season";
 import { loadSave, writeSave } from "@/lib/rebuild/store";
 import { recordText } from "./kit";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+
+/**
+ * The save is changed in place, so a screen that caches on `save` alone keeps showing what was true before the last move.
+ * Add this to the dependency list.
+ */
+export function stampOf(save: RebuildSave): number {
+  return arcadeOn() ? save.updated : 0;
+}
 
 export function recordOf(save: RebuildSave): string {
   const r = standings(save)[save.team];
