@@ -43,6 +43,8 @@ describe("the season page", () => {
       const r = recapOf(k, { ...s, world } as typeof s)!;
       const lastOne = bye !== 9;
       expect([!!r.closing, r.next.length]).toEqual(lastOne ? [true, 0] : [false, 3]);
+      // (And no coach asks him to be back for another one.)
+      if (lastOne) expect(recapOf(k, closeSeason(k, { ...save(), world } as never))!.said.map((x) => x.who)).not.toContain("Coach");
     }
   });
 

@@ -9,6 +9,7 @@ import type { Played } from "../story/types";
 import { isTale } from "./engine";
 import { seasonOf } from "./season";
 import type { Moment, TalePack } from "./types";
+import { CAMP } from "./gap";
 
 export const WAITING = 3;
 /** The step the rule began at, in a career's own notes: what waited before it goes slowly. */
@@ -28,8 +29,8 @@ function holds(m: Moment | undefined, q: Played, s: CareerSave, stage: Stage, fr
 /** The step he last read a scene at. */
 const READ = "base.read";
 export const answered = (s: CareerSave): CareerSave => (s.tale ? { ...s, tale: { ...s.tale, notes: { ...s.tale.notes, [READ]: s.story.step } } } : s);
-/** Is it offered now? Not when he has read one since the career last moved and this one had already waited. */
-export const offered = (s: CareerSave, q: Played): boolean => !isTale(q) || q.at >= s.story.step || s.tale?.notes[READ] !== s.story.step;
+/** Is it offered now? Not when he has read one since the career last moved and this one had already waited. (Draft night and camp come together: they are one stretch.) */
+export const offered = (s: CareerSave, q: Played): boolean => !isTale(q) || CAMP.test(q.id) || q.at >= s.story.step || s.tale?.notes[READ] !== s.story.step;
 
 /** The queue kept short. `game`: a game has just gone by, which is when one of an old pile may go. */
 export function thin(packs: readonly (TalePack | undefined)[], save: CareerSave, stage: Stage, game: boolean): CareerSave {

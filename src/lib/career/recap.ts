@@ -151,7 +151,7 @@ const NAMES: Record<Voice, string> = { coach: "Coach", parent: "Home", friend: "
 function pickSaid(s: CareerSave, l: SeasonLine, before: SeasonLine | undefined): { said: Said[]; used: string[] } {
   const true_ = was(s, l, before), used = note<string[]>(s, SAID) ?? [];
   const name = (v: Voice) => (v === "coach" ? (typeof s.tale!.notes["base.coach"] === "string" ? String(s.tale!.notes["base.coach"]) : NAMES.coach) : v === "parent" ? (s.story.cast.parent ?? NAMES.parent) : v === "friend" ? (s.tale!.people[s.sport === "nfl" ? "friend" : "tay"]?.name ?? NAMES.friend) : NAMES[v]);
-  const all = LINES.map(([is, v, t], i) => ({ id: `${is}:${i}`, is, v, t })).filter((x) => true_.has(x.is) && !(x.v === "friend" && s.tale!.people[s.sport === "nfl" ? "friend" : "tay"]?.where === "gone"));
+  const all = LINES.map(([is, v, t], i) => ({ id: `${is}:${i}`, is, v, t })).filter((x) => true_.has(x.is) && !(x.v === "coach" && lastSaid(s, l.season)) && !(x.v === "friend" && s.tale!.people[s.sport === "nfl" ? "friend" : "tay"]?.where === "gone"));
   // (Never heard before, the particular before the general, no two from one mouth and only one about the same thing.)
   const out: typeof all = [];
   for (const fresh of [true, false])
