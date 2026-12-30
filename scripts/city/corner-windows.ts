@@ -30,6 +30,19 @@ export function windowThings(X: number): Piece[] {
   const box = (color: string, x: number, y: number, z: number, deep: number, tall: number, wide: number, r = 0.06, tilt = 0) => put(rounded(deep, tall, wide, r, 1), color, x, y, z, { tilt });
   const cyl = (color: string, x: number, y: number, z: number, top: number, low: number, tall: number) => put(new THREE.CylinderGeometry(top, low, tall, 12), color, x, y, z);
   const fy = (py: number) => 0.5 + 12.5 * (1 - py / 260);
+  /** Somebody at work behind the glass on the shop's floor at `y`, facing the street. */
+  const keeper = (x: number, y: number, z: number, skin: string, hair: string, shirt: string) => {
+    for (const s of [-0.27, 0.27]) box(INK, x, y + 1.0, z + s, 0.4, 2.0, 0.4, 0.12);
+    box(shirt, x, y + 3.0, z, 0.62, 2.05, 1.22, 0.28);
+    for (const s of [-1, 1]) {
+      box(shirt, x, y + 3.45, z + s * 0.74, 0.32, 0.85, 0.3, 0.12, -s * 0.18);
+      box(skin, x + 0.12, y + 2.62, z + s * 0.84, 0.24, 0.9, 0.22, 0.1, -s * 0.1);
+    }
+    cyl(skin, x, y + 4.14, z, 0.16, 0.18, 0.3);
+    put(new THREE.SphereGeometry(0.46, 14, 10), skin, x, y + 4.68, z);
+    put(new THREE.SphereGeometry(0.5, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.42).rotateZ(0.3), hair, x - 0.03, y + 4.72, z);
+    for (const s of [-0.15, 0.15]) put(new THREE.SphereGeometry(0.055, 6, 4), INK, x + 0.43, y + 4.72, z + s);
+  };
 
   // ── DRIP SHOP: 3.4 feet deep. At the back the caps on their shelf, in the middle the rail, at the glass the folded things. ──
   const dz = (px: number) => -18 - px / 20;
@@ -60,6 +73,7 @@ export function windowThings(X: number): Piece[] {
     box(WHITE, -1.05 + s * 0.4, floor + 0.66, dz(352) + s, 0.95, 0.12, 0.38, 0.05);
     box(CORAL, -1.1 + s * 0.4, floor + 0.84, dz(352) + s, 0.7, 0.28, 0.36, 0.13);
   }
+  keeper(-1.6, fy(234), dz(300), "#8a5a3c", "#1c1512", TEAL);
   // Two warm lamps over them.
   for (const z of [dz(232), dz(318)]) {
     cyl(INK, -1.9, fy(82) - 0.3, z, 0.03, 0.03, 0.6);

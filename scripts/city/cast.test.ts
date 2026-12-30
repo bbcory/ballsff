@@ -30,4 +30,11 @@ describe("shirts", () => {
         expect([l.id, reads(l.night.shirt, l.skin)]).toEqual([l.id, true]);
       }
   });
+  it("never puts the same long hair in the same color on two side by side", () => {
+    const c = new Cast(), tail = FIGURES.find((f) => f.head === "tail" && isWoman(f.id))!;
+    const a = c.at(tail, 0, 0), b = c.at({ ...tail, id: "sunhat", head: "tail", hair: a.hair }, 3, 0);
+    expect(b.head).not.toBe(a.head);
+    expect([b.skin, b.hair, b.shirt]).toEqual([tail.skin, a.hair, tail.shirt]);
+    expect(c.at({ ...tail, id: "nurse", head: "tail", hair: a.hair }, 200, 0).head).toBe("tail");
+  });
 });

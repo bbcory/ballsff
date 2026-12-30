@@ -33,7 +33,10 @@ const pie = { ...pieOf(table, skill, table.pies.sets.body[0]), open: true, main:
 const role = most(rolesOf(table), (r: any) => slice.attrs.reduce((a: number, k: string) => a + (r.weight[k] ?? 0), 0));
 const build = spendFor(table, scratch(table, blankBuild(table).body, pie), role);
 const base = mePlayer(at, 1, 26);
-const player = { ...base, body: build.body, ceil: { ...base.ceil, ...build.ceil }, now: { ...base.now, ...build.ceil }, open: true, sig: id, pie } as any;
+// (OVR=97: every rating up together until the man is that good. REAL=0|1|2: what their man does about his hands, `GameTune.thief`; left out, as the game has it.)
+const made = { ...build.ceil } as Record<string, number>;
+for (let n = 0; n < 60 && table.overall({ ...base.now, ...made }) < Number(process.env.OVR ?? 0); n++) for (const k in made) made[k] = Math.min(99, made[k]! + 1);
+const player = { ...base, body: build.body, ceil: { ...base.ceil, ...made }, now: { ...base.now, ...made }, open: true, sig: id, pie } as any;
 /** "opp" is what the other side scored: what a stopper is for. */
 const KEYS = ["pts", "reb", "ast", "stl", "blk", "tpm", "opp", "tpa", "handTpm", "handTpa", "handStl", "handSec", "handOrb"] as const;
 const TOP: Partial<Record<(typeof KEYS)[number], number>> = { pts: 4029, reb: 2149, ast: 1164, stl: 301, blk: 456, tpm: 402 };
@@ -53,7 +56,7 @@ for (const arm of arms.split(",")) {
     const sum: Record<string, number> = Object.fromEntries(KEYS.map((k) => [k, 0]));
     for (let i = 0; i < Number(G); i++) {
       const seed = Number(first) * 100000 + y * 1000 + i;
-      const g = new CareerGame(askFor("full", seed, { player, role: { starter: true, share: 0.85 }, trust: 90, chem: 70 }), { ease: 0.3, cpu: 0, arcade: true, shifts: true, trips: true, flow: true, plays: true, stunts: true, guard: true } as any);
+      const g = new CareerGame(askFor("full", seed, { player, role: { starter: true, share: 0.85 }, trust: 90, chem: 70 }), { ease: 0.3, cpu: 0, arcade: true, shifts: true, trips: true, flow: true, plays: true, stunts: true, guard: true, thief: Number(process.env.REAL ?? 2) || undefined } as any);
       const rng = makeRng(seed + 17);
       while (g.carry()) {
         const h = g.hoop as any;

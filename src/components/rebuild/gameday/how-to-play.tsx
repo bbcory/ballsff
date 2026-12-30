@@ -128,7 +128,7 @@ export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPrac
   const last = i === CARDS.length - 1;
   return (
     <div className="fixed inset-0 z-[60] flex items-end bg-background/75 desk:items-center desk:justify-center" onClick={onClose}>
-      <div className={`rx-panel w-full rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:max-w-md desk:rounded-2xl desk:border${arcade ? " max-h-[100dvh] overflow-y-auto" : ""}`} onClick={(e) => e.stopPropagation()}>
+      <div className={`${arcade ? "rx-panel " : ""}w-full rounded-t-2xl border-t border-border bg-background p-4 pb-[calc(1rem+var(--safe-bottom,0px))] desk:max-w-md desk:rounded-2xl desk:border${arcade ? " max-h-[100dvh] overflow-y-auto" : ""}`} style={arcade ? { overflowY: "auto" } : undefined} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div className={`${small("text-[10px]")} font-bold uppercase tracking-widest text-muted-foreground`}>
             How to play · {i + 1} of {CARDS.length}
@@ -147,15 +147,15 @@ export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPrac
           ))}
         </div>
         <div className={arcade ? "sticky -bottom-4 -mb-4 mt-1 flex items-center gap-2 bg-[var(--ps-paper)] pb-4 pt-2" : "mt-3 flex items-center gap-2"}>
-          <button type="button" disabled={i === 0} onClick={() => setI(i - 1)} className="rb-ghost h-12 rounded-xl border border-border px-5 text-sm font-semibold disabled:opacity-30">
+          <button type="button" disabled={i === 0} onClick={() => setI(i - 1)} className={`${arcade ? "rb-ghost " : ""}h-12 rounded-xl border border-border px-5 text-sm font-semibold disabled:opacity-30`}>
             Back
           </button>
           {last && onPractice ? (
-            <button type="button" onClick={onPractice} className="rb-cta h-12 flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+            <button type="button" onClick={onPractice} className={`${arcade ? "rb-cta " : ""}h-12 flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground`}>
               Try it on the practice field
             </button>
           ) : (
-            <button type="button" onClick={() => (last ? onClose() : setI(i + 1))} className="rb-cta h-12 flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+            <button type="button" onClick={() => (last ? onClose() : setI(i + 1))} className={`${arcade ? "rb-cta " : ""}h-12 flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground`}>
               {last ? "Done" : "Next"}
             </button>
           )}

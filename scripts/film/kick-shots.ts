@@ -10,10 +10,15 @@ const ALL: [string, object][] = [
   ["win", { kind: "fg", good: true, yl: 81, far: 36, togo: 0, q: 4, left: 3, forWhat: "win" }],
   ["touchback", { yl: 48, far: 52, touchback: true }],
   ["skip", { back: 9 }],
-];
+  ["xp", { kind: "xp", good: true, yl: 85, far: 33, togo: 0 }],
+  ["xp-theirs-no", { kind: "xp", good: false, yl: 85, far: 33, togo: 0, ours: false }],
+  ["ko-return", { kind: "ko", yl: 35, far: 62, togo: 0, back: 25, to: 28 }],
+  ["ko-touchback", { kind: "ko", yl: 35, far: 68, togo: 0, touchback: true, to: 35, ours: false }],
+  ["ko-onside", { kind: "ko", yl: 35, far: 12, togo: 0, onside: "got" }],
+].filter(([n]) => !process.env["ONLY"] || process.env["ONLY"].split(",").includes(n as string)) as [string, object][];
 const b = await browser();
 try {
-  const g = await b.page("kicks", 844, 390);
+  const g = await b.page("kicks", ...(process.env["UPRIGHT"] ? ([390, 844] as const) : ([844, 390] as const)));
   await start(g, { "bb-career-sport": "nfl" });
   await g.go("/privacy", 1500);
   for (const [name, k] of ALL) {

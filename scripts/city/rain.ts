@@ -12,9 +12,31 @@ export interface Weather {
   fall: number;
   soak: number;
   gray: number;
+  /** How thick the fog stands, 0 to 1. Not there: none. */
+  fog?: number;
 }
 /** Off (the lead, Dec 28): no shower comes by itself. `rain=1` in the address still shows one. */
 export const SHOWERS: boolean = false;
+/**
+ * Some evenings are not dry (NEXT.md 131), and rarely: one day in eight it rains from about half past five until eight, one in eight a fog stands in the street.
+ * By the phone's own date, so it is the same evening however often he comes back. Looks only.
+ */
+export const EVENINGS: boolean = true;
+export type Evening = "" | "rain" | "fog";
+export const eveningOf = (day: number): Evening => {
+  const kind = (["", "rain", "", "", "", "fog", "", ""] as const)[((day % 8) + 8) % 8]!;
+  return kind === "rain" && !RAIN_EVENINGS ? "" : kind;
+};
+// (Rain waits for held umbrellas, a wet street and softer light: true brings its evenings back. Fog is on.)
+export const RAIN_EVENINGS: boolean = false;
+/** The phone's date as a number that goes up by one at its own midnight. */
+export const dayOf = (now: Date): number => Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000);
+export function eveningAt(hour: number, kind: Evening): Weather {
+  const on = (a: number, b: number, c: number, d: number) => step(a, b, hour) * (1 - step(c, d, hour));
+  if (kind === "rain") return { gray: 0.55 * on(16.6, 17.3, 20, 20.8), fall: on(17.1, 17.6, 19.7, 20.3), soak: on(17.2, 17.9, 20.4, 22) };
+  if (kind === "fog") return { gray: 0.12 * on(16.6, 17.6, 20.2, 21.2), fall: 0, soak: 0, fog: on(16.8, 17.8, 20, 21) };
+  return { gray: 0, fall: 0, soak: 0 };
+}
 /** One shower in each of these (seconds of play), at another moment every time, this long. */
 export const [EVERY, LONG] = [540, 75] as const;
 const step = (a: number, b: number, x: number) => {
@@ -37,15 +59,16 @@ export function weatherAt(secs: number, seed: number): Weather {
 }
 
 /** The numbers themselves, as the shaders have them. */
-export const weather = { fall: { value: 0 }, soak: { value: 0 }, gray: 0, t: { value: 0 }, /** This phone has trouble: no more showers. */ weak: false };
+export const weather = { fall: { value: 0 }, soak: { value: 0 }, fog: { value: 0 }, gray: 0, t: { value: 0 }, /** This phone has trouble: no more showers. */ weak: false };
 let skips = false;
 export function setWeather(w: Weather): void {
   // (Once it has begun it ends as it should; the next one doesn't come.)
-  if (w.gray + w.fall + w.soak < 0.001) skips = weather.weak;
+  if (w.gray + w.fall + w.soak + (w.fog ?? 0) < 0.001) skips = weather.weak;
   const k = skips ? 0 : 1;
   weather.fall.value = w.fall * k;
   weather.soak.value = w.soak * k;
   weather.gray = w.gray * k;
+  weather.fog.value = (w.fog ?? 0) * k;
 }
 
 // ── the ground ─────────────────────────────────────────────────────────────
@@ -113,6 +136,51 @@ export function drops(keep: Keep, n: { value: number }): THREE.Mesh {
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 5;
+  return mesh;
+}
+
+// ── fog ────────────────────────────────────────────────────────────────────
+/** How far off the three veils stand (feet), farthest first, so they are laid over each other in that order. */
+const VEILS = [150, 90, 50] as const;
+/**
+ * Three see-through rings that go with the eye: what stands behind one is paler, what stands in front of it is not. One draw, only while there is fog.
+ * (The walls carry their haze baked in: thickening that would have meant building the street again.)
+ */
+export function mist(keep: Keep, n: { value: number }): THREE.Mesh {
+  const [pos, ix]: [number[], number[]] = [[], []];
+  const ROUND = 32, TOP = 34;
+  VEILS.forEach((r, v) => {
+    for (let i = 0; i <= ROUND; i++) {
+      const a = (i / ROUND) * Math.PI * 2;
+      pos.push(Math.cos(a) * r, -2, Math.sin(a) * r, Math.cos(a) * r, TOP, Math.sin(a) * r);
+      if (i < ROUND) {
+        const k = v * (ROUND + 1) * 2 + i * 2;
+        ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+      }
+    }
+  });
+  const g = keep(new THREE.BufferGeometry());
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(ix);
+  const m = keep(
+    new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { n, fog: weather.fog, wt: weather.t },
+      vertexShader: `varying vec3 vP; void main() {
+        vP = position;
+        gl_Position = projectionMatrix * viewMatrix * vec4(position.x + cameraPosition.x, position.y, position.z + cameraPosition.z, 1.0);
+      }`,
+      fragmentShader: `uniform float n; uniform float fog; uniform float wt; varying vec3 vP;
+      void main() {
+        float thick = (1.0 - smoothstep(1.0, 24.0, vP.y)) * (0.86 + 0.14 * sin(atan(vP.z, vP.x) * 5.0 + wt * 0.11 + length(vP.xz)));
+        // (The low sun in it: warm by evening, not gray.)
+        gl_FragColor = vec4(mix(vec3(0.82, 0.48, 0.36), vec3(0.06, 0.07, 0.12), n), fog * 0.23 * thick);
+      }`,
+    }),
+  );
+  const mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
   return mesh;
 }
 

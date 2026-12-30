@@ -53,12 +53,7 @@ if (straight) dark.style.opacity = "1";
 const over = cover();
 // (The street he starts on, if it isn't Coral Street: its files are asked for now, beside Coral's, and not after them.)
 if (field) void Promise.all([import("./soft").then((m) => m.softFile("field")), import("./football-scene")]).catch(() => undefined);
-// (Hoops or Gym Street the same way. Nobody sees Coral Street then: it is not drawn, and nothing of it is waited for.)
-const gym = q.get("place") === "gym", away = gym || q.get("at") === "cage";
-if (away) void Promise.all([import("./soft").then((m) => m.softFile(gym ? "hoops-gym" : "hoops-street")), import("./hoops-scene")]).catch(() => undefined);
 await import("./corner");
-// (Before Coral Street's first frame: it draws only while he is there.)
-if (away) town.at = "hoops";
 const size = () => window.innerWidth > 50 && window.innerHeight > 50 && town.size?.(window.innerWidth, window.innerHeight);
 window.addEventListener("resize", size);
 window.addEventListener("orientationchange", () => setTimeout(size, 300));
@@ -125,8 +120,7 @@ const getHoops = () =>
 const getFoot = () => (foot ??= getHoops().then(() => import("./football")).catch((e) => ((foot = null), Promise.reject(e))));
 town.fetch = (to) => void (to === "field" ? getFoot() : to === "hoops" ? getHoops() : null)?.catch(() => undefined);
 // (Waited for under the cover. A download that hangs must not shut the town for good: cover.ts says when.)
-const eight = () => town.later?.().then(() => town.mark("the eight in full"));
-if (!away) await Promise.race([eight(), new Promise((ok) => setTimeout(ok, Math.max(0, COVER_MOST - (performance.now() - t0))))]);
+await Promise.race([town.later?.().then(() => town.mark("the eight in full")), new Promise((ok) => setTimeout(ok, Math.max(0, COVER_MOST - (performance.now() - t0))))]);
 times["coral"] = Math.round(performance.now() - t0);
 document.title = "walk";
 report.up();
@@ -150,7 +144,6 @@ if (!field) {
 }
 dark.style.opacity = "0";
 over.lift();
-if (away) void eight();
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
 // reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). At once: at a run he is at the top two seconds after the cover lifts.
 if (!field && !straight) void getFoot().catch(() => undefined);

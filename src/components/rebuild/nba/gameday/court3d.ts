@@ -2464,6 +2464,7 @@ export class Court3D {
     const home = (i: number) => (sim.ents[i]?.team ?? 0) === 0;
     const bench = arcadeMoves() && a && "bench" in a ? upFor(ev, (i) => sim.ents[i]?.team as 0 | 1 | undefined) : null;
     if (bench) (a as ArcadeSet["arena"]).bench(bench.team, bench.k);
+    if (ev.k === "sub" && arcadeMoves() && a && "subIn" in a) (a as ArcadeSet["arena"]).subIn(ev.team);
     // (Words of the arcade game's own, that not every copy of it says yet: a jump at a shot, and a dive on the floor.)
     const own = ev as unknown as { k: string; n: number; e: number; on?: number; how?: string; hit?: number; early?: boolean; ok?: boolean; T?: number; dx?: number; dy?: number };
     if (own.k === "up") this.rigs[own.e]?.rises(own.how === "chase", own.hit ?? 12, !!own.early, this.rigs[own.on ?? -1]?.root.position, this.ctx.rim);
@@ -2965,7 +2966,7 @@ export class Court3D {
     else if (arcadeMoves()) {
       // (Whoever has it, is shooting it or is about to catch it stays where the game has him.)
       const at = this.room.step(
-        sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp(((e.pl.wt ?? 212) - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0), star: e.shot?.kind === "layup" || e.shot?.kind === "dunk", drawn: this.rigs[i]!.root.position.x + this.rigs[i]!.hipOff.x })),
+        sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp(((e.pl.wt ?? 212) - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0), wide: e.jump <= 0 && !e.down && b.state !== "loose", star: e.shot?.kind === "layup" || e.shot?.kind === "dunk", drawn: this.rigs[i]!.root.position.x + this.rigs[i]!.hipOff.x })),
         dt,
         // (Where the game goes on without a stop the ball changes hands and nobody is put anywhere: they keep the room they had.)
         this.snap || (this.swing <= dt && !(sim.arc?.rules as { flow?: boolean } | undefined)?.flow),

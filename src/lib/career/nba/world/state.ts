@@ -22,6 +22,8 @@ export interface Offer {
 }
 
 export interface HsState {
+  /** What he is playing through (new look): fewer minutes in the next game. */
+  hurt?: string;
   school: string;
   c: string;
   c2: string;
@@ -73,6 +75,8 @@ export interface Bracket {
 
 export interface CollegeState {
   s: number;
+  /** A season drawn in the new look: nobody three times, home and away (college.ts weekPairs). */
+  fair?: 1;
   /** Class year 1…4. */
   yr: number;
   wk: number;

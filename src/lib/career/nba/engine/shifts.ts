@@ -169,7 +169,7 @@ export class Coach {
     this.kept = false;
     this.e.sendOn();
     if (s.on.includes(this.i) && !this.was && (this.hold || this.decided || this.enough)) {
-      const rest = s.inp.order.filter((x) => !s.on.includes(x) && s.st[x]![BX.pf]! < 6);
+      const rest = s.inp.order.filter((x) => !s.on.includes(x) && s.st[x]![BX.pf]! < (this.e.foulOut ?? 6));
       if (rest.length) this.e.trade(this.side, this.i, this.like(rest));
       this.kept = true;
     }
@@ -219,7 +219,7 @@ export class Coach {
     const five = this.grid[s];
     if (!five || !five.includes(this.i)) return;
     const { inp, st } = this.e.sides[this.side];
-    const rest = inp.order.slice(0, 10).filter((x) => !five.includes(x) && st[x]![BX.pf]! < 6);
+    const rest = inp.order.slice(0, 10).filter((x) => !five.includes(x) && st[x]![BX.pf]! < (this.e.foulOut ?? 6));
     if (rest.length) five[five.indexOf(this.i)] = this.like(rest);
   }
 
@@ -229,7 +229,7 @@ export class Coach {
    */
   sit(now: { per: number; left: number; lead: number; pf: number; legs: number; on: number; shift: number; plays: number }): Out | { k: "more"; text: string } | null {
     const { per, left, lead, pf } = now;
-    if (pf >= 6) return { k: "fouledOut", text: "Six fouls. Your night is over." };
+    if (pf >= (this.e.foulOut ?? 6)) return { k: "fouledOut", text: `${this.e.foulOut === 5 ? "Five" : "Six"} fouls. Your night is over.` };
     const plan = this.e.planned(this.side, left, lead, { i: this.i, n: pf });
     if (!plan.on.includes(this.i)) {
       if (this.e.planned(this.side, left, lead, { i: this.i, n: 0 }).on.includes(this.i)) return { k: "fouls", text: `${pf} fouls. Coach is saving you for later.` };

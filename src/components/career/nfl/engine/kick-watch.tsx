@@ -28,7 +28,7 @@ const WIDE = 5.4;
 const spot = (yl: number) => (yl === 50 ? "midfield" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
 /** What it is: "4th & 6 on own 36", or a kick on an earlier down because the clock is running out. */
 export const why = (k: Kick) => (k.kind === "xp" ? "After the touchdown" : k.kind === "ko" ? "Kickoff" : k.togo ? `4th & ${k.togo} on ${spot(k.yl)}` : `${k.left} ${k.left === 1 ? "second" : "seconds"} left`);
-export const what = (k: Kick) => (k.kind === "xp" ? (k.ours ? "Our extra point" : "Their extra point") : k.kind === "ko" ? (k.onside ? (k.ours ? "We try to get it back" : "Watch the short one") : k.ours ? "We kick off" : "They kick off") : k.kind === "fg" ? `${k.far}-yard field goal${k.forWhat ? ` to ${k.forWhat}` : ""}` : k.ours ? "We punt" : "They punt");
+export const what = (k: Kick) => (k.kind === "xp" ? (k.ours ? "Our extra point" : "Their extra point") : k.kind === "ko" ? (k.onside ? (k.ours ? "We try to get it back" : "Watch the short one") : k.ours ? "We kick off" : "They kick off") : k.kind === "fg" ? `${k.ours ? "Our" : "Their"} ${k.far}-yard field goal${k.forWhat ? ` to ${k.forWhat}` : ""}` : k.ours ? "We punt" : "They punt");
 
 /** Where the ball comes down: over the bar, wide of it, short of it, or as far down the field as he punted it. */
 export function landing(k: Kick): { x: number; y: number; peak: number; short: boolean } {
@@ -112,6 +112,8 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
       if (dead || !m.canStage()) return;
       const lent = m.borrowStage(cv);
       [st, cv, back] = [lent.stage, lent.canvas, lent.back];
+      // (The last touchdown may still be on the signs: right for the extra point after our own, wrong for every other kick.)
+      if (!(kick.kind === "xp" && kick.ours)) st.quiet();
     });
     return () => {
       dead = true;

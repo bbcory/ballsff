@@ -7,6 +7,7 @@
  * fired or leave. After each season: stay, transfer through the portal, or declare (football: three
  * years out of high school).
  */
+import { fixOn } from "../../fixes";
 import { fairClimb } from "../../fair";
 import { buildAttrs } from "@/lib/rebuild/ratings";
 import { archetypeFor, ovrFrom } from "@/lib/rebuild/positions";
@@ -66,7 +67,13 @@ export function collegeYear(w: NflWorld, p: CareerPlayer, ab: string, year: numb
   if (rival) rival = grownRival(rival, w.seed, year);
   else rival = makeRival(w.seed, ab, pos, overallNow(p), year, rivalId);
   roster.push(rival);
-  const run = newRun(year, scheduleFor(w.seed, ab, year, strength));
+  if (fixOn("mates")) {
+    // The men who were there last year are back, a year on, and the rival is in the same year of school as him, wherever he goes.
+    if (prev && prev.ab === ab) roster.splice(0, roster.length, ...carried(prev, roster, w.seed, year));
+    else if (prev) Object.assign(rival, { exp: Math.min(3, prev.years), age: 18 + Math.min(3, prev.years) });
+  }
+  const games = scheduleFor(w.seed, ab, year, strength);
+  const run = newRun(year, fixOn("schedule") ? twelve(w.seed, ab, year, strength, games) : games);
   const keep = prev && prev.ab === ab;
   const col: ColState = {
     ab,
@@ -116,6 +123,32 @@ function grownRival(r: Player, seed: number, year: number): Player {
   return { ...r, a, ovr: ovrFrom(r.p, a), exp: r.exp + 1, age: r.age + 1 };
 }
 
+/**
+ * Last year's room a year older, less the men who used up their four years and the best of the third-years, who leave early.
+ * Each hole is filled by this year's best man at the spot, as a freshman. The rival is already in `fresh`.
+ */
+export function carried(prev: ColState, fresh: Player[], seed: number, year: number): Player[] {
+  const back = prev.roster
+    .filter((x) => x.id !== prev.rival && x.exp < 4 && !(x.exp >= 3 && x.ovr >= 80))
+    .map((x) => {
+      const rng = rngFor(seed, "back", x.id, year), up = 1 + rng.int(3), a = { ...x.a };
+      for (const k of Object.keys(a) as (keyof typeof a)[]) a[k] = clamp((a[k] ?? 50) + up, 25, 92);
+      return { ...x, a, ovr: ovrFrom(x.p, a), exp: x.exp + 1, age: x.age + 1 };
+    });
+  const rival = fresh.filter((x) => x.id === prev.rival);
+  const taken = new Set(back.map((x) => x.j));
+  const news: Player[] = [];
+  for (const pos of new Set(fresh.map((x) => x.p))) {
+    const room = fresh.filter((x) => x.p === pos && x.id !== prev.rival);
+    for (const x of room.sort((a, b) => b.ovr - a.ovr).slice(0, Math.max(0, room.length - back.filter((y) => y.p === pos).length))) {
+      const j = taken.has(x.j) ? wearNumber("nfl", x.p, "college", taken, mixSeed(seed, `num:${x.id}`)) : x.j;
+      taken.add(j);
+      news.push({ ...x, j, exp: 0, age: 18 });
+    }
+  }
+  return [...back, ...news, ...rival];
+}
+
 /** His regular season from the league schedule. */
 function scheduleFor(seed: number, ab: string, year: number, strength: Record<string, number>): SchedGame[] {
   const sched = collegeSchedule(seed, year);
@@ -135,6 +168,36 @@ function scheduleFor(seed: number, ab: string, year: number, strength: Record<st
       ...(rival ? { name: rival, stakes: `Rivalry game: ${rival}` } : {}),
     });
   });
+  return out;
+}
+
+/**
+ * Twelve games, six at home: a week off gets a game against a school that has the week off too where one does, and home
+ * sides are swapped until they're even (rivalries last). His games only: the rest of the country plays as it did.
+ */
+export function twelve(seed: number, ab: string, year: number, strength: Record<string, number>, games: SchedGame[]): SchedGame[] {
+  const sched = collegeSchedule(seed, year), rng = rngFor(seed, "twelve", ab, year);
+  const out = games.map((g) => ({ ...g }));
+  const met = new Set(out.map((g) => g.vs.ab));
+  for (let wk = 1; wk <= sched.length && out.length < 12; wk++) {
+    if (out.some((g) => weekOf(g) === wk)) continue;
+    const busy = new Set((sched[wk - 1] ?? []).flat());
+    const others = schoolsIn(year).map((s) => s.ab).filter((x) => x !== ab && !met.has(x) && !sameConf(ab, x, year));
+    const free = others.filter((x) => !busy.has(x)), pool = rng.shuffle(free.length ? free : others);
+    const vs = pool[0];
+    if (!vs) continue;
+    met.add(vs);
+    out.push({ id: `g:${year}:c:${wk}`, when: `Week ${wk}`, vs: tagOf(school(vs)), str: strength[vs] ?? 60, home: true, kind: "reg" });
+  }
+  out.sort((a, b) => weekOf(a) - weekOf(b));
+  const half = Math.floor(out.length / 2);
+  for (const list of [out.filter((g) => !g.name), out.filter((g) => g.name)]) {
+    for (const g of rng.shuffle(list)) {
+      const home = out.filter((x) => x.home).length;
+      if (g.home && home > out.length - half) g.home = false;
+      else if (!g.home && home < half) g.home = true;
+    }
+  }
   return out;
 }
 

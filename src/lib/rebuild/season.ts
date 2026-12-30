@@ -765,6 +765,13 @@ function seedsAtWildCard(save: RebuildSave) {
   return playoffSeeds(save);
 }
 
+/** The first round again, from the standings as they now are: for a last week's result that came in after it was drawn. Nothing once it is under way. */
+export function redoWildCard(save: RebuildSave) {
+  if (save.week !== WILD_CARD || gamesInWeek(save, WILD_CARD).some(isPlayed)) return;
+  save.schedule = save.schedule.filter((g) => g.po !== 1);
+  buildPlayoffRound(save, WILD_CARD);
+}
+
 function buildPlayoffRound(save: RebuildSave, week: number) {
   if (gamesInWeek(save, week).length) return;
   const seeds = seedsAtWildCard(save);

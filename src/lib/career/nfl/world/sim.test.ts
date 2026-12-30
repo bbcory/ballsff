@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { forceArcade } from "@/lib/rebuild/arcade";
+import { FIX } from "../../fixes";
 import type { FootballPos, GameAsk, GameResult, Level } from "../../contract";
 import { makeRoster } from "./roster";
 import { gradeLine, quickScore, simCareerGame, type Line } from "./sim";
@@ -124,4 +126,21 @@ describe("career football sim", () => {
     expect(fav / 400).toBeGreaterThan(0.55);
     expect(fav / 400).toBeLessThan(0.8);
   });
+});
+
+describe("overtime when he doesn't play it", () => {
+  it("ends every school game with a winner, and leaves every other game as it was", () => {
+    const games = Array.from({ length: 300 }, (_, g) => ask("WR", 68, 66, 66, "hs", g));
+    const run = () => games.map((a) => simCareerGame(a).score.join("-"));
+    forceArcade(true);
+    FIX.overtime = false;
+    const was = run();
+    FIX.overtime = true;
+    const now = run();
+    forceArcade(false);
+    const level = (s: string) => s.split("-")[0] === s.split("-")[1];
+    expect(was.filter(level).length).toBeGreaterThan(0);
+    expect(now.filter(level)).toEqual([]);
+    expect(now.filter((_, i) => !level(was[i]!))).toEqual(was.filter((s) => !level(s)));
+  }, 120_000);
 });
