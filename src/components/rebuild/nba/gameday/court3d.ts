@@ -10,6 +10,7 @@
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
 import { landing } from "@/lib/rebuild/nba/play/bigman";
+import { upFor } from "./bench-ups";
 import { PlayFaces } from "./play-faces";
 import { SceneFaces, type SceneLooks } from "./scene-faces";
 import { courtRenderer, keepCourtSurface } from "./court-surface";
@@ -2459,6 +2460,8 @@ export class Court3D {
     const a = this.arena;
     // The crowd is the home team's (team 0 in a game, the offense on the practice floor).
     const home = (i: number) => (sim.ents[i]?.team ?? 0) === 0;
+    const bench = arcadeMoves() && a && "bench" in a ? upFor(ev, (i) => sim.ents[i]?.team as 0 | 1 | undefined) : null;
+    if (bench) (a as ArcadeSet["arena"]).bench(bench.team, bench.k);
     // (Words of the arcade game's own, that not every copy of it says yet: a jump at a shot, and a dive on the floor.)
     const own = ev as unknown as { k: string; n: number; e: number; on?: number; how?: string; hit?: number; early?: boolean; ok?: boolean; T?: number; dx?: number; dy?: number };
     if (own.k === "up") this.rigs[own.e]?.rises(own.how === "chase", own.hit ?? 12, !!own.early, this.rigs[own.on ?? -1]?.root.position, this.ctx.rim);
