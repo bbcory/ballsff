@@ -14,12 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: next5-30, n: 1, sha: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
-          - { kind: load, version: live-vs-next5, n: 1, times: 3, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
-          - { kind: appopen, version: live-vs-next5, n: 1, times: 3, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
-          - { kind: tour, version: next5-night, n: 1, tour: 1, hours: night, sha: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
-          - { kind: rooms, version: next5, n: 1, rooms: "fresh-cuts,drip-shop", hours: day, sha: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
-          - { kind: street, version: next5, n: 1, sha: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
+          - { kind: deep, version: next5-moon-xray, n: 1, sha: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
     steps:
       - uses: actions/checkout@v4
         with:

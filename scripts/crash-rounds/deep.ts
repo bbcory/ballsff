@@ -29,7 +29,7 @@ const hook = () => {
   const blit = G.blitFramebuffer;
   G.blitFramebuffer = function (...a: any[]) { blit.apply(this, a); if (w.__count) look(this, this.getParameter(this.DRAW_FRAMEBUFFER_BINDING), Math.abs(a[6] - a[4]), Math.abs(a[7] - a[5])); };
 };
-for (const what of ["rocket", "moon", "xray"]) {
+for (const what of ["moon", "xray"]) {
   const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
   await c.addInitScript(hook);
@@ -40,13 +40,13 @@ for (const what of ["rocket", "moon", "xray"]) {
     await p.goto(`http://127.0.0.1:5261/park/deep3.html?take=${what}`, { timeout: 200000 });
     await p.waitForFunction(() => document.title === "up", null, { timeout: 180000 });
     await p.waitForTimeout(2000);
-    await p.evaluate(() => (window as any).go());
-    const moments = what === "xray" ? [1.2, 1.4, 1.6, 1.8, 2.0] : what === "rocket" ? [0.25, 0.4, 0.55, 0.7, 0.85] : [0.3, 0.45, 0.6, 0.75, 0.9];
+    const moments = what === "xray" ? [0.45, 0.6, 0.75, 0.85, 0.95] : [0.3, 0.45, 0.6, 0.75, 0.9];
+    await p.evaluate((a: number) => ((window as any).__at = a, (window as any).go()), moments[0]!);
     for (let i = 0; i < 5; i++) {
       if (i) await p.evaluate((a: number) => (window as any).on(a), moments[i]);
       await p.waitForFunction(() => document.title === "seen", null, { timeout: 120000 });
       await p.evaluate(() => { const w = window as any; w.__seen = { read: 0, bad: 0, big: 0, top: 0, size: "" }; w.__count = true; });
-      await p.waitForTimeout(700);
+      await p.waitForTimeout(1200);
       const s = await p.evaluate(() => { const w = window as any; w.__count = false; return w.__seen; });
       await p.screenshot({ path: `${out}/${what}-${i + 1}.png`, scale: "device", timeout: 60000 });
       console.log(`SUMMARY ${what} ${i + 1}: ${s.read ? `buffers read ${s.read} (${s.size}), bad or endless dots ${s.bad}, 8 times white or more ${s.big}, brightest ${s.top.toFixed(1)}` : "NOT MEASURED (no buffer of fractions was resolved while frozen)"}${errs.length ? " ERR " + errs[0] : ""}`);
