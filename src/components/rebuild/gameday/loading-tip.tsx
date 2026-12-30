@@ -34,6 +34,15 @@ export function tipFor(kinds: readonly TipKind[], n: number): string {
 /** Pure: what fits a basketball game of so many men. */
 export const hoopTips = (o: { men: number; park: boolean; swipes: boolean }): TipKind[] => ["hoops", ...(o.swipes ? (["swipes"] as const) : []), ...(o.men > 2 ? (["mates"] as const) : []), ...(o.park && o.men === 6 ? (["three"] as const) : [])];
 
+/** One wait can have two screens (the field, then the men coming out): the second says what the first did, for so long (ms). */
+const SAME = 20_000;
+let last: { tip: string; at: number } | null = null;
+/** Pure but for that memory: the line for a screen that opens at `now`. */
+export function sameOr(now: number, kinds: readonly TipKind[], pick: () => number): string {
+  const fits = kinds.some((k) => (TIPS[k] as readonly string[]).includes(last?.tip ?? ""));
+  if (!last || !fits || now - last.at > SAME) last = { tip: tipFor(kinds, pick()), at: now };
+  return last.tip;
+}
 const KEY = "bb-loading-tip";
 function next(): number {
   try {
@@ -47,10 +56,13 @@ function next(): number {
 
 /** (It comes a moment later than the word above it: whoever is in at once isn't shown a line he can't read.) */
 export function LoadingTip({ kinds }: { kinds: readonly TipKind[] }) {
-  const [tip] = useState(() => (arcadeOn() ? tipFor(kinds, next()) : ""));
+  const [{ tip, again }] = useState(() => {
+    const before = last, now = arcadeOn() ? sameOr(performance.now(), kinds, next) : "";
+    return { tip: now, again: !!before && before === last };
+  });
   if (!tip) return null;
   return (
-    <span data-tip-line="" className="block max-w-[34ch] animate-in fade-in text-balance text-center font-sans text-[15px] font-semibold leading-snug text-foreground delay-500 duration-300 fill-mode-both motion-reduce:animate-none">
+    <span data-tip-line="" className={`block max-w-[34ch] text-balance text-center font-sans text-[15px] font-semibold leading-snug text-foreground ${again ? "" : "animate-in fade-in delay-500 duration-300 fill-mode-both motion-reduce:animate-none"}`}>
       {tip}
     </span>
   );

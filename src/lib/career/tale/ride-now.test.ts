@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FiledFact } from "../contract";
-import { rideFor } from "./ride";
-import { keepSeen, rideNow, rideSeen } from "./ride-now";
+import { RIDE, rideFor } from "./ride";
+import { keepSeen, rideNow, rideSeen, rideStanding } from "./ride-now";
 
 const f = (k: string, at: number): FiledFact => ({ k, s: 1, at });
 describe("career, what the ride knows", () => {
@@ -17,5 +17,18 @@ describe("career, what the ride knows", () => {
       keepSeen("x", first.id, s);
       expect(rideFor(rideNow("nba", stage, [], false, rideSeen("x", s)))!.id).not.toBe(first.id);
     }
+  });
+});
+
+describe("how the sender stands", () => {
+  it("near, cold, stopped talking, and nobody said", () => {
+    expect(rideStanding("nfl", { friend: 60, rival: -40 })).toEqual({ friend: "close", rival: "cold" });
+    expect(rideStanding("nba", { friend: 60 }, { tay: { silent: true } })).toEqual({ friend: "gone" });
+    expect(rideStanding("nfl", { friend: 0 })).toEqual({});
+  });
+  it("the cold lines can now come", () => {
+    for (const sport of ["nfl", "nba"] as const)
+      for (const who of ["friend", "rival"] as const)
+        expect(rideFor({ sport, stage: "pro", turn: 0, standing: { [who]: "cold" }, seen: RIDE.filter((m) => !(m.from === who && m.standing?.includes("cold"))).map((m) => m.id), last: { won: true, night: "middling", started: true } }), `${sport} ${who}`).toBeDefined();
   });
 });

@@ -8,6 +8,7 @@ import type { RebuildSave } from "@/lib/rebuild/season";
 import type { Player } from "@/lib/rebuild/types";
 import type { CareerPlayer } from "../../contract";
 import { meId } from "../world/roster";
+import { joinsAs } from "../world/nums";
 import { rngFor } from "../world/util";
 
 export const ROOM = [
@@ -26,11 +27,10 @@ export function seatRoom(save: RebuildSave, p: CareerPlayer, seed: number): void
     const at = rng.int(2 ** 31);
     let want = low - m.under, a = buildAttrs(me.p, want, {}, at);
     while (ovrFrom(me.p, a) >= low && want > 20) a = buildAttrs(me.p, --want, {}, at);
-    let num = 1 + rng.int(98);
-    while (worn.has(String(num))) num = 1 + (num % 98);
-    worn.add(String(num));
+    const num = joinsAs(m.id, me.p, "pro", worn, seed);
+    worn.add(num);
     const ovr = ovrFrom(me.p, a);
-    const man: Player = { id: m.id, n: m.name, p: me.p, t: me.t, j: String(num), age: m.age, ht: me.ht, wt: me.wt, col: "", exp: m.exp, dy: 0, dr: 0, dp: 0, h: "", e: "", ovr, pot: ovr, dev: 0, arch: archetypeFor(me.p, a), a, st: m.st };
+    const man: Player = { id: m.id, n: m.name, p: me.p, t: me.t, j: num, age: m.age, ht: me.ht, wt: me.wt, col: "", exp: m.exp, dy: 0, dr: 0, dp: 0, h: "", e: "", ovr, pot: ovr, dev: 0, arch: archetypeFor(me.p, a), a, st: m.st };
     save.players.push(man);
   }
 }

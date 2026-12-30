@@ -1204,7 +1204,11 @@ export class PlaySim {
     const lined = this.gap?.me === c.id && e.id === this.gap.foe && this.gap.said?.k !== "through";
     if (lined) p = Math.min(0.97, p + HOLE.lined);
     else if (this.gap?.me === c.id && timed && fits === 2 && !held && mv!.worth >= HOLE.fresh) p = 0;
-    if (!hauled && this.o.rng.next() >= p && !(sure && this.luck(TACKLE.again(sure) * (e.role.startsWith("DL") ? 1 : COVER.grip)))) {
+    // (The same one roll as before, kept so it can be said honestly when FIRE made the difference. Nothing more is rolled and nothing changes.)
+    const roll = hauled ? 1 : this.o.rng.next();
+    const fired = !this.arc || hauled || p <= 0.1 || p >= 0.97 ? 0 : (this.lit.o ? FIRE.tackle + (mv && fits > 0 ? FIRE.move * mv.worth : 0) : 0) - (this.lit.d ? FIRE.tackle * 0.7 : 0);
+    const hold = (held ? 0.3 : 1) * (stripping ? 0.62 : 1);
+    if (!hauled && roll >= p && !(sure && this.luck(TACKLE.again(sure) * (e.role.startsWith("DL") ? 1 : COVER.grip)))) {
       // He gets away.
       if (mv && fits > 0) {
         const clean = timed && fits === 2;
@@ -1235,6 +1239,7 @@ export class PlaySim {
       }
       if (sure && !e.role.startsWith("DL")) e.stun *= 1 - COVER.back(sure);
       e.how = undefined;
+      if (fired > 0 && roll < p + fired * hold) this.say(`fired:broke:${c.id}`);
       return false;
     }
     // (One man alone has hold of him: as long as he keeps pushing forward he takes him along for a few steps.)
@@ -1248,6 +1253,7 @@ export class PlaySim {
       return false;
     }
     c.pose = "down";
+    if (fired < 0 && roll >= p + fired * hold) this.say(`fired:tackle:${e.id}`);
     this.fire(e, "tackle");
     const flipped = mv?.kind === "hurdle" && fits === 0;
     const big = (hit && this.t - this.lungeAt <= ARC.hitPerfect) || flipped;
@@ -5014,7 +5020,8 @@ export class PlaySim {
     // (A person's corner who didn't stop it: caught. Losing it was his, not the dice's.)
     // (Five on five, and one man against one: a ball ends in one of three. The whole eleven's passing stays as it was. He mistimed it, the man on him won it, or he has it. With nobody on him and his hands there in time it is a catch, always. Cory, Dec 27.)
     const three = this.arc && !!(this.o.cleanHands || this.field || this.oo), alone = three && !gd && !(d && odds.contested) && dR <= 1.9, early = three && gap < 90 && !grabbed;
-    if (duel ? !duel.got && !(alone && !early) : gd ? false : rng.next() >= clamp(p, 0.03, 0.995) && !alone) {
+    const dice = duel || gd ? 0 : rng.next();
+    if (duel ? !duel.got && !(alone && !early) : gd ? false : dice >= clamp(p, 0.03, 0.995) && !alone) {
       if (alone) return this.finish({ ...base, kind: "inc", note: "Too early" });
       if (d && (smothered || (three && odds.contested && !early) || dD < 1.7)) {
         this.fire(d, "breakup");
@@ -5047,6 +5054,7 @@ export class PlaySim {
     // The rushers a screen let through have to stop, turn and chase.
     if (this.o.play.kind === "screen") for (const e of this.ents) if (e.side === "d" && e.pose === "rush") e.readAt = this.t + 0.7 * (1 - this.keyed * 0.3);
     this.events.push("catch");
+    if (this.arc && this.lit.o && contested && !duel && !gd && !alone && !smothered && !air.lid && dice >= clamp(Math.max(p - FIRE.catch, promise), 0.03, 0.995)) this.say(`fired:catch:${r.id}`);
     // How he caught it, for the screen: laid out for it, up over a defender, one hand, toes in, or in stride.
     const style = catchLook({ dR, contested, kind: air.kind, x: air.x1, y: air.y1, hands: A(r.p, "cth", 70), up: r.p.way === "up", toes: toesIn(this, r, air.x1, air.y1) });
     const secs = SECURE[style] * ((place === 2 || way === 2) && style !== "dive" ? 0.5 : 1);

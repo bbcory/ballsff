@@ -43,6 +43,12 @@ export function cleanSay(said: unknown): { w: number; n: number } | null {
   return isSeat(w) && typeof n === "number" && Number.isInteger(n) && n >= 0 && n < SAYS.length ? { w, n } : null;
 }
 
+/**
+ * Four at the Lot: football Park's games are for two phones, so with two or more friends at the gate he picks one, and the others go in
+ * as a pair of their own. (Four in one football game would be a new game link for four phones: not built.)
+ */
+export const picksOne = (gate: GateName, atGate: number): boolean => gate === "lot" && atGate >= 2;
+
 /** What a friend's phone says of itself. */
 export interface Them {
   ht: number;
@@ -104,17 +110,22 @@ export function walkingFrom(s: RoomState | null, me: string, wire: Wire, hidden:
  */
 export const GATE = { window: 10_000, again: 1000, quiet: 4000 } as const;
 export type GateName = "cage" | "lot";
+/**
+ * Four at the Cage: Park's room holds three against the computer, so with three friends beside him the maker's room opens with people on
+ * both teams (two and two, the computer's one man each). The room shares them out as they come. `atGate`: friends at his gate, not him.
+ */
+export const bothTeams = (gate: GateName, atGate: number): boolean => gate === "cage" && atGate >= 3;
 export const GATES: Record<GateName, string> = { cage: "the Cage", lot: "the Lot" };
 const gateName = (v: unknown): GateName | "" => (v === "cage" || v === "lot" ? v : "");
 export const gateChannel = (code: string) => `gate-${code}`;
-export type GateSaid = { y: "at"; w: number; gate: GateName | "" } | { y: "go"; w: number; gate: GateName; park: string };
+export type GateSaid = { y: "at"; w: number; gate: GateName | "" } | { y: "go"; w: number; gate: GateName; park: string; to?: number };
 /** Heard from another phone: taken only if it is exactly one of the two. */
 export function cleanGate(said: unknown): GateSaid | null {
-  const { y, w, gate, park } = (said ?? {}) as { y?: unknown; w?: unknown; gate?: unknown; park?: unknown };
+  const { y, w, gate, park, to: one } = (said ?? {}) as { y?: unknown; w?: unknown; gate?: unknown; park?: unknown; to?: unknown };
   if (!isSeat(w)) return null;
   if (y === "at") return { y, w, gate: gateName(gate) };
   const to = gateName(gate);
-  if (y === "go" && to && typeof park === "string" && park.length === ROOM.codeLength && cleanCode(park) === park) return { y, w, gate: to, park };
+  if (y === "go" && to && typeof park === "string" && park.length === ROOM.codeLength && cleanCode(park) === park && (one === undefined || isSeat(one))) return { y, w, gate: to, park, ...(one === undefined ? {} : { to: one }) };
   return null;
 }
 export interface Gate {
@@ -122,7 +133,7 @@ export interface Gate {
   mine: GateName | "";
   theirs: Record<number, { gate: GateName | ""; heard: number }>;
   /** The friend has tapped Go in: their Park room, and until when Join shows. */
-  asked: { park: string; until: number } | null;
+  asked: { park: string; until: number; from: number } | null;
   /** A code already joined or let pass: it is said more than once and must not come back. */
   done: string;
 }
@@ -130,13 +141,16 @@ export const noGate = (): Gate => ({ mine: "", theirs: {}, asked: null, done: ""
 export function gateHear(g: Gate, said: GateSaid, me: number, now: number): Gate {
   if (said.w === me) return g;
   if (said.y === "at") return { ...g, theirs: { ...g.theirs, [said.w]: { gate: said.gate, heard: now } } };
+  // (Meant for one of the others: at the Lot four friends go in as two pairs.)
+  if (said.to !== undefined && said.to !== me) return g;
   // (Only somebody standing at the gate is asked.)
   if (g.mine !== said.gate || said.park === g.done || g.asked?.park === said.park) return g;
-  return { ...g, asked: { park: said.park, until: now + GATE.window } };
+  return { ...g, asked: { park: said.park, until: now + GATE.window, from: said.w } };
 }
 /** What the gate shows just now: nothing (null), which friends are there, and the room to join if one is offered. */
-export function gateNow(g: Gate, now: number): { at: GateName; friends: number[]; join: string | null } | null {
+export function gateNow(g: Gate, now: number): { at: GateName; friends: number[]; join: string | null; from?: number } | null {
   if (!g.mine) return null;
   const friends = Object.entries(g.theirs).flatMap(([w, t]) => (t.gate === g.mine && now - t.heard < GATE.quiet ? [Number(w)] : []));
-  return { at: g.mine, friends, join: g.asked && now < g.asked.until ? g.asked.park : null };
+  const asked = g.asked && now < g.asked.until ? g.asked : null;
+  return { at: g.mine, friends, join: asked?.park ?? null, ...(asked ? { from: asked.from } : {}) };
 }

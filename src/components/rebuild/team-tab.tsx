@@ -23,6 +23,7 @@ import { LineupField } from "./lineup-field";
 import type { FormId, Slot as PlaySlot } from "@/lib/rebuild/play/design";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Delta, Flag, Ghost, Plate, PlayerRow, SecLink, Section, StatStrip, Tabs } from "./ui";
+import { stampOf } from "./use-save";
 
 export type TeamView = "lineup" | "depth" | "roster" | "plan" | "staff";
 
@@ -136,8 +137,8 @@ function LineupView({ save, update, openPlayer, openRoom }: { save: RebuildSave;
   const roster = rosterOf(save, me);
   const depth = depthOf(save, me);
   const lineup = lineupFrom(depth, roster);
-  const ranks = useMemo(() => leagueRanks(save)[me], [save, me]);
-  const rooms = useMemo(() => leagueRooms(save)[me], [save, me]);
+  const ranks = useMemo(() => leagueRanks(save)[me], [save, me, stampOf(save)]);
+  const rooms = useMemo(() => leagueRooms(save)[me], [save, me, stampOf(save)]);
   const warnings = lineupWarnings(depth, roster);
   // The player lineupFrom actually starts in a slot: walk the position's starters in order.
   const starterAt = (s: Slot): Player | undefined => {
@@ -338,7 +339,7 @@ function DepthView({ save, update, openPlayer, pos, setPos }: { save: RebuildSav
   const out = roster.filter((p) => p.p === pos && !isActive(p));
   const starters = pos === "RB" ? 2 : STARTERS[pos];
   const warnings = lineupWarnings(depth, roster);
-  const rooms = useMemo(() => leagueRooms(save)[me], [save, me]);
+  const rooms = useMemo(() => leagueRooms(save)[me], [save, me, stampOf(save)]);
   const room = pos === "K" || pos === "P" ? undefined : rooms?.[pos];
   const warn = warnings.filter((w) => w.pos === pos);
   const move = (id: string, dir: -1 | 1) =>

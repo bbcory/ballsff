@@ -11,6 +11,7 @@
  */
 import { landing } from "@/lib/rebuild/nba/play/bigman";
 import { upFor } from "./bench-ups";
+import { HandsOff } from "./hands-off";
 import { PlayFaces } from "./play-faces";
 import { SceneFaces, type SceneLooks } from "./scene-faces";
 import { courtRenderer, keepCourtSurface } from "./court-surface";
@@ -2778,6 +2779,7 @@ export class Court3D {
   private staged: ShowCam | null = null;
   private readonly faces = new SceneFaces();
   private readonly playFaces = new PlayFaces();
+  private readonly handsOff = new HandsOff();
   /** Whether this phone draws the arcade building well enough for one. */
   get canStage() {
     return !!this.arc && !!this.arena && this.quality <= 1;
@@ -2963,7 +2965,7 @@ export class Court3D {
     else if (arcadeMoves()) {
       // (Whoever has it, is shooting it or is about to catch it stays where the game has him.)
       const at = this.room.step(
-        sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp(((e.pl.wt ?? 212) - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0), star: e.shot?.kind === "layup" || e.shot?.kind === "dunk", drawn: this.rigs[i]!.root.position.x + this.rigs[i]!.hipOff.x })),
+        sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp(((e.pl.wt ?? 212) - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0), wide: e.jump <= 0 && !e.down && b.state !== "loose", star: e.shot?.kind === "layup" || e.shot?.kind === "dunk", drawn: this.rigs[i]!.root.position.x + this.rigs[i]!.hipOff.x })),
         dt,
         // (Where the game goes on without a stop the ball changes hands and nobody is put anywhere: they keep the room they had.)
         this.snap || (this.swing <= dt && !(sim.arc?.rules as { flow?: boolean } | undefined)?.flow),
@@ -3062,6 +3064,8 @@ export class Court3D {
       this.rigs[i]!.sway?.step(dt, this.snap);
     }
     if (arcadeMoves() && !this.staged) this.post.arms(this.rigs, holder);
+    // (Nobody's arm in somebody else. Not whoever has the ball, shoots, is in the air or about to catch, nor what two of them do together.)
+    if (arcadeMoves() && !this.staged) this.handsOff.step(sim.ents.map((e, i) => { const built = this.rigs[i]?.built ?? null, on = built?.playing ?? ""; return { built, free: i !== holder && !e.shot && e.jump <= 0 && !(b.state === "pass" && b.to === i) && !/^[ekp]_/.test(on) }; }), dt, this.snap);
     this.showGuest(sim, cx);
 
     // Ball: where his hands have it while he holds it, otherwise where the game says.

@@ -11,7 +11,7 @@ const dbg = 9840 + Math.floor(Math.random() * 50),
 const chrome = Bun.spawn(
   [
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
-    "--headless=new",
+    "--headless=new", "--mute-audio",
     `--remote-debugging-port=${dbg}`,
     `--user-data-dir=${dir}`,
     "--no-first-run",

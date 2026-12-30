@@ -4,6 +4,7 @@
  * The whole box score comes out of the same seed every time, so his line, his teammates' and the score always agree,
  * and a game he played by hand is folded into that same box.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { NGameSim, type GameResult as Box } from "@/lib/rebuild/nba/engine";
 import { rollInjury } from "@/lib/rebuild/nba/league";
@@ -177,6 +178,20 @@ export function momentsOf(s: Line, won: boolean, score: [number, number], ot = 0
   return out.sort((a, b) => b.w - a.w).map(({ k, text }) => ({ k, text }));
 }
 
+/** The same game again with its plays kept: was the last go-ahead a basket of his, in the fourth or later? */
+function hisWentAhead(ask: GameAsk, id: string): boolean {
+  const { h, w, at, mins } = sidesOf(ask);
+  const eng = new NGameSim(h, w, ask.seed, { mins, log: true });
+  eng.runAll();
+  let go: { k: string; s: number; p?: number; q: number } | undefined, was = 0;
+  for (const e of eng.log ?? []) {
+    if (e.k !== "make" && e.k !== "ft") continue;
+    const lead = at === 0 ? e.hs - e.as : e.as - e.hs;
+    if (lead > 0 && was <= 0) go = e as typeof go;
+    was = lead;
+  }
+  return !!go && go.k === "make" && go.q >= 4 && go.p !== undefined && (go.s === 0 ? h : w).pl[go.p]?.id === id;
+}
 export function simGame(ask: GameAsk): GameResult {
   const { box, ids, at, eng } = boxOf(ask);
   const id = meId(ask.player);
@@ -187,8 +202,11 @@ export function simGame(ask: GameAsk): GameResult {
   const rng = makeRng(mixSeed(ask.seed, "after"));
   const moments = momentsOf(s, won, score, box.ot);
   // Tight wins get decided by somebody. The more of the ball he has, the more often it's him.
-  if (won && score[0] - score[1] <= 3 && s.fgm > 0 && s.min >= LEVELS[ask.level].mins * 0.5 && rng.next() < clamp((s.fga + s.ast) * 0.018, 0.05, 0.5))
-    moments.unshift({ k: "clutch", text: rng.next() < 0.78 || !s.blk ? `the winning basket with ${rng.pick(["1.2", "2.8", "4.1", "6.5", "9.3"])} seconds left` : "the block that ended it" });
+  if (won && score[0] - score[1] <= 3 && s.fgm > 0 && s.min >= LEVELS[ask.level].mins * 0.5 && rng.next() < clamp((s.fga + s.ast) * 0.018, 0.05, 0.5)) {
+    const text = rng.next() < 0.78 || !s.blk ? `the winning basket with ${rng.pick(["1.2", "2.8", "4.1", "6.5", "9.3"])} seconds left` : "the block that ended it";
+    // (The winning basket is his only if the basket that put them ahead for good was his, late.)
+    if (!text.startsWith("the winning basket") || hisWentAhead(ask, id)) moments.unshift({ k: "clutch", text });
+  }
   const grade = gradeOf(s, ask.level, ask.player.pos, won);
   const out: GameResult = {
     mode: "sim",
@@ -220,7 +238,9 @@ export function simGame(ask: GameAsk): GameResult {
  */
 export function bookBox(ask: GameAsk, r: GameResult): FullBox {
   const full = boxOf(ask);
-  if (r.mode === "sim") return full;
+  // (A simmed night is played again here to get the box. Where that comes out another way than the one he was shown, the shown one is booked: fitted as a hand-played one is.)
+  const shown = full.at === 0 ? [full.box.hs, full.box.as] : [full.box.as, full.box.hs];
+  if (r.mode === "sim" && (!arcadeOn() || (shown[0] === r.score[0] && shown[1] === r.score[1]))) return full;
   const { box, ids, at } = full;
   const id = meId(ask.player);
   const fit = (lines: number[][], target: number, me: boolean) => {

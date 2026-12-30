@@ -81,6 +81,8 @@ export interface GameTune {
   guard?: boolean;
   /** With it: "knowing what is coming" (arcade.ts `read`). */
   read?: boolean;
+  /** With it: the man he guards is kept away from his hands (`ArcadeRules.thief`). */
+  thief?: 1 | 2;
   /** Just the moments is played a trip at a time (trips.ts). */
   trips?: boolean;
 }
@@ -661,6 +663,9 @@ export class CareerGame {
   private hisTrip = false;
   /** (Said once a shift.) */
   private toldBall = false;
+  /** What he has taken off them this game, and that their staying away from him has been said. */
+  private took = 0;
+  private toldThief = false;
   private lastOff = false;
   /** How well they looked for him before they had enough (it comes back). */
   private warm: number | null = null;
@@ -775,7 +780,7 @@ export class CareerGame {
       ease: this.tune.ease ?? 0,
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
-      ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}), ...(this.tune.guard ? { guard: true } : {}) } } : {}),
+      ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}), ...(this.tune.guard ? { guard: true } : {}), ...(this.tune.thief ? { thief: this.tune.thief } : {}) } } : {}),
       career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], boards: this.byHand.orb + this.byHand.drb, ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);
@@ -860,6 +865,8 @@ export class CareerGame {
         this.stopIt(h);
       }
     }
+    // (The second time he takes it off them: from here on his man is given it less (`thief`), and he is told why.)
+    if (this.tune.thief === 2 && me && (ev.k === "steal" || ev.k === "tip") && ev.by === me.i && ++this.took >= 2 && !this.toldThief) (this.toldThief = true), (this.word = { n: h.n, text: "They're staying away from you: your man sees it less." });
     if (ev.k === "stop" && ev.why === "timeout" && ev.team !== undefined) {
       this.eng.sides[ev.team].to--;
       this.seenTo++;

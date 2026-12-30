@@ -13,7 +13,9 @@ export const LOT_SAYS = {
   /** Under it, the first time the lights matter. */
   lights: "Two lights by the score. When both are out, somebody may come for you.",
   /** The field's own words (play-field.tsx), which never show here. */
-  throw: "Put a thumb down anywhere, pull back and let go to throw.",
+  throw: "Right half: pull back and let go to throw. The left half moves you.",
+  /** Two phones: a throw can still start anywhere on the grass. */
+  throwAny: "Put a thumb down anywhere, pull back and let go to throw.",
   /** The same with a button for every man (throws.ts). */
   tap: "Tap a number to throw, hold it for a high ball. Green: he is open.",
   stick: "The stick moves you.",
