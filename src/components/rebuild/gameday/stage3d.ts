@@ -770,6 +770,12 @@ export class Rig {
   get tall() {
     return this.ath?.H ?? 1;
   }
+  /** His right wrist, as he is drawn. */
+  right(out: THREE.Vector3): boolean {
+    const b = this.ath?.bones[BI.handn];
+    if (b) out.setFromMatrixPosition(b.matrixWorld);
+    return !!b;
+  }
   /** A move has him on ground of its own. */
   get placed(): boolean {
     return !!this.own?.ground;
@@ -2982,6 +2988,8 @@ export class Stage {
   }
 
   private ring(x: number, y: number, r: number, color: number, alpha: number, fill = false) {
+    // (A kick by hand: he runs, and the mark would stay behind on the grass.)
+    if (this.byHand) return;
     if (this.arena) return this.arena.rings.add(x, y, r, color, alpha, fill ? 1 : 0);
     let m = this.rings[this.ringN];
     if (!m) {
@@ -6094,6 +6102,8 @@ export class Stage {
 
   /** A kick by hand, from the moment the pull is real (kick-team.ts): how long ago that was, and where the ball lies and comes from. */
   private byHand: { kick: TeamKick; t: number; ball: [number, number]; center: [number, number]; up: boolean; swung: boolean } | null = null;
+  /** It has left a foot, this high up: it comes up from there, not out of a hand. */
+  private offFoot = 0;
   /** How tall he is drawn (yards); 0 = he isn't here yet. */
   tallOf(id: string): number {
     const r = this.rigs.get(id);
@@ -6132,7 +6142,13 @@ export class Stage {
     if ("at" in now) this.ball.position.set(now.at[0] - HALF, now.at[2], -now.at[1]);
     else if ("drop" in now) {
       this.ball.position.lerpVectors(this.dropped, _b1.set(now.to[0] - HALF, now.to[2], -now.to[1]), now.drop);
-    } else this.ball.position.copy(this.dropped.copy(kicker.hands));
+    } else {
+      // (Between both hands, then in his right one alone: the left goes out to the side before he lets it go.)
+      const k = smooth((h.t - 0.45) / 0.25);
+      this.dropped.copy(kicker.hands);
+      if (k > 0 && kicker.right(_b1)) this.dropped.lerp(_b1.setY(_b1.y + 0.12), k);
+      this.ball.position.copy(this.dropped);
+    }
     // (On its end where it is kicked from, level everywhere else.)
     this.ball.rotation.set("at" in now && (h.kick === "kickoff" || h.kick === "onside" || h.t > 0.6) ? Math.PI / 2 : 0.2, kicker.root.rotation.y, 0);
   }
@@ -6712,7 +6728,8 @@ export class Stage {
     if (this.fum) holder = this.fum.is === "his" ? this.rigs.get(this.fum.who) : undefined;
     const kicker = this.real && !sim.byId.has("H") ? this.rigs.get("K") : undefined;
     // (Once it has flown it is the ball's own affair, also when it comes down.)
-    if (b.air) this.byHand = null;
+    if (b.air && this.byHand) (this.offFoot = this.ball.position.y), (this.byHand = null);
+    if (!b.air) this.offFoot = 0;
     const foot = this.byHand ? this.rigs.get("K") : undefined;
     if (foot) {
       this.beforeFoot(dt, foot);
@@ -6783,7 +6800,8 @@ export class Stage {
       this.fum = this.meet = null;
       this.lastBall.set((a.x1 - a.x0) / a.dur, -3, -(a.y1 - a.y0) / a.dur);
       const zh = 1.6 * PS * 0.75 + b.z * 1.15;
-      this.ball.position.set(b.x - HALF, zh, -b.y);
+      this.ball.position.set(b.x - HALF, this.offFoot ? zh - (1.6 * PS * 0.75 - this.offFoot) * (1 - smooth(a.t / 0.5)) : zh, -b.y);
+      if (this.offFoot) size = HELD + (1 - HELD) * smooth(a.t / 0.4);
       // The last few feet it comes into his hands, wherever he has got them to.
       const mitts = fate ? (fate.end === "missed" ? undefined : this.rigs.get(fate.who ?? fate.to)) : coming && coming.left < 0.2 ? this.rigs.get(coming.to.id) : undefined;
       // (Until it leaves his hand it is in it; from there on it is one flight.)
