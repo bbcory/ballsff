@@ -21,7 +21,7 @@ const srv = Bun.spawn(["bun", "x", "vite", "--config", foot ? "scripts/film/vite
 const home = `http://127.0.0.1:5277/`;
 for (let n = 0; n < 120; n++) { if (await fetch(home + (foot ? "def.html" : "takeover-look.html")).then((r) => r.ok, () => false)) break; await Bun.sleep(1000); }
 const WHAT: [string, string][] = foot
-  ? [["def", "pos=LB&take=hot.blitz&g=1"], ["def", "pos=LB&take=hot.thump&g=1"], ["def", "pos=CB&take=hot.zone&g=1"], ["def", "pos=EDGE&take=hot.pow&g=1"], ["rec", "pos=WR&take=hot.route&g=11&k=2"], ["rec", "pos=WR&take=hot.yac&g=11&k=2"]]
+  ? [["def", "pos=LB&take=hot.blitz&g=1"], ["rec", "pos=WR&take=main.hands&g=17&k=12&seed=1"], ["rec", "pos=WR&take=pure.yac&g=11&k=30&seed=1"]]
   : [["takeover-look", "id=pure.sht&pos=SG"], ["takeover-look", "id=pure.fin&pos=PF"], ["takeover-look", "id=hot.ply&pos=PG"]];
 // (Every buffer of fractions that is resolved while `__count` is on is read back; the worst is kept.)
 const hook = () => {
@@ -75,7 +75,8 @@ for (const [page, query] of WHAT.filter((w) => !only || w[1].includes(only))) {
     // (Up to `n` pictures of 1/30 s. It stops at once on a new moment: basketball's is the takeover's own count of them, football's is its marks coming up.)
     const run = (n: number, stop: boolean) => p.evaluate(async ([foot, n, stop]: any) => {
       const w = window as any;
-      const up = () => (foot ? (w.__stage?.marks?.showing ? 1 : 0) : (w.__moments ?? 0) + (w.__floor ?? 0));
+      // (A receiver's moment is his take: event, as the film page logs it; the others' is their marks coming up.)
+      const up = () => (foot ? (location.pathname.includes("rec") ? (w.__log ?? []).filter((x: any) => /^take:/.test(x.e ?? "") && !x.e.endsWith(":no")).length : w.__stage?.marks?.showing ? 1 : 0) : (w.__moments ?? 0) + (w.__floor ?? 0));
       const ready = foot ? !!w.__stage : (w.__sim?.sigLeft ?? 0) > 0;
       if (ready) foot ? w.__vgo() : w.__virt || w.__go();
       else if (!foot) [...document.querySelectorAll("button")].find((x) => /^(tip ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click();
@@ -108,6 +109,7 @@ for (const [page, query] of WHAT.filter((w) => !only || w[1].includes(only))) {
       const d = await p.evaluate(() => { const w = window as any; w.__count = false; return w.__seenDots; });
       read += d.read; bad = Math.max(bad, d.bad); big = Math.max(big, d.big);
       await run(45, false);
+      console.log(`SHOT ${name}: events so far ${await p.evaluate(() => ((window as any).__log ?? []).filter((x: any) => /^(take:|mark)/.test(x.e ?? x.k ?? "")).map((x: any) => x.e ?? x.k).join(" ").slice(-200)).catch(() => "?")}`);
     }
     if (!shots) await p.screenshot({ path: `${out}/${name}-none.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
     console.log(`SUMMARY take ${sport} ${name}: ${shots ? `${bursts} moments caught, ${shots} pictures, ${blank} with the court blank, ${((Date.now() - began) / 1000).toFixed(0)} s` : `NO MOMENT CAUGHT (game steps ${steps})`}; ${read ? `bad or endless dots ${bad}, 8 times white or more ${big} (worst of ${read} reads)` : "dots NOT MEASURED"}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : " no errors"}`);
