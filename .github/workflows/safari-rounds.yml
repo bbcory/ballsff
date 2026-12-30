@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: starts, version: gate-coral, n: 1, ids: "daa91735568192884de3acf1229b47f292f18c09 08a77eebc533eb215c25fb1dc65363d66b40bbe7 08a77eebc533eb215c25fb1dc65363d66b40bbe7?chip=off 08a77eebc533eb215c25fb1dc65363d66b40bbe7?chip=1", times: 3, sha: daa91735568192884de3acf1229b47f292f18c09 }
-          - { kind: smooth, version: gate-field, n: 1, sha: daa91735568192884de3acf1229b47f292f18c09, sha2: 08a77eebc533eb215c25fb1dc65363d66b40bbe7 }
+          - { kind: starts, version: late-coral, n: 1, ids: "daa91735568192884de3acf1229b47f292f18c09 84fed180a2a7a6fef730c6d3de7c156fbced6d7b 08a77eebc533eb215c25fb1dc65363d66b40bbe7", times: 4, sha: daa91735568192884de3acf1229b47f292f18c09 }
     steps:
       - uses: actions/checkout@v4
         with:

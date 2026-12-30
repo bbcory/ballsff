@@ -43,7 +43,7 @@ for (let k = process.env["WARM"] ? 0 : 1; k <= TIMES; k++)
       console.log(`SUMMARY ${s.name} ${k}: the cover lifts ${stands} ms after City is tapped, on ${await f.evaluate(() => (window as any).TOWN.town.at)}`);
       // (From the tap on City to the first whole second in which no picture took over 50 ms.)
       // (Every picture's time for 20 s from here, and on to the first whole second with none over 50 ms, 45 s at most.)
-      const got2 = await f.evaluate(() => new Promise<{ calm: number; T: number[] }>((ok) => { const began = performance.now(), T: number[] = []; let was = began, from = began, calm = -1; const go = () => { const n = performance.now(); T.push(n - was); if (n - was > 50) from = n; was = n; if (calm < 0 && n - from >= 1000) calm = n - began; if ((calm >= 0 && n - began >= 20000) || n - began > 45000) return ok({ calm, T: T.slice(1) }); requestAnimationFrame(go); }; requestAnimationFrame(go); })).catch(() => ({ calm: -1, T: [] as number[] }));
+      const got2 = await f.evaluate(() => new Promise<{ calm: number; T: number[] }>((ok) => { const began = performance.now(), T: number[] = []; let was = began, from = began, calm = -1; const go = () => { const n = performance.now(); T.push(n - was); if (n - was > 50) from = n; was = n; if (calm < 0 && n - from >= 1000) calm = n - began; if ((calm >= 0 && n - began >= 31000) || n - began > 45000) return ok({ calm, T: T.slice(1) }); requestAnimationFrame(go); }; requestAnimationFrame(go); })).catch(() => ({ calm: -1, T: [] as number[] }));
       const calm = got2.calm;
       // (What one picture draws, all passes of it together.)
       const drawn = await f.evaluate(() => new Promise<{ calls: number; tris: number } | null>((ok) => { const r = (window as any).TOWN?.town?.r; if (!r?.info) return ok(null); const was = r.info.autoReset; r.info.autoReset = false; requestAnimationFrame(() => { r.info.reset(); requestAnimationFrame(() => { ok({ calls: r.info.render.calls, tris: r.info.render.triangles }); r.info.autoReset = was; }); }); })).catch(() => null);
@@ -54,6 +54,9 @@ for (let k = process.env["WARM"] ? 0 : 1; k <= TIMES; k++)
       const mem = chrome ? { web: 0, gpu: 0 } : await reader(null)();
       console.log(`SUMMARY ${s.name} ${k}: at the end of those 20 s: sharpness level ${await f.evaluate(() => (window as any).SHARP?.level ?? "not given").catch(() => "not given")}, web ${mem.web} MB, graphics ${mem.gpu} MB`);
       console.log(`SUMMARY ${s.name} ${k}: longest still in the first 5 s after the cover: ${Math.round(await f.evaluate(() => (window as any).__still ?? -1).catch(() => -1))} ms`);
+      // (The settled stretch: 10 to 30 s after the cover.)
+      let run = 0; const late = got2.T.filter((x) => { run += x; return run > 10000 && run <= 30000; }), o = [...late].sort((a, b) => a - b);
+      console.log(`SUMMARY ${s.name} ${k}: 10 to 30 s after the cover: ${late.length} pictures, middle ${o[Math.floor(o.length / 2)]?.toFixed(0)} ms, average ${mean(late).toFixed(1)}, slowest tenth ${mean(o.slice(Math.floor(o.length * 0.9))).toFixed(0)}`);
       console.log(`frames ${s.name} ${k}: ${first.map((x) => Math.round(x)).join(",")}`);
       const t = await f.evaluate(() => { const res = performance.getEntriesByType("resource") as PerformanceResourceTiming[]; const steps = (window as any).TOWN.town.steps as [string, number][]; return { steps, last: Math.round(Math.max(0, ...res.map((r) => r.responseEnd))) }; });
       const step = (what: string) => t.steps.find((x: [string, number]) => x[0] === what)?.[1] ?? -1;
