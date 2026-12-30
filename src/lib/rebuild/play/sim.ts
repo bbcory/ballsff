@@ -2190,7 +2190,7 @@ export class PlaySim {
     if (!r || !this.targets.includes(r)) return false;
     const qb = this.qb;
     if (r.y <= (this.rule(qb.id).short?.deep ?? -99)) this.takeSaid("quick");
-    if (this.rule(qb.id).calm) this.takeMemo["hotThrow"] = this.pressure > 0.55 ? 1 : 0;
+    if (this.rule(qb.id).calm && (this.takeMemo["hotThrow"] = this.pressure > 0.55 ? 1 : 0)) this.takeSaid("take:cold");
     const k = this.kindOf(kind ?? (hold < 0.18 ? "bullet" : hold < 0.45 ? "touch" : "lob"));
     const v = this.ballSpeed(k, r.y);
     // Where will he be when the ball gets there?
