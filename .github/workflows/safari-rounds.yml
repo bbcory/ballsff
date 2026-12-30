@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: coralwalk, version: coral2, n: 1, sha: 10bffb1189089f0de4eb980fd559450545029df9, sha2: 282e592ef58d1d6805364756d54e07c2b954adf2 }
+          - { kind: oldsave, version: quick1, n: 1, sha: f54dfc3170b37f8c02b6838b90b30a1df87bd51d, sha2: 45e7c80da0be41710ef0e505b6f1c9bc784c7f5c }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -137,6 +137,17 @@ jobs:
             if [ $v = main ]; then ln -s "$RUNNER_TEMP/built/career" "$RUNNER_TEMP/tour-$v/career"; pub="$GITHUB_WORKSPACE/app/public"; else ln -s "$RUNNER_TEMP/built/other" "$RUNNER_TEMP/tour-$v/career"; pub="$GITHUB_WORKSPACE/app2/public"; fi
             ONLY="career home|basketball career game|football career game|career home again" bun tool/scripts/crash-rounds/tour.ts "$RUNNER_TEMP/tour-$v" "$pub" "$RUNNER_TEMP/shots/$v" 30 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$RUNNER_TEMP/tour.log"
           done
+      # An old save from live (sha) opened and played on the new one (sha2): a short look for a small update.
+      - name: Old save
+        if: matrix.kind == 'oldsave'
+        timeout-minutes: 45
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          T=tool/scripts/crash-rounds; R="$RUNNER_TEMP"
+          A="$R/built/career"; AP="$GITHUB_WORKSPACE/app/public"; B="$R/built/other"; BP="$GITHUB_WORKSPACE/app2/public"
+          bun tool/scripts/crash-rounds/oldsave.ts "$A" "$AP" "$B" "$BP" "$R/shots/old" 2>&1 | tee -a "$R/tour.log"
       # One job for next-8 (sha = what is live then, sha2 = the new one): City starts, walks, a career game a sport, the Lot, the Cage.
       - name: Next 8
         if: matrix.kind == 'next8'
