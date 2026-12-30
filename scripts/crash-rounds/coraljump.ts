@@ -6,7 +6,8 @@ const [distA, pubA, distB, pubB, out] = process.argv.slice(2);
 mkdirSync(out!, { recursive: true });
 const serve = (dirs: string[]) => Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); for (const d of dirs) if (existsSync(d + p) && statSync(d + p).isFile()) return new Response(Bun.file(d + p)); return new Response("no", { status: 404 }); } });
 const SIDES = [["old", serve([distA!, pubA!])], ["new", serve([distB!, pubB!])]] as const;
-const STARTS = [["gym", "place=gym", "nba"]] as const;
+// ("jump": the way Park courts saw it: 8 s after the cover, the town is told it is on Coral, then 6 s.)
+const STARTS = [["gym-jump", "place=gym", "nba"], ["cage-jump", "at=cage", "nba"], ["gym", "place=gym", "nba"]] as const;
 for (const [start, query, sport] of STARTS)
   for (const wait of [0, 30])
     for (const [side, srv] of SIDES) {
@@ -80,7 +81,13 @@ for (const [start, query, sport] of STARTS)
         };
         const say = (what: string, q: { part: string; x: number; z: number } | null) => console.log(`SUMMARY ${tag}: ${what}: ${q?.part} ${q?.x.toFixed(0)}, ${q?.z.toFixed(0)}`);
         let q = q0;
-        for (const [sx, sz] of [[0, 40], [0, 55], [0, -10]] as const) {
+        if (start.endsWith("jump")) {
+          await p.waitForTimeout(8000);
+          await f.evaluate(() => { const t = (window as any).TOWN.town; t.at = "coral"; t.come.coral(NaN, null); });
+          await p.waitForTimeout(6000);
+          q = await at();
+          say("jumped", q);
+        } else for (const [sx, sz] of [[0, 40], [0, 55], [0, -10]] as const) {
           await put(sx, sz); await p.waitForTimeout(700);
           say(`set down for ${sx}, ${sz}`, await at());
           q = await go(0, sz < 0 ? 60 : 75, 20000, (n) => n.part === "coral");
