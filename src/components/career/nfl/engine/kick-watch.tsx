@@ -112,6 +112,8 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
       if (dead || !m.canStage()) return;
       const lent = m.borrowStage(cv);
       [st, cv, back] = [lent.stage, lent.canvas, lent.back];
+      // (The last touchdown may still be on the signs: right for the extra point after our own, wrong for every other kick.)
+      if (!(kick.kind === "xp" && kick.ours)) st.quiet();
     });
     return () => {
       dead = true;

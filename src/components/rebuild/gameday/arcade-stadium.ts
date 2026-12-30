@@ -1443,6 +1443,10 @@ export class Arena {
     this.end6.set(this.glee.far ? 1 : 0, a >= 0 && a < 1.4 ? Math.sin((a / 1.4) * Math.PI) ** 2 * 0.8 : 0);
   }
 
+  /** What was being celebrated is over: the signs are themselves again and no more paper comes down. */
+  quiet() {
+    this.until = this.rain = 0;
+  }
   private score: { x: number; z: number; e: number } | null = null;
   private inWhite = WHITE;
   private paper: THREE.Color[] = [];
@@ -1594,8 +1598,6 @@ export class Arena {
     const dt = Math.max(0, Math.min(0.1, clock - this.now));
     // (The clock was put on, for a replay: no more paper comes down.)
     if (clock - this.now > 5) this.rain = 0;
-    // (Another screen has the stage and starts its clock again: the touchdown on the signs was before that, and may not stand there while the others kick.)
-    if (clock < this.now - 1) (this.until = this.rain = 0), (this.waveAt = clock + 7);
     const spot = this.ground.uniforms["uPlay"]!.value as THREE.Vector2;
     spot.set(
       this.across,
