@@ -213,8 +213,8 @@ if (process.env["WALKTIME"]) {
     await p.waitForTimeout(6000);
     await f.evaluate(() => { const w = window as any, T: number[] = []; let was = performance.now(); w.__walk = T; const go = () => { const n = performance.now(); T.push(n - was); was = n; if (w.__walk === T) requestAnimationFrame(go); }; requestAnimationFrame(go); });
     for (let i = 0; i < 2; i++) { await to(0, -45, 30000); await to(0, 5, 30000); }
-    const got = await f.evaluate(() => { const w = window as any, T: number[] = w.__walk; w.__walk = null; const m = [...T].sort((a, b) => a - b), q = (x: number) => Math.round(m[Math.floor((m.length - 1) * x)] ?? 0); return `${T.length} pictures, middle ${q(0.5)} ms, 1 in 20 over ${q(0.95)} ms, 1 in 100 over ${q(0.99)} ms, longest ${q(1)} ms, over 50 ms: ${T.filter((x) => x > 50).length}; sharpness ${JSON.stringify(w.SHARP ?? null)}`; });
-    console.log(`SUMMARY walking: ${got}`);
+    const got = await f.evaluate(() => { const w = window as any, T: number[] = w.__walk; w.__walk = null; const m = [...T].sort((a, b) => a - b), q = (x: number) => Math.round(m[Math.floor((m.length - 1) * x)] ?? 0); return `${T.length} pictures, average ${(T.reduce((a, b) => a + b, 0) / T.length).toFixed(1)} ms, slowest tenth ${Math.round(m.slice(Math.floor(m.length * 0.9)).reduce((a, b) => a + b, 0) / (m.length - Math.floor(m.length * 0.9)))} ms, middle ${q(0.5)} ms, 1 in 20 over ${q(0.95)} ms, 1 in 100 over ${q(0.99)} ms, longest ${q(1)} ms, over 50 ms: ${T.filter((x) => x > 50).length}; sharpness ${JSON.stringify(w.SHARP ?? null)}`; });
+    console.log(`SUMMARY walking: ${got}; ${await read()}`);
   }
 }
 const ROUTE = ["hoops", "coral", "field", "coral"];

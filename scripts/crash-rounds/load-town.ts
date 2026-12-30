@@ -1,6 +1,7 @@
 // The City's first opening with an empty cache, two builds in turns, only until the town stands.
 //   PW=<playwright> [ENGINE=chrome] [TIMES=3] bun load-town.ts <built career A> <public A> <built career B> <public B> <out>
 import { mkdirSync, existsSync, statSync } from "node:fs";
+import { reader } from "./now";
 const pw = await import(process.env["PW"]!), chrome = process.env["ENGINE"] === "chrome", TIMES = Number(process.env["TIMES"] || 3);
 const [distA, pubA, distB, pubB, out] = process.argv.slice(2);
 const OUT = process.env["OUT"] || out!;
@@ -25,6 +26,8 @@ for (let k = process.env["WARM"] ? 0 : 1; k <= TIMES; k++)
     await c.addInitScript(() => { try { localStorage.setItem("bb-arcade", "1"); localStorage.setItem("bb-career-toured", "1"); localStorage.setItem("bb-career-intro", "012345"); } catch {} });
     // (A page switch: words put on the town page's address.)
     if (s.query) await c.addInitScript((w: string) => { if (location.pathname.includes("park-town")) { const q = new URLSearchParams(location.search); for (const [k, v] of new URLSearchParams(w)) q.set(k, v); history.replaceState(null, "", `${location.pathname}?${q}`); } }, s.query);
+    // (Inside the town page, from its first picture on: the longest the screen stood still in the 5 s after the cover went.)
+    await c.addInitScript(() => { if (!location.pathname.includes("park-town")) return; const w = window as any; let was = performance.now(), up = 0; const go = () => { const n = performance.now(); if (!up && document.title === "done" && w.TOWN) up = n; if (up && was < up + 5000) w.__still = Math.max(w.__still || 0, n - was); was = n; requestAnimationFrame(go); }; requestAnimationFrame(go); });
     const p = await c.newPage();
     const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); await x.click({ timeout: 60000 }); };
     try {
@@ -48,6 +51,9 @@ for (let k = process.env["WARM"] ? 0 : 1; k <= TIMES; k++)
       console.log(`SUMMARY ${s.name} ${k}: first smooth second ${calm < 0 ? "none within 45 s of standing" : `${stands + Math.round(calm)} ms after the tap (${Math.round(calm)} ms after the cover)`}`);
       let sum = 0; const first = got2.T.filter((x) => (sum += x) <= 20000), m = [...first].sort((a, b) => a - b), mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / (v.length || 1);
       console.log(`SUMMARY ${s.name} ${k}: pictures in the first 20 s: ${first.length}, ${(1000 / mean(first)).toFixed(1)} a second; average ${mean(first).toFixed(1)} ms, middle ${m[Math.floor(m.length / 2)]?.toFixed(0)}, slowest tenth ${mean(m.slice(Math.floor(m.length * 0.9))).toFixed(0)}, longest ${m[m.length - 1]?.toFixed(0)}, over 50 ms ${first.filter((x) => x > 50).length}`);
+      const mem = chrome ? { web: 0, gpu: 0 } : await reader(null)();
+      console.log(`SUMMARY ${s.name} ${k}: at the end of those 20 s: sharpness level ${await f.evaluate(() => (window as any).SHARP?.level ?? "not given").catch(() => "not given")}, web ${mem.web} MB, graphics ${mem.gpu} MB`);
+      console.log(`SUMMARY ${s.name} ${k}: longest still in the first 5 s after the cover: ${Math.round(await f.evaluate(() => (window as any).__still ?? -1).catch(() => -1))} ms`);
       console.log(`frames ${s.name} ${k}: ${first.map((x) => Math.round(x)).join(",")}`);
       const t = await f.evaluate(() => { const res = performance.getEntriesByType("resource") as PerformanceResourceTiming[]; const steps = (window as any).TOWN.town.steps as [string, number][]; return { steps, last: Math.round(Math.max(0, ...res.map((r) => r.responseEnd))) }; });
       const step = (what: string) => t.steps.find((x: [string, number]) => x[0] === what)?.[1] ?? -1;

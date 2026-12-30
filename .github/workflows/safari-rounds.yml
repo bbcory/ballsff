@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: starts, version: parts-a, n: 1, ids: "daa91735568192884de3acf1229b47f292f18c09 65fca9aa7c82753840fd59166fd761c10c03d5dd 6429eee8f4e7c59cc981a6968752da400bb61c91 84fed180a2a7a6fef730c6d3de7c156fbced6d7b", times: 2, sha: daa91735568192884de3acf1229b47f292f18c09 }
-          - { kind: starts, version: parts-b, n: 1, ids: "daa91735568192884de3acf1229b47f292f18c09 65fca9aa7c82753840fd59166fd761c10c03d5dd 734fd723235087ee752e9cc6c0eb5dd6af60e23c 79fb45fc26dcc75930533fe40fd7315212782ad6 4ac4630941ad972115f602e184bc278493acf7a9", times: 2, sha: daa91735568192884de3acf1229b47f292f18c09 }
+          - { kind: starts, version: gate-coral, n: 1, ids: "daa91735568192884de3acf1229b47f292f18c09 08a77eebc533eb215c25fb1dc65363d66b40bbe7 08a77eebc533eb215c25fb1dc65363d66b40bbe7?chip=off 08a77eebc533eb215c25fb1dc65363d66b40bbe7?chip=1", times: 3, sha: daa91735568192884de3acf1229b47f292f18c09 }
+          - { kind: smooth, version: gate-field, n: 1, sha: daa91735568192884de3acf1229b47f292f18c09, sha2: 08a77eebc533eb215c25fb1dc65363d66b40bbe7 }
     steps:
       - uses: actions/checkout@v4
         with:
