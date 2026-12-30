@@ -182,7 +182,7 @@ export class FootEar extends Ear {
     if (word === "take") {
       const at = this.at(him) ?? ball;
       // (One short sound each, none shared, a little under soft.)
-      const own = ({ cold: "glass", slip: "swatAway", shrug: "chainFence", quick: "snapIn", laser: "rim", place: "catchOne", audible: "shout", script: "gate" } as const)[a as "cold"];
+      const own = ({ cold: "glass", slip: "swatAway", shrug: "chainFence", quick: "snapIn", laser: "rim", place: "catchOne", audible: "hike", script: "bobble" } as const)[a as "cold"];
       if (own) this.say(own, 0.2, at);
       return;
     }
@@ -197,6 +197,8 @@ export class FootEar extends Ear {
       const what = s.o?.take?.what;
       // (The line digs in.)
       if (what === "pocket") this.say("thump", 0.2, ball, 0.25);
+      // (The ghosts come up: one clear note.)
+      if (what === "xray") this.say("oneBall", 0.2, ball, 0.25);
       this.say("leather", 0.16, ball);
       this.say("line", 0.26, ball, 0.2);
       this.yards = 0;
@@ -207,7 +209,13 @@ export class FootEar extends Ear {
     else if (word === "catch" && a === undefined) {
       // (Caught in the air it has its own sound.)
       if (this.now - this.snapped > 0.25) this.say("leather", 0.34, ball);
-    } else if (word === "throw") this.stir = Math.min(1, this.stir + 0.12);
+    } else if (word === "throw") {
+      this.stir = Math.min(1, this.stir + 0.12);
+      // (A rocket booms off his hand; under a moonshot they draw a breath.)
+      const what = s.o?.take?.what;
+      if (what === "rocket") this.say("kick", 0.2, ball);
+      if (what === "moon") this.say("breath", 0.2, ball, 0.15);
+    }
     // His own feet: a cut you can see him make.
     else if (["juke", "spin", "ankles", "cut", "dodge", "drive"].includes(word))
       this.say(this.stone ? "shoe" : "scuff", 0.12, this.at(him) ?? ball);
