@@ -96,9 +96,9 @@ export function createHs(w: NflWorld, p: CareerPlayer): HsState {
   const games: SchedGame[] = [];
   const count = w.short ? SHORT_HS_GAMES : HS_GAMES;
   for (let i = 0; i < count; i++) {
-    // (Nobody twice in a season, and no town twice: the Oak Grove Wildcats one week and the Oak Grove Spartans the next read as one school.)
+    // (Nobody twice in a season; in the short one no town twice either: the Oak Grove Wildcats one week and the Oak Grove Spartans the next read as one school.)
     let vs = otherHs(rng, p.town);
-    for (let k = 0; k < 8 && (vs.ab === team.ab || games.some((g) => g.vs.ab === vs.ab)); k++) vs = otherHs(rng, p.town);
+    for (let k = 0; k < 8 && (vs.name === team.name || games.some((g) => g.vs.name === vs.name) || (w.short && (vs.ab === team.ab || games.some((g) => g.vs.ab === vs.ab)))); k++) vs = otherHs(rng, p.town);
     const last = i === count - 1;
     games.push({ id: `g:${w.start}:hs:${i + 1}`, when: last ? "Rivalry night" : `Week ${i + 1}`, vs, str: Math.round(str - 5 + rng.next() * 10), home: i % 2 === 0, kind: "reg", ...(last ? { name: "Rivalry night" } : {}) });
   }

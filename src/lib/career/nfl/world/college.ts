@@ -255,7 +255,7 @@ function stakesOf(col: ColState, g: SchedGame, p: CareerPlayer): string {
   const theirs = top25(col.table, col.strength, col.run.year).indexOf(g.vs.ab);
   const bits: string[] = [];
   if (rank) bits.push(`You're No. ${rank}`);
-  if (theirs >= 0) bits.push(`they're No. ${theirs + 1}`);
+  if (theirs >= 0) bits.push(`${bits.length ? "they're" : "They're"} No. ${theirs + 1}`);
   return [bits.join(", ") || (g.kind === "conf" ? `${CONFERENCES[confOf(col)].name} play` : "Non-conference game"), benchLine(col, p)].filter(Boolean).join(". ");
 }
 
