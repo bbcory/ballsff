@@ -153,7 +153,7 @@ export class TakeShow {
       }
       // Catch and Go: arrows on the grass ahead of him, lit one after the other, the way he goes.
       case "go": {
-        const v = flat([[-1.7, -0.9], [0, 0.5], [1.7, -0.9], [1.7, 0.25], [0, 1.65], [-1.7, 0.25]], 0.02), mats = Array.from({ length: 4 }, () => paint(0xff6a00));
+        const v = flat([[-1.7, -0.9], [0, 0.5], [1.7, -0.9], [1.7, 0.25], [0, 1.65], [-1.7, 0.25]], 0.02), mats = Array.from({ length: 4 }, () => paint(0xff6a00, 1, true));
         mats.forEach((m, i) => (put(root, v, m, 0, 0.09, -(2.6 + i * 2.2)).rotation.x = -Math.PI / 2));
         return stand(mats, ({ age, on, me }) => {
           this.at(root, me.x, me.y);
@@ -161,12 +161,12 @@ export class TakeShow {
           mats.forEach((m, i) => (m.opacity = on * (0.6 + 0.4 * Math.max(0, 1 - Math.abs(((age * 9) % 4) - i)))));
         }, 0.8);
       }
-      // Sideline King: chalk shoots up along the line where he keeps his feet in, jet by jet.
+      // Sideline King: chalk shoots up along the line where he keeps his feet in, jet by jet, behind the men and never over them.
       case "sideline": {
-        const jet = flat([[-0.18, 0], [0.18, 0], [0.62, 2.1], [0.3, 1.8], [0.12, 2.6], [-0.12, 2.0], [-0.4, 2.35], [-0.62, 1.7]], 0.02), m = paint(WHITE, 0.97), jets = Array.from({ length: 6 }, (_, i) => put(root, jet, m, 0, 0, 1.6 - i * 1.5));
+        const jet = flat([[-0.18, 0], [0.18, 0], [0.62, 2.1], [0.3, 1.8], [0.12, 2.6], [-0.12, 2.0], [-0.4, 2.35], [-0.62, 1.7]], 0.02), m = paint(WHITE, 0.97, true), jets = Array.from({ length: 6 }, (_, i) => put(root, jet, m, 0, 0, -0.4 - i * 1.9));
         return stand([m], ({ age, me }) => {
           this.at(root, me.x < this.wide / 2 ? -0.2 : this.wide + 0.2, me.y);
-          jets.forEach((j, i) => ((j.scale.y = Math.max(0.01, Math.sin(Math.min(1, Math.max(0, age - i * 0.045) / 0.3) * Math.PI * 0.6))), (j.scale.x = i % 2 ? -1.15 : 1.15)));
+          jets.forEach((j, i) => ((j.scale.y = Math.max(0.01, Math.sin(Math.min(1, Math.max(0, age - i * 0.03) / 0.2) * Math.PI * 0.6))), (j.scale.x = i % 2 ? -1 : 1)));
         }, 0.7);
       }
       // Back Line: the line at the back of the end zone stands up in gold, from side to side.
@@ -220,11 +220,11 @@ export class TakeShow {
       }
       // Separation: a bar between him and his man that gets longer, an arrow at each end.
       case "gap": {
-        const m = paint(BLUE), bar = put(root, new THREE.PlaneGeometry(1, 0.5), m), tips = [-1, 1].map((s) => put(root, flat([[0, -0.75], [1, 0], [0, 0.75]], 0.02), m, 0, 0, 0).rotateZ(s < 0 ? Math.PI : 0));
+        const m = paint(0x1677ff), bar = put(root, new THREE.PlaneGeometry(1, 0.85), m), tips = [-1, 1].map((s) => put(root, flat([[0, -1.15], [1.2, 0], [0, 1.15]], 0.02), m, 0, 0, 0).rotateZ(s < 0 ? Math.PI : 0));
         root.rotation.order = "YXZ";
         return stand([m], ({ me, him }) => {
           if (!him) return void (root.visible = false);
-          const dx = him.x - me.x, dy = him.y - me.y, d = Math.max(1.6, Math.hypot(dx, dy)), long = Math.max(0.1, d - 1.6);
+          const dx = him.x - me.x, dy = him.y - me.y, d = Math.max(3, Math.hypot(dx, dy)), long = Math.max(0.5, d - 1.6);
           this.at(root, (me.x + him.x) / 2, (me.y + him.y) / 2, 0.1);
           root.rotation.set(-Math.PI / 2, Math.atan2(dy, dx), 0);
           bar.scale.x = long;
@@ -280,10 +280,10 @@ export class TakeShow {
         put(root, flat([[-4.4, 4.3], [4.4, 4.3], [0, 8]], 0.1), roof);
         put(root, new THREE.BoxGeometry(0.9, 2, 0.2), roof, 2.2, 6.9, -0.2);
         return stand([wall, roof], ({ age, me, sim }) => {
-          if (from.t !== sim.t - age) from = { t: sim.t - age, x: Math.min(this.wide - 4, Math.max(4, me.x + (me.vx || 0))), y: Math.min(105 - sim.o.los, me.y + 15) };
+          if (from.t !== sim.t - age) from = { t: sim.t - age, x: Math.min(this.wide - 4, Math.max(4, me.x + (me.vx || 0))), y: Math.min(105 - sim.o.los, me.y + 14) };
           this.at(root, from.x, from.y);
-          root.scale.y = Math.min(1, age * 6);
-        }, 1);
+          root.scale.set(0.6, 0.6 * Math.min(1, age * 6), 0.6);
+        }, 0.9);
       }
       // Mismatch: the linebacker's feet are stuck in a block.
       case "flat": {
