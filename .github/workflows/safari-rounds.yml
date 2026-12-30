@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: street, version: 73c-again, n: 1, sha: 73c7ca4b1dfeb051c7d2bde183c989a08e887e06 }
-          - { kind: appopen, version: live-vs-73c-again, n: 1, times: 3, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 73c7ca4b1dfeb051c7d2bde183c989a08e887e06 }
+          - { kind: deep, version: next5-rocket, n: 1, sha: 73c7ca4b1dfeb051c7d2bde183c989a08e887e06 }
     steps:
       - uses: actions/checkout@v4
         with:

@@ -1,4 +1,4 @@
-// The three deep takeovers, staged. park/deep3.html?take=rocket|moon|xray . Title "up" = drawn; then call window.go(). Title "seen" = frozen on the picture.
+// The three deep takeovers, staged. park/deep3.html?take=rocket|moon|xray . Title "up" = drawn; then call window.go(). title "seen" = frozen on the picture (rocket: in slow flight, see below).
 import "@/styles.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -30,15 +30,14 @@ const career = {
   step: () => {
     if (frozen) return;
     // Rocket and moon: throw deep at 1.3 s, freeze in mid-flight. Ghosts (xray): freeze at 0.8 s, before any throw (they show only the first second or so).
-    if (what === "xray" && sim.phase === "live" && sim.t >= ((window as any).__at ?? 0.8) && sim.foresee().length) frozen = true;
+    if (what === "xray" && sim.phase === "live" && sim.t >= 0.8 && sim.foresee().length) frozen = true;
     if (what !== "xray" && !thrown && sim.phase === "live" && sim.t >= 1.3) thrown = !!sim.throwTo([...sim.targets].sort((a: any, b: any) => b.y - a.y)[0].id, 0.5);
     const air = sim.ball.air;
-    if (what === "moon" && air && air.t / air.dur >= ((window as any).__at ?? 0.55)) frozen = true;
-    if (what === "moon" && thrown && !air) frozen = true;
+    if (what === "moon" && air && air.t / air.dur >= 0.55) frozen = true;
     if (frozen) return void (document.title = "seen");
     // Rocket's streak is sparks, which die in a frozen picture: its ball flies on at a fifth of the speed instead. Shoot while it flies (about 6 s).
     if (what === "rocket" && air) {
-      if (air.t / air.dur >= 0.15) document.title = "seen";
+      if (air.t / air.dur >= 0.45) document.title = "seen";
       if (++slow % 5) return;
     }
     sim.step();
@@ -49,7 +48,6 @@ function App() {
   const [go, setGo] = useState(false), [shown, setShown] = useState(false);
   useEffect(() => void ((window as any).go = () => (setGo(true), setTimeout(() => sim.snap(), 700))), []);
   useEffect(() => void (shown && (document.title = "up")), [shown]);
-  useEffect(() => void ((window as any).on = (a: number) => ((window as any).__at = a, (frozen = false), (document.title = "up"))), []);
   return (
     <div className="rebuild gmd" style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column" }}>
       <PlayField sim={sim} kit={kit} toGo={10} side="o" ready={go} locked={!go} career={career} sound={false} buzz={false} onResult={() => undefined} onShown={() => setShown(true)} panel={null} />
