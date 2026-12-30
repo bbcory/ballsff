@@ -14,13 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: seven-13, n: 1, crossings: "4", faces: 1, hour: "13", sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
-          - { kind: cross, version: seven-18, n: 1, crossings: "4", faces: 1, hour: "18", sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
-          - { kind: cross, version: seven-22, n: 1, crossings: "4", faces: 1, hour: "22", sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
-          - { kind: takes, version: seven-rim, n: 1, sport: basketball, only: hot.def, sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
-          - { kind: takes, version: seven-blitz, n: 1, sport: football, only: hot.blitz, sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
-          - { kind: takes, version: seven-kick, n: 1, sport: basketball, kick: 1, sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
-          - { kind: smooth, version: seven-field, n: 1, sha: daa91735568192884de3acf1229b47f292f18c09, sha2: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
+          - { kind: load, version: seven-start, n: 1, start: "coral field", times: 3, sha: daa91735568192884de3acf1229b47f292f18c09, sha2: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
+          - { kind: cross, version: seven-22b, n: 1, crossings: "4", faces: 1, hour: "22", sha: 84fed180a2a7a6fef730c6d3de7c156fbced6d7b }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,10 +89,12 @@ jobs:
         timeout-minutes: 25
         env:
           WARM: "1"
-          START: ${{ matrix.start }}
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
           TIMES: ${{ matrix.times }}
-        run: bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/load.log"
+        run: |
+          for s in ${{ matrix.start || 'field' }}; do
+            START=$s bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/$s" 2>&1 | sed "s/^SUMMARY /SUMMARY $s /" | tee -a "$RUNNER_TEMP/load.log"
+          done
       - name: Faces
         if: matrix.kind == 'faces'
         timeout-minutes: 45

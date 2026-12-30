@@ -219,8 +219,10 @@ if (process.env["WALKTIME"]) {
 }
 const ROUTE = ["hoops", "coral", "field", "coral"];
 let done = 0;
+// (He may start on Hoops Street, after the picture stops: the first crossing is then the one that leaves it.)
+const skip = (await at())?.part === "hoops" ? 1 : 0;
 for (let n = 1; n <= MOST && !dead; n++) {
-  const want = ROUTE[(n - 1) % 4]!, from = (await at())?.part;
+  const want = ROUTE[(n - 1 + skip) % 4]!, from = (await at())?.part;
   if (from === undefined) { dead = "stopped answering"; break; }
   const began = Date.now();
   // Down the street he stands in (into it), then up to its top and over.
@@ -228,6 +230,21 @@ for (let n = 1; n <= MOST && !dead; n++) {
   const side = from === "coral" ? (want === "hoops" ? 9 : -9) : 0;
   await to(side, 12, 20000);
   let got = await walked(`${n}-${from}-${want}`, () => to(side, 60, 75000, want));
+  if (got !== want) {
+    // (Stuck on the straight line. Where, which way, and can a thumb walk him out: 2.5 s toward each side. Then round by the side of the street.)
+    const q = (await at())!;
+    console.log(`SUMMARY stuck ${n} ${from}>${want}: at x ${q.x.toFixed(2)} z ${q.z.toFixed(2)} yaw ${q.yaw.toFixed(2)} in ${q.part}; last way point x ${side} z 60 (before it: 0,-10 then ${side},12)`);
+    await p.screenshot({ path: `${out}/stuck-${n}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+    for (const [name, dx, dz] of [["x+", 8, 0], ["z-", 0, -8], ["x-", -8, 0], ["z+", 0, 8]] as const) {
+      const a0 = (await at())!; await to(a0.x + dx, a0.z + dz, 2500); const a1 = (await at())!;
+      console.log(`SUMMARY stuck ${n}: walking ${name} moved him ${Math.hypot(a1.x - a0.x, a1.z - a0.z).toFixed(1)} to x ${a1.x.toFixed(1)} z ${a1.z.toFixed(1)}`);
+    }
+    for (const way of [9, -9]) {
+      const a0 = (await at())!; await to(way, a0.z, 8000); await to(way, 12, 20000); got = await to(side, 60, 75000, want);
+      console.log(`SUMMARY stuck ${n}: round by x ${way} ${got === want ? "got over" : "did not"}`);
+      if (got === want) break;
+    }
+  }
   if (got !== want) { console.log(`SUMMARY ${n} ${from}>${want}: did not get over (${JSON.stringify(await at())})${dead ? " " + dead : ""}`); await p.screenshot({ path: `${out}/stuck.png`, scale: "css", timeout: 60000 }).catch(() => undefined); break; }
   const over = Date.now();
   if (BLINK && want === "coral")

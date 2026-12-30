@@ -32,6 +32,9 @@ for (let k = process.env["WARM"] ? 0 : 1; k <= TIMES; k++)
       if (!f) { console.log(`SUMMARY ${s.name} ${k}: the town never stood`); continue; }
       const stands = Date.now() - asked;
       console.log(`SUMMARY ${s.name} ${k}: the cover lifts ${stands} ms after City is tapped, on ${await f.evaluate(() => (window as any).TOWN.town.at)}`);
+      // (From the tap on City to the first whole second in which no picture took over 50 ms.)
+      const calm = await f.evaluate(() => new Promise<number>((ok) => { const began = performance.now(); let was = began, from = began; const go = () => { const n = performance.now(); if (n - was > 50) from = n; was = n; if (n - from >= 1000) return ok(n - began); if (n - began > 45000) return ok(-1); requestAnimationFrame(go); }; requestAnimationFrame(go); })).catch(() => -1);
+      console.log(`SUMMARY ${s.name} ${k}: first smooth second ${calm < 0 ? "none within 45 s of standing" : `${Date.now() - asked} ms after the tap (${Math.round(calm)} ms after the cover)`}`);
       const t = await f.evaluate(() => { const res = performance.getEntriesByType("resource") as PerformanceResourceTiming[]; const steps = (window as any).TOWN.town.steps as [string, number][]; return { steps, last: Math.round(Math.max(0, ...res.map((r) => r.responseEnd))) }; });
       const step = (what: string) => t.steps.find((x: [string, number]) => x[0] === what)?.[1] ?? -1;
       const row = { stands, frame: frameAt, lastFile: lastAt, codeHere: step("the code is here"), painted: step("walls and signs are painted"), built: step("the street is built"), shaders: step("shaders"), picture: step("first picture drawn"), MB: +(bytes / 1048576).toFixed(2), codeMB: +(code / 1048576).toFixed(2), files };
