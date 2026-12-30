@@ -14,9 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: qb-gpu, n: 1, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
-          - { kind: takes, version: qb-gpu, n: 2, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
-          - { kind: takes, version: qb-gpu, n: 3, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: real-rim, n: 1, sport: basketball, stutter: 1, real: 1, only: hot.def, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: real-qb, n: 1, sport: football, stutter: 1, real: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -161,6 +160,7 @@ jobs:
           STUTTER: ${{ matrix.stutter }}
           STEPS: ${{ matrix.steps }}
           LOOK: ${{ matrix.look }}
+          REAL: ${{ matrix.real }}
         run: |
           # (An older version without the film pages gets this version's, over its own game code.)
           if [ -n "${{ matrix.film }}" ]; then git -C app fetch -q --depth 1 origin ${{ matrix.film }} && git -C app checkout -q FETCH_HEAD -- scripts/film; fi

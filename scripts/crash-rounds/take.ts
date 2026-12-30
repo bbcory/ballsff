@@ -124,7 +124,7 @@ const timed = async (page: string, query: string, none: boolean, want: number[],
   await c.close();
   return { ms, at, notes, inStage };
 };
-for (const [page, query] of STUTTER ? WHAT.filter((w) => !only || w[1].includes(only)) : []) {
+for (const [page, query] of STUTTER && !process.env["REAL"] ? WHAT.filter((w) => !only || w[1].includes(only)) : []) {
   const name = query.replace(/^(pos=\w+&take=|id=)/, "").replace(/[&=].*$/, "");
   const on = await timed(page, query, false, []);
   if (!on.at.length) { console.log(`SUMMARY stutter ${name}: no moment came in ${on.ms.length} pictures`); continue; }
@@ -142,6 +142,49 @@ for (const [page, query] of STUTTER ? WHAT.filter((w) => !only || w[1].includes(
     console.log(`SUMMARY long ${name}: picture ${top}, ${Math.round(on.ms[top]!)} ms, of which in Stage.frame ${Math.round(on.inStage[top]!)} ms (without takeover ${Math.round(off.ms[top] ?? 0)} ms, ${Math.round(off.inStage[top] ?? 0)}); events ${on.notes.filter(([i]) => i >= top - 60 && i <= top + 60).map(([i, e]) => `${i}:${e}`).join(" | ")}`);
     const again = await timed(page, query, false, [], [top - 1, top, top + 1]);
     console.log(`SUMMARY long ${name}: seen again for its pictures: ${Math.round(again.ms[top] ?? 0)} ms at ${top}, in Stage.frame ${Math.round(again.inStage[top] ?? 0)}; events ${again.notes.filter(([i]) => i >= top - 90 && i <= top + 1).map(([i, e]) => `${i}:${e}`).join(" | ")}`);
+  }
+}
+// (REAL=1: the real clock and the browser's own drawn pictures, nothing stepped by hand: what a player would feel. With and without the takeover, in turns.)
+const real = async (page: string, query: string, none: boolean, until: number) => {
+  const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
+  const p = await c.newPage();
+  await p.goto(`${home}${page}.html?arcade=1&${query}${none ? "&none=1" : ""}`, { timeout: 200000 });
+  const got = await p.evaluate(([foot, until]: [boolean, number]) => new Promise<{ pics: [number, number][]; at: number[] }>((done) => {
+    const w = window as any, pics: [number, number][] = [], at: number[] = [], began = performance.now();
+    let was = 0, started = 0, seen = 0;
+    const up = () => (foot && location.search.includes("pos=QB") ? (w.__log ?? []).filter((x: any) => /^snap/.test(x.e ?? "")).length : foot ? (location.pathname.includes("rec") ? (w.__log ?? []).filter((x: any) => /^take:/.test(x.e ?? "") && !x.e.endsWith(":no")).length : w.__stage?.marks?.showing ? 1 : 0) : (w.__moments ?? 0) + (w.__floor ?? 0));
+    const go = (t: number) => {
+      const ready = foot ? !!w.__stage : (w.__steps ?? 0) > 0;
+      if (foot) { w.__on = true; w.__pic = (w.__pic ?? 0) + 1; w.__tick?.(); }
+      else if (!ready && ++seen % 30 === 0) [...document.querySelectorAll("button")].find((x) => /^(tip ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click();
+      if (ready) {
+        started ||= t;
+        if (was) pics.push([t - started, t - was]);
+        const n = up();
+        if (n > seen && (foot || true)) { if (!at.length || t - started - at.at(-1)! > 1500) at.push(t - started); }
+        if (foot) seen = n; else seen = Math.max(seen, n);
+      }
+      was = t;
+      const now = t - started;
+      if (performance.now() - began > 280000 || (started && until && now > until) || (!until && at.length >= 2 && now > at[1]! + 1500)) return done({ pics, at: at.slice(0, 2) });
+      requestAnimationFrame(go);
+    };
+    requestAnimationFrame(go);
+  }), [foot, until]);
+  await c.close();
+  return got;
+};
+if (process.env["REAL"]) for (const [page, query] of WHAT.filter((w) => !only || w[1].includes(only))) {
+  const name = query.replace(/^(pos=\w+&take=|id=)/, "").replace(/[&=].*$/, "");
+  const max = (pics: [number, number][], from: number, to: number) => Math.round(Math.max(0, ...pics.filter(([t]) => t >= from && t <= to).map(([, d]) => d)));
+  const usual = (pics: [number, number][]) => { const m = new Map<number, number>(); for (const [t, d] of pics) if (t > 3000) m.set(Math.floor(t / 1000), Math.max(d, m.get(Math.floor(t / 1000)) ?? 0)); const a = [...m.values()].sort((x, y) => x - y); return Math.round(a[a.length >> 1] ?? 0); };
+  for (let n = 1; n <= 2; n++) {
+    const on = await real(page, query, false, 0);
+    console.log(`SUMMARY real ${name} run ${n}: ${on.at.length ? on.at.map((t, i) => `moment ${i + 1} at ${(t / 1000).toFixed(1)} s: longest picture within half a second ${max(on.pics, t - 500, t + 500)} ms`).join("; ") : "no moment came"}; usual longest in a second ${usual(on.pics)} ms, ${on.pics.length} pictures`);
+    if (!on.at.length) continue;
+    const off = await real(page, query, true, on.at.at(-1)! + 1500);
+    console.log(`SUMMARY real ${name} run ${n} without takeover: ${on.at.map((t, i) => `at the same time ${i + 1}: ${max(off.pics, t - 500, t + 500)} ms`).join("; ")}; usual ${usual(off.pics)} ms; longest anywhere after 3 s ${max(off.pics, 3000, 1e9)} ms`);
   }
 }
 // (STEPS=1, basketball: a game with a takeover's page, on the real clock, its frames made slow until the court lowers its quality.)
