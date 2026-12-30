@@ -34,6 +34,7 @@ import type { Skills } from "../../gameday/fit";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
 import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
+import { GIVES, GivesWay, stillAhead } from "./gives-way";
 import { across, beyond, HOOKS, ownSide, PostActs, postLoops, stanceOf as postStance } from "./post-moves";
 import { ComesOut } from "./guarding";
 import type { Body } from "./habits";
@@ -93,6 +94,8 @@ export interface RigCtx {
   face?: boolean;
   /** What is on its way to him was thrown up for him to finish. */
   lob?: boolean;
+  /** The other team's man with the ball and how he is going (scene feet): nobody is drawn inside him. */
+  runs?: { x: number; z: number; vx: number; vz: number; ball: THREE.Vector3 } | null;
   /** Where a pass that is on its way to him is going to be caught. */
   meet?: THREE.Vector3 | undefined;
   /** The rim the offense is attacking. */
@@ -1575,7 +1578,8 @@ export class Rig {
     if (this.rise || this.reached.lengthSq() > 0) this.root.position.add(this.reachOut(cx, dt));
     if (arcadeMoves()) this.root.position.add(this.standOff(e, cx, dt, snap));
     this.root.rotation.y = this.yaw;
-    if (this.rooted) this.stuck(dt, snap);
+    if (this.rooted) this.stuck(dt, snap, cx.runs);
+    if (arcadeMoves()) (this.gameAt.x = wx), (this.gameAt.z = wz), this.givesWay(e, cx, dt, snap);
     if (arcadeMoves()) this.leanOut(e, cx, dt, snap);
     this.cos = Math.cos(this.yaw);
     this.sin = Math.sin(this.yaw);
@@ -3000,6 +3004,8 @@ export class Rig {
       // (Between where the ball is now and the glass on that side of the rim, where it is going.)
       const aim = rim ? (x + clamp(this.toLocal(rim, _bp1).x, man - 1.6, man + 1.6)) / 2 : x;
       this.riseL = Math.abs(aim - 1.15 - man) > Math.abs(aim + 1.15 - man);
+      // (On one side of him already: that side, or he would go through him to get to the other.)
+      if (Math.abs(man) > 0.5) this.riseL = man > 0;
     }
   }
   /** How far the drawing takes him past where the game has him, so that hand, ball and glass meet: up beside the man in front, on the side of
@@ -3129,14 +3135,16 @@ export class Rig {
   /** The park: what he does, with all of him (big.ts); and one on one what he always does (habits.ts), only while he stands or slides. */
   private readonly leaned = { back: 0, side: 0, hop: 0, on: false };
   /** The park, beaten: he stands there on the foot that carries him while the game has him on his way already, and then he runs after. */
-  private rooted: { x: number; z: number; yaw: number; t: number; vx: number; vz: number; /** Laid out by a dunk: how long he stays there, how long he takes to be back, and how he slides. */ hold?: number; back?: number; sx?: number; sz?: number } | null = null;
-  private stuck(dt: number, snap: boolean) {
+  private rooted: { x: number; z: number; yaw: number; t: number; vx: number; vz: number; /** Laid out by a dunk: how long he stays there, how long he takes to be back, and how he slides. */ hold?: number; back?: number; sx?: number; sz?: number; /** Not left behind after all: when he was let go. */ free?: number } | null = null;
+  private stuck(dt: number, snap: boolean, runs?: RigCtx["runs"]) {
     const r = this.rooted!, p = this.root.position;
     r.t += dt;
-    const k = 1 - smooth((r.t - (r.hold ?? 0.4)) / (r.back ?? 0.5));
+    // (The game has him in front of that man again, a stride from here: he goes there now, or he would stand in the way he is running.)
+    if (r.free === undefined && r.hold === undefined && runs && stillAhead(p, r, runs)) r.free = r.t;
+    const k = (1 - smooth((r.t - (r.hold ?? 0.4)) / (r.back ?? 0.5))) * (r.free === undefined ? 1 : 1 - smooth((r.t - r.free) / 0.2));
     if (r.sx !== undefined && r.sz !== undefined) (r.x += r.sx * dt), (r.z += r.sz * dt), (r.sx *= Math.exp(-3.7 * dt)), (r.sz *= Math.exp(-3.7 * dt));
     // (Off after him: his legs are his own again first, and then he goes.)
-    if (r.t > 0.32 && /^x_(lost|wrong|drop)$/.test(this.ath?.playing ?? "")) this.ath!.quit(0.12);
+    if ((r.t > 0.32 || r.free !== undefined) && /^x_(lost|wrong|drop)$/.test(this.ath?.playing ?? "")) this.ath!.quit(0.12);
     if (snap || k <= 0) return void (this.rooted = null);
     let [x, z] = [(r.x - p.x) * k, (r.z - p.z) * k];
     const far = Math.hypot(x, z);
@@ -3149,6 +3157,40 @@ export class Rig {
     p.z += z;
   }
   private readonly stuckAt = new THREE.Vector2();
+  private readonly gives = new GivesWay();
+  private readonly gameAt = { x: 0, z: 0 };
+  /** What his hand is still short of a ball that is really his, as he gets to it: all of him goes that far. */
+  private readonly short = new THREE.Vector3();
+  private handTo(cx: RigCtx, dt: number) {
+    const r = this.rise, on = !!r && !cx.has && (r.res === "swat" || r.res === "reject") && r.t > r.hit - 3 && r.t < r.hit + 3 && !!cx.shown;
+    if (!on) return void (this.short.lengthSq() && this.short.multiplyScalar(Math.exp(-dt * 9)).lengthSq() < 1e-4 && this.short.set(0, 0, 0));
+    const [a, b] = [this.palmAt(0, _bp1).distanceTo(cx.shown!), this.palmAt(1, _bp1).distanceTo(cx.shown!)];
+    const off = this.palmAt(a < b ? 0 : 1, _bp1).sub(cx.shown!).negate();
+    if (off.length() > 0.45) this.short.addScaledVector(off, 1 - Math.exp(-dt * 26)).clampLength(0, 1.5);
+  }
+  /** How far his hips were from his spot in the last picture (his move carries them). */
+  readonly hipOff = new THREE.Vector2();
+  keepsHips() {
+    if (!this.rooted && !this.rise) return void this.hipOff.set(0, 0);
+    const h = this.hipsAt(_bp1);
+    this.hipOff.set(h.x - this.root.position.x, h.z - this.root.position.z).clampLength(0, 1.5);
+  }
+  /** Nobody is drawn inside the man with the ball: beaten he steps out of his way, up in the air he stays on his own side of him (gives-way.ts). */
+  private givesWay(e: Ent, cx: RigCtx, dt: number, snap: boolean) {
+    const g = this.gives, p = this.root.position, r = this.rise;
+    this.handTo(cx, dt);
+    p.add(this.short);
+    const me = { x: p.x + this.hipOff.x, z: p.z + this.hipOff.y };
+    if (r && this.riseBy && !r.knock && e.jump > 0 && !cx.has) {
+      if (r.t < 1) g.from(me.x - this.riseBy.x, me.z - this.riseBy.z, r.chase);
+      const got = r.res === "swat" || r.res === "reject" || r.res === "pin";
+      g.up(me, this.riseBy, smooth(r.t / 4), got ? lerp(GIVES.air, GIVES.block, smooth((r.t - r.hit + 6) / 6)) : GIVES.air, dt);
+    } else if (this.rooted?.free !== undefined) g.off(dt, snap);
+    else g.run(me, !cx.has && !e.down && this.rooted && this.rooted.hold === undefined ? (cx.runs ?? null) : null, this.gameAt, dt, snap);
+    p.x += g.x;
+    p.z += g.z;
+    this.root.rotation.y += g.yaw;
+  }
   private leanOut(e: Ent, cx: RigCtx, dt: number, snap: boolean) {
     const [l, b] = [this.leaned, cx.habit];
     const on = this.ath?.playing ?? "", up = e.shot || e.down || e.jump > 0 || this.rimHold || cx.dead;
