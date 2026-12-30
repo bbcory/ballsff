@@ -100,18 +100,13 @@ const byLine = ({ sim, me }: Ctx) => { const x = sim.ball.air?.to === me.id ? si
 export const REC_SAYS: Record<string, string> = {
   "take:double": "DOUBLE MOVE", "take:spin:won": "MAKE THEM MISS", "take:go": "CATCH AND GO", "take:sideline": "SIDELINE KING", "take:backline": "BACK LINE", "take:magnet": "MAGNET HANDS",
   "take:jump": "JUMP BALL", "take:above": "ABOVE EVERYBODY",
-  "take:gap": "SEPARATION", "take:loose": "UNCOVERABLE", "take:chains": "MOVES THE CHAINS", "take:grip": "VELCRO", "take:vise": "VISE GRIP", "take:house": "HOUSE CALL", "take:flat": "MISMATCH", "drag": "OVERSIZED",
+  "shook": "SEPARATION", "take:loose": "UNCOVERABLE", "take:chains": "MOVES THE CHAINS", "take:grip": "VELCRO", "take:vise": "VISE GRIP", "take:house": "HOUSE CALL", "take:flat": "MISMATCH", "drag": "OVERSIZED",
 };
 /** The man on him, if anybody is. */
 const onHim = ({ sim, me }: Ctx) => sim.ents.find((d) => d.side === "d" && d.man === me.id);
 
 /** Somebody is right at him as he has it. */
 const beside = ({ sim, me }: Ctx) => sim.ents.some((d) => d.side === "d" && d.stun <= 0 && Math.hypot(d.x - me.x, d.y - me.y) < 2);
-/** Separation: a cut with his man near him, once a down. */
-const parted = (ctx: Ctx) => {
-  const him = onHim(ctx);
-  if (him && ctx.sim.t > 0.8 && !ctx.sim.takeMemo["parted"] && Math.hypot(him.x - ctx.me.x, him.y - ctx.me.y) < 4.5) (ctx.sim.takeMemo["parted"] = 1), ctx.sim.takeSaid(`take:gap:${him.id}`);
-};
 /** Mismatch: the man on him is a linebacker, and he turns late. */
 const slow = (worth: number, ctx: Ctx) => {
   const him = onHim(ctx), { me } = ctx;
@@ -240,8 +235,8 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
     kept: (keep, { sim }) => (sim.takeMemo["above"] ? (sim.takeSaid("take:above"), (sim.takeMemo["came"] = 1), REC.above.keeps) : keep),
     down: (secs, { sim }) => (sim.takeMemo["above"] ? secs + REC.above.down : secs),
   },
-  // Separation: his edge is the one he has always had with it (it has no rule here); only the picture is new.
-  gap: { cut: (worth, ctx) => (parted(ctx), worth), breaks: (worth, ctx) => (parted(ctx), worth) },
+  // Separation: his edge is the one he has always had with it. Only the picture is new, and it comes when the break is won (the engine's own `shook:`).
+  gap: {},
   loose: { instead: true, loose: REC.loose.late },
   chains: { instead: true, past: REC.chains.short },
   grip: {

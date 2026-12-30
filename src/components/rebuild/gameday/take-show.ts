@@ -65,12 +65,13 @@ type Kind = "double" | "spin" | "go" | "sideline" | "backline" | "magnet" | "jum
 /** What was said (takes/rec.ts) and the picture for it. */
 export const pictureOf = (ev: string, what: string | undefined): { kind: Kind; him?: string } | null => {
   if (ev.startsWith("drag:")) return what === "haul" ? { kind: "haul", him: ev.split(":")[2] ?? "" } : null;
+  if (ev.startsWith("shook:")) return what === "gap" ? { kind: "gap", him: ev.split(":")[2] ?? "" } : null;
   if (!ev.startsWith("take:")) return null;
   const [, kind = "", x = ""] = ev.split(":");
   if (kind === "spin") return x === "won" ? { kind: "spin" } : null;
   return KINDS.has(kind) ? { kind: kind as Kind, ...(x ? { him: x } : {}) } : null;
 };
-const KINDS: ReadonlySet<string> = new Set<Kind>(["double", "go", "sideline", "backline", "magnet", "jump", "above", "gap", "loose", "chains", "grip", "vise", "house", "flat"]);
+const KINDS: ReadonlySet<string> = new Set<Kind>(["double", "go", "sideline", "backline", "magnet", "jump", "above", "loose", "chains", "grip", "vise", "house", "flat"]);
 
 export class TakeShow {
   private made = new Map<Kind, Picture>();

@@ -15,7 +15,7 @@ const down = (what: string) => ({ t: 2, o: { los: 40, togo: 10, take: { by: "me"
 
 describe("a receiver's takeovers, their pictures", () => {
   it("every takeover of his and of the tight end's has one", () => {
-    const word: Record<string, string> = { double: "take:double:d", spin: "take:spin:won", gap: "take:gap:d", loose: "take:loose:d", flat: "take:flat:d", haul: "drag:me:d" };
+    const word: Record<string, string> = { double: "take:double:d", spin: "take:spin:won", gap: "shook:me:d", loose: "take:loose:d", flat: "take:flat:d", haul: "drag:me:d" };
     for (const what of new Set([...Object.values(REC_IDS), ...Object.values(TE_IDS)])) {
       const scene = new THREE.Scene(), show = new TakeShow(scene, 20, 40, () => { const g = ghost(); scene.add(g); return g; }), sim = down(what);
       show.said(sim, word[what] ?? `take:${what}`);

@@ -271,9 +271,9 @@ function HoleHint({ n }: { n: number }) {
 }
 
 /** The moment of a receiver's takeover (takes/rec.ts). */
-/** What stands over him for this (`drag:` is the runner's too: his has no name here). */
-const recSays = (e: string, what: string) => (e.startsWith("drag:") ? (what === "haul" ? REC_SAYS["drag"] : undefined) : REC_SAYS[e.startsWith("take:spin") ? e : e.split(":").slice(0, 2).join(":")]);
-const REC_SOUND: ReadonlySet<string> = new Set(["take:double", "take:spin", "take:go", "take:sideline", "take:backline", "take:magnet", "take:jump", "take:above", "take:gap", "take:chains", "take:grip", "take:vise", "take:house", "take:flat"]);
+/** What stands over him for this (`drag:` is the runner's too, `shook:` everybody's: only with this takeover). */
+const recSays = (e: string, what: string) => (e.startsWith("drag:") ? (what === "haul" ? REC_SAYS["drag"] : undefined) : e.startsWith("shook:") ? (what === "gap" ? REC_SAYS["shook"] : undefined) : REC_SAYS[e.startsWith("take:spin") ? e : e.split(":").slice(0, 2).join(":")]);
+const REC_SOUND: ReadonlySet<string> = new Set(["take:double", "take:spin", "take:go", "take:sideline", "take:backline", "take:magnet", "take:jump", "take:above", "take:chains", "take:grip", "take:vise", "take:house", "take:flat"]);
 /** Nothing has happened yet in this down: before the snap, or the very moment of it (the SNAP button). */
 const notYet = (s: PlaySim | null) => !!s && (s.phase === "pre" || s.phase === "motion" || (s.phase === "live" && s.t < 0.05));
 
