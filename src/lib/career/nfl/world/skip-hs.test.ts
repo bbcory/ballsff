@@ -13,7 +13,7 @@ describe("high school: skip ahead", () => {
     const w = { v: 1, seed: 5, start: 2026, year: 2026, stage: "hs", origin: OPEN, n: 0, followers: 1200, hist: [], cast: [], mocks: [], short: true } as unknown as NflWorld;
     w.hs = createHs(w, p);
     expect(hsTodos(w).map((t) => t.id)).toContain("skip");
-    const s = world.act(w, p, "skip", { option: "season" });
+    const s = world!.act(w, p, "skip", { option: "season" });
     forceArcade(false);
     expect((s.world as NflWorld).hs!.run.games.every((g) => g.res)).toBe(true);
     expect((s.world as NflWorld).hs!.offers.length).toBeGreaterThanOrEqual(0);
