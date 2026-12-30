@@ -266,7 +266,8 @@ export const CALL_MOMENTS: Moment[] = [
   }, ["predraft", "pro"]),
 
   scene("bus", "talk", all(atCamp, seen("car")), {
-    place: "bus",
+    // (Told once the summer league is over, so it is headed for camp and not for what has just ended.)
+    date: "Training camp", place: "bus",
     lines: [
       act((n) => `The morning you leave for camp, ${n.tale.people[PARENT]!.name} hands you a bag of food they're never gonna let you bring in.`),
       par("You don't have to eat it. You do have to take it."),
@@ -283,7 +284,7 @@ export const CALL_MOMENTS: Moment[] = [
     ],
   }, ["pro"]),
   scene("door", "talk", all(atCamp, seen("bus")), {
-    place: "locker",
+    date: "Training camp", place: "locker",
     lines: [
       act((n) => `The ${owns(myTeam(n)?.n ?? "team")} gym, first day of camp. There's a man in the doorway with a roll of tape and a pen.`),
       pik("Welcome. Thank you for coming. Thank you so much. We're so pleased."), act("He checks a list."),

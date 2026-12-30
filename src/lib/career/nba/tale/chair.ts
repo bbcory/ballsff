@@ -83,7 +83,7 @@ const scene = (thread: string, name: string, kind: Moment["kind"], when: Moment[
 export const CHAIR_MOMENTS: Moment[] = [
   scene("chair", "first-day", "talk", "between", all(newcomer, not(star), (n) => dressed(n) === 0), {
     // (Dez is described across the room: he is there to be seen.)
-    place: "locker", must: true, shows: [DEZ],
+    place: "locker", date: "Training camp", must: true, shows: [DEZ],
     lines: [
       narr((n) => `There's a folding chair by the door.${n.tale.seen["nba.call.door"] ? "" : " It's got your name on a strip of tape, stuck over somebody else's."}`),
       nick("Is that you? No, sit down. Sit, sit, I wanna see this."), narr("The door swings open and bangs right into the chair."), nick("Yeah! There it is! It does that every single time."),

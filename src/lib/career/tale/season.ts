@@ -273,6 +273,8 @@ export function stepSeason(packs: readonly TalePack[], save: CareerSave, now: { 
   return { save: s, ...(over ? { over } : {}) };
 }
 
+/** So many steps of a career (two or three football weeks) with nothing told. */
+const DRY = 7;
 const EXTRA = 4;
 /** How far it is, and has it begun. */
 const gone = (s: CareerSave, d: Season) => Math.max(d.p ?? 0, d.g / GAMES[s.sport]);
@@ -319,6 +321,11 @@ export function gate(packs: readonly TalePack[], s: CareerSave, ready: (m: Momen
     const thin = d.n > 1 && slot.at >= 0.34 && d.slots.filter((x) => x.by && x.by !== "-").length + (d.extra ?? 0) < THIN && d.slots.filter((x) => x.by?.includes(".spare.")).length < 2;
     const spare = !take && late >= OPENS && thin ? all.filter((m) => m.tag.filler && !m.tag.then && !s.tale!.seen[m.id] && ready(m) && suits(m, t)) : [];
     for (const m of take ?? spare) mine.add(m.id);
+  }
+  // A football rookie on the bench runs out of the rookie's own story before the season does: after three weeks with nothing, one of the spares.
+  if (s.sport === "nfl" && d.n === 1 && d.g > 0 && d.st < 0.5 && s.story.step - Math.max(0, ...Object.values(s.tale!.seen).map((x) => x.at)) >= DRY) {
+    const spare = all.find((m) => m.tag.filler && !m.tag.then && !s.tale!.seen[m.id] && ready(m) && suits(m, t));
+    if (spare) mine.add(spare.id);
   }
   return (m) => {
     if (!m.tag) return true;

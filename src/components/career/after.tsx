@@ -224,7 +224,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, col
           </ul>
         </>
       )}
-      {fansWas !== undefined && out.save.story.followers !== fansWas && (
+      {fansWas !== undefined && followers(out.save.story.followers) !== followers(fansWas) && (
         <p className="mt-4 text-[14px] text-muted-foreground">
           Followers: {followers(fansWas)} to {followers(out.save.story.followers)}. {out.save.story.followers > fansWas ? "People saw you play. A better night brings more." : "A night like that loses a few."}
         </p>

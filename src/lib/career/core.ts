@@ -250,7 +250,7 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
   // The season's best night, for its page at the end (recap.ts).
   if (o?.show) {
     const at = k.world.now(s.world, s.player);
-    if (at.stage === "pro") for (const r of step.results ?? []) mid = keepNight(mid, at.season, r);
+    if (at.stage === "pro") for (const r of step.results ?? []) mid = keepNight(mid, at.season, r, r.foe);
   }
   const n = step.results?.length ?? 0;
   const final = step.results?.at(-1);

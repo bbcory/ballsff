@@ -518,6 +518,8 @@ export interface GuysView {
 export interface GameResult {
   /** Career: the game's `where`, kept for a night played without its screen. */
   where?: string;
+  /** Career: who it was against, kept the same way (the season's page names its best night). */
+  foe?: string;
   mode: GameMode;
   won: boolean;
   score: [number, number];
