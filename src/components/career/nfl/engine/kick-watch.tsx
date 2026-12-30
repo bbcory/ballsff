@@ -39,7 +39,7 @@ export function landing(k: Kick): { x: number; y: number; peak: number; short: b
   const short = !k.good && k.far >= 55, way = k.left % 2 ? 1 : -1;
   return { x: 20 + (k.good ? way * 0.8 : short ? way * 2 : way * WIDE), y: short ? posts - 9 : posts + 6, peak: short ? 6 : 7.5, short };
 }
-const saidKo = (k: Kick, down: boolean) => (k.onside ? ((k.onside === "got") === k.ours ? "We get the ball" : "They get the ball") : k.touchback ? "Touchback, ball on the 35" : !down ? "Here he comes" : k.td ? "All the way back! Touchdown" : `Out to ${(k.to ?? 30) > 50 ? `the other ${100 - k.to!}` : k.to === 50 ? "midfield" : `the ${k.to}`}`);
+const saidKo = (k: Kick, down: boolean) => (k.onside ? ((k.onside === "got") === k.ours ? "We get the ball" : "They get the ball") : k.touchback ? `Touchback, ball on the ${k.to ?? 35}` : !down ? "Here he comes" : k.td ? "All the way back! Touchdown" : `Out to ${(k.to ?? 30) > 50 ? `the other ${100 - k.to!}` : k.to === 50 ? "midfield" : `the ${k.to}`}`);
 /** How it came out. A punt that is brought back in two steps: how far it went, and once he is down how much of that he got back. */
 export const said = (k: Kick, down = true) => (k.kind === "ko" ? saidKo(k, down) : k.kind === "xp" ? (k.good ? "It's good" : "No good") : k.kind === "punt" ? (k.touchback ? "Into the end zone" : k.back === null ? `${k.far} yards, fair catch` : !down ? `${k.far} yards` : k.back > 0 ? `${k.far} yards, ${k.back} back` : `${k.far} yards, no return`) : k.good ? "It's good" : landing(k).short ? "Short" : "Wide");
 
