@@ -49,7 +49,7 @@ export function car(add: Add, color: string, kind: CarKind = "hatch"): void {
     box(0.7, 0.36, 0.3, SEAT, x, low + 1.17, zs + 0.12);
   }
   if (kind === "hatch") box(4.2, 0.85, 0.34, SEAT, 0, low + 0.42, 2.6);
-  add(new THREE.TorusGeometry(0.5, 0.09, 4, 12), BLACK, -1.15, low + 0.62, z0 + 1.5, undefined, new THREE.Matrix4().makeRotationX(-0.5));
+  add(new THREE.TorusGeometry(0.5, 0.09, 3, 10), BLACK, -1.15, low + 0.62, z0 + 1.5, undefined, new THREE.Matrix4().makeRotationX(-0.5));
   rod([-1.15, low + 0.25, z0 + 1.0], [-1.15, low + 0.62, z0 + 1.5], 0.08, BLACK, 0);
   // Glass front and back; the sides stand open, so one looks in.
   pane([[-2.3, low, z0], [2.3, low, z0], [1.95, top, z1], [-1.95, top, z1]], GLASS, PANE);
@@ -81,7 +81,7 @@ export function car(add: Add, color: string, kind: CarKind = "hatch"): void {
     box(4.9, 0.08, 4.1, INSIDE, 0, 3.4, 3.85);
     box(1.7, 1.0, 1.5, "#b88a58", -0.9, 3.95, 2.9);
     box(1.72, 0.14, 1.52, "#8a6238", -0.9, 4.28, 2.9);
-    add(new THREE.IcosahedronGeometry(0.62, 1), "#e8803a", 1.1, 4.05, 4.3);
+    add(new THREE.IcosahedronGeometry(0.62, 0), "#e8803a", 1.1, 4.05, 4.3);
     add(new THREE.TorusGeometry(0.62, 0.035, 3, 14), BLACK, 1.1, 4.05, 4.3);
   }
 
@@ -93,27 +93,27 @@ export function car(add: Add, color: string, kind: CarKind = "hatch"): void {
     box(0.12, 0.45, 4.4, dark, s * 2.97, 1.1, 0, 0.3);
     for (const z of [-3.9, 3.9]) {
       // The dark of the wheel's house, the arch over it, then a tyre that has a tread and shoulders, a dished rim, five spokes and a cap.
-      add(new THREE.CircleGeometry(1.62, 12, 0, Math.PI).rotateY((s * Math.PI) / 2), "#101217", s * 2.99, 1.28, z);
-      add(new THREE.TorusGeometry(1.6, 0.2, 4, 12, Math.PI).rotateY(Math.PI / 2), paint, s * 2.92, 1.2, z, undefined, undefined, PAINT);
-      add(new THREE.CylinderGeometry(1.24, 1.24, 0.42, 18, 1, true).rotateZ(Math.PI / 2), "#17181d", s * 2.84, 1.28, z);
-      add(new THREE.TorusGeometry(1.02, 0.23, 6, 18).rotateY(Math.PI / 2), BLACK, s * 2.92, 1.28, z, undefined, undefined, 0.15);
-      add(new THREE.RingGeometry(0.62, 0.9, 18).rotateY((s * Math.PI) / 2), STEEL, s * 3.06, 1.28, z, undefined, undefined, 0.95);
-      add(new THREE.CircleGeometry(0.64, 14).rotateY((s * Math.PI) / 2), "#3a3f49", s * 3.0, 1.28, z);
+      add(new THREE.CircleGeometry(1.62, 9, 0, Math.PI).rotateY((s * Math.PI) / 2), "#101217", s * 2.99, 1.28, z);
+      add(new THREE.TorusGeometry(1.6, 0.2, 3, 9, Math.PI).rotateY(Math.PI / 2), paint, s * 2.92, 1.2, z, undefined, undefined, PAINT);
+      add(new THREE.CylinderGeometry(1.24, 1.24, 0.42, 12, 1, true).rotateZ(Math.PI / 2), "#17181d", s * 2.84, 1.28, z);
+      add(new THREE.TorusGeometry(1.02, 0.23, 4, 12).rotateY(Math.PI / 2), BLACK, s * 2.92, 1.28, z, undefined, undefined, 0.15);
+      add(new THREE.RingGeometry(0.62, 0.9, 12).rotateY((s * Math.PI) / 2), STEEL, s * 3.06, 1.28, z, undefined, undefined, 0.95);
+      add(new THREE.CircleGeometry(0.64, 10).rotateY((s * Math.PI) / 2), "#3a3f49", s * 3.0, 1.28, z);
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2 + 0.3;
         add(new THREE.BoxGeometry(0.07, 0.66, 0.19), STEEL, s * 3.05, 1.28 + Math.cos(a) * 0.34, z + Math.sin(a) * 0.34, undefined, new THREE.Matrix4().makeRotationX(a), 0.9);
       }
-      add(new THREE.CylinderGeometry(0.2, 0.24, 0.12, 10).rotateZ(Math.PI / 2), STEEL, s * 3.05, 1.28, z, undefined, undefined, 0.95);
+      add(new THREE.CylinderGeometry(0.2, 0.24, 0.12, 6).rotateZ(Math.PI / 2), STEEL, s * 3.05, 1.28, z, undefined, undefined, 0.95);
     }
     // A head lamp in a chrome ring with a lens in it and an amber one beside, a tail lamp in two colours, a mirror on a stalk.
-    add(new THREE.CylinderGeometry(0.62, 0.7, 0.4, 14, 1, true).rotateX(Math.PI / 2), STEEL, s * 1.72, 2.3, -5.98, undefined, undefined, 0.9);
-    add(new THREE.CircleGeometry(0.62, 14).rotateY(Math.PI), "#fff6d6", s * 1.72, 2.3, -6.17, { glow: new THREE.Color(2.4, 2.1, 1.3) }, undefined, 0.5);
-    add(new THREE.TorusGeometry(0.3, 0.05, 3, 12), STEEL, s * 1.72, 2.3, -6.2, undefined, undefined, 0.9);
+    add(new THREE.CylinderGeometry(0.62, 0.7, 0.4, 9, 1, true).rotateX(Math.PI / 2), STEEL, s * 1.72, 2.3, -5.98, undefined, undefined, 0.9);
+    add(new THREE.CircleGeometry(0.62, 10).rotateY(Math.PI), "#fff6d6", s * 1.72, 2.3, -6.17, { glow: new THREE.Color(2.4, 2.1, 1.3) }, undefined, 0.5);
+    add(new THREE.TorusGeometry(0.3, 0.05, 3, 7), STEEL, s * 1.72, 2.3, -6.2, undefined, undefined, 0.9);
     box(0.3, 0.3, 0.2, "#f2a23a", s * 2.42, 2.05, -5.92, 0.6);
     add(new THREE.BoxGeometry(0.55, 0.62, 0.24), "#e2483a", s * 1.85, 2.45, 6.22, { glow: new THREE.Color(1.9, 0.2, 0.12) }, undefined, 0.6);
     box(0.55, 0.22, 0.25, CREAM, s * 1.85, 2.02, 6.22, 0.5);
     rod([s * 2.5, 3.35, z0 + 0.35], [s * 2.78, 3.7, z0 + 0.3], 0.07, BLACK, 0);
-    add(new THREE.IcosahedronGeometry(0.42, 1), roof, s * 2.74, 3.82, z0 + 0.3, undefined, new THREE.Matrix4().makeScale(0.75, 0.85, 0.5), PAINT);
+    add(new THREE.IcosahedronGeometry(0.42, 0), roof, s * 2.74, 3.82, z0 + 0.3, undefined, new THREE.Matrix4().makeScale(0.75, 0.85, 0.5), PAINT);
   }
   // The floor, the bumpers with their curve, the grille and the plates.
   box(4.4, 0.5, 11, "#23262e", 0, 1.1, 0);
