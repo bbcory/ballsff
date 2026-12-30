@@ -10,9 +10,9 @@ const LASTS: (RideLast | undefined)[] = [
 const texts = RIDE.flatMap((m) => [...m.t, ...m.answers.map((x) => x.t), ...m.answers.flatMap((x) => (x.back ? [x.back] : []))]);
 
 describe("the ride to the game", () => {
-  it("has thirty messages, each its own, from all five senders", () => {
-    expect(RIDE).toHaveLength(30);
-    expect(new Set(RIDE.map((m) => m.id)).size).toBe(30);
+  it("has ninety messages, each its own, from all five senders", () => {
+    expect(RIDE).toHaveLength(90);
+    expect(new Set(RIDE.map((m) => m.id)).size).toBe(90);
     for (const f of FROM) expect(RIDE.filter((m) => m.from === f).length, f).toBeGreaterThanOrEqual(5);
     for (const m of RIDE) expect(m.id.startsWith(`ride.${m.from}.`), m.id).toBe(true);
   });
