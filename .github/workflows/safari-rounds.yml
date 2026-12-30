@@ -14,14 +14,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: light2-new-08, n: 1, crossings: 0, faces: 1, hour: "8", sha: b5c4312f5a4c42528b9de0ae9f7efb1a0ee1a04f }
-          - { kind: cross, version: light2-old-08, n: 1, crossings: 0, faces: 1, hour: "8", sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
-          - { kind: cross, version: light2-new-13, n: 1, crossings: 0, faces: 1, hour: "13", sha: b5c4312f5a4c42528b9de0ae9f7efb1a0ee1a04f }
-          - { kind: cross, version: light2-old-13, n: 1, crossings: 0, faces: 1, hour: "13", sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
-          - { kind: cross, version: light2-new-18, n: 1, crossings: 0, faces: 1, hour: "18", sha: b5c4312f5a4c42528b9de0ae9f7efb1a0ee1a04f }
-          - { kind: cross, version: light2-old-18, n: 1, crossings: 0, faces: 1, hour: "18", sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
-          - { kind: cross, version: light2-final-22, n: 1, crossings: 0, faces: 1, hour: "22", sha: 65fca9aa7c82753840fd59166fd761c10c03d5dd }
-          - { kind: cross, version: light2-final-13, n: 1, crossings: 0, faces: 1, hour: "13", sha: 65fca9aa7c82753840fd59166fd761c10c03d5dd }
+          - { kind: load, version: final-coral, n: 1, times: 6, start: coral, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, sha2: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: cross, version: final-ten, n: 1, crossings: 10, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: final-blitz-time, n: 1, sport: football, stutter: 1, only: hot.blitz, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: final-blitz-pics, n: 1, sport: football, only: hot.blitz, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: final-rim-time, n: 1, sport: basketball, stutter: 1, only: hot.def, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: final-rim-pics, n: 1, sport: basketball, only: hot.def, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: final-court-steps, n: 1, sport: basketball, steps: 1, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: cross, version: final-street-steps, n: 1, crossings: "0", steps: 1, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
     steps:
       - uses: actions/checkout@v4
         with:
