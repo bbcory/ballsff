@@ -4,6 +4,9 @@
  * And the two sides of the far end, and the back of the street, get houses, trees and roofs. All from the street's own pictures. Feet.
  */
 import * as THREE from "three";
+import { another } from "./cast";
+import type { Spot } from "./figures";
+import { FIGURES, type FigurePose } from "./people";
 import { col } from "@/components/park/courts/kit";
 import { tree as leafyTree } from "./gym-front";
 import { c3, type Tools } from "./hoops-tools";
@@ -30,6 +33,20 @@ export function openSide(k: Tools, a: V3, b: V3, tall: number, eye = 11): void {
   fence([a[0], eye, a[2]], [b[0], eye, b[2]], tall - eye);
 }
 
+const CROWD = ["hooper", "runner", "student", "teen", "nurse", "skater", "mother", "big-man", "painter", "shopkeeper"] as const;
+/** One on the steps behind the court, facing it: seated (the seat at `sy`), or every fifth standing on it with both arms up. */
+export const onSeat = (i: number, x: number, sy: number, z: number): Spot => {
+  const look = another(FIGURES.find((f) => f.id === CROWD[i % CROWD.length])!, 300 + i), up = i % 5 === 2;
+  return { look, x: x - 0.2, y: up ? sy : sy - 1.4, z, turn: -Math.PI / 2 + ((i % 3) - 1) * 0.22, pose: (up ? "cheer" : "sitB") as FigurePose, still: true };
+};
+
+/** A basketball: round, with its seams. `spin`: which way the seams lie, so a row of them isn't one ball ten times. */
+export function basketball(k: Pick<Tools, "T">, x: number, y: number, z: number, r: number, spin: number): void {
+  const at = new THREE.Vector3(x, y, z), one = new THREE.Vector3(1, 1, 1), turn = (ax: number, ay: number) => new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromEuler(new THREE.Euler(ax, ay, 0)), one);
+  k.T.add(new THREE.IcosahedronGeometry(r, 2), col("#e0762a"), turn(0, 0));
+  for (const [ax, ay] of [[0, spin], [0, spin + Math.PI / 2], [Math.PI / 2, 0]] as const) k.T.add(new THREE.TorusGeometry(r * 0.99, r * 0.05, 3, 18), col("#2a1a14"), turn(ax, ay));
+}
+
 /** What is inside: steps with people's places on them, a board with the score, the back wall in the court's colors. */
 export async function insideCage(k: Tools, rest: () => Promise<void> | void, c: { x0: number; x1: number; z0: number; z1: number }): Promise<void> {
   const { slab, bar, ball, halos } = k;
@@ -40,18 +57,8 @@ export async function insideCage(k: Tools, rest: () => Promise<void> | void, c: 
     slab(x + i * 2.1 - 0.05, x + i * 2.1 + 0.3, 1.45 + i * 1.5, 1.66 + i * 1.5, c.z0 + 8, c.z1 - 12, col(i % 2 ? "#e8633a" : "#1f8f95"));
     for (let j = 0; j < 5; j++) if ((i * 3 + j * 5) % 4 !== 1) seats.push([x + i * 2.1 + 1.1, 1.6 + i * 1.5, c.z1 - 15 - j * 7.6 - ((i * 2.7) % 4)]);
   }
-  // Who sits there: plain ones of a few pieces, never nearer than the width of the court.
-  const [shirts, skins, hairs] = [["#e8735a", "#f3e6cc", "#1f8f95", "#f0b84a", "#7a4a8a", "#2e8b57", "#f4f4f0"], ["#7a4a32", "#c98d62", "#a86c44", "#5a3826"], ["#1b1715", "#3a2a1e", "#1f8f95", "#e8633a"]];
-  seats.forEach(([sx, sy, sz], i) => {
-    const c = col(shirts[(i * 3) % 7]!), skin = col(skins[(i * 5) % 4]!), legs = col(i % 2 ? "#27324f" : "#4a6f9e"), lean = (i % 3) * 0.12, up = i % 4 === 2;
-    slab(sx - 1.5, sx + 0.2, sy, sy + 0.55, sz - 0.62, sz - 0.1, legs);
-    slab(sx - 1.5, sx + 0.2, sy, sy + 0.55, sz + 0.1, sz + 0.62, legs);
-    for (const d of [-0.36, 0.36]) slab(sx - 1.55, sx - 1.05, sy - 1.3, sy + 0.2, sz + d - 0.24, sz + d + 0.24, legs);
-    bar([sx - 0.1, sy + 0.3, sz], [sx - 0.25 - lean, sy + 2.3, sz], 0.62, c, 0.72);
-    for (const s of [-1, 1]) (up ? bar([sx - 0.3, sy + 2, sz + s * 0.75], [sx - 0.7, sy + 3.7, sz + s * 1.05], 0.19, skin, 0.15) : bar([sx - 0.3, sy + 2, sz + s * 0.78], [sx - 1.3, sy + 0.8, sz + s * 0.4], 0.2, i % 2 ? c : skin, 0.16));
-    ball(sx - 0.4 - lean, sy + 3.05, sz, 0.58, skin, {}, 0);
-    ball(sx - 0.28 - lean, sy + 3.34, sz, 0.6, col(hairs[(i * 7) % 4]!), {}, 0);
-  });
+  // Who sits there: the street's own far people, faces and all, in the same draw as everybody by that lamp. Every fifth is on their feet, cheering.
+  seats.forEach(([sx, sy, sz], i) => k.extra.push(onSeat(i, sx, sy, sz)));
   await rest();
   // The house behind it, painted as high as one can reach with a ladder.
   slab(c.x1 + 2.7, c.x1 + 2.9, 0, 12.5, -124, -41, col("#1b7f86"));
@@ -83,7 +90,7 @@ export async function insideCage(k: Tools, rest: () => Promise<void> | void, c: 
   // A rack of balls by the near basket.
   const [rx, rz] = [c.x0 + 9, c.z1 - 3.4];
   for (const dz of [-0.5, 0.5]) for (const y of [1.2, 2.6]) bar([rx - 2.6, y, rz + dz], [rx + 2.6, y, rz + dz], 0.07, k.steel);
-  for (const y of [1.65, 3.05]) for (let i = 0; i < 5; i++) ball(rx - 2 + i, y, rz, 0.42, col(i === 2 ? "#1f8f95" : "#d9722e"), {}, 0);
+  for (const y of [1.65, 3.05]) for (let i = 0; i < 5; i++) basketball(k, rx - 2 + i, y, rz, 0.45, i * 1.3 + y);
   await rest();
 }
 

@@ -5,7 +5,7 @@
  * everything else does (solids.ts). Nothing stands where one comes in, on a walker's line, in the kid's plays or in a door.
  * Feet; the street runs toward -z, the kerbs are at x ±13.5.
  */
-import { loft } from "./loft";
+import { car, type CarKind } from "./cars";
 import { middle } from "./corner-road";
 import * as THREE from "three";
 import { at, chunk, col } from "@/components/park/courts/kit";
@@ -32,6 +32,8 @@ export interface Thing {
   top?: string;
   /** Turned this far round (a car's nose is toward -z at 0). */
   turn?: number;
+  /** Which kind of car (cars.ts). */
+  as?: CarKind;
   /** A planter's own ground (wide along x, long along z), made to fill the gap it stands in. */
   size?: [number, number];
 }
@@ -45,7 +47,7 @@ export const FRONT: Record<Street, readonly Thing[]> = {
   hoops: [
     { kind: "car", x: -10.2, z: 3, color: "#e8735a" },
     { kind: "cart", x: 10.8, z: 6, color: "#d8432f", top: "#f2b632" },
-    { kind: "car", x: 10.2, z: -43, color: "#35b0a8", turn: Math.PI },
+    { kind: "car", x: 10.2, z: -43, color: "#35b0a8", turn: Math.PI, as: "pickup" },
     { kind: "hoop", x: -11.2, z: -22, turn: Math.PI },
     { kind: "table", x: 19.6, z: 14, color: "#58a85a" },
     { kind: "crates", x: -21.6, z: 17, color: "#b88a58" },
@@ -58,7 +60,7 @@ export const FRONT: Record<Street, readonly Thing[]> = {
     { kind: "planter", x: -17.05, z: -85, size: [2.3, 1.2] },
   ],
   gym: [
-    { kind: "car", x: -10.2, z: 2, color: "#3b9ad6" },
+    { kind: "car", x: -10.2, z: 2, color: "#3b9ad6", as: "van" },
     { kind: "weights", x: 10.1, z: 4 },
     { kind: "tyres", x: 11.2, z: -6 },
     { kind: "plyo", x: 11.2, z: -14 },
@@ -78,7 +80,7 @@ export const FRONT: Record<Street, readonly Thing[]> = {
   ],
   field: [
     { kind: "car", x: 8.8, z: -4.4, color: "#35b0a8", turn: Math.PI },
-    { kind: "car", x: -8.8, z: -20.4, color: "#e8735a" },
+    { kind: "car", x: -8.8, z: -20.4, color: "#e8735a", as: "pickup" },
     { kind: "cart", x: 8.8, z: -18, color: "#f0b84a" },
     { kind: "dummies", x: -21.4, z: 16 },
     { kind: "drinks", x: 19.8, z: 15 },
@@ -131,59 +133,6 @@ const IRON = "#2b3038", CREAM = "#f3e6cc", WOOD = "#b88a58", BLACK = "#1d1f26", 
 const Y = new THREE.Vector3(0, 1, 0);
 
 type Add = (g: THREE.BufferGeometry, c: string | THREE.Color, x: number, y: number, z: number, o?: { glow?: THREE.Color }, m?: THREE.Matrix4, gloss?: number) => void;
-/** A side view (z along the car, y up) given thickness across it, its edges rounded by `round`. */
-function side(draw: (s: THREE.Shape) => void, wide: number, round: number): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  draw(shape);
-  const g = new THREE.ExtrudeGeometry(shape, { depth: wide - round * 2, curveSegments: 4, bevelEnabled: round > 0, bevelThickness: round, bevelSize: round, bevelOffset: -round, bevelSegments: 1 });
-  return g.translate(0, 0, -(wide - round * 2) / 2).rotateY(-Math.PI / 2);
-}
-/**
- * One small city car, nobody's make, round like a pebble: its flanks swell and close toward nose and tail, a glass cabin narrower at the top under a
- * roof in its own colour (or cream), fat arches, round lamps. Its nose is toward -z.
- */
-function car(add: Add, color: string): void {
-  const paint = col(color), dark = paint.clone().multiplyScalar(0.5), GLASS = "#3f6f96", top = color === "#e8735a" || color === "#35b0a8" ? col(CREAM) : paint;
-  const [PAINT, PANE] = [0.5, 1];
-  add(loft([[-6.3, 1.7, 1.2, 2.2], [-6.05, 2.35, 0.95, 2.6], [-5.2, 2.75, 0.85, 2.95], [-3.9, 2.95, 0.85, 3.2], [-2.2, 3, 0.85, 3.35], [2.5, 3, 0.85, 3.4], [4.3, 2.9, 0.85, 3.3], [5.6, 2.65, 0.95, 3], [6.15, 2.25, 1.1, 2.6], [6.35, 1.7, 1.3, 2.2]], 0.4, 9, 0.1), paint, 0, 0, 0, undefined, undefined, PAINT);
-  // The cabin, all glass; its roof; the posts between the panes.
-  add(loft([[-2.75, 2.1, 3.2, 3.35], [-1.5, 2.42, 3.1, 4.55], [-0.4, 2.5, 3.1, 5.05], [2.4, 2.5, 3.1, 5.05], [3.9, 2.4, 3.1, 4.5], [5, 2.1, 3.2, 3.35]], 0.42, 7, 0.2), GLASS, 0, 0, 0, undefined, undefined, PANE);
-  add(loft([[-1.15, 1.7, 4.66, 4.8], [-0.55, 2.02, 4.62, 5.18], [2.5, 2.02, 4.62, 5.2], [3.35, 1.7, 4.62, 4.8]], 0.5, 6, 0.1), top, 0, 0, 0, undefined, undefined, PAINT);
-  for (const s of [-1, 1]) {
-    const rod = (z0: number, y0: number, z1: number, y1: number, x0: number, x1: number, r: number) => {
-      const d = new THREE.Vector3(s * (x1 - x0), y1 - y0, z1 - z0), long = d.length();
-      add(new THREE.CylinderGeometry(r, r, long, 4, 1, true), top, (s * (x0 + x1)) / 2, (y0 + y1) / 2, (z0 + z1) / 2, undefined, new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.normalize())), PAINT);
-    };
-    rod(-2.45, 3.3, -0.95, 4.8, 2.22, 1.86, 0.13);
-    rod(1.15, 3.3, 1.15, 4.8, 2.5, 2.06, 0.14);
-    rod(4.6, 3.3, 3.2, 4.75, 2.2, 1.84, 0.17);
-    // A bright line along the waist, a handle, the darker foot between the wheels.
-    add(new THREE.BoxGeometry(0.08, 0.1, 7.2), STEEL, s * 2.94, 2.86, 0.4, undefined, undefined, 0.9);
-    add(new THREE.BoxGeometry(0.08, 0.12, 0.6), STEEL, s * 2.98, 2.55, 1.9, undefined, undefined, 0.9);
-    add(new THREE.BoxGeometry(0.12, 0.45, 4.4), dark, s * 2.97, 1.1, 0, undefined, undefined, 0.3);
-    // (Only the outer face of a wheel is ever seen.)
-    const face = (r: number, n: number, c: string, out: number, z: number, gloss: number) => add(new THREE.CircleGeometry(r, n).rotateY((s * Math.PI) / 2), c, s * (2.62 + out), 1.28, z, undefined, undefined, gloss);
-    for (const z of [-3.9, 3.9]) {
-      face(1.62, 12, "#14161c", 0.36, z, 0);
-      add(new THREE.TorusGeometry(1.6, 0.2, 3, 9, Math.PI).rotateY(Math.PI / 2), paint, s * 2.9, 1.2, z, undefined, undefined, PAINT);
-      add(new THREE.TorusGeometry(0.98, 0.32, 3, 13).rotateY(Math.PI / 2), BLACK, s * 2.86, 1.28, z);
-      face(0.86, 10, CREAM, 0.4, z, 0.3);
-      face(0.56, 8, STEEL, 0.44, z, 0.95);
-    }
-    // Round lamps in a chrome ring, a red one behind, a mirror.
-    add(new THREE.CylinderGeometry(0.62, 0.7, 0.4, 9, 1, true).rotateX(Math.PI / 2), STEEL, s * 1.72, 2.3, -5.98, undefined, undefined, 0.9);
-    add(new THREE.CircleGeometry(0.62, 10).rotateY(Math.PI), "#fff6d6", s * 1.72, 2.3, -6.17, { glow: new THREE.Color(2.4, 2.1, 1.3) }, undefined, 0.5);
-    add(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 7).rotateX(Math.PI / 2), "#e2483a", s * 1.78, 2.3, 6.12, { glow: new THREE.Color(1.9, 0.2, 0.12) }, undefined, 0.6);
-    // (No farther out than the arches: one sliding along the side caught on it.)
-    add(new THREE.IcosahedronGeometry(0.4, 0), top, s * 2.74, 3.72, -1.9, undefined, new THREE.Matrix4().makeScale(0.8, 0.9, 0.6), PAINT);
-  }
-  // The floor, the bumpers with their curve, a mouth and the plate.
-  add(new THREE.BoxGeometry(4.4, 0.5, 11), "#23262e", 0, 1.1, 0);
-  for (const s of [-1, 1]) add(loft([[-0.34, 1.9, -0.18, 0.18], [0, 2.55, -0.28, 0.28], [0.34, 2.75, -0.2, 0.2]].map(([z, w, f, t]) => [s > 0 ? -z! : z!, w!, f!, t!] as const).sort((p, q) => p[0] - q[0]), 0.6, 6), "#c3ccd6", 0, 1.25, s * 6.1, undefined, undefined, 0.85);
-  add(new THREE.BoxGeometry(1.5, 0.36, 0.16), BLACK, 0, 1.95, -6.28, undefined, undefined, 0.5);
-  add(new THREE.BoxGeometry(1.5, 0.5, 0.1), CREAM, 0, 1.85, 6.4);
-}
-
 /** Everything of one street, a piece between two rests. */
 /** Those of them that let the street through when close before the camera (whole.ts). */
 export const parkedOn = (street: Street) => FRONT[street].filter((t) => t.kind === "car" || t.kind === "cart").map(footOf);
@@ -240,7 +189,7 @@ export function one(k: Kit, t: Thing, street: Street): void {
     }
     shade(2.2);
   } else if (t.kind === "car") {
-    car(add, t.color!);
+    car(add, t.color!, t.as);
     shade(4.4);
   } else if (t.kind === "cart") {
     const c = t.color!;

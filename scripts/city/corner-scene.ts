@@ -15,7 +15,7 @@ import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-
 import { rounded, type Surf, Surfaces, surfacesReady } from "./surface";
 import { bay } from "./coral-water";
 import { behind, laneEnds } from "./coral-behind";
-import { coralSky } from "./coral-sky";
+import { coralSky, MOON_SEEN } from "./coral-sky";
 import { DAY, FAR, LAMP, NIGHT, skyOf, NIGHT_ROAD } from "./town-light";
 import { daylight, peopleNow, plain, shadeTint, skyNow, whenDark, type DayLook } from "./town-day";
 import { ground, seaY, type Caster, type Slab } from "./corner-ground";
@@ -24,6 +24,7 @@ import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-f
 import { cuts, walls } from "./corner-paint";
 import { planeAt, planeLamps, planeWinks } from "./corner-plane";
 import { CUTS_AT, DRIP, SHOE, type Pane } from "./corner-shops";
+import { coralBold } from "./coral-bold";
 import { palmTrunk } from "./palm";
 import { fineCorner } from "./corner-fine";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
@@ -618,6 +619,15 @@ export async function corner(o: CornerOf): Promise<Corner> {
     }),
   );
   await rest();
+  coralBold({
+    night,
+    slab: (x0, x1, y0, y1, z0, z1, c, glow) => slab(x0, x1, y0, y1, z0, z1, c, glow ? { glow, dayGlow: c } : {}),
+    bar: (a, b, r, c) => bar(a, b, r, c),
+    ball: (x, y, z, r, c) => ball(x, y, z, r, c, {}, 1),
+    bush: (x, y, z, h) => C.wall([x, y, z + h * 0.45], [x, y, z - h * 0.45], h, K.bush, { cell: 9, sway: [0.02, 0.05], k: 1.15 }),
+    cloth: (x, top, z, wide, long, c) => C.quad([x, top - long, z + wide / 2], [x, top - long, z - wide / 2], [x, top, z - wide / 2], [x, top, z + wide / 2], K.cloth, { tint: c, cell: 9, sway: [0.08, 0.14], k: 1.2 }),
+  });
+  await rest();
   // The gable over the shoe store's roof: the town's name, lettered by hand a long time ago (seen with the phone upright, and coming down the street).
   F.wall([-64, 34, -18], [-52, 34, -18], 9, L.coralPlain, { cell: 6 });
   F.wall([-52, 34, -18], [-24, 34, -18], 9, L.bayWall, { cell: 6 });
@@ -700,7 +710,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const [x0, x1, y0, y1, z] = [-23.2, -15.6, 12.6, 31.2, -100.4];
     const iron = col("#23302f");
     slab(x0 - 0.15, x1 + 0.15, y0 - 0.15, y1 + 0.15, z - 0.5, z - 0.05, col("#1b2140"));
-    F.wall([x0, y0, z], [x1, y0, z], y1 - y0, L.packTall, { cell: 9, k: 1.7, glow: c3(1.3, 1.15, 0.85) });
+    F.wall([x0, y0, z], [x1, y0, z], y1 - y0, L.packTall, { cell: 9, k: 1.7, flat: c3(1.2, 1.05, 0.85), glow: c3(1.3, 1.15, 0.85) });
     for (const y of [y0 + 2, y1 - 2]) bar([-24.4, y, z - 0.3], [x0, y, z - 0.3], 0.12, iron);
     halos.push({ at: [(x0 + x1) / 2, 22, z + 0.6], size: 17, kind: 0, c: c3(0.45, 0.33, 0.16) });
   }
@@ -1189,21 +1199,47 @@ export async function corner(o: CornerOf): Promise<Corner> {
     slab(x0, x1, y - 6, y + 4.6 + -z * 0.004, z - 30, z + 9, col("#b3a58e"));
     slab(x0 - 0.4, x1 + 0.4, y - 6, y + 1.3 + -z * 0.0014, z - 30, z + 9.6, col("#1d3b42"));
   };
-  const far = (x0: number, x1: number, z: number, h: number, k: number, deep = 40) => {
-    F.wall([x0, 0, z], [x1, 0, z], h, sub(L.farBlock[k % 2]!, 0, 1, 0, 1), { cell: 40, glow: c3(2.4, 2.0, 1.4) });
-    F.wall([x1, 0, z], [x1, 0, z - deep], h, L.farBlock[(k + 1) % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4) });
+  // (Each its own stone, its face to the street in the cool and its flank in the low sun; the farther ones paler and bluer, through more air.)
+  const far = (x0: number, x1: number, z: number, h: number, k: number, deep = 40, dye = [1, 1, 1]) => {
+    const air = Math.min(0.45, Math.max(0, (-z - 250) / 1300)), pale = c3(1.08, 1.14, 1.3);
+    const stone = c3(dye[0]!, dye[1]!, dye[2]!);
+    const cool = stone.clone().multiply(c3(0.86, 0.82, 0.92)).lerp(pale, air), gold = stone.clone().multiply(c3(2.3, 1.6, 0.9)).lerp(pale, air * 0.6);
+    const block = (xa: number, xb: number, y0: number, up: number, za: number, back: number, uv: UV) => {
+      // (The corner toward the low sun is cut off, so the gold is seen from up the street too.)
+      const cut = xa + (xb - xa) * 0.64, turn = (xb - xa) * 0.2;
+      F.wall([xa, y0, za], [cut, y0, za], up, sub(uv, 0, 0.64), { cell: 40, glow: c3(2.4, 2.0, 1.4), tint: cool });
+      F.wall([cut, y0, za], [xb, y0, za - turn], up, sub(uv, 0.64, 1), { cell: 40, glow: c3(2.4, 2.0, 1.4), tint: gold });
+      F.wall([xb, y0, za - turn], [xb, y0, za - back], up, L.farBlock[(k + 1) % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4), tint: gold });
+    };
+    block(x0, x1, 0, h, z, deep, sub(L.farBlock[k % 2]!, 0, 1, 0, 1));
+    if (h > 100) {
+      // A step back near the top, then a pointed roof, a rounded one or a plant room; and a few windows the sun is on.
+      const w = x1 - x0, in1 = w * 0.18, up = h * (0.1 + 0.05 * (Math.round(h / 10) % 3)), [mx, mz] = [x0 + w / 2, z - deep * 0.5];
+      block(x0 + in1, x1 - in1, h, up, z - in1, deep - in1 * 2, L.farBlock[k % 2]!);
+      box(x0 - 1.5, x1 + 1.5, h - 3, h + 1, z - deep - 1.5, z + 1.5, col("#efe4cf"));
+      box(x0 + in1 - 1, x1 - in1 + 1, h + up - 2, h + up + 1, z - deep + in1 - 1, z - in1 + 1, col("#efe4cf"));
+      const top = Math.round(h / 10) % 3;
+      if (top === 2) tube(mx, mz, h + up, h + up + w * 0.3, w * 0.22, 0.5, col("#4f8f86"));
+      else if (top === 0) ball(mx, h + up, mz, w * 0.16, col("#b8644a"));
+      else box(mx - w * 0.14, mx + w * 0.12, h + up, h + up + w * 0.1, mz - w * 0.1, mz + w * 0.1, col("#8a9096"));
+      for (let i = 0; i < 6; i++) {
+        const y = h * (0.45 + 0.085 * i + 0.02 * (k % 2)), back = deep * (0.15 + 0.65 * (((i * 5 + k * 3) % 7) / 7));
+        T.add(new THREE.PlaneGeometry(deep * 0.1, 7), col("#c9b79a"), new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(x1 + 0.8, y, z - back), { dayGlow: c3(1.5, 1.22, 0.8) });
+      }
+    }
     // (Built up out of the water on a quay, a dark wet line along its foot.)
     if (z < -214) quay(x0 - 7, x1 + 9, z);
   };
-  far(-150, -96, -150, 52, 0);
-  far(-128, -74, -236, 64, 1);
-  far(-210, -160, -300, 78, 0);
-  far(-260, -150, -640, 120, 1, 80);
-  far(-420, -300, -720, 150, 0, 80);
-  far(-190, -120, -820, 170, 1, 80);
+  far(-150, -96, -150, 52, 0, 40, [1.04, 0.86, 0.74]);
+  far(-128, -74, -236, 64, 1, 40, [0.84, 0.98, 0.96]);
+  far(-210, -160, -300, 78, 0, 40, [1.08, 0.98, 0.86]);
+  far(-260, -150, -640, 120, 1, 80, [1.08, 0.8, 0.72]);
+  far(-420, -300, -720, 150, 0, 80, [0.8, 0.98, 0.98]);
+  far(-190, -120, -820, 170, 1, 80, [1.08, 0.98, 0.84]);
   quay(-104, -36, -900);
-  F.wall([-95, 0, -900], [-45, 0, -900], 262, L.tower, { cell: 60, glow: c3(2.0, 1.25, 0.6) });
-  F.wall([-45, 0, -900], [-45, 0, -950], 262, L.tower, { cell: 60, glow: c3(2.0, 1.25, 0.6), tint: c3(1.15, 1.05, 0.95) });
+  F.wall([-95, 0, -900], [-63, 0, -900], 262, sub(L.tower, 0, 0.64), { cell: 60, glow: c3(2.0, 1.25, 0.6), tint: c3(1.02, 0.94, 0.98) });
+  F.wall([-63, 0, -900], [-45, 0, -910], 262, sub(L.tower, 0.64, 1), { cell: 60, glow: c3(2.0, 1.25, 0.6), tint: c3(2.3, 1.62, 0.9) });
+  F.wall([-45, 0, -910], [-45, 0, -950], 262, L.tower, { cell: 60, glow: c3(2.0, 1.25, 0.6), tint: c3(1.6, 1.3, 0.95) });
   box(-88, -52, 262, 276, -944, -906, col("#9fb8c8"));
   tube(-70, -925, 276, 318, 1.6, 0.4, col("#c9cdd2"));
   ball(-70, 319, -925, 2.2, col("#c8423a"), { glow: c3(14, 1.5, 1.0) }, 0);
@@ -1259,6 +1295,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
     // (Live, those who walk throw no long shadow: it is painted into the ground once and would stay behind.)
     const goes = !!o.live && (pose === "walk" || pose === "carry");
     if (!goes && !(o.live && when) && (pose || !f.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
+  }
+  // Where one comes onto the street, somebody waves.
+  {
+    const f = { ...FIGURES.find((q) => q.id === "teen")!, shirt: "#6b5a8e" };
+    spots.push({ look: f, x: 7.2, y: 0, z: 3, turn: -0.25, way: "waves" });
+    if (o.live) swaps.push({ look: f, figs: null, i: 0, box: false, way: "waves" });
+    casters.push({ pole: [7.2, 3], h: 5.6 * f.size, r: 0.75 });
   }
   await rest();
   // A speaker with its back to the court's fence, a crate under it: in the evening somebody always dances here.
@@ -1539,7 +1582,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
           { at: [-21, -1460], wide: 0.008, c: c3(0.5, 0.5, 0.46) },
           { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) },
           { at: [-160, -1250], wide: 0.03, c: c3(0.22, 0.17, 0.09) },
-          { at: [moon.x * 6000, moon.z * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) },
+          { at: [MOON_SEEN[0] * 6000, MOON_SEEN[2] * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) },
         ],
       },
       keep,

@@ -22,6 +22,7 @@ import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Pos
 import { him } from "./notice";
 import { touching, SOMEBODY } from "./strollers";
 import { ghostAt } from "./ghost";
+import { chatter } from "./chatter";
 import { backOf, camOf, youWalk, turned, UP_TIP } from "./you-walk";
 import { skateboard } from "./board-street";
 import { follows } from "./board-ride";
@@ -119,6 +120,7 @@ const round = pressing();
 let shoulder = 0;
 /** His thumbs and the camera they turn: one for all the streets. */
 const hand = youWalk(cv);
+const chat = chatter();
 /** The skateboard (board-on.ts). */
 const skate = skateboard(hand);
 const wider = (by: number) => {
@@ -234,6 +236,9 @@ function stride(dt: number, t: number) {
   const mixed = (a: readonly number[], b: readonly number[]) => a.map((v, i) => v + (b[i]! - v) * k) as [number, number, number];
   now.cam.position.set(...mixed(c.from, [me.x + 2.8, y + 7.6, me.z + 10.5]));
   now.cam.lookAt(...mixed(c.to, [me.x + 0.6, y + 3.6 - (Ht > W ? 6 : 0), me.z - 20]));
+  // (Not while he plays catch: the words would be in the way of the ball.)
+  if (now.part.catching.playing()) chat.hush();
+  else chat.step(t, "field", now.night, { x: me.x, y, z: me.z }, now.cam);
   // (Over only once Coral Street stands: town.ts waiter.)
   const shut = town.on && me.z > MEET.field.out - 1 ? atEnd(town.there.coral?.() !== false, performance.now()) : "over";
   if (town.on && leaves("field", me.z)) {
@@ -272,7 +277,7 @@ const fits = () => {
 };
 const loop = (at: number) => {
   requestAnimationFrame(loop);
-  if (me.away || (town.on && town.at !== "field")) return void ((last = 0), (was = clock()), (play.textContent = cheer.textContent = ""), (play.style.display = cheer.style.display = "none"));
+  if (me.away || (town.on && town.at !== "field")) return void (chat.hush(), (last = 0), (was = clock()), (play.textContent = cheer.textContent = ""), (play.style.display = cheer.style.display = "none"));
   if (town.on) fits();
   const t = clock(), dt = Math.min(0.1, Math.max(0, t - was));
   was = t;

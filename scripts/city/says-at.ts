@@ -11,7 +11,7 @@ export const SAY_AT: Readonly<Record<string, [number, number, number]>> = {
 };
 /** Behind DRIP SHOP's counter (the room's own feet). */
 export const SAY_IN_SHOP: Readonly<Record<string, [number, number, number]>> = { "city-drip": [6.3, 7.4, -16.2] };
-export const HEAR = { near: 10, far: 16, pass: 4, tap: 7 };
+export const HEAR = { near: 14, far: 21, pass: 4, tap: 7 };
 
 export type Bubble = "none" | "pass" | "chip" | "tap";
 export interface Heard {

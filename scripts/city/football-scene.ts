@@ -9,6 +9,7 @@ import { wholes } from "./whole";
 import { bay as water } from "./coral-water";
 import { DAY, FAR, NIGHT } from "./town-light";
 import { Passing } from "./day-parts";
+import { MOON_SEEN } from "./coral-sky";
 import { daylight } from "./town-day";
 import { takeSolidsSoft } from "./solids";
 import { at, chunk, col, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
@@ -29,6 +30,7 @@ import { footOf, FRONT_WHO, one, parkedOn, streetFront, type Thing } from "./str
 import { Shine, shines } from "./shine";
 import { streetCatch, type Catch } from "./street-catch";
 import { fieldEnd } from "./field-far";
+import { boards, WOOD, wooden, type Wood } from "./field-wood";
 import { CROWN, face, gatehouse, kitCounter, leafy, type Look } from "./field-walls";
 import { farTown } from "./far-town";
 import { tighten } from "./tight";
@@ -130,14 +132,23 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   }
   bar([-GATE.x, GATE.bar, 0], [GATE.x, GATE.bar, 0], 0.4, YELLOW, 0.4, { glow: c3(1.5, 1.0, 0.28) });
   for (const x of [-7.6, 7.6]) bar([x, GATE.bar, 0], [x, GATE.bar + 1.2, 0], 0.07, col("#2b2f36"));
-  G.wall([-9.4, GATE.bar + 0.9, 0.12], [9.4, GATE.bar + 0.9, 0.12], 3.57, W.gate, { cell: 3, glow: c3(1.7, 1.35, 0.8) });
+  // (`flat`: its front looks away from the sun, and by day the name sank into the blue shade.)
+  G.wall([-9.4, GATE.bar + 0.9, 0.12], [9.4, GATE.bar + 0.9, 0.12], 3.57, W.gate, { cell: 3, flat: c3(1.2, 1.05, 0.85), glow: c3(1.7, 1.35, 0.8) });
   G.wall([9.4, GATE.bar + 0.9, -0.12], [-9.4, GATE.bar + 0.9, -0.12], 3.57, W.gate, { cell: 3, glow: c3(1.7, 1.35, 0.8) });
   // The kid's tee by the left post: there by night too.
   tube(-6.5, 12, 0, 0.35, 0.5, 0.3, col("#e8735a"), {}, 8);
 
   await rest();
   // ── the left: houses, then the cars' lot, then houses ──
-  const flats = (a: V3, b: V3, y: number, floors: number, tall: number, n: number, looks: UV[], warm: number, look?: Look, tint?: THREE.Color) => {
+  const wood: Wood = {
+    night,
+    slab: (x0, x1, y0, y1, z0, z1, c, glow) => slab(x0, x1, y0, y1, z0, z1, c, glow ? { glow, dayGlow: c } : {}),
+    ball: (x, y, z, r, c) => ball(x, y, z, r, c, {}, 1),
+    bar: (a, b, r, c) => bar(a, b, r, c),
+    add: (shape, c, x, y, z) => S.T.add(shape, c, new THREE.Matrix4().makeTranslation(x, y, z)),
+    block: (x0, x1, z0, z1) => block({ x0, x1, y0: 0, y1: 12, z0, z1 }),
+  };
+  const flats = (a: V3, b: V3, y: number, floors: number, tall: number, n: number, looks: UV[], warm: number, look?: Look, tint?: THREE.Color, paint?: string) => {
     const out = look && face(S, [a[0], a[2]], [b[0], b[2]]);
     for (let f = 0; f < floors; f++)
       for (let i = 0; i < n; i++) {
@@ -145,7 +156,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
         const [lit, k] = [rnd() < warm, 0.7 + rnd() * 0.8];
         let which = 0;
         S.F.wall([p[0], y + f * tall, p[2]], [q[0], y + f * tall, q[2]], tall, looks[(which = Math.floor(rnd() * looks.length))]!, { cell: 5, glow: lit ? c3(3.4 * k, 2.6 * k, 1.7 * k) : c3(0, 0, 0), ...(tint ? { tint } : {}) });
-        if (WALLS) out?.bay((out.long * i) / n, out.long / n, y + f * tall, tall, look!, which, f * 5 + i * 3 + Math.round(Math.abs(a[2])));
+        if (paint && look) boards(wood, p[2], q[2], y + f * tall, tall, look, which, paint);
+        else if (WALLS) out?.bay((out.long * i) / n, out.long / n, y + f * tall, tall, look!, which, f * 5 + i * 3 + Math.round(Math.abs(a[2])));
       }
   };
   const roofline = (x: number, y: number, z0: number, z1: number, c: string) => box(x - 0.2, x + 1.1, y, y + 1.0, z1, z0, col(c));
@@ -159,7 +171,9 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       const [p, q] = [z0 + ((z1 - z0) * i) / low, z0 + ((z1 - z0) * (i + 1)) / low];
       S.F.wall([-24, 0.5, p], [-24, 0.5, q], 12, plain, { cell: 4, ...(look === "cream" ? { tint: col("#e6d6b4") } : {}) });
     }
-    flats([-24, 0, z0], [-24, 0, z1], 12.5, floors, 10.5, n, bays, 0.55, look, tint);
+    const paint = WOOD[z0];
+    flats([-24, 0, z0], [-24, 0, z1], 12.5, floors, 10.5, n, bays, 0.85, look, tint, paint);
+    if (paint) wooden(wood, z0, z1, top, paint, floors + n);
     if (side !== undefined) {
       const [a, b]: [V3, V3] = side === z1 ? [[-24, 0, side], [-60, 0, side]] : [[-60, 0, side], [-24, 0, side]];
       S.F.wall([a[0], 0.5, a[2]], [b[0], 0.5, b[2]], 12, plain, { cell: 6 });
@@ -569,7 +583,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("runner", 20.4, 0.5, -34, -R, "sitB");
   // By the gate: the kid who kicks (hands down, looking up after it) and the small one who fetches.
   night ? cast.at("twin-b", -8.4, 14.6) : stand("twin-b", -8.4, 0, 14.6, Math.PI - 0.2, "film");
-  night ? cast.at("twin-a", 7, -9) : stand("twin-a", 7, 0, -9, 2.6, "fold");
+  night ? cast.at("twin-a", 4.4, -9) : stand("twin-a", 4.4, 0, -9, 2.6, "fold");
   // Round the grill: the cook, four who wait, two at the table, the man in his chair.
   stand("shopkeeper", GRILL.x, 0.5, GRILL.z - 3.4, 0, "rail");
   stand("big-man", GRILL.x + 4.6, 0.5, GRILL.z + 1.2, -2.0, "fold");
@@ -593,7 +607,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("student", 22.2, 0.5, -132, R + 0.2, "fence");
   stand("sunhat", 21.6, 0.5, -78, R, "fold");
   // On the Lot: five who walk through a play, two on the bench.
-  const men: [string, number, number, number, string][] = [["hooper", 62, -120, 0.4, "#c8503f"], ["runner", 74, -134, -0.3, "#c8503f"], ["big-man", 80, -118, 0.2, "#c8503f"], ["skater", 92, -140, 2.9, "#1f8f95"], ["painter", 70, -150, 3.3, "#1f8f95"], ["fisher", 86, -128, 3.0, "#1f8f95"]];
+  const men: [string, number, number, number, string][] = [["hooper", 62, -120, 0.4, "#c8503f"], ["runner", 74, -134, -0.3, "#c8503f"], ["big-man", 80, -118, 0.2, "#c8503f"], ["skater", 92, -140, 2.9, "#1f8f95"]];
   for (const [id, x, z, turn, shirt] of men) {
     const l = another(who(id), 60 + Math.round(x));
     spots.push({ look: { ...l, shirt, shorts: true, head: "short", night: { shirt } }, x, y: 0, z, turn, pose: "pocket" });
@@ -606,9 +620,6 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("runner", 38, 0.5, -252.6, 0.6, "rail");
   stand("teen", 31.6, 0.5, -254.4, 1.2, "fold");
   stand("hooper", 66.4, 0.5, -255, -1.2, "pocket");
-  stand("fisher", 259.4, 0.5, -254.6, R, "rail");
-  stand("mother", 259.4, 0.5, -250.8, R, "rail");
-  stand("twin-a", 259.6, 0.5, -247.4, R, "rail");
   stand("grandpa", 252, 0.5, -218, R, "sitB");
   if (!WALLS) stand("painter", 172, 0.5, -217, Math.PI, "fold");
   stand("student", 92, 0.5, -216.6, R, "walk");
@@ -616,6 +627,12 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   for (const [id, x, z, turn] of [["busker", 284, -219, 2.3], ["sunhat", 292.4, -219.8, -2.4], ["nurse", 290, -229.6, -0.4]] as const) spots.push({ look: cast.at(id, x, z), x, y: -1.6, z, turn, pose: "sitB" });
   // On the sand, barefoot: six at it.
   for (const [i, [x, z]] of (([[288, -250], [304, -246], [296, -262], [310, -258], [294, -238], [306, -270]] as const).slice(0, WALLS ? 3 : 6)).entries()) spots.push({ look: { ...another(who(["hooper", "skater", "painter", "runner", "big-man", "student"][i]!), 80 + i), shorts: true, shirt: i % 2 ? "#1f8f95" : "#f0b84a", night: { shirt: i % 2 ? "#1f8f95" : "#f0b84a" } }, x, y: -2.2, z, turn: (i * 2.4) % 6.2, pose: i % 3 ? "pocket" : "walk" });
+  // By the gate, where one comes in: two who laugh at something and one who waves.
+  stand("painter", -8, 0, 20, 1.0, undefined, "tells"), stand("shopkeeper", -5.4, 0, 19, -1.5, undefined, "laughs"), stand("student", 7, 0, 18, -0.25, undefined, "waves");
+  // The middle of the road, where nobody was.
+  stand("fisher", -7.8, 0, -92, 0.9, undefined, "tells"), stand("sunhat", -5.2, 0, -91, -1.3, undefined, "laughs"), stand("teen", -6, 0, -94.6, -0.2, undefined, "cup");
+  stand("big-man", 7.6, 0, -148, -0.7, undefined, "tells"), stand("nurse", 5.2, 0, -147, 1.4, undefined, "laughs");
+  stand("busker", -7.2, 0, -196, 1.2, undefined, "shows"), stand("mother", -5, 0, -195.4, -1.4, undefined, "peeks"), stand("runner", -5.8, 0, -198.6, 0.1, undefined, "easy");
   // By the big things near the gate (street-front.ts).
   const glossy = shines() ? new Shine(H) : undefined;
   await streetFront({ ...S, S: glossy }, "field", rest);
@@ -740,15 +757,15 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       keep,
       o.aniso,
       rest,
-      { area: FIELD_AREA, paint, all: { x0: -900, x1: RAMP.x1, z0: -1300, z1: 120 }, kerbs: (ax: number, az: number, bx: number, bz: number) => (ax === bx && Math.abs(Math.abs(ax) - FIELD_ST.road) < 0.5) || (az === bz && RAMP.road.some((r) => Math.abs(az - r) < 0.5)), wet: wetFor(FIELD_ST.road) },
+      { area: FIELD_AREA, paint, all: { x0: -900, x1: RAMP.x1, z0: -1300, z1: 120 }, kerbs: (ax: number, az: number, bx: number, bz: number) => (ax === bx && Math.abs(Math.abs(ax) - FIELD_ST.road) < 0.5) || (az === bz && RAMP.road.some((r) => Math.abs(az - r) < 0.5)), wet: wetFor(FIELD_ST.road), way: { edge: FIELD_ST.road, lead: "yards", z0: RAMP.road[1], z1: 70 } },
     ),
-    pass.sky(u.t),
+    pass.sky(u.t, 3),
     ...S.meshes(keep, u, up?.walls ?? sheet.solid(keep, o.aniso), o.aniso, o.lite, up?.cuts, pass),
     G.mesh(await sheetOf(signs, keep, o.aniso, rest), "solid", keep, u, daylight, "whole"),
   );
   // The sea at the end of Ramp Street: the same water as Coral Street's, turned that way.
   const bay = new THREE.Group();
-  bay.add(water({ n: u.n, t: u.t, sun: H.sun, sunC: c3(4, 3, 1.9), tint: daylight.tint, streaks: [{ at: [F_MOON[0] * 6000, F_MOON[2] * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }] }, keep));
+  bay.add(water({ n: u.n, t: u.t, sun: H.sun, sunC: c3(4, 3, 1.9), tint: daylight.tint, streaks: [{ at: [MOON_SEEN[0] * 6000, MOON_SEEN[2] * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }] }, keep));
   bay.rotation.y = -Math.PI / 2;
   bay.position.set(RAMP.shore - 214, 0, -236);
   group.add(bay);

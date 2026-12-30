@@ -58,7 +58,7 @@ import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { exchange, hourOf, keep, pick as talkPick, recall, said as noted, type Told } from "@/lib/city/talk";
 import { TALK } from "@/lib/city/talk-words";
 import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
-import { answering, type Box, Speech, readTime, split } from "./speech";
+import { around, faceBox, inView, answering, type Box, Speech, readTime, split } from "./speech";
 import { cutsAhead, freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
@@ -1201,7 +1201,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       }));
       // (Whoever has gone from before the lens takes the bubble with him.)
       const p = h.show === "none" || (!me.shop && !me.home && wholeAt(v.x, v.z) < 0.5) ? null : now.screen(v.x, v.y - 1.9, v.z);
-      if (!p) {
+      if (!p || !inView(p, window.innerWidth, window.innerHeight)) {
         // (Called out behind the camera: nobody saw it, and nobody else waits for it.)
         if (h.show === "pass") heard[v.id] = { ...h, show: "chip" };
         b.hide();
@@ -1255,13 +1255,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       const top = now.screen(v.x, v.y - 0.7, v.z), signs = now.screen(v.x, v.y + 2.6, v.z);
       // (Never over him: all of him on the screen, and a little beside.)
       const crown = now.screen(me.x, groundY(me.x) + 6.9, me.z), feet = now.screen(me.x, groundY(me.x), me.z);
-      if (crown && feet) {
-        // (First his head and shoulders, which nothing may cover; then the rest of him.)
-        const tall = feet[1] - crown[1];
-        taken[0] = [crown[0] - tall * 0.27, crown[1] - 8, crown[0] + tall * 0.27, crown[1] + tall * 0.42];
-        taken[1] = [crown[0] - tall * 0.2, crown[1] + tall * 0.42, crown[0] + tall * 0.2, feet[1]];
-      }
-      taken.push(b.at(p, top?.[1] ?? p[1] - 30, signs?.[1] ?? 0, taken));
+      // (All of him: it may lie on none of it.)
+      if (crown && feet) [taken[0], taken[1]] = around(crown, feet) as [Box, Box];
+      const head = top?.[1] ?? p[1] - 30;
+      taken.push(b.at(p, head, signs?.[1] ?? 0, [...taken, faceBox(p, head)]));
     }
     for (const [id, b] of Object.entries(bubbles)) if (!seenNow.has(id)) b.hide(), (heard[id] = fresh());
   };

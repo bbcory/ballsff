@@ -606,7 +606,22 @@ export function wetFor(edge: number): Wet {
   };
 }
 /** THE ground's material, on every street: what was painted, the light on it, and close to, what years and weather do to it. */
-export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>, paint: THREE.DataTexture, light: THREE.DataTexture, A: Area, sun: THREE.Vector3, l: GroundLight, wet: Wet | null, near: GroundPlan["lamps"], fine: Fine = EVEN): THREE.ShaderMaterial {
+/**
+ * The road's own crisp things (Cory: "make the city look better"; the lower half of the picture was a blur): brick setts in the gutters and a
+ * line that leads the eye, a different one each street. Drawn in the shader, so they're as sharp at his feet as the screen is, and cost no
+ * picture, no draw and no program. `edge`: half the road; z0 to z1: how far along the street.
+ */
+export interface Way {
+  edge: number;
+  lead: "rails" | "lane" | "chalk" | "yards";
+  z0: number;
+  z1: number;
+}
+// (Which ground each street has: Coral's cobbles, the Hoops court, the Gym's slabs, the Field's numbers.)
+const LEADS = { rails: 0, lane: 1, chalk: 2, yards: 3 } as const;
+export const wayOf = (w: Way) => ({ way: { value: new THREE.Vector4(w.edge, LEADS[w.lead], w.z0, w.z1) } });
+
+export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>, paint: THREE.DataTexture, light: THREE.DataTexture, A: Area, sun: THREE.Vector3, l: GroundLight, wet: Wet | null, near: GroundPlan["lamps"], fine: Fine = EVEN, way: Way = { edge: 12, lead: "rails", z0: -200, z1: 80 }): THREE.ShaderMaterial {
   return keep(
     new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
@@ -641,6 +656,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         grates: { value: (wet ?? NONE).grates.map((v) => new THREE.Vector4(...v)) },
         lampAt: { value: Array.from({ length: 6 }, (_, i) => new THREE.Vector3(...(near[i]?.at ?? [0, -50, 0]))) },
         glitter: FINE.glitter,
+        ...wayOf(way),
       },
       vertexShader: `attribute float aSide; attribute float aKerb; varying vec3 vW; varying float vSide; varying float vKerb;
       void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vSide = aSide; vKerb = aKerb; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
@@ -650,9 +666,24 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
       uniform vec3 hazeDay; uniform vec3 hazeNight; uniform float thick; uniform float clear; uniform vec4 area;
       ${SUN_HEAD}
       uniform float uPainted; uniform float uT; uniform float uHigh; uniform vec3 uTint; precision highp sampler2DArray; uniform sampler2DArray kitC; uniform sampler2DArray kitR;
-      uniform float hi; uniform vec4 pud[${PUDDLES.length}]; uniform vec3 covers[${COVERS.length}]; uniform vec4 grates[${GRATES.length}]; uniform vec3 lampAt[6]; uniform float glitter;
+      uniform float hi; uniform vec4 pud[${PUDDLES.length}]; uniform vec3 covers[${COVERS.length}]; uniform vec4 grates[${GRATES.length}]; uniform vec3 lampAt[6]; uniform float glitter; uniform vec4 way;
       varying vec3 vW; varying float vSide; varying float vKerb;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float bar1(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return max(q.x, q.y); }
+      // (Fine noise goes to its mean where a grain of it is under a couple of dots: it would shimmer as he walks.)
+      float vn(vec2 p);
+      float vf(vec2 p) { float w = max(fwidth(p.x), fwidth(p.y)); return mix(vn(p), 0.5, smoothstep(0.3, 0.8, w)); }
+      // (u to the right, v toward the top of the figure; 3.4 feet wide, 6.4 tall.)
+      float figure1(vec2 p, int n) {
+        float a = bar1(p, vec2(0.0, 2.75), vec2(1.7, 0.45)), g = bar1(p, vec2(0.0, 0.0), vec2(1.7, 0.45)), d = bar1(p, vec2(0.0, -2.75), vec2(1.7, 0.45));
+        float f = bar1(p, vec2(-1.25, 1.6), vec2(0.45, 1.6)), b = bar1(p, vec2(1.25, 1.6), vec2(0.45, 1.6)), e = bar1(p, vec2(-1.25, -1.6), vec2(0.45, 1.6)), c = bar1(p, vec2(1.25, -1.6), vec2(0.45, 1.6));
+        if (n == 0) return min(min(min(a, b), min(c, d)), min(e, f));
+        if (n == 1) return min(bar1(p, vec2(0.2, 0.0), vec2(0.5, 3.2)), min(bar1(p, vec2(-0.6, 2.6), vec2(0.6, 0.45)), d));
+        if (n == 2) return min(min(min(a, b), min(g, e)), d);
+        if (n == 3) return min(min(min(a, b), min(g, c)), d);
+        if (n == 4) return min(min(f, g), min(b, c));
+        return min(min(min(a, f), min(g, c)), d);
+      }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
       void main() {
         vec2 uv = (vW.xz - area.xy) / area.zw;
@@ -769,36 +800,204 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           }
           c *= 1.0 - soak * 0.5;
         }
+        // The road's own ground, sharp at his feet. Big shapes first, then joints and stains, the finest grain only near (farther it would flicker).
+        float onWay = max(road, smoothstep(0.15, 0.25, pt.a) * (1.0 - step(0.45, pt.a))) * step(abs(vW.x), way.x) * (1.0 - step(0.25, vW.y)) * step(way.z, vW.z) * step(vW.z, way.w);
+        float steel = 0.0;
+        {
+          vec2 gp = mat2(0.8, -0.6, 0.6, 0.8) * vW.xz * 4.0;
+          vec2 gi = floor(gp), gf = fract(gp) - 0.5 - (vec2(h2(gi + 3.0), h2(gi + 9.0)) - 0.5) * 0.5;
+          float gh = h2(gi), gw = length(fwidth(gp));
+          float grain = (1.0 - smoothstep(0.3 - gw * 0.5, 0.3 + gw * 0.5, length(gf))) * road * (1.0 - smoothstep(0.2, 0.45, gw)) * (1.0 - smoothstep(10.0, 20.0, d));
+          c *= 1.0 + grain * (step(0.85, gh) * 0.3 - step(gh, 0.12) * 0.25);
+          if (way.y < 0.5) {
+            // Coral Street: warm grey sandstone setts kerb to kerb, the old tram line down the middle, sand off the beach at the kerbs.
+            // What is painted (the name, the court, the crossings) lies on the stones at full strength, chipped in the joints.
+            float ax = abs(vW.x);
+            float on1 = onWay * (1.0 - vKerb) * step(ax, way.x) * (1.0 - iron);
+            vec2 uvr = vec2(vW.x / 0.46, vW.z / 0.34);
+            uvr.y += (vn(vec2(vW.x * 0.45, vW.z * 0.12)) - 0.5) * 0.7;
+            float row = floor(uvr.y);
+            uvr.x += 0.5 * mod(row, 2.0) + (vn(vec2(row * 3.7, 1.0)) - 0.5) * 0.6;
+            vec2 cw = fwidth(vW.xz) / vec2(0.46, 0.34), ci = floor(uvr), cf = fract(uvr) - 0.5;
+            float ch = h2(ci + 5.0);
+            // (Rounded corners; gone to their mean tone where a stone is a few dots, so nothing flickers.)
+            float far1 = smoothstep(0.16, 0.45, max(cw.x, cw.y));
+            float edge = length(max(abs(cf) - vec2(0.25, 0.21), 0.0)) + (vf(vW.xz * 7.0) - 0.5) * 0.08 * (1.0 - far1);
+            float gap = mix(smoothstep(0.18, 0.18 + max(cw.x, cw.y) * 1.5, edge), 0.14, far1);
+            float round1 = mix(dot(cf, vec2(sign(sun.x), sign(sun.z))) * 0.4 - dot(cf, cf) * 0.45 + 0.08, 0.0, far1);
+            vec3 stone1 = mix(vec3(0.405, 0.38, 0.34), vec3(0.45, 0.405, 0.345), step(0.6, ch));
+            stone1 = mix(stone1, vec3(0.29, 0.28, 0.275), step(ch, 0.18));
+            stone1 *= mix(0.86 + 0.28 * h2(ci + 11.0), 1.0, far1) * (1.0 + round1 * 0.45);
+            // (Where wheels and feet have gone for years the stones are rubbed paler and smoother.)
+            float rubbed = smoothstep(0.45, 0.7, vn(vec2(vW.x * 0.5, vW.z * 0.09) + 13.0));
+            stone1 = mix(stone1, vec3(0.47, 0.44, 0.39), rubbed * 0.4);
+            vec3 laid = mix(stone1, vec3(0.2, 0.175, 0.15), gap) * (0.94 + 0.12 * g1);
+            // One or two honest patches of tar where it was dug up.
+            vec2 wob = vec2(vn(vW.xz * 1.3), vn(vW.xz * 1.3 + 8.0)) * 0.7 - 0.35;
+            vec2 t1 = abs(vW.xz + wob - vec2(-7.2, -27.0)) - vec2(2.1, 3.4), t2 = abs(vW.xz + wob - vec2(6.6, -56.0)) - vec2(1.7, 2.5);
+            float tar1 = 1.0 - smoothstep(-0.05, 0.05, min(max(t1.x, t1.y), max(t2.x, t2.y)));
+            laid = mix(laid, vec3(0.2, 0.185, 0.18) * (0.9 + 0.2 * g2) * (1.0 + grain * (gh - 0.5) * 0.5), tar1);
+            // Oil and old spills.
+            laid *= 1.0 - smoothstep(0.66, 0.78, vn(vW.xz * vec2(0.42, 0.27) + 21.0)) * 0.2;
+            float most = max(pt.r, max(pt.g, pt.b)), least = min(pt.r, min(pt.g, pt.b));
+            float painted1 = max(smoothstep(0.36, 0.46, most), smoothstep(0.09, 0.14, most - least));
+            float chip = 1.0 - smoothstep(0.7, 0.82, vn(vW.xz * 2.1 + 31.0) * 0.6 + vf(vW.xz * 8.0) * 0.4) * 0.75;
+            laid *= 0.6;
+            laid = mix(laid, pt.rgb * (0.62 + 0.08 * g1), painted1 * (1.0 - gap * 0.55) * chip);
+            c = mix(c, laid, on1);
+            // The rails: dull iron, bright along the top.
+            float aw = fwidth(vW.x);
+            float dr = abs(ax - 2.35);
+            float iron1 = on1 * (1.0 - smoothstep(0.2 - aw, 0.2 + aw, dr));
+            c = mix(c, vec3(0.17, 0.12, 0.1) * (0.85 + 0.3 * g1), iron1);
+            steel = iron1 * (1.0 - smoothstep(0.055 - aw, 0.055 + aw, abs(ax - 2.43)));
+            c = mix(c, vec3(0.42, 0.39, 0.36), steel);
+            c *= 1.0 - iron1 * (1.0 - smoothstep(0.05 - aw, 0.05 + aw, abs(ax - 2.28))) * 0.75;
+            // Sand: drifts of it from the kerb, deeper in places, with a thin scatter past their edge.
+            float drift = vn(vec2(vW.z * 0.13, sign(vW.x) * 5.0)) * 5.6 + (vn(vW.xz * 0.9) - 0.5) * 2.2 + (vn(vW.xz * 3.7) - 0.5) * 0.7 - 0.5;
+            float in1 = way.x - ax;
+            float sand = on1 * (1.0 - smoothstep(drift - 0.7, drift + 0.7, in1));
+            float thin = on1 * (1.0 - smoothstep(drift, drift + 2.6, in1)) * smoothstep(0.55, 0.85, vn(vW.xz * 2.3 + 4.0));
+            vec3 grit1 = vec3(0.47, 0.39, 0.27) * (0.9 + 0.2 * vn(vW.xz * 1.3)) * (1.0 + grain * (gh - 0.5) * 0.5);
+            c = mix(c, grit1, clamp(sand * 0.88 + thin * 0.35, 0.0, 0.9));
+          } else if (way.y < 1.5) {
+            // Hoops: one big court drawing down the street, in the street's own bold teal and red, on dark tar; a few chips and scuffs.
+            float on1 = onWay * (1.0 - vKerb) * (1.0 - iron);
+            vec3 tar = vec3(0.14, 0.135, 0.155) * (0.9 + 0.2 * vn(vW.xz * 0.33)) * (1.0 + grain * (gh - 0.5) * 0.4);
+            // (64 feet a court, a red key at each end of it and one great circle in its middle; it begins at z 4.5.)
+            float run = vW.z - 4.5, which = floor(run / 64.0);
+            vec2 q = vec2(vW.x, run - which * 64.0);
+            float half1 = min(q.y, 64.0 - q.y);
+            float aa = max(fwidth(vW.x), fwidth(vW.z)) * 0.8 + 0.001;
+            float inside = 1.0 - smoothstep(-aa, aa, abs(q.x) - 12.2);
+            float key = min(bar1(vec2(q.x, half1), vec2(0.0, 6.5), vec2(5.0, 6.5)), max(length(vec2(q.x, half1 - 13.0)) - 5.0, 13.0 - half1));
+            float ring = length(vec2(q.x, q.y - 32.0)) - 8.0;
+            float arc = max(length(vec2(q.x, half1 - 5.0)) - 11.0, 5.0 - half1);
+            float line1 = min(min(abs(abs(q.x) - 12.0), abs(key)), min(abs(ring), abs(arc)));
+            line1 = min(line1, max(abs(q.y - 32.0), 8.0 - abs(q.x)));
+            vec3 court = vec3(0.03, 0.43, 0.46);
+            court = mix(court, vec3(0.8, 0.2, 0.1), 1.0 - smoothstep(-aa, aa, min(key, ring)));
+            court = mix(court, vec3(0.92, 0.88, 0.78), 1.0 - smoothstep(0.42 - aa, 0.42 + aa, line1));
+            court = mix(court, vec3(0.92, 0.88, 0.78), 1.0 - smoothstep(0.35 - aa, 0.35 + aa, abs(length(vec2(q.x, q.y - 32.0)) - 3.0)));
+            float flake = smoothstep(0.74, 0.82, vn(vW.xz * 0.55 + 9.0) * 0.6 + vn(vW.xz * 2.6) * 0.3 + vf(vW.xz * 9.0) * 0.1);
+            vec3 laid = mix(tar, court * (0.93 + 0.14 * vn(vW.xz * 0.8)) * (1.0 + grain * (gh - 0.5) * 0.2) * (1.0 + flake * 0.3), inside);
+            // Sneaker marks: a few small ones.
+            vec2 ci = floor(vW.xz / 3.4), cf = (vW.xz / 3.4 - ci - 0.5) * 3.4;
+            float an = h2(ci + 2.0) * 6.28;
+            vec2 rf = vec2(cos(an) * cf.x + sin(an) * cf.y, cos(an) * cf.y - sin(an) * cf.x);
+            float mark = max(abs(rf.y - rf.x * rf.x * 0.5) - 0.045, abs(rf.x) - 0.32);
+            laid *= 1.0 - (1.0 - smoothstep(-aa, aa + 0.02, mark)) * step(0.86, h2(ci + 7.0)) * 0.4 * (1.0 - smoothstep(0.08, 0.2, aa));
+            laid *= 0.82;
+            // The crossings stay on top.
+            float white1 = smoothstep(0.62, 0.72, min(pt.r, pt.g)) * (1.0 - inside);
+            laid = mix(laid, pt.rgb * 0.62, white1);
+            c = mix(c, laid, on1);
+          } else if (way.y < 2.5) {
+            // Gym: big warm concrete slabs with grass in the joints, and on them one drawing in strong chalk: a great court circle and hopscotch.
+            float on1 = onWay * (1.0 - vKerb) * (1.0 - iron);
+            vec2 uvr = vec2(vW.x / 4.2 + 0.5, vW.z / 4.6);
+            uvr.y += 0.5 * mod(floor(uvr.x), 2.0);
+            vec2 ci = floor(uvr), cf = (uvr - ci - 0.5) * vec2(4.2, 4.6);
+            float aa = max(fwidth(vW.x), fwidth(vW.z)) * 0.8 + 0.001;
+            float ch = h2(ci + 4.0);
+            vec3 slab = mix(vec3(0.27, 0.285, 0.3), vec3(0.34, 0.345, 0.345), h2(ci)) * (0.92 + 0.16 * vn(vW.xz * 0.45)) * (0.96 + 0.08 * g1) * (1.0 + grain * (gh - 0.5) * 0.3);
+            float crack = abs(cf.y - (ch - 0.5) * 4.0 - cf.x * (h2(ci + 8.0) - 0.5) - (vn(cf * 1.4 + ci) - 0.5) * 1.3);
+            slab *= 1.0 - (1.0 - smoothstep(0.02, 0.05 + aa, crack)) * step(0.72, ch) * 0.4;
+            float seam = min(4.2 * 0.5 - abs(cf.x), 4.6 * 0.5 - abs(cf.y)) + (vf(vW.xz * 4.0) - 0.5) * 0.07;
+            float joint = 1.0 - smoothstep(0.13 - aa, 0.13 + aa, seam);
+            float tuft = smoothstep(0.47, 0.66, vn(vW.xz * 0.6 + 2.0)) * (1.0 - smoothstep(0.1, 0.3 + aa, seam - (vf(vW.xz * 6.0) - 0.4) * 0.45));
+            vec3 laid = mix(slab, vec3(0.17, 0.15, 0.14), joint);
+            laid = mix(laid, mix(vec3(0.07, 0.24, 0.11), vec3(0.17, 0.36, 0.17), vf(vW.xz * 11.0)), tuft);
+            // (Every 44 feet: the circle ahead of whoever arrives, and hopscotch beside it.)
+            vec2 wob = vec2(vf(vW.xz * 5.0), vf(vW.xz * 5.0 + 5.0)) * 0.12 - 0.06;
+            vec2 q = vec2(vW.x, mod(vW.z - 6.0 + 22.0, 44.0) - 22.0) + wob;
+            float r1 = length(q);
+            float circle1 = min(abs(r1 - 9.0), abs(r1 - 3.0));
+            circle1 = min(circle1, max(abs(q.y), r1 - 9.0));
+            float chalk1 = 1.0 - smoothstep(0.48 - aa, 0.48 + aa, circle1);
+            vec2 hp = vec2(vW.x + 3.6, mod(vW.z - 21.0 + 22.0, 44.0) - 22.0) + wob * 0.35;
+            float row1 = floor((hp.y + 5.6) / 1.6), two = step(0.5, mod(row1, 2.0));
+            vec2 hs = vec2(abs(hp.x) - 0.8 * two, mod(hp.y + 5.6, 1.6) - 0.8);
+            float hop = max(abs(bar1(hs, vec2(0.0), vec2(0.8))) - 0.2, abs(hp.y) - 5.75);
+            float hop1 = 1.0 - smoothstep(-aa, aa, hop);
+            float dust = 0.72 + 0.28 * vf(vW.xz * 13.0);
+            laid = mix(laid, vec3(0.93, 0.2, 0.14), chalk1 * dust);
+            float fill1 = 1.0 - smoothstep(-aa, aa, max(bar1(hs, vec2(0.0), vec2(0.68)), abs(hp.y) - 5.6));
+            laid = mix(laid, mod(row1, 3.0) < 0.5 ? vec3(0.95, 0.27, 0.45) : mod(row1, 3.0) < 1.5 ? vec3(0.1, 0.5, 0.9) : vec3(0.98, 0.68, 0.06), fill1 * (0.6 + 0.2 * dust));
+            laid = mix(laid, vec3(1.0, 0.99, 0.95), hop1);
+            laid *= 0.6;
+            // (The street's name painted on it stays.)
+            float most = max(pt.r, max(pt.g, pt.b)), least = min(pt.r, min(pt.g, pt.b));
+            float painted1 = smoothstep(0.16, 0.24, most - least) * step(vW.z, -95.0);
+            laid = mix(laid, pt.rgb * 0.62, painted1 * (1.0 - joint * 0.7));
+            c = mix(c, laid, on1);
+          } else {
+            // Field: near-black blue-grey asphalt, crisp white yard lines, numbers big enough to read from afar, their tops away from whoever arrives.
+            float on1 = onWay * (1.0 - vKerb) * (1.0 - iron);
+            vec3 tar = vec3(0.022, 0.03, 0.055) * (0.85 + 0.3 * vn(vW.xz * 0.21)) * (1.0 + grain * (gh - 0.5) * 0.7);
+            float aa = max(fwidth(vW.x), fwidth(vW.z)) * 0.8 + 0.001;
+            // (A number every 24 feet from z 12: ten to fifty and down again. Between two, a yard line.)
+            float k = floor((24.0 - vW.z) / 24.0), zc = 12.0 - k * 24.0;
+            float white1 = 0.0;
+            float m = mod(k, 9.0);
+            int ten = int(5.0 - abs(m - 4.0) + 0.5);
+            vec2 q = vec2(vW.x, zc - vW.z) / vec2(1.7, 2.2);
+            float near1 = min(figure1(q - vec2(-3.4, 0.0), ten), figure1(q - vec2(3.4, 0.0), 0));
+            near1 = max(near1, 0.11 - abs(q.y - 1.3)) * 1.7;
+            white1 = 1.0 - smoothstep(-aa, aa, near1);
+            float zz = mod(vW.z - 12.0, 24.0) - 12.0;
+            white1 = max(white1, 1.0 - smoothstep(0.32 - aa, 0.32 + aa, abs(zz)));
+            float hz = abs(mod(vW.z, 2.4) - 1.2);
+            float hash1 = max(hz - 0.12, abs(abs(vW.x) - 10.2) - 0.9);
+            white1 = max(white1, 1.0 - smoothstep(-aa, aa, hash1));
+            float chip = smoothstep(0.66, 0.8, vn(vW.xz * 1.1 + 31.0) * 0.5 + vn(vW.xz * 4.0) * 0.3 + vf(vW.xz * 13.0) * 0.2);
+            vec3 laid = mix(tar, vec3(0.6, 0.6, 0.6), white1 * (1.0 - chip * 0.5));
+            c = mix(c, laid, on1);
+          }
+        }
+        road = max(road, onWay * (1.0 - vKerb));
         // By day: the sun, less the shadows on it, and the glare of a low sun on the road. By night: the pools of the lamps.
         // (The painted shadows of the ground, all of them through this one place: real sun shadows switch them off with PAINTED.)
         // (Near him the real sun shadow stands in the painted one's place: never both.)
         float real = sunShade(vW, vW + vec3(0.0, 0.08, 0.0)), sh = lt.a * uPainted * (1.0 - sunIn(vW)) + real;
         vec3 V = normalize(cameraPosition - vW);
         float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0) * mix(0.95, 0.6, clamp(uTint.r - uTint.b, 0.0, 0.7) / 0.7);
+        glare *= 1.0 - 0.85 * onWay * step(1.5, way.y);
         // (By day the road a step up, so that he and his shadow stand on something.)
         vec3 day = c * (1.0 + 0.75 * road) * (dayAmb + sunC * sun.y * (1.0 - sh * 0.96)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
         // The two tracks the wheels have polished: they throw the low sun back.
         // (Nobody may see a band: they wander, their edge is as wide as they are, and they come and go along the road.)
         float wander = (vn(vec2(vW.z * 0.045, vW.x > 0.0 ? 3.0 : 9.0)) - 0.5) * 2.6;
         float track = road * (1.0 - smoothstep(0.0, 2.6, abs(abs(vW.x) - 3.4 + wander))) * smoothstep(0.3, 0.75, vn(vec2(vW.x * 0.35, vW.z * 0.11) + 7.0));
-        day += sunC * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 4.0) * track * 0.07 * (1.0 - sh);
+        day += sunC * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 4.0) * track * 0.07 * (1.0 - sh) * (1.0 - onWay * step(1.5, way.y));
         float damp = road * smoothstep(0.5, 0.7, vn(vW.xz * 0.11 + 4.0));
         day = day * (1.0 - damp * 0.16) + sunC * glare * damp * 0.22 * (1.0 - sh);
         // (Never so bright that the road loses its grain.)
         day /= 1.0 + 0.3 * max(max(day.r, max(day.g, day.b)) - 0.45, 0.0) * road;
-        // (High sun: whiter light than the evening's gold, and shadows one can see into.)
-        day *= mix(vec3(1.0), mix(vec3(0.9, 1.03, 1.3), vec3(1.6, 1.42, 1.2), clamp(sh, 0.0, 1.0)), uHigh);
-        vec3 pools = lt.rgb * lt.rgb * 1.9;
+        // (Gold where the sun lies on the tar, a clear blue one can see into where it doesn't; what is painted on it stays as it is. High sun: whiter.)
+        // (On the roadway it is what was laid there that counts, not the paint sheet under it.)
+        vec3 laidOn = mix(pt.rgb, c, onWay);
+        float most = max(laidOn.r, max(laidOn.g, laidOn.b)), hue = smoothstep(0.35, 0.6, (most - min(laidOn.r, min(laidOn.g, laidOn.b))) / max(most, 0.001)), tarOn = road * (1.0 - smoothstep(0.22, 0.5, most)) * (1.0 - hue) * (1.0 - 0.85 * onWay);
+        day *= mix(mix(vec3(1.0), mix(mix(vec3(0.98, 1.17, 1.6), vec3(1.36, 1.2, 0.94), clamp((uTint.r - uTint.b) * 2.5, 0.0, 1.0)), vec3(1.24, 1.34, 1.68), uHigh), tarOn), mix(mix(vec3(1.6, 1.5, 1.32), vec3(3.4, 2.4, 1.55), hue), vec3(2.3, 2.5, 2.65), tarOn), clamp(sh, 0.0, 1.0));
+        day += sunC * steel * (0.06 + 0.5 * pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 5.0)) * (1.0 - sh);
+        vec3 pools = lt.rgb * lt.rgb; pools *= (0.12 + 2.6 * max(pools.r, max(pools.g, pools.b))) * vec3(2.6, 1.75, 0.92);
+        // (Where a lamp and a lit door fall on one spot, no brighter than right under one lamp.)
+        float peak = max(pools.r, max(pools.g, pools.b));
+        pools *= (min(peak, 1.4) + 0.22 * max(peak - 1.4, 0.0)) / max(peak, 0.001);
         float sheenN = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), moon), 0.0), 20.0);
         // The road was hosed at dusk: where it is still wet the lamps and the shop windows lie in it, drawn out toward you.
         vec2 away = normalize(vW.xz - cameraPosition.xz) / area.zw;
         vec3 l1 = texture2D(light, uv + away * 5.0).rgb, l2 = texture2D(light, uv + away * 11.0).rgb, l3 = texture2D(light, uv + away * 19.0).rgb;
         vec3 smear = l1 * l1 * 0.9 + l2 * l2 * 0.7 + l3 * l3 * 0.5;
+        // (Only near a lamp, and warm: laid over the whole road it made the night olive.)
+        smear *= (0.08 + 0.92 * smoothstep(0.35, 1.3, max(smear.r, max(smear.g, smear.b)))) * vec3(1.15, 0.86, 0.62);
         float wet = road * (0.25 + 0.75 * smoothstep(0.42, 0.66, vn(vW.xz * 0.11 + 4.0))) * (0.7 + 0.5 * g1);
         float graze = pow(1.0 - V.y, 3.0);
-        vec3 night = c * (nightAmb + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * (0.05 + 0.5 * graze);
+        // (The navy of a night is set for near-black tar; the roadway laid here is paler and went royal blue, so it takes less of the blue.)
+        vec3 night = c * (mix(nightAmb, nightAmb * vec3(1.7, 1.0, 0.45), onWay) * (1.0 - 0.75 * clamp(max(pools.r, max(pools.g, pools.b)), 0.0, 1.0)) + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * 0.5 * graze;
         // (What is painted on the road keeps some of its color after dark, more under a lamp.)
-        night *= 1.0 + road * smoothstep(0.09, 0.15, max(pt.r, max(pt.g, pt.b))) * (0.45 + 0.35 * clamp(pools.r, 0.0, 1.0));
+        // (Not on Field: its new tar covers old painted numbers, which this would light up again.)
+        night *= 1.0 + road * (1.0 - onWay * step(2.5, way.y)) * smoothstep(0.09, 0.15, max(pt.r, max(pt.g, pt.b))) * (0.45 + 0.35 * clamp(pools.r, 0.0, 1.0));
         if (hi > 0.5) {
           float low = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
           // The road's shine at a low angle: each stone turns a little its own way, and some throw the sun back.
@@ -844,6 +1043,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             night = mix(night, mix(night * 0.4, seenN, mirror + 0.1), water);
           }
         }
+        night += (vec3(0.05, 0.08, 0.14) + pools * 0.4) * steel;
         // (Real shade is cool, and a firm dark spot holds each of his feet to the ground.)
         day *= mix(vec3(1.0), SUN_SHADE, real);
         day *= mix(vec3(1.0), CLOUDED, cloudOver(vW) * (1.0 - real));
@@ -861,7 +1061,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
 }
 
 /** The ground itself: the road as one sheet, every pavement half a foot up with its kerb. */
-export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number, rest: () => Promise<void> | void = () => undefined, of?: { area: Area; paint: Atlas; /** The whole sheet, out to where nobody goes. */ all: Slab; wet?: Wet; kerbs?: (ax: number, az: number, bx: number, bz: number) => boolean }): Promise<THREE.Mesh> {
+export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number, rest: () => Promise<void> | void = () => undefined, of?: { area: Area; paint: Atlas; /** The whole sheet, out to where nobody goes. */ all: Slab; wet?: Wet; way?: Way; kerbs?: (ax: number, az: number, bx: number, bz: number) => boolean }): Promise<THREE.Mesh> {
   const A = of?.area ?? AREA;
   const pos: number[] = [];
   const side: number[] = [];
@@ -907,7 +1107,7 @@ export async function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: n
   // The road's own tar and stones are the kit's (surface.ts): a colour and a bump, mipmapped, so nothing glitters.
   await surfacesReady(rest);
   const kit = surfaceArrays(aniso);
-  const m = groundMaterial(keep, kit, paint, light, A, p.sun, l, of ? (of.wet ?? null) : { pud: PUDDLES, covers: COVERS, grates: GRATES }, near, of ? EVEN : fineFor(AREA));
+  const m = groundMaterial(keep, kit, paint, light, A, p.sun, l, of ? (of.wet ?? null) : { pud: PUDDLES, covers: COVERS, grates: GRATES }, near, of ? EVEN : fineFor(AREA), of?.way);
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
