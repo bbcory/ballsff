@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - { kind: takes, version: look-basketball, n: 1, sport: basketball, sha: 86884c7fb8cc0f30e739ca7372559604e4e6daf9 }
-          - { kind: cross, version: live-dots-night, n: 1, crossings: 0, faces: 1, hour: night, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a }
+          - { kind: takes, version: b32-football, n: 1, sport: football, sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
     steps:
       - uses: actions/checkout@v4
         with:

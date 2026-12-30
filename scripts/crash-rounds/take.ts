@@ -48,14 +48,15 @@ for (const [page, query] of WHAT) {
   try {
     await p.goto(`${home}${page}.html?arcade=1&${query}`, { timeout: 200000 });
     const began = Date.now();
-    let shots = 0, last = 0, moments = 0, bad = 0, big = 0, read = 0;
+    let shots = 0, last = 0, moments = 0, bad = 0, big = 0, read = 0, steps = 0;
     while (Date.now() - began < 240000 && shots < 5) {
-      const s = await p.evaluate(() => {
+      const s = await p.evaluate((foot: boolean) => {
         const w = window as any;
-        w.__on = true; w.__pic = 0; w.__tick?.();
-        if (!w.__tick) [...document.querySelectorAll("button")].find((x) => /^(tip ?off|kick ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click();
-        return { mark: !!w.__stage?.marks?.showing, lit: (w.__sim?.sigLeft ?? 0) > 0, moments: w.__moments ?? 0 };
-      }).catch(() => null);
+        if (foot) { w.__on = true; w.__pic = 0; w.__tick?.(); }
+        else [...document.querySelectorAll("button")].find((x) => /^(tip ?off|kick ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click();
+        return { steps: w.__steps ?? 0, mark: !!w.__stage?.marks?.showing, lit: (w.__sim?.sigLeft ?? 0) > 0, moments: w.__moments ?? 0 };
+      }, foot).catch(() => null);
+      if (s) steps = s.steps;
       // (Football: while its mark shows. Basketball: while the takeover is lit, and at once on each of its moments.)
       const now = Date.now(), want = s && (foot ? s.mark && now - last > 900 : s.lit && (s.moments > moments || now - last > 4000));
       if (s && want) {
@@ -69,7 +70,7 @@ for (const [page, query] of WHAT) {
       await p.waitForTimeout(150);
     }
     if (!shots) await p.screenshot({ path: `${out}/${name}-none.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
-    console.log(`SUMMARY take ${sport} ${name}: ${shots ? `picture seen, ${shots} shots after ${((Date.now() - began) / 1000).toFixed(0)} s` : "PICTURE NEVER SEEN"}; ${read ? `bad or endless dots ${bad}, 8 times white or more ${big} (worst of ${read} reads)` : "dots NOT MEASURED"}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : " no errors"}`);
+    console.log(`SUMMARY take ${sport} ${name}: ${shots ? `picture seen, ${shots} shots after ${((Date.now() - began) / 1000).toFixed(0)} s` : `PICTURE NEVER SEEN (game steps ${steps})`}; ${read ? `bad or endless dots ${bad}, 8 times white or more ${big} (worst of ${read} reads)` : "dots NOT MEASURED"}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : " no errors"}`);
   } catch (e: any) {
     console.log(`SUMMARY take ${sport} ${name}: FAILED ${String(e.message).slice(0, 200)}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : ""}`);
     await p.screenshot({ path: `${out}/${name}-failed.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
