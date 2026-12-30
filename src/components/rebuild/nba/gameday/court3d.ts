@@ -38,6 +38,7 @@ import { Duo } from "./duo";
 import { type Ending, NightEnd } from "./night-end";
 import { Landing } from "./landing";
 import { TakeoverFloor, Trails } from "./takeover-floor";
+import { TakeoverPics } from "./takeover-pics";
 import { sights } from "@/lib/rebuild/nba/play/takeovers";
 import { owns } from "@/lib/rebuild/nba/play/takeovers/base";
 import { PostPairs } from "./post-pairs";
@@ -2820,6 +2821,7 @@ export class Court3D {
   under: { key: string; canvas: HTMLCanvasElement; color: string } | null = null;
   private ownFloor: TakeoverFloor | null = null;
   private ownTrails = new Trails();
+  private ownPics: TakeoverPics | null = null;
   /** Seconds the camera stays where it is. */
   private stands = 0;
   private ownColor = new THREE.Color();
@@ -3260,6 +3262,8 @@ export class Court3D {
     const own = sights(sim);
     if (own.length) this.ownFloor ??= new TakeoverFloor(this.scene, (x) => this.wx(x), (y) => this.wz(y));
     if (this.ownFloor && (own.length || !this.ownFloor.still)) this.ownFloor.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), sim.ents, this.clock, dt, this.cam, this.ball.position);
+    if (own.some((s) => s.k === "pic")) this.ownPics ??= new TakeoverPics(this.scene, (x) => this.wx(x), (y) => this.wz(y));
+    this.ownPics?.show(own, sim.ents, this.cam, this.ball.position);
     if (own.length) this.ownTrails.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), this.rigs, this.fx, dt);
     const at = landing(sim);
     this.drop.visible = !!at;
@@ -3640,6 +3644,7 @@ export class Court3D {
     // (First, while the men are still in the scene. Or this whole court stays in memory, held by what it shares with the next one: let-go.ts.)
     letGo(this.renderer, this.scene, this.blobGeo);
     this.ownFloor?.dispose();
+    this.ownPics?.dispose();
     this.guestRig?.rig.dispose();
     this.guestRig = null;
     this.coming.forEach((c) => c?.rig.dispose());

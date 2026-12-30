@@ -5,7 +5,7 @@
  */
 import { CT } from "../court";
 import type { Ent, HoopSim } from "../sim";
-import { mem, moment, own, owns, rare, type Kind, type Sight } from "./base";
+import { mem, moment, own, owns, pictured, rare, type Kind, type Sight } from "./base";
 
 export const DEF = {
   /** Lockdown: how long the dribble stays dead (steps), Bronze to Legend. A screen on his man this near (feet) ends it. */
@@ -111,13 +111,15 @@ function sights(sim: HoopSim, me: Ent): Sight[] {
   if (id === "sig.lockin") {
     const k = def(sim).dead;
     const h = k ? sim.ents[k.h] : undefined;
-    return h && deadBall(sim, h) ? [{ k: "spot", x: h.x, y: h.y, r: 2.2 }] : [];
+    if (!h || !deadBall(sim, h)) return pictured(sim, "wall");
+    // (The wall stands as long as the dribble is dead.)
+    return [{ k: "pic", pic: "wall", e: h.i, x: h.x, y: h.y, at: Math.min(1, (sim.n - (def(sim).last ?? sim.n)) / 30) }];
   }
   if (id === "hot.def") {
     const o = sim.ents.find((e) => e.side !== me.side && e.shot && e.shot.rel < 0 && reachMore(sim, me, e) > 0);
-    return o && me.jump > 0 && me.dash ? [{ k: "spot", x: me.dash[0], y: me.dash[1], r: 1.6 }] : [];
+    return [...(o && me.jump > 0 && me.dash ? [{ k: "spot", x: me.dash[0], y: me.dash[1], r: 1.6 } as const] : []), ...pictured(sim, "hand")];
   }
-  return [{ k: "trail", e: me.i, of: "hands" }];
+  return [{ k: "trail", e: me.i, of: "hands" }, ...pictured(sim, "streak")];
 }
 
 export const DEFENSE: Kind = { step, sights };

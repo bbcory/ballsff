@@ -6,7 +6,7 @@
 import { BIG, landing } from "../bigman";
 import { CT } from "../court";
 import type { Ent, Flight, HoopSim } from "../sim";
-import { mem, moment, own, owns, rare, type Kind, type Sight } from "./base";
+import { mem, moment, own, owns, pictured, rare, type Kind, type Sight } from "./base";
 
 export const REB = {
   /** Glass Cleaner: how far off the gray ring may be (feet), Bronze to Legend. */
@@ -108,16 +108,18 @@ function sights(sim: HoopSim, me: Ent): Sight[] {
     const f = b.state === "shot" ? b.fl : null;
     if (f && f.kind !== "ft") {
       const [x, y] = guessAt(f, at(REB.off, me));
-      return [{ k: "ring", x, y, r: 3, sure: false, at: Math.min(1, f.t / f.T) * 0.5 }];
+      return [{ k: "ring", glass: true, x, y, r: 3, sure: false, at: Math.min(1, f.t / f.T) * 0.5 }];
     }
     const l = landing(sim);
-    return l ? [{ k: "ring", x: l[0], y: l[1], r: 2.4, sure: true, at: Math.max(0.5, Math.min(1, 1 - l[2] / 1.4)) }] : [];
+    return l ? [{ k: "ring", glass: true, x: l[0], y: l[1], r: 2.4, sure: true, at: Math.max(0.5, Math.min(1, 1 - l[2] / 1.4)) }] : [];
   }
+  if (id === "hot.reb") return pictured(sim, "back");
+  const burst = id === "pure.reb" ? pictured(sim, "burst") : [];
   if (id === "pure.reb" && sim.ball.state === "held" && sim.ball.holder === me.i && outlet(sim, me)) {
     const ahead = sim.ents.filter((o) => o.team === me.team && o !== me).sort((a, c) => Math.hypot(a.x - CT.rimX, a.y - CT.rimY) - Math.hypot(c.x - CT.rimX, c.y - CT.rimY))[0];
-    return ahead ? [{ k: "man", e: ahead.i, how: "hand" }] : [];
+    return ahead ? [...burst, { k: "man", e: ahead.i, how: "hand" }] : burst;
   }
-  return [];
+  return burst;
 }
 
 export const REBOUNDING: Kind = { step, sights };

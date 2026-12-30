@@ -62,6 +62,12 @@ export const rare = (e: Ent): number => (Math.min(5, Math.max(1, e.pl.cx?.rare ?
 export const LONG = 10;
 export const longer = (sim: HoopSim, sig: string | undefined): number => (anew(sim, sig) && /^(def|reb)$/.test(OWN[sig as OwnId].kind) ? LONG : 0);
 
+/** The picture of the last moment, for the half second (steps) after it. Null: none now. */
+export function pictured(sim: HoopSim, pic: Extract<Sight, { k: "pic" }>["pic"]): Sight[] {
+  const m = mem(sim).mom;
+  return m && sim.n - m.n < 30 ? [{ k: "pic", pic, e: m.e, x: m.x, y: m.y, at: (sim.n - m.n) / 30 }] : [];
+}
+
 /** What is seen on the floor while it is on, in feet. How it looks is the screen's business (gameday/takeover-floor.ts). */
 export type Sight =
   /** The floor from `r` feet off the rim to half court; `at`: how far off he stands in it (0: he isn't, or has no ball). */
@@ -71,7 +77,7 @@ export type Sight =
   /** A place on the floor that is lit. */
   | { k: "spot"; x: number; y: number; r: number }
   /** A ring where something comes down: sure (gold) or a good guess (gray). `at` 0 … 1: how far it has closed. */
-  | { k: "ring"; x: number; y: number; r: number; sure: boolean; at: number }
+  | { k: "ring"; x: number; y: number; r: number; sure: boolean; at: number; /** Glass Cleaner's: a lit diamond, not a ring. */ glass?: boolean }
   /** A man who glows, or lifts his hand: he is the one to throw it to. */
   | { k: "man"; e: number; how: "glow" | "hand"; /** A thin line runs to him from this one: he is there to be thrown to. */ from?: number }
   /** The ball itself, on its way up to somebody, and where it will be caught; `at` 0 … 1: how far it has come. */
@@ -80,6 +86,8 @@ export type Sight =
   | { k: "fall"; e: number; at: number }
   /** Two bodies have just met here; `at` 0 … 1: how far the ring has gone out. */
   | { k: "shock"; x: number; y: number; at: number }
+  /** The one picture of a defense or rebounding takeover's moment (gameday/takeover-pics.ts). `at` 0 … 1: its half second. `x`, `y`: where it happened. */
+  | { k: "pic"; pic: "wall" | "hand" | "streak" | "back" | "burst"; e: number; x: number; y: number; at: number }
   /** Something trails behind him: his feet on the floor, or his hands. */
   | { k: "trail"; e: number; of: "feet" | "hands" };
 
