@@ -7077,6 +7077,15 @@ export class Stage {
     if (o.parent !== this.scene) this.scene.add(o);
     o.position.set(x - HALF, 0, -y);
   }
+  /** Into his two hands, level, the way he faces (practice: the bar he presses). False = he isn't there yet. */
+  give3d(o: THREE.Object3D, id: string): boolean {
+    const r = this.rigs.get(id);
+    if (!r?.real) return false;
+    if (o.parent !== this.scene) this.scene.add(o);
+    o.position.copy(r.hands);
+    o.rotation.set(0, r.root.rotation.y, 0);
+    return true;
+  }
   take3d(o: THREE.Object3D) {
     this.scene.remove(o);
   }
