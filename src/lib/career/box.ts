@@ -62,6 +62,7 @@ export type MateBook = Record<string, { n: string; p: string; j?: string; gp: nu
 export function addToBook(book: MateBook, lines: BoxLine[]) {
   for (const l of lines) {
     const row = (book[l.id] ??= { n: l.name, p: l.pos, ...(l.num ? { j: l.num } : {}), gp: 0, s: {} });
+    if (l.num) row.j = l.num;
     row.gp++;
     for (const [k, v] of Object.entries(l.stats)) if (v) row.s[k] = (row.s[k] ?? 0) + v;
   }

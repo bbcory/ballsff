@@ -21,6 +21,7 @@ import { hofVote, legacyOf } from "../../math";
 import { bests, cap } from "./college";
 import { summerStep, syncMe, teamView } from "./league";
 import { fullMate, madeName, makeMate, proCoach } from "./people";
+import { oldNum, wearNumber, type Man } from "../../numbers";
 import { meId, mePlayer, overall } from "./ratings";
 import { addLine, bookBox, zeroLine } from "./sim";
 import { withMates } from "../tale/roster";
@@ -90,11 +91,17 @@ function signTwoWay(save: NbaSave, t: number, id: string): boolean {
 /** His number, unless somebody who has earned it already wears it. */
 function number(w: HoopsWorld, p: CareerPlayer, log: Log) {
   const me = man(w, p)!;
+  const before = w.lg.players.find((x) => x.t === me.t && x.id !== me.id && oldNum(x) === p.num);
   const same = w.lg.players.find((x) => x.t === me.t && x.id !== me.id && x.j === p.num);
+  // (What `oldNum` is for: the row of dice is kept as it was.)
+  if (before && me.t >= 0 && (before.ovr < 79 || before.ovr < me.ovr)) {
+    const used = new Set(rosterOf(w.lg, me.t).map(oldNum));
+    (before as Man).j0 = Array.from({ length: 99 }, (_, i) => String(i + 1)).find((x) => !used.has(x)) ?? "99";
+  }
   if (!same || me.t < 0) return;
-  if (same.ovr < 79 || same.ovr < me.ovr) {
-    const used = new Set(rosterOf(w.lg, me.t).map((x) => x.j));
-    same.j = Array.from({ length: 99 }, (_, i) => String(i + 1)).find((x) => !used.has(x)) ?? "99";
+  // (Somebody made up always gives way.)
+  if (same.gen || same.ovr < 79 || same.ovr < me.ovr) {
+    same.j = wearNumber("nba", same.p, "pro", new Set([p.num, ...rosterOf(w.lg, me.t).map((x) => x.j)]), mixSeed(w.seed, `num:${same.id}`));
     return;
   }
   const used = new Set(rosterOf(w.lg, me.t).filter((x) => x.id !== me.id).map((x) => x.j));
@@ -330,9 +337,9 @@ const glOpp = (w: HoopsWorld, g: NGame, t: number) => {
 function glRoster(w: HoopsWorld, t: number, skip?: string): PPlayer[] {
   const save = w.lg;
   const r = makeRng(mixSeed(w.seed, `gls:${t}:${w.season}`));
-  const real = rosterOf(save, t).filter((x) => x.id !== skip && (x.r === "gl" || (x.r === "tw" && x.ovr < 71)) && !isHurt(x)).map(toPlayer);
-  const taken = new Set(real.map((x) => x.j));
-  const list = [...real];
+  const real = rosterOf(save, t).filter((x) => x.id !== skip && (x.r === "gl" || (x.r === "tw" && x.ovr < 71)) && !isHurt(x));
+  const taken = new Set(real.map(oldNum));
+  const list = real.map(toPlayer);
   for (let i = 0; list.length < 10; i++) {
     const spot = [...NPOS].sort((a, b) => list.filter((x) => x.p === a).length - list.filter((x) => x.p === b).length)[0]!;
     list.push(fullMate(w.seed, makeMate(r, `gl${t}-${w.season}-${i}`, spot, 66 - i * 0.9 + r.normal() * 2.4, 4, taken, -1)));
@@ -351,8 +358,8 @@ export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameM
     const t = Math.max(0, me.t);
     const r = makeRng(mixSeed(w.seed, `sl:${w.season}:${n}`));
     const kids = (x: number, skip?: string) => {
-      const own = rosterOf(save, x).filter((y) => y.id !== skip && y.exp <= 1 && y.age <= 24).sort((a, b) => b.ovr - a.ovr).slice(0, 5).map(toPlayer);
-      const taken = new Set(own.map((y) => y.j));
+      const taken = new Set<string>();
+      const own = rosterOf(save, x).filter((y) => y.id !== skip && y.exp <= 1 && y.age <= 24).sort((a, b) => b.ovr - a.ovr).slice(0, 5).map((y) => (taken.add(oldNum(y)), toPlayer(y)));
       while (own.length < 10) own.push(fullMate(w.seed, makeMate(r, `sl${x}-${n}-${own.length}`, [...NPOS].sort((a, b) => own.filter((y) => y.p === a).length - own.filter((y) => y.p === b).length)[0]!, 65 - own.length * 0.8 + r.normal() * 2, 4, taken, -1)));
       return own;
     };
