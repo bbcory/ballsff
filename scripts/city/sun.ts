@@ -35,10 +35,12 @@ export const SUNU = {
 
 /** How far round him real shadow reaches (feet); it fades out over the last ten. */
 const REACH = 42;
-/** How high the shadow's sun stands at least (rise over run). */
-const HIGH = 1.25;
-/** How much of its way along the ground is across the street. */
-const ASIDE = 0.8;
+/** How high the shadow's sun stands (rise over run): by day, and at the end of the golden hour. In between it sinks with the sky's own sun, and the shadows grow long. */
+const HIGH = 0.64, LOW = 0.42;
+/** It moves in steps this fine: at the end of a house's shadow a step is an inch or two. */
+const FINE_STEP = 0.004;
+/** How much of its way along the ground is across the street: less when it's low, so that shadows grow long toward the viewer and a strip of the road keeps its gold (across, a house's shadow stays as wide as at noon). */
+const ASIDE = 0.8, ASIDE_LOW = 0.5;
 /** He walks this far before what stands still is drawn again. */
 const AGAIN = 16;
 
@@ -111,7 +113,7 @@ vec3 sunLit(vec3 c, vec3 w) {
   float dim = max(thrown, 1.0 - face);
   vec3 shaded = min(c, vec3(1.0)) * duskShade * mix(SUN_COOL, SUN_DEEP, thrown);
   // (At high sun the shade is bright, town-day.ts, but nothing in it glares.)
-  if (duskShade.r > 1.05) shaded *= min(1.0, 0.72 / max(0.001, max(shaded.r, max(shaded.g, shaded.b))));
+  if (duskShade.r > 1.05) shaded *= min(1.0, 0.58 / max(0.001, max(shaded.r, max(shaded.g, shaded.b))));
   vec3 lit = sunEdge(mix(c * duskWalls * mix(vec3(1.0), SUN_WARM, face), shaded, dim), dim);
   float over = cloudOver(w);
   return over > 0.0 ? mix(lit, min(lit, vec3(1.0)) * CLOUDED, over) : lit;
@@ -183,7 +185,7 @@ probe.overrideMaterial = blind;
 const still = new THREE.Mesh(new THREE.BufferGeometry(), blind);
 still.frustumCulled = false;
 /** Where the still picture was taken from, and of what. */
-let had: { x: number; z: number; of: THREE.BufferGeometry } | null = null;
+let had: { x: number; z: number; up: number; of: THREE.BufferGeometry } | null = null;
 
 const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const [right, up, mid] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -337,8 +339,10 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
   // (The same side of the sky, but stood round to the side and never lower than HIGH: it grazes one row of houses, so that
   // awnings and signs lay their shadows down the wall, and leaves the other row in shade.)
   const way = SUNU.sunWay.value;
-  way.set(Math.sign(way.x || 1) * ASIDE, 0, Math.sign(way.z || -1) * Math.sqrt(1 - ASIDE * ASIDE));
-  way.setY(HIGH).normalize();
+  const high = Math.min(1, Math.max(0, (DUSK.sun.value - 0.5) * 2)), tall = Math.round((LOW + (HIGH - LOW) * high * high * (3 - 2 * high)) / FINE_STEP) * FINE_STEP;
+  const aside = ASIDE_LOW + ((ASIDE - ASIDE_LOW) * (tall - LOW)) / (HIGH - LOW);
+  way.set(Math.sign(way.x || 1) * aside, 0, Math.sign(way.z || -1) * Math.sqrt(1 - aside * aside));
+  way.setY(tall).normalize();
   let him: THREE.Object3D | undefined;
   for (const o of moving) {
     let top: THREE.Object3D = o;
@@ -350,8 +354,8 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
   else cam.getWorldDirection(mid).setY(0).normalize().multiplyScalar(24).add(cam.position);
   const [x, z] = [mid.x, mid.z];
   const target = r.getRenderTarget();
-  if (!had || had.of !== of || Math.hypot(x - had.x, z - had.z) > AGAIN) {
-    had = { x, z, of };
+  if (!had || had.of !== of || had.up !== tall || Math.hypot(x - had.x, z - had.z) > AGAIN) {
+    had = { x, z, up: tall, of };
     still.geometry = of;
     takesSun(scene);
     aim(maps.still, x, z, REACH + AGAIN, 40, SUNU.sunStillM.value);

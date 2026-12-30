@@ -77,7 +77,8 @@ const SHADE: Three = [0.7, 0.66, 0.94];
  */
 const LAST = typeof location === "undefined" || new URLSearchParams(location.search).get("last") !== "0";
 export const highSun = (l: DayLook): number => (LAST ? step(0.5, 1, l.sun) * (1 - Math.min(1, l.n * 2)) * (1 - Math.min(1, l.glow * 2)) * (1 - (l.gray ?? 0)) : 0);
-const HIGH = { shade: [3.6, 2.75, 1.6] as Three, walls: [0.94, 1.1, 1.4] as Three, people: 1.5 };
+/** (Dec 30: the shade had been lifted to 3.6 times and the sunny walls made blue, until one was as bright as the other. Now the sun is warm and the shade clearly under it, cool, but never black.) */
+const HIGH = { shade: [2.5, 2.15, 1.65] as Three, walls: [1.16, 1.06, 1.0] as Three, people: 1.5 };
 /** The color of what the sun doesn't reach: the hour's own, and in the evening (and a little in the morning) the sky's. Gone before the lamps' night takes over. */
 export function shadeTint(l: DayLook): Three {
   const k = l.glow * (l.morning ? 0.5 : 1) * Math.max(0, 1 - 2 * l.n) * (1 - (l.gray ?? 0));
@@ -113,6 +114,7 @@ export function setDay(l: DayLook): void {
   daylight.look = l;
   daylight.n.value = l.n;
   daylight.lamps.value = l.lamps;
+  DUSK.sun.value = l.sun;
   daylight.tint.value.set(...l.tint);
   daylight.gold.value = l.glow * (l.morning ? 0.4 : 1);
   const cool = shadeTint(l), calm = l.glow * (l.morning ? 0.4 : 1) * Math.max(0, 1 - 2 * l.n);
