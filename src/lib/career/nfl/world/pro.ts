@@ -239,8 +239,11 @@ export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fa
   const me = leagueMe(save, p) as Player;
   const g = proGameOf(save, me.t);
   const wk = save.week;
+  const had = me.inj, st = me.st;
   stepWeek(w, p, facts, notes);
   if (!g) return;
+  // (The league played his game its own way first, and may have hurt him in it. He finished the one that counts.)
+  if (fixOn("ownGame") && !had && (r.stats["snaps"] ?? r.plays) > 0) asHeWas(leagueMe(save, p), st);
   const played = save.schedule.find((x) => x.id === g.id) ?? g;
   const home = played.h === me.t;
   played.hs = home ? r.score[0] : r.score[1];
@@ -280,6 +283,13 @@ export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fa
     pro.seen.push(titleKey(save.season));
   }
   trimLeague(save);
+}
+
+/** The man as he went into the game: not hurt, and where he stood. */
+export function asHeWas(me: Player | undefined, st: Player["st"]) {
+  if (!me?.inj) return;
+  delete me.inj;
+  me.st = st;
 }
 
 /**
