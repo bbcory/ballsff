@@ -3986,6 +3986,11 @@ export class Stage {
     this.hype = 1;
     if (this.arena) this.arena.joy = side === "o" ? 1 : -1;
   }
+  /** Nobody celebrates any more (the other team is about to kick). */
+  quiet() {
+    this.arena?.quiet();
+    this.hype = 0;
+  }
   cheer(sim: PlaySim, big: boolean, way = 1) {
     this.hype = Math.max(this.hype, big ? 1 : 0.6);
     if (!big) return;
@@ -4982,7 +4987,7 @@ export class Stage {
         continue;
       }
       if (!it || e.side === it.side) continue;
-      const past = /^tkWh/.test(rig.doing), miss = up && (past ? rig.through < 0.6 : !rig.lying && !/^(tk\w+[bcd]|sack|ly|rb|ko|th)/.test(rig.doing)) && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 6;
+      const past = /^(tkWh|miss)/.test(rig.doing), miss = up && (past ? rig.through < 0.6 : !rig.lying && !/^(tk\w+[bcd]|sack|ly|rb|ko|th)/.test(rig.doing)) && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 6;
       rig.armsOff(miss ? his : null, dt);
     }
   }
