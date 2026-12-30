@@ -415,7 +415,7 @@ export function shape(pose: Pose, head: Head, fine: boolean, beach = false): THR
     if (fine) {
       // (From behind it was a bare ball in his shirt's color. A hood has a seam over the crown, a soft point hanging
       // back off it and a neck: a dark line, a fold, and the gap under it.)
-      put(new THREE.TorusGeometry(0.815, 0.028, 4, 20, Math.PI * 1.05).rotateY(Math.PI / 2).rotateX(-0.12).scale(1, 1.06, 1).translate(0, hy + 0.1, hz - 0.25), 5);
+      put(new THREE.TorusGeometry(0.815, 0.065, 4, 20, Math.PI * 1.05).rotateY(Math.PI / 2).rotateX(-0.12).scale(1, 1.06, 1).translate(0, hy + 0.1, hz - 0.25), 7);
       put(new THREE.ConeGeometry(0.46, 0.8, seg).rotateX(-2.35).scale(1.25, 1, 0.8).translate(0, hy - 0.12, hz - 0.92), 0);
       put(new THREE.TorusGeometry(0.56, 0.035, 4, 18, Math.PI).rotateX(Math.PI / 2 + 0.25).rotateY(Math.PI).translate(0, hy - 0.5, hz - 0.3), 5);
     }
@@ -550,7 +550,7 @@ export class People {
           ? asked.length
             ? asked
             : sits
-          : every.filter(([c]) => (p.pose === 3 ? c.for === 3 : far ? !c.fine && c.for !== 3 : c.for === p.pose));
+          : every.filter(([c]) => (p.pose === 3 ? c.for === 3 : far ? !c.fine && c.for !== 3 && c.for !== 1 : c.for === p.pose));
       hands[fit[Math.floor(rnd() * fit.length)]![1]]!.push(p);
     }
     hands.forEach((h, ci) => {
