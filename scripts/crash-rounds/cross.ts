@@ -170,7 +170,7 @@ if (process.env["FACES"]) {
   if ((await to(-9, 60, 75000, "field")) === "field") { await faces("field"); await to(0, -25, 25000); await faces("field-far"); }
   else console.log(`SUMMARY faces ${HOUR} field: did not get there (${JSON.stringify(await at())})`);
   await to(0, -10, 20000); await to(0, 12, 20000); await to(0, 60, 75000, "coral");
-  await to(9, 60, 75000, "hoops");
+  await to(0, -10, 20000); await to(9, 12, 20000); await to(9, 60, 75000, "hoops");
   await to(0, -12, 15000); await to(12, -31, 20000); await faces("rack");
   await to(0, -50, 20000); await to(13, -80, 25000); await faces("cage");
   await to(-6, -115, 25000); await to(-31, -115, 30000, "", (q) => q.z > 0);
