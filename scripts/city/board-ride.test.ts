@@ -222,7 +222,7 @@ describe("the rail and the bench", () => {
       // (Never a jump in height, and on the edge right on it.)
       if (was !== null) expect(Math.abs(high - was), `${k.state} ${k.t.toFixed(2)}`).toBeLessThan(0.36);
       was = high;
-      if (k.state === "grind" && k.t > 0.2) {
+      if (k.state === "grind" && k.t > BOARD.grind.draws) {
         expect(me.x).toBeCloseTo(-8, 5);
         expect([rail.a[1] - SITS, bench.a[1] - SITS].some((y) => Math.abs(high - y) < 1e-6)).toBe(true);
         expect(k.speed).toBeCloseTo(20, 1);
