@@ -1341,6 +1341,11 @@ export function PlayField({
       s.moveDef(0, 0);
       // A quick tap on the left half during the play: take the defender nearest the ball.
       if (!cb.current.career && s.phase !== "pre" && !s.result && now - t.at < 220 && Math.hypot(px - t.x, py - t.y) <= 12) s.switchDef();
+      // (Career, Travels With Him: a tap on a receiver before the snap, and he is his man. A drag walks him as ever.)
+      if (s.travels && Math.hypot(px - t.x, py - t.y) <= 12) {
+        const [wx, wy] = worldAt(px, py), r = [...s.targets].sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+        if (r && Math.hypot(r.x - wx, r.y - wy) <= 3) s.travel(r.id);
+      }
       if (!cb.current.career && s.phase === "pre" && Math.hypot(px - t.x, py - t.y) <= 12) {
         const [wx, wy] = worldAt(px, py);
         const near = s.ents.filter((x) => x.side === "d").sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];

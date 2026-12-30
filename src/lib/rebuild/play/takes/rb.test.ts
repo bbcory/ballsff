@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ctx } from "./rule";
 import { RB, RB_IDS, RB_LINES, RB_RULES } from "./rb";
-import { GLANCE, LANE_ENDS } from "../sight";
+import { LANE_ENDS } from "../sight";
 import { takeOf } from ".";
 
 const at = (o: object = {}, me: object = {}) => ({ sim: { t: 1, ents: [], takeMemo: {}, said: [] as string[], takeSaid(w: string) { this.said.push(w); }, jukeT: 0, jukeDir: 0, dirVec: null, ...o }, me: { id: "me", vx: 0, vy: 6, top: 9, ...me } }) as unknown as Ctx & { sim: { said: string[]; t: number } & Record<string, unknown> };
@@ -33,7 +33,7 @@ describe("the runner's takeovers", () => {
   });
   it("Daylight: lit before he has the ball, and farther than anybody's", () => {
     const l = RB_RULES.daylight.lane!;
-    expect([l.after!(9), l.early, l.far![0] > LANE_ENDS, l.sees! > GLANCE.secs]).toEqual([0, true, true, true]);
+    expect([l.after!(9), l.early, l.far![0] > LANE_ENDS, l.sees]).toEqual([0, true, true, undefined]);
   });
   it("Juke Frenzy: the second in a row is fresh, the first and the third are what they always were", () => {
     const c = at(), mv = (t: number, kind: "juke" | "spin" = "juke") => ((c.sim.t = t), RB_RULES.frenzy.move!({ kind, tired: 1, wait: 0.5, worth: 0.4 }, c).worth);

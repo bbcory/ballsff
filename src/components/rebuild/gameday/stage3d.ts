@@ -6566,6 +6566,32 @@ export class Stage {
   }
 
   /** Career: what the man he is playing needs to see on the grass. His route, his block, the quarterback's eyes, the end he reads. */
+  /** What a defender's takeover lets him see (takes/def.ts): the run's way at the snap, run or pass and which side, one man's route, where the ball comes down. */
+  private foretells(sim: PlaySim, id: string, clock: number) {
+    const t = sim.o.take, rb = this.ribbons, play = sim.o.play;
+    if (!t || t.by !== id) return;
+    const pre = sim.phase === "pre" || sim.phase === "motion", run = play.run, back = sim.runner ?? sim.ents.find((e) => e.side === "o" && e.role === "RB");
+    // (A fake shows what it is meant to show: a run up the middle.)
+    const way: [number, number] | null = run ? [run.aim[0], run.aim[1]] : play.pa && back ? [back.x, 3] : null;
+    if (t.what === "downhill" && way && back && !pre && sim.t < 1.1 && (sim.phase === "run" || sim.phase === "live")) rb.path([[back.x, Math.min(back.y, 0)], way, [way[0], way[1] + 4]], 0.9, 0xffc933, 0.55, 0.5);
+    if (t.what === "sawit" && pre) {
+      const y = 1.6 + Math.sin(clock * 5) * 0.15;
+      if (way) {
+        const side = Math.abs(way[0] - sim.qb.sx) < 2 ? 0 : Math.sign(way[0] - sim.qb.sx);
+        rb.arrow(sim.qb.sx + side * 2, y, sim.qb.sx + side * 6, y + (side ? 0.6 : 3.4), 1.5, 0xffc933, 0.95);
+      } else rb.arrow(sim.qb.sx, y, sim.qb.sx, y + 6, 1.5, 0x7fd4ff, 0.95);
+    }
+    if (t.what === "knows" && pre) {
+      // One of them, the same one throughout the down.
+      const men = sim.targets.filter((r) => sim.guide(r).length > 1), one = men[(Math.round(sim.o.los) + play.id.length) % Math.max(1, men.length)];
+      if (one) rb.path(sim.guide(one), 0.26, 0xffc933, 0.85, 0.7);
+    }
+    const air = sim.ball.air;
+    if (t.what === "sees" && air) {
+      this.ring(air.x1, air.y1, 1.1 + 0.15 * Math.sin(clock * 9), 0xffd21f, 0.95);
+      this.ring(air.x1, air.y1, 0.5, 0xffd21f, 0.4, true);
+    }
+  }
   private careerMarks(sim: PlaySim, id: string, clock: number) {
     const rb = this.ribbons;
     const e = sim.byId.get(id);
@@ -6590,6 +6616,7 @@ export class Stage {
       this.ring(man.x, man.y, 1.25, col, 0.25, true);
       if (!held && near > 1.5) rb.path([[e.x, e.y], [man.x, man.y]], 0.2, col, 0.85, 0.7);
     }
+    this.foretells(sim, id, clock);
     // (Lockdown: he and his man, held together by a line as long as he is close enough for it to work.)
     const his = sim.o.take?.what === "lockdown" && sim.o.take.by === id && (sim.phase === "pre" || sim.phase === "live") && e.man ? sim.byId.get(e.man) : undefined;
     if (his) {

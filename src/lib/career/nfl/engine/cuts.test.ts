@@ -10,10 +10,10 @@ import { CareerSession } from "./session";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 afterEach(() => void (CUTS.on = true));
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8"));
-/** His pass downs with a man on him, out of a few games played through. */
+/** His pass downs with a man on him, out of games played through. (Twenty-four: with twelve, which downs come up decides more than the cut does.) */
 const setups = (() => {
   const out: { s: any; seed: number }[] = [];
-  for (let g = 1; g <= 12; g++) {
+  for (let g = 1; g <= 24; g++) {
     const s = new CareerSession(footAsk(pack, "WR", g, "full"), { rotate: true }) as any, rng = makeRng(g);
     s.arcade = [0, 0];
     for (let b = s.next(), k = 0; b && k < 90; b = s.next(), k++) {

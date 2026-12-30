@@ -140,6 +140,53 @@ export interface TakeRule {
   hit?: (p: number, ctx: Ctx) => number;
   /** Seconds before he reacts to the ball. */
   react?: (secs: number, ctx: Ctx) => number;
+  /** A swipe at his blocker: `move` 0 bull, 1 inside, 2 speed; `right` = it was the answer to how he is set. What it takes off his block (seconds) and how long until the next. */
+  swipe?: (x: { move: number; right: boolean; run: boolean; gain: number; wait: number }, ctx: Ctx) => { gain: number; wait: number };
+  /** How long the bull pushes (times), and how hard (times). */
+  bull?: { long: number; hard: number };
+  /** Seconds that a blocker who picks him up on his way in holds him. 0 = he doesn't get hold of him. */
+  picked?: (secs: number, ctx: Ctx) => number;
+  /** His speed after somebody (times). */
+  chase?: (times: number, ctx: Ctx) => number;
+  /** Yards added to how far he reaches for the man with the ball. */
+  reach?: (runner: Ent, ctx: Ctx) => number;
+  /** Seconds on the ground after a dive that got nobody. */
+  up?: (secs: number, ctx: Ctx) => number;
+  /** A lineman who may be dragged off the line before the snap: standing this deep (yards) he drops into coverage and doesn't rush. */
+  drops?: number;
+  /** Before the snap he picks the receiver he covers (a tap on the man, sim.ts `travel`); without a tap it is their best one. */
+  travels?: boolean;
+  /** The quarterback can't step up into the room in front of him. */
+  walls?: (ctx: Ctx) => boolean;
+  /** The quarterback doesn't count him when he looks who is open. */
+  unseen?: (ctx: Ctx) => boolean;
+  /** His JUMP is on a ball to anybody this near the man he jumped (yards). */
+  jumps?: number;
+  /** His JUMP itself: times how long he breaks, and times how fast. */
+  leap?: { long: number; fast: number };
+  /** Standing this near a receiver at the snap (`from`, yards), man coverage or not: the odds that he gets his hands on him, how long that costs the man (seconds), how far aside it sends him (yards a second), and what it costs himself if he misses. */
+  jam?: { from: number; odds: number; slow: number; aside: number; miss: number };
+  /** The odds (0 to 1) that the computer's passer looks past his man, as long as the man isn't wide open. */
+  hides?: number;
+  /** Times his speed at a ball in the air. */
+  closes?: number;
+  /** Yards more that his SWAT or PICK reaches; and what a miss costs him (seconds on the ground). */
+  stretch?: { yards: number; miss: number };
+  /** Off the odds of the catch when he goes for the SWAT there; and just for being near a deep ball. */
+  rips?: number;
+  scares?: { deep: number; near: number; odds: number };
+  /** The odds that the ball comes out when he brings the man down. `wrap`, `hit` = what he pressed. */
+  jars?: (odds: number, x: { wrap: boolean; hit: boolean; big: boolean }, ctx: Ctx) => number;
+  /** The same as he gets to the passer. */
+  jarsPasser?: number;
+  /** After his pick his own men are blockers: seconds longer that the others need to get going. */
+  convoy?: number;
+  /** On a run nobody comes out to block him. */
+  alone?: boolean;
+  /** Times how fast he gets to full speed, on the stick. */
+  quick?: number;
+  /** Once the ball is snapped: his top speed and how fast he gets there. */
+  starts?: (x: { top: number; accel: number }, ctx: Ctx) => { top: number; accel: number };
 }
 
 /** Times the usual downs that a takeover with a `moment` can last while it waits for it. */
