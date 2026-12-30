@@ -3009,9 +3009,10 @@ export class Stage {
 
   private fx: {
     dim: THREE.Mesh; flash: THREE.Mesh; frost: THREE.Mesh; chill: THREE.Mesh; wall: THREE.Mesh; image: THREE.Group; shell: THREE.Mesh; shards: THREE.Mesh[];
+    beam: THREE.Mesh; halo: THREE.Mesh; booms: THREE.Mesh[]; frame: THREE.Mesh[]; pillar: THREE.Mesh; pages: THREE.Mesh[];
   } | null = null;
   /** When each picture started (stage clock), and where. A new play starts over. */
-  private fxFor: { sim: PlaySim; cold?: number; slip?: { at: number; x: number; y: number }; shrug?: number } | null = null;
+  private fxFor: { sim: PlaySim; cold?: number; slip?: { at: number; x: number; y: number }; shrug?: number; told?: { at: number; slot: string }; broke?: number; thrown?: number } | null = null;
 
   private fxMake() {
     const mesh = (geo: THREE.BufferGeometry, color: number, order: number, add = true) => {
@@ -3031,7 +3032,20 @@ export class Stage {
     wall.material && ((wall.material as THREE.MeshBasicMaterial).depthTest = true);
     const image = this.ghost();
     image.visible = false;
+    // (A column that fades upward, the wall's own light bent round.)
+    const tube = new THREE.CylinderGeometry(1, 1, 1, 24, 10, true).translate(0, 0.5, 0), up = tube.getAttribute("position");
+    tube.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: up.count }, (_, i) => [1, 1, 1, Math.min(1, (1 - up.getY(i)) / 0.6)]).flat(), 4));
+    const pillar = mesh(tube, 0xffe03a, 5, false);
+    (pillar.material as THREE.MeshBasicMaterial).vertexColors = true;
+    (pillar.material as THREE.MeshBasicMaterial).depthTest = true;
+    const rod = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
     return (this.fx = {
+      beam: mesh(rod, 0xff1f1f, 7, false),
+      halo: mesh(rod, 0xff3030, 6),
+      booms: Array.from({ length: 3 }, () => mesh(new THREE.TorusGeometry(1, 0.11, 8, 40), 0xffffff, 7, false)),
+      frame: Array.from({ length: 8 }, () => mesh(new THREE.BoxGeometry(1, 0.2, 0.2), 0xff2fd0, 7, false)),
+      pillar,
+      pages: Array.from({ length: 22 }, (_, i) => mesh(new THREE.PlaneGeometry(1.2, 1.6), i % 4 ? 0xf4fff0 : 0x6dff4a, 7, false)),
       dim: mesh(new THREE.PlaneGeometry(6, 6), 0x02061a, 4, false),
       flash: mesh(new THREE.SphereGeometry(1, 24, 16), 0x7fd8ff, 6),
       frost: mesh(new THREE.CapsuleGeometry(0.62, 1.3, 6, 16), 0x3aa8ff, 7),
@@ -3050,9 +3064,10 @@ export class Stage {
    */
   private moments(sim: PlaySim, clock: number) {
     const what = sim.o.take?.what;
-    if (what !== "calm" && what !== "pocket" && what !== "slip" && what !== "keep" && !this.fx) return;
+    const mine = ["calm", "pocket", "slip", "keep", "laser", "quick", "place", "audible", "script"];
+    if (!mine.includes(what ?? "") && !this.fx) return;
     const f = this.fx ?? this.fxMake(), qb = sim.qb, live = sim.phase === "live";
-    for (const m of [f.dim, f.flash, f.frost, f.chill, f.wall, f.image, f.shell, ...f.shards]) m.visible = false;
+    for (const m of [f.dim, f.flash, f.frost, f.chill, f.wall, f.image, f.shell, ...f.shards, f.beam, f.halo, ...f.booms, ...f.frame, f.pillar, ...f.pages]) m.visible = false;
     if (this.fxFor?.sim !== sim) this.fxFor = { sim };
     const now = this.fxFor, fade = (m: THREE.Mesh, alpha: number) => ((m.visible = alpha > 0.01), ((m.material as THREE.MeshBasicMaterial).opacity = alpha));
     if (what === "calm") {
@@ -3114,7 +3129,8 @@ export class Stage {
         f.shell.rotation.y = clock * 1.5;
         const m = f.shell.material as THREE.MeshBasicMaterial;
         m.wireframe = true;
-        fade(f.shell, 0.7);
+        // (Only a faint edge while he drops back, so he is not hidden; lit once he is running and the hit is coming.)
+        fade(f.shell, sim.phase === "run" ? 0.75 : 0.14);
       } else now.shrug ??= clock;
       const age = now.shrug === undefined ? 9 : clock - now.shrug;
       if (age < 0.7)
@@ -3126,6 +3142,64 @@ export class Stage {
           fade(m, 1 - age / 0.7);
         });
     }
+    this.aimMoments(sim, clock, f, now, fade);
+  }
+
+  /** The other five, the same way: a red line to the spot, a white crack at the release, a frame at the side picked, a column on the man changed, a torn playbook. */
+  private aimMoments(sim: PlaySim, clock: number, f: NonNullable<Stage["fx"]>, now: NonNullable<Stage["fxFor"]>, fade: (m: THREE.Mesh, alpha: number) => unknown) {
+    const what = sim.o.take?.what, air = sim.phase === "air" ? sim.ball.air : null, qb = sim.qb;
+    if (air) now.thrown ??= clock;
+    const since = now.thrown === undefined ? 9 : clock - now.thrown;
+    if (what === "laser" && air) {
+      for (const [m, r] of [[f.beam, 0.13], [f.halo, 0.5]] as const) {
+        m.position.set(qb.x - HALF, 2, -qb.y);
+        m.lookAt(air.x1 - HALF, 1.2, -air.y1);
+        m.scale.set(r, r, Math.hypot(air.x1 - qb.x, air.y1 - qb.y) * Math.min(1, since / 0.12));
+        fade(m, m === f.beam ? 0.95 : 0.4);
+      }
+    }
+    if (what === "quick" && air && air.y1 <= 15 && since < 0.7) {
+      f.booms.forEach((m, i) => {
+        const age = since - i * 0.09;
+        if (age < 0) return;
+        m.position.set(qb.x - HALF, 2, -qb.y);
+        m.quaternion.copy(this.camera.quaternion);
+        m.scale.setScalar(0.6 + age * 9);
+        fade(m, Math.max(0, 1 - age / 0.5));
+      });
+      if (since < 0.06) this.sparks.burst(qb.x - HALF, 2, -qb.y, 40, 9, 0xffffff, 0.3, 3);
+    }
+    if (what === "place" && air) {
+      // Four corners closing on where it will be.
+      const half = 2.8 + 4 * Math.max(0, 1 - since / 0.4), len = 2.2, side = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion), rise = new THREE.Vector3(0, 1, 0);
+      f.frame.forEach((m, i) => {
+        const corner = i >> 1, sx = corner % 2 ? 1 : -1, sy = corner > 1 ? 1 : -1, flat = i % 2 === 0;
+        m.position.set(air.x1 - HALF, 2.2, -air.y1).addScaledVector(side, sx * (half - (flat ? len / 2 : 0))).addScaledVector(rise, sy * (half - (flat ? 0 : len / 2)));
+        m.rotation.set(0, 0, flat ? 0 : Math.PI / 2);
+        m.scale.set(len, 2.8, 2.8);
+        fade(m, 0.95);
+      });
+    }
+    if (what === "audible") {
+      const slot = sim.rerouted?.slot;
+      if (slot && now.told?.slot !== slot) now.told = { at: clock, slot };
+      const man = slot && sim.phase === "pre" ? sim.skill.find((r) => r.role === slot) : undefined;
+      if (man && now.told) {
+        const age = clock - now.told.at;
+        f.pillar.position.set(man.x - HALF, 0, -man.y);
+        f.pillar.scale.set(0.9, 3 + 11 * Math.min(1, age / 0.25), 0.9);
+        fade(f.pillar, age < 1.4 ? 0.6 : Math.max(0.3, 0.6 - (age - 1.4)));
+      }
+    }
+    if (what === "script" && sim.takeMemo["broke"] && sim.ball.held === qb.id) now.broke ??= clock;
+    const torn = now.broke === undefined ? 9 : clock - now.broke;
+    if (what === "script" && torn < 1.3)
+      f.pages.forEach((m, i) => {
+        const a = (i / f.pages.length) * Math.PI * 2 + (i % 3) * 0.3, out = 1 + torn * (4 + (i % 5) * 1.4);
+        m.position.set(qb.x - HALF + Math.cos(a) * out, 1.6 + torn * (2 + (i % 4) * 1.5) - torn * torn * 4, -qb.y + Math.sin(a) * out * 0.6);
+        m.rotation.set(clock * 7 + i, clock * 5 + i * 2, i);
+        fade(m, Math.min(1, (1.3 - torn) * 2));
+      });
   }
 
   /** The accuracy takeovers, the audible and the broken play on the grass. */
