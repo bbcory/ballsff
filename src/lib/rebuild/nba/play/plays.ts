@@ -95,7 +95,7 @@ export class Lately {
 }
 
 /** Off his feet (or nearly): he slides the way he is sent and is out of it for `T` steps. */
-function putDown(sim: HoopSim, d: Ent, by: Ent, how: Fell, T: number, ux: number, uy: number, speed: number) {
+export function putDown(sim: HoopSim, d: Ent, by: Ent, how: Fell, T: number, ux: number, uy: number, speed: number) {
   const l = Math.hypot(ux, uy) || 1;
   d.down = T;
   d.stun = Math.max(d.stun, T);

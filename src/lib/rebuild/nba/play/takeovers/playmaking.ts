@@ -21,7 +21,7 @@ export function upToHim(sim: HoopSim, e: Ent, t: Ent): boolean {
   return rimDist(t.x, t.y) <= a + (b - a) * rare(e) && rimDist(e.x, e.y) >= DIME.from && dunkReach(t.pl.a, t.pl.ht, t.pl.cx?.f) >= DIME.legs;
 }
 /** Everybody Eats: how open a man has to be to glow by how rare it is (Bronze, Legend; 1 is nobody near), how open still when he has it, and what a shot of his has to be worth (points). */
-export const EATS = { free: [0.4, 0.25], still: 0, worth: 0.9 } as const;
+export const EATS = { free: [0.3, 0.1], still: 0, worth: 0.9 } as const;
 /** Everybody Eats: this one is really free, somewhere he can shoot from. */
 export function glows(sim: HoopSim, me: Ent, t: Ent): boolean {
   if (sim.mode !== "half" || t.side !== me.side || t === me || t.act !== "idle" || t.down || t.stun > 0 || !owns(sim, me, "pure.ply")) return false;
@@ -69,6 +69,8 @@ export function sitsDown(sim: HoopSim, h: Ent, d: Ent, beat: number, caught: boo
 
 export const PLAYMAKING: Kind = {
   sights(sim, me, id) {
+    // (Ankle Breaker: the man he has put down, for as long as he is out of it.)
+    if (id === "hot.ply") return sim.arc!.gone.e === me.i && sim.n < sim.arc!.gone.until ? sim.ents.filter((d) => d.side !== me.side && (d.down ?? 0) > 0).map((d) => ({ k: "man" as const, e: d.i, how: "glow" as const })) : [];
     if (sim.ball.state !== "held" || sim.ball.holder !== me.i) return [];
     if (id === "pure.ply") return sim.ents.filter((t) => glows(sim, me, t)).map((t) => ({ k: "man" as const, e: t.i, how: "glow" as const }));
     // (Dime Time: whoever he could throw it up to lifts a hand.)

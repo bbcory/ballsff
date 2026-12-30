@@ -7,6 +7,7 @@ import { fineOf } from "../career";
 import { clamp, CT, rimDist } from "../court";
 import type { Ent, HoopSim, ShotRead } from "../sim";
 import { DRIVE, readShot } from "../shot";
+import { putDown } from "../plays";
 import { mem, owns, rare, type Kind } from "./base";
 
 /** What the three of them remember: how fast he was as his last move began, and the man he went through on this shot. */
@@ -62,11 +63,8 @@ export function intoHim(sim: HoopSim, e: Ent): void {
   const [a, b, c] = BUMP.win;
   if (sim.rng.next() >= clamp(a + (fineOf(e.pl).str - fineOf(who.pl).str) * b + rare(e) * c, 0.15, 0.85)) return;
   const r = near || 1;
-  who.stun = Math.max(who.stun, BUMP.stun);
-  who.jump = who.hands = 0;
-  who.z = 0;
-  who.vx = ((who.x - e.x) / r) * BUMP.back;
-  who.vy = ((who.y - e.y) / r) * BUMP.back;
+  // (He is seen to go: back on his heels, arms out.)
+  putDown(sim, who, e, "stumble", BUMP.stun, (who.x - e.x) / r, (who.y - e.y) / r, BUMP.back);
   own(sim).through = who.i;
 }
 /** The man he has just gone through on this shot, or -1. Asked once, as the ball leaves his hand. */

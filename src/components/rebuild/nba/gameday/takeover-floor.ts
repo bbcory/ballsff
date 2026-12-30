@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Sight } from "@/lib/rebuild/nba/play/takeovers/base";
 
-const GRAY = new THREE.Color(0xcfd6dd), GOLD = new THREE.Color(0xffc83a);
+const GRAY = new THREE.Color(0xcfd6dd), GOLD = new THREE.Color(0xffc83a), DARK = new THREE.Color(0x05070d);
 /** Over the wood and the paint on it, under the rings the game itself puts down. */
 const UP = 0.028;
 type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -27,6 +27,14 @@ function stretch(r: number, far: number): THREE.BufferGeometry {
 function arc(r: number, w: number): THREE.BufferGeometry {
   const half = CT.w / 2, a = r > half ? Math.acos(half / r) : 0;
   return new THREE.RingGeometry(r - w / 2, r + w / 2, 64, 1, a, Math.PI - 2 * a).translate(CT.rimX, CT.rimY, 0);
+}
+
+/** A soft beam from above, bright at the floor and gone at the top (added light: black is nothing). */
+function beam(): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(1.5, 2.3, 15, 28, 6, true).translate(0, 7.5, 0), p = g.attributes["position"]!, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) c.fill((1 - p.getY(i) / 15) ** 1.6, i * 3, i * 3 + 3);
+  g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+  return g;
 }
 
 /** What trails behind a man, off the glow the game already has (fx3d.ts): nothing new to draw. */
@@ -50,7 +58,7 @@ export class Trails {
     this.at = 0;
     if (s.of === "feet") {
       const { x, z } = rig.root.position;
-      for (const q of [-0.35, 0.35]) fx.spawn("glow", x + q, 0.18, z, c, 1.3, 0.25, 0.42, 0.6);
+      for (const q of [-0.35, 0.35]) fx.spawn("glow", x + q, 0.3, z, c, 2.1, 0.5, 0.75, 0.95);
       return;
     }
     this.was.forEach((was, k) => {
@@ -90,12 +98,31 @@ export class TakeoverFloor {
     return m;
   }
   private seen = new Set<string>();
+  /** Light from above on one man. (Made and faded like the flat things, only that it stands.) */
+  private light(key: string, x: number, y: number, color: THREE.Color, a: number, dt: number) {
+    let m = this.made.get(key);
+    if (!m) {
+      m = new THREE.Mesh(beam(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true }));
+      m.renderOrder = 3;
+      this.made.set(key, m);
+      this.group.add(m);
+    }
+    const was = this.near.get(key) ?? 0, now = was + (a - was) * Math.min(1, dt * 7);
+    this.near.set(key, now);
+    this.seen.add(key);
+    m.material.color.copy(color);
+    m.material.opacity = now;
+    m.visible = now > 0.004;
+    m.position.set(x, 0, y);
+  }
   /** Every picture. `color`: his takeover's own. */
   show(list: readonly Sight[], color: THREE.Color, men: readonly { x: number; y: number }[], clock: number, dt: number) {
     this.seen.clear();
     this.group.position.set(this.wx(0), UP, this.wz(0));
     this.group.scale.set(this.wx(1) - this.wx(0), 1, this.wz(1) - this.wz(0));
     const beat = 0.5 + 0.5 * Math.sin(clock * 3.2);
+    // (Somebody it is about: the floor around goes a little darker, and there is light on him.)
+    if (list.some((s) => s.k === "man")) this.flat("dim", () => new THREE.PlaneGeometry(CT.w, CT.half + 6).translate(CT.w / 2, CT.half / 2, 0), DARK, 0.34, dt).position.y = -0.006;
     list.forEach((s, i) => {
       if (s.k === "zone") {
         const on = s.at > 0;
@@ -121,6 +148,7 @@ export class TakeoverFloor {
         const m = this.flat(`man${s.e}`, () => new THREE.RingGeometry(1.35, 2, 40), color, s.how === "glow" ? 0.75 + beat * 0.25 : 0.6, dt);
         m.position.set(p.x, 0.004, p.y);
         m.scale.setScalar(1 + beat * 0.08);
+        this.light(`light${s.e}`, p.x, p.y, color, s.how === "glow" ? 0.6 + beat * 0.12 : 0.5, dt);
       }
     });
     // (What isn't there any more goes the way it came.)
