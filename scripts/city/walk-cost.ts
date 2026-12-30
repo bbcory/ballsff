@@ -9,7 +9,7 @@ const [out = "", hour = "day", slower = "4", profile = ""] = process.argv.slice(
 const PORT = Number(process.env["PORT"] ?? 5463), DBG = 9600 + Math.floor(Math.random() * 90);
 const { stop } = serveTown(out, PORT);
 const PROFILE = `${tmpdir()}/walk-cost-${Date.now()}`;
-const chrome = Bun.spawn([process.env["CHROME"] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars", `--remote-debugging-port=${DBG}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdout: "ignore", stderr: "ignore" });
+const chrome = Bun.spawn([process.env["CHROME"] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--mute-audio", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars", `--remote-debugging-port=${DBG}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdout: "ignore", stderr: "ignore" });
 process.on("exit", () => chrome.kill());
 /** The browser's own folder goes with it, or every run leaves one on the disk. */
 const tidy = async () => {
