@@ -9,7 +9,7 @@ import type { Lineup } from "@/lib/rebuild/depth";
 import type { Kit } from "@/components/rebuild/gameday/draw";
 import { kickUnit } from "@/components/rebuild/gameday/kick-unit";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
-import { planReturn, returnStep, type Man, type ReturnKick } from "@/components/rebuild/gameday/kick-return";
+import { cue, planReturn, returnStep, type Man, type ReturnKick, type Told } from "@/components/rebuild/gameday/kick-return";
 import { want } from "@/components/rebuild/athlete/packs";
 import type { Stage } from "@/components/rebuild/gameday/stage3d";
 
@@ -65,7 +65,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
     // (A punt or a kickoff has somebody back; a kick at the posts has nobody.)
     const plan = man && !fg ? planReturn(men) : null;
     const how: ReturnKick = { kind: ko ? "ko" : "punt", fair: !ko && !kick.touchback && kick.back === null, touchback: kick.touchback, td: !!kick.td };
-    let waved = false;
+    const toldHim: Told = {};
     void want("nfl-kicks");
     // (Time passes with or without a picture.)
     let t = 0, all = 0, prev = performance.now(), kicked = false, told = 0;
@@ -90,8 +90,9 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
       if (plan && k > 0 && !kick.onside) {
         const late = Math.max(0, t - wait - 0.22 - dur), gone = t - wait - 0.22;
         returnStep(men, plan, how, end, { k, late, gone, dt, runs, pace: BACK });
-        // (His arm goes up while it is still high.)
-        if (how.fair && !waved && k > 0.4 && st) (waved = true), st.play("R", "fcWave", 0.9);
+        // (What he does with his body: looks up, waves, takes it in or stays away, and cuts.)
+        const now2 = st && man ? cue(toldHim, how, plan, { left: (1 - k) * dur, k, late, gone, fast: Math.hypot(man.vx, man.vy) }) : null;
+        if (now2) st!.returnMove("R", now2.move, now2.secs);
         if (kick.touchback) {
           // (Left alone, it hops on into the end zone.)
           const on = Math.min(1, late / 0.8);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { kickUnit } from "./kick-unit";
-import { HALO, planReturn, returnStep, ROOM, type Man, type ReturnKick } from "./kick-return";
+import { cue, HALO, planReturn, returnStep, ROOM, type Man, type ReturnKick, type Told } from "./kick-return";
 
 const PACE = 7, DT = 1 / 60;
 const plain: ReturnKick = { kind: "punt", fair: false, touchback: false, td: false };
@@ -60,5 +60,20 @@ describe("the receiving side of a watched kick", () => {
     play({ ...plain, kind: "ko" }, { x: 21, y: 63 }, 1, (men, k) => {
       if (k < 1) for (const [id, x, y] of start) if (id !== "R") expect(men.find((m) => m.id === id)).toMatchObject({ x, y });
     });
+  });
+
+  it("begins each of the man back's moves once, in the right order", () => {
+    for (const kick of all) {
+      const told: Told = {}, seen: string[] = [], dur = 2.4;
+      const plan = { from: [21, 63] as [number, number], lane: {}, cut: 0, his: {}, last: [] };
+      for (let t = DT; t < dur + 1.5; t += DT) {
+        const k = Math.min(1, t / dur), late = Math.max(0, t - dur);
+        if (late > 0.25) plan.cut = 1;
+        const got = cue(told, kick, plan, { left: (1 - k) * dur, k, late, gone: t, fast: 1 });
+        if (got && got.move !== "ptTrack") seen.push(got.move);
+      }
+      const cut = kick.fair || kick.touchback ? [] : ["juke1L"];
+      expect(seen, JSON.stringify(kick)).toEqual(kick.touchback ? ["ptAway"] : [...(kick.fair ? ["fcWave"] : []), "ptCatch", ...cut]);
+    }
   });
 });

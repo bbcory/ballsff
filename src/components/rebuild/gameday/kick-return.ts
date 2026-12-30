@@ -49,6 +49,26 @@ export interface Plan {
 }
 
 export const BACK_ID = "R";
+
+/** What the man back has been told to do already, so each is begun once. */
+export interface Told { wave?: boolean; take?: boolean; away?: boolean; cut?: boolean; /** Seconds since the kick when he last began to track it. */ track?: number }
+/** The made move he begins now, if any (nfl-kicks and the jukes). `left`: seconds until it comes down; `fast`: yards a second he is going. */
+export function cue(told: Told, kick: ReturnKick, plan: Plan, at: { left: number; k: number; late: number; gone: number; fast: number }): { move: string; secs?: number } | null {
+  if (at.gone <= 0) return null;
+  if (at.left > 0) {
+    // (One he leaves alone: stay away from it, just before it lands.)
+    if (kick.touchback) {
+      if (!told.away && at.left <= 0.6) return (told.away = true), { move: "ptAway", secs: 0.9 };
+    } else if (!told.take && at.left <= 0.33) return (told.take = true), { move: "ptCatch", secs: 0.87 };
+    else if (kick.fair && !told.wave && at.k > 0.35) return (told.wave = true), { move: "fcWave", secs: 0.9 };
+    // (Under it and looking up, for as long as nothing else is wanted of him: the wave is left to finish.)
+    if (!told.take && !told.away && at.left > 0.6 && at.k > 0.2 && at.fast < 3 && at.gone - (told.track ?? -9) >= (told.wave ? 2.4 : 1.33)) return (told.track = at.gone), { move: "ptTrack" };
+    return null;
+  }
+  // (His one cut. He runs back toward the kicker, so a step to +x is a step to his left.)
+  if (!told.cut && !kick.fair && !kick.touchback && plan.cut && at.late > 0.25) return (told.cut = true), { move: plan.cut > 0 ? "juke1L" : "juke1R", secs: 0.55 };
+  return null;
+}
 /** The men who run down on him: everybody on the kicking side but the kicker and the holder (who stay back). */
 const covers = (m: Man) => m.side === "o" && m.id !== "K" && m.id !== "H";
 const walls = (m: Man) => m.side === "d" && m.id !== BACK_ID;

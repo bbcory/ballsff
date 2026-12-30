@@ -6152,9 +6152,14 @@ export class Stage {
       k.show(arcadeFootball() && kicker ? kickOf(fg ? 117 - at : null, k.about(kicker), at) : plain, { ground: { x: k.spot[0], y: k.spot[1], face: k.heading }, in: 0.05, hold: true });
       return;
     }
-    // (The fair-catch wave is a made move: shown by name.)
-    if (kind === "fcWave") return void k?.show("fcWave", { secs: dur, in: 0.15, out: 0.25, top: true });
     this.rigs.get(id)?.start(kind, dur, 1, v);
+  }
+  /** A made move shown by name (the watched return). False = it isn't here: then he stays as his pose has him. */
+  returnMove(id: string, move: string, secs?: number): boolean {
+    const r = this.rigs.get(id);
+    // (The wave has a move to stand in for it until its pack has come; the others look wrong as theirs.)
+    if (!r?.real || !arcadeFootball() || (move !== "fcWave" && !has(move, "nfl"))) return false;
+    return r.show(move, { in: 0.14, out: 0.24, ...(secs ? { secs } : {}), ...(move === "fcWave" ? { top: true } : {}) });
   }
   /**
    * Career: the version of each move a player uses, by player id then slot ("juke", "spin", "power", "dive",
