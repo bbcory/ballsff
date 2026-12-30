@@ -146,8 +146,8 @@ export const BACK = {
   wall: { reach: 0.5, still: 3, near: 3.5 },
   robber: { still: 1.6, wait: 0.2 },
   jars: 0.3,
-  /** Jars the Ball: this near the quarterback (yards) as he lets it go, and the throw is off this much more (times). */
-  rattles: { near: 2, off: 1.8 },
+  /** Jars the Ball: this near the quarterback (yards) as he lets it go, a dive away, and the throw is off this much more (times). */
+  rattles: { near: 3, off: 1.8 },
   greenlight: 1.6,
   nofly: { deep: 15, near: 3.2, odds: 0.14 },
   everywhere: { yards: 1.5, miss: 1.1 },
