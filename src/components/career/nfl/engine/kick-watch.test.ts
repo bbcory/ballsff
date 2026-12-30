@@ -6,7 +6,7 @@ const k = (x: Partial<Kick>): Kick => ({ kind: "punt", ours: true, good: false, 
 describe("the kick he watches", () => {
   it("says what it is and how it came out", () => {
     expect([why(k({})), what(k({})), said(k({}))]).toEqual(["4th & 6 on own 36", "We punt", "47 yards, fair catch"]);
-    expect([what(k({ ours: false })), said(k({ back: 8 })), said(k({ back: 0 })), said(k({ touchback: true }))]).toEqual(["They punt", "47 yards, 8 back", "47 yards, no return", "Into the end zone"]);
+    expect([what(k({ ours: false })), said(k({ back: 8 })), said(k({ back: 8 }), false), said(k({ back: 0 })), said(k({ touchback: true }))]).toEqual(["They punt", "47 yards, 8 back", "47 yards", "47 yards, no return", "Into the end zone"]);
     const fg = k({ kind: "fg", yl: 70, togo: 0, left: 3, forWhat: "win" });
     expect([why(fg), what(fg), said({ ...fg, good: true }), said(fg), said({ ...fg, far: 58 })]).toEqual(["3 seconds left", "47-yard field goal to win", "It's good", "Wide", "Short"]);
   });

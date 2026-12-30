@@ -66,7 +66,8 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     const k = Math.min(1, t / dur);
     ball.held = null;
     (ball.x = from[0] + (to[0] - from[0]) * k), (ball.y = from[1] + (to[1] - from[1]) * k), (ball.z = 1.6 + 4 * peak * k * (1 - k));
-    ball.air = k < 1 && drill !== "hands" ? { x0: from[0], y0: from[1], x1: to[0], y1: to[1], t, dur, peak, to: "", kind: "lob" } : null;
+    // (No ring at his feet in the catching drill: he knows where it comes.)
+    ball.air = k < 1 ? { x0: from[0], y0: from[1], x1: to[0], y1: drill === "hands" ? -400 : to[1], t, dur, peak, to: "", kind: "lob" } : null;
     return k >= 1;
   };
   if (/^(getoff|keys|qb-read|rb-hole)$/.test(drill)) ball.y = -0.6;

@@ -32,13 +32,14 @@ export function landing(k: Kick): { x: number; y: number; peak: number; short: b
   const posts = 110 - k.yl;
   if (k.kind === "punt") return { x: 24, y: Math.min(k.far, posts - 11), peak: 17, short: false };
   const short = !k.good && k.far >= 55, way = k.left % 2 ? 1 : -1;
-  return { x: 20 + (k.good ? way * 0.8 : short ? way * 2 : way * WIDE), y: short ? posts - 9 : posts + 6, peak: short ? 7 : 11, short };
+  return { x: 20 + (k.good ? way * 0.8 : short ? way * 2 : way * WIDE), y: short ? posts - 9 : posts + 6, peak: short ? 6 : 7.5, short };
 }
-export const said = (k: Kick) => (k.kind === "punt" ? (k.touchback ? "Into the end zone" : k.back === null ? `${k.far} yards, fair catch` : k.back > 0 ? `${k.far} yards, ${k.back} back` : `${k.far} yards, no return`) : k.good ? "It's good" : landing(k).short ? "Short" : "Wide");
+/** How it came out. A punt that is brought back in two steps: how far it went, and once he is down how much of that he got back. */
+export const said = (k: Kick, down = true) => (k.kind === "punt" ? (k.touchback ? "Into the end zone" : k.back === null ? `${k.far} yards, fair catch` : !down ? `${k.far} yards` : k.back > 0 ? `${k.far} yards, ${k.back} back` : `${k.far} yards, no return`) : k.good ? "It's good" : landing(k).short ? "Short" : "Wide");
 
 export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kicking team in front. */ kit: Kit; who: { off: Lineup; def: Lineup }; onDone: () => void }) {
   const gl = useRef<HTMLCanvasElement | null>(null);
-  const [call, setCall] = useState(false);
+  const [call, setCall] = useState<"" | "there" | "over">("");
   const done = useRef(onDone);
   done.current = onDone;
   const gone = useRef(false);
@@ -54,22 +55,23 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
     const { fake, ball, sim } = kickUnit(kick.kind, kick.yl, who), fg = kick.kind === "fg", end = landing(kick), from = fg ? -7 : -13, dur = AIR[kick.kind], runs = backFor(kick);
     const man = sim.byId.get("R") as { x: number; y: number; vx: number; vy: number; dir: number; pose: string } | undefined, stood = man ? [man.x, man.y] as const : null;
     // (Time passes with or without a picture.)
-    let t = 0, all = 0, prev = performance.now(), kicked = false, told = false;
+    let t = 0, all = 0, prev = performance.now(), kicked = false, told = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
       prev = now;
       if (isPaused()) return;
       all += dt;
-      if (st || all > 3) t += dt;
+      if (st?.up || all > 5) t += dt;
       const k = Math.max(0, Math.min(1, (t - LOOK - 0.22) / dur));
       if (st && t >= LOOK && !kicked && (kicked = true)) st.play("K", "kick", 0.5);
       if (k > 0) {
         fake.phase = "air";
         ball.x = 20 + (end.x - 20) * k;
         ball.y = from + (end.y - from) * k;
-        ball.z = 4 * end.peak * k * (1 - k) + (fg && !end.short ? 4.2 * k : 0);
-        ball.air = k < 1 ? { x0: 20, y0: from, x1: end.x, y1: end.y, t: k * dur, dur, peak: end.peak, to: "", kind: "lob" } : null;
+        ball.z = 4 * end.peak * k * (1 - k) + (fg && !end.short ? 3 * k : 0);
+        // (The ring on the grass where it comes down: far out of sight for a kick at the posts, nobody waits for it there.)
+        ball.air = k < 1 ? { x0: 20, y0: from, x1: end.x, y1: fg ? 400 : end.y, t: k * dur, dur, peak: end.peak, to: "", kind: "lob" } : null;
       }
       // (Who gets it: under it as it comes down, and back with it as far as he got.)
       if (man && stood && k > 0 && !kick.touchback) {
@@ -81,12 +83,14 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
         man.pose = k > 0.88 && !after ? "catch" : Math.hypot(man.vx, man.vy) > 0.5 ? "run" : "set";
         if (after > 0) (ball.held = "R"), (ball.x = man.x), (ball.y = man.y), (ball.z = 1.1);
       }
-      if (k > (fg ? 0.78 : 0.97) && !told && (told = true)) setCall(true);
+      if (k > (fg ? 0.78 : 0.97) && !told && (told = 1)) setCall("there");
+      if (told === 1 && t > LOOK + 0.22 + dur + runs && (told = 2)) setCall("over");
       if (st) {
         const pr = Math.min(2, devicePixelRatio || 1), posts = 110 - kick.yl;
         if (cv.width !== Math.round(cv.clientWidth * pr)) st.resize(cv.clientWidth, cv.clientHeight, pr);
-        const y = k > 0 ? Math.min(-15 + Math.max(0, ball.y) * 0.4, Math.max(-15, posts - 45)) : fg ? -10 : -15;
-        st.aim({ fx: 20, fy: y, back: 11, height: 8, ahead: 40, flip: false, lift: 0, speed: 3 }, dt, t < 0.05);
+        // (With the ball: a field goal to where the posts are big enough to see it go through, a punt to the man who gets it.)
+        const y = k <= 0 ? (fg ? -10 : -15) : fg ? Math.min(-10 + Math.max(0, ball.y) * 0.7, Math.max(-10, posts - 30)) : -15 + (Math.max(0, end.y - 13) + 15) * Math.min(1, k * 1.15) ** 1.6;
+        st.aim({ fx: fg ? 20 : 20 + (end.x - 20) * k * 0.6, fy: y, back: 11, height: fg ? 8 : 8 - 2.6 * k, ahead: fg ? 40 : 40 - 22 * k, flip: false, lift: 0, speed: k > 0 ? 7 : 3 }, dt, t < 0.05);
         st.frame(sim, kit, { clock: t, shake: 0, toGo: 0, side: "o" }, dt);
       }
       if (t > LOOK + 0.22 + dur + runs + AFTER || all > MOST) go();
@@ -109,11 +113,11 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
   return (
     <button type="button" aria-label={`${kick.text}. Tap to skip`} className="absolute inset-0 z-30 block h-full w-full select-none bg-background" onPointerDown={() => (haptic("light"), go())}>
       <canvas ref={gl} className="absolute inset-0 block h-full w-full" />
-      <span className="pointer-events-none absolute inset-x-0 top-[calc(.75rem+var(--safe-top,0px))] flex flex-col items-center gap-1.5">
+      <span className="pointer-events-none absolute left-[calc(1rem+var(--side-l,0px))] top-[calc(.75rem+var(--safe-top,0px))] flex flex-col items-start gap-1.5">
         <span className="jp-chip">
           {why(kick)}
         </span>
-        <span className="jump-slam jp-result bg-background/90 px-4 py-1.5 font-display text-[1.7rem] uppercase leading-none text-foreground">{call ? said(kick) : what(kick)}</span>
+        <span className="jump-slam jp-result bg-background/90 px-4 py-1.5 font-display text-[1.7rem] uppercase leading-none text-foreground">{call ? said(kick, call === "over") : what(kick)}</span>
         {name && !call && <span className="jp-chip">{name}</span>}
       </span>
       <span className="pointer-events-none absolute bottom-[calc(.75rem+var(--safe-bottom,0px))] right-4 rounded-md bg-background/80 px-2 py-1 text-[13px] text-muted-foreground">Tap to skip</span>

@@ -63,12 +63,19 @@ try {
       named = true;
       continue;
     }
-    // KICKS=1: the coach's fourth down switched on, and every kick photographed as it goes.
+    // KICKS=1: every kick photographed as it goes.
     if (process.env.KICKS) {
-      await g.eval("import('/src/lib/career/nfl/engine/kicks.ts').then((m)=>void(m.KICKS.honest=true))").catch(() => undefined);
-      if (kicks < 4 && (await g.eval<boolean>("!!document.querySelector('[aria-label$=\"Tap to skip\"]')").catch(() => false))) {
+      if (kicks < 8 && (await g.eval<boolean>("!!document.querySelector('[aria-label$=\"Tap to skip\"]')").catch(() => false))) {
         kicks++;
-        for (let k = 0; k < 9; k++) await g.shot(`kick${kicks}-${k}`), await sleep(330);
+// (Every second one is skipped with a tap.)
+        const skip = kicks % 2 === 0, up = "!!document.querySelector('[aria-label$=\"Tap to skip\"]')";
+        for (let k = 0; k < (skip ? 2 : 14) && (await g.eval<boolean>(up)); k++) await g.shot(`kick${kicks}-${k}`), await sleep(300);
+        if (skip) {
+          await g.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 200, y: 500 }] }), await sleep(40), await g.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+          await sleep(250);
+          console.log("      skipped:", !(await g.eval<boolean>(up)));
+          await g.shot(`kick${kicks}-gone`);
+        }
         console.log(`      ${at()}s kick ${kicks}: ${t.slice(0, 160)}`);
         continue;
       }
