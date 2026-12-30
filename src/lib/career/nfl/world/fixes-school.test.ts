@@ -8,11 +8,12 @@ import type { ColState } from "./state";
 describe("school football mends", () => {
   it("high school: freshmen to seniors, boys' sizes, the same names and ratings", () => {
     forceArcade(true);
+    FIX.sizes = false;
     const was = makeRoster(7, "hs:T", 55, "hs", 2027);
     FIX.sizes = true;
     const all = Array.from({ length: 20 }, (_, i) => makeRoster(i, "hs:T", 55, "hs", 2027)).flat();
     const now = makeRoster(7, "hs:T", 55, "hs", 2027);
-    FIX.sizes = false;
+    FIX.sizes = true;
     forceArcade(false);
     expect(now.map((x) => [x.id, x.n, x.ovr])).toEqual(was.map((x) => [x.id, x.n, x.ovr]));
     expect([...new Set(all.map((x) => x.age))].sort()).toEqual([15, 16, 17, 18]);
