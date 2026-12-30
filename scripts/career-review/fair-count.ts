@@ -17,7 +17,8 @@ const k: Kit = { engine: (await import("@/lib/career/nfl/engine")).engine!, worl
 const letter = (g: number) => (g >= 80 ? "A" : g >= 63 ? "B" : g >= 51 ? "C" : "D");
 const { starsShown } = (await import("@/lib/career/nfl/world/hs")) as any;
 for (const on of [false, true]) {
-  GRADES.honest = SCOUTS.honest = CHART.honest = on;
+  // (ONLY=scouts: that one by itself.)
+  [GRADES.honest, SCOUTS.honest, CHART.honest] = ["grades", "scouts", "chart"].map((x) => on && (!process.env["ONLY"] || process.env["ONLY"] === x)) as [boolean, boolean, boolean];
   const stars: number[] = [], hs: number[] = [], col: number[] = [], start: string[] = [], letters: Record<string, number> = {}, odd: string[] = [], ends: string[] = [];
   let wins = 0, two = 0;
   for (let i = Number(first); i < Number(first) + N; i++) {

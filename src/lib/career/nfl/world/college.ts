@@ -316,7 +316,7 @@ function finishWeekWith(w: NflWorld, p: CareerPlayer, g: SchedGame, us: number, 
     col.ranks.push(rank >= 0 ? rank + 1 : null);
     // His spot on the chart.
     const before = placeOf(col, p);
-    col.depth = w.short ? fairClimb(depthOrder(w, p, col), meId(p), before, col.run.grades.at(-1)) : depthOrder(w, p, col);
+    col.depth = w.short ? fairClimb(depthOrder(w, p, col), meId(p), before, STARTERS_AT[p.pos] ?? 1, col.run.grades) : depthOrder(w, p, col);
     const after = placeOf(col, p);
     const n = STARTERS_AT[p.pos] ?? 1;
     if (before > n && after <= n) {
