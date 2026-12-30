@@ -8,6 +8,8 @@ import { coralSky } from "./coral-sky";
 import { DAY, FAR, NIGHT, skyOf, NIGHT_ROAD } from "./town-light";
 import { daylight, peopleNow, shadeTint, skyNow, whenDark, type DayLook } from "./town-day";
 import { drops, Umbrellas, weather, type Under, mist } from "./rain";
+// (No walker holds one yet: an umbrella with both arms hanging floats. Back when a hand goes up with it.)
+const UMBRELLAS: boolean = false;
 
 type Three = [number, number, number];
 /** What falls and the umbrellas, in this street. */
@@ -25,10 +27,10 @@ export function falling(group: THREE.Object3D, keep: Keep): (t: number) => void 
 }
 export function shower(group: THREE.Group, keep: Keep, max: number, who: () => readonly Under[]): (t: number) => void {
   const [sky, up] = [falling(group, keep), new Umbrellas(max, keep, daylight.n, daylight.tint)];
-  group.add(up.mesh);
+  if (UMBRELLAS) group.add(up.mesh);
   return (t) => {
     sky(t);
-    up.tick(t, who);
+    if (UMBRELLAS) up.tick(t, who);
   };
 }
 export class Passing {
@@ -56,7 +58,7 @@ export class Passing {
       skyNow(l, this.sun, this.moon, look);
       // (The sun is only looked at while it is low and red.)
       big.value = l.n < 0.5 ? 0.9993 : 0.99985;
-      disc.value = (l.n < 0.5 ? 2.2 * l.glow * (1 - l.n * 2) : 2.2 * Math.max(0, (l.n - 0.55) / 0.45)) * (1 - (l.gray ?? 0));
+      disc.value = (l.n < 0.5 ? 2.2 * l.glow * (1 - l.n * 2) : 2.2 * Math.max(0, (l.n - 0.55) / 0.45)) * Math.max(0, 1 - 1.4 * (l.gray ?? 0));
     });
     return coralSky(look, t, this.keep, disc, big, sort);
   }

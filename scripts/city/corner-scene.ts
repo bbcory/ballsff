@@ -1594,7 +1594,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     skyNow(l, SUN, MOON, sky);
     // (The sun is only looked at while it is low and red; the moon as it was.)
     big.value = l.n < 0.5 ? 0.9993 : 0.99985;
-    disc.value = l.n < 0.5 ? 2.2 * l.glow * (1 - l.n * 2) : 2.2 * Math.max(0, (l.n - 0.55) / 0.45);
+    disc.value = (l.n < 0.5 ? 2.2 * l.glow * (1 - l.n * 2) : 2.2 * Math.max(0, (l.n - 0.55) / 0.45)) * Math.max(0, 1 - 1.4 * (l.gray ?? 0));
   });
   group.add(
     coralSky(sky, u.t, keep, disc, big),
@@ -1692,7 +1692,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     g.setIndex([0, 2, 1, 0, 3, 2]);
     const dark = new THREE.Mesh(keep(g), keep(new THREE.MeshBasicMaterial({ map: softDot(keep), color: late ? 0x000000 : 0x060a18, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide })));
     dark.renderOrder = -1;
-    tells.push((l) => ((dark.material.opacity = 0.62 * (late ? l.n : l.sun ** 0.5 * (1 - l.n))), (dark.visible = dark.material.opacity > 0.01)));
+    tells.push((l) => ((dark.material.opacity = 0.62 * (late ? l.n : l.sun ** 0.5 * (1 - l.n) * (1 - 0.9 * (l.gray ?? 0)))), (dark.visible = dark.material.opacity > 0.01)));
     tram.add(dark);
     }
   }
@@ -1893,7 +1893,7 @@ export function shadowOf(x: number, z: number, night: boolean, keep: Keep, y = 0
   mesh.userData["shade"] = true;
   mesh.renderOrder = -1;
   mesh.position.set(x, y + 0.06, z);
-  const tell = (l: DayLook) => void much.value.set(0.5 * l.sun ** 0.5 * (1 - l.n), 0.55 * l.n);
+  const tell = (l: DayLook) => void much.value.set(0.5 * l.sun ** 0.5 * (1 - l.n) * (1 - 0.9 * (l.gray ?? 0)), 0.55 * l.n);
   tell(plain(night));
   // (The town's day moves them all; where nothing moves the hour they stay as they are.)
   daylight.told.add(tell);
