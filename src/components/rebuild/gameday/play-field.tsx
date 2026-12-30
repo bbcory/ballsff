@@ -27,7 +27,7 @@ import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { drawDuel, drawHole, duelShot, holeShot, inDuel, inHole, overMe, parkWord } from "./duel-hud";
-import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
+import { drawFrame, fitView, Fx, SHOWS, TAG_WAITS, toWorld, type Kit, type View } from "./draw";
 import { arcadeNow, arcadeWord, drawArcade, koSays, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
 import { ArcadeMeter, ArcadePad, DodgeButton } from "./arcade-pad";
 import { CareerPad, padOf, type PadMode } from "./career-pad";
@@ -80,7 +80,7 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean, sfx: typeof p
   else if (e === "snag:early") (sfx.tick(), b("light"));
   else if (e === "juke" || e === "spin" || e === "dive" || e === "lunge" || e === "strip" || e === "swat" || e === "shed") (sfx.juke(), b("light"));
   // Career: the presses a man without the ball makes.
-  else if (e.startsWith("take:double:") || REC_SOUND.has(e)) (sfx.juke(), sfx.star(), b("success"));
+  else if (REC_SOUND.has(e.split(":").slice(0, 2).join(":")) && !/^take:spin(:none)?$/.test(e)) (sfx.juke(), sfx.star(), b("success"));
   else if (e === "cut:perfect" || e.startsWith("won:") || e === "fit:2" || e.startsWith("jumpgo:") || e === "read:right") (sfx.star(), b("success"));
   else if (e === "cut:good" || e === "cut:none" || e === "cut:fake" || e.startsWith("drive:") || e === "fit:1") (sfx.juke(), b("light"));
   else if (e.startsWith("pancake:") || e.startsWith("chop:")) (sfx.bigHit(), b("medium"));
@@ -271,8 +271,9 @@ function HoleHint({ n }: { n: number }) {
 }
 
 /** The moment of a receiver's takeover (takes/rec.ts). */
-const recSays = (e: string) => REC_SAYS[e.startsWith("take:double:") ? "take:double" : e];
-const REC_SOUND: ReadonlySet<string> = new Set(["take:spin:won", "take:go", "take:sideline", "take:backline", "take:magnet", "take:jump", "take:above"]);
+/** What stands over him for this (`drag:` is the runner's too: his has no name here). */
+const recSays = (e: string, what: string) => (e.startsWith("drag:") ? (what === "haul" ? REC_SAYS["drag"] : undefined) : REC_SAYS[e.startsWith("take:spin") ? e : e.split(":").slice(0, 2).join(":")]);
+const REC_SOUND: ReadonlySet<string> = new Set(["take:double", "take:spin", "take:go", "take:sideline", "take:backline", "take:magnet", "take:jump", "take:above", "take:gap", "take:chains", "take:grip", "take:vise", "take:house", "take:flat"]);
 /** Nothing has happened yet in this down: before the snap, or the very moment of it (the SNAP button). */
 const notYet = (s: PlaySim | null) => !!s && (s.phase === "pre" || s.phase === "motion" || (s.phase === "live" && s.t < 0.05));
 
@@ -890,8 +891,8 @@ export function PlayField({
       }
       // A receiver's takeover at its moment: its name over him, and no second word next to it (takes/rec.ts).
       if (s.o.take) {
-        const by = s.o.take.by, e = frameEvents.find((x) => recSays(x)), says = e && recSays(e), was = bits.current.tags.find((t) => t.id === by && t.take);
-        if (says || was) bits.current.tags = [...bits.current.tags.filter((t) => t.id !== by && t.text !== "SPUN HIM!"), says ? { id: by, text: says, life: 1.6, take: true } : was!];
+        const by = s.o.take.by, e = frameEvents.find((x) => recSays(x, s.o.take!.what)), says = e && recSays(e, s.o.take.what), was = bits.current.tags.find((t) => t.id === by && t.take);
+        if (says || was) bits.current.tags = [...bits.current.tags.filter((t) => t.id !== by && t.text !== "SPUN HIM!"), says ? { id: by, text: says, life: TAG_WAITS + SHOWS, take: true } : was!];
       }
       for (const e of cb.current.early?.(s) ?? []) stage.current?.early(s, e);
       stage.current?.events(s, s.arc ? frameEvents.map(stageWord) : frameEvents);

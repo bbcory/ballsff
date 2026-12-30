@@ -6,7 +6,7 @@ import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { doubleStep, recAsk } from "../../../../../scripts/film/rec-ask";
 import { RULES, TAKE_LINE, takeOf } from ".";
 import type { Ctx } from "./rule";
-import { CATCH_CAP, NEEDS_CAP, REC, REC_IDS, TE_IDS } from "./rec";
+import { CATCH_CAP, NEEDS_CAP, OLD_ONES, REC, REC_IDS, TE_IDS } from "./rec";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8"));
@@ -44,11 +44,11 @@ const mid = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1]!;
 
 describe("a receiver's takeovers", () => {
   it("are the receiver's and the tight end's, by the ids old careers have", () => {
-    for (const [pos, ids] of [["WR", REC_IDS], ["TE", TE_IDS]] as const) for (const [id, what] of Object.entries(ids)) expect(takeOf(pos, id)).toBe(NEEDS_CAP.has(what) && (!CATCH_CAP.on || pos === "TE") ? undefined : what);
+    for (const [pos, ids] of [["WR", REC_IDS], ["TE", TE_IDS]] as const) for (const [id, what] of Object.entries(ids)) expect(takeOf(pos, id)).toBe(NEEDS_CAP.has(what) && (!CATCH_CAP.on || pos === "TE") ? OLD_ONES[what] : what);
     expect([takeOf("WR", "hot.jump"), takeOf("TE", "hot.jump")]).toEqual(["sideline", "backline"]);
     for (const id of Object.keys(REC_IDS)) expect(takeOf("QB", id)).toBeUndefined();
     for (const what of Object.values(REC_IDS)) expect(TAKE_LINE[what].length).toBeLessThan(105);
-    for (const what of Object.values(REC_IDS)) expect(RULES[what].instead).toBe(true);
+    for (const what of Object.values(REC_IDS)) expect(!!RULES[what].instead, what).toBe(what !== "gap");
   });
   it("Double Move: he bites more often than without it, not always, and who bit is left behind; it is instead of badges counted twice", () => {
     // (One he never taps lights by itself in the last quarter: those downs are not "without it".)
@@ -101,10 +101,12 @@ describe("a receiver's takeovers", () => {
     const was = CATCH_CAP.on, ids = ["main.hands", "main.jump", "pure.jump", "hot.route"];
     try {
       CATCH_CAP.on = false;
-      expect(ids.map((id) => takeOf("WR", id))).toEqual([undefined, undefined, undefined, "double"]);
+      expect(ids.map((id) => takeOf("WR", id))).toEqual(["magnetOld", "jumpOld", "aboveOld", "double"]);
+      // (Nothing in them that changes a number, and the badges they always doubled stay on.)
+      for (const what of Object.values(OLD_ONES)) expect([RULES[what!].instead, Object.keys(RULES[what!]).filter((k) => k !== "kept" && k !== "miss")]).toEqual([undefined, []]);
       CATCH_CAP.on = true;
       expect(ids.map((id) => takeOf("WR", id))).toEqual(["magnet", "jump", "above", "double"]);
-      expect(ids.map((id) => takeOf("TE", id))).toEqual([undefined, undefined, undefined, "double"]);
+      expect(ids.map((id) => takeOf("TE", id))).toEqual(["magnetOld", "jumpOld", "aboveOld", "double"]);
     } finally {
       CATCH_CAP.on = was;
     }
@@ -117,5 +119,14 @@ describe("a receiver's takeovers", () => {
   it("with his feet at the line it is a toe catch, unless he has to dive; nobody else's changes", () => {
     const c = { dR: 0.4, contested: true, kind: "touch" as const, x: 25, y: 10, hands: 80 };
     expect([catchLook({ ...c, toes: true }), catchLook({ ...c, toes: true, dR: 2 }), catchLook(c)]).toEqual(["toe", "dive", "jump"]);
+  });
+  it("Mismatch: a linebacker turns late, a corner doesn't", () => {
+    const at = (role: string) => { const him = { id: "d", side: "d", man: "me", role, x: 20, y: 12, vx: 0, vy: 6, beat: 0, bdx: 0, bdy: 0 }; return { him, ctx: { me: { id: "me", x: 20, y: 10 }, sim: { t: 1, takeMemo: {}, takeSaid: () => undefined, ents: [him] } } as unknown as Ctx }; };
+    const lb = at("LB1"), cb = at("CB1");
+    expect([RULES.flat.cut!(0.2, lb.ctx), lb.him.beat, RULES.flat.cut!(0.2, cb.ctx), cb.him.beat]).toEqual([0.2 + REC.flat.pays, REC.flat.late, 0.2, 0]);
+  });
+  it("House Call: faster only with nobody ahead", () => {
+    const at = (y: number) => ({ me: { id: "me", x: 20, y: 30 }, sim: { t: 5, o: { los: 20 }, takeMemo: { ran: 3 }, takeSaid: () => undefined, ents: [{ side: "d", stun: 0, x: 22, y }] } }) as unknown as Ctx;
+    expect([RULES.house.run!({ sp: 8, accel: 20 }, at(26)).sp, RULES.house.run!({ sp: 8, accel: 20 }, at(38)).sp]).toEqual([8 * REC.house.fast, 8]);
   });
 });

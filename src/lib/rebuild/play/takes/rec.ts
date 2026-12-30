@@ -2,19 +2,26 @@
  * The receiver's takeovers (wide receiver, tight end): each does one thing in its own moment, and it costs him something every time. BB Players/TAKEOVERS-RECEIVER.md.
  * All of them are `instead`: what they were before was badges counted twice, on every ball.
  */
+import { RB } from "./rb";
 import { FIELD_W } from "../design";
 import type { Ctx, TakeRule } from "./rule";
 
-export type RecTake = "double" | "spin" | "go" | "sideline" | "magnet" | "jump" | "above" | "backline";
+export type RecTake = "double" | "spin" | "go" | "sideline" | "magnet" | "jump" | "above" | "backline"
+  | "gap" | "loose" | "chains" | "grip" | "house" | "flat" | "haul"
+  // (Their rule as it was, the picture new: where a covered catch has no cap there is nothing for them to win.)
+  | "magnetOld" | "jumpOld" | "aboveOld" | "gripOld";
 
 /**
  * THE SWITCH for the career's harder covered catches (sim.ts COVERED): a ball with a man on it is caught 70 of 100 at most. Off: as it was, and the takeovers that win such balls (`NEEDS_CAP`) are what
  * they were before they had a rule of their own, because then there is nothing for them to win.
  */
 export const CATCH_CAP = { on: false };
-export const NEEDS_CAP: ReadonlySet<string> = new Set<RecTake>(["magnet", "jump", "above"]);
+export const NEEDS_CAP: ReadonlySet<string> = new Set<RecTake>(["magnet", "jump", "above", "grip"]);
+export const OLD_ONES: Partial<Record<string, RecTake>> = { magnet: "magnetOld", jump: "jumpOld", above: "aboveOld", grip: "gripOld" };
 
-export const REC_IDS: Record<string, RecTake> = { "hot.route": "double", "hot.yac": "spin", "main.yac": "go", "main.move": "go", "hot.jump": "sideline", "main.hands": "magnet", "main.jump": "jump", "pure.jump": "above" };
+export const REC_IDS: Record<string, RecTake> = { "hot.route": "double", "hot.yac": "spin", "main.yac": "go", "main.move": "go", "hot.jump": "sideline",
+  "main.route": "gap", "pure.route": "loose", "hot.hands": "chains", "pure.hands": "grip", "pure.yac": "house", "hot.move": "flat", "pure.move": "haul",
+  "main.hands": "magnet", "main.jump": "jump", "pure.jump": "above" };
 /** The tight end has the receiver's, but for the one that is about the end zone and not the sideline. */
 export const TE_IDS: Record<string, RecTake> = { ...REC_IDS, "hot.jump": "backline" };
 export const REC_LINES: Record<RecTake, string> = {
@@ -26,6 +33,14 @@ export const REC_LINES: Record<RecTake, string> = {
   magnet: "A ball up to three yards off still sticks. You stop dead when you catch it",
   jump: "GO UP over one man and it is mostly yours. Over two it mostly isn't",
   above: "GO UP between two men and come down with it, on your back. Against one it does nothing",
+  gap: "Cut in time and your man trails by more",
+  loose: "Nobody gets a hand on you at the line. Against a man who plays off you it does nothing",
+  chains: "CATCH it just short of the marker and you fall past it. No running after that",
+  grip: "A hit as you catch it hardly ever knocks it out. You turn upfield slowly",
+  house: "With nobody in front of you, nobody runs you down",
+  flat: "A linebacker on you turns late when you cut. A corner doesn't",
+  haul: "When one man has you, keep going forward and you drag him with you. A second man ends it",
+  magnetOld: "", jumpOld: "", aboveOld: "", gripOld: "", // (Theirs is the one they always had, index.ts takeLine.)
 };
 
 export const REC = {
@@ -33,9 +48,20 @@ export const REC = {
    * THE CATCHING ONES, all their odds in one place (Dec 29, 2026). A ball with a man on it is caught 70 of 100 at most (sim.ts COVERED); these are the most with one of them lit, with one man there and
    * with two. If that cap goes, these go: then set `sure` (what he is better by) down to nothing much, and their picture has to carry them.
    */
-  most: { magnet: [0.74, 0.66], jump: [0.82, 0.58], above: [0.7, 0.8], sideline: [0.8, 0.76], backline: [0.8, 0.74] },
+  most: { magnet: [0.74, 0.66], jump: [0.82, 0.58], above: [0.7, 0.8], sideline: [0.8, 0.76], backline: [0.8, 0.74], grip: [0.77, 0.67] },
   /** Back Line: only from here in (yards from his own goal line: 80 is their 20). How much surer, how far past the back line still counts, and what share of how far off a ball is. */
   backline: { puts: 3, toes: 4, from: 80, sure: 0.5, back: 1.6, reach: 0.55 },
+  /** Uncoverable: how long the man who pressed him is a step behind (seconds). */
+  loose: { late: 0.42 },
+  /** Moves the Chains: caught no farther short of the marker than this (yards) he falls past it. */
+  chains: { short: 3.5 },
+  /** Velcro, Vise Grip: how much of the help under the ball still counts, how much surer he is; and the most of his speed he keeps. */
+  grip: { help: 0.4, sure: 0.12, keeps: 0.3 },
+  /** House Call: how much faster with nobody ahead of him. */
+  house: { fast: 1.06, from: 0.5 },
+  /** Mismatch: how long a linebacker keeps going the old way (seconds), and what the cut is worth on top. */
+  flat: { late: 0.75, pays: 0.5 },
+  /** Oversized Receiver: takes/rb.ts Freight Train's, as it is there. */
   /** Magnet Hands: a ball up to so far off counts as this near; he keeps this much of his speed, and stands there so much longer. */
   magnet: { pull: 3.4, as: 1, keeps: 0.12, stops: 0.1 },
   /** Jump Ball: his edge in the air over one man. */
@@ -74,9 +100,28 @@ const byLine = ({ sim, me }: Ctx) => { const x = sim.ball.air?.to === me.id ? si
 export const REC_SAYS: Record<string, string> = {
   "take:double": "DOUBLE MOVE", "take:spin:won": "MAKE THEM MISS", "take:go": "CATCH AND GO", "take:sideline": "SIDELINE KING", "take:backline": "BACK LINE", "take:magnet": "MAGNET HANDS",
   "take:jump": "JUMP BALL", "take:above": "ABOVE EVERYBODY",
+  "take:gap": "SEPARATION", "take:loose": "UNCOVERABLE", "take:chains": "MOVES THE CHAINS", "take:grip": "VELCRO", "take:vise": "VISE GRIP", "take:house": "HOUSE CALL", "take:flat": "MISMATCH", "drag": "OVERSIZED",
 };
 /** The man on him, if anybody is. */
 const onHim = ({ sim, me }: Ctx) => sim.ents.find((d) => d.side === "d" && d.man === me.id);
+
+/** Somebody is right at him as he has it. */
+const beside = ({ sim, me }: Ctx) => sim.ents.some((d) => d.side === "d" && d.stun <= 0 && Math.hypot(d.x - me.x, d.y - me.y) < 2);
+/** Separation: a cut with his man near him, once a down. */
+const parted = (ctx: Ctx) => {
+  const him = onHim(ctx);
+  if (him && !ctx.sim.takeMemo["parted"] && Math.hypot(him.x - ctx.me.x, him.y - ctx.me.y) < 4.5) (ctx.sim.takeMemo["parted"] = 1), ctx.sim.takeSaid(`take:gap:${him.id}`);
+};
+/** Mismatch: the man on him is a linebacker, and he turns late. */
+const slow = (worth: number, ctx: Ctx) => {
+  const him = onHim(ctx), { me } = ctx;
+  if (!him || !him.role.startsWith("LB") || Math.hypot(him.x - me.x, him.y - me.y) > 5) return worth;
+  const v = Math.hypot(him.vx, him.vy) || 1;
+  him.beat = Math.max(him.beat, REC.flat.late);
+  [him.bdx, him.bdy] = [him.vx / v, him.vy / v];
+  ctx.sim.takeSaid(`take:flat:${him.id}`);
+  return worth + REC.flat.pays;
+};
 
 export const REC_RULES: Record<RecTake, TakeRule> = {
   double: {
@@ -91,7 +136,7 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
         [him.bdx, him.bdy] = [(ctx.me.x - ctx.me.sx) / v, (ctx.me.y - ctx.me.sy) / v];
         ctx.sim.takeSaid(`take:double:${him.id}`);
         // (For the drawing, take-show.ts: where the other one of him runs on from, and which way.)
-        Object.assign(ctx.sim.takeMemo, { twinAt: ctx.sim.t, twinX: ctx.me.x, twinY: ctx.me.y, twinDx: him.bdx, twinDy: him.bdy, twinSide: (him.x - ctx.me.x) * him.bdy - (him.y - ctx.me.y) * him.bdx > 0 ? -1 : 1 });
+        Object.assign(ctx.sim.takeMemo, { twinX: ctx.me.x, twinY: ctx.me.y, twinDx: him.bdx, twinDy: him.bdy, twinSide: (him.x - ctx.me.x) * him.bdy - (him.y - ctx.me.y) * him.bdx > 0 ? -1 : 1 });
       }
       return worth + (bit ? REC.double.pays : -REC.double.plain);
     },
@@ -109,7 +154,7 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
     fits: (fits, x) => (x.move === "spin" && x.timed ? 2 : fits),
     // (The turn itself costs him nothing; one at nobody does.)
     run: (x, { sim }) => ({ ...x, sp: x.sp * (sim.t < (sim.takeMemo["stumbles"] ?? -1) ? REC.spin.slow : sim.spinT > 0 ? REC.spin.free : 1) }),
-    beaten: (x, { sim }) => (x.move !== "spin" ? x : (sim.takeSaid("take:spin:won"), (sim.takeMemo["spunAt"] = sim.t), { stun: x.stun + 0.2, keep: 1, stumble: 0 })),
+    beaten: (x, { sim }) => (x.move !== "spin" ? x : (sim.takeSaid("take:spin:won"), { stun: x.stun + 0.2, keep: 1, stumble: 0 })),
   },
   go: {
     instead: true,
@@ -163,9 +208,9 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
   },
   magnet: {
     instead: true,
-    miss: (off, { sim }) => (off > REC.magnet.as && off <= REC.magnet.pull ? (sim.takeSaid("take:magnet"), REC.magnet.as) : off),
+    miss: (off, { sim }) => (off > REC.magnet.as && off <= REC.magnet.pull ? ((sim.takeMemo["stuck"] = 1), REC.magnet.as) : off),
     most: (_, { men }) => cap("magnet", men),
-    kept: () => REC.magnet.keeps,
+    kept: (_, { sim }) => (sim.takeMemo["stuck"] && sim.takeSaid("take:magnet"), REC.magnet.keeps),
     down: (secs) => secs + REC.magnet.stops,
   },
   jump: {
@@ -195,4 +240,36 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
     kept: (keep, { sim }) => (sim.takeMemo["above"] ? (sim.takeSaid("take:above"), (sim.takeMemo["came"] = 1), REC.above.keeps) : keep),
     down: (secs, { sim }) => (sim.takeMemo["above"] ? secs + REC.above.down : secs),
   },
+  // Separation: his edge is the one he has always had with it (it has no rule here); only the picture is new.
+  gap: { cut: (worth, ctx) => (parted(ctx), worth), breaks: (worth, ctx) => (parted(ctx), worth) },
+  loose: { instead: true, loose: REC.loose.late },
+  chains: { instead: true, past: REC.chains.short },
+  grip: {
+    instead: true,
+    catching: (x, { sim }) => {
+      if (sim.ball.air) sim.takeMemo["held"] = 0;
+      return { ...x, help: x.help * REC.grip.help, jump: x.jump + REC.grip.sure };
+    },
+    most: (_, { men }, { sim }) => (sim.ball.air && (sim.takeMemo["held"] = 1), cap("grip", men)),
+    kept: (keep, { sim }) => (sim.takeMemo["held"] && sim.takeSaid("take:grip"), Math.min(keep, REC.grip.keeps)),
+  },
+  house: {
+    instead: true,
+    kept: (keep, { sim }) => ((sim.takeMemo["ran"] = sim.t), keep),
+    run: (x, { sim, me }) => {
+      if (sim.t - (sim.takeMemo["ran"] ?? sim.t) < REC.house.from || sim.ents.some((d) => d.side === "d" && d.stun <= 0 && !d.blk && d.y > me.y - 0.3 && Math.abs(d.x - me.x) < 6 + (d.y - me.y) * 1.5)) return x;
+      if (!sim.takeMemo["home"] && sim.o.los + me.y < 92) (sim.takeMemo["home"] = 1), sim.takeSaid("take:house");
+      return { ...x, sp: x.sp * REC.house.fast };
+    },
+  },
+  flat: {
+    instead: true,
+    cut: (worth, ctx) => slow(worth, ctx),
+    breaks: (worth, ctx) => slow(worth, ctx),
+  },
+  haul: { instead: true, drags: RB.freight },
+  magnetOld: { miss: (off, { sim }) => ((sim.takeMemo["stuck"] = off > REC.magnet.as ? 1 : 0), off), kept: (keep, ctx) => ((ctx.sim.takeMemo["stuck"] || beside(ctx)) && ctx.sim.takeSaid("take:magnet"), keep) },
+  jumpOld: { kept: (keep, ctx) => (ctx.sim.grabKind === UP && beside(ctx) && ctx.sim.takeSaid("take:jump"), keep) },
+  aboveOld: { kept: (keep, ctx) => (crowded(ctx) && beside(ctx) && ctx.sim.takeSaid("take:above"), keep) },
+  gripOld: { kept: (keep, ctx) => (beside(ctx) && ctx.sim.takeSaid(ctx.me.p.p === "TE" ? "take:vise" : "take:grip"), keep) },
 };

@@ -305,6 +305,8 @@ export interface PlayOptions {
   surge?: readonly AttrKey[] | undefined;
   /** A career's own man's takeover that has a rule of its own, while it is on (takes/): whose, and which. Nobody else's play carries one. */
   take?: { by: string; what: Take } | undefined;
+  /** With one: yards to go when the down began. */
+  togo?: number | undefined;
   /** At the goal line the real spot counts, whoever has the ball (goal.ts). Career, arcade look. */
   goal?: boolean | undefined;
   /** How much more than usual the defense minds him, for what he has done to it lately (career/nfl/engine/keen.ts). */
@@ -1441,6 +1443,13 @@ export class PlaySim {
       if (d.side !== "d" || !d.man || (!d.role.startsWith("CB") && !his) || (d.id === this.userDef && !his)) continue;
       const r = this.byId.get(d.man);
       if (!r || !this.routeOf(r) || dist(d.x, d.y, r.x, r.y) > 4.5) continue;
+      const loose = this.rule(r.id).loose;
+      if (loose !== undefined) {
+        [d.beat, d.bdx, d.bdy] = [loose, 0, 0];
+        this.events.push(`release:${r.id}`);
+        this.takeSaid(`take:loose:${d.id}`);
+        continue;
+      }
       if (his) {
         // (A person's own man never pressed anybody. With the rating for it he does; he never loses by it.)
         if (this.luck(COVER.jam(his))) [r.slow] = [0.55, this.say(`jam:${r.id}`)];
@@ -3896,7 +3905,7 @@ export class PlaySim {
       if (diving) {
         // A dive ends the play where he lands (or where he's touched).
         const touched = this.ents.find((e) => e.side === "d" && e.stun <= 0 && dist(e.x, e.y, carrier.x, carrier.y) < 0.9);
-        if (this.diveT <= 0 || touched) return this.finish({ kind, yards: Math.round(carrier.y), air, target: carrier.id, by: touched?.id, td: false, note: "Dives forward" });
+        if (this.diveT <= 0 || (touched && !this.takeMemo["past"])) return this.finish({ kind, yards: Math.round(carrier.y), air, target: carrier.id, by: touched?.id, td: false, note: "Dives forward" });
         return;
       }
       if (this.arc) {
@@ -5042,6 +5051,14 @@ export class PlaySim {
     if (style === "dive") { r.vx *= 0.3; r.vy *= 0.3; r.stun = Math.max(r.stun, 0.3); }
     if (contested && r.ab === "jump" && air.kind !== "bullet") this.star(r);
     if (this.o.los + r.y >= 100) return this.finish({ kind: "pass", yards: 100 - this.o.los, air: airYds, target: r.id, td: true, note: "Touchdown" });
+    // (Moves the Chains: forward, down, and past it.)
+    const past = this.rule(r.id).past, need = (this.o.togo ?? 0) - r.y;
+    if (past !== undefined && this.grabKind === 0 && need > 0 && need <= past && this.o.los + (this.o.togo ?? 0) < 100) {
+      [r.vx, r.vy, r.stun, this.secureT] = [0, 2, 0, 0];
+      this.diveT = clamp((need + 0.6) / (r.top * 1.2), 0.12, 0.5);
+      this.takeMemo["past"] = 1;
+      this.takeSaid("take:chains");
+    }
   }
 
   /** The designed run: start, handoff, where it's aimed (for drawing before the snap). */

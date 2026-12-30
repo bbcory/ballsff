@@ -6,7 +6,7 @@
  */
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 
-import type { Kit, Overlay } from "./draw";
+import { TAG_WAITS, type Kit, type Overlay } from "./draw";
 import type { Stage } from "./stage3d";
 
 const GOLD = "#ffd21f";
@@ -235,6 +235,7 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
       });
     }
     for (const t of fx.tags) {
+      if (t.take && t.life > TAG_WAITS) continue;
       const p = st.headOf(t.id);
       if (!p?.[3]) continue;
       c.globalAlpha = Math.min(1, t.life * 2.5);

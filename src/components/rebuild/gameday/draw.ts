@@ -712,6 +712,11 @@ const GLOVE = "#f1f2f4";
 /** The direction each player is drawn facing: it eases toward where he's really facing so nobody snaps around. */
 const facing = new WeakMap<Ent, number>();
 
+/** A takeover's name waits until its picture is over (take-show.ts), and stands this long (seconds). */
+export const TAG_WAITS = 1.3;
+/** Seconds one of those pictures stands. (Here and not there: that file brings the 3D along.) */
+export const SHOWS = 0.65;
+
 /** What the screen says for each kind of catch ("" = the move is drawn but needs no words). */
 const CATCH_TEXT: Record<string, [string]> = { dive: ["DIVING CATCH"], jump: ["GOES UP AND GETS IT"], onehand: ["ONE HAND"], toe: ["TOES IN"], traffic: ["IN TRAFFIC"], stride: [""] };
 
@@ -1140,6 +1145,7 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
 
   o.fx?.draw(c, v);
   for (const t of o.fx?.tags ?? []) {
+    if (t.take && t.life > TAG_WAITS) continue;
     const e = sim.byId.get(t.id);
     if (!e) continue;
     const [tx, ty] = toScreen(v, e.x, e.y);

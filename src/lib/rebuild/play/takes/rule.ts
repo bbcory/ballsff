@@ -89,6 +89,10 @@ export interface TakeRule {
   back?: number;
   /** Where the passer puts a ball that is meant for him (yards across, and from the line of scrimmage). */
   puts?: (x: number, y: number, ctx: Ctx) => [number, number];
+  /** Nobody who presses him gets a hand on him at the snap; the one who tried is this late (seconds). */
+  loose?: number;
+  /** Caught (CATCH) no farther short of the marker than this, he falls past it and is down. */
+  past?: number;
   /** Caught with his toes in, nearer than this (yards) to the sideline or the back line. */
   toes?: { side?: number; back?: number };
   /** The speed he keeps at the catch (times what he had). */

@@ -79,9 +79,9 @@ let parkFields: typeof import("@/components/park/fields/own-arena") | null = nul
 const wearing = (id: string): string => JSON.stringify(street.of?.(id) ?? 0);
 const LAND = GUARD.contact;
 /** What a receiver's takeover throws up when its moment comes (takes/rec.ts): how high (yards), how many, how wide, what color. */
-const TURF = 0x3f7a34, GOLD_DUST = 0xffd21f;
+const TURF = 0x3f7a34;
 const REC_BURST: Record<string, readonly [number, number, number, number]> = {
-  "take:spin:won": [0.15, 26, 6, TURF], "take:go": [0.15, 34, 7, TURF], "take:sideline": [0.15, 22, 4, 0xf2f2ee], "take:backline": [0.15, 22, 4, 0xf2f2ee], "take:magnet": [1.7, 24, 5, GOLD_DUST], "take:jump": [2.4, 26, 5, GOLD_DUST], "take:above": [2.6, 40, 7, GOLD_DUST],
+  "take:spin:won": [0.15, 26, 6, TURF], "take:go": [0.15, 34, 7, TURF], "take:sideline": [0.15, 22, 4, 0xf2f2ee], "take:backline": [0.15, 22, 4, 0xf2f2ee],
 };
 /** The frame a corner's shoulder is in the man (cbPop, cbPopOff). */
 const POP = 4;
@@ -2946,7 +2946,6 @@ export class Stage {
       this.ring(air.x1, air.y1, 1.4, 0xcfe4ff, 0.95);
       this.ring(air.x1, air.y1, 1.4 + (1 - air.t / air.dur) * 4, 0xcfe4ff, 0.55);
     }
-    if (sim.o.take) (this.takeShow ??= new TakeShow(this.scene, HALF, () => this.ghost()));
     this.takeShow?.step(sim);
     this.lineMarks(sim, clock);
     this.moments(sim, clock);
@@ -3167,6 +3166,7 @@ export class Stage {
   private sees(sim: PlaySim, ev: string) {
     const t = sim.o.take, [word, a, b] = ev.split(":"), his = t ? sim.byId.get(t.by) : undefined;
     if (!t || !his) return;
+    if (sim.o.take) (this.takeShow ??= new TakeShow(this.scene, HALF, FIELD_W, () => this.ghost())).said(sim, ev);
     this.marks?.said(sim, ev, (id) => this.rigs.get(id)?.hips(new THREE.Vector3()));
     const GRASS = 0x8fd47f, DUST = 0xd8c39a, STEEL = 0xdfe7f2, at = (id: string | undefined, high: number, n: number, col: number, fast = 6) => {
       const e = id ? sim.byId.get(id) : undefined;
@@ -5571,7 +5571,7 @@ export class Stage {
       return r.show(down ? "bxKnee" : "cbStumble", { flip: d.bdx * Math.cos(d.dir) > 0, in: 0.08, out: 0.25 });
     }
     // Make Them Miss: turf flies off the turn that got him by. (The spin itself is the one he always has.)
-    // The others: turf at his feet where he stops, drags them or is gone; a gold burst up at the ball where he had no business having it.
+    // The others: turf at his feet where he drags them or is gone. (Nothing up at the ball: take-show.ts has the picture.)
     const burst = sim.o.take && REC_BURST[ev];
     if (burst) {
       const e = sim.byId.get(sim.o.take!.by), [high, n, wide, color] = burst;
