@@ -5525,7 +5525,7 @@ export class Stage {
       return true;
     }
     if (!this.paired && this.over > 2.2 && this.over < 6 && (sim.result?.td || r.last["cheer"]) && r.last[sim.result?.td ? "td" : "cheer"] && (e.pose !== "down" || r.risen)) {
-      const id = duo2(r.about(e), this.when(sim, r), r.last["duo"]);
+      const id = duo2(r.about(e), this.when(sim, r), r.last["duo"], !!sim.result?.td);
       let near = 6;
       let mate: Ent | undefined;
       for (const x of sim.ents) {
