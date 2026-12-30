@@ -67,7 +67,7 @@ import { gearDresser, gearHere } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
 import { chipDone } from "./chip-done";
-import { calmNow, Pace, savedTier, saveTier, TIERS } from "./pace";
+import { calmNow, Crawl, Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
 import type { Arena } from "./arcade-stadium";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -2473,6 +2473,7 @@ export class Stage {
   /** The level it is drawn at, and what of a new one is still to be done (first the size, a picture later the shadows), since how long. */
   private level = 0;
   private owed = 0;
+  private crawl = new Crawl();
   private held = 0;
   private look: Finish;
   private turfs: THREE.MeshStandardMaterial[] = [];
@@ -6293,13 +6294,14 @@ export class Stage {
     this.sun.target.position.copy(at);
     this.sun.position.copy(at).add(this.arena?.sunAt ?? SUN_AT);
     // A phone that can't keep up gets a lighter picture (pace.ts), and starts there next time.
+    const crawls = this.crawl.tick(performance.now());
     // (Not by how it does while it is still loading: a good phone was given the plainest picture for that, and kept it for two weeks.)
-    if (this.ahead && arcadeFootball() && (this.painting || !this.ready || !this.up || this.blank || this.toMake.length || this.newPaint())) this.pace.skip(this.painting && !this.ready ? performance.now() : -1);
+    if (this.ahead && arcadeFootball() && (this.painting || !this.ready || !this.up || this.blank || this.toMake.length || this.newPaint())) this.crawl.reset(), this.pace.skip(this.painting && !this.ready ? performance.now() : -1);
     else if (this.owed) {
       // (Not judged meanwhile.)
       this.pace.skip();
       this.held += dt;
-      if (calmNow(sim.phase, sim.result ? this.over : 0, this.held)) this.lighten();
+      if (calmNow(sim.phase, sim.result ? this.over : 0, this.held, crawls)) this.lighten();
     } else if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.pace.tick(performance.now()) !== null) {
       saveTier(this.pace.level);
       [this.owed, this.held] = [2, 0];
