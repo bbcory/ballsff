@@ -39,6 +39,7 @@ import { type Ending, NightEnd } from "./night-end";
 import { Landing } from "./landing";
 import { TakeoverFloor, Trails } from "./takeover-floor";
 import { sights } from "@/lib/rebuild/nba/play/takeovers";
+import { owns } from "@/lib/rebuild/nba/play/takeovers/base";
 import { PostPairs } from "./post-pairs";
 import { Across, passOf, PASSES, Check, CHECK_GAP, CHECK_LONG, CHECK_SHORT, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -2460,7 +2461,15 @@ export class Court3D {
     else if (own.k === "down") {
       // (Which way he slides is on the game's floor: turned round for the away team, as a wind-up is. The falls drawn for it once they are here.)
       const [x, z] = this.flip ? [-(own.dx ?? 0), -(own.dy ?? 0)] : [own.dx ?? 0, own.dy ?? 0];
-      if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n, ev.slide ? "bk_slide" : "");
+      // (Ankle Breaker: he sits there, and the camera stays on it for half a second.)
+      const brokeHim = ev.k === "down" && ev.how === "ankles" && owns(sim, sim.ents[ev.by], "hot.ply");
+      // (Through Contact: he is knocked back onto his seat, with a flash where they met.)
+      const bumped = ev.k === "down" && ev.how === "stumble" && owns(sim, sim.ents[ev.by], "pure.fin");
+      const [p, q] = bumped ? [this.rigs[ev.e]?.root.position, this.rigs[ev.by]?.root.position] : [];
+      if (p && q) for (const [kind, s1, T] of [["star", 9, 0.34], ["glow", 7, 0.42]] as const) this.fx.spawn(kind, (p.x + q.x) / 2, 4.2, (p.z + q.z) / 2 + 0.6, kind === "star" ? 0xffffff : 0x6fb4ff, 2, s1, T, 1);
+      if (bumped) this.punch = Math.max(this.punch, 0.9);
+      if (brokeHim) this.stands = 0.5;
+      if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n, ev.slide ? "bk_slide" : brokeHim ? "bk_sit" : bumped ? "pf_sat" : "");
       else this.rigs[own.e]?.falls(own.T ?? 60, x, z);
       // (Broken: the man with the ball has a moment to look at him.)
       if (ev.k === "down" && ev.how === "ankles") this.rigs[ev.by]?.admires(this.rigs[ev.e]!.root.position, ev.n);
@@ -2811,6 +2820,8 @@ export class Court3D {
   under: { key: string; canvas: HTMLCanvasElement; color: string } | null = null;
   private ownFloor: TakeoverFloor | null = null;
   private ownTrails = new Trails();
+  /** Seconds the camera stays where it is. */
+  private stands = 0;
   private ownColor = new THREE.Color();
   private underArt: { key: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; in: number } | null = null;
   private paintUnder(e: Ent | undefined, dt: number) {
@@ -3248,7 +3259,7 @@ export class Court3D {
     // (A takeover with a thing of its own: what of it lies on the floor.)
     const own = sights(sim);
     if (own.length) this.ownFloor ??= new TakeoverFloor(this.scene, (x) => this.wx(x), (y) => this.wz(y));
-    if (this.ownFloor && (own.length || !this.ownFloor.still)) this.ownFloor.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), sim.ents, this.clock, dt);
+    if (this.ownFloor && (own.length || !this.ownFloor.still)) this.ownFloor.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), sim.ents, this.clock, dt, this.cam, this.ball.position);
     if (own.length) this.ownTrails.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), this.rigs, this.fx, dt);
     const at = landing(sim);
     this.drop.visible = !!at;
@@ -3301,7 +3312,8 @@ export class Court3D {
     const lookZ = (five ? lerp(deep * 0.62 + 4 - far * 0.02, back - 15, upK) : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
     // (`flow`: where it is going to is settled at once; how it gets there is `turnAt`.)
     const there = this.snap || (!!this.turnAt && this.swing <= dt);
-    const k = there ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
+    this.stands = Math.max(0, this.stands - dt);
+    const k = there ? 1 : this.stands > 0 ? 0 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     // The arcade building is worth seeing: a touch lower and flatter, so the basket and the stands behind it are in the picture.
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, this.arc ? cy * 0.94 : cy, cz), k);
     // (The park: a man who goes that high takes the picture up with him, a little, and it comes back down as he does. Nothing turns.)

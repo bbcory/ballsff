@@ -66,7 +66,13 @@ export type Sight =
   /** A ring where something comes down: sure (gold) or a good guess (gray). `at` 0 … 1: how far it has closed. */
   | { k: "ring"; x: number; y: number; r: number; sure: boolean; at: number }
   /** A man who glows, or lifts his hand: he is the one to throw it to. */
-  | { k: "man"; e: number; how: "glow" | "hand" }
+  | { k: "man"; e: number; how: "glow" | "hand"; /** A thin line runs to him from this one: he is there to be thrown to. */ from?: number }
+  /** The ball itself, on its way up to somebody, and where it will be caught; `at` 0 … 1: how far it has come. */
+  | { k: "comet"; x: number; y: number; at: number }
+  /** Somebody has been put down: the floor cracks under him. `at`: steps since. */
+  | { k: "fall"; e: number; at: number }
+  /** Two bodies have just met here; `at` 0 … 1: how far the ring has gone out. */
+  | { k: "shock"; x: number; y: number; at: number }
   /** Something trails behind him: his feet on the floor, or his hands. */
   | { k: "trail"; e: number; of: "feet" | "hands" };
 

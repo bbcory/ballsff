@@ -4,7 +4,7 @@
  * Dime Time (sig.maestro): a lob to anybody near the rim. Ankle Breaker (hot.ply): two different moves in a row sit his man down. Everybody Eats (pure.ply): the free man glows and shoots at once.
  */
 import { fineOf } from "../career";
-import { clamp, rimDist } from "../court";
+import { clamp, CT, rimDist } from "../court";
 import { dunkReach } from "../shot";
 import type { Ent, HoopSim } from "../sim";
 import { mem, owns, rare, type Kind } from "./base";
@@ -55,7 +55,7 @@ export function atTheRim(sim: HoopSim, t: Ent): { p: number; by: number } {
  * Ankle Breaker: the smallest beat a second move has to have; the chance he sits down by how rare it is (Bronze, Legend), what is added when he was going the wrong
  * way or had just reached, and what a point of handle over his man's defense is worth. `room`: a man this many feet off him keeps his feet, always.
  */
-export const BREAKER = { beat: 9, p: [0.2, 0.3], leaning: 0.14, edge: 0.005, most: 0.5, room: 4.6 } as const;
+export const BREAKER = { beat: 9, p: [0.2, 0.3], leaning: 0.14, edge: 0.005, most: 0.5, room: 4.6, stays: 40 } as const;
 /**
  * Ankle Breaker: a second move right after a DIFFERENT one puts his man on the floor. The chance of it, 0 when that isn't what he did (the same one twice is
  * nothing), and what the other one can do about it: give him a step. Whoever has been down lately is careful, and a move that broke somebody is expected: both stay as they are for everybody (plays.ts).
@@ -70,12 +70,12 @@ export function sitsDown(sim: HoopSim, h: Ent, d: Ent, beat: number, caught: boo
 export const PLAYMAKING: Kind = {
   sights(sim, me, id) {
     // (Ankle Breaker: the man he has put down, for as long as he is out of it.)
-    if (id === "hot.ply") return sim.arc!.gone.e === me.i && sim.n < sim.arc!.gone.until ? sim.ents.filter((d) => d.side !== me.side && (d.down ?? 0) > 0).map((d) => ({ k: "man" as const, e: d.i, how: "glow" as const })) : [];
+    if (id === "hot.ply") return sim.arc!.gone.e === me.i && sim.n < sim.arc!.gone.until ? sim.ents.filter((d) => d.side !== me.side && (d.down ?? 0) > 0).map((d) => ({ k: "fall" as const, e: d.i, at: sim.n - (sim.arc!.lately.fell.get(d.pl.id) ?? sim.n) })) : [];
     // (The one he threw it to, until he has got it.)
     const b = sim.ball, t = b.state === "pass" ? sim.ents[b.to] : undefined;
-    if (t && t.from === me.i && t.side === me.side && (id === "sig.maestro" ? b.lob : mem(sim).ply === t.i)) return [{ k: "man", e: t.i, how: "glow" }];
+    if (t && t.from === me.i && t.side === me.side && (id === "sig.maestro" ? b.lob : mem(sim).ply === t.i)) return id === "pure.ply" ? [{ k: "man", e: t.i, how: "glow", from: me.i }] : [{ k: "comet", x: CT.rimX, y: CT.rimY, at: clamp(b.pt / Math.max(1, b.pT), 0, 1) }];
     if (b.state !== "held" || b.holder !== me.i) return [];
-    if (id === "pure.ply") return sim.ents.filter((t) => glows(sim, me, t)).map((t) => ({ k: "man" as const, e: t.i, how: "glow" as const }));
+    if (id === "pure.ply") return sim.ents.filter((t) => glows(sim, me, t)).map((t) => ({ k: "man" as const, e: t.i, how: "glow" as const, from: me.i }));
     // (Dime Time: whoever he could throw it up to lifts a hand.)
     if (id !== "sig.maestro") return [];
     return sim.ents.filter((t) => t.side === me.side && t !== me && upToHim(sim, me, t)).map((t) => ({ k: "man" as const, e: t.i, how: "hand" as const }));
