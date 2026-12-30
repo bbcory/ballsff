@@ -5,7 +5,7 @@ import type { RebuildPack } from "@/lib/rebuild/pack";
 import type { FootballPos } from "../../contract";
 import { footAsk } from "../../../../../scripts/film/ask";
 import { autoDown } from "./auto";
-import { kickAfter, KICKS } from "./kicks";
+import { kickAfter, KICKS, kickoffLine, kicksAfter, MOST_SEEN, small } from "./kicks";
 import { CareerSession } from "./session";
 
 const DOWNS = ["run", "pass", "inc", "sack", "int", "fum"];
@@ -21,7 +21,7 @@ function game(pos: FootballPos, n: number, on: boolean) {
   }
   return { seen, plays: s.game.plays };
 }
-afterEach(() => void (KICKS.honest = true));
+afterEach(() => void ((KICKS.honest = true), (KICKS.kickoffs = false)));
 
 describe("the coach's fourth down", { timeout: 120_000 }, () => {
   it("is on (Cory, Dec 30, 2026); switched off, a game is exactly what it was", () => {
@@ -47,6 +47,36 @@ describe("the coach's fourth down", { timeout: 120_000 }, () => {
       expect(seen, pos).toBeGreaterThan(2);
       expect(seen).toBeLessThanOrEqual(kicks);
     }
+  });
+  it("he watches every kick of a game after his first down, as passer and as defender", () => {
+    for (const pos of ["QB", "LB"] as const) {
+      const s = new CareerSession(footAsk(pack, pos, 2, "full"), { kicks: true }), rng = makeRng(2), all = ["xp", "xpx", "punt", "fg", "fgx"];
+      s.arcade = [0, 0];
+      let seen = 0, first = -1;
+      for (let b = s.next(), i = 0; b && i < 300; b = s.next(), i++) {
+        if (first < 0) first = s.game.plays.length;
+        seen += b.kicks?.length ?? 0;
+        s.done(autoDown(b.down, 0.6, rng));
+      }
+      seen += s.lastKicks.length;
+      const were = s.game.plays.slice(first).filter((p) => all.includes(p.k)).length;
+      expect(were, pos).toBeGreaterThan(5);
+      expect(seen, pos).toBeGreaterThanOrEqual(were * 0.85);
+      expect(seen, pos).toBeLessThanOrEqual(were);
+    }
+  });
+  it("reads the extra point and the kickoff the way they were written down", () => {
+    const at = { q: 1, t: 500, o: 0 as const, dn: 1, tg: 10, yl: 40, y: 0 }, ko = (txt: string, x: object = {}) => small({ ...at, k: "ko", txt, ...x }, 0);
+    const after = [{ ...at, k: "xp" as const, txt: "K. Bell extra point is good" }, { ...at, k: "ko" as const, txt: "K. Bell kicks off, touchback" }];
+    expect(kicksAfter(after, 0, 0).map((k) => k.kind)).toEqual(["xp"]);
+    KICKS.kickoffs = true;
+    expect(kicksAfter(after, 0, 0)).toMatchObject([{ kind: "xp", ours: true, good: true }, { kind: "ko", ours: true, touchback: true, to: 35 }]);
+    expect(ko("K. Bell kicks off, returned to the 28")).toMatchObject({ to: 28, back: 25, far: 62 });
+    expect(ko("K. Bell kicks off, returned to the opponent 45")).toMatchObject({ to: 55 });
+    expect(ko("Kickoff returned for a touchdown!", { td: true })).toMatchObject({ ours: false, td: true });
+    expect([ko("K. Bell onside kick recovered by the kicking team"), ko("K. Bell onside kick recovered by the return team")].map((k) => k.onside)).toEqual(["got", "lost"]);
+    expect([ko("K. Bell kicks off, touchback"), ko("K. Bell kicks off, returned to the opponent 45"), ko("Kickoff returned for a touchdown!", { td: true }), ko("K. Bell onside kick recovered by the kicking team")].map(kickoffLine)).toEqual(["We kicked off, touchback.", "We kicked off, out to the 45.", "They kicked off, and it came all the way back. Touchdown.", "We tried an onside kick. We have it."]);
+    expect(kicksAfter(Array.from({ length: 9 }, () => ({ ...at, k: "xp" as const, txt: "" })), 0, 0).length).toBe(MOST_SEEN);
   });
   it("the kick he sees is the one right after his down, and says what it was for", () => {
     const at = { q: 2, t: 100, o: 0 as const, dn: 4, tg: 8, yl: 30, y: 0 };

@@ -6,11 +6,19 @@
 import type { PlayLog } from "@/lib/rebuild/sim";
 
 /** THE SWITCH, on since Dec 30, 2026 (Cory: "Yes, kick"). true: the coach's rule is read first, for both teams, and the punt or the field goal that ends his series is seen (new look only). A game begun before goes on as it began (night.ts `kicks`). */
-export const KICKS = { honest: true };
+export const KICKS = {
+  honest: true,
+  /** Every kick since his last down is seen: the extra point after a score, and the other team's (Cory, Dec 30: he saw none at all as a quarterback). Off: only one that came right after his down. */
+  all: true,
+  /** The kickoffs seen too. Off until Cory says yes to how they look (BB Players/KICKING.md, first piece): till then a line says how each went. */
+  kickoffs: false,
+};
+/** At most so many between two of his downs, the latest: a man who sat out half a game isn't shown all of it. */
+export const MOST_SEEN = 4;
 
-/** The kick that ended the series he was just out there for. */
+/** A kick he watches. */
 export interface Kick {
-  kind: "punt" | "fg";
+  kind: "punt" | "fg" | "xp" | "ko";
   /** The kicking team is his. */
   ours: boolean;
   good: boolean;
@@ -25,6 +33,10 @@ export interface Kick {
   forWhat: "tie" | "win" | null;
   q: number;
   left: number;
+  /** A kickoff: where the other team has it now (yards from their own goal), whether it was a short one to get the ball back and they did, and one that was carried all the way. */
+  to?: number;
+  onside?: "got" | "lost";
+  td?: boolean;
   /** The game's own line: "R. Lyle punts 41 yards, fair catch". */
   text: string;
 }
@@ -42,3 +54,27 @@ export function kickAfter(plays: readonly PlayLog[], from: number, side: 0 | 1):
     back: punt && back ? Number(back) : null, touchback: punt && /touchback/.test(p.txt), forWhat: !late || by > 0 || by < -3 ? null : by === -3 ? "tie" : "win", q: p.q, left: p.t, text: p.txt,
   };
 }
+
+/** The extra point, or a kickoff, as the game has written it down. */
+export function small(p: PlayLog, side: 0 | 1): Kick {
+  const at = { q: p.q, left: p.t, text: p.txt, togo: 0, forWhat: null, touchback: false, back: null, good: false } as const;
+  if (p.k !== "ko") return { ...at, kind: "xp", ours: p.o === side, good: p.k === "xp", yl: 85, far: 33 };
+  // (One that is carried all the way back is written down as the other team's play.)
+  const td = !!p.td, ours = td ? p.o !== side : p.o === side, onside = /onside/.test(p.txt) ? (/kicking team/.test(p.txt) ? "got" : "lost") : null;
+  if (onside) return { ...at, kind: "ko", ours, onside, yl: 35, far: 12 };
+  if (/touchback/.test(p.txt)) return { ...at, kind: "ko", ours, touchback: true, yl: 35, far: 68, to: 35 };
+  const m = /returned to the (opponent )?(\d+)/.exec(p.txt), to = td ? 100 : m ? (m[1] ? 100 - Number(m[2]) : Number(m[2])) : 30, caught = Math.min(3, to);
+  return { ...at, kind: "ko", ours, yl: 35, far: 65 - caught, back: to - caught, to, ...(td ? { td } : {}) };
+}
+/** Every kick since then, in order: the last few of them. */
+export function kicksAfter(plays: readonly PlayLog[], from: number, side: 0 | 1): Kick[] {
+  const out: Kick[] = [];
+  for (let i = from; i < plays.length; i++) {
+    const p = plays[i]!;
+    if (p.k === "xp" || p.k === "xpx" || (p.k === "ko" && KICKS.kickoffs)) out.push(small(p, side));
+    else if (p.k === "punt" || p.k === "fg" || p.k === "fgx") out.push(kickAfter(plays, i, side)!);
+  }
+  return out.slice(-MOST_SEEN);
+}
+/** A kickoff in a line, for the ones that aren't seen. */
+export const kickoffLine = (k: Kick) => `${k.ours ? "We" : "They"} ${k.onside ? `tried an onside kick. ${(k.onside === "got") === k.ours ? "We" : "They"} have it` : k.td ? "kicked off, and it came all the way back. Touchdown" : k.touchback ? "kicked off, touchback" : `kicked off, out to ${k.to === 50 ? "midfield" : `the ${k.to! > 50 ? 100 - k.to! : k.to}`}`}.`;

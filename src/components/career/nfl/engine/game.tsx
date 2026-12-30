@@ -54,6 +54,8 @@ export { letter };
 /** The running grade from the downs played so far (the same sum session.ts finishes with). */
 const gradeSoFar = (pos: FootballPos, reports: DownReport[]) => (reports.length >= 3 ? gradeOf(pos, reports.reduce((t, r) => t + r.score, 0) / reports.length) : null);
 
+/** The new look: a half of the screen for each of the passer's thumbs (rebuild/gameday/passer-thumbs.ts). */
+const QB_THUMBS = "Tap the field to snap. Left thumb, anywhere on the left half: move in the pocket. Right thumb, on the right half: pull back and let go to throw.";
 /** How to play each position: what you do, in the order it comes up. */
 const HOW: Record<FootballPos, string[]> = {
   QB: ["Tap the field to snap. Pull back and let go to throw; the stick moves you in the pocket.", "On runs, watch the ringed end. If he crashes down on the back, tap KEEP and run. If he stays home, let it go."],
@@ -159,7 +161,9 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   // At the line (a quarterback his coach trusts): the open tray, and whose route is being changed.
   const [tray, setTray] = useState<Tray>(null);
   const [gone, setGone] = useState(false);
-  const [kick, setKick] = useState<Kick | null>(null);
+  /** The kicks since his last down that he hasn't watched yet, the next one first. */
+  const [kicks, setKicks] = useState<Kick[]>([]);
+  const kick = kicks[0] ?? null;
   const [shown, setShown] = useState(false);
   const [picked, setPicked] = useState<Slot | null>(null);
   const [, bump] = useState(0);
@@ -233,9 +237,9 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     setReady(false);
     setTray(null);
     setPicked(null);
-    // (Arcade: the kick that ended his series, or the game: lib/career/nfl/engine/kicks.ts.)
-    const end = b ? (b.kick ?? null) : sess.lastKick;
-    setKick(end);
+    // (Arcade: the kicks since then, his team's and theirs: lib/career/nfl/engine/kicks.ts.)
+    const seen = b ? (b.kicks ?? []) : sess.lastKicks, end = seen.length > 0;
+    setKicks(seen);
     if (!b) {
       final.current = sess.result();
       setBeat(null);
@@ -428,7 +432,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             </div>
             <div>
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : x)), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : []), ...HOW_TWO] : [])].map((x) => (
+              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && x === HOW.QB[0] ? QB_THUMBS : sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : x)), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : []), ...HOW_TWO] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
@@ -514,7 +518,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     const [mine, theirs] = [sess.game.L[ask.home ? 0 : 1], sess.game.L[ask.home ? 1 : 0]], k = kick;
     return (
       <Screen team={us} leaveNote={leaveNote} className="bg-background">
-        <KickWatch key={sess.reports.length} kick={k} kit={k.ours === onD ? kickKit : kit} who={k.ours ? { off: mine, def: theirs } : { off: theirs, def: mine }} onDone={() => (beat ? goOn(beat) : setStage("final"))} />
+        <KickWatch key={`${sess.reports.length}:${kicks.length}`} kick={k} kit={k.ours === onD ? kickKit : kit} who={k.ours ? { off: mine, def: theirs } : { off: theirs, def: mine }} onDone={() => (kicks.length > 1 ? setKicks(kicks.slice(1)) : beat ? goOn(beat) : setStage("final"))} />
       </Screen>
     );
   }
@@ -583,7 +587,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             </div>
           ) : stage === "huddle" ? (
             (() => {
-              const meter = own && !beat.ready ? (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.lasts : beat.heat} on={beat.hot} left={sess.waitsOn ? "Still on" : `${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />) : null;
+              const meter = own && !beat.ready ? (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall mine={arc} {...own} /> : <TakeoverMeter mine={arc} {...own} fill={beat.hot ? beat.hotLeft / sess.lasts : beat.heat} on={beat.hot} left={sess.waitsOn ? "Still on" : `${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />) : null;
               const called = !!own && beat.lit && starred.current !== sess.reports.length;
               const since = beat.since.length > 0 && !beat.sat && (
                 <div className="max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 px-3 py-1.5 text-left text-xs leading-5">
@@ -624,7 +628,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
               {!tray && !(arc && gone && !atLine) && <span className="jp-chip">{down.task}</span>}
               {!arc && atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}
               {!arc && atLine && !tray && tools.length > 0 && <span className="jp-chip">They&apos;re showing {LOOK_NAME[sim.o.look].toLowerCase()}</span>}
-              {own ? beat.hot && phase === "pre" && corner(<TakeoverMeter {...own} fill={beat.hotLeft / sess.lasts} on left={sess.waitsOn ? "Still on" : `${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />) : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
+              {own ? beat.hot && phase === "pre" && corner(<TakeoverMeter mine={arc} {...own} fill={beat.hotLeft / sess.lasts} on left={sess.waitsOn ? "Still on" : `${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />) : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
             </div>
           )
         }
@@ -664,7 +668,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
               </div>
               {own && beat.ready && (
                 <div className="flex shrink-0 items-center">
-                  <TakeoverMeter {...own} fill={1} on={false} ready onTap={turnOn} />
+                  <TakeoverMeter mine={arc} {...own} fill={1} on={false} ready onTap={turnOn} />
                 </div>
               )}
               <button type="button" onClick={() => (firstBlock && (setToldBlock(true), blockTold()), setStage("play"), job === "qb" ? undefined : setReady(true))} className="jp-snap !ml-0">

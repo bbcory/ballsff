@@ -77,6 +77,12 @@ export function useCareer(sport: CareerSport, slot: number): { state: "loading" 
         if (gone) return;
         setKit(k);
         if (!k || !s) return setSave(s);
+        // (It opens whatever happens here.)
+        try {
+          k.world.mend?.(s.world, s.player);
+        } catch (e) {
+          console.error(e);
+        }
         door.current = careerDoor(s, (began, next) => keepOnto(k, began, next));
         stamp.current = s.updated;
         setSave(s);

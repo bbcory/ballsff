@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Kick } from "@/lib/career/nfl/engine/kicks";
-import { AFTER, AIR, backFor, landing, LOOK, said, what, why } from "./kick-watch";
+import { AFTER, after, AIR, air, backFor, landing, look, LOOK, said, what, why } from "./kick-watch";
 
 const k = (x: Partial<Kick>): Kick => ({ kind: "punt", ours: true, good: false, togo: 6, yl: 36, far: 47, back: null, touchback: false, forWhat: null, q: 1, left: 300, text: "", ...x });
 describe("the kick he watches", () => {
@@ -9,6 +9,14 @@ describe("the kick he watches", () => {
     expect([what(k({ ours: false })), said(k({ back: 8 })), said(k({ back: 8 }), false), said(k({ back: 0 })), said(k({ touchback: true }))]).toEqual(["They punt", "47 yards, 8 back", "47 yards", "47 yards, no return", "Into the end zone"]);
     const fg = k({ kind: "fg", yl: 70, togo: 0, left: 3, forWhat: "win" });
     expect([why(fg), what(fg), said({ ...fg, good: true }), said(fg), said({ ...fg, far: 58 })]).toEqual(["3 seconds left", "47-yard field goal to win", "It's good", "Wide", "Short"]);
+  });
+  it("the small ones say what they are, and are quick", () => {
+    const xp = k({ kind: "xp", good: true, yl: 85, togo: 0 }), ko = k({ kind: "ko", yl: 35, togo: 0, far: 62, back: 24, to: 27 });
+    expect([why(xp), what(xp), said(xp), what(ko), said(ko), said({ ...ko, touchback: true }), said({ ...ko, to: 55 }), said({ ...ko, td: true, to: 100 })]).toEqual(["After the touchdown", "Our extra point", "It's good", "We kick off", "Out to the 27", "Touchback, ball on the 35", "Out to the other 45", "All the way back! Touchdown"]);
+    expect([said({ ...ko, onside: "got" }), said({ ...ko, onside: "got", ours: false }), said({ ...ko, onside: "lost" })]).toEqual(["We get the ball", "They get the ball", "They get the ball"]);
+    const long = (x: Kick) => look(x) + 0.22 + air(x) + backFor(x) + after(x);
+    expect(long(xp)).toBeLessThan(3);
+    expect(long(ko)).toBeLessThan(5.6);
   });
   it("comes down where it says, and is over in six seconds", () => {
     const posts = 110 - 70, fg = k({ kind: "fg", yl: 70 });
