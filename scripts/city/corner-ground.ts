@@ -670,6 +670,9 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
       varying vec3 vW; varying float vSide; varying float vKerb;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float bar1(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return max(q.x, q.y); }
+      // (Fine noise goes to its mean where a grain of it is under a couple of dots: it would shimmer as he walks.)
+      float vn(vec2 p);
+      float vf(vec2 p) { float w = max(fwidth(p.x), fwidth(p.y)); return mix(vn(p), 0.5, smoothstep(0.3, 0.8, w)); }
       // (u to the right, v toward the top of the figure; 3.4 feet wide, 6.4 tall.)
       float figure1(vec2 p, int n) {
         float a = bar1(p, vec2(0.0, 2.75), vec2(1.7, 0.45)), g = bar1(p, vec2(0.0, 0.0), vec2(1.7, 0.45)), d = bar1(p, vec2(0.0, -2.75), vec2(1.7, 0.45));
@@ -819,7 +822,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             float ch = h2(ci + 5.0);
             // (Rounded corners; gone to their mean tone where a stone is a few dots, so nothing flickers.)
             float far1 = smoothstep(0.16, 0.45, max(cw.x, cw.y));
-            float edge = length(max(abs(cf) - vec2(0.25, 0.21), 0.0)) + (vn(vW.xz * 7.0) - 0.5) * 0.08 * (1.0 - far1);
+            float edge = length(max(abs(cf) - vec2(0.25, 0.21), 0.0)) + (vf(vW.xz * 7.0) - 0.5) * 0.08 * (1.0 - far1);
             float gap = mix(smoothstep(0.18, 0.18 + max(cw.x, cw.y) * 1.5, edge), 0.14, far1);
             float round1 = mix(dot(cf, vec2(sign(sun.x), sign(sun.z))) * 0.4 - dot(cf, cf) * 0.45 + 0.08, 0.0, far1);
             vec3 stone1 = mix(vec3(0.405, 0.38, 0.34), vec3(0.45, 0.405, 0.345), step(0.6, ch));
@@ -838,7 +841,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             laid *= 1.0 - smoothstep(0.66, 0.78, vn(vW.xz * vec2(0.42, 0.27) + 21.0)) * 0.2;
             float most = max(pt.r, max(pt.g, pt.b)), least = min(pt.r, min(pt.g, pt.b));
             float painted1 = max(smoothstep(0.36, 0.46, most), smoothstep(0.09, 0.14, most - least));
-            float chip = 1.0 - smoothstep(0.7, 0.82, vn(vW.xz * 2.1 + 31.0) * 0.6 + vn(vW.xz * 8.0) * 0.4) * 0.75;
+            float chip = 1.0 - smoothstep(0.7, 0.82, vn(vW.xz * 2.1 + 31.0) * 0.6 + vf(vW.xz * 8.0) * 0.4) * 0.75;
             laid *= 0.6;
             laid = mix(laid, pt.rgb * (0.62 + 0.08 * g1), painted1 * (1.0 - gap * 0.55) * chip);
             c = mix(c, laid, on1);
@@ -878,7 +881,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             court = mix(court, vec3(0.86, 0.36, 0.22), 1.0 - smoothstep(-aa, aa, min(min(key, jump), ring)));
             court = mix(court, vec3(0.93, 0.9, 0.82), 1.0 - smoothstep(0.28 - aa, 0.28 + aa, line1));
             // (Flaked and worn: big scrapes where play is, small chips everywhere.)
-            float flake = smoothstep(0.62, 0.72, vn(vW.xz * 0.55 + 9.0) * 0.55 + vn(vW.xz * 2.6) * 0.3 + vn(vW.xz * 9.0) * 0.15);
+            float flake = smoothstep(0.62, 0.72, vn(vW.xz * 0.55 + 9.0) * 0.55 + vn(vW.xz * 2.6) * 0.3 + vf(vW.xz * 9.0) * 0.15);
             vec3 laid = mix(tar, court * (0.9 + 0.2 * vn(vW.xz * 0.8)) * (1.0 + grain * (gh - 0.5) * 0.3), inside * (1.0 - flake * 0.75));
             // Sneaker marks: short bent black scuffs.
             vec2 ci = floor(vW.xz / 2.6), cf = (vW.xz / 2.6 - ci - 0.5) * 2.6;
@@ -905,11 +908,11 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             // (A crack across some slabs.)
             float crack = abs(cf.y - (ch - 0.5) * 4.0 - cf.x * (h2(ci + 8.0) - 0.5) - (vn(cf * 1.4 + ci) - 0.5) * 1.3);
             slab *= 1.0 - (1.0 - smoothstep(0.02, 0.05 + aa, crack)) * step(0.66, ch) * 0.45;
-            float seam = min(6.5 * 0.5 - abs(cf.x), 7.5 * 0.5 - abs(cf.y)) + (vn(vW.xz * 4.0) - 0.5) * 0.07;
+            float seam = min(6.5 * 0.5 - abs(cf.x), 7.5 * 0.5 - abs(cf.y)) + (vf(vW.xz * 4.0) - 0.5) * 0.07;
             float joint = 1.0 - smoothstep(0.09 - aa, 0.09 + aa, seam);
-            float tuft = smoothstep(0.5, 0.68, vn(vW.xz * 0.6 + 2.0)) * (1.0 - smoothstep(0.1, 0.3 + aa, seam - (vn(vW.xz * 6.0) - 0.4) * 0.45));
+            float tuft = smoothstep(0.5, 0.68, vn(vW.xz * 0.6 + 2.0)) * (1.0 - smoothstep(0.1, 0.3 + aa, seam - (vf(vW.xz * 6.0) - 0.4) * 0.45));
             vec3 laid = mix(slab, vec3(0.19, 0.17, 0.15), joint);
-            laid = mix(laid, mix(vec3(0.22, 0.4, 0.14), vec3(0.46, 0.6, 0.22), vn(vW.xz * 11.0)), tuft);
+            laid = mix(laid, mix(vec3(0.22, 0.4, 0.14), vec3(0.46, 0.6, 0.22), vf(vW.xz * 11.0)), tuft);
             // Chalk: on two slabs in five a drawing: hopscotch, a sun, rings.
             float draw = 9.0;
             float pick = h2(ci + 31.0);
@@ -928,10 +931,10 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
               draw = min(min(abs(r1 - 0.5), abs(r1 - 1.3)), abs(r1 - 2.1)) - 0.08;
             }
             vec3 chalk = pick < 0.16 ? vec3(0.95, 0.93, 0.88) : pick < 0.28 ? vec3(0.98, 0.8, 0.28) : h2(ci + 12.0) < 0.5 ? vec3(0.95, 0.5, 0.6) : vec3(0.42, 0.72, 0.95);
-            laid = mix(laid, chalk, (1.0 - smoothstep(-aa, aa, draw)) * (0.55 + 0.45 * vn(vW.xz * 13.0)));
+            laid = mix(laid, chalk, (1.0 - smoothstep(-aa, aa, draw)) * (0.55 + 0.45 * vf(vW.xz * 13.0)));
             float most = max(pt.r, max(pt.g, pt.b)), least = min(pt.r, min(pt.g, pt.b));
             float painted1 = max(smoothstep(0.42, 0.55, most), smoothstep(0.16, 0.24, most - least));
-            float chip = 1.0 - smoothstep(0.55, 0.75, vn(vW.xz * 1.6 + 31.0) * 0.6 + vn(vW.xz * 7.0) * 0.4) * 0.85;
+            float chip = 1.0 - smoothstep(0.55, 0.75, vn(vW.xz * 1.6 + 31.0) * 0.6 + vf(vW.xz * 7.0) * 0.4) * 0.85;
             laid *= 0.56;
             laid = mix(laid, pt.rgb * 0.62, painted1 * (1.0 - joint * 0.7) * chip);
             c = mix(c, laid, on1);
@@ -967,7 +970,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             float hz = abs(mod(vW.z, 3.6) - 1.8);
             float hash1 = max(hz - 0.14, abs(abs(vW.x) - 8.0) - 0.9);
             white1 = max(white1, 1.0 - smoothstep(-aa, aa, hash1));
-            float chip = smoothstep(0.6, 0.76, vn(vW.xz * 1.1 + 31.0) * 0.5 + vn(vW.xz * 4.0) * 0.3 + vn(vW.xz * 13.0) * 0.2);
+            float chip = smoothstep(0.6, 0.76, vn(vW.xz * 1.1 + 31.0) * 0.5 + vf(vW.xz * 4.0) * 0.3 + vf(vW.xz * 13.0) * 0.2);
             vec3 laid = mix(tar, vec3(0.9, 0.87, 0.78), white1 * (1.0 - chip * 0.7));
             // (What else is painted here, the name, the ball, the chalked plays: on top, away from the numbers.)
             float most = max(pt.r, max(pt.g, pt.b)), least = min(pt.r, min(pt.g, pt.b));
