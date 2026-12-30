@@ -3,6 +3,7 @@
  * hair, stands exactly where the plain one stands (whatever moves them), and takes its place only where nobody can see it happen: further
  * off than 60 feet, or out of the picture. (At the first picture, under the cover, whoever is near is full from the start.)
  */
+import { LESS } from "./less";
 import * as THREE from "three";
 import { piecesOf, type Outfit } from "@/components/park/clothes/wear";
 import type { CityFigures } from "./figures";
@@ -22,7 +23,8 @@ export interface Swap { look: FigureLook; figs: CityFigures | null; i: number; b
 /** How many of the computer's people have given up their place to a friend who is walking here (friends-town.ts counts them). */
 export const taken = { n: 0, gave: 0 };
 
-const [FAR, KEEP, MOST] = [66, 78, 7];
+// (less=people: in full only right by him.)
+const [FAR, KEEP, MOST] = LESS.has("people") ? [16, 22, 7] : [66, 78, 7];
 
 /** The builder's own hair for each shape a plain one is seen with far off: the outline stays, and which of them it is goes by name. */
 const HAIR: Record<string, readonly HairStyle[]> = { bald: ["bald"], bun: ["rowtails", "braids"], tail: ["rowtails", "braids"], long: ["long", "wavy", "straight", "braids"], big: ["afro", "curly", "twists", "dreads"] };

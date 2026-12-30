@@ -3,6 +3,7 @@
  * (sky-clouds.ts) with a farther row under them, both drifting; thin streaks and ripples above; hills across the bay; after dark stars and a moon behind a thin
  * cloud; now and then something crosses. All of it in this one ball's one draw, after everything solid (it only fills what is left).
  */
+import { LESS } from "./less";
 import * as THREE from "three";
 import type { Keep } from "@/components/park/courts/kit";
 import { CLOUD_H, CLOUD_W, paintClouds, softOnce } from "./sky-clouds";
@@ -160,6 +161,7 @@ export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { v
 
         // ── highest: thin streaks and small ripples that catch the light, slower than the heaps ──
         vec3 catchC = mix(mix(vec3(1.05, 1.03, 1.0), vec3(1.25, 0.62, 0.45), eve), vec3(0.04, 0.062, 0.12), night);
+        ${LESS.has("sky") ? "if (false) {" : "{"} // (less=sky: no streaks, ripples or far row of small clouds)
         float wisp = n2(vec2(u * 4.0 + y * 0.9 + t * 0.00022, y * 7.0 - u * 2.0)) * 0.65 + n2(vec2(u * 9.0 + t * 0.0004, y * 17.0)) * 0.35;
         c = mix(c, catchC, smoothstep(0.62, 0.96, wisp) * smoothstep(0.2, 0.4, y) * smoothstep(0.4, 0.65, n2(vec2(u * 3.0 + 0.6, y * 2.3 + t * 0.00004))) * 0.5 * clear * (1.0 - night * 0.5));
         vec2 p = d.xz / (y + 0.22);
@@ -171,6 +173,7 @@ export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { v
         // (At night a soft thin sheet, high up, hardly there.)
         c = mix(c, vec3(0.02, 0.032, 0.066), smoothstep(0.35, 0.95, n2(vec2(u * 3.0 + t * 0.0003, y * 5.0 + u * 2.0))) * night * clear * smoothstep(0.12, 0.3, y) * 0.28);
 
+        }
         // (Rain: one cover over all of it, lighter low down.)
         c = mix(c, mix(belly, lit, n2(vec2(u * 5.0 + t * 0.0006, y * 6.0))), gray * 0.8 * smoothstep(0.02, 0.2, y));
 
@@ -178,7 +181,7 @@ export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { v
         vec3 lit_ = mix(mix(lit, vec3(0.075, 0.095, 0.17), night), lit, gray);
         vec3 shade_ = mix(mix(mix(mix(belly, mid, 0.25), mix(belly, vec3(1.1, 0.46, 0.2), warmSide * 0.8), eve), vec3(0.016, 0.024, 0.055), night), belly, gray);
         vec3 airC = mix(low, mid, 0.4);
-        for (int i = 1; i >= 0; i--) {
+        for (int i = ${LESS.has("sky") ? 0 : 1}; i >= 0; i--) {
           vec2 q = i == 0 ? vec2(u + t * 0.00025, y / 0.698) : vec2(u * 2.0 + t * 0.00025 + 0.21, y / 0.3 - 0.02);
           if (q.y > 0.995) continue;
           vec2 s = textureLod(clouds, q, 0.0).rg;

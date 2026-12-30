@@ -138,8 +138,7 @@ if (field) {
 // (Not where he starts on the Lot: the stand-still there was under a second, and the wait made the whole opening longer. It opens as it did.)
 if (!field) {
   over.busy();
-  // (For the timing round only: ?chip=off goes on without the wait, ?chip=1 waits a second at most.)
-  if (q.get("chip") !== "off") await drawn(q.get("chip") === "1" ? 1000 : undefined);
+  await drawn();
   town.mark("the chip is done");
 }
 dark.style.opacity = "0";

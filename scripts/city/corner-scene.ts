@@ -7,6 +7,7 @@
  * set back in the wall, a step, a handle and light on the pavement after dark (corner-shops.ts paints them).
  * Built once, lit twice. Feet; x across the street, y up, the sea toward -z.
  */
+import { LESS } from "./less";
 import { wholes } from "./whole";
 import { FINE } from "./pace";
 import * as THREE from "three";
@@ -148,6 +149,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
     T.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, 8), c, at(x, (y0 + y1) / 2, z), more);
   const up = new THREE.Vector3(0, 1, 0);
   const bar = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r, glow?: THREE.Color, sides = 6) => {
+    // (less=rails: rails, wires and other thin rods left out.)
+    if (LESS.has("rails") && Math.max(r, r2) < 0.1) return;
     const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
     const d = vb.clone().sub(va);
     const m = new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()), new THREE.Vector3(1, 1, 1));
@@ -164,6 +167,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     S.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, 8), "metal", c, at(x, (y0 + y1) / 2, z));
   };
   const mbar = (a: V3, b: V3, r: number, c: THREE.Color, r2 = r) => {
+    if (LESS.has("rails") && Math.max(r, r2) < 0.1) return;
     const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
     const d = vb.clone().sub(va);
     S.add(new THREE.CylinderGeometry(r2, r, d.length(), 6), "metal", c, new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()), new THREE.Vector3(1, 1, 1)));

@@ -3,6 +3,7 @@
  * its middle), one of its light (the day's shadows in the fourth channel, the night's pools of lamp light in the other
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
+import { LESS } from "./less";
 import { shines } from "./lamp-light";
 import { FINE } from "./pace";
 import { sheetOf } from "./hoops-ground";
@@ -672,7 +673,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
       float bar1(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return max(q.x, q.y); }
       // (Fine noise goes to its mean where a grain of it is under a couple of dots: it would shimmer as he walks.)
       float vn(vec2 p);
-      float vf(vec2 p) { float w = max(fwidth(p.x), fwidth(p.y)); return mix(vn(p), 0.5, smoothstep(0.3, 0.8, w)); }
+      ${LESS.has("grit") ? "float farOff = 0.0; float vf(vec2 p) { float w = max(fwidth(p.x), fwidth(p.y)); if (farOff >= 1.0) return 0.5; return mix(vn(p), 0.5, max(farOff, smoothstep(0.3, 0.8, w))); }" : "float vf(vec2 p) { float w = max(fwidth(p.x), fwidth(p.y)); return mix(vn(p), 0.5, smoothstep(0.3, 0.8, w)); }"}
       // (u to the right, v toward the top of the figure; 3.4 feet wide, 6.4 tall.)
       float figure1(vec2 p, int n) {
         float a = bar1(p, vec2(0.0, 2.75), vec2(1.7, 0.45)), g = bar1(p, vec2(0.0, 0.0), vec2(1.7, 0.45)), d = bar1(p, vec2(0.0, -2.75), vec2(1.7, 0.45));
@@ -809,9 +810,9 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           float gh = h2(gi), gw = length(fwidth(gp));
           float grain = (1.0 - smoothstep(0.3 - gw * 0.5, 0.3 + gw * 0.5, length(gf))) * road * (1.0 - smoothstep(0.2, 0.45, gw)) * (1.0 - smoothstep(10.0, 20.0, d));
           c *= 1.0 + grain * (step(0.85, gh) * 0.3 - step(gh, 0.12) * 0.25);
+          ${LESS.has("grit") ? "farOff = smoothstep(18.0, 28.0, d);" : ""}
           // (Off the laid road, pavements and all, none of this shows: not worked out there.)
-          if (onWay <= 0.0) {
-          } else if (way.y < 0.5) {
+          ${LESS.has("branch") ? "" : "if (onWay <= 0.0) {} else "}if (way.y < 0.5) {
             // Coral Street: warm grey sandstone setts kerb to kerb, the old tram line down the middle, sand off the beach at the kerbs.
             // What is painted (the name, the court, the crossings) lies on the stones at full strength, chipped in the joints.
             float ax = abs(vW.x);

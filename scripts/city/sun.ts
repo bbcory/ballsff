@@ -7,6 +7,7 @@
  *  - Its edges are held on whole shadow pixels, so nothing shimmers.
  *  - SUN_SHADOWS(false) switches all of it off, and the painted shadows are back as they were.
  */
+import { LESS } from "./less";
 import * as THREE from "three";
 import { DUSK } from "./dusk";
 import { LIVING } from "./living";
@@ -183,6 +184,7 @@ const make = (size: number): Map => {
 };
 
 let maps: { still: Map; live: Map } | null = null;
+let odd = false;
 /** Who has had the two pictures wiped once. */
 const wiped = new WeakSet<THREE.WebGLRenderer>();
 const probe = new THREE.Scene();
@@ -415,6 +417,12 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
     takesSun(scene);
     aim(maps.still, x, z, REACH + AGAIN, 40, SUNU.sunStillM.value);
     shoot(r, maps.still, [still]);
+  }
+  // (less=shadow: the fine picture is kept for every second picture, aim and all.)
+  if (LESS.has("shadow") && him && had && (odd = !odd) && SUNU.sunOn.value === 1) {
+    r.setRenderTarget(target);
+    SUNU.sunMid.value.set(x, z);
+    return;
   }
   aim(maps.live, x, z, NEAR, 8, SUNU.sunLiveM.value);
   if (him) him.updateMatrixWorld(true);
