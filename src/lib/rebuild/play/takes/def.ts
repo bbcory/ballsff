@@ -102,7 +102,7 @@ export const DEF_LINES: Record<DefTake, string> = {
   robber: "Stand still in your zone and you break on the throw at once. Thrown elsewhere, your grass is open",
   shadow: "The man you cover is no faster than you. His cut can still beat you",
   freerunner: "The first man who tries to pick you up misses you. The second one doesn't",
-  jars: "Dive into the quarterback and the ball comes out more often. He may have thrown it by then",
+  jars: "Dive into the quarterback and the ball comes out more often. Reach him as he throws and it comes out badly",
   sawit: "Before the snap an arrow shows run or pass, and which side. A fake shows you the wrong one",
   greenlight: "Your first step is already full speed. Fooled, you are far gone",
   knows: "Before the snap you see where one of them is going to run. It is one man of four or five",
@@ -110,7 +110,7 @@ export const DEF_LINES: Record<DefTake, string> = {
   nofly: "Near a deep ball you make them hear you coming, and they drop more. By the sideline or late it does nothing",
   everywhere: "Your swat and your pick reach a lot farther. Miss and you are on the ground",
   eighth: "On a run nobody comes out to block you. On a pass it does nothing",
-  lightsout: "A hit in time knocks the ball loose. Miss and he is gone",
+  lightsout: "A hit in time knocks the ball loose more often. Miss and he is gone",
 };
 export const EDGE = {
   corner: { gain: 0.25, fast: 1.1, secs: 1.1 },
@@ -146,6 +146,8 @@ export const BACK = {
   wall: { reach: 0.5, still: 3, near: 3.5 },
   robber: { still: 1.6, wait: 0.2 },
   jars: 0.3,
+  /** Jars the Ball: this near the quarterback (yards) as he lets it go, and the throw is off this much more (times). */
+  rattles: { near: 2, off: 1.8 },
   greenlight: 1.6,
   nofly: { deep: 15, near: 3.2, odds: 0.14 },
   everywhere: { yards: 1.5, miss: 1.1 },
@@ -233,7 +235,8 @@ export const DEF_RULES: Record<DefTake, TakeRule> = {
       return first ? 0 : secs;
     },
   },
-  jars: { moment: KNOCKED_LOOSE, jarsPasser: BACK.jars },
+  // (Too late for the sack, but he is there as the ball leaves: it comes out badly.)
+  jars: { moment: (r, ctx) => KNOCKED_LOOSE(r, ctx) || !!ctx.sim.takeMemo["rattled"], jarsPasser: BACK.jars, rattles: BACK.rattles },
   sawit: {},
   greenlight: { quick: BACK.greenlight, starts: (x) => ({ ...x, accel: x.accel * BACK.greenlight }) },
   knows: {},
@@ -242,5 +245,14 @@ export const DEF_RULES: Record<DefTake, TakeRule> = {
   nofly: { moment: (_, { sim }) => !!sim.takeMemo["scared"], scares: BACK.nofly },
   everywhere: { stretch: BACK.everywhere },
   eighth: { alone: true },
-  lightsout: { moment: KNOCKED_LOOSE, jars: (odds, { hit, big }) => (hit && big ? odds + BACK.lightsout : odds) },
+  // (The hit in time is the moment, whether the ball comes loose or not.)
+  lightsout: {
+    moment: (_, { sim }) => !!sim.takeMemo["lights"],
+    jars: (odds, { hit, big }, { sim, me }) => {
+      if (!hit || !big) return odds;
+      sim.takeMemo["lights"] = 1;
+      sim.takeSaid(`lights:${me.id}`);
+      return odds + BACK.lightsout;
+    },
+  },
 };

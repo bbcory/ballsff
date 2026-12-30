@@ -143,7 +143,8 @@ describe("the runner's takeovers, one picture each", () => {
     expect([seen("jars", "fumble", sack), seen("jars", "fumble", (s) => live(s, 2))]).toEqual([yes, no]);
     expect(seen("nofly", "scares:me:wr", (s) => live(s, 2))).toEqual(yes);
     expect([seen("everywhere", "swat", (s) => (s.ball.air = { to: "wr", x1: 5, y1: 8 })), seen("everywhere", "swat", () => undefined)]).toEqual([yes, no]);
-    expect(seen("lightsout", "fumble", (s) => live(s, 2))).toEqual(yes);
+    expect(seen("lightsout", "lights:me", (s) => live(s, 2))).toEqual(yes);
+    expect(seen("jars", "rattled:me", (s) => live(s, 2))).toEqual(yes);
   });
   it("nobody else's word brings one, and another down starts empty", () => {
     expect(Math.max(...run("ankles", "hurdle").up, ...run("wreck", "frenzy").up)).toBe(0);

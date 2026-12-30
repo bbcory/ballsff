@@ -92,10 +92,11 @@ export class TakeMarks {
     } else if (what === "neverquits" && word === "stuffed" && a === me) this.again();
     else if (what === "ninth" && word === "jumpgo" && a === me) this.two(sim);
     // The linebacker's and the safety's.
+    else if (what === "jars" && ev.startsWith("rattled:")) this.pop(this.ball(sim), 0xff8a1f);
     else if (what === "jars" && ev === "fumble" && this.near(sim, me!, 4) && this.near(sim, sim.qb.id, 2)) this.pop(this.ball(sim), 0xff8a1f);
     else if (what === "nofly" && word === "scares" && a === me) this.dome(b!);
     else if (what === "everywhere" && ev === "swat" && sim.ball.air) this.hand(sim);
-    else if (what === "lightsout" && ev === "fumble" && this.near(sim, me!, 3.5)) this.dark(this.ball(sim));
+    else if (what === "lightsout" && ev.startsWith("lights:")) this.dark(this.ball(sim));
     // The corner's.
     else if (what === "leap" && word === "jumpgo" && a === me) this.streak(0x1f5bff, 0xffffff, LASTS.leap, true);
     else if (what === "street" && ev === "inc" && sim.result?.by === me) this.claws(this.ball(sim));

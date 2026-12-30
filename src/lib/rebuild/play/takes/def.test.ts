@@ -13,7 +13,7 @@ const NAME: Record<DefTake, string> = {
   downhill: "Downhill", wall: "Wall in the Middle", robber: "Robber", shadow: "Extra Corner", freerunner: "Free Runner", jars: "Sent Every Down", sawit: "Saw It Coming", greenlight: "Green Light", knows: "Knows the Play",
   travels: "Travels With Him", nofly: "No Fly Zone", everywhere: "Everywhere at Once", eighth: "Eighth Man", lightsout: "Lights Out",
 };
-const ctx = (sim: object = {}, me: object = {}) => ({ sim: { t: 1, phase: "live", takeMemo: {}, qb: { sx: 20 }, scramble: false, carrier: () => undefined, ...sim }, me: { id: "me", x: 26, y: 0, top: 8, pose: "rush", ...me } }) as unknown as Ctx;
+const ctx = (sim: object = {}, me: object = {}) => ({ sim: { t: 1, phase: "live", takeMemo: {}, qb: { sx: 20 }, scramble: false, carrier: () => undefined, events: [], takeSaid: () => undefined, ...sim }, me: { id: "me", x: 26, y: 0, top: 8, pose: "rush", ...me } }) as unknown as Ctx;
 const swipe = (move: number, right: boolean, run = false) => ({ move, right, run, gain: right ? 0.6 : -0.15, wait: right ? 0.42 : 0.7 });
 
 describe("the defense's takeovers", () => {
@@ -60,6 +60,11 @@ describe("the defense's takeovers", () => {
     const w = DEF_RULES.takeaway, l = DEF_RULES.lightsout, x = { wrap: false, hit: false, big: false };
     expect([w.jars!(0.02, { ...x, wrap: true }, ctx()) > 0.1, w.jars!(0.02, x, ctx()), w.hit!(0.8, ctx({ wrapT: 0.2 })) < 0.8, w.hit!(0.8, ctx({ wrapT: 0 }))]).toEqual([true, 0.02, true, 0.8]);
     expect([l.jars!(0.05, { ...x, hit: true, big: true }, ctx()) > 0.2, l.jars!(0.05, { ...x, hit: true }, ctx())]).toEqual([true, 0.05]);
+    // (The hit in time is the moment, the ball loose or not; any other hit isn't. And Jars the Ball: the passer reached as he throws.)
+    const after = (big: boolean) => { const c = ctx(); l.jars!(0.05, { ...x, hit: true, big }, c); return l.moment!({ kind: "run" } as never, c); };
+    expect([after(true), after(false)]).toEqual([true, false]);
+    const j = DEF_RULES.jars.moment!, inc = { kind: "inc", note: "" } as never;
+    expect([j(inc, ctx({ takeMemo: { rattled: 1 } })), j(inc, ctx())]).toEqual([true, false]);
   });
   it("Ball Hawk: a pick, and for a man on the line a ball he knocks down as well", () => {
     const m = DEF_RULES.hawk.moment!, r = (kind: string, by = "me") => ({ kind, by }) as never, dl = ctx({}, { role: "DL0" }), cb = ctx({}, { role: "CB1" });
