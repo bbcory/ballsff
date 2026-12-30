@@ -23,7 +23,12 @@ export const SHOWERS: boolean = false;
  */
 export const EVENINGS: boolean = true;
 export type Evening = "" | "rain" | "fog";
-export const eveningOf = (day: number): Evening => (["", "rain", "", "", "", "fog", "", ""] as const)[((day % 8) + 8) % 8]!;
+export const eveningOf = (day: number): Evening => {
+  const kind = (["", "rain", "", "", "", "fog", "", ""] as const)[((day % 8) + 8) % 8]!;
+  return kind === "rain" && !RAIN_EVENINGS ? "" : kind;
+};
+// (Rain waits for held umbrellas, a wet street and softer light: true brings its evenings back. Fog is on.)
+export const RAIN_EVENINGS: boolean = false;
 /** The phone's date as a number that goes up by one at its own midnight. */
 export const dayOf = (now: Date): number => Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000);
 export function eveningAt(hour: number, kind: Evening): Weather {
