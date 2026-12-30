@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { NAttrs } from "../../types";
 import { fineOf } from "../career";
 import { HoopSim, type Ent, type PPlayer } from "../sim";
-import { LIVE, mem, type OwnId, OWN } from "./base";
+import { taking } from "../takeover";
+import { anew, LIVE, mem, type OwnId, OWN } from "./base";
 import { cutOff, deadBall, DEF, DEFENSE, driveLeft, holdsPost, reachMore, shotOver } from "./defense";
 
 const man = (tag: string, k: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: Object.fromEntries("ins mid tp ft hnd pas orb drb pdf idf stl blk ath iq".split(" ").map((x) => [x, 76])) as unknown as NAttrs, td: { us: 60, t3: 50, rim: 50, fd: 50, to: 50, sh: 50 } as PPlayer["td"] });
@@ -60,6 +61,9 @@ describe("Lockdown, the man who only starts to go", () => {
     expect(holdsPost(s, h, me)).toBe(true);
     expect(shotOver(s, h)).toBeGreaterThanOrEqual(DEF.over[0]);
     expect(mem(s).mom?.e).toBe(h.i);
+    // (The live rule is still there underneath.)
+    expect(taking(s, me)).toBe("def");
+    expect(anew(s, "sig.lockin")).toBe(false);
     h.ty = 20;
     expect(driveLeft(s, h)).toBe(1);
     const guard = game("sig.lockin");

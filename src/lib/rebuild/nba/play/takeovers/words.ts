@@ -14,7 +14,7 @@ const WORDS: Record<OwnId, string> = {
   "sig.maestro": "Throw it up to anybody near the rim with a ring under him, even if he is covered.",
   "hot.ply": "Two different dribble moves in a row can put your man on the floor.",
   "pure.ply": "Open teammates glow. Pass to one and he shoots right away.",
-  "sig.lockin": "Cut your man off and his dribble is dead: he can only pass or shoot. A big man: hold your ground, and nobody backs or drives through you.",
+  "sig.lockin": "Cut your man off and his dribble is dead: he can only pass or shoot. A big man: shots near you are harder, and nobody backs or drives through you.",
   "hot.def": "Press BLOCK from across the lane and you fly over to the shot.",
   "pure.def": "Miss a steal and you're not beaten. Reach again.",
   "sig.glass": "A ring shows you where the rebound comes down. Get there first.",
