@@ -14,11 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: load, version: next4-city, n: 1, times: 3, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 35d6c2a6f527608944ca923e78facae6ba111b57 }
-          - { kind: appopen, version: next4-app, n: 1, times: 3, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 35d6c2a6f527608944ca923e78facae6ba111b57 }
-          - { kind: night, version: next4, n: 1, sha: 35d6c2a6f527608944ca923e78facae6ba111b57 }
-          - { kind: rooms, version: next4, n: 1, sha: 35d6c2a6f527608944ca923e78facae6ba111b57 }
-          - { kind: games, version: next4, n: 1, sha: 35d6c2a6f527608944ca923e78facae6ba111b57 }
+          - { kind: load, version: live-vs-faster, n: 1, times: 6, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 2cf528c2d35865eaf8f1b9c2a3d498dc1137c4ba }
+          - { kind: slow, version: b28-vs-2cf, n: 1, times: 3, sha: b28c0ec9584fff9b9b9f95854140a63fabe6b124, sha2: 2cf528c2d35865eaf8f1b9c2a3d498dc1137c4ba }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -138,6 +135,13 @@ jobs:
         run: |
           for d in app app2; do (cd $d && bun run build > "$RUNNER_TEMP/build-full-$d.log" 2>&1 || tail -30 "$RUNNER_TEMP/build-full-$d.log"); done
           bun tool/scripts/crash-rounds/app-open.ts "$GITHUB_WORKSPACE/app" "$GITHUB_WORKSPACE/app2" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/appopen.log"
+      - name: Slow pictures on Coral
+        if: matrix.kind == 'slow'
+        timeout-minutes: 20
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          TIMES: ${{ matrix.times }}
+        run: bun tool/scripts/crash-rounds/slow.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" 2>&1 | tee "$RUNNER_TEMP/slow.log"
       - name: Streets
         if: matrix.kind == 'cross' && !matrix.only
         timeout-minutes: 30
@@ -172,7 +176,7 @@ jobs:
             walked=$(grep "^WALKED" gate.log | sed 's/^WALKED //' | tr '\n' ';')
             msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~$walked~"
           fi
-          for f in tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log night.log rooms-day.log rooms-night.log games.log appopen.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
+          for f in tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log night.log rooms-day.log rooms-night.log games.log appopen.log slow.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
           for h in day night gym-day gym-night blink; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not|.*Gym Street|blink|north)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
           echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-6000)"
       - uses: actions/upload-artifact@v4
