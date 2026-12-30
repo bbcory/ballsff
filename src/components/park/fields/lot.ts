@@ -1174,7 +1174,7 @@ export function make(
     ownGround: true,
     // Lower than the hour's, so every man throws a shadow long enough to see.
     sun: D ? SUN : [-34, 42, 26],
-    dust: 0x8a8894,
+    dust: D ? 0xe6cfa6 : 0x8a8894,
     play(x, z) {
       u.uPlay.value.set(x, z);
     },

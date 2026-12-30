@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { HALF, scatter } from "./arcade-paint";
 
 /** What every arcade shader shares: the clock, how loud the place is, the haze, the flash of a big play. */
@@ -503,6 +504,30 @@ void main() {
   float px = fwidth( d ); float a = clamp( 0.5 - d / px, 0.0, 1.0 ); if ( a < 0.01 ) discard;
   gl_FragColor = vec4( mix( vCol.rgb, vCol.rgb * vec3( 0.55, 0.72, 0.8 ), smoothstep( - 0.02, 0.02, - 0.12 - vP.y + vP.x * 0.35 ) ), a * vCol.a ); }`;
 
+/**
+ * The arcade's dust: a soft ball of it that comes up small, grows as it rises and is gone, with no edge anywhere (the cartoon puff above hung there as three
+ * flat circles with a line through them, seen from near by). The light on it stays above, however it turns. Clods are the ones above.
+ */
+const SOFT_VERT = `attribute vec4 iAt; attribute vec4 iVel; attribute vec4 iCol; attribute vec3 iLife; varying vec2 vP; varying vec2 vUp; varying vec4 vCol; varying float vKind; varying float vSeed; uniform float uTime;
+void main() {
+  float clod = step( 0.5, iLife.z ), long1 = iLife.x * mix( 1.45, 1.0, clod );
+  float t = uTime - iAt.w, k = clamp( t / long1, 0.0, 1.0 ); float on = step( 0.0, t ) * step( t, long1 );
+  vec3 p = iAt.xyz + iVel.xyz * ( clod > 0.5 ? t : ( 1.0 - exp( - 4.0 * t ) ) / 4.0 ); if ( clod > 0.5 ) p.y = abs( p.y - 9.0 * t * t ); else p.y += iLife.y * ( 0.3 + 0.9 * k );
+  float size = iLife.y * ( clod > 0.5 ? 1.0 - k * k : 0.55 + 1.0 * sqrt( k ) ) * on;
+  float a = iVel.w * 6.28 + ( clod > 0.5 ? t * 9.0 : t * 0.5 ); vP = position.xz; vKind = clod; vSeed = iVel.w * 40.0;
+  vec4 v = viewMatrix * vec4( p, 1.0 );
+  // (Thick at once, thinner all the way; and one right before the lens is not there.)
+  vCol = vec4( iCol.rgb, iCol.a * ( clod > 0.5 ? 1.0 : smoothstep( 0.0, 0.1, k ) * ( 1.0 - k ) * smoothstep( 1.0, 3.0, - v.z ) ) );
+  vUp = mat2( cos( a ), - sin( a ), sin( a ), cos( a ) ) * position.xz; v.xy += vUp * size; gl_Position = projectionMatrix * v; }`;
+const SOFT_FRAG = `varying vec2 vP; varying vec2 vUp; varying vec4 vCol; varying float vKind; varying float vSeed;
+float lump( vec2 at, float r ) { vec2 d = ( vP - at ) / r; return exp( - dot( d, d ) * 2.2 ); }
+void main() {
+  if ( vKind > 0.5 ) { if ( abs( vP.x ) + abs( vP.y ) * 1.4 > 0.9 ) discard; gl_FragColor = vec4( vCol.rgb * ( vP.y > 0.0 ? 1.15 : 0.7 ), 1.0 ); return; }
+  float f = lump( vec2( 0.02, 0.2 ), 0.5 ) + 0.85 * lump( vec2( - 0.36, - 0.16 ), 0.42 ) + 0.85 * lump( vec2( 0.36, - 0.2 ), 0.44 );
+  f += 0.1 * sin( vP.x * 6.0 + vSeed ) * sin( vP.y * 5.0 + vSeed * 1.7 );
+  float a = smoothstep( 0.1, 0.85, f ) * smoothstep( 1.0, 0.62, length( vP ) ) * vCol.a; if ( a < 0.01 ) discard;
+  gl_FragColor = vec4( vCol.rgb * mix( vec3( 0.74, 0.78, 0.86 ), vec3( 1.06 ), smoothstep( - 0.6, 0.55, vUp.y ) ), a ); }`;
+
 export class Party {
   group = new THREE.Group();
   private cg = quad();
@@ -537,8 +562,8 @@ export class Party {
     const p = new THREE.Mesh(
       this.pg,
       new THREE.ShaderMaterial({
-        vertexShader: PUFF_VERT,
-        fragmentShader: PUFF_FRAG,
+        vertexShader: arcadeOn() ? SOFT_VERT : PUFF_VERT,
+        fragmentShader: arcadeOn() ? SOFT_FRAG : PUFF_FRAG,
         uniforms: shared,
         transparent: true,
         depthWrite: false,
