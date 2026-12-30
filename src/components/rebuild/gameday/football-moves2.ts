@@ -224,5 +224,10 @@ export function cheer2(m: Man, when: number, last: string | undefined, what: "sc
 }
 /** Two at once, face to face: how far apart they stand and how far each is to his own left of the line between them (heights;
  *  measured where hands, chests and hips meet). */
-export const DUO: Record<string, readonly [gap: number, side: number]> = { clBump: [0.26, 0], clHighFive: [0.52, 0.12], clLowFive: [0.62, 0.06], clHip: [0.56, 0], clHug: [0.36, 0.04] };
-export const duo2 = (m: Man, when: number, last: string | undefined) => pick([["clBump", 1.2], ["clHighFive", 1.2], ["clLowFive", 0.8], ["clHip", 0.8], ["clHug", 0.8]], m, when, last);
+export const DUO: Record<string, readonly [gap: number, side: number]> = { clBump: [0.26, 0], clHighFive: [0.52, 0.12], clLowFive: [0.62, 0.06], clHip: [0.56, 0], clHug: [0.36, 0.04], clGuitar: [0.84, 0], clRobot: [0.84, 0], clDrum: [0.84, 0], clSurf: [0.84, 0], clWave: [0.84, 0] };
+/** (After a touchdown also five where neither touches the other: face to face, a stride apart, the same dance in step.) */
+export const duo2 = (m: Man, when: number, last: string | undefined, td = false) =>
+  pick([
+    ["clBump", 1.2], ["clHighFive", 1.2], ["clLowFive", 0.8], ["clHip", 0.8], ["clHug", 0.8],
+    ...(td ? ([["clGuitar", 0.7], ["clRobot", 0.7], ["clDrum", 0.6], ["clSurf", 0.6], ["clWave", 0.6]] as [string, number][]) : []),
+  ], m, when, last);
