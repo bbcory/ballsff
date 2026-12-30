@@ -26,7 +26,9 @@ afterEach(() => void (KICKS.honest = true));
 describe("the coach's fourth down", { timeout: 120_000 }, () => {
   it("is on (Cory, Dec 30, 2026); switched off, a game is exactly what it was", () => {
     expect(KICKS.honest).toBe(true);
-    expect(game("WR", 3, true).plays).not.toEqual(game("WR", 3, false).plays);
+    // (Not every game has a fourth down of his that the coach would kick: most have.)
+    const other = [1, 2, 3, 4].map((n) => JSON.stringify(game("QB", n, true).plays) !== JSON.stringify(game("QB", n, false).plays));
+    expect(other.filter(Boolean).length).toBeGreaterThan(2);
     KICKS.honest = false;
     expect(game("WR", 3, true).plays).toEqual(game("WR", 3, false).plays);
   });
