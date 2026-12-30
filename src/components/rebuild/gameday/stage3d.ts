@@ -3986,6 +3986,11 @@ export class Stage {
     this.hype = 1;
     if (this.arena) this.arena.joy = side === "o" ? 1 : -1;
   }
+  /** Nobody celebrates any more (the other team is about to kick). */
+  quiet() {
+    this.arena?.quiet();
+    this.hype = 0;
+  }
   cheer(sim: PlaySim, big: boolean, way = 1) {
     this.hype = Math.max(this.hype, big ? 1 : 0.6);
     if (!big) return;
