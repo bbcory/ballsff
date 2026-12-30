@@ -16,7 +16,10 @@ export interface Spare {
   role?: RoleNow[];
   team?: TeamNow[];
   kind?: Moment["kind"];
+  /** Only late in a career: from LATE_AGE, and before he has said this season is the last. */
+  late?: boolean;
 }
+const LATE_AGE = 31;
 
 export const spares = (sport: "nba" | "nfl", list: Spare[]): Moment[] =>
   list.map((x) => ({
@@ -29,7 +32,7 @@ export const spares = (sport: "nba" | "nfl", list: Spare[]): Moment[] =>
     title: x.title,
     end: "done",
     tag: { for: "town", filler: true, ...(x.role ? { role: x.role } : {}), ...(x.team ? { team: x.team } : {}) },
-    if: (n) => n.stage === "pro",
+    if: (n) => n.stage === "pro" && (!x.late || (n.save.player.age >= LATE_AGE && (n.save.world as { tale?: { bye?: number } }).tale?.bye === undefined)),
     lines: x.lines,
     choices: x.say.map(([t, lines], i) => ({ id: `c${i}`, t, lines })),
   }));

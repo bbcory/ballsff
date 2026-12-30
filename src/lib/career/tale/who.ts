@@ -217,6 +217,13 @@ const EXTRAS: readonly TaleFace[] = [
   grown("The sleep coach", "The sleep coach", 69, 160, "#a87450", "p", ["sidepart", "#15110f"], 0.35, PLAIN("ltee", SLATE, CREAM, "track")),
   grown("Phone store guy", "Phone store guy", 69, 150, "#d9a684", "a", ["messy", "#35231a"], -0.4, PLAIN("polo", INK, ASH, "longs"), { frame: "lean" }),
   grown("The house painter", "The house painter", 70, 175, "#c78d63", "c", ["curly", "#74502f"], 0.4, PLAIN("tee", WHITE, SLATE, "cargo"), { beard: "stubble" }),
+  grown("The new kid", "The new kid", 74, 185, "#8d5a3c", "a", ["miniafro", "#15110f"], -0.6, PLAIN("hoodie", NAVY, WHITE, "track"), { frame: "lean" }),
+  grown("The equipment man", "The equipment man", 68, 200, "#c78d63", "t", ["bald", "#241812"], 0.75, PLAIN("polo", SLATE, WHITE, "cargo"), { beard: "mustache" }),
+  grown("The team doctor", "The team doctor", 69, 160, "#d9a684", "k", ["sidepart", GRAY], 0.7, PLAIN("polo", NAVY, WHITE, "longs", { glasses: "round", glassC: INK })),
+  grown("The media intern", "The media intern", 66, 135, "#a87450", "f", ["wavy", "#35231a"], -0.5, PLAIN("jacket", "#4a6a7a", CREAM, "longs"), { her: true }),
+  grown("The old gate man", "The old gate man", 68, 175, "#603a26", "k", ["shaved", SALT], 1, PLAIN("jacket", BROWN, SAND, "longs"), { beard: "beard" }),
+  grown("The massage therapist", "The massage therapist", 65, 150, "#d08f62", "f", ["bigcurl", "#4f3322"], 0.5, PLAIN("tee", SLATE, WHITE, "track"), { her: true }),
+  grown("A man with his son", "A man with his son", 70, 195, "#6f442d", "e", ["crew", "#15110f"], 0.45, PLAIN("zipped", "#69704a", SAND, "longs"), { beard: "circle" }),
 ];
 /** Two of them are people the story has already made. */
 const SAME: Readonly<Record<string, TaleFace>> = { "The barber": BARBER, "Man in chair two": CHAIR, "The man": THE_MAN };

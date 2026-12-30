@@ -1,5 +1,6 @@
 /** Career story · the small things of a nfl league season that nothing else is told in (../../tale/spare.ts): the ones both sports have and two of this one. Pure. */
 import { spares, type Spare } from "../../tale/spare";
+import { LATE } from "../../tale/spare-late";
 import { QUIET } from "../../tale/spare-quiet";
 import { SHARED } from "../../tale/spare-shared";
 import type { TalePack } from "../../tale/types";
@@ -15,4 +16,4 @@ const OWN: Spare[] = [
     lines: [snap("I've been on this team three years. Do you know my name?"), snap("It's okay. If people know it, it means I did something wrong.")],
     say: [["Of course I know it.", [see("He waits, very politely."), snap("That's all right. The kicker had to read it off my locker.")]], ["Tell me. I want to know.", [snap("It's Ted. Nobody's asked since my first day, so that was nice.")]]] },
 ];
-export const SPARE: TalePack = { people: () => [], quiet: [], moments: spares("nfl", [...SHARED, ...QUIET, ...OWN]) };
+export const SPARE: TalePack = { people: () => [], quiet: [], moments: spares("nfl", [...SHARED, ...QUIET, ...LATE, ...OWN]) };
