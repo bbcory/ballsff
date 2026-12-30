@@ -7,12 +7,12 @@
  */
 import type { CareerPlayer, Fact, Todo } from "../../contract";
 import { overallNow } from "./roster";
-import { school, schoolsIn } from "./schools";
+import { rivalOf, school, schoolsIn } from "./schools";
 import { newRun, otherHs, hsTeam, weekOptions, castName, setPerson } from "./run";
 import type { HsState, NflWorld, SchedGame } from "./state";
 import { doneWith } from "../tale/friend";
 import { clamp, rngFor } from "./util";
-import { OFFERS, OPEN, poorNight } from "../../prospect";
+import { didOf, OFFERS, offersBy, offersNew, OPEN, poorNight, starsOver, type Night } from "../../prospect";
 import { STARTERS_AT, promisedAt, spotAt } from "./college";
 
 const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
@@ -76,6 +76,7 @@ export const OFFER_AT = 62;
 /** Nobody picked where he comes from: how many schools have offered by now (prospect.ts), from those that want him most. None before his first game, half of them after it; a camp can bring one more. */
 const offersDue = (w: NflWorld, hs: HsState) => {
   if (!w.prospect) return 0;
+  if (offersNew()) return offersBy(starsShown(hs.stars), w.prospect.nights.length, hs.run.games.length) + (hs.camps?.length ?? 0);
   const all = hs.run.games.every((g) => g.res), camps = hs.camps?.length ?? 0, last = w.prospect.nights.at(-1);
   const due = Math.round(OFFERS[starsShown(hs.stars) as 2]! * (all ? 1 : 0.5)) + camps;
   // (A D or an F brings none: what he held before it stays. Nobody is left without one at the end.)
@@ -94,7 +95,7 @@ export function createHs(w: NflWorld, p: CareerPlayer): HsState {
   const team = hsTeam(rng, p.town || "Central");
   const str = o.team;
   const games: SchedGame[] = [];
-  const count = w.short ? SHORT_HS_GAMES : HS_GAMES;
+  const count = w.short && !offersNew() ? SHORT_HS_GAMES : HS_GAMES;
   for (let i = 0; i < count; i++) {
     // (Nobody twice in a season; in the short one no town twice either: the Oak Grove Wildcats one week and the Oak Grove Spartans the next read as one school.)
     let vs = otherHs(rng, p.town);
@@ -123,6 +124,7 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
       continue;
     }
     hs.interest[s.ab] = v;
+    if (hs.pulled?.includes(s.ab)) continue;
     if (w.origin !== OPEN && v >= OFFER_AT && !hs.offers.includes(s.ab)) {
       hs.offers.push(s.ab);
       fresh.push(s.ab);
@@ -143,6 +145,68 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
   hs.offers.sort((a, b) => school(b).p - school(a).p || a.localeCompare(b));
   for (const ab of fresh.sort((a, b) => school(b).p - school(a).p)) facts.push({ k: "offer", v: ab, t: `${school(ab).name} offered` });
   return fresh;
+}
+
+/**
+ * What else is going on with the schools after a game, each said with its reason (new offers rule): a rival of one he holds
+ * comes in, one is still making up its mind, and late in the year one gives his spot to somebody else.
+ */
+export function courtNews(w: NflWorld, hs: HsState): string[] {
+  if (!offersNew()) return [];
+  const out: string[] = [], played = hs.run.games.filter((g) => g.res).length, total = hs.run.games.length;
+  const last = hs.offers.map((ab, i) => [ab, hs.offers.slice(0, i).find((x) => rivalOf(ab, x))] as const).find(([, r]) => r);
+  if (played === 2 && last) out.push(`${school(last[0]).name} and ${school(last[1]!).name} both offered. They're rivals, and each knows about the other.`);
+  if (played === total - 1 && hs.offers.length >= 10) {
+    const held = new Set([...hs.visits, ...(hs.top3 ?? []), ...(hs.kept ?? [])]);
+    const gone = hs.offers.filter((ab) => !held.has(ab)).sort((a, b) => (hs.interest[a] ?? 0) - (hs.interest[b] ?? 0) || a.localeCompare(b))[0];
+    if (gone) {
+      hs.offers.splice(hs.offers.indexOf(gone), 1);
+      (hs.pulled ??= []).push(gone);
+      out.push(`${school(gone).name} pulled their offer. Another kid at your spot committed.`);
+    }
+  }
+  if (played < total) {
+    const next = Object.entries(hs.interest).filter(([ab, v]) => v >= SOME && !hs.offers.includes(ab) && !hs.pulled?.includes(ab)).sort((a, b) => school(b[0]).p - school(a[0]).p || a[0].localeCompare(b[0]))[0];
+    if (next) out.push(`${school(next[0]).name} wants one more look before they offer.`);
+  }
+  return out;
+}
+
+/**
+ * A high school career already under way, not signed, taken onto the new rule as it is opened: the games he didn't have are added,
+ * and the ones he played are judged again from their box scores, which the save keeps. His stars and offers only go up.
+ */
+export function moreGames(w: NflWorld, p: CareerPlayer) {
+  const hs = w.hs;
+  if (!offersNew() || w.stage !== "hs" || !hs || hs.signed || w.origin !== OPEN || hs.run.games.length >= HS_GAMES) return;
+  const rng = rngFor(w.seed, "more-hs"), games = hs.run.games, had = games.length;
+  // (The last one stays rivalry night: the new weeks go in ahead of it, or after it once it is played.)
+  const after = games.every((g) => g.res) ? had : had - 1;
+  const more: SchedGame[] = [];
+  for (let i = 0; i < HS_GAMES - had; i++) {
+    let vs = otherHs(rng, p.town);
+    for (let k = 0; k < 12 && (vs.name === hs.team.name || [...games, ...more].some((g) => g.vs.ab === vs.ab || g.vs.name === vs.name)); k++) vs = otherHs(rng, p.town);
+    more.push({ id: `g:${w.start}:hs:${had + i + 1}`, when: after === had ? `Playoff week ${i + 1}` : `Week ${had + i}`, vs, str: Math.round(hs.str - 5 + rng.next() * 10), home: i % 2 === 0, kind: "reg" });
+  }
+  games.splice(after, 0, ...more);
+  hs.kept = [...hs.offers];
+  // (A top three named out of the few he had is asked again once there are more.)
+  hs.top3 = null;
+  const nights = w.prospect?.nights ?? [];
+  games.filter((g) => g.res).forEach((g, i) => {
+    const n = nights[i];
+    const line = hs.run.boxes?.[g.id]?.us.find((x) => x.me)?.stats;
+    if (n && line) Object.assign(n, nightDone(p, line, g));
+  });
+  if (!nights.length) return;
+  delete w.prospect!.id;
+  hs.stars = Math.max(hs.stars, starsOver(nights));
+  refreshInterest(w, hs, p, []);
+}
+
+/** The parts of a night the new rule adds: what he did, whether they won, and how much better the other side was. */
+export function nightDone(p: CareerPlayer, stats: Record<string, number>, g: SchedGame): Pick<Night, "did" | "won" | "opp"> {
+  return { did: didOf("nfl", p.pos, stats), won: !!g.res?.won, opp: g.str - 52 };
 }
 
 /** How much more a school wants him once its coaches have seen him at a camp. */

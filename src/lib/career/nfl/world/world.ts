@@ -19,9 +19,9 @@ import { COLLEGE_SCENES } from "./scenes-college";
 import { HS_SCENES } from "./scenes-hs";
 import { PRO_SCENES } from "./scenes-pro";
 import { dropGuy, guysAfterDraft, guysAfterGame, linkOf, guysCollegeSeason, guysEnterClass, guysOnTransfer, guysToCollege, guysView, pitchAct, pitchTodo, seatGuys, starGuy } from "./guys";
-import { ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown, START_GAP } from "./hs";
+import { courtNews, moreGames, nightDone, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown, START_GAP } from "./hs";
 import { growth } from "../engine/growth";
-import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, OPEN, PROSPECT, starsFrom } from "../../prospect";
+import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, offersNew, OPEN, PROSPECT, starsFrom, starsOver, type Night } from "../../prospect";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
@@ -749,7 +749,12 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       readGame(w, p.pos, g.id, r, true, g.vs.name, linkOf);
       guysAfterGame(w, p, r.box, r.grade, notes);
       const before = starsShown(hs.stars);
-      if (w.origin === OPEN) {
+      if (w.origin === OPEN && offersNew()) {
+        const night: Night = { ...nightOf("nfl", p.pos, r, growth.hand), ...nightDone(p, r.stats, g) };
+        const nights = (w.prospect ??= { nights: [] }).nights;
+        nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length - (hs.camps?.length ?? 0) } : night);
+        hs.stars = starsOver(nights);
+      } else if (w.origin === OPEN) {
         const night = p.scouts ? fairNight(nightOf("nfl", p.pos, r, growth.hand), r) : nightOf("nfl", p.pos, r, growth.hand);
         (w.prospect ??= { nights: [] }).nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length - (hs.camps?.length ?? 0) } : night);
         hs.stars = clamp(hs.stars + starsFrom(night), 1.5, 5);
@@ -762,6 +767,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       }
       const fresh = refreshInterest(w, hs, p, facts);
       if (fresh.length) notes.push(`New offer${fresh.length > 1 ? "s" : ""}: ${fresh.slice(0, 3).map((ab) => school(ab).name).join(", ")}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ""}.`);
+      notes.push(...courtNews(w, hs));
       if (w.prospect && !w.prospect.id && hs.run.games.every((x) => x.res)) {
         const id = nameOf(w.prospect.nights, after);
         w.prospect.id = player.origin = id;
@@ -1104,7 +1110,10 @@ export const footballWorld: WorldKit<NflWorld> = {
   scenes: [...HS_SCENES, ...COLLEGE_SCENES, ...PRO_SCENES],
   coaching: coachingOf,
   nudge: nudgeOf,
-  mend: (w, p) => fitNumbers(w, p.num),
+  mend: (w, p) => {
+    fitNumbers(w, p.num);
+    moreGames(w, p);
+  },
   card: cardOf,
 };
 
