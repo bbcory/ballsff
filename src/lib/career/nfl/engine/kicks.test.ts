@@ -21,11 +21,13 @@ function game(pos: FootballPos, n: number, on: boolean) {
   }
   return { seen, plays: s.game.plays };
 }
-afterEach(() => void (KICKS.honest = false));
+afterEach(() => void (KICKS.honest = true));
 
 describe("the coach's fourth down", { timeout: 120_000 }, () => {
-  it("off, a game is exactly what it was", () => {
-    expect(KICKS.honest).toBe(false);
+  it("is on (Cory, Dec 30, 2026); switched off, a game is exactly what it was", () => {
+    expect(KICKS.honest).toBe(true);
+    expect(game("WR", 3, true).plays).not.toEqual(game("WR", 3, false).plays);
+    KICKS.honest = false;
     expect(game("WR", 3, true).plays).toEqual(game("WR", 3, false).plays);
   });
   it("on, both teams kick when his rule says so, and nobody is handed the down before a kick", () => {
@@ -44,11 +46,16 @@ describe("the coach's fourth down", { timeout: 120_000 }, () => {
       expect(seen).toBeLessThanOrEqual(kicks);
     }
   });
-  it("the kick he sees is the one right after his down", () => {
+  it("the kick he sees is the one right after his down, and says what it was for", () => {
     const at = { q: 2, t: 100, o: 0 as const, dn: 4, tg: 8, yl: 30, y: 0 };
-    const punt = { ...at, k: "punt" as const, txt: "R. Lyle punts 41 yards, fair catch" }, run = { ...at, dn: 1, k: "run" as const, txt: "" }, flag = { ...at, k: "pen" as const, txt: "" };
-    expect(kickAfter([punt, run], 0)).toMatchObject({ kind: "punt", ours: true, far: 41, togo: 8, yl: 30 });
-    expect(kickAfter([flag, { ...punt, k: "fgx", yl: 70, txt: "K. Bell 47-yard field goal is NO GOOD" }], 1)).toMatchObject({ kind: "fg", ours: false, good: false, far: 47 });
-    expect([kickAfter([run, punt], 0), kickAfter([], 0)]).toEqual([null, null]);
+    const punt = { ...at, k: "punt" as const, txt: "R. Lyle punts 41 yards, returned 9 yards" }, run = { ...at, dn: 1, k: "run" as const, txt: "" }, flag = { ...at, k: "pen" as const, txt: "" };
+    expect(kickAfter([run, punt, run], 1, 0)).toMatchObject({ kind: "punt", ours: true, far: 41, togo: 8, yl: 30, back: 9, touchback: false, forWhat: null });
+    expect(kickAfter([{ ...punt, txt: "R. Lyle punts 70 yards, touchback" }], 0, 0)).toMatchObject({ back: null, touchback: true });
+    expect(kickAfter([flag, { ...punt, k: "fgx", yl: 70, txt: "K. Bell 47-yard field goal is NO GOOD" }], 0, 1)).toMatchObject({ kind: "fg", ours: false, good: false, far: 47 });
+    expect([kickAfter([run, punt], 0, 0), kickAfter([], 0, 0)]).toEqual([null, null]);
+    // Late: three down ties it, one down wins it, ahead it is only three more.
+    const late = (s: [number, number]) => kickAfter([{ ...run, s }, { ...at, q: 4, t: 3, dn: 2, k: "fg", txt: "K. Bell 40-yard field goal is GOOD", s: [s[0] + 3, s[1]] }], 1, 0)!;
+    expect([late([14, 17]), late([16, 17]), late([20, 17]), late([10, 17])].map((k) => k.forWhat)).toEqual(["tie", "win", null, null]);
+    expect(late([16, 17]).togo).toBe(0);
   });
 });

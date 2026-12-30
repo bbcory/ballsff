@@ -6,10 +6,11 @@ import { CareerSession, type KeptDown } from "./session";
 export interface Opts {
   arcade: boolean;
   rotate: boolean;
+  kicks?: boolean;
 }
 
 function fresh(ask: GameAsk, o: Opts): CareerSession {
-  const s = new CareerSession(ask, { rotate: o.rotate, kicks: o.arcade });
+  const s = new CareerSession(ask, { rotate: o.rotate, kicks: !!o.kicks });
   if (o.arcade) s.arcade = [0, 0];
   return s;
 }
@@ -29,12 +30,12 @@ function again(n: Night): CareerSession | null {
 
 export function openSession(ask: GameAsk, o: Opts): CareerSession {
   const kept = keptNight(nightOf(ask));
-  return (kept && again(kept)) ?? fresh(ask, o);
+  return (kept && again(kept)) ?? fresh(ask, { ...o, kicks: o.arcade });
 }
 
 /** Write down where it is; `last` is a down that is over and not yet booked. */
 export function keepSession(ask: GameAsk, o: Opts, s: CareerSession, last?: KeptDown | null) {
-  writeNight({ of: nightOf(ask), ask, arcade: o.arcade, rotate: o.rotate, downs: last ? [...s.downs, last] : s.downs, at: [...s.score, s.game.q, s.game.clock], ...(last ? { open: true } : {}) });
+  writeNight({ of: nightOf(ask), ask, arcade: o.arcade, rotate: o.rotate, ...(s.kicks ? { kicks: true } : {}), downs: last ? [...s.downs, last] : s.downs, at: [...s.score, s.game.q, s.game.clock], ...(last ? { open: true } : {}) });
 }
 
 /** "Sim it" on a game left in the middle: the coaches play the rest. */

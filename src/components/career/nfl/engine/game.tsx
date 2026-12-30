@@ -19,6 +19,7 @@ import { LineBar, MotionTell, type Tray } from "@/components/rebuild/gameday/lin
 import { gearComing } from "@/components/rebuild/gameday/gear3d";
 import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
 import { TakeoverOn } from "./takeover-on";
+import type { Kick } from "@/lib/career/nfl/engine/kicks";
 import { KickWatch } from "./kick-watch";
 import { Sideline } from "./sideline";
 import { MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
@@ -131,6 +132,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   // At the line (a quarterback his coach trusts): the open tray, and whose route is being changed.
   const [tray, setTray] = useState<Tray>(null);
   const [gone, setGone] = useState(false);
+  const [kick, setKick] = useState<Kick | null>(null);
   const [shown, setShown] = useState(false);
   const [picked, setPicked] = useState<Slot | null>(null);
   const [, bump] = useState(0);
@@ -204,14 +206,16 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     setReady(false);
     setTray(null);
     setPicked(null);
+    // (Arcade: the kick that ended his series, or the game: lib/career/nfl/engine/kicks.ts.)
+    const end = b ? (b.kick ?? null) : sess.lastKick;
+    setKick(end);
     if (!b) {
       final.current = sess.result();
       setBeat(null);
-      setStage("final");
+      setStage(end && sess.arcade ? "kick" : "final");
     } else {
       setBeat(b);
-      // (Arcade: the kick that ended his series, if that is switched on: lib/career/nfl/engine/kicks.ts.)
-      if (b.kick && sess.arcade) setStage("kick");
+      if (end && sess.arcade) setStage("kick");
       else goOn(b);
     }
   };
@@ -465,15 +469,15 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
       </Screen>
     );
   }
-  if (!beat || !down || !q) return <Screen team={us} className="bg-background">{header}</Screen>;
-  if (stage === "kick" && beat.kick) {
-    const [mine, theirs] = [sess.game.L[ask.home ? 0 : 1], sess.game.L[ask.home ? 1 : 0]], k = beat.kick;
+  if (stage === "kick" && kick) {
+    const [mine, theirs] = [sess.game.L[ask.home ? 0 : 1], sess.game.L[ask.home ? 1 : 0]], k = kick;
     return (
       <Screen team={us} leaveNote={leaveNote} className="bg-background">
-        <KickWatch key={sess.reports.length} kick={k} kit={k.ours === onD ? kickKit : kit} who={k.ours ? { off: mine, def: theirs } : { off: theirs, def: mine }} onDone={() => goOn(beat)} />
+        <KickWatch key={sess.reports.length} kick={k} kit={k.ours === onD ? kickKit : kit} who={k.ours ? { off: mine, def: theirs } : { off: theirs, def: mine }} onDone={() => (beat ? goOn(beat) : setStage("final"))} />
       </Screen>
     );
   }
+  if (!beat || !down || !q) return <Screen team={us} className="bg-background">{header}</Screen>;
   if (stage === "play" || stage === "after") left.current = { down, career, score: [g.score[0], g.score[1]], q: q.q, clock: q.clock };
   // On the sideline the field behind is the play he just came off, never the next one with him already lined up in it.
   const was = stage === "sideline" ? left.current : null;

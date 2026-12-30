@@ -10,7 +10,12 @@ import { tables } from "@/lib/career/nfl/engine/tables";
 import { makeRng } from "@/lib/games/rng";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
 import { REC_IDS, TE_IDS } from "@/lib/rebuild/play/takes/rec";
+import { MINDED } from "@/lib/career/nfl/engine/me";
+import { GOAL } from "@/lib/rebuild/play/goal";
+import { DEEP, LANE } from "@/lib/rebuild/play/sight";
+import { CATCH_CAP } from "@/lib/rebuild/play/takes/rec";
 import { recThumb } from "./rec-thumb";
+import { knows } from "./takeover-down";
 import { thumbDown } from "./thumbs";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [pos = "WR", id = "main.hands", thumb = "0.55", N0 = "2", first = "0", mode = "full", level = "pro"] = process.argv.slice(2), skill = Number(thumb), N = Number(N0), GAMES = 17;
@@ -25,8 +30,14 @@ const what = pos === "WR" ? (REC_IDS as any)[id] : pos === "TE" ? (TE_IDS as any
 const SCRIM = new Set(["run", "pass", "inc", "sack", "int", "fum"]);
 console.log("PLAYER", pos, id, mode, level, "thumb", skill, "overall", t.overall(now));
 const RANGE = { QB: ["pyd", "ptd", "int", "ryd"], RB: ["ryd", "rtd", "car", "recyd"], WR: ["recyd", "rectd", "rec"], TE: ["recyd", "rectd", "rec"], LB: ["tkl", "sack", "dint", "ff"] } as Record<string, string[]>;
-for (const on of [false, true]) {
-  KICKS.honest = on;
+// FIVE=1: with the kicks on, the five changes that wait for Cory's word: none of them, each by itself, all.
+const WAIT: Record<string, () => void> = { lane: () => void (LANE.honest = true), safety: () => void (DEEP.honest = true), goal: () => void (GOAL.honest = true), minded: () => void (MINDED.honest = true), cap: () => void (CATCH_CAP.on = true) };
+const arms = !process.env["FIVE"] ? ["today", "KICKS"] : pos === "RB" ? ["none", "lane", "safety", "goal", "minded", "all"] : ["none", "cap"];
+for (const arm of arms) {
+  KICKS.honest = arm !== "today";
+  LANE.honest = DEEP.honest = GOAL.honest = MINDED.honest = CATCH_CAP.on = false;
+  if (arm === "all") for (const f of Object.values(WAIT)) f();
+  else WAIT[arm]?.();
   const all: Record<string, number>[] = [];
   for (let y = 0; y < N; y++) {
     const sum: Record<string, number> = {}, add = (k: string, v = 1) => (sum[k] = (sum[k] ?? 0) + v);
@@ -39,10 +50,12 @@ for (const on of [false, true]) {
       const s = new CareerSession({ sport: "nfl", mode, level, seed: 100 + g, player, us: side(g % 32), them: side((g * 7 + 5) % 32), home: i % 2 === 0, role: { starter: true, share: 1 }, trust: 70, chem: 70 } as any, { kicks: true });
       s.arcade = [0, 0];
       if (s.sig?.id !== id) throw new Error(`takeover is ${s.sig?.id}, not ${id}`);
-      const rng = makeRng(g + 9);
+      const rng = makeRng(g + 9), own = makeRng(g + 77);
       for (let b = s.next() as any, n = 0; b && n < 400; b = s.next(), n++) {
         if (s.takeOver()) b = (s as any).beat;
         add("his"), b.q.down === 4 && add("his4"), b.kick && add("seen");
+        // (The back runs where the light is, and knows his takeover.)
+        if (pos === "RB") knows(b.down.sim, "me-1", skill, own, id);
         s.done((what ? recThumb(b.down, skill, rng, what, {}) : thumbDown(b.down, skill, rng)) as any);
       }
       const r = s.result();
@@ -53,6 +66,6 @@ for (const on of [false, true]) {
     all.push(sum);
   }
   const avg = (k: string) => all.reduce((a, x) => a + (x[k] ?? 0), 0) / N, per = (k: string, d = 1) => (avg(k) / GAMES).toFixed(d), top = (k: string) => Math.max(...all.map((x) => x[k] ?? 0));
-  console.log(`COUNT ${pos} ${skill} ${level} ${mode} ${on ? "KICKS" : "today"} | a game: his downs ${per("his")} (fourth ${per("his4")}), all plays ${per("plays")}, went for it ${per("go")}, punts ${per("punts")}, field goals ${per("fg")}/${per("fga")}, kicks seen ${per("seen")} | points ${per("us")}-${per("them")}, wins ${avg("wins").toFixed(1)} of ${GAMES}, grade ${per("grade")} | season ${RANGE[pos]!.map((k) => `${k} ${avg(`s.${k}`).toFixed(1)} best ${top(`s.${k}`)}`).join(", ")}`);
+  console.log(`COUNT ${pos} ${skill} ${level} ${mode} ${arm} ${id} | a game: his downs ${per("his")} (fourth ${per("his4")}), all plays ${per("plays")}, went for it ${per("go")}, punts ${per("punts")}, field goals ${per("fg")}/${per("fga")}, kicks seen ${per("seen")} | points ${per("us")}-${per("them")}, wins ${avg("wins").toFixed(1)} of ${GAMES}, grade ${per("grade")} | season ${RANGE[pos]!.map((k) => `${k} ${avg(`s.${k}`).toFixed(1)} best ${top(`s.${k}`)}`).join(", ")}`);
 }
 process.exit(0);

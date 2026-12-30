@@ -284,6 +284,14 @@ export class CareerSession {
     this.game.advance();
   }
 
+  /** This game is played with the coach's kicks. */
+  get kicks(): boolean {
+    return KICKS.honest && !!this.opts.kicks;
+  }
+  /** The game is over, and a kick right after his last down was the end of it. */
+  get lastKick(): Kick | null {
+    return this.over && this.kicks && this.reports.length ? kickAfter(this.game.plays, this.from, this.side) : null;
+  }
   get over() {
     return this.game.over;
   }
@@ -353,7 +361,7 @@ export class CareerSession {
   private kicking = false;
   private asked(q: Question): string | null | undefined {
     // (The coach is asked before he is: a punt or a field goal is nobody's snap.)
-    if (q.kind === "fourth" && KICKS.honest && this.opts.kicks) {
+    if (q.kind === "fourth" && this.kicks) {
       const call = this.game.fourthDown();
       this.kicking = call !== "go";
       return call;
@@ -517,7 +525,7 @@ export class CareerSession {
     if (this.beat) return this.beat;
     const q = this.game.waiting;
     if (this.game.over || !q) return null;
-    const since = this.sideline(), kick = KICKS.honest && this.opts.kicks && this.reports.length ? kickAfter(this.game.plays.slice(this.from), this.side) : null;
+    const since = this.sideline(), kick = this.kicks && this.reports.length ? kickAfter(this.game.plays, this.from, this.side) : null;
     const seed = mixSeed(this.ask.seed, `down:${this.snapNo}`);
     let options: Pick[] = [];
     let off: Lineup;
