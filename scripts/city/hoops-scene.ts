@@ -114,7 +114,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
     if (i % 2 === 0) ball(crown((i + 0.5) / 12, 3.5)[0], crown((i + 0.5) / 12, 3.5)[1], gz, 0.3, k.paleBulb, { glow: k.bulb, dayGlow: k.paleBulb }, 0);
   }
   await rest();
-  k.G1.wall([-10, 21, gz + 1.5], [10, 21, gz + 1.5], 4.7, M.hoops, { cell: 5, tint: c3(1.9, 1.75, 1.6), glow: c3(2.6, 1.8, 1.1) });
+  // (`flat`: its front looks away from the sun, and by day the letters went blue.)
+  k.G1.wall([-10, 21, gz + 1.5], [10, 21, gz + 1.5], 4.7, M.hoops, { cell: 5, flat: c3(1.2, 1.05, 0.85), tint: c3(1.9, 1.75, 1.6), glow: c3(2.6, 1.8, 1.1) });
   // (And a face of its own for whoever looks back: the one face read mirrored from behind.)
   k.G1.wall([10, 21, gz - 1.5], [-10, 21, gz - 1.5], 4.7, M.hoops, { cell: 5, tint: c3(1.9, 1.75, 1.6), glow: c3(2.6, 1.8, 1.1) });
   halos.push({ at: [0, 23, gz + 2], size: 20, kind: 0, c: c3(0.5, 0.24, 0.1) });

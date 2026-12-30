@@ -9,4 +9,6 @@ export const DUSK = {
   shade: { value: new THREE.Vector3(1, 1, 1) },
   /** Sunlit walls a step back, so that he stands before them. */
   walls: { value: new THREE.Vector3(1, 1, 1) },
+  /** How strong the sun is, 1 at noon to 0 when it's gone: the shadow's sun stands by it (sun.ts). */
+  sun: { value: 1 },
 };

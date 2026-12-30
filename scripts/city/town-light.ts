@@ -15,10 +15,10 @@ export const DAY = {
   /** The full players' own sun (a light of three.js). */
   key: 2.55,
 };
-export const NIGHT = { moonC: c3(0.1, 0.13, 0.2), shade: c3(0.03, 0.04, 0.08), top: c3(0.02, 0.03, 0.06), haze: c3(0.03, 0.045, 0.095), people: { shade: c3(0.05, 0.065, 0.12), rim: c3(0.1, 0.13, 0.22) }, /** How much of a lamp whoever stands under it gets, and how far it carries. */ lamp: 0.62, reach: 1.3 };
+export const NIGHT = { moonC: c3(0.1, 0.13, 0.2), shade: c3(0.03, 0.046, 0.105), top: c3(0.02, 0.034, 0.08), haze: c3(0.03, 0.045, 0.095), people: { shade: c3(0.05, 0.065, 0.12), rim: c3(0.1, 0.13, 0.22) }, /** How much of a lamp whoever stands under it gets, and how far it carries. */ lamp: 0.62, reach: 1.3 };
 /** What the road and pavement get at night away from every lamp. With the walls' own night on flat dark tar, the lower half of an
  * upright phone was black (Cory). Walls, people and sky keep NIGHT. */
-export const NIGHT_ROAD = c3(0.34, 0.39, 0.6);
+export const NIGHT_ROAD = c3(0.12, 0.27, 1.05);
 /** The air: nothing nearer than `clear` fades; past it the far shore goes pale and blue but keeps its outline. */
 export const FAR = { thick: 0.00026, clear: 250 };
 /** Lamps: a bulb is a point with a small halo; what it lights is the ground, not the air. */
