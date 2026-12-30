@@ -14,8 +14,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: faces, version: builder, n: 1, only: true, sha: 754c78366ac301e96bb8a982d17d365766d637ea, sha2: 398b29de0c6d210c2033794e4b61322583b6d493 }
-          - { kind: faces, version: hoops-gym, n: 1, sha: 754c78366ac301e96bb8a982d17d365766d637ea, sha2: 398b29de0c6d210c2033794e4b61322583b6d493 }
+          - { kind: cross, version: town, n: 1, sha: 9c2442604d9e03dab05e66f5fac84edf352f2b27 }
+          - { kind: cross, version: town, n: 2, sha: 9c2442604d9e03dab05e66f5fac84edf352f2b27 }
+          - { kind: load, version: live-vs-town, n: 1, times: 6, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 9c2442604d9e03dab05e66f5fac84edf352f2b27 }
+          - { kind: cross, version: town-north, n: 1, tour: true, only: true, sha: 9c2442604d9e03dab05e66f5fac84edf352f2b27 }
+          - { kind: cross, version: 7ef-north, n: 1, tour: true, only: true, sha: 7ef743fd259f4267ee6be3fc67c8f5c495713d4f }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -119,6 +122,10 @@ jobs:
         run: |
           dist="$RUNNER_TEMP/built/career"; pub="$GITHUB_WORKSPACE/app/public"
           if [ -d "$RUNNER_TEMP/built/other" ]; then dist="$RUNNER_TEMP/built/other"; pub="$GITHUB_WORKSPACE/app2/public"; fi
+          if [ -n "${{ matrix.only }}" ]; then
+            for h in day night; do HOUR=$h GYM=1 CROSSINGS=1 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/gym-$h.log"; done
+            exit 0
+          fi
           for h in day night; do
             HOUR=$h SHOTS=1 CROSSINGS=4 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/$h.log"
             HOUR=$h GYM=1 CROSSINGS=1 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/gym-$h.log"

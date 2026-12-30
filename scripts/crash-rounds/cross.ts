@@ -228,6 +228,28 @@ if (process.env["GYM"] && !dead && (await at())?.part === "hoops") {
   await thumb("pointerup", tx, ty);
   shooting = false; await pictures;
   if (!coral) console.log(`SUMMARY north: never got to Coral (${JSON.stringify(await at())})`);
+  // (Then each other crossing once at a run: the thumb held from start to arrival, a picture each half second through it and three seconds after.)
+  for (const want of ["hoops", "coral", "field", "coral"]) {
+    const from = (await at())?.part;
+    if (!coral || dead || !from || from === want) continue;
+    const t1 = Date.now(), side = from === "coral" ? (want === "hoops" ? 9 : -9) : 0, way = [[0, -10], [side, 12], [side, 60]] as const;
+    let on = true, j = 0, leg = 0, over = 0;
+    const film = (async () => { while (on && j < 60) { const ms = Date.now() - t1, pic = await p.screenshot({ scale: "css", timeout: 60000 }).catch(() => null); if (pic) { const name = `${HOUR}-run-${from}-${want}-${String(j++).padStart(2, "0")}`; await Bun.write(`${out}/${name}.png`, pic); seen.push({ name, ms: ms + 1000, png: pic.toString("base64") }); } await p.waitForTimeout(500); } })();
+    await thumb("pointerdown", tx, ty);
+    while (Date.now() - t1 < 90000 && !dead) {
+      const q = await at();
+      if (!q) break;
+      if (q.part === want) { over = Date.now(); break; }
+      const [gx, gz] = way[leg]!, dx = gx - q.x, dz = gz - q.z, l = Math.hypot(dx, dz) || 1, fx = Math.sin(q.yaw), fz = Math.cos(q.yaw);
+      if (leg < 2 && l < 5) leg++;
+      await thumb("pointermove", tx + ((dx * -fz + dz * fx) / l) * 56, ty - ((dx * fx + dz * fz) / l) * 56);
+      await p.waitForTimeout(100);
+    }
+    await thumb("pointerup", tx, ty);
+    await p.waitForTimeout(3000);
+    on = false; await film;
+    console.log(`SUMMARY run ${from}>${want}: ${over ? `over after ${((over - t1) / 1000).toFixed(1)} s` : `never got over (${JSON.stringify(await at())})`}; ${await read()}`);
+  }
 }
 // (All of them on one sheet, and how dark each is: the mean brightness of 255, and the share of nearly black dots.)
 if (seen.length) {
