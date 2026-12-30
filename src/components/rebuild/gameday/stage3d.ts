@@ -910,7 +910,9 @@ export class Rig {
   armsOff(bars: Float64Array | null, dt: number, /** They are his own legs (the ball goes with his hand). */ own = false): void {
     if (!this.ath || (!bars && !this.arms2[0].turn.lengthSq() && !this.arms2[1].turn.lengthSq())) return;
     this.root.updateMatrixWorld(true);
-    const b = this.ath.bones;
+    const b = this.ath.bones, at = b[0]!.matrixWorld.elements;
+    // (From his hips to the other's: a move that travels leaves the place it began at far behind.)
+    if (bars && !own && Math.hypot(at[12]! - bars[0]!, at[14]! - bars[2]!) > 1.5) bars = null;
     armOff([b[BI.armp]!, b[BI.armp + 1]!, b[BI.handp]!], bars, this.arms2[0], dt, own);
     armOff([b[BI.armn]!, b[BI.armn + 1]!, b[BI.handn]!], bars, this.arms2[1], dt, own);
   }
@@ -4939,7 +4941,7 @@ export class Stage {
       // (The runner's own arms, when a knee comes up high: past his leg, not through his pants.)
       if (rig === him) rig.armsOff(up && e.pose !== "down" && !/^(tk|ly|th|ct|cl)/.test(rig.doing) ? his : null, dt, true);
       if (!it || e.side === it.side) continue;
-      const miss = up && !rig.lying && (/^tkWh/.test(rig.doing) || !/^(tk\w+[bcd]|sack|ly|rb|ko|th)/.test(rig.doing)) && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 1.8;
+      const past = /^tkWh/.test(rig.doing), miss = up && (past ? rig.through < 0.6 : !rig.lying && !/^(tk\w+[bcd]|sack|ly|rb|ko|th)/.test(rig.doing)) && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 6;
       rig.armsOff(miss ? his : null, dt);
     }
   }

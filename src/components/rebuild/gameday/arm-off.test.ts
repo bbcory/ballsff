@@ -47,4 +47,15 @@ describe("an arm that reaches past the runner", () => {
     const [e, h] = [bones[1], bones[2]].map((o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld)) as [THREE.Vector3, THREE.Vector3];
     for (const x of [0.02, 0.24]) for (let i = 0; i <= 20; i++) { const p = e.clone().lerp(h, (i / 20) * 1.33); if (p.y > 0.6 && p.y < 1.35) expect(Math.hypot(p.x - x, p.z - 0.5)).toBeGreaterThan(0.1); }
   });
+  it("keeps the glove of one who misses on his own side of the runner, not across his far leg", () => {
+    // The runner's middle half a yard before the shoulder, no leg in the way of the arm just there.
+    const him = new Float64Array(30).fill(99);
+    him.set([0, 1, 0.55, 0, 1.4, 0.55], 0);
+    const glove = (b: readonly THREE.Object3D[]) => { const [e, h] = [b[1]!, b[2]!].map((o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld)) as [THREE.Vector3, THREE.Vector3]; return h.clone().addScaledVector(h.clone().sub(e).normalize(), 0.1); };
+    const a = armFor();
+    let bones = arm(0.3);
+    for (let i = 0; i < 30; i++) (bones = arm(0.3)), armOff(bones, him, a, 1 / 60);
+    const g = glove(bones), d = Math.hypot(0.3, 0.55);
+    if (Math.hypot(g.x, g.z - 0.55) < 0.6 && g.y > 0.45) expect((g.x * 0.3 + (g.z - 0.55) * -0.55) / d).toBeGreaterThan(0.25);
+  });
 });

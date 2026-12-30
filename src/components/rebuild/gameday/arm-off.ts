@@ -39,11 +39,20 @@ function inside(p: THREE.Vector3, q: THREE.Vector3, bars: Float64Array): number 
   }
   return most;
 }
+/** On his side of the runner: how far in front of the runner's middle, seen from him, his glove at least stays (yards), so that it never lies across the runner's far leg as if it came out of it. */
+const SIDE = 0.3;
+/** How much too far across the runner a glove at `q` is, for a man whose shoulder is at `s` (yards; 0: not at all). */
+function across(s: THREE.Vector3, q: THREE.Vector3, bars: Float64Array): number {
+  if (thick === OWN) return 0;
+  const [sx, sz, x, z] = [s.x - bars[0]!, s.z - bars[2]!, q.x - bars[0]!, q.z - bars[2]!], far = Math.hypot(sx, sz) || 1;
+  if (Math.hypot(x, z) > 0.6 || q.y > bars[1]! + 0.95 || q.y < bars[1]! - 0.55) return 0;
+  return Math.min(SIDE, far * 0.6) - (x * sx + z * sz) / far;
+}
 /** How the arm from shoulder `s` (elbow `e`, wrist `h`) has to be turned so that nothing of its forearm and glove is in `bars`: written to `out` (axis times angle). */
 export function wayRound(s: THREE.Vector3, e: THREE.Vector3, h: THREE.Vector3, bars: Float64Array, arm: Arm, out: THREE.Vector3): THREE.Vector3 {
   out.set(0, 0, 0);
   _h.subVectors(h, e).normalize().multiplyScalar(GLOVE).add(h);
-  if (inside(e, _h, bars) <= 0) {
+  if (Math.max(inside(e, _h, bars), across(s, _h, bars)) <= 0) {
     // (Clear by itself. Only then may it think again next time.)
     if (arm.turn.lengthSq() < 1e-4) arm.way = -1;
     return out;
@@ -61,7 +70,7 @@ export function wayRound(s: THREE.Vector3, e: THREE.Vector3, h: THREE.Vector3, b
       const angle = (n / STEPS) * FAR;
       if (angle + mind >= best) break;
       _q.setFromAxisAngle(_p.copy(_x).multiplyScalar(Math.cos(a)).addScaledVector(_y, Math.sin(a)), angle);
-      const deep = inside(_p.subVectors(e, s).applyQuaternion(_q).add(s), _q1.subVectors(_h, s).applyQuaternion(_q).add(s), bars);
+      const deep = Math.max(inside(_p.subVectors(e, s).applyQuaternion(_q).add(s), _q1.subVectors(_h, s).applyQuaternion(_q).add(s), bars), across(s, _q1, bars));
       if (deep > 0 && deep >= least - 0.02) continue;
       if (deep > 0) {
         // (Not clear, but better than anything so far: taken if nothing is.)
@@ -83,7 +92,7 @@ export function armOff(bones: readonly [THREE.Object3D, THREE.Object3D, THREE.Ob
   if (bars) wayRound(_s.setFromMatrixPosition(upper.matrixWorld), _e.setFromMatrixPosition(lower.matrixWorld), _hand.setFromMatrixPosition(hand.matrixWorld), bars, arm, _want);
   else (_want.set(0, 0, 0), (arm.way = -1));
   // (Quickly there, slowly back: an arm glides.)
-  arm.turn.lerp(_want, 1 - Math.exp(-(_want.lengthSq() > arm.turn.lengthSq() ? 30 : 7) * dt));
+  arm.turn.lerp(_want, 1 - Math.exp(-(_want.lengthSq() > arm.turn.lengthSq() ? 60 : 7) * dt));
   const far = arm.turn.length();
   if (far < 0.003) return (arm.turn.set(0, 0, 0), false);
   _q.setFromAxisAngle(_x.copy(arm.turn).multiplyScalar(1 / far), far);
