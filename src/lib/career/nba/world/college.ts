@@ -291,7 +291,7 @@ export function collegeAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: Game
   const us = side(a.name, a.ab, a.c, a.c2, [mePlayer(p), ...squadPlayers(w)]);
   const them = side(b.name, b.ab, b.c, b.c2, rosterAt(w, g.opp));
   const seed = mixSeed(w.seed, `cg:${w.season}:${i}`);
-  return { sport: "nba", mode, level: "college", seed, player: p, us, them, home: g.home, role, trust: Math.round(c.tr.hc), chem: Math.round(c.chem), stakes: gameNote(w, g), ...(g.rival || g.k === "ct" || g.k === "nt" ? { big: true } : {}), goals: goalsFor(p, role.share, 40, seed) };
+  return { sport: "nba", mode, level: "college", ...(earn ? { five: true as const } : {}), seed, player: p, us, them, home: g.home, role, trust: Math.round(c.tr.hc), chem: Math.round(c.chem), stakes: gameNote(w, g), ...(g.rival || g.k === "ct" || g.k === "nt" ? { big: true } : {}), goals: goalsFor(p, role.share, 40, seed) };
 }
 
 function record(c: CollegeState, home: number, away: number, res: [number, number], conf: boolean) {

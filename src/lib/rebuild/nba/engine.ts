@@ -310,7 +310,13 @@ export class NGameSim {
   /** Seconds in a period: 12 minutes, or shorter for school games (Career mode). */
   private readonly plen: number;
 
-  constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number } = {}) {
+  /** Career school games only (both left out everywhere else): fouls that put a man out (6), seconds in an overtime (300). */
+  declare readonly foulOut?: number;
+  declare readonly ot?: number;
+
+  constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number; foulOut?: number; ot?: number } = {}) {
+    if (opts.foulOut) this.foulOut = opts.foulOut;
+    if (opts.ot) this.ot = opts.ot;
     this.rng = makeRng(seed);
     this.plen = opts.mins ? (opts.mins / 4) * 60 : PERIOD;
     this.left = this.plen;
@@ -415,13 +421,13 @@ export class NGameSim {
   }
 
   private canPlay(s: Side, i: number): boolean {
-    return s.st[i]![S_PF]! < 6;
+    return s.st[i]![S_PF]! < (this.foulOut ?? 6);
   }
 
   /** Foul trouble: sit a player with too many for this point of the game, unless it's winning time. */
   private inTrouble(s: Side, i: number): boolean {
     const pf = s.st[i]![S_PF]!;
-    if (this.per >= 3) return pf >= 5 && this.left > 360 && this.per === 3;
+    if (this.per >= 3) return pf >= (this.foulOut ?? 6) - 1 && this.left > 360 && this.per === 3;
     return pf >= this.per + 2;
   }
 
@@ -837,7 +843,7 @@ export class NGameSim {
       return;
     }
     this.per++;
-    this.left = this.per >= 4 ? OT : this.plen;
+    this.left = this.per >= 4 ? (this.ot ?? OT) : this.plen;
     for (const s of this.sides) {
       s.q.push(0);
       s.tf = 0;
