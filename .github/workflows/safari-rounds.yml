@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: next8, version: row, sports: nba, n: 3, sha: daa91735568192884de3acf1229b47f292f18c09, sha2: f54dfc3170b37f8c02b6838b90b30a1df87bd51d }
+          - { kind: next8, version: looks, n: 4, sha: f54dfc3170b37f8c02b6838b90b30a1df87bd51d, sha2: 09dc48bd1c2ee45003410bb264449f2df67b5753 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -149,7 +149,13 @@ jobs:
           A="$R/built/career"; AP="$GITHUB_WORKSPACE/app/public"; B="$R/built/other"; BP="$GITHUB_WORKSPACE/app2/public"
           # (Two Macs: one for starts and walks, one for the Gym, the games, the Lot and the Cage; one alone would not finish in time.)
           # (A third Mac: eight games in a row on one page, each sport, the new version.)
-          if [ "${{ matrix.n }}" = 3 ]; then
+          # (A part for pictures alone: what nobody has seen of a new version.)
+          if [ "${{ matrix.n }}" = 4 ]; then
+          bun $T/scored.ts "$B" "$BP" "$R/shots/scored" 2>&1 | tee -a "$R/tour.log"
+          PICS=1 bun $T/row.ts "$B" "$BP" "$R/shots/look" 1 2>&1 | tee -a "$R/tour.log"
+          bun $T/places.ts "$B" "$BP" "$R/shots/places" 2>&1 | tee -a "$R/street.log"
+          GYM=1 CROSSINGS=1 bun $T/cross.ts "$B" "$BP" "$R/shots/city" 2>&1 | grep "^SUMMARY" | tee -a "$R/cross.log"
+          elif [ "${{ matrix.n }}" = 3 ]; then
           SPORTS="${{ matrix.sports }}" bun $T/row.ts "$B" "$BP" "$R/shots/row" 8 2>&1 | tee -a "$R/tour.log"
           elif [ "${{ matrix.n }}" = 1 ]; then
           for s in "coral nfl" "field nfl" "hoops nba"; do set -- $s

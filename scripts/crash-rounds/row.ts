@@ -43,6 +43,15 @@ for (const sport of (process.env["SPORTS"] || "nfl nba").split(" ")) {
     return `contexts ${all.length} of ${(window as any).CTX.length} made, textures ${sum["Texture"] ?? 0}, buffers ${sum["Buffer"] ?? 0}, programs ${sum["Program"] ?? 0}, framebuffers ${sum["Framebuffer"] ?? 0}, renderbuffers ${sum["Renderbuffer"] ?? 0}, canvases on the page ${document.querySelectorAll("canvas").length}`;
   });
   let n = 0, steps = "";
+  // (PICS=1: the pictures nobody has seen. The loading cover and the message on the way are caught as they pass.)
+  const PICS = !!process.env["PICS"], got = new Set<string>();
+  const once = async (name: string) => { if (got.has(name)) return; got.add(name); await shot(name); console.log(`SUMMARY ${sport} picture: ${name}`); };
+  const watch = PICS ? setInterval(async () => {
+    const text = await p.evaluate(() => document.body.innerText).catch(() => "");
+    if (/Loading the (field|court|game)/i.test(text)) await once("loading");
+    if (await p.locator('[aria-label*="A message on your phone"]').count().catch(() => 0)) await once("ride-message");
+    else if (await button(/^\s*(Tap to go|Put the phone away|Go in)\s*$/i).count().catch(() => 0)) await once("on-the-way");
+  }, 350) : undefined;
   try {
     await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=${sport}`, { timeout: 200000 });
     await button(/^\s*Game\s*$/).waitFor({ timeout: 150000 });
@@ -66,7 +75,8 @@ for (const sport of (process.env["SPORTS"] || "nfl nba").split(" ")) {
       }
       if (!(await inIt.count())) throw new Error(`never got into the game (${steps}); buttons: ${await buttons()}`);
       const after = ((Date.now() - began) / 1000).toFixed(0);
-      for (let i = 0; i < 12; i++) { if (!(await press(button(/^\s*(ready|snap|hike|kick ?off|tip ?off|got it)/i), 800))) await p.mouse.click(780, 320).catch(() => {}); await p.waitForTimeout(1500); }
+      if (PICS) await once("kick-off");
+      for (let i = 0; i < (PICS ? 30 : 12); i++) { if (PICS && i % 3 === 2) await shot(`play-${(i + 1) / 3}`); if (!(await press(button(/^\s*(ready|snap|hike|kick ?off|tip ?off|got it)/i), 800))) await p.mouse.click(780, 320).catch(() => {}); await p.waitForTimeout(1500); }
       if (n === 1 || n === Number(N)) await shot(`game-${n}`);
       await inIt.click({ timeout: 8000, force: true }).catch(() => undefined);
       await p.waitForTimeout(1500);
@@ -86,6 +96,7 @@ for (const sport of (process.env["SPORTS"] || "nfl nba").split(" ")) {
     console.log(`SUMMARY ${sport} game ${n}: FAILED ${String(e.message).slice(0, 400)}${died}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : ""}`);
     await shot("failed");
   }
+  clearInterval(watch);
   await b.close().catch(() => undefined);
 }
 srv.stop(true); process.exit(0);
