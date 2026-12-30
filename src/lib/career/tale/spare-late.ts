@@ -1,4 +1,4 @@
-/** Career story · the spares of a long career: age, the men coming up behind him, what has added up, whether to go on. Only from thirty-one (spare.ts). No sport, play or number. Pure. */
+/** Career story · the spares of a long career: age, the men coming up behind him, what has added up, whether to go on. Late in a career only (spare.ts). No sport, play or number. Pure. */
 import type { TaleLine } from "./types";
 import type { Spare } from "./spare";
 
@@ -18,7 +18,7 @@ const list: Spare[] = [
   { id: "teachme", place: "training", title: "Show me",
     lines: [kid("How do you know where to be before anything happens? I keep showing up after."), kid("I asked a coach and he said watch you.")],
     say: [["Come in early with me.", [kid("How early? Say a number I can live with.")]], ["It took me years.", [kid("I don't have years. They could cut me by spring.")]]] },
-  { id: "jerseys", place: "locker", title: "Spare set",
+  { id: "jerseys", going: true, place: "locker", title: "Spare set",
     lines: [gear("I've ordered your size every summer for a long time now."), gear("Just tell me if I'm ordering it again. I hate sending things back.")],
     say: [["Order it.", [gear("Good. I already did, but it's nice to hear.")]], ["Ask me in June.", [gear("June's when the good thread runs out, but all right.")]]] },
   { id: "locker", place: "locker", title: "Same nail",
@@ -39,7 +39,7 @@ const list: Spare[] = [
   { id: "tape", place: "office", title: "Old tape",
     lines: [media("We found tape of you from your first year. Look how fast you move."), media("I mean, you're still fast. You're a different fast.")],
     say: [["Nice save.", [media("I've been practicing that one all morning.")]], ["Play it again.", [see("You watch a much younger man do something you wouldn't try now."), media("Who's gonna tell him, right?")]]] },
-  { id: "gateman", place: "tunnel", title: "Longer than you",
+  { id: "gateman", going: true, place: "tunnel", title: "Longer than you",
     lines: [gate("I was on this gate before you came. I've seen a lot of last walks."), gate("Most of them don't know it's the last one. That's the part that gets me.")],
     say: [["Would you tell me?", [gate("No sir. But I'd shake your hand a little longer.")]], ["Not this one.", [gate("Good. Then get going, you're letting the cold in.")]]] },
   { id: "son", place: "tunnel", title: "Both of them",
@@ -54,10 +54,10 @@ const list: Spare[] = [
   { id: "resole", place: "home", title: "After this",
     lines: [shoe("So what do you do when you're done? Everybody fixes something."), shoe("I ask because I was a drummer for a long time.")],
     say: [["I haven't thought about it.", [shoe("Think about it some slow afternoon, before somebody else does.")]], ["Sleep for a year.", [shoe("That's about a week's plan. Then you'll want a job.")]]] },
-  { id: "latetalk", place: "bus", title: "How long",
+  { id: "latetalk", going: true, place: "bus", title: "How long",
     lines: [cook("You're up late again. Is it the legs, or is it the big question?"), cook("I did thirty years on this stove and I still ask it.")],
     say: [["It's the big question.", [cook("Then don't answer it tonight. Nothing decided after midnight counts.")]], ["It's the legs.", [cook("Then sit, and put them up on the other chair. I won't tell.")]]] },
 ];
 
-/** From thirty-one, and nobody who has already said this is the last one. */
+/** From thirty, or in the last season. */
 export const LATE: Spare[] = list.map((x) => ({ ...x, late: true }));
