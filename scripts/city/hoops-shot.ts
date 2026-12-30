@@ -8,7 +8,7 @@ mkdirSync(out, { recursive: true });
 const port = Number(process.env.PORT ?? 5397);
 const v = await serveHoops(port);
 const debug = 9391;
-const chrome = Bun.spawn([process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars", `--remote-debugging-port=${debug}`, `--user-data-dir=${out}/profile`, "about:blank"], { stdout: "ignore", stderr: "ignore" });
+const chrome = Bun.spawn([process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--mute-audio", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars", `--remote-debugging-port=${debug}`, `--user-data-dir=${out}/profile`, "about:blank"], { stdout: "ignore", stderr: "ignore" });
 for (let i = 0; i < 80 && !(await fetch(`http://127.0.0.1:${debug}/json/version`).then((r) => r.ok, () => false)); i++) await Bun.sleep(200);
 type Answer = { result?: { value?: unknown }; data?: string };
 const tab = (await (await fetch(`http://127.0.0.1:${debug}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string };

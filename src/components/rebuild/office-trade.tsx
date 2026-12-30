@@ -20,6 +20,7 @@ import type { Pos } from "@/lib/rebuild/types";
 import { dealOffer, decodeDeal, encodeDeal, sameAsset, toggleAsset, type Deal } from "./deal";
 import { Chips, Segmented, TeamMark } from "./kit";
 import { celebrate, Cta, Flag, Ghost, Plate, PlayerRow, SecLink, Section } from "./ui";
+import { stampOf } from "./use-save";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
 
@@ -52,7 +53,7 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
     setShop(null);
     setDeal(next ? encodeDeal(next) : undefined);
   };
-  const rooms = useMemo(() => leagueRooms(save), [save]);
+  const rooms = useMemo(() => leagueRooms(save), [save, stampOf(save)]);
   const offer = d ? dealOffer(me, d) : null;
   const live = !!offer && (offer.give.length > 0 || offer.get.length > 0);
   const verdict = offer && live ? evaluate(save, offer) : null;

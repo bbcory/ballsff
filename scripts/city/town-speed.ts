@@ -11,7 +11,7 @@ const PORT = Number(process.env["PORT"] ?? 5461), DBG = 9500 + Math.floor(Math.r
 type Msg = { id?: number; result?: any; error?: any; method?: string; params?: any };
 for (const way of ways.split(",")) {
   const { sent, stop } = serveTown(out, PORT);
-  const chrome = Bun.spawn([process.env["CHROME"] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars", `--remote-debugging-port=${DBG}`, `--user-data-dir=${tmpdir()}/town-speed-${Date.now()}`, "about:blank"], { stdout: "ignore", stderr: "ignore" });
+  const chrome = Bun.spawn([process.env["CHROME"] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--mute-audio", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars", `--remote-debugging-port=${DBG}`, `--user-data-dir=${tmpdir()}/town-speed-${Date.now()}`, "about:blank"], { stdout: "ignore", stderr: "ignore" });
   for (let i = 0; i < 80 && !(await fetch(`http://127.0.0.1:${DBG}/json/version`).then((r) => r.ok, () => false)); i++) await Bun.sleep(200);
   const tab = (await (await fetch(`http://127.0.0.1:${DBG}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string };
   const ws = new WebSocket(tab.webSocketDebuggerUrl);

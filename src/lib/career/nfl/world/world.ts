@@ -31,6 +31,7 @@ import { SEASON_OVER } from "@/lib/rebuild/season";
 import { yearsLeft } from "@/lib/rebuild/contracts";
 import { makeRoster, meId, overallNow } from "./roster";
 import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf, turn } from "./run";
+import { fitAsk, fitNumbers } from "./nums";
 import { seatRoom } from "../tale/room";
 import { cast } from "../../tale/cast";
 import { FRIEND, beginFriend, readGame, seatAcross, seatHs } from "../tale/friend";
@@ -599,7 +600,7 @@ function retire(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
 // ---------------------------------------------------------------- games
 
 export function askOf(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): GameAsk {
-  const ask = plainAsk(w, p, todo, mode);
+  const ask = fitAsk(w, p, plainAsk(w, p, todo, mode));
   // (The friend looks like himself in the arcade game: on his high school team, and wherever he plays after it.)
   return w.tale ? cast(ask, [[w.stage === "hs" ? w.tale.src : undefined, "manny"], [FRIEND, "manny"]]) : ask;
 }
@@ -1112,15 +1113,18 @@ export const FOOTBALL_ORIGINS = CONTRACT_ORIGINS.map((o) => {
   return { id: o.id, name: o.name, note: mine?.note ?? o.note };
 });
 
+/** Everybody new to a team in this step wears a number that suits him (nums.ts). */
+const suited = (s: Step<NflWorld>, p: CareerPlayer): Step<NflWorld> => (fitNumbers(s.world, s.player?.num ?? p.num), s);
+
 export const footballWorld: WorldKit<NflWorld> = {
   sport: "nfl",
   origins: FOOTBALL_ORIGINS,
   create: createWorld,
   now: nowOf,
-  act: actOn,
+  act: (w, p, todo, input) => suited(actOn(w, p, todo, input), p),
   ask: askOf,
   sim: simOf,
-  played: playedOn,
+  played: (w, p, todo, r) => suited(playedOn(w, p, todo, r), p),
   season: seasonOf,
   history: (w) => w.hist,
   people: peopleOf,
@@ -1133,6 +1137,7 @@ export const footballWorld: WorldKit<NflWorld> = {
   scenes: [...HS_SCENES, ...COLLEGE_SCENES, ...PRO_SCENES],
   coaching: coachingOf,
   nudge: nudgeOf,
+  mend: (w, p) => fitNumbers(w, p.num),
   card: cardOf,
 };
 

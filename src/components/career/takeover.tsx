@@ -90,7 +90,7 @@ export function groundArt(icon: string, i: number): GroundArt | undefined {
 export const sliceIndex = (slices: Pick<Slice, "k">[], k: string | undefined) => Math.max(0, slices.findIndex((s) => s.k === k));
 
 /** In a game: his takeover filling up around its emblem, then burning down while it's on. */
-export function TakeoverMeter({ name, icon, i, fill, on, left, ready, onTap }: { name: string; icon: string; i: number; /** 0…1 */ fill: number; on: boolean; /** While it's on: "3 snaps", "18s". */ left?: string; /** Full and waiting for him: it pulses and says so. */ ready?: boolean; /** With this it is a button while it is ready. */ onTap?: () => void }) {
+export function TakeoverMeter({ name, icon, i, fill, on, left, ready, onTap, mine }: { /** Says it is his own, where the team's FIRE is on the same screen. */ mine?: boolean; name: string; icon: string; i: number; /** 0…1 */ fill: number; on: boolean; /** While it's on: "3 snaps", "18s". */ left?: string; /** Full and waiting for him: it pulses and says so. */ ready?: boolean; /** With this it is a button while it is ready. */ onTap?: () => void }) {
   const R = 22;
   const C = 2 * Math.PI * R;
   const body = (
@@ -103,6 +103,7 @@ export function TakeoverMeter({ name, icon, i, fill, on, left, ready, onTap }: {
         <Emblem icon={icon} i={i} solid={on || !!ready} />
       </span>
       <span className="cr-meter-text">
+        {mine && <small>Your takeover</small>}
         <b>{name}</b>
         <small>{on ? (left ? `On, ${left} left` : "On") : ready ? (onTap ? "Ready. Tap it" : "Ready") : `${Math.round(fill * 100)}%`}</small>
       </span>
@@ -124,12 +125,12 @@ export function TakeoverMeter({ name, icon, i, fill, on, left, ready, onTap }: {
 }
 
 /** The moment it switches on. */
-export function TakeoverCall({ name, icon, i, note, brief }: { name: string; icon: string; i: number; note: string; /** Over live play: it goes away by itself. */ brief?: boolean }) {
+export function TakeoverCall({ name, icon, i, note, brief, mine }: { mine?: boolean; name: string; icon: string; i: number; note: string; /** Over live play: it goes away by itself. */ brief?: boolean }) {
   return (
     <div className="cr-call" data-brief={brief ? "1" : undefined} style={{ "--c": sliceTint(i) } as CSSProperties} role="status">
       <Emblem icon={icon} i={i} solid />
       <span>
-        <small>Takeover on</small>
+        <small>{mine ? "Your takeover is on" : "Takeover on"}</small>
         <b>{name}</b>
         <em>{note}</em>
       </span>

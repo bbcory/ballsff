@@ -16,6 +16,7 @@ import { aiRosterUpkeep } from "@/lib/rebuild/office";
 import { beginOffseason } from "@/lib/rebuild/offseason";
 import { deleteSave, listSaves, loadPack, writeSave, type SaveMeta } from "@/lib/rebuild/store";
 import { measure, NFL_TARGETS, simSeasons, type RealismKey, type RealismReport } from "@/lib/rebuild/realism";
+import { dayWords } from "@/lib/rebuild/day";
 
 type Step = { kind: "home" } | { kind: "start"; slot: number } | { kind: "team"; slot: number; at: "today" | "offseason" };
 
@@ -72,7 +73,7 @@ function StartChoice({ onBack, onPick }: { onBack: () => void; onPick: (at: "tod
       </div>
       {pack && (
         <p className="mt-4 text-center text-[12px] leading-snug text-muted-foreground">
-          League data from {pack.built}. {pack.credit}
+          League data from {dayWords(pack.built)}. {pack.credit}
         </p>
       )}
     </Page>

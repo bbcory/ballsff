@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { myOutfit } from "@/components/park/clothes/mine";
 import { makeRng } from "@/lib/games/rng";
-import { CITY_FRIENDS, cleanGate, cleanSay, cleanThem, friendsOn, GATE, gateHear, gateNow, noGate, SAYS, seatOf, testWire, walkingFrom } from "./city-friends";
+import { bothTeams, picksOne, CITY_FRIENDS, cleanGate, cleanSay, cleanThem, friendsOn, GATE, gateHear, gateNow, noGate, SAYS, seatOf, testWire, walkingFrom } from "./city-friends";
 import { PretendLine } from "./line";
 import { CITY_ROOM, ParkRoom } from "./room";
 
@@ -54,6 +54,29 @@ describe("the City with a friend", () => {
     expect(gateHear({ ...g, mine: "cage", asked: null }, cleanGate({ y: "go", w: 1, gate: "lot", park: "HJKMN" })!, 2, 0).asked).toBeNull();
     expect(gateNow({ ...noGate(), mine: "lot" }, 0)).toEqual({ at: "lot", friends: [], join: null });
     expect(cleanGate({ y: "at", w: 1, gate: "bank" })).toEqual({ y: "at", w: 1, gate: "" });
+  });
+  it("plays two against two when four go in at the Cage", () => {
+    expect([0, 1, 2, 3].map((n) => bothTeams("cage", n))).toEqual([false, false, false, true]);
+    expect(bothTeams("lot", 3)).toBe(false);
+    const line = new PretendLine(makeRng(3), { ms: 75, lost: 0.02 });
+    const rooms = [1, 2, 3, 4].map((k) => new ParkRoom({ wire: line.wire(k), code: "CAGES", me: { id: `id${k}`, name: `P${k}` }, make: k === 1, foe: "night" }));
+    for (let t = 0; t < 14000; t += 100) {
+      line.advance(t);
+      // (The maker's screen says it the moment the room is theirs, before the others are heard.)
+      if (rooms[0]!.state().at === "in") rooms[0]!.setVersus(true);
+      rooms.forEach((r, k) => (k === 0 || t > 6000) && r.tick(t));
+    }
+    const sides = rooms[0]!.state().members.map((m) => m.side ?? 0);
+    expect([sides.filter((s) => s === 0).length, sides.filter((s) => s === 1).length]).toEqual([2, 2]);
+  });
+  it("goes in as a pair at the Lot: the one picked is asked, and nobody else", () => {
+    expect([1, 2, 3].map((n) => picksOne("lot", n))).toEqual([false, true, true]);
+    expect(picksOne("cage", 3)).toBe(false);
+    const go = cleanGate({ y: "go", w: 1, gate: "lot", park: "HJKMN", to: 2 })!;
+    const at = { ...noGate(), mine: "lot" as const };
+    expect(gateNow(gateHear(at, go, 2, 0), 1)).toMatchObject({ join: "HJKMN", from: 1 });
+    expect(gateNow(gateHear(at, go, 3, 0), 1)!.join).toBeNull();
+    expect(cleanGate({ y: "go", w: 1, gate: "lot", park: "HJKMN", to: "2" })).toBeNull();
   });
   it("takes only a number for a wave or a line, never words", () => {
     expect(SAYS[0]).toBe("");

@@ -9,7 +9,7 @@ const v = await createServer({ configFile: false, root: at("."), publicDir: at("
 await v.listen();
 process.on("unhandledRejection", (e) => (console.log(String(e).slice(0, 600)), process.exit(1)));
 const [folder, here] = [process.argv[2], process.platform === "win32"];
-const c = spawn(here ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome", ["--headless=new", ...(here ? ["--no-first-run"] : ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]), "--window-size=1500,1000", "--remote-debugging-port=9237", `--user-data-dir=${tmpdir()}/chrome-cage-men`, "about:blank"], { stdio: "ignore" });
+const c = spawn(here ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome", ["--headless=new", "--mute-audio", ...(here ? ["--no-first-run"] : ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]), "--window-size=1500,1000", "--remote-debugging-port=9237", `--user-data-dir=${tmpdir()}/chrome-cage-men`, "about:blank"], { stdio: "ignore" });
 type Tab = { webSocketDebuggerUrl: string };
 let tab: Tab | undefined;
 for (let i = 0; i < 60 && !tab; i++) try { tab = (await (await fetch("http://127.0.0.1:9237/json/new?about:blank", { method: "PUT" })).json()) as Tab; } catch { await Bun.sleep(500); }

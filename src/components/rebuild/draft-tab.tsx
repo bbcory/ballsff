@@ -18,6 +18,8 @@ import type { Player, Pos } from "@/lib/rebuild/types";
 import "./app/poster-league.css";
 import { Chips, Segmented, TeamMark } from "./kit";
 import { celebrate, Cta, Flag, Ghost, Section, StatStrip, teamVars } from "./ui";
+import { stampOf } from "./use-save";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
 type Work = (label: string, fn: (s: RebuildSave) => void) => void;
@@ -95,7 +97,7 @@ function ScoutingBoard({ save, update, openPlayer }: { save: RebuildSave; update
   const [view, setView] = useState<"board" | "mine">("board");
   const [pos, setPos] = useState<Pos | "all" | "need">("all");
   const y = save.prospects[0]?.pr?.y ?? draftYear(save);
-  const rooms = useMemo(() => leagueRooms(save)[save.team], [save]);
+  const rooms = useMemo(() => leagueRooms(save)[save.team], [save, stampOf(save)]);
   const needs = rooms ? teamNeeds(rooms, 4) : [];
   const needPos = needs.map((n) => n.pos);
   const list = useMemo(() => [...save.prospects].filter((p) => pos === "all" || (pos === "need" ? needPos.includes(p.p) : p.p === pos)).sort((a, b) => (a.pr?.rk ?? 999) - (b.pr?.rk ?? 999)), [save.prospects, pos, save.updated]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -241,8 +243,8 @@ function DraftRoom({ save, update, work, busy, openPlayer }: { save: RebuildSave
   const d = save.draft;
   const slot = onClock(d);
   const [pos, setPos] = useState<Pos | "all" | "need">("all");
-  const rooms = useMemo(() => leagueRooms(save), [save]);
-  const brief = useMemo(() => draftBrief(save, rooms), [save, rooms]);
+  const rooms = useMemo(() => leagueRooms(save), [save, stampOf(save)]);
+  const brief = useMemo(() => draftBrief(save, rooms), [save, rooms, stampOf(save)]);
   if (!d || !slot || !brief) return null;
   const mineOn = userOnClock(save);
   const team = save.teams[slot.own];
@@ -475,7 +477,7 @@ function mineStarLine(save: RebuildSave): string | undefined {
 
 function GradeChip({ g }: { g: string | undefined }) {
   if (!g) return null;
-  const tone = g.startsWith("A") ? "text-primary border-primary/60" : g.startsWith("B") ? "border-border" : g === "C" ? "border-border text-muted-foreground" : "border-destructive/60 text-destructive";
+  const tone = g.startsWith("A") ? "text-primary border-primary/60" : g.startsWith("B") ? "border-border" : (arcadeOn() ? g.startsWith("C") : g === "C") ? "border-border text-muted-foreground" : "border-destructive/60 text-destructive";
   return <span className={`flex h-7 w-8 shrink-0 items-center justify-center border font-display text-base leading-none ${tone}`}>{g}</span>;
 }
 
@@ -487,7 +489,9 @@ function DraftResults({ save, openPlayer }: { save: RebuildSave; openPlayer: (id
   const d = save.draft;
   if (!d) return null;
   const mine = d.slots.filter((s) => s.own === save.team && s.id);
-  const grades = [...classGrades(save)].sort((a, b) => GRADE_ORDER.indexOf(a.grade) - GRADE_ORDER.indexOf(b.grade));
+  // A "C+" the list doesn't know sorted above the A's.
+  const order = arcadeOn() ? ["A+", "A", "B+", "B", "C+", "C", "D", "F"] : GRADE_ORDER;
+  const grades = [...classGrades(save)].sort((a, b) => order.indexOf(a.grade) - order.indexOf(b.grade));
   const my = grades.find((g) => g.t === save.team);
   const place = my ? grades.findIndex((g) => g.t === save.team) + 1 : 0;
   return (
