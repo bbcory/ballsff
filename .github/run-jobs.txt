@@ -1,0 +1,2 @@
+bunx vitest run --testTimeout=90000 2>&1 | grep -E "FAIL|Test Files|Tests |Assert|Expected|Received" | head -40
+NEW=1 SEEDS=25 bun scripts/career-review/offers-count.tmp.ts
