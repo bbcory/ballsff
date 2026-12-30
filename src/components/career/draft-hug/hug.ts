@@ -87,9 +87,12 @@ function sides(p: Person) {
   });
 }
 
-/** Once, before the first moment. */
-export function ready(p: Person) {
-  sides(p);
+/**
+ * Once, before the first moment. `asMade`: his underarm stays as the body moves it. Over a long sleeve the change above drew a sharp-edged
+ * lighter patch on the arm (found filming trailer 3).
+ */
+export function ready(p: Person, asMade = false) {
+  if (!asMade) sides(p);
   p.ath.stop();
   p.ath.play("tl_easy" as never, lengthOf("tl_easy" as never, true), { hold: true, in: 0.01 });
 }

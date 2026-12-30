@@ -52,7 +52,7 @@ export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: Car
       // Given back small: the surface is kept for whoever comes next, size and all, and a whole screen's worth of it stayed for good.
       drop = () => (lent.r.setSize(8, 8, false), view.dispose());
       for (const p of lent.people) p.root.visible = true;
-      ready(him);
+      ready(him, true);
       ready(them);
       const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
       // Alone and close his face came out a shade darker than in the hug: the stage's front lamp (the one out toward us)
