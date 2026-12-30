@@ -861,122 +861,95 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             vec3 grit1 = vec3(0.47, 0.39, 0.27) * (0.9 + 0.2 * vn(vW.xz * 1.3)) * (1.0 + grain * (gh - 0.5) * 0.5);
             c = mix(c, grit1, clamp(sand * 0.88 + thin * 0.35, 0.0, 0.9));
           } else if (way.y < 1.5) {
-            // Hoops: a court painted the length of the street, crisp, on coarse dark tar, worn through and scuffed by shoes.
+            // Hoops: one big court drawing down the street, in the street's own bold teal and red, on dark tar; a few chips and scuffs.
             float on1 = onWay * (1.0 - vKerb) * (1.0 - iron);
-            vec3 tar = vec3(0.235, 0.22, 0.235) * (0.86 + 0.28 * vn(vW.xz * 0.33)) * (1.0 + grain * (gh - 0.5) * 0.45);
-            // (Courts 46 feet long end to end, the first beginning at z 4.5 where the painted one was.)
-            float run = vW.z - 4.5, which = floor(run / 46.0);
-            vec2 q = vec2(vW.x, run - which * 46.0);
-            float half1 = q.y < 23.0 ? q.y : 46.0 - q.y;
+            vec3 tar = vec3(0.14, 0.135, 0.155) * (0.9 + 0.2 * vn(vW.xz * 0.33)) * (1.0 + grain * (gh - 0.5) * 0.4);
+            // (64 feet a court, a red key at each end of it and one great circle in its middle; it begins at z 4.5.)
+            float run = vW.z - 4.5, which = floor(run / 64.0);
+            vec2 q = vec2(vW.x, run - which * 64.0);
+            float half1 = min(q.y, 64.0 - q.y);
             float aa = max(fwidth(vW.x), fwidth(vW.z)) * 0.8 + 0.001;
-            float inside = 1.0 - smoothstep(-aa, aa, abs(q.x) - 11.8);
-            float key = bar1(vec2(q.x, half1), vec2(0.0, 6.3), vec2(4.6, 6.3));
-            float jump = max(length(vec2(q.x, half1 - 12.6)) - 4.6, 12.6 - half1);
-            float ring = length(vec2(q.x, q.y - 23.0)) - 4.4;
-            float arc = max(length(vec2(q.x, half1 - 4.5)) - 9.9, 4.5 - half1);
-            float line1 = min(min(abs(abs(q.x) - 11.0), abs(q.y - 23.0)), min(min(abs(key), abs(jump)), min(abs(ring), abs(arc))));
-            line1 = min(line1, max(abs(abs(q.x) - 9.9), half1 - 4.5));
-            line1 = min(line1, min(half1, 46.0 - half1));
-            vec3 court = mod(which, 2.0) < 0.5 ? vec3(0.09, 0.44, 0.47) : vec3(0.17, 0.3, 0.52);
-            court = mix(court, vec3(0.86, 0.36, 0.22), 1.0 - smoothstep(-aa, aa, min(min(key, jump), ring)));
-            court = mix(court, vec3(0.93, 0.9, 0.82), 1.0 - smoothstep(0.28 - aa, 0.28 + aa, line1));
-            // (Flaked and worn: big scrapes where play is, small chips everywhere.)
-            float flake = smoothstep(0.62, 0.72, vn(vW.xz * 0.55 + 9.0) * 0.55 + vn(vW.xz * 2.6) * 0.3 + vf(vW.xz * 9.0) * 0.15);
-            vec3 laid = mix(tar, court * (0.9 + 0.2 * vn(vW.xz * 0.8)) * (1.0 + grain * (gh - 0.5) * 0.3), inside * (1.0 - flake * 0.75));
-            // Sneaker marks: short bent black scuffs.
-            vec2 ci = floor(vW.xz / 2.6), cf = (vW.xz / 2.6 - ci - 0.5) * 2.6;
+            float inside = 1.0 - smoothstep(-aa, aa, abs(q.x) - 12.2);
+            float key = min(bar1(vec2(q.x, half1), vec2(0.0, 6.5), vec2(5.0, 6.5)), max(length(vec2(q.x, half1 - 13.0)) - 5.0, 13.0 - half1));
+            float ring = length(vec2(q.x, q.y - 32.0)) - 8.0;
+            float arc = max(length(vec2(q.x, half1 - 5.0)) - 11.0, 5.0 - half1);
+            float line1 = min(min(abs(abs(q.x) - 12.0), abs(key)), min(abs(ring), abs(arc)));
+            line1 = min(line1, max(abs(q.y - 32.0), 8.0 - abs(q.x)));
+            vec3 court = vec3(0.03, 0.43, 0.46);
+            court = mix(court, vec3(0.8, 0.2, 0.1), 1.0 - smoothstep(-aa, aa, min(key, ring)));
+            court = mix(court, vec3(0.92, 0.88, 0.78), 1.0 - smoothstep(0.42 - aa, 0.42 + aa, line1));
+            court = mix(court, vec3(0.92, 0.88, 0.78), 1.0 - smoothstep(0.35 - aa, 0.35 + aa, abs(length(vec2(q.x, q.y - 32.0)) - 3.0)));
+            float flake = smoothstep(0.74, 0.82, vn(vW.xz * 0.55 + 9.0) * 0.6 + vn(vW.xz * 2.6) * 0.3 + vf(vW.xz * 9.0) * 0.1);
+            vec3 laid = mix(tar, court * (0.93 + 0.14 * vn(vW.xz * 0.8)) * (1.0 + grain * (gh - 0.5) * 0.2) * (1.0 + flake * 0.3), inside);
+            // Sneaker marks: a few small ones.
+            vec2 ci = floor(vW.xz / 3.4), cf = (vW.xz / 3.4 - ci - 0.5) * 3.4;
             float an = h2(ci + 2.0) * 6.28;
             vec2 rf = vec2(cos(an) * cf.x + sin(an) * cf.y, cos(an) * cf.y - sin(an) * cf.x);
-            float mark = max(abs(rf.y - rf.x * rf.x * 0.5) - 0.07, abs(rf.x) - 0.55);
-            laid *= 1.0 - (1.0 - smoothstep(-aa, aa + 0.02, mark)) * step(0.62, h2(ci + 7.0)) * 0.45 * (1.0 - smoothstep(0.1, 0.3, aa));
-            // The crossings and the street's name stay on top.
-            float most = max(pt.r, max(pt.g, pt.b));
+            float mark = max(abs(rf.y - rf.x * rf.x * 0.5) - 0.045, abs(rf.x) - 0.32);
+            laid *= 1.0 - (1.0 - smoothstep(-aa, aa + 0.02, mark)) * step(0.86, h2(ci + 7.0)) * 0.4 * (1.0 - smoothstep(0.08, 0.2, aa));
+            laid *= 0.82;
+            // The crossings stay on top.
             float white1 = smoothstep(0.62, 0.72, min(pt.r, pt.g)) * (1.0 - inside);
-            laid *= 0.66;
-            laid = mix(laid, pt.rgb * 0.62, white1 * (1.0 - flake * 0.7));
+            laid = mix(laid, pt.rgb * 0.62, white1);
             c = mix(c, laid, on1);
           } else if (way.y < 2.5) {
-            // Gym: big worn concrete slabs with grass in the joints, chalk drawings on them.
+            // Gym: big warm concrete slabs with grass in the joints, and on them one drawing in strong chalk: a great court circle and hopscotch.
             float on1 = onWay * (1.0 - vKerb) * (1.0 - iron);
             vec2 uvr = vec2(vW.x / 6.5 + 0.5, vW.z / 7.5);
             uvr.y += 0.5 * mod(floor(uvr.x), 2.0);
             vec2 ci = floor(uvr), cf = (uvr - ci - 0.5) * vec2(6.5, 7.5);
             float aa = max(fwidth(vW.x), fwidth(vW.z)) * 0.8 + 0.001;
             float ch = h2(ci + 4.0);
-            vec3 slab = mix(vec3(0.43, 0.42, 0.39), vec3(0.5, 0.47, 0.41), h2(ci)) * (0.9 + 0.2 * vn(vW.xz * 0.45)) * (0.96 + 0.08 * g1) * (1.0 + grain * (gh - 0.5) * 0.35);
-            slab *= 1.0 - smoothstep(0.62, 0.8, vn(vW.xz * 0.7 + 17.0)) * 0.18;
-            // (A crack across some slabs.)
+            vec3 slab = mix(vec3(0.54, 0.47, 0.36), vec3(0.6, 0.51, 0.38), h2(ci)) * (0.92 + 0.16 * vn(vW.xz * 0.45)) * (0.96 + 0.08 * g1) * (1.0 + grain * (gh - 0.5) * 0.3);
             float crack = abs(cf.y - (ch - 0.5) * 4.0 - cf.x * (h2(ci + 8.0) - 0.5) - (vn(cf * 1.4 + ci) - 0.5) * 1.3);
-            slab *= 1.0 - (1.0 - smoothstep(0.02, 0.05 + aa, crack)) * step(0.66, ch) * 0.45;
+            slab *= 1.0 - (1.0 - smoothstep(0.02, 0.05 + aa, crack)) * step(0.72, ch) * 0.4;
             float seam = min(6.5 * 0.5 - abs(cf.x), 7.5 * 0.5 - abs(cf.y)) + (vf(vW.xz * 4.0) - 0.5) * 0.07;
             float joint = 1.0 - smoothstep(0.09 - aa, 0.09 + aa, seam);
-            float tuft = smoothstep(0.5, 0.68, vn(vW.xz * 0.6 + 2.0)) * (1.0 - smoothstep(0.1, 0.3 + aa, seam - (vf(vW.xz * 6.0) - 0.4) * 0.45));
-            vec3 laid = mix(slab, vec3(0.19, 0.17, 0.15), joint);
-            laid = mix(laid, mix(vec3(0.22, 0.4, 0.14), vec3(0.46, 0.6, 0.22), vf(vW.xz * 11.0)), tuft);
-            // Chalk: on two slabs in five a drawing: hopscotch, a sun, rings.
-            float draw = 9.0;
-            float pick = h2(ci + 31.0);
-            vec2 w1 = cf + vec2(vn(vW.xz * 3.0), vn(vW.xz * 3.0 + 5.0)) * 0.14 - 0.07;
-            if (pick < 0.16) {
-              vec2 hs = vec2(w1.x, mod(w1.y + 2.7, 1.35) - 0.675);
-              float two = step(1.0, mod(floor((w1.y + 2.7) / 1.35), 2.0));
-              float box1 = bar1(vec2(abs(hs.x) - 0.67 * two, hs.y), vec2(0.0), vec2(0.67));
-              draw = max(abs(box1), abs(w1.y) - 2.75) - 0.08;
-            } else if (pick < 0.28) {
-              float r1 = length(w1), ang = atan(w1.y, w1.x);
-              float rays = max(abs(fract(ang * 1.5915) - 0.5) * r1 * 0.63, max(1.35 - r1, r1 - 2.2));
-              draw = min(abs(r1 - 1.0), rays) - 0.08;
-            } else if (pick < 0.4) {
-              float r1 = length(w1);
-              draw = min(min(abs(r1 - 0.5), abs(r1 - 1.3)), abs(r1 - 2.1)) - 0.08;
-            }
-            vec3 chalk = pick < 0.16 ? vec3(0.95, 0.93, 0.88) : pick < 0.28 ? vec3(0.98, 0.8, 0.28) : h2(ci + 12.0) < 0.5 ? vec3(0.95, 0.5, 0.6) : vec3(0.42, 0.72, 0.95);
-            laid = mix(laid, chalk, (1.0 - smoothstep(-aa, aa, draw)) * (0.55 + 0.45 * vf(vW.xz * 13.0)));
+            float tuft = smoothstep(0.47, 0.66, vn(vW.xz * 0.6 + 2.0)) * (1.0 - smoothstep(0.1, 0.3 + aa, seam - (vf(vW.xz * 6.0) - 0.4) * 0.45));
+            vec3 laid = mix(slab, vec3(0.27, 0.22, 0.17), joint);
+            laid = mix(laid, mix(vec3(0.2, 0.52, 0.1), vec3(0.52, 0.76, 0.18), vf(vW.xz * 11.0)), tuft);
+            // (Every 44 feet: the circle ahead of whoever arrives, and hopscotch beside it.)
+            vec2 wob = vec2(vf(vW.xz * 5.0), vf(vW.xz * 5.0 + 5.0)) * 0.12 - 0.06;
+            vec2 q = vec2(vW.x, mod(vW.z - 6.0 + 22.0, 44.0) - 22.0) + wob;
+            float r1 = length(q);
+            float circle1 = min(abs(r1 - 9.0), abs(r1 - 3.0));
+            circle1 = min(circle1, max(abs(q.y), r1 - 9.0));
+            float chalk1 = 1.0 - smoothstep(0.48 - aa, 0.48 + aa, circle1);
+            vec2 hp = vec2(vW.x + 3.6, mod(vW.z - 21.0 + 22.0, 44.0) - 22.0) + wob;
+            float row1 = floor((hp.y + 5.6) / 1.6), two = step(0.5, mod(row1, 2.0));
+            vec2 hs = vec2(abs(hp.x) - 0.8 * two, mod(hp.y + 5.6, 1.6) - 0.8);
+            float hop = max(abs(bar1(hs, vec2(0.0), vec2(0.8))) - 0.2, abs(hp.y) - 5.75);
+            float hop1 = 1.0 - smoothstep(-aa, aa, hop);
+            float dust = 0.72 + 0.28 * vf(vW.xz * 13.0);
+            laid = mix(laid, vec3(0.98, 0.97, 0.92), chalk1 * dust);
+            laid = mix(laid, mod(row1, 3.0) < 0.5 ? vec3(1.0, 0.36, 0.55) : mod(row1, 3.0) < 1.5 ? vec3(0.16, 0.6, 0.95) : vec3(1.0, 0.75, 0.1), hop1 * dust);
+            laid *= 0.6;
+            // (The street's name painted on it stays.)
             float most = max(pt.r, max(pt.g, pt.b)), least = min(pt.r, min(pt.g, pt.b));
-            float painted1 = max(smoothstep(0.42, 0.55, most), smoothstep(0.16, 0.24, most - least));
-            float chip = 1.0 - smoothstep(0.55, 0.75, vn(vW.xz * 1.6 + 31.0) * 0.6 + vf(vW.xz * 7.0) * 0.4) * 0.85;
-            laid *= 0.56;
-            laid = mix(laid, pt.rgb * 0.62, painted1 * (1.0 - joint * 0.7) * chip);
+            float painted1 = smoothstep(0.16, 0.24, most - least) * step(vW.z, -95.0);
+            laid = mix(laid, pt.rgb * 0.62, painted1 * (1.0 - joint * 0.7));
             c = mix(c, laid, on1);
           } else {
-            // Field: dark tar with patches, and yard lines and stencil numbers as on a field.
+            // Field: near-black blue-grey asphalt, crisp white yard lines, numbers big enough to read from afar, their tops away from whoever arrives.
             float on1 = onWay * (1.0 - vKerb) * (1.0 - iron);
-            vec3 tar = vec3(0.17, 0.165, 0.175) * (0.85 + 0.3 * vn(vW.xz * 0.21)) * (1.0 + grain * (gh - 0.5) * 0.55);
-            vec2 cell = vec2(vW.x / 9.0, vW.z / 13.0), ci = floor(cell);
-            vec2 at1 = vec2(h2(ci + 1.0), h2(ci + 2.0)) * 0.3 + 0.35, hs = vec2(h2(ci + 3.0), h2(ci + 4.0)) * 0.2 + 0.12;
-            vec2 pq = abs(cell - ci - at1) - hs;
-            float patch1 = max(pq.x * 9.0, pq.y * 13.0) + (vn(vW.xz * 2.0) - 0.5) * 0.25;
+            vec3 tar = vec3(0.04, 0.047, 0.066) * (0.85 + 0.3 * vn(vW.xz * 0.21)) * (1.0 + grain * (gh - 0.5) * 0.7);
             float aa = max(fwidth(vW.x), fwidth(vW.z)) * 0.8 + 0.001;
-            tar = mix(tar, tar * (h2(ci + 6.0) < 0.5 ? 0.68 : 1.38), (1.0 - smoothstep(-aa, aa, patch1)) * step(0.45, h2(ci + 9.0)));
-            tar *= 1.0 - (1.0 - smoothstep(0.03, 0.09 + aa, abs(patch1))) * step(0.45, h2(ci + 9.0)) * 0.4;
-            // Numbers at these places along the road: ten to fifty, and the forty behind where one arrives.
-            float near1 = 99.0, zc = 0.0; int ten = 0;
-            if (abs(vW.z + 34.0) < 9.0) { zc = -34.0; ten = 1; }
-            else if (abs(vW.z + 70.0) < 9.0) { zc = -70.0; ten = 2; }
-            else if (abs(vW.z + 100.0) < 9.0) { zc = -100.0; ten = 3; }
-            else if (abs(vW.z + 146.0) < 9.0) { zc = -146.0; ten = 4; }
-            else if (abs(vW.z + 184.0) < 9.0) { zc = -184.0; ten = 5; }
-            else if (abs(vW.z - 39.8) < 8.0) { zc = 39.8; ten = 4; }
+            // (A number every 24 feet from z 12: ten to fifty and down again. Between two, a yard line.)
+            float k = floor((24.0 - vW.z) / 24.0), zc = 12.0 - k * 24.0;
             float white1 = 0.0;
-            if (ten > 0) {
-              vec2 q = vec2(vW.x, zc - vW.z);
-              near1 = min(figure1(q - vec2(-2.5, 0.0), ten), figure1(q - vec2(2.5, 0.0), 0));
-              // (A stencil's gap across each figure.)
-              near1 = max(near1, 0.11 - abs(q.y - 1.3));
-              white1 = 1.0 - smoothstep(-aa, aa, near1);
-              white1 = max(white1, 1.0 - smoothstep(0.3 - aa, 0.3 + aa, abs(abs(q.y) - 6.0)));
-            }
-            // Hash marks every yard and a half between.
-            float hz = abs(mod(vW.z, 3.6) - 1.8);
-            float hash1 = max(hz - 0.14, abs(abs(vW.x) - 8.0) - 0.9);
+            float m = mod(k, 9.0);
+            int ten = int(5.0 - abs(m - 4.0) + 0.5);
+            vec2 q = vec2(vW.x, zc - vW.z) / vec2(1.7, 2.2);
+            float near1 = min(figure1(q - vec2(-3.4, 0.0), ten), figure1(q - vec2(3.4, 0.0), 0));
+            near1 = max(near1, 0.11 - abs(q.y - 1.3)) * 1.7;
+            white1 = 1.0 - smoothstep(-aa, aa, near1);
+            float zz = mod(vW.z - 12.0, 24.0) - 12.0;
+            white1 = max(white1, 1.0 - smoothstep(0.32 - aa, 0.32 + aa, abs(zz)));
+            float hz = abs(mod(vW.z, 2.4) - 1.2);
+            float hash1 = max(hz - 0.12, abs(abs(vW.x) - 10.2) - 0.9);
             white1 = max(white1, 1.0 - smoothstep(-aa, aa, hash1));
-            float chip = smoothstep(0.6, 0.76, vn(vW.xz * 1.1 + 31.0) * 0.5 + vf(vW.xz * 4.0) * 0.3 + vf(vW.xz * 13.0) * 0.2);
-            vec3 laid = mix(tar, vec3(0.9, 0.87, 0.78), white1 * (1.0 - chip * 0.7));
-            // (What else is painted here, the name, the ball, the chalked plays: on top, away from the numbers.)
-            float most = max(pt.r, max(pt.g, pt.b)), least = min(pt.r, min(pt.g, pt.b));
-            float painted1 = max(smoothstep(0.42, 0.55, most), smoothstep(0.14, 0.22, most - least)) * (ten > 0 ? 0.0 : 1.0);
-            laid *= 0.62;
-            laid = mix(laid, pt.rgb * 0.62, painted1 * (1.0 - chip * 0.6));
+            float chip = smoothstep(0.66, 0.8, vn(vW.xz * 1.1 + 31.0) * 0.5 + vn(vW.xz * 4.0) * 0.3 + vf(vW.xz * 13.0) * 0.2);
+            vec3 laid = mix(tar, vec3(0.6, 0.6, 0.6), white1 * (1.0 - chip * 0.5));
             c = mix(c, laid, on1);
           }
         }
@@ -987,6 +960,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         float real = sunShade(vW, vW + vec3(0.0, 0.08, 0.0)), sh = lt.a * uPainted * (1.0 - sunIn(vW)) + real;
         vec3 V = normalize(cameraPosition - vW);
         float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0) * mix(0.95, 0.6, clamp(uTint.r - uTint.b, 0.0, 0.7) / 0.7);
+        glare *= 1.0 - 0.85 * onWay * step(2.5, way.y);
         // (By day the road a step up, so that he and his shadow stand on something.)
         vec3 day = c * (1.0 + 0.75 * road) * (dayAmb + sunC * sun.y * (1.0 - sh * 0.96)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
         // The two tracks the wheels have polished: they throw the low sun back.
