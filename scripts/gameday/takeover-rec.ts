@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { blankBuild } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
-import { scratch } from "@/lib/career/open";
+import { rolesOf, scratch, spendFor } from "@/lib/career/open";
 import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { tables } from "@/lib/career/nfl/engine/tables";
 import { makeRng } from "@/lib/games/rng";
@@ -29,8 +29,13 @@ const side = (t: number) => ({
   roster: rosterOf(save, t),
 });
 const t = (tables() as any)[POS] as any;
-const build = scratch(t, blankBuild(t).body, pieOf(t, t.pies.sets.skill[0], t.pies.sets.body[0]));
-const now = Object.fromEntries(Object.keys(t.start(t.starters[0].build, 27)).map((k) => [k, 97]));
+// RATED=real: a finished build out of the builder, cut for the skill his takeover belongs to, with every point spent on the role that makes him best. Otherwise that number in everything.
+const RATED = process.env.RATED ?? "97", slice = id.split(".")[1]!, cut = RATED === "real" ? [...t.pies.sets.skill].sort((a: any, b: any) => share(b) - share(a))[0] : t.pies.sets.skill[0];
+function share(s: any) { const p = pieOf(t, s, t.pies.sets.body[0]) as any; return p.skill?.[slice] ?? p[slice] ?? 0; }
+const pie = pieOf(t, cut, t.pies.sets.body[0]), bare = scratch(t, blankBuild(t).body, pie);
+const build = RATED === "real" ? rolesOf(t).map((r) => spendFor(t, bare, r)).sort((a, b) => t.overall(b.ceil) - t.overall(a.ceil))[0]! : bare;
+const now = RATED === "real" ? { ...build.ceil } : Object.fromEntries(Object.keys(t.start(t.starters[0].build, 27)).map((k) => [k, Number(RATED)]));
+console.log("PLAYER", RATED, "overall", t.overall(now), JSON.stringify(now), JSON.stringify((build as any).pie ?? pie).slice(0, 200));
 for (const off of [true, false]) {
   // (Before: the id without a rule is the takeover it was.)
   if (off) delete (REC_IDS as any)[id];

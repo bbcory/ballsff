@@ -6,7 +6,7 @@ import { arcadeOn } from "../../arcade";
 import { DEF_IDS, DEF_LINES, DEF_RULES, type DefTake } from "./def";
 import { QB_IDS, QB_LINES, QB_RULES, type QbTake } from "./qb";
 import { RB_IDS, RB_LINES, RB_RULES, type RbTake } from "./rb";
-import { REC_IDS, REC_LINES, REC_RULES, TE_IDS, type RecTake } from "./rec";
+import { CATCH_CAP, NEEDS_CAP, REC_IDS, REC_LINES, REC_RULES, TE_IDS, type RecTake } from "./rec";
 import type { TakeRule } from "./rule";
 
 export type { Ctx, TakeRule } from "./rule";
@@ -39,8 +39,10 @@ const BY_POS: Record<string, Record<string, Take>> = {
   CB: DEF_IDS,
   S: DEF_IDS,
 };
-export const takeOf = (pos: string, id: string | undefined): Take | undefined =>
-  id ? BY_POS[pos]?.[id] : undefined;
+export const takeOf = (pos: string, id: string | undefined): Take | undefined => {
+  const take = id ? BY_POS[pos]?.[id] : undefined;
+  return take && !CATCH_CAP.on && NEEDS_CAP.has(take) ? undefined : take;
+};
 
 /** The line under a takeover's name: the new one under the new look where it has a rule of its own, its own otherwise. */
 export const takeLine = (pos: string, id: string | undefined, note: string | undefined): string => {

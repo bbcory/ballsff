@@ -5,7 +5,7 @@ import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { doubleStep, recAsk } from "../../../../../scripts/film/rec-ask";
 import { RULES, TAKE_LINE, takeOf } from ".";
 import type { Ctx } from "./rule";
-import { REC, REC_IDS, TE_IDS } from "./rec";
+import { CATCH_CAP, NEEDS_CAP, REC, REC_IDS, TE_IDS } from "./rec";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8"));
@@ -43,7 +43,7 @@ const mid = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1]!;
 
 describe("a receiver's takeovers", () => {
   it("are the receiver's and the tight end's, by the ids old careers have", () => {
-    for (const [pos, ids] of [["WR", REC_IDS], ["TE", TE_IDS]] as const) for (const [id, what] of Object.entries(ids)) expect(takeOf(pos, id)).toBe(what);
+    for (const [pos, ids] of [["WR", REC_IDS], ["TE", TE_IDS]] as const) for (const [id, what] of Object.entries(ids)) expect(takeOf(pos, id)).toBe(!CATCH_CAP.on && NEEDS_CAP.has(what) ? undefined : what);
     expect([takeOf("WR", "hot.jump"), takeOf("TE", "hot.jump")]).toEqual(["sideline", "backline"]);
     for (const id of Object.keys(REC_IDS)) expect(takeOf("QB", id)).toBeUndefined();
     for (const what of Object.values(REC_IDS)) expect(TAKE_LINE[what].length).toBeLessThan(105);
@@ -95,9 +95,20 @@ describe("a receiver's takeovers", () => {
     expect(REC.most.jump[1]).toBeLessThan(0.7);
     expect([RULES.magnet.miss!(3, thrown), RULES.magnet.miss!(4, thrown), RULES.magnet.miss!(0.5, thrown)]).toEqual([REC.magnet.as, 4, 0.5]);
   });
-  it("Back Line: in the end zone and nowhere else", () => {
+  it("without the harder covered catches the three that win them are what they were; the others stay", () => {
+    const was = CATCH_CAP.on, ids = ["main.hands", "main.jump", "pure.jump", "hot.route"];
+    try {
+      CATCH_CAP.on = false;
+      expect(ids.map((id) => takeOf("WR", id))).toEqual([undefined, undefined, undefined, "double"]);
+      CATCH_CAP.on = true;
+      expect(ids.map((id) => takeOf("WR", id))).toEqual(["magnet", "jump", "above", "double"]);
+    } finally {
+      CATCH_CAP.on = was;
+    }
+  });
+  it("Back Line: from the 20 in and nowhere else", () => {
     const at = (los: number) => catching({ o: { los }, ball: { air: { to: "me", x1: 20, y1: 12 } } }), rule = RULES.backline;
-    expect([rule.most!(0.7, { men: 1, pressed: 1 }, at(90)), rule.most!(0.7, { men: 1, pressed: 1 }, at(60))]).toEqual([REC.most.backline[0], 0.7]);
+    expect([rule.most!(0.7, { men: 1, pressed: 1 }, at(70)), rule.most!(0.7, { men: 1, pressed: 1 }, at(60))]).toEqual([REC.most.backline[0], 0.7]);
     expect([rule.miss!(2, at(90)), rule.miss!(2, at(60))]).toEqual([2 * REC.backline.reach, 2]);
   });
 });
