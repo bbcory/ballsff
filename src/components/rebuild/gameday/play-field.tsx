@@ -15,6 +15,7 @@
  * juke, up lowers the shoulder, down dives.
  */
 import { painted } from "./painted-field";
+import { LoadingTip } from "./loading-tip";
 import { REC_SAYS } from "@/lib/rebuild/play/takes/rec";
 import { isBigPlay } from "./big-play";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -1490,8 +1491,10 @@ export function PlayField({
       <canvas ref={canvas} className="relative block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
       {/* (While he chooses a play it lies under the plays; else over everything.) */}
       {!fieldUp && (
-        <div className={`absolute inset-0 ${covered && phase === "pre" && !intro.on ? "z-[14]" : "z-[60]"} flex items-center justify-center bg-background`} style={arcadeOn() ? { background: painted(kit.oc) } : undefined} onPointerDown={(e) => e.stopPropagation()}>
+        <div className={`absolute inset-0 ${covered && phase === "pre" && !intro.on ? "z-[14]" : "z-[60]"} flex flex-col items-center justify-center gap-3 bg-background px-6`} style={arcadeOn() ? { background: painted(kit.oc) } : undefined} onPointerDown={(e) => e.stopPropagation()}>
           <p role="status" className={arcadeOn() ? "rounded-full bg-background/90 px-4 py-2 text-[15px] font-semibold text-foreground" : "animate-pulse text-sm font-semibold text-muted-foreground"}>Loading the field…</p>
+          {/* (The Lot has a loading screen of its own over this one, with its own line.) */}
+          {!park && !(covered && phase === "pre" && !intro.on) && <div className="[&>span]:rounded-xl [&>span]:bg-background/90 [&>span]:px-4 [&>span]:py-2"><LoadingTip kinds={[career ? career.job : "football"]} /></div>}
         </div>
       )}
       {/* Heads-up display: everything below floats on the field and lets touches through wherever there's no button. */}
