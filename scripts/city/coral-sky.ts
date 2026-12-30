@@ -21,21 +21,52 @@ export interface SkyLook {
   much: number;
 }
 
+/** A street's cloud picture is two thirds of a megabyte, twice (in the page and for drawing), so only the streets last seen keep theirs. */
+const KEPT = 2;
+type Sheet = { seen: number; drop: () => void };
+const painted: Sheet[] = [];
+/** Lets go of the longest unseen beyond `KEPT`, never of one looked at just now. */
+function makeRoom(newest: Sheet) {
+  if (!painted.includes(newest)) painted.push(newest);
+  painted.sort((a, b) => b.seen - a.seen);
+  while (painted.length > KEPT && performance.now() - painted[painted.length - 1]!.seen > 3000) painted.pop()!.drop();
+}
+
 /**
- * A street's clouds come after the street stands: painted a heap at a time between pictures, then faded in (the sky under them is whole from the first picture).
+ * A street's clouds come after the street stands: painted a few heads at a time between pictures, then faded in (the sky under them is whole from the first
+ * picture). Let go when two other streets have been seen since, and painted the same way on coming back.
  */
 function cloudsLater(sort: number, keep: Keep) {
-  const data = new Uint8Array(CLOUD_W * CLOUD_H * 2);
-  const tex = keep(new THREE.DataTexture(data, CLOUD_W, CLOUD_H, THREE.RGFormat));
+  const none = () => ({ data: new Uint8Array(2), width: 1, height: 1 });
+  const tex = keep(new THREE.DataTexture(new Uint8Array(2), 1, 1, THREE.RGFormat));
   tex.wrapS = THREE.RepeatWrapping;
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   const shown = { value: 0 };
-  let begun = false, done = 0;
+  /** (Which painting is wanted: one that was let go of stops.) */
+  let wanted = 0, held = false, done = 0;
+  const put = (image: ReturnType<typeof none>) => {
+    // (A picture of another size needs its place on the graphics chip given up first.)
+    tex.dispose();
+    tex.image = image;
+    tex.needsUpdate = true;
+  };
+  const sheet: Sheet = {
+    seen: 0,
+    drop: () => {
+      wanted++;
+      held = false;
+      done = shown.value = 0;
+      put(none());
+    },
+  };
   const begin = () => {
-    begun = true;
+    held = true;
+    const mine = ++wanted, data = new Uint8Array(CLOUD_W * CLOUD_H * 2);
     const work = paintClouds(sort, data);
+    put({ data, width: CLOUD_W, height: CLOUD_H });
     const step = () => {
+      if (mine !== wanted) return;
       const from = performance.now();
       while (performance.now() - from < 6) if (work.next().done) return void ((tex.needsUpdate = true), (done = performance.now()));
       setTimeout(step, 30);
@@ -47,7 +78,9 @@ function cloudsLater(sort: number, keep: Keep) {
     shown,
     /** Told at every picture that has the sky in it. */
     look: () => {
-      if (!begun) begin();
+      sheet.seen = performance.now();
+      if (!held) begin();
+      makeRoom(sheet);
       shown.value = done ? Math.min(1, (performance.now() - done) / 2500) : 0;
     },
   };

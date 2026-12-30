@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { describe, expect, it, vi } from "vitest";
+import { coralSky } from "./coral-sky";
+import { skyOf } from "./town-light";
 import { CLOUD_H, CLOUD_W, CLOUDS, paintClouds } from "./sky-clouds";
 
 const paint = (sort: number) => {
@@ -30,5 +33,27 @@ describe("the sky over the town", () => {
       expect(covered / (CLOUD_W * CLOUD_H)).toBeLessThan(0.36);
       for (let x = 0; x < CLOUD_W; x++) expect(m[x * 2]).toBe(0);
     }
+  });
+});
+
+describe("the clouds kept", () => {
+  it("are two streets' at most, and are painted again on coming back", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "performance"] });
+    const look = skyOf(false, [0.5, 0.27, -0.83], [0.36, 0.3, -0.88]);
+    const skies = [0, 1, 2, 3].map((sort) => coralSky(look, { value: 0 }, (x) => x, undefined, undefined, sort));
+    const uniforms = (i: number) => (skies[i]!.material as THREE.ShaderMaterial).uniforms;
+    const held = () => skies.map((_, i) => (uniforms(i)["clouds"]!.value as THREE.DataTexture).image.width === CLOUD_W);
+    const walk = (i: number) => {
+      for (let n = 0; n < 200; n++) {
+        (skies[i]!.onBeforeRender as () => void)();
+        vi.advanceTimersByTime(50);
+      }
+    };
+    for (const i of [0, 1, 2, 3]) walk(i);
+    expect(held()).toEqual([false, false, true, true]);
+    walk(0);
+    expect(held()).toEqual([true, false, false, true]);
+    expect(uniforms(0)["shown"]!.value).toBe(1);
+    vi.useRealTimers();
   });
 });
