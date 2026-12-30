@@ -117,7 +117,24 @@ for (const [page, query] of STUTTER ? WHAT.filter((w) => !only || w[1].includes(
   const usual = (all: number[]) => { const m: number[] = []; for (let i = 120; i + 61 <= all.length; i += 61) m.push(Math.max(...all.slice(i, i + 61))); m.sort((a, b) => a - b); return Math.round(m[m.length >> 1] ?? 0); };
   console.log(`SUMMARY stutter ${name}: ${on.at.slice(0, 2).map((i, n) => `moment ${n + 1} (picture ${i}): longest ${worst(on.ms, i)} ms, without takeover ${worst(off.ms, i)} ms`).join("; ")}; usual longest in any second ${usual(on.ms)} ms (without ${usual(off.ms)} ms)`);
 }
-for (const [page, query] of STUTTER ? [] : WHAT.filter((w) => !only || w[1].includes(only))) {
+// (STEPS=1, basketball: a game with a takeover's page, on the real clock, its frames made slow until the court lowers its quality.)
+if (process.env["STEPS"] && !foot) {
+  const { watchSteps, tellSteps } = await import("./steps");
+  const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
+  await c.addInitScript(watchSteps);
+  const p = await c.newPage();
+  await p.goto(`${home}takeover-look.html?arcade=1&id=pure.sht&pos=SG`, { timeout: 200000 });
+  for (let i = 0; i < 240; i++) { if (await p.evaluate(() => { [...document.querySelectorAll("button")].find((x) => /^(tip ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click(); return ((window as any).__steps ?? 0) > 30; }).catch(() => false)) break; await p.waitForTimeout(500); }
+  await p.evaluate(() => Object.assign((window as any).__steps2, { on: true }));
+  await p.waitForTimeout(3000);
+  await p.evaluate(() => Object.assign((window as any).__steps2, { slow: 55 }));
+  await p.waitForTimeout(45000);
+  tellSteps("court", await p.evaluate(() => (window as any).__steps2.frames));
+  await p.screenshot({ path: `${out}/after-steps.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+  await c.close();
+}
+for (const [page, query] of STUTTER || process.env["STEPS"] ? [] : WHAT.filter((w) => !only || w[1].includes(only))) {
   const name = query.replace(/^(pos=\w+&take=|id=)/, "").replace(/[&=].*$/, "");
   const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });

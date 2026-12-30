@@ -16,6 +16,7 @@ await c.addInitScript(() => { try { localStorage.setItem("bb-arcade", "1"); loca
 const HOUR = process.env["HOUR"] || "", SHOTS = !!process.env["SHOTS"];
 // (BLINK=1: after every arrival on Coral Street, a picture each half second for five seconds: a black screen or black people would show there.)
 const BLINK = !!process.env["BLINK"], seen: { name: string; ms: number; png: string }[] = [];
+if (process.env["STEPS"]) await c.addInitScript((await import("./steps")).watchSteps);
 if (HOUR) await c.addInitScript((h: string) => { if (location.pathname.includes("park-town")) { const q = new URLSearchParams(location.search); q.set(/^[0-9.]+$/.test(h) ? "clock" : "hour", h); history.replaceState(null, "", `${location.pathname}?${q}`); } }, HOUR);
 const p = await c.newPage();
 let dead = "", errs: string[] = [];
@@ -85,6 +86,17 @@ const walked = async (name: string, walk: () => Promise<string>) => {
   return got;
 };
 const start = await at();
+// (STEPS=1: the street's frames made slow until it lowers its sharpness, then let go again; every picture around each change.)
+if (process.env["STEPS"]) {
+  const { tellSteps } = await import("./steps");
+  for (const [slow, secs] of [[0, 4], [55, 25], [0, 30], [70, 25]] as const) {
+    await f.evaluate(([slow]: any) => Object.assign((window as any).__steps2, { on: true, slow }), [slow]);
+    await p.waitForTimeout(secs * 1000);
+  }
+  const frames = await f.evaluate(() => { const S = (window as any).__steps2; S.on = false; S.slow = 0; return S.frames; });
+  tellSteps("street", frames);
+  await p.screenshot({ path: `${out}/after-steps.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+}
 console.log(`SUMMARY in the City after ${((Date.now() - t0) / 1000).toFixed(1)} s, in ${start?.part}: ${await read()}`);
 // Coral Street > Hoops Street > Coral > the football part > Coral, and round again.
 if (start && start.part !== "coral") await walked(`${start.part}-coral`, () => to(0, 45, 90000, "coral"));
