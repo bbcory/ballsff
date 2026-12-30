@@ -125,8 +125,8 @@ export function nameAfterCollege(was: ProspectId, pick: number | null, sport: Ca
 
 // ---------------------------------------------------------------- school offers, the new rule (Cory, Dec 30, 2026: CAREER-OFFERS-CONTRACTS.md section 2)
 
-/** Off until Cory has said yes: what a game did counts as much as the thumb, five games, and as many as 28 offers. Never in the old look. */
-export const OFFERS_NEW = { on: false };
+/** On (Cory's words, Dec 30): what a game did counts as much as the thumb, five games, and as many as 28 offers. Never in the old look. */
+export const OFFERS_NEW = { on: true };
 export const offersNew = (): boolean => OFFERS_NEW.on && arcadeOn();
 
 /** Offers after the last game, by his stars. */
