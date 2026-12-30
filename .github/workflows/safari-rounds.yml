@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: receivers, n: 1, sport: football, sha: e8e4bc57a23db2f64b24e4698cc27e4114089f04 }
+          - { kind: takes, version: runner, n: 1, sport: football, only: hot.block, sha: e8e4bc57a23db2f64b24e4698cc27e4114089f04 }
     steps:
       - uses: actions/checkout@v4
         with:

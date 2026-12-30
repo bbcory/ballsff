@@ -21,7 +21,7 @@ const srv = Bun.spawn(["bun", "x", "vite", "--config", foot ? "scripts/film/vite
 const home = `http://127.0.0.1:5277/`;
 for (let n = 0; n < 120; n++) { if (await fetch(home + (foot ? "def.html" : "takeover-look.html")).then((r) => r.ok, () => false)) break; await Bun.sleep(1000); }
 const WHAT: [string, string][] = foot
-  ? [["def", "pos=LB&take=hot.blitz&g=1"], ["rec", "pos=WR&take=main.hands&g=17&k=12&seed=1"], ["rec", "pos=WR&take=pure.yac&g=11&k=30&seed=1"]]
+  ? [["def", "pos=RB&take=hot.block&g=14&k=1"], ["def", "pos=LB&take=hot.blitz&g=1"], ["rec", "pos=WR&take=main.hands&g=17&k=12&seed=1"], ["rec", "pos=WR&take=pure.yac&g=11&k=30&seed=1"]]
   : [["takeover-look", "id=pure.sht&pos=SG"], ["takeover-look", "id=pure.fin&pos=PF"], ["takeover-look", "id=hot.ply&pos=PG"]];
 // (Every buffer of fractions that is resolved while `__count` is on is read back; the worst is kept.)
 const hook = () => {
