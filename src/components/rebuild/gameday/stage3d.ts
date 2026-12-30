@@ -2940,6 +2940,7 @@ export class Stage {
       this.ring(air.x1, air.y1, 1.4 + (1 - air.t / air.dur) * 4, 0xcfe4ff, 0.55);
     }
     this.lineMarks(sim, clock);
+    this.moments(sim, clock);
     this.aimMarks(sim, clock);
     // (The runner's, Sees It First: the men who are about to get to him, red.)
     const foes = sim.o.take?.what === "seer", seen = sim.o.take?.what === "xray" ? sim.foresee() : foes ? sim.hunters().map((g) => ({ ...g, open: false })) : [];
@@ -2982,18 +2983,13 @@ export class Stage {
       this.ring(man.x, man.y, 0.6 + age * 3, color, 0.8 * (1 - age / 0.7));
       if (age < 0.08) this.sparks.burst(man.x - HALF, 1, -man.y, 30, 6, color, 0.3, 4);
     };
-    if (what === "pocket" && live) {
-      // His blockers dig in: gold underfoot wherever one has hold of a man.
-      for (const e of sim.ents) if (e.side === "d" && e.blk) {
-        const b = sim.byId.get(e.blk);
-        if (b) (this.ring(b.x, b.y, 0.9, 0xffd21f, 0.9), this.ring(b.x, b.y, 0.9, 0xffd21f, 0.3, true));
-      }
-    }
     if (what === "calm" && live) {
       // Ice under his feet, and it spreads when somebody is on him.
       const hot = sim.pressure > 0.55, beat = 1 + Math.sin(clock * (hot ? 9 : 3)) * 0.07;
-      this.ring(qb.x, qb.y, (hot ? 1.9 : 1.2) * beat, 0x8fe9ff, 0.95);
-      this.ring(qb.x, qb.y, hot ? 1.9 : 1.2, 0x8fe9ff, hot ? 0.45 : 0.25, true);
+      // (Deep blue and filled: pale ice read as the ring he always has.)
+      this.ring(qb.x, qb.y, (hot ? 2.4 : 1.7) * beat, 0x0a8cff, 1);
+      this.ring(qb.x, qb.y, (hot ? 2.1 : 1.45) * beat, 0x6fdcff, 1);
+      this.ring(qb.x, qb.y, hot ? 2.4 : 1.7, 0x0a8cff, hot ? 0.6 : 0.4, true);
       if (hot) this.sparks.emit(qb.x - HALF + Math.sin(clock * 23) * 0.8, 0.2, -qb.y + Math.cos(clock * 17) * 0.8, 0, 1.6, 0, 0xcdf4ff, 0.22, 0);
     }
     // (Still to be used: a ring that goes once it has been.)
@@ -3001,6 +2997,127 @@ export class Stage {
     if (what === "keep" && !sim.takeMemo["met"] && sim.ball.held === qb.id && (live || sim.phase === "run")) this.ring(qb.x, qb.y, 1.4 + Math.sin(clock * 5) * 0.1, 0xff8a1f, 0.95);
     burst(sim.takeMemo["slipAt"], 0x46f0b0);
     burst(sim.takeMemo["shrugAt"], 0xff8a1f);
+  }
+
+  private fx: {
+    dim: THREE.Mesh; flash: THREE.Mesh; frost: THREE.Mesh; chill: THREE.Mesh; wall: THREE.Mesh; image: THREE.Group; shell: THREE.Mesh; shards: THREE.Mesh[];
+  } | null = null;
+  /** When each picture started (stage clock), and where. A new play starts over. */
+  private fxFor: { sim: PlaySim; cold?: number; slip?: { at: number; x: number; y: number }; shrug?: number } | null = null;
+
+  private fxMake() {
+    const mesh = (geo: THREE.BufferGeometry, color: number, order: number, add = true) => {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, ...(add ? { blending: THREE.AdditiveBlending } : {}) }));
+      (m.material as THREE.MeshBasicMaterial).color.setHex(color, THREE.SRGBColorSpace);
+      m.renderOrder = order;
+      m.visible = false;
+      m.frustumCulled = false;
+      this.scene.add(m);
+      return m;
+    };
+    // (The wall: solid light most of the way up, gone at its top. Not added light: on green grass in daylight that washed out to nothing.)
+    const sheet = new THREE.PlaneGeometry(1, 1, 1, 10).translate(0, 0.5, 0), at = sheet.getAttribute("position");
+    sheet.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: at.count }, (_, i) => [1, 1, 1, Math.min(1, (1 - at.getY(i)) / 0.4)]).flat(), 4));
+    const wall = mesh(sheet, 0xffc400, 5, false);
+    (wall.material as THREE.MeshBasicMaterial).vertexColors = true;
+    wall.material && ((wall.material as THREE.MeshBasicMaterial).depthTest = true);
+    const image = this.ghost();
+    image.visible = false;
+    return (this.fx = {
+      dim: mesh(new THREE.PlaneGeometry(6, 6), 0x02061a, 4, false),
+      flash: mesh(new THREE.SphereGeometry(1, 24, 16), 0x7fd8ff, 6),
+      frost: mesh(new THREE.CapsuleGeometry(0.62, 1.3, 6, 16), 0x3aa8ff, 7),
+      chill: mesh(new THREE.SphereGeometry(0.5, 16, 12), 0x8fe4ff, 7),
+      wall,
+      image,
+      shell: mesh(new THREE.IcosahedronGeometry(1.5, 1), 0xff7a10, 6),
+      shards: Array.from({ length: 14 }, () => mesh(new THREE.TetrahedronGeometry(0.34), 0xff8a1f, 7)),
+    });
+  }
+
+  /**
+   * The one picture each takeover has when its moment comes, big enough to be told apart without its name: Ice Cold a cold flash in a darkened half
+   * second, Unrushed a wall of gold before the line that runs down with his extra second, Escape Artist a teal man left in the rusher's arms, Keep It
+   * Yourself an orange shell that breaks on the first tackler. Only what the game has decided is shown.
+   */
+  private moments(sim: PlaySim, clock: number) {
+    const what = sim.o.take?.what;
+    if (what !== "calm" && what !== "pocket" && what !== "slip" && what !== "keep" && !this.fx) return;
+    const f = this.fx ?? this.fxMake(), qb = sim.qb, live = sim.phase === "live";
+    for (const m of [f.dim, f.flash, f.frost, f.chill, f.wall, f.image, f.shell, ...f.shards]) m.visible = false;
+    if (this.fxFor?.sim !== sim) this.fxFor = { sim };
+    const now = this.fxFor, fade = (m: THREE.Mesh, alpha: number) => ((m.visible = alpha > 0.01), ((m.material as THREE.MeshBasicMaterial).opacity = alpha));
+    if (what === "calm") {
+      if (sim.takeMemo["hotThrow"] === 1) now.cold ??= clock;
+      const age = now.cold === undefined ? 9 : clock - now.cold;
+      if (age < 0.9) {
+        const k = age < 0.5 ? 1 : 1 - (age - 0.5) / 0.4;
+        this.camera.getWorldDirection(f.dim.position).multiplyScalar(1).add(this.camera.position);
+        f.dim.quaternion.copy(this.camera.quaternion);
+        fade(f.dim, 0.5 * k);
+        f.flash.position.set(qb.x - HALF, 1, -qb.y);
+        f.flash.scale.setScalar(0.8 + age * 11);
+        fade(f.flash, 0.55 * Math.max(0, 1 - age / 0.45));
+        f.frost.position.set(qb.x - HALF, 1.2, -qb.y);
+        fade(f.frost, 0.75 * k);
+        f.chill.position.set(sim.ball.x - HALF, Math.max(0.6, sim.ball.z + 1), -sim.ball.y);
+        fade(f.chill, 0.9 * k);
+        this.sparks.emit(sim.ball.x - HALF, Math.max(0.6, sim.ball.z + 1), -sim.ball.y, 0, 0.5, 0, 0xcdf4ff, 0.4, 0);
+      }
+    }
+    if (what === "pocket" && live && sim.ball.held === qb.id) {
+      let first = Infinity, x0 = Infinity, x1 = -Infinity, y = -Infinity;
+      for (const e of sim.ents) {
+        if (e.side === "d" && e.winAt !== undefined) first = Math.min(first, e.winAt);
+        const r = e.side === "o" && e.mark ? sim.byId.get(e.mark) : undefined;
+        if (r && r.side === "d" && r.pose === "rush") (x0 = Math.min(x0, e.x)), (x1 = Math.max(x1, e.x)), (y = Math.max(y, e.y, r.y));
+      }
+      // (`first` has the extra second in it: full until the second starts, gone when it is spent.)
+      const left = Math.min(1, Math.max(0, first - sim.t));
+      if (x1 > x0 && left > 0) {
+        f.wall.position.set((x0 + x1) / 2 - HALF, 0, -(y + 0.5));
+        f.wall.scale.set(x1 - x0 + 5, 2 + 4 * left, 1);
+        fade(f.wall, (0.45 + 0.4 * left) * (0.92 + Math.sin(clock * 8) * 0.08) * Math.min(1, 0.25 + left));
+        this.ring((x0 + x1) / 2, y + 0.5, 0.3, 0xffc400, 1, true);
+      }
+    }
+    if (what === "slip") {
+      const at = sim.takeMemo["slipAt"];
+      if (at !== undefined && !now.slip) {
+        // (Left where the man who grabbed for him is: that is who has it.)
+        const e = sim.ents.filter((d) => d.side === "d" && d.stun > 0).sort((a, b) => Math.hypot(a.x - qb.x, a.y - qb.y) - Math.hypot(b.x - qb.x, b.y - qb.y))[0];
+        const d = e ? Math.hypot(e.x - qb.x, e.y - qb.y) || 1 : 1;
+        now.slip = { at: clock, x: qb.x + (e ? ((e.x - qb.x) / d) * 1.8 : 1.8), y: qb.y + (e ? ((e.y - qb.y) / d) * 1.8 : 0) };
+      }
+      const age = now.slip ? clock - now.slip.at : 9;
+      if (now.slip && age < 1.2) {
+        f.image.visible = true;
+        f.image.position.set(now.slip.x - HALF, 0, -now.slip.y);
+        f.image.scale.setScalar(2.4);
+        const mat = f.image.userData["mat"] as THREE.MeshBasicMaterial;
+        mat.color.setHex(0x2affc0, THREE.SRGBColorSpace);
+        mat.opacity = 0.85 * Math.min(1, (1.2 - age) / 0.5);
+        this.ring(now.slip.x, now.slip.y, 1.5, 0x46f0b0, mat.opacity, true);
+      }
+    }
+    if (what === "keep" && sim.ball.held === qb.id && (live || sim.phase === "run")) {
+      const at = sim.takeMemo["shrugAt"], man = f.shell.position.set(qb.x - HALF, 1.2, -qb.y);
+      if (at === undefined) {
+        f.shell.rotation.y = clock * 1.5;
+        const m = f.shell.material as THREE.MeshBasicMaterial;
+        m.wireframe = true;
+        fade(f.shell, 0.7);
+      } else now.shrug ??= clock;
+      const age = now.shrug === undefined ? 9 : clock - now.shrug;
+      if (age < 0.7)
+        f.shards.forEach((m, i) => {
+          const a = (i / f.shards.length) * Math.PI * 2, out = 1.4 + age * 8;
+          m.position.set(man.x + Math.cos(a) * out, 1.2 + Math.sin(i * 2.3) * 0.8 + age * (i % 3), man.z + Math.sin(a) * out);
+          m.rotation.set(clock * 9 + i, clock * 7, 0);
+          m.scale.setScalar(2 - age * 2);
+          fade(m, 1 - age / 0.7);
+        });
+    }
   }
 
   /** The accuracy takeovers, the audible and the broken play on the grass. */
