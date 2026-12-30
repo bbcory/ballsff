@@ -474,7 +474,7 @@ export function PlayField({
     q.addEventListener?.("change", set);
     return () => q.removeEventListener?.("change", set);
   }, []);
-  const intro = useOpening(opening, "nfl", () => cb.current.sound && sfx.cheer(true));
+  const intro = useOpening(opening, "nfl", () => cb.current.sound && sfx.cheer(true), park ? undefined : [career ? career.job : "football"]);
   /** Arcade, before the snap: a finger that came down on a receiver, until it is a tap (snap) or a hold (his hot route). */
   const hold = useRef<{ id: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   useEffect(() => () => void (hold.current && clearTimeout(hold.current.timer)), []);

@@ -8,6 +8,7 @@
  *    screen, it is over in six seconds at most, and any tap ends it at once. That tap reaches nothing underneath;
  *  - not with reduced motion on, and not on a phone that has had to turn its picture down.
  */
+import { LoadingTip, type TipKind } from "../loading-tip";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
@@ -172,8 +173,8 @@ export interface OpeningHook<V = PlaySim, C = CamWant> {
   on: boolean;
   layer: ReactNode;
 }
-/** `key` = the game about to start (undefined: never). `sport` = whose men and pack. `onStart` = its sound, if any. */
-export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sport: "nfl" | "nba", onStart?: () => void): OpeningHook<V, C> {
+/** `key` = the game about to start (undefined: never). `sport` = whose men and pack. `onStart` = its sound, if any. `tips` = what a line of help is about while he waits. */
+export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sport: "nfl" | "nba", onStart?: () => void, tips?: readonly TipKind[]): OpeningHook<V, C> {
   const [on, setOn] = useState(false);
   const [guard, setGuard] = useState(false);
   /** It has begun, and nothing of it could be drawn yet (seconds, on a first visit): the words stay, and no "Tap to skip". */
@@ -301,8 +302,9 @@ export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sp
       (due && !on) || (on && dark) ? (
         <>
           <style>{HIDE}</style>
-          <div data-opening-layer="" role="status" className="absolute inset-0 z-[70] flex items-center justify-center bg-background" style={{ touchAction: "none" }} onPointerDown={(e) => e.stopPropagation()}>
+          <div data-opening-layer="" role="status" className="absolute inset-0 z-[70] flex flex-col items-center justify-center gap-3 bg-background px-6" style={{ touchAction: "none" }} onPointerDown={(e) => e.stopPropagation()}>
             <span className="animate-pulse text-sm font-semibold text-muted-foreground">Taking the {sport === "nfl" ? "field" : "floor"}…</span>
+            {tips && <LoadingTip kinds={tips} />}
           </div>
         </>
       ) : on || guard ? (
