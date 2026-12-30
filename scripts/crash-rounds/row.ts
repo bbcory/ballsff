@@ -6,7 +6,7 @@ const { webkit } = await import(process.env["PW"]!);
 const [dist, pub, out, N = "8"] = process.argv.slice(2);
 mkdirSync(out!, { recursive: true });
 const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); for (const d of [dist!, pub!]) if (existsSync(d + p) && statSync(d + p).isFile()) return new Response(Bun.file(d + p)); return new Response("no", { status: 404 }); } });
-for (const sport of ["nfl", "nba"]) {
+for (const sport of (process.env["SPORTS"] || "nfl nba").split(" ")) {
   const b = await webkit.launch({ headless: true });
   const c = await b.newContext({ viewport: { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: "block" });
   await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
@@ -57,7 +57,9 @@ for (const sport of ["nfl", "nba"]) {
         if (await press(button(/Just the moments/), 800)) steps += "m";
         else if (await press(button(/^\s*Go in\s*$/i), 800)) steps += "i";
         else if (await press(button(/^\s*(Tap to go|Put the phone away)\s*$/i), 800)) steps += "r";
-        else if (await press(button(/(borrow|bring it|\?|\.)\s*$/i), 800)) steps += "a";
+        else if (await press(button(/^(?!\s*Sim it).*(borrow|bring it|\?|\.)\s*$/is), 800)) steps += "a";
+        // (A scene on the way, its answers in quotes: past it by its own Skip, the last one on the page.)
+        else if (await press(p.locator("button:visible").filter({ hasText: /^\s*Skip\s*$/ }).last(), 800)) steps += "s";
         else if (await press(button(/^\s*(kick ?off|tip ?off|got it|continue|start|play|resume|keep playing)\s*$/i), 800)) steps += "k";
         else await p.mouse.click(437, 330).catch(() => {});
         await p.waitForTimeout(1500);
