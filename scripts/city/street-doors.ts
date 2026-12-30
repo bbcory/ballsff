@@ -282,8 +282,8 @@ export function doors(k: Kit, pics: Record<ShopKey, UV>, list: Door[], night: bo
     const at = (deep: number) => d.x + d.out * deep;
     const P = (along: number, y: number, deep: number): V3 => [at(deep), y, d.z - d.out * along];
     const wide = 10;
-    // The painted front, a hair off the wall; after dark its windows are the warmest thing on the pavement.
-    G.wall(P(-wide / 2, 0.5, 0.15), P(wide / 2, 0.5, 0.15), 11, pics[d.shop], { cell: 3, glow: c3(2.6, 2.0, 1.25) });
+    // The painted front, a little off the wall (Hoops' mural lies 0.22 off it, and at less it hid half of two shops); after dark its windows are the warmest thing on the pavement.
+    G.wall(P(-wide / 2, 0.5, 0.3), P(wide / 2, 0.5, 0.3), 11, pics[d.shop], { cell: 3, glow: c3(2.6, 2.0, 1.25) });
     // Its surround: two piers and a head that really stand out, a sill, a step.
     const trim = col("#efe6d6");
     const rail = (a0: number, a1: number, y0: number, y1: number, o: number, c = trim) => {
