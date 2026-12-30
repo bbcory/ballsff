@@ -29,15 +29,15 @@ function art(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void):
 /** A pane of blue light, thin in the middle of it, with a few bright seams. See-through. */
 const pane = () => art(256, 208, (c) => {
   const g = c.createLinearGradient(0, 0, 0, 208);
-  g.addColorStop(0, "rgba(40,120,255,0.12)");
-  g.addColorStop(0.55, "rgba(40,120,255,0.42)");
-  g.addColorStop(1, "rgba(60,150,255,0.75)");
+  g.addColorStop(0, "rgba(20,90,255,0.35)");
+  g.addColorStop(0.55, "rgba(30,110,255,0.62)");
+  g.addColorStop(1, "rgba(60,160,255,0.95)");
   c.fillStyle = g;
   c.fillRect(0, 0, 256, 208);
   c.shadowColor = "#4aa0ff";
   c.shadowBlur = 16;
-  c.strokeStyle = "#dff0ff";
-  c.lineWidth = 4;
+  c.strokeStyle = "#ffffff";
+  c.lineWidth = 9;
   c.beginPath();
   for (const [x, y, u, v] of [[0, 204, 256, 204], [0, 14, 256, 14], [62, 14, 74, 204], [176, 14, 162, 204], [74, 112, 162, 96]] as const) (c.moveTo(x, y), c.lineTo(u, v));
   c.stroke();
@@ -143,7 +143,7 @@ export class TakeoverPics {
     const a = Math.max(0, Math.min(1, (1 - s.at) * 3));
     if (s.pic === "wall") {
       if (!this.wall) {
-        this.wall = new THREE.Mesh(new THREE.PlaneGeometry(7, 6), new THREE.MeshBasicMaterial({ map: pane(), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+        this.wall = new THREE.Mesh(new THREE.PlaneGeometry(8, 7), new THREE.MeshBasicMaterial({ map: pane(), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
         this.wall.renderOrder = 4;
         this.group.add(this.wall);
       }
@@ -152,7 +152,7 @@ export class TakeoverPics {
       const bump = Math.max(0, 1 - s.at * 2.5), up = Math.min(1, 0.4 + s.at * 5);
       this.wall.visible = true;
       this.wall.material.opacity = 0.7 + 0.3 * bump;
-      this.wall.position.set(this.wx(x), 3 * up, this.wz(y));
+      this.wall.position.set(this.wx(x), 3.5 * up, this.wz(y));
       this.wall.scale.set(1 + 0.1 * bump, up, 1);
       this.wall.lookAt(this.wx(s.x), this.wall.position.y, this.wz(s.y));
       if (bump > 0) this.glow(0, at.set(this.wx(s.x + (x - s.x) * 0.85), 3.6, this.wz(s.y + (y - s.y) * 0.85)), 2.5 + 3.5 * bump, bump);
@@ -175,11 +175,12 @@ export class TakeoverPics {
     } else if (s.pic === "streak" && man) {
       this.head.copy(ball);
       this.tail.copy(this.handOf(rigs[s.e], man, this.head));
-      for (const [key, color, w, order] of [["rim", VIOLET, 0.75, 3.5], ["dark", DARK, 0.48, 4]] as const) {
+      for (const [key, color, w, order] of [["rim", VIOLET, 1.05, 3.5], ["dark", DARK, 0.68, 4]] as const) {
         const m = this.line(key, color);
         m.renderOrder = order;
         m.material.opacity = a;
-        lay(m, this.tail, this.head, w, 0.5, cam, 0.85);
+        // (Bowed high when the ball is close, so it is a streak and not a dot.)
+        lay(m, this.tail, this.head, w, Math.max(1, 5 - this.tail.distanceTo(this.head) * 0.6), cam, 0.85);
       }
       this.glow(0, this.tail, 2.6, a);
       this.glow(1, this.head, 2.6, a);
