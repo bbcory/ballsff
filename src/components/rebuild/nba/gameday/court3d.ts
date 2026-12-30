@@ -2971,8 +2971,9 @@ export class Court3D {
       const coming = own.team === 1 && arcadeMoves() ? this.nextMan.step(this.nextIn, own, dt, sim.handler()?.i === own.i) : null;
       const e = coming ?? own;
       cx.has = holder === i;
+      if (i === 0 && holder >= 0) this.rigs[holder]!.chestAt(this.runsAt);
       const run = holder >= 0 && holder !== i && sim.ents[holder]!.side !== own.side ? sim.ents[holder]! : null;
-      cx.runs = run ? { x: this.wx(run.x), z: this.wz(run.y), vx: this.wx(run.x + run.vx) - this.wx(run.x), vz: this.wz(run.y + run.vy) - this.wz(run.y), ball: cx.ball } : null;
+      cx.runs = run ? { x: this.wx(run.x), z: this.wz(run.y), vx: this.wx(run.x + run.vx) - this.wx(run.x), vz: this.wz(run.y + run.vy) - this.wz(run.y), ball: cx.ball, chest: this.runsAt } : null;
       // (Once it is in his hands: thrown to him out of the net it is his in the game a good while before that.)
       cx.carry = cx.has && !!sim.park?.check && sim.park.check.given < 0 && this.shown.distanceTo(this.rigs[i]!.root.position) < 4.6;
       cx.guard = sim.mode === "half" && e.side === 1;
@@ -3530,6 +3531,8 @@ export class Court3D {
     } else this.renderer.render(this.scene, this.cam);
   }
 
+  /** The chest of the man with the ball, as he was drawn last. */
+  private readonly runsAt = new THREE.Vector3();
   /** Step the picture down when frames run long: fewer pixels first, then no shadow map. */
   private adapt(dt: number) {
     // The first seconds are spent building things; don't judge the phone on those.
