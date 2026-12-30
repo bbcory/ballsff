@@ -140,6 +140,14 @@ function legal(x: Terms, rules: Rules): Terms {
 /** Little choice: they badly need somebody there and he would start. */
 const short = (c: Club) => c.need > 0.75 && c.standing <= 1;
 
+/** What the whole picture does to every opening number: several clubs after a player coming off a big year bid it up; a hurt man few are calling about is offered well under. */
+function leverage(f: Facts): number {
+  const n = f.clubs.length;
+  if (f.hurt > 0.3 && n <= 1) return 0.82;
+  if (f.form > 0.25 && n >= 2) return 1 + Math.min(0.14, 0.06 * (n - 1));
+  return 1;
+}
+
 function seatOf(f: Facts, rules: Rules, club: Club, cut: number): Seat {
   const h = (w: string) => hash(f.seed, w, club.t);
   const rookie = rules.kind === "rookie";
@@ -147,7 +155,8 @@ function seatOf(f: Facts, rules: Rules, club: Club, cut: number): Seat {
     f.price *
     (0.86 + 0.08 * club.need + 0.02 * club.room + (club.standing <= 1 ? 0.04 : 0)) *
     (1 + 0.06 * f.form) *
-    (1 - 0.12 * f.hurt);
+    (1 - 0.12 * f.hurt) *
+    leverage(f);
   const years = rookie ? rules.years[1] : f.age <= 27 ? 4 : f.age <= 30 ? 3 : f.age <= 32 ? 2 : 1;
   const perYear = rookie ? f.price : worth * cut;
   const base = legal({ years, perYear, guaranteed: 0 }, rules);
@@ -238,7 +247,7 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
   let signed: Table["signed"];
   const sign = (t: number, name: string, terms: Terms) =>
     (signed = { t, terms, say: signedSay(name, terms) });
-  const minimum = (): Terms => legal({ years: 1, perYear: rules.min, guaranteed: 0 }, rules);
+  const minimum = (): Terms => ({ years: 1, perYear: rules.min, guaranteed: 0 });
   const counter = (s: Seat, want: Terms) => {
     if (s.final) return;
     const x = legal(want, rules);
@@ -329,8 +338,7 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
       // (No club left at all: the sport finds him one (t -1).)
       const c = f.clubs[0] ?? f.reserve?.[0];
       sign(c?.t ?? -1, c?.name ?? "a team", minimum());
-    }
-    else if (a.do === "tryout" && !seats.length) {
+    } else if (a.do === "tryout" && !seats.length) {
       const c = f.clubs[0] ?? f.reserve?.[0];
       if (c && hash(f.seed, "tryout", i) < 0.5) sign(c.t, c.name, minimum());
       else waited++;

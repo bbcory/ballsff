@@ -25,7 +25,8 @@ import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, OPEN, PROSPECT, s
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, lastCall, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
-import { talking, talkOf } from "./talks";
+import { talking, talkMin, talkOf } from "./talks";
+import { capScale } from "@/lib/rebuild/contracts";
 import { talk, type Act } from "../../talks";
 import { SEASON_OVER } from "@/lib/rebuild/season";
 import { yearsLeft } from "@/lib/rebuild/contracts";
@@ -495,6 +496,8 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
     const at = talkOf(w, p);
     const deal = at && talk(at.facts, at.rules, at.acts).signed;
     if (!deal) return;
+    // (No club named: the last one to call, which can only be asked about a man with no team.)
+    if (deal.t < 0) me.t = -1;
     const t = deal.t >= 0 ? deal.t : lastCall(save, me);
     delete pro.talk;
     delete pro.offers;
@@ -507,7 +510,7 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
     }
     const again = t === me.t;
     // (All the years he agreed to: none of them counts as already gone.)
-    signMe(save, me, t, deal.terms.years, deal.terms.perYear, true, deal.terms.guaranteed);
+    signMe(save, me, t, deal.terms.years, deal.terms.perYear, true, deal.terms.guaranteed, talkMin(me.exp, capScale(save.cap)));
     const years = `${deal.terms.years} ${deal.terms.years === 1 ? "year" : "years"}`;
     if (again) facts.push({ k: "contract", v: deal.terms.years, t: `Re-signed with the ${save.teams[t]?.n}: ${years}` });
     else {

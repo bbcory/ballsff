@@ -111,6 +111,35 @@ describe("contract talks", () => {
       acts: Act[] = [{ do: "wait" }, { do: "agent" }];
     expect(talk(f, RULES, acts)).toEqual(talk(structuredClone(f), RULES, structuredClone(acts)));
   });
+  it("leverage shows in the money", () => {
+    const club = (t: number): Club => ({
+      t,
+      name: `Team ${t}`,
+      color: "#000",
+      own: false,
+      need: 0.6,
+      room: 0.8,
+      standing: 1,
+    });
+    const star: Facts = {
+      ...facts(3),
+      price: 20_000,
+      form: 0.8,
+      hurt: 0,
+      awards: 2,
+      clubs: [club(1), club(2), club(3)],
+    };
+    for (const o of talk(star, RULES).offers) expect(o.terms.perYear).toBeGreaterThan(20_000);
+    const hurt: Facts = {
+      ...facts(3),
+      price: 20_000,
+      form: 0,
+      hurt: 0.6,
+      awards: 0,
+      clubs: [club(1)],
+    };
+    expect(talk(hurt, RULES).offers[0]!.terms.perYear).toBeLessThan(16_000);
+  });
   it("a rookie deal is only signed", () => {
     const rookie: Rules = { ...RULES, kind: "rookie", years: [4, 4] };
     const f = { ...facts(3), clubs: facts(3).reserve!, price: 5_000 };

@@ -594,9 +594,9 @@ export function lastCall(save: RebuildSave, me: Player): number | null {
 }
 
 /** Sign him to a team: a new deal from next season. `whole`: it lasts as many seasons as it says (before, one signed in the summer ran out a year early). */
-export function signMe(save: RebuildSave, me: Player, t: number, years: number, apy: number, whole = false, /** What was agreed; without it the usual share. */ guaranteed = Math.round(apy * years * 0.45)) {
+export function signMe(save: RebuildSave, me: Player, t: number, years: number, apy: number, whole = false, /** What was agreed; without it the usual share. */ guaranteed = Math.round(apy * years * 0.45), minBase = minSalary(me.exp)) {
   const season = save.season + (save.off ? 1 : 0);
-  me.k = buildDeal({ apy, years, guaranteed, signedSeason: whole ? season : save.season, fromSeason: season, minBase: minSalary(me.exp) });
+  me.k = buildDeal({ apy, years, guaranteed, signedSeason: whole ? season : save.season, fromSeason: season, minBase });
   if (me.t !== t) {
     if (me.t >= 0) save.depth[me.t] = autoDepth(rosterOf(save, me.t).filter((x) => x.id !== me.id));
     me.t = t;
