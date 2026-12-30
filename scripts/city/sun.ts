@@ -76,8 +76,9 @@ float sunLook(highp sampler2DShadow map, mat4 m, vec3 w) {
 float sunSoft(highp sampler2DShadow map, mat4 m, vec3 w) {
   vec3 p = (m * vec4(w, 1.0)).xyz;
   if (p.x <= 0.0 || p.x >= 1.0 || p.y <= 0.0 || p.y >= 1.0 || p.z >= 1.0) return 1.0;
-  float z = p.z - 0.0006, k = 0.0;
-  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) k += texture(map, vec3(p.xy + vec2(float(i), float(j)) * 0.0008, z)) * (i == 0 ? 2.0 : 1.0) * (j == 0 ? 2.0 : 1.0);
+  // (As soft on the screen near him as far off, not on the ground: a roof's edge right before the camera was a hand wide. Less so down the picture, which is stretched along the ground when the sun is low.)
+  float z = p.z - 0.0006, k = 0.0, near = clamp(distance(cameraPosition, w) / 45.0, 0.12, 1.0);
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) k += texture(map, vec3(p.xy + vec2(float(i), float(j) * 0.6) * 0.0009 * near, z)) * (i == 0 ? 2.0 : 1.0) * (j == 0 ? 2.0 : 1.0);
   return k / 16.0;
 }
 float sunIn(vec3 w) { return sunOn * (1.0 - smoothstep(${(REACH - 10).toFixed(1)}, ${REACH.toFixed(1)}, distance(w.xz, sunMid))); }
