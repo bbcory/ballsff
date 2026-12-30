@@ -1,14 +1,15 @@
 /**
- * Four switches, all OFF until Cory says yes: what somebody new to the football career found unfair (Dec 30, 2026). Off, nothing changes. Each is for the new look and careers made in it only.
+ * Four rules somebody new to the football career missed, on since Dec 30, 2026 (Cory: "Yes, all four"). For the new look and careers made in it only. They count from the next game: nothing anybody
+ * has (a star, a starting job, a point) is taken back. false: as it was.
  */
 /** Half of a passer's, back's, receiver's or tight end's grade is his plays one by one, half is his box score. (Off: his plays alone, and 120 yards with four touchdowns was a B-.) */
-export const GRADES = { honest: false };
+export const GRADES = { honest: true };
 /** A high school game won with a B or better is never less than an ordinary one for the scouts, with an A- never less than a good one. (Off: two wins and 511 yards could end at two stars.) */
-export const SCOUTS = { honest: false };
+export const SCOUTS = { honest: true };
 /** One place up the college depth chart a game, and a starter only after an A- or two good games in a row. (Off: from 4th to starter after 21 yards.) */
-export const CHART = { honest: false };
+export const CHART = { honest: true };
 /** "Spend them for me" stops at what is usual for his position in speed and strength until the two skills he picked first are high. (Off: a passer came out as fast as a receiver.) */
-export const SPEND = { honest: false };
+export const SPEND = { honest: true };
 
 /** The letters' own lines (components/career/bits.tsx): from here on a B-, a B, and an A-. */
 export const B_MINUS = 63, B = 69, A_MINUS = 80;
