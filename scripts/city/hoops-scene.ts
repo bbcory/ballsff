@@ -399,7 +399,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     // The boss team shoots around.
     ...([[mx - 4, -60, 0.4], [mx + 7, -64, -0.7], [mx - 12, -68, 1.2], [mx + 2, -72, 2.6], [mx - 7, -78, 0.2]] as const).map(([x, z, turn], i) => who(x, 0.1, z, turn, red, black, 0, 1.06 + (i % 3) * 0.04, { play: true, k: 0.6 + (i % 3) * 0.15 })),
     // At the wire: two by day, three deep at night.
-    ...(night ? [-49, -51.6, -53.8, -64.6, -66.8, -69] : [-52, -68]).map((z, i) => who(cx0 - 1.3, 0.5, z, R, ["#1f8f95", "#f3e6cc", "#e8735a", "#27324f", "#f0b84a", "#f4f4f0"][i]!, "#3a3a4a", 2, 0.94 + (i % 3) * 0.05)),
+    ...(night ? [-49, -51.6, -53.8, -64.6, -66.8, -69] : [-52, -68]).map((z, i) => who(cx0 - 1.3, 0.5, z, R, ["#1f8f95", "#d9822b", "#e8735a", "#27324f", "#f0b84a", "#4f8a5b"][i]!, "#3a3a4a", 2, 0.94 + (i % 3) * 0.05)),
     ...(night ? [-50.6, -65.8] : []).map((z, i) => who(cx0 - 4, 0.5, z, R + 0.1, ["#7a4a8a", "#e8735a", "#d8c39a", "#1f8f95"][i]!, "#27324f", 0, 0.94 + (i % 2) * 0.06)),
     // "Next": three with one ball. By night they are on their feet.
     ...[39.8, 42.5, 45.2].map((x, i) => who(x, 0.5, night ? -35.6 : -38, 0.1 * i, ["#2e8b57", "#f4f4f0", "#2e8b57"][i]!, "#20242c", night ? 0 : 1, 0.98 + i * 0.03)),
@@ -521,9 +521,9 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   // (First the side of the corner house, then the gym: 118 feet of brick, the doors in the middle, five steps up.)
   // (In the shade by day, like the gym beside it: lifted the same way.)
   const shade = night ? 1 : 1.6;
-  F.wall([26, 0.5, 2], [26, 0.5, 40], 13, L.creamBay[0]!, { cell: 4, k: shade });
+  F.wall([26, 0.5, 2], [26, 0.5, 40], 13, L.coralPlain, { cell: 4, k: shade });
   await rest();
-  flats([26, 0, 2], [26, 0, 40], 13.5, 2, 11, 3, L.creamBay, 0.5, 4, shade);
+  flats([26, 0, 2], [26, 0, 40], 13.5, 2, 11, 3, L.coralBay, 0.5, 4, shade);
   await rest();
   F.wall([70, 0, 2], [26, 0, 2], 36, L.brickPlain, { cell: 6 });
   block({ x0: 26, x1: 70, y0: 0, y1: 36, z0: 2, z1: 40 });
