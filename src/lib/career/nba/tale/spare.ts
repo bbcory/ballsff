@@ -1,5 +1,6 @@
-/** Career story · the small things of a nba league season that nothing else is told in (../../tale/spare.ts): the ten of both sports and twelve of this one. Pure. */
+/** Career story · the small things of a nba league season that nothing else is told in (../../tale/spare.ts): the ones both sports have and twelve of this one. Pure. */
 import { spares, type Spare } from "../../tale/spare";
+import { QUIET } from "../../tale/spare-quiet";
 import { SHARED } from "../../tale/spare-shared";
 import type { TalePack } from "../../tale/types";
 
@@ -46,4 +47,4 @@ const OWN: Spare[] = [
     lines: [nets("I just hung a new net. You're the first one shooting on it."), nets("Make it snap. If it don't snap, I hung it wrong.")],
     say: [["Watch this.", [see("It snaps. He closes his eyes to hear it."), nets("There it is. I can go home now.")]], ["What if I miss?", [nets("Then we don't learn anything, and I'm standing here all day.")]]] },
 ];
-export const SPARE: TalePack = { people: () => [], quiet: [], moments: spares("nba", [...SHARED, ...OWN]) };
+export const SPARE: TalePack = { people: () => [], quiet: [], moments: spares("nba", [...SHARED, ...QUIET, ...OWN]) };
