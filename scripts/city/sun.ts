@@ -36,7 +36,7 @@ export const SUNU = {
 /** How far round him real shadow reaches (feet); it fades out over the last ten. */
 const REACH = 42;
 /** How high the shadow's sun stands (rise over run): by day, and at the end of the golden hour. In between it sinks with the sky's own sun, and the shadows grow long. */
-const HIGH = 0.64, LOW = 0.42;
+const HIGH = 0.76, LOW = 0.42;
 /** It moves in steps this fine: at the end of a house's shadow a step is an inch or two. */
 const FINE_STEP = 0.004;
 /** How much of its way along the ground is across the street: less when it's low, so that shadows grow long toward the viewer and a strip of the road keeps its gold (across, a house's shadow stays as wide as at noon). */
