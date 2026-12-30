@@ -157,7 +157,8 @@ const wins = (x: { right: boolean; gain: number; wait: number }, sim: { t: numbe
 export const DEF_RULES: Record<DefTake, TakeRule> = {
   enforcer: {},
   lockdown: {},
-  hawk: { moment: PICKED },
+  // (A man on the line hardly ever picks one off, 0.1 times a season: for him a ball knocked down is the moment too.)
+  hawk: { moment: (r, ctx) => PICKED(r, ctx) || (ctx.me.role.startsWith("DL") && r.kind === "inc" && r.by === ctx.me.id) },
   wrecker: {},
   corner: {
     swipe: (x, { sim }) => {

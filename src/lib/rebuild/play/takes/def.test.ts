@@ -62,6 +62,10 @@ describe("the defense's takeovers", () => {
     expect([w.jars!(0.02, { ...x, wrap: true }, ctx()) > 0.1, w.jars!(0.02, x, ctx()), w.hit!(0.8, ctx({ wrapT: 0.2 })) < 0.8, w.hit!(0.8, ctx({ wrapT: 0 }))]).toEqual([true, 0.02, true, 0.8]);
     expect([l.jars!(0.05, { ...x, hit: true, big: true }, ctx()) > 0.2, l.jars!(0.05, { ...x, hit: true }, ctx())]).toEqual([true, 0.05]);
   });
+  it("Ball Hawk: a pick, and for a man on the line a ball he knocks down as well", () => {
+    const m = DEF_RULES.hawk.moment!, r = (kind: string, by = "me") => ({ kind, by }) as never, dl = ctx({}, { role: "DL0" }), cb = ctx({}, { role: "CB1" });
+    expect([m(r("int"), cb), m(r("inc"), cb), m(r("int"), dl), m(r("inc"), dl), m(r("inc", "he"), dl)]).toEqual([true, false, true, true, false]);
+  });
   it("Robber and the Wall: only while he stands; Free Runner: the first man only; Bait: only off his man", () => {
     const r = DEF_RULES.robber.react!, still = ctx({}, { vx: 0, vy: 0.5 }), gone = ctx({}, { vx: 4, vy: 0 });
     expect([r(0.4, still) < 0.1, r(0.4, gone), r(0.4, ctx({}, { vx: 0, vy: 0, man: "x" }))]).toEqual([true, 0.4, 0.4]);
