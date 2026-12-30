@@ -49,6 +49,21 @@ describe("the kick cameras", () => {
       }
     expect(lost).toEqual([]);
   });
+  it("put the ball under the hand control's ring before the kick, both ways held", () => {
+    for (const kind of ["fg", "xp", "punt"] as const) {
+      const k = KICKS[kind][0]!, shot = { kind, from: k.from, hang: k.hang, posts: 110 - k.yl, seed: 0 };
+      for (const s of SCREENS) {
+        const { want } = kickCam(shot, -1, { x: 20, y: k.from, z: 0 }, undefined, s);
+        const { at, look } = cameraOf(want), aspect = s.w / s.h, hf = aspect < 1 ? 54 : 82;
+        const vf = Math.max(30, Math.min(96, (2 * Math.atan(Math.tan((hf * Math.PI) / 360) / aspect) * 180) / Math.PI));
+        const below = Math.atan2(at.z, k.from - at.y) - Math.atan2(at.z - look.z, look.y - at.y);
+        // (Down the screen, 0 top to 1 bottom; the lift moves the whole picture up.)
+        const down = 0.5 + Math.tan(below) / Math.tan((vf * Math.PI) / 360) / 2 - want.lift / s.h;
+        expect(down, `${kind} ${s.w}`).toBeGreaterThan(0.56);
+        expect(down, `${kind} ${s.w}`).toBeLessThan(0.74);
+      }
+    }
+  });
   it("have nobody and nothing in front of the lens", () => {
     const close: string[] = [];
     for (const m of moments()) {
