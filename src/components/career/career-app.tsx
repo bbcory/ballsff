@@ -19,7 +19,7 @@ import { castOf } from "@/lib/career/story/engine";
 import type { Played } from "@/lib/career/story/types";
 import { answered, offered } from "@/lib/career/tale/waiting";
 import { CAMP } from "@/lib/career/tale/gap";
-import { isTale, readsOn } from "@/lib/career/tale/engine";
+import { feelings, isTale, readsOn } from "@/lib/career/tale/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
 import { CareerIntro } from "./intro";
@@ -49,7 +49,7 @@ import "./menus.css";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
 import { waitingName } from "@/lib/career/waiting-name";
-import { keepSeen, rideNow, rideSeen } from "@/lib/career/tale/ride-now";
+import { keepSeen, rideNow, rideSeen, rideStanding } from "@/lib/career/tale/ride-now";
 import { LegacyCard } from "./legacy-card";
 import { LegacyTab } from "./legacy-tab";
 import { PhoneTab } from "./phone-tab";
@@ -423,7 +423,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     // (Arcade: the ride there and his seat first.)
     if (arcade) {
       // (One message on the way, never the same one twice in a season; what an answer moves is handed out by the screen and not yet counted.)
-      const career = `${sport}:${slot}:${save.created}:${now.season}`, message = rideFor(rideNow(sport, now.stage, save.facts, next.ask.role.starter, rideSeen(career)));
+      const career = `${sport}:${slot}:${save.created}:${now.season}`, standing = rideStanding(sport, { ...save.story.rel, ...(kit.tale && save.tale ? feelings(kit.tale, save.tale) : {}) }, save.tale?.people),
+        message = rideFor(rideNow(sport, now.stage, save.facts, next.ask.role.starter, rideSeen(career), standing));
       if (message) keepSeen(career, message.id);
       setRide({ ask: next.ask, message, open });
     }
