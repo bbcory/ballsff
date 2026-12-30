@@ -7,15 +7,8 @@ import { readOutfit, type Outfit } from "@/components/park/clothes/wear";
 import { cleanCode, ROOM, type RoomState } from "./room";
 import type { Wire } from "./types";
 
-/** The switch. Off: no button anywhere, and nothing of this is fetched. On: still only the site admin sees it. */
-export const CITY_FRIENDS = {
-  on: false,
-  /** Testers too (the app's own tester list), so that a friend can come on an account of their own. Only with `on`. */
-  testers: false,
-};
-/** (On this PC, ?friends=1 shows it early; that is not in the app people get.) */
-export const friendsOn = (siteAdmin: boolean, search = "", dev = false, on: boolean = CITY_FRIENDS.on, tester = false, testers: boolean = CITY_FRIENDS.testers): boolean =>
-  (dev && new URLSearchParams(search).get("friends") === "1") || (on && (siteAdmin || (testers && tester)));
+import { CITY_FRIENDS, friendsOn } from "./city-friends-switch";
+export { CITY_FRIENDS, friendsOn };
 
 /** The same wire with every channel renamed, so that a test never meets a real room: a Park code typed here finds nothing, and the other way round. */
 export function testWire<W extends Wire & { close: () => void }>(wire: W): Wire & { close: () => void } {
