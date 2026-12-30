@@ -3,12 +3,16 @@
  * wrecker), so none of them changes a number here (Ball Hawk waits for his pick: `moment`). What they have now is a name that says what they do, and a moment one can see (stage3d.ts `shows`): the engine says it with
  * `star:<id>` and `won:<id>:<move>`.
  */
-import { PICKED, type TakeRule } from "./rule";
+import { KNOCKED_LOOSE, PICKED, type TakeRule } from "./rule";
 
 type Shared = "enforcer" | "lockdown" | "hawk" | "wrecker";
 /** The edge rusher's own. */
 type Edge = "corner" | "untouchable" | "bull" | "collapse" | "unblockable" | "stuffer" | "noyards" | "neverquits" | "second" | "fresh" | "droprob" | "ninth";
-export type DefTake = Shared | Edge;
+/** The corner's own; the linebacker's; the safety's. (Robber, Extra Corner, Saw It Coming and Knows the Play belong to the last two.) */
+type Corner = "island" | "erased" | "leap" | "bait" | "sees" | "bully" | "reroute" | "street" | "takeaway" | "pickartist";
+type Backer = "downhill" | "wall" | "robber" | "shadow" | "freerunner" | "jars" | "sawit" | "greenlight" | "knows";
+type Safety = "nofly" | "everywhere" | "eighth" | "lightsout";
+export type DefTake = Shared | Edge | Corner | Backer | Safety;
 
 /** By row: edge rusher (run, drop, fin), linebacker (thump, cover, blitz), corner (man, ball), safety (box, match, center). */
 export const DEF_IDS: Record<string, DefTake> = {
@@ -36,7 +40,35 @@ export const DEF_IDS: Record<string, DefTake> = {
   "pure.motor": "fresh",
   "hot.drop": "droprob",
   "pure.drop": "ninth",
+  // Cornerback.
+  "hot.man": "island",
+  "pure.man": "erased",
+  "main.zone": "leap",
+  "hot.zone": "bait",
+  "pure.zone": "sees",
+  "main.press": "bully",
+  "hot.press": "reroute",
+  "pure.press": "street",
+  "hot.ball": "takeaway",
+  "pure.ball": "pickartist",
+  // Linebacker.
+  "hot.thump": "downhill",
+  "pure.thump": "wall",
+  "hot.cover": "robber",
+  "pure.cover": "shadow",
+  "hot.blitz": "freerunner",
+  "pure.blitz": "jars",
+  "main.mind": "sawit",
+  "pure.mind": "knows",
+  // Safety. (Travels With Him needs a way to pick his man before the snap: not yet.)
+  "hot.center": "nofly",
+  "pure.center": "everywhere",
+  "hot.box": "eighth",
+  "pure.box": "lightsout",
+  "pure.match": "shadow",
 };
+/** The same row name at two positions, with two different second takeovers. */
+export const DEF_AT: Record<string, Record<string, DefTake>> = { LB: { "hot.mind": "greenlight" }, S: { "hot.mind": "robber" } };
 export const DEF_LINES: Record<DefTake, string> = {
   enforcer: "Your tackles hold, and nobody runs you over easily. The wrong tackle still misses",
   lockdown: "Your man has a hard time shaking you on his cut. A double move or a perfect ball still beats you",
@@ -54,6 +86,29 @@ export const DEF_LINES: Record<DefTake, string> = {
   fresh: "Chasing somebody down, you are never the slower man. A head start stays a head start",
   droprob: "Drop back and the quarterback doesn't see you until the ball is gone. He can still throw elsewhere",
   ninth: "Your jump covers two receivers who are close together. Deep or outside, nobody is there",
+  island: "Beaten, you close the gap while the ball is in the air. A fast early ball still beats you",
+  erased: "The quarterback rarely looks at your man. Fewer balls come your way, and now and then one still does",
+  leap: "Your jump on a route is longer and faster. A double move burns you all the same",
+  bait: "Hang off your man and the quarterback thinks he is open. He may not bite",
+  sees: "You see where the ball comes down as it leaves his hand. You still have to get there",
+  bully: "Stand close at the snap and your hands stop him. Miss and he is past you",
+  reroute: "Stand close and you shove him off his path. Miss and he runs it as drawn",
+  street: "Your swat rips the ball out of his hands. Too early and it does nothing",
+  takeaway: "Your wrap rips at the ball too. The grab can slip, and he keeps going",
+  pickartist: "Pick it off and the others are slow to turn around. By the sideline there is nowhere to run",
+  downhill: "You see at the snap where the run is headed. A fake shows you the wrong way",
+  wall: "Stand your ground in the middle and nobody moves you. They can still run wide",
+  robber: "Stand still in your zone and you break on the throw at once. Thrown elsewhere, your grass is open",
+  shadow: "The man you cover is no faster than you. His cut can still beat you",
+  freerunner: "The first man who tries to pick you up misses you. The second one doesn't",
+  jars: "Dive into the quarterback and the ball comes out more often. He may have thrown it by then",
+  sawit: "Before the snap an arrow shows run or pass, and which side. A fake shows you the wrong one",
+  greenlight: "Your first step is already full speed. Fooled, you are far gone",
+  knows: "Before the snap you see where one of them is going to run. It is one man of four or five",
+  nofly: "Near a deep ball you make them hear you coming, and they drop more. By the sideline or late it does nothing",
+  everywhere: "Your swat and your pick reach a lot farther. Miss and you are on the ground",
+  eighth: "On a run nobody comes out to block you. On a pass it does nothing",
+  lightsout: "A hit in time knocks the ball loose. Miss and he is gone",
 };
 export const EDGE = {
   corner: { gain: 0.25, fast: 1.1, secs: 1.1 },
@@ -72,6 +127,27 @@ export const EDGE = {
   fresh: 1.14,
   ninth: 6,
 } as const;
+export const BACK = {
+  island: 1.1,
+  erased: 0.65,
+  leap: { long: 1.25, fast: 1.12 },
+  /** So far off his man (yards) that he looks beaten. */
+  bait: 3,
+  bully: { odds: 0.6, slow: 0.95, aside: 0, miss: 0.35 },
+  reroute: { odds: 0.55, slow: 0.4, aside: 4.5, miss: 0.15 },
+  street: 0.2,
+  /** Added to the odds that a wrapped man loses the ball; off the odds that the wrap holds him. */
+  takeaway: { ball: 0.1, holds: 0.08 },
+  convoy: 0.5,
+  wall: { reach: 0.5, still: 3, near: 3.5 },
+  robber: { still: 1.6, wait: 0.2 },
+  jars: 0.3,
+  greenlight: 1.6,
+  nofly: { deep: 15, near: 3.2, odds: 0.14 },
+  everywhere: { yards: 1.5, miss: 1.1 },
+  lightsout: 0.2,
+} as const;
+const speedOf = (e: { vx: number; vy: number }) => Math.hypot(e.vx, e.vy);
 /** He has beaten his blocker on this down. */
 const past = (m: Record<string, number>) => (m["past"] ?? 0) > 0;
 const wins = (x: { right: boolean; gain: number; wait: number }, sim: { t: number; takeMemo: Record<string, number> }) => {
@@ -113,4 +189,51 @@ export const DEF_RULES: Record<DefTake, TakeRule> = {
   },
   droprob: { unseen: ({ sim, me }) => sim.phase === "live" && me.pose !== "rush" && !me.blk },
   ninth: { jumps: EDGE.ninth },
+  island: { closes: BACK.island },
+  erased: { hides: BACK.erased },
+  leap: { leap: BACK.leap },
+  bait: {
+    unseen: ({ sim, me }) => {
+      const m = me.man ? sim.byId.get(me.man) : undefined;
+      return sim.phase === "live" && !!m && Math.hypot(m.x - me.x, m.y - me.y) > BACK.bait;
+    },
+  },
+  sees: {},
+  bully: { jam: BACK.bully },
+  reroute: { jam: BACK.reroute },
+  street: { rips: BACK.street },
+  takeaway: {
+    moment: KNOCKED_LOOSE,
+    hit: (p, { sim }) => (sim["wrapT"] > 0 ? p - BACK.takeaway.holds : p),
+    jars: (odds, { wrap }) => (wrap ? odds + BACK.takeaway.ball : odds),
+  },
+  pickartist: { moment: PICKED, convoy: BACK.convoy },
+  downhill: {},
+  wall: {
+    // (In the middle, at the line, and he has stayed where he is.)
+    reach: (c, { me }) => (Math.abs(c.y) < BACK.wall.near && speedOf(me) < BACK.wall.still ? BACK.wall.reach : 0),
+    picked: (secs, { me }) => (speedOf(me) < BACK.wall.still ? secs * 0.4 : secs),
+  },
+  robber: { react: (secs, { me }) => (!me.man && speedOf(me) < BACK.robber.still ? secs * BACK.robber.wait : secs) },
+  shadow: {
+    starts: (x, { sim, me }) => {
+      const m = me.man ? sim.byId.get(me.man) : undefined;
+      return m ? { ...x, top: Math.max(x.top, m.top) } : x;
+    },
+  },
+  freerunner: {
+    picked: (secs, { sim }) => {
+      const first = !sim.takeMemo["slipped"];
+      sim.takeMemo["slipped"] = 1;
+      return first ? 0 : secs;
+    },
+  },
+  jars: { jarsPasser: BACK.jars },
+  sawit: {},
+  greenlight: { quick: BACK.greenlight, starts: (x) => ({ ...x, accel: x.accel * BACK.greenlight }) },
+  knows: {},
+  nofly: { scares: BACK.nofly },
+  everywhere: { stretch: BACK.everywhere },
+  eighth: { alone: true },
+  lightsout: { moment: KNOCKED_LOOSE, jars: (odds, { hit, big }) => (hit && big ? odds + BACK.lightsout : odds) },
 };

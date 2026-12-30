@@ -3,7 +3,7 @@
  * practice and the old look never do.
  */
 import { arcadeOn } from "../../arcade";
-import { DEF_IDS, DEF_LINES, DEF_RULES, type DefTake } from "./def";
+import { DEF_AT, DEF_IDS, DEF_LINES, DEF_RULES, type DefTake } from "./def";
 import { QB_IDS, QB_LINES, QB_RULES, type QbTake } from "./qb";
 import { RB_IDS, RB_LINES, RB_RULES, type RbTake } from "./rb";
 import { REC_IDS, REC_LINES, REC_RULES, type RecTake } from "./rec";
@@ -35,9 +35,9 @@ const BY_POS: Record<string, Record<string, Take>> = {
   WR: REC_IDS,
   TE: REC_IDS,
   EDGE: DEF_IDS,
-  LB: DEF_IDS,
+  LB: { ...DEF_IDS, ...DEF_AT["LB"] },
   CB: DEF_IDS,
-  S: DEF_IDS,
+  S: { ...DEF_IDS, ...DEF_AT["S"] },
 };
 export const takeOf = (pos: string, id: string | undefined): Take | undefined =>
   id ? BY_POS[pos]?.[id] : undefined;
