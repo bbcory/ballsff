@@ -11,7 +11,7 @@ type Edge = "corner" | "untouchable" | "bull" | "collapse" | "unblockable" | "st
 /** The corner's own; the linebacker's; the safety's. (Robber, Extra Corner, Saw It Coming and Knows the Play belong to the last two.) */
 type Corner = "island" | "erased" | "leap" | "bait" | "sees" | "bully" | "reroute" | "street" | "takeaway" | "pickartist";
 type Backer = "downhill" | "wall" | "robber" | "shadow" | "freerunner" | "jars" | "sawit" | "greenlight" | "knows";
-type Safety = "nofly" | "everywhere" | "eighth" | "lightsout";
+type Safety = "travels" | "nofly" | "everywhere" | "eighth" | "lightsout";
 export type DefTake = Shared | Edge | Corner | Backer | Safety;
 
 /** By row: edge rusher (run, drop, fin), linebacker (thump, cover, blitz), corner (man, ball), safety (box, match, center). */
@@ -60,7 +60,8 @@ export const DEF_IDS: Record<string, DefTake> = {
   "pure.blitz": "jars",
   "main.mind": "sawit",
   "pure.mind": "knows",
-  // Safety. (Travels With Him needs a way to pick his man before the snap: not yet.)
+  // Safety.
+  "hot.match": "travels",
   "hot.center": "nofly",
   "pure.center": "everywhere",
   "hot.box": "eighth",
@@ -84,8 +85,8 @@ export const DEF_LINES: Record<DefTake, string> = {
   neverquits: "A lost swipe costs you no wait, you go again at once. A quick throw beats that too",
   second: "Miss with a dive and you are up again at once. If he is far gone he is gone",
   fresh: "Chasing somebody down, you are never the slower man. A head start stays a head start",
-  droprob: "Drop back and the quarterback doesn't see you until the ball is gone. He can still throw elsewhere",
-  ninth: "Your jump covers two receivers who are close together. Deep or outside, nobody is there",
+  droprob: "Drag yourself off the line and the quarterback doesn't see you until he has thrown. He can still throw elsewhere",
+  ninth: "Drag yourself off the line and your jump covers two receivers at once. Deep or outside, nobody is there",
   island: "Beaten, you close the gap while the ball is in the air. A fast early ball still beats you",
   erased: "The quarterback rarely looks at your man. Fewer balls come your way, and now and then one still does",
   leap: "Your jump on a route is longer and faster. A double move burns you all the same",
@@ -105,6 +106,7 @@ export const DEF_LINES: Record<DefTake, string> = {
   sawit: "Before the snap an arrow shows run or pass, and which side. A fake shows you the wrong one",
   greenlight: "Your first step is already full speed. Fooled, you are far gone",
   knows: "Before the snap you see where one of them is going to run. It is one man of four or five",
+  travels: "Tap a receiver before the snap and he is yours, or you take their best one. Where you stood nobody is",
   nofly: "Near a deep ball you make them hear you coming, and they drop more. By the sideline or late it does nothing",
   everywhere: "Your swat and your pick reach a lot farther. Miss and you are on the ground",
   eighth: "On a run nobody comes out to block you. On a pass it does nothing",
@@ -126,6 +128,8 @@ export const EDGE = {
   /** No faster than this much of his own speed, whoever he is after. */
   fresh: 1.14,
   ninth: 6,
+  /** Dragged this far off the line before the snap (yards) he drops back. */
+  drops: 3,
 } as const;
 export const BACK = {
   island: 1.1,
@@ -133,8 +137,8 @@ export const BACK = {
   leap: { long: 1.25, fast: 1.12 },
   /** So far off his man (yards) that he looks beaten. */
   bait: 3,
-  bully: { odds: 0.6, slow: 0.95, aside: 0, miss: 0.35 },
-  reroute: { odds: 0.55, slow: 0.4, aside: 4.5, miss: 0.15 },
+  bully: { from: 7, odds: 0.6, slow: 0.95, aside: 0, miss: 0.35 },
+  reroute: { from: 7, odds: 0.55, slow: 0.4, aside: 4.5, miss: 0.15 },
   street: 0.2,
   /** Added to the odds that a wrapped man loses the ball; off the odds that the wrap holds him. */
   takeaway: { ball: 0.1, holds: 0.08 },
@@ -188,8 +192,8 @@ export const DEF_RULES: Record<DefTake, TakeRule> = {
       return c && c.side === "o" && Math.hypot(c.x - me.x, c.y - me.y) > 1.5 ? Math.max(k, Math.min(EDGE.fresh, c.top / me.top)) : k;
     },
   },
-  droprob: { unseen: ({ sim, me }) => sim.phase === "live" && me.pose !== "rush" && !me.blk },
-  ninth: { jumps: EDGE.ninth },
+  droprob: { drops: EDGE.drops, unseen: ({ sim, me }) => sim.phase === "live" && me.pose !== "rush" && !me.blk },
+  ninth: { drops: EDGE.drops, jumps: EDGE.ninth },
   island: { closes: BACK.island },
   erased: { hides: BACK.erased },
   leap: { leap: BACK.leap },
@@ -233,6 +237,7 @@ export const DEF_RULES: Record<DefTake, TakeRule> = {
   sawit: {},
   greenlight: { quick: BACK.greenlight, starts: (x) => ({ ...x, accel: x.accel * BACK.greenlight }) },
   knows: {},
+  travels: { travels: true },
   nofly: { scares: BACK.nofly },
   everywhere: { stretch: BACK.everywhere },
   eighth: { alone: true },

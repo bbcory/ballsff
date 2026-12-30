@@ -72,6 +72,8 @@ const FREE_SPRAY = 0.35;
 /** Least chance a perfect [2] or good [1] free throw is caught: with a man on him, and in the clear. */
 const PLACED = [[0, 0], [0.6, 0.93], [0.88, 0.99]] as const;
 const HELP_RANGE = 8;
+/** In a zone: how near a man has to come for the passer to look past him (Erased; yards). */
+const HIDES = 8;
 const helpRange = (flight: number) => Math.min(14, HELP_RANGE + Math.max(0, flight - 0.8) * 5);
 /** A defender arriving from behind the catch ends up this far (yards) off the ball, on the receiver's back. */
 const BEHIND = 0.6;
@@ -747,13 +749,19 @@ export class PlaySim {
   }
 
   /** The zone a defender owns in this coverage, turned around with the formation. */
-  zoneOf(e: { role: string }): [number, number, boolean] | undefined {
+  /** The lineman who stood off the line at the snap, and covers grass instead (takes/rule.ts `drops`). */
+  private dropped: string | null = null;
+  zoneOf(e: { role: string; id?: string }): [number, number, boolean] | undefined {
+    const d = this.dropped !== null && e.id === this.dropped ? this.byId.get(this.dropped) : undefined;
+    if (d) return [d.sx, Math.max(5, d.sy), false];
     const z = ZONES[this.o.look]?.[e.role];
     return z ? [this.o.play.flip ? FIELD_W - z[0] : z[0], z[1], z[2]] : undefined;
   }
 
   /** Is this defender rushing the passer (a lineman, or a blitzer in this call)? */
-  rushes(e: { role: string }) {
+  rushes(e: { role: string; id?: string }) {
+    // (An edge rusher who has dropped back: takes/def.ts.)
+    if (this.dropped !== null && e.id === this.dropped) return false;
     return e.role.startsWith("DL") || LOOKS[this.o.look].rush.includes(e.role);
   }
 
@@ -1324,6 +1332,19 @@ export class PlaySim {
     this.phase = this.runner ? "run" : "live";
     const him = this.o.take && this.byId.get(this.o.take.by), starts = him && this.rule(him.id).starts;
     if (starts) ({ top: him!.top, accel: him!.accel } = starts({ top: him!.top, accel: him!.accel }, this.ctx(him!)));
+    // (Travels With Him and nobody picked: their best man with a route.)
+    if (him && !this.runner && this.rule(him.id).travels && !this.takeMemo["travels"]) {
+      const best = this.targets.filter((r) => this.routeOf(r) && r.role !== "RB").sort((a, b) => b.p.ovr - a.p.ovr)[0];
+      if (best) this.goesWith(best.id);
+    }
+    const deep = him && this.rule(him.id).drops;
+    if (him && deep !== undefined && him.role.startsWith("DL") && him.y >= deep) {
+      // He stands off the line: he drops back, and the man who had him has nobody.
+      const b = him.mark ? this.byId.get(him.mark) : undefined;
+      for (const x of [b, him]) if (x) (delete x.mark, delete x.eng, delete x.blk, delete x.winAt);
+      this.dropped = him.id;
+      him.pose = "cover";
+    }
     this.ball.held = this.qb.id;
     this.events.push("snap");
     if (this.runner && this.solo) this.setRead();
@@ -1348,26 +1369,36 @@ export class PlaySim {
     this.events.push("fake");
   }
 
+  /** Bully and Reroute (takes/def.ts): whoever lines up in front of him, man coverage or not. His hands stop the man, or shove him off his path; a miss leaves him a beat late. */
+  private shoves() {
+    const d = this.o.take ? this.byId.get(this.o.take.by) : undefined, jam = d && this.rule(d.id).jam, his = this.mine(d);
+    if (!d || !jam || !his) return;
+    const run = this.targets.filter((r) => this.routeOf(r) && dist(d.x, d.y, r.x, r.y) <= jam.from), r = run.find((x) => x.id === d.man) ?? run.sort((a, b) => dist(d.x, d.y, a.x, a.y) - dist(d.x, d.y, b.x, b.y))[0];
+    if (!r) return;
+    if (this.luck(Math.max(jam.odds, COVER.jam(his)))) {
+      r.slow = jam.slow;
+      r.vx += jam.aside * (Math.sign(r.x - d.x) || 1);
+      this.say(`jam:${r.id}`);
+      this.takeSaid(`shove:${d.id}:${r.id}`);
+    } else [d.beat, d.bdx, d.bdy] = [jam.miss, 0, 0];
+  }
   /**
    * Press coverage at the snap: the receiver's release against the corner's press, once a down. A clean win leaves
    * the corner a beat late out of his stance; a lost one gets the receiver jammed and his route starts late. Most
    * snaps are a draw and nothing happens.
    */
   private release() {
+    this.shoves();
     if (!LOOKS[this.o.look].man) return;
     for (const d of this.ents) {
-      if (d.id === this.oo?.foe) continue;
+      if (d.id === this.oo?.foe || this.rule(d.id).jam) continue;
       const his = this.mine(d);
       if (d.side !== "d" || !d.man || (!d.role.startsWith("CB") && !his) || (d.id === this.userDef && !his)) continue;
       const r = this.byId.get(d.man);
       if (!r || !this.routeOf(r) || dist(d.x, d.y, r.x, r.y) > 4.5) continue;
       if (his) {
         // (A person's own man never pressed anybody. With the rating for it he does; he never loses by it.)
-        const jam = this.rule(d.id).jam;
-        if (this.luck(jam ? Math.max(jam.odds, COVER.jam(his)) : COVER.jam(his))) {
-          [r.slow] = [jam?.slow ?? 0.55, this.say(`jam:${r.id}`)];
-          if (jam) (r.vx += jam.aside * (Math.sign(r.x - d.x) || 1)), this.takeSaid(`shove:${d.id}:${r.id}`);
-        } else if (jam) [d.beat, d.bdx, d.bdy] = [jam.miss, 0, 0];
+        if (this.luck(COVER.jam(his))) [r.slow] = [0.55, this.say(`jam:${r.id}`)];
         continue;
       }
       const edge = A(r.p, "rel", 68) * 0.7 + A(r.p, "acc", 70) * 0.3 - (A(d.p, "prs", 68) * 0.7 + A(d.p, "str", 62) * 0.3);
@@ -1427,8 +1458,10 @@ export class PlaySim {
   /** Career: a corner they know covers this man, and he isn't wide open: the computer's passer looks at somebody else (rated.ts `shy`; never the down's dice). */
   shyOf(r: Ent): boolean {
     const d = this.arc && this.o.rated ? this.byId.get(this.o.rated) : undefined;
-    if (!d || d.side !== "d" || d.man !== r.id || this.rings[r.id] === 2) return false;
-    return (Math.imul(Math.round(d.sx * 97 + r.sx * 31 + d.sy * 13 + this.qb.sx * 7) + this.o.los * 7919, 2654435761) >>> 8) / 2 ** 24 < Math.max(shy(d.p), this.rule(d.id).hides ?? 0);
+    // (Erased, takes/def.ts: in a zone it is whoever runs through his part of it.)
+    const hides = d && this.rule(d.id).hides, near = !!hides && !d.man && dist(d.x, d.y, r.x, r.y) < HIDES;
+    if (!d || d.side !== "d" || (d.man !== r.id && !near) || this.rings[r.id] === 2) return false;
+    return (Math.imul(Math.round(d.sx * 97 + r.sx * 31 + d.sy * 13 + this.qb.sx * 7) + this.o.los * 7919, 2654435761) >>> 8) / 2 ** 24 < Math.max(d.man === r.id ? shy(d.p) : 0, hides ?? 0);
   }
   private mine(e: Ent | undefined): Player | null {
     if (!this.arc || !e || this.o.rated !== e.id) return null;
@@ -1764,6 +1797,27 @@ export class PlaySim {
 
   // ---- Career: the moves of one defender, or of a quarterback on a run
 
+  /** Travels With Him (takes/def.ts): may he pick his man now? */
+  get travels(): boolean {
+    return this.phase === "pre" && !!this.userDef && !!this.rule(this.userDef).travels;
+  }
+  /** Before the snap: this receiver is his, all over the field. He walks over to him, and nobody takes the place he leaves. */
+  travel(id: string) {
+    this.rec("d", "travel", id);
+    if (!this.travels) return false;
+    return this.goesWith(id);
+  }
+  private goesWith(id: string): boolean {
+    const e = this.byId.get(this.o.take!.by), r = this.byId.get(id);
+    if (!e || !r || r.side !== "o" || !this.targets.includes(r)) return false;
+    e.man = r.id;
+    [e.x, e.y] = [clamp(r.x + (r.x < MID ? 0.6 : -0.6), 1, FIELD_W - 1), Math.max(e.y > 9 ? 7 : 5.5, r.y + 5)];
+    [e.sx, e.sy, e.walked] = [e.x, e.y, true];
+    this.takeMemo["travels"] = 1;
+    this.takeSaid(`travels:${e.id}:${r.id}`);
+    return true;
+  }
+
   /** This man is a career player: his own moves are on. */
   own(id: string) {
     this.rec("d", "own", id);
@@ -1807,7 +1861,8 @@ export class PlaySim {
     this.shedCd = to.wait;
     this.moveN++;
     this.moveAt = this.t;
-    if (p && right && k === 0) this.drive = { until: this.t + RUSH.driveFor * (his.bull?.long ?? 1), v: (RUSH.drive(p) / RUSH.driveFor) * (his.bull?.hard ?? 1) };
+    // (An edge rusher's ratings aren't counted here, `rated`: his takeover is what pushes.)
+    if ((p || his.bull) && right && k === 0) this.drive = { until: this.t + RUSH.driveFor * (his.bull?.long ?? 1), v: (RUSH.drive(p ?? e.p) / RUSH.driveFor) * (his.bull?.hard ?? 1) };
     if (e.blk) e.shedAt -= to.gain + more;
     else if (this.t < this.stallT) this.stallT -= to.gain + more;
     // (Hands off, he fights on the line's own clock, which runs longer.)
@@ -2978,7 +3033,7 @@ export class PlaySim {
       // shade a receiver. Time only counts while he's moving, so the down still replays from its inputs.
       const me = this.userDef ? this.byId.get(this.userDef) : undefined;
       const [mx, my] = this.defMove;
-      if (!me || Math.hypot(mx, my) < 0.1 || me.role.startsWith("DL")) return;
+      if (!me || Math.hypot(mx, my) < 0.1 || (me.role.startsWith("DL") && this.rule(me.id).drops === undefined)) return;
       this.tick++;
       me.x = clamp(me.x + mx * 5 * dt, 1, FIELD_W - 1);
       me.y = clamp(me.y + my * 5 * dt, 1.2, 28);
@@ -3338,7 +3393,7 @@ export class PlaySim {
           // Engaged: the pocket slowly collapses.
           this.go(e, qb.x, qb.y, engaged ? 0.55 : e.top * 0.8, dt);
           // Bulled: the two of them go back together, into the quarterback's lap.
-          if (engaged && this.t < this.drive.until && this.mine(e)) this.shove(e, b, qb, dt);
+          if (engaged && this.t < this.drive.until && (this.mine(e) || this.rule(e.id).bull)) this.shove(e, b, qb, dt);
         }
         continue;
       }
@@ -3557,7 +3612,9 @@ export class PlaySim {
           // The odds the catch would be made if he threw it now: the same math the catch itself uses.
           // The ring is about the coverage: how much of the catch the defense is taking away. (How hard the throw is
           // on its own, a bomb against a short one, the passer can see for himself.)
-          const { p, free } = this.readCatch(r);
+          const { p: real, free } = this.readCatch(r), him = this.o.take && this.byId.get(this.o.take.by);
+          // (He misses a man: then it looks at least as open to him as it is.)
+          const p = him && this.rule(him.id).unseen?.(this.ctx(him)) ? Math.max(real, this.readCatch(r, undefined, true).p) : real;
           this.open[r.id] = p;
           void free;
           const odds = p;
@@ -4628,7 +4685,7 @@ export class PlaySim {
   }
 
   /** `p` = the odds it's caught; `free` = what those odds would be with nobody near him (a 40-yard bomb is hard even wide open). */
-  private readCatch(r: Ent, as?: ThrowKind): { p: number; free: number } {
+  private readCatch(r: Ent, as?: ThrowKind, /** As the passer sees it who has missed a man (takes/rule.ts `unseen`). */ blind = false): { p: number; free: number } {
     const qb = this.qb;
     let T = 0.5;
     let spot: [number, number] = [r.x, r.y];
@@ -4648,7 +4705,7 @@ export class PlaySim {
       if (e.side !== "d" || e.pose === "rush" || e.blk) continue;
       // (Career: a defender who has just jumped the route. The quarterback hasn't seen him leave yet: he's the bait.)
       if (e.id === this.hero && this.jumpGo > (this.solo ? 0.4 : 0.12)) continue;
-      if (this.rule(e.id).unseen?.(this.ctx(e))) continue;
+      if (blind && this.rule(e.id).unseen?.(this.ctx(e))) continue;
       // Deep, a defender already over the top of the route keeps running with it while the ball is up: he will be there.
       const over = depth > 18 && e.y > r.y - 1 && Math.abs(e.x - spot[0]) < 12;
       if (!over && dist(e.x, e.y, spot[0], spot[1]) > (e.man === r.id ? 14 : helpRange(T))) continue;
@@ -4954,6 +5011,7 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "block") sim.block();
   else if (a === "chop") sim.chop();
   else if (a === "own") sim.own(String(x[0]));
+  else if (a === "travel") sim.travel(String(x[0]));
   else if (a === "rushMove") sim.rushMove(n(0));
   else if (a === "jumpRoute" || a === "jump") sim.jumpRoute();
   else if (a === "keep") sim.keep();

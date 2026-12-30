@@ -11,7 +11,7 @@ const NAME: Record<DefTake, string> = {
   neverquits: "Never Quits", second: "Second Effort", fresh: "Fresh Legs", droprob: "Drop and Rob", ninth: "Ninth Man",
   island: "Island", erased: "Erased", leap: "Jump the Route", bait: "Bait", sees: "Sees Everything", bully: "Bully", reroute: "Reroute", street: "Street Fight", takeaway: "Takeaway", pickartist: "Pick Artist",
   downhill: "Downhill", wall: "Wall in the Middle", robber: "Robber", shadow: "Extra Corner", freerunner: "Free Runner", jars: "Sent Every Down", sawit: "Saw It Coming", greenlight: "Green Light", knows: "Knows the Play",
-  nofly: "No Fly Zone", everywhere: "Everywhere at Once", eighth: "Eighth Man", lightsout: "Lights Out",
+  travels: "Travels With Him", nofly: "No Fly Zone", everywhere: "Everywhere at Once", eighth: "Eighth Man", lightsout: "Lights Out",
 };
 const ctx = (sim: object = {}, me: object = {}) => ({ sim: { t: 1, phase: "live", takeMemo: {}, qb: { sx: 20 }, scramble: false, carrier: () => undefined, ...sim }, me: { id: "me", x: 26, y: 0, top: 8, pose: "rush", ...me } }) as unknown as Ctx;
 const swipe = (move: number, right: boolean, run = false) => ({ move, right, run, gain: right ? 0.6 : -0.15, wait: right ? 0.42 : 0.7 });
@@ -25,8 +25,7 @@ describe("the defense's takeovers", () => {
         for (const [kind, name] of [["main", row.main.name], ["hot", row.alt!.main.name], ["pure", row.alt!.pure.name]] as const) {
           const what = takeOf(pos, `${kind}.${id}`);
           if (what) expect([pos, id, kind, NAME[what as DefTake]]).toEqual([pos, id, kind, name]), found.add(`${kind}.${id}`);
-          // (Only the one that needs a way to pick his man before the snap is missing.)
-          expect([pos, id, kind, !!what]).toEqual([pos, id, kind, name !== "Travels With Him"]);
+          expect([pos, id, kind, !!what]).toEqual([pos, id, kind, true]);
         }
       }
     }
