@@ -53,7 +53,7 @@ export function Ride({ ask, message, onAnswer, nearly, rest = false, onDone }: {
   // The bench, from the coach's end: a starter sits beside him, a deep man down at the far end.
   const SEATS = 7;
   const seat = starter ? 0 : Math.min(SEATS - 1, 1 + Math.round((1 - Math.max(0, Math.min(1, share))) * (SEATS - 2)));
-  const where = ask.home ? "Bus to your home field" : `At ${ask.level === "college" ? "" : "the "}${ask.them.name}`;
+  const where = ask.home ? `Bus to your home ${ask.sport === "nfl" ? "field" : ask.level === "hs" ? "gym" : "arena"}` : `At ${ask.level === "college" ? "" : "the "}${ask.them.name}`;
   /** The team's bus, from the side. */
   const bus = (
     <>
