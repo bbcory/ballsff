@@ -544,7 +544,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             </div>
           ) : stage === "huddle" ? (
             (() => {
-              const meter = own && !beat.ready ? (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.lasts : beat.heat} on={beat.hot} left={sess.waitsOn ? "Still on" : `${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />) : null;
+              const meter = own && !beat.ready ? (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall mine={arc} {...own} /> : <TakeoverMeter mine={arc} {...own} fill={beat.hot ? beat.hotLeft / sess.lasts : beat.heat} on={beat.hot} left={sess.waitsOn ? "Still on" : `${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />) : null;
               const called = !!own && beat.lit && starred.current !== sess.reports.length;
               const since = beat.since.length > 0 && !beat.sat && (
                 <div className="max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 px-3 py-1.5 text-left text-xs leading-5">
@@ -585,7 +585,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
               {!tray && !(arc && gone && !atLine) && <span className="jp-chip">{down.task}</span>}
               {!arc && atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}
               {!arc && atLine && !tray && tools.length > 0 && <span className="jp-chip">They&apos;re showing {LOOK_NAME[sim.o.look].toLowerCase()}</span>}
-              {own ? beat.hot && phase === "pre" && corner(<TakeoverMeter {...own} fill={beat.hotLeft / sess.lasts} on left={sess.waitsOn ? "Still on" : `${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />) : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
+              {own ? beat.hot && phase === "pre" && corner(<TakeoverMeter mine={arc} {...own} fill={beat.hotLeft / sess.lasts} on left={sess.waitsOn ? "Still on" : `${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />) : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
             </div>
           )
         }
@@ -624,7 +624,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
               </div>
               {own && beat.ready && (
                 <div className="flex shrink-0 items-center">
-                  <TakeoverMeter {...own} fill={1} on={false} ready onTap={turnOn} />
+                  <TakeoverMeter mine={arc} {...own} fill={1} on={false} ready onTap={turnOn} />
                 </div>
               )}
               <button type="button" onClick={() => (setStage("play"), job === "qb" ? undefined : setReady(true))} className="jp-snap !ml-0">

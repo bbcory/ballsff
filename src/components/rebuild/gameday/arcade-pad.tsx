@@ -108,27 +108,57 @@ export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air, inward
 }
 
 /** The meter over the stick, and FIRE when it is full. */
-export function ArcadeMeter({ now, fire }: { now: ArcadeNow; fire: () => void }) {
+export function ArcadeMeter({ now, defense, fire }: { now: ArcadeNow; defense: boolean; fire: () => void }) {
   if (now.lit)
-    return <span className="jp-first-down pointer-events-none mb-1.5 w-fit">ON FIRE</span>;
+    return <span className="jp-first-down pointer-events-none mb-1.5 w-fit">ON FIRE · this play</span>;
   if (now.heat >= 10)
     return (
-      <button type="button" onPointerDown={fire} className="pointer-events-auto mb-1.5 flex h-11 w-[118px] items-center justify-center rounded-full bg-primary font-display text-xl leading-none text-primary-foreground shadow-[0_0_22px_var(--primary)] active:scale-95">
-        FIRE
+      <button type="button" onPointerDown={fire} className="pointer-events-auto mb-1.5 flex h-[58px] w-[124px] flex-col items-center justify-center rounded-2xl bg-destructive font-display leading-none text-destructive-foreground shadow-[0_0_22px_var(--destructive)] active:scale-95">
+        <span className="text-xl">FIRE</span>
+        <span className={`mt-0.5 font-sans ${small("text-[9px]")} font-bold uppercase leading-[1.15] tracking-wide`}>{defense ? "Faster rush, this play" : "Whole team, this play"}</span>
       </button>
     );
   // (It is only worth looking at when it is nearly there.)
   if (now.heat < 7) return null;
   return (
     <div className="pointer-events-none mb-1.5 w-[118px]" role="meter" aria-label="Fire" aria-valuemin={0} aria-valuemax={10} aria-valuenow={now.heat}>
+      <div className={`mb-0.5 ${small("text-[9px]")} font-bold uppercase tracking-wide text-foreground`}>Team FIRE</div>
       <div className="flex gap-[2px]">
         {Array.from({ length: 10 }, (_, i) => (
-          <span key={i} className={`h-[7px] flex-1 -skew-x-12 ${i < now.heat ? "bg-primary" : "bg-foreground/25"}`} />
+          <span key={i} className={`h-[7px] flex-1 -skew-x-12 ${i < now.heat ? "bg-destructive" : "bg-foreground/25"}`} />
         ))}
       </div>
     </div>
   );
 }
+const TOLD = "bb-fire-told";
+const asked = new WeakMap<object, boolean>();
+/** The card comes with the first two full meters he sees, and stays with that down until the snap. */
+export function tellFire(down: object): boolean {
+  let tell = asked.get(down);
+  if (tell !== undefined) return tell;
+  try {
+    const n = Number(localStorage.getItem(TOLD)) || 0;
+    tell = n < 2;
+    if (tell) localStorage.setItem(TOLD, String(n + 1));
+  } catch {
+    tell = false;
+  }
+  asked.set(down, tell);
+  return tell;
+}
+
+export function FireCard({ defense }: { defense: boolean }) {
+  return (
+    <div role="status" className="pointer-events-none mb-2 w-[250px] rounded-2xl border-2 border-destructive bg-background/95 px-3 py-2 text-left text-[13px] leading-snug text-foreground animate-in fade-in slide-in-from-bottom-2">
+      <b className="block font-display text-lg uppercase leading-none">Your team's FIRE is full</b>
+      <span className="mt-1 block">{defense ? "Sacks, stops and takeaways fill it." : "Big gains, touchdowns and beating tacklers fill it."}</span>
+      <span className="block">{defense ? "Tap FIRE: a faster rush and quicker feet for this one play, then it's empty." : "Tap FIRE: your whole team plays better for this one play, then it's empty."}</span>
+      <span className="block">{defense ? "Best on 3rd down or near your goal line." : "Best on 3rd down or near the goal line."}</span>
+    </div>
+  );
+}
+
 export const DodgeButton = ({ sim }: { sim: () => PlaySim | null }) => (
   <button type="button" onPointerDown={() => sim()?.dodge()} className={`${main} h-[84px] w-[84px] animate-in zoom-in-75 text-lg duration-100`}>
     DODGE
