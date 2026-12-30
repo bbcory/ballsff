@@ -1216,6 +1216,24 @@ export class ArcadeArena {
           // (Forward on their elbows, and every so often some of them clap.)
           up = max(up, bench * (1.0 - sag) * 0.42 * step(0.62, fract(t * 0.09 + fract(seat.z * 0.37))) * (0.7 + 0.3 * sin(t * 12.0 + ph)) * (1.0 - hush));
 #endif
+#ifndef FLAT
+          // Close enough to be somebody: each holds their own head (turned, tipped, their own size) and has their own shoulders.
+          float h1 = fract(aMood.y * 13.7), h2 = fract(aMood.y * 29.3), h3 = fract(aMood.y * 47.9);
+          // (Cheering, the mouth opens.)
+          if (aPart > 4.5 && aPart < 5.5 && position.y < 3.02 && position.z > 0.6) p.y = 3.0 + (p.y - 3.0) * (1.0 + up * 1.4);
+          if (aArm == 0.0 && ((aPart > 0.5 && aPart < 2.5) || (aPart > 3.5 && aPart < 5.5) || aPart > 8.5)) {
+            vec3 neck = vec3(0.0, 2.7, 0.04);
+            float yaw = (h1 - 0.5) * 0.95 + sin(t * 0.45 + ph * 3.0) * 0.14 * (1.0 - up);
+            float cy = cos(yaw), sy = sin(yaw), tip = (h3 - 0.5) * 0.26, cz = cos(tip), sz = sin(tip);
+            p -= neck;
+            p *= 0.92 + 0.15 * h2;
+            p.xy = vec2(p.x * cz - p.y * sz, p.x * sz + p.y * cz);
+            n.xy = vec2(n.x * cz - n.y * sz, n.x * sz + n.y * cz);
+            p.xz = vec2(p.x * cy + p.z * sy, p.z * cy - p.x * sy);
+            n.xz = vec2(n.x * cy + n.z * sy, n.z * cy - n.x * sy);
+            p += neck;
+          } else if (aPart < 5.5) p.x *= 0.9 + 0.2 * h2;
+#endif
           if (aPart > 5.5 && aPart < 6.5) {
             // Towels: only some have one, and it whips.
             float has = step(0.62, fract(aMood.y * 7.31));
