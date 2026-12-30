@@ -86,10 +86,11 @@ def tkHitSide():
     i = np.arange(n)
     on, off = k1([(0, 0), (6, 1), (n - 1, 1)], n), k1([(0, 0), (14, 0), (22, 1), (n - 1, 1)], n)
     # (Hips on the man's shoulder, head on ahead of him; then off it, down on his back in front of him.)
-    a.P = a.P * (1 - on)[:, None] + (b.P + [-0.20, 0.05] + np.outer(off, [-0.18, 0])) * on[:, None]
-    a.h[:, 1] = (a.h[:, 1] * (1 - on) + 0.72 * on) * (1 - off**1.6) + 0.16 * off**1.6
+    a.P = a.P * (1 - on)[:, None] + (b.P + [-0.30, 0.05] + np.outer(off, [-0.18, 0])) * on[:, None]
+    a.h[:, 1] = (a.h[:, 1] * (1 - on) + 0.80 * on) * (1 - off**1.6) + 0.16 * off**1.6
     a.q[:, 0] = mul(axis(norm(np.array([-0.3, 0, 0.95])), k1([(0, 0), (6, 0.75), (13, 0.85), (22, 1.50), (n - 1, 1.50)], n)), a.q[:, 0])
-    a, b = fight([a, b], [PIN(n, 22), PIN(n, 21, 2)], [[(0, 0.5), (22, 0.2), (32, 0.06), (44, 0.006)]] * 2, size=[1, 1.4])
+    # (Both as broad as they are drawn: he lies on the shoulder, not in it.)
+    b, a = fight(roomy([b, a], [1.3, 1.2]), [PIN(n, 21, 2), PIN(n, 22)], [[(0, 0.5), (22, 0.2), (32, 0.06), (44, 0.006)]] * 2, size=[1.4, 1], girth=[1.3, 1.2])
     return [apart(a, 0.40, [(0, 0), (22, 0), (36, 1)]), apart(b, 0.20, [(0, 0), (26, 0), (38, 1)])]
 
 
@@ -97,9 +98,9 @@ def tkBack1():
     """Run down from behind: he runs on with the man hanging on to him, two strides, then his legs go and he is down full length."""
     n = 54
     a = limbs(runner(n, [(0, 2.4), (5, 1.4), (13, 0.9), (22, 0.2), (28, 0), (n - 1, 0)], [(0, 0.2), (7, 0.38), (13, 0.75), (n - 1, 0.9)], [(0, 0.52), (8, 0.49), (14, 0.42)]), "long", [(0, 0), (10, 0), (18, 1), (n - 1, 1)])
-    b = comer(n, [(0, 2.8), (5, 1.4), (13, 0.9), (22, 0.2), (28, 0), (n - 1, 0)], (0.05, -0.36), 0.0, [(0, 0.46), (6, 0.38), (14, 0.25)], [(0, 0.42), (6, 0.80), (14, 1.15)], arms="waist", shape="waist", at=(2, 7))
-    a, b = fight([a, b], [PIN(n, 13, 4), PIN(n, 5, 6)], [[(0, 0.4), (16, 0.14), (32, 0.04), (44, 0.006)], [(0, 0.4), (10, 0.14), (32, 0.04), (44, 0.006)]],
-                 grips=[(1, "handp", 0, "hips", 0.125, 2, 16), (1, "handn", 0, "hips", 0.125, 2, 16), (1, "handp", 0, "shinp", 0.08, 19, 44), (1, "handn", 0, "shinn", 0.08, 19, 44)], size=[1, 1.0], ground_mu=0.5)
+    b = comer(n, [(0, 2.8), (5, 1.4), (13, 0.9), (22, 0.2), (28, 0), (n - 1, 0)], (0.05, -0.46), 0.0, [(0, 0.46), (6, 0.38), (14, 0.25)], [(0, 0.42), (6, 0.80), (14, 1.15)], arms="waist", shape="waist", at=(2, 7))
+    a, b = fight(roomy([a, b], [1.3, 1.3]), [PIN(n, 13, 4), PIN(n, 5, 6)], [[(0, 0.4), (16, 0.14), (32, 0.04), (44, 0.006)], [(0, 0.4), (10, 0.14), (32, 0.04), (44, 0.006)]],
+                 grips=[(1, "handp", 0, "hips", 0.125, 2, 16), (1, "handn", 0, "hips", 0.125, 2, 16), (1, "handp", 0, "shinp", 0.08, 19, 44), (1, "handn", 0, "shinn", 0.08, 19, 44)], size=[1, 1.0], ground_mu=0.5, girth=[1.3, 1.3])
     return [apart(a, 0.35, [(0, 0), (20, 0), (34, 1)]), apart(b, 0.22, [(0, 0), (16, 0), (30, 1)])]
 
 
@@ -244,7 +245,7 @@ def tkGang2():
     d = comer(n, [(0, 2.0), (9, 0.9), (20, 0.6), (30, 0)], (0.66, 0.06), -PI2 * 0.55, [(0, 0.48), (12, 0.49), (28, 0.42)], [(0, 0.30), (12, 0.45), (28, 1.38)], at=(8, 22), up=0.06)
     # (Four big men round one: on their drawn ways they were in him and in each other, belly in thigh, 20 cm deep: counted in 216 real downs.)
     thick = [1.3, 1.4, 1.35, 1.35]
-    men = fight(roomy([a, b, c, d], thick), [PIN(n, 21, 2), PIN(n, 19, 3), PIN(n, 23, 3), PIN(n, 26, 3)], [DOWN] * 4, size=[1, 1.1, 1.05, 1.0], girth=thick)
+    men = fight(roomy([a, b, c, d], thick), [PIN(n, 21, 2), PIN(n, 19, 3), PIN(n, 17, 3), PIN(n, 21, 3)], [DOWN] * 4, size=[1, 1.1, 1.05, 1.0], girth=thick)
     men[1] = reach(men[1], [(0, 0), (24, 0), (36, 1)], at=(0.24, 0.84, 0.28))
     return [apart(men[0], 0.22, [(0, 0), (8, 0), (20, 1)])] + [apart(m, 0.16, [(0, 0), (14, 0), (28, 1)]) for m in men[1:]]
 
