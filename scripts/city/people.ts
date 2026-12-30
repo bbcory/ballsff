@@ -239,6 +239,8 @@ export interface FigureLook {
   /** Not in the mood. */
   stern?: boolean;
   shorts?: boolean;
+  /** A team's own clothes, worn near by day and night (the Cage's five). */
+  outfit?: Outfit;
   night: { shirt: string; second?: string; head?: FigureHead };
 }
 const f = (id: string, age: number, doing: string, body: [size: number, wide: number], pose: FigurePose, head: FigureHead, [skin, hair, shirt, legs, second, shoes]: readonly [string, string, string, string, string, string], night: FigureLook["night"], more: Pick<FigureLook, "bare" | "shorts" | "stern"> = {}): FigureLook => ({ id, age, doing, size: body[0], wide: body[1], pose, head, skin, hair, shirt, legs, second, shoes, night, ...more });

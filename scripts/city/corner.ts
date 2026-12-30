@@ -58,7 +58,7 @@ import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { exchange, hourOf, keep, pick as talkPick, recall, said as noted, type Told } from "@/lib/city/talk";
 import { TALK } from "@/lib/city/talk-words";
 import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
-import { around, faceBox, answering, type Box, Speech, readTime, split } from "./speech";
+import { around, faceBox, inView, answering, type Box, Speech, readTime, split } from "./speech";
 import { cutsAhead, freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
@@ -1201,7 +1201,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       }));
       // (Whoever has gone from before the lens takes the bubble with him.)
       const p = h.show === "none" || (!me.shop && !me.home && wholeAt(v.x, v.z) < 0.5) ? null : now.screen(v.x, v.y - 1.9, v.z);
-      if (!p) {
+      if (!p || !inView(p, window.innerWidth, window.innerHeight)) {
         // (Called out behind the camera: nobody saw it, and nobody else waits for it.)
         if (h.show === "pass") heard[v.id] = { ...h, show: "chip" };
         b.hide();

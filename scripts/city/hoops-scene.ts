@@ -393,11 +393,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
   slung([-24, 26, 20], [30, 27, 14], 3, 18);
 
   // ── who is about ──
-  const [red, black] = [BOSS.a, BOSS.b];
   const mx = (cx0 + cx1) / 2;
   const folk: (Person & { play?: boolean })[] = [
-    // The boss team shoots around.
-    ...([[mx - 4, -60, 0.4], [mx + 7, -64, -0.7], [mx - 12, -68, 1.2], [mx + 2, -72, 2.6], [mx - 7, -78, 0.2]] as const).map(([x, z, turn], i) => who(x, 0.1, z, turn, red, black, 0, 1.06 + (i % 3) * 0.04, { play: true, k: 0.6 + (i % 3) * 0.15 })),
     // At the wire: two by day, three deep at night.
     ...(night ? [-49, -51.6, -53.8, -64.6, -66.8, -69] : [-52, -68]).map((z, i) => who(cx0 - 1.3, 0.5, z, R, ["#1f8f95", "#d9822b", "#e8735a", "#27324f", "#f0b84a", "#4f8a5b"][i]!, "#3a3a4a", 2, 0.94 + (i % 3) * 0.05)),
     ...(night ? [-50.6, -65.8] : []).map((z, i) => who(cx0 - 4, 0.5, z, R + 0.1, ["#7a4a8a", "#e8735a", "#d8c39a", "#1f8f95"][i]!, "#27324f", 0, 0.94 + (i % 2) * 0.06)),
@@ -447,6 +444,16 @@ export async function street(o: PlaceOptions): Promise<Place> {
     rest,
     figures,
     folk,
+    // The boss team stands about on the court in its own kit.
+    team: { at: [[mx - 4, -60, 0.4], [mx + 7, -64, -0.7], [mx - 12, -68, 1.2], [mx + 2, -72, 2.6], [mx - 7, -78, 0.2]], y: 0.1, trim: BOSS.a },
+    groups: [
+      // By the gate, where one comes in: two who laugh at something and one who waves.
+      ["painter", -7.4, 1, 1.0, "tells"], ["shopkeeper", -4.8, 0, -1.5, "laughs"], ["student", 6.6, 2, -0.25, "waves"],
+      // The middle of the street, where nobody was.
+      ["fisher", -7.6, -34, 0.9, "tells"], ["sunhat", -5, -33, -1.3, "laughs"], ["teen", -5.8, -36.6, -0.2, "cup"],
+      ["big-man", 7.4, -66, -0.7, "tells"], ["nurse", 5, -65, 1.4, "laughs"],
+      ["busker", -7, -94, 1.2, "shows"], ["mother", -4.8, -93.4, -1.4, "peeks"], ["runner", -5.6, -96.6, 0.1, "easy"],
+    ],
     walks,
     scene: SCENES.hoops(night),
     paint: {
@@ -749,6 +756,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     { x0: 28, x1: 88, z0: -146, z1: -134 },
   ];
   const p = await finishPlace(k, {
+    groups: [["painter", -10.4, 1, 1.0, "tells"], ["shopkeeper", -7.8, 0, -1.5, "laughs"], ["student", 7, 1, -0.35, "waves"]],
     ...(glossy ? { more: [glossy.mesh(keep)] } : {}),
     keep,
     aniso: o.aniso,

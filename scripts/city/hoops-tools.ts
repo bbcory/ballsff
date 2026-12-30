@@ -14,7 +14,8 @@ import { at, chunk, col, type cones, type dots, People, softDot, TAU, type Keep,
 import { Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import type { Pane } from "./corner-shops";
 import { Cast } from "./cast";
-import type { FigureLook, FigurePose } from "./people";
+import { FIGURES, wear, type FigureLook, type FigurePose } from "./people";
+import type { WayName } from "./stances";
 import type { Scene } from "./street-scenes";
 import { CityFigures, facedSpot, strideOf, type Spot, standsAs } from "./figures";
 import type { Swap } from "./near-far";
@@ -262,6 +263,20 @@ export interface View {
   you: [number, number, number, number];
 }
 
+const KIT_WHITE = "#f4f4f0", KIT_NAVY = "#1c2a52";
+/** The Cage's five: white tops, navy shorts, the team's color in the trim. Never a color a body could be taken for. */
+export const teamLook = (i: number, trim: string): FigureLook => {
+  const id = (["hooper", "runner", "big-man", "skater", "student"] as const)[i % 5]!, base = FIGURES.find((f) => f.id === id)!;
+  return {
+    ...base, id: `${id}-five`, size: 1.04 + (i % 3) * 0.03, wide: 1.1, head: (["short", "big", "short", "back", "bald"] as const)[i % 5]!, shirt: KIT_WHITE, legs: KIT_NAVY, second: trim, shoes: KIT_WHITE, bare: true, shorts: true,
+    night: { shirt: KIT_WHITE },
+    outfit: wear(["tee", KIT_WHITE, KIT_NAVY], ["shorts", KIT_NAVY, trim], ["hightop", trim, KIT_WHITE, KIT_WHITE], ["none", trim, KIT_WHITE], { band: "wide", bandC: trim, wrist: "left", wristC: trim, socks: "high", sockC: KIT_WHITE }),
+  };
+};
+const WAITS_AT: readonly WayName[] = ["easy", "akimbo", "tells", "folded", "hip"];
+const fives = (t: NonNullable<Parameters<typeof finishPlace>[1]["team"]>, casters: Caster[]): Spot[] =>
+  t.at.map(([x, z, turn], i) => (casters.push({ pole: [x, z], h: 6, r: 0.8 }), { look: teamLook(i, t.trim), x, y: t.y, z, turn, way: WAITS_AT[i % 5]! }));
+
 /** People, the dark under them, the ground, the sky and the glow: the end of every place. */
 export async function finishPlace(k: Tools, o: {
   keep: Keep;
@@ -269,6 +284,10 @@ export async function finishPlace(k: Tools, o: {
   live: boolean;
   /** The street's own people: who, where, which way, how high, doing what. */
   figures: [FigureLook["id"], number, number, number, number, FigurePose?][];
+  /** Small groups: who, x, z, which way, how they stand, how high (else on the road). */
+  groups?: [FigureLook["id"], number, number, number, WayName, number?][];
+  /** A team in one kit, standing about: x, z, which way. `trim`: the team's own color, on wrists, head and shoes. */
+  team?: { at: [number, number, number][]; y: number; trim: string };
   /** Others, by what they wear. `play`: in a game. */
   folk: (Person & { play?: boolean })[];
   walks: Slab[];
@@ -315,6 +334,12 @@ export async function finishPlace(k: Tools, o: {
     return { look, x, y, z, turn, ...(pose ? { pose } : {}) };
   });
   spots.push(...faced);
+  for (const [id, x, z, turn, way, y = 0] of o.groups ?? []) {
+    const look = cast.at(id, x, z);
+    casters.push({ pole: [x, z], h: 5.6 * look.size, r: 0.75 });
+    spots.push({ look, x, y, z, turn, way });
+  }
+  if (o.team) spots.push(...fives(o.team, casters));
   // (Only where the street is walked: elsewhere it is one picture and nothing in it moves.)
   const playing = o.live && o.scene ? o.scene : undefined, placed = new Map<number, [CityFigures, number]>();
   if (playing) spots.push(...playing.spots);

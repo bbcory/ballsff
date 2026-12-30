@@ -64,6 +64,7 @@ export function around(crown: readonly [number, number], feet: readonly [number,
   return [[l, crown[1] - 8, r, feet[1]], [l, crown[1] + tall * 0.42, r, feet[1]]];
 }
 /** The speaker's own face (mouth, top of the head), so that their bubble or its small mark doesn't sit on it. */
+export const inView = ([x, y]: readonly [number, number], W: number, H: number): boolean => x > W * 0.04 && x < W * 0.96 && y > 0 && y < H * 0.96;
 export function faceBox(mouth: readonly [number, number], top: number): Box {
   const r = Math.max(10, (mouth[1] - top) * 0.6);
   return [mouth[0] - r, top, mouth[0] + r, mouth[1] + r * 0.5];

@@ -34,7 +34,7 @@ export interface Way {
   holds?: { hand: 0 | 1; what: "phone" | "cup" };
   /** Now and then, or in time: arms go from `arms` to these and back (`beat`); the head too. */
   then?: { arms?: readonly [Partial<Arm> | null, Partial<Arm> | null]; head?: V3; bob?: number };
-  beat?: "sip" | "tell" | "scroll" | "laugh" | "clap" | "dance" | "nod" | "track" | "tap";
+  beat?: "sip" | "tell" | "scroll" | "laugh" | "clap" | "dance" | "nod" | "track" | "tap" | "wave";
 }
 
 /** Loose at the side: palm to the thigh, elbow a little back, fingers down. `s`: 1 left, -1 right. */
@@ -96,6 +96,12 @@ export const WAYS = {
     on: 1, free: [0.06, 0.04, 0.4], trunk: [0.2, 0, 0], head: [-0.05, 0, 0], beat: "laugh",
     arms: [{ at: [0.035, 0.6, 0.165], elbow: [0.9, -0.5, 0], palm: [0, 0, -1], along: [-1, -0.1, 0] }, loose(-1, { fore: 0.05, out: 0.02 })],
     then: { head: [-0.24, 0.05, 0], bob: 0.01 },
+  },
+  /** Waves at somebody: one hand up beside the head, side to side, then down to talk and up again. */
+  waves: {
+    on: -1, free: [0.05, 0.05, 0.38], trunk: [-0.02, 0, 0.04], head: [-0.04, 0, 0], beat: "wave",
+    arms: [{ at: [0.25, 0.89, 0.07], elbow: [1, -0.5, 0], palm: [0, 0, 1], along: [0.35, 0.95, 0], hand: "open" }, loose(-1)],
+    then: { arms: [{ at: [0.17, 0.9, 0.07], along: [-0.4, 0.9, 0] }, null] },
   },
   /** Holds the phone out so that the other one sees it. */
   shows: {
@@ -176,6 +182,7 @@ export function beatAt(kind: NonNullable<Way["beat"]>, t: number, own: number): 
     case "scroll": return every(8 + (own % 6), 1.8, 0.5);
     case "track": return every(11 + (own % 5), 3, 0.6);
     case "tap": return every(5 + (own % 3), 1.4, 0.4);
+    case "wave": return (0.5 + 0.5 * Math.sin(t * 8 + own)) * every(5 + (own % 3), 4, 0.5);
     case "nod": return every(3.4 + (own % 3), 0.7, 0.3);
     // (He tells for a few seconds, never in one rhythm, and lets them say something too.)
     case "tell": return (0.5 + 0.32 * Math.sin(t * 3.1 + own) + 0.18 * Math.sin(t * 5.3 + own * 2)) * (0.25 + 0.75 * every(8 + (own % 4), 6, 0.8));
@@ -284,7 +291,7 @@ export const stirOf = (way: WayName | undefined, age: number, sits = false): [mu
   if (sits) return [0.12, 0.8];
   if (way === "dances") return [1.5, 3.4];
   if (way === "claps") return [0.9, 3];
-  if (way === "tells" || way === "laughs") return [1, 1.7];
+  if (way === "tells" || way === "laughs" || way === "waves") return [1, 1.7];
   return age < 13 ? [0.9, 1.9] : age > 60 ? [0.3, 0.6] : [0.5, 0.9];
 };
 /** Somebody who dances: hips from side to side and down on the beat, feet where they are, the shoulders against them. `base`: how he stood before it. */

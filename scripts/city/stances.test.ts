@@ -21,7 +21,7 @@ describe("how people stand", () => {
     }
   });
   it("what they do now and then comes and goes without a jump, and never at the same moment for two", () => {
-    for (const kind of ["sip", "scroll", "track", "tap", "nod", "tell", "laugh", "dance"] as const) {
+    for (const kind of ["sip", "scroll", "track", "tap", "nod", "tell", "laugh", "dance", "wave"] as const) {
       let most = 0;
       for (let t = 0; t < 60; t += 1 / 60) {
         const [a, b] = [beatAt(kind, t, 5), beatAt(kind, t + 1 / 60, 5)];

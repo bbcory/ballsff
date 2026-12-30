@@ -39,14 +39,14 @@ describe("who says something as he walks by", () => {
     expect(h.show).toBe("tap");
     h = hear(h, 8, 2 + HEAR.tap + 0.1, false);
     expect(h.show).toBe("chip");
-    h = hear(h, 20, 12, false);
+    h = hear(h, 30, 12, false);
     expect([h.show, h.near]).toEqual(["none", false]);
     expect(tapped(h, 13).show).toBe("none");
   });
   it("does not call out over somebody else, and says the other line the next time by", () => {
     let h = hear(fresh(), 8, 1, true);
     expect(h.show).toBe("chip");
-    h = hear(hear(h, 20, 2, false), 8, 3, false);
+    h = hear(hear(h, 30, 2, false), 8, 3, false);
     expect([h.show, h.turn]).toEqual(["pass", 1]);
     expect(saysNext("city-lou", { night: false }, "pass", 0)).not.toBe(saysNext("city-lou", { night: false }, "pass", 1));
   });

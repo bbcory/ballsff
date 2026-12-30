@@ -1260,6 +1260,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
     const goes = !!o.live && (pose === "walk" || pose === "carry");
     if (!goes && !(o.live && when) && (pose || !f.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
   }
+  // Where one comes onto the street, somebody waves.
+  {
+    const f = { ...FIGURES.find((q) => q.id === "teen")!, shirt: "#6b5a8e" };
+    spots.push({ look: f, x: 7.2, y: 0, z: 3, turn: -0.25, way: "waves" });
+    if (o.live) swaps.push({ look: f, figs: null, i: 0, box: false, way: "waves" });
+    casters.push({ pole: [7.2, 3], h: 5.6 * f.size, r: 0.75 });
+  }
   await rest();
   // A speaker with its back to the court's fence, a crate under it: in the evening somebody always dances here.
   {

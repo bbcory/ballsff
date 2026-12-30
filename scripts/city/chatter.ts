@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { CHAT_VOICES, type ChatStreet } from "@/lib/city/says-streets";
 import { fresh, hear, tapped, type Heard } from "./says-at";
-import { around, faceBox, readTime, Speech, split, type Box } from "./speech";
+import { around, faceBox, inView, readTime, Speech, split, type Box } from "./speech";
 
 export function chatter() {
   const heard: Record<string, Heard> = {}, bubbles: Record<string, Speech> = {}, shown: Record<string, string> = {};
@@ -40,7 +40,7 @@ export function chatter() {
         const h = (heard[id] = hear(was, Math.hypot(x - me.x, z - me.z), t, busy));
         busy ||= h.show === "pass";
         const top = ground + 6.4 * size, mouth = h.show === "none" ? null : screen(x, top - 1.2 * size, z);
-        if (!mouth) {
+        if (!mouth || !inView(mouth, W, H)) {
           if (h.show === "pass") heard[id] = { ...h, show: "chip" };
           bubbles[id]?.hide();
           continue;

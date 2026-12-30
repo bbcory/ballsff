@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STREET_VOICES } from "@/lib/city/says";
 import { TALK } from "@/lib/city/talk-words";
-import { around, faceBox, kindOf, place, split } from "./speech";
+import { around, faceBox, inView, kindOf, place, split } from "./speech";
 
 /** Every sentence anybody on the street has. */
 const said = new Set<string>();
@@ -39,5 +39,12 @@ describe("a bubble, him and whoever says it", () => {
       const p = place({ mouth: [mx, my], head: top, signs: top - 60, w: 58, h: 40, W: 393, H: 852, no: [...around([196, 520], [196, 760]), face] });
       expect(lies(p, 58, 40, face), `${mx},${my}`).toBe(false);
     }
+  });
+});
+
+describe("a bubble only for who is in the picture", () => {
+  it("not at the very edge or past it", () => {
+    expect(inView([196, 300], 393, 852)).toBe(true);
+    for (const at of [[4, 300], [390, 300], [-20, 300], [196, -5], [196, 848]] as const) expect(inView(at, 393, 852)).toBe(false);
   });
 });

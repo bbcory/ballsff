@@ -593,7 +593,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("student", 22.2, 0.5, -132, R + 0.2, "fence");
   stand("sunhat", 21.6, 0.5, -78, R, "fold");
   // On the Lot: five who walk through a play, two on the bench.
-  const men: [string, number, number, number, string][] = [["hooper", 62, -120, 0.4, "#c8503f"], ["runner", 74, -134, -0.3, "#c8503f"], ["big-man", 80, -118, 0.2, "#c8503f"], ["skater", 92, -140, 2.9, "#1f8f95"], ["painter", 70, -150, 3.3, "#1f8f95"], ["fisher", 86, -128, 3.0, "#1f8f95"]];
+  const men: [string, number, number, number, string][] = [["hooper", 62, -120, 0.4, "#c8503f"], ["runner", 74, -134, -0.3, "#c8503f"], ["big-man", 80, -118, 0.2, "#c8503f"], ["skater", 92, -140, 2.9, "#1f8f95"]];
   for (const [id, x, z, turn, shirt] of men) {
     const l = another(who(id), 60 + Math.round(x));
     spots.push({ look: { ...l, shirt, shorts: true, head: "short", night: { shirt } }, x, y: 0, z, turn, pose: "pocket" });
@@ -606,9 +606,6 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("runner", 38, 0.5, -252.6, 0.6, "rail");
   stand("teen", 31.6, 0.5, -254.4, 1.2, "fold");
   stand("hooper", 66.4, 0.5, -255, -1.2, "pocket");
-  stand("fisher", 259.4, 0.5, -254.6, R, "rail");
-  stand("mother", 259.4, 0.5, -250.8, R, "rail");
-  stand("twin-a", 259.6, 0.5, -247.4, R, "rail");
   stand("grandpa", 252, 0.5, -218, R, "sitB");
   if (!WALLS) stand("painter", 172, 0.5, -217, Math.PI, "fold");
   stand("student", 92, 0.5, -216.6, R, "walk");
@@ -616,6 +613,12 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   for (const [id, x, z, turn] of [["busker", 284, -219, 2.3], ["sunhat", 292.4, -219.8, -2.4], ["nurse", 290, -229.6, -0.4]] as const) spots.push({ look: cast.at(id, x, z), x, y: -1.6, z, turn, pose: "sitB" });
   // On the sand, barefoot: six at it.
   for (const [i, [x, z]] of (([[288, -250], [304, -246], [296, -262], [310, -258], [294, -238], [306, -270]] as const).slice(0, WALLS ? 3 : 6)).entries()) spots.push({ look: { ...another(who(["hooper", "skater", "painter", "runner", "big-man", "student"][i]!), 80 + i), shorts: true, shirt: i % 2 ? "#1f8f95" : "#f0b84a", night: { shirt: i % 2 ? "#1f8f95" : "#f0b84a" } }, x, y: -2.2, z, turn: (i * 2.4) % 6.2, pose: i % 3 ? "pocket" : "walk" });
+  // By the gate, where one comes in: two who laugh at something and one who waves.
+  stand("painter", -8, 0, 20, 1.0, undefined, "tells"), stand("shopkeeper", -5.4, 0, 19, -1.5, undefined, "laughs"), stand("student", 7, 0, 18, -0.25, undefined, "waves");
+  // The middle of the road, where nobody was.
+  stand("fisher", -7.8, 0, -92, 0.9, undefined, "tells"), stand("sunhat", -5.2, 0, -91, -1.3, undefined, "laughs"), stand("teen", -6, 0, -94.6, -0.2, undefined, "cup");
+  stand("big-man", 7.6, 0, -148, -0.7, undefined, "tells"), stand("nurse", 5.2, 0, -147, 1.4, undefined, "laughs");
+  stand("busker", -7.2, 0, -196, 1.2, undefined, "shows"), stand("mother", -5, 0, -195.4, -1.4, undefined, "peeks"), stand("runner", -5.8, 0, -198.6, 0.1, undefined, "easy");
   // By the big things near the gate (street-front.ts).
   const glossy = shines() ? new Shine(H) : undefined;
   await streetFront({ ...S, S: glossy }, "field", rest);
