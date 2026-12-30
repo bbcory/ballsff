@@ -1115,14 +1115,13 @@ ${HAIR_GLSL}${NOISE}${MOUTH_FN}
 float beardRound( vec3 q ) { return 0.2 * ( beardAt( q, 0.0, 0.0 ) + beardAt( q + vec3( 0.007, 0.0, 0.0 ), 0.0, 0.0 ) + beardAt( q - vec3( 0.007, 0.0, 0.0 ), 0.0, 0.0 ) + beardAt( q + vec3( 0.0, 0.006, 0.0 ), 0.0, 0.0 ) + beardAt( q - vec3( 0.0, 0.006, 0.0 ), 0.0, 0.0 ) ); }
 /** Fine hairs, longer than they are wide. */
 float hairs( vec3 q ) { float a = atan( q.x, q.z - 0.018 ); return vn( vec2( a * 74.0, q.y * 190.0 ) ) * 0.6 + vn( vec2( a * 150.0, q.y * 330.0 ) ) * 0.4; }
-// (A soft edge as wide as a pixel, from what was measured of him before any box. Never from screen differences here: asked for inside a box of the
-// paint, Apple's chips answer with rubbish at the box's own edge, dashed lines across faces and shoulders. d is in heights of him, or changes about as
-// fast; anything that changes faster is divided down where it is called.)
+// (A soft edge as wide as a pixel. It is asked for inside boxes of the face paint, where Apple's chips answer fwidth with rubbish at the box's own
+// edge: a dashed line across both faces. So never wider than what was measured of him before any box. d is in heights of him, or changes no more
+// than about twice as fast; anything that changes faster is divided down where it is called.)
 float inkPx = 0.0;
-float aa( float d ) { float w = max( inkPx * 0.85, 1e-5 ); return 1.0 - smoothstep( -w, w, d ); }
+float aa( float d ) { float w = max( min( fwidth( d ) * 0.75, inkPx * 4.0 ), 1e-5 ); return 1.0 - smoothstep( -w, w, d ); }
 float h1( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
-// (A drawing on his skin is measured in its own units, some thirty to a height of him.)
-float ai( float d ) { float w = max( inkPx * 28.0, 1e-5 ); return 1.0 - smoothstep( -w, w, d ); }
+float inkSeam = 1.0; float ai( float d ) { float w = max( min( fwidth( d ) * 0.75, inkPx * 400.0 ) * inkSeam, 1e-5 ); return 1.0 - smoothstep( -w, w, d ); }
 /** Scales, one row over the next. (On its own: the shading between a sleeve's drawings is made of it too.) */
 float scales( float w, float r ) { float d = 9.0; float i = floor( r * 1.6 ); for ( int j = 0; j < 2; j++ ) { float y = i + float( j ); vec2 f = vec2( fract( w * 1.5 + 0.5 * mod( y, 2.0 ) ) - 0.5, ( r * 1.6 - y ) * 0.62 ); float l = length( f ); if ( l < 0.62 ) d = min( d, abs( fract( l * 5.0 ) - 0.5 ) * 0.2 - 0.045 ); } return ai( d ); }
 // Bold flat tattoos, drawn from round (0..1) and along (heights).
@@ -1169,9 +1168,9 @@ vec2 flash( int i, vec2 p, float h ) {
 float backOf( int k, float u, float v ) {
   float a = u * 6.2832;
   if ( k == 0 || k == 4 ) { float m = sin( a * 2.0 + 1.7 * sin( v * 52.0 ) ) + sin( v * 88.0 + 1.5 * sin( a * 3.0 ) ); return k == 4 ? 0.10 + 0.44 * smoothstep( -0.2, 1.4, m ) : 0.26 * smoothstep( 0.1, 1.6, m ); }
-  if ( k == 1 ) { vec2 c = vec2( u * 26.0, v * 150.0 ); float d = length( fract( c ) - 0.5 ); return ai( ( d - 0.12 - 0.24 * ( 0.5 + 0.5 * sin( v * 60.0 + a ) ) ) * 0.25 ) * 0.5; }
+  if ( k == 1 ) { vec2 c = vec2( u * 26.0, v * 150.0 ); float d = length( fract( c ) - 0.5 ); return ai( d - 0.12 - 0.24 * ( 0.5 + 0.5 * sin( v * 60.0 + a ) ) ) * 0.5; }
   if ( k == 2 ) { return scales( u * 4.0, v * 44.0 ) * 0.42; }
-  if ( k == 3 ) { float y = v * 70.0 + 0.55 * sin( a * 2.0 ) + 0.3 * sin( a * 5.0 ); return ai( ( abs( fract( y ) - 0.5 ) - 0.17 ) * 0.5 ) * 0.42; }
+  if ( k == 3 ) { float y = v * 70.0 + 0.55 * sin( a * 2.0 ) + 0.3 * sin( a * 5.0 ); return ai( abs( fract( y ) - 0.5 ) - 0.17 ) * 0.42; }
   return 0.0;
 }
 /** One layer of drawings round him. lay 0: the big ones. 1: smaller ones in the gaps between those, half a step over. */
@@ -1220,8 +1219,10 @@ float inkAt( vec3 r ) {
   }
   else if ( q.y > 0.848 && q.y < 0.886 ) { float a = atan( r.x, r.z + 0.01 ) / 6.2832; n = 4; iu = inkA[ 4 ].x == 3.0 ? a - 0.19 : a; iv = r.y; iw = 6.2832 * length( r.xz + vec2( 0.0, 0.01 ) ); }
   else if ( q.y <= 0.848 && q.y > 0.6 ) { float x = r.z > 0.0 ? r.x : - r.x; n = 5; iu = inkA[ 5 ].x == 3.0 ? ( r.z > 0.0 ? x - 0.052 : x ) / 0.34 : x / 0.34 + 0.5; iv = r.y; iw = 0.34; }
+  // (Right on the line between two places a point's neighbours are measured another way, and the soft edge of a drawing would be worked out from nonsense: there the edge is hard.)
   // (A drawing for his chest or for his back alone.)
   if ( n == 5 && inkA[ 5 ].x == 3.0 && ( ( inkA[ 5 ].y == 1.0 && r.z < 0.0 ) || ( inkA[ 5 ].y == 2.0 && r.z > 0.0 ) ) ) n = -1;
+  inkSeam = fwidth( float( n ) ) > 0.0 ? 0.0 : 1.0;
   if ( n < 0 ) return 0.0;
   if ( inkOn[ n ] < 1 ) return 0.0;
   return inkOf( n, iu, iv, iw, dn );

@@ -40,15 +40,16 @@ const FOLDS = /* glsl */ `
     outgoingLight += 0.016 * clamp( fold, 0.0, 1.0 ) * cityCloth;
     if ( uLarge > 0.0 ) {
       // Sewn on, so it stands up: light along its upper edge, shade along its lower.
-      outgoingLight *= 1.0 + clamp( - lumaUp * 2.4, -0.4, 0.55 ) * cityCloth * uLarge;
+      float luma = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) );
+      outgoingLight *= 1.0 + clamp( - dFdy( luma ) * 2.4, -0.4, 0.55 ) * cityCloth * uLarge;
       // Stitching: wherever one colour is sewn onto another (the number, the stripes, the hems), a fine shadow runs round it.
-      float sewn = clamp( length( colorStep ) * 2.6 - 0.04, 0.0, 1.0 );
+      float sewn = clamp( length( fwidth( diffuseColor.rgb ) ) * 2.6 - 0.04, 0.0, 1.0 );
       outgoingLight *= 1.0 - 0.34 * sewn * cityCloth * uLarge;
       // Socks are ribbed.
       if ( kind == ${SOCK} ) outgoingLight *= 1.0 + 0.13 * uLarge * sin( atan( r.z, abs( r.x ) - 0.055 ) * 34.0 ) * ( 1.0 - smoothstep( 0.6, 1.6, fwidth( atan( r.z, abs( r.x ) - 0.055 ) * 34.0 ) ) );
       // The knit: a jersey's little holes, or a weave; gone (not sparkling) from further off.
       vec2 g = vec2( ( r.x + r.z ) * 190.0, r.y * 190.0 );
-      float near = 1.0 - smoothstep( 0.3, 0.75, max( knitStep.x, knitStep.y ) );
+      float near = 1.0 - smoothstep( 0.3, 0.75, max( fwidth( g.x ), fwidth( g.y ) ) );
       float knit = kind == 2 ? - smoothstep( 0.36, 0.20, length( fract( g ) - 0.5 ) ) * 0.30 : sin( g.x * 6.2832 ) * sin( g.y * 6.2832 ) * 0.11;
       outgoingLight *= 1.0 + knit * near * cityCloth;
     }
@@ -93,9 +94,6 @@ const last = (how: { edges: boolean }) => /* glsl */ `
   float ndv = saturate( dot( normal, normalize( vViewPosition ) ) ), edge = pow( 1.0 - ndv, 2.2 ) * ( 1.0 - 0.85 * smoothstep( 0.55, 0.9, normal.y ) ); // (not on what faces the sky: a brim edge-on lit up like a lamp)
   // Shade under, light over: the body reads round.
   outgoingLight *= 0.80 + 0.30 * saturate( normal.y * 0.55 + normal.x * -0.25 + 0.6 );
-  // (Screen differences are asked for here, outside any branch: inside one, Apple's chips answer with rubbish at its edge, a light line on him.)
-  float lumaUp = dFdy( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ); vec3 colorStep = fwidth( diffuseColor.rgb );
-  vec2 knitStep = fwidth( vec2( ( vR.x + vR.z ) * 190.0, vR.y * 190.0 ) );
 ${how.edges ? "" : PLATE}  if ( cityCloth > 0.0 ) {
 ${how.edges ? FOLDS : DEEP}    float speck = vn( vR.xy * 520.0 + vR.z * 210.0 );
     outgoingLight *= 1.0 + ( speck - 0.5 ) * 0.20 * cityCloth * uLarge${how.edges ? "" : ` * ( kind == ${K.fpants} ? 0.2 : 1.0 )`};

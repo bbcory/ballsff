@@ -746,7 +746,7 @@ const LED_FRAG =
 ${HAZE}
 void main() {
   vec2 q = vec2( fract( vUv.x + uTime * vKind.y ), vUv.y );
-  vec2 ux = dFdx( vUv ), uy = dFdy( vUv ), dx = ux * vBox.zw, dy = uy * vBox.zw;
+  vec2 dx = dFdx( vUv ) * vBox.zw, dy = dFdy( vUv ) * vBox.zw;
   vec3 c = texture2DGradEXT( uMap, vBox.xy + q * vBox.zw, dx, dy ).rgb;
   // A shine crossing the screens now and then.
   if ( vKind.x > 0.5 ) c += 0.1 * smoothstep( 0.06, 0.0, abs( fract( vUv.x * 0.5 + vUv.y * 0.12 - uTime * 0.11 ) - 0.5 ) );
@@ -756,7 +756,7 @@ void main() {
     else { vec2 r = ( vUv - 0.5 ) * vec2( vKind.x > 1.5 ? 1.9 : 2.7, 1.0 ); back = step( 0.5, fract( atan( r.y, r.x ) * 1.9099 + uTime * 0.35 ) ); float k = 1.0 + 0.06 * sin( uTime * 12.0 ); w = ( vUv - 0.5 ) / vec2( 1.0, vKind.x > 1.5 ? 0.44 : 0.56 ) / k + 0.5; }
     vec3 p = uPartyCol * mix( 0.42, 1.35, back );
     vec2 g = vec2( vKind.x < 0.5 ? 2.0 : 1.0, 1.0 ) ;
-    if ( w.x > 0.0 && w.x < 1.0 && w.y > 0.0 && w.y < 1.0 ) { vec2 ww = vec2( w.x, 1.0 - ( uWord + 1.0 - w.y ) * 0.25 ); vec4 t = texture2DGradEXT( uWords, ww, ux * vec2( g.x, 0.25 ), uy * vec2( g.x, 0.25 ) ); p = mix( p, vec3( 0.01, 0.012, 0.05 ), smoothstep( 0.35, 0.65, t.g ) ); p = mix( p, vec3( 1.0 ), smoothstep( 0.35, 0.65, t.r ) ); }
+    if ( w.x > 0.0 && w.x < 1.0 && w.y > 0.0 && w.y < 1.0 ) { vec2 ww = vec2( w.x, 1.0 - ( uWord + 1.0 - w.y ) * 0.25 ); vec4 t = texture2DGradEXT( uWords, ww, dFdx( vUv ) * vec2( g.x, 0.25 ), dFdy( vUv ) * vec2( g.x, 0.25 ) ); p = mix( p, vec3( 0.01, 0.012, 0.05 ), smoothstep( 0.35, 0.65, t.g ) ); p = mix( p, vec3( 1.0 ), smoothstep( 0.35, 0.65, t.r ) ); }
     c = mix( c, p, step( vUv.y * 0.2 + 0.1, uParty ) );
   }
   // Lamps, close up.

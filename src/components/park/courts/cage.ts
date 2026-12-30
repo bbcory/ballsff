@@ -821,15 +821,14 @@ const SIX = `
   }
   // A warm side and a cool side, and the chain link's own shadow thrown in across the wings by the lamp beyond it.
   outgoingLight *= mix(vec3(0.8, 0.9, 1.22), vec3(1.22, 1.0, 0.76), smoothstep(-26.0, 26.0, vFl.x));
-  // (What one pixel covers of the chain link, asked outside the branch: inside, Apple's chips answer with rubbish at the court's edge.)
-  vec2 linkQ = vec2(vFl.x * 0.8 + vFl.z * 0.55, vFl.z * 0.8 - vFl.x * 0.55) / 1.9;
-  float linkPx = max(fwidth(linkQ.x), fwidth(linkQ.y));
   if (inPaint) {
     // (All across the court, a little stronger out on the wings. Its edges are widened by what one pixel covers, and
     // it is gone before it gets finer than that, so it holds still when the camera moves.)
     float wing = 0.72 + 0.28 * smoothstep(9.0, 24.0, abs(vFl.x));
-    vec2 w = abs(fract(linkQ) - 0.5);
-    float link = smoothstep(0.39 - linkPx, 0.46 + linkPx, max(w.x, w.y)) * clamp(1.5 - linkPx * 3.5, 0.0, 1.0);
+    vec2 q = vec2(vFl.x * 0.8 + vFl.z * 0.55, vFl.z * 0.8 - vFl.x * 0.55) / 1.9;
+    vec2 w = abs(fract(q) - 0.5);
+    float aa = max(fwidth(q.x), fwidth(q.y));
+    float link = smoothstep(0.39 - aa, 0.46 + aa, max(w.x, w.y)) * clamp(1.5 - aa * 3.5, 0.0, 1.0);
     float post = 1.0 - smoothstep(0.3, 0.6, abs(fract((vFl.z + vFl.x * 0.45) / 13.0) - 0.5) * 13.0);
     outgoingLight *= 1.0 - wing * max(link * 0.4, post * 0.3);
     float rough = sn(vFl.xz * 4.5) - 0.5;
