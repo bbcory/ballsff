@@ -6,15 +6,16 @@ import { loadHero } from "@/components/rebuild/athlete/hero";
 import { type PackId, want } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import { stageWord } from "@/components/rebuild/gameday/arcade-hud";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { stageReady } from "@/components/rebuild/gameday/stage3d";
 import { makeRng } from "@/lib/games/rng";
 import { newSave } from "@/lib/rebuild/season";
 import { backGame, knows } from "../../gameday/takeover-down";
 import { thumbDown } from "../../gameday/thumbs";
-import { camFor } from "./play-cam.virtual";
+import { camFor } from "./play-cam.virtual.ts";
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const W = globalThis as Any;
-localStorage.setItem("bb-arcade", "1");
+if (!arcadeOn()) throw new Error("open it with arcade=1: the look is decided as the files load");
 W.__KEEP = true;
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => Number(q.get(k) ?? d), id = q.get("id") ?? "main.shift", skill = N("skill", 0.95);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
@@ -29,7 +30,7 @@ const seenBy = new Set<Any>();
 })(save);
 /** Plays a game to its end or to down `until`; `at` gets every down before its thumb. */
 function play(g: number, at: (n: number, b: Any, s: Any) => void, until = 300) {
-  const s = backGame(save, id, g) as Any, rng = makeRng(g + 9), own = makeRng(g + 77);
+  const s = backGame(save, id, g, N("rated", 0), q.get("pos") ?? "RB") as Any, rng = makeRng(g + 9), own = makeRng(g + 77);
   for (let b = s.next() as Any, n = 0; b && n <= until; b = s.next(), n++) {
     if (s.takeOver()) b = s.beat;
     if (q.get("now")) b.down.sim.o.take = undefined;
@@ -69,18 +70,54 @@ if (!q.get("to")) {
       if (n !== N("n", 0)) return;
       const sim = b.down.sim, me = s.me.id;
       let clock = 0, first = true, spot: Any = null;
+      const hit = new Set<string>();
       const draw = (keep: boolean) => {
         clock += dt;
         const e = sim.events.splice(0) as string[];
         if (e.length) (W.words ??= []).push(...e.map((x: string) => `${sim.t.toFixed(2)} ${x}`));
+        for (const x of e) { const [k, , , who] = x.split(":"); if ((k === "beat" || k === "ko") && who) hit.add(who); }
         st.events(sim, e.map(stageWord));
-        const c = sim.byId.get(me), way = camFor(sim, false, 0, h, w > h) as Any;
-        if (sim.phase === "pre" || sim.phase === "motion") way.fx = (way.fx + c.x) / 2;
+        const c = sim.byId.get(me), onD = s.job === "def", way = camFor(sim, onD, 0, h, w > h) as Any;
+        if (!onD && (sim.phase === "pre" || sim.phase === "motion")) way.fx = (way.fx + c.x) / 2;
         if (close !== null) (spot = { x: c.x, y: c.y }), Object.assign(way, { fx: spot.x, fy: spot.y, back: N("back", 7.5), height: N("up", 3), ahead: 2, lift: 0, speed: 14, orbit: N("orbit", 0.35) });
         st.aim(way, dt, first);
         first = false;
-        st.frame(sim, kit, { clock, shake: 0, toGo: b.q?.togo ?? 10, side: "o", me, plain: false }, dt);
-        if (keep) pics.push(cv.toDataURL("image/jpeg", 0.93));
+        if (close !== null) {
+          // Nobody stands between the lens and the two it is about.
+          const C = st.camera.position, [lx, ly] = [C.x + 20, -C.z], foe = sim.ents.filter((x: Any) => x.side !== c.side).sort((a: Any, b: Any) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+          const lens = Math.hypot(lx - c.x, ly - c.y) || 1;
+          for (const x of sim.ents) {
+            const rig = st.rigs.get(x.id);
+            if (!rig) continue;
+            const to = Math.hypot(lx - x.x, ly - x.y), aside = Math.abs((x.x - lx) * (c.y - ly) - (x.y - ly) * (c.x - lx)) / lens;
+            rig.root.visible = x === c || x === foe || hit.has(x.id) || !(to < lens + 0.5 && aside < 2.4);
+          }
+        }
+        st.frame(sim, kit, { clock, shake: 0, toGo: b.q?.togo ?? 10, side: onD ? "d" : "o", flip: onD, me, plain: false }, dt);
+        if (hit.size) for (const id of hit) { const d = st.rigs.get(id)?.doing ?? "-"; if (W.lastDoing !== id + d) (W.lastDoing = id + d), (W.words ??= []).push(`${sim.t.toFixed(2)} ~${id.slice(-5)} does ${d}`); }
+        if (keep) {
+          // (&title=…&line=…: its name and what it does, along the bottom.)
+          const o = (W.out ??= document.createElement("canvas")) as HTMLCanvasElement;
+          [o.width, o.height] = [w, h];
+          const x = o.getContext("2d")!;
+          x.drawImage(cv, 0, 0, w, h);
+          const title = q.get("title"), line = q.get("line");
+          if (title) {
+            const g = x.createLinearGradient(0, h - 150, 0, h);
+            g.addColorStop(0, "rgba(6,10,24,0)");
+            g.addColorStop(0.45, "rgba(6,10,24,0.82)");
+            x.fillStyle = g;
+            x.fillRect(0, h - 150, w, 150);
+            x.textAlign = "center";
+            x.fillStyle = "#ffd21f";
+            x.font = "900 34px Arial, sans-serif";
+            x.fillText(title.toUpperCase(), w / 2, h - 58);
+            x.fillStyle = "#fff";
+            x.font = "600 17px Arial, sans-serif";
+            x.fillText((close === null ? "" : "Slow: ") + (line ?? ""), w / 2, h - 28);
+          }
+          pics.push(o.toDataURL("image/jpeg", 0.93));
+        }
       };
       for (let i = 0; i < 90; i++) draw(close === null && i > 50 && i % 2 === 0);
       const step = sim.step;

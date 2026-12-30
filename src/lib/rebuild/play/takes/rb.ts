@@ -62,8 +62,8 @@ export const RB = {
   pile: { men: 2, yards: 2.4, odds: 0.12, keep: 0.6 },
   /** What he keeps of his speed out of a broken tackle, and of the stagger. */
   armor: { keep: 0.85, stagger: 0.25 },
-  /** Added to what a cut is worth against the man on him, no deeper than this (yards). */
-  slot: { worth: 0.35, deep: 8 },
+  /** Added to what a cut is worth against the man on him, no deeper than this (yards). A back loses these breaks by so much that less than this is never seen; he catches no more for it. */
+  slot: { worth: 3, deep: 8 },
   /** Where they will be in so long (seconds), the ones this near (yards), so many of them. */
   seer: { secs: 0.5, far: 11, men: 2 },
   /** Linemen who leave with a short throw to him: no deeper than this (yards), so many, so far ahead of him, how much faster than they run, for so long (seconds). */
@@ -144,5 +144,5 @@ export const RB_RULES: Record<RbTake, TakeRule> = {
   screen: { escort: RB.screen },
   angry: { flat: (odds, { fit }) => (fit === 2 ? Math.max(odds, RB.angry) : odds) },
   extra: { wide: RB.extra },
-  slot: { cut: (worth, { me }) => (me.y <= RB.slot.deep ? worth + RB.slot.worth : worth) },
+  slot: { cut: (worth, { me }) => (me.y <= RB.slot.deep ? worth + RB.slot.worth : worth), breaks: (worth, { me }) => (me.y <= RB.slot.deep ? worth + RB.slot.worth : worth) },
 };
