@@ -281,6 +281,8 @@ export async function finishPlace(k: Tools, o: {
   looks: Place["looks"];
   cam: Place["cam"];
   rest: () => Promise<void> | void;
+  /** Whose clouds (sky-clouds.ts). */
+  sky?: number;
   /** Something going on (street-scenes.ts). */
   scene?: Scene;
 }): Promise<Place & { u: { n: { value: number }; t: { value: number } } }> {
@@ -376,7 +378,7 @@ export async function finishPlace(k: Tools, o: {
       o.aniso,
       o.rest,
     ),
-    pass.sky(u.t),
+    pass.sky(u.t, o.sky ?? 1),
   );
   {
     for (let i = 0; i < 140; i++) {

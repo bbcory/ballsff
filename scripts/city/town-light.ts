@@ -27,4 +27,4 @@ export const LAMP = { bulb: c3(4.2, 2.6, 1.05), head: c3(3.1, 1.95, 0.85), halo:
 export const skyOf = (night: boolean, sun: [number, number, number], moon: [number, number, number]): SkyLook =>
   night
     ? { low: c3(0.03, 0.05, 0.11), mid: c3(0.011, 0.02, 0.055), high: c3(0.004, 0.008, 0.026), orb: moon, orbC: c3(0.1, 0.12, 0.17), lit: c3(0.03, 0.045, 0.09), belly: c3(0.014, 0.024, 0.056), much: 0.42 }
-    : { low: c3(0.86, 0.85, 0.82), mid: c3(0.17, 0.43, 0.9), high: c3(0.012, 0.075, 0.46), orb: sun, orbC: c3(2.2, 1.5, 0.8), lit: c3(1.12, 1.02, 0.92), belly: c3(0.5, 0.6, 0.82), much: 0.4 };
+    : { low: c3(0.96, 0.84, 0.7), mid: c3(0.3, 0.54, 0.88), high: c3(0.014, 0.082, 0.41), orb: sun, orbC: c3(2.2, 1.5, 0.8), lit: c3(1.12, 1.05, 0.98), belly: c3(0.42, 0.53, 0.82), much: 0.4 };

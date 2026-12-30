@@ -1,67 +1,11 @@
 /**
- * City · the sky over Coral Street. By day blue with a few big clouds that have an edge, a lit side and a cool belly; after dark deep navy, a little lighter
- * only right at the horizon, the clouds hardly there. The clouds are one small picture of how thick they are, worked out once; the edge comes from it as it
- * is drawn, soft and round at any size. One ball, one draw, drawn after everything solid (it only fills what is left).
+ * City · the sky over the town's streets. Color that changes on the way up, warm at the horizon to deep at the top; big towering clouds in each street's own shapes
+ * (sky-clouds.ts) with a farther row under them, both drifting; thin streaks and ripples above; hills across the bay; after dark stars and a moon behind a thin
+ * cloud; now and then something crosses. All of it in this one ball's one draw, after everything solid (it only fills what is left).
  */
 import * as THREE from "three";
 import type { Keep } from "@/components/park/courts/kit";
-import { LIVING } from "./living";
-
-const [CW, CH] = [384, 96];
-/** How thick the clouds are, all round and up: goes round without a seam. Always the same ones. */
-export function cloudMap(w = CW, h = CH): Uint8Array<ArrayBuffer> {
-  const hash = (x: number, y: number, k: number) => {
-    const s = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453;
-    return s - Math.floor(s);
-  };
-  // (The noise's dots, worked out once each: every dot of the cloud asks for twelve of them.)
-  const lattice = [0, 1, 2].map((k) => {
-    const round = 28 * 2 ** k, high = Math.ceil(6.4 * 2 ** k) + 8, l = new Float64Array(round * high);
-    for (let v = 5; v < high; v++) for (let u = 0; u < round; u++) l[v * round + u] = hash(u, v, k);
-    return l;
-  });
-  const noise = (x: number, y: number, round: number, k: number) => {
-    const [i, j] = [Math.floor(x), Math.floor(y)], f = x - i, g = y - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g);
-    const l = lattice[k]!, u = i % round, u2 = (i + 1) % round, row = j * round;
-    return (l[row + u]! * (1 - a) + l[row + u2]! * a) * (1 - b) + (l[row + round + u]! * (1 - a) + l[row + round + u2]! * a) * b;
-  };
-  // Heaps of round puffs on a flat foot, ten of them round the sky, high in the middle and low at the ends; a little noise frays their edge. (Degrees: across, and up.)
-  const [ACROSS, UP] = [360 / w, 36 / h], puffs: [number, number, number, number][] = [];
-  for (let c = 0; c < 10; c++) {
-    const [mid, foot, wide, n] = [c * 36 + hash(c, 1, 9) * 20, 7 + hash(c, 2, 9) * 15, 6 + hash(c, 3, 9) * 7, 9 + Math.floor(hash(c, 4, 9) * 5)];
-    for (let i = 0; i < n; i++) {
-      const k = (i + 0.5) / n - 0.5 + (hash(c, i, 5) - 0.5) * 0.1, r = wide * (0.44 - 0.5 * Math.abs(k)) * (0.65 + 0.7 * hash(c, i, 6));
-      puffs.push([mid + k * wide * 2, foot + r * (0.4 + 0.75 * hash(c, i, 7)), r * 1.35, foot]);
-    }
-  }
-  // Each puff over its own patch only (all of them asked about every dot was a tenth of a second of the street's building).
-  const sums = new Float64Array(w * h), feet = new Float64Array(w * h);
-  for (const [px, py, r, low] of puffs) {
-    const rr = Math.abs(r), [y0, y1] = [Math.max(0, Math.floor((py - rr) / UP) - 1), Math.min(h - 1, Math.ceil((py + rr) / UP) + 1)];
-    const [x0, x1] = [Math.floor((px - rr) / ACROSS) - 1, Math.ceil((px + rr) / ACROSS) + 1];
-    for (let y = y0; y <= y1; y++)
-      for (let xx = x0; xx <= x1; xx++) {
-        const x = ((xx % w) + w) % w, at = y * w + x;
-        const dx = ((((x + 0.5) * ACROSS - px) % 360) + 540) % 360 - 180, dy = (y + 0.5) * UP - py, d = (dx * dx + dy * dy) / (r * r);
-        if (d < 1) (sums[at] = Math.max(sums[at]!, 1 - Math.sqrt(d))), (feet[at] = Math.max(feet[at]!, low));
-      }
-  }
-  const out = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const sum = sums[y * w + x]!, foot = feet[y * w + x]!;
-      if (!sum || !y) continue;
-      const [u, v] = [x / w, y / h];
-      let s = 0;
-      for (let o = 0, k = 0.52; o < 3; o++, k *= 0.5) s += k * noise(u * 28 * 2 ** o, v * 6.4 * 2 ** o + 5, 28 * 2 ** o, o);
-      const flat = Math.min(1, Math.max(0, ((y + 0.5) * UP - foot + 1.6) / 2.4));
-      out[y * w + x] = Math.round(255 * Math.min(1, (0.42 + 0.72 * Math.min(0.75, sum)) * (0.35 + 0.65 * flat) + (s - 0.45) * 0.3 * Math.min(1, sum * 4)));
-    }
-  return out;
-}
-
-/** Always the same clouds: painted once, however often the street is built. */
-let made: Uint8Array<ArrayBuffer> | null = null;
+import { CLOUD_H, CLOUD_W, paintClouds, softOnce } from "./sky-clouds";
 
 export interface SkyLook {
   low: THREE.Color;
@@ -75,68 +19,199 @@ export interface SkyLook {
   much: number;
 }
 
-/** `o` is kept: whoever goes through the day moves its colors and `orb` (town-day.ts) and the sky follows. `disc`: the sun or moon itself (0 = none), and how big (its cosine). */
-export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { value: number } = { value: 0 }, big: { value: number } = { value: 0.99985 }): THREE.Mesh {
+/**
+ * A street's clouds come after the street stands: painted a heap at a time between pictures, then faded in (the sky under them is whole from the first picture).
+ */
+function cloudsLater(sort: number, keep: Keep) {
+  const data = new Uint8Array(CLOUD_W * CLOUD_H * 2);
+  const tex = keep(new THREE.DataTexture(data, CLOUD_W, CLOUD_H, THREE.RGFormat));
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  const shown = { value: 0 };
+  let begun = false, done = 0;
+  const begin = () => {
+    begun = true;
+    const work = paintClouds(sort, data);
+    const step = () => {
+      const from = performance.now();
+      while (performance.now() - from < 6) if (work.next().done) return void ((tex.needsUpdate = true), (done = performance.now()));
+      setTimeout(step, 30);
+    };
+    setTimeout(step, 400);
+  };
+  return {
+    tex,
+    shown,
+    /** Told at every picture that has the sky in it. */
+    look: () => {
+      if (!begun) begin();
+      shown.value = done ? Math.min(1, (performance.now() - done) / 2500) : 0;
+    },
+  };
+}
+
+/** `o` is kept: whoever goes through the day moves its colors and `orb` (town-day.ts) and the sky follows. `disc`: the sun itself (0 = none), and how big (its cosine).
+ * `sort`: whose clouds (sky-clouds.ts): 0 Coral Street, 1 Hoops, 2 Gym, 3 the Field. */
+export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { value: number } = { value: 0 }, big: { value: number } = { value: 0.99985 }, sort = 0): THREE.Mesh {
   const orb = new THREE.Vector3(...o.orb).normalize();
-  const map = keep(new THREE.DataTexture((made ??= cloudMap()), CW, CH, THREE.RedFormat));
-  map.wrapS = THREE.RepeatWrapping;
-  map.wrapT = THREE.MirroredRepeatWrapping;
-  map.minFilter = map.magFilter = THREE.LinearFilter;
-  map.unpackAlignment = 1;
-  map.needsUpdate = true;
+  const air = keep(new THREE.DataTexture(softOnce(), 256, 256, THREE.RedFormat));
+  air.wrapS = air.wrapT = THREE.RepeatWrapping;
+  air.minFilter = air.magFilter = THREE.LinearFilter;
+  air.needsUpdate = true;
+  const sheet = cloudsLater(sort, keep);
   const m = keep(
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
-      uniforms: { t, living: { value: LIVING }, map: { value: map }, low: { value: o.low }, mid: { value: o.mid }, high: { value: o.high }, orb: { value: orb }, disc, big, orbC: { value: o.orbC }, lit: { value: o.lit }, belly: { value: o.belly }, much: { get value() { return o.much; } } },
+      uniforms: { t, air: { value: air }, clouds: { value: sheet.tex }, shown: sheet.shown, low: { value: o.low }, mid: { value: o.mid }, high: { value: o.high }, orb: { value: orb }, disc, big, orbC: { value: o.orbC }, lit: { value: o.lit }, belly: { value: o.belly }, much: { get value() { return o.much; } } },
       vertexShader: `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); gl_Position = p.xyww; }`,
-      fragmentShader: `uniform float t; uniform float living; uniform sampler2D map; uniform vec3 low; uniform vec3 mid; uniform vec3 high; uniform vec3 orb; uniform float disc; uniform float big; uniform vec3 orbC; uniform vec3 lit; uniform vec3 belly; uniform float much; varying vec3 vD;
-      // (How thick the cloud is here, from sixteen of the small picture's dots and not from four: with four its edge ran in straight lines, a white shard and no cloud.)
-      float thick(vec2 q) {
-        vec2 s = vec2(384.0, 96.0), p = q * s - 0.5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
-        vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, a = w0 + w1, b = 1.0 - a;
-        vec2 l = (i - 0.5 + w1 / a) / s, h = (i + 1.5 + w3 / b) / s;
-        return (texture2DLodEXT(map, l, 0.0).r * a.x + texture2DLodEXT(map, vec2(h.x, l.y), 0.0).r * b.x) * a.y + (texture2DLodEXT(map, vec2(l.x, h.y), 0.0).r * a.x + texture2DLodEXT(map, h, 0.0).r * b.x) * b.y;
-      }
+      fragmentShader: `uniform float t; uniform sampler2D air; uniform sampler2D clouds; uniform float shown; uniform vec3 low; uniform vec3 mid; uniform vec3 high; uniform vec3 orb; uniform float disc; uniform float big; uniform vec3 orbC; uniform vec3 lit; uniform vec3 belly; uniform float much; varying vec3 vD;
+      float n2(vec2 q) { return textureLod(air, q, 0.0).r; }
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      // (A ridge all round: its height at this bearing.)
+      float ridge(float az, float base, float tall, float seed) { float u = az / 6.2831853; return base + tall * (n2(vec2(u * 3.0 + seed, seed * 0.37)) - 0.35); }
       void main() {
         vec3 d = normalize(vD);
         float y = max(d.y, 0.0);
-        vec3 c = mix(mix(low, mid, smoothstep(0.0, 0.17, y)), high, smoothstep(0.1, 0.62, y));
+        float az = atan(d.x, -d.z + 1e-5);
+        float u = az / 6.2831853;
+        // What hour and weather it is, told by the colors the town hands in: night, the gold hour, rain's gray cover.
+        float night = 1.0 - smoothstep(0.04, 0.3, dot(low, vec3(0.3, 0.6, 0.1)));
+        float eve = smoothstep(0.15, 0.65, low.r - low.b) * (1.0 - night);
+        float gray = smoothstep(0.44, 0.6, much);
+        float clear = 1.0 - gray;
+        // Warm at the horizon, then light, then deep.
+        vec3 c = mix(mix(low, mid, smoothstep(0.0, 0.22, y)), high, smoothstep(0.17, 0.55, y));
         float a = max(dot(d, orb), 0.0);
-        c += orbC * (pow(a, 90.0) * 0.4 + pow(a, 12.0) * 0.1);
-        // (Seam on the side one never looks at from the street: behind.)
-        vec2 q = vec2(atan(d.x, -d.z) / 6.2831853 + t * (0.00006 + living * 0.00036), y / 0.62);
-        // (The same picture again, much finer, frays the edge into puffs.)
-        float puff = (thick(q * vec2(5.0, 3.0) + vec2(0.37, 0.21)) - 0.45) * 0.2;
-        float k = thick(q) + puff, up = thick(q + vec2(sign(orb.x) * 0.006, 0.06));
-        float cut = 1.0 - much, in_ = smoothstep(cut - 0.015, cut + 0.075, k) * smoothstep(0.03, 0.08, y) * (1.0 - smoothstep(0.75, 0.98, q.y));
-        // Its lit side is the one with less cloud between it and the sun.
-        c = mix(c, mix(belly, lit, smoothstep(-0.08, 0.1, k - up)) + orbC * pow(a, 12.0) * 0.12, in_ * 0.94);
-        c += vec3(1.0, 0.98, 0.94) * disc * smoothstep(big, 1.0 - (1.0 - big) * 0.9, dot(d, orb)) * (1.0 - in_ * 0.85);
-        // (Living: a few birds over the bay, wheeling slowly, each beating its own time.)
-        float az = atan(d.x, -d.z);
-        if (living > 0.5 && y > 0.05 && y < 0.42 && abs(az) < 0.5) {
-          float bird = 0.0;
-          for (int i = 0; i < 6; i++) {
-            float f = float(i);
-            vec2 at = vec2(0.22 * sin(t * 0.05 + f * 0.33) + f * 0.03 - 0.08, 0.2 + 0.04 * sin(t * 0.08 + f * 1.9) + mod(f, 2.0) * 0.022);
-            vec2 e = (vec2(az, y) - at) / (0.0062 + 0.0009 * mod(f, 3.0));
-            float wing = e.y - abs(e.x) * 0.5 * sin(t * 4.6 + f * 2.4) - 0.22 * (1.0 - abs(e.x));
-            bird = max(bird, step(abs(e.x), 1.0) * smoothstep(0.55, 0.15, abs(wing)));
+        float side = max(dot(normalize(d.xz + vec2(1e-5, 0.0)), normalize(orb.xz + vec2(1e-4, 0.0))), 0.0);
+        float warmSide = side * side * side;
+        c = mix(c, mix(vec3(1.2, 0.9, 0.6), vec3(1.35, 0.6, 0.2), eve), (1.0 - night) * clear * warmSide * (1.0 - smoothstep(0.02, 0.4, y)) * 0.55);
+        c += orbC * (pow(a, 120.0) * 0.4 + pow(a, 14.0) * 0.12) * (1.0 - night * 0.7);
+
+        // ── night: stars in three sizes and a moon with a soft glow (no winking) ──
+        vec3 moonAt = normalize(vec3(0.15, 0.37, -0.92));
+        float md = length(d - moonAt);
+        if (night * clear > 0.01) {
+          for (int i = 0; i < 3; i++) {
+            float f = float(i), many = i == 0 ? 42.0 : i == 1 ? 90.0 : 200.0;
+            vec2 g = vec2(az * many, y * many), id = floor(g), at = fract(g) - 0.5;
+            float r = hash(id + f * 7.0), r2 = fract(r * 57.31), r3 = fract(r * 113.7);
+            float size = i == 0 ? 0.06 + 0.06 * r2 : i == 1 ? 0.07 + 0.06 * r2 : 0.09 + 0.07 * r2;
+            float away = length(at - vec2(r2 - 0.5, r3 - 0.5) * 0.6);
+            float star = step(i == 0 ? 0.9 : i == 1 ? 0.86 : 0.86, r) * (1.0 - smoothstep(size * 0.5, size, away) + (i == 0 ? 0.22 * (1.0 - smoothstep(size, size * 2.6, away)) : 0.0));
+            c += mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.88, 0.7), r3) * star * night * clear * (i == 0 ? 0.8 : i == 1 ? 0.42 : 0.2) * smoothstep(0.08, 0.3, y) * smoothstep(0.03, 0.12, md);
           }
-          // (Far off, so hazy; gone after dark, when the sky itself is nearly black.)
-          c = mix(c, c * 0.4, bird * (1.0 - in_ * 0.3) * smoothstep(0.05, 0.12, dot(high, vec3(0.3, 0.6, 0.1))));
+          float moon = 1.0 - smoothstep(0.0158, 0.0172, md);
+          float seas = smoothstep(0.3, 0.7, n2(d.xy * 4.3 + 0.2)) * 0.75 + n2(d.xy * 11.0) * 0.25;
+          c += vec3(0.3, 0.38, 0.55) * night * clear * (exp(-md * 26.0) * 0.45 + exp(-md * 7.0) * 0.1);
+          c = mix(c, vec3(0.9, 0.92, 0.95) * (0.62 + 0.42 * seas), moon * night * clear);
+          // (A thin cloud across it: the moon is behind.)
+          float across = (y - moonAt.y + 0.004 - (az - 0.161) * 0.1) / 0.0095;
+          float thin = exp(-across * across) * smoothstep(0.3, 0.72, n2(vec2(u * 9.0 + t * 0.0004, y * 9.0))) * (1.0 - smoothstep(0.03, 0.14, abs(az - 0.161)));
+          c = mix(c, vec3(0.06, 0.085, 0.15) + vec3(0.22, 0.27, 0.38) * exp(-md * 40.0), thin * night * clear * 0.94);
+        }
+
+        // ── highest: thin streaks and small ripples that catch the light, slower than the heaps ──
+        vec3 catchC = mix(mix(vec3(1.05, 1.03, 1.0), vec3(1.25, 0.62, 0.45), eve), vec3(0.04, 0.062, 0.12), night);
+        float wisp = n2(vec2(u * 4.0 + y * 0.9 + t * 0.00022, y * 7.0 - u * 2.0)) * 0.65 + n2(vec2(u * 9.0 + t * 0.0004, y * 17.0)) * 0.35;
+        c = mix(c, catchC, smoothstep(0.62, 0.96, wisp) * smoothstep(0.2, 0.4, y) * smoothstep(0.4, 0.65, n2(vec2(u * 3.0 + 0.6, y * 2.3 + t * 0.00004))) * 0.5 * clear * (1.0 - night * 0.5));
+        vec2 p = d.xz / (y + 0.22);
+        float patch_ = smoothstep(0.5, 0.72, n2(p * 0.23 + vec2(t * 0.00008, 0.31)));
+        float warp = n2(p * 0.6);
+        float rip = (sin(p.y * 105.0 + warp * 30.0) * 0.5 + 0.5) * (sin(p.x * 78.0 + p.y * 24.0 - warp * 34.0) * 0.5 + 0.5);
+        rip *= smoothstep(0.34, 0.66, n2(p * vec2(2.1, 1.3)));
+        c = mix(c, catchC, patch_ * smoothstep(0.12, 0.62, rip) * smoothstep(0.2, 0.36, y) * 0.7 * clear * (1.0 - night * 0.75));
+        // (At night a soft thin sheet, high up, hardly there.)
+        c = mix(c, vec3(0.02, 0.032, 0.066), smoothstep(0.35, 0.95, n2(vec2(u * 3.0 + t * 0.0003, y * 5.0 + u * 2.0))) * night * clear * smoothstep(0.12, 0.3, y) * 0.28);
+
+        // (Rain: one cover over all of it, lighter low down.)
+        c = mix(c, mix(belly, lit, n2(vec2(u * 5.0 + t * 0.0006, y * 6.0))), gray * 0.8 * smoothstep(0.02, 0.2, y));
+
+        // ── the big clouds, and a farther row of small ones under them; two speeds, and each goes all the way round ──
+        vec3 lit_ = mix(mix(lit, vec3(0.075, 0.095, 0.17), night), lit, gray);
+        vec3 shade_ = mix(mix(mix(mix(belly, mid, 0.25), mix(belly, vec3(1.1, 0.46, 0.2), warmSide * 0.8), eve), vec3(0.016, 0.024, 0.055), night), belly, gray);
+        vec3 airC = mix(low, mid, 0.4);
+        for (int i = 1; i >= 0; i--) {
+          vec2 q = i == 0 ? vec2(u + t * 0.00025, y / 0.698) : vec2(u * 2.0 + t * 0.00025 + 0.21, y / 0.3 - 0.02);
+          if (q.y > 0.995) continue;
+          vec2 s = textureLod(clouds, q, 0.0).rg;
+          float body = smoothstep(0.02, 0.92, s.r) * smoothstep(0.015, 0.07, y) * shown;
+          // (A rim of light where the cloud thins on the sun's side.)
+          float rim = smoothstep(0.4, 0.95, s.g) * (1.0 - smoothstep(0.35, 0.95, s.r));
+          vec3 cc = mix(shade_, lit_, smoothstep(0.22, 0.86, s.g)) + lit_ * rim * 0.12;
+          // (Underneath, at the gold hour: gold, and pink above it.)
+          cc = mix(cc, vec3(1.25, 0.66, 0.24), eve * clear * (1.0 - smoothstep(0.1, 0.45, s.g)) * 0.45);
+          cc = mix(cc, airC, (1.0 - smoothstep(0.05, 0.3, y)) * 0.45 + float(i) * 0.3);
+          cc += vec3(0.16, 0.2, 0.3) * night * clear * exp(-md * 9.0);
+          // (After dark they are thin, and thinnest where the moon is.)
+          c = mix(c, cc, body * (i == 0 ? 0.97 - night * 0.45 : 0.75 - night * 0.3) * (1.0 - night * 0.7 * (1.0 - smoothstep(0.02, 0.09, md))));
+        }
+        // The sun itself (the moon is drawn above).
+        c += vec3(1.0, 0.98, 0.94) * disc * (1.0 - night) * smoothstep(big, 1.0 - (1.0 - big) * 0.9, dot(d, orb));
+
+        // ── the land across the bay, two ranges; slopes that face the sun are warmer ──
+        float sunSide = sign(orb.x + 1e-4);
+        float h1 = ridge(az, 0.078, 0.12, 0.13), h1b = ridge(az + 0.02 * sunSide, 0.078, 0.12, 0.13);
+        vec3 m1 = mix(airC, mix(high, vec3(0.45, 0.2, 0.4), (1.0 - night) * 0.5), 0.3) + vec3(0.16, 0.07, 0.01) * (1.0 - night) * clear * smoothstep(-0.002, 0.012, h1 - h1b);
+        c = mix(c, mix(m1, low, (1.0 - smoothstep(0.0, 0.08, y)) * 0.6), 1.0 - smoothstep(h1 - 0.0025, h1 + 0.0025, y));
+        float h2 = ridge(az, 0.047, 0.075, 0.61), h2b = ridge(az + 0.014 * sunSide, 0.047, 0.075, 0.61);
+        vec3 m2 = mix(airC, mix(high * 0.6, vec3(0.05, 0.22, 0.2), (1.0 - night) * (1.0 - eve) * 0.8), 0.5) + vec3(0.2, 0.11, 0.02) * (1.0 - night) * clear * smoothstep(-0.001, 0.008, h2 - h2b);
+        float on2 = 1.0 - smoothstep(h2 - 0.002, h2 + 0.002, y);
+        c = mix(c, m2, on2);
+        vec2 cell = vec2(az * 230.0, y * 230.0), sq = fract(cell);
+        float roll = hash(floor(cell));
+        float house = on2 * step(0.74, roll) * step(y, h2 - 0.007) * step(0.015, y) * step(0.18, sq.x) * step(sq.x, 0.82) * step(0.25, sq.y) * step(sq.y, 0.8);
+        vec3 houseC = mix(mix(roll > 0.87 ? vec3(1.05, 0.55, 0.38) : vec3(1.02, 0.86, 0.66), airC, 0.3 + gray * 0.4), vec3(0.75, 0.48, 0.18), night);
+        c = mix(c, houseC, house * (0.9 - night * 0.2));
+
+        // ── now and then something crosses: a balloon-ship, a plane with its trail, a flock. One at a time, a third of the time. ──
+        float turn = (t + 190.0) / 210.0, way = fract(turn) * 3.0, which = mod(floor(turn), 3.0);
+        if (way < 1.0 && clear > 0.5 && abs(az) < 0.9) {
+          if (which < 0.5) {
+            vec2 q = vec2(az - (-0.45 + 0.9 * way), y - 0.415) * 2.3;
+            vec2 e = q / vec2(0.062, 0.023);
+            float hull = 1.0 - smoothstep(0.9, 1.08, length(e));
+            float fin = step(-0.072, q.x) * step(q.x, -0.044) * step(abs(q.y), max(0.0, (-0.04 - q.x) * 0.75));
+            float car = step(abs(q.x - 0.004), 0.014) * step(abs(q.y + 0.027), 0.004);
+            float round_ = smoothstep(-0.25, 1.1, e.y + e.x * 0.3 * sunSide);
+            vec3 skin = mix(shade_, lit_, round_);
+            skin = mix(skin, skin * vec3(0.85, 0.3, 0.2), step(abs(e.y + 0.05), 0.2) * (1.0 - night));
+            // (Far off: the air is in front of it.)
+            c = mix(c, mix(shade_ * 0.7, c, 0.4), max(fin, car) * (1.0 - hull));
+            c = mix(c, mix(skin, airC, 0.2), hull);
+          } else if (which < 1.5) {
+            vec2 q = vec2(az - (-0.45 + 0.9 * way), y - 0.41 - az * 0.12);
+            float trail = step(q.x, 0.0) * smoothstep(-0.34, -0.02, q.x) * (1.0 - smoothstep(0.0008, 0.0035 - q.x * 0.012, abs(q.y)));
+            c = mix(c, catchC, trail * (0.7 - night * 0.55));
+            float body = 1.0 - smoothstep(0.8, 1.2, length(q / vec2(0.011, 0.0025)));
+            float wing = 1.0 - smoothstep(0.8, 1.2, length((q - vec2(-0.0015, 0.0)) / vec2(0.003, 0.0075)));
+            c = mix(c, mix(lit_ * 0.9, vec3(0.08, 0.1, 0.16), night), max(body, wing));
+            c += vec3(0.7, 0.16, 0.1) * night * (1.0 - smoothstep(0.0015, 0.004, length(q - vec2(-0.01, 0.0))));
+          } else {
+            float bird = 0.0;
+            for (int i = 0; i < 7; i++) {
+              float f = float(i), back = floor((f + 1.0) * 0.5), wingSide = mod(f, 2.0) * 2.0 - 1.0;
+              vec2 at = vec2(-0.45 + 0.9 * way - back * 0.022, 0.39 + wingSide * back * 0.009);
+              vec2 e = (vec2(az, y) - at) / (0.0085 + 0.0009 * mod(f, 3.0));
+              float wing = e.y - abs(e.x) * 0.5 * sin(t * 4.6 + f * 2.4) - 0.22 * (1.0 - abs(e.x));
+              bird = max(bird, step(abs(e.x), 1.0) * (1.0 - smoothstep(0.1, 0.4, abs(wing))));
+            }
+            c = mix(c, c * 0.3, bird * (1.0 - night));
+          }
         }
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
-      }`.replaceAll("texture2DLodEXT", "textureLod"),
-      glslVersion: null,
+      }`,
     }),
   );
   const mesh = new THREE.Mesh(keep(new THREE.SphereGeometry(900, 24, 12)), m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
-  mesh.onBeforeRender = () => void orb.set(...o.orb).normalize();
+  mesh.onBeforeRender = () => {
+    orb.set(...o.orb).normalize();
+    sheet.look();
+  };
   return mesh;
 }

@@ -38,7 +38,8 @@ export class Passing {
     this.tell((d) => peopleNow(d, this.sun, { at: l.at as Three, c: l.c }, light));
     return { ...light, reach: l.r * NIGHT.reach, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
   }
-  sky(t: { value: number }): THREE.Mesh {
+  /** `sort`: whose clouds (sky-clouds.ts). */
+  sky(t: { value: number }, sort = 0): THREE.Mesh {
     const look = skyOf(false, this.sun, this.moon), [disc, big] = [{ value: 0 }, { value: 0.99985 }];
     look.orb = [...look.orb];
     this.tell((l) => {
@@ -47,7 +48,7 @@ export class Passing {
       big.value = l.n < 0.5 ? 0.9993 : 0.99985;
       disc.value = (l.n < 0.5 ? 2.2 * l.glow * (1 - l.n * 2) : 2.2 * Math.max(0, (l.n - 0.55) / 0.45)) * (1 - (l.gray ?? 0));
     });
-    return coralSky(look, t, this.keep, disc, big);
+    return coralSky(look, t, this.keep, disc, big, sort);
   }
   ground() {
     const amb = DAY.shade.clone().add(DAY.top), g = { n: daylight.n, sunC: DAY.groundC.clone(), dayAmb: amb.clone(), nightAmb: NIGHT_ROAD.clone(), moon: new THREE.Vector3(...this.moon).normalize(), moonC: NIGHT.moonC, hazeDay: DAY.haze.clone(), hazeNight: NIGHT.haze, ...FAR };
