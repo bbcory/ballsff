@@ -215,6 +215,13 @@ export class TakeoverPics {
     }
     this.was = s.pic === "hand" && s.hit ? "hit" : s.pic;
   }
+  /** Made ahead, and not seen yet (takeover-ready.ts). Gives back what is new. */
+  prepare(list: readonly Sight[], cam: THREE.Camera): THREE.Object3D[] {
+    const had = new Set(this.group.children);
+    for (const s of list) this.show([s], [{ x: 25, y: 20 }], cam, new THREE.Vector3(0, 8, 10), []);
+    this.show([], [], cam, this.head, []);
+    return this.group.children.filter((c) => !had.has(c));
+  }
   /** Nothing left on the screen. */
   get still(): boolean {
     return !this.group.children.some((c) => c.visible);

@@ -25,6 +25,7 @@ import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, OPEN, PROSPECT, s
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
+import { SEASON_OVER } from "@/lib/rebuild/season";
 import { yearsLeft } from "@/lib/rebuild/contracts";
 import { makeRoster, meId, overallNow } from "./roster";
 import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf, turn } from "./run";
@@ -452,11 +453,15 @@ function draftNight(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]
 function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefined, facts: Fact[], notes: string[], player: NonNullable<Step<NflWorld>["player"]>) {
   const pro = w.pro as ProState;
   const save = pro.league;
-  if (todo === "p:week") {
-    stepWeek(w, p, facts, notes);
-    const me = leagueMe(save, p);
-    if (me?.inj && me.inj.w === 0) facts.push({ k: "return", t: "Back from injury" });
-    trimLeague(save);
+  if (todo === "p:week" || todo === "p:off") {
+    // ("p:off": he is out of it, so every week left goes by.)
+    for (let guard = 0; guard < 8; guard++) {
+      stepWeek(w, p, facts, notes);
+      const me = leagueMe(save, p);
+      if (me?.inj && me.inj.w === 0) facts.push({ k: "return", t: "Back from injury" });
+      trimLeague(save);
+      if (todo === "p:week" || save.week >= SEASON_OVER) break;
+    }
     return;
   }
   if (todo === "p:season-end") {

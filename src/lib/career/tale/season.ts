@@ -56,6 +56,8 @@ export interface Tag {
   day?: true;
   /** Goes on with a story that has begun (the game and the scene after it): it comes as soon as its own `if` is true, and takes nobody's place. */
   then?: true;
+  /** A small thing kept for a place nothing else can take (spare.ts in each sport): it never comes before anything that could. */
+  filler?: true;
   /** At least so many seasons after its thread began: what comes back years later. */
   years?: number;
 }
@@ -184,9 +186,12 @@ const tagged = (packs: readonly TalePack[]): Tagged[] =>
     if (!l) had.set(k.moments, (l = k.moments.filter((m): m is Tagged => !!m.tag)));
     return l;
   });
+/** Is he, and is his team, what this one says it needs? */
+const suits = (m: Tagged, t: ReturnType<typeof truth>) => (!m.tag.role || m.tag.role.includes(t.role)) && (!m.tag.team || m.tag.team.includes(t.team)) && (!m.tag.is || m.tag.is.every((x) => t.is.includes(x)));
 /** Said without looking at the game: is this one of this season's? (Its own `if`, and whether it has been, is the engine's to ask.) */
 function fits(m: Moment & { tag: Tag }, s: CareerSave, d: Season, beat: Slot["beat"] | null, t = truth(s, d), anybody = false): boolean {
   const g = m.tag;
+  if (g.filler) return false;
   // (To keep a season from staying empty, what the chapter before it left untold may still come.)
   if (g.chapter !== undefined && !list(g.chapter).includes(d.ch) && !(anybody && list(g.chapter).includes(LEAGUE[LEAGUE.indexOf(d.ch) - 1] ?? d.ch))) return false;
   // (A day comes when it comes: it doesn't ask whose season it is.)
@@ -290,7 +295,7 @@ function waited(s: CareerSave, d: Season, x: Slot): number {
   return (gone(s, d) - x.at) / (to - x.at);
 }
 /** From then on a place takes what was meant for another one; and, in a season with too little in it, what belongs to somebody else's season. */
-const LENDS = 0.25, OPENS = 0.4, LEAST = 4;
+const LENDS = 0.25, OPENS = 0.4, LEAST = 4, THIN = 3;
 /**
  * What the season lets play now: asked once by the engine, each time it looks for the next moment, then told of every moment. `ready`: could this one play at once, if it may?
  * (Its own `if`, and its time of day.) A place first waits for what it is for; then, rather than stay empty, it takes what there is.
@@ -309,7 +314,11 @@ export function gate(packs: readonly TalePack[], s: CareerSave, ready: (m: Momen
     const could = all.filter((m) => free(m) && ready(m)), of = (l: Tagged[]) => (l.length ? l : null);
     const strict = could.filter((m) => fits(m, s, d, slot.beat, t));
     const take = of(strict.filter((m) => m.tag.for === slot.kind)) ?? (late >= LENDS ? of(strict) : null) ?? (late >= OPENS && few ? of(could.filter((m) => fits(m, s, d, slot.beat, t, true))) : null);
-    for (const m of take ?? []) mine.add(m.id);
+    // Nothing at all for this place, and its time half gone: one of the spares. They are few and each comes once, so they are kept for a season that is running thin:
+    // never the first, not before a third of it, and two at the most.
+    const thin = d.n > 1 && slot.at >= 0.34 && d.slots.filter((x) => x.by && x.by !== "-").length + (d.extra ?? 0) < THIN && d.slots.filter((x) => x.by?.includes(".spare.")).length < 2;
+    const spare = !take && late >= OPENS && thin ? all.filter((m) => m.tag.filler && !m.tag.then && !s.tale!.seen[m.id] && ready(m) && suits(m, t)) : [];
+    for (const m of take ?? spare) mine.add(m.id);
   }
   return (m) => {
     if (!m.tag) return true;

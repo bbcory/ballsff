@@ -16,8 +16,8 @@ const END: Load = () => import("./ending").then((m) => m.ENDING);
 const SHARED: Load = () => import("./shared").then((m) => m.SHARED);
 /** The later chapters of the league story, both sports: the arcade look only (the site admin's) until Cory has read them. */
 const CHAPTER: Partial<Record<CareerSport, Load[]>> = {
-  nba: [() => import("../nba/tale/chair").then((m): TalePack => ({ ...m.CHAIR, chapter: true })), () => import("../nba/tale/somebody").then((m): TalePack => ({ ...m.SOMEBODY, chapter: true })), () => import("../nba/tale/name").then((m): TalePack => ({ ...m.NAME, chapter: true })), () => import("../nba/tale/turn").then((m): TalePack => ({ ...m.TURN, chapter: true })), () => import("../nba/tale/again").then((m): TalePack => ({ ...m.AGAIN, chapter: true })), () => import("../nba/tale/last").then((m): TalePack => ({ ...m.LAST, chapter: true })), () => import("../nba/tale/marked").then((m): TalePack => ({ ...m.MARKED, chapter: true }))],
-  nfl: [() => import("../nfl/tale/years").then((m): TalePack => ({ ...m.YEARS, chapter: true }))],
+  nba: [() => import("../nba/tale/chair").then((m): TalePack => ({ ...m.CHAIR, chapter: true })), () => import("../nba/tale/somebody").then((m): TalePack => ({ ...m.SOMEBODY, chapter: true })), () => import("../nba/tale/name").then((m): TalePack => ({ ...m.NAME, chapter: true })), () => import("../nba/tale/turn").then((m): TalePack => ({ ...m.TURN, chapter: true })), () => import("../nba/tale/again").then((m): TalePack => ({ ...m.AGAIN, chapter: true })), () => import("../nba/tale/last").then((m): TalePack => ({ ...m.LAST, chapter: true })), () => import("../nba/tale/marked").then((m): TalePack => ({ ...m.MARKED, chapter: true })), () => import("../nba/tale/spare").then((m): TalePack => ({ ...m.SPARE, chapter: true }))],
+  nfl: [() => import("../nfl/tale/years").then((m): TalePack => ({ ...m.YEARS, chapter: true })), () => import("../nfl/tale/spare").then((m): TalePack => ({ ...m.SPARE, chapter: true }))],
 };
 
 /** The sport's own story first, then the people both sports share. */
