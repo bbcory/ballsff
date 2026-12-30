@@ -14,7 +14,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: faces, version: shoulders-653, n: 1, only: 1, sha: 8a9dfe79282e9bddd5ae90ee58cff6a980c468a8, sha2: 653201d781a77e2698faf7709cdca949095320cd }
+          - { kind: load, version: live-vs-b32-lot, n: 1, times: 3, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, sha2: b327be878c10ff9549d106d7986cba7de3a2aae9 }
+          - { kind: load, version: live-vs-b32-coral, n: 1, times: 3, start: coral, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, sha2: b327be878c10ff9549d106d7986cba7de3a2aae9 }
+          - { kind: cross, version: b32-ten, n: 1, crossings: 10, sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
+          - { kind: cross, version: b32-dots-day, n: 1, crossings: 0, faces: 1, hour: day, sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
+          - { kind: cross, version: b32-dots-night, n: 1, crossings: 0, faces: 1, hour: night, sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -168,7 +172,7 @@ jobs:
         timeout-minutes: 30
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
-        run: CROSSINGS=${{ matrix.crossings || '30' }} SNAP=${{ matrix.snap }} bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/cross.log"
+        run: FACES=${{ matrix.faces }} HOUR=${{ matrix.hour }} CROSSINGS=${{ matrix.crossings || '30' }} SNAP=${{ matrix.snap }} bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/cross.log"
       - name: Every street by day and by night
         if: always() && matrix.tour
         timeout-minutes: 25
