@@ -14,13 +14,14 @@
  * His ratings belong to the career (the core grows them), so before every step the league copy is set
  * from the career player, and the league's own yearly progression never touches him.
  */
+import { fixOn } from "../../fixes";
 import { advanceOffseason, simOffseason } from "@/lib/rebuild/offseason";
 import { buildDeal, capScale, marketApy, minSalary, yearsLeft } from "@/lib/rebuild/contracts";
 import { autoDepth } from "@/lib/rebuild/depth";
 import { capSheet, promote, releasePlayer } from "@/lib/rebuild/office";
 import { needAt } from "@/lib/rebuild/trade";
 import { DEPTH_SIZE, POS_ATTRS, STARTERS, ovrFrom } from "@/lib/rebuild/positions";
-import { SEASON_OVER, newSave, playoffSeeds, rosterOf, simWeek, type RebuildSave } from "@/lib/rebuild/season";
+import { redoWildCard, SEASON_OVER, newSave, playoffSeeds, rosterOf, simWeek, type RebuildSave } from "@/lib/rebuild/season";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
 import { AWARD_LABEL, defScore, offScore } from "@/lib/rebuild/awards";
@@ -265,6 +266,7 @@ export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fa
   }
   // A playoff loss in the real result ends the season the same way (the next round was built from the league's sim).
   if (played.po) fixPlayoff(save, played, me.t, r.won);
+  else if (fixOn("bracket")) redoWildCard(save);
   if (r.injury) {
     me.inj = { t: r.injury.what, w: r.injury.weeks, at: wk };
     facts.push({ k: "injury", v: r.injury.what, t: `${r.injury.what}: out ${r.injury.weeks} week${r.injury.weeks === 1 ? "" : "s"}` });
