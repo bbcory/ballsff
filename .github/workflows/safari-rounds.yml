@@ -14,9 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: walk-0ec0d51, n: 1, crossings: 1, snap: 1, sha: 0ec0d514f68689cb203f99731658893ede51ca7f }
-          - { kind: load, version: live-vs-0ec0d51-lot, n: 1, times: 6, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 0ec0d514f68689cb203f99731658893ede51ca7f }
-          - { kind: load, version: live-vs-0ec0d51-coral, n: 1, times: 3, start: coral, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 0ec0d514f68689cb203f99731658893ede51ca7f }
+          - { kind: cold, version: final-8a9, n: 1, sha: 8a9dfe79282e9bddd5ae90ee58cff6a980c468a8 }
+          - { kind: cross, version: final-8a9, n: 1, crossings: 10, snap: 1, sha: 8a9dfe79282e9bddd5ae90ee58cff6a980c468a8 }
+          - { kind: street, version: final-8a9, n: 1, sha: 8a9dfe79282e9bddd5ae90ee58cff6a980c468a8 }
     steps:
       - uses: actions/checkout@v4
         with:

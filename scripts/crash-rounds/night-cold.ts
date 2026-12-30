@@ -5,7 +5,8 @@ const { webkit } = await import(process.env["PW"]!);
 const [dist, pub, out] = process.argv.slice(2);
 mkdirSync(out!, { recursive: true });
 const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); for (const d of [dist, pub]) if (existsSync(d + p) && statSync(d + p).isFile()) return new Response(Bun.file(d + p)); return new Response("", { status: 404 }); } });
-for (let k = 1; k <= 3; k++)
+// (Once as it comes, once with "Skip ahead" pressed at the start. "button" is when the way on can be SEEN, not when it exists.)
+for (const k of ["normal", "skip-ahead"])
   for (const sport of ["nfl", "nba"]) {
     const b = await webkit.launch({ headless: true });
     const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, serviceWorkers: "block" });
@@ -16,16 +17,19 @@ for (let k = 1; k <= 3; k++)
     p.on("pageerror", (e: any) => errs.push(e.message.slice(0, 160)));
     await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=draft&sport=${sport}`, { timeout: 200000 });
     const began = Date.now();
-    let mounted = 0, called = 0, shown = 0, gone = 0, end = 0;
+    if (k === "skip-ahead") await p.getByRole("button", { name: "Skip ahead" }).click({ timeout: 60000 });
+    let mounted = 0, called = 0, shown = 0, gone = 0;
+    let button = 0, early = false;
     while (Date.now() - began < 60000) {
-      const s = await p.evaluate(() => ({ box: !!document.querySelector(".cr-hug"), on: !!document.querySelector(".cr-hug[data-go]"), foot: document.querySelector(".cr-draft-foot")?.textContent ?? "", hit: !!document.querySelector(".cr-draft[data-hit]") })).catch(() => null);
+      const s = await p.evaluate(() => { const x = document.querySelector(".cr-draft-foot button"); return { box: !!document.querySelector(".cr-hug"), on: !!document.querySelector(".cr-hug[data-go]"), see: !!x && getComputedStyle(x).visibility !== "hidden", hit: !!document.querySelector(".cr-draft[data-hit]") }; }).catch(() => null);
       const t = Date.now() - began;
-      if (s) { if (s.box && !mounted) mounted = t; if (s.hit && !called) called = t; if (s.on && !shown) shown = t; if (mounted && !s.box && !gone) gone = t; if (called && gone) { end = t; break; } }
+      if (s) { if (s.box && !mounted) mounted = t; if (s.hit && !called) called = t; if (s.on && !shown) shown = t; if (mounted && !s.box && !gone) gone = t; if (s.see && !button) { button = t; early = !gone; } if (called && gone && button) break; }
       await p.waitForTimeout(150);
     }
     const sec = (x: number) => (x ? (x / 1000).toFixed(1) : "never");
-    console.log(`SUMMARY cold ${sport} ${k}: hug made from ${sec(mounted)} s, name read ${sec(called)} s, hug on screen ${sec(shown)} s, gone ${sec(gone)} s${errs.length ? " ERR " + errs[0] : ""}${shown ? "" : "  <-- NO HUG"}`);
-    void end;
+    console.log(`SUMMARY draft ${sport} ${k}: name read ${sec(called)} s, hug on screen ${sec(shown)} s, hug gone ${sec(gone)} s, button seen ${sec(button)} s${early ? "  <-- BUTTON BEFORE THE HUG WAS OVER" : ""}${shown ? "" : "  <-- NO HUG"}${errs.length ? " ERR " + errs[0] : ""}`);
+    await p.waitForTimeout(6000);
+    console.log(`SUMMARY draft ${sport} ${k}: six seconds later still on draft night: ${await p.evaluate(() => !!document.querySelector(".cr-draft"))}`);
     await p.screenshot({ path: `${out}/${sport}-${k}-after.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
     await b.close().catch(() => undefined);
   }
