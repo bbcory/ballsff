@@ -7,7 +7,7 @@ const [distA, pubA, distB, pubB, out] = process.argv.slice(2);
 const N = 3;
 mkdirSync(out!, { recursive: true });
 const serve = (dist: string, pub: string) => Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); for (const d of [dist, pub]) if (existsSync(d + p) && statSync(d + p).isFile()) return new Response(Bun.file(d + p)); return new Response("no", { status: 404 }); } });
-const SIDES = [["live", serve(distA!, pubA!)], ["new", serve(distB!, pubB!)]] as const;
+const SIDES = [["new", serve(distB!, pubB!)], ["live", serve(distA!, pubA!)]] as const;
 for (const rep of [1, 2, 3])
 for (const [side, srv] of SIDES) {
   const sport = "nba", tag = `${side}${rep}`;
@@ -79,6 +79,8 @@ for (const [side, srv] of SIDES) {
       const state = () => p.evaluate(() => { const t = [...document.querySelectorAll("button")].filter((x) => x.offsetParent !== null).map((x) => x.innerText.trim()); return `paused box ${t.includes("Leave game") ? "up" : "gone"}, board ${t.includes("Take the floor") ? "up" : "gone"}, taps [${(window as any).__taps.join(",")}]`; }).catch((e) => "page not answering " + e.message.slice(0, 80));
       await inIt.click({ timeout: 8000, force: true }).catch(() => undefined);
       await p.waitForTimeout(1500);
+      // (A break's board lies over the Pause button: there the board's own "Leave" opens the same box.)
+      if (!(await button(/^\s*Leave game\s*$/i).count())) { const by = await press(button(/^\s*Leave\s*$/i), 4000); console.log(`SUMMARY ${tag} game ${n}: opened by the board's Leave: ${by ? "yes" : "no"}`); await p.waitForTimeout(1500); }
       console.log(`SUMMARY ${tag} game ${n}: break ${at ? "board up" : "NO BOARD"}; after pause: ${await state()}`);
       const tapped = await button(/^\s*Leave game\s*$/i).click({ timeout: 8000 }).then(() => "taken", (e: any) => "NOT TAKEN " + String(e.message).replace(/\s+/g, " ").slice(0, 200));
       console.log(`SUMMARY ${tag} game ${n}: Leave game ${tapped}`);

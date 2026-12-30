@@ -81,10 +81,13 @@ for (const sport of (process.env["SPORTS"] || "nfl nba").split(" ")) {
       await inIt.click({ timeout: 8000, force: true }).catch(() => undefined);
       await p.waitForTimeout(1500);
       // ("Leave game" of the pause box first: a plain "Leave" may lie under it, on a break's board.)
-      const left = (await button(/^\s*(leave game|quit game|save and leave|leave the game|leave for now)\s*$/i).dispatchEvent("click", undefined, { timeout: 4000 }).then(() => true, () => false)) || (await press(button(/^\s*(leave|quit|exit|yes)/i), 4000));
+      const out1 = () => button(/^\s*(leave game|quit game|save and leave|leave the game|leave for now)\s*$/i).dispatchEvent("click", undefined, { timeout: 4000 }).then(() => true, () => false);
+      // (A break's board lies over the Pause button: its own "Leave" opens the box, and "Leave game" is pressed in that.)
+      let left = await out1();
+      if (!left) { left = await press(button(/^\s*(leave|quit|exit|yes)/i), 4000); await p.waitForTimeout(1000); if (await out1()) left = true; }
       if (!left) throw new Error(`no way out of the game; buttons: ${await buttons()}`);
       // (Out means the game is gone, not only that the home page shows under it.)
-      for (let i = 0; i < 20 && (await inIt.count()); i++) { await p.waitForTimeout(1000); if (i % 5 === 4) await press(button(/^\s*(leave game|leave)\s*$/i), 1500); }
+      for (let i = 0; i < 20 && (await inIt.count()); i++) { await p.waitForTimeout(1000); if (i % 5 === 4 && !(await press(button(/^\s*leave game\s*$/i), 1500))) await press(button(/^\s*leave\s*$/i), 1500); }
       if (await inIt.count()) throw new Error(`still in the game; buttons: ${await buttons()}`);
       await button(/^\s*Game\s*$/).waitFor({ timeout: 30000 });
       await p.waitForTimeout(6000);
