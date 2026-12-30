@@ -358,7 +358,7 @@ export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameM
     const [a, b] = [teamView(save, t), teamView(save, opp)];
     const seed = mixSeed(w.seed, `slg:${w.season}:${n}`);
     const share = 0.62;
-    return { ...base, seed, us: side(a.name, a.ab, a.c, a.c2, [mine, ...kids(t, me.id)]), them: side(b.name, b.ab, b.c, b.c2, kids(opp)), home: r.next() < 0.5, role: earn ? setRole("pro", share) : { starter: true, share }, stakes: "Summer League", goals: goalsFor(p, share, 48, seed) };
+    return { ...base, where: "in Summer League", seed, us: side(a.name, a.ab, a.c, a.c2, [mine, ...kids(t, me.id)]), them: side(b.name, b.ab, b.c, b.c2, kids(opp)), home: r.next() < 0.5, role: earn ? setRole("pro", share) : { starter: true, share }, stakes: "Summer League", goals: goalsFor(p, share, 48, seed) };
   }
   const g = save.games.find((x) => x.id === Number(todo))!;
   const home = g.h === me.t;
@@ -368,7 +368,7 @@ export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameM
     const o = glOpp(w, g, me.t);
     const [a, b] = [teamView(save, me.t), teamView(save, o)];
     const share = clamp(0.62 + (pro.trust - 50) * 0.002, 0.5, 0.75);
-    return { ...base, seed, us: side(save.teams[me.t]!.gl, a.ab, a.c, a.c2, [mine, ...glRoster(w, me.t, me.id)]), them: side(save.teams[o]!.gl, b.ab, b.c, b.c2, glRoster(w, o)), home, role: earn ? setRole("pro", share) : { starter: true, share }, stakes: text.note, goals: goalsFor(p, share, 48, seed) };
+    return { ...base, where: `with the ${save.teams[me.t]!.gl}`, seed, us: side(save.teams[me.t]!.gl, a.ab, a.c, a.c2, [mine, ...glRoster(w, me.t, me.id)]), them: side(save.teams[o]!.gl, b.ab, b.c, b.c2, glRoster(w, o)), home, role: earn ? setRole("pro", share) : { starter: true, share }, stakes: text.note, goals: goalsFor(p, share, 48, seed) };
   }
   const role = proRole(w, p, earn);
   const opp = home ? g.a : g.h;
@@ -755,7 +755,7 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
         else train(w, log, 0.12);
       }
       const r = skipped(w, proAsk(w, him, String(g.id), "sim", earning(w)));
-      log.results.push(r);
+      log.results.push(at === "gl" ? { ...r, where: `with the ${save.teams[me.t]!.gl}` } : r);
       log.wear = clamp(Math.round(((log.wear ?? him.wear) + r.wear) * 10) / 10, 0, 100);
       proPlayed(w, him, String(g.id), r, log);
       him = { ...him, wear: log.wear ?? him.wear };

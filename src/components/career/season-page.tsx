@@ -2,13 +2,17 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { Recap, SeasonGoal } from "@/lib/career/recap";
+import type { CareerSave } from "@/lib/career/contract";
+import type { Kit } from "@/lib/career/core";
+import { clean, teamVars } from "./bits";
+import { HisFigure } from "./his-figure";
 import { haptic } from "@/lib/haptics";
 
 const Numbers = ({ rows }: { rows: Recap["rows"] }) => (
-  <dl className="grid grid-cols-3 gap-2">
+  <dl className={`grid gap-2 ${rows.length > 3 ? "grid-cols-4" : "grid-cols-3"}`}>
     {rows.map((r) => (
       <div key={r.k} className="rounded-xl bg-muted px-2 py-2 text-center">
-        <dd className="font-display text-[1.6rem] leading-none">{r.value}</dd>
+        <dd className="font-display text-[1.35rem] leading-none">{r.value}</dd>
         <dt className="mt-1 text-[12px] leading-tight text-muted-foreground">{r.label}</dt>
       </div>
     ))}
@@ -16,23 +20,34 @@ const Numbers = ({ rows }: { rows: Recap["rows"] }) => (
 );
 const Head = ({ children }: { children: string }) => <h2 className="mb-2 mt-5 font-display text-[1.25rem] leading-none">{children}</h2>;
 
-export function SeasonPage({ recap, onDone }: { recap: Recap; onDone: (goal?: SeasonGoal) => void }) {
+export function SeasonPage({ recap, kit, save, colors, onDone }: { recap: Recap; kit: Kit; save: CareerSave; colors: { c: string; c2: string; word: string }; onDone: (goal?: SeasonGoal) => void }) {
   const [pick, setPick] = useState<SeasonGoal | null>(null);
   return createPortal(
-    <div className="rebuild gmd fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-background text-foreground" role="dialog" aria-modal="true" aria-label={`Season ${recap.n}`} data-no-pull data-no-swipe-back>
-      <div className="mx-auto max-w-md px-4 pb-8" style={{ paddingTop: "calc(env(safe-area-inset-top) + 0.75rem)", paddingBottom: "calc(env(safe-area-inset-bottom) + 2rem)" }}>
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="font-display text-[2.6rem] leading-[0.9]">Season {recap.n}</h1>
-          <button type="button" onClick={() => onDone()} className="h-11 shrink-0 rounded-full border border-border px-4 text-[15px] font-semibold">
+    <div className="rebuild gmd fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-background text-foreground" style={teamVars(colors)} role="dialog" aria-modal="true" aria-label={`Season ${recap.n}`} data-no-pull data-no-swipe-back>
+      <div className="mx-auto max-w-md pb-8" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 2rem)" }}>
+        {/* The top, in his team's colors: him, the season and the record. */}
+        <header className="relative h-[20rem] overflow-hidden px-4" style={{ paddingTop: "calc(env(safe-area-inset-top) + 0.75rem)", background: `radial-gradient(90% 75% at 72% 38%, color-mix(in oklab, ${clean(colors.c)} 85%, white), transparent 80%), linear-gradient(180deg, color-mix(in oklab, ${clean(colors.c)} 55%, var(--background)), var(--background))` }}>
+          <HisFigure kit={kit} save={save} colors={colors} className="!absolute bottom-0 right-0 top-6 w-[58%]" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-background to-transparent" />
+          <button type="button" onClick={() => onDone()} className="absolute right-4 z-10 h-11 rounded-full border border-border bg-background/60 px-4 text-[15px] font-semibold" style={{ top: "calc(env(safe-area-inset-top) + 0.75rem)" }}>
             Skip
           </button>
-        </div>
-        <p className="mt-2 text-[15px] text-muted-foreground">
-          {recap.team}
-          {recap.record ? `, ${recap.record}` : ""}
-          {recap.finish ? `. ${recap.finish.replace(/\.$/, "")}.` : ""}
-        </p>
-        {recap.awards.length > 0 && <p className="mt-1 text-[15px] font-semibold text-primary">{recap.awards.slice(0, 3).join(", ")}</p>}
+          <div className="relative flex h-full max-w-[52%] flex-col justify-end pb-3">
+            <h1 className="font-display text-[4.4rem] leading-[0.82]">
+              Season
+              <br />
+              {recap.n}
+            </h1>
+            {recap.record && <p className="mt-2 font-display text-[2rem] leading-none">{recap.record}</p>}
+            <p className="mt-1 text-[14px] leading-snug">
+              {recap.team}
+              {recap.finish ? `. ${recap.finish.replace(/\.$/, "")}.` : ""}
+            </p>
+          </div>
+        </header>
+
+        <div className="px-4">
+        {recap.awards.length > 0 && <p className="mt-2 text-[15px] font-semibold text-primary">{recap.awards.slice(0, 3).join(", ")}</p>}
 
         {recap.goal && (
           <p className="mt-3 rounded-xl border border-border px-3 py-2 text-[15px]">
@@ -40,8 +55,13 @@ export function SeasonPage({ recap, onDone }: { recap: Recap; onDone: (goal?: Se
           </p>
         )}
 
-        <Head>Your numbers</Head>
-        <Numbers rows={recap.rows} />
+        <p className="mt-3 flex items-end gap-3">
+          <b className="font-display text-[5rem] font-normal leading-[0.85]">{recap.big.value}</b>
+          <span className="pb-1 text-[17px] font-semibold leading-tight">{recap.big.label.toLowerCase()}</span>
+        </p>
+        <div className="mt-3">
+          <Numbers rows={recap.rows} />
+        </div>
 
         {recap.night && (
           <>
@@ -66,7 +86,8 @@ export function SeasonPage({ recap, onDone }: { recap: Recap; onDone: (goal?: Se
             <Head>What are you after next season?</Head>
             <div className="space-y-2" role="group">
               {recap.next.map((g) => (
-                <button key={g.text} type="button" aria-pressed={pick?.text === g.text} onClick={() => (haptic("light"), setPick(g))} className={`min-h-12 w-full rounded-xl border px-3 text-left text-[16px] font-semibold ${pick?.text === g.text ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+                <button key={g.text} type="button" aria-pressed={pick?.text === g.text} onClick={() => (haptic("light"), setPick(g))} className={`min-h-14 w-full py-1.5 rounded-xl border px-3 text-left text-[16px] font-semibold ${pick?.text === g.text ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+                  {g.step && <span className="block text-[12px] font-semibold opacity-70">{g.step}</span>}
                   {g.text}
                 </button>
               ))}
@@ -77,6 +98,7 @@ export function SeasonPage({ recap, onDone }: { recap: Recap; onDone: (goal?: Se
         <button type="button" onClick={() => (haptic("medium"), onDone(pick ?? undefined))} className="rx-cta mt-6 w-full">
           {pick ? "That's the goal" : "Go on"}
         </button>
+        </div>
       </div>
     </div>,
     document.body,

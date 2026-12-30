@@ -12,12 +12,16 @@ const PAGE = "base.recap", PAGED = "base.paged", NIGHT = "base.night", GOAL = "b
 
 export interface SeasonGoal {
   id: "starts" | "stat" | "playoffs" | "title";
+  /** How big a thing to be after. */
+  step?: "Safe" | "Proud" | "Dream";
+  /** `at` is a game's worth, not a season's. */
+  per?: true;
   /** The stat key, for `stat`. */
   k?: string;
   at?: number;
   text: string;
 }
-export interface Night { y: number; grade: number; won: boolean; us: number; them: number; foe?: string; stats: Record<string, number> }
+export interface Night { y: number; grade: number; won: boolean; us: number; them: number; foe?: string; where?: string; stats: Record<string, number> }
 export interface Said { id: string; who: string; t: string }
 export interface Recap {
   y: number;
@@ -26,6 +30,8 @@ export interface Recap {
   record: string;
   finish: string;
   awards: string[];
+  /** The one number the season is told by, and the small ones. */
+  big: { k: string; label: string; value: string };
   rows: { k: string; label: string; value: string }[];
   night?: { head: string; rows: { k: string; label: string; value: string }[] };
   said: Said[];
@@ -50,37 +56,40 @@ export function keepNight(s: CareerSave, year: number, r: GameResult, foe?: stri
   if (!isLed(s.tale)) return s;
   const was = note<Night>(s, NIGHT);
   if (was && was.y === year && was.grade >= r.grade) return s;
-  const night: Night = { y: year, grade: r.grade, won: r.won, us: r.score[0], them: r.score[1], ...(foe ? { foe } : {}), stats: r.stats };
+  const night: Night = { y: year, grade: r.grade, won: r.won, us: r.score[0], them: r.score[1], ...(foe ? { foe } : {}), ...(r.where ? { where: r.where } : {}), stats: r.stats };
   return put(s, { [NIGHT]: JSON.stringify(night) });
 }
 
 const proLines = (k: Kit, s: CareerSave): SeasonLine[] => k.world.history(s.world).filter((l) => l.stage === "pro");
 const made = (s: CareerSave, l: SeasonLine, g: SeasonGoal): boolean => {
   if (g.id === "starts") return l.gs >= g.at!;
-  if (g.id === "stat") return (l.stats[g.k!] ?? 0) >= g.at!;
+  if (g.id === "stat") return g.per ? l.gp >= 10 && (l.stats[g.k!] ?? 0) / l.gp >= g.at! : (l.stats[g.k!] ?? 0) >= g.at!;
   if (g.id === "title") return s.facts.some((f) => f.s === l.season && f.k === "title" && f.v === "pro");
   return !!l.finish && !/missed|out of the league|unsigned/i.test(l.finish);
 };
 
-/** Three things to be after next season, out of what this one was. */
+/** The number a season is told by: points, yards, tackles. */
+const heroOf = (s: CareerSave) => {
+  const all = mainStats(s.sport, s.player.pos);
+  return all.find((k) => /^(pts|pyd|ryd|recyd|tkl)$/.test(k)) ?? all[0]!;
+};
+const RUNGS: Record<string, number[]> = { pts: [5, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30], pyd: [1000, 2000, 3000, 3500, 4000, 4500, 5000], ryd: [250, 500, 750, 1000, 1250, 1500, 2000], recyd: [250, 500, 750, 1000, 1250, 1500, 2000], tkl: [25, 50, 75, 100, 125, 150] };
+/** What a starter does, for a man who hasn't been one. */
+const STARTER: Record<string, number> = { pts: 8, pyd: 2000, ryd: 500, recyd: 500, tkl: 50 };
+
+/** Three steps to be after next season, out of what this one was: one safe, one to be proud of, one to dream on. */
 function goalsFrom(s: CareerSave, l: SeasonLine): SeasonGoal[] {
-  const full = s.sport === "nfl" ? 17 : 82, out: SeasonGoal[] = [];
-  if (l.gs < full * 0.75) {
-    const at = Math.min(full - (s.sport === "nfl" ? 3 : 12), Math.max(s.sport === "nfl" ? 4 : 20, l.gs + (s.sport === "nfl" ? 4 : 16)));
-    out.push({ id: "starts", at, text: `Start ${at} games` });
-  }
-  const step = (v: number) => (v >= 1000 ? 100 : v >= 200 ? 25 : v >= 40 ? 5 : 1);
-  for (const k of mainStats(s.sport, s.player.pos)) {
-    const have = l.stats[k] ?? 0;
-    // (A rate or a mistake is nothing to be after: only a count of good things.)
-    if (have < 3 || /pct|int$|^tov$|^pf$|fum|sck$/.test(k)) continue;
-    const at = Math.ceil((have * 1.1) / step(have)) * step(have), name = (STAT_NAME[k] ?? k).toLowerCase();
-    out.push({ id: "stat", k, at, text: `${at.toLocaleString("en-US")} ${name} in the season` });
-    if (out.length >= 2) break;
-  }
-  const playoffs = /missed|out of the league|unsigned/i.test(l.finish) || !l.finish;
-  out.push(playoffs ? { id: "playoffs", text: "Make the playoffs" } : { id: "title", text: "Win the title" });
-  return out.slice(0, 3);
+  const nfl = s.sport === "nfl", full = nfl ? 17 : 82, lineup = Math.floor(full / 2) + 1, bench = l.gs < lineup;
+  const missed = !l.finish || /missed|out of the league|unsigned/i.test(l.finish);
+  const safe: SeasonGoal = bench ? { id: "starts", at: lineup, text: "Make the starting lineup" } : missed ? { id: "playoffs", text: "Make the playoffs" } : { id: "starts", at: lineup, text: "Keep your starting spot" };
+  const k = heroOf(s), per = !nfl, have = (l.stats[k] ?? 0) / (per ? Math.max(1, l.gp) : 1);
+  const from = Math.max(have * 1.1 + (per ? 0.5 : 1), bench ? (STARTER[k] ?? 0) - 1 : 0);
+  const at = RUNGS[k]?.find((v) => v > from) ?? Math.ceil(have * 1.05);
+  const name = (STAT_NAME[k] ?? k).toLowerCase();
+  const proud: SeasonGoal = { id: "stat", k, at, ...(per ? { per: true as const } : {}), text: `${at.toLocaleString("en-US")} ${name}${per ? " a game" : ""}` };
+  const champ = s.facts.some((f) => f.s === l.season && f.k === "title" && f.v === "pro");
+  const dream: SeasonGoal = { id: "title", text: champ ? "Win it again" : "Win the title" };
+  return [{ ...safe, step: "Safe" }, { ...proud, step: "Proud" }, { ...dream, step: "Dream" }];
 }
 
 /** What the season was, in the order the people would pick it up. */
@@ -177,6 +186,8 @@ export function recapOf(k: Kit, s: CareerSave): Recap | null {
       .slice(0, many)
       .map((key) => ({ k: key, label: STAT_NAME[key] ?? key, value: readStat(s.sport, key, stats[key] ?? 0, gp) }));
   const night = note<Night>(s, NIGHT);
+  const key = heroOf(s), per = s.sport === "nba", name = STAT_NAME[key] ?? key;
+  const big = { k: key, label: per ? `${name} a game` : name, value: readStat(s.sport, key, l.stats[key] ?? 0, l.gp) };
   return {
     y: page.y,
     n: page.n,
@@ -184,8 +195,9 @@ export function recapOf(k: Kit, s: CareerSave): Recap | null {
     record: l.record,
     finish: l.finish,
     awards: l.awards,
-    rows: [{ k: "gp", label: "Games", value: String(l.gp) }, { k: "gs", label: "Starts", value: String(l.gs) }, ...(l.gp ? rows(l.stats, l.gp, 4) : [])],
-    ...(night && night.y === page.y ? { night: { head: `${night.won ? "Won" : night.us === night.them ? "Tied" : "Lost"} ${night.us} to ${night.them}${night.foe ? ` against ${night.foe}` : ""}`, rows: rows(night.stats, 1, 3).map((x) => ({ ...x, value: (night.stats[x.k] ?? 0).toLocaleString("en-US") })) } } : {}),
+    big,
+    rows: [{ k: "gp", label: "Games", value: String(l.gp) }, { k: "gs", label: "Starts", value: String(l.gs) }, ...(l.gp ? rows(l.stats, l.gp, 4).filter((x) => x.k !== key).slice(0, 2) : [])],
+    ...(night && night.y === page.y ? { night: { head: `${night.won ? "Won" : night.us === night.them ? "Tied" : "Lost"} ${night.us} to ${night.them}${night.foe ? ` against ${night.foe}` : ""}${night.where ? `, ${night.where}` : ""}`, rows: rows(night.stats, 1, 3).map((x) => ({ ...x, value: (night.stats[x.k] ?? 0).toLocaleString("en-US") })) } } : {}),
     said: page.said,
     ...(page.goal ? { goal: page.goal } : {}),
     next: s.facts.some((f) => f.k === "retire") ? [] : goalsFrom(s, l),

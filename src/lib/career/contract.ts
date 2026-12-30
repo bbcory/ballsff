@@ -406,6 +406,8 @@ export interface Side {
 
 /** What the world hands the engine to start a game. */
 export interface GameAsk {
+  /** Career: a night that isn't with his own club says which ("with the Oklahoma City Blue", "in Summer League"). */
+  where?: string;
   /** A small line the story wants said in the game ("Sunny is in the corner"): once, early, never over the play. */
   note?: string;
   /** What that line asks of him: so many of a stat of his, or so many baskets / catches by one man from his passes. */
@@ -514,6 +516,8 @@ export interface GuysView {
 
 /** What comes back from a game, however it was played. */
 export interface GameResult {
+  /** Career: the game's `where`, kept for a night played without its screen. */
+  where?: string;
   mode: GameMode;
   won: boolean;
   score: [number, number];

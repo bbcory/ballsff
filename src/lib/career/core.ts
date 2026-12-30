@@ -334,7 +334,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
     const fans = moreFans(followers, met * GOAL_FANS, followersNear(s, now.stage, ovrOf(k, s.player), 65));
     mid2 = { ...mid2, world: g.world, player: { ...mid2.player, points: mid2.player.points + g.points }, story: { ...mid2.story, followers: fans } };
   }
-  if (o?.show && now.stage === "pro") mid2 = keepNight(mid2, now.season, r, ask.them.name);
+  if (o?.show && now.stage === "pro") mid2 = keepNight(mid2, now.season, ask.where ? { ...r, where: ask.where } : r, ask.them.name);
   mid2 = { ...mid2, story: { ...mid2.story, last: { won: r.won, score: r.score, stats: r.stats, stage: now.stage, foe: ask.them.name, started: ask.role.starter, at: mid2.facts.length } } };
   const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }, o?.show, { games: 1, when: now.when, last: taleGame(r, ask.role.starter) }));
   const notes = [...(step.notes ?? [])];

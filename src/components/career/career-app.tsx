@@ -244,6 +244,30 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it.
   unread.current = waiting.some((q) => !putOff(q));
   const next = now.todos[0];
+  // The week's off-field answer (new look): what he picked last time comes first. Kept on the phone, not in the career.
+  const weekKey = `bb-career-week:${save.sport}:${save.slot}:${save.seed}`;
+  const weekly = (t: Todo) => !!arcade && t.kind === "choice" && !t.many && /choice/.test(t.id);
+  const usual = (t: Todo): string | null => {
+    if (!weekly(t)) return null;
+    try {
+      const id = localStorage.getItem(weekKey);
+      return t.options?.some((o) => o.id === id && !o.locked) ? id : null;
+    } catch {
+      return null;
+    }
+  };
+  const lastFirst = (t: Todo) => {
+    const id = usual(t), all = t.options ?? [];
+    return id ? [...all.filter((o) => o.id === id), ...all.filter((o) => o.id !== id)] : all;
+  };
+  const remember = (t: Todo, id: string) => {
+    if (!weekly(t)) return;
+    try {
+      localStorage.setItem(weekKey, id);
+    } catch {
+      /* private mode: nothing is remembered */
+    }
+  };
   // The season that just ended, on its page: before anything else is looked at, never over a game or another page.
   const recap = arcade && view === "home" && !game && !drill && !todo && !bye && !reading && !busy ? recapOf(kit, save) : null;
   const nextGame = now.todos.find((t) => t.kind === "game");
@@ -649,7 +673,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         >
           {todo.note && <p className="mb-4 text-[16px] leading-snug text-muted-foreground">{todo.note}</p>}
           <div className="grid gap-3">
-            {(todo.options ?? []).map((o) => (
+            {lastFirst(todo).map((o) => (
               <button
                 key={o.id}
                 type="button"
@@ -658,7 +682,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 onClick={() => {
                   haptic("medium");
                   // (Several on one page: a tap picks it or puts it back; the button under them does them all.)
-                  if (!todo.many || o.id === todo.many.also) return doTodo(todo, { option: o.id });
+                  if (!todo.many || o.id === todo.many.also) return remember(todo, o.id), doTodo(todo, { option: o.id });
                   setSeveral((was) => (was.includes(o.id) ? was.filter((x) => x !== o.id) : was.length < todo.many!.n ? [...was, o.id] : was));
                 }}
                 className="rx-choice disabled:opacity-50"
@@ -668,6 +692,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 <span className="min-w-0 flex-1">
                   <b>{o.label}</b>
                   {(o.locked ?? o.note) && <span>{o.locked ?? o.note}</span>}
+                  {o.id === usual(todo) && <span>Same as last week</span>}
                 </span>
                 {todo.many && o.id !== todo.many.also ? <b className="shrink-0 text-[18px] tabular-nums" aria-hidden>{several.includes(o.id) ? several.indexOf(o.id) + 1 : ""}</b> : <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />}
               </button>
@@ -718,7 +743,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           </div>
         </div>
       )}
-      {recap && <SeasonPage recap={recap} onDone={(goal) => void set(shutRecap(kit, save, goal))} />}
+      {recap && <SeasonPage recap={recap} kit={kit} save={save} colors={colors} onDone={(goal) => void set(shutRecap(kit, save, goal))} />}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
       <CareerIntro />
       <AdminGift kit={kit} save={save} set={set} busy={busy || !!game || !!drill} />
