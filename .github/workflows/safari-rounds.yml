@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cold, version: next4, n: 1, sha: 35d6c2a6f527608944ca923e78facae6ba111b57 }
+          - { kind: faces, version: live-vs-next4-lines, n: 1, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 35d6c2a6f527608944ca923e78facae6ba111b57 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -101,7 +101,7 @@ jobs:
             dist="$RUNNER_TEMP/built/career"; pub="$GITHUB_WORKSPACE/app/public"
             [ $v = after ] && { dist="$RUNNER_TEMP/built/other"; pub="$GITHUB_WORKSPACE/app2/public"; }
             [ -n "$BUILDER" ] || for h in day night; do HOUR=$h FACES=1 CROSSINGS=0 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots/$v" 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$RUNNER_TEMP/faces-city.log"; done
-            bun tool/scripts/crash-rounds/faces.ts "$dist" "$pub" "$RUNNER_TEMP/shots/$v" 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$RUNNER_TEMP/faces-app.log"
+            SCALE=device bun tool/scripts/crash-rounds/faces.ts "$dist" "$pub" "$RUNNER_TEMP/shots/$v" 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$RUNNER_TEMP/faces-app.log"
           done
           bun tool/scripts/crash-rounds/pairs.ts "$RUNNER_TEMP/shots/before" "$RUNNER_TEMP/shots/after" "$RUNNER_TEMP/shots/pairs"
       - name: Draft night

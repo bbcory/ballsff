@@ -10,7 +10,7 @@ const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScal
 await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
 await c.addInitScript(() => { try { localStorage.setItem("bb-arcade", "1"); localStorage.setItem("bb-career-toured", "1"); localStorage.setItem("bb-career-intro", "012345"); } catch {} });
 const p = await c.newPage();
-const shot = async (name: string) => { await p.screenshot({ path: `${out}/${name}.png`, scale: "css", timeout: 60000 }).catch(() => undefined); console.log(`SUMMARY picture ${name}`); };
+const shot = async (name: string) => { await p.screenshot({ path: `${out}/${name}.png`, scale: (process.env["SCALE"] || "css") as "css" | "device", timeout: 60000 }).catch(() => undefined); console.log(`SUMMARY picture ${name}`); };
 const buttons = async () => (await p.locator("button:visible").allInnerTexts().catch(() => [])).map((t: string) => t.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 30).join(" / ");
 const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 40000 }); await x.click({ timeout: 30000 }); await p.waitForTimeout(2500); };
 const step = async (what: string, run: () => Promise<void>) => { try { await run(); } catch (e: any) { console.log(`SUMMARY ${what}: did not get there (${String(e.message).split("\n")[0]!.slice(0, 100)}); buttons: ${await buttons()}`); await shot(`stuck-${what}`); } };
