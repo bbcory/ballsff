@@ -40,7 +40,7 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
   const open = table.offers.find((o) => o.t === (picked ?? table.answer?.t)) ?? only;
   // (picked -1: he went back to the list, so the last answer doesn't pull him in again. A new tap starts fresh.)
   const act = (a: Act) => (haptic("medium"), setCounter(null), setAsk(false), setPicked(a.do === "counter" ? a.t : null), onActs([...acts, a]));
-  const clubOf = (t: number) => facts.clubs.find((c) => c.t === t);
+  const clubOf = (t: number) => [...facts.clubs, ...(facts.reserve ?? [])].find((c) => c.t === t);
 
   const signed = table.signed;
   if (signed) {
