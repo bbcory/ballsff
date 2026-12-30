@@ -184,7 +184,7 @@ export function momentsOf(s: Line, won: boolean, score: [number, number], ot = 0
 /** The same game again with its plays kept: was the last go-ahead a basket of his, in the fourth or later? */
 function hisWentAhead(ask: GameAsk, id: string): boolean {
   const { h, w, at, mins } = sidesOf(ask);
-  const eng = new NGameSim(h, w, ask.seed, { mins, log: true });
+  const eng = new NGameSim(h, w, ask.seed, { mins, log: true, ...schoolRules(ask) });
   eng.runAll();
   let go: { k: string; s: number; p?: number; q: number } | undefined, was = 0;
   for (const e of eng.log ?? []) {
