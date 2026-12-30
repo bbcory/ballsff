@@ -9,6 +9,7 @@ import { X } from "lucide-react";
 import { combineEvent, combineReps, drillById, drillScore, repsFor, scoreRep, type Rep } from "@/lib/career/nfl/world/drills";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { DrillScreenProps } from "../../slots";
+import { ArcadeDrill } from "./drill-field";
 
 /** The arcade look: three combine events said as they are played (no gun, five seconds, one window). Off, every word is as it was. */
 const COMBINE_ARCADE: Record<string, string> = {
@@ -18,7 +19,7 @@ const COMBINE_ARCADE: Record<string, string> = {
 };
 
 /** The drill or combine event a todo id stands for: the last part of the id. */
-function setupOf(id: string, player: DrillScreenProps["player"]): { name: string; how: string; reps: Rep[] } | null {
+export function setupOf(id: string, player: DrillScreenProps["player"]): { name: string; how: string; reps: Rep[] } | null {
   const key = id.split(":").pop() ?? "";
   const seed = player.id.split("").reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   if (id.startsWith("pre:combine:")) {
@@ -29,7 +30,12 @@ function setupOf(id: string, player: DrillScreenProps["player"]): { name: string
   return d ? { name: d.name, how: d.how, reps: repsFor(d, player, seed, id) } : null;
 }
 
-export default function DrillScreen({ id, player, onDone, onQuit }: DrillScreenProps) {
+export default function DrillScreen(p: DrillScreenProps) {
+  // (The new look has the field, the light and the men: drill-field.tsx. The reps and the score are the same.)
+  return arcadeOn() && setupOf(p.id, p.player) ? <ArcadeDrill {...p} /> : <PlainDrill {...p} />;
+}
+
+function PlainDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
   const setup = useMemo(() => setupOf(id, player), [id, player]);
   const [i, setI] = useState(0);
   const [scores, setScores] = useState<number[]>([]);
@@ -91,11 +97,13 @@ export default function DrillScreen({ id, player, onDone, onQuit }: DrillScreenP
   return mounted ? createPortal(box, document.body) : box;
 }
 
-function RepView({ rep, onScore }: { rep: Rep; onScore: (s: number) => void }) {
+/** What a rep tells the screen around it: which button, that its cue shows, how many taps so far. */
+export interface Tells { pick?: (c: string | undefined) => void; cue?: () => void; taps?: (n: number) => void }
+export function RepView({ rep, onScore, tells }: { rep: Rep; onScore: (s: number) => void; tells?: Tells | undefined }) {
   if (rep.kind === "timing") return <Timing rep={rep} onScore={onScore} />;
-  if (rep.kind === "react") return <Cue rep={rep} onScore={onScore} />;
+  if (rep.kind === "react") return <Cue rep={rep} onScore={onScore} tells={tells} />;
   if (rep.kind === "read") return <Read rep={rep} onScore={onScore} />;
-  return <Rhythm rep={rep} onScore={onScore} />;
+  return <Rhythm rep={rep} onScore={onScore} tells={tells} />;
 }
 
 /** A marker sweeps back and forth: tap when it's in the window. */
@@ -129,7 +137,7 @@ function Timing({ rep, onScore }: { rep: Extract<Rep, { kind: "timing" }>; onSco
 }
 
 /** A cue: answer it the right way, fast. With a hold (get-off), going early is a false start. */
-function Cue({ rep, onScore }: { rep: Extract<Rep, { kind: "react" }>; onScore: (s: number) => void }) {
+function Cue({ rep, onScore, tells }: { rep: Extract<Rep, { kind: "react" }>; onScore: (s: number) => void; tells?: Tells | undefined }) {
   const [shown, setShown] = useState(false);
   const at = useRef(0);
   const doneRef = useRef(false);
@@ -137,6 +145,7 @@ function Cue({ rep, onScore }: { rep: Extract<Rep, { kind: "react" }>; onScore: 
     const t = window.setTimeout(() => {
       at.current = performance.now();
       setShown(true);
+      tells?.cue?.();
     }, rep.hold ?? 700);
     return () => window.clearTimeout(t);
   }, [rep.hold]);
@@ -153,6 +162,7 @@ function Cue({ rep, onScore }: { rep: Extract<Rep, { kind: "react" }>; onScore: 
   const pick = (c: string) => {
     if (doneRef.current) return;
     doneRef.current = true;
+    tells?.pick?.(c);
     if (!shown) return onScore(scoreRep(rep, { early: true }));
     onScore(scoreRep(rep, { pick: c, ms: performance.now() - at.current }));
   };
@@ -187,7 +197,7 @@ function Read({ rep, onScore }: { rep: Extract<Rep, { kind: "read" }>; onScore: 
 }
 
 /** Tap as fast as you can until time runs out. */
-function Rhythm({ rep, onScore }: { rep: Extract<Rep, { kind: "rhythm" }>; onScore: (s: number) => void }) {
+function Rhythm({ rep, onScore, tells }: { rep: Extract<Rep, { kind: "rhythm" }>; onScore: (s: number) => void; tells?: Tells | undefined }) {
   const [taps, setTaps] = useState(0);
   const [left, setLeft] = useState<number | null>(null);
   const tapsRef = useRef(0);
@@ -208,6 +218,7 @@ function Rhythm({ rep, onScore }: { rep: Extract<Rep, { kind: "rhythm" }>; onSco
     if (left <= 0) return;
     tapsRef.current++;
     setTaps(tapsRef.current);
+    tells?.taps?.(tapsRef.current);
   };
   return (
     <div className="flex w-full max-w-sm flex-col items-center gap-6">
