@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: steps-street-before-2, n: 1, crossings: 0, steps: 1, sha: e8e4bc57a23db2f64b24e4698cc27e4114089f04 }
+          - { kind: cross, version: light-final-22, n: 1, crossings: 0, faces: 1, hour: "22", sha: 65fca9aa7c82753840fd59166fd761c10c03d5dd }
+          - { kind: cross, version: light-final-13, n: 1, crossings: 0, faces: 1, hour: "13", sha: 65fca9aa7c82753840fd59166fd761c10c03d5dd }
     steps:
       - uses: actions/checkout@v4
         with:
