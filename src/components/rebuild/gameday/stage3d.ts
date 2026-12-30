@@ -6480,7 +6480,7 @@ export class Stage {
 
   /** Career: what the man he is playing needs to see on the grass. His route, his block, the quarterback's eyes, the end he reads. */
   /** What a defender's takeover lets him see (takes/def.ts): the run's way at the snap, run or pass and which side, one man's route, where the ball comes down. */
-  private tells(sim: PlaySim, id: string, clock: number) {
+  private foretells(sim: PlaySim, id: string, clock: number) {
     const t = sim.o.take, rb = this.ribbons, play = sim.o.play;
     if (!t || t.by !== id) return;
     const pre = sim.phase === "pre" || sim.phase === "motion", run = play.run, back = sim.runner ?? sim.ents.find((e) => e.side === "o" && e.role === "RB");
@@ -6529,7 +6529,7 @@ export class Stage {
       this.ring(man.x, man.y, 1.25, col, 0.25, true);
       if (!held && near > 1.5) rb.path([[e.x, e.y], [man.x, man.y]], 0.2, col, 0.85, 0.7);
     }
-    this.tells(sim, id, clock);
+    this.foretells(sim, id, clock);
     // (Lockdown: he and his man, held together by a line as long as he is close enough for it to work.)
     const his = sim.o.take?.what === "lockdown" && sim.o.take.by === id && (sim.phase === "pre" || sim.phase === "live") && e.man ? sim.byId.get(e.man) : undefined;
     if (his) {
