@@ -28,8 +28,8 @@ import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type Play
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { drawDuel, drawHole, duelShot, holeShot, inDuel, inHole, overMe, parkWord } from "./duel-hud";
 import { drawFrame, fitView, Fx, SHOWS, TAG_WAITS, toWorld, type Kit, type View } from "./draw";
-import { arcadeNow, arcadeWord, drawArcade, koSays, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
-import { ArcadeMeter, ArcadePad, DodgeButton } from "./arcade-pad";
+import { arcadeNow, arcadeWord, drawArcade, drawFire, koSays, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
+import { ArcadeMeter, FireCard, tellFire, ArcadePad, DodgeButton } from "./arcade-pad";
 import { CareerPad, padOf, type PadMode } from "./career-pad";
 import { AIM_KEY, camPref, movesPref, type TapThrow } from "./prefs";
 import { rushFor, SwipeReader, type Swipe } from "./swipe";
@@ -1105,6 +1105,7 @@ export function PlayField({
         over.current(c, o3, v.w, v.h, s, kit, overlay);
         if (s.oo && !cb.current.calling) drawDuel(c, o3, s, v.w, v.h, cb.current.park);
         if (s.gap && !cb.current.calling) drawHole(c, o3, s, v.w, v.h);
+        if (s.arc && !cb.current.calling) drawFire(c, o3, s, fx.current.clock);
         if (s.arc && !cb.current.calling && !inDuel(s)) drawArcade(c, o3, s, { swipe: swipesRef.current, side: cb.current.side ?? "o", mine, w: v.w, h: v.h, clock: fx.current.clock });
       } else if (coming.current) {
         // (Arcade look: evening dark for the moment before the field is there, never a flash of the plain flat one.)
@@ -1453,7 +1454,7 @@ export function PlayField({
   // Turned sideways (or on a wide screen) the panels dock to the right so the field stays in view.
   const wideScreen = isSideways() || (typeof window !== "undefined" && window.innerWidth > window.innerHeight);
   const glass = "jp-glass";
-  const meter = arc && <ArcadeMeter now={arcNow} fire={() => (side === "d" ? simRef.current?.igniteD() : simRef.current?.igniteO())} />;
+  const meter = arc && <ArcadeMeter now={arcNow} defense={side === "d"} fire={() => (side === "d" ? simRef.current?.igniteD() : simRef.current?.igniteO())} />;
   const stickPad = (
     <div
       className={`pointer-events-auto relative h-[118px] w-[118px] shrink-0 rounded-full ${glass}`}
@@ -1547,6 +1548,7 @@ export function PlayField({
       {arc && !faked && career?.job === "skill" && (phase === "pre" || (phase === "live" && !airNow)) && fakes(sim, career.me) && <FakeHint up={arcNow.heat >= 10 || arcNow.lit} />}
       {sim?.gap && !sim.gap.said && phase === "run" && <HoleHint n={duels.current} />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
+        {phase === "pre" && !calling && !covered && !locked && arc && sim && arcNow.heat >= 10 && !arcNow.lit && tellFire(sim) && <FireCard defense={side === "d"} />}
         {phase === "pre" && !calling && !covered && !locked && (arcNow.heat >= 10 || arcNow.lit) && meter}
         {inDuel(sim) && (phase === "live" || airNow || theirBall) ? (
           <div className="flex items-end justify-between">
