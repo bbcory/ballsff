@@ -25,6 +25,8 @@ createRoot(document.getElementById("root")!).render(
 // Simulated friends (run "four"): they join the real rooms on the test channels, stand round the player, say they are at the Cage's gate
 // and answer a Go in. Only their pictures and thumbs are pretend.
 (window as unknown as { SIM: (code: string, many: number) => void }).SIM = (code, many) => {
+  // (Their numbers, so that each stands round the player and not round another of them.)
+  const theirs = new Set(Array.from({ length: many }, (_, k) => seatOf(`sim-${k}-${code}`)));
   for (let k = 0; k < many; k++) {
     const wire = testWire(supabaseWire()), id = `sim-${k}-${code}`, me = { id, name: `Sim ${k + 2}` }, w = seatOf(id);
     const room = new ParkRoom({ wire, code, me, make: false, foe: CITY_ROOM });
@@ -40,7 +42,7 @@ createRoot(document.getElementById("root")!).render(
       last = now;
       room.tick(now);
       park?.tick(now);
-      const you = [...legs.seen].find(([n]) => n !== w && !String(n).startsWith("sim"))?.[1];
+      const you = [...legs.seen].find(([n]) => !theirs.has(n))?.[1];
       legs.walk(now, dt);
       if (you) legs.say(now, { x: you.x + (k - 1) * 1.3, z: you.z - 2.2, h: 0, p: 0, door: -1, face: Math.PI / 2, board: false, street: you.leg.q ?? 0 });
       if (now - said > 1000) {
