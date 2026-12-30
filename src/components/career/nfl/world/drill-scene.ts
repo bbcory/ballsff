@@ -225,7 +225,7 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     step = (dt, t, cue, act, taps) => {
       const was = from.x;
       own(dt, t, cue, act, taps);
-      if (Math.abs(from.x - x0) < 9) shot.fx += (from.x - was) * 0.6;
+      if (Math.abs(from.x - x0) < 9) shot.fx += (from.x - was) * (drill === "mirror" ? 0.9 : 0.6);
     };
   }
   // (A new rep starts from its own spot: a hair to one side each time, so two in a row never look like one picture that jumped.)
