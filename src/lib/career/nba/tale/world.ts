@@ -62,6 +62,8 @@ export interface TaleWorld {
   vs?: [number, number];
   /** The season he said was his last. */
   bye?: number;
+  /** He has said goodbye at center court (last.ts). */
+  farewell?: true;
   /** The summer he took that back. Once in a career. */
   again?: number;
   /** You had the most points a game on your team, this season so far (or the one just over). */
@@ -304,6 +306,7 @@ export function world(save: CareerSave, door: string): CareerSave {
   else if (door === "sit-next") w.tale.sits = w.tale.nights.length;
   else if (door.startsWith("note:")) w.tale.note = door.slice(5).replace(/\bBell\b/g, lastName(w.tale.bell.name));
   else if (door === "bye") w.tale.bye ??= w.season;
+  else if (door === "farewell") w.tale.farewell = true;
   else if (door === "bell-hurt") {
     w.tale.bell.knee = w.season;
     const x = bellIn(w);

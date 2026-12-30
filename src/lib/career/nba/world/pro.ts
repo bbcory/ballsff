@@ -267,6 +267,8 @@ export function proTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
     case "review":
       return [{ id: "review", kind: "advance", title: "Season's over", note: "Exit meeting, then summer." }];
     case "retire":
+      // (After the speech at center court the question is another one: he has already told a whole building.)
+      if (w.tale?.bye !== undefined && w.tale.farewell) return [{ id: "retire", kind: "decision", title: "Was that really it?", note: `You said goodbye at center court. You're ${p.age}.`, options: [{ id: "done", label: "That was it", note: "It can't be undone." }, { id: "play", label: "Take it back, one more year", note: "Only this once. Then it's over." }] }];
       // (Who has said it was the last one, and has been said goodbye to, is asked this once.)
       if (w.tale?.bye !== undefined) return [{ id: "retire", kind: "decision", title: "One more year?", note: `You said it was the last one. You're ${p.age}.`, options: [{ id: "done", label: "No. That was it", note: "It can't be undone." }, { id: "play", label: "One more after all", note: "Only this once. Then it's over." }] }];
       return [{ id: "retire", kind: "decision", title: "One more year?", note: `You're ${p.age}. ${yearsLeft(me, save.season + 1) ? "You're under contract." : "Your deal is up."}`, options: [{ id: "play", label: "Keep playing", note: "The body says maybe. You say yes." }, { id: "done", label: "Retire", note: "Your call, nobody else's. It can't be undone." }] }];
