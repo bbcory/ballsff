@@ -8,6 +8,7 @@ import { ElsewhereTale } from "./elsewhere-tale";
 import * as THREE from "three";
 import { sunPass } from "./sun";
 import { daylight, FINISH, graded, lookAt, plain, setDay, sunOf } from "./town-day";
+import { falling } from "./day-parts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { letters } from "@/components/park/courts/kit";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
@@ -78,6 +79,8 @@ async function stand(id: Id, rest?: () => Promise<void>) {
   const scene = new THREE.Scene();
   const place = await PLACES[id]({ night, keep: own, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), live: LIVE, ...(rest ? { rest } : {}) });
   scene.add(place.group, ...place.lights);
+  // (Rain and fog stand in these streets too: town-day.ts says on which evenings.)
+  const air = falling(scene, own);
   scene.environment = env;
   // (Dark in its corners: soft.ts. Asked for beside the rest, and there when it is there.)
   void softFor(`hoops-${id}`);
@@ -126,7 +129,7 @@ async function stand(id: Id, rest?: () => Promise<void>) {
     } catch (e) {
       tell("near: " + String((e as Error)?.stack ?? e).slice(0, 400));
     }
-  return { id, scene, place, movers, street, rings, ball, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
+  return { id, scene, air, place, movers, street, rings, ball, // (The materials stay: they are a few numbers each, and with the last of a kind its shader would go, to be worked out again for the next street.)
     gone: () => throwOut(trash, true, scene),
     // (Only off the graphics chip for now, to be drawn again.)
     aside: () => offChip(trash, scene) };
@@ -195,6 +198,7 @@ cam.lookAt(num("lx", view.to[0]), num("ly", view.to[1]), num("lz", view.to[2]));
 const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? graded(new Picture(4, FINISH)) : null;
 if (!town.on) picture?.resize(r);
 const draw = () => {
+  now.air(performance.now() / 1000);
   r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
   now.scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
   r.info.reset();
