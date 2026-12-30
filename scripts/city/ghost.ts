@@ -16,6 +16,18 @@ export const FADE = 0.22;
 /** The weave: a dot is drawn while the number is above it. At 0 none is, at 1 all are. */
 const WEAVE = "fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))";
 export const wholeBody = (k: string): string => `if (${k} <= ${WEAVE}) discard;`;
+// (People go and come as glass does, smoothly, not in dots: all of somebody by one number that the paint is laid on by. At none, nothing of them.)
+export const goneBody = (k: string): string => `if (${k} <= 0.0) discard;`;
+/** Set once on a paint, before it is first made. Paint that is already see-through keeps the weave: the answer is false. */
+export function glassy(mat: THREE.Material): boolean {
+  if (mat.transparent || mat.blending !== THREE.NormalBlending) return false;
+  Object.assign(mat, { blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, blendAlpha: 1, forceSinglePass: true });
+  return true;
+}
+/** How much of them is there, told to their paints. (Among the see-through things only while it isn't all: what is behind is drawn by then.) */
+const shade = (mats: readonly THREE.Material[], k: number): void => {
+  for (const m of mats) (m.blendAlpha = k), (m.transparent = k < 1);
+};
 
 // ── what is far too long to go as one (a row of houses, a rail along the whole street): dot by dot, as before
 export const GHOST_HEAD = "uniform vec4 uGhost; varying float vGo;";
@@ -105,7 +117,7 @@ export function parkedGoes(b: Box, eye: V, him: V, was: boolean): boolean {
 /** One step of the number toward where it belongs. */
 export const fades = (k: number, gone: boolean, dt: number): number => (gone ? Math.max(0, k - dt / FADE) : Math.min(1, k + dt / FADE));
 
-interface One { root: WeakRef<THREE.Object3D>; k: { value: number }; gone: boolean; reach: number; drawn: boolean }
+interface One { root: WeakRef<THREE.Object3D>; k: { value: number }; gone: boolean; reach: number; drawn: boolean; glass: THREE.Material[] }
 /** The plain ones (figures.ts), many in one draw: a number each. */
 export interface Many { readonly at: readonly THREE.Vector4[]; readonly body: readonly THREE.Vector4[]; readonly whole: number[] }
 const people = new Set<One>(), crowds = new Set<{ of: WeakRef<Many>; gone: boolean[] }>();
@@ -141,6 +153,7 @@ export function ghostStep(eye: V, dt: number): void {
     // (Who wasn't drawn a moment ago is simply there, or not.)
     o.k.value = root.visible && !o.drawn ? (o.gone ? 0 : 1) : fades(o.k.value, o.gone, dt);
     o.drawn = root.visible;
+    shade(o.glass, o.k.value);
   }
   for (const c of crowds) {
     const m = c.of.deref();
@@ -213,7 +226,7 @@ eachPicture.add((cam) => {
 });
 
 const done = new WeakMap<THREE.Material, One>();
-const whole1 = (f: string) => "uniform float uWhole;\n" + f.replace(/void\s+main\s*\(\s*(void)?\s*\)\s*\{/, (m) => m + ` ${wholeBody("uWhole")}`);
+const whole1 = (f: string, body = wholeBody) => "uniform float uWhole;\n" + f.replace(/void\s+main\s*\(\s*(void)?\s*\)\s*\{/, (m) => m + ` ${body("uWhole")}`);
 /** For looking: what came of it. */
 export const GHOSTS = { shared: 0, things: 0, ms: 0 };
 (globalThis as { GHOSTS?: unknown }).GHOSTS = GHOSTS;
@@ -222,7 +235,7 @@ export function ghostly(root: THREE.Object3D, reach = 0): void {
   // (Whoever is made for a street stands in its light too, dark corners and all: soft.ts.)
   softly(root);
   let one = known.get(root);
-  if (!one) known.set(root, (one = { root: new WeakRef(root), k: { value: 1 }, gone: false, reach, drawn: false })), people.add(one);
+  if (!one) known.set(root, (one = { root: new WeakRef(root), k: { value: 1 }, gone: false, reach, drawn: false, glass: [] })), people.add(one);
   const who = one;
   root.traverse((o) => {
     for (const mat of [(o as THREE.Mesh).material].flat()) {
@@ -233,13 +246,14 @@ export function ghostly(root: THREE.Object3D, reach = 0): void {
         continue;
       }
       done.set(mat, who);
-      const [was, key] = [mat.onBeforeCompile, mat.customProgramCacheKey()];
+      const [was, key] = [mat.onBeforeCompile, mat.customProgramCacheKey()], smooth = glassy(mat);
+      if (smooth) who.glass.push(mat);
       mat.onBeforeCompile = function (sh, r) {
         was.call(this, sh, r);
         sh.uniforms["uWhole"] = who.k;
-        sh.fragmentShader = whole1(sh.fragmentShader);
+        sh.fragmentShader = whole1(sh.fragmentShader, smooth ? goneBody : wholeBody);
       };
-      mat.customProgramCacheKey = () => key + "ghost";
+      mat.customProgramCacheKey = () => key + (smooth ? "glass" : "ghost");
       mat.needsUpdate = true;
     }
   });
