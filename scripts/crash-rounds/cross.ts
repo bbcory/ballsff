@@ -166,6 +166,10 @@ const faces = async (spot: string) => {
 if (process.env["FACES"]) {
   // Day and night the same spots: Coral, then on Hoops Street the ball rack and the Cage's gate, then two on Gym Street, close by the people there.
   await faces("coral");
+  await to(0, -10, 12000); await to(-9, 12, 20000);
+  if ((await to(-9, 60, 75000, "field")) === "field") { await faces("field"); await to(0, -25, 25000); await faces("field-far"); }
+  else console.log(`SUMMARY faces ${HOUR} field: did not get there (${JSON.stringify(await at())})`);
+  await to(0, -10, 20000); await to(0, 12, 20000); await to(0, 60, 75000, "coral");
   await to(9, 60, 75000, "hoops");
   await to(0, -12, 15000); await to(12, -31, 20000); await faces("rack");
   await to(0, -50, 20000); await to(13, -80, 25000); await faces("cage");
@@ -173,11 +177,6 @@ if (process.env["FACES"]) {
   await to(-6, -115, 20000); await to(0, -90, 20000);
   await to(0, 10, 20000); await to(7, -6, 20000); await faces("gym-near");
   await to(0, -20, 20000); await to(11, -42, 20000); await faces("gym");
-  // (Then back over Coral Street into Field Street.)
-  await to(0, -10, 12000); await to(0, 12, 20000); await to(0, 60, 75000, "coral");
-  await to(0, -10, 12000); await to(-9, 12, 20000);
-  if ((await to(-9, 60, 75000, "field")) === "field") { await faces("field"); await to(0, -25, 25000); await faces("field-far"); }
-  else console.log(`SUMMARY faces ${HOUR} field: did not get there (${JSON.stringify(await at())})`);
 }
 // (ROOMS=1: Coral Street's five rooms, in and out again, a picture inside each and its dots counted.)
 if (process.env["ROOMS"]) {
