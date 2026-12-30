@@ -29,7 +29,7 @@ const LOOK = 54, GO = 30;
  * THE SWITCH. true: the lane is an honest guess, what a runner sees at a glance (`glance`). false: as it was, the best of seven copies of the down played almost a second ahead, with
  * everything the defense was still going to do in it. That light was never wrong: a back who followed it ran for 2,125 yards a season on average (the record is 2,105).
  */
-export const LANE = { honest: false };
+export const LANE = { honest: true };
 /** The glance: how far on he sees (seconds), how close a free man and a blocked one can reach (yards), and what a yard of room is worth to him in yards. */
 export const GLANCE = { secs: 0.45, free: 1.1, held: 0.8, room: 1.5, roomy: 3, cuts: 26 } as const;
 
