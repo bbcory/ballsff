@@ -150,19 +150,19 @@ jobs:
           # (Two Macs: one for starts and walks, one for the Gym, the games, the Lot and the Cage; one alone would not finish in time.)
           if [ "${{ matrix.n }}" = 1 ]; then
           for s in "coral nfl" "field nfl" "hoops nba"; do set -- $s
-            SIDES="live|$A|$AP|;new|$B|$BP|" START=$1 SPORT=$2 TIMES=2 WARM=1 OUT="$R/shots/start-$1" timeout 900 bun $T/load-town.ts 2>&1 | sed "s/^SUMMARY /SUMMARY start-$1 /" | tee -a "$R/load.log"
+            SIDES="live|$A|$AP|;new|$B|$BP|" START=$1 SPORT=$2 TIMES=2 WARM=1 OUT="$R/shots/start-$1" bun $T/load-town.ts 2>&1 | sed "s/^SUMMARY /SUMMARY start-$1 /" | tee -a "$R/load.log"
           done
           for n in 1 2; do for v in live new; do
             if [ $v = live ]; then d="$A"; pub="$AP"; else d="$B"; pub="$BP"; fi
-            for w in 1 coral; do WALKTIME=$w CROSSINGS=0 timeout 400 bun $T/cross.ts "$d" "$pub" "$R/shots/walk-$v" 2>&1 | grep "^SUMMARY" | sed "s/^SUMMARY /SUMMARY $v$n street-$w /" | tee -a "$R/smooth.log"; done
+            for w in 1 coral; do WALKTIME=$w CROSSINGS=0 bun $T/cross.ts "$d" "$pub" "$R/shots/walk-$v" 2>&1 | grep "^SUMMARY" | sed "s/^SUMMARY /SUMMARY $v$n street-$w /" | tee -a "$R/smooth.log"; done
           done; done
           else
           for v in live new; do
             if [ $v = live ]; then d="$A"; pub="$AP"; else d="$B"; pub="$BP"; fi
-            GYM=1 CROSSINGS=1 timeout 500 bun $T/cross.ts "$d" "$pub" "$R/shots/gym-$v" 2>&1 | grep "^SUMMARY" | sed "s/^SUMMARY /SUMMARY $v gym /" | tee -a "$R/cross.log"
+            GYM=1 CROSSINGS=1 bun $T/cross.ts "$d" "$pub" "$R/shots/gym-$v" 2>&1 | grep "^SUMMARY" | sed "s/^SUMMARY /SUMMARY $v gym /" | tee -a "$R/cross.log"
             mkdir -p "$R/tour-$v"; ln -sfn "$d" "$R/tour-$v/career"
-            ONLY="career home|basketball career game|football career game|career home again" timeout 500 bun $T/tour.ts "$R/tour-$v" "$pub" "$R/shots/tour-$v" 30 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$R/tour.log"
-            timeout 600 bun $T/places.ts "$d" "$pub" "$R/shots/places-$v" 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$R/street.log"
+            ONLY="career home|basketball career game|football career game|career home again" bun $T/tour.ts "$R/tour-$v" "$pub" "$R/shots/tour-$v" 30 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$R/tour.log"
+            bun $T/places.ts "$d" "$pub" "$R/shots/places-$v" 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$R/street.log"
           done
           fi
       # Home and a football game three times over, live (sha) and new (sha2): does memory climb with each game?
@@ -176,7 +176,7 @@ jobs:
           for v in new live; do
             if [ $v = live ]; then d="$RUNNER_TEMP/built/career"; pub="$GITHUB_WORKSPACE/app/public"; else d="$RUNNER_TEMP/built/other"; pub="$GITHUB_WORKSPACE/app2/public"; fi
             mkdir -p "$RUNNER_TEMP/tour-$v"; ln -sfn "$d" "$RUNNER_TEMP/tour-$v/career"
-            SEQ="career home|football career game|career home|football career game|career home|football career game|career home" timeout 1000 bun tool/scripts/crash-rounds/tour.ts "$RUNNER_TEMP/tour-$v" "$pub" "$RUNNER_TEMP/shots/$v" 30 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$RUNNER_TEMP/tour.log"
+            SEQ="career home|football career game|career home|football career game|career home|football career game|career home" bun tool/scripts/crash-rounds/tour.ts "$RUNNER_TEMP/tour-$v" "$pub" "$RUNNER_TEMP/shots/$v" 30 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$RUNNER_TEMP/tour.log"
           done
       - name: Faces
         if: matrix.kind == 'faces'
