@@ -681,6 +681,27 @@ export function make(
         box(heads, 0.16, 0.6, 1.2, col("#fff4d8"), cx - s * 7.6, 2.6, z + dz, { glow: true });
         box(lamp, 0.16, 0.5, 1.1, col("#ff3a30"), cx + s * 7.6, 2.9, z + dz, { glow: true });
       }
+      if (S) {
+        // Glass in the cabin and four wheels under the body (they were bare blocks). Flat panes and short drums: all in the one shape.
+        const glass = by("#22304e", "#9cc8e6");
+        /** A pane that looks along (nx, nz), its middle at (x, z), `half` to each side, from y0 up to y1. */
+        const pane = (x: number, z2: number, nx: number, nz: number, half: number, y0: number, y1: number) =>
+          hard.quad(V(x - nz * half, y0, z2 + nx * half), V(x + nz * half, y0, z2 - nx * half), V(x + nz * half, y1, z2 - nx * half), V(x - nz * half, y1, z2 + nx * half), bk.at(glass, x, y1, z2, nx, 0.3, nz));
+        if (van) {
+          pane(cx - s * 7.52, z, -s, 0, 2.6, 3.4, 5.1);
+          for (const e of [-1, 1]) pane(cx - s * 5, z + e * 3.22, 0, e, 1.7, 3.5, 5.0);
+        } else {
+          pane(cx - s * 2.82, z, -s, 0, 2.5, 3.8, 5.25);
+          pane(cx + s * 4.82, z, s, 0, 2.5, 3.8, 5.25);
+          for (const e of [-1, 1]) for (const d of [-1.75, 1.75]) pane(cx + s * 1 + d, z + e * 2.92, 0, e, 1.55, 3.85, 5.2);
+        }
+        for (const e of [-1, 1])
+          for (const d of [-4.8, 4.8]) {
+            hard.add(new THREE.CylinderGeometry(1.25, 1.25, 0.7, 10, 1, true).rotateX(Math.PI / 2), bk.lit(col("#15151c")), at(cx + d, 1.25, z + e * 3.1));
+            hard.add(new THREE.CircleGeometry(1.25, 10).rotateY(e > 0 ? 0 : Math.PI), bk.lit(col("#15151c")), at(cx + d, 1.25, z + e * 3.45));
+            hard.add(new THREE.CircleGeometry(0.6, 8).rotateY(e > 0 ? 0 : Math.PI), bk.lit(col("#b9c0cc")), at(cx + d, 1.25, z + e * 3.47));
+          }
+      }
       // Somebody on the hood, somebody on the roof.
       seats.push([cx - s * 5.2, van ? 3.9 : 2.0, z + (rnd() - 0.5) * 2, -s * (Math.PI / 2)]);
       if (rnd() < 0.6)
