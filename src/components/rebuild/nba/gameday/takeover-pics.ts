@@ -3,7 +3,7 @@
  * Defense is violet, rebounding orange. Normal blending (added light of a cold color turns pink on the wood). Made the first time there is something to show.
  *
  * wall: Lockdown, a wall between his man and the basket. hand: Rim Protector, a great hand on the ball. streak: Nightmare, a dark streak from him to the ball.
- * back: Second Chance, the ball trails a line back to him. burst: Board Boss, rings going out in the air from the grab.
+ * back: Second Chance, the ball trails a line back to him. burst: Board Boss, rings going out from the grab, lying flat high in the air.
  */
 import * as THREE from "three";
 import { CT } from "@/lib/rebuild/nba/play/court";
@@ -85,7 +85,7 @@ export class TakeoverPics {
   private wall: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
   private hand: THREE.Sprite | null = null;
   private lines = new Map<string, ReturnType<typeof ribbon>>();
-  private rings: THREE.Sprite[] = [];
+  private rings: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   private grab = new THREE.Vector3();
   private head = new THREE.Vector3();
   private tail = new THREE.Vector3();
@@ -156,26 +156,27 @@ export class TakeoverPics {
       if (!this.rings.length) {
         const ring = art(256, 256, (c) => {
           c.strokeStyle = ORANGE;
-          c.lineWidth = 26;
+          c.lineWidth = 40;
           c.beginPath();
-          c.arc(128, 128, 108, 0, Math.PI * 2);
+          c.arc(128, 128, 104, 0, Math.PI * 2);
           c.stroke();
           c.strokeStyle = "#ffffff";
-          c.lineWidth = 8;
+          c.lineWidth = 14;
           c.stroke();
         });
         for (let i = 0; i < 2; i++) {
-          const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: ring, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
+          // (Lying flat where he catches it: the one that stands to the camera is another takeover's.)
+          const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ring, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false }));
           q.renderOrder = 5;
           this.rings.push(q);
           this.group.add(q);
         }
       }
       this.rings.forEach((q, i) => {
-        const u = Math.max(0, s.at - i * 0.18), size = 1.5 + 11 * (1 - (1 - u) ** 2.4);
+        const u = Math.max(0, s.at - i * 0.18), size = 3 + 15 * (1 - (1 - u) ** 2.4);
         q.visible = u > 0 || i === 0;
         q.position.copy(this.grab);
-        q.scale.set(size, size, 1);
+        q.scale.set(size, 1, size);
         q.material.opacity = a;
       });
     }
