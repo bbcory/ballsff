@@ -250,7 +250,7 @@ export function hsTodos(w: NflWorld): Todo[] {
     const left = hs.offers.filter((ab) => !(hs.top3 ?? []).includes(ab)).sort((a, b) => seen(a) - seen(b));
     if (left.length && (hs.top3?.length ?? 0) < Math.min(3, hs.offers.length)) {
       const n = (hs.top3?.length ?? 0) + 1, more = Math.min(3, hs.offers.length) - (n - 1);
-      return [{ id: "hs:top3", kind: "decision", title: more > 1 && n === 1 ? "Name your top three" : `Your top three: pick number ${n}`, note: "Schools in your top three keep recruiting you hard.", ...(more > 1 ? { many: { n: more, go: "These are my three" } } : {}), options: left.slice(0, 12).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) })) }];
+      return [{ id: "hs:top3", kind: "decision", title: more > 1 && n === 1 ? "Name your top three" : `Your top three: pick number ${n}`, note: "Schools in your top three keep recruiting you hard.", ...(more > 1 ? { many: { n: more, go: "These are my three" } } : {}), options: left.slice(0, offersNew() ? undefined : 12).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) })) }];
     }
   }
   if (!hs.signed) {
@@ -267,7 +267,7 @@ function visitTodo(hs: HsState): Todo {
     kind: "choice",
     title: "Take an official visit",
     note: `${hs.visits.length} of ${MAX_VISITS} visits used.`,
-    options: hs.offers.filter((ab) => !hs.visits.includes(ab)).slice(0, 10).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: `Interest ${hs.interest[ab] ?? 0}` })),
+    options: hs.offers.filter((ab) => !hs.visits.includes(ab)).slice(0, offersNew() ? undefined : 10).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: `Interest ${hs.interest[ab] ?? 0}` })),
   };
 }
 

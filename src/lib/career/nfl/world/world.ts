@@ -869,7 +869,7 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
       team: bookRows(hs.run.mates ?? {}, meId(p), (id) => (id === meId(p) ? { year: "SR", ovr: overallNow(p) } : { year: "SR" })),
       stats: { ...hs.run.stats },
       standing: `${record(hs.run).s} · ${w.origin === OPEN && !w.prospect ? "Not ranked yet" : `${w.prospect?.id ? `${PROSPECT[w.prospect.id]}, ` : ""}${starsShown(hs.stars)}-star recruit`} · ${hs.offers.length} offer${hs.offers.length === 1 ? "" : "s"}`,
-      table: hs.offers.slice(0, 8).map((ab) => ({ name: school(ab).name, ab, rec: `Interest ${hs.interest[ab] ?? 0}`, ...(hs.signed === ab ? { me: true } : {}) })),
+      table: hs.offers.slice(0, offersNew() ? undefined : 8).map((ab) => ({ name: school(ab).name, ab, rec: `Interest ${hs.interest[ab] ?? 0}`, ...(hs.signed === ab ? { me: true } : {}) })),
       tableName: "Colleges after you",
       depth: [{ name: `${p.first} ${p.last}`, ovr: overallNow(p), year: "SR", me: true }],
       trust: [{ who: hs.coach.name, v: hs.coach.trust }],
