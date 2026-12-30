@@ -106,7 +106,7 @@ const timed = async (page: string, query: string, none: boolean, want: number[],
         if (ready) {
           out.push(took); own.push((w.__stageMs ?? 0) - before); if (up() > was) hits.push(out.length - 1);
           const L = w.__log ?? [], S = w.__sim;
-          for (w.__seen ??= 0; w.__seen < L.length; w.__seen++) said.push([out.length - 1, String(L[w.__seen].e ?? L[w.__seen].k)]);
+          for (w.__seen ??= 0; w.__seen < L.length; w.__seen++) said.push([out.length - 1, L[w.__seen].k === "gpu" ? `gpu ${L[w.__seen].now}` : String(L[w.__seen].e ?? L[w.__seen].k)]);
           if (S) said.push([out.length - 1, `state take=${S.take} phase=${S.phase}`]);
           const G = w.__stage;
           if (G) said.push([out.length - 1, `look level=${G.pace?.level} width=${G.renderer?.domElement.width}`]);
@@ -139,7 +139,7 @@ for (const [page, query] of STUTTER ? WHAT.filter((w) => !only || w[1].includes(
   // (The longest picture around the second moment: what happened there, and the pictures before, at and after it.)
   if (foot && on.at.length > 1) {
     const from = Math.max(0, on.at[1]! - 30), top = from + on.ms.slice(from, on.at[1]! + 31).reduce((k, v, i, a) => (v > a[k]! ? i : k), 0);
-    console.log(`SUMMARY long ${name}: picture ${top}, ${Math.round(on.ms[top]!)} ms, of which in Stage.frame ${Math.round(on.inStage[top]!)} ms (without takeover ${Math.round(off.ms[top] ?? 0)} ms, ${Math.round(off.inStage[top] ?? 0)}); events ${on.notes.filter(([i]) => i >= top - 90 && i <= top + 5).map(([i, e]) => `${i}:${e}`).join(" | ")}`);
+    console.log(`SUMMARY long ${name}: picture ${top}, ${Math.round(on.ms[top]!)} ms, of which in Stage.frame ${Math.round(on.inStage[top]!)} ms (without takeover ${Math.round(off.ms[top] ?? 0)} ms, ${Math.round(off.inStage[top] ?? 0)}); events ${on.notes.filter(([i]) => i >= top - 60 && i <= top + 60).map(([i, e]) => `${i}:${e}`).join(" | ")}`);
     const again = await timed(page, query, false, [], [top - 1, top, top + 1]);
     console.log(`SUMMARY long ${name}: seen again for its pictures: ${Math.round(again.ms[top] ?? 0)} ms at ${top}, in Stage.frame ${Math.round(again.inStage[top] ?? 0)}; events ${again.notes.filter(([i]) => i >= top - 90 && i <= top + 1).map(([i, e]) => `${i}:${e}`).join(" | ")}`);
   }
