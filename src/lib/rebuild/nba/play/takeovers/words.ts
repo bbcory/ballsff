@@ -16,9 +16,9 @@ const WORDS: Record<OwnId, string> = {
   "pure.ply": "Open teammates glow. Pass to one and he shoots right away.",
   "sig.lockin": "Cut your man off and his dribble is dead: he can only pass or shoot.",
   "hot.def": "Press BLOCK from across the lane and you fly over to the shot.",
-  "pure.def": "Miss a steal and you're right back in front of him. Reach again.",
+  "pure.def": "Miss a steal and you're not beaten. Reach again.",
   "sig.glass": "A ring shows you where the rebound comes down. Get there first.",
-  "hot.reb": "Missed it? Jump again right away, before anybody else is up.",
+  "hot.reb": "Didn't get it? Jump again on the way down, before you land.",
   "pure.reb": "Grab the rebound and pass at once: it flies up the floor to your runner.",
 };
 export const wordsOf = (id: string): string | undefined => (id in OWN && LIVE.has(OWN[id as OwnId].kind) ? WORDS[id as OwnId] : undefined);
