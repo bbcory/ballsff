@@ -123,7 +123,7 @@ export const kit: WorldKit<HoopsWorld> = {
       if (ok && w.hs!.step === "done") {
         const o = goingTo(w.hs!);
         const s = o.s;
-        w.hist.push({ season: w.season, stage: "hs", team: w.hs!.school, ab: w.hs!.school.slice(0, 4).toUpperCase(), gp: w.hs!.gp ?? 0, gs: w.hs!.gp ?? 0, stats: { ...(w.hs!.stats ?? {}) }, record: `${w.hs!.games.filter((g) => g.res![0] > g.res![1]).length}-${w.hs!.games.filter((g) => g.res![0] < g.res![1]).length}`, finish: w.hs!.games.at(-1)!.res![0] > w.hs!.games.at(-1)!.res![1] ? "Regional champions" : "Lost the regional final", awards: [], ovr: Math.round(overall(p)) });
+        w.hist.push({ season: w.season, stage: "hs", team: w.hs!.school, ab: w.hs!.school.slice(0, 4).toUpperCase(), gp: w.hs!.gp ?? 0, gs: w.hs!.gp ?? 0, stats: { ...(w.hs!.stats ?? {}) }, record: `${w.hs!.games.filter((g) => g.res![0] > g.res![1]).length}-${w.hs!.games.filter((g) => g.res![0] < g.res![1]).length}`, finish: w.hs!.games.at(-1)!.res![0] > w.hs!.games.at(-1)!.res![1] ? (arcadeOn() ? "Won the regional final" : "Regional champions") : "Lost the regional final", awards: [], ovr: Math.round(overall(p)) });
         nextYear(w, p, s, 1, log, o.say ? { promise: o.say } : {});
         log.fact("stage", "college", `First day at ${SCHOOLS[s]!.name}`);
       } else if (ok) behind(w);
