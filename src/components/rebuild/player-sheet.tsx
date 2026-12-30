@@ -27,6 +27,7 @@ import { AGE_NOTE, agePhase, keyStat, leagueRooms, ordinal, replacementFor, sche
 import { phaseOf } from "@/lib/rebuild/phase";
 import { Face, lastName, readableOn } from "./kit";
 import { Cta, Plate, Section, Spark, StatStrip, teamVars } from "./ui";
+import { stampOf } from "./use-save";
 
 /** Potential as the user sees it: a grade once his development is settled, a range of grades before that. */
 export const potentialShown = (save: RebuildSave, p: Player): string => potentialRead(save, p).text;
@@ -62,7 +63,7 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
   const spot = depth ? (depth[p.p] ?? []).indexOf(p.id) : -1;
   const stats = save.stats[p.id] ?? {};
   const keys = [...POS_ATTRS[p.p]].sort((a, b) => (OVR_WEIGHTS[p.p][b] ?? 0) - (OVR_WEIGHTS[p.p][a] ?? 0));
-  const rooms = useMemo(() => leagueRooms(save), [save]);
+  const rooms = useMemo(() => leagueRooms(save), [save, stampOf(save)]);
   const trend = trendOf(p);
   const age = agePhase(p);
   const onWaivers = save.waivers.some((w) => w.id === p.id);
@@ -544,7 +545,7 @@ function ProspectSheet({ save, p, onClose, update }: { save: RebuildSave; p: Pla
   const f = knownFlags(p);
   const starred = save.scout.star.includes(p.id);
   const kn = pr?.kn ?? 0;
-  const rooms = useMemo(() => leagueRooms(save)[save.team], [save]);
+  const rooms = useMemo(() => leagueRooms(save)[save.team], [save, stampOf(save)]);
   const room = p.p === "K" || p.p === "P" ? undefined : rooms?.[p.p];
   const fit = kn >= 50 ? schemeFit(save, save.team, p) : null;
   const dev = devBrief(save, p);

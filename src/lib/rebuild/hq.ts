@@ -9,7 +9,7 @@ import { fmtMoney, lastSeason } from "./contracts";
 import { lineupWarnings } from "./depth";
 import { latestNews, type NewsItem } from "./news";
 import { ACTIVE_MAX, capSheetNow, injuryLabel, rosterMax } from "./office";
-import { goalMet, GOAL_LABEL, securityLabel } from "./owner";
+import { goalMet, GOAL_LABEL, securityLabel, type GoalKind } from "./owner";
 import { phaseOf, tradeStatus, type Phase } from "./phase";
 import { POS_LABEL, STARTERS } from "./positions";
 import {
@@ -125,8 +125,23 @@ const finishText = (f: number) => (f >= 5 ? "Won the Super Bowl" : f === 4 ? "Lo
  * archived when the offseason opens). Null while that team's season is still going.
  */
 export function finishLine(save: RebuildSave, t = save.team): string | null {
+  const f = finishNumber(save, t);
+  return f == null ? null : finishText(f);
+}
+
+/** The owner's goal as it will be judged, before the season is filed: a playoff goal counts the bracket just played. */
+export function goalAtEnd(save: RebuildSave, goal: GoalKind, t = save.team): boolean {
+  const f = finishNumber(save, t);
+  if (f == null || save.history.some((x) => x.s === save.season)) return goalMet(save, goal, t);
+  const finish: number[] = [];
+  finish[t] = f;
+  const now = { s: save.season, finish, rows: standings(save) } as unknown as RebuildSave["history"][number];
+  return goalMet({ ...save, history: [...save.history, now] }, goal, t);
+}
+
+function finishNumber(save: RebuildSave, t: number): number | null {
   const h = save.history.find((x) => x.s === save.season);
-  if (h) return finishText(h.finish[t] ?? 0);
+  if (h) return h.finish[t] ?? 0;
   if (save.week < 19) return null;
   let won = 0;
   let pending = false;
@@ -134,12 +149,12 @@ export function finishLine(save: RebuildSave, t = save.team): string | null {
     if (!g.po || (g.h !== t && g.a !== t)) continue;
     if (!isPlayed(g)) pending = true;
     else if (winnerOf(g) === t) won = Math.max(won, g.po);
-    else return finishText(g.po);
+    else return g.po;
   }
-  if (won === 4) return finishText(5);
+  if (won === 4) return 5;
   if (pending || won > 0) return null;
   // No playoff game at all: out, once the field is set.
-  return playoffSeeds(save)[save.teams[t]?.conf ?? "AFC"].includes(t) && save.week < SEASON_OVER ? null : finishText(0);
+  return playoffSeeds(save)[save.teams[t]?.conf ?? "AFC"].includes(t) && save.week < SEASON_OVER ? null : 0;
 }
 
 /** The newest archived season and how it ended for a team: { season: 2026, text: "Lost in the Wild Card round", record: "11-6" }. */

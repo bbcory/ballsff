@@ -9,7 +9,8 @@
  */
 import { Activity, Briefcase, CalendarClock, ChevronRight, FileSignature, ListOrdered, Trophy, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
 import { fmtMoney } from "@/lib/rebuild/contracts";
-import { attention, finishLine, headlines, hqView, ordinal, playoffRace, record, roadAhead, type Attention, playedThisWeek } from "@/lib/rebuild/hq";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { attention, finishLine, headlines, hqView, ordinal, playoffRace, record, roadAhead, type Attention, playedThisWeek, goalAtEnd } from "@/lib/rebuild/hq";
 import { capSheetNow, rosterMax } from "@/lib/rebuild/office";
 import { goalMet, GOAL_LABEL } from "@/lib/rebuild/owner";
 import { divisionTables, gamesInWeek, isPlayed, leaders, nextGame, standings, weekLabel, WILD_CARD, type RebuildSave } from "@/lib/rebuild/season";
@@ -362,7 +363,7 @@ function SeasonClose({ save, work, busy }: { save: RebuildSave; work: (label: st
   const won = save.champion === save.team;
   const row = stand.row;
   const job = save.job;
-  const met = job && !job.fired ? goalMet(save, job.goal) : null;
+  const met = job && !job.fired ? (arcadeOn() ? goalAtEnd(save, job.goal) : goalMet(save, job.goal)) : null;
   const pf = row ? [...standings(save)].filter((r) => r.pf > row.pf).length + 1 : 0;
   const pa = row ? [...standings(save)].filter((r) => r.pa < row.pa).length + 1 : 0;
   return (

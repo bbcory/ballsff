@@ -16,6 +16,7 @@ import { Chips, Segmented, NameSearch } from "./kit";
 import { act } from "./act";
 import { Hard } from "./hard";
 import { celebrate, Flag, Plate, PlayerRow, StatStrip } from "./ui";
+import { stampOf } from "./use-save";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
 
@@ -25,7 +26,7 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
   const [q, setQ] = useState("");
   const me = save.team;
   const sheet = capSheetNow(save, me);
-  const rooms = useMemo(() => leagueRooms(save)[me], [save, me]);
+  const rooms = useMemo(() => leagueRooms(save)[me], [save, me, stampOf(save)]);
   const needs = rooms ? teamNeeds(rooms, 4) : [];
   const needPos = needs.map((r) => r.pos);
   const list = useMemo(() => freeAgents(save).filter((p) => pos === "all" || (pos === "need" ? needPos.includes(p.p) : p.p === pos)), [save, pos, save.tx.length, save.updated]); // eslint-disable-line react-hooks/exhaustive-deps
