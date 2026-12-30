@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: smooth, version: walk-coral, n: 1, street: coral, sha: daa91735568192884de3acf1229b47f292f18c09, sha2: 08a77eebc533eb215c25fb1dc65363d66b40bbe7 }
+          - { kind: starts, version: less-a, n: 1, ids: "daa91735568192884de3acf1229b47f292f18c09 a769a56175a3c45c29b604d2a33597d794520990 a769a56175a3c45c29b604d2a33597d794520990?less=rails a769a56175a3c45c29b604d2a33597d794520990?less=people a769a56175a3c45c29b604d2a33597d794520990?less=shadow", times: 4, sha: daa91735568192884de3acf1229b47f292f18c09 }
+          - { kind: starts, version: less-b, n: 1, ids: "daa91735568192884de3acf1229b47f292f18c09 a769a56175a3c45c29b604d2a33597d794520990 a769a56175a3c45c29b604d2a33597d794520990?less=sky a769a56175a3c45c29b604d2a33597d794520990?less=branch a769a56175a3c45c29b604d2a33597d794520990?less=grit a769a56175a3c45c29b604d2a33597d794520990?less=rails,people,shadow,sky,branch,grit", times: 4, sha: daa91735568192884de3acf1229b47f292f18c09 }
     steps:
       - uses: actions/checkout@v4
         with:
