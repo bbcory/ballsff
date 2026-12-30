@@ -918,6 +918,22 @@ export class Rig {
     armOff([b[BI.armp]!, b[BI.armp + 1]!, b[BI.handp]!], bars, this.arms2[0], dt, own);
     armOff([b[BI.armn]!, b[BI.armn + 1]!, b[BI.handn]!], bars, this.arms2[1], dt, own);
   }
+  /** A catch at the sideline: how far he is drawn in from where he is, so that the foot he drags is on the grass side of the line (yards). */
+  private inb = 0;
+  inBounds(his: boolean, half: number, dt: number): void {
+    const x = this.root.position.x, side = x < 0 ? -1 : 1;
+    let over = 0;
+    if (his && this.ath && this.grab && half - Math.abs(x) < 2) {
+      this.root.updateMatrixWorld(true);
+      // (A foot held up may hang over the line; one near the grass may not.)
+      for (const i of [BI.footp, BI.footn]) {
+        const m = this.ath.bones[i]!.matrixWorld.elements;
+        if (m[13]! < 0.5) over = Math.max(over, side * m[12]! - (half - 0.2));
+      }
+    }
+    this.inb += clamp(over - this.inb, -0.8 * dt, 4 * dt);
+    if (this.inb > 0.001) this.root.position.x -= side * this.inb;
+  }
   /** A number the two of them share. */
   pair = 0;
   /** Stepping clear of the pile, before he walks back. */
@@ -4947,6 +4963,7 @@ export class Stage {
       const rig = this.rigs.get(e.id);
       if (!rig) continue;
       // (The runner's own arms, when a knee comes up high: past his leg, not through his pants.)
+      rig.inBounds(live && (sim.ball.held === e.id || sim.ball.air?.to === e.id), HALF, dt);
       if (rig === him) {
         let foe: Rig | undefined;
         if (/^stiff/.test(rig.doing)) for (const x of sim.ents) { const r = x.side !== e.side ? this.rigs.get(x.id) : undefined; if (r && gap(r, rig) < (foe ? gap(foe, rig) : 1.8)) foe = r; }
