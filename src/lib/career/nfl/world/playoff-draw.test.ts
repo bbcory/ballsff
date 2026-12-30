@@ -12,7 +12,7 @@ describe("the first play-off round follows the last week's results", () => {
     for (const g of save.schedule.filter((x) => x.week === 18)) [g.hs, g.as] = [g.as, g.hs];
     redoWildCard(save);
     const s = playoffSeeds(save), round = () => save.schedule.filter((g) => g.po === 1);
-    expect(round().map((g) => [g.h, g.a])).toEqual((["AFC", "NFC"] as const).flatMap((c) => [[s[c][1], s[c][6]], [s[c][2], s[c][5]], [s[c][3], s[c][4]]]));
+    expect(round().map((g) => [g.h, g.a])).toEqual((["AFC", "NFC"] as const).flatMap((c) => [[s[c][1]!, s[c][6]!], [s[c][2]!, s[c][5]!], [s[c][3]!, s[c][4]!]]));
     round()[0]!.hs = 20;
     round()[0]!.as = 10;
     const was = JSON.stringify(round());
