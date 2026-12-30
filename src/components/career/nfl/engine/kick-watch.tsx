@@ -9,7 +9,7 @@ import type { Lineup } from "@/lib/rebuild/depth";
 import type { Kit } from "@/components/rebuild/gameday/draw";
 import { kickUnit } from "@/components/rebuild/gameday/kick-unit";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
-import { cue, planReturn, returnStep, type Man, type ReturnKick, type Told } from "@/components/rebuild/gameday/kick-return";
+import { cue, planReturn, returnStep, SET, type Man, type ReturnKick, type Told } from "@/components/rebuild/gameday/kick-return";
 import { want } from "@/components/rebuild/athlete/packs";
 import type { Stage } from "@/components/rebuild/gameday/stage3d";
 
@@ -60,7 +60,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
     const at = gl.current;
     if (!at) return;
     let cv: HTMLCanvasElement = at, dead = false, raf = 0, st: Stage | null = null, back: (() => void) | undefined;
-    const { fake, ball, sim } = kickUnit(kick.kind === "xp" ? "fg" : kick.kind, kick.yl, who, !!kick.onside), ko = kick.kind === "ko", fg = kick.kind === "fg" || kick.kind === "xp", end = landing(kick), from = ko ? 0 : fg ? -7 : -13, dur = air(kick), runs = backFor(kick), wait = look(kick);
+    const { fake, ball, sim } = kickUnit(kick.kind === "xp" ? "fg" : kick.kind, kick.yl, who, !!kick.onside), ko = kick.kind === "ko", fg = kick.kind === "fg" || kick.kind === "xp", end = landing(kick), from = ko ? 0 : fg ? -7 : -13, dur = air(kick), runs = backFor(kick) + (kick.kind !== "fg" && kick.kind !== "xp" && !kick.touchback && backFor(kick) ? SET : 0), wait = look(kick);
     const man = sim.byId.get("R") as Man | undefined, men = (fake as unknown as { ents: Man[] }).ents;
     // (A punt or a kickoff has somebody back; a kick at the posts has nobody.)
     const plan = man && !fg ? planReturn(men) : null;
@@ -82,7 +82,8 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
         fake.phase = "air";
         ball.x = 20 + (end.x - 20) * k;
         ball.y = from + (end.y - from) * k;
-        ball.z = 4 * end.peak * k * (1 - k) + (fg && !end.short ? 3 * k : 0);
+        // (With a man under it, it comes down to his hands and not to his feet.)
+        ball.z = 4 * end.peak * k * (1 - k) + (fg && !end.short ? 3 * k : 0) + (plan && !kick.touchback && !kick.onside ? 2.1 * k : 0);
         // (The ring on the grass where it comes down: far out of sight for a kick at the posts, nobody waits for it there.)
         ball.air = k < 1 ? { x0: 20, y0: from, x1: end.x, y1: fg ? 400 : end.y, t: k * dur, dur, peak: end.peak, to: "", kind: "lob" } : null;
       }

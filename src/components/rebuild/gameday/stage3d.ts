@@ -6740,7 +6740,7 @@ export class Stage {
       this.beforeFoot(dt, foot);
       size = HELD;
       this.ballShadow.visible = false;
-    } else if (kicker && !b.air) {
+    } else if (kicker && !b.air && !b.held && sim.phase !== ("air" as PlaySim["phase"])) {
       // A punter has it in his hands, then lets it down on to his foot.
       if (this.punt >= 0) this.punt += dt;
       const u = clamp(this.punt / 0.22, 0, 1);

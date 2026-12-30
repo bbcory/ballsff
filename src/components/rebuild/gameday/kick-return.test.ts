@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { kickUnit } from "./kick-unit";
-import { cue, HALO, planReturn, returnStep, ROOM, type Man, type ReturnKick, type Told } from "./kick-return";
+import { cue, HALO, planReturn, returnStep, ROOM, SET, type Man, type ReturnKick, type Told } from "./kick-return";
 
 const PACE = 7, DT = 1 / 60;
 const plain: ReturnKick = { kind: "punt", fair: false, touchback: false, td: false };
@@ -9,7 +9,7 @@ function play(kick: ReturnKick, end: { x: number; y: number }, runs: number, see
   const { fake } = kickUnit(kick.kind, 30);
   const men = (fake as unknown as { ents: Man[] }).ents;
   const plan = planReturn(men);
-  for (let t = DT; t < dur + runs + 1; t += DT) {
+  for (let t = DT; t < dur + runs + SET + 1; t += DT) {
     const k = Math.min(1, t / dur), late = Math.max(0, t - dur);
     returnStep(men, plan, kick, end, { k, late, gone: t, dt: DT, runs, pace: PACE });
     see(men, k, late);

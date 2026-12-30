@@ -49,6 +49,8 @@ export interface Plan {
 }
 
 export const BACK_ID = "R";
+/** Seconds he stays put with it before he goes: the catch is made with his feet set, and one who ran through it slid. */
+export const SET = 0.4;
 
 /** What the man back has been told to do already, so each is begun once. */
 export interface Told { wave?: boolean; take?: boolean; away?: boolean; cut?: boolean; /** Seconds since the kick when he last began to track it. */ track?: number }
@@ -62,7 +64,7 @@ export function cue(told: Told, kick: ReturnKick, plan: Plan, at: { left: number
     } else if (!told.take && at.left <= 0.33) return (told.take = true), { move: "ptCatch", secs: 0.87 };
     else if (kick.fair && !told.wave && at.k > 0.35) return (told.wave = true), { move: "fcWave", secs: 0.9 };
     // (Under it and looking up, for as long as nothing else is wanted of him: the wave is left to finish.)
-    if (!told.take && !told.away && at.left > 0.6 && at.k > 0.2 && at.fast < 3 && at.gone - (told.track ?? -9) >= (told.wave ? 2.4 : 1.33)) return (told.track = at.gone), { move: "ptTrack" };
+    if (!told.take && !told.away && at.left > 0.6 && at.k > 0.02 && at.fast < 3 && at.gone - (told.track ?? -9) >= (told.wave ? 2.4 : 1.33)) return (told.track = at.gone), { move: "ptTrack" };
     return null;
   }
   // (His one cut. He runs back toward the kicker, so a step to +x is a step to his left.)
@@ -92,7 +94,7 @@ export function returnStep(men: Man[], plan: Plan, kick: ReturnKick, end: { x: n
   if (!back || at.gone <= 0) return;
   const was = men.map((m) => [m.x, m.y] as const);
   const caught = at.k >= 1 && !kick.touchback;
-  const running = caught && !kick.fair && at.late < at.runs;
+  const running = caught && !kick.fair && at.late > SET && at.late < at.runs + SET;
 
   // ── the man back ──
   if (at.k < 1) {
@@ -102,7 +104,7 @@ export function returnStep(men: Man[], plan: Plan, kick: ReturnKick, end: { x: n
     back.y = plan.from[1] + (end.y - plan.from[1]) * under;
   } else if (caught && !kick.fair) {
     // Straight ahead a moment, then one cut to the side with more room, and on. (Back is toward the kicker: y falls.)
-    const late = Math.min(at.late, at.runs);
+    const late = Math.max(0, Math.min(at.late - SET, at.runs));
     if (!plan.cut && late > 0.25) {
       const near = men.filter((m) => covers(m) && Math.abs(m.y - back.y) < 14);
       const room = (side: number) => Math.min(40, ...near.map((m) => Math.hypot(m.x - (back.x + side * 5), m.y - (back.y - 3))));
@@ -154,8 +156,8 @@ export function returnStep(men: Man[], plan: Plan, kick: ReturnKick, end: { x: n
     const fast = Math.hypot(m.vx, m.vy);
     if (m.id === BACK_ID) {
       // (Looking up at it until it arrives: facing where it comes from.)
-      m.dir = running && at.late > 0.1 ? Math.atan2(m.vx, m.vy) : Math.PI;
-      m.pose = !kick.touchback && at.k > 0.88 && at.late < 0.15 ? "catch" : fast > 0.6 ? "run" : "set";
+      m.dir = running ? Math.atan2(m.vx, m.vy) : Math.PI;
+      m.pose = !kick.touchback && at.k > 0.88 && at.late < SET ? "catch" : fast > 0.6 ? "run" : "set";
       return;
     }
     const other = walls(m) ? men.find((c) => c.id === plan.his[m.id]) : undefined;
