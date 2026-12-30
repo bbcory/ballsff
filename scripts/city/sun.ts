@@ -19,6 +19,8 @@ import { BONES } from "@/components/rebuild/athlete/athlete-data";
 /** Shared by every material that takes the shadow (the same objects, so setting one sets all). */
 export const SUNU = {
   sunOn: { value: 0 },
+  /** 1: what stands still is in the fine picture round him too. */
+  sunNear: { value: 0 },
   duskShade: DUSK.shade,
   duskWalls: DUSK.walls,
   sunStill: { value: null as THREE.DepthTexture | null },
@@ -41,6 +43,8 @@ const HIGH = 0.88, LOW = 0.42;
 const FINE_STEP = 0.004;
 /** How much of its way along the ground is across the street: less when it's low, so that shadows grow long toward the viewer and a strip of the road keeps its gold (across, a house's shadow stays as wide as at noon). */
 const ASIDE = 0.8, ASIDE_LOW = 0.5;
+/** How far round him the fine picture reaches (feet), and how many dots it has: less than half an inch each. It has to go back past the bottom of an upright phone's picture. */
+const NEAR = 15, LIVE_DOTS = 768;
 /** He walks this far before what stands still is drawn again. */
 const AGAIN = 16;
 
@@ -48,7 +52,7 @@ const AGAIN = 16;
  * For any shader: `sunAt(world)` is 0 in the sun and 1 in real shadow; `sunIn(world)` how far inside the real shadow's reach
  * that spot is (there the painted shadow is left out); `sunLit(colour, world)` a colour in this sun.
  */
-export const SUN_HEAD = `uniform float sunOn; uniform vec3 duskShade; uniform vec3 duskWalls; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay; uniform vec3 sunFeet[2]; uniform highp float sunDrift;
+export const SUN_HEAD = `uniform float sunOn; uniform float sunNear; uniform vec3 duskShade; uniform vec3 duskWalls; uniform highp sampler2DShadow sunStill; uniform highp sampler2DShadow sunLive; uniform mat4 sunStillM; uniform mat4 sunLiveM; uniform vec2 sunMid; uniform vec3 sunWay; uniform vec3 sunFeet[2]; uniform highp float sunDrift;
 // (A few wide soft clouds going over: 0 in the clear, 1 under one. Two waves crossed, so it costs next to nothing.)
 float cloudOver(vec3 w) {
   if (sunOn < 0.5 || sunDrift < 0.0) return 0.0;
@@ -76,16 +80,18 @@ float sunLook(highp sampler2DShadow map, mat4 m, vec3 w) {
 float sunSoft(highp sampler2DShadow map, mat4 m, vec3 w) {
   vec3 p = (m * vec4(w, 1.0)).xyz;
   if (p.x <= 0.0 || p.x >= 1.0 || p.y <= 0.0 || p.y >= 1.0 || p.z >= 1.0) return 1.0;
-  // (As soft on the screen near him as far off, not on the ground: a roof's edge right before the camera was a hand wide. Less so down the picture, which is stretched along the ground when the sun is low.)
-  float z = p.z - 0.0006, k = 0.0, near = clamp(distance(cameraPosition, w) / 45.0, 0.12, 1.0);
+  // (Softer far off than near, but never finer than a dot of this picture, or its dots are seen as teeth: right round him the fine one below has the edges. Less so down the picture, which is stretched along the ground when the sun is low.)
+  float z = p.z - 0.0006, k = 0.0, near = clamp(distance(cameraPosition, w) / 45.0, 0.75, 1.0);
   for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) k += texture(map, vec3(p.xy + vec2(float(i), float(j) * 0.6) * 0.0009 * near, z)) * (i == 0 ? 2.0 : 1.0) * (j == 0 ? 2.0 : 1.0);
   return k / 16.0;
 }
 float sunIn(vec3 w) { return sunOn * (1.0 - smoothstep(${(REACH - 10).toFixed(1)}, ${REACH.toFixed(1)}, distance(w.xz, sunMid))); }
 float sunAt(vec3 w) {
   if (sunOn < 0.5) return 0.0;
-  float k = sunSoft(sunStill, sunStillM, w);
-  return 1.0 - (k > 0.0 ? min(k, sunLook(sunLive, sunLiveM, w)) : 0.0);
+  // (Right round him everything that casts is in the fine picture: a roof's edge before the camera is as fine as his own shadow. Toward its border it goes over into the wide one.)
+  vec3 q = (sunLiveM * vec4(w, 1.0)).xyz;
+  float fine = sunNear * smoothstep(0.0, 0.1, min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y))), live = sunLook(sunLive, sunLiveM, w);
+  return 1.0 - (fine > 0.999 || live <= 0.0 ? live : mix(min(sunSoft(sunStill, sunStillM, w), live), live, fine));
 }
 // (How much real shadow lies on w, looked up at the spot at. Out of its reach nothing is looked up: that was half the cost of every dot far off.)
 float sunShade(vec3 w, vec3 at) { float k = sunIn(w); return k > 0.0 ? k * sunAt(at) : 0.0; }
@@ -323,7 +329,7 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
   SUNU.sunDrift.value = LIVING ? (performance.now() / 1000) % 3600 : -1;
   // (The two shadow pictures are made and wiped even at night: every material that takes the shadow is handed them, and a town that
   // starts after dark would otherwise hand it nothing, and nothing with a shadow would be drawn at all.)
-  maps ??= { still: make(1536), live: make(512) };
+  maps ??= { still: make(1536), live: make(LIVE_DOTS) };
   if (!wiped.has(r)) {
     wiped.add(r);
     const was = r.getRenderTarget();
@@ -364,10 +370,12 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
     aim(maps.still, x, z, REACH + AGAIN, 40, SUNU.sunStillM.value);
     shoot(r, maps.still, [still]);
   }
-  aim(maps.live, x, z, 9, 8, SUNU.sunLiveM.value);
+  aim(maps.live, x, z, NEAR, 8, SUNU.sunLiveM.value);
   if (him) him.updateMatrixWorld(true);
   // (A slow phone, the ladder's first step: what moves casts nothing; what stands still keeps its shadow.)
-  shoot(r, maps.live, him && FINE.sunLive ? standInFor(him) : []);
+  // (There the wide picture has it all again.)
+  SUNU.sunNear.value = him && FINE.sunLive ? 1 : 0;
+  shoot(r, maps.live, him && FINE.sunLive ? [...standInFor(him), still] : []);
   r.setRenderTarget(target);
   SUNU.sunStill.value = maps.still.target.depthTexture;
   SUNU.sunLive.value = maps.live.target.depthTexture;
