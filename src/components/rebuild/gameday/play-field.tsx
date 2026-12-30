@@ -14,6 +14,7 @@
  * ball; with the ball, dragging on the field steers too, a sideways flick is a
  * juke, up lowers the shoulder, down dives.
  */
+import { REC_SAYS } from "@/lib/rebuild/play/takes/rec";
 import { isBigPlay } from "./big-play";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -270,6 +271,7 @@ function HoleHint({ n }: { n: number }) {
 }
 
 /** The moment of a receiver's takeover (takes/rec.ts). */
+const recSays = (e: string) => REC_SAYS[e.startsWith("take:double:") ? "take:double" : e];
 const REC_SOUND: ReadonlySet<string> = new Set(["take:spin:won", "take:go", "take:sideline", "take:backline", "take:magnet", "take:above"]);
 /** Nothing has happened yet in this down: before the snap, or the very moment of it (the SNAP button). */
 const notYet = (s: PlaySim | null) => !!s && (s.phase === "pre" || s.phase === "motion" || (s.phase === "live" && s.t < 0.05));
@@ -885,6 +887,11 @@ export function PlayField({
         bits.current.on(e, s, kit);
         if (ears) ears.event(e, s, onD, myMan(s, onD));
         react(e, s, onD, cb.current.buzz, ears ? none : plain, ears ? () => undefined : crowdBed);
+      }
+      // A receiver's takeover at its moment: its name over him, and no second word next to it (takes/rec.ts).
+      if (s.o.take) {
+        const by = s.o.take.by, e = frameEvents.find((x) => recSays(x)), says = e && recSays(e), was = bits.current.tags.find((t) => t.id === by && t.take);
+        if (says || was) bits.current.tags = [...bits.current.tags.filter((t) => t.id !== by), says ? { id: by, text: says, life: 1.6, take: true } : was!];
       }
       for (const e of cb.current.early?.(s) ?? []) stage.current?.early(s, e);
       stage.current?.events(s, s.arc ? frameEvents.map(stageWord) : frameEvents);

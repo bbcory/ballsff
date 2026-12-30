@@ -16,7 +16,7 @@ import type { Men } from "./men";
 import type { AttrKey, Player } from "../types";
 import { HOT_ROUTES, ALIGN, ALL_LOOKS, callFor, FIELD_W, formOf, groupOf, playById, LOOKS, MID, motionTo, MOTIONS, OL_X, readCall, routesOf, spotsOf, ZONES, type Call, type DefLook, type Motion, type Play, type Route, type Slot } from "./design";
 import { keyOn, runThreat } from "./ai";
-import { catchLook, SECURE } from "./catch-look";
+import { catchLook, SECURE, toesIn } from "./catch-look";
 import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
 import { koOf, koWord, trucked, type KoMan } from "./ko";
 import { DuelField, type FieldOptions } from "./duel-field";
@@ -2446,6 +2446,10 @@ export class PlaySim {
     return deep.map((g) => ({ id: g.r.id, x: g.at[0], y: g.at[1], open: g.r.id === best }));
   }
 
+  /** His takeover keeps his feet in at the line: how near to it (takes/rule.ts `toes`). */
+  feetIn(id: string) {
+    return this.rule(id).toes;
+  }
   /** Sees It First: where the men nearest to him are headed. A guess: they can still turn. */
   hunters(): { id: string; x: number; y: number }[] {
     const by = this.o.take?.by, h = this.rule(by).hunters, me = h && by ? this.byId.get(by) : undefined;
@@ -5011,7 +5015,7 @@ export class PlaySim {
     if (this.o.play.kind === "screen") for (const e of this.ents) if (e.side === "d" && e.pose === "rush") e.readAt = this.t + 0.7 * (1 - this.keyed * 0.3);
     this.events.push("catch");
     // How he caught it, for the screen: laid out for it, up over a defender, one hand, toes in, or in stride.
-    const style = catchLook({ dR, contested, kind: air.kind, x: air.x1, y: air.y1, hands: A(r.p, "cth", 70), up: r.p.way === "up" });
+    const style = catchLook({ dR, contested, kind: air.kind, x: air.x1, y: air.y1, hands: A(r.p, "cth", 70), up: r.p.way === "up", toes: toesIn(this, r, air.x1, air.y1) });
     const secs = SECURE[style] * ((place === 2 || way === 2) && style !== "dive" ? 0.5 : 1);
     this.secureT = this.rule(r.id).down?.(secs, this.ctx(r)) ?? secs;
     this.caughtAt = this.t + this.secureT;

@@ -85,6 +85,8 @@ export interface TakeRule {
   edge?: number;
   /** The same past the back of the end zone. */
   back?: number;
+  /** Caught with his toes in, nearer than this (yards) to the sideline or the back line. */
+  toes?: { side?: number; back?: number };
   /** The speed he keeps at the catch (times what he had). */
   kept?: (keep: number, ctx: Ctx) => number;
   /** Seconds coming down with it before he can be hit or run. */

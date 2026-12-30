@@ -1025,6 +1025,8 @@ export class Rig {
   broke: object | null = null;
   /** Career: how he likes to catch it ("show", "high", "toe"; "" = plain). */
   catchStyle = "";
+  /** His takeover keeps his feet in at the line: he drags them, whatever his own way is. */
+  toes = false;
 
   /** Pose him for this frame. */
   update(e: Ent, sim: PlaySim, dt: number, clock: number, hasBall: boolean, cele: boolean, laid: boolean) {
@@ -1323,7 +1325,7 @@ export class Rig {
       // Career: his own way of catching it (animation sets).
       const kindG = this.catchStyle === "show" && (g.kind === "hands" || g.kind === "stride") ? "onehand" : g.kind;
       const tall = this.catchStyle === "high" && g.kind === "jump";
-      const drag = this.catchStyle === "toe" && g.kind === "toe";
+      const drag = g.kind === "toe" && (this.catchStyle === "toe" || this.toes);
       const k = reach * (1 - tuck);
       const mix = (x: number, y: number) => x * (1 - k) + y * k;
       /** Off the ground: up before it arrives, at the top as he takes it, down after. */
@@ -6004,6 +6006,7 @@ export class Stage {
       }
       if (foe && !foe.act && !foe.real) foe.start("swat", Math.max(0.3, coming.left * 2), 1, this.style(coming.by?.id, "cover"));
       if (rig) rig.catchStyle = this.style(coming.to.id, "catch");
+      if (rig) rig.toes = !!sim.feetIn(coming.to.id);
     }
 
     for (const [id, l] of this.leans) {

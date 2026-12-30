@@ -412,7 +412,7 @@ const CALLOUT: Record<string, Callout | undefined> = {
 export class Fx {
   bits: Bit[] = [];
   /** Words that float up from a player (a star's ability showing up). */
-  tags: { id: string; text: string; life: number; plain?: boolean }[] = [];
+  tags: { id: string; text: string; life: number; plain?: boolean; /** His takeover's name: the only word over him while it is there. */ take?: boolean }[] = [];
   /** A player mid-move the engine reported (a leaping, diving or one-handed catch): drawn for a beat. */
   acts = new Map<string, { kind: string; life: number; max: number }>();
   trail: [number, number, number][] = [];
