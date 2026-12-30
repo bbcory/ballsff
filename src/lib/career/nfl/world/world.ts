@@ -19,7 +19,7 @@ import { COLLEGE_SCENES } from "./scenes-college";
 import { HS_SCENES } from "./scenes-hs";
 import { PRO_SCENES } from "./scenes-pro";
 import { dropGuy, guysAfterDraft, guysAfterGame, linkOf, guysCollegeSeason, guysEnterClass, guysOnTransfer, guysToCollege, guysView, pitchAct, pitchTodo, seatGuys, starGuy } from "./guys";
-import { moreGames, nightDone, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown, START_GAP } from "./hs";
+import { courtNews, moreGames, nightDone, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown, START_GAP } from "./hs";
 import { growth } from "../engine/growth";
 import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, offersNew, OPEN, PROSPECT, starsFrom, starsOver, type Night } from "../../prospect";
 import { confTable, top25 } from "./league";
@@ -767,6 +767,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       }
       const fresh = refreshInterest(w, hs, p, facts);
       if (fresh.length) notes.push(`New offer${fresh.length > 1 ? "s" : ""}: ${fresh.slice(0, 3).map((ab) => school(ab).name).join(", ")}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ""}.`);
+      notes.push(...courtNews(w, hs));
       if (w.prospect && !w.prospect.id && hs.run.games.every((x) => x.res)) {
         const id = nameOf(w.prospect.nights, after);
         w.prospect.id = player.origin = id;

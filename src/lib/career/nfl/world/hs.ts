@@ -7,7 +7,7 @@
  */
 import type { CareerPlayer, Fact, Todo } from "../../contract";
 import { overallNow } from "./roster";
-import { school, schoolsIn } from "./schools";
+import { rivalOf, school, schoolsIn } from "./schools";
 import { newRun, otherHs, hsTeam, weekOptions, castName, setPerson } from "./run";
 import type { HsState, NflWorld, SchedGame } from "./state";
 import { doneWith } from "../tale/friend";
@@ -124,6 +124,7 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
       continue;
     }
     hs.interest[s.ab] = v;
+    if (hs.pulled?.includes(s.ab)) continue;
     if (w.origin !== OPEN && v >= OFFER_AT && !hs.offers.includes(s.ab)) {
       hs.offers.push(s.ab);
       fresh.push(s.ab);
@@ -147,6 +148,31 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
 }
 
 /**
+ * What else is going on with the schools after a game, each said with its reason (new offers rule): a rival of one he holds
+ * comes in, one is still making up its mind, and late in the year one gives his spot to somebody else.
+ */
+export function courtNews(w: NflWorld, hs: HsState): string[] {
+  if (!offersNew()) return [];
+  const out: string[] = [], played = hs.run.games.filter((g) => g.res).length, total = hs.run.games.length;
+  const last = hs.offers.map((ab, i) => [ab, hs.offers.slice(0, i).find((x) => rivalOf(ab, x))] as const).find(([, r]) => r);
+  if (played === 2 && last) out.push(`${school(last[0]).name} and ${school(last[1]!).name} both offered. They're rivals, and each knows about the other.`);
+  if (played === total - 1 && hs.offers.length >= 10) {
+    const held = new Set([...hs.visits, ...(hs.top3 ?? []), ...(hs.kept ?? [])]);
+    const gone = hs.offers.filter((ab) => !held.has(ab)).sort((a, b) => (hs.interest[a] ?? 0) - (hs.interest[b] ?? 0) || a.localeCompare(b))[0];
+    if (gone) {
+      hs.offers.splice(hs.offers.indexOf(gone), 1);
+      (hs.pulled ??= []).push(gone);
+      out.push(`${school(gone).name} pulled their offer. Another kid at your spot committed.`);
+    }
+  }
+  if (played < total) {
+    const next = Object.entries(hs.interest).filter(([ab, v]) => v >= SOME && !hs.offers.includes(ab) && !hs.pulled?.includes(ab)).sort((a, b) => school(b[0]).p - school(a[0]).p || a[0].localeCompare(b[0]))[0];
+    if (next) out.push(`${school(next[0]).name} wants one more look before they offer.`);
+  }
+  return out;
+}
+
+/**
  * A high school career already under way, not signed, taken onto the new rule as it is opened: the games he didn't have are added,
  * and the ones he played are judged again from their box scores, which the save keeps. His stars and offers only go up.
  */
@@ -163,6 +189,7 @@ export function moreGames(w: NflWorld, p: CareerPlayer) {
     more.push({ id: `g:${w.start}:hs:${had + i + 1}`, when: after === had ? `Playoff week ${i + 1}` : `Week ${had + i}`, vs, str: Math.round(hs.str - 5 + rng.next() * 10), home: i % 2 === 0, kind: "reg" });
   }
   games.splice(after, 0, ...more);
+  hs.kept = [...hs.offers];
   const nights = w.prospect?.nights ?? [];
   games.filter((g) => g.res).forEach((g, i) => {
     const n = nights[i];

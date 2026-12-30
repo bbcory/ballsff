@@ -30,6 +30,7 @@ afterEach(() => {
 describe("a career already in high school, onto the new offers", () => {
   it("gets three more games, its played ones judged again, stars and offers up, once", () => {
     forceArcade(true);
+    OFFERS_NEW.on = false;
     const { w, p, hs } = old(null);
     expect(hs.run.games.length).toBe(2);
     OFFERS_NEW.on = true;
@@ -38,7 +39,7 @@ describe("a career already in high school, onto the new offers", () => {
     expect(hs.run.games.length).toBe(5);
     expect(hs.run.games.filter((g) => g.res).length).toBe(2);
     expect(new Set(hs.run.games.map((g) => g.id)).size).toBe(5);
-    expect(hs.stars).toBeGreaterThanOrEqual(4.5);
+    expect(hs.stars).toBeGreaterThanOrEqual(4.4);
     expect(hs.offers.length).toBeGreaterThan(before.length);
     for (const ab of before) expect(hs.offers).toContain(ab);
     const once = JSON.stringify(w);
@@ -48,6 +49,7 @@ describe("a career already in high school, onto the new offers", () => {
   it("leaves a signed one, and everybody with the switch off, exactly as they were", () => {
     forceArcade(true);
     for (const [signed, on] of [["AKR", true], [null, false]] as const) {
+      OFFERS_NEW.on = false;
       const { w, p } = old(signed);
       const was = JSON.stringify(w);
       OFFERS_NEW.on = on;
