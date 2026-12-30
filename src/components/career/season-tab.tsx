@@ -1,6 +1,6 @@
 /** Career — Season: where he stands, what's coming, and before the draft, where the draft world has him. */
 import { GuysCard, type GuyAct } from "./guys";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { CareerSave, DraftView } from "@/lib/career/contract";
 import type { Kit } from "@/lib/career/core";
 import { mainStats, readStat, STAT_NAME } from "@/lib/career/stats";
@@ -73,8 +73,18 @@ export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: Caree
                 ) : null}
               </>
             );
+            // His week off has no game of its own: without a line the list jumps from one week to the one after next.
+            const week = (x?: string) => Number(/^Week (\d+)$/.exec(x ?? "")?.[1]);
+            const off = arcade && save.sport === "nfl" && week(g.when) - week(s.schedule[i - 1]?.when) === 2;
             return (
-              <li key={i} data-next={g.next ? "1" : undefined}>
+              <Fragment key={i}>
+              {off && (
+                <li className="flex min-h-[3.25rem] items-center gap-3 px-4 text-[15px] text-muted-foreground">
+                  <span className="w-16 shrink-0 text-[13px]">Week {week(g.when) - 1}</span>
+                  <span>Bye week</span>
+                </li>
+              )}
+              <li data-next={g.next ? "1" : undefined}>
                 {g.box ? (
                   <button type="button" onClick={() => setOpen(i)} aria-label={`Box score, ${g.when}, ${g.vs}`} className="flex min-h-[3.25rem] w-full items-center gap-3 pl-4 pr-2.5 text-left text-[15px]">
                     {row}
@@ -84,6 +94,7 @@ export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: Caree
                   <div className="flex min-h-[3.25rem] items-center gap-3 px-4 text-[15px]">{row}</div>
                 )}
               </li>
+              </Fragment>
             );
           })}
           {!s.schedule.length && <li className="px-4 py-3 text-[15px] text-muted-foreground">No games on the calendar.</li>}

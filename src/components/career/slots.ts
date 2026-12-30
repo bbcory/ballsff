@@ -11,6 +11,8 @@ export interface GameScreenProps {
   onDone: (result: GameResult) => void;
   /** Left before the end: nothing counts. */
   onQuit: () => void;
+  /** Back into a game that was cut off: past the cards before it, to the down or possession he left. */
+  resume?: boolean | undefined;
 }
 /** A practice drill or a combine event. `id` is the todo's id from the world. Score 0…100. */
 export interface DrillScreenProps {

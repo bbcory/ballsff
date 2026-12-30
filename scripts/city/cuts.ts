@@ -4,6 +4,7 @@
  * to spin the chair. A trial page, nothing in the app: bun scripts/city/corner-serve.ts, then /cuts.html. ?still=1: no waiting (for pictures).
  * The mirror is not drawn twice: everything in the room is built a second time behind the glass, turned round.
  */
+import { OUT, OUT_CSS } from "./out";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CHIN, CUTS, SAYS } from "./cuts-data";
@@ -31,8 +32,8 @@ const CSS = `#room{position:absolute;inset:0;overflow:hidden;background:#1b120f;
   button span{display:block;font-size:10px;padding:1px 2px 2px;white-space:nowrap}
   button[aria-pressed="true"]{border-color:#e8735a;background:#fff}
   #beards button{padding:4px 10px;min-height:44px}
-  #out{position:absolute;left:8px;top:8px;min-width:64px;min-height:44px}
-  @media (orientation:landscape){#say{left:auto;right:10px;transform:none;max-width:240px}#out{top:auto;bottom:8px}#bar{left:80px}button canvas{width:48px;height:48px}button{min-width:48px}}`;
+  
+  @media (orientation:landscape){#say{left:auto;right:10px;transform:none;max-width:240px}button canvas{width:48px;height:48px}button{min-width:48px}}`;
 /**
  * The haircut pictures of the last visit: small drawings, and good again as long as he looks and dresses the same. Made anew each time, eight
  * heads were built and thrown away at every visit, the most of all that was left lying in memory.
@@ -50,7 +51,7 @@ export async function freshCuts(host: HTMLElement, out: (me?: { hair: string; be
 const shell = document.createElement("div");
 shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#1b120f;font:600 14px system-ui,sans-serif;color:#fff;touch-action:none";
 const sh = shell.attachShadow({ mode: "open" });
-sh.innerHTML = `<style>${CSS}</style><div id="room"><canvas></canvas><div id="say" role="status"></div><button id="out">Out</button><div id="bar"><div class="row" id="cuts" role="group" aria-label="Cuts"></div><div class="row" id="beards" role="group" aria-label="Beards"></div></div></div>`;
+sh.innerHTML = `<style>${CSS}</style><div id="room"><canvas></canvas><div id="say" role="status"></div><button id="out" style="${OUT_CSS}">${OUT}</button><div id="bar"><div class="row" id="cuts" role="group" aria-label="Cuts"></div><div class="row" id="beards" role="group" aria-label="Beards"></div></div></div>`;
 host.append(shell);
 const cover = roomCover(sh.getElementById("room")!);
 const off = new AbortController();

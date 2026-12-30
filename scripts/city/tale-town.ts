@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import type { FullPerson } from "./people";
 import { comesHome, guestOf } from "./tale-cast";
-import { mine } from "./from-career";
+import { theirs } from "./from-career";
 import { listCareers, loadCareer } from "@/lib/career/store";
 import { type TownScene, louBoard, soapOnMirror, squareOf, tellTown, toldInTown, waitingInTown, wallOf } from "@/lib/career/tale/in-town";
 
@@ -30,7 +30,7 @@ export interface TaleTown {
 export const NOBODY: TaleTown = { scenes: [], soap: false, board: null, wall: null, square: null, name: "", num: "" };
 export async function taleTown(list: typeof listCareers = listCareers, load: typeof loadCareer = loadCareer): Promise<TaleTown> {
   try {
-    const cards = mine((await Promise.all([list("nba"), list("nfl")])).flat().flatMap((c) => (c ? [c] : [])));
+    const cards = theirs((await Promise.all([list("nba"), list("nfl")])).flat().flatMap((c) => (c ? [c] : [])));
     for (const c of cards) {
       const save = await load(c.sport, c.slot).catch(() => null);
       if (save) return { guest: (id) => guestOf(save, id), person: (who) => comesHome(save, who), scenes: waitingInTown(save, toldInTown()), soap: soapOnMirror(save, toldInTown()), board: louBoard(save, toldInTown()), wall: wallOf(save, toldInTown()), square: squareOf(save, toldInTown()), name: save.player.last, num: save.player.num };

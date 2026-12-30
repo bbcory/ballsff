@@ -2,6 +2,8 @@
  * Rebuild NHL — a franchise save on screen: the shell, the five tabs, and the sheets that open over them.
  * Mounted by routes/rebuild.$slot.tsx for hockey slots ("h0"...), so hockey needs no route file of its own.
  */
+import { GameWaiting } from "@/components/rebuild/game-waiting";
+import { nhlClear, nhlWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
 import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
@@ -35,11 +37,11 @@ const pick = <T extends string>(list: readonly T[], v: string | undefined, or: T
 export function NhlFranchise({ slot, search, go }: { slot: number; search: NhlSearch; go: (next: Partial<NhlSearch>, replace?: boolean) => void }) {
   const { save, version, update, work, roll, busy } = useNhlSave(slot);
   const bench = search.call === "full";
-  // A game left open (app closed, back button): the coach finishes it with the plans you gave. It can't be restarted.
+  // A game left open (app closed, back button) waits for him (lib/rebuild/waiting.ts); one the season has moved past is only cleared away.
   const opening = useRef(false);
   useEffect(() => {
     if (bench) opening.current = false;
-    if (save && save.live && !bench && !busy && !opening.current) update((s) => void finishLive(s));
+    if (save && save.live && !bench && !busy && !opening.current && !nhlWaiting(save)) update((s) => void nhlClear(s));
   }, [save, bench, busy, update, version]);
   const tab = search.tab;
   useEffect(() => {
@@ -74,6 +76,7 @@ export function NhlFranchise({ slot, search, go }: { slot: number; search: NhlSe
   const bottom = <Dock label="Franchise" value={tab} items={[["hub", "Home", Home], ["team", "Team", Users], ["office", "Office", Briefcase], ["draft", "Draft", ClipboardList], ["league", "League", Trophy]] as const} onPick={(k) => (go({ tab: k, view: undefined, deal: undefined }, true), window.scrollTo({ top: 0 }))} />;
   return (
     <RebuildShell title={team.n} subtitle={`${seasonLabel(save.season)} · ${whenOf(save)}`} team={{ c: team.c, c2: team.c2 } as never} bottom={bottom} focus noGame={save.phase !== "season" && save.phase !== "playoffs"}>
+      {!bench && !busy && !opening.current && nhlWaiting(save) && <GameWaiting coaches="coaches" onGo={() => go({ call: "full" })} onFinish={() => update((s) => void finishLive(s))} />}
       <div className="nh" data-v={version} aria-busy={!!busy}>
         {tab === "hub" && <NhlHome save={save} update={update} work={work} roll={roll} busy={busy} openPlayer={openPlayer} openGame={openGame} go={(n) => go({ ...n })} bench={coach} />}
         {tab === "team" && <TeamTab save={save} view={pick<TeamView>(TEAM_VIEWS, v, "lines")} setView={(x) => go({ view: x }, true)} update={update} openPlayer={openPlayer} />}

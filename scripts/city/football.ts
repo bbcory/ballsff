@@ -1,7 +1,8 @@
 // City · the football part: you walk in through the goal posts, down Field Street, in among the cars and up to the Lot; its gate opens the real
 // five on five. A trial like Coral Street's walk (corner.ts), nothing in the app. football.config.ts says how to open it alone; in the town
 // (town.html) it is the third part: Coral Street's player, picture maker and hour, come into past the top of that street.
-import { nextAt } from "./next-mark";
+import { SIGN_TOP } from "./out";
+import { nextAt, second } from "./next-mark";
 import { ElsewhereTale } from "./elsewhere-tale";
 import * as THREE from "three";
 import { sunPass } from "./sun";
@@ -15,13 +16,13 @@ import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from
 import { F_SUN, fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { softFor, softStreet, softly } from "./soft";
-import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
+import { across, bent, leaves, MEET, saysWay, shadersOf, town, waiter, within } from "./town";
 import { offChip, throwOut } from "./room-ready";
 import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
-import { touching } from "./strollers";
+import { touching, SOMEBODY } from "./strollers";
 import { ghostAt } from "./ghost";
-import { backOf, camOf, youWalk, turned } from "./you-walk";
+import { backOf, camOf, youWalk, turned, UP_TIP } from "./you-walk";
 import { skateboard } from "./board-street";
 import { follows } from "./board-ride";
 import { nearFar } from "./near-far";
@@ -108,6 +109,8 @@ let now: Awaited<ReturnType<typeof stand>> = town.on ? (null as never) : await s
 const from = town.on ? [0, MEET.field.into] : q.get("at")?.split(",").map(Number);
 /** (In the town `at` is a door's name, and he comes in from Coral Street.) */
 /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
+/** His career's next thing is at the gate and he stands by it (next-mark.ts). */
+let careers = false;
 const me = { eye: Math.PI, x: from?.[0] ?? now.part.you[0], z: from?.[1] ?? now.part.you[2], heading: num("face", town.on ? Math.PI : now.part.you[3]), yaw: num("yaw", lineAt(from?.[0] ?? 0, from?.[1] ?? 0)), back: CAM.back as number, speed: 0, ring: false, away: false, knock: 0, barred: false };
 const round = pressing();
 /** How far the camera has come over his shoulder (0 to 1): the kid's game. */
@@ -144,7 +147,7 @@ const hour = make("button", BTN + "right:max(12px,env(safe-area-inset-right));to
 const label = () => (hour.textContent = now.night ? "Day" : "Night");
 if (!town.on) label();
 if (town.on) hour.style.display = "none";
-const sign = make("div", "position:fixed;z-index:8;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
+const sign = make("div", `position:fixed;z-index:8;left:50%;top:${SIGN_TOP};transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;width:max-content;max-width:calc(100vw - 132px);text-align:center`);
 const dim = make("div", "position:fixed;inset:0;z-index:7;background:#0d1320;opacity:0;pointer-events:none;transition:opacity .3s;display:flex;align-items:center;justify-content:center;color:#f3e6cc;font:700 20px system-ui,sans-serif");
 dim.textContent = "Opening the Lot";
 
@@ -159,7 +162,7 @@ const lotTale = new ElsewhereTale("THE LOT", {
   },
   behind: () => {
     const c = camOf(me.x, groundAt(me.x, me.z), me.z, me.yaw, hand.view(0).pitch, me.back, SEAT);
-    if (Ht > W) c.to[1] -= 9.4;
+    if (Ht > W) c.to[1] -= UP_TIP;
     return { from: c.from, to: c.to, deg: W > Ht ? 38 : 62 };
   },
   turn: (yaw) => (hand.look(yaw), (me.yaw = yaw)),
@@ -173,6 +176,7 @@ const lotTale = new ElsewhereTale("THE LOT", {
   },
 });
 /** One step of everything: him by the thumb, the camera behind him, the ring. */
+const atEnd = waiter();
 function stride(dt: number, t: number) {
   const p = hand.push();
   if (lotTale.step(dt, p.much === 0 && !me.away && !now.part.catching.playing())) return;
@@ -183,9 +187,9 @@ function stride(dt: number, t: number) {
   const view = hand.view(dt);
   if (!q.has("yaw")) me.yaw = view.yaw;
   const want = hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
-  const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
+  const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }));
   // (They go round him: strollers.ts.)
-  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), ...walkers.filter((w) => !touching(w, me))];
+  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), ...walkers.filter((w) => !touching(w, me))];
   const [kx, kz] = now.part.catching.kid();
   all.push({ name: "the kid", x: kx, z: kz, r: 0.9 });
   let went = 0;
@@ -198,7 +202,9 @@ function stride(dt: number, t: number) {
   if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep, FIELD_GROUND));
   me.speed = went;
   now.rig?.(t, dt);
-  go.style.visibility = sign.style.visibility = nextAt("lot", now.scene, me.x, me.z, t, sign.style.display === "block" && sign.style.visibility !== "hidden") ? "hidden" : "";
+  careers = nextAt("lot", now.scene, me.x, me.z, t, sign.style.display === "block" && sign.style.visibility !== "hidden");
+  sign.style.visibility = careers ? "hidden" : "";
+  second(go, careers, "Five on five, not kept");
   // (His body: in the town it is Coral Street's man.)
   const bod = (town.on ? (town.you?.() as unknown as You | undefined) : (now.man as You | null))?.body?.() as unknown as { ath?: Athlete } | undefined;
   const says2 = now.part.catching.tick(me, t, bod?.ath ?? null) ?? "";
@@ -219,20 +225,23 @@ function stride(dt: number, t: number) {
     wider(ride.wide);
   }
   me.eye = c.seen;
-  if (Ht > W) c.to[1] -= 9.4;
+  if (Ht > W) c.to[1] -= UP_TIP;
   // While he plays the camera comes a step nearer and lower, over his throwing shoulder, and eases back after.
   shoulder = dt ? shoulder + ((now.part.catching.playing() ? 1 : 0) - shoulder) * Math.min(1, dt * 3.5) : shoulder;
   const k = shoulder * shoulder * (3 - 2 * shoulder);
   const mixed = (a: readonly number[], b: readonly number[]) => a.map((v, i) => v + (b[i]! - v) * k) as [number, number, number];
   now.cam.position.set(...mixed(c.from, [me.x + 2.8, y + 7.6, me.z + 10.5]));
   now.cam.lookAt(...mixed(c.to, [me.x + 0.6, y + 3.6 - (Ht > W ? 6 : 0), me.z - 20]));
-  if (town.on) {
-    if (leaves("field", me.z)) return void ((sign.textContent = ""), (sign.style.display = "none"), town.cross("coral", me.x, held.on ? held.by : null));
+  // (Over only once Coral Street stands: town.ts waiter.)
+  const shut = town.on && me.z > MEET.field.out - 1 ? atEnd(town.there.coral?.() !== false, performance.now()) : "over";
+  if (town.on && leaves("field", me.z)) {
+    if (shut !== "over") me.z = MEET.field.out;
+    else return void ((sign.textContent = ""), (sign.style.display = "none"), town.cross("coral", me.x, held.on ? held.by : null));
   }
   const at = atGate(me.x, me.z);
   if (at !== me.ring) (me.ring = at), (go.style.display = at ? "block" : "none");
   // (The gate's sign is its handle too, as at the other doors.)
-  const asks = at ? "THE LOT · walk in, or tap" : lotTale.sign() ? lotTale.sign() : town.on ? saysWay("field", me.x, me.z, me.heading, () => true) : "";
+  const asks = at ? "THE LOT" : lotTale.sign() ? lotTale.sign() : town.on ? saysWay("field", me.x, me.z, me.heading, () => town.there.coral?.() !== false, shut === "long") : "";
   if (sign.textContent !== asks) {
     (sign.textContent = asks), (sign.style.display = asks ? "block" : "none");
     // (The way on is said for three seconds; the gate's words stay while he is at it.)
@@ -244,7 +253,8 @@ function stride(dt: number, t: number) {
   // (Short steps at it add up: a lifted thumb lets the count run down slowly, it does not start again.)
   const going = !me.barred && goesInLot(me.x, me.z, me.heading, p.much > 0);
   me.knock = going ? me.knock + dt : Math.max(0, me.knock - dt * 0.15);
-  if (going && me.knock >= 0.12) void enter();
+  // (Where his career's game is, walking in starts nothing: the two buttons say which is which.)
+  if (going && me.knock >= 0.12 && !careers) void enter();
 }
 
 const start = performance.now();
@@ -298,7 +308,7 @@ if (town.on) {
     skate?.over();
     fits();
     if (Number.isFinite(x)) {
-      const [ax, az] = putAt(across(x), MEET.field.into, now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), (a, b, more) => free(a, b, more, FIELD_GROUND));
+      const [ax, az] = putAt(across(x), MEET.field.into, now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), (a, b, more) => free(a, b, more, FIELD_GROUND));
       Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back, ring: false });
     }
     hand.look(Math.PI);
@@ -351,7 +361,7 @@ async function enter() {
   }
 }
 go.onclick = () => void enter();
-sign.onclick = () => me.ring && void enter();
+sign.onclick = () => me.ring && !careers && void enter();
 hour.onclick = async () => {
   if (busy) return;
   busy = true;

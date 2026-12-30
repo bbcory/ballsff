@@ -9,8 +9,8 @@ import { Link } from "@tanstack/react-router";
 import { CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
 import type { CareerSport, Fact, GameAsk, GameResult, Stage, Todo } from "@/lib/career/contract";
 import { act, askFor, badgeBudget, beforeGame, badgesFree, finishGame, opensAtOnce, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
-import { dropNight, heldScore, keptNight } from "@/lib/career/nba/engine/night";
-import { heldScore as nflHeld, keptNight as nflKept } from "@/lib/career/nfl/engine/night";
+import { dropNight, heldScore, keptNight, nightOf } from "@/lib/career/nba/engine/night";
+import { heldScore as nflHeld, keptNight as nflKept, nightOf as nflNightOf } from "@/lib/career/nfl/engine/night";
 import { loadCost } from "@/lib/career/math";
 import { goalWords } from "@/lib/career/goals";
 import { towardLine, type Practice } from "@/lib/career/practice";
@@ -108,7 +108,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const [todo, setTodo] = useState<Todo | null>(null);
   const [after, setAfter] = useState<{ ask: GameAsk; result: GameResult; out: Out; fans?: number } | null>(null);
   const [ride, setRide] = useState<{ ask: GameAsk; message: RideMessage | undefined; open: () => void } | null>(null);
-  const [game, setGame] = useState<{ ask: GameAsk; todo: string; Screen: ComponentType<GameScreenProps> } | null>(null);
+  const [game, setGame] = useState<{ ask: GameAsk; todo: string; Screen: ComponentType<GameScreenProps>; resume?: boolean } | null>(null);
   const [drill, setDrill] = useState<{ todo: Todo; Screen: ComponentType<DrillScreenProps> } | null>(null);
   // (A game or a drill needs the phone's graphics now: the story's painter gives its own back.)
   useEffect(() => {
@@ -170,7 +170,11 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     if (straight && !reading) goPlay.current();
   }, [straight, reading]);
   // The app closed (or the page was loaded again) in the middle of a game: nothing of that game was kept, and he is told so once.
-  const [cut, setCut] = useState(() => playing()?.startsWith(`${sport}:${slot}:`) ?? false);
+  /** The game's todo, for the way back into it. */
+  const [cut, setCut] = useState<string | null>(() => {
+    const was = playing(), mine = `${sport}:${slot}:`;
+    return was?.startsWith(mine) ? was.slice(mine.length) : null;
+  });
   useEffect(() => {
     if (cut) playing(null);
   }, [cut]);
@@ -418,6 +422,21 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     else if (over && ++run.current >= 3) (setReading(false), go("home"));
   };
   const night = draft || save.nightDue ? kit.world.draftNight(save.world) : null;
+  // A game the app closed on, and was kept: one press from here to the down or possession he left, with nothing before it a second time.
+  const kept = !cut ? null : sport === "nfl" ? nflKept() : keptNight();
+  const back = arcade && cut && kept && now.todos.some((t) => t.id === cut && t.kind === "game") && kept.of === (sport === "nfl" ? nflNightOf : nightOf)(askFor(kit, save, cut, kept.ask.mode ?? "full", earn)) ? kept : null;
+  const goBack = async (todo: string, ask: GameAsk) => {
+    haptic("medium");
+    const Screen = await loadGameScreen(sport);
+    if (!Screen) return;
+    setCut(null);
+    setReading(false);
+    setStraight(null);
+    setTodo(null);
+    setRide(null);
+    playing(`${sport}:${slot}:${todo}`);
+    setGame({ ask, todo, Screen, resume: true });
+  };
 
   return (
     <div className="rebuild gmd rx-hub cr" data-arcade={arcade} data-long={arcade && p.first.length + p.last.length > 16 ? "1" : undefined} data-view={view} style={teamVars(team)}>
@@ -665,6 +684,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         <GameShell what="game" onLeave={() => (playing(null), setGame(null))}>
         <game.Screen
           ask={game.ask}
+          resume={game.resume}
           onQuit={() => (playing(null), setGame(null))}
           onDone={(result) => {
             playing(null);
@@ -679,20 +699,25 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
       {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} colors={colors} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity || (arcade && townOn(true)) ? { onCity: () => (setAfter(null), setReading(false), openCity()), fromCity } : {})} {...(arcade && nextGame ? { onNextGame: () => (setAfter(null), start(nextGame)) } : {})} />}
       {cut && !game && (
-        <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
+        <div className="rx-sheet-back" role="dialog" aria-label={back ? "Your game is waiting" : "Your game was cut off"}>
           <div className="rx-sheet">
-            <h2 className="font-display text-[1.7rem] leading-none">Your game was cut off</h2>
-            <p className="mt-2 text-[16px] leading-snug">{(sport === "nfl" ? nflKept() : keptNight()) ? "The app closed in the middle of it. Play that game again and it goes on where it was." : "The app closed in the middle of it, so that game starts over from the beginning. Everything before it is safe: your player, your season and your results."}</p>
-            <button type="button" onClick={() => setCut(false)} className="rx-cta mt-4">
-              OK
+            <h2 className="font-display text-[1.7rem] leading-none">{back ? "Your game is waiting" : "Your game was cut off"}</h2>
+            <p className="mt-2 text-[16px] leading-snug">{back ? "The app closed in the middle of it. What you played stands." : kept ? "The app closed in the middle of it. Play that game again and it goes on where it was." : "The app closed in the middle of it, so that game starts over from the beginning. Everything before it is safe: your player, your season and your results."}</p>
+            <button type="button" onClick={() => (back ? void goBack(cut, back.ask) : setCut(null))} className="rx-cta mt-4">
+              {back ? "Go on" : "OK"}
             </button>
+            {back && (
+              <button type="button" onClick={() => setCut(null)} className="mt-2 min-h-11 w-full font-semibold text-muted-foreground">
+                Not now
+              </button>
+            )}
           </div>
         </div>
       )}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
       <CareerIntro />
       <AdminGift kit={kit} save={save} set={set} busy={busy || !!game || !!drill} />
-      {night && <DraftNight picks={night} me={p} onDone={() => (setDraft(false), save.nightDue && void set({ ...save, nightDue: false }))} />}
+      {night && <DraftNight picks={night} me={p} save={save} onDone={() => (setDraft(false), save.nightDue && void set({ ...save, nightDue: false }))} />}
       {notes.length > 0 && !after && !night && (
         <Sheet title={notesWhen || now.when} onClose={() => setNotes([])}>
           {notes.map((n) => (

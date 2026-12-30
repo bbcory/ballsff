@@ -6,9 +6,10 @@
 import * as THREE from "three";
 import { piecesOf, type Outfit } from "@/components/park/clothes/wear";
 import type { CityFigures } from "./figures";
-import { inSight } from "./fewer";
+import { inSight, looking } from "./fewer";
 import { alive, loadFull, walker, wardrobe } from "./full";
 import { carried } from "./carried";
+import { isWoman } from "./cast";
 import { BI } from "@/components/rebuild/athlete/athlete";
 import type { WayName } from "./stances";
 import { ghostly } from "./ghost";
@@ -17,14 +18,16 @@ import { HERS, styleOf, wear, type FigureLook, type FigurePose, type FullPerson 
 /** One of the plain ones: who, and (once they are built) which figure of which shape. */
 export interface Swap { look: FigureLook; figs: CityFigures | null; i: number; box: boolean; pose?: FigurePose | undefined; /** How he stands (figures.ts standsAs): the full one stands the same way. */ way?: WayName | undefined; /** Not out at this hour (comings.ts): the same one is somewhere else then. */ away?: boolean; /** Walks beside a friend: the head turns with the plain one's. */ pal?: boolean }
 
+/** How many of the computer's people have given up their place to a friend who is walking here (friends-town.ts counts them). */
+export const taken = { n: 0, gave: 0 };
+
 const [FAR, KEEP, MOST] = [66, 78, 7];
-const WOMEN = new Set(["sunhat", "student", "twin-b", "teen"]);
 
 /** The same person, in full. */
 export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false, way?: WayName, goes = false): FullPerson {
   // (Out walking: what they have with them, the same as their plain one.)
   const has = goes && !box && !sits && !way ? carried(l.id) : null;
-  const her = WOMEN.has(l.id), small = l.size < 0.8;
+  const her = isWoman(l.id), small = l.size < 0.8;
   const shirt = night ? l.night.shirt : l.shirt, second = (night && l.night.second) || l.second, head = (night && l.night.head) || l.head;
   const hat: Outfit["hat"] = head === "cap" || head === "sun" ? "cap" : head === "back" ? "capback" : head === "beanie" || head === "hood" ? "beanie" : "none";
   // (Which of these somebody is, from their name: the same one near or far, today and tomorrow.)
@@ -42,7 +45,7 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false
         hair: { style, color: l.hair }, beard: { style: !her && l.age > 45 ? "stubble" : "none", color: l.hair }, brow: { style: her ? 7 : 6, color: l.hair }, eye: "#35231a", marks: {},
       },
     },
-    day: o, night: o, ...(sits ? { pose: "b_sit" as const, pack: "nba-offball" as const } : way ? { pose: "i_tall" as const, way } : { pose: "i_tall" as const, walks: 1 as const }), holds: box ? "toolbox" : has?.phone ? "phone" : null, ...(has?.pocket ? { pocketed: true } : {}), arms: has?.pocket ? ["pocket", "side"] : ([["side", "pocket"], ["hip", "side"], ["back", "back"], ["pocket", "pocket"]] as const)[n % 4]!,
+    day: o, night: o, ...(sits ? { pose: "b_sit" as const, pack: "nba-offball" as const } : way ? { pose: "i_tall" as const, way } : { pose: "i_tall" as const, walks: 1 as const }), holds: box ? "toolbox" : has?.phone ? "phone" : has?.bag ? "bag" : null, ...(has?.pocket ? { pocketed: true } : {}), arms: has?.pocket ? ["pocket", "side"] : ([["side", "pocket"], ["hip", "side"], ["back", "back"], ["pocket", "pocket"]] as const)[n % 4]!,
     ...(small ? { head: 1.2 } : her ? { head: 1.08, hands: 0.85, feet: 0.88, close: 0.06 } : { head: 1.04 }),
   };
 }
@@ -67,17 +70,31 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
     const one = all3[n]!.way ? alive(all3[n]!, night, 2) : walker(all3[n]!, night, 2);
     wardrobe.who = was;
     if (s.away !== undefined) made.set(s.look.id, one);
-    keep({ dispose: one.gone });
+    keep({ dispose: () => one.gone() });
     one.ath.root.visible = false;
     ghostly(one.ath.root);
     street.add(one.ath.root);
     all.push({ s, one, on: false, last: new THREE.Vector3(1e9, 0, 0) });
   }
   const at = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), hand = new THREE.Vector3(), said = new Map<object, number>();
-  let first = true, clock = 0;
+  let first = true, clock = 0, given = 0;
   return (_t: number, dt: number) => {
+    // (A friend walking here takes one of the computer's places: somebody not in full just now gives up their full body for good,
+    // and stays the plain one they were. Memory is tight, and this way a friend adds next to none.)
+    for (let i = all.length - 1; given < taken.n && i >= 0; i--) {
+      const a = all[i]!;
+      if (a.on || all.some((o) => o !== a && o.one === a.one)) continue;
+      street.remove(a.one.ath.root);
+      a.one.gone();
+      a.one.gone = () => undefined;
+      all.splice(i, 1);
+      given++;
+      taken.gave++;
+    }
     // (Asked for now: the camera is made after the people.)
     const cam = camOf();
+    // (Which way this street's camera looks. Only Coral Street said so: on the others whoever came near was asked for in Coral's last picture, and vanished.)
+    looking(cam);
     for (const a of all) if (a.on && a.s.away) (a.on = false), (a.one.ath.root.visible = false);
     const here = all.filter((a) => a.s.figs && !a.s.away).map((a) => {
       const w = a.s.figs!.where(a.s.i);
@@ -91,7 +108,7 @@ export async function nearFar(list: readonly Swap[], night: boolean, keep: (o: {
     // (All places taken: the farthest one nobody sees gives theirs to somebody well nearer, so those left behind never hold up those ahead.)
     for (const q of here.sort((p, n) => p.d - n.d)) {
       if (q.a.on || q.d >= FAR || !q.unseen) continue;
-      if (full >= MOST) {
+      if (full >= MOST - taken.n) {
         const out = [...here].reverse().find((o) => o.a.on && o.unseen && o.d > q.d + 12);
         if (!out) continue;
         (set(out.a, false), full--);

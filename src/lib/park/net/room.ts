@@ -184,8 +184,10 @@ const cleanName = (v: unknown): string =>
  */
 export const FOOT_ROOM = "lot";
 const isFoot = (foe: string) => foe.startsWith(`${FOOT_ROOM}-`);
+/** The City walked with a friend (net/city-friends.ts): the room's `foe` is this, and it holds two. */
+export const CITY_ROOM = "city";
 const holds = (foe: string, versus: boolean) =>
-  isFoot(foe) ? 2 : versus ? ROOM.seats * 2 : ROOM.seats;
+  isFoot(foe) || foe === CITY_ROOM ? 2 : versus ? ROOM.seats * 2 : ROOM.seats;
 
 export interface RoomOptions {
   wire: Wire;

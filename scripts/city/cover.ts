@@ -13,15 +13,23 @@ export const COVER_MOST = 15000;
 export function cover(): { lift(): void } {
   // (In the app the page already stands there with its words: public/park-town.html.)
   const el = document.getElementById("wait") ?? document.body.appendChild(Object.assign(document.createElement("div"), { id: "wait", textContent: "Loading Banner Bay" }));
-  el.style.cssText = "position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#0d1320;color:#f3e6cc;font:700 18px system-ui,sans-serif;letter-spacing:.08em;animation:none;touch-action:none";
+  // (A picture of the town behind the words, so what is coming is seen; how far it has come is said in figures under the bar.)
+  el.style.cssText = "position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:flex-end;padding-bottom:calc(env(safe-area-inset-bottom) + 72px);box-sizing:border-box;text-shadow:0 1px 4px #000;background:linear-gradient(rgba(13,19,32,.1) 45%,rgba(13,19,32,.92) 82%),url(/town-cover.webp) center/cover #0d1320;color:#f3e6cc;font:700 18px system-ui,sans-serif;letter-spacing:.08em;animation:none;touch-action:none";
   const bar = document.createElement("div"), fill = document.createElement("div");
   bar.style.cssText = "width:min(240px,60vw);height:6px;border-radius:3px;background:rgba(243,230,204,.18);overflow:hidden";
   fill.style.cssText = "height:100%;width:100%;background:#f0b84a;transform-origin:left;transform:scaleX(0);transition:transform 3s cubic-bezier(.1,.6,.3,1)";
   bar.append(fill);
-  el.append(bar);
+  const far = document.createElement("div");
+  far.style.cssText = "font-size:14px;opacity:.9";
+  el.append(bar, far);
   // (Toward the step that is coming, slowly: the longest wait, the shaders, is one step, and a bar that stands still looks stuck.
   // A transform keeps moving while the page is busy.)
-  const move = () => void (fill.style.transform = `scaleX(${Math.min(1, (town.steps.length + 1) / STEPS)})`);
+  const move = () => {
+    const part = Math.min(1, (town.steps.length + 1) / STEPS);
+    fill.style.transform = `scaleX(${part})`;
+    // (The last of it is the shaders: it never says 100 while it still waits.)
+    far.textContent = `${Math.min(99, Math.round(part * 100))}%`;
+  };
   const mark = town.mark;
   town.mark = (what) => (mark(what), move());
   move();

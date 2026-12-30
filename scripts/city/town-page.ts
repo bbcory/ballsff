@@ -51,6 +51,8 @@ Object.assign(window, { TOWN: { town, times } });
 const straight = q.has("at") || q.has("place"), field = q.get("place") === "field";
 if (straight) dark.style.opacity = "1";
 const over = cover();
+// (The street he starts on, if it isn't Coral Street: its files are asked for now, beside Coral's, and not after them.)
+if (field) void Promise.all([import("./soft").then((m) => m.softFile("field")), import("./football-scene")]).catch(() => undefined);
 await import("./corner");
 const size = () => window.innerWidth > 50 && window.innerHeight > 50 && town.size?.(window.innerWidth, window.innerHeight);
 window.addEventListener("resize", size);
@@ -95,30 +97,30 @@ const getHoops = () =>
     () => (town.mark("Hoops Street"), (times["hoops"] = Math.round(performance.now() - t0))),
     (e) => ((hoops = null), Promise.reject(e)),
   ));
-// (Hoops Street first: it says when the football side stands.)
+// (hoops.ts first: it says when the football side stands. Where he starts there, it leaves Hoops Street unbuilt.)
 const getFoot = () => (foot ??= getHoops().then(() => import("./football")).catch((e) => ((foot = null), Promise.reject(e))));
 town.fetch = (to) => void (to === "field" ? getFoot() : to === "hoops" ? getHoops() : null)?.catch(() => undefined);
 // (Waited for under the cover. A download that hangs must not shut the town for good: cover.ts says when.)
 await Promise.race([town.later?.().then(() => town.mark("the eight in full")), new Promise((ok) => setTimeout(ok, Math.max(0, COVER_MOST - (performance.now() - t0))))]);
-over.lift();
 times["coral"] = Math.round(performance.now() - t0);
 document.title = "walk";
 report.up();
+// (A career comes straight to another street: the cover stays until that one stands, never a black screen with only the thumb's pad.)
 if (field) {
   await getFoot();
   await town.beside?.("field");
   town.at = "field";
   town.come.field?.(NaN, null);
-  dark.style.opacity = "0";
 } else if (straight) {
   await getHoops();
   town.at = "hoops";
   town.come.hoops?.(NaN, null);
-  dark.style.opacity = "0";
 }
+dark.style.opacity = "0";
+over.lift();
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
 // reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). At once: at a run he is at the top two seconds after the cover lifts.
-else void getFoot().catch(() => undefined);
+if (!field && !straight) void getFoot().catch(() => undefined);
 // (He is where he will stand: the screen around the page may take its cover off.)
 try {
   if (window.parent !== window) (window.parent as unknown as { BB_TOWN?: { walking?: () => void } }).BB_TOWN?.walking?.();
@@ -126,3 +128,16 @@ try {
   // (Somebody else's page around it.)
 }
 document.title = "done";
+// Somebody is walking with a friend (components/park/city-friends.tsx puts it on the window around this page): only then is any of it fetched.
+if (window.parent !== window) {
+  const told = () => (window.parent as unknown as { BB_TOWN?: { friends?: import("@/lib/park/net/city-friends").Walking } } | null)?.BB_TOWN?.friends;
+  const wait = window.setInterval(() => {
+    try {
+      if (!told()) return;
+    } catch {
+      return window.clearInterval(wait);
+    }
+    window.clearInterval(wait);
+    void import("./friends-town").then((m) => m.friendsIn(told)).catch(() => undefined);
+  }, 500);
+}

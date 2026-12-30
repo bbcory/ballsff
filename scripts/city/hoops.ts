@@ -1,7 +1,9 @@
 // The basketball part of town as pictures: /hoops.html?place=street|gym&hour=day|night&w=844&h=390 (corner-serve.ts serves it, hoops-shot.ts takes
 // them). live=1 keeps drawing. walk=1: a thumb on the left, or the arrow keys, walks him; at the Cage, the Old Gym
 // and the Shore "Go in" opens the real game, and he comes out at the same door. When it is done the page's title says "done" and window.STATS has the draws, triangles and memory of the last picture.
-import { nextAt } from "./next-mark";
+import { fitted, sliced } from "./slice";
+import { SIGN_TOP } from "./out";
+import { nextAt, second } from "./next-mark";
 import { ElsewhereTale } from "./elsewhere-tale";
 import * as THREE from "three";
 import { sunPass } from "./sun";
@@ -27,16 +29,16 @@ import { GYM_ST, HOOPS_ST, outOf, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
 import { CAM, goes, paceOf, press, pressing, putAt, turnTo, type Post } from "./walk-map";
 import { ghostAt, ghostly } from "./ghost";
-import { backOf, camOf, youWalk, turned } from "./you-walk";
+import { backOf, camOf, youWalk, turned, UP_TIP } from "./you-walk";
 import { skateboard } from "./board-street";
 import { follows } from "./board-ride";
 import { FULL, NEAR } from "./people";
 import { softFor, softStreet, softly } from "./soft";
-import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
+import { across, bent, leaves, MEET, saysWay, shadersOf, town, waiter, waitSays, within } from "./town";
 import { Body } from "./you-body";
 import { streetBall } from "./street-ball-play";
 import { him } from "./notice";
-import { touching } from "./strollers";
+import { touching, SOMEBODY } from "./strollers";
 import { cityYou } from "./city-you";
 
 const q = new URLSearchParams(location.search);
@@ -130,20 +132,19 @@ async function stand(id: Id, rest?: () => Promise<void>) {
 }
 type Stand = Awaited<ReturnType<typeof stand>>;
 const t0 = performance.now();
-/** (With Coral Street walked in front of it: a few milliseconds of it between the pictures.) */
-const breath = () => {
-  let since = performance.now();
-  return async () => {
-    if (performance.now() - since < 5) return;
-    await new Promise((ok) => requestAnimationFrame(ok));
-    since = performance.now();
-  };
-};
-let now = await stand(q.get("place") === "gym" ? "gym" : "street", town.on ? breath() : undefined);
+/**
+ * (With Coral Street walked in front of it: a few milliseconds of it between the pictures, more while they come on time. Behind the cover nobody
+ * plays, so there it is large pieces: slice.ts.)
+ */
+const breath = () => (document.title === "done" ? fitted() : sliced(220));
+/** He starts in the football part: no street of this kind is built for that, only to be let go again. It comes when he walks up to it. */
+const afield = town.on && q.get("place") === "field";
+let now = (afield ? null : await stand(q.get("place") === "gym" ? "gym" : "street", town.on ? breath() : undefined)) as Stand;
 stats["firstMs"] = Math.round(performance.now() - t0);
-Object.assign(stats, now.place.counts);
+Object.assign(stats, now?.place.counts);
 
-const view = W > Ht ? now.place.cam.wide : now.place.cam.tall;
+// (Without a street yet: where the camera and he are is set when he walks into it; only how wide it sees matters here.)
+const view = (now ? (W > Ht ? now.place.cam.wide : now.place.cam.tall) : { fov: W > Ht ? 42 : 64, from: [0, 6, 34], to: [0, 8, -46], you: [0, 0, 14, Math.PI] }) as Stand["place"]["cam"]["wide"];
 
 let you: { at: [number, number, number]; /** Into the street he has come to. */ into(s: THREE.Scene): void; put(x: number, y: number, z: number, heading: number): void; step(dt: number, speed: number): void; hands?(): Body | undefined } | null = null;
 // The player in front, as on the first corner. (In one town with it: the very same one, in what he has on.)
@@ -222,30 +223,33 @@ let nextId: Id | "coral" | null = town.on ? "coral" : null;
 let building: Id | "coral" | null = null;
 /** near=90: the next street only from so many feet on (to try letting go and building with two streets). */
 const NEAR_BY = num("near", 1e9);
+/** When a street last failed to be built: not tried again at once (town.ts waiter says so meanwhile, and he can turn around). */
+let failed = -Infinity;
 async function ready(id: Id | "coral" | null) {
-  if (building || nextId === id) return;
+  if (building || nextId === id || (id && performance.now() - failed < 3000)) return;
   if (nextId === "coral") town.coral?.gone();
   if (next?.id === "street") letCage();
   next?.gone();
   next = nextId = null;
   if (!id) return;
   building = id;
-  let since = performance.now();
-  const t = since;
+  const t = performance.now();
   /** The longest pieces of it (ms), for STATS. */
   const pieces: [string, number][] = [];
-  const rest = async () => {
-    if (performance.now() - since < 5) return;
-    pieces.push([new Error().stack?.split("\n")[2]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "", Math.round(performance.now() - since)]);
-    await new Promise((ok) => requestAnimationFrame(ok));
-    since = performance.now();
-  };
-  if (id === "coral") {
-    await town.coral?.build(rest);
-    draw();
-  } else await other(id, rest, pieces);
-  nextId = id;
-  building = null;
+  const rest = fitted((ms) => void pieces.push([new Error().stack?.split("\n")[3]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "", Math.round(ms)]));
+  try {
+    if (id === "coral") {
+      await town.coral?.build(rest);
+      draw();
+    } else await other(id, rest, pieces);
+    nextId = id;
+  } catch (e) {
+    failed = performance.now();
+    console.error("a street was not built", id, e);
+    return;
+  } finally {
+    building = null;
+  }
   (stats["built"] ??= [] as unknown[]) && (stats["built"] as unknown[]).push([id, Math.round(performance.now() - t), pieces.sort((a, b) => b[1] - a[1]).slice(0, 8)]);
 }
 async function other(id: Id, rest: () => Promise<void>, pieces: [string, number][]) {
@@ -264,24 +268,22 @@ async function other(id: Id, rest: () => Promise<void>, pieces: [string, number]
   next = s;
 }
 /** What stands beside Coral Street, while he is there or in the football part: one of the two, never both. */
-let beside: "hoops" | "field" = "hoops";
+let beside: "hoops" | "field" | null = afield ? null : "hoops";
 if (town.on) {
   town.there.hoops = () => beside === "hoops" && !building;
   town.there.field = () => beside === "field" && !building;
   town.beside = async (part) => {
-    if (part === "coral" || building || beside === part || town.at !== "coral" || nextId !== "coral" || !town.field) return;
+    if (part === "coral" || building || beside === part || town.at !== "coral" || nextId !== "coral" || !town.field || performance.now() - failed < 3000) return;
     building = "street";
+    try {
     const t = performance.now();
-    let since = t, worst = 0;
-    const rest = async () => {
-      if (performance.now() - since < 5) return;
-      worst = Math.max(worst, performance.now() - since);
-      await new Promise((ok) => requestAnimationFrame(ok));
-      since = performance.now();
-    };
+    let worst = 0;
+    const rest = document.title === "done" ? fitted((ms) => void (worst = Math.max(worst, ms))) : sliced(220);
     if (part === "field") {
       letCage();
-      now.gone();
+      now?.gone();
+      // (Nor held: with all its shapes' numbers it stayed in memory for as long as the football part was being built, and after.)
+      now = null as never;
       await town.field.build(rest);
     } else {
       town.field.gone();
@@ -295,15 +297,21 @@ if (town.on) {
     }
     if (town.at === "coral") town.draw?.();
     beside = part;
-    building = null;
     (stats["built"] ??= [] as unknown[]) && (stats["built"] as unknown[]).push([part, Math.round(performance.now() - t), Math.round(worst)]);
+    } catch (e) {
+      // (Neither stands now: the one before was let go for it. Tried again, from the start.)
+      [beside, failed] = [null, performance.now()];
+      console.error("a street was not built", part, e);
+    } finally {
+      building = null;
+    }
   };
 }
 if (town.on)
   // (Nothing is built again: what stands goes through evening and morning by itself, day-parts.ts. Who is out there is of the hour it is built at, next time.)
   town.turned = async () => void (night = !!town.night);
 /** (The one he comes into from Coral Street has to have been drawn once too, out of sight.) */
-if (town.on) {
+if (town.on && now) {
   await shadersOf(r, picture?.target ?? null, now.scene, cam, now.scene, !night);
   now.place.tick(num("t", 40));
   seen(now);
@@ -337,7 +345,7 @@ const count = () => {
 };
 if (!town.on) count();
 /** What the graphics chip holds right now. */
-(window as unknown as { INFO: () => unknown }).INFO = () => ({ shapes: r.info.memory.geometries, pictures: r.info.memory.textures, streets: nextId ? [beside === "field" ? "field" : now.id, nextId] : [now.id], building });
+(window as unknown as { INFO: () => unknown }).INFO = () => ({ shapes: r.info.memory.geometries, pictures: r.info.memory.textures, streets: nextId ? [beside === "field" ? "field" : now?.id, nextId] : [now?.id], building });
 if (!town.on) document.title = "done";
 if (LIVE) {
   let last = performance.now();
@@ -359,7 +367,7 @@ if (LIVE) {
 
   /** Walking: the thumb, what holds him, the camera behind him, the ring at the Cage's gate and its button. */
   function strolls(u: NonNullable<typeof you>) {
-    let map = walksOn(now.street);
+    let map = (now ? walksOn(now.street) : null) as ReturnType<typeof walksOn>;
     /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
     const me = { eye: Math.PI, x: u.at[0], z: u.at[1], heading: u.at[2], yaw: Math.PI, back: CAM.back as number };
     const round = pressing();
@@ -371,7 +379,7 @@ if (LIVE) {
     };
     const enter = el("button", "right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));min-width:132px;height:64px;border:0;border-radius:16px;background:#f0b84a;color:#20242c;font:800 20px system-ui,sans-serif;display:none;box-shadow:0 4px 18px rgba(0,0,0,.4)") as HTMLButtonElement;
     enter.textContent = "Go in";
-    const sign = el("div", "left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap");
+    const sign = el("div", `left:50%;top:${SIGN_TOP};transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;width:max-content;max-width:calc(100vw - 132px);text-align:center`);
     const cv = r.domElement;
     const hand = youWalk(cv);
     /** The skateboard (board-on.ts), and the picture as wide as it is on foot. */
@@ -459,6 +467,7 @@ if (LIVE) {
     };
     // Coral Street, past the top of this one: out there, and in again from there.
     let way = "";
+    const [atEnd, atCorner] = [waiter(), waiter()];
     const leave = () => {
       drop();
       [here, enter.style.display, sign.style.display] = [null, "none", "none"];
@@ -494,7 +503,7 @@ if (LIVE) {
         if (Number.isFinite(x)) {
           // (It is Hoops Street that stands beside Coral Street, always.)
           map = walksOn(now.street);
-          const [ax, az] = putAt(across(x), MEET.hoops.into, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), map.free);
+          const [ax, az] = putAt(across(x), MEET.hoops.into, now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), map.free);
           Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back });
           hand.look(Math.PI);
           bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
@@ -505,7 +514,7 @@ if (LIVE) {
       };
     /** A scene of his career that waits before the Cage (elsewhere-tale.ts). */
     const cageTale = new ElsewhereTale("THE CAGE", {
-      scene: () => now.scene, night: () => night, me, wide: () => W > Ht,
+      scene: () => now?.scene as THREE.Scene, night: () => night, me, wide: () => W > Ht,
       view: (v) => {
         cam.position.set(...v.from);
         cam.lookAt(...v.to);
@@ -514,7 +523,7 @@ if (LIVE) {
       },
       behind: () => {
         const c = camOf(me.x, now.street.y(me.x, me.z), me.z, me.yaw, hand.view(0).pitch, me.back, map.seat);
-        if (Ht > W) c.to[1] -= 9.4;
+        if (Ht > W) c.to[1] -= UP_TIP;
         return { from: c.from, to: c.to, deg: foot.fov };
       },
       turn: (yaw) => (hand.look(yaw), (me.yaw = yaw)),
@@ -564,9 +573,10 @@ if (LIVE) {
       });
     };
     enter.onclick = goIn;
+    town.court = { scene: () => (now?.id === "street" ? now.scene : null), ground: (x, z) => now.street.y(x, z), gate: () => (!inside && here?.id === "cage" ? "cage" : "") };
     window.addEventListener("keydown", (e) => (e.key === "Enter" ? goIn() : undefined));
     // Out of the gate again.
-    const from = now.street.doors.find((d) => d.id === q.get("at"));
+    const from = now?.street.doors.find((d) => d.id === q.get("at"));
     if (from) (Object.assign(me, { x: from.x - 1, z: from.z, ...outOf(from.id) }), hand.look(me.yaw));
     (window as unknown as Record<string, unknown>)[town.on ? "WALK_HOOPS" : "WALK"] = me;
     return (dt: number, t: number) => {
@@ -580,13 +590,14 @@ if (LIVE) {
       me.yaw = view.yaw;
       clock = t;
       const want = turning || now.ball?.still() ? (hand.stop(), 0) : hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
-      const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 }));
-      const walkers: Post[] = now.place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
+      const others: Post[] = now.place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY }));
+      const walkers: Post[] = now.place.walkers(num("t", 40) + t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }));
       if (now.ball) others.push({ name: "the kid", x: now.ball.kid()[0], z: now.ball.kid()[1], r: 0.6 });
       now.place.about.may = (x, z) => map.free(x, z);
       const all = [...others, ...walkers.filter((w) => !touching(w, me))];
       let went = 0;
       skate?.shows(!now.ball?.still(), me, foot.v);
+      const before = [me.x, me.z] as const;
       if (skate?.on) went = skate.step(me, turning ? 0 : dt, p.much > 0 ? goes(p, me.eye) : null, p.much, { step: (x, z, dx, dz, keep) => map.walk(x, z, dx, dz, all, keep), y: now.street.y }, [...now.street.posts, ...all]);
       else if (want > 0.05 && dt > 0) {
         const way = p.much > 0 ? goes(p, me.eye) : me.heading;
@@ -594,8 +605,19 @@ if (LIVE) {
       }
       if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => map.walk(x, z, dx, dz, all, keep));
       const out = now.street.exits.find((e) => me.x > e.from.x0 && me.x < e.from.x1 && me.z > e.from.z0 && me.z < e.from.z1);
-      if (out) corner(out);
-      if (town.on && now.id === "street" && leaves("hoops", me.z)) leave();
+      // (The same rule between Hoops Street and Gym Street: till the other stands he stays where he was, this side of the way through.)
+      let closed = "";
+      if (out) {
+        const how = atCorner(next?.id === out.to && !building, performance.now());
+        if (how === "over") corner(out);
+        else (closed = waitSays(out.to, how)), ([me.x, me.z] = before), void ready(out.to);
+      }
+      // (Over only once Coral Street stands: town.ts waiter.)
+      const shut = town.on && now.id === "street" && me.z > MEET.hoops.out - 1 ? atEnd(town.there.coral?.() !== false, performance.now()) : "over";
+      if (town.on && now.id === "street" && leaves("hoops", me.z)) {
+        if (shut !== "over") me.z = MEET.hoops.out;
+        else leave();
+      }
       const y = now.street.y(me.x, me.z);
       foot.v = went;
       if (skate?.on) skate.draw(u, now.scene, me, y, dt);
@@ -604,7 +626,8 @@ if (LIVE) {
       him(me.x, y, me.z);
       ghostAt(me.x, y, me.z);
       const mine = now.id === "gym" && nextAt("gym", now.scene, me.x, me.z, t, sign.style.display === "block" && sign.style.visibility !== "hidden");
-      enter.style.visibility = sign.style.visibility = mine ? "hidden" : "";
+      sign.style.visibility = mine ? "hidden" : "";
+      second(enter, mine, "Pickup game, not kept");
       const wants = backOf(me.x, me.z, me.yaw, map.seat);
       me.back = follows(me.back, wants, dt, !!skate?.on);
       const ride = skate?.sees(dt);
@@ -614,7 +637,7 @@ if (LIVE) {
         wider(ride.wide);
       }
       me.eye = c.seen;
-      if (Ht > W) c.to[1] -= 9.4;
+      if (Ht > W) c.to[1] -= UP_TIP;
       // A shot: the picture turns calmly so that the rim, the ball and he are in it, once, and back after.
       const rim = now.ball?.aimed(t) ?? null;
       if (rim && (rim !== atRim || turnedTo < 0.02)) {
@@ -644,7 +667,7 @@ if (LIVE) {
         besides.set(me.x, y + 4, me.z).project(cam);
         gauge.style.transform = `translate(${Math.min(window.innerWidth - 24, ((besides.x + 1) / 2) * window.innerWidth + 52)}px,${((1 - besides.y) / 2) * window.innerHeight - 90}px)`;
       }
-      const on = town.on && !turning && town.at === "hoops" && now.id === "street" ? cageTale.sign() ? cageTale.sign() : saysWay("hoops", me.x, me.z, me.heading, () => true) : "";
+      const on = closed ? closed : town.on && !turning && town.at === "hoops" && now.id === "street" ? cageTale.sign() ? cageTale.sign() : saysWay("hoops", me.x, me.z, me.heading, () => town.there.coral?.() !== false, shut === "long") : "";
       if (on !== way) {
         [way, sign.textContent, sign.style.display] = [on, on, on ? "block" : "none"];
         // (Said for three seconds: a door's words, written since, stay.)

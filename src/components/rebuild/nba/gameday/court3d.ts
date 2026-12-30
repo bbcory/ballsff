@@ -53,6 +53,7 @@ import { RUN } from "@/lib/park/game/rules";
 import { STUNT } from "@/lib/rebuild/nba/play/stunts";
 import type { TallCamera } from "./arcade-camera";
 import { allOfIt, DOWN, leftBehind } from "./left-behind";
+import { SwingHolds, wanted } from "./swing-holds";
 import { six } from "./arcade-six";
 import { houseSays } from "../../gameday/audio/house";
 import { flowing } from "@/lib/rebuild/nba/play/flow";
@@ -474,6 +475,8 @@ const GRADE_COLOR: Record<"perfect" | "good" | "ok" | "early" | "late", number> 
 
 /** Seconds the camera takes to come round to the other basket when the game doesn't stop for it (`ArcadeRules.flow`). */
 const TURN = 1.05;
+/** How far along the way round the aim looks for him (seconds): he is leaned to before he is at the edge (swing-holds.ts). */
+const LOOKS_ON = 0.1;
 /** ...and how long it stays on his own dunk first: until he is on his feet. */
 const SLAM_SEEN = 0.5;
 /** Walking the ball back up top: so far from his spot he turns round (feet). */
@@ -585,6 +588,9 @@ export class Court3D {
   private readonly behindLook = new THREE.Vector3();
   /** How far it has gone over to holding him, the ball and the basket when he is left behind (left-behind.ts), and the lens it had. */
   private behindHim = 0;
+  private readonly swingHolds = new SwingHolds();
+  /** Where the way round has the camera, now and in a moment: place and what it looks at. */
+  private readonly onWay = { now: new THREE.Vector3(), at: new THREE.Vector3(), look: new THREE.Vector3(), m: new THREE.Matrix4() };
   private lens = 0;
   /** The same, as it was laid on the camera (scene): what the camera does by itself is without it. */
   private readonly slidBy = new THREE.Vector3();
@@ -1281,6 +1287,33 @@ export class Court3D {
   }
 
   /** A spot in the game's view, in the scene. */
+  /** On the way round to the other basket the aim leans to him and the lens opens a little (swing-holds.ts). The camera's own way is as it was. */
+  private holdsOnSwing(r: Rig | undefined, dt: number) {
+    const hold = this.swingHolds;
+    let to: [number, number, number] | null = null;
+    if (this.turnAt && r) {
+      const { now, at, look, m } = this.onWay;
+      // (Where the camera will be: the way round a moment on, with whatever else has moved it since kept.)
+      at.add(this.tmp.subVectors(this.cam.position, now));
+      m.lookAt(at, look, this.cam.up).setPosition(at).invert();
+      const { x, z } = r.root.position;
+      const head = r.headAt(this.tmp2);
+      const spots = [this.tmp.set(x, 0, z).applyMatrix4(m).clone(), this.tmp.set(head.x, head.y + 0.8, head.z).applyMatrix4(m).clone()];
+      to = wanted(spots, Math.tan((this.cam.fov * Math.PI) / 360) / this.cam.zoom, this.cam.aspect);
+    }
+    hold.step(to, Math.min(dt, 1 / 30));
+    const [right, up, wide] = hold.at;
+    this.cam.rotateY(-right);
+    this.cam.rotateX(up);
+    this.cam.zoom /= wide;
+    this.cam.updateProjectionMatrix();
+  }
+
+  private hideBehind(five: boolean) {
+    const z = this.cam.position.z;
+    this.hoops.forEach((h, i) => (h.visible = !(five && (i === 0 ? z < 12 : z > CT.len - 12))));
+  }
+
   private wx(x: number) {
     return this.flip ? -X(x) : X(x);
   }
@@ -3300,10 +3333,6 @@ export class Court3D {
       }
     }
     this.snap = false;
-    // Bringing the ball up, the camera is behind the basket he just left: that basket and its stand come out of the
-    // picture so they don't sit on top of the man with the ball.
-    const behind = five && from.z > CT.len - 12;
-    this.hoops.forEach((h, i) => (h.visible = !(behind && i === 1 - this.end && !(this.turnAt && this.swing < this.stay))));
     // Everything above is in the attacking team's view; turn it to face the right basket (about center court).
     if (this.turnAt) this.yaw = 0;
     else this.yaw *= Math.exp(-dt * 5.2);
@@ -3325,11 +3354,20 @@ export class Court3D {
       const { from, look, way } = this.turnAt;
       const u = clamp((this.swing - this.stay) / TURN, 0, 1);
       const s = u * u * u * (u * (u * 6 - 15) + 10);
+      // (The same way, a moment on: what `holdsOnSwing` aims by.)
+      const v = clamp((this.swing + LOOKS_ON - this.stay) / TURN, 0, 1);
+      const on = v * v * v * (v * (v * 6 - 15) + 10);
+      const way2 = this.onWay;
+      way2.at.lerpVectors(from, this.cam.position, on);
+      way2.at.x += way * Math.sin(Math.PI * on) * 33;
+      way2.at.y += Math.sin(Math.PI * on) * 17;
+      way2.look.lerpVectors(look, this.looked, on);
       this.cam.position.lerpVectors(from, this.cam.position, s);
       this.cam.position.x += way * Math.sin(Math.PI * s) * 33;
       this.cam.position.y += Math.sin(Math.PI * s) * 17;
       // (...and under the gym's roof beams.)
       this.looked.lerpVectors(look, this.looked, s);
+      way2.now.copy(this.cam.position);
       // What a thumb means is what the picture shows, all the way round (`steer`).
       if (u >= 1) this.turnAt = null;
       else {
@@ -3338,6 +3376,10 @@ export class Court3D {
         this.yaw = Math.atan2(Math.sin(d), Math.cos(d));
       }
     }
+    // Bringing the ball up, the camera is behind the basket he just left: that basket and its stand come out of the
+    // picture so they don't sit on top of the man with the ball. By where the camera really is, after every turn of it:
+    // asked before the turn, a swing that began far back left the other basket filling the picture.
+    this.hideBehind(five);
     if (this.intro < 0) this.intro = this.arena && sim.game && !sim.opts.start && sim.n < 20 ? 0 : 9;
     const opening = this.intro < 1.9;
     // 0 → 1, most of the way there early, so the floor is square to the thumbs almost at once.
@@ -3364,6 +3406,7 @@ export class Court3D {
     // Arcade: whoever is you is whole in the picture, his feet and his ring too, and clear of a phone's round corners. The picture slides over by as
     // much as that takes and back when it doesn't; it never turns.
     if (this.loud && me && !this.staged && !this.night && this.rigs[me.i]) this.holdsHim(this.rigs[me.i]!, dt, opening, there && !this.turnAt, this.park(sim) ? (b.state === "held" && b.holder !== me.i && this.rigs[b.holder] ? [this.rigs[b.holder]!] : []) : undefined, this.park(sim) ? undefined : -DOWN);
+    if (this.loud && !this.staged && !this.night && !this.park(sim)) this.holdsOnSwing(me && this.rigs[me.i], dt);
     if (this.staged) {
       this.cam.position.set(...this.staged.at);
       this.cam.zoom = 1;

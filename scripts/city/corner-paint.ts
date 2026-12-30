@@ -659,7 +659,7 @@ export function cuts(a: Atlas): Cuts {
     for (let i = 0; i < 40; i++) {
       const u = i / 39;
       const x = 8 + u * (w - 20);
-      const len = h * 0.49 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.12)) * (1 - u * 0.35) * (0.86 + 0.14 * ((i * 7) % 5) / 4);
+      const len = h * 0.49 * Math.sin(Math.PI * Math.min(0.93, u * 1.15 + 0.12)) * (1 - u * 0.35) * (0.86 + 0.14 * ((i * 7) % 5) / 4);
       for (const s of [-1, 1]) {
         const lit = c.createLinearGradient(x, h / 2, x + 26, h / 2 + s * len);
         lit.addColorStop(0, ["#2c5f30", "#35702f", "#275628", "#3c7a32"][(i + (s > 0 ? 1 : 0)) % 4]!);

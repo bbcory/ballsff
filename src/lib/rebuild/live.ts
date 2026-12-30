@@ -162,6 +162,13 @@ export function startCall(save: RebuildSave, mode: CallMode): CallSession | null
     },
   });
   game.advance();
+  // (The app was closed with a down in the air: that down is the coordinators', not his to run again.)
+  if (game.waiting && save.call.snapped === answers.length) {
+    delete save.call.snapped;
+    answers.push(null);
+    game.answer(null);
+    game.advance();
+  }
   return { game, g, side, mode: m };
 }
 
@@ -181,6 +188,28 @@ export function completeCall(save: RebuildSave, s: CallSession): GameResult {
   applyResult(save, s.g, res, home, away);
   delete save.call;
   return res;
+}
+
+/** A called game that was opened and nothing more: no call made, and the field still where the kickoff found it. */
+export function untouchedCall(save: RebuildSave): boolean {
+  const c = save.call;
+  const g = c && save.schedule.find((x) => x.id === c.g);
+  if (!c || !g || isPlayed(g) || c.answers.length || c.snapped !== undefined) return false;
+  const side: 0 | 1 = g.h === save.team ? 0 : 1;
+  const { home, away, opts } = setup(save, g);
+  const mode = (c.mode ?? "moments") as CallMode;
+  let lastOff: 0 | 1 | null = null;
+  const game = new Game(home, away, makeRng(mixSeed(save.seed, g.id)), {
+    ...opts,
+    ask: (q) => {
+      if (q.side !== side) return null;
+      const newDrive = q.kind === "def" && lastOff !== q.off;
+      if (q.kind !== "fourth" && q.kind !== "kick") lastOff = q.off;
+      return asks(mode, q, 0, newDrive, !!c.k) ? undefined : null;
+    },
+  });
+  game.advance();
+  return !!game.waiting && game.plays.every((p) => p.k === "ko") && !game.score[0] && !game.score[1];
 }
 
 /** Leaving mid-game (or a stale call when the save loads): replay the calls made, coordinators call the rest. */

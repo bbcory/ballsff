@@ -2,6 +2,8 @@
  * Rebuild MLB — a franchise save on screen: the shell, the five tabs, and the sheets that open over them.
  * Mounted by routes/rebuild.$slot.tsx for baseball slots ("m0"…), so baseball needs no route file of its own.
  */
+import { GameWaiting } from "@/components/rebuild/game-waiting";
+import { mlbClear, mlbWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
 import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
@@ -32,9 +34,9 @@ export interface MlbSearch {
 export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSearch; go: (next: Partial<MlbSearch>, replace?: boolean) => void }) {
   const { save, version, update, work, roll, busy } = useMlbSave(slot);
   const managing = search.call === "full";
-  // A game left open (app closed, back button): the bench coach finishes it. It can't be restarted.
+  // A game left open (app closed, back button) waits for him (lib/rebuild/waiting.ts); one the season has moved past is only cleared away.
   useEffect(() => {
-    if (save && save.call && !managing) update((s) => void finishManaged(s));
+    if (save && save.call && !managing && !mlbWaiting(save)) update((s) => void mlbClear(s));
   }, [save, managing, update]);
   const tab = search.tab;
   useEffect(() => {
@@ -67,6 +69,7 @@ export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSe
 
   return (
     <RebuildShell title={team.n} subtitle={`${save.season} · ${whenOf(save)}`} team={{ c: team.c, c2: team.c2 } as never} bottom={bottom} focus noGame={save.phase !== "season" && save.phase !== "post"}>
+      {!managing && mlbWaiting(save) && <GameWaiting coaches="bench coach" onGo={() => go({ call: "full" })} onFinish={() => update((s) => void finishManaged(s))} />}
       <div className="mb" data-v={version}>
         {tab === "hub" && <MlbHome save={save} update={update} work={work} roll={roll} busy={busy} openPlayer={openPlayer} openGame={openGame} go={(n) => go({ ...n })} manage={manage} />}
         {tab === "team" && <TeamTab save={save} view={TEAM_VIEWS.includes(v as TeamView) ? (v as TeamView) : "lineup"} setView={(x) => go({ view: x }, true)} update={update} openPlayer={openPlayer} />}

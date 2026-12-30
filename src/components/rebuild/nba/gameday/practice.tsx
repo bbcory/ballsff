@@ -1699,7 +1699,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {/* What the thumbs do with his back to him, for as long as he is posting. */}
         {clean && !final && posts === "on" && (
           <div
-            className={`pointer-events-none absolute bottom-[188px] w-[190px] rounded-lg bg-background/85 px-3 py-2 ${small("text-[13px]")} font-bold leading-snug`}
+            className={`pointer-events-none absolute z-20 bottom-[188px] w-[214px] rounded-lg border border-border bg-background px-3 py-2 shadow-lg ${small("text-[13px]")} font-bold leading-snug`}
             style={{ right: "calc(var(--side-r, 0px) + 92px)" }}
           >
             <div>Stick in: back him down</div>

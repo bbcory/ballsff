@@ -25,7 +25,7 @@ import { corner, shadowOf, SUN, type CornerOf } from "./corner-scene";
 import { CornerSound } from "./corner-sound";
 import { Feet, floorAt, followSetting, type Body as Treader } from "./city-steps";
 import { dripRoom } from "./drip-room";
-import { HOME_IN, buildHome, type Home } from "./his-walk";
+import { HOME_IN, WIDE, buildHome, type Home } from "./his-walk";
 import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { type CityYou, cityYou } from "./city-you";
 import { asParent, cityHome } from "./city-home";
@@ -46,7 +46,7 @@ import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, sunOf, 
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly, wholeAt } from "./ghost";
 import { softFor, softStreet, softly } from "./soft";
-import { backOf, camOf, youWalk, turned, type You } from "./you-walk";
+import { backOf, camOf, youWalk, turned, type You, UP_TIP } from "./you-walk";
 import { skateboard, type Skate } from "./board-street";
 import { boxOf, EDGES } from "./board-edges";
 import { follows } from "./board-ride";
@@ -58,7 +58,7 @@ import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { exchange, hourOf, keep, pick as talkPick, recall, said as noted, type Told } from "@/lib/city/talk";
 import { TALK } from "@/lib/city/talk-words";
 import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
-import { type Box, Speech, readTime, split } from "./speech";
+import { answering, type Box, Speech, readTime, split } from "./speech";
 import { cutsAhead, freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
 import { packDay } from "./pack-room";
@@ -67,7 +67,7 @@ import { COVER_MOST } from "./cover";
 import { CHIN, CUTS } from "./cuts-data";
 import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
-import { Loop, touching } from "./strollers";
+import { Aside, Loop, touching, SOMEBODY } from "./strollers";
 import { him, says as saysNow } from "./notice";
 import { BODY, type Box2, CAM, free, outView, putAt, SEAT, ROOMS, doorAt, goes, groundY, paceOf, press, pressing, roomAt, turnTo, walk, STREET, type Post, type Room, type Ground } from "./walk-map";
 import { MORE } from "./crowd-full";
@@ -75,7 +75,8 @@ import { fullOf, nearFar } from "./near-far";
 import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades, spared } from "./fewer";
 import { heard as lifeHeard } from "./life";
-import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, wayTo, within as tellWithin } from "./town";
+import { OUT, OUT_CSS, SIGN_TOP } from "./out";
+import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, waiter, wayTo, within as tellWithin } from "./town";
 
 const q = new URLSearchParams(location.search);
 /** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
@@ -255,7 +256,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   // (Only what is drawn blocks: drawn.ts.)
   let folkIn = true;
   const inStreet = new Set<string>();
-  const paced = rest ?? (waits ? sliced() : undefined);
+  // (A fifth of a second of building, then a picture: at 30 ms the waiting for pictures was a third of the opening, and grew with every new thing in the
+  // street. Nobody plays behind the cover; only its bar has to move.)
+  const paced = rest ?? (waits ? sliced(220) : undefined);
   const place = await corner({ ...(paced ? { rest: paced } : {}), ...(shared ? { shared } : {}), night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
   stats["builtMs"] = Math.round(performance.now() - t0);
   town.mark("the street is built");
@@ -371,9 +374,14 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       Object.assign(far, { "city-dee": 2, "city-lou": 2, "city-pell": 2 });
       // (The nearest to where he starts first: whoever the cover does not wait for is far off.)
       const away = (id: string) => Math.hypot((where[id]?.[0] ?? 999) + 3, (where[id]?.[2] ?? 999) - 17);
+      // (Those who only stand and chat step aside when he comes at them, as everybody on the other streets: not while they answer him, nor while a scene is told.)
+      const ASIDE = new Set(["city-renata", "city-moe", "city-junie"]);
+      const room = new Aside((x, z) => free(x, z), () => [...place.strollers.bodies(), ...rovers.map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 })), ...Object.entries(place.spots).filter(([id]) => id !== "you" && !roverOf[id] && !ASIDE.has(id)).map(([, s]) => ({ x: s![0], z: s![2], r: 1.1 }))]);
+      if (LIVE) movers.push((t) => room.step(t));
       for (const q2 of [...FULL, ...NEAR, ...MORE].sort((a, b) => away(a.id) - away(b.id))) {
         const p = asParent(q2, home);
-        const spot = where[p.id];
+        // (A place of its own: some are written down once for every time the street is built.)
+        const spot = where[p.id] && (where[p.id] = [...where[p.id]!]);
         if (!spot) continue;
         await rest?.();
         // (Dad and Mrs. Pell are caught in a step, and both look over at you.)
@@ -450,6 +458,16 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
             dark?.position.set(px, y + 0.06, pz);
           });
         } else if (LIVE) {
+          let gone = 0;
+          const moved = ASIDE.has(p.id) && !one.seat ? room.add({
+            figs: { walker: (_i, x, z) => {
+              const at = one.ath.root.position;
+              gone += Math.hypot(x - at.x, z - at.z);
+              at.x = x, at.z = z, (spot[0] = x), (spot[2] = z);
+              if (dark) (dark.position.x = x), (dark.position.z = z);
+            } },
+            i: 0, turn, stride: 4, at: [x, z], busy: () => telling !== null || answering.has(p.id),
+          }) : null;
           const two = place.hours[p.id];
           if (two) {
             let on = night;
@@ -460,12 +478,14 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
                 one.ath.root.position.set(x, y, z), (one.ath.root.rotation.y = turn), one.ath.root.updateMatrixWorld(true);
                 dark?.position.set(x, y + 0.06, z);
                 place.spots[p.id]!.splice(0, 4, x, y, z, turn);
+                moved?.(x, z, turn);
                 on = n;
               },
             }, on);
           }
           movers.push((_t, dt) => {
-            if ((one.ath.root.visible = here() && inSight(one.ath.root.position, cam))) one.step(dt, 0);
+            if ((one.ath.root.visible = here() && inSight(one.ath.root.position, cam))) one.step(dt, dt > 0 && gone < 1 ? gone / dt : 0);
+            gone = 0;
           });
         }
       }
@@ -622,9 +642,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const named = Object.entries(place.spots)
         .filter(([id]) => !["you", "city-dad", "city-pell"].includes(id))
         .map(([id, sp]) => ({ name: id, x: sp![0], z: sp![2], r: 1.1 }));
-      return drawnOnly(named, place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), (id) => inStreet.has(id), () => folkIn);
+      return drawnOnly(named, place.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), (id) => inStreet.has(id), () => folkIn);
     },
-    walkers: (t) => [...rovers.filter((o) => ![...nowhere].some((id) => roverOf[id] === o)).map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }))],
+    walkers: (t) => [...rovers.filter((o) => ![...nowhere].some((id) => roverOf[id] === o)).map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }))],
     gone() {
       // (In one town the materials stay: room-ready.ts.)
       throwOut(trash, town.on, scene);
@@ -816,6 +836,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const sign = document.createElement("div");
   /** The timer that takes the sign away again. */
   let told = 0;
+  const atEnd = waiter();
   const stride = (dt: number, t: number) => {
     const u = now.you;
     if (!u) return;
@@ -862,11 +883,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       me.heading = turned(me.heading, way, want, dt);
     }
     if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => (EDGES.length && !free(x, z, all) ? loose : (a: number, b: number, c: number, d: number, k: typeof keep) => walk(a, b, c, d, all, k))(x, z, dx, dz, keep));
-    // (Past the end only once the street he comes to stands: till then he is held at the end of this one, not out past it.)
-    if (town.on && leaves("coral", me.z)) {
-      const over = wayTo("coral", me.x);
-      if (!town.come[over] || town.there[over]?.() === false) me.z = MEET.coral.out + 0.01;
-    }
+    // (Past the end only once the street he comes to stands: till then he is held at the end of this one, not out past it. town.ts waiter.)
+    const beyond = wayTo("coral", me.x);
+    const shut = town.on && me.z > MEET.coral.out - 1 ? atEnd(!!town.come[beyond] && town.there[beyond]?.() !== false, performance.now()) : "over";
+    if (shut !== "over" && leaves("coral", me.z)) me.z = MEET.coral.out + 0.01;
     // (Against a wall his legs go no faster than he does.)
     me.speed = went;
     const y = groundY(me.x);
@@ -890,8 +910,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const c = camOf(me.x, y, me.z, me.yaw, pitch, me.back + (ride?.back ?? 0), SEAT);
     if (ride) c.from[1] -= ride.down;
     me.eye = c.seen;
-    // (Upright the picture is tall: the camera looks down a little, so he and the street are in it and not the sky.)
-    if (Ht > W) c.to[1] -= 9.4;
+    // (Upright the picture is tall: the camera looks down a touch, so the street has most of it: you-walk.ts UP_TIP.)
+    if (Ht > W) c.to[1] -= UP_TIP;
     // (Nobody and nothing is cut at the lens any more: whoever is too near is gone altogether, ghost.ts.)
     now.view(c.from, c.to, ride ? num("fov", W > Ht ? 38 : 66) + ride.wide : undefined);
     const door = doorAt(me.x, me.z);
@@ -899,7 +919,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (door === "PACK DAY") void packReady().catch(() => undefined);
     if (door === "FRESH CUTS" && !cutsAsked) (cutsAsked = true), cutsAhead(wear);
     // (At the rail by the sea one looks for PACK DAY: it is along to the left.)
-    const on = !door && me.z < STREET.bounds.z0 + 4 && me.x > -10 && me.x < 8 && Math.cos(me.heading) < -0.5 ? "PACK DAY · to your left" : town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
+    const on = !door && me.z < STREET.bounds.z0 + 4 && me.x > -10 && me.x < 8 && Math.cos(me.heading) < -0.5 ? "PACK DAY · to your left" : town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false, shut === "long") : "";
     const to = town.on ? heads(me.x, me.z, me.heading, skate?.on ? skate.speed : undefined) : null;
     // (The other streets are only fetched and built for somebody who walks up toward them.)
     if (to) town.fetch?.(to);
@@ -914,7 +934,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (!door && tells(dt, p.much === 0 && went < 0.1)) me.door = null;
     else if (door !== me.door || on !== me.way) {
       [me.door, me.way] = [door, on];
-      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · cross the lane, or tap" : behindDoor(door) ? `${door} · ${behindDoor(door)!.line}` : `${door} · walk in, or tap`) : on;
+      sign.textContent = door ? (door === "PACK DAY" ? "PACK DAY · across the lane" : behindDoor(door) ? `${door} · ${behindDoor(door)!.line}` : door) : on;
       // (DRIP SHOP is walked into: its shaders are asked for at its door, or its first picture waits two seconds for them.)
       if (door === "YOUR PLACE" && !readied && !homing && behindDoor(door)) void ready(behindDoor(door)).catch(() => (readied = null));
       if (door === "DRIP SHOP" && shopAsked !== now) ((shopAsked = now), void now.ahead());
@@ -966,7 +986,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         behind: () => {
           const back = backOf(me.x, me.z, me.yaw, SEAT), c = camOf(me.x, groundY(me.x), me.z, me.yaw, hand!.view(0).pitch, back, SEAT);
           me.back = back;
-          if (Ht > W) c.to[1] -= 9.4;
+          if (Ht > W) c.to[1] -= UP_TIP;
           return { from: c.from, to: c.to, deg: W > Ht ? 38 : 66 };
         },
         turn: (yaw) => (hand!.look(yaw), (me.yaw = yaw)),
@@ -1040,7 +1060,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         else home?.cut(0);
         now.view([ROOM_AT[0] + from[0], ROOM_AT[1] + from[1], ROOM_AT[2] + from[2]], [ROOM_AT[0] + to[0], ROOM_AT[1] + to[1], ROOM_AT[2] + to[2]], deg, 0.5);
       },
-      behind: () => { const c = roomCam(Ht > W); return { from: c.from, to: c.to, deg: c.fov }; },
+      behind: () => { const c = roomCam(Ht > W, me.x, me.z, 0, WIDE); return { from: c.from, to: c.to, deg: c.fov }; },
       turn: (yaw) => (hand!.look(yaw), (me.yaw = yaw)),
       says: saysNow, ...does, does: (d) => (d.line && who.hears(d.line.t), does.does?.(d)),
     }, (pick) => ((done = true), answered(at, pick)));
@@ -1257,6 +1277,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const [x, z] = inn ? [ax, az] : putAt(ax, az, now.others), yaw = inn ? heading : outView(leaving ? "YOUR PLACE" : "DRIP SHOP");
     sound.life("door", 0, 0.1);
     sound.room(inn ? (his ? "YOUR PLACE" : "DRIP SHOP") : null);
+    tellWithin(inn);
+    way.style.display = inn ? "block" : "none";
     Object.assign(me, { shop: inn, home: inn && his, x, z, heading, knock: 0, yaw, back: CAM.back, door: null, rack: "", wait: true });
     hand!.look(yaw);
     if (leaving) (company?.gone(), (company = null), (companyFor = ""), home?.holds([]));
@@ -1270,6 +1292,11 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     requestAnimationFrame(() => requestAnimationFrame(() => ((dim.style.transition = "opacity .35s"), (dim.style.opacity = "0"))));
     if (!inn) stride(0, hour());
   };
+  /** The way out of a room walked in (walking back through the door does the same). */
+  const way = document.createElement("button");
+  way.textContent = OUT;
+  way.style.cssText = OUT_CSS + ";display:none";
+  way.onclick = () => through(false);
   /** The three pieces of the rack he stands at: name, price, a tap puts it on. */
   const shelf = document.createElement("div");
   let dressing = false;
@@ -1321,11 +1348,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     him(ROOM_AT[0] + me.x, ROOM_AT[1], ROOM_AT[2] + me.z);
     u.step(dt, went);
     treads(u, went, dt, true);
-    const c = roomCam(Ht > W);
-    const [ox, oz] = [c.from[0] - c.to[0], c.from[2] - c.to[2]];
-    const [ex, ez] = [c.to[0] + ox * Math.cos(swing) + oz * Math.sin(swing), c.to[2] + oz * Math.cos(swing) - ox * Math.sin(swing)];
-    if (me.home) home?.cut(swing);
-    now.view([ROOM_AT[0] + ex, c.from[1], ROOM_AT[2] + ez], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
+    const c = roomCam(Ht > W, me.x, me.z, swing, me.home ? WIDE : SHOP.bounds.x1);
+    // (Inside the room every wall stands; only from outside the doorway is that wall cut away.)
+    if (me.home) (c.from[2] < -0.9 ? home?.whole() : home?.cut(0));
+    now.view([ROOM_AT[0] + c.from[0], c.from[1], ROOM_AT[2] + c.from[2]], [ROOM_AT[0] + c.to[0], c.to[1], ROOM_AT[2] + c.to[2]], c.fov);
     const rack = me.home ? null : rackAt(me.x, me.z);
     if ((rack?.name ?? "") !== me.rack) {
       me.rack = rack?.name ?? "";
@@ -1337,10 +1363,16 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (me.knock >= 0.25) through(false);
   };
   if (walking || PAGE) {
-    sign.style.cssText = "position:fixed;z-index:8;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);padding:7px 14px;border-radius:10px;margin-top:44px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap";
+    sign.style.cssText = `position:fixed;z-index:8;left:50%;top:${SIGN_TOP};transform:translateX(-50%);padding:7px 14px;border-radius:10px;background:rgba(14,34,54,.82);color:#fff;font:700 14px 'City Sign',Arial,sans-serif;letter-spacing:.04em;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:calc(100vw - 132px);text-align:center`;
     dim.style.cssText = "position:fixed;inset:0;z-index:7;background:#0d1320;opacity:0;pointer-events:none";
     shelf.style.cssText = "position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 46px);width:min(92vw,400px);display:none;flex-wrap:wrap;gap:6px";
-    document.body.append(sign, dim, shelf);
+    // (A door's sign says where he is; the button says what to do, in the same place as on the other streets.)
+    const goIn = document.createElement("button");
+    goIn.textContent = "Go in";
+    goIn.style.cssText = "position:fixed;z-index:8;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));min-width:132px;height:64px;border:0;border-radius:16px;background:#f0b84a;color:#20242c;font:800 20px system-ui,sans-serif;display:none;box-shadow:0 4px 18px rgba(0,0,0,.4)";
+    goIn.onclick = (e) => void sign.onclick?.(e);
+    new MutationObserver(() => (goIn.style.display = sign.style.pointerEvents === "auto" && sign.style.opacity === "1" ? "block" : "none")).observe(sign, { attributeFilter: ["style"] });
+    document.body.append(sign, dim, shelf, way, goIn);
     hand = youWalk(cv);
     skate = skateboard(hand);
     hand.look(me.yaw);

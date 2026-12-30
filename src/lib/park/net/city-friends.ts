@@ -1,0 +1,105 @@
+/**
+ * The City with a friend (BB Players/CITY-FRIENDS.md, step 1): two phones walk Coral Street and see each other. The room is Park's own
+ * (room.ts: make a code, the friend types it), the walking goes phone to phone on a channel of its own, nothing is stored anywhere.
+ * Pure. Everything here goes over TEST channels only.
+ */
+import { readOutfit, type Outfit } from "@/components/park/clothes/wear";
+import { cleanCode, ROOM, type RoomState } from "./room";
+import type { Wire } from "./types";
+
+import { CITY_FRIENDS, friendsOn } from "./city-friends-switch";
+export { CITY_FRIENDS, friendsOn };
+
+/** The same wire with every channel renamed, so that a test never meets a real room: a Park code typed here finds nothing, and the other way round. */
+export function testWire<W extends Wire & { close: () => void }>(wire: W): Wire & { close: () => void } {
+  const at = (channel: string) => `city-test-${channel}`;
+  return {
+    join: (c, hear) => wire.join(at(c), hear),
+    leave: (c) => wire.leave(at(c)),
+    send: (c, m) => wire.send(at(c), m),
+    up: (c) => wire.up?.(at(c)) ?? true,
+    close: () => wire.close(),
+  };
+}
+export const legsChannel = (code: string) => `legs-${code}`;
+
+/** What a friend's phone says of itself. */
+export interface Them {
+  ht: number;
+  wt: number;
+  num: string;
+  wear: Outfit;
+}
+const within = (v: unknown, low: number, high: number, or: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : or);
+/** Heard from another phone, so taken only as far as it makes sense; clothes through the closet's own reader. Null: not somebody. */
+export function cleanThem(said: unknown): { w: number; you: Them } | null {
+  const { w, you } = (said ?? {}) as { w?: unknown; you?: Record<string, unknown> };
+  if ((w !== 1 && w !== 2) || !you || typeof you !== "object") return null;
+  let wear: Outfit | undefined;
+  try {
+    wear = readOutfit(JSON.stringify(you["wear"]));
+  } catch {
+    return null;
+  }
+  if (!wear) return null;
+  const num = typeof you["num"] === "string" && /^\d{1,2}$/.test(you["num"]) ? you["num"] : "7";
+  return { w, you: { ht: within(you["ht"], 66, 90, 78), wt: within(you["wt"], 140, 330, 212), num, wear } };
+}
+
+/** What the town's page finds on the window it sits in (BB_TOWN.friends) while he is in a room with somebody. */
+export interface Walking {
+  wire: Wire;
+  code: string;
+  /** 1: whoever made the room; 2: the friend. */
+  w: number;
+  /** Who else is in the room just now. */
+  here: number[];
+  /** The town says which gate this player stands at ("" none). */
+  atGate?: (gate: string) => void;
+}
+/** The room as the town hears it. Undefined: not in one. `me`: this phone's id in the room. */
+export function walkingFrom(s: RoomState | null, me: string, wire: Wire): Walking | undefined {
+  if (s?.at !== "in") return undefined;
+  const w = s.leader ? 1 : 2;
+  return { wire, code: s.code, w, here: s.members.some((m) => m.id !== me && !m.away) ? [3 - w] : [] };
+}
+
+/**
+ * Going in together (step 2): at the Cage's gate both phones say they are there; one taps Go in and picks the code of a Park room
+ * with friends, the other has ten seconds to Join. From there it is Park's own room and game. Pure.
+ */
+export const GATE = { window: 10_000, again: 1000, quiet: 4000 } as const;
+export const CAGE_GATE = "cage";
+export const gateChannel = (code: string) => `gate-${code}`;
+export type GateSaid = { y: "at"; w: 1 | 2; gate: string } | { y: "go"; w: 1 | 2; park: string };
+/** Heard from another phone: taken only if it is exactly one of the two. */
+export function cleanGate(said: unknown): GateSaid | null {
+  const { y, w, gate, park } = (said ?? {}) as { y?: unknown; w?: unknown; gate?: unknown; park?: unknown };
+  if (w !== 1 && w !== 2) return null;
+  if (y === "at") return { y, w, gate: gate === CAGE_GATE ? CAGE_GATE : "" };
+  if (y === "go" && typeof park === "string" && park.length === ROOM.codeLength && cleanCode(park) === park) return { y, w, park };
+  return null;
+}
+export interface Gate {
+  /** The gate this phone stands at ("" none), and the one the friend's does, as last heard. */
+  mine: string;
+  theirs: string;
+  heard: number;
+  /** The friend has tapped Go in: their Park room, and until when Join shows. */
+  asked: { park: string; until: number } | null;
+  /** A code already joined or let pass: it is said more than once and must not come back. */
+  done: string;
+}
+export const noGate = (): Gate => ({ mine: "", theirs: "", heard: -1e9, asked: null, done: "" });
+export function gateHear(g: Gate, said: GateSaid, me: number, now: number): Gate {
+  if (said.w === me) return g;
+  if (said.y === "at") return { ...g, theirs: said.gate, heard: now };
+  // (Only somebody standing at the gate is asked.)
+  if (g.mine !== CAGE_GATE || said.park === g.done || g.asked?.park === said.park) return g;
+  return { ...g, asked: { park: said.park, until: now + GATE.window } };
+}
+/** What the gate shows just now: nothing (null), who is there, and the room to join if one is offered. */
+export function gateNow(g: Gate, now: number): { friend: boolean; join: string | null } | null {
+  if (g.mine !== CAGE_GATE) return null;
+  return { friend: g.theirs === CAGE_GATE && now - g.heard < GATE.quiet, join: g.asked && now < g.asked.until ? g.asked.park : null };
+}

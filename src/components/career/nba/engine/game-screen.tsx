@@ -7,6 +7,7 @@
 import { letter } from "../../bits";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameResult } from "@/lib/career/contract";
+import { sinceWords } from "@/lib/career/nba/engine/shifts";
 import { dropNight, keepNight, keptNight, nightOf, reopen } from "@/lib/career/nba/engine/night";
 import { CareerGame, LEVEL_MINUTES, type Scene } from "@/lib/career/nba/engine/game";
 import { ABILITY_NAME, SKILL as CAREER_SLICES } from "@/lib/career/nba/engine/slices";
@@ -350,7 +351,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   } = game.nowShows();
   const w = game.now;
   const c = game.carried;
-  const benchPts = c ? `${c.to[game.side] - c.from[game.side]}–${c.to[1 - game.side]! - c.from[1 - game.side]!}` : "";
+  const benchPts = c ? sinceWords(ask.us.ab, c.to[game.side] - c.from[game.side], ask.them.ab, c.to[1 - game.side]! - c.from[1 - game.side]!) : null;
   const go = () => {
     setNote(null);
     setBadge(null);
@@ -409,7 +410,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     ) : stage === "ready" && w ? (
       <Card
         title={midway ? `${clock(floorLeft)} left in ${qName(w.per)}` : w.title}
-        note={[game.sat, stretchN.current > 0 && c && c.to[0] + c.to[1] > c.from[0] + c.from[1] ? `Since you last had the controls: ${benchPts}.` : null, w.note].filter(Boolean).join(" ")}
+        note={[game.sat, stretchN.current > 0 && c && c.to[0] + c.to[1] > c.from[0] + c.from[1] ? benchPts : null, w.note].filter(Boolean).join(" ")}
         us={ask.us.ab}
         them={ask.them.ab}
         score={[us, them]}

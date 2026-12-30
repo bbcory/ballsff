@@ -1,0 +1,1 @@
+[{"n": "practice", "w": 874, "h": 402, "p": "/rebuild/0?tab=hub&jump=practice", "wait": 5000, "do": "for(let i=0;i<100;i++){await wait(1000);const n=window.__S.links.length;if(n&&window.__n===n&&++window.__k>25)break;if(window.__n!==n){window.__n=n;window.__k=0}}return document.body.innerText.replace(/\\s+/g,' ').slice(0,160)"}]

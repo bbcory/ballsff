@@ -58,8 +58,20 @@ export async function buildHome(night: boolean, at: readonly [number, number, nu
   // (Two cuts, always two, so the paint is worked out once: the doorway's wall, and the side wall the camera has swung past.)
   const front = new THREE.Plane(new THREE.Vector3(0, 0, -1), at[2] - 0.75), side = new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e6);
   group.traverse((o) => {
+    if (o.name === "floor") return;
     for (const m of [(o as THREE.Mesh).material].flat()) if (m) m.clippingPlanes = [front, side];
   });
+  // Behind the doorway's wall, where the camera stands once that wall is cut away: the walls and the ceiling carry on, as the floor
+  // does (his-room.ts), so no empty picture shows past the room's edge.
+  for (const [w, h, d, x, y, color] of [
+    [2 * WIDE, 0.2, 14, 0, 9.11, "#c9bfaa"],
+    [0.4, 9, 14, -WIDE - 0.2, 4.5, "#4c7a8f"],
+    [0.4, 9, 14, WIDE + 0.2, 4.5, "#4c7a8f"],
+  ] as const) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color }));
+    m.position.set(x, y, DEEP + 6.25);
+    group.add(m);
+  }
   const ground = groundOf(place), own = [...ground.boxes];
   const inner = new THREE.Group();
   inner.position.z = DEEP;

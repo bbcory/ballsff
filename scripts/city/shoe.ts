@@ -1,6 +1,7 @@
 // THE SHOE WALL from the inside, to try: /shoe.html (night: ?hour=night). Tap a pair and it is on his feet; tap it again and he has his own back.
 // A trial for the city; nothing in the app, nothing sold. Fits the window, upright or sideways, and turns with the phone.
 import * as THREE from "three";
+import { OUT, OUT_CSS } from "./out";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
@@ -197,7 +198,6 @@ function build() {
   // What he has on is said where nothing is behind it: under the boxes and left of his face upright, in the corner by the keeper sideways.
   const low = (0.5 - new THREE.Vector3(0, stand.wallY, WALL_Z).project(cam).y / 2) * h;
   Object.assign(word.style, w > h ? { left: "", right: "max(12px,env(safe-area-inset-right))", bottom: "max(12px,env(safe-area-inset-bottom))", top: "", width: "" } : { left: "12px", right: "", bottom: "", top: `${Math.round(low + 10)}px`, width: "27vw" });
-  Object.assign(leave.style, w > h ? { top: "max(12px,env(safe-area-inset-top))", bottom: "" } : { top: "", bottom: "max(12px,env(safe-area-inset-bottom))" });
 }
 const word = document.createElement("div"), leave = document.createElement("button");
 
@@ -250,8 +250,8 @@ function putOn(next: number | null) {
   label();
 }
 word.style.cssText = "position:fixed;z-index:3;box-sizing:border-box;padding:8px 10px;border-radius:12px;background:rgba(14,34,54,.86);color:#fff;font:700 15px system-ui,sans-serif;line-height:1.3;pointer-events:none";
-leave.style.cssText = "position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));min-height:44px;padding:0 16px;border:0;border-radius:12px;background:rgba(14,34,54,.86);color:#fff;font:700 15px system-ui,sans-serif";
-leave.textContent = "‹ Street";
+leave.style.cssText = OUT_CSS;
+leave.textContent = OUT;
 leave.onclick = () => (dispatchEvent(new CustomEvent("shoe-wall-out", { detail: feet(own, on) })), out(on === null && has.own ? (has.own as Outfit) : feet(own, on)));
 shell.append(word, leave);
 build();

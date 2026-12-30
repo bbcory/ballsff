@@ -231,8 +231,6 @@ function ScoringSummary({ save, g, plays, upto, onJump }: { save: RebuildSave; g
 
 // ---------------------------------------------------------------- calling a game
 
-/** Mount counter: a quick unmount/remount (React's dev double-run) must not end the game. */
-let mounts = 0;
 
 export function CallGame({ save, update, mode, onClose, openBox }: { save: RebuildSave; update: Update; mode: CallMode; onClose: () => void; openBox: (id: string) => void }) {
   const ref = useRef<CallSession | null>(null);
@@ -242,7 +240,6 @@ export function CallGame({ save, update, mode, onClose, openBox }: { save: Rebui
 
   // Start (or resume) once.
   useEffect(() => {
-    const me = ++mounts;
     update((s) => {
       ref.current = startCall(s, mode);
     });
@@ -252,12 +249,6 @@ export function CallGame({ save, update, mode, onClose, openBox }: { save: Rebui
       return onClose();
     }
     setTick((x) => x + 1);
-    return () => {
-      // Leaving mid-game: the coordinators finish it (calls already made stand).
-      setTimeout(() => {
-        if (mounts === me && !finished.current) update((s) => void finishCall(s));
-      }, 60);
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -31,7 +31,10 @@ export interface Seat {
   posts: readonly Post[];
 }
 /** This much ground is seen under his feet; half the picture's height as an angle (38 degrees high on a phone lying down), a little inside. */
-export const FEET = { under: 0.7, half: 0.31 };
+export const FEET = { under: 0.7, half: 0.31, /** The same upright, where the picture is far higher. */ tall: 0.5 };
+/** Upright, how far down the point looked at goes (ft, 60 ahead). It was 9.4: half the picture was bare road under his feet. Now he
+ * stands a third up from the bottom and the street has the rest. One number for every street. */
+export const UP_TIP = 2;
 /** His middle, feet up. */
 const MID = 3.3;
 /** The screen's width over its height (a test names its own; with no screen, a phone lying down). */
@@ -77,10 +80,12 @@ export function camOf(x: number, y: number, z: number, yaw: number, pitch: numbe
   const { cx, cz, moved } = standAt(x, z, yaw, back, seat, shape);
   const drop = Math.tan(pitch);
   const h = Math.hypot(x - cx, z - cz);
+  // (Upright the picture is high enough to hold him from near: by a wall it neither climbs nor tips down onto him. It dived.)
+  const fit = NEAR + (FIT - NEAR) * wide, half = FEET.tall + (FEET.half - FEET.tall) * wide;
   // (Never steeper than 35 degrees down to his chest.)
-  const high = Math.min(y + MID + Math.max(h, NEAR) * STEEP, Math.max(y + CAM.up - (CAM.back - back) * 0.13 + back * drop, h < FIT ? y + MID + Math.sqrt(FIT * FIT - h * h) : 0));
+  const high = Math.min(y + MID + Math.max(h, NEAR) * STEEP, Math.max(y + CAM.up - (CAM.back - back) * 0.13 + back * drop, h < fit ? y + MID + Math.sqrt(fit * fit - h * h) : 0));
   // (He stands whole in the picture, the ground under his feet: looking down as far as that takes, however near it stands.)
-  const down = Math.min(0.8, Math.atan2(high - y + FEET.under, Math.max(1, h)) - FEET.half);
+  const down = Math.min(0.8, Math.atan2(high - y + FEET.under, Math.max(1, h)) - half);
   const far: [number, number, number] = [cx + fx * CAM.ahead - rx * 2.2 * wide, Math.min(CAM.eye - CAM.ahead * drop, high - CAM.ahead * Math.tan(down)), cz + fz * CAM.ahead - rz * 2.2 * wide];
   // (The picture keeps his heading: it turns to him only as far as it takes to have him in it, else the same push walks another way.)
   const off_ = Math.abs(Math.atan2(Math.sin(Math.atan2(x - cx, z - cz) - yaw), Math.cos(Math.atan2(x - cx, z - cz) - yaw)));

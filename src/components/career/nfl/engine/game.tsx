@@ -4,6 +4,7 @@
  * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
+import { takeLine } from "@/lib/rebuild/play/takes";
 import { yds } from "@/lib/rebuild/yards";
 import { letter } from "../../bits";
 import { heroLook } from "@/lib/career/hero-look";
@@ -114,7 +115,7 @@ export function lineText(pos: FootballPos, s: Record<string, number>): string {
   return parts.join(" · ") || `${g("snaps")} snaps`;
 }
 
-export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
+export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenProps) {
   // (A game he left in the middle goes on: the downs already played are booked again, open.ts.)
   const [book] = useState(() => ({ ask: arcadeOn() ? theirWay(ask) : ask, o: { arcade: arcadeOn(), rotate: arcadeOn() } }));
   const [sess] = useState(() => openSession(book.ask, book.o));
@@ -288,7 +289,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   }, [played]);
   const looks = useMemo(() => ({ ...(arcadeOn() ? looksOf(ask) : {}), [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair, hero: heroLook(ask.player.look) } }), [ask, sess]);
   const down = beat?.down ?? null;
-  const own = sess.sig?.icon ? { name: sess.sig.name, icon: sess.sig.icon, i: sliceIndex(SKILL[pos], sess.sig.slice), note: sess.sig.note ?? "" } : null;
+  const own = sess.sig?.icon ? { name: sess.sig.name, icon: sess.sig.icon, i: sliceIndex(SKILL[pos], sess.sig.slice), note: takeLine(pos, sess.sig.id, sess.sig.note) } : null;
   const lit = !!beat?.hot;
   const under = useMemo(() => (lit && own ? groundArt(own.icon, own.i) : undefined), [lit, own?.icon, own?.i]);
   const comes = beat?.lit ? comesOn(pos, sess.sig?.slice) : undefined;
@@ -322,6 +323,14 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     <ScoreBug home={asTeam(home)} away={asTeam(away)} score={g.score} q={g.q} clock={g.clock} down={over ? undefined : q?.down} togo={over ? undefined : q?.togo} yl={over ? undefined : q?.yl} note={over ? "Final" : (ask.stakes ?? "")} onClose={onQuit} />
   );
   const leaveNote = "You can leave. Play this game again and it goes on from here.";
+
+  // Back into a game that was cut off: he has read what comes before the first down. (Once; nothing kept, and the card is there.)
+  const wentBack = useRef(false);
+  useEffect(() => {
+    if (!resume || wentBack.current || stage !== "intro" || !sess.downs.length) return;
+    wentBack.current = true;
+    toNext();
+  });
 
   // ---- before kick-off
   if (stage === "intro") {

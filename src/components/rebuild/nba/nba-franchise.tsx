@@ -3,6 +3,8 @@
  * over them (player, box score, another team, the live game). Mounted by routes/rebuild.$slot.tsx
  * for basketball slots ("n0"…), so basketball needs no route file of its own.
  */
+import { GameWaiting } from "@/components/rebuild/game-waiting";
+import { nbaClear, nbaWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
 import { lazy, Suspense, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
@@ -65,9 +67,11 @@ export function NbaShell({ store, search, go, invited = false }: { store: Return
   const openTeam = (t: number) => go({ player: `team:${t}` });
   const liveMode = save?.league ? null : search.call === "jump" ? "play" : search.call === "full" ? "coach" : search.watch === "live" ? "watch" : null;
 
-  // A live game left open (app closed, back button): the coach finishes it. It can't be restarted, so it can't be rerolled.
+  // A live game left open (app closed, back button) waits for him (lib/rebuild/waiting.ts). It can't be restarted, so it can't be
+  // rerolled. One the season has moved past is only cleared away.
+  const waits = save && !liveMode ? nbaWaiting(save) : null;
   useEffect(() => {
-    if (save && save.live && !liveMode) update((s) => void finishLive(s));
+    if (save && save.live && !liveMode && !nbaWaiting(save)) update((s) => void nbaClear(s));
   }, [save, liveMode, update]);
 
   if (save === undefined) {
@@ -121,6 +125,9 @@ export function NbaShell({ store, search, go, invited = false }: { store: Return
         <StorySheet save={save} update={update} on={search.player === "story"} onClose={() => go({ player: undefined }, true)} openPlayer={openPlayer} />
         <TeamSheet save={save} t={teamSheet} onClose={() => go({ player: undefined }, true)} openPlayer={openPlayer} goTrade={(d) => goTrade(d)} />
         <BoxSheet save={save} id={search.game} onClose={() => go({ game: undefined }, true)} openPlayer={openPlayer} />
+        {waits && (
+          <GameWaiting coaches="coaches" onGo={() => go(waits === "play" ? { call: "jump" } : waits === "coach" ? { call: "full" } : { watch: "live" })} onFinish={() => update((s) => void finishLive(s))} />
+        )}
         {liveMode === "play" && (
           <Suspense fallback={<div className="fixed inset-0 z-50 bg-background" />}>
             <PlayGame save={save} update={update} onClose={() => go({ call: undefined }, true)} openBox={(id) => go({ call: undefined, game: String(id) }, true)} />

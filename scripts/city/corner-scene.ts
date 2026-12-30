@@ -16,7 +16,7 @@ import { rounded, type Surf, Surfaces, surfacesReady } from "./surface";
 import { bay } from "./coral-water";
 import { behind, laneEnds } from "./coral-behind";
 import { coralSky } from "./coral-sky";
-import { DAY, FAR, LAMP, NIGHT, skyOf } from "./town-light";
+import { DAY, FAR, LAMP, NIGHT, skyOf, NIGHT_ROAD } from "./town-light";
 import { daylight, peopleNow, plain, shadeTint, skyNow, whenDark, type DayLook } from "./town-day";
 import { ground, seaY, type Caster, type Slab } from "./corner-ground";
 import { cat } from "./street-bits";
@@ -38,6 +38,7 @@ import { shower } from "./day-parts";
 import { type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { PELL_NIGHT } from "./board-edges";
+import { tighten } from "./tight";
 import { LID } from "./life";
 import { louCounter } from "./lou-counter";
 import { louStand } from "./lou-stand";
@@ -913,6 +914,19 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   for (const x of [40, 62, 96, 124]) (palm(x, -70, 24 + ((x * 7) % 9), [((x * 3) % 5) - 2, 1], false), await rest());
   for (let x = -150; x <= -20; x += 34) (palm(x, -197 - ((x * 5) % 7), 24 + ((x * 11) % 8), [((x * 3) % 5) - 2, -1], false), await rest());
+  // Behind the hoarding beside Lou's, where everybody begins: three houses with their lit windows and two palms (there was only sky over a fence). Far
+  // enough apart that the hills still show between.
+  for (const [z0, z1, floors, front] of [[-7, 4.6, 2, L.creamBay[0]!], [6.4, 18, 3, L.coralBay[0]!], [22.5, 34.1, 2, L.brickBay[1]!]] as const) {
+    const top = 6 + floors * 10.5;
+    F.wall([38, 0, z0], [38, 0, z1], 6, L.brickPlain, { cell: 6 });
+    for (let i = 0; i < floors; i++) F.wall([38, 6 + i * 10.5, z0], [38, 6 + i * 10.5, z1], 10.5, front, { cell: 5, glow: c3(1.7, 1.4, 1.05) });
+    box(37.6, 44, top, top + 0.8, z0 - 0.3, z1 + 0.3, col("#e6dccb"));
+    box(38.05, 43.6, 0, top, z0 + 0.05, z1 - 0.05, col("#a9745c"));
+    await rest();
+  }
+  palm(34.5, 5.6, 27, [-1.4, 0.8], false);
+  palm(34.5, 20.4, 21, [-1, -1.2], false);
+  await rest();
   slung([-24, 16.5, 12], [15, 11.2, 5], 2.9, 12);
   slung([-24, 18, -30], [26, 16, -34], 3.8, 16);
   slung([-24, 21, -46], [26, 20, -48], 2.6, 15, true);
@@ -1005,10 +1019,13 @@ export async function corner(o: CornerOf): Promise<Corner> {
   });
   await rest();
   // A few pigeons on the road by the square: every so often something startles them, they go up, round over the street and come down again.
-  const FLOCK: V3 = [9.5, 0.62, -15];
+  // (At the road: their feet are at nought of their own, so any height here is air under them.)
+  const FLOCK: V3 = [9.5, 0.04, -15];
   const gulls = (() => {
     // (Two pieces: the bodies, which never change shape, and the wings, folded small on the ground and beating in the air.)
     const made = [{ v: [] as number[], c: [] as number[] }, { v: [] as number[], c: [] as number[] }] as const;
+    // (For every corner of a wing: how far out along it, and whose it is, so each bird beats in its own time.)
+    const wing: [number, number][] = [];
     const r2 = roll(77), dim = 1;
     for (let i = 0; i < 7; i++) {
       const [ox, oz, turn, s] = [(r2() - 0.5) * 7, (r2() - 0.5) * 6, (r2() - 0.5) * 0.8, 0.8 + r2() * 0.4];
@@ -1028,16 +1045,22 @@ export async function corner(o: CornerOf): Promise<Corner> {
         }
         g.dispose();
       };
-      lump("#8b909b", [0, 0.36, -0.02], 0.26, 0.24, 0.42);
-      lump("#848a96", [0, 0.48, 0.2], 0.17, 0.2, 0.2);
-      lump("#747b89", [0, 0.58, 0.27], 0.11, 0.16, 0.12);
-      lump("#666f7e", [0, 0.68, 0.32], 0.13, 0.13, 0.14);
-      tri(0, "#2f3238", [-0.035, 0.69, 0.44], [0.035, 0.69, 0.44], [0, 0.66, 0.57]);
-      tri(0, "#4a505c", [-0.15, 0.4, -0.36], [0.15, 0.4, -0.36], [0, 0.33, -0.76]);
+      // Three greys and no more: a pale body, dark wings and tail against it, a darker head on a neck of its own with a bright beak. Four near greys
+      // in lumps one inside the next were crumpled paper.
+      lump("#a9b2c2", [0, 0.37, -0.02], 0.25, 0.22, 0.4);
+      lump("#465066", [0, 0.54, 0.26], 0.13, 0.22, 0.15);
+      lump("#465066", [0, 0.72, 0.35], 0.14, 0.13, 0.16);
+      tri(0, "#f0a840", [0, 0.79, 0.47], [0, 0.66, 0.47], [0, 0.68, 0.7]);
+      tri(0, "#2c313d", [-0.17, 0.42, -0.34], [0.17, 0.42, -0.34], [0, 0.36, -0.82]);
       for (const side of [-1, 1]) {
-        tri(0, "#c4625a", [side * 0.1, 0.14, 0.04], [side * 0.14, 0, 0.14], [side * 0.08, 0, 0.02]);
-        tri(1, "#9aa0ab", [side * 0.2, 0.5, 0.22], [side * 0.2, 0.46, -0.3], [side * 0.95, 0.48, -0.2]);
-        tri(1, "#3f4552", [side * 0.95, 0.48, -0.2], [side * 0.2, 0.46, -0.3], [side * 1.2, 0.46, -0.52]);
+        // (The folded wing, one long leaf along the flank.)
+        tri(0, "#4f5668", [side * 0.22, 0.52, 0.18], [side * 0.3, 0.3, -0.06], [side * 0.23, 0.47, -0.32]);
+        tri(0, "#2c313d", [side * 0.23, 0.47, -0.32], [side * 0.3, 0.3, -0.06], [side * 0.04, 0.44, -0.7]);
+        tri(0, "#f0a840", [side * 0.138, 0.8, 0.4], [side * 0.14, 0.755, 0.43], [side * 0.14, 0.76, 0.37]);
+        tri(0, "#c4625a", [side * 0.1, 0.18, 0.04], [side * 0.16, 0, 0.16], [side * 0.07, 0, 0.0]);
+        tri(1, "#c6cbd4", [side * 0.16, 0.5, 0.26], [side * 0.16, 0.46, -0.26], [side * 0.95, 0.48, -0.08]);
+        tri(1, "#3f4552", [side * 0.95, 0.48, -0.08], [side * 0.16, 0.46, -0.26], [side * 1.35, 0.46, -0.45]);
+        for (const out of [0, 0, 0.8, 0.8, 0, 1.2]) wing.push([out * s, i]);
       }
     }
     const flock = new THREE.Group();
@@ -1055,6 +1078,16 @@ export async function corner(o: CornerOf): Promise<Corner> {
     flock.position.set(...FLOCK);
     flock.children[1]!.visible = false;
     flock.rotation.y = Math.PI / 2;
+    // The wings in the air: up and down at the tips, a shallow V between strokes. Flat ones that only spread were a line seen edge on, and the birds grey lumps.
+    const spread = (flock.children[1] as THREE.Mesh).geometry.getAttribute("position") as THREE.BufferAttribute;
+    const flat = Float32Array.from(spread.array);
+    flock.userData["beat"] = (t: number) => {
+      for (let i = 0; i < wing.length; i++) {
+        const [out, who] = wing[i]!;
+        spread.setY(i, flat[i * 3 + 1]! + out * (0.3 + 0.75 * Math.sin(t * 13 + who * 2.1)));
+      }
+      spread.needsUpdate = true;
+    };
     const [white, dusk] = [new THREE.Color(1, 1, 1), new THREE.Color(0.17, 0.2, 0.29)];
     tells.push((l) => void mat.color.copy(white).multiply(new THREE.Color(...l.tint)).lerp(dusk, l.n));
     return flock;
@@ -1440,7 +1473,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     { x0: 12, x1: 28, z0: -190, z1: -92 },
     { x0: 28, x1: 64, z0: -104, z1: -92 },
   ];
-  const amb = DAY.shade.clone().add(DAY.top), groundLight = { n: u.n, t: u.t, sunC: DAY.groundC.clone(), dayAmb: amb.clone(), nightAmb: NIGHT.shade.clone().add(NIGHT.top), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze.clone(), hazeNight: NIGHT.haze, ...FAR };
+  const amb = DAY.shade.clone().add(DAY.top), groundLight = { n: u.n, t: u.t, sunC: DAY.groundC.clone(), dayAmb: amb.clone(), nightAmb: NIGHT_ROAD.clone(), moon, moonC: NIGHT.moonC, hazeDay: DAY.haze.clone(), hazeNight: NIGHT.haze, ...FAR };
   // (The low sun lies on the road longest; its long shadows fade before it goes.)
   tells.push((l) => {
     const tint = new THREE.Color(...l.tint);
@@ -1528,12 +1561,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
   // The small stories: the man with the hand truck, the kids with their chalk, the guitar (street-life.ts).
   const life = await streetLife({ rest, group, hours: H, keep, night, stays: !!o.live, n: u.n, light: lit(nearest(4, 6)), still: T, soft: (x, z) => shadowOf(x, z, night, keep) });
   await rest();
-  // What closes the view back up the street, past the hoarding: three house fronts with their windows, the road running up to them, a hedge at
-  // their foot and a palm at each end. Before this there stood pale blocks without windows and one round tree. Last of all, so the street's dice
-  // have thrown everything else as before. Nobody gets there: no solids.
+  // The view back up the street, past the hoarding: a house front with its windows on each side, a palm before each, and between them the road goes
+  // on (coral-behind.ts). One more house across the middle made it a painted set. Nobody gets there: no solids.
   {
     const Z = 58, stone = col("#d9cdb8"), brick = col("#fff2ee").multiplyScalar(1.15);
-    for (const [x1, x0, floors, plain, bays, real] of [[34, 12, 2, L.brickPlain, L.brickBay, true], [12, -10, 1, L.coralPlain, L.coralBay, false], [-10, -32, 2, L.coralPlain, L.creamBay, false]] as const) {
+    for (const [x1, x0, floors, plain, bays, real] of [[34, 13, 2, L.brickPlain, L.brickBay, true], [-13, -32, 2, L.coralPlain, L.creamBay, false]] as const) {
       // (`a` to `b`: left to right as you face it, looking back up the street.)
       const a: V3 = [x1, 0, Z], b: V3 = [x0, 0, Z], top = 13 + floors * 10.5;
       F.wall([x1, 0.5, Z], [x0, 0.5, Z], 12.5, plain, { cell: 6 });
@@ -1543,9 +1575,6 @@ export async function corner(o: CornerOf): Promise<Corner> {
       ledge(a, b, top, top + 1.4, 0, 0.9, stone);
       if (real) S.wall([x1, 0.5, Z - 0.1], [x0, 0.5, Z - 0.1], 1.9, "brick", brick, { cell: 4, foot: 0.5 });
     }
-    // (Bushes grown into one another, no two the same size or green.)
-    const leaves = [col("#47724a"), col("#578554"), col("#3f6844")];
-    for (let i = 0; i < 17; i++) ball(-9.6 + i * 1.2, 1.15 + ((i * 5) % 7) * 0.09, Z - 1.5 - ((i * 3) % 4) * 0.22, 0.9 + ((i * 7) % 5) * 0.11, leaves[(i * 2) % 3]!);
     palm(-14, Z - 5, 27, [1.6, -0.8], false);
     palm(15, Z - 4, 31, [-1.4, -1], false);
   }
@@ -1559,6 +1588,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await takeSolidsSoft(group, STREET, rest, true);
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
   await wholes(group, keep, rest);
+  await tighten(group, rest);
   // (The corner from DRIP SHOP to FRESH CUTS, finished: corner-fine.ts. After the solids: nothing of it stands in his way.)
   group.add(...(await fineCorner({ H, u, keep, aniso: o.aniso, bays: lives.map((row) => row.map((l) => l[0])), rest })));
   await rest();
@@ -1762,7 +1792,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       // (Wings out and beating in the air only: folded ones squeezed toward the middle of the flock stood about on their own as grey shards.)
       const up2 = gs > 0 && gs < 1;
       gulls.children[1]!.visible = up2;
-      gulls.children[1]!.scale.y = 0.35 + 1.1 * Math.abs(Math.sin(t * 8));
+      if (up2) (gulls.userData["beat"] as (t: number) => void)(t);
       const dx = tramAt(t);
       tram.visible = dx !== null;
       tram.position.x = dx ?? 0;

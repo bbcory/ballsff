@@ -34,6 +34,8 @@ export interface Town {
   env?: THREE.Texture;
   picture?: Picture | null;
   you?: () => Walker | undefined;
+  /** Hoops Street as a friend is drawn on it (friends-town.ts): its picture, its ground, and the gate he stands at ("" none). */
+  court?: { scene(): THREE.Scene | null; ground(x: number, z: number): number; gate(): string };
   /** Coral Street itself. */
   scene?: THREE.Scene;
   /** One picture of it, and its new size. */
@@ -71,6 +73,24 @@ export const town: Town = { on: false, at: "coral", paint: 0, there: {}, come: {
 
 /** Every street ends at its top, behind where one starts: past `out` one leaves, and one comes in at `into`, walking down the street. */
 export const MEET = { coral: { out: 28.6, into: 24 }, hoops: { out: 31, into: 26 }, field: { out: 38, into: 30 } } as const;
+/**
+ * Every crossing's one rule: over only once the street beyond stands. Till then he is held this side of it, turning back is always free, and the sign says
+ * "one moment"; after LONG ms of it, that he may turn back (a street that failed or is very slow never leaves him before a sign that says nothing).
+ * One of these for each walking; `t` in ms. Left for a while, its clock begins again.
+ */
+export const LONG = 8000;
+export function waiter(): (stands: boolean, t: number) => "over" | "wait" | "long" {
+  let [since, last] = [0, -Infinity];
+  return (stands, t) => {
+    if (stands) return (last = -Infinity), "over";
+    if (t - last > 3000) since = t;
+    last = t;
+    return t - since < LONG ? "wait" : "long";
+  };
+}
+/** What the sign says at a street that isn't there yet. */
+export const waitSays = (to: Part | "gym" | "street", how: "wait" | "long"): string =>
+  `${to === "gym" ? "GYM STREET" : NAMES[to === "street" ? "hoops" : to]} · ${how === "long" ? "not ready yet, you can turn back" : "one moment"}`;
 /** How far up a street the sign says where it goes on. */
 const SAYS_FROM = 7;
 /** The top of Coral Street is where the town parts: basketball on the west side, football on the east. (The camera there keeps looking at the sea: west is the right of the screen.) The other two only lead back. */
@@ -92,16 +112,18 @@ export const heads = (x: number, z: number, heading: number, speed: number = RUN
   return Math.cos(heading) > 0.5 && (z > from(-12) ? Math.abs(x) > 1 : z > from(-34) && Math.abs(x) > 6) ? wayTo("coral", x) : null;
 };
 /** What the sign says near the end of the street, to somebody who faces it. */
-export const saysWay = (part: Part, x: number, z: number, heading: number, there: (p: Part) => boolean): string => {
+export const saysWay = (part: Part, x: number, z: number, heading: number, there: (p: Part) => boolean, long = false): string => {
   if (z < MEET[part].out - SAYS_FROM - 0.6 || leaves(part, z) || Math.cos(heading) <= 0.5) return "";
-  const to = wayTo(part, x), on = `${NAMES[to]} · ${there(to) ? "straight on" : "one moment"}`;
+  const to = wayTo(part, x), on = there(to) ? `${NAMES[to]} · straight on` : waitSays(to, long ? "long" : "wait");
   // (There the other way is said too, on its own side.)
   return part !== "coral" ? on : to === "hoops" ? `← ${NAMES.field}   |   ${on}` : `${on}   |   ${NAMES.hoops} →`;
 };
 /** Where across the street he comes out: as far over as he was, off the pavements' lamps and signs. */
 export const across = (x: number): number => Math.max(-11, Math.min(11, x));
 /** The same from one part into another: back on Coral Street he is on the side he came from, so that turning round leads back there. */
-export const comesOut = (from: Part, to: Part, x: number): number => (to !== "coral" ? across(x) : from === "field" ? Math.min(-3, across(x)) : Math.max(3, across(x)));
+/** And well inside the arch he came through (ends.ts): the camera is behind it, and farther out one of its brick posts stood in the picture. */
+const THROUGH = 6;
+export const comesOut = (from: Part, to: Part, x: number): number => (to !== "coral" ? across(x) : from === "field" ? Math.max(-THROUGH, Math.min(-3, across(x))) : Math.min(THROUGH, Math.max(3, across(x))));
 
 /**
  * The shaders of something, worked out ahead of its first picture and beside it. For the buffer it will be drawn into: asked for as if for the screen

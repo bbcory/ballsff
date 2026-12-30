@@ -271,6 +271,13 @@ export class Coach {
 
 // ---------------------------------------------------------------- while he sits
 
+/**
+ * Words that name points without being the score. Both say whose they are: a bare "up 3" about the minutes he sat
+ * read as the game's score, with his team down 6.
+ */
+export const reliefWords = (diff: number): string => `Since you sat: ${diff > 0 ? `+${diff}` : diff < 0 ? diff : "even"}.`;
+export const sinceWords = (us: string, ours: number, them: string, theirs: number): string => `Since you last had the controls: ${us} scored ${ours}, ${them} ${theirs}.`;
+
 export interface BenchLine {
   per: number;
   left: number;
