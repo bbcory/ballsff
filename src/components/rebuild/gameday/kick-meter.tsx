@@ -182,6 +182,8 @@ export function KickMeter({
         }
         // (By hand: the leg starts with the pull, and the ball leaves when the foot gets there, however early the thumb let go.)
         if (wound.current) woundAt += dt;
+        // (The made-up down has a clock too: the stage counts the line by it.)
+        (fake as { t: number }).t = woundAt;
         const waits = wound.current && woundAt < RING.time;
         if (wound.current && !swung && woundAt <= dt && st.kickTeam(kick, punting ? wayRef.current : undefined, dist)) {
           team = swung = true;
@@ -245,7 +247,7 @@ export function KickMeter({
           cut = c.cut;
           set?.tick(dt);
         } else st.aim({ fx: 20, fy: camY, back: 11, height: 8, ahead: 40, flip: false, lift: cv.clientWidth > cv.clientHeight ? 0 : f ? 40 : 170, speed: 3 }, dt, clock < 0.05);
-        st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o" }, dt);
+        st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o", noRing: byHand }, dt);
       };
       raf = requestAnimationFrame(loop);
     });
