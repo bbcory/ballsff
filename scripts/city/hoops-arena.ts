@@ -25,13 +25,13 @@ export async function hoopsArena(k: Tools, rest: () => Promise<void> | void): Pr
   // ── the roof: half a ball, its seams, and the brim under it ──
   // (It stands against the light: by day its top is warm and its foot in the shade, after dark the other way round.)
   // (And from side to side: the sun is on the right, so the roof turns from light to shade across and reads as round, not as a flat cut-out.)
-  const skin = (top: THREE.Color, foot: THREE.Color, shade: number) => (p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color): void => {
-    const side = Math.min(1, Math.max(0, 0.52 + (p.x / 168) * 0.8));
-    out.copy(foot).lerp(top, Math.min(1, Math.max(0, n.y * 1.15 - 0.1))).multiplyScalar(shade + (1.06 - shade) * side);
+  const skin = (top: THREE.Color, foot: THREE.Color, shade: number, deep = c3(0.2, 0.05, 0.09)) => (p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color): void => {
+    const side = Math.min(1, Math.max(0, 0.45 + (p.x / 168) * 1.3));
+    out.copy(foot).lerp(top, Math.min(1, Math.max(0, n.y * 1.15 - 0.1))).multiplyScalar(1.04).lerp(deep, shade * (1 - side));
   };
   const dome = (r: number) => new THREE.Vector3(168 * r, 74 * r, 168 * FLAT * r);
   const place = (r: number, turn = new THREE.Quaternion()) => new THREE.Matrix4().makeTranslation(0, 93, MID).multiply(new THREE.Matrix4().makeScale(...dome(r).toArray())).multiply(new THREE.Matrix4().makeRotationFromQuaternion(turn));
-  T.add(new THREE.SphereGeometry(1, 36, 10, 0, Math.PI, 0, Math.PI / 2), coral, place(1), { dayGlow: skin(c3(0.98, 0.43, 0.2), c3(0.55, 0.19, 0.12), 0.42), glow: skin(c3(0.2, 0.06, 0.03), c3(0.85, 0.28, 0.09), 0.62) });
+  T.add(new THREE.SphereGeometry(1, 36, 10, 0, Math.PI, 0, Math.PI / 2), coral, place(1), { dayGlow: skin(c3(0.98, 0.43, 0.2), c3(0.55, 0.19, 0.12), 0.85), glow: skin(c3(0.2, 0.06, 0.03), c3(0.85, 0.28, 0.09), 0.6) });
   const seam = pale("#3a1d1c", 0.08), arc = (turn: THREE.Euler, r = 1, at?: V3) => {
     const m = place(1.004);
     if (at) m.multiply(new THREE.Matrix4().makeTranslation(...at));
