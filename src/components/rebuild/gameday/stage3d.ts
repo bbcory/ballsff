@@ -10,6 +10,7 @@
  * In three.js that is X = x − FIELD_W/2, Y = height, Z = −y (downfield is −Z).
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
+import { TakeShow } from "./take-show";
 import * as THREE from "three";
 import { paintBack } from "../glass";
 import { letGo as letSceneGo } from "./let-go";
@@ -2930,6 +2931,7 @@ export class Stage {
   }
 
   private ghosts: THREE.Group[] = [];
+  private takeShow: TakeShow | null = null;
   /** A deep takeover on the grass (take.ts): where a moonshot is coming down, and Bombs Away's ghosts of where his deep men will be. */
   private takeMarks(sim: PlaySim, clock: number) {
     const air = sim.ball.air;
@@ -2939,6 +2941,8 @@ export class Stage {
       this.ring(air.x1, air.y1, 1.4, 0xcfe4ff, 0.95);
       this.ring(air.x1, air.y1, 1.4 + (1 - air.t / air.dur) * 4, 0xcfe4ff, 0.55);
     }
+    if (sim.o.take) (this.takeShow ??= new TakeShow(this.scene, HALF, () => this.ghost()));
+    this.takeShow?.step(sim);
     this.lineMarks(sim, clock);
     this.aimMarks(sim, clock);
     // (The runner's, Sees It First: the men who are about to get to him, red.)
@@ -6692,6 +6696,7 @@ export class Stage {
 
   dispose() {
     this.dropUnder();
+    this.takeShow?.dispose();
     // (While the men are still in the scene: let-go.ts.)
     letSceneGo(this.renderer, this.scene);
     for (const r of [...this.rigs.values(), ...this.closet.values()]) r.dispose();

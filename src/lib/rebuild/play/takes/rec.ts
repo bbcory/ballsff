@@ -90,6 +90,8 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
         // (The way his man was going until now.)
         [him.bdx, him.bdy] = [(ctx.me.x - ctx.me.sx) / v, (ctx.me.y - ctx.me.sy) / v];
         ctx.sim.takeSaid(`take:double:${him.id}`);
+        // (For the drawing, take-show.ts: where the other one of him runs on from, and which way.)
+        Object.assign(ctx.sim.takeMemo, { twinAt: ctx.sim.t, twinX: ctx.me.x, twinY: ctx.me.y, twinDx: him.bdx, twinDy: him.bdy });
       }
       return worth + (bit ? REC.double.pays : -REC.double.plain);
     },
@@ -107,7 +109,7 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
     fits: (fits, x) => (x.move === "spin" && x.timed ? 2 : fits),
     // (The turn itself costs him nothing; one at nobody does.)
     run: (x, { sim }) => ({ ...x, sp: x.sp * (sim.t < (sim.takeMemo["stumbles"] ?? -1) ? REC.spin.slow : sim.spinT > 0 ? REC.spin.free : 1) }),
-    beaten: (x, { sim }) => (x.move !== "spin" ? x : (sim.takeSaid("take:spin:won"), { stun: x.stun + 0.2, keep: 1, stumble: 0 })),
+    beaten: (x, { sim }) => (x.move !== "spin" ? x : (sim.takeSaid("take:spin:won"), (sim.takeMemo["spunAt"] = sim.t), { stun: x.stun + 0.2, keep: 1, stumble: 0 })),
   },
   go: {
     instead: true,
