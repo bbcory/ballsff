@@ -18,6 +18,7 @@ import { worthAsking } from "@/lib/career/week";
 import { castOf } from "@/lib/career/story/engine";
 import type { Played } from "@/lib/career/story/types";
 import { answered, offered } from "@/lib/career/tale/waiting";
+import { CAMP } from "@/lib/career/tale/gap";
 import { isTale, readsOn } from "@/lib/career/tale/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
@@ -377,6 +378,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     // The new story's word before a game: on screen first, and the game right behind it.
     const told = t.kind === "game" ? beforeGame(kit, save, t.id) : save;
     if (told !== save) set(told);
+    // Draft night and camp still unread: they are heard now, before anything of the season is played.
+    if (arcade && now.stage === "pro" && waiting.some((q) => CAMP.test(q.id))) setReading(true);
     if (told.story.queue.length > save.story.queue.length) setReading(true);
     if (arcade && t.kind === "game" && scene && now.stage === "hs" && !save.facts.some((f) => /^game\.(win|loss)$/.test(f.k))) setReading(true);
     if (t.kind === "advance") return doTodo(t);

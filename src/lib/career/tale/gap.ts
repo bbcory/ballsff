@@ -20,7 +20,7 @@ export function gathered(s: CareerSave): CareerSave {
 }
 
 /** Football's draft night and camp: only true before his first game in the league. */
-const CAMP = /^nfl\.(call\.(night|drive)|tape\.(cheap-tape|fifty-three)|pro\.undrafted-camp)/;
+export const CAMP = /^nfl\.(call\.(night|drive)|tape\.(cheap-tape|fifty-three)|pro\.undrafted-camp)/;
 
 /**
  * `before`: the save as he had it; `after`: what the story made of `gathered(before)`. `games`: how many were played in between. `inSeason`: there is a game
