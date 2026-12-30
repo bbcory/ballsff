@@ -3,7 +3,7 @@
 import hashlib, inspect, os, re, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import astand, build, arcade, grass, hits, settle, tackle
+import astand, build, arcade, acore, atackle, grass, hits, settle, tackle
 import numpy as np
 from build import KEEP, bake
 
@@ -35,7 +35,8 @@ def packed(m, ground):
 
 new = {}
 for k in names:
-    men = hits.reel(tackle.men(*hits.CORE[k]()), hits.LOOSE.get(k, hits.FAR))
+    men = tackle.men(*hits.CORE[k]()) if k in hits.CORE else atackle.stop(k, tackle.men(*{**tackle.ALL, **atackle.ALL, **acore.ALL}[k]()))
+    men = hits.reel(men, hits.LOOSE.get(k, hits.FAR)) if k[:2] == "tk" or k == "sack1" else men
     for i, m in enumerate(men):
         new[k + ("" if i == 0 else "bcd"[i - 1])] = packed(grass.clear(settle.kept(m, 1e9)), k in arcade.GR)
 assert set(new) <= {r[0] for r in rows}, new.keys()
