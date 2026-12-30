@@ -919,6 +919,22 @@ export class Rig {
     armOff([b[BI.armp]!, b[BI.armp + 1]!, b[BI.handp]!], bars, this.arms2[0], dt, own);
     armOff([b[BI.armn]!, b[BI.armn + 1]!, b[BI.handn]!], bars, this.arms2[1], dt, own);
   }
+  /** A catch at the sideline: how far he is drawn in from where he is, so that the foot he drags is on the grass side of the line (yards). */
+  private inb = 0;
+  inBounds(his: boolean, half: number, dt: number): void {
+    const x = this.root.position.x, side = x < 0 ? -1 : 1;
+    let over = 0;
+    if (his && this.ath && this.grab && half - Math.abs(x) < 2) {
+      this.root.updateMatrixWorld(true);
+      // (A foot held up may hang over the line; one near the grass may not.)
+      for (const i of [BI.footp, BI.footn]) {
+        const m = this.ath.bones[i]!.matrixWorld.elements;
+        if (m[13]! < 0.5) over = Math.max(over, side * m[12]! - (half - 0.2));
+      }
+    }
+    this.inb += clamp(over - this.inb, -0.8 * dt, 4 * dt);
+    if (this.inb > 0.001) this.root.position.x -= side * this.inb;
+  }
   /** A number the two of them share. */
   pair = 0;
   /** Stepping clear of the pile, before he walks back. */
@@ -4948,12 +4964,23 @@ export class Stage {
     if (men.length) partPads(men, dt);
     NOWHERE[0] = NOWHERE[1] = 0;
     for (const m of men) (m.rig.root.position.x += m.part[0]), (m.rig.root.position.z += m.part[1]);
-    // The arms of those who miss him slide along him.
+    // The arms of those who miss him slide along him. So do a stiff arm on the man it meets, and, with the ball in the air, a defender's arms on the one it is thrown to.
+    const to = live && sim.ball.air ? sim.byId.get(sim.ball.air.to) : undefined, goes = to && this.rigs.get(to.id);
+    const gap = (a: Rig, b: Rig) => Math.hypot(a.root.position.x - b.root.position.x, a.root.position.z - b.root.position.z);
     for (const e of sim.ents) {
       const rig = this.rigs.get(e.id);
       if (!rig) continue;
       // (The runner's own arms, when a knee comes up high: past his leg, not through his pants.)
-      if (rig === him) rig.armsOff(up && e.pose !== "down" && !/^(tk|ly|th|ct|cl)/.test(rig.doing) ? his : null, dt, true);
+      rig.inBounds(live && (sim.ball.held === e.id || sim.ball.air?.to === e.id), HALF, dt);
+      if (rig === him) {
+        let foe: Rig | undefined;
+        if (/^stiff/.test(rig.doing)) for (const x of sim.ents) { const r = x.side !== e.side ? this.rigs.get(x.id) : undefined; if (r && gap(r, rig) < (foe ? gap(foe, rig) : 1.8)) foe = r; }
+        rig.armsOff(foe ? foe.bars() : up && e.pose !== "down" && !/^(tk|ly|th|ct|cl)/.test(rig.doing) ? his : null, dt, !foe);
+      }
+      if (to && goes && e.side !== to.side) {
+        rig.armsOff(!rig.lying && !/^(tk|ko|ly)/.test(rig.doing) && gap(rig, goes) < 1.8 ? goes.bars() : null, dt);
+        continue;
+      }
       if (!it || e.side === it.side) continue;
       const past = /^tkWh/.test(rig.doing), miss = up && (past ? rig.through < 0.6 : !rig.lying && !/^(tk\w+[bcd]|sack|ly|rb|ko|th)/.test(rig.doing)) && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 6;
       rig.armsOff(miss ? his : null, dt);
