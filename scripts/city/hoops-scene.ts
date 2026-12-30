@@ -389,7 +389,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
   await rest();
   slung([-24, 18, -140], [18, 15, -136], 3, 16);
   await rest();
-  slung([-24, 17, 20], [30, 18, 14], 3, 18);
+  // (High: hung lower it crossed the HOOPS sign, seen from where one walks in.)
+  slung([-24, 26, 20], [30, 27, 14], 3, 18);
 
   // ── who is about ──
   const [red, black] = [BOSS.a, BOSS.b];
