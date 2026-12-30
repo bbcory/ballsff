@@ -133,7 +133,7 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
   // (The biggest names his stars can get call first.)
   const lead = ([ab, v]: [string, number]) => v + Math.min(0, school(ab).p - starLevel(hs.stars)) * 0.6;
   if (w.origin === OPEN)
-    for (const [ab, v] of Object.entries(hs.interest).filter(([ab]) => !hs.offers.includes(ab)).sort((a, b) => lead(b) - lead(a) || a[0].localeCompare(b[0]))) {
+    for (const [ab, v] of Object.entries(hs.interest).filter(([ab]) => !hs.offers.includes(ab) && !hs.pulled?.includes(ab)).sort((a, b) => lead(b) - lead(a) || a[0].localeCompare(b[0]))) {
       if (hs.offers.length >= offersDue(w, hs)) break;
       if (v < SOME) continue;
       hs.offers.push(ab);

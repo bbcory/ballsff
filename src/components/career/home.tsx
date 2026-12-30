@@ -1,4 +1,5 @@
 /** Career home, the arcade look: him on his team's colors, and one cream card under him with the next step as its one gold button. */
+import { offersNew } from "@/lib/career/prospect";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { ArrowUp, Award, Building2, CalendarDays, ChevronRight, FastForward } from "lucide-react";
 import type { CareerSave, Todo } from "@/lib/career/contract";
@@ -56,7 +57,9 @@ export function ArcadeHome(p: {
   const todos = ahead && passed === asked.id ? [ahead, ...p.todos.filter((t) => t !== ahead)] : p.todos;
   const next = todos[0];
   const game = next?.kind === "game" ? undefined : todos.slice(1, 3).find((t) => t.kind === "game");
-  const also = todos.slice(1, 3).filter((t) => t !== game);
+  // (High school's "Skip ahead" comes after the week's other jobs: it is listed with them, never cut off.)
+  const skip = offersNew() && (game ?? next)?.id.includes(":hs:") ? todos.slice(3).find((t) => t.id === "skip") : undefined;
+  const also = [...todos.slice(1, 3).filter((t) => t !== game), ...(skip ? [skip] : [])];
   const look = headerRoom(colors.c, colors.c2);
   const tile = (label: string, icon: ReactNode, onClick: () => void, dot?: number, says?: string) => (
     <button key={label} type="button" className="hm-tile" onClick={() => (haptic("light"), onClick())} {...(says ? { "aria-label": says } : {})}>
