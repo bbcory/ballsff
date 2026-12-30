@@ -1,35 +1,44 @@
 /**
  * Arcade career: what does one takeover do to a season? The same man and the same nights, the old way (LIVE empty) and the new (its kind in LIVE).
  *   bun scripts/gameday/takeover-season.ts <takeover id> <PG|SG|SF|PF|C> [seasons] [games a season] [first seed]
- * He is 98 at everything, Legend, with a very good thumb. It fills as it does in the game and the thumb turns it on. One process, no browser.
+ * He is a finished man out of the open builder. It fills as it does in the game and the thumb (sharp or ordinary) turns it on. One process, no browser.
  * What the thumb has to learn for a kind is in takeover-teach/<kind>.ts, so two people never write in the same lines.
  */
 import { toGame } from "@/lib/career/nba/engine/player";
 import { CareerGame } from "@/lib/career/nba/engine/game";
 import { askFor, mePlayer } from "@/lib/career/nba/engine/made-up";
 import { TABLES } from "@/lib/career/nba/engine/tables";
+import { blankBuild } from "@/lib/career/math";
+import { rolesOf, scratch, spendFor } from "@/lib/career/open";
 import { pieOf } from "@/lib/career/pie";
 import { makeRng } from "@/lib/games/rng";
 import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
 import { LIVE, OWN, type OwnId } from "@/lib/rebuild/nba/play/takeovers/base";
 import type { Teach } from "./takeover-teach/types";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const [id = "sig.lockin", pos = "SG", S = "2", G = "82", first = "1", arms = "none,old,new"] = process.argv.slice(2);
+const [id = "sig.lockin", pos = "SG", S = "2", G = "82", first = "1", arms = "none,old,new", hands = "sharp"] = process.argv.slice(2);
+/** "sharp": a very good thumb. "ordinary": most people. It sees what its one thing offers only half the time. */
+const sees = (n: number) => hands !== "ordinary" || Math.abs(Math.sin(Math.floor(n / 45) * 12.9898) * 43758.5453) % 1 < 0.5;
 if (!(id in OWN)) throw new Error(`no such takeover: ${id}`);
 const kind = OWN[id as OwnId].kind;
 const teach: Teach | undefined = await import(`./takeover-teach/${kind}.ts`).then((m) => m.teach).catch(() => undefined);
 const at = ["PG", "SG", "SF", "PF", "C"].indexOf(pos);
+const table = TABLES[pos as "PG"] as any;
+// A finished man the open builder really makes: the pie that is most about this kind, its points spent for the role that wants them most.
+const slice = table.pies.skill.find((x: any) => x.k === kind);
+const most = <T>(all: readonly T[], worth: (x: T) => number) => all.reduce((a, b) => (worth(b) > worth(a) ? b : a));
+const skill = most<number[]>(table.pies.sets.skill, (c) => c[table.pies.skill.indexOf(slice)]!);
+const pie = { ...pieOf(table, skill, table.pies.sets.body[0]), open: true, main: id } as any;
+const role = most(rolesOf(table), (r: any) => slice.attrs.reduce((a: number, k: string) => a + (r.weight[k] ?? 0), 0));
+const build = spendFor(table, scratch(table, blankBuild(table).body, pie), role);
 const base = mePlayer(at, 1, 26);
-const player = { ...base, now: Object.fromEntries(Object.keys(base.now).map((k) => [k, 98])), ceil: Object.fromEntries(Object.keys(base.ceil).map((k) => [k, 99])), open: true, sig: id } as any;
-// (Made in the open builder, with this one picked: what it is worth goes by his ratings, as in the game.)
-const table = TABLES[base.pos as "PG"] as any;
-player.pie = { ...pieOf(table, table.pies.sets.skill[0], table.pies.sets.body[0]), open: true, main: id };
+const player = { ...base, body: build.body, ceil: { ...base.ceil, ...build.ceil }, now: { ...base.now, ...build.ceil }, open: true, sig: id, pie } as any;
 /** "opp" is what the other side scored: what a stopper is for. */
 const KEYS = ["pts", "reb", "ast", "stl", "blk", "tpm", "opp"] as const;
 const TOP: Partial<Record<(typeof KEYS)[number], number>> = { pts: 4029, reb: 2149, ast: 1164, stl: 301, blk: 456, tpm: 402 };
 {
   const cx = toGame(player).cx!;
-  console.log(`${id} (${OWN[id as OwnId].name}) ${pos} · carries sig ${cx.sig} kind ${cx.kind} rare ${cx.rare ?? cx.b?.[id]} · teaching file ${teach ? "yes" : "none"}`);
+  console.log(`${id} (${OWN[id as OwnId].name}) ${pos} ${hands} thumb · overall ${table.overall(player.now)} ${role.name ?? role.k ?? ""} · carries sig ${cx.sig} kind ${cx.kind} rare ${cx.rare ?? cx.b?.[id]} · teaching file ${teach ? "yes" : "none"}`);
 }
 /** "none": the same man who never turns it on, to see what is the man and what is the takeover. */
 for (const arm of arms.split(",")) {
@@ -45,11 +54,11 @@ for (const arm of arms.split(",")) {
       const rng = makeRng(seed + 17);
       while (g.carry()) {
         const h = g.hoop as any;
-        const thumb = new WholeThumb(h, h.career.team, rng, "sharp", "sharp");
+        const thumb = new WholeThumb(h, h.career.team, rng, hands as "sharp", hands as "sharp");
         let was = 0;
         for (let q = 0; q < 32400; q++) {
           if (arm !== "none" && h.sigReady && h.phase === "live" && h.takeOver()) was++;
-          if (!teach?.(h, id as OwnId, rng)) thumb.press();
+          if (!(sees(h.n) && teach?.(h, id as OwnId, rng))) thumb.press();
           if (g.tick()) break;
         }
         lit += was;
