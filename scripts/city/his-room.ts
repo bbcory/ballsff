@@ -5,6 +5,7 @@ import * as THREE from "three";
 import type { CareerSave, CareerSport } from "@/lib/career/contract";
 import { hisPlace, saysOf, type HisPlace, type Shape, WALL } from "@/lib/career/his-place";
 import { type CareerCard, listCareers, loadCareer } from "@/lib/career/store";
+import { mine } from "./from-career";
 import { resolveTeam } from "@/lib/team-identity";
 import { soft } from "./room-soft";
 import { maker } from "./shoe-room";
@@ -30,10 +31,10 @@ export async function readPlace(s: CareerSave, card?: CareerCard | null): Promis
     },
   });
 }
-/** Every career on this phone, the one played last first. */
+/** Every career on this phone: the one he came in from first, then the one played last. (His room can be turned to the others.) */
 export async function allPlaces(): Promise<{ card: CareerCard; read: () => Promise<HisPlace | null> }[]> {
   const cards = (await Promise.all((["nba", "nfl"] as CareerSport[]).map((s) => listCareers(s).catch(() => [])))).flat().filter((c) => !!c);
-  return cards.sort((a, b) => b.updated - a.updated).map((card) => ({ card, read: async () => ((s) => (s ? readPlace(s, card) : null))(await loadCareer(card.sport, card.slot)) }));
+  return mine(cards).map((card) => ({ card, read: async () => ((s) => (s ? readPlace(s, card) : null))(await loadCareer(card.sport, card.slot)) }));
 }
 const NOBODY: HisPlace = hisPlace({ sport: "nba", first: "", last: "", num: "", facts: [], history: [], colors: () => null });
 

@@ -12,6 +12,11 @@ export function asked(): CityAsk | null {
     return null;
   }
 }
+/** The careers the street may talk about: the one he came from and no other; from Park's door, all of them, newest first. */
+export const theirs = <T extends { sport: string; slot: number; updated: number }>(cards: T[]): T[] => {
+  const from = asked();
+  return from ? cards.filter((c) => c.sport === from.sport && c.slot === from.slot) : mine(cards);
+};
 /** Newest first, with the one he came from before all of them. */
 export const mine = <T extends { sport: string; slot: number; updated: number }>(cards: T[]): T[] => {
   const from = asked();

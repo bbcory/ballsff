@@ -1,7 +1,7 @@
 // The City with friends, the town's side (BB Players/CITY-FRIENDS.md, step 1): says where this player is and draws whoever else is on the
 // same wire: walking, standing, on their board. Loaded only when somebody is in a friends room (town-page.ts), or by the test page (friends.ts).
 import { cleanThem, legsChannel, type Walking } from "@/lib/park/net/city-friends";
-import { taken } from "./friends-take";
+import { taken } from "./near-far";
 import { Vector3 } from "three";
 import { BI } from "@/components/rebuild/athlete/athlete";
 import { LegPhone, type Truth } from "./legs";

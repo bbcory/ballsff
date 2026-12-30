@@ -3,15 +3,16 @@
 import { listCareers, loadCareer } from "@/lib/career/store";
 import { careerSays, lastNight, lastPage, type LastNight, type Told } from "@/lib/city/career-words";
 import { newsFront } from "./corner-shops";
+import { theirs } from "./from-career";
 import { CORAL, HAND, INK, SIGN, text } from "./corner-paint";
 
 const KEY = "bb-city-career";
 let last: LastNight | null = null;
 
-/** Read before the street is painted: the career played last. */
+/** Read before the street is painted: the career he came in from, else the one played last. */
 export async function readCareer() {
   try {
-    const cards = (await Promise.all([listCareers("nba"), listCareers("nfl")])).flat().flatMap((c) => (c ? [c] : [])).sort((a, b) => b.updated - a.updated);
+    const cards = theirs((await Promise.all([listCareers("nba"), listCareers("nfl")])).flat().flatMap((c) => (c ? [c] : [])));
     for (const c of cards) {
       const save = await loadCareer(c.sport, c.slot).catch(() => null);
       if (save) return void (last = lastNight(save));

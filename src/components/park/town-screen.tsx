@@ -5,15 +5,19 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { TOWN_FRAME, TOWN_KEY, TOWN_PAGE, townPage, type CityAsk } from "@/lib/park/town";
 import { useAuth } from "@/lib/auth";
-import { friendsOn, testWire, type Walking } from "@/lib/park/net/city-friends";
-import { supabaseWire } from "@/lib/park/net/supabase-wire";
+import type { Walking } from "@/lib/park/net/city-friends";
+import { friendsOn } from "@/lib/park/net/city-friends-switch";
 
 /** The City with a friend: behind its own switch, off (lib/park/net/city-friends.ts). Nothing of it is fetched while it is. */
 const CityFriends = lazy(() => import("@/components/park/city-friends").then((m) => ({ default: m.CityFriends })));
 
 /** Park with friends, come into from the City's gate: the same room and game as from Park. */
-const ParkFriends = lazy(() => import("@/components/park/friends").then((m) => ({ default: m.ParkFriends })));
-const gameWire = () => testWire(supabaseWire());
+const ParkFriends = lazy(() =>
+  Promise.all([import("@/components/park/friends"), import("@/lib/park/net/city-friends"), import("@/lib/park/net/supabase-wire")]).then(([m, { testWire }, { supabaseWire }]) => {
+    const gameWire = () => testWire(supabaseWire());
+    return { default: (p: Omit<Parameters<typeof m.ParkFriends>[0], "makeWire">) => <m.ParkFriends {...p} makeWire={gameWire} /> };
+  }),
+);
 
 /** What the town's page reads from this window while the town is open. */
 interface Told {
@@ -93,7 +97,7 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     {/* (Outside the town's own layer: the room is a page over the page, and lay underneath it, all dark.) */}
     {game && (
       <Suspense fallback={null}>
-        <ParkFriends city={game} name={me} makeWire={gameWire} onClose={() => (setGame(null), setPlayed(true), setWithin(false))} />
+        <ParkFriends city={game} name={me} onClose={() => (setGame(null), setPlayed(true), setWithin(false))} />
       </Suspense>
     )}
     {/* (Dark from the tap on, as the town's own loading cover is: in a light app it flashed white, then dark.) */}

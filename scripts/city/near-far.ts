@@ -7,7 +7,6 @@ import * as THREE from "three";
 import { piecesOf, type Outfit } from "@/components/park/clothes/wear";
 import type { CityFigures } from "./figures";
 import { inSight, looking } from "./fewer";
-import { taken } from "./friends-take";
 import { alive, loadFull, walker, wardrobe } from "./full";
 import { carried } from "./carried";
 import { isWoman } from "./cast";
@@ -18,6 +17,9 @@ import { HERS, styleOf, wear, type FigureLook, type FigurePose, type FullPerson 
 
 /** One of the plain ones: who, and (once they are built) which figure of which shape. */
 export interface Swap { look: FigureLook; figs: CityFigures | null; i: number; box: boolean; pose?: FigurePose | undefined; /** How he stands (figures.ts standsAs): the full one stands the same way. */ way?: WayName | undefined; /** Not out at this hour (comings.ts): the same one is somewhere else then. */ away?: boolean; /** Walks beside a friend: the head turns with the plain one's. */ pal?: boolean }
+
+/** How many of the computer's people have given up their place to a friend who is walking here (friends-town.ts counts them). */
+export const taken = { n: 0, gave: 0 };
 
 const [FAR, KEEP, MOST] = [66, 78, 7];
 
