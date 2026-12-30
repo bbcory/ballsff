@@ -28,8 +28,8 @@ export const eveningOf = (day: number): Evening => (["", "rain", "", "", "", "fo
 export const dayOf = (now: Date): number => Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000);
 export function eveningAt(hour: number, kind: Evening): Weather {
   const on = (a: number, b: number, c: number, d: number) => step(a, b, hour) * (1 - step(c, d, hour));
-  if (kind === "rain") return { gray: on(16.6, 17.3, 20, 20.8), fall: on(17.1, 17.6, 19.7, 20.3), soak: on(17.2, 17.9, 20.4, 22) };
-  if (kind === "fog") return { gray: 0.6 * on(16.6, 17.6, 20.2, 21.2), fall: 0, soak: 0, fog: on(16.8, 17.8, 20, 21) };
+  if (kind === "rain") return { gray: 0.55 * on(16.6, 17.3, 20, 20.8), fall: on(17.1, 17.6, 19.7, 20.3), soak: on(17.2, 17.9, 20.4, 22) };
+  if (kind === "fog") return { gray: 0.12 * on(16.6, 17.6, 20.2, 21.2), fall: 0, soak: 0, fog: on(16.8, 17.8, 20, 21) };
   return { gray: 0, fall: 0, soak: 0 };
 }
 /** One shower in each of these (seconds of play), at another moment every time, this long. */
@@ -136,7 +136,7 @@ export function drops(keep: Keep, n: { value: number }): THREE.Mesh {
 
 // ── fog ────────────────────────────────────────────────────────────────────
 /** How far off the three veils stand (feet), farthest first, so they are laid over each other in that order. */
-const VEILS = [105, 62, 34] as const;
+const VEILS = [150, 90, 50] as const;
 /**
  * Three see-through rings that go with the eye: what stands behind one is paler, what stands in front of it is not. One draw, only while there is fog.
  * (The walls carry their haze baked in: thickening that would have meant building the street again.)
@@ -167,8 +167,9 @@ export function mist(keep: Keep, n: { value: number }): THREE.Mesh {
       }`,
       fragmentShader: `uniform float n; uniform float fog; uniform float wt; varying vec3 vP;
       void main() {
-        float thick = (1.0 - smoothstep(5.0, 32.0, vP.y)) * (0.86 + 0.14 * sin(atan(vP.z, vP.x) * 5.0 + wt * 0.11 + length(vP.xz)));
-        gl_FragColor = vec4(mix(vec3(0.42, 0.47, 0.52), vec3(0.045, 0.06, 0.085), n), fog * 0.27 * thick);
+        float thick = (1.0 - smoothstep(1.0, 24.0, vP.y)) * (0.86 + 0.14 * sin(atan(vP.z, vP.x) * 5.0 + wt * 0.11 + length(vP.xz)));
+        // (The low sun in it: warm by evening, not gray.)
+        gl_FragColor = vec4(mix(vec3(0.82, 0.48, 0.36), vec3(0.06, 0.07, 0.12), n), fog * 0.23 * thick);
       }`,
     }),
   );

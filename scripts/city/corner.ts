@@ -41,7 +41,7 @@ import { SQUARE, type Shown, wallPanel } from "./wall-panel";
 import { nightAt } from "./hour";
 import type { TownRoom } from "@/lib/career/tale/in-town";
 import { leaveAt } from "./town-clock";
-import { setWeather, weather } from "./rain";
+import { eveningAt, setWeather, weather } from "./rain";
 import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, sunOf, under } from "./town-day";
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly, wholeAt } from "./ghost";
@@ -690,8 +690,12 @@ if (town.on) town.night = nightAt(q.get("hour"));
 setDay(town.hour !== undefined ? lookAt(town.hour) : q.has("clock") ? lookAt(num("clock", 12)) : plain(nightAt(q.get("hour"))));
 // (&rain=1: it rains and goes on raining.)
 if (q.get("rain") === "1") (clock.wet = true), setWeather({ fall: 1, soak: 1, gray: 1 }), setDay(under(daylight.look, 1));
-// (&fog=1: a fog stands.)
-if (q.get("fog") === "1") (clock.wet = true), setWeather({ fall: 0, soak: 0, gray: 0.6, fog: 1 }), setDay(under(daylight.look, 0.6));
+// (&evening=rain or fog: that evening's weather as it is at half past six.)
+const evening = q.get("evening");
+if (evening === "rain" || evening === "fog") {
+  const w = eveningAt(18.5, evening);
+  (clock.wet = true), setWeather(w), setDay(under(daylight.look, w.gray));
+}
 let now = await stand(daylight.n.value > 0.5);
 /** What waits only in the evening waits from sunset to sunrise (the town's own clock). */
 const itsHour = (room: TownRoom, night?: true): boolean => !(PLACES[room]?.evening || night) || daylight.look.sun < 0.2;
