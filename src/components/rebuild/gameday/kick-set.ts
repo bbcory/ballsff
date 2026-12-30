@@ -64,7 +64,8 @@ export function kickSet(o: { kind: "goal" | "tee"; /** The posts' y, or the tee'
       const g = new THREE.Group();
       for (const leg of [-0.16, 0.16]) g.add(mesh(new THREE.CapsuleGeometry(0.12, 0.7, 4, 10), black, leg, 0.47));
       g.add(mesh(new THREE.CapsuleGeometry(0.3, 0.5, 4, 14), white, 0, 1.45));
-      for (const x of [-0.15, 0.15]) g.add(mesh(new THREE.BoxGeometry(0.09, 0.72, 0.03), black, x, 1.45, 0.29));
+      // (Front and back: the camera under the posts sees their backs.)
+      for (const x of [-0.15, 0.15]) for (const z of [-0.29, 0.29]) g.add(mesh(new THREE.BoxGeometry(0.09, 0.72, 0.03), black, x, 1.45, z));
       g.add(mesh(new THREE.SphereGeometry(0.21, 16, 12), skin, 0, 2.16));
       g.add(mesh(new THREE.SphereGeometry(0.22, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), white, 0, 2.21));
       const pair = [-1, 1].map((side) => {

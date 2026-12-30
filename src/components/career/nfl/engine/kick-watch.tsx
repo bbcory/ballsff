@@ -13,6 +13,8 @@ import { cue, planReturn, returnStep, SET, type Man, type ReturnKick, type Told 
 import { breaksDown } from "@/components/rebuild/gameday/kick-cover";
 import { FOOT_AT, HOLDER_FACES, holderSpot, kickerSpot } from "@/components/rebuild/gameday/kick-team";
 import { want } from "@/components/rebuild/athlete/packs";
+import { KICK_CAMS, kickCam, type CamKind } from "@/components/rebuild/gameday/kick-cam";
+import type { KickSet } from "@/components/rebuild/gameday/kick-set";
 import type { Stage } from "@/components/rebuild/gameday/stage3d";
 
 /** Seconds: long enough to read what it is, the ball in the air, and a breath after. */
@@ -74,6 +76,10 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
     const kk = ko ? (kick.onside ? "onside" : "kickoff") : (kick.kind as "fg" | "xp" | "punt");
     const foot = wait + 0.22, K = sim.byId.get("K"), H = sim.byId.get("H"), low = new Set<string>();
     let team = false, begun = false, down = false;
+    // (New cameras, behind their switch: the cuts, and what stands around the kick.)
+    const camKind: CamKind = kick.onside ? "onside" : ko ? "kickoff" : kick.kind === "xp" ? "xp" : kick.kind === "punt" ? "punt" : "fg";
+    const shot = { kind: camKind, from, hang: dur, posts: 110 - kick.yl, seed: kick.q * 61 + kick.left };
+    let set: KickSet | null = null, cut = -1;
     // (Time passes with or without a picture.)
     let t = 0, all = 0, prev = performance.now(), kicked = false, told = 0;
     const loop = (now: number) => {
@@ -128,7 +134,8 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
           if (late > 0) (ball.y = end.y + 4 * on * (2 - on)), (ball.z = 1.2 * Math.abs(Math.sin(on * Math.PI * 2)) * (1 - on) + 0.2);
         } else if (late > 0 && man) (ball.held = "R"), (ball.x = man.x), (ball.y = man.y), (ball.z = 1.1);
       }
-      if (k > (fg ? 0.78 : 0.97) && !told && (told = 1)) setCall("there"), fg && st?.gladFor(kick.good ? "o" : "d");
+      if (k > (fg ? 0.78 : 0.97) && !told && (told = 1)) setCall("there"), fg && st?.gladFor(kick.good ? "o" : "d"), fg && set?.say(kick.good ? "good" : "no");
+      set?.tick(dt);
       if (told === 1 && t > foot + dur + shown && (told = 2)) setCall("over");
       if (st) {
         const pr = Math.min(2, devicePixelRatio || 1), posts = 110 - kick.yl;
@@ -137,7 +144,11 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
         // (Once he has run with it the picture goes with him: a long run back ended off the side of it.)
         const run = plan && man && !how.fair && !kick.touchback && t > foot + dur + SET ? man : null;
         const y = run ? run.y - 13 : k <= 0 ? (fg ? -10 : -15) : fg ? Math.min(-10 + Math.max(0, ball.y) * 0.7, Math.max(-10, posts - 30)) : -15 + (Math.max(0, end.y - 13) + 15) * Math.min(1, k * 1.15) ** 1.6;
-        st.aim({ fx: fg ? 20 : run ? 20 + (run.x - 20) * 0.85 : 20 + (end.x - 20) * k * 0.6, fy: y, back: 11, height: fg ? 8 : 8 - 2.6 * k, ahead: fg ? 40 : 40 - 22 * k, flip: false, lift: 0, speed: k > 0 ? 7 : 3 }, dt, t < 0.05);
+        if (KICK_CAMS.on) {
+          const c = kickCam(shot, t - wait - 0.22, ball, man && !kick.touchback && !kick.onside ? man : undefined, { w: cv.clientWidth, h: cv.clientHeight });
+          st.aim(c.want, dt, t < 0.05 || c.cut !== cut);
+          cut = c.cut;
+        } else st.aim({ fx: fg ? 20 : run ? 20 + (run.x - 20) * 0.85 : 20 + (end.x - 20) * k * 0.6, fy: y, back: 11, height: fg ? 8 : 8 - 2.6 * k, ahead: fg ? 40 : 40 - 22 * k, flip: false, lift: 0, speed: k > 0 ? 7 : 3 }, dt, t < 0.05);
         st.frame(sim, kit, { clock: t, shake: 0, toGo: 0, side: "o" }, dt);
       }
       if (t > foot + dur + shown + after(kick) || all > MOST) go();
@@ -149,10 +160,18 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
       [st, cv, back] = [lent.stage, lent.canvas, lent.back];
       // (The last touchdown may still be on the signs: right for the extra point after our own, wrong for every other kick.)
       if (!(kick.kind === "xp" && kick.ours)) st.quiet();
+      if (KICK_CAMS.on && (fg || ko))
+        void import("@/components/rebuild/gameday/kick-set").then(({ kickSet }) => {
+          if (dead || !st) return;
+          set = kickSet(ko ? { kind: "tee", y: from, x: 20 } : { kind: "goal", y: shot.posts });
+          st.put3d(set.group, 20, 0);
+        });
     });
     return () => {
       dead = true;
       cancelAnimationFrame(raf);
+      // (The stadium is lent: nothing of this kick stays in it.)
+      if (set) st?.take3d(set.group), set.dispose();
       st = null;
       back?.();
     };
