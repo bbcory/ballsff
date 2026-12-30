@@ -3,7 +3,7 @@
  * tackled half a yard short was rounded over the line, and that counted as a touchdown (three in ten of a very good back's). Pure, no dice.
  */
 /** THE SWITCH. true: tackled short is short. (No push is needed for it: a finished back gets in from the 1 about 58 times in 100, the other side about 50.) false: as it was (a career's own downs in the arcade look; nobody else's have it either way). */
-export const GOAL = { honest: true };
+export const GOAL = { honest: false };
 export interface Fall {
   /** Yards past the line of scrimmage where he was brought down. */
   y: number;

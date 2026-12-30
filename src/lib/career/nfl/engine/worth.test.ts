@@ -1,5 +1,5 @@
 /** A player of the builder in which every build goes from 60 to 95: the defense minds him as what he is really worth. Everybody made before is minded as always. */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { CareerPlayer, FootballPos } from "../../contract";
 import { blankBuild } from "../../math";
 import { openNorm, rolesOf, scratch, spendFor } from "../../open";
@@ -13,8 +13,11 @@ const made = (pos: FootballPos, role: number, base: boolean) => {
   const t = tables()[pos], b = spendFor(t, scratch(t, blankBuild(t).body, pieOf(t, t.pies.sets.skill[role % t.pies.sets.skill.length]!, t.pies.sets.body[0]!)), rolesOf(t)[role % rolesOf(t).length]!), now = t.start(b, 17), norm = openNorm(t, b.ceil);
   return { id: "me", first: "A", last: "B", num: "1", pos, sport: "nfl", age: 26, body: b.body, ceil: b.ceil, now: b.ceil, pie: b.pie, open: true, norm, ...(base ? { base: Math.min(openNorm(t, now), norm - 1) } : {}) } as unknown as CareerPlayer;
 };
+const kept = MINDED.honest;
+afterEach(() => void (MINDED.honest = kept));
 describe("what the defense minds", () => {
   it("a finished one of the new builder is a 95 to look at and an 87 to stop (a back a 92), whatever his points went into", () => {
+    MINDED.honest = true;
     for (const pos of ["RB", "WR", "TE"] as const) for (const role of [0, 3, 7]) {
       const p = toPlayer(made(pos, role, true)) as any;
       expect(p.ovr).toBe(95);
@@ -32,6 +35,7 @@ describe("what the defense minds", () => {
     expect([was, (["RB", "WR", "CB"] as const).map((p) => Math.round((toPlayer(made(p, 0, true)) as any).worth))]).toEqual([[87, 87, 87], [92, 87, 87]]);
   });
   it("a back on his way is minded as he was up to 80, then a little more each point, and never as more than his card says", () => {
+    MINDED.honest = true;
     const p = made("RB", 0, true) as any, t = tables().RB, lo = t.start({ ...p, ceil: p.ceil } as any, 17) as any;
     let last = 0, seen = 0;
     for (let i = 0; i <= 20; i++) {

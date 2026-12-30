@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { blankBuild } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
-import { rolesOf, scratch, spendFor } from "@/lib/career/open";
+import { openNorm, rolesOf, scratch, spendFor } from "@/lib/career/open";
 import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { tables } from "@/lib/career/nfl/engine/tables";
 import { makeRng } from "@/lib/games/rng";
@@ -37,7 +37,9 @@ const build = RATED === "real" ? rolesOf(t).map((r) => spendFor(t, bare, r)).sor
 const now = RATED === "real" ? { ...build.ceil } : Object.fromEntries(Object.keys(t.start(t.starters[0].build, 27)).map((k) => [k, Number(RATED)]));
 // MORE={"acc":80}: that one changed by hand, to see what it does. ROLE=n: the n-th best role of the build in place of the best.
 Object.assign(now, JSON.parse(process.env.MORE ?? "{}"));
-console.log("PLAYER", RATED, "overall", t.overall(now), JSON.stringify(now), JSON.stringify((build as any).pie ?? pie).slice(0, 200));
+// (He carries what a player out of the builder carries: the defense minds him by it, me.ts `worth`.)
+const marks = RATED === "real" ? { open: true, norm: openNorm(t, build.ceil), base: Math.min(openNorm(t, t.start(build, 17)), openNorm(t, build.ceil) - 1) } : {};
+console.log("PLAYER", RATED, JSON.stringify(marks), "overall", t.overall(now), JSON.stringify(now), JSON.stringify((build as any).pie ?? pie).slice(0, 200));
 for (const off of [true, false]) {
   // (Before: the id without a rule is the takeover it was.)
   if (off) delete (REC_IDS as any)[id];
@@ -68,6 +70,7 @@ for (const off of [true, false]) {
         badges: {},
         loadouts: [[]],
         loadout: 0,
+        ...marks,
         pie: { ...(build as any).pie, open: true, main: id },
       };
       const s = new CareerSession({
