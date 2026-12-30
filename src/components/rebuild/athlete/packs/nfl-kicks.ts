@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "909b87d2",
-  bytes: 71052,
+  file: "36d8525e",
+  bytes: 76320,
   like: {
     kkLong: "kkGoal",
     kkChip: "kkGoal2",
@@ -22,5 +22,8 @@ export default {
     kkOff: "kkGoal",
     kkSquib: "kkGoal2",
     kkDribbler: "kkGoal2",
+    ptTrack: "idHips",
+    ptCatch: "gsSignal",
+    ptAway: "gsSignal",
   },
 };

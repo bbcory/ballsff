@@ -21,8 +21,9 @@ describe("the catalogue's packs", () => {
     for (const p of names) if (PACKS[p].file) expect(readFileSync(`${DIR}/pack-${p}-${PACKS[p].file}.bin`).byteLength, p).toBe(PACKS[p].bytes);
   });
   // (Football has 80 KB more: the tackles of ONE ON ONE, which no other game fetches.)
-  it("add no more than 1.5 MB to basketball, and 1.58 MB to football", () => {
-    for (const [s, most] of [["nba", 1_500_000], ["nfl", 1_580_000]] as const) expect(names.filter((p) => p.startsWith(s)).reduce((n, p) => n + PACKS[p].bytes, 0), s).toBeLessThan(most);
+  // (And 70 KB for the kicks by hand: run-ups, snap, hold, punts, kickoffs, the man under it. No one waits for them: like all of these they are fetched one after another, five seconds after a game is running (packsSoon).)
+  it("add no more than 1.5 MB to basketball, and 1.65 MB to football", () => {
+    for (const [s, most] of [["nba", 1_500_000], ["nfl", 1_650_000]] as const) expect(names.filter((p) => p.startsWith(s)).reduce((n, p) => n + PACKS[p].bytes, 0), s).toBeLessThan(most);
   });
   it("keep the tackles of ONE ON ONE away from every other game", () => {
     expect(names.filter((p) => ON_ASKING.test(p))).toContain("nfl-lay");

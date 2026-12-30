@@ -126,7 +126,7 @@ if __name__ == "__main__":
     for k, (f, like, title, more) in PACK.items():
         r = dict(f())
         out[k] = dict(q=r["q"], h=r["h"], c=r["c"], like=like, name=title, **more)
-        if k in ("kkAim", "kkSpot"):
+        if k in ("kkAim", "kkSpot", "ptTrack"):
             out[k]["loop"] = True
         elif np.abs(r["path"]).max() > 1e-6:
             out[k].update(path=r["path"], ground=True)
