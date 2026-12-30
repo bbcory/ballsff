@@ -919,9 +919,9 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             slab *= 1.0 - (1.0 - smoothstep(0.02, 0.05 + aa, crack)) * step(0.72, ch) * 0.4;
             float seam = min(4.2 * 0.5 - abs(cf.x), 4.6 * 0.5 - abs(cf.y)) + (vf(vW.xz * 4.0) - 0.5) * 0.07;
             float joint = 1.0 - smoothstep(0.13 - aa, 0.13 + aa, seam);
-            float tuft = smoothstep(0.47, 0.66, vn(vW.xz * 0.6 + 2.0)) * (1.0 - smoothstep(0.1, 0.3 + aa, seam - (vf(vW.xz * 6.0) - 0.4) * 0.45));
+            float tuft = smoothstep(0.57, 0.76, vn(vW.xz * 0.6 + 2.0)) * (1.0 - smoothstep(0.1, 0.3 + aa, seam - (vf(vW.xz * 6.0) - 0.4) * 0.45));
             vec3 laid = mix(slab, vec3(0.17, 0.15, 0.14), joint);
-            laid = mix(laid, mix(vec3(0.07, 0.24, 0.11), vec3(0.17, 0.36, 0.17), vf(vW.xz * 11.0)), tuft);
+            laid = mix(laid, mix(vec3(0.11, 0.15, 0.1), vec3(0.2, 0.25, 0.14), vf(vW.xz * 11.0)), tuft);
             // (Every 44 feet: the circle ahead of whoever arrives, and hopscotch beside it.)
             vec2 wob = vec2(vf(vW.xz * 5.0), vf(vW.xz * 5.0 + 5.0)) * 0.12 - 0.06;
             vec2 q = vec2(vW.x, mod(vW.z - 6.0 + 22.0, 44.0) - 22.0) + wob;
