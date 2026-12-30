@@ -74,10 +74,20 @@ const read = async () => {
   peak = { web: 0, gpu: 0 };
   return g ? `${top}, ours ${g.ours} (peak ${g.peak}), ctx ${g.ctx}, tex ${g.textures}, geo ${g.geometries}, canvases ${g.canvases}${g.heap >= 0 ? `, heap ${g.heap}` : ""}` : `${top}, the page does not answer`;
 };
+let snapN = 0;
+const walked = async (name: string, walk: () => Promise<string>) => {
+  if (!process.env["SNAP"]) return walk();
+  let on = true;
+  const began = Date.now(), pics = (async () => { while (on && !dead) { await p.screenshot({ path: `${out}/walk-${name}-${String(snapN++).padStart(3, "0")}-at${((Date.now() - began) / 1000).toFixed(0)}s.png`, scale: "css", timeout: 30000 }).catch(() => undefined); await p.waitForTimeout(1500); } })();
+  const got = await walk();
+  on = false; await pics;
+  console.log(`SUMMARY walk ${name}: ${((Date.now() - began) / 1000).toFixed(1)} s, now in ${got}`);
+  return got;
+};
 const start = await at();
 console.log(`SUMMARY in the City after ${((Date.now() - t0) / 1000).toFixed(1)} s, in ${start?.part}: ${await read()}`);
 // Coral Street > Hoops Street > Coral > the football part > Coral, and round again.
-if (start && start.part !== "coral") await to(0, 45, 90000, "coral");
+if (start && start.part !== "coral") await walked(`${start.part}-coral`, () => to(0, 45, 90000, "coral"));
 // (FACES=1: Coral Street's picture before the glow: dots that are no numbers, endless or far too bright, and which material makes them.)
 const faces = async (spot: string) => {
   await p.waitForTimeout(5000);
@@ -180,7 +190,7 @@ for (let n = 1; n <= MOST && !dead; n++) {
   await to(0, -10, 12000);
   const side = from === "coral" ? (want === "hoops" ? 9 : -9) : 0;
   await to(side, 12, 20000);
-  let got = await to(side, 60, 75000, want);
+  let got = await walked(`${n}-${from}-${want}`, () => to(side, 60, 75000, want));
   if (got !== want) { console.log(`SUMMARY ${n} ${from}>${want}: did not get over (${JSON.stringify(await at())})${dead ? " " + dead : ""}`); await p.screenshot({ path: `${out}/stuck.png`, scale: "css", timeout: 60000 }).catch(() => undefined); break; }
   const over = Date.now();
   if (BLINK && want === "coral")
