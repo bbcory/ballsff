@@ -269,20 +269,42 @@ export function hsTodos(w: NflWorld): Todo[] {
   return [{ id: "hs:campus", kind: "advance", title: `Head to ${school(hs.signed).name}`, note: "Summer camp starts. Freshman year." }];
 }
 
+/** How much a school wants him, in words (new offers rule: a bare number read as a low one). One with an offer never reads below "Wants you". */
+export function wordOf(hs: HsState, ab: string): string {
+  if (hs.pulled?.includes(ab)) return "Pulled out";
+  if (!hs.offers.includes(ab)) return "Watching";
+  return hs.visits.includes(ab) || hs.promise[ab] || (hs.interest[ab] ?? 0) >= ALL_IN ? "All in on you" : "Wants you";
+}
+const ALL_IN = 62;
+
+/** "Colleges after you": every offer, the keenest first, then the schools still looking. */
+export function boardOf(hs: HsState, pos: string): { name: string; c: string; offer: boolean; word: string; sub?: string; me?: boolean }[] {
+  const starts = STARTERS_AT[pos] ?? 1;
+  const keen = (a: string, b: string) => (hs.interest[b] ?? 0) - (hs.interest[a] ?? 0) || school(b).p - school(a).p || a.localeCompare(b);
+  const row = (ab: string) => {
+    const offer = hs.offers.includes(ab), place = hs.spot?.[ab];
+    const sub = offer && place ? (place <= starts ? "You'd start" : `You'd be ${nth(place)} on the chart`) : "";
+    return { name: school(ab).name, c: school(ab).c, offer, word: wordOf(hs, ab), ...(sub ? { sub } : {}), ...(hs.signed === ab ? { me: true } : {}) };
+  };
+  const all = [...hs.offers].sort((a, b) => Number(wordOf(hs, b) === "All in on you") - Number(wordOf(hs, a) === "All in on you") || keen(a, b));
+  const looking = Object.keys(hs.interest).filter((ab) => !hs.offers.includes(ab) && !hs.pulled?.includes(ab) && (hs.interest[ab] ?? 0) >= SOME).sort(keen).slice(0, 6);
+  return [...all, ...looking, ...(hs.pulled ?? [])].map(row);
+}
+
 function visitTodo(hs: HsState): Todo {
   return {
     id: "hs:visit",
     kind: "choice",
     title: "Take an official visit",
     note: `${hs.visits.length} of ${MAX_VISITS} visits used.`,
-    options: hs.offers.filter((ab) => !hs.visits.includes(ab)).slice(0, offersNew() ? undefined : 10).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: `Interest ${hs.interest[ab] ?? 0}` })),
+    options: hs.offers.filter((ab) => !hs.visits.includes(ab)).slice(0, offersNew() ? undefined : 10).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offersNew() ? wordOf(hs, ab) : `Interest ${hs.interest[ab] ?? 0}` })),
   };
 }
 
 function offerNote(_w: NflWorld, hs: HsState, ab: string): string {
   const s = school(ab);
   const place = hs.spot?.[ab];
-  return [s.nick, `Interest ${hs.interest[ab] ?? 0}`, place ? `You'd be ${nth(place)} on the chart` : "", hs.promise[ab] ?? ""].filter(Boolean).join(" · ");
+  return [s.nick, offersNew() ? wordOf(hs, ab) : `Interest ${hs.interest[ab] ?? 0}`, place ? `You'd be ${nth(place)} on the chart` : "", hs.promise[ab] ?? ""].filter(Boolean).join(" · ");
 }
 
 function scoutsLine(hs: HsState): string {

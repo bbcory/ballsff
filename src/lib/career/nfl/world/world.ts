@@ -19,7 +19,7 @@ import { COLLEGE_SCENES } from "./scenes-college";
 import { HS_SCENES } from "./scenes-hs";
 import { PRO_SCENES } from "./scenes-pro";
 import { dropGuy, guysAfterDraft, guysAfterGame, linkOf, guysCollegeSeason, guysEnterClass, guysOnTransfer, guysToCollege, guysView, pitchAct, pitchTodo, seatGuys, starGuy } from "./guys";
-import { courtNews, moreGames, nightDone, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown, START_GAP } from "./hs";
+import { courtNews, moreGames, nightDone, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, boardOf, starsAfter, starsShown, START_GAP } from "./hs";
 import { growth } from "../engine/growth";
 import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, offersNew, OPEN, PROSPECT, starsFrom, starsOver, type Night } from "../../prospect";
 import { confTable, top25 } from "./league";
@@ -899,6 +899,7 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
       standing: `${record(hs.run).s} · ${w.origin === OPEN && !w.prospect ? "Not ranked yet" : `${w.prospect?.id ? `${PROSPECT[w.prospect.id]}, ` : ""}${starsShown(hs.stars)}-star recruit`} · ${hs.offers.length} offer${hs.offers.length === 1 ? "" : "s"}`,
       table: hs.offers.slice(0, offersNew() ? undefined : 8).map((ab) => ({ name: school(ab).name, ab, rec: `Interest ${hs.interest[ab] ?? 0}`, ...(hs.signed === ab ? { me: true } : {}) })),
       tableName: "Colleges after you",
+      ...(offersNew() ? { board: boardOf(hs, p.pos) } : {}),
       depth: [{ name: `${p.first} ${p.last}`, ovr: overallNow(p), year: "SR", me: true }],
       trust: [{ who: hs.coach.name, v: hs.coach.trust }],
       awards: [],
