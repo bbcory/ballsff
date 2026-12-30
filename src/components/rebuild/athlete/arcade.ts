@@ -174,6 +174,15 @@ export function decode(bin: ArrayBuffer, level: number, what: Record<string, Her
         o += (4 - ((o - m) % 4)) % 4;
       }
     }
+    // (Basketball shorts were cut nearly twice as deep as the thigh, front to back: at a run each leg of them stood off it like a
+    // bell. Toward the hem they come in; the waist and seat are as they were.)
+    if (name === "shorts") for (let i = 0; i < v; i++) {
+      const u = Math.min(1, Math.max(0, (0.48 - rest[i * 3 + 1]!) / 0.12)), k = u * u * (3 - 2 * u);
+      const c = Math.sign(rest[i * 3]!) * 0.068, x = rest[i * 3]!;
+      rest[i * 3 + 2] = 0.01 + (rest[i * 3 + 2]! - 0.01) * (1 - 0.36 * k);
+      // (The inner side of each leg stays where it is, or the two would open over nothing at the crotch.)
+      if (Math.abs(x) > 0.068) rest[i * 3] = c + (x - c) * (1 - 0.22 * k);
+    }
     if (name === "skin") fingerSkin(v, (i, k) => rest[i * 3 + k]!, d.bi, d.bw, "arcade"), jawWithHead(d);
     // (The biggest head is seen close: its few large triangles on jaw and neck are made round.)
     out[name] = name === "skin" && level === 0 ? rounded(d, UP + 0.81) : d;

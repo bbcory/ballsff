@@ -283,7 +283,7 @@ export function shape(pose: Pose, head: Head, fine: boolean, beach = false): THR
   const bp = body.getAttribute("position");
   for (let i = 0; i < bp.count; i++) bp.setZ(i, bp.getZ(i) + (bp.getY(i) / 2) * L);
   put(body.translate(0, hipY - 0.1, 0), 0);
-  for (const s of [-1, 1]) ball(0.36, [s * 0.9, sh, L * 0.82], 0, [1, 0.9, 0.95]);
+  for (const s of [-1, 1]) ball(fine ? 0.3 : 0.36, [s * 0.9, sh, L * 0.82], 0, [1, 0.9, 0.95]);
   if (hood && fine) {
     // The pocket across the front, and the hood lying on the shoulders.
     put(
@@ -304,24 +304,34 @@ export function shape(pose: Pose, head: Head, fine: boolean, beach = false): THR
     const S: V3 = [s * 0.94, sh, L * 0.82];
     const E = m(a.elbow);
     const H = m(a.hand);
-    // (In the sun: a vest on some, short sleeves on the rest.)
-    limb(S, E, 0.32, 0.26, beach && (head === "big" || head === "back") ? 1 : 0, s, a.raise);
-    limb(E, H, 0.25, 0.2, beach || head === "big" || head === "cap" ? 1 : 0, s, a.raise, false);
-    ball(0.25, H, 1, [1, 1, 1.1], s, a.raise);
+    // (Arms folded or crossed stay so: swung up they made an X over the head. Never swung past straight up: an arm already held forward went on over and put the hand on, or through, his head.)
+    const raise = a.raise > 1.5 ? a.raise : a.hand[0] < 0.35 ? 0.04 : Math.min(a.raise, Math.max(0.04, Math.PI - 0.4 - Math.atan2(H[2] - S[2], S[1] - H[1])) / 2.5);
+    // (In the sun: a vest on some, short sleeves on the rest.) The near ones have a man's arm: thick at the shoulder, thin at
+    // the wrist, and a flat hand with a thumb. Tubes with a ball on the end made dolls of them.
+    const [r0, r1, r2, r3] = fine ? [0.27, 0.18, 0.19, 0.11] : [0.32, 0.26, 0.25, 0.2];
+    limb(S, E, r0, r1, beach && (head === "big" || head === "back") ? 1 : 0, s, raise);
+    limb(E, H, r2, r3, beach || head === "big" || head === "cap" ? 1 : 0, s, raise, false);
+    if (fine) {
+      const along = new THREE.Vector3(...H).sub(new THREE.Vector3(...E)).normalize();
+      const turned = q.setFromUnitVectors(up, along).clone();
+      const at = new THREE.Vector3(...H).addScaledVector(along, 0.16);
+      put(new THREE.SphereGeometry(0.21, seg, 6).scale(0.62, 1.15, 0.9).applyQuaternion(turned).translate(at.x, at.y, at.z), 1, s, raise);
+      limb(H, [H[0] - s * 0.04 + along.x * 0.14, H[1] + along.y * 0.14 + 0.05, H[2] + along.z * 0.14 + 0.17], 0.08, 0.055, 1, s, raise, true);
+    } else ball(0.25, H, 1, [1, 1, 1.1], s, raise);
     if (pose.phone && s > 0) {
       // The phone, its back to the court and its light on.
       put(
         new THREE.BoxGeometry(0.4, 0.74, 0.1).translate(H[0] - 0.05, H[1] + 0.34, H[2] + 0.18),
         5,
         s,
-        a.raise,
+        raise,
       );
       // (Held up over a crowd it is seen from the far end of the court: its light is drawn bigger.)
       put(
         new THREE.CircleGeometry(pose === POSES["up"] ? 0.2 : 0.1, 6).translate(H[0] + 0.03, H[1] + 0.56, H[2] + 0.24),
         6,
         s,
-        a.raise,
+        raise,
       );
     }
   }
@@ -372,7 +382,14 @@ export function shape(pose: Pose, head: Head, fine: boolean, beach = false): THR
     );
   } else if (head === "hood") {
     // Up over the head, the face looking out of it.
-    ball(0.8, [0, hy + 0.1, hz - 0.25], 0, [1, 1.06, 1]);
+    ball(0.8, [0, hy + 0.1, hz - 0.25], 0, [0.94, 1.06, 1]);
+    if (fine) {
+      // (From behind it was a bare ball in his shirt's color. A hood has a seam over the crown, a soft point hanging
+      // back off it and a neck: a dark line, a fold, and the gap under it.)
+      put(new THREE.TorusGeometry(0.815, 0.028, 4, 20, Math.PI * 1.05).rotateY(Math.PI / 2).rotateX(-0.12).scale(1, 1.06, 1).translate(0, hy + 0.1, hz - 0.25), 5);
+      put(new THREE.ConeGeometry(0.46, 0.8, seg).rotateX(-2.35).scale(1.25, 1, 0.8).translate(0, hy - 0.12, hz - 0.92), 0);
+      put(new THREE.TorusGeometry(0.56, 0.035, 4, 18, Math.PI).rotateX(Math.PI / 2 + 0.25).rotateY(Math.PI).translate(0, hy - 0.5, hz - 0.3), 5);
+    }
     put(
       new THREE.TorusGeometry(0.62, 0.15, fine ? 6 : 4, fine ? 14 : 7)
         .scale(1, 1.08, 1)
@@ -576,6 +593,25 @@ export class People {
         float grip = step(1.5, aMood.z) * step(aMood.z, 2.5);
         float up = clamp(aMood.x * loud * 1.4, 0.0, 1.0) * (1.0 - hush);
         float beat = abs(sin(t * (2.4 + loud * 3.8) + ph));
+        // No two stand alike: each arm held a little higher or lower than the next man's, and his head turned his own way.
+        float own = fract(aMood.y * 7.31 + aMood.w * 3.17);
+        if (aArm.x != 0.0 && abs(aArm.x) <= 1.5 && aMood.z < 1.5) {
+          float o = (fract(own * (aArm.x > 0.0 ? 5.7 : 9.2)) - 0.6) * 0.5 * (1.0 - up);
+          vec3 pv0 = vec3(sign(aArm.x) * 0.94, aArm.y, 0.0);
+          float far0 = smoothstep(0.0, 0.7, distance(position, pv0));
+          float c0 = cos(-o * far0), s0 = sin(-o * far0);
+          p -= pv0;
+          p.yz = vec2(p.y * c0 - p.z * s0, p.y * s0 + p.z * c0);
+          n.yz = vec2(n.y * c0 - n.z * s0, n.y * s0 + n.z * c0);
+          p += pv0;
+        } else if (aArm.x == 0.0) {
+          // (Above the neck: everything but the arms turns with it, the hat too.)
+          float neck = smoothstep(5.0, 5.3, position.y + sit * 1.52);
+          float y0 = (own - 0.5) * 1.1 + sin(t * 0.37 + ph * 3.0) * 0.2;
+          float c1 = cos(y0 * neck), s1 = sin(y0 * neck);
+          p.xz = vec2(p.x * c1 + p.z * s1, p.z * c1 - p.x * s1);
+          n.xz = vec2(n.x * c1 + n.z * s1, n.z * c1 - n.x * s1);
+        }
         if (abs(aArm.x) > 1.5) {
           // His hands beat together for as long as it is loud.
           p.x -= sign(aArm.x) * 0.22 * (0.5 + 0.5 * sin(t * 13.0 + ph)) * smoothstep(0.35, 1.0, position.z) * clamp(loud * 3.0, 0.0, 1.0) * (1.0 - hush);
@@ -587,6 +623,8 @@ export class People {
           p -= pv;
           p.yz = vec2(p.y * cs - p.z * sn, p.y * sn + p.z * cs);
           n.yz = vec2(n.y * cs - n.z * sn, n.y * sn + n.z * cs);
+          // (And out, in a V: hands beside the head, never on it.)
+          p.x += sign(aArm.x) * min(a * 0.22, 0.45) * smoothstep(0.0, 1.0, length(p.yz));
           p += pv;
         }
         // Weight from foot to foot; a nod of the head; bouncing when it is good; up off the seat for a big one.
