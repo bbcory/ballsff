@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { glassOnly, repainted } from "@/components/rebuild/glass";
 import type { Kit } from "@/components/rebuild/gameday/draw";
+import { coralSky } from "../../../../scripts/city/coral-sky";
 import { Board } from "../courts/board";
 import { Sheet } from "../courts/kit";
 import {
@@ -25,7 +26,6 @@ import {
   mixed,
   People,
   roll,
-  sky,
   leaveOut,
   solid,
   star,
@@ -1137,18 +1137,22 @@ export function make(
   );
   g.add(people.group);
   g.add(
-    sky(
+    coralSky(
       {
-        low: by("#3a2452", "#ffcf8c"),
-        mid: by("#1d1946", "#78abdf"),
-        high: by("#090920", "#2459a8"),
+        low: by("#3a2452", "#ffd9a6"),
+        mid: by("#1d1946", "#8cc4ee"),
+        high: by("#090920", "#2f6cc0"),
         orb: D ? SUN : [0.5, 0.42, -0.72],
         orbC: D ? col("#ffe2ac") : col("#cfd6ff").multiplyScalar(0.9),
-        orbSize: 0.0016,
-        stars: lite || D ? 0 : 0.8,
-        clouds: D,
+        lit: by("#2a2c50", "#fff2dc"),
+        belly: by("#12142c", "#a8b8d8"),
+        much: 0.45,
       },
+      t,
       keep,
+      { value: D ? 1 : 0 },
+      { value: 0.9996 },
+      3,
     ),
   );
 

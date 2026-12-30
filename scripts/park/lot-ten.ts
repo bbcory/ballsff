@@ -97,7 +97,7 @@ const draw = (ev: string[]) => {
       flip: false,
       lift: 0,
       speed: 20,
-      orbit: 0,
+      orbit: N("orbit", 0),
     },
     1 / 60,
     clock < 0.05,
