@@ -68,6 +68,29 @@ describe("the runner's takeovers, one picture each", () => {
     for (let i = 0; i < 30; i++) m.tick(s, him(0), camera, 1 / 60);
     expect(up()).toBe(0);
   });
+  it("the corner's: each at its own moment, once, and gone within a second", () => {
+    const seen = (what: string, go: (s: any, m: TakeMarks) => void, before: (s: any) => void = () => undefined) => {
+      const man = { id: "x", side: "o", x: 3, y: 1 }, me = { id: "me", side: "d", x: 0, y: 0, man: "x" }, m = new TakeMarks(20, twin, undefined, () => ({ x: 1, y: 1.4, z: -6 })), s = sim(what), up = () => m.group.children.filter((x) => x.visible).length;
+      Object.assign(s, { phase: "live", t: 1, ents: [me, man], byId: new Map([["me", me], ["x", man]]), ball: { air: null, x: 1, y: 1 } });
+      before(s);
+      for (let i = 0; i < 20; i++) m.tick(s, him(i / 60), camera, 1 / 60);
+      const was = up();
+      go(s, m);
+      for (let i = 0; i < 8; i++) m.tick(s, him(0.4 + i / 60), camera, 1 / 60);
+      const then = up();
+      for (let i = 0; i < 70; i++) m.tick(s, him(0.5 + i / 60), camera, 1 / 60);
+      return [was, then, up()];
+    };
+    const air = (s: any) => (s.ball.air = { to: "x", x1: 3, y1: 9 });
+    expect(seen("island", air)).toEqual([0, 1, 0]);
+    expect(seen("erased", (s) => (s.t = 1), (s) => (s.t = 0.2))).toEqual([0, 1, 0]);
+    expect(seen("bait", (s) => (s.byId.get("x").x = 4), (s) => (s.byId.get("x").x = 1))).toEqual([0, 1, 0]);
+    expect(seen("leap", (s, m) => m.said(s, "jumpgo:me"))).toEqual([0, 1, 0]);
+    expect(seen("street", (s, m) => ((s.result = { by: "me", kind: "inc" }), m.said(s, "inc")))).toEqual([0, 1, 0]);
+    expect(seen("street", (s, m) => ((s.result = { by: "other", kind: "inc" }), m.said(s, "inc")))).toEqual([0, 0, 0]);
+    expect(seen("takeaway", (s, m) => m.said(s, "fumble"))).toEqual([0, 1, 0]);
+    expect(seen("pickartist", (s, m) => m.said(s, "convoy:me"))).toEqual([0, 1, 0]);
+  });
   it("nobody else's word brings one, and another down starts empty", () => {
     expect(Math.max(...run("ankles", "hurdle").up, ...run("wreck", "frenzy").up)).toBe(0);
     const r = run("wreck", "pile:me", 0.5, 0.6);

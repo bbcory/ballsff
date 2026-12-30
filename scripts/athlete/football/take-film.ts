@@ -42,7 +42,7 @@ function play(g: number, at: (n: number, b: Any, s: Any) => void, until = 300) {
 const is = (e: string, me: string) => {
   const [k, m, by, , how] = e.split(":");
   // (The word of a takeover that has no move of its own.)
-  const own = ({ "hot.block": "pancake", "main.block": "broken", "pure.block": "wide", "hot.catch": "escort", "main.catch": "call", "hot.shift": "frenzy", "pure.power": "pile", "hot.power": "drag" } as Any)[id];
+  const own = ({ "hot.block": "pancake", "main.block": "broken", "pure.block": "wide", "hot.catch": "escort", "main.catch": "call", "hot.shift": "frenzy", "pure.power": "pile", "hot.power": "drag", "main.zone": "jumpgo", "pure.ball": "convoy" } as Any)[id];
   if (own ? k === own : id === "pure.catch" && (k === "shook" || k === "step") && m === me) return true;
   return k === "cutback" || (k === "beat" && by === me && how === "2" && m === ({ "main.shift": "juke", "main.power": "power", "pure.shift": "hurdle" } as Any)[id]);
 };
@@ -53,10 +53,18 @@ if (!q.get("to")) {
       const sim = b.down.sim, say = sim.say, what: Any[] = [];
       let lane = 0;
       sim.say = function (this: Any, ...e: string[]) { if (this === sim) for (const x of e) if (is(x, s.me.id)) what.push(+sim.t.toFixed(2)); return say.apply(this, e); };
+      // (Those that no word tells of: take-marks.ts `watch`.)
+      const quiet = (S: Any): boolean => {
+        const me = S.byId.get(s.me.id), man = me?.man && S.byId.get(me.man), off = man ? Math.hypot(man.x - me.x, man.y - me.y) : 0, air = S.ball.air, w = S.o.take?.what;
+        if (w === "island") return !!air && !!man && air.to === man.id && off > 1.2;
+        if (w === "erased") return !!man && S.phase === "live" && S.t > 0.5;
+        if (w === "bait") return !!man && !!air && air.to === man.id && !!S.lured;
+        return false;
+      };
       const step = sim.step;
-      sim.step = function (this: Any) { const r = step.call(this); if (this === sim && !lane && sim.lane) lane = sim.ball.held === s.me.id ? 1 : 2; return r; };
+      sim.step = function (this: Any) { const r = step.call(this); if (this === sim && sim.o.take?.what === "bait" && sim.phase === "live") { const me = sim.byId.get(s.me.id), man = me?.man && sim.byId.get(me.man); if (man && Math.hypot(man.x - me.x, man.y - me.y) > 3) (sim as Any).lured = true; } if (this === sim && !what.length && quiet(sim)) what.push(+sim.t.toFixed(2)); if (this === sim && !lane && sim.lane) lane = sim.ball.held === s.me.id ? 1 : 2; return r; };
       const done = b.down.report.bind(b.down);
-      b.down.report = () => { const r = sim.result; if (id === "main.block" && sim.o.take && sim.events.includes("broken") && (r?.target === s.me.id || sim.o.play.kind === "run")) what.push(-1); if (!sim.o.take) what.length = 0; if (what.length || (lane === 2 && id === "main.eyes")) W.found.push({ g, n, at: what, run: sim.o.play.kind === "run", yds: r?.yards, los: sim.o.los, kind: r?.kind, t: +sim.t.toFixed(1), take: sim.o.take?.what }); return done(); };
+      b.down.report = () => { const r = sim.result; if ((id === "pure.press" && r?.kind === "inc" && r.by === s.me.id && sim.events.includes("swat")) || (id === "hot.ball" && sim.events.includes("fumble") && r?.by === s.me.id)) what.push(-1); if (id === "main.block" && sim.o.take && sim.events.includes("broken") && (r?.target === s.me.id || sim.o.play.kind === "run")) what.push(-1); if (!sim.o.take) what.length = 0; if (what.length || (lane === 2 && id === "main.eyes")) W.found.push({ g, n, at: what, run: sim.o.play.kind === "run", yds: r?.yards, los: sim.o.los, kind: r?.kind, t: +sim.t.toFixed(1), take: sim.o.take?.what }); return done(); };
     });
   document.title = "done";
 } else {
