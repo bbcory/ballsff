@@ -47,6 +47,28 @@ export function saveTier(q: number, now = Date.now()) {
   }
 }
 
+/** A new level is a new screen and a new shadow picture, one long picture (100 to 250 ms) on some phones: never while the ball is live, or it is the snap that hangs. This long it waits at most (seconds). */
+export const HOLDS = 9;
+/** Nothing to miss: before the snap, or a moment after the whistle. */
+export const calmNow = (phase: string, over: number, held: number, crawls = false): boolean => crawls || phase === "pre" || over > 0.5 || held > HOLDS;
+/** Under 20 pictures a second for two seconds: such a phone is helped at once, whatever is going on. (One more long picture is nothing there.) */
+export class Crawl {
+  private last = -1;
+  private slow = 0;
+  /** Once a picture. True while it crawls. */
+  tick(now: number): boolean {
+    const gap = this.last < 0 ? 0 : now - this.last;
+    this.last = now;
+    // (More than a second is a pause or a phone call, not a slow phone. A few quick pictures between slow ones don't make it a fast one.)
+    if (gap <= 1000) this.slow = gap > 50 ? Math.min(4000, this.slow + gap) : Math.max(0, this.slow - gap * 2);
+    return this.slow >= 2000;
+  }
+  /** Still loading: that says nothing. */
+  reset() {
+    [this.last, this.slow] = [-1, 0];
+  }
+}
+
 /** Slower than this (about 48 pictures a second) for a stretch and the picture gets lighter. */
 const SLOW = 21;
 /** How long it has to be slow, and how long a new level gets before it is judged. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Pace, TIERS } from "./pace";
+import { calmNow, Crawl, HOLDS, Pace, TIERS } from "./pace";
 
 /** Runs a made-up phone for `secs`: `ms(level)` is how long it takes to draw one picture at that level. */
 const run = (ms: (level: number) => number, secs: number, p = new Pace()) => {
@@ -57,5 +57,25 @@ describe("the picture levels", () => {
       expect(b.shadow).toBeLessThanOrEqual(a.shadow);
       expect(b.glow).toBeLessThanOrEqual(a.glow);
     }
+  });
+  it("a new level waits for a quiet moment, but not for ever", () => {
+    expect(["pre", "motion", "live", "air", "run", "ret"].map((p) => calmNow(p, 0, 1))).toEqual([true, false, false, false, false, false]);
+    expect([calmNow("done", 0.2, 1), calmNow("done", 0.6, 1), calmNow("live", 0, HOLDS + 0.1)]).toEqual([false, true, true]);
+  });
+  it("a phone under 20 pictures a second for two seconds is not kept waiting", () => {
+    const after = (ms: (i: number) => number, secs: number) => {
+      const c = new Crawl();
+      let now = 0;
+      for (let i = 0; now < secs * 1000; i++) if (c.tick((now += ms(i)))) return now / 1000;
+      return null;
+    };
+    const slow = after(() => 60, 10)!;
+    expect(slow).toBeGreaterThan(1.9);
+    expect(slow).toBeLessThan(2.3);
+    // (Now and then a quick one in between.)
+    expect(after((i) => (i % 5 ? 80 : 20), 10)).toBeLessThan(3.5);
+    // (At 30 a second, one hitch at a snap, a phone call: it waits for the huddle.)
+    expect([after(() => 33, 20), after((i) => (i % 60 ? 17 : 250), 20), after((i) => (i % 100 ? 17 : 5000), 60)]).toEqual([null, null, null]);
+    expect([calmNow("live", 0, 0, true), calmNow("live", 0, 0, false)]).toEqual([true, false]);
   });
 });

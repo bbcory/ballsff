@@ -67,7 +67,7 @@ import { gearDresser, gearHere } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
 import { chipDone } from "./chip-done";
-import { Pace, savedTier, saveTier, TIERS } from "./pace";
+import { calmNow, Crawl, Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
 import type { Arena } from "./arcade-stadium";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -2470,6 +2470,11 @@ export class Stage {
   private sun: THREE.DirectionalLight;
   /** How much of the picture this phone can carry (pace.ts), and what draws the last of it (look3d.ts). */
   private pace: Pace;
+  /** The level it is drawn at, and what of a new one is still to be done (first the size, a picture later the shadows), since how long. */
+  private level = 0;
+  private owed = 0;
+  private crawl = new Crawl();
+  private held = 0;
   private look: Finish;
   private turfs: THREE.MeshStandardMaterial[] = [];
   /** 0 to 1: how far into a close-up the lens is, and how far away the man in it stands. */
@@ -2542,6 +2547,7 @@ export class Stage {
     // (For checking a level: scripts/athlete/football/look.ts.)
     const set = (globalThis as { __LOOK?: number }).__LOOK;
     this.pace = new Pace(set ?? savedTier());
+    this.level = this.pace.level;
     this.look = new Finish(this.renderer, this.tier);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -2761,7 +2767,7 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.look.resize(px.x, px.y, this.tier);
-    this.arena?.level(this.pace.level, px.y, px.x);
+    this.arena?.level(this.level, px.y, px.x);
   }
   private paints = 0;
   /** Paint has just been built in the middle of it (a ball in his hands, a board, a crowd on its feet): how long that took says nothing. */
@@ -2771,7 +2777,7 @@ export class Stage {
     return more;
   }
   private get tier() {
-    return TIERS[this.pace.level] ?? TIERS[0]!;
+    return TIERS[this.level] ?? TIERS[0]!;
   }
   /** Grass for one patch of ground. */
   private turf(paint: THREE.Texture | null, color?: number) {
@@ -2786,6 +2792,16 @@ export class Stage {
     if (on) m.defines = { ...m.defines, BLADES: "1" };
     else delete m.defines?.["BLADES"];
     m.needsUpdate = true;
+  }
+  /** One step of a new level. */
+  private lighten() {
+    if (this.owed-- === 2) {
+      this.level = this.pace.level;
+      return this.resize(this.w, this.h, this.dpr);
+    }
+    this.shade();
+    // (The same for the grass: a stage whose paints are built keeps it until next time.)
+    if (!this.ready) for (const m of this.turfs) this.blades(m);
   }
   /** Shadows the way this level wants them. */
   private shade() {
@@ -6278,14 +6294,19 @@ export class Stage {
     this.sun.target.position.copy(at);
     this.sun.position.copy(at).add(this.arena?.sunAt ?? SUN_AT);
     // A phone that can't keep up gets a lighter picture (pace.ts), and starts there next time.
+    const crawls = this.crawl.tick(performance.now());
     // (Not by how it does while it is still loading: a good phone was given the plainest picture for that, and kept it for two weeks.)
-    if (this.ahead && arcadeFootball() && (this.painting || !this.ready || !this.up || this.blank || this.toMake.length || this.newPaint())) this.pace.skip(this.painting && !this.ready ? performance.now() : -1);
-    else if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.pace.tick(performance.now()) !== null) {
+    if (this.ahead && arcadeFootball() && (this.painting || !this.ready || !this.up || this.blank || this.toMake.length || this.newPaint())) this.crawl.reset(), this.pace.skip(this.painting && !this.ready ? performance.now() : -1);
+    else if (this.owed) {
+      // (Not judged meanwhile.)
+      this.pace.skip();
+      this.held += dt;
+      if (calmNow(sim.phase, sim.result ? this.over : 0, this.held, crawls)) this.lighten();
+    } else if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.pace.tick(performance.now()) !== null) {
       saveTier(this.pace.level);
-      this.shade();
-      // (The same for the grass: a stage whose paints are built keeps it until next time.)
-      if (!this.ready) for (const m of this.turfs) this.blades(m);
-      this.resize(this.w, this.h, this.dpr);
+      [this.owed, this.held] = [2, 0];
+      // (Only the new look waits for a quiet moment. The Lot has none: it plays on.)
+      if (!arcadeFootball() || sim.free) this.lighten(), this.lighten();
     }
 
     // Camera.
