@@ -86,7 +86,7 @@ describe("the ride to the game", () => {
     expect(rideFor({ sport: "nfl", stage: "pro", standing: { parent: "gone", friend: "gone", rival: "gone", coach: "gone", team: "gone" }, turn: 1 })).toBeUndefined();
   });
 
-  it("shows nothing twice until everything that fits has been shown, and the same ride gives the same message", () => {
+  it("shows nothing twice, then nothing at all, and the same ride gives the same message", () => {
     const base = { sport: "nfl" as const, stage: "hs" as const, last: { won: true, night: "middling" as const, started: true } };
     const fits = RIDE.filter((m) => rideFits(m, { ...base, turn: 0 })).length;
     const seen: string[] = [];
@@ -96,7 +96,7 @@ describe("the ride to the game", () => {
       seen.push(m.id);
     }
     expect(seen).toHaveLength(fits);
-    expect(rideFor({ ...base, seen, turn: 5 })).toBeDefined();
+    expect(rideFor({ ...base, seen, turn: 5 })).toBeUndefined();
     expect(rideFor({ ...base, turn: 7 })!.id).toBe(rideFor({ ...base, turn: 7 })!.id);
   });
 

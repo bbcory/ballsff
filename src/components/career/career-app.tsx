@@ -422,8 +422,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     const open = () => (playing(`${sport}:${slot}:${t.id}`), setRide(null), setGame(next));
     // (Arcade: the ride there and his seat first.)
     if (arcade) {
-      // (One message on the way, never the same twice running; what an answer moves is handed out by the screen and not yet counted.)
-      const career = `${sport}:${slot}`, message = rideFor(rideNow(sport, now.stage, save.facts, next.ask.role.starter, rideSeen(career)));
+      // (One message on the way, never the same one twice in a season; what an answer moves is handed out by the screen and not yet counted.)
+      const career = `${sport}:${slot}:${save.created}:${now.season}`, message = rideFor(rideNow(sport, now.stage, save.facts, next.ask.role.starter, rideSeen(career)));
       if (message) keepSeen(career, message.id);
       setRide({ ask: next.ask, message, open });
     }
