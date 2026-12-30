@@ -3,7 +3,6 @@
  * step, a sign that says what goes on inside, a board sticking out over the pavement, a lamp, a warm window after dark and something left
  * outside. The pictures go into the streets' own sheet (no new draws); the shapes join the street's own. Feet; names are the town's own.
  */
-import { TRY } from "./try";
 import type * as THREE from "three";
 import { col } from "@/components/park/courts/kit";
 import type { Atlas, Faces, UV, V3 } from "./corner-kit";
@@ -226,11 +225,8 @@ function front(c: C2, g: C2, s: Shop, seed: number) {
   c.rect(wx, wy, ww, wh);
   c.clip();
   wares(c, s.in, wx + 4, wy + 2, ww - 8, wh);
-  const home = TRY.has("keeper");
-  if (home) {
-    hung(c, wx + 26, wy);
-    keeper(c, wx + 57, wy + 38, wy + wh, ["#8a5a3c", "#c98a63", "#6a3f2a", "#e6b58c"][seed % 4]!, ["#1c1512", "#4a3020", "#9a9a9a"][seed % 3]!, s.wood, "#2a1c16");
-  }
+  hung(c, wx + 26, wy);
+  keeper(c, wx + 57, wy + 38, wy + wh, ["#8a5a3c", "#c98a63", "#6a3f2a", "#e6b58c"][seed % 4]!, ["#1c1512", "#4a3020", "#9a9a9a"][seed % 3]!, s.wood, "#2a1c16");
   glassed(c, wx, wy, ww, wh, "#8a5a3c");
   // On the ledge, three large things: a plant in its pot, a ball, a box.
   const floor = wy + wh - 13;
@@ -246,12 +242,10 @@ function front(c: C2, g: C2, s: Shop, seed: number) {
   c.restore();
   g.fillStyle = "#c0c0c0";
   g.fillRect(wx, wy, ww, wh);
-  if (home) {
-    // (After dark: they stand against the lit room, and the lamp is the brightest thing in it.)
-    keeper(g, wx + 57, wy + 38, wy + wh, "#6e6e6e", "#505050", "#606060", "#505050");
-    g.fillStyle = "#ffffff";
-    g.fillRect(wx + 18, wy + 19, 16, 7);
-  }
+  // (After dark: they stand against the lit room, and the lamp is the brightest thing in it.)
+  keeper(g, wx + 57, wy + 38, wy + wh, "#6e6e6e", "#505050", "#606060", "#505050");
+  g.fillStyle = "#ffffff";
+  g.fillRect(wx + 18, wy + 19, 16, 7);
   c.fillStyle = "#f6efe2";
   c.fillRect(wx + ww / 2 - 2, wy, 4, wh);
   c.fillRect(wx, wy + 30, ww, 3);

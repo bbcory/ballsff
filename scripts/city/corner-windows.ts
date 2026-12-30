@@ -4,7 +4,6 @@
  */
 import * as THREE from "three";
 import { rounded } from "./surface";
-import { TRY } from "./try";
 
 export interface Piece {
   /** Brighter than its paint after dark: how many times. */
@@ -31,9 +30,8 @@ export function windowThings(X: number): Piece[] {
   const box = (color: string, x: number, y: number, z: number, deep: number, tall: number, wide: number, r = 0.06, tilt = 0) => put(rounded(deep, tall, wide, r, 1), color, x, y, z, { tilt });
   const cyl = (color: string, x: number, y: number, z: number, top: number, low: number, tall: number) => put(new THREE.CylinderGeometry(top, low, tall, 12), color, x, y, z);
   const fy = (py: number) => 0.5 + 12.5 * (1 - py / 260);
-  /** Somebody at work behind the glass (try=keeper), on the shop's floor at `y`, facing the street. */
+  /** Somebody at work behind the glass on the shop's floor at `y`, facing the street. */
   const keeper = (x: number, y: number, z: number, skin: string, hair: string, shirt: string) => {
-    if (!TRY.has("keeper")) return;
     for (const s of [-0.27, 0.27]) box(INK, x, y + 1.0, z + s, 0.4, 2.0, 0.4, 0.12);
     box(shirt, x, y + 3.0, z, 0.62, 2.05, 1.22, 0.28);
     for (const s of [-1, 1]) {
@@ -109,7 +107,6 @@ export function windowThings(X: number): Piece[] {
     cyl(k as string, -4.45, fy(158) + 0.09 + t / 2, z, 0.16, 0.17, t);
     cyl(INK, -4.45, fy(158) + 0.09 + t + 0.09, z, 0.07, 0.09, 0.18);
   });
-  keeper(-2.4, fy(234), bz(28 + 146), "#c98a63", "#4a3020", WHITE);
   for (const px of [28 + 98, 28 + 194]) {
     cyl(INK, -3.4, fy(84) - 0.25, bz(px), 0.03, 0.03, 0.5);
     cyl(NAVY, -3.4, fy(84) - 0.68, bz(px), 0.18, 0.55, 0.45);
