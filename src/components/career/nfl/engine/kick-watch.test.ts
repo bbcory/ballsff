@@ -8,7 +8,7 @@ describe("the kick he watches", () => {
     expect([why(k({})), what(k({})), said(k({}))]).toEqual(["4th & 6 on own 36", "We punt", "47 yards, fair catch"]);
     expect([what(k({ ours: false })), said(k({ back: 8 })), said(k({ back: 8 }), false), said(k({ back: 0 })), said(k({ touchback: true }))]).toEqual(["They punt", "47 yards, 8 back", "47 yards", "47 yards, no return", "Into the end zone"]);
     const fg = k({ kind: "fg", yl: 70, togo: 0, left: 3, forWhat: "win" });
-    expect([why(fg), what(fg), said({ ...fg, good: true }), said(fg), said({ ...fg, far: 58 })]).toEqual(["3 seconds left", "47-yard field goal to win", "It's good", "Wide", "Short"]);
+    expect([why(fg), what(fg), said({ ...fg, good: true }), said(fg), said({ ...fg, far: 58 })]).toEqual(["3 seconds left", "Our 47-yard field goal to win", "It's good", "Wide", "Short"]);
   });
   it("the small ones say what they are, and are quick", () => {
     const xp = k({ kind: "xp", good: true, yl: 85, togo: 0 }), ko = k({ kind: "ko", yl: 35, togo: 0, far: 62, back: 24, to: 27 });
