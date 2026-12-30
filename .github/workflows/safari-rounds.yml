@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: starts, version: late-coral, n: 1, ids: "daa91735568192884de3acf1229b47f292f18c09 84fed180a2a7a6fef730c6d3de7c156fbced6d7b 08a77eebc533eb215c25fb1dc65363d66b40bbe7", times: 4, sha: daa91735568192884de3acf1229b47f292f18c09 }
+          - { kind: smooth, version: walk-coral, n: 1, street: coral, sha: daa91735568192884de3acf1229b47f292f18c09, sha2: 08a77eebc533eb215c25fb1dc65363d66b40bbe7 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -223,8 +223,8 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
           for n in 1 2 3; do
-            WALKTIME=1 CROSSINGS=0 bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots/a" 2>&1 | sed "s/^SUMMARY /SUMMARY A$n /" | tee -a "$RUNNER_TEMP/smooth.log"
-            WALKTIME=1 CROSSINGS=0 bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/b" 2>&1 | sed "s/^SUMMARY /SUMMARY B$n /" | tee -a "$RUNNER_TEMP/smooth.log"
+            WALKTIME=${{ matrix.street || 1 }} CROSSINGS=0 bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots/a" 2>&1 | sed "s/^SUMMARY /SUMMARY A$n /" | tee -a "$RUNNER_TEMP/smooth.log"
+            WALKTIME=${{ matrix.street || 1 }} CROSSINGS=0 bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/b" 2>&1 | sed "s/^SUMMARY /SUMMARY B$n /" | tee -a "$RUNNER_TEMP/smooth.log"
           done
       - name: Every street by day and by night
         if: always() && matrix.tour

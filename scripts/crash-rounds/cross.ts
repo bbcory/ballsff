@@ -26,7 +26,9 @@ p.on("console", (m: any) => { if (/too many active|context lost|TOWN FAILED|out 
 const now = reader(chrome ? await b.newBrowserCDPSession() : null);
 const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); await x.click({ timeout: 60000 }); };
 await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=nfl`, { timeout: 200000 });
-await press(/^Decide$/); await press(/^Extra reps/); await p.waitForTimeout(2500);
+// (WALKTIME=coral: the day is left undecided, so City opens on Coral Street.)
+if (process.env["WALKTIME"] !== "coral") { await press(/^Decide$/); await press(/^Extra reps/); }
+await p.waitForTimeout(2500);
 const t0 = Date.now();
 await press(/^(Go to the City|Back to the City|City|Back to City)$/);
 let f: any = null;
@@ -206,7 +208,16 @@ if (process.env["ROOMS"]) {
   }
 }
 // (WALKTIME=1: over to Field Street, then up and down it twice; the time between one drawn picture and the next while he walks.)
-if (process.env["WALKTIME"]) {
+if (process.env["WALKTIME"] === "coral") {
+  await p.waitForTimeout(6000);
+  const from = await at(), ends: string[] = [];
+  await f.evaluate(() => { const w = window as any, T: number[] = []; let was = performance.now(); w.__walk = T; const go = () => { const n = performance.now(); T.push(n - was); was = n; if (w.__walk === T) requestAnimationFrame(go); }; requestAnimationFrame(go); });
+  // (Up and down the main street twice.)
+  for (let i = 0; i < 2; i++) for (const z of [-60, 5]) { await to(0, z, 30000); const q = await at(); ends.push(q ? `${q.part} ${q.x.toFixed(0)},${q.z.toFixed(0)}` : "no answer"); }
+  const got = await f.evaluate(() => { const w = window as any, T: number[] = w.__walk; w.__walk = null; const m = [...T].sort((a, b) => a - b), q = (x: number) => Math.round(m[Math.floor((m.length - 1) * x)] ?? 0); return `${T.length} pictures, average ${(T.reduce((a, b) => a + b, 0) / T.length).toFixed(1)} ms, slowest tenth ${Math.round(m.slice(Math.floor(m.length * 0.9)).reduce((a, b) => a + b, 0) / (m.length - Math.floor(m.length * 0.9)))} ms, middle ${q(0.5)} ms, 1 in 100 over ${q(0.99)} ms, longest ${q(1)} ms, over 50 ms: ${T.filter((x) => x > 50).length}; sharpness ${JSON.stringify(w.SHARP ?? null)}`; });
+  console.log(`SUMMARY walking: ${got}; from ${from?.part} ${from?.x.toFixed(0)},${from?.z.toFixed(0)}, leg ends ${ends.join(" | ")}; ${await read()}`);
+  await p.screenshot({ path: `${out}/walked-coral.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+} else if (process.env["WALKTIME"]) {
   await to(0, -10, 12000); await to(-9, 12, 20000);
   if ((await to(-9, 60, 75000, "field")) !== "field") console.log(`SUMMARY walking: never got to Field (${JSON.stringify(await at())})`);
   else {
