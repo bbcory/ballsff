@@ -138,7 +138,7 @@ export type WayName = keyof typeof WAYS;
 /** An arm that only hangs: it is the one that may talk along (notice.ts). */
 export const idleArm = (w: Way): 0 | 1 | null => ([1, 0] as const).find((s) => w.arms[s].at[1] < 0.53 && !w.arms[s].hand && !w.then?.arms?.[s]) ?? null;
 /** The old standing poses, each as the ways it may be now. Which one is by where they stand: neighbours differ, and it is the same at every visit. */
-const INSTEAD: Record<string, readonly WayName[]> = { pocket: ["pockets", "easy", "hip", "cup", "pockets", "akimbo"], fold: ["folded", "chin", "folded", "hip", "akimbo"], film: ["phone", "cup", "phone"], rail: ["rail"] };
+const INSTEAD: Record<string, readonly WayName[]> = { pocket: ["pockets", "easy", "phone", "cup", "tells", "hip", "akimbo"], fold: ["folded", "chin", "laughs", "hip", "folded", "tells"], film: ["phone", "cup", "shows"], rail: ["rail"] };
 export const wayFor = (pose: string, x: number, z: number): WayName | undefined => {
   const of = INSTEAD[pose];
   return of?.[Math.abs(Math.round(x * 7.3 + z * 3.1)) % of.length];
