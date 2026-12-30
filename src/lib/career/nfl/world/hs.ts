@@ -190,6 +190,8 @@ export function moreGames(w: NflWorld, p: CareerPlayer) {
   }
   games.splice(after, 0, ...more);
   hs.kept = [...hs.offers];
+  // (A top three named out of the few he had is asked again once there are more.)
+  hs.top3 = null;
   const nights = w.prospect?.nights ?? [];
   games.filter((g) => g.res).forEach((g, i) => {
     const n = nights[i];
