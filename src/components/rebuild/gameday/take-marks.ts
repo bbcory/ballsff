@@ -8,7 +8,7 @@ import * as THREE from "three";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 
 /** Seconds each of them stays. */
-export const LASTS = { wings: 0.85, wave: 0.5, twin: 0.75, furrow: 0.6, shove: 0.6, cracks: 0.8, burn: 0.85, star: 0.5, shield: 0.5, wall: 0.7, run: 0.95, knot: 0.75, call: 0.6, close: 0.9, gone: 1, leap: 0.7, lure: 1, bite: 0.5, claws: 0.4, pop: 0.6, awe: 0.8 } as const;
+export const LASTS = { wings: 0.85, wave: 0.5, twin: 0.75, furrow: 0.6, shove: 0.6, cracks: 0.8, burn: 0.85, star: 0.5, shield: 0.5, wall: 0.7, run: 0.95, knot: 0.75, call: 0.6, close: 0.9, gone: 1, leap: 0.7, lure: 1, bite: 0.5, claws: 0.4, pop: 0.6, awe: 0.8, bend: 0.9, left: 0.6, bump: 0.5, snap: 0.65, pen: 0.9, gap: 0.45, fence: 0.9, again: 0.5, legs: 0.9, veil: 1, two: 0.8 } as const;
 /** Seconds a clod is in the air at most: the earth is gone within a second. */
 const CLOD = 0.85;
 /** How big the wings are: seen from the game's own height, on a phone. */
@@ -82,6 +82,15 @@ export class TakeMarks {
     else if (what === "screen" && word === "catch" && b === me) this.runners(Object.keys(sim.takeMemo).filter((k) => k.startsWith("out:")).map((k) => k.slice(4)));
     else if (what === "slot" && /^(shook|step)$/.test(word!) && a === me) this.knot(b ?? this.nearest(sim, me!));
     else if (what === "caller" && word === "call" && a === me) this.line(sim.qb.id, me!);
+    // The edge rusher's (and Game Wrecker, a blitzing linebacker's too).
+    else if (word === "won" && a === me) {
+      const from = this.nearest(sim, me!, "OL");
+      this.beat = { t: sim.t, from, move: b };
+      if (what === "wrecker") this.bump(now, 0xff2f3f, 3.4);
+      else if (what === "collapse" && sim.phase === "live") this.pen(sim.qb.id);
+      else if (what === "stuffer" && b === "1" && sim.phase === "run") this.gap(now, man(sim.ball.held ?? sim.qb.id));
+    } else if (what === "neverquits" && word === "stuffed" && a === me) this.again();
+    else if (what === "ninth" && word === "jumpgo" && a === me) this.two(sim);
     // The corner's.
     else if (what === "leap" && word === "jumpgo" && a === me) this.streak(0x1f5bff, 0xffffff, LASTS.leap, true);
     else if (what === "street" && ev === "inc" && sim.result?.by === me) this.claws(this.ball(sim));
@@ -99,6 +108,8 @@ export class TakeMarks {
     const e = sim.byId.get(id);
     return e ? sim.ents.filter((d) => d.side !== e.side).sort((p, q) => Math.hypot(p.x - e.x, p.y - e.y) - Math.hypot(q.x - e.x, q.y - e.y)).slice(0, n).map((d) => d.id) : [];
   }
+  /** When he beat his blocker, and whom. */
+  private beat: { t: number; from: string | undefined; move: string | undefined } | null = null;
   /** What has had its moment on this down. */
   private once = new Set<string>();
   private first(k: string): boolean {
@@ -108,6 +119,17 @@ export class TakeMarks {
   private watch(sim: PlaySim) {
     const t = sim.o.take, me = t && sim.byId.get(t.by), air = sim.ball.air;
     if (!t || !me || sim.result) return;
+    if ((t.what === "untouchable" || t.what === "unblockable") && this.beat && sim.phase === "live" && sim.t - this.beat.t > 0.2) {
+      // The second one who tries.
+      const next = sim.ents.find((x) => x.side !== me.side && x !== sim.qb && x.id !== this.beat!.from && /^(OL|RB|TE)/.test(x.role) && Math.hypot(x.x - me.x, x.y - me.y) < 1.5), at = this.was[this.was.length - 1];
+      if (next && at && this.first("second")) t.what === "untouchable" ? this.shed(at) : this.snap(at);
+    }
+    // (As he comes off the block, not while he is still in it.)
+    if (t.what === "corner" && this.beat?.move === "2" && sim.phase === "live" && sim.t - this.beat.t < 1.4 && !me.blk && Math.hypot(me.vx, me.vy) > 4 && this.first("bend")) this.streak(0xff7a1a, 0x5a1c00, LASTS.bend, true);
+    const c = sim.carrier() ?? null, side = Math.sign(me.x - sim.qb.sx) || 1;
+    if (t.what === "noyards" && sim.phase === "run" && c && Math.hypot(c.x - me.x, c.y - me.y) < 6 && (c.x - me.x) * side > -1 && c.vx * side > 1 && this.first("fence")) this.fence(side);
+    if (t.what === "fresh" && c && c.side !== me.side && c.y > me.y + 1.5 && Math.hypot(me.vx, me.vy) > 5 && this.first("fresh")) this.streak(0xff3df0, 0xffffff, LASTS.legs, false, 2, 1.7);
+    if (t.what === "droprob" && sim.phase === "live" && sim.t > 0.35 && me.pose !== "rush" && !me.blk && this.first("veil")) this.veil(me.id);
     const man = me.man ? sim.byId.get(me.man) : undefined, off = man ? Math.hypot(man.x - me.x, man.y - me.y) : 0;
     if (t.what === "island" && air && man && air.to === man.id && off > 1.2 && this.first("island")) this.streak(0xffffff, 0x2a6fa8, LASTS.close, false);
     if (t.what === "erased" && man && sim.phase === "live" && sim.t > 0.5 && this.first("erased")) this.erase(man.id);
@@ -116,9 +138,9 @@ export class TakeMarks {
       if (air && air.to === man.id && this.once.has("lure") && this.first("bite")) this.lure(man.id, true);
     }
   }
-  /** Behind him as he goes: one broad band from where he jumped (`from`), or three thin lines that follow him. */
-  private streak(color: number, edge: number, lasts: number, from: boolean) {
-    const pts: { x: number; z: number }[] = from ? [] : this.was.slice(-14).map((p) => ({ x: p.x, z: p.z })), n = from ? 1 : 3;
+  /** Behind him as he goes: one broad band from where he jumped (`from`), or thin lines that follow him. */
+  private streak(color: number, edge: number, lasts: number, from: boolean, lines = 3, wide = 0.85) {
+    const pts: { x: number; z: number }[] = from ? [] : this.was.slice(-14).map((p) => ({ x: p.x, z: p.z })), n = from ? 1 : lines;
     this.put(lasts, [[edge, 0.9], [color, 0.95]], (mesh, mats) => {
       for (let i = 0; i < n; i++) mats.forEach((m, k) => {
         const o = new THREE.Mesh(new THREE.BufferGeometry(), m);
@@ -132,9 +154,9 @@ export class TakeMarks {
       if (!mesh || pts.length < 4) return;
       const back = pts.filter((_, i) => i % 3 === 0 || i === pts.length - 1).reverse(), [a, z] = [back[0]!, back[back.length - 1]!], m = Math.hypot(a.x - z.x, a.z - z.z) || 1, [sx, sz] = [-(a.z - z.z) / m, (a.x - z.x) / m];
       mesh.children.forEach((c, i) => {
-        const k = Math.floor(i / 2), aside = from ? 0 : (k - 1) * 1.15, line = back.map((p) => ({ x: p.x + sx * aside, z: p.z + sz * aside }));
+        const k = Math.floor(i / 2), aside = from ? 0 : (k - (n - 1) / 2) * (wide + 0.3), line = back.map((p) => ({ x: p.x + sx * aside, z: p.z + sz * aside }));
         (c as THREE.Mesh).geometry.dispose();
-        (c as THREE.Mesh).geometry = this.strip(line, (from ? 2.3 : 0.85) * (i % 2 ? 0.62 : 1), 0.1 + (i % 2) * 0.02, true);
+        (c as THREE.Mesh).geometry = this.strip(line, (from ? 2.3 : wide) * (i % 2 ? 0.62 : 1), 0.1 + (i % 2) * 0.02, true);
       });
     }, 0.6);
   }
@@ -175,6 +197,191 @@ export class TakeMarks {
       if (out) (out.material as THREE.MeshBasicMaterial).opacity = 0.62 * Math.min(1, u * 6) * Math.min(1, (1 - u) * 3);
       mat.opacity = 0.42 * Math.min(1, u * 6) * Math.min(1, (1 - u) * 3);
     });
+  }
+  /** A shock where two meet: a ring in this color, `far` yards at its widest, and half of one that stands. */
+  private bump(at: Spot, color: number, far: number) {
+    this.put(LASTS.bump, [[color, 0.95], [color === 0xffffff ? 0x2a6fa8 : 0xffffff, 0.9]], (mesh, [c, w]) => {
+      const flat = new THREE.Mesh(new THREE.RingGeometry(0.66, 1, 40), c), thin = new THREE.Mesh(new THREE.RingGeometry(1, 1.08, 40), w), up = new THREE.Mesh(new THREE.RingGeometry(0.84, 1, 32, 1, 0, Math.PI), c);
+      for (const o of [flat, thin]) (o.rotation.x = -Math.PI / 2), (o.position.y = 0.12);
+      mesh.add(flat, thin, up);
+      mesh.position.set(at.x, 0, at.z);
+      this.toLens(mesh);
+    }, (u) => this.up?.mesh.scale.setScalar(0.5 + (far - 0.5) * (1 - (1 - u) ** 2)), 0.4);
+  }
+  /** Untouchable: what the second blocker gets hold of is a violet shadow of him, left where he was. */
+  private shed(at: Spot & { face?: number }) {
+    const { mesh: man, mat } = this.twin();
+    mat.color.setHex(0xa64dff, THREE.SRGBColorSpace);
+    man.scale.multiplyScalar(1.2);
+    man.visible = true;
+    this.put(LASTS.left, [[0xd9b3ff, 0.95]], (mesh, [m]) => {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.12, 28), m);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.1;
+      mesh.add(man, ring);
+      mesh.position.set(at.x, 0, at.z);
+      mesh.rotation.y = Math.PI - (at.face ?? 0);
+    }, (u) => {
+      mat.opacity = 0.85 * Math.min(1, (1 - u) * 2.2);
+      this.up?.mesh.children[1]?.scale.setScalar(1 + u * 1.4);
+    });
+  }
+  /** Unblockable: the second blocker is a bright bar across his way, and it breaks in two. */
+  private snap(at: Spot) {
+    this.put(LASTS.snap, [[0x16300a, 0.95], [0xc6ff2e, 0.95]], (mesh, mats) => {
+      for (const side of [-1, 1]) {
+        const half = new THREE.Group();
+        mats.forEach((c, k) => {
+          const s = new THREE.Shape(), g = k ? 0 : 0.14;
+          // (The broken end is jagged.)
+          for (const [i, p] of ([[-g, -0.34 - g], [2.3 + g, -0.34 - g], [2.3 + g, 0.34 + g], [0.25 - g, 0.34 + g], [0.55 - g, 0.08], [0.1 - g, -0.05]] as const).entries()) i ? s.lineTo(p[0] * side, p[1]) : s.moveTo(p[0] * side, p[1]);
+          const o = new THREE.Mesh(new THREE.ShapeGeometry(s), c);
+          o.position.z = k * 0.03;
+          o.renderOrder = 7 + k;
+          half.add(o);
+        });
+        mesh.add(half);
+      }
+      mesh.position.set(at.x, 2.5, at.z);
+      mesh.scale.setScalar(1.7);
+      this.toLens(mesh);
+    }, (u, t) => {
+      const go = Math.max(0, t - 0.08);
+      this.up?.mesh.children.forEach((h, i) => {
+        const side = i ? 1 : -1;
+        h.position.set(side * go * 5, go * 3.4 - go * go * 7, 0);
+        h.rotation.z = side * go * 3;
+      });
+      void u;
+    }, 0.5);
+  }
+  /** Collapse the Pocket: a red wall where the passer would step up. */
+  private pen(id: string) {
+    this.put(LASTS.pen, [[0xff2f3f, 0.4], [0xffd0d0, 0.95]], (mesh, [pane, bar]) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.2), pane);
+      p.position.y = 1.1;
+      mesh.add(p);
+      for (const y of [0.06, 2.2]) {
+        const b = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.2), bar);
+        b.position.y = y;
+        mesh.add(b);
+      }
+      for (let i = 0; i < 6; i++) {
+        const b = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 2.2), bar);
+        b.position.set(-2.6 + i * 1.04, 1.1, 0);
+        mesh.add(b);
+      }
+    }, (_u, t) => {
+      const at = this.at(id), mesh = this.up?.mesh;
+      if (!at || !mesh) return;
+      mesh.position.set(at.x, 0, at.z - 2);
+      mesh.scale.set(1, 0.1 + 0.9 * Math.min(1, t / 0.14), 1);
+    }, 0.6);
+  }
+  /** Run Stuffer: the gap he goes through flashes, a white arrowhead from him to the man with the ball. */
+  private gap(at: Spot, to: Spot | undefined) {
+    const [dx, dz] = to ? [to.x - at.x, to.z - at.z] : [0, 4], m = Math.hypot(dx, dz) || 1, long = Math.max(3.5, Math.min(6, m));
+    this.put(LASTS.gap, [[0x2a4a7a, 0.9], [0xffffff, 0.95]], (mesh, mats) => {
+      mats.forEach((c, k) => {
+        const s = new THREE.Shape(), g = k ? 0 : 0.18;
+        for (const [i, p] of ([[-0.5 - g, -g], [0.5 + g, -g], [0.5 + g, long - 1.7], [1.3 + g * 2, long - 1.7 - g], [0, long + g * 2], [-1.3 - g * 2, long - 1.7 - g], [-0.5 - g, long - 1.7]] as const).entries()) i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1]);
+        const o = new THREE.Mesh(new THREE.ShapeGeometry(s), c);
+        o.position.z = k * 0.02;
+        o.renderOrder = 7 + k;
+        mesh.add(o);
+      });
+      mesh.position.set(at.x, 0.12, at.z);
+      mesh.rotation.set(-Math.PI / 2, 0, Math.atan2(-dx, -dz));
+    }, (_u, t) => this.up?.mesh.scale.set(1, 0.2 + 0.8 * Math.min(1, t / 0.1), 1), 0.45);
+  }
+  /** No Yards: a red line from him to the sideline. Nobody gets around it. */
+  private fence(side: number) {
+    this.put(LASTS.fence, [[0xffffff, 0.9], [0xff2233, 0.95]], (mesh, mats) => {
+      mats.forEach((c, k) => {
+        const o = new THREE.Mesh(new THREE.PlaneGeometry(1, k ? 0.5 : 0.86), c);
+        o.rotation.x = -Math.PI / 2;
+        o.position.y = 0.1 + k * 0.02;
+        mesh.add(o);
+        if (!k) return;
+        // (And it stands up a little: seen from behind him too.)
+        const post = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.9), c);
+        post.position.y = 0.45;
+        mesh.add(post);
+      });
+    }, (_u, t) => {
+      const him = this.was[this.was.length - 1], mesh = this.up?.mesh;
+      if (!him || !mesh) return;
+      const long = Math.max(1, this.half - him.x * side) * Math.min(1, t / 0.16);
+      mesh.position.set(him.x + (side * long) / 2, 0, him.z);
+      mesh.scale.set(long, 1, 1);
+    }, 0.6);
+  }
+  /** Never Quits: the hands spark red, and at once white again. */
+  private again() {
+    this.put(LASTS.again, [[0xff2a1f, 0.95], [0xffffff, 0.95]], (mesh, mats) => {
+      mats.forEach((c, k) => {
+        const o = new THREE.Mesh(this.spikes(7, 1.7, 0.75), c);
+        o.position.set(k ? 0.5 : -0.5, 1.9, k * 0.05);
+        o.renderOrder = 7 + k;
+        mesh.add(o);
+      });
+    }, (_u, t) => {
+      const him = this.was[this.was.length - 1], mesh = this.up?.mesh;
+      if (!him || !mesh) return;
+      mesh.position.set(him.x, 0, him.z);
+      this.toLens(mesh);
+      mesh.children[0]?.scale.setScalar(Math.max(0.01, t < 0.18 ? 0.4 + t * 5 : 1.3 - (t - 0.18) * 7));
+      mesh.children[1]?.scale.setScalar(t < 0.16 ? 0.01 : Math.min(1.35, 0.3 + (t - 0.16) * 9));
+    }, 0.7);
+  }
+  /** Drop and Rob: he goes see-through, a pale blue figure over him with a broken ring. More than half of him comes through. */
+  private veil(id: string) {
+    const { mesh: man, mat } = this.twin();
+    mat.color.setHex(0x7fe0ff, THREE.SRGBColorSpace);
+    man.visible = true;
+    this.put(LASTS.veil, [[0x7fe0ff, 0.95], [0xffffff, 0.8]], (mesh, [c, w]) => {
+      const dash = new THREE.Group(), scan = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.3, 28), w);
+      for (let i = 0; i < 6; i++) dash.add(new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 8, 1, (i * Math.PI) / 3, 0.6), c));
+      for (const o of [dash, scan]) (o.rotation.x = -Math.PI / 2), (o.position.y = 0.1);
+      mesh.add(man, dash, scan);
+    }, (u, t) => {
+      const at = this.at(id), mesh = this.up?.mesh;
+      if (!at || !mesh) return;
+      mesh.position.set(at.x, 0, at.z);
+      (mesh.children[1] as THREE.Object3D).rotation.z = t * 3;
+      // (A ring runs up him, and he is gone from the passer's eyes.)
+      (mesh.children[2] as THREE.Object3D).position.y = 0.1 + 2.2 * Math.min(1, u * 2);
+      (mesh.children[2] as THREE.Object3D).visible = u < 0.5;
+      mat.opacity = 0.42 * Math.min(1, u * 5) * Math.min(1, (1 - u) * 3);
+    });
+  }
+  /** Ninth Man: a yellow band between the two receivers his one jump takes away. */
+  private two(sim: PlaySim) {
+    const on = (sim as unknown as { jumpTo: string | null }).jumpTo, one = on ? sim.byId.get(on) : undefined;
+    const other = one && sim.ents.filter((x) => x.side === one.side && x !== one && x !== sim.qb && /^(WR|TE|RB)/.test(x.role) && x.y > 1.5).sort((p, q) => Math.hypot(p.x - one.x, p.y - one.y) - Math.hypot(q.x - one.x, q.y - one.y))[0];
+    if (!one || !other || Math.hypot(other.x - one.x, other.y - one.y) > 9) return;
+    this.put(LASTS.two, [[0x5a4300, 0.85], [0xffd21f, 0.95]], (mesh, mats) => mats.forEach((c, k) => {
+      const o = new THREE.Mesh(new THREE.BufferGeometry(), c);
+      o.renderOrder = 7 + k;
+      mesh.add(o);
+      for (let i = 0; i < 2; i++) {
+        const r = new THREE.Mesh(new THREE.RingGeometry(k ? 1.1 : 1, k ? 1.5 : 1.65, 30), c);
+        r.rotation.x = -Math.PI / 2;
+        r.renderOrder = 7 + k;
+        mesh.add(r);
+      }
+    }), (_u, t) => {
+      const [a, b] = [this.at(one.id), this.at(other.id)], kids = this.up?.mesh.children ?? [], s = Math.min(1, t / 0.15);
+      if (!a || !b) return;
+      const end = { x: a.x + (b.x - a.x) * s, z: a.z + (b.z - a.z) * s };
+      [0, 1].forEach((k) => {
+        const m = kids[k * 3] as THREE.Mesh | undefined;
+        m?.geometry.dispose();
+        if (m) m.geometry = this.strip([a, end], k ? 0.75 : 1.1, 0.1 + k * 0.02);
+        kids[k * 3 + 1]?.position.set(a.x, 0.1 + k * 0.02, a.z);
+        kids[k * 3 + 2]?.position.set(end.x, 0.1 + k * 0.02, end.z);
+      });
+    }, 0.6);
   }
   /** Bait: a small green ring that isn't meant, under his man; it tips to red as the passer falls for it. */
   private lure(id: string, bitten: boolean) {
@@ -262,9 +469,10 @@ export class TakeMarks {
       });
     });
   }
-  private nearest(sim: PlaySim, id: string): string | undefined {
+  /** The other side's man closest to him, of this position if one is asked for. */
+  private nearest(sim: PlaySim, id: string, role = ""): string | undefined {
     const e = sim.byId.get(id);
-    return e && sim.ents.filter((d) => d.side === "d").sort((p, q) => Math.hypot(p.x - e.x, p.y - e.y) - Math.hypot(q.x - e.x, q.y - e.y))[0]?.id;
+    return e && sim.ents.filter((d) => d.side !== e.side && d.role.startsWith(role)).sort((p, q) => Math.hypot(p.x - e.x, p.y - e.y) - Math.hypot(q.x - e.x, q.y - e.y))[0]?.id;
   }
   /** Whatever is still up makes room. */
   private hush() {
@@ -587,6 +795,10 @@ export class TakeMarks {
     this.clods.visible = true;
   }
 
+  /** Something is up (for finding downs to film: scripts/athlete/football/take-film.ts). */
+  get showing(): boolean {
+    return !!this.up || !!this.wings || !!this.furrow || this.waves.length + this.shoves.length + this.twins.length > 0 || (this.beam?.a ?? 0) > 0.5;
+  }
   /** `him` = his hips as he is drawn (scene), and the way he faces. `toLens` turns what stands up toward the camera. */
   tick(sim: PlaySim, him: (Spot & { face: number }) | null, camera: THREE.Camera, dt: number) {
     this.clock += dt;
@@ -697,6 +909,7 @@ export class TakeMarks {
   clear() {
     this.hush();
     this.once.clear();
+    this.beat = null;
     this.end("wings");
     this.end("furrow");
     for (const w of [...this.waves, ...this.shoves]) this.drop(w.mesh);

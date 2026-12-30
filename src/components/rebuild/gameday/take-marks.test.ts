@@ -91,6 +91,35 @@ describe("the runner's takeovers, one picture each", () => {
     expect(seen("takeaway", (s, m) => m.said(s, "fumble"))).toEqual([0, 1, 0]);
     expect(seen("pickartist", (s, m) => m.said(s, "convoy:me"))).toEqual([0, 1, 0]);
   });
+  it("the edge rusher's: each with its own word or moment, and gone within a second", () => {
+    const seen = (what: string, phase: string, ev: string, set: (s: any) => void = () => undefined) => {
+      const e = (id: string, side: string, role: string, x: number, y: number) => ({ id, side, role, x, y, sx: x, vx: 0, vy: 0, pose: "rush" }), me = e("me", "d", "DL1", 3, 1), qb = e("qb", "o", "QB", 0, -4), ol = e("ol", "o", "OL5", 3, 0.4), two = e("two", "o", "OL4", 9, 0), wr = e("wr", "o", "WR1", 8, 8), te = e("te", "o", "TE", 5, 8);
+      const all = [me, qb, ol, two, wr, te], m = new TakeMarks(20, twin, undefined, () => ({ x: 1, y: 1.4, z: -6 })), s = sim(what), up = () => m.group.children.filter((x) => x.visible).length;
+      Object.assign(s, { phase, t: 1, qb, ents: all, byId: new Map(all.map((x) => [x.id, x])), ball: { air: null, x: 0, y: -4, held: "qb" }, jumpTo: "wr", carrier: () => null });
+      for (let i = 0; i < 20; i++) m.tick(s, him(i / 60), camera, 1 / 60);
+      const was = up();
+      m.said(s, ev);
+      s.t = 1.4;
+      set(s);
+      for (let i = 0; i < 6; i++) m.tick(s, him(0.4 + i / 60), camera, 1 / 60);
+      const then = up();
+      for (let i = 0; i < 70; i++) m.tick(s, him(0.5 + i / 60), camera, 1 / 60);
+      return [was, then, up()];
+    };
+    const meets = (s: any) => (s.byId.get("two").x = 3.5), yes = [0, 1, 0], no = [0, 0, 0];
+    expect(seen("wrecker", "live", "won:me:0")).toEqual(yes);
+    const runs = (s: any) => (s.byId.get("me").vy = -7);
+    expect([seen("corner", "live", "won:me:2", runs), seen("corner", "live", "won:me:1", runs), seen("corner", "live", "won:me:2")]).toEqual([yes, no, no]);
+    expect([seen("untouchable", "live", "won:me:1", meets), seen("untouchable", "live", "won:me:1")]).toEqual([yes, no]);
+    expect([seen("unblockable", "live", "won:me:1", meets), seen("unblockable", "live", "stuffed:me", meets)]).toEqual([yes, no]);
+    expect(seen("collapse", "live", "won:me:0")).toEqual(yes);
+    expect([seen("stuffer", "run", "won:me:1"), seen("stuffer", "live", "won:me:1")]).toEqual([yes, no]);
+    expect([seen("neverquits", "live", "stuffed:me"), seen("neverquits", "live", "stuffed:other")]).toEqual([yes, no]);
+    expect(seen("noyards", "run", "-", (s) => (s.carrier = () => ({ side: "o", x: 4, y: 0, vx: 4 })))).toEqual(yes);
+    expect(seen("fresh", "run", "-", (s) => ((s.carrier = () => ({ side: "o", x: 4, y: 9, vx: 0 })), (s.byId.get("me").vy = 8)))).toEqual(yes);
+    expect(seen("droprob", "live", "-", (s) => (s.byId.get("me").pose = "cover"))).toEqual(yes);
+    expect(seen("ninth", "live", "jumpgo:me")).toEqual(yes);
+  });
   it("nobody else's word brings one, and another down starts empty", () => {
     expect(Math.max(...run("ankles", "hurdle").up, ...run("wreck", "frenzy").up)).toBe(0);
     const r = run("wreck", "pile:me", 0.5, 0.6);

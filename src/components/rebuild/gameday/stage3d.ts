@@ -3399,7 +3399,7 @@ export class Stage {
   private marked(sim: PlaySim, cut: boolean, dt: number) {
     const t = sim.o.take;
     if (cut) this.marks?.clear();
-    if (!t || !/^(reel|wreck|frenzy|freight|ankles|dozer|cutback|angry|armor|extra|screen|slot|caller|bull|bully|reroute|sees|island|erased|leap|bait|street|takeaway|pickartist)$/.test(t.what)) return void this.marks?.tick(sim, null, this.camera, dt);
+    if (!t || !/^(reel|wreck|frenzy|freight|ankles|dozer|cutback|angry|armor|extra|screen|slot|caller|bull|bully|reroute|sees|island|erased|leap|bait|street|takeaway|pickartist|wrecker|corner|untouchable|unblockable|collapse|stuffer|noyards|neverquits|fresh|droprob|ninth)$/.test(t.what)) return void this.marks?.tick(sim, null, this.camera, dt);
     if (!this.marks) {
       this.marks = new TakeMarks(HALF, () => {
         // (Caught in a stride, as broad as a man in pads.)
