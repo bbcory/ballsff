@@ -128,14 +128,24 @@ export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { v
         // ── night: stars in three sizes and a moon with a soft glow (no winking) ──
         vec3 moonAt = normalize(vec3(${MOON_SEEN.join(", ")}));
         float md = length(d - moonAt);
+        // (A star is measured in the screen's own dots, so it is round wherever it stands, and fades with no edge.)
+        vec3 across_ = dFdx(d), down_ = dFdy(d);
+        float xx = max(dot(across_, across_), 1e-12), yy = max(dot(down_, down_), 1e-12), dotSize = sqrt((xx + yy) * 0.5);
         if (night * clear > 0.01) {
           for (int i = 0; i < 3; i++) {
             float f = float(i), many = i == 0 ? 42.0 : i == 1 ? 90.0 : 200.0;
             vec2 g = vec2(az * many, y * many), id = floor(g), at = fract(g) - 0.5;
             float r = hash(id + f * 7.0), r2 = fract(r * 57.31), r3 = fract(r * 113.7);
             float size = i == 0 ? 0.06 + 0.06 * r2 : i == 1 ? 0.07 + 0.06 * r2 : 0.09 + 0.07 * r2;
-            float away = length(at - vec2(r2 - 0.5, r3 - 0.5) * 0.6);
-            float star = step(i == 0 ? 0.9 : i == 1 ? 0.86 : 0.86, r) * (1.0 - smoothstep(size * 0.5, size, away) + (i == 0 ? 0.22 * (1.0 - smoothstep(size, size * 2.6, away)) : 0.0));
+            vec2 off = vec2(r2 - 0.5, r3 - 0.5) * 0.5;
+            vec2 spot = (id + 0.5 + off) / many;
+            float level_ = sqrt(max(1.0 - spot.y * spot.y, 0.0));
+            vec3 from_ = d - vec3(sin(spot.x) * level_, spot.y, -cos(spot.x) * level_);
+            float away = length(vec2(dot(from_, across_) / xx, dot(from_, down_) / yy));
+            float wide = max(size * 0.75 / (many * dotSize), 0.9);
+            float shine = exp(-away * away / (wide * wide)) + (i == 0 ? 0.22 * exp(-away / (wide * 1.8)) : 0.0);
+            // (Gone before the edge of its own square, so none is ever cut off.)
+            float star = step(i == 0 ? 0.9 : 0.86, r) * shine * (1.0 - smoothstep(0.17, 0.25, length(at - off)));
             c += mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.88, 0.7), r3) * star * night * clear * (i == 0 ? 0.8 : i == 1 ? 0.42 : 0.2) * smoothstep(0.08, 0.3, y) * smoothstep(0.03, 0.12, md);
           }
           float moon = 1.0 - smoothstep(0.0158, 0.0172, md);
