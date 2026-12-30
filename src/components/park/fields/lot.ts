@@ -36,6 +36,7 @@ import {
   type Person,
 } from "../courts/kit";
 import type { FieldPieces, FieldPlace, FieldSize } from "./field-scene";
+import { type House, houses } from "./lot-houses";
 import { byDay, six } from "./six";
 
 const NIGHT_HAZE = col("#2a1f52");
@@ -651,6 +652,8 @@ export function make(
   /** Where somebody sits on a car: the spot, and which way he faces. */
   const seats: [number, number, number, number][] = [];
   const pics = new Sheet();
+  /** With the arcade's look the houses are real ones (lot-houses.ts); without it, the blocks they were. */
+  const row: House[] = [];
   for (const s of [-1, 1]) {
     // A chain-link fence right at the sideline, in play (posts and rails here, the link further down); with the fence
     // left out, a rope on short posts. Cars nosed in behind the people; then the pavement, the shops, flats above.
@@ -692,7 +695,8 @@ export function make(
     for (let i = 0, z = NEAR + 40; z > FAR - 70; z -= 60, i++) {
       const tall = 44 + ((i * 7 + (s > 0 ? 3 : 0)) % 4) * 15;
       const wall = col(["#3b2a36", "#2d2f44", "#44313a", "#2a2a3e"][(i + (s > 0 ? 1 : 0)) % 4]!);
-      box(hard, 64, tall, 58, D ? col(["#b7805f", "#8c9fb4", "#cfae86", "#a3705f"][(i + (s > 0 ? 1 : 0)) % 4]!) : wall, s * (SHOP + 32), tall / 2, z, { r: 0.4 });
+      if (S) row.push({ s, i, z, tall });
+      else box(hard, 64, tall, 58, D ? col(["#b7805f", "#8c9fb4", "#cfae86", "#a3705f"][(i + (s > 0 ? 1 : 0)) % 4]!) : wall, s * (SHOP + 32), tall / 2, z, { r: 0.4 });
       const face = s * (SHOP - 0.4);
       // Its front: a lit window with what is inside, a door, its name in neon.
       pics.put(
@@ -712,7 +716,7 @@ export function make(
         10.2,
         z,
       );
-      for (let f = 0; f < Math.floor((tall - 18) / 11); f++)
+      for (let f = 0; !S && f < Math.floor((tall - 18) / 11); f++)
         for (let w = 0; w < 5; w++)
           if (rnd() < 0.34)
             box(
@@ -728,6 +732,8 @@ export function make(
             );
     }
   }
+  const signs = S ? houses(row, { hard, lamp, bk, x: SHOP, day: D, lite, keep }) : null;
+  if (signs) g.add(signs);
   for (const f of floods) {
     const s = Math.sign(f[0]);
     box(hard, 0.9, f[1], 0.9, steel, f[0], f[1] / 2, f[2], { r: 0.25 });
@@ -896,7 +902,7 @@ export function make(
   headMesh.frustumCulled = false;
   headM.color.setScalar(0.12);
   g.add(glow, headMesh);
-  for (const m of [hardMesh, picMesh, glow, headMesh]) leaveOut(m.material as THREE.Material, leave);
+  for (const m of [hardMesh, picMesh, glow, headMesh, ...(signs ? [signs] : [])]) leaveOut(m.material as THREE.Material, leave);
   const air: THREE.Object3D[] = [];
   if (!lite && !D) {
     air.push(
