@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Sight } from "@/lib/rebuild/nba/play/takeovers/base";
 
+const UPWARD = new THREE.Vector3(0, 1, 0), CHEST = 4.3;
 const GRAY = new THREE.Color(0xcfd6dd), GOLD = new THREE.Color(0xffc83a), DARK = new THREE.Color(0x05070d), WHITE = new THREE.Color(0xffffff), GLASS = new THREE.Color(0xff7a1a);
 /** Over the wood and the paint on it, under the rings the game itself puts down. */
 const UP = 0.028;
@@ -151,6 +152,7 @@ export class TakeoverFloor {
   private shade: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
   private shaded = 0;
   private hot = new THREE.Color();
+  private see = new THREE.Vector3();
   private group = new THREE.Group();
   private made = new Map<string, Flat>();
   private near = new Map<string, number>();
@@ -288,8 +290,13 @@ export class TakeoverFloor {
         // (White-hot first, then his color; strong until it is nearly out.)
         this.hot.copy(color).lerp(WHITE, Math.max(0, 0.85 - s.at * 1.1));
         for (const [q, late, a] of [[0, 0, 1], [1, 0.16, 0.85]] as const) {
-          const m = this.flat(`shock${q}`, () => new THREE.RingGeometry(0.72, 1, 48), this.hot, a * Math.min(1, (1 - s.at) * 2.2), Math.max(dt, 0.12)), w = 0.8 + 8.5 * Math.max(0, out - late);
-          m.position.set(s.x, 0.01 + q * 2.6, s.y);
+          const m = this.flat(`shock${q}`, () => new THREE.RingGeometry(0.82, 1, 48), this.hot, a * Math.min(1, (1 - s.at) * 2.2), Math.max(dt, 0.12)), w = 0.7 + 5.4 * Math.max(0, out - late);
+          // (Standing in the air at their chests, square to whoever looks, and in front of everybody.)
+          m.position.set(s.x, CHEST, s.y);
+          this.see.copy(cam.position).sub(this.group.position).divide(this.group.scale).sub(m.position).normalize();
+          m.quaternion.setFromUnitVectors(UPWARD, this.see);
+          m.material.depthTest = false;
+          m.renderOrder = 5;
           m.scale.set(w, 1, w);
         }
       }
