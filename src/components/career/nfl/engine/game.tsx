@@ -53,6 +53,8 @@ export { letter };
 /** The running grade from the downs played so far (the same sum session.ts finishes with). */
 const gradeSoFar = (pos: FootballPos, reports: DownReport[]) => (reports.length >= 3 ? gradeOf(pos, reports.reduce((t, r) => t + r.score, 0) / reports.length) : null);
 
+/** The new look: a half of the screen for each of the passer's thumbs (rebuild/gameday/passer-thumbs.ts). */
+const QB_THUMBS = "Tap the field to snap. Left thumb, anywhere on the left half: move in the pocket. Right thumb, on the right half: pull back and let go to throw.";
 /** How to play each position: what you do, in the order it comes up. */
 const HOW: Record<FootballPos, string[]> = {
   QB: ["Tap the field to snap. Pull back and let go to throw; the stick moves you in the pocket.", "On runs, watch the ringed end. If he crashes down on the back, tap KEEP and run. If he stays home, let it go."],
@@ -388,7 +390,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             </div>
             <div>
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : x)), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
+              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && x === HOW.QB[0] ? QB_THUMBS : sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : x)), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
