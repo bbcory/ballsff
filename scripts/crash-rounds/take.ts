@@ -152,18 +152,18 @@ const real = async (page: string, query: string, none: boolean, until: number) =
   await p.goto(`${home}${page}.html?arcade=1&${query}${none ? "&none=1" : ""}`, { timeout: 200000 });
   const got = await p.evaluate(([foot, until]: [boolean, number]) => new Promise<{ pics: [number, number][]; at: number[] }>((done) => {
     const w = window as any, pics: [number, number][] = [], at: number[] = [], began = performance.now();
-    let was = 0, started = 0, seen = 0;
+    let was = 0, started = 0, seen = 0, looked = 0;
     const up = () => (foot && location.search.includes("pos=QB") ? (w.__log ?? []).filter((x: any) => /^snap/.test(x.e ?? "")).length : foot ? (location.pathname.includes("rec") ? (w.__log ?? []).filter((x: any) => /^take:/.test(x.e ?? "") && !x.e.endsWith(":no")).length : w.__stage?.marks?.showing ? 1 : 0) : (w.__moments ?? 0) + (w.__floor ?? 0));
     const go = (t: number) => {
       const ready = foot ? !!w.__stage : (w.__steps ?? 0) > 0;
       if (foot) { w.__on = true; w.__pic = (w.__pic ?? 0) + 1; w.__tick?.(); }
-      else if (!ready && ++seen % 30 === 0) [...document.querySelectorAll("button")].find((x) => /^(tip ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click();
+      else if (!ready && ++looked % 30 === 0) [...document.querySelectorAll("button")].find((x) => /^(tip ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click();
       if (ready) {
         started ||= t;
         if (was) pics.push([t - started, t - was]);
         const n = up();
-        if (n > seen && (foot || true)) { if (!at.length || t - started - at.at(-1)! > 1500) at.push(t - started); }
-        if (foot) seen = n; else seen = Math.max(seen, n);
+        if (n > seen) { if (!at.length || t - started - at.at(-1)! > 1500) at.push(t - started); }
+        seen = foot ? n : Math.max(seen, n);
       }
       was = t;
       const now = t - started;
