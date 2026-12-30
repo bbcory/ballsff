@@ -1192,7 +1192,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       if (!nameOf[v.id] || Object.values(extras).some((c) => c.instead === v.id && c.ath.root.visible)) continue;
       seenNow.add(v.id);
       const was = heard[v.id] ?? fresh();
-      const h = (heard[v.id] = hear(was, Math.hypot(v.x - mx, v.z - mz), t, busy));
+      // (Nobody calls out where it cannot be seen: it waits until they are on the screen.)
+      const spot = !me.shop && !me.home && wholeAt(v.x, v.z) < 0.5 ? null : now.screen(v.x, v.y - 1.9, v.z), unseen = !spot || !inView(spot, window.innerWidth, window.innerHeight);
+      const h = (heard[v.id] = hear(was, Math.hypot(v.x - mx, v.z - mz), t, busy || unseen));
       busy ||= h.show === "pass";
       saysNow(v.id, h.show === "pass" || h.show === "tap");
       const b = (bubbles[v.id] ??= new Speech(() => {
@@ -1200,10 +1202,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         shown[v.id] = "";
       }));
       // (Whoever has gone from before the lens takes the bubble with him.)
-      const p = h.show === "none" || (!me.shop && !me.home && wholeAt(v.x, v.z) < 0.5) ? null : now.screen(v.x, v.y - 1.9, v.z);
+      const p = h.show === "none" ? null : spot;
       if (!p || !inView(p, window.innerWidth, window.innerHeight)) {
         // (Called out behind the camera: nobody saw it, and nobody else waits for it.)
-        if (h.show === "pass") heard[v.id] = { ...h, show: "chip" };
+        if (h.show === "pass") heard[v.id] = { ...h, show: "chip", owes: true };
         b.hide();
         continue;
       }
