@@ -5,14 +5,17 @@
 import { FIELD_W } from "../design";
 import type { Ctx, TakeRule } from "./rule";
 
-export type RecTake = "double" | "spin" | "go" | "sideline" | "magnet" | "jump" | "above";
+export type RecTake = "double" | "spin" | "go" | "sideline" | "magnet" | "jump" | "above" | "backline";
 
 export const REC_IDS: Record<string, RecTake> = { "hot.route": "double", "hot.yac": "spin", "main.yac": "go", "main.move": "go", "hot.jump": "sideline", "main.hands": "magnet", "main.jump": "jump", "pure.jump": "above" };
+/** The tight end has the receiver's, but for the one that is about the end zone and not the sideline. */
+export const TE_IDS: Record<string, RecTake> = { ...REC_IDS, "hot.jump": "backline" };
 export const REC_LINES: Record<RecTake, string> = {
   double: "Head fake first: he bites hard, and your next cut leaves him. The fake costs you speed",
   spin: "Your spin keeps full speed, again and again. Spin at nobody and you stumble",
   go: "Press RUN and you are gone, faster than ever for a second. With a man on you, you drop more",
   sideline: "Along the sideline you catch nearly anything, feet in. You fall where you catch it",
+  backline: "In the end zone you go up and get it, toes in at the back line. Anywhere else it does nothing",
   magnet: "A ball up to three yards off still sticks. You stop dead when you catch it",
   jump: "GO UP over one man and it is mostly yours. Over two it mostly isn't",
   above: "GO UP between two men and come down with it, on your back. Against one it does nothing",
@@ -23,7 +26,9 @@ export const REC = {
    * THE CATCHING ONES, all their odds in one place (Dec 29, 2026). A ball with a man on it is caught 70 of 100 at most (sim.ts COVERED); these are the most with one of them lit, with one man there and
    * with two. If that cap goes, these go: then set `sure` (what he is better by) down to nothing much, and their picture has to carry them.
    */
-  most: { magnet: [0.74, 0.66], jump: [0.82, 0.58], above: [0.7, 0.8], sideline: [0.8, 0.76] },
+  most: { magnet: [0.74, 0.66], jump: [0.82, 0.58], above: [0.7, 0.8], sideline: [0.8, 0.76], backline: [0.8, 0.74] },
+  /** Back Line: only in the end zone. How much surer, how far past the back line still counts, and what share of how far off a ball is. */
+  backline: { sure: 0.5, back: 1.6, reach: 0.55 },
   /** Magnet Hands: a ball up to so far off counts as this near; he keeps this much of his speed, and stands there so much longer. */
   magnet: { pull: 3.4, as: 1, keeps: 0.12, stops: 0.1 },
   /** Jump Ball: his edge in the air over one man. */
@@ -43,6 +48,8 @@ export const REC = {
 /** How he pressed: 1 = GO UP, 2 = RUN. */
 const RUN = 2;
 const UP = 1;
+/** It was a catch of the kind it is for (noted as he caught it): it doesn't wait any longer. */
+const came = (_: unknown, { sim }: Ctx) => !!sim.takeMemo["came"];
 /** He goes up for it, or will: nobody has thrown it yet, and the passer counts on it. */
 const goesUp = (pressed: number | null, sim: Ctx["sim"]) => pressed === UP || !sim.ball.air;
 const cap = (which: keyof typeof REC.most, men: number) => REC.most[which][men > 1 ? 1 : 0]!;
@@ -51,6 +58,8 @@ const crowded = ({ sim, me }: Ctx) => {
   const at = sim.ball.air?.to === me.id ? { x: sim.ball.air.x1, y: sim.ball.air.y1 } : me;
   return sim.ents.filter((d) => d.side === "d" && d.stun <= 0 && Math.hypot(d.x - at.x, d.y - at.y) < REC.above.room).length > 1;
 };
+/** The ball is coming down in the end zone (or he is there, as long as nobody has thrown it). */
+const inEnd = ({ sim, me }: Ctx) => sim.o.los + (sim.ball.air?.to === me.id ? sim.ball.air.y1 : me.y) >= 100;
 /** The ball is coming down by the sideline (or he is there, as long as nobody has thrown it). */
 const byLine = ({ sim, me }: Ctx) => { const x = sim.ball.air?.to === me.id ? sim.ball.air.x1 : me.x; return Math.min(x, FIELD_W - x) < REC.sideline.near; };
 /** The man on him, if anybody is. */
@@ -101,7 +110,7 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
   },
   sideline: {
     instead: true,
-    waits: true,
+    moment: came,
     most: (most, { men }, ctx) => (byLine(ctx) ? cap("sideline", men) : most),
     edge: REC.sideline.out,
     miss: (off, ctx) => (byLine(ctx) ? off * REC.sideline.reach : off),
@@ -113,6 +122,18 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
       return Math.min(keep, REC.sideline.keeps);
     },
     down: (secs, ctx) => (byLine(ctx) ? secs + REC.sideline.drags : secs),
+  },
+  backline: {
+    instead: true,
+    moment: came,
+    back: REC.backline.back,
+    miss: (off, ctx) => (inEnd(ctx) ? off * REC.backline.reach : off),
+    most: (most, { men }, ctx) => (inEnd(ctx) ? cap("backline", men) : most),
+    catching: (x, ctx) => ({ ...x, jump: x.jump + (inEnd(ctx) ? REC.backline.sure : 0) }),
+    kept: (keep, ctx) => {
+      if (inEnd(ctx)) ctx.sim.takeSaid("take:backline"), (ctx.sim.takeMemo["came"] = 1);
+      return keep;
+    },
   },
   magnet: {
     instead: true,
@@ -128,7 +149,7 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
   },
   above: {
     instead: true,
-    waits: true,
+    moment: came,
     miss: (off, ctx) => (ctx.sim.grabKind === UP && crowded(ctx) ? off * REC.above.reach : off),
     catching: (x, { sim, me }) => {
       const up = crowded({ sim, me }) && goesUp(x.pressed, sim);

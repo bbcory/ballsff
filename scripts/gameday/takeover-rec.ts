@@ -8,7 +8,8 @@ import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { tables } from "@/lib/career/nfl/engine/tables";
 import { makeRng } from "@/lib/games/rng";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
-import { REC_IDS } from "@/lib/rebuild/play/takes/rec";
+import { REC_IDS as WR, TE_IDS as TE } from "@/lib/rebuild/play/takes/rec";
+const REC_IDS = process.argv[6] === "TE" ? TE : WR;
 import { recThumb } from "./rec-thumb";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [which, mode, skill, N] = [

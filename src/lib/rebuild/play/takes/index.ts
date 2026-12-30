@@ -6,10 +6,11 @@ import { arcadeOn } from "../../arcade";
 import { DEF_IDS, DEF_LINES, DEF_RULES, type DefTake } from "./def";
 import { QB_IDS, QB_LINES, QB_RULES, type QbTake } from "./qb";
 import { RB_IDS, RB_LINES, RB_RULES, type RbTake } from "./rb";
-import { REC_IDS, REC_LINES, REC_RULES, type RecTake } from "./rec";
+import { REC_IDS, REC_LINES, REC_RULES, TE_IDS, type RecTake } from "./rec";
 import type { TakeRule } from "./rule";
 
 export type { Ctx, TakeRule } from "./rule";
+export { downsLeft } from "./rule";
 export { TAKE } from "./qb";
 
 export type Take = QbTake | RbTake | RecTake | DefTake;
@@ -32,7 +33,7 @@ const BY_POS: Record<string, Record<string, Take>> = {
   QB: QB_IDS,
   RB: RB_IDS,
   WR: REC_IDS,
-  TE: REC_IDS,
+  TE: TE_IDS,
   EDGE: DEF_IDS,
   LB: DEF_IDS,
   CB: DEF_IDS,

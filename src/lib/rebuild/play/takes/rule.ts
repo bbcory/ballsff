@@ -6,7 +6,7 @@
  * what it needs between hooks in `ctx.sim.takeMemo`, and tell the screen and the sounds what happened with `ctx.sim.takeSaid`.
  */
 import type { Move, How } from "../arcade";
-import type { Ent, PlaySim, ThrowKind } from "../sim";
+import type { Ent, PlayResult, PlaySim, ThrowKind } from "../sim";
 
 export interface Ctx {
   sim: PlaySim;
@@ -17,8 +17,13 @@ export interface Ctx {
 export interface TakeRule {
   /** It is instead of what this takeover was before: the badges that counted twice while it was on don't any more (session.ts `make`). */
   instead?: true;
-  /** It needs one moment that may not come in a few downs: lit until it has (`takeMemo.came`), at most twice as long as it lasts. */
-  waits?: true;
+  // --- how long it stays on (any position; the session asks when a down is over)
+  /**
+   * The one moment it is for (his pick, a ball knocked loose, a catch at the sideline). With it left out a takeover is on for its usual downs. With it: if the moment hasn't come by then
+   * it stays on until it has, once, and at most for twice the usual downs (`STAYS`).
+   */
+  moment?: (r: PlayResult, ctx: Ctx) => boolean;
+
   // --- his throw (asked of the passer)
   /** Yards added to how far he can throw. */
   range?: number;
@@ -78,6 +83,8 @@ export interface TakeRule {
   miss?: (off: number, ctx: Ctx) => number;
   /** So many yards past the sideline a ball still comes down in his hands with his feet inside. */
   edge?: number;
+  /** The same past the back of the end zone. */
+  back?: number;
   /** The speed he keeps at the catch (times what he had). */
   kept?: (keep: number, ctx: Ctx) => number;
   /** Seconds coming down with it before he can be hit or run. */
@@ -106,12 +113,27 @@ export interface TakeRule {
     x: { stun: number; keep: number; stumble: number; move: Move | null; clean: boolean },
     ctx: Ctx,
   ) => { stun: number; keep: number; stumble: number };
+  /** Held by one man alone, he drags him on while he keeps pushing forward: how fast (yards a second), how long before he goes down if he doesn't, how long pushing alone carries him, how much a tap or a swipe adds and the longest it can last (seconds), and how near a second man ends it (yards). */
+  drags?: { speed: number; grace: number; push: number; tap: number; most: number; second: number };
   /** The odds the ball comes out. */
   fumble?: (chance: number, ctx: Ctx) => number;
   /** His top speed and how hard he cuts, this step. */
   run?: (x: { sp: number; accel: number }, ctx: Ctx) => { sp: number; accel: number };
   /** The lane: seconds into the down from which it shows, and whether it shows before he has the ball. */
-  lane?: { after?: (secs: number) => number; early?: boolean };
+  lane?: { after?: (secs: number) => number; early?: boolean; /** How far on he sees (seconds; else sight.ts GLANCE). */ sees?: number; /** Still lit so many yards past the line, and so many seconds into the run (else sight.ts LANE_ENDS). */ far?: readonly [yards: number, secs: number] };
+
+  /** Ghosts of the men about to get to him: where each will be in so many seconds if he just keeps running, no farther off than this, so many of them. */
+  hunters?: { secs: number; far: number; men: number };
+  /** The quarterback looks to him the moment he calls, and gives him the ball with a man on him too. */
+  answers?: boolean;
+
+  // --- his block (asked of the man who throws it)
+  /** The odds that the man he got to ends up on his back. `fit` = how clean he got to him (0 to 2). */
+  flat?: (odds: number, x: { fit: number }, ctx: Ctx) => number;
+  /** On a throw to him no deeper than this (yards), so many linemen leave with the ball and run this far ahead of him, this much faster than they do, for so long after the throw (seconds). */
+  escort?: { deep: number; men: number; ahead: number; speed: number; secs: number };
+  /** Another free man this near the one he blocks (yards) is held up as well, so long (seconds). */
+  wide?: { yards: number; secs: number };
 
   // --- on defense (asked of the defender)
   /** The odds he brings his man down. */
@@ -119,3 +141,13 @@ export interface TakeRule {
   /** Seconds before he reacts to the ball. */
   react?: (secs: number, ctx: Ctx) => number;
 }
+
+/** Times the usual downs that a takeover with a `moment` can last while it waits for it. */
+export const STAYS = 2;
+/** Downs left after this one. `used` = downs it has been on, this one counted; `usual` = its usual length; `came` = its moment has come since it was lit. */
+export const downsLeft = (left: number, used: number, usual: number, waits: boolean, came: boolean): number =>
+  left > 1 ? left - 1 : waits && !came && used < usual * STAYS ? 1 : 0;
+/** Moments several of them share. */
+export const PICKED: NonNullable<TakeRule["moment"]> = (r, { me }) => r.kind === "int" && r.by === me.id;
+/** (Whoever fell on it: he knocked it out.) */
+export const KNOCKED_LOOSE: NonNullable<TakeRule["moment"]> = (r, { me, sim }) => r.by === me.id && (r.kind === "fum" || sim.events.includes("fumble") || /^Fumbled/.test(r.note));

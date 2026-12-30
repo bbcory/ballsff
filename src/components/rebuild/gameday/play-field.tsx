@@ -270,7 +270,7 @@ function HoleHint({ n }: { n: number }) {
 }
 
 /** The moment of a receiver's takeover (takes/rec.ts). */
-const REC_SOUND: ReadonlySet<string> = new Set(["take:spin:won", "take:go", "take:sideline", "take:magnet", "take:above"]);
+const REC_SOUND: ReadonlySet<string> = new Set(["take:spin:won", "take:go", "take:sideline", "take:backline", "take:magnet", "take:above"]);
 /** Nothing has happened yet in this down: before the snap, or the very moment of it (the SNAP button). */
 const notYet = (s: PlaySim | null) => !!s && (s.phase === "pre" || s.phase === "motion" || (s.phase === "live" && s.t < 0.05));
 
