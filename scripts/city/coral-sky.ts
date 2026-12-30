@@ -7,6 +7,8 @@ import * as THREE from "three";
 import type { Keep } from "@/components/park/courts/kit";
 import { CLOUD_H, CLOUD_W, paintClouds, softOnce } from "./sky-clouds";
 
+/** Where the moon is seen: a little left of the light it sheds, so it shows on an upright phone. Its streak on the water lies under it. */
+export const MOON_SEEN = [0.15, 0.37, -0.92] as const;
 export interface SkyLook {
   low: THREE.Color;
   mid: THREE.Color;
@@ -19,21 +21,52 @@ export interface SkyLook {
   much: number;
 }
 
+/** A street's cloud picture is two thirds of a megabyte, twice (in the page and for drawing), so only the streets last seen keep theirs. */
+const KEPT = 2;
+type Sheet = { seen: number; drop: () => void };
+const painted: Sheet[] = [];
+/** Lets go of the longest unseen beyond `KEPT`, never of one looked at just now. */
+function makeRoom(newest: Sheet) {
+  if (!painted.includes(newest)) painted.push(newest);
+  painted.sort((a, b) => b.seen - a.seen);
+  while (painted.length > KEPT && performance.now() - painted[painted.length - 1]!.seen > 3000) painted.pop()!.drop();
+}
+
 /**
- * A street's clouds come after the street stands: painted a heap at a time between pictures, then faded in (the sky under them is whole from the first picture).
+ * A street's clouds come after the street stands: painted a few heads at a time between pictures, then faded in (the sky under them is whole from the first
+ * picture). Let go when two other streets have been seen since, and painted the same way on coming back.
  */
 function cloudsLater(sort: number, keep: Keep) {
-  const data = new Uint8Array(CLOUD_W * CLOUD_H * 2);
-  const tex = keep(new THREE.DataTexture(data, CLOUD_W, CLOUD_H, THREE.RGFormat));
+  const none = () => ({ data: new Uint8Array(2), width: 1, height: 1 });
+  const tex = keep(new THREE.DataTexture(new Uint8Array(2), 1, 1, THREE.RGFormat));
   tex.wrapS = THREE.RepeatWrapping;
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   const shown = { value: 0 };
-  let begun = false, done = 0;
+  /** (Which painting is wanted: one that was let go of stops.) */
+  let wanted = 0, held = false, done = 0;
+  const put = (image: ReturnType<typeof none>) => {
+    // (A picture of another size needs its place on the graphics chip given up first.)
+    tex.dispose();
+    tex.image = image;
+    tex.needsUpdate = true;
+  };
+  const sheet: Sheet = {
+    seen: 0,
+    drop: () => {
+      wanted++;
+      held = false;
+      done = shown.value = 0;
+      put(none());
+    },
+  };
   const begin = () => {
-    begun = true;
+    held = true;
+    const mine = ++wanted, data = new Uint8Array(CLOUD_W * CLOUD_H * 2);
     const work = paintClouds(sort, data);
+    put({ data, width: CLOUD_W, height: CLOUD_H });
     const step = () => {
+      if (mine !== wanted) return;
       const from = performance.now();
       while (performance.now() - from < 6) if (work.next().done) return void ((tex.needsUpdate = true), (done = performance.now()));
       setTimeout(step, 30);
@@ -45,7 +78,9 @@ function cloudsLater(sort: number, keep: Keep) {
     shown,
     /** Told at every picture that has the sky in it. */
     look: () => {
-      if (!begun) begin();
+      sheet.seen = performance.now();
+      if (!held) begin();
+      makeRoom(sheet);
       shown.value = done ? Math.min(1, (performance.now() - done) / 2500) : 0;
     },
   };
@@ -91,16 +126,26 @@ export function coralSky(o: SkyLook, t: { value: number }, keep: Keep, disc: { v
         c += orbC * (pow(a, 120.0) * 0.4 + pow(a, 14.0) * 0.12) * (1.0 - night * 0.7);
 
         // ── night: stars in three sizes and a moon with a soft glow (no winking) ──
-        vec3 moonAt = normalize(vec3(0.15, 0.37, -0.92));
+        vec3 moonAt = normalize(vec3(${MOON_SEEN.join(", ")}));
         float md = length(d - moonAt);
+        // (A star is measured in the screen's own dots, so it is round wherever it stands, and fades with no edge.)
+        vec3 across_ = dFdx(d), down_ = dFdy(d);
+        float xx = max(dot(across_, across_), 1e-12), yy = max(dot(down_, down_), 1e-12), dotSize = sqrt((xx + yy) * 0.5);
         if (night * clear > 0.01) {
           for (int i = 0; i < 3; i++) {
             float f = float(i), many = i == 0 ? 42.0 : i == 1 ? 90.0 : 200.0;
             vec2 g = vec2(az * many, y * many), id = floor(g), at = fract(g) - 0.5;
             float r = hash(id + f * 7.0), r2 = fract(r * 57.31), r3 = fract(r * 113.7);
             float size = i == 0 ? 0.06 + 0.06 * r2 : i == 1 ? 0.07 + 0.06 * r2 : 0.09 + 0.07 * r2;
-            float away = length(at - vec2(r2 - 0.5, r3 - 0.5) * 0.6);
-            float star = step(i == 0 ? 0.9 : i == 1 ? 0.86 : 0.86, r) * (1.0 - smoothstep(size * 0.5, size, away) + (i == 0 ? 0.22 * (1.0 - smoothstep(size, size * 2.6, away)) : 0.0));
+            vec2 off = vec2(r2 - 0.5, r3 - 0.5) * 0.5;
+            vec2 spot = (id + 0.5 + off) / many;
+            float level_ = sqrt(max(1.0 - spot.y * spot.y, 0.0));
+            vec3 from_ = d - vec3(sin(spot.x) * level_, spot.y, -cos(spot.x) * level_);
+            float away = length(vec2(dot(from_, across_) / xx, dot(from_, down_) / yy));
+            float wide = max(size * 0.75 / (many * dotSize), 0.9);
+            float shine = exp(-away * away / (wide * wide)) + (i == 0 ? 0.22 * exp(-away / (wide * 1.8)) : 0.0);
+            // (Gone before the edge of its own square, so none is ever cut off.)
+            float star = step(i == 0 ? 0.9 : 0.86, r) * shine * (1.0 - smoothstep(0.17, 0.25, length(at - off)));
             c += mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.88, 0.7), r3) * star * night * clear * (i == 0 ? 0.8 : i == 1 ? 0.42 : 0.2) * smoothstep(0.08, 0.3, y) * smoothstep(0.03, 0.12, md);
           }
           float moon = 1.0 - smoothstep(0.0158, 0.0172, md);

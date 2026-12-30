@@ -15,7 +15,7 @@ import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-
 import { rounded, type Surf, Surfaces, surfacesReady } from "./surface";
 import { bay } from "./coral-water";
 import { behind, laneEnds } from "./coral-behind";
-import { coralSky } from "./coral-sky";
+import { coralSky, MOON_SEEN } from "./coral-sky";
 import { DAY, FAR, LAMP, NIGHT, skyOf, NIGHT_ROAD } from "./town-light";
 import { daylight, peopleNow, plain, shadeTint, skyNow, whenDark, type DayLook } from "./town-day";
 import { ground, seaY, type Caster, type Slab } from "./corner-ground";
@@ -1582,7 +1582,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
           { at: [-21, -1460], wide: 0.008, c: c3(0.5, 0.5, 0.46) },
           { at: [14, -1000], wide: 0.007, c: c3(0.75, 0.5, 0.2) },
           { at: [-160, -1250], wide: 0.03, c: c3(0.22, 0.17, 0.09) },
-          { at: [moon.x * 6000, moon.z * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) },
+          { at: [MOON_SEEN[0] * 6000, MOON_SEEN[2] * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) },
         ],
       },
       keep,

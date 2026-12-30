@@ -9,6 +9,7 @@ import { wholes } from "./whole";
 import { bay as water } from "./coral-water";
 import { DAY, FAR, NIGHT } from "./town-light";
 import { Passing } from "./day-parts";
+import { MOON_SEEN } from "./coral-sky";
 import { daylight } from "./town-day";
 import { takeSolidsSoft } from "./solids";
 import { at, chunk, col, roll, softDot, TAU, type Keep, type Lamp, type PeopleLight } from "@/components/park/courts/kit";
@@ -764,7 +765,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   );
   // The sea at the end of Ramp Street: the same water as Coral Street's, turned that way.
   const bay = new THREE.Group();
-  bay.add(water({ n: u.n, t: u.t, sun: H.sun, sunC: c3(4, 3, 1.9), tint: daylight.tint, streaks: [{ at: [F_MOON[0] * 6000, F_MOON[2] * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }] }, keep));
+  bay.add(water({ n: u.n, t: u.t, sun: H.sun, sunC: c3(4, 3, 1.9), tint: daylight.tint, streaks: [{ at: [MOON_SEEN[0] * 6000, MOON_SEEN[2] * 6000], wide: 0.022, c: c3(0.2, 0.25, 0.34) }] }, keep));
   bay.rotation.y = -Math.PI / 2;
   bay.position.set(RAMP.shore - 214, 0, -236);
   group.add(bay);
