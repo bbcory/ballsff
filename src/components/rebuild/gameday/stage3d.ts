@@ -7045,6 +7045,14 @@ export class Stage {
   }
 
   /** The next screen is about to use it: nothing left over from the last one but the building, the men and the paint. */
+  /** Something of a screen's own on the grass (practice: cones, the sled), and gone with it. Yards from the line, x across: sim coordinates. */
+  put3d(o: THREE.Object3D, x: number, y: number) {
+    if (o.parent !== this.scene) this.scene.add(o);
+    o.position.set(x - HALF, 0, -y);
+  }
+  take3d(o: THREE.Object3D) {
+    this.scene.remove(o);
+  }
   rest() {
     this.skew = this.now;
     this.seen = this.settling = false;
