@@ -743,7 +743,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           </div>
         </div>
       )}
-      {recap && <SeasonPage recap={recap} onDone={(goal) => void set(shutRecap(kit, save, goal))} />}
+      {recap && <SeasonPage recap={recap} kit={kit} save={save} colors={colors} onDone={(goal) => void set(shutRecap(kit, save, goal))} />}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
       <CareerIntro />
       <AdminGift kit={kit} save={save} set={set} busy={busy || !!game || !!drill} />
