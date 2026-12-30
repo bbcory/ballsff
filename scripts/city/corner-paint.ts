@@ -572,30 +572,43 @@ export function walls(a: Atlas): Looks {
     worn(c, w, h, 103, 1.4);
     streaks(c, 0, 0, w, 90, 105, 0.16);
   });
-  // The tower downtown: glass, floor on floor.
+  // The tower downtown (it was a plain blue grid): pale piers running up, tall windows between them in groups, a ledge every
+  // few floors and the low sun down one side. Pale, so that each tower takes a color of its own (corner-far.ts).
   const tower = a.slot(96, 512, (c, g, w, h) => {
-    const sky = c.createLinearGradient(0, 0, w, h);
-    sky.addColorStop(0, "#9fd0e0");
-    sky.addColorStop(0.5, "#5f93b8");
-    sky.addColorStop(1, "#3a5f8a");
-    c.fillStyle = sky;
+    const skin = c.createLinearGradient(0, 0, 0, h);
+    skin.addColorStop(0, "#e4d8cc");
+    skin.addColorStop(1, "#c9b8ad");
+    c.fillStyle = skin;
     c.fillRect(0, 0, w, h);
     const r = roll(111);
-    for (let y = 0; y < h; y += 8)
-      for (let x = 0; x < w; x += 12) {
-        const lit = r() < 0.34;
-        c.fillStyle = `rgba(255,255,255,${0.04 + r() * 0.12})`;
-        c.fillRect(x + 1, y + 1, 10, 6);
-        if (lit) {
+    for (let y = 10; y < h; y += 12) {
+      // (A floor of plant now and then: no windows.)
+      if (y % 96 > 82) continue;
+      for (let x = 5; x < w - 6; x += 16) {
+        c.fillStyle = r() < 0.16 ? "#a9cfe0" : "#4d6784";
+        c.fillRect(x, y, 4.5, 9);
+        c.fillRect(x + 6, y, 4.5, 9);
+        if (r() < 0.3) {
           g.fillStyle = r() < 0.2 ? "#9ab" : "#fff";
-          g.fillRect(x + 1, y + 1, 10, 6);
+          g.fillRect(x, y, 10.5, 9);
         }
       }
-    c.fillStyle = "rgba(20,30,50,0.55)";
-    for (let y = 0; y < h; y += 8) c.fillRect(0, y, w, 1.4);
-    for (let x = 0; x < w; x += 12) c.fillRect(x, 0, 1.2, h);
-    c.fillStyle = "rgba(255,235,200,0.35)";
-    c.fillRect(w * 0.62, 0, w * 0.2, h);
+    }
+    // The piers, their lit edge and their shadow.
+    for (let x = 0; x <= w; x += 16) {
+      c.fillStyle = "#f3eadc";
+      c.fillRect(x - 1.5, 0, 3, h);
+      c.fillStyle = "rgba(40,48,70,0.45)";
+      c.fillRect(x + 1.5, 0, 1.6, h);
+    }
+    for (let y = 88; y < h; y += 96) {
+      c.fillStyle = "#f7efe2";
+      c.fillRect(0, y, w, 4);
+      c.fillStyle = "rgba(40,40,60,0.5)";
+      c.fillRect(0, y + 4, w, 3);
+    }
+    c.fillStyle = "rgba(255,214,150,0.3)";
+    c.fillRect(w * 0.66, 0, w * 0.34, h);
   });
   // (Beside the tower on the sheet, being as tall.)
   const packTall = a.slot(176, 432, packSign);

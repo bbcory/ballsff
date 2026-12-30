@@ -29,6 +29,7 @@ import { GYM_ST, HOOPS_ST, outOf, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
 import { CAM, goes, paceOf, press, pressing, putAt, turnTo, type Post } from "./walk-map";
 import { ghostAt, ghostly } from "./ghost";
+import { chatter } from "./chatter";
 import { backOf, camOf, youWalk, turned, UP_TIP } from "./you-walk";
 import { skateboard } from "./board-street";
 import { follows } from "./board-ride";
@@ -351,13 +352,14 @@ if (LIVE) {
   let last = performance.now();
   /** The real game is on: the street stands still and costs nothing. */
   let inside = false;
+  const chat = chatter();
   const step = WALK && you ? strolls(you) : null;
   const go = (at: number) => {
     requestAnimationFrame(go);
     // (Never backwards: a picture's own time can be a little before the moment this was started.)
     const dt = Math.min(0.1, Math.max(0, (at - last) / 1000));
     last = at;
-    if (inside || (town.on && town.at !== "hoops")) return;
+    if (inside || (town.on && town.at !== "hoops")) return chat.hush();
     now.place.tick(num("t", 40) + at / 1000);
     for (const m of now.movers) m(dt);
     step?.(dt, at / 1000);
@@ -662,6 +664,7 @@ if (LIVE) {
       }
       cam.position.set(...c.from);
       cam.lookAt(...c.to);
+      chat.step(t, now.id === "gym" ? "gym" : "hoops", night, { x: me.x, y, z: me.z }, cam);
       if (gauge.style.display === "block") {
         cam.updateMatrixWorld();
         besides.set(me.x, y + 4, me.z).project(cam);

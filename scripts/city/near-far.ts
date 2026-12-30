@@ -12,6 +12,7 @@ import { carried } from "./carried";
 import { isWoman } from "./cast";
 import { BI } from "@/components/rebuild/athlete/athlete";
 import type { WayName } from "./stances";
+import type { HairStyle } from "@/lib/rebuild/nba/play/appearance";
 import { ghostly } from "./ghost";
 import { HERS, styleOf, wear, type FigureLook, type FigurePose, type FullPerson } from "./people";
 
@@ -22,6 +23,25 @@ export interface Swap { look: FigureLook; figs: CityFigures | null; i: number; b
 export const taken = { n: 0, gave: 0 };
 
 const [FAR, KEEP, MOST] = [66, 78, 7];
+
+/** The builder's own hair for each shape a plain one is seen with far off: the outline stays, and which of them it is goes by name. */
+const HAIR: Record<string, readonly HairStyle[]> = { bald: ["bald"], bun: ["rowtails", "braids"], tail: ["rowtails", "braids"], long: ["long", "wavy", "straight", "braids"], big: ["afro", "curly", "twists", "dreads"] };
+const SHORT: readonly HairStyle[] = ["short", "buzz", "sponge", "cornrows", "curly", "wavy"];
+export const hairOf = (head: string, n: number): HairStyle => {
+  const of = HAIR[head] ?? SHORT;
+  return of[Math.floor(n / 8) % of.length]!;
+};
+
+/** A face of their own, from the builder's settings: everybody near had one man's face or one woman's. The same from their name, every time. */
+export function faceOf(her: boolean, age: number, stern: boolean, n: number) {
+  const of = (k: number, far = 0.4) => ((((n + 31 * k) * (2 * k + 13)) % 17) / 8 - 1) * far;
+  const base: Record<string, number> = her ? HERS.face : {};
+  const at = (key: string, k: number, far?: number) => Math.max(-1, Math.min(1, (base[key] ?? 0) + of(k, far)));
+  return {
+    ...base, age: age > 55 ? 0.8 : 0, smile: stern ? -0.2 : 0.3,
+    headw: at("headw", 1), jaw: at("jaw", 2), nose: at("nose", 3, 0.5), nlen: at("nlen", 4), lips: at("lips", 5, 0.5), eyes: at("eyes", 6, 0.3), browy: at("browy", 7), cheeks: at("cheeks", 8), chin: at("chin", 9, 0.3),
+  };
+}
 
 /** The same person, in full. */
 export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false, way?: WayName, goes = false): FullPerson {
@@ -34,14 +54,14 @@ export function fullOf(l: FigureLook, night: boolean, box: boolean, sits = false
   const { n, bag } = styleOf(l.id);
   const cloth = ([{ topP: "stripes" }, { topX: "plaid" }, { topP: "block" }, { topX: "checks" }, { topX: "split" }, { front: "sun" }, { topP: "patches" }, { topX: "dots" }] as const)[n % 8]!;
   const over = l.id === "porter" ? "vest" : l.bare && !night ? "tee" : (["ltee", "polo", "zipped", "jacket", "vest"] as const)[n % 5]!;
-  const o = wear([over, shirt, second], [l.shorts ? "shorts" : (["jeans", "longs", "cargo", "joggers"] as const)[n % 4]!, l.legs, second], ["runner", l.shoes, shirt, "#f4f4f0"], [hat, second, shirt], { ...cloth, printC: second, ...(bag || has?.pack ? { bag: "yes" as const, bagC: second } : {}) });
-  const style = head === "bald" ? "bald" : head === "bun" || head === "tail" ? "rowtails" : head === "long" ? "long" : head === "big" ? "afro" : "short";
+  const o = l.outfit ?? wear([over, shirt, second], [l.shorts ? "shorts" : (["jeans", "longs", "cargo", "joggers"] as const)[n % 4]!, l.legs, second], ["runner", l.shoes, shirt, "#f4f4f0"], [hat, second, shirt], { ...cloth, printC: second, ...(bag || has?.pack ? { bag: "yes" as const, bagC: second } : {}) });
+  const style = hairOf(head, n);
   return {
     id: "city-near-" + l.id, name: l.doing, age: l.age, doing: l.doing, story: "Somebody of Coral Street.", size: 0.95 * l.size,
     look: {
       skin: l.skin, build: her ? HERS.build : { shoulders: 0.96 * l.wide, chest: 0.95 * l.wide, waist: l.wide, arms: 0.94 * l.wide, legs: l.wide, neck: 1 },
       hero: {
-        head: her ? "a" : small ? "q" : "n", face: { ...(her ? HERS.face : {}), age: l.age > 55 ? 0.8 : 0, smile: l.stern ? -0.2 : 0.3 }, frame: "lean", flesh: { belly: l.wide > 1.05 ? 0.35 : 0 },
+        head: her ? "a" : small ? "q" : "n", face: faceOf(her, l.age, !!l.stern, n), frame: "lean", flesh: { belly: l.wide > 1.05 ? 0.35 : 0 },
         hair: { style, color: l.hair }, beard: { style: !her && l.age > 45 ? "stubble" : "none", color: l.hair }, brow: { style: her ? 7 : 6, color: l.hair }, eye: "#35231a", marks: {},
       },
     },
