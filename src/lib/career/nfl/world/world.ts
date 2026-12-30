@@ -699,6 +699,7 @@ function skipAhead(w: NflWorld, p0: CareerPlayer, span: string): Step<NflWorld> 
   const facts: Fact[] = [];
   const notes: string[] = [];
   const results: GameResult[] = [];
+  let named: NonNullable<Step<NflWorld>["player"]> = {};
   let p = p0;
   let points = 0;
   const startStage = w.stage;
@@ -708,7 +709,22 @@ function skipAhead(w: NflWorld, p0: CareerPlayer, span: string): Step<NflWorld> 
   let done = 0;
   for (let guard = 0; guard < 40 && done < weeks; guard++) {
     if (w.stage !== startStage) break;
-    if (w.stage === "college" && w.col) {
+    if (w.stage === "hs" && w.hs) {
+      const i = w.hs.run.games.findIndex((g) => !g.res);
+      if (i < 0) break;
+      w.hs.run.chose.push(i);
+      const id = w.hs.run.games[i]!.id, ask = askOf(w, p, id, "sim"), r = simCareerGame(ask);
+      results.push({ ...r, foe: ask.them.name });
+      const s = playedOn(w, p, id, r);
+      w = s.world;
+      facts.push(...s.facts);
+      notes.push(...(s.notes ?? []));
+      // (The name his games give him, and the people who start following, go on to him.)
+      if (s.player?.origin) named = { origin: s.player.origin, ...(s.player.fans ? { fans: s.player.fans } : {}) };
+      p = { ...p, wear: Math.min(100, p.wear + r.wear) };
+      points += s.player?.points ?? 0;
+      done++;
+    } else if (w.stage === "college" && w.col) {
       const col = w.col;
       if (col.phase !== "season" && col.phase !== "post") break;
       if (span === "season" && startPhase === "season" && col.phase === "post") break;
@@ -764,6 +780,7 @@ function skipAhead(w: NflWorld, p0: CareerPlayer, span: string): Step<NflWorld> 
   if (results.length) notes.push(`Simmed ${results.length} game${results.length === 1 ? "" : "s"}: ${results.filter((r) => r.won).length}-${results.filter((r) => !r.won).length}.`);
   const player: NonNullable<Step<NflWorld>["player"]> = { wear: Math.round(p.wear * 10) / 10 };
   if (points) player.points = points;
+  Object.assign(player, named);
   const b = breaksIn(facts);
   if (b) player.breaks = b;
   return { ...step(w, facts, notes, player), ...(results.length ? { results } : {}) };
@@ -785,7 +802,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
       guysAfterGame(w, p, r.box, r.grade, notes);
       const before = starsShown(hs.stars);
       if (w.origin === OPEN && offersNew()) {
-        const night: Night = { ...nightOf("nfl", p.pos, r, growth.hand), ...nightDone(p, r.stats, g) };
+        const night: Night = { ...nightOf("nfl", p.pos, r, growth.hand), ...nightDone(p, r.stats, g), ...(r.mode === "sim" ? { sim: true } : {}) };
         const nights = (w.prospect ??= { nights: [] }).nights;
         nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length - (hs.camps?.length ?? 0) } : night);
         hs.stars = starsOver(nights);
@@ -904,7 +921,7 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
       team: bookRows(hs.run.mates ?? {}, meId(p), (id) => (id === meId(p) ? { year: "SR", ovr: overallNow(p) } : { year: "SR" })),
       stats: { ...hs.run.stats },
       standing: `${record(hs.run).s} · ${w.origin === OPEN && !w.prospect ? "Not ranked yet" : `${w.prospect?.id ? `${PROSPECT[w.prospect.id]}, ` : ""}${starsShown(hs.stars)}-star recruit`} · ${hs.offers.length} offer${hs.offers.length === 1 ? "" : "s"}`,
-      table: hs.offers.slice(0, 8).map((ab) => ({ name: school(ab).name, ab, rec: `Interest ${hs.interest[ab] ?? 0}`, ...(hs.signed === ab ? { me: true } : {}) })),
+      table: hs.offers.slice(0, offersNew() ? undefined : 8).map((ab) => ({ name: school(ab).name, ab, rec: `Interest ${hs.interest[ab] ?? 0}`, ...(hs.signed === ab ? { me: true } : {}) })),
       tableName: "Colleges after you",
       depth: [{ name: `${p.first} ${p.last}`, ovr: overallNow(p), year: "SR", me: true }],
       trust: [{ who: hs.coach.name, v: hs.coach.trust }],

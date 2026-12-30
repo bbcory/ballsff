@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { forceArcade } from "@/lib/rebuild/arcade";
+import { OPEN } from "../../prospect";
+import { createHs, hsTodos, refreshInterest } from "./hs";
+import { world } from "./index";
+import type { NflWorld } from "./state";
+import { testPlayer } from "./testkit";
+
+describe("high school: skip ahead", () => {
+  it("sims every game left in one tap, offers and a name with them", () => {
+    forceArcade(true);
+    const p = testPlayer("QB", 60, { seed: 3 });
+    const w = { v: 1, seed: 5, start: 2026, year: 2026, stage: "hs", origin: OPEN, n: 0, followers: 1200, hist: [], cast: [], mocks: [], short: true } as unknown as NflWorld;
+    w.hs = createHs(w, p);
+    expect(hsTodos(w).map((t) => t.id)).toContain("skip");
+    const s = world!.act(w, p, "skip", { option: "season" });
+    forceArcade(false);
+    expect((s.world as NflWorld).hs!.run.games.every((g) => g.res)).toBe(true);
+    expect((s.world as NflWorld).hs!.offers.length).toBeGreaterThanOrEqual(0);
+    expect((s.world as NflWorld).prospect?.id).toBeTruthy();
+    expect(s.results?.length).toBe(5);
+  });
+
+  it("a school that pulled its offer doesn't come back", () => {
+    forceArcade(true);
+    const p = testPlayer("QB", 90, { seed: 3 });
+    const w = { v: 1, seed: 5, start: 2026, year: 2026, stage: "hs", origin: OPEN, n: 0, followers: 1200, hist: [], cast: [], mocks: [], short: true } as unknown as NflWorld;
+    w.hs = createHs(w, p);
+    w.hs.stars = 5;
+    refreshInterest(w, w.hs, p, []);
+    for (const g of w.hs.run.games) g.res = { won: true } as never;
+    const gone = w.hs.offers.shift()!;
+    w.hs.pulled = [gone];
+    refreshInterest(w, w.hs, p, []);
+    forceArcade(false);
+    expect(w.hs.offers).not.toContain(gone);
+    expect(w.hs.offers.length).toBeGreaterThan(0);
+  });
+});

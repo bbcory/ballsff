@@ -133,7 +133,7 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
   // (The biggest names his stars can get call first.)
   const lead = ([ab, v]: [string, number]) => v + Math.min(0, school(ab).p - starLevel(hs.stars)) * 0.6;
   if (w.origin === OPEN)
-    for (const [ab, v] of Object.entries(hs.interest).filter(([ab]) => !hs.offers.includes(ab)).sort((a, b) => lead(b) - lead(a) || a[0].localeCompare(b[0]))) {
+    for (const [ab, v] of Object.entries(hs.interest).filter(([ab]) => !hs.offers.includes(ab) && !hs.pulled?.includes(ab)).sort((a, b) => lead(b) - lead(a) || a[0].localeCompare(b[0]))) {
       if (hs.offers.length >= offersDue(w, hs)) break;
       if (v < SOME) continue;
       hs.offers.push(ab);
@@ -195,8 +195,9 @@ export function moreGames(w: NflWorld, p: CareerPlayer) {
   const nights = w.prospect?.nights ?? [];
   games.filter((g) => g.res).forEach((g, i) => {
     const n = nights[i];
-    const line = hs.run.boxes?.[g.id]?.us.find((x) => x.me)?.stats;
-    if (n && line) Object.assign(n, nightDone(p, line, g));
+    // (The box score where the save has it; a game without one is judged on his average over the season's totals.)
+    const line = hs.run.boxes?.[g.id]?.us.find((x) => x.me)?.stats ?? (hs.run.gp ? Object.fromEntries(Object.entries(hs.run.stats).map(([k, v]) => [k, v / hs.run.gp])) : undefined);
+    if (n && line) Object.assign(n, nightDone(p, line, g), g.res!.mode === "sim" ? { sim: true } : {});
   });
   if (!nights.length) return;
   delete w.prospect!.id;
@@ -240,7 +241,10 @@ export function hsTodos(w: NflWorld): Todo[] {
     const open = w.short ? i : i - 2;
     if (hs.visits.length < Math.min(MAX_VISITS, open) && (w.short || i >= 3) && hs.offers.length) out.push(visitTodo(hs));
     if (!run.chose.includes(i)) out.push({ id: `hs:choice:${i}`, kind: "choice", title: "This week, off the field", options: weekOptions("hs", w.followers) });
+    // (Five games now: the rest of them can go by in one tap. The game itself stays first.)
+    const skip: Todo | null = offersNew() && w.short ? { id: "skip", kind: "choice", title: "Skip ahead", note: "Games are simmed from your ratings.", options: [{ id: "season", label: `Sim the rest of the season`, note: `${run.games.length - i} game${run.games.length - i === 1 ? "" : "s"} left` }] } : null;
     out.push({ id: g.id, kind: "game", title: `${g.when}: ${g.home ? "vs" : "at"} ${g.vs.name}`, note: scoutsLine(hs) });
+    if (skip) out.push(skip);
     return out;
   }
   if (!hs.top3 || hs.top3.length < 3) {
@@ -249,7 +253,7 @@ export function hsTodos(w: NflWorld): Todo[] {
     const left = hs.offers.filter((ab) => !(hs.top3 ?? []).includes(ab)).sort((a, b) => seen(a) - seen(b));
     if (left.length && (hs.top3?.length ?? 0) < Math.min(3, hs.offers.length)) {
       const n = (hs.top3?.length ?? 0) + 1, more = Math.min(3, hs.offers.length) - (n - 1);
-      return [{ id: "hs:top3", kind: "decision", title: more > 1 && n === 1 ? "Name your top three" : `Your top three: pick number ${n}`, note: "Schools in your top three keep recruiting you hard.", ...(more > 1 ? { many: { n: more, go: "These are my three" } } : {}), options: left.slice(0, 12).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) })) }];
+      return [{ id: "hs:top3", kind: "decision", title: more > 1 && n === 1 ? "Name your top three" : `Your top three: pick number ${n}`, note: "Schools in your top three keep recruiting you hard.", ...(more > 1 ? { many: { n: more, go: "These are my three" } } : {}), options: left.slice(0, offersNew() ? undefined : 12).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) })) }];
     }
   }
   if (!hs.signed) {
@@ -266,7 +270,7 @@ function visitTodo(hs: HsState): Todo {
     kind: "choice",
     title: "Take an official visit",
     note: `${hs.visits.length} of ${MAX_VISITS} visits used.`,
-    options: hs.offers.filter((ab) => !hs.visits.includes(ab)).slice(0, 10).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: `Interest ${hs.interest[ab] ?? 0}` })),
+    options: hs.offers.filter((ab) => !hs.visits.includes(ab)).slice(0, offersNew() ? undefined : 10).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: `Interest ${hs.interest[ab] ?? 0}` })),
   };
 }
 

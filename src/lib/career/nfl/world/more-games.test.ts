@@ -46,6 +46,26 @@ describe("a career already in high school, onto the new offers", () => {
     moreGames(w, p);
     expect(JSON.stringify(w)).toBe(once);
   });
+  it("uses the season's totals where a box score is missing, and leaves college and the pros alone", () => {
+    forceArcade(true);
+    OFFERS_NEW.on = false;
+    const a = old(null);
+    delete a.hs.run.boxes;
+    a.hs.run.gp = 2;
+    a.hs.run.stats = { pyd: 1000, ptd: 14, att: 68, cmp: 56 };
+    OFFERS_NEW.on = true;
+    moreGames(a.w, a.p);
+    expect(a.hs.stars).toBeGreaterThanOrEqual(4.4);
+    for (const stage of ["college", "predraft", "pro"] as const) {
+      OFFERS_NEW.on = false;
+      const b = old("AKR");
+      b.w.stage = stage;
+      const was = JSON.stringify(b.w);
+      OFFERS_NEW.on = true;
+      moreGames(b.w, b.p);
+      expect(JSON.stringify(b.w)).toBe(was);
+    }
+  });
   it("leaves a signed one, and everybody with the switch off, exactly as they were", () => {
     forceArcade(true);
     for (const [signed, on] of [["AKR", true], [null, false]] as const) {
