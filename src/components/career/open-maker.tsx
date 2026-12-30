@@ -62,7 +62,8 @@ export function Him({ table: t, build: b, who, colors, turn = 0, plain, stage, t
             {name.split(" ").map((w, i) => (
               <Fragment key={i}>
                 {i > 0 && " "}
-                <span>{w}</span>
+                {/* ("Line-of-Scrimmage" in one piece ran into his picture.) */}
+                <span style={w.length > 12 ? { whiteSpace: "normal" } : undefined}>{w}</span>
               </Fragment>
             ))}
           </h2>
@@ -530,10 +531,10 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
     <div className="cr-mk" data-step="open" data-at="compare" data-tall="1">
       <div className="cr-mk-stand cr-op-pair">
         {card(o.name, o.build, false)}
-        {card("Now", b, true)}
+        {card("Your player", b, true)}
       </div>
       <div className="cr-mk-side">
-        <p className="cr-op-why">{at === others.length - 1 ? "Next to him: the same points, spread over everything. " : ""}{measured(t) ? "What that changes in games:" : "Where they differ most:"}</p>
+        <p className="cr-op-why">{at === others.length - 1 ? "The other one has the same points, spread over everything. " : ""}{measured(t) ? "What that changes in games:" : "Where yours differs most:"}</p>
         {others.length > 1 && (
           <div className="cr-op-ticks" data-n="2" role="radiogroup" aria-label="Compare him with">
             {others.map((x, i) => (
@@ -671,8 +672,10 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
               </small>
             </li>
           )}
-          {t.effects(now.ability.id, grown).map((x) => {
-            // What it does on day one, and what growing adds to it.
+          {t.effects(now.ability.id, grown).map((x, _, list) => {
+            // What it does on day one, and what growing adds to it: one line for each thing it does.
+            const more = list.find((y) => y.label === `${x.label}, more`);
+            if (x.label.endsWith(", more") && list.some((y) => `${y.label}, more` === x.label)) return null;
             const was = early?.find((y) => y.label === x.label);
             const adds = x.label.endsWith(", more");
             return (
@@ -683,6 +686,11 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
                   {early && !was && <i>later, {adds ? "another " : ""}</i>}
                   {!early && adds && <i>another </i>}
                   {x.v}
+                  {more && (
+                    <i>
+                      , {early && !early.some((y) => y.label === more.label) ? "later another" : "and another"} {more.v}
+                    </i>
+                  )}
                 </b>
               </li>
             );
@@ -749,7 +757,8 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
             {name.split(" ").map((w, i) => (
               <Fragment key={i}>
                 {i > 0 && " "}
-                <span>{w}</span>
+                {/* ("Line-of-Scrimmage" in one piece ran into his picture.) */}
+                <span style={w.length > 12 ? { whiteSpace: "normal" } : undefined}>{w}</span>
               </Fragment>
             ))}
           </h2>

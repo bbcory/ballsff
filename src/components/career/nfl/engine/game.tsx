@@ -101,6 +101,9 @@ const HOW_BACK: string[] = [
 const duels = (pos: FootballPos) => DUELS.on && (pos === "WR" || pos === "TE" || pos === "CB");
 const howDuel = (pos: FootballPos) => (pos === "CB" ? HOW_GUARD : pos === "RB" ? HOW_BACK : HOW_DUEL);
 
+/** A play that can move the chains. */
+const moved = (r: PlayResult) => !r.td && (r.kind === "pass" || r.kind === "run");
+
 /** The stat line a person reads after a game, from the contract's stat keys. */
 export function lineText(pos: FootballPos, s: Record<string, number>): string {
   const g = (k: string) => s[k] ?? 0;
@@ -507,7 +510,9 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
         top={
           stage === "sideline" || stage === "takeover" || stage === "end" ? null : stage === "after" && r && rep ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
-              <ResultBanner r={r} def={onD} />
+              {/* (Said nowhere before: a man who had never seen the game didn't know why the ball was suddenly theirs.) */}
+              <ResultBanner r={r} def={onD} first={!!sess.arcade && !onD && moved(r) && r.yards >= q.togo} />
+              {sess.arcade && q.down === 4 && !r.td && r.kind !== "int" && r.kind !== "fum" && r.yards < q.togo && <span className="jp-chip">{onD ? "Stopped on fourth down. Your ball" : "Stopped on fourth down. Their ball"}</span>}
               {newLine && <span className="jp-chip">{rep.line}</span>}
               {rep.score !== 0 && (
                 <span className={`rounded px-2 py-0.5 ${small("text-[11px]")} font-black uppercase tracking-wider ${rep.score > 0 ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>

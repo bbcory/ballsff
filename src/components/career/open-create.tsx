@@ -30,7 +30,7 @@ import { CompareStep, Did, DoneStep, MovesStep, NextButton, PieStep, PositionSte
 export const OPEN_STEPS = ["start", "pos", "skill", "body", "size", "ratings", "moves", "take", "compare", "done", "look", "name"] as const;
 export type OpenStep = (typeof OPEN_STEPS)[number];
 const TITLE: Record<OpenStep, string> = { start: "New player", pos: "Position", skill: "Skill pie", body: "Physical pie", size: "Size", ratings: "Ratings", moves: "Moves", take: "Takeovers", compare: "Compare", done: "Your player", look: "Your look", name: "Number and hometown" };
-const NEXT: Record<OpenStep, string> = { start: "Play your first game", pos: "Next: his skills", skill: "Next: his body", body: "Next: his size", size: "Next: his ratings", ratings: "Next: his moves", moves: "Next: his takeovers", take: "Next: compare him", compare: "Keep my player", done: "That's him", look: "Done", name: "Done" };
+const NEXT: Record<OpenStep, string> = { start: "Start his career", pos: "Next: his skills", skill: "Next: his body", body: "Next: his size", size: "Next: his ratings", ratings: "Next: his moves", moves: "Next: his takeovers", take: "Next: compare him", compare: "Keep my player", done: "That's him", look: "Done", name: "Done" };
 const COLORS = { c: "#22201d", c2: "#d9b45b", word: "CAREER" };
 
 /** Who he is making, half done: kept on this phone only. */

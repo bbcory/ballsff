@@ -50,7 +50,7 @@ export function Ride({ ask, message, onAnswer, nearly, rest = false, onDone }: {
   // The bench, from the coach's end: a starter sits beside him, a deep man down at the far end.
   const SEATS = 7;
   const seat = starter ? 0 : Math.min(SEATS - 1, 1 + Math.round((1 - Math.max(0, Math.min(1, share))) * (SEATS - 2)));
-  const where = ask.home ? "Home game" : `At the ${ask.them.name}`;
+  const where = ask.home ? "Bus to your home field" : `At ${ask.level === "college" ? "" : "the "}${ask.them.name}`;
   /** The team's bus, from the side. */
   const bus = (
     <>
@@ -88,7 +88,7 @@ export function Ride({ ask, message, onAnswer, nearly, rest = false, onDone }: {
       <span className="mt-1 block w-[12.5%] text-center text-[12px] font-semibold leading-none text-muted-foreground">Coach</span>
     </span>
   );
-  const spot = starter ? "Your spot: next to coach. You're starting." : share > 0.3 ? "Your spot: on the bench. You're first in." : "Your spot: the end of the bench. Be ready.";
+  const spot = starter ? "Your spot: next to coach. You're starting." : share >= 0.2 ? "Your spot: on the bench. You're first in." : "Your spot: the end of the bench. Be ready.";
   // With a message: the bus he sits in, his phone, and two answers. Nothing moves him on; "Go in" does, answered or not.
   if (message)
     return createPortal(

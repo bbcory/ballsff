@@ -873,7 +873,7 @@ function Pregame({ stage, ask, canPlay, onPlay }: { stage: Stage; ask: GameAsk; 
   const [a, b] = ask.home ? [ask.them, ask.us] : [ask.us, ask.them];
   const about = (
     <>
-      {ask.role.mins !== undefined ? <Minutes ask={ask} /> : <p className="mt-1.5 text-center text-[14px] text-muted-foreground">{ask.role.starter ? "You're starting." : ask.role.share > 0.3 ? "You're coming off the bench." : "Be ready. You may not get much."}</p>}
+      {ask.role.mins !== undefined ? <Minutes ask={ask} /> : <p className="mt-1.5 text-center text-[14px] text-muted-foreground">{ask.role.starter ? "You're starting." : ask.role.share >= 0.2 ? "You're coming off the bench." : "Be ready. You may not get much."}</p>}
       {(ask.goals?.length ?? 0) > 0 && <h2 className="rx-h !mb-2 mt-5">{ask.goals!.length === 1 ? "Tonight's goal" : "Tonight's goals"}</h2>}
       {(ask.goals?.length ?? 0) > 0 && (
         <ul className="rx-panel rx-rows">
