@@ -14,7 +14,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: load, version: live-vs-coral, n: 1, times: 6, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: b28c0ec9584fff9b9b9f95854140a63fabe6b124 }
+          - { kind: load, version: next4-city, n: 1, times: 3, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 35d6c2a6f527608944ca923e78facae6ba111b57 }
+          - { kind: appopen, version: next4-app, n: 1, times: 3, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 35d6c2a6f527608944ca923e78facae6ba111b57 }
+          - { kind: night, version: next4, n: 1, sha: 35d6c2a6f527608944ca923e78facae6ba111b57 }
+          - { kind: rooms, version: next4, n: 1, sha: 35d6c2a6f527608944ca923e78facae6ba111b57 }
+          - { kind: games, version: next4, n: 1, sha: 35d6c2a6f527608944ca923e78facae6ba111b57 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,6 +108,36 @@ jobs:
             bun tool/scripts/crash-rounds/faces.ts "$dist" "$pub" "$RUNNER_TEMP/shots/$v" 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$RUNNER_TEMP/faces-app.log"
           done
           bun tool/scripts/crash-rounds/pairs.ts "$RUNNER_TEMP/shots/before" "$RUNNER_TEMP/shots/after" "$RUNNER_TEMP/shots/pairs"
+      - name: Draft night
+        if: matrix.kind == 'night'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: bun tool/scripts/crash-rounds/night.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/night.log"
+      - name: Rooms
+        if: matrix.kind == 'rooms'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          for h in day night; do HOUR=$h ROOMS=1 CROSSINGS=0 bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/rooms-$h.log"; done
+      - name: Games
+        if: matrix.kind == 'games'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: bun tool/scripts/crash-rounds/faces.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/games.log"
+      - name: App first opening
+        if: matrix.kind == 'appopen'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
+          TIMES: ${{ matrix.times }}
+        run: |
+          for d in app app2; do (cd $d && bun run build > "$RUNNER_TEMP/build-full-$d.log" 2>&1 || tail -30 "$RUNNER_TEMP/build-full-$d.log"); done
+          bun tool/scripts/crash-rounds/app-open.ts "$GITHUB_WORKSPACE/app" "$GITHUB_WORKSPACE/app2" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/appopen.log"
       - name: Streets
         if: matrix.kind == 'cross' && !matrix.only
         timeout-minutes: 30
@@ -138,7 +172,7 @@ jobs:
             walked=$(grep "^WALKED" gate.log | sed 's/^WALKED //' | tr '\n' ';')
             msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~$walked~"
           fi
-          for f in tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
+          for f in tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log night.log rooms-day.log rooms-night.log games.log appopen.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
           for h in day night gym-day gym-night blink; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not|.*Gym Street|blink|north)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
           echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-6000)"
       - uses: actions/upload-artifact@v4

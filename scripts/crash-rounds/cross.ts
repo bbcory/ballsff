@@ -146,6 +146,29 @@ if (process.env["FACES"]) {
   await to(0, 10, 20000); await to(7, -6, 20000); await faces("gym-near");
   await to(0, -20, 20000); await to(11, -42, 20000); await faces("gym");
 }
+// (ROOMS=1: Coral Street's five rooms, in and out again, a picture inside each and its dots counted.)
+if (process.env["ROOMS"]) {
+  const outButton = async () => {
+    for (const fr of p.frames()) if (await fr.evaluate(() => [...document.querySelectorAll("button")].some((x) => x.textContent!.trim() === "Out" && x.getClientRects().length > 0 && getComputedStyle(x).visibility !== "hidden")).catch(() => false)) return fr;
+    return null;
+  };
+  const goIn = () => f.evaluate(() => { const x = [...document.querySelectorAll("button")].find((q) => q.textContent === "Go in" && q.style.display !== "none" && q.getClientRects().length > 0); (x as HTMLElement | undefined)?.click(); return !!x; }).catch(() => false);
+  for (const [room, near, door] of [["shoe-wall", [-15, 1.85], [-30, 1.85]], ["your-place", [-15, -22.3], [-30, -22.3]], ["drip-shop", [-15, -39.35], [-30, -39.35]], ["fresh-cuts", [-15, -61.9], [-30, -61.9]], ["pack-day", [-15, -68], [-15, -95]]] as const) {
+    await to(0, near[1], 20000); await to(near[0], near[1], 15000);
+    let inside: any = null;
+    const began = Date.now();
+    while (!inside && Date.now() - began < 30000 && !dead) { await to(door[0], door[1], 900); inside = await outButton(); if (!inside && (await goIn())) await p.waitForTimeout(3000); }
+    if (!inside) { console.log(`SUMMARY room ${room} ${HOUR}: did not get in (${JSON.stringify(await at())})`); await p.screenshot({ path: `${out}/${room}-${HOUR}-not-in.png`, scale: "css", timeout: 60000 }).catch(() => undefined); continue; }
+    console.log(`SUMMARY room ${room} ${HOUR}: in after ${((Date.now() - began) / 1000).toFixed(1)} s`);
+    await faces(room);
+    const left = await outButton();
+    if (left) await left.evaluate(() => ([...document.querySelectorAll("button")].find((x) => x.textContent!.trim() === "Out" && x.getClientRects().length > 0) as HTMLElement).click()).catch(() => undefined);
+    await p.waitForTimeout(6000);
+    const q = await at(), still = await outButton();
+    console.log(`SUMMARY room ${room} ${HOUR}: out ${left && !still && q ? "back on " + q.part : "FAILED"} ${JSON.stringify(q)}; ${await read()}${dead ? " " + dead : ""}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : ""}`);
+    await p.screenshot({ path: `${out}/${room}-${HOUR}-after.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+  }
+}
 const ROUTE = ["hoops", "coral", "field", "coral"];
 let done = 0;
 for (let n = 1; n <= MOST && !dead; n++) {
