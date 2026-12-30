@@ -77,7 +77,7 @@ W.count = async (pos: string, take: string, g: number, from: number, downs: numb
   return { ms: [ms[ms.length >> 1], ms[Math.floor(ms.length * 0.99)]].map((x) => +(x ?? 0).toFixed(3)), move: mv.length ? [mv.length, mv[mv.length >> 1], mv[Math.floor(mv.length * 0.99)], mv[mv.length - 1]].map((x) => +x!.toFixed(4)) : null, pos, g, played, last: k, hits: out, dbg: W.__dbg?.splice(0) };
 };
 /** The same down once more with pictures of the line at `times` (seconds from the snap), from low beside it and from where one plays. `asIs`: without the blockers' mend. */
-W.pics = async (pos: string, take: string, g: number, k0: number, times: number[], asIs: boolean) => {
+W.pics = async (pos: string, take: string, g: number, k0: number, times: number[], asIs: boolean, on = "") => {
   const s = new CareerSession(madeAsk(pack, pos, g, take), { rotate: true }), out: string[] = [];
   s.arcade = [0, 0];
   st.resize(900, 420, 1);
@@ -94,16 +94,18 @@ W.pics = async (pos: string, take: string, g: number, k0: number, times: number[
       let side = 0;
       st.look.render = (...x: Any[]) => {
         if (!side) return;
-        const c = st.camera, men = sim.ents.filter((e: Any) => e.role.startsWith("OL")).map((e: Any) => st.rigs.get(e.id).root.position), mx = men.reduce((a: number, p: Any) => a + p.x, 0) / men.length, mz = men.reduce((a: number, p: Any) => a + p.z, 0) / men.length;
+        const c = st.camera, man = on ? st.rigs.get(sim.ents.find((e: Any) => e.role === on || e.id === on)?.id)?.root.position : null, men = sim.ents.filter((e: Any) => e.role.startsWith("OL")).map((e: Any) => st.rigs.get(e.id).root.position), mx = men.reduce((a: number, p: Any) => a + p.x, 0) / men.length, mz = men.reduce((a: number, p: Any) => a + p.z, 0) / men.length;
         c.clearViewOffset?.();
         c.fov = side === 1 ? 34 : 40;
         c.position.set(mx + (side === 1 ? 4.5 : 0.5), side === 1 ? 1.9 : 5.5, mz + (side === 1 ? 6.5 : 9));
         c.lookAt(mx, 0.9, mz - 0.6);
+        // (`on`: round one man, who is being brought down.)
+        if (man) ((c.fov = 36), c.position.set(man.x + (side === 1 ? 4.6 : -1.5), side === 1 ? 1.7 : 4.2, man.z + (side === 1 ? 2.6 : 5.6)), c.lookAt(man.x, 0.75, man.z));
         c.updateProjectionMatrix();
         c.updateMatrixWorld(true);
         draws(...x);
       };
-      let seen = 0;
+      let seen = 0, since = 0;
       for (let i = 0; i < 900 && left.length; i++) {
         if (!sim.result) defStep(d, h);
         d.step();
@@ -111,7 +113,7 @@ W.pics = async (pos: string, take: string, g: number, k0: number, times: number[
         seen = sim.events.length;
         st.events(sim, said.map((e) => (sim.arc ? stageWord(e, sim.o.take) : e)));
         W.__T += 1000 * G;
-        const me = d.me ?? sim.ents[0], shot = sim.phase !== "pre" && sim.phase !== "motion" && sim.t >= left[0]!;
+        const me = d.me ?? sim.ents[0], shot = sim.phase !== "pre" && sim.phase !== "motion" && (since += G) >= left[0]!;
         const frame = (dt: number) => { st.aim({ fx: me.x, fy: me.y, back: 10, height: 6, ahead: 6, lift: 0, speed: 6 }, dt, i === 0); st.frame(sim, kit, { clock: 100 + i * G, shake: 0, toGo: 10, side: d.job === "def" ? "d" : "o", plain: true, me: me.id }, dt); };
         side = 0;
         frame(G);
