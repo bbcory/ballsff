@@ -69,7 +69,6 @@ for (const [side, srv] of SIDES) {
       }
       if (!(await inIt.count())) throw new Error(`never got into the game (${steps}); buttons: ${await buttons()}`);
       const after = ((Date.now() - began) / 1000).toFixed(0);
-      if (PICS) await once("kick-off");
       // (Play until the board of a break is up, or he has played a long while.)
       const board = button(/^\s*Take the floor\s*$/i);
       let at = false;
