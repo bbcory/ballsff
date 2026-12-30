@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: final-rim-time-2, n: 1, sport: basketball, stutter: 1, only: hot.def, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
-          - { kind: takes, version: final-rim-pics-2, n: 1, sport: basketball, only: hot.def, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: final-qb-time-2, n: 2, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: final-qb-time-3, n: 3, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
     steps:
       - uses: actions/checkout@v4
         with:
