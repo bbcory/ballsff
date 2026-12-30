@@ -19,6 +19,9 @@ describe("high school: skip ahead", () => {
     expect((s.world as NflWorld).hs!.offers.length).toBeGreaterThanOrEqual(0);
     expect((s.world as NflWorld).prospect?.id).toBeTruthy();
     expect(s.results?.length).toBe(5);
+    expect((s.notes ?? []).filter((x) => x.startsWith("New offer")).length).toBeLessThanOrEqual(1);
+    const hs = (s.world as NflWorld).hs!;
+    for (const ab of hs.offers) expect(hs.interest[ab]).toBeGreaterThanOrEqual(80);
   });
 
   it("a school that pulled its offer doesn't come back", () => {
