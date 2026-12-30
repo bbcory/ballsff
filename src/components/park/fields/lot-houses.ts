@@ -63,6 +63,8 @@ export interface House {
   tall: number;
 }
 
+/** Nobody comes near a house, so a piece this thin (frames, bars, rails) is its front alone: its edges are never seen from the field. */
+const THIN = 0.5;
 /** A piece of a front is a box without its back, one color a side: five looks for the light and not one for each of its 36 corners. */
 const FACES = [
   [-1, 0, 0, [-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]],
@@ -71,10 +73,13 @@ const FACES = [
   [0, 0, 1, [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]],
   [0, 0, -1, [1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]],
 ] as const;
+const FRONT = [FACES[0]];
+/** (And a low one that sticks out, a sill or a cornice block, has no ends: its front, its top and its underside.) */
+const LOW = 1.6, LEDGE = [FACES[0], FACES[1], FACES[2]];
 function piece(thick: number, high: number, wide: number): THREE.BufferGeometry {
-  const pos = new Float32Array(90), nor = new Float32Array(90);
+  const faces = thick <= THIN ? FRONT : high <= LOW ? LEDGE : FACES, pos = new Float32Array(faces.length * 18), nor = new Float32Array(faces.length * 18);
   let o = 0;
-  for (const [nx, ny, nz, ...c] of FACES)
+  for (const [nx, ny, nz, ...c] of faces)
     for (const i of [0, 1, 2, 0, 2, 3]) {
       const v = c[i]!;
       pos.set([(v[0] * thick) / 2, (v[1] * high) / 2, (v[2] * wide) / 2], o);
