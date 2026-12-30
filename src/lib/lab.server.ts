@@ -98,14 +98,19 @@ export async function nflState() {
 type PoolContext = { rules?: Partial<ScoringRules> | null; useApp?: boolean; playoffWeeks?: number[] | null };
 
 /** The season-level pool (values, schedule, playoff cells) without the per-request weekly refresh. */
-async function basePool(raw: Partial<LabScoring> | null | undefined, context?: PoolContext) {
+/** Which pool a request means, without reading one. */
+async function poolKey(raw: Partial<LabScoring> | null | undefined, context?: PoolContext) {
   const scoring = normalizeScoring(raw);
   const rules = labProjectionRules(scoring, context?.rules ?? null);
   const useApp = context?.useApp ?? true;
   const playoffWeeks = normalizePlayoffWeeks(context?.playoffWeeks ?? null);
   const st = await nflState();
   const po = playoffWeeks.join("-") === "15-16-17" ? "" : `:po${playoffWeeks.join("-")}`;
-  const key = `v2:${st.season}:${st.week}:${scoringKey(scoring)}:${useApp ? "app" : "feed"}:${JSON.stringify(rules)}${po}`;
+  return { scoring, rules, useApp, playoffWeeks, key: `v2:${st.season}:${st.week}:${scoringKey(scoring)}:${useApp ? "app" : "feed"}:${JSON.stringify(rules)}${po}` };
+}
+
+async function basePool(raw: Partial<LabScoring> | null | undefined, context?: PoolContext) {
+  const { scoring, rules, useApp, playoffWeeks, key } = await poolKey(raw, context);
   const hit = poolCache.get(key);
   const { durableLab } = await import("./lab-cache.server");
   const built = hit && Date.now() - hit.at < POOL_TTL ? hit.pool : await durableLab<LabPool>("pool:" + key, 10 * 60_000, STALE_OK, () => buildPoolFresh(scoring, rules, useApp, playoffWeeks));
@@ -123,19 +128,21 @@ export async function buildBasePool(raw: Partial<LabScoring> | null | undefined,
 }
 
 /** Weekly-points refresh results, kept briefly per isolate so the 60-second client refresh doesn't re-read every row. */
-const weeklyCache = new Map<string, { at: number; pool: LabPool; base: LabPool }>();
+const weeklyCache = new Map<string, { at: number; pool: LabPool }>();
 const WEEKLY_TTL = 45_000;
 
 /** How old a saved Lab build may be and still be shown instantly while a new one builds (keys change every week anyway). */
 const STALE_OK = 3 * 86_400_000;
 
 export async function buildPool(raw: Partial<LabScoring> | null | undefined, context?: PoolContext): Promise<LabPool> {
-  const { built, rules, useApp, key } = await basePool(raw, context);
+  // The season pool is only read when this week's copy has to be made (Dec 30, 2026). It used to be read first on
+  // every request, half a megabyte, and then this week's copy, the same size again, straight after it.
+  const { rules, useApp, key } = await poolKey(raw, context);
   // Heavy season/schedule intel may be cached; weekly points may not. Refresh
   // directly from the same rows matchups read, even on a durable-cache hit —
   // at most once every 45 seconds per pool.
   const hit = weeklyCache.get(key);
-  if (hit && hit.base === built && Date.now() - hit.at < WEEKLY_TTL) return hit.pool;
+  if (hit && Date.now() - hit.at < WEEKLY_TTL) return hit.pool;
   // The in-memory copy above only helps the same server copy, and the app runs on many short-lived
   // ones, so most Lab opens used to redo this whole refresh (three weeks of app projections plus
   // paging every projection row) before showing anything. Now the last refresh is saved: a copy
@@ -144,9 +151,9 @@ export async function buildPool(raw: Partial<LabScoring> | null | undefined, con
   // reply; `refreshing` tells the screen to ask again in a few seconds. Only a week with no
   // copy at all (first open after the Tuesday rollover) waits for a build.
   const { durableLabMeta } = await import("./lab-cache.server");
-  const { value: pool, rebuilding } = await durableLabMeta<LabPool>(`weekly:${key}`, WEEKLY_TTL, STALE_OK, () => refreshWeeklyPoints(built, rules, useApp, key));
+  const { value: pool, rebuilding } = await durableLabMeta<LabPool>(`weekly:${key}`, WEEKLY_TTL, STALE_OK, async () => refreshWeeklyPoints((await basePool(raw, context)).built, rules, useApp, key));
   if (rebuilding) return { ...pool, refreshing: true };
-  weeklyCache.set(key, { at: Date.now(), pool, base: built });
+  weeklyCache.set(key, { at: Date.now(), pool });
   if (weeklyCache.size > 40) for (const k of [...weeklyCache.keys()].slice(0, 10)) weeklyCache.delete(k);
   return pool;
 }
@@ -663,6 +670,38 @@ export async function appLeaguesFor(userId: string) {
     .map((l) => ({ id: l.id, name: l.name }));
 }
 
+/**
+ * What the pool needs to know about a BB league, and nothing else: that the person is in it, its scoring rules,
+ * whether it uses our projections, and its playoff weeks. Two reads side by side. (The pool request used to load
+ * the whole league first: membership, then every team and roster spot, then who manages what, then the settings
+ * again, one after another.) The Lab scoring is worked out by the same function `appLeagueCore` uses.
+ */
+export async function appLeaguePoolContext(userId: string, leagueId: string): Promise<{ scoring: LabScoring; rules: ScoringRules | null; useApp: boolean; playoffWeeks: number[] }> {
+  const db = await admin();
+  const [{ data: member }, { data: settings, error }] = await Promise.all([
+    db.from("league_members").select("role").eq("league_id", leagueId).eq("user_id", userId).eq("status", "active").maybeSingle(),
+    db.from("league_settings").select("roster_slots_json, scoring_json, team_count, schedule_json, projection_source").eq("league_id", leagueId).maybeSingle(),
+  ]);
+  if (!member) throw new Error("You are not in this league.");
+  if (error) throw new Error("Unable to load your league's scoring rules.");
+  const { scoring, playoffWeeks } = await labShapeOf(settings, async () => {
+    const { count } = await db.from("teams_v2").select("id", { count: "exact", head: true }).eq("league_id", leagueId);
+    return count ?? 10;
+  });
+  return { scoring, rules: (settings?.scoring_json ?? null) as unknown as ScoringRules | null, useApp: settings?.projection_source !== "feed", playoffWeeks };
+}
+
+/** A league's settings as the Lab reads them: lineup spots, Lab scoring and playoff weeks. `teamCount` is only asked when the settings don't say. */
+async function labShapeOf(settings: { roster_slots_json?: unknown; scoring_json?: unknown; team_count?: number | null; schedule_json?: unknown } | null | undefined, teamCount: () => number | Promise<number>) {
+  const slotDefs = (Array.isArray(settings?.roster_slots_json) ? settings!.roster_slots_json : []) as { slot: string; count: number }[];
+  const slots: string[] = [];
+  for (const s of slotDefs) for (let i = 0; i < n(s.count); i++) slots.push(s.slot);
+  const sc = (settings?.scoring_json ?? {}) as Record<string, unknown>;
+  const scoring = normalizeScoring({ rec: sc['rec'] === undefined ? 1 : n(sc['rec']), tePrem: n(sc['rec_te_bonus']), passTd: sc['pass_td'] === undefined ? 4 : n(sc['pass_td']), superflex: slots.includes("SUPERFLEX") || slots.includes("OP"), teams: settings?.team_count ?? (await teamCount()) });
+  const sched = (settings?.schedule_json ?? {}) as { playoff_weeks?: unknown };
+  return { slots, scoring, playoffWeeks: normalizePlayoffWeeks(sched.playoff_weeks) };
+}
+
 export async function fetchAppLeague(userId: string, leagueId: string): Promise<LabLeague> {
   const db = await admin();
   const { data: member } = await db.from("league_members").select("role").eq("league_id", leagueId).eq("user_id", userId).eq("status", "active").maybeSingle();
@@ -681,17 +720,11 @@ export async function appLeagueCore(leagueId: string): Promise<LabLeague> {
     db.from("teams_v2").select("id, name, owner_user_id, faab_balance").eq("league_id", leagueId),
     db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId),
   ]);
-  const slotDefs = (Array.isArray(settings?.roster_slots_json) ? settings!.roster_slots_json : []) as { slot: string; count: number }[];
-  const slots: string[] = [];
-  for (const s of slotDefs) for (let i = 0; i < n(s.count); i++) slots.push(s.slot);
-  const sc = (settings?.scoring_json ?? {}) as Record<string, unknown>;
-  const scoring = normalizeScoring({ rec: sc['rec'] === undefined ? 1 : n(sc['rec']), tePrem: n(sc['rec_te_bonus']), passTd: sc['pass_td'] === undefined ? 4 : n(sc['pass_td']), superflex: slots.includes("SUPERFLEX") || slots.includes("OP"), teams: settings?.team_count ?? teams?.length ?? 10 });
+  const { slots, scoring, playoffWeeks } = await labShapeOf(settings, () => teams?.length ?? 10);
   const w = (settings?.waiver_json ?? {}) as { type?: string; faab_budget?: number };
   const faabBudget = w.type === "faab" ? n(w.faab_budget) || 100 : null;
   const byTeam = new Map<string, string[]>();
   for (const s of spots ?? []) (byTeam.get(s.team_id) ?? byTeam.set(s.team_id, []).get(s.team_id)!).push(s.player_id);
   const labTeams: LabTeam[] = (teams ?? []).map((t) => ({ id: t.id, name: t.name, owner: "", playerIds: byTeam.get(t.id) ?? [], starters: [], faabLeft: faabBudget !== null ? n(t.faab_balance) : null }));
-  const sched = (settings?.schedule_json ?? {}) as { playoff_weeks?: unknown };
-  const playoffWeeks = normalizePlayoffWeeks(sched.playoff_weeks);
   return { key: `app:${leagueId}`, provider: "app", name: league?.name ?? "My league", sport: "nfl", scoring, slots: slots.length ? slots : DEFAULT_SLOTS, teams: labTeams, myTeamId: null, faabBudget, unmatched: 0, refreshedAt: new Date().toISOString(), playoffWeeks };
 }

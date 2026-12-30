@@ -207,7 +207,7 @@ export function PlayerCardSheet({
               ) : null}
               {d.owner ? (
                 <Badge variant="secondary">{d.owner.isMine ? "On your team" : d.owner.name}</Badge>
-              ) : d.availability === "waivers" ? (
+              ) : d.availability === "waivers" && (!d.waiverUntil || Date.parse(d.waiverUntil) > Date.now()) ? (
                 <Badge variant="outline" className="border-warning/50 text-warning">On waivers{d.waiverUntil ? ` · ${clearsLabel(d.waiverUntil)}` : ""}</Badge>
               ) : d.availability === "locked" ? (
                 <Badge variant="outline">Game started</Badge>
