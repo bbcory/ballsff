@@ -12,6 +12,8 @@ export interface Night {
   ask: GameAsk;
   arcade: boolean;
   rotate: boolean;
+  /** With the coach's kicks (kicks.ts). Missing: begun before there were any, and played to its end without. */
+  kicks?: boolean;
   downs: KeptDown[];
   /** Where it stood: his team's points, theirs, the quarter, seconds left in it. */
   at: [number, number, number, number];

@@ -38,7 +38,7 @@ try {
     await g.go("/rebuild/cf0", 2500);
   } else await g.go("/rebuild?at=career", 6000);
   const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(0).padStart(3);
-  let last = "", same = 0, turn = 0, named = false, plays = 0, gameAt = 0;
+  let last = "", same = 0, turn = 0, kicks = 0, named = false, plays = 0, gameAt = 0;
   while (Date.now() - t0 < Number(secs) * 1000) {
     const t = await words(g), key = t.replace(/\d+/g, "#").slice(0, 420), field = await g.eval<boolean>(GAME).catch(() => false);
     if (key !== last) {
@@ -62,6 +62,23 @@ try {
       if (process.argv.includes("ready")) (await g.tap("Use a ready-made player")), await sleep(900);
       named = true;
       continue;
+    }
+    // KICKS=1: every kick photographed as it goes.
+    if (process.env.KICKS) {
+      if (kicks < 8 && (await g.eval<boolean>("!!document.querySelector('[aria-label$=\"Tap to skip\"]')").catch(() => false))) {
+        kicks++;
+// (Every second one is skipped with a tap.)
+        const skip = kicks % 2 === 0, up = "!!document.querySelector('[aria-label$=\"Tap to skip\"]')";
+        for (let k = 0; k < (skip ? 2 : 14) && (await g.eval<boolean>(up)); k++) await g.shot(`kick${kicks}-${k}`), await sleep(300);
+        if (skip) {
+          await g.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 200, y: 500 }] }), await sleep(40), await g.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+          await sleep(250);
+          console.log("      skipped:", !(await g.eval<boolean>(up)));
+          await g.shot(`kick${kicks}-gone`);
+        }
+        console.log(`      ${at()}s kick ${kicks}: ${t.slice(0, 160)}`);
+        continue;
+      }
     }
     if (field) {
       if (!plays++) await g.eval(THUMBS).catch(() => undefined), (gameAt = Date.now());
