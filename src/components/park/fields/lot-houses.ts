@@ -112,8 +112,8 @@ export function houses(list: readonly House[], o: { hard: Mass; lamp: Mass; bk: 
     const { i, tall } = h, other = h.turn === 0, k = KINDS[(((i + (other ? 1 : 0)) % 4) + 4) % 4]!, kind = KINDS.indexOf(k);
     /** Everything below is said as if the front looked toward -x and stood at 0: x how far in (below 0: out), z along it. */
     const stand = at(h.x, 0, h.z, 0, h.turn), to = (x: number, y: number, z: number, rx = 0) => stand.clone().multiply(at(x, y, z, rx)), spot = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(stand);
-    // (By day the shaded row is lit up by the bright ground before it.)
-    const paint = (c: THREE.Color) => bk.lit(c, day ? 1.22 : 1);
+    // (By day the shaded row is lit up by the bright ground before it; the one the low sun is on is held back, or its cream burns out to yellow.)
+    const paint = (c: THREE.Color) => bk.lit(c, day ? (other ? 0.72 : 1.22) : 1);
     const wall = col(day ? k.wall : k.dark), trim = day ? col(k.trim) : mixed(col(k.dark), col("#8f8aa8"), 0.45), more = day ? col(k.more) : mixed(col(k.more), col(k.dark), 0.55);
     /** A box on the front: how far out it begins, how thick it is, how high its middle, where along the front. */
     const put = (c: THREE.Color, wide: number, high: number, thick: number, out: number, y: number, along: number, into = hard, rx = 0) =>

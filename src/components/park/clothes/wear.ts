@@ -598,7 +598,8 @@ const BODY_GLSL = `else if ( kind >= ${Math.min(...Object.values(KINDS))} && kin
     } else {
       // Shirts: a short sleeve's end or a long one's cuff, and the collar.
       wY = 1.0; ribY = kind == ${KINDS.polo} ? 0.0 : 1.0;
-      if ( kind == ${KINDS.ltee} ) { if ( arm ) d2 = - ( wr + 0.0225 ); } else if ( ax > 0.1385 && al < 0.120 ) d1 = ( kind == ${KINDS.polo} ? 0.0985 : 0.1005 ) - al;
+      // (Nearer his middle than 0.164 that band is the shirt's side under his arm, no longer the sleeve: it was a torn white patch in the armpit.)
+      if ( kind == ${KINDS.ltee} ) { if ( arm ) d2 = - ( wr + 0.0225 ); } else if ( ax > 0.1385 && al < 0.120 ) d1 = max( ( kind == ${KINDS.polo} ? 0.0985 : 0.1005 ) - al, 0.1640 - ax );
       if ( kind == ${KINDS.polo} ) { rough = 0.80; if ( r.z > 0.02 && r.y > 0.738 && ax < 0.02 ) { c0 = col * 0.58; d0 = abs( ax - 0.0105 ) - 0.0008; d3 = length( vec2( ax, min( min( abs( r.y - 0.752 ), abs( r.y - 0.780 ) ), abs( r.y - 0.806 ) ) ) ) - 0.0056; } }
     }
   } else if ( ${isKind("low", "shorts", "jeans", "longs", "track", "cargo")} ) {
