@@ -73,17 +73,12 @@ function hoopsBack(k: ReturnType<typeof tools>, house: (a: V3, b: V3, floors: nu
     bar([-12, y - 0.2, 71.6], [-19, y - 10.4, 71.6], 0.14, iron);
     bar([-12, y - 0.2, 72.8], [-19, y - 10.4, 72.8], 0.14, iron);
   }
-  for (const x of [11.2, -6.2]) {
-    bar([x, 9.6, 73.4], [x, 10.6, 71.6], 0.1, iron);
-    ball(x, 9.9, 71.4, 0.5, paleBulb, { glow: c3(6, 4.2, 2), dayGlow: paleBulb }, 1);
-    halos.push({ at: [x, 9.9, 71.2], size: 13, kind: 0, c: c3(0.62, 0.4, 0.17) });
-  }
   for (const [x, z] of [[right - 2.5, 67], [-21.5, 67]] as const) {
     tube(x, z, 0.5, 2.4, 1.5, 1.7, col("#c7674a"));
     ball(x, 4.4, z, 2.3, col("#3f8a4a"), {}, 1);
     ball(x + 0.9, 6, z + 0.4, 1.6, col("#5aa650"), {}, 1);
   }
-  for (const [x, z, h] of [[-33, END + 9, 44], [3, END + 12, 38], [38, END + 8, 42]] as const) palm(x, z, h, [1.5, -1], false);
+  for (const [x, z, h] of [[-33, END + 9, 44], [38, END + 8, 42]] as const) palm(x, z, h, [1.5, -1], false);
 }
 
 /**
@@ -126,7 +121,7 @@ function goesOn(k: ReturnType<typeof tools>, house: (a: V3, b: V3, floors: numbe
     slab(mid - 74, mid + 74, 0, 34, far, far + 40, cream, { dayGlow: c3(0.78, 0.76, 0.72), glow: c3(0.75, 0.5, 0.22) });
     for (let i = 0; i < 11; i++) slab(mid - 68 + i * 13, mid - 62 + i * 13, 6, 26, far - 1, far, teal, { dayGlow: c3(0.3, 0.58, 0.64), glow: c3(1.8, 1.25, 0.55) });
     const roof = new THREE.SphereGeometry(1, 24, 7, 0, Math.PI * 2, 0, Math.PI / 2);
-    T.add(roof, coral, new THREE.Matrix4().makeTranslation(mid, 34, far + 30).multiply(new THREE.Matrix4().makeScale(84, 40, 60)), { dayGlow: c3(0.9, 0.5, 0.27), glow: c3(0.62, 0.27, 0.1) });
+    T.add(roof, coral, new THREE.Matrix4().makeTranslation(mid, 34, far + 30).multiply(new THREE.Matrix4().makeScale(84, 40, 60)), { dayGlow: c3(0.9, 0.5, 0.27), glow: c3(0.2, 0.085, 0.04) });
     slab(mid - 85, mid + 85, 32, 37, far - 3, far + 40, cream, { dayGlow: c3(0.9, 0.86, 0.76), glow: c3(1.5, 1, 0.45) });
     slab(-120, 124, -0.4, 0, z + 120, far + 40, col("#a9a08f"));
     return;
