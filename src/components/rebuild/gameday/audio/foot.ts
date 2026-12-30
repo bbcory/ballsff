@@ -178,12 +178,9 @@ export class FootEar extends Ear {
     const ball = this.see(s.ball.x, s.ball.y);
     if (word === "oo")
       return this.duel(a ?? "", b ?? "", Number(e.split(":").at(-1)) || 0, this.at(him) ?? ball);
-    // (A takeover's own moment, out of clips the game has.)
+    // (A takeover's own moment. Only the shrugged hit sounds, a hit one sees: there is no recording yet for the others to have one each.)
     if (word === "take") {
-      const at = this.at(him) ?? ball;
-      // (One short sound each, none shared, a little under soft.)
-      const own = ({ cold: "glass", slip: "swatAway", shrug: "chainFence", quick: "snapIn", laser: "rim", place: "catchOne", audible: "hike", script: "bobble" } as const)[a as "cold"];
-      if (own) this.say(own, 0.2, at);
+      if (a === "shrug") this.say("padsHard", 0.45, this.at(him) ?? ball);
       return;
     }
     // (Held up at the line: his own only, the others' are too far off to see. In the duel it has its own word.)
@@ -194,11 +191,6 @@ export class FootEar extends Ear {
         this.say("padsSoft", 0.24, this.at(him) ?? ball)
       );
     if (word === "snap") {
-      const what = s.o?.take?.what;
-      // (The line digs in.)
-      if (what === "pocket") this.say("thump", 0.2, ball, 0.25);
-      // (The ghosts come up: one clear note.)
-      if (what === "xray") this.say("oneBall", 0.2, ball, 0.25);
       this.say("leather", 0.16, ball);
       this.say("line", 0.26, ball, 0.2);
       this.yards = 0;
@@ -209,13 +201,7 @@ export class FootEar extends Ear {
     else if (word === "catch" && a === undefined) {
       // (Caught in the air it has its own sound.)
       if (this.now - this.snapped > 0.25) this.say("leather", 0.34, ball);
-    } else if (word === "throw") {
-      this.stir = Math.min(1, this.stir + 0.12);
-      // (A rocket booms off his hand; under a moonshot they draw a breath.)
-      const what = s.o?.take?.what;
-      if (what === "rocket") this.say("kick", 0.2, ball);
-      if (what === "moon") this.say("breath", 0.2, ball, 0.15);
-    }
+    } else if (word === "throw") this.stir = Math.min(1, this.stir + 0.12);
     // His own feet: a cut you can see him make.
     else if (["juke", "spin", "ankles", "cut", "dodge", "drive"].includes(word))
       this.say(this.stone ? "shoe" : "scuff", 0.12, this.at(him) ?? ball);
