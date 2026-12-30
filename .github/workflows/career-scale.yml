@@ -1,0 +1,32 @@
+# Item 155, a measurement, not for the app: the same quarterback by level and defense, on GitHub.
+name: Career scale
+on:
+  push:
+    branches: ["claude/career-scale"]
+permissions:
+  contents: read
+jobs:
+  qb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        qbs: ["cory,90", "70,80"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Play
+        env:
+          QBS: ${{ matrix.qbs }}
+          GAMES: "12"
+        run: set -o pipefail; bun x vitest run src/lib/career/nfl/engine/zz-qb-scale.test.ts --testTimeout=1500000 --disableConsoleIntercept 2>&1 | tee scale.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scale-${{ strategy.job-index }}
+          path: scale.log
