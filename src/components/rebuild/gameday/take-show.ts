@@ -272,14 +272,16 @@ export class TakeShow {
           jaws.forEach((j, i) => (j.position.x = i ? far : -far));
         });
       }
-      // House Call: a house in the end zone ahead of him, its door open.
+      // House Call: a house ahead of him, its door open. (As far on as he gets in the second it stands; in the end zone it was a speck.)
       case "house": {
+        let from = { t: -1, x: 0, y: 0 };
         const wall = paint(GOLD, 0.95, true), roof = paint(RED, 0.95, true);
         put(root, new THREE.ShapeGeometry(((s) => (s.holes.push(new THREE.Path([new THREE.Vector2(-1, 0), new THREE.Vector2(1, 0), new THREE.Vector2(1, 3), new THREE.Vector2(-1, 3)])), s))(new THREE.Shape([[-3.4, 0], [3.4, 0], [3.4, 4.4], [-3.4, 4.4]].map(([x, y]) => new THREE.Vector2(x, y))))), wall);
         put(root, flat([[-4.4, 4.3], [4.4, 4.3], [0, 8]], 0.1), roof);
         put(root, new THREE.BoxGeometry(0.9, 2, 0.2), roof, 2.2, 6.9, -0.2);
         return stand([wall, roof], ({ age, me, sim }) => {
-          this.at(root, Math.min(this.wide - 5, Math.max(5, me.x)), 105 - sim.o.los);
+          if (from.t !== sim.t - age) from = { t: sim.t - age, x: Math.min(this.wide - 4, Math.max(4, me.x + (me.vx || 0))), y: Math.min(105 - sim.o.los, me.y + 15) };
+          this.at(root, from.x, from.y);
           root.scale.y = Math.min(1, age * 6);
         }, 1);
       }
@@ -300,7 +302,7 @@ export class TakeShow {
         return { root: g, mats: [mat], secs: 0.9, step: ({ age, me }) => {
           this.at(g, me.x, me.y);
           g.rotation.y = Math.PI;
-          g.scale.setScalar(1.6 + 1.6 * Math.min(1, age / 0.2));
+          g.scale.setScalar(1.5 + 1.3 * Math.min(1, age / 0.2));
           run(age * 0.45);
         } };
       }

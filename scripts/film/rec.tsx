@@ -33,7 +33,7 @@ const lit = (s: any, b: any) => ((s.heat = 1), (s.hotLeft = 0), s.takeOver() ? s
   const t = thumbs.get(this), sim = this.sim, was = sim.events.length;
   if (t && !sim.result) recStep(this, t.rng, t.w);
   step0.call(this);
-  if (t) for (const e of sim.events.slice(was)) if (/^(lean:me|take:|snap|throw|catch|cut|spin|drop|broken|tackle)/.test(e)) note("ev", { e });
+  if (t) for (const e of sim.events.slice(was)) if (/^(lean:me|take:|drag:|snap|throw|catch|cut|spin|drop|broken|tackle)/.test(e)) note("ev", { e });
   if (t && sim.result && !this.__said) (this.__said = true), note("end", { y: sim.result.yards, kind: sim.result.kind });
 };
 const frame0 = Stage.prototype.frame;

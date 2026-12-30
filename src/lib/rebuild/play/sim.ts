@@ -5057,6 +5057,7 @@ export class PlaySim {
       [r.vx, r.vy, r.stun, this.secureT] = [0, 2, 0, 0];
       this.diveT = clamp((need + 0.6) / (r.top * 1.2), 0.12, 0.5);
       this.takeMemo["past"] = 1;
+      this.events.push("dive");
       this.takeSaid("take:chains");
     }
   }
