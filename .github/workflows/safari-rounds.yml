@@ -14,7 +14,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: faces, version: live-vs-next4-lines, n: 1, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 35d6c2a6f527608944ca923e78facae6ba111b57 }
+          - { kind: cross, version: next5-30, n: 1, sha: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
+          - { kind: load, version: live-vs-next5, n: 1, times: 3, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
+          - { kind: appopen, version: live-vs-next5, n: 1, times: 3, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
+          - { kind: tour, version: next5-night, n: 1, tour: 1, hours: night, sha: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
+          - { kind: rooms, version: next5, n: 1, rooms: "fresh-cuts,drip-shop", hours: day, sha: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
+          - { kind: street, version: next5, n: 1, sha: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -116,7 +121,7 @@ jobs:
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
-          for h in day night; do HOUR=$h ROOMS=1 CROSSINGS=0 bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/rooms-$h.log"; done
+          for h in ${{ matrix.hours || 'day night' }}; do HOUR=$h ROOMS=${{ matrix.rooms || '1' }} CROSSINGS=0 bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/rooms-$h.log"; done
       - name: Games
         if: matrix.kind == 'games'
         timeout-minutes: 30
@@ -155,6 +160,12 @@ jobs:
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: bun tool/scripts/crash-rounds/night-cold.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/cold.log"
+      - name: A game from the street
+        if: matrix.kind == 'street'
+        timeout-minutes: 20
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: bun tool/scripts/crash-rounds/street.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/street.log"
       - name: Streets
         if: matrix.kind == 'cross' && !matrix.only
         timeout-minutes: 30
@@ -173,7 +184,7 @@ jobs:
             for h in day night; do HOUR=$h GYM=1 CROSSINGS=1 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/gym-$h.log"; done
             exit 0
           fi
-          for h in day night; do
+          for h in ${{ matrix.hours || 'day night' }}; do
             HOUR=$h SHOTS=1 CROSSINGS=4 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/$h.log"
             HOUR=$h GYM=1 CROSSINGS=1 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/gym-$h.log"
           done
@@ -189,7 +200,7 @@ jobs:
             walked=$(grep "^WALKED" gate.log | sed 's/^WALKED //' | tr '\n' ';')
             msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~$walked~"
           fi
-          for f in tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log night.log rooms-day.log rooms-night.log games.log appopen.log slow.log deep.log cold.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
+          for f in tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log night.log rooms-day.log rooms-night.log games.log appopen.log slow.log deep.log cold.log street.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
           for h in day night gym-day gym-night blink; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not|.*Gym Street|blink|north)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
           echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-6000)"
       - uses: actions/upload-artifact@v4

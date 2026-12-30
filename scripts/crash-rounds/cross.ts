@@ -154,6 +154,7 @@ if (process.env["ROOMS"]) {
   };
   const goIn = () => f.evaluate(() => { const x = [...document.querySelectorAll("button")].find((q) => q.textContent === "Go in" && q.style.display !== "none" && q.getClientRects().length > 0); (x as HTMLElement | undefined)?.click(); return !!x; }).catch(() => false);
   for (const [room, near, door] of [["shoe-wall", [-15, 1.85], [-30, 1.85]], ["your-place", [-15, -22.3], [-30, -22.3]], ["drip-shop", [-15, -39.35], [-30, -39.35]], ["fresh-cuts", [-15, -61.9], [-30, -61.9]], ["pack-day", [-15, -68], [-15, -95]]] as const) {
+    if (process.env["ROOMS"] !== "1" && !process.env["ROOMS"]!.split(",").includes(room)) continue;
     await to(0, near[1], 20000); await to(near[0], near[1], 15000);
     let inside: any = null;
     const began = Date.now();
