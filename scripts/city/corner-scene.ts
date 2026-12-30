@@ -24,6 +24,7 @@ import { BUOY, FERRY, buoyOn, farShore, ferryAt, type FarLook } from "./corner-f
 import { cuts, walls } from "./corner-paint";
 import { planeAt, planeLamps, planeWinks } from "./corner-plane";
 import { CUTS_AT, DRIP, SHOE, type Pane } from "./corner-shops";
+import { coralBold } from "./coral-bold";
 import { palmTrunk } from "./palm";
 import { fineCorner } from "./corner-fine";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
@@ -617,6 +618,14 @@ export async function corner(o: CornerOf): Promise<Corner> {
       } else if (life === "blind") F.wall([-23.82, sy + 0.1, w0 + 0.1], [-23.82, sy + 0.1, w1 - 0.1], 5.2, L.white, { cell: 9, tint: col("#d9cdb8") });
     }),
   );
+  await rest();
+  coralBold({
+    slab,
+    bar: (a, b, r, c) => bar(a, b, r, c),
+    ball: (x, y, z, r, c) => ball(x, y, z, r, c, {}, 1),
+    bush: (x, y, z, h) => C.wall([x, y, z + h * 0.45], [x, y, z - h * 0.45], h, K.bush, { cell: 9, sway: [0.02, 0.05], k: 1.15 }),
+    cloth: (x, top, z, wide, long, c) => C.quad([x, top - long, z + wide / 2], [x, top - long, z - wide / 2], [x, top, z - wide / 2], [x, top, z + wide / 2], K.cloth, { tint: c, cell: 9, sway: [0.08, 0.14], k: 1.2 }),
+  });
   await rest();
   // The gable over the shoe store's roof: the town's name, lettered by hand a long time ago (seen with the phone upright, and coming down the street).
   F.wall([-64, 34, -18], [-52, 34, -18], 9, L.coralPlain, { cell: 6 });
