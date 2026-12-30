@@ -23,13 +23,15 @@ for (let k = process.env["WARM"] ? 0 : 1; k <= TIMES; k++)
     const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); await x.click({ timeout: 60000 }); };
     try {
       await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=nfl`, { timeout: 200000 });
-      await press(/^Decide$/); await press(/^Extra reps/); await p.waitForTimeout(3000);
+      if (process.env["START"] !== "coral") { await press(/^Decide$/); await press(/^Extra reps/); }
+      await p.waitForTimeout(3000);
       asked = Date.now();
       await press(/^(Go to the City|Back to the City|City|Back to City)$/);
       let f: any = null, frameAt = 0;
       for (let i = 0; i < 1800; i++) { f = p.frames().find((x: any) => x.url().includes("park-town.html")); if (f && !frameAt) frameAt = Date.now() - asked; if (f && (await f.evaluate(() => document.title === "done" && !!(window as any).TOWN).catch(() => false))) break; f = null; await p.waitForTimeout(100); }
       if (!f) { console.log(`SUMMARY ${s.name} ${k}: the town never stood`); continue; }
       const stands = Date.now() - asked;
+      console.log(`SUMMARY ${s.name} ${k}: the cover lifts ${stands} ms after City is tapped, on ${await f.evaluate(() => (window as any).TOWN.town.at)}`);
       const t = await f.evaluate(() => { const res = performance.getEntriesByType("resource") as PerformanceResourceTiming[]; const steps = (window as any).TOWN.town.steps as [string, number][]; return { steps, last: Math.round(Math.max(0, ...res.map((r) => r.responseEnd))) }; });
       const step = (what: string) => t.steps.find((x: [string, number]) => x[0] === what)?.[1] ?? -1;
       const row = { stands, frame: frameAt, lastFile: lastAt, codeHere: step("the code is here"), painted: step("walls and signs are painted"), built: step("the street is built"), shaders: step("shaders"), picture: step("first picture drawn"), MB: +(bytes / 1048576).toFixed(2), codeMB: +(code / 1048576).toFixed(2), files };
