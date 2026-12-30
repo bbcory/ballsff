@@ -14,10 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: qb-frame-live, n: 1, sport: football, stutter: 1, only: hot.arm, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, film: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
-          - { kind: takes, version: qb-frame-new, n: 1, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
-          - { kind: takes, version: qb-frame-new, n: 2, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
-          - { kind: takes, version: qb-frame-new, n: 3, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: final-rim-time-rep, n: 3, sport: basketball, stutter: 1, only: hot.def, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: final-rim-time-rep, n: 4, sport: basketball, stutter: 1, only: hot.def, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
     steps:
       - uses: actions/checkout@v4
         with:
