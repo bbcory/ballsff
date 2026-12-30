@@ -42,4 +42,75 @@ describe("high school offers, basketball", () => {
     expect(k.world.now(s.world, s.player).stage).toBe("college");
     OFFERS_NEW.on = false; forceArcade(false);
   });
+  it("skip ahead sims every game left in one tap", () => {
+    OFFERS_NEW.on = true; forceArcade(true);
+    const s = open(11);
+    expect(k.world.now(s.world, s.player).todos.map((t) => t.id)).toContain("skip");
+    const out = act(k, s, "skip", { option: "season" }).save;
+    expect(hsOf(out).games.every((g) => g.res)).toBe(true);
+    expect((out.world as HoopsWorld).prospect?.nights.map((n) => n.sim)).toEqual([true, true, true, true, true]);
+    expect((out.world as HoopsWorld).prospect?.id).toBeTruthy();
+    OFFERS_NEW.on = false; forceArcade(false);
+  });
+
+  /** A career under way on the old rule, then opened with the new one. */
+  const under = (seed: number, games: number) => {
+    OFFERS_NEW.on = false; forceArcade(true);
+    const s = to(open(seed), games);
+    OFFERS_NEW.on = true;
+    return s;
+  };
+  const opened = (s: CareerSave) => {
+    const out: CareerSave = structuredClone(s);
+    k.world.mend!(out.world, out.player);
+    return out;
+  };
+  it("old saves in high school, unsigned: only ever up, and never judged twice", () => {
+    for (const [seed, games] of [[3, 1], [4, 3], [5, 5], [8, 2]] as const) {
+      const was = under(seed, games), a = opened(was), b = opened(a);
+      expect(hsOf(a).rs).toBeGreaterThanOrEqual(hsOf(was).rs);
+      for (const o of hsOf(was).offers) expect(hsOf(a).offers.map((x) => x.s)).toContain(o.s);
+      expect(b.world).toEqual(a.world);
+      expect((a.world as HoopsWorld).prospect?.nights.length ?? 0).toBe((was.world as HoopsWorld).prospect?.nights.length ?? 0);
+      let s = a;
+      for (let i = 0; i < 80 && k.world.now(s.world, s.player).stage === "hs"; i++) s = one(s);
+      expect(k.world.now(s.world, s.player).stage).toBe("college");
+      for (const o of hsOf(was).offers) expect(hsOf(s).offers.map((x) => x.s)).toContain(o.s);
+    }
+    OFFERS_NEW.on = false; forceArcade(false);
+  });
+  it("a full season under way on the old rule never comes down", () => {
+    for (const seed of [3, 4, 5, 8]) {
+      const full = (games: number) => {
+        OFFERS_NEW.on = false; forceArcade(true);
+        let s = open(seed);
+        const hs = hsOf(s), w = s.world as HoopsWorld;
+        hs.games = [0, 1, 2, 3, 4].map((i) => ({ ...hs.games[Math.min(i, hs.games.length - 1)]!, opp: `Town ${i}` }));
+        delete w.short;
+        s = to(s, games);
+        OFFERS_NEW.on = true;
+        return s;
+      };
+      for (const games of [2, 5]) {
+        const was = full(games), a = opened(was);
+        expect(hsOf(a).games.length).toBe(5);
+        expect(hsOf(a).rs).toBeGreaterThanOrEqual(hsOf(was).rs);
+        expect(opened(a).world).toEqual(a.world);
+        let s = a;
+        for (let i = 0; i < 80 && k.world.now(s.world, s.player).stage === "hs" && hsOf(s).games.some((g) => !g.res); i++) s = one(s);
+        expect(hsOf(s).rs).toBeGreaterThanOrEqual(hsOf(was).rs);
+        for (const o of hsOf(was).offers) expect(hsOf(s).offers.map((x) => x.s)).toContain(o.s);
+      }
+    }
+    OFFERS_NEW.on = false; forceArcade(false);
+  });
+  it("old saves signed, in college and in the pros are left as they are", () => {
+    OFFERS_NEW.on = false; forceArcade(true);
+    const signed = run(k, open(6), (x) => hsOf(x)?.step === "signed");
+    const college = run(k, signed, (x) => k.world.now(x.world, x.player).stage === "college");
+    const pro = run(k, college, (x) => k.world.now(x.world, x.player).stage === "pro", 4000);
+    OFFERS_NEW.on = true;
+    for (const s of [signed, college, pro]) expect(opened(s).world).toEqual(s.world);
+    OFFERS_NEW.on = false; forceArcade(false);
+  });
 });

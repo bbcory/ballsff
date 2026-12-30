@@ -3,7 +3,7 @@ import { CHAPTER_AGENT } from "./state";
  * Career · Basketball world — the one door the shared screens use (WorldKit). Every function takes the world and gives
  * back a new one: the world handed in is never changed, and the same step always leads to the same place.
  */
-import { earning, minutesAfter } from "./minutes";
+import { earning, minutesAfter, skipped } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { dpoyRace, mvpRace, rookieRace, sixthRace } from "@/lib/rebuild/nba/awards";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -26,6 +26,7 @@ import { fullNameOf, meId, overall } from "./ratings";
 import { SCENES } from "./scenes";
 import { CONFS, SCHOOLS, stateOf } from "./schools";
 import { simGame } from "./sim";
+import { offersNew } from "../../prospect";
 import { fitAsk, fitNumbers } from "./nums";
 import { Log, type HoopsWorld, type HStep } from "./state";
 import { autoScore, train, trust } from "./week";
@@ -122,7 +123,22 @@ export const kit: WorldKit<HoopsWorld> = {
     const score = input.score ?? (/^(drill|combine|workout):/.test(todo) ? autoScore(w, p, todo) : undefined);
     const inp = { ...input, ...(score === undefined ? {} : { score }) };
     let ok = true;
-    if (w.stage === "hs") {
+    if (w.stage === "hs" && todo === "skip") {
+      // The games left, simmed one after another; each counts as it would have on its own.
+      const hs = w.hs!;
+      ok = offersNew() && hs.step === "games" && hs.games.some((g) => !g.res);
+      let man = p;
+      for (let i = 0; ok && i < hs.games.length; i++) {
+        if (hs.games[i]!.res) continue;
+        const r = skipped(w, fitAsk(w, man, hsAsk(w, man, i, "sim", earning(w))));
+        log.results.push(r);
+        log.wear = clamp(Math.round(((log.wear ?? man.wear) + r.wear) * 10) / 10, 0, 100);
+        hsPlayed(w, man, i, r, log);
+        hsStats(w, r);
+        man = { ...man, wear: log.wear, ...(log.origin ? { origin: log.origin } : {}) };
+      }
+      if (ok) behind(w);
+    } else if (w.stage === "hs") {
       ok = hsAct(w, p, todo, inp, log);
       if (ok && w.hs!.step === "done") {
         const o = goingTo(w.hs!);
@@ -281,6 +297,7 @@ function seasonView(w: HoopsWorld, p: CareerPlayer): SeasonView {
       schedule: hs.games.map((g, i) => ({ when: `Game ${i + 1}`, vs: g.opp, ab: g.ab, home: g.home, ...(g.res ? { result: `${g.res[0]}-${g.res[1]}`, won: g.res[0] > g.res[1] } : {}), ...(i === next ? { next: true } : {}) })),
       stats: hs.stats ?? {},
       standing: standingOf(w),
+      ...(offersNew() && hs.offers.length ? { table: [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr).map((o) => ({ name: SCHOOLS[o.s]!.name, ab: SCHOOLS[o.s]!.ab, rec: `Interest ${Math.round(o.hot * 100)}` })), tableName: "Colleges after you" } : {}),
       depth: [{ name: fullNameOf(p), ovr: Math.round(overall(p)), year: "Sr.", me: true }, ...hs.mates.filter((m) => m.p === p.pos).map((m) => ({ name: m.n, ovr: m.ovr, year: YEAR[m.yr]! }))],
       trust: [{ who: hs.coach, v: Math.round(hs.trust) }],
       awards: [],

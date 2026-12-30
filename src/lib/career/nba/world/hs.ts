@@ -159,7 +159,7 @@ function courtNews(w: HoopsWorld, hs: HsState, list: number[], log: Log) {
 
 /** His stars over every night, on the basketball scale (starsOf reads it back as the same star). */
 const rsOf = (stars: number) => clamp(24 + (stars - 2) * 23, 8, 99);
-const nightDone = (p: CareerPlayer, stats: Record<string, number>, won: boolean, str: number): Pick<Night, "did" | "won" | "opp"> => ({ did: didOf("nba", p.pos, stats), won, opp: str - 52 });
+const nightDone = (p: CareerPlayer, stats: Record<string, number>, won: boolean, str: number, sim = false): Pick<Night, "did" | "won" | "opp" | "sim"> => ({ did: didOf("nba", p.pos, stats), won, opp: str - 52, ...(sim ? { sim: true } : {}) });
 
 /**
  * A high school career already under way, not signed, taken onto the new rule as it is opened: a short season gets its missing games,
@@ -168,7 +168,23 @@ const nightDone = (p: CareerPlayer, stats: Record<string, number>, won: boolean,
  */
 export function moreGames(w: HoopsWorld, p: CareerPlayer) {
   const hs = w.hs;
-  if (!offersNew() || w.stage !== "hs" || !hs || !isOpen(w) || hs.step === "signed" || hs.games.length >= STR.length) return;
+  if (!offersNew() || w.stage !== "hs" || !hs || !isOpen(w) || hs.step === "signed") return;
+  const nights = w.prospect?.nights ?? [], short = hs.games.length < STR.length;
+  // (Already on the new rule: every night he has was judged by it, so nothing is counted a second time.)
+  if (!short && nights.every((n) => n.did !== undefined)) return;
+  if (short) addGames(w, hs);
+  hs.kept = hs.offers.map((o) => o.s);
+  if (!nights.length) return;
+  const line = Object.fromEntries(Object.entries(hs.stats ?? {}).map(([k, v]) => [k, v / Math.max(1, hs.gp ?? 1)]));
+  hs.games.filter((g) => g.res).forEach((g, i) => nights[i] && Object.assign(nights[i]!, nightDone(p, line, g.res![0] > g.res![1], g.str)));
+  delete w.prospect!.id;
+  hs.rs = hs.floor = Math.max(hs.rs, rsOf(starsOver(nights)));
+  // (A season already over: the calls the new stars bring come now.)
+  if (hs.games.every((g) => g.res)) recruit(w, p, null);
+}
+
+/** The nights a short season didn't have. */
+function addGames(w: HoopsWorld, hs: HsState) {
   const rng = makeRng(mixSeed(w.seed, "more-hs"));
   const used = new Set(hs.games.map((g) => g.opp));
   const names = rng.shuffle(MASCOT.filter((m) => !used.has(m)));
@@ -177,14 +193,7 @@ export function moreGames(w: HoopsWorld, p: CareerPlayer) {
   // (The regional final stays last: the new nights go in ahead of it, or after it once it is played.)
   const after = hs.games.every((g) => g.res) ? hs.games.length : hs.games.length - 1;
   hs.games.splice(after, 0, ...more);
-  hs.kept = hs.offers.map((o) => o.s);
   if (hs.step !== "games") (hs.step = "games"), (hs.top3 = []);
-  const nights = w.prospect?.nights ?? [];
-  if (!nights.length) return;
-  const line = Object.fromEntries(Object.entries(hs.stats ?? {}).map(([k, v]) => [k, v / Math.max(1, hs.gp ?? 1)]));
-  hs.games.filter((g) => g.res).forEach((g, i) => nights[i] && Object.assign(nights[i]!, nightDone(p, line, g.res![0] > g.res![1], g.str)));
-  delete w.prospect!.id;
-  hs.rs = Math.max(hs.rs, rsOf(starsOver(nights)));
 }
 
 /**
@@ -205,6 +214,8 @@ export function hsTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
     if (!hs.weekDone.drill) out.push(drillTodo(w, p, i));
     if (!hs.weekDone.choice && i > 0) out.push(choiceTodo(w, p, i));
     out.push({ id: `game:${i}`, kind: "game", title: `${g.home ? "vs" : "at"} ${g.opp}`, note: g.note });
+    // (Five games now: the rest of them can go by in one tap. The game itself stays first.)
+    if (isOpen(w) && offersNew()) out.push({ id: "skip", kind: "choice", title: "Skip ahead", note: "Games are simmed from your ratings.", options: [{ id: "season", label: "Sim the rest of the season", note: `${hs.games.length - i} game${hs.games.length - i === 1 ? "" : "s"} left` }] });
     return out;
   }
   if (hs.step === "visits") {
@@ -355,10 +366,10 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   const par = r.mode === "sim" ? [58, 16] : [66, 27];
   const scout = (r.grade - par[0]!) * 0.2 + clamp((r.stats["pts"] ?? 0) - par[1]!, -8, 22) * 0.24 + (r.won ? 1 : -0.5);
   if (isOpen(w) && offersNew()) {
-    const night: Night = { ...nightOf("nba", p.pos, r, GROWTH.hand), ...nightDone(p, r.stats, r.won, g.str) };
+    const night: Night = { ...nightOf("nba", p.pos, r, GROWTH.hand), ...nightDone(p, r.stats, r.won, g.str, r.mode === "sim") };
     const nights = (w.prospect ??= { nights: [] }).nights;
     nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length } : night);
-    hs.rs = rsOf(starsOver(nights));
+    hs.rs = Math.max(hs.floor ?? 0, rsOf(starsOver(nights)));
   } else if (isOpen(w)) {
     const night = nightOf("nba", p.pos, r, GROWTH.hand);
     (w.prospect ??= { nights: [] }).nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length } : night);

@@ -25,6 +25,8 @@ export interface HsState {
   /** New offers rule: the schools that took theirs back, and the ones he held before it came in (never taken). */
   pulled?: number[];
   kept?: number[];
+  /** Taken onto the new rule part way: his stars never go under what he had then. */
+  floor?: number;
   /** What he is playing through (new look): fewer minutes in the next game. */
   hurt?: string;
   school: string;
