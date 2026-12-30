@@ -41,6 +41,9 @@ function play(g: number, at: (n: number, b: Any, s: Any) => void, until = 300) {
 }
 const is = (e: string, me: string) => {
   const [k, m, by, , how] = e.split(":");
+  // (The word of a takeover that has no move of its own.)
+  const own = ({ "hot.block": "pancake", "main.block": "broken", "pure.block": "wide", "hot.catch": "escort", "main.catch": "call", "hot.shift": "frenzy", "pure.power": "pile", "hot.power": "drag" } as Any)[id];
+  if (own ? k === own : id === "pure.catch" && (k === "shook" || k === "step") && m === me) return true;
   return k === "cutback" || (k === "beat" && by === me && how === "2" && m === ({ "main.shift": "juke", "main.power": "power", "pure.shift": "hurdle" } as Any)[id]);
 };
 W.found = [];
@@ -53,7 +56,7 @@ if (!q.get("to")) {
       const step = sim.step;
       sim.step = function (this: Any) { const r = step.call(this); if (this === sim && !lane && sim.lane) lane = sim.ball.held === s.me.id ? 1 : 2; return r; };
       const done = b.down.report.bind(b.down);
-      b.down.report = () => { const r = sim.result; if (what.length || (lane === 2 && id === "main.eyes")) W.found.push({ g, n, at: what, run: sim.o.play.kind === "run", yds: r?.yards, los: sim.o.los, kind: r?.kind, t: +sim.t.toFixed(1), take: sim.o.take?.what }); return done(); };
+      b.down.report = () => { const r = sim.result; if (id === "main.block" && sim.o.take && sim.events.includes("broken") && (r?.target === s.me.id || sim.o.play.kind === "run")) what.push(-1); if (!sim.o.take) what.length = 0; if (what.length || (lane === 2 && id === "main.eyes")) W.found.push({ g, n, at: what, run: sim.o.play.kind === "run", yds: r?.yards, los: sim.o.los, kind: r?.kind, t: +sim.t.toFixed(1), take: sim.o.take?.what }); return done(); };
     });
   document.title = "done";
 } else {
@@ -76,7 +79,7 @@ if (!q.get("to")) {
         const e = sim.events.splice(0) as string[];
         if (e.length) (W.words ??= []).push(...e.map((x: string) => `${sim.t.toFixed(2)} ${x}`));
         for (const x of e) { const [k, , , who] = x.split(":"); if ((k === "beat" || k === "ko") && who) hit.add(who); }
-        st.events(sim, e.map(stageWord));
+        st.events(sim, e.map((x) => stageWord(x, sim.o.take)));
         const c = sim.byId.get(me), onD = s.job === "def", way = camFor(sim, onD, 0, h, w > h) as Any;
         if (!onD && (sim.phase === "pre" || sim.phase === "motion")) way.fx = (way.fx + c.x) / 2;
         if (close !== null) (spot = { x: c.x, y: c.y }), Object.assign(way, { fx: spot.x, fy: spot.y, back: N("back", 7.5), height: N("up", 3), ahead: 2, lift: 0, speed: 14, orbit: N("orbit", 0.35) });

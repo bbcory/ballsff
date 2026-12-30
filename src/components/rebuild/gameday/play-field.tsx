@@ -884,7 +884,7 @@ export function PlayField({
         react(e, s, onD, cb.current.buzz, ears ? none : plain, ears ? () => undefined : crowdBed);
       }
       for (const e of cb.current.early?.(s) ?? []) stage.current?.early(s, e);
-      stage.current?.events(s, s.arc ? frameEvents.map(stageWord) : frameEvents);
+      stage.current?.events(s, s.arc ? frameEvents.map((e) => stageWord(e, s.o.take)) : frameEvents);
       // The ball is up: show CATCH, with a ring that closes as it comes down (press as the ring meets the button).
       const up = !onD && s.phase === "air" && !!s.ball.air && (!cb.current.career || s.ball.air.to === cb.current.career.me);
       const mine = ballMine(s);

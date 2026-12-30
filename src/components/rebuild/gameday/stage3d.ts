@@ -2972,7 +2972,6 @@ export class Stage {
   private sees(sim: PlaySim, ev: string) {
     const t = sim.o.take, [word, a, b] = ev.split(":"), his = t ? sim.byId.get(t.by) : undefined;
     if (!t || !his) return;
-    this.marks?.said(sim, ev, (id) => this.rigs.get(id)?.hips(new THREE.Vector3()));
     const GRASS = 0x8fd47f, DUST = 0xd8c39a, STEEL = 0xdfe7f2, at = (id: string | undefined, high: number, n: number, col: number, fast = 6) => {
       const e = id ? sim.byId.get(id) : undefined;
       if (e) this.sparks.burst(e.x - HALF, high, -e.y, n, fast, col, 0.55, 16);
@@ -3128,7 +3127,7 @@ export class Stage {
   private marked(sim: PlaySim, cut: boolean, dt: number) {
     const t = sim.o.take;
     if (cut) this.marks?.clear();
-    if (!t || !/^(reel|wreck|frenzy|freight|bull|bully|reroute|sees)$/.test(t.what)) return void this.marks?.tick(sim, null, this.camera, dt);
+    if (!t || !/^(reel|wreck|frenzy|freight|ankles|dozer|cutback|angry|armor|extra|screen|slot|caller|bull|bully|reroute|sees)$/.test(t.what)) return void this.marks?.tick(sim, null, this.camera, dt);
     if (!this.marks) {
       this.marks = new TakeMarks(HALF, () => {
         // (Caught in a stride, as broad as a man in pads.)
@@ -3137,7 +3136,7 @@ export class Stage {
         legs.forEach((l, k) => ((l.rotation.x = k ? -0.75 : 0.6), ((l.children[1] as THREE.Group).rotation.x = k ? 0.5 : 1.1)));
         arms.forEach((a, k) => (a.rotation.x = k ? 0.8 : -0.8));
         return { mesh, mat };
-      });
+      }, (id) => this.rigs.get(id)?.start("stumble", 0.6));
       this.scene.add(this.marks.group);
     }
     const r = this.rigs.get(t.by), hips = r?.hips(_b1);
@@ -3275,6 +3274,8 @@ export class Stage {
     if (events.length && !sim.free && (parkField() || (this.career && arcadeFootball()))) void want("nfl-lay");
     for (const ev of events) {
       const shown = this.shownEarly.get(early(ev));
+      // (First of all: some words are done with before the end of this.)
+      this.marks?.said(sim, ev, (id) => this.rigs.get(id)?.hips(new THREE.Vector3()));
       if (shown !== undefined) {
         this.shownEarly.delete(early(ev));
         if (sim.t >= shown && sim.t - shown < 1.2) continue;
