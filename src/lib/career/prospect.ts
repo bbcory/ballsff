@@ -153,5 +153,5 @@ export function starsOver(nights: readonly Night[]): number {
   if (!list.length) return 2.3;
   // (Two nights say less than five: what they add or take is held back a little until there are more.)
   const sure = Math.min(1, 0.7 + 0.1 * all.length), mean = list.reduce((a, b) => a + b, 0) / list.length;
-  return Math.round(Math.max(2, Math.min(5, 3 + 1.6 * mean * sure)) * 10) / 10;
+  return Math.round(Math.max(2, Math.min(5, 2.9 + 1.6 * mean * sure)) * 10) / 10;
 }
