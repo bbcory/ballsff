@@ -113,6 +113,9 @@ interface Final {
 }
 const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
 
+/** A button's second line: what it does, for a word that doesn't say it. */
+const Why = ({ children }: { children: string }) => <span className={`block ${small("text-[9px]")} font-bold normal-case leading-none opacity-80`}>{children}</span>;
+
 /** What the buttons do. On the practice court they go straight to the game; online the far phone sends them. */
 export interface Pad {
   stick(dx: number, dy: number): void;
@@ -1662,6 +1665,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 26px)", touchAction: "none" }}
             >
               SCREEN
+              <Why>for him</Why>
             </button>
             <button
               type="button"
@@ -1676,6 +1680,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
             >
               CALL
+              <Why>for the ball</Why>
             </button>
           </>
         )}
@@ -1723,6 +1728,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
             >
               {lab ? lab.top : side ? "STEAL" : "PASS"}
+              {clean && side !== 0 && <Why>reach in</Why>}
               {!clean && <RateTag v={rate[0]} />}
             </button>
             <button
@@ -1737,6 +1743,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 138px)", touchAction: "none" }}
             >
               {lab ? lab.low : side ? "SWITCH" : "MOVE"}
+              {clean && lab?.low === "TAKE" && <Why>a charge</Why>}
               {!side && !clean && <RateTag v={rate[1]} />}
             </button>
           </>

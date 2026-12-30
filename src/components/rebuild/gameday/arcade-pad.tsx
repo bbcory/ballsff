@@ -33,7 +33,7 @@ export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air, inward
   const swap = one ? null : (
     <button type="button" onPointerDown={press((s) => s.switchDef())} className={`${now.swap ? `${main} shadow-[0_0_16px_var(--primary)]` : glass} h-[54px] w-[54px] ${small("text-[10px]")}`}>
       SWITCH
-      {now.swap && <Sub>closer</Sub>}
+      <Sub>{now.swap ? "closer" : "to the ball"}</Sub>
     </button>
   );
   if (now.mode === "run" && swipes) return hint ? <SwipeHint /> : null;
@@ -42,12 +42,15 @@ export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air, inward
       <div className="grid grid-cols-3 grid-rows-3 place-items-center" style={{ width: 196, height: 172 }}>
         <button type="button" onPointerDown={press((s) => s.truck())} className={`${main} col-start-2 row-start-1 h-[60px] w-[60px] text-[13px]`}>
           <Mark>●</Mark>POWER
+          <Sub>side</Sub>
         </button>
         <button type="button" onPointerDown={press((s) => s.juke(-1))} className={`${main} col-start-1 row-start-2 h-[62px] w-[62px] text-[13px]`} aria-label="Juke left">
           <Mark>■</Mark>‹ JUKE
+          <Sub>in front</Sub>
         </button>
         <button type="button" onPointerDown={press((s) => s.juke(1))} className={`${main} col-start-3 row-start-2 h-[62px] w-[62px] text-[13px]`} aria-label="Juke right">
           <Mark>■</Mark>JUKE ›
+          <Sub>in front</Sub>
         </button>
         <button type="button" onPointerDown={press((s) => s.spin())} className={`${second} col-start-2 row-start-2 h-[52px] w-[52px] text-[13px]`}>
           SPIN
@@ -55,6 +58,7 @@ export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air, inward
         <button type="button" onPointerDown={press((s) => (now.down === "hurdle" ? s.hurdle() : s.plunge()))} className={`${main} col-start-2 row-start-3 h-[60px] w-[60px] text-[12px]`}>
           <Mark>{now.down === "hurdle" ? "▲" : "▼"}</Mark>
           {now.down.toUpperCase()}
+          <Sub>{now.down === "hurdle" ? "dives low" : now.down === "dive" ? "for the line" : "no hit"}</Sub>
         </button>
       </div>
     );
