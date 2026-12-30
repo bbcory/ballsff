@@ -3,8 +3,8 @@
  * The engine (lib/career/talks.ts) decides everything; this screen only shows the table and hands back what he tapped. New look, behind TALKS.on.
  * Somebody who doesn't care: Let my agent handle it, Do it, Sign for me.
  */
-import { useState } from "react";
-import { ChevronRight, Minus, Plus } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Minus, Plus } from "lucide-react";
 import type { CareerPlayer } from "@/lib/career/contract";
 import { dollars } from "@/lib/career/deal";
 import { read, talk, type Act, type Facts, type Offer, type Rules, type Table, type Terms } from "@/lib/career/talks";
@@ -39,6 +39,18 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
   const only = table.offers.length === 1 ? table.offers[0]! : null;
   const open = table.offers.find((o) => o.t === (picked ?? table.answer?.t)) ?? only;
   // (picked -1: he went back to the list, so the last answer doesn't pull him in again. A new tap starts fresh.)
+  // (What each choice risks is said in the first talks of a career only: they are told apart by their seed, kept on the phone.)
+  const [first] = useState(() => {
+    try {
+      const key = `bb-talks-first:${me.id}`;
+      const was = localStorage.getItem(key);
+      if (was === null) localStorage.setItem(key, String(facts.seed));
+      return was === null || was === String(facts.seed);
+    } catch {
+      return false;
+    }
+  });
+  const risk = (say: string): ReactNode => first && <p className="-mt-1 text-center text-[13px] font-semibold leading-snug text-muted-foreground">{say}</p>;
   const act = (a: Act) => (haptic("medium"), setCounter(null), setAsk(false), setPicked(a.do === "counter" ? a.t : null), onActs([...acts, a]));
   const clubOf = (t: number) => [...facts.clubs, ...(facts.reserve ?? [])].find((c) => c.t === t);
 
@@ -93,18 +105,27 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
 
   // (A club that walked is off the table, so what it said is shown wherever he is.)
   const walked = table.answer?.outcome === "pulled" ? table.answer : null;
+  const asked = walked && [...acts].reverse().find((a): a is Extract<Act, { do: "counter" }> => a.do === "counter" && a.t === walked.t)?.terms;
   const gone = walked && (
     <div className="rx-panel mb-3 p-3" role="status">
       <p className="text-[15px]">
         {clubOf(walked.t)?.name}: “{walked.say}”
       </p>
       <p className="mt-1 text-[15px] font-bold">{CAME.pulled}</p>
+      {asked && (
+        <p className="mt-1 text-[14px] text-muted-foreground">
+          You asked for more than they had: {years(asked.years)}, {dollars(asked.perYear)} a year, {dollars(asked.guaranteed)} guaranteed.
+        </p>
+      )}
     </div>
   );
   const wait = table.ways.includes("wait") && (
-    <button type="button" onClick={() => act({ do: "wait" })} className={other}>
-      <b>Wait for a better call</b>
-    </button>
+    <>
+      <button type="button" onClick={() => act({ do: "wait" })} className={other}>
+        <b>Wait for a better call</b>
+      </button>
+      {risk("A team may move on, and whoever stays offers less.")}
+    </>
   );
 
   if (ask)
@@ -126,7 +147,7 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
     const lim = rules;
     const top = (t: Terms) => Math.round(lim.gtdMax * t.perYear * t.years);
     const set = (next: Terms) => (haptic("light"), setCounter({ ...next, guaranteed: Math.min(next.guaranteed, top(next)) }));
-    const row = (label: string, shown: string, theirs: string, down: number, up: number, now: number, floor: number, cap: number, put: (v: number) => Terms) => (
+    const row = (label: string, shown: string, theirs: string, down: number, up: number, now: number, floor: number, cap: number, put: (v: number) => Terms, mark = false) => (
       <div className="rx-panel mt-2.5 flex items-center gap-3 p-3">
         <button type="button" aria-label={`Less: ${label}`} disabled={now <= floor} onClick={() => set(put(Math.max(floor, now - down)))} className="rb-ghost flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border disabled:opacity-30">
           <Minus className="h-5 w-5" aria-hidden />
@@ -134,7 +155,10 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
         <p className="min-w-0 flex-1 text-center">
           <span className="block text-[13px] font-semibold uppercase text-muted-foreground">{label}</span>
           <strong className="block font-display text-3xl leading-none">{shown}</strong>
-          <span className="block text-[12px] text-muted-foreground">they offered {theirs}</span>
+          <span className="block text-[12px] text-muted-foreground">
+            they offered {theirs}
+            {mark && <em className="ml-1.5 inline-block rounded-full border border-current px-1.5 text-[11px] font-bold uppercase not-italic text-foreground">Firm</em>}
+          </span>
         </p>
         <button type="button" aria-label={`More: ${label}`} disabled={now >= cap} onClick={() => set(put(Math.min(cap, now + up)))} className="rb-ghost flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border disabled:opacity-30">
           <Plus className="h-5 w-5" aria-hidden />
@@ -146,7 +170,7 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
       <Page title="Your counter" onBack={() => setCounter(null)}>
         {agentLine(open.suggested.say)}
         {row("Years", String(counter.years), String(o.years), 1, 1, counter.years, lim.years[0], lim.years[1], (v) => ({ ...counter, years: v }))}
-        {row("A year", dollars(counter.perYear), dollars(o.perYear), lim.step, lim.step, counter.perYear, lim.min, lim.max, (v) => ({ ...counter, perYear: v }))}
+        {row("A year", dollars(counter.perYear), dollars(o.perYear), lim.step, lim.step, counter.perYear, lim.min, lim.max, (v) => ({ ...counter, perYear: v }), open.firm)}
         {row("Guaranteed", dollars(counter.guaranteed), dollars(o.guaranteed), lim.step, lim.step, counter.guaranteed, 0, top(counter), (v) => ({ ...counter, guaranteed: v }))}
         <p className="mt-3 text-center text-[15px] font-bold" aria-live="polite">
           {FIT[read(table, open.t, counter)]}
@@ -191,6 +215,7 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
           <button type="button" onClick={() => act({ do: "take", t: open.t })} className={main}>
             {rookie ? "Sign" : "Take it"}
           </button>
+          {!rookie && risk("Ends the talks: you won't hear what else was out there.")}
           {!rookie && !open.final && open.roundsLeft > 0 && (
             <button type="button" onClick={() => (haptic("light"), setCounter({ years: open.suggested.years, perYear: open.suggested.perYear, guaranteed: open.suggested.guaranteed }))} className={other}>
               <b>Counter</b>
@@ -212,15 +237,30 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
     <Page title="Offers" onBack={onBack}>
       {gone}
       {agentLine(table.offers.length ? table.hand.say : acts.at(-1)?.do === "tryout" ? "The tryout didn't get you a deal. We keep going." : walked ? "That was the only one. We keep going." : "The phone hasn't rung.")}
-      <div className="cr-offers grid gap-3" data-arcade={arcade}>
+      {/* Side by side, the same line of each at the same height, so they compare at a glance. */}
+      <div className={`cr-offers grid items-stretch gap-2 ${table.offers.length === 2 ? "grid-cols-2" : "grid-cols-3"}`} data-arcade={arcade}>
         {table.offers.map((o) => (
-          <button key={o.t} type="button" onClick={() => (haptic("light"), setPicked(o.t))} className="cr-offer" style={{ "--cr-o": clean(o.color) } as React.CSSProperties}>
-            <span className="cr-offer-top">
-              <b>{o.name}</b>
-              <ChevronRight className="h-5 w-5 shrink-0 opacity-70" aria-hidden />
+          <button key={o.t} type="button" onClick={() => (haptic("light"), setPicked(o.t))} className="cr-offer flex min-w-0 flex-col items-center !px-1.5 !pb-3 text-center" style={{ "--cr-o": clean(o.color) } as React.CSSProperties}>
+            <b className="flex min-h-[2.6em] items-center font-display text-[17px] uppercase leading-tight">{o.name}</b>
+            {(
+              [
+                [dollars(o.terms.perYear), "a year"],
+                [String(o.terms.years), o.terms.years === 1 ? "year" : "years"],
+                [dollars(o.terms.guaranteed), "guaranteed"],
+              ] as const
+            ).map(([n, what]) => (
+              <span key={what} className="mt-2 block">
+                <strong className="block font-display text-[22px] leading-none">{n}</strong>
+                <span className="block text-[11px] text-muted-foreground">{what}</span>
+              </span>
+            ))}
+            <span className="mt-2 flex flex-col items-center gap-1">
+              {o.chips.map((c) => (
+                <em key={c} className="rounded-full border border-current px-1.5 py-0.5 text-[10px] font-bold uppercase not-italic leading-tight">
+                  {c}
+                </em>
+              ))}
             </span>
-            {nums(o.terms)}
-            {o.chips.length > 0 && <span className="cr-offer-why">{o.chips.join(" · ")}</span>}
           </button>
         ))}
       </div>

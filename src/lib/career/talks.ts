@@ -208,6 +208,9 @@ function handOf(f: Facts, seats: Seat[], waited: number): Table["hand"] {
   const best =
     [...why].sort((a, b) => (who === "them" ? a[0] - b[0] : b[0] - a[0]))[0]?.[1] ??
     "nothing stands out";
+  // (Even: both sides are said, his best and theirs.)
+  const mine = [...why].sort((a, b) => b[0] - a[0]).find((x) => x[0] > 0)?.[1];
+  const theirs = [...why].sort((a, b) => a[0] - b[0]).find((x) => x[0] < 0)?.[1];
   return {
     who,
     say:
@@ -215,7 +218,7 @@ function handOf(f: Facts, seats: Seat[], waited: number): Table["hand"] {
         ? `You have the upper hand: ${best}.`
         : who === "them"
           ? `They do: ${best}.`
-          : `It's even: ${best}.`,
+          : `It's even: ${mine && theirs ? `${mine}, but ${theirs}` : best}.`,
   };
 }
 
