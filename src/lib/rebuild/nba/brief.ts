@@ -94,7 +94,7 @@ export function raceLine(save: NbaSave, t: number): string {
   const seven = order[6]!;
   const eleven = order[10];
   if (me.seed <= 6) return me.seed === 1 ? `${games(gap(me, order[1]!))} clear at the top.` : `${games(gap(me, seven))} clear of the play-in.`;
-  if (me.seed <= 10) return `${games(gap(six, me))} out of a guaranteed playoff spot${eleven ? (arcadeOn() && gap(me, eleven) === 0 ? ", level with 11th" : `, ${gap(me, eleven)} ahead of 11th`) : ""}.`;
+  if (me.seed <= 10) return `${games(gap(six, me))} out of a guaranteed playoff spot${eleven ? (gap(me, eleven) === 0 ? ", level with 11th" : `, ${gap(me, eleven)} ahead of 11th`) : ""}.`;
   return `${games(gap(ten, me))} out of the play-in.`;
 }
 
