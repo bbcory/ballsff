@@ -32,6 +32,7 @@ import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { easeFor, JumpSettings, moveOn, sidesMode, starsIn, startRole, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
+import { KICK_HAND } from "@/lib/rebuild/play/kick-hand";
 import { ScoreBug } from "./hud";
 import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
 import { nextDefRole, takeRole } from "./calls";
@@ -341,6 +342,7 @@ export function JumpInGame({
         {kicking && w?.kind === "fourth" && (
           <KickMeter
             kind={kicking}
+            hand={KICK_HAND.on && arcade}
             dist={fg}
             kpw={Number(kpw)}
             kac={Number(kac)}

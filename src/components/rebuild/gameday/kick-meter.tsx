@@ -7,8 +7,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { haptic } from "@/lib/haptics";
 import { fgGood, fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib/rebuild/play/kick";
+import { RING, strike, XP_YARDS, type Pull } from "@/lib/rebuild/play/kick-hand";
 
 import type { Kit } from "./draw";
+import { KickByHand } from "./kick-by-hand";
 import { kickUnit } from "./kick-unit";
 import { isSideways } from "./sideways";
 import type { Lineup } from "@/lib/rebuild/depth";
@@ -34,7 +36,10 @@ export function KickMeter({
   onDone,
   onCancel,
   scene,
+  hand = false,
 }: {
+  /** A field goal or extra point by pull and release instead of the two taps (kick-hand.ts). Never between two phones. */
+  hand?: boolean | undefined;
   /** Show the kick on the 3D field: uniforms and where the ball is (yards from your own goal line). Without it, only the meter shows. */
   scene?: { kit: Kit; yl: number; /** Arcade look: the real men (kick-unit.ts). */ who?: { off: Lineup; def: Lineup } | undefined } | undefined;
   kind: "fg" | "punt" | "onside";
@@ -60,6 +65,9 @@ export function KickMeter({
   done.current = onDone;
   const need = kind === "fg" ? Math.min(1, fgNeed(dist, kpw)) : 0;
   const win = kind === "fg" ? fgWindow(dist, kac) : kind === "onside" ? ONSIDE.aim : 0.25;
+  const byHand = hand && kind === "fg";
+  /** By hand: the pull is real, the run-up starts. */
+  const wound = useRef(false);
 
   useEffect(() => {
     let raf = 0;
@@ -113,6 +121,8 @@ export function KickMeter({
       let prev = performance.now();
       let clock = 0;
       let called = false;
+      let swung = false;
+      let woundAt = 0;
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop);
         if (!st) return;
@@ -121,14 +131,21 @@ export function KickMeter({
         clock += dt;
         if (cv.width !== Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1))) st.resize(cv.clientWidth, cv.clientHeight, Math.min(2, devicePixelRatio || 1));
         const f = flight.current;
+        // (By hand: the leg is already on its way when the thumb lets go, so the ball leaves at once.)
+        if (wound.current && !swung && (f || (woundAt += dt) >= RING.time - 0.22)) {
+          swung = true;
+          st.play("K", "kick", 0.5);
+        }
         let camY = kind === "fg" ? -10 : -15;
         if (f) {
           const was = f.t;
           f.t += dt;
-          if (was === 0) st.play("K", "kick", 0.5);
+          if (was === 0 && !swung) st.play("K", "kick", 0.5);
           const res = kind === "fg" ? fgGood(dist, kpw, kac, f.k) : null;
           const net = kind === "punt" ? puntNet(kpw, f.k) + 5 : 0;
-          const dur = kind === "fg" ? 1.9 : 2.7;
+          // (An extra point is over quickly: every touchdown has one.)
+          const quick = byHand && dist <= XP_YARDS;
+          const dur = kind === "fg" ? (quick ? 1.2 : 1.9) : 2.7;
           const t = Math.max(0, f.t - 0.22);
           const k = Math.min(1, t / dur);
           // Where it ends up: through the uprights, wide of them, or short and into the end zone turf.
@@ -145,7 +162,7 @@ export function KickMeter({
             camY = Math.min(-15 + Math.max(0, ball.y) * 0.4, Math.max(-15, far - 45));
           }
           if (t > dur * (kind === "fg" ? 0.78 : 1) && !called && (called = true)) setCall(kind === "fg" ? (res?.good ? "IT'S GOOD" : res?.why === "short" ? "SHORT" : res?.why === "wide left" ? "WIDE LEFT" : "WIDE RIGHT") : `${Math.max(5, Math.min(75, net))}-YARD PUNT`);
-          if (t > dur + 0.9 && !f.sent) {
+          if (t > dur + (quick ? 0.4 : 0.9) && !f.sent) {
             f.sent = true;
             done.current(f.k);
           }
@@ -166,6 +183,20 @@ export function KickMeter({
 
   // Turned sideways the meter sits at the right, so the kick is in view beside it.
   const wide = isSideways() || (typeof window !== "undefined" && window.innerWidth > window.innerHeight);
+  const release = (p: Pull) => {
+    unlockGameSound();
+    sfx.hit();
+    setStep("done");
+    stepRef.current = "done";
+    const k = strike(p), sent = { power: Math.round(k.power * 1000) / 1000, aim: Math.round(k.aim * 1000) / 1000 };
+    if (has3d && gl.current) flight.current = { t: wound.current ? 0.22 : 0, k: sent, sent: false };
+    else onDone(sent);
+  };
+  const simIt = () => {
+    stepRef.current = "done";
+    setStep("done");
+    onDone(null);
+  };
   const tap = () => {
     unlockGameSound();
     if (step === "aim") {
@@ -192,7 +223,8 @@ export function KickMeter({
           <span className="animate-in zoom-in-75 fade-in rounded-2xl bg-background/85 px-5 py-2 font-display text-4xl duration-200">{call}</span>
         </div>
       )}
-      <div className={`relative w-full rounded-2xl border border-border ${wide ? "max-w-[320px] p-3" : "max-w-sm p-4"} transition-opacity duration-300 ${has3d ? "bg-background/85 backdrop-blur-md" : "bg-background"} ${step === "done" && has3d ? "pointer-events-none opacity-0" : ""}`}>
+      {byHand && step !== "done" && <KickByHand title={dist <= XP_YARDS ? "Extra point" : `${dist}-yard field goal`} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} />}
+      <div className={`${byHand ? "hidden " : ""}relative w-full rounded-2xl border border-border ${wide ? "max-w-[320px] p-3" : "max-w-sm p-4"} transition-opacity duration-300 ${has3d ? "bg-background/85 backdrop-blur-md" : "bg-background"} ${step === "done" && has3d ? "pointer-events-none opacity-0" : ""}`}>
         <div className="flex items-baseline justify-between">
           <div className="font-display text-2xl">{kind === "fg" ? `${dist}-yard field goal` : kind === "onside" ? "Onside kick" : "Punt"}</div>
           <div className="text-xs tabular-nums text-muted-foreground">{left}s</div>
