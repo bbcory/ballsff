@@ -520,9 +520,9 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   // (First the side of the corner house, then the gym: 118 feet of brick, the doors in the middle, five steps up.)
   // (In the shade by day, like the gym beside it: lifted the same way.)
   const shade = night ? 1 : 1.6;
-  F.wall([26, 0.5, 2], [26, 0.5, 40], 13, L.creamBay[0]!, { cell: 4, k: shade });
+  F.wall([26, 0.5, 2], [26, 0.5, 40], 13, L.coralPlain, { cell: 4, k: shade });
   await rest();
-  flats([26, 0, 2], [26, 0, 40], 13.5, 2, 11, 3, L.creamBay, 0.5, 4, shade);
+  flats([26, 0, 2], [26, 0, 40], 13.5, 2, 11, 3, L.coralBay, 0.5, 4, shade);
   await rest();
   F.wall([70, 0, 2], [26, 0, 2], 36, L.brickPlain, { cell: 6 });
   block({ x0: 26, x1: 70, y0: 0, y1: 36, z0: 2, z1: 40 });
