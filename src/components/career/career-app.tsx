@@ -35,7 +35,7 @@ import { AfterGame } from "./after";
 import { teamVars } from "./bits";
 import { ContractTalks } from "./contract-talks";
 import { TalksScreen } from "./talks-screen";
-import { TALKS } from "@/lib/career/talks";
+import { TALKS as CONTRACT_TALKS } from "@/lib/career/talks";
 import { DraftNight } from "./draft-night";
 import { Farewell } from "./farewell";
 import { SeasonPage } from "./season-page";
@@ -230,7 +230,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const now = kit.world.now(save.world, p);
   const team = now.team;
   // (Contract talks: new look, behind their switch. Football only for now.)
-  const talks = TALKS.on && arcade && todo?.kind === "contract" ? (kit.world.talks?.(save.world, p) ?? null) : null;
+  const talks = CONTRACT_TALKS.on && arcade && todo?.kind === "contract" ? (kit.world.talks?.(save.world, p) ?? null) : null;
   const colors = { c: team?.c ?? "#2a2724", c2: team?.c2 ?? "#d9b45b", word: team?.ab ?? p.last };
   // (Off: what the new story still wants to ask waits until it is on again.)
   const known = save.storyMode === "off" ? save.story.queue.filter((q) => !isTale(q)) : save.story.queue;
