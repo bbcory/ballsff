@@ -25,6 +25,8 @@ import { Hands } from "./hands";
 /** "Jr." is not a name to call him by: the word before it is. */
 const surnameOf = (n: string) => n.replace(/ (Jr\.?|Sr\.?|II|III|IV|V)$/, "").split(" ").slice(-1)[0] ?? "";
 /** "1 yard", "-2 yards". */
+/** "for 12", "for no gain", "and lost 2": never "for -2". */
+const gained = (n: number) => (n > 0 ? `for ${n}` : n < 0 ? `and lost ${-n}` : "for no gain");
 const yds = (n: number) => `${n} ${Math.abs(n) === 1 ? "yard" : "yards"}`;
 
 export type Job = "qb" | "skill" | "def";
@@ -396,7 +398,7 @@ export class CareerDown {
         line = r.yards >= 5 ? `Took off for ${r.yards}.` : "Scrambled.";
         if (this.read) {
           score = clamp(score + this.read * 0.4, -1, 2.8);
-          line = this.read > 0 ? `Right read. You kept it for ${r.yards}.` : `The end was waiting for you. ${yds(r.yards)}.`;
+          line = this.read > 0 ? `Right read. You kept it ${gained(r.yards)}.` : `The end was waiting for you. ${yds(r.yards)}.`;
           if (this.read > 0) (grow("men", 0.5), this.bump("qb.read"));
         }
         grow("run", clamp(r.yards / 8, 0, 1.2));
@@ -405,7 +407,7 @@ export class CareerDown {
         const done = r.kind === "pass";
         const read = ring === 2 ? 0.7 : ring === 1 ? 0.1 : -0.8;
         score = read + (done ? 0.5 + clamp(r.air / 30, 0, 0.7) + clamp((r.yards - r.air) / 40, 0, 0.3) : ring === 2 ? -0.2 : -0.1) + (r.td ? 1 : 0);
-        line = done ? (ring === 2 ? `Hit ${last(r.target)} open for ${r.yards}.` : `Fit it in to ${last(r.target)} for ${r.yards}.`) : ring === 0 ? `Forced it to ${last(r.target)} in coverage.` : `Incomplete to ${last(r.target)}.`;
+        line = done ? (ring === 2 ? r.yards > 0 ? `Hit ${last(r.target)} open for ${r.yards}.` : `Hit ${last(r.target)} open, ${r.yards ? `and he lost ${-r.yards}` : "but he got nowhere"}.` : `Fit it in to ${last(r.target)}${r.yards > 0 ? ` for ${r.yards}` : r.yards ? `, and he lost ${-r.yards}` : ", but he got nowhere"}.`) : ring === 0 ? `Forced it to ${last(r.target)} in coverage.` : `Incomplete to ${last(r.target)}.`;
         if (done) {
           grow("pass", 0.8 + (ring === 1 ? 0.3 : 0));
           grow("arm", Math.min(1.2, Math.max(0, r.air) / 22) + (this.movingAtThrow ? 0.4 : 0));
@@ -450,7 +452,7 @@ export class CareerDown {
           const yac = r.yards - r.air;
           const tough = Object.keys(this.feats).some((k) => /^catch\.(jump|traffic|dive|onehand|toe)$/.test(k));
           score = 0.9 + (tough ? 0.6 : 0) + clamp(yac / 12, 0, 0.9) + clamp(r.air / 40, 0, 0.5) + cuts + (r.td ? 1 : 0);
-          line = tough ? `Tough catch for ${r.yards}.` : yac >= 8 ? `Caught it and ran for ${r.yards}.` : `Caught it for ${r.yards}.`;
+          line = tough ? `Tough catch ${gained(r.yards)}.` : yac >= 8 ? `Caught it and ran ${gained(r.yards)}.` : `Caught it ${gained(r.yards)}.`;
           grow("rec", 1 + (tough ? 0.5 : 0) + cuts);
           if (yac >= 5) grow("run", clamp(yac / 12, 0, 1));
           this.bump("rec.catch");
