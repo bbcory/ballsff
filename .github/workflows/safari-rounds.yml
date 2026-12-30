@@ -14,8 +14,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: final-blitz-time-3, n: 1, sport: football, stutter: 1, only: hot.blitz, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
-          - { kind: takes, version: final-rim-pics-3, n: 1, sport: basketball, only: hot.def, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: cross, version: look-13, n: 1, crossings: "0", faces: 1, hour: "13", sha: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
+          - { kind: cross, version: look-18, n: 1, crossings: "0", faces: 1, hour: "18", sha: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
+          - { kind: cross, version: look-22, n: 1, crossings: "0", faces: 1, hour: "22", sha: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
+          - { kind: load, version: look-coral, n: 1, times: 6, start: coral, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, sha2: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
+          - { kind: cross, version: look-ten-live, n: 1, crossings: "10", sha: 38c841621541b559066c0e3ff7d1108ee221aa8a }
+          - { kind: cross, version: look-ten-new, n: 1, crossings: "10", sha: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
+          - { kind: smooth, version: look-field, n: 1, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, sha2: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -182,6 +187,16 @@ jobs:
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: STEPS=${{ matrix.steps }} FACES=${{ matrix.faces }} HOUR=${{ matrix.hour }} CROSSINGS=${{ matrix.crossings || '30' }} SNAP=${{ matrix.snap }} bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/cross.log"
+      - name: Walking on Field, in turns
+        if: matrix.kind == 'smooth'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          for n in 1 2 3; do
+            WALKTIME=1 CROSSINGS=0 bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots/a" 2>&1 | sed "s/^SUMMARY /SUMMARY A$n /" | tee -a "$RUNNER_TEMP/smooth.log"
+            WALKTIME=1 CROSSINGS=0 bun tool/scripts/crash-rounds/cross.ts "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/b" 2>&1 | sed "s/^SUMMARY /SUMMARY B$n /" | tee -a "$RUNNER_TEMP/smooth.log"
+          done
       - name: Every street by day and by night
         if: always() && matrix.tour
         timeout-minutes: 25
@@ -210,7 +225,7 @@ jobs:
             walked=$(grep "^WALKED" gate.log | sed 's/^WALKED //' | tr '\n' ';')
             msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~$walked~"
           fi
-          for f in tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log night.log rooms-day.log rooms-night.log takes.log games.log appopen.log slow.log deep.log cold.log street.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
+          for f in tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log night.log rooms-day.log rooms-night.log takes.log smooth.log games.log appopen.log slow.log deep.log cold.log street.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
           for h in day night gym-day gym-night blink; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not|.*Gym Street|blink|north)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
           echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-6000)"
       - uses: actions/upload-artifact@v4
