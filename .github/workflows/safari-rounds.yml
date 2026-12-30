@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: load, version: live-vs-faster, n: 1, times: 6, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 2cf528c2d35865eaf8f1b9c2a3d498dc1137c4ba }
+          - { kind: load, version: live-vs-f765, n: 1, times: 6, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: f765208776ef27caca750adca11db96c7b0b85aa }
+          - { kind: slow, version: live-vs-f765, n: 1, times: 3, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: f765208776ef27caca750adca11db96c7b0b85aa }
           - { kind: slow, version: b28-vs-2cf, n: 1, times: 3, sha: b28c0ec9584fff9b9b9f95854140a63fabe6b124, sha2: 2cf528c2d35865eaf8f1b9c2a3d498dc1137c4ba }
     steps:
       - uses: actions/checkout@v4
