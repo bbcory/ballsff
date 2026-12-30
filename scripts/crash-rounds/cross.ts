@@ -165,6 +165,7 @@ if (process.env["FACES"]) {
   await to(0, -12, 15000); await to(12, -31, 20000); await faces("rack");
   await to(0, -50, 20000); await to(13, -80, 25000); await faces("cage");
   await to(-6, -115, 25000); await to(-31, -115, 30000, "", (q) => q.z > 0);
+  await to(-6, -115, 20000); await to(0, -90, 20000);
   await to(0, 10, 20000); await to(7, -6, 20000); await faces("gym-near");
   await to(0, -20, 20000); await to(11, -42, 20000); await faces("gym");
   // (Then back over Coral Street into Field Street.)

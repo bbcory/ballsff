@@ -14,8 +14,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: steps-court-before, n: 1, sport: basketball, steps: 1, sha: e8e4bc57a23db2f64b24e4698cc27e4114089f04 }
-          - { kind: cross, version: steps-street-before, n: 1, crossings: 0, steps: 1, sha: e8e4bc57a23db2f64b24e4698cc27e4114089f04 }
+          - { kind: cross, version: light-new-08, n: 1, crossings: 0, faces: 1, hour: "8", sha: b5c4312f5a4c42528b9de0ae9f7efb1a0ee1a04f }
+          - { kind: cross, version: light-old-08, n: 1, crossings: 0, faces: 1, hour: "8", sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
+          - { kind: cross, version: light-new-13, n: 1, crossings: 0, faces: 1, hour: "13", sha: b5c4312f5a4c42528b9de0ae9f7efb1a0ee1a04f }
+          - { kind: cross, version: light-old-13, n: 1, crossings: 0, faces: 1, hour: "13", sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
+          - { kind: cross, version: light-old-18, n: 1, crossings: 0, faces: 1, hour: "18", sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
+          - { kind: cross, version: light-new-22, n: 1, crossings: 0, faces: 1, hour: "22", sha: b5c4312f5a4c42528b9de0ae9f7efb1a0ee1a04f }
+          - { kind: cross, version: light-old-22, n: 1, crossings: 0, faces: 1, hour: "22", sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
     steps:
       - uses: actions/checkout@v4
         with:
