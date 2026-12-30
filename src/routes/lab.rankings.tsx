@@ -8,8 +8,6 @@ import { playoffLabel, tiers, type LabPlayer } from "@/lib/lab";
 import { rosRanks } from "@/lib/lab-boards";
 import { ShapeRadar, ValueCurve } from "@/components/charts/kit";
 import { ApprovedRankings } from "@/components/creator/approved-rankings";
-import { useQuery } from "@tanstack/react-query";
-import { getGuestLab } from "@/lib/guest-lab.functions";
 
 export const Route = createFileRoute("/lab/rankings")({
   head: () => ({
@@ -35,12 +33,12 @@ function RankingsPage() {
   // Same overall rest-of-season order (kickers and defenses left out) as the saved weekly snapshot, so arrows compare like with like.
   const overall = useMemo(() => new Map(rosRanks(pool?.players ?? []).map((r) => [r.player.id, r.rank])), [pool]);
   const [cmp, setCmp] = useState<LabPlayer[]>([]);
-  const clock=useQuery({queryKey:['guest-lab',preset],queryFn:()=>getGuestLab({data:{preset}}),staleTime:60_000});
+  // (Until Dec 30, 2026 this screen also downloaded the whole signed-out Lab copy, 4 MB, only to learn the week while its own list loaded.)
   const list = useMemo(() => {
     const all = (pool?.players ?? []).filter((p) => pos === "ALL" ? p.pos !== "K" && p.pos !== "DEF" : p.pos === pos);
     return mode === "week" ? [...all].sort((a, b) => b.week - a.week) : all;
   }, [pool, pos, mode]);
-  if (poolLoading || !pool) return <div><PageTitle title="Rankings" sub="BB Sports analysts"/>{clock.data&&<ApprovedRankings season={clock.data.pool.season} week={clock.data.pool.week} kind={mode==='week'?'week':'ros'} preset={preset}/>}<Loading /></div>;
+  if (poolLoading || !pool) return <div><PageTitle title="Rankings" sub="BB Sports analysts"/><Loading /></div>;
   const grouped = mode === "ros" ? tiers(list.slice(0, 80)) : [list.slice(0, 80)];
   return (
     <ShareFrame title="Rankings" sub={league ? `Using ${league.name}'s scoring.` : "Pick a scoring style below."}>

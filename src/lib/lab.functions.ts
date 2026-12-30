@@ -14,13 +14,10 @@ export const getLabPool = createServerFn({ method: "POST" })
     playoffWeeks: Array.isArray(d?.playoffWeeks) ? d.playoffWeeks.slice(0, 4).map(Number) : null,
   }))
   .handler(async ({ data, context }): Promise<LabPool> => {
-    const { buildPool, fetchAppLeague } = await import("./lab.server");
+    const { buildPool, appLeaguePoolContext } = await import("./lab.server");
     if (data.leagueKey?.startsWith("app:")) {
-      const id = data.leagueKey.slice(4);
-      const league = await fetchAppLeague(context.userId, id);
-      const { data: settings, error } = await context.supabase.from("league_settings").select("scoring_json, projection_source").eq("league_id", id).maybeSingle();
-      if (error) throw new Error("Unable to load your league's scoring rules.");
-      return buildPool(league.scoring, { rules: settings?.scoring_json as unknown as import("./league-settings").ScoringRules | null, useApp: settings?.projection_source !== "feed", playoffWeeks: league.playoffWeeks ?? null });
+      const c = await appLeaguePoolContext(context.userId, data.leagueKey.slice(4));
+      return buildPool(c.scoring, { rules: c.rules, useApp: c.useApp, playoffWeeks: c.playoffWeeks });
     }
     return buildPool(data.scoring, { playoffWeeks: data.playoffWeeks });
   });
@@ -252,9 +249,20 @@ export const createLabPoll = createServerFn({ method: "POST" })
 export const getLabIntel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { scoring?: Partial<LabScoring> | null }) => d ?? {})
-  .handler(async ({ data }): Promise<import("./lab-boards").LabIntel> => {
-    const { buildIntel } = await import("./lab-intel.server");
-    return buildIntel(data.scoring ?? null);
+  .handler(async ({ data }): Promise<import("./lab-intel-pack").PackedCore> => {
+    // Packed, and without the week-by-week extra stats: those are getLabIntelExtra, asked for beside this one
+    // (lab-intel-pack.ts; components/lab/lab-context.tsx puts them together).
+    const { intelCore } = await import("./lab-intel.server");
+    return intelCore(data.scoring ?? null);
+  });
+
+/** The other half of the Lab's facts: snaps, red zone and the advanced stats by week, packed. */
+export const getLabIntelExtra = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { scoring?: Partial<LabScoring> | null }) => d ?? {})
+  .handler(async ({ data }): Promise<import("./lab-intel-pack").PackedExtra | null> => {
+    const { intelExtra } = await import("./lab-intel.server");
+    return intelExtra(data.scoring ?? null);
   });
 
 /** Implied vs actual team totals for a week, game by game. */
