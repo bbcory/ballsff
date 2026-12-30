@@ -52,7 +52,7 @@ function Field({ now, colors, look, onThere }: { now: { current: Now }; colors: 
     const at = gl.current;
     if (!at) return;
     let cv: HTMLCanvasElement = at, dead = false, raf = 0, st: Stage | null = null, back: (() => void) | undefined;
-    const us = { c: colors.c, c2: colors.c2, nick: "", ab: colors.word }, them = { c: "#d8d5cc", c2: "#2b3240", nick: "", ab: colors.word }, kits = [kitFor(us, them, { c: us.c, ab: us.ab }), kitForDefense(us, them, { c: us.c, ab: us.ab })];
+    const us = { c: colors.c, c2: colors.c2, nick: "Practice", ab: colors.word }, them = { c: "#d8d5cc", c2: "#2b3240", nick: "Practice", ab: colors.word }, kits = [kitFor(us, them, { c: us.c, ab: us.ab }), kitForDefense(us, them, { c: us.c, ab: us.ab })];
     const cones: THREE.Object3D[] = [], sled = { o: null as THREE.Object3D | null };
     let prev = performance.now(), was: Scene | null = null, clock = 0, n = 0, jumped: Act | null = null;
     const loop = (t0: number) => {
@@ -74,14 +74,15 @@ function Field({ now, colors, look, onThere }: { now: { current: Now }; colors: 
       else if (sled.o) st.take3d(sled.o);
       st.looks = look;
       // (The buttons stand on the lower half: he is seen above them.)
-      st.aim({ ...s.shot, lift: cv.clientWidth > cv.clientHeight ? 0 : cv.clientHeight * 0.17, speed: 5 }, dt, cut || n < 2);
+      st.aim({ ...s.shot, lift: cv.clientWidth > cv.clientHeight ? 0 : cv.clientHeight * 0.13, speed: 5 }, dt, cut || n < 2);
       st.frame(s.sim, kits[s.onD ? 1 : 0]!, { clock, shake: 0, toGo: 0, side: s.onD && s.shot.flip ? "d" : "o", me: "me-1", plain: true }, dt);
       if (w.act && w.act !== jumped && w.jump) (jumped = w.act), st.play("me-1", w.jump, 0.6);
-      if (++n === 3) there.current();
+      // (Seen, not only there: the paints are still being mixed for the first few seconds.)
+      if (st.up && ++n === 3) there.current();
     };
     raf = requestAnimationFrame(loop);
     // (Never held up by it: no field after a few seconds, and it goes on without.)
-    const late = window.setTimeout(() => there.current(), 5000);
+    const late = window.setTimeout(() => there.current(), 20000);
     void import("@/components/rebuild/gameday/stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
       if (dead) return;
       if (!m.canStage()) return void there.current();
@@ -144,7 +145,7 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
   const box = (
     <div className="rebuild gmd fixed inset-0 z-[1000] overflow-hidden text-foreground" style={{ touchAction: "manipulation", background: `color-mix(in oklab, ${colors.c} 40%, var(--background))` }}>
       <Field now={now} colors={colors} look={look} onThere={() => setStage((s) => (s === "load" ? "ready" : s))} />
-      <div className={`pointer-events-none absolute inset-0 bg-background transition-opacity duration-500 ${stage === "load" ? "opacity-100" : "opacity-0"}`} />
+      <div className={`pointer-events-none absolute inset-0 grid bg-background transition-opacity duration-500 place-items-center text-[15px] text-muted-foreground ${stage === "load" ? "opacity-100" : "opacity-0"}`}>Loading the field…</div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-background via-background/70 to-transparent" />
       <header className="absolute inset-x-3 top-[max(env(safe-area-inset-top),12px)] flex items-start justify-between gap-3 rounded-2xl border-2 border-border bg-background/85 px-4 py-2.5">
         <div className="min-w-0">
@@ -163,7 +164,7 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
         </button>
       </header>
       {stage === "seen" && last !== undefined && (
-        <div className="pointer-events-none absolute inset-x-0 top-[24%] flex justify-center" role="status">
+        <div className="pointer-events-none absolute inset-x-0 top-[17%] flex justify-center" role="status">
           <span className={`jump-slam jp-result px-4 py-1.5 font-display text-[1.9rem] uppercase leading-none ${last >= 0.5 ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground"}`}>{wordFor(drill, last >= 0.5)}</span>
         </div>
       )}

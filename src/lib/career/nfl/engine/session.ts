@@ -12,6 +12,7 @@
  *
  * Pure and seeded. No drawing.
  */
+import { boxGrade, GRADES } from "../../fair";
 import { BIG, bigDay, cutsOn } from "./cuts";
 import { DUELS, type Stance } from "@/lib/rebuild/play/duel";
 import { Rotation, WHY, type Why } from "./rotation";
@@ -825,7 +826,10 @@ export class CareerSession {
     // (Snaps nobody played are scored on the old scale, so they are moved over to this one.)
     const mean = (hand + sim.sum * (1 - share) * 0.8 + simN * (HAND[this.pos] - PAR[this.job])) / Math.max(1, this.reports.length + simN);
     // (Dressed and never got in: nothing to grade him on, good or bad.)
-    const grade = this.reports.length + this.simSnaps > 0 ? gradeOf(this.pos, mean) : 62;
+    const plays = this.reports.length + this.simSnaps > 0 ? gradeOf(this.pos, mean) : 62;
+    // (The new look, when it is switched on: half of it is his box score. Less for a man who was hardly out there.)
+    const box = GRADES.honest && this.arcade ? boxGrade(this.pos, stats) : null, half = 0.5 * Math.min(1, (this.reports.length + this.simSnaps) / 40);
+    const grade = box === null ? plays : Math.round(plays * (1 - half) + box * half);
     // Growth: what he did by hand in full, what was simulated at the smaller rate.
     const by: Record<string, number> = {};
     for (const r of this.reports) for (const g of r.growth) by[g.group] = (by[g.group] ?? 0) + g.amount;
@@ -833,7 +837,7 @@ export class CareerSession {
     for (const g of lineGrowth(this.job, simStats, this.simSnaps)) by[g.group] = (by[g.group] ?? 0) + g.amount * 0.7;
     // How well he played scales what he takes from it (an A game the lot, an ordinary one 85%, a poor one 70%), then
     // each group is brought to the size the simulated-careers check asks for (growth.ts GAIN).
-    const quality = playQuality(grade);
+    const quality = playQuality(plays);
     const growth = Object.entries(by).map(([group, amount]) => ({ group, amount: Math.round(amount * quality * gainOf(this.pos, group, this.ask.player.age) * 100) / 100 })).filter((g) => g.amount > 0);
     const feats: Record<string, number> = {};
     for (const r of this.reports) for (const [k, v] of Object.entries(r.feats)) feats[k] = (feats[k] ?? 0) + v;

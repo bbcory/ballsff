@@ -33,7 +33,7 @@ const WORDS: Record<string, [string, string]> = {
 };
 export const wordFor = (drill: string, ok: boolean) => (WORDS[drill] ?? ["Good", "Missed"])[ok ? 0 : 1];
 
-const LOS = 40, TURN = Math.PI;
+const TURN = Math.PI;
 /** The way a pick goes across the field (a drill is seen from behind him, so left is left). */
 const way = (pick: string | undefined) => (pick === "Left" || pick === "Out" ? -1 : 1);
 
@@ -44,10 +44,12 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     ents.push(m);
     return m;
   };
-  const ball = { x: 20, y: 0, z: 0, held: null as string | null, air: null as unknown };
-  const line = (o = true, d = true) => {
-    for (let i = 0; o && i < 5; i++) add(`OL${i}`, `OL${i}`, "o", 16 + i * 2, -0.7, String(61 + i * 3));
-    for (let i = 0; d && i < 4; i++) if (!(drill === "getoff" && i === 0)) add(`DL${i}`, `DL${i}`, "d", 17 + i * 2, 0.9, String(90 + i));
+  // (Out of sight where nobody needs one.)
+  const ball = { x: 20, y: -70, z: 0, held: null as string | null, air: null as unknown };
+  /** The two lines, `off` yards to one side. */
+  const line = (off = 0) => {
+    for (let i = 0; i < 5; i++) add(`OL${i}`, `OL${i}`, "o", 16 + off + i * 2, -0.7, String(61 + i * 3));
+    for (let i = 0; i < 4; i++) if (!(drill === "getoff" && i === 0)) add(`DL${i}`, `DL${i}`, "d", 17 + off + i * 2, 0.9, String(90 + i));
   };
   const at = (id: string) => ents.find((e) => e.id === id)!;
   /** He goes that way at that speed (yards a second); standing still he keeps facing where he did. */
@@ -64,11 +66,12 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     const k = Math.min(1, t / dur);
     ball.held = null;
     (ball.x = from[0] + (to[0] - from[0]) * k), (ball.y = from[1] + (to[1] - from[1]) * k), (ball.z = 1.6 + 4 * peak * k * (1 - k));
-    ball.air = k < 1 ? { x0: from[0], y0: from[1], x1: to[0], y1: to[1], t, dur, peak, to: "", kind: "lob" } : null;
+    ball.air = k < 1 && drill !== "hands" ? { x0: from[0], y0: from[1], x1: to[0], y1: to[1], t, dur, peak, to: "", kind: "lob" } : null;
     return k >= 1;
   };
-  let phase: PlaySim["phase"] = "pre", cones: [number, number][] = [], sled: Scene["sled"] = null;
-  let shot: Shot = { fx: 20, fy: -3, back: 8, height: 4.6, ahead: 9, flip: false };
+  if (/^(getoff|keys|qb-read|rb-hole)$/.test(drill)) ball.y = -0.6;
+  let phase: PlaySim["phase"] = drill === "hands" ? "live" : "pre", cones: [number, number][] = [], sled: Scene["sled"] = null;
+  let shot: Shot = { fx: 20, fy: -3.5, back: 6.2, height: 4.2, ahead: 9, flip: false };
   let step: Scene["step"] = () => undefined;
 
   if (drill === "rb-hole") {
@@ -85,7 +88,7 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
   } else if (drill === "hands") {
     const coach = add("QB", "QB", "o", 20, 13, "7", TURN), him = add("me-1", "WR1", "o", 20, 0, me.j ?? "");
     ball.held = "QB";
-    shot = { fx: 20, fy: 1, back: 7, height: 3.6, ahead: 8, flip: false };
+    shot = { fx: 20.6, fy: 0.6, back: 5.4, height: 3.4, ahead: 8, flip: false };
     step = (dt, _t, _c, act) => {
       if (!act) return;
       phase = "air";
@@ -101,7 +104,7 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     const man = add("WR1", "WR1", "o", 29, 9, "11"), him = add("me-1", "QB", "o", 20, -5, me.j ?? "");
     add("CB1", "CB1", "d", 31.5, 11, "24");
     ball.held = "me-1";
-    shot = { fx: 22, fy: -3, back: 8, height: 5, ahead: 12, flip: false };
+    shot = { fx: 22.4, fy: -3.4, back: 6.6, height: 4.6, ahead: 12, flip: false };
     step = (dt, _t, _c, act) => {
       phase = act ? "air" : "live";
       for (const e of ents) if (/^(OL|DL)/.test(e.id)) go(e, 0, 0, dt, e.side === "o" ? "block" : "rush", e.side === "o" ? 0 : TURN);
@@ -117,16 +120,16 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     const him = add("me-1", me.p === "WR" || me.p === "TE" ? "WR1" : "RB", "o", 20, -5, me.j ?? "");
     cones = [[20, 1.6], [15.5, 4], [24.5, 4], [17.5, 7.5], [22.5, 7.5]];
     if (drill === "cuts" && me.p === "RB") ball.held = "me-1";
-    shot = { fx: 20, fy: -2, back: 8, height: 4.4, ahead: 8, flip: false };
+    shot = { fx: 20, fy: -1.5, back: 6.4, height: 4, ahead: 8, flip: false };
     step = (dt, t, _c, act) => {
       phase = "run";
       if (act?.pick) go(him, way(act.pick) * 6.5, 3, dt);
       else go(him, 0, t < 0.75 ? 6 : Math.max(0, (0.3 - him.y) * 1.2), dt);
     };
   } else if (drill === "routes") {
-    const him = add("me-1", "WR1", "o", 15, -4, me.j ?? ""), corner = add("CB1", "CB1", "d", 15.6, 4, "24", TURN, "cover");
-    cones = [[15, 1.8]];
-    shot = { fx: 17, fy: -2, back: 8.5, height: 5, ahead: 9, flip: false };
+    const him = add("me-1", "WR1", "o", 19, -4, me.j ?? ""), corner = add("CB1", "CB1", "d", 19.6, 4, "24", TURN, "cover");
+    cones = [[19, 1.8]];
+    shot = { fx: 19.3, fy: -1.5, back: 6.8, height: 4.4, ahead: 9, flip: false };
     step = (dt, t, _c, act) => {
       phase = "live";
       const to: [number, number] = act?.pick === "Post" ? [3.4, 6] : [way(act?.pick) * 6.8, 0.6];
@@ -139,16 +142,18 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
   } else if (drill === "mirror") {
     const him = add("me-1", "CB1", "d", 20, 0, me.j ?? "", 0, "cover"), man = add("WR1", "WR1", "o", 20, 4.2, "11", TURN);
     const cue = rep.kind === "react" ? way(rep.cue) : 1;
-    shot = { fx: 20, fy: 0.5, back: 7, height: 3.8, ahead: 7, flip: false };
+    shot = { fx: 20, fy: 0.3, back: 5.6, height: 3.5, ahead: 7, flip: false };
     step = (dt, _t, c, act) => {
       phase = "live";
       go(man, c >= 0 && c < 0.9 ? cue * 5.5 : 0, 0, dt, "run", TURN);
       go(him, act?.pick ? way(act.pick) * 5.5 : 0, 0, dt, "cover", 0);
     };
   } else if (drill === "getoff") {
-    line();
-    const him = add("me-1", "DL0", "d", 14.6, 1, me.j ?? ""), qb = add("QB", "QB", "o", 20, -5, "9");
-    shot = { fx: 16.5, fy: 1, back: 7, height: 4, ahead: 7, flip: true };
+    // (The camera stays in the middle third of the field: so does he.)
+    line(4);
+    ball.x = 24;
+    const him = add("me-1", "DL0", "d", 18.6, 1, me.j ?? ""), qb = add("QB", "QB", "o", 24, -5, "9");
+    shot = { fx: 19, fy: 0.8, back: 5.8, height: 3.7, ahead: 7, flip: true };
     step = (dt, _t, c, act) => {
       if (c >= 0 || act) {
         phase = "live";
@@ -161,7 +166,7 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     line();
     const him = add("me-1", "LB1", "d", 20, 5, me.j ?? "", TURN, "cover"), qb = add("QB", "QB", "o", 20, -4.6, "9"), rb = add("RB", "RB", "o", 22, -5.4, "28"), te = add("TE", "TE", "o", 26, -0.7, "86");
     const says = rep.kind === "read" ? rep.shows : "", run = rep.kind === "read" && rep.right === "Run", fake = /fakes the handoff/.test(says), pull = /guard pulls/.test(says) ? "OL1" : /pulling center/.test(says) ? "OL2" : null;
-    shot = { fx: 20, fy: 5, back: 7, height: 5.4, ahead: 9, flip: true };
+    shot = { fx: 20, fy: 4.6, back: 5.8, height: 4.8, ahead: 9, flip: true };
     ball.held = "QB";
     step = (dt, t, _c, act) => {
       // (The first second of the play, and there it stops until he has called it.)
@@ -186,10 +191,8 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     add("LB1", "LB1", "d", 17, 4.6, "54", TURN, "cover"), add("LB2", "LB2", "d", out ? 30 : 23, 4.6, "52", TURN, "cover");
     const deep: [number, number][] = /middle of the field/.test(says) ? [[20, 14], [25, 6]] : rolls ? [[14, 12], [26, 12]] : out ? [[13, 14], [24, 6]] : /wide, shoulders/.test(says) ? [[9, 12], [31, 12]] : /level at 10/.test(says) ? [[14, 10], [26, 10]] : [[14.5, 12], [25.5, 12]];
     const [s1, s2] = deep.map(([x, y], i) => add(`S${i + 1}`, `S${i + 1}`, "d", x, y, i ? "32" : "29", TURN, "cover")) as [Man, Man];
-    shot = { fx: 20, fy: -5, back: 6.5, height: 6.4, ahead: 14, flip: false };
-    ball.held = null;
+    shot = { fx: 20, fy: -5, back: 5.8, height: 6, ahead: 14, flip: false };
     step = (dt, t) => {
-      phase = "live";
       go(him, 0, 0, dt, "set", 0);
       if (rolls) go(s2, 0, t > 0.5 && s2.y > 5.5 ? -5 : 0, dt, "cover", TURN), go(s1, t > 0.5 && s1.x < 20 ? 4.5 : 0, 0, dt, "cover", TURN);
       if (bail) for (const c of [c1, c2]) go(c, 0, t > 0.5 && c.y < 7 ? 3.6 : 0, dt, "cover", TURN);
@@ -198,7 +201,7 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     const par = rep.kind === "rhythm" ? rep.par : 30, run = drill === "forty", from = run ? -20 : -2, him = add("me-1", me.p === "TE" || me.p === "RB" ? "TE" : "DL0", "o", 20, from, me.j ?? "", 0, run ? "set" : "block");
     if (!run) sled = { x: 20, y: from + 1.5 };
     if (run) cones = [0, 10, 20].flatMap((y): [number, number][] => [[17.5, y - 20], [22.5, y - 20]]).concat([[17.5, 20], [22.5, 20]]);
-    shot = { fx: 20, fy: from, back: run ? 8 : 7, height: 4, ahead: 7, flip: false, orbit: run ? 0.25 : 0.75 };
+    shot = { fx: run ? 20 : 19.4, fy: from, back: run ? 6.4 : 5.8, height: 3.7, ahead: 7, flip: false, orbit: run ? 0.25 : 0.75 };
     step = (dt, _t, _c, _act, taps) => {
       phase = taps ? "live" : "pre";
       const to = from + (run ? 40 : 11) * Math.min(1.15, taps / par), v = Math.max(0, Math.min(run ? 10 : 5, (to - him.y) * 4));
@@ -209,15 +212,26 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
   } else {
     // The bench and the two jumps: him alone, in front of everybody. (The jump itself is a move of the stage's: drill-field.tsx.)
     const him = add("me-1", me.p, "o", 20, -2, me.j ?? "");
-    shot = { fx: 20, fy: -2, back: 6, height: 3, ahead: 5, flip: false, orbit: 0.5 };
+    shot = { fx: 20, fy: -2, back: 5, height: 2.8, ahead: 5, flip: false, orbit: 0.5 };
     step = (dt, _t, _c, act) => {
       phase = act ? "live" : "pre";
       go(him, 0, drill === "broad" && act && act.t < 0.5 ? (act.ok ? 6 : 3) : 0, dt, "set", 0);
     };
   }
+  // (Where he goes across the field, the picture goes with him, a little behind.)
+  if (/^(cuts|cone|shuttle|routes|mirror)$/.test(drill)) {
+    const own = step, from = ents.find((e) => e.id === "me-1")!, x0 = from.x;
+    step = (dt, t, cue, act, taps) => {
+      const was = from.x;
+      own(dt, t, cue, act, taps);
+      if (Math.abs(from.x - x0) < 9) shot.fx += (from.x - was) * 0.6;
+    };
+  }
   // (A new rep starts from its own spot: a hair to one side each time, so two in a row never look like one picture that jumped.)
   shot.fx += ((n % 3) - 1) * 0.35;
   const byId = new Map(ents.map((e) => [e.id, e])), mine = byId.get("me-1")!;
-  const fake = { o: { los: LOS, look: "man", play: { read: "" } }, ents, byId, ball, get phase() { return phase; }, result: null, userDef: null, targets: [], rings: {}, skill: [], qb: byId.get("QB") ?? mine, events: [], pressure: 0, free: null, t: 0 };
+  const fake = { o: { los: shot.flip ? 22 : 30, look: "man", play: { read: "" } }, ents, byId, ball, get phase() { return phase; }, result: null, userDef: null, targets: [], rings: {}, skill: [], qb: byId.get("QB") ?? mine, events: [], pressure: 0, free: null, t: 0,
+    // (What the stage asks a real down.)
+    carrier: () => (ball.held ? byId.get(ball.held) : undefined), blockMan: () => null, guide: () => null, routePath: () => [], runPath: () => [], rushes: () => false, zoneOf: () => null, hunters: () => [], feetIn: () => true, mightLand: () => false };
   return { sim: fake as unknown as PlaySim, shot, get cones() { return cones; }, get sled() { return sled; }, step, onD };
 }
