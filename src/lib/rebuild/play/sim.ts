@@ -3871,6 +3871,16 @@ export class PlaySim {
       if (this.drag) sp = Math.min(sp, this.drag.speed);
       const runs = this.rule(carrier.id).run;
       if (runs) ({ sp, accel: carrier.accel } = runs({ sp, accel: carrier.accel }, this.ctx(carrier)));
+      // (Moves the Chains: he turns up the field, and lays out for the last of it.)
+      const goal = this.rule(carrier.id).past !== undefined ? this.takeMemo["past"] : undefined, short = (goal ?? 0) - carrier.y;
+      if (goal !== undefined && this.diveT <= 0) {
+        this.dirVec = [0, 1];
+        if (short <= 2.8 && this.t - this.caughtAt > 0.12) {
+          this.diveT = clamp(short / (carrier.top * 1.2), 0.14, 0.4);
+          [carrier.vx, carrier.vy] = [0, Math.max(3, carrier.vy)];
+          this.events.push("dive");
+        }
+      }
       const diving = this.diveT > 0;
       if (diving) {
         // Laid out: straight ahead the way he was heading, a little faster than he runs.
@@ -3906,7 +3916,7 @@ export class PlaySim {
       if (diving) {
         // A dive ends the play where he lands (or where he's touched).
         const touched = this.ents.find((e) => e.side === "d" && e.stun <= 0 && dist(e.x, e.y, carrier.x, carrier.y) < 0.9);
-        if (this.diveT <= 0 || (touched && !this.takeMemo["past"])) return this.finish({ kind, yards: Math.round(carrier.y), air, target: carrier.id, by: touched?.id, td: false, note: "Dives forward" });
+        if (this.diveT <= 0 || (touched && goal === undefined)) return this.finish({ kind, yards: Math.round(carrier.y), air, target: carrier.id, by: touched?.id, td: false, note: "Dives forward" });
         return;
       }
       if (this.arc) {
@@ -5055,10 +5065,10 @@ export class PlaySim {
     // (Moves the Chains: forward, down, and past it.)
     const past = this.rule(r.id).past, need = (this.o.togo ?? 0) - r.y;
     if (past !== undefined && this.grabKind === 0 && need > 0 && need <= past && this.o.los + (this.o.togo ?? 0) < 100) {
-      [r.vx, r.vy, r.stun, this.secureT] = [0, 2, 0, 0];
-      this.diveT = clamp((need + 0.6) / (r.top * 1.2), 0.12, 0.75);
-      this.takeMemo["past"] = 1;
-      this.events.push("dive");
+      r.stun = 0;
+      this.secureT = Math.min(this.secureT, 0.08);
+      this.caughtAt = this.t + this.secureT;
+      this.takeMemo["past"] = r.y + need + 0.6;
       this.takeSaid("take:chains");
     }
   }

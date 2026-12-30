@@ -53,8 +53,8 @@ export const REC = {
   backline: { puts: 3, toes: 4, from: 80, sure: 0.5, back: 1.6, reach: 0.55 },
   /** Uncoverable: how long the man who pressed him is a step behind (seconds). */
   loose: { late: 0.42 },
-  /** Moves the Chains: caught no farther short of the marker than this (yards) he falls past it. */
-  chains: { short: 6 },
+  /** Moves the Chains: caught no farther short of the marker than this (yards) he falls past it; on the way there he is brought down this much less often (times). */
+  chains: { short: 6, held: 0.15 },
   /** Velcro, Vise Grip: how much of the help under the ball still counts, how much surer he is; and the most of his speed he keeps. */
   grip: { help: 0.4, sure: 0.12, keeps: 0.3 },
   /** House Call: how much faster with nobody ahead of him. */
@@ -238,7 +238,7 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
   // Separation: his edge is the one he has always had with it. Only the picture is new, and it comes when the break is won (the engine's own `shook:`).
   gap: {},
   loose: { instead: true, loose: REC.loose.late },
-  chains: { instead: true, moment: (_, { sim }) => !!sim.takeMemo["past"], past: REC.chains.short },
+  chains: { instead: true, moment: (_, { sim }) => !!sim.takeMemo["past"], past: REC.chains.short, tackle: (p, _, { sim }) => (sim.takeMemo["past"] ? p * REC.chains.held : p) },
   grip: {
     instead: true,
     moment: came,
