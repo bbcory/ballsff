@@ -1581,7 +1581,7 @@ function bodyMat(
       // A bright edge from behind and above, so he stands out from anything.
       .replace(
         "#include <opaque_fragment>",
-        (gold ? GOLDEN.light : "") + "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n" + EDGE_GLSL + "#include <opaque_fragment>",
+        (gold ? GOLDEN.light : "") + "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n" + EDGE_GLSL + "outgoingLight = max( outgoingLight, vec3( 0.0 ) );\n#include <opaque_fragment>",
       );
   };
   m.customProgramCacheKey = () => `${st ? `arcade-6-${st.key}` : "arcade-6"}+${[...worn].sort().join(".")}`;
