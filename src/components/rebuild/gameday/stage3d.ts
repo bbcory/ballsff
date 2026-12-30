@@ -4940,12 +4940,22 @@ export class Stage {
     if (men.length) partPads(men, dt);
     NOWHERE[0] = NOWHERE[1] = 0;
     for (const m of men) (m.rig.root.position.x += m.part[0]), (m.rig.root.position.z += m.part[1]);
-    // The arms of those who miss him slide along him.
+    // The arms of those who miss him slide along him. So do a stiff arm on the man it meets, and, with the ball in the air, a defender's arms on the one it is thrown to.
+    const to = live && sim.ball.air ? sim.byId.get(sim.ball.air.to) : undefined, goes = to && this.rigs.get(to.id);
+    const gap = (a: Rig, b: Rig) => Math.hypot(a.root.position.x - b.root.position.x, a.root.position.z - b.root.position.z);
     for (const e of sim.ents) {
       const rig = this.rigs.get(e.id);
       if (!rig) continue;
       // (The runner's own arms, when a knee comes up high: past his leg, not through his pants.)
-      if (rig === him) rig.armsOff(up && e.pose !== "down" && !/^(tk|ly|th|ct|cl)/.test(rig.doing) ? his : null, dt, true);
+      if (rig === him) {
+        let foe: Rig | undefined;
+        if (/^stiff/.test(rig.doing)) for (const x of sim.ents) { const r = x.side !== e.side ? this.rigs.get(x.id) : undefined; if (r && gap(r, rig) < (foe ? gap(foe, rig) : 1.8)) foe = r; }
+        rig.armsOff(foe ? foe.bars() : up && e.pose !== "down" && !/^(tk|ly|th|ct|cl)/.test(rig.doing) ? his : null, dt, !foe);
+      }
+      if (to && goes && e.side !== to.side) {
+        rig.armsOff(!rig.lying && !/^(tk|ko|ly)/.test(rig.doing) && gap(rig, goes) < 1.8 ? goes.bars() : null, dt);
+        continue;
+      }
       if (!it || e.side === it.side) continue;
       const past = /^tkWh/.test(rig.doing), miss = up && (past ? rig.through < 0.6 : !rig.lying && !/^(tk\w+[bcd]|sack|ly|rb|ko|th)/.test(rig.doing)) && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 6;
       rig.armsOff(miss ? his : null, dt);
