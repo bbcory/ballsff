@@ -2928,7 +2928,9 @@ export class Stage {
     const air = sim.ball.air;
     if (sim.o.take?.what === "moon" && air) {
       // Its shadow runs under it, and the spot it is coming down on closes in.
-      this.ring(sim.ball.x, sim.ball.y, 0.75, 0x000000, 0.5, true);
+      // (Flat and soft, the kind that lies under a man's feet: a filled ring has a dark edge and a clear middle, and read as a glass egg.)
+      if (this.arena) this.arena.rings.add(sim.ball.x, sim.ball.y, 1.1, 0x000000, 0.6, 2);
+      else this.ring(sim.ball.x, sim.ball.y, 0.75, 0x000000, 0.5, true);
       this.ring(air.x1, air.y1, 1.4, 0xcfe4ff, 0.95);
       this.ring(air.x1, air.y1, 1.4 + (1 - air.t / air.dur) * 4, 0xcfe4ff, 0.55);
     }
