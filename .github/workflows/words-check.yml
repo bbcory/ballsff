@@ -1,0 +1,31 @@
+# A look at one small fix on GitHub while the PC is busy: types, the touched tests, and the basketball team check again. Not for the app.
+name: Words check
+on:
+  push:
+    branches: ["claude/words-check"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Types
+        run: bun x --package @typescript/native-preview tsgo --noEmit -p tsconfig.json
+      - name: Tests
+        if: always()
+        run: bun x vitest run src/lib/career/nba src/lib/career/tale/ride.test.ts
+      - name: Audit
+        if: always()
+        run: bun x vitest run src/lib/career/zz-audit-hoops.test.ts 2>&1 | tee audit.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-after
+          path: audit.log
