@@ -1561,9 +1561,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 type="button"
                 title={COVER_HINT[p]}
                 onPointerDown={() => (pad.current.callCover(cover === p ? "man" : p), setHand(false))}
-                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "h-11 min-w-11 text-[12px]" : "h-9 text-[11px]"} ${cover === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
+                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "min-h-11 min-w-11 max-w-[230px] py-1 text-left text-[12px]" : "h-9 text-[11px]"} ${cover === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
               >
                 {COVER_NAME[p]}
+                {clean && <Why>{COVER_HINT[p]}</Why>}
               </button>
             ))}
           </div>
@@ -1576,9 +1577,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 type="button"
                 title={PLAY_HINT[p]}
                 onPointerDown={() => (pad.current.callPlay(play === p ? "motion" : p), setHand(false))}
-                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "h-11 min-w-11 text-[12px]" : "h-9 text-[11px]"} ${play === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
+                className={`pointer-events-auto rounded-lg border px-2.5 font-semibold leading-tight backdrop-blur ${clean ? "min-h-11 min-w-11 max-w-[230px] py-1 text-left text-[12px]" : "h-9 text-[11px]"} ${play === p ? "border-foreground bg-foreground text-background" : "border-border bg-background/75"}`}
               >
                 {PLAY_NAME[p]}
+                {clean && <Why>{PLAY_HINT[p]}</Why>}
               </button>
             ))}
           </div>
@@ -1699,6 +1701,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
           >
             {boxable ? "BOX OUT" : "POST UP"}
+            {boxable && <Why>for the board</Why>}
           </button>
         )}
         {/* What the thumbs do with his back to him, for as long as he is posting. */}
