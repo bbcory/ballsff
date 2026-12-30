@@ -65,6 +65,14 @@ describe("the coach's fourth down", { timeout: 120_000 }, () => {
       expect(seen, pos).toBeLessThanOrEqual(were);
     }
   });
+  it("a game begun before the coach kicked shows the kicks it has, and plays on as it was", () => {
+    const s = new CareerSession(footAsk(pack, "QB", 2, "full"), {}), rng = makeRng(2);
+    s.arcade = [0, 0];
+    let seen = 0;
+    for (let b = s.next(), i = 0; b && i < 300; b = s.next(), i++) (seen += b.kicks?.length ?? 0), s.done(autoDown(b.down, 0.6, rng));
+    expect(seen).toBeGreaterThan(2);
+    expect(s.game.plays).toEqual(game("QB", 2, false).plays);
+  });
   it("reads the extra point and the kickoff the way they were written down", () => {
     const at = { q: 1, t: 500, o: 0 as const, dn: 1, tg: 10, yl: 40, y: 0 }, ko = (txt: string, x: object = {}) => small({ ...at, k: "ko", txt, ...x }, 0);
     const after = [{ ...at, k: "xp" as const, txt: "K. Bell extra point is good" }, { ...at, k: "ko" as const, txt: "K. Bell kicks off, touchback" }];
