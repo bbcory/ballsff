@@ -94,6 +94,8 @@ W.pics = async (pos: string, take: string, g: number, k0: number, times: number[
       let side = 0;
       st.look.render = (...x: Any[]) => {
         if (!side) return;
+        // (`on` = game: as one sees it in the game, from the playing camera.)
+        if (on === "game") return draws(...x);
         const c = st.camera, man = on ? st.rigs.get(sim.ents.find((e: Any) => e.role === on || e.id === on)?.id)?.root.position : null, men = sim.ents.filter((e: Any) => e.role.startsWith("OL")).map((e: Any) => st.rigs.get(e.id).root.position), mx = men.reduce((a: number, p: Any) => a + p.x, 0) / men.length, mz = men.reduce((a: number, p: Any) => a + p.z, 0) / men.length;
         c.clearViewOffset?.();
         c.fov = side === 1 ? 34 : 40;
