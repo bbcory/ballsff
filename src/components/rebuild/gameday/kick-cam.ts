@@ -1,0 +1,101 @@
+/**
+ * Where the camera stands for a kick (KICKING piece E): behind the kicker, with the ball in the air, under the posts, on the
+ * man who gets it. A few cuts per kind, picked by `seed`, so it is not always the same. Numbers only; nothing here draws.
+ *
+ * All places are the kick unit's (kick-unit.ts): x across (20 = middle), y yards from the line, toward where he kicks.
+ */
+import type { CamWant } from "./stage3d";
+
+/** THE SWITCH: off, the kicks are seen exactly as before. */
+export const KICK_CAMS = { on: false };
+
+export type CamKind = "fg" | "xp" | "punt" | "kickoff" | "onside";
+export type CutName = "behind" | "flight" | "side" | "posts" | "returner";
+
+export interface KickShot {
+  kind: CamKind;
+  /** Where the foot meets the ball (y). */
+  from: number;
+  /** Seconds in the air. */
+  hang: number;
+  /** The posts' y (kicks at goal). */
+  posts: number;
+  /** Any whole number that is the same for the same kick. */
+  seed: number;
+}
+
+export interface Spot {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Which cuts, and from what part of the flight each one runs. */
+export const SCRIPTS: Record<CamKind, readonly (readonly (readonly [number, CutName])[])[]> = {
+  fg: [
+    [[0, "behind"], [0.45, "posts"]],
+    [[0, "behind"]],
+    [[0, "behind"], [0.3, "side"], [0.65, "posts"]],
+  ],
+  // (An extra point is quick: one look.)
+  xp: [[[0, "behind"]]],
+  punt: [
+    [[0, "behind"], [0.3, "side"], [0.65, "returner"]],
+    [[0, "behind"], [0.5, "returner"]],
+    [[0, "behind"], [0.25, "flight"], [0.65, "returner"]],
+  ],
+  kickoff: [
+    [[0, "behind"], [0.25, "flight"], [0.65, "returner"]],
+    [[0, "behind"], [0.3, "side"], [0.65, "returner"]],
+    [[0, "behind"], [0.45, "returner"]],
+  ],
+  onside: [[[0, "behind"], [0.3, "side"]], [[0, "behind"]]],
+};
+
+/** Which cut at `t` seconds after the foot (before it: below nothing). */
+export function cutAt(s: KickShot, t: number): { name: CutName; cut: number } {
+  const all = SCRIPTS[s.kind], script = all[Math.abs(Math.trunc(s.seed)) % all.length]!;
+  let cut = 0;
+  for (let i = 1; i < script.length; i++) if (t >= script[i]![0] * s.hang) cut = i;
+  return { name: script[cut]![1], cut };
+}
+
+const atGoal = (k: CamKind) => k === "fg" || k === "xp";
+
+/** The camera for this moment. `man`: who is under it (punt, kickoff). A new `cut` is a new shot: snap to it. */
+export function kickCam(s: KickShot, t: number, ball: Spot, man?: { x: number; y: number }): { want: CamWant; cut: number; name: CutName } {
+  const { name, cut } = cutAt(s, t);
+  const want = (w: Partial<CamWant> & Pick<CamWant, "fx" | "fy" | "back" | "height" | "ahead">): CamWant => ({ pan: 1, flip: false, lift: 0, speed: 12, lookUp: 0, ...w });
+  let w: CamWant;
+  if (name === "behind") {
+    // (Over the men behind the line, looking where it goes; once it is up, after it with the eyes.)
+    // (Twelve back: nearer, the ball on the tee was under the picture on a phone held sideways.)
+    const fy = s.from, back = 12, up = t > 0;
+    const look = atGoal(s.kind) ? s.posts : s.from + 34;
+    w = want({ fx: 20, fy, back, height: 4.2,ahead: up ? Math.max(10, ball.y - fy) : look - fy, lookUp: up ? Math.max(1.5, ball.z * 0.85) : atGoal(s.kind) ? 3.2 : 1.5 });
+  } else if (name === "flight") {
+    w = want({ fx: ball.x, fy: ball.y, back: 14, height: Math.max(6, ball.z + 2.5), ahead: 4, lookUp: ball.z });
+  } else if (name === "side") {
+    // (From beyond the sideline, level with the ball.)
+    w = want({ fx: 20, fy: ball.y, back: 30, height: 8, ahead: 0, orbit: Math.PI / 2, round: true, lookUp: ball.z * 0.8 });
+  } else if (name === "posts") {
+    // (Behind the posts, in front of the net, looking at the ball as it comes.)
+    const back = 9;
+    w = want({ fx: ball.x, fy: s.posts, back, height: 5.6, ahead: s.posts - ball.y, flip: true, lookUp: ball.z });
+  } else {
+    const m = man ?? ball;
+    // (Past him, looking back up the field: at the ball while it is high, at him once it is his.)
+    w = want({ fx: m.x, fy: m.y, back: 10, height: 4.6, ahead: (m.y - ball.y) * 0.8, flip: true, lookUp: Math.max(1, ball.z * 0.7) });
+  }
+  return { want: w, cut, name };
+}
+
+/** Where `want` puts the camera and what it looks at (the same sums as the stage's, without its easing). */
+export function cameraOf(w: CamWant): { at: Spot; look: Spot } {
+  const side = w.flip ? -1 : 1, orbit = w.orbit ?? 0, x = 20 + (w.fx - 20) * (w.pan ?? 0.55);
+  const at = { x: x + Math.sin(orbit) * w.back, y: w.fy - side * Math.cos(orbit) * w.back, z: w.height };
+  const look = w.round
+    ? { x: x - Math.sin(orbit) * w.ahead, y: w.fy + side * Math.cos(orbit) * w.ahead, z: w.lookUp ?? 0 }
+    : { x, y: w.fy + side * w.ahead, z: w.lookUp ?? 0 };
+  return { at, look };
+}
