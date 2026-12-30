@@ -1115,9 +1115,13 @@ ${HAIR_GLSL}${NOISE}${MOUTH_FN}
 float beardRound( vec3 q ) { return 0.2 * ( beardAt( q, 0.0, 0.0 ) + beardAt( q + vec3( 0.007, 0.0, 0.0 ), 0.0, 0.0 ) + beardAt( q - vec3( 0.007, 0.0, 0.0 ), 0.0, 0.0 ) + beardAt( q + vec3( 0.0, 0.006, 0.0 ), 0.0, 0.0 ) + beardAt( q - vec3( 0.0, 0.006, 0.0 ), 0.0, 0.0 ) ); }
 /** Fine hairs, longer than they are wide. */
 float hairs( vec3 q ) { float a = atan( q.x, q.z - 0.018 ); return vn( vec2( a * 74.0, q.y * 190.0 ) ) * 0.6 + vn( vec2( a * 150.0, q.y * 330.0 ) ) * 0.4; }
-float aa( float d ) { float w = max( fwidth( d ) * 0.75, 1e-5 ); return 1.0 - smoothstep( -w, w, d ); }
+// (A soft edge as wide as a pixel. It is asked for inside boxes of the face paint, where Apple's chips answer fwidth with rubbish at the box's own
+// edge: a dashed line across both faces. So never wider than what was measured of him before any box. d is in heights of him, or changes no more
+// than about twice as fast; anything that changes faster is divided down where it is called.)
+float inkPx = 0.0;
+float aa( float d ) { float w = max( min( fwidth( d ) * 0.75, inkPx * 4.0 ), 1e-5 ); return 1.0 - smoothstep( -w, w, d ); }
 float h1( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
-float inkSeam = 1.0; float ai( float d ) { float w = max( fwidth( d ) * 0.75 * inkSeam, 1e-5 ); return 1.0 - smoothstep( -w, w, d ); }
+float inkSeam = 1.0; float ai( float d ) { float w = max( min( fwidth( d ) * 0.75, inkPx * 400.0 ) * inkSeam, 1e-5 ); return 1.0 - smoothstep( -w, w, d ); }
 /** Scales, one row over the next. (On its own: the shading between a sleeve's drawings is made of it too.) */
 float scales( float w, float r ) { float d = 9.0; float i = floor( r * 1.6 ); for ( int j = 0; j < 2; j++ ) { float y = i + float( j ); vec2 f = vec2( fract( w * 1.5 + 0.5 * mod( y, 2.0 ) ) - 0.5, ( r * 1.6 - y ) * 0.62 ); float l = length( f ); if ( l < 0.62 ) d = min( d, abs( fract( l * 5.0 ) - 0.5 ) * 0.2 - 0.045 ); } return ai( d ); }
 // Bold flat tattoos, drawn from round (0..1) and along (heights).
@@ -1149,7 +1153,7 @@ float tat( int k, float u, float v ) {
   if ( k == 17 ) { float y = v * 24.0; float n = mod( floor( y ), 3.0 ), f = fract( y ); if ( abs( f - 0.5 ) > 0.40 ) return 0.0; if ( n == 0.0 ) return 0.95; if ( n == 1.0 ) return ai( ( f - 0.5 ) - 1.6 * ( abs( fract( u * 7.0 ) - 0.5 ) - 0.25 ) ); return ai( length( vec2( ( fract( u * 6.0 ) - 0.5 ) * 1.1, f - 0.5 ) ) - 0.30 ); }
   float m = sin( w * 6.283 / 6.0 * 2.0 + sin( r * 0.9 ) * 1.6 ) + sin( r * 1.3 + w ); return ai( abs( m ) - 0.42 );
 }
-uniform vec4 inkA[6], inkB[6]; uniform sampler2D flashT; float inkPx = 0.0; float closeK = 0.0; float inkNear = 0.0;
+uniform vec4 inkA[6], inkB[6]; uniform sampler2D flashT; float closeK = 0.0; float inkNear = 0.0;
 /** One drawing of the sheet: p from -0.5 to 0.5, h how tall it is on him. x: its ink, y: 1 where the background keeps off. */
 vec2 flash( int i, vec2 p, float h ) {
   if ( abs( p.x ) > 0.49 || abs( p.y ) > 0.49 ) return vec2( 0.0 );
@@ -1247,9 +1251,9 @@ ${MOUTH_GLSL}
     col *= 1.0 - 0.22 * exp( - pow( ( g - 0.064 ) / 0.0024, 2.0 ) ); }
   if ( face > 0.0 && markK.x + markK.y > 0.0 ) {
     vec2 c = vec2( q.x, q.y ) * 170.0; vec2 h = vec2( h1( floor( c ) ), h1( floor( c ) + 7.0 ) ); float band = exp( - pow( ( q.y - 0.927 ) / 0.013, 2.0 ) );
-    col *= mix( 1.0, 0.66, aa( length( fract( c ) - 0.5 - ( h - 0.5 ) * 0.5 ) - 0.20 ) * step( h.x, markK.x * 0.75 * band ) );
+    col *= mix( 1.0, 0.66, aa( ( length( fract( c ) - 0.5 - ( h - 0.5 ) * 0.5 ) - 0.20 ) / 170.0 ) * step( h.x, markK.x * 0.75 * band ) );
     vec2 c2 = q.xy * 42.0; vec2 h2 = vec2( h1( floor( c2 ) + 3.0 ), h1( floor( c2 ) + 11.0 ) );
-    col *= mix( 1.0, 0.30, aa( length( fract( c2 ) - 0.5 - ( h2 - 0.5 ) * 0.6 ) - 0.055 ) * step( h2.x, markK.y * 0.30 ) );
+    col *= mix( 1.0, 0.30, aa( ( length( fract( c2 ) - 0.5 - ( h2 - 0.5 ) * 0.6 ) - 0.055 ) / 42.0 ) * step( h2.x, markK.y * 0.30 ) );
   }
   { float ink = inkAt( vR.xyz );
     // On dark skin black ink all but vanishes: there the skin round a drawing is lifted a little and the ink is a deeper black, more the darker he is. Light skin: as it was.
@@ -1286,7 +1290,7 @@ ${MOUTH_GLSL}
   if ( front > 0.5 && s < 1.45 && abs( v ) < 0.030 ) {
     float t = clamp( abs( u + 0.0016 ) / 0.0202, 0.0, 1.0 );
     float up0 = min( lidK.x * pow( 1.0 - pow( t, 2.4 ), 0.72 ), lidK.z - 0.05 * max( u, 0.0 ) ) * moodE.x, dn = - lidK.y * moodE.y * pow( 1.0 - pow( clamp( abs( u - 0.0022 ) / 0.0202, 0.0, 1.0 ), 2.6 ), 0.8 );
-    float up = mix( up0, dn + 0.0004, max( lookK.z, wetK.x ) ); float edge = aa( s - 1.0 );
+    float up = mix( up0, dn + 0.0004, max( lookK.z, wetK.x ) ); float edge = aa( ( s - 1.0 ) * 0.0202 );
     // The fold over it, and the shade it lies in.
     float fold = up0 + 0.0050 - 0.0016 * t; col *= 1.0 - mix( 0.42 * exp( - pow( ( v - fold ) / 0.0009, 2.0 ) ) * smoothstep( 1.28, 0.75, s ), 0.13 * exp( - pow( ( v - fold ) / 0.0019, 2.0 ) - s * s * s * s * 2.0 ), wetK.x );
     col *= 1.0 - 0.20 * ( 1.0 - wetK.x ) * smoothstep( 0.0, 0.0012, fold - v ) * step( up, v ) * smoothstep( 1.15, 0.8, s );
@@ -1392,7 +1396,7 @@ else if ( kind == ${KIND.shoe} ) {
   col = mix( col, accentC, aa( min( min( length( vec2( z + 0.002, y - 0.074 ) ) - 0.0062, length( vec2( z - 0.022, y - 0.064 ) ) - 0.0084 ), length( vec2( z - 0.052, y - 0.058 ) ) - 0.0108 ) ) * side );
   col = mix( col, accentC, aa( - ( z - 0.112 ) - 0.25 * ( y - 0.05 ) ) ); col = mix( col, accentC, aa( z + 0.040 ) * step( 0.05, y ) );
   float lace = step( abs( x ), 0.0165 ) * step( 0.066, y ) * step( z, 0.098 ) * step( 0.022, z );
-  col = mix( col, mix( shoeC * 0.55, soleC, aa( abs( fract( z * 82.0 ) - 0.5 ) - 0.27 ) ), lace );
+  col = mix( col, mix( shoeC * 0.55, soleC, aa( ( abs( fract( z * 82.0 ) - 0.5 ) - 0.27 ) / 82.0 ) ), lace );
   col = mix( col, accentC * 0.45, step( 0.112, y ) * aa( length( vec2( x, z + 0.004 ) ) - 0.0405 ) );
   col = mix( col, soleC, aa( s ) ); col = mix( col, accentC, aa( y - 0.0125 ) );
   rough = y < 0.036 ? 0.55 : 0.38; col *= open;

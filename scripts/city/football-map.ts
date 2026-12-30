@@ -51,7 +51,7 @@ export const BOXES: readonly Box2[] = [
   { name: "the table", x0: -42, x1: -39.4, z0: -72, z1: -64 },
   { name: "the man in his chair", x0: -35.2, x1: -32, z0: -51.6, z1: -48.4 },
   { name: "the Lot", x0: LOT_AT.fence, x1: 420, z0: LOT_AT.z0, z1: LOT_AT.z1 },
-  { name: "the tram stop's bench", x0: -9.4, x1: 9.4, z0: -258.5, z1: -254.6 },
+  { name: "the tram stop's bench", x0: 4.6, x1: 13.4, z0: -258.5, z1: -254.6 },
   { name: "a bench by the rail", x0: 251, x1: 253, z0: -221, z1: -215 },
   { name: "the way up to the Roof", x0: 34, x1: 60, z0: -270, z1: -256.4 },
   { name: "the game board", x0: 13.6, x1: 16.4, z0: -121.4, z1: -120 },
@@ -64,6 +64,8 @@ export const LAMPS_AT: readonly [number, number, number][] = [
   [-13.6, -112, 1],
   [13.6, -140, -1],
   [-13.6, -172, 1],
+  [13.6, -210, -1],
+  [-13.6, -221, 1],
 ];
 /** Ramp Street's own: on its two pavements, the arm toward +x or -x. */
 export const RAMP_LAMPS: readonly [number, number, number][] = [

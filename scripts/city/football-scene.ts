@@ -20,21 +20,26 @@ import { walls } from "./corner-paint";
 import { CityFigures, strideOf, type Spot, standsAs } from "./figures";
 import { ofWalkers } from "./rain";
 import type { Swap } from "./near-far";
-import { type Body2, Strollers, WIDE } from "./strollers";
+import { Aside, type Body2, Strollers, WIDE } from "./strollers";
 import { free } from "./walk-map";
 import { CAR, CARS, CARS_AT, FIELD_GROUND, FIELD_ST, GATE, GRILL, LAMPS_AT, LOT_AT, PALMS_AT, RAMP, RAMP_LAMPS, RAMP_PALMS, RING } from "./football-map";
 import { HOME } from "./catch-plays";
 import { SCENES } from "./street-scenes";
-import { FRONT_WHO, parkedOn, streetFront } from "./street-front";
+import { footOf, FRONT_WHO, one, parkedOn, streetFront, type Thing } from "./street-front";
 import { Shine, shines } from "./shine";
 import { streetCatch, type Catch } from "./street-catch";
 import { fieldEnd } from "./field-far";
+import { CROWN, face, gatehouse, kitCounter, leafy, type Look } from "./field-walls";
+import { farTown } from "./far-town";
+import { tighten } from "./tight";
 import { fieldThings } from "./street-things";
 import { doorPictures, doors, FIELD_DOORS } from "./street-doors";
 import { fieldFine, shelves } from "./hoops-fine";
 import { WALLS } from "./walls";
 import { FIELD_AREA, fieldGround, fieldSigns } from "./football-paint";
-import { FIGURES, type FigurePose } from "./people";
+import { another, Cast } from "./cast";
+import { type FigureLook, FIGURES, type FigurePose } from "./people";
+import type { WayName } from "./stances";
 import { c3, mid, streetKit, sub } from "./street-kit";
 
 /** Afternoon: the sun stands low over the end of the street, a little to the right. */
@@ -55,6 +60,19 @@ export interface Part {
   /** The plain ones, for whoever comes near to be made in full (near-far.ts). */
   swaps: Swap[];
 }
+
+/** What stands along the road past the Lot's gate (street-front.ts makes them). */
+const ALONG: readonly Thing[] = [
+  { kind: "car", x: 8.8, z: -84, color: "#d8503f", turn: Math.PI },
+  { kind: "cart", x: 8.8, z: -134, color: "#1f8f95", top: "#f3e6cc" },
+  { kind: "car", x: 8.8, z: -160, color: "#e9dfc8", turn: Math.PI },
+  { kind: "car", x: -8.8, z: -178, color: "#3b7fc4" },
+  { kind: "car", x: 8.8, z: -198, color: "#f0b84a", turn: Math.PI },
+  { kind: "table", x: 21.6, z: -190, color: "#1f8f95" },
+  { kind: "drinks", x: 21.6, z: -166 },
+  { kind: "dummies", x: 22, z: -204 },
+  { kind: "crates", x: -21.6, z: -193, color: "#b88a58" },
+];
 
 /** `rest`: built a piece at a time, and waited for between the pieces. `town`: the pictures every street shares are taken from there (hoops-sheets.ts). */
 export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number; lite?: boolean; rest?: () => Promise<void> | void; town?: boolean }): Promise<Part> {
@@ -81,6 +99,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     { at: [GRILL.x, 5, GRILL.z], c: c3(2.4, 1.1, 0.4), r: 11 },
     { at: [-60, 12, -62], c: c3(1.6, 1.05, 0.5), r: 16 },
     { at: [-36, 12, -70], c: c3(1.6, 1.05, 0.5), r: 16 },
+    ...(WALLS ? [{ at: [-10.6, 12.4, 96] as V3, c: WARM.clone(), r: 17 }, { at: [0, 11, 74] as V3, c: c3(2.2, 1.5, 0.75), r: 14 }, { at: [8, 9, -250] as V3, c: WARM.clone().multiplyScalar(1.1), r: 19 }] : []),
     { at: [0, 13, 2], c: c3(1.5, 1.1, 0.6), r: 13 },
     { at: [RING.x, 12, RING.z], c: c3(2.2, 1.6, 0.8), r: 12 },
   ];
@@ -118,17 +137,21 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
 
   await rest();
   // ── the left: houses, then the cars' lot, then houses ──
-  const flats = (a: V3, b: V3, y: number, floors: number, tall: number, n: number, looks: UV[], warm: number) => {
+  const flats = (a: V3, b: V3, y: number, floors: number, tall: number, n: number, looks: UV[], warm: number, look?: Look, tint?: THREE.Color) => {
+    const out = look && face(S, [a[0], a[2]], [b[0], b[2]]);
     for (let f = 0; f < floors; f++)
       for (let i = 0; i < n; i++) {
         const [p, q] = [mid(a, b, i / n), mid(a, b, (i + 1) / n)];
         const [lit, k] = [rnd() < warm, 0.7 + rnd() * 0.8];
-        S.F.wall([p[0], y + f * tall, p[2]], [q[0], y + f * tall, q[2]], tall, looks[Math.floor(rnd() * looks.length)]!, { cell: 5, glow: lit ? c3(3.4 * k, 2.6 * k, 1.7 * k) : c3(0, 0, 0) });
+        let which = 0;
+        S.F.wall([p[0], y + f * tall, p[2]], [q[0], y + f * tall, q[2]], tall, looks[(which = Math.floor(rnd() * looks.length))]!, { cell: 5, glow: lit ? c3(3.4 * k, 2.6 * k, 1.7 * k) : c3(0, 0, 0), ...(tint ? { tint } : {}) });
+        if (WALLS) out?.bay((out.long * i) / n, out.long / n, y + f * tall, tall, look!, which, f * 5 + i * 3 + Math.round(Math.abs(a[2])));
       }
   };
   const roofline = (x: number, y: number, z0: number, z1: number, c: string) => box(x - 0.2, x + 1.1, y, y + 1.0, z1, z0, col(c));
   /** A house along the left pavement: a plain ground floor with a door in it, floors of flats, a cornice; its side seen from the gap. */
-  const house = (z0: number, z1: number, floors: number, look: "brick" | "cream" | "coral", side?: number) => {
+  /** `at`: windows on the ground floor (z), `tint`: the house in another color. */
+  const house = (z0: number, z1: number, floors: number, look: Look, side?: number, at: number[] = [], tint?: THREE.Color) => {
     const [bays, plain, trim] = look === "brick" ? [L.brickBay, L.brickPlain, "#e6dccb"] : look === "cream" ? [L.creamBay, L.white, "#c9b68e"] : [L.coralBay, L.coralPlain, "#f3e6cc"];
     const n = Math.max(1, Math.round((z0 - z1) / 11.6)), top = 12.5 + floors * 10.5;
     const low = Math.max(1, Math.round((z0 - z1) / 13));
@@ -136,13 +159,27 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       const [p, q] = [z0 + ((z1 - z0) * i) / low, z0 + ((z1 - z0) * (i + 1)) / low];
       S.F.wall([-24, 0.5, p], [-24, 0.5, q], 12, plain, { cell: 4, ...(look === "cream" ? { tint: col("#e6d6b4") } : {}) });
     }
-    flats([-24, 0, z0], [-24, 0, z1], 12.5, floors, 10.5, n, bays, 0.55);
+    flats([-24, 0, z0], [-24, 0, z1], 12.5, floors, 10.5, n, bays, 0.55, look, tint);
     if (side !== undefined) {
       const [a, b]: [V3, V3] = side === z1 ? [[-24, 0, side], [-60, 0, side]] : [[-60, 0, side], [-24, 0, side]];
       S.F.wall([a[0], 0.5, a[2]], [b[0], 0.5, b[2]], 12, plain, { cell: 6 });
-      flats(a, b, 12.5, floors, 10.5, 3, bays, 0.4);
+      flats(a, b, 12.5, floors, 10.5, 3, bays, 0.4, look, tint);
     }
-    fieldFine(S.U, z0, z1, look, side);
+    if (tint) S.U.wall([-23.94, 0.5, z0], [-23.94, 0.5, z1], 12, "plaster", col("#7fb3ad").multiplyScalar(1.3), { cell: 3, foot: 0.5 });
+    else fieldFine(S.U, z0, z1, look, side);
+    if (WALLS) {
+      // What stands out of it: corner stones, a foot of stone, windows below, a ledge on brackets.
+      const f = face(S, [-24, z0], [-24, z1]), pale = look === "cream" ? col("#dcc59b") : col("#e9dfcb"), shop = FIELD_DOORS.find((d) => d.z < z0 && d.z > z1), own = (z0 + z1) / 2;
+      f.stones(0, 1, 0.5, top - 1.3, pale), f.stones(f.long, -1, 0.5, top - 1.3, pale);
+      f.plinth(col(look === "brick" ? "#a89c8c" : "#c4b294"), [shop ? [z0 - shop.z - 5.7, z0 - shop.z + 5.7] : [z0 - own - 3.1, z0 - own + 3.1]]);
+      f.ledge(top - 0.1, col(trim));
+      at.forEach((z, i) => f.pane(z0 - z, 4.2, 4, 9.2, { trim: pale, lit: 0.35 + ((i * 3 + floors) % 4) * 0.3, ...(look !== "brick" ? { shut: col(look === "cream" ? "#3f7fa8" : "#2f7f6a") } : {}), ...(i % 2 ? { awning: L.awnTeal } : { flowers: i + floors }), grid: look === "brick" ? 3 : 2 }));
+      if (side !== undefined) {
+        const g = side === z1 ? face(S, [-24, side], [-60, side]) : face(S, [-60, side], [-24, side]);
+        g.stones(side === z1 ? 0 : g.long, side === z1 ? 1 : -1, 0.5, top - 1.3, pale), g.ledge(top - 0.1, col(trim));
+        g.pane(side === z1 ? 9 : g.long - 9, 4.2, 4, 9.2, { trim: pale, lit: 0.8, flowers: 3 }), g.pane(side === z1 ? 22 : g.long - 22, 4.2, 4, 9.2, { trim: pale, lit: 0.3 });
+      }
+    }
     roofline(-24.4, top, z0, z1, trim);
     box(-24.2, -23.5, 12.1, 12.7, z1, z0, col(trim));
     block({ x0: -60, x1: -24, y0: 0, y1: top, z0: z1, z1: z0 });
@@ -160,23 +197,18 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     S.halos.push({ at: [-23, 11, dz], size: 3.4, kind: 0, c: c3(0.9, 0.55, 0.22) });
   };
   house(96, 60, 1, "brick");
-  house(60, 24, 2, "coral");
-  house(24, -4, 1, "cream");
-  house(-4, CARS_AT.z1, 2, "brick", CARS_AT.z1);
-  house(CARS_AT.z0, -132, 1, "coral", CARS_AT.z0);
-  house(-132, -164, 2, "cream");
-  house(-164, -214, 1, "brick");
-  house(-214, -262, 2, "coral");
+  house(60, 24, 2, "coral", undefined, [46, 53]);
+  house(24, -4, 1, "cream", undefined, [20, -0.6]);
+  house(-4, CARS_AT.z1, 2, "brick", CARS_AT.z1, [-9, -25]);
+  house(CARS_AT.z0, -132, 1, "coral", CARS_AT.z0, [-105, -125.5]);
+  house(-132, -164, 2, "cream", undefined, [-137.4, -158.6]);
+  house(-164, -214, 1, "brick", undefined, [-170.5, -178, -200.5, -208]);
+  house(-214, -262, 2, "cream", undefined, [-220, -227.5, -249.5, -257], c3(0.52, 0.94, 0.98));
   // Turned round at the start one looked off the edge of the town: a house stands across that end.
   if (WALLS) {
-    for (let i = 0; i < 4; i++) S.F.wall([24 - i * 12, 0.5, 70], [12 - i * 12, 0.5, 70], 12, L.coralPlain, { cell: 4 });
-    flats([24, 0, 70], [-24, 0, 70], 12.5, 2, 10.5, 4, L.coralBay, 0.55);
-    box(-24, 24, 33.5, 34.5, 69.5, 71, col("#f3e6cc"));
-    box(-24, 24, 12, 12.9, 69.6, 70.2, col("#f3e6cc"));
-    for (const [x, c] of [[-9, "#1f6f74"], [9, "#27466f"]] as const) {
-      box(x - 2.6, x + 2.6, 0.5, 9, 69.7, 70, col("#e6dccb"));
-      box(x - 2, x + 2, 0.5, 8.4, 69.6, 69.8, col(c));
-    }
+    // (A gatehouse with a round arch: the road goes on through it, and one sees that it does. field-walls.ts)
+    flats([24, 0, 70], [-24, 0, 70], 14.9, 2, 10.5, 4, L.coralBay, 0.55, "coral");
+    gatehouse(S, H, 70, 24, L.awnTeal).ledge(35.9, col("#f3e6cc"));
   }
   doors({ G, F: S.F, L, box, slab, tube, bar, ball, halos: S.halos }, D, FIELD_DOORS, night);
   for (const d of FIELD_DOORS) shelves(S.U, d);
@@ -185,7 +217,20 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   block({ x0: CARS_AT.x0 - 4, x1: CARS_AT.x0 - 2, y0: 0, y1: 7, z0: CARS_AT.z0, z1: CARS_AT.z1 });
   for (let i = 0; i < 9; i++) {
     const [z, y, s] = [CARS_AT.z1 - 4 - i * 7.6, 5.5 + rnd() * 2, 5 + rnd() * 3];
-    S.C.wall([CARS_AT.x0 - 4 - rnd() * 3, y, z - s], [CARS_AT.x0 - 4 - rnd() * 3, y, z + s], s * 1.35, S.K.bush, { cell: 9, tint: c3(0.75 + rnd() * 0.3, 0.9, 0.7), sway: [0.05, 0.05] });
+    const [p, q, tint] = [CARS_AT.x0 - 4 - rnd() * 3, CARS_AT.x0 - 4 - rnd() * 3, c3(0.75 + rnd() * 0.3, 0.9, 0.7)];
+    if (!WALLS) S.C.wall([p, y, z - s], [q, y, z + s], s * 1.35, S.K.bush, { cell: 9, tint, sway: [0.05, 0.05] });
+    else {
+      // (Trees with a trunk and a broken edge, light on top: from the road they were dark lumps.)
+      const r = s * 0.86, high = 8.6 + (i % 3) * 1.6;
+      tube(p - 3, z, 0, high, 0.42, 0.26, col("#6b4c38"), {}, 6);
+      for (const [k, [dx, dy, dz, w, light]] of CROWN.entries()) S.T.add(leafy(i * 7 + k), col(i % 2 ? "#5f9a4e" : "#74a854").multiplyScalar(light * 1.12), at(p - 3 + dx * r, high + r * (0.35 + dy), z + dz * r).multiply(new THREE.Matrix4().makeScale(w * r, w * r, w * r)));
+    }
+  }
+  if (WALLS) {
+    // The wall behind the cars has a cap and piers; over it the backs of the next street's houses.
+    box(CARS_AT.x0 - 2.6, CARS_AT.x0 - 1.6, 7, 7.5, CARS_AT.z0, CARS_AT.z1, col("#d6cbb6"));
+    for (let z = CARS_AT.z0 + 4; z < CARS_AT.z1; z += 15) box(CARS_AT.x0 - 2.6, CARS_AT.x0 - 1.5, 0.5, 8, z - 0.7, z + 0.7, col("#a88f78"));
+    farTown({ T: S.T, halos: S.halos, sun: H.sun }, 5177, new THREE.Matrix4().makeRotationY(Math.PI / 2)).row(-122, 2, 128, 25, 26, 42, 0.06, true);
   }
 
   await rest();
@@ -258,19 +303,21 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   // ── the right: the long wall with the runner on it, then the Lot ──
   {
     const x = 24.2;
-    for (const [z0, z1] of [[24, -57.6], [106, 24]] as const) G.wall([x, 0.5, z1], [x, 0.5, z0], 15, W.mural, { cell: 5 });
+    for (const [z0, z1] of (WALLS ? [[24, -57.6]] : [[24, -57.6], [106, 24]]) as [number, number][]) G.wall([x, 0.5, z1], [x, 0.5, z0], 15, W.mural, { cell: 5 });
     box(x - 0.3, x + 0.9, 15.4, 16.2, LOT_AT.z1, 106, col("#d6cbb6"));
     block({ x0: x, x1: x + 14, y0: 0, y1: 16, z0: LOT_AT.z1, z1: 106 });
     S.F.wall([x, 0.5, LOT_AT.z1], [x + 14, 0.5, LOT_AT.z1], 15.4, L.brickPlain, { cell: 5 });
     if (WALLS) {
       // Posts standing out of it with their caps, and a pipe rail on top: the long wall has a near side and a far side.
-      for (let z = LOT_AT.z1 + 1; z < 100; z += 13.6) {
+      for (let z = LOT_AT.z1 + 1; z < 24; z += 13.6) {
         box(x - 0.7, x, 0.5, 15.4, z - 0.6, z + 0.6, col("#8d8474"));
         box(x - 0.95, x + 0.2, 16.2, 16.9, z - 0.85, z + 0.85, col("#efe6d2"));
         box(x + 0.15, x + 0.4, 16.2, 18.4, z - 0.12, z + 0.12, col("#2b2f36"));
       }
-      box(x + 0.15, x + 0.4, 18.2, 18.45, LOT_AT.z1 + 1, 100, col("#2b2f36"));
-      box(x - 0.35, x, 0.5, 2, LOT_AT.z1, 106, col("#6f685c"));
+      box(x + 0.15, x + 0.4, 18.2, 18.45, LOT_AT.z1 + 1, 24, col("#2b2f36"));
+      box(x - 0.35, x, 0.5, 2, LOT_AT.z1, 24, col("#6f685c"));
+      // From where he comes in it is no blank wall: gear is handed out over a counter there.
+      kitCounter(S, G, x, 24, 70, W.gear, L.awnRed);
     }
     // Cloth banners down the street from the lamps' side.
     for (const z of [-20, -44]) {
@@ -355,10 +402,34 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   // ── the end of the street: the tram's stop under an old scoreboard, the garage with its ramp, the stadium far off ──
   {
     const z = -258;
-    for (const x of [-13, 13]) box(x - 0.5, x + 0.5, 0, 11, z - 1.5, z - 0.5, col("#3a414e"));
-    box(-14.5, 14.5, 11, 11.8, z - 4, z + 3, col("#20242c"));
-    G.wall([-14, 11.8, z + 2], [14, 11.8, z + 2], 8.8, W.score, { cell: 5, glow: c3(4.4, 2.6, 0.8) });
-    slab(-9, 9, 1.9, 2.2, z - 1, z + 1, col("#b88a58"));
+    // (The stop's roof is low and to the right: it cut the scoreboard and the stadium in two.)
+    const [s0, s1, high] = WALLS ? [2.6, 15.4, 8.6] : [-14.5, 14.5, 11];
+    for (const x of [s0 + 1.5, s1 - 1.5]) box(x - 0.5, x + 0.5, 0, high, z - 1.5, z - 0.5, col("#3a414e"));
+    box(s0, s1, high, high + 0.8, z - 4, z + 3, col("#20242c"));
+    {
+      // The scoreboard stands on its own legs on the grass behind the stop, left of the stadium's gate: all of it is in the picture from the stop too.
+      const [a, b, zz, y0] = WALLS ? [-20.4, 1, -304, 13.6] : [-14, 14, z + 2, 11.8], iron = col("#4a5564");
+      const tall = (b - a) * (8.8 / 28);
+      G.wall([a, y0, zz], [b, y0, zz], tall, W.score, { cell: 5, glow: c3(4.4, 2.6, 0.8) });
+      if (WALLS) {
+        box(a - 0.8, b + 0.8, y0 - 0.8, y0, zz - 1.6, zz + 0.4, col("#27324f")), box(a - 0.8, b + 0.8, y0 + tall, y0 + tall + 0.9, zz - 1.6, zz + 0.5, YELLOW);
+        for (const e of [a - 0.8, b]) box(e, e + 0.8, y0 - 0.8, y0 + tall + 0.9, zz - 1.6, zz + 0.4, col("#27324f"));
+        for (const e of [a + 3, b - 3]) {
+          for (const [dx, dz] of [[-1.1, -2.2], [1.1, -2.2], [-1.1, 0], [1.1, 0]] as const) bar([e + dx, -0.2, zz + dz], [e + dx, y0 - 0.6, zz + dz], 0.24, iron);
+          for (let y = 0.4; y < y0 - 2.6; y += 3.2) bar([e - 1.1, y, zz], [e + 1.1, y + 3, zz], 0.12, iron), bar([e + 1.1, y, zz], [e - 1.1, y + 3, zz], 0.12, iron), bar([e - 1.1, y + 3.1, zz], [e + 1.1, y + 3.1, zz], 0.12, iron);
+          box(e - 1.9, e + 1.9, -0.2, 0.7, zz - 3, zz + 0.9, col("#cbbfa9"));
+        }
+        bar([a, y0 - 2.9, zz + 1.6], [b, y0 - 2.9, zz + 1.6], 0.09, iron), slab(a, b, y0 - 4.6, y0 - 4.3, zz + 0.3, zz + 1.8, iron);
+        for (let x = a; x <= b + 0.1; x += 4) bar([x, y0 - 4.4, zz + 1.6], [x, y0 - 2.9, zz + 1.6], 0.07, iron);
+        for (let x = a + 3; x < b; x += 5.5) bar([x, y0 + tall + 0.9, zz - 0.4], [x, y0 + tall + 2.1, zz + 1.4], 0.1, iron), box(x - 0.7, x + 0.7, y0 + tall + 1.8, y0 + tall + 2.5, zz + 0.9, zz + 2.1, c3(0.9, 0.9, 0.86), { glow: c3(3.4, 2.6, 1.5) });
+        // The stop's own roof: a colored edge, a row of small lamps under it, a glass back with a map on it.
+        box(s0 - 0.2, s1 + 0.2, high + 0.1, high + 0.7, z + 3, z + 3.3, col("#e8735a")), box(s0 - 0.2, s1 + 0.2, high + 0.8, high + 1.05, z - 4.2, z + 3.3, col("#f3e6cc"));
+        for (let x = s0 + 1.4; x < s1; x += 3.3) ball(x, high - 0.2, z + 2.4, 0.2, c3(0.95, 0.9, 0.78), { glow: c3(4.4, 2.9, 1.3), dayGlow: c3(0.95, 0.9, 0.78) }, 0);
+        S.halos.push({ at: [(s0 + s1) / 2, high - 0.5, z + 2], size: 9, kind: 0, c: c3(0.4, 0.26, 0.1) });
+      }
+    }
+    slab(WALLS ? 4.6 : -9, WALLS ? 13.4 : 9, 1.9, 2.2, z - 1, z + 1, col("#b88a58"));
+    if (WALLS) for (const x of [5.4, 12.6]) slab(x - 0.2, x + 0.2, 0.5, 1.9, z - 0.8, z + 0.8, col("#3a414e"));
     // (Houses, the stadium, the hills: field-far.ts.)
     fieldEnd({ T: S.T, halos: S.halos, beams: S.beams, sun: H.sun }, RAMP.garage, RAMP.coil);
     // The garage: three open levels, the ramp round its corner, a rail and heads against the sky on top.
@@ -415,6 +486,21 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       }
       block({ x0: a, x1: b, y0: 0, y1: 14, z0: w1, z1: w1 + 30 });
     }
+    // The end of the last shed, nearest the sea, was one bare sheet: a hatch with cloth over it, a downpipe, and boards left leaning there.
+    {
+      const w = w1 - 0.1;
+      slab(234.4, 242.6, 4.2, 9.4, w - 0.25, w, col("#efe6d6"));
+      slab(235, 242, 4.8, 8.8, w - 0.3, w - 0.2, col("#27324f"), { glow: c3(1.4, 1.0, 0.55) });
+      slab(238.35, 238.65, 4.8, 8.8, w - 0.38, w - 0.28, col("#efe6d6"));
+      slab(234, 243, 3.9, 4.3, w - 0.9, w, col("#b5794a"));
+      S.F.quad([243.4, 9.7, w - 2.4], [233.6, 9.7, w - 2.4], [233.6, 11.2, w - 0.1], [243.4, 11.2, w - 0.1], L.awnCoral, { cell: 5, k: 1.15 });
+      tube(233.4, w - 0.3, 0.5, 13.4, 0.18, 0.18, col("#7d8890"));
+      for (const [x, tall, tone, stripe] of [[235.6, 7.4, "#f3e6cc", "#c8423a"], [238.4, 8.2, "#1f8f95", "#f3e6cc"], [241, 6.6, "#f0b84a", "#27324f"]] as const) {
+        const half = (tall - 0.5) / 2;
+        S.T.add(new THREE.SphereGeometry(1, 14, 10).scale(0.95, half, 0.22), col(tone), at(x, 0.5 + half, w - 1.1));
+        slab(x - 0.1, x + 0.1, 1.5, tall - 1, w - 1.36, w - 1.3, col(stripe));
+      }
+    }
     // The rail at the end, a board, a bench; steps in the middle down to the sand.
     const e = RAMP.x1 - 0.6;
     for (const [z0, z1] of [[w0, -243], [-229, w1]] as const) {
@@ -463,9 +549,14 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   // ── the people ──
   const spots: Spot[] = [];
   const who = (id: string) => FIGURES.find((f) => f.id === id)!;
-  const stand = (id: string, x: number, y: number, z: number, turn: number, pose?: FigurePose) => {
-    const look = who(id);
-    spots.push({ look, x, y, z, turn, ...(pose ? { pose } : {}) });
+  // (Nobody twice, and by night the same ones as by day: cast.ts. Those who play a scene or run the chalk plays are there first, the others keep off their colors.)
+  const cast = new Cast(), playing = SCENES.field(night), told = new Set<string>();
+  for (const s of [...SCENES.field(false).spots, ...SCENES.field(true).spots]) if (!s.thing && !told.has(s.look.id + s.look.shirt)) told.add(s.look.id + s.look.shirt), cast.at(s.look, s.x, s.z);
+  cast.at(who("twin-a"), ...HOME);
+  /** `way`: how they stand (stances.ts), in place of a pose. */
+  const stand = (id: string, x: number, y: number, z: number, turn: number, pose?: FigurePose, way?: WayName) => {
+    const look = cast.at(id, x, z);
+    spots.push({ look, x, y, z, turn, ...(pose ? { pose } : {}), ...(way ? { way } : {}) });
     if (pose !== "walk" && pose !== "carry") S.casters.push({ pole: [x, z], h: 5.6 * look.size, r: 0.75 });
   };
   const R = Math.PI / 2;
@@ -477,8 +568,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("hooper", 19.4, 0.5, -27, 0.6, "pocket");
   stand("runner", 20.4, 0.5, -34, -R, "sitB");
   // By the gate: the kid who kicks (hands down, looking up after it) and the small one who fetches.
-  if (!night) stand("twin-b", -8.4, 0, 14.6, Math.PI - 0.2, "film");
-  if (!night) stand("twin-a", 7, 0, -9, 2.6, "fold");
+  night ? cast.at("twin-b", -8.4, 14.6) : stand("twin-b", -8.4, 0, 14.6, Math.PI - 0.2, "film");
+  night ? cast.at("twin-a", 7, -9) : stand("twin-a", 7, 0, -9, 2.6, "fold");
   // Round the grill: the cook, four who wait, two at the table, the man in his chair.
   stand("shopkeeper", GRILL.x, 0.5, GRILL.z - 3.4, 0, "rail");
   stand("big-man", GRILL.x + 4.6, 0.5, GRILL.z + 1.2, -2.0, "fold");
@@ -492,7 +583,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("hooper", -57, 0.5, -44, 2.4, "film");
   stand("skater", -31, 0.5, -84, -0.6, "film");
   // The chain man at the Lot's gate, an old orange vest, the down marker in his hand.
-  const chain = { ...who("fisher"), shirt: "#f07a28", second: "#27324f", night: { shirt: "#f07a28" } };
+  const chain = { ...another(who("fisher"), 41), shirt: "#f07a28", second: "#27324f", night: { shirt: "#f07a28" } };
   spots.push({ look: chain, x: 22.6, y: 0.5, z: -117.6, turn: -R - 0.5, pose: "pocket" });
   S.casters.push({ pole: [22.6, -117.6], h: 5.8, r: 0.75 });
   bar([21.7, 0.5, -116.3], [21.7, 7.4, -116.3], 0.1, col("#f07a28"));
@@ -504,11 +595,11 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   // On the Lot: five who walk through a play, two on the bench.
   const men: [string, number, number, number, string][] = [["hooper", 62, -120, 0.4, "#c8503f"], ["runner", 74, -134, -0.3, "#c8503f"], ["big-man", 80, -118, 0.2, "#c8503f"], ["skater", 92, -140, 2.9, "#1f8f95"], ["painter", 70, -150, 3.3, "#1f8f95"], ["fisher", 86, -128, 3.0, "#1f8f95"]];
   for (const [id, x, z, turn, shirt] of men) {
-    const l = who(id);
+    const l = another(who(id), 60 + Math.round(x));
     spots.push({ look: { ...l, shirt, shorts: true, head: "short", night: { shirt } }, x, y: 0, z, turn, pose: "pocket" });
     S.casters.push({ pole: [x, z], h: 5.8, r: 0.8 });
   }
-  for (const [x, z, turn, id] of [[56, -90, 3.0, "teen"], [100, -170, 0.2, "hooper"]] as const) spots.push({ look: { ...who(id), shirt: "#1f8f95", shorts: true, night: { shirt: "#1f8f95" } }, x, y: 0, z, turn, pose: "walk" });
+  for (const [x, z, turn, id] of [[56, -90, 3.0, "teen"], [100, -170, 0.2, "hooper"]] as const) spots.push({ look: { ...another(who(id), 50 + Math.round(x)), shirt: "#1f8f95", shorts: true, night: { shirt: "#1f8f95" } }, x, y: 0, z, turn, pose: "walk" });
   stand("nurse", F.x0 - 4.2, 0.2, -126, R, "sitB");
   stand("teen", F.x0 - 4.2, 0.2, -130, R + 0.2, "sitA");
   // Ramp Street: two who have just raced to the way up, one who waits for them, three at the rail, a kid with the team's cap.
@@ -519,16 +610,32 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("mother", 259.4, 0.5, -250.8, R, "rail");
   stand("twin-a", 259.6, 0.5, -247.4, R, "rail");
   stand("grandpa", 252, 0.5, -218, R, "sitB");
-  stand("painter", 172, 0.5, -217, Math.PI, "fold");
+  if (!WALLS) stand("painter", 172, 0.5, -217, Math.PI, "fold");
   stand("student", 92, 0.5, -216.6, R, "walk");
-  stand("runner", 190, 0.5, -256.4, -R, "walk");
-  for (const [id, x, z, turn] of [["busker", 284, -219, 2.3], ["sunhat", 292.4, -219.8, -2.4], ["nurse", 290, -229.6, -0.4]] as const) spots.push({ look: who(id), x, y: -1.6, z, turn, pose: "sitB" });
+  if (!WALLS) stand("runner", 190, 0.5, -256.4, -R, "walk");
+  for (const [id, x, z, turn] of [["busker", 284, -219, 2.3], ["sunhat", 292.4, -219.8, -2.4], ["nurse", 290, -229.6, -0.4]] as const) spots.push({ look: cast.at(id, x, z), x, y: -1.6, z, turn, pose: "sitB" });
   // On the sand, barefoot: six at it.
-  for (const [i, [x, z]] of ([[288, -250], [296, -262], [304, -246], [310, -258], [294, -238], [306, -270]] as const).entries()) spots.push({ look: { ...who(["hooper", "skater", "painter", "runner", "big-man", "student"][i]!), shorts: true, shirt: i % 2 ? "#1f8f95" : "#f0b84a", night: { shirt: i % 2 ? "#1f8f95" : "#f0b84a" } }, x, y: -2.2, z, turn: (i * 2.4) % 6.2, pose: i % 3 ? "pocket" : "walk" });
+  for (const [i, [x, z]] of (([[288, -250], [304, -246], [296, -262], [310, -258], [294, -238], [306, -270]] as const).slice(0, WALLS ? 3 : 6)).entries()) spots.push({ look: { ...another(who(["hooper", "skater", "painter", "runner", "big-man", "student"][i]!), 80 + i), shorts: true, shirt: i % 2 ? "#1f8f95" : "#f0b84a", night: { shirt: i % 2 ? "#1f8f95" : "#f0b84a" } }, x, y: -2.2, z, turn: (i * 2.4) % 6.2, pose: i % 3 ? "pocket" : "walk" });
   // By the big things near the gate (street-front.ts).
   const glossy = shines() ? new Shine(H) : undefined;
   await streetFront({ ...S, S: glossy }, "field", rest);
+  // Down the rest of the road, where nothing stood: cars at the kerb, a second cart, a table set for the game.
+  if (WALLS) for (const t of ALONG) (await rest(), one({ ...S, S: glossy }, t, "field"));
   for (const [id, x, y, z, turn, pose] of FRONT_WHO.field) stand(id, x, y, z, turn, pose);
+  if (WALLS) {
+    // The cart's seller and who buys, one who looks over a car, one behind the counter by the gate.
+    stand("shopkeeper", 14, 0.5, -134, -R, "pocket"), stand("nurse", 5.2, 0, -133.2, R - 0.3, "fold"), stand("twin-b", 5.4, 0, -136.4, R + 0.2, "pocket");
+    // Two over a car: one tells what he would do with it, the other laughs.
+    stand("painter", -14.6, 0.5, -175.2, R - 0.5, undefined, "tells"), stand("hooper", -14.4, 0.5, -178.8, 2.2, undefined, "laughs");
+    // Three at the long bench: two sit, one stands before them with the story.
+    stand("student", -21.2, 0.5, -126.2, R, "sitB"), stand("grandpa", -21.2, 0.5, -129.8, R - 0.2, "sitB"), stand("runner", -17.6, 0.5, -128.2, -R, undefined, "tells");
+    // The stop: one sits, one looks where the tram stays, two read something on a phone together.
+    stand("busker", 7.4, 0.5, -257.7, 0, "sitB"), stand("teen", 1.4, 0.5, -255.6, R - 0.2, undefined, "waits");
+    stand("skater", 16.6, 0.5, -255.2, -0.9, undefined, "shows"), stand("student", 18.6, 0.5, -254.4, -1.7, undefined, "peeks");
+    // Out of the ice shop: a mother and her two.
+    stand("mother", -18.4, 0.5, -249.2, 0.7, undefined, "hip"), stand("twin-a", -16.8, 0.5, -246.4, 2.9, "fold"), stand("twin-b", -19.4, 0.5, -246, 2.6, "pocket");
+    stand("sunhat", 27.2, 0.5, 34.6, -R, "rail");
+  }
   // Those who walk the street.
   stand("student", -17, 0.5, -20, Math.PI, "walk");
   stand("nurse", 18.4, 0.5, -30, Math.PI, "walk");
@@ -539,13 +646,18 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   const lit = (i: number): PeopleLight => pass.people(lamps[i]!);
   // (strollers.ts: they step round him and each other.)
   let stands: Body2[] = [];
-  const goers = new Strollers((x, z) => free(x, z, [], FIELD_GROUND), () => stands);
+  const stood: [number, number][] = [], room = new Aside((x, z) => free(x, z, [], FIELD_GROUND), () => goers.bodies());
+  const goers: Strollers = new Strollers((x, z) => free(x, z, [], FIELD_GROUND), () => stands);
   const goerSpot: number[] = [];
+  /** Where those who make room are just now, by their place in `spots`. */
+  const feet = new Map<number, [number, number]>();
   const sets = new Map<number, Spot[]>();
   const shown = new Map<number, CityFigures>();
   const swaps: Swap[] = [];
+  /** Deep on the Lot or down on the sand: he never gets near them, so they need no body made in full. */
+  const beyond = (sp: Spot) => WALLS && ((sp.y ?? 0) < 0 || (sp.x > LOT_AT.fence + 20 && sp.z > RAMP.walk[1]));
   // (What goes on there, street-scenes.ts: in the same batches, but nobody's in the way.)
-  const playing = SCENES.field(night), placed = new Map<number, [CityFigures, number]>();
+  const placed = new Map<number, [CityFigures, number]>();
   spots.push(...playing.spots);
   for (const sp of spots) {
     const i = near(sp.x, sp.z);
@@ -557,7 +669,9 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     shown.set(i, figs);
     group.add(figs.group);
     list.forEach((sp, k) => void (sp.play && placed.set(playing.spots.indexOf(sp), [figs, k])));
-    list.forEach((sp, k) => void (sp.play || swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) })));
+    list.forEach((sp, k) => void (sp.play || beyond(sp) || swaps.push({ look: sp.look, figs, i: k, box: sp.pose === "carry", pose: sp.pose, way: standsAs(sp) })));
+    // (Who stands on the street makes room for him. Who sits, leans on a fence or is by a counter stays: one goes round those.)
+    for (const [k, sp] of list.entries()) if (!sp.play && !/^(walk|carry|sit|rail|fence)/.test(sp.pose ?? (sp.way ? "" : sp.look.pose)) && sp.x < LOT_AT.fence && (sp.y ?? 0) >= 0) (feet.set(spots.indexOf(sp), [sp.x, sp.z]), room.add({ figs, i: k, turn: sp.turn, stride: strideOf(sp.look), at: feet.get(spots.indexOf(sp))! }));
     list.forEach((sp, k) => {
       if (sp.pose !== "walk" && sp.pose !== "carry") return;
       const stride = strideOf(sp.look), far = sp.x > 270 ? 14 : sp.x > 40 ? 34 : sp.z < -150 ? 30 : 38;
@@ -658,7 +772,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   // (What stands blocks, and only that: solids.ts.)
   await takeSolidsSoft(group, FIELD_GROUND, rest, true);
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
-  await wholes(group, keep, rest, parkedOn("field"));
+  await wholes(group, keep, rest, [...parkedOn("field"), ...(WALLS ? ALONG.filter((t) => t.kind === "car" || t.kind === "cart").map(footOf) : [])]);
+  await tighten(group, rest), await tighten(catching.group, rest);
   // (After the barriers are taken: the kid and those who jump up are people, not things to walk into.)
   group.add(catching.group);
   const flies = (m: THREE.Mesh, a: V3, b: V3, high: number, k: number, spin: number) => {
@@ -679,16 +794,25 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     figs.here(j, on);
     if (on) figs.walker(j, x, z, turn, phase), figs.lift(j, y);
   });
-  stands = spots.filter((q) => !q.play && q.pose !== "walk" && q.pose !== "carry").map((q) => ({ x: q.x, z: q.z, r: WIDE }));
+  const still = spots.map((q, i) => ({ q, at: feet.get(i) ?? ([q.x, q.z] as [number, number]) })).filter(({ q }) => !q.play && q.pose !== "walk" && q.pose !== "carry");
+  stands = still.map(({ at: [x, z] }) => ({ x, z, r: WIDE }));
+  const reach = still.map(({ q }) => q.x < LOT_AT.fence || (q.z < RAMP.walk[1] && q.x < RAMP.x1));
+  stood.push(...still.filter((_, i) => reach[i]).map((s) => s.at));
   return {
     group,
     lights,
     you: [1.5, 0, 33, Math.PI],
-    stood: spots.filter((q) => !q.play && q.pose !== "walk" && q.pose !== "carry" && (q.x < LOT_AT.fence || (q.z < RAMP.walk[1] && q.x < RAMP.x1))).map((q) => [q.x, q.z]),
+    stood,
     walkers: () => goers.all.filter((w) => w.x < LOT_AT.fence || (w.z < RAMP.walk[1] && w.x < RAMP.x1)).map((w) => [w.px, w.pz]),
     tick(t) {
       u.t.value = t;
       goers.step(t);
+      room.step(t);
+      still.forEach(({ at: [x, z] }, i) => ((stands[i]!.x = x), (stands[i]!.z = z)));
+      for (const [spot, [x, z]] of feet) {
+        const [r, y] = [1.7 * spots[spot]!.look.size, (spots[spot]!.y ?? 0) + 0.05];
+        if (under.getX(spot * 4) !== Math.fround(x - r) || under.getZ(spot * 4) !== Math.fround(z + r)) [[-r, r], [r, r], [r, -r], [-r, -r]].forEach(([dx, dz], k) => under.setXYZ(spot * 4 + k, x + dx!, y, z + dz!)), (under.needsUpdate = true);
+      }
       play(t);
       rains(t);
       for (const [j, [x, z]] of goers.at().entries()) {
