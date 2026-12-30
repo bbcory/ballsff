@@ -34,6 +34,8 @@ const WORDS: Record<string, [string, string]> = {
 export const wordFor = (drill: string, ok: boolean) => (WORDS[drill] ?? ["Good", "Missed"])[ok ? 0 : 1];
 
 const TURN = Math.PI;
+/** From a man to the sled's pads when he is on them (yards). */
+const REACH = 0.75;
 /** The way a pick goes across the field (a drill is seen from behind him, so left is left). */
 const way = (pick: string | undefined) => (pick === "Left" || pick === "Out" ? -1 : 1);
 
@@ -145,15 +147,15 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     shot = { fx: 20, fy: 0.3, back: 5.6, height: 3.5, ahead: 7, flip: false };
     step = (dt, _t, c, act) => {
       phase = "live";
-      go(man, c >= 0 && c < 0.9 ? cue * 5.5 : 0, 0, dt, "run", TURN);
-      go(him, act?.pick ? way(act.pick) * 5.5 : 0, 0, dt, "cover", 0);
+      go(man, c >= 0 && c < 0.9 ? cue * 4 : 0, 0, dt, "run", TURN);
+      go(him, act?.pick ? way(act.pick) * 4 : 0, 0, dt, "cover", 0);
     };
   } else if (drill === "getoff") {
-    // (The camera stays in the middle third of the field: so does he.)
-    line(4);
-    ball.x = 24;
-    const him = add("me-1", "DL0", "d", 18.6, 1, me.j ?? ""), qb = add("QB", "QB", "o", 24, -5, "9");
-    shot = { fx: 19, fy: 0.8, back: 5.8, height: 3.7, ahead: 7, flip: true };
+    // (He is the end of the line, shoulder to shoulder with the next man.)
+    line(2.3);
+    ball.x = 22.3;
+    const him = add("me-1", "DL0", "d", 20, 1, me.j ?? ""), qb = add("QB", "QB", "o", 22.3, -5, "9");
+    shot = { fx: 20, fy: 0.8, back: 5.8, height: 3.7, ahead: 7, flip: true };
     step = (dt, _t, c, act) => {
       if (c >= 0 || act) {
         phase = "live";
@@ -199,14 +201,14 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     };
   } else if (drill === "sled" || drill === "forty") {
     const par = rep.kind === "rhythm" ? rep.par : 30, run = drill === "forty", from = run ? -20 : -2, him = add("me-1", me.p === "TE" || me.p === "RB" ? "TE" : "DL0", "o", 20, from, me.j ?? "", 0, run ? "set" : "block");
-    if (!run) sled = { x: 20, y: from + 1.5 };
+    if (!run) sled = { x: 20, y: from + REACH };
     if (run) cones = [0, 10, 20].flatMap((y): [number, number][] => [[17.5, y - 20], [22.5, y - 20]]).concat([[17.5, 20], [22.5, 20]]);
     shot = { fx: run ? 20 : 19.4, fy: from, back: run ? 6.4 : 5.8, height: 3.7, ahead: 7, flip: false, orbit: run ? 0.25 : 0.75 };
     step = (dt, _t, _c, _act, taps) => {
       phase = taps ? "live" : "pre";
       const to = from + (run ? 40 : 11) * Math.min(1.15, taps / par), v = Math.max(0, Math.min(run ? 10 : 5, (to - him.y) * 4));
       go(him, 0, v, dt, taps && run ? "run" : run ? "set" : "block", 0);
-      if (sled) sled.y = him.y + 1.5;
+      if (sled) sled.y = him.y + REACH;
       shot.fy = him.y;
     };
   } else {
@@ -224,7 +226,7 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     step = (dt, t, cue, act, taps) => {
       const was = from.x;
       own(dt, t, cue, act, taps);
-      if (Math.abs(from.x - x0) < 9) shot.fx += (from.x - was) * 0.6;
+      if (Math.abs(from.x - x0) < 9) shot.fx += (from.x - was) * (drill === "mirror" ? 1 : 0.85);
     };
   }
   // (A new rep starts from its own spot: a hair to one side each time, so two in a row never look like one picture that jumped.)
