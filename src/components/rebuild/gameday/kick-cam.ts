@@ -72,7 +72,10 @@ export function kickCam(s: KickShot, t: number, ball: Spot, man?: { x: number; y
     // (Twelve back: nearer, the ball on the tee was under the picture on a phone held sideways.)
     const fy = s.from, back = 12, up = t > 0;
     const look = atGoal(s.kind) ? s.posts : s.from + 34;
-    w = want({ fx: 20, fy, back, height: 4.2,ahead: up ? Math.max(10, ball.y - fy) : look - fy, lookUp: up ? Math.max(1.5, ball.z * 0.85) : atGoal(s.kind) ? 3.2 : 1.5 });
+    // (Until it is kicked, the ball about two thirds down, under the hand control's ring: upright it is there by itself,
+    //  sideways the picture is lifted to put it there.)
+    const lift = !up && screen && screen.w > screen.h ? screen.h * 0.23 : 0;
+    w = want({ lift, fx: 20, fy, back, height: 4.2, ahead: up ? Math.max(10, ball.y - fy) : look - fy, lookUp: up ? Math.max(1.5, ball.z * 0.85) : atGoal(s.kind) ? 3.2 : 1.5 });
   } else if (name === "flight") {
     w = want({ fx: ball.x, fy: ball.y, back: 14, height: Math.max(6, ball.z + 2.5), ahead: 4, lookUp: ball.z });
   } else if (name === "side") {
