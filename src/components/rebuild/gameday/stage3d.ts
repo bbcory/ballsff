@@ -47,6 +47,7 @@ import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
 import { TakeWarm } from "./take-warm";
+import { barsOf, eased, type Padded, partPads, roomFor } from "./pads";
 import { TakeMarks } from "./take-marks";
 import { giveWay, type Leg, plans, roll, toneOf, waits } from "./after";
 import { footballSkills, type Skills } from "./fit";
@@ -887,6 +888,15 @@ export class Rig {
   eyed: { id: string; way: number } | null = null;
   /** The man he is locked up with, and how he fights him. */
   lock: { foe: string; id: string } | null = null;
+  /** How far he is drawn from where he would be, so that no blocker stands in his man (pads.ts; scene). */
+  readonly part: [number, number] = [0, 0];
+  private readonly barsNow = roomFor();
+  /** His body as bars, just as it stands now; nothing for the plain body. */
+  bars(): Float64Array | null {
+    if (!this.ath) return null;
+    this.root.updateMatrixWorld(true);
+    return barsOf(this.ath.bones, BI, this.barsNow);
+  }
   /** A number the two of them share. */
   pair = 0;
   /** Stepping clear of the pile, before he walks back. */
@@ -4793,6 +4803,24 @@ export class Stage {
     } else if (e.pose === "set") r.held = { id: arcadeFootball() && e.side === "o" && sim.phase === "live" ? "blBack" : "stRb2", flip: false };
   }
 
+  /** Pads to pads (pads.ts): the blockers and those they block, moved out of each other after everybody has been placed. Not the man with the ball, nor who is in a move made for two or on the ground. */
+  private linePads(sim: PlaySim, dt: number): void {
+    if (!arcadeFootball() || !this.real) return;
+    const men: (Padded & { rig: Rig })[] = [];
+    for (const e of sim.ents) {
+      const rig = this.rigs.get(e.id);
+      if (!rig) continue;
+      const on = !sim.free && sim.phase !== "pre" && sim.phase !== "motion" && (rig.lock || e.pose === "block" || e.pose === "rush" || e.pose === "set") && e.pose !== "down" && sim.ball.held !== e.id && !rig.lying && !rig.grounded && !/^(tk|ko|ly|pnCake|sack|th|ct)/.test(rig.doing);
+      const near = on && sim.ents.some((x) => x !== e && Math.hypot(x.x - e.x, x.y - e.y) < 2);
+      const bars = near ? rig.bars() : null;
+      if (bars) men.push({ rig, bars, x: rig.root.position.x, z: rig.root.position.z, part: rig.part });
+      else if (eased(rig.part, dt)) (rig.root.position.x += rig.part[0]), (rig.root.position.z += rig.part[1]);
+    }
+    if (!men.length) return;
+    partPads(men, dt);
+    for (const m of men) (m.rig.root.position.x += m.part[0]), (m.rig.root.position.z += m.part[1]);
+  }
+
   /** The down before this one was played out: whoever is on the field comes up from somewhere. */
   private cameUp = false;
   /** A play is being picked (arcade): nobody is in his stance yet. `up` = this down has only just begun: they come walking up to it. */
@@ -6445,6 +6473,7 @@ export class Stage {
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));
     }
     this.apartOf = sim;
+    this.linePads(sim, dt);
 
     // Ball.
     const b = sim.ball;
