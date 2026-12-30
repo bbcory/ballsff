@@ -827,8 +827,8 @@ export class CareerSession {
     const mean = (hand + sim.sum * (1 - share) * 0.8 + simN * (HAND[this.pos] - PAR[this.job])) / Math.max(1, this.reports.length + simN);
     // (Dressed and never got in: nothing to grade him on, good or bad.)
     const plays = this.reports.length + this.simSnaps > 0 ? gradeOf(this.pos, mean) : 62;
-    // (The new look, when it is switched on: half of it is his box score. Less for a man who was hardly out there.)
-    const box = GRADES.honest && this.arcade ? boxGrade(this.pos, stats) : null, half = 0.5 * Math.min(1, (this.reports.length + this.simSnaps) / 40);
+    // (The new look, when it is switched on: half of it is his box score. Not for a man who came in for a series: his is small whatever he does.)
+    const box = GRADES.honest && this.arcade ? boxGrade(this.pos, stats) : null, half = this.reports.length + this.simSnaps >= 30 ? 0.5 : 0;
     const grade = box === null ? plays : Math.round(plays * (1 - half) + box * half);
     // Growth: what he did by hand in full, what was simulated at the smaller rate.
     const by: Record<string, number> = {};

@@ -10,8 +10,8 @@ export const CHART = { honest: false };
 /** "Spend them for me" stops at what is usual for his position in speed and strength until the two skills he picked first are high. (Off: a passer came out as fast as a receiver.) */
 export const SPEND = { honest: false };
 
-/** The letters' own lines (components/career/bits.tsx): from here on a B, and an A-. */
-export const B = 69, A_MINUS = 80;
+/** The letters' own lines (components/career/bits.tsx): from here on a B-, a B, and an A-. */
+export const B_MINUS = 63, B = 69, A_MINUS = 80;
 
 /** What a box score is worth on the grade's own scale: yards and scores as everybody counts them. Only for who has the ball. */
 export function boxGrade(pos: string, s: Record<string, number>): number | null {
@@ -27,13 +27,13 @@ export function fairNight<N extends { q: number }>(n: N, r: { grade: number; won
   return n.q >= least ? n : { ...n, q: least };
 }
 /**
- * The depth chart after his game: no more than one place up, and into the starters only after an A- or two games in a row with a B or better.
+ * The depth chart after his game: no more than one place up, and into the starters only after an A- or two games in a row with a B- or better.
  * `was`: his place before it, `starters`: how many start there, `grades`: this season's, the last one last. Down it goes as before.
  */
 export function fairClimb(order: string[], me: string, was: number, starters: number, grades: readonly number[]): string[] {
   const at = order.indexOf(me) + 1, [prev = 0, last = 0] = grades.length > 1 ? grades.slice(-2) : [0, ...grades];
   if (!CHART.honest || was < 1 || at >= was) return order;
-  const won = last >= A_MINUS || (last >= B && prev >= B), best = Math.max(was - 1, was > starters && !won ? starters + 1 : 1);
+  const won = last >= A_MINUS || (last >= B_MINUS && prev >= B_MINUS), best = Math.max(was - 1, was > starters && !won ? starters + 1 : 1);
   if (at >= best) return order;
   const rest = order.filter((x) => x !== me);
   return [...rest.slice(0, best - 1), me, ...rest.slice(best - 1)];
