@@ -1,8 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useTapTiming } from "@/lib/perf-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
-import { getLabIntel, getLabLeague, getLabPool, listLabLeagues, type LabLeagueSummary } from "@/lib/lab.functions";
+import { getLabIntel, getLabIntelExtra, getLabLeague, getLabPool, listLabLeagues, type LabLeagueSummary } from "@/lib/lab.functions";
+import { isPackedCore, unpackExtra, unpackIntel } from "@/lib/lab-intel-pack";
+import type { LabIntel } from "@/lib/lab-boards";
 import { DEFAULT_LAB_SCORING, DEFAULT_SLOTS, SCORING_PRESETS, myTeam, rosteredIds, type LabLeague, type LabPlayer, type LabPool, type LabScoring } from "@/lib/lab";
 
 const KEY_STORE = "bb-lab-league";
@@ -100,22 +103,26 @@ export function LabProvider({ children }: { children: ReactNode }) {
   });
   const pool = poolQ.data ?? null;
 
-  // Once the pool is in, warm the usage/schedule boards in the background so
-  // opening any Lab tool afterwards is instant.
+  // The usage/schedule facts are asked for beside the pool, in their two halves, the moment the scoring is known
+  // (Dec 30, 2026). They used to wait for the pool to arrive and then 1.2 s more, so every first Lab screen that
+  // needs them sat through two downloads one after the other.
   const qc = useQueryClient();
-  const intelFn = useServerFn(getLabIntel);
-  const poolReady = Boolean(poolQ.data) && !poolQ.isPlaceholderData;
+  const facts = useIntelQueries(scoring);
   const scoringKey = JSON.stringify(scoring);
+  const scoringKnown = hydrated && (!leagueKey || !leagueQ.isLoading);
   useEffect(() => {
-    if (!poolReady) return;
-    const t = setTimeout(() => {
-      const s = JSON.parse(scoringKey) as LabScoring;
-      void qc.prefetchQuery({ queryKey: ["lab", "intel", s], queryFn: () => intelFn({ data: { scoring: s } }), staleTime: 10 * 60_000 });
-    }, 1200);
-    return () => clearTimeout(t);
-  }, [poolReady, scoringKey, qc, intelFn]);
+    if (!scoringKnown) return;
+    const s = JSON.parse(scoringKey) as LabScoring;
+    void qc.prefetchQuery(facts.core(s));
+    void qc.prefetchQuery(facts.extra(s));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scoringKnown, scoringKey, qc]);
 
-  const intelQ = useQuery({ queryKey: ["lab", "intel", scoring], queryFn: () => intelFn({ data: { scoring } }), staleTime: 10 * 60_000, enabled: false });
+  const intelQ = useQuery({ ...facts.core(scoring), enabled: false });
+  // Site Admin → Health → Speed: how long opening the Lab takes on real phones, from the tap to a fresh
+  // player list ("lab-pool") and to fresh usage facts ("lab-facts").
+  useTapTiming("lab-pool", poolQ.dataUpdatedAt, null);
+  useTapTiming("lab-facts", intelQ.dataUpdatedAt, null);
   const byId = useMemo(() => new Map((pool?.players ?? []).map((p) => [p.id, p])), [pool]);
   const leaguesRefetch = leaguesQ.refetch, leagueRefetch = leagueQ.refetch, poolRefetch = poolQ.refetch;
   const leaguesLoading = leaguesQ.isLoading, leagueIsLoading = leagueQ.isLoading, poolIsLoading = poolQ.isLoading;
@@ -187,9 +194,51 @@ function gamesLive(players: LabPlayer[] | undefined, now = Date.now()) {
   return false;
 }
 
-/** Usage/schedule facts for the extra boards, cached like the pool. */
+/**
+ * The Lab's facts come as two packed answers (lib/lab-intel-pack.ts): everything but the week-by-week extra stats,
+ * and those. Each is unpacked as it arrives, so what is kept (and saved on the phone) is the plain shape the boards read.
+ */
+function useIntelQueries(_scoring: LabScoring) {
+  const coreFn = useServerFn(getLabIntel);
+  const extraFn = useServerFn(getLabIntelExtra);
+  return useMemo(() => ({
+    core: (scoring: LabScoring) => ({
+      queryKey: ["lab", "intel", scoring] as const,
+      queryFn: async (): Promise<LabIntel> => {
+        const got = await coreFn({ data: { scoring } });
+        // (A server still on the build before this one sends the whole thing, unpacked.)
+        return isPackedCore(got) ? unpackIntel(got) : (got as unknown as LabIntel);
+      },
+      staleTime: 10 * 60_000,
+    }),
+    extra: (scoring: LabScoring) => ({
+      queryKey: ["lab", "intel-extra", scoring] as const,
+      queryFn: async (): Promise<NonNullable<LabIntel["extra"]> | null> => {
+        const got = await extraFn({ data: { scoring } });
+        return got ? unpackExtra(got) : null;
+      },
+      staleTime: 10 * 60_000,
+    }),
+  }), [coreFn, extraFn]);
+}
+
+/**
+ * Usage/schedule facts for the extra boards, cached like the pool. `data` is the two halves put together, and it is
+ * only there once both are in (or the second has failed, when the boards go on without the extra stats): a board
+ * never draws with half the facts and then moves when the rest lands. The object is the same one between renders
+ * until either half changes, which the boards' own caches rely on.
+ */
 export function useLabIntel() {
   const { scoring } = useLab();
-  const fn = useServerFn(getLabIntel);
-  return useQuery({ queryKey: ["lab", "intel", scoring], queryFn: () => fn({ data: { scoring } }), staleTime: 10 * 60_000 });
+  const facts = useIntelQueries(scoring);
+  const core = useQuery(facts.core(scoring));
+  const extra = useQuery(facts.extra(scoring));
+  const settled = extra.isSuccess || extra.isError;
+  const data = useMemo(() => {
+    if (!core.data) return undefined;
+    // (A copy saved on the phone by an older build already has its extra stats inside.)
+    if (core.data.extra || !extra.data) return core.data.extra || settled ? core.data : undefined;
+    return { ...core.data, extra: extra.data };
+  }, [core.data, extra.data, settled]);
+  return { ...core, data, isLoading: core.isLoading || (!data && extra.isLoading), isPending: !data };
 }

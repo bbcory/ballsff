@@ -12,6 +12,8 @@ export interface PickupOptions {
 }
 
 /** Percentile of opportunity among available peers, never an overall player grade. */
+const peerValues = new WeakMap<LabPlayer[], Map<string, { intel: unknown; players: unknown; gains: unknown; values: number[] }>>();
+
 export function pickupGrade(player: LabPlayer, available: LabPlayer[], options: PickupOptions = {}): PickupGrade {
   const { intel, gains } = options;
   const roles = depthChart(options.players ?? available, intel?.usage);
@@ -40,7 +42,12 @@ export function pickupGrade(player: LabPlayer, available: LabPlayer[], options: 
     return { value, reasons };
   };
   const own = evaluate(player);
-  const values = peers.map((p) => evaluate(p).value);
+  // Every player on a list is graded against the same peers: their values are worked out once per list, not once per row.
+  const kept = peerValues.get(available) ?? peerValues.set(available, new Map()).get(available)!;
+  const listed = peers.length && peers[peers.length - 1] === player && !available.includes(player) ? null : `${player.pos}|${options.group ?? ""}`;
+  const same = listed ? kept.get(listed) : undefined;
+  const values = same && same.intel === intel && same.players === options.players && same.gains === gains ? same.values : peers.map((p) => evaluate(p).value);
+  if (listed && values !== same?.values) kept.set(listed, { intel, players: options.players, gains, values });
   const below = values.filter((v) => v < own.value).length;
   const tied = values.filter((v) => v === own.value).length;
   const score = Math.round(100 * (below + (tied - 1) / 2) / Math.max(1, values.length - 1));

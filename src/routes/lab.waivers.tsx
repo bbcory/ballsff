@@ -38,8 +38,9 @@ function WaiversPage() {
   const picks = useMemo(() => (personal ? bestPickups(roster, free, slots, 20, { roles, ranks, scoring }) : []), [personal, roster, free, slots, roles, ranks, scoring]);
   const general = useMemo(() => (pool && !personal ? usuallyAvailable(pool.players, intel?.rostered ?? {}, scoring, roles) : []), [pool, personal, intel, scoring, roles]);
   const drop = useMemo(() => (personal ? dropCandidate(roster, slots, roles) : null), [personal, roster, slots, roles]);
-  const pickupPool = personal ? free : (pool?.players ?? []).filter((p) => (intel?.rostered[p.id] ?? 100) < 50);
-  const gains = new Map(picks.map((x) => [x.player.id, x.gain]));
+  // (Kept between renders: the grades below are worked out once per list, and a new list every render threw that away.)
+  const pickupPool = useMemo(() => (personal ? free : (pool?.players ?? []).filter((p) => (intel?.rostered[p.id] ?? 100) < 50)), [personal, free, pool, intel]);
+  const gains = useMemo(() => new Map(picks.map((x) => [x.player.id, x.gain])), [picks]);
   // Roster needs: auto from your roster when connected, or picked by hand.
   const [manualNeeds, setManualNeeds] = useState<string[]>([]);
   useEffect(() => { try { setManualNeeds(JSON.parse(localStorage.getItem("bb-lab-needs") ?? "[]")); } catch { /* ignore */ } }, []);
