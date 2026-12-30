@@ -3,7 +3,7 @@ import { CHAPTER_AGENT } from "./state";
  * Career · Basketball world — the one door the shared screens use (WorldKit). Every function takes the world and gives
  * back a new one: the world handed in is never changed, and the same step always leads to the same place.
  */
-import { minutesAfter } from "./minutes";
+import { earning, minutesAfter } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { dpoyRace, mvpRace, rookieRace, sixthRace } from "@/lib/rebuild/nba/awards";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -16,7 +16,7 @@ import type { CareerPlayer, GameAsk, GameResult, Now, Person, SeasonView, WorldK
 import { ballot, collegeAct, collegeAsk, collegePlayed, collegeRole, collegeTodos, confStandings, NON_WEEKS, NT_ROUND, posCoachWord, roundName, startCollege, WEEKS } from "./college";
 import { AGENTS, draftView, logMock, preAct, preTodos, showAsk, showPlayed, startPre } from "./draft";
 import { GEAR } from "./gear";
-import { goingTo, hsAct, hsAsk, hsPlayed, hsTodos, ORIGINS, standingOf, startHs, starsOf } from "./hs";
+import { goingTo, hsAct, hsAsk, hsPlayed, inRegional, hsTodos, ORIGINS, standingOf, startHs, starsOf } from "./hs";
 import { nameAfterCollege, OPEN } from "../../prospect";
 import { isStar, runLeague, startLeague, syncMe, teamView } from "./league";
 import { madeName, proCoach, YEAR } from "./people";
@@ -126,7 +126,7 @@ export const kit: WorldKit<HoopsWorld> = {
       if (ok && w.hs!.step === "done") {
         const o = goingTo(w.hs!);
         const s = o.s;
-        w.hist.push({ season: w.season, stage: "hs", team: w.hs!.school, ab: w.hs!.school.slice(0, 4).toUpperCase(), gp: w.hs!.gp ?? 0, gs: w.hs!.gp ?? 0, stats: { ...(w.hs!.stats ?? {}) }, record: `${w.hs!.games.filter((g) => g.res![0] > g.res![1]).length}-${w.hs!.games.filter((g) => g.res![0] < g.res![1]).length}`, finish: w.hs!.games.at(-1)!.res![0] > w.hs!.games.at(-1)!.res![1] ? "Regional champions" : "Lost the regional final", awards: [], ovr: Math.round(overall(p)) });
+        w.hist.push({ season: w.season, stage: "hs", team: w.hs!.school, ab: w.hs!.school.slice(0, 4).toUpperCase(), gp: w.hs!.gp ?? 0, gs: w.hs!.gp ?? 0, stats: { ...(w.hs!.stats ?? {}) }, record: `${w.hs!.games.filter((g) => g.res![0] > g.res![1]).length}-${w.hs!.games.filter((g) => g.res![0] < g.res![1]).length}`, finish: earning(w) && !inRegional(w.hs!) ? "Missed the regionals" : w.hs!.games.at(-1)!.res![0] > w.hs!.games.at(-1)!.res![1] ? (arcadeOn() ? "Won the regional final" : "Regional champions") : "Lost the regional final", awards: [], ovr: Math.round(overall(p)) });
         nextYear(w, p, s, 1, log, o.say ? { promise: o.say } : {});
         log.fact("stage", "college", `First day at ${SCHOOLS[s]!.name}`);
       } else if (ok) behind(w);

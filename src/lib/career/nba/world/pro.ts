@@ -399,10 +399,11 @@ export function proPlayed(w: HoopsWorld, p: CareerPlayer, todo: string, r: GameR
   const s = r.stats;
   const me = man(w, p)!;
   if (todo === "sl") {
+    // (Whom he played is worked out from the games left, so before this one is counted off.)
+    const o = proAsk(w, p, todo, r.mode).them;
     pro.sl = { left: (pro.sl?.left ?? 1) - 1, won: (pro.sl?.won ?? 0) + (r.won ? 1 : 0) };
     trust(w, (r.grade - 58) * 0.12);
     fans(w, log, 1 + clamp((r.grade - 50) / 300, 0, 0.15));
-    const o = proAsk(w, p, todo, r.mode).them;
     log.game(r, o, 1);
     return;
   }

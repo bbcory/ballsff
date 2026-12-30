@@ -158,6 +158,8 @@ export class ArcadeArena {
     /** Seconds since each bench was up for something of its own (the visitors', ours), and how much it was (bench-ups.ts). */
     benchT: { value: new THREE.Vector2(99, 99) },
     benchK: { value: new THREE.Vector2(0, 0) },
+    /** Seconds since each side last put somebody in (the visitors', ours). */
+    subT: { value: new THREE.Vector2(99, 99) },
     /** 1 while the visitors are on a run: everybody sits still. */
     still: { value: 0 },
     wave: { value: 9 },
@@ -1165,7 +1167,7 @@ export class ArcadeArena {
         attribute float aPart; attribute float aArm; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aShirt; attribute vec4 aMood;
         varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO; varying vec3 vSign; varying vec2 vShirt;
 #ifdef SIX
-        varying float vBeam; varying float vBlk; varying float vBench; uniform float slamEnd; uniform vec2 benchT; uniform vec2 benchK;
+        varying float vBeam; varying float vBlk; varying float vBench; uniform float slamEnd; uniform vec2 benchT; uniform vec2 benchK; uniform vec2 subT;
 #endif
         void main() {
           vec3 p = position; vec3 n = normal;
@@ -1198,6 +1200,8 @@ export class ArcadeArena {
           // The benches (the lowest seats, right of the floor): they are nobody's crowd. Up for their own, one after the other, and down on their elbows for the others'.
           float bench = step(30.5, seat.x) * step(seat.y, 0.6);
           float sag = 0.0;
+          // (The two on their feet at the ends of the benches are the coaches: nobody else stands at floor height.)
+          float coach = bench * step(seat.y, 0.2), mad = 0.0, pump = 0.0, checks = 0.0, gone = 0.0;
           if (bench > 0.5) {
             vec2 mine = seat.z > 47.0 ? vec2(benchT.y, benchK.y) : benchT.xx * vec2(1.0, 0.0) + vec2(0.0, benchK.x);
             float other = seat.z > 47.0 ? benchT.x : benchT.y;
@@ -1209,6 +1213,24 @@ export class ArcadeArena {
             lit = 0.0;
             beat = mix(beat * 0.2, abs(sin(t * 6.5 + ph)), k);
             sag = smoothstep(0.15, 0.6, other) * (1.0 - smoothstep(2.2, 3.2, other)) * (1.0 - k) * (1.0 - sat);
+            if (coach > 0.5) {
+              // Theirs: arms out to the officials and a shake of the head. Ours: a fist, and a hop.
+              mad = smoothstep(0.15, 0.45, other) * (1.0 - smoothstep(1.9, 2.6, other)) * (1.0 - k);
+              pump = k;
+              jump = k * 0.22;
+              stand = 1.0;
+              beat = k * abs(sin(t * 9.0)) * 0.6;
+            } else {
+              // One man, a few seats from the table, gets up, comes along to it, waits, and sits again.
+              float since2 = seat.z > 47.0 ? subT.y : subT.x;
+              float his = step(abs(seat.z - (seat.z > 47.0 ? 69.4 : 24.6)), 0.6);
+              checks = his * smoothstep(0.0, 0.5, since2) * (1.0 - smoothstep(3.6, 4.4, since2));
+              gone = his * smoothstep(0.35, 1.5, since2) * (1.0 - smoothstep(3.0, 4.2, since2));
+              jump *= 1.0 - checks;
+              stand = max(stand, checks * 1.35);
+              beat *= 1.0 - checks;
+              sag *= 1.0 - checks;
+            }
           }
 #endif
           float up = clamp(max(jump, stand * 0.35), 0.0, 1.0);
@@ -1250,6 +1272,10 @@ export class ArcadeArena {
           if (aArm != 0.0) {
             // Arms swing up over the head, each a little differently.
             float a = up * (0.75 + 0.25 * sin(t * 7.0 + ph)) * (aMood.y > 0.75 && aArm < 0.0 ? 0.35 : 1.0) * 2.1;
+#ifdef SIX
+            a *= (1.0 - coach) * (1.0 - checks);
+            a += coach * pump * (aArm > 0.0 ? 1.5 + 0.7 * sin(t * 11.0) : 0.3);
+#endif
 #ifdef FLAT
             vec2 pv = vec2(aArm * 0.78, 2.42);
             float cs = cos(aArm * a * 1.2), sn = sin(aArm * a * 1.2);
@@ -1266,6 +1292,26 @@ export class ArcadeArena {
             p += pv;
 #endif
           }
+#ifdef SIX
+          if (mad > 0.0 && aArm != 0.0) {
+            vec2 sh = vec2(aArm * 0.86, 2.42);
+            float cm = cos(aArm * mad * 1.25), sm = sin(aArm * mad * 1.25);
+            p.xy -= sh;
+            p.xy = vec2(p.x * cm - p.y * sm, p.x * sm + p.y * cm);
+            n.xy = vec2(n.x * cm - n.y * sm, n.x * sm + n.y * cm);
+            p.xy += sh;
+          }
+          // (The head: everything above the neck that is not an arm or something held.)
+          if (mad > 0.0 && aArm == 0.0 && position.y > 2.55 && aPart > 0.5 && (aPart < 6.0 || aPart > 8.5)) {
+            float sw = sin(t * 8.0) * 0.42 * mad, cw = cos(sw), dw = sin(sw);
+            p.xz = vec2(p.x * cw + p.z * dw, p.z * cw - p.x * dw);
+            n.xz = vec2(n.x * cw + n.z * dw, n.z * cw - n.x * dw);
+          }
+          // Along to the table: the seats face the floor, so a man's own left and right run along the sideline.
+          p.x += sign(47.0 - seat.z) * gone * 3.6;
+          p.z += gone * 2.4;
+          p.y += gone * (1.0 - gone) * abs(sin(t * 9.0)) * 0.7;
+#endif
           // Somebody is away with it: they come forward off their seats.
           float fwd = lean * (0.55 + 0.45 * aMood.x);
           p.z += max(p.y - 0.9, 0.0) * 0.34 * fwd;
@@ -1802,6 +1848,11 @@ export class ArcadeArena {
     this.u.benchT.value.setComponent(1 - team, 0);
   }
   private readonly benchUp = [-99, -99];
+  /** That side has put a man in: one on its bench goes to the table. `team` 0: ours. */
+  subIn(team: 0 | 1) {
+    this.cameOn[1 - team] = this.u.t.value;
+  }
+  private readonly cameOn = [-99, -99];
   /** When they last rose, by the game's clock (in arcade play this building is ticked twice a frame: counting up here would run double). */
   private rose = -99;
   /** The visitors' points since the home side last scored. */
@@ -1866,7 +1917,10 @@ export class ArcadeArena {
     u.lean.value = ease(u.lean.value, md.run ? 1 : 0, md.run ? 4 : 1.6);
     u.hush.value = ease(u.hush.value, md.hush ? 1 : 0, 2.2);
     u.surge.value = Math.min(99, Math.max(0, clock - this.rose));
-    for (const i of [0, 1]) u.benchT.value.setComponent(i, Math.min(99, Math.max(0, clock - this.benchUp[i]!)));
+    for (const i of [0, 1]) {
+      u.benchT.value.setComponent(i, Math.min(99, Math.max(0, clock - this.benchUp[i]!)));
+      u.subT.value.setComponent(i, Math.min(99, Math.max(0, clock - this.cameOn[i]!)));
+    }
     u.still.value = ease(u.still.value, this.theirs >= 6 ? 1 : 0, 2.5);
     const rm = this.o.room;
     // (The stands sit in the dusk, so the floor is the bright thing in the room.)

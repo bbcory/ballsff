@@ -16,6 +16,11 @@ const GRAY = ["#c9c6c0", "#77726c", "#dad7d0"] as const;
 const WOMEN = new Set(["sunhat", "student", "twin-b", "teen", "runner", "nurse", "mother"]);
 const [HERS, HIS]: readonly (readonly FigureHead[])[] = [["bun", "tail", "long", "big", "cap", "beanie", "sun"], ["short", "cap", "back", "beanie", "big", "short", "bald"]];
 
+/** The hair one knows again from behind: two the same side by side read as one person twice. */
+const LONG_HAIR: readonly FigureHead[] = ["tail", "bun", "long", "big"];
+/** Side by side (feet). */
+const BESIDE = 14;
+
 /** Which of the sixteen somebody is made from. */
 export const kinOf = (id: string): string => id.split("~")[0]!;
 export const isWoman = (id: string): boolean => WOMEN.has(kinOf(id));
@@ -63,6 +68,12 @@ export class Cast {
         const l = another(base, ++this.n), least = Math.min(9, ...near.map((o) => unlike(l, o.l) + Math.hypot(o.x - x, o.z - z) / 90));
         if (least > most) [best, most] = [l, least];
       }
+    }
+    // (Whoever would have the hair of somebody beside them, in much its color, wears it another way. Only the shape changes.)
+    const beside = near.filter((o) => Math.hypot(o.x - x, o.z - z) < BESIDE), same = (h: FigureHead) => beside.some((o) => o.l.head === h && apart(o.l.hair, best.hair) < 0.25);
+    if (LONG_HAIR.includes(best.head) && same(best.head)) {
+      const other = (isWoman(best.id) ? LONG_HAIR : (["short"] as const)).find((h) => !same(h));
+      if (other) best = { ...best, head: other };
     }
     this.out.push({ l: best, x, z });
     this.hour.push(night);

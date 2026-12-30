@@ -10,6 +10,8 @@ export interface Spot {
   w: number;
   /** He stays put: the others go round him. */
   fixed: boolean;
+  /** He is on the floor and has nothing to do with the ball: his feet are wide apart then, and two of these need room for their legs as well. */
+  wide?: boolean;
   /** He is finishing at the rim: the one thing to look at, so nobody is drawn in front of him either. */
   star?: boolean;
   /** Where he was drawn last, with everything in it (across the picture). */
@@ -17,6 +19,8 @@ export interface Spot {
 }
 /** How far in front of him or behind (feet, the way the camera looks) a man still hides him. */
 const DEEP = 5;
+/** So much more room two men in a wide stance need than shoulder to shoulder. */
+const LEGS = 1.3;
 const MOST = 3;
 const PULL = 9;
 export class Room {
@@ -32,7 +36,7 @@ export class Room {
         for (let j = i + 1; j < men.length; j++) {
           const [a, b] = [men[i]!, men[j]!];
           if (a.fixed && b.fixed) continue;
-          const need = ((a.w + b.w) / 2) * (a.fixed || b.fixed ? 1.25 : 1);
+          const need = ((a.w + b.w) / 2) * (a.fixed || b.fixed ? 1.25 : a.wide && b.wide ? LEGS : 1);
           const dx = b.x + to[j]![0] - a.x - to[i]![0];
           const dz = b.z + to[j]![1] - a.z - to[i]![1];
           const d = Math.hypot(dx, dz);

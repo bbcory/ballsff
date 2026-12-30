@@ -133,10 +133,10 @@ describe("overtime when he doesn't play it", () => {
     const games = Array.from({ length: 300 }, (_, g) => ask("WR", 68, 66, 66, "hs", g));
     const run = () => games.map((a) => simCareerGame(a).score.join("-"));
     forceArcade(true);
+    FIX.overtime = false;
     const was = run();
     FIX.overtime = true;
     const now = run();
-    FIX.overtime = false;
     forceArcade(false);
     const level = (s: string) => s.split("-")[0] === s.split("-")[1];
     expect(was.filter(level).length).toBeGreaterThan(0);

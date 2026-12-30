@@ -46,11 +46,11 @@ export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air, inward
         </button>
         <button type="button" onPointerDown={press((s) => s.juke(-1))} className={`${main} col-start-1 row-start-2 h-[62px] w-[62px] text-[13px]`} aria-label="Juke left">
           <Mark>■</Mark>‹ JUKE
-          <Sub>in front</Sub>
+          <Sub>ahead</Sub>
         </button>
         <button type="button" onPointerDown={press((s) => s.juke(1))} className={`${main} col-start-3 row-start-2 h-[62px] w-[62px] text-[13px]`} aria-label="Juke right">
           <Mark>■</Mark>JUKE ›
-          <Sub>in front</Sub>
+          <Sub>ahead</Sub>
         </button>
         <button type="button" onPointerDown={press((s) => s.spin())} className={`${second} col-start-2 row-start-2 h-[52px] w-[52px] text-[13px]`}>
           SPIN

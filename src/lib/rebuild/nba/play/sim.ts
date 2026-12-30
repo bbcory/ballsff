@@ -2543,17 +2543,18 @@ export class HoopSim {
       for (const e of this.ents) {
         if (e.team !== t || e.pl.id === mine || (may && !may(e))) continue;
         const pf = e.st.pf;
-        const need = pf >= 6 || (!late && (en[e.ri]! < 0.35 || (pf >= 5 && this.q < 4)));
+        const gone = this.career?.foulOut ?? 6;
+        const need = pf >= gone || (!late && (en[e.ri]! < 0.35 || (pf >= gone - 1 && this.q < 4)));
         // A starter who has his legs back (or closing time) sends the bench man back to his seat.
-        const rested = roster.some((_, k) => k < 5 && !on.has(k) && en[k]! > 0.8 && this.box[t][k]!.pf < 5);
+        const rested = roster.some((_, k) => k < 5 && !on.has(k) && en[k]! > 0.8 && this.box[t][k]!.pf < gone - 1);
         const back = (late || rested) && e.ri >= 5;
         if (!need && !back) continue;
         let pick = -1;
         let top = -1e9;
         for (let k = 0; k < roster.length; k++) {
-          if (on.has(k) || this.box[t][k]!.pf >= 6 || roster[k]!.id === mine) continue;
+          if (on.has(k) || this.box[t][k]!.pf >= gone || roster[k]!.id === mine) continue;
           if (back && k >= 5) continue;
-          if (!back && en[k]! < 0.6 && pf < 6) continue;
+          if (!back && en[k]! < 0.6 && pf < gone) continue;
           if (back && !late && en[k]! <= 0.8) continue;
           const sc = en[k]! * 30 - Math.abs(roster[k]!.ht - e.pl.ht) * 2 - (k >= 5 ? 0 : -6);
           if (sc > top) {
@@ -2580,9 +2581,10 @@ export class HoopSim {
     const roster = this.rosters[t];
     const my = roster.findIndex((p) => p.id === id);
     const me = this.me();
-    // Six fouls sits anybody.
-    const out = (want === 0 || (me !== null && me.st.pf >= 6)) && me !== null;
-    const inn = want === 1 && me === null && my >= 0 && this.box[t][my]!.pf < 6;
+    // Fouled out sits anybody.
+    const gone = this.career?.foulOut ?? 6;
+    const out = (want === 0 || (me !== null && me.st.pf >= gone)) && me !== null;
+    const inn = want === 1 && me === null && my >= 0 && this.box[t][my]!.pf < gone;
     this.coachWant = -1;
     if (!out && !inn) return;
     const on = new Set(this.ents.filter((e) => e.team === t).map((e) => e.ri));
@@ -2592,13 +2594,13 @@ export class HoopSim {
       e = me;
       let top = -1e9;
       for (let k = 0; k < roster.length; k++) {
-        if (on.has(k) || this.box[t][k]!.pf >= 6) continue;
+        if (on.has(k) || this.box[t][k]!.pf >= gone) continue;
         const sc = this.energy[t][k]! * 30 - Math.abs(roster[k]!.ht - me!.pl.ht) * 2;
         if (sc > top) [top, pick] = [sc, k];
       }
       // (The man who has been waiting at the table is the one who comes on.)
       const next = this.stops?.relief ?? -1;
-      if (next >= 0 && !on.has(next) && this.box[t][next]!.pf < 6) pick = next;
+      if (next >= 0 && !on.has(next) && this.box[t][next]!.pf < gone) pick = next;
     } else {
       pick = my;
       let top = -1e9;
@@ -3181,7 +3183,7 @@ export class HoopSim {
     const bonus = this.fouls[by.side] >= 5;
     const n = shots || (bonus && !flowing(this) && !this.park ? 2 : 0);
     this.events.push({ k: "foul", n: this.n, on: on.i, by: by.i, shots: n });
-    if (!n && this.stops && (by.st.pf >= 6 || this.stops.looking(this))) return stopFor(this, "foul", this.offTeam);
+    if (!n && this.stops && (by.st.pf >= (this.career?.foulOut ?? 6) || this.stops.looking(this))) return stopFor(this, "foul", this.offTeam);
     if (!n && flowing(this)) {
       // A bump on the floor: play on. He is behind the play, and they have a little more time.
       by.stun = Math.max(by.stun, 26);

@@ -416,6 +416,8 @@ export interface GameAsk {
   mode: GameMode;
   level: Level;
   seed: number;
+  /** A school game in the new look: the school rules (basketball: five fouls, a four-minute overtime in high school). */
+  five?: true;
   player: CareerPlayer;
   us: Side;
   them: Side;

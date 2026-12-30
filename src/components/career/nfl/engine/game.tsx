@@ -502,7 +502,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
                     .join(", ")}
                 </div>
               )}
-              {r.injury && <div className="mt-2 text-[13px] font-semibold text-destructive">{r.injury.what}. Out about {r.injury.weeks} {r.injury.weeks === 1 ? "week" : "weeks"}.</div>}
+              {r.injury && <div className="mt-2 text-[13px] font-semibold text-destructive">{r.injury.what}. {arcadeOn() && book.ask.level === "hs" ? "You'll play through it." : `Out about ${r.injury.weeks} ${r.injury.weeks === 1 ? "week" : "weeks"}.`}</div>}
               <div className="sticky -bottom-3 -mx-3 -mb-3 bg-surface px-3 pb-3 pt-3">
                 <button type="button" onClick={() => (dropNight(), onDone(r))} className="rb-cta w-full">
                   Done

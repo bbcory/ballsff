@@ -811,7 +811,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
   halos.push({ at: [20, 8, 1], size: 4, kind: 0, c: c3(0.6, 0.36, 0.14) });
   await rest();
   // What it puts out on the pavement: the board with today's food, a high table, crates, a mast with the flag.
-  F.quad([8, 0.5, 9.8], [10.3, 0.5, 9.8], [10.3, 3.7, 9.0], [8, 3.7, 9.0], L.standMenu, { cell: 5, glow: c3(1.2, 1.2, 1.2) });
+  // (It stands on the road itself, not on a kerb's height: it hung in the air. A leg behind holds it up.)
+  F.quad([8, 0.02, 9.8], [10.3, 0.02, 9.8], [10.3, 3.22, 9.0], [8, 3.22, 9.0], L.standMenu, { cell: 5, glow: c3(1.2, 1.2, 1.2) });
+  for (const x of [8.1, 10.05]) box(x, x + 0.15, 0, 2.6, 8.35, 8.5, col("#8a6a44"));
   await rest();
   // Tonight's game, on a board at the kerb across the street (clear of THE SHOE WALL's door: one walks straight at it); somebody at a window over the barber's; a ball somebody let roll.
   F.quad([-17.4, 0.5, 7.0], [-14.4, 0.5, 7.0], [-14.4, 4.7, 6.1], [-17.4, 4.7, 6.1], L.tonight, { cell: 5, glow: c3(1.5, 1.4, 1.2) });

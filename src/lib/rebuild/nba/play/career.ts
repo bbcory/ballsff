@@ -102,6 +102,8 @@ export interface CareerRules {
   /** Points a minute he has to score by hand before a defense keys on him (0.75, a star's, when left out), and the make chance each look then costs him. */
   par?: number;
   key?: number;
+  /** Fouls that put a man out, both sides: 5 in school games. Left out, 6. */
+  foulOut?: number;
   /** The level of the game: how hard his own shots are (sim.ts RISE). Left out, the pros. */
   level?: "hs" | "college" | "pro" | undefined;
   /** His takeover waits for his tap (sim.takeOver) and lasts for trips, not seconds. How full it was (0…100) and what was left of it when he last sat. */

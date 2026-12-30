@@ -1,5 +1,13 @@
 import { expect, it } from "vitest";
-import { hoopTips, TIPS, tipFor } from "./loading-tip";
+import { hoopTips, sameOr, TIPS, tipFor } from "./loading-tip";
+
+it("says the same through one wait, something else the next time", () => {
+  const a = sameOr(0, ["football"], () => 1);
+  expect(sameOr(4000, ["football"], () => 2)).toBe(a);
+  expect(sameOr(4000, ["def"], () => 0)).toBe(TIPS.def[0]);
+  expect(sameOr(60_000, ["def"], () => 0)).toBe(TIPS.def[0]);
+  expect(sameOr(90_000, ["football"], () => 2)).toBe(TIPS.football[2]);
+});
 
 it("goes round all that fit, and only those", () => {
   const one = hoopTips({ men: 2, park: true, swipes: true });

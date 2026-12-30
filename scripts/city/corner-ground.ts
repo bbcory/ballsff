@@ -3,6 +3,7 @@
  * its middle), one of its light (the day's shadows in the fourth channel, the night's pools of lamp light in the other
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
+import { TRY } from "./try";
 import { shines } from "./lamp-light";
 import { FINE } from "./pace";
 import { sheetOf } from "./hoops-ground";
@@ -919,9 +920,9 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             slab *= 1.0 - (1.0 - smoothstep(0.02, 0.05 + aa, crack)) * step(0.72, ch) * 0.4;
             float seam = min(4.2 * 0.5 - abs(cf.x), 4.6 * 0.5 - abs(cf.y)) + (vf(vW.xz * 4.0) - 0.5) * 0.07;
             float joint = 1.0 - smoothstep(0.13 - aa, 0.13 + aa, seam);
-            float tuft = smoothstep(0.47, 0.66, vn(vW.xz * 0.6 + 2.0)) * (1.0 - smoothstep(0.1, 0.3 + aa, seam - (vf(vW.xz * 6.0) - 0.4) * 0.45));
+            float tuft = smoothstep(0.57, 0.76, vn(vW.xz * 0.6 + 2.0)) * (1.0 - smoothstep(0.1, 0.3 + aa, seam - (vf(vW.xz * 6.0) - 0.4) * 0.45));
             vec3 laid = mix(slab, vec3(0.17, 0.15, 0.14), joint);
-            laid = mix(laid, mix(vec3(0.07, 0.24, 0.11), vec3(0.17, 0.36, 0.17), vf(vW.xz * 11.0)), tuft);
+            laid = mix(laid, mix(vec3(0.11, 0.15, 0.1), vec3(0.2, 0.25, 0.14), vf(vW.xz * 11.0)), tuft);
             // (Every 44 feet: the circle ahead of whoever arrives, and hopscotch beside it.)
             vec2 wob = vec2(vf(vW.xz * 5.0), vf(vW.xz * 5.0 + 5.0)) * 0.12 - 0.06;
             vec2 q = vec2(vW.x, mod(vW.z - 6.0 + 22.0, 44.0) - 22.0) + wob;
@@ -1006,6 +1007,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         // (Only near a lamp, and warm: laid over the whole road it made the night olive.)
         smear *= (0.08 + 0.92 * smoothstep(0.35, 1.3, max(smear.r, max(smear.g, smear.b)))) * vec3(1.15, 0.86, 0.62);
         float wet = road * (0.25 + 0.75 * smoothstep(0.42, 0.66, vn(vW.xz * 0.11 + 4.0))) * (0.7 + 0.5 * g1);
+        ${TRY.has("wet") ? "wet = max(wet, (road + 0.55 * stone) * (0.9 + 0.9 * smoothstep(0.5, 0.66, vn(vW.xz * 0.075 + 2.0)))); pools *= vec3(1.3, 1.15, 0.95);" : ""} // (try=wet: after rain, pavement and all, and warmer pools; by night only, as both are the night's alone)
         float graze = pow(1.0 - V.y, 3.0);
         // (The navy of a night is set for near-black tar; the roadway laid here is paler and went royal blue, so it takes less of the blue.)
         vec3 night = c * (mix(nightAmb, nightAmb * vec3(1.7, 1.0, 0.45), onWay) * (1.0 - 0.75 * clamp(max(pools.r, max(pools.g, pools.b)), 0.0, 1.0)) + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * 0.5 * graze;
