@@ -21,7 +21,7 @@ export interface Kit {
   S?: Shine | undefined;
 }
 export type Street = "hoops" | "gym" | "field";
-type Kind = "car" | "cart" | "table" | "hoop" | "tyres" | "plyo" | "weights" | "crates" | "bikes" | "dummies" | "drinks";
+type Kind = "car" | "cart" | "table" | "hoop" | "tyres" | "plyo" | "weights" | "crates" | "bikes" | "dummies" | "drinks" | "planter";
 export interface Thing {
   kind: Kind;
   x: number;
@@ -32,11 +32,13 @@ export interface Thing {
   top?: string;
   /** Turned this far round (a car's nose is toward -z at 0). */
   turn?: number;
+  /** A planter's own ground (wide along x, long along z), made to fill the gap it stands in. */
+  size?: [number, number];
 }
 /** How much ground each takes (wide along x, long along z), before it is turned. */
 export const FOOT: Record<Kind, [number, number]> = {
   car: [6.4, 13.4], cart: [3.6, 6.6], table: [3, 7], hoop: [6, 4], tyres: [3.6, 3.6], plyo: [3.4, 7], weights: [6.6, 8],
-  crates: [3.4, 6], bikes: [4.6, 9], dummies: [2.4, 9], drinks: [2.6, 6],
+  crates: [3.4, 6], planter: [2, 2], bikes: [4.6, 9], dummies: [2.4, 9], drinks: [2.6, 6],
 };
 
 export const FRONT: Record<Street, readonly Thing[]> = {
@@ -48,6 +50,12 @@ export const FRONT: Record<Street, readonly Thing[]> = {
     { kind: "table", x: 19.6, z: 14, color: "#58a85a" },
     { kind: "crates", x: -21.6, z: 17, color: "#b88a58" },
     { kind: "bikes", x: -16.4, z: 24 },
+    // (Planters, where two things left a dead end about a body wide between them: the thumb pushed on and nothing moved.)
+    { kind: "planter", x: -22.9, z: 12.75, size: [2.2, 2.7] },
+    { kind: "planter", x: 25.45, z: -49.5, size: [2.5, 3] },
+    { kind: "planter", x: -22.2, z: -95.75, size: [2.6, 1.7] },
+    { kind: "planter", x: -22.5, z: -92, size: [2.1, 2.2] },
+    { kind: "planter", x: -17.05, z: -85, size: [2.3, 1.2] },
   ],
   gym: [
     { kind: "car", x: -10.2, z: 2, color: "#3b9ad6" },
@@ -58,6 +66,15 @@ export const FRONT: Record<Street, readonly Thing[]> = {
     { kind: "drinks", x: 19.4, z: 6 },
     { kind: "table", x: -19.4, z: 16, color: "#e8735a" },
     { kind: "bikes", x: 20.6, z: 22 },
+    // (Planters, where two things left a dead end about a body wide between them: the thumb pushed on and nothing moved.)
+    { kind: "planter", x: 9.3, z: -145.3, size: [3.4, 3] },
+    { kind: "planter", x: -9.3, z: -145.3, size: [3.4, 3] },
+    { kind: "planter", x: -22.2, z: 16.4, size: [2.8, 2.4] },
+    { kind: "planter", x: 22.25, z: 8, size: [2.9, 2.8] },
+    { kind: "planter", x: 24.5, z: -59.15, size: [2.4, 1.7] },
+    { kind: "planter", x: 25.75, z: -121.25, size: [2.9, 1.9] },
+    { kind: "planter", x: 24, z: -93.25, size: [2.4, 2.5] },
+    { kind: "planter", x: 17, z: 9.5, size: [2.4, 1.8] },
   ],
   field: [
     { kind: "car", x: 8.8, z: -4.4, color: "#35b0a8", turn: Math.PI },
@@ -68,6 +85,18 @@ export const FRONT: Record<Street, readonly Thing[]> = {
     { kind: "table", x: 21.8, z: -46, color: "#c8503f" },
     { kind: "crates", x: -21.4, z: -4, color: "#27324f" },
     { kind: "bikes", x: -20, z: 27 },
+    // (Planters in the dead ends, as on Hoops Street.)
+    { kind: "planter", x: 26.12, z: -152.5, size: [1.8, 11] },
+    { kind: "planter", x: 26.12, z: -128.5, size: [1.8, 11] },
+    { kind: "planter", x: 22.38, z: 15.0, size: [1.8, 9.0] },
+    { kind: "planter", x: 19.25, z: -24.12, size: [2.5, 3.75] },
+    { kind: "planter", x: 23.25, z: -186.38, size: [1.8, 2.25] },
+    { kind: "planter", x: 19.75, z: -18.75, size: [2.5, 2.0] },
+    { kind: "planter", x: 19.75, z: -10.0, size: [1.8, 1.8] },
+    { kind: "planter", x: -21.25, z: 10.38, size: [1.8, 1.8] },
+    { kind: "planter", x: 23.25, z: -116.62, size: [1.8, 1.8] },
+    { kind: "planter", x: -22.25, z: -32.75, size: [3.0, 1.8] },
+    { kind: "planter", x: -20.88, z: 21.62, size: [1.8, 1.8] },
   ],
 };
 /** Somebody by some of them: who, where, which way they face, what they do (as the street's own figures are listed). */
@@ -90,7 +119,7 @@ export const FRONT_WHO: Record<Street, readonly Who[]> = {
 };
 /** The ground one of them takes. */
 export function footOf(t: Thing): { x0: number; x1: number; z0: number; z1: number } {
-  const [w, l] = FOOT[t.kind];
+  const [w, l] = t.size ?? FOOT[t.kind];
   const across = Math.abs(Math.sin(t.turn ?? 0)) > 0.5;
   const [a, b] = across ? [l, w] : [w, l];
   return { x0: t.x - a / 2, x1: t.x + a / 2, z0: t.z - b / 2, z1: t.z + b / 2 };
@@ -198,7 +227,19 @@ export function one(k: Kit, t: Thing, street: Street): void {
     k.block({ ...f, y0: ground, y1: ground + h });
   };
 
-  if (t.kind === "car") {
+  if (t.kind === "planter") {
+    // A wooden box as big as the gap, dark soil, a bush in it.
+    const [w, l] = t.size!;
+    soft(w, 1.3, l, WOOD, 0, 0.65, 0, 0.12);
+    block(w - 0.3, 0.1, l - 0.3, BLACK, 0, 1.33, 0);
+    const n = Math.max(1, Math.round(Math.max(w, l) / Math.min(w, l)));
+    const r = Math.min(w, l) * 0.46;
+    for (let i = 0; i < n; i++) {
+      const at = (i + 0.5) / n - 0.5;
+      ball(r, i % 2 ? "#3f8f4e" : "#2f7a45", w >= l ? at * w : 0, 1.35 + r * 0.6, w >= l ? 0 : at * l);
+    }
+    shade(2.2);
+  } else if (t.kind === "car") {
     car(add, t.color!);
     shade(4.4);
   } else if (t.kind === "cart") {
