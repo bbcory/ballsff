@@ -1,0 +1,32 @@
+# Made-up teams checked for what breaks real sports (NEXT.md 149). Its own branch; nothing here goes into the app.
+name: Team audit
+on:
+  push:
+    branches: ["claude/audit-run"]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        sport: [hoops, football]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Audit
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
+        run: bun x vitest run src/lib/career/zz-audit-${{ matrix.sport }}.test.ts 2>&1 | tee audit.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-${{ matrix.sport }}
+          path: audit.log
