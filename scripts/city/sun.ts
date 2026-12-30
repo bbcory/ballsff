@@ -191,6 +191,52 @@ const blind = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.Doubl
 probe.overrideMaterial = blind;
 const still = new THREE.Mesh(new THREE.BufferGeometry(), blind);
 still.frustumCulled = false;
+/** What stands still and throws its shadow into the fine picture: the same points, only the triangles that land there. */
+const close = new THREE.Mesh(new THREE.BufferGeometry(), blind);
+close.frustumCulled = false;
+/** He walks this far (feet) before they are picked again; so much more than the fine picture is picked each time. */
+const PICK = 5;
+let picked: { x: number; z: number; up: number; of: THREE.BufferGeometry } | null = null;
+
+/**
+ * Which triangles (three points each, one after another) touch the box `half` by `halfUp` round (a, b), looked at along the sun: `right` and `up` are the picture's two ways.
+ * Their points' numbers go into `out`; how many of them comes back. By their bounds, so one too many now and then, never one too few.
+ */
+export function landing(pos: ArrayLike<number>, right: THREE.Vector3, up: THREE.Vector3, a: number, b: number, half: number, halfUp: number, out: Uint32Array): number {
+  let n = 0;
+  const apart = (i: number, w: THREE.Vector3, mid: number, most: number) => {
+    let [lo, hi] = [Infinity, -Infinity];
+    for (let k = i; k < i + 9; k += 3) {
+      const v = pos[k]! * w.x + pos[k + 1]! * w.y + pos[k + 2]! * w.z - mid;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    return lo > most || hi < -most;
+  };
+  for (let i = 0; i + 8 < pos.length; i += 9) {
+    if (apart(i, right, a, half) || apart(i, up, b, halfUp)) continue;
+    for (let k = 0; k < 3; k++) out[n++] = i / 3 + k;
+  }
+  return n;
+}
+
+/** Picks them for the fine picture as it is aimed now (`right` and `up` are still that aim's). */
+function pick(of: THREE.BufferGeometry, c: THREE.OrthographicCamera, x: number, z: number, tall: number) {
+  if (picked && picked.of === of && picked.up === tall && Math.hypot(x - picked.x, z - picked.z) < PICK) return;
+  const pos = of.getAttribute("position") as THREE.BufferAttribute;
+  if (picked?.of !== of) {
+    // (The points are the wide picture's too: they stay on the card.)
+    close.geometry.deleteAttribute("position");
+    close.geometry.dispose();
+    close.geometry = new THREE.BufferGeometry();
+    close.geometry.setAttribute("position", pos);
+    close.geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(pos.count), 1).setUsage(THREE.DynamicDrawUsage));
+  }
+  picked = { x, z, up: tall, of };
+  const ix = close.geometry.index!, more = PICK + 1;
+  close.geometry.setDrawRange(0, landing(pos.array, right, up, c.position.dot(right), c.position.dot(up), c.right + more, c.top + more, ix.array as Uint32Array));
+  ix.needsUpdate = true;
+}
 /** Where the still picture was taken from, and of what. */
 let had: { x: number; z: number; up: number; of: THREE.BufferGeometry } | null = null;
 
@@ -375,7 +421,9 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
   // (A slow phone, the ladder's first step: what moves casts nothing; what stands still keeps its shadow.)
   // (There the wide picture has it all again.)
   SUNU.sunNear.value = him && FINE.sunLive ? 1 : 0;
-  shoot(r, maps.live, him && FINE.sunLive ? [...standInFor(him), still] : []);
+  // (Only what lands in it, not the whole street once more every picture.)
+  if (him && FINE.sunLive) pick(of, maps.live.cam, x, z, tall);
+  shoot(r, maps.live, him && FINE.sunLive ? [...standInFor(him), close] : []);
   r.setRenderTarget(target);
   SUNU.sunStill.value = maps.still.target.depthTexture;
   SUNU.sunLive.value = maps.live.target.depthTexture;
