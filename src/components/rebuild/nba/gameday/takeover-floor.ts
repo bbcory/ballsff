@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Sight } from "@/lib/rebuild/nba/play/takeovers/base";
 
-const GRAY = new THREE.Color(0xcfd6dd), GOLD = new THREE.Color(0xffc83a), DARK = new THREE.Color(0x05070d), WHITE = new THREE.Color(0xffffff), GLASS = new THREE.Color(0x19c9b5), FOGGED = new THREE.Color(0x8fd8d0);
+const GRAY = new THREE.Color(0xcfd6dd), GOLD = new THREE.Color(0xffc83a), DARK = new THREE.Color(0x05070d), WHITE = new THREE.Color(0xffffff), GLASS = new THREE.Color(0xff7a1a);
 /** Over the wood and the paint on it, under the rings the game itself puts down. */
 const UP = 0.028;
 type Flat = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -237,13 +237,15 @@ export class TakeoverFloor {
         for (const k of [`spot${i}`, `spotEdge${i}`]) this.made.get(k)!.scale.set(s.r, 1, s.r);
       } else if (s.k === "ring" && s.glass) {
         // (Glass Cleaner: the place lit as a diamond, early. No other takeover lights that shape.)
-        const c = s.sure ? GLASS : FOGGED;
+        const c = GLASS;
+        // (And a shaft of light over it, so it is found from the other end of the floor.)
+        this.flat(`shaft${i}`, () => new THREE.PlaneGeometry(0.8, 11).translate(0, 5.5, 0).rotateX(-Math.PI / 2), c, s.sure ? 0.85 : 0.6, dt).position.set(s.x, 0, s.y);
         const [fill, edge, close] = [
-          this.flat(`pane${i}`, () => new THREE.CircleGeometry(1, 4), c, s.sure ? 0.62 : 0.4, dt),
-          this.flat(`paneEdge${i}`, () => new THREE.RingGeometry(0.86, 1, 4), WHITE, 0.95, dt),
+          this.flat(`pane${i}`, () => new THREE.CircleGeometry(1, 4), c, s.sure ? 0.85 : 0.65, dt),
+          this.flat(`paneEdge${i}`, () => new THREE.RingGeometry(0.8, 1, 4), WHITE, 0.95, dt),
           this.flat(`paneIn${i}`, () => new THREE.RingGeometry(0.9, 1, 4), c, 0.85, dt),
         ];
-        const wide = s.r * 1.25;
+        const wide = s.r * 1.6;
         for (const [m, k, up] of [[fill, wide, 0], [edge, wide, 0.004], [close, wide * (2.1 - 1.1 * s.at), 0.006]] as const) (m.position.set(s.x, up, s.y), m.scale.set(k, 1, k));
       } else if (s.k === "ring") {
         const c = s.sure ? GOLD : GRAY;

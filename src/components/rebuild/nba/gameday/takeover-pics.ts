@@ -1,6 +1,6 @@
 /**
  * Rebuild NBA · Gameday — the defense and rebounding takeovers' own pictures: one each, half a second, told apart by shape without the name. Only the picture.
- * Defense is violet, rebounding teal. Normal blending (added light of a cold color turns pink on the wood). Made the first time there is something to show.
+ * Defense is violet, rebounding orange. Normal blending (added light of a cold color turns pink on the wood). Made the first time there is something to show.
  *
  * wall: Lockdown, a wall between his man and the basket. hand: Rim Protector, a great hand on the ball. streak: Nightmare, a dark streak from him to the ball.
  * back: Second Chance, the ball trails a line back to him. burst: Board Boss, rings going out in the air from the grab.
@@ -10,7 +10,7 @@ import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Sight } from "@/lib/rebuild/nba/play/takeovers/base";
 
 type Pic = Extract<Sight, { k: "pic" }>;
-const VIOLET = "#6a4dff", DARK = "#2a0a55", TEAL = "#19c9b5", PALE = "#e9e4ff";
+const VIOLET = "#6a4dff", DARK = "#2a0a55", ORANGE = "#ff7a1a", PALE = "#e9e4ff";
 
 function art(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const cv = document.createElement("canvas");
@@ -131,28 +131,31 @@ export class TakeoverPics {
       this.hand.scale.set(size, size, 1);
       this.hand.material.opacity = a * (s.at > 0.2 && s.at < 0.3 ? 0.35 : 1);
     } else if (s.pic === "streak" && man) {
-      this.tail.set(this.wx(man.x), 4, this.wz(man.y));
       this.head.copy(ball);
-      // (Two claws of it, one over the other.)
-      for (const [k, sag, w] of [["claw0", 1.6, 0.85], ["claw1", -0.4, 0.5]] as const) {
-        const m = this.line(k, DARK);
-        m.material.opacity = a * 0.95;
+      // (From well behind him, so it is long even when the ball is at his hand.)
+      this.tail.set(this.wx(man.x), 4, this.wz(man.y)).sub(this.head).setY(0).setLength(6).add(at.set(this.wx(man.x), 6.5, this.wz(man.y)));
+      // (Two claws of it, one over the other, each with a violet edge so the dark reads.)
+      for (const [k, sag, w] of [["0", 3.2, 1.3], ["1", 0.6, 0.8]] as const) {
+        const under = this.line("edge" + k, VIOLET), m = this.line("claw" + k, DARK);
+        under.renderOrder = 3.5;
+        under.material.opacity = m.material.opacity = a;
+        lay(under, this.tail, this.head, w * 1.45, sag, cam);
         lay(m, this.tail, this.head, w, sag, cam);
       }
     } else if (s.pic === "back" && man) {
-      this.tail.set(this.wx(man.x), 3.5, this.wz(man.y));
+      this.tail.set(this.wx(man.x), 1, this.wz(man.y));
       this.head.copy(ball);
       // (Thick at him, a point at the ball: it is coming back.)
-      const m = this.line("back", TEAL), glint = this.line("glint", "#ffffff");
+      const m = this.line("back", ORANGE), glint = this.line("glint", "#ffffff");
       m.material.opacity = a * 0.92;
       glint.material.opacity = a;
-      lay(m, this.head, this.tail, 0.75, 1.2, cam);
-      lay(glint, this.head, this.tail, 0.16, 1.2, cam);
+      lay(m, this.head, this.tail, 1.3, 4, cam);
+      lay(glint, this.head, this.tail, 0.3, 4, cam);
     } else if (s.pic === "burst") {
       if (this.was !== "burst") this.grab.copy(ball);
       if (!this.rings.length) {
         const ring = art(256, 256, (c) => {
-          c.strokeStyle = TEAL;
+          c.strokeStyle = ORANGE;
           c.lineWidth = 26;
           c.beginPath();
           c.arc(128, 128, 108, 0, Math.PI * 2);
