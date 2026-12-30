@@ -914,6 +914,19 @@ export async function corner(o: CornerOf): Promise<Corner> {
   await rest();
   for (const x of [40, 62, 96, 124]) (palm(x, -70, 24 + ((x * 7) % 9), [((x * 3) % 5) - 2, 1], false), await rest());
   for (let x = -150; x <= -20; x += 34) (palm(x, -197 - ((x * 5) % 7), 24 + ((x * 11) % 8), [((x * 3) % 5) - 2, -1], false), await rest());
+  // Behind the hoarding beside Lou's, where everybody begins: three houses with their lit windows and two palms (there was only sky over a fence). Far
+  // enough apart that the hills still show between.
+  for (const [z0, z1, floors, front] of [[-7, 4.6, 2, L.creamBay[0]!], [6.4, 18, 3, L.coralBay[0]!], [22.5, 34.1, 2, L.brickBay[1]!]] as const) {
+    const top = 6 + floors * 10.5;
+    F.wall([38, 0, z0], [38, 0, z1], 6, L.brickPlain, { cell: 6 });
+    for (let i = 0; i < floors; i++) F.wall([38, 6 + i * 10.5, z0], [38, 6 + i * 10.5, z1], 10.5, front, { cell: 5, glow: c3(1.7, 1.4, 1.05) });
+    box(37.6, 44, top, top + 0.8, z0 - 0.3, z1 + 0.3, col("#e6dccb"));
+    box(38.05, 43.6, 0, top, z0 + 0.05, z1 - 0.05, col("#a9745c"));
+    await rest();
+  }
+  palm(34.5, 5.6, 27, [-1.4, 0.8], false);
+  palm(34.5, 20.4, 21, [-1, -1.2], false);
+  await rest();
   slung([-24, 16.5, 12], [15, 11.2, 5], 2.9, 12);
   slung([-24, 18, -30], [26, 16, -34], 3.8, 16);
   slung([-24, 21, -46], [26, 20, -48], 2.6, 15, true);
