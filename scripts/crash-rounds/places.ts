@@ -24,7 +24,7 @@ for (const place of PLACES) {
   try {
     await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=${place.sport}`, { timeout: 200000 });
     const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); await x.click({ timeout: 60000 }); };
-    await press(/^Decide$/); await press(/^Extra reps/); await p.waitForTimeout(2500);
+    if (place.sport === "nfl") { await press(/^Decide$/); await press(/^Extra reps/); } await p.waitForTimeout(2500);
     await press(/^(Go to the City|Back to the City|City|Back to City)$/);
     let f: any = null;
     for (let i = 0; i < 900 && !f; i++) { const x = p.frames().find((y: any) => y.url().includes("park-town.html")); if (x && (await x.evaluate(() => document.title === "done" && !!(window as any).TOWN).catch(() => false))) f = x; else await p.waitForTimeout(200); }
