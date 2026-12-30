@@ -3,6 +3,7 @@
  * its middle), one of its light (the day's shadows in the fourth channel, the night's pools of lamp light in the other
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
+import { TRY } from "./try";
 import { shines } from "./lamp-light";
 import { FINE } from "./pace";
 import { sheetOf } from "./hoops-ground";
@@ -1006,6 +1007,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         // (Only near a lamp, and warm: laid over the whole road it made the night olive.)
         smear *= (0.08 + 0.92 * smoothstep(0.35, 1.3, max(smear.r, max(smear.g, smear.b)))) * vec3(1.15, 0.86, 0.62);
         float wet = road * (0.25 + 0.75 * smoothstep(0.42, 0.66, vn(vW.xz * 0.11 + 4.0))) * (0.7 + 0.5 * g1);
+        ${TRY.has("wet") ? "wet = max(wet, (road + 0.55 * stone) * (0.9 + 0.9 * smoothstep(0.5, 0.66, vn(vW.xz * 0.075 + 2.0)))); pools *= vec3(1.3, 1.15, 0.95);" : ""} // (try=wet: after rain, pavement and all, and warmer pools; by night only, as both are the night's alone)
         float graze = pow(1.0 - V.y, 3.0);
         // (The navy of a night is set for near-black tar; the roadway laid here is paler and went royal blue, so it takes less of the blue.)
         vec3 night = c * (mix(nightAmb, nightAmb * vec3(1.7, 1.0, 0.45), onWay) * (1.0 - 0.75 * clamp(max(pools.r, max(pools.g, pools.b)), 0.0, 1.0)) + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * 0.5 * graze;

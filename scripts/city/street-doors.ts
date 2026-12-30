@@ -3,6 +3,7 @@
  * step, a sign that says what goes on inside, a board sticking out over the pavement, a lamp, a warm window after dark and something left
  * outside. The pictures go into the streets' own sheet (no new draws); the shapes join the street's own. Feet; names are the town's own.
  */
+import { TRY } from "./try";
 import type * as THREE from "three";
 import { col } from "@/components/park/courts/kit";
 import type { Atlas, Faces, UV, V3 } from "./corner-kit";
@@ -103,6 +104,41 @@ function wares(c: C2, what: Shop["in"], x: number, y: number, w: number, h: numb
     text(c, "ON AIR", x + w / 2, y + 24, SIGN(18), "#c8423a", "center", w - 8);
   }
 }
+/** Somebody at home behind the glass, head and shoulders over the things on the ledge: in their own colors, or all one grey for the night's glow. */
+function keeper(c: C2, x: number, top: number, foot: number, skin: string, hair: string, shirt: string, face: string) {
+  const disc = (px: number, py: number, r: number, ink: string) => ((c.fillStyle = ink), c.beginPath(), c.arc(px, py, r, 0, 7), c.fill());
+  c.fillStyle = shirt;
+  rr(c, x - 20, top + 24, 40, foot - top - 24, 13);
+  c.fill();
+  c.fillStyle = skin;
+  c.fillRect(x - 5, top + 16, 10, 12);
+  disc(x, top + 9, 13, hair);
+  disc(x, top + 12, 11, skin);
+  for (const dx of [-4, 4]) disc(x + dx, top + 11, 1.4, face);
+  c.strokeStyle = face;
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.arc(x, top + 14, 4.5, 0.5, Math.PI - 0.5);
+  c.stroke();
+}
+/** A lamp on its cord from the top of the window, its light round it. */
+function hung(c: C2, x: number, y: number) {
+  const light = c.createRadialGradient(x, y + 20, 2, x, y + 20, 40);
+  light.addColorStop(0, "rgba(255,244,200,0.85)");
+  light.addColorStop(1, "rgba(255,244,200,0)");
+  c.fillStyle = light;
+  c.fillRect(x - 40, y, 80, 62);
+  c.fillStyle = "#2b2f36";
+  c.fillRect(x - 1, y, 2, 12);
+  c.beginPath();
+  c.moveTo(x - 5, y + 11);
+  c.lineTo(x + 5, y + 11);
+  c.lineTo(x + 12, y + 21);
+  c.lineTo(x - 12, y + 21);
+  c.fill();
+  c.fillStyle = "#fff6d0";
+  c.fillRect(x - 6, y + 21, 12, 3);
+}
 /** One front, 10 feet by 11: plaster, the signboard, a door with its glass on the left, the window on the right. */
 function front(c: C2, g: C2, s: Shop, seed: number) {
   c.fillStyle = s.wall;
@@ -190,6 +226,11 @@ function front(c: C2, g: C2, s: Shop, seed: number) {
   c.rect(wx, wy, ww, wh);
   c.clip();
   wares(c, s.in, wx + 4, wy + 2, ww - 8, wh);
+  const home = TRY.has("keeper");
+  if (home) {
+    hung(c, wx + 26, wy);
+    keeper(c, wx + 57, wy + 38, wy + wh, ["#8a5a3c", "#c98a63", "#6a3f2a", "#e6b58c"][seed % 4]!, ["#1c1512", "#4a3020", "#9a9a9a"][seed % 3]!, s.wood, "#2a1c16");
+  }
   glassed(c, wx, wy, ww, wh, "#8a5a3c");
   // On the ledge, three large things: a plant in its pot, a ball, a box.
   const floor = wy + wh - 13;
@@ -205,6 +246,12 @@ function front(c: C2, g: C2, s: Shop, seed: number) {
   c.restore();
   g.fillStyle = "#c0c0c0";
   g.fillRect(wx, wy, ww, wh);
+  if (home) {
+    // (After dark: they stand against the lit room, and the lamp is the brightest thing in it.)
+    keeper(g, wx + 57, wy + 38, wy + wh, "#6e6e6e", "#505050", "#606060", "#505050");
+    g.fillStyle = "#ffffff";
+    g.fillRect(wx + 18, wy + 19, 16, 7);
+  }
   c.fillStyle = "#f6efe2";
   c.fillRect(wx + ww / 2 - 2, wy, 4, wh);
   c.fillRect(wx, wy + 30, ww, 3);
