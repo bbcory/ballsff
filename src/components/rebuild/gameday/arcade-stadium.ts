@@ -1594,6 +1594,8 @@ export class Arena {
     const dt = Math.max(0, Math.min(0.1, clock - this.now));
     // (The clock was put on, for a replay: no more paper comes down.)
     if (clock - this.now > 5) this.rain = 0;
+    // (Another screen has the stage and starts its clock again: the touchdown on the signs was before that, and may not stand there while the others kick.)
+    if (clock < this.now - 1) (this.until = this.rain = 0), (this.waveAt = clock + 7);
     const spot = this.ground.uniforms["uPlay"]!.value as THREE.Vector2;
     spot.set(
       this.across,
