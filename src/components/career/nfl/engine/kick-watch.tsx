@@ -110,7 +110,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
         // (With the ball: a field goal to where the posts are big enough to see it go through, a punt to the man who gets it.)
         const y = k <= 0 ? (fg ? -10 : -15) : fg ? Math.min(-10 + Math.max(0, ball.y) * 0.7, Math.max(-10, posts - 30)) : -15 + (Math.max(0, end.y - 13) + 15) * Math.min(1, k * 1.15) ** 1.6;
         if (KICK_CAMS.on) {
-          const c = kickCam(shot, t - wait - 0.22, ball, man && !kick.touchback && !kick.onside ? man : undefined);
+          const c = kickCam(shot, t - wait - 0.22, ball, man && !kick.touchback && !kick.onside ? man : undefined, { w: cv.clientWidth, h: cv.clientHeight });
           st.aim(c.want, dt, t < 0.05 || c.cut !== cut);
           cut = c.cut;
         } else st.aim({ fx: fg ? 20 : 20 + (end.x - 20) * k * 0.6, fy: y, back: 11, height: fg ? 8 : 8 - 2.6 * k, ahead: fg ? 40 : 40 - 22 * k, flip: false, lift: 0, speed: k > 0 ? 7 : 3 }, dt, t < 0.05);

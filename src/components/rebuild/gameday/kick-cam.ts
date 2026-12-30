@@ -63,7 +63,7 @@ export function cutAt(s: KickShot, t: number): { name: CutName; cut: number } {
 const atGoal = (k: CamKind) => k === "fg" || k === "xp";
 
 /** The camera for this moment. `man`: who is under it (punt, kickoff). A new `cut` is a new shot: snap to it. */
-export function kickCam(s: KickShot, t: number, ball: Spot, man?: { x: number; y: number }): { want: CamWant; cut: number; name: CutName } {
+export function kickCam(s: KickShot, t: number, ball: Spot, man?: { x: number; y: number }, /** The picture's size: without it nothing is shifted. */ screen?: { w: number; h: number }): { want: CamWant; cut: number; name: CutName } {
   const { name, cut } = cutAt(s, t);
   const want = (w: Partial<CamWant> & Pick<CamWant, "fx" | "fy" | "back" | "height" | "ahead">): CamWant => ({ pan: 1, flip: false, lift: 0, speed: 12, lookUp: 0, ...w });
   let w: CamWant;
