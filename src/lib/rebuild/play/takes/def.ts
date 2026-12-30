@@ -233,12 +233,13 @@ export const DEF_RULES: Record<DefTake, TakeRule> = {
       return first ? 0 : secs;
     },
   },
-  jars: { jarsPasser: BACK.jars },
+  jars: { moment: KNOCKED_LOOSE, jarsPasser: BACK.jars },
   sawit: {},
   greenlight: { quick: BACK.greenlight, starts: (x) => ({ ...x, accel: x.accel * BACK.greenlight }) },
   knows: {},
   travels: { travels: true },
-  nofly: { scares: BACK.nofly },
+  // (The moment is the receiver who hears him coming: that is what one sees.)
+  nofly: { moment: (_, { sim }) => !!sim.takeMemo["scared"], scares: BACK.nofly },
   everywhere: { stretch: BACK.everywhere },
   eighth: { alone: true },
   lightsout: { moment: KNOCKED_LOOSE, jars: (odds, { hit, big }) => (hit && big ? odds + BACK.lightsout : odds) },

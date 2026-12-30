@@ -4958,7 +4958,7 @@ export class PlaySim {
     let p = odds.p;
     const place = dR <= 1.7 ? (air.place ?? 0) : 0;
     const near = this.o.take ? this.rule(this.o.take.by).scares : undefined, he = near && this.byId.get(this.o.take!.by);
-    if (near && he && he.stun <= 0 && air.y1 >= near.deep && dist(he.x, he.y, air.x1, air.y1) < near.near) (p -= near.odds), this.takeSaid(`scares:${he.id}:${r.id}`);
+    if (near && he && he.stun <= 0 && air.y1 >= near.deep && dist(he.x, he.y, air.x1, air.y1) < near.near) (p -= near.odds), (this.takeMemo["scared"] = 1), this.takeSaid(`scares:${he.id}:${r.id}`);
     if (grabbed) p += perfect ? 0.08 : 0.05;
     let contested = false;
     if (d && odds.contested && !gd) {
