@@ -59,7 +59,7 @@ describe("the City with a friend", () => {
     expect([0, 1, 2, 3].map((n) => bothTeams("cage", n))).toEqual([false, false, false, true]);
     expect(bothTeams("lot", 3)).toBe(false);
     const line = new PretendLine(makeRng(3), { ms: 75, lost: 0.02 });
-    const rooms = [1, 2, 3, 4].map((k) => new ParkRoom({ wire: line.wire(k), code: "CAGES", me: { id: `id${k}`, name: `P${k}` }, make: k === 1 }));
+    const rooms = [1, 2, 3, 4].map((k) => new ParkRoom({ wire: line.wire(k), code: "CAGES", me: { id: `id${k}`, name: `P${k}` }, make: k === 1, foe: "night" }));
     for (let t = 0; t < 14000; t += 100) {
       line.advance(t);
       // (The maker's screen says it the moment the room is theirs, before the others are heard.)
