@@ -10,7 +10,7 @@ const STEPS = 19;
  * that is kept out of sight until he is far off or looks away (corner.ts). */
 export const COVER_MOST = 15000;
 
-export function cover(): { lift(): void } {
+export function cover(): { lift(): void; busy(): void } {
   // (In the app the page already stands there with its words: public/park-town.html.)
   const el = document.getElementById("wait") ?? document.body.appendChild(Object.assign(document.createElement("div"), { id: "wait", textContent: "Loading Banner Bay" }));
   // (A picture of the town behind the words, so what is coming is seen; how far it has come is said in figures under the bar.)
@@ -34,6 +34,15 @@ export function cover(): { lift(): void } {
   town.mark = (what) => (mark(what), move());
   move();
   return {
+    // (The last wait holds the page busy for some seconds, and no figure changes in it: a light runs along the bar, moved by the phone's picture
+    // chip itself, so the bar is seen to go on.)
+    busy() {
+      const light = document.createElement("div");
+      light.style.cssText = "position:absolute;top:0;bottom:0;left:0;width:35%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent)";
+      bar.style.position = "relative";
+      bar.append(light);
+      light.animate?.([{ transform: "translateX(-100%)" }, { transform: "translateX(290%)" }], { duration: 1100, iterations: Infinity });
+    },
     lift() {
       town.mark = mark;
       el.remove();

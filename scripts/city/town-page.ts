@@ -137,8 +137,12 @@ if (field) {
   town.at = "hoops";
   town.come.hoops?.(NaN, null);
 }
-await drawn();
-town.mark("the chip is done");
+// (Not where he starts on the Lot: the stand-still there was under a second, and the wait made the whole opening longer. It opens as it did.)
+if (!field) {
+  over.busy();
+  await drawn();
+  town.mark("the chip is done");
+}
 dark.style.opacity = "0";
 over.lift();
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
