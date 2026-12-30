@@ -10,6 +10,8 @@ import type { Kit } from "@/components/rebuild/gameday/draw";
 import { kickUnit } from "@/components/rebuild/gameday/kick-unit";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import { cue, planReturn, returnStep, SET, type Man, type ReturnKick, type Told } from "@/components/rebuild/gameday/kick-return";
+import { breaksDown } from "@/components/rebuild/gameday/kick-cover";
+import { FOOT_AT, HOLDER_FACES, holderSpot, kickerSpot } from "@/components/rebuild/gameday/kick-team";
 import { want } from "@/components/rebuild/athlete/packs";
 import type { Stage } from "@/components/rebuild/gameday/stage3d";
 
@@ -17,13 +19,13 @@ import type { Stage } from "@/components/rebuild/gameday/stage3d";
 export const LOOK = 1.1, AFTER = 1;
 export const AIR = { fg: 1.8, punt: 2.4, xp: 1.3, ko: 2.3 } as const;
 /** The small ones are quick: seconds before it is kicked, and after it is over. */
-export const look = (k: Kick) => (k.kind === "xp" ? 0.5 : k.kind === "ko" ? 0.7 : LOOK), after = (k: Kick) => (k.kind === "xp" ? 0.6 : k.kind === "ko" ? 0.8 : AFTER);
+export const look = (k: Kick) => (k.kind === "xp" || k.kind === "ko" ? 1 : LOOK), after = (k: Kick) => (k.kind === "xp" ? 0.6 : k.kind === "ko" ? 0.8 : AFTER);
 export const air = (k: Kick) => (k.onside ? 1.1 : AIR[k.kind]);
 /** A punt brought back: yards a second, and how much of it is seen at most (seconds). */
-const BACK = 7, SEEN = 1.5;
+const BACK = 7, SEEN = 2.6;
 export const backFor = (k: Kick): number => (k.back && k.back > 0 ? Math.min(SEEN, k.back / BACK) : 0);
 /** No field on this phone, or it never comes: gone after this long all the same. */
-const MOST = 11;
+const MOST = 13;
 /** A kick this far off (yards from the middle) is wide, for the picture only. */
 const WIDE = 5.4;
 
@@ -60,13 +62,18 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
     const at = gl.current;
     if (!at) return;
     let cv: HTMLCanvasElement = at, dead = false, raf = 0, st: Stage | null = null, back: (() => void) | undefined;
-    const { fake, ball, sim } = kickUnit(kick.kind === "xp" ? "fg" : kick.kind, kick.yl, who, !!kick.onside), ko = kick.kind === "ko", fg = kick.kind === "fg" || kick.kind === "xp", end = landing(kick), from = ko ? 0 : fg ? -7 : -13, dur = air(kick), runs = backFor(kick) + (kick.kind !== "fg" && kick.kind !== "xp" && !kick.touchback && backFor(kick) ? SET : 0), wait = look(kick);
+    const { fake, ball, sim } = kickUnit(kick.kind === "xp" ? "fg" : kick.kind, kick.yl, who, !!kick.onside), ko = kick.kind === "ko", fg = kick.kind === "fg" || kick.kind === "xp", end = landing(kick), from = ko ? 0 : fg ? -7 : -13, dur = air(kick), runs = backFor(kick), wait = look(kick);
     const man = sim.byId.get("R") as Man | undefined, men = (fake as unknown as { ents: Man[] }).ents;
     // (A punt or a kickoff has somebody back; a kick at the posts has nobody.)
     const plan = man && !fg ? planReturn(men) : null;
     const how: ReturnKick = { kind: ko ? "ko" : "punt", fair: !ko && !kick.touchback && kick.back === null, touchback: kick.touchback, td: !!kick.td };
     const toldHim: Told = {};
     void want("nfl-kicks");
+    // (The run back as it is seen: he stands a beat with it first, and the tackle wants a moment more.)
+    const shown = plan && !kick.touchback && runs ? SET + runs + (how.fair || how.td ? 0 : 0.4) : 0;
+    const kk = ko ? (kick.onside ? "onside" : "kickoff") : (kick.kind as "fg" | "xp" | "punt");
+    const foot = wait + 0.22, K = sim.byId.get("K"), H = sim.byId.get("H"), low = new Set<string>();
+    let team = false, begun = false, down = false;
     // (Time passes with or without a picture.)
     let t = 0, all = 0, prev = performance.now(), kicked = false, told = 0;
     const loop = (now: number) => {
@@ -77,7 +84,22 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
       all += dt;
       if (st?.up || all > 5) t += dt;
       const k = Math.max(0, Math.min(1, (t - wait - 0.22) / dur));
-      if (st && t >= wait && !kicked && (kicked = true)) st.play("K", "kick", 0.5);
+      // (The kicking side lines up and swings: the ball leaves with the foot.)
+      if (st && !begun) {
+        const tall = st.tallOf("K"), held = H ? st.tallOf("H") : 0;
+        if (K && tall) [K.x, K.y] = kickerSpot(kk, [20, from], tall);
+        if (H && held) ([H.x, H.y] = holderSpot([20, from], held)), (H.dir = HOLDER_FACES);
+      }
+      if (st && !begun && t >= foot - FOOT_AT) {
+        begun = true;
+        team = st.kickTeam(kk, undefined, 117 - kick.yl);
+        if (team && !ko) {
+          fake.phase = "live";
+          for (const e of men) if (/^OL|^DL/.test(e.id)) e.pose = e.side === "o" ? "block" : "rush";
+        }
+      }
+      if (team) Object.assign(fake, { t: t - foot + FOOT_AT });
+      else if (st && t >= wait && !kicked && (kicked = true)) st.play("K", "kick", 0.5);
       if (k > 0) {
         fake.phase = "air";
         ball.x = 20 + (end.x - 20) * k;
@@ -88,11 +110,17 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
         ball.air = k < 1 ? { x0: 20, y0: from, x1: end.x, y1: fg ? 400 : end.y, t: k * dur, dur, peak: end.peak, to: "", kind: "lob" } : null;
       }
       // (The receiving side: the man back, the cover in its lanes and his blockers. kick-return.ts moves them.)
-      if (plan && k > 0 && !kick.onside) {
+      if (plan && t >= foot - 1 && !kick.onside) {
         const late = Math.max(0, t - wait - 0.22 - dur), gone = t - wait - 0.22;
-        returnStep(men, plan, how, end, { k, late, gone, dt, runs, pace: BACK });
+        if (!down) returnStep(men, plan, how, end, { k, late, gone, air: dur, dt, runs, pace: BACK });
+        if (st) for (const id of breaksDown(men, low, late > 0 && !how.fair && !how.touchback)) st.returnMove(id, "tkReady", 0.7);
+        if (st && !down && plan.last.length && late >= runs + SET) {
+          down = true;
+          st.kickTackle(plan.last[0]!, plan.last[1]);
+          for (const m of men) (m.vx = 0), (m.vy = 0), m.pose === "run" && (m.pose = "set");
+        }
         // (What he does with his body: looks up, waves, takes it in or stays away, and cuts.)
-        const now2 = st && man ? cue(toldHim, how, plan, { left: (1 - k) * dur, k, late, gone, fast: Math.hypot(man.vx, man.vy) }) : null;
+        const now2 = st && man && !down ? cue(toldHim, how, plan, { left: (1 - k) * dur, k, late, gone, fast: Math.hypot(man.vx, man.vy) }) : null;
         if (now2) st!.returnMove("R", now2.move, now2.secs);
         if (kick.touchback) {
           // (Left alone, it hops on into the end zone.)
@@ -101,16 +129,18 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
         } else if (late > 0 && man) (ball.held = "R"), (ball.x = man.x), (ball.y = man.y), (ball.z = 1.1);
       }
       if (k > (fg ? 0.78 : 0.97) && !told && (told = 1)) setCall("there"), fg && st?.gladFor(kick.good ? "o" : "d");
-      if (told === 1 && t > wait + 0.22 + dur + runs && (told = 2)) setCall("over");
+      if (told === 1 && t > foot + dur + shown && (told = 2)) setCall("over");
       if (st) {
         const pr = Math.min(2, devicePixelRatio || 1), posts = 110 - kick.yl;
         if (cv.width !== Math.round(cv.clientWidth * pr)) st.resize(cv.clientWidth, cv.clientHeight, pr);
         // (With the ball: a field goal to where the posts are big enough to see it go through, a punt to the man who gets it.)
-        const y = k <= 0 ? (fg ? -10 : -15) : fg ? Math.min(-10 + Math.max(0, ball.y) * 0.7, Math.max(-10, posts - 30)) : -15 + (Math.max(0, end.y - 13) + 15) * Math.min(1, k * 1.15) ** 1.6;
-        st.aim({ fx: fg ? 20 : 20 + (end.x - 20) * k * 0.6, fy: y, back: 11, height: fg ? 8 : 8 - 2.6 * k, ahead: fg ? 40 : 40 - 22 * k, flip: false, lift: 0, speed: k > 0 ? 7 : 3 }, dt, t < 0.05);
+        // (Once he has run with it the picture goes with him: a long run back ended off the side of it.)
+        const run = plan && man && !how.fair && !kick.touchback && t > foot + dur + SET ? man : null;
+        const y = run ? run.y - 13 : k <= 0 ? (fg ? -10 : -15) : fg ? Math.min(-10 + Math.max(0, ball.y) * 0.7, Math.max(-10, posts - 30)) : -15 + (Math.max(0, end.y - 13) + 15) * Math.min(1, k * 1.15) ** 1.6;
+        st.aim({ fx: fg ? 20 : run ? 20 + (run.x - 20) * 0.85 : 20 + (end.x - 20) * k * 0.6, fy: y, back: 11, height: fg ? 8 : 8 - 2.6 * k, ahead: fg ? 40 : 40 - 22 * k, flip: false, lift: 0, speed: k > 0 ? 7 : 3 }, dt, t < 0.05);
         st.frame(sim, kit, { clock: t, shake: 0, toGo: 0, side: "o" }, dt);
       }
-      if (t > wait + 0.22 + dur + runs + after(kick) || all > MOST) go();
+      if (t > foot + dur + shown + after(kick) || all > MOST) go();
     };
     raf = requestAnimationFrame(loop);
     void import("@/components/rebuild/gameday/stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {

@@ -3,6 +3,8 @@
  * catch or lets it go, and makes one cut; the cover runs down in lanes and pulls up round him; his blockers get in their way. Nobody
  * runs through anybody. Pure movement of the stand-ins: nothing is decided here (how far he got is the game's own), nothing is drawn.
  */
+import { coverStep } from "./kick-cover";
+
 export interface Man { id: string; side: string; x: number; y: number; vx: number; vy: number; dir: number; pose: string }
 
 export interface ReturnKick {
@@ -22,6 +24,8 @@ export interface ReturnAt {
   late: number;
   /** Seconds since it left the foot. */
   gone: number;
+  /** How long it flies. */
+  air: number;
   dt: number;
   /** Seconds of running back that are shown, and yards a second of them. */
   runs: number;
@@ -91,8 +95,20 @@ function toward(m: Man, x: number, y: number, v: number, dt: number) {
 /** One instant. `end` is where the ball comes down. */
 export function returnStep(men: Man[], plan: Plan, kick: ReturnKick, end: { x: number; y: number }, at: ReturnAt): void {
   const back = men.find((m) => m.id === BACK_ID);
-  if (!back || at.gone <= 0) return;
+  if (!back) return;
   const was = men.map((m) => [m.x, m.y] as const);
+  const cover = (late: number) => coverStep(men, plan, kick, end, { gone: at.gone, air: at.air, late, dt: at.dt, runs: at.runs, pace: at.pace, stands: SET });
+  if (at.gone <= 0) {
+    // (On a punt the two outside men leave with the snap.)
+    cover(0);
+    part(men, back);
+    men.forEach((m, i) => {
+      const [x0, y0] = was[i]!;
+      if (at.dt <= 0 || (m.x === x0 && m.y === y0)) return;
+      (m.vx = (m.x - x0) / at.dt), (m.vy = (m.y - y0) / at.dt), (m.dir = Math.atan2(m.vx, m.vy)), (m.pose = "run");
+    });
+    return;
+  }
   const caught = at.k >= 1 && !kick.touchback;
   const running = caught && !kick.fair && at.late > SET && at.late < at.runs + SET;
 
@@ -114,23 +130,10 @@ export function returnStep(men: Man[], plan: Plan, kick: ReturnKick, end: { x: n
     back.y = end.y - late * at.pace;
   }
 
-  // ── the cover, in lanes ──
+  // ── the cover (kick-cover.ts) ──
   // (On a kickoff as it is played now, nobody moves until it comes down.)
   const goes = kick.kind === "ko" ? at.late > 0 : at.gone > 0.3;
-  const tackle = caught && !kick.fair && !kick.td;
-  if (tackle && !plan.last.length && at.late > at.runs * 0.5)
-    plan.last = men.filter(covers).sort((a, b) => Math.hypot(a.x - back.x, a.y - back.y) - Math.hypot(b.x - back.x, b.y - back.y)).slice(0, 2).map((m) => m.id);
-  if (goes) for (const m of men) {
-    if (!covers(m)) continue;
-    const gap = Math.hypot(m.x - back.x, m.y - back.y);
-    // Down his lane, closing on the ball only near it: a cover team that all runs at one spot leaves the field open.
-    const close = smooth(1 - Math.abs(back.y - m.y) / 14);
-    const x = plan.lane[m.id]! + (back.x + (plan.lane[m.id]! - back.x) * 0.2 - plan.lane[m.id]!) * close;
-    const gets = plan.last.includes(m.id);
-    const keep = kick.fair || kick.touchback || (!caught && !gets) ? HALO : kick.td ? 2.5 : gets ? ROOM : 1.8;
-    const held = Object.entries(plan.his).some(([b, c]) => c === m.id && near(men, b, m) < 1.7);
-    if (gap > keep) toward(m, gets ? back.x : x, back.y, (held ? 2.5 : gets ? 7.5 : kick.kind === "ko" ? 7 : 6.5) * (gap < keep + 2 ? (gap - keep) / 2 + 0.2 : 1), at.dt);
-  }
+  cover(at.late);
 
   // ── his blockers: each takes the nearest of theirs that nobody has, and stands in his road ──
   if (goes) for (const m of men) {
@@ -167,11 +170,6 @@ export function returnStep(men: Man[], plan: Plan, kick: ReturnKick, end: { x: n
     m.pose = blocking ? "block" : fast > 0.6 ? "run" : "set";
   });
 }
-
-const near = (men: readonly Man[], id: string, m: Man) => {
-  const o = men.find((x) => x.id === id);
-  return o ? Math.hypot(o.x - m.x, o.y - m.y) : 99;
-};
 
 /** Nobody through anybody: any two nearer than ROOM are eased apart. The man back holds his line; the others give. */
 function part(men: Man[], back: Man) {

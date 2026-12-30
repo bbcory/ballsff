@@ -11,7 +11,7 @@ function play(kick: ReturnKick, end: { x: number; y: number }, runs: number, see
   const plan = planReturn(men);
   for (let t = DT; t < dur + runs + SET + 1; t += DT) {
     const k = Math.min(1, t / dur), late = Math.max(0, t - dur);
-    returnStep(men, plan, kick, end, { k, late, gone: t, dt: DT, runs, pace: PACE });
+    returnStep(men, plan, kick, end, { k, late, gone: t, air: dur, dt: DT, runs, pace: PACE });
     see(men, k, late);
   }
   return men;
