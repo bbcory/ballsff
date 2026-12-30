@@ -110,7 +110,7 @@ const beside = ({ sim, me }: Ctx) => sim.ents.some((d) => d.side === "d" && d.st
 /** Separation: a cut with his man near him, once a down. */
 const parted = (ctx: Ctx) => {
   const him = onHim(ctx);
-  if (him && !ctx.sim.takeMemo["parted"] && Math.hypot(him.x - ctx.me.x, him.y - ctx.me.y) < 4.5) (ctx.sim.takeMemo["parted"] = 1), ctx.sim.takeSaid(`take:gap:${him.id}`);
+  if (him && ctx.sim.t > 0.8 && !ctx.sim.takeMemo["parted"] && Math.hypot(him.x - ctx.me.x, him.y - ctx.me.y) < 4.5) (ctx.sim.takeMemo["parted"] = 1), ctx.sim.takeSaid(`take:gap:${him.id}`);
 };
 /** Mismatch: the man on him is a linebacker, and he turns late. */
 const slow = (worth: number, ctx: Ctx) => {

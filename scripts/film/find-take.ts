@@ -14,9 +14,9 @@ for (let g = 1; g <= Number(games); g++) {
     const d = b.down, sim = d.sim, w: any = { faked: -9 }, rng = makeRng(g * 100 + k);
     let hit: any = null;
     for (let i = 0; i < 2400 && !sim.result; i++) {
+      const was = sim.events.length;
       if (sim.phase === "pre" && i > 5) sim.snap();
       recStep(d, rng, w);
-      const was = sim.events.length;
       d.step();
       if (!hit && sim.events.slice(was).some((e: string) => e.startsWith(word))) hit = { t: sim.t, near: sim.ents.filter((e: any) => e !== d.me && Math.hypot(e.x - d.me.x, e.y - d.me.y) < 4).length };
     }
@@ -25,4 +25,5 @@ for (let g = 1; g <= Number(games); g++) {
     s.done(d.report());
   }
 }
-console.log(out.filter((x) => x.mine && x.end < 5.6).sort((a, b) => a.near - b.near || b.end - b.at - (a.end - a.at)).slice(0, 10).map((x) => JSON.stringify(x)).join("\n"));
+console.log(`${out.length} downs of ${Number(games) * 45} at most with its moment, ${out.filter((x) => x.mine).length} of them his catch`);
+console.log(out.filter((x) => (process.argv[6] || x.mine) && x.end < 5.6).sort((a, b) => a.near - b.near || b.end - b.at - (a.end - a.at)).slice(0, 10).map((x) => JSON.stringify(x)).join("\n"));
