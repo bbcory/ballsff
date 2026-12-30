@@ -10,6 +10,7 @@
  * What is here: the tuning, the tell, the cue, what STEAL and CONTEST do, the computer's attack, the HEAT meter. Where
  * they touch the game is one line each in sim.ts, behind `this.arcade`.
  */
+import { cutOff, flyTo, reachMore } from "./takeovers/defense";
 import { grip } from "./bigman";
 import { Guarding, handUp } from "@/lib/park/game/onball";
 import { parkFirst, parkSecond } from "@/lib/park/game/rules";
@@ -393,7 +394,7 @@ export function cueFor(sim: HoopSim, d: Ent): Cue {
       if (left < STUNT.chase[0]) return NONE;
       return { ...NONE, big: left <= STUNT.chase[1] ? 2 : 1, what: "block", act: "contest", wait: Math.max(0, left - STUNT.chase[1]), id: `c${sim.n - o.shot.t}:${o.i}`, who: o.i, chase: true };
     }
-    const r = Math.hypot(o.x - d.x, o.y - d.y);
+    const r = Math.hypot(o.x - d.x, o.y - d.y) - reachMore(sim, d, o);
     if (r < near) [near, sh] = [r, o];
   }
   if (sh?.shot) {
@@ -677,6 +678,7 @@ export function arcContest(sim: HoopSim, d: Ent) {
   }
   if (seen?.what === "block" && seen.big === 2 && d.big === 2 && lateBlock(sim, d, seen)) return;
   const sh = c.what === "block" ? sim.ents[c.who]?.shot : null;
+  if (sh && d.big === 2) flyTo(sim, d, sim.ents[c.who]);
   if (sh && d.big === 2) handUp(sim, d, sim.ents[c.who]);
   const wait = sh && d.big === 2 ? sh.ideal - sh.t - ARC.top : 0;
   if (wait > 0) d.load = wait;
@@ -835,14 +837,15 @@ export function arcBlock(sim: HoopSim, e: Ent, spot: 0 | 1 | 2, dunk: boolean, l
   let off = 0;
   for (const d of sim.ents) {
     const up = sim.n - late - (d.took ?? -999);
-    if (d.side === e.side || up <= 0 || up >= 28 || (d.jump <= 0 && late === 0) || (d.big !== 2 && !(late > 0 && d.good)) || (d.i !== e.man && d.chase !== e.i && isGone(sim, e))) continue;
+    const more = reachMore(sim, d, e);
+    if (d.side === e.side || up <= 0 || up >= 28 || (d.jump <= 0 && late === 0) || (d.big !== 2 && !(late > 0 && d.good)) || (!more && d.i !== e.man && d.chase !== e.i && isGone(sim, e))) continue;
     const r = Math.hypot(d.x - e.x, d.y - e.y);
-    const reach = (d.chase === e.i ? 5.2 : 4.4) + (d.pl.ht - 78) * 0.05;
+    const reach = (d.chase === e.i ? 5.2 : 4.4) + (d.pl.ht - 78) * 0.05 + more;
     if (r > reach) continue;
     const mine = sim.human[1] && sim.ctrl[1] === d.i;
     // (A helper coming over late bothers it less than the man who stayed with him.)
     off = Math.max(off, (mine || d.i === e.man ? 0.055 : 0.04) * k * clamp(1.35 - r / reach, 0.35, 1));
-    const q = (d.chase === e.i ? chaseOdds(sim, d, e, dunk) * (mine ? 1 : 0.8) : blockOdds(sim, d, e, spot, dunk) * (mine ? 1 : d.i === e.man ? 0.7 : 0.4)) * swatter(sim, d);
+    const q = (d.chase === e.i ? chaseOdds(sim, d, e, dunk) * (mine ? 1 : 0.8) : blockOdds(sim, d, e, spot, dunk) * (mine ? 1 : d.i === e.man || more ? 0.7 : 0.4)) * swatter(sim, d);
     if (q > p) [p, by] = [q, d];
   }
   // Softer: he sends back fewer that were going in and more that were not, so there are as many to see.
@@ -913,6 +916,7 @@ function wall(sim: HoopSim, h: Ent, d: Ent, sx: number, sy: number) {
   h.burst = 0;
   h.lock = reading(sim) ? READ.lock : 34;
   sim.drive = 0;
+  cutOff(sim, h, d);
   if (sim.arc) sim.arc.think = sim.n + 16;
   heatUp(sim, d, "wall");
   sim.events.push({ k: "wall", n: sim.n, e: h.i, by: d.i });

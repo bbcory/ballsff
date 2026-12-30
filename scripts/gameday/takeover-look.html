@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en" class="dark"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" /><title>Takeovers, test page</title>
+<script>
+/* The page's own clock, so a film has every picture: `__virt = true`, then `__tick(ms)` draws the next one. */
+(() => { const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), now = performance.now.bind(performance); let t = 0, id = 1e6; const q = new Map();
+window.__virt = false; performance.now = () => (window.__virt ? t : now());
+window.requestAnimationFrame = (f) => { const k = ++id; q.set(k, f); if (!window.__virt) raf(() => window.__virt || run(now())); return k; };
+window.cancelAnimationFrame = (k) => (q.delete(k), caf(k));
+const run = (at) => { const all = [...q.values()]; q.clear(); for (const f of all) f(at); };
+window.__tick = (ms) => { t += ms; run(t); }; window.__go = () => { t = now(); window.__virt = true; }; })();
+</script></head><body><div id="root"></div><script type="module" src="./takeover-look.tsx"></script></body></html>

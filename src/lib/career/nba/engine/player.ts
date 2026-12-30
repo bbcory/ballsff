@@ -93,9 +93,10 @@ export function toGame(p: CareerPlayer, outfit = "home"): PPlayer {
     cx.kind = c.main.slice.k;
     const hot = hotOf(c.main.ability.id, c.main.tier);
     if (hot) cx.hot = hot;
+    if (c.main.tier > 0) cx.rare = c.main.tier;
     if (c.also) {
       const more = hotOf(c.also.ability.id, c.also.tier);
-      cx.also = { sig: c.also.ability.id, kind: c.also.slice.k, ...(more ? { hot: more } : {}) };
+      cx.also = { sig: c.also.ability.id, kind: c.also.slice.k, ...(more ? { hot: more } : {}), ...(c.also.tier > 0 ? { rare: c.also.tier } : {}) };
     }
     cx.two = boostOf([c.second, ...(c.edge ? [c.edge] : [])].map((x) => ({ id: x.ability.id, tier: x.tier })));
   } else if (p.sig) cx.sig = p.sig;

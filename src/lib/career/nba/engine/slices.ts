@@ -7,6 +7,7 @@
  */
 import type { AbilityEffect, Build, HoopsPos, Slice } from "../../contract";
 import { DOWNHILL_SPEED, FX, SHARES, SIG_STEPS, SIG_TRIPS, type BadgeId } from "@/lib/rebuild/nba/play/career";
+import { reword } from "@/lib/rebuild/nba/play/takeovers/words";
 
 export const SKILL: Slice[] = [
   { k: "fin", name: "Finishing", attrs: ["cls", "lay", "dnk", "pst"], main: { id: "sig.downhill", name: "Downhill Attack", icon: "chevrons-down", note: "You're faster with the ball and better at the rim." }, second: { id: "two.fin", name: "Body Control", icon: "feather", note: "Lay-ups in traffic lose less, and more of your fouled misses drop." }, alt: { main: { id: "hot.fin", name: "Rim Rocker", icon: "rocket", note: "You jump higher and finish dunks and lobs over people." }, second: { id: "alt.fin", name: "And-One Magnet", icon: "magnet", note: "You draw more fouls at the rim, and more of those shots drop." }, pure: { id: "pure.fin", name: "Through Contact", icon: "hammer", note: "Contact and traffic at the rim cost you less, and you draw more fouls." } } },
@@ -15,6 +16,7 @@ export const SKILL: Slice[] = [
   { k: "def", name: "Defense", attrs: ["idf", "pdf", "stl", "blk"], main: { id: "sig.lockin", name: "Lockdown", icon: "lock", note: "The man you guard shoots worse." }, second: { id: "two.def", name: "Active Hands", icon: "hand", note: "Your contests bother shooters more, and you get to more passes and dribbles." }, alt: { main: { id: "hot.def", name: "Rim Protector", icon: "shield", note: "You block more shots and bother more of them at the rim." }, second: { id: "alt.def", name: "Quick Feet", icon: "footprints", note: "You're quicker guarding the ball, and dribble moves freeze you for less time." }, pure: { id: "pure.def", name: "Nightmare", icon: "ghost", note: "You're quicker on the ball, bother every shot and reach more passes." } } },
   { k: "reb", name: "Rebounding", attrs: ["orb", "drb"], main: { id: "sig.glass", name: "Glass Cleaner", icon: "sparkles", note: "You get to more rebounds, and more of your putbacks drop." }, second: { id: "two.reb", name: "Ball Finder", icon: "radar", note: "You get to more rebounds, and score more often right after one." }, alt: { main: { id: "hot.reb", name: "Second Chance", icon: "repeat-2", note: "You get to more offensive rebounds and finish the putback." }, second: { id: "alt.reb", name: "Box Out", icon: "box", note: "You get more defensive rebounds, and your screens stop people." }, pure: { id: "pure.reb", name: "Board Boss", icon: "crown", note: "You jump higher and get to more rebounds at both ends." } } },
 ];
+reword(SKILL.flatMap((s) => [s.main, s.alt?.main, s.alt?.pure]));
 export const BODY: Slice[] = [
   { k: "spd", title: "Speedster", name: "Speed", attrs: ["spd", "acc"], main: { id: "edge.spd", name: "First Step", icon: "chevrons-right", note: "A longer burst out of every dribble move, and faster without the ball." } },
   { k: "vrt", title: "High-Flyer", name: "Vertical", attrs: ["vrt"], main: { id: "edge.vrt", name: "Bounce", icon: "chevrons-up", note: "You jump higher for dunks, blocks and rebounds." } },
