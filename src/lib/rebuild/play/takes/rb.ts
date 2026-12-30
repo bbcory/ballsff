@@ -118,8 +118,10 @@ export const RB_RULES: Record<RbTake, TakeRule> = {
       return { wait: x.wait * RB.frenzy.wait, worth: 1 };
     },
   },
-  freight: { drags: RB.freight },
+  // (`instead`: with the old badges on top these two were the only ones over the yards record, best 2,290 and 2,337.)
+  freight: { instead: true, drags: RB.freight },
   wreck: {
+    instead: true,
     tackle: (p, { move }, { sim, me }) => {
       const m = sim.takeMemo;
       m["power"] = move === "power" ? 1 : 0;
