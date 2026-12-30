@@ -35,6 +35,8 @@ import { teamVars } from "./bits";
 import { ContractTalks } from "./contract-talks";
 import { DraftNight } from "./draft-night";
 import { Farewell } from "./farewell";
+import { SeasonPage } from "./season-page";
+import { recapOf, shutRecap } from "@/lib/career/recap";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure, FiguresOff } from "./figure";
 import { HisFigure } from "./his-figure";
@@ -242,6 +244,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it.
   unread.current = waiting.some((q) => !putOff(q));
   const next = now.todos[0];
+  // The season that just ended, on its page: before anything else is looked at, never over a game or another page.
+  const recap = arcade && view === "home" && !game && !drill && !todo && !bye && !reading && !busy ? recapOf(kit, save) : null;
   const nextGame = now.todos.find((t) => t.kind === "game");
   /** The City, from any button or result of his career. */
   const openCity = () => (haptic("light"), setCity(true));
@@ -714,6 +718,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           </div>
         </div>
       )}
+      {recap && <SeasonPage recap={recap} onDone={(goal) => void set(shutRecap(kit, save, goal))} />}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
       <CareerIntro />
       <AdminGift kit={kit} save={save} set={set} busy={busy || !!game || !!drill} />

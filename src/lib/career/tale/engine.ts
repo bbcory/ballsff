@@ -4,6 +4,7 @@
  *
  * What it keeps for itself in `tale.notes` starts with "base.": the stage it saw last, the games in it, his head coach (college and pro), the last game, the last game it opened.
  */
+import { paged } from "../recap";
 import type { CareerSave, Stage, WorldKit } from "../contract";
 import { apartFrom, theirs } from "../story/namesake";
 import { advance } from "../story/engine";
@@ -240,7 +241,7 @@ export function taleStep(packs: TalePack[], k: TaleKit, save: CareerSave, o: Tal
   // The league: what this season is about, and one he skipped told short.
   const led = stepSeason(packs, s, k.world.now(s.world, s.player), { games: o.games, won: o.last?.won, started: o.last?.started, ovr: o.ovr });
   s = led.save;
-  if (led.over) {
+  if (led.over && !paged(s, led.over.y)) {
     const line = k.world.history?.(s.world).find((l) => l.stage === "pro" && l.season === led.over!.y), says = inShort(line, led.over);
     s = { ...s, story: { ...s.story, queue: [...s.story.queue, { id: `season.${led.over.y}`, kind: "headline", from: "anon", name: line?.team ?? "Your season", title: `Season ${led.over.n}`, at: step, when: label, beats: says.map((t) => ({ who: "narrator", name: "", t, id: "narrator" })), tale: { kind: "headline", thread: "season", with: [], brief: true } } as unknown as TaleShow] } };
   }
