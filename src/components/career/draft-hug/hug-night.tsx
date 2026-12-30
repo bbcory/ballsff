@@ -9,6 +9,7 @@ import { gearOfOutfit, loadPrints, loadStreet, piecesOf } from "@/components/par
 import type { CareerSave } from "@/lib/career/contract";
 import { clean } from "../bits";
 import { modelOf, someone, type Colors } from "../tale/people";
+import { fit } from "./fit";
 import { ENDS, HOLDS, pose, ready, view as look, type Person } from "./hug";
 import "./hug-night.css";
 
@@ -59,22 +60,19 @@ export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: Car
       const front = lent.scene.children.find((o): o is THREE.DirectionalLight => (o as THREE.DirectionalLight).isDirectionalLight && o.position.z > 0);
       const own = front?.intensity ?? 0, room = lent.scene.environmentIntensity;
       const { r } = lent;
-      const size = () => {
-        const el = box.current!;
-        r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-        r.setSize(el.clientWidth || window.innerWidth, el.clientHeight || window.innerHeight, false);
-      };
+      const size = () => fit(r, box.current);
       // Drawn once unseen, one of them at a time, while the names before his are still read: shapes, cloth, faces and the shadow's paint go to the
       // graphics now, and not in the first picture of the hug.
       const turn = () => new Promise<void>((ok) => window.setTimeout(ok, 0));
       for (const p of lent.people) p.root.visible = false;
       for (const p of lent.people) {
         await turn();
-        if (gone) return;
+        const el = box.current;
+        if (gone || !el) return;
         p.root.visible = true;
         size();
         pose(him, them, 0, 1 / 60);
-        look(him, them, 0, (box.current!.clientWidth || window.innerWidth) / Math.max(1, box.current!.clientHeight || window.innerHeight), cam);
+        look(him, them, 0, (el.clientWidth || window.innerWidth) / Math.max(1, el.clientHeight || window.innerHeight), cam);
         r.render(lent.scene, cam);
       }
       const play = () => {
@@ -100,7 +98,7 @@ export function HugNight({ save, colors, go, line, onPlay, onDone }: { save: Car
           if (root.current) root.current.dataset["beat"] = t < 0.4 ? "wait" : t > ENDS - 0.35 ? "out" : "in";
         };
         raf = requestAnimationFrame(frame);
-        return () => (cancelAnimationFrame(raf), watch.disconnect(), canvas.remove());
+        return () => (watch.disconnect(), cancelAnimationFrame(raf), canvas.remove());
       };
       setBuilt({ play });
     })().catch(() => {
