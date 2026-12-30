@@ -56,7 +56,7 @@ describe("the defense's takeovers", () => {
     expect(w.walls!(b)).toBe(false);
   });
   it("the ones for a moment wait for it, and their price is in the rule", () => {
-    expect((Object.keys(DEF_RULES) as DefTake[]).filter((k) => DEF_RULES[k].moment).sort()).toEqual(["hawk", "lightsout", "pickartist", "takeaway"]);
+    expect((Object.keys(DEF_RULES) as DefTake[]).filter((k) => DEF_RULES[k].moment).sort()).toEqual(["hawk", "jars", "lightsout", "nofly", "pickartist", "takeaway"]);
     const w = DEF_RULES.takeaway, l = DEF_RULES.lightsout, x = { wrap: false, hit: false, big: false };
     expect([w.jars!(0.02, { ...x, wrap: true }, ctx()) > 0.1, w.jars!(0.02, x, ctx()), w.hit!(0.8, ctx({ wrapT: 0.2 })) < 0.8, w.hit!(0.8, ctx({ wrapT: 0 }))]).toEqual([true, 0.02, true, 0.8]);
     expect([l.jars!(0.05, { ...x, hit: true, big: true }, ctx()) > 0.2, l.jars!(0.05, { ...x, hit: true }, ctx())]).toEqual([true, 0.05]);
