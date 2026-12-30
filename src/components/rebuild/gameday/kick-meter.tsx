@@ -141,13 +141,15 @@ export function KickMeter({
         clock += dt;
         if (cv.width !== Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1))) st.resize(cv.clientWidth, cv.clientHeight, Math.min(2, devicePixelRatio || 1));
         const f = flight.current;
-        // (By hand: the leg is already on its way when the thumb lets go, so the ball leaves at once.)
-        if (wound.current && !swung && (f || (woundAt += dt) >= RING.time - 0.22)) {
+        // (By hand: the leg starts with the pull, and the ball leaves when the foot gets there, however early the thumb let go.)
+        if (wound.current) woundAt += dt;
+        const waits = wound.current && woundAt < RING.time;
+        if (wound.current && !swung && woundAt >= RING.time - 0.22) {
           swung = true;
           st.play("K", "kick", 0.5);
         }
         let camY = kind === "fg" ? -10 : -15;
-        if (f) {
+        if (f && !waits) {
           const was = f.t;
           f.t += dt;
           if (was === 0 && !swung) st.play("K", "kick", 0.5);

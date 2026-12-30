@@ -98,7 +98,8 @@ export function KickByHand({
         );
       }}
       onPointerUp={let_go}
-      onPointerCancel={() => (down.current = null)}
+      // (The run-up has started: a pull the phone takes away is still a kick.)
+      onPointerCancel={let_go}
     >
       <svg
         className="pointer-events-none absolute inset-0 h-full w-full text-foreground"

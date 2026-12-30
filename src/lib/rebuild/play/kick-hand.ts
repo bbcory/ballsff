@@ -96,7 +96,7 @@ export function resultOf(ask: KickAsk, k: KickInput, choice?: KickChoice): KickR
 }
 
 /** The screen's gesture: the ring closes on the ball in this many seconds, counted from when the pull is real. */
-export const RING = { time: 1.1, start: 0.25, over: 0.4 } as const;
+export const RING = { time: 1.1, start: 0.25, over: 0.15 } as const;
 
 /** A thumb `dx`, `dy` from where it came down, `full` points being a full pull, let go `held` seconds after the pull was real. */
 export function pullOf(dx: number, dy: number, full: number, held: number): Pull {
