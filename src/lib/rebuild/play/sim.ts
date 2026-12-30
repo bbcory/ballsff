@@ -5056,7 +5056,7 @@ export class PlaySim {
     const past = this.rule(r.id).past, need = (this.o.togo ?? 0) - r.y;
     if (past !== undefined && this.grabKind === 0 && need > 0 && need <= past && this.o.los + (this.o.togo ?? 0) < 100) {
       [r.vx, r.vy, r.stun, this.secureT] = [0, 2, 0, 0];
-      this.diveT = clamp((need + 0.6) / (r.top * 1.2), 0.12, 0.5);
+      this.diveT = clamp((need + 0.6) / (r.top * 1.2), 0.12, 0.75);
       this.takeMemo["past"] = 1;
       this.events.push("dive");
       this.takeSaid("take:chains");

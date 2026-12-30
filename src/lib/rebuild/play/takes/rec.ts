@@ -35,7 +35,7 @@ export const REC_LINES: Record<RecTake, string> = {
   above: "GO UP between two men and come down with it, on your back. Against one it does nothing",
   gap: "Cut in time and your man trails by more",
   loose: "Nobody gets a hand on you at the line. Against a man who plays off you it does nothing",
-  chains: "CATCH it just short of the marker and you fall past it. No running after that",
+  chains: "CATCH it up to six yards short of the marker and you fall past it. No running after that",
   grip: "A hit as you catch it hardly ever knocks it out. You turn upfield slowly",
   house: "With nobody in front of you, nobody runs you down",
   flat: "A linebacker on you turns late when you cut. A corner doesn't",
@@ -54,7 +54,7 @@ export const REC = {
   /** Uncoverable: how long the man who pressed him is a step behind (seconds). */
   loose: { late: 0.42 },
   /** Moves the Chains: caught no farther short of the marker than this (yards) he falls past it. */
-  chains: { short: 3.5 },
+  chains: { short: 6 },
   /** Velcro, Vise Grip: how much of the help under the ball still counts, how much surer he is; and the most of his speed he keeps. */
   grip: { help: 0.4, sure: 0.12, keeps: 0.3 },
   /** House Call: how much faster with nobody ahead of him. */
