@@ -16,7 +16,7 @@ await c.addInitScript(() => { try { localStorage.setItem("bb-arcade", "1"); loca
 const HOUR = process.env["HOUR"] || "", SHOTS = !!process.env["SHOTS"];
 // (BLINK=1: after every arrival on Coral Street, a picture each half second for five seconds: a black screen or black people would show there.)
 const BLINK = !!process.env["BLINK"], seen: { name: string; ms: number; png: string }[] = [];
-if (HOUR) await c.addInitScript((h: string) => { if (location.pathname.includes("park-town")) { const q = new URLSearchParams(location.search); q.set("hour", h); history.replaceState(null, "", `${location.pathname}?${q}`); } }, HOUR);
+if (HOUR) await c.addInitScript((h: string) => { if (location.pathname.includes("park-town")) { const q = new URLSearchParams(location.search); q.set(/^[0-9.]+$/.test(h) ? "clock" : "hour", h); history.replaceState(null, "", `${location.pathname}?${q}`); } }, HOUR);
 const p = await c.newPage();
 let dead = "", errs: string[] = [];
 p.on("crash", () => (dead = "PAGE DIED"));
@@ -155,6 +155,11 @@ if (process.env["FACES"]) {
   await to(-6, -115, 25000); await to(-31, -115, 30000, "", (q) => q.z > 0);
   await to(0, 10, 20000); await to(7, -6, 20000); await faces("gym-near");
   await to(0, -20, 20000); await to(11, -42, 20000); await faces("gym");
+  // (Then back over Coral Street into Field Street.)
+  await to(0, -10, 12000); await to(0, 12, 20000); await to(0, 60, 75000, "coral");
+  await to(0, -10, 12000); await to(-9, 12, 20000);
+  if ((await to(-9, 60, 75000, "field")) === "field") { await faces("field"); await to(0, -25, 25000); await faces("field-far"); }
+  else console.log(`SUMMARY faces ${HOUR} field: did not get there (${JSON.stringify(await at())})`);
 }
 // (ROOMS=1: Coral Street's five rooms, in and out again, a picture inside each and its dots counted.)
 if (process.env["ROOMS"]) {
