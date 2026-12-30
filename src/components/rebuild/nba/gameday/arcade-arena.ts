@@ -1217,9 +1217,9 @@ export class ArcadeArena {
               // Theirs: arms out to the officials and a shake of the head. Ours: a fist, and a hop.
               mad = smoothstep(0.15, 0.45, other) * (1.0 - smoothstep(1.9, 2.6, other)) * (1.0 - k);
               pump = k;
-              jump = k * 0.22;
+              jump = k * 0.55;
               stand = 1.0;
-              beat = k * abs(sin(t * 9.0)) * 0.6;
+              beat = k * abs(sin(t * 9.0));
             } else {
               // One man, a few seats from the table, gets up, comes along to it, waits, and sits again.
               float since2 = seat.z > 47.0 ? subT.y : subT.x;
@@ -1274,7 +1274,7 @@ export class ArcadeArena {
             float a = up * (0.75 + 0.25 * sin(t * 7.0 + ph)) * (aMood.y > 0.75 && aArm < 0.0 ? 0.35 : 1.0) * 2.1;
 #ifdef SIX
             a *= (1.0 - coach) * (1.0 - checks);
-            a += coach * pump * (aArm > 0.0 ? 1.5 + 0.7 * sin(t * 11.0) : 0.3);
+            a += coach * pump * (aArm > 0.0 ? 2.45 + 0.6 * sin(t * 11.0) : 1.3 + 0.5 * sin(t * 11.0));
 #endif
 #ifdef FLAT
             vec2 pv = vec2(aArm * 0.78, 2.42);
