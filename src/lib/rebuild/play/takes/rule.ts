@@ -189,6 +189,8 @@ export interface TakeRule {
   jars?: (odds: number, x: { wrap: boolean; hit: boolean; big: boolean }, ctx: Ctx) => number;
   /** The same as he gets to the passer. */
   jarsPasser?: number;
+  /** This near the quarterback (yards) as the ball leaves, unblocked: his throw is off so much more (times). */
+  rattles?: { near: number; off: number };
   /** After his pick his own men are blockers: seconds longer that the others need to get going. */
   convoy?: number;
   /** On a run nobody comes out to block him. */

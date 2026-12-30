@@ -15,6 +15,9 @@ export const REB = {
   again: [11, 14] as const,
   /** Second Chance: feet the second jump carries him toward the ball. */
   hop: 3,
+  /** Second Chance: after the second jump, feet more he gets to a miss at his own end from, Bronze to Legend; the most pictures in one spell. */
+  extra: [1, 2] as const,
+  most: 4,
   /** Board Boss: feet more he reaches a loose ball from, Bronze to Legend. */
   grab: [1.5, 3] as const,
   /** Board Boss: steps after the catch that the outlet is his, Bronze to Legend; feet a second it flies faster; what is left of the chance it is picked off; steps his side runs. */
@@ -31,6 +34,9 @@ interface Reb {
   /** Board Boss: the outlet is on until here; the man he tapped while still up. */
   until?: number;
   to?: number;
+  /** Second Chance: he has gone up again for this ball; how many times it has won him something this spell. */
+  up?: true;
+  won?: number;
 }
 const reb = (sim: HoopSim): Reb => (mem(sim).reb ??= {}) as Reb;
 
@@ -56,7 +62,7 @@ export function guessAt(f: Flight, off: number): [number, number] {
 export const upAgain = (sim: HoopSim, d: Ent): boolean => !!sim.career?.tap && owns(sim, d, "hot.reb") && sim.loose() && d.jump <= at(REB.again, d);
 /** He goes again from the height he has come down to, rising: no drop to the floor first, and at the top again that much sooner. */
 export function again(sim: HoopSim, d: Ent) {
-  moment(sim, d);
+  reb(sim).up = true;
   const b = sim.ball, gap = Math.hypot(b.x - d.x, b.y - d.y), u = Math.min(1, REB.hop / (gap || 1));
   d.dash = [d.x + (b.x - d.x) * u, d.y + (b.y - d.y) * u, 10];
   d.jump = 28 - d.jump;
@@ -70,12 +76,27 @@ export function offHisShot(sim: HoopSim, d: Ent) {
   }
 }
 
+/** The second jump got him the board, or a block: that is its moment. Going up again and getting nothing is not. */
+function wonIt(sim: HoopSim, d: Ent) {
+  const k = reb(sim);
+  delete k.up;
+  if ((k.won ?? 0) >= REB.most) return;
+  k.won = (k.won ?? 0) + 1;
+  moment(sim, d);
+}
+
 // ── Board Boss ──────────────────────────────────────────────────────────────
 
 /** Feet more he reaches a loose ball from: nothing for anybody else. */
-export const boardMore = (sim: HoopSim, e: Ent): number => (sim.career?.tap && owns(sim, e, "pure.reb") ? at(REB.grab, e) : 0);
+export function boardMore(sim: HoopSim, e: Ent): number {
+  if (!sim.career?.tap) return 0;
+  if (owns(sim, e, "pure.reb")) return at(REB.grab, e);
+  return e.side === 0 && owns(sim, e, "hot.reb") && reb(sim).up ? at(REB.extra, e) : 0;
+}
 /** The ball off a miss is his. True: his side runs. */
 export function boardUp(sim: HoopSim, e: Ent): boolean {
+  if (sim.career?.tap && owns(sim, e, "hot.reb") && reb(sim).up) wonIt(sim, e);
+  else if (reb(sim).up) delete reb(sim).up;
   if (sim.career?.tap && (owns(sim, e, "sig.glass") || owns(sim, e, "pure.reb"))) moment(sim, e);
   if (!sim.career?.tap || !owns(sim, e, "pure.reb")) return false;
   reb(sim).until = sim.n + Math.round(at(REB.outlet, e));
@@ -91,8 +112,14 @@ export const outlet = (sim: HoopSim, e: Ent): boolean => !!sim.career?.tap && ow
 // ── the three, every step ───────────────────────────────────────────────────
 
 function step(sim: HoopSim, me: Ent) {
-  if (own(sim, me) !== "pure.reb") return;
+  const id = own(sim, me);
   const k = reb(sim);
+  if (id === "hot.reb" && k.up) {
+    if (sim.events.some((x) => x.k === "block" && x.by === me.i && sim.n - x.n <= 1)) wonIt(sim, me);
+    // (The ball is somebody's again, or through the net: that second jump got him nothing.)
+    else if (!sim.loose()) delete k.up;
+  }
+  if (id !== "pure.reb") return;
   if (k.to === undefined) return;
   const b = sim.ball;
   if (b.state === "held" && b.holder === me.i) {

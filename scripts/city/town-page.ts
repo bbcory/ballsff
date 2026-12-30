@@ -94,10 +94,8 @@ const tick = (at: number) => {
   const next = sharpen(sharp, ms);
   const what = ladder(next.level, next.from);
   [FINE.sunLive, FINE.sun, FINE.beams, FINE.glitter.value] = [what.sunLive, what.sun, what.beams, what.glitter ? 1 : 0];
-  if (next.ratio !== sharp.ratio) {
-    town.r!.setPixelRatio(next.ratio);
-    town.picture?.resize(town.r!);
-  }
+  // (Between two pictures, never in one: the street has already drawn this one, and a canvas that is resized is empty until it is drawn again.)
+  if (next.ratio !== sharp.ratio) setTimeout(() => (town.r!.setPixelRatio(next.ratio), town.picture?.resize(town.r!)), 0);
   if (town.picture) town.picture.glow = next.glow;
   sharp = next;
   // (Two steps down the ladder: this phone has enough to do without a shower.)

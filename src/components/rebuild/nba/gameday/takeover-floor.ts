@@ -120,6 +120,10 @@ class Stripe {
     p.needsUpdate = true;
     this.mesh.material.color.copy(color);
   }
+  clear() {
+    this.at.length = 0;
+    this.since = 0;
+  }
   dispose() {
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
@@ -155,6 +159,15 @@ export class TakeoverFloor {
   private see = new THREE.Vector3();
   private group = new THREE.Group();
   private made = new Map<string, Flat>();
+  /** Their shapes: one for all the men, places and rings that look alike. */
+  private shapes = new Map<string, THREE.BufferGeometry>();
+  private shape(key: string, geo: () => THREE.BufferGeometry): THREE.BufferGeometry {
+    // (How far out a line or a lit stretch lies is in its name.)
+    const name = /^(zone|line)/.test(key) ? key : key.replace(/\d+$/, "");
+    let g = this.shapes.get(name);
+    if (!g) this.shapes.set(name, (g = geo()));
+    return g;
+  }
   private near = new Map<string, number>();
   constructor(scene: THREE.Scene, private wx: (x: number) => number, private wz: (y: number) => number) {
     scene.add(this.group);
@@ -164,7 +177,7 @@ export class TakeoverFloor {
     let m = this.made.get(key);
     if (!m) {
       // (Drawn in the rules' feet and laid down: x across, y down the floor.)
-      const g = geo().rotateX(Math.PI / 2);
+      const g = this.shape(key, () => geo().rotateX(Math.PI / 2));
       m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }));
       m.renderOrder = 2;
       this.made.set(key, m);
@@ -183,22 +196,41 @@ export class TakeoverFloor {
   private dim(a: number, cam: THREE.Camera, dt: number) {
     this.shaded += (a - this.shaded) * Math.min(1, dt * 8);
     if (this.shaded < 0.004 && !this.shade) return;
+    const shade = this.shader();
+    shade.visible = this.shaded > 0.004;
+    shade.material.opacity = this.shaded;
+    shade.quaternion.copy(cam.quaternion);
+    shade.position.set(0, 0, -2.5).applyQuaternion(cam.quaternion).add(cam.position);
+  }
+  private shader() {
     if (!this.shade) {
       this.shade = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), new THREE.MeshBasicMaterial({ color: 0x03050b, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
       this.shade.renderOrder = 1;
       this.shade.frustumCulled = false;
       this.group.parent?.add(this.shade);
     }
-    this.shade.visible = this.shaded > 0.004;
-    this.shade.material.opacity = this.shaded;
-    this.shade.quaternion.copy(cam.quaternion);
-    this.shade.position.set(0, 0, -2.5).applyQuaternion(cam.quaternion).add(cam.position);
+    return this.shade;
+  }
+  /** Made ahead, and not seen yet (takeover-ready.ts): all that these will ever show. Gives back what is new. */
+  prepare(list: readonly Sight[], cam: THREE.Camera): THREE.Object3D[] {
+    const had = new Set<THREE.Object3D>(this.all());
+    const men = Array.from({ length: 10 }, (_, i) => ({ x: 25, y: 20 + i * 5 }));
+    for (const s of list) this.show([s], WHITE, men, 0, 0, cam, new THREE.Vector3(0, 5, 0));
+    if (list.some((s) => (s.k === "man" && s.how === "glow") || s.k === "fall" || s.k === "pic" || s.k === "comet")) this.shader();
+    for (const t of [this.stripe, this.comet]) t?.clear();
+    for (const k of this.made.keys()) this.near.set(k, 0);
+    const all = this.all();
+    for (const m of all) m.visible = false;
+    return all.filter((m) => !had.has(m));
+  }
+  private all(): THREE.Object3D[] {
+    return [...this.made.values(), ...[this.stripe?.mesh, this.comet?.mesh, this.shade].filter((m) => !!m)];
   }
   /** Light from above on one man. (Made and faded like the flat things, only that it stands.) */
   private light(key: string, x: number, y: number, color: THREE.Color, a: number, dt: number) {
     let m = this.made.get(key);
     if (!m) {
-      m = new THREE.Mesh(beam(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true }));
+      m = new THREE.Mesh(this.shape(key, beam), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true }));
       m.renderOrder = 3;
       this.made.set(key, m);
       this.group.add(m);
@@ -315,8 +347,10 @@ export class TakeoverFloor {
   }
   dispose() {
     this.group.removeFromParent();
-    for (const m of this.made.values()) (m.geometry.dispose(), m.material.dispose());
+    for (const m of this.made.values()) m.material.dispose();
+    for (const g of this.shapes.values()) g.dispose();
     this.made.clear();
+    this.shapes.clear();
     for (const t of [this.stripe, this.comet]) (t?.mesh.removeFromParent(), t?.dispose());
     if (this.shade) (this.shade.removeFromParent(), this.shade.geometry.dispose(), this.shade.material.dispose());
   }

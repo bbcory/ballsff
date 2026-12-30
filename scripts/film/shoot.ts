@@ -74,6 +74,8 @@ for (let i = 1; i <= N; i++) {
 }
 console.log(`${N} pictures in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 writeFileSync(`${out}/log.json`, (await js("JSON.stringify(window.__log)")) ?? "[]");
+const ms = await js("JSON.stringify(window.__ms ?? null)");
+if (ms && ms !== "null") writeFileSync(`${out}/ms.json`, ms);
 const len = await js("V.wav()");
 if (len) {
   const parts: Buffer[] = []; for (let a = 0; a < len; a += 480000) parts.push(Buffer.from(await js(`V.part(${a}, ${Math.min(480000, len - a)})`), "base64"));

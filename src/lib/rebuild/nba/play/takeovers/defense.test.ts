@@ -2,15 +2,16 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { NAttrs } from "../../types";
 import { fineOf } from "../career";
 import { HoopSim, type Ent, type PPlayer } from "../sim";
-import { LIVE, type OwnId, OWN } from "./base";
+import { taking } from "../takeover";
+import { anew, LIVE, mem, type OwnId, OWN } from "./base";
 import { cutOff, deadBall, DEF, DEFENSE, reachMore } from "./defense";
 
 const man = (tag: string, k: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: Object.fromEntries("ins mid tp ft hnd pas orb drb pdf idf stl blk ath iq".split(" ").map((x) => [x, 76])) as unknown as NAttrs, td: { us: 60, t3: 50, rim: 50, fd: 50, to: 50, sh: 50 } as PPlayer["td"] });
 const team = (tag: string) => Array.from({ length: 10 }, (_, k) => man(tag, k));
-function game(id: OwnId, rarity = 3) {
+function game(id: OwnId, rarity = 3, p: PPlayer["p"] = "SG") {
   LIVE.add(OWN[id].kind);
   const us = team("h");
-  us[1] = { ...us[1]!, id: "me", cx: { f: fineOf(us[1]!), feel: true, kind: OWN[id].kind, sig: id, rare: rarity } };
+  us[1] = { ...us[1]!, p, id: "me", cx: { f: fineOf(us[1]!), feel: true, kind: OWN[id].kind, sig: id, rare: rarity } };
   const s = new HoopSim({ seed: 3, off: [], teams: [us, team("a")], mode: "game", quarter: 4, human: [true, false], arcade: { flow: true, plays: true, clock: 2 }, career: { team: 0, id: "me", chem: 60, trust: 60, tap: { heat: 100, left: 0 } } });
   s.takeOver();
   const me = s.me()!;
@@ -49,6 +50,30 @@ describe("Lockdown", () => {
     const other = game("sig.lockin");
     cutOff(other.s, other.h, other.s.ents.find((e) => e.side === other.me.side && e !== other.me)!);
     expect(deadBall(other.s, other.h)).toBe(false);
+  });
+});
+
+describe("Lockdown, the man who only starts to go", () => {
+  it("stops him for a guard, not for a big man, who keeps the live rule and gets the picture", () => {
+    const big = game("sig.lockin", 3, "C");
+    cutOff(big.s, big.h, big.me);
+    expect(deadBall(big.s, big.h)).toBe(false);
+    expect(mem(big.s).mom?.e).toBe(big.h.i);
+    expect(taking(big.s, big.me)).toBe("def");
+    expect(anew(big.s, "sig.lockin")).toBe(false);
+    const guard = game("sig.lockin");
+    expect(taking(guard.s, guard.me)).toBe(null);
+    expect(anew(guard.s, "sig.lockin")).toBe(true);
+    LIVE.clear();
+    LIVE.add("def");
+    for (const [p, stops] of [["SG", true], ["C", false]] as const) {
+      const { s, me, h } = game("sig.lockin", 3, p);
+      h.man = me.i;
+      [me.x, me.y, h.x, h.y] = [25, 12, 25, 15];
+      h.mv = 5;
+      step(s, me);
+      expect(deadBall(s, h)).toBe(stops);
+    }
   });
 });
 

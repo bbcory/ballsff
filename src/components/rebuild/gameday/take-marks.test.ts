@@ -143,7 +143,18 @@ describe("the runner's takeovers, one picture each", () => {
     expect([seen("jars", "fumble", sack), seen("jars", "fumble", (s) => live(s, 2))]).toEqual([yes, no]);
     expect(seen("nofly", "scares:me:wr", (s) => live(s, 2))).toEqual(yes);
     expect([seen("everywhere", "swat", (s) => (s.ball.air = { to: "wr", x1: 5, y1: 8 })), seen("everywhere", "swat", () => undefined)]).toEqual([yes, no]);
-    expect(seen("lightsout", "fumble", (s) => live(s, 2))).toEqual(yes);
+    expect(seen("lightsout", "lights:me", (s) => live(s, 2))).toEqual(yes);
+    expect(seen("jars", "rattled:me", (s) => live(s, 2))).toEqual(yes);
+  });
+  it("the big ones are smaller on a screen held sideways, where the camera is close", () => {
+    const size = (aspect: number) => {
+      const m = new TakeMarks(20, twin), s = sim("angry"), eye = new THREE.PerspectiveCamera(50, aspect);
+      for (let i = 0; i < 20; i++) m.tick(s, him(i / 60), eye, 1 / 60);
+      m.said(s, "pancake:x", () => ({ x: 1, y: 1.4, z: -6 }));
+      for (let i = 0; i < 10; i++) m.tick(s, him(0.4), eye, 1 / 60);
+      return m.group.children.find((x) => x.visible)!.scale.x;
+    };
+    expect(size(2.1) / size(0.46)).toBeCloseTo(0.66, 2);
   });
   it("nobody else's word brings one, and another down starts empty", () => {
     expect(Math.max(...run("ankles", "hurdle").up, ...run("wreck", "frenzy").up)).toBe(0);
