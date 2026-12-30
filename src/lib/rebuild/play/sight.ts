@@ -40,13 +40,15 @@ export const LAST = { cushion: 7, meets: 3, until: 22 };
 
 /** The glance: how far on he sees (seconds), how close a free man and a blocked one can reach (yards), and what a yard of room is worth to him in yards. */
 export const GLANCE = { secs: 0.45, free: 1.1, held: 0.8, room: 1.5, roomy: 3, cuts: 26 } as const;
+/** Once he has seen a lane he stays with it this long (seconds), unless somebody stands in it now, `shut` seconds on at most: a light that swings all the time tells nobody anything. */
+export const STEADY = { secs: 0.6, shut: 0.1 };
 
 interface Body { x: number; y: number; vx: number; vy: number; blk?: unknown; stun: number; side: string }
 /**
  * What he would gain that way (yards) if everybody just kept doing what he does now: the free ones run on as they run, the blocked ones stay where they are held. Nobody turns, nobody
  * gets off his block, nobody has seen him yet. So it can be wrong, and the farther it is the more. Pure, no dice.
  */
-export function glance(me: Body & { top: number }, all: readonly Body[], a: number, secs: number = GLANCE.secs): { gain: number; path: [number, number][] } {
+export function glance(me: Body & { top: number }, all: readonly Body[], a: number, secs: number = GLANCE.secs): { gain: number; path: [number, number][]; closed: boolean } {
   const dt = 0.05, [ux, uy] = [Math.sin(a), Math.cos(a)], path: [number, number][] = [[me.x, me.y]];
   let { x, y, vx, vy } = me, room: number = GLANCE.roomy;
   for (let t = dt; t <= secs + 1e-6; t += dt) {
@@ -62,10 +64,10 @@ export function glance(me: Body & { top: number }, all: readonly Body[], a: numb
       near = Math.min(near, Math.hypot(e.x + e.vx * on - x, e.y + e.vy * on - y) - (e.blk ? GLANCE.held : GLANCE.free));
     }
     if (Math.round(t / dt) % 3 === 0) path.push([x, y]);
-    if (near <= 0) return { gain: y - me.y - 1.5, path };
+    if (near <= 0) return { gain: y - me.y - 1.5, path, closed: t <= STEADY.shut + 1e-6 };
     room = Math.min(room, near);
   }
-  return { gain: y - me.y + room * GLANCE.room, path };
+  return { gain: y - me.y + room * GLANCE.room, path, closed: false };
 }
 
 export class LaneFinder {
@@ -73,12 +75,16 @@ export class LaneFinder {
   private k = 0;
   private top = -Infinity;
   private best: Lane | null = null;
+  /** The lane he has, as it is on this look (nothing: it has closed), and since when he has it. */
+  private mine: Lane | null = null;
+  private since = -9;
   /** One direction tried; every seventh step he makes up his mind. */
   look(sim: PlaySim, id: string, width: number, /** A longer look than anybody's (takes/). */ secs?: number) {
     const a = WAYS[this.k]!;
     if (LANE.honest) {
       const him = sim.byId.get(id)!, g = glance(him, sim.ents, a, secs);
-      return this.weigh(a, g.gain, g.path, him.x, width);
+      if (this.lane?.a === a) this.mine = g.closed ? null : { a, path: g.path };
+      return this.weigh(a, g.gain, g.path, him.x, width, sim.t);
     }
     const c = copyOf(sim);
     if (!c) return;
@@ -93,11 +99,13 @@ export class LaneFinder {
     }
     this.weigh(a, c.result ? c.result.yards - 1.5 : me.y + me.vy * 0.25, path, me.x, width);
   }
-  private weigh(a: number, gets: number, path: [number, number][], x: number, width: number) {
+  private weigh(a: number, gets: number, path: [number, number][], x: number, width: number, t = 9) {
     // (He doesn't change his mind for half a yard, and the sideline is no lane.)
     const gain = gets + (this.lane?.a === a ? 0.6 : 0) - (Math.min(x, width - x) < 2 ? 1 : 0);
     if (gain > this.top) [this.top, this.best] = [gain, { a, path }];
     if (++this.k < WAYS.length) return;
-    [this.lane, this.k, this.top, this.best] = [this.best, 0, -Infinity, null];
+    const next = LANE.honest && this.mine && this.best?.a !== this.mine.a && t - this.since < STEADY.secs ? this.mine : this.best;
+    if (next?.a !== this.lane?.a) this.since = t;
+    [this.lane, this.mine, this.k, this.top, this.best] = [next, null, 0, -Infinity, null];
   }
 }

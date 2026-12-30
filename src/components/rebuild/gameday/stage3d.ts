@@ -2972,7 +2972,7 @@ export class Stage {
   private sees(sim: PlaySim, ev: string) {
     const t = sim.o.take, [word, a, b] = ev.split(":"), his = t ? sim.byId.get(t.by) : undefined;
     if (!t || !his) return;
-    this.marks?.said(sim, ev);
+    this.marks?.said(sim, ev, (id) => this.rigs.get(id)?.hips(new THREE.Vector3()));
     const GRASS = 0x8fd47f, DUST = 0xd8c39a, STEEL = 0xdfe7f2, at = (id: string | undefined, high: number, n: number, col: number, fast = 6) => {
       const e = id ? sim.byId.get(id) : undefined;
       if (e) this.sparks.burst(e.x - HALF, high, -e.y, n, fast, col, 0.55, 16);
@@ -3128,9 +3128,9 @@ export class Stage {
   private marked(sim: PlaySim, cut: boolean, dt: number) {
     const t = sim.o.take;
     if (cut) this.marks?.clear();
-    if (!t || !/^(reel|wreck|frenzy|freight)$/.test(t.what)) return void this.marks?.tick(sim, null, this.camera, dt);
+    if (!t || !/^(reel|wreck|frenzy|freight|bull|bully|reroute|sees)$/.test(t.what)) return void this.marks?.tick(sim, null, this.camera, dt);
     if (!this.marks) {
-      this.marks = new TakeMarks(() => {
+      this.marks = new TakeMarks(HALF, () => {
         // (Caught in a stride, as broad as a man in pads.)
         const mesh = this.ghost(), { mat, legs, arms } = mesh.userData as { mat: THREE.MeshBasicMaterial; legs: THREE.Group[]; arms: THREE.Group[] };
         mesh.scale.set(1.9, 1.4, 1.9);

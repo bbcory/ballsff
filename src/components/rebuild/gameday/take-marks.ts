@@ -1,13 +1,14 @@
 /**
- * The runner's takeovers, each with one picture that fills its moment for about half a second and that somebody knows without reading the name (a ring at his feet is gone on a phone):
- * the wings he opens over a man, the dirt that flies as he drags one along, the wave that goes through the crowd he broke, the two of him that a second juke leaves behind. Drawn over
+ * Takeovers of the runner and the defense, each with one picture that fills its moment for about half a second and that somebody knows without reading the name (a ring at his feet is gone on a phone):
+ * the wings he opens over a man, the dirt that flies as he drags one along, the wave that goes through the crowd he broke, the two of him that a second juke leaves behind, the light that falls where the
+ * passer is about to throw. Drawn over
  * everybody, never over the whole field, and only while it happens. Picture only: nothing here is asked by the rules.
  */
 import * as THREE from "three";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 
 /** Seconds each of them stays. */
-export const LASTS = { wings: 0.85, wave: 0.5, twin: 0.75, furrow: 0.9 } as const;
+export const LASTS = { wings: 0.85, wave: 0.5, twin: 0.75, furrow: 0.9, shove: 0.6 } as const;
 /** How big the wings are: seen from the game's own height, on a phone. */
 const WIDE = 1.5;
 const CLODS = 110;
@@ -24,6 +25,8 @@ export class TakeMarks {
   private clock = 0;
   private wings: { mesh: THREE.Group; t: number; mats: THREE.MeshBasicMaterial[] } | null = null;
   private waves: { mesh: THREE.Group; t: number; mats: THREE.MeshBasicMaterial[] }[] = [];
+  private beam: { mesh: THREE.Group; mats: THREE.MeshBasicMaterial[]; a: number } | null = null;
+  private shoves: { mesh: THREE.Group; t: number; mats: THREE.MeshBasicMaterial[]; kind: "fan" | "arrow"; far: number }[] = [];
   private twins: { mesh: THREE.Group; t: number; mat: THREE.MeshBasicMaterial }[] = [];
   private clods: THREE.InstancedMesh;
   private bits = Array.from({ length: CLODS }, () => ({ x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, s: 0, r: 0, life: 0 }));
@@ -32,7 +35,7 @@ export class TakeMarks {
   private tmp = new THREE.Object3D();
   private seed = 7;
 
-  constructor(private readonly twin: () => { mesh: THREE.Group; mat: THREE.MeshBasicMaterial }) {
+  constructor(private readonly half: number, private readonly twin: () => { mesh: THREE.Group; mat: THREE.MeshBasicMaterial }) {
     this.clods = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.27, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x2a1c0c, depthTest: false }), CLODS);
     // (Light, and over everybody: dark ones drown in a crowd.)
     this.clods.renderOrder = 7;
@@ -49,13 +52,17 @@ export class TakeMarks {
     return this.seed / 0x7fffffff;
   }
 
-  said(sim: PlaySim, ev: string) {
+  said(sim: PlaySim, ev: string, at?: (id: string) => Spot | undefined) {
     const what = sim.o.take?.what, now = this.was[this.was.length - 1];
     if (!what || !now) return;
     if (what === "reel" && ev === "hurdle" && sim.carrier()?.id === sim.o.take!.by) this.fly();
     if (what === "wreck" && ev.startsWith("pile:")) this.wave(now);
     if (what === "frenzy" && ev === "frenzy") this.leave(now);
     if (what === "freight" && ev.startsWith("drag:")) this.plough(now);
+    if ((what === "bully" || what === "reroute") && ev.startsWith("shove:")) {
+      const man = at?.(ev.split(":")[2] ?? "");
+      if (man) this.shove(now, man, what === "bully" ? "fan" : "arrow");
+    }
   }
 
   /** Up he goes: two wings open on his back, where the camera looks. Three rows of feathers each, the outer ones the longest. */
@@ -109,6 +116,59 @@ export class TakeMarks {
       this.group.add(mesh);
       this.twins.push({ mesh, mat, t: 0 });
     });
+  }
+  /** Bully: three red waves out of his hands, against the man and past him. Reroute: a thick violet arrow from the middle of the field that ends at the man and sends him aside. */
+  private shove(from: Spot, man: Spot, kind: "fan" | "arrow") {
+    const mesh = new THREE.Group(), mats: THREE.MeshBasicMaterial[] = [], [dx, dz] = [man.x - from.x, man.z - from.z], m = Math.hypot(dx, dz) || 1;
+    if (kind === "fan") {
+      for (let i = 0; i < 3; i++) {
+        const mat = glow([0xff3b2f, 0xff9a5c, 0xffffff][i]!, 0.95), w = new THREE.Mesh(new THREE.RingGeometry(0.76 + i * 0.04, 1, 28, 1, -0.95, 1.9), mat);
+        w.renderOrder = 7;
+        mats.push(mat);
+        mesh.add(w);
+      }
+      mesh.rotation.set(-Math.PI / 2, 0, Math.atan2(-dz, dx));
+      mesh.position.set(from.x, 1, from.z);
+    } else {
+      const side = Math.sign(dx) || 1, a = new THREE.Shape();
+      for (const [i, p] of ([[0, -0.55], [3, -0.55], [3, -1.4], [5.2, 0], [3, 1.4], [3, 0.55], [0, 0.55]] as const).entries()) i ? a.lineTo(p[0], p[1]) : a.moveTo(p[0], p[1]);
+      for (const [col, k] of [[0xffffff, 1.14], [0x9b4dff, 1]] as const) {
+        const mat = glow(col, 0.95), w = new THREE.Mesh(new THREE.ShapeGeometry(a), mat);
+        w.scale.setScalar(k);
+        w.position.x = (1 - k) * 2.6;
+        w.renderOrder = col === 0xffffff ? 7 : 8;
+        mats.push(mat);
+        mesh.add(w);
+      }
+      mesh.rotation.set(-Math.PI / 2, 0, side > 0 ? 0 : Math.PI);
+      mesh.position.set(man.x - side * 5.6, 0.15, man.z);
+    }
+    this.group.add(mesh);
+    this.shoves.push({ mesh, t: 0, mats, kind, far: m });
+  }
+  /** Sees Everything: light falls from above on the place, before the ball is even on its way. */
+  private light(at: Spot | null, dt: number) {
+    if (!at && !this.beam) return;
+    const b = (this.beam ??= (() => {
+      const mesh = new THREE.Group(), mats = [glow(0xffd21f, 0), glow(0xffffff, 0), glow(0xffd21f, 0)];
+      const wide = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.05, 9, 20, 1, true), mats[0]), core = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.35, 9, 12, 1, true), mats[1]), disc = new THREE.Mesh(new THREE.CircleGeometry(1.6, 28), mats[2]);
+      wide.position.y = core.position.y = 4.5;
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.y = 0.1;
+      for (const m of [wide, core, disc]) m.renderOrder = 6;
+      mesh.add(wide, core, disc);
+      this.group.add(mesh);
+      return { mesh, mats, a: 0 };
+    })());
+    b.a = Math.max(0, Math.min(1, b.a + (at ? dt * 7 : -dt * 5)));
+    if (at) {
+      // (It glides there: the passer looks around.)
+      const k = b.a < 0.2 ? 1 : 1 - Math.exp(-dt * 9);
+      b.mesh.position.x += (at.x - b.mesh.position.x) * k;
+      b.mesh.position.z += (at.z - b.mesh.position.z) * k;
+    }
+    b.mats.forEach((m, i) => (m.opacity = [0.24, 0.3, 0.5][i]! * b.a));
+    b.mesh.visible = b.a > 0.01;
   }
   private plough(at: Spot) {
     this.end("furrow");
@@ -164,9 +224,23 @@ export class TakeMarks {
       if (k <= 0) this.group.remove(w.mesh), (w.mesh.visible = false);
       return k > 0;
     });
+    this.shoves = this.shoves.filter((w) => {
+      w.t += dt;
+      const u = Math.min(1, w.t / LASTS.shove), k = left(w.t, LASTS.shove, 0.45);
+      if (w.kind === "fan") w.mesh.children.forEach((c, i) => c.scale.setScalar(Math.max(0.3, (w.far + 5.5) * (1 - (1 - u) ** 2) - i * 1.5)));
+      else w.mesh.scale.setScalar(0.35 + 0.65 * Math.min(1, w.t / 0.16));
+      w.mats.forEach((m) => (m.opacity = 0.95 * k));
+      if (k <= 0) this.drop(w.mesh);
+      return k > 0;
+    });
+    const sees = sim.o.take?.what === "sees" && !sim.result ? (sim.ball.air ? ([sim.ball.air.x1, sim.ball.air.y1] as const) : sim.mightLand()) : null;
+    this.light(sees ? { x: sees[0] - this.half, y: 0, z: -sees[1] } : null, dt);
+    // (An edge rusher's Freight Train: the same earth, out from under the man he drives back.)
+    const pulls = sim as unknown as { drag: unknown; drive: { until: number } }, bull = sim.o.take?.what === "bull" && sim.phase === "live" && !!pulls.drive && sim.t < pulls.drive.until;
+    if (bull && him && !this.furrow?.on) this.plough(him);
     const f = this.furrow;
     if (f) {
-      const on = f.on && !!him && !sim.result && !!(sim as unknown as { drag: unknown })["drag"];
+      const on = f.on && !!him && !sim.result && (!!pulls.drag || bull);
       if (f.on && him) f.to = { ...him };
       const [dx, dz] = [f.to.x - f.from.x, f.to.z - f.from.z], m = Math.hypot(dx, dz), face = him?.face ?? 0, [ux, uz] = m > 0.15 ? [dx / m, dz / m] : [Math.sin(face), -Math.cos(face)];
       if (on) for (let i = 0; i < 3; i++) this.clod(f.to, ux, uz);
@@ -212,7 +286,10 @@ export class TakeMarks {
   clear() {
     this.end("wings");
     this.end("furrow");
-    for (const w of this.waves) this.drop(w.mesh);
+    for (const w of [...this.waves, ...this.shoves]) this.drop(w.mesh);
+    if (this.beam) this.drop(this.beam.mesh);
+    this.beam = null;
+    this.shoves = [];
     for (const w of this.twins) this.group.remove(w.mesh);
     [this.waves, this.twins, this.was] = [[], [], []];
     for (const b of this.bits) b.life = 0;
