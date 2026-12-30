@@ -35,7 +35,7 @@ const build = spendFor(table, scratch(table, blankBuild(table).body, pie), role)
 const base = mePlayer(at, 1, 26);
 const player = { ...base, body: build.body, ceil: { ...base.ceil, ...build.ceil }, now: { ...base.now, ...build.ceil }, open: true, sig: id, pie } as any;
 /** "opp" is what the other side scored: what a stopper is for. */
-const KEYS = ["pts", "reb", "ast", "stl", "blk", "tpm", "opp", "tpa", "handTpm", "handTpa", "handStl", "handSec"] as const;
+const KEYS = ["pts", "reb", "ast", "stl", "blk", "tpm", "opp", "tpa", "handTpm", "handTpa", "handStl", "handSec", "handOrb"] as const;
 const TOP: Partial<Record<(typeof KEYS)[number], number>> = { pts: 4029, reb: 2149, ast: 1164, stl: 301, blk: 456, tpm: 402 };
 {
   const cx = toGame(player).cx!;
@@ -75,7 +75,7 @@ for (const arm of arms.split(",")) {
       const res = g.result();
       const hand = (g as any).byHand;
       /** hand*: of it, what the thumb did itself, and for how many seconds. */
-      const st = { ...(res.stats as any), opp: res.score[1], handTpm: hand.tpm, handTpa: hand.tpa, handStl: hand.stl, handSec: hand.sec };
+      const st = { ...(res.stats as any), opp: res.score[1], handTpm: hand.tpm, handTpa: hand.tpa, handStl: hand.stl, handSec: hand.sec, handOrb: hand.orb };
       for (const k of KEYS) sum[k]! += st[k] ?? 0;
     }
     all.push(sum);
