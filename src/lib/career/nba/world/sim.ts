@@ -4,6 +4,7 @@
  * The whole box score comes out of the same seed every time, so his line, his teammates' and the score always agree,
  * and a game he played by hand is folded into that same box.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { NGameSim, type GameResult as Box } from "@/lib/rebuild/nba/engine";
 import { rollInjury } from "@/lib/rebuild/nba/league";
@@ -237,7 +238,9 @@ export function simGame(ask: GameAsk): GameResult {
  */
 export function bookBox(ask: GameAsk, r: GameResult): FullBox {
   const full = boxOf(ask);
-  if (r.mode === "sim") return full;
+  // (A simmed night is played again here to get the box. Where that comes out another way than the one he was shown, the shown one is booked: fitted as a hand-played one is.)
+  const shown = full.at === 0 ? [full.box.hs, full.box.as] : [full.box.as, full.box.hs];
+  if (r.mode === "sim" && (!arcadeOn() || (shown[0] === r.score[0] && shown[1] === r.score[1]))) return full;
   const { box, ids, at } = full;
   const id = meId(ask.player);
   const fit = (lines: number[][], target: number, me: boolean) => {
