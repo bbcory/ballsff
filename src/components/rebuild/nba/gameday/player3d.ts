@@ -35,6 +35,7 @@ import { fineOf } from "@/lib/rebuild/nba/play/career";
 import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
 import { GIVES, GivesWay, stillAhead } from "./gives-way";
+import { clears, letGo, NET } from "./off-net";
 import { across, beyond, HOOKS, ownSide, PostActs, postLoops, stanceOf as postStance } from "./post-moves";
 import { ComesOut } from "./guarding";
 import type { Body } from "./habits";
@@ -4223,10 +4224,34 @@ export class Rig {
     } else if (!ball) (ath.flow(dt, snap), ath.unwhip(up && !snap, dt));
     else ath.unwhip(false, dt);
     this.keepOff(ath, cx);
+    if (arcadeMoves()) this.offNet(ath, cx, dt, snap);
     if (arcadeMoves()) this.steady(ath, cx, dt, snap);
     this.watch(ath, e, cx, dt, snap);
     if (snap) ath.followHead(false, 0);
     else ath.followHead(arcadeMoves() && !!s && s.kind === "layup", dt);
+  }
+  /** Seconds since he let go of the rim; -1: he hasn't been on it. */
+  private netT = -1;
+  /** Falling from the rim his hands and forearms stay out of the net (off-net.ts). */
+  private offNet(ath: Athlete, cx: RigCtx, dt: number, snap: boolean) {
+    const g = this.rimHold;
+    // (His fingers open just before he drops, or the first of the way they would go with him.)
+    if (snap || (g && g.t < g.T - NET.before)) return void (this.netT = snap ? -1 : 0);
+    if (this.netT < 0) return;
+    this.netT += dt;
+    if (this.netT > 0.9 || cx.has) return void (this.netT = this.netT > 0.9 ? -1 : this.netT);
+    const chest = this.chestAt(_bs);
+    const [tx, tz] = [chest.x - cx.rim.x, chest.z - cx.rim.z];
+    const l = Math.hypot(tx, tz);
+    if (l < 0.2) return;
+    const k = letGo(this.netT);
+    for (const h of [0, 1] as const) {
+      // (Toward him and out to that arm's side, or it would come down on his face.)
+      const out = h ? -NET.side : NET.side, sx = tx / l + this.cos * out, sz = tz / l - this.sin * out, n = Math.hypot(sx, sz) || 1, ux = sx / n, uz = sz / n;
+      const hand = ath.bones[h ? BI.handn : BI.handp]!.getWorldPosition(_bp2), fore = ath.bones[h ? BI.foren : BI.forep]!.getWorldPosition(_bn), palm = ath.palm(h, _bp1);
+      const by = Math.max(clears(palm.x - cx.rim.x, palm.z - cx.rim.z, cx.rim.y - palm.y, ux, uz), clears((hand.x + fore.x) / 2 - cx.rim.x, (hand.z + fore.z) / 2 - cx.rim.z, cx.rim.y - (hand.y + fore.y) / 2, ux, uz)) * k;
+      if (by > 0.01) ath.stretch(h, _bp1.set(hand.x + ux * by, hand.y, hand.z + uz * by), 1);
+    }
   }
   private watchK = 0;
   /** A ball up at the board that is about to be his: he watches it all the way into his hands. (A head that only turns with the rest of him stops forty
