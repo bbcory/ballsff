@@ -30,7 +30,7 @@ const srv = Bun.spawn(["bun", "x", "vite", "--config", foot ? "scripts/film/vite
 const home = `http://127.0.0.1:5277/`;
 for (let n = 0; n < 120; n++) { if (await fetch(home + (foot ? "def.html" : "takeover-look.html")).then((r) => r.ok, () => false)) break; await Bun.sleep(1000); }
 const WHAT: [string, string][] = foot
-  ? [["def", "pos=RB&take=hot.block&g=14&k=1"], ["def", "pos=LB&take=hot.blitz&g=1"], ["rec", "pos=WR&take=main.hands&g=17&k=12&seed=1"], ["rec", "pos=WR&take=pure.yac&g=11&k=30&seed=1"]]
+  ? [["def", "pos=RB&take=hot.block&g=14&k=1"], ["def", "pos=LB&take=hot.blitz&g=1"], ["rec", "pos=WR&take=main.hands&g=17&k=12&seed=1"], ["rec", "pos=WR&take=pure.yac&g=11&k=30&seed=1"], ["rec", "pos=QB&take=hot.arm&g=11&k=3"]]
   : [["takeover-look", "id=pure.sht&pos=SG"], ["takeover-look", "id=pure.fin&pos=PF"], ["takeover-look", "id=hot.ply&pos=PG"], ["takeover-look", "id=hot.def&pos=C"]];
 // (Every buffer of fractions that is resolved while `__count` is on is read back; the worst is kept.)
 const hook = () => {
@@ -82,7 +82,7 @@ const timed = async (page: string, query: string, none: boolean, want: number[])
   while (Date.now() - began < 300000) {
     const s = await p.evaluate(async ([foot]: any) => {
       const w = window as any, out: number[] = [], hits: number[] = [];
-      const up = () => (foot ? (location.pathname.includes("rec") ? (w.__log ?? []).filter((x: any) => /^take:/.test(x.e ?? "") && !x.e.endsWith(":no")).length : w.__stage?.marks?.showing ? 1 : 0) : (w.__moments ?? 0) + (w.__floor ?? 0));
+      const up = () => (foot && location.search.includes("pos=QB") ? (w.__log ?? []).filter((x: any) => /^snap/.test(x.e ?? "")).length : foot ? (location.pathname.includes("rec") ? (w.__log ?? []).filter((x: any) => /^take:/.test(x.e ?? "") && !x.e.endsWith(":no")).length : w.__stage?.marks?.showing ? 1 : 0) : (w.__moments ?? 0) + (w.__floor ?? 0));
       const ready = foot ? !!w.__stage : (w.__steps ?? 0) > 0;
       if (ready) foot ? w.__vgo() : w.__virt || w.__go();
       else if (!foot) [...document.querySelectorAll("button")].find((x) => /^(tip ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click();
@@ -153,7 +153,7 @@ for (const [page, query] of STUTTER || process.env["STEPS"] ? [] : WHAT.filter((
     const run = (n: number, stop: boolean) => p.evaluate(async ([foot, n, stop]: any) => {
       const w = window as any;
       // (A receiver's moment is his take: event, as the film page logs it; the others' is their marks coming up.)
-      const up = () => (foot ? (location.pathname.includes("rec") ? (w.__log ?? []).filter((x: any) => /^take:/.test(x.e ?? "") && !x.e.endsWith(":no")).length : w.__stage?.marks?.showing ? 1 : 0) : (w.__moments ?? 0) + (w.__floor ?? 0));
+      const up = () => (foot && location.search.includes("pos=QB") ? (w.__log ?? []).filter((x: any) => /^snap/.test(x.e ?? "")).length : foot ? (location.pathname.includes("rec") ? (w.__log ?? []).filter((x: any) => /^take:/.test(x.e ?? "") && !x.e.endsWith(":no")).length : w.__stage?.marks?.showing ? 1 : 0) : (w.__moments ?? 0) + (w.__floor ?? 0));
       const ready = foot ? !!w.__stage : (w.__sim?.sigLeft ?? 0) > 0;
       if (ready) foot ? w.__vgo() : w.__virt || w.__go();
       else if (!foot) [...document.querySelectorAll("button")].find((x) => /^(tip ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click();
