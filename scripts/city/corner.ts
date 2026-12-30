@@ -256,7 +256,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   // (Only what is drawn blocks: drawn.ts.)
   let folkIn = true;
   const inStreet = new Set<string>();
-  const paced = rest ?? (waits ? sliced() : undefined);
+  // (A tenth of a second of building, then a picture: at 30 ms the waiting for pictures was a third of the opening, and grew with every new thing in the
+  // street. Under the cover its bar still moves ten times a second.)
+  const paced = rest ?? (waits ? sliced(100) : undefined);
   const place = await corner({ ...(paced ? { rest: paced } : {}), ...(shared ? { shared } : {}), night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: LIVE, far: (q.get("far") ?? "ab") as "ab" });
   stats["builtMs"] = Math.round(performance.now() - t0);
   town.mark("the street is built");
