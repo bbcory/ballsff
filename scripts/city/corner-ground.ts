@@ -996,7 +996,8 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         // (The navy of a night is set for near-black tar; the roadway laid here is paler and went royal blue, so it takes less of the blue.)
         vec3 night = c * (mix(nightAmb, nightAmb * vec3(1.7, 1.0, 0.45), onWay) * (1.0 - 0.75 * clamp(max(pools.r, max(pools.g, pools.b)), 0.0, 1.0)) + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * 0.5 * graze;
         // (What is painted on the road keeps some of its color after dark, more under a lamp.)
-        night *= 1.0 + road * smoothstep(0.09, 0.15, max(pt.r, max(pt.g, pt.b))) * (0.45 + 0.35 * clamp(pools.r, 0.0, 1.0));
+        // (Not on Field: its new tar covers old painted numbers, which this would light up again.)
+        night *= 1.0 + road * (1.0 - onWay * step(2.5, way.y)) * smoothstep(0.09, 0.15, max(pt.r, max(pt.g, pt.b))) * (0.45 + 0.35 * clamp(pools.r, 0.0, 1.0));
         if (hi > 0.5) {
           float low = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
           // The road's shine at a low angle: each stone turns a little its own way, and some throw the sun back.
