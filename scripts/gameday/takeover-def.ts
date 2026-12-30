@@ -1,4 +1,4 @@
-// A defender's takeovers over whole seasons, by a scripted thumb: picks, forced fumbles, sacks, tackles. 17 games of a very good one (every rating 97), a new season each time.
+// A defender's takeovers over whole seasons, by a scripted thumb: picks, forced fumbles, sacks, tackles. 17 games of a finished one as the builder makes him (RATED=97: that in everything, which nobody can build), a new season each time.
 // The best season must stay at or under the real records: 14 interceptions, 10 forced fumbles, 23 sacks.
 // bun scripts/gameday/takeover-def.ts <EDGE|LB|CB|S> <id> <own|now|none> <thumb 0-1> <seasons> [first]     (now: as it was, without its own rule and without waiting for its moment; none: never tapped)
 import { readFileSync } from "node:fs";
@@ -14,7 +14,7 @@ if (mode === "now") for (const r of Object.values(RULES)) delete r.moment;
 for (let y = from; y < from + N; y++) {
   const sum: Record<string, number> = { downs: 0, lit: 0, taps: 0, came: 0 };
   for (let i = 0; i < Number(process.env["GAMES"] ?? 17); i++) {
-    const g = y * 17 + i, s = backGame(save, id, g, Number(process.env["RATED"] ?? 97), pos) as any, rng = makeRng(g + 9);
+    const g = y * 17 + i, s = backGame(save, id, g, Number(process.env["RATED"] ?? 0), pos) as any, rng = makeRng(g + 9);
     for (let b = s.next() as any, n = 0; b && n < 300; b = s.next(), n++) {
       if (mode !== "none" && s.takeOver()) (b = s.beat), sum["taps"]!++;
       if (b.hot) sum["lit"]!++;
