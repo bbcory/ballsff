@@ -211,6 +211,11 @@ describe("the faults of two whole careers", () => {
     const s = man({ bye: { y: 2040 }, week: 17, age: 34 }), k: TaleKit = { world: { now: () => ({ stage: "pro", season: 2040, when: "Week 17", team: null, todos: [] }) as never } };
     expect(taleBefore([PACK, SHARED, { ...YEARS, chapter: true }], k, s, "p:17").story.queue[0]?.id).toBe("nfl.sign.a");
   });
+  it("the microphone comes out after the last home game, and only when the sign was held up", () => {
+    const said = (week: number, seen: string[]) => can(LAST, "nfl.speech.a", man({ bye: { y: 2040 }, week, age: 34, seen }));
+    expect([said(18, ["nfl.sign.a"]), said(18, []), said(16, ["nfl.sign.a"])]).toEqual([true, false, false]);
+    expect(LAST.find((m) => m.id === "nfl.speech.a")!.when).toBe("after-game");
+  });
   it("Vickery only ever gets the job of somebody the player sits behind anyway, and the player's place stays", () => {
     const ahead = { id: "x", n: "Al Stone", p: "QB", t: 0, st: "act", ovr: 87, pot: 87, age: 33, exp: 10, a: {} };
     const s = man({ chart: ["x", ME, V], role: "backup", week: 1, players: [ahead] }), up = vickeryUp(s), l = (up.world as unknown as NflWorld).pro!.league;

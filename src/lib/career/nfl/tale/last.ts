@@ -19,6 +19,11 @@ const unsaid = not(told);
 const from = (k: number): Test => all(told, fit, not(over), (n) => week(n) >= k && week(n) <= 18);
 /** One of the season's best, by the league's own awards, this year or last. */
 const honored: Test = (n) => n.save.facts.some((f) => ["mvp", "allpro"].includes(f.k) && (f.s ?? 0) >= W(n).pro!.league.season - 1);
+/** A number nobody wears again: five seasons at the one club, and a title or one of the league's own awards in them. */
+const hung: Test = (n) => {
+  const own = W(n).hist.filter((x) => x.stage === "pro");
+  return own.length >= 4 && own.slice(-4).every((x) => x.ab === own.at(-1)!.ab) && sameClub(n) && n.save.facts.some((f) => f.k === "mvp" || f.k === "allpro" || (f.k === "title" && f.v === "pro"));
+};
 
 /**
  * The day it is over. A retired career takes no more steps, so what comes after is told here, in the three moments that day has: the goodbye, the town (or, in every
@@ -215,6 +220,19 @@ export const LAST: Moment[] = [
       a("me", "Me.", [vick("Good. I'd say the same thing if it was my last one. I'm kind of relieved, actually.")], "end.me"),
       a("you", "You are.", [see("He just looks at you for a while."), vick("Are you serious? You don't have to do that. Thank you. Wait, are you sure?")], "end.him"),
       a("huddle", "Ask me in the huddle.", [see("In the huddle he looks over at you. He doesn't have to ask.")]),
+    ],
+  }),
+  scene("speech", {
+    when: "after-game", place: "field", title: "The microphone", must: true, if: all(told, saw("nfl.sign.a"), (n) => lastHome(n, week(n) - 1) || lastHome(n, week(n))),
+    lines: [
+      see("Somebody carries a microphone out to the middle of the field. It squeals once, and the whole place waits for it to stop."),
+      iff(hung, gm("Before you start, we decided something upstairs. Nobody here wears your number after you. It goes up in the spring, so you'd better show up.")),
+      see("You wrote a speech on a card, and the card's in your other pants."),
+    ],
+    choices: [
+      a("town", "Thank the town.", [see("You thank the barber, the sandwich man, and whoever finally fixed your street. The barber stands up so everybody knows which one he is.")]),
+      a("room", "Thank the locker room.", [see("You get through three names before you have to stop for a while. Harold's one of them, and he suddenly has to look at his shoe.")]),
+      a("short", "\"Thank you. That's all I've got.\"", [see("Nobody claps right away, because they think there's more. Then it gets really loud, and it stays that way while you walk off.")]),
     ],
   }),
   scene("secondthing", {
