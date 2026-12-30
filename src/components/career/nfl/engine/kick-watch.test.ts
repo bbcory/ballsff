@@ -12,7 +12,7 @@ describe("the kick he watches", () => {
   });
   it("the small ones say what they are, and are quick", () => {
     const xp = k({ kind: "xp", good: true, yl: 85, togo: 0 }), ko = k({ kind: "ko", yl: 35, togo: 0, far: 62, back: 24, to: 27 });
-    expect([why(xp), what(xp), said(xp), what(ko), said(ko), said({ ...ko, touchback: true }), said({ ...ko, to: 55 }), said({ ...ko, td: true, to: 100 })]).toEqual(["After the touchdown", "Our extra point", "It's good", "We kick off", "Out to the 27", "Touchback, ball on the 35", "Out to the other 45", "All the way back! Touchdown"]);
+    expect([why(xp), what(xp), said(xp), what(ko), said(ko), said({ ...ko, touchback: true, to: 35 }), said({ ...ko, to: 55 }), said({ ...ko, td: true, to: 100 })]).toEqual(["After the touchdown", "Our extra point", "It's good", "We kick off", "Out to the 27", "Touchback, ball on the 35", "Out to the other 45", "All the way back! Touchdown"]);
     expect([said({ ...ko, onside: "got" }), said({ ...ko, onside: "got", ours: false }), said({ ...ko, onside: "lost" })]).toEqual(["We get the ball", "They get the ball", "They get the ball"]);
     const long = (x: Kick) => look(x) + 0.22 + air(x) + backFor(x) + after(x);
     expect(long(xp)).toBeLessThan(3);
