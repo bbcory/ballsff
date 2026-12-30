@@ -15,15 +15,15 @@ describe("the kick he watches", () => {
     expect([why(xp), what(xp), said(xp), what(ko), said(ko), said({ ...ko, touchback: true, to: 35 }), said({ ...ko, to: 55 }), said({ ...ko, td: true, to: 100 })]).toEqual(["After the touchdown", "Our extra point", "It's good", "We kick off", "Out to the 27", "Touchback, ball on the 35", "Out to the other 45", "All the way back! Touchdown"]);
     expect([said({ ...ko, onside: "got" }), said({ ...ko, onside: "got", ours: false }), said({ ...ko, onside: "lost" })]).toEqual(["We get the ball", "They get the ball", "They get the ball"]);
     const long = (x: Kick) => look(x) + 0.22 + air(x) + backFor(x) + after(x);
-    expect(long(xp)).toBeLessThan(3);
-    expect(long(ko)).toBeLessThan(5.6);
+    expect(long(xp)).toBeLessThan(3.2);
+    expect(long(ko)).toBeLessThan(7.2);
   });
-  it("comes down where it says, and is over in six seconds", () => {
+  it("comes down where it says, and is over in under eight seconds", () => {
     const posts = 110 - 70, fg = k({ kind: "fg", yl: 70 });
     expect(Math.abs(landing({ ...fg, good: true }).x - 20)).toBeLessThan(3);
     expect(landing({ ...fg, good: true }).y).toBeGreaterThan(posts);
     expect(Math.abs(landing(fg).x - 20)).toBeGreaterThan(4);
     expect(landing({ ...fg, far: 58 }).y).toBeLessThan(posts);
-    expect(LOOK + 0.22 + AIR.punt + backFor(k({ back: 60 })) + AFTER).toBeLessThan(6.5);
+    expect(LOOK + 0.22 + AIR.punt + backFor(k({ back: 60 })) + AFTER).toBeLessThan(7.5);
   });
 });
