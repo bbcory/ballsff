@@ -2966,10 +2966,11 @@ export class Stage {
     const t = sim.o.take, [word, id] = ev.split(":"), me = t && id === t.by ? sim.byId.get(id) : undefined;
     if (!t || !me) return false;
     const at = (x: number, y: number, high: number, n: number, col: number) => this.sparks.burst(x - HALF, high, -y, n, 7, col, 0.6, 16);
+    // (Turf under him as the swipe frees him; his own move is still to be shown.)
     if (word === "won" && t.what === "wrecker") at(me.x, me.y, 0.2, 26, 0x8fd47f);
-    else if (word !== "star") return false;
+    if (word !== "star") return false;
     // (The tackle that held: out of the ground. The ball he hung on to: up at his hands, gold. The cut that didn't shake him: at his feet. The passer he got to.)
-    else if (t.what === "enforcer") at(me.x, me.y, 0.3, 34, 0xd8c39a), (this.hype = 1);
+    if (t.what === "enforcer") at(me.x, me.y, 0.3, 34, 0xd8c39a), (this.hype = 1);
     else if (t.what === "hawk") at(me.x, me.y, 2.1, 34, 0xffd21f), (this.hype = 1);
     else if (t.what === "lockdown") at(me.x, me.y, 0.15, 26, 0x7fd4ff);
     else if (t.what === "wrecker") at(me.x, me.y, 1.2, 34, 0xff6a55), (this.hype = 1);
