@@ -249,6 +249,17 @@ def tkGang2():
     return [apart(men[0], 0.22, [(0, 0), (8, 0), (20, 1)])] + [apart(m, 0.16, [(0, 0), (14, 0), (28, 1)]) for m in men[1:]]
 
 
+def pnCake():
+    """The blocker finishes his man: hands in his chest, legs going, and he puts him flat on his back and goes down over him. Two linemen, so both
+    are as broad as they are drawn: as plain men they stood 29 cm inside each other at the start, belly in chest."""
+    n = 50
+    thick = [1.45, 1.4]
+    a = limbs(comer(n, [(0, 1.2), (6, 1.8), (14, 2.3), (22, 1.6), (30, 0)], (0.0, 0.0), 0.0, [(0, 0.45), (8, 0.45), (20, 0.40)], [(0, 0.42), (8, 0.46), (20, 1.15)], at=(12, 20)), "wrap", [(0, 0), (8, 0), (16, 0.4), (n - 1, 0.4)])
+    b = limbs(comer(n, [(0, -1.4), (6, -1.9), (12, -0.7), (17, 0)], (0.0, 0.66), PI2, [(0, 0.46), (6, 0.44), (16, 0.26)], [(0, 0.24), (6, 0.02), (16, -0.7)], at=(6, 14)), "sit", [(0, 0), (4, 0), (12, 0.8), (n - 1, 0.4)])
+    men = fight(roomy([b, a], thick[::-1]), [PIN(n, 11, 2), PIN(n, 19, 3)], [DOWN, DOWN], size=[1.1, 1.3], girth=thick[::-1])
+    return [apart(men[1], 0.18, [(0, 0), (12, 0), (24, 1)]), apart(men[0], 0.20, [(0, 0), (8, 0), (18, 1)])]
+
+
 # (These come out worse drawn in as far as that.)
 LOOSE = dict(tkGang2=0.55, tkDrive=0.60)
 
@@ -275,4 +286,4 @@ def reel(men, most=FAR):
     return out
 
 
-CORE = dict(tkFront2=tkFront2, tkFront4=tkFront4, tkSide3=tkSide3, tkBack1=tkBack1, tkBack3=tkBack3, tkSwing=tkSwing, tkGang2=tkGang2, sack1=sack1)
+CORE = dict(tkFront2=tkFront2, tkFront4=tkFront4, tkSide3=tkSide3, tkBack1=tkBack1, tkBack3=tkBack3, tkSwing=tkSwing, tkGang2=tkGang2, sack1=sack1, pnCake=pnCake)
