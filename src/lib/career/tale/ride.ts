@@ -158,8 +158,9 @@ export function rideFor(now: RideNow): RideMessage | undefined {
   if (!fits.length) return undefined;
   const seen = new Set(now.seen ?? []);
   const fresh = fits.filter((m) => !seen.has(m.id));
-  const pool = fresh.length ? fresh : fits;
-  const top = Math.max(...pool.map(weight));
-  const best = pool.filter((m) => weight(m) === top);
+  // (All that fits has been shown: no message, rather than one he has read.)
+  if (!fresh.length) return undefined;
+  const top = Math.max(...fresh.map(weight));
+  const best = fresh.filter((m) => weight(m) === top);
   return best[((now.turn % best.length) + best.length) % best.length];
 }
