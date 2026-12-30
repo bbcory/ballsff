@@ -1211,8 +1211,8 @@ export class PlaySim {
     if (me && (hit || wrap)) this.earn("d", EARN.hit[big ? 1 : 0]);
     if (big) this.say(`bighit:${e.id}:${c.id}`);
     const loose = (0.008 + (hit ? 0.035 : 0) + (big && hit ? 0.035 : 0) + (flipped ? ARC.flip : 0) + (stripping ? clamp(0.13 + (A(e.p, "tak", 68) - 75) * 0.003, 0.08, 0.2) : 0) + (mv?.kind === "power" ? 0.012 : 0) + (e.ab === "enforcer" ? 0.01 : 0) + (this.lit.d && hit ? FIRE.hit : 0) + (sure && !e.role.startsWith("DL") ? COVER.jars(sure) : 0)) * Math.exp(-(A(c.p, "bsc", 75) - 75) * 0.04) * (own ? 1 - CARRY.keeps(own) : 1) * (1 - this.pk(c, "secure")) * (1 + this.pk(e, "bigHit"));
-    const { kind, air } = end;
-    if (this.o.los + c.y < 99 && this.o.rng.next() < (his.fumble?.(loose, this.ctx(c)) ?? loose)) {
+    const { kind, air } = end, held0 = his.fumble?.(loose, this.ctx(c)) ?? loose, jarred = this.rule(e.id).jars?.(held0, { wrap, hit, big }, this.ctx(e)) ?? held0;
+    if (this.o.los + c.y < 99 && this.o.rng.next() < jarred) {
       this.events.push("fumble");
       if (this.o.rng.next() < 0.5) this.finish({ kind: "fum", yards: Math.round(c.y), air, target: c.id, by: e.id, td: false, note: `Fumble! ${e.p.n} knocks it out and the defense has it` });
       else this.finish({ kind, yards: Math.round(c.y), air, target: c.id, by: e.id, td: false, note: "Fumbled, but the offense fell on it" });
@@ -1324,6 +1324,8 @@ export class PlaySim {
 
   private begin() {
     this.phase = this.runner ? "run" : "live";
+    const him = this.o.take && this.byId.get(this.o.take.by), starts = him && this.rule(him.id).starts;
+    if (starts) ({ top: him!.top, accel: him!.accel } = starts({ top: him!.top, accel: him!.accel }, this.ctx(him!)));
     this.ball.held = this.qb.id;
     this.events.push("snap");
     if (this.runner && this.solo) this.setRead();
@@ -1363,7 +1365,11 @@ export class PlaySim {
       if (!r || !this.routeOf(r) || dist(d.x, d.y, r.x, r.y) > 4.5) continue;
       if (his) {
         // (A person's own man never pressed anybody. With the rating for it he does; he never loses by it.)
-        if (this.luck(COVER.jam(his))) [r.slow] = [0.55, this.say(`jam:${r.id}`)];
+        const jam = this.rule(d.id).jam;
+        if (this.luck(jam ? Math.max(jam.odds, COVER.jam(his)) : COVER.jam(his))) {
+          [r.slow] = [jam?.slow ?? 0.55, this.say(`jam:${r.id}`)];
+          if (jam) (r.vx += jam.aside * (Math.sign(r.x - d.x) || 1)), this.takeSaid(`shove:${d.id}:${r.id}`);
+        } else if (jam) [d.beat, d.bdx, d.bdy] = [jam.miss, 0, 0];
         continue;
       }
       const edge = A(r.p, "rel", 68) * 0.7 + A(r.p, "acc", 70) * 0.3 - (A(d.p, "prs", 68) * 0.7 + A(d.p, "str", 62) * 0.3);
@@ -1424,7 +1430,7 @@ export class PlaySim {
   shyOf(r: Ent): boolean {
     const d = this.arc && this.o.rated ? this.byId.get(this.o.rated) : undefined;
     if (!d || d.side !== "d" || d.man !== r.id || this.rings[r.id] === 2) return false;
-    return (Math.imul(Math.round(d.sx * 97 + r.sx * 31 + d.sy * 13 + this.qb.sx * 7) + this.o.los * 7919, 2654435761) >>> 8) / 2 ** 24 < shy(d.p);
+    return (Math.imul(Math.round(d.sx * 97 + r.sx * 31 + d.sy * 13 + this.qb.sx * 7) + this.o.los * 7919, 2654435761) >>> 8) / 2 ** 24 < Math.max(shy(d.p), this.rule(d.id).hides ?? 0);
   }
   private mine(e: Ent | undefined): Player | null {
     if (!this.arc || !e || this.o.rated !== e.id) return null;
@@ -1876,7 +1882,7 @@ export class PlaySim {
         return false;
       }
     }
-    this.jumpGo = 0.95;
+    this.jumpGo = 0.95 * (this.rule(e.id).leap?.long ?? 1);
     this.jumpTo = r.id;
     [e.beat, e.trailT] = [0, 0];
     this.say(`jumpgo:${e.id}`);
@@ -2816,7 +2822,9 @@ export class PlaySim {
       this.stallT = 0;
       this.lungeT = 0;
     }
-    for (const x of this.ents) x.stun = x.side === "o" ? 0.12 + this.o.rng.next() * 0.2 : 0;
+    const convoy = this.rule(e.id).convoy;
+    for (const x of this.ents) x.stun = x.side === "o" ? 0.12 + this.o.rng.next() * 0.2 + (convoy ?? 0) : 0;
+    if (convoy) this.takeSaid(`convoy:${e.id}`);
     this.fire(e, "picks");
     this.events.push("pick");
   }
@@ -3214,7 +3222,7 @@ export class PlaySim {
         if (r && this.phase === "live") {
           const [fx, fy] = this.future(r, 0.4);
           const m = Math.hypot(qb.x - fx, qb.y - fy) || 1;
-          this.go(e, fx + ((qb.x - fx) / m) * 1, fy + ((qb.y - fy) / m) * 1, e.top * 1.1, dt);
+          this.go(e, fx + ((qb.x - fx) / m) * 1, fy + ((qb.y - fy) / m) * 1, e.top * 1.1 * (this.rule(e.id).leap?.fast ?? 1), dt);
           e.pose = "run";
           continue;
         }
@@ -3263,7 +3271,7 @@ export class PlaySim {
           if (this.lungeT <= 0) e.stun = this.rule(e.id).up?.(lies, this.ctx(e)) ?? lies; // he's on the ground either way
         } else {
           const [mx, my] = this.defMove;
-          e.accel = (15 + (A(e.p, "acc", 65) - 60) * 0.3) * clamp(1.2 + (A(e.p, "agi", 70) - 60) * 0.04, 1.1, 2.8);
+          e.accel = (15 + (A(e.p, "acc", 65) - 60) * 0.3) * clamp(1.2 + (A(e.p, "agi", 70) - 60) * 0.04, 1.1, 2.8) * (this.rule(e.id).quick ?? 1);
           const air = this.ball.air;
           // Playing the ball: he runs to where it's coming down unless you steer him yourself.
           if (Math.hypot(mx, my) < 0.1 && this.ballGo && air) this.go(e, air.x1, air.y1, sp, dt);
@@ -3516,7 +3524,7 @@ export class PlaySim {
             if (this.ridOf(e)) return;
             qb.pose = "down";
             // A sack you dive into can knock it loose.
-            if (this.lungeT > 0 && this.o.rng.next() < 0.07 * Math.exp(-(A(qb.p, "bsc", 75) - 75) * 0.04)) {
+            if (this.lungeT > 0 && this.o.rng.next() < (this.rule(e.id).jarsPasser ?? 0.07) * Math.exp(-(A(qb.p, "bsc", 75) - 75) * 0.04)) {
               this.fire(e, "bigHit");
               this.events.push("fumble");
               if (this.o.rng.next() < 0.5) return this.finish({ kind: "fum", yards: -Math.max(1, Math.round(-qb.y)), air: 0, target: qb.id, by: e.id, td: false, note: `Strip sack! ${e.p.n} knocks it out and the defense has it` });
@@ -3819,7 +3827,7 @@ export class PlaySim {
     } else {
       const [cx, cy] = this.contestPoint(e, air.x0, air.y0, air.x1, air.y1, air.kind, air.to);
       const own = this.mine(e);
-      this.go(e, cx, cy, e.top * (this.ooWith && this.oo?.foe === e.id ? 1.16 : 1.02) * (own ? 1 + COVER.close(own) : 1), dt);
+      this.go(e, cx, cy, e.top * (this.ooWith && this.oo?.foe === e.id ? 1.16 : 1.02) * (own ? 1 + COVER.close(own) : 1) * (this.rule(e.id).closes ?? 1), dt);
     }
     e.pose = "run";
     return true;
@@ -4544,6 +4552,7 @@ export class PlaySim {
     let bs = 99;
     for (const x of this.order) {
       if (x.side !== "d" || x.blk || x.stun > 0 || x.immune > this.t || claimed.has(x.id)) continue;
+      if (this.o.play.run && this.rule(x.id).alone) continue;
       const de = dist(e.x, e.y, x.x, x.y);
       const dp = dist(x.x, x.y, protect.x, protect.y);
       if (de > reach || dp > 22 || x.y < protect.y - 5) continue;
@@ -4711,7 +4720,9 @@ export class PlaySim {
     const gk = (perfect ? 0.45 : grabbed ? 0.6 : 1) * (way === 1 ? 0.6 : 1);
     const sat = this.jumpHit && !!me && meD < 2.2;
     if (sat && me) [d, dD] = [me, Math.min(meD, 1.1)];
-    if (me && going && meD < 2.3 && meD < dD + 1.2) [d, dD] = [me, meD];
+    const far = me && going ? this.rule(me.id).stretch : undefined;
+    if (me && going && meD < 2.3 + (far?.yards ?? 0) && meD < dD + 1.2 + (far?.yards ?? 0)) [d, dD] = [me, far && meD > 1.2 ? Math.max(1.2, meD - far.yards) : meD];
+    else if (me && far) me.stun = far.miss;
     // He's playing the ball and he's there. How it goes is mostly about who got to the spot first, not luck.
     const mine = going && d && d.id === this.userDef ? going : null;
     this.ball.z = 0;
@@ -4752,6 +4763,8 @@ export class PlaySim {
     const odds = this.catchOdds(r, d, dR, dD, air.y1, air.kind, help);
     let p = odds.p;
     const place = dR <= 1.7 ? (air.place ?? 0) : 0;
+    const near = this.o.take ? this.rule(this.o.take.by).scares : undefined, he = near && this.byId.get(this.o.take!.by);
+    if (near && he && he.stun <= 0 && air.y1 >= near.deep && dist(he.x, he.y, air.x1, air.y1) < near.near) (p -= near.odds), this.takeSaid(`scares:${he.id}:${r.id}`);
     if (grabbed) p += perfect ? 0.08 : 0.05;
     let contested = false;
     if (d && odds.contested && !gd) {
@@ -4759,7 +4772,7 @@ export class PlaySim {
       // Attacking the ball matters most when somebody is there to take it away.
       if (grabbed) p += perfect ? 0.1 : 0.07;
       if (this.lit.o) p += FIRE.catch;
-      if (mine === "swat") p -= 0.22 + first * 0.34 + (sharp ? 0.16 : this.arc ? -0.06 : 0) + (d && this.mine(d) ? COVER.swat(this.mine(d)!) : 0);
+      if (mine === "swat") p -= 0.22 + first * 0.34 + (sharp ? 0.16 : this.arc ? -0.06 : 0) + (d && this.mine(d) ? COVER.swat(this.mine(d)!) : 0) + (this.rule(d.id).rips ?? 0);
       // The defender got there first.
       if (mine === "pick") {
         // Going for it: beat him to the spot and it's usually yours. Miss, and you're on the ground while he catches it.
