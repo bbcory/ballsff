@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: deep, version: next5-moon-xray, n: 1, sha: 941eda5ffe07d88a547f913c43e2e2f4b26baa36 }
+          - { kind: load, version: live-vs-73c, n: 1, times: 6, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 73c7ca4b1dfeb051c7d2bde183c989a08e887e06 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,6 +87,7 @@ jobs:
         if: matrix.kind == 'load'
         timeout-minutes: 25
         env:
+          WARM: "1"
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
           TIMES: ${{ matrix.times }}
         run: bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/load.log"
