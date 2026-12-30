@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { barsOf, deepIn, eased, type Padded, MOST, partPads, roomFor } from "./pads";
+import { barsOf, deepIn, eased, type Padded, MOST, partPads, roomFor, wayOut } from "./pads";
 const AT = { hips: 0, chest: 1, neck: 2, head: 3, thighp: 4, shinp: 5, thighn: 6, shinn: 7 };
 const man = (z: number) => barsOf([[0, 1], [0, 1.35], [0, 1.6], [0, 1.75], [0.12, 0.95], [0.12, 0.5], [-0.12, 0.95], [-0.12, 0.5]].map(([x, y]) => ({ matrixWorld: new THREE.Matrix4().makeTranslation(x!, y!, z) }) as THREE.Object3D), AT, roomFor());
 describe("pads to pads", () => {
@@ -29,5 +29,19 @@ describe("pads to pads", () => {
     expect(Math.hypot(...all[0]!.part)).toBeGreaterThan(was * 0.85);
     for (let i = 0; i < 90; i++) eased(all[0]!.part, 1 / 60);
     expect(all[0]!.part).toEqual([0, 0]);
+  });
+  it("one who runs past another is led round him on the side he is on, never pushed back or through", () => {
+    for (const side of [0.12, -0.12]) {
+      const [a, b]: Padded[] = [{ bars: man(0), x: 0, z: 0, part: [0, 0], v: [0, 0] }, { bars: man(0), x: side, z: 0, part: [0, 0], v: [0, 4] }];
+      for (const z of [-0.5, -0.2, 0, 0.2, 0.5]) {
+        const [x, along] = wayOut(a!, b!, side, z, Math.hypot(side, z));
+        expect(Math.sign(x)).toBe(Math.sign(side));
+        expect(Math.abs(along)).toBeLessThan(0.05);
+      }
+    }
+  });
+  it("two who stand are moved straight apart", () => {
+    const a: Padded = { bars: man(0), x: 0, z: 0, part: [0, 0] };
+    expect(wayOut(a, a, 0.3, 0.4, 0.5)).toEqual([0.6, 0.8]);
   });
 });

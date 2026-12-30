@@ -44,15 +44,27 @@ export const MOST = 0.3;
 /** Nor faster than this (yards a second). */
 const FAST = 3.2;
 /** One of them: his bars where the game draws him, where he stands (scene), and how far he is moved just now. */
-export interface Padded { bars: Float64Array; x: number; z: number; part: [number, number] }
+export interface Padded { bars: Float64Array; x: number; z: number; part: [number, number]; /** Which way and how fast he goes (scene, yards a second); not said = he stands. */ v?: readonly [number, number] }
 const want: [number, number][] = [];
+/**
+ * Which way the second is moved from the first. Two who stand: away from each other. One who runs past the other: aside, round the side he is on already. (Away from him he was pushed back until his middle
+ * was past, then thrown out on the far side: through him, 70 times in 216 downs.)
+ */
+export function wayOut(a: Padded, b: Padded, dx: number, dz: number, d: number): [number, number] {
+  const [hx, hz] = d > 0.05 ? [dx / d, dz / d] : [1, 0], [vx, vz] = [(b.v?.[0] ?? 0) - (a.v?.[0] ?? 0), (b.v?.[1] ?? 0) - (a.v?.[1] ?? 0)], fast = Math.hypot(vx, vz), k = Math.min(1, Math.max(0, (fast - 1.5) / 1.5));
+  if (!k) return [hx, hz];
+  const [tx, tz] = [vx / fast, vz / fast], along = dx * tx + dz * tz, [cx, cz] = [dx - along * tx, dz - along * tz], c = Math.hypot(cx, cz);
+  // (Head on: always to the same side of the way they go, whoever is asked first.)
+  const [sx, sz] = c > 0.02 ? [cx / c, cz / c] : [-tz, tx], [x, z] = [hx + (sx - hx) * k, hz + (sz - hz) * k], l = Math.hypot(x, z);
+  return l > 0.05 ? [x / l, z / l] : [sx, sz];
+}
 /** Two of them, if they are in each other: each half of it away from the other. */
 function push(men: readonly Padded[], i: number, j: number): boolean {
   const [a, b, p, q] = [men[i]!, men[j]!, want[i]!, want[j]!], [dx, dz] = [b.x + q[0] - a.x - p[0], b.z + q[1] - a.z - p[1]], d = Math.hypot(dx, dz);
   if (d > 1.7) return false;
   const deep = deepIn(a.bars, b.bars, q[0] - p[0], q[1] - p[1]) - GIVE;
   if (deep <= 0.005) return false;
-  const [ux, uz] = d > 0.05 ? [dx / d, dz / d] : [1, 0];
+  const [ux, uz] = wayOut(a, b, dx, dz, d);
   (p[0] -= (ux * deep) / 2), (p[1] -= (uz * deep) / 2), (q[0] += (ux * deep) / 2), (q[1] += (uz * deep) / 2);
   return true;
 }

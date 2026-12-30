@@ -56,10 +56,67 @@ UPPER = [PI[k] for k in ("neck", "top", "armp", "armn", "forep", "foren", "handp
 LOWER = [PI[k] for k in ("thighp", "thighn", "shinp", "shinn", "footp", "footn", "toep", "toen")]
 
 
-def fight(men, free, hold=0.10, loose=None, grips=(), shoves=(), size=None, ground_mu=0.8, sub=8, body_mu=0.35):
+TRUNK = (("thighp", "thighn"), ("hips", "chest"), ("armp", "armn"), ("chest", "neck"))
+
+
+def thicker(g):
+    """The bars of a man `g` times as broad: the arcade's bodies are drawn far bigger than a plain man's bones say."""
+    return np.array([g if (a, b) in TRUNK else 1 + (g - 1) * 0.6 if a[:5] == "thigh" else 1.0 for a, b, _ in SEG])
+
+
+def roomy(men, girth, give=0.012, tries=8):
+    """The drawn men, before they are bodies: while they are pinned to their paths nothing keeps them apart, and four who all come at one man were drawn into him and into each other.
+    Each path is led aside by just as much as his trunk and thighs are in somebody's (the first, who has the ball, stays where he is), as long as both are up: on the grass they lie on each other."""
+    use = [i for i, (a, b, _) in enumerate(SEG) if (a, b) in TRUNK or a[:5] == "thigh"]
+    T = [places(m) for m in men]
+    bars = [[(T[i][:, PI[SEG[u][0]]], T[i][:, PI[SEG[u][1]]], SEG[u][2] * thicker(girth[i])[u]) for u in use] for i in range(len(men))]
+    n, off = men[0].n, np.zeros((len(men), men[0].n, 2))
+    high = [np.clip((t[:, PI["hips"], 1] - 0.24) / 0.10, 0, 1) for t in T]
+    for _ in range(tries):
+        most = 0.0
+        for i in range(len(men)):
+            for j in range(i + 1, len(men)):
+                deep = np.full(n, -9.0)
+                for a, b, r in bars[i]:
+                    for c, d, s in bars[j]:
+                        o = np.zeros((n, 3))
+                        o[:, [0, 2]] = off[j] - off[i]
+                        deep = np.maximum(deep, r + s - gap(a, b, c + o, d + o))
+                deep = np.maximum(deep - give, 0) * np.minimum(high[i], high[j])
+                most = max(most, float(deep.max()))
+                w = (T[j][:, PI["hips"]] - T[i][:, PI["hips"]])[:, [0, 2]] + off[j] - off[i]
+                w /= np.maximum(np.linalg.norm(w, axis=1, keepdims=True), 1e-6)
+                if i:
+                    off[i] -= w * deep[:, None] * 0.5
+                off[j] += w * deep[:, None] * (0.5 if i else 1.0)
+        if most < 0.004:
+            break
+    for m, o in zip(men[1:], off[1:]):
+        # (What he needs at the worst of it he is given a few frames before and after, so his way is a curve and not a step aside.)
+        r, w = 4, np.zeros((n, 2))
+        P_ = np.pad(o, [(r, r), (0, 0)], "edge")
+        for j in range(-r, r + 1):
+            c = P_[r + j : r + j + n] * np.cos(j / (r + 1) * np.pi / 2)
+            w = np.where((np.linalg.norm(c, axis=1) > np.linalg.norm(w, axis=1))[:, None], c, w)
+        m.P = m.P + smooth(w, 1.5)
+    return men
+
+
+def gap(a, b, c, d):
+    """How near the bars a-b and c-d come, frame by frame."""
+    best = np.full(len(a), 9.0)
+    for u in np.linspace(0, 1, 7):
+        p = a + (b - a) * u
+        t = np.clip(((p - c) * (d - c)).sum(1) / np.maximum(((d - c) ** 2).sum(1), 1e-9), 0, 1)[:, None]
+        best = np.minimum(best, np.linalg.norm(p - c - (d - c) * t, axis=1))
+    return best
+
+
+def fight(men, free, hold=0.10, loose=None, grips=(), shoves=(), size=None, ground_mu=0.8, sub=8, body_mu=0.35, girth=None):
     """men = the drawn men (same length). free[i] = keys of how much of him is still on his drawn path (1 … 0).
     hold[i] = keys of how firmly he keeps his drawn shape. grips = (man, joint, other, joint, how close, from, to).
-    shoves = (man, from, to, (x y z heights a second a second), joints or None). size = how heavy each is."""
+    shoves = (man, from, to, (x y z heights a second a second), joints or None). size = how heavy each is.
+    girth = how much thicker than a plain man each is to the others (trunk; his thighs a little less)."""
     n, k = men[0].n, len(men)
     T = np.stack([places(m) for m in men], 1).reshape(n, k * NP, 3)
     free = [k1(f, n) for f in free]
@@ -78,11 +135,12 @@ def fight(men, free, hold=0.10, loose=None, grips=(), shoves=(), size=None, grou
     sa = np.array([[PI[a] + i * NP for a, _, _ in SEG] for i in range(k)])
     sb = np.array([[PI[b] + i * NP for _, b, _ in SEG] for i in range(k)])
     sr = np.array([r for _, _, r in SEG])
+    wide = [sr * thicker(girth[i] if girth else 1.0) for i in range(k)]
     pairs = [(i, j) for i in range(k) for j in range(i + 1, k)]
     ia, ib = np.meshgrid(np.arange(len(SEG)), np.arange(len(SEG)), indexing="ij")
     A0, A1, B0, B1, RR = [], [], [], [], []
     for i, j in pairs:
-        A0.append(sa[i][ia.ravel()]); A1.append(sb[i][ia.ravel()]); B0.append(sa[j][ib.ravel()]); B1.append(sb[j][ib.ravel()]); RR.append((sr[ia] + sr[ib]).ravel())
+        A0.append(sa[i][ia.ravel()]); A1.append(sb[i][ia.ravel()]); B0.append(sa[j][ib.ravel()]); B1.append(sb[j][ib.ravel()]); RR.append((wide[i][ia] + wide[j][ib]).ravel())
     if pairs:
         A0, A1, B0, B1, RR = map(np.concatenate, (A0, A1, B0, B1, RR))
     dt = 1 / 30 / sub

@@ -4097,6 +4097,8 @@ export class Stage {
     const free = sim.free ? (sim as unknown as { wr?: Ent; flying?: boolean; carry?: { over?: unknown } | null }) : null;
     const id = free ? (free.flying || (free.carry && !free.carry.over) ? free.wr?.id : undefined) : (sim.ball.air?.to ?? (sim.phase === "run" || sim.phase === "ret" ? sim.ball.held : undefined));
     const h = id ? sim.byId.get(id) : undefined, at = id ? this.rigs.get(id)?.hipsAt() : undefined;
+    // (The ball is in the air: whoever has nothing of his own also slides round the man who has just thrown it, not through him.)
+    const up = (free ? !!free.flying : !!sim.ball.air) && !(globalThis as { __old?: boolean }).__old, qb = up ? (sim as { qb?: Ent }).qb : undefined, qbAt = qb && this.rigs.get(qb.id)?.hipsAt();
     for (const e of sim.ents) {
       const r = this.rigs.get(e.id);
       if (!r) continue;
@@ -4104,11 +4106,13 @@ export class Stage {
       const miss = /^(miss|ls|adStumble|ovSlide|ovPound)/.test(r.doing);
       const his = !!h && !!at && e.side !== h.side && (miss || (!r.doing && !r.lock && e.pose !== "down")) && Math.hypot(e.x - h.x, e.y - h.y) < 4;
       let g = this.gave.get(e.id);
-      if (!his && !g) continue;
+      const by = !his && qb && qbAt && e.id !== qb.id && e.id !== id && !r.doing && !r.lock && e.pose !== "down" && !r.lying && !r.grounded && Math.hypot(e.x - qb.x, e.y - qb.y) < 2 ? qbAt : null;
+      if (!his && !by && !g) continue;
       const me = r.hipsAt();
       if (!me) continue;
       if (!g) this.gave.set(e.id, (g = new GivesWay()));
-      g.step(me, his ? at! : null, dt, cut, /^(tk|ly|ko)/.test(r.doing));
+      g.of(his ? id! : by ? qb!.id : "");
+      g.step(me, his ? at! : by, dt, cut, /^(tk|ly|ko)/.test(r.doing), !!by);
       r.root.position.x += g.x;
       r.root.position.z -= g.y;
     }
@@ -4891,7 +4895,7 @@ export class Stage {
       const on = !sim.free && sim.phase !== "pre" && sim.phase !== "motion" && (rig.lock || e.pose === "block" || e.pose === "rush" || e.pose === "set") && e.pose !== "down" && sim.ball.held !== e.id && !rig.lying && !rig.grounded && !/^(tk|ko|ly|pnCake|sack|th|ct)/.test(rig.doing);
       const near = on && sim.ents.some((x) => x !== e && Math.hypot(x.x - e.x, x.y - e.y) < 2);
       const bars = near ? rig.bars() : null;
-      if (bars) men.push({ rig, bars, x: rig.root.position.x, z: rig.root.position.z, part: rig.part });
+      if (bars) men.push({ rig, bars, x: rig.root.position.x, z: rig.root.position.z, part: rig.part, v: [e.vx, -e.vy] });
       else if (eased(rig.part, dt)) (rig.root.position.x += rig.part[0]), (rig.root.position.z += rig.part[1]);
     }
     if (!men.length) return;
