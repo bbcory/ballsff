@@ -44,6 +44,8 @@ export interface KickResult {
   why: "good" | "short" | "wide left" | "wide right" | "punt" | "return" | "touchback" | "lost";
   /** Punt and kickoff: where the other team starts, in yards from their own goal. */
   theirs?: number;
+  /** Punt: yards brought back (0 and no touchback: a fair catch, or downed). */
+  back?: number;
   /** One line for the screen. */
   line: string;
 }
@@ -73,6 +75,7 @@ export function resultOf(ask: KickAsk, k: KickInput, choice?: KickChoice): KickR
       good: true,
       why: r.touchback ? "touchback" : "punt",
       theirs: r.theirs,
+      back: r.back,
       line: r.touchback ? "TOUCHBACK" : `${r.gross}-YARD PUNT`,
     };
   }
@@ -86,7 +89,7 @@ export function resultOf(ask: KickAsk, k: KickInput, choice?: KickChoice): KickR
   return {
     kind,
     good: true,
-    why: r.end === "touchback" ? "touchback" : "return",
+    why: r.end,
     theirs: r.theirs,
     line,
   };

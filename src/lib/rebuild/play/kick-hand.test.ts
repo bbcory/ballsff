@@ -91,6 +91,7 @@ describe("kicking by hand", () => {
       theirs: 35,
       line: "TOUCHBACK",
     });
+    expect(resultOf({ ...ask, kind: "kickoff" }, { power: 0.1, aim: 0 }, "deep").why).toBe("short");
     expect(resultOf({ ...ask, kind: "onside" }, k)).toMatchObject({ good: false, why: "lost" });
   });
   it("the thumb: full pull and a release on the ring are clean", () => {
