@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: load, version: live-vs-73c, n: 1, times: 6, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 73c7ca4b1dfeb051c7d2bde183c989a08e887e06 }
+          - { kind: street, version: 73c-again, n: 1, sha: 73c7ca4b1dfeb051c7d2bde183c989a08e887e06 }
+          - { kind: appopen, version: live-vs-73c-again, n: 1, times: 3, sha: 398b29de0c6d210c2033794e4b61322583b6d493, sha2: 73c7ca4b1dfeb051c7d2bde183c989a08e887e06 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -133,7 +134,7 @@ jobs:
           SUPABASE_URL: http://127.0.0.1:9
           TIMES: ${{ matrix.times }}
         run: |
-          for d in app app2; do (cd $d && bun run build > "$RUNNER_TEMP/build-full-$d.log" 2>&1 || tail -30 "$RUNNER_TEMP/build-full-$d.log"); done
+          for d in app app2; do (cd $d && NITRO_PRESET=node-server bun run build > "$RUNNER_TEMP/build-full-$d.log" 2>&1 || tail -30 "$RUNNER_TEMP/build-full-$d.log"); done
           bun tool/scripts/crash-rounds/app-open.ts "$GITHUB_WORKSPACE/app" "$GITHUB_WORKSPACE/app2" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/appopen.log"
       - name: Slow pictures on Coral
         if: matrix.kind == 'slow'

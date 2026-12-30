@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 const { webkit } = await import(process.env["PW"]!);
 const [a, b, out] = process.argv.slice(2);
 mkdirSync(out!, { recursive: true });
-const kids = [a, b].map((dir, i) => Bun.spawn(["bun", "--bun", "node_modules/vite/bin/vite.js", "preview", "--port", String(4601 + i), "--strictPort", "--host", "127.0.0.1"], { cwd: dir, stdout: "inherit", stderr: "inherit", env: { ...process.env, VITE_SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_URL: "http://127.0.0.1:9" } }));
+const kids = [a, b].map((dir, i) => Bun.spawn(["node", ".output/server/index.mjs"], { cwd: dir, stdout: "inherit", stderr: "inherit", env: { ...process.env, PORT: String(4601 + i), HOST: "127.0.0.1", NITRO_PORT: String(4601 + i), NITRO_HOST: "127.0.0.1", VITE_SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_URL: "http://127.0.0.1:9" } }));
 for (const i of [0, 1]) for (let n = 0; n < 90; n++) { if (await fetch(`http://127.0.0.1:${4601 + i}/`).then((r) => r.ok, () => false)) break; await Bun.sleep(1000); if (n === 89) console.log(`SUMMARY app ${"AB"[i]}: the server never answered`); }
 const got: Record<string, number[][]> = { A: [], B: [] };
 for (let n = 1; n <= Number(process.env["TIMES"] || 3); n++)

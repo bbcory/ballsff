@@ -37,8 +37,9 @@ for (const sport of ["nfl", "nba"]) {
     while (!(await inIt.count()) && Date.now() - began < 150000) {
       if (await press(button(/Play the game/), 2000)) steps += "p";
       else if (await press(button(/^\s*(put the phone away|kick ?off|tip ?off|got it|continue|start|play)\s*$/i), 1000)) steps += "k";
-      else if (await press(button(/^\s*(Tap|Game|Full game|Play it)\s*$/), 1000)) steps += "g";
-      else await p.mouse.click(201, 600).catch(() => {});
+      else if (await press(button(/^\s*(Tap|Full game|Play it)\s*$/), 1000)) steps += "g";
+      // (A story scene: its first choice sits here, and a tap anywhere reads on.)
+      else await p.mouse.click(201, 711).catch(() => {});
       await p.waitForTimeout(1500);
     }
     if (!(await inIt.count())) { await shot("never-in"); throw new Error(`never got into the game (${steps}); buttons: ${await buttons()}`); }
