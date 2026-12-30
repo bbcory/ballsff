@@ -46,10 +46,10 @@ describe("the season page", () => {
 
 describe("the spares", () => {
   for (const sport of ["nba", "nfl"] as const)
-    it(`${sport}: twelve, each with a face, short enough to read`, async () => {
+    it(`${sport}: all of them, each with a face, short enough to read`, async () => {
       vi.stubGlobal("fetch", async (u: string) => ({ ok: true, json: async () => JSON.parse(readFileSync("public" + String(u).split("?")[0], "utf8")) }));
       const spare = (await loadPacks(sport)).flatMap((p) => p.moments).filter((m) => m.tag?.filler);
-      expect(spare).toHaveLength(12);
+      expect(spare).toHaveLength(sport === "nba" ? 22 : 12);
       for (const m of spare)
         for (const l of [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])]) {
           expect(String(l.t).length, String(l.t)).toBeLessThanOrEqual(100);

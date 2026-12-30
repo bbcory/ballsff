@@ -182,7 +182,7 @@ export const LAST_MOMENTS: Moment[] = [
     ],
   }),
   scene("lastone", "speech", "talk", "after-game", THEN, seen("lastone.shot"), {
-    place: "field", must: true,
+    place: "field", must: true, do: [door("farewell")],
     lines: [narr("There's a mic at center court that whines. You've got a card, and you don't need it.")],
     choices: [
       pick("lou", "\"Lou. I still owe you for two sandwiches.\"", [narr("From row four:"), lou("Three!")], [near(3, LOU)]),
