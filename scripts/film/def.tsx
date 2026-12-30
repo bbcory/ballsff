@@ -34,14 +34,27 @@ let been = false, n = 0;
   step0.call(this);
   if (h && sim.result && !this.__said) (this.__said = true), note("end", { y: sim.result.yards, kind: sim.result.kind, t: sim.t });
 };
-let up = false;
+const dot = new Uint8Array(4), idle = { step() {}, dispose() {} };
+let up = false, paints = 0, texs = 0;
 const frame0 = Stage.prototype.frame;
 (Stage.prototype as any).frame = function (this: any, ...a: any[]) {
+  // (`cold=1`: as before take-warm.ts, to compare. `late=1`: only from the second down on, when nothing else is being loaded.)
+  if (q.has("cold") || (q.has("late") && n < k + 2)) this.takeWarm ??= idle;
+  else if (this.takeWarm === idle) (this.takeWarm = null), note("warm");
+  // (The page's own clock stands still between pictures: an event carries the real one. One dot is read back, so the graphics chip's share is in it.)
+  const began = new Event("x").timeStamp;
   (frame0 as any).apply(this, a);
+  const gl = (this as any).renderer.getContext() as WebGL2RenderingContext;
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+  const ms = Math.round(new Event("x").timeStamp - began);
+  (W.__ms ??= []).push([W.__pic ?? 0, ms]);
   W.__stage = this;
   W.__drawn = (W.__drawn ?? 0) + 1;
-  const now = !!this.marks?.showing;
-  if (now && !up) note("mark", { t: +a[0].t.toFixed(2) });
+  const now = !!this.marks?.showing, info = (this as any).renderer.info, many = info.programs?.length ?? 0, tex = info.memory.textures;
+  // (A paint built for the graphics chip in this very picture: in a play that is a hitch.)
+  if (many > paints || tex > texs) note("paint", { n: many - paints, tex: tex - texs, ms, t: +a[0].t.toFixed(2), phase: a[0].phase, what: many - paints < 5 ? info.programs.slice(paints - many).map((x: any) => `${x.name} ${x.type} ${String(x.cacheKey).slice(0, 60)}`) : 0 });
+  (paints = many), (texs = tex);
+  if (now && !up) note("mark", { t: +a[0].t.toFixed(2), paints: many, tex, ms });
   up = now;
 };
 W.__tick = () => { const b = [...document.querySelectorAll("button")].find((x) => /^(kick off|ready|break|go on|continue|back in)/i.test(x.innerText.trim())); if (b && W.__pic % 20 === 0) (note("tap", { t: b.innerText.slice(0, 12) }), b.click()); };

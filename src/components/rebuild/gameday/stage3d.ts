@@ -46,6 +46,7 @@ import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
+import { TakeWarm } from "./take-warm";
 import { TakeMarks } from "./take-marks";
 import { giveWay, type Leg, plans, roll, toneOf, waits } from "./after";
 import { footballSkills, type Skills } from "./fit";
@@ -3397,10 +3398,14 @@ export class Stage {
   private markedOf: PlaySim | null = null;
   /** The runner's takeovers, each its own picture (take-marks.ts). Made for the first one that has one. */
   private marks: TakeMarks | null = null;
+  /** What they are painted with, built before the snap (take-warm.ts). */
+  private takeWarm: TakeWarm | null = null;
   private readonly spotOf = (id: string) => this.rigs.get(id)?.hips(new THREE.Vector3());
   private marked(sim: PlaySim, cut: boolean, dt: number) {
     const t = sim.o.take;
     if (cut) this.marks?.clear();
+    // (On his first down already, while everything else is being loaded: when a takeover lights there is nothing left to do.)
+    if ((t || this.you) && this.ready && !this.lost) (this.takeWarm ??= new TakeWarm(this.renderer, this.scene, this.camera, this.look.first)).step();
     if (!t || !/^(reel|wreck|frenzy|freight|ankles|dozer|cutback|angry|armor|extra|screen|slot|caller|bull|bully|reroute|sees|island|erased|leap|bait|street|takeaway|pickartist|wrecker|corner|untouchable|unblockable|collapse|stuffer|noyards|neverquits|fresh|droprob|ninth|wall|robber|freerunner|jars|greenlight|nofly|everywhere|lightsout)$/.test(t.what)) return void this.marks?.tick(sim, null, this.camera, dt);
     if (!this.marks) {
       this.marks = new TakeMarks(HALF, () => {
@@ -6971,6 +6976,7 @@ export class Stage {
   dispose() {
     this.dropUnder();
     this.takeShow?.dispose();
+    this.takeWarm?.dispose();
     // (While the men are still in the scene: let-go.ts.)
     letSceneGo(this.renderer, this.scene);
     for (const r of [...this.rigs.values(), ...this.closet.values()]) r.dispose();
