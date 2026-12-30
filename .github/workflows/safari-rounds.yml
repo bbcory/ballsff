@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: next8, version: rowlive, n: 3, sports: "nba", sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 11606dc7e0b5379b24df16a3aab15e55649afe6f }
-          - { kind: next8, version: rownew, n: 3, sports: "nba", sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: ba21383b425f2dcb4169f41f6e39f1c05f05199d }
+          - { kind: leaveout, version: break, n: 1, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: ba21383b425f2dcb4169f41f6e39f1c05f05199d }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -222,6 +221,12 @@ jobs:
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: bun tool/scripts/crash-rounds/memwalk.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/street.log"
+      - name: Leave game at a break
+        if: matrix.kind == 'leaveout'
+        timeout-minutes: 45
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: bun tool/scripts/crash-rounds/leaveout.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/street.log"
       - name: Faces
         if: matrix.kind == 'faces'
         timeout-minutes: 45
