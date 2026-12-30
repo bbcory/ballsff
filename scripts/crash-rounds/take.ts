@@ -124,7 +124,7 @@ const timed = async (page: string, query: string, none: boolean, want: number[],
   await c.close();
   return { ms, at, notes, inStage };
 };
-for (const [page, query] of STUTTER && !process.env["REAL"] ? WHAT.filter((w) => !only || w[1].includes(only)) : []) {
+for (const [page, query] of STUTTER && !process.env["REAL"] && !process.env["OTHER"] ? WHAT.filter((w) => !only || w[1].includes(only)) : []) {
   const name = query.replace(/^(pos=\w+&take=|id=)/, "").replace(/[&=].*$/, "");
   const on = await timed(page, query, false, []);
   if (!on.at.length) { console.log(`SUMMARY stutter ${name}: no moment came in ${on.ms.length} pictures`); continue; }
@@ -187,6 +187,28 @@ if (process.env["REAL"]) for (const [page, query] of WHAT.filter((w) => !only ||
     console.log(`SUMMARY real ${name} run ${n} without takeover: ${on.at.map((t, i) => `at the same time ${i + 1}: ${max(off.pics, t - 500, t + 500)} ms`).join("; ")}; usual ${usual(off.pics)} ms; longest anywhere after 3 s ${max(off.pics, 3000, 1e9)} ms`);
   }
 }
+// (OTHER=<app>: how long the game takes to start, this app and the other in turns: from asking for the page to the first step of play.)
+if (process.env["OTHER"]) {
+  const two = Bun.spawn(["bun", "x", "vite", "--config", "scripts/gameday/arcade-play.config.ts", "--port", "5278", "--strictPort", "--host", "127.0.0.1"], { cwd: process.env["OTHER"]!, stdout: "inherit", stderr: "inherit" });
+  const other = "http://127.0.0.1:5278/";
+  for (let n = 0; n < 120; n++) { if (await fetch(other + "takeover-look.html").then((r) => r.ok, () => false)) break; await Bun.sleep(1000); }
+  const took: Record<string, number[]> = { A: [], B: [] };
+  for (let n = 0; n <= 6; n++) for (const [v, at] of [["A", home], ["B", other]] as const) {
+    const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+    await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
+    const p = await c.newPage();
+    const began = Date.now();
+    await p.goto(`${at}takeover-look.html?arcade=1&${only ? `id=${only}&pos=C` : "id=hot.def&pos=C"}`, { timeout: 200000 });
+    let ms = -1;
+    while (Date.now() - began < 180000) { if (await p.evaluate(() => { if ((window as any).__steps > 0) return true; [...document.querySelectorAll("button")].find((x) => /^(tip ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click(); return false; }).catch(() => false)) { ms = Date.now() - began; break; } await p.waitForTimeout(100); }
+    await c.close();
+    // (The first of each is the server's own building of the files.)
+    if (n) took[v]!.push(ms);
+    console.log(`SUMMARY loadgame ${v} ${n}: playing after ${ms} ms${n ? "" : " (warming the server, not counted)"}`);
+  }
+  for (const [v, a] of Object.entries(took)) console.log(`SUMMARY loadgame ${v} middle of ${a.length}: ${[...a].sort((x, y) => x - y)[a.length >> 1]} ms (${a.join(", ")})`);
+  two.kill();
+}
 // (STEPS=1, basketball: a game with a takeover's page, on the real clock, its frames made slow until the court lowers its quality.)
 if (process.env["STEPS"] && !foot) {
   const { watchSteps, tellSteps } = await import("./steps");
@@ -204,7 +226,7 @@ if (process.env["STEPS"] && !foot) {
   await p.screenshot({ path: `${out}/after-steps.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
   await c.close();
 }
-for (const [page, query] of STUTTER || process.env["STEPS"] ? [] : WHAT.filter((w) => !only || w[1].includes(only))) {
+for (const [page, query] of STUTTER || process.env["STEPS"] || process.env["OTHER"] ? [] : WHAT.filter((w) => !only || w[1].includes(only))) {
   const name = query.replace(/^(pos=\w+&take=|id=)/, "").replace(/[&=].*$/, "");
   const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });

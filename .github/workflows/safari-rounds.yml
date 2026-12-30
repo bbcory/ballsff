@@ -14,13 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cross, version: look2-13, n: 1, crossings: "0", faces: 1, hour: "13", sha: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
-          - { kind: cross, version: look2-18, n: 1, crossings: "0", faces: 1, hour: "18", sha: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
-          - { kind: cross, version: look2-22, n: 1, crossings: "0", faces: 1, hour: "22", sha: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
-          - { kind: load, version: look-coral, n: 1, times: 6, start: coral, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, sha2: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
-          - { kind: cross, version: look-ten-live, n: 1, crossings: "10", sha: 38c841621541b559066c0e3ff7d1108ee221aa8a }
-          - { kind: cross, version: look-ten-new, n: 1, crossings: "10", sha: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
-          - { kind: smooth, version: look-field, n: 1, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, sha2: bf18b681c7909f20e43fb753d00e3fbd759c6427 }
+          - { kind: takes, version: mend-rim, n: 1, sport: basketball, stutter: 1, only: hot.def, sha: 8f37920901c2c696491d2feb0ea95e08aa8579ea }
+          - { kind: takes, version: mend-rim, n: 2, sport: basketball, stutter: 1, only: hot.def, sha: 8f37920901c2c696491d2feb0ea95e08aa8579ea }
+          - { kind: takes, version: mend-shoot, n: 1, sport: basketball, stutter: 1, only: pure.sht, sha: 8f37920901c2c696491d2feb0ea95e08aa8579ea }
+          - { kind: takes, version: mend-load, n: 1, sport: basketball, sha: b2f7bb7d58b0de7279c2fe2bb2a7a37337bf8de4, sha2: 8f37920901c2c696491d2feb0ea95e08aa8579ea }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -170,6 +167,7 @@ jobs:
           # (An older version without the film pages gets this version's, over its own game code.)
           if [ -n "${{ matrix.film }}" ]; then git -C app fetch -q --depth 1 origin ${{ matrix.film }} && git -C app checkout -q FETCH_HEAD -- scripts/film; fi
           mkdir -p app/scripts/film && cp tool/scripts/crash-rounds/take/vite.mac.config.ts app/scripts/film/
+          if [ -n "${{ matrix.sha2 }}" ]; then export OTHER="$GITHUB_WORKSPACE/app2"; fi
           bun tool/scripts/crash-rounds/take.ts "$GITHUB_WORKSPACE/app" "$RUNNER_TEMP/shots" ${{ matrix.sport }} ${{ matrix.only }} 2>&1 | tee "$RUNNER_TEMP/takes.log"
       - name: First draft night, nothing kept
         if: matrix.kind == 'cold'
