@@ -478,7 +478,7 @@ const STREET: { pose: keyof typeof POSES; head: Head; fine: boolean; for: 0 | 1 
   { pose: "film", head: "short", fine: true, for: 0 },
   { pose: "pocket", head: "beanie", fine: true, for: 0 },
   { pose: "sitA", head: "back", fine: true, for: 1 },
-  { pose: "sitB", head: "hood", fine: true, for: 1 },
+  { pose: "sitB", head: "beanie", fine: true, for: 1 },
   { pose: "fold", head: "short", fine: false, for: 0 },
   { pose: "pocket", head: "cap", fine: false, for: 0 },
   { pose: "sitB", head: "short", fine: false, for: 1 },
