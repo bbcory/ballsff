@@ -42,9 +42,9 @@ const GIVE = 0.03;
 /** Nobody is moved further than this: his hands have to stay on the other man. */
 export const MOST = 0.3;
 /** Nor faster than this (yards a second). */
-const FAST = 3.2;
+const FAST = 3.2, RUNS = 7;
 /** One of them: his bars where the game draws him, where he stands (scene), and how far he is moved just now. */
-export interface Padded { bars: Float64Array; x: number; z: number; part: [number, number]; /** Which way and how fast he goes (scene, yards a second); not said = he stands. */ v?: readonly [number, number] }
+export interface Padded { bars: Float64Array; x: number; z: number; part: [number, number]; /** Which way and how fast he goes (scene, yards a second); not said = he stands. */ v?: readonly [number, number]; /** The man with the ball: he stays where he is drawn, the other goes all the way. */ still?: boolean; /** He is on his way into a tackle, at a run: he may be moved as fast as he runs. */ runs?: boolean }
 const want: [number, number][] = [];
 /**
  * Which way the second is moved from the first. Two who stand: away from each other. One who runs past the other: aside, round the side he is on already. (Away from him he was pushed back until his middle
@@ -62,10 +62,12 @@ export function wayOut(a: Padded, b: Padded, dx: number, dz: number, d: number):
 function push(men: readonly Padded[], i: number, j: number): boolean {
   const [a, b, p, q] = [men[i]!, men[j]!, want[i]!, want[j]!], [dx, dz] = [b.x + q[0] - a.x - p[0], b.z + q[1] - a.z - p[1]], d = Math.hypot(dx, dz);
   if (d > 1.7) return false;
+  if (a.still && b.still) return false;
   const deep = deepIn(a.bars, b.bars, q[0] - p[0], q[1] - p[1]) - GIVE;
   if (deep <= 0.005) return false;
   const [ux, uz] = wayOut(a, b, dx, dz, d);
-  (p[0] -= (ux * deep) / 2), (p[1] -= (uz * deep) / 2), (q[0] += (ux * deep) / 2), (q[1] += (uz * deep) / 2);
+  const his = a.still ? 0 : b.still ? 1 : 0.5;
+  (p[0] -= ux * deep * his), (p[1] -= uz * deep * his), (q[0] += ux * deep * (1 - his)), (q[1] += uz * deep * (1 - his));
   return true;
 }
 /** Moves everybody who is in his neighbor just so far that they touch: at once when he is, softly back when he isn't any more. `part` is what is added to where he is drawn. */
@@ -78,11 +80,11 @@ export function partPads(men: readonly Padded[], dt: number): void {
     for (let i = 0; i < men.length; i++) for (let j = i + 1; j < men.length; j++) if (push(men, i, j)) more = true;
   }
   // (Back only slowly: their legs go all the time, and a pair that closed up after every step would be in each other at the next.)
-  const come = 1 - Math.exp(-40 * dt), go = 1 - Math.exp(-0.7 * dt);
+  const come = 1 - Math.exp(-40 * dt), at1 = 1 - Math.exp(-120 * dt), back = 1 - Math.exp(-14 * dt), go = 1 - Math.exp(-0.7 * dt);
   men.forEach((m, i) => {
-    const w = want[i]!, far = Math.hypot(w[0], w[1]), k = far > MOST ? MOST / far : 1, quick = far > Math.hypot(m.part[0], m.part[1]) ? come : go;
+    const w = want[i]!, far = Math.hypot(w[0], w[1]), k = far > MOST ? MOST / far : 1, quick = far > Math.hypot(m.part[0], m.part[1]) ? (m.runs ? at1 : come) : m.runs ? back : go;
     // (He is moved, he doesn't jump.)
-    const x = (w[0] * k - m.part[0]) * quick, z = (w[1] * k - m.part[1]) * quick, slow = Math.min(1, (FAST * dt) / (Math.hypot(x, z) || 1));
+    const x = (w[0] * k - m.part[0]) * quick, z = (w[1] * k - m.part[1]) * quick, slow = Math.min(1, ((m.runs ? RUNS : FAST) * dt) / (Math.hypot(x, z) || 1));
     (m.part[0] += x * slow), (m.part[1] += z * slow);
   });
 }
