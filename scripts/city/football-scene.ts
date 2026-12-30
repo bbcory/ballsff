@@ -29,6 +29,7 @@ import { footOf, FRONT_WHO, one, parkedOn, streetFront, type Thing } from "./str
 import { Shine, shines } from "./shine";
 import { streetCatch, type Catch } from "./street-catch";
 import { fieldEnd } from "./field-far";
+import { boards, WOOD, wooden, type Wood } from "./field-wood";
 import { CROWN, face, gatehouse, kitCounter, leafy, type Look } from "./field-walls";
 import { farTown } from "./far-town";
 import { tighten } from "./tight";
@@ -138,7 +139,15 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
 
   await rest();
   // ── the left: houses, then the cars' lot, then houses ──
-  const flats = (a: V3, b: V3, y: number, floors: number, tall: number, n: number, looks: UV[], warm: number, look?: Look, tint?: THREE.Color) => {
+  const wood: Wood = {
+    night,
+    slab: (x0, x1, y0, y1, z0, z1, c, glow) => slab(x0, x1, y0, y1, z0, z1, c, glow ? { glow, dayGlow: c } : {}),
+    ball: (x, y, z, r, c) => ball(x, y, z, r, c, {}, 1),
+    bar: (a, b, r, c) => bar(a, b, r, c),
+    add: (shape, c, x, y, z) => S.T.add(shape, c, new THREE.Matrix4().makeTranslation(x, y, z)),
+    block: (x0, x1, z0, z1) => block({ x0, x1, y0: 0, y1: 12, z0, z1 }),
+  };
+  const flats = (a: V3, b: V3, y: number, floors: number, tall: number, n: number, looks: UV[], warm: number, look?: Look, tint?: THREE.Color, paint?: string) => {
     const out = look && face(S, [a[0], a[2]], [b[0], b[2]]);
     for (let f = 0; f < floors; f++)
       for (let i = 0; i < n; i++) {
@@ -146,7 +155,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
         const [lit, k] = [rnd() < warm, 0.7 + rnd() * 0.8];
         let which = 0;
         S.F.wall([p[0], y + f * tall, p[2]], [q[0], y + f * tall, q[2]], tall, looks[(which = Math.floor(rnd() * looks.length))]!, { cell: 5, glow: lit ? c3(3.4 * k, 2.6 * k, 1.7 * k) : c3(0, 0, 0), ...(tint ? { tint } : {}) });
-        if (WALLS) out?.bay((out.long * i) / n, out.long / n, y + f * tall, tall, look!, which, f * 5 + i * 3 + Math.round(Math.abs(a[2])));
+        if (paint && look) boards(wood, p[2], q[2], y + f * tall, tall, look, which, paint);
+        else if (WALLS) out?.bay((out.long * i) / n, out.long / n, y + f * tall, tall, look!, which, f * 5 + i * 3 + Math.round(Math.abs(a[2])));
       }
   };
   const roofline = (x: number, y: number, z0: number, z1: number, c: string) => box(x - 0.2, x + 1.1, y, y + 1.0, z1, z0, col(c));
@@ -160,7 +170,9 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       const [p, q] = [z0 + ((z1 - z0) * i) / low, z0 + ((z1 - z0) * (i + 1)) / low];
       S.F.wall([-24, 0.5, p], [-24, 0.5, q], 12, plain, { cell: 4, ...(look === "cream" ? { tint: col("#e6d6b4") } : {}) });
     }
-    flats([-24, 0, z0], [-24, 0, z1], 12.5, floors, 10.5, n, bays, 0.55, look, tint);
+    const paint = WOOD[z0];
+    flats([-24, 0, z0], [-24, 0, z1], 12.5, floors, 10.5, n, bays, 0.85, look, tint, paint);
+    if (paint) wooden(wood, z0, z1, top, paint, floors + n);
     if (side !== undefined) {
       const [a, b]: [V3, V3] = side === z1 ? [[-24, 0, side], [-60, 0, side]] : [[-60, 0, side], [-24, 0, side]];
       S.F.wall([a[0], 0.5, a[2]], [b[0], 0.5, b[2]], 12, plain, { cell: 6 });

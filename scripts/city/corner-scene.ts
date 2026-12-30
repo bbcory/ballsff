@@ -620,7 +620,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   );
   await rest();
   coralBold({
-    slab,
+    night,
+    slab: (x0, x1, y0, y1, z0, z1, c, glow) => slab(x0, x1, y0, y1, z0, z1, c, glow ? { glow, dayGlow: c } : {}),
     bar: (a, b, r, c) => bar(a, b, r, c),
     ball: (x, y, z, r, c) => ball(x, y, z, r, c, {}, 1),
     bush: (x, y, z, h) => C.wall([x, y, z + h * 0.45], [x, y, z - h * 0.45], h, K.bush, { cell: 9, sway: [0.02, 0.05], k: 1.15 }),

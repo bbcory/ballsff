@@ -7,10 +7,12 @@
  */
 import * as THREE from "three";
 import { col } from "@/components/park/courts/kit";
+import { litPane, type Lit } from "./lit-pane";
 
 type V3 = [number, number, number];
 export interface Bold {
-  slab(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color): void;
+  night: boolean;
+  slab(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, glow?: THREE.Color): void;
   bar(a: V3, b: V3, r: number, c: THREE.Color): void;
   ball(x: number, y: number, z: number, r: number, c: THREE.Color): void;
   /** A bush, waving a little: centre of its foot, height. */
@@ -22,7 +24,7 @@ export interface Bold {
 const W = -24;
 
 export function coralBold(k: Bold): void {
-  const { slab, bar, ball, bush, cloth } = k;
+  const { slab, bar, ball, bush, cloth, night } = k;
   const iron = col("#20242c"), stone = col("#f6efe2"), reveal = col("#33262c");
 
   /** A window from z0 to z1 (z0 the larger), y0 to y1: the frame stands a foot out, dark inside its head and one jamb, a deep sill, its shade. */
@@ -34,9 +36,13 @@ export function coralBold(k: Bold): void {
     slab(W, W + 1.3, y0 - 0.55, y0, z1 - 0.75, z0 + 0.75, stone);
     slab(W, W + 0.07, y0 - 1.35, y0 - 0.55, z1 - 0.5, z0 + 0.3, shade);
   };
-  /** A balcony from z0 to z1 at floor y: slab, iron rail, pots with green in them; washing over its rail if `wash`. */
-  const balcony = (z0: number, z1: number, y: number, wash: boolean) => {
-    const out = 3.9, x = W + out, high = y + 3.5;
+  const lit = (z0: number, z1: number, y0: number, y1: number, how: Lit) => {
+    if (night) litPane(k, z0, z1, y0, y1, how);
+  };
+
+  /** A balcony from z0 to z1 at floor y: slab, iron rail, and on each something of its own, so no two are alike. */
+  const balcony = (z0: number, z1: number, y: number, kind: "wash" | "chairs" | "flowers" | "rug" | "leaner") => {
+    const out = 3.9, x = W + out, high = y + 3.5, mid = (z0 + z1) / 2, wide = z0 - z1;
     slab(W, x, y - 0.45, y, z1, z0, stone);
     slab(W, x - 0.5, y - 0.95, y - 0.45, z1 + 0.3, z0 - 0.3, col("#a9887a"));
     for (const [a, b] of [[[W, z0], [x, z0]], [[x, z0], [x, z1]], [[x, z1], [W, z1]]] as const) {
@@ -47,16 +53,46 @@ export function coralBold(k: Bold): void {
         bar([px, y, pz], [px, high, pz], 0.065, iron);
       }
     }
-    for (const [z, h] of [[z0 - 0.8, 2.6], [z1 + 0.9, 3.4]] as const) {
-      slab(x - 1.2, x - 0.25, y, y + 1.1, z - 0.55, z + 0.55, col("#c0603c"));
+    const pot = (z: number, h: number, c = "#c0603c") => {
+      slab(x - 1.2, x - 0.25, y, y + 1.1, z - 0.55, z + 0.55, col(c));
       bush(x - 0.7, y + 1.0, z, h);
-    }
-    if (wash) {
+    };
+    if (kind === "wash") {
       const tones = ["#f6efe2", "#2f9aa8", "#f0b84a"];
       for (let i = 0; i < 3; i++) {
-        const w = (z0 - z1 - 2.6) / 3, z = z0 - 1.5 - w * (i + 0.5);
+        const w = (wide - 0.6) / 3, z = z0 - 0.5 - w * (i + 0.5);
         cloth(x + 0.2, high + 0.1, z, w * 0.82, i === 1 ? 3.8 : 2.9, col(tones[i]!));
       }
+    } else if (kind === "chairs") {
+      for (const [z, c, back] of [[z0 - 1.2, "#e8c22e", 0.55], [z1 + 1.2, "#c8323a", -0.55]] as const) {
+        slab(x - 1.6, x - 0.3, y + 1.9, y + 2.3, z - 0.65, z + 0.65, col(c));
+        slab(x - 1.6, x - 0.3, y + 2.3, y + 5.0, z + back - 0.15, z + back + 0.15, col(c));
+        for (const dx of [-1.5, -0.4]) bar([x + dx, y, z], [x + dx, y + 1.9, z], 0.1, iron);
+      }
+      bar([x - 0.9, y, mid], [x - 0.9, y + 3.1, mid], 0.14, iron);
+      slab(x - 1.6, x - 0.2, y + 3.1, y + 3.35, mid - 0.7, mid + 0.7, col("#f6efe2"));
+      ball(x - 0.9, y + 3.75, mid, 0.34, col("#2f9aa8"));
+    } else if (kind === "flowers") {
+      // (A long box along the top of the rail, hanging green, full of bloom; two tubs behind.)
+      slab(x - 0.1, x + 0.6, high - 0.2, high + 0.55, z1 + 0.3, z0 - 0.3, col("#3f6f9a"));
+      const bloom = ["#e8425a", "#ffd23a", "#f47ab0", "#ffffff"];
+      for (let i = 0, z = z0 - 0.7; z > z1 + 0.5; z -= 0.62, i++) ball(x + 0.3, high + 0.85 + (i % 2) * 0.28, z, 0.42, col(bloom[(i * 3) % 4]!));
+      bush(x + 0.45, high - 1.5, mid + wide * 0.22, 1.8);
+      pot(z0 - 0.8, 3.0, "#3f6f9a");
+      pot(z1 + 0.9, 2.2, "#3f6f9a");
+    } else if (kind === "rug") {
+      const tones = ["#8a2f6a", "#f0b84a", "#8a2f6a", "#f6efe2", "#8a2f6a"];
+      for (let i = 0; i < 5; i++) cloth(x + 0.22, high + 0.15, mid + wide * 0.34 - (i * wide * 0.68) / 4, wide * 0.17, 3.7, col(tones[i]!));
+      pot(z1 + 0.7, 2.4, "#4a7a5a");
+    } else {
+      // (Somebody with their elbows on the rail, looking down into the street.)
+      const shirt = col("#e8d23a"), skin = col("#8d5524");
+      slab(x - 0.95, x + 0.05, y + 1.9, y + 4.4, mid - 0.9, mid + 0.9, shirt);
+      slab(x - 1.0, x - 0.2, y, y + 1.9, mid - 0.7, mid + 0.7, col("#2b3a5a"));
+      for (const s of [-1.05, 1.05]) bar([x - 0.45, y + 4.1, mid + s * 0.9], [x + 0.3, high + 0.2, mid + s * 0.45], 0.24, skin);
+      ball(x + 0.1, y + 5.2, mid, 0.82, skin);
+      ball(x - 0.1, y + 5.65, mid, 0.8, col("#1d1614"));
+      pot(z0 - 0.7, 2.0);
     }
   };
   /** A cornice: three steps out and up, with blocks under it, so the roof line stands against the sky. */
@@ -72,7 +108,8 @@ export function coralBold(k: Bold): void {
   for (let i = 0; i < 5; i++) {
     const z = 40 - i * 11.6, [z0, z1] = [z - 11.6 * 0.28, z - 11.6 * 0.72];
     window_(z0, z1, 25.7, 32.0, brickShade);
-    if (i === 1 || i === 2) balcony(z0 + 1.6, z1 - 1.6, 25.2, i === 2);
+    lit(z0, z1, 25.7, 32.0, (["warm", "rose", "warm", "set", "who"] as const)[i]!);
+    if (i === 1 || i === 2) balcony(z0 + 1.6, z1 - 1.6, 25.2, i === 1 ? "leaner" : "rug");
   }
   cornice(40, -18, 33.4, col("#d9cdb8"));
 
@@ -85,7 +122,11 @@ export function coralBold(k: Bold): void {
       if (had[f]!.includes(i)) continue;
       const z = -18 - i * 12, [z0, z1, y] = [z - 12 * 0.32, z - 12 * 0.68, 13 + f * 10];
       window_(z0, z1, y + 2.65, y + 7.75, coralShade);
-      if ((f === 0 && i === 2) || (f === 1 && i === 0) || (f === 2 && i === 1)) balcony(z0 + 1.7, z1 - 1.7, y + 2.0, f !== 2);
+      // (Two or three with a shape or a set behind the curtain; one or two dark.)
+      const how = (["warm", "who", "dark", "rose", "set", "warm", "warm", "dark", "who", "rose", "warm", "warm"] as const)[f * 4 + i]!;
+      if (how !== "dark") lit(z0, z1, y + 2.65, y + 7.75, how);
+      const kind = f === 0 && i === 2 ? "flowers" : f === 1 && i === 0 ? "chairs" : f === 2 && i === 1 ? "wash" : null;
+      if (kind) balcony(z0 + 1.7, z1 - 1.7, y + 2.0, kind);
     }
   cornice(-18, -66, 42.4, col("#e9b9a0"));
 
