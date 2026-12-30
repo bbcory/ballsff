@@ -13,10 +13,10 @@ export const handOf = (d: any, g: number, n: number): Hand => {
   d.sim.switchDef = () => false;
   return { rng, runs, pre: 0, dives: /^(jars|lightsout)$/.test(d.sim.o.take?.what ?? "") };
 };
-/** What his thumb does before this step (the play is snapped a moment in). */
+/** What his thumb does before this step (the play is snapped a moment in; later where he is shown something before the snap). */
 export function defStep(d: any, h: Hand) {
   const sim = d.sim;
-  if (sim.phase === "pre") return void (++h.pre > 5 && sim.snap());
+  if (sim.phase === "pre") return void (++h.pre > (/^(knows|sawit)$/.test(sim.o.take?.what ?? "") ? 90 : 5) && sim.snap());
   if (d.job !== "def") return autoStep(d, SKILL, h.rng);
   if (sim.phase === "run") {
     const c = sim.carrier(), near = c && Math.hypot(c.x - d.me.x, c.y - d.me.y) < 4;
