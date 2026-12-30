@@ -2988,8 +2988,6 @@ export class Stage {
   }
 
   private ring(x: number, y: number, r: number, color: number, alpha: number, fill = false) {
-    // (A kick by hand: he runs, and the mark would stay behind on the grass.)
-    if (this.byHand) return;
     if (this.arena) return this.arena.rings.add(x, y, r, color, alpha, fill ? 1 : 0);
     let m = this.rings[this.ringN];
     if (!m) {
@@ -6990,7 +6988,7 @@ export class Stage {
     const mine = own && own.side === "o" ? own : onD ? (sim.phase === "done" ? undefined : (me ?? (sim.free ? own : undefined))) : sim.phase === "live" ? sim.qb : sim.phase === "run" || sim.phase === "ret" ? sim.carrier() : undefined;
     // (The practice has no defender of the game's own: he is the one the thumb is on.)
     // (Not while he jogs off between plays: the ring would run ahead of him.)
-    if (mine && !o.star && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
+    if (mine && !o.star && !o.noRing && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
       // (Brought down after a catch he goes on with the man who has him, and his ring with him: run-after.ts.)
       const own1 = this.rigs.get(mine.id), r = sim.free && /^(ly|tk|ov|mo|up)/.test(own1?.doing ?? "") ? own1!.onGrass() : null, [mx, my] = own1?.owes ?? NOTHING_OWED;
       // (He gets up and runs on from where he is seen: the ring goes with him, it doesn't jump over to where the rules have him.)
