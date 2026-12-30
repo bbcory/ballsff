@@ -78,7 +78,7 @@ vec3 softly(vec3 c, vec3 N) {
 }
 `;
 // (Which way the face looks is worked out first, before anything is thrown away or branches.)
-const FRAG_START = `void main() {\n  vec3 softN = normalize(cross(dFdx(vSoft), dFdy(vSoft)));`;
+const FRAG_START = `void main() {\n  vec3 softN = cross(dFdx(vSoft), dFdy(vSoft));\n  float softL = dot(softN, softN);\n  softN = softL > 1e-16 ? softN * inversesqrt(softL) : vec3(0.0, 1.0, 0.0);`;
 const FRAG_END = `\ngl_FragColor.rgb = softly(gl_FragColor.rgb, softN);\n`;
 /** The streets and rooms whose pictures are here: which one is read is said before each picture (`softStreet`). */
 const here = new Map<string, { picture: THREE.DataTexture; set(): void }>();

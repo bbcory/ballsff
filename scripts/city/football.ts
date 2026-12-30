@@ -16,7 +16,7 @@ import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from
 import { F_SUN, fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { softFor, softStreet, softly } from "./soft";
-import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
+import { across, bent, leaves, MEET, saysWay, shadersOf, town, waiter, within } from "./town";
 import { offChip, throwOut } from "./room-ready";
 import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
@@ -176,6 +176,7 @@ const lotTale = new ElsewhereTale("THE LOT", {
   },
 });
 /** One step of everything: him by the thumb, the camera behind him, the ring. */
+const atEnd = waiter();
 function stride(dt: number, t: number) {
   const p = hand.push();
   if (lotTale.step(dt, p.much === 0 && !me.away && !now.part.catching.playing())) return;
@@ -231,13 +232,16 @@ function stride(dt: number, t: number) {
   const mixed = (a: readonly number[], b: readonly number[]) => a.map((v, i) => v + (b[i]! - v) * k) as [number, number, number];
   now.cam.position.set(...mixed(c.from, [me.x + 2.8, y + 7.6, me.z + 10.5]));
   now.cam.lookAt(...mixed(c.to, [me.x + 0.6, y + 3.6 - (Ht > W ? 6 : 0), me.z - 20]));
-  if (town.on) {
-    if (leaves("field", me.z)) return void ((sign.textContent = ""), (sign.style.display = "none"), town.cross("coral", me.x, held.on ? held.by : null));
+  // (Over only once Coral Street stands: town.ts waiter.)
+  const shut = town.on && me.z > MEET.field.out - 1 ? atEnd(town.there.coral?.() !== false, performance.now()) : "over";
+  if (town.on && leaves("field", me.z)) {
+    if (shut !== "over") me.z = MEET.field.out;
+    else return void ((sign.textContent = ""), (sign.style.display = "none"), town.cross("coral", me.x, held.on ? held.by : null));
   }
   const at = atGate(me.x, me.z);
   if (at !== me.ring) (me.ring = at), (go.style.display = at ? "block" : "none");
   // (The gate's sign is its handle too, as at the other doors.)
-  const asks = at ? "THE LOT" : lotTale.sign() ? lotTale.sign() : town.on ? saysWay("field", me.x, me.z, me.heading, () => true) : "";
+  const asks = at ? "THE LOT" : lotTale.sign() ? lotTale.sign() : town.on ? saysWay("field", me.x, me.z, me.heading, () => town.there.coral?.() !== false, shut === "long") : "";
   if (sign.textContent !== asks) {
     (sign.textContent = asks), (sign.style.display = asks ? "block" : "none");
     // (The way on is said for three seconds; the gate's words stay while he is at it.)

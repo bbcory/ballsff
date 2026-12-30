@@ -76,7 +76,7 @@ import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades, spared } from "./fewer";
 import { heard as lifeHeard } from "./life";
 import { OUT, OUT_CSS, SIGN_TOP } from "./out";
-import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, wayTo, within as tellWithin } from "./town";
+import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, waiter, wayTo, within as tellWithin } from "./town";
 
 const q = new URLSearchParams(location.search);
 /** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
@@ -834,6 +834,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const sign = document.createElement("div");
   /** The timer that takes the sign away again. */
   let told = 0;
+  const atEnd = waiter();
   const stride = (dt: number, t: number) => {
     const u = now.you;
     if (!u) return;
@@ -880,11 +881,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       me.heading = turned(me.heading, way, want, dt);
     }
     if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => (EDGES.length && !free(x, z, all) ? loose : (a: number, b: number, c: number, d: number, k: typeof keep) => walk(a, b, c, d, all, k))(x, z, dx, dz, keep));
-    // (Past the end only once the street he comes to stands: till then he is held at the end of this one, not out past it.)
-    if (town.on && leaves("coral", me.z)) {
-      const over = wayTo("coral", me.x);
-      if (!town.come[over] || town.there[over]?.() === false) me.z = MEET.coral.out + 0.01;
-    }
+    // (Past the end only once the street he comes to stands: till then he is held at the end of this one, not out past it. town.ts waiter.)
+    const beyond = wayTo("coral", me.x);
+    const shut = town.on && me.z > MEET.coral.out - 1 ? atEnd(!!town.come[beyond] && town.there[beyond]?.() !== false, performance.now()) : "over";
+    if (shut !== "over" && leaves("coral", me.z)) me.z = MEET.coral.out + 0.01;
     // (Against a wall his legs go no faster than he does.)
     me.speed = went;
     const y = groundY(me.x);
@@ -917,7 +917,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (door === "PACK DAY") void packReady().catch(() => undefined);
     if (door === "FRESH CUTS" && !cutsAsked) (cutsAsked = true), cutsAhead(wear);
     // (At the rail by the sea one looks for PACK DAY: it is along to the left.)
-    const on = !door && me.z < STREET.bounds.z0 + 4 && me.x > -10 && me.x < 8 && Math.cos(me.heading) < -0.5 ? "PACK DAY · to your left" : town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false) : "";
+    const on = !door && me.z < STREET.bounds.z0 + 4 && me.x > -10 && me.x < 8 && Math.cos(me.heading) < -0.5 ? "PACK DAY · to your left" : town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false, shut === "long") : "";
     const to = town.on ? heads(me.x, me.z, me.heading, skate?.on ? skate.speed : undefined) : null;
     // (The other streets are only fetched and built for somebody who walks up toward them.)
     if (to) town.fetch?.(to);
