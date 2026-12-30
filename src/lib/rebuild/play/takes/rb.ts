@@ -46,8 +46,6 @@ export const RB_LINES: Record<RbTake, string> = {
 export const RB = {
   /** The hole stays lit so far past the line (yards), and so long into the run (seconds): it only shows him the way, his blocks hold no longer. */
   daylight: [15, 4],
-  /** ...and he sees a little farther on than anybody (seconds; from 0.6 on it is worth yards, and the best season goes over the record). Still a guess: what the defense does next is not in it. */
-  sees: 0.55,
   /** Seconds a man fooled by a juke is out of it: he goes to the ground, clean or only just. */
   ankles: { clean: 1.7, just: 1.35 },
   /** What he keeps of his speed when he has run through a man, how long he staggers, and the odds the next man gets back, so long after. */
@@ -93,7 +91,7 @@ export const RB_RULES: Record<RbTake, TakeRule> = {
     // (Only in time. Too early or too late it is what it always was: he runs into him, and is turned over.)
     fits: (fits, { move, how, timed }) => (move === "hurdle" && how === "square" && timed ? 2 : fits),
   },
-  daylight: { lane: { after: () => 0, early: true, far: RB.daylight, sees: RB.sees } },
+  daylight: { lane: { after: () => 0, early: true, far: RB.daylight } },
   cutback: {
     run: ({ sp, accel }, { sim, me }) => {
       const m = sim.takeMemo, braking = sim["jukeT"] > 0 && sim["jukeDir"] === 0;
