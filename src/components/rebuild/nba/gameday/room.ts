@@ -12,6 +12,8 @@ export interface Spot {
   fixed: boolean;
   /** He is finishing at the rim: the one thing to look at, so nobody is drawn in front of him either. */
   star?: boolean;
+  /** Where he was drawn last, with everything in it (across the picture). */
+  drawn?: number;
 }
 /** How far in front of him or behind (feet, the way the camera looks) a man still hides him. */
 const DEEP = 5;
@@ -36,8 +38,11 @@ export class Room {
           const d = Math.hypot(dx, dz);
           if (d >= need) continue;
           // Mostly across the floor: the camera looks along it, and one man behind another is still a tangle from there.
-          const side = Math.abs(dx) > 0.15 ? Math.sign(dx) : i % 2 ? 1 : -1;
-          let [ux, uz] = [dx / Math.max(d, 0.3) + side * 1.1, dz / Math.max(d, 0.3)];
+          // (Beside the man with the ball he keeps to the side he is drawn on: the other way round he would go through him.)
+          const drawn = (b.drawn ?? b.x + this.at[j]!.x) - (a.drawn ?? a.x + this.at[i]!.x);
+          const keeps = (a.fixed || b.fixed) && !snap && Math.abs(drawn) > 0.6;
+          const side = keeps ? Math.sign(drawn) : Math.abs(dx) > 0.15 ? Math.sign(dx) : i % 2 ? 1 : -1;
+          let [ux, uz] = [(keeps ? (side * Math.abs(dx)) : dx) / Math.max(d, 0.3) + side * 1.1, dz / Math.max(d, 0.3)];
           const l = Math.hypot(ux, uz);
           [ux, uz] = [ux / l, uz / l];
           const gap = (need - Math.min(d, need)) * 0.6;
@@ -54,7 +59,10 @@ export class Room {
         if (i === star || m.fixed || Math.abs(m.z - s.z) > DEEP) return;
         const dx = m.x + to[i]![0] - s.x;
         const need = ((m.w + s.w) / 2) * 1.15;
-        if (Math.abs(dx) < need) to[i]![0] += (Math.abs(dx) > 0.15 ? Math.sign(dx) : i % 2 ? 1 : -1) * (need - Math.abs(dx));
+        const drawn = (m.drawn ?? m.x + this.at[i]!.x) - s.x;
+        const keeps = !snap && Math.abs(drawn) > 0.6;
+        const side = keeps ? Math.sign(drawn) : Math.abs(dx) > 0.15 ? Math.sign(dx) : i % 2 ? 1 : -1;
+        if (dx * side < need) to[i]![0] += side * (need - dx * side);
       });
     }
     men.forEach((_, i) => {

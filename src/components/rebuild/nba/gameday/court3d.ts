@@ -2935,7 +2935,7 @@ export class Court3D {
     else if (arcadeMoves()) {
       // (Whoever has it, is shooting it or is about to catch it stays where the game has him.)
       const at = this.room.step(
-        sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp(((e.pl.wt ?? 212) - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0), star: e.shot?.kind === "layup" || e.shot?.kind === "dunk" })),
+        sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp(((e.pl.wt ?? 212) - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0), star: e.shot?.kind === "layup" || e.shot?.kind === "dunk", drawn: this.rigs[i]!.root.position.x + this.rigs[i]!.hipOff.x })),
         dt,
         // (Where the game goes on without a stop the ball changes hands and nobody is put anywhere: they keep the room they had.)
         this.snap || (this.swing <= dt && !(sim.arc?.rules as { flow?: boolean } | undefined)?.flow),
@@ -2971,6 +2971,8 @@ export class Court3D {
       const coming = own.team === 1 && arcadeMoves() ? this.nextMan.step(this.nextIn, own, dt, sim.handler()?.i === own.i) : null;
       const e = coming ?? own;
       cx.has = holder === i;
+      const run = holder >= 0 && holder !== i && sim.ents[holder]!.side !== own.side ? sim.ents[holder]! : null;
+      cx.runs = run ? { x: this.wx(run.x), z: this.wz(run.y), vx: this.wx(run.x + run.vx) - this.wx(run.x), vz: this.wz(run.y + run.vy) - this.wz(run.y), ball: cx.ball } : null;
       // (Once it is in his hands: thrown to him out of the net it is his in the game a good while before that.)
       cx.carry = cx.has && !!sim.park?.check && sim.park.check.given < 0 && this.shown.distanceTo(this.rigs[i]!.root.position) < 4.6;
       cx.guard = sim.mode === "half" && e.side === 1;
@@ -3024,6 +3026,7 @@ export class Court3D {
         cx.show = this.shows = showsOff(this.park(sim)?.still ?? 0, best, this.shows);
       }
       this.rigs[i]!.update(e, cx);
+      if (arcadeMoves()) this.rigs[i]!.keepsHips();
       this.rigs[i]!.sway?.step(dt, this.snap);
     }
     if (arcadeMoves() && !this.staged) this.post.arms(this.rigs, holder);
