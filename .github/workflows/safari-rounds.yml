@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: oldsave, version: quick1, n: 1, sha: f54dfc3170b37f8c02b6838b90b30a1df87bd51d, sha2: 45e7c80da0be41710ef0e505b6f1c9bc784c7f5c }
+          - { kind: qb, version: quick1, n: 1, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -137,6 +137,16 @@ jobs:
             if [ $v = main ]; then ln -s "$RUNNER_TEMP/built/career" "$RUNNER_TEMP/tour-$v/career"; pub="$GITHUB_WORKSPACE/app/public"; else ln -s "$RUNNER_TEMP/built/other" "$RUNNER_TEMP/tour-$v/career"; pub="$GITHUB_WORKSPACE/app2/public"; fi
             ONLY="career home|basketball career game|football career game|career home again" bun tool/scripts/crash-rounds/tour.ts "$RUNNER_TEMP/tour-$v" "$pub" "$RUNNER_TEMP/shots/$v" 30 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$RUNNER_TEMP/tour.log"
           done
+      # A quarterback's game on one build (sha): a short look at a small update.
+      - name: Quarterback
+        if: matrix.kind == 'qb'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          R="$RUNNER_TEMP"
+          bun tool/scripts/crash-rounds/qb.ts "$R/built/career" "$GITHUB_WORKSPACE/app/public" "$R/shots/qb" 2>&1 | tee -a "$R/tour.log"
       # An old save from live (sha) opened and played on the new one (sha2): a short look for a small update.
       - name: Old save
         if: matrix.kind == 'oldsave'
