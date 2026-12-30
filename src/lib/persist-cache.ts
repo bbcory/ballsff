@@ -88,7 +88,7 @@ const ALLOW: string[][] = [
   // Trade HQ (Dec 26, 2026): rosters, values and the block, so the builder opens at once. No offers are in it
   // ("trades" stays unsaved), and the server checks every player and team again when an offer is sent.
   ["engine", "trade-hub"],
-  ["lab", "intel"], ["lab", "pool"], ["lab", "trending"], ["lab", "breakout-calls"], ["lab", "daily"],
+  ["lab", "intel"], ["lab", "intel-extra"], ["lab", "pool"], ["lab", "trending"], ["lab", "breakout-calls"], ["lab", "daily"],
   ["lab", "leagues"], ["lab", "league"],
   ["awards"], ["badges"], ["standings"], ["team-page"], ["team-roster"], ["team-stats"], ["player-page"],
   ["player-stats"], ["player-history"], ["player-rankings"], ["weekly-player-rankings"], ["ranking-board"],
@@ -140,7 +140,7 @@ export function clearPersisted() {
 /* Large Lab boards (player pool, usage intel) are too big for localStorage, so
  * they go to IndexedDB under the same owner/version/age rules. */
 const BIG_MAX_CHARS = 4_000_000;
-const BIG_PREFIXES = [["lab", "pool"], ["lab", "intel"]];
+const BIG_PREFIXES = [["lab", "pool"], ["lab", "intel"], ["lab", "intel-extra"]];
 const isBig = (key: QueryKey) => BIG_PREFIXES.some((p) => p.every((x, i) => key[i] === x));
 const IDB = "bb-screen-cache";
 

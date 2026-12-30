@@ -7,6 +7,7 @@ import { canonicalTeamCode } from "./nfl-team-codes";
 import { admin, buildBasePool, espnWeek, nflState, pageAll } from "./lab.server";
 import { pointsFor, scoringKey, normalizeScoring, type LabScoring } from "./lab";
 import { rosRanks, type LabIntel, type UsageWeek } from "./lab-boards";
+import { packIntel, unpackIntel, type PackedCore, type PackedExtra } from "./lab-intel-pack";
 
 const cache = new Map<string, { at: number; intel: LabIntel }>();
 /** Last background rebuild per key for builds missing the depth stats (at most one per 2 min). */
@@ -14,6 +15,8 @@ const reprimed = new Map<string, number>();
 const TTL = 10 * 60_000;
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
 const code = (t: string | null | undefined) => canonicalTeamCode(t) ?? (t ?? "");
+/** Shares and per-play rates to four places (13.51%): the feed's sixteen digits were a fifth of what the Lab downloads. */
+const r4 = (v: unknown) => { const x = num(v); return x === null ? null : Math.round(x * 10_000) / 10_000; };
 
 const DEEP = ["xfp", "air_yd", "yac", "rec_fd", "rush_fd", "drops", "rec_btk", "rush_btk", "yaco", "ybc", "sep", "yacoe", "adot", "ryoe", "box8", "dpick", "rec_20", "rush_20"];
 function deepOf(j: unknown) {
@@ -23,11 +26,72 @@ function deepOf(j: unknown) {
   return out;
 }
 
-export async function buildIntel(raw: Partial<LabScoring> | null | undefined, options: { fresh?: boolean } = {}): Promise<LabIntel> {
+/**
+ * How the facts are kept (Dec 30, 2026): packed (lab-intel-pack.ts) and in two rows, `intelcore:` and `intelextra:`,
+ * about 0.9 MB and 0.75 MB where one row of 3.3 MB was read and sent for every Lab visit. The Lab asks for the two
+ * side by side (`intelCore`, `intelExtra`) and they go out as stored, with no unpacking and repacking here. Everything
+ * on the server that wants the whole thing still calls `buildIntel`, which reads both and puts them together.
+ * One build makes both rows; the extra row is written before the core one is returned, so a reader never finds a
+ * core without its extra. Only the core row decides when to rebuild.
+ */
+type Parts = { core: PackedCore; extra: PackedExtra | null };
+const building = new Map<string, Promise<Parts>>();
+const extras = new Map<string, { at: number; extra: PackedExtra | null }>();
+
+async function intelKey(raw: Partial<LabScoring> | null | undefined) {
   const scoring = normalizeScoring(raw);
-  const st = await nflState();
-  const pffOn = await import("./pff-access.server").then((m) => m.pffPublic()).catch(() => true);
-  const key = `context-v2:${st.season}:${st.week}:${scoringKey(scoring)}${pffOn ? "" : ":nopff"}`;
+  // (Side by side: each is a trip to the database on a server that has just started.)
+  const [st, pffOn] = await Promise.all([nflState(), import("./pff-access.server").then((m) => m.pffPublic()).catch(() => true)]);
+  return { scoring, pffOn, key: `context-v3:${st.season}:${st.week}:${scoringKey(scoring)}${pffOn ? "" : ":nopff"}` };
+}
+
+function buildParts(key: string, scoring: ReturnType<typeof normalizeScoring>, pffOn: boolean): Promise<Parts> {
+  const cur = building.get(key);
+  if (cur) return cur;
+  const p = (async () => {
+    const built = await buildIntelFresh(scoring, pffOn);
+    const parts = packIntel(built);
+    const db = await admin();
+    await db.from("lab_cache").upsert({ key: "intelextra:" + key, payload: parts.extra as never, built_at: new Date().toISOString() }, { onConflict: "key" }).then(() => null, () => null);
+    extras.set(key, { at: Date.now(), extra: parts.extra });
+    if (hasDepthStats(built)) cache.set(key, { at: Date.now(), intel: built });
+    return parts;
+  })().finally(() => building.delete(key));
+  building.set(key, p);
+  return p;
+}
+
+async function coreFor(key: string, scoring: ReturnType<typeof normalizeScoring>, pffOn: boolean): Promise<PackedCore> {
+  const { durableLab } = await import("./lab-cache.server");
+  return durableLab<PackedCore>("intelcore:" + key, TTL, 3 * 86_400_000, () => buildParts(key, scoring, pffOn).then((x) => x.core));
+}
+
+async function extraFor(key: string, scoring: ReturnType<typeof normalizeScoring>, pffOn: boolean): Promise<PackedExtra | null> {
+  const hit = extras.get(key);
+  if (hit && Date.now() - hit.at < TTL) return hit.extra;
+  const db = await admin();
+  const { data } = await db.from("lab_cache").select("payload").eq("key", "intelextra:" + key).maybeSingle();
+  // No row at all: nothing has been built for this week and scoring yet (the core read beside this one is building it).
+  const extra = data ? ((data.payload ?? null) as unknown as PackedExtra | null) : (await buildParts(key, scoring, pffOn)).extra;
+  extras.set(key, { at: Date.now(), extra });
+  if (extras.size > 30) for (const k of [...extras.keys()].slice(0, 10)) extras.delete(k);
+  return extra;
+}
+
+/** The Lab's first answer: everything but the week-by-week extra stats, packed. */
+export async function intelCore(raw: Partial<LabScoring> | null | undefined): Promise<PackedCore> {
+  const { scoring, pffOn, key } = await intelKey(raw);
+  return coreFor(key, scoring, pffOn);
+}
+
+/** The Lab's second answer, asked for beside the first: snaps, red zone and the advanced stats by week, packed. */
+export async function intelExtra(raw: Partial<LabScoring> | null | undefined): Promise<PackedExtra | null> {
+  const { scoring, pffOn, key } = await intelKey(raw);
+  return extraFor(key, scoring, pffOn);
+}
+
+export async function buildIntel(raw: Partial<LabScoring> | null | undefined, options: { fresh?: boolean } = {}): Promise<LabIntel> {
+  const { scoring, pffOn, key } = await intelKey(raw);
   // Scheduled snapshot writes must await current facts, not republish the
   // stale-while-rebuild result with a misleading new snapshot timestamp.
   if (options.fresh) {
@@ -37,14 +101,15 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined, op
   }
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.intel;
-  const { durableLab } = await import("./lab-cache.server");
-  const built = await durableLab<LabIntel>("intel:" + key, 10 * 60_000, 3 * 86_400_000, () => buildIntelFresh(scoring, pffOn));
+  const [core, extra] = await Promise.all([coreFor(key, scoring, pffOn), extraFor(key, scoring, pffOn)]);
+  const built = unpackIntel(core, extra);
   // A build missing the play-by-play depth stats (the nflverse rebuild failed or
   // was still running) is not kept in memory, and the next request rebuilds it.
   if (!hasDepthStats(built)) {
     if (Date.now() - (reprimed.get(key) ?? 0) < 2 * 60_000) return built;
     reprimed.set(key, Date.now());
-    void import("./lab-cache.server").then(({ primeLab }) => primeLab("intel:" + key, () => buildIntelFresh(scoring, pffOn))).catch(() => null);
+    extras.delete(key);
+    void import("./lab-cache.server").then(({ primeLab }) => primeLab("intelcore:" + key, () => buildParts(key, scoring, pffOn).then((x) => x.core))).catch(() => null);
     return built;
   }
   cache.set(key, { at: Date.now(), intel: built });
@@ -90,20 +155,20 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>, pff
       w: r.week,
       team: code(r.team),
       tgt: num(r.targets),
-      tgtShare: num(r.target_share),
-      air: num(r.air_yards_share),
+      tgtShare: r4(r.target_share),
+      air: r4(r.air_yards_share),
       car: r.carries ?? 0,
-      carShare: tc > 0 ? (r.carries ?? 0) / tc : null,
+      carShare: tc > 0 ? r4((r.carries ?? 0) / tc) : null,
       ppr: Math.round((r.fantasy_ppr ?? 0) * 10) / 10,
-      wopr: num(r.wopr),
+      wopr: r4(r.wopr),
       rec: num(r.receptions),
       recYd: num((r.stats_json as Record<string, unknown> | null)?.["rec_yd"]),
       rushYd: num((r.stats_json as Record<string, unknown> | null)?.["rush_yd"]),
-      recEpa: num(r.rec_epa),
-      rushEpa: num(r.rush_epa),
-      passEpa: num(r.pass_epa),
+      recEpa: r4(r.rec_epa),
+      rushEpa: r4(r.rush_epa),
+      passEpa: r4(r.pass_epa),
       att: num(r.attempts),
-      cpoe: num(r.cpoe),
+      cpoe: r4(r.cpoe),
       explosive: num(r.explosive),
       tds: (num(r.rush_tds) ?? 0) + (num(r.rec_tds) ?? 0),
       x: deepOf(r.stats_json),

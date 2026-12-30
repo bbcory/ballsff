@@ -204,3 +204,8 @@
 - Time it with `scripts/lineup-speed` (the real screen, a made-up team, a fake server): `bunx vite --config scripts/lineup-speed/vite.config.ts --port 5198 --host 127.0.0.1`, then `python3 scripts/lineup-speed/time.py LABEL` and `check.py`. Built and at 4x slowed CPU: options up in about 0.2 s (was 0.65), next tap possible 0.1 s after a move (was 0.36).
 
 **Open builder ratings page (Dec 28, 2026, `career/open-maker.tsx` `RatingsStep`):** one group open at a time (the rest are one button each with their numbers: green 88+, grey 62 or under); a rating is name, number and "+N a point" on one line with the slider under it, and only the rating being touched spells out what it does, the next badge, why it is cheap or dear ("it's in a big slice of his pie") and "His size stops it at N". Basketball went from 6.9 screens to 1.5. "Jump to" is gone (the groups are the jump). Keep it that way: no always-on detail lines per rating.
+
+## Lab speed (Dec 30, 2026)
+- `lab-context.tsx` asks for the usage facts' two halves the moment scoring is known (no waiting for the pool). `useLabIntel().data` is the merged object and keeps one identity until a half changes; boards cache on that identity, so never spread or rebuild it per render.
+- `count-up.tsx` writes the moving number straight into its span (no React state per frame). Keep it that way; a state-per-frame version re-rendered whole Lab lists.
+- Player list, Waivers and the player card hide "on waivers" once the time has passed (`stillOnWaivers`).

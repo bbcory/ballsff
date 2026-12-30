@@ -390,11 +390,19 @@ export function expectedFromVolume(pos: string, x: UsageWeek) {
 }
 
 /** Remaining-schedule rank by team for a position over the next `n` weeks (1 = easiest). */
-export function upcomingScheduleRanks(intel: LabIntel | null, pos: string, fromWeek: number, n = 4) {
+export function upcomingScheduleRanks(intel: LabIntel | null, pos: string, fromWeek: number, n = 4): Map<string, number> {
+  // (Kept per intel: lists ask for the same ranks once per row.)
+  const kept = intel ? scheduleRanks.get(intel) ?? scheduleRanks.set(intel, new Map()).get(intel)! : null;
+  const key = `${pos}|${fromWeek}|${n}`;
+  const hit = kept?.get(key);
+  if (hit) return hit;
   const weeks = Array.from({ length: n }, (_, i) => fromWeek + i);
   const list = strengthOfSchedule(intel, pos, fromWeek, weeks);
-  return new Map(list.map((r, i) => [r.team, i + 1]));
+  const made = new Map(list.map((r, i) => [r.team, i + 1]));
+  kept?.set(key, made);
+  return made;
 }
+const scheduleRanks = new WeakMap<LabIntel, Map<string, Map<string, number>>>();
 
 export function tradeTargets(players: LabPlayer[], intel: LabIntel | null, leagueTeams = 12) {
   const buy: TradeTarget[] = [], sell: TradeTarget[] = [];
