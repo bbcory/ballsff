@@ -4895,7 +4895,7 @@ export class Stage {
       const on = !sim.free && sim.phase !== "pre" && sim.phase !== "motion" && (rig.lock || e.pose === "block" || e.pose === "rush" || e.pose === "set") && e.pose !== "down" && sim.ball.held !== e.id && !rig.lying && !rig.grounded && !/^(tk|ko|ly|pnCake|sack|th|ct)/.test(rig.doing);
       const near = on && sim.ents.some((x) => x !== e && Math.hypot(x.x - e.x, x.y - e.y) < 2);
       const bars = near ? rig.bars() : null;
-      if (bars) men.push({ rig, bars, x: rig.root.position.x, z: rig.root.position.z, part: rig.part });
+      if (bars) men.push({ rig, bars, x: rig.root.position.x, z: rig.root.position.z, part: rig.part, v: [e.vx, -e.vy] });
       else if (eased(rig.part, dt)) (rig.root.position.x += rig.part[0]), (rig.root.position.z += rig.part[1]);
     }
     if (!men.length) return;
