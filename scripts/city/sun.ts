@@ -195,8 +195,9 @@ function aim(m: Map, x: number, z: number, reach: number, tall: number, out: THR
   const L = SUNU.sunWay.value;
   right.set(0, 1, 0).cross(L).normalize();
   up.crossVectors(L, right).normalize();
-  const half = reach * (Math.abs(right.x) + Math.abs(right.z));
-  const flat = reach * (Math.abs(up.x) + Math.abs(up.z));
+  // (Shadow is only asked for within `reach` round the middle: a circle. The square round it cost a third of the sharpness, seen where an edge runs right before the camera.)
+  const half = reach * Math.hypot(right.x, right.z);
+  const flat = reach * Math.hypot(up.x, up.z);
   const halfUp = flat + Math.abs(up.y) * tall * 0.5;
   const px = (2 * half) / m.target.width, py = (2 * halfUp) / m.target.height;
   mid.set(x, tall * 0.5, z);
@@ -340,7 +341,8 @@ export function sunPass(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.C
   // awnings and signs lay their shadows down the wall, and leaves the other row in shade.)
   const way = SUNU.sunWay.value;
   const high = Math.min(1, Math.max(0, (DUSK.sun.value - 0.5) * 2)), tall = Math.round((LOW + (HIGH - LOW) * high * high * (3 - 2 * high)) / FINE_STEP) * FINE_STEP;
-  const aside = ASIDE_LOW + ((ASIDE - ASIDE_LOW) * (tall - LOW)) / (HIGH - LOW);
+  // (`sunAcross`, a street's own: at most so many feet of shadow across it for a foot of height. Where a big house stands on the sunny side the whole road lay in its shade.)
+  const aside = Math.min(ASIDE_LOW + ((ASIDE - ASIDE_LOW) * (tall - LOW)) / (HIGH - LOW), tall * ((ground.userData["sunAcross"] as number | undefined) ?? 9));
   way.set(Math.sign(way.x || 1) * aside, 0, Math.sign(way.z || -1) * Math.sqrt(1 - aside * aside));
   way.setY(tall).normalize();
   let him: THREE.Object3D | undefined;

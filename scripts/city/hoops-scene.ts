@@ -861,6 +861,8 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     { at: [-60, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [560, -1900], wide: 0.008, c: c3(0.5, 0.13, 0.07) }, { at: [120, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }, { at: [380, -1900], wide: 0.03, c: c3(0.2, 0.15, 0.08) }] }, keep));
   // (Moths at the lamp over the arch.)
   p.group.add(whenDark(dots(Array.from({ length: 6 }, () => ({ at: [20 + (k.rnd() - 0.5) * 2, 17 + k.rnd() * 2, -44 + (k.rnd() - 0.5) * 3] as V3, size: 0.22, kind: 2 as const, c: c3(1.4, 1.2, 0.8) })), keep, p.u.t)));
+  // (The gym and its gable stand on the sunny side, 40 feet high: the sun shines more along this street, or all of its road lies in their shade.)
+  p.group.traverse((o) => void (o.userData["sunStill"] && (o.userData["sunAcross"] = 0.52)));
   GYM_ST.parked = parkedOn("gym");
   takeSolids(p.group, GYM_ST, true);
   await wholes(p.group, keep, o.rest ?? (() => undefined), parkedOn("gym"));
