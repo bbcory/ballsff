@@ -26,8 +26,8 @@ export const ghostBody = (q: string): string => `
       vec3 gq = ${q}; vec3 gh = (viewMatrix * vec4(uGhost.xyz, 1.0)).xyz;
       if (length(gq) < ${BESIDE.toFixed(1)}) discard;
       if (-gq.z < -gh.z - 2.0) {
-        vec2 off = abs(gq.xy * (gh.z / gq.z) - gh.xy);
-        float over = (1.0 - smoothstep(0.6, 1.15, length(off / vec2(2.7, 4.7)))) * smoothstep(2.0, 3.0, -gh.z + gq.z);
+        vec2 off = gq.xy * (gh.z / gq.z) - gh.xy;
+        float over = (1.0 - smoothstep(0.82, 1.06, length(off / vec2(2.7, off.y < 0.0 ? 3.4 : 4.7)))) * smoothstep(2.0, 3.0, -gh.z + gq.z);
         if (over > ${WEAVE}) discard;
       }
     }`;
