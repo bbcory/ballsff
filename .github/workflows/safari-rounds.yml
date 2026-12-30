@@ -14,11 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: load, version: live-vs-b32-lot, n: 1, times: 3, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, sha2: b327be878c10ff9549d106d7986cba7de3a2aae9 }
-          - { kind: load, version: live-vs-b32-coral, n: 1, times: 3, start: coral, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, sha2: b327be878c10ff9549d106d7986cba7de3a2aae9 }
-          - { kind: cross, version: b32-ten, n: 1, crossings: 10, sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
-          - { kind: cross, version: b32-dots-day, n: 1, crossings: 0, faces: 1, hour: day, sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
-          - { kind: cross, version: b32-dots-night, n: 1, crossings: 0, faces: 1, hour: night, sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
+          - { kind: takes, version: b32-football, n: 1, sport: football, sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
+          - { kind: takes, version: look-basketball, n: 1, sport: basketball, sha: 86884c7fb8cc0f30e739ca7372559604e4e6daf9 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -155,6 +152,14 @@ jobs:
         run: |
           cp tool/scripts/crash-rounds/deep3/deep3.* app/scripts/athlete/park/
           bun tool/scripts/crash-rounds/deep.ts "$GITHUB_WORKSPACE/app" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/deep.log"
+      - name: Takeovers in a game
+        if: matrix.kind == 'takes'
+        timeout-minutes: 35
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          mkdir -p app/scripts/film && cp tool/scripts/crash-rounds/take/vite.mac.config.ts app/scripts/film/
+          bun tool/scripts/crash-rounds/take.ts "$GITHUB_WORKSPACE/app" "$RUNNER_TEMP/shots" ${{ matrix.sport }} 2>&1 | tee "$RUNNER_TEMP/takes.log"
       - name: First draft night, nothing kept
         if: matrix.kind == 'cold'
         timeout-minutes: 20
@@ -201,7 +206,7 @@ jobs:
             walked=$(grep "^WALKED" gate.log | sed 's/^WALKED //' | tr '\n' ';')
             msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~$walked~"
           fi
-          for f in tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log night.log rooms-day.log rooms-night.log games.log appopen.log slow.log deep.log cold.log street.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
+          for f in tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log night.log rooms-day.log rooms-night.log takes.log games.log appopen.log slow.log deep.log cold.log street.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
           for h in day night gym-day gym-night blink; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not|.*Gym Street|blink|north)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
           echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-6000)"
       - uses: actions/upload-artifact@v4
