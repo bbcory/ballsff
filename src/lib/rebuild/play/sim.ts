@@ -1243,6 +1243,7 @@ export class PlaySim {
       this.drag = { e: e.id, till: this.t + pull.grace, push: this.t + pull.push, last: this.t + pull.most, tap: pull.tap, speed: pull.speed, second: pull.second, x: e.x - c.x, y: e.y - c.y };
       c.vx *= 0.3;
       c.vy *= 0.3;
+      this.takeMemo["dragged"] = 1;
       this.takeSaid(`drag:${c.id}:${e.id}`);
       return false;
     }

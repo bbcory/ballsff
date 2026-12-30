@@ -238,18 +238,20 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
   // Separation: his edge is the one he has always had with it. Only the picture is new, and it comes when the break is won (the engine's own `shook:`).
   gap: {},
   loose: { instead: true, loose: REC.loose.late },
-  chains: { instead: true, past: REC.chains.short },
+  chains: { instead: true, moment: (_, { sim }) => !!sim.takeMemo["past"], past: REC.chains.short },
   grip: {
     instead: true,
+    moment: came,
     catching: (x, { sim }) => {
       if (sim.ball.air) sim.takeMemo["held"] = 0;
       return { ...x, help: x.help * REC.grip.help, jump: x.jump + REC.grip.sure };
     },
     most: (_, { men }, { sim }) => (sim.ball.air && (sim.takeMemo["held"] = 1), cap("grip", men)),
-    kept: (keep, { sim }) => (sim.takeMemo["held"] && sim.takeSaid("take:grip"), Math.min(keep, REC.grip.keeps)),
+    kept: (keep, { sim }) => (sim.takeMemo["held"] && ((sim.takeMemo["came"] = 1), sim.takeSaid("take:grip")), Math.min(keep, REC.grip.keeps)),
   },
   house: {
     instead: true,
+    moment: (_, { sim }) => !!sim.takeMemo["home"],
     kept: (keep, { sim }) => ((sim.takeMemo["ran"] = sim.t), keep),
     run: (x, { sim, me }) => {
       if (sim.t - (sim.takeMemo["ran"] ?? sim.t) < REC.house.from || sim.ents.some((d) => d.side === "d" && d.stun <= 0 && !d.blk && d.y > me.y - 0.3 && Math.abs(d.x - me.x) < 6 + (d.y - me.y) * 1.5)) return x;
@@ -262,9 +264,9 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
     cut: (worth, ctx) => slow(worth, ctx),
     breaks: (worth, ctx) => slow(worth, ctx),
   },
-  haul: { instead: true, drags: RB.freight },
+  haul: { instead: true, moment: (_, { sim }) => !!sim.takeMemo["dragged"], drags: RB.freight },
   magnetOld: { miss: (off, { sim }) => ((sim.takeMemo["stuck"] = off > REC.magnet.as ? 1 : 0), off), kept: (keep, ctx) => ((ctx.sim.takeMemo["stuck"] || beside(ctx)) && ctx.sim.takeSaid("take:magnet"), keep) },
   jumpOld: { kept: (keep, ctx) => (ctx.sim.grabKind === UP && beside(ctx) && ctx.sim.takeSaid("take:jump"), keep) },
   aboveOld: { kept: (keep, ctx) => (crowded(ctx) && beside(ctx) && ctx.sim.takeSaid("take:above"), keep) },
-  gripOld: { kept: (keep, ctx) => (beside(ctx) && ctx.sim.takeSaid(ctx.me.p.p === "TE" ? "take:vise" : "take:grip"), keep) },
+  gripOld: { moment: came, kept: (keep, ctx) => (beside(ctx) && ((ctx.sim.takeMemo["came"] = 1), ctx.sim.takeSaid(ctx.me.p.p === "TE" ? "take:vise" : "take:grip")), keep) },
 };

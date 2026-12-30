@@ -103,7 +103,7 @@ describe("a receiver's takeovers", () => {
       CATCH_CAP.on = false;
       expect(ids.map((id) => takeOf("WR", id))).toEqual(["magnetOld", "jumpOld", "aboveOld", "double"]);
       // (Nothing in them that changes a number, and the badges they always doubled stay on.)
-      for (const what of Object.values(OLD_ONES)) expect([RULES[what!].instead, Object.keys(RULES[what!]).filter((k) => k !== "kept" && k !== "miss")]).toEqual([undefined, []]);
+      for (const what of Object.values(OLD_ONES)) expect([RULES[what!].instead, Object.keys(RULES[what!]).filter((k) => k !== "kept" && k !== "miss" && k !== "moment")]).toEqual([undefined, []]);
       CATCH_CAP.on = true;
       expect(ids.map((id) => takeOf("WR", id))).toEqual(["magnet", "jump", "above", "double"]);
       expect(ids.map((id) => takeOf("TE", id))).toEqual(["magnetOld", "jumpOld", "aboveOld", "double"]);
