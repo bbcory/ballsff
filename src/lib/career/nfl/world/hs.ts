@@ -144,6 +144,8 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
     }
   // Where he'd stand at each school that has offered, as he is today.
   for (const ab of hs.offers) (hs.spot ??= {})[ab] = spotAt(w.seed, ab, p, w.start + 1).place;
+  // (A school that has offered wants him, and reads like it: 80 and up, most where he'd play soonest.)
+  if (offersNew()) for (const ab of hs.offers) hs.interest[ab] = Math.min(99, 80 + Math.round((hs.interest[ab] ?? 0) * 0.12) + ([0, 7, 4, 2][hs.spot![ab]!] ?? 0));
   // Best programs first.
   hs.offers.sort((a, b) => school(b).p - school(a).p || a.localeCompare(b));
   for (const ab of fresh.sort((a, b) => school(b).p - school(a).p)) facts.push({ k: "offer", v: ab, t: `${school(ab).name} offered` });
