@@ -85,6 +85,8 @@ export interface TakeRule {
   edge?: number;
   /** The same past the back of the end zone. */
   back?: number;
+  /** Where the passer puts a ball that is meant for him (yards across, and from the line of scrimmage). */
+  puts?: (x: number, y: number, ctx: Ctx) => [number, number];
   /** Caught with his toes in, nearer than this (yards) to the sideline or the back line. */
   toes?: { side?: number; back?: number };
   /** The speed he keeps at the catch (times what he had). */

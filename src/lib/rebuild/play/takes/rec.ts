@@ -35,7 +35,7 @@ export const REC = {
    */
   most: { magnet: [0.74, 0.66], jump: [0.82, 0.58], above: [0.7, 0.8], sideline: [0.8, 0.76], backline: [0.8, 0.74] },
   /** Back Line: only from here in (yards from his own goal line: 80 is their 20). How much surer, how far past the back line still counts, and what share of how far off a ball is. */
-  backline: { toes: 4, from: 80, sure: 0.5, back: 1.6, reach: 0.55 },
+  backline: { puts: 3, toes: 4, from: 80, sure: 0.5, back: 1.6, reach: 0.55 },
   /** Magnet Hands: a ball up to so far off counts as this near; he keeps this much of his speed, and stands there so much longer. */
   magnet: { pull: 3.4, as: 1, keeps: 0.12, stops: 0.1 },
   /** Jump Ball: his edge in the air over one man. */
@@ -49,7 +49,7 @@ export const REC = {
   /** Catch and Go. RUN pressed in time: he keeps this much of his speed, has it safe in this share of the time, and for so many seconds he is this much faster than he ever is; a man near the ball gets it out so much more. */
   go: { keeps: 1, safe: 0.3, risk: 0.2, bursts: 1.2, fast: 1.16 },
   /** Sideline King. This near the line (yards) he is so much surer with a man on him, a ball so far past it is still his, and one off his hands counts only this share of how far; there he falls toward it: he keeps this much of his speed, and it takes him so much longer to turn. */
-  sideline: { toes: 4.5, near: 7.5, out: 1.8, sure: 0.5, reach: 0.55, keeps: 0.15, drags: 0.35 },
+  sideline: { puts: 3, toes: 4.5, near: 7.5, out: 1.8, sure: 0.5, reach: 0.55, keeps: 0.15, drags: 0.35 },
 } as const;
 
 /** How he pressed: 1 = GO UP, 2 = RUN. */
@@ -127,6 +127,11 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
     most: (most, { men }, ctx) => (byLine(ctx) ? cap("sideline", men) : most),
     edge: REC.sideline.out,
     toes: { side: REC.sideline.toes },
+    // (Up to so many yards nearer to the line, and never on it: what goes over is the passer's miss.)
+    puts: (x, y) => {
+      const left = x < FIELD_W / 2, far = left ? x : FIELD_W - x, on = far < REC.sideline.near ? Math.max(0, Math.min(far - 0.3, REC.sideline.puts)) : 0;
+      return [left ? x - on : x + on, y];
+    },
     miss: (off, ctx) => (byLine(ctx) ? off * REC.sideline.reach : off),
     catching: (x, ctx) => ({ ...x, jump: x.jump + (byLine(ctx) ? REC.sideline.sure : 0) }),
     kept: (keep, ctx) => {
@@ -142,6 +147,10 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
     moment: came,
     back: REC.backline.back,
     toes: { back: REC.backline.toes },
+    puts: (x, y, { sim }) => {
+      const far = 110 - sim.o.los - y;
+      return [x, far <= 10 ? y + Math.max(0, Math.min(far - 0.4, REC.backline.puts)) : y];
+    },
     miss: (off, ctx) => (inEnd(ctx) ? off * REC.backline.reach : off),
     most: (most, { men }, ctx) => (inEnd(ctx) ? cap("backline", men) : most),
     catching: (x, ctx) => ({ ...x, jump: x.jump + (inEnd(ctx) ? REC.backline.sure : 0) }),

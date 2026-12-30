@@ -2539,6 +2539,9 @@ export class PlaySim {
     const range = this.armRange;
     let tx = clamp(ax, -3, FIELD_W + 3);
     let ty = ay;
+    // (Sideline King, Back Line: he puts it at the line, where only his man can get it.)
+    const put = this.rule(r.id).puts?.(tx, ty, this.ctx(r));
+    if (put) [tx, ty] = put;
     const depth = Math.max(0, ty);
     const ease = this.ease;
     const sigma = this.spread(depth, kind, spray);
