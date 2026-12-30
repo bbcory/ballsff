@@ -756,8 +756,8 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
         if (him.wear > 50) log.wear = clamp((log.wear ?? him.wear) - 14, 0, 100);
         else train(w, log, 0.12);
       }
-      const r = skipped(w, proAsk(w, him, String(g.id), "sim", earning(w)));
-      log.results.push(at === "gl" ? { ...r, where: `with the ${save.teams[me.t]!.gl}` } : r);
+      const ask = proAsk(w, him, String(g.id), "sim", earning(w)), r = skipped(w, ask);
+      log.results.push({ ...r, foe: ask.them.name, ...(at === "gl" ? { where: `with the ${save.teams[me.t]!.gl}` } : {}) });
       log.wear = clamp(Math.round(((log.wear ?? him.wear) + r.wear) * 10) / 10, 0, 100);
       proPlayed(w, him, String(g.id), r, log);
       him = { ...him, wear: log.wear ?? him.wear };

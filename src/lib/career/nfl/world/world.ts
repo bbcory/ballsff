@@ -691,8 +691,8 @@ function skipAhead(w: NflWorld, p0: CareerPlayer, span: string): Step<NflWorld> 
       // The week's drill and choice go by.
       (col.run.drilled ??= []).push(wk);
       col.run.chose.push(wk);
-      const r = simCareerGame(askOf(w, p, t.id, "sim"));
-      results.push(r);
+      const ask = askOf(w, p, t.id, "sim"), r = simCareerGame(ask);
+      results.push({ ...r, foe: ask.them.name });
       const s = playedOn(w, p, t.id, r);
       w = s.world;
       facts.push(...s.facts);
@@ -716,8 +716,8 @@ function skipAhead(w: NflWorld, p0: CareerPlayer, span: string): Step<NflWorld> 
         done++;
         continue;
       }
-      const r = simCareerGame(askOf(w, p, t.id, "sim"));
-      results.push(r);
+      const ask = askOf(w, p, t.id, "sim"), r = simCareerGame(ask);
+      results.push({ ...r, foe: ask.them.name });
       const s = playedOn(w, p, t.id, r);
       w = s.world;
       facts.push(...s.facts);
