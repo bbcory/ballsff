@@ -1189,21 +1189,47 @@ export async function corner(o: CornerOf): Promise<Corner> {
     slab(x0, x1, y - 6, y + 4.6 + -z * 0.004, z - 30, z + 9, col("#b3a58e"));
     slab(x0 - 0.4, x1 + 0.4, y - 6, y + 1.3 + -z * 0.0014, z - 30, z + 9.6, col("#1d3b42"));
   };
-  const far = (x0: number, x1: number, z: number, h: number, k: number, deep = 40) => {
-    F.wall([x0, 0, z], [x1, 0, z], h, sub(L.farBlock[k % 2]!, 0, 1, 0, 1), { cell: 40, glow: c3(2.4, 2.0, 1.4) });
-    F.wall([x1, 0, z], [x1, 0, z - deep], h, L.farBlock[(k + 1) % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4) });
+  // (Each its own stone, its face to the street in the cool and its flank in the low sun; the farther ones paler and bluer, through more air.)
+  const far = (x0: number, x1: number, z: number, h: number, k: number, deep = 40, dye = [1, 1, 1]) => {
+    const air = Math.min(0.45, Math.max(0, (-z - 250) / 1300)), pale = c3(1.08, 1.14, 1.3);
+    const stone = c3(dye[0]!, dye[1]!, dye[2]!);
+    const cool = stone.clone().multiply(c3(0.86, 0.82, 0.92)).lerp(pale, air), gold = stone.clone().multiply(c3(2.3, 1.6, 0.9)).lerp(pale, air * 0.6);
+    const block = (xa: number, xb: number, y0: number, up: number, za: number, back: number, uv: UV) => {
+      // (The corner toward the low sun is cut off, so the gold is seen from up the street too.)
+      const cut = xa + (xb - xa) * 0.64, turn = (xb - xa) * 0.2;
+      F.wall([xa, y0, za], [cut, y0, za], up, sub(uv, 0, 0.64), { cell: 40, glow: c3(2.4, 2.0, 1.4), tint: cool });
+      F.wall([cut, y0, za], [xb, y0, za - turn], up, sub(uv, 0.64, 1), { cell: 40, glow: c3(2.4, 2.0, 1.4), tint: gold });
+      F.wall([xb, y0, za - turn], [xb, y0, za - back], up, L.farBlock[(k + 1) % 2]!, { cell: 40, glow: c3(2.4, 2.0, 1.4), tint: gold });
+    };
+    block(x0, x1, 0, h, z, deep, sub(L.farBlock[k % 2]!, 0, 1, 0, 1));
+    if (h > 100) {
+      // A step back near the top, then a pointed roof, a rounded one or a plant room; and a few windows the sun is on.
+      const w = x1 - x0, in1 = w * 0.18, up = h * (0.1 + 0.05 * (Math.round(h / 10) % 3)), [mx, mz] = [x0 + w / 2, z - deep * 0.5];
+      block(x0 + in1, x1 - in1, h, up, z - in1, deep - in1 * 2, L.farBlock[k % 2]!);
+      box(x0 - 1.5, x1 + 1.5, h - 3, h + 1, z - deep - 1.5, z + 1.5, col("#efe4cf"));
+      box(x0 + in1 - 1, x1 - in1 + 1, h + up - 2, h + up + 1, z - deep + in1 - 1, z - in1 + 1, col("#efe4cf"));
+      const top = Math.round(h / 10) % 3;
+      if (top === 2) tube(mx, mz, h + up, h + up + w * 0.3, w * 0.22, 0.5, col("#4f8f86"));
+      else if (top === 0) ball(mx, h + up, mz, w * 0.16, col("#b8644a"));
+      else box(mx - w * 0.14, mx + w * 0.12, h + up, h + up + w * 0.1, mz - w * 0.1, mz + w * 0.1, col("#8a9096"));
+      for (let i = 0; i < 6; i++) {
+        const y = h * (0.45 + 0.085 * i + 0.02 * (k % 2)), back = deep * (0.15 + 0.65 * (((i * 5 + k * 3) % 7) / 7));
+        T.add(new THREE.PlaneGeometry(deep * 0.1, 7), col("#c9b79a"), new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(x1 + 0.8, y, z - back), { dayGlow: c3(1.5, 1.22, 0.8) });
+      }
+    }
     // (Built up out of the water on a quay, a dark wet line along its foot.)
     if (z < -214) quay(x0 - 7, x1 + 9, z);
   };
-  far(-150, -96, -150, 52, 0);
-  far(-128, -74, -236, 64, 1);
-  far(-210, -160, -300, 78, 0);
-  far(-260, -150, -640, 120, 1, 80);
-  far(-420, -300, -720, 150, 0, 80);
-  far(-190, -120, -820, 170, 1, 80);
+  far(-150, -96, -150, 52, 0, 40, [1.04, 0.86, 0.74]);
+  far(-128, -74, -236, 64, 1, 40, [0.84, 0.98, 0.96]);
+  far(-210, -160, -300, 78, 0, 40, [1.08, 0.98, 0.86]);
+  far(-260, -150, -640, 120, 1, 80, [1.08, 0.8, 0.72]);
+  far(-420, -300, -720, 150, 0, 80, [0.8, 0.98, 0.98]);
+  far(-190, -120, -820, 170, 1, 80, [1.08, 0.98, 0.84]);
   quay(-104, -36, -900);
-  F.wall([-95, 0, -900], [-45, 0, -900], 262, L.tower, { cell: 60, glow: c3(2.0, 1.25, 0.6) });
-  F.wall([-45, 0, -900], [-45, 0, -950], 262, L.tower, { cell: 60, glow: c3(2.0, 1.25, 0.6), tint: c3(1.15, 1.05, 0.95) });
+  F.wall([-95, 0, -900], [-63, 0, -900], 262, sub(L.tower, 0, 0.64), { cell: 60, glow: c3(2.0, 1.25, 0.6), tint: c3(1.02, 0.94, 0.98) });
+  F.wall([-63, 0, -900], [-45, 0, -910], 262, sub(L.tower, 0.64, 1), { cell: 60, glow: c3(2.0, 1.25, 0.6), tint: c3(2.3, 1.62, 0.9) });
+  F.wall([-45, 0, -910], [-45, 0, -950], 262, L.tower, { cell: 60, glow: c3(2.0, 1.25, 0.6), tint: c3(1.6, 1.3, 0.95) });
   box(-88, -52, 262, 276, -944, -906, col("#9fb8c8"));
   tube(-70, -925, 276, 318, 1.6, 0.4, col("#c9cdd2"));
   ball(-70, 319, -925, 2.2, col("#c8423a"), { glow: c3(14, 1.5, 1.0) }, 0);

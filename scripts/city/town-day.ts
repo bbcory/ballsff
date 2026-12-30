@@ -86,8 +86,8 @@ export function shadeTint(l: DayLook): Three {
 }
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** The two skies between day and night. Low: at the horizon; the clouds take the light from below. */
-export const EVENING: SkyLook = { low: c3(1.12, 0.52, 0.2), mid: c3(0.62, 0.34, 0.44), high: c3(0.12, 0.16, 0.42), orb: [0, 0, -1], orbC: c3(2.6, 1.1, 0.35), lit: c3(1.25, 0.6, 0.36), belly: c3(0.42, 0.25, 0.4), much: 0.42 };
-export const MORNING: SkyLook = { low: c3(0.98, 0.72, 0.6), mid: c3(0.5, 0.56, 0.78), high: c3(0.16, 0.27, 0.56), orb: [0, 0, -1], orbC: c3(1.5, 1.0, 0.7), lit: c3(1.05, 0.82, 0.76), belly: c3(0.48, 0.48, 0.64), much: 0.42 };
+export const EVENING: SkyLook = { low: c3(1.15, 0.56, 0.2), mid: c3(0.72, 0.34, 0.45), high: c3(0.05, 0.085, 0.34), orb: [0, 0, -1], orbC: c3(2.6, 1.1, 0.35), lit: c3(1.25, 0.74, 0.46), belly: c3(0.5, 0.2, 0.42), much: 0.42 };
+export const MORNING: SkyLook = { low: c3(0.9, 0.86, 0.86), mid: c3(0.36, 0.58, 0.86), high: c3(0.03, 0.12, 0.44), orb: [0, 0, -1], orbC: c3(1.5, 1.0, 0.7), lit: c3(1.1, 1.05, 1.02), belly: c3(0.44, 0.52, 0.76), much: 0.42 };
 
 /** What is drawn in the town's light: the numbers themselves (handed to the shaders as they are) and what has to be told each time. */
 export interface Lit {

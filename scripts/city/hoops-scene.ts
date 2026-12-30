@@ -751,6 +751,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
     { x0: 28, x1: 88, z0: -146, z1: -134 },
   ];
   const p = await finishPlace(k, {
+    sky: 2,
     ...(glossy ? { more: [glossy.mesh(keep)] } : {}),
     keep,
     aniso: o.aniso,

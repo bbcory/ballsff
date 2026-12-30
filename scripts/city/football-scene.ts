@@ -743,7 +743,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
       rest,
       { area: FIELD_AREA, paint, all: { x0: -900, x1: RAMP.x1, z0: -1300, z1: 120 }, kerbs: (ax: number, az: number, bx: number, bz: number) => (ax === bx && Math.abs(Math.abs(ax) - FIELD_ST.road) < 0.5) || (az === bz && RAMP.road.some((r) => Math.abs(az - r) < 0.5)), wet: wetFor(FIELD_ST.road), way: { edge: FIELD_ST.road, lead: "yards", z0: RAMP.road[1], z1: 70 } },
     ),
-    pass.sky(u.t),
+    pass.sky(u.t, 3),
     ...S.meshes(keep, u, up?.walls ?? sheet.solid(keep, o.aniso), o.aniso, o.lite, up?.cuts, pass),
     G.mesh(await sheetOf(signs, keep, o.aniso, rest), "solid", keep, u, daylight, "whole"),
   );
