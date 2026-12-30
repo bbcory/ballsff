@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: moments-basketball, n: 1, sport: basketball, sha: 86884c7fb8cc0f30e739ca7372559604e4e6daf9 }
+          - { kind: takes, version: moments-football, n: 1, sport: football, sha: b327be878c10ff9549d106d7986cba7de3a2aae9 }
     steps:
       - uses: actions/checkout@v4
         with:
