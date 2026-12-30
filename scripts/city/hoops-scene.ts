@@ -6,6 +6,8 @@
  *            with its door rolled up, and at the end the Shore's court on the sand with the bay behind the basket.
  * Nobody can walk here yet. Feet; both streets run toward -z. Scripts only: nothing in the app.
  */
+import { works } from "./gym-works";
+import { fireStairs } from "./hoops-brick";
 import { folded, pleats, uplit } from "./pleats";
 import * as THREE from "three";
 import { wholes } from "./whole";
@@ -140,7 +142,10 @@ export async function street(o: PlaceOptions): Promise<Place> {
     ledge([a[0], 0, a[2]], [b[0], 0, b[2]], 13.5 + floors * tall, 14.9 + floors * tall, 0, 0.9, STONE);
   };
   await rest();
-  flat([-24, 0, 40], [-24, 0, -24], 10.5, L.coralPlain, L.coralBay, 0.5, 3, 6);
+  flat([-24, 0, 40], [-24, 0, -24], 10.5, L.brickPlain, L.brickBay, 0.88, 3, 6);
+  fireStairs({ night, bar: (a, b, r, c) => bar(a, b, r, c), ball: (x, y, z, r, c) => ball(x, y, z, r, c, {}, 1), slab: (x0, x1, y0, y1, z0, z1, c, glow) => slab(x0, x1, y0, y1, z0, z1, c, glow ? { glow, dayGlow: c } : {}) });
+  // (A mural on the blank end of the ground floor.)
+  F.wall([-23.78, 1.2, 38], [-23.78, 1.2, 18], 11, L.mural, { cell: 4 });
   block({ x0: -70, x1: -24, y0: 0, y1: 46, z0: -24, z1: 40 });
   await rest();
   G.wall([-23.8, 0.5, 10], [-23.8, 0.5, -3], 9, M.shutter, { cell: 4 });
@@ -620,18 +625,18 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   block({ x0: 28, x1: 60, y0: 0, y1: 15, z0: -132, z1: -110 });
 
   // ── the left side: brick, Shootaround, flats down to the beach ──
-  // (Not one brick on every wall: the first house down is painted cream.)
-  F.wall([-24, 0.5, 40], [-24, 0.5, -20], 13, WALLS ? L.creamBay[0]! : L.brickPlain, { cell: 4 });
+  // A low workshop (gym-works.ts), with the two shops of this stretch in it (street-doors.ts GYM_DOORS).
+  const yard = {
+    night,
+    slab: (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: THREE.Color, glow?: THREE.Color) => slab(x0, x1, y0, y1, z0, z1, c, glow ? { glow, dayGlow: c } : {}),
+    shutter: (p: V3, q: V3, high: number) => G.wall(p, q, high, M.shutter, { cell: 4 }),
+    add: (shape: THREE.BufferGeometry, c: THREE.Color, x: number, y: number, z: number) => k.T.add(shape, c, new THREE.Matrix4().makeTranslation(x, y, z)),
+  };
+  works(yard, [-24, 0, 40], [-24, 0, -20], [[0, 9.5, "shut"], [9.5, 22, "shop"], [22, 34.5, "open"], [34.5, 46, "shut"], [46, 60, "shop"]]);
   await rest();
-  flats([-24, 0, 40], [-24, 0, -20], 13.5, 2, 10.5, 5, WALLS ? L.creamBay : L.brickBay, 0.5);
-  if (WALLS) ledge([-24, 0, 40], [-24, 0, -20], 13.1, 13.8, 0, 0.6, STONE);
-  ledge([-24, 0, 40], [-24, 0, -20], 13.1, 13.7, 0, 0.6, STONE);
-  ledge([-24, 0, 40], [-24, 0, -20], 34.5, 36, 0, 0.9, STONE);
+  F.wall([-24, 0, -20], [-60, 0, -20], 15, L.brickPlain, { cell: 6 });
+  block({ x0: -60, x1: -24, y0: 0, y1: 16, z0: -20, z1: 40 });
   await rest();
-  F.wall([-24, 0, -20], [-60, 0, -20], 36, L.brickPlain, { cell: 6 });
-  block({ x0: -60, x1: -24, y0: 0, y1: 36, z0: -20, z1: 40 });
-  await rest();
-  for (const [i, z] of [14, 10.6, 7.2, -2, -5.4].entries()) F.wall([-23.75, 3.2, z], [-23.75, 3.2, z - 2.8], 4.1, L.posters[(i + 2) % 6]!, { cell: 9 });
   // Shootaround: low, one wide door rolled up, the floor and the lit basket behind it.
   const [s0, s1] = [-24, -66];
   await rest();
