@@ -156,7 +156,9 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   // At the line (a quarterback his coach trusts): the open tray, and whose route is being changed.
   const [tray, setTray] = useState<Tray>(null);
   const [gone, setGone] = useState(false);
-  const [kick, setKick] = useState<Kick | null>(null);
+  /** The kicks since his last down that he hasn't watched yet, the next one first. */
+  const [kicks, setKicks] = useState<Kick[]>([]);
+  const kick = kicks[0] ?? null;
   const [shown, setShown] = useState(false);
   const [picked, setPicked] = useState<Slot | null>(null);
   const [, bump] = useState(0);
@@ -230,9 +232,9 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     setReady(false);
     setTray(null);
     setPicked(null);
-    // (Arcade: the kick that ended his series, or the game: lib/career/nfl/engine/kicks.ts.)
-    const end = b ? (b.kick ?? null) : sess.lastKick;
-    setKick(end);
+    // (Arcade: the kicks since then, his team's and theirs: lib/career/nfl/engine/kicks.ts.)
+    const seen = b ? (b.kicks ?? []) : sess.lastKicks, end = seen.length > 0;
+    setKicks(seen);
     if (!b) {
       final.current = sess.result();
       setBeat(null);
@@ -511,7 +513,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     const [mine, theirs] = [sess.game.L[ask.home ? 0 : 1], sess.game.L[ask.home ? 1 : 0]], k = kick;
     return (
       <Screen team={us} leaveNote={leaveNote} className="bg-background">
-        <KickWatch key={sess.reports.length} kick={k} kit={k.ours === onD ? kickKit : kit} who={k.ours ? { off: mine, def: theirs } : { off: theirs, def: mine }} onDone={() => (beat ? goOn(beat) : setStage("final"))} />
+        <KickWatch key={`${sess.reports.length}:${kicks.length}`} kick={k} kit={k.ours === onD ? kickKit : kit} who={k.ours ? { off: mine, def: theirs } : { off: theirs, def: mine }} onDone={() => (kicks.length > 1 ? setKicks(kicks.slice(1)) : beat ? goOn(beat) : setStage("final"))} />
       </Screen>
     );
   }
