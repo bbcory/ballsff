@@ -325,7 +325,11 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
       const spare = f.reserve?.find((c) => !seats.some((o) => o.club.t === c.t));
       if (spare && waited < WAITS && hash(f.seed, "injury", waited) < 0.18)
         seats.push(seatOf(f, rules, { ...spare, need: 1 }, 1));
-    } else if (a.do === "minimum" && !seats.length) sign(-1, "a team", minimum());
+    } else if (a.do === "minimum" && !seats.length) {
+      // (No club left at all: the sport finds him one (t -1).)
+      const c = f.clubs[0] ?? f.reserve?.[0];
+      sign(c?.t ?? -1, c?.name ?? "a team", minimum());
+    }
     else if (a.do === "tryout" && !seats.length) {
       const c = f.clubs[0] ?? f.reserve?.[0];
       if (c && hash(f.seed, "tryout", i) < 0.5) sign(c.t, c.name, minimum());
