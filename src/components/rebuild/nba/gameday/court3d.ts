@@ -477,6 +477,8 @@ const GRADE_COLOR: Record<"perfect" | "good" | "ok" | "early" | "late", number> 
 
 /** Seconds the camera takes to come round to the other basket when the game doesn't stop for it (`ArcadeRules.flow`). */
 const TURN = 1.05;
+/** How far along the way round the aim looks for him (seconds): he is leaned to before he is at the edge (swing-holds.ts). */
+const LOOKS_ON = 0.1;
 /** ...and how long it stays on his own dunk first: until he is on his feet. */
 const SLAM_SEEN = 0.5;
 /** Walking the ball back up top: so far from his spot he turns round (feet). */
@@ -589,6 +591,8 @@ export class Court3D {
   /** How far it has gone over to holding him, the ball and the basket when he is left behind (left-behind.ts), and the lens it had. */
   private behindHim = 0;
   private readonly swingHolds = new SwingHolds();
+  /** Where the way round has the camera, now and in a moment: place and what it looks at. */
+  private readonly onWay = { now: new THREE.Vector3(), at: new THREE.Vector3(), look: new THREE.Vector3(), m: new THREE.Matrix4() };
   private lens = 0;
   /** The same, as it was laid on the camera (scene): what the camera does by itself is without it. */
   private readonly slidBy = new THREE.Vector3();
@@ -1290,10 +1294,13 @@ export class Court3D {
     const hold = this.swingHolds;
     let to: [number, number, number] | null = null;
     if (this.turnAt && r) {
-      this.cam.updateMatrixWorld();
+      const { now, at, look, m } = this.onWay;
+      // (Where the camera will be: the way round a moment on, with whatever else has moved it since kept.)
+      at.add(this.tmp.subVectors(this.cam.position, now));
+      m.lookAt(at, look, this.cam.up).setPosition(at).invert();
       const { x, z } = r.root.position;
       const head = r.headAt(this.tmp2);
-      const spots = [this.tmp.set(x, 0, z).applyMatrix4(this.cam.matrixWorldInverse).clone(), this.tmp.set(head.x, head.y + 0.8, head.z).applyMatrix4(this.cam.matrixWorldInverse).clone()];
+      const spots = [this.tmp.set(x, 0, z).applyMatrix4(m).clone(), this.tmp.set(head.x, head.y + 0.8, head.z).applyMatrix4(m).clone()];
       to = wanted(spots, Math.tan((this.cam.fov * Math.PI) / 360) / this.cam.zoom, this.cam.aspect);
     }
     hold.step(to, Math.min(dt, 1 / 30));
@@ -3357,11 +3364,20 @@ export class Court3D {
       const { from, look, way } = this.turnAt;
       const u = clamp((this.swing - this.stay) / TURN, 0, 1);
       const s = u * u * u * (u * (u * 6 - 15) + 10);
+      // (The same way, a moment on: what `holdsOnSwing` aims by.)
+      const v = clamp((this.swing + LOOKS_ON - this.stay) / TURN, 0, 1);
+      const on = v * v * v * (v * (v * 6 - 15) + 10);
+      const way2 = this.onWay;
+      way2.at.lerpVectors(from, this.cam.position, on);
+      way2.at.x += way * Math.sin(Math.PI * on) * 33;
+      way2.at.y += Math.sin(Math.PI * on) * 17;
+      way2.look.lerpVectors(look, this.looked, on);
       this.cam.position.lerpVectors(from, this.cam.position, s);
       this.cam.position.x += way * Math.sin(Math.PI * s) * 33;
       this.cam.position.y += Math.sin(Math.PI * s) * 17;
       // (...and under the gym's roof beams.)
       this.looked.lerpVectors(look, this.looked, s);
+      way2.now.copy(this.cam.position);
       // What a thumb means is what the picture shows, all the way round (`steer`).
       if (u >= 1) this.turnAt = null;
       else {
