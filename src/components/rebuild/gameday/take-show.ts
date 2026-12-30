@@ -85,6 +85,14 @@ export class TakeShow {
     private runner: () => THREE.Group,
   ) {}
 
+  /** The picture this takeover will need, made now and hidden (null: it isn't one of these). */
+  ahead(what: string, tight: boolean): THREE.Object3D | null {
+    const plain = what.replace(/Old$/, ""), kind = (plain === "grip" && tight ? "vise" : plain) as Kind;
+    if (!KINDS.has(kind) && !["spin", "gap", "haul"].includes(kind)) return null;
+    let p = this.made.get(kind);
+    if (!p) this.made.set(kind, ((p = this.make(kind)), (p.root.visible = false), p));
+    return p.root;
+  }
   said(sim: PlaySim, ev: string) {
     const p = pictureOf(ev, sim.o.take?.what);
     if (!p || (this.now?.sim === sim && sim.t - this.now.at < SHOWS)) return;

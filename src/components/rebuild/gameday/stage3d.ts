@@ -11,6 +11,7 @@
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
 import { TakeShow } from "./take-show";
+import { TakeReady } from "./take-ready";
 import * as THREE from "three";
 import { paintBack } from "../glass";
 import { letGo as letSceneGo } from "./let-go";
@@ -2937,6 +2938,7 @@ export class Stage {
 
   private ghosts: THREE.Group[] = [];
   private takeShow: TakeShow | null = null;
+  private takeReady: TakeReady | null = null;
   /** A deep takeover on the grass (take.ts): where a moonshot is coming down, and Bombs Away's ghosts of where his deep men will be. */
   private takeMarks(sim: PlaySim, clock: number) {
     const air = sim.ball.air;
@@ -2948,6 +2950,7 @@ export class Stage {
       this.ring(air.x1, air.y1, 1.4, 0xcfe4ff, 0.95);
       this.ring(air.x1, air.y1, 1.4 + (1 - air.t / air.dur) * 4, 0xcfe4ff, 0.55);
     }
+    this.getReady(sim);
     this.takeShow?.step(sim, (id) => this.rigs.get(id)?.headTop(new THREE.Vector3()));
     this.lineMarks(sim, clock);
     this.moments(sim, clock);
@@ -3017,6 +3020,37 @@ export class Stage {
   } | null = null;
   /** When each picture started (stage clock), and where. A new play starts over. */
   private fxFor: { sim: PlaySim; cold?: number; slip?: { at: number; x: number; y: number }; shrug?: number; told?: { at: number; slot: string }; broke?: number; thrown?: number } | null = null;
+
+  private shower() {
+    return (this.takeShow ??= new TakeShow(this.scene, HALF, FIELD_W, () => this.ghost()));
+  }
+  /** Which pieces (of `fx`, or of its own) each of the quarterback's takeovers shows. */
+  private piecesOf(what: string): THREE.Object3D[] {
+    // (Bombs Away and Sees It First: the see-through runners, there from the snap on.)
+    if (what === "xray" || what === "seer") {
+      for (let i = this.ghosts.length; i < 3; i++) (this.ghosts[i] = this.ghost()).visible = false;
+      return this.ghosts;
+    }
+    const has = /^(calm|pocket|slip|keep|laser|quick|place|audible|script)$/.test(what), f = has ? (this.fx ??= this.fxMake()) : null;
+    if (!f) return [];
+    return { calm: [f.dim, f.flash, f.frost, f.chill], pocket: [f.wall], slip: [f.image], keep: [f.shell, ...f.shards], laser: [f.beam, f.halo], quick: f.booms, place: f.frame, audible: [f.pillar], script: f.pages }[what] ?? [];
+  }
+  /** Before the snap with a takeover on: its picture is got ready (take-ready.ts), so that its moment is as quick as any other. */
+  private getReady(sim: PlaySim) {
+    const what = sim.o.take?.what, calm = sim.phase === "pre";
+    if (what && calm) {
+      const ready = (this.takeReady ??= new TakeReady(this.scene, (these) => {
+        // (For the picture it is drawn into first, as in aheadOf.)
+        this.renderer.setRenderTarget(this.look.first);
+        const built = this.renderer.compileAsync(these, this.camera, this.scene);
+        this.renderer.setRenderTarget(null);
+        return Promise.race([built, new Promise((ok) => setTimeout(ok, 4000))]);
+      }));
+      const his = this.shower().ahead(what, sim.byId.get(sim.o.take!.by)?.p.p === "TE");
+      ready.ask(his ? [his] : this.piecesOf(what));
+    }
+    this.takeReady?.step(calm);
+  }
 
   private fxMake() {
     const mesh = (geo: THREE.BufferGeometry, color: number, order: number, add = true) => {
@@ -3244,7 +3278,7 @@ export class Stage {
   private sees(sim: PlaySim, ev: string) {
     const t = sim.o.take, [word, a, b] = ev.split(":"), his = t ? sim.byId.get(t.by) : undefined;
     if (!t || !his) return;
-    if (sim.o.take) (this.takeShow ??= new TakeShow(this.scene, HALF, FIELD_W, () => this.ghost())).said(sim, ev);
+    if (sim.o.take) this.shower().said(sim, ev);
     const GRASS = 0x8fd47f, DUST = 0xd8c39a, STEEL = 0xdfe7f2, at = (id: string | undefined, high: number, n: number, col: number, fast = 6) => {
       const e = id ? sim.byId.get(id) : undefined;
       if (e) this.sparks.burst(e.x - HALF, high, -e.y, n, fast, col, 0.55, 16);
@@ -6971,6 +7005,7 @@ export class Stage {
   dispose() {
     this.dropUnder();
     this.takeShow?.dispose();
+    this.takeReady?.dispose();
     // (While the men are still in the scene: let-go.ts.)
     letSceneGo(this.renderer, this.scene);
     for (const r of [...this.rigs.values(), ...this.closet.values()]) r.dispose();
