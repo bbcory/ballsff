@@ -24,7 +24,9 @@ import { growth } from "../engine/growth";
 import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, OPEN, PROSPECT, starsFrom } from "../../prospect";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
-import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
+import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, lastCall, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
+import { talking, talkOf } from "./talks";
+import { talk, type Act } from "../../talks";
 import { SEASON_OVER } from "@/lib/rebuild/season";
 import { yearsLeft } from "@/lib/rebuild/contracts";
 import { makeRoster, meId, overallNow } from "./roster";
@@ -483,6 +485,36 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
     facts.push({ k: "freeagent", t: "Became a free agent" });
     notes.push("Nobody offered a deal. You wait for a call.");
   };
+  // Contract talks (lib/career/talks.ts): what he tapped is kept; signing reads the table those taps make.
+  if (todo === "p:talk" && talking(w, p)) {
+    pro.talk = JSON.parse(opt ?? "[]") as Act[];
+    return;
+  }
+  if (todo === "p:talk-sign" && me) {
+    const at = talkOf(w, p);
+    const deal = at && talk(at.facts, at.rules, at.acts).signed;
+    if (!deal) return;
+    const t = deal.t >= 0 ? deal.t : lastCall(save, me);
+    delete pro.talk;
+    delete pro.offers;
+    delete pro.waited;
+    if (!done.includes("contract")) done.push("contract");
+    if (t === null) {
+      me.t = -1;
+      me.st = "fa";
+      return;
+    }
+    const again = t === me.t;
+    // (All the years he agreed to: none of them counts as already gone.)
+    signMe(save, me, t, deal.terms.years, deal.terms.perYear, true, deal.terms.guaranteed);
+    const years = `${deal.terms.years} ${deal.terms.years === 1 ? "year" : "years"}`;
+    if (again) facts.push({ k: "contract", v: deal.terms.years, t: `Re-signed with the ${save.teams[t]?.n}: ${years}` });
+    else {
+      facts.push({ k: "team", v: save.teams[t]?.ab ?? "", t: `Signed with the ${save.teams[t]?.n}` });
+      facts.push({ k: "contract", v: deal.terms.years, t: `${deal.terms.years}-year deal` });
+    }
+    return;
+  }
   if (todo === "p:retire") {
     done.push("retire");
     if (opt === "retire") return retire(w, p, facts, notes);
@@ -1093,6 +1125,7 @@ export const footballWorld: WorldKit<NflWorld> = {
   history: (w) => w.hist,
   people: peopleOf,
   squads: (w) => w.squads ?? [],
+  talks: talkOf,
   guys: guysView,
   draft: draftOf,
   draftNight: (w): DraftPick[] | null => w.night ?? null,

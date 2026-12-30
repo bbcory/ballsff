@@ -704,6 +704,8 @@ export interface WorldKit<W = unknown> {
   people(w: W): Person[];
   /** His teams in finished seasons, oldest first: who he played with and what they did. */
   squads?(w: W): Squad[];
+  /** A contract to talk over (lib/career/talks.ts). His taps are kept with `act(w, p, "p:talk", { option: JSON.stringify(acts) })`, signing is `"p:talk-sign"`. */
+  talks?(w: W, p: CareerPlayer): { facts: import("./talks").Facts; rules: import("./talks").Rules; acts: import("./talks").Act[] } | null;
   /** His guys (teammates and rivals the world follows). Star one with `act(w, p, "guy:star", { option: id })`, let one go with `"guy:drop"`. */
   guys?(w: W, p: CareerPlayer): GuysView;
   draft(w: W, p: CareerPlayer): DraftView | null;
