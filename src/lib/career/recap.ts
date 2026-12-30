@@ -75,7 +75,7 @@ function goalsFrom(s: CareerSave, l: SeasonLine): SeasonGoal[] {
     // (A rate or a mistake is nothing to be after: only a count of good things.)
     if (have < 3 || /pct|int$|^tov$|^pf$|fum|sck$/.test(k)) continue;
     const at = Math.ceil((have * 1.1) / step(have)) * step(have), name = (STAT_NAME[k] ?? k).toLowerCase();
-    out.push({ id: "stat", k, at, text: `${at.toLocaleString("en-US")} ${name}` });
+    out.push({ id: "stat", k, at, text: `${at.toLocaleString("en-US")} ${name} in the season` });
     if (out.length >= 2) break;
   }
   const playoffs = /missed|out of the league|unsigned/i.test(l.finish) || !l.finish;
@@ -141,13 +141,13 @@ function pickSaid(s: CareerSave, l: SeasonLine, before: SeasonLine | undefined):
   const true_ = was(s, l, before), used = note<string[]>(s, SAID) ?? [];
   const name = (v: Voice) => (v === "coach" ? (typeof s.tale!.notes["base.coach"] === "string" ? String(s.tale!.notes["base.coach"]) : NAMES.coach) : v === "parent" ? (s.story.cast.parent ?? NAMES.parent) : v === "friend" ? (s.tale!.people[s.sport === "nfl" ? "friend" : "tay"]?.name ?? NAMES.friend) : NAMES[v]);
   const all = LINES.map(([is, v, t], i) => ({ id: `${is}:${i}`, is, v, t })).filter((x) => true_.has(x.is) && !(x.v === "friend" && s.tale!.people[s.sport === "nfl" ? "friend" : "tay"]?.where === "gone"));
-  // (Never heard before, the particular before the general, and no two from one mouth.)
+  // (Never heard before, the particular before the general, no two from one mouth and only one about the same thing.)
   const out: typeof all = [];
   for (const fresh of [true, false])
     for (const general of [false, true])
       for (let j = 0; j < all.length && out.length < 3; j++) {
         const x = all[(j + l.season) % all.length]!;
-        if ((x.is === "any") !== general || used.includes(x.id) === fresh || out.some((y) => y.v === x.v)) continue;
+        if ((x.is === "any") !== general || used.includes(x.id) === fresh || out.some((y) => y.v === x.v || (x.is !== "any" && y.is === x.is))) continue;
         out.push(x);
       }
   return { said: out.map((x) => ({ id: x.id, who: name(x.v), t: x.t })), used: [...new Set([...used, ...out.map((x) => x.id)])] };
@@ -185,7 +185,7 @@ export function recapOf(k: Kit, s: CareerSave): Recap | null {
     finish: l.finish,
     awards: l.awards,
     rows: [{ k: "gp", label: "Games", value: String(l.gp) }, { k: "gs", label: "Starts", value: String(l.gs) }, ...(l.gp ? rows(l.stats, l.gp, 4) : [])],
-    ...(night && night.y === page.y ? { night: { head: `${night.won ? "Won" : night.us === night.them ? "Tied" : "Lost"} ${night.us} to ${night.them}${night.foe ? ` against ${night.foe}` : ""}`, rows: rows(night.stats, 1, 3) } } : {}),
+    ...(night && night.y === page.y ? { night: { head: `${night.won ? "Won" : night.us === night.them ? "Tied" : "Lost"} ${night.us} to ${night.them}${night.foe ? ` against ${night.foe}` : ""}`, rows: rows(night.stats, 1, 3).map((x) => ({ ...x, value: (night.stats[x.k] ?? 0).toLocaleString("en-US") })) } } : {}),
     said: page.said,
     ...(page.goal ? { goal: page.goal } : {}),
     next: s.facts.some((f) => f.k === "retire") ? [] : goalsFrom(s, l),

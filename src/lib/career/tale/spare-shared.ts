@@ -19,7 +19,7 @@ export const SHARED: Spare[] = [
     say: [["Open it, I'll be a while.", [guard("I knew it. I'll save you the crackers.")]], ["I'm leaving now.", [guard("You said that last time, and then you stretched for an hour.")]]] },
   { id: "laundry", place: "home", title: "One sock",
     lines: [wash("You left a sock in machine four. I've had it a week."), wash("I washed it again, so don't argue with me about whose it is.")],
-    say: [["That's mine, thank you.", [wash("Good. You people think socks just walk home.")]], ["I've never seen that sock.", [see("She holds it up. It has your number inside, in marker."), wash("Uh huh. That'll be a thank you.")]]] },
+    say: [["That's mine, thank you.", [wash("Good. You ballplayers think socks just walk home.")]], ["I've never seen that sock.", [see("She holds it up. It has your number inside, in marker."), wash("Uh huh. That'll be a thank you.")]]] },
   { id: "dentist", place: "training", title: "Open wide",
     lines: [tooth("Open. I watched your last game with my whole family."), tooth("My husband wants to know why you didn't go left. Don't try to answer yet.")],
     say: [["Aaah.", [tooth("That's what I told him. You had your reasons.")]], ["Tell him to come try it.", [see("It comes out as mostly vowels."), tooth("I'll tell him you said he's right.")]]] },
