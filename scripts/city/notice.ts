@@ -19,6 +19,8 @@ const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Him: where he stands, and how fast he goes (feet a second). */
 /** (`board`: on his skateboard, faster than anybody runs.) */
 export const he = { x: 0, y: 0, z: 0, vx: 0, vz: 0, at: 0, on: false, board: false };
+/** Friends walking with him (friends-town.ts), where they are drawn: whoever walks goes round them as round him. */
+export const pals: { x: number; z: number; r: number; vx: number; vz: number }[] = [];
 const talks = new Set<string>();
 /** Where he stands (his feet), once a picture. */
 export const him = (x: number, y: number, z: number) => {

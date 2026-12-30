@@ -1,5 +1,5 @@
 // The City with a friend in the app's own screen, two browser windows as phones, the real service on test channels. Run it through turn.sh.
-//   bun scripts/city/friends-app.ts <built folder> <pictures folder>     ONLYBUILD=1 builds; RUN=button | memory | gate
+//   bun scripts/city/friends-app.ts <built folder> <pictures folder>     ONLYBUILD=1 builds; RUN=button | memory | gate | streets | lot
 import { writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -112,6 +112,44 @@ if (RUN === "button") {
       await Bun.sleep(4000);
       console.log(`${n} friend gone:  `, await a.memory());
     }
+  } else if (RUN === "streets") {
+    await meet(a, b);
+    await Bun.sleep(6000);
+    const at = (p: Phone) => p.js(`document.querySelector("iframe").contentWindow.TOWN.town.at`);
+    const goes = async (p: Phone, to: string) => { await p.js(`document.querySelector("iframe").src = "/park-town.html?${to}", 1`); await Bun.sleep(1500); await p.town(); };
+    // Over the top of Coral Street on foot, both (the crossing holds them till the street stands).
+    for (let i = 0; i < 40 && ((await at(a)) !== "field" || (await at(b)) !== "field"); i++) await Promise.all([a, b].map(async (p) => ((await at(p)) === "field" ? 0 : p.walk("ArrowDown", 700))));
+    console.log("walked over:", await at(a), await at(b));
+    await b.walk("ArrowRight", 500); await Bun.sleep(5000);
+    await a.shot("st-field-a"); await b.shot("st-field-b");
+    for (const p of [a, b]) await goes(p, "place=gym");
+    await Bun.sleep(9000);
+    await a.shot("st-gym-a"); await b.shot("st-gym-b");
+    await goes(b, "at=cage"); await Bun.sleep(9000);
+    // (One on Gym Street, one on Hoops Street: neither is drawn for the other.)
+    await a.shot("st-apart-a"); await b.shot("st-apart-b");
+  } else if (RUN === "lot") {
+    await meet(a, b);
+    for (const p of [a, b]) await p.js(`document.querySelector("iframe").src = "/park-town.html?place=field&at=lot", 1`);
+    await Bun.sleep(1500); await a.town(); await b.town();
+    // (The town is walked before it is whole: the friend comes with the rest of it, some seconds later on a busy PC.)
+    const both = (p: Phone, what: string) => p.until(what, `!!${p.button("Go in together")} && !${p.button("Go in together")}.disabled`, 90);
+    await both(a, "both at the gate, a"); await both(b, "both at the gate, b");
+    await a.shot("lot-gate-a"); await b.shot("lot-gate-b");
+    await a.press("Go in together");
+    console.log("b is asked:", await b.press("Join", 12) !== false);
+    await Bun.sleep(9000);
+    const tap = (p: Phone, what: string) => p.js(`(() => { const x = [...document.querySelectorAll("button")].find((e) => e.getClientRects().length && ((e.getAttribute("aria-label") ?? "") === ${JSON.stringify(what)} || e.textContent.trim() === ${JSON.stringify(what)})); x?.click(); return !!x; })()`);
+    await a.shot("lot-room-a"); await b.shot("lot-room-b");
+    console.log("ready:", await tap(b, "I'm ready")); await Bun.sleep(1500);
+    console.log("play:", await tap(a, "Play")); await Bun.sleep(20000);
+    await a.shot("lot-game-a"); await b.shot("lot-game-b");
+    for (const p of [a, b]) { console.log("leave game:", await tap(p, "Leave")); await Bun.sleep(3000); }
+    for (const p of [b, a]) { console.log("back:", await tap(p, "Back")); await Bun.sleep(3000); }
+    await a.town(); await b.town();
+    await both(a, "back at the gate with the friend, a"); await both(b, "back at the gate with the friend, b");
+    await a.shot("lot-back-a"); await b.shot("lot-back-b");
+    console.log("back a:", await a.says()); console.log("back b:", await b.says());
   } else {
     await meet(a, b);
     for (const p of [a, b]) await p.js(`document.querySelector("iframe").src = "/park-town.html?at=cage", 1`);

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { gone, he } from "./notice";
+import { gone, he, pals } from "./notice";
 import { Loop, Patience, Strollers, WIDE } from "./strollers";
 
 const figs = { walker: () => undefined };
@@ -54,6 +54,16 @@ describe("those who walk in the City", () => {
     expect(r.longest).toBeLessThan(2);
     // (And everybody still gets about.)
     s.all.forEach((w, i) => expect(w.went - from[i]!).toBeGreaterThan(200));
+  });
+  it("a friend stands in their way: they go round him too", () => {
+    pals.push({ x: 0, z: 12, r: 1.4, vx: 0, vz: 0 });
+    const s = street();
+    let least = 99;
+    run(s, 120, (t) => {
+      if (t > 1) for (const w of s.all) least = Math.min(least, Math.hypot(w.px, w.pz - 12));
+    });
+    pals.length = 0;
+    expect(least).toBeGreaterThan(WIDE + 0.9);
   });
   it("he runs through the middle of them: he is touched by nobody who could help it, and they carry on", () => {
     put(0, 30);

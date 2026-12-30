@@ -4,7 +4,7 @@
  * One of these for a street: `add` whoever walks, `step(t)` once a picture, `at()` for who is in his way. Pure but for `figs`.
  * Feet, seconds, radians (0 looks toward +z).
  */
-import { he } from "./notice";
+import { he, pals } from "./notice";
 
 export interface Figs {
   walker(i: number, x: number, z: number, turn: number, phase: number, how?: number): void;
@@ -92,7 +92,7 @@ export class Strollers {
     const dt = Number.isNaN(this.last) ? 0 : clamp(t - this.last, 0, 0.1);
     this.last = t;
     const him: Body2 | null = he.on ? { x: he.x, z: he.z, r: HIM, vx: he.vx, vz: he.vz } : null;
-    const rest = this.more();
+    const rest = pals.length ? [...this.more(), ...pals] : this.more();
     for (const w of this.all) if (dt > 0 && !w.away) this.go(w, dt, him, rest);
     for (const w of this.all) {
       w.figs.walker(w.i, w.px, w.pz, w.h, w.went / w.stride, w.how);
