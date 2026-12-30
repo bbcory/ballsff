@@ -82,7 +82,7 @@ export function ContractTalks({ todo, me, agent, team, onPick, onBack }: { todo:
 }
 
 /** The pen. He signs with his finger; a few strokes are enough. */
-function Signing({ option, color, me, onBack, onSign }: { option: Option; color: string; me: CareerPlayer; onBack: () => void; onSign: () => void }) {
+export function Signing({ option, color, me, onBack, onSign }: { option: Option; color: string; me: CareerPlayer; onBack: () => void; onSign: () => void }) {
   const d = dealOf(option)!;
   const arcade = useArcade();
   const pad = useRef<HTMLCanvasElement>(null);
