@@ -38,15 +38,17 @@ HoopSim.prototype.step = function (this: HoopSim) {
       // (It is filled for him, so that it is seen at once.)
       if (s.sigLeft <= 0 && me.side === 0 && s.ball.state === "held" && s.n > 60) (s.sigHeat = 100), s.takeOver();
     }
+    // (Before the thumb: what it presses happens at once.)
+    const stun = s.ents.map((o: any) => o.stun);
     if (!(me && teach(this, id, rng))) thumb!.press();
-    const was = me ? { hung: !!me.shot?.hung, d: Math.hypot(me.x - 25, me.y - 5.25), v: Math.hypot(me.vx, me.vy), spot: inSpot(this, me), free: s.ents.filter((o: any) => glows(this, me, o)).map((o: any) => o.i), stun: s.ents.map((o: any) => o.stun) } : null;
+    const was = me ? { hung: !!me.shot?.hung, d: Math.hypot(me.x - 25, me.y - 5.25), v: Math.hypot(me.vx, me.vy), spot: inSpot(this, me), free: s.ents.filter((o: any) => glows(this, me, o)).map((o: any) => o.i) } : null;
     step0.call(this);
     for (; at < s.events.length; at++) {
       const e = s.events[at];
       if (s.sigLeft > 0 && ["release", "make", "miss", "pass", "move", "down", "block", "steal", "lob", "foul", "badge"].includes(e.k)) W.__seen.push({ ...e, mine: e.e === me?.i, ...was });
     }
     // Through Contact: a man has just bounced off him.
-    if (me?.shot && was && s.sigLeft > 0) for (const o of s.ents) if (o.side !== me.side && o.stun >= 28 && was.stun[o.i] < 20 && Math.hypot(o.x - me.x, o.y - me.y) < 7) W.__seen.push({ k: "bump", e: o.i, mine: true, steps: me.shot.t, ...was });
+    if (me?.shot && was && s.sigLeft > 0) for (const o of s.ents) if (o.side !== me.side && o.stun >= 28 && stun[o.i] < 20 && Math.hypot(o.x - me.x, o.y - me.y) < 7) W.__seen.push({ k: "bump", e: o.i, mine: true, steps: me.shot.t, ...was });
     W.__steps = (W.__steps ?? 0) + 1;
     if (W.__seen.length && W.__seen.at(-1).at === undefined) for (let i = W.__seen.length - 1; i >= 0 && W.__seen[i].at === undefined; i--) W.__seen[i].at = W.__steps;
     return;

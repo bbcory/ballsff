@@ -71,7 +71,10 @@ export const PLAYMAKING: Kind = {
   sights(sim, me, id) {
     // (Ankle Breaker: the man he has put down, for as long as he is out of it.)
     if (id === "hot.ply") return sim.arc!.gone.e === me.i && sim.n < sim.arc!.gone.until ? sim.ents.filter((d) => d.side !== me.side && (d.down ?? 0) > 0).map((d) => ({ k: "man" as const, e: d.i, how: "glow" as const })) : [];
-    if (sim.ball.state !== "held" || sim.ball.holder !== me.i) return [];
+    // (The one he threw it to, until he has got it.)
+    const b = sim.ball, t = b.state === "pass" ? sim.ents[b.to] : undefined;
+    if (t && t.from === me.i && t.side === me.side && (id === "sig.maestro" ? b.lob : mem(sim).ply === t.i)) return [{ k: "man", e: t.i, how: "glow" }];
+    if (b.state !== "held" || b.holder !== me.i) return [];
     if (id === "pure.ply") return sim.ents.filter((t) => glows(sim, me, t)).map((t) => ({ k: "man" as const, e: t.i, how: "glow" as const }));
     // (Dime Time: whoever he could throw it up to lifts a hand.)
     if (id !== "sig.maestro") return [];

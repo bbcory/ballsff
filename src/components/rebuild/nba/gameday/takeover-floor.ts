@@ -29,10 +29,13 @@ function arc(r: number, w: number): THREE.BufferGeometry {
   return new THREE.RingGeometry(r - w / 2, r + w / 2, 64, 1, a, Math.PI - 2 * a).translate(CT.rimX, CT.rimY, 0);
 }
 
-/** A soft beam from above, bright at the floor and gone at the top (added light: black is nothing). */
+/** A soft beam from above: brightest in its middle at the floor, gone at its sides and its top (added light: black is nothing). It stands across the floor, toward whoever looks from midcourt. */
 function beam(): THREE.BufferGeometry {
-  const g = new THREE.CylinderGeometry(1.5, 2.3, 15, 28, 6, true).translate(0, 7.5, 0), p = g.attributes["position"]!, c = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) c.fill((1 - p.getY(i) / 15) ** 1.6, i * 3, i * 3 + 3);
+  const g = new THREE.PlaneGeometry(6.4, 15, 12, 8).translate(0, 7.5, 0), p = g.attributes["position"]!, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const up = p.getY(i) / 15, wide = 3.2 * (1 - up * 0.45), side = Math.min(1, Math.abs(p.getX(i)) / wide);
+    c.fill((1 - up) ** 1.4 * Math.cos((side * Math.PI) / 2) ** 2, i * 3, i * 3 + 3);
+  }
   g.setAttribute("color", new THREE.BufferAttribute(c, 3));
   return g;
 }
@@ -56,11 +59,8 @@ export class Trails {
     if (this.at < EVERY) return;
     const c = color.getHex(), gone = this.at;
     this.at = 0;
-    if (s.of === "feet") {
-      const { x, z } = rig.root.position;
-      for (const q of [-0.35, 0.35]) fx.spawn("glow", x + q, 0.3, z, c, 2.1, 0.5, 0.75, 0.95);
-      return;
-    }
+    // (His feet: a stripe on the floor, below.)
+    if (s.of === "feet") return;
     this.was.forEach((was, k) => {
       const p = rig.handAt(this.now, k === 1);
       // (His arms hanging leave nothing: it is the swipe one sees.)
@@ -71,7 +71,51 @@ export class Trails {
   }
 }
 
+/** Where he has been this last second: a stripe of light on the floor, wide at his heels and gone at its end. */
+const LONG = 34, STEP = 0.03;
+class Stripe {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private at: [number, number][] = [];
+  private since = 0;
+  constructor() {
+    const g = new THREE.BufferGeometry(), idx: number[] = [], c = new Float32Array(LONG * 6);
+    for (let i = 0; i < LONG; i++) {
+      c.fill((1 - i / (LONG - 1)) ** 1.3, i * 6, i * 6 + 6);
+      if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1);
+    }
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(LONG * 6), 3));
+    g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+    g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 3;
+  }
+  /** `on`: he leaves one just now; else what there is runs out behind him. */
+  step(on: { x: number; y: number } | null, color: THREE.Color, dt: number) {
+    this.since += dt;
+    if (on && !this.at.length) this.at.push([on.x, on.y]);
+    if (this.since >= STEP) {
+      this.since = 0;
+      if (on) this.at.unshift([on.x, on.y]);
+      if (!on || this.at.length > LONG) this.at.pop();
+    } else if (on) this.at[0] = [on.x, on.y];
+    this.mesh.visible = this.at.length > 1;
+    if (!this.mesh.visible) return;
+    const p = this.mesh.geometry.getAttribute("position") as THREE.BufferAttribute, n = this.at.length;
+    let [ax, ay] = [0, 1];
+    for (let i = 0; i < LONG; i++) {
+      const [x, y] = this.at[Math.min(i, n - 1)]!, [u, v] = this.at[Math.min(i + 1, n - 1)]!, d = Math.hypot(x - u, y - v), w = 1.15 * (1 - i / LONG) ** 0.6;
+      if (d > 0.02) [ax, ay] = [(y - v) / d, (u - x) / d];
+      p.setXYZ(i * 2, x + ax * w, 0.012, y + ay * w);
+      p.setXYZ(i * 2 + 1, x - ax * w, 0.012, y - ay * w);
+    }
+    p.needsUpdate = true;
+    this.mesh.material.color.copy(color);
+  }
+}
+
 export class TakeoverFloor {
+  private stripe: Stripe | null = null;
   private group = new THREE.Group();
   private made = new Map<string, Flat>();
   private near = new Map<string, number>();
@@ -121,6 +165,9 @@ export class TakeoverFloor {
     this.group.position.set(this.wx(0), UP, this.wz(0));
     this.group.scale.set(this.wx(1) - this.wx(0), 1, this.wz(1) - this.wz(0));
     const beat = 0.5 + 0.5 * Math.sin(clock * 3.2);
+    const run = list.find((s) => s.k === "trail" && s.of === "feet"), him = run?.k === "trail" ? (men[run.e] ?? null) : null;
+    if (him && !this.stripe) this.group.add((this.stripe = new Stripe()).mesh);
+    this.stripe?.step(him, color, dt);
     // (Somebody it is about: the floor around goes a little darker, and there is light on him.)
     if (list.some((s) => s.k === "man")) this.flat("dim", () => new THREE.PlaneGeometry(CT.w, CT.half + 6).translate(CT.w / 2, CT.half / 2, 0), DARK, 0.34, dt).position.y = -0.006;
     list.forEach((s, i) => {
@@ -148,7 +195,7 @@ export class TakeoverFloor {
         const m = this.flat(`man${s.e}`, () => new THREE.RingGeometry(1.35, 2, 40), color, s.how === "glow" ? 0.75 + beat * 0.25 : 0.6, dt);
         m.position.set(p.x, 0.004, p.y);
         m.scale.setScalar(1 + beat * 0.08);
-        this.light(`light${s.e}`, p.x, p.y, color, s.how === "glow" ? 0.6 + beat * 0.12 : 0.5, dt);
+        this.light(`light${s.e}`, p.x, p.y, color, s.how === "glow" ? 0.85 + beat * 0.15 : 0.75, dt);
       }
     });
     // (What isn't there any more goes the way it came.)
@@ -161,11 +208,12 @@ export class TakeoverFloor {
   }
   /** Nothing left to show or to fade. */
   get still(): boolean {
-    return ![...this.made.values()].some((m) => m.visible);
+    return !this.stripe?.mesh.visible && ![...this.made.values()].some((m) => m.visible);
   }
   dispose() {
     this.group.removeFromParent();
     for (const m of this.made.values()) (m.geometry.dispose(), m.material.dispose());
     this.made.clear();
+    if (this.stripe) (this.stripe.mesh.geometry.dispose(), this.stripe.mesh.material.dispose());
   }
 }
