@@ -13,7 +13,7 @@ import { rolesOf, scratch, spendFor } from "@/lib/career/open";
 import { pieOf } from "@/lib/career/pie";
 import { makeRng } from "@/lib/games/rng";
 import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
-import { LIVE, OWN, type OwnId } from "@/lib/rebuild/nba/play/takeovers/base";
+import { mem, LIVE, OWN, type OwnId } from "@/lib/rebuild/nba/play/takeovers/base";
 import type { Teach } from "./takeover-teach/types";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [id = "sig.lockin", pos = "SG", S = "2", G = "82", first = "1", arms = "none,old,new", hands = "sharp"] = process.argv.slice(2);
@@ -47,6 +47,8 @@ for (const arm of arms.split(",")) {
   if (arm === "new") LIVE.add(kind);
   const all: Record<string, number>[] = [];
   let lit = 0;
+  /** Times its one thing happened while it was on, and the shots that went up then. */
+  let moments = 0, shots = 0, last: unknown = null, seen = 0;
   for (let y = 0; y < Number(S); y++) {
     const sum: Record<string, number> = Object.fromEntries(KEYS.map((k) => [k, 0]));
     for (let i = 0; i < Number(G); i++) {
@@ -59,6 +61,11 @@ for (const arm of arms.split(",")) {
         let was = 0;
         for (let q = 0; q < 32400; q++) {
           if (arm !== "none" && h.sigReady && h.phase === "live" && h.takeOver()) was++;
+          if (h.n < h.sigUntil) {
+            const mom = mem(h).mom;
+            if (mom && mom !== last) (last = mom), moments++;
+            for (; seen < h.events.length; seen++) if (h.events[seen].k === "release") shots++;
+          } else seen = h.events.length;
           if (!(sees(h.n) && teach?.(h, id as OwnId, rng))) thumb.press();
           if (g.tick()) break;
         }
@@ -72,7 +79,7 @@ for (const arm of arms.split(",")) {
     all.push(sum);
   }
   const n = all.length;
-  console.log(`  ${arm.padEnd(4)} · turned on ${(lit / (n * Number(G))).toFixed(2)} a game · ` + KEYS.map((k) => {
+  console.log(`  ${arm.padEnd(4)} · turned on ${(lit / (n * Number(G))).toFixed(2)} a game · moments ${(moments / Math.max(1, lit)).toFixed(2)} a lit spell, shots ${(shots / Math.max(1, lit)).toFixed(1)} · ` + KEYS.map((k) => {
     const avg = all.reduce((a, s) => a + s[k]!, 0) / n, best = Math.max(...all.map((s) => s[k]!)), per = 82 / Number(G);
     return `${k} ${(avg * per).toFixed(0)} (best ${(best * per).toFixed(0)}${best * per > (TOP[k] ?? Infinity) ? ` OVER ${TOP[k]}` : ""})`;
   }).join(" · "));

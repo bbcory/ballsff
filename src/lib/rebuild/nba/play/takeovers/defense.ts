@@ -5,7 +5,7 @@
  */
 import { CT } from "../court";
 import type { Ent, HoopSim } from "../sim";
-import { mem, own, owns, rare, type Kind, type Sight } from "./base";
+import { mem, moment, own, owns, rare, type Kind, type Sight } from "./base";
 
 export const DEF = {
   /** Lockdown: how long the dribble stays dead (steps), Bronze to Legend. A screen on his man this near (feet) ends it. */
@@ -35,6 +35,7 @@ const def = (sim: HoopSim): Def => (mem(sim).def ??= {}) as Def;
 export function cutOff(sim: HoopSim, h: Ent, d: Ent) {
   if (!owns(sim, d, "sig.lockin")) return;
   def(sim).dead = { h: h.i, by: d.i, until: sim.n + Math.round(at(DEF.dead, d)) };
+  moment(sim, h);
 }
 /** Has he picked it up for good? Then he can only pass or shoot: no steps, no moves. */
 export function deadBall(sim: HoopSim, h: Ent): boolean {
@@ -60,6 +61,10 @@ export function flyTo(sim: HoopSim, d: Ent, o: Ent | undefined) {
 
 function step(sim: HoopSim, me: Ent) {
   const id = own(sim, me);
+  // His block, his steal: that is the moment of the other two.
+  const got = id === "hot.def" ? "block" : id === "pure.def" ? "steal" : null;
+  const his = got ? sim.events.find((x) => x.k === got && x.by === me.i && sim.n - x.n <= 1) : undefined;
+  if (his && mem(sim).mom?.n !== sim.n - 1) moment(sim, me);
   if (id === "sig.lockin") {
     const k = def(sim).dead;
     if (!k) return;

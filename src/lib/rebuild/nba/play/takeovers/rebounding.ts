@@ -6,7 +6,7 @@
 import { BIG, landing } from "../bigman";
 import { CT } from "../court";
 import type { Ent, Flight, HoopSim } from "../sim";
-import { mem, own, owns, rare, type Kind, type Sight } from "./base";
+import { mem, moment, own, owns, rare, type Kind, type Sight } from "./base";
 
 export const REB = {
   /** Glass Cleaner: how far off the gray ring may be (feet), Bronze to Legend. */
@@ -52,6 +52,7 @@ export function guessAt(f: Flight, off: number): [number, number] {
 export const upAgain = (sim: HoopSim, d: Ent): boolean => !!sim.career?.tap && owns(sim, d, "hot.reb") && sim.loose() && d.jump <= at(REB.again, d);
 /** He goes again from the height he has come down to, rising: no drop to the floor first, and at the top again that much sooner. */
 export function again(sim: HoopSim, d: Ent) {
+  moment(sim, d);
   d.jump = 28 - d.jump;
   d.took = sim.n;
 }
@@ -67,6 +68,7 @@ export function offHisShot(sim: HoopSim, d: Ent) {
 
 /** The ball off a miss is his. True: his side runs. */
 export function boardUp(sim: HoopSim, e: Ent): boolean {
+  if (sim.career?.tap && (owns(sim, e, "sig.glass") || owns(sim, e, "pure.reb"))) moment(sim, e);
   if (!sim.career?.tap || !owns(sim, e, "pure.reb")) return false;
   reb(sim).until = sim.n + Math.round(at(REB.outlet, e));
   return true;

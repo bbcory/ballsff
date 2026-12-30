@@ -79,6 +79,8 @@ export interface Mem {
   ply?: unknown;
   def?: unknown;
   reb?: unknown;
+  /** The last time its one thing happened: the step, who it happened to, and where. */
+  mom?: { n: number; e: number; x: number; y: number };
 }
 const MEM = new WeakMap<HoopSim, Mem>();
 export function mem(sim: HoopSim): Mem {
@@ -86,6 +88,8 @@ export function mem(sim: HoopSim): Mem {
   if (!m) MEM.set(sim, (m = { since: sim.n }));
   return m;
 }
+/** Its one thing has just happened, to `e`: the screen draws its picture from this, and a count counts it. */
+export const moment = (sim: HoopSim, e: Ent): void => void (mem(sim).mom = { n: sim.n, e: e.i, x: e.x, y: e.y });
 export const forget = (sim: HoopSim): void => void MEM.set(sim, { since: sim.n });
 
 /** One kind's file: what goes on every step while one of its three is on, and what is seen of it. */
