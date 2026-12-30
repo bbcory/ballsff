@@ -52,7 +52,7 @@ export class Picture {
     // Only what is brighter than a lit white jersey glows.
     this.pick = mat(
       `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float cut;
-      vec3 g(vec2 o) { vec3 c = min(texture2D(t, vUv + o * px).rgb, vec3(12.0)); float l = max(c.r, max(c.g, c.b)); return c * smoothstep(cut, cut + 0.7, l) / (1.0 + l * 0.12); }
+      vec3 g(vec2 o) { vec3 c = min(max(texture2D(t, vUv + o * px).rgb, vec3(0.0)), vec3(12.0)); float l = max(c.r, max(c.g, c.b)); return c * smoothstep(cut, cut + 0.7, l) / (1.0 + l * 0.12); }
       void main() { gl_FragColor = vec4((g(vec2(-1.0, -1.0)) + g(vec2(1.0, -1.0)) + g(vec2(-1.0, 1.0)) + g(vec2(1.0, 1.0))) * 0.25, 1.0); }`,
       { t: { value: null }, px: { value: new THREE.Vector2() }, cut: { value: 1 } },
     );

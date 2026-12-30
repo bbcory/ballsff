@@ -3,7 +3,7 @@
  * Mounted by routes/rebuild.$slot.tsx for baseball slots ("m0"…), so baseball needs no route file of its own.
  */
 import { GameWaiting } from "@/components/rebuild/game-waiting";
-import { mlbWaiting } from "@/lib/rebuild/waiting";
+import { mlbClear, mlbWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
 import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
@@ -36,7 +36,7 @@ export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSe
   const managing = search.call === "full";
   // A game left open (app closed, back button) waits for him (lib/rebuild/waiting.ts); one the season has moved past is only cleared away.
   useEffect(() => {
-    if (save && save.call && !managing && !mlbWaiting(save)) update((s) => void finishManaged(s));
+    if (save && save.call && !managing && !mlbWaiting(save)) update((s) => void mlbClear(s));
   }, [save, managing, update]);
   const tab = search.tab;
   useEffect(() => {
