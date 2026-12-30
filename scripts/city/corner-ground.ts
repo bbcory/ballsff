@@ -809,7 +809,9 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
           float gh = h2(gi), gw = length(fwidth(gp));
           float grain = (1.0 - smoothstep(0.3 - gw * 0.5, 0.3 + gw * 0.5, length(gf))) * road * (1.0 - smoothstep(0.2, 0.45, gw)) * (1.0 - smoothstep(10.0, 20.0, d));
           c *= 1.0 + grain * (step(0.85, gh) * 0.3 - step(gh, 0.12) * 0.25);
-          if (way.y < 0.5) {
+          // (Off the laid road, pavements and all, none of this shows: not worked out there.)
+          if (onWay <= 0.0) {
+          } else if (way.y < 0.5) {
             // Coral Street: warm grey sandstone setts kerb to kerb, the old tram line down the middle, sand off the beach at the kerbs.
             // What is painted (the name, the court, the crossings) lies on the stones at full strength, chipped in the joints.
             float ax = abs(vW.x);
