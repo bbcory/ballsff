@@ -14,11 +14,14 @@ import { doneWith } from "../tale/friend";
 import { clamp, rngFor } from "./util";
 import { didOf, OFFERS, offersBy, offersNew, OPEN, poorNight, starsOver, type Night } from "../../prospect";
 import { STARTERS_AT, promisedAt, spotAt } from "./college";
+import { HS_GAMES, SHORT_HS_GAMES } from "./hs-games";
+
+export { HS_GAMES, SHORT_HS_GAMES };
 
 const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
-export const HS_GAMES = 5;
-export const SHORT_HS_GAMES = 2;
+
+
 export const MAX_VISITS = 2;
 
 export interface Origin {

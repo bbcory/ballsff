@@ -38,14 +38,14 @@ export function climbOf(sport: CareerSport, stage: Stage, hand: number, o: { ovr
 }
 
 /** A game, for a career that climbs: `growFrom` for the rest of him (wear, form), and his overall by how he played. */
-export function climbFrom(p: CareerPlayer, r: GameResult, kit: EngineKit, stage: Stage, season: number): { player: CareerPlayer; gains: Gain[] } {
+export function climbFrom(p: CareerPlayer, r: GameResult, kit: EngineKit, stage: Stage, season: number, share = 1): { player: CareerPlayer; gains: Gain[] } {
   const t = kit.tables[p.pos], was = growFrom(p, { ...r, growth: [] }, kit, {}, true, stage).player;
   if (!t || !was.climb) return { player: was, gains: [] };
   const y = was.climb.y ?? (stage === "hs" ? undefined : season), open = openTo(was, kit), rate = (x: CareerPlayer["now"]) => overallFor(t, was, x);
   const at = rate(was.now), top = rate(open), start = was.climb.o ?? at;
   // (A game he skipped, or hardly played: a little under an ordinary one, and never more than he shows himself.)
   const hand = handOf(was, r, kit.growth.hand) ?? Math.min(SKIP_FORM, formOf(was));
-  const to = at + was.climb.f + climbOf(was.sport, stage, hand, { ovr: at, open: top, year: y === undefined ? 0 : Math.max(0, season - y), age: kit.growth.age(was.pos, was.age).gain, start });
+  const to = at + was.climb.f + share * climbOf(was.sport, stage, hand, { ovr: at, open: top, year: y === undefined ? 0 : Math.max(0, season - y), age: kit.growth.age(was.pos, was.age).gain, start });
   const now = { ...was.now }, used: Record<string, number> = {};
   for (const e of r.growth) for (const [k, share] of Object.entries(kit.growth.groups[e.group] ?? {})) used[k] = (used[k] ?? 0) + Math.max(0, e.amount) * share;
   const most = Math.max(0.001, ...Object.values(used)), goal = Math.min(Math.floor(to), top);
