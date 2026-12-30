@@ -240,7 +240,7 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
       {/* Side by side, the same line of each at the same height, so they compare at a glance. */}
       <div className={`cr-offers grid items-stretch gap-2 ${table.offers.length === 2 ? "grid-cols-2" : "grid-cols-3"}`} data-arcade={arcade}>
         {table.offers.map((o) => (
-          <button key={o.t} type="button" onClick={() => (haptic("light"), setPicked(o.t))} className="cr-offer flex min-w-0 flex-col items-center justify-start !px-1.5 !pb-3 text-center" style={{ "--cr-o": clean(o.color) } as React.CSSProperties}>
+          <button key={o.t} type="button" onClick={() => (haptic("light"), setPicked(o.t))} className="cr-offer !flex min-w-0 !flex-col !items-center !justify-start !px-1.5 !pb-3 !text-center" style={{ "--cr-o": clean(o.color) } as React.CSSProperties}>
             <b className="flex h-[2.6em] shrink-0 items-center font-display text-[17px] uppercase leading-tight">{o.name}</b>
             {(
               [
