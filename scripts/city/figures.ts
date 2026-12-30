@@ -411,7 +411,9 @@ const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body
   void main() {
     float near = distance(cameraPosition, vW);
     ${wholeBody("vGo")}
-    vec3 n = normalize(vN);
+    vec3 n = vN;
+  float nL = dot(n, n);
+  n = nL > 1e-16 ? n * inversesqrt(nL) : vec3(0.0, 1.0, 0.0);
     vec3 v = normalize(cameraPosition - vW);
     // What the shirt has on (people.ts styleOf), on the man at rest so it stays on him as he walks.
     float pat = vKind < 0.5 ? floor(vKind * 10.0 + 0.5) : 0.0;
@@ -428,14 +430,14 @@ const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body
     c += skin * vC * vec3(0.10, 0.02, 0.0) * (1.0 - smoothstep(-0.2, 0.8, dot(n, vL)));
     // (Not on what faces the sky: a brim seen edge-on would light up like a lamp.)
     float flat_ = 1.0 - 0.85 * smoothstep(0.55, 0.9, n.y);
-    float edge = pow(1.0 - abs(dot(n, v)), 2.4) * smoothstep(-0.3, 0.5, n.y) * flat_;
+    float edge = pow(max(0.0, 1.0 - abs(dot(n, v))), 2.4) * smoothstep(-0.3, 0.5, n.y) * flat_;
     float sunny = smoothstep(-0.5, 0.6, dot(n, vL));
     c += rim * edge * 0.6 + (vC * 0.7 + 0.03) * edge * mix(vec3(0.35, 0.5, 0.85), vec3(1.2, 0.85, 0.5), sunny) * (1.0 - step(2.5, vKind));
     // (In a house's shadow. Looked up a step toward the sun, clear of the stand-in that casts for them.)
     c *= mix(vec3(1.0), SUN_SHADE, sunShade(vW, vW + sunWay * 1.4));
     c = mix(c, haze, 1.0 - exp(-max(length(vW.xz - mid.xy) - mid.z, 0.0) * thick));
     c *= 0.35 + 0.65 * smoothstep(fade.x, fade.y, near);
-    gl_FragColor = vec4(c, 1.0);
+    gl_FragColor = vec4(max(c, vec3(0.0)), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`,
