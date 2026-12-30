@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: next8, version: looks, n: 4, sha: f54dfc3170b37f8c02b6838b90b30a1df87bd51d, sha2: 09dc48bd1c2ee45003410bb264449f2df67b5753 }
+          - { kind: coralwalk, version: coral, n: 1, sha: 10bffb1189089f0de4eb980fd559450545029df9, sha2: 282e592ef58d1d6805364756d54e07c2b954adf2 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -188,6 +188,12 @@ jobs:
             mkdir -p "$RUNNER_TEMP/tour-$v"; ln -sfn "$d" "$RUNNER_TEMP/tour-$v/career"
             SEQ="career home|football career game|career home|football career game|career home|football career game|career home" bun tool/scripts/crash-rounds/tour.ts "$RUNNER_TEMP/tour-$v" "$pub" "$RUNNER_TEMP/shots/$v" 30 2>&1 | sed "s/^SUMMARY /SUMMARY $v /" | tee -a "$RUNNER_TEMP/tour.log"
           done
+      - name: Walk to Coral and Field
+        if: matrix.kind == 'coralwalk'
+        timeout-minutes: 40
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: bun tool/scripts/crash-rounds/coralwalk.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/street.log"
       - name: Faces
         if: matrix.kind == 'faces'
         timeout-minutes: 45
