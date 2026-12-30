@@ -11,6 +11,8 @@ import { RING, strike, XP_YARDS, type Pull } from "@/lib/rebuild/play/kick-hand"
 
 import type { Kit } from "./draw";
 import { KickByHand } from "./kick-by-hand";
+import { kickCam, type KickShot } from "./kick-cam";
+import { kickSet, type KickSet } from "./kick-set";
 import { kickUnit } from "./kick-unit";
 import { isSideways } from "./sideways";
 import type { Lineup } from "@/lib/rebuild/depth";
@@ -110,6 +112,7 @@ export function KickMeter({
     let st: Stage | null = null;
     let back: (() => void) | undefined;
     let raf = 0;
+    let set: KickSet | null = null;
     let cv = gl.current;
     const far = 110 - scene.yl; // yards from the line to the goalposts
     if (kind === "onside") return;
@@ -120,6 +123,13 @@ export function KickMeter({
       [st, cv, back] = [lent.stage, lent.canvas, lent.back];
       let prev = performance.now();
       let clock = 0;
+      // (By hand: the kick's own cameras, the net and the two officials under the posts.)
+      const shot: KickShot = { kind: dist <= XP_YARDS ? "xp" : "fg", from: -7, hang: dist <= XP_YARDS ? 1.2 : 1.9, posts: far, seed: scene.yl };
+      if (byHand) {
+        set = kickSet({ kind: "goal", y: far });
+        st.put3d(set.group, 20, 0);
+      }
+      let cut = -1;
       let called = false;
       let swung = false;
       let woundAt = 0;
@@ -161,13 +171,20 @@ export function KickMeter({
             ball.air = k < 1 ? { x0: 20, y0: -7, x1: endX, y1: endY, t, dur, peak, to: "", kind: "lob" } : null;
             camY = Math.min(-15 + Math.max(0, ball.y) * 0.4, Math.max(-15, far - 45));
           }
+          if (t > dur * (kind === "fg" ? 0.78 : 1) && !called) set?.say(res?.good ? "good" : "no");
           if (t > dur * (kind === "fg" ? 0.78 : 1) && !called && (called = true)) setCall(kind === "fg" ? (res?.good ? "IT'S GOOD" : res?.why === "short" ? "SHORT" : res?.why === "wide left" ? "WIDE LEFT" : "WIDE RIGHT") : `${Math.max(5, Math.min(75, net))}-YARD PUNT`);
           if (t > dur + (quick ? 0.4 : 0.9) && !f.sent) {
             f.sent = true;
             done.current(f.k);
           }
         }
-        st.aim({ fx: 20, fy: camY, back: 11, height: 8, ahead: 40, flip: false, lift: cv.clientWidth > cv.clientHeight ? 0 : f ? 40 : 170, speed: 3 }, dt, clock < 0.05);
+        if (byHand) {
+          const t = f ? f.t - 0.22 : -1;
+          const c = kickCam(shot, t <= 0 ? -1 : t, ball, undefined, { w: cv.clientWidth, h: cv.clientHeight });
+          st.aim(c.want, dt, c.cut !== cut);
+          cut = c.cut;
+          set?.tick(dt);
+        } else st.aim({ fx: 20, fy: camY, back: 11, height: 8, ahead: 40, flip: false, lift: cv.clientWidth > cv.clientHeight ? 0 : f ? 40 : 170, speed: 3 }, dt, clock < 0.05);
         st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o" }, dt);
       };
       raf = requestAnimationFrame(loop);
@@ -175,6 +192,8 @@ export function KickMeter({
     return () => {
       dead = true;
       cancelAnimationFrame(raf);
+      set?.group.removeFromParent();
+      set?.dispose();
       st = null;
       back?.();
     };
