@@ -246,20 +246,20 @@ export interface FigureLook {
 const f = (id: string, age: number, doing: string, body: [size: number, wide: number], pose: FigurePose, head: FigureHead, [skin, hair, shirt, legs, second, shoes]: readonly [string, string, string, string, string, string], night: FigureLook["night"], more: Pick<FigureLook, "bare" | "shorts" | "stern"> = {}): FigureLook => ({ id, age, doing, size: body[0], wide: body[1], pose, head, skin, hair, shirt, legs, second, shoes, night, ...more });
 
 export const FIGURES: readonly FigureLook[] = [
-  f("grandpa", 74, "Reads the menu", [0.93, 1.02], "pocket", "cap", ["#e5bb9d", "#c9c6c0", SAND, BROWN, TEAL, BROWN], { shirt: BRICK }),
+  f("grandpa", 74, "Reads the menu", [0.93, 1.02], "pocket", "cap", ["#e5bb9d", "#c9c6c0", "#69704a", BROWN, TEAL, BROWN], { shirt: BRICK }),
   f("sunhat", 63, "Feeds the gulls", [0.88, 1.08], "rail", "sun", ["#8d5a3c", "#77726c", ROSE, CREAM, SUN, WHITE], { shirt: TEAL, head: "bun" }, { bare: true }),
   f("skater", 16, "Films a trick", [0.95, 0.84], "film", "beanie", ["#ddae8d", "#94693a", WHITE, INK, CORAL, SUN], { shirt: OLIVE }, { bare: true }),
   f("twin-a", 8, "Drips ice cream", [0.66, 0.96], "fold", "big", ["#8d5a3c", "#241812", SUN, TEAL, WHITE, CORAL], { shirt: CORAL }, { bare: true, shorts: true }),
   f("twin-b", 8, "Wants another one", [0.65, 0.92], "pocket", "tail", ["#8d5a3c", "#241812", TEAL, CORAL, WHITE, SUN], { shirt: CREAM }, { bare: true, shorts: true }),
-  f("runner", 34, "Catches her breath", [0.96, 0.82], "rail", "tail", ["#c78d63", "#35231a", CORAL, NAVY, INK, SEA], { shirt: SEA }, { bare: true, shorts: true }),
+  f("runner", 34, "Catches her breath", [0.96, 0.82], "rail", "tail", ["#c78d63", "#35231a", "#1f8f95", NAVY, INK, SEA], { shirt: SEA }, { bare: true, shorts: true }),
   f("big-man", 41, "Laughs at everything", [1.03, 1.18], "fold", "bald", ["#7a4a33", "#15110f", SEA, DENIM, WHITE, BROWN], { shirt: NAVY }, { bare: true }),
   f("student", 20, "Studies on steps", [0.94, 0.9], "sitA", "long", ["#ecc9b0", "#8a4526", OLIVE, DENIM, CREAM, WHITE], { shirt: SUN }),
-  f("fisher", 58, "Minds two rods", [0.97, 1.12], "rail", "beanie", ["#ce9770", "#c9c6c0", NAVY, OLIVE, CREAM, INK], { shirt: SUN }, { stern: true }),
+  f("fisher", 58, "Minds two rods", [0.97, 1.12], "rail", "beanie", ["#ce9770", "#c9c6c0", NAVY, OLIVE, CREAM, INK], { shirt: "#8fd0cc" }, { stern: true }),
   f("nurse", 45, "Off night shift", [0.9, 1.04], "sitB", "bun", ["#9a6845", "#15110f", TEAL, TEAL, WHITE, WHITE], { shirt: CREAM }, { bare: true }),
-  f("hooper", 24, "Got next game", [1.09, 0.92], "pocket", "short", ["#6f442d", "#15110f", BRICK, INK, CREAM, CORAL], { shirt: SUN }, { bare: true, shorts: true }),
-  f("painter", 29, "Sizes up walls", [0.98, 0.88], "fold", "back", ["#d5a27c", "#4f3322", CREAM, SLATE, TEAL, BRICK], { shirt: ROSE }, { bare: true }),
+  f("hooper", 24, "Got next game", [1.09, 0.92], "pocket", "short", ["#6f442d", "#15110f", "#4a6f9e", INK, CREAM, CORAL], { shirt: SUN }, { bare: true, shorts: true }),
+  f("painter", 29, "Sizes up walls", [0.98, 0.88], "fold", "back", ["#d5a27c", "#4f3322", CREAM, SLATE, TEAL, BRICK], { shirt: "#8fd0cc" }, { bare: true }),
   f("mother", 37, "Counts the kids", [0.91, 0.98], "fold", "long", ["#7d4e34", "#241812", CREAM, BRICK, TEAL, SAND], { shirt: DENIM }, { bare: true }),
-  f("busker", 50, "Between two songs", [0.99, 0.95], "sitB", "sun", ["#bd8157", "#77726c", INK, SAND, BROWN, BRICK], { shirt: CORAL }),
-  f("teen", 14, "Pretends not looking", [0.87, 0.86], "pocket", "short", ["#ecc9b0", "#d9b878", ROSE, SLATE, WHITE, WHITE], { shirt: TEAL, head: "hood" }, { stern: true }),
-  f("shopkeeper", 66, "Airs his shop", [0.89, 1.16], "pocket", "bald", ["#c78d63", "#c9c6c0", BRICK, SAND, CREAM, INK], { shirt: OLIVE }),
+  f("busker", 50, "Between two songs", [0.99, 0.95], "sitB", "sun", ["#bd8157", "#77726c", INK, SAND, BROWN, BRICK], { shirt: "#1f8f95" }),
+  f("teen", 14, "Pretends not looking", [0.87, 0.86], "pocket", "short", ["#ecc9b0", "#d9b878", "#6b5a8e", SLATE, WHITE, WHITE], { shirt: TEAL, head: "hood" }, { stern: true }),
+  f("shopkeeper", 66, "Airs his shop", [0.89, 1.16], "pocket", "bald", ["#c78d63", "#c9c6c0", "#4a6f9e", SAND, CREAM, INK], { shirt: OLIVE }),
 ];

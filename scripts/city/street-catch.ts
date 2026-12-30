@@ -69,19 +69,20 @@ interface Throw {
 }
 /** The game's own one-handed overhand pass: how far into it the arm is back, and where the ball leaves the hand. */
 const PASS = "p_one", BACK = 8 / 21, GONE = 13 / 21;
-/** The ball is half again as large as the ones that fly about the street. */
-const BIG = 1.5;
+/** As large as the others that fly about the street: half again, it was as wide as the kid's chest. */
+const BIG = 1;
 
 /** A football, long and pointed, its nose along +z: brown leather, a white band by each end and the laces on top. */
 function football(night: boolean, keep: Keep): THREE.Group {
   const paint = (color: string) => keep(new THREE.MeshBasicMaterial({ color, toneMapped: false }));
   const LONG = 0.82, FAT = 0.4;
   const wide = (z: number) => FAT * Math.pow(Math.max(0, 1 - (z / LONG) ** 2), 0.9);
-  const skin = (a: number, b: number, out: number) =>
-    keep(new THREE.LatheGeometry(Array.from({ length: 13 }, (_, i) => a + ((b - a) * i) / 12).map((z) => new THREE.Vector2(wide(z) * out, z)), 14).rotateX(Math.PI / 2));
+  const skin = (a: number, b: number, out: number, from = 0, round = Math.PI * 2) =>
+    keep(new THREE.LatheGeometry(Array.from({ length: 13 }, (_, i) => a + ((b - a) * i) / 12).map((z) => new THREE.Vector2(wide(z) * out, z)), 14, from, round).rotateX(Math.PI / 2));
   const ball = new THREE.Group();
-  const leather = paint(night ? "#5c2a14" : "#6e3016"), white = paint(night ? "#d9d4c8" : "#fbf6ea");
-  ball.add(new THREE.Mesh(skin(-LONG, LONG, 1), leather), new THREE.Mesh(skin(0.42, 0.52, 1.03), white), new THREE.Mesh(skin(-0.52, -0.42, 1.03), white));
+  const leather = paint(night ? "#4a2110" : "#5a2712"), lit = paint(night ? "#7a3a1e" : "#94431f"), white = paint(night ? "#d9d4c8" : "#fbf6ea");
+  // (Lit from above and dark below, or it lies flat: a half each.)
+  ball.add(new THREE.Mesh(skin(-LONG, LONG, 1, Math.PI / 2, Math.PI), lit), new THREE.Mesh(skin(-LONG, LONG, 1, -Math.PI / 2, Math.PI), leather), new THREE.Mesh(skin(0.42, 0.52, 1.03), white), new THREE.Mesh(skin(-0.52, -0.42, 1.03), white));
   const lace = (w: number, l: number, z: number) => {
     const m = new THREE.Mesh(keep(new THREE.BoxGeometry(w, 0.04, l)), white);
     m.position.set(0, wide(z) + 0.012, z);
@@ -101,7 +102,7 @@ export function streetCatch(o: {
 }): Catch {
   const { keep } = o;
   const found = FIGURES.find((f) => f.id === "twin-a")!;
-  const look = { ...found, size: found.size * 1.15, shirt: "#f0b84a", night: { shirt: "#f0b84a" } };
+  const look = { ...found, size: found.size * 1.15, shirt: "#2f6fd0", night: { shirt: "#2f6fd0" } };
   const group = new THREE.Group();
   const figs = new CityFigures([{ look, x: HOME[0], y: 0, z: HOME[1], turn: 0, pose: "walk" }], o.light, keep, o.night, true);
   const ball = football(o.night, keep);

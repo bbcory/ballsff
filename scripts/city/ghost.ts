@@ -10,7 +10,7 @@ export const ghostAt = (x: number, y: number, z: number): void => void GHOST.val
 export const ghostOff = (): void => void (GHOST.value.w = 0);
 
 /** Nearer the camera than this (feet, to the middle of them) somebody is gone altogether, wherever in the picture. */
-export const BESIDE = 5.5;
+export const BESIDE = 4.3;
 /** How long it takes to go or to come back (seconds). */
 export const FADE = 0.22;
 /** The weave: a dot is drawn while the number is above it. At 0 none is, at 1 all are. */

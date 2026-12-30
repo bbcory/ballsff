@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { another, Cast, isWoman, kinOf, unlike } from "./cast";
+import { another, Cast, isWoman, kinOf, reads, unlike } from "./cast";
 import { FIGURES } from "./people";
 
 describe("nobody twice", () => {
@@ -19,5 +19,15 @@ describe("nobody twice", () => {
       const l = another(f, n);
       expect([l.age, l.pose, kinOf(l.id), isWoman(l.id), l.size < 0.8]).toEqual([f.age, f.pose, f.id, isWoman(f.id), f.size < 0.8]);
     }
+  });
+});
+
+describe("shirts", () => {
+  it("never read as bare skin", () => {
+    for (const f of FIGURES)
+      for (const l of [f, ...Array.from({ length: 200 }, (_, n) => another(f, n + 1))]) {
+        expect([l.id, reads(l.shirt, l.skin)]).toEqual([l.id, true]);
+        expect([l.id, reads(l.night.shirt, l.skin)]).toEqual([l.id, true]);
+      }
   });
 });
