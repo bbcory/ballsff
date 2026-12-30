@@ -38,7 +38,7 @@ try {
     await g.go("/rebuild/cf0", 2500);
   } else await g.go("/rebuild?at=career", 6000);
   const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(0).padStart(3);
-  let last = "", same = 0, turn = 0, named = false, plays = 0, gameAt = 0;
+  let last = "", same = 0, turn = 0, kicks = 0, named = false, plays = 0, gameAt = 0;
   while (Date.now() - t0 < Number(secs) * 1000) {
     const t = await words(g), key = t.replace(/\d+/g, "#").slice(0, 420), field = await g.eval<boolean>(GAME).catch(() => false);
     if (key !== last) {
@@ -62,6 +62,16 @@ try {
       if (process.argv.includes("ready")) (await g.tap("Use a ready-made player")), await sleep(900);
       named = true;
       continue;
+    }
+    // KICKS=1: the coach's fourth down switched on, and every kick photographed as it goes.
+    if (process.env.KICKS) {
+      await g.eval("import('/src/lib/career/nfl/engine/kicks.ts').then((m)=>void(m.KICKS.honest=true))").catch(() => undefined);
+      if (kicks < 4 && (await g.eval<boolean>("!!document.querySelector('[aria-label$=\"Tap to skip\"]')").catch(() => false))) {
+        kicks++;
+        for (let k = 0; k < 9; k++) await g.shot(`kick${kicks}-${k}`), await sleep(330);
+        console.log(`      ${at()}s kick ${kicks}: ${t.slice(0, 160)}`);
+        continue;
+      }
     }
     if (field) {
       if (!plays++) await g.eval(THUMBS).catch(() => undefined), (gameAt = Date.now());

@@ -348,9 +348,17 @@ export class CareerSession {
   private broke: (-1 | 1)[] = [];
   /** How the corners stood on him, newest first. */
   private stood: Stance[] = [];
+  /** Fourth down, and they are kicking it: the defense isn't asked either. */
+  private kicking = false;
   private asked(q: Question): string | null | undefined {
     // (The coach is asked before he is: a punt or a field goal is nobody's snap.)
-    if (q.kind === "fourth" && KICKS.honest && this.opts.kicks) return this.game.fourthDown();
+    if (q.kind === "fourth" && KICKS.honest && this.opts.kicks) {
+      const call = this.game.fourthDown();
+      this.kicking = call !== "go";
+      return call;
+    }
+    if (this.kicking && q.down === 4) return null;
+    this.kicking = false;
     if (q.kind !== "off" && q.kind !== "def") return null;
     if (q.off !== this.lastOff) {
       this.lastOff = q.off;
