@@ -606,6 +606,16 @@ export function wetFor(edge: number): Wet {
   };
 }
 /** THE ground's material, on every street: what was painted, the light on it, and close to, what years and weather do to it. */
+/** A small picture of chance, a number a dot: the ground reads its noise from it. Worked out anew for every dot of the screen, that was a sixth of a whole picture. */
+const chance = (): THREE.DataTexture => {
+  let k = 1;
+  const t = new THREE.DataTexture(Uint8Array.from({ length: 256 * 256 }, () => (k = (k * 48271) % 2147483647) >>> 8), 256, 256, THREE.RedFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+};
+
 /**
  * The road's own crisp things (Cory: "make the city look better"; the lower half of the picture was a blur): brick setts in the gutters and a
  * line that leads the eye, a different one each street. Drawn in the shader, so they're as sharp at his feet as the screen is, and cost no
@@ -636,6 +646,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         uHigh: daylight.high,
         uT: l.t ?? { value: 0 },
         paint: { value: paint },
+        chances: { value: keep(chance()) },
         fineX: { value: new THREE.Vector4(...fine.x) },
         fineZ: { value: new THREE.Vector4(...fine.z) },
         light: { value: light },
@@ -671,6 +682,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float bar1(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return max(q.x, q.y); }
       // (Fine noise goes to its mean where a grain of it is under a couple of dots: it would shimmer as he walks.)
+      uniform sampler2D chances;
       float vn(vec2 p);
       float vf(vec2 p) { float w = max(fwidth(p.x), fwidth(p.y)); return mix(vn(p), 0.5, smoothstep(0.3, 0.8, w)); }
       // (u to the right, v toward the top of the figure; 3.4 feet wide, 6.4 tall.)
@@ -684,7 +696,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         if (n == 4) return min(min(f, g), min(b, c));
         return min(min(min(a, f), min(g, c)), d);
       }
-      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return textureLod(chances, (i + f + 0.5) / 256.0, 0.0).r; }
       void main() {
         vec2 uv = (vW.xz - area.xy) / area.zw;
         vec4 pt = texture2D(paint, vec2(finer(uv.x, fineX), finer(uv.y, fineZ)));
