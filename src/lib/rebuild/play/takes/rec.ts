@@ -47,7 +47,7 @@ export const REC = {
   /** Make Them Miss. A spin takes nothing off his speed and is as good the second time; his other moves are worth less. With nobody this near (yards) it turns him into a stumble (seconds, share of his speed). */
   spin: { free: 1.25, wait: 0.7, others: 0.6, near: 3.4, stumbles: 0.7, slow: 0.55 },
   /** Catch and Go. RUN pressed in time: he keeps this much of his speed, has it safe in this share of the time, and for so many seconds he is this much faster than he ever is; a man near the ball gets it out so much more. */
-  go: { keeps: 1, safe: 0.3, risk: 0.2, bursts: 1, fast: 1.12 },
+  go: { keeps: 1, safe: 0.3, risk: 0.2, bursts: 1.2, fast: 1.16 },
   /** Sideline King. This near the line (yards) he is so much surer with a man on him, a ball so far past it is still his, and one off his hands counts only this share of how far; there he falls toward it: he keeps this much of his speed, and it takes him so much longer to turn. */
   sideline: { near: 7.5, out: 1.8, sure: 0.5, reach: 0.55, keeps: 0.15, drags: 0.35 },
 } as const;
