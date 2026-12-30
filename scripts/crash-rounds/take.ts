@@ -116,6 +116,8 @@ for (const [page, query] of STUTTER ? WHAT.filter((w) => !only || w[1].includes(
   const worst = (all: number[], i: number) => Math.round(Math.max(0, ...all.slice(Math.max(0, i - 30), i + 31)));
   const usual = (all: number[]) => { const m: number[] = []; for (let i = 120; i + 61 <= all.length; i += 61) m.push(Math.max(...all.slice(i, i + 61))); m.sort((a, b) => a - b); return Math.round(m[m.length >> 1] ?? 0); };
   console.log(`SUMMARY stutter ${name}: ${on.at.slice(0, 2).map((i, n) => `moment ${n + 1} (picture ${i}): longest ${worst(on.ms, i)} ms, without takeover ${worst(off.ms, i)} ms`).join("; ")}; usual longest in any second ${usual(on.ms)} ms (without ${usual(off.ms)} ms)`);
+  const early = (all: number[]) => `${Math.round(Math.max(0, ...all.slice(0, 120)))} ms (next longest ${Math.round([...all.slice(0, 120)].sort((a, b) => b - a)[1] ?? 0)})`;
+  console.log(`SUMMARY stutter ${name}: first two seconds of the first down (it lights there): longest ${early(on.ms)}, without takeover ${early(off.ms)}`);
 }
 // (STEPS=1, basketball: a game with a takeover's page, on the real clock, its frames made slow until the court lowers its quality.)
 if (process.env["STEPS"] && !foot) {

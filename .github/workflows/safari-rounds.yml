@@ -14,7 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: stutter-basketball-2, n: 1, sport: basketball, stutter: 1, only: hot.def, sha: 86884c7fb8cc0f30e739ca7372559604e4e6daf9 }
+          - { kind: takes, version: blitz-warm, n: 1, sport: football, stutter: 1, only: hot.blitz, sha: 84ca3b06bcd3fe46b5f1c6a49be8d01045ff805b }
+          - { kind: takes, version: blitz-warm, n: 2, sport: football, stutter: 1, only: hot.blitz, sha: 84ca3b06bcd3fe46b5f1c6a49be8d01045ff805b }
+          - { kind: takes, version: blitz-unwarmed, n: 1, sport: football, stutter: 1, only: hot.blitz, sha: b2f7bb7d58b0de7279c2fe2bb2a7a37337bf8de4 }
     steps:
       - uses: actions/checkout@v4
         with:
