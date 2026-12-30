@@ -16,11 +16,11 @@ import { atGate, FIELD_GROUND, goesInLot, LOT_OUT, groundAt, lineAt, SEAT } from
 import { F_SUN, fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { softFor, softStreet, softly } from "./soft";
-import { across, bent, leaves, MEET, saysWay, shadersOf, town, within } from "./town";
+import { across, bent, leaves, MEET, saysWay, shadersOf, town, waiter, within } from "./town";
 import { offChip, throwOut } from "./room-ready";
 import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
-import { touching } from "./strollers";
+import { touching, SOMEBODY } from "./strollers";
 import { ghostAt } from "./ghost";
 import { backOf, camOf, youWalk, turned, UP_TIP } from "./you-walk";
 import { skateboard } from "./board-street";
@@ -147,7 +147,7 @@ const hour = make("button", BTN + "right:max(12px,env(safe-area-inset-right));to
 const label = () => (hour.textContent = now.night ? "Day" : "Night");
 if (!town.on) label();
 if (town.on) hour.style.display = "none";
-const sign = make("div", `position:fixed;z-index:8;left:50%;top:${SIGN_TOP};transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap`);
+const sign = make("div", `position:fixed;z-index:8;left:50%;top:${SIGN_TOP};transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(16,18,26,.86);color:#fff;font:700 15px system-ui,sans-serif;display:none;pointer-events:none;width:max-content;max-width:calc(100vw - 132px);text-align:center`);
 const dim = make("div", "position:fixed;inset:0;z-index:7;background:#0d1320;opacity:0;pointer-events:none;transition:opacity .3s;display:flex;align-items:center;justify-content:center;color:#f3e6cc;font:700 20px system-ui,sans-serif");
 dim.textContent = "Opening the Lot";
 
@@ -176,6 +176,7 @@ const lotTale = new ElsewhereTale("THE LOT", {
   },
 });
 /** One step of everything: him by the thumb, the camera behind him, the ring. */
+const atEnd = waiter();
 function stride(dt: number, t: number) {
   const p = hand.push();
   if (lotTale.step(dt, p.much === 0 && !me.away && !now.part.catching.playing())) return;
@@ -186,9 +187,9 @@ function stride(dt: number, t: number) {
   const view = hand.view(dt);
   if (!q.has("yaw")) me.yaw = view.yaw;
   const want = hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
-  const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: 0.9 }));
+  const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }));
   // (They go round him: strollers.ts.)
-  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), ...walkers.filter((w) => !touching(w, me))];
+  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), ...walkers.filter((w) => !touching(w, me))];
   const [kx, kz] = now.part.catching.kid();
   all.push({ name: "the kid", x: kx, z: kz, r: 0.9 });
   let went = 0;
@@ -231,13 +232,16 @@ function stride(dt: number, t: number) {
   const mixed = (a: readonly number[], b: readonly number[]) => a.map((v, i) => v + (b[i]! - v) * k) as [number, number, number];
   now.cam.position.set(...mixed(c.from, [me.x + 2.8, y + 7.6, me.z + 10.5]));
   now.cam.lookAt(...mixed(c.to, [me.x + 0.6, y + 3.6 - (Ht > W ? 6 : 0), me.z - 20]));
-  if (town.on) {
-    if (leaves("field", me.z)) return void ((sign.textContent = ""), (sign.style.display = "none"), town.cross("coral", me.x, held.on ? held.by : null));
+  // (Over only once Coral Street stands: town.ts waiter.)
+  const shut = town.on && me.z > MEET.field.out - 1 ? atEnd(town.there.coral?.() !== false, performance.now()) : "over";
+  if (town.on && leaves("field", me.z)) {
+    if (shut !== "over") me.z = MEET.field.out;
+    else return void ((sign.textContent = ""), (sign.style.display = "none"), town.cross("coral", me.x, held.on ? held.by : null));
   }
   const at = atGate(me.x, me.z);
   if (at !== me.ring) (me.ring = at), (go.style.display = at ? "block" : "none");
   // (The gate's sign is its handle too, as at the other doors.)
-  const asks = at ? "THE LOT" : lotTale.sign() ? lotTale.sign() : town.on ? saysWay("field", me.x, me.z, me.heading, () => true) : "";
+  const asks = at ? "THE LOT" : lotTale.sign() ? lotTale.sign() : town.on ? saysWay("field", me.x, me.z, me.heading, () => town.there.coral?.() !== false, shut === "long") : "";
   if (sign.textContent !== asks) {
     (sign.textContent = asks), (sign.style.display = asks ? "block" : "none");
     // (The way on is said for three seconds; the gate's words stay while he is at it.)
@@ -304,7 +308,7 @@ if (town.on) {
     skate?.over();
     fits();
     if (Number.isFinite(x)) {
-      const [ax, az] = putAt(across(x), MEET.field.into, now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: 0.9 })), (a, b, more) => free(a, b, more, FIELD_GROUND));
+      const [ax, az] = putAt(across(x), MEET.field.into, now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), (a, b, more) => free(a, b, more, FIELD_GROUND));
       Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back, ring: false });
     }
     hand.look(Math.PI);

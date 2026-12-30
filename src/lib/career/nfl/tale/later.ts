@@ -175,6 +175,30 @@ export const lastHome = (n: TaleNow, inWeek?: number): boolean => {
 };
 /** The club he was with last season, too: whoever works there knows him. */
 export const sameClub: Test = (n) => { const h = W(n).hist.filter((x) => x.stage === "pro").at(-1), t = mine(n)?.t ?? -1; return !!h && t >= 0 && lg(n)?.teams?.[t]?.ab === h.ab; };
+/** Who speaks in a scene, or is seen in it, of these. */
+const with_ = (m: Moment, ids: readonly string[], names: RegExp) => [...m.lines, ...(m.choices ?? []).flatMap((c) => c.lines ?? [])].some((l) => ids.includes(l.who) || (l.who === "narrator" && typeof l.t === "string" && names.test(l.t)));
+/** Is he where he was when the first of these scenes came: that season's club? (Not met yet: then he meets them here. Let go: by that club.) */
+const where = (met: readonly string[]): Test => (n) => {
+  const first = Math.min(...met.map((id) => n.tale.seen[id]?.at ?? Infinity)), own = W(n).hist.filter((x) => x.stage === "pro");
+  const club = Number.isFinite(first) ? own.slice(Math.max(0, own.length - n.save.facts.filter((f) => f.k === "season.over" && f.at > first).length)).find((x) => x.ab !== "FA")?.ab : undefined;
+  if (!club) return true;
+  const teams = lg(n)?.teams ?? [], t = mine(n)?.t ?? -1;
+  if (t >= 0) return teams[t]?.ab === club;
+  const by = n.save.facts.filter((f) => f.k === "cut" && f.t).at(-1)?.t, name = teams.find((x) => x.ab === club)?.n;
+  return !by || !name || by.endsWith(` ${name}`);
+};
+/**
+ * Coaches and the man who does the helmets work for a club: when he goes to another one, they stay. So does his lineman, except away from the job (a call, home, the Lot).
+ * `all`: every scene there is, for the day each of them was met.
+ */
+export function clubFolk(list: Moment[], all_: readonly Moment[] = list): Moment[] {
+  const [staff, line] = [["mulgrew", "hollings", "harold"], ["Dooley", "dooley"]], [STAFF, LINE] = [/\b(Mulgrew|Hollings|Harold)\b/, /\bDooley\b/];
+  const [theirs, his] = [where(all_.filter((m) => with_(m, staff, STAFF)).map((m) => m.id)), where(all_.filter((m) => with_(m, line, LINE)).map((m) => m.id))];
+  return list.map((m) => {
+    const at = [...(with_(m, staff, STAFF) ? [theirs] : []), ...(with_(m, line, LINE) && m.place !== "home" && m.kind !== "phone" ? [his] : [])];
+    return at.length ? { ...m, if: all(m.if, ...at) } : m;
+  });
+}
 export const onRoster = (n: TaleNow, id: string) => onTeam(n, man(id)(n));
 /** So many seasons have ended since that scene. */
 export const summers = (id: string, k: number): Test => (n) => { const x = n.tale.seen[id]; return !!x && n.save.facts.filter((f) => f.k === "season.over" && f.at > x.at).length >= k; };
