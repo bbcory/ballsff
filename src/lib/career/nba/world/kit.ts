@@ -16,7 +16,7 @@ import type { CareerPlayer, GameAsk, GameResult, Now, Person, SeasonView, WorldK
 import { ballot, collegeAct, collegeAsk, collegePlayed, collegeRole, collegeTodos, confStandings, NON_WEEKS, NT_ROUND, posCoachWord, roundName, startCollege, WEEKS } from "./college";
 import { AGENTS, draftView, logMock, preAct, preTodos, showAsk, showPlayed, startPre } from "./draft";
 import { GEAR } from "./gear";
-import { goingTo, hsAct, hsAsk, hsPlayed, inRegional, hsTodos, ORIGINS, standingOf, startHs, starsOf } from "./hs";
+import { goingTo, hsAct, hsAsk, hsPlayed, inRegional, moreGames, hsTodos, ORIGINS, standingOf, startHs, starsOf } from "./hs";
 import { nameAfterCollege, OPEN } from "../../prospect";
 import { isStar, runLeague, startLeague, syncMe, teamView } from "./league";
 import { madeName, proCoach, YEAR } from "./people";
@@ -243,7 +243,10 @@ export const kit: WorldKit<HoopsWorld> = {
     return w;
   },
 
-  mend: (w, p) => fitNumbers(w, p.num),
+  mend: (w, p) => {
+    fitNumbers(w, p.num);
+    moreGames(w, p);
+  },
 
   card(w, p) {
     const n = this.now(w, p);

@@ -9,9 +9,9 @@ import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../co
 import { fullMate, makeMate, madeName, needAt, schoolRoster, STYLE_TEXT, makeCoach, type Mate } from "./people";
 import { ceiling, mePlayer, overall } from "./ratings";
 import { benched, oppId, oppSeed, seatHs } from "../tale/world";
-import { CONFS, near, SCHOOLS } from "./schools";
+import { CONFS, near, schoolAb, SCHOOLS } from "./schools";
 import { GROWTH } from "../engine/growth";
-import { fansFor, nameLine, nameOf, nightOf, OFFERS, OPEN, poorNight, PROSPECT, starsFrom } from "../../prospect";
+import { didOf, fansFor, nameLine, nameOf, nightOf, OFFERS, offersBy, offersNew, OPEN, poorNight, PROSPECT, starsFrom, starsOver, type Night } from "../../prospect";
 import { type HoopsWorld, type HsState, type Log, type Offer } from "./state";
 import { choiceTodo, doChoice, drillDone, drillTodo, fans, goalsFor, roleOn, side, train, trust } from "./week";
 
@@ -51,7 +51,7 @@ export function startHs(w: HoopsWorld, p: CareerPlayer) {
     school: `${town} High`,
     c: hue[0]![0],
     c2: hue[0]![1],
-    games: STR.map((str, i) => ({ opp: names[i]!, ab: names[i]!.replace(/[^A-Z]/gi, "").slice(0, 4).toUpperCase(), c: hue[1 + i]![0], c2: hue[1 + i]![1], str: str + Math.round(rng.normal() * 1.5), home: i !== 1 && i !== 4, note: NOTES[i]! })).filter((_, i) => !w.short || i === 0 || i === STR.length - 1),
+    games: STR.map((str, i) => ({ opp: names[i]!, ab: names[i]!.replace(/[^A-Z]/gi, "").slice(0, 4).toUpperCase(), c: hue[1 + i]![0], c2: hue[1 + i]![1], str: str + Math.round(rng.normal() * 1.5), home: i !== 1 && i !== 4, note: NOTES[i]! })).filter((_, i) => !w.short || offersNew() || i === 0 || i === STR.length - 1),
     mates,
     coach: madeName(rng),
     trust: w.origin === "coachkid" ? 72 : 60,
@@ -106,10 +106,12 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
   const due = OFFERS[starsOf(hs.rs) as 2]! * (played > 1 ? 1 : 0.5);
   // (A D or an F brings none: what he held before it stays.)
   const last = w.prospect?.nights.at(-1), poor = poorNight(last);
-  const goal = isOpen(w) ? (poor ? Math.min(due, last!.had!) : due) : early || Math.min(14, Math.round((played * (w.short ? 2.5 : 1) + 1) * (0.8 + starsOf(hs.rs) * 0.42)));
+  const newRule = isOpen(w) && offersNew();
+  const goal = newRule ? offersBy(starsOf(hs.rs), w.prospect?.nights.length ?? 0, hs.games.length) : isOpen(w) ? (poor ? Math.min(due, last!.had!) : due) : early || Math.min(14, Math.round((played * (w.short ? 2.5 : 1) + 1) * (0.8 + starsOf(hs.rs) * 0.42)));
   const fresh: Offer[] = [];
   for (const x of list) {
-    if (hs.offers.length + fresh.length >= goal || fresh.length >= (isOpen(w) ? 8 : 4) || x.v < 0.42) break;
+    if (hs.offers.length + fresh.length >= goal || fresh.length >= (newRule ? 12 : isOpen(w) ? 8 : 4) || x.v < (newRule ? 0.3 : 0.42)) break;
+    if (hs.pulled?.includes(x.s)) continue;
     fresh.push({ s: x.s, hot: clamp(x.v, 0, 1), need: x.need, role: roleAt(w, p, x.s) });
   }
   // One call a week comes from a school where he'd play right away, so choosing is a real choice: the name or the minutes.
@@ -129,7 +131,60 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
     hs.offers.push(o);
     log?.fact("offer", SCHOOLS[o.s]!.name, `${SCHOOLS[o.s]!.name} offered a scholarship`);
   }
+  if (newRule && log) courtNews(w, hs, list.map((x) => x.s), log);
   if (fresh.length) log?.note(fresh.length === 1 ? `A college wants you: ${SCHOOLS[fresh[0]!.s]!.name} has offered you a place. You choose one on signing day.` : `Colleges want you: ${fresh.slice(0, 4).map((o) => SCHOOLS[o.s]!.name).join(", ")}${fresh.length > 4 ? ` and ${fresh.length - 4} more` : ""} have each offered you a place. You choose one on signing day.`);
+}
+
+/** What else is going on with the schools after a game, each said with its reason (new offers rule). */
+function courtNews(w: HoopsWorld, hs: HsState, list: number[], log: Log) {
+  const played = hs.games.filter((g) => g.res).length, total = hs.games.length;
+  const held = (s: number) => hs.offers.some((o) => o.s === s);
+  if (played === 2) {
+    const two = hs.offers.map((o) => [o.s, SCHOOLS[o.s]!.rival ? schoolAb(SCHOOLS[o.s]!.rival!)?.i : undefined] as const).find(([, r]) => r !== undefined && held(r));
+    if (two) log.note(`${SCHOOLS[two[0]]!.name} and ${SCHOOLS[two[1]!]!.name} both offered. They're rivals, and each knows about the other.`);
+  }
+  if (played === total - 1 && hs.offers.length >= 10) {
+    const gone = hs.offers.filter((o) => !o.visited && !o.say && !hs.top3.includes(o.s) && !hs.kept?.includes(o.s)).sort((a, b) => a.hot - b.hot || a.s - b.s)[0];
+    if (gone) {
+      hs.offers.splice(hs.offers.indexOf(gone), 1);
+      (hs.pulled ??= []).push(gone.s);
+      log.note(`${SCHOOLS[gone.s]!.name} pulled their offer. Another kid at your spot committed.`);
+    }
+  }
+  if (played < total) {
+    const next = list.filter((s) => !held(s) && !hs.pulled?.includes(s)).sort((a, b) => SCHOOLS[b]!.pr - SCHOOLS[a]!.pr)[0];
+    if (next !== undefined) log.note(`${SCHOOLS[next]!.name} wants one more look before they offer.`);
+  }
+}
+
+/** His stars over every night, on the basketball scale (starsOf reads it back as the same star). */
+const rsOf = (stars: number) => clamp(24 + (stars - 2) * 23, 8, 99);
+const nightDone = (p: CareerPlayer, stats: Record<string, number>, won: boolean, str: number): Pick<Night, "did" | "won" | "opp"> => ({ did: didOf("nba", p.pos, stats), won, opp: str - 52 });
+
+/**
+ * A high school career already under way, not signed, taken onto the new rule as it is opened: a short season gets its missing games,
+ * and the ones he played are judged again. The save keeps his totals, not each box score, so each old night is judged on his average.
+ * His stars and offers only go up.
+ */
+export function moreGames(w: HoopsWorld, p: CareerPlayer) {
+  const hs = w.hs;
+  if (!offersNew() || w.stage !== "hs" || !hs || !isOpen(w) || hs.step === "signed" || hs.games.length >= STR.length) return;
+  const rng = makeRng(mixSeed(w.seed, "more-hs"));
+  const used = new Set(hs.games.map((g) => g.opp));
+  const names = rng.shuffle(MASCOT.filter((m) => !used.has(m)));
+  const hue = rng.shuffle(HUES);
+  const more: HsState["games"] = STR.slice(1, -1).map((str, i) => ({ opp: names[i]!, ab: names[i]!.replace(/[^A-Z]/gi, "").slice(0, 4).toUpperCase(), c: hue[i]![0], c2: hue[i]![1], str: str + Math.round(rng.normal() * 1.5), home: i !== 0, note: NOTES[i + 1]! }));
+  // (The regional final stays last: the new nights go in ahead of it, or after it once it is played.)
+  const after = hs.games.every((g) => g.res) ? hs.games.length : hs.games.length - 1;
+  hs.games.splice(after, 0, ...more);
+  hs.kept = hs.offers.map((o) => o.s);
+  if (hs.step !== "games") (hs.step = "games"), (hs.top3 = []);
+  const nights = w.prospect?.nights ?? [];
+  if (!nights.length) return;
+  const line = Object.fromEntries(Object.entries(hs.stats ?? {}).map(([k, v]) => [k, v / Math.max(1, hs.gp ?? 1)]));
+  hs.games.filter((g) => g.res).forEach((g, i) => nights[i] && Object.assign(nights[i]!, nightDone(p, line, g.res![0] > g.res![1], g.str)));
+  delete w.prospect!.id;
+  hs.rs = Math.max(hs.rs, rsOf(starsOver(nights)));
 }
 
 /**
@@ -299,7 +354,12 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   // (Shots fall easier for a good thumb than they do in a simulated game, so a night played by hand is held to more.)
   const par = r.mode === "sim" ? [58, 16] : [66, 27];
   const scout = (r.grade - par[0]!) * 0.2 + clamp((r.stats["pts"] ?? 0) - par[1]!, -8, 22) * 0.24 + (r.won ? 1 : -0.5);
-  if (isOpen(w)) {
+  if (isOpen(w) && offersNew()) {
+    const night: Night = { ...nightOf("nba", p.pos, r, GROWTH.hand), ...nightDone(p, r.stats, r.won, g.str) };
+    const nights = (w.prospect ??= { nights: [] }).nights;
+    nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length } : night);
+    hs.rs = rsOf(starsOver(nights));
+  } else if (isOpen(w)) {
     const night = nightOf("nba", p.pos, r, GROWTH.hand);
     (w.prospect ??= { nights: [] }).nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length } : night);
     hs.rs = clamp(hs.rs + starsFrom(night) * START.per, 8, 99);
