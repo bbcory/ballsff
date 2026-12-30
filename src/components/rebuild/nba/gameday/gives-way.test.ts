@@ -47,6 +47,18 @@ describe("nobody is drawn inside the man with the ball", () => {
       expect(x + g.x).toBeGreaterThan(1.7);
     }
   });
+  it("draws a man who lunges beside him back by what his lean takes, smoothly, and nobody else", () => {
+    const g = new GivesWay();
+    let was = 0;
+    for (let t = 0; t < 40; t++) {
+      const lean = Math.min(0.7, t * 0.06);
+      const x = 2.2 - lean + g.reels({ x: 2.2 - lean, z: 0 }, { x: 0, z: 0 }, DT, false).x;
+      if (t) expect(Math.abs(x - was)).toBeLessThan(0.12);
+      was = x;
+    }
+    expect(was).toBeGreaterThan(2.1);
+    expect(g.reels({ x: 1.5, z: 0 }, null, DT, false)).toEqual({ x: 0, z: 0 });
+  });
   it("knows a man who is in front of him again from one who is left behind", () => {
     const h = { x: 0, z: 0, vx: 0, vz: -10 };
     expect(stillAhead({ x: 0, z: -2.3 }, { x: 2, z: 0 }, h)).toBe(true);

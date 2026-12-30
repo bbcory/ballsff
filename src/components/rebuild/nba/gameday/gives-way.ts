@@ -13,6 +13,9 @@ export const GIVES = {
   /** Seen coming this long before. */
   soon: 0.3,
   most: 2.8,
+  /** Off balance beside him (a lunge, a stumble): his body no nearer than this, and drawn back by so much at the most. */
+  reel: 2.15,
+  drawn: 0.9,
   /** Slower than this he runs by nobody. */
   runs: 3,
   quick: 17,
@@ -68,6 +71,16 @@ export class GivesWay {
     // (Straight to it: what it makes up for is eased already.)
     [this.x, this.z, this.vx, this.vz] = [ax * by, az * by, 0, 0];
     this.yaw *= Math.exp(-dt * GIVES.back);
+  }
+  private reeling = 0;
+  /** Off balance, his move carries his body a stride from where his feet are: not into the man with the ball (`h`: his chest as drawn; `me`: his own). What to add. */
+  reels(me: Spot, h: Spot | null, dt: number, snap: boolean): Spot {
+    this.reeling = snap ? 0 : this.reeling + ((h ? 1 : 0) - this.reeling) * (1 - Math.exp(-dt * 30));
+    const [dx, dz] = h ? [me.x - h.x, me.z - h.z] : [0, 0];
+    const d = Math.hypot(dx, dz);
+    if (!h || d < 0.05 || d >= GIVES.reel) return { x: 0, z: 0 };
+    const by = (Math.min(GIVES.drawn, GIVES.reel - d) * this.reeling) / d;
+    return { x: dx * by, z: dz * by };
   }
   private axis = { x: 1, z: 0 };
   /** As he goes up, (x, z) from him: beside him if he comes from behind, or else where he stands. */

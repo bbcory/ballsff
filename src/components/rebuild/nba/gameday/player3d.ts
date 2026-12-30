@@ -95,7 +95,7 @@ export interface RigCtx {
   /** What is on its way to him was thrown up for him to finish. */
   lob?: boolean;
   /** The other team's man with the ball and how he is going (scene feet): nobody is drawn inside him. */
-  runs?: { x: number; z: number; vx: number; vz: number; ball: THREE.Vector3 } | null;
+  runs?: { x: number; z: number; vx: number; vz: number; ball: THREE.Vector3; chest: THREE.Vector3 } | null;
   /** Where a pass that is on its way to him is going to be caught. */
   meet?: THREE.Vector3 | undefined;
   /** The rim the offense is attacking. */
@@ -3086,6 +3086,9 @@ export class Rig {
   hipsAt(out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.bones[BI.hips]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.5);
   }
+  chestAt(out: THREE.Vector3): THREE.Vector3 {
+    return this.ath ? this.ath.bones[BI.chest]!.getWorldPosition(out) : this.hipsAt(out);
+  }
   headAt(out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.bones[BI.head]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.87);
   }
@@ -3170,9 +3173,13 @@ export class Rig {
   }
   /** How far his hips were from his spot in the last picture (his move carries them). */
   readonly hipOff = new THREE.Vector2();
+  private get reeling() {
+    return !this.rooted && !this.rise && !!this.ath?.playing?.startsWith("x_");
+  }
   keepsHips() {
-    if (!this.rooted && !this.rise) return void this.hipOff.set(0, 0);
-    const h = this.hipsAt(_bp1);
+    if (!this.rooted && !this.rise && !this.reeling) return void this.hipOff.set(0, 0);
+    // (Off balance he leans: it is his chest that gets there first.)
+    const h = this.reeling ? this.chestAt(_bp1) : this.hipsAt(_bp1);
     this.hipOff.set(h.x - this.root.position.x, h.z - this.root.position.z).clampLength(0, 1.5);
   }
   /** Nobody is drawn inside the man with the ball: beaten he steps out of his way, up in the air he stays on his own side of him (gives-way.ts). */
@@ -3189,6 +3196,9 @@ export class Rig {
     else g.run(me, !cx.has && !e.down && this.rooted && this.rooted.hold === undefined ? (cx.runs ?? null) : null, this.gameAt, dt, snap);
     p.x += g.x;
     p.z += g.z;
+    const reel = g.reels({ x: me.x + g.x, z: me.z + g.z }, this.reeling && cx.runs && !cx.has && !e.down ? cx.runs.chest : null, dt, snap);
+    p.x += reel.x;
+    p.z += reel.z;
     this.root.rotation.y += g.yaw;
   }
   private leanOut(e: Ent, cx: RigCtx, dt: number, snap: boolean) {
