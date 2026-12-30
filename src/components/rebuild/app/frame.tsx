@@ -2,7 +2,6 @@
  * What makes Rebuild move like an app: the floating tab bar, the header, pages that slide in over
  * the one you were on, and the shelf of franchises. Used by the front screens and inside a franchise.
  */
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -175,7 +174,7 @@ export function Shelf({ sport, saves, onOpen, onDelete, onNew, wait = false, not
         </button>
       )}
       <p className="mt-3 text-center text-[12px] leading-snug text-muted-foreground">
-        {free < 0 ? "All three spots are full. Delete one to start another." : `${saves.length - mine.length} of ${saves.length} ${arcadeOn() ? "save spots free" : "spots open"}.`} {arcadeOn() ? "Saved" : "Kept"} on this phone.
+        {free < 0 ? "All three spots are full. Delete one to start another." : `${saves.length - mine.length} of ${saves.length} save spots free.`} Saved on this phone.
       </p>
       {note}
       {menu && (
