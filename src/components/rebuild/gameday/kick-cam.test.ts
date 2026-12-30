@@ -38,6 +38,8 @@ describe("the kick cameras", () => {
     const lost: string[] = [];
     for (const m of moments())
       for (const s of SCREENS) {
+        // (Once it is there or not, the picture is of the two men who did it.)
+        if (m.name === "after") continue;
         // (The stage's own lens: stage3d.ts.)
         const aspect = s.w / s.h, hf = aspect < 1 ? 54 : 82;
         const vf = Math.max(30, Math.min(96, (2 * Math.atan(Math.tan((hf * Math.PI) / 360) / aspect) * 180) / Math.PI));

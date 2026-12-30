@@ -154,6 +154,7 @@ export function KickMeter({
       }
       let cut = -1;
       let called = false;
+      let cheered: unknown = null;
       let swung = false;
       let woundAt = 0;
       const kick = punting ? "punt" : xp ? "xp" : "fg", K = fake.byId.get("K"), H = fake.byId.get("H");
@@ -235,9 +236,11 @@ export function KickMeter({
               R.y = from.y + (endY - from.y) * k;
             }
           }
-          if (kind === "fg" && t > dur * 0.78 && !called && f === mine) (set?.say(res?.good ? "good" : "no"), team && st.kickDone(!!res?.good, !xp));
+          if (kind === "fg" && t > dur * 0.78 && !called && f === mine) set?.say(res?.good ? "good" : "no");
+          // (By hand the camera goes after the ball: he and the holder make what they do of it once it is back on them.)
+          if (kind === "fg" && team && t > dur * (byHand ? 0.95 : 0.78) && cheered !== f && f === mine) (cheered = f), st.kickDone(!!res?.good, !xp);
           if (t > dur * (kind === "fg" ? 0.78 : 1) && !called && f === mine && (called = true)) setCall(kind === "fg" ? (res?.good ? "IT'S GOOD" : res?.why === "short" ? "SHORT" : res?.why === "wide left" ? "WIDE LEFT" : "WIDE RIGHT") : hit?.touchback ? "TOUCHBACK" : `${Math.max(5, Math.min(75, net))}-YARD PUNT`);
-          if (t > dur + (quick ? 0.4 : 0.9) && !f.sent && f === mine) {
+          if (t > dur + (quick ? 0.4 : byHand && kind === "fg" ? 1.8 : 0.9) && !f.sent && f === mine) {
             f.sent = true;
             done.current(f.k, punting ? wayRef.current : undefined);
           }
@@ -302,7 +305,7 @@ export function KickMeter({
     <div className={`fixed inset-0 z-[60] flex flex-col justify-end p-4 ${wide ? "items-end pr-[calc(1rem+var(--side-r,0px))]" : "items-center"} pb-[calc(1rem+var(--safe-bottom,0px))] ${has3d ? "bg-background" : "bg-background/80"}`} style={{ touchAction: "none" }}>
       {has3d && <canvas ref={gl} className="absolute inset-0 block h-full w-full" />}
       {call && (
-        <div className="pointer-events-none absolute inset-x-0 top-[22%] flex justify-center">
+        <div className={`pointer-events-none absolute inset-x-0 flex justify-center ${byHand ? "bottom-[calc(1rem+var(--safe-bottom,0px))]" : "top-[22%]"}`}>
           <span className="animate-in zoom-in-75 fade-in rounded-2xl bg-background/85 px-5 py-2 font-display text-4xl duration-200">{call}</span>
         </div>
       )}

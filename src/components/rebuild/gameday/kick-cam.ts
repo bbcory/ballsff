@@ -10,7 +10,7 @@ import type { CamWant } from "./stage3d";
 export const KICK_CAMS = { on: false };
 
 export type CamKind = "fg" | "xp" | "punt" | "kickoff" | "onside";
-export type CutName = "behind" | "flight" | "side" | "posts" | "returner";
+export type CutName = "behind" | "flight" | "side" | "posts" | "returner" | "after";
 
 export interface KickShot {
   kind: CamKind;
@@ -55,7 +55,7 @@ export const SCRIPTS: Record<CamKind, readonly (readonly (readonly [number, CutN
 /** Which cut at `t` seconds after the foot (before it: below nothing). */
 export function cutAt(s: KickShot, t: number): { name: CutName; cut: number } {
   // (It is through, or it isn't: back to the two of them, whole, for what they make of it.)
-  if (atGoal(s.kind) && t > s.hang * 0.95) return { name: "behind", cut: 9 };
+  if (atGoal(s.kind) && t > s.hang * 0.95) return { name: "after", cut: 9 };
   const all = SCRIPTS[s.kind], script = all[Math.abs(Math.trunc(s.seed)) % all.length]!;
   let cut = 0;
   for (let i = 1; i < script.length; i++) if (t >= script[i]![0] * s.hang) cut = i;
@@ -69,10 +69,12 @@ const atGoal = (k: CamKind) => k === "fg" || k === "xp";
 /** The camera for this moment. `man`: who is under it (punt, kickoff). A new `cut` is a new shot: snap to it. */
 export function kickCam(s: KickShot, t: number, ball: Spot, man?: { x: number; y: number }, /** The picture's size: without it nothing is shifted. */ screen?: { w: number; h: number }): { want: CamWant; cut: number; name: CutName } {
   const { name, cut } = cutAt(s, t);
-  if (cut === 9) t = -1;
   const want = (w: Partial<CamWant> & Pick<CamWant, "fx" | "fy" | "back" | "height" | "ahead">): CamWant => ({ pan: 1, flip: false, lift: 0, speed: 12, lookUp: 0, ...w });
   let w: CamWant;
-  if (name === "behind") {
+  if (name === "after") {
+    // (From six yards to his left, low: from behind, the holder stands in front of what he does.)
+    w = want({ fx: 20, fy: s.from - 0.6, back: 6, height: 2.3, ahead: 0, orbit: -Math.PI / 2, round: true, lookUp: 1.1 });
+  } else if (name === "behind") {
     // (Over the men behind the line, looking where it goes; once it is up, after it with the eyes.)
     // (Twelve back: nearer, the ball on the tee was under the picture on a phone held sideways.)
     const fy = s.from, back = 12, up = t > 0;
