@@ -50,6 +50,7 @@ import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlet
 import { LaneLight } from "./lane-light";
 import { TakeWarm } from "./take-warm";
 import { barsOf, eased, type Padded, partPads, roomFor } from "./pads";
+import { armFor, armOff } from "./arm-off";
 import { TakeMarks } from "./take-marks";
 import { giveWay, type Leg, plans, roll, toneOf, waits } from "./after";
 import { footballSkills, type Skills } from "./fit";
@@ -80,6 +81,8 @@ let arcade: typeof import("./arcade-stadium") | null = null;
 let parkFields: typeof import("@/components/park/fields/own-arena") | null = null;
 /** Seconds from a corner's hands leaving to their landing (receiver against corner). */
 /** His street clothes as one text, to tell whether he has changed. */
+/** Where the man with the ball is moved to by the others: nowhere. */
+const NOWHERE: [number, number] = [0, 0];
 const wearing = (id: string): string => JSON.stringify(street.of?.(id) ?? 0);
 const LAND = GUARD.contact;
 /** What a receiver's takeover throws up when its moment comes (takes/rec.ts): how high (yards), how many, how wide, what color. */
@@ -898,6 +901,20 @@ export class Rig {
     if (!this.ath) return null;
     this.root.updateMatrixWorld(true);
     return barsOf(this.ath.bones, BI, this.barsNow);
+  }
+  /** How long he has been in the move he is in (seconds; linePads counts it), and which that is. */
+  since = 0;
+  sinceOf = "";
+  private readonly arms2 = [armFor(), armFor()] as const;
+  /** His arms led round another man (`bars`), or let back (null). */
+  armsOff(bars: Float64Array | null, dt: number, /** They are his own legs (the ball goes with his hand). */ own = false): void {
+    if (!this.ath || (!bars && !this.arms2[0].turn.lengthSq() && !this.arms2[1].turn.lengthSq())) return;
+    this.root.updateMatrixWorld(true);
+    const b = this.ath.bones, at = b[0]!.matrixWorld.elements;
+    // (From his hips to the other's: a move that travels leaves the place it began at far behind.)
+    if (bars && !own && Math.hypot(at[12]! - bars[0]!, at[14]! - bars[2]!) > 1.5) bars = null;
+    armOff([b[BI.armp]!, b[BI.armp + 1]!, b[BI.handp]!], bars, this.arms2[0], dt, own);
+    armOff([b[BI.armn]!, b[BI.armn + 1]!, b[BI.handn]!], bars, this.arms2[1], dt, own);
   }
   /** A number the two of them share. */
   pair = 0;
@@ -4887,21 +4904,47 @@ export class Stage {
   }
 
   /** Pads to pads (pads.ts): the blockers and those they block, moved out of each other after everybody has been placed. Not the man with the ball, nor who is in a move made for two or on the ground. */
+  private carries: { of: PlaySim | null; id: string } = { of: null, id: "" };
   private linePads(sim: PlaySim, dt: number): void {
     if (!arcadeFootball() || !this.real) return;
-    const men: (Padded & { rig: Rig })[] = [];
+    const men: (Padded & { rig: Rig })[] = [], live = !sim.free && sim.phase !== "pre" && sim.phase !== "motion";
+    // The man with the ball, also just after the whistle: he is the one nobody may be in.
+    if (this.carries.of !== sim) this.carries = { of: sim, id: "" };
+    if (sim.ball.held) this.carries.id = sim.ball.held;
+    const it = live ? sim.byId.get(this.carries.id) : undefined, him = it && this.rigs.get(it.id), up = !!him && !him.lying;
+    // (Moved himself a moment ago, as a blocker: softly back, before anybody is measured against him.)
+    if (him && eased(him.part, dt)) (him.root.position.x += him.part[0]), (him.root.position.z += him.part[1]);
+    const his = him ? him.bars() : null;
+    for (const e of sim.ents) {
+      const rig = this.rigs.get(e.id);
+      if (!rig || rig === him) continue;
+      rig.since = rig.doing === rig.sinceOf ? rig.since + dt : 0;
+      rig.sinceOf = rig.doing;
+      const line = live && (rig.lock || e.pose === "block" || e.pose === "rush" || e.pose === "set") && e.pose !== "down" && sim.ball.held !== e.id && !rig.lying && !rig.grounded && !/^(tk|ko|ly|pnCake|sack|th|ct)/.test(rig.doing);
+      // (One who gets into a tackle, for as long as he is getting into it: the tackle itself keeps them apart. One who has missed him, or is still coming: all the time.)
+      const at = !!it && !!his && e.side !== it.side && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 1.6, tackles = /^(tk\w+[bcd]|sack\w*b|ly\w+[bc]|rb\w+b)$/.test(rig.doing);
+      const comes = at && !/^(ko|th|pnCake)/.test(rig.doing) && (tackles ? rig.since < 0.2 : up && e.pose !== "down" && !rig.grounded);
+      const near = line && sim.ents.some((x) => x !== e && Math.hypot(x.x - e.x, x.y - e.y) < 2);
+      const bars = near || comes ? rig.bars() : null;
+      // (In a tackle both are drawn from one place on the grass: where they are is where their hips are. And there he is moved straight away from the runner.)
+      const into = comes && tackles;
+      if (bars) men.push({ rig, bars, x: bars[0]!, z: bars[2]!, part: rig.part, v: into ? [it!.vx, -it!.vy] : [e.vx, -e.vy], runs: into });
+      else if (eased(rig.part, dt)) (rig.root.position.x += rig.part[0]), (rig.root.position.z += rig.part[1]);
+    }
+    if (men.length && his) men.push({ rig: him!, bars: his, x: his[0]!, z: his[2]!, part: NOWHERE, v: [it!.vx, -it!.vy], still: true });
+    if (men.length) partPads(men, dt);
+    NOWHERE[0] = NOWHERE[1] = 0;
+    for (const m of men) (m.rig.root.position.x += m.part[0]), (m.rig.root.position.z += m.part[1]);
+    // The arms of those who miss him slide along him.
     for (const e of sim.ents) {
       const rig = this.rigs.get(e.id);
       if (!rig) continue;
-      const on = !sim.free && sim.phase !== "pre" && sim.phase !== "motion" && (rig.lock || e.pose === "block" || e.pose === "rush" || e.pose === "set") && e.pose !== "down" && sim.ball.held !== e.id && !rig.lying && !rig.grounded && !/^(tk|ko|ly|pnCake|sack|th|ct)/.test(rig.doing);
-      const near = on && sim.ents.some((x) => x !== e && Math.hypot(x.x - e.x, x.y - e.y) < 2);
-      const bars = near ? rig.bars() : null;
-      if (bars) men.push({ rig, bars, x: rig.root.position.x, z: rig.root.position.z, part: rig.part, v: [e.vx, -e.vy] });
-      else if (eased(rig.part, dt)) (rig.root.position.x += rig.part[0]), (rig.root.position.z += rig.part[1]);
+      // (The runner's own arms, when a knee comes up high: past his leg, not through his pants.)
+      if (rig === him) rig.armsOff(up && e.pose !== "down" && !/^(tk|ly|th|ct|cl)/.test(rig.doing) ? his : null, dt, true);
+      if (!it || e.side === it.side) continue;
+      const past = /^tkWh/.test(rig.doing), miss = up && (past ? rig.through < 0.6 : !rig.lying && !/^(tk\w+[bcd]|sack|ly|rb|ko|th)/.test(rig.doing)) && Math.hypot(rig.root.position.x - him!.root.position.x, rig.root.position.z - him!.root.position.z) < 6;
+      rig.armsOff(miss ? his : null, dt);
     }
-    if (!men.length) return;
-    partPads(men, dt);
-    for (const m of men) (m.rig.root.position.x += m.part[0]), (m.rig.root.position.z += m.part[1]);
   }
 
   /** The down before this one was played out: whoever is on the field comes up from somewhere. */

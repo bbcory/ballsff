@@ -44,4 +44,15 @@ describe("pads to pads", () => {
     const a: Padded = { bars: man(0), x: 0, z: 0, part: [0, 0] };
     expect(wayOut(a, a, 0.3, 0.4, 0.5)).toEqual([0.6, 0.8]);
   });
+  it("keeps one who gets into a tackle out of the man with the ball, who isn't moved himself; and lets him go back at once", () => {
+    for (const fps of [30, 60]) {
+      const him: Padded = { bars: man(0), x: 0, z: 0, part: [0, 0], still: true }, one: Padded = { bars: man(0.15), x: 0, z: 0.15, part: [0, 0], runs: true };
+      for (let i = 0; i < fps / 10; i++) partPads([one, him], 1 / fps);
+      expect(him.part).toEqual([0, 0]);
+      expect(deepIn(him.bars, one.bars, one.part[0], one.part[1])).toBeLessThan(0.05);
+      one.bars = man(2);
+      for (let i = 0; i < fps / 4; i++) partPads([one, him], 1 / fps);
+      expect(Math.hypot(...one.part)).toBeLessThan(0.02);
+    }
+  });
 });
