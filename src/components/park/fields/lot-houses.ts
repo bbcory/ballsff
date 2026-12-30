@@ -6,7 +6,7 @@
  */
 import * as THREE from "three";
 import { glassOnly } from "@/components/rebuild/glass";
-import { type Baker, canvas, col, type Keep, type Mass, mixed, at, roll, Sheet, word } from "../courts/kit";
+import { type Baker, canvas, col, type Keep, type Mass, mixed, at, type Paint, roll, Sheet, word } from "../courts/kit";
 
 /** Wall, trim and shutters or rails: by day, and what the walls are at night. */
 const KINDS = [
@@ -54,27 +54,66 @@ function paintSigns(lite: boolean): HTMLCanvasElement {
 const part = (x: number, y: number, w: number, h: number): [number, number, number, number] => [(x + 1) / 512, 1 - (y + h - 1) / 512, (x + w - 1) / 512, 1 - (y + 1) / 512];
 
 export interface House {
-  /** Which side of the field (-1, 1), which one down the row, and where its middle is along it. */
-  s: number;
+  /** Which one down its row, and where the middle of its front stands on the ground. */
   i: number;
+  x: number;
   z: number;
+  /** Which way its front looks: 0 toward -x (the row on the right), half round toward +x, a quarter back toward -z. */
+  turn: number;
   tall: number;
 }
 
+/** A piece of a front is a box without its back, one color a side: five looks for the light and not one for each of its 36 corners. */
+const FACES = [
+  [-1, 0, 0, [-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]],
+  [0, 1, 0, [-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]],
+  [0, -1, 0, [-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]],
+  [0, 0, 1, [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]],
+  [0, 0, -1, [1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]],
+] as const;
+function piece(thick: number, high: number, wide: number): THREE.BufferGeometry {
+  const pos = new Float32Array(90), nor = new Float32Array(90);
+  let o = 0;
+  for (const [nx, ny, nz, ...c] of FACES)
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      const v = c[i]!;
+      pos.set([(v[0] * thick) / 2, (v[1] * high) / 2, (v[2] * wide) / 2], o);
+      nor.set([nx, ny, nz], o);
+      o += 3;
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  return g;
+}
+/** The light of a side's first corner for all six of that side's. */
+const sides = (light: Paint): Paint => {
+  let n = 0;
+  const c = new THREE.Color();
+  return (p, way, out) => {
+    if (n++ % 6 === 0) light(p, way, c);
+    out.copy(c);
+  };
+};
+
 /**
- * Builds them. `x` is how far from the middle their fronts stand. `day`: in the sun. Comes back with the signs' picture (one draw).
+ * Builds them. `day`: in the sun. Comes back with the signs' picture (one draw).
  */
-export function houses(list: readonly House[], o: { hard: Mass; lamp: Mass; bk: Pick<Baker, "lit" | "at">; x: number; day: boolean; lite: boolean; keep: Keep }): THREE.Mesh {
-  const { hard, lamp, bk, x: X, day, lite, keep } = o, rnd = roll(41), signs = new Sheet();
+export function houses(list: readonly House[], o: { hard: Mass; lamp: Mass; bk: Pick<Baker, "lit" | "at">; day: boolean; lite: boolean; keep: Keep }): THREE.Mesh {
+  const { hard, lamp, bk, day, lite, keep } = o, rnd = roll(41), signs = new Sheet();
   // (By day the glass has the sky in it, brighter the higher it is; a few have a light on inside.)
   const sky0 = col("#4d7ea6"), sky1 = col("#a9dcf2"), shut = col("#23405c"), warm = col("#ffd08a");
   for (const h of list) {
-    const { s, i, z, tall } = h, k = KINDS[(((i + (s > 0 ? 1 : 0)) % 4) + 4) % 4]!, kind = KINDS.indexOf(k);
+    const { i, tall } = h, other = h.turn === 0, k = KINDS[(((i + (other ? 1 : 0)) % 4) + 4) % 4]!, kind = KINDS.indexOf(k);
+    /** Everything below is said as if the front looked toward -x and stood at 0: x how far in (below 0: out), z along it. */
+    const stand = at(h.x, 0, h.z, 0, h.turn), to = (x: number, y: number, z: number, rx = 0) => stand.clone().multiply(at(x, y, z, rx)), spot = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(stand);
+    // (By day the shaded row is lit up by the bright ground before it.)
+    const paint = (c: THREE.Color) => bk.lit(c, day ? 1.22 : 1);
     const wall = col(day ? k.wall : k.dark), trim = day ? col(k.trim) : mixed(col(k.dark), col("#8f8aa8"), 0.45), more = day ? col(k.more) : mixed(col(k.more), col(k.dark), 0.55);
     /** A box on the front: how far out it begins, how thick it is, how high its middle, where along the front. */
     const put = (c: THREE.Color, wide: number, high: number, thick: number, out: number, y: number, along: number, into = hard, rx = 0) =>
-      void into.add(new THREE.BoxGeometry(thick, high, wide), into === lamp ? c : bk.lit(c), at(s * (X - out - thick / 2), y, z + along, rx));
-    hard.add(new THREE.BoxGeometry(64, tall, 58), bk.lit(wall), at(s * (X + 32), tall / 2, z));
+      void into.add(piece(thick, high, wide), into === lamp ? c : sides(paint(c)), to(-out - thick / 2, y, along, rx));
+    hard.add(new THREE.BoxGeometry(64, tall, 58, 1, 3, 1), paint(wall), to(32, tall / 2, 0));
     // Its corners, the band over the shops, a line at every floor, the cornice with its blocks, the roof's edge.
     for (const e of [-1, 1]) put(trim, 2.6, tall - 16, 0.7, 0, 16 + (tall - 16) / 2, e * 27.4);
     put(trim, 58.6, 1.6, 1.3, 0, 16.2, 0);
@@ -91,8 +130,8 @@ export function houses(list: readonly House[], o: { hard: Mass; lamp: Mass; bk: 
         const [gw, gh] = door ? [5.8, 7.8] : kind === 2 ? [6.6, 5.6] : [5, 6], y = y0 + (door ? 5 : 5.9);
         put(trim, gw + 1.5, gh + 1.3, 0.45, 0, y, a);
         // The glass, darker at the top where the frame's shadow is.
-        const on = rnd() < (day ? 0.16 : 0.42), gx = s * (X - 0.52), c = on ? warm.clone().multiplyScalar(day ? 0.95 : 0.62 + rnd() * 0.3) : day ? mixed(sky0, sky1, Math.min(1, (y - 15) / 70 + rnd() * 0.35)) : shut.clone().multiplyScalar(0.5 + rnd() * 0.3);
-        const [p, q] = [new THREE.Vector3(gx, y - gh / 2, z + a - gw / 2), new THREE.Vector3(gx, y - gh / 2, z + a + gw / 2)], up = (v: THREE.Vector3, by: number) => v.clone().setY(v.y + by);
+        const on = rnd() < (day ? 0.16 : 0.42), c = on ? warm.clone().multiplyScalar(day ? 0.95 : 0.62 + rnd() * 0.3) : day ? mixed(sky0, sky1, Math.min(1, (y - 15) / 70 + rnd() * 0.35)) : shut.clone().multiplyScalar(0.5 + rnd() * 0.3);
+        const [p, q] = [spot(-0.52, y - gh / 2, a - gw / 2), spot(-0.52, y - gh / 2, a + gw / 2)], up = (v: THREE.Vector3, by: number) => v.clone().setY(v.y + by);
         const into = on && !day ? lamp : hard;
         into.quad(p, q, up(q, gh * 0.78), up(p, gh * 0.78), c);
         into.quad(up(p, gh * 0.78), up(q, gh * 0.78), up(q, gh), up(p, gh), c.clone().multiplyScalar(0.55));
@@ -126,26 +165,27 @@ export function houses(list: readonly House[], o: { hard: Mass; lamp: Mass; bk: 
       }
     }
     // On the roof: a hut for the stairs, a tank on legs on two kinds, a mast on another.
-    hard.add(new THREE.BoxGeometry(12, 8, 14), bk.lit(mixed(wall, trim, 0.3)), at(s * (X + 22), tall + 4, z - 14));
+    hard.add(new THREE.BoxGeometry(12, 8, 14), paint(mixed(wall, trim, 0.3)), to(22, tall + 4, -14));
     if (kind % 2 === 0) {
-      const [tx, tz] = [s * (X + 13), z + 13];
-      hard.add(new THREE.CylinderGeometry(5.2, 5.4, 10, lite ? 8 : 12), bk.lit(col(day ? "#a5714b" : "#3f2f38")), at(tx, tall + 12.5, tz));
-      hard.add(new THREE.ConeGeometry(6, 4, lite ? 8 : 12), bk.lit(col(day ? "#6c5a56" : "#2a2434")), at(tx, tall + 19.5, tz));
-      for (const [dx, dz] of [[-3, -3], [3, -3], [3, 3], [-3, 3]] as const) hard.add(new THREE.BoxGeometry(0.7, 8, 0.7), bk.lit(more), at(tx + dx, tall + 4, tz + dz));
+      const [tx, tz] = [13, 13];
+      hard.add(new THREE.CylinderGeometry(5.2, 5.4, 10, lite ? 8 : 12), paint(col(day ? "#a5714b" : "#3f2f38")), to(tx, tall + 12.5, tz));
+      hard.add(new THREE.ConeGeometry(6, 4, lite ? 8 : 12), paint(col(day ? "#6c5a56" : "#2a2434")), to(tx, tall + 19.5, tz));
+      for (const [dx, dz] of [[-3, -3], [3, -3], [3, 3], [-3, 3]] as const) hard.add(new THREE.BoxGeometry(0.7, 8, 0.7), paint(more), to(tx + dx, tall + 4, tz + dz));
     } else if (!lite) {
-      hard.add(new THREE.BoxGeometry(0.5, 20, 0.5), bk.lit(more), at(s * (X + 10), tall + 11, z + 16));
-      for (const y of [6, 13]) hard.add(new THREE.BoxGeometry(0.35, 0.35, 8 - y * 0.3), bk.lit(more), at(s * (X + 10), tall + y + 4, z + 16));
+      hard.add(new THREE.BoxGeometry(0.5, 20, 0.5), paint(more), to(10, tall + 11, 16));
+      for (const y of [6, 13]) hard.add(new THREE.BoxGeometry(0.35, 0.35, 8 - y * 0.3), paint(more), to(10, tall + y + 4, 16));
     }
     // Every other house has a sign that stands out from it, one in four a flat one over its shop.
     const ink = col("#ffffff").multiplyScalar(day ? 1 : 1.1);
+    const flat = (l: THREE.Vector3): [number, number, number] => [l.x, l.y, l.z];
     if (i % 2 === 0) {
-      const b = (((i / 2 + (s > 0 ? 2 : 0)) % 4) + 4) % 4, [near, far] = [s * (X - 1), s * (X - 8)], zs = z + 24.6, uv = part(b * 128, 0, 128, 384);
-      for (const e of [-0.25, 0.25]) signs.put([e > 0 === s > 0 ? near : far, 20, zs + e], [e > 0 === s > 0 ? far : near, 20, zs + e], 21, uv, ink);
+      const b = (((i / 2 + (other ? 2 : 0)) % 4) + 4) % 4, uv = part(b * 128, 0, 128, 384);
+      // (Two pictures back to back, each the right way round from its own side.)
+      for (const e of [-0.25, 0.25]) signs.put(flat(spot(e > 0 ? -8 : -1, 20, 24.6 + e)), flat(spot(e > 0 ? -1 : -8, 20, 24.6 + e)), 21, uv, ink);
       for (const y of [22, 39]) put(more, 0.4, 0.4, 1.4, 0, y, 24.6);
     } else if (i % 4 === 1) {
-      const face = s * (X - 2.8);
       put(more, 25, 8.4, 0.4, 2.3, 21.6, -6);
-      signs.put([face, 17.8, z - 6 + (s > 0 ? -12 : 12)], [face, 17.8, z - 6 + (s > 0 ? 12 : -12)], 7.6, part((s > 0 ? 1 : 0) * 256, 384, 256, 128), ink);
+      signs.put(flat(spot(-2.8, 17.8, -18)), flat(spot(-2.8, 17.8, 6)), 7.6, part((other ? 1 : 0) * 256, 384, 256, 128), ink);
     }
   }
   const tex = keep(glassOnly(new THREE.CanvasTexture(paintSigns(lite))));

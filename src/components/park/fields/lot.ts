@@ -695,7 +695,7 @@ export function make(
     for (let i = 0, z = NEAR + 40; z > FAR - 70; z -= 60, i++) {
       const tall = 44 + ((i * 7 + (s > 0 ? 3 : 0)) % 4) * 15;
       const wall = col(["#3b2a36", "#2d2f44", "#44313a", "#2a2a3e"][(i + (s > 0 ? 1 : 0)) % 4]!);
-      if (S) row.push({ s, i, z, tall });
+      if (S) row.push({ i, x: s * SHOP, z, turn: s > 0 ? 0 : Math.PI, tall });
       else box(hard, 64, tall, 58, D ? col(["#b7805f", "#8c9fb4", "#cfae86", "#a3705f"][(i + (s > 0 ? 1 : 0)) % 4]!) : wall, s * (SHOP + 32), tall / 2, z, { r: 0.4 });
       const face = s * (SHOP - 0.4);
       // Its front: a lit window with what is inside, a door, its name in neon.
@@ -732,8 +732,6 @@ export function make(
             );
     }
   }
-  const signs = S ? houses(row, { hard, lamp, bk, x: SHOP, day: D, lite, keep }) : null;
-  if (signs) g.add(signs);
   for (const f of floods) {
     const s = Math.sign(f[0]);
     box(hard, 0.9, f[1], 0.9, steel, f[0], f[1] / 2, f[2], { r: 0.25 });
@@ -789,7 +787,10 @@ export function make(
   box(hard, 22, 9, 8, col("#d8d2c2"), -H * 0.5, 5.6, NEAR + 18, { r: 0.6 });
   box(lamp, 12, 3.4, 0.3, col("#ffe2a8"), -H * 0.5, 6.4, NEAR + 13.9, { glow: true });
   box(hard, 13, 0.3, 3.6, col("#b23a48"), -H * 0.5, 8.6, NEAR + 12.4);
-  for (let i = 0; i < 5; i++) {
+  if (S) for (let i = 0; i < 7; i++) row.push({ i: i * 2 + 1 + (i % 2), x: -180 + i * 60, z: NEAR + 71, turn: -Math.PI / 2, tall: 55 + ((i * 5) % 4) * 11 });
+  const signs = S ? houses(row, { hard, lamp, bk, day: D, lite, keep }) : null;
+  if (signs) g.add(signs);
+  for (let i = 0; !S && i < 5; i++) {
     box(hard, 74, 44 + (i % 3) * 14, 50, by("#2d2f44", "#9aa6b6"), -150 + i * 76, 27, NEAR + 96, { r: 0.4 });
     box(lamp, 42, 8, 0.3, col("#ffd28a").multiplyScalar(0.8), -150 + i * 76, 5.4, NEAR + 70.6, {
       glow: true,
