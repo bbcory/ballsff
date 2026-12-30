@@ -91,8 +91,12 @@ for (const [start, query, sport] of STARTS)
         await mem("Gym after 40 s");
         await go(0, 45, (q) => q.z < -90, "toward 0,45 until z<-90");
         await go(0, -95, near(0, -95), "0,-95");
-        // (He sometimes catches at the far end: out to the middle and once more.)
-        if ((await go(0, 60, (q) => q.part === "coral", "into Coral"))?.part !== "coral") { await go(0, -60, near(0, -60), "again: 0,-60"); await go(0, 60, (q) => q.part === "coral", "again: into Coral"); }
+        // (He sometimes catches by the Gym's way or the far end. Then he is set down in the middle of Hoops, both versions alike, and walks on.)
+        if ((await go(0, 60, (q) => q.part === "coral", "into Coral", 25000))?.part !== "coral") {
+          await f.evaluate(() => { const w = window as any; w.WALK.x = 0; w.WALK.z = -40; }); await p.waitForTimeout(700); await worst();
+          console.log(`SUMMARY ${tag}: set down at 0, -40`);
+          await go(0, 60, (q) => q.part === "coral", "again: into Coral");
+        }
         await mem("Coral");
         await go(0, -10, near(0, -10), "0,-10", 30000);
         await go(-9, 12, near(-9, 12), "-9,12", 30000);

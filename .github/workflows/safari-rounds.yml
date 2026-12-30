@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: leaveout, version: break, n: 1, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: ba21383b425f2dcb4169f41f6e39f1c05f05199d }
+          - { kind: memwalk, version: again, n: 1, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 13953561daef1dadf968bf7411c528daa94258d4 }
+          - { kind: qb, version: final, n: 1, sha: 13953561daef1dadf968bf7411c528daa94258d4, sha2: 11606dc7e0b5379b24df16a3aab15e55649afe6f }
     steps:
       - uses: actions/checkout@v4
         with:
