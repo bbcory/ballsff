@@ -299,7 +299,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const lock = !!online || open === "game";
   // The scene before a game: a franchise or career game's first minute, or a one-off against the computer. Not a practice.
   const [once] = useState(() => `one:${freshSeed()}`);
-  const intro = useOpening<HoopSim, ShowCam>(online ? online.opening?.key : open === "game" ? once : undefined, "nba", () => sfx.cheer(true));
+  const intro = useOpening<HoopSim, ShowCam>(online ? online.opening?.key : open === "game" ? once : undefined, "nba", () => sfx.cheer(true), hoopTips({ men: online?.sim.ents.length ?? 10, park: !!online?.sim.park, swipes: prefs.moves === "swipe" }));
   const introRef = useRef(intro);
   introRef.current = intro;
   const hide = !!online?.quiet;

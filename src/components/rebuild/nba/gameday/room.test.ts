@@ -30,6 +30,11 @@ describe("room for wide men", () => {
       was = x;
     }
   });
+  it("two in a wide stance get room for their legs, next to the ball and in the air it is as it was", () => {
+    const gap = (wide: boolean, fixed = false) => { const [a, b] = after([{ ...man(0, 0, fixed), wide }, { ...man(1.5, 0), wide }]); return apart(a!, b!); };
+    expect(gap(true)).toBeGreaterThan(gap(false) + 0.4);
+    expect(gap(true, true)).toBeCloseTo(gap(false, true), 6);
+  });
   it("clears the camera's view of a man finishing, and only his", () => {
     const front = (star: boolean) => Math.abs(after([{ ...man(0, 0, true), star }, man(0.3, 4)])[1]!.x);
     expect(front(true)).toBeGreaterThan(2.5);
