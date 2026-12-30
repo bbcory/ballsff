@@ -3516,6 +3516,8 @@ export class Court3D {
     }
 
     if (!draw) return;
+    // (Before anything is drawn: a step down gives the canvas another size, and that empties it. After the draw it was one blank picture.)
+    this.adapt(dt);
     if (this.staged) this.faces.heads(this.cam.position);
     this.renderer.shadowMap.needsUpdate = true;
     this.mirror();
@@ -3526,7 +3528,6 @@ export class Court3D {
       this.picture.kick = this.punch * k;
       this.picture.render(this.renderer, this.scene, this.cam);
     } else this.renderer.render(this.scene, this.cam);
-    this.adapt(dt);
   }
 
   /** Step the picture down when frames run long: fewer pixels first, then no shadow map. */
