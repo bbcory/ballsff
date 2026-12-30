@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: mem, version: f54, n: 1, sha: daa91735568192884de3acf1229b47f292f18c09, sha2: f54dfc3170b37f8c02b6838b90b30a1df87bd51d }
+          - { kind: next8, version: row, n: 3, sha: daa91735568192884de3acf1229b47f292f18c09, sha2: f54dfc3170b37f8c02b6838b90b30a1df87bd51d }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -148,7 +148,10 @@ jobs:
           T=tool/scripts/crash-rounds; R="$RUNNER_TEMP"
           A="$R/built/career"; AP="$GITHUB_WORKSPACE/app/public"; B="$R/built/other"; BP="$GITHUB_WORKSPACE/app2/public"
           # (Two Macs: one for starts and walks, one for the Gym, the games, the Lot and the Cage; one alone would not finish in time.)
-          if [ "${{ matrix.n }}" = 1 ]; then
+          # (A third Mac: eight games in a row on one page, each sport, the new version.)
+          if [ "${{ matrix.n }}" = 3 ]; then
+          bun $T/row.ts "$B" "$BP" "$R/shots/row" 8 2>&1 | tee -a "$R/tour.log"
+          elif [ "${{ matrix.n }}" = 1 ]; then
           for s in "coral nfl" "field nfl" "hoops nba"; do set -- $s
             SIDES="live|$A|$AP|;new|$B|$BP|" START=$1 SPORT=$2 TIMES=2 WARM=1 OUT="$R/shots/start-$1" bun $T/load-town.ts 2>&1 | sed "s/^SUMMARY /SUMMARY start-$1 /" | tee -a "$R/load.log"
           done
