@@ -43,8 +43,8 @@ const HIGH = 0.88, LOW = 0.42;
 const FINE_STEP = 0.004;
 /** How much of its way along the ground is across the street: less when it's low, so that shadows grow long toward the viewer and a strip of the road keeps its gold (across, a house's shadow stays as wide as at noon). */
 const ASIDE = 0.8, ASIDE_LOW = 0.5;
-/** How far round him the fine picture reaches (feet), and how many dots it has: less than half an inch each. It has to go back past the bottom of an upright phone's picture. */
-const NEAR = 15, LIVE_DOTS = 768;
+/** How far round him the fine picture reaches (feet), and how many dots it has: little more than half an inch each. It has to go back past the bottom of an upright phone's picture. */
+const NEAR = 15, LIVE_DOTS = 640;
 /** He walks this far before what stands still is drawn again. */
 const AGAIN = 16;
 
