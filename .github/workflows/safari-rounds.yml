@@ -14,8 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: final-qb-time-2, n: 2, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
-          - { kind: takes, version: final-qb-time-3, n: 3, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: final-blitz-time-2, n: 1, sport: football, stutter: 1, only: hot.blitz, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: cross, version: final-street-steps-2, n: 1, crossings: "0", steps: 1, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: final-blitz-pics-2, n: 1, sport: football, only: hot.blitz, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
     steps:
       - uses: actions/checkout@v4
         with:
