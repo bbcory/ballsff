@@ -455,7 +455,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     team: { at: [[mx - 4, -60, 0.4], [mx + 7, -64, -0.7], [mx - 12, -68, 1.2], [mx + 2, -72, 2.6], [mx - 7, -78, 0.2]], y: 0.1, trim: BOSS.a },
     groups: [
       // By the gate, where one comes in: two who laugh at something and one who waves.
-      ["painter", -7.4, 1, 1.0, "tells"], ["shopkeeper", -4.8, 0, -1.5, "laughs"], ["student", 6.6, 2, -0.25, "waves"],
+      ["painter", -7.4, -6, 1.0, "tells"], ["shopkeeper", -4.8, -7, -1.5, "laughs"], ["student", 6.6, 2, -0.25, "waves"],
       // The middle of the street, where nobody was.
       ["fisher", -7.6, -34, 0.9, "tells"], ["sunhat", -5, -33, -1.3, "laughs"], ["teen", -5.8, -36.6, -0.2, "cup"],
       ["big-man", 7.4, -66, -0.7, "tells"], ["nurse", 5, -65, 1.4, "laughs"],
@@ -765,7 +765,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   ];
   const p = await finishPlace(k, {
     sky: 2,
-    groups: [["painter", -10.4, 1, 1.0, "tells"], ["shopkeeper", -7.8, 0, -1.5, "laughs"], ["student", 7, 1, -0.35, "waves"]],
+    groups: [["painter", -10.4, -7.6, 1.0, "tells"], ["shopkeeper", -7.8, -8.6, -1.5, "laughs"], ["student", 5.4, 1, -0.35, "waves"]],
     ...(glossy ? { more: [glossy.mesh(keep)] } : {}),
     keep,
     aniso: o.aniso,
