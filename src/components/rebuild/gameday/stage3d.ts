@@ -5442,6 +5442,8 @@ export class Stage {
   /** The whole lot of them with the man who scored (group-td.ts): where each stands and what he does. `from`: when they began. */
   private group: { of: PlaySim; id: string; spots: GroupSpot[]; from: number; done: Set<string> } | null = null;
   private groupLast: string | undefined;
+  /** Two of them after a touchdown: the middle between them, and where it is looked at from. The rest make room (or one of them stood right between the two). */
+  private twoAt: { of: PlaySim; a: string; b: string; x: number; y: number; face: number } | null = null;
   /** True: he is in it, and has nothing else to do. It is settled while the man who scored still does his own; they are on their way then. */
   private grouped(sim: PlaySim, e: Ent, r: Rig): boolean {
     const td = sim.result?.td ? (sim.result.defTd ? "d" : "o") : null;
@@ -5459,9 +5461,11 @@ export class Stage {
       if (g) this.groupLast = g.id;
     }
     const g = this.group, me = g.spots.find((q) => q.id === e.id);
-    if (!me && g.id) {
+    const two = !g.id && this.twoAt?.of === sim ? this.twoAt : null;
+    if (two && (two.a === e.id || two.b === e.id)) return false;
+    if (!me && (g.id || two)) {
       // (The rest of them look on from behind: standing round him they stood in front of it all.)
-      const star = g.spots[0]!, rest = sim.ents.filter((x) => x.side === td && !g.spots.some((q) => q.id === x.id)), at = behind(star, star.face, rest.indexOf(e), rest.length, FIELD_W);
+      const star = two ?? g.spots[0]!, rest = sim.ents.filter((x) => x.side === td && !(two ? x.id === two.a || x.id === two.b : g.spots.some((q) => q.id === x.id))), at = behind(star, star.face, rest.indexOf(e), rest.length, FIELD_W);
       if (r.back?.x !== at.x || r.back.y !== at.y) r.back = { ...at, lx: star.x, ly: star.y, pace: 5 };
     }
     if (!me || this.over > 11) return false;
@@ -5540,7 +5544,9 @@ export class Stage {
         const [near0, side] = DUO[id]!; const wide = (x: Ent) => clamp((r.about(x).wt - 240) / 90, 0, 1) * 0.07; const gap = near0 + 0.04 + wide(e) + wide(mate); // (room for big men)
         const T = (r.tall + o.tall) / 2;
         const [[ax, ay], [bx, by]] = [r.spot, o.spot];
-        const a = Math.atan2(bx - ax, by - ay);
+        // (After a touchdown across the picture, whichever way they came: both are seen then, from the side.)
+        const show = arcadeFootball() && !!sim.result?.td && !parkField(), a = show ? (bx >= ax ? Math.PI / 2 : -Math.PI / 2) : Math.atan2(bx - ax, by - ay);
+        if (show) this.twoAt = { of: sim, a: e.id, b: mate.id, x: (ax + bx) / 2, y: (ay + by) / 2, face: this.cam.side >= 0 ? 0 : Math.PI };
         // (Each on his own side of the middle, facing the other; `side` is to his own left.)
         const [mx, my, s, c] = [(ax + bx) / 2, (ay + by) / 2, Math.sin(a), Math.cos(a)];
         const [g, l] = [(gap * T) / 2, side * T];
