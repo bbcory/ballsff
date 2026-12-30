@@ -3,7 +3,7 @@
  *   bun scripts/film/join.ts <list.json> <out.mp4> [megabits]      list: [{ "dir", "from", "to", "say", "says"?: seconds it stands, "note"? }]
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { LIMIT, openChrome } from "./chrome";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [listPath, out, mb = "2.3"] = process.argv.slice(2) as [string, string, string], list = JSON.parse(readFileSync(listPath, "utf8")) as { dir: string; from: number; to: number; say: string; says?: number }[];
 const FPS = 30, RATE = 48000, W = 1748, H = 804, name = (d: string, i: number) => `${d}/p${String(i).padStart(5, "0")}.jpg`;
@@ -20,9 +20,9 @@ let top = 0; for (const v of pcm) top = Math.max(top, Math.abs(v));
 const gain = Math.min(1.6, 0.89 / Math.max(0.01, top));
 for (let i = 0; i < pcm.length; i++) pcm[i]! *= gain;
 console.log(`${(total / FPS).toFixed(1)} s, sound's top ${top.toFixed(2)}, times ${gain.toFixed(2)}`);
-const dbg = 9500 + Math.floor(Math.random() * 90), chrome = Bun.spawn(["C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", `--remote-debugging-port=${dbg}`, `--user-data-dir=${tmpdir()}/bb-join-${dbg}`, "--no-first-run", "--mute-audio", "about:blank"], { stdout: "ignore", stderr: "ignore" });
-const stop = (why = "") => { if (why) console.log("stopped:", why); Bun.spawnSync(["taskkill", "/F", "/T", "/PID", String(chrome.pid)], { stdout: "ignore", stderr: "ignore" }); process.exit(why ? 1 : 0); };
-setTimeout(() => stop("time is up"), 540_000);
+const dbg = 9500 + Math.floor(Math.random() * 90), { close } = openChrome("join", dbg);
+const stop = (why = "") => { if (why) console.log("stopped:", why); close(); process.exit(why ? 1 : 0); };
+setTimeout(() => stop("time is up"), LIMIT * 1000);
 for (let i = 0; i < 80 && !(await fetch(`http://127.0.0.1:${dbg}/json/version`).then((r) => r.ok, () => false)); i++) await Bun.sleep(200);
 const page = (await (await fetch(`http://127.0.0.1:${dbg}/json/new?http://127.0.0.1:${srv.port}/`, { method: "PUT" })).json()) as any, ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((ok) => (ws.onopen = ok));
