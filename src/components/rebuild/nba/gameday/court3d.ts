@@ -18,7 +18,7 @@ import * as THREE from "three";
 import { EDGE } from "@/components/rebuild/athlete/edge";
 import { finish } from "@/components/rebuild/athlete/finish";
 import { sway } from "@/components/rebuild/athlete/sway";
-import { paintBack } from "../../glass";
+import { holdPacks, packHeld, paintBack } from "../../glass";
 import { FloorTouch } from "./floor-touch";
 import { Beat } from "../../gameday/beat";
 import { letGo } from "../../gameday/let-go";
@@ -672,6 +672,7 @@ export class Court3D {
   /** With `away` it is game night in the arena; without, the practice gym. */
   constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard", /** For a phone that ran out of graphics memory: softer edges and shadows, a third of the memory. */ private readonly lite = false) {
     packsSoon("nba");
+    if (arcadeOn()) holdPacks();
     const r = (this.renderer = courtRenderer(canvas) ?? new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" }));
     canvas.addEventListener("webglcontextlost", paintBack);
     r.setClearColor(0x07090d);
@@ -2907,6 +2908,7 @@ export class Court3D {
       r.setRenderTarget(this.picture?.target ?? null);
       const built = r.compileAsync(this.scene, this.cam);
       r.setRenderTarget(null);
+      packHeld();
       // (Never for ever: a driver that says nothing is not waited for.)
       void Promise.race([built, new Promise((ok) => setTimeout(ok, 45000))]).then(done, done);
     } catch {
