@@ -28,8 +28,8 @@ export function knows(sim: any, me: string, skill: number, rng: Rng, id = "", du
   // (Cutback: only where the other side is freer than the one he is running to, as anybody would.)
   const free = (c: any, side: number) => sim.ents.filter((e: any) => e.side === "d" && e.stun <= 0 && e !== c && (e.x - c.x) * side > -0.4 && (e.x - c.x) * side < 6 && e.y > c.y - 1.5 && e.y < c.y + 6).reduce((n: number, e: any) => n + (e.blk ? 0.5 : 1), 0);
   const what = sim.o.take?.what;
-  // (With the lane lit he runs where it is, before and with the rule: that is what it is for.)
-  if (id === "main.eyes" && sim.o.play.kind === "run" && rng.next() < 0.3 + skill * 0.6) {
+  // (With the lane lit he runs where it is, whatever his takeover. FOLLOW=0: he never looks at it.)
+  if (id && process.env["FOLLOW"] !== "0" && sim.o.play.kind === "run" && rng.next() < 0.3 + skill * 0.6) {
     const step = sim.step;
     sim.step = function (this: any) {
       if (this === sim && this.lane && this.phase === "run" && this.ball.held === me && this.tick % 8 === 0) this.steerDir(Math.sin(this.lane.a), Math.cos(this.lane.a));
