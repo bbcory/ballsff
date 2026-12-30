@@ -27,12 +27,39 @@ export function kickerMove(kick: TeamKick, way: KickWay | undefined, yards: numb
 /** What the others do from the pull on: the center (not on a punt: there the ball is back already) and the holder. */
 export const othersMoves = (kick: TeamKick): { center?: string; holder?: string } => (kindOf(kick) === "place" ? { center: "kkSnap", holder: "kkPlace" } : {});
 
+/** A blocked one: the ball is on his hand this long after the foot, and that hand is up this long after he starts for it (seconds). */
+export const BLOCK_AT = 0.3, REACH_AT = 12 / 30;
+/** Where his hand meets it: to his left, ahead, how high (his heights). */
+export const REACHES = [0.09, 0.2, 1.13] as const;
+/** The ball after a foot and into a hand: `t` seconds after the foot. From the foot in a flat line up to `hand`, off it back over the spot, down, and it rolls out. (Field: right, up the field, height.) */
+export function blockedBall(t: number, foot: readonly [number, number, number], hand: readonly [number, number, number]): [number, number, number] {
+  const u = Math.min(1, t / BLOCK_AT);
+  if (u < 1) return [foot[0] + (hand[0] - foot[0]) * u, foot[1] + (hand[1] - foot[1]) * u, foot[2] + (hand[2] - foot[2]) * Math.sin((u * Math.PI) / 2)];
+  // (Off his palm: up a little, back towards the kicker and to the side; two hops, each lower, and slower every time.)
+  const s = t - BLOCK_AT, up = 3.4, g = 17, low = 0.17, fall = (up + Math.sqrt(up * up + 2 * g * (hand[2] - low))) / g;
+  let z: number, far = Math.min(s, fall) * 5.2;
+  if (s < fall) z = hand[2] + up * s - (g * s * s) / 2;
+  else {
+    const hops = [0.62, 0.4, 0.22];
+    let left = s - fall, v = 3.6;
+    z = low;
+    for (const h of hops) {
+      if (left <= h) { const k = left / h; z = low + h * h * (g / 2) * k * (1 - k); far += left * v; left = 0; break; }
+      (far += h * v), (left -= h), (v *= 0.6);
+    }
+    far += (v / 2.5) * (1 - Math.exp(-2.5 * left));
+  }
+  return [hand[0] + far * 0.35, hand[1] - far, z];
+}
+
 /** What they make of it: the kicker, his holder, a man or two of the line. `big`: it counted for a lot (not an ordinary extra point). Never the same all day, always the same on every phone. */
 export function afterKick(good: boolean, big: boolean, n: number): [id: string, move: string][] {
   const of = <T,>(l: readonly T[], k: number): T => l[(((Math.round(n) * 7 + k) % l.length) + l.length) % l.length]!;
-  if (!good) return [["K", of(["idKnees", "frArms"], 0)], ["H", "frArms"]];
+  if (!good) return [["K", of(["kkMissed", "kkMissed", "idKnees"], 0)], [of(["OL2", "OL4"], 3), "frArms"]];
   if (!big) return [["K", "gsClap"]];
-  return [["K", of(["clPump", "clArms", "clRoar"], 1)], ["H", of(["gsClap", "clArms"], 2)], [of(["OL2", "OL4"], 3), "clArms"]];
+  // (The holder is right behind him: every other time it is the slap on the helmet, made for the two of them.)
+  const slap = of([true, false], 5), all: [string, string][] = slap ? [["K", "kkPatted"], ["H", "kkPats"]] : [["K", of(["clPump", "clArms", "clRoar"], 1)], ["H", of(["gsClap", "clArms"], 2)]];
+  return [...all, [of(["OL2", "OL4"], 3), "clArms"]];
 }
 
 /** Where the kicker has to stand so that his foot meets a ball at `ball` (field: to the right, up the field), for a man `tall` yards high who faces up the field. */

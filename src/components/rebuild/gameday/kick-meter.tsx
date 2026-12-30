@@ -191,6 +191,8 @@ export function KickMeter({
           fake.phase = "live";
           for (const e of fake.ents) if (/^OL|^DL/.test(e.id)) e.pose = e.side === "o" ? "block" : "rush";
         }
+        // (The stage's play has a clock; this stand-in has one from here on.)
+        if (team) Object.assign(fake, { t: woundAt });
         if (wound.current && !swung && woundAt >= RING.time - 0.22) {
           swung = true;
           st.play("K", "kick", 0.5);
