@@ -38,8 +38,8 @@ export const REC = {
   backline: { puts: 3, toes: 4, from: 80, sure: 0.5, back: 1.6, reach: 0.55 },
   /** Magnet Hands: a ball up to so far off counts as this near; he keeps this much of his speed, and stands there so much longer. */
   magnet: { pull: 3.4, as: 1, keeps: 0.12, stops: 0.1 },
-  /** Jump Ball: his edge in the air over one man. */
-  jump: { sure: 0.12 },
+  /** Jump Ball: his edge in the air over one man; it is his moment with somebody this near (yards). */
+  jump: { sure: 0.12, near: 2.2 },
   /** Above Everybody: his edge with two there (both this near, yards), and a ball off his hands counts only this share of how far; then he keeps this much of his speed, and is down so much longer. */
   above: { room: 4.5, sure: 0.5, reach: 0.55, keeps: 0.05, down: 0.8 },
   /** Double Move. He goes for the fake more often, for longer and farther; it is a real stop. A cut while he is still going for it leaves him: he runs on the old way for `gone` seconds. Any other cut is worth less. */
@@ -61,9 +61,9 @@ const came = (_: unknown, { sim }: Ctx) => !!sim.takeMemo["came"];
 const goesUp = (pressed: number | null, sim: Ctx["sim"]) => pressed === UP || !sim.ball.air;
 const cap = (which: keyof typeof REC.most, men: number) => REC.most[which][men > 1 ? 1 : 0]!;
 /** Two of them where it comes down (or round him, as long as nobody has thrown it). */
-const atBall = ({ sim, me }: Ctx) => {
+const atBall = ({ sim, me }: Ctx, room: number = REC.above.room) => {
   const at = sim.ball.air?.to === me.id ? { x: sim.ball.air.x1, y: sim.ball.air.y1 } : me;
-  return sim.ents.filter((d) => d.side === "d" && d.stun <= 0 && Math.hypot(d.x - at.x, d.y - at.y) < REC.above.room).length;
+  return sim.ents.filter((d) => d.side === "d" && d.stun <= 0 && Math.hypot(d.x - at.x, d.y - at.y) < room).length;
 };
 const crowded = (ctx: Ctx) => atBall(ctx) > 1;
 /** The ball is coming down in the red zone (or he is there, as long as nobody has thrown it). */
@@ -170,7 +170,7 @@ export const REC_RULES: Record<RecTake, TakeRule> = {
     instead: true,
     catching: (x, { sim, me }) => {
       const up = goesUp(x.pressed, sim);
-      if (sim.ball.air) sim.takeMemo["jump"] = up && atBall({ sim, me }) ? 1 : 0;
+      if (sim.ball.air) sim.takeMemo["jump"] = up && atBall({ sim, me }, REC.jump.near) ? 1 : 0;
       return up ? { ...x, jump: x.jump + REC.jump.sure } : x;
     },
     // (Somebody was there and he took it off him.)

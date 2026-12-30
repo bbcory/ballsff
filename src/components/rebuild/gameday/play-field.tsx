@@ -249,9 +249,9 @@ function DuelHint({ n, air, asks, how, guard }: { n: number; air: boolean; asks:
 const EARLY = 1;
 const fakes = (s: PlaySim | null, me: string | undefined) => !!s && !!me && s.o.play.kind === "pass" && s.targets.some((e) => e.id === me) && s.ents.some((e) => e.side === "d" && e.man === me);
 /** Said over his stick until he has done it once. */
-function FakeHint() {
+function FakeHint({ up }: { /** The FIRE button is there: above it. */ up: boolean }) {
   return (
-    <div className="pointer-events-none absolute bottom-[152px] left-3 z-10 rounded-2xl bg-foreground px-4 py-2 font-display text-2xl leading-none text-background" style={{ marginLeft: "var(--side-l, 0px)" }}>
+    <div className={`pointer-events-none absolute ${up ? "bottom-[190px]" : "bottom-[152px]"} left-3 z-10 rounded-2xl bg-foreground px-4 py-2 font-display text-2xl leading-none text-background`} style={{ marginLeft: "var(--side-l, 0px)" }}>
       Fake early, right off the line
       <i className="absolute -bottom-1.5 left-10 h-4 w-4 rotate-45 bg-foreground" aria-hidden />
     </div>
@@ -891,7 +891,7 @@ export function PlayField({
       // A receiver's takeover at its moment: its name over him, and no second word next to it (takes/rec.ts).
       if (s.o.take) {
         const by = s.o.take.by, e = frameEvents.find((x) => recSays(x)), says = e && recSays(e), was = bits.current.tags.find((t) => t.id === by && t.take);
-        if (says || was) bits.current.tags = [...bits.current.tags.filter((t) => t.id !== by), says ? { id: by, text: says, life: 1.6, take: true } : was!];
+        if (says || was) bits.current.tags = [...bits.current.tags.filter((t) => t.id !== by && t.text !== "SPUN HIM!"), says ? { id: by, text: says, life: 1.6, take: true } : was!];
       }
       for (const e of cb.current.early?.(s) ?? []) stage.current?.early(s, e);
       stage.current?.events(s, s.arc ? frameEvents.map(stageWord) : frameEvents);
@@ -1512,7 +1512,7 @@ export function PlayField({
       {replaying && <div className={`pointer-events-none absolute right-3 top-[120px] z-20 rounded bg-destructive px-2 py-0.5 ${small("text-[10px]")} font-black uppercase tracking-widest text-destructive-foreground`}>Replay</div>}
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       {inDuel(sim) && (phase === "live" || airNow || theirBall) && <DuelHint n={duels.current} air={airNow || theirBall} asks={asks} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />}
-      {arc && !faked && career?.job === "skill" && (phase === "pre" || phase === "live") && fakes(sim, career.me) && <FakeHint />}
+      {arc && !faked && career?.job === "skill" && (phase === "pre" || (phase === "live" && !airNow)) && fakes(sim, career.me) && <FakeHint up={arcNow.heat >= 10 || arcNow.lit} />}
       {sim?.gap && !sim.gap.said && phase === "run" && <HoleHint n={duels.current} />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {phase === "pre" && !calling && !covered && !locked && (arcNow.heat >= 10 || arcNow.lit) && meter}
