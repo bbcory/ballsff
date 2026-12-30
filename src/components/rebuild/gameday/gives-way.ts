@@ -17,7 +17,7 @@ export class GivesWay {
   private side = 0;
   private was: Spot | null = null;
   /** `me`: his hips as drawn without this; `h`: the ball man's (null: nobody to get out of the way of). How the ball man goes is seen from the picture before. */
-  step(me: Spot, h: Spot | null, dt: number, snap: boolean): void {
+  step(me: Spot, h: Spot | null, dt: number, snap: boolean, /** A tackle has him: back to where the move wants him at once. */ taken = false): void {
     let gx = 0, gy = 0;
     const was = this.was;
     this.was = h && !snap ? { x: h.x, y: h.y } : null;
@@ -47,7 +47,7 @@ export class GivesWay {
       return;
     }
     // (Quickly out of the way, slowly back, on a spring that never overshoots.)
-    const q = Math.hypot(gx, gy) > Math.hypot(this.x, this.y) ? GIVES.quick : GIVES.slow, e = Math.exp(-q * dt);
+    const q = Math.hypot(gx, gy) > Math.hypot(this.x, this.y) || taken ? GIVES.quick : GIVES.slow, e = Math.exp(-q * dt);
     const ax = this.x - gx, bx = this.vx + q * ax, ay = this.y - gy, by = this.vy + q * ay;
     this.x = gx + (ax + bx * dt) * e;
     this.y = gy + (ay + by * dt) * e;

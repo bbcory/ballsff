@@ -4041,7 +4041,7 @@ export class Stage {
       const me = r.hipsAt();
       if (!me) continue;
       if (!g) this.gave.set(e.id, (g = new GivesWay()));
-      g.step(me, his ? at! : null, dt, cut);
+      g.step(me, his ? at! : null, dt, cut, /^(tk|ly|ko)/.test(r.doing));
       r.root.position.x += g.x;
       r.root.position.z -= g.y;
     }

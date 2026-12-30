@@ -20,6 +20,12 @@ describe("gives way", () => {
     expect(Math.abs(0.05 + g.x)).toBeGreaterThan(GIVES.room * 0.95);
     expect(Math.abs(g.y)).toBeLessThan(0.05);
   });
+  test("a tackle that has him gets him back at once", () => {
+    const g = new GivesWay();
+    for (let i = 0; i < 30; i++) g.step(still(0.1, 0), still(0, 0), 1 / 60, false);
+    for (let i = 0; i < 12; i++) g.step(still(0.1, 0), null, 1 / 60, false, true);
+    expect(Math.abs(g.x)).toBeLessThan(0.08);
+  });
   test("alone again he comes back", () => {
     const g = new GivesWay();
     for (let i = 0; i < 30; i++) g.step(still(0.1, 0), still(0, 0), 1 / 60, false);
