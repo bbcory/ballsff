@@ -872,9 +872,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   hoop(53, cz0 + 5, 1);
   hoop(53, cz1 - 5, -1);
   await rest();
-  // The street's own hoop, on the wide pavement by the court: the game the street can see, a ball on its way up.
+  // The street's own hoop, on the wide pavement by the court. (No ball in the air over it: standing still, it only hung there.)
   hoop(HOOP.x, HOOP.z, 1);
-  ball(20.4, 12.4, -60.4, 0.4, col("#d9722e"), {}, 1);
   for (const [x, z] of [[cx0, cz1], [cx0, cz0]] as const) {
     tube(x, z, 0.5, 26, 0.3, 0.2, steel);
     box(x - 0.2, x + 2.4, 25, 26.2, z - 1.3, z + 1.3, col("#3a3f48"));
