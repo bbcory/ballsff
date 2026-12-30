@@ -24,6 +24,9 @@ if (q.get("none")) (HoopSim.prototype as any).takeOver = () => false;
 `);
   else for (const f of ["def", "rec"]) appendFileSync(`${app}/scripts/film/${f}.tsx`, `
 if (q.get("none")) (CareerSession.prototype as any).takeOver = () => false;
+import { Stage as Seen } from "@/components/rebuild/gameday/stage3d";
+const seen0 = (Seen.prototype as any).frame;
+(Seen.prototype as any).frame = function (this: any, ...a: any[]) { W.__sim = { take: a[0]?.o?.take?.what ?? "none", phase: a[0]?.phase }; return seen0.apply(this, a); };
 `);
 }
 const srv = Bun.spawn(["bun", "x", "vite", "--config", foot ? "scripts/film/vite.mac.config.ts" : "scripts/gameday/arcade-play.config.ts", "--port", "5277", "--strictPort", "--host", "127.0.0.1"], { cwd: app, stdout: "inherit", stderr: "inherit" });
@@ -69,7 +72,9 @@ const clock = () => {
 };
 const b = await webkit.launch({ headless: true });
 /** Each drawn picture's own time, 1/60 s of the game apart (so the game never thinks the phone is slow and steps its quality down), with the court waited for. */
-const timed = async (page: string, query: string, none: boolean, want: number[]) => {
+const timed = async (page: string, query: string, none: boolean, want: number[], shots: number[] = []) => {
+  const notes: [number, string][] = [];
+  let state = "";
   const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
   await c.addInitScript(() => { (window as any).__real = performance.now.bind(performance); });
@@ -80,14 +85,15 @@ const timed = async (page: string, query: string, none: boolean, want: number[])
   const began = Date.now();
   let extra = 0;
   while (Date.now() - began < 300000) {
-    const s = await p.evaluate(async ([foot]: any) => {
-      const w = window as any, out: number[] = [], hits: number[] = [];
+    const next = shots.find((x) => x >= ms.length), n = next === undefined ? 30 : Math.min(30, next - ms.length + 1);
+    const s = await p.evaluate(async ([foot, n]: any) => {
+      const w = window as any, out: number[] = [], hits: number[] = [], said: [number, string][] = [];
       const up = () => (foot && location.search.includes("pos=QB") ? (w.__log ?? []).filter((x: any) => /^snap/.test(x.e ?? "")).length : foot ? (location.pathname.includes("rec") ? (w.__log ?? []).filter((x: any) => /^take:/.test(x.e ?? "") && !x.e.endsWith(":no")).length : w.__stage?.marks?.showing ? 1 : 0) : (w.__moments ?? 0) + (w.__floor ?? 0));
       const ready = foot ? !!w.__stage : (w.__steps ?? 0) > 0;
       if (ready) foot ? w.__vgo() : w.__virt || w.__go();
       else if (!foot) [...document.querySelectorAll("button")].find((x) => /^(tip ?off|ready|start|got it|continue)/i.test(x.innerText.trim()))?.click();
       const court = () => [...document.querySelectorAll("canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0]?.getContext("webgl2");
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < n; i++) {
         const was = up(), from = w.__real();
         if (foot) { w.__on = true; w.__pic = (w.__pic ?? 0) + 1; w.__tick?.(); if (ready) w.__vtick(1000 / 60); }
         else if (w.__virt) w.__tick(1000 / 60);
@@ -95,17 +101,24 @@ const timed = async (page: string, query: string, none: boolean, want: number[])
         if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
         const took = w.__real() - from;
         await new Promise((ok) => setTimeout(ok, ready ? 0 : 33));
-        if (ready) { out.push(took); if (up() > was) hits.push(out.length - 1); }
+        if (ready) {
+          out.push(took); if (up() > was) hits.push(out.length - 1);
+          const L = w.__log ?? [], S = w.__sim;
+          for (w.__seen ??= 0; w.__seen < L.length; w.__seen++) said.push([out.length - 1, String(L[w.__seen].e ?? L[w.__seen].k)]);
+          if (S) said.push([out.length - 1, `state take=${S.take} phase=${S.phase}`]);
+        }
       }
-      return { out, hits };
-    }, [foot]).catch(() => null);
+      return { out, hits, said };
+    }, [foot, n]).catch(() => null);
     if (!s) continue;
     for (const h of s.hits) if (!at.length || ms.length + h - at.at(-1)! > 90) at.push(ms.length + h);
+    for (const [i, e] of s.said) { if (e.startsWith("state")) { if (e === state) continue; state = e; } notes.push([ms.length + i, e]); }
     ms.push(...s.out);
-    if (none ? ms.length > Math.max(...want) + 90 : at.length >= 2 && (extra += s.out.length) > 90) break;
+    if (s.out.length && shots.includes(ms.length - 1)) await p.screenshot({ path: `${out}/picture-${ms.length - 1}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
+    if (shots.length ? ms.length > Math.max(...shots) : none ? ms.length > Math.max(...want) + 90 : at.length >= 2 && (extra += s.out.length) > 90) break;
   }
   await c.close();
-  return { ms, at };
+  return { ms, at, notes };
 };
 for (const [page, query] of STUTTER ? WHAT.filter((w) => !only || w[1].includes(only)) : []) {
   const name = query.replace(/^(pos=\w+&take=|id=)/, "").replace(/[&=].*$/, "");
@@ -118,6 +131,13 @@ for (const [page, query] of STUTTER ? WHAT.filter((w) => !only || w[1].includes(
   console.log(`SUMMARY stutter ${name}: ${on.at.slice(0, 2).map((i, n) => `moment ${n + 1} (picture ${i}): longest ${worst(on.ms, i)} ms, without takeover ${worst(off.ms, i)} ms`).join("; ")}; usual longest in any second ${usual(on.ms)} ms (without ${usual(off.ms)} ms)`);
   const early = (all: number[]) => `${Math.round(Math.max(0, ...all.slice(0, 120)))} ms (next longest ${Math.round([...all.slice(0, 120)].sort((a, b) => b - a)[1] ?? 0)})`;
   console.log(`SUMMARY stutter ${name}: first two seconds of the first down (it lights there): longest ${early(on.ms)}, without takeover ${early(off.ms)}`);
+  // (The longest picture around the second moment: what happened there, and the pictures before, at and after it.)
+  if (foot && on.at.length > 1) {
+    const from = Math.max(0, on.at[1]! - 30), top = from + on.ms.slice(from, on.at[1]! + 31).reduce((k, v, i, a) => (v > a[k]! ? i : k), 0);
+    console.log(`SUMMARY long ${name}: picture ${top}, ${Math.round(on.ms[top]!)} ms; events ${on.notes.filter(([i]) => i >= top - 90 && i <= top + 5).map(([i, e]) => `${i}:${e}`).join(" | ")}`);
+    const again = await timed(page, query, false, [], [top - 1, top, top + 1]);
+    console.log(`SUMMARY long ${name}: seen again for its pictures: ${Math.round(again.ms[top] ?? 0)} ms at ${top}; events ${again.notes.filter(([i]) => i >= top - 90 && i <= top + 1).map(([i, e]) => `${i}:${e}`).join(" | ")}`);
+  }
 }
 // (STEPS=1, basketball: a game with a takeover's page, on the real clock, its frames made slow until the court lowers its quality.)
 if (process.env["STEPS"] && !foot) {

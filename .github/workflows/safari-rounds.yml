@@ -14,9 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: takes, version: final-blitz-time-2, n: 1, sport: football, stutter: 1, only: hot.blitz, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
-          - { kind: cross, version: final-street-steps-2, n: 1, crossings: "0", steps: 1, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
-          - { kind: takes, version: final-blitz-pics-2, n: 1, sport: football, only: hot.blitz, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: qb-long-live, n: 1, sport: football, stutter: 1, only: hot.arm, sha: 38c841621541b559066c0e3ff7d1108ee221aa8a, film: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
+          - { kind: takes, version: qb-long-new, n: 1, sport: football, stutter: 1, only: hot.arm, sha: 418c85c8dcbf86f6e272107e9daa92a7b85e5466 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -161,6 +160,8 @@ jobs:
           STUTTER: ${{ matrix.stutter }}
           STEPS: ${{ matrix.steps }}
         run: |
+          # (An older version without the film pages gets this version's, over its own game code.)
+          if [ -n "${{ matrix.film }}" ]; then git -C app fetch -q --depth 1 origin ${{ matrix.film }} && git -C app checkout -q FETCH_HEAD -- scripts/film; fi
           mkdir -p app/scripts/film && cp tool/scripts/crash-rounds/take/vite.mac.config.ts app/scripts/film/
           bun tool/scripts/crash-rounds/take.ts "$GITHUB_WORKSPACE/app" "$RUNNER_TEMP/shots" ${{ matrix.sport }} ${{ matrix.only }} 2>&1 | tee "$RUNNER_TEMP/takes.log"
       - name: First draft night, nothing kept
