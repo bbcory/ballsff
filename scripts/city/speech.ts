@@ -58,6 +58,18 @@ const calm = new Calm();
 /** Who is answering him just now: he tapped them, and their words are up. */
 export const answering = new Set<string>();
 
+/** All of him on the screen (the top of his head, his feet), as two boxes nothing may lie on: head and shoulders, then the rest with the board he carries. */
+export function around(crown: readonly [number, number], feet: readonly [number, number]): Box[] {
+  const tall = feet[1] - crown[1], l = crown[0] - tall * 0.25, r = crown[0] + tall * 0.25;
+  return [[l, crown[1] - 8, r, feet[1]], [l, crown[1] + tall * 0.42, r, feet[1]]];
+}
+/** The speaker's own face (mouth, top of the head), so that their bubble or its small mark doesn't sit on it. */
+export const inView = ([x, y]: readonly [number, number], W: number, H: number): boolean => x > W * 0.04 && x < W * 0.96 && y > 0 && y < H * 0.96;
+export function faceBox(mouth: readonly [number, number], top: number): Box {
+  const r = Math.max(10, (mouth[1] - top) * 0.6);
+  return [mouth[0] - r, top, mouth[0] + r, mouth[1] + r * 0.5];
+}
+
 /** Where a bubble w by h goes (its left and top): over the head if it fits under the shop signs, else beside it; never over him, the stick or another. */
 export function place(o: { mouth: [number, number]; head: number; signs: number; w: number; h: number; W: number; H: number; no: readonly Box[]; was?: number | undefined }): { x: number; y: number; side: number } {
   const [mx, my] = o.mouth, { w, h, W, H } = o;

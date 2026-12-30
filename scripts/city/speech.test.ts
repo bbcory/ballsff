@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STREET_VOICES } from "@/lib/city/says";
 import { TALK } from "@/lib/city/talk-words";
-import { kindOf, split } from "./speech";
+import { around, faceBox, inView, kindOf, place, split } from "./speech";
 
 /** Every sentence anybody on the street has. */
 const said = new Set<string>();
@@ -20,5 +20,31 @@ describe("the street's bubbles", () => {
   });
   it("knows a question, a shout and a whisper", () => {
     expect([kindOf("You in?"), kindOf("Heads!"), kindOf("Psst. Over here."), kindOf("Sit.")]).toEqual(["ask", "shout", "whisper", "say"]);
+  });
+});
+
+describe("a bubble, him and whoever says it", () => {
+  const lies = (p: { x: number; y: number }, w: number, h: number, [l, t, r, b]: readonly [number, number, number, number]) => p.x < r && p.x + w > l && p.y < b && p.y + h > t;
+  it("lies on none of him, wherever the speaker stands", () => {
+    const him = around([196, 330], [196, 640]), [w, h] = [200, 66];
+    for (const mx of [30, 130, 196, 260, 370])
+      for (const my of [300, 380, 470, 560]) {
+        const p = place({ mouth: [mx, my], head: my - 24, signs: 0, w, h, W: 393, H: 852, no: [...him, faceBox([mx, my], my - 24)] });
+        expect(lies(p, w, h, him[0]!), `${mx},${my}`).toBe(false);
+      }
+  });
+  it("keeps the small mark off the speaker's own face", () => {
+    for (const [mx, my, top] of [[90, 420, 370], [300, 500, 440], [200, 260, 230]] as const) {
+      const face = faceBox([mx, my], top);
+      const p = place({ mouth: [mx, my], head: top, signs: top - 60, w: 58, h: 40, W: 393, H: 852, no: [...around([196, 520], [196, 760]), face] });
+      expect(lies(p, 58, 40, face), `${mx},${my}`).toBe(false);
+    }
+  });
+});
+
+describe("a bubble only for who is in the picture", () => {
+  it("not at the very edge or past it", () => {
+    expect(inView([196, 300], 393, 852)).toBe(true);
+    for (const at of [[4, 300], [390, 300], [-20, 300], [196, -5], [196, 848]] as const) expect(inView(at, 393, 852)).toBe(false);
   });
 });
