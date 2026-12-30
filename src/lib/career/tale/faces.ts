@@ -273,7 +273,8 @@ export function parentFace(player: { look: CareerLook; ht: number }, who: "mom" 
   const h = l.hair.style, tight = CURLS.includes(h) || LOCKS.includes(h) || deep(l.skin);
   const his = of(2, tight ? (["buzz", "buzzfade", "waves", "buzz", "bald", "shaved"] as const) : (["sidepart", "caesar", "buzz", "sidepart", "buzz", "caesar"] as const));
   const hers = of(2, LOCKS.includes(h) ? (["longbraids", "microbraids"] as const) : tight ? (["bigafro", "longbraids", "microbraids", "longbraids"] as const) : (["long"] as const));
-  const beard = of(3, ["strapmus", "beard", "circle", "beard", "mustache", "line", "stubble", "full", "beard", "circle"] as const);
+  // (Short ones: a long beard up close, in a scene, read as scales.)
+  const beard = of(3, ["strapmus", "stubble", "circle", "line", "mustache", "line", "stubble", "shadow", "stubble", "circle"] as const);
   /** Dark, or just graying. */
   const gray = Math.max(0, roll(4) - 0.35) * (mom ? 0.25 : 0.5);
   return {

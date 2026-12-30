@@ -4968,6 +4968,8 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 
 
 .cr-draft[data-arcade] { isolation: isolate; background: var(--background); } .cr-draft[data-arcade] > .cr-ap { bottom: auto; height: 76%; }
+.cr-hall { position: absolute; z-index: -1; inset: 0 0 24%; opacity: 0; transition: opacity .5s; pointer-events: none; } .cr-hall[data-on] { opacity: 1; } .cr-hall canvas { display: block; width: 100%; height: 100%; }
+.cr-draft[data-arcade]:not([data-hit], .cr-sign, .cr-bye):has(.cr-hall[data-on])::after { inset: 50% 0 0; }
 .cr-draft[data-arcade] :is(.cr-draft-fig, .cr-sign-fig, .cr-bye-fig) { z-index: -1; opacity: 1; -webkit-mask-image: linear-gradient(#000 80%, transparent 99%); mask-image: linear-gradient(#000 80%, transparent 99%); }
 .cr-draft[data-arcade]:not([data-hit], .cr-sign, .cr-bye) .cr-draft-card { justify-content: flex-start; padding-top: calc(35dvh - 3.4rem - var(--safe-top, 0px)); }
 :is(.cr-stage, .cr-draft)[data-arcade] .rx-round { background: color-mix(in oklab, var(--background) 80%, transparent); }

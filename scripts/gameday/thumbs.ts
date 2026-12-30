@@ -13,6 +13,9 @@ function pass(d: CareerDown, skill: number, rng: Rng) {
   if (r && r.eta < 0.3 && rng.next() < skill * 0.6) sim.dodge();
   const quick = sim.o.play.cat === "short", screen = sim.o.play.kind === "screen", start = screen ? 0.95 : quick ? 1 : 1.45;
   const all = [...sim.targets] as any[], read = all.find((x) => x.role === sim.o.play.read) ?? all[0];
+  // Bombs Away: the glowing man, seen before he is open.
+  const ghost = sim.t > 0.6 && sim.foresee?.().find((g: any) => g.open);
+  if (ghost && rng.next() < skill * 0.35) return sim.lookAt(ghost.id) && sim.throwTo(ghost.id, 0.5);
   if (sim.t < start || !all.length) return;
   const go = (x: any) => sim.lookAt(x.id) && sim.throwTo(x.id, x.y > 16 ? 0.5 : x.y > 8 ? 0.25 : 0.05);
   if (screen) return void (read && (sim.t > 1.45 || sim.pressure > 0.75) && sim.throwTo(read.id, 0.25));
