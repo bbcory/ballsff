@@ -6213,6 +6213,13 @@ export class Stage {
     }
     this.rigs.get(id)?.start(kind, dur, 1, v);
   }
+  /** A made move shown by name (the watched return). False = it isn't here: then he stays as his pose has him. */
+  returnMove(id: string, move: string, secs?: number): boolean {
+    const r = this.rigs.get(id);
+    // (The wave has a move to stand in for it until its pack has come; the others look wrong as theirs.)
+    if (!r?.real || !arcadeFootball() || (move !== "fcWave" && !has(move, "nfl"))) return false;
+    return r.show(move, { in: 0.14, out: 0.24, ...(secs ? { secs } : {}), ...(move === "fcWave" ? { top: true } : {}) });
+  }
   /**
    * Career: the version of each move a player uses, by player id then slot ("juke", "spin", "power", "dive",
    * "throw", "catch", "rush", "tackle", "cover", "td"). Empty = everybody uses the plain ones.
@@ -6778,7 +6785,7 @@ export class Stage {
       this.beforeFoot(dt, foot);
       size = HELD;
       this.ballShadow.visible = false;
-    } else if (kicker && !b.air) {
+    } else if (kicker && !b.air && !b.held && sim.phase !== ("air" as PlaySim["phase"])) {
       // A punter has it in his hands, then lets it down on to his foot.
       if (this.punt >= 0) this.punt += dt;
       const u = clamp(this.punt / 0.22, 0, 1);
