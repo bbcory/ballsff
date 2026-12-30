@@ -1,0 +1,1 @@
+NODE_OPTIONS=--max-old-space-size=12000 bun x tsc --noEmit -p . && echo TYPES OK; bun x vitest run src/components/rebuild src/lib/rebuild/play src/lib/career --testTimeout=300000 2>&1 | grep -E 'FAIL|Test Files|Tests ' | cut -c1-200
