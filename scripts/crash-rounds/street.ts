@@ -54,7 +54,10 @@ for (const sport of ["nfl", "nba"]) {
     await shot("asked");
     const yes = await press(button(/^\s*(leave|quit|exit|yes|leave game|quit game|save and leave|leave the game)/i), 4000);
     let back = false;
-    for (let i = 0; i < 60 && !back; i++) { await p.waitForTimeout(1000); back = !!(await town()) && !(await inIt.count()); }
+    await p.waitForTimeout(4000);
+    const offered = await press(button(/^\s*Back to City\s*$/i), 8000);
+    console.log(`SUMMARY ${sport} after leaving: "Back to City" ${offered ? "offered and pressed" : "NOT THERE"}`);
+    for (let i = 0; i < 90 && !back; i++) { await p.waitForTimeout(1000); back = !!(await town()) && !(await inIt.count()); }
     await shot("after");
     console.log(`SUMMARY ${sport} left: ${yes ? "" : "no yes-button found; "}${back ? "BACK ON THE STREET" : "not on the street; buttons: " + (await buttons())}${died}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : " no errors"}`);
   } catch (e: any) {
