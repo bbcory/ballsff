@@ -2990,6 +2990,8 @@ export class Court3D {
       const e = coming ?? own;
       cx.has = holder === i;
       if (i === 0 && holder >= 0) this.rigs[holder]!.chestAt(this.runsAt);
+      if (i === 0) this.comesDown(sim, holder);
+      cx.under = !this.falls || i === this.fetches ? null : i === this.shotBy ? (this.fetches >= 0 ? this.fetchAt : null) : own.side !== sim.ents[this.shotBy]!.side ? this.shotAt : null;
       const run = holder >= 0 && holder !== i && sim.ents[holder]!.side !== own.side ? sim.ents[holder]! : null;
       cx.runs = run ? { x: this.wx(run.x), z: this.wz(run.y), vx: this.wx(run.x + run.vx) - this.wx(run.x), vz: this.wz(run.y + run.vy) - this.wz(run.y), ball: cx.ball, chest: this.runsAt } : null;
       // (Once it is in his hands: thrown to him out of the net it is his in the game a good while before that.)
@@ -3045,7 +3047,7 @@ export class Court3D {
         cx.show = this.shows = showsOff(this.park(sim)?.still ?? 0, best, this.shows);
       }
       this.rigs[i]!.update(e, cx);
-      if (arcadeMoves()) this.rigs[i]!.keepsHips();
+      if (arcadeMoves()) this.rigs[i]!.keepsHips(!!cx.under);
       this.rigs[i]!.sway?.step(dt, this.snap);
     }
     if (arcadeMoves() && !this.staged) this.post.arms(this.rigs, holder);
@@ -3554,6 +3556,27 @@ export class Court3D {
 
   /** The chest of the man with the ball, as he was drawn last. */
   private readonly runsAt = new THREE.Vector3();
+  /** Who has let go of a shot in the last half second and is coming down, and where his chest is. */
+  private shotBy = -1;
+  private shotOver = -1;
+  private readonly shotAt = new THREE.Vector3();
+  /** The other team's man who takes the ball out of the net meanwhile: he stays, and the shooter comes down beside him. */
+  private fetches = -1;
+  private readonly fetchAt = new THREE.Vector3();
+  private comesDown(sim: HoopSim, holder: number) {
+    const up = sim.ents.findIndex((e) => e.shot && e.shot.rel < 0);
+    if (up >= 0) (this.shotBy = up), (this.shotOver = this.clock + 0.6);
+    // (While it is in his hands the others keep off him as they do off anybody with the ball.)
+    this.falls = this.shotBy >= 0 && up < 0 && holder !== this.shotBy && !this.snap && this.clock < this.shotOver && arcadeMoves();
+    this.fetches = -1;
+    if (!this.falls) return;
+    this.rigs[this.shotBy]!.chestAt(this.shotAt);
+    const out = sim.arc?.out;
+    if (!out || sim.ents[out.by]!.side === sim.ents[this.shotBy]!.side) return;
+    this.fetches = out.by;
+    this.rigs[out.by]!.chestAt(this.fetchAt);
+  }
+  private falls = false;
   /** Step the picture down when frames run long: fewer pixels first, then no shadow map. */
   private adapt(dt: number) {
     // The first seconds are spent building things; don't judge the phone on those.
