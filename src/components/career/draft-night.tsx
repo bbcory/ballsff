@@ -2,17 +2,25 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FastForward } from "lucide-react";
-import type { CareerPlayer, DraftPick } from "@/lib/career/contract";
+import type { CareerPlayer, CareerSave, DraftPick } from "@/lib/career/contract";
 import { haptic } from "@/lib/haptics";
 import { clean } from "./bits";
 import { ArcadePlace, useArcade } from "./arcade-place";
+import { DraftHallView } from "./draft-hall-view";
 import { Figure } from "./figure";
+import { HugNight } from "./draft-hug/hug-night";
 
-export function DraftNight({ picks, me, onDone }: { picks: DraftPick[]; me: CareerPlayer; onDone: () => void }) {
+export function DraftNight({ picks, me, save, onDone }: { picks: DraftPick[]; me: CareerPlayer; /** For the parent who holds him when his name is read. */ save?: CareerSave; onDone: () => void }) {
   const mine = picks.findIndex((p) => p.me);
   const end = mine < 0 ? picks.length - 1 : mine;
   const [at, setAt] = useState(0);
   const [fast, setFast] = useState(false);
+  /** The hug has been seen, skipped, or could not be had. */
+  const [hugged, setHugged] = useState(false);
+  /** The two of them are on the screen now. */
+  const [hugging, setHugging] = useState(false);
+  // The man on the stage is made while the two still hold each other, out of sight, so he is there when they are gone.
+  const [dressed, setDressed] = useState(false);
   const arcade = useArcade();
   const list = useRef<HTMLOListElement>(null);
   const over = at >= end;
@@ -34,9 +42,15 @@ export function DraftNight({ picks, me, onDone }: { picks: DraftPick[]; me: Care
   if (!now) return null;
   const hit = over && mine >= 0;
   const undrafted = over && mine < 0;
-  return createPortal(
-    <div className="rebuild gmd cr-draft" data-hit={hit ? "1" : undefined} data-arcade={arcade} role="dialog" aria-modal="true" aria-label="Draft night" style={{ "--cr-a": clean(now.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
+  // Arcade, drafted: his parent holds him before he goes up. Nobody called: no hug.
+  const hugs = !!arcade && !!save && mine >= 0 && !hugged && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    <>
+    {hugs && end - at <= 4 && <HugNight save={save} colors={{ c: clean(picks[end]!.c), c2: "#f4f4f2", word: picks[end]!.ab }} go={hit} line={{ team: picks[end]!.team, name: picks[end]!.name }} onPlay={() => (setHugging(true), window.setTimeout(() => setDressed(true), 1800))} onDone={() => (setHugging(false), setHugged(true))} />}
+    {createPortal(
+    <div className="rebuild gmd cr-draft" data-hit={hit ? "1" : undefined} data-arcade={arcade} data-hug={hugging ? "1" : undefined} role="dialog" aria-modal="true" aria-label="Draft night" style={{ "--cr-a": clean(now.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
       {arcade && <ArcadePlace key={hit ? "hit" : "wait"} place="stage" c={clean(now.c)} c2="#f4f4f2" />}
+      {arcade && <DraftHallView color={clean(now.c)} mine={hit} close={hugging} />}
       <div className="cr-draft-top">
         <span>Round {now.round}</span>
         <b>{undrafted ? "The draft is over" : `Pick ${now.pick}`}</b>
@@ -46,7 +60,7 @@ export function DraftNight({ picks, me, onDone }: { picks: DraftPick[]; me: Care
           </button>
         )}
       </div>
-      {hit && <Figure player={me} colors={{ c: clean(now.c), c2: "#f4f4f2", word: now.ab }} {...(wide ? {} : { shot: "body" as const })} className="cr-draft-fig" />}
+      {hit && (!hugs || dressed) && <Figure player={me} colors={{ c: clean(now.c), c2: "#f4f4f2", word: now.ab }} {...(wide ? {} : { shot: "body" as const })} className="cr-draft-fig" />}
       <div className="cr-draft-card" key={at}>
         <small>{undrafted ? "Your phone is on the table" : `${now.team} select`}</small>
         <h2>{undrafted ? "Nobody called" : now.name}</h2>
@@ -76,5 +90,7 @@ export function DraftNight({ picks, me, onDone }: { picks: DraftPick[]; me: Care
       </div>
     </div>,
     document.body,
+    )}
+    </>
   );
 }

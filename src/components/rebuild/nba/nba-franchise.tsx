@@ -4,7 +4,7 @@
  * for basketball slots ("n0"…), so basketball needs no route file of its own.
  */
 import { GameWaiting } from "@/components/rebuild/game-waiting";
-import { nbaWaiting } from "@/lib/rebuild/waiting";
+import { nbaClear, nbaWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
 import { lazy, Suspense, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
@@ -71,7 +71,7 @@ export function NbaShell({ store, search, go, invited = false }: { store: Return
   // rerolled. One the season has moved past is only cleared away.
   const waits = save && !liveMode ? nbaWaiting(save) : null;
   useEffect(() => {
-    if (save && save.live && !liveMode && !nbaWaiting(save)) update((s) => void finishLive(s));
+    if (save && save.live && !liveMode && !nbaWaiting(save)) update((s) => void nbaClear(s));
   }, [save, liveMode, update]);
 
   if (save === undefined) {

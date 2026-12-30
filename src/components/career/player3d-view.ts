@@ -317,6 +317,12 @@ export class PlayerView {
     await this.paints();
     return !this.dead && this.cast.has(who);
   }
+  /** Brought people, lent to a scene of two that stands and draws them itself (draft-hug). Given back by `dispose`. */
+  lend(...names: string[]) {
+    const people = names.map((n) => this.cast.get(n));
+    if (this.dead || people.some((c) => !c?.rig.body)) return null;
+    return { r: this.r, scene: this.scene, people: people.map((c) => ({ root: c!.rig.root, ath: c!.rig.body!, face: c!.faced, H: c!.rig.H })) };
+  }
   private painting: Promise<unknown> | null = null;
   /** His paints, worked out on the side: left to his first picture, the whole page stands still for as long as that takes. */
   private paints(): Promise<unknown> {
