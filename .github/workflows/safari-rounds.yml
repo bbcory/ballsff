@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: men22, version: near6, n: 1, sha: e33659c8b983a86299db283097330c68023a00bb, sha2: abd4c12c8bd06308b5b75b2c630df9ae5ea05d4b, sha3: 4a706e7a9560b7be0cee9ef6d859ccdfe0303d26 }
+          - { kind: men22, version: near6, n: 2, sha: e33659c8b983a86299db283097330c68023a00bb, sha2: abd4c12c8bd06308b5b75b2c630df9ae5ea05d4b, sha3: 4a706e7a9560b7be0cee9ef6d859ccdfe0303d26 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,6 +28,11 @@ jobs:
         with:
           ref: ${{ matrix.sha2 }}
           path: app2
+      - uses: actions/checkout@v4
+        if: matrix.sha3
+        with:
+          ref: ${{ matrix.sha3 }}
+          path: app3
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
@@ -290,11 +295,6 @@ jobs:
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: bun tool/scripts/crash-rounds/leaveout.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/street.log"
-      - uses: actions/checkout@v4
-        if: matrix.sha3
-        with:
-          ref: ${{ matrix.sha3 }}
-          path: app3
       - name: Freezes
         if: matrix.kind == 'freeze'
         timeout-minutes: 50
