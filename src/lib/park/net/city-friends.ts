@@ -21,6 +21,19 @@ export function testWire<W extends Wire & { close: () => void }>(wire: W): Wire 
     close: () => wire.close(),
   };
 }
+/**
+ * The stop on what it can cost (Cory, Dec 31: nothing may cost money without asking him again). The service counts messages, and the app
+ * can't see that count without a database change, so each phone is held to so long a day, and a street to two phones. Two phones walking
+ * come to about 50,000 messages an hour.
+ */
+export const CITY_LIMIT = { phones: 2, ms: 40 * 60_000, key: "bb-city-friends-day" } as const;
+export const CITY_OVER = "That's today's 40 minutes with a friend. It's back tomorrow.";
+/** Time used on `day`, from what this phone kept ("day|ms"): another day, or nothing readable, is none. */
+export function usedOn(kept: string | null, day: string): number {
+  const [was, ms] = (kept ?? "").split("|");
+  const n = Number(ms);
+  return was === day && Number.isFinite(n) && n > 0 ? n : 0;
+}
 export const legsChannel = (code: string) => `legs-${code}`;
 
 /** A phone's number in the street, made from its id in the room: it stays when others come and go. */
