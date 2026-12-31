@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { currentPlayerHonors } from "./player-honors";
-import { easternYear, honorYear, newLeagueYear, seasonBegun } from "./season-turn";
+import { easternYear, honorYear, keepFinished, newLeagueYear, offSeason } from "./season-turn";
 
 const at = (iso: string) => new Date(iso);
 const DEC31_1859 = at("2026-12-31T18:59:00-05:00");
@@ -36,8 +36,14 @@ describe("at New Year nothing changes that is not the sport's own season change"
     expect(easternYear(DEC31_1901)).toBe(2026);
     expect(easternYear(JAN1)).toBe(2027);
     const starts = ["2027-02-14T19:30:00Z", undefined];
-    expect(seasonBegun(starts, JAN1.getTime())).toBe(false);
-    expect(seasonBegun(starts, at("2027-02-15T00:00:00Z").getTime())).toBe(true);
-    expect(seasonBegun([], JAN1.getTime())).toBe(false);
+    expect(keepFinished(starts, JAN1.getTime())).toBe(true);
+    expect(keepFinished(starts, at("2027-02-15T00:00:00Z").getTime())).toBe(false);
+    expect(keepFinished([], JAN1.getTime())).toBe(true);
+  });
+
+  it("a source that answers empty in the season does not bring last year back", () => {
+    expect(keepFinished([], at("2027-06-15T12:00:00Z").getTime())).toBe(false);
+    expect(offSeason(at("2027-03-31T23:00:00-04:00"))).toBe(true);
+    expect(offSeason(at("2027-04-01T00:01:00-04:00"))).toBe(false);
   });
 });
