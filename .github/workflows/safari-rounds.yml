@@ -10,7 +10,7 @@ jobs:
     name: ${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}
     continue-on-error: true  # (never a red run: Cory gets an email for each; the result is printed by the Result step)
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: ${{ matrix.kind == 'big' && 300 || 90 }}
     strategy:
       fail-fast: false
       matrix:
@@ -34,6 +34,11 @@ jobs:
         with:
           ref: ${{ matrix.sha3 }}
           path: app3
+      - uses: actions/checkout@v4
+        if: matrix.sha4
+        with:
+          ref: ${{ matrix.sha4 }}
+          path: app4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
@@ -150,20 +155,6 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
           bun tool/scripts/crash-rounds/halfgame.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/half" 2>&1 | tee "$RUNNER_TEMP/tour.log"
-      - name: Game starts
-        if: matrix.kind == 'gstart'
-        timeout-minutes: 75
-        env:
-          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
-          VITE_CAREER_OPEN: "1"
-          VITE_SUPABASE_URL: http://127.0.0.1:9
-          SUPABASE_URL: http://127.0.0.1:9
-        run: |
-          set +e
-          R="$RUNNER_TEMP"
-          (cd app3 && sed -i '' 's/nfl: true/nfl: false/' src/lib/rebuild/start-load.ts && git diff --stat | tail -1 && grep -n "PORTIONS" src/lib/rebuild/start-load.ts | head -3)
-          for v in "app A" "app2 B" "app3 C"; do set -- $v; (cd $1 && mkdir -p scripts/crash-rounds && cp ../tool/scripts/crash-rounds/vite.*.config.ts scripts/crash-rounds/; [ -d node_modules ] || bun install --frozen-lockfile >/dev/null; bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$R/g/$2/career" > "$R/build-g$2.log" 2>&1 || tail -30 "$R/build-g$2.log"; bun --bun node_modules/vite/bin/vite.js build --config scripts/crash-rounds/vite.play.config.ts --outDir "$R/g/$2/play" >> "$R/build-g$2.log" 2>&1 || tail -30 "$R/build-g$2.log"); done
-          bun tool/scripts/crash-rounds/gamestarts.ts "$R/g/A" "$GITHUB_WORKSPACE/app/public" "$R/g/B" "$GITHUB_WORKSPACE/app2/public" "$R/g/C" "$GITHUB_WORKSPACE/app3/public" "$R/shots/gstart" 2>&1 | tee "$R/tour.log"
       - name: Covered home
         if: matrix.kind == 'cover'
         timeout-minutes: 45
@@ -556,6 +547,104 @@ jobs:
             HOUR=$h GYM=1 CROSSINGS=1 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/gym-$h.log"
           done
           HOUR=night BLINK=1 CROSSINGS=12 bun tool/scripts/crash-rounds/cross.ts "$dist" "$pub" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/blink.log"
+      - name: Big - memory on a walk
+        if: always() && matrix.kind == 'big'
+        timeout-minutes: 40
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          GOES: "2"
+        run: |
+          set +e
+          bun tool/scripts/crash-rounds/memwalk.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/mem" 2>&1 | tee "$RUNNER_TEMP/big-mem.log"
+      - name: Big - City first opening
+        if: always() && matrix.kind == 'big'
+        timeout-minutes: 20
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          WARM: "1"
+          TIMES: "3"
+        run: |
+          set +e
+          START=field bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/load" 2>&1 | tee "$RUNNER_TEMP/big-load.log"
+      - name: Big - half-played games
+        if: always() && matrix.kind == 'big'
+        timeout-minutes: 60
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          bun tool/scripts/crash-rounds/halfgame.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/half" 2>&1 | tee "$RUNNER_TEMP/big-half.log"
+      - name: Big - old saves
+        if: always() && matrix.kind == 'big'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          bun tool/scripts/crash-rounds/oldsave.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/old" 2>&1 | tee "$RUNNER_TEMP/big-old.log"
+      - name: Big - first ten seconds
+        if: always() && matrix.kind == 'big'
+        timeout-minutes: 45
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          for x in "app 5741" "app2 5742"; do set -- $x
+            mkdir -p $1/scripts/film && cp tool/scripts/crash-rounds/fr/hits-way.* tool/scripts/crash-rounds/fr/talksp.* $1/scripts/film/
+            (cd $1 && git apply ../tool/scripts/crash-rounds/fr/play.config.diff && (PORT=$2 bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film$2.log" 2>&1 &))
+            for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:$2/hits-way.html && break; sleep 2; done
+          done
+          bun tool/scripts/crash-rounds/edges.ts 5741 5742 "$RUNNER_TEMP/shots/edges" 1 2>&1 | tee "$RUNNER_TEMP/big-edges.log"
+          pkill -f scripts/film/play.config.ts; exit 0
+      - name: Big - Hoops street turned
+        if: always() && matrix.kind == 'big'
+        timeout-minutes: 20
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          bun tool/scripts/crash-rounds/turncity.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/turn" 2>&1 | tee "$RUNNER_TEMP/big-turn.log"
+      - name: Big - sea rail on the skateboard
+        if: always() && matrix.kind == 'big'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          bun tool/scripts/crash-rounds/skate.ts "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/skate" 2>&1 | tee "$RUNNER_TEMP/big-skate.log"
+      - name: Big - kick ring
+        if: always() && matrix.kind == 'big'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          if [ -d app4 ]; then
+            (cd app2 && git checkout -q -- . && git clean -qfd scripts/film)
+            (cd app4 && bun install --frozen-lockfile >/dev/null)
+            for x in "app2 5741" "app4 5742"; do set -- $x
+              mkdir -p $1/scripts/film && cp tool/scripts/crash-rounds/kick/hits-way.html tool/scripts/crash-rounds/kick/hits-way.tsx $1/scripts/film/
+              (cd $1 && git apply ../tool/scripts/crash-rounds/kick/play.config.diff && (PORT=$2 bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/ring$2.log" 2>&1 &))
+              for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:$2/hits-way.html && break; sleep 2; done
+            done
+            bun tool/scripts/crash-rounds/ringab.ts 5741 5742 "$RUNNER_TEMP/shots/ring" 2>&1 | tee "$RUNNER_TEMP/big-ring.log"
+            pkill -f scripts/film/play.config.ts
+          else echo "SUMMARY ring: not in this round"; fi
+          exit 0
+      - name: Game starts
+        if: always() && (matrix.kind == 'gstart' || matrix.kind == 'big')
+        timeout-minutes: 90
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          VITE_CAREER_OPEN: "1"
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
+        run: |
+          set +e
+          R="$RUNNER_TEMP"
+          (cd app3 && sed -i '' 's/nfl: true/nfl: false/' src/lib/rebuild/start-load.ts && git diff --stat | tail -1 && grep -n "PORTIONS" src/lib/rebuild/start-load.ts | head -3)
+          for v in "app A" "app2 B" "app3 C"; do set -- $v; (cd $1 && mkdir -p scripts/crash-rounds && cp ../tool/scripts/crash-rounds/vite.*.config.ts scripts/crash-rounds/; [ -d node_modules ] || bun install --frozen-lockfile >/dev/null; bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$R/g/$2/career" > "$R/build-g$2.log" 2>&1 || tail -30 "$R/build-g$2.log"; bun --bun node_modules/vite/bin/vite.js build --config scripts/crash-rounds/vite.play.config.ts --outDir "$R/g/$2/play" >> "$R/build-g$2.log" 2>&1 || tail -30 "$R/build-g$2.log"); done
+          bun tool/scripts/crash-rounds/gamestarts.ts "$R/g/A" "$GITHUB_WORKSPACE/app/public" "$R/g/B" "$GITHUB_WORKSPACE/app2/public" "$R/g/C" "$GITHUB_WORKSPACE/app3/public" "$R/shots/gstart" 2>&1 | tee "$R/big-starts.log"
       - name: Result
         if: always()
         run: |
@@ -568,7 +657,7 @@ jobs:
             walked=$(grep "^WALKED" gate.log | sed 's/^WALKED //' | tr '\n' ';')
             msg="CITY rounds $r of 5, first City $first s; $mem ${why:-no crash}~$walked~"
           fi
-          for f in tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log night.log rooms-day.log rooms-night.log takes.log smooth.log games.log appopen.log slow.log deep.log cold.log street.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
+          for f in big-*.log tour.log draft.log leave.log cross.log load.log faces-city.log faces-app.log night.log rooms-day.log rooms-night.log takes.log smooth.log games.log appopen.log slow.log deep.log cold.log street.log; do [ -f $f ] && msg="$msg$(grep -E '^SUMMARY' $f | sed 's/^SUMMARY //' | tr '\n' '~')"; done
           for h in day night gym-day gym-night blink; do [ -f $h.log ] && msg="$msg$h: $(grep -E '^SUMMARY (END|[0-9]+ .*did not|.*Gym Street|blink|north)' $h.log | sed 's/^SUMMARY //' | tr '\n' ' ')~"; done
           echo "::notice title=${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}::$(echo "$msg" | cut -c1-6000)"
       - uses: actions/upload-artifact@v4

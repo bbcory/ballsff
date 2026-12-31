@@ -74,6 +74,7 @@ for (const [how, query] of [["dry", "hour=day&evening=none"], ["rain", "hour=day
       const s = await size(), x = s.w * 0.2, y = s.h * 0.65, [dx, dy] = WAYS[i % WAYS.length]!;
       await thumb("pointerdown", x, y); await thumb("pointermove", x + dx, y + dy); await p.waitForTimeout(3000); await thumb("pointerup", x + dx, y + dy);
       const at = await where(), d = Math.hypot(at.x - was.x, at.z - was.z); path += d; if (d < 0.5) stuck++; was = at;
+      console.log(`SUMMARY skate ${how}: push ${i + 1} (${dx},${dy}) moved ${d.toFixed(1)} m, at ${at.x} ${at.z}, ${await word()}`);
       if (i % 5 === 4) await pic(`ride${(i + 1) / 5}`);
       // (Let go while rolling: the City must not fall into its rest before he stands.)
       if (i === 12 || i === 26) console.log(`SUMMARY skate ${how}: let go while rolling: draws a second ${await draws(1500)}, then ${await draws(1500)}; at ${JSON.stringify(await where())}`);
