@@ -30,7 +30,7 @@ export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | 
   glass: { say: "Circle: off the glass", go: "round" },
 };
 /** Park has one word for one thing: "stay in front of him" is the left thumb's there (guard), so the swipe is called what it does. */
-export const sayOf = (k: Lesson, park: boolean): string => (park && k === "stay" ? "Swipe: cut him off" : !park && k === "walk" ? "Slide here to move" : LESSON[k].say);
+export const sayOf = (k: Lesson, park: boolean): string => (park && k === "stay" ? "Swipe: cut him off" : !park && k === "walk" ? "Drag here to move" : LESSON[k].say);
 /** Done this often he knows it. A name of a move shows this often. Shown this often and never done, he doesn't want it. */
 export const TEACH = { done: 2, names: 5, most: 10, showMs: 4500, restMs: 5000 };
 export type Learned = Record<string, number>;

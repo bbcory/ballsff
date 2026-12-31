@@ -199,7 +199,7 @@ describe("basketball's right thumb", () => {
     // (His very first time with the ball in range, in a game of five: how SHOOT works, before anything else. Once he has shot, or made any move here, never.)
     // (Before even that, the stick; and on defense one line about defense, whatever attack lessons are left.)
     expect(lessonFor(s, me, "ball", {}, null)).toBe("walk");
-    expect(sayOf("walk", false)).toBe("Slide here to move");
+    expect(sayOf("walk", false)).toBe("Drag here to move");
     expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBe("wall");
     expect(lessonFor(s, me, "def", { walk: 1, wall: 1 }, null)).toBeNull();
     expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");
