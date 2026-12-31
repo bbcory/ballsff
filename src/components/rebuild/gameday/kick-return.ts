@@ -36,6 +36,8 @@ export interface ReturnAt {
 export const ROOM = 1.15;
 /** How far round a fair catch, or a ball left alone, the cover pulls up. */
 export const HALO = 3;
+/** How far to the side of where a run back ends his blockers get (yards). */
+export const ASIDE = 3.5;
 /** A yard in from either sideline. */
 const [LEFT, RIGHT] = [1, 39];
 const smooth = (u: number) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
@@ -136,8 +138,16 @@ export function returnStep(men: Man[], plan: Plan, kick: ReturnKick, end: { x: n
   cover(at.late);
 
   // ── his blockers: each takes the nearest of theirs that nobody has, and stands in his road ──
+  // (One standing close in front of or behind the place the run ends hides the tackle: from his cut on, he works out to the side of it.)
+  const stop = caught && !kick.fair && !kick.td && plan.cut ? { x: end.x + plan.cut * 5, y: end.y - at.runs * at.pace } : null;
   if (goes) for (const m of men) {
     if (!walls(m)) continue;
+    if (stop && Math.abs(m.y - stop.y) < 6 && Math.abs(m.x - stop.x) < ASIDE) {
+      // (The other way if there is no room on his side of it.)
+      const side = Math.sign(m.x - stop.x) || 1, out = stop.x + side * ASIDE;
+      toward(m, out < LEFT || out > RIGHT ? stop.x - side * ASIDE : out, m.y, 5.5, at.dt);
+      continue;
+    }
     if (!plan.his[m.id]) {
       const taken = new Set(Object.values(plan.his));
       const free = men.filter((c) => covers(c) && !taken.has(c.id)).sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0];
