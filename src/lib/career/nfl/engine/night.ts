@@ -4,7 +4,7 @@
  * the career save.
  */
 import type { GameAsk } from "../../contract";
-import type { KeptDown } from "./session";
+import type { KeptDown, Press } from "./session";
 
 const KEY = "bb-career-night-nfl";
 export interface Night {
@@ -23,6 +23,8 @@ export interface Night {
   /** The coaches know the clock (rebuild/coach-clock.ts). Missing: begun before that. */
   wise?: boolean;
   downs: KeptDown[];
+  /** Called since the last of them: a timeout, a spike. */
+  pre?: Press[];
   /** Where it stood: his team's points, theirs, the quarter, seconds left in it. */
   at: [number, number, number, number];
   /** The last of `downs` was over and not yet booked: `at` is from before it. */

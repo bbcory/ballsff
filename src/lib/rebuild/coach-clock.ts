@@ -17,8 +17,8 @@ export const kicksNow = (clock: number, timeouts: number): boolean => clock <= (
  * The offense is level or behind in the last two minutes and the clock is running: does the coach take a timeout? `left`: seconds left in the half. Over a minute only when the play brought no first down,
  * and one is kept; under a minute after every play, the last one only from 0:40.
  */
-export function takesTimeout(left: number, timeouts: number, firstDown: boolean): boolean {
-  if (timeouts <= 0 || left <= 0 || left > 120) return false;
+export function takesTimeout(left: number, timeouts: number, firstDown: boolean, /** The person calls them himself: the coach only steps in when it gets tight. */ his = false): boolean {
+  if (timeouts <= 0 || left <= 0 || left > 120 || (his && left > 40)) return false;
   if (left > 60) return timeouts > 1 && !firstDown;
   return timeouts > 1 || left <= 40;
 }

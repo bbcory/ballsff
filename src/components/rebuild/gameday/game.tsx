@@ -17,7 +17,7 @@ import { makeRng, mixSeed } from "@/lib/games/rng";
 import { lineupFrom, type Lineup } from "@/lib/rebuild/depth";
 import { spotlightMoment, spotlit } from "@/lib/rebuild/spotlight";
 import type { Player } from "@/lib/rebuild/types";
-import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
+import { answerCall, completeCall, drives, finishCall, startCall, timeoutCall, twoMinute, type CallSession } from "@/lib/rebuild/live";
 import { ALL_PLAYS, callFor, LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import { COACH_CLOCK } from "@/lib/rebuild/coach-clock";
 import { getsOut, onTheClock } from "@/lib/rebuild/play/clock-coach";
@@ -29,7 +29,8 @@ import { formationsOn, menOf, runsForms } from "@/lib/rebuild/play/men";
 import { onsideGood, puntNet } from "@/lib/rebuild/play/kick";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
-import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
+import { encodeOff, encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
+import { TwoMinute } from "./two-minute";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { easeFor, JumpSettings, moveOn, sidesMode, starsIn, startRole, useJumpPrefs } from "./prefs";
@@ -287,7 +288,8 @@ export function JumpInGame({
 
   const home = save.teams[g.h];
   const away = save.teams[g.a];
-  const header = <ScoreBug home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} bare={sheet === "book" && !after && !done && (w?.kind === "off" || w?.kind === "def")} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={leave} onSettings={() => setSettings((x) => !x)} />;
+  const two = !after && !done && phase === "pre" ? twoMinute(save, sess) : null;
+  const header = <ScoreBug late={two && (two.left || two.spike) ? <TwoMinute left={two.left} spike={two.spike} onTimeout={() => (update((s) => void timeoutCall(s, sess)), setTick((x) => x + 1))} onSpike={() => answer(encodeOff({ c: "inside", spike: true }), null)} /> : undefined} home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} bare={sheet === "book" && !after && !done && (w?.kind === "off" || w?.kind === "def")} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={leave} onSettings={() => setSettings((x) => !x)} />;
 
   // ---- the game is over
   if (done) {

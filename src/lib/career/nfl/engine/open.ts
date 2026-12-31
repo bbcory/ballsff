@@ -26,6 +26,7 @@ function again(n: Night): CareerSession | null {
   try {
     const s = fresh(n.ask, n);
     for (const d of n.downs) s.replay(d);
+    for (const p of n.pre ?? []) s.press(p);
     const [us, them, q, clock] = n.at;
     // (The rules changed under it: the score and the clock are the ones he saw.)
     if (!n.open) s.standAt([us, them], q, clock);
@@ -42,7 +43,7 @@ export function openSession(ask: GameAsk, o: Opts): CareerSession {
 
 /** Write down where it is; `last` is a down that is over and not yet booked. */
 export function keepSession(ask: GameAsk, o: Opts, s: CareerSession, last?: KeptDown | null) {
-  writeNight({ of: nightOf(ask), ask, arcade: o.arcade, rotate: o.rotate, ...(s.kicks ? { kicks: true } : {}), ...(s.steps ? { steps: true } : {}), ...(s.blocks ? { blocks: true } : {}), ...(s.wise ? { wise: true } : {}), ...(s.hand ? { shots: [...s.shots] } : {}), downs: last ? [...s.downs, last] : s.downs, at: [...s.score, s.game.q, s.game.clock], ...(last ? { open: true } : {}) });
+  writeNight({ of: nightOf(ask), ask, arcade: o.arcade, rotate: o.rotate, ...(s.kicks ? { kicks: true } : {}), ...(s.steps ? { steps: true } : {}), ...(s.blocks ? { blocks: true } : {}), ...(s.wise ? { wise: true } : {}), ...(s.hand ? { shots: [...s.shots] } : {}), downs: last ? [...s.downs, { ...last, ...(s.pre.length ? { pre: [...s.pre] } : {}) }] : s.downs, ...(!last && s.pre.length ? { pre: [...s.pre] } : {}), at: [...s.score, s.game.q, s.game.clock], ...(last ? { open: true } : {}) });
 }
 
 /** "Sim it" on a game left in the middle: the coaches play the rest. */

@@ -257,6 +257,8 @@ export type Answer = string;
 export interface SimOptions {
   /** Both coaches know the clock at the end of a half (coach-clock.ts). Left out: as before. */
   wise?: boolean | undefined;
+  /** The side whose passer calls timeouts and spikes himself (two-minute.tsx). Only with `wise`. */
+  calls?: 0 | 1 | undefined;
   /** Keep the play-by-play list (the user's games; other games skip it to stay small). */
   keepPlays?: boolean;
   /** Playoff game: overtime never ends in a tie. */
@@ -555,6 +557,7 @@ class Game {
       }
     }
     this.timeoutAfter = false;
+    this.ran = between > 0 && this.clock > 0 && this.off === this.snapOff ? { at: this.clock, secs: between } : null;
     // Two-minute warning stops the clock once a half.
     const before = this.clock;
     this.clock -= between;
@@ -578,6 +581,23 @@ class Game {
     return TUNE.huddle + this.rng.int(7) - 3 - (plan ? Math.round(plan.tempo * 9) : 0);
   }
 
+  /** The clock went on after the last play: where it stood when that ended, and the seconds since. */
+  private ran: { at: number; secs: number } | null = null;
+  /** Can the side with the ball still stop the clock: in the last two minutes of a half, and it is running? */
+  get running(): boolean {
+    return !!this.ran && this.halfLeft <= 120 && (this.q === 2 || this.late) && this.ran.at <= 120 && this.clock > 0 && !this.over;
+  }
+  /** A timeout called by the person, before the next snap: the clock stands where the last play ended. False: there is none to call. */
+  callTimeout(): boolean {
+    if (!this.running || !this.ran || this.timeouts[this.off] <= 0) return false;
+    this.timeouts[this.off]--;
+    this.team[this.off].top -= Math.max(0, this.ran.at - this.clock);
+    this.clock = this.ran.at;
+    this.ran = null;
+    this.spikeNext = false;
+    if (this.waiting) (this.waiting.clock = Math.round(this.clock)), (this.waiting.half = Math.round(this.halfLeft)), (this.waiting.to = this.timeouts[this.waiting.side]);
+    return true;
+  }
   /** Whose ball it was at the snap, and whether they run up now to spike it (coach-clock.ts). */
   private snapOff: 0 | 1 = 0;
   private spikeNext = false;
@@ -595,7 +615,7 @@ class Game {
 
   wantsTimeout(): boolean {
     if (this.opts.wise && this.halfLeft <= 120 && (this.q === 2 || this.late) && (this.deficit >= 0 || this.goesForMore())) {
-      if (!takesTimeout(this.halfLeft, this.timeouts[this.off], this.down === 1)) return false;
+      if (!takesTimeout(this.halfLeft, this.timeouts[this.off], this.down === 1, this.opts.calls === this.off)) return false;
       this.timeouts[this.off]--;
       return true;
     }
@@ -1074,6 +1094,7 @@ class Game {
     this.stat(QB, this.off, "pa");
     this.log("inc", 0, `${shortName(QB.n)} spikes the ball to stop the clock`);
     this.clock -= 2;
+    this.ran = null;
     this.advanceDown(0);
   }
 

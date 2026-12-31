@@ -23,7 +23,7 @@ import { getsOut, onTheClock } from "@/lib/rebuild/play/clock-coach";
 import { pickOffPlay, quickChecks, suggestPlays, type Pick } from "@/lib/rebuild/play/ai";
 import { DEF_LOOKS, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import { type PlayResult, botStep, PlaySim } from "@/lib/rebuild/play/sim";
-import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
+import { encodeOff, encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
 import type { Player, StatLine } from "@/lib/rebuild/types";
 import { aimMet } from "../../aim";
 import { footballBox } from "../../box";
@@ -193,7 +193,10 @@ export interface KeptDown {
   take: boolean;
   /** The one moment his takeover waits for came on it (rebuild/play/takes/rule.ts `moment`). */
   came?: boolean;
+  /** What he called before it was snapped: a timeout, a spike. */
+  pre?: Press[];
 }
+export type Press = "timeout" | "spike";
 
 export class CareerSession {
   readonly downs: KeptDown[] = [];
@@ -288,7 +291,7 @@ export class CareerSession {
     this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);
     if (opts.rotate) this.rota = new Rotation(this.pos, clamp(ask.role.share, 0, 1), mixSeed(ask.seed, "rotation"), ask.trust);
     const [home, away] = this.side === 0 ? [this.mine.inn, this.them] : [this.them, this.mine.inn];
-    this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, ...(opts.wise ? { wise: true } : {}), hand: !!opts.hand && KICKS.honest && !!opts.kicks, ...(opts.blocks ? { blocks: mixSeed(ask.seed, "blocks") } : {}), noTie: ask.level !== "pro" || !!ask.big, ask: (q) => this.asked(q) });
+    this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, ...(opts.wise ? { wise: true, ...(this.pos === "QB" ? { calls: this.side } : {}) } : {}), hand: !!opts.hand && KICKS.honest && !!opts.kicks, ...(opts.blocks ? { blocks: mixSeed(ask.seed, "blocks") } : {}), noTie: ask.level !== "pro" || !!ask.big, ask: (q) => this.asked(q) });
     this.game.advance();
   }
 
@@ -812,9 +815,31 @@ export class CareerSession {
   }
   /** After a reload: the next of the downs already played, booked again without playing it. */
   replay(d: KeptDown) {
+    for (const p of d.pre ?? []) this.press(p);
     if (!this.next()) return;
     if (d.take) this.takeOver();
     this.done(d.r, d);
+  }
+  /** What he has called since the last down (kept with the next one, or by itself: night.ts). */
+  pre: Press[] = [];
+  /** A passer in the last two minutes: how many timeouts he can call (null: the clock stands), and whether he can spike it. */
+  get twoMinute(): { left: number | null; spike: boolean } {
+    const g = this.game, on = this.wise && this.pos === "QB" && !!this.beat && this.beat.down.sim.phase === "pre" && g.off === this.side && g.running;
+    return { left: on ? g.timeouts[this.side] : null, spike: on && g.down < 4 };
+  }
+  /** He calls it. After a spike the down is gone: the next beat is another. */
+  press(p: Press): boolean {
+    this.next();
+    const can = this.twoMinute;
+    if (p === "timeout" ? !can.left || !this.game.callTimeout() : !can.spike) return false;
+    this.pre.push(p);
+    if (p === "spike") {
+      this.beat = null;
+      this.snapNo++;
+      this.game.answer(encodeOff({ c: "inside", spike: true }));
+      this.game.advance();
+    }
+    return true;
   }
   /** The scoreboard he left, if what was played again came out otherwise. */
   standAt(score: [number, number], q: number, clock: number) {
@@ -830,7 +855,8 @@ export class CareerSession {
     const d = as ?? this.keptDown(report);
     if (!b || !d) return;
     const r: PlayResult = report.result;
-    const down = { ...d, take: this.took };
+    const down: KeptDown = { ...d, take: this.took, ...(this.pre.length ? { pre: this.pre } : {}) };
+    this.pre = [];
     this.downs.push(down);
     this.took = false;
     this.reports.push(report);
