@@ -100,7 +100,7 @@ function Pick<T extends string | number>({ title, value, options, onPick }: { ti
 
 /** The settings, for the start screen and the pause button in a game. */
 /** `set`: the other side is as good as it is (Park's teams), so there is no difficulty to pick. */
-export function HoopSettings({ prefs, update, set = false }: { prefs: HoopPrefs; update: (next: Partial<HoopPrefs>) => void; set?: boolean | undefined }) {
+export function HoopSettings({ prefs, update, set = false, during = false }: { prefs: HoopPrefs; update: (next: Partial<HoopPrefs>) => void; set?: boolean | undefined; /** Opened in a game: that game keeps the difficulty it started with. */ during?: boolean | undefined }) {
   const [pic, setPic] = useState(newPicture);
   const [arcade] = useState(arcadeOn);
   const [again, setAgain] = useState(false);
@@ -110,19 +110,25 @@ export function HoopSettings({ prefs, update, set = false }: { prefs: HoopPrefs;
         <>
           <Pick title="Difficulty (against the computer)" value={prefs.level} options={LEVELS} onPick={(level) => update({ level })} />
           <p className={`mt-1 ${small("text-[11px]")} text-muted-foreground`}>{LEVELS.find((l) => l.v === prefs.level)?.note}</p>
+          {arcade && during && <p className={`mt-1 ${small("text-[11px]")} text-muted-foreground`}>From your next game.</p>}
         </>
       )}
       <Pick title="Camera" value={prefs.cam} options={CAMS} onPick={(c) => update({ cam: c })} />
-      <Pick
-        title="Picture"
-        value={pic ? "new" : "classic"}
-        options={[{ v: "classic", label: "Classic" }, { v: "new", label: "New (test)" }]}
-        onPick={(v) => {
-          setNewPicture(v === "new");
-          setPic(v === "new");
-        }}
-      />
-      <p className={`mt-1 ${small("text-[11px]")} text-muted-foreground`}>New adds glowing lights, richer color and a real wood floor. Starts with your next game.</p>
+      {/* (The new look draws its own picture: this choice does nothing there.) */}
+      {!arcade && (
+        <>
+          <Pick
+            title="Picture"
+            value={pic ? "new" : "classic"}
+            options={[{ v: "classic", label: "Classic" }, { v: "new", label: "New (test)" }]}
+            onPick={(v) => {
+              setNewPicture(v === "new");
+              setPic(v === "new");
+            }}
+          />
+          <p className={`mt-1 ${small("text-[11px]")} text-muted-foreground`}>New adds glowing lights, richer color and a real wood floor. Starts with your next game.</p>
+        </>
+      )}
       <Pick title="Sound" value={prefs.sound ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ sound: v === "on" })} />
       {arcade && prefs.sound && <VolumeSliders />}
       <Pick title="Vibration" value={prefs.buzz ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ buzz: v === "on" })} />

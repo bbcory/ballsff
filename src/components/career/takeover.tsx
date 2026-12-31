@@ -7,7 +7,7 @@
  */
 import type { CSSProperties } from "react";
 import type { Slice } from "@/lib/career/contract";
-import { haptic } from "@/lib/haptics";
+import { gameBuzz, type BuzzSport } from "@/lib/buzz";
 import { GLYPHS } from "./glyphs";
 import "@/components/rebuild/gameday/small";
 
@@ -90,7 +90,7 @@ export function groundArt(icon: string, i: number): GroundArt | undefined {
 export const sliceIndex = (slices: Pick<Slice, "k">[], k: string | undefined) => Math.max(0, slices.findIndex((s) => s.k === k));
 
 /** In a game: his takeover filling up around its emblem, then burning down while it's on. */
-export function TakeoverMeter({ name, icon, i, fill, on, left, ready, onTap, mine }: { /** Says it is his own, where the team's FIRE is on the same screen. */ mine?: boolean; name: string; icon: string; i: number; /** 0…1 */ fill: number; on: boolean; /** While it's on: "3 snaps", "18s". */ left?: string; /** Full and waiting for him: it pulses and says so. */ ready?: boolean; /** With this it is a button while it is ready. */ onTap?: () => void }) {
+export function TakeoverMeter({ name, icon, i, fill, on, left, ready, onTap, mine, sport = "football" }: { /** Whose Vibration setting the button goes by. */ sport?: BuzzSport; /** Says it is his own, where the team's FIRE is on the same screen. */ mine?: boolean; name: string; icon: string; i: number; /** 0…1 */ fill: number; on: boolean; /** While it's on: "3 snaps", "18s". */ left?: string; /** Full and waiting for him: it pulses and says so. */ ready?: boolean; /** With this it is a button while it is ready. */ onTap?: () => void }) {
   const R = 22;
   const C = 2 * Math.PI * R;
   const body = (
@@ -113,7 +113,7 @@ export function TakeoverMeter({ name, icon, i, fill, on, left, ready, onTap, min
   if (ready && !on && onTap)
     return (
       // (On the press, not the release: it is used in the middle of a game. The click is for a keyboard or a screen reader.)
-      <button type="button" className="cr-meter" data-ready="1" style={look} aria-label={`Turn on ${name}`} onPointerDown={(e) => (e.stopPropagation(), haptic("medium"), onTap())} onClick={(e) => e.detail === 0 && onTap()}>
+      <button type="button" className="cr-meter" data-ready="1" style={look} aria-label={`Turn on ${name}`} onPointerDown={(e) => (e.stopPropagation(), gameBuzz(sport, "medium"), onTap())} onClick={(e) => e.detail === 0 && onTap()}>
         {body}
       </button>
     );

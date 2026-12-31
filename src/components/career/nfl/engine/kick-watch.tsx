@@ -3,7 +3,7 @@
  * decided here: the game has kicked already (lib/career/nfl/engine/kicks.ts), this only shows how it came out. One tap skips it.
  */
 import { useEffect, useRef, useState } from "react";
-import { haptic } from "@/lib/haptics";
+import { gameBuzz } from "@/lib/buzz";
 import type { Kick } from "@/lib/career/nfl/engine/kicks";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { Kit } from "@/components/rebuild/gameday/draw";
@@ -125,7 +125,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
   }, []);
   const name = (kick.kind === "punt" ? who.off.P : who.off.K)?.n;
   return (
-    <button type="button" aria-label={`${kick.text}. Tap to skip`} className="absolute inset-0 z-30 block h-full w-full select-none bg-background" onPointerDown={() => (haptic("light"), go())}>
+    <button type="button" aria-label={`${kick.text}. Tap to skip`} className="absolute inset-0 z-30 block h-full w-full select-none bg-background" onPointerDown={() => (gameBuzz("football", "light"), go())}>
       <canvas ref={gl} className="absolute inset-0 block h-full w-full" />
       <span className="pointer-events-none absolute left-[calc(1rem+var(--side-l,0px))] top-[calc(.75rem+var(--safe-top,0px))] flex flex-col items-start gap-1.5">
         <span className="jp-chip">

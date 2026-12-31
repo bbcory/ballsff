@@ -227,7 +227,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
           </button>
         ))}
       </div>
-      <p className={`mt-1.5 ${small("text-[11px]")} leading-4 text-muted-foreground`}>{cur?.note}</p>
+      <p className={`mt-1.5 ${small("text-[11px]")} leading-4 text-muted-foreground`}>{arcade && cur?.v === "screens" ? `${cur.note} Playing alone, only the right half takes the tap.` : cur?.note}</p>
       <div className="mt-2 text-xs font-semibold text-muted-foreground">Franchise games: you play (from your next game)</div>
       <div className="mt-1">
         <SidesPicker value={prefs.sides} onChange={(v) => update({ sides: v })} />

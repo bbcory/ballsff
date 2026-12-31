@@ -474,7 +474,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       {(own || heat.keyed) && (
         <div className="pointer-events-none absolute top-[58px] flex flex-col items-end gap-1" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
           {/* (Not while the card that names it stands there: it lay over this.) */}
-          {own && <div key={badge?.sig ? `on${badge.n}` : "meter"} className={badge?.sig ? "cr-meter-after" : undefined}><TakeoverMeter name={own.name} icon={own.icon} i={own.i} fill={heat.v / 100} on={heat.lit} left={heat.trips ? `${heat.trips} ${heat.trips === 1 ? "trip" : "trips"}` : `${Math.ceil((heat.v / 100) * 25)} sec`} ready={heat.ready} onTap={() => shown.sim.takeOver()} /></div>}
+          {own && <div key={badge?.sig ? `on${badge.n}` : "meter"} className={badge?.sig ? "cr-meter-after" : undefined}><TakeoverMeter sport="hoops" name={own.name} icon={own.icon} i={own.i} fill={heat.v / 100} on={heat.lit} left={heat.trips ? `${heat.trips} ${heat.trips === 1 ? "trip" : "trips"}` : `${Math.ceil((heat.v / 100) * 25)} sec`} ready={heat.ready} onTap={() => shown.sim.takeOver()} /></div>}
           {heat.keyed && <div className={`rounded-md bg-background/80 px-1.5 py-1 ${small("text-[10px]")} font-bold text-warning`}>They're keying on you. Find the open man.</div>}
         </div>
       )}

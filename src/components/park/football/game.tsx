@@ -670,7 +670,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
       />
       {buttons && stage === "play" && <LotThrows ref={throws} />}
       {stage !== "over" && (
-        <ParkSettings solo={!drive} between={between} how={[buttons ? LOT_SAYS.tap : drive ? LOT_SAYS.throwAny : LOT_SAYS.throw, ...LOT_HOW]} sound={prefs.sound} onSound={(on) => setPrefs({ sound: on })} onLeave={onLeave} />
+        <ParkSettings solo={!drive} between={between} how={[buttons ? LOT_SAYS.tap : drive ? LOT_SAYS.throwAny : LOT_SAYS.throw, ...LOT_HOW]} sound={prefs.sound} onSound={(on) => setPrefs({ sound: on })} buzz={prefs.buzz} onBuzz={(on) => setPrefs({ buzz: on })} onLeave={onLeave} />
       )}
       {/* One line: what happened, low between the thumbs; what he is there to do, up under the score for two seconds and gone at the snap. */}
       {word && stage !== "over" && (

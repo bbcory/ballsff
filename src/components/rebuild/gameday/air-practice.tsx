@@ -233,7 +233,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   };
   // What is heard (audio/): the words of air.ts, from where they happen.
   const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
-  const [{ sound }, setJump] = useJumpPrefs();
+  const [{ sound, buzz }, setJump] = useJumpPrefs();
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
   const [eye] = useState(() => new AirCam());
@@ -636,7 +636,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         )}
         {top && !again && <div onPointerDown={(e) => e.stopPropagation()}>{top}</div>}
         {gear && !done && !again && ready && (
-          <ParkSettings {...gear} between={between} sound={sound} onSound={(on) => setJump({ sound: on })} camera={arcadeOn() && mode !== "corner" && !one?.covers ? { name: VIEW_NAME[view], next: nextCam } : undefined} onLeave={onClose} />
+          <ParkSettings {...gear} between={between} sound={sound} onSound={(on) => setJump({ sound: on })} buzz={buzz} onBuzz={(on) => setJump({ buzz: on })} camera={arcadeOn() && mode !== "corner" && !one?.covers ? { name: VIEW_NAME[view], next: nextCam } : undefined} onLeave={onClose} />
         )}
         <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 pl-[var(--at,0.75rem)] pr-[var(--au,0.75rem)] ${one ? "pt-16" : ""} transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
           {!one && (

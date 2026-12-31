@@ -196,6 +196,18 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
         </div>
         {prefs.sound && <VolumeSliders />}
       </div>
+      {arcadeOn() && (
+        <div>
+          <div className={`${small("text-[11px]")} font-semibold text-muted-foreground`}>Vibration</div>
+          <div className="mt-1 flex gap-1.5">
+            {([true, false] as const).map((on) => (
+              <button key={String(on)} type="button" aria-pressed={prefs.buzz === on} onClick={() => setPrefs({ buzz: on })} className={`h-11 min-w-0 flex-1 px-1 text-xs font-semibold ${prefs.buzz === on ? "bg-foreground text-background" : "border border-border bg-surface-2"}`}>
+                {on ? "On" : "Off"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {moves}
     </>
   ) : undefined;
