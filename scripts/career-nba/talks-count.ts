@@ -22,6 +22,8 @@ const GROUPS: [string, (x: Who) => boolean, { hurt?: number; only?: number }][] 
   ["star, three clubs", (x) => x.ovr >= 85 && x.age <= 31, { only: 3 }],
   ["hurt", (x) => x.ovr >= 66 && x.ovr < 76 && x.age <= 31, { hurt: 40 }],
   ["35 years old", (x) => x.age >= 34 && x.age <= 36 && x.ovr >= 68, {}],
+  ["starter", (x) => x.ovr >= 77 && x.ovr < 83 && x.age >= 26 && x.age <= 31, {}],
+  ["bench", (x) => x.ovr >= 70 && x.ovr < 76 && x.age >= 26 && x.age <= 31, {}],
 ];
 const WAYS = ["agent", "take first", "ask a fair bit", "always ask high", "always wait"] as const;
 type Way = (typeof WAYS)[number];
