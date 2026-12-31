@@ -451,7 +451,7 @@ function Game({
   // Street clothes, his from the closet. In the gym each five is in one color, worked out from the same ten men the game gets.
   useDressed(() => {
     if (foe !== GYM) return gameOutfits(foe, myOutfit(), me.id);
-    const five = gymGame(me, beatenTeams(recordOf(phone())), gym, PARK_TEAMS);
+    const five = gymGame(me, beatenTeams(recordOf(phone())), gym, PARK_TEAMS, arcadeOn());
     return gymOutfits(five.squad, five.them, myOutfit(), me.id);
   }, seed);
   // (Nothing is fetched or built ahead under a game: warm.ts.)
@@ -473,7 +473,7 @@ function Game({
     [foe, court, seed, you],
   );
   const [shown, game] = useMemo<[OnlineGame, ParkGame]>(() => {
-    const five = foe === GYM ? gymGame(me, beatenTeams(recordOf(phone())), gym, PARK_TEAMS) : null;
+    const five = foe === GYM ? gymGame(me, beatenTeams(recordOf(phone())), gym, PARK_TEAMS, arcadeOn()) : null;
     const game = new ParkGame({
       seed,
       squad: five?.squad ?? men,
