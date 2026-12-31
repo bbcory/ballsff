@@ -69,6 +69,8 @@ import { billOf } from "@/components/park/menu/bill";
 import { remembers, type MetTeam } from "@/lib/city/remembers";
 import { keepDunkedOn, keepLastScore, lastScore, metLast } from "@/lib/park/last-score";
 import { keptOne } from "@/lib/park/one-kept";
+import { cutGym, dropGym, keepGym, type GymCut } from "@/lib/park/gym-kept";
+import { GymCarry } from "./gym-carry";
 import { habitOfHis, knownMen } from "@/lib/park/one-known";
 import { CALLS, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 
@@ -193,7 +195,7 @@ export function ParkDoor({ at, onDone }: { at: "gym" | "shore"; onDone: () => vo
     enter(foe, you, null);
   }, [at, enter, you]);
   const next = (id: string) => (dropCutOff(phone()), keepLast(phone(), id), enter(id, go?.you ?? null, null));
-  return go && <Game key={go.foe} foe={go.foe} court={at} men={go.men} you={go.you} from={go.from} onDone={onDone} onNext={next} />;
+  return go && <Gated key={go.foe} foe={go.foe} court={at} men={go.men} you={go.you} from={go.from} onDone={onDone} onNext={next} />;
 }
 
 export function ParkPlay({ onClose }: { onClose: () => void }) {
@@ -319,7 +321,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   }, [foe, one, friends, closet, first, court, you]);
   if (foe && men)
     return (
-      <Game
+      <Gated
         key={foe}
         foe={foe}
         court={foe === GYM ? "gym" : court}
@@ -427,6 +429,30 @@ function theirCourt(foe: string, court: Place) {
   setParkCourt(court, false, ownerOf(t));
 }
 
+/** The Old Gym with a game cut off asks first; everywhere else this is the game itself. */
+function Gated(props: Parameters<typeof Game>[0]) {
+  const [ask, setAsk] = useState(() => (props.foe === GYM && !props.from && arcadeOn() ? cutGym(phone()) : null));
+  const [carried, setCarried] = useState<Parameters<typeof Game>[0] | null>(null);
+  if (ask)
+    return (
+      <GymCarry
+        score={ask.save.score}
+        wins={ask.gym.wins}
+        onClose={props.onDone}
+        onNew={() => (dropGym(phone()), setAsk(null))}
+        onCarry={() =>
+          void parkSquadFor(ask.you)
+            .catch(() => parkSquadFor(null))
+            .then((men) => {
+              setCarried({ ...props, court: ask.court, men, you: ask.you, from: { ...ask.save, seed: ask.seed, gym: ask.gym } as NonNullable<Parameters<typeof Game>[0]["from"]> });
+              setAsk(null);
+            })
+        }
+      />
+    );
+  return <Game {...(carried ?? props)} />;
+}
+
 function Game({
   foe,
   court,
@@ -455,7 +481,7 @@ function Game({
     theirCourt(foe, court);
     // (An even seed gives him the ball first, game.ts: for the first game he ever plays here, to try walking and shooting before anybody comes at him.)
     const some = newSeed(), seed = from?.seed ?? (Object.keys(recordOf(phone())).length ? some : some - (some % 2));
-    return { seed, start: from as ParkSave | null, gym: gymRun(seed) };
+    return { seed, start: from as ParkSave | null, gym: (from as { gym?: GymCut["gym"] } | null)?.gym ?? gymRun(seed) };
   });
   // Street clothes, his from the closet. In the gym each five is in one color, worked out from the same ten men the game gets.
   useDressed(() => {
@@ -476,10 +502,13 @@ function Game({
     theirCourt(foe, court);
     return () => setParkCourt(null);
   }, [foe, court]);
-  /** So that a dropped app costs one play at the most. (Five on five can't be carried on: not kept.) */
+  /** So that a dropped app costs one play at the most. (Five on five is kept by itself, in the new look: gym-kept.ts.) */
   const keep = useCallback(
-    (g: ParkGame) => foe !== GYM && keepCutOff(phone(), { foe, court, seed, save: g.save(), you }),
-    [foe, court, seed, you],
+    (g: ParkGame) => {
+      if (foe !== GYM) keepCutOff(phone(), { foe, court, seed, save: g.save(), you });
+      else if (arcadeOn() && !g.over) keepGym(phone(), { court, seed, save: g.save(), you, gym });
+    },
+    [foe, court, seed, you, gym],
   );
   const [shown, game] = useMemo<[OnlineGame, ParkGame]>(() => {
     const five = foe === GYM ? gymGame(me, beatenTeams(recordOf(phone())), gym, PARK_TEAMS, arcadeOn()) : null;
@@ -501,7 +530,7 @@ function Game({
         : {}),
     });
     /** Kept after every basket, so a phone that drops the app loses one play at the most. */
-    let score = game.sim.score[0] + game.sim.score[1];
+    let score = game.sim.score[0] + game.sim.score[1] + (foe === GYM ? game.sim.offTeam * 1000 : 0);
     let wide = game.wide;
     const sim = game.sim;
     const them: CourtKit = five
@@ -564,6 +593,7 @@ function Game({
           if (!game.over) continue;
           // Counted the moment it is won or lost, once: closing the app on the last basket doesn't take it away.
           acc = 0;
+          if (foe === GYM) dropGym(phone());
           countGame(phone(), foe, game.winner === 0);
           // (And how it ended, for that team's card: his score first. Only here, so walking out or a cut-off game writes nothing.)
           keepLastScore(phone(), "hoops", foe, [sim.score[0], sim.score[1]]);
@@ -571,7 +601,8 @@ function Game({
           keepDunkedOn(phone(), foe, sim.events.some((ev) => ev.k === "make" && ev.over !== undefined && sim.ents[ev.e]?.pl.id === me.id));
           return;
         }
-        const now = sim.score[0] + sim.score[1];
+        // (In the gym a change of possession is written down too, so that closing the app doesn't give the ball back.)
+        const now = sim.score[0] + sim.score[1] + (foe === GYM ? sim.offTeam * 1000 : 0);
         if (now === score) return;
         score = now;
         keep(game);
@@ -607,7 +638,7 @@ function Game({
             onNext={onNext}
             onTeams={() => {
               // (Left on purpose: that game is not kept.)
-              if (!game.over) dropCutOff(phone());
+              if (!game.over) foe === GYM ? dropGym(phone()) : dropCutOff(phone());
               onDone();
             }}
           />
