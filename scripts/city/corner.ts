@@ -261,7 +261,7 @@ function standing(dressed: Him["dressed"], first: ReturnType<Him["dressed"]>, [x
       const b = new Body(a);
       // (Linked while the old one still holds its shader: with the last of a kind gone it would be worked out again, a second and more.)
       const [cam, target] = sees();
-      await shadersOf(r, target, a.root, cam, scene);
+      await shadersOf(r, target, a.root, cam, home);
       home.remove(ath.root);
       man.dispose();
       home.add(a.root);
@@ -657,6 +657,38 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   Object.assign(window, { LATE: () => place.comings.late(daylight.n.value > 0.5), HOUR: () => clock.hour });
   const shades = new Shades(street), spot = new THREE.Vector3();
   keep({ dispose: () => shades.gone() });
+  /**
+   * Every shape up to the graphics chip before the first picture, a few at a time: all of them with that one picture held the page. Drawn into a speck of a
+   * picture of the same kind as the screen's (the same shaders), which nobody sees: the screen goes on showing where he is.
+   */
+  const sent = async (like: THREE.WebGLRenderTarget, rest: () => Promise<void>) => {
+    const speck = new THREE.WebGLRenderTarget(4, 4, { type: like.texture.type, samples: like.samples });
+    // (By layers, not by hiding: a shape hidden would take what hangs on it with it. The lights are on the layer too, or the shaders would be others.)
+    const LAYER = 31, mask = cam.layers.mask;
+    const shapes: THREE.Mesh[] = [], lights: THREE.Object3D[] = [];
+    scene.traverseVisible((o) => ((o as THREE.Mesh).geometry ? void shapes.push(o as THREE.Mesh) : (o as THREE.Light).isLight ? void lights.push(o) : undefined));
+    for (const o of lights) o.layers.enable(LAYER);
+    for (let i = 0; i < shapes.length; ) {
+      const some: [THREE.Mesh, boolean][] = [];
+      // (So many points at a time: one large shape goes by itself.)
+      for (let points = 0; i < shapes.length && points < 30000; i++) {
+        const o = shapes[i]!;
+        points += o.geometry.attributes["position"]?.count ?? 0;
+        some.push([o, o.frustumCulled]);
+        o.layers.enable(LAYER);
+        o.frustumCulled = false;
+      }
+      cam.layers.set(LAYER);
+      r.setRenderTarget(speck);
+      r.render(scene, cam);
+      r.setRenderTarget(null);
+      cam.layers.mask = mask;
+      for (const [o, culled] of some) (o.layers.disable(LAYER), (o.frustumCulled = culled));
+      await rest();
+    }
+    for (const o of lights) o.layers.disable(LAYER);
+    speck.dispose();
+  };
   const draw = () => {
     shades.sync();
     r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
@@ -795,6 +827,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       for (const t of carry) (r.initTexture(t), await rest?.());
       looking(cam);
       place.tick(num("t", 40));
+      if (rest && picture) await sent(picture.target, rest);
       const culled: THREE.Object3D[] = [];
       scene.traverse((o) => (o.frustumCulled ? void ((o.frustumCulled = false), culled.push(o)) : undefined));
       draw();
