@@ -395,15 +395,16 @@ function fillValue(save: NbaSave, from: number, toMode: TeamMode, target: number
   const out: string[] = [];
   const years = new Set<number>();
   let have = 0;
+  let firsts = 0;
   while (have < target) {
     const left = target - have;
     // The smallest pick that covers what's left, else the biggest one available (never firsts in back-to-back years).
-    const ok = picks.filter((p) => !out.includes(p.k) && !(p.r === 1 && (years.has(p.y - 1) || years.has(p.y + 1) || years.size >= most1sts)));
+    const ok = picks.filter((p) => !out.includes(p.k) && !(p.r === 1 && (years.has(p.y - 1) || years.has(p.y + 1) || firsts >= most1sts)));
     if (!ok.length) break;
     const cover = [...ok].reverse().find((p) => p.v >= left);
     const pick = cover ?? ok[0]!;
     out.push(pick.k);
-    if (pick.r === 1) years.add(pick.y);
+    if (pick.r === 1) years.add(pick.y), firsts++;
     have += pick.v;
     if (out.length >= 5) break;
   }

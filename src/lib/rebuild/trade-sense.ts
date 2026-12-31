@@ -15,7 +15,8 @@ export const GOOD = 75;
  * `talent` is his worth on the field alone, weighed by his position.
  */
 export function starterFloor(qb: boolean, ovr: number, talent: number): number {
-  if (qb && ovr >= 80) return Math.max(talent, 1_150);
+  // (76: the new overalls read a good starter in the high seventies.)
+  if (qb && ovr >= 76) return Math.max(talent, 1_150);
   if (qb && ovr >= 72) return Math.max(talent * 0.6, 420);
   return ovr >= 85 ? talent : 0;
 }
