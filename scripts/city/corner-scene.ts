@@ -48,6 +48,7 @@ import { WALLS } from "./walls";
 import { creamFront } from "./cream-front";
 import { streetLife } from "./street-life";
 import { closedEnds } from "./ends";
+import { BOARDS, POSTS_AT, signpost } from "./signpost";
 import { takeSolidsSoft } from "./solids";
 import { HOOP, NEWS, QUEUE, SKATER, STREET } from "./walk-map";
 import { tramLife } from "./tram-life";
@@ -856,6 +857,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
   fence([cx1, 0.5, cz0], [cx0, 0.5, cz0]);
   // (Where the street stops, one sees why: ends.ts.)
   closedEnds({ slab, bar, col, fence, group, keep, night });
+  group.add(signpost(...POSTS_AT.coral, Math.PI, BOARDS.coral, night));
   // (Seen from beside Lou's the hoarding was one empty blue board: bills pasted along it.)
   if (WALLS) for (const [i, z] of [-9, -4.6, -0.2, 4.2, 8.6].entries()) F.wall([31.55, 1.8 + (i % 2) * 0.5, z], [31.55, 1.8 + (i % 2) * 0.5, z + 3.8], 5.2, L.posters[(i * 5 + 1) % 6]!, { cell: 5, tint: c3(1.5, 1.45, 1.35) });
   F.wall([cx0 - 0.1, 3.2, -62], [cx0 - 0.1, 3.2, -46], 2.6, L.banner, { cell: 5, sway: [0.03, 0.03] });

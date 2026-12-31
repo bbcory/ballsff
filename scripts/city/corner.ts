@@ -10,6 +10,7 @@
 import { nextAt } from "./next-mark";
 import { sliced } from "./slice";
 import * as THREE from "three";
+import { GAMES_FROM_CORAL, headingTo, arriveLook, takesALook } from "./arrival";
 import { sunHim, sunPass, takesSun } from "./sun";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { letters } from "@/components/park/courts/kit";
@@ -850,6 +851,7 @@ if (LIVE) {
   // ── walking: the trial ──
   /** Where he is, which way he faces, which way the camera looks. */
   /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
+const store = () => { try { return localStorage; } catch { return null; } };
 const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, bend: 0, by: 0, way: "", door: "" as string | null, shop: false, rack: "", wait: false, knock: 0 };
   /** His thumbs and the camera they turn: one for all the streets. */
   let hand: You | null = null;
@@ -871,10 +873,22 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   /** The timer that takes the sign away again. */
   let told = 0;
   const atEnd = waiter();
+  /** Seconds into the look round at the start (arrival.ts); -1 before and after it. A tap or a key ends it. */
+  let looks = -1;
+  town.look = () => {
+    if (town.at !== "coral" || !takesALook(store())) return;
+    looks = 0;
+    const stop = () => (looks = -1);
+    for (const e of ["pointerdown", "keydown"] as const) window.addEventListener(e, stop, { once: true, capture: true });
+  };
   const stride = (dt: number, t: number) => {
     const u = now.you;
     if (!u) return;
-    if (!me.set) [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
+    if (!me.set) {
+      [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
+      // (Coming in he faces the games: up the street, the arch with their names.)
+      if (town.on) (me.heading = me.yaw = me.eye = headingTo(me.x, me.z, GAMES_FROM_CORAL)), hand?.look(me.yaw);
+    }
     edgesStand();
     skate?.shows(!telling && !me.shop, me, me.speed);
     if (telling) {
@@ -947,7 +961,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     // (Upright the picture is tall: the camera looks down a touch, so the street has most of it: you-walk.ts UP_TIP.)
     if (Ht > W) c.to[1] -= UP_TIP;
     // (Nobody and nothing is cut at the lens any more: whoever is too near is gone altogether, ghost.ts.)
-    now.view(c.from, c.to, ride ? num("fov", W > Ht ? 38 : 66) + ride.wide : undefined);
+    const peek = looks < 0 ? null : arriveLook((looks += dt), { from: c.from, to: c.to, deg: num("fov", W > Ht ? 38 : 66) });
+    if (!peek) looks = -1;
+    now.view(peek?.from ?? c.from, peek?.to ?? c.to, peek?.deg ?? (ride ? num("fov", W > Ht ? 38 : 66) + ride.wide : undefined));
     const door = doorAt(me.x, me.z);
     // (Near PACK DAY: its man is loaded on the street, and stands there when the room opens.)
     if (door === "PACK DAY") void packReady().catch(() => undefined);

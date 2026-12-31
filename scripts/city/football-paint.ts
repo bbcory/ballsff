@@ -172,6 +172,7 @@ export function fieldGround(): Atlas {
 
 export interface FieldLooks {
   gate: UV;
+  back: UV;
   lot: UV;
   board: UV;
   mural: UV;
@@ -224,6 +225,11 @@ export function fieldSigns(a: Atlas): FieldLooks {
       ball(c, w * 0.09, h * 0.5, 44);
       ball(c, w * 0.91, h * 0.5, 44, 0.35);
       worn(c, w, h, 5, 0.4);
+      shine(g, w, h, 0.8);
+    }),
+    back: a.slot(780, 150, (c, g, w, h) => {
+      plate(c, w, h, NAVY, SUN);
+      text(c, "CORAL ST", w * 0.5, h * 0.54, SIGN(104), CREAM);
       shine(g, w, h, 0.8);
     }),
     lot: a.slot(760, 300, (c, g, w, h) => {
