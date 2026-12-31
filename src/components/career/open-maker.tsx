@@ -795,7 +795,12 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
             <PieChart slices={t.pies.body} cut={became.body} label="His body" />
           </div>
           <p className="cr-mk-sides">
-            {great.length ? (
+            {/* (The line above already says what he is best at: a second list of it, from his skills alone, said otherwise.) */}
+            {note.startsWith("Best at") ? (
+              <>
+                <b>Gives up</b> {say(s.slice(-2))}.
+              </>
+            ) : great.length ? (
               <>
                 <b>Great at</b> {say(great)}. <b>Gives up</b> {say(s.slice(-2))}.
               </>

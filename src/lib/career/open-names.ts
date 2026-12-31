@@ -260,5 +260,7 @@ export function openName(t: BuilderTable, b: Pick<Build, "body" | "ceil" | "pie"
   // What his body gives him (or its size), then what else he does, then what he is: "Bouncy Two-Way Sharpshooter".
   const name = [say1(others.filter((k) => legs.has(k))) ?? size, even ? "All-Around" : say1(others.filter((k) => !legs.has(k))), n].filter(Boolean).join(" ");
   const second = best.find((k) => k !== does && r(k) >= 80);
-  return { name, note: `Best at ${say(does)} (${r(does)})${second ? `, then ${say(second)} (${r(second)})` : ""}.${cost}` };
+  // (The higher number is said first: the man is named for `does`, which needn't be his highest.)
+  const [top, next] = second && r(second) > r(does) ? [second, does] : [does, second];
+  return { name, note: `Best at ${say(top)} (${r(top)})${next ? `, then ${say(next)} (${r(next)})` : ""}.${cost}` };
 }
