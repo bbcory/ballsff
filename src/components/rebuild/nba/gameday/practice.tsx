@@ -110,6 +110,8 @@ function rosterOf(pack: NbaPack, t: number): PPlayer[] {
 }
 /** New look: the whistle says what he did. */
 const FOUL_WHY = { reach: "REACHED IN", hit: "HIT THE SHOOTER", early: "JUMPED TOO SOON", late: "JUMPED TOO LATE" } as const;
+/** New look: a long line ("HIT THE SHOOTER · name · 2 shots") is set smaller, so it is never cut off at the sides. */
+const fitted = (arcade: boolean, text: string) => (arcade && text.length > 14 ? { fontSize: `min(3rem, ${(210 / text.length).toFixed(1)}vw)` } : null);
 const clockText = (steps: number) => {
   const s = Math.max(0, Math.ceil(steps / HZ));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -1597,7 +1599,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {/* How the trip ended. */}
         {word && (
           <div key={word.id} className={`pointer-events-none absolute inset-x-0 ${arcade && online?.career ? "top-[10px] pl-[66%] pr-2 text-right" : "top-[30%] text-center"}`}>
-            <span style={standing(word.text)} className={`nbp-pop inline-block font-display ${arcade && online?.career ? "text-xl" : "text-5xl"} leading-none drop-shadow ${word.good ? "text-success" : "text-foreground"}`}>{word.text}</span>
+            <span style={{ ...standing(word.text), ...fitted(arcade, word.text) }} className={`nbp-pop inline-block whitespace-nowrap font-display ${arcade && online?.career ? "text-xl" : "text-5xl"} leading-none drop-shadow ${word.good ? "text-success" : "text-foreground"}`}>{word.text}</span>
           </div>
         )}
 
