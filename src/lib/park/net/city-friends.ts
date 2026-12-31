@@ -28,6 +28,13 @@ export function testWire<W extends Wire & { close: () => void }>(wire: W): Wire 
  */
 export const CITY_LIMIT = { phones: 2, ms: 40 * 60_000, key: "bb-city-friends-day" } as const;
 export const CITY_OVER = "That's today's 40 minutes with a friend. It's back tomorrow.";
+/** What the other phone shows when this one's time ran out. */
+export const CITY_THEIRS_OVER = "Your friend is out of City time for today.";
+/** Said on the gate's channel as this phone's time runs out, just before it leaves. An older app takes no notice. */
+export const saidOver = (said: unknown): boolean => {
+  const { y, w } = (said ?? {}) as { y?: unknown; w?: unknown };
+  return y === "over" && isSeat(w);
+};
 /** Time used on `day`, from what this phone kept ("day|ms"): another day, or nothing readable, is none. */
 export function usedOn(kept: string | null, day: string): number {
   const [was, ms] = (kept ?? "").split("|");
