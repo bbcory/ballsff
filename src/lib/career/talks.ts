@@ -39,6 +39,10 @@ export interface Club {
   /** Where he would stand on their chart, from 1. */
   standing: number;
   pitch?: "tag" | "option" | "two-way";
+  /** The most the league's money rules let this club pay him a year, when that is under the most anybody can. */
+  most?: number;
+  /** And the longest deal they let it give, in years. */
+  longest?: number;
 }
 export interface Facts {
   seed: number;
@@ -155,7 +159,11 @@ function leverage(f: Facts): number {
   return 1;
 }
 
-function seatOf(f: Facts, rules: Rules, club: Club, cut: number): Seat {
+/** The rules as they stand for one club: it can't go past what it may pay. */
+const within = (rules: Rules, club: Club): Rules => ({ ...rules, max: Math.max(rules.min, Math.min(rules.max, club.most ?? rules.max)), years: [rules.years[0], Math.max(rules.years[0], Math.min(rules.years[1], club.longest ?? rules.years[1]))] });
+
+function seatOf(f: Facts, all: Rules, club: Club, cut: number): Seat {
+  const rules = within(all, club);
   const h = (w: string) => hash(f.seed, w, club.t);
   const rookie = rules.kind === "rookie";
   const worth =
@@ -178,7 +186,7 @@ function seatOf(f: Facts, rules: Rules, club: Club, cut: number): Seat {
   return {
     club,
     terms,
-    limit: terms.perYear * (1 + give),
+    limit: Math.min(rules.max, terms.perYear * (1 + give)),
     firm,
     patience: rookie ? 0 : patience,
     final: rookie,
@@ -267,7 +275,7 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
     let outcome: Outcome;
     if (r <= 1) {
       outcome = "met";
-      s.terms = x;
+      s.terms = legal(x, within(rules, s.club));
       s.final = true;
       s.patience = 0;
     } else if (r <= 1.1) {
@@ -357,7 +365,8 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
             },
             rules,
           );
-          keen.limit = Math.max(keen.limit * HURT_PAYS, keen.terms.perYear);
+          keen.terms = legal(keen.terms, within(rules, keen.club));
+          keen.limit = Math.min(within(rules, keen.club).max, Math.max(keen.limit * HURT_PAYS, keen.terms.perYear));
         }
         const t = spare?.t ?? keen?.club.t;
         if (t !== undefined)

@@ -12,16 +12,19 @@ import type { HoopsWorld } from "../../src/lib/career/nba/world/state";
 import { act } from "../../src/lib/career/core";
 import { roleFor, teamBid, askScaleOn } from "../../src/lib/rebuild/nba/market";
 import { askOf } from "../../src/lib/rebuild/nba/value";
+import { makeDeal, signPlayer } from "../../src/lib/rebuild/nba/office";
 import type { NPlayer } from "../../src/lib/rebuild/nba/types";
 
 HOOP_TALKS.on = true;
 const k = testKit();
 type Who = { exp: number; age: number; ovr: number };
-const GROUPS: [string, (x: Who) => boolean, { hurt?: number; only?: number }][] = [
+let refused = 0, signedTried = 0;
+const GROUPS: [string, (x: Who) => boolean, { hurt?: number; only?: number; poor?: boolean }][] = [
   ["end of rookie deal", (x) => x.exp >= 3 && x.exp <= 4 && x.age <= 25 && x.ovr >= 66 && x.ovr < 85, {}],
   ["star, three clubs", (x) => x.ovr >= 85 && x.age <= 31, { only: 3 }],
   ["hurt", (x) => x.ovr >= 66 && x.ovr < 76 && x.age <= 31, { hurt: 40 }],
   ["35 years old", (x) => x.age >= 34 && x.age <= 36 && x.ovr >= 68, {}],
+  ["bench, poor season", (x) => x.ovr >= 70 && x.ovr < 76 && x.age >= 26 && x.age <= 31, { poor: true }],
   ["starter", (x) => x.ovr >= 77 && x.ovr < 83 && x.age >= 26 && x.age <= 31, {}],
   ["bench", (x) => x.ovr >= 70 && x.ovr < 76 && x.age >= 26 && x.age <= 31, {}],
 ];
@@ -30,6 +33,7 @@ type Way = (typeof WAYS)[number];
 
 interface Run {
   got?: Terms;
+  t?: number;
   pulled: boolean;
   none: boolean;
 }
@@ -64,7 +68,7 @@ function play(at: NonNullable<ReturnType<typeof talkOf>>, way: Way): Run {
   if (!t.signed && t.offers.length)
     t = push({ do: "take", t: [...t.offers].sort((a, b) => total(b.terms) - total(a.terms))[0]!.t });
   if (!t.signed) t = push({ do: "minimum" });
-  return { ...(t.signed ? { got: t.signed.terms } : {}), pulled, none };
+  return { ...(t.signed ? { got: t.signed.terms, t: t.signed.t } : {}), pulled, none };
 }
 
 interface Row {
@@ -103,6 +107,7 @@ const REAL: [string, number, number, number][] = [["star", 0, 30, 51726], ["good
 const leagues = Number(process.argv[2] ?? 10);
 const got = new Map<string, Row>();
 const waits = new Map<string, number[]>();
+const worth = new Map<string, number[]>();
 const row = (key: string) => got.get(key) ?? (got.set(key, blank()), got.get(key)!);
 for (let seed = 1; seed <= leagues; seed++) {
   const start = begin(k, { seed: seed * 101, up: 10 });
@@ -118,6 +123,8 @@ for (let seed = 1; seed <= leagues; seed++) {
       const home = me.t;
       me.t = -1;
       me.own = home;
+      // (As a deal that runs out leaves him: his last salary is what his own club's right to keep him is counted from.)
+      me.ls = me.c?.y.at(-1) ?? me.ls;
       delete me.c;
       if (how.hurt) me.inj = { d: how.hurt, what: "Sprain" } as NPlayer["inj"];
       let bids = save.teams
@@ -127,12 +134,20 @@ for (let seed = 1; seed <= leagues; seed++) {
         .slice(0, how.only ?? 6);
       if (how.hurt) bids = bids.slice(0, 3);
       const offers = bids.map((b) => ({ t: b.t, first: b.o.first, years: b.o.years, way: b.o.way, min: roleFor(save, b.t, me).minutes, why: "", ...(b.o.opt ? { opt: b.o.opt } : {}) }));
-      const w = { seed: seed * 7 + age(me), lg: save, pro: { t: home, ph: "free", offers, grades: [], waits: 0 } } as unknown as HoopsWorld;
+      const w = { seed: seed * 7 + age(me), lg: save, pro: { t: home, ph: "free", offers, grades: how.poor ? [45, 45, 45] : [], waits: 0 } } as unknown as HoopsWorld;
       const at = talkOf(w, { id: me.id, age: age(me) } as unknown as CareerPlayer);
+      if (at) worth.set(group, [(worth.get(group)?.[0] ?? 0) + at.facts.price, (worth.get(group)?.[1] ?? 0) + 1, (worth.get(group)?.[2] ?? 0) + +offers.some((o) => o.t === home && o.way === "bird")]);
       let asked = 0;
       for (const way of WAYS) {
         const r = at ? play(at, way) : { pulled: false, none: true };
         if (way === "agent") asked = r.got?.perYear ?? 0;
+        // (And the franchise must take it: the signing goes through its own rules.)
+        const club = way === "agent" && r.got ? bids.find((b) => b.t === (r as Run).t) : undefined;
+        if (club && r.got) {
+          signedTried++;
+          const res = signPlayer(structuredClone(save), club.t, me.id, makeDeal(save, r.got.perYear, r.got.years, 0), club.o.way);
+          if (!res.ok) { refused++; console.log("REFUSED", club.o.way, "bid", club.o.first, "got", r.got.perYear, JSON.stringify(res)); }
+        }
         if (way === "always wait" && asked) waits.set(group, [(waits.get(group)?.[0] ?? 0) + +((r.got?.perYear ?? 0) > asked * 1.02), (waits.get(group)?.[1] ?? 0) + 1]);
         add(row(`${group}|${way}`), r.got?.perYear ?? 0, r.got?.years ?? 0, r.none, r.pulled);
       }
@@ -141,6 +156,7 @@ for (let seed = 1; seed <= leagues; seed++) {
       Object.assign(me, keep);
       delete me.own;
       if (!keep.inj) delete me.inj;
+      if (keep.ls === undefined) delete me.ls;
     }
   }
   console.log(`league ${seed} done (cap ${save.cap})`);
@@ -148,6 +164,8 @@ for (let seed = 1; seed <= leagues; seed++) {
 for (const [group] of GROUPS) {
   console.log(`\n${group.toUpperCase()}`);
   for (const way of [...WAYS, "today, best"]) say(way, row(`${group}|${way}`));
+  const v = worth.get(group);
+  if (v) console.log(`  talks price $${(v[0]! / v[1]! / 1000).toFixed(2)}M, his own club can go over the cap for him in ${((100 * v[2]!) / v[1]!).toFixed(0)}%`);
   const w = waits.get(group);
   if (w) console.log(`  waiting beat the agent's money a year in ${((100 * w[0]!) / w[1]!).toFixed(1)}%`);
 }
@@ -179,4 +197,5 @@ for (const [name, saved] of Object.entries(old)) {
   if (talkOf(after.world as unknown as HoopsWorld, after.player)) console.log(`  STUCK: ${name}`);
   else done++;
 }
+console.log(`\nSIGNINGS the franchise refused: ${refused} of ${signedTried}`);
 console.log(`\nOLD SAVES carried on to a contract decision: ${done} of ${tried} finished under the talks`);
