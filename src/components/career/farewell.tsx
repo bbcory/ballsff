@@ -10,6 +10,7 @@ import { haptic } from "@/lib/haptics";
 import { clean } from "./bits";
 import { byYears, endingOn } from "@/lib/career/ending";
 import { jersey, marks, tunnelOn, waiting } from "@/lib/career/tunnel";
+import { castOf } from "@/lib/career/story/engine";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 
@@ -56,13 +57,13 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
   const teams = endingOn() ? byYears(lines.map((l) => l.team)) : [...new Set(lines.map((l) => l.team))];
   // (The first batch of the ending: who is waiting, his numbers beside the records, his jersey. lib/career/tunnel.ts.)
   const all = kit.world.history(save.world);
-  const friends = tunnelOn() && save.storyMode !== "off" ? waiting(save.facts, all, kit.world.people(save.world), { rel: save.story.rel, parent: save.story.cast.parent === "Dad" ? "Dad" : "Mom" }) : [];
+  const friends = tunnelOn() && save.storyMode !== "off" ? waiting(save.facts, all, Object.entries(castOf(save.story, { people: kit.world.people(save.world) })).flatMap(([role, name]) => (name ? [{ role, name }] : [])), { rel: save.story.rel, parent: save.story.cast.parent === "Dad" ? "Dad" : "Mom" }) : [];
   const beside = tunnelOn() && lines.length >= 4 ? marks(save.sport, p.pos, lines, save.facts) : [];
   const hung = tunnelOn() ? jersey(lines, save.facts, score) : null;
   const order = ["career", ...(friends.length ? ["waiting"] : []), ...(beside.length ? ["numbers"] : []), ...(hung ? ["jersey"] : []), "vote"] as (typeof step)[];
   const on = () => (haptic("medium"), setStep(order[order.indexOf(step) + 1]!));
   return createPortal(
-    <div className="rebuild gmd cr-draft cr-bye" data-arcade={arcade} data-in={done && inn ? "1" : undefined} role="dialog" aria-modal="true" aria-label={step !== "vote" ? "Your career" : "The Hall of Fame vote"} style={{ "--cr-a": clean(colors.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
+    <div className="rebuild gmd cr-draft cr-bye" data-arcade={arcade} data-in={done && inn ? "1" : undefined} data-step={step} role="dialog" aria-modal="true" aria-label={step !== "vote" ? "Your career" : "The Hall of Fame vote"} style={{ "--cr-a": clean(colors.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
       {arcade && <ArcadePlace place="rafters" c={colors.c} c2={colors.c2} />}
       <Figure player={p} colors={colors} shot="body" className="cr-bye-fig" />
       {step === "career" ? (

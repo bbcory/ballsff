@@ -6,7 +6,7 @@ const people = [{ role: "coach", name: "Ray Boyd" }, { role: "friend", name: "Ja
 
 describe("who is waiting", () => {
   it("is one person after a short career and the close ones after a long one", () => {
-    const ties = { rel: { coach: 60, friend: 50, rival: -10 }, parent: "Mom" as const };
+    const ties = { rel: { coach: 60, friend: 50, rival: -10, teammate: -5 }, parent: "Mom" as const };
     expect(waiting([], [line("A"), line("A")], people, ties).map((w) => w.who)).toEqual(["Mom"]);
     expect(waiting([], Array(6).fill(line("A")), people, ties).map((w) => w.who)).toEqual(["Mom", "Ray Boyd", "Jamal Reed"]);
   });

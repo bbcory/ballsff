@@ -27,7 +27,8 @@ export function waiting(facts: readonly Fact[], lines: readonly SeasonLine[], pe
   const has = (k: string, v?: string) => facts.some((f) => f.k === k && (v === undefined || f.v === v));
   const pro = lines.filter((l) => l.stage === "pro").length;
   const named = (...roles: string[]) => people.find((p) => roles.includes(p.role))?.name;
-  const rel = (r: string) => ties.rel[r] ?? 0;
+  // (Close is where everybody starts, or better: whoever he pushed away isn't here.)
+  const rel = (r: string, from = 0) => ties.rel[r] ?? from;
   const out: Waiting[] = [];
   const parent = pro < 4
     ? "Come here. You got further than almost anybody ever does, and I watched all of it."
@@ -39,7 +40,7 @@ export function waiting(facts: readonly Fact[], lines: readonly SeasonLine[], pe
   out.push({ who: ties.parent, line: parent });
   if (pro < 4) return out;
   const coach = named("coach", "posCoach");
-  if (coach && Math.max(rel("coach"), rel("posCoach")) >= 30)
+  if (coach && Math.min(rel("coach"), rel("posCoach")) >= 0)
     out.push({
       who: coach,
       line: has("benched")
@@ -49,11 +50,11 @@ export function waiting(facts: readonly Fact[], lines: readonly SeasonLine[], pe
           : "You showed up every single day. Do you know how rare that is? I don't say it much.",
     });
   const friend = named("friend");
-  if (friend && rel("friend") >= 30) out.push({ who: friend, line: "You told me back in school you'd make it. I acted like I believed you." });
+  if (friend && rel("friend", 20) >= 20) out.push({ who: friend, line: "You told me back in school you'd make it. I acted like I believed you." });
   const mate = named("teammate", "mentor");
-  if (mate && Math.max(rel("teammate"), rel("mentor")) >= 30) out.push({ who: mate, line: `${pro} seasons, and you only took my parking spot twice. I'm going to miss you.` });
+  if (mate && Math.min(rel("teammate"), rel("mentor")) >= 0) out.push({ who: mate, line: `${pro} seasons, and you only took my parking spot twice. I'm going to miss you.` });
   const rival = named("rival");
-  if (rival && rel("rival") >= 20) out.push({ who: rival, line: "Don't look so surprised. Somebody had to make sure you actually left." });
+  if (rival && rel("rival", -10) >= 10) out.push({ who: rival, line: "Don't look so surprised. Somebody had to make sure you actually left." });
   return out.slice(0, 4);
 }
 
