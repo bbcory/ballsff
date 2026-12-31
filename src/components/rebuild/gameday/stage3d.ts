@@ -6150,6 +6150,11 @@ export class Stage {
     this.byHand.blocked = { by, hand: null };
     return true;
   }
+  /** Where the ball is drawn: a blocked one is the stage's own to the end. */
+  get ballSeen(): { x: number; y: number; z: number } {
+    const p = this.ball.position;
+    return { x: p.x + HALF, y: -p.z, z: p.y };
+  }
   /** What the kicker and those by him make of it. */
   kickDone(good: boolean, big: boolean) {
     for (const [id, move] of afterKick(good, big, Math.round(this.sim?.o.los ?? 0))) {

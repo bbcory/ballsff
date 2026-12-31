@@ -11,7 +11,7 @@ import { punt, RING, strike, type Pull, type Punt, type PuntKind } from "@/lib/r
 
 import type { Kit } from "./draw";
 import { KickByHand } from "./kick-by-hand";
-import { kickCam, type KickShot } from "./kick-cam";
+import { BLOCK_CUT, blockedCam, kickCam, type KickShot } from "./kick-cam";
 import { kickSet, type KickSet } from "./kick-set";
 import { HOLDER_FACES, holderSpot, kickerSpot } from "./kick-team";
 import { kickUnit } from "./kick-unit";
@@ -206,7 +206,7 @@ export function KickMeter({
         if (blocked && byHand && f && !waits) {
           // (It never gets away: the stage has the ball to the end. Called once the thumb has let go too.)
           f.t += dt;
-          if (f === mine && f.t > 0.45 && !called && (called = true)) setCall("BLOCKED"), st.gladFor("d"), team && st.kickDone(false, !xp);
+          if (f === mine && f.t > 0.22 + BLOCK_CUT && !called && (called = true)) setCall("BLOCKED!"), st.gladFor("d"), team && st.kickDone(false, !xp);
           if (f === mine && f.t > 2.4 && !f.sent) (f.sent = true), done.current(f.k, punting ? wayRef.current : undefined);
         } else if (f && !waits) {
           const was = f.t;
@@ -256,12 +256,12 @@ export function KickMeter({
         }
         if (byHand) {
           const t = f && !blocked ? f.t - 0.22 : -1;
-          const c = kickCam(shot, t <= 0 ? -1 : t, ball, punting ? R : undefined, { w: cv.clientWidth, h: cv.clientHeight });
+          const c = blocked && team && f ? blockedCam(shot, f.t - 0.22, st.ballSeen, { w: cv.clientWidth, h: cv.clientHeight }) : kickCam(shot, t <= 0 ? -1 : t, ball, punting ? R : undefined, { w: cv.clientWidth, h: cv.clientHeight });
           st.aim(c.want, dt, c.cut !== cut);
           cut = c.cut;
           set?.tick(dt);
         } else st.aim({ fx: 20, fy: camY, back: 11, height: 8, ahead: 40, flip: false, lift: cv.clientWidth > cv.clientHeight ? 0 : f ? 40 : 170, speed: 3 }, dt, clock < 0.05);
-        st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o", noRing: byHand, kickBall: byHand && ball.air ? Math.min(1, ball.air.t * 3) : 0 }, dt);
+        st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o", noRing: byHand, kickBall: blocked && f && f.t > 0.22 + BLOCK_CUT ? 1 : byHand && ball.air ? Math.min(1, ball.air.t * 3) : 0 }, dt);
       };
       raf = requestAnimationFrame(loop);
     });

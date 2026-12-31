@@ -14,7 +14,7 @@ import { breaksDown } from "@/components/rebuild/gameday/kick-cover";
 import { FOOT_AT, HOLDER_FACES, holderSpot, kickerSpot } from "@/components/rebuild/gameday/kick-team";
 import { arcadeFootball } from "@/components/rebuild/athlete/football-set";
 import { want } from "@/components/rebuild/athlete/packs";
-import { KICK_CAMS, kickCam, type CamKind } from "@/components/rebuild/gameday/kick-cam";
+import { KICK_CAMS, BLOCK_CUT, blockedCam, kickCam, type CamKind } from "@/components/rebuild/gameday/kick-cam";
 import type { KickSet } from "@/components/rebuild/gameday/kick-set";
 import type { Stage } from "@/components/rebuild/gameday/stage3d";
 
@@ -51,7 +51,7 @@ export function landing(k: Kick): { x: number; y: number; peak: number; short: b
 }
 const saidKo = (k: Kick, down: boolean) => (k.onside ? ((k.onside === "got") === k.ours ? "We get the ball" : "They get the ball") : k.touchback ? `Touchback, ball on the ${k.to ?? 35}` : !down ? "Here he comes" : k.td ? "All the way back! Touchdown" : `Out to ${(k.to ?? 30) > 50 ? `the other ${100 - k.to!}` : k.to === 50 ? "midfield" : `the ${k.to}`}`);
 /** How it came out. A punt that is brought back in two steps: how far it went, and once he is down how much of that he got back. */
-export const said = (k: Kick, down = true) => (k.blocked ? k.blocked.line : k.kind === "ko" ? saidKo(k, down) : k.kind === "xp" ? (k.good ? "It's good" : "No good") : k.kind === "punt" ? (k.touchback ? "Into the end zone" : k.back === null ? `${k.far} yards, fair catch` : !down ? `${k.far} yards` : k.back > 0 ? `${k.far} yards, ${k.back} back` : `${k.far} yards, no return`) : k.good ? "It's good" : landing(k).short ? "Short" : "Wide");
+export const said = (k: Kick, down = true) => (k.blocked ? "Blocked!" : k.kind === "ko" ? saidKo(k, down) : k.kind === "xp" ? (k.good ? "It's good" : "No good") : k.kind === "punt" ? (k.touchback ? "Into the end zone" : k.back === null ? `${k.far} yards, fair catch` : !down ? `${k.far} yards` : k.back > 0 ? `${k.far} yards, ${k.back} back` : `${k.far} yards, no return`) : k.good ? "It's good" : landing(k).short ? "Short" : "Wide");
 
 export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kicking team in front. */ kit: Kit; who: { off: Lineup; def: Lineup }; onDone: () => void }) {
   const gl = useRef<HTMLCanvasElement | null>(null);
@@ -115,7 +115,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
       else if (st && t >= wait && !kicked && (kicked = true)) st.play("K", "kick", 0.5);
       // (Blocked: it never gets away. The stage has the ball to the end, nobody is under it, and it is over soon.)
       if (kick.blocked && k > 0) {
-        if (!told && t > foot + 0.25) (told = 1), setCall("over"), st?.gladFor("d"), team && st?.kickDone(false, kick.kind === "fg");
+        if (!told && t > foot + BLOCK_CUT) (told = 1), setCall("over"), st?.gladFor("d"), team && st?.kickDone(false, kick.kind === "fg");
       } else if (k > 0) {
         fake.phase = "air";
         ball.x = 20 + (end.x - 20) * k;
@@ -155,11 +155,11 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
         const run = !kick.blocked && plan && man && !how.fair && !kick.touchback && t > foot + dur + SET ? man : null;
         const y = run ? run.y - 13 : k <= 0 || kick.blocked ? (fg ? -10 : -15) : fg ? Math.min(-10 + Math.max(0, ball.y) * 0.7, Math.max(-10, posts - 30)) : -15 + (Math.max(0, end.y - 13) + 15) * Math.min(1, k * 1.15) ** 1.6;
         if (cams) {
-          const c = kickCam(shot, kick.blocked ? -1 : t - wait - 0.22, ball, man && !kick.touchback && !kick.onside ? man : undefined, { w: cv.clientWidth, h: cv.clientHeight });
+          const c = (kick.blocked && team ? blockedCam(shot, t - wait - 0.22, st.ballSeen, { w: cv.clientWidth, h: cv.clientHeight }) : kickCam(shot, kick.blocked ? -1 : t - wait - 0.22, ball, man && !kick.touchback && !kick.onside ? man : undefined, { w: cv.clientWidth, h: cv.clientHeight }));
           st.aim(c.want, dt, t < 0.05 || c.cut !== cut);
           cut = c.cut;
         } else st.aim({ fx: fg ? 20 : run ? 20 + (run.x - 20) * 0.85 : 20 + (end.x - 20) * k * 0.6, fy: y, back: 11, height: fg ? 8 : 8 - 2.6 * k, ahead: fg ? 40 : 40 - 22 * k, flip: false, lift: 0, speed: k > 0 ? 7 : 3 }, dt, t < 0.05);
-        st.frame(sim, kit, { clock: t, shake: 0, toGo: 0, side: "o" }, dt);
+        st.frame(sim, kit, { clock: t, shake: 0, toGo: 0, side: "o", kickBall: kick.blocked && team && t > foot + BLOCK_CUT ? 1 : 0 }, dt);
       }
       if (t > (kick.blocked ? foot + BLOCKED : foot + dur + shown + after(kick)) || all > MOST) go();
     };
@@ -197,6 +197,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
         </span>
         <span className="jump-slam jp-result bg-background/90 px-4 py-1.5 font-display text-[1.7rem] uppercase leading-none text-foreground">{call ? said(kick, call === "over") : what(kick)}</span>
         {name && !call && <span className="jp-chip">{name}</span>}
+        {kick.blocked && call && <span className="jp-chip">{kick.blocked.line}</span>}
       </span>
       <span className="pointer-events-none absolute bottom-[calc(.75rem+var(--safe-bottom,0px))] right-4 rounded-md bg-background/80 px-2 py-1 text-[13px] text-muted-foreground">Tap to skip</span>
     </button>
