@@ -7,6 +7,7 @@
  * know him. The board shows ranges that always contain the truth and narrow as
  * knowledge grows. Every roll is seeded by the save, so a class can't be rerolled.
  */
+import { pickName } from "@/lib/names/famous";
 import { makeRng, mixSeed, type Rng } from "../games/rng";
 import type { RawProspect } from "./pack";
 import { archetypeFor, clampRating, ovrFrom, POSITIONS, potGrade } from "./positions";
@@ -149,13 +150,13 @@ function pools(save: RebuildSave): Pools {
 
 function nameFrom(pl: Pools, rng: Rng): string {
   for (let i = 0; i < 20; i++) {
-    const n = `${rng.pick(pl.first)} ${rng.pick(pl.last)}`;
+    const n = pickName(rng, pl.first, pl.last, (x) => pl.taken.has(x.toLowerCase()));
     if (!pl.taken.has(n.toLowerCase())) {
       pl.taken.add(n.toLowerCase());
       return n;
     }
   }
-  return `${rng.pick(pl.first)} ${rng.pick(pl.last)}`;
+  return pickName(rng, pl.first, pl.last);
 }
 
 // ---------------------------------------------------------------- classes

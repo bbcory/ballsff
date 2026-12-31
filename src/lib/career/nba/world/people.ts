@@ -3,6 +3,7 @@
  * A roster is kept as short rows (name, spot, rating, class); the full skills are rebuilt from the row whenever a game
  * needs them, always the same way, so a whole college season costs almost nothing to save.
  */
+import { pickName } from "@/lib/names/famous";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import { genPlayer } from "@/lib/rebuild/nba/gen";
 import { toPlayer, type PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -18,7 +19,7 @@ export const isReal = (n: string) => REAL.has(n);
 export function madeName(rng: Rng): string {
   let n = "";
   for (let i = 0; i < 5; i++) {
-    n = `${rng.pick(FIRST)} ${rng.pick(LAST)}`;
+    n = pickName(rng, FIRST, LAST, isReal);
     if (!REAL.has(n)) break;
   }
   return n;

@@ -3,6 +3,7 @@
  * and picks the few that belong now. It never makes anything happen on the field. Pure and seeded.
  */
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { clearName } from "@/lib/names/famous";
 import { ACTS, told } from "./acts";
 import { apartFrom, theirs } from "./namesake";
 import { makeRng, mixSeed } from "@/lib/games/rng";
@@ -32,13 +33,13 @@ export function newStory(seed: number, surname: string): StoryState {
       hsCoach: `Coach ${lasts[0]}`,
       coach: `Coach ${lasts[1]}`,
       posCoach: `Coach ${lasts[2]}`,
-      rival: `${boys[0]} ${lasts[3]}`,
-      friend: `${boys[1]} ${lasts[4]}`,
-      agent: `${firsts[0]} ${lasts[5]}`,
-      writer: `${firsts[1]} ${lasts[6]}`,
-      voice: `${firsts[2]} ${lasts[7]}`,
-      mentor: `${boys[2]} ${lasts[8]}`,
-      gm: `${firsts[3]} ${lasts[9]}`,
+      rival: clearName(boys[0]!, lasts[3]!, lasts),
+      friend: clearName(boys[1]!, lasts[4]!, lasts),
+      agent: clearName(firsts[0]!, lasts[5]!, lasts),
+      writer: clearName(firsts[1]!, lasts[6]!, lasts),
+      voice: clearName(firsts[2]!, lasts[7]!, lasts),
+      mentor: clearName(boys[2]!, lasts[8]!, lasts),
+      gm: clearName(firsts[3]!, lasts[9]!, lasts),
       owner: `${firsts[4]} ${lasts[10]}`,
       teammate: `${boys[3]} ${lasts[11]}`,
       rookie: `${boys[4]} ${lasts[12]}`,

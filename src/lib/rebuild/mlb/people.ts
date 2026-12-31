@@ -10,6 +10,7 @@
  *
  * Nothing here changes how a player hits or pitches. It changes what people ask of you.
  */
+import { pickName } from "@/lib/names/famous";
 import { makeRng, mixSeed } from "../../games/rng";
 import type { TeamCard } from "./lineup";
 import { warFromOvr } from "./money";
@@ -192,7 +193,7 @@ export function reputation(save: MlbSave): number {
 export function managerPool(save: MlbSave): MCoach[] {
   const rng = makeRng(mixSeed(save.seed, `mgr:${save.season}`));
   const habit = () => Math.max(15, Math.min(90, Math.round(50 + rng.normal() * 17)));
-  return [0, 1, 2].map((i) => ({ n: `${rng.pick(save.names.f)} ${rng.pick(save.names.l)}`, id: `m${save.season}-${i}`, exp: i === 0 ? 6 + rng.int(8) : rng.int(3), hook: habit(), pen: habit(), run: habit(), plat: habit(), kids: habit() }));
+  return [0, 1, 2].map((i) => ({ n: pickName(rng, save.names.f, save.names.l), id: `m${save.season}-${i}`, exp: i === 0 ? 6 + rng.int(8) : rng.int(3), hook: habit(), pen: habit(), run: habit(), plat: habit(), kids: habit() }));
 }
 export function hireManager(save: MlbSave, c: MCoach) {
   const old = save.coaches[save.team];
@@ -219,7 +220,7 @@ export function aiManagers(save: MlbSave) {
     c.exp++;
     if (tm.w <= 68 && rng.next() < 0.4) {
       const habit = () => Math.max(15, Math.min(90, Math.round(50 + rng.normal() * 17)));
-      const n = `${rng.pick(save.names.f)} ${rng.pick(save.names.l)}`;
+      const n = pickName(rng, save.names.f, save.names.l);
       save.coaches[t] = { n, id: `m${save.season}-${t}`, exp: 0, hook: habit(), pen: habit(), run: habit(), plat: habit(), kids: habit() };
       save.news.push({ y: save.season, d: 999, k: "staff", t: `${tm.nick} let ${c.n} go and name ${n} manager.` });
     }

@@ -4,6 +4,7 @@
  * skills come from a position profile plus a playing style, then are fitted to the target overall
  * with the same function the real players use.
  */
+import { pickName } from "@/lib/names/famous";
 import { mixSeed, makeRng, type Rng } from "../../games/rng";
 import { fitOverall, overallOf } from "./ratings";
 import { clamp, NATTRS, zeroStat, type NAttrs, type NPlayer, type NPos, type NTend, type NTrait } from "./types";
@@ -36,10 +37,10 @@ export function namePools(players: Pick<NPlayer, "n" | "col" | "gen">[]): NamePo
 
 export function makeName(pl: NamePools, rng: Rng): string {
   for (let i = 0; i < 8; i++) {
-    const n = `${rng.pick(pl.first)} ${rng.pick(pl.last)}`;
+    const n = pickName(rng, pl.first, pl.last, (x) => pl.full.has(x));
     if (!pl.full.has(n)) return n;
   }
-  return `${rng.pick(pl.first)} ${rng.pick(pl.last)}`;
+  return pickName(rng, pl.first, pl.last);
 }
 
 /** Skill shape by position (before style and noise), on a 0-centered scale. */

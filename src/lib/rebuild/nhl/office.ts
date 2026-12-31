@@ -5,6 +5,7 @@
  * contract limits, waivers, call-ups and send-downs, injured lists, and the computer teams'
  * day-to-day roster upkeep. Every refusal comes back as a plain sentence the screen can show.
  */
+import { pickName } from "@/lib/names/famous";
 import { makeRng, mixSeed } from "../../games/rng";
 import { fitAttrs, roleOf, tendFor } from "./ratings";
 import { buriedRelief, capFor, CONTRACT_MAX, floorFor, IR_MIN_DAYS, LTIR_MIN_DAYS, minSalary, ROSTER_MAX, SEASON_DAYS, WAIVER_FREE_DAYS, WAIVER_FREE_GAMES } from "./rules";
@@ -270,7 +271,7 @@ export function makeFiller(save: HSave, t: number, pos: HPos): HPlayer {
   const nats = Object.keys(save.names);
   const nat = (nats[Math.floor(rng.next() * nats.length)] as string) ?? "CAN";
   const pool = save.names[nat] ?? { f: ["Alex"], l: ["Smith"] };
-  const name = `${rng.pick(pool.f)} ${rng.pick(pool.l)}`;
+  const name = pickName(rng, pool.f, pool.l);
   const ovr = Math.round(pos === "G" ? 60 + rng.next() * 6 : 59 + rng.next() * 7);
   const base = pos === "G" ? { gre: ovr, gpo: ovr, grb: ovr, gco: ovr, gst: 60 } : { sht: ovr, pas: ovr, skt: ovr + 2, hnd: ovr, ofs: ovr, dfs: ovr, phy: 66, fo: pos === "C" ? 55 : 42, dis: 70, end: 62 };
   const a = fitAttrs(pos, base, ovr);
