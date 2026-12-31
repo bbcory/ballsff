@@ -39,9 +39,12 @@ export function glassy(mat: THREE.Material): boolean {
   Object.assign(mat, { blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, blendAlpha: 1, forceSinglePass: true });
   return true;
 }
-/** How much of them is there, told to their paints. (Among the see-through things only while it isn't all: what is behind is drawn by then.) */
+/**
+ * How much of them is there, told to their paints. Blended, and among the see-through things, only while it isn't all: else laid on solid, since blending
+ * left on keeps a phone's chip from skipping what is hidden. (Off as NoBlending, never Normal: with that the paint would be put together anew.)
+ */
 const shade = (mats: readonly THREE.Material[], k: number): void => {
-  for (const m of mats) (m.blendAlpha = k), (m.transparent = k < 1);
+  for (const m of mats) (m.blendAlpha = k), (m.transparent = k < 1), (m.blending = k < 1 ? THREE.CustomBlending : THREE.NoBlending);
 };
 
 // ── what is far too long to go as one (a row of houses, a rail along the whole street): dot by dot, as before
@@ -136,7 +139,7 @@ export const fades = (k: number, gone: boolean, dt: number): number => (gone ? M
 
 interface One { root: WeakRef<THREE.Object3D>; k: { value: number }; gone: boolean; reach: number; drawn: boolean; glass: THREE.Material[] }
 /** The plain ones (figures.ts), many in one draw: a number each. */
-export interface Many { readonly at: readonly THREE.Vector4[]; readonly body: readonly THREE.Vector4[]; readonly whole: number[] }
+export interface Many { readonly at: readonly THREE.Vector4[]; readonly body: readonly THREE.Vector4[]; readonly whole: number[]; /** Told whether any of them is on the way out or back: only then does their one draw blend. */ fading?(some: boolean): void }
 const people = new Set<One>(), crowds = new Set<{ of: WeakRef<Many>; gone: boolean[] }>();
 const known = new WeakMap<THREE.Object3D, One>();
 const boxes: (Box | undefined)[] = [], goneThing: boolean[] = [], barThing: boolean[] = [], calm: number[] = [], back: number[] = [];
@@ -182,6 +185,7 @@ export function ghostStep(eye: V, dt: number, lens?: Lens): void {
       const gone = (c.gone[i] = goes(spot.set(a.x, m.body[i]!.z, a.y), eye, h, !!c.gone[i], 0, lens));
       m.whole[i] = fades(m.whole[i]!, gone, dt);
     });
+    m.fading?.(m.whole.some((k) => k > 0 && k < 1));
   }
   stand();
   let told = false;
