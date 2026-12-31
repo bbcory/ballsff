@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { STREET_VOICES } from "@/lib/city/says";
 import { TALK } from "@/lib/city/talk-words";
-import { around, faceBox, inView, kindOf, place, split } from "./speech";
+import { around, faceBox, inView, kindOf, place, sized, split } from "./speech";
 
 /** Every sentence anybody on the street has. */
 const said = new Set<string>();
@@ -46,5 +46,28 @@ describe("a bubble only for who is in the picture", () => {
   it("not at the very edge or past it", () => {
     expect(inView([196, 300], 393, 852)).toBe(true);
     for (const at of [[4, 300], [390, 300], [-20, 300], [196, -5], [196, 848]] as const) expect(inView(at, 393, 852)).toBe(false);
+  });
+});
+
+describe("a bubble's paper", () => {
+  it("is told the words' room again when it changes, and never while they are not shown", () => {
+    let told: () => void = () => undefined;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(say: () => void) {
+        told = say;
+      }
+      observe() {}
+    });
+    const words = { offsetWidth: 220, offsetHeight: 65 };
+    const got: [number, number][] = [];
+    sized(words as unknown as HTMLElement, (w, h) => got.push([w, h]));
+    told();
+    // (The letters' face arrives: one line more.)
+    [words.offsetWidth, words.offsetHeight] = [200, 87];
+    told();
+    [words.offsetWidth, words.offsetHeight] = [0, 0];
+    told();
+    expect(got).toEqual([[220, 65], [200, 87]]);
+    vi.unstubAllGlobals();
   });
 });

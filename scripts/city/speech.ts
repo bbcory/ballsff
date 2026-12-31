@@ -134,6 +134,17 @@ const CSS = `.bbs{position:fixed;left:0;top:0;z-index:8;display:none;cursor:poin
 .bbs.whisper p{font-size:16px;color:#4a5068}.bbs.chip p{padding:4px 12px 6px;font-size:18px;letter-spacing:.12em}.bbs.chip b{display:none}
 @keyframes bbpop{from{transform:scale(.5);opacity:0}}@keyframes bbword{from{opacity:0;transform:translateY(3px)}}`;
 
+/**
+ * The words' room, told again each time it changes: the letters' own face can arrive after the words were measured (they then run to a line
+ * more, out of the paper), or the phone be turned. Nothing is told while they are not shown.
+ */
+export function sized(words: HTMLElement, take: (w: number, h: number) => void): void {
+  if (typeof ResizeObserver === "undefined") return;
+  new ResizeObserver(() => {
+    if (words.offsetWidth > 0 && words.offsetHeight > 0) take(words.offsetWidth, words.offsetHeight);
+  }).observe(words);
+}
+
 export class Speech {
   readonly el = document.createElement("div");
   private readonly body = document.createElement("div");
@@ -163,6 +174,10 @@ export class Speech {
       at = null;
     };
     document.body.append(this.el);
+    sized(this.words, (w, h) => {
+      // (The paper is drawn again at the next picture, to the new size.)
+      if (w !== this.size[0] || h !== this.size[1]) [this.size, this.drawn] = [[w, h], ""];
+    });
   }
   /** New words; null: the small one with three dots, which says there is more for a tap. */
   say(id: string, name: string, line: string | null) {
