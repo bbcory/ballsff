@@ -1880,7 +1880,7 @@ export function makeArcade(
       if (!l.bust && y > 0.45 && y < 0.7 && Math.abs(skin.rest[i * 3]!) < 0.16) return false;
       return fb
         ? (y > 0.62 || Math.abs(skin.rest[i * 3]!) > 0.17) &&
-            !(lid && y > 0.89 && (z < 0.012 || y > 1.012))
+            !(lid && y > 0.89 && (z < 0.012 ? y > 0.93 : y > 1.012))
         : y > top - 0.012;
     },
   });
