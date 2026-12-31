@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { forceArcade } from "@/lib/rebuild/arcade";
-import { lateCap, lateFade, lateMoney, lateStep, trainerLine } from "./late";
+import { campCalls, lateCap, lateFade, lateMoney, lateStep, trainerLine } from "./late";
 
 afterEach(() => forceArcade(false));
 
@@ -15,6 +15,14 @@ describe("the late years", () => {
     expect(lateMoney("PG", 34)).toBeLessThan(1);
     expect(lateFade("PG", 37)).toBeGreaterThan(lateFade("PG", 34));
     expect(trainerLine("last", "PG", 38)).toContain("last");
+  });
+  it("a camp may not call: never the first late season or a very great one, likelier the older and weaker", () => {
+    forceArcade(true);
+    const share = (age: number, ovr: number, score = 0) => Array.from({ length: 100 }, (_, i) => campCalls("PG", age, ovr, score, (i + 0.5) / 100)).filter(Boolean).length;
+    expect([share(34, 40), share(36, 40, 95)]).toEqual([100, 100]);
+    expect(share(35, 68)).toBeGreaterThan(share(35, 60));
+    expect(share(35, 64)).toBeGreaterThan(share(37, 64));
+    expect(share(37, 50)).toBeGreaterThan(0);
   });
   it("is nothing in the old look", () => {
     forceArcade(false);
