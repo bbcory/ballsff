@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
+import { HOOPS_ST, walksOn } from "./hoops-walk";
 import { across, LIFT, lifted } from "./road-gate";
+import { press, pressing, waited } from "./walk-map";
 
 it("the barrier comes up in its time and stays up, and down again where the street is gone", () => {
   let up = 0;
@@ -15,4 +17,17 @@ it("it spans all of the line where somebody can stand, so nobody walks round it"
   expect(a).toBeLessThan(-20);
   expect(b).toBeGreaterThan(24);
   expect(across(() => false, way)).toEqual([-12, 12]);
+});
+
+it("one who waited at the line with the thumb down walks on the moment it opens", () => {
+  const w = walksOn(HOOPS_ST), step = (x: number, z: number, dx: number, dz: number, keep: { side: number; clear?: number }) => w.walk(x, z, dx, dz, [], keep);
+  let [x, z] = [2, 27];
+  const k = pressing();
+  for (let i = 0; i < 300; i++) {
+    [x, z] = press(k, x, z, 0, 17, 1 / 30, step);
+    if (z > 31) (z = 31), waited(k);
+  }
+  expect(z).toBeCloseTo(31, 1);
+  for (let i = 0; i < 30; i++) [x, z] = press(k, x, z, 0, 17, 1 / 30, step);
+  expect(z).toBeGreaterThan(31.5);
 });

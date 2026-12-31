@@ -1,5 +1,5 @@
 /**
- * City · a street that is not standing yet: a striped barrier across the way and somebody in orange beside it, who lifts it the moment the street
+ * City · a street that is not standing yet: a striped barrier across the way and somebody in a bright jacket beside it, who lifts it the moment the street
  * stands. Nobody is held by a wall he can't see (Cory's rule). One gate per way, made the first time it is needed and carried into whichever picture
  * he stands in; where the way is open when he first gets there, there is none.
  */
@@ -68,7 +68,7 @@ function make(way: Way, night: boolean): Gate {
     rim: new THREE.Color("#ffd9a0").multiplyScalar(dim * 0.5), haze: new THREE.Color("#9fb4d0"), thick: 0, fade: [0.5, 1] as [number, number],
   };
   // (Behind the barrier, a step beside where the two arms meet, facing whoever walks up.)
-  const man = new People([{ x: 2.2, y: 0, z: 1.3, turn: Math.PI, shirt: new THREE.Color("#f08a2c"), legs: new THREE.Color("#27324f"), k: 0.3, pose: 0, size: 1.05 }], light, (o) => o, 3);
+  const man = new People([{ x: 4.2, y: 0, z: 1.3, turn: Math.PI, shirt: new THREE.Color("#d6ee3a"), legs: new THREE.Color("#27324f"), k: 0.3, pose: 0, size: 1.05 }], light, (o) => o, 3);
   group.add(man.group);
   return { group, arms, man, up: 0, night };
 }

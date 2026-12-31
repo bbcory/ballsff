@@ -19,7 +19,7 @@ import { softFor, softStreet, softly } from "./soft";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, waiter, within } from "./town";
 import { across as gateAcross, gate, ungate } from "./road-gate";
 import { offChip, throwOut } from "./room-ready";
-import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Post } from "./walk-map";
+import { CAM, free, goes, paceOf, press, pressing, waited, putAt, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
 import { touching, SOMEBODY } from "./strollers";
 import { ghostAt } from "./ghost";
@@ -250,7 +250,7 @@ function stride(dt: number, t: number) {
   }
   const shut = town.on && me.z > MEET.field.out - 1 ? atEnd(town.there.coral?.() !== false, performance.now()) : "over";
   if (town.on && leaves("field", me.z)) {
-    if (shut !== "over") me.z = MEET.field.out;
+    if (shut !== "over") (me.z = MEET.field.out), waited(round);
     else return void ((sign.textContent = ""), (sign.style.display = "none"), town.cross("coral", me.x, held.on ? held.by : null));
   }
   const at = atGate(me.x, me.z);

@@ -28,7 +28,7 @@ import { PLACES } from "./hoops-scene";
 import { SUN } from "./hoops-tools";
 import { GYM_ST, HOOPS_ST, outOf, walksOn } from "./hoops-walk";
 import { doorSays, openGame } from "./hoops-cage";
-import { CAM, goes, paceOf, press, pressing, putAt, turnTo, type Post } from "./walk-map";
+import { CAM, goes, paceOf, press, pressing, waited, putAt, turnTo, type Post } from "./walk-map";
 import { ghostAt, ghostly } from "./ghost";
 import { chatter } from "./chatter";
 import { backOf, camOf, youWalk, turned, UP_TIP } from "./you-walk";
@@ -697,7 +697,7 @@ if (LIVE) {
       }
       const shut = town.on && now.id === "street" && me.z > MEET.hoops.out - 1 ? atEnd(town.there.coral?.() !== false, performance.now()) : "over";
       if (town.on && now.id === "street" && leaves("hoops", me.z)) {
-        if (shut !== "over") me.z = MEET.hoops.out;
+        if (shut !== "over") (me.z = MEET.hoops.out), (went = 0), waited(round);
         else leave();
       }
       const y = now.street.y(me.x, me.z);

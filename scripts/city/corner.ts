@@ -72,7 +72,7 @@ import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
 import { Aside, Loop, touching, SOMEBODY } from "./strollers";
 import { him, says as saysNow } from "./notice";
-import { BODY, type Box2, CAM, free, outView, putAt, SEAT, ROOMS, doorAt, goes, groundY, paceOf, press, pressing, roomAt, turnTo, walk, STREET, type Post, type Room, type Ground } from "./walk-map";
+import { BODY, type Box2, CAM, free, outView, putAt, SEAT, ROOMS, doorAt, goes, groundY, paceOf, press, pressing, waited, roomAt, turnTo, walk, STREET, type Post, type Room, type Ground } from "./walk-map";
 import { MORE } from "./crowd-full";
 import { fullOf, nearFar } from "./near-far";
 import { FULL, NEAR } from "./people";
@@ -1072,7 +1072,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       town.hurry = waits;
     }
     const shut = town.on && me.z > MEET.coral.out - 1 ? atEnd(!!town.come[beyond] && town.there[beyond]?.() !== false, performance.now()) : "over";
-    if (shut !== "over" && leaves("coral", me.z)) me.z = MEET.coral.out + 0.01;
+    if (shut !== "over" && leaves("coral", me.z)) (me.z = MEET.coral.out + 0.01), waited(round);
     // (Against a wall his legs go no faster than he does.)
     me.speed = went;
     const y = groundY(me.x);
