@@ -11,7 +11,7 @@ import { ceiling, mePlayer, overall } from "./ratings";
 import { benched, oppId, oppSeed, seatHs } from "../tale/world";
 import { CONFS, near, schoolAb, SCHOOLS } from "./schools";
 import { GROWTH } from "../engine/growth";
-import { didOf, fansFor, nameLine, nameOf, nightOf, OFFERS, offersBy, offersNew, OPEN, poorNight, PROSPECT, starsFrom, starsOver, type Night } from "../../prospect";
+import { fansFor, nameLine, nameOf, nightOf, OFFERS, offersBy, offersNew, OPEN, poorNight, PROSPECT, starsFrom, starsOver, type Night } from "../../prospect";
 import { type HoopsWorld, type HsState, type Log, type Offer } from "./state";
 import { choiceTodo, doChoice, drillDone, drillTodo, fans, goalsFor, roleOn, side, train, trust } from "./week";
 
@@ -159,7 +159,18 @@ function courtNews(w: HoopsWorld, hs: HsState, list: number[], log: Log) {
 
 /** His stars over every night, on the basketball scale (starsOf reads it back as the same star). */
 const rsOf = (stars: number) => clamp(24 + (stars - 2) * 23, 8, 99);
-const nightDone = (p: CareerPlayer, stats: Record<string, number>, won: boolean, str: number, sim = false): Pick<Night, "did" | "won" | "opp" | "sim"> => ({ did: didOf("nba", p.pos, stats), won, opp: str - 52, ...(sim ? { sim: true } : {}) });
+const nightDone = (p: CareerPlayer, stats: Record<string, number>, won: boolean, str: number, night: Night, sim = false): Pick<Night, "did" | "won" | "opp" | "sim"> => ({ did: didLine(p.pos as NPos, stats, sim ? null : night.q), won, opp: str - 52, ...(sim ? { sim: true } : {}) });
+/**
+ * What he did, -1 to 2, against an ordinary night at his spot (146 high school careers, Dec 30, 2026). A game played by hand puts up far more than a
+ * simmed one and about the same for any thumb, so it has its own line, and how he played (`q`) is added to it.
+ */
+const BY_HAND: Record<NPos, number> = { PG: 33, SG: 34, SF: 38, PF: 48, C: 66 };
+const SIMMED: Record<NPos, number> = { PG: 19, SG: 20, SF: 22, PF: 25, C: 23 };
+export function didLine(pos: NPos, s: Record<string, number>, q: number | null): number {
+  const v = (k: string) => s[k] ?? 0;
+  const got = v("pts") + v("reb") + 1.5 * v("ast") + 2 * (v("stl") + v("blk")) - v("tov");
+  return Math.round(clamp(q === null ? (got - SIMMED[pos]) / 20 : (got - BY_HAND[pos]) / (0.3 * BY_HAND[pos]) + 0.9 * q, -1, 2) * 1000) / 1000;
+}
 
 /**
  * A high school career already under way, not signed, taken onto the new rule as it is opened: a short season gets its missing games,
@@ -176,7 +187,7 @@ export function moreGames(w: HoopsWorld, p: CareerPlayer) {
   hs.kept = hs.offers.map((o) => o.s);
   if (!nights.length) return;
   const line = Object.fromEntries(Object.entries(hs.stats ?? {}).map(([k, v]) => [k, v / Math.max(1, hs.gp ?? 1)]));
-  hs.games.filter((g) => g.res).forEach((g, i) => nights[i] && Object.assign(nights[i]!, nightDone(p, line, g.res![0] > g.res![1], g.str)));
+  hs.games.filter((g) => g.res).forEach((g, i) => nights[i] && Object.assign(nights[i]!, nightDone(p, line, g.res![0] > g.res![1], g.str, nights[i]!)));
   delete w.prospect!.id;
   hs.rs = hs.floor = Math.max(hs.rs, rsOf(starsOver(nights)));
   // (A season already over: the calls the new stars bring come now.)
@@ -366,7 +377,8 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   const par = r.mode === "sim" ? [58, 16] : [66, 27];
   const scout = (r.grade - par[0]!) * 0.2 + clamp((r.stats["pts"] ?? 0) - par[1]!, -8, 22) * 0.24 + (r.won ? 1 : -0.5);
   if (isOpen(w) && offersNew()) {
-    const night: Night = { ...nightOf("nba", p.pos, r, GROWTH.hand), ...nightDone(p, r.stats, r.won, g.str, r.mode === "sim") };
+    const seen = nightOf("nba", p.pos, r, GROWTH.hand);
+    const night: Night = { ...seen, ...nightDone(p, r.stats, r.won, g.str, seen, r.mode === "sim") };
     const nights = (w.prospect ??= { nights: [] }).nights;
     nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length } : night);
     hs.rs = Math.max(hs.floor ?? 0, rsOf(starsOver(nights)));
