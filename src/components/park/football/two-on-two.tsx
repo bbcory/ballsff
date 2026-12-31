@@ -173,7 +173,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, pairs = 
   };
   if (!who)
     return (
-      <GameScreen live>
+      <GameScreen>
         <TwoPasser who={null} onPick={pick} me={canMe} onCover={onCover} />
         <button type="button" onClick={onLeave} className="absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] z-50 h-11 rounded-xl bg-surface px-4 text-[13px] font-bold text-foreground">
           Done
