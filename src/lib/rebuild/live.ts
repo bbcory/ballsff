@@ -16,6 +16,7 @@ import { LANE } from "./play/sight";
 import { defStyle, type DefStyle, STYLES } from "./play/style";
 import { TWO_TRIES } from "./coach-clock";
 import { wetOf } from "./play/weather";
+import { DRILL } from "./drill";
 import { makeRng, mixSeed } from "../games/rng";
 import { lineupFrom } from "./depth";
 import { gameLineup } from "./game-lineup";
@@ -134,8 +135,10 @@ function setup(save: RebuildSave, g: ScheduledGame): { home: ReturnType<typeof l
   const away = gameLineup(save, g.a);
   const c0 = sideCtx(save, g.h);
   const c1 = sideCtx(save, g.a);
+  const mine: 0 | 1 = g.h === save.team ? 0 : 1;
+  const from = g.drill ? { q: DRILL.q, clock: DRILL.clock, yl: DRILL.yl, off: mine, score: (mine === 0 ? [DRILL.me, DRILL.them] : [DRILL.them, DRILL.me]) as [number, number], timeouts: DRILL.timeouts } : undefined;
   const st = !!save.call?.st && save.call.g === g.id, d = (t: number, l: typeof home) => defStyle(l, save.staff?.[t]?.def, save.staff?.[t]?.book.def);
-  return { home, away, opts: { ...(st ? { styles: [d(g.h, home), d(g.a, away)] as [DefStyle, DefStyle] } : {}), keepPlays: true, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...blocksIn(save, g), ...(save.call?.xp && save.call.g === g.id ? { hand: true } : {}), ...(save.call?.w && save.call.g === g.id ? { wise: true } : {}), ...(save.call?.tm && save.call.g === g.id ? { calls: g.h === save.team ? (0 as const) : (1 as const) } : {}), ...(save.call?.tt && save.call.g === g.id ? { card: true, ...(save.call.mode === "jump" || save.call.mode === "jumpoff" ? { tries: g.h === save.team ? (0 as const) : (1 as const) } : {}) } : {}) } };
+  return { home, away, opts: { ...(from ? { from } : {}), ...(st ? { styles: [d(g.h, home), d(g.a, away)] as [DefStyle, DefStyle] } : {}), keepPlays: true, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...blocksIn(save, g), ...(save.call?.xp && save.call.g === g.id ? { hand: true } : {}), ...(save.call?.w && save.call.g === g.id ? { wise: true } : {}), ...(save.call?.tm && save.call.g === g.id ? { calls: g.h === save.team ? (0 as const) : (1 as const) } : {}), ...(save.call?.tt && save.call.g === g.id ? { card: true, ...(save.call.mode === "jump" || save.call.mode === "jumpoff" ? { tries: g.h === save.team ? (0 as const) : (1 as const) } : {}) } : {}) } };
 }
 
 /** The user's game this week, if it hasn't been played. */
@@ -151,6 +154,8 @@ export function startCall(save: RebuildSave, mode: CallMode, /** He kicks extra 
   const g = userGameNow(save);
   if (!g) return null;
   beginWeek(save);
+  // (The two-minute drill: his offense, the clock his to stop. drill.ts.)
+  if (g.drill) [mode, wise] = ["jumpoff", true];
   const wet = wetOf(save.teams[g.h]?.nick ?? "", save.teams[g.a]?.nick ?? "");
   if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}), ...(wise && TWO_TRIES.on ? { tt: 1 as const } : {}), ...(wise && STYLES.on ? { st: 1 as const } : {}), ...(wise && LANE.honest ? { ln: 1 as const } : {}), ...(wise ? { w: 1 as const, ...(mode === "jump" || mode === "jumpoff" ? { tm: 1 as const, ...(wet ? { wet } : {}) } : {}) } : {}), ...(off ? { ko: 1 as const } : {}) };
   const kicks = !!save.call.k;

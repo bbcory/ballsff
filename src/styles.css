@@ -3970,6 +3970,8 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .rx-quiet { display: flex; justify-content: center; gap: .2rem; margin: -.2rem 0 -.5rem; }
 .rx-quiet button { display: flex; min-height: 2.6rem; flex: 1; align-items: center; justify-content: center; gap: .4rem; font-size: .8125rem; font-weight: 600; color: var(--muted-foreground); }
 .rx-quiet button:active { color: var(--foreground); }
+/* Four of them (the two-minute drill): two by two on a narrow phone, the same letters. */
+@media (max-width: 420px) { .rx-quiet[data-four] { display: grid; grid-template-columns: 1fr 1fr; } }
 .rx-set-h { font-size: .8125rem; font-weight: 600; color: var(--muted-foreground); }
 
 /* A page over the page. */
