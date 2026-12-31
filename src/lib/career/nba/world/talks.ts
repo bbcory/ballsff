@@ -7,6 +7,7 @@ import { maxSalary, minSalary } from "@/lib/rebuild/nba/cba";
 import { roleFor } from "@/lib/rebuild/nba/market";
 import type { NPlayer } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer } from "../../contract";
+import { agentReadOn } from "../../talks";
 import type { Act, Club, Facts, Rules } from "../../talks";
 import type { HoopsWorld, ProState } from "./state";
 
@@ -36,6 +37,7 @@ export function talkOf(w: HoopsWorld, p: CareerPlayer): { facts: Facts; rules: R
   const clubs = offers.filter((o, i) => offers.findIndex((x) => x.t === o.t) === i).map((o) => clubOf(w, me, o, price));
   return {
     facts: {
+      ...(agentReadOn() ? { scout: w.pre?.agent === "family" ? ("close" as const) : ("rough" as const) } : {}),
       seed: (w.seed ^ (w.lg.season * 7919)) >>> 0,
       price,
       // (The franchise's contracts are guaranteed to the dollar, so there is no share to argue about.)
