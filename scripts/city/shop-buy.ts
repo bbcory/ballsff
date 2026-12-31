@@ -10,9 +10,6 @@ import { cityYou } from "./city-you";
 
 export const isOwned = (id: string): boolean => purse().owned.some((o) => o.id === id);
 
-/** What the button says when he can't: "120 coins. You have 70." */
-export const short = (price: number): string => `${price} coins. You have ${purse().coins}.`;
-
 /** He puts on a thing that is his, and keeps it on. `apply` puts it on an outfit. */
 export async function wearKept(apply: (o: Outfit) => Outfit): Promise<void> {
   // (Nothing picked yet: what the City dresses him in, so a career's colors stay on him.)

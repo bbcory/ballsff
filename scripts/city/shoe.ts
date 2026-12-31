@@ -20,7 +20,9 @@ import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { BOX, COLS, DOES, PAIRS, ROWS, type Stand, WALL_Z, doing, feet, footTurn, hop, standOf, tapped } from "./shoe-wall";
 import { cityYou } from "./city-you";
 import { didToday } from "@/lib/city/coins";
-import { buyAndWear, isOwned, short } from "./shop-buy";
+import { buyAndWear, isOwned } from "./shop-buy";
+import { buyLabel, buyLook } from "./buy-button";
+import { purse } from "@/lib/city/coins";
 
 /**
  * The room, opened inside `host` (a page of its own: shoe-page.ts; from the street: corner.ts). `has`: the hour and what he has on.
@@ -265,13 +267,15 @@ function label() {
   if (on === null) word.append("Tap a pair", small("Free to try. Your coins live on this phone", "#cdd6e4"));
   else {
     const p = PAIRS[on]!, mine = isOwned(`shoe:${p.name}`);
-    word.append(p.name, small(mine ? "Yours" : `${p.coins} BB Coins`, "#f0b84a"), small("Tap again for your own", "#cdd6e4"));
+    word.append(p.name, small(mine ? "Yours" : `${p.coins} coins`, "#f0b84a"), small("Tap again for your own", "#cdd6e4"));
     const b = document.createElement("button");
-    b.style.cssText = "display:block;margin-top:6px;padding:8px 6px;width:100%;border:0;border-radius:10px;background:#f0b84a;color:#14203a;font:800 13px system-ui,sans-serif;white-space:pre-line;pointer-events:auto";
-    b.textContent = mine ? "Wear them" : `Buy · ${p.coins} coins`;
+    const { say, can } = mine ? { say: "Wear them", can: true } : buyLabel(p.coins, purse().coins);
+    b.style.cssText = `display:block;margin-top:6px;padding:8px 6px;width:100%;border:0;border-radius:10px;${buyLook(can)};font:800 13px system-ui,sans-serif;pointer-events:auto`;
+    b.textContent = say;
+    b.disabled = !can;
     b.onclick = async () => {
       const got = await buyAndWear({ id: `shoe:${p.name}`, name: p.name, set: p.set }, p.coins, (o) => ({ ...o, ...p.set }));
-      if (got === "short") b.textContent = short(p.coins).replace(". ", ".\n");
+      if (got === "short") label();
       else if (got === "not kept") b.textContent = "This phone isn't keeping anything just now.";
       else if (mine) b.textContent = "On your feet";
       else label();

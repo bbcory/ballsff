@@ -83,7 +83,8 @@ import { heard as lifeHeard } from "./life";
 import { OUT, OUT_CSS, SIGN_TOP } from "./out";
 import { keepCut, keptCut } from "./keep-cut";
 import { didToday, heardToday } from "@/lib/city/coins";
-import { buyAndWear, isOwned, short, wearKept } from "./shop-buy";
+import { buyAndWear, isOwned, wearKept } from "./shop-buy";
+import { buyLabel, buyLook } from "./buy-button";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, waiter, wayTo, within as tellWithin } from "./town";
 /** Feet more round everybody for him on the skateboard. */
 const BOARD_ROOM = 0.7;
@@ -1386,8 +1387,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       const b = document.createElement("button");
       const on = wears(wear, piece);
       const id = piece.drip?.id ?? `shoe:${piece.name}`, mine = isOwned(id);
-      b.style.cssText = `flex:1 1 30%;min-width:0;padding:7px 6px;border:2px solid ${on ? "#f0b84a" : "transparent"};border-radius:10px;background:rgba(14,34,54,.86);color:#fff;font:700 13px system-ui,sans-serif;line-height:1.3;-webkit-tap-highlight-color:transparent`;
-      b.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${piece.shown};margin-right:5px"></span>${piece.name}<br><span style="font-weight:600;font-size:11px;color:#f0b84a">${mine ? "Yours" : `${piece.coins} BB Coins`}</span><br><span style="font-weight:600;font-size:10px;opacity:.75">${on ? "On him" : mine ? "Tap to wear" : "Tap to try on"}</span>`;
+      b.style.cssText = `flex:1 1 30%;min-width:0;padding:${innerWidth < 360 ? "3px 4px" : "7px 6px"};border:2px solid ${on ? "#f0b84a" : "transparent"};border-radius:10px;background:rgba(14,34,54,.86);color:#fff;font:700 ${innerWidth < 360 ? 11 : 13}px system-ui,sans-serif;line-height:1.25;-webkit-tap-highlight-color:transparent`;
+      b.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${piece.shown};margin-right:5px"></span>${piece.name}<br><span style="font-weight:600;font-size:11px;color:#f0b84a">${mine ? "Yours" : `${piece.coins} coins`}</span>${on || innerWidth >= 360 ? `<br><span style="font-weight:600;font-size:10px;opacity:.75">${on ? (mine ? "Wearing it" : "Trying on") : mine ? "Tap to wear" : "Tap to try on"}</span>` : ""}`;
       b.onclick = async () => {
         if (dressing || !now.you) return;
         dressing = true;
@@ -1395,6 +1396,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         wear = puton(wear, piece);
         try {
           await now.you.dress();
+          // (He turns round to be looked at.)
+          me.heading = 0;
           sound.life("cloth", 0, 0.05);
           didToday("tried:drip-on");
           if (mine) await wearKept((o) => puton(o, piece));
@@ -1413,7 +1416,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       const on = Object.entries(j.set).every(([k, v]) => (wear as unknown as Record<string, unknown>)[k] === v);
       const b = document.createElement("button");
       b.style.cssText = `flex-basis:100%;padding:8px;border:2px solid ${on ? "#f0b84a" : "transparent"};border-radius:10px;background:rgba(14,34,54,.86);color:#fff;font:700 13px system-ui,sans-serif`;
-      b.textContent = `Your ${j.name} · ${on ? "on him" : "yours, tap to wear"}`;
+      b.textContent = `Your ${j.name} · ${on ? "wearing it" : "yours, tap to wear"}`;
       b.onclick = async () => {
         if (dressing || !now.you) return;
         dressing = true;
@@ -1421,6 +1424,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         wear = { ...wear, ...j.set };
         try {
           await now.you.dress();
+          me.heading = 0;
           give({ id: JERSEY_ID, name: j.name, set: j.set });
           await wearKept((o) => ({ ...o, ...j.set }));
         } catch (e) {
@@ -1437,11 +1441,13 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       const id = piece.drip?.id ?? `shoe:${piece.name}`;
       if (isOwned(id) || !wears(wear, piece)) continue;
       const b = document.createElement("button");
-      b.style.cssText = "flex-basis:100%;padding:9px;border:0;border-radius:10px;background:#f0b84a;color:#14203a;font:800 14px system-ui,sans-serif";
-      b.textContent = `Buy ${piece.name} · ${piece.coins} coins`;
+      const { say, can } = buyLabel(piece.coins, purse().coins);
+      b.style.cssText = `flex-basis:100%;padding:${innerWidth < 360 ? 7 : 9}px;border:0;border-radius:10px;${buyLook(can)};font:800 14px system-ui,sans-serif`;
+      b.textContent = say;
+      b.disabled = !can;
       b.onclick = async () => {
         const got = await buyAndWear({ id, name: piece.name, set: piece.set }, piece.coins, (o) => puton(o, piece));
-        if (got === "short") b.textContent = short(piece.coins);
+        if (got === "short") cards(rack);
         else if (got === "not kept") b.textContent = "This phone isn't keeping anything just now.";
         else cards(rack);
       };
