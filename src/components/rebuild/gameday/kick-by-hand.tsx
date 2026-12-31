@@ -52,6 +52,12 @@ export function KickByHand({
     onWindup?.();
   };
 
+  const sim = () => {
+    if (done.current) return;
+    done.current = true;
+    down.current = null;
+    onSim();
+  };
   const let_go = () => {
     const d = down.current;
     down.current = null;
@@ -191,12 +197,12 @@ export function KickByHand({
       <button
         type="button"
         onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => {
-          if (done.current) return;
-          done.current = true;
-          down.current = null;
-          onSim();
+        // (With the other thumb in the middle of a pull: a second finger never makes a click.)
+        onPointerUp={(e) => {
+          e.stopPropagation();
+          if (down.current) sim();
         }}
+        onClick={sim}
         className="absolute bottom-[calc(1rem+var(--safe-bottom,0px))] left-4 h-12 rounded-xl bg-background/85 px-5 text-sm font-semibold"
       >
         Sim it
