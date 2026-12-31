@@ -29,8 +29,8 @@ export const ORIGINS = [
  */
 export const START = { rs: 32, top: 50, trust: 60, fans: 1_500, per: 23, gap: 6 };
 const isOpen = (w: HoopsWorld) => w.origin === OPEN;
-/** Basketball's own switch for the new offers: off until a weak box score can't earn four stars (football's went on first). */
-export const OFFERS_NBA = { on: false };
+/** Basketball's own switch for the new offers, on: its stars go by the box score (football's went on first). */
+export const OFFERS_NBA = { on: true };
 export const offersNba = (): boolean => OFFERS_NBA.on && offersNew();
 
 const MASCOT = ["Eastfield", "Northgate", "Harlan Ridge", "St. Brendan", "Oakmoor", "Westbury", "Millbrook", "Cedar Point", "Ridgeline", "Fairhaven", "Bishop Doyle", "Stonebrook", "Lakeview", "Carver Prep", "Summit Christian", "Kingsley", "Riverside Tech", "Granger", "Holloway Prep", "Trinity Heights"];
@@ -162,32 +162,46 @@ function courtNews(w: HoopsWorld, hs: HsState, list: number[], log: Log) {
 
 const nightDone = (p: CareerPlayer, stats: Record<string, number>, won: boolean, str: number, q: number, sim = false): Pick<Night, "did" | "won" | "opp" | "sim"> => ({ did: didLine(p.pos as NPos, stats, won, q, sim), won, opp: str - 52, ...(sim ? { sim: true } : {}) });
 /**
- * What an ordinary night at his spot looks like: points, shots missed, the share of his plays that were assists, boards, steals and blocks,
- * turnovers, points a chance (326 played and 500 simmed high school careers, Dec 30, 2026). A game played by hand puts up far more than a simmed one.
+ * What a night usually looks like at his spot, [usual, how far nights spread]: points, the share of shots made, assists, boards, steals and
+ * blocks, turnovers (326 played and 500 simmed high school careers, Dec 30, 2026). A game played by hand puts up far more than a simmed one.
  */
-type Line = readonly [number, number, number, number, number, number, number];
-const BY_HAND: Record<NPos, Line> = { PG: [19.4, 8.271, 0.144, 4.829, 2.157, 0.3, 1.19], SG: [18.938, 7.985, 0.147, 7.415, 1.831, 0.4, 1.175], SF: [19.517, 8.5, 0.103, 10.317, 2.45, 0.183, 1.139], PF: [25.709, 7.691, 0.038, 13.818, 3.6, 0.327, 1.259], C: [44.309, 16.673, 0.038, 15.255, 4.636, 0.655, 1.13] };
-const SIMMED: Record<NPos, Line> = { PG: [13.112, 6.22, 0.203, 2.812, 1.076, 1.494, 0.968], SG: [12.362, 5.744, 0.187, 3.474, 1.164, 1.654, 0.945], SF: [12.46, 5.512, 0.186, 4.332, 1.576, 1.594, 0.951], PF: [12.936, 4.998, 0.192, 5.204, 1.576, 1.722, 0.999], C: [13.358, 4.094, 0.148, 5.484, 1.576, 1.814, 1.046] };
-/** What counts at each spot, in the same order, then winning, points a chance, and the thumb's small push. */
-const COUNTS: Record<NPos, readonly number[]> = { PG: [0.15, 0.576, 0.58, 0.072, 0.219, 0.161, 0.15, 0.05, 0.33], SG: [0.265, 0.97, 0.18, 0.05, 0.213, 0.258, 0.249, 0.169, 0.33], SF: [0.15, 1.166, 1.019, 0.339, 0.052, 0.05, 0.234, 0.202, 0.184], PF: [0.276, 0.05, 0.274, 0.05, 0.044, 0.05, 0.5, 0.05, 0.321], C: [0.15, 0.135, 0.667, 0.502, 0.039, 0.061, 0.314, 0.135, 0.33] };
-/** One night by what he DID against an ordinary one at his spot (0 ordinary): the box score first, held so no one number decides it, the thumb a little. */
+type Line = readonly (readonly [number, number])[];
+const BY_HAND: Record<NPos, Line> = {
+  PG: [[19.157, 3.941], [0.485, 0.122], [3.097, 1.983], [5.229, 2.342], [2.377, 1.466], [0.306, 0.551]],
+  SG: [[18.597, 3.631], [0.5, 0.132], [2.775, 2.034], [7.487, 2.519], [2.163, 1.483], [0.356, 0.616]],
+  SF: [[19.97, 4.76], [0.512, 0.125], [2.152, 1.593], [10.248, 2.405], [2.525, 1.671], [0.275, 0.573]],
+  PF: [[25.018, 5.592], [0.587, 0.119], [0.938, 0.98], [13.505, 1.898], [3.411, 2.086], [0.294, 0.55]],
+  C: [[43.673, 8.435], [0.57, 0.091], [1.662, 1.276], [14.869, 1.921], [4.284, 2.151], [0.749, 0.808]],
+};
+const SIMMED: Record<NPos, Line> = {
+  PG: [[13.112, 5.184], [0.448, 0.162], [2.818, 1.561], [2.812, 1.684], [1.076, 1.007], [1.494, 1.187]],
+  SG: [[12.362, 5.303], [0.447, 0.17], [2.364, 1.524], [3.474, 1.856], [1.164, 1.094], [1.654, 1.275]],
+  SF: [[12.46, 5.556], [0.457, 0.177], [2.294, 1.495], [4.332, 2.115], [1.576, 1.308], [1.594, 1.241]],
+  PF: [[12.936, 5.552], [0.503, 0.172], [2.326, 1.524], [5.204, 2.41], [1.576, 1.251], [1.722, 1.333]],
+  C: [[13.358, 5.169], [0.58, 0.179], [1.628, 1.261], [5.484, 2.551], [1.576, 1.27], [1.814, 1.364]],
+};
+/** How much each of those counts (shooting a bit more, turnovers less), then what winning is worth and the thumb's small push. */
+const COUNTS = [1, 1.5, 1, 1, 1, 0.5] as const, WON = 0.15, THUMB = 0.1;
+/**
+ * One night by what he DID against a usual one at his spot (0 usual): the box score first, no one number past two spreads, the thumb a little.
+ * A night nobody played sits in the middle of three stars whatever it says, moved a little by its numbers.
+ */
 export function didLine(pos: NPos, s: Record<string, number>, won: boolean, q: number, sim: boolean): number {
-  const v = (k: string) => s[k] ?? 0, u = (sim ? SIMMED : BY_HAND)[pos], w = COUNTS[pos];
-  const miss = v("fga") - v("fgm"), share = v("ast") / Math.max(1, v("ast") + v("fga")), a = v("pts") / Math.max(1, v("fga") + 0.44 * v("fta") + v("tov"));
-  const each = [(v("pts") - u[0]) / (0.35 * u[0]), (u[1] - miss) / 4, (share - u[2]) / 0.1, (v("reb") - u[3]) / (0.35 * u[3]), (v("stl") + v("blk") - u[4]) / 2, (u[5] - v("tov")) / 2, won ? 0.5 : -0.5, (a - u[6]) / 0.25];
-  const got = clamp(each.reduce((n, x, i) => n + w[i]! * x, 0), -1.5, 2);
-  // (A night nobody played counts for much less, so an all-simmed season is an ordinary one; there is no thumb in it.)
-  return Math.round((sim ? 0.4 * got : got + w[8]! * q) * 1000) / 1000;
+  const v = (k: string) => s[k] ?? 0, u = (sim ? SIMMED : BY_HAND)[pos];
+  const each = [v("pts"), v("fga") ? v("fgm") / v("fga") : u[1]![0], v("ast"), v("reb"), v("stl") + v("blk"), v("tov")];
+  const got = each.reduce((n, x, i) => n + COUNTS[i]! * clamp(((i === 5 ? -1 : 1) * (x - u[i]![0])) / u[i]![1], -2, 2), 0) / 6 + (won ? WON : -WON);
+  return Math.round((sim ? 0.17 + 0.25 * got : got + THUMB * q) * 1000) / 1000;
 }
 /**
- * His recruit score from every night so far: from the third on the worst one is forgiven, and the rest are averaged. Under -0.55 is two stars,
- * to 0.35 three, to 0.7 four, above it five. The first nights count for a little less.
+ * His recruit score from every night so far: from the third on the worst one is forgiven, and the rest are averaged. Under 0.016 is two stars,
+ * to 0.304 three, to 0.455 four, above it five (a fifth of played seasons are two, two fifths three, a fifth each four and five). The first
+ * nights count for a little less.
  */
 export function rsNights(nights: readonly Night[]): number {
   if (!nights.length) return 24;
   const all = nights.map((n) => n.did ?? 0).sort((a, b) => b - a), best = all.length >= 3 ? all.slice(0, -1) : all;
-  const mean = (best.reduce((a, b) => a + b, 0) / best.length) * Math.min(1, 0.6 + 0.1 * all.length);
-  const rs = mean < -0.55 ? 35 + (mean + 0.55) * 30 : mean < 0.35 ? 36 + ((mean + 0.55) / 0.9) * 23.9 : mean < 0.7 ? 60 + ((mean - 0.35) / 0.35) * 21.9 : 82 + (mean - 0.7) * 20;
+  const mean = 0.16 + (best.reduce((a, b) => a + b, 0) / best.length - 0.16) * Math.min(1, 0.6 + 0.1 * all.length);
+  const rs = mean < 0.016 ? 35 + (mean - 0.016) * 30 : mean < 0.304 ? 36 + ((mean - 0.016) / 0.288) * 23.9 : mean < 0.455 ? 60 + ((mean - 0.304) / 0.151) * 21.9 : 82 + (mean - 0.455) * 20;
   return clamp(rs, 8, 99);
 }
 
@@ -207,7 +221,7 @@ export function moreGames(w: HoopsWorld, p: CareerPlayer) {
   if (!nights.length) return;
   const line = Object.fromEntries(Object.entries(hs.stats ?? {}).map(([k, v]) => [k, v / Math.max(1, hs.gp ?? 1)]));
   // (Which kind of game they were isn't kept: a scoring line under halfway between the two is a simmed one.)
-  const sim = (line["pts"] ?? 0) < (BY_HAND[p.pos as NPos][0] + SIMMED[p.pos as NPos][0]) / 2;
+  const sim = (line["pts"] ?? 0) < (BY_HAND[p.pos as NPos][0]![0] + SIMMED[p.pos as NPos][0]![0]) / 2;
   hs.games.filter((g) => g.res).forEach((g, i) => nights[i] && Object.assign(nights[i]!, nightDone(p, line, g.res![0] > g.res![1], g.str, nights[i]!.q, sim)));
   delete w.prospect!.id;
   hs.rs = hs.floor = Math.max(hs.rs, rsNights(nights));
