@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: newfr, version: linux, n: 4, os: ubuntu-latest, sha: b96801cf2f999aa0312bc833457adda996d4b31c }
+          - { kind: load, version: final, n: 2, times: 8, sha: c75278b9c, sha2: b96801cf2f999aa0312bc833457adda996d4b31c }
     steps:
       - uses: actions/checkout@v4
         with:
