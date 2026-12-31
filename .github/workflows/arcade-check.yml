@@ -35,10 +35,21 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
-      # (These machines are slower, so a test has a minute. same.test.ts holds exact games as THIS PC plays them; another machine rounds the
-      # last digit of a sine differently and plays another game, so that one stays on the PC; so does finishes.test.ts, which counts moves
-      # in two such games.)
+      # (These machines are slower, so a test has a minute. The two files left out here hold exact games as Cory's Windows PC plays them:
+      # Linux rounds the last digit of sine, hypot and others differently and plays another game. The job "same-games" runs them on Windows.)
       - run: bun --bun node_modules/vitest/vitest.mjs run --shard=${{ matrix.part }}/6 --testTimeout=60000 --exclude "**/node_modules/**" --exclude "src/lib/rebuild/nba/play/same.test.ts" --exclude "src/components/rebuild/nba/gameday/finishes.test.ts"
+  # Windows answers every one of those Math functions as the PC does (measured Dec 30, 2026), so the same exact games come out. The bun
+  # version is the PC's: move it when the PC's moves.
+  same-games:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - run: bun install --frozen-lockfile
+      - run: bun --bun node_modules/vitest/vitest.mjs run src/lib/rebuild/nba/play/same.test.ts src/components/rebuild/nba/gameday/finishes.test.ts --testTimeout=60000
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
