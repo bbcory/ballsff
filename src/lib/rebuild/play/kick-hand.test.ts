@@ -24,7 +24,7 @@ const ORDINARY = [0.11, 0.055, 0.05] as const,
   GOOD = [0.085, 0.035, 0.03] as const;
 
 describe("kicking by hand", () => {
-  it("is off", () => expect(KICK_HAND.on).toBe(false));
+  it("is on", () => expect(KICK_HAND.on).toBe(true));
   it("goes opposite to the pull, and a mistimed one is shorter and drifts", () => {
     expect(strike({ x: 0, y: 1, late: 0 })).toEqual({ power: 1, aim: 0 });
     expect(strike({ x: -0.2, y: 1, late: 0 }).aim).toBeGreaterThan(0);

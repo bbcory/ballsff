@@ -3,11 +3,11 @@
  * A pull and a release become the same two numbers the meter gave (kick.ts KickInput), so a field goal is still decided by
  * fgGood, with no dice, and can be checked on another phone. Punt and kickoff add what kind of kick it is.
  *
- * Behind a switch that is off. Ranked and online keep the meter.
+ * On since Dec 30, 2026, new look only ("let me kick"). Ranked and online keep the meter.
  */
 import { fgGood, onsideGood, type KickInput } from "./kick";
 
-export const KICK_HAND = { on: false };
+export const KICK_HAND = { on: true };
 
 /*
  * The words everybody uses for a kick by hand (screen, career, games, sound, the line of result).
