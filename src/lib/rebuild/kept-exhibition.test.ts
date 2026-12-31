@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { exhibitionSave } from "./exhibition";
 import { carryOn, KEPT_KEY, KEPT_MS, keepGame } from "./kept-exhibition";
-import { answerCall, startCall } from "./live";
+import { answerCall, completeCall, startCall } from "./live";
 import { REBUILD_PACK_VERSION, type RebuildPack } from "./pack";
 
 const pack = JSON.parse(readFileSync(`public/rebuild-data/nfl.v${REBUILD_PACK_VERSION}.json`, "utf8")) as RebuildPack;
@@ -53,5 +53,16 @@ describe("a football game kept on the phone", () => {
     store.setItem(KEPT_KEY, "x");
     keepGame(done.save, 77, 0, 1, store);
     if (done.s.game.over) expect(store.getItem(KEPT_KEY) === null || carryOn(pack, store) === null).toBe(true);
+  });
+  it("is gone once the game has ended, the way the screen ends it", () => {
+    const { save, s } = played(2);
+    const store = phone();
+    keepGame(save, 77, 0, 1, store);
+    let over = false;
+    for (let i = 0; i < 2000 && !over; i++) over = answerCall(save, s, null);
+    expect(over).toBe(true);
+    completeCall(save, s);
+    keepGame(save, 77, 0, 1, store);
+    expect(store.getItem(KEPT_KEY)).toBeNull();
   });
 });
