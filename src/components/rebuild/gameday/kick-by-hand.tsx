@@ -27,6 +27,13 @@ export function FieldComing({ onSim }: { onSim: () => void }) {
   );
 }
 
+/** The ring at its widest, and the square it is drawn in (px). */
+const WIDE = 70, BOX = 2 * WIDE + 12;
+/** The line from the ball to where it will go, opposite to the thumb: how long (px) and how far turned from straight down (radians). `full`: a full pull; `w`, `h`: the screen. */
+export function slingOf(dx: number, dy: number, full: number, w: number, h: number): { long: number; turn: number } {
+  const x = (-dx / full) * 0.14 * w, y = (-Math.max(0, Math.min(dy, full)) / full) * 0.34 * h;
+  return { long: Math.hypot(x, y), turn: Math.atan2(-x, y) };
+}
 export function KickByHand({
   kind,
   title,
@@ -68,10 +75,13 @@ export function KickByHand({
     since: number;
     held: number;
     full: number;
+    /** The screen, as the picture lies. */
+    w: number;
+    h: number;
   } | null>(null);
   const small = room === undefined ? 14 : Math.max(5, Math.min(14, 4 + room * 26));
   const ring = useRef<SVGCircleElement | null>(null);
-  const line = useRef<SVGLineElement | null>(null);
+  const line = useRef<HTMLSpanElement | null>(null);
   const [wound, setWound] = useState(false);
   const done = useRef(false);
   // (The first few kicks the ring is slower; the run-up still takes RING.time, so it starts that much after the pull.)
@@ -134,7 +144,7 @@ export function KickByHand({
       // (The first step only from when the pull was real.)
       d.held += d.held ? step : Math.min(step, Math.max(0.001, (now - d.since) / 1000));
       const held = d.held;
-      ring.current.setAttribute("r", String(Math.max(small, small + (1 - held / time) * (70 - small))));
+      ring.current.setAttribute("r", String(Math.max(small, small + (1 - held / time) * (WIDE - small))));
       if (held >= time - RING.time) run();
       // (Held past the ball: the foot is through it anyway.)
       if (held > time + RING.over) let_go();
@@ -163,6 +173,8 @@ export function KickByHand({
           since: 0,
           held: 0,
           full: Math.max(80, Math.min(150, ph * 0.28)),
+          w: pw,
+          h: ph,
         };
       }}
       onPointerMove={(e) => {
@@ -175,51 +187,29 @@ export function KickByHand({
           haptic("light");
         }
         // The slingshot: the ball goes opposite to the thumb.
-        line.current?.setAttribute("x2", `${50 - (d.dx / d.full) * 14}%`);
-        line.current?.setAttribute(
-          "y2",
-          `${66 - (Math.max(0, Math.min(d.dy, d.full)) / d.full) * 34}%`,
-        );
+        const to = slingOf(d.dx, d.dy, d.full, d.w, d.h);
+        if (line.current) (line.current.style.height = `${to.long}px`), (line.current.style.transform = `rotate(${to.turn}rad)`);
       }}
       // (Only the thumb that pulls: another finger lifting, on "Sim it" too, kicked the ball away early.)
       onPointerUp={(e) => e.pointerId === down.current?.id && let_go()}
       onPointerCancel={(e) => e.pointerId === down.current?.id && lose()}
     >
+      {/* (The ring is painted anew with every picture: on a small surface of its own, not in a drawing as big as the screen. The line to where the ball goes is one thin strip, turned.) */}
+      <span
+        ref={line}
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-[66%] w-[3px] text-foreground"
+        style={{ height: 0, marginLeft: -1.5, transformOrigin: "50% 0", willChange: "transform", opacity: wound ? 0.9 : 0, background: "repeating-linear-gradient(to bottom, currentColor 0 4px, transparent 4px 12px)" }}
+      />
       <svg
-        className="pointer-events-none absolute inset-0 h-full w-full text-foreground"
+        className="pointer-events-none absolute left-1/2 top-[66%] text-foreground"
+        width={BOX}
+        height={BOX}
+        style={{ margin: `${-BOX / 2}px 0 0 ${-BOX / 2}px`, willChange: "transform", contain: "strict" }}
         aria-hidden
       >
-        <line
-          ref={line}
-          x1="50%"
-          y1="66%"
-          x2="50%"
-          y2="66%"
-          stroke="currentColor"
-          strokeWidth={3}
-          strokeDasharray="4 8"
-          opacity={wound ? 0.9 : 0}
-        />
-        <circle
-          cx="50%"
-          cy="66%"
-          r={small}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          opacity={0.6}
-        />
-        <circle
-          ref={ring}
-          cx="50%"
-          cy="66%"
-          r={70}
-          fill="none"
-          className="text-primary"
-          stroke="currentColor"
-          strokeWidth={5}
-          opacity={wound ? 1 : 0}
-        />
+        <circle cx={BOX / 2} cy={BOX / 2} r={small} fill="none" stroke="currentColor" strokeWidth={2} opacity={0.6} />
+        <circle ref={ring} cx={BOX / 2} cy={BOX / 2} r={WIDE} fill="none" className="text-primary" stroke="currentColor" strokeWidth={5} opacity={wound ? 1 : 0} />
       </svg>
       <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-2 px-3">
         <span className="rounded-2xl bg-background/85 px-4 py-2 text-center">
