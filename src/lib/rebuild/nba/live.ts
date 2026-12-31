@@ -125,7 +125,7 @@ export class Live {
       if (!us.on.includes(i)) return;
       const pf = r[15]!;
       const p = us.inp.pl[i]!;
-      if (p.ovr >= 78 && ((s.per <= 1 && pf >= 3) || (s.per === 2 && pf >= 4) || (s.per >= 3 && pf >= 5))) once(`pf${i}:${pf}`, { k: "foul", t: `${lastOf(p.n)} has ${pf} fouls`, x: us.hold ? "You set this five, so nobody sits him but you." : "Your bench will sit him unless you say otherwise." });
+      if (p.ovr >= 78 && ((s.per <= 1 && pf >= 3) || (s.per === 2 && pf >= 4) || (s.per >= 3 && pf >= 5))) once(`pf${i}:${pf}`, { k: "foul", t: `${lastOf(p.n)} has ${pf} fouls`, x: us.back ? "Nobody sits him before the next rest." : us.hold ? "You set this five, so nobody sits him but you." : "Your bench will sit him unless you say otherwise." });
       if (us.hold && us.stint[i]! > 660) once(`t${i}:${Math.floor(s.n / 40)}`, { k: "tired", t: `${lastOf(p.n)} needs a rest`, x: "He's been out there more than eleven minutes straight. Tired players miss shots." });
     });
     if (this.clutch()) once("clutch", { k: "clutch", t: "Winning time", x: "Under three minutes and it's close. You can call the play on every trip from here." });
