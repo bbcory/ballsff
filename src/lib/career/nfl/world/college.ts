@@ -7,6 +7,7 @@
  * fired or leave. After each season: stay, transfer through the portal, or declare (football: three
  * years out of high school).
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { tvWord } from "./school-nights";
 import { fixOn } from "../../fixes";
 import { fairClimb } from "../../fair";
@@ -719,12 +720,21 @@ function portalNote(w: NflWorld, p: CareerPlayer, ab: string): string {
   if (ab === col.coachLeftFor) bits.push("Your old head coach");
   const strength = schoolStrengths(w.seed, col.run.year + 1);
   const room = transferRoom(w, p, ab, strength[ab] ?? 60);
-  bits.push(room ? "A clear path to start" : "You'd have to win the job");
+  if (!portalPromiseOn()) bits.push(room ? "A clear path to start" : "You'd have to win the job");
+  else {
+    bits.push(room ? "The coach promises you a real shot to start" : "No promise: you'd have to win the job");
+    // (What the draft does with it: a game outside the power conferences counts a little less, draft.ts.)
+    bits.push(CONFERENCES[school(ab).conf].power ? "Draft: every game counts in full" : "Draft: scouts mark these games down a little");
+  }
   return bits.join(" · ");
 }
 
+/** A coach in the portal says what he'll give, and each school says what it means for the draft. New look only. */
+export const PORTAL_PROMISE = { on: true };
+export const portalPromiseOn = () => PORTAL_PROMISE.on && arcadeOn();
+
 /** Would he start there next year? */
-function transferRoom(w: NflWorld, p: CareerPlayer, ab: string, str: number): boolean {
+export function transferRoom(w: NflWorld, p: CareerPlayer, ab: string, str: number): boolean {
   return overallNow(p) + 2 >= str + 1 - rngFor(w.seed, "room", ab).next() * 4;
 }
 
