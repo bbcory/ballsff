@@ -311,7 +311,7 @@ export function Room({ room: first, resumed = false, onDone, onAgain }: { room: 
   }, [game, stage, id, refresh, after]);
   useEffect(() => {
     if (!intro || !game) return;
-    if (scene) return gameStart(onlineStart(game), () => setIntro(false));
+    if (scene) return queueMicrotask(() => gameStart(onlineStart(game), () => setIntro(false)));
     const t = window.setTimeout(() => setIntro(false), 3400);
     return () => window.clearTimeout(t);
   }, [intro, game, scene]);

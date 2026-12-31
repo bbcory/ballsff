@@ -9,6 +9,9 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 import { cameByLink, takeInvite } from "@/lib/park/net/invite";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
+import { gameBack } from "@/components/rebuild/start";
+import { useLiveStart } from "@/components/rebuild/start/live";
+import { parkStart } from "@/components/rebuild/start/plain";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { ownerOf, setParkCourt } from "@/lib/park/court";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
@@ -187,8 +190,8 @@ export function ParkFriends({
         rejoin={again > 0}
         to={to}
         testEasy={testEasy || testGym}
-        onLeave={() => setOut(g.go.seed)}
-        onDone={kept.done}
+        onLeave={() => gameBack(() => setOut(g.go.seed))}
+        onDone={(r) => gameBack(() => kept.done(r))}
         onScore={kept.tally}
       />
     );
@@ -295,6 +298,13 @@ function FriendsGame({
   /** The score and whether it is over, as they change (kept-game.tsx). */
   onScore?: (score: readonly number[], over: boolean) => void;
 }) {
+  useLiveStart(
+    (() => {
+      const me = seat >= AWAY ? 1 : 0, team = parkTeam(go.foe), five = go.foe === GYM_ROOM, us = one ? "You" : "Your team";
+      if (one || go.away) return parkStart("nba", { ab: (names[me ? 0 : AWAY] ?? "Friend").trim().slice(0, 3).toUpperCase(), c: team.c, c2: team.c2, name: names[me ? 0 : AWAY] ?? "Friend" }, { me: us, head: one ? "The Cage" : undefined, line: one ? `First to ${ONE.to}` : "Your friends on both teams", tips: ["hoops"] });
+      return parkStart("nba", five ? { ab: "GYM", c: GYM_KIT.c, c2: GYM_KIT.c2, name: GYM_KIT.name } : team, { me: us, line: five ? "First to 21, winners stay on" : team.weakness, tips: ["hoops", "mates"] });
+    })(),
+  );
   // What the card after the game needs: who won, as this phone's team sees it, and whether the maker's phone was gone.
   const result = () => {
     const s = phone.state();
