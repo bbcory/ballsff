@@ -11,7 +11,6 @@ import { Segmented } from "../kit";
 import { Flag, Ghost, Meter, Plate } from "../ui";
 import { useHoopPrefs } from "./gameday/prefs";
 import { setGameSound, sfx, unlockGameSound } from "../gameday/sound";
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { CourtView, type Tok } from "./court-view";
 import { wideWatch } from "./wide-watch";
 import { faceUrl, NbBadge, NbCta, nbVars, ps } from "./nba-ui";
