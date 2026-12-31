@@ -3,6 +3,7 @@
  * pick the league, confirm, and the new league opens with its settings, rosters, taxi squads, FAAB
  * and traded picks already in. Shows exactly what came over and what didn't.
  */
+import { NOT_LOADED } from "@/lib/shown-error";
 import { said } from "@/lib/shown-toasts";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -29,7 +30,7 @@ export function SleeperImport({ onOpen }: { onOpen: (leagueId: string) => void }
   const search = async () => {
     setBusy("search"); setError(""); setFound(null);
     try { setFound(await lookupSleeper({ data: { username } })); }
-    catch (e) { setError(e instanceof Error ? (said(e.message) as string) : "Couldn't reach Sleeper."); }
+    catch (e) { setError(e instanceof Error ? (said(e.message, NOT_LOADED) as string) : "Couldn't reach Sleeper."); }
     finally { setBusy(null); }
   };
   const bring = async (id: string, name: string) => {
@@ -41,7 +42,7 @@ export function SleeperImport({ onOpen }: { onOpen: (leagueId: string) => void }
       const res = await importSleeperLeague({ data: { sleeperLeagueId: id, sleeperUserId: found.userId } });
       await qc.invalidateQueries({ queryKey: ["engine"] });
       setDone(res);
-    } catch (e) { setError(e instanceof Error ? (said(e.message) as string) : "The import didn't finish."); }
+    } catch (e) { setError(e instanceof Error ? (said(e.message, NOT_LOADED) as string) : "The import didn't finish."); }
     finally { setBusy(null); }
   };
 

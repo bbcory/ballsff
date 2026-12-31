@@ -5,6 +5,45 @@
 export const NOT_SAVED = "That didn't save. Try again.";
 export const NOT_CONNECTED = "No connection. Check it and try again.";
 export const SIGNED_OUT = "You've been signed out. Sign in again.";
+export const NOT_LOADED = "That didn't load. Try again.";
+
+/**
+ * Codes that mean a fixed reason (trying again wouldn't help): said in the words the card screens already use (cards.functions.ts,
+ * packs.functions.ts), and a test holds them to those.
+ */
+export const REASONS: Record<string, string> = {
+  CLOSED: "This drop has closed.",
+  NOT_OPEN: "This drop isn't open yet.",
+  ALREADY_CLAIMED: "You already claimed a copy.",
+  OWNERS_ONLY: "Card owners get the first hour. It opens to everyone soon.",
+  NO_MOMENT: "That Moment doesn't exist.",
+  NO_ACTIVE_SET: "No set is live right now. The next one is on the way.",
+  NO_GAMES: "No games this season yet. Packs open after the first games are final.",
+  NO_FREE_PACK: "You've opened today's free pack. A new one is ready tomorrow.",
+  PACK_LIMIT: "You've hit today's limit for this pack type. More tomorrow.",
+  TOTAL_PACK_LIMIT: "You've hit today's total pack limit. More tomorrow.",
+  BAD_PACK_TYPE: "Free and Vault packs are Regular packs only.",
+  BAD_PACK_TARGET: "Pick a team or player first.",
+  PACK_TYPE_OFF: "That pack type is turned off right now.",
+  GIFTS_NOT_READY: "Gift packs are still being set up. Ask Lovable to apply pending database migrations.",
+  NO_GIFT_PACK: "That gift pack isn't yours or doesn't exist anymore.",
+  GIFT_PACK_USED: "That gift pack was already opened.",
+  PICK_GIFT_SPORT: "Pick NBA, NFL Offense or NFL Defense first.",
+  GIFT_NEEDS_TARGET: "Pick the team or player for this pack.",
+  PACK_TYPES_NOT_READY: "Team and Player packs are still being set up on the server. Try again in a few minutes.",
+  NOT_ENOUGH_GAMES: "Not enough card-worthy games this season for that pack yet.",
+  NEED_PLAYER_CARD_FOR_PACK: "Get his Player Card first to open his Player pack.",
+  NOT_ENOUGH_SET_POINTS: "Not enough Set Points yet. Recycle spares to add Set Points.",
+  NOT_IN_SET: "That game isn't from this season.",
+  NO_MULTIPLIER: "That Multiplier Card doesn't exist.",
+  MULTIPLIER_USED: "That Multiplier Card is already used.",
+  NO_CARD: "You need his Player Card first.",
+  WRONG_SPORT: "Multipliers only work on Player Cards from the same sport.",
+  NO_SLOT: "Every Multiplier slot on this card is full. Higher tiers add slots.",
+  NO_VAULT_PACK: "You don't have that Vault pack.",
+  BOOSTS_NOT_READY: "Boosts aren't set up yet.",
+  BB_V2_NOT_READY: "That isn't set up yet.",
+};
 
 /** Sentences of ours that a member can't use, in words they can. */
 const BETTER: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
@@ -28,7 +67,8 @@ const BETTER: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
   [/^Could not react\.$/, "That reaction didn't go through. Tap again."],
   [/^Could not send report\.$/, "Your report didn't send. Try again."],
   [/^Couldn't save that image\.$/, "The picture didn't save. Try again."],
-  [/^Game not found\.?$/, "That game has ended or the code is wrong. Check the code or start a new one."],
+  [/^Game not found\.?$/, "We couldn't find that game."],
+  [/^That trade does not exist\.$/, "That trade isn't there anymore."],
 ];
 
 const NET = /failed to fetch|load failed|networkerror|network request|fetch failed|ECONN|ETIMEDOUT|dynamically imported module|importing a module/i;
@@ -43,12 +83,14 @@ const CODE: RegExp[] = [
 const code = (s: string) => CODE.some((re) => re.test(s));
 /** A block of data in the middle of a message (a failed form check arrives as one). */
 const BLOCK = /[[{]\s*(\{|"|\[)[\s\S]*[\]}]/;
+const READING = /^(Couldn't|Could not|Unable to|Failed to) (read|load|reach|fetch|get)\b/;
 const FORM = "Something in that form isn't right. Check it and try again.";
 
 /** The words to show for `said`. `otherwise` stands in for anything only a programmer could read. */
 export function shownError(said: string, otherwise: string = NOT_SAVED): string {
   const text = said.trim();
   if (!text) return otherwise;
+  if (Object.hasOwn(REASONS, text)) return REASONS[text]!;
   for (const [re, better] of BETTER) {
     const m = text.match(re);
     if (m) return typeof better === "string" ? better : better(m);
@@ -59,6 +101,13 @@ export function shownError(said: string, otherwise: string = NOT_SAVED): string 
     return rest && !code(rest) ? `${rest} ${FORM}` : FORM;
   }
   if (!code(text)) return said;
+  // "Couldn't save the order: <database words>" keeps what was written for people, and says whether it was reading or saving.
+  const led = text.match(/^((?:Couldn't|Could not|Unable to|Failed to|Upload|Live game write)[^:]*):\s+([\s\S]+)$/);
+  if (led && !code(led[1]!)) {
+    const rest = led[2]!.split(/(?<=[.!?])\s+/).filter((s) => !code(s));
+    const head = READING.test(led[1]!) ? NOT_LOADED : `${led[1]}. Try again.`;
+    return [head, ...rest].join(" ");
+  }
   // Keep the sentences written for people ("Your changes are still here…"), drop the ones that aren't.
   const kept: string[] = [];
   let put = false;

@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NOT_CONNECTED, NOT_SAVED, shownError, SIGNED_OUT } from "./shown-error";
+import { NOT_CONNECTED, NOT_LOADED, NOT_SAVED, REASONS, shownError, SIGNED_OUT } from "./shown-error";
+
+const filled = (m: string) => m.replace(/\$\{((?:[^{}]|\{[^{}]*\})*)\}/g, (_, x: string) => (/error.*message|\.text\(\)/.test(x) ? 'violates row-level security policy for table "x"' : "12"));
 
 /** Every message written in the app, as far as a reader of the source can find them. */
 function all(): string[] {
@@ -17,7 +19,8 @@ function all(): string[] {
     }
   };
   walk("src");
-  return [...found].sort();
+  // A gap in a sentence is filled when it is thrown: a number here, or the database's own words where the gap is its message.
+  return [...new Set([...found].map(filled))].sort();
 }
 
 describe("what a person reads when something fails", () => {
@@ -27,7 +30,7 @@ describe("what a person reads when something fails", () => {
       'new row violates row-level security policy for table "rosters"',
       "Cannot read properties of undefined (reading 'map')",
       "value feed said HTTP 503",
-      "NO_ACTIVE_SET",
+      "SOME_NEW_CODE",
       "JWT expired",
       "Request to https://api.example.com/x failed",
     ])
@@ -40,11 +43,28 @@ describe("what a person reads when something fails", () => {
     for (const good of ["You can pin up to 3. Unpin one first.", "Your roster is full (15). Send someone down first.", "Couldn't copy. Write it down instead.", "SWID should look like {XXXXXXXX-XXXX-...}"]) expect(shownError(good), good).toBe(good);
     expect(shownError('violates constraint "x_y". Your changes are still here: tap Save to try again.')).toBe(`${NOT_SAVED} Your changes are still here: tap Save to try again.`);
   });
+  it("a code with a fixed reason is said as that reason, in the card screens' own words", () => {
+    const screens = readFileSync("src/lib/cards.functions.ts", "utf8");
+    for (const [code, words] of Object.entries(REASONS)) {
+      expect(shownError(code), code).toBe(words);
+      const theirs = screens.match(new RegExp(`^  ${code}: "(.*)",\\r?$`, "m"))?.[1];
+      if (theirs) expect(words, code).toBe(theirs);
+    }
+  });
+  it("what was being done is still said, and reading is not called saving", () => {
+    const db = 'violates row-level security policy for table "x"';
+    expect(shownError(`Couldn't save the order: ${db}`)).toBe("Couldn't save the order. Try again.");
+    expect(shownError(`Couldn't send to 4: ${db}. 2 sent before that.`)).toBe("Couldn't send to 4. Try again. 2 sent before that.");
+    expect(shownError(`Couldn't read the ladder setting: ${db}`)).toBe(NOT_LOADED);
+    expect(shownError(`Unable to load BB projections: ${db}`)).toBe(NOT_LOADED);
+    expect(shownError("Game not found.")).toBe("We couldn't find that game.");
+    expect(shownError("That trade does not exist.")).toBe("That trade isn't there anymore.");
+  });
   it("never leaves code words, over every message in the app", () => {
     const messages = all();
     expect(messages.length).toBeGreaterThan(1000);
     const changed = messages.map((m) => [m, shownError(m)] as const).filter(([a, b]) => a !== b);
     for (const [, b] of changed) expect(b).not.toMatch(/violates|\bundefined\b|[a-z]_[a-z]+_|https?:/);
     if (process.env["SHOWN_LIST"]) writeFileSync(process.env["SHOWN_LIST"], `${messages.length} messages, ${changed.length} change\n\nCHANGE\n${changed.map(([a, b]) => `${a}\n    -> ${b}`).join("\n")}\n\nSTAY\n${messages.filter((m) => shownError(m) === m).join("\n")}\n`);
-  });
+  }, 120_000);
 });

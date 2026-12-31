@@ -1,4 +1,5 @@
 /** Rebuild MLB — the front door: your three saves, a new franchise, and the site admin's realism check. */
+import { NOT_LOADED } from "@/lib/shown-error";
 import { said } from "@/lib/shown-toasts";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -27,7 +28,7 @@ export function MlbDoor({ begin }: { begin?: { team?: number | undefined } | und
   const [err, setErr] = useState<string | null>(null);
   const reload = () => void listMlbSaves().then(setSaves).catch(() => setSaves(Array.from({ length: MLB_SLOTS }, () => null)));
   useEffect(reload, []);
-  useEffect(() => void loadMlbPack().then(setPack).catch((e: Error) => setErr((said(e.message) as string))), []);
+  useEffect(() => void loadMlbPack().then(setPack).catch((e: Error) => setErr((said(e.message, NOT_LOADED) as string))), []);
   const [first, setFirst] = useState<number | undefined>(undefined);
   const [begun, setBegun] = useState(false);
   useEffect(() => {
