@@ -61,8 +61,8 @@ export function AppHome({ go, home, sport, onPlay }: { go: Go; home: HomeView | 
   }));
   const start: Card = {
     key: "new",
-    a: cards.length ? "var(--primary)" : (fav?.c ?? "var(--primary)"),
-    art: cards.length ? (
+    a: franchises.length ? "var(--primary)" : (fav?.c ?? "var(--primary)"),
+    art: franchises.length ? (
       <span className="rx-card-four">
         {SPORT_KEYS.map((k) => (
           <TeamObject key={k} sport={k} ab={teamIn(k)?.ab} left />
@@ -74,10 +74,10 @@ export function AppHome({ go, home, sport, onPlay }: { go: Go; home: HomeView | 
         {fav && <TeamObject sport={app.sport} ab={fav.ab} className="rx-card-front" />}
       </>
     ),
-    title: cards.length ? "Start another" : fav ? `Run the ${fav.nick}` : "Run a real team",
-    line: cards.length ? "Football, basketball, baseball or hockey." : "Trade, sign, draft and win it all. Then do it again next year.",
-    cta: cards.length ? "Pick a sport" : fav ? "Take the job" : "Start a franchise",
-    go: () => go(cards.length ? { at: "franchise" } : { at: "franchise", sport: app.sport, begin: true }),
+    title: franchises.length ? "Start another" : fav ? `Run the ${fav.nick}` : "Run a real team",
+    line: franchises.length ? "Football, basketball, baseball or hockey." : "Trade, sign, draft and win it all. Then do it again next year.",
+    cta: franchises.length ? "Pick a sport" : fav ? "Take the job" : "Start a franchise",
+    go: () => go(franchises.length ? { at: "franchise" } : { at: "franchise", sport: app.sport, begin: true }),
   };
   const play: Card = {
     key: "play",
