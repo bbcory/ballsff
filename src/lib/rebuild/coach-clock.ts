@@ -31,22 +31,3 @@ export function spikesAfter(left: number, timeouts: number, down: number): numbe
   if (timeouts > 0 || down > 3 || left < 9 || left > NEXT_SNAP + 13) return null;
   return left > 16 ? 13 : 6;
 }
-
-/** What a play-caller has to know about the clock. `left`: seconds left in the half, `lead`: his own points more (or fewer). */
-export interface Late {
-  q: number;
-  left: number;
-  lead: number;
-}
-export type Hurry = "score" | "burn" | null;
-/** Must they score (throw, along the sidelines), or run the clock out? Neither, and the down decides, as ever. */
-export function hurryOf(l: Late | undefined): Hurry {
-  if (!l) return null;
-  if (l.q >= 4) {
-    if (l.lead < 0 && (l.left <= 120 || (l.lead < -8 && l.left <= 480))) return "score";
-    if (l.lead > 0 && l.left <= 240) return "burn";
-    if (l.lead === 0 && l.left <= 60) return "score";
-    return null;
-  }
-  return l.q === 2 && l.lead <= 0 && l.left <= 60 ? "score" : null;
-}
