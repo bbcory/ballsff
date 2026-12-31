@@ -9,6 +9,7 @@ import { rosterLimit, signOptions, waive } from "@/lib/rebuild/nba/office";
 import { rosterOf, type NbaSave } from "@/lib/rebuild/nba/save";
 import type { NPlayer } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer } from "../../contract";
+import { agentReadOn } from "../../talks";
 import type { Act, Club, Facts, Rules } from "../../talks";
 import type { HoopsWorld, ProState } from "./state";
 
@@ -72,6 +73,7 @@ export function talkOf(w: HoopsWorld, p: CareerPlayer): { facts: Facts; rules: R
   const silent = pro.ph === "free" && hash01(w.seed ^ (w.lg.season * 6007), me.id) < quiet(me.ovr, form, hurt);
   return {
     facts: {
+      ...(agentReadOn() ? { scout: w.pre?.agent === "family" ? ("close" as const) : ("rough" as const) } : {}),
       seed: (w.seed ^ (w.lg.season * 7919)) >>> 0,
       price,
       // (The franchise's contracts are guaranteed to the dollar, so there is no share to argue about.)
