@@ -150,6 +150,20 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
           bun tool/scripts/crash-rounds/halfgame.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/half" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+      - name: Game starts
+        if: matrix.kind == 'gstart'
+        timeout-minutes: 75
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          VITE_CAREER_OPEN: "1"
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
+        run: |
+          set +e
+          R="$RUNNER_TEMP"
+          (cd app3 && sed -i '' 's/nfl: true/nfl: false/' src/lib/rebuild/start-load.ts && git diff --stat | tail -1 && grep -n "PORTIONS" src/lib/rebuild/start-load.ts | head -3)
+          for v in "app A" "app2 B" "app3 C"; do set -- $v; (cd $1 && mkdir -p scripts/crash-rounds && cp ../tool/scripts/crash-rounds/vite.*.config.ts scripts/crash-rounds/; [ -d node_modules ] || bun install --frozen-lockfile >/dev/null; bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$R/g/$2/career" > "$R/build-g$2.log" 2>&1 || tail -30 "$R/build-g$2.log"; bun --bun node_modules/vite/bin/vite.js build --config scripts/crash-rounds/vite.play.config.ts --outDir "$R/g/$2/play" >> "$R/build-g$2.log" 2>&1 || tail -30 "$R/build-g$2.log"); done
+          bun tool/scripts/crash-rounds/gamestarts.ts "$R/g/A" "$GITHUB_WORKSPACE/app/public" "$R/g/B" "$GITHUB_WORKSPACE/app2/public" "$R/g/C" "$GITHUB_WORKSPACE/app3/public" "$R/shots/gstart" 2>&1 | tee "$R/tour.log"
       - name: Covered home
         if: matrix.kind == 'cover'
         timeout-minutes: 45
