@@ -102,6 +102,12 @@ function passerIn(ask: GameAsk, me: Player, l: { rush: number[]; gap: number; op
   return { ...ask, us: { ...ask.us, roster: us.map((p) => more(p, ["pbk"], soft / 2)) }, them: { ...ask.them, roster: them.map((p) => more(more(more(more(p, ["tak", "pur"], l.after * far), ["man", "zon", "bsk"], tight), ["prp", "prf"], -soft), ["bsk"], -l.hands * (1 - far))) } };
 }
 
+/**
+ * THE SWITCH for a receiver in college (Dec 31, 2026). Counted: 100 yards a game there against a middle team, 75 in high school. What he does himself counts so many points less there. Tried at 8: 80
+ * yards, at 14: 68.
+ */
+export const CATCHERS = { on: true, less: 12, own: ["rte", "rel", "cth", "cit", "yac"] as const };
+
 /** Where the game engine is tuned: an average pro starter. */
 const TUNED = 79;
 const LEGS = new Set(["spd", "acc", "agi", "elu"]);
@@ -162,6 +168,12 @@ function scaled(ask: GameAsk, steps: boolean): { ask: GameAsk; me: Player } {
     for (const k of THROWS) a[k] = clampRating(Math.round((me.a[k] ?? 50) + by * LEVELS.college.lift));
     const all = { ...ask, us: { ...ask.us, roster: us.map((p) => shifted(p, by)) }, them: { ...ask.them, roster: them.map((p) => shifted(p, by)) } };
     return { me: { ...m, a }, ask: passerIn(all, me, LEVELS.college) };
+  }
+  if (steps && me.p === "WR" && ask.level === "college" && CATCHERS.on) {
+    // (The same as the passer's: everybody round him is lifted all the way, what he does himself a little less.)
+    const m = shifted(me, by), a = { ...m.a };
+    for (const k of CATCHERS.own) a[k] = clampRating((a[k] ?? 50) - CATCHERS.less);
+    return { me: { ...m, a }, ask: { ...ask, us: { ...ask.us, roster: us.map((p) => shifted(p, by)) }, them: { ...ask.them, roster: them.map((p) => shifted(p, by)) } } };
   }
   return { me: shifted(me, by), ask: { ...ask, us: { ...ask.us, roster: us.map((p) => shifted(p, by)) }, them: { ...ask.them, roster: them.map((p) => shifted(p, by)) } } };
 }
