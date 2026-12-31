@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -179,7 +180,7 @@ export function AwardsPanel() {
                     <button
                       className="text-muted-foreground transition-colors hover:text-destructive"
                       aria-label="Delete award"
-                      onClick={() => act(() => remove({ data: { id: a.id as string } }), "Award deleted")}
+                      onClick={async () => { if (await askConfirm({ title: "Delete this award?", confirmLabel: "Delete award", cancelLabel: "Keep it", destructive: true })) act(() => remove({ data: { id: a.id as string } }), "Award deleted"); }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -283,7 +284,7 @@ export function AwardsPanel() {
                 <button
                   className="text-muted-foreground transition-colors hover:text-destructive"
                   aria-label="Revoke badge"
-                  onClick={() => act(() => revoke({ data: { id: b.id } }), "Badge revoked")}
+                  onClick={async () => { if (await askConfirm({ title: "Take this badge back?", confirmLabel: "Take it back", cancelLabel: "Keep it", destructive: true })) act(() => revoke({ data: { id: b.id } }), "Badge revoked"); }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

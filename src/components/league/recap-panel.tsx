@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -228,7 +229,7 @@ export function RecapPanel() {
                   <button
                     className="text-muted-foreground transition-colors hover:text-destructive"
                     aria-label="Delete recap"
-                    onClick={() => run(() => remove({ data: { id: recap.id } }), "Recap deleted")}
+                    onClick={async () => { if (await askConfirm({ title: "Delete this recap?", confirmLabel: "Delete recap", cancelLabel: "Keep it", destructive: true })) run(() => remove({ data: { id: recap.id } }), "Recap deleted"); }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
