@@ -14,10 +14,10 @@ export const jobOpen = (w: { short?: boolean; came?: { job?: boolean } }): boole
 /** A school this strong has a full room, and the coach may never look past the man he has. */
 export const BIG_SCHOOL = 82;
 /** Does the staff give the backup a look this season (snaps that count, the door)? Everywhere else they do; at a big school
- *  it goes by his stars, so a five-star usually gets one and a three-star seldom does. */
+ *  it goes by his stars, so a five-star always gets one and a three-star less than half the time. */
 export function looked(seed: number, ab: string, year: number, stars: number, strength: number): boolean {
   if (strength < BIG_SCHOOL) return true;
-  return rngFor(seed, "look", ab, year).next() < (stars >= 5 ? 0.82 : stars >= 4 ? 0.45 : 0.12);
+  return rngFor(seed, "look", ab, year).next() < (stars >= 5 ? 1 : stars >= 4 ? 0.6 : 0.4);
 }
 
 /** Teams this far apart and the game is over early: the backups go in. */
@@ -37,7 +37,7 @@ export function campMove(seed: number, ab: string, year: number, stars: number):
 /** The week the man ahead is hurt or benched this season, if he is at all. */
 export function door(seed: number, ab: string, year: number, stars: number): { week: number; hurt: boolean } | null {
   const rng = rngFor(seed, "door", ab, year);
-  if (rng.next() >= (stars >= 5 ? 0.35 : stars >= 4 ? 0.22 : 0.12)) return null;
+  if (rng.next() >= (stars >= 5 ? 0.65 : stars >= 4 ? 0.22 : 0.12)) return null;
   return { week: 3 + rng.int(7), hurt: rng.next() < 0.5 };
 }
 
