@@ -65,19 +65,21 @@ export function defScore(l: StatLine): number {
 /**
  * A career defender's own downs (`save.handD`: what he did by hand this season). The league's men have their numbers from the season engine, he has his from downs played by hand, and the two scales differ: he breaks up
  * twice as many passes as the league's best and has more tackles for loss. Read as they are a finished corner was All-Pro in 65 seasons of a hundred, an edge in 55, a safety in 40. In the vote those count this much; his
- * line, his card and the records keep what he did. (A linebacker lives off his tackles: nothing to take off.)
+ * line, his card and the records keep what he did. (A linebacker lives off his tackles, and has 120
+ * by hand, the shared ones in it, where the league's best have 165: his count for more.)
  */
-export type OwnDowns = { pd: number; dint: number; tfl: number; sks: number };
+export type OwnDowns = { pd: number; dint: number; tfl: number; sks: number; tk: number };
 export const OWN: Partial<Record<Pos, OwnDowns>> = {
-  S: { pd: 0.45, dint: 0.7, tfl: 1, sks: 1 },
-  CB: { pd: 0.45, dint: 0.75, tfl: 1, sks: 1 },
-  EDGE: { pd: 0.6, dint: 1, tfl: 0.5, sks: 0.8 },
+  LB: { pd: 1, dint: 1, tfl: 1, sks: 1, tk: 1.5 },
+  S: { pd: 0.45, dint: 0.7, tfl: 1, sks: 1, tk: 1 },
+  CB: { pd: 0.45, dint: 0.75, tfl: 1, sks: 1, tk: 1 },
+  EDGE: { pd: 0.6, dint: 1, tfl: 0.5, sks: 0.8, tk: 1 },
 };
 export function votedLine(save: Pick<RebuildSave, "stats" | "handD">, p: Pick<Player, "id" | "p">): StatLine {
   const l = save.stats[p.id] ?? {}, own = save.handD?.[p.id], k = OWN[p.p];
   if (!own || !k) return l;
   const less = (key: keyof OwnDowns) => Math.max(0, n(l[key]) - own[key] * (1 - k[key]));
-  return { ...l, pd: less("pd"), dint: less("dint"), tfl: less("tfl"), sks: less("sks") };
+  return { ...l, pd: less("pd"), dint: less("dint"), tfl: less("tfl"), sks: less("sks"), tk: less("tk") };
 }
 
 /** Plain stat line for a reason. */

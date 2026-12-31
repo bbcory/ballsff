@@ -256,8 +256,8 @@ export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fa
   if (simmed) subLine(line, simmed);
   addLine(line, toStatLine(r.stats));
   if (r.own && !played.po) {
-    const own = ((save.handD ??= {})[me.id] ??= { pd: 0, dint: 0, tfl: 0, sks: 0 });
-    for (const k of ["pd", "dint", "tfl", "sks"] as const) own[k] += r.own[k];
+    const own = ((save.handD ??= {})[me.id] ??= { pd: 0, dint: 0, tfl: 0, sks: 0, tk: 0 });
+    for (const k of ["pd", "dint", "tfl", "sks", "tk"] as const) own[k] += r.own[k];
   }
   if (!simmed) line.gp = (line.gp ?? 0) + 1;
   if (r.box) {

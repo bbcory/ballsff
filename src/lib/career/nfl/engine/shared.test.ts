@@ -74,10 +74,14 @@ describe("the vote", () => {
     const save = newSave(pack, 6, 0, 3), [a, b] = save.players.filter((p) => p.p === "S" && p.t >= 0).sort((x, y) => y.ovr - x.ovr) as [typeof save.players[0], typeof save.players[0]];
     save.stats[a.id] = { gp: 17, tk: 60, pd: 30, dint: 10 };
     save.stats[b.id] = { gp: 17, tk: 60, pd: 30, dint: 10 };
-    save.handD = { [a.id]: { pd: 20, dint: 5, tfl: 0, sks: 0 } };
+    save.handD = { [a.id]: { pd: 20, dint: 5, tfl: 0, sks: 0, tk: 0 } };
     const k = OWN.S!;
     expect(votedLine(save, a).pd).toBeCloseTo(30 - 20 * (1 - k.pd));
     expect(votedLine(save, a).dint).toBeCloseTo(10 - 5 * (1 - k.dint));
+    expect(votedLine(save, a).tk).toBe(60);
+    save.handD[b.id] = { pd: 0, dint: 0, tfl: 0, sks: 0, tk: 40 };
+    expect(votedLine(save, { id: b.id, p: "LB" }).tk).toBeCloseTo(60 + 40 * (OWN.LB!.tk - 1));
+    delete save.handD[b.id];
     expect(votedLine(save, b)).toBe(save.stats[b.id]);
     expect(save.stats[a.id]!.pd).toBe(30);
     expect(allPro(save).some((x) => x.p.id === b.id)).toBe(true);

@@ -1035,7 +1035,7 @@ export class CareerSession {
     (out as GameResult & { feats?: Record<string, number> }).feats = feats;
     if (this.shared && this.job === "def") {
       const his = this.reports.map((r) => r.result).filter((r) => r.by === this.me.id), mine = (k: PlayResult["kind"]) => his.filter((r) => r.kind === k).length, [picks, sacks] = [mine("int"), mine("sack")];
-      out.own = { pd: mine("inc") + picks, dint: picks, sks: sacks, tfl: sacks + his.filter((r) => (r.kind === "run" || r.kind === "pass") && r.yards < 0).length };
+      out.own = { pd: mine("inc") + picks, dint: picks, sks: sacks, tfl: sacks + his.filter((r) => (r.kind === "run" || r.kind === "pass") && r.yards < 0).length, tk: his.filter((r) => r.kind === "sack" || ((r.kind === "run" || r.kind === "pass") && !r.td)).length + (extra["shared"] ?? 0) };
     }
     // The box score: the engine played every snap of this game, his included, so everyone's line is already true.
     const named = new Map([...(this.ask.us.roster as Player[]), ...(this.ask.them.roster as Player[]), this.me].map((p) => [p.id, { id: p.id, n: p.n, p: p.p, j: p.j }]));
