@@ -804,4 +804,6 @@ export interface CareerSave<W = unknown> {
   storyMode: "full" | "light" | "off";
   /** The new story (career/tale). Missing in every career made before it: those play exactly as before. */
   tale?: TaleState;
+  /** The man retired before this one was started, and what of him has been heard (before.ts). */
+  before?: import("./before").Before & { heard?: string[] };
 }

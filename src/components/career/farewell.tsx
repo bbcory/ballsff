@@ -12,6 +12,7 @@ import { byYears, endingOn } from "@/lib/career/ending";
 import { jersey, marks, tunnelOn, waiting } from "@/lib/career/tunnel";
 import { castOf } from "@/lib/career/story/engine";
 import { fiveYears, hallCallOn, speech, teammateCall } from "@/lib/career/hall-call";
+import { beforeOn, keepBefore } from "@/lib/career/before";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { Face } from "./story-view";
@@ -65,6 +66,10 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
   const beside = tunnelOn() && lines.length >= 4 ? marks(save.sport, p.pos, lines, save.facts) : [];
   const hung = tunnelOn() ? jersey(lines, save.facts, score) : null;
   const call = tunnelOn() && hallCallOn();
+  // (Whoever is started next on this phone, in this sport, has heard of him.)
+  useEffect(() => {
+    if (beforeOn()) keepBefore(save.sport, { name: `${p.first} ${p.last}`, num: p.num, ...(hung ? { hung: hung.team } : {}), hof: inn });
+  }, [save.sport, p.first, p.last, p.num, hung?.team, inn]);
   const cast = castOf(save.story, { people: kit.world.people(save.world) });
   const later = call ? fiveYears(save.sport, p.town, [...p.first + p.last].reduce((a, c) => a + c.charCodeAt(0), 0)) : null;
   const speeches = speech(save.story.cast.parent === "Dad" ? "Dad" : "Mom", cast.coach ?? null);
