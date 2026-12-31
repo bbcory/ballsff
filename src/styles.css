@@ -4752,7 +4752,7 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-answers button:active { transform: scale(.98); background: color-mix(in oklab, var(--primary) 34%, var(--background)); }
 .cr-stage { --l1: oklch(.66 .09 75); --l2: oklch(.34 .05 60); position: relative; display: flex; width: 100%; max-width: 36rem; margin: 0 auto; flex-direction: column; align-items: stretch; padding: calc(.7rem + var(--safe-top, 0px)) 1.1rem calc(1.3rem + var(--safe-bottom, 0px)); overflow: hidden; isolation: isolate; }
 .cr-stage-fig { position: absolute !important; z-index: -1; inset: 12% 0 20%; -webkit-mask-image: linear-gradient(#000 52%, transparent 86%); mask-image: linear-gradient(#000 52%, transparent 86%); pointer-events: none; }
-.cr-stage[data-arcade] .cr-stage-fig.cr-stage-fig-two { inset: 10% -24% 21% 28%; }
+.cr-stage[data-arcade] .cr-stage-fig.cr-stage-fig-two { inset: 10% -8% 21% 18%; }
 .cr-stage[data-arcade] > img.cr-stage-them { position: absolute; z-index: -1; top: auto; bottom: 21%; left: -28%; width: 110%; height: 56%; max-width: none; object-fit: contain; object-position: bottom; pointer-events: none; }
 .cr-stage > header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.6rem; font-size: .875rem; font-weight: 600; color: color-mix(in oklab, var(--foreground) 82%, transparent); }
 .cr-stage > header > span { display: flex; align-items: center; gap: .45rem; }
