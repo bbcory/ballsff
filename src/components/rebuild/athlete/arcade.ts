@@ -936,7 +936,9 @@ function whiskers(g: Pile, skin: Part, m: HairMap, level: Level) {
         skin.a[i]! / 255,
       );
   const ids = new Map<number, number>();
-  for (let t = 0; t < skin.ix.length; t += 3) {
+  // (The finest head is the one seen close and between: there the beard is paint and locks only. The raised shape hid itself pixel by
+  // pixel as he grew, so at the sizes between it was half there: black slivers at the edges and holes in the middle.)
+  for (let t = 0; level > 0 && t < skin.ix.length; t += 3) {
     const tri = [skin.ix[t]!, skin.ix[t + 1]!, skin.ix[t + 2]!];
     if (Math.max(on[tri[0]!]!, on[tri[1]!]!, on[tri[2]!]!) < 0.02) continue;
     for (const i of tri) {
@@ -1295,11 +1297,11 @@ ${MOUTH_GLSL}
   float hr = hairs( q ); float grow = hs * mix( fadeK.z, 1.0, fd ) * rootK.x * wv;
   col = mix( col, hairC * ( 0.62 + 0.62 * hr ), clamp( grow * 1.5 - ( 1.0 - hr ) * 0.75 * ( 1.0 - grow * 0.75 ), 0.0, 0.96 ) );
   float bd = beardAt( q, max( lip, hole ), ear );
-  if ( near_ > 0.0 && rootK.y > 0.4 ) bd = mix( bd, max( lip, hole ) > 0.3 ? 0.0 : 0.97 * smoothstep( 0.15, 0.80, beardRound( q ) + 0.22 * ( vn( vec2( atan( q.x, q.z - 0.018 ) * 260.0, q.y * 520.0 ) ) - 0.5 ) ), near_ );
+  if ( near_ > 0.0 && rootK.y > 0.4 ) bd = mix( bd, max( lip, hole ) > 0.3 ? 0.0 : 0.97 * smoothstep( 0.04, 0.96, beardRound( q ) + 0.10 * ( vn( vec2( atan( q.x, q.z - 0.018 ) * 260.0, q.y * 520.0 ) ) - 0.5 ) ), smoothstep( 0.0, 0.25, near_ ) );
   float br0 = bd * rootK.y;
   // (A short beard painted on him up close wants body, most of all along his jaw, or it reads as a film over the skin.)
   if ( near_ > 0.0 && rootK.y > 0.4 && bd > 0.0 ) br0 *= 1.0 + near_ * ( 0.10 + 0.32 * ( 1.0 - smoothstep( 0.006, 0.022, q.y - lineAt( azOf( q ) ).z ) ) );
-  col = mix( col, mix( beardC, toneC * 0.55, 0.06 * near_ ) * ( 0.62 + 0.62 * hr ), clamp( br0 * 1.45 - ( 1.0 - hr ) * 0.8 * ( 1.0 - br0 * 0.7 ), 0.0, 0.94 ) );
+  col = mix( col, mix( beardC, toneC * 0.55, 0.06 * near_ ) * ( 0.78 + 0.34 * hr ), clamp( br0 * 1.4 - ( 1.0 - hr ) * 0.32 * ( 1.0 - br0 * 0.7 ), 0.0, 0.94 ) );
   // Brows: one bold stroke each, thick by the nose and tapering out.
   float bx = ( ax - 0.0305 ) / browK.z; float mid = 0.9735 + moodG.x * step( 0.0, q.x ) + browK.y * ( 1.0 - ( bx - 0.25 ) * ( bx - 0.25 ) ) + browK.w * ( ax - 0.0305 ) + 0.0068 * moodK.w + 0.0125 * moodK.z * ( 0.45 - smoothstep( 0.010, 0.046, ax ) );
   float br = max( abs( q.y - mid ) - browK.x * 0.5 * sqrt( clamp( 1.0 - pow( max( abs( bx ), 0.0 ), 5.0 ), 0.0, 1.0 ) ) * mix( 1.12, 0.62, smoothstep( -0.6, 1.0, bx ) ), ( abs( bx ) - 1.0 ) * 0.02 );
