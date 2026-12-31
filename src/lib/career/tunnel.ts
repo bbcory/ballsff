@@ -22,39 +22,68 @@ interface Ties {
   parent: "Mom" | "Dad";
 }
 
-/** The people from this career still close to him, the parent first. A short career has one of them. */
+const NTH = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth"];
+
+/** "your third year", for a season he played as a pro; nothing for any other. */
+function yearOf(lines: readonly SeasonLine[], s: number | undefined): string | null {
+  const i = lines.filter((l) => l.stage === "pro").findIndex((l) => l.season === s);
+  return i < 0 ? null : i === 0 ? "your rookie year" : `your ${NTH[i] ?? `number ${i + 1}`} year`;
+}
+const cap = (x: string) => x[0]!.toUpperCase() + x.slice(1);
+
+/** The people from this career still close to him, the parent first. Each line hangs on something that happened; with nothing to say, nobody is made to. */
 export function waiting(facts: readonly Fact[], lines: readonly SeasonLine[], people: readonly Person[], ties: Ties): Waiting[] {
-  const has = (k: string, v?: string) => facts.some((f) => f.k === k && (v === undefined || f.v === v));
   const pro = lines.filter((l) => l.stage === "pro").length;
   const named = (...roles: string[]) => people.find((p) => roles.includes(p.role))?.name;
   // (Close is where everybody starts, or better: whoever he pushed away isn't here.)
   const rel = (r: string, from = 0) => ties.rel[r] ?? from;
+  /** The last time something happened to him as a pro, and which year of his that was. */
+  const last = (k: string, v?: string) => {
+    for (let i = facts.length - 1; i >= 0; i--) {
+      const f = facts[i] as Fact & { s?: number };
+      const year = f.k === k && (v === undefined || f.v === v) ? yearOf(lines, f.s) : null;
+      if (year) return { f, year };
+    }
+    return null;
+  };
+  const first = (k: string) => {
+    const f = facts.find((x) => x.k === k && yearOf(lines, (x as Fact & { s?: number }).s)) as (Fact & { s?: number }) | undefined;
+    return f ? yearOf(lines, f.s) : null;
+  };
+  const pick = facts.find((f) => f.k === "draft.pick")?.v;
+  const undrafted = facts.some((f) => f.k === "draft.undrafted");
+  const hurt = last("injury"), ring = last("title", "pro"), sat = last("benched"), moved = last("trade"), star = first("allstar"), rivalry = last("game.rival");
   const out: Waiting[] = [];
-  const parent = pro < 4
-    ? "Come here. You got further than almost anybody ever does, and I watched all of it."
-    : has("draft.undrafted")
+  out.push({
+    who: ties.parent,
+    line: undrafted
       ? "They didn't even call your name that night. And now look at this."
-      : has("draft.pick")
-        ? "I still have the card from draft night in my wallet. It's mostly lint now."
-        : "Come on. I made the big pot, and you're not too important to carry it.";
-  out.push({ who: ties.parent, line: parent });
+      : hurt && typeof hurt.f.v === "string"
+        ? `${cap(hurt.year)}, the ${hurt.f.v.toLowerCase()}. I didn't sleep. You didn't know that, did you?`
+        : ring
+          ? `I still can't talk about ${ring.year} without crying. Look, there I go.`
+          : typeof pick === "number"
+            ? `I wrote ${pick} on the calendar the night they took you. It's still up.`
+            : "Come here. You got further than almost anybody ever does.",
+  });
   if (pro < 4) return out;
   const coach = named("coach", "posCoach");
-  if (coach && Math.min(rel("coach"), rel("posCoach")) >= 0)
-    out.push({
-      who: coach,
-      line: has("benched")
-        ? "I sat you down once, and you came back meaner in practice. I never told you I noticed. I noticed."
-        : has("title", "pro")
-          ? "We won the whole thing together. I'm not going to make a speech. Thank you."
-          : "You showed up every single day. Do you know how rare that is? I don't say it much.",
-    });
+  const coachLine = sat
+    ? `I sat you down ${sat.year}, and you came back meaner in practice. I noticed.`
+    : ring
+      ? `${cap(ring.year)}. We won the whole thing. I'm not making a speech. Thank you.`
+      : star
+        ? `The day they named you an all-star, ${star}, I bragged about you all week.`
+        : null;
+  if (coach && coachLine && Math.min(rel("coach"), rel("posCoach")) >= 0) out.push({ who: coach, line: coachLine });
   const friend = named("friend");
-  if (friend && rel("friend", 20) >= 20) out.push({ who: friend, line: "You told me back in school you'd make it. I acted like I believed you." });
+  if (friend && typeof pick === "number" && rel("friend", 20) >= 20)
+    out.push({ who: friend, line: pick > 32 ? `You went ${pick}th, and I told everybody at work it was the first round.` : `You went ${pick === 1 ? "first" : `number ${pick}`} and still made me split the check.` });
   const mate = named("teammate", "mentor");
-  if (mate && Math.min(rel("teammate"), rel("mentor")) >= 0) out.push({ who: mate, line: `${pro} seasons, and you only took my parking spot twice. I'm going to miss you.` });
+  const mateLine = ring && !sat ? null : ring ? `You still owe me for what you did to my suit ${ring.year}.` : moved ? `When they traded you ${moved.year}, I didn't delete your number. Don't make it weird.` : null;
+  if (mate && mateLine && Math.min(rel("teammate"), rel("mentor")) >= 0) out.push({ who: mate, line: mateLine });
   const rival = named("rival");
-  if (rival && rel("rival", -10) >= 10) out.push({ who: rival, line: "Don't look so surprised. Somebody had to make sure you actually left." });
+  if (rival && rivalry && rel("rival", -10) >= 10) out.push({ who: rival, line: `I've still got the tape from ${rivalry.year}. You got lucky. Come say goodbye.` });
   return out.slice(0, 4);
 }
 
@@ -77,7 +106,7 @@ export interface Mark {
   line: string;
 }
 
-/** His three big totals that have a record to stand beside. */
+/** His big totals that have a record to stand beside: the first always, another only if he got a quarter of the way. Each says where he is something. */
 export function marks(sport: CareerSport, pos: CareerPos, lines: readonly SeasonLine[], facts: readonly Fact[]): Mark[] {
   const pro = lines.filter((l) => l.stage === "pro");
   return mainStats(sport, pos)
@@ -88,9 +117,13 @@ export function marks(sport: CareerSport, pos: CareerPos, lines: readonly Season
       const record = RECORDS[sport][k]!;
       const holds = total >= record;
       const pct = Math.min(100, Math.round((total / record) * 100));
-      const line = holds ? "Nobody has ever had more." : pct >= 75 ? "Closing in on the record." : pct >= 40 ? "Way up the list." : i === 0 ? "The record is a long way off." : "";
-      return { k, label: STAT_NAME[k] ?? k, total, record, pct, holds, line };
-    });
+      const best = Math.max(0, ...pro.map((l) => l.stats[k] ?? 0));
+      const year = yearOf(lines, pro.find((l) => (l.stats[k] ?? 0) === best)?.season);
+      const line = holds ? "Nobody has ever had more." : pct >= 75 ? "Closing in on the record." : best && year ? `Your best: ${Math.round(best).toLocaleString("en-US")}, ${year}.` : "";
+      return { k, label: STAT_NAME[k] ?? k, total, record, pct, holds, line, keep: i === 0 || pct >= 25 };
+    })
+    .filter((m) => m.keep)
+    .map(({ keep: _keep, ...m }) => m);
 }
 
 // ------------------------------------------------------------------ the jersey

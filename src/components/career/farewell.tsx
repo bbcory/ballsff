@@ -14,6 +14,7 @@ import { castOf } from "@/lib/career/story/engine";
 import { fiveYears, hallCallOn, speech, teammateCall } from "@/lib/career/hall-call";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
+import { Face } from "./story-view";
 
 /** The share of the vote. The world says it when it has one; otherwise it follows his record, on the right side of 80. */
 export function votePct(fact: Fact, score: number): number {
@@ -103,6 +104,7 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
           <ul className="cr-bye-wait">
             {friends.map((w) => (
               <li key={w.who}>
+                <Face name={w.who} size={40} />
                 <b>{w.who}</b>
                 <span>{w.line}</span>
               </li>

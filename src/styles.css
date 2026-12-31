@@ -4921,6 +4921,8 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-bye-bar::after { content: ""; position: absolute; left: 80%; top: -.3rem; width: .16rem; height: 1.3rem; background: var(--primary); }
 .cr-draft.cr-bye[data-step="numbers"] .cr-bye-fig, .cr-draft.cr-bye[data-step="jersey"] .cr-bye-fig { opacity: .16; } .cr-bye-mark em { opacity: 1; }
 .cr-bye-wait { display: grid; gap: .9rem; margin-top: 1rem; } .cr-bye-wait b { display: block; font-family: var(--font-display); font-size: 1.5rem; line-height: 1; color: var(--metal-light, var(--primary)); } .cr-bye-wait span { display: block; margin-top: .2rem; font-size: 1rem; font-weight: 600; line-height: 1.35; text-shadow: 0 2px 12px rgb(0 0 0 / .6); }
+.cr-bye-wait li { display: grid; grid-template-columns: auto 1fr; column-gap: .7rem; } .cr-bye-wait li > .cr-face { grid-row: span 3; } .cr-bye-wait li > :not(.cr-face) { grid-column: 2; }
+.cr-bye .cr-draft-foot { gap: .6rem; align-items: stretch; } .cr-bye .cr-draft-foot > * { flex: 1; margin: 0; min-height: 3.5rem; }
 .cr-bye-mark { margin-top: 1.1rem; } .cr-bye-mark > b { font-family: var(--font-display); font-size: 2.6rem; line-height: 1; margin-right: .5rem; } .cr-bye-mark > span:not(.cr-bye-bar) { font-size: .875rem; } .cr-bye-mark .cr-bye-bar { margin: .5rem 0 1.35rem; } .cr-bye-mark .cr-bye-bar::after { display: none; } .cr-bye-mark small { display: block; font-size: .875rem; font-weight: 600; }
 .cr-bye-bar em { position: absolute; right: 20%; top: 1.25rem; transform: translateX(50%); font-size: .8125rem; font-style: normal; white-space: nowrap; color: color-mix(in oklab, var(--foreground) 70%, transparent); }
 .cr-bye[data-in] .cr-bye-pct, .cr-bye[data-in] h2 { color: var(--metal-light, var(--primary)); }

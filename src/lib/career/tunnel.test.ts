@@ -4,11 +4,22 @@ import { jersey, marks, waiting } from "./tunnel";
 const line = (team: string, stats: Record<string, number> = {}) => ({ stage: "pro", team, stats, gp: 17, gs: 17 }) as never;
 const people = [{ role: "coach", name: "Ray Boyd" }, { role: "friend", name: "Jamal Reed" }, { role: "rival", name: "Cole Tate" }];
 
+const years = (n: number) => Array.from({ length: n }, (_, i) => ({ stage: "pro", team: "A", stats: {}, gp: 17, gs: 17, season: 2030 + i }) as never);
+const fact = (k: string, s: number, v?: string | number) => ({ k, s, at: 0, ...(v === undefined ? {} : { v }) }) as never;
+
 describe("who is waiting", () => {
-  it("is one person after a short career and the close ones after a long one", () => {
-    const ties = { rel: { coach: 60, friend: 50, rival: -10, teammate: -5 }, parent: "Mom" as const };
-    expect(waiting([], [line("A"), line("A")], people, ties).map((w) => w.who)).toEqual(["Mom"]);
-    expect(waiting([], Array(6).fill(line("A")), people, ties).map((w) => w.who)).toEqual(["Mom", "Ray Boyd", "Jamal Reed"]);
+  const ties = { rel: { coach: 60, friend: 50, rival: 20, teammate: -5 }, parent: "Mom" as const };
+  it("is only the parent after a short career, or when nothing happened", () => {
+    expect(waiting([], years(2), people, ties).map((w) => w.who)).toEqual(["Mom"]);
+    expect(waiting([], years(6), people, ties).map((w) => w.who)).toEqual(["Mom"]);
+  });
+  it("brings each one for something that happened, and says which year", () => {
+    const out = waiting([fact("draft.pick", 2030, 186), fact("benched", 2031), fact("game.rival", 2033, "won"), fact("injury", 2032, "Sprained knee")], years(6), people, ties);
+    expect(out.map((w) => w.who)).toEqual(["Mom", "Ray Boyd", "Jamal Reed", "Cole Tate"]);
+    expect(out[0]!.line).toContain("Your third year, the sprained knee.");
+    expect(out[1]!.line).toContain("your second year");
+    expect(out[2]!.line).toContain("186th");
+    expect(out[3]!.line).toContain("your fourth year");
   });
 });
 
