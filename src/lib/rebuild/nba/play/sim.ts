@@ -22,6 +22,7 @@ import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, 
 import { KEY, keyedCost, keying } from "./keyed";
 import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
+import { stopper, stops } from "./stopper";
 import { ownStep } from "./takeovers";
 import { deadBall, driveLeft, shotOver } from "./takeovers/defense";
 import { again, boardMore, boardUp, offHisShot, outlet, REB, tapAhead, upAgain } from "./takeovers/rebounding";
@@ -656,6 +657,7 @@ export class HoopSim {
         e.man = d[k]?.i ?? -1;
         if (d[k]) d[k]!.man = e.i;
       });
+      stopper(this);
       if (this.game) {
         if (opts.start?.off === 1) this.flip(false);
         this.inbound();
@@ -769,6 +771,7 @@ export class HoopSim {
       e.man = d[k]?.i ?? -1;
       if (d[k]) d[k]!.man = e.i;
     });
+    stopper(this);
     this.phase = "live";
     this.deadT = 0;
     if (this.arc) this.arc.tell = null;
@@ -1126,11 +1129,12 @@ export class HoopSim {
     const dt = this.defTerm(e, r.spot);
     // Career: a defense keyed on the person's player makes his looks harder.
     const keyed = this.career && e.team === this.career.team && e.pl.id === this.career.id ? (this.arc && this.career.usual ? keyedCost(this.career.usual, this.attention(), open) : this.attention() * (this.career.key ?? RISE[this.career.level ?? "pro"].key)) : 0;
+    const stop = stops(this, e);
     // (`plays`: through men who are home it is a risk. An open lane, or a man left behind, costs nothing.)
     const home = this.arc && playing2(this) && !lob && r.spot === 0 && taking(this, e) !== "fin" ? crowd(this, e) * (r.kind === "dunk" ? PLAYS2.through : PLAYS2.through * 0.6) : 0;
     const his = hisDefense(this, e, r) + smothers(this, e);
-    const free = r.base - home + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed;
-    r.base = clamp(r.base - home + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed - hisDefense(this, e, r) - smothers(this, e), 0.01, 0.985);
+    const free = r.base - home + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed - stop;
+    r.base = clamp(r.base - home + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed - stop - hisDefense(this, e, r) - smothers(this, e), 0.01, 0.985);
     // (However good a stopper he is, a look is never worth nothing.)
     if (his > 0) r.base = Math.max(r.base, Math.min(free, 0.12));
     // (Park: what the gold makes of it, or nobody would know which shot is a good one.)
@@ -1138,7 +1142,7 @@ export class HoopSim {
       r.base = goldChance(this, e, shotRating(e.pl.a, r.spot, r.kind), r.kind, r.dist, r.three, conOf(open));
       return r;
     }
-    if (!lob) r.base = overHim(this, e, r, open, speed, dt - keyed - hisDefense(this, e, r) - smothers(this, e));
+    if (!lob) r.base = overHim(this, e, r, open, speed, dt - keyed - stop - hisDefense(this, e, r) - smothers(this, e));
     return r;
   }
 
@@ -2481,6 +2485,7 @@ export class HoopSim {
       e.man = d[k]?.i ?? -1;
       if (d[k]) d[k]!.man = e.i;
     });
+    stopper(this);
     this.ctrl[0] = out.to;
     // Whoever he had when it went in is still his.
     this.ctrl[1] = this.human[1] ? (this.ents[was]?.side === 1 ? was : this.ents[out.to]!.man) : -1;
@@ -2586,6 +2591,7 @@ export class HoopSim {
       }
       if (mine !== null && (!this.stops || this.stops.open)) this.coachSub(t, mine);
     }
+    stopper(this);
   }
 
   /** Career: do what the coach asked with him. In: he takes the place of the teammate nearest his size. Out: the freshest man his size comes on. */

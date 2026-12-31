@@ -7,6 +7,7 @@
  * shoots with no timing bonus or penalty, so hands-off is exactly the rating.
  */
 import { WALL } from "./career";
+import { STOPPER, stopping } from "./stopper";
 import { bigOn } from "./bigman";
 import { worthOf } from "@/lib/park/game/rules";
 import { headsOff } from "./ahead";
@@ -388,7 +389,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
   // Harder trial: a big man with it inside gets two bodies.
   const tough = person && person.side !== side ? (sim.career!.tough ?? 0) : 0;
   const post = tough > 0 && !!sim.career!.post;
-  if ((cover === "double" || (keyed > 0.5 && h === person && hr < 27) || (post && h === person && hr < 9 + 5 * tough)) && hr < 32) {
+  if ((cover === "double" || (keyed > 0.5 && h === person && hr < 27) || ((post || !!sim.career?.stopper) && h === person && hr < 9 + 5 * tough)) && hr < 32) {
     let best = 1e9;
     for (const d of ds) {
       const dd = Math.hypot(d.x - h.x, d.y - h.y);
@@ -461,7 +462,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       const r = rimDist(px, py) || 1;
       const far = r > 24 && h.pl.a.tp < 70 ? 2.2 : 0;
       // In the backcourt he waits for the ball out past the arc (pressure picks up full court).
-      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1) * (h === person ? 1 - keyed * 0.2 : 1) * crowds(sim, h), 2.6, 6.5), press || comesOut(sim, h) ? 0 : r - 28);
+      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1) * (h === person ? 1 - keyed * 0.2 : 1) * crowds(sim, h) * (stopping(sim, d, h) ? STOPPER.gap : 1), 2.4, 6.5), press || comesOut(sim, h) ? 0 : r - 28);
       d.tx = px + ((CT.rimX - px) / r) * gap;
       d.ty = py + ((CT.rimY - py) / r) * gap;
       // Harder trial: dribbling straight into him can lose it (never while going round him or standing).

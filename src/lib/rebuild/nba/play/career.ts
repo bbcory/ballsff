@@ -140,6 +140,8 @@ export interface CareerRules {
    */
   tough?: number;
   post?: boolean;
+  /** The harder trial, a guard against a strong team: their best defender is on him (stopper.ts). */
+  stopper?: boolean;
   /** His takeover waits for his tap (sim.takeOver) and lasts for trips, not seconds. How full it was (0…100) and what was left of it when he last sat. */
   tap?: { heat: number; left: number } | undefined;
 }
