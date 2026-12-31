@@ -50,7 +50,7 @@ export function beforeBeats(save: CareerSave, now: { stage: string; when: string
   if (now.stage === "hs" && save.player.num === b.num && !heard.has("school"))
     due.push({ id: "before.school", kind: "scene", from: "teammate", name: "A kid on the team", place: "locker", beats: [beat("teammate", "A kid on the team", `You're wearing ${b.num}? Like ${b.name}? No pressure, man.`)] });
   if (bigNight && great && now.stage === "pro" && !heard.has("night"))
-    due.push({ id: "before.night", kind: "headline", from: "voice", name: "The broadcast", title: "On the broadcast", beats: [beat("narrator", "", `"Nobody around here has done that since ${b.name}."`)] });
+    due.push({ id: "before.night", kind: "scene", from: "anon", name: "The announcer", place: "field", title: "On the broadcast", beats: [beat("narrator", "The announcer", `"Nobody around here has done that since ${b.name}."`)] });
   if (great && now.stage === "pro" && now.team === b.hung && !heard.has("number"))
     due.push({
       id: NUMBER_ASK, kind: "scene", from: "anon", name: "The equipment man", place: "locker", title: `Number ${b.num}`,

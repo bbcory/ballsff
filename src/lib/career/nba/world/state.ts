@@ -228,8 +228,6 @@ export interface HoopsWorld {
   warned?: number;
   /** The season his number was last asked about (number-choice.ts). */
   numAsked?: number;
-  /** New look, careers made since Dec 31, 2026: the Hall of Fame asks more (math.ts `HALL_MORE`). */
-  hall?: true;
   /** Made with more injuries to him (lib/injuries-more.ts). */
   bumps?: true;
   /** New look, careers made since Dec 31, 2026: streaks are spoken of, and a man who neither starts nor helps isn't kept (hard-truths.ts). */

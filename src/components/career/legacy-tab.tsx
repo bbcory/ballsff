@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { CareerSave, SeasonLine, Squad } from "@/lib/career/contract";
 import type { Kit } from "@/lib/career/core";
-import { eachTitleOnce, hallMore, legacyOf } from "@/lib/career/math";
+import { eachTitleOnce, legacyOf } from "@/lib/career/math";
 import { mainStats, readStat, STAT_SHORT } from "@/lib/career/stats";
 import { bigNights, endingOn } from "@/lib/career/ending";
 import { useArcade } from "./arcade-place";
@@ -12,7 +12,7 @@ import { SquadPage } from "./box-score";
 import { HowHereLink } from "./how-here-page";
 import { HisFigure } from "./his-figure";
 
-const STRONG = 74;
+const BAR = 74;
 const STAGE: Record<string, string> = { hs: "High school", college: "College", pro: "Pro", predraft: "Before the draft", retired: "After" };
 
 export function LegacyTab({ kit, save, colors, onGuy }: { kit: Kit; save: CareerSave; colors: { c: string; c2: string; word: string }; onGuy?: GuyAct | undefined }) {
@@ -25,7 +25,6 @@ export function LegacyTab({ kit, save, colors, onGuy }: { kit: Kit; save: Career
   const pick = save.facts.filter((f) => f.k === "draft.pick").at(-1);
   const undrafted = save.facts.some((f) => f.k === "draft.undrafted");
   const cols = mainStats(save.sport, p.pos);
-  const BAR = STRONG + hallMore(save.world);
   const pct = Math.min(100, (leg.score / BAR) * 100);
   // (His career is over: nothing is said as if more could come.)
   const done = save.facts.some((f) => f.k === "retire");

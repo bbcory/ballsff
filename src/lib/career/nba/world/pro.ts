@@ -22,7 +22,7 @@ import { playerValue } from "@/lib/rebuild/nba/value";
 import { addStat, clamp, money, NPOS, type NGame, type NPlayer } from "@/lib/rebuild/nba/types";
 import { toPlayer, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
-import { hallMore, hofVote, legacyOf } from "../../math";
+import { hofVote, legacyOf } from "../../math";
 import { bests, cap } from "./college";
 import { summerStep, syncMe, teamView } from "./league";
 import { fullMate, madeName, makeMate, proCoach } from "./people";
@@ -800,7 +800,7 @@ export function retire(w: HoopsWorld, p: CareerPlayer, log: Log) {
   }
   const now = log.facts.map((f) => ({ ...f, s: w.season, at: w.n }));
   const pts = legacyOf([...w.book, ...now], w.hist).score;
-  const { pct, inn: yes } = hofVote(pts - hallMore(w), 1, makeRng(mixSeed(w.seed, "hof")).next());
+  const { pct, inn: yes } = hofVote(pts, 1, makeRng(mixSeed(w.seed, "hof")).next());
   w.hof = { in: yes, pct, pts };
   w.stage = "retired";
   if (me.t >= 0) release(me);
