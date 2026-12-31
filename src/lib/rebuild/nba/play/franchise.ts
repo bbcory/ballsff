@@ -41,6 +41,7 @@ export function startPlayed(save: NbaSave): boolean {
   if (!g || save.league) return false;
   if (!save.live || save.live.gid !== g.id) save.live = { gid: g.id, mode: "watch", acts: [] };
   save.live.play = true;
+  if (!save.live.stand) save.live.byFt = true;
   return true;
 }
 
@@ -79,6 +80,9 @@ export class PlayedGame {
   /** What the engine did since you last had the ball, one line a carry. */
   carried: { q: number; from: [number, number]; to: [number, number]; left: number } | null = null;
 
+  /** Free throws by the man's rating: asked for, and tonight's was not half played without it. */
+  private readonly byFt: boolean;
+
   constructor(
     save: NbaSave,
     readonly g: NGame,
@@ -91,6 +95,7 @@ export class PlayedGame {
     this.stand = (save.live?.gid === g.id ? save.live.stand : undefined) ?? null;
     if (this.stand) putStand(this.live.sim, this.stand.game);
     this.keepFive = this.stand?.five ?? null;
+    this.byFt = !!opts.byFt && !(this.stand && !save.live?.byFt);
   }
 
   /** Has any of tonight's been played? */
@@ -153,7 +158,7 @@ export class PlayedGame {
       quarter: 12,
       human: this.me === 0 ? [true, false] : [false, true],
       ...(this.opts.ease === undefined ? {} : { ease: this.opts.ease }),
-      ...(this.opts.byFt ? { byFt: true } : {}),
+      ...(this.byFt ? { byFt: true } : {}),
       ...(this.opts.lift === undefined ? {} : { lift: this.opts.lift }),
       ...(this.opts.arcade ? { lateWise: true } : {}),
       ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, aim: true, ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}), ...(this.opts.guard ? { guard: true } : {}) } } : {}),

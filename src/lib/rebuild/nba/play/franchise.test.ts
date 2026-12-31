@@ -173,3 +173,30 @@ describe("playing a franchise game", () => {
     expect(copy.games.find((x) => x.id === id)!.hs).toBeGreaterThan(50);
   }, 60_000);
 });
+
+describe("free throws by hand in a franchise game", () => {
+  const given = (game: PlayedGame) => !!(game.hoop as unknown as { opts: { byFt?: boolean } }).opts.byFt;
+  const open = (s: NbaSave) => {
+    startPlayed(s);
+    const game = new PlayedGame(s, userGameToday(s)!, 2, { byFt: true });
+    game.carry();
+    return game;
+  };
+  it("a game begun now goes by the rating, and still does after a reload", () => {
+    const s = night();
+    const first = open(s);
+    expect(given(first)).toBe(true);
+    first.settle();
+    first.keep(s);
+    expect(given(open(s))).toBe(true);
+  });
+  it("a game half played before keeps the old window", () => {
+    const s = night();
+    const first = open(s);
+    first.settle();
+    first.keep(s);
+    expect(s.live!.stand).toBeTruthy();
+    delete s.live!.byFt;
+    expect(given(open(s))).toBe(false);
+  });
+});
