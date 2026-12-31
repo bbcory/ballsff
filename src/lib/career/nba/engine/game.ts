@@ -354,6 +354,7 @@ export class CareerGame {
   /** Arcade: what tonight can tell the story (told.ts). Read-only on the game. */
   readonly told = new Told();
   private noteSaid = false;
+  private stopperSaid = false;
   /** Arcade: how careful the other team has become around his hands. */
   private wary = 0;
   /** Arcade: his takeover meter and what was left of a lit one when he last sat. It waits for him on the bench. */
@@ -796,15 +797,15 @@ export class CareerGame {
       career: { team: this.side, id: this.id, ...(HARDER.on && this.tune.arcade ? { tough: toughness(this.ask), post: this.ask.player.pos === "C" || this.ask.player.pos === "PF", stopper: stopped(this.ask) } : {}), ...(this.eng.foulOut ? { foulOut: this.eng.foulOut } : {}), level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], boards: this.byHand.orb + this.byHand.drb, ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);
-    // (He sees who has him: on the card as he goes in.)
-    const me = this.hoop.me(), on = me && this.hoop.ents[me.man];
-    if (HARDER.on && this.tune.arcade && on && stopped(this.ask) && (w.k === "tip" || w.k === "in")) w.note = `${on.pl.n}, their best defender, has you. ${w.note}`;
     if (w.trip) {
       this.opened = this.tripAt - 1;
       setTrip(this.hoop, w.trip, isPost(this.tripAt - 1));
       this.trip = tripState(this.hoop, w.trip);
       if (w.on) this.word = { n: -this.tripAt, text: w.note };
     }
+    // (He sees who has him: a short word over the floor, once a night.)
+    const me = this.hoop.me(), on = me && this.hoop.ents[me.man];
+    if (!this.word && !this.stopperSaid && HARDER.on && this.tune.arcade && on && stopped(this.ask)) (this.stopperSaid = true), (this.word = { n: -1e6, text: `${on.pl.n}, their best defender, has you` });
     // (The story's own line, "Sunny is in the corner": once, on the first stretch that has nothing else to say.)
     if (!this.word && !this.noteSaid && this.tune.arcade && this.ask.note) (this.noteSaid = true), (this.word = { n: -1e6, text: this.ask.note });
     return true;
