@@ -1,4 +1,5 @@
 /** Career — a game's box score, and a team's season, in the tables people read them in. */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useState } from "react";
 import { boxSummary, boxTables } from "@/lib/career/box";
 import type { BoxLine, BoxScore, CareerSport, MateLine, Squad } from "@/lib/career/contract";
@@ -23,7 +24,7 @@ export function StatTables({ sport, lines, games = false, empty }: { sport: Care
       {tables.map((t) => {
         const cols = [...(games ? ["GP"] : []), ...t.cols];
         const tight = cols.length >= 5;
-        const grid = `minmax(0, 1fr) ${cols.map((c) => `${WIDE.has(c) ? (games ? 4.3 : 3.3) : c === "YDS" ? (games ? 3 : 2.6) : (SLIM[c] ?? 2.4)}rem`).join(" ")}`;
+        const grid = `minmax(${arcadeOn() ? "7rem" : "0px"}, 1fr) ${cols.map((c) => `${WIDE.has(c) ? (games ? 4.3 : 3.3) : c === "YDS" ? (games ? 3 : 2.6) : (SLIM[c] ?? 2.4)}rem`).join(" ")}`;
         return (
           <section key={t.id} className="cr-box rx-panel" style={{ "--cr-cols": grid } as React.CSSProperties} data-no-swipe-back>
             <header>
