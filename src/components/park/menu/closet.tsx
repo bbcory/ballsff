@@ -14,6 +14,7 @@ import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { SWATCHES } from "./closet-colors";
 import { KindIcon } from "./closet-icons";
 import { PrintTile } from "./print-tile";
+import { yours } from "./closet-yours";
 import { type Colors, dye, KINDS, type Kind, type KindId, shapesOf, tintOf, traysOf, wearing, WHY_EMPTY } from "./closet-items";
 import type { StageMan } from "./squad-stage";
 import { waitForHim, type Word } from "./stage-wait";
@@ -327,8 +328,20 @@ function FitWall({ mine, who, stage, onWear }: { mine: Outfit; who: Me; stage: S
   };
   const chip = "min-h-11 min-w-0 truncate rounded-2xl px-2 text-[15px] font-bold";
   const own = fits.map((f, i) => ({ f, i })).filter((x): x is { f: Fit; i: number } => !!x.f);
+  const [earned] = useState(() => yours());
   return (
     <div className="grid grid-cols-4 gap-1.5 landscape:grid-cols-5 landscape:max-[640px]:grid-cols-4">
+      {/* (What he bought and won, by name: a tap puts it on.) */}
+      {earned.length > 0 && (
+        <div className="col-span-full flex flex-wrap items-center gap-1.5" role="group" aria-label="Yours">
+          <span className="w-full text-[13px] font-bold text-muted-foreground">Yours</span>
+          {earned.map((y) => (
+            <button key={y.id} type="button" aria-pressed={y.on(mine)} onClick={() => onWear(y.put(mine))} className={`${chip} bg-surface-2 px-3 ${y.on(mine) ? MARK : ""}`}>
+              {y.name}
+            </button>
+          ))}
+        </div>
+      )}
       {saving !== null ? (
         <div className="col-span-full grid grid-cols-3 gap-1.5" role="group" aria-label="Where to save it">
           {saving === "where" ? (

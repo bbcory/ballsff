@@ -5,7 +5,8 @@
 import { boardOn } from "./board-on";
 import type * as THREE from "three";
 import { he } from "./notice";
-import { boardButton } from "./board-keep";
+import { didToday } from "@/lib/city/coins";
+import { bestLine, boardButton } from "./board-keep";
 import { type Rider, BOARD, Board, Sees, type Shot, type Street } from "./board-ride";
 import type { Post } from "./walk-map";
 import type { You } from "./you-walk";
@@ -58,7 +59,7 @@ let one: Skate | null | undefined;
 export function skateboard(hand: You): Skate | null {
   if (one !== undefined) return one;
   if (!boardOn()) return (one = null);
-  const b = new Board(), eye = new Sees();
+  const b = new Board(), eye = new Sees(), lines = bestLine();
   // (Asked for, he has it under his arm from the first picture: it never comes out of nowhere.)
   let [shown, going, last, arm] = [-1e9, 0, null as Shot | null, true];
   let land: (x: number, z: number) => number = () => 0;
@@ -76,7 +77,8 @@ export function skateboard(hand: You): Skate | null {
   const hop = (down: boolean) => void ((held = down), down && b.hop());
   window.addEventListener("keydown", (e) => (e.key === " " && !e.repeat ? hop(true) : undefined));
   window.addEventListener("keyup", (e) => (e.key === " " ? hop(false) : undefined));
-  const away = () => (b.away(), void (he.board = false));
+  // (Put somewhere else in the middle of one: what he had strung together still counts.)
+  const away = () => (b.away(), lines(0), void (he.board = false));
   // (Both thumbs off is how every street lets go of him: at a door, for a scene, for a game.)
   const release = hand.release.bind(hand);
   hand.release = () => (away(), release());
@@ -107,6 +109,7 @@ export function skateboard(hand: You): Skate | null {
       b.held = held;
       ways = ground;
       last = b.step(me, dt, way, much, { ...ground, soft: (x, z) => round.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + AT) });
+      lines(last.line);
       // (Off it he walks on at the speed he has.)
       hand.speed(dt, b.v);
       he.board = b.riding;
@@ -122,7 +125,7 @@ export function skateboard(hand: You): Skate | null {
     walks: (who, scene, dt) => draws.walks?.(dt, arm && wanted() ? who : null, scene),
     sees: (dt) => eye.step(dt, b.riding ? b.v : 0),
     away,
-    over: () => b.over(),
+    over: () => (b.riding && didToday("rode:across"), b.over()),
   };
   boardButton(one);
   // (Only now: without the board nobody loads how he looks on it.)

@@ -22,6 +22,8 @@ export interface FullPerson {
   story: string;
   /** How tall against a player of the game (1). */
   size: number;
+  /** The number on their shirt, where they wear one that isn't a team's uniform (a fan in his jersey). */
+  num?: string;
   look: LookPatch;
   day: Outfit;
   night: Outfit;
