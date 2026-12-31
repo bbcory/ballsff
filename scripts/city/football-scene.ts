@@ -125,12 +125,12 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     const x = s * GATE.x;
     tube(x, GATE.z, 0.5, 7, 0.95, 0.95, col("#27324f"), {}, 12);
     for (const y of [2.2, 5.2]) tube(x, GATE.z, y, y + 0.4, 1.0, 1.0, col("#f3e6cc"), {}, 12);
-    tube(x, GATE.z, 7, GATE.high, 0.42, 0.34, YELLOW, { glow: c3(1.5, 1.0, 0.28) }, 10);
+    tube(x, GATE.z, 7, GATE.high, 0.42, 0.34, YELLOW, { glow: c3(0.6, 0.4, 0.11) }, 10);
     S.casters.push({ pole: [x, GATE.z], h: GATE.high, r: 0.6 });
     // A ribbon on top, as on a real one: it shows the wind.
     S.C.quad([x, GATE.high - 1.2, 0], [x + 3.4, GATE.high - 1.1, 0], [x + 3.4, GATE.high - 0.3, 0], [x, GATE.high - 0.2, 0], S.K.pennant, { tint: col("#e8735a"), cell: 9, sway: [0, 0.5], k: 1.3 });
   }
-  bar([-GATE.x, GATE.bar, 0], [GATE.x, GATE.bar, 0], 0.4, YELLOW, 0.4, { glow: c3(1.5, 1.0, 0.28) });
+  bar([-GATE.x, GATE.bar, 0], [GATE.x, GATE.bar, 0], 0.4, YELLOW, 0.4, { glow: c3(0.6, 0.4, 0.11) });
   for (const x of [-7.6, 7.6]) bar([x, GATE.bar, 0], [x, GATE.bar + 1.2, 0], 0.07, col("#2b2f36"));
   // (`flat`: its front looks away from the sun, and by day the name sank into the blue shade.)
   G.wall([-9.4, GATE.bar + 0.9, 0.12], [9.4, GATE.bar + 0.9, 0.12], 3.57, W.gate, { cell: 3, flat: c3(1.2, 1.05, 0.85), glow: c3(1.7, 1.35, 0.8) });
