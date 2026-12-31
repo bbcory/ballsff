@@ -16,7 +16,7 @@ describe("the whistle knows why", { timeout: 120_000 }, () => {
       const h = new HoopSim({ seed: 1000 + g, off: [], teams: [roster(g), roster(g + 7)], mode: "game", quarter: 4, human: [true, false], arcade: { aim: true, flow: true, guard: true } });
       const thumb = new WholeThumb(h, 0, makeRng(g), "ordinary", g % 2 ? "mashSteal" : "mashContest");
       for (let k = 0; k < 60 * 60 * 60 && h.phase !== "final"; k++) (thumb.press(), h.step());
-      for (const e of h.events) if (e.k === "foul") seen[e.why] = (seen[e.why] ?? 0) + 1;
+      for (const e of h.events) if (e.k === "foul") seen[e.why!] = (seen[e.why!] ?? 0) + 1;
     }
     expect(seen["reach"]).toBeGreaterThan(0);
     expect(seen["hit"]).toBeGreaterThan(0);
