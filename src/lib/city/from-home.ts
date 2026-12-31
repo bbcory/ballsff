@@ -28,8 +28,8 @@ export function fromHome(save: Save | null | undefined): FromHome | null {
   for (let i = save.facts.length - 1; i >= 0; i--) {
     const f = save.facts[i]!;
     // (345: last season's news is not said as today's. Being done is the one thing that stays.)
-    if (knows && stale(save.facts, f)) break;
     if (knows && f.k === "retire") return said("You're done, huh.", "Okay. Come by Sunday and tell me all of it, start to end. I've got nowhere to be.");
+    if (knows && stale(save.facts, f)) break;
     if (knows && f.k === "title") return said("You won the whole thing!", `I was yelling before it was over. ${friend} says I scared the dog next door.`);
     if (knows && f.k === "award") return said("I saw the trophy.", "Where are you putting it? I already cleared a spot, just in case.");
     if (knows && f.k === "injury") return said("How's it feeling?", "Don't tell me it's fine. Tell me what the doctor said, and then we'll eat.");
