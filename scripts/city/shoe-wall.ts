@@ -1,5 +1,5 @@
 /**
- * City · THE SHOE WALL from the inside (a trial; nothing in the app, nothing sold). Twelve pairs in twelve lit boxes, him on the bench in
+ * City · THE SHOE WALL from the inside (a trial; sold for BB Coins only, shop-buy.ts). Twelve pairs in twelve lit boxes, him on the bench in
  * front of them: a tap on a box puts that pair on, a second tap on it gives back what he came in with. Pure: no drawing. Feet; the wall is
  * at z = -7, he sits at z = 0 and looks out at whoever looks in.
  */
@@ -7,7 +7,7 @@ import type { Outfit } from "@/components/park/clothes/wear";
 
 export interface Pair {
   name: string;
-  /** In BB Coins. Shown; nothing is sold yet. */
+  /** In BB Coins: 240 to 420, the slides 90. */
   coins: number;
   set: Pick<Outfit, "shoes" | "shoe" | "shoeB" | "sole"> & Partial<Pick<Outfit, "shoeX" | "shoeC2">>;
 }
@@ -18,12 +18,12 @@ export const PAIRS: readonly Pair[] = [
   pair("Black and white", 300, "hightop", "#1b1e26", "#f4f4f2", "#f4f4f2", "toe", "#f4f4f2"),
   pair("Leopard high tops", 420, "hightop", "#d9a55c", "#3a2416", "#f4f4f0", "leopard", "#3a2416"),
   pair("Sky high", 340, "hightop", "#7fc4e8", "#1f2a5c", "#f4f4f0", "heel", "#1f2a5c"),
-  pair("Sun runners", 220, "runner", "#f0b84a", "#27324f", "#f4f4f0"),
+  pair("Sun runners", 240, "runner", "#f0b84a", "#27324f", "#f4f4f0"),
   pair("Lime runners", 260, "runner", "#b6e63c", "#1b1e26", "#1b1e26"),
-  pair("Pink runners", 240, "runner", "#e06a9c", "#f4f4f2", "#7fc4e8"),
+  pair("Pink runners", 250, "runner", "#e06a9c", "#f4f4f2", "#7fc4e8"),
   pair("Checks", 280, "court", "#f4f4f2", "#1b1e26", "#f4f4f2", "checks", "#1b1e26"),
-  pair("All white", 200, "court", "#f4f4f2", "#e0d3b8", "#f4f4f2"),
-  pair("Green lows", 230, "court", "#2f8f5b", "#f0b429", "#f4f4f2", "half", "#f0b429"),
+  pair("All white", 240, "court", "#f4f4f2", "#e0d3b8", "#f4f4f2"),
+  pair("Green lows", 250, "court", "#2f8f5b", "#f0b429", "#f4f4f2", "half", "#f0b429"),
   pair("Wheat boots", 320, "boots", "#b9813f", "#6b4630", "#2a2018"),
   pair("Teal slides", 90, "slides", "#1f8f95", "#f3e6cc", "#f3e6cc"),
 ];

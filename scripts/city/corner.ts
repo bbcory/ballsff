@@ -28,9 +28,11 @@ import { CornerSound } from "./corner-sound";
 import { Feet, floorAt, followSetting, type Body as Treader } from "./city-steps";
 import { dripRoom } from "./drip-room";
 import { HOME_IN, WIDE, buildHome, type Home } from "./his-walk";
-import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
+import { RACKS, IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { type CityYou, cityYou } from "./city-you";
-import { asParent, cityHome } from "./city-home";
+import { asParent, cityHome, cityJersey, FANS, inJersey } from "./city-home";
+import { give, purse } from "@/lib/city/coins";
+import { JERSEY_ID, type Jersey } from "@/lib/city/jersey";
 import { aboutHisGame, readCareer } from "./city-career";
 import { visit as comeHome, type Visit } from "./home-tales";
 import { NOBODY, OVER_DOOR, OVER_HIS, TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
@@ -80,6 +82,9 @@ import { inSight, looking, Shades, spared } from "./fewer";
 import { heard as lifeHeard } from "./life";
 import { OUT, OUT_CSS, SIGN_TOP } from "./out";
 import { keepCut, keptCut } from "./keep-cut";
+import { didToday, heardToday } from "@/lib/city/coins";
+import { buyAndWear, isOwned, wearKept } from "./shop-buy";
+import { buyLabel, buyLook } from "./buy-button";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, waiter, wayTo, within as tellWithin } from "./town";
 /** Feet more round everybody for him on the skateboard. */
 const BOARD_ROOM = 0.7;
@@ -137,6 +142,10 @@ let inRoom: "" | "drip" | "home" = "";
 let own: CityYou | null = null;
 /** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
 let barber: { hair: string; beard: string } | null = keptCut();
+/** His own jersey, once he is drafted (city-home.ts): read as the street's people are made. */
+let jersey: Jersey | null = null;
+/** The two who wear it, dressed in it. */
+const fans = () => [...FULL, ...NEAR, ...MORE].filter((p) => FANS.has(p.id)).map((p) => inJersey(p, jersey));
 /** What number 7 has on. (DRIP SHOP's racks change it; it stays through the other hour and back to the picture.) */
 let wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
 
@@ -373,12 +382,12 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   const fit: Outfit = { ...like.day, top: "hoodie", topA: "#1f8f95", topB: "#f3e6cc", low: "jeans", lowA: "#27324f", lowB: "#f0b84a", hat: "beanie", hatA: "#e8735a", hatB: "#f3e6cc" };
   const walking3 = () => place.swaps.map((q) => fullOf(q.look, night, q.box));
   const eight = async (rest?: () => Promise<void>) => {
-    home = await cityHome();
-    if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3()].map((p) => (night ? p.night : p.day)).concat(fit);
+    [home, jersey] = [await cityHome(), await cityJersey()];
+    if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3(), ...fans()].map((p) => (night ? p.night : p.day)).concat(fit);
     try {
       await rest?.();
       // (Only what these eight wear, by day or by night, and only the two builds they are made in: nothing else is asked for.)
-      await loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE, ...walking3()].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])).concat(piecesOf(fit)))]);
+      await loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE, ...walking3(), ...fans()].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])).concat(piecesOf(fit)))]);
       const where = place.spots;
       // (The two furthest off take the lightest build.)
       const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
@@ -396,7 +405,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const room = new Aside((x, z) => free(x, z), () => [...place.strollers.bodies(), ...rovers.map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 })), ...Object.entries(place.spots).filter(([id]) => id !== "you" && !roverOf[id] && !ASIDE.has(id)).map(([, s]) => ({ x: s![0], z: s![2], r: 1.1 }))]);
       if (LIVE) movers.push((t) => room.step(t));
       for (const q2 of [...FULL, ...NEAR, ...MORE].sort((a, b) => away(a.id) - away(b.id))) {
-        const p = asParent(q2, home);
+        const p = inJersey(asParent(q2, home), jersey);
         // (A place of its own: some are written down once for every time the street is built.)
         const spot = where[p.id] && (where[p.id] = [...where[p.id]!]);
         if (!spot) continue;
@@ -518,7 +527,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   };
   if (q.get("four") !== "0" && elsewhere) {
     // (What they wear is said now, as before: said later, the people's shader would be made a second time.)
-    wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3()].map((p) => (night ? p.night : p.day)).concat(fit);
+    wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3(), ...fans()].map((p) => (night ? p.night : p.day)).concat(fit);
     let coming: Promise<void> | null = null;
     const bring = () =>
       (coming ??= eight(breathe)
@@ -824,6 +833,8 @@ if (LIVE) {
     // (The tram's round is 50 s: at 22 it sets off toward us from the left, at 42 it leaves to the right.)
     const [p0, p1] = [((was % 50) + 50) % 50, ((t % 50) + 50) % 50];
     if (p0 < 22 && p1 >= 22) sound.tram(-1, 12);
+    // (Seen coming: he is on this street while the page runs on, not waking up.)
+    if (p0 < 22 && p1 >= 22 && t > was && t - was < 0.5 && (!town.on || town.at === "coral")) didToday("saw:tram");
     if (p0 < 42 && p1 >= 42) sound.tramGoes(1, 8);
     // (The street's small stories say themselves what of them is heard. Not after the page has slept.)
     if (t > was && t - was < 0.5) for (const h of lifeHeard(was, t, now.night)) sound.life(h.what, h.pan, h.far);
@@ -1015,7 +1026,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const behindDoor = (door: string) => tale.scenes.find((s) => (s.room === "AT HOME" ? door === "YOUR PLACE" && itsHour(s.room, s.night) : s.room === door && !PLACES[s.room]));
   const enter = (door: string) => {
     me.knock = 0;
-    if (door === "DRIP SHOP") through(true);
+    if (door === "DRIP SHOP") (didToday("tried:drip"), through(true));
     else if (door === "YOUR PLACE") void goHome();
     else visit(door as Room);
   };
@@ -1188,7 +1199,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const back = async (got?: { hair: string; beard: string } | Outfit) => {
       if (!away || !shut) return;
       // ("Keep it": it goes into his save, so Park and career have it too. Nothing waits for that.)
-      if (got && !("top" in got)) void keepCut(got);
+      if (got && !("top" in got)) (didToday("tried:cut-kept"), void keepCut(got));
+      didToday(room === "THE SHOE WALL" ? "tried:shoes" : room === "FRESH CUTS" ? "tried:cuts" : room === "PACK DAY" ? "tried:packs" : "");
       shut();
       shut = null;
       host.remove();
@@ -1304,6 +1316,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         else {
           // (Long: two bubbles one after the other; and it stays as long as reading takes.)
           const [first, then] = split(line) as [string, string?];
+          heardToday(v.id);
           b.say(v.id, name, first);
           if (then) next[v.id] = { line: then, at: t + readTime(first) };
           heard[v.id] = { ...heard[v.id]!, until: Math.max(heard[v.id]!.until, t + readTime(first) + (then ? readTime(then) : 0)) };
@@ -1347,7 +1360,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       (inn ? town.aside : town.back)?.();
     hush();
     sign.style.opacity = "0";
-    shelf.style.display = "none";
+    shelf.style.display = "none", document.body.classList.remove("bb-shopping");
     dim.style.transition = "none";
     dim.style.opacity = "1";
     requestAnimationFrame(() => requestAnimationFrame(() => ((dim.style.transition = "opacity .35s"), (dim.style.opacity = "0"))));
@@ -1364,12 +1377,18 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const cards = (rack: Rack | null) => {
     shelf.replaceChildren();
     shelf.style.display = rack ? "flex" : "none";
+    // (Sideways he stands in the middle: the cards keep to the left of him.)
+    const wide = innerWidth > innerHeight;
+    Object.assign(shelf.style, wide ? { left: "12px", transform: "none", width: "min(36vw,330px)", top: "calc(max(8px,env(safe-area-inset-top)) + 56px)" } : { left: "50%", transform: "translateX(-50%)", width: "min(92vw,400px)", top: "calc(max(8px,env(safe-area-inset-top)) + 46px)" });
+    // (Today's chip would lie over the cards: put away while they show, and the line under them says the coins.)
+    document.body.classList.toggle("bb-shopping", !!rack);
     if (!rack) return;
     for (const piece of rack.pieces) {
       const b = document.createElement("button");
       const on = wears(wear, piece);
-      b.style.cssText = `flex:1 1 30%;min-width:0;padding:7px 6px;border:2px solid ${on ? "#f0b84a" : "transparent"};border-radius:10px;background:rgba(14,34,54,.86);color:#fff;font:700 13px system-ui,sans-serif;line-height:1.3;-webkit-tap-highlight-color:transparent`;
-      b.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${piece.shown};margin-right:5px"></span>${piece.name}<br><span style="font-weight:600;font-size:11px;color:#f0b84a">${piece.coins} BB Coins</span><br><span style="font-weight:600;font-size:10px;opacity:.75">${on ? "On him" : "Tap to try on"}</span>`;
+      const id = piece.drip?.id ?? `shoe:${piece.name}`, mine = isOwned(id);
+      b.style.cssText = `flex:1 1 30%;min-width:0;padding:${innerWidth < 360 ? "3px 4px" : "7px 6px"};border:2px solid ${on ? "#f0b84a" : "transparent"};border-radius:10px;background:rgba(14,34,54,.86);color:#fff;font:700 ${innerWidth < 360 ? 11 : 13}px system-ui,sans-serif;line-height:1.25;-webkit-tap-highlight-color:transparent`;
+      b.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${piece.shown};margin-right:5px"></span>${piece.name}<br><span style="font-weight:600;font-size:11px;color:#f0b84a">${mine ? "Yours" : `${piece.coins} coins`}</span>${on || innerWidth >= 360 ? `<br><span style="font-weight:600;font-size:10px;opacity:.75">${on ? (mine ? "Wearing it" : "Trying on") : mine ? "Tap to wear" : "Tap to try on"}</span>` : ""}`;
       b.onclick = async () => {
         if (dressing || !now.you) return;
         dressing = true;
@@ -1377,7 +1396,11 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         wear = puton(wear, piece);
         try {
           await now.you.dress();
+          // (He turns round to be looked at.)
+          me.heading = 0;
           sound.life("cloth", 0, 0.05);
+          didToday("tried:drip-on");
+          if (mine) await wearKept((o) => puton(o, piece));
         } catch (e) {
           wear = was;
           tell("trying on: " + String((e as Error)?.stack ?? e).slice(0, 300));
@@ -1387,8 +1410,51 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       };
       shelf.append(b);
     }
+    // (His own jersey hangs with the tops once he is drafted: his, no coins.)
+    if (jersey && rack === RACKS[0]) {
+      const j = jersey;
+      const on = Object.entries(j.set).every(([k, v]) => (wear as unknown as Record<string, unknown>)[k] === v);
+      const b = document.createElement("button");
+      b.style.cssText = `flex-basis:100%;padding:8px;border:2px solid ${on ? "#f0b84a" : "transparent"};border-radius:10px;background:rgba(14,34,54,.86);color:#fff;font:700 13px system-ui,sans-serif`;
+      b.textContent = `Your ${j.name} · ${on ? "wearing it" : "yours, tap to wear"}`;
+      b.onclick = async () => {
+        if (dressing || !now.you) return;
+        dressing = true;
+        const was = wear;
+        wear = { ...wear, ...j.set };
+        try {
+          await now.you.dress();
+          me.heading = 0;
+          give({ id: JERSEY_ID, name: j.name, set: j.set });
+          await wearKept((o) => ({ ...o, ...j.set }));
+        } catch (e) {
+          wear = was;
+          tell("trying on: " + String((e as Error)?.stack ?? e).slice(0, 300));
+        }
+        dressing = false;
+        cards(rack);
+      };
+      shelf.append(b);
+    }
+    // (What he has on from this rack and hasn't bought: one button for it.)
+    for (const piece of rack.pieces) {
+      const id = piece.drip?.id ?? `shoe:${piece.name}`;
+      if (isOwned(id) || !wears(wear, piece)) continue;
+      const b = document.createElement("button");
+      const { say, can } = buyLabel(piece.coins, purse().coins);
+      b.style.cssText = `flex-basis:100%;padding:${innerWidth < 360 ? 7 : 9}px;border:0;border-radius:10px;${buyLook(can)};font:800 14px system-ui,sans-serif`;
+      b.textContent = say;
+      b.disabled = !can;
+      b.onclick = async () => {
+        const got = await buyAndWear({ id, name: piece.name, set: piece.set }, piece.coins, (o) => puton(o, piece));
+        if (got === "short") cards(rack);
+        else if (got === "not kept") b.textContent = "This phone isn't keeping anything just now.";
+        else cards(rack);
+      };
+      shelf.append(b);
+    }
     const note = document.createElement("div");
-    note.textContent = "Trying on is free. Nothing is sold yet.";
+    note.textContent = `You have ${purse().coins} coins, kept on this phone. Trying on is free.`;
     note.style.cssText = "flex-basis:100%;text-align:center;font:600 10px system-ui,sans-serif;color:#fff;opacity:.8;text-shadow:0 1px 2px #000";
     shelf.append(note);
   };
@@ -1567,7 +1633,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
           const next = await stand(now.night);
           Object.assign(me, { set: false, heading: Math.PI, yaw: Math.PI, back: CAM.back, door: null, shop: false, home: false, rack: "" });
           hand!.look(Math.PI);
-          shelf.style.display = "none";
+          shelf.style.display = "none", document.body.classList.remove("bb-shopping");
           hush();
           sign.style.opacity = "0";
           hand!.release();

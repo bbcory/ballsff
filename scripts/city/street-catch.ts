@@ -10,6 +10,8 @@ import type { Keep } from "@/components/park/courts/kit";
 import { type Athlete, BI, lengthOf } from "@/components/rebuild/athlete/athlete";
 import { tailgateCheer } from "@/components/rebuild/gameday/audio/rooms";
 import { along, CHEER, flight, HOME, judged, longOf, OFF, PLAYS, RUN, type Play } from "./catch-plays";
+import { didToday } from "@/lib/city/coins";
+import { beat } from "./best";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { FIGURES, type FigurePose } from "./people";
 
@@ -161,6 +163,8 @@ export function streetCatch(o: {
   const stride = strideOf(look);
   let state: State = { is: "idle" };
   let at: [number, number] = [HOME[0], HOME[1]];
+  /** Caught in a row, past the cheers: what the best is counted from. */
+  let run = 0;
   let streak = 0, turnOf = 0, said: string | null = null, until = 0;
   const say = (words: string, t: number, long = 1.8) => ((said = words), (until = t + long));
 
@@ -260,7 +264,7 @@ export function streetCatch(o: {
         // Until it is thrown the ball is in your hand.
         hand(me, ath, ball.position);
         ball.rotation.set(-0.35, me.heading - 0.9, 0.5);
-        if (t - from > OFF + longOf(play) / RUN + 0.6) ((streak = 0), goBack(t));
+        if (t - from > OFF + longOf(play) / RUN + 0.6) ((streak = run = 0), goBack(t));
         return said;
       }
       if (t < thrown.at) {
@@ -290,7 +294,9 @@ export function streetCatch(o: {
         if (ring.visible) {
           ring.visible = false;
           streak++;
-          say(["One!", "Two!", "Three!"][streak - 1]!, t, 1.3);
+          const word = ["One!", "Two!", "Three!"][streak - 1]!;
+          if (run + 1 >= 5) didToday("caught:five");
+          say(beat("catch", ++run) && run > 1 ? `${word} Your best: ${run} in a row` : word, t, 1.3);
           if (streak >= CHEER) ((streak = 0), cheer(t));
         }
         if (after > 0.9) goBack(t);
@@ -299,7 +305,7 @@ export function streetCatch(o: {
         ball.position.set(thrown.to.x + (thrown.to.x - thrown.from.x) * 0.02 * after * 6, 0.45 + hop + Math.max(0, 2.5 - after * 12), thrown.to.z + (thrown.to.z - thrown.from.z) * 0.02 * after * 6);
         if (ring.visible) {
           ring.visible = false;
-          streak = 0;
+          streak = run = 0;
         }
         if (after > 1.1) goBack(t);
       }

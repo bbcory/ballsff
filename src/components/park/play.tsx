@@ -51,6 +51,7 @@ import {
   type GymRun,
 } from "@/lib/park/game/squad";
 import { PARK_TEAMS, parkTeam } from "@/lib/park/game/teams";
+import { didToday } from "@/lib/city/coins";
 import { firstBasket, firstDone,
   beaten,
   beatenTeams,
@@ -606,6 +607,8 @@ function Game({
           acc = 0;
           if (foe === GYM) dropGym(phone());
           countGame(phone(), foe, game.winner === 0);
+          didToday(`played:${foe === GYM || court === "gym" ? "old-gym" : court}`, game.winner === 0);
+          if (game.winner === 0 && foe !== GYM) didToday("beat:park");
           // (And how it ended, for that team's card: his score first. Only here, so walking out or a cut-off game writes nothing.)
           keepLastScore(phone(), "hoops", foe, [sim.score[0], sim.score[1]]);
           // (And whether he dunked on one of them himself: they won't forget that one.)

@@ -2,6 +2,8 @@
  * City · the skateboard's round button by the right thumb, and his board remembered on this phone: had it with him, he has it under his arm
  * the next time. How it rides: board-ride.ts and board-street.ts (there or not: board-on.ts).
  */
+import { didToday } from "@/lib/city/coins";
+import { beat } from "./best";
 import type { Skate } from "./board-street";
 
 const KEY = "bb.city.board";
@@ -23,6 +25,27 @@ export const keepBoard = (has: Skate["has"], store: () => Store = () => localSto
     /* kept for this visit only */
   }
 };
+
+/** A line of this many or more is worth a word, when nobody on this phone has done better. */
+const WORTH = 3;
+/** Follows the line he is stringing together (board-ride.ts); when it ends as the best yet, a few words say so for a moment. */
+export function bestLine(say: (words: string) => void = pill, keep: (n: number) => boolean = (n) => beat("board", n)): (line: number) => void {
+  let top = 0;
+  return (line) => {
+    if (line > 0) {
+      if (line >= WORTH && top < WORTH) didToday("rode:line");
+      return void (top = Math.max(top, line));
+    }
+    if (top >= WORTH && keep(top)) say(`Your best line: ${top}`);
+    top = 0;
+  };
+}
+function pill(words: string): void {
+  const d = document.body.appendChild(document.createElement("div"));
+  d.style.cssText = "position:fixed;z-index:8;top:calc(env(safe-area-inset-top) + 96px);left:50%;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(16,18,26,.82);color:#fff;font:800 16px system-ui,sans-serif;white-space:nowrap;pointer-events:none";
+  d.textContent = words;
+  setTimeout(() => d.remove(), 2200);
+}
 
 const BOARD = '<svg width="40" height="22" viewBox="0 0 40 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 4c2 5 5 6 8 6h18c3 0 6-1 8-6"/><circle cx="12" cy="16.5" r="2.5"/><circle cx="28" cy="16.5" r="2.5"/></svg>';
 

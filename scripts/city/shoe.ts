@@ -19,6 +19,10 @@ import { BENCH, shoeBench, shoeRoom, shoeSign, shoeWall, type Wall } from "./sho
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { BOX, COLS, DOES, PAIRS, ROWS, type Stand, WALL_Z, doing, feet, footTurn, hop, standOf, tapped } from "./shoe-wall";
 import { cityYou } from "./city-you";
+import { didToday } from "@/lib/city/coins";
+import { buyAndWear, isOwned } from "./shop-buy";
+import { buyLabel, buyLook } from "./buy-button";
+import { purse } from "@/lib/city/coins";
 
 /**
  * The room, opened inside `host` (a page of its own: shoe-page.ts; from the street: corner.ts). `has`: the hour and what he has on.
@@ -197,7 +201,7 @@ function build() {
   shade.position.set(stand.youX, 0.07, 0);
   // What he has on is said where nothing is behind it: under the boxes and left of his face upright, in the corner by the keeper sideways.
   const low = (0.5 - new THREE.Vector3(0, stand.wallY, WALL_Z).project(cam).y / 2) * h;
-  Object.assign(word.style, w > h ? { left: "", right: "max(12px,env(safe-area-inset-right))", bottom: "max(12px,env(safe-area-inset-bottom))", top: "", width: "" } : { left: "12px", right: "", bottom: "", top: `${Math.round(low + 10)}px`, width: "27vw" });
+  Object.assign(word.style, w > h ? { left: "", right: "max(12px,env(safe-area-inset-right))", bottom: "max(12px,env(safe-area-inset-bottom))", top: "", width: "" } : { left: "12px", right: "", bottom: "", top: `${Math.round(low + 10)}px`, width: "max(27vw,116px)" });
 }
 const word = document.createElement("div"), leave = document.createElement("button");
 
@@ -236,6 +240,7 @@ function putOn(next: number | null) {
   const up = !standing ? since > DOES.turn + DOES.up && doing(since, false) !== "sit" : doing(since, true) !== "sit";
   was = on;
   on = next;
+  if (next !== null) didToday("tried:shoes-on");
   const [a, m] = make(feet(own, on));
   a.root.position.copy(ath.root.position);
   a.root.rotation.y = TURN;
@@ -259,8 +264,24 @@ addEventListener("resize", build, { signal: off.signal });
 function label() {
   word.replaceChildren();
   const small = (t: string, c: string) => { const e = document.createElement("div"); e.textContent = t; e.style.cssText = `font-weight:600;font-size:12px;color:${c}`; return e; };
-  if (on === null) word.append("Tap a pair", small("Free to try, nothing is sold yet", "#cdd6e4"));
-  else word.append(PAIRS[on]!.name, small(`${PAIRS[on]!.coins} BB Coins`, "#f0b84a"), small("Tap again for your own", "#cdd6e4"));
+  if (on === null) word.append("Tap a pair", small("Free to try. Your coins live on this phone", "#cdd6e4"));
+  else {
+    const p = PAIRS[on]!, mine = isOwned(`shoe:${p.name}`);
+    word.append(p.name, small(mine ? "Yours" : `${p.coins} coins`, "#f0b84a"), small("Tap again for your own", "#cdd6e4"));
+    const b = document.createElement("button");
+    const { say, can } = mine ? { say: "Wear them", can: true } : buyLabel(p.coins, purse().coins);
+    b.style.cssText = `display:block;margin-top:6px;padding:8px 6px;width:100%;border:0;border-radius:10px;${buyLook(can)};font:800 13px system-ui,sans-serif;pointer-events:auto`;
+    b.textContent = say;
+    b.disabled = !can;
+    b.onclick = async () => {
+      const got = await buyAndWear({ id: `shoe:${p.name}`, name: p.name, set: p.set }, p.coins, (o) => ({ ...o, ...p.set }));
+      if (got === "short") label();
+      else if (got === "not kept") b.textContent = "This phone isn't keeping anything just now.";
+      else if (mine) b.textContent = "On your feet";
+      else label();
+    };
+    word.append(b);
+  }
 }
 label();
 const ray = new THREE.Raycaster(), at = new THREE.Vector2();

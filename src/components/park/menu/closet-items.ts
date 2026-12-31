@@ -86,7 +86,7 @@ const covers = (o: Outfit) => hatted(o) && o.hat !== "phones";
 const banded = (o: Outfit) => !hatted(o) && (o.band ?? "none") !== "none";
 const sides = (of: "wrist" | "sleeve"): Item[] => (["none", "left", "right", "both"] as const).map((v) => ({ label: `${v === "none" ? "No" : v === "both" ? "Both" : v === "left" ? "Left" : "Right"} ${of === "wrist" ? "band" : "sleeve"}${v === "both" ? "s" : ""}`, put: { [of]: v } }));
 /** What a piece won from a team puts on him. */
-const PIECE_PUT: Record<PieceKind, (p: TeamPiece) => Partial<Outfit>> = {
+export const PIECE_PUT: Record<PieceKind, (p: TeamPiece) => Partial<Outfit>> = {
   headband: (p) => ({ hat: "none", band: "wide", bandC: p.c }),
   wristbands: (p) => ({ wrist: "both", wristC: p.c }),
   sleeve: (p) => ({ sleeve: "right", sleeveC: p.c }),
