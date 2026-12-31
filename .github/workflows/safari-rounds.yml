@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: rehearse, version: linux, n: 1, os: ubuntu-latest, sha: c75278b9c7ca31c0781a37fa899d3d6328156f4a, sha2: 46adbf3dec6c7714ed410c3ee946c8fa42b16fa3, sha4: 016237904a6171ba8283a9954a8892652722fd93 }
+          - { kind: bbstart, version: linux, n: 1, os: ubuntu-latest, sha: d3949f5262ae5926202db8307393a1e36a6516cc }
     steps:
       - uses: actions/checkout@v4
         with:
