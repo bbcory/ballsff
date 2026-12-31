@@ -3,6 +3,7 @@
  * Your own players show their true potential grade; other teams' young players
  * show the range your scouts can see.
  */
+import { useArrival } from "./use-arrival";
 import { useMemo, useState, type ReactNode } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import "./app/poster-league.css";
@@ -443,6 +444,7 @@ function ContractPanel({ save, p }: { save: RebuildSave; p: Player }) {
 }
 
 function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Player; update: (fn: (s: RebuildSave) => void) => void; goTrade: (deal: string) => void; onClose: () => void }) {
+  const arrive = useArrival(update);
   const mine = p.t === save.team;
   const poster = arcadeOn();
   const buttons: ReactNode[] = [];
@@ -501,7 +503,9 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
   } else if (p.t >= 0) {
     if (open && p.st !== "ps") btn("trade", "Trade for him", () => goTrade(encodeDeal({ to: p.t, give: [], get: [{ kind: "player", id: p.id }] })), "primary");
   } else if (!save.waivers.some((w) => w.id === p.id)) {
-    btn("sign", `Sign (${fmtMoney(askOf(p, save))})`, () => act(update, (s) => signFreeAgent(s, p.id), `Signed ${p.n}.`), "primary");
+    btn("sign", `Sign (${fmtMoney(askOf(p, save))})`, () => {
+      if (act(update, (s) => signFreeAgent(s, p.id), `Signed ${p.n}.`)) arrive([p.id]);
+    }, "primary");
     if (p.exp <= 9) btn("ps", "Sign to practice squad", () => act(update, (s) => signFreeAgent(s, p.id, s.team, { ps: true }), `${p.n} joins the practice squad.`));
   }
   if (!buttons.length) return null;

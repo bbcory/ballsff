@@ -4,6 +4,7 @@
  * and his fit in your scheme, and "Your needs" filters to the positions where you're short.
  * Rules: lib/rebuild/office.ts.
  */
+import { useArrival } from "./use-arrival";
 import { byName, searching } from "@/lib/rebuild/name-search";
 import { useMemo, useState } from "react";
 import { capHit, fmtMoney } from "@/lib/rebuild/contracts";
@@ -21,6 +22,7 @@ import { stampOf } from "./use-save";
 type Update = (fn: (s: RebuildSave) => void) => void;
 
 export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; update: Update; openPlayer: (id: string) => void }) {
+  const arrive = useArrival(update);
   const [tab, setTab] = useState<"fa" | "waivers">("fa");
   const [pos, setPos] = useState<Pos | "all" | "need">("all");
   const [q, setQ] = useState("");
@@ -110,7 +112,10 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
                   <button
                     type="button"
                     onClick={() => {
-                      if (act(update, (s) => signFreeAgent(s, p.id), `Signed ${p.n}.`)) celebrate({ tag: "Signed", title: p.n, sub: f.slot.label, tone: "gold" });
+                      if (act(update, (s) => signFreeAgent(s, p.id), `Signed ${p.n}.`)) {
+                        celebrate({ tag: "Signed", title: p.n, sub: f.slot.label, tone: "gold" });
+                        arrive([p.id]);
+                      }
                     }}
                     className="h-10 w-14 shrink-0 bg-foreground text-xs font-semibold text-background"
                   >

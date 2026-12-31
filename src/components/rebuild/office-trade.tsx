@@ -4,6 +4,7 @@
  * to yes and why, your cap this year and next, what changes on your depth chart, and whether it
  * gives them what they need. Rules: lib/rebuild/trade.ts. Impact facts: lib/rebuild/insight.ts.
  */
+import { useArrival } from "./use-arrival";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { toast } from "sonner";
@@ -35,6 +36,7 @@ function assetName(save: RebuildSave, a: Asset): string {
 const MODE: Record<string, string> = { contend: "Contending", rebuild: "Rebuilding", middle: "In the middle" };
 
 export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: RebuildSave; update: Update; openPlayer: (id: string) => void; deal: string | undefined; setDeal: (d: string | undefined) => void }) {
+  const arrive = useArrival(update);
   const me = save.team;
   const d: Deal | null = decodeDeal(deal);
   const status = tradeStatus(save);
@@ -180,6 +182,7 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
                   });
                   if (ok) {
                     celebrate({ tag: "Traded", title: got || "Deal done", sub: `With the ${save.teams[offer.to]?.nick}` });
+                    arrive(offer.get.flatMap((a) => (a.kind === "player" ? [a.id] : [])));
                     set(null);
                   } else toast.error("That trade can't go through anymore.");
                 }}
