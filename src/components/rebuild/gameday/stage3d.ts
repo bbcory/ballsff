@@ -74,7 +74,7 @@ import { gearDresser, gearHere } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
 import { chipDone } from "./chip-done";
-import { calmNow, Crawl, nearMan, Pace, savedTier, saveTier, TIERS } from "./pace";
+import { keepEdges, calmNow, Crawl, nearMan, Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
 import { CROWD_SAYS, stopped } from "@/lib/rebuild/crowd-says";
 import type { Arena } from "./arcade-stadium";
@@ -2809,6 +2809,7 @@ export class Stage {
   }
 
   private sized = "";
+  private smooth = 0;
   resize(w: number, h: number, dpr: number) {
     // (A screen on its way out looks once more at a canvas that is off the page by now: no size at all. Taking it wiped the picture that stays for the next screen, and the field went black for 0.2 s after a kick.)
     if (this.ahead && (!w || !h)) return;
@@ -2823,7 +2824,10 @@ export class Stage {
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    this.look.resize(px.x, px.y, this.tier);
+    // (The smooth edges stay what they were when the paints were built, until the next stage: with another number of them a Mac's or an iPhone's chip builds
+    // every paint again, and the picture stood still for most of a second a few seconds into a down. The same is done for the grass and the shadows.)
+    if (!this.ready || !arcadeFootball()) this.smooth = this.tier.edges;
+    this.look.resize(px.x, px.y, keepEdges(this.tier, this.smooth));
     this.arena?.level(this.level, px.y, px.x);
   }
   private paints = 0;
