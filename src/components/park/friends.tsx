@@ -530,6 +530,7 @@ function FriendsGame({
             : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
       },
       // The game can't be paused for one of three: every drawn frame moves the link on.
+      alone: false,
       frame: () => phone.tick(performance.now()),
       over: (
         <FriendsHud
