@@ -11,6 +11,7 @@ import { clean } from "./bits";
 import { byYears, endingOn } from "@/lib/career/ending";
 import { jersey, marks, tunnelOn, waiting } from "@/lib/career/tunnel";
 import { castOf } from "@/lib/career/story/engine";
+import { fiveYears, hallCallOn, speech, teammateCall } from "@/lib/career/hall-call";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 
@@ -28,9 +29,10 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
   const pct = votePct(vote, score);
   const inn = vote.v === "in";
   const arcade = useArcade();
-  const [step, setStep] = useState<"career" | "waiting" | "numbers" | "jersey" | "vote">("career");
+  const [step, setStep] = useState<"career" | "waiting" | "numbers" | "jersey" | "later" | "vote" | "after">("career");
+  const [thank, setThank] = useState<string | null>(null);
   const [n, setN] = useState(0);
-  const done = step === "vote" && n >= pct;
+  const done = (step === "vote" && n >= pct) || step === "after";
   const [skip, setSkip] = useState(false);
   useEffect(() => {
     if (step !== "vote") return;
@@ -60,7 +62,13 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
   const friends = tunnelOn() && save.storyMode !== "off" ? waiting(save.facts, all, Object.entries(castOf(save.story, { people: kit.world.people(save.world) })).flatMap(([role, name]) => (name ? [{ role, name }] : [])), { rel: save.story.rel, parent: save.story.cast.parent === "Dad" ? "Dad" : "Mom" }) : [];
   const beside = tunnelOn() && lines.length >= 4 ? marks(save.sport, p.pos, lines, save.facts) : [];
   const hung = tunnelOn() ? jersey(lines, save.facts, score) : null;
-  const order = ["career", ...(friends.length ? ["waiting"] : []), ...(beside.length ? ["numbers"] : []), ...(hung ? ["jersey"] : []), "vote"] as (typeof step)[];
+  const call = tunnelOn() && hallCallOn();
+  const cast = castOf(save.story, { people: kit.world.people(save.world) });
+  const later = call ? fiveYears(save.sport, p.town, [...p.first + p.last].reduce((a, c) => a + c.charCodeAt(0), 0)) : null;
+  const speeches = speech(save.story.cast.parent === "Dad" ? "Dad" : "Mom", cast.coach ?? null);
+  const said = speeches.find((x) => x.id === thank);
+  const phone = teammateCall(cast.teammate ?? cast.mentor ?? null);
+  const order = ["career", ...(friends.length ? ["waiting"] : []), ...(beside.length ? ["numbers"] : []), ...(hung ? ["jersey"] : []), ...(later ? ["later"] : []), "vote", ...(call ? ["after"] : [])] as (typeof step)[];
   const on = () => (haptic("medium"), setStep(order[order.indexOf(step) + 1]!));
   return createPortal(
     <div className="rebuild gmd cr-draft cr-bye" data-arcade={arcade} data-in={done && inn ? "1" : undefined} data-step={step} role="dialog" aria-modal="true" aria-label={step !== "vote" ? "Your career" : "The Hall of Fame vote"} style={{ "--cr-a": clean(colors.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
@@ -125,6 +133,43 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
             The {hung.team} hang it up. {hung.seasons} seasons. Nobody wears it there again.
           </p>
         </div>
+      ) : step === "later" && later ? (
+        <div className="cr-bye-text" key="later">
+          <h2>Five years later</h2>
+          <p>{later.line}</p>
+          <p>{later.ring}</p>
+        </div>
+      ) : step === "after" ? (
+        <div className="cr-bye-text" key="after">
+          {inn ? (
+            <>
+              <p>{said ? "At the microphone" : "Your speech. Who do you start with?"}</p>
+              {said ? (
+                <>
+                  <p>{said.says}</p>
+                  <p>{said.back}</p>
+                </>
+              ) : (
+                <div className="grid gap-2.5">
+                  {speeches.map((x) => (
+                    <button key={x.id} type="button" onClick={() => (haptic("medium"), setThank(x.id))} className="rx-alt">
+                      {x.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <ul className="cr-bye-wait">
+              <li>
+                <b>{phone.who}</b>
+                {phone.lines.map((l) => (
+                  <span key={l}>{l}</span>
+                ))}
+              </li>
+            </ul>
+          )}
+        </div>
       ) : (
         <div className="cr-bye-text" key="vote">
           <p>{done ? (inn ? "Voted in" : "Not enough") : "The votes are coming in"}</p>
@@ -138,13 +183,19 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
       )}
       <div className="cr-draft-foot">
         {step === "career" && <HowHereLink save={save} over className="rx-alt mb-2 flex items-center justify-center gap-1.5" />}
-        {step !== "vote" ? (
+        {step === "after" ? (
+          inn && !said ? null : (
+            <button type="button" onClick={onDone} className="rx-cta">
+              {inn ? "Take your place" : "Look back on it"}
+            </button>
+          )
+        ) : step !== "vote" ? (
           <button type="button" onClick={on} className="rx-cta">
-            {order[order.indexOf(step) + 1] === "vote" ? "See the Hall of Fame vote" : "Next"}
+            {order[order.indexOf(step) + 1] === "vote" ? (later ? "Pick up" : "See the Hall of Fame vote") : "Next"}
           </button>
         ) : (
-          <button type="button" onClick={done ? onDone : () => setSkip(true)} className={done ? "rx-cta" : "rx-alt"}>
-            {done ? (inn ? "Take your place" : "Look back on it") : "Skip ahead"}
+          <button type="button" onClick={done ? (call ? on : onDone) : () => setSkip(true)} className={done ? "rx-cta" : "rx-alt"}>
+            {done ? (call ? (inn ? "Give your speech" : "Your phone again") : inn ? "Take your place" : "Look back on it") : "Skip ahead"}
           </button>
         )}
       </div>
