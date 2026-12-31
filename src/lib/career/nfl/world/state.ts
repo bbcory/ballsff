@@ -209,6 +209,8 @@ export interface NflWorld {
   sight?: true;
   /** Made with the short school (arcade): two high school games, and the draft open after one college season. */
   short?: true;
+  /** Made since Dec 30, 2026: no high school on his schedule has his own school's nickname. */
+  apart?: true;
   /** Made since Dec 28, 2026. (A title is filed once and nobody but him signs his contract: from Dec 29 on that holds for every career, so nothing asks for this any more.) */
   own?: true;
   /** Where each rotating line is up to (run.ts turn). */

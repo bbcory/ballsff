@@ -92,6 +92,10 @@ const BASE = 46;
 /** How much a school's need at his position moves its interest: most schools that offer need the spot. */
 const NEED_W = 40;
 
+/** New careers: does an earlier opponent have this nickname, or this town (its letters)? */
+const nickOf = (name: string) => name.slice(name.lastIndexOf(" ") + 1);
+const alike = (vs: SchedGame["vs"], games: SchedGame[]) => games.some((g) => g.vs.ab === vs.ab || nickOf(g.vs.name) === nickOf(vs.name));
+
 export function createHs(w: NflWorld, p: CareerPlayer): HsState {
   const o = originOf(w.origin);
   const rng = rngFor(w.seed, "hs");
@@ -101,8 +105,8 @@ export function createHs(w: NflWorld, p: CareerPlayer): HsState {
   const count = w.short && !offersNew() ? SHORT_HS_GAMES : HS_GAMES;
   for (let i = 0; i < count; i++) {
     // (Nobody twice in a season; in the short one no town twice either: the Oak Grove Wildcats one week and the Oak Grove Spartans the next read as one school.)
-    let vs = otherHs(rng, p.town);
-    for (let k = 0; k < 8 && (vs.name === team.name || games.some((g) => g.vs.name === vs.name) || (w.short && (vs.ab === team.ab || games.some((g) => g.vs.ab === vs.ab)))); k++) vs = otherHs(rng, p.town);
+    let vs = otherHs(rng, p.town, w.apart ? team.name : undefined);
+    for (let k = 0; k < (w.apart ? 30 : 8) && ((w.apart && alike(vs, games)) || vs.name === team.name || games.some((g) => g.vs.name === vs.name) || (w.short && (vs.ab === team.ab || games.some((g) => g.vs.ab === vs.ab)))); k++) vs = otherHs(rng, p.town, w.apart ? team.name : undefined);
     const last = i === count - 1;
     games.push({ id: `g:${w.start}:hs:${i + 1}`, when: last ? "Rivalry night" : `Week ${i + 1}`, vs, str: Math.round(str - 5 + rng.next() * 10), home: i % 2 === 0, kind: "reg", ...(last ? { name: "Rivalry night" } : {}) });
   }
@@ -190,8 +194,8 @@ export function moreGames(w: NflWorld, p: CareerPlayer) {
   const after = games.every((g) => g.res) ? had : had - 1;
   const more: SchedGame[] = [];
   for (let i = 0; i < HS_GAMES - had; i++) {
-    let vs = otherHs(rng, p.town);
-    for (let k = 0; k < 12 && (vs.name === hs.team.name || [...games, ...more].some((g) => g.vs.ab === vs.ab || g.vs.name === vs.name)); k++) vs = otherHs(rng, p.town);
+    let vs = otherHs(rng, p.town, w.apart ? hs.team.name : undefined);
+    for (let k = 0; k < (w.apart ? 30 : 12) && ((w.apart && alike(vs, [...games, ...more])) || vs.name === hs.team.name || [...games, ...more].some((g) => g.vs.ab === vs.ab || g.vs.name === vs.name)); k++) vs = otherHs(rng, p.town, w.apart ? hs.team.name : undefined);
     more.push({ id: `g:${w.start}:hs:${had + i + 1}`, when: after === had ? `Playoff week ${i + 1}` : `Week ${had + i}`, vs, str: Math.round(hs.str - 5 + rng.next() * 10), home: i % 2 === 0, kind: "reg" });
   }
   games.splice(after, 0, ...more);
