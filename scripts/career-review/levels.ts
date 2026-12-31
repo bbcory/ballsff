@@ -72,7 +72,7 @@ for (let i = Number(first); i < Number(first) + Number(n0) && Date.now() - T0 < 
   }
   // (SET=thp:25: exactly that, at every step.)
   if (process.env["SET"]) ask = { ...ask, player: { ...ask.player, now: { ...ask.player.now, ...Object.fromEntries(process.env["SET"].split(",").map((x) => x.split(":")).map(([a, v]) => [a!, Number(v)])) } } };
-  const g: any = new CareerSession(ask, { ...(at === "hs" || at === "college" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true } : {}), ...(process.env["WISE"] ? { wise: true } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
+  const g: any = new CareerSession(ask, { ...(at === "hs" || at === "college" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true, sharp: true } : {}), ...(process.env["WISE"] ? { wise: true } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
   const ends = process.env["ENDS"] ? (await import("./endings-watch")).watch(g.game) : null;
   let snaps = 0, lit = 0;
   at_ = 0;

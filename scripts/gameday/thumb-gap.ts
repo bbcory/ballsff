@@ -61,7 +61,7 @@ for (let seed = Number(a); seed <= Number(b); seed++) {
     const mine = ros((seed * 7) % 30); mine[at] = toGame(p);
     const his = copy(mine), clone = his[at]; his[at] = { ...clone, cx: { ...clone.cx, feel: undefined, sig: undefined, also: undefined } };
     const side = (roster: any[], name: string) => ({ name, ab: name, c: "#112233", c2: "#ffffff", ovr: 78, roster });
-    const g = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player: p, us: side(mine, "US"), them: side(his, "TH"), home: seed % 2 === 0, role: { starter: true, share: 0.75 }, trust: 60, chem: 60 } as any, { ease: 0, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(seed + 5);
+    const g = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player: p, us: side(mine, "US"), them: side(his, "TH"), home: seed % 2 === 0, role: { starter: true, share: 0.75 }, trust: 60, chem: 60 } as any, { ease: 0, cpu: 0, arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(seed + 5);
     while (g.carry()) { const h = g.hoop as any, th = hand(h, h.career.team, new WholeThumb(h, h.career.team, rng, off, def), rng); for (let i = 0; i < 32400; i++) { th.press(); if (g.tick()) break; } g.settle(); }
     const r = g.result(); score = r.score as any; const st: any = r.stats; me = { pts: st.pts, fga: st.fga, fgm: st.fgm, ast: st.ast, tov: st.tov };
   } else if (mode === "park") {

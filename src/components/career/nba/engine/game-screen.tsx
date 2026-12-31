@@ -99,7 +99,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   useEffect(() => {
     if (ref.current) return;
     const lv = LEVEL_EASE[readHoopPrefs().level];
-    const fresh = () => new CareerGame(arcadeOn() ? theirWay(asThemselves(ask)) : ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, byFt: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), guard: guardOn(), read: readOn(), thief: 2 as const } : {}) });
+    const fresh = () => new CareerGame(arcadeOn() ? theirWay(asThemselves(ask)) : ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, byFt: true, sharp: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), guard: guardOn(), read: readOn(), thief: 2 as const } : {}) });
     // This game was being played when the app closed (or was left): on with it, as it was asked for then.
     const show = (game: CareerGame) => {
       ref.current = game;

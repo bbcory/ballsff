@@ -40,7 +40,7 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
     if (ref.current) return;
     const g = userGameToday(save);
     let ok = false;
-    update((s) => void (ok = startPlayed(s)));
+    update((s) => void (ok = startPlayed(s, arcadeOn())));
     if (!g || !ok) return onClose();
     const prefs = readHoopPrefs();
     const lv = LEVEL_EASE[prefs.level];

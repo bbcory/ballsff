@@ -36,12 +36,13 @@ const secondsFor = (a: Amount, per: number) => (per >= 4 ? 300 : a === "crunch" 
 const ADD: (keyof PStat)[] = ["pts", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "orb", "drb", "ast", "stl", "blk", "tov", "pm"];
 
 /** Mark tonight's game as being played, before anything happens in it. */
-export function startPlayed(save: NbaSave): boolean {
+export function startPlayed(save: NbaSave, /** The new look: a game begun in it is marked for the newer rules (save.ts `byFt`). */ newLook = false): boolean {
   const g = userGameToday(save);
   if (!g || save.league) return false;
   if (!save.live || save.live.gid !== g.id) save.live = { gid: g.id, mode: "watch", acts: [] };
+  // (Only a game that starts here: one already on, or half watched, goes on as it was begun.)
+  if (newLook && !save.live.play && !save.live.stand) save.live.byFt = true;
   save.live.play = true;
-  if (!save.live.stand) save.live.byFt = true;
   return true;
 }
 
@@ -80,8 +81,8 @@ export class PlayedGame {
   /** What the engine did since you last had the ball, one line a carry. */
   carried: { q: number; from: [number, number]; to: [number, number]; left: number } | null = null;
 
-  /** Free throws by the man's rating: asked for, and tonight's was not half played without it. */
-  private readonly byFt: boolean;
+  /** Tonight's was begun with the newer rules (the mark `startPlayed` leaves): free throws by rating, late-game coaching, passes to the man pointed at. */
+  private readonly marked: boolean;
 
   constructor(
     save: NbaSave,
@@ -95,7 +96,7 @@ export class PlayedGame {
     this.stand = (save.live?.gid === g.id ? save.live.stand : undefined) ?? null;
     if (this.stand) putStand(this.live.sim, this.stand.game);
     this.keepFive = this.stand?.five ?? null;
-    this.byFt = !!opts.byFt && !(this.stand && !save.live?.byFt);
+    this.marked = save.live?.gid === g.id && !!save.live.byFt;
   }
 
   /** Has any of tonight's been played? */
@@ -158,10 +159,10 @@ export class PlayedGame {
       quarter: 12,
       human: this.me === 0 ? [true, false] : [false, true],
       ...(this.opts.ease === undefined ? {} : { ease: this.opts.ease }),
-      ...(this.byFt ? { byFt: true } : {}),
+      ...(this.marked && this.opts.byFt ? { byFt: true } : {}),
       ...(this.opts.lift === undefined ? {} : { lift: this.opts.lift }),
-      ...(this.opts.arcade ? { lateWise: true } : {}),
-      ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, aim: true, ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}), ...(this.opts.guard ? { guard: true } : {}) } } : {}),
+      ...(this.marked && this.opts.arcade ? { lateWise: true } : {}),
+      ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, ...(this.marked ? { aim: true } : {}), ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}), ...(this.opts.guard ? { guard: true } : {}) } } : {}),
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
     });
     this.mark9 = { key: `${keyOf(this.hoop)}:false`, trips: this.hoop.trips, off: this.hoop.offTeam, score: [...score] };

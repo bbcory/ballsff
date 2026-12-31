@@ -56,7 +56,7 @@ for (const arm of arms.split(",")) {
     const sum: Record<string, number> = Object.fromEntries(KEYS.map((k) => [k, 0]));
     for (let i = 0; i < Number(G); i++) {
       const seed = Number(first) * 100000 + y * 1000 + i;
-      const g = new CareerGame(askFor("full", seed, { player, role: { starter: true, share: 0.85 }, trust: 90, chem: 70 }), { ease: 0.3, cpu: 0, arcade: true, shifts: true, trips: true, flow: true, plays: true, stunts: true, guard: true, thief: Number(process.env.REAL ?? 2) || undefined } as any);
+      const g = new CareerGame(askFor("full", seed, { player, role: { starter: true, share: 0.85 }, trust: 90, chem: 70 }), { ease: 0.3, cpu: 0, arcade: true, sharp: true, shifts: true, trips: true, flow: true, plays: true, stunts: true, guard: true, thief: Number(process.env.REAL ?? 2) || undefined } as any);
       const rng = makeRng(seed + 17);
       while (g.carry()) {
         const h = g.hoop as any;

@@ -14,3 +14,8 @@ Each `ROW` says: loads | nothing lost | one step further | resume. `DIFFERS` nam
 
 What it does not do: it never draws a screen. It goes through the same code the screens use (the stores, their migrations, the game engines) on a
 stand-in phone in memory (`shim.ts`), with made-up players.
+
+## A half played game
+
+`half-nfl`, `half-nba`, `half-franchise`, `half-park` (not among the six): the old code plays part of a game and finishes it, the new code finishes the same kept
+game with the same thumb; every play and the score must be the same. A rule that changes a game has to be marked in the kept game, set only when one starts.

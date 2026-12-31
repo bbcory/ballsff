@@ -36,7 +36,7 @@ const S: { o: number; gap: number; where: string; att: number }[] = []; const Z:
       r[at < 0 ? 4 : at] = mePlayer(p);
       ask = { sport: "nba", mode: "full", level: "pro", seed: 900 + g, player: p, us: view(t, r), them: view(o, roster(o)), home: g % 2 === 0, role: { starter: true, share: 0.7 }, trust: 65, chem: 60 };
     }
-    const game = new CareerGame(ask, { ease: 0.3, ...(arcade ? { arcade: true, flow: FLOW, plays: PLAYS, stunts: STUNTS, read: !!"" } : {}) });
+    const game = new CareerGame(ask, { ease: 0.3, ...(arcade ? { arcade: true, sharp: true, flow: FLOW, plays: PLAYS, stunts: STUNTS, read: !!"" } : {}) });
     while (game.carry()) {
       const h = game.hoop!; const th = new WholeThumb(h, game.side, makeRng(g + 1), "ordinary", "ordinary"); let seen = 0;
       for (;;) {

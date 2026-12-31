@@ -23,6 +23,8 @@ export interface Night {
   blocks?: boolean;
   /** The coaches know the clock (rebuild/coach-clock.ts). Missing: begun before that. */
   wise?: boolean;
+  /** A strict passer, a linebacker's bonuses, a college receiver's handicap (me.ts). Missing: begun before them. */
+  sharp?: boolean;
   downs: KeptDown[];
   /** Called since the last of them: a timeout, a spike. */
   pre?: Press[];

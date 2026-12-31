@@ -221,7 +221,10 @@ export interface LiveState {
   stand?: { game: Stand; five?: [number[], number[]] };
   /** A game he is playing himself (play/franchise.ts): it goes on in the game screen, not the bench's. */
   play?: true;
-  /** Begun with free throws by hand going by the free-throw rating; a game half played before that keeps the old window. */
+  /**
+   * Begun by hand in the new look with the newer rules: free throws by the free-throw rating, the computer's late-game coaching, passes to the man
+   * pointed at. A game half played before them goes on without.
+   */
   byFt?: true;
 }
 

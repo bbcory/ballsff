@@ -64,6 +64,11 @@ export interface Stretch {
 export interface GameTune {
   /** Free throws by hand go by the man's free-throw rating (rebuild/nba/play/sim.ts `byFt`). */
   byFt?: boolean;
+  /**
+   * Set with a new game in the new look: the late-game coaching, passes to the man pointed at, the harder defense and whole minutes. A kept game
+   * without it plays on as it was begun.
+   */
+  sharp?: boolean;
   /** Steps added to his timing windows (difficulty), and make chance given to the other team. */
   ease?: number;
   cpu?: number;
@@ -409,7 +414,7 @@ export class CareerGame {
     home.slow = lv.slow;
     this.plen = (lv.mins / 4) * 60;
     const shifts = !!tune.shifts && ask.mode === "full";
-    this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins, ...schoolRules(ask), ...(shifts ? { log: true } : {}), ...(tune.arcade ? { whole: true } : {}) });
+    this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins, ...schoolRules(ask), ...(shifts ? { log: true } : {}), ...(tune.arcade && tune.sharp ? { whole: true } : {}) });
     // How fast a man of his rating scores among these (the same line the coach's targets come from), and a third more.
     // (In college, and for a center, his man is up on him sooner.)
     const tight = ask.level === "college" || ask.player.pos === "C";
@@ -783,6 +788,7 @@ export class CareerGame {
     this.seenEv = 0;
     this.mark = { total: this.grader.total, plays: this.grader.plays, notes: this.grader.notes.length, left: e.left, legs: 1 };
     const cpu = this.tune.cpu ?? 0;
+    const sharp = !!this.tune.arcade && !!this.tune.sharp;
     this.hoop = new HoopSim({
       seed: mixSeed(mixSeed(this.ask.seed, "career-stretch"), e.n),
       off: [],
@@ -794,14 +800,14 @@ export class CareerGame {
       ...(this.tune.byFt ? { byFt: true } : {}),
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
-      ...(this.tune.arcade ? { lateWise: true } : {}),
-      ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, aim: true, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}), ...(this.tune.guard ? { guard: true } : {}), ...(this.tune.thief ? { thief: this.tune.thief } : {}) } } : {}),
-      career: { team: this.side, id: this.id, ...(HARDER.on && this.tune.arcade ? { tough: toughness(this.ask), post: this.ask.player.pos === "C" || this.ask.player.pos === "PF", stopper: stopped(this.ask) } : {}), ...(this.eng.foulOut ? { foulOut: this.eng.foulOut } : {}), level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], boards: this.byHand.orb + this.byHand.drb, ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
+      ...(sharp ? { lateWise: true } : {}),
+      ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, ...(sharp ? { aim: true } : {}), wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}), ...(this.tune.guard ? { guard: true } : {}), ...(this.tune.thief ? { thief: this.tune.thief } : {}) } } : {}),
+      career: { team: this.side, id: this.id, ...(HARDER.on && sharp ? { tough: toughness(this.ask), post: this.ask.player.pos === "C" || this.ask.player.pos === "PF", stopper: stopped(this.ask) } : {}), ...(this.eng.foulOut ? { foulOut: this.eng.foulOut } : {}), level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], boards: this.byHand.orb + this.byHand.drb, ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);
     // (He sees who has him: on the card as he goes in.)
     const me = this.hoop.me(), on = me && this.hoop.ents[me.man];
-    if (HARDER.on && this.tune.arcade && on && stopped(this.ask) && (w.k === "tip" || w.k === "in")) w.note = `${on.pl.n}, their best defender, has you. ${w.note}`;
+    if (HARDER.on && sharp && on && stopped(this.ask) && (w.k === "tip" || w.k === "in")) w.note = `${on.pl.n}, their best defender, has you. ${w.note}`;
     if (w.trip) {
       this.opened = this.tripAt - 1;
       setTrip(this.hoop, w.trip, isPost(this.tripAt - 1));
