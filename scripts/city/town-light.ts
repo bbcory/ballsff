@@ -2,6 +2,7 @@
  * City · one sun and one night for the whole town. Every street takes its light from here, so that he does not walk from one kind of day into another. What stands in the
  * sun has to fit into the picture: a white shirt in full sun comes to just about white (so it keeps its folds), and only lamps, windows and signs are brighter and glow.
  */
+import { TRY } from "./try";
 import * as THREE from "three";
 import type { SkyLook } from "./coral-sky";
 
@@ -20,7 +21,8 @@ export const NIGHT = { moonC: c3(0.1, 0.13, 0.2), shade: c3(0.03, 0.046, 0.105),
  * upright phone was black (Cory). Walls, people and sky keep NIGHT. */
 export const NIGHT_ROAD = c3(0.12, 0.27, 1.05);
 /** The air: nothing nearer than `clear` fades; past it the far shore goes pale and blue but keeps its outline. */
-export const FAR = { thick: 0.00026, clear: 250 };
+// (try=layers: the far view in layers. About 15% of the sky in it at 450 feet, 30% at 750, half at 1250; nothing nearer than 200 changes.)
+export const FAR = TRY.has("layers") ? { thick: 0.00065, clear: 200 } : { thick: 0.00026, clear: 250 };
 /** Lamps: a bulb is a point with a small halo; what it lights is the ground, not the air. */
 export const LAMP = { bulb: c3(4.2, 2.6, 1.05), head: c3(3.1, 1.95, 0.85), halo: c3(0.5, 0.31, 0.12), size: 4.4, small: c3(0.7, 0.42, 0.15), smallSize: 0.9 };
 

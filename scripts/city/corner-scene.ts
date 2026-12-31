@@ -7,6 +7,8 @@
  * set back in the wall, a step, a handle and light on the pavement after dark (corner-shops.ts paints them).
  * Built once, lit twice. Feet; x across the street, y up, the sea toward -z.
  */
+import { TRY } from "./try";
+import { WalkShade } from "./walk-shade";
 import { wholes } from "./whole";
 import { FINE } from "./pace";
 import * as THREE from "three";
@@ -1783,6 +1785,9 @@ export async function corner(o: CornerOf): Promise<Corner> {
   restand();
   const dry: Corner["dry"] = { more: () => [] }, open = spots.filter((c) => (c.y ?? 0) < 2 && OPEN.some(([x, z]) => Math.hypot(c.x - x, c.z - z) < 1)).map((c): Under => ({ x: c.x, y: c.y ?? 0, z: c.z, turn: c.turn, size: c.look.size }));
   const rains = o.live ? shower(group, keep, 32, () => [...open, ...ofWalkers(goers.all, (k) => spots[goerSpot[k]!]?.y ?? 0), ...dry.more()]) : null;
+  // (try=shadow: a soft dark oval under whoever walks.)
+  const under9 = o.live && TRY.has("shadow") ? new WalkShade(32, keep, daylight.n) : null;
+  if (under9) group.add(under9.mesh);
   back.position.set(8, 6, 12);
   const HOURS_AT: Corner["hours"] = {
     "city-dad": [[-6.5, 0, -36, 0.9], [4.5, 0, -44, -0.9]],
@@ -1816,6 +1821,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
       u.t.value = t;
       goers.step(t);
       rains?.(t);
+      under9?.tick(ofWalkers(goers.all, (k) => spots[goerSpot[k]!]?.y ?? 0));
       for (const [k, { px: x, pz: z, away }] of goers.all.entries()) {
         if (away) continue;
         foot(goerSpot[k]!, x, z, true);
