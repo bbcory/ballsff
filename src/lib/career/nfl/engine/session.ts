@@ -37,7 +37,7 @@ import { GOAL } from "@/lib/rebuild/play/goal";
 import { type Kick, kickAfter, KICKS, kickoffLine, kicksAfter, small } from "./kicks";
 import { downsLeft, RULES, takeOf } from "@/lib/rebuild/play/takes";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
-import { lineupOf, lineups, onScale, satDown, seriesOf } from "./me";
+import { lineupOf, lineups, LEVELS, onScale, satDown, seriesOf } from "./me";
 
 /** A down waiting to be played by hand. */
 /** What went on while he sat (rotation on): only plays the engine really ran, oldest first. */
@@ -264,8 +264,8 @@ export class CareerSession {
   private out: { n: number; why: Partial<Record<Why, number>>; first?: OffFor } = { n: 0, why: {} };
 
   /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
-  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean } = {}) {
-    const { ask, me } = onScale(raw);
+  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
+    const { ask, me } = onScale(raw, !!opts.steps && LEVELS.on);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
     this.job = jobOf(this.pos);
@@ -286,6 +286,10 @@ export class CareerSession {
     this.game.advance();
   }
 
+  /** Begun with each level harder for a passer (me.ts LEVELS). */
+  get steps(): boolean {
+    return !!this.opts.steps;
+  }
   /** This game is played with the coach's kicks. */
   get kicks(): boolean {
     return KICKS.honest && !!this.opts.kicks;
