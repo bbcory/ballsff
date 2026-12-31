@@ -31,7 +31,7 @@ import { HOME_IN, WIDE, buildHome, type Home } from "./his-walk";
 import { RACKS, IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { type CityYou, cityYou } from "./city-you";
 import { asParent, cityHome, cityJersey, FANS, inJersey } from "./city-home";
-import { give } from "@/lib/city/coins";
+import { give, purse } from "@/lib/city/coins";
 import { JERSEY_ID, type Jersey } from "@/lib/city/jersey";
 import { aboutHisGame, readCareer } from "./city-career";
 import { visit as comeHome, type Visit } from "./home-tales";
@@ -1359,7 +1359,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       (inn ? town.aside : town.back)?.();
     hush();
     sign.style.opacity = "0";
-    shelf.style.display = "none";
+    shelf.style.display = "none", document.body.classList.remove("bb-shopping");
     dim.style.transition = "none";
     dim.style.opacity = "1";
     requestAnimationFrame(() => requestAnimationFrame(() => ((dim.style.transition = "opacity .35s"), (dim.style.opacity = "0"))));
@@ -1376,6 +1376,11 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const cards = (rack: Rack | null) => {
     shelf.replaceChildren();
     shelf.style.display = rack ? "flex" : "none";
+    // (Sideways he stands in the middle: the cards keep to the left of him.)
+    const wide = innerWidth > innerHeight;
+    Object.assign(shelf.style, wide ? { left: "12px", transform: "none", width: "min(36vw,330px)", top: "calc(max(8px,env(safe-area-inset-top)) + 56px)" } : { left: "50%", transform: "translateX(-50%)", width: "min(92vw,400px)", top: "calc(max(8px,env(safe-area-inset-top)) + 46px)" });
+    // (Today's chip would lie over the cards: put away while they show, and the line under them says the coins.)
+    document.body.classList.toggle("bb-shopping", !!rack);
     if (!rack) return;
     for (const piece of rack.pieces) {
       const b = document.createElement("button");
@@ -1443,7 +1448,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       shelf.append(b);
     }
     const note = document.createElement("div");
-    note.textContent = "Trying on is free. Your coins live on this phone.";
+    note.textContent = `You have ${purse().coins} coins, kept on this phone. Trying on is free.`;
     note.style.cssText = "flex-basis:100%;text-align:center;font:600 10px system-ui,sans-serif;color:#fff;opacity:.8;text-shadow:0 1px 2px #000";
     shelf.append(note);
   };
@@ -1622,7 +1627,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
           const next = await stand(now.night);
           Object.assign(me, { set: false, heading: Math.PI, yaw: Math.PI, back: CAM.back, door: null, shop: false, home: false, rack: "" });
           hand!.look(Math.PI);
-          shelf.style.display = "none";
+          shelf.style.display = "none", document.body.classList.remove("bb-shopping");
           hush();
           sign.style.opacity = "0";
           hand!.release();

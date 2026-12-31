@@ -8,7 +8,9 @@ export function todayChip(): void {
     e.style.cssText = css;
     return e;
   };
+  el("style", "", document.head).textContent = "body.bb-shopping #bb-today{display:none!important}";
   const chip = el("button", "position:fixed;z-index:8;top:calc(env(safe-area-inset-top) + 56px);left:12px;padding:8px 12px;border:0;border-radius:999px;background:rgba(16,18,26,.72);color:#fff;font:800 13px system-ui,sans-serif", document.body);
+  chip.id = "bb-today";
   const board = el("div", "position:fixed;z-index:9;top:calc(env(safe-area-inset-top) + 96px);left:12px;right:12px;max-width:360px;padding:14px 16px;border-radius:14px;background:rgba(16,18,26,.94);color:#fff;font:600 14px/1.4 system-ui,sans-serif;display:none", document.body);
   const draw = () => {
     const day = todayIn(new Date()), had = purse(), now = doneToday(day, had.did, had.won);

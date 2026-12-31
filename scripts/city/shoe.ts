@@ -199,7 +199,7 @@ function build() {
   shade.position.set(stand.youX, 0.07, 0);
   // What he has on is said where nothing is behind it: under the boxes and left of his face upright, in the corner by the keeper sideways.
   const low = (0.5 - new THREE.Vector3(0, stand.wallY, WALL_Z).project(cam).y / 2) * h;
-  Object.assign(word.style, w > h ? { left: "", right: "max(12px,env(safe-area-inset-right))", bottom: "max(12px,env(safe-area-inset-bottom))", top: "", width: "" } : { left: "12px", right: "", bottom: "", top: `${Math.round(low + 10)}px`, width: "27vw" });
+  Object.assign(word.style, w > h ? { left: "", right: "max(12px,env(safe-area-inset-right))", bottom: "max(12px,env(safe-area-inset-bottom))", top: "", width: "" } : { left: "12px", right: "", bottom: "", top: `${Math.round(low + 10)}px`, width: "max(27vw,116px)" });
 }
 const word = document.createElement("div"), leave = document.createElement("button");
 
@@ -267,11 +267,11 @@ function label() {
     const p = PAIRS[on]!, mine = isOwned(`shoe:${p.name}`);
     word.append(p.name, small(mine ? "Yours" : `${p.coins} BB Coins`, "#f0b84a"), small("Tap again for your own", "#cdd6e4"));
     const b = document.createElement("button");
-    b.style.cssText = "display:block;margin-top:6px;padding:8px 14px;border:0;border-radius:10px;background:#f0b84a;color:#14203a;font:800 14px system-ui,sans-serif;pointer-events:auto";
+    b.style.cssText = "display:block;margin-top:6px;padding:8px 6px;width:100%;border:0;border-radius:10px;background:#f0b84a;color:#14203a;font:800 13px system-ui,sans-serif;white-space:pre-line;pointer-events:auto";
     b.textContent = mine ? "Wear them" : `Buy · ${p.coins} coins`;
     b.onclick = async () => {
       const got = await buyAndWear({ id: `shoe:${p.name}`, name: p.name, set: p.set }, p.coins, (o) => ({ ...o, ...p.set }));
-      if (got === "short") b.textContent = short(p.coins);
+      if (got === "short") b.textContent = short(p.coins).replace(". ", ".\n");
       else if (got === "not kept") b.textContent = "This phone isn't keeping anything just now.";
       else if (mine) b.textContent = "On your feet";
       else label();

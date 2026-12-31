@@ -331,6 +331,17 @@ function FitWall({ mine, who, stage, onWear }: { mine: Outfit; who: Me; stage: S
   const [earned] = useState(() => yours());
   return (
     <div className="grid grid-cols-4 gap-1.5 landscape:grid-cols-5 landscape:max-[640px]:grid-cols-4">
+      {/* (What he bought and won, by name: a tap puts it on.) */}
+      {earned.length > 0 && (
+        <div className="col-span-full flex flex-wrap items-center gap-1.5" role="group" aria-label="Yours">
+          <span className="w-full text-[13px] font-bold text-muted-foreground">Yours</span>
+          {earned.map((y) => (
+            <button key={y.id} type="button" aria-pressed={y.on(mine)} onClick={() => onWear(y.put(mine))} className={`${chip} bg-surface-2 px-3 ${y.on(mine) ? MARK : ""}`}>
+              {y.name}
+            </button>
+          ))}
+        </div>
+      )}
       {saving !== null ? (
         <div className="col-span-full grid grid-cols-3 gap-1.5" role="group" aria-label="Where to save it">
           {saving === "where" ? (
@@ -391,17 +402,6 @@ function FitWall({ mine, who, stage, onWear }: { mine: Outfit; who: Me; stage: S
         <Plus className="h-6 w-6" aria-hidden />
         Save this fit
       </button>
-      {/* (What he bought and won, by name: a tap puts it on.) */}
-      {earned.length > 0 && (
-        <div className="col-span-full flex flex-wrap items-center gap-1.5" role="group" aria-label="Yours">
-          <span className="w-full text-[13px] font-bold text-muted-foreground">Yours</span>
-          {earned.map((y) => (
-            <button key={y.id} type="button" aria-pressed={y.on(mine)} onClick={() => onWear(y.put(mine))} className={`${chip} bg-surface-2 px-3 ${y.on(mine) ? MARK : ""}`}>
-              {y.name}
-            </button>
-          ))}
-        </div>
-      )}
       {READY_FITS.map((f) => (
         <Tile key={f.name} label={f.name} on={sameOutfit(f.outfit, mine)} onPick={() => onWear(f.outfit)} shape="aspect-[4/5]">
           <Shot stage={stage} who={who} outfit={f.outfit} part="full" />
