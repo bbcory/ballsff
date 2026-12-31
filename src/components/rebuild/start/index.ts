@@ -11,11 +11,15 @@ import { coverGame } from "../gameday/sideways";
 import { StartScene, type Lies, type StartInfo } from "./scene";
 
 export type { StartInfo, StartSide } from "./scene";
+/** The scene's off switch: false, and every door goes straight through, as before it. */
+export const START_SCENE = true;
+/** Whether a door shows it: the switch, and the new look. */
+export const startShows = (on: boolean = START_SCENE, look: boolean = arcadeOn()): boolean => on && look;
 let up = false;
 /** The game that was started last this way: the way back shows the same two. */
 let last: StartInfo | null = null;
 export function gameStart(info: StartInfo, go: () => void): void {
-  if (!arcadeOn() || up || typeof document === "undefined") return go();
+  if (!startShows() || up || typeof document === "undefined") return go();
   beginStart();
   last = info;
   // (The code of the field or the court comes down while the two halves close: the game's screen itself goes up only behind them.)
@@ -26,13 +30,13 @@ export function gameStart(info: StartInfo, go: () => void): void {
 export function gameBack(go: () => void): void {
   const info = last;
   last = null;
-  if (!info || !arcadeOn() || up || typeof document === "undefined") return go();
+  if (!info || !startShows() || up || typeof document === "undefined") return go();
   show(info, go, [!info.upright, false], true);
 }
 /** From one game straight to the next: it lies already, and nothing turns. Without `info` the same two as before (he had to choose something first). */
 export function gameNext(next: StartInfo | null, go: () => void): void {
   const info = next ?? last;
-  if (!info || !arcadeOn() || up || typeof document === "undefined") return go();
+  if (!info || !startShows() || up || typeof document === "undefined") return go();
   beginStart();
   last = info;
   show(info, go, [true, true]);
