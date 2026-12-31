@@ -11,6 +11,7 @@ import { rolesOf, scratch, spendFor } from "@/lib/career/open";
 import { pieOf } from "@/lib/career/pie";
 import { CareerSession, TUNE } from "@/lib/career/nfl/engine/session";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
+import { makeRoster } from "@/lib/career/nfl/world/roster";
 import { makeRng } from "@/lib/games/rng";
 import { autoStep } from "@/lib/career/nfl/engine/auto";
 import type { CareerDown } from "@/lib/career/nfl/engine/down";
@@ -43,7 +44,13 @@ for (let i = Number(first); i < Number(first) + Number(n0) && Date.now() - T0 < 
   const build = spendFor(t, scratch(t, blankBuild(t).body, pieOf(t, cut, body)), role);
   const s = newCareer(k, "nfl", 0, { first: "Test", last: "Player", num: "7", town: "Town", origin: k.world.origins[i % 4]!.id, build, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "short", color: "#111111" }, beard: { style: "none", color: "#111111" }, shape: {}, tattoos: {} } as never, gear: {} }, 2026, 700 + i * 13, 1, true);
   let ask: any;
-  if (at === "hs") {
+  if (at === "college") {
+    // (A college as the world makes it, his team and theirs from the middle of the pack.)
+    let p: CareerPlayer = s.player;
+    for (let q = 0; q <= 100; q++) { const now: Ratings = { ...s.player.now }; for (const a of attrs) now[a] = Math.round(s.player.now[a]! + ((build.ceil[a]! - s.player.now[a]!) * q) / 100); p = { ...s.player, now, age: 20, wear: 0 }; if (ovrOf(k, p) >= 70) break; }
+    const side = (key: string, str: number) => ({ name: key, ab: key.slice(0, 3).toUpperCase(), c: "#112233", c2: "#ffffff", ovr: str, roster: makeRoster(3, key, str, "college", 2027) });
+    ask = { sport: "nfl", mode: "full", level: "college", seed: 700 + i, player: p, us: side("us" + (i % 5), 60), them: side("them" + i, 54 + (i % 4) * 5), home: true, role: { starter: true, share: 1 }, trust: 60, chem: 60 };
+  } else if (at === "hs") {
     const td = k.world.now(s.world, s.player).todos.find((x) => x.kind === "game")!;
     ask = askFor(k, s, td.id, "full");
   } else {
@@ -56,7 +63,9 @@ for (let i = Number(first); i < Number(first) + Number(n0) && Date.now() - T0 < 
     if (at === "flat90") p = { ...p, now: Object.fromEntries(Object.keys(p.now).map((x) => [x, 90])) };
     ask = { sport: "nfl", mode: "full", level: "pro", seed: 700 + i, player: p, us: team(i % 32), them: team((i * 7 + 9) % 32), home: true, role: { starter: true, share: 1 }, trust: 60, chem: 60 };
   }
-  const g: any = new CareerSession(ask, { ...(at === "hs" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
+  // (SET=thp:25: exactly that, at every step.)
+  if (process.env["SET"]) ask = { ...ask, player: { ...ask.player, now: { ...ask.player.now, ...Object.fromEntries(process.env["SET"].split(",").map((x) => x.split(":")).map(([a, v]) => [a!, Number(v)])) } } };
+  const g: any = new CareerSession(ask, { ...(at === "hs" || at === "college" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
   let snaps = 0, lit = 0;
   at_ = 0;
   for (let b = g.next(), q = 0; b && q < 400; b = g.next(), q++) { if (b.ready && g.takeOver()) { lit++; b = g.next(); if (!b) break; } g.done(play(b.down, rng)); snaps++; }
