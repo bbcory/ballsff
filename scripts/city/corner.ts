@@ -966,6 +966,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const ride = skate?.sees(dt);
     const c = camOf(me.x, y, me.z, me.yaw, pitch, me.back + (ride?.back ?? 0), SEAT);
     if (ride) c.from[1] -= ride.down;
+    // (Looking down the street from just behind the post, its blank backs filled a third of the picture: not there to be seen from that side.)
+    const post = now.scene.getObjectByName("the signpost");
+    if (post) post.visible = !(Math.cos(me.yaw) < 0 && c.from[2] > post.position.z - 2 && c.from[2] < post.position.z + 22);
     me.eye = c.seen;
     // (Upright the picture is tall: the camera looks down a touch, so the street has most of it: you-walk.ts UP_TIP.)
     if (Ht > W) c.to[1] -= UP_TIP;
