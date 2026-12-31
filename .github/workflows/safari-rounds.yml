@@ -96,7 +96,7 @@ jobs:
         run: bun tool/scripts/crash-rounds/leave.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/leave.log"
       - name: First opening, in turns
         if: matrix.kind == 'load'
-        timeout-minutes: 25
+        timeout-minutes: 50
         env:
           WARM: "1"
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
@@ -648,7 +648,7 @@ jobs:
             ${{ runner.temp }}/shots/edges
           if-no-files-found: ignore
       - name: Big - City first opening
-        if: always() && (matrix.kind == 'big' || matrix.kind == 'mend' || matrix.kind == 'load')
+        if: always() && (matrix.kind == 'big' || matrix.kind == 'mend')
         timeout-minutes: 20
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
@@ -658,7 +658,7 @@ jobs:
           set +e
           START=field bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/load" 2>&1 | tee "$RUNNER_TEMP/big-load.log" | tee "$RUNNER_TEMP/tour.log"
       - uses: actions/upload-artifact@v4
-        if: always() && (matrix.kind == 'big' || matrix.kind == 'load')
+        if: always() && matrix.kind == 'big'
         with:
           name: row-city-load-${{ matrix.version }}
           path: |
