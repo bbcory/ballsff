@@ -25,7 +25,7 @@ export const REASONS: Record<string, string> = {
   BAD_PACK_TYPE: "Free and Vault packs are Regular packs only.",
   BAD_PACK_TARGET: "Pick a team or player first.",
   PACK_TYPE_OFF: "That pack type is turned off right now.",
-  GIFTS_NOT_READY: "Gift packs are still being set up. Ask Lovable to apply pending database migrations.",
+  GIFTS_NOT_READY: "Gift packs aren't ready yet.",
   NO_GIFT_PACK: "That gift pack isn't yours or doesn't exist anymore.",
   GIFT_PACK_USED: "That gift pack was already opened.",
   PICK_GIFT_SPORT: "Pick NBA, NFL Offense or NFL Defense first.",
@@ -47,6 +47,9 @@ export const REASONS: Record<string, string> = {
 
 /** Sentences of ours that a member can't use, in words they can. */
 const BETTER: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
+  // What only the site admin can do something about; on the admin pages the real words show underneath (shown-toasts.ts).
+  [/^Gift packs\b.*\bAsk Lovable\b.*/, "Gift packs aren't ready yet."],
+  [/\bAsk Lovable to\b|^[A-Z][A-Z0-9_]*_(KEY|TOKEN|SECRET|URL)\b.*(isn't set|is not set|is not configured|isn't configured)/, "That isn't set up yet. Tell the site admin."],
   [/^Unauthorized\b.*/, SIGNED_OUT],
   [/^Forbidden\.?$/, "You're not allowed to do that here."],
   [/^(.*?) isn't connected yet\. Add its webhook in Lovable Cloud secrets\.$/, (m) => `${m[1]} isn't connected yet. Ask the site admin to set it up.`],
