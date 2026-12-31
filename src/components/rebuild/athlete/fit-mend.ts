@@ -55,16 +55,25 @@ export function through(skin: Pick<Part, "v" | "pos" | "nor">, cloth: readonly A
 
 /** The same skin with what shows put under the cloth. `ordinary` = what already came through on the ordinary body (left alone). */
 export function under<T extends Pick<Part, "v" | "pos" | "nor">>(skin: T, cloth: readonly ArrayLike<number>[], ordinary: { has(i: number): boolean }, /** His skin as worn (wornBy), where the cloth is given so. */ at: Float32Array = skin.pos, drawn?: (i: number) => boolean): T {
-  const found = through({ v: skin.v, pos: at, nor: skin.nor }, cloth, drawn);
-  let pos: Float32Array | undefined;
-  for (const [s, d] of found) {
-    if (ordinary.has(s)) continue;
-    pos ??= Float32Array.from(skin.pos);
-    const [nx, ny, nz] = [skin.nor[s * 3]!, skin.nor[s * 3 + 1]!, skin.nor[s * 3 + 2]!];
-    const by = Math.min(MOST, SHOWS - d) / (Math.hypot(nx, ny, nz) || 1);
-    pos[s * 3] = pos[s * 3]! - nx * by;
-    pos[s * 3 + 1] = pos[s * 3 + 1]! - ny * by;
-    pos[s * 3 + 2] = pos[s * 3 + 2]! - nz * by;
+  let found = through({ v: skin.v, pos: at, nor: skin.nor }, cloth, drawn);
+  let pos: Float32Array | undefined, worn: Float32Array | undefined;
+  // (Twice: put under the cloth it was by, a point can have other cloth by it. The second look is only at what moved.)
+  for (let turn = 0; turn < 2; turn++) {
+    const moved = new Set<number>();
+    for (const [s, d] of found) {
+      if (ordinary.has(s)) continue;
+      pos ??= Float32Array.from(skin.pos);
+      worn ??= Float32Array.from(at);
+      const [nx, ny, nz] = [skin.nor[s * 3]!, skin.nor[s * 3 + 1]!, skin.nor[s * 3 + 2]!];
+      const by = Math.min(MOST, SHOWS - d) / (Math.hypot(nx, ny, nz) || 1);
+      for (const [i, n] of [nx, ny, nz].entries()) {
+        pos[s * 3 + i] = pos[s * 3 + i]! - n * by;
+        worn[s * 3 + i] = worn[s * 3 + i]! - n * by;
+      }
+      moved.add(s);
+    }
+    if (!moved.size || turn) break;
+    found = through({ v: skin.v, pos: worn!, nor: skin.nor }, cloth, (i) => moved.has(i));
   }
   return pos ? { ...skin, pos } : skin;
 }
