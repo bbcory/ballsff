@@ -946,6 +946,7 @@ export class HoopSim {
         }
         return pick;
       };
+      if (h && this.cover !== "zone" && this.arc?.rules.aim) return this.swapToStopper(h);
       const on = h && this.cover !== "zone" && this.ents[h.man]?.side === 1 ? h.man : near(-1);
       const next = on !== this.ctrl[1] ? on : near(on);
       if (next >= 0) this.ctrl[1] = next;
@@ -1343,6 +1344,37 @@ export class HoopSim {
   /** Passes in a row without the ball sticking, and when the last one was thrown. */
   swing = 0;
   private swingAt = -999;
+
+  /** Who has been taken by the presses of the last second (rules `aim`). */
+  private swapped: { n: number; took: number[] } = { n: -999, took: [] };
+
+  /**
+   * SWITCH by hand against the computer (rules `aim`): the ball's own defender, unless another is more than 4 ft better
+   * placed to stop the ball. Pressed again within a second: the next best one not yet taken. Whoever he leaves, the
+   * computer goes on playing.
+   */
+  private swapToStopper(h: Ent) {
+    const hr = rimDist(h.x, h.y) || 1;
+    const k = Math.min(1, 4 / hr);
+    const px = h.x + (CT.rimX - h.x) * k;
+    const py = h.y + (CT.rimY - h.y) * k;
+    // (Nearest the spot just ahead of the ball; behind the ball counts 6 ft worse, a man down or beaten dizzy is out.)
+    const cost = (d: Ent) => Math.hypot(d.x - px, d.y - py) + (rimDist(d.x, d.y) > hr + 1 ? 6 : 0) + (d.down || d.stun > 0 ? 50 : 0);
+    const now = this.ctrl[1];
+    const again = this.n - this.swapped.n < 60;
+    let took = again ? [...this.swapped.took, now] : [now];
+    let free = this.side(1).filter((d) => !took.includes(d.i));
+    if (!free.length) {
+      took = [now];
+      free = this.side(1).filter((d) => d.i !== now);
+    }
+    if (!free.length) return;
+    let pick = free.reduce((a, d) => (cost(d) < cost(a) ? d : a));
+    const own = free.find((d) => d.i === h.man);
+    if (!again && own && cost(own) - cost(pick) <= 4) pick = own;
+    this.ctrl[1] = pick.i;
+    this.swapped = { n: this.n, took };
+  }
 
   /**
    * A person on defense who isn't steering is handed the man on the ball when it moves (off the stick the computer
