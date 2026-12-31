@@ -6,7 +6,7 @@ let down = 0;
 let last = 0;
 let watching = false;
 function watch() {
-  if (watching || typeof window === "undefined") return;
+  if (watching || typeof window === "undefined" || !window.addEventListener) return;
   watching = true;
   const hit = () => void (last = performance.now());
   const set = (n: number) => () => ((down = n), hit());
