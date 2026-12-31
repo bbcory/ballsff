@@ -81,6 +81,7 @@ import { heard as lifeHeard } from "./life";
 import { OUT, OUT_CSS, SIGN_TOP } from "./out";
 import { keepCut, keptCut } from "./keep-cut";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, waiter, wayTo, within as tellWithin } from "./town";
+import { across as gateAcross, gate, ungate } from "./road-gate";
 /** Feet more round everybody for him on the skateboard. */
 const BOARD_ROOM = 0.7;
 /** And round what is parked at the kerb: the board is longer than he is, and its nose went into the bike and the scooter. */
@@ -1058,6 +1059,18 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => (EDGES.length && !free(x, z, all) ? loose : (a: number, b: number, c: number, d: number, k: typeof keep) => walk(a, b, c, d, all, k))(x, z, dx, dz, keep));
     // (Past the end only once the street he comes to stands: till then he is held at the end of this one, not out past it. town.ts waiter.)
     const beyond = wayTo("coral", me.x);
+    if (town.on) {
+      // (The top of the street is two ways, basketball and football: each has its own barrier, there only when he is near and it is not standing.)
+      let waits = false;
+      for (const [part, from, to] of [["hoops", 0, 45], ["field", -40, 0]] as const) {
+        const open = !!town.come[part] && town.there[part]?.() !== false, near = me.z > MEET.coral.out - 16 && (part === "hoops") === me.x >= 0;
+        const way = { axis: "z" as const, at: MEET.coral.out, side: 1 as const };
+        if (!open && !near) ungate("coral-" + part);
+        else gate("coral-" + part, now.scene, () => { const [a, b] = gateAcross((x, z) => free(x, z, []), way, from, to); return { ...way, from: a, to: b, y: groundY((a + b) / 2) }; }, open, now.night, dt);
+        waits ||= !open && near && Math.cos(me.heading) > 0.3;
+      }
+      town.hurry = waits;
+    }
     const shut = town.on && me.z > MEET.coral.out - 1 ? atEnd(!!town.come[beyond] && town.there[beyond]?.() !== false, performance.now()) : "over";
     if (shut !== "over" && leaves("coral", me.z)) me.z = MEET.coral.out + 0.01;
     // (Against a wall his legs go no faster than he does.)

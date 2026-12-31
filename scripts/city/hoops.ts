@@ -37,6 +37,7 @@ import { follows } from "./board-ride";
 import { FULL, NEAR } from "./people";
 import { softFor, softStreet, softly } from "./soft";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, waiter, waitSays, within } from "./town";
+import { across as gateAcross, gate, ungate } from "./road-gate";
 import { Body } from "./you-body";
 import { streetBall } from "./street-ball-play";
 import { him } from "./notice";
@@ -287,7 +288,7 @@ async function ready(id: Id | "coral" | null) {
     const from = new Error().stack?.split("\n")[3]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "";
     pieces.push([from, Math.round(ms)]);
     if (q.has("pieces")) console.log("piece", pieces.length, id, from, Math.round(ms), "ms, at", Math.round(performance.now() - t));
-  });
+  }, undefined, undefined, undefined, undefined, undefined, () => !!town.hurry);
   try {
     if (id === "coral") {
       await town.coral?.build(rest);
@@ -677,6 +678,23 @@ if (LIVE) {
         else (closed = waitSays(out.to, how)), ([me.x, me.z] = before), void ready(out.to);
       }
       // (Over only once Coral Street stands: town.ts waiter.)
+      // (A way that is not open is seen to be shut: road-gate.ts. Before it, what is being built is hurried.)
+      let waits = false;
+      if (town.on) {
+        const at = now, free = (x: number, z: number) => map.free(x, z);
+        if (at.id === "street") {
+          const open = town.there.coral?.() !== false, way = { axis: "z" as const, at: MEET.hoops.out, side: 1 as const };
+          gate("hoops-coral", at.scene, () => { const [from, to] = gateAcross(free, way); return { ...way, from, to }; }, open, night, dt);
+          waits ||= !open && me.z > MEET.hoops.out - 14 && Math.cos(me.heading) > 0.3;
+        } else ungate("hoops-coral");
+        at.street.exits.forEach((e) => {
+          const open = next?.id === e.to && !building, north = e.from.x1 - e.from.x0 > e.from.z1 - e.from.z0;
+          const way = north ? { axis: "z" as const, at: e.from.z0, side: 1 as const } : { axis: "x" as const, at: e.from.x1, side: -1 as const };
+          gate(at.id + "-" + e.to, at.scene, () => { const [from, to] = gateAcross(free, way, north ? e.from.x0 : e.from.z0, north ? e.from.x1 : e.from.z1); return { ...way, from, to }; }, open, night, dt);
+          waits ||= !open && Math.hypot(Math.max(e.from.x0 - me.x, 0, me.x - e.from.x1), Math.max(e.from.z0 - me.z, 0, me.z - e.from.z1)) < 14;
+        });
+        town.hurry = waits;
+      }
       const shut = town.on && now.id === "street" && me.z > MEET.hoops.out - 1 ? atEnd(town.there.coral?.() !== false, performance.now()) : "over";
       if (town.on && now.id === "street" && leaves("hoops", me.z)) {
         if (shut !== "over") me.z = MEET.hoops.out;

@@ -23,7 +23,7 @@ const BIG = 50;
  * anyway, a small piece between two of them only starves the work (Coral Street, on a test machine: not there after five minutes): a quarter of
  * the time between two, up to BIG; and after HURRY, BIG.
  */
-export function fitted(gave?: (ms: number) => void, least = 5, most = 10, late = 19, now: () => number = () => performance.now(), picture: () => Promise<void> = () => new Promise((ok) => void requestAnimationFrame(() => ok())), wait: (ms: number) => Promise<void> = (ms) => new Promise((ok) => void setTimeout(ok, ms))): () => Promise<void> {
+export function fitted(gave?: (ms: number) => void, least = 5, most = 10, late = 19, now: () => number = () => performance.now(), picture: () => Promise<void> = () => new Promise((ok) => void requestAnimationFrame(() => ok())), wait: (ms: number) => Promise<void> = (ms) => new Promise((ok) => void setTimeout(ok, ms)), hurry?: () => boolean): () => Promise<void> {
   const began = now();
   let since = began, room = least, last = -Infinity;
   return () => {
@@ -32,7 +32,7 @@ export function fitted(gave?: (ms: number) => void, least = 5, most = 10, late =
     gave?.(spent);
     return Promise.race([picture(), wait(LONGEST)]).then(() => {
       const t = now(), gap = t - last;
-      room = t - began > HURRY ? BIG : gap <= late ? Math.min(most, room + 1) : gap > 100 && gap < Infinity ? Math.min(BIG, Math.max(least, gap / 4)) : least;
+      room = t - began > HURRY || hurry?.() ? BIG : gap <= late ? Math.min(most, room + 1) : gap > 100 && gap < Infinity ? Math.min(BIG, Math.max(least, gap / 4)) : least;
       last = since = t;
     });
   };
