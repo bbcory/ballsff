@@ -24,7 +24,7 @@ import { bookHeat, cleanHeat, startOf } from "@/lib/rebuild/play/arcade";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { coachFront, frontWith } from "@/lib/rebuild/play/fronts";
 import { formationsOn, menOf, runsForms } from "@/lib/rebuild/play/men";
-import { fgGood, onsideGood, puntNet } from "@/lib/rebuild/play/kick";
+import { onsideGood, puntNet } from "@/lib/rebuild/play/kick";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
@@ -33,7 +33,7 @@ import { PlayField, type FieldPhase } from "./play-field";
 import { easeFor, JumpSettings, moveOn, sidesMode, starsIn, startRole, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
 import { kickPrefs, takes } from "@/lib/rebuild/play/kick-prefs";
-import { handFg, KICK_HAND, punt, XP_YARDS } from "@/lib/rebuild/play/kick-hand";
+import { fieldGoal, KICK_HAND, punt, XP_YARDS } from "@/lib/rebuild/play/kick-hand";
 import { fgWord, puntWord, xpWord } from "@/lib/career/nfl/engine/my-kick";
 import { ScoreBug } from "./hud";
 import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
@@ -325,7 +325,7 @@ export function JumpInGame({
           kpw={kpw}
           kac={kac}
           scene={{ kit, yl: 117 - far, who: { off, def } }}
-          onDone={(k) => answer(k ? (xp ? xpWord : fgWord)(handFg(far, kpw, kac, k).good) : null, null)}
+          onDone={(k) => answer(k ? (xp ? xpWord : fgWord)(fieldGoal(true)(far, kpw, kac, k).good) : null, null)}
         />
       </GameScreen>
     );
@@ -386,7 +386,7 @@ export function JumpInGame({
               setKicking(null);
               // No taps in time: the kicker does it himself (the engine's own roll).
               if (!k) return answer(kind, null);
-              if (kind === "fg") answer((KICK_HAND.on && arcade ? handFg : fgGood)(fg, Number(kpw), Number(kac), k).good ? "fg+" : "fg-", null);
+              if (kind === "fg") answer(fieldGoal(KICK_HAND.on && arcade)(fg, Number(kpw), Number(kac), k).good ? "fg+" : "fg-", null);
               else if (way) answer(puntWord(punt(way, Number(kpw), 100 - w.yl, k)), null);
               else answer(`punt:${Math.max(5, Math.min(75, puntNet(Number(kpw), k) + 5))}`, null);
             }}

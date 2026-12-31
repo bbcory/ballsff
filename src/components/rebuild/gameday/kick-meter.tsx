@@ -6,8 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { haptic } from "@/lib/haptics";
-import { fgGood, fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib/rebuild/play/kick";
-import { handFg, handWindow, punt, rangeWord, RING, strike, type Pull, type Punt, type PuntKind } from "@/lib/rebuild/play/kick-hand";
+import { fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib/rebuild/play/kick";
+import { fieldGoal, handWindow, punt, rangeWord, RING, strike, type Pull, type Punt, type PuntKind } from "@/lib/rebuild/play/kick-hand";
 
 import type { Kit } from "./draw";
 import { KickByHand } from "./kick-by-hand";
@@ -215,7 +215,7 @@ export function KickMeter({
           const was = f.t;
           f.t += dt;
           if (was === 0 && !swung) st.play("K", "kick", 0.5);
-          const res = kind === "fg" ? (byHand ? handFg : fgGood)(dist, kpw, kac, f.k) : null;
+          const res = kind === "fg" ? fieldGoal(byHand)(dist, kpw, kac, f.k) : null;
           const hit = punting ? puntOf(f.k) : null;
           const net = hit ? hit.gross : kind === "punt" ? puntNet(kpw, f.k) + 5 : 0;
           // (An extra point is over quickly: every touchdown has one.)
