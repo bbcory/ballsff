@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: next9, version: walktry, n: 4, sha: e33659c8b983a86299db283097330c68023a00bb, sha2: 256b355ea61364945cd2d2feffdc940165e0020b }
+          - { kind: kick, version: when, n: 1, sha: a2abe7e750658e3e459c495414bcb83fe2e0397a }
+          - { kind: kick, version: when, n: 2, sha: a2abe7e750658e3e459c495414bcb83fe2e0397a }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -193,6 +194,7 @@ jobs:
           cp tool/scripts/crash-rounds/kick/hits-way.html tool/scripts/crash-rounds/kick/hits-way.tsx app/scripts/film/
           (cd app && git apply ../tool/scripts/crash-rounds/kick/play.config.diff && (bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film.log" 2>&1 &))
           for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5741/hits-way.html && break; sleep 2; done
+          if [ "${{ matrix.version }}" = when ]; then bun tool/scripts/crash-rounds/kickwhen.ts 0 5741 "$RUNNER_TEMP/shots/when" 2>&1 | tee "$RUNNER_TEMP/tour.log"; pkill -f scripts/film/play.config.ts; exit 0; fi
           bun tool/scripts/crash-rounds/kick.ts 5741 "$RUNNER_TEMP/shots/kick" 2>&1 | tee "$RUNNER_TEMP/tour.log"
           pkill -f scripts/film/play.config.ts || true
           if [ -d app2 ]; then
