@@ -257,7 +257,7 @@ export const FIGURES: readonly FigureLook[] = [
   f("fisher", 58, "Minds two rods", [0.97, 1.12], "rail", "beanie", ["#ce9770", "#c9c6c0", NAVY, OLIVE, CREAM, INK], { shirt: "#8fd0cc" }, { stern: true }),
   f("nurse", 45, "Off night shift", [0.9, 1.04], "sitB", "bun", ["#9a6845", "#15110f", TEAL, TEAL, WHITE, WHITE], { shirt: CREAM }, { bare: true }),
   f("hooper", 24, "Got next game", [1.09, 0.92], "pocket", "short", ["#6f442d", "#15110f", "#4a6f9e", INK, CREAM, CORAL], { shirt: SUN }, { bare: true, shorts: true }),
-  f("painter", 29, "Sizes up walls", [0.98, 0.88], "fold", "back", ["#d5a27c", "#4f3322", CREAM, SLATE, TEAL, BRICK], { shirt: "#8fd0cc" }, { bare: true }),
+  f("painter", 29, "Sizes up walls", [0.98, 0.88], "fold", "back", ["#d5a27c", "#4f3322", CREAM, SLATE, "#d99a2b", BRICK], { shirt: "#8fd0cc" }, { bare: true }),
   f("mother", 37, "Counts the kids", [0.91, 0.98], "fold", "long", ["#7d4e34", "#241812", CREAM, BRICK, TEAL, SAND], { shirt: DENIM }, { bare: true }),
   f("busker", 50, "Between two songs", [0.99, 0.95], "sitB", "sun", ["#bd8157", "#77726c", INK, SAND, BROWN, BRICK], { shirt: "#1f8f95" }),
   f("teen", 14, "Pretends not looking", [0.87, 0.86], "pocket", "short", ["#ecc9b0", "#d9b878", "#6b5a8e", SLATE, WHITE, WHITE], { shirt: TEAL, head: "hood" }, { stern: true }),
