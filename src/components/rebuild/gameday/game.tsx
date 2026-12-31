@@ -31,6 +31,7 @@ import { onsideGood, puntNet } from "@/lib/rebuild/play/kick";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import { encodeOff, encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
+import { GRIP, WET_WORD } from "@/lib/rebuild/play/weather";
 import { TwoMinute } from "./two-minute";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
@@ -203,7 +204,7 @@ export function JumpInGame({
     const spot = !!game && spotlightMoment({ q: game.q, margin: game.score[0] - game.score[1], playoff: save.week >= 19 && save.week <= 22 });
     const off = spot ? litLineup(off0) : off0;
     const def = spot ? litLineup(def0) : def0;
-    const arc = arcade ? { arcade: startOf(cleanHeat(save.call?.heat), w.kind === "off" ? 0 : 1, 1, w.down, w.yl) } : {};
+    const arc = arcade ? { ...(save.call?.wet ? { grip: GRIP[save.call.wet] } : {}), arcade: startOf(cleanHeat(save.call?.heat), w.kind === "off" ? 0 : 1, 1, w.down, w.yl) } : {};
     // Who they are on defense: their coach, or your own call when it's your defense.
     const frontOn = (p: Play) => {
       if (!forms) return {};
@@ -310,6 +311,8 @@ export function JumpInGame({
   const home = save.teams[g.h];
   const away = save.teams[g.a];
   const two = !after && !done && phase === "pre" ? twoMinute(save, sess) : null;
+  // (Said before the first down he is asked about, and not again.)
+  const wetWord = arcade && snapNo === 0 && save.call?.wet ? <span className="jp-first-down mx-auto mt-2 block w-fit">{WET_WORD[save.call.wet]}</span> : null;
   const header = <ScoreBug late={two && (two.left || two.spike) ? <TwoMinute left={two.left} spike={two.spike} onTimeout={() => (update((s) => void timeoutCall(s, sess)), setTick((x) => x + 1))} onSpike={() => answer(encodeOff({ c: "inside", spike: true }), null)} /> : undefined} home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} bare={sheet === "book" && !after && !done && (w?.kind === "off" || w?.kind === "def")} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={leave} onSettings={() => setSettings((x) => !x)} />;
 
   // ---- the game is over
@@ -566,12 +569,14 @@ export function JumpInGame({
                 </div>
               )}
             </div>
-          ) : phase === "pre" && onDefense ? calling ? null : (
+          ) : phase === "pre" && onDefense ? calling ? wetWord : (
             <div className="mt-2 flex flex-col items-center gap-1">
+              {wetWord}
               <span className="jp-chip">Tap a defender to take him, drag to move him, then READY</span>
             </div>
           ) : phase === "pre" ? (
             <div className="mt-2 flex flex-col items-center gap-1">
+              {wetWord}
               <MotionTell sim={sim} />
               {!tray && shown && <span className="jp-chip">They&apos;re showing {LOOK_NAME[shown].toLowerCase()}</span>}
             </div>

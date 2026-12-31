@@ -4,6 +4,7 @@
  * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
+import { WET_WORD } from "@/lib/rebuild/play/weather";
 import { TwoMinute } from "@/components/rebuild/gameday/two-minute";
 import type { Press } from "@/lib/career/nfl/engine/session";
 import { takeLine } from "@/lib/rebuild/play/takes";
@@ -720,6 +721,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             <div className="mt-2 flex flex-col items-center gap-1">
               {atLine && <MotionTell sim={sim} />}
               {/* (The story's own line: at the line for his first snap, gone with the snap. Not in the huddle, where the run-out covers it.) */}
+              {arc && sess.reports.length === 0 && phase === "pre" && sess.wet && <span className="jp-first-down">{WET_WORD[sess.wet]}</span>}
               {arc && sess.reports.length === 0 && phase === "pre" && ask.note && <span className="jp-chip">{ask.note}</span>}
               {!tray && !(arc && gone && !atLine) && <span className="jp-chip">{down.task}</span>}
               {!arc && atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}

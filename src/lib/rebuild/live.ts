@@ -12,6 +12,7 @@
  * the rest to your coordinators (finishCall replays your calls, then lets them
  * decide), which means a game can't be restarted to try different calls.
  */
+import { wetOf } from "./play/weather";
 import { makeRng, mixSeed } from "../games/rng";
 import { lineupFrom } from "./depth";
 import { applyResult, beginWeek, depthOf, gamesInWeek, isPlayed, isUserGame, rosterOf, type RebuildSave } from "./season";
@@ -142,7 +143,8 @@ export function startCall(save: RebuildSave, mode: CallMode, /** He kicks extra 
   const g = userGameNow(save);
   if (!g) return null;
   beginWeek(save);
-  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}), ...(wise ? { w: 1 as const, ...(mode === "jump" || mode === "jumpoff" ? { tm: 1 as const } : {}) } : {}) };
+  const wet = wetOf(save.teams[g.h]?.nick ?? "", save.teams[g.a]?.nick ?? "");
+  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}), ...(wise ? { w: 1 as const, ...(mode === "jump" || mode === "jumpoff" ? { tm: 1 as const, ...(wet ? { wet } : {}) } : {}) } : {}) };
   const kicks = !!save.call.k;
   const m = (save.call.mode ?? mode) as CallMode;
   const side: 0 | 1 = g.h === save.team ? 0 : 1;
