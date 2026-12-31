@@ -67,7 +67,13 @@ const lookOf = (d: DefPlay | null | undefined): DefLook => (!d ? "zone" : d.pres
 function sideline(save: RebuildSave, s: CallSession, plays: PlayLog[]): string[] {
   const them = save.teams[s.side === 0 ? s.g.a : s.g.h];
   const out: string[] = [];
-  for (const p of plays) if (p.o === s.side && ["fg", "fgx", "punt", "xp", "xpx", "two", "twox", "safety", "turnover"].includes(p.k)) out.push(p.txt);
+  plays.forEach((p, i) => {
+    if (p.o !== s.side || !["fg", "fgx", "punt", "xp", "xpx", "two", "twox", "safety", "turnover"].includes(p.k)) return;
+    // (New look: a try after a score nobody else mentions says whose it was. Two kickers' lines alike read as one said twice.)
+    const before = arcadeOn() && (p.k === "xp" || p.k === "xpx" || p.k === "two" || p.k === "twox") ? plays[i - 1] : undefined;
+    const how = !before ? "" : before.k === "ko" || before.k === "punt" ? "Return touchdown. " : before.o !== s.side ? "Your defense scored. " : "";
+    out.push(how + p.txt);
+  });
   const all = drives(plays);
   // Their drive isn't over when the next thing you do is play defense on it.
   const going = s.game.waiting?.kind === "def";
