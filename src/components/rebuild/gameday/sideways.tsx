@@ -14,7 +14,7 @@ import { useBlocker } from "@tanstack/react-router";
 import type { Team } from "@/lib/rebuild/types";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { teamVars } from "../ui";
-import { flip, followPhone, onTurn, setTurnsAlone, turnedDelta, turnedStyle, turnedXY, turnsAlone, way } from "./turn";
+import { askTilt, flip, followPhone, onTurn, setTurnsAlone, tiltToAsk, turnedDelta, turnedStyle, turnedXY, turnsAlone, way } from "./turn";
 
 /** True when the screen is taller than wide, so the game is drawn turned. */
 export function isSideways(): boolean {
@@ -134,7 +134,7 @@ const onServer = () => false;
  */
 /** What the phone keeps free at both ends when it has turned the picture itself (turned by us, `turned` below says it). Nothing on a phone without a notch. */
 const SIDES = { "--side-l": "env(safe-area-inset-left, 0px)", "--side-r": "env(safe-area-inset-right, 0px)" } as CSSProperties;
-export function GameScreen({ className = "", style: given, team, leaveNote, extra, children }: { className?: string; style?: CSSProperties; /** Your team: the game is drawn on the page body, so its colors have to come along. */ team?: Team | undefined; /** What leaving costs, said in the pause menu. (Never ask in the app's own confirm box from in here: it opens underneath the game, so the button looks dead.) */ leaveNote?: string | undefined; /** More buttons in the pause menu. */ extra?: ReactNode; children: ReactNode }) {
+export function GameScreen({ className = "", style: given, team, leaveNote, extra, live, children }: { className?: string; style?: CSSProperties; /** Your team: the game is drawn on the page body, so its colors have to come along. */ team?: Team | undefined; /** What leaving costs, said in the pause menu. (Never ask in the app's own confirm box from in here: it opens underneath the game, so the button looks dead.) */ leaveNote?: string | undefined; /** More buttons in the pause menu. */ extra?: ReactNode; /** A game between two phones: nothing may stand in front of it. */ live?: boolean | undefined; children: ReactNode }) {
   const own = { ...SIDES, ...given };
   const style = team ? { ...teamVars(team), ...own } : own;
   const side = useSideways();
@@ -160,6 +160,19 @@ export function GameScreen({ className = "", style: given, team, leaveNote, extr
   };
   const root = useRef<HTMLDivElement>(null);
   useEffect(followPhone, []);
+  // iPhone's question about motion: only where the game lies turned (so the tilt can flip it), before the game gets going, with our own line first.
+  // Never in a game between two phones (`live`): that one can't stand still for it.
+  const [tilt, setTilt] = useState(false);
+  useEffect(() => {
+    if (!side || live) return;
+    let here = true;
+    void tiltToAsk().then((ask) => {
+      if (!here || !ask) return;
+      paused = true;
+      setTilt(true);
+    });
+    return () => void (here = false);
+  }, [side, live]);
   useEffect(() => (root.current ? lockEdges(root.current) : undefined), [mounted]);
   useEffect(() => {
     // Nothing behind the game scrolls or bounces while it's up.
@@ -204,6 +217,24 @@ export function GameScreen({ className = "", style: given, team, leaveNote, extr
     <PauseCtx.Provider value={pause}>
       <div ref={root} className={`rebuild fixed z-[1000] ${side ? "" : "inset-0"} ${className}`} style={turned} data-no-swipe-back data-no-pull>
         {children}
+        {tilt && !menu && (
+          <div className="absolute inset-0 z-[79] flex items-center justify-center bg-background/85" style={{ touchAction: "none" }}>
+            <div role="dialog" aria-label="Your phone's tilt" className="w-[min(340px,84%)] rounded-2xl border border-border bg-background p-4 text-center">
+              <p className="text-base leading-snug">Your phone's tilt flips the game to the way you hold it. You can say no.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  askTilt();
+                  paused = false;
+                  setTilt(false);
+                }}
+                className="mt-3 h-12 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        )}
         {menu && (
           <div className="absolute inset-0 z-[80] flex items-center justify-center bg-background/85" style={{ touchAction: "none" }}>
             {/* (Sideways there is no height to spare: what a game adds goes beside the buttons, and whatever still doesn't fit scrolls.) */}

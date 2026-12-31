@@ -95,11 +95,21 @@ export function askTilt() {
     () => void (asked = false),
   );
 }
-/** For the screens a game is started from: asks on the first tap there, never in the middle of a game. */
-export function askOnTap(): () => void {
-  const tap = () => askTilt();
-  window.addEventListener("click", tap, { once: true });
-  return () => window.removeEventListener("click", tap);
+/**
+ * Whether iPhone still has to be asked, and our own line should say what for first. Asked for no tap: where he said yes a moment ago it answers yes
+ * without a question, and only where it would have to show its question does this say true.
+ */
+export async function tiltToAsk(): Promise<boolean> {
+  const d = asks();
+  if (asked || !d?.requestPermission || !arcadeOn() || !read().auto || read().no) return false;
+  try {
+    const r = await d.requestPermission();
+    asked = true;
+    write({ no: r !== "granted" });
+    return false;
+  } catch {
+    return true;
+  }
 }
 /** "Turns with your phone" in the pause menu: on asks iPhone again, off keeps it as it lies. */
 export function setTurnsAlone(auto: boolean) {

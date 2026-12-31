@@ -543,7 +543,7 @@ export function OnlineMatch({
   }
 
   return (
-    <GameScreen team={mineT} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+    <GameScreen live team={mineT} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       {kicking && stage === "call" && !locked && (
         <KickMeter kind={fourth === "fg" ? "fg" : "punt"} dist={fg.dist} kpw={MATCH_KICKER.kpw} kac={MATCH_KICKER.kac} seconds={Math.max(4, Math.min(12, left))} onCancel={() => setKicking(false)} onDone={(k) => lockIn(k)} />
       )}

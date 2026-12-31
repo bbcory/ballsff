@@ -2,7 +2,6 @@
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
-import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -140,7 +139,6 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   useEffect(() => {
     if (view !== "player") setFirst(null);
   }, [view]);
-  useEffect(askOnTap, []);
   const [busy, setBusy] = useState(false);
   /** False once he has left (Back, a swipe): a step still running must not touch the screen. */
   const onScreen = useRef(true);
