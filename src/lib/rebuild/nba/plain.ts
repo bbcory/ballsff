@@ -23,7 +23,17 @@ const RULES: [RegExp, WordKey, (m: RegExpExecArray) => string][] = [
   [new RegExp(String.raw`^(.+) are over the cap, so what they take back is tied to what they send: up to ${$} for ${$} going out\.$`), "nba.match", (m) => `The ${m[1]} may take back up to ${m[2]} for the ${m[3]} they send.`],
   [new RegExp(String.raw`^(.+) would be locked under the (?:first|second) apron for the rest of the season`), "nba.hardcap", (m) => `This gives the ${m[1]} a payroll limit for the rest of the season.`],
 ];
+/** Why the other team says no, where the rule's words are a general manager's. */
+const ANSWERS: [RegExp, WordKey | undefined, (m: RegExpExecArray) => string][] = [
+  [new RegExp(String.raw`^(.+)'s contract \(${$}, (\d+) years\) is a cost to them, not an asset\.$`), undefined, (m) => `They don't want ${m[1]}'s salary: ${m[2]} for ${m[3]} more years is too much for how he plays. It counts against your offer.`],
+  [/^(.+) has a no-trade clause and won't waive it to come to you\. He's content where he is and you aren't a contender\.$/, "nba.ntc", (m) => `${m[1]} can say no to a trade, and he says no: he's happy there and your team isn't winning enough.`],
+  [/^(.+) would waive his no-trade clause for this\.$/, "nba.ntc", (m) => `${m[1]} can say no to a trade, but he would agree to this one.`],
+];
 export function plainWhy(line: string): Plain {
+  for (const [re, w, say] of ANSWERS) {
+    const m = re.exec(line);
+    if (m) return w ? { t: say(m), w } : { t: say(m) };
+  }
   for (const [re, w, say] of RULES) {
     const m = re.exec(line);
     if (m) return { t: say(m), w };
