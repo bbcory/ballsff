@@ -47,6 +47,20 @@ W.open = async (c: any) => {
   for (let i = 0; i < 20; i++) { await step(0); await new Promise((o) => setTimeout(o, 30)); }
   return W.look();
 };
+// (Which down of a watched game shows a long pass, or a field goal: the index to open it at.)
+W.find = (c: any) => {
+  KICKS.kickoffs = false; KICK_HAND.on = false;
+  const ask = footAsk(pack, c.pos, c.seed, "full"), s: any = openSession(ask, { arcade: true, rotate: true }), rng = makeRng(c.seed + 1);
+  for (let b = s.next(), i = 0; b && i < 250; i++) {
+    const fg = b.kicks?.some((k: any) => k.kind === "fg"), was = s.game.plays.length;
+    if (c.want === "fg" && fg) return { i, txt: JSON.stringify(b.kicks).slice(0, 120) };
+    s.done(autoDown(b.down, 0.6, rng));
+    const txt = String(s.game.plays.slice(was).map((x: any) => x.txt).join(" "));
+    if (c.want === "deep" && !b.kicks?.length && /pass|catch|to /i.test(txt) && Number(/(\d+)[- ]y/i.exec(txt)?.[1] ?? 0) >= 30) return { i, txt: txt.slice(0, 120) };
+    b = s.next();
+  }
+  return { none: true };
+};
 // Gameday's own screen: the coordinator plays until our fourth down.
 W.gameday = async (c: any) => {
   W.close(); W.errs.length = 0; for (const k of Object.keys(localStorage)) if (k !== "bb-arcade") localStorage.removeItem(k);

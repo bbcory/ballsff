@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: ab, version: next9, n: 1, sha: e33659c8b983a86299db283097330c68023a00bb, sha2: abd4c12c8bd06308b5b75b2c630df9ae5ea05d4b }
-          - { kind: ab, version: next9, n: 2, sha: e33659c8b983a86299db283097330c68023a00bb, sha2: abd4c12c8bd06308b5b75b2c630df9ae5ea05d4b }
+          - { kind: kick, version: quick-3, n: 1, sha: a2abe7e750658e3e459c495414bcb83fe2e0397a, sha2: e33659c8b983a86299db283097330c68023a00bb }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -195,6 +194,16 @@ jobs:
           for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5741/hits-way.html && break; sleep 2; done
           bun tool/scripts/crash-rounds/kick.ts 5741 "$RUNNER_TEMP/shots/kick" 2>&1 | tee "$RUNNER_TEMP/tour.log"
           pkill -f scripts/film/play.config.ts || true
+          if [ -d app2 ]; then
+            # (Frames: live's film server on 5742 beside the new one's on 5741, measured in turns.)
+            mkdir -p app2/scripts/film && cp tool/scripts/crash-rounds/kick/hits-way.html tool/scripts/crash-rounds/kick/hits-way.tsx app2/scripts/film/
+            [ -f app2/src/lib/rebuild/play/kick-hand.ts ] || echo 'export const KICK_HAND = { on: false };' > app2/src/lib/rebuild/play/kick-hand.ts
+            (cd app && PORT=5741 bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film.log" 2>&1 &)
+            (cd app2 && git apply ../tool/scripts/crash-rounds/kick/play.config.diff && (PORT=5742 bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film2.log" 2>&1 &))
+            for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5741/hits-way.html && curl -s -o /dev/null http://127.0.0.1:5742/hits-way.html && break; sleep 2; done
+            bun tool/scripts/crash-rounds/kickrate.ts 5742 5741 "$RUNNER_TEMP/shots/rate" 2>&1 | tee -a "$RUNNER_TEMP/tour.log"
+            pkill -f scripts/film/play.config.ts || true
+          fi
       - name: Next 9
         if: matrix.kind == 'next9'
         timeout-minutes: 75

@@ -10,6 +10,8 @@ const CASES: Case[] = [
   { name: "fg-bad-short-early", open: { pos: "QB", hand: "fg", seed: 5 }, pull: 70, let: 0.5 },
   { name: "fg-bad-aside", open: { pos: "QB", hand: "fg", seed: 5 }, aside: 90 },
   { name: "fg-simit", open: { pos: "QB", hand: "fg", seed: 5 }, simit: true },
+  { name: "fg-long", open: { pos: "WR", hand: "fg", seed: 11 } },
+  { name: "fg-long-crooked", open: { pos: "WR", hand: "fg", seed: 11 }, aside: 15 },
   { name: "gameday-fg", open: { seed: 3, hand: "fg" }, gameday: true },
   { name: "punt-real-speed", open: { pos: "QB", hand: "punt", seed: 5 }, real: true },
   { name: "xp", open: { pos: "QB", hand: "xp", seed: 5 } },
