@@ -363,6 +363,8 @@ export function progressLeague(save: RebuildSave): ProgressReport {
  * after progression, the player at each rank is nudged halfway back toward
  * the rating that rank had (at most 2 points). Stars stay as rare as they
  * started, while who the stars are keeps changing. Rookies are left alone.
+ * On the new overalls the whole correction is made at once, so a year's growth
+ * never piles up: who improved still passes who didn't, the league stays level.
  */
 function anchorLeague(save: RebuildSave) {
   for (const pos of Object.keys(STARTERS) as Pos[]) {
@@ -371,7 +373,8 @@ function anchorLeague(save: RebuildSave) {
     const ranked = save.players.filter((p) => p.p === pos && p.t >= 0).sort((a, b) => b.ovr - a.ovr);
     ranked.forEach((p, i) => {
       if (p.exp < 1 || i >= curve.length) return;
-      const step = Math.max(-2, Math.min(2, Math.round(((curve[i] as number) - p.ovr) * 0.5)));
+      const gap = (curve[i] as number) - p.ovr;
+      const step = save.ratings === 2 ? Math.round(gap) : Math.max(-2, Math.min(2, Math.round(gap * 0.5)));
       if (!step) return;
       applyChange(p, step, false);
       if (p.rh?.length) (p.rh[p.rh.length - 1] as [number, number])[1] = p.ovr;
@@ -386,7 +389,8 @@ export function ratingCurve(save: RebuildSave, pos: Pos): number[] {
     .filter((p) => p.p === pos && p.t >= 0)
     .map((p) => p.ovr)
     .sort((a, b) => b - a)
-    .slice(0, 32 * STARTERS[pos] * 2);
+    // New overalls: every roster spot is remembered, not only the two deep.
+    .slice(0, save.ratings === 2 ? undefined : 32 * STARTERS[pos] * 2);
 }
 
 // ---------------------------------------------------------------- retirements

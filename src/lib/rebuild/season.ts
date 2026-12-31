@@ -143,6 +143,8 @@ export interface RebuildSave {
   draft?: DraftState;
   /** The starting league's ratings by rank per position; progression keeps the league's shape near it. */
   normDist?: Partial<Record<Pos, number[]>>;
+  /** 2 = made on the new overalls (pack 8 on): the league is held to its first-day spread. Older saves have none. */
+  ratings?: 2;
   // ---- the franchise (Phase 4) ----
   /** Every coach in the league and in the pool. */
   coaches: Coach[];
@@ -396,6 +398,7 @@ export function initFranchise(save: RebuildSave, pack: RebuildPack) {
 
 /** First draft class from the pack's real board; later real names are kept for when their class is built. */
 function addClasses(save: RebuildSave, pack: RebuildPack) {
+  if (pack.v >= 8) save.ratings = 2;
   save.normDist = Object.fromEntries(POSITIONS.map((pos) => [pos, ratingCurve(save, pos)]));
   const y = save.season + 1;
   save.prospects = buildClass(save, y, pack.prospects?.[String(y)] ?? []);
@@ -859,7 +862,10 @@ export function teamOverall(save: RebuildSave, t: number, roster = rosterOf(save
   const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
   const off = 0.3 * r(l.QB) + 0.08 * r(l.RB[0]) + 0.27 * avg(l.WR.slice(0, 3).map(r)) + 0.08 * r(l.TE[0]) + 0.27 * avg([...l.OT, ...l.IOL].map(r));
   const def = 0.3 * avg([...l.EDGE, ...l.IDL].map(r)) + 0.2 * avg(l.LB.map(r)) + 0.35 * avg(l.CB.map(r)) + 0.15 * avg(l.S.map(r));
-  return { off: Math.round(off), def: Math.round(def), ovr: Math.round(0.53 * off + 0.47 * def) };
+  // New overalls count more players honestly, so twenty starters average closer together: spread from 70 so the
+  // best teams read about 89 and the worst about 70.
+  const k = (x: number) => Math.round(save.ratings === 2 ? Math.max(40, Math.min(99, 70 + (x - 70) * 1.27)) : x);
+  return { off: k(off), def: k(def), ovr: k(0.53 * off + 0.47 * def) };
 }
 
 /** Average age of the 22 starters (team select "roster age"). */
@@ -876,6 +882,7 @@ export function starterAge(save: RebuildSave, t: number): number {
 export function rebuildDifficulty(save: RebuildSave, t: number): number {
   const { ovr } = teamOverall(save, t);
   const age = starterAge(save, t);
-  const score = (84 - ovr) * 0.35 + (age - 26.5) * 0.6;
+  // The average team reads about 80 on the new overalls (84 on the old).
+  const score = (save.ratings === 2 ? (80 - ovr) * 0.28 : (84 - ovr) * 0.35) + (age - 26.5) * 0.6;
   return Math.max(1, Math.min(5, Math.round(2.5 + score)));
 }

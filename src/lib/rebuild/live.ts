@@ -291,7 +291,8 @@ export function winProb(margin: number, q: number, t: number, off: 0 | 1, yl: nu
 export function pregameEdge(save: RebuildSave, g: ScheduledGame): number {
   const h = teamOverall(save, g.h).ovr;
   const a = teamOverall(save, g.a).ovr;
-  return (h - a) * 0.9 + (g.po === 4 ? 0 : TUNE.homeEdge);
+  // (The new overalls' team numbers are spread 1.27 times as wide; a point of them is worth that much less.)
+  return (h - a) * (save.ratings === 2 ? 0.9 / 1.27 : 0.9) + (g.po === 4 ? 0 : TUNE.homeEdge);
 }
 
 /** Win probability after every play. */
