@@ -17,9 +17,13 @@ export const RATED = new Set<string>(["RB", "WR", "TE"]);
  * Is he rated? The positions above, and a corner of the builder since Dec 28, 2026 (`worth`): finished, he was hardly more than a rookie. A corner made before is as he was.
  */
 export const ratedAt = (pos: string, me?: Player & { worth?: number; solid?: boolean }): boolean => RATED.has(pos) || (pos === "CB" && me?.worth !== undefined) || ((pos === "LB" || pos === "S") && !!me?.solid);
-/** A linebacker or a safety of the builder in new games (`solid`, Dec 31, 2026): the whole of it, but only this share of a linebacker's way through a block and of a safety's hands on the ball. In full it was 24 tackles for loss and 14 interceptions a season. */
-export const SOLID = { shed: 0.5, ball: 0.5 };
-const some = (p: Player & { solid?: boolean }, key: AttrKey): number => (!p.solid ? 1 : p.p === "S" && key === "bsk" ? SOLID.ball : p.p === "LB" && (key === "rsh" || key === "str" || key === "bli") ? SOLID.shed : 1);
+/**
+ * A linebacker or a safety of the builder in new games (`solid`, Dec 31, 2026): his tackling whole, but only this share of a linebacker's way through a block, and of a safety's hands on the ball and the
+ * ground he covers. At half, over whole careers, a finished linebacker had 20 tackles for loss a season (best 37) and a finished safety 7 interceptions (best 16) and was All-Pro in 13 seasons of 19.
+ */
+export const SOLID = { shed: 0.2, ball: 0.15, zone: 0.4 };
+const some = (p: Player & { solid?: boolean }, key: AttrKey): number =>
+  !p.solid ? 1 : p.p === "S" ? (key === "bsk" ? SOLID.ball : key === "zon" ? SOLID.zone : 1) : p.p === "LB" && (key === "rsh" || key === "str" || key === "bli") ? SOLID.shed : 1;
 
 /**
  * A takeover: the ratings it is named after count this many points higher while it is on. (Only here, on top of what the game's own formulas and his
