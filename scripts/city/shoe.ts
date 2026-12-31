@@ -19,6 +19,8 @@ import { BENCH, shoeBench, shoeRoom, shoeSign, shoeWall, type Wall } from "./sho
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { BOX, COLS, DOES, PAIRS, ROWS, type Stand, WALL_Z, doing, feet, footTurn, hop, standOf, tapped } from "./shoe-wall";
 import { cityYou } from "./city-you";
+import { didToday } from "@/lib/city/coins";
+import { buyAndWear, isOwned, short } from "./shop-buy";
 
 /**
  * The room, opened inside `host` (a page of its own: shoe-page.ts; from the street: corner.ts). `has`: the hour and what he has on.
@@ -236,6 +238,7 @@ function putOn(next: number | null) {
   const up = !standing ? since > DOES.turn + DOES.up && doing(since, false) !== "sit" : doing(since, true) !== "sit";
   was = on;
   on = next;
+  if (next !== null) didToday("tried:shoes-on");
   const [a, m] = make(feet(own, on));
   a.root.position.copy(ath.root.position);
   a.root.rotation.y = TURN;
@@ -259,8 +262,22 @@ addEventListener("resize", build, { signal: off.signal });
 function label() {
   word.replaceChildren();
   const small = (t: string, c: string) => { const e = document.createElement("div"); e.textContent = t; e.style.cssText = `font-weight:600;font-size:12px;color:${c}`; return e; };
-  if (on === null) word.append("Tap a pair", small("Free to try, nothing is sold yet", "#cdd6e4"));
-  else word.append(PAIRS[on]!.name, small(`${PAIRS[on]!.coins} BB Coins`, "#f0b84a"), small("Tap again for your own", "#cdd6e4"));
+  if (on === null) word.append("Tap a pair", small("Free to try. Your coins live on this phone", "#cdd6e4"));
+  else {
+    const p = PAIRS[on]!, mine = isOwned(`shoe:${p.name}`);
+    word.append(p.name, small(mine ? "Yours" : `${p.coins} BB Coins`, "#f0b84a"), small("Tap again for your own", "#cdd6e4"));
+    const b = document.createElement("button");
+    b.style.cssText = "display:block;margin-top:6px;padding:8px 14px;border:0;border-radius:10px;background:#f0b84a;color:#14203a;font:800 14px system-ui,sans-serif;pointer-events:auto";
+    b.textContent = mine ? "Wear them" : `Buy · ${p.coins} coins`;
+    b.onclick = async () => {
+      const got = await buyAndWear({ id: `shoe:${p.name}`, name: p.name, set: p.set }, p.coins, (o) => ({ ...o, ...p.set }));
+      if (got === "short") b.textContent = short(p.coins);
+      else if (got === "not kept") b.textContent = "This phone isn't keeping anything just now.";
+      else if (mine) b.textContent = "On your feet";
+      else label();
+    };
+    word.append(b);
+  }
 }
 label();
 const ray = new THREE.Raycaster(), at = new THREE.Vector2();

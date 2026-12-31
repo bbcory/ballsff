@@ -81,6 +81,7 @@ import { heard as lifeHeard } from "./life";
 import { OUT, OUT_CSS, SIGN_TOP } from "./out";
 import { keepCut, keptCut } from "./keep-cut";
 import { didToday, heardToday } from "@/lib/city/coins";
+import { buyAndWear, isOwned, short, wearKept } from "./shop-buy";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, waiter, wayTo, within as tellWithin } from "./town";
 /** Feet more round everybody for him on the skateboard. */
 const BOARD_ROOM = 0.7;
@@ -1373,8 +1374,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     for (const piece of rack.pieces) {
       const b = document.createElement("button");
       const on = wears(wear, piece);
+      const id = piece.drip?.id ?? `shoe:${piece.name}`, mine = isOwned(id);
       b.style.cssText = `flex:1 1 30%;min-width:0;padding:7px 6px;border:2px solid ${on ? "#f0b84a" : "transparent"};border-radius:10px;background:rgba(14,34,54,.86);color:#fff;font:700 13px system-ui,sans-serif;line-height:1.3;-webkit-tap-highlight-color:transparent`;
-      b.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${piece.shown};margin-right:5px"></span>${piece.name}<br><span style="font-weight:600;font-size:11px;color:#f0b84a">${piece.coins} BB Coins</span><br><span style="font-weight:600;font-size:10px;opacity:.75">${on ? "On him" : "Tap to try on"}</span>`;
+      b.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${piece.shown};margin-right:5px"></span>${piece.name}<br><span style="font-weight:600;font-size:11px;color:#f0b84a">${mine ? "Yours" : `${piece.coins} BB Coins`}</span><br><span style="font-weight:600;font-size:10px;opacity:.75">${on ? "On him" : mine ? "Tap to wear" : "Tap to try on"}</span>`;
       b.onclick = async () => {
         if (dressing || !now.you) return;
         dressing = true;
@@ -1384,6 +1386,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
           await now.you.dress();
           sound.life("cloth", 0, 0.05);
           didToday("tried:drip-on");
+          if (mine) await wearKept((o) => puton(o, piece));
         } catch (e) {
           wear = was;
           tell("trying on: " + String((e as Error)?.stack ?? e).slice(0, 300));
@@ -1393,8 +1396,23 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       };
       shelf.append(b);
     }
+    // (What he has on from this rack and hasn't bought: one button for it.)
+    for (const piece of rack.pieces) {
+      const id = piece.drip?.id ?? `shoe:${piece.name}`;
+      if (isOwned(id) || !wears(wear, piece)) continue;
+      const b = document.createElement("button");
+      b.style.cssText = "flex-basis:100%;padding:9px;border:0;border-radius:10px;background:#f0b84a;color:#14203a;font:800 14px system-ui,sans-serif";
+      b.textContent = `Buy ${piece.name} · ${piece.coins} coins`;
+      b.onclick = async () => {
+        const got = await buyAndWear({ id, name: piece.name, set: piece.set }, piece.coins, (o) => puton(o, piece));
+        if (got === "short") b.textContent = short(piece.coins);
+        else if (got === "not kept") b.textContent = "This phone isn't keeping anything just now.";
+        else cards(rack);
+      };
+      shelf.append(b);
+    }
     const note = document.createElement("div");
-    note.textContent = "Trying on is free. Nothing is sold yet.";
+    note.textContent = "Trying on is free. Your coins live on this phone.";
     note.style.cssText = "flex-basis:100%;text-align:center;font:600 10px system-ui,sans-serif;color:#fff;opacity:.8;text-shadow:0 1px 2px #000";
     shelf.append(note);
   };

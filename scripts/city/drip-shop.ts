@@ -1,5 +1,5 @@
 /**
- * City · DRIP SHOP from the inside (a trial; nothing in the app, nothing sold). The room as a place to stand in, the three racks and what
+ * City · DRIP SHOP from the inside (a trial; sold for BB Coins only, shop-buy.ts). The room as a place to stand in, the three racks and what
  * hangs on them, the way in from the street and out again. Pure: no drawing. Feet; the room's own middle of the doorway is (0, 0), the
  * back wall at z = -18, the walls at x = -11 and 11. The room is looked into from the door's side, like a doll's house.
  */
@@ -32,7 +32,7 @@ export const OUT_AT: [number, number, number] = [outX(-39.35), -39.35, Math.PI /
 
 export interface Piece {
   name: string;
-  /** In BB Coins. Shown; nothing is sold yet. */
+  /** In BB Coins (the approved table: hat 90, tee 120, legs 180, shoes 240 to 420, hoodie 360, jacket 840). */
   coins: number;
   /** What it changes of what he wears. */
   set: Partial<Outfit>;
@@ -50,7 +50,7 @@ export interface Rack {
   zone: { x0: number; x1: number; z0: number; z1: number };
   pieces: readonly Piece[];
 }
-/** A piece of the shop's first collection, with its price. (The prices are this trial's: nothing is sold yet.) */
+/** A piece of the shop's first collection, with its price. */
 const drip = (id: string, coins: number): Piece => {
   const d = DRIP_ONE.find((p) => p.id === id);
   if (!d) throw new Error("not in the collection: " + id);
@@ -59,18 +59,18 @@ const drip = (id: string, coins: number): Piece => {
 export const RACKS: readonly Rack[] = [
   {
     name: "Tops", x: -7.6, z: -7, zone: { x0: -11, x1: -6.4, z0: -11.8, z1: -2.2 },
-    pieces: [drip("drip1-first", 90), drip("drip1-night", 95), drip("drip1-pool", 180), drip("drip1-tide", 110), drip("drip1-splash", 80), drip("drip1-harbor", 260)],
+    pieces: [drip("drip1-first", 120), drip("drip1-night", 120), drip("drip1-pool", 360), drip("drip1-tide", 120), drip("drip1-splash", 120), drip("drip1-harbor", 840)],
   },
   {
     name: "Legs", x: 7.6, z: -7, zone: { x0: 6.4, x1: 11, z0: -11.8, z1: -2.2 },
-    pieces: [drip("drip1-lane", 140), drip("drip1-dock", 170), drip("drip1-lap", 100)],
+    pieces: [drip("drip1-lane", 180), drip("drip1-dock", 180), drip("drip1-lap", 180)],
   },
   {
     name: "Shoes", x: 0, z: -5.2, zone: { x0: TABLE.x0 - 2.3, x1: TABLE.x1 + 2.3, z0: TABLE.z0 - 2.3, z1: TABLE.z1 + 2.3 },
     pieces: [
-      { name: "Runners", coins: 220, shown: "#f0b84a", set: { shoes: "runner", shoe: "#f0b84a", shoeB: "#27324f", sole: "#f4f4f0" } },
+      { name: "Runners", coins: 240, shown: "#f0b84a", set: { shoes: "runner", shoe: "#f0b84a", shoeB: "#27324f", sole: "#f4f4f0" } },
       { name: "High tops", coins: 300, shown: "#e8735a", set: { shoes: "hightop", shoe: "#e8735a", shoeB: "#f4f4f0", sole: "#f4f4f0" } },
-      { name: "Boots", coins: 240, shown: "#8a5a34", set: { shoes: "boots", shoe: "#8a5a34", shoeB: "#3a2a1c", sole: "#2a211a" } },
+      { name: "Boots", coins: 320, shown: "#8a5a34", set: { shoes: "boots", shoe: "#8a5a34", shoeB: "#3a2a1c", sole: "#2a211a" } },
     ],
   },
 ];
