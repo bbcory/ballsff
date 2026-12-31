@@ -169,7 +169,12 @@ export function collegeRole(w: HoopsWorld, p: CareerPlayer, earn = false): Role 
   const yr = new Map(c.squad.map((m) => [m.id, m.yr]));
   const edge = c.promise === "start" && c.wk <= 6 ? 3 : c.promise === "minutes" && c.wk <= 9 ? 2 : 0;
   const r = roleOn(p, squadPlayers(w), { trust: c.tr.hc * 0.75 + c.tr.ac * 0.25, edge: edge - waits(w) + (c.boost ?? 0) + (c.yr - 1) * 0.9 + (earn ? earnedOf(w) * EARN.rating : 0), years: (id) => ((yr.get(id) ?? 2) - 1) * 0.9, label: (id) => YEAR[yr.get(id) ?? c.yr] ?? "", floor: c.tr.hc < 25 ? 0.04 : 0.1 });
-  return { ...r, depth: r.depth.map((d) => (d.me ? { ...d, year: YEAR[c.yr] ?? "" } : d)) };
+  const depth = r.depth.map((d) => (d.me ? { ...d, year: YEAR[c.yr] ?? "" } : d));
+  // (A three-star waiting at a big program doesn't start on ratings alone: the man ahead of him has to go down or be sat first.)
+  if (!r.starter || c.opened || !waits(w)) return { ...r, depth };
+  const at = depth.findIndex((d) => d.me);
+  if (at === 0 && depth.length > 1) [depth[0], depth[1]] = [depth[1]!, depth[0]!];
+  return { starter: false, share: Math.min(r.share, WAIT.share), depth, place: Math.max(2, r.place) };
 }
 
 function newSquad(w: HoopsWorld, p: CareerPlayer, s: number, stay: boolean): Mate[] {

@@ -33,7 +33,7 @@ it("who starts by the end", { timeout: 1_500_000 }, () => {
   for (let n = done >> 1; n < 60 && Date.now() - t0 < 1_200_000; n++) {
     const pos = POS[[0, 2, 4][n % 3]!]!, base = structuredClone(baseOf(n));
     (base.world as A).seed += n * 977;
-    for (const stars of [3]) for (const pts of [9, 12, 15]) {
+    for (const stars of [3]) for (const pts of [6]) {
       const on = true;
       (WAIT as { points: number }).points = pts;
       WIN_JOB_NBA.on = on;

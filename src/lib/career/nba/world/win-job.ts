@@ -22,7 +22,7 @@ export const mostEarned = (stars: number): number => (stars >= 5 ? 6 : stars >= 
 const dice = (seed: number, key: string) => makeRng(mixSeed(seed, key));
 
 /** A three-star at one of the best programs waits behind the older men as a freshman: rating points taken off his standing there. */
-export const WAIT = { stars: 3, top: 25, points: 6 } as const;
+export const WAIT = { stars: 3, top: 25, points: 6, share: 0.45 } as const;
 
 /** Rating points camp gives him: more stars, better odds of more. */
 export function campLift(seed: number, key: string, stars: number): number {
