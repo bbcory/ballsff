@@ -198,7 +198,7 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
         {blocked ? (
           <p className="text-center text-[13px] text-muted-foreground">{home ? "Online play isn't open to everyone yet. You can still join a friend's game with their code." : "Connecting"}</p>
         ) : (
-          <div className="rx-quiet">
+          <div className="rx-quiet" data-four={drill && sport === "nfl" ? "" : undefined}>
             {(
               [
                 [Dumbbell, "Practice", () => need((t) => gameStart(soloStart(sport, { ...teamOf(sport, t)!, name: teamOf(sport, t)!.nick }, "Practice"), () => onStart({ kind: "practice", sport, team: t })))],
