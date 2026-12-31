@@ -83,8 +83,10 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
   const warm = new THREE.PointLight("#ffc46a", 9, 7, 1.6);
   warm.position.set(0.7, 2.3, 0);
   scene.add(warm);
+  /** The pair is shown a little bigger than it was made: the cut at the ankle is in the room's measure, so it grows with them. */
+  const BIG = 1.3;
   const turn = new THREE.Group();
-  turn.scale.setScalar(1.3);
+  turn.scale.setScalar(BIG);
   scene.add(turn);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   function fit() {
@@ -95,7 +97,7 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     // (Upright the colours take the lower part: the bench sits in the upper.)
     cam.setViewOffset(w, h, 0, w > h ? 0 : h * 0.08, w, h);
     // (The whole pair is in the picture however it is turned; from a little above, so the laces are seen.)
-    const far = Math.max(7.5, 4.8 / cam.aspect);
+    const far = Math.max(7.5, 5.5 / cam.aspect);
     cam.position.set(0, 0.6 + far * 0.34, far);
     cam.lookAt(0, 0.6, 0);
     cam.updateProjectionMatrix();
@@ -139,10 +141,10 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     const edge = part(new THREE.TorusGeometry(1, 0.2, 10, 32).rotateX(Math.PI / 2), o.shoeB);
     edge.scale.set(rx, Math.min(rx, rz), rz);
     edge.position.set(c.x, top, c.z);
-    const tongue = part(new THREE.CapsuleGeometry(rx * 0.55, rz * 0.7, 4, 12), o.shoe);
-    tongue.scale.set(1, 1, 0.35);
-    tongue.rotation.x = 0.5;
-    tongue.position.set(c.x, top + rz * 0.12, c.z + rz * 0.95);
+    const tongue = part(new THREE.CapsuleGeometry(rx * 0.5, rz * 0.35, 4, 12), o.shoe);
+    tongue.scale.set(1, 1, 0.3);
+    tongue.rotation.x = 0.8;
+    tongue.position.set(c.x, top + rz * 0.04, c.z + rz * 0.95);
     return [lining, edge, tongue];
   }
   /** His pair as `o` paints it: the man standing, and everything over the ankle cut away. */
@@ -164,7 +166,7 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     const at = a.bones[BI.footp]!.getWorldPosition(new THREE.Vector3()).add(a.bones[BI.footn]!.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
     a.root.position.set(-at.x, 0, -at.z - 0.15);
     const top = o.shoes === "hightop" || o.shoes === "boots" ? 0.8 : 0.46;
-    const cut = [new THREE.Plane(new THREE.Vector3(0, -1, 0), top)];
+    const cut = [new THREE.Plane(new THREE.Vector3(0, -1, 0), top * BIG)];
     for (const mesh of m.meshes) for (const mat of [(mesh as THREE.Mesh).material].flat()) Object.assign(mat, { side: THREE.DoubleSide, clippingPlanes: cut });
     a.root.updateMatrixWorld(true);
     const shoes = new THREE.Group();
@@ -184,7 +186,7 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
 
   // The Doctor himself, behind his bench; he says one line as you come in.
   const who = appearanceOf({ id: "sole-doctor", ht: 72, wt: 190 } as Parameters<typeof appearanceOf>[0]);
-  const doc = new Athlete(6, who.build, "arcade", true);
+  const doc = new Athlete(4.9, who.build, "arcade", true);
   const coat = { body: DOCTOR.topA, edge: DOCTOR.topB, ink: DOCTOR.topB, word: "", num: "", name: "", shoe: DOCTOR.shoe, accent: DOCTOR.shoeB, sole: DOCTOR.sole, sock: "#ffffff" };
   const doctor = withPaint([DOCTOR], () => makeHero(doc, { ap: who, build: who.build, gear: gearOfOutfit(DOCTOR), kit: coat, level: 1, seed: 11 } as Parameters<typeof makeHero>[1]));
   keep(doctor as unknown as { dispose(): void });
@@ -194,7 +196,7 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     doc.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: k === 0, clock: k / 60, seed: 0.7 } as Parameters<Athlete["move"]>[0]);
     doc.finish(still, 1 / 60, k === 0);
   }
-  doc.root.position.set(-0.85, -2.8, -1.8);
+  doc.root.position.set(-1.05, -2.9, -2.1);
   scene.add(doc.root);
   const hello = shell.appendChild(document.createElement("div"));
   hello.style.cssText = "position:absolute;left:84px;right:16px;top:max(12px,env(safe-area-inset-top));padding:12px 14px;border-radius:14px;background:#fffdf6;color:#1b2740;text-align:center;font:800 16px system-ui,sans-serif;pointer-events:none;transition:opacity .4s";
