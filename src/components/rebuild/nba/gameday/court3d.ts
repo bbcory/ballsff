@@ -38,6 +38,7 @@ import { ComesIn } from "./comes-in";
 import { habitBody } from "./habits";
 import { boardAt, boardSwing, hardness, LET, offBoard } from "./off-board";
 import { Duo } from "./duo";
+import { Clear5 } from "./clear5";
 import { type Ending, NightEnd } from "./night-end";
 import { Landing } from "./landing";
 import { TakeoverFloor, Trails } from "./takeover-floor";
@@ -2226,6 +2227,7 @@ export class Court3D {
   private lit: { team: 0 | 1; n: number } | null = null;
   /** Two men sharing it (duo.ts): after a big basket, a block, a foul drawn. */
   private readonly duo = new Duo();
+  private readonly clear5 = new Clear5();
   private alone: Bit | null = null;
   private shared(sim: HoopSim, i: number, n: number, often: number, alone: Bit | null = null): boolean {
     const a = sim.ents[i];
@@ -2971,7 +2973,9 @@ export class Court3D {
         // (Where the game goes on without a stop the ball changes hands and nobody is put anywhere: they keep the room they had.)
         this.snap || (this.swing <= dt && !(sim.arc?.rules as { flow?: boolean } | undefined)?.flow),
       );
-      at.forEach((p, i) => Object.assign(this.rigs[i]!.aside, { x: p.x, z: p.z, vx: this.room.by[i]!.x, vz: this.room.by[i]!.z }));
+      // (Five on five: what that leaves inside each other after a shot, clear5.ts.)
+      const more = this.clear5.step(sim.ents.map((e, i) => ({ x: this.wx(e.x) + at[i]!.x, z: this.wz(e.y) + at[i]!.z, up: e.z, vx: this.wx(e.x + e.vx) - this.wx(e.x) + this.room.by[i]!.x, vz: this.wz(e.y + e.vy) - this.wz(e.y) + this.room.by[i]!.z, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i), out: !!e.down || e.shot?.kind === "dunk" })), dt, this.snap);
+      at.forEach((p, i) => Object.assign(this.rigs[i]!.aside, { x: p.x + more[i]!.x, z: p.z + more[i]!.z, vx: this.room.by[i]!.x, vz: this.room.by[i]!.z }));
       this.together(sim, dt, holder);
       this.checks(sim, dt);
     }
