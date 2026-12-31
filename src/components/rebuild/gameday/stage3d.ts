@@ -5456,11 +5456,13 @@ export class Stage {
   private group: { of: PlaySim; id: string; spots: GroupSpot[]; from: number; /** Who has begun, and when. */ done: Map<string, number>; /** Everybody else: where each goes to be out of the picture. */ off: Map<string, { x: number; y: number }> } | null = null;
   /** What they have done together in this game already. */
   private readonly shared = new Set<string>();
+  /** Up the field (+1) or down it: where they are looked at from. From the back of the end zone they scored in, whichever side is yours: from the field one saw the backs of all who came running. */
+  private lens = (sim: PlaySim): 1 | -1 => (sim.result?.defTd ? -1 : 1);
   /** Everybody who isn't in it: off out of the picture, or to the side of it. Whatever he is doing: one who had something of his own to finish stood right before them. */
   private outOfShot(sim: PlaySim) {
     const g = this.group;
     if (g?.of !== sim || !g.id || !g.spots[0] || this.over > 11) return;
-    const xs = g.spots.map((q) => q.x), [a, b] = [Math.min(...xs), Math.max(...xs)], mid = { x: (a + b) / 2, y: g.spots[0].y }, way = this.cam.side >= 0 ? 1 : -1, td = sim.result?.defTd ? "d" : "o";
+    const xs = g.spots.map((q) => q.x), [a, b] = [Math.min(...xs), Math.max(...xs)], mid = { x: (a + b) / 2, y: g.spots[0].y }, way = this.lens(sim), td = sim.result?.defTd ? "d" : "o";
     for (const e of sim.ents) {
       const r = this.rigs.get(e.id);
       if (!r?.real || r.lying || (e.pose === "down" && !r.risen) || g.spots.some((q) => q.id === e.id)) continue;
@@ -5489,7 +5491,7 @@ export class Stage {
       const fan = (x: Ent, k: Rig) => ({ id: x.id, x: k.spot[0], y: k.spot[1], wt: k.about(x).wt });
       const free = sim.ents.flatMap((x) => { const k = this.rigs.get(x.id); return x !== star && x.side === td && k?.real && (x.pose !== "down" || k.risen) && !k.lying ? [fan(x, k)] : []; });
       // (He runs out a step or two: it is where he comes to stand. And it is looked at from the back of the end zone, once the picture has swung round.)
-      const on = Math.min(1, 2.5 / (Math.hypot(star.vx, star.vy) * 0.35 || 1)) * 0.35 * Math.exp(-this.over * 2), him = fan(star, o), way = this.cam.side >= 0 ? 1 : -1;
+      const on = Math.min(1, 2.5 / (Math.hypot(star.vx, star.vy) * 0.35 || 1)) * 0.35 * Math.exp(-this.over * 2), him = fan(star, o), way = this.lens(sim);
       [him.x, him.y] = [clamp(him.x + star.vx * on, 1, FIELD_W - 1), him.y + star.vy * on];
       // (Flat on the grass he is where his body is: that is yards from where he left his feet, and there he gets up.)
       const lies = flat ? o.hipsAt() : null;
@@ -5508,7 +5510,7 @@ export class Stage {
     if (g.from < 0 && g.spots.length === 2 && this.over > 1.3 && (DUO[g.id]?.[0] ?? 1) < 0.8) {
       const [p, q] = g.spots as [GroupSpot, GroupSpot], [k, l] = [this.rigs.get(p.id)!, this.rigs.get(q.id)!], fan = (c: Rig, id: string) => ({ id, x: c.spot[0], y: c.spot[1], wt: 230 });
       const apart = Object.fromEntries(Object.entries(DUO).filter(([, [near]]) => near >= 0.8).map(([id, [near, side]]) => [id, [(near + 0.1) * k.tall, side * 2 * k.tall] as const]));
-      const next = pairFor(fan(k, p.id), [fan(l, q.id)], { x: k.spot[0], y: k.spot[1] + (this.cam.side >= 0 ? 10 : -10) }, FIELD_W, k.about(sim.byId.get(p.id)!).seed, this.when(sim, k), apart, this.shared);
+      const next = pairFor(fan(k, p.id), [fan(l, q.id)], { x: k.spot[0], y: k.spot[1] + this.lens(sim) * 10 }, FIELD_W, k.about(sim.byId.get(p.id)!).seed, this.when(sim, k), apart, this.shared);
       if (next) (g.id = next.id), (g.spots = next.spots), this.shared.add(next.id);
     }
     // (Only those whose hands or chests must meet can miss each other. The others begin when one of them stands there, however late: he may have to get up first.)
@@ -6283,7 +6285,9 @@ export class Stage {
     const g = this.group;
     if (g && g.id && !snap && g.of === this.sim && g.of.result && !this.ended) {
       const tall = this.rigs.get(g.spots[0]!.id)?.tall ?? 2;
-      want = { ...want, ...shotOf(g.spots, tall, this.camera.fov, this.camera.aspect), ahead: 0, speed: 5, rate: 3.4, orbit: Math.PI + Math.sin(this.over * 0.9) * 0.1 };
+// (Whose ball it is next is told a picture before the next down is there: the side stays till then, or that one picture is from behind them.)
+      const side = this.cam.side < 0 ? -1 : 1, front = this.lens(g.of) === side;
+      want = { ...want, ...shotOf(g.spots, tall, this.camera.fov, this.camera.aspect), flip: side < 0, ahead: 0, speed: 5, rate: 3.4, orbit: (front ? Math.PI : 0.12) + Math.sin(this.over * 0.9) * (front ? 0.1 : 0.06) };
     }
     // (The Lot: off to the fence, up it and a flip off it. The camera goes with him: fence-cam.ts.)
     let at: ReturnType<Rig["hipsAt"]> = null;
