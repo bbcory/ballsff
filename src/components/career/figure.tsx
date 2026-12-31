@@ -7,8 +7,10 @@ import type { PlayerView, Shot } from "./player3d-view";
 
 /** True while a game or a drill is up: the menus' player is taken down so the game has the phone's graphics to itself. */
 export const FiguresOff = createContext(false);
+/** True while a full screen lies over the menus' player: he stays, nothing of him is drawn. */
+export const FiguresStill = createContext(false);
 /** The last picture of him, by who he is: the next screen shows it until its own is lit, so he never goes dark in between. */
-const lastOf = new Map<string, string>();
+const lastOf = new Map<string, { pic: string; key: string }>();
 /**
  * One man handed on from screen to screen. Building him takes most of a second, on a phone more, and each screen used to build its own: he was
  * dark at the start of every one. When a screen goes, its man waits a moment for the next to take him; if none does, he is thrown away.
@@ -52,12 +54,16 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
   const slot = `${player.sport}|${player.id}|${shot}`;
   const slotNow = useRef(slot);
   slotNow.current = slot;
-  const [before, setBefore] = useState(() => lastOf.get(slot) ?? null);
   const drag = useRef<number | null>(null);
+  const still = useContext(FiguresStill);
   const down = useRef<{ x: number; y: number; t: number } | null>(null);
   const gear = player.gear[outfit] ?? {};
   // Everything his looks depend on, so he's only rebuilt when one of them changes.
   const key = JSON.stringify([player.id, player.sport, player.last, player.num, player.body, player.look, gear, colors, helmet]);
+  const keyNow = useRef(key);
+  keyNow.current = key;
+  // (Only a picture of him as he is now: after new clothes in the City the old one would show the wrong man.)
+  const [before, setBefore] = useState(() => (lastOf.get(slot)?.key === key ? lastOf.get(slot)!.pic : null));
 
   useEffect(() => {
     const el = box.current;
@@ -101,7 +107,7 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
       const pic = v.keep();
       if (pic) {
         if (lastOf.size > 6) lastOf.clear();
-        lastOf.set(slotNow.current, pic);
+        lastOf.set(slotNow.current, { pic, key: keyNow.current });
         hand(v, canvas, sport);
       } else {
         v.dispose();
@@ -135,6 +141,10 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, key]);
   useEffect(() => view.current?.look(shot), [shot, state]);
+  useEffect(() => {
+    if (still) view.current?.halt();
+    else view.current?.goOn();
+  }, [still, state]);
   // Something about him changed: he turns once, so the change is seen from all sides.
   const seen = useRef(turn);
   useEffect(() => {
