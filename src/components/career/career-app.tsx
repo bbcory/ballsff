@@ -1,5 +1,6 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { loadCareer } from "@/lib/career/store";
 import { longAgo, noteSeen, STALE_GAME } from "@/lib/back-after";
 import { AWAY, previously, recordFor } from "@/lib/career/previously";
 import { takeVisit } from "@/components/use-one-popup";
@@ -310,6 +311,13 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const nextGame = now.todos.find((t) => t.kind === "game");
   /** The City, from any button or result of his career. */
   const openCity = () => (haptic("light"), setCity(true));
+  // (The City can write this save itself: "Keep it" in the barber's chair. Then it is read again first, or the next thing he did was refused and lost.)
+  const movedInTown = async () => {
+    const now = await loadCareer(sport, slot).catch(() => null);
+    if (!now || now.updated <= save.updated) return false;
+    again();
+    return true;
+  };
   /** What he answered out in the City comes home with him. */
   const heard = () => {
     const got = fromTown(kit, save);
@@ -650,16 +658,20 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             onBack={() => {
               setCity(false);
               setFromCity(false);
-              heard();
+              void movedInTown().then((moved) => !moved && heard());
             }}
             onGo={(game) => {
               setCity(false);
+              void movedInTown().then((moved) => {
+              // (Read again: he is on his page with the same thing to do.)
+              if (moved) return;
               heard();
               const t = game ? now.todos.find((x) => x.kind === "game") : next;
               if (!t) return;
               setFromCity(true);
               if (drills(t)) void practise(t);
               else start(t);
+              });
             }}
           />
         </Suspense>
