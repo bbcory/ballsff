@@ -11,6 +11,7 @@ import { kickUnit } from "@/components/rebuild/gameday/kick-unit";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import { cue, planReturn, returnStep, SET, type Man, type ReturnKick, type Told } from "@/components/rebuild/gameday/kick-return";
 import { breaksDown } from "@/components/rebuild/gameday/kick-cover";
+import { KickTalk } from "@/components/rebuild/gameday/kick-talk";
 import { FOOT_AT, HOLDER_FACES, holderSpot, kickerSpot } from "@/components/rebuild/gameday/kick-team";
 import { arcadeFootball } from "@/components/rebuild/athlete/football-set";
 import { want } from "@/components/rebuild/athlete/packs";
@@ -191,6 +192,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
         </span>
         <span className="jump-slam jp-result bg-background/90 px-4 py-1.5 font-display text-[1.7rem] uppercase leading-none text-foreground">{call ? said(kick, call === "over") : what(kick)}</span>
         {name && !call && <span className="jp-chip">{name}</span>}
+        {call === "over" && <KickTalk kick={kick} />}
       </span>
       <span className="pointer-events-none absolute bottom-[calc(.75rem+var(--safe-bottom,0px))] right-4 rounded-md bg-background/80 px-2 py-1 text-[13px] text-muted-foreground">Tap to skip</span>
     </button>
