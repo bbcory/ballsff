@@ -342,7 +342,7 @@ export function KickMeter({
           <span className="rounded-2xl bg-background/85 px-4 py-2 text-base font-semibold">Loading the field…</span>
         </div>
       )}
-      {byHand && there && step !== "done" && <KickByHand title={title ?? (kind === "punt" ? "Punt" : xp ? "Extra point" : `${dist}-yard field goal`)} note={kind === "fg" && !xp ? rangeWord(dist, kpw) : undefined} room={kind === "fg" ? handWindow(dist, kac) : undefined} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} choices={kind === "punt" ? PUNTS : undefined} choice={way} onChoose={(c) => setWay(c as PuntKind)} />}
+      {byHand && there && step !== "done" && <KickByHand kind={kind === "punt" ? "punt" : xp ? "xp" : "fg"} title={title ?? (kind === "punt" ? "Punt" : xp ? "Extra point" : `${dist}-yard field goal`)} note={kind === "fg" && !xp ? rangeWord(dist, kpw) : undefined} room={kind === "fg" ? handWindow(dist, kac) : undefined} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} choices={kind === "punt" ? PUNTS : undefined} choice={way} onChoose={(c) => setWay(c as PuntKind)} />}
       <div className={`${byHand ? "hidden " : ""}relative w-full rounded-2xl border border-border ${wide ? "max-w-[320px] p-3" : "max-w-sm p-4"} transition-opacity duration-300 ${has3d ? "bg-background/85 backdrop-blur-md" : "bg-background"} ${step === "done" && has3d ? "pointer-events-none opacity-0" : ""}`}>
         <div className="flex items-baseline justify-between">
           <div className="font-display text-2xl">{kind === "fg" ? `${dist}-yard field goal` : kind === "onside" ? "Onside kick" : "Punt"}</div>

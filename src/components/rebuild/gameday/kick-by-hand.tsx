@@ -6,10 +6,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { haptic } from "@/lib/haptics";
 import { pullOf, RING, type Pull } from "@/lib/rebuild/play/kick-hand";
-import { kicksTaken, ringTime, tookKick } from "@/lib/rebuild/play/kick-prefs";
+import { kicksTaken, ringTime, tookKick, type KickKind } from "@/lib/rebuild/play/kick-prefs";
+import { KickCard } from "./kick-words";
 import { localDelta, localXY } from "./sideways";
 
 export function KickByHand({
+  kind,
   title,
   note,
   room,
@@ -24,6 +26,7 @@ export function KickByHand({
   choices?: readonly (readonly [string, string])[] | undefined;
   choice?: string | undefined;
   onChoose?: ((c: string) => void) | undefined;
+  kind: KickKind;
   /** "47-yard field goal", "Extra point". */
   title: string;
   /** Under it, before the pull: whether he can get there from here. */
@@ -172,11 +175,12 @@ export function KickByHand({
           opacity={wound ? 1 : 0}
         />
       </svg>
-      <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
+      <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-2 px-3">
         <span className="rounded-2xl bg-background/85 px-4 py-2 text-center">
           <span className="block font-display text-xl">{title}</span>
           {note && !wound && <span className="block text-base font-semibold">{note}</span>}
         </span>
+        <KickCard kind={kind} />
       </div>
       {first && !wound && (
         <div className={`pointer-events-none absolute right-0 flex w-1/2 justify-center ${choices ? "bottom-[calc(5.5rem+var(--safe-bottom,0px))]" : "bottom-[calc(1.5rem+var(--safe-bottom,0px))]"}`}>
