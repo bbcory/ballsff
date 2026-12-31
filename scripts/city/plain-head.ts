@@ -120,6 +120,16 @@ function lineAt(a: number): number {
   const [[a0, y0], [a1, y1]] = [LINE[i - 1]!, LINE[i]!];
   return y0 + ((y1 - y0) * (a - a0)) / (a1 - a0);
 }
+/**
+ * The courts' cap, let out to go round one of these heads: they are bigger than the doll's it was cut for, and only
+ * the peak showed. A point of it from the middle of the head (x, y, z); the peak keeps its length, moved out with it.
+ */
+export function letOut(x: number, y: number, z: number): [number, number, number] {
+  if (y < -0.3) return [x, y, z];
+  const peak = z > 0.6 || z < -0.62;
+  return [x * 1.2, y * 1.35, peak ? z + Math.sign(z) * 0.1 : z * 1.2];
+}
+
 /** A cap of hair from the crown to the line. `out`: how far off the skull; `from`, `to`: which part of the way down (1 = the line). */
 function hairCap(out: number, from: number, to: number, curl: number): THREE.BufferGeometry {
   const half = [0, 0.45, 0.8, 1.05, 1.22, 1.4, 1.52, 1.95, 2.3, 2.72, Math.PI];
