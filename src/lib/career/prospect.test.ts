@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { CareerSave, CareerSport, GameResult } from "./contract";
 import { act, askFor, finishGame, newCareer, simGame, type Kit } from "./core";
-import { nameAfterCollege, nameLine, nameOf, nightOf, OPEN, PROSPECT, starsFrom } from "./prospect";
+import { nameAfterCollege, nameLine, nameOf, nightOf, OFFERS_NEW, OPEN, PROSPECT, starsFrom } from "./prospect";
 import { startAt } from "./start-at";
 import { newsOf } from "./week";
 
@@ -15,6 +15,8 @@ beforeAll(async () => {
   kits.nfl = { engine: ne.engine!, world: nw.world!, scenes: [] };
   kits.nba = { engine: be.engine!, world: bw.world!, scenes: [] };
 }, 60_000);
+// (This file is the rule of Dec 28: the newer offers rule (offers.test.ts, more-games.test.ts) stays off here.)
+OFFERS_NEW.on = false;
 const SPORTS = ["nba", "nfl"] as const, BACK = ["bluechip", "smalltown", "latebloomer", "coachkid"];
 const look = { skin: "#8d5524", head: "a", face: {}, hair: { style: "short", color: "#111111" }, beard: { style: "none", color: "#111111" }, shape: {}, tattoos: {} };
 const make = (k: Kit, sport: CareerSport, origin: string, arcade: boolean, build = 0) =>

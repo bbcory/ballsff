@@ -8,6 +8,7 @@
  *
  * What it keeps is one line of text in `tale.notes`: "base.season".
  */
+import { mixSeed } from "@/lib/games/rng";
 import type { CareerSave, SeasonLine, Stage } from "../contract";
 import type { Scene } from "../story/types";
 import type { Moment, TalePack, TaleState } from "./types";
@@ -99,6 +100,8 @@ export interface Season {
   g: number;
   /** How much of the season has gone by, by the calendar, when that is more than his games say (weeks out hurt). */
   p?: number;
+  /** The story's step at its first game. */
+  from?: number;
   skip: number;
   won: number;
   st: number;
@@ -143,6 +146,8 @@ export const AT_ONCE = 3;
 // ---------------------------------------------------------------- what is true
 
 const said = (s: CareerSave, y: number, ...k: string[]) => s.facts.some((f) => f.s === y && k.includes(f.k));
+/** Has this season ended? Basketball files last season's "season.over" under the new year, so only one from after its first game counts. */
+const ended = (s: CareerSave, d: Season) => d.from !== undefined && s.facts.some((f) => f.k === "season.over" && f.s === d.y && f.at > d.from!);
 export function truth(s: CareerSave, d: Season): { role: RoleNow; team: TeamNow; is: Lately[] } {
   const star = d.ovr >= STAR || [d.y, d.y - 1].some((y) => said(s, y, "allstar", "allpro", "mvp"));
   // (Off the bench is what he is told last; with nothing said, how he has been starting.)
@@ -258,13 +263,14 @@ export function stepSeason(packs: readonly TalePack[], save: CareerSave, now: { 
       if (skipped) over = was;
       const next = { ...was, ovr: o.ovr ?? was.ovr }, go = opensNext(s, next), ch = go ? LEAGUE[Math.min(LEAGUE.length - 1, LEAGUE.indexOf(was.ch) + 1)]! : was.ch;
       d = { ...next, y: now.season, n: was.n + 1, ch, since: go && ch !== was.ch ? was.n + 1 : was.since, got: go && ch !== was.ch ? 0 : was.got, slots: [], g: 0, p: 0, skip: 0, extra: 0, was: { y: was.y, n: was.n, ch: was.ch, came: was.slots.filter((x) => x.by && x.by !== "-").length, holes: skipped ? [] : holesOf(s, was), skipped } };
+      delete d.from;
     } else d = { y: now.season, n: 1, ch: "chair", since: 1, got: 0, slots: [], g: 0, skip: 0, won: 0.5, st: 0.5, best: o.ovr ?? 0, ovr: o.ovr ?? 0, th: {}, had: {} };
     if (!d.slots.length) d = begin(packs, s, d);
   }
   const games = o.games ?? 0;
   if (games) {
     const k = 1 - Math.pow(s.sport === "nfl" ? 0.8 : 0.93, games);
-    d = { ...d, g: d.g + games, skip: d.skip + (games > 1 ? games : 0), won: d.won + ((o.won ? 1 : 0) - d.won) * k, st: d.st + ((o.started ? 1 : 0) - d.st) * k };
+    d = { ...d, from: d.from ?? s.story.step, g: d.g + games, skip: d.skip + (games > 1 ? games : 0), won: d.won + ((o.won ? 1 : 0) - d.won) * k, st: d.st + ((o.started ? 1 : 0) - d.st) * k };
   }
   const part = packs.map((k) => k.part?.(s)).find((x) => x !== undefined);
   if (part) d = { ...d, p: Math.round(part * 1000) / 1000 };
@@ -273,12 +279,15 @@ export function stepSeason(packs: readonly TalePack[], save: CareerSave, now: { 
   return { save: s, ...(over ? { over } : {}) };
 }
 
+/** So many steps of a career with nothing told: two or three weeks of football, or of basketball. */
+const DRY = { nfl: 7, nba: 12 } as const;
 const EXTRA = 4;
 /** How far it is, and has it begun. */
 const gone = (s: CareerSave, d: Season) => Math.max(d.p ?? 0, d.g / GAMES[s.sport]);
 /** The places whose time has come. */
 function come(s: CareerSave, d: Season): Slot[] {
-  const over = said(s, d.y, "season.over"), part = over ? 2 : Math.min(0.999, gone(s, d)), on = d.g > 0 || (d.p ?? 0) > 0.02;
+  // (Basketball can end a season without saying so under its own year: there the last game of the schedule opens June.)
+  const over = ended(s, d) || (s.sport === "nba" && gone(s, d) >= 1), part = over ? 2 : Math.min(0.999, gone(s, d)), on = d.g > 0 || (d.p ?? 0) > 0.02;
   return d.slots.filter((x) => (x.beat === "summer" ? !on : on && part >= x.at));
 }
 /** The place that is due now: the newest one. Older ones that stayed empty are given up (they are holes); of the two in summer, and in June, either. */
@@ -319,6 +328,16 @@ export function gate(packs: readonly TalePack[], s: CareerSave, ready: (m: Momen
     const thin = d.n > 1 && slot.at >= 0.34 && d.slots.filter((x) => x.by && x.by !== "-").length + (d.extra ?? 0) < THIN && d.slots.filter((x) => x.by?.includes(".spare.")).length < 2;
     const spare = !take && late >= OPENS && thin ? all.filter((m) => m.tag.filler && !m.tag.then && !s.tale!.seen[m.id] && ready(m) && suits(m, t)) : [];
     for (const m of take ?? spare) mine.add(m.id);
+  }
+  // Weeks of a season with nothing in them: when nothing else could take a place just now, one of the spares (spare.ts). The arcade look's only: the old one has none.
+  if (!mine.size && d.g > 0 && gone(s, d) < 1 && !ended(s, d)) {
+    const last = Math.max(0, ...Object.values(s.tale!.seen).map((x) => x.at), ...Object.values(s.story.seen).map((x) => x.at));
+    if (s.story.step - last >= DRY[s.sport]) {
+      // Each career meets them in an order of its own.
+      const could1 = all.filter((m) => m.tag.filler && !m.tag.then && !s.tale!.seen[m.id] && ready(m) && suits(m, t));
+      const spare = could1.sort((x, y) => mixSeed(s.seed, x.id) - mixSeed(s.seed, y.id))[0];
+      if (spare) mine.add(spare.id);
+    }
   }
   return (m) => {
     if (!m.tag) return true;

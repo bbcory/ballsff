@@ -416,6 +416,8 @@ export interface GameAsk {
   mode: GameMode;
   level: Level;
   seed: number;
+  /** A school game in the new look: the school rules (basketball: five fouls, a four-minute overtime in high school). */
+  five?: true;
   player: CareerPlayer;
   us: Side;
   them: Side;
@@ -518,6 +520,8 @@ export interface GuysView {
 export interface GameResult {
   /** Career: the game's `where`, kept for a night played without its screen. */
   where?: string;
+  /** Career: who it was against, kept the same way (the season's page names its best night). */
+  foe?: string;
   mode: GameMode;
   won: boolean;
   score: [number, number];
@@ -745,6 +749,8 @@ export interface SeasonView {
   /** Where the team stands, in a line, and a short table if there is one. */
   standing: string;
   table?: { name: string; ab: string; rec: string; me?: boolean }[];
+  /** High school's colleges, those with an offer first (new offers rule): shown as a board in place of the plain table. */
+  board?: { name: string; c: string; offer: boolean; word: string; sub?: string; me?: boolean }[];
   /** What that table is, when it isn't the standings. */
   tableName?: string;
   /** The depth chart at his position, first to last. He is always on it; `at` is his place when it isn't the next one down. */

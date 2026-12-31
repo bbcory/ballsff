@@ -94,6 +94,8 @@ W.pics = async (pos: string, take: string, g: number, k0: number, times: number[
       let side = 0;
       st.look.render = (...x: Any[]) => {
         if (!side) return;
+        // (`on` = game: as one sees it in the game, from the playing camera.)
+        if (on === "game") return draws(...x);
         const c = st.camera, man = on ? st.rigs.get(sim.ents.find((e: Any) => e.role === on || e.id === on)?.id)?.root.position : null, men = sim.ents.filter((e: Any) => e.role.startsWith("OL")).map((e: Any) => st.rigs.get(e.id).root.position), mx = men.reduce((a: number, p: Any) => a + p.x, 0) / men.length, mz = men.reduce((a: number, p: Any) => a + p.z, 0) / men.length;
         c.clearViewOffset?.();
         c.fov = side === 1 ? 34 : 40;
@@ -103,7 +105,11 @@ W.pics = async (pos: string, take: string, g: number, k0: number, times: number[
         if (man) ((c.fov = 36), c.position.set(man.x + (side === 1 ? 4.6 : -1.5), side === 1 ? 1.7 : 4.2, man.z + (side === 1 ? 2.6 : 5.6)), c.lookAt(man.x, 0.75, man.z));
         c.updateProjectionMatrix();
         c.updateMatrixWorld(true);
+        // (Only the men of that tackle: the others stand in the way.)
+        const his = on && man ? [...st.rigs.values()].find((r: Any) => r.root.position === man)?.doing ?? "" : "", away: THREE.Object3D[] = [];
+        if (/^(tk|sack|ly|rb)/.test(his)) for (const r of st.rigs.values()) if (r.root.visible && r.doing.replace(/[bcd]$/, "") !== his.replace(/[bcd]$/, "")) (away.push(r.root), (r.root.visible = false));
         draws(...x);
+        for (const o of away) o.visible = true;
       };
       let seen = 0, since = 0;
       for (let i = 0; i < 900 && left.length; i++) {

@@ -11,6 +11,8 @@
 import * as THREE from "three";
 import { glassOnly, repainted } from "@/components/rebuild/glass";
 import type { Kit } from "@/components/rebuild/gameday/draw";
+import { coralSky } from "../../../../scripts/city/coral-sky";
+import { palm } from "../courts/houses";
 import { Board } from "../courts/board";
 import { Sheet } from "../courts/kit";
 import {
@@ -25,7 +27,6 @@ import {
   mixed,
   People,
   roll,
-  sky,
   leaveOut,
   solid,
   star,
@@ -36,6 +37,7 @@ import {
   type Person,
 } from "../courts/kit";
 import type { FieldPieces, FieldPlace, FieldSize } from "./field-scene";
+import { type House, houses } from "./lot-houses";
 import { byDay, six } from "./six";
 
 const NIGHT_HAZE = col("#2a1f52");
@@ -651,6 +653,8 @@ export function make(
   /** Where somebody sits on a car: the spot, and which way he faces. */
   const seats: [number, number, number, number][] = [];
   const pics = new Sheet();
+  /** With the arcade's look the houses are real ones (lot-houses.ts); without it, the blocks they were. */
+  const row: House[] = [];
   for (const s of [-1, 1]) {
     // A chain-link fence right at the sideline, in play (posts and rails here, the link further down); with the fence
     // left out, a rope on short posts. Cars nosed in behind the people; then the pavement, the shops, flats above.
@@ -677,6 +681,27 @@ export function make(
         box(heads, 0.16, 0.6, 1.2, col("#fff4d8"), cx - s * 7.6, 2.6, z + dz, { glow: true });
         box(lamp, 0.16, 0.5, 1.1, col("#ff3a30"), cx + s * 7.6, 2.9, z + dz, { glow: true });
       }
+      if (S) {
+        // Glass in the cabin and four wheels under the body (they were bare blocks). Flat panes and short drums: all in the one shape.
+        const glass = by("#22304e", "#9cc8e6");
+        /** A pane that looks along (nx, nz), its middle at (x, z), `half` to each side, from y0 up to y1. */
+        const pane = (x: number, z2: number, nx: number, nz: number, half: number, y0: number, y1: number) =>
+          hard.quad(V(x - nz * half, y0, z2 + nx * half), V(x + nz * half, y0, z2 - nx * half), V(x + nz * half, y1, z2 - nx * half), V(x - nz * half, y1, z2 + nx * half), bk.at(glass, x, y1, z2, nx, 0.3, nz));
+        if (van) {
+          pane(cx - s * 7.52, z, -s, 0, 2.6, 3.4, 5.1);
+          for (const e of [-1, 1]) pane(cx - s * 5, z + e * 3.22, 0, e, 1.7, 3.5, 5.0);
+        } else {
+          pane(cx - s * 2.82, z, -s, 0, 2.5, 3.8, 5.25);
+          pane(cx + s * 4.82, z, s, 0, 2.5, 3.8, 5.25);
+          for (const e of [-1, 1]) for (const d of [-1.75, 1.75]) pane(cx + s * 1 + d, z + e * 2.92, 0, e, 1.55, 3.85, 5.2);
+        }
+        for (const e of [-1, 1])
+          for (const d of [-4.8, 4.8]) {
+            hard.add(new THREE.CylinderGeometry(1.25, 1.25, 0.7, 10, 1, true).rotateX(Math.PI / 2), bk.lit(col("#15151c")), at(cx + d, 1.25, z + e * 3.1));
+            hard.add(new THREE.CircleGeometry(1.25, 10).rotateY(e > 0 ? 0 : Math.PI), bk.lit(col("#15151c")), at(cx + d, 1.25, z + e * 3.45));
+            hard.add(new THREE.CircleGeometry(0.6, 8).rotateY(e > 0 ? 0 : Math.PI), bk.lit(col("#b9c0cc")), at(cx + d, 1.25, z + e * 3.47));
+          }
+      }
       // Somebody on the hood, somebody on the roof.
       seats.push([cx - s * 5.2, van ? 3.9 : 2.0, z + (rnd() - 0.5) * 2, -s * (Math.PI / 2)]);
       if (rnd() < 0.6)
@@ -692,7 +717,16 @@ export function make(
     for (let i = 0, z = NEAR + 40; z > FAR - 70; z -= 60, i++) {
       const tall = 44 + ((i * 7 + (s > 0 ? 3 : 0)) % 4) * 15;
       const wall = col(["#3b2a36", "#2d2f44", "#44313a", "#2a2a3e"][(i + (s > 0 ? 1 : 0)) % 4]!);
-      box(hard, 64, tall, 58, D ? col(["#b7805f", "#8c9fb4", "#cfae86", "#a3705f"][(i + (s > 0 ? 1 : 0)) % 4]!) : wall, s * (SHOP + 32), tall / 2, z, { r: 0.4 });
+      if (S) row.push({ i, x: s * SHOP, z, turn: s > 0 ? 0 : Math.PI, tall });
+      if (S) {
+        // Behind the row, pale with distance, a second one (its floors as bands), and a palm on the pavement between two houses, where no sign stands out.
+        const back = 74 + ((i * 29) % 5) * 9;
+        box(hard, 40, back, 66, by("#1d1a3a", "#a9bdd4"), s * (SHOP + 130), back / 2, z - 30, { r: 0.4 });
+        const band = bk.at(by("#2b2850", "#8aa0c0"), s * (SHOP + 110), back / 2, z - 30, -s, 0, 0), [bx, z0, z1] = [s * (SHOP + 109.8), z - 30 - s * 29, z - 30 + s * 29];
+        for (let y = 18; y < back - 6; y += 11) hard.quad(V(bx, y - 1.7, z0), V(bx, y - 1.7, z1), V(bx, y + 1.7, z1), V(bx, y + 1.7, z0), band);
+        if (i % 2 === (s > 0 ? 1 : 0)) palm(hard, bk, roll(900 + i * 2 + s), s * (WALK + 6), z + 30, 34 + ((i * 3) % 4) * 3, -s * 0.35);
+      }
+      else box(hard, 64, tall, 58, D ? col(["#b7805f", "#8c9fb4", "#cfae86", "#a3705f"][(i + (s > 0 ? 1 : 0)) % 4]!) : wall, s * (SHOP + 32), tall / 2, z, { r: 0.4 });
       const face = s * (SHOP - 0.4);
       // Its front: a lit window with what is inside, a door, its name in neon.
       pics.put(
@@ -712,7 +746,7 @@ export function make(
         10.2,
         z,
       );
-      for (let f = 0; f < Math.floor((tall - 18) / 11); f++)
+      for (let f = 0; !S && f < Math.floor((tall - 18) / 11); f++)
         for (let w = 0; w < 5; w++)
           if (rnd() < 0.34)
             box(
@@ -783,7 +817,10 @@ export function make(
   box(hard, 22, 9, 8, col("#d8d2c2"), -H * 0.5, 5.6, NEAR + 18, { r: 0.6 });
   box(lamp, 12, 3.4, 0.3, col("#ffe2a8"), -H * 0.5, 6.4, NEAR + 13.9, { glow: true });
   box(hard, 13, 0.3, 3.6, col("#b23a48"), -H * 0.5, 8.6, NEAR + 12.4);
-  for (let i = 0; i < 5; i++) {
+  if (S) for (let i = 0; i < 7; i++) row.push({ i: i * 2 + 1 + (i % 2), x: -180 + i * 60, z: NEAR + 71, turn: -Math.PI / 2, tall: 55 + ((i * 5) % 4) * 11 });
+  const signs = S ? houses(row, { hard, lamp, bk, day: D, lite, keep }) : null;
+  if (signs) g.add(signs);
+  for (let i = 0; !S && i < 5; i++) {
     box(hard, 74, 44 + (i % 3) * 14, 50, by("#2d2f44", "#9aa6b6"), -150 + i * 76, 27, NEAR + 96, { r: 0.4 });
     box(lamp, 42, 8, 0.3, col("#ffd28a").multiplyScalar(0.8), -150 + i * 76, 5.4, NEAR + 70.6, {
       glow: true,
@@ -896,7 +933,7 @@ export function make(
   headMesh.frustumCulled = false;
   headM.color.setScalar(0.12);
   g.add(glow, headMesh);
-  for (const m of [hardMesh, picMesh, glow, headMesh]) leaveOut(m.material as THREE.Material, leave);
+  for (const m of [hardMesh, picMesh, glow, headMesh, ...(signs ? [signs] : [])]) leaveOut(m.material as THREE.Material, leave);
   const air: THREE.Object3D[] = [];
   if (!lite && !D) {
     air.push(
@@ -1130,18 +1167,22 @@ export function make(
   );
   g.add(people.group);
   g.add(
-    sky(
+    coralSky(
       {
-        low: by("#3a2452", "#ffcf8c"),
-        mid: by("#1d1946", "#78abdf"),
-        high: by("#090920", "#2459a8"),
+        low: by("#3a2452", "#ffd9a6"),
+        mid: by("#1d1946", "#8cc4ee"),
+        high: by("#090920", "#2f6cc0"),
         orb: D ? SUN : [0.5, 0.42, -0.72],
         orbC: D ? col("#ffe2ac") : col("#cfd6ff").multiplyScalar(0.9),
-        orbSize: 0.0016,
-        stars: lite || D ? 0 : 0.8,
-        clouds: D,
+        lit: by("#2a2c50", "#fff2dc"),
+        belly: by("#12142c", "#a8b8d8"),
+        much: 0.45,
       },
+      t,
       keep,
+      { value: D ? 1 : 0 },
+      { value: 0.9996 },
+      3,
     ),
   );
 
@@ -1154,9 +1195,11 @@ export function make(
     ownGround: true,
     // Lower than the hour's, so every man throws a shadow long enough to see.
     sun: D ? SUN : [-34, 42, 26],
-    dust: 0x8a8894,
+    dust: D ? 0xe6cfa6 : 0x8a8894,
     play(x, z) {
       u.uPlay.value.set(x, z);
+      // (The people's heads follow the ball.)
+      people.watch(x, z);
     },
     setKit(kit) {
       const key = `${kit.ez}|${kit.ezName}|${kit.own?.c}|${kit.own?.name}|${kit.oc}`;
@@ -1178,6 +1221,7 @@ export function make(
     event(ev, at) {
       // A touchdown: every car's headlights and the floods. A big hit: the lights jolt and everybody starts. On fire:
       // the pools of light go to embers for as long as it is hot (ten seconds a time; the game says when it starts).
+      if (ev === "td" || ev === "sack" || ev === "truck" || ev.startsWith("ko:")) people.react(ev === "td" ? 1 : ev === "sack" ? 3 : 2);
       if (ev === "td") td = 3.2;
       else if (ev === "sack" || ev === "truck" || ev.startsWith("ko:")) {
         hit = 1;

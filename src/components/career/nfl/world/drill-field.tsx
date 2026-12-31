@@ -11,6 +11,7 @@ import { heroLook } from "@/lib/career/hero-look";
 import { drillScore } from "@/lib/career/nfl/world/drills";
 import { haptic } from "@/lib/haptics";
 import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
+import { painted } from "@/components/rebuild/gameday/painted-field";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import type { Stage } from "@/components/rebuild/gameday/stage3d";
 import type { Player } from "@/lib/rebuild/types";
@@ -37,15 +38,33 @@ function sledge(): THREE.Object3D {
   box(2.7, 0.14, 0.18, 0, 0.55, -0.45, steel), box(2.5, 0.12, 0.3, 0, 0.1, -2.1, steel);
   return g;
 }
+/** 225 pounds: a bar with two plates a side, along x, its middle in his hands. And the bench it belongs to. */
+function barbell(): THREE.Object3D {
+  const g = new THREE.Group(), steel = new THREE.MeshLambertMaterial({ color: "#b9bfc6" }), iron = new THREE.MeshLambertMaterial({ color: STEEL });
+  const rod = (r: number, w: number, x: number, m: THREE.Material) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 18), m);
+    (b.rotation.z = Math.PI / 2), (b.position.x = x), g.add(b);
+  };
+  rod(0.035, 2.4, 0, steel);
+  for (const s of [-1, 1]) rod(0.3, 0.09, s * 0.92, iron), rod(0.3, 0.09, s * 1.03, iron), rod(0.055, 0.06, s * 1.11, steel);
+  return g;
+}
+function bench(): THREE.Object3D {
+  const g = new THREE.Group(), pad = new THREE.MeshLambertMaterial({ color: PAD }), steel = new THREE.MeshLambertMaterial({ color: STEEL });
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    b.position.set(x, y, z), g.add(b);
+  };
+  box(0.42, 0.12, 1.5, 0, 0.5, 0, pad);
+  for (const z of [-0.6, 0.6]) box(0.5, 0.08, 0.1, 0, 0.05, z, steel), box(0.1, 0.44, 0.1, 0, 0.24, z, steel);
+  for (const x of [-0.55, 0.55]) box(0.09, 1.2, 0.09, x, 0.6, -0.7, steel);
+  return g;
+}
 const free = (o: THREE.Object3D) =>
   o.traverse((x) => {
     const m = x as THREE.Mesh;
     if (m.isMesh) m.geometry.dispose(), (m.material as THREE.Material).dispose();
   });
-
-/** A drawn field for as long as the real one is on its way (a slow phone: many seconds), or if it never comes: sky in his color, grass and lines. Never a dark screen. */
-const painted = (c: string) =>
-  [`linear-gradient(to bottom, color-mix(in oklab, ${c} 55%, #5b7ba8) 0 27%, #eef2f4 27% 27.5%, transparent 27.5%)`, "repeating-linear-gradient(to bottom, transparent 0 8.7%, rgb(255 255 255 / 0.7) 8.7% 9%)", "repeating-linear-gradient(to bottom, #3f8a35 0 9%, #4a9a3e 9% 18%)"].join(", ");
 
 /** The field behind the buttons. What goes on is read from `now` every picture. */
 interface Now { scene: Scene; t: number; cue: number; act: Act | null; taps: number; stop: boolean; /** A move of the stage's he makes when he presses (the jumps). */ jump: string | undefined }
@@ -57,7 +76,7 @@ function Field({ now, colors, look, onThere }: { now: { current: Now }; colors: 
     if (!at) return;
     let cv: HTMLCanvasElement = at, dead = false, raf = 0, st: Stage | null = null, back: (() => void) | undefined;
     const us = { c: colors.c, c2: colors.c2, nick: "Practice", ab: colors.word }, them = { c: "#d8d5cc", c2: "#2b3240", nick: "Practice", ab: colors.word }, kits = [kitFor(us, them, { c: us.c, ab: us.ab }), kitForDefense(us, them, { c: us.c, ab: us.ab })];
-    const cones: THREE.Object3D[] = [], sled = { o: null as THREE.Object3D | null };
+    const cones: THREE.Object3D[] = [], sled = { o: null as THREE.Object3D | null }, lift = { bar: null as THREE.Object3D | null, bench: null as THREE.Object3D | null };
     let prev = performance.now(), was: Scene | null = null, clock = 0, n = 0, jumped: Act | null = null;
     const loop = (t0: number) => {
       raf = requestAnimationFrame(loop);
@@ -76,6 +95,7 @@ function Field({ now, colors, look, onThere }: { now: { current: Now }; colors: 
       cones.forEach((c, i) => (s.cones[i] ? st!.put3d(c, ...s.cones[i]) : st!.take3d(c)));
       if (s.sled) st.put3d((sled.o ??= sledge()), s.sled.x, s.sled.y);
       else if (sled.o) st.take3d(sled.o);
+      if (s.bar) st.give3d((lift.bar ??= barbell()), "me-1"), st.put3d((lift.bench ??= bench()), 21.5, -1.2);
       st.looks = look;
       // (The buttons stand on the lower half: he is seen above them.)
       st.aim({ ...s.shot, lift: cv.clientWidth > cv.clientHeight ? 0 : cv.clientHeight * 0.13, speed: 5 }, dt, cut || n < 2);
@@ -98,7 +118,7 @@ function Field({ now, colors, look, onThere }: { now: { current: Now }; colors: 
       dead = true;
       cancelAnimationFrame(raf);
       clearTimeout(late);
-      for (const o of [...cones, ...(sled.o ? [sled.o] : [])]) st?.take3d(o), free(o);
+      for (const o of [...cones, ...[sled.o, lift.bar, lift.bench].filter((x) => !!x)]) st?.take3d(o), free(o);
       st = null;
       back?.();
     };
@@ -175,7 +195,7 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
           <span className={`jump-slam jp-result px-4 py-1.5 font-display text-[1.9rem] uppercase leading-none ${last >= 0.5 ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground"}`}>{wordFor(drill, last >= 0.5)}</span>
         </div>
       )}
-      <main className="absolute inset-x-0 bottom-0 flex min-h-[34%] flex-col items-center justify-end px-5 pb-[max(env(safe-area-inset-bottom),24px)] [text-shadow:0_1px_3px_rgb(0_0_0/0.75)]">
+      <main className="absolute inset-x-0 bottom-0 flex min-h-[34%] flex-col items-center justify-end px-5 pb-[max(env(safe-area-inset-bottom),24px)] [text-shadow:0_1px_3px_rgb(0_0_0/0.75)] [&_.text-muted-foreground]:text-foreground">
         {done ? (
           <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border-2 border-border bg-background/90 p-5">
             <div className="font-display text-[5rem] leading-none tabular-nums">{total}</div>

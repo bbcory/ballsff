@@ -10,6 +10,7 @@
  *
  * Pure and seeded. Nothing here reads the clock.
  */
+import { fixOn } from "../../fixes";
 import { buildAttrs } from "@/lib/rebuild/ratings";
 import { archetypeFor, ovrFrom } from "@/lib/rebuild/positions";
 import type { RebuildSave } from "@/lib/rebuild/season";
@@ -294,6 +295,8 @@ function followRival(w: NflWorld, col: ColState) {
 /** His guys who are at his school are on its roster (the same man every year, a year better). Call after `collegeYear`. */
 export function seatGuys(w: NflWorld, p: CareerPlayer, col: ColState) {
   let any = false;
+  // (With teammates coming back, one of his who has since moved on would still be in last year's room.)
+  if (fixOn("mates")) col.roster = col.roster.filter((x) => !live(w).some((g) => g.id === x.id && g.at.ab !== col.ab));
   for (const g of live(w)) {
     if (g.at.stage !== "college" || g.kind !== "mate") continue;
     g.at.with = g.at.ab === col.ab;

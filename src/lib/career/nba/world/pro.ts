@@ -399,10 +399,11 @@ export function proPlayed(w: HoopsWorld, p: CareerPlayer, todo: string, r: GameR
   const s = r.stats;
   const me = man(w, p)!;
   if (todo === "sl") {
+    // (Whom he played is worked out from the games left, so before this one is counted off.)
+    const o = proAsk(w, p, todo, r.mode).them;
     pro.sl = { left: (pro.sl?.left ?? 1) - 1, won: (pro.sl?.won ?? 0) + (r.won ? 1 : 0) };
     trust(w, (r.grade - 58) * 0.12);
     fans(w, log, 1 + clamp((r.grade - 50) / 300, 0, 0.15));
-    const o = proAsk(w, p, todo, r.mode).them;
     log.game(r, o, 1);
     return;
   }
@@ -763,8 +764,8 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
         if (him.wear > 50) log.wear = clamp((log.wear ?? him.wear) - 14, 0, 100);
         else train(w, log, 0.12);
       }
-      const r = skipped(w, proAsk(w, him, String(g.id), "sim", earning(w)));
-      log.results.push(at === "gl" ? { ...r, where: `with the ${save.teams[me.t]!.gl}` } : r);
+      const ask = proAsk(w, him, String(g.id), "sim", earning(w)), r = skipped(w, ask);
+      log.results.push({ ...r, foe: ask.them.name, ...(at === "gl" ? { where: `with the ${save.teams[me.t]!.gl}` } : {}) });
       log.wear = clamp(Math.round(((log.wear ?? him.wear) + r.wear) * 10) / 10, 0, 100);
       proPlayed(w, him, String(g.id), r, log);
       him = { ...him, wear: log.wear ?? him.wear };

@@ -11,6 +11,7 @@
  * they touch the game is one line each in sim.ts, behind `this.arcade`.
  */
 import { cutOff, flyTo, reachMore } from "./takeovers/defense";
+import { thief } from "./realistic";
 import { grip } from "./bigman";
 import { Guarding, handUp } from "@/lib/park/game/onball";
 import { parkFirst, parkSecond } from "@/lib/park/game/rules";
@@ -53,6 +54,8 @@ export interface ArcadeRules {
   guard?: boolean;
   /** How wary the other team already is of his hands, 0…1 (career, carried from stretch to stretch). */
   wary?: number;
+  /** Career: what the man he guards does about those hands (realistic.ts): 1 or 2. */
+  thief?: 1 | 2;
 }
 
 export const ARC = {
@@ -1048,7 +1051,7 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     let top = -1;
     for (const m of sim.side(side)) {
       if (m === h) continue;
-      const w = wanted(m) + (m === mate ? 0.12 + sim.cred * 0.003 + (calling ? 0.3 : 0) : 0) + (m === guarded ? extra * (1 - a.wary[h.team]) : 0);
+      const w = wanted(m) + (m === mate ? 0.12 + sim.cred * 0.003 + (calling ? 0.3 : 0) : 0) + (m === guarded ? extra * (1 - a.wary[h.team]) - (a.rules.thief === 2 ? thief(sim, h.team) * 0.6 : 0) : 0);
       if (w > top) [top, to] = [w, m];
     }
     return [to, top];
@@ -1159,7 +1162,7 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
   const [m, w] = best(off && a.tries === 0 ? 0.45 : 0.15);
   if (m === mate && m && (calling || rng.next() < 0.3 + sim.cred * 0.004) && w > 0.6) return pass(m, false);
   const wPass = m ? clamp((w - Math.max(ev, 0.75)) * 1.6 + 0.3 + (lock > 0 ? 0.6 : 0) + (off && m === guarded ? 0.5 : 0) + a.tries * 0.15, 0.05, 1.5) : 0;
-  const wMove = lock > 0 || real < 2.4 || !d ? 0 : clamp(0.7 + (fineOf(h.pl).hnd - 68) * 0.018 + (h.pl.td.rim - 50) * 0.006 - a.tries * 0.1, 0.2, 1.3);
+  const wMove = lock > 0 || real < 2.4 || !d ? 0 : clamp(0.7 + (fineOf(h.pl).hnd - 68) * 0.018 + (h.pl.td.rim - 50) * 0.006 - a.tries * 0.1, 0.2, 1.3) * (off || !guarded ? 1 : 1 - Math.min(0.9, thief(sim, h.team) * 1.5));
   if (!wMove && !wPass) return real < 4 ? shoot() : undefined;
   if (m && rng.next() * (wPass + wMove) < wPass) return pass(m, false);
   if (!wMove) return real < 4 ? shoot() : undefined;

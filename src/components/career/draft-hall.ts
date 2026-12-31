@@ -181,6 +181,15 @@ export function makeHall(canvas: HTMLCanvasElement, still = false): DraftHall {
     many(torso, m, bodies[n]!);
     many(head, m, heads[n]!);
   });
+  // Hair on every head, or from behind they are bare balls: a cap over the back and top, and on some a bigger cut or a knot. Which is whose goes by
+  // their place in the list, so the seats stay where they were.
+  const skulls = heads.flat();
+  const cap = (r: number, far: number) => new THREE.SphereGeometry(r, 10, 6, 0, Math.PI * 2, 0, Math.PI * far).rotateX(0.55);
+  const hair = ["#120c12", "#2b1a14", "#4a2c1c"].map((c) => solid(c, "#0d0712"));
+  const crop = cap(0.505, 0.6);
+  hair.forEach((m, n) => many(crop, m, skulls.filter((_, i) => i % 3 === n)));
+  many(cap(0.62, 0.62).translate(0, 0.06, 0.04), hair[0]!, skulls.filter((_, i) => i % 5 === 1));
+  many(new THREE.SphereGeometry(0.22, 8, 6).translate(0, 0.46, 0.2), hair[1]!, skulls.filter((_, i) => i % 7 === 3));
   many(new THREE.BoxGeometry(1.7, 1.9, 0.3), solid("#3a1838"), seats);
 
   let w = 0, h = 0, sharp = 1.5, dead = false, warm = false, frame = 0;

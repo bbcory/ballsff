@@ -598,7 +598,8 @@ const BODY_GLSL = `else if ( kind >= ${Math.min(...Object.values(KINDS))} && kin
     } else {
       // Shirts: a short sleeve's end or a long one's cuff, and the collar.
       wY = 1.0; ribY = kind == ${KINDS.polo} ? 0.0 : 1.0;
-      if ( kind == ${KINDS.ltee} ) { if ( arm ) d2 = - ( wr + 0.0225 ); } else if ( ax > 0.1385 && al < 0.120 ) d1 = ( kind == ${KINDS.polo} ? 0.0985 : 0.1005 ) - al;
+      // (Nearer his middle than 0.164 that band is the shirt's side under his arm, no longer the sleeve: it was a torn white patch in the armpit.)
+      if ( kind == ${KINDS.ltee} ) { if ( arm ) d2 = - ( wr + 0.0225 ); } else if ( ax > 0.1385 && al < 0.120 ) d1 = max( ( kind == ${KINDS.polo} ? 0.0985 : 0.1005 ) - al, 0.1640 - ax );
       if ( kind == ${KINDS.polo} ) { rough = 0.80; if ( r.z > 0.02 && r.y > 0.738 && ax < 0.02 ) { c0 = col * 0.58; d0 = abs( ax - 0.0105 ) - 0.0008; d3 = length( vec2( ax, min( min( abs( r.y - 0.752 ), abs( r.y - 0.780 ) ), abs( r.y - 0.806 ) ) ) ) - 0.0056; } }
     }
   } else if ( ${isKind("low", "shorts", "jeans", "longs", "track", "cargo")} ) {
@@ -901,8 +902,8 @@ function wear(gear: GearPick, level: Level): Street | null {
           const t = (y - 0.042) / 0.26;
           const [cx, cz] = [Math.sign(x) * lerp(0.1105, 0.0799, t), lerp(0.0054, 0.0168, t)];
           const rim = over(sock);
-          // Into the sock (or the high shoe) below, up into the shorts above.
-          const k = lerp(0.68, 1, smooth((y - rim + 0.016) / 0.02)) * lerp(1, 0.66, smooth((y - (longs ? 0.21 : 0.304)) / 0.026));
+          // Into the sock (or the high shoe) below, up into the shorts above. (Short ones ride up a raised knee: the thigh came through the cloth there.)
+          const k = lerp(0.68, 1, smooth((y - rim + 0.016) / 0.02)) * (longs ? lerp(1, 0.66, smooth((y - 0.21) / 0.026)) : lerp(1, 0.5, smooth((y - 0.298) / 0.024)));
           out[0] = cx + (x - cx) * k;
           out[2] = cz + (z - cz) * k;
         }

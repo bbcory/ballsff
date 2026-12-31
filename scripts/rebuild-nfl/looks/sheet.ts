@@ -59,7 +59,7 @@ const todo = Array.from({ length: Number(n) }, (_, i) => Number(a) + i).filter((
 const one = async (k: number) => {
   const dir = `${tmpdir()}/bb-sheet-${k}-${Date.now()}`;
   const ok = new Promise<boolean>((r) => (done.set(k, () => r(true)), setTimeout(() => r(false), 45000)));
-  const pr = Bun.spawn([exe, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", `http://127.0.0.1:${srv.port}/?k=${k}`], { stdout: "ignore", stderr: "ignore" });
+  const pr = Bun.spawn([exe, "--headless=new", "--mute-audio", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", `http://127.0.0.1:${srv.port}/?k=${k}`], { stdout: "ignore", stderr: "ignore" });
   console.log(k, (await ok) ? "ok" : "timed out");
   pr.kill();
   await pr.exited;

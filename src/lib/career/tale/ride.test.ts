@@ -10,9 +10,9 @@ const LASTS: (RideLast | undefined)[] = [
 const texts = RIDE.flatMap((m) => [...m.t, ...m.answers.map((x) => x.t), ...m.answers.flatMap((x) => (x.back ? [x.back] : []))]);
 
 describe("the ride to the game", () => {
-  it("has thirty messages, each its own, from all five senders", () => {
-    expect(RIDE).toHaveLength(30);
-    expect(new Set(RIDE.map((m) => m.id)).size).toBe(30);
+  it("has ninety messages, each its own, from all five senders", () => {
+    expect(RIDE).toHaveLength(90);
+    expect(new Set(RIDE.map((m) => m.id)).size).toBe(90);
     for (const f of FROM) expect(RIDE.filter((m) => m.from === f).length, f).toBeGreaterThanOrEqual(5);
     for (const m of RIDE) expect(m.id.startsWith(`ride.${m.from}.`), m.id).toBe(true);
   });
@@ -86,7 +86,7 @@ describe("the ride to the game", () => {
     expect(rideFor({ sport: "nfl", stage: "pro", standing: { parent: "gone", friend: "gone", rival: "gone", coach: "gone", team: "gone" }, turn: 1 })).toBeUndefined();
   });
 
-  it("shows nothing twice until everything that fits has been shown, and the same ride gives the same message", () => {
+  it("shows nothing twice, then nothing at all, and the same ride gives the same message", () => {
     const base = { sport: "nfl" as const, stage: "hs" as const, last: { won: true, night: "middling" as const, started: true } };
     const fits = RIDE.filter((m) => rideFits(m, { ...base, turn: 0 })).length;
     const seen: string[] = [];
@@ -96,7 +96,7 @@ describe("the ride to the game", () => {
       seen.push(m.id);
     }
     expect(seen).toHaveLength(fits);
-    expect(rideFor({ ...base, seen, turn: 5 })).toBeDefined();
+    expect(rideFor({ ...base, seen, turn: 5 })).toBeUndefined();
     expect(rideFor({ ...base, turn: 7 })!.id).toBe(rideFor({ ...base, turn: 7 })!.id);
   });
 

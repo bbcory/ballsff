@@ -58,6 +58,7 @@ import { Chips, lastName, TeamMark, NameSearch } from "./kit";
 import { Hard } from "./hard";
 import "./app/poster-league.css";
 import { celebrate, Cta, Delta, Flag, Ghost, Plate, PlayerRow, SecLink, Section, StatStrip, teamVars } from "./ui";
+import { stampOf } from "./use-save";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
 type Work = (label: string, fn: (s: RebuildSave) => void) => void;
@@ -729,7 +730,7 @@ function CombineCard({ save, goTab, openPlayer }: Props) {
   const withComb = save.prospects.filter((p) => p.pr?.comb);
   const fast = [...withComb].sort((a, b) => (a.pr?.comb?.f ?? 9) - (b.pr?.comb?.f ?? 9)).slice(0, 5);
   const strong = [...withComb].sort((a, b) => (b.pr?.comb?.b ?? 0) - (a.pr?.comb?.b ?? 0)).slice(0, 3);
-  const rooms = useMemo(() => leagueRooms(save)[save.team], [save]);
+  const rooms = useMemo(() => leagueRooms(save)[save.team], [save, stampOf(save)]);
   const needs = rooms ? teamNeeds(rooms, 3) : [];
   const atNeed = [...save.prospects].filter((p) => needs.some((n) => n.pos === p.p)).sort((a, b) => (a.pr?.rk ?? 999) - (b.pr?.rk ?? 999)).slice(0, 5);
   return (
@@ -792,7 +793,7 @@ function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
   const [pos, setPos] = useState<Pos | "all" | "need">("all");
   const [offer, setOffer] = useState<Player | null>(null);
   const [q, setQ] = useState("");
-  const rooms = useMemo(() => leagueRooms(save)[me], [save, me]);
+  const rooms = useMemo(() => leagueRooms(save)[me], [save, me, stampOf(save)]);
   const needs = rooms ? teamNeeds(rooms, 4) : [];
   const needPos = needs.map((n) => n.pos);
   const list = useMemo(() => marketList(save).filter((p) => pos === "all" || (pos === "need" ? needPos.includes(p.p) : p.p === pos)), [save, pos, save.updated, fa?.round]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1047,7 +1048,7 @@ function DraftStageCard({ save, goTab }: Props) {
   const mine = d?.slots.filter((s) => s.own === save.team) ?? [];
   const left = mine.filter((s) => !s.id);
   const grade = done ? classGrades(save).find((g) => g.t === save.team) : undefined;
-  const rooms = useMemo(() => leagueRooms(save)[save.team], [save]);
+  const rooms = useMemo(() => leagueRooms(save)[save.team], [save, stampOf(save)]);
   const needs = rooms ? teamNeeds(rooms, 4) : [];
   const on = d?.slots[d.on];
   const nextMine = left[0];
@@ -1090,7 +1091,7 @@ function DraftStageCard({ save, goTab }: Props) {
 
 function UdfaCard({ save, update, openPlayer }: Props) {
   const [pos, setPos] = useState<Pos | "all" | "need">("all");
-  const rooms = useMemo(() => leagueRooms(save)[save.team], [save]);
+  const rooms = useMemo(() => leagueRooms(save)[save.team], [save, stampOf(save)]);
   const needPos = rooms ? teamNeeds(rooms, 4).map((n) => n.pos) : [];
   const left = [...save.prospects]
     .filter((p) => pos === "all" || (pos === "need" ? needPos.includes(p.p) : p.p === pos))
@@ -1157,7 +1158,7 @@ function CutdownCard({ save, update, openPlayer }: Props) {
       />
       <p className="mt-2 text-xs text-muted-foreground">Players with two seasons or fewer can go straight to the <Hard w="nfl.ps" now={`Yours has ${sheet.ps} of ${PS_MAX}.`}>practice squad</Hard>. “Likely cut” marks the ones a typical front office would let go.</p>
       <Ghost className="mt-2 w-full" icon={Sparkles} onClick={() => act(update, (s) => autoCutdown(s), "Done.")}>
-        Cut to 53 for me
+        {arcadeOn() && over <= 0 ? "Fill the practice squad for me" : "Cut to 53 for me"}
       </Ghost>
       <div className="ps-names rb-list mt-2">
         {bubble.map((p) => (

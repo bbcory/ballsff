@@ -20,6 +20,7 @@ import { NBA_SLOTS } from "@/lib/rebuild/nba/save";
 import { deleteNbaSave, listNbaSaves, loadNbaPack, nbaSlotParam, writeNbaSave, type NbaSaveMeta } from "@/lib/rebuild/nba/store";
 import { fullName, money } from "@/lib/rebuild/nba/types";
 import "@/lib/rebuild/nba/wire";
+import { dayWords } from "@/lib/rebuild/day";
 
 type Step = { k: "home" } | { k: "when"; slot: number } | { k: "team"; slot: number; start: "today" | "opening" };
 
@@ -83,7 +84,7 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
   const when = step.k === "when" && (
     <Page title="When do you take over?" onBack={() => setStep({ k: "home" })}>
       <div className="grid gap-3">
-        <BigChoice icon={<CalendarClock className="h-6 w-6" aria-hidden />} title="Today" note={`The real season so far: real records, real stats, real injuries, the real schedule from here.${pack ? ` Data through ${pack.built}.` : ""}`} onClick={() => setStep({ k: "team", slot: step.slot, start: "today" })} />
+        <BigChoice icon={<CalendarClock className="h-6 w-6" aria-hidden />} title="Today" note={`The real season so far: real records, real stats, real injuries, the real schedule from here.${pack ? ` Data through ${dayWords(pack.built)}.` : ""}`} onClick={() => setStep({ k: "team", slot: step.slot, start: "today" })} />
         <BigChoice icon={<Sparkles className="h-6 w-6" aria-hidden />} title="Opening night" note="Today's rosters, but every team starts 0-0 and all 82 games are yours to play." onClick={() => setStep({ k: "team", slot: step.slot, start: "opening" })} />
       </div>
     </Page>

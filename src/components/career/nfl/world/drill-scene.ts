@@ -18,6 +18,8 @@ export interface Scene {
   cones: [number, number][];
   /** The blocking sled, where it is now. */
   sled: { x: number; y: number } | null;
+  /** A loaded bar in his hands, and a bench behind him. */
+  bar: boolean;
   /** He is on defense: his colors go on that side, and it is seen the other way. */
   onD: boolean;
   /** One picture further. `t`: seconds since the rep began, `cue`: seconds since its cue showed (below 0 = not yet), `taps`: how many so far. */
@@ -216,7 +218,17 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
     // The bench and the two jumps: him alone, in front of everybody. (The jump itself is a move of the stage's: drill-field.tsx.)
     const him = add("me-1", me.p, "o", 20, -2, me.j ?? "");
     shot = { fx: 20, fy: -2, back: 5, height: 2.8, ahead: 5, flip: false, orbit: 0.5 };
-    step = (dt, _t, _c, act) => {
+    // (The bench: every tap is one press, the bar out and back again.)
+    let had = 0, out = 0;
+    if (drill === "bench") {
+      shot = { fx: 20, fy: -2, back: 4.8, height: 2.6, ahead: 4, flip: false, orbit: 0.8 };
+      step = (dt, _t, _c, _act, taps) => {
+        phase = "live";
+        if (taps > had) (had = taps), (out = 0.16);
+        out = Math.max(0, out - dt);
+        go(him, 0, 0, dt, out > 0 ? "block" : "drop", 0);
+      };
+    } else step = (dt, _t, _c, act) => {
       phase = act ? "live" : "pre";
       go(him, 0, drill === "broad" && act && act.t < 0.5 ? (act.ok ? 6 : 3) : 0, dt, "set", 0);
     };
@@ -236,5 +248,5 @@ export function drillScene(drill: string, rep: Rep, me: Player, n = 0): Scene {
   const fake = { o: { los: shot.flip ? 22 : 30, look: "man", play: { read: "" } }, ents, byId, ball, get phase() { return phase; }, result: null, userDef: null, targets: [], rings: {}, skill: [], qb: byId.get("QB") ?? mine, events: [], pressure: 0, free: null, t: 0,
     // (What the stage asks a real down.)
     carrier: () => (ball.held ? byId.get(ball.held) : undefined), blockMan: () => null, guide: () => null, routePath: () => [], runPath: () => [], rushes: () => false, zoneOf: () => null, hunters: () => [], feetIn: () => true, mightLand: () => false };
-  return { sim: fake as unknown as PlaySim, shot, get cones() { return cones; }, get sled() { return sled; }, step, onD };
+  return { sim: fake as unknown as PlaySim, shot, get cones() { return cones; }, get sled() { return sled; }, bar: drill === "bench", step, onD };
 }

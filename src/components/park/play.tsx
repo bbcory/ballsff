@@ -2,6 +2,8 @@
  * Park in the app, its first door: three on three against the computer's teams. Only where the arcade look is on (the site admin), from
  * Gameday's basketball page. The menu, the courts and playing with friends come in its place later (BB Players/PARK.md).
  */
+import { cityInvited } from "@/lib/city/friends-invite";
+import { CITY_FRIENDS } from "@/lib/park/net/city-friends-switch";
 import { invited } from "@/lib/park/net/invite";
 import { cageTwoOn } from "@/lib/park/net/cage-two";
 import { pairsOn } from "@/lib/park/game/pairs";
@@ -207,6 +209,10 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const [friends, setFriends] = useState(false);
   /** (With the friend: ONE ON ONE at the Cage against each other, and not Park with friends.) */
   const [versusOne, setVersusOne] = useState(false);
+  // (And a friend's invitation to the City: straight onto their street.)
+  useEffect(() => {
+    if (CITY_FRIENDS.on && cityInvited()) setTown(true);
+  }, []);
   // (Park online's: opened from a friend's invitation, straight to that room.)
   useEffect(() => {
     const i = invited();

@@ -26,8 +26,36 @@ function pack(cv: HTMLCanvasElement): void {
   });
 }
 
+/**
+ * Before a court's first picture the copies wait: nobody sees one, and there is a wait coming with nothing to do in it
+ * (the paints being built). Held from `holdPacks` until `packHeld`, then one at a time, the screen free between them.
+ * One that goes to the chip before its turn is packed right then, as ever.
+ */
+let held: HTMLCanvasElement[] | null = null;
+let fallback: ReturnType<typeof setTimeout> | undefined;
+export function holdPacks(): void {
+  held ??= [];
+  clearTimeout(fallback);
+  // (A court that never gets as far as its paints: they are packed anyway.)
+  fallback = setTimeout(packHeld, 6000);
+}
+export function packHeld(): void {
+  const list = held;
+  if (!list) return;
+  held = null;
+  clearTimeout(fallback);
+  const next = () => {
+    const cv = list.shift();
+    if (!cv) return;
+    pack(cv);
+    setTimeout(next, 0);
+  };
+  setTimeout(next, 0);
+}
+
 export function glassOnly<T extends THREE.Texture>(t: T): T {
-  pack(t.image as HTMLCanvasElement);
+  if (held) held.push(t.image as HTMLCanvasElement);
+  else pack(t.image as HTMLCanvasElement);
   t.onUpdate = () => {
     const cv = t.image as HTMLCanvasElement;
     if (!cv.width) return;

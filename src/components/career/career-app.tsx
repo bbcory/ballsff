@@ -14,12 +14,13 @@ import { heldScore as nflHeld, keptNight as nflKept, nightOf as nflNightOf } fro
 import { loadCost } from "@/lib/career/math";
 import { goalWords } from "@/lib/career/goals";
 import { towardLine, type Practice } from "@/lib/career/practice";
-import { worthAsking } from "@/lib/career/week";
+import { offersNew } from "@/lib/career/prospect";
+import { sortNight, worthAsking } from "@/lib/career/week";
 import { castOf } from "@/lib/career/story/engine";
 import type { Played } from "@/lib/career/story/types";
 import { answered, offered } from "@/lib/career/tale/waiting";
 import { CAMP } from "@/lib/career/tale/gap";
-import { isTale, readsOn } from "@/lib/career/tale/engine";
+import { feelings, isTale, readsOn } from "@/lib/career/tale/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
 import { CareerIntro } from "./intro";
@@ -49,7 +50,7 @@ import "./menus.css";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
 import { waitingName } from "@/lib/career/waiting-name";
-import { keepSeen, rideNow, rideSeen } from "@/lib/career/tale/ride-now";
+import { keepSeen, rideNow, rideSeen, rideStanding } from "@/lib/career/tale/ride-now";
 import { LegacyCard } from "./legacy-card";
 import { LegacyTab } from "./legacy-tab";
 import { PhoneTab } from "./phone-tab";
@@ -226,6 +227,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const { kit, save, set } = open;
   const p = save.player;
   const now = kit.world.now(save.world, p);
+  // (New offers rule: a stretch's offers as one count, then who pulled out, then his stars.)
+  const night_: ReturnType<typeof sortNight> = offersNew() ? sortNight(notes) : { rest: notes };
   const team = now.team;
   const colors = { c: team?.c ?? "#2a2724", c2: team?.c2 ?? "#d9b45b", word: team?.ab ?? p.last };
   // (Off: what the new story still wants to ask waits until it is on again.)
@@ -422,8 +425,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     const open = () => (playing(`${sport}:${slot}:${t.id}`), setRide(null), setGame(next));
     // (Arcade: the ride there and his seat first.)
     if (arcade) {
-      // (One message on the way, never the same twice running; what an answer moves is handed out by the screen and not yet counted.)
-      const career = `${sport}:${slot}`, message = rideFor(rideNow(sport, now.stage, save.facts, next.ask.role.starter, rideSeen(career)));
+      // (One message on the way, never the same one twice in a season; what an answer moves is handed out by the screen and not yet counted.)
+      const career = `${sport}:${slot}:${save.created}:${now.season}`, standing = rideStanding(sport, { ...save.story.rel, ...(kit.tale && save.tale ? feelings(kit.tale, save.tale) : {}) }, save.tale?.people),
+        message = rideFor(rideNow(sport, now.stage, save.facts, next.ask.role.starter, rideSeen(career), standing));
       if (message) keepSeen(career, message.id);
       setRide({ ask: next.ask, message, open });
     }
@@ -702,7 +706,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             ))}
           </div>
           {/* (Arcade: whoever only wants to play gets past every stop.) */}
-          {arcade && decideFor(todo).length > 0 && (
+          {arcade && decideFor(todo).length > 0 && !(todo.id === "skip" && (todo.options?.length ?? 0) < 2 && offersNew()) && (
             <button type="button" onClick={() => (haptic("light"), todo.many ? doSeveral(todo, decideFor(todo)) : doTodo(todo, { option: decideFor(todo)[0]! }))} className="ar-decide">
               Decide for me
             </button>
@@ -753,7 +757,13 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       {night && <DraftNight picks={night} me={p} save={save} onDone={() => (setDraft(false), save.nightDue && void set({ ...save, nightDue: false }))} />}
       {notes.length > 0 && !after && !night && (
         <Sheet title={notesWhen || now.when} onClose={() => setNotes([])}>
-          {notes.map((n) => (
+          {night_.offers && (
+            <div className="rx-panel mb-3 p-3">
+              <b className="block font-display text-[1.5rem] leading-none">{night_.offers.n === 1 ? "New offer" : `New offers (${night_.offers.n})`}</b>
+              <span className="mt-1.5 block text-[15px] leading-snug">{night_.offers.names}</span>
+            </div>
+          )}
+          {night_.rest.map((n) => (
             <p key={n} className="mb-2 text-[16px] leading-snug">
               {n}
             </p>

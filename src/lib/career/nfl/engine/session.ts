@@ -37,7 +37,7 @@ import { GOAL } from "@/lib/rebuild/play/goal";
 import { type Kick, kickAfter, KICKS, kickoffLine, kicksAfter, small } from "./kicks";
 import { downsLeft, RULES, takeOf } from "@/lib/rebuild/play/takes";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
-import { lineupOf, lineups, onScale, satDown, seriesOf } from "./me";
+import { lineupOf, lineups, LEVELS, onScale, satDown, seriesOf } from "./me";
 
 /** A down waiting to be played by hand. */
 /** What went on while he sat (rotation on): only plays the engine really ran, oldest first. */
@@ -264,8 +264,8 @@ export class CareerSession {
   private out: { n: number; why: Partial<Record<Why, number>>; first?: OffFor } = { n: 0, why: {} };
 
   /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
-  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean } = {}) {
-    const { ask, me } = onScale(raw);
+  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
+    const { ask, me } = onScale(raw, !!opts.steps && LEVELS.on);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
     this.job = jobOf(this.pos);
@@ -286,6 +286,10 @@ export class CareerSession {
     this.game.advance();
   }
 
+  /** Begun with each level harder for a passer (me.ts LEVELS). */
+  get steps(): boolean {
+    return !!this.opts.steps;
+  }
   /** This game is played with the coach's kicks. */
   get kicks(): boolean {
     return KICKS.honest && !!this.opts.kicks;
@@ -323,6 +327,18 @@ export class CareerSession {
   /** Who scored last for his team, if that was late: the one they run to. */
   get lateScorer(): string | null {
     return [...this.game.plays].reverse().find((p) => p.td && p.q >= 4 && p.o === this.side)?.w ?? null;
+  }
+  /** The two teams lined up as they will be for his first down, only to be looked at: the field is built with it before kick-off (field-ahead.tsx). Its own dice. */
+  lineUp(): PlaySim {
+    const d = this.job === "def", rng = makeRng(mixSeed(this.ask.seed, "line-up"));
+    return new PlaySim({ off: d ? this.them : this.mine.inn, def: d ? this.mine.inn : this.them, play: pickOffPlay(1, 10, 35, rng), look: "zone", los: 35, rng, ...(this.arcade ? { arcade: { o: 0, d: 0 } } : {}) });
+  }
+  /** After his last kick the game went on without him: how much was left, and whether anybody scored again. Null: it ended with it, or there was no kick. */
+  get afterKick(): { left: number; more: boolean } | null {
+    const k = this.lastKick;
+    if (!k || k.left < 10) return null;
+    const plays = this.game.plays, at = plays.findIndex((x, i) => i >= this.from && x.k !== "pen");
+    return { left: k.left, more: plays.slice(at + 1).some((x) => !!x.s) };
   }
   /** "later": that last down as it stood at the whistle. Only to be looked at. */
   lastDown(): PlaySim | null {

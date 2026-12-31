@@ -9,6 +9,9 @@ from phys import *
 
 ALL = {}
 N = 50
+#: How much broader than a plain man's bones the arcade draws the man with the ball, and one who tackles him.
+BROAD = [1.3, 1.35]
+LAND = [(0, 0.2), (8, 0.06), (30, 0.03), (36, 0.006)]
 
 
 def move(f):
@@ -46,8 +49,23 @@ def tkFront1():
 
 @move
 def tkSide1():
-    a, b = old("tkSide1")
+    a = into(carrier(N, 2.2), ("curl", [(0, 0), (4, 0), (12, 1)]))
+    b = into(tackler(N, 2.6, (0.36, -0.02), -PI2 * 0.40, 0.55, 0.42), ("wrap", [(0, 0), (4, 0), (9, 1)]))
+    a, b = fight(roomy([a, b], [1.2, 1.2]), [OFF(1), OFF(2)], [LAND, [(0, 0.4), (14, 0.2), (30, 0.08), (42, 0.02)]],
+                 grips=[(1, "handp", 0, "hips", 0.15, 3, 26), (1, "handn", 0, "hips", 0.15, 3, 26)], shoves=[(1, 2, 7, (-5, 0, 1), None)], size=[1, 1.1], girth=[1.2, 1.2])
     return [a, reach(b)]
+
+
+# (Counted in 216 real downs: these two went into the man with the ball by up to 29 cm, the second man of tkGang1 right through him. They were
+# worked out as plain men, who are thinner than the arcade draws them.)
+@move
+def tkGang1():
+    a = into(carrier(N, 1.7), ("curl", [(0, 0), (4, 0), (14, 1)]))
+    b = into(tackler(N, 2.2, (0.12, 0.50), PI2 * 1.06, 0.6, 0.42), ("wrap", [(0, 0), (4, 0), (9, 1)]))
+    c = into(tackler(N, 2.6, (-0.48, -0.05), PI2 * 0.42, 0.35, 0.47, up=0.04), ("wrap", [(0, 0), (5, 0), (10, 1)]))
+    return fight(roomy([a, b, c], BROAD + [1.35]), [OFF(1, 1), OFF(1, 1), OFF(3)], [LAND] + [[(0, 0.3), (12, 0.1), (30, 0.03), (36, 0.006)]] * 2,
+                 grips=[(1, "handp", 0, "hips", 0.16, 3, 34), (1, "handn", 0, "hips", 0.16, 3, 34), (2, "handp", 0, "chest", 0.17, 4, 34), (2, "handn", 0, "chest", 0.17, 4, 34)],
+                 shoves=[(1, 2, 11, (0, 0, -11), None), (2, 4, 12, (8, -2, -3), None)], size=[1, 1.1, 1.05], girth=BROAD + [1.35])
 
 
 # side, at the ankles: tripped and stretched out. (This one comes in another way: his foot snapped round as he went down for it.)
