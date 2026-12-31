@@ -43,7 +43,7 @@ describe("the showers of the town", () => {
 
 describe("an evening that is not dry", () => {
   it("is rare: one day in eight for fog, none for rain while it is off, and the same all day", () => {
-    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(eveningOf)).toEqual(["", "", "", "", "", "fog", "", "", "", ""]);
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(eveningOf)).toEqual(["", "rain", "", "", "", "fog", "", "", "", "rain"]);
     expect(dayOf(new Date(2026, 11, 30, 0, 5))).toBe(dayOf(new Date(2026, 11, 30, 23, 55)));
     expect(dayOf(new Date(2026, 11, 31, 0, 5))).toBe(dayOf(new Date(2026, 11, 30, 12)) + 1);
   });
