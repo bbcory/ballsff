@@ -12,7 +12,7 @@
  */
 import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot } from "./group-td";
 import { keepStage, stageKept } from "./stage-kept";
-import { startStep } from "@/lib/rebuild/start-load";
+import { inPortions, startStep } from "@/lib/rebuild/start-load";
 import { TakeShow } from "./take-show";
 import { TakeReady } from "./take-ready";
 import * as THREE from "three";
@@ -2995,7 +2995,9 @@ export class Stage {
     if (!this.mats) return;
     // Those already dressed are out at once; the rest follow over the next few pictures (all at once only behind the loading screen).
     const has = (e: Ent) => this.closet.has(this.keyOf(e, this.matsFor(e, kit)));
-    for (const e of sim.ents) if (first || !arcadeFootball() || !real || has(e)) this.put(e, kit);
+    // (portions=1: the first field's men too, a few a picture while the cover is over it.)
+    const atOnce = first && !(this.ahead && arcadeFootball() && real && inPortions());
+    for (const e of sim.ents) if (atOnce || !arcadeFootball() || !real || has(e)) this.put(e, kit);
       else this.toMake.push(e);
     // (Both teams' two units, the kickers and a few spares. The ones longest off the field go first.)
     for (const [k, r] of this.closet) {
