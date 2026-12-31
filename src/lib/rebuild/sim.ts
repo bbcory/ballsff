@@ -8,7 +8,7 @@
  * against the man covering him, the back against the run defense. Numbers are
  * tuned so league-wide results land on real NFL averages (see realism.ts).
  */
-import { blockedBy } from "./kick-block";
+import { BLOCK, blockedBy, KICK_BLOCKS } from "./kick-block";
 import { mixSeed, type Rng } from "../games/rng";
 import type { Lineup } from "./depth";
 import { spotlightLift, spotlightMoment } from "./spotlight";
@@ -1540,7 +1540,7 @@ class Game {
     }
     delete this.given.xp;
     const K = this.L[side].K;
-    const rolled = this.rng.next() < clamp(0.94 + (A(K, "kac") - 80) * 0.004, 0.8, 0.995);
+    const rolled = this.rng.next() < clamp(0.94 + (A(K, "kac") - 80) * 0.004, 0.8, 0.995) * this.spared;
     const block = this.blockOf("xp");
     const ok = !block && (a === "xp+" ? true : a === "xp-" ? false : rolled);
     this.stat(K, side, "xpa");
@@ -1602,6 +1602,10 @@ class Game {
     const by = blockedBy({ kind }, seed, BLOCKERS);
     return by ? { by, lost: 1 + (seed % 8) } : null;
   }
+  /** A block takes the place of a miss, it doesn't come on top: the kickers' own rolls are that much kinder where kicks can be blocked, and their numbers over a season stay what they were. */
+  private get spared(): number {
+    return this.opts.blocks !== undefined && KICK_BLOCKS.on ? 1 / (1 - BLOCK.goal) : 1;
+  }
   /** The name of the man at that place (kick-unit.ts lines them up). */
   private blocker(by: string, side: 0 | 1): string {
     const l = this.L[side === 0 ? 1 : 0], p = by === "DL2" ? l.IDL[1] : by === "DL3" ? l.LB[0] : l.LB[1];
@@ -1614,7 +1618,7 @@ class Game {
     const dist = this.fgDistance();
     const center = TUNE.fgCenter + (A(K, "kac") - 80) * 0.22 + (A(K, "kpw") - 80) * 0.18;
     const p = sigmoid((center - dist) / TUNE.fgScale);
-    const rolled = this.rng.next() < p;
+    const rolled = this.rng.next() < p * this.spared;
     const block = this.blockOf("fg");
     const ok = !block && (this.handKick?.good ?? rolled);
     this.handKick = null;
