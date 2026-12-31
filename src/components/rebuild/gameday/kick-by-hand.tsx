@@ -180,7 +180,8 @@ export function KickByHand({
           <span className="block font-display text-xl">{title}</span>
           {note && !wound && <span className="block text-base font-semibold">{note}</span>}
         </span>
-        <KickCard kind={kind} />
+        {/* (Gone the moment the pull counts: it hid the uprights being aimed at.) */}
+        {!wound && <KickCard kind={kind} />}
       </div>
       {first && !wound && (
         <div className={`pointer-events-none absolute right-0 flex w-1/2 justify-center ${choices ? "bottom-[calc(5.5rem+var(--safe-bottom,0px))]" : "bottom-[calc(1.5rem+var(--safe-bottom,0px))]"}`}>
