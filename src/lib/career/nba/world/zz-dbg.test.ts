@@ -46,6 +46,7 @@ it("who starts by the end", { timeout: 1_500_000 }, () => {
       let last = first, lastWk = 1, lastYr = 1;
       for (let i = 0; i < 80; i++) {
         const c = (s.world as A).col;
+        if (c) console.log("WK " + JSON.stringify({ wk: c.wk, ph: c.ph, on: WIN_JOB_NBA.on, short: (s.world as A).short, rs: (s.world as A).hs?.rs, opened: !!c.opened, yr: c.yr, s: c.s, promise: c.promise, r: collegeRole(s.world as A, s.player) }));
         if (!c || c.wk > WEEKS || c.ph !== "season") break;
         (last = collegeRole(s.world as A, s.player).starter), (lastWk = c.wk), (lastYr = c.yr);
         const todos = k.world.now(s.world, s.player).todos as A[], todo = todos.find((t) => t.kind === "game") ?? todos[0];
