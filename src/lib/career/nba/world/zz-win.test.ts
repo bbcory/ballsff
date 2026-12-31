@@ -24,7 +24,6 @@ it("who starts by the end", { timeout: 1_500_000 }, () => {
     for (let i = 0; i < 60; i++) {
       const hs = (base.world as A).hs, todo = k.world.now(base.world, base.player).todos[0] as A;
       if ((base.world as A).col || !todo) break;
-      if (todo.id === "sign") break;
       base = todo.kind === "game" ? simGame(k, base, todo.id, { show: true, earn: true }).save : act(k, base, todo.id, todo.options?.length ? { option: todo.options[0].id } : { score: 65 }, { show: true }).save;
       void hs;
     }
@@ -33,8 +32,7 @@ it("who starts by the end", { timeout: 1_500_000 }, () => {
   for (let n = done >> 1; n < 60 && Date.now() - t0 < 1_200_000; n++) {
     const pos = POS[[0, 2, 4][n % 3]!]!, base = structuredClone(baseOf(n));
     (base.world as A).seed += n * 977;
-    for (const stars of [3]) for (const pts of [6]) {
-      const on = true;
+    for (const [stars, pts, on] of [[3, 6, true], [3, 6, false], [5, 6, true]] as [number, number, boolean][]) {
       (WAIT as { points: number }).points = pts;
       WIN_JOB_NBA.on = on;
       let s = structuredClone(base) as CareerSave;
@@ -52,7 +50,7 @@ it("who starts by the end", { timeout: 1_500_000 }, () => {
         try { s = todo.kind === "game" ? simGame(k, s, todo.id, { show: true, earn: true }).save : act(k, s, todo.id, todo.options?.length ? { option: todo.options[0].id } : { score: 65 }, { show: true }).save; } catch (e) { console.log("ERR", todo.id, String(e).slice(0, 120)); break; }
       }
       const c = (s.world as A).col, end = c ? collegeRole(s.world as A, s.player) : null;
-      console.log("WIN " + JSON.stringify({ n, pos, stars, on, pts, ovr: overall(s.player), first, end: end?.starter, last, lastWk, lastYr, ph: c?.ph, yr: c?.yr, share: end?.share, place: end?.place, wk: c?.wk, gs: c?.gs, gp: c?.gp, boost: c?.boost ?? 0, opened: !!c?.opened }));
+      console.log("WIN " + JSON.stringify({ moved: c ? c.s !== school : null, n, pos, stars, on, pts, ovr: overall(s.player), first, end: end?.starter, last, lastWk, lastYr, ph: c?.ph, yr: c?.yr, share: end?.share, place: end?.place, wk: c?.wk, gs: c?.gs, gp: c?.gp, boost: c?.boost ?? 0, opened: !!c?.opened }));
     }
   }
 });
