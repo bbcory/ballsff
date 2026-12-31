@@ -29,8 +29,8 @@ export const ORIGINS = [
  */
 export const START = { rs: 32, top: 50, trust: 60, fans: 1_500, per: 23, gap: 6 };
 const isOpen = (w: HoopsWorld) => w.origin === OPEN;
-/** Basketball's own switch for the new offers, on now that its stars go by what he did (football's went on first). */
-export const OFFERS_NBA = { on: true };
+/** Basketball's own switch for the new offers: off until a weak box score can't earn four stars (football's went on first). */
+export const OFFERS_NBA = { on: false };
 export const offersNba = (): boolean => OFFERS_NBA.on && offersNew();
 
 const MASCOT = ["Eastfield", "Northgate", "Harlan Ridge", "St. Brendan", "Oakmoor", "Westbury", "Millbrook", "Cedar Point", "Ridgeline", "Fairhaven", "Bishop Doyle", "Stonebrook", "Lakeview", "Carver Prep", "Summit Christian", "Kingsley", "Riverside Tech", "Granger", "Holloway Prep", "Trinity Heights"];
