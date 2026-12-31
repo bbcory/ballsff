@@ -29,4 +29,17 @@ it("no loser walks between the picture and the one who won, wherever he stands a
     }
   }
 });
+it("three or five winners all stand in what the card leaves free", () => {
+  for (const n of [3, 5])
+    for (const shove of [0, 1, 2, 3]) {
+      const m = men(n).map((o, i) => ({ ...o, x: o.x + ((i * 7 + shove * 5) % 9) - 4, z: o.z + ((i * 5 + shove * 3) % 11) - 5 })), make = () => new NightEnd(m, { won: 0, me: "m0", hero: "m0", big: true, down: true }, 94, () => true, () => 1.5, () => undefined), end = make();
+      let d = end.step(m, 1 / 60);
+      const { at: eye, look } = parkEye(end, make(), m, [0, 66]), far = Math.hypot(eye[0] - look[0], eye[2] - look[2]), [ux, uz] = [(eye[0] - look[0]) / far, (eye[2] - look[2]) / far];
+      for (let i = 0; i < 60 * 4; i++) d = end.step(m, 1 / 60);
+      for (let i = 0; i < n; i++) {
+        const [px, pz] = [m[i]!.x + d[i]!.x - look[0], m[i]!.z + d[i]!.z - look[2]], deep = far - (px * ux + pz * uz);
+        expect((Math.abs(px * uz - pz * ux) + 1.4) / (deep * Math.tan((25 * Math.PI) / 180)), `${n} ${shove} ${i}`).toBeLessThan(0.66);
+      }
+    }
+});
 it("they stand in the middle of what the card leaves", () => expect([besideCard(0, 844), besideCard(281, 843), besideCard(900, 844)].map((v) => +v.toFixed(3))).toEqual([0, 0.167, 0.225]));
