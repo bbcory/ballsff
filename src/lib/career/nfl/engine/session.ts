@@ -1051,7 +1051,7 @@ export class CareerSession {
     else if (Object.keys(kept).length > 1) out.box.us.push({ id: this.me.id, name: this.me.n, pos: this.me.p, num: this.me.j, me: true, stats: kept });
     // A real injury is rare and comes from the hits he took, never from the story.
     const roll = makeRng(mixSeed(this.ask.seed, "career-hurt"));
-    if (roll.next() < clamp(hits * 0.0016 * (1 + this.ask.player.wear / 60) * (bumpsOn(this.ask) ? CAREER_NFL : 1), 0, 0.09)) {
+    if (roll.next() < clamp(hits * 0.0016 * (1 + this.ask.player.wear / 60) * (bumpsOn(this.ask) ? CAREER_NFL : 1), 0, bumpsOn(this.ask) ? 0.09 : 0.06)) {
       const what = roll.pick(["Ankle sprain", "Hamstring strain", "Shoulder sprain", "Knee sprain", "Bruised ribs"]);
       out.injury = { what, weeks: 1 + roll.int(4) };
     }
