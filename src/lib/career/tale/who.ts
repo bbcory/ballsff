@@ -301,7 +301,8 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
   const uniform = (f: TaleFace): Person => ({ face: feeling({ ...f, name: name || f.name }, mood), mate, sport: save.player.sport });
   const p = save.player, football = p.sport === "nfl";
   // Players, in what they play in.
-  if (name === TEAM_KID.name) return uniform(TEAM_KID);
+  // (On his team, so in its shirt.)
+  if (name === TEAM_KID.name) return { ...uniform(TEAM_KID), mate: true };
   if (football && id === "friend") return uniform(faceOf("manny")!);
   if (id === "tull") return uniform(TULL);
   if (id === "tre") return uniform(TRE);

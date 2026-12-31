@@ -410,8 +410,6 @@ export interface Side {
 export interface GameAsk {
   /** His career was made with more injuries (lib/injuries-more.ts). */
   bumps?: true;
-  /** New look: the last home game of the season he (or the trainer) has called his last. Regular season only. */
-  lastHome?: true;
   /** Career: a night that isn't with his own club says which ("with the Oklahoma City Blue", "in Summer League"). */
   where?: string;
   /** A small line the story wants said in the game ("Sunny is in the corner"): once, early, never over the play. */
@@ -447,6 +445,8 @@ export interface GameAsk {
   stakes?: string;
   /** It means more than most: a rival, a knock-out game, the play-offs, a title. */
   big?: boolean;
+  /** He has said it is his last season, and this is his last game at home: after it he walks off alone, everybody on their feet (new look; only a picture). The story sets it. */
+  lastHome?: true;
   /** Per-game targets the story or the coach set ("Throw for 250"). Stat key → number. */
   goals?: { k: string; v: number; t: string }[];
 }
