@@ -29,7 +29,7 @@ import { TwoWords, type TwoWordsHandle } from "./two-words";
 type Screen = Parameters<typeof AirPracticeScreen>[0];
 /** How to play, in the gear's sheet (settings.tsx): catching, and throwing. */
 export const TWO_HOW = {
-  catches: ["Your left thumb runs you. Get away from your man and he throws it to you.", "JUMP for a high ball, DIVE for one out of reach. Four tries to get it all the way."],
+  catches: ["Your left thumb runs you. Get away from your man and he throws it to you.", "JUMP for a high ball, DIVE for one out of reach. Get it all the way before your tries run out."],
   throws: ["A gold ring means your man is open. Tap the button on his side to throw, hold it for a high ball.", "Four tries to get it all the way."],
 } as const;
 /** What a try has brought stands so long (milliseconds). */
