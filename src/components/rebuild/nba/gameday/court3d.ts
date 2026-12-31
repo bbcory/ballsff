@@ -42,6 +42,7 @@ import { Duo } from "./duo";
 import { Clear5 } from "./clear5";
 import { nobodyToBox, STANCE } from "./rebound-stance";
 import { type Ending, NightEnd } from "./night-end";
+import { backFor, besideCard } from "./park-end";
 import { Landing } from "./landing";
 import { TakeoverFloor, Trails } from "./takeover-floor";
 import { TakeoverPics } from "./takeover-pics";
@@ -2430,7 +2431,7 @@ export class Court3D {
         if (!men[i]!.won) r.sobers(/^ef_/);
       });
       const c = this.nightCam;
-      if (c) c.to ??= this.night.seen([c.from.x, c.from.z], this.ending ? 1 : 1.3); // (all five of them in it)
+      if (c) c.to ??= this.night.seen([c.from.x, c.from.z], this.ending ? 1 : this.park(sim) ? backFor(men.filter((m) => m.won).length) : 1.3); // (all five of them in it)
       return;
     }
     if (this.off) {
@@ -2620,7 +2621,7 @@ export class Court3D {
       if (arcadeMoves() && ev.shots === 1) this.rigs[ev.on]?.act("slam", undefined, undefined, ev.n);
       this.shared(sim, ev.on, ev.n, 0.5);
     } else if (ev.k === "ft") this.shared(sim, ev.e, ev.n, 0.35);
-    else if (ev.k === "final" && arcadeMoves() && !this.park(sim)) {
+    else if (ev.k === "final" && arcadeMoves()) {
       const won = sim.score[0] > sim.score[1] ? 0 : 1;
       const f = sim.final();
       const hero = [...(won === 0 ? f.hl : f.al)].sort((x, y) => y.pts - x.pts)[0]?.id ?? "";
@@ -3596,7 +3597,8 @@ export class Court3D {
       this.cam.position.lerpVectors(horn.from, this.tmp.set(...horn.to.at), k);
       this.cam.zoom = lerp(horn.zoom, 1, k);
       // (The card lies over the right third, so they stand in the other two: after-show.tsx.)
-      this.shift += ((document.querySelector(".after-side") ? 1 / 6 : 0) - this.shift) * 0.12;
+      const over = document.querySelector<HTMLElement>(".after-side");
+      this.shift += ((!over ? 0 : this.park(sim) ? besideCard((over.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0, this.w) : 1 / 6) - this.shift) * 0.12;
       this.cam.setViewOffset(this.w, this.h, this.w * this.shift, 0, this.w, this.h);
       this.cam.updateProjectionMatrix();
     } else if (this.park(sim) && sim.phase === "final" && document.querySelector(".after-side")) {
