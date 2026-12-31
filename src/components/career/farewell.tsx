@@ -73,7 +73,9 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
   // (Years on he is out of uniform. Painted while the first pages are read, so it is there when it's wanted.)
   // (And everybody who's waiting, head and shoulders, each made once.)
   const faces = friends.map((w) => ({ ...modelOf(someone(save, w.role, w.who, colors.c), p, colors, true), near: "bust" as const }));
-  const stills = useStills([...(call ? [older(p)] : []), ...faces]);
+  // (Two lots, the faces first: they are wanted on the second page, he in his jacket only later.)
+  const heads = useStills(faces);
+  const stills = useStills(call ? [older(p)] : []);
   const away = step === "later" || step === "after" || (step === "vote" && call);
   const order = ["career", ...(friends.length ? ["waiting"] : []), ...(beside.length ? ["numbers"] : []), ...(hung ? ["jersey"] : []), ...(later ? ["later"] : []), "vote", ...(call ? ["after"] : [])] as (typeof step)[];
   const on = () => (haptic("medium"), setStep(order[order.indexOf(step) + 1]!));
@@ -110,7 +112,7 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
           <ul className="cr-bye-wait">
             {friends.map((w) => (
               <li key={w.who}>
-                {stills[w.role] ? <img src={stills[w.role]!} alt="" className="cr-face cr-bye-face" /> : <Face name={w.who} size={44} />}
+                {heads[w.role] ? <img src={heads[w.role]!} alt="" className="cr-face cr-bye-face" /> : <Face name={w.who} size={44} />}
                 <b>{w.who}</b>
                 <span>{w.line}</span>
               </li>
