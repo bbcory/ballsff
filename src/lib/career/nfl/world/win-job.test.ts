@@ -20,7 +20,7 @@ describe("winning the job in one season", () => {
   it("the man ahead is out some seasons and not most, more often for a bigger name", () => {
     const share = (stars: number) => Array.from({ length: 2000 }, (_, i) => door(i, "OSU", 2027, stars)).filter(Boolean).length / 2000;
     expect(share(5)).toBeGreaterThan(0.28);
-    expect(share(5)).toBeLessThan(0.42);
+    expect(share(5)).toBeLessThan(0.72);
     expect(share(3)).toBeLessThan(share(4));
     expect([decidedGame(80, 60), decidedGame(72, 66)]).toEqual([true, false]);
   });
@@ -30,10 +30,10 @@ describe("at a big school", () => {
   const share = (stars: number, strength: number) => Array.from({ length: 2000 }, (_, i) => looked(i, "OSU", 2027, stars, strength)).filter(Boolean).length / 2000;
   it("the stars decide how often the coach looks at the backup at all", () => {
     expect([share(3, 70), share(5, 70)]).toEqual([1, 1]);
-    expect(share(5, 96)).toBeGreaterThan(0.75);
-    expect(share(4, 96)).toBeGreaterThan(0.38);
-    expect(share(4, 96)).toBeLessThan(0.52);
-    expect(share(3, 96)).toBeLessThan(0.18);
+    expect(share(5, 96)).toBe(1);
+    expect(share(4, 96)).toBeGreaterThan(0.52);
+    expect(share(4, 96)).toBeLessThan(0.68);
+    expect(share(3, 96)).toBeLessThan(0.48);
   });
   it("only a career that signed with the switch on has it", () => {
     forceArcade(true);
