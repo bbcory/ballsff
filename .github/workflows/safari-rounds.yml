@@ -753,6 +753,18 @@ jobs:
           git fetch -q --depth 1 origin fad8329e66fdc8619dea840caa55c95116e368b6 && for f in no-server-admin.ts real.html real.tsx seed.html seed.tsx vite.real.config.ts; do git show FETCH_HEAD:scripts/career/$f > scripts/career/$f; done; ls scripts/career/ | grep -c real
           bun --bun node_modules/vite/bin/vite.js build -c scripts/career/vite.real.config.ts --outDir "$RUNNER_TEMP/real" > "$RUNNER_TEMP/build-real.log" 2>&1 || tail -30 "$RUNNER_TEMP/build-real.log"
           bun ../tool/scripts/crash-rounds/bbstart.ts "$RUNNER_TEMP/real" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots/bb" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+      - name: New franchise
+        if: matrix.kind == 'newfr'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          cd app
+          git fetch -q --depth 1 origin fad8329e66fdc8619dea840caa55c95116e368b6 && git show FETCH_HEAD:scripts/career/no-server-admin.ts > scripts/career/no-server-admin.ts
+          cp ../tool/scripts/crash-rounds/newfr/* scripts/career/
+          bun --bun node_modules/vite/bin/vite.js build -c scripts/career/vite.newfr.config.ts --outDir "$RUNNER_TEMP/newfr" > "$RUNNER_TEMP/build-newfr.log" 2>&1 || tail -30 "$RUNNER_TEMP/build-newfr.log"
+          bun ../tool/scripts/crash-rounds/newfr.ts "$RUNNER_TEMP/newfr" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots/newfr" 2>&1 | tee "$RUNNER_TEMP/tour.log"
       - name: Result
         if: always()
         run: |
