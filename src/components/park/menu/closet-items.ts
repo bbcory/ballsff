@@ -14,6 +14,8 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 
 export interface Item {
   label: string;
+  /** Printed under the tile when the label is too long for it; such a tile is two wide. */
+  short?: string;
   /** What changes when you put it on. */
   put: Partial<Outfit>;
   /** Shown flat, as a little piece of the cloth: which drawing or pattern (print-tile.tsx). */
@@ -95,7 +97,7 @@ const PIECE_PUT: Record<PieceKind, (p: TeamPiece) => Partial<Outfit>> = {
   jacket: (p) => ({ top: "jacket", topA: p.c, topB: p.c2 }),
 };
 /** Both sports' pieces of one kind, after the plain ones (new look). */
-const won = (kind: PieceKind): Item[] => TEAM_PIECES.filter((p) => p.kind === kind).map((p) => ({ label: p.name, put: PIECE_PUT[kind](p), when: () => arcadeOn(), deed: { says: p.says, have: p.have } }));
+const won = (kind: PieceKind): Item[] => TEAM_PIECES.filter((p) => p.kind === kind).map((p) => ({ label: p.name, short: p.says.replace(/^Beat (The )?/, ""), put: PIECE_PUT[kind](p), when: () => arcadeOn(), deed: { says: p.says, have: p.have } }));
 export const KINDS: readonly Kind[] = [
   { id: "fits", label: "Fits", part: "full", things: [], colors: [] },
   {
