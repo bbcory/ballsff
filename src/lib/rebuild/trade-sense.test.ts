@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { firstsFor, prizeRookie, starterFloor, TRADE_SENSE, tooOldForAFirst } from "./trade-sense";
+import { firstsFor, footballFirsts, star, prizeRookie, starterFloor, TRADE_SENSE, tooOldForAFirst } from "./trade-sense";
 
 test("off until Cory says yes", () => expect(TRADE_SENSE.on).toBe(false));
 
@@ -25,4 +25,9 @@ test("a top-five rookie", () => {
   expect(prizeRookie({ exp: 0, draft: [2026, 1, 6] })).toBe(false);
   expect(prizeRookie({ exp: 1, draft: [2025, 1, 1] })).toBe(false);
   expect(prizeRookie({ exp: 0 })).toBe(false);
+});
+
+test("football: two firsts unless he is 90 and under 28; who counts as a star", () => {
+  expect([footballFirsts({ ovr: 92, age: 27 }), footballFirsts({ ovr: 92, age: 28 }), footballFirsts({ ovr: 89, age: 24 }), footballFirsts(undefined)]).toEqual([9, 2, 2, 9]);
+  expect([star(false, 85), star(false, 84), star(true, 76), star(true, 75)]).toEqual([true, false, true, false]);
 });

@@ -24,6 +24,13 @@ export function starterFloor(qb: boolean, ovr: number, talent: number): number {
 /** No first-round pick for a man over 31. */
 export const tooOldForAFirst = (age: number) => age > 31;
 
+/** How many firsts the computer gives for the best man coming to it: two, unless he is 90 and under 28. */
+export const footballFirsts = (best: { ovr: number; age: number } | undefined) => (!best || (best.ovr >= 90 && best.age < 28) ? 9 : 2);
+
+/** A star, or a starting quarterback: an offer for him under this share of his worth is not made at all (no offer beats a silly one). */
+export const THIN = 0.8;
+export const star = (qb: boolean, ovr: number) => ovr >= 85 || (qb && ovr >= 76);
+
 /* ---- basketball ---- */
 
 /** How many firsts the computer gives for the best man coming to it (`undefined`: nobody is coming). */

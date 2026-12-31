@@ -15,7 +15,7 @@
  */
 import { knownOf, traitRead } from "./traits";
 import { tradeStatus } from "./phase";
-import { GOOD, starterFloor, tooOldForAFirst, TRADE_SENSE } from "./trade-sense";
+import { footballFirsts, GOOD, star as isStar, starterFloor, THIN, tooOldForAFirst, TRADE_SENSE } from "./trade-sense";
 import { leaderLeft } from "./people";
 import { makeRng, mixSeed } from "../games/rng";
 import { afterTrade, capHit, capScale, fmtMoney, marketApy, paidSoFar, REGULAR_WEEKS, yearsLeft } from "./contracts";
@@ -358,7 +358,10 @@ export function evaluate(save: RebuildSave, o: Offer): Verdict {
     if (lone) reasons.unshift(`${lone.n} is the only good ${POS_LABEL[lone.p] ?? lone.p} they have.`);
     const old = o.get.some((a) => a.kind === "pick" && a.r === 1) && giveP.length > 0 && tooOldForAFirst(Math.min(...giveP.map((p) => p.age)));
     if (old) reasons.unshift("They won't give a 1st for a player that age.");
-    never = !!lone || old;
+    const best = [...giveP].sort((a, b) => b.ovr - a.ovr)[0];
+    const many = o.get.filter((a) => a.kind === "pick" && a.r === 1).length > footballFirsts(best);
+    if (many) reasons.unshift("They won't put that many 1sts into one deal.");
+    never = !!lone || old || many;
   }
   const accept = !blocked && !never && (sandbox || theyGet >= need);
   return { accept, theyGet, theyGive, short: accept ? 0 : Math.max(0, Math.round(need - theyGet)), reasons, ...(blocked ? { blocked } : {}) };
@@ -519,10 +522,12 @@ export function shopPlayer(save: RebuildSave, id: string, max = 6): { team: numb
     const give: Asset[] = [];
     for (const x of theirs) {
       if (give.length >= 3) break;
+      if (TRADE_SENSE.on && x.a.kind === "pick" && x.a.r === 1 && give.filter((a) => a.kind === "pick" && a.r === 1).length >= footballFirsts(p)) continue;
       const vals = [...give.map((a) => assetValue(save, a, t)), x.v];
       if (packageValue(vals) <= worth) give.push(x.a);
     }
     if (!give.length) continue;
+    if (TRADE_SENSE.on && isStar(p.p === "QB", p.ovr) && packageValue(give.map((a) => assetValue(save, a, t))) < worth * THIN) continue;
     const offer: Offer = { from: save.team, to: t, give: [{ kind: "player", id }], get: give };
     if (!evaluate(save, offer).accept) continue;
     out.push({ team: t, offer, value: give.reduce((s, a) => s + assetValue(save, a, save.team), 0) });
