@@ -8,6 +8,7 @@
 //   between two in the last ten seconds and since the start. The badge is one line until tapped; a tap opens it and copies
 //   the numbers. Turning the phone and the Day / Night button change the picture inside the page, without loading it again.
 import { nextAt } from "./next-mark";
+import { Restful } from "@/lib/rebuild/restful";
 import { sliced } from "./slice";
 import * as THREE from "three";
 import { sunHim, sunPass, takesSun } from "./sun";
@@ -1447,6 +1448,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     (window as unknown as { DRAWS: unknown }).DRAWS = () => [r.info.render.calls, r.info.render.triangles];
   }
   let [rained, rainNext] = [0, 0];
+  // (Battery: five seconds after the last touch, with him standing, the street is drawn 30 times a second. restful.ts)
+  const restful = new Restful(5000);
   const step = (at: number) => {
     sound.at(town.on ? town.at : "coral");
     if (weather.fall.value !== rained || (rained > 0 && at > rainNext)) (rainNext = at + 500), sound.rain((rained = weather.fall.value));
@@ -1458,6 +1461,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       [last, was] = [0, hour()];
       return void requestAnimationFrame(step);
     }
+    if (restful.skip(at, !me.speed && !telling && !away && !skate?.on)) return void requestAnimationFrame(step);
     const a = performance.now();
     // (In a room that is a screen of its own the street stands still and is not drawn.)
     if (!away) {
