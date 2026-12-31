@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { forceArcade } from "@/lib/rebuild/arcade";
-import { campLift, decidedGame, door, WIN_JOB_NBA, winJobNew } from "./win-job";
+import { campLift, decidedGame, door, jobOpen, WIN_JOB_NBA, winJobNew } from "./win-job";
 
 describe("winning a place (156, basketball)", () => {
   afterAll(() => { WIN_JOB_NBA.on = true; forceArcade(false); });
@@ -12,6 +12,14 @@ describe("winning a place (156, basketball)", () => {
     expect(winJobNew()).toBe(true);
     forceArcade(false);
     expect(winJobNew()).toBe(false);
+  });
+  it("is only for a career that signed with it on: nobody already in college loses his place", () => {
+    forceArcade(true);
+    expect(jobOpen({ short: true })).toBe(false);
+    expect(jobOpen({ short: true, job: true })).toBe(true);
+    expect(jobOpen({ job: true })).toBe(false);
+    forceArcade(false);
+    expect(jobOpen({ short: true, job: true })).toBe(false);
   });
   it("gives a bigger name the better odds", () => {
     const many = (stars: number) => Array.from({ length: 400 }, (_, i) => i);

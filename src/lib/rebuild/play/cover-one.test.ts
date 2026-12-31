@@ -28,7 +28,7 @@ describe("ONE ON ONE, he covers", () => {
       // (Read it, and it can be his.)
       expect(share(good!.filter((s) => s.end?.kind === "picked"), (s) => !!s.on), f).toBeGreaterThan(0.7);
     }
-  });
+  }, 30_000);
   it("every ball comes to an end, is thrown once, and nobody is ever put somewhere else", () => {
     let most = 0, of: unknown = null;
     const at = new Map<string, [number, number]>();

@@ -4,6 +4,7 @@
  */
 import { lifeOn, MADE_UP, schoolFacts, withTiles } from "../../school-life";
 import { EARN, earnedOf, earning, roleTonight } from "./minutes";
+import { winJobNew } from "./win-job";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { clamp, NPOS, type NPos } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
@@ -409,6 +410,7 @@ export function hsAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { opt
   if (todo === "sign" && o) {
     hs.step = "signed";
     hs.going = o.s;
+    if (winJobNew()) w.job = true;
     log.fact("commit", SCHOOLS[o.s]!.name, `Signed with ${SCHOOLS[o.s]!.name}`);
     log.note(`You're going to ${SCHOOLS[o.s]!.name}.`);
     fans(w, log, 1.1 + SCHOOLS[o.s]!.pr / 160);

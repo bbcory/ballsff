@@ -872,8 +872,10 @@ class Game {
       this.spikeNext = false;
       if (this.down < 4) return this.spike();
     }
+    // (A play he has already called for this snap is run: his timeout, taken while it was asked, must not turn it into the kick below. The game played again agrees.)
+    const called = "off" in this.given || "fourth" in this.given;
     // End-of-half field goal with time running out.
-    if ((this.opts.wise ? kicksNow(this.clock, this.timeouts[this.off]) : this.clock <= 6) && this.needsKick() && this.inKick()) {
+    if (!called && (this.opts.wise ? kicksNow(this.clock, this.timeouts[this.off]) : this.clock <= 6) && this.needsKick() && this.inKick()) {
       if (this.opts.hand) {
         const a = this.ask("fg", this.off);
         if (a === "wait") return;
@@ -883,7 +885,7 @@ class Game {
       this.fieldGoal();
       return;
     }
-    if (this.shouldKneel()) {
+    if (!called && this.shouldKneel()) {
       this.kneel();
       return;
     }
