@@ -165,8 +165,10 @@ export function StartScene({ info, lies = [false, true], back = false, onShown, 
   }, []);
 
   // B: round with the phone.
-  const turn = (to: Way, wait = 0) => {
-    if (now.current.part !== "turn" && !(wait && now.current.part === "in")) return;
+  const turn = (to: Way, after: number | null = null) => {
+    // (`after`: handed over while the two still come in, to begin so many milliseconds from now; none left is as good.)
+    if (now.current.part !== "turn" && !(after !== null && now.current.part === "in")) return;
+    const wait = after ?? 0;
     now.current.part = "turning";
     const long = calm.current ? T.fade * 2 : T.turn;
     now.current.lies = performance.now() + wait + long;
