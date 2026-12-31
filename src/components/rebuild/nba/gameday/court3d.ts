@@ -9,6 +9,7 @@
  * post-processing (unless the New picture is picked: picture.ts), textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
+import { inPortions } from "@/lib/rebuild/start-load";
 import { landing } from "@/lib/rebuild/nba/play/bigman";
 import { upFor } from "./bench-ups";
 import { HandsOff } from "./hands-off";
@@ -1436,11 +1437,13 @@ export class Court3D {
     this.scene.fog = fog;
   }
 
-  /** Make (or remake) the players when who is on the floor changes. */
-  private sync(sim: HoopSim, kits: [CourtKit, CourtKit]) {
+  /** The first men are being made a few at a time (built, portions=1). */
+  private partly = false;
+  /** Make (or remake) the players when who is on the floor changes. At most `most` of them now: false while some are still to make. */
+  private sync(sim: HoopSim, kits: [CourtKit, CourtKit], most = Infinity): boolean {
     const real = realReady();
     const key = sim.ents.map((e) => `${e.pl.id}:${e.team}:${real}`);
-    if (key.length === this.rigFor.length && key.every((k, i) => k === this.rigFor[i])) return;
+    if (key.length === this.rigFor.length && key.every((k, i) => k === this.rigFor[i])) return true;
     if (!this.looks.length) {
       this.teamHex = [paints(kits[0]).main.getHex(), paints(kits[1]).main.getHex()];
       // (Park, in uniform because the clothes haven't come: not in the other side's color either. Real teams keep their own.)
@@ -1458,8 +1461,9 @@ export class Court3D {
       });
     }
     // Only the men who changed are rebuilt (a substitution), so a sub never drops a frame.
-    const first = !this.rigs.length || this.rigs.length !== sim.ents.length;
+    const first = !this.partly && (!this.rigs.length || this.rigs.length !== sim.ents.length);
     if (first) {
+      this.rigFor = [];
       // (Both teams with their benches, before anybody is built: the paint is built once, for whoever can come in.)
       if (arcadeOn()) sayWorn([...sim.rosters.flat(), ...sim.ents.map((e) => e.pl)].map(inkOfMan));
       this.coming.forEach((c) => c?.rig.dispose());
@@ -1471,9 +1475,13 @@ export class Court3D {
       this.rigs = [];
       this.snap = true;
     }
+    let made = 0, rest = false;
     sim.ents.forEach((e, i) => {
       const old = this.rigs[i];
       if (old && this.rigFor[i] === key[i]) return;
+      if (made >= most) return void (rest = true);
+      made++;
+      if (most !== Infinity) this.rigFor[i] = key[i]!;
       this.coming[i]?.rig.dispose();
       this.coming[i] = undefined;
       const rig = new Rig(e, this.looks[e.team]!, this.shadowMat, this.blobGeo, this.renderer.capabilities.getMaxAnisotropy());
@@ -1504,7 +1512,10 @@ export class Court3D {
         enter();
       });
     });
+    this.partly = rest;
+    if (rest) return false;
     this.rigFor = key;
+    return true;
   }
   /** Whoever is being got ready to come in, by his place on the floor. */
   private coming: ({ rig: Rig } | undefined)[] = [];
@@ -2903,6 +2914,8 @@ export class Court3D {
     if (this.paints === 1 && this.beatAt) this.beat.blank(now - this.beatAt);
     this.beatAt = this.paints === 2 ? this.beatAt : now;
     if (this.paints) return this.paints === 2;
+    // (portions=1: one man a call, so no picture stands still for all ten.)
+    if (arcadeOn() && inPortions() && !this.sync(sim, kits, 1)) return false;
     this.paints = 1;
     const began = performance.now(), done = () => void ((this.paints = 2), (this.paintSecs = (performance.now() - began) / 1000));
     try {
