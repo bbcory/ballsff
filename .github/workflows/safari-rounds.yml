@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: cover, n: 1, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3, sha2: f19c1b07df22ea4cd06d9ecfa5eed5f7b881039f }
+          - { kind: kick, version: edges, n: 1, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3, sha2: 2df05ca51057c53e59d4bb29887e5606238d3e3b }
+          - { kind: kick, version: edges, n: 2, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3, sha2: 2df05ca51057c53e59d4bb29887e5606238d3e3b }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -218,6 +219,15 @@ jobs:
               for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:$2/td.html && break; sleep 2; done
             done
             bun tool/scripts/crash-rounds/freeze.ts 5741 5742 2>&1 | tee "$RUNNER_TEMP/tour.log"
+            pkill -f scripts/film/play.config.ts; exit 0
+          fi
+          if [ "${{ matrix.version }}" = edges ]; then
+            for x in "app 5741" "app2 5742"; do set -- $x
+              mkdir -p $1/scripts/film && cp tool/scripts/crash-rounds/fr/hits-way.* tool/scripts/crash-rounds/fr/talksp.* $1/scripts/film/
+              (cd $1 && git apply ../tool/scripts/crash-rounds/fr/play.config.diff && (PORT=$2 bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film$2.log" 2>&1 &))
+              for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:$2/hits-way.html && break; sleep 2; done
+            done
+            bun tool/scripts/crash-rounds/edges.ts 5741 5742 "$RUNNER_TEMP/shots/edges" ${{ matrix.n }} 2>&1 | tee "$RUNNER_TEMP/tour.log"
             pkill -f scripts/film/play.config.ts; exit 0
           fi
           if [ "${{ matrix.version }}" = rel ]; then
