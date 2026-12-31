@@ -528,6 +528,8 @@ export function shopPlayer(save: RebuildSave, id: string, max = 6): { team: numb
     }
     if (!give.length) continue;
     if (TRADE_SENSE.on && isStar(p.p === "QB", p.ovr) && packageValue(give.map((a) => assetValue(save, a, t))) < worth * THIN) continue;
+    // (Points can add up out of three middle picks; nobody sends those for a star. A 1st, or a man who plays.)
+    if (TRADE_SENSE.on && isStar(p.p === "QB", p.ovr) && !give.some((a) => (a.kind === "pick" ? a.r === 1 : (save.players.find((q) => q.id === a.id)?.ovr ?? 0) >= 80))) continue;
     const offer: Offer = { from: save.team, to: t, give: [{ kind: "player", id }], get: give };
     if (!evaluate(save, offer).accept) continue;
     out.push({ team: t, offer, value: give.reduce((s, a) => s + assetValue(save, a, save.team), 0) });
