@@ -218,6 +218,7 @@ export function newSave(pack: NbaPack, o: NewSaveOptions): NbaSave {
   });
   const save: NbaSave = {
     v: NBA_SAVE_VERSION,
+    ...(pack.v >= 2 ? { ratings: 2 as const } : {}),
     sport: "nba",
     slot: o.slot,
     seed,

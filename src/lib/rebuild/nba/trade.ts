@@ -195,10 +195,13 @@ export function checkDeal(save: NbaSave, d: Deal): DealCheck {
 
 // ---------------------------------------------------------------- what it's worth to them
 
+/** The trade rules: by their word, and always for a franchise started on the new overalls. */
+const sense = (save: NbaSave) => TRADE_SENSE.on || save.ratings === 2;
+
 /** Players a team builds around and won't discuss without a huge offer. */
 export function untouchable(save: NbaSave, p: NPlayer): boolean {
   const mode = save.fo[p.t]?.mode;
-  if (TRADE_SENSE.on && p.t >= 0 && !isUser(save, p.t) && prizeRookie(p)) return true;
+  if (sense(save) && p.t >= 0 && !isUser(save, p.t) && prizeRookie(p)) return true;
   if (p.dem) return false;
   if (p.ovr >= 91 && p.age <= 30) return mode !== "rebuild";
   if (p.age <= 23 && p.pot >= 90 && p.ovr >= 78) return true;
@@ -304,7 +307,7 @@ export function answer(save: NbaSave, d: Deal): Answer {
   if (bad.length) why.push(`${bad[0]!.n}'s contract (${money(salaryIn(bad[0]!, save.season))}, ${yearsLeft(bad[0]!, save.season)} years) is a cost to them, not an asset.`);
   // What no front office does, however the points add up.
   let never = false;
-  if (TRADE_SENSE.on && !isUser(save, d.b)) {
+  if (sense(save) && !isUser(save, d.b)) {
     const prize = getP.find((p) => prizeRookie(p));
     if (prize) why.unshift(`${prize.n} isn't going anywhere.`);
     const best = [...giveP].sort((a, b) => b.ovr - a.ovr)[0];
@@ -479,7 +482,7 @@ export function buildOffer(save: NbaSave, from: number, target: NPlayer, dbg?: s
   if (!pkg) return dbg?.push("salary: no set of players makes the money work"), null;
   const send = pkg.map((p) => p.id);
   const gap = worthToSeller - bundle(send.map((id) => playerValue(save, byId(save, id)!, toMode)));
-  const extra = gap > 0.5 ? fillValue(save, from, toMode, gap, send, TRADE_SENSE.on ? firstsFor(target) : 9) : [];
+  const extra = gap > 0.5 ? fillValue(save, from, toMode, gap, send, sense(save) ? firstsFor(target) : 9) : [];
   if (gap > 0.5 && !extra.length) return dbg?.push(`value: gap ${gap.toFixed(1)} can't be filled`), null;
   const d: Deal = { a: from, b: to, give: [...send, ...extra], get: [target.id] };
   if (!d.give.length) return null;

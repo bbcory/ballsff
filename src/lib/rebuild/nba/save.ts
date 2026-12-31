@@ -311,6 +311,8 @@ export interface NbaSave {
   eraK?: { off: number; slow: number };
   /** The blocks mend is on for this franchise (the word "blocks" when it was started). */
   blk2?: 1;
+  /** 2 = started on the new overalls (pack 2): the computer holds to the trade rules. */
+  ratings?: 2;
   /** The same for the fouls mend (the word "fouls"). */
   ft2?: 1;
   /** Past eras: real players still to be drafted, by draft year, with where their careers topped out. */
