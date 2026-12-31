@@ -172,7 +172,10 @@ export interface PlayEvent {
 
 /** A coaching move during a live game. */
 export type CoachAct =
-  | { k: "sub"; out: number; in: number }
+  /** `back`: the bench takes over again at that man's next rest (new look). */
+  | { k: "sub"; out: number; in: number; back?: 1 }
+  /** Keep them in: your five stays until you say otherwise. */
+  | { k: "keep" }
   | { k: "auto" }
   /** `fit`: set from the new look's bench, where what it is worth depends on the two fives on the floor (`FIT`). */
   | { k: "pace"; v: number; fit?: boolean }
@@ -238,6 +241,8 @@ interface Side {
   run: number;
   form: number;
   hold: boolean;
+  /** Set while your five only lasts until the next rest of the man you put in. */
+  back?: { i: number; per: number } | undefined;
   feed: number | null;
   dbl: number | null;
   foulLate: boolean;
@@ -483,6 +488,7 @@ export class NGameSim {
   }
 
   private rotate() {
+    const SHIFT = 360;
     const margin = this.sides[0].score - this.sides[1].score;
     const late = this.per >= 3;
     const slot = this.per >= 4 ? 24 + this.per : this.per * 6 + Math.min(5, Math.floor((this.plen - this.left) / (this.plen / 6)));
@@ -493,6 +499,12 @@ export class NGameSim {
       const closing = (late && this.left <= 300 && Math.abs(lead) <= 9) || this.per >= 4;
       const key = garbage ? 100 : closing ? 101 : slot;
       const broken = s.on.some((i) => !this.canPlay(s, i)) || (!closing && s.on.some((i) => this.inTrouble(s, i)));
+      // His next rest: a shift of six minutes played, the quarter over, or he's off already.
+      if (s.hold && s.back && (this.per !== s.back.per || !s.on.includes(s.back.i) || s.stint[s.back.i]! >= SHIFT)) {
+        s.hold = false;
+        s.back = undefined;
+        s.slot = -1;
+      }
       if (s.hold) {
         if (broken) this.swap(s, this.fill(s, s.on, true));
         continue;
@@ -558,13 +570,18 @@ export class NGameSim {
       case "sub": {
         if (!s.on.includes(a.out) || s.on.includes(a.in) || !this.canPlay(s, a.in)) return false;
         s.hold = true;
+        s.back = a.back ? { i: a.in, per: this.per } : undefined;
         const five = s.on.map((i) => (i === a.out ? a.in : i));
         if (this.log) this.ev({ k: "sub", s: side, p: a.in, p2: a.out });
         this.setLineup(s, five);
         return true;
       }
+      case "keep":
+        s.back = undefined;
+        return true;
       case "auto":
         s.hold = false;
+        s.back = undefined;
         s.slot = -1;
         return true;
       case "pace":
