@@ -695,6 +695,9 @@ function orderedRoster(col: ColState, p: CareerPlayer) {
  * core grows him from each. The weekly choice is left alone (a week skipped is a week of ordinary practice), drills are
  * skipped, weeks out hurt pass as they would.
  */
+/** "New offers: A, B, C and 2 more." Nothing new, no line. */
+const offerLine = (fresh: string[]): string => (fresh.length ? `New offer${fresh.length > 1 ? "s" : ""}: ${fresh.slice(0, 3).map((ab) => school(ab).name).join(", ")}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ""}.` : "");
+
 function skipAhead(w: NflWorld, p0: CareerPlayer, span: string): Step<NflWorld> {
   const facts: Fact[] = [];
   const notes: string[] = [];
@@ -707,6 +710,7 @@ function skipAhead(w: NflWorld, p0: CareerPlayer, span: string): Step<NflWorld> 
   const startPhase = w.col?.phase;
   const weeks = span === "week" ? 1 : span === "month" ? 4 : 99;
   let done = 0;
+  const held = new Set(w.stage === "hs" ? w.hs?.offers : []);
   for (let guard = 0; guard < 40 && done < weeks; guard++) {
     if (w.stage !== startStage) break;
     if (w.stage === "hs" && w.hs) {
@@ -777,6 +781,12 @@ function skipAhead(w: NflWorld, p0: CareerPlayer, span: string): Step<NflWorld> 
       done++;
     } else break;
   }
+  // (One line for every school that came in while the games went by, not one for each night.)
+  if (offersNew() && startStage === "hs" && w.hs) {
+    const at = notes.findIndex((x) => x.startsWith("New offer")), line = offerLine(w.hs.offers.filter((ab) => !held.has(ab)));
+    for (let i = notes.length - 1; i >= 0; i--) if (notes[i]!.startsWith("New offer")) notes.splice(i, 1);
+    if (line) notes.splice(at < 0 ? notes.length : at, 0, line);
+  }
   if (results.length) notes.push(`Simmed ${results.length} game${results.length === 1 ? "" : "s"}: ${results.filter((r) => r.won).length}-${results.filter((r) => !r.won).length}.`);
   const player: NonNullable<Step<NflWorld>["player"]> = { wear: Math.round(p.wear * 10) / 10 };
   if (points) player.points = points;
@@ -818,7 +828,8 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
         notes.push(after > before ? `Up to ${after} stars.` : `Down to ${after} stars.`);
       }
       const fresh = refreshInterest(w, hs, p, facts);
-      if (fresh.length) notes.push(`New offer${fresh.length > 1 ? "s" : ""}: ${fresh.slice(0, 3).map((ab) => school(ab).name).join(", ")}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ""}.`);
+      const line = offerLine(fresh);
+      if (line) notes.push(line);
       notes.push(...courtNews(w, hs));
       if (w.prospect && !w.prospect.id && hs.run.games.every((x) => x.res)) {
         const id = nameOf(w.prospect.nights, after);

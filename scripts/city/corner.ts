@@ -41,7 +41,7 @@ import { SQUARE, type Shown, wallPanel } from "./wall-panel";
 import { nightAt } from "./hour";
 import type { TownRoom } from "@/lib/career/tale/in-town";
 import { leaveAt } from "./town-clock";
-import { setWeather, weather } from "./rain";
+import { eveningAt, setWeather, weather } from "./rain";
 import { clock, daylight, FINISH, graded, lookAt, plain, runDay, setDay, sunOf, under } from "./town-day";
 import { startRatio } from "./pace";
 import { ghostAt, ghostOff, ghostly, wholeAt } from "./ghost";
@@ -690,29 +690,31 @@ if (town.on) town.night = nightAt(q.get("hour"));
 setDay(town.hour !== undefined ? lookAt(town.hour) : q.has("clock") ? lookAt(num("clock", 12)) : plain(nightAt(q.get("hour"))));
 // (&rain=1: it rains and goes on raining.)
 if (q.get("rain") === "1") (clock.wet = true), setWeather({ fall: 1, soak: 1, gray: 1 }), setDay(under(daylight.look, 1));
+// (&evening=rain or fog: that evening's weather as it is at half past six.)
+const evening = q.get("evening");
+if (evening === "rain" || evening === "fog") {
+  const w = eveningAt(18.5, evening);
+  (clock.wet = true), setWeather(w), setDay(under(daylight.look, w.gray));
+}
 let now = await stand(daylight.n.value > 0.5);
 /** What waits only in the evening waits from sunset to sunrise (the town's own clock). */
 const itsHour = (room: TownRoom, night?: true): boolean => !(PLACES[room]?.evening || night) || daylight.look.sun < 0.2;
 /** The scenes of his career that wait on this street, their marks (tale-town.ts), and the one that is being told out here. */
 let tale: TaleTown = NOBODY, marks: TaleMark[] = [], extras: Partial<Record<TownRoom, Cast>> = {}, telling: StreetTale | null = null, panel: ReturnType<typeof wallPanel> | null = null, square: ReturnType<typeof wallPanel> | null = null;
 let ms = 0;
-/** He starts on Hoops or Gym Street: nobody sees this one before he walks here, so nobody waits for its shaders or its picture. */
-const unseen = town.on && (q.get("place") === "gym" || q.get("at") === "cage");
 if (town.on) {
   // (Every shader asked for at once, so the chip can work on all of them together, and only then the first picture.)
   r.debug.checkShaderErrors = false;
   now.frame();
-  const made = now.shaders();
-  // (Unseen: the chip still puts them together, meanwhile; what each takes is asked between pictures when they are ready.)
-  if (unseen) void made.then(async () => { const rest = sliced(); for (const p of r.info.programs ?? []) (p.getUniforms(), await rest()); });
-  else await made, town.mark("shaders");
+  await now.shaders();
+  town.mark("shaders");
 }
 // (The first picture asks every shader what it takes, all in one go: a third of a second on this PC. Asked one by one here, pictures in between.)
-if (town.on && !unseen) {
+if (town.on) {
   const rest = sliced();
   for (const p of r.info.programs ?? []) (p.getUniforms(), await rest());
 }
-for (let i = 0; i < (unseen ? 0 : town.on ? 1 : 24); i++) {
+for (let i = 0; i < (town.on ? 1 : 24); i++) {
   now.move(num("t", 40) + i / 30, 0);
   const a = performance.now();
   now.draw();

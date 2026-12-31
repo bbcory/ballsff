@@ -14,11 +14,14 @@ import { doneWith } from "../tale/friend";
 import { clamp, rngFor } from "./util";
 import { didOf, OFFERS, offersBy, offersNew, OPEN, poorNight, starsOver, type Night } from "../../prospect";
 import { STARTERS_AT, promisedAt, spotAt } from "./college";
+import { HS_GAMES, SHORT_HS_GAMES } from "./hs-games";
+
+export { HS_GAMES, SHORT_HS_GAMES };
 
 const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
-export const HS_GAMES = 5;
-export const SHORT_HS_GAMES = 2;
+
+
 export const MAX_VISITS = 2;
 
 export interface Origin {
@@ -141,6 +144,8 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
     }
   // Where he'd stand at each school that has offered, as he is today.
   for (const ab of hs.offers) (hs.spot ??= {})[ab] = spotAt(w.seed, ab, p, w.start + 1).place;
+  // (A school that has offered wants him, and reads like it: 80 and up, most where he'd play soonest.)
+  if (offersNew()) for (const ab of hs.offers) hs.interest[ab] = Math.min(99, 80 + Math.round((hs.interest[ab] ?? 0) * 0.12) + ([0, 7, 4, 2][hs.spot![ab]!] ?? 0));
   // Best programs first.
   hs.offers.sort((a, b) => school(b).p - school(a).p || a.localeCompare(b));
   for (const ab of fresh.sort((a, b) => school(b).p - school(a).p)) facts.push({ k: "offer", v: ab, t: `${school(ab).name} offered` });

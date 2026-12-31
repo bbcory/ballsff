@@ -148,7 +148,7 @@ export function didOf(sport: CareerSport, pos: CareerPos, s: Record<string, numb
 }
 
 /** One night, thumb and box score together. A man who played it himself is judged a little on each; a simmed night has the box score and the grade. */
-const worth = (n: Night): number => (n.sim ? 0.2 * n.q + 0.8 * (n.did ?? 0) : 0.45 * n.q + 0.55 * (n.did ?? 0)) + (n.won ? 0.1 : -0.05) + Math.max(-0.1, Math.min(0.15, (n.opp ?? 0) / 60));
+const worth = (n: Night): number => (n.sim ? 0.1 * n.q + 0.5 * (n.did ?? 0) : 0.45 * n.q + 0.55 * (n.did ?? 0)) + (n.won ? 0.1 : -0.05) + Math.max(-0.1, Math.min(0.15, (n.opp ?? 0) / 60));
 /** His stars from every night so far. From the third on, the worst one is forgiven. */
 export function starsOver(nights: readonly Night[]): number {
   const all = nights.map(worth).sort((a, b) => b - a), list = all.length >= 3 ? all.slice(0, -1) : all;

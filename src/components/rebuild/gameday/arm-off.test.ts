@@ -35,6 +35,35 @@ describe("an arm that reaches past the runner", () => {
     expect(a.turn.length()).toBe(0);
     expect(new THREE.Vector3().setFromMatrixPosition(bones[2].matrixWorld).x).toBeCloseTo(0, 6);
   });
+  it("never goes through the leg on its way back: what is left of an old turn counts, too", () => {
+    const a = armFor();
+    // (Led out to the one side a moment ago; now the arm itself is clear on the other, and halfway back lies the leg.)
+    a.turn.set(0, 0.75, 0);
+    let bones = arm(-0.3);
+    for (let i = 0; i < 40; i++) {
+      (bones = arm(-0.3)), armOff(bones, thigh(), a, 1 / 60);
+      if (i > 5) expect(gap(bones)).toBeGreaterThan(0.1);
+    }
+  });
+  it("holds still where it is only just clear, instead of going in and out", () => {
+    const a = armFor();
+    let bones = arm(0.05), flips = 0, was = 0;
+    for (let i = 0; i < 90; i++) {
+      const old = a.turn.length();
+      (bones = arm(0.05)), armOff(bones, thigh(), a, 1 / 60);
+      const step = a.turn.length() - old;
+      if (i > 20 && Math.abs(step) > 0.02) (flips += step * was < 0 ? 1 : 0), (was = step);
+    }
+    expect(flips).toBe(0);
+    expect(gap(bones)).toBeGreaterThan(0.1);
+  });
+  it("sees a fast hand coming: led before it is there", () => {
+    const a = armFor(), leg = (z: number) => { const b = thigh(); (b[20] = z), (b[23] = z); return b; };
+    let first = -1;
+    for (let i = 0; i < 12 && first < 0; i++) { const z = 1.6 - i * 0.09; armOff(arm(0.02), leg(z), a, 1 / 60); if (a.turn.length() > 0.02) first = z; }
+    // (Glove's end 0.7 before him, the leg 0.2 thick: they touch at 0.9.)
+    expect(first).toBeGreaterThan(0.92);
+  });
   it("leaves an arm alone that touches nobody", () => {
     expect(armOff(arm(0.5), thigh(), armFor(), 1 / 60)).toBe(false);
   });

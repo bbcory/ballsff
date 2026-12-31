@@ -69,6 +69,8 @@ export function car(add: Add, color: string, kind: CarKind = "hatch"): void {
     if (kind === "van") {
       pane([[s * 2.52, low, 0.3], [s * 2.52, low, z3 - 0.1], [s * 2.04, top, z2 - 0.05], [s * 2.04, top, 0.3]], `#${paint.getHexString()}`, PAINT);
       box(0.06, 0.5, 4.2, CREAM, s * 2.34, low + 0.95, 2.8, 0.3);
+      // (A small window in it: without, the closed half read as one solid block.)
+      pane([[s * 2.33, low + 1.4, 1.6], [s * 2.33, low + 1.4, 3.9], [s * 2.19, top - 0.3, 3.9], [s * 2.19, top - 0.3, 1.6]], "#1e2a3c", PAINT);
     }
   }
   if (kind === "pickup") {

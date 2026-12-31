@@ -19,6 +19,9 @@ describe("high school: skip ahead", () => {
     expect((s.world as NflWorld).hs!.offers.length).toBeGreaterThanOrEqual(0);
     expect((s.world as NflWorld).prospect?.id).toBeTruthy();
     expect(s.results?.length).toBe(5);
+    expect((s.notes ?? []).filter((x) => x.startsWith("New offer")).length).toBeLessThanOrEqual(1);
+    const hs = (s.world as NflWorld).hs!;
+    for (const ab of hs.offers) expect(hs.interest[ab]).toBeGreaterThanOrEqual(80);
   });
 
   it("a school that pulled its offer doesn't come back", () => {
@@ -27,8 +30,9 @@ describe("high school: skip ahead", () => {
     const w = { v: 1, seed: 5, start: 2026, year: 2026, stage: "hs", origin: OPEN, n: 0, followers: 1200, hist: [], cast: [], mocks: [], short: true } as unknown as NflWorld;
     w.hs = createHs(w, p);
     w.hs.stars = 5;
-    refreshInterest(w, w.hs, p, []);
     for (const g of w.hs.run.games) g.res = { won: true } as never;
+    w.prospect = { nights: w.hs.run.games.map(() => ({}) as never) };
+    refreshInterest(w, w.hs, p, []);
     const gone = w.hs.offers.shift()!;
     w.hs.pulled = [gone];
     refreshInterest(w, w.hs, p, []);
