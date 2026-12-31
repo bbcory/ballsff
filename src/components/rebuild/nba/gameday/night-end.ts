@@ -163,7 +163,7 @@ export class NightEnd {
         if (this.us || two) to = spot[i]!;
         if (away(i) < 2.6) d.yaw = two && this.pair >= 0 ? Math.atan2((i === this.hero ? px : hx) - x, (i === this.hero ? pz : hz) - z) : Math.atan2(mx - x, mz - z);
         // (Too far off to get there in time: it is good where he is.)
-        if (!two && t > 1.3 && away(i) > 0.7) to = spot[i] = [x + d.vx * 0.2, z + d.vz * 0.2];
+        if (!two && !this.end.down && t > 1.3 && away(i) > 0.7) to = spot[i] = [x + d.vx * 0.2, z + d.vz * 0.2];
         const there = to === null || away(i) < 0.7;
         if (this.busy[i]! <= t && t > 0.12) {
           if (!two && there) this.does(i, this.us ? (big ? GLAD.big : GLAD.small) : QUIET);
@@ -182,6 +182,13 @@ export class NightEnd {
       const far = Math.hypot(dx, dz);
       const v = to ? Math.min(pace, far * 4.2) : 0;
       let [wx, wz] = far > 0.05 ? [(dx / far) * v, (dz / far) * v] : [0, 0];
+      // (A loser goes round the huddle, not through it.)
+      if (to && !m.won && this.end.down) {
+        const r = Math.max(0.5, Math.hypot(x - mx, z - mz));
+        const push = Math.max(0, 1 - r / 9) * 11;
+        wx += ((x - mx) / r) * push;
+        wz += ((z - mz) / r) * push;
+      }
       // Nobody through anybody: round the two in the middle, and off each other.
       if (to)
         men.forEach((_, k) => {
