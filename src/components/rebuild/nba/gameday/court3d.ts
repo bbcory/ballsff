@@ -43,6 +43,7 @@ import { Duo } from "./duo";
 import { Clear5 } from "./clear5";
 import { nobodyToBox, STANCE } from "./rebound-stance";
 import { type Ending, NightEnd } from "./night-end";
+import { hornOf } from "./horn";
 import { besideCard, parkEye } from "./park-end";
 import { Landing } from "./landing";
 import { TakeoverFloor, Trails } from "./takeover-floor";
@@ -2653,7 +2654,7 @@ export class Court3D {
       if (arcadeMoves() && ev.shots === 1) this.rigs[ev.on]?.act("slam", undefined, undefined, ev.n);
       this.shared(sim, ev.on, ev.n, 0.5);
     } else if (ev.k === "ft") this.shared(sim, ev.e, ev.n, 0.35);
-    else if (ev.k === "final" && arcadeMoves() && sim.over) {
+    else if (arcadeMoves() && hornOf(ev, sim)?.show) {
       const won = sim.score[0] > sim.score[1] ? 0 : 1;
       const f = sim.final();
       const hero = [...(won === 0 ? f.hl : f.al)].sort((x, y) => y.pts - x.pts)[0]?.id ?? "";

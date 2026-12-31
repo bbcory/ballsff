@@ -12,6 +12,7 @@ import { hoopHalf, type Earlier } from "./half";
 import { AfterShow, Lines } from "./after-show";
 import { inPortions, startMounted, startStep, startUp } from "@/lib/rebuild/start-load";
 import { otherPhone } from "./other-phone";
+import { hornOf, quarterWord } from "./horn";
 import { hoopTips, LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { called, theTeams } from "@/lib/rebuild/called";
 import { bigOn, canPost, sealed } from "@/lib/rebuild/nba/play/bigman";
@@ -960,14 +961,15 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         say({ id: ev.n, text: `${arcadeOn() && ev.why ? FOUL_WHY[ev.why] : "FOUL"} · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1), high: arcadeOn() && ev.shots > 0 });
       } else if (ev.k === "ft") {
         say({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== (sideRef.current === 1) });
-      } else if (ev.k === "period" && !(arcadeOn() && s.over)) { // (no banner over the winners at the last horn; a quarter of a franchise or career game is not that)
-        // Arcade, a game one plays by hand: halftime has its card. Never between two phones (the other one plays on), and career has its own.
-        const o = onlineRef.current;
-        if (arcadeOn() && ev.q === 2 && s.game && (!o || (o.alone && !o.career))) {
+      } else if (ev.k === "period") {
+        // Arcade: what a horn means is asked in one place (horn.ts). Halftime has its card in a game one plays by hand.
+        const o = onlineRef.current, h = arcadeOn() ? hornOf(ev, s, o) : null;
+        if (h?.half) {
           halfRef.current = true;
           setHalf(hoopHalf(s, sideRef.current, [kitsRef.current?.[0].ab ?? "", kitsRef.current?.[1].ab ?? ""], [kitsRef.current?.[0].c ?? "#888", kitsRef.current?.[1].c ?? "#888"], o?.before?.()));
         }
-        say({ id: ev.n, text: ev.q > 4 ? "END OF OVERTIME" : ev.q === 4 ? "END OF REGULATION" : `END OF Q${ev.q}`, good: true });
+        const words = h ? h.say : quarterWord(ev.q);
+        if (words) say({ id: ev.n, text: words, good: true });
       } else if (ev.k === "final" && !onlineRef.current?.quiet) {
         const f = onlineRef.current ? onlineRef.current.final() : s.final();
         const top = (ls: typeof f.hl) => [...ls].sort((a, b) => b.pts - a.pts).slice(0, 3).map((l) => `${surname(l.n)} ${l.pts} pts, ${l.orb + l.drb} reb, ${l.ast} ast`);
