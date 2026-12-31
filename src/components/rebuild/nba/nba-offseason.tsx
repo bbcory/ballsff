@@ -2,6 +2,7 @@
  * Rebuild NBA — the offseason on Home, one step at a time: season review, lottery night, the
  * draft room, options and extensions, free agency day by day, Summer League and training camp.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useMemo, useState } from "react";
 import { FastForward, Play } from "lucide-react";
 import { toast } from "sonner";
@@ -157,7 +158,7 @@ function Verdict({ save, update }: Pick<HomeProps, "save" | "update">) {
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-semibold">{save.job.fired ? "You've been fired" : `The owner: ${jobWord(r.to).toLowerCase()}`}</span>
         <span className="text-[12px] text-muted-foreground">
-          {r.from} → <b className="text-foreground">{r.to}</b>
+          {arcadeOn() ? "Job security " : ""}{r.from} → <b className="text-foreground">{r.to}</b>
         </span>
       </div>
       <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{r.x.join(" ")}</p>
