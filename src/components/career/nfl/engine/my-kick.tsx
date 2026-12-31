@@ -6,7 +6,7 @@ import type { Kit } from "@/components/rebuild/gameday/draw";
 import { KickMeter } from "@/components/rebuild/gameday/kick-meter";
 import { fgWord, puntWord, SIM_IT, xpWord, type KickAsk } from "@/lib/career/nfl/engine/my-kick";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { handFg, punt, XP_YARDS } from "@/lib/rebuild/play/kick-hand";
+import { fieldGoal, punt, XP_YARDS } from "@/lib/rebuild/play/kick-hand";
 
 const NAME = { fg: "field goal", xp: "Extra point", punt: "Punt", kickoff: "Kickoff" } as const;
 export const title = (a: KickAsk) =>
@@ -34,6 +34,7 @@ export function MyKick({
       <KickMeter
         kind="fg"
         hand
+        blocked={ask.blocked}
         xp={xp}
         title={title(ask)}
         dist={dist}
@@ -42,7 +43,7 @@ export function MyKick({
         // (The picture's line of scrimmage: the posts 10 past the goal line, the ball 7 behind the line.)
         scene={{ kit, yl: 117 - dist, who }}
         onDone={(k) =>
-          onDone(k ? (xp ? xpWord : fgWord)(handFg(dist, ask.kpw, ask.kac, k).good) : SIM_IT)
+          onDone(k ? (xp ? xpWord : fgWord)(fieldGoal(true)(dist, ask.kpw, ask.kac, k).good) : SIM_IT)
         }
       />
     );
@@ -52,6 +53,7 @@ export function MyKick({
       <KickMeter
         kind="punt"
         hand
+        blocked={ask.blocked}
         dist={0}
         kpw={ask.kpw}
         kac={ask.kac}

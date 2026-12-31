@@ -24,7 +24,7 @@ import { bookHeat, cleanHeat, startOf } from "@/lib/rebuild/play/arcade";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { coachFront, frontWith } from "@/lib/rebuild/play/fronts";
 import { formationsOn, menOf, runsForms } from "@/lib/rebuild/play/men";
-import { fgGood, onsideGood, puntNet } from "@/lib/rebuild/play/kick";
+import { onsideGood, puntNet } from "@/lib/rebuild/play/kick";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
@@ -32,8 +32,9 @@ import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { easeFor, JumpSettings, moveOn, sidesMode, starsIn, startRole, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
-import { handFg, KICK_HAND, punt } from "@/lib/rebuild/play/kick-hand";
-import { puntWord } from "@/lib/career/nfl/engine/my-kick";
+import { kickPrefs, takes } from "@/lib/rebuild/play/kick-prefs";
+import { fieldGoal, KICK_HAND, punt, XP_YARDS } from "@/lib/rebuild/play/kick-hand";
+import { fgWord, puntWord, xpWord } from "@/lib/career/nfl/engine/my-kick";
 import { ScoreBug } from "./hud";
 import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
 import { nextDefRole, takeRole } from "./calls";
@@ -127,7 +128,7 @@ export function JumpInGame({
   useEffect(() => {
     update((s) => {
       // Which side you play is fixed when the game starts (it's saved with the game, so a reload asks on the same downs).
-      ref.current = startCall(s, sidesMode(prefs.sides));
+      ref.current = startCall(s, sidesMode(prefs.sides), arcade && KICK_HAND.on);
       const sess = ref.current;
       if (sess?.game.over) {
         completeCall(s, sess);
@@ -220,6 +221,12 @@ export function JumpInGame({
     const t = setTimeout(() => setAfter(null), moveOn(!!r && (r.td || r.kind === "int" || r.kind === "fum"), after.lines.length));
     return () => clearTimeout(t);
   }, [arcade, after, replaying, settings, done]);
+  // (Extra points left to the kicker, by his own setting: kicked without a word, and it goes on.)
+  const leaves = !after && !done && ((w?.kind === "xp" && !takes("xp", kickPrefs())) || (w?.kind === "fg" && !takes("fg", kickPrefs())));
+  const leave0 = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (leaves) leave0.current?.();
+  }, [leaves, snapNo]);
   /** The down a play was last called on. */
   const [made, setMade] = useState("");
 
@@ -239,6 +246,8 @@ export function JumpInGame({
       // "Sim the drive": the coordinator keeps calling until the ball changes hands (a turnover counts: the next
       // thing asked is for the other unit, and that one is yours to play).
       for (let i = 0; wholeDrive && !over && i < 40 && game.waiting && (game.waiting.kind === "def") === wasDef && !game.plays.slice(from).some((p) => p.o !== driveSide || p.td || p.k === "punt" || p.k === "fg" || p.k === "fgx"); i++) over = answerCall(s, sess, null);
+      // (He let the coaches play it: the kick after it is theirs too.)
+      while (a === null && !shown && !over && (game.waiting?.kind === "xp" || game.waiting?.kind === "fg")) over = answerCall(s, sess, null);
       if (over) {
         completeCall(s, sess);
         finished.current = true;
@@ -258,6 +267,8 @@ export function JumpInGame({
     const a = encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: s.o.play.id, ret: r.kind === "int" ? (r.defTd ? 100 : (r.ret ?? 0)) : undefined });
     answer(a, { r, who: r.target ? s.byId.get(r.target)?.p.n : undefined, def: s.userDef !== null, mine: s.userDef !== null && r.by === s.userDef && !r.td });
   };
+
+  leave0.current = () => answer(null, null);
 
   /** From the pause menu, which has already said what leaving means. */
   const leave = () => {
@@ -298,6 +309,27 @@ export function JumpInGame({
     );
   }
 
+  // ---- his extra point, or a field goal with the half running out: straight to the kick
+  if (leaves) return <div className="fixed inset-0 z-50 bg-background" />;
+  if ((w?.kind === "xp" || w?.kind === "fg") && !after) {
+    const xp = w.kind === "xp", far = xp ? XP_YARDS : 117 - w.yl, [kpw, kac] = [Number(off.K?.a?.["kpw"] ?? 80), Number(off.K?.a?.["kac"] ?? 80)];
+    return (
+      <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        <KickMeter
+          key={snapNo}
+          kind="fg"
+          hand
+          xp={xp}
+          title={xp ? "Extra point" : `${far}-yard field goal`}
+          dist={far}
+          kpw={kpw}
+          kac={kac}
+          scene={{ kit, yl: 117 - far, who: { off, def } }}
+          onDone={(k) => answer(k ? (xp ? xpWord : fgWord)(fieldGoal(true)(far, kpw, kac, k).good) : null, null)}
+        />
+      </GameScreen>
+    );
+  }
   // ---- fourth down, or the sideline report with no field to show yet
   if (w?.kind === "kick" && !after) {
     return (
@@ -354,7 +386,7 @@ export function JumpInGame({
               setKicking(null);
               // No taps in time: the kicker does it himself (the engine's own roll).
               if (!k) return answer(kind, null);
-              if (kind === "fg") answer((KICK_HAND.on && arcade ? handFg : fgGood)(fg, Number(kpw), Number(kac), k).good ? "fg+" : "fg-", null);
+              if (kind === "fg") answer(fieldGoal(KICK_HAND.on && arcade)(fg, Number(kpw), Number(kac), k).good ? "fg+" : "fg-", null);
               else if (way) answer(puntWord(punt(way, Number(kpw), 100 - w.yl, k)), null);
               else answer(`punt:${Math.max(5, Math.min(75, puntNet(Number(kpw), k) + 5))}`, null);
             }}

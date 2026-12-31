@@ -266,7 +266,7 @@ export class CareerSession {
   private out: { n: number; why: Partial<Record<Why, number>>; first?: OffFor } = { n: 0, why: {} };
 
   /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
-  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** He takes his team's kicks himself (my-kick.ts). `shots`: what came of the ones already kicked, in order. */ hand?: boolean; shots?: readonly string[]; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
+  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** He takes his team's kicks himself (my-kick.ts). `shots`: what came of the ones already kicked, in order. */ hand?: boolean; /** Kicks can be blocked (rebuild/kick-block.ts). */ blocks?: boolean; shots?: readonly string[]; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
     const { ask, me } = onScale(raw, !!opts.steps && LEVELS.on);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
@@ -284,7 +284,7 @@ export class CareerSession {
     this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);
     if (opts.rotate) this.rota = new Rotation(this.pos, clamp(ask.role.share, 0, 1), mixSeed(ask.seed, "rotation"), ask.trust);
     const [home, away] = this.side === 0 ? [this.mine.inn, this.them] : [this.them, this.mine.inn];
-    this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, hand: !!opts.hand && KICKS.honest && !!opts.kicks, noTie: ask.level !== "pro" || !!ask.big, ask: (q) => this.asked(q) });
+    this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, hand: !!opts.hand && KICKS.honest && !!opts.kicks, ...(opts.blocks ? { blocks: mixSeed(ask.seed, "blocks") } : {}), noTie: ask.level !== "pro" || !!ask.big, ask: (q) => this.asked(q) });
     this.game.advance();
   }
 
@@ -304,6 +304,10 @@ export class CareerSession {
   private readonly byFoot = new Set<number>();
   /** The coach has said what it is on this fourth down. */
   private coach: "fg" | "punt" | null = null;
+  /** Begun with kicks that can be blocked. */
+  get blocks(): boolean {
+    return !!this.opts.blocks;
+  }
   /** His kicks are his in this game. */
   get hand(): boolean {
     return !!this.opts.hand && this.kicks;
@@ -312,10 +316,12 @@ export class CareerSession {
   get myKick(): KickAsk | null {
     const q = this.game.waiting, kind = q && this.hand ? kindOf(q.kind, this.coach) : null;
     if (!q || !kind) return null;
+    const block = kind === "kickoff" ? null : this.game.blockOf(kind);
     const L = this.game.L[this.side], man = kind === "punt" ? L.P : L.K, [us, them] = [q.score[this.side], q.score[1 - this.side as 0 | 1]], by = us - them, late = q.q >= 4 && q.clock <= 120;
     return {
       kind, far: kind === "xp" ? 33 : Math.round(117 - q.yl), toGoal: kind === "xp" ? 15 : kind === "kickoff" ? 65 : 100 - q.yl, name: man.n, kpw: man.a["kpw"] ?? man.ovr, kac: man.a["kac"] ?? man.ovr, q: q.q, left: q.clock, score: [us, them],
       togo: q.kind === "fourth" ? q.togo : 0, forWhat: !late || (kind !== "fg" && kind !== "xp") || by > 0 || by < (kind === "fg" ? -3 : -1) ? null : by === (kind === "fg" ? -3 : -1) ? "tie" : "win", onside: kind === "kickoff" && q.q >= 4 && by < 0,
+      ...(block ? { blocked: block.by } : {}),
     };
   }
   /** The ones he leaves to the kicker are kicked. */

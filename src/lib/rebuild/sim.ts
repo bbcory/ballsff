@@ -8,7 +8,8 @@
  * against the man covering him, the back against the run defense. Numbers are
  * tuned so league-wide results land on real NFL averages (see realism.ts).
  */
-import type { Rng } from "../games/rng";
+import { BLOCK, blockedBy, KICK_BLOCKS } from "./kick-block";
+import { mixSeed, type Rng } from "../games/rng";
 import type { Lineup } from "./depth";
 import { spotlightLift, spotlightMoment } from "./spotlight";
 import type { AttrKey, Player, StatLine } from "./types";
@@ -54,6 +55,8 @@ export interface PlayLog {
   s?: [number, number];
   /** Touchdown on this play. */
   td?: boolean;
+  /** A kick that was blocked: the place in the line of the one who got it (kick-block.ts). */
+  blk?: string;
   /** For the field view: formation, air yards, lane (−1 left … 1 right), the play called, the defense's call, the ball carrier/target id. */
   f?: Formation;
   a?: number;
@@ -268,9 +271,14 @@ export interface SimOptions {
   ask?: (q: Question) => Answer | null | undefined;
   /** Every kick is asked about, the extra point too, for somebody who kicks for his team himself (Career). */
   hand?: boolean | undefined;
+  /** Kicks can be blocked (kick-block.ts, its own switch): the seed it is rolled from. Left out: never, and no roll. */
+  blocks?: number | undefined;
   /** Spotlight's rating lift (default SPOT_LIFT). Tests turn it up to see its direction clearly. */
   spotLift?: number | undefined;
 }
+
+/** Who can get to it: the three in the middle of the line. */
+const BLOCKERS = ["DL2", "DL3", "DL4"] as const;
 
 // ---------------------------------------------------------------- tuning
 
@@ -1532,14 +1540,15 @@ class Game {
     }
     delete this.given.xp;
     const K = this.L[side].K;
-    const rolled = this.rng.next() < clamp(0.94 + (A(K, "kac") - 80) * 0.004, 0.8, 0.995);
-    const ok = a === "xp+" ? true : a === "xp-" ? false : rolled;
+    const rolled = this.rng.next() < clamp(0.94 + (A(K, "kac") - 80) * 0.004, 0.8, 0.995) * this.spared;
+    const block = this.blockOf("xp");
+    const ok = !block && (a === "xp+" ? true : a === "xp-" ? false : rolled);
     this.stat(K, side, "xpa");
     if (ok) {
       this.stat(K, side, "xpm");
       this.addPoints(side, 1);
     }
-    this.log(ok ? "xp" : "xpx", 0, `${shortName(K.n)} extra point ${ok ? "is good" : "is NO GOOD"}`, { s: [...this.score] as [number, number] });
+    this.log(ok ? "xp" : "xpx", 0, `${shortName(K.n)} extra point ${ok ? "is good" : block ? `is BLOCKED${this.blocker(block.by, side)}` : "is NO GOOD"}`, { s: [...this.score] as [number, number], ...(block ? { blk: block.by } : {}) });
     this.afterTry(side);
   }
 
@@ -1583,14 +1592,35 @@ class Game {
   /** A kick the person took on the meter this down: its result replaces the engine's roll (the roll is still drawn, so the rest of the game's dice don't shift). */
   private handKick: { good?: boolean; gross?: number; /** null: into the end zone. */ back?: number | null; at?: number } | null = null;
 
+  /**
+   * Is the kick that is up now blocked, and by whom? From the game's seed and where it stands, so it is known before the foot is on the ball, the same on every look and after a reload,
+   * and no roll of the game's own is used up. `lost`: yards the ball rolls back from where it was kicked.
+   */
+  blockOf(kind: "fg" | "xp" | "punt"): { by: string; lost: number } | null {
+    if (this.opts.blocks === undefined) return null;
+    const seed = mixSeed(this.opts.blocks, `block:${kind}:${this.q}:${Math.round(this.clock)}:${this.down}:${Math.round(this.yl)}:${this.score.join("-")}`);
+    const by = blockedBy({ kind }, seed, BLOCKERS);
+    return by ? { by, lost: 1 + (seed % 8) } : null;
+  }
+  /** A block takes the place of a miss, it doesn't come on top: the kickers' own rolls are that much kinder where kicks can be blocked, and their numbers over a season stay what they were. */
+  private get spared(): number {
+    return this.opts.blocks !== undefined && KICK_BLOCKS.on ? 1 / (1 - BLOCK.goal) : 1;
+  }
+  /** The name of the man at that place (kick-unit.ts lines them up). */
+  private blocker(by: string, side: 0 | 1): string {
+    const l = this.L[side === 0 ? 1 : 0], p = by === "DL2" ? l.IDL[1] : by === "DL3" ? l.LB[0] : l.LB[1];
+    return p ? ` by ${shortName(p.n)}` : "";
+  }
+
   fieldGoal() {
     const side = this.off;
     const K = this.L[side].K;
     const dist = this.fgDistance();
     const center = TUNE.fgCenter + (A(K, "kac") - 80) * 0.22 + (A(K, "kpw") - 80) * 0.18;
     const p = sigmoid((center - dist) / TUNE.fgScale);
-    const rolled = this.rng.next() < p;
-    const ok = this.handKick?.good ?? rolled;
+    const rolled = this.rng.next() < p * this.spared;
+    const block = this.blockOf("fg");
+    const ok = !block && (this.handKick?.good ?? rolled);
     this.handKick = null;
     this.stat(K, side, "fga");
     if (ok) {
@@ -1598,14 +1628,15 @@ class Game {
       this.maxStat(K, side, "fgl", dist);
       this.addPoints(side, 3);
     }
-    this.log(ok ? "fg" : "fgx", 0, `${shortName(K.n)} ${dist}-yard field goal ${ok ? "is GOOD" : "is NO GOOD"}`, ok ? { s: [...this.score] as [number, number] } : {});
+    this.log(ok ? "fg" : "fgx", 0, `${shortName(K.n)} ${dist}-yard field goal ${ok ? "is GOOD" : block ? `is BLOCKED${this.blocker(block.by, side)}` : "is NO GOOD"}`, ok ? { s: [...this.score] as [number, number] } : block ? { blk: block.by } : {});
     this.tick(false);
     if (ok) {
       if (this.overtimeScoreEnds()) return;
       if (this.clock <= 0 && (this.q === 2 || this.q >= 4)) return;
       this.kickoff(side);
     } else {
-      this.turnover(Math.max(20, 100 - (this.yl - 7)));
+      // (Blocked, they have it where it is picked up; missed, where it was kicked from.)
+      this.turnover(block ? 107 - this.yl + block.lost : Math.max(20, 100 - (this.yl - 7)));
     }
   }
 
@@ -1613,8 +1644,16 @@ class Game {
     const side = this.off;
     const P = this.L[side].P;
     const rolledGross = Math.round(45 + (A(P, "kpw") - 80) * 0.25 + this.rng.normal() * 6);
-    const gross = this.handKick?.gross ?? rolledGross, by = this.handKick;
+    const gross = this.handKick?.gross ?? rolledGross, by = this.handKick, block = this.blockOf("punt");
     this.handKick = null;
+    if (block) {
+      this.stat(P, side, "pn");
+      this.log("punt", 0, `${shortName(P.n)} punt is BLOCKED${this.blocker(block.by, side)}`, { blk: block.by });
+      this.tick(false);
+      // (He stands about ten yards back as it leaves his foot. Never in the end zone: that would be a score of its own.)
+      this.turnover(Math.min(98, 110 - this.yl + block.lost));
+      return;
+    }
     if (by?.at !== undefined) {
       const net = by.back === null ? 100 - this.yl : gross;
       this.stat(P, side, "pn");

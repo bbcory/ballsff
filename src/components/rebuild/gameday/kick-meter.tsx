@@ -6,12 +6,13 @@
 import { useEffect, useRef, useState } from "react";
 
 import { haptic } from "@/lib/haptics";
-import { fgGood, fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib/rebuild/play/kick";
-import { handFg, handWindow, punt, rangeWord, RING, strike, type Pull, type Punt, type PuntKind } from "@/lib/rebuild/play/kick-hand";
+import { fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib/rebuild/play/kick";
+import { fieldGoal, handWindow, punt, rangeWord, RING, strike, type Pull, type Punt, type PuntKind } from "@/lib/rebuild/play/kick-hand";
 
 import type { Kit } from "./draw";
 import { KickByHand } from "./kick-by-hand";
-import { kickCam, type KickShot } from "./kick-cam";
+import { BLOCK_CUT, blockedCam, kickCam, type KickShot } from "./kick-cam";
+import { hushKick, kickHeard, kickSounds } from "./audio/kicks";
 import { kickSet, type KickSet } from "./kick-set";
 import { HOLDER_FACES, holderSpot, kickerSpot } from "./kick-team";
 import { kickUnit } from "./kick-unit";
@@ -43,6 +44,7 @@ export function KickMeter({
   onCancel,
   scene,
   hand = false,
+  blocked,
   xp = false,
   title,
 }: {
@@ -52,6 +54,8 @@ export function KickMeter({
   title?: string | undefined;
   /** A field goal or extra point by pull and release instead of the two taps (kick-hand.ts). Never between two phones. */
   hand?: boolean | undefined;
+  /** By hand: they get to this one, whatever the thumb does: who (a place in their line, kick-block.ts). */
+  blocked?: string | undefined;
   /** Show the kick on the 3D field: uniforms and where the ball is (yards from your own goal line). Without it, only the meter shows. */
   scene?: { kit: Kit; yl: number; /** Arcade look: the real men (kick-unit.ts). */ who?: { off: Lineup; def: Lineup } | undefined } | undefined;
   kind: "fg" | "punt" | "onside";
@@ -122,6 +126,15 @@ export function KickMeter({
   const flight = useRef<{ t: number; k: KickInput; sent: boolean } | null>(null);
   const [call, setCall] = useState<string | null>(null);
   const has3d = !!scene;
+  // (By hand nobody pulls before he sees what he kicks at: a game opened right at a kick was black while the stadium loaded. No field on this phone, or it never comes: the pull all the same.)
+  const [there, setThere] = useState(!byHand || !has3d);
+  /** It takes long enough to say so. (Between two downs it is there at once, and the word only flashed.) */
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (there) return;
+    const t = setTimeout(() => setThere(true), 12_000), w = setTimeout(() => setSlow(true), 500);
+    return () => (clearTimeout(t), clearTimeout(w));
+  }, [there]);
   useEffect(() => {
     if (!scene || !gl.current) return;
     let dead = false;
@@ -136,11 +149,13 @@ export function KickMeter({
     // (By hand: the moves with a run-up. Until they are here it is the old kick.)
     if (byHand) void want("nfl-kicks");
     void import("./stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
+      if (!dead && !m.canStage()) setThere(true);
       if (dead || !m.canStage()) return;
       const lent = m.borrowStage(cv);
       [st, cv, back] = [lent.stage, lent.canvas, lent.back];
       let prev = performance.now();
       let clock = 0;
+      let seen = false;
       // (By hand: the kick's own cameras, the net and the two officials under the posts.)
       const punting = byHand && kind === "punt";
       const shot: KickShot = { kind: punting ? "punt" : xp ? "xp" : "fg", from: punting ? -13 : -7, hang: punting ? 4.5 : xp ? 1.2 : 1.9, posts: far, seed: scene.yl };
@@ -153,7 +168,7 @@ export function KickMeter({
         st.put3d(set.group, 20, 0);
       }
       let cut = -1;
-      let called = false;
+      let called = false, sung = false;
       let cheered: unknown = null;
       let swung = false;
       let woundAt = 0;
@@ -169,6 +184,7 @@ export function KickMeter({
         const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
         prev = now;
         clock += dt;
+        if (!seen && st.up) (seen = true), setThere(true);
         if (cv.width !== Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1))) st.resize(cv.clientWidth, cv.clientHeight, Math.min(2, devicePixelRatio || 1));
         // (Where the two have to be so that foot, ball and hand meet: by how tall they are.)
         if (byHand && !wound.current && K) {
@@ -189,6 +205,7 @@ export function KickMeter({
         const waits = wound.current && woundAt < RING.time;
         if (wound.current && !swung && woundAt <= dt && st.kickTeam(kick, punting ? wayRef.current : undefined, dist)) {
           team = swung = true;
+          if (blocked) st.kickBlocked(blocked);
           // (The line stands its ground: blockers and rushers are what the stage calls them.)
           fake.phase = "live";
           for (const e of fake.ents) if (/^OL|^DL/.test(e.id)) e.pose = e.side === "o" ? "block" : "rush";
@@ -200,11 +217,17 @@ export function KickMeter({
           st.play("K", "kick", 0.5);
         }
         let camY = kind === "fg" ? -10 : -15;
-        if (f && !waits) {
+        if (blocked && byHand && f && !waits) {
+          // (It never gets away: the stage has the ball to the end. Called once the thumb has let go too.)
+          f.t += dt;
+          if (f === mine && f.t > 0.22 && !sung) (sung = true), kickSounds({ hang: 0, end: "blocked", home: true });
+          if (f === mine && f.t > 0.22 + BLOCK_CUT && !called && (called = true)) setCall("BLOCKED!"), st.gladFor("d"), team && st.kickDone(false, !xp);
+          if (f === mine && f.t > 2.4 && !f.sent) (f.sent = true), done.current(f.k, punting ? wayRef.current : undefined);
+        } else if (f && !waits) {
           const was = f.t;
           f.t += dt;
           if (was === 0 && !swung) st.play("K", "kick", 0.5);
-          const res = kind === "fg" ? (byHand ? handFg : fgGood)(dist, kpw, kac, f.k) : null;
+          const res = kind === "fg" ? fieldGoal(byHand)(dist, kpw, kac, f.k) : null;
           const hit = punting ? puntOf(f.k) : null;
           const net = hit ? hit.gross : kind === "punt" ? puntNet(kpw, f.k) + 5 : 0;
           // (An extra point is over quickly: every touchdown has one.)
@@ -218,6 +241,8 @@ export function KickMeter({
           const endY = kind === "fg" ? (short ? far - 9 : far + 6) : hit ? (hit.touchback ? far - 7 : Math.min(net, far - 11)) : Math.min(net, far - 11);
           const endX = kind === "fg" ? 20 + (res?.good ? f.k.aim * 4 : short ? f.k.aim * 5 : (f.k.aim < 0 ? -1 : 1) * (4.2 + Math.abs(f.k.aim) * 4)) : 20 + f.k.aim * 9;
           const peak = kind === "fg" ? (short ? 7 : 11) : hit ? { far: 14, high: 19, pin: 13 }[wayRef.current] : 17;
+          // (His own foot: the sounds go with the flight he sees.)
+          if (t > 0 && f === mine && !sung) (sung = true), kickSounds({ hang: dur * (kind === "fg" ? 0.78 : 1), ...(kind === "fg" ? { end: res?.good ? ("good" as const) : ("miss" as const) } : {}), home: true });
           if (t > 0) {
             fake.phase = "air";
             ball.x = 20 + (endX - 20) * k;
@@ -247,20 +272,21 @@ export function KickMeter({
           }
         }
         if (byHand) {
-          const t = f ? f.t - 0.22 : -1;
-          const c = kickCam(shot, t <= 0 ? -1 : t, ball, punting ? R : undefined, { w: cv.clientWidth, h: cv.clientHeight });
+          const t = f && !blocked ? f.t - 0.22 : -1;
+          const c = blocked && team && f ? blockedCam(shot, f.t - 0.22, st.ballSeen, { w: cv.clientWidth, h: cv.clientHeight }) : kickCam(shot, t <= 0 ? -1 : t, ball, punting ? R : undefined, { w: cv.clientWidth, h: cv.clientHeight });
           // (Until the pull it stands where it belongs: the screen before this one moved it once more, and the ball slid in under the ring.)
           st.aim(c.want, dt, !wound.current || c.cut !== cut);
           cut = c.cut;
           set?.tick(dt);
         } else st.aim({ fx: 20, fy: camY, back: 11, height: 8, ahead: 40, flip: false, lift: cv.clientWidth > cv.clientHeight ? 0 : f ? 40 : 170, speed: 3 }, dt, clock < 0.05);
-        st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o", noRing: byHand, kickBall: byHand && ball.air ? Math.min(1, ball.air.t * 3) : 0 }, dt);
+        st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o", noRing: byHand, kickBall: blocked && f && f.t > 0.22 + BLOCK_CUT ? 1 : byHand && ball.air ? Math.min(1, ball.air.t * 3) : 0 }, dt);
       };
       raf = requestAnimationFrame(loop);
     });
     return () => {
       dead = true;
       cancelAnimationFrame(raf);
+      hushKick();
       set?.group.removeFromParent();
       set?.dispose();
       st = null;
@@ -273,7 +299,7 @@ export function KickMeter({
   const wide = isSideways() || (typeof window !== "undefined" && window.innerWidth > window.innerHeight);
   const release = (p: Pull) => {
     unlockGameSound();
-    sfx.hit();
+    if (!kickHeard()) sfx.hit();
     setStep("done");
     stepRef.current = "done";
     const k = strike(p), sent = { power: Math.round(k.power * 1000) / 1000, aim: Math.round(k.aim * 1000) / 1000 };
@@ -311,7 +337,12 @@ export function KickMeter({
           <span className="animate-in zoom-in-75 fade-in rounded-2xl bg-background/85 px-5 py-2 font-display text-4xl duration-200">{call}</span>
         </div>
       )}
-      {byHand && step !== "done" && <KickByHand title={title ?? (kind === "punt" ? "Punt" : xp ? "Extra point" : `${dist}-yard field goal`)} note={kind === "fg" && !xp ? rangeWord(dist, kpw) : undefined} room={kind === "fg" ? handWindow(dist, kac) : undefined} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} choices={kind === "punt" ? PUNTS : undefined} choice={way} onChoose={(c) => setWay(c as PuntKind)} />}
+      {byHand && !there && slow && step !== "done" && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span className="rounded-2xl bg-background/85 px-4 py-2 text-base font-semibold">Loading the field…</span>
+        </div>
+      )}
+      {byHand && there && step !== "done" && <KickByHand title={title ?? (kind === "punt" ? "Punt" : xp ? "Extra point" : `${dist}-yard field goal`)} note={kind === "fg" && !xp ? rangeWord(dist, kpw) : undefined} room={kind === "fg" ? handWindow(dist, kac) : undefined} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} choices={kind === "punt" ? PUNTS : undefined} choice={way} onChoose={(c) => setWay(c as PuntKind)} />}
       <div className={`${byHand ? "hidden " : ""}relative w-full rounded-2xl border border-border ${wide ? "max-w-[320px] p-3" : "max-w-sm p-4"} transition-opacity duration-300 ${has3d ? "bg-background/85 backdrop-blur-md" : "bg-background"} ${step === "done" && has3d ? "pointer-events-none opacity-0" : ""}`}>
         <div className="flex items-baseline justify-between">
           <div className="font-display text-2xl">{kind === "fg" ? `${dist}-yard field goal` : kind === "onside" ? "Onside kick" : "Punt"}</div>

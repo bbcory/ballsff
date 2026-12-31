@@ -5,7 +5,7 @@
  *
  * On since Dec 30, 2026, new look only ("let me kick"). Ranked and online keep the meter.
  */
-import { onsideGood, type KickInput } from "./kick";
+import { fgGood, onsideGood, type KickInput } from "./kick";
 
 export const KICK_HAND = { on: true };
 
@@ -157,6 +157,8 @@ export function handFg(dist: number, kpw: number, kac: number, k: KickInput): { 
   if (Math.abs(k.aim) > handWindow(dist, kac)) return { good: false, why: k.aim < 0 ? "wide left" : "wide right" };
   return { good: true, why: "good" };
 }
+/** Good or not: by hand his own rule, on the meter the meter's. The picture and the points both ask here, or it says "It's good" and there are none. */
+export const fieldGoal = (byHand: boolean) => (byHand ? handFg : fgGood);
 /** Before the pull, only where it says something: he can just get there, or he can't. */
 export const rangeWord = (dist: number, kpw: number): string | undefined => {
   const need = handNeed(dist, kpw);
