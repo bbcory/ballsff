@@ -14,16 +14,19 @@ import type { MlbPack } from "./mlb/pack";
 const read = <T>(f: string) => JSON.parse(readFileSync(`public/rebuild-data/${f}`, "utf8")) as T;
 
 describe("the new owner goals", () => {
-  it("asks for the Super Bowl only from a team really among the best three", () => {
+  it("asks for the Super Bowl only from the best two, and once in three years", () => {
     const s = newSave(read<RebuildPack>("nfl.v7.json"), 0, 0, 5);
     const old = s.teams.map((_, t) => goalOf(s, t, 1));
     expect(old.every((g) => g === "sb")).toBe(true);
     s.goals2 = 1;
     const ovr = s.teams.map((_, t) => teamOverall(s, t).ovr);
     s.teams.forEach((_, t) => {
-      const best = ovr.filter((v) => v >= ovr[t]!).length <= 3;
+      const best = ovr.filter((v) => v >= ovr[t]!).length <= 2;
       expect(goalOf(s, t, 1)).toBe(best ? "sb" : "conf");
       expect(goalOf(s, t, 30)).toBe("grow");
+      s.job!.hist = [{ s: 2025, t, goal: "sb", met: false, w: 10, l: 7, sec: 50 }, { s: 2026, t, goal: "conf", met: false, w: 10, l: 7, sec: 40 }];
+      expect(goalOf(s, t, 1)).toBe("conf");
+      s.job!.hist = [];
     });
   });
   it("never asks a basketball GM for the goal he was just judged on", () => {

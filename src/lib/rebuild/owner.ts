@@ -59,14 +59,15 @@ export function goalFor(rank: number): GoalKind {
 
 /** Wins a team ranked here is expected to get (17 games). */
 /**
- * The goal for team `t`. New goals: "Win the Super Bowl" only for a team that is really among the best three (no more than
- * three teams rate as high as it does, itself included); any other team that would have had it is asked for the game before.
+ * The goal for team `t`. New goals: "Win the Super Bowl" only for one of the best two teams (no more than two rate as high,
+ * itself included), and not if this team was asked for it in either of the last two seasons. Otherwise the game before.
  */
 export function goalOf(save: RebuildSave, t: number, rank: number): GoalKind {
   const g = goalFor(rank);
-  if (!save.goals2 || rank > 3) return g;
+  if (!save.goals2 || g !== "sb") return g;
   const ovr = save.teams.map((_, i) => teamOverall(save, i).ovr);
-  return ovr.filter((v) => v >= ovr[t]!).length <= 3 ? "sb" : "conf";
+  const lately = save.job?.hist.slice(-2).some((h) => h.t === t && h.goal === "sb");
+  return ovr.filter((v) => v >= ovr[t]!).length <= 2 && !lately ? "sb" : "conf";
 }
 
 export const expectedWins = (rank: number) => Math.round((12.5 - (rank - 1) * (8 / 31)) * 10) / 10;
