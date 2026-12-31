@@ -6155,7 +6155,9 @@ export class Stage {
     for (const [id, move] of afterKick(good, big, Math.round(this.sim?.o.los ?? 0))) {
       const r = this.rigs.get(id);
       // (Where his run has taken him: the game still has him where he started. In at once: his last pose fades over it anyway, and a slow start showed him back at that place in between.)
-      const h = r?.real && has(move, "nfl") ? r.hips(_b1) : null;
+      const h = r?.real && has(move, "nfl") ? r.hips(_b1) : null, e = this.sim?.byId.get(id);
+      // (And the game has him there too from now on: a move without a place of its own, like the clap after an extra point, showed him back where his run-up began.)
+      if (h && e && id === "K") (e.x = h.x + HALF), (e.y = -h.z), (e.vx = e.vy = 0);
       if (r && h) r.show(move, { ground: { x: h.x + HALF, y: -h.z, face: r.placed ? -r.root.rotation.y : r.heading }, in: 0.02, out: 0.3, hold: true });
     }
   }

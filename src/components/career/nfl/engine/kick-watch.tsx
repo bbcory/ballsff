@@ -138,7 +138,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
           if (late > 0) (ball.y = end.y + 4 * on * (2 - on)), (ball.z = 1.2 * Math.abs(Math.sin(on * Math.PI * 2)) * (1 - on) + 0.2);
         } else if (late > 0 && man) (ball.held = "R"), (ball.x = man.x), (ball.y = man.y), (ball.z = 1.1);
       }
-      if (k > (fg ? 0.78 : 0.97) && !told && (told = 1)) setCall("there"), fg && st?.gladFor(kick.good ? "o" : "d"), fg && set?.say(kick.good ? "good" : "no");
+      if (k > (fg ? 0.78 : 0.97) && !told && (told = 1)) setCall("there"), fg && st?.gladFor(kick.good ? "o" : "d"), fg && set?.say(kick.good ? "good" : "no"), fg && team && st?.kickDone(kick.good, kick.kind === "fg");
       set?.tick(dt);
       if (told === 1 && t > foot + dur + shown && (told = 2)) setCall("over");
       if (st) {
