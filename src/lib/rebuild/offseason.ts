@@ -11,11 +11,11 @@
  */
 import { turnPro } from "./traits";
 import { makeRng, mixSeed } from "../games/rng";
-import { capFor, capHit, oneYear, PS_PAY, minSalary, lastSeason } from "./contracts";
+import { capFor, capHit, oneYear, PS_PAY, minSalary, lastSeason, restructurePlan } from "./contracts";
 import { autoDepth, cleanDepth } from "./depth";
 import { draftOver, simToUser, startDraft } from "./draft";
 import { aiCapFix, aiExtend, aiResign, aiUdfa, answerSheet, faDone, nextFaRound, releaseExpired, startFreeAgency, type Terms } from "./market";
-import { ACTIVE_MAX, capSheet, log, POS_MIN, PS_MAX, releasePlayer, type Result } from "./office";
+import { ACTIVE_MAX, capSheet, cutPreview, log, POS_MIN, PS_MAX, releasePlayer, restructure, type Result } from "./office";
 import { DEPTH_SIZE, POSITIONS } from "./positions";
 import { applyChange, progressLeague, retirePlayers } from "./progress";
 import { buildClass, runCombine } from "./prospects";
@@ -152,6 +152,41 @@ export function cutDown(save: RebuildSave, t: number) {
 }
 
 /**
+ * Get your own team under the cap, so the season can start: the big contracts are reworked first, then whoever frees the most
+ * money for the least rating is released, and empty spots are filled with minimum deals. Does nothing when you're under it.
+ */
+export function fitCap(save: RebuildSave, t: number = save.team): { reworked: number; released: string[] } {
+  const done = { reworked: 0, released: [] as string[] };
+  const over = () => capSheet(save, t).space < 0;
+  if (!over()) return done;
+  const big = rosterOf(save, t)
+    .filter((p) => p.ovr >= 78)
+    .map((p) => ({ p, saved: restructurePlan(p, save.season)?.saved ?? 0 }))
+    .filter((x) => x.saved > 0)
+    .sort((a, b) => b.saved - a.saved);
+  for (const { p } of big) {
+    if (!over()) break;
+    if (restructure(save, p.id, t).ok) done.reworked++;
+  }
+  const release = () => {
+    for (let guard = 60; over() && guard > 0; guard--) {
+      const roster = rosterOf(save, t);
+      const spare = (p: Player) => p.st !== "act" || roster.filter((x) => x.p === p.p && x.st === "act").length > POS_MIN[p.p];
+      const frees = roster.map((p) => ({ p, saves: capHit(p.k, save.season) - cutPreview(save, p).now })).filter((x) => x.saves > 0);
+      // A position at its minimum is only touched when nothing else frees money.
+      const cand = (frees.some((x) => spare(x.p)) ? frees.filter((x) => spare(x.p)) : frees).sort((a, b) => a.p.ovr / a.saves - b.p.ovr / b.saves)[0];
+      if (!cand || !releasePlayer(save, cand.p.id, t).ok) break;
+      done.released.push(`${cand.p.p} ${cand.p.n}`);
+    }
+  };
+  release();
+  fillRoster(save, t);
+  release();
+  save.depth[t] = autoDepth(rosterOf(save, t));
+  return done;
+}
+
+/**
  * Bring a team to 53 and a full practice squad with minimum deals from the
  * free-agent pool: short positions first, then the best available.
  */
@@ -225,7 +260,9 @@ export function moveToPracticeSquad(save: RebuildSave, id: string): Result {
 export function autoCutdown(save: RebuildSave): Result {
   if (save.off?.stage !== "cutdown") return no("Only on cut-down day.");
   cutDown(save, save.team);
-  return { ok: true, note: "Cut to 53 and filled the practice squad." };
+  const fit = fitCap(save);
+  const said = [fit.reworked ? `reworked ${fit.reworked} contract${fit.reworked === 1 ? "" : "s"}` : "", fit.released.length ? `released ${fit.released.join(", ")}` : ""].filter(Boolean).join(" and ");
+  return { ok: true, note: `Cut to 53 and filled the practice squad.${said ? ` To get under the salary cap: ${said}.` : ""}` };
 }
 
 // ---------------------------------------------------------------- the new season
@@ -404,6 +441,7 @@ export function simOffseason(save: RebuildSave, opts: { auto?: boolean; stopAt?:
       continue;
     }
     if (s === "cutdown" && (auto || capSheet(save, save.team).active > ACTIVE_MAX)) cutDown(save, save.team);
+    if (s === "cutdown" && auto) fitCap(save);
     const r = advanceOffseason(save, auto);
     if (!r.ok) return;
   }
