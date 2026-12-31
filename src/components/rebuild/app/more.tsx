@@ -14,6 +14,7 @@ import { Sheet, TeamPicker } from "@/components/gameday/parts";
 import { TeamObject } from "./stage";
 import { useAuth } from "@/lib/auth";
 import { replayCareer } from "@/components/career/intro";
+import { replayKickCards } from "@/lib/rebuild/play/kick-prefs";
 import { rememberHere } from "@/lib/growth";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { SPORT_KEYS, SPORTS, type SportKey } from "@/lib/rebuild/app";
@@ -58,7 +59,7 @@ export function Settings({ replay }: { replay: () => void }) {
           </button>
         </li>
         <li>
-          <button type="button" onClick={() => (set({ toured: false }), replayCareer(), setAgain(true))} className={ROW}>
+          <button type="button" onClick={() => (set({ toured: false }), replayCareer(), replayKickCards(), setAgain(true))} className={ROW}>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold">Show me again</span>
               <span className="block text-[13px] text-muted-foreground">{again || !app.toured ? "On. Open a franchise or a career to see it." : "The pointers in your franchise and career."}</span>

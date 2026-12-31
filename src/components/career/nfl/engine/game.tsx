@@ -23,6 +23,9 @@ import { TakeoverOn } from "./takeover-on";
 import type { Kick } from "@/lib/career/nfl/engine/kicks";
 import { FieldAhead } from "@/components/rebuild/gameday/field-ahead";
 import { KickWatch } from "./kick-watch";
+import { MyKick } from "./my-kick";
+import type { KickAsk } from "@/lib/career/nfl/engine/my-kick";
+import { type KickKind, kickPrefs, shows, takes } from "@/lib/rebuild/play/kick-prefs";
 import { Sideline } from "./sideline";
 import { MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
@@ -127,6 +130,8 @@ const blockTold = () => {
     // (Told again next time.)
   }
 };
+/** The kicks there is a screen for by hand (my-kick.tsx). The rest are the kicker's until there is one. */
+const ON_SCREEN: ReadonlySet<KickKind> = new Set(["fg", "xp", "punt"]);
 /** The rest of a game after his last kick, in a line. */
 export const ranOut = (x: { left: number; more: boolean }) => {
   const m = Math.floor(x.left / 60), t = m ? `${m}:${String(x.left % 60).padStart(2, "0")}` : `${x.left} seconds`;
@@ -155,7 +160,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const [book] = useState(() => ({ ask: arcadeOn() ? theirWay(ask) : ask, o: { arcade: arcadeOn(), rotate: arcadeOn() } }));
   const [sess] = useState(() => openSession(book.ask, book.o));
   const [beat, setBeat] = useState<Beat | null>(null);
-  const [stage, setStage] = useState<"intro" | "kick" | "sideline" | "takeover" | "huddle" | "play" | "after" | "end" | "final">("intro");
+  const [stage, setStage] = useState<"intro" | "kick" | "mykick" | "sideline" | "takeover" | "huddle" | "play" | "after" | "end" | "final">("intro");
   const [rep, setRep] = useState<DownReport | null>(null);
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<FieldPhase>("pre");
@@ -165,6 +170,16 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   /** The kicks since his last down that he hasn't watched yet, the next one first. */
   const [kicks, setKicks] = useState<Kick[]>([]);
   const kick = kicks[0] ?? null;
+  /** A kick of his team's that he takes himself (lib/career/nfl/engine/my-kick.ts). */
+  const [mine1, setMine1] = useState<KickAsk | null>(null);
+  /** The last kick he was shown, by its place in the game's list. */
+  const seenTo = useRef(-1);
+  /** Those he hasn't been shown, as far as he wants to see them. */
+  const unseen = (all: readonly Kick[]): Kick[] => {
+    const p = kickPrefs(), out = all.filter((k) => (k.at ?? 0) > seenTo.current);
+    if (out.length) seenTo.current = out[out.length - 1]!.at ?? seenTo.current;
+    return out.filter((k) => shows({ kind: k.kind, q: k.q, left: k.left, far: k.far, decides: !!k.forWhat, onside: !!k.onside, td: !!k.td || !!k.blocked }, p));
+  };
   const [shown, setShown] = useState(false);
   const [picked, setPicked] = useState<Slot | null>(null);
   const [, bump] = useState(0);
@@ -245,13 +260,26 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
 
   const toNext = () => {
     sess.help = !!prefs.routeHelp;
+    // (His own kick comes first, and before it the ones he watches.)
+    sess.wants = (k) => ON_SCREEN.has(k) && takes(k, kickPrefs());
+    sess.settle();
+    const foot = sess.myKick;
+    setMine1(foot);
+    if (foot) {
+      const seen = sess.arcade ? unseen(sess.kicksNow) : [];
+      setKicks(seen);
+      setBeat(null);
+      setRep(null);
+      setStage(seen.length ? "kick" : "mykick");
+      return;
+    }
     const b = sess.next();
     setRep(null);
     setReady(false);
     setTray(null);
     setPicked(null);
     // (Arcade: the kicks since then, his team's and theirs: lib/career/nfl/engine/kicks.ts.)
-    const seen = b ? (b.kicks ?? []) : sess.lastKicks, end = seen.length > 0;
+    const seen = unseen(b ? (b.kicks ?? []) : sess.lastKicks), end = seen.length > 0;
     setKicks(seen);
     if (!b) {
       final.current = sess.result();
@@ -532,11 +560,29 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
       </Screen>
     );
   }
+  if (stage === "mykick" && mine1) {
+    const [ours, theirs] = [sess.game.L[ask.home ? 0 : 1], sess.game.L[ask.home ? 1 : 0]];
+    return (
+      <Screen team={us} leaveNote={leaveNote} className="bg-background">
+        <MyKick
+          key={`mine:${sess.shots.length}`}
+          ask={mine1}
+          kit={onD ? kickKit : kit}
+          who={{ off: ours, def: theirs }}
+          onDone={(word) => {
+            sess.kicked(word);
+            keepSession(book.ask, book.o, sess);
+            toNext();
+          }}
+        />
+      </Screen>
+    );
+  }
   if (stage === "kick" && kick) {
     const [mine, theirs] = [sess.game.L[ask.home ? 0 : 1], sess.game.L[ask.home ? 1 : 0]], k = kick;
     return (
       <Screen team={us} leaveNote={leaveNote} className="bg-background">
-        <KickWatch key={`${sess.reports.length}:${kicks.length}`} kick={k} kit={k.ours === onD ? kickKit : kit} who={k.ours ? { off: mine, def: theirs } : { off: theirs, def: mine }} onDone={() => (kicks.length > 1 ? setKicks(kicks.slice(1)) : beat ? goOn(beat) : setStage("final"))} />
+        <KickWatch key={`${sess.reports.length}:${kicks.length}`} kick={k} kit={k.ours === onD ? kickKit : kit} who={k.ours ? { off: mine, def: theirs } : { off: theirs, def: mine }} onDone={() => (kicks.length > 1 ? setKicks(kicks.slice(1)) : mine1 ? setStage("mykick") : beat ? goOn(beat) : setStage("final"))} />
       </Screen>
     );
   }

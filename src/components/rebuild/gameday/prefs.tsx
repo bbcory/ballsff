@@ -8,6 +8,8 @@ import { useCallback, useState } from "react";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { KICK_HAND } from "@/lib/rebuild/play/kick-hand";
+import { KickSettings } from "@/components/rebuild/gameday/kick-words";
 import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
 import { keepThumb, thumbPref } from "@/lib/rebuild/thumb-pref";
 import { small } from "@/components/rebuild/gameday/small";
@@ -195,6 +197,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
           Done
         </button>
       </div>
+      {arcade && KICK_HAND.on && <KickSettings />}
       <div className="mt-2 text-xs font-semibold text-muted-foreground">Difficulty (practice and franchise games)</div>
       <div className="mt-1 grid grid-cols-3 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
         {LEVELS.map((o) => (

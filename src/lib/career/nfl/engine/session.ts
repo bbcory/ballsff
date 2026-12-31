@@ -36,6 +36,8 @@ import { gainOf, playQuality } from "./growth";
 import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
 import { GOAL } from "@/lib/rebuild/play/goal";
 import { type Kick, kickAfter, KICKS, kickoffLine, kicksAfter, small } from "./kicks";
+import { fits, kindOf, SIM_IT, type KickAsk } from "./my-kick";
+import type { KickKind } from "@/lib/rebuild/play/kick-prefs";
 import { downsLeft, RULES, takeOf } from "@/lib/rebuild/play/takes";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, LEVELS, onScale, satDown, seriesOf } from "./me";
@@ -265,7 +267,7 @@ export class CareerSession {
   private out: { n: number; why: Partial<Record<Why, number>>; first?: OffFor } = { n: 0, why: {} };
 
   /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
-  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
+  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** He takes his team's kicks himself (my-kick.ts). `shots`: what came of the ones already kicked, in order. */ hand?: boolean; /** Kicks can be blocked (rebuild/kick-block.ts). */ blocks?: boolean; shots?: readonly string[]; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
     const { ask, me } = onScale(raw, !!opts.steps && LEVELS.on);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
@@ -284,7 +286,7 @@ export class CareerSession {
     this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);
     if (opts.rotate) this.rota = new Rotation(this.pos, clamp(ask.role.share, 0, 1), mixSeed(ask.seed, "rotation"), ask.trust);
     const [home, away] = this.side === 0 ? [this.mine.inn, this.them] : [this.them, this.mine.inn];
-    this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, noTie: ask.level !== "pro" || !!ask.big, ask: (q) => this.asked(q) });
+    this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, hand: !!opts.hand && KICKS.honest && !!opts.kicks, ...(opts.blocks ? { blocks: mixSeed(ask.seed, "blocks") } : {}), noTie: ask.level !== "pro" || !!ask.big, ask: (q) => this.asked(q) });
     this.game.advance();
   }
 
@@ -295,6 +297,76 @@ export class CareerSession {
   /** This game is played with the coach's kicks. */
   get kicks(): boolean {
     return KICKS.honest && !!this.opts.kicks;
+  }
+  /** What came of each of his team's kicks so far, in order ("" = the kicker did it). Kept with the game (night.ts). */
+  readonly shots: string[] = [];
+  /** Which ones he takes himself, as he has set it. The rest are the kicker's without a word. */
+  wants: (kind: KickKind) => boolean = () => true;
+  /** The ones he kicked himself, by their place in the game's list. */
+  private readonly byFoot = new Set<number>();
+  /** The coach has said what it is on this fourth down. */
+  private coach: "fg" | "punt" | null = null;
+  /** Begun with kicks that can be blocked. */
+  get blocks(): boolean {
+    return !!this.opts.blocks;
+  }
+  /** His kicks are his in this game. */
+  get hand(): boolean {
+    return !!this.opts.hand && this.kicks;
+  }
+  /** A kick of his team's that waits for him. (Nobody takes it, and next() leaves it to the kicker.) */
+  get myKick(): KickAsk | null {
+    const q = this.game.waiting, kind = q && this.hand ? kindOf(q.kind, this.coach) : null;
+    if (!q || !kind) return null;
+    const block = kind === "kickoff" ? null : this.game.blockOf(kind);
+    const L = this.game.L[this.side], man = kind === "punt" ? L.P : L.K, [us, them] = [q.score[this.side], q.score[1 - this.side as 0 | 1]], by = us - them, late = q.q >= 4 && q.clock <= 120;
+    return {
+      kind, far: kind === "xp" ? 33 : Math.round(117 - q.yl), toGoal: kind === "xp" ? 15 : kind === "kickoff" ? 65 : 100 - q.yl, name: man.n, kpw: man.a["kpw"] ?? man.ovr, kac: man.a["kac"] ?? man.ovr, q: q.q, left: q.clock, score: [us, them],
+      togo: q.kind === "fourth" ? q.togo : 0, forWhat: !late || (kind !== "fg" && kind !== "xp") || by > 0 || by < (kind === "fg" ? -3 : -1) ? null : by === (kind === "fg" ? -3 : -1) ? "tie" : "win", onside: kind === "kickoff" && q.q >= 4 && by < 0,
+      ...(block ? { blocked: block.by } : {}),
+    };
+  }
+  /** The ones he leaves to the kicker are kicked. */
+  settle() {
+    for (let k = this.myKick; k && !this.wants(k.kind); k = this.myKick) this.kicked();
+  }
+  /** It is kicked: the word that came of it, or none for the kicker. The game goes on to whatever is next. */
+  kicked(word: string = SIM_IT) {
+    const kick = this.myKick;
+    if (!kick) return;
+    const own = fits(word, kick.kind), i = this.game.plays.length;
+    this.shots.push(own ? word : SIM_IT);
+    this.game.answer(own ? word : this.game.waiting!.kind === "fourth" ? this.coach : null);
+    this.game.advance();
+    if (own) this.mark(i);
+    this.pay();
+  }
+  private owed = false;
+  private pay() {
+    if (!this.owed || this.myKick) return;
+    this.owed = false;
+    if (!this.game.over && this.game.waiting && this.game.halfLeft > 150 && this.game.clock > TUNE.clock + 20) this.game.clock -= TUNE.clock;
+  }
+  /** The next kick written down from there on is one of his. */
+  private mark(i: number) {
+    const at = this.game.plays.findIndex((p, k) => k >= i && ["punt", "fg", "fgx", "xp", "xpx", "ko"].includes(p.k));
+    if (at >= 0) this.byFoot.add(at);
+  }
+  /** A question of the engine's that is one of his kicks: undefined, it waits for him. */
+  private foot(q: Question): string | null | undefined {
+    const kind = kindOf(q.kind, this.coach);
+    if (!kind || q.side !== this.side) return null;
+    const kicker = q.kind === "fourth" ? this.coach : null, had = this.opts.shots?.[this.shots.length];
+    if (had === undefined && this.wants(kind)) return undefined;
+    const own = had !== undefined && fits(had, kind);
+    this.shots.push(own ? had : SIM_IT);
+    if (own) this.again.push(this.game.plays.length);
+    return own ? had : kicker;
+  }
+  private readonly again: number[] = [];
+  /** The kicks up to now that he hasn't been shown: before one of his own, and before his next down. */
+  get kicksNow(): Kick[] {
+    return this.kicks && (this.reports.length || KICKS.kickoffs) ? this.kicksSince() : [];
   }
   /** The game is over, and a kick right after his last down was the end of it. */
   get lastKick(): Kick | null {
@@ -309,7 +381,8 @@ export class CareerSession {
     return this.over && this.seesKicks && this.reports.length ? this.kicksSince() : [];
   }
   private kicksSince(): Kick[] {
-    if (KICKS.all) return kicksAfter(this.game.plays, this.from, this.side);
+    for (const i of this.again.splice(0)) this.mark(i);
+    if (KICKS.all) return kicksAfter(this.game.plays, this.from, this.side, this.byFoot);
     const one = kickAfter(this.game.plays, this.from, this.side);
     return one ? [one] : [];
   }
@@ -397,8 +470,10 @@ export class CareerSession {
     if (q.kind === "fourth" && this.kicks) {
       const call = this.game.fourthDown();
       this.kicking = call !== "go";
-      return call;
+      this.coach = call === "go" ? null : call;
+      return this.coach && this.hand && q.side === this.side ? this.foot(q) : call;
     }
+    if (q.kind === "xp" || q.kind === "kick" || q.kind === "fg") return this.hand ? this.foot(q) : null;
     if (this.kicking && q.down === 4) return null;
     this.kicking = false;
     if (q.kind !== "off" && q.kind !== "def") return null;
@@ -556,6 +631,8 @@ export class CareerSession {
   /** The down he plays next, or null when the game is over. */
   next(): Beat | null {
     if (this.beat) return this.beat;
+    // (A kick nobody has taken: the kicker's.)
+    while (this.myKick) this.kicked();
     const q = this.game.waiting;
     if (this.game.over || !q) return null;
     const since = this.sideline(), kick = this.kicks && this.reports.length ? kickAfter(this.game.plays, this.from, this.side) : null, kicks = this.seesKicks && this.reports.length ? this.kicksSince() : [];
@@ -785,7 +862,9 @@ export class CareerSession {
     this.game.advance();
     this.from++;
     // A played snap runs more clock than a simulated one (see TUNE.clock), except inside two minutes of a half.
-    if (!this.game.over && this.game.waiting && this.game.halfLeft > 150 && this.game.clock > TUNE.clock + 20) this.game.clock -= TUNE.clock;
+    // (Taken off once the game stands at a down again: a kick of his in between must not change the clock.)
+    this.owed = true;
+    this.pay();
   }
 
   /** The time he sat, from the engine's own play list. */
@@ -845,6 +924,10 @@ export class CareerSession {
   finish() {
     this.beat = null;
     for (let i = 0; i < 400 && !this.game.over; i++) {
+      if (this.myKick) {
+        this.kicked();
+        continue;
+      }
       this.game.answer(null);
       this.game.advance();
     }
