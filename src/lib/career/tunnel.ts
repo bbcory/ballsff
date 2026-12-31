@@ -132,11 +132,14 @@ export function marks(sport: CareerSport, pos: CareerPos, lines: readonly Season
 // ------------------------------------------------------------------ the jersey
 
 /** The team that hangs his number: the one he gave the most seasons, if he was great or a long-time star there. */
-export function jersey(lines: readonly SeasonLine[], facts: readonly Fact[], score: number): { team: string; seasons: number } | null {
+/** Careers made since Dec 31, 2026 (new look): a number goes up only for a long stay and some all-star years. Older ones keep the rule they were told. */
+export const NUMBER = { strict: true };
+export function jersey(lines: readonly SeasonLine[], facts: readonly Fact[], score: number, strict = false): { team: string; seasons: number } | null {
   const teams = lines.filter((l) => l.stage === "pro" && l.team !== "Free agent").map((l) => l.team);
   const team = byYears(teams)[0];
   if (!team) return null;
   const seasons = teams.filter((t) => t === team).length;
   const stars = facts.filter((f) => f.k === "allstar").length;
-  return (seasons >= 8 && (score >= 55 || stars >= 3)) || (seasons >= 5 && score >= 74) ? { team, seasons } : null;
+  const up = strict ? seasons >= 8 && stars >= 3 : (seasons >= 8 && (score >= 55 || stars >= 3)) || (seasons >= 5 && score >= 74);
+  return up ? { team, seasons } : null;
 }

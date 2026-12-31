@@ -8,6 +8,8 @@ import { HS_GAMES, SHORT_HS_GAMES } from "./nfl/world/hs-games";
 import { thin } from "./tale/waiting";
 import { streaksOn, streakWord } from "./hard-truths";
 import { beforeBeats, NUMBER_ASK } from "./before";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { NUMBER } from "./tunnel";
 import { gathered, spread, spreads } from "./tale/gap";
 import { GOAL, GOAL_FANS, type GoalPay } from "./goals";
 import { isPractice, practiceOf, SKIPPED, type Practice } from "./practice";
@@ -127,7 +129,7 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
   for (const a of Object.keys(player.now)) player.now[a] = Math.min(player.now[a]!, player.ceil[a] ?? 99);
   if (player.open) player.base = Math.min(openNorm(t, player.now), (player.norm ?? 95) - 1);
   // (`arrive`: a new career of the open builder has its opening still to come, arrival.tsx. Careers that were running have none.)
-  const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full" };
+  const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full", ...(NUMBER.strict && arcadeOn() ? { strictNumber: true as const } : {}) };
   // The new story runs in careers made with it, from the first day, and starts on its big moments only: more is one tap in the settings.
   // (Each sport's story opens its own door `begin` first: who the rival and the friend are in this career.)
   // (The story's own conditions can only ask a flag.)

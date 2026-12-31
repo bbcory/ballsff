@@ -64,7 +64,7 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
   const all = kit.world.history(save.world);
   const friends = tunnelOn() && save.storyMode !== "off" ? waiting(save.facts, all, Object.entries(castOf(save.story, { people: kit.world.people(save.world) })).flatMap(([role, name]) => (name ? [{ role, name }] : [])), { rel: save.story.rel, parent: save.story.cast.parent === "Dad" ? "Dad" : "Mom" }) : [];
   const beside = tunnelOn() && lines.length >= 4 ? marks(save.sport, p.pos, lines, save.facts) : [];
-  const hung = tunnelOn() ? jersey(lines, save.facts, score) : null;
+  const hung = tunnelOn() ? jersey(lines, save.facts, score, save.strictNumber) : null;
   const call = tunnelOn() && hallCallOn();
   // (Whoever is started next on this phone, in this sport, has heard of him.)
   useEffect(() => {

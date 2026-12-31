@@ -38,3 +38,17 @@ describe("the jersey", () => {
     expect(jersey([...Array(3).fill(line("Bay")), line("A")], [], 90)).toBeNull();
   });
 });
+
+describe("the harder rule for a hung number", () => {
+  const stay = (n: number) => Array.from({ length: n }, () => ({ stage: "pro", team: "Portland Trail Blazers" }) as never);
+  const stars = (n: number) => Array.from({ length: n }, () => ({ k: "allstar" }) as never);
+  it("asks for eight seasons and three all-star years", () => {
+    expect(jersey(stay(8), stars(3), 10, true)?.seasons).toBe(8);
+    expect(jersey(stay(7), stars(5), 200, true)).toBeNull();
+    expect(jersey(stay(12), stars(2), 200, true)).toBeNull();
+  });
+  it("leaves the older careers their own", () => {
+    expect(jersey(stay(5), [], 80)?.seasons).toBe(5);
+    expect(jersey(stay(9), [], 60)?.seasons).toBe(9);
+  });
+});
