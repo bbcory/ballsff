@@ -14,7 +14,17 @@ export interface UpdateCards {
   cards: NewsCard[];
 }
 
-/** This update's cards. Nothing to show while it is null. */
+/** next-11's own three (Park menu's words). */
+export const NEXT_11: UpdateCards = {
+  id: "next-11",
+  cards: [
+    { title: "Halftime", line: "The score, the numbers that matter and your best player of the half, before you start the third quarter.", picture: "/whats-new/next-11-halftime.jpg" },
+    { title: "Gold goes in", line: "Hit the gold at the line and it goes in. Better shooters get more gold.", picture: "/whats-new/next-11-free-throw.jpg" },
+    { title: "Coach your five", line: "Your sub stays in until his next rest. Then the bench takes over again.", picture: "/whats-new/next-11-five.jpg" },
+  ],
+};
+
+/** This update's cards. Nothing to show while it is null: put NEXT_11 here when its three pictures are in public/whats-new/. */
 export const UPDATE_CARDS: UpdateCards | null = null;
 
 export const CARDS_KEY = "bb-whats-new-cards";
