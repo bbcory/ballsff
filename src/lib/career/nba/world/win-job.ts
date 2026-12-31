@@ -6,7 +6,7 @@
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 
-export const WIN_JOB_NBA = { on: false };
+export const WIN_JOB_NBA = { on: true };
 export const winJobNew = (): boolean => WIN_JOB_NBA.on && arcadeOn();
 
 /** Teams this far apart (program strength) and the game is over early. */

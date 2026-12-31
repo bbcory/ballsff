@@ -3,9 +3,10 @@ import { forceArcade } from "@/lib/rebuild/arcade";
 import { campLift, decidedGame, door, WIN_JOB_NBA, winJobNew } from "./win-job";
 
 describe("winning a place (156, basketball)", () => {
-  afterAll(() => { WIN_JOB_NBA.on = false; forceArcade(false); });
-  it("is off unless switched on in the new look", () => {
+  afterAll(() => { WIN_JOB_NBA.on = true; forceArcade(false); });
+  it("is only ever on in the new look", () => {
     forceArcade(true);
+    WIN_JOB_NBA.on = false;
     expect(winJobNew()).toBe(false);
     WIN_JOB_NBA.on = true;
     expect(winJobNew()).toBe(true);
