@@ -190,7 +190,7 @@ export type CoachAct =
  * The bench's own choices (new look, coaching by hand). Never used by a game the computer plays or simulates: they come into it only
  * through the coach's moves, which are saved with the game.
  *
- * GUARD: what your chosen defender takes off their man's chance (`take`, more by each point of perimeter defense over `mid`, less for each
+ * GUARD: what your chosen defender takes off their man's chance (`take`, more by each point of the defense that fits him over `mid`, less for each
  * inch too many or too few past `give`), and what it costs: he fouls more and his legs go sooner (`legs`, seconds a trip).
  * FIT: what a step of tempo or threes is worth to the five that suits it, and costs the five that does not.
  */
@@ -642,7 +642,14 @@ export class NGameSim {
   /** Your five on the floor as defenders for their man, best first: what each would take off his chance (`GUARD`). */
   takers(side: 0 | 1, on: number): { d: number; v: number }[] {
     const [a, b] = [this.sides[side], this.sides[1 - side]!];
-    return a.on.map((d) => ({ d, v: GUARD.take + (a.ep[d]!.pdf - GUARD.mid) * GUARD.per - Math.max(0, Math.abs(a.inp.pl[d]!.ht - b.inp.pl[on]!.ht) - GUARD.give) * GUARD.tall })).sort((x, y) => y.v - x.v);
+    return a.on.map((d) => ({ d, v: this.takes(a, d, b, on) })).sort((x, y) => y.v - x.v);
+  }
+
+  /** What `d` as his chosen defender takes off their man's chance (`GUARD`): inside defense counts against a big man, outside against the rest. */
+  private takes(def: Side, d: number, off: Side, on: number): number {
+    const man = off.inp.pl[on]!;
+    const skill = man.p === "C" || man.p === "PF" ? def.ep[d]!.idf : def.ep[d]!.pdf;
+    return GUARD.take + (skill - GUARD.mid) * GUARD.per - Math.max(0, Math.abs(def.inp.pl[d]!.ht - man.ht) - GUARD.give) * GUARD.tall;
   }
 
   /** Which five is the more athletic, -1…1. */
@@ -789,7 +796,7 @@ export class NGameSim {
     if (this.brk) p += TUNE.breakLift;
     else if (this.afterMake) p -= TUNE.setDrop;
     if (assisted) p += TUNE.assistLift;
-    if (stopping) p -= GUARD.take + (g.pdf - GUARD.mid) * GUARD.per - Math.max(0, Math.abs(d.inp.pl[guard]!.ht - o.inp.pl[who]!.ht) - GUARD.give) * GUARD.tall;
+    if (stopping) p -= this.takes(d, guard, o, who);
     // (Tempo and threes as set from the bench: worth something to the five it suits, on both ends.)
     if (o.fit.pace) p += o.pace * FIT.pace * this.legsOver(o, d);
     if (d.fit.pace) p -= d.pace * FIT.pace * this.legsOver(d, o);
