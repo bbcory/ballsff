@@ -246,7 +246,7 @@ let next: Stand | null = null;
 /** What waits before the Cage goes with its street (elsewhere-tale.ts). Up here: the walking, made further down, says how. */
 let letCage = () => {};
 /** Which one that is. (Coral Street is a street like the others, but stands by itself: corner.ts.) */
-let nextId: Id | "coral" | null = town.on ? "coral" : null;
+let nextId: Id | "coral" | null = town.on && !town.elsewhere ? "coral" : null;
 let building: Id | "coral" | null = null;
 /** near=90: the next street only from so many feet on (to try letting go and building with two streets). */
 const NEAR_BY = num("near", 1e9);
@@ -267,7 +267,9 @@ async function ready(id: Id | "coral" | null) {
   try {
     if (id === "coral") {
       await town.coral?.build(rest);
-      draw();
+      // (Its first picture went to the screen: what he stands in goes back over it at once.)
+      if (now) draw();
+      else town.redraw?.();
     } else await other(id, rest, pieces);
     nextId = id;
   } catch (e) {
@@ -303,7 +305,8 @@ if (town.on) {
   town.there.hoops = () => beside === "hoops" && !building;
   town.there.field = () => beside === "field" && !building;
   town.beside = async (part) => {
-    if (part === "coral" || building || beside === part || town.at !== "coral" || nextId !== "coral" || !town.field || performance.now() - failed < 3000) return;
+    // (A start elsewhere: nothing stands beside yet, and the football part is asked for by the page itself.)
+    if (part === "coral" || building || beside === part || town.at !== "coral" || (nextId !== "coral" && !town.elsewhere) || !town.field || performance.now() - failed < 3000) return;
     building = "street";
     try {
     const t = performance.now();
@@ -338,6 +341,8 @@ if (town.on) {
     }
   };
 }
+// (A start elsewhere: Coral Street is put up as soon as he can walk. Not from Gym Street, which it doesn't meet.)
+if (town.on && town.elsewhere) town.behind = () => void (!now || now.id === "street" ? ready("coral") : undefined);
 if (town.on)
   // (Nothing is built again: what stands goes through evening and morning by itself, day-parts.ts. Who is out there is of the hour it is built at, next time.)
   town.turned = async () => void (night = !!town.night);
@@ -507,7 +512,7 @@ if (LIVE) {
       [here, enter.style.display, sign.style.display] = [null, "none", "none"];
       town.cross("coral", me.x, bend || pushing ? pushed : null);
     };
-    town.there.coral = () => nextId === "coral" && !building && !town.folk;
+    town.there.coral = () => nextId === "coral" && !building;
     // (While he is in a room of Coral Street's, the part beside it is the second one: its shapes and pictures leave the graphics chip, and go back after.)
     let gone: typeof beside | null = null;
     if (town.on) {

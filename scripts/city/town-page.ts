@@ -1,5 +1,5 @@
 // The town so far, one page: http://127.0.0.1:5396/town.html?hour=day|night, place=field: straight to the football part (bun scripts/city/hoops-serve.ts serves it). A thumb on the left, or the arrow keys.
-// A cover with a bar until Coral Street is whole, people and all (cover.ts). The title says "walk" when it lifts, "done" right after. window.TOWN has the times.
+// A cover with a bar until the street he starts on stands, people and all (cover.ts); Coral Street, where he starts elsewhere, is put up behind play. The title says "walk" when it lifts, "done" right after. window.TOWN has the times.
 import { comesOut, town, type Part } from "./town";
 import { beginsAt, lastLeft } from "./town-clock";
 import { clock, lookAt, takeHour } from "./town-day";
@@ -138,8 +138,6 @@ if (field) {
   await town.beside?.("field");
   town.at = "field";
   town.come.field?.(NaN, null);
-  // (Coral Street stays standing on this start: its people and their shaders are made now, undrawn. Made after the cover, they held the picture over a second.)
-  await town.folk?.();
 } else if (straight) {
   await getHoops();
   town.at = "hoops";
@@ -157,8 +155,8 @@ if (!field) {
 dark.style.opacity = "0";
 over.lift();
 if (!field && !straight) town.look?.();
-// (Coral Street's people, where he started elsewhere.)
-void town.folk?.();
+// (Coral Street, where he started elsewhere.)
+town.behind?.();
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
 // reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). At once: at a run he is at the top two seconds after the cover lifts.
 if (!field && !straight) void getFoot().catch(() => undefined);
