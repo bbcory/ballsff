@@ -42,15 +42,17 @@ it("who starts by the end", { timeout: 1_500_000 }, () => {
       w.hs.rs = stars === 5 ? 92 : 50;
       startCollege(w, s.player, school, 1, { note: (t: string) => notes.push(t), fact: () => {}, game: () => {}, season: () => {}, fans: 0 } as A);
       const first = collegeRole(w, s.player).starter;
+      let last = first, lastWk = 1, lastYr = 1;
       for (let i = 0; i < 80; i++) {
         const c = (s.world as A).col;
         if (!c || c.wk > WEEKS || c.ph !== "season") break;
+        (last = collegeRole(s.world as A, s.player).starter), (lastWk = c.wk), (lastYr = c.yr);
         const todos = k.world.now(s.world, s.player).todos as A[], todo = todos.find((t) => t.kind === "game") ?? todos[0];
         if (!todo) break;
         try { s = todo.kind === "game" ? simGame(k, s, todo.id, { show: true, earn: true }).save : act(k, s, todo.id, todo.options?.length ? { option: todo.options[0].id } : { score: 65 }, { show: true }).save; } catch (e) { console.log("ERR", todo.id, String(e).slice(0, 120)); break; }
       }
       const c = (s.world as A).col, end = c ? collegeRole(s.world as A, s.player) : null;
-      console.log("WIN " + JSON.stringify({ n, pos, stars, on, pts, ovr: overall(s.player), first, end: end?.starter, share: end?.share, place: end?.place, wk: c?.wk, gs: c?.gs, gp: c?.gp, boost: c?.boost ?? 0, opened: !!c?.opened }));
+      console.log("WIN " + JSON.stringify({ n, pos, stars, on, pts, ovr: overall(s.player), first, end: end?.starter, last, lastWk, lastYr, ph: c?.ph, yr: c?.yr, share: end?.share, place: end?.place, wk: c?.wk, gs: c?.gs, gp: c?.gp, boost: c?.boost ?? 0, opened: !!c?.opened }));
     }
   }
 });
