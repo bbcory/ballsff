@@ -418,7 +418,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
           cells={[
             { label: `${sheet.year} cap space`, value: fmtMoney(sheet.space), tone: sheet.space < 0 ? "bad" : undefined },
             { label: "Still to decide", value: open.length, sub: `Of ${list.length}` },
-            { label: arcadeOn() ? "Starters are asking" : "To keep the starters", value: fmtMoney(askTotal), sub: arcadeOn() ? "A year, all together" : "A year, at their ask", tone: askTotal > sheet.space ? "bad" : undefined },
+            { label: arcadeOn() ? "Starters ask" : "To keep the starters", value: fmtMoney(askTotal), sub: arcadeOn() ? "A year, in all" : "A year, at their ask", tone: askTotal > sheet.space ? "bad" : undefined },
           ]}
         />
         {arcadeOn() && !off?.aide && open.length > 0 && (
