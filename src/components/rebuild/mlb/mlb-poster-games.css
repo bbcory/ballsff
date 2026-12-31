@@ -1,0 +1,23 @@
+/* Baseball's game screens in the Poster look: take over in the 7th, box score, watch it back, last ten. Only matches while <html> carries data-poster. */
+
+/* The scoreboard and the question are cards: inked, no corner marks. */
+html[data-poster] .mb[role="dialog"] .mb-box { border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-raised); box-shadow: var(--ps-shadow); }
+html[data-poster] .mb[role="dialog"] .mb-box::before, html[data-poster] .mb[role="dialog"] .mb-box::after { display: none; }
+html[data-poster] .mb[role="dialog"] .mb-box .mb-board { border-radius: 14px 14px 0 0; }
+
+/* Inning by inning. */
+html[data-poster] .mb[role="dialog"] .mb-line { border-collapse: separate; border-spacing: 0; }
+html[data-poster] .mb[role="dialog"] .mb-line td { border-width: 2px 0 0; border-color: var(--ps-hair); background: transparent; }
+html[data-poster] .mb[role="dialog"] .mb-line td[data-k="r"] { background: var(--ps-paper); }
+html[data-poster] .mb[role="dialog"] .mb-line td[data-t] { border: 2px solid var(--ps-line); border-radius: 8px; }
+
+/* The calls: the chosen one gold (mlb-poster.css), every one inked. */
+html[data-poster] .mb[role="dialog"] .mb-box button:is(.bg-foreground, .border-foreground) { border: 2.5px solid var(--ps-line); border-radius: 14px; box-shadow: 0 3px 0 rgb(var(--ps-shade) / .35); }
+html[data-poster] .mb[role="dialog"] .mb-box button.border-foreground:not(.bg-foreground) { background: var(--ps-paper); color: var(--ps-ink); }
+
+/* The last ten games. */
+html[data-poster] .rx-shell .mb .mb-tile { height: 1.6rem; border: 2px solid var(--ps-line); border-radius: 7px; background: var(--ps-paper); color: var(--ps-ink); }
+html[data-poster] .rx-shell .mb .mb-tile[data-r="W"] { background: color-mix(in srgb, var(--ps-good) 30%, var(--ps-paper)); }
+html[data-poster] .rx-shell .mb .mb-tile[data-r="L"] { background: color-mix(in srgb, var(--ps-bad) 30%, var(--ps-paper)); }
+/* A line score standing by itself (the box score) is a card. */
+html[data-poster] .mb[role="dialog"] .mb-line:not(.mb-box .mb-line) { border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-raised); box-shadow: var(--ps-shadow); padding: .35rem .4rem .5rem; }

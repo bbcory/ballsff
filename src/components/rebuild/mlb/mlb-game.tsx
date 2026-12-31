@@ -175,7 +175,7 @@ function Watch({ save, box, plays, onBox }: { save: MlbSave; box: BoxScore; play
   return (
     <>
       <Board save={save} g={box.g} live={live} line={lineUpTo(plays, n)} hits={hitsUpTo(plays, n)} />
-      <div className="mt-3 grid grid-cols-4 gap-1.5">
+      <div className="mb-chips mt-3 grid grid-cols-4 gap-1.5">
         {([["0", "Pause"], ["1", "Play"], ["3", "Fast"]] as const).map(([v, l]) => (
           <button key={v} type="button" onClick={() => setSpeed(v)} disabled={done} aria-pressed={speed === v} className={`h-11 border text-sm font-semibold disabled:opacity-40 ${speed === v ? "border-foreground bg-foreground text-background" : "border-border"}`}>{l}</button>
         ))}

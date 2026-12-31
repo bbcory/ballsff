@@ -13,6 +13,7 @@ import type { MlbSave } from "@/lib/rebuild/mlb/season";
 import { ageOf } from "@/lib/rebuild/mlb/view";
 import type { MPlayer, MTeam } from "@/lib/rebuild/mlb/types";
 import "./mlb-poster.css";
+import "./mlb-poster-games.css";
 
 export function Section({ title, action, children, className = "" }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
