@@ -164,7 +164,7 @@ export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPrac
           </button>
           {last && onPractice ? (
             <button type="button" onClick={onPractice} className={`${arcade ? "rb-cta " : ""}h-12 flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground`}>
-              Try it on the practice field
+              {arcade ? "Try it in practice" : "Try it on the practice field"}
             </button>
           ) : (
             <button type="button" onClick={() => (last ? onClose() : setI(i + 1))} className={`${arcade ? "rb-cta " : ""}h-12 flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground`}>
