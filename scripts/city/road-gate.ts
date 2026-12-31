@@ -4,7 +4,7 @@
  * he stands in; where the way is open when he first gets there, there is none.
  */
 import * as THREE from "three";
-import { People } from "@/components/park/courts/kit";
+import { shadersOf, town } from "./town";
 
 /** A way out: the line he is held at runs across `axis` at `at`, from `from` to `to` the other way; he walks over it toward `side` of that axis. */
 export interface Way {
@@ -34,12 +34,29 @@ export function across(free: (x: number, z: number) => boolean, way: Pick<Way, "
 interface Gate {
   group: THREE.Group;
   arms: [THREE.Group, THREE.Group];
-  man: People;
+  /** Not there for a moment, while he is made. */
+  man?: { ath: { root: THREE.Group | THREE.Object3D }; step(dt: number, speed: number): void };
   half: number;
+  /** Where along the barrier the worker stands. */
+  x: number;
   up: number;
   night: boolean;
 }
-const gates = new Map<string, Gate | null>();
+/** How far past the line he is held at the barrier stands (a step clear of his legs), and the worker past that. */
+const [PAST, BEHIND] = [2.2, 0.9] as const;
+/** The worker: one of the City's passers-by, drawn as they all are, in a bright vest and an orange cap. */
+async function worker(night: boolean) {
+  const [{ alive, loadFull, wardrobe }, { MORE }, { piecesOf }] = await Promise.all([import("./full"), import("./crowd-full"), import("@/components/park/clothes/wear")]);
+  const who = MORE.find((p) => p.id === "city-looker")!;
+  const fit = { ...who.day, top: "vest" as const, topA: "#d6ee3a", topB: "#f08a2c", hat: "cap" as const, hatA: "#f08a2c", hatB: "#d6ee3a" };
+  await loadFull([2], piecesOf(fit));
+  const was = wardrobe.who;
+  wardrobe.who = was && [fit];
+  const man = alive({ ...who, id: "city-gateman", name: "Road crew", day: fit, night: fit }, night, 2);
+  wardrobe.who = was;
+  return man;
+}
+const gates = new Map<string, Gate>();
 let cube: THREE.BoxGeometry | null = null;
 
 function make(way: Way, night: boolean): Gate {
@@ -55,7 +72,7 @@ function make(way: Way, night: boolean): Gate {
   const half = (way.to - way.from) / 2, mid = way.from + half;
   const group = new THREE.Group();
   // (In the gate's own measure: x along the line, z the way he walks.)
-  group.position.set(way.axis === "z" ? mid : way.at + way.side * 0.9, way.y ?? 0, way.axis === "z" ? way.at + way.side * 0.9 : mid);
+  group.position.set(way.axis === "z" ? mid : way.at + way.side * PAST, way.y ?? 0, way.axis === "z" ? way.at + way.side * PAST : mid);
   group.rotation.y = way.axis === "z" ? (way.side > 0 ? 0 : Math.PI) : (way.side * Math.PI) / 2;
   const arms = [-1, 1].map((end) => {
     box(group, dark, 0.7, 3.4, 0.7, end * half, 1.7);
@@ -66,18 +83,11 @@ function make(way: Way, night: boolean): Gate {
     group.add(arm);
     return arm;
   }) as [THREE.Group, THREE.Group];
-  const light = {
-    key: new THREE.Vector4(-0.4, 0.8, -0.5, 0), keyC: new THREE.Color("#fff2dc").multiplyScalar(dim), reach: 100, shade: new THREE.Color(night ? "#2a3350" : "#7d86a6"),
-    rim: new THREE.Color("#ffd9a0").multiplyScalar(dim * 0.5), haze: new THREE.Color("#9fb4d0"), thick: 0, fade: [0.5, 1] as [number, number],
-  };
-  // (Behind the barrier, side-on, so a face shows from either way; where along it: beside whoever walks up, below.)
-  const man = new People([{ x: 0, y: 0, z: 1.3, turn: -Math.PI / 2, shirt: new THREE.Color("#d6ee3a"), legs: new THREE.Color("#27324f"), k: 0.3, pose: 0, size: 1.05 }], light, (o) => o, 3);
-  group.add(man.group);
-  return { group, arms, man, half, up: 0, night };
+  return { group, arms, half, x: 0, up: 0, night };
 }
 
 /** One picture of one way out. `open`: the street beyond stands. */
-export function gate(key: string, scene: THREE.Scene, way: () => Way, open: boolean, night: boolean, dt: number, him: { x: number; z: number }): void {
+export function gate(key: string, scene: THREE.Scene, way: () => Way, open: boolean, night: boolean, dt: number, him: { x: number; z: number }, r: THREE.WebGLRenderer): void {
   let g = gates.get(key), made = false;
   if (g && g.night !== night) (g.group.removeFromParent(), (g = undefined));
   // (Not wanted: the way was open all the while.)
@@ -85,12 +95,24 @@ export function gate(key: string, scene: THREE.Scene, way: () => Way, open: bool
     if (open) return;
     gates.set(key, (g = make(way(), night))), (made = true);
     g.group.updateMatrixWorld(true);
+    const fresh = g;
+    void worker(night)
+      .then(async (man) => {
+        man.ath.root.position.set(0, 0, BEHIND);
+        // (Side-on, so a face shows from either way.)
+        man.ath.root.rotation.y = -Math.PI / 2;
+        // (His paint is made before he is seen: made at his first picture it held the page.)
+        await shadersOf(r, town.picture?.target ?? null, man.ath.root, new THREE.PerspectiveCamera(), scene, !night);
+        fresh.group.add(man.ath.root);
+        fresh.man = man;
+      })
+      .catch((e: unknown) => console.error("the barrier's worker was not made", e));
   }
   // (A step to the side of him and never before him; still once he is close.)
   const at = g.group.worldToLocal(new THREE.Vector3(him.x, 0, him.z));
-  if (made || at.z < -5) g.man.group.position.x = beside(at.x, g.half);
+  if (made || at.z < -5) g.x = beside(at.x, g.half);
+  if (g.man) (g.man.ath.root.position.x = g.x), g.man.step(dt, 0);
   g.up = lifted(g.up, open, dt);
-  g.man.u.t.value += dt;
   const rise = UP * g.up * g.up * (3 - 2 * g.up);
   [g.arms[0].rotation.z, g.arms[1].rotation.z] = [rise, -rise];
   if (g.group.parent !== scene) scene.add(g.group);
