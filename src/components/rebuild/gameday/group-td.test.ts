@@ -80,3 +80,15 @@ describe("the picture of them", () => {
     for (let t = 0; t < 3; t += 0.02) expect(posed(t + 0.02)).toBeGreaterThanOrEqual(posed(t));
   });
 });
+
+it("nobody is cut off at the edge of the picture, on any phone, wherever the picture has swung to", () => {
+  for (const aspect of [568 / 320, 667 / 375, 844 / 390, 1180 / 820])
+    for (const g of GROUPS) {
+      const spots = [{ x: 26, y: 105 }, ...g.places.map((p) => ({ x: 26 + p.l, y: 105 + p.f }))], c = shotOf(spots, 2.05, 45, aspect), half = Math.tan((45 * Math.PI) / 360);
+      for (const o of [-0.16, 0, 0.16])
+        for (const s of spots) {
+          const [x, y] = [s.x - c.fx, s.y - c.fy], over = Math.abs(x * Math.cos(o) - y * Math.sin(o)) + 1.2;
+          expect(over, g.id).toBeLessThan((c.back - y * Math.cos(o) - x * Math.sin(o)) * half * aspect);
+        }
+    }
+});
