@@ -93,8 +93,8 @@ document.title = "ready";
 W.gko = async (c: any) => {
   W.close(); W.errs.length = 0; for (const k of Object.keys(localStorage)) if (k !== "bb-arcade") localStorage.removeItem(k);
   const save: any = (newSave as any)(pack, 6, 0, c.seed), sess: any = (startCall as any)(save, "jump", true, true, true); let n = 0;
-  for (; n < 500 && sess.game.waiting && sess.game.waiting.kind !== "kickoff"; n++) answerCall(save, sess, null as any);
-  const w = sess.game.waiting; if (!w || w.kind !== "kickoff") return { none: true, n, last: w?.kind ?? null };
+  for (; n < 500 && sess.game.waiting && sess.game.waiting.kind !== "kick"; n++) answerCall(save, sess, null as any);
+  const w = sess.game.waiting; if (!w || w.kind !== "kick") return { none: true, n, last: w?.kind ?? null };
   W.G = save; W.sess = null; W.beat = null; W.st = null; W.__T = W.__real(); W.__on = true;
   const App = () => { const [, r] = useState(0); return <JumpInGame save={save} update={(f: any) => { f(save); r((x: number) => x + 1); }} onClose={() => undefined} openBox={() => undefined} />; };
   root = createRoot(document.getElementById("root")!);
