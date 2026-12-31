@@ -27,6 +27,7 @@ import { f1Points, golfCutRule, golfLeaderLine, nascarBehind, nascarFinishPoints
 import { englishSportsUrl } from "./sports-language";
 import { settleBoard } from "./event-feed-health";
 import { durableEvent } from "./event-snapshots.server";
+import { easternYear, seasonBegun } from "./season-turn";
 
 export type EventSport = "nascar" | "f1" | "golf" | "tennis";
 
@@ -126,6 +127,14 @@ async function nascarSchedule(series: number, year: number) {
   return (list?.[`series_${series}`] ?? []).filter((r) => r.race_type_id === 1 || r.race_type_id === 2);
 }
 
+/** The season on show, oldest first: until the new one's first race the finished one stays, with the new schedule after it. */
+async function nascarSeasons(series: number): Promise<{ year: number; races: any[] }> {
+  const year = easternYear();
+  const next = await nascarSchedule(series, year);
+  if (seasonBegun(next.map((r) => easternIso(r.race_date ?? r.date_scheduled)))) return { year, races: next };
+  return { year: year - 1, races: [...(await nascarSchedule(series, year - 1)), ...next] };
+}
+
 async function nascarLive() {
   return cached("nascar:live", 3_000, () => json<any>(`${NASCAR}/live/feeds/live-feed.json`));
 }
@@ -139,8 +148,7 @@ function raceState(race: any, live: any): EventState {
 
 async function nascarBoard(competition: string): Promise<EventCard[]> {
   const series = NASCAR_SERIES[competition] ?? 1;
-  const year = nascarYear();
-  const [races, live] = await Promise.all([nascarSchedule(series, year), nascarLive()]);
+  const [{ races }, live] = await Promise.all([nascarSeasons(series), nascarLive()]);
   return races.map((r) => {
     const state = raceState(r, live);
     const liveHere = live && live.race_id === r.race_id ? live : null;
@@ -164,10 +172,10 @@ async function nascarBoard(competition: string): Promise<EventCard[]> {
 
 async function nascarDetail(competition: string, raceId: string, session: string): Promise<EventDetail | null> {
   const series = NASCAR_SERIES[competition] ?? 1;
-  const year = nascarYear();
-  const races = await nascarSchedule(series, year);
+  const { races } = await nascarSeasons(series);
   const race = races.find((r) => String(r.race_id) === raceId);
   if (!race) return null;
+  const year = nascarYear(race.race_date ?? race.date_scheduled);
   const [live, weekend, notes] = await Promise.all([
     nascarLive(),
     cached(`nascar:wk:${raceId}`, 60_000, () => json<any>(`${NASCAR}/cacher/${year}/${series}/${raceId}/weekend-feed.json`)),
@@ -419,7 +427,8 @@ async function nascarPastWinners(series: number, trackId: number, raceName: stri
 
 async function nascarStandings(competition: string): Promise<EventStandings> {
   const series = NASCAR_SERIES[competition] ?? 1;
-  const rows = await cached(`nascar:pts:${series}`, 10 * 60_000, () => json<any[]>(`${NASCAR}/cacher/${nascarYear()}/${series}/racinginsights-points-feed.json`));
+  const { year } = await nascarSeasons(series);
+  const rows = await cached(`nascar:pts:${series}`, 10 * 60_000, () => json<any[]>(`${NASCAR}/cacher/${year}/${series}/racinginsights-points-feed.json`));
   return {
     title: "Driver points",
     columns: ["Pts", "Back", "Wins", "Top 5", "Top 10"],
@@ -438,11 +447,17 @@ async function nascarStandings(competition: string): Promise<EventStandings> {
 const OPENF1 = "https://api.openf1.org/v1";
 
 async function f1Board(): Promise<EventCard[]> {
-  const year = new Date().getUTCFullYear();
+  const year = easternYear();
   const sb = await cached(`f1:sb`, 30_000, () => json<any>(`${ESPN}/racing/f1/scoreboard`));
   const cal: any[] = sb?.leagues?.[0]?.calendar ?? [];
   const current = sb?.events?.[0];
-  const meetings = await cached(`f1:meetings:${year}`, 30 * 60_000, () => json<any[]>(`${OPENF1}/meetings?year=${year}`));
+  const season = (y: number) => cached(`f1:meetings:${y}`, 30 * 60_000, () => json<any[]>(`${OPENF1}/meetings?year=${y}`));
+  let meetings = await season(year);
+  // Until the new season's first weekend the finished one stays, with the new calendar after it.
+  if (!seasonBegun((meetings ?? []).filter((m) => !/testing/i.test(m.meeting_name ?? "")).map((m) => m.date_start))) {
+    const last = await season(year - 1);
+    if (last?.length) meetings = [...last, ...(meetings ?? [])];
+  }
   const out: EventCard[] = [];
   for (const m of meetings ?? []) {
     if (/testing/i.test(m.meeting_name ?? "")) continue;
@@ -799,8 +814,18 @@ async function f1Standings(): Promise<EventStandings> {
     cached("f1:ds", 30 * 60_000, () => json<any>("https://api.jolpi.ca/ergast/f1/current/driverStandings.json")),
     cached("f1:cs", 30 * 60_000, () => json<any>("https://api.jolpi.ca/ergast/f1/current/constructorStandings.json")),
   ]);
-  const dl = d?.MRData?.StandingsTable?.StandingsLists?.[0];
-  const cl = c?.MRData?.StandingsTable?.StandingsLists?.[0];
+  let dl = d?.MRData?.StandingsTable?.StandingsLists?.[0];
+  let cl = c?.MRData?.StandingsTable?.StandingsLists?.[0];
+  if (!dl) {
+    // "current" has moved to a season with no race yet: the finished table stays.
+    const last = easternYear() - 1;
+    const [ld, lc] = await Promise.all([
+      cached(`f1:ds:${last}`, 24 * 3_600_000, () => json<any>(`https://api.jolpi.ca/ergast/f1/${last}/driverStandings.json`)),
+      cached(`f1:cs:${last}`, 24 * 3_600_000, () => json<any>(`https://api.jolpi.ca/ergast/f1/${last}/constructorStandings.json`)),
+    ]);
+    dl = ld?.MRData?.StandingsTable?.StandingsLists?.[0];
+    cl = lc?.MRData?.StandingsTable?.StandingsLists?.[0];
+  }
   return {
     title: `Drivers${dl ? ` · after round ${dl.round}` : ""}`,
     columns: ["Pts", "Wins"],
