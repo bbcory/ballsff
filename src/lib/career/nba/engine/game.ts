@@ -171,7 +171,8 @@ const CARRIED = ["byHand", "big", "next", "tripAt", "opened", "trips", "stretche
 /** The harder-defense trial (155): off until it has been looked at. */
 export const HARDER = { on: false };
 /** How hard the other team works him, 0.2…1: how much better they are than he is, and the higher the level the more. */
-const toughness = (ask: GameAsk): number => clamp(0.5 + (ask.them.ovr - overall(ask.player)) / 24 + (ask.level === "pro" ? 0.2 : ask.level === "college" ? 0.1 : 0), 0.2, 1);
+/** By the two teams, not by how good he is: a strong team works him hard whoever he is. */
+const toughness = (ask: GameAsk): number => clamp(0.55 + (ask.them.ovr - ask.us.ovr) / 16 + (ask.level === "pro" ? 0.2 : ask.level === "college" ? 0.1 : 0), 0.2, 1);
 
 export class CareerGame {
   readonly log: NightLog = [];

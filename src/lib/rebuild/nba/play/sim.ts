@@ -1848,7 +1848,7 @@ export class HoopSim {
     // Arcade: a jump timed right takes a piece out of any shot, and can send back one that was going in.
     const hand = this.arc && !isFt && !this.oop && !s.sure ? arcBlock(this, e, read.spot, s.kind === "dunk", s.t - seen) : null;
     const badges = this.career ? this.shotBadges(e, s, read, open) : 0;
-    const mine = this.career && !isFt && !s.auto && e.team === this.career.team && e.pl.id === this.career.id ? this.rise(s, tm.grade, open, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f)) : 0;
+    const mine = this.career && !isFt && !s.auto && e.team === this.career.team && e.pl.id === this.career.id ? this.rise(s, tm.grade, open, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), e) : 0;
     const extra = fed + hot + badges + mine + (this.opts.lift?.[e.team] ?? 0) - (isFt ? 0 : rushed(this, e) + shotOver(this, e));
     const chance = clamp(read.base + tm.delta + extra - (hand?.off ?? 0) - (s.kind === "jumper" ? tired(this, e) * FEEL.tired.shot : 0) - (isFt || s.kind === "dunk" ? 0 : walled(this, e)) + postGain(this, e, s.st), 0.005, 0.995);
     // GOLD IS IN. Beside it, the green edge; five on five and career keep what his night adds to a shot there.
@@ -2147,14 +2147,16 @@ export class HoopSim {
    * meet a dunk the way pros do, and a perfect release there should feel like one. It shrinks every step up: the same
    * release has to beat better defenders, and by the pros it is his rating that carries it.
    */
-  private rise(s: ShotState, grade: Grade, open: number, rating: number): number {
+  private rise(s: ShotState, grade: Grade, open: number, rating: number, e: Ent): number {
     const r = RISE[this.career!.level ?? "pro"];
     // Open, he gets all of it. With a hand in his face, a good part.
     const room = 1 - 0.45 * clamp(-open, 0, 1);
     // His rating decides how much of it he gets, at the rim the same as from three.
     const finish = clamp(0.6 + (rating - 60) * 0.018, 0.4, 1.2);
-    if (s.kind === "dunk") return r.dunk * finish;
-    if (s.kind === "layup") return (grade === "perfect" ? r.lay : grade === "good" ? r.lay * 0.7 : r.lay * 0.3) * room * finish;
+    // (The harder trial: a body between him and the rim takes most of that away at the rim. The window and the contest are as they are.)
+    const met = this.career!.tough && (s.kind === "dunk" || s.kind === "layup") ? this.career!.tough * Math.min(1, crowd(this, e)) : 0;
+    if (s.kind === "dunk") return r.dunk * finish * (1 - 0.8 * met) - 0.12 * met;
+    if (s.kind === "layup") return (grade === "perfect" ? r.lay : grade === "good" ? r.lay * 0.7 : r.lay * 0.3) * room * finish * (1 - 0.8 * met);
     // (It is a shooter's touch: a big man who can't shoot doesn't get one from here.)
     return (grade === "perfect" ? r.perfect : grade === "good" ? r.good : 0) * room * clamp(0.4 + (rating - 55) * 0.024, 0.3, 1.1);
   }
