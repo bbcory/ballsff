@@ -108,6 +108,8 @@ let paused = false;
 let covered = false;
 export const coverGame = (on: boolean) => void (covered = on);
 export const isCovered = () => covered;
+/** For a loop that draws nothing while the game stands still: behind the scene a game starts with it still has to draw its first picture (`drawn`), or that scene would wait for it for ever. */
+export const standsStill = (drawn: boolean) => paused || (covered && drawn);
 export const isPaused = () => paused || covered;
 /** A screen's own sheet over a game played alone: it stands still as under the pause menu. */
 export const holdGame = (on: boolean) => void (paused = on);

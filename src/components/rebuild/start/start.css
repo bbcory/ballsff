@@ -1,5 +1,9 @@
 /* The start of a game (start/scene.tsx). New look only. Moves by transform and opacity alone. */
 .gs-root { position: fixed; inset: 0; z-index: 1200; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+/* The game's own screen is being built from the tap on: not seen till the halves are closed (scene.tsx). And once they open his thumbs are the game's. */
+html[data-gs-hold] [data-game-screen], html[data-gs-hold] .rx-full { visibility: hidden !important; }
+.gs-root[data-open] { pointer-events: none; }
+.gs-root[data-dark] { background: #0b0d14; }
 .gs-half { position: absolute; left: 0; top: 0; width: 100%; height: 50.2%; will-change: transform; background: radial-gradient(90% 90% at 50% 46%, color-mix(in oklab, var(--gs-c), white 20%), var(--gs-c) 58%, color-mix(in oklab, var(--gs-c), black 34%)); }
 .gs-half::before { content: ""; position: absolute; inset: 0; opacity: .13; background: repeating-linear-gradient(118deg, var(--gs-c2) 0 2.4rem, transparent 2.4rem 6.4rem); }
 .gs-half::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: var(--gs-c2); }
@@ -43,3 +47,5 @@
 @media (max-height: 600px) { .gs-head-up { top: calc(.35rem + env(safe-area-inset-top, 0px)); padding-block: .1rem; } }
 /* (The smallest phones: the tip stays one line, or it lies over what stands under the names.) */
 @media (max-width: 380px), (max-height: 380px) { .gs-low { width: 94%; bottom: 8px; gap: 6px; } .gs-stake { padding: .2rem .7rem; font-size: 12px; text-wrap: nowrap; } .gs-bar { width: 66%; } }
+.gs-name, .gs-line { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.gs-name[data-alone] { overflow: visible; }

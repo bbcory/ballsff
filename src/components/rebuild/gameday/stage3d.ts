@@ -12,7 +12,7 @@
  */
 import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot } from "./group-td";
 import { keepStage, stageKept } from "./stage-kept";
-import { startStep } from "@/lib/rebuild/start-load";
+import { startStep, startUp } from "@/lib/rebuild/start-load";
 import { TakeShow } from "./take-show";
 import { TakeReady } from "./take-ready";
 import * as THREE from "three";
@@ -7317,7 +7317,7 @@ export class Stage {
     if (this.ahead && !this.seen && arcadeFootball()) {
       this.settling = true;
       const mine = this.screen;
-      void chipDone(this.renderer.getContext() as WebGL2RenderingContext).then(() => void (mine === this.screen && ((this.settling = false), (this.seen = true), keepStage(true))));
+      void chipDone(this.renderer.getContext() as WebGL2RenderingContext).then(() => void (mine === this.screen && ((this.settling = false), (this.seen = true), keepStage(true), startUp()))); // (Whichever screen shows the field first: the scene in front of it hears it here.)
     }
   }
 
