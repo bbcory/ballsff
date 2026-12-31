@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: kick, version: when, n: 1, sha: a2abe7e750658e3e459c495414bcb83fe2e0397a }
-          - { kind: kick, version: when, n: 2, sha: a2abe7e750658e3e459c495414bcb83fe2e0397a }
+          - { kind: next9, version: field, n: 1, sha: ff83097b4dc837859e50e260e8dae16cd82f3080, sha2: c9faa69ec626f9d7d1e13ef7e102c25568501386 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -221,6 +220,7 @@ jobs:
           A="$R/built/career"; AP="$GITHUB_WORKSPACE/app/public"; B="$R/built/other"; BP="$GITHUB_WORKSPACE/app2/public"
           if [ "${{ matrix.n }}" = 1 ]; then
           for s in "hoops hoops nba" "gym hoops nba place=gym" "coral coral nfl" "field field nfl"; do set -- $s
+            [ "${{ matrix.version }}" != field ] || [ "$1" = field ] || continue
             FAST=1 SIDES="live|$A|$AP|$4;new|$B|$BP|$4" START=$2 SPORT=$3 TIMES=5 WARM=1 OUT="$R/shots/start-$1" bun $T/load-town.ts 2>&1 | grep -av "^frames\|^file " | sed "s/^SUMMARY /SUMMARY start-$1 /" | tee -a "$R/load.log"
           done
           elif [ "${{ matrix.n }}" = 4 ]; then
