@@ -8,6 +8,10 @@
  */
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 
+/**
+ * Counted Dec 31, 2026 (return-hand-search.ts, 4,000 each). Punts are as asked for. OPEN: on a kickoff the right side is worth only 2 to 4 yards more than the wrong one, because the first
+ * wave meets him about 22 yards out either way; three searches of the numbers ended there, so it is how they line up that has to change before there is a screen.
+ */
 export const RETURN_HAND = { on: false };
 
 export interface Man { x: number; y: number; vx: number; vy: number }
@@ -27,17 +31,17 @@ export interface Thumb { x: number; y: number; juke?: -1 | 1 | undefined }
 export const RUN = {
   /** Yards a second at 88, and what a point of speed is worth. */
   top: 8.9, perSpd: 0.035, accel: 15,
-  cover: { ko: 7.4, punt: 8 }, last: 8.1,
+  cover: { ko: 7.4, punt: 8.04 }, last: 7.86,
   /** How far off the first wave is, and how far behind it the one who stays back. */
-  wall: { ko: 22, punt: 7.5 }, behind: 23.5,
+  wall: { ko: 22, punt: 7.25 }, behind: 21.2,
   /** When the lane begins to open, how long that takes, how long it stays, and how wide it is. */
-  lane: { from: { ko: 0.3, punt: 0.1 }, takes: 0.6, stays: 2.4, wide: 5.3 },
+  lane: { from: { ko: 0.31, punt: 0.1 }, takes: 0.6, stays: 1.6, wide: 5.26 },
   /** How long a block holds: at the lane, in front of the other side where they come free (the wrong way to go), and everywhere else (from, and up to so much more). */
-  holds: { lane: [3.45, 0.9], half: [2, 0.9], other: [0.2, 0.9] },
+  holds: { lane: [2.75, 0.9], half: [0.69, 0.9], other: [0.32, 0.9] },
   /** A hand on him this near; and the part of those he runs through. */
-  reach: 1.1, slips: 0.06,
+  reach: 1.05, slips: 0.03,
   /** A swipe works on a man this far off. It costs him some of his pace, and the next one is this long away. */
-  juke: { near: 1.2, far: 3.8, keeps: 0.91, rest: 0.6, fools: 0.53, out: 1.4 },
+  juke: { near: 1.2, far: 3.8, keeps: 0.8, rest: 0.6, fools: 0.59, out: 1.58 },
 } as const;
 
 const W = 40, DT = 1 / 60, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
