@@ -58,6 +58,7 @@ import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { exchange, hourOf, keep, pick as talkPick, recall, said as noted, type Told } from "@/lib/city/talk";
 import { TALK } from "@/lib/city/talk-words";
 import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, talking, tapped, type Heard } from "./says-at";
+import { signBoxes } from "./name-signs";
 import { around, faceBox, inView, answering, type Box, Speech, readTime, split } from "./speech";
 import { cutsAhead, freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
@@ -1301,8 +1302,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       const crown = now.screen(me.x, groundY(me.x) + 6.9, me.z), feet = now.screen(me.x, groundY(me.x), me.z);
       // (All of him: it may lie on none of it.)
       if (crown && feet) [taken[0], taken[1]] = around(crown, feet) as [Box, Box];
+      // (Nor on the arch that names the streets: name-signs.ts.)
+      const boards = signBoxes("coral", (x, y, z) => now.screen(x, y, z));
       const head = top?.[1] ?? p[1] - 30;
-      taken.push(b.at(p, head, signs?.[1] ?? 0, [...taken, faceBox(p, head)]));
+      taken.push(b.at(p, head, signs?.[1] ?? 0, [...taken, faceBox(p, head)], boards));
     }
     for (const [id, b] of Object.entries(bubbles)) if (!seenNow.has(id)) b.hide(), (heard[id] = fresh());
   };
