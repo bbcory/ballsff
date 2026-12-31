@@ -225,7 +225,7 @@ export function JumpInGame({
   useEffect(() => {
     if (!arcade || !after || replaying || settings || done) return;
     const r = after.r;
-    const t = setTimeout(() => setAfter(null), moveOn(!!r && (r.td || r.kind === "int" || r.kind === "fum"), after.lines.length));
+    const t = setTimeout(() => setAfter(null), moveOn(!!r && (r.td || r.kind === "int" || r.kind === "fum"), after.lines.length, !!r?.td && !!after.def === !!r.defTd));
     return () => clearTimeout(t);
   }, [arcade, after, replaying, settings, done]);
   // (Extra points left to the kicker, by his own setting: kicked without a word, and it goes on.)

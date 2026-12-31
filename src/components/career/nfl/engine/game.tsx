@@ -27,7 +27,7 @@ import { MyKick } from "./my-kick";
 import type { KickAsk } from "@/lib/career/nfl/engine/my-kick";
 import { type KickKind, kickPrefs, shows, takes } from "@/lib/rebuild/play/kick-prefs";
 import { Sideline } from "./sideline";
-import { MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
+import { DANCE, MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
 import { thumbPicked } from "@/lib/rebuild/thumb-pref";
 import { GameScreen as Screen, isPaused } from "@/components/rebuild/gameday/sideways";
@@ -394,7 +394,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     if (stage !== "after" || !rep) return;
     const big = rep.result.td || rep.result.kind === "int" || Math.abs(rep.score) >= 1.5;
     // (Arcade: never gone before the line and "Your grade up" can be read.)
-    const t = setTimeout(booked, sess.arcade ? Math.max(big ? 2800 : 1700, readFor(`${rep.line} Your grade up`) * 1000) : big ? 5200 : 3400);
+    const t = setTimeout(booked, sess.arcade ? Math.max(rep.result.td && onD === !!rep.result.defTd ? DANCE : big ? 2800 : 1700, readFor(`${rep.line} Your grade up`) * 1000) : big ? 5200 : 3400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, rep]);
