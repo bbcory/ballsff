@@ -288,7 +288,7 @@ async function ready(id: Id | "coral" | null) {
     const from = new Error().stack?.split("\n")[3]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "";
     pieces.push([from, Math.round(ms)]);
     if (q.has("pieces")) console.log("piece", pieces.length, id, from, Math.round(ms), "ms, at", Math.round(performance.now() - t));
-  }, undefined, undefined, undefined, undefined, undefined, () => !!town.hurry);
+  }, undefined, undefined, undefined, undefined, undefined, undefined, () => !!town.hurry);
   try {
     if (id === "coral") {
       await town.coral?.build(rest);
