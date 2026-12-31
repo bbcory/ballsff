@@ -274,6 +274,8 @@ export function hsTodos(w: NflWorld): Todo[] {
 export function wordOf(hs: HsState, ab: string): string {
   if (hs.pulled?.includes(ab)) return "Pulled out";
   if (!hs.offers.includes(ab)) return "Watching";
+  // ("All in" only where he'd get on the field: beside "may not play" it read as two different schools.)
+  if (mayNotPlay(hs.pos, hs.spot?.[ab])) return "Wants you";
   return hs.visits.includes(ab) || hs.promise[ab] || (hs.interest[ab] ?? 0) >= ALL_IN ? "All in on you" : "Wants you";
 }
 const ALL_IN = 92;
@@ -283,7 +285,8 @@ export function boardOf(hs: HsState, pos: string): { name: string; c: string; of
   const keen = (a: string, b: string) => (hs.interest[b] ?? 0) - (hs.interest[a] ?? 0) || school(b).p - school(a).p || a.localeCompare(b);
   const row = (ab: string) => {
     const offer = hs.offers.includes(ab), place = hs.spot?.[ab];
-    const sub = offer ? chartLine(pos, place) : "";
+    // (The board's own short form: 28 rows of the whole sentence were slow to run an eye down.)
+    const sub = !offer ? "" : mayNotPlay(pos, place) ? `${nth(place!)} on the chart, may not play` : chartLine(pos, place);
     return { name: school(ab).name, c: school(ab).c, offer, word: wordOf(hs, ab), ...(sub ? { sub } : {}), ...(hs.signed === ab ? { me: true } : {}) };
   };
   const all = [...hs.offers].sort((a, b) => Number(wordOf(hs, b) === "All in on you") - Number(wordOf(hs, a) === "All in on you") || keen(a, b));
@@ -307,10 +310,12 @@ function offerNote(_w: NflWorld, hs: HsState, ab: string): string {
   return [s.nick, offersNew() ? wordOf(hs, ab) : `Interest ${hs.interest[ab] ?? 0}`, chartLine(hs.pos, place), hs.promise[ab] ?? ""].filter(Boolean).join(" · ");
 }
 
+const mayNotPlay = (pos: string | undefined, place: number | undefined): boolean => offersNew() && !!pos && !!place && place > (STARTERS_AT[pos] ?? 1) + 1;
+
 /** Where he'd stand, said straight before he signs: two or more behind the last starter may well sit (new offers rule). */
 export function chartLine(pos: string | undefined, place: number | undefined): string {
   if (!place) return "";
-  if (offersNew() && pos && place > (STARTERS_AT[pos] ?? 1) + 1) return `You'd start ${nth(place)}. You may not play this year.`;
+  if (mayNotPlay(pos, place)) return `You'd start ${nth(place)}. You may not play this year.`;
   return `You'd be ${nth(place)} on the chart`;
 }
 
