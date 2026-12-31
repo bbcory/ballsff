@@ -11,7 +11,7 @@ import { nextAt } from "./next-mark";
 import { Restful } from "@/lib/rebuild/restful";
 import { sliced } from "./slice";
 import * as THREE from "three";
-import { GAMES_FROM_CORAL, headingTo, arriveLook, takesALook } from "./arrival";
+import { arriveLook, takesALook } from "./arrival";
 import { sunHim, sunPass, takesSun } from "./sun";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { letters } from "@/components/park/courts/kit";
@@ -892,8 +892,6 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (!u) return;
     if (!me.set) {
       [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
-      // (Coming in he faces the games: up the street, the arch with their names.)
-      if (town.on && !town.elsewhere) (me.heading = me.yaw = me.eye = headingTo(me.x, me.z, GAMES_FROM_CORAL)), hand?.look(me.yaw);
     }
     edgesStand();
     skate?.shows(!telling && !me.shop, me, me.speed);
