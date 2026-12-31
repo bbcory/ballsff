@@ -11,6 +11,7 @@ import { useHoopPrefs } from "./gameday/prefs";
 import { setGameSound, sfx, unlockGameSound } from "../gameday/sound";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { CourtView, type Tok } from "./court-view";
+import { wideWatch } from "./wide-watch";
 import { faceUrl, NbBadge, NbCta, nbVars, ps } from "./nba-ui";
 import type { NbaUpdate } from "./use-nba-save";
 import type { CoachAct, PlayEvent } from "@/lib/rebuild/nba/engine";
@@ -327,7 +328,7 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
   );
 
   return (
-    <div className="nb fixed inset-0 z-50 flex flex-col bg-background" style={nbVars(mine)} data-no-swipe-back data-no-pull onPointerDownCapture={unlockGameSound}>
+    <div className={`nb fixed inset-0 z-50 flex flex-col bg-background ${wideWatch(!!final)}`} style={nbVars(mine)} data-no-swipe-back data-no-pull onPointerDownCapture={unlockGameSound}>
       {/* Score strip */}
       <div className="shrink-0 pt-[var(--safe-top,0px)]">
         <div className="flex items-center justify-between px-3 py-1.5">
@@ -350,7 +351,7 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
       </div>
 
       {/* Court */}
-      <div className={final ? "hidden" : "relative shrink-0"}>
+      <div className={final ? "hidden" : "nb-court relative shrink-0"}>
         <canvas ref={cvs} className="block w-full" style={{ aspectRatio: "500 / 440", maxHeight: "44dvh", objectFit: "cover" }} />
         {run0 && !final && (
           <span className="absolute left-2 top-2 rounded px-2 py-0.5 text-[11px] font-semibold text-white" style={{ background: save.teams[run0.s === 0 ? g.h : g.a]!.c }}>
