@@ -13,6 +13,7 @@
 import { footHalf } from "./half";
 import { HalfCard } from "./half-card";
 import { drillLine } from "@/lib/rebuild/drill";
+import { DrillEnd } from "./drill-end";
 import { called as shownName, theTeams } from "@/lib/rebuild/called";
 import { FourthBackdrop } from "./fourth-backdrop";
 import { GameScreen } from "./sideways";
@@ -350,6 +351,22 @@ export function JumpInGame({
 
   // ---- the game is over
   if (done) {
+    if (g.drill && exhibition)
+      return (
+        <DrillEnd
+          won={game.score[mySide] > game.score[mySide === 0 ? 1 : 0]}
+          line={drillLine(game, mySide)}
+          res={game.result()}
+          plays={game.plays}
+          clock={game.clock}
+          mySide={mySide}
+          me={save.teams[myTeam]}
+          players={save.players}
+          sound={prefs.sound}
+          onAgain={exhibition.onAgain}
+          onDone={onClose}
+        />
+      );
     return (
       <FinalScreen
         res={game.result()}
@@ -358,11 +375,10 @@ export function JumpInGame({
         mySide={mySide}
         players={save.players}
         sound={prefs.sound}
-        note={g.drill ? drillLine(game, mySide) : undefined}
         actions={
           exhibition
             ? [
-                { label: g.drill ? "Again" : "Play again", onClick: exhibition.onAgain, primary: true },
+                { label: "Play again", onClick: exhibition.onAgain, primary: true },
                 { label: "Done", onClick: onClose },
               ]
             : [

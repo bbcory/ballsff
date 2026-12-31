@@ -1,7 +1,7 @@
 /**
  * "Last shot" (387, Dec 31, 2026): the real five on five, started late. Fourth quarter, 12 seconds, down by 1, his ball. Three tries.
- * A try is won only by being ahead at the end of it: score with time left and they get their trip. A practice: nothing is saved but
- * the best of three, on the phone. New look only, behind its own switch.
+ * A try is won only by being ahead at the end of it: score with time left and they get their trip. The first one won ends the round.
+ * A practice: nothing is saved. New look only, behind its own switch.
  */
 import { arcadeOn } from "../arcade";
 import { HoopSim, HZ, type PPlayer, type SimOptions } from "./play/sim";

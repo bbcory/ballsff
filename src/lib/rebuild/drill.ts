@@ -21,6 +21,14 @@ export function drillSave(pack: RebuildPack, team: number, opp: number, seed: nu
   return save;
 }
 
+/** His drive in two numbers: the snaps he ran (kicks too), and the yards they made. */
+export function drillDrive(plays: Game["plays"], side: 0 | 1): { plays: number; yards: number } {
+  const mine = plays.filter((p) => p.o === side);
+  const gained = mine.filter((p) => p.k === "run" || p.k === "pass" || p.k === "scr" || p.k === "sack");
+  const other = mine.filter((p) => p.k === "inc" || p.k === "int" || p.k === "fum" || p.k === "fg" || p.k === "fgx" || p.k === "punt");
+  return { plays: gained.length + other.length, yards: gained.reduce((a, p) => a + p.y, 0) };
+}
+
 /** How the drive came out, in a line. `side`: his. */
 export function drillLine(game: Pick<Game, "score" | "clock" | "plays">, side: 0 | 1): string {
   const gained = game.score[side] - DRILL.me;
