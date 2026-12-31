@@ -172,6 +172,8 @@ export interface OnlineGame {
   won?: boolean | undefined;
   /** A line under the scoreboard (who you are playing, or a connection problem). */
   note?: string | undefined;
+  /** New look: said on the pause menu, over Leave game: what leaving does to this one. */
+  leaving?: string | undefined;
   /**
    * Career: a person is one player, so the three buttons change with what he can do right now. Returns their words
    * (big, top, bottom; "" hides one) and whether the play cards show, or null for the usual buttons.
@@ -1369,7 +1371,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const pct = (m: number, a: number) => (a ? `${Math.round((m / a) * 100)}%` : "–");
 
   return (
-    <GameScreen className={`${arcade ? "nbp-arcade " : ""}select-none overflow-hidden bg-background text-foreground`} style={{ touchAction: "none" }} extra={
+    <GameScreen leaveNote={arcadeOn() ? (online ? online.leaving : open === "game" ? "This game isn't saved. Leaving ends it." : undefined) : undefined} className={`${arcade ? "nbp-arcade " : ""}select-none overflow-hidden bg-background text-foreground`} style={{ touchAction: "none" }} extra={
       <>
         {clean && (
           <details className="text-left">

@@ -231,6 +231,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       kits,
       quiet: true,
       alone: true,
+      leaving: "You can leave. Play this game again and it goes on from here.",
       opening: ask.mode !== "moments" && game.carried && game.carried.from[0] + game.carried.from[1] === 0 ? { key: `${ask.seed}:${ask.us.ab}:${ask.them.ab}`, quarter: game.plen, words: { of: () => ({ id: game.id, text: tipWords.current, call: `${ask.player.num ? `#${ask.player.num} ` : ""}${ask.player.last}` }), said: () => void (told.current = true) } } : undefined,
       note: ask.stakes ?? (ask.mode === "moments" ? "Moments" : "Career game"),
       final: () => sim.final(),

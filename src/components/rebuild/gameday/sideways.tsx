@@ -202,7 +202,7 @@ export function GameScreen({ className = "", style: given, team, leaveNote, extr
   const beside = !!extra && (side || (typeof window !== "undefined" && window.innerWidth > window.innerHeight));
   const box = (
     <PauseCtx.Provider value={pause}>
-      <div ref={root} className={`rebuild fixed z-[1000] ${side ? "" : "inset-0"} ${className}`} style={turned} data-no-swipe-back data-no-pull>
+      <div ref={root} className={`rebuild fixed z-[1000] ${side ? "" : "inset-0"} ${className}`} style={turned} data-no-swipe-back data-no-pull data-game-screen={arcadeOn() || undefined}>
         {children}
         {menu && (
           <div className="absolute inset-0 z-[80] flex items-center justify-center bg-background/85" style={{ touchAction: "none" }}>

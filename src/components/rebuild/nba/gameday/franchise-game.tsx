@@ -93,6 +93,7 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
       // (The engine has only carried it to his first stretch: nobody has seen its tip.)
       opening: game.carried && game.carried.from[0] + game.carried.from[1] === 0 && !game.begun && booked.current === null ? { key: `${save.seed}:${game.g.id}`, quarter: 720 } : undefined,
       note: "Franchise game",
+      leaving: "Leaving sims the rest of the game, and that result stands.",
       final: () => sim.final(),
       frame(dt) {
         if (stage !== "play" || isPaused()) return;
