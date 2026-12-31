@@ -92,6 +92,8 @@ export const kickoffLine = (k: Kick) => `${k.ours ? "We" : "They"} ${k.onside ? 
 /** A kick he would want to have seen, even in a hurry: missed or blocked, a short one to get the ball back, one brought back far or all the way, one that ties it or wins it. */
 export const LONG_BACK = 40;
 export const special = (k: Kick): boolean => !!k.blocked || !!k.td || !!k.onside || !!k.forWhat || ((k.kind === "xp" || k.kind === "fg") && !k.good) || (k.back ?? 0) >= LONG_BACK;
+/** The other team's extra point: told in a line, unless it misses, is blocked, or comes in the last two minutes (Dec 31, 2026: one to four a game, three seconds each, and they nearly always go in). */
+export const onlyTold = (k: Kick): boolean => k.kind === "xp" && !k.ours && k.good && !k.blocked && !(k.q >= 4 && k.left <= 120);
 /** The ones he skipped, in one line: "Kick is good. They start at their 30." */
 export function kicksSaid(kicks: readonly Kick[]): string {
   const own = (yl: number, theirs: boolean) => (yl === 50 ? "midfield" : yl < 50 ? `${theirs ? "their" : "our"} ${Math.round(yl)}` : `${theirs ? "our" : "their"} ${Math.round(100 - yl)}`);
