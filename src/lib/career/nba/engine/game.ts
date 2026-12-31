@@ -169,7 +169,7 @@ const FRESH = ["ask", "tune", "players", "log", "inside"];
 const CARRIED = ["byHand", "big", "next", "tripAt", "opened", "trips", "stretches", "holdUntil", "seenTo", "lastTo", "outWhy", "skip", "cameOn", "rode", "sat", "satPlain", "handed", "tap", "wary"] as const;
 
 /** The harder-defense trial (155): off until it has been looked at. */
-export const HARDER = { on: true, /** How much harder by level. */ level: { hs: 0, college: 0.1, pro: -0.2 } };
+export const HARDER = { on: false, /** How much harder by level. */ level: { hs: 0, college: 0.1, pro: -0.2 } };
 /**
  * How hard the other team works him, 0.2…1: by the two teams, not by how good he is (a strong team works him hard whoever he is),
  * set by level so a star's points come out right (`HARDER.level`).
