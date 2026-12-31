@@ -7,6 +7,7 @@
  * The screen only passes thumbs to the game (lib/rebuild/nba/play/sim.ts) and draws what it says. Nothing here
  * decides a make or a miss.
  */
+import { startMounted, startStep, startUp } from "@/lib/rebuild/start-load";
 import { hoopTips, LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { bigOn, canPost, sealed } from "@/lib/rebuild/nba/play/bigman";
 import { courtCanvas, courtUnused } from "./court-surface";
@@ -690,6 +691,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     const floor = kits?.[0];
     if (!floor || lost > 2) return;
     setUp(false);
+    startMounted();
     let dead = false;
     let made: Court3D | null = null;
     // (The last game's surface, if it is waiting: court-surface.ts.)
@@ -714,11 +716,13 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       const more = introRef.current.needs();
       if (more) await Promise.race([more, new Promise<void>((ok) => setTimeout(ok, 600))]);
       if (dead) return;
+      startStep(0.45);
       if (!m.canCourt()) return setNo3d(true);
       try {
         // Game night is in the arena; a shootaround is in the gym.
         made = new m.Court3D(cv, floor, mode === "shoot" || (online?.gym && arcadeOn()) ? undefined : kits?.[1], camPref, lost > 0);
         court.current = made;
+        startStep(0.6);
         // (Not up yet: its paints are built first, off the frame, and the loop below says when they are.)
       } catch (e) {
         reportClientError(e, { boundary: "basketball court" });
@@ -965,7 +969,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         c.resize(w, h);
       }
       // The first time a place is opened its paints are built before anything is drawn: the game waits, the page doesn't freeze.
-      if (c && !c.built(s, kits)) return;
+      if (c && !c.built(s, kits)) return startStep(0.7);
+      if (c) startUp();
       if (c && shownCourt.current !== c) {
         shownCourt.current = c;
         setUp(true);
