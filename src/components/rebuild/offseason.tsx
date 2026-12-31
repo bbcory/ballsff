@@ -425,7 +425,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
         {arcadeOn() && !off?.aide && open.length > 0 && (
           <div className="mt-3">
             <Cta onClick={() => update((s) => aideResign(s))}>Let my assistant do this</Cta>
-            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">He keeps your good players at fair prices and leaves the rest. You can change any of it.</p>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">Your assistant keeps your good players at fair prices and leaves the rest. You can change any of it.</p>
           </div>
         )}
         {arcadeOn() && off?.aide && (
