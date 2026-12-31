@@ -1,0 +1,2 @@
+bun --bun node_modules/vitest/vitest.mjs run --testTimeout=60000 src tests scripts/city
+bun run typecheck
