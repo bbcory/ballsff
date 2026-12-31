@@ -678,7 +678,7 @@ function Matchup({ live, act, threat }: { live: Live; act: (a: CoachAct) => void
   return (
     <>
       <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-        {lean.pace > 0.25 ? "Your five are the better athletes: running helps you." : lean.pace < -0.25 ? "Their five are the better athletes: slow it down." : "Neither five has the legs on the other."} {lean.three > 0.25 ? "Threes are there for you." : lean.three < -0.25 ? "Threes won't pay against this five." : "Threes are about even."}
+        {lean.pace > 0.25 ? "You're quicker. Run on them." : lean.pace < -0.25 ? "They run. Slow it down." : "Nobody has the legs tonight."} {lean.three > 0.25 ? "Let it fly from three." : lean.three < -0.25 ? "They guard the line. Go inside." : "Threes are a coin flip."}
       </p>
       <div className="mt-4 text-[12px] font-semibold">Who takes {name(them, man)}?</div>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
