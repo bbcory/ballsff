@@ -308,7 +308,7 @@ export function JumpInGame({
     }
     onClose();
   };
-  const leaveNote = exhibition ? "This game isn't saved. Leaving ends it." : "Your coordinators play the rest. The downs you played stand, so it can't be replayed.";
+  const leaveNote = exhibition ? (arcade ? "Leaving ends this game." : "This game isn't saved. Leaving ends it.") : "Your coordinators play the rest. The downs you played stand, so it can't be replayed.";
 
   const home = save.teams[g.h];
   const away = save.teams[g.a];
