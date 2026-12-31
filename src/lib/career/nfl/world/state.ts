@@ -105,6 +105,10 @@ export interface ColState {
   usedRedshirt: boolean;
   str: number;
   roster: Player[];
+  /** Win-the-job (win-job.ts): what he has earned on top of his ratings, camp's line, and whether the man ahead has been out. */
+  boost?: number;
+  camp?: string;
+  opened?: boolean;
   /** Ids at his position, first = starter (his own id "me-…" included). */
   depth: string[];
   /** The rival at his position: same class, same spot. */
