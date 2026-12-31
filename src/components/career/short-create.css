@@ -6,6 +6,7 @@ html[data-short-make] :is(.cr-op-moves [role="radiogroup"], .cr-op-cuts) {
   padding-right: 3.5rem;
 }
 /* "Best at medium accuracy 96" is what he grows into: say so. */
+html[data-poster][data-short-make] .rx-page .cr-mk[data-at="done"] .cr-mk-note { display: block; }
 html[data-short-make] .cr-mk[data-at="done"] .cr-mk-note::before {
   content: "When he's done";
   display: block;
