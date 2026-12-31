@@ -4,7 +4,6 @@
  * you, foul trouble, the end of a quarter, winning time) and every move you make is kept.
  */
 import { useBlocker } from "@tanstack/react-router";
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { FastForward, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
 import { Segmented } from "../kit";

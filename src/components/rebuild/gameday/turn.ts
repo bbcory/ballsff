@@ -57,6 +57,9 @@ export const onTurn = (f: () => void) => {
 /** Flipped by hand: it stays that way. */
 export const flip = () => write({ way: read().way === 1 ? -1 : 1, auto: false });
 
+/** Turned that way by the phone itself, as a game starts. */
+export const turnTo = (to: Way) => write({ way: to });
+
 /** Which way the phone is held, from its tilt; null while it is upright or flat. Both sides are the phone's own, not the screen's. */
 export function wayOf(beta: number, gamma: number): Way | null {
   const b = (beta * Math.PI) / 180;
