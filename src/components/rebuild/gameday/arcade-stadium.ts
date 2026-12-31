@@ -1455,6 +1455,10 @@ export class Arena {
   private score: { x: number; z: number; e: number } | null = null;
   private inWhite = WHITE;
   private paper: THREE.Color[] = [];
+  /** The boards show the teams again at once, whatever big play they were at. */
+  boardsBack() {
+    this.until = -1e9;
+  }
   private celebrate(word: string, color: string) {
     const i = (WORDS as readonly string[]).indexOf(word);
     const u = this.leds.uniforms as Record<string, { value: unknown }>;

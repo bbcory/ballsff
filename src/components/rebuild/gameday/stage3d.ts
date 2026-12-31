@@ -7298,6 +7298,8 @@ export class Stage {
     this.cam.set = false;
     this.loose = this.hop = this.show = this.fum = this.meet = null;
     this.hype = this.over = this.flash = this.rush = 0;
+    // (The boards too: TOUCHDOWN! ran on into the extra point and changed to the teams in the middle of it.)
+    this.arena?.boardsBack?.();
     this.judge = 27;
     this.waves = [];
     this.marks?.clear();
