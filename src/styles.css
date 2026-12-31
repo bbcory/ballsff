@@ -3891,7 +3891,8 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .rx-card-cup:only-child { margin-left: 0; }
 .rx-card-front { position: absolute; width: min(94cqw, 92cqh); aspect-ratio: 1; margin: 14cqh 26cqw 0 0; }
 .rx-card-duel { display: flex; width: 100%; align-items: center; justify-content: center; }
-.rx-card-duel .rx-obj { width: min(66cqw, 78cqh); aspect-ratio: 1; margin: 0 -4.5cqw; }
+/* (Small enough that neither touches the card's edge.) */
+.rx-card-duel .rx-obj { width: min(59.4cqw, 70cqh); aspect-ratio: 1; margin: 0 -4cqw; }
 .rx-card-duel .rx-obj:first-child { margin-top: -9cqh; }
 .rx-card-duel .rx-obj:last-child { margin-top: 9cqh; }
 .rx-card-four { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }

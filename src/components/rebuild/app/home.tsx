@@ -114,6 +114,7 @@ export function AppHome({ go, home, sport, onPlay, career }: { /** Whether this 
       line: (
         <>
           <b>{h.card.team}</b> {h.card.when}
+          {h.card.next ? ` · ${h.card.next}` : ""}
         </>
       ),
       cta: "Continue",
