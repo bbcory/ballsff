@@ -17,7 +17,7 @@ async function go(tag: string, port: string, kind: "ko" | "fg", seed: number) {
     const ev = (f: string, ...a: any[]) => p.evaluate(([f, a]: any) => (window as any)[f](...a), [f, a] as const) as Promise<any>;
     const click = async (re: RegExp, ms = 8000) => { const l = p.locator("button:visible").filter({ hasText: re }).first(); await l.click({ timeout: ms }); await ev("wait", 800); };
     let s: any;
-    if (kind === "ko") { s = await ev("gko", { seed }); if (s.none) return console.log(`SUMMARY ring ${tag}: no kickoff came`); await click(/^\s*Deep/i); }
+    if (kind === "ko") { s = await ev("gko", { seed }); if (s.none) return console.log(`SUMMARY ring ${tag}: no kickoff came`); await click(/^\s*Deep/i, 60000); }
     else { s = await ev("gameday", { seed, hand: "fg" }); if (s.none) return console.log(`SUMMARY ring ${tag}: no field goal came`); await click(/^\s*field goal/i, 60000); }
     await ev("wait", 1500);
     await p.evaluate(() => { const w = window as any; w.__on = false; for (const f of w.__q.splice(0)) requestAnimationFrame(f); });
