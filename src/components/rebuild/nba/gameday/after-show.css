@@ -11,6 +11,11 @@ body:has(.after-show) :is(.nbp-you, .nbp-shoot, [data-toprow]) { display: none !
 .after-lines > :nth-child(4n + 1) { text-align: left; }
 .after-lines > b { font-size: 9px; opacity: .6; }
 .after-side .text-5xl { font-size: clamp(3rem, 17dvmin, 5rem); flex-wrap: wrap; }
+.after-score { white-space: nowrap; }
+.after-score i { font-style: normal; }
+.after-side .after-score { display: grid; row-gap: .1rem; }
+.after-side .after-score > span { display: flex; justify-content: space-between; column-gap: .6rem; }
+.after-side .after-score i { display: none; }
 /* The Park's team card: three buttons don't fit side by side in a third; the one he'd press is a row of its own. */
 .after-side [role="dialog"] > .flex.justify-center { flex-wrap: wrap; gap: .4rem; }
 .after-side [role="dialog"] > .flex.justify-center > button { flex: 1 1 40%; padding-inline: .5rem; }
@@ -22,6 +27,7 @@ body:has(.after-show) :is(.nbp-you, .nbp-shoot, [data-toprow]) { display: none !
   .after-side > div > div { padding: .4rem .6rem !important; }
   .after-side > div > div > div:first-child { font-size: 1.1rem; }
   .after-side .text-5xl { font-size: 2.25rem; }
+  .after-side .after-score { font-size: 1.75rem; }
   .after-side .after-teams { margin-top: .2rem; gap: .15rem; }
   .after-side .grid { row-gap: 0; }
   .after-lines { font-size: 10.5px; line-height: 1.2; }

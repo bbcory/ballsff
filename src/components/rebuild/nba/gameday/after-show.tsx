@@ -18,6 +18,27 @@ export function Lines({ lines }: { lines: readonly string[] }) {
   );
 }
 
+/** Both teams and their points. On one line; in the side column one under the other, the name left and the points right (after-show.css), so a score never breaks. */
+export function EndScore({ us, them, score }: { us: string; them: string; score: readonly [number, number] }) {
+  if (!arcadeOn())
+    return (
+      <>
+        {us} {score[0]} <span className="text-muted-foreground">· {them} {score[1]}</span>
+      </>
+    );
+  return (
+    <span className="after-score">
+      <span>
+        <span>{us}</span> <span>{score[0]}</span>
+      </span>{" "}
+      <span className="text-muted-foreground">
+        <i>· </i>
+        <span>{them}</span> <span>{score[1]}</span>
+      </span>
+    </span>
+  );
+}
+
 /**
  * `bare`: there is no floor behind it (a finished game opened again, or one simmed to its end): no wait and no side column, the card stands in the middle as
  * wide as it always did, with the floor's gold for its button.

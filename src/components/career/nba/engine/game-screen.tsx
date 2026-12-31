@@ -5,7 +5,7 @@
  * Leaving before the end counts for nothing (the shared screen asks first).
  */
 import { called } from "@/lib/rebuild/called";
-import { AfterShow } from "@/components/rebuild/nba/gameday/after-show";
+import { AfterShow, EndScore } from "@/components/rebuild/nba/gameday/after-show";
 import { letter } from "../../bits";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameResult } from "@/lib/career/contract";
@@ -567,7 +567,7 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
           <div>
             <div className={`${small("text-[11px]")} font-semibold text-muted-foreground`}>{result.won ? "Win" : "Loss"} · Final</div>
             <div className="font-display text-4xl leading-none tabular-nums">
-              {us} {result.score[0]} <span className="text-muted-foreground">· {them} {result.score[1]}</span>
+              <EndScore us={us} them={them} score={result.score} />
             </div>
           </div>
           <div className="text-center">
