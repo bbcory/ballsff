@@ -5,10 +5,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { startLoad, watchStart } from "@/lib/rebuild/start-load";
 import { readableOn } from "../kit";
-import { TeamObject } from "../app/stage";
+import { objectSrc, TeamObject } from "../app/stage";
 import { nextTip, type TipKind } from "../gameday/loading-tip";
 import { askTilt, noTilt, onTurn, tiltOpen, turnedStyle, turnTo, way as wayNow, wayOf, type Way } from "../gameday/turn";
-import { CAP, LEARN, sawStart, sizeOf, spotOf, startsSeen, T, WAIT, wideOf, type Spot } from "./plan";
+import { findTeam, flight } from "./fly";
+import { BIG, CAP, FOOT, LEARN, sawStart, sizeOf, spotOf, startsSeen, T, WAIT, wideOf, type Spot } from "./plan";
 import "./start.css";
 
 export interface StartSide {
@@ -62,13 +63,42 @@ export function StartScene({ info, lies = [false, true], back = false, onShown, 
   const [part, setPart] = useState<"in" | "turn" | "side">("in");
   const [way, setWay] = useState<Way>(wayNow);
   const [load, setLoad] = useState(startLoad);
+  /** The line starts empty, however far it has come meanwhile, and only ever shows what is really loaded. */
+  const [bar, setBar] = useState(0);
+  useEffect(() => {
+    if (part !== "side") return;
+    const r = requestAnimationFrame(() => setBar(load.progress));
+    return () => cancelAnimationFrame(r);
+  }, [part, load.progress]);
+  /** The two as the page has them, if it has: they fly in from there, and back to there. */
+  const [here] = useState(() => (from0 && !back ? [null, null] : [info.a, info.b].map((t) => (t.plain ? null : findTeam(info.sport, t.ab)))));
+  const flies = useRef<(HTMLSpanElement | null)[]>([]);
+  const bigs = useRef<(HTMLSpanElement | null)[]>([]);
+  const hidden = useRef<HTMLElement[]>([]);
+  const hide = (el: HTMLElement) => ((el.style.visibility = "hidden"), hidden.current.push(el));
+  useEffect(() => () => hidden.current.forEach((el) => (el.style.visibility = "")), []);
+  /** It flies: its name and line come or go meanwhile. */
+  const fly = (i: number, f: NonNullable<(typeof here)[number]>, home: boolean): Animation[] => {
+    const el = flies.current[i]!, was = el.children[1], round = !!was, way = flight(f, el.getBoundingClientRect(), wideOf(size()) ? BIG : 1, round), all: Animation[] = [];
+    const o = { duration: home ? T.open * 0.84 : T.in, fill: "both" } as const, direction = home ? ("reverse" as const) : ("normal" as const);
+    all.push(el.animate(way, { ...o, direction, easing: "cubic-bezier(.3,.1,.25,1)" }));
+    if (was) {
+      const half = [{ opacity: 1 }, { opacity: 1, offset: 0.4999 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], other = half.map((k) => ({ ...k, opacity: 1 - k.opacity }));
+      all.push(was.animate(half, { ...o, direction, easing: "cubic-bezier(.3,.1,.25,1)" }), el.children[0]!.animate(other, { ...o, direction, easing: "cubic-bezier(.3,.1,.25,1)" }));
+    }
+    for (const w of teams.current[i]!.querySelectorAll(".gs-name, .gs-line")) all.push(w.animate(home ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: home ? 140 : T.in, fill: "both" }));
+    return all;
+  };
   const [tip] = useState(() => (back || !info.tips?.length ? "" : nextTip(info.tips)));
   const halves = useRef<(HTMLDivElement | null)[]>([]);
   const teams = useRef<(HTMLDivElement | null)[]>([]);
   const ask = useRef<HTMLDivElement>(null);
   const vs = useRef<HTMLDivElement>(null);
   const flat = useRef<HTMLDivElement>(null);
-  const now = useRef({ part: "in" as "in" | "turning" | "turn" | "side" | "gone", since: 0, tapped: false });
+  const now = useRef({ part: "in" as "in" | "turning" | "turn" | "side" | "gone", since: 0, tapped: false, waited: false });
+  /** Everything was there before it lay, and he knows how it goes: nothing to say, it opens at once. */
+  const straight = useRef(false);
+  if (part === "side" && now.current.part === "side" && !now.current.waited && load.ready && known.current) straight.current = true;
   const calm = useRef(still());
   /** iPhone would have to ask before it says how it is held: our own card first. null: not known yet. */
   const [open_, setOpen] = useState<boolean | null>(back || from0 === to0 ? false : null);
@@ -92,6 +122,12 @@ export function StartScene({ info, lies = [false, true], back = false, onShown, 
       if (calm.current) all.push(half.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.fade, fill: "both" }), team.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.fade, fill: "both" }));
       else {
         all.push(half.animate([{ transform: far[i]! }, { transform: "none" }], { duration: T.in, easing: "cubic-bezier(.16,.84,.3,1)", fill: "both" }));
+        const f = from0 ? null : here[i];
+        if (f) {
+          all.push(...fly(i, f, false));
+          hide(f.el);
+          continue;
+        }
         const from = { ...put, ...(wide ? { x: put.x + (i ? 1 : -1) * room.w * 0.5 } : { y: put.y + (i ? 1 : -1) * room.h * 0.5 }) };
         all.push(team.animate([{ transform: at(from, 0.86) }, { transform: at(put) }], { duration: T.in, easing: "cubic-bezier(.16,.84,.3,1)", fill: "both" }));
       }
@@ -129,6 +165,7 @@ export function StartScene({ info, lies = [false, true], back = false, onShown, 
         ),
       );
     }
+    for (const i of [0, 1]) if (bigs.current[i]) all.push(bigs.current[i]!.animate([{ transform: `scale(${from0 ? BIG : 1})` }, { transform: `scale(${to0 ? BIG : 1})` }], { duration: calm.current ? 1 : T.turn, easing: "ease-in-out", fill: "forwards" }));
     void Promise.all(all.map((a) => a.finished)).then(
       () => {
         if (!back) sawStart();
@@ -171,16 +208,30 @@ export function StartScene({ info, lies = [false, true], back = false, onShown, 
       if (calm.current) all.push(half.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.fade, fill: "forwards" }), team.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.fade, fill: "forwards" }));
       else {
         all.push(half.animate([{ transform: "none" }, { transform: far[i]! }], { duration: T.open, easing, fill: "forwards" }));
+        const f = back && !to0 && !(i ? info.b : info.a).plain ? findTeam(info.sport, (i ? info.b : info.a).ab) : null;
+        if (f && flies.current[i]) {
+          all.push(...fly(i, f, true));
+          hide(f.el);
+          continue;
+        }
         const to = { ...put, ...(lies ? { x: put.x + (i ? 1 : -1) * r.w * 0.52 } : { y: put.y + (i ? 1 : -1) * r.h * 0.52 }) };
         all.push(team.animate([{ transform: at(put) }, { transform: at(to) }], { duration: T.open, easing, fill: "forwards" }));
       }
     }
-    void Promise.all(all.map((a) => a.finished)).then(onOver, onOver);
+    // (Those on the page are there again in the very picture this scene is gone.)
+    const over = () => (hidden.current.splice(0).forEach((el) => (el.style.visibility = "")), onOver());
+    void Promise.all(all.map((a) => a.finished)).then(over, over);
   };
   useEffect(() => {
     if (part !== "side") return;
     // (The first times there is something to read; later only what it takes not to be a flicker.)
     if (back) return open();
+    // (It came just now: what the game's own screen has over it while it loads takes a moment to go, and must not be seen in the slit.)
+    if (load.ready && now.current.waited) {
+      const t = setTimeout(open, 110);
+      return () => clearTimeout(t);
+    }
+    if (!load.ready) now.current.waited = true;
     const least = known.current || now.current.tapped || info.live ? 0 : 900, spent = performance.now() - now.current.since;
     if (load.ready) {
       const t = setTimeout(open, Math.max(0, least - spent));
@@ -207,7 +258,14 @@ export function StartScene({ info, lies = [false, true], back = false, onShown, 
     const t = i ? info.b : info.a;
     return (
       <div key={`t${i}`} ref={(el) => void (teams.current[i] = el)} className="gs-team" style={{ width: s, height: s, color: readableOn(t.c), fontSize: s / 10, transform: at(spotOf(room, i === 0, part === "side" ? to0 : from0, way)) }}>
-        {!t.ab ? null : t.plain ? <span className="gs-letters" style={{ background: t.c2, color: readableOn(t.c2) }}>{t.ab}</span> : <TeamObject sport={info.sport} ab={t.ab} left={i === 1} className="gs-object" />}
+        {!t.ab ? null : t.plain ? <span className="gs-letters" style={{ background: t.c2, color: readableOn(t.c2) }}>{t.ab}</span> : (
+          <span className="gs-big" ref={(el) => void (bigs.current[i] = el)} style={{ transformOrigin: `50% ${FOOT * 100}%`, transform: `scale(${wide || (part === "side" ? to0 : from0) ? BIG : 1})` }}>
+            <span className="gs-fly" ref={(el) => void (flies.current[i] = el)}>
+              <TeamObject sport={info.sport} ab={t.ab} left={i === 1} className="gs-object" />
+              {here[i] && here[i].src !== objectSrc(info.sport, t.ab, i === 1) && <img src={here[i].src} alt="" className="gs-object gs-was" draggable={false} />}
+            </span>
+          </span>
+        )}
         <span className="gs-name" data-alone={t.ab ? undefined : ""}>{t.name}</span>
         {t.line && <span className="gs-line">{t.line}</span>}
       </div>
@@ -219,7 +277,7 @@ export function StartScene({ info, lies = [false, true], back = false, onShown, 
       {side(1)}
       {team(0)}
       {team(1)}
-      {turns && !back && part !== "side" && info.head && <div className="gs-head-up">{info.head}</div>}
+      {turns && !back && part === "turn" && info.head && <div className="gs-head-up">{info.head}</div>}
       {!wide && part === "turn" && open_ && (
         <div className="gs-card" role="dialog" aria-label="Turn with your phone" onClick={(e) => e.stopPropagation()}>
           <span className="gs-card-say">
@@ -240,14 +298,14 @@ export function StartScene({ info, lies = [false, true], back = false, onShown, 
           <span>Turn your phone</span>
         </div>
       )}
-      {part === "side" && !back && (
+      {part === "side" && !back && !straight.current && (
         <>
           <div className="gs-flat" ref={flat} style={lying}>
             {info.head && <div className="gs-head">{info.head}</div>}
             <div className="gs-low">
               {(info.line || tip) && <div className="gs-stake">{info.line || tip}</div>}
               <div className="gs-bar">
-                <i style={{ transform: `scaleX(${Math.max(0.04, load.progress)})` }} />
+                <i style={{ transform: `scaleX(${bar})` }} />
               </div>
             </div>
           </div>

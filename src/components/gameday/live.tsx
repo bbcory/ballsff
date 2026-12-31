@@ -368,7 +368,7 @@ function onlineStart(room: RoomView): StartInfo {
     const t = teamOf(room.sport, room.teams[i] ?? 0)!, l = lineOf(room, i);
     return { ...t, name: t.nick, line: `${who}${l ? `, ${l}` : ""}` };
   };
-  return { sport: room.sport, a: side(them, room.names[them] ?? "Player"), b: side(room.seat, "You"), head: room.mode === "ranked" ? "Ranked" : room.mode === "friend" ? "Against a friend" : "Online", tips: room.sport === "nfl" ? footballTips({ job: null, two: true }) : hoopTips({ men: 5, park: false, swipes: false }), live: true };
+  return { sport: room.sport, a: side(them, room.names[them] ?? "Player"), b: side(room.seat, "You"), head: room.mode === "ranked" ? "Ranked" : room.mode === "friend" ? "Against a friend" : undefined, tips: room.sport === "nfl" ? footballTips({ job: null, two: true }) : hoopTips({ men: 5, park: false, swipes: false }), live: true };
 }
 function Intro({ room }: { room: RoomView }) {
   const me = room.seat;

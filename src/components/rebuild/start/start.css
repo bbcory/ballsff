@@ -10,7 +10,10 @@
 .gs-half[data-wide]::after { left: auto; right: 0; top: 0; bottom: 0; width: 7px; height: auto; }
 .gs-half[data-wide][data-second]::after { right: auto; left: 0; }
 .gs-team { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; will-change: transform; text-align: center; }
-.gs-object { width: 74%; height: 74%; margin: -3% 0 -4%; filter: drop-shadow(0 .9em .8em rgb(0 0 0 / .4)); }
+.gs-big { flex: none; width: 74%; height: 74%; margin: -3% 0 -4%; }
+.gs-fly { position: relative; display: block; width: 100%; height: 100%; will-change: transform; }
+.gs-was { position: absolute; inset: 0; opacity: 0; }
+.gs-object { display: block; width: 100%; height: 100%; margin: 0; filter: drop-shadow(0 .9em .8em rgb(0 0 0 / .4)); }
 .gs-letters { display: grid; place-items: center; width: 56%; height: 56%; margin-bottom: 6%; border: .32em solid #131a2b; border-radius: 26%; font: 400 2.5em/1 "Bangers", Impact, sans-serif; letter-spacing: .03em; box-shadow: 0 .5em 0 rgb(0 0 0 / .28); rotate: -4deg; }
 .gs-name { max-width: 100%; padding: .12em .5em 0; font: 400 1.36em/1.05 "Bangers", Impact, sans-serif; letter-spacing: .03em; text-shadow: 0 .06em 0 rgb(0 0 0 / .35); white-space: nowrap; }
 .gs-name[data-alone] { max-width: 100%; font-size: 2.3em; white-space: normal; text-wrap: balance; }

@@ -399,7 +399,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     haptic("light");
     const Screen = await loadDrillScreen(sport);
     // (Football's drills are played upright: nothing turns for them.)
-    if (Screen) gameStart(soloStart(sport, { ab: colors.word, plain: true, c: colors.c, c2: colors.c2, name: p.last, line: `#${p.num}` }, t.title, { head: "Practice", upright: sport === "nfl", tips: [] }), () => (setDrill({ todo: t, Screen }), setTodo(null)));
+    if (Screen) gameStart(soloStart(sport, { ab: colors.word, plain: true, c: colors.c, c2: colors.c2, name: p.last, line: `#${p.num}` }, t.title, { upright: sport === "nfl", tips: [] }), () => (setDrill({ todo: t, Screen }), setTodo(null)));
   };
   const drills = (t: Todo) => arcade && can.drill && (t.kind === "drill" || t.kind === "combine");
   const play = async (t: Todo, mode: "full" | "moments" | "sim") => {

@@ -104,7 +104,7 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
     need((t) => {
       if (mode !== "cpu") return onStart({ kind: "search", sport, mode, team: t });
       const f = foe === t ? anyFoe(sport, t) : foe, side = (i: number, who: string) => ({ ...teamOf(sport, i)!, name: teamOf(sport, i)!.nick, line: `${who}, ${powerOf(sport, i)} overall` });
-      gameStart({ sport, a: side(f, "Computer"), b: side(t, "You"), head: "Full game", tips: sport === "nfl" ? footballTips({ job: null, two: false }) : hoopTips({ men: 5, park: false, swipes: false }) }, () => onStart({ kind: "cpu", sport, team: t, foe: f }));
+      gameStart({ sport, a: side(f, "Computer"), b: side(t, "You"), tips: sport === "nfl" ? footballTips({ job: null, two: false }) : hoopTips({ men: 5, park: false, swipes: false }) }, () => onStart({ kind: "cpu", sport, team: t, foe: f }));
     });
   };
   const cta = mode === "friend" ? "Invite or join a friend" : mode === "cpu" ? (sport === "nba" ? "Tip off" : "Kick off") : !signedIn ? "Sign in to play" : mode === "casual" ? "Find a game" : rank?.rank ? "Find a ranked game" : "Play a placement game";

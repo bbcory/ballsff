@@ -17,7 +17,7 @@ export const parkStart = (sport: "nfl" | "nba", them: Colors & { ab: string; nam
   sport,
   a: { ab: them.ab, c: them.c, c2: them.c2, name: them.name, line: them.line, plain: true },
   b: { ...HIM, name: o.me ?? HIM.name },
-  head: o.head ?? "Park",
+  head: o.head,
   line: o.line,
   tips: o.tips,
 });
