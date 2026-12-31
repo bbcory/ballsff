@@ -27,6 +27,7 @@ import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
 import { AWARD_LABEL, defScore, offScore } from "@/lib/rebuild/awards";
 import { footballBox, footballStatLine, footballStats } from "../../box";
 import { eachTitleOnce } from "../../math";
+import { lateMoney, lateOn, lateStep, trainerLine, type Late } from "../../late";
 import type { CareerPlayer, Fact, FiledFact, GameAsk, GameMode, GameResult, MateLine, SeasonLine, Todo } from "../../contract";
 import { asEnginePlayer, meId } from "./roster";
 import { contractStats } from "./sim";
@@ -517,14 +518,19 @@ function decideTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   const last = w.tale?.bye;
   if (!done.includes("retire") && last && save.season >= last.y)
     return [{ id: "p:retire", kind: "decision", title: last.more || p.age >= 40 ? "Time to retire" : "One more year?", note: last.more ? "One more, you said. That was it." : "You said it was the last one.", options: [{ id: "retire", label: "Retire" }, ...(last.more || p.age >= 40 ? [] : [{ id: "play", label: "One more year" }])] }];
+  const late = lateNow(w, p);
+  if (!done.includes("retire") && late !== "no" && (pro.unsigned ?? 0) < 2) {
+    const over = late === "over";
+    return [{ id: "p:retire", kind: "decision", title: over ? "Time to retire" : "One more year?", note: [`You're ${p.age}.`, trainerLine(late, p.pos, p.age), !me || me.t < 0 ? "No team has you under contract." : ""].filter(Boolean).join(" "), options: over ? [{ id: "retire", label: "Retire" }] : [{ id: "play", label: late === "last" ? "One last season" : "One more year" }, { id: "retire", label: "Retire" }] }];
+  }
   if (!done.includes("retire") && (p.age >= 31 || !me || me.t < 0 || p.wear >= 85)) {
     // Two seasons without a team, or 40: the call is made for him.
-    const done2 = (pro.unsigned ?? 0) >= 2 || p.age >= 40;
+    const done2 = (pro.unsigned ?? 0) >= 2 || (p.age >= 40 && !lateOn());
     const opts = done2 ? [{ id: "retire", label: "Retire" }] : [{ id: "play", label: "Keep playing" }, { id: "retire", label: "Retire" }];
     return [{ id: "p:retire", kind: "decision", title: done2 ? "Time to retire" : "Keep playing?", note: done2 ? "Nobody has called for two seasons." : retireNote(p, me), options: opts }];
   }
   if (!done.includes("contract") && me && me.t >= 0 && yearsLeft(me.k, save.season + 1) <= 0) {
-    const offer = lastOne(w, resignOffer(save, me));
+    const offer = lateDeal(w, p, me, lastOne(w, resignOffer(save, me)));
     const tm = save.teams[me.t];
     const opts = [{ id: "test", label: "Test free agency", note: "Hear what every team offers" }];
     if (offer) opts.unshift({ id: "resign", label: `Re-sign with the ${tm?.nick}`, note: `${offer.years} ${w.tale?.mended && offer.years === 1 ? "year" : "years"}, ${money(offer.apy)} a year` });
@@ -537,6 +543,27 @@ function decideTodos(w: NflWorld, p: CareerPlayer): Todo[] {
     return [{ id: "p:camp", kind: "decision", title: "Next season", note: "Training camp opens soon.", options: [{ id: "camp", label: "Report to camp" }, { id: "trade", label: "Ask for a trade", note: "The team may move you, and some won't like it" }] }];
   }
   return [{ id: "p:camp-open", kind: "advance", title: "Training camp", note: "Camp battles, cut-downs, then the season." }];
+}
+
+/** Where the late years have him (late.ts), for the season about to be played. */
+export function lateNow(w: NflWorld, p: CareerPlayer): Late {
+  if (!lateOn() || !w.pro) return "no";
+  return lateStep(p.pos, p.age, 0, w.lastRun !== undefined && w.pro.league.season >= w.lastRun);
+}
+/** His own team's offer in the late years: one year for less, then a camp invite at the minimum. */
+export function lateDeal(w: NflWorld, p: CareerPlayer, me: Player, offer: { years: number; apy: number } | null) {
+  const late = lateNow(w, p);
+  if (!offer || late === "no" || late === "over") return offer;
+  return { years: 1, apy: late === "smaller" ? Math.max(minSalary(me.exp), Math.round(offer.apy * lateMoney(p.pos, p.age))) : minSalary(me.exp) };
+}
+/** What the others offer in the late years. A last season always has one camp that will have him. */
+export function lateList(w: NflWorld, p: CareerPlayer, me: Player, offers: { t: number; years: number; apy: number }[]) {
+  const late = lateNow(w, p);
+  if (late === "no" || late === "over") return offers;
+  if (late === "smaller") return offers.map((o) => ({ ...o, ...lateDeal(w, p, me, o)! }));
+  const save = w.pro!.league;
+  const first = offers[0] ?? (late === "last" ? { t: save.teams.map((_, t) => t).filter((t) => t !== me.t).sort((a, b) => needAt(save, b, me.p) - needAt(save, a, me.p) || a - b)[0]!, years: 1, apy: 0 } : undefined);
+  return first ? [{ t: first.t, years: 1, apy: minSalary(me.exp) }] : [];
 }
 
 function retireNote(p: CareerPlayer, me: Player | undefined): string {

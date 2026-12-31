@@ -211,6 +211,8 @@ export interface NflWorld {
   came?: { stars: number; offers: number; pulled: string[]; ab: string; walkon: boolean; job?: boolean };
   /** Made since the mends from two whole readings: a quiet offseason is one screen. */
   sight?: true;
+  /** The season said to be his last one (late.ts). */
+  lastRun?: number;
   /** Made with the short school (arcade): two high school games, and the draft open after one college season. */
   short?: true;
   /** New look, made since Dec 30, 2026: no high school on his schedule has his own school's nickname. */

@@ -15,7 +15,7 @@ import type { CareerPlayer } from "../../contract";
 import { fullMate, makeMate } from "./people";
 import { liftBy, meId, mePlayer, overall, TUNED } from "./ratings";
 
-export type DrillId = "spot" | "pull" | "ft" | "finish" | "post" | "cones" | "pnr" | "slide" | "rim" | "box" | "lane" | "sprint" | "vert" | "shoot";
+export type DrillId = "spot" | "pull" | "ft" | "finish" | "post" | "cones" | "pnr" | "slide" | "rim" | "box" | "lane" | "sprint" | "vert" | "shoot" | "last";
 export interface Words { big: string; top: string; low: string }
 type XY = [number, number];
 
@@ -42,6 +42,7 @@ export const DRILL_PLAY: Record<DrillId, Def> = {
   box: { name: "Box out", how: "The shot is going up and it's going to miss. Get between your man and the ball, then JUMP for it.", reps: 6, limit: 7, side: 1 },
   lane: { name: "Lane agility", how: "Once around the paint and back the other way. Touch every man. Shortest line wins.", reps: 1, limit: 25, side: 0 },
   sprint: { name: "Three-quarter sprint", how: "Wait for GO, then run straight at the far man. Leave early and it's a slow time.", reps: 2, limit: 9, side: 0 },
+  last: { name: "Last shot", how: "One ball. Get free and shoot before the clock runs out.", reps: 1, limit: 6, side: 0 },
   vert: { name: "Vertical leap", how: "Three jumps, best one counts. Press JUMP when the marker is in the gold.", reps: 3, limit: 9, side: 0 },
 };
 /** The drill behind a todo ("drill:spot", "combine:lane", "workout:post"). */
@@ -59,6 +60,10 @@ const PAINT: XY[] = [[16, 20.5], [34, 20.5], [34, 6], [16, 6]];
 
 export class Drill {
   readonly def: Def;
+  /** Whole seconds left, for the one drill that is against the clock. */
+  get left(): number | null {
+    return this.kind === "last" && this.live() ? Math.max(0, Math.ceil(this.def.limit - this.t / HZ)) : null;
+  }
   readonly sim: HoopSim;
   readonly rng: Rng;
   /** Each finished rep, 0…1. */
@@ -82,8 +87,9 @@ export class Drill {
   private readonly id: string;
   private readonly me: PPlayer;
 
-  constructor(readonly kind: DrillId, p: CareerPlayer, readonly seed: number) {
-    this.def = DRILL_PLAY[kind];
+  constructor(readonly kind: DrillId, p: CareerPlayer, readonly seed: number, tired = false) {
+    const heavy = tired && kind === "spot";
+    this.def = heavy ? { ...DRILL_PLAY.spot, name: "Spot-up shooting, tired", how: "Two shots from each of five spots, on heavy legs. The gold window is smaller than usual." } : DRILL_PLAY[kind];
     this.rng = makeRng(mixSeed(seed, `drill:${kind}`));
     this.id = meId(p);
     // In an empty gym nobody loses the ball just for trying a move, whatever his handle is.
@@ -105,7 +111,7 @@ export class Drill {
     // in practice works on Friday.
     const up = (x: PPlayer) => liftBy(x, Math.max(0, TUNED + 1 - lvl));
     const pos = p.pos as NPos;
-    if (SHOTS.includes(kind)) this.sim = new HoopSim({ seed, off: [this.me], mode: "shoot", ...(kind === "ft" ? { ease: -1.2 } : {}) });
+    if (SHOTS.includes(kind)) this.sim = new HoopSim({ seed, off: [this.me], mode: "shoot", ...(kind === "ft" || heavy ? { ease: -1.2 } : {}) });
     else if (RUNS.includes(kind)) {
       const at = kind === "cones" ? WEAVE : kind === "lane" ? PAINT : [[25, 45] as XY];
       this.sim = new HoopSim({ seed, off: [this.me], def: kind === "vert" ? [] : at.map((_, k) => man(`c${k}`, pos, -4)), mode: "shoot" });
@@ -197,7 +203,7 @@ export class Drill {
     for (; this.seen < s.events.length && this.wait === 0; this.seen++) this.judge(s.events[this.seen]!);
     if (this.wait === 0 && this.t > this.def.limit * HZ && !this.mine().shot && s.ball.state !== "shot") {
       if (this.kind === "slide" || this.kind === "rim") this.end(1, "He never got a look");
-      else this.end(0, "Too slow", false);
+      else this.end(0, this.kind === "last" ? "The buzzer beat you" : "Too slow", false);
     }
   }
 
@@ -249,6 +255,10 @@ export class Drill {
       case "pull":
         this.put(me, side(9, 29));
         this.guard(me, 4.5);
+        break;
+      case "last":
+        this.put(me, side(12, 30));
+        this.guard(me, 4);
         break;
       case "finish":
         this.put(me, side(13, 25));
@@ -445,6 +455,13 @@ export class Drill {
       case "finish":
       case "post":
         return this.alone(ev, me);
+      case "last":
+        if (ev.k === "steal") this.end(0, "Stripped", false);
+        else if (ev.k === "clock") this.end(0, "The buzzer beat you", false);
+        else if (ev.k === "foul" && ev.on === me.i) this.end(0.8, "Fouled with the shot up");
+        else if (ev.k === "make") this.end(0.75 + this.timed * 0.25, "Ballgame");
+        else if (ev.k === "miss" || ev.k === "block") this.end(this.look * 0.35 + this.timed * 0.25, ev.k === "block" ? "Sent back" : "Off the rim", false);
+        return;
       case "pnr":
         if (ev.k === "make") {
           const dime = ev.e !== me.i;

@@ -220,6 +220,8 @@ export interface HoopsWorld {
   lines?: Record<string, [number, number]>;
   /** A line is heard once, and again only ten years on (careers made since the mends). */
   sight?: true;
+  /** The season said to be his last one (late.ts). */
+  lastRun?: number;
   /** New look, careers made since Dec 31, 2026: elite and small schools feel different (school-life.ts). */
   schools?: true;
   /** Who at which school has said their piece. */

@@ -31,6 +31,7 @@ import { BX } from "@/lib/rebuild/nba/types";
 import { withMates } from "../tale/roster";
 import { Log, type HoopsWorld, type ProState } from "./state";
 import { nightOver, proNight } from "./rival-nights";
+import { lateMoney, lateStep, trainerLine, type Late } from "../../late";
 import { rivalOf } from "./kit";
 import { autoScore, choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, side, train, trust, turn } from "./week";
 
@@ -284,6 +285,10 @@ export function proTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
       if (w.tale?.bye !== undefined && w.tale.farewell) return [{ id: "retire", kind: "decision", title: "Was that really it?", note: `You said goodbye at center court. You're ${p.age}.`, options: [{ id: "done", label: "That was it", note: "It can't be undone." }, { id: "play", label: "Take it back, one more year", note: "Only this once. Then it's over." }] }];
       // (Who has said it was the last one, and has been said goodbye to, is asked this once.)
       if (w.tale?.bye !== undefined) return [{ id: "retire", kind: "decision", title: "One more year?", note: `You said it was the last one. You're ${p.age}.`, options: [{ id: "done", label: "No. That was it", note: "It can't be undone." }, { id: "play", label: "One more after all", note: "Only this once. Then it's over." }] }];
+      {
+        const late = lateNow(w, p, p.age + 1);
+        if (late !== "no") return [{ id: "retire", kind: "decision", title: late === "over" ? "Time to retire" : "One more year?", note: `You're ${p.age}. ${trainerLine(late, p.pos, p.age + 1)}`, options: late === "over" ? [{ id: "done", label: "Retire", note: "It can't be undone." }] : [{ id: "play", label: late === "last" ? "One last season" : "One more year" }, { id: "done", label: "Retire", note: "It can't be undone." }] }];
+      }
       return [{ id: "retire", kind: "decision", title: "One more year?", note: `You're ${p.age}. ${yearsLeft(me, save.season + 1) ? "You're under contract." : "Your deal is up."}`, options: [{ id: "play", label: "Keep playing", note: "The body says maybe. You say yes." }, { id: "done", label: "Retire", note: "Your call, nobody else's. It can't be undone." }] }];
     case "deal":
     case "free":
@@ -505,7 +510,7 @@ function dealOptions(w: HoopsWorld, p: CareerPlayer): NonNullable<Todo["options"
 }
 
 /** Teams that would sign him today, best offers first, plus minimum and two-way looks when nobody's paying. */
-function freeOffers(w: HoopsWorld, p: CareerPlayer) {
+function freeOffers(w: HoopsWorld, p: CareerPlayer, age = p.age) {
   const save = w.lg;
   const pro = w.pro!;
   const me = syncMe(save, p)!;
@@ -523,6 +528,28 @@ function freeOffers(w: HoopsWorld, p: CareerPlayer) {
     if (me.exp <= 3 && me.ovr < 73 && save.phase !== "po" && save.phase !== "playin") for (const t of r.shuffle(save.teams.map((_, i) => i)).slice(0, out.length ? 1 : 3)) if (!out.some((o) => o.t === t)) out.push({ t, first: twoWaySalary(save.cap), years: 1, way: "tw", min: 6, why: why(t), k: "tw" });
   }
   pro.offers = out;
+  lateOffers(w, p, age);
+}
+
+/** Where the late years have him (late.ts), for a season he'd play at `age`. */
+function lateNow(w: HoopsWorld, p: CareerPlayer, age: number): Late {
+  return lateStep(p.pos, age, legacyOf(w.book ?? [], w.hist).score, w.lastRun !== undefined && w.season >= w.lastRun);
+}
+/** His offers in the late years: one year for less, then one camp invite. A last season always has a camp that will have him. */
+function lateOffers(w: HoopsWorld, p: CareerPlayer, age: number) {
+  const late = lateStep(p.pos, age, legacyOf(w.book ?? [], w.hist).score, false);
+  if (late === "no") return;
+  const save = w.lg;
+  const pro = w.pro!;
+  const me = man(w, p)!;
+  const least = minSalary(save.cap, me.exp);
+  const list = (pro.offers ?? []).filter((o, i, all) => all.findIndex((x) => x.t === o.t) === i);
+  if (late === "smaller") {
+    pro.offers = list.map(({ opt: _opt, ...o }) => ({ ...o, years: 1, first: o.k === "tw" ? o.first : Math.max(least, Math.round(o.first * lateMoney(p.pos, age))) }));
+    return;
+  }
+  const t = list[0]?.t ?? (late === "last" ? save.teams.map((_, i) => i).sort((a, b) => roleFor(save, a, me).rank - roleFor(save, b, me).rank || a - b)[0] : undefined);
+  pro.offers = t === undefined ? [] : [{ t, first: least, years: 1, way: "min", min: roleFor(save, t, me).minutes, why: "A camp invite. Nothing is promised.", k: "camp" }];
 }
 
 function sign(w: HoopsWorld, p: CareerPlayer, o: NonNullable<ProState["offers"]>[number], log: Log): boolean {
@@ -582,13 +609,19 @@ function summerDeals(w: HoopsWorld, p: CareerPlayer): boolean {
     pro.offers = [{ t: me.t, first: call.amt, years: 1, way: "opt", min: 0, k: "opt", why: call.lean ? "Your agent says take it: you wouldn't get more out there." : "Your agent says you can beat it." }];
     return true;
   }
+  const late = lateNow(w, p, p.age + 1);
+  if (late === "camp" || late === "last") return false;
   const st = talkState(save, me);
   const left = lastYear(me) - save.season;
   if (!st.can || left > 1 || me.ovr < 71 || playerValue(save, me, save.fo[me.t]!.mode) <= 0 || pro.trust < 30) return false;
   const first = Math.min(st.max, Math.round(priceFor(save, me.t, me, Math.min(st.years, 4), "bird", 0.96)));
   if (first > st.max + 1) return false;
   const min = roleFor(save, me.t, me).minutes;
-  const long = Math.min(st.years, p.age >= 31 ? 2 : p.age >= 29 ? 3 : st.years);
+  const long = Math.min(st.years, late === "smaller" ? 1 : p.age >= 31 ? 2 : p.age >= 29 ? 3 : st.years);
+  if (late === "smaller") {
+    pro.offers = [{ t: me.t, first: Math.max(minSalary(save.cap, me.exp), Math.round(first * lateMoney(p.pos, p.age + 1))), years: 1, way: "bird", min, k: "ext", why: "One more year, for less than before." }];
+    return true;
+  }
   pro.offers = [{ t: me.t, first, years: long, way: "bird", min, k: "ext", why: "Starts when your deal runs out." }];
   if (long >= 3) pro.offers.push({ t: me.t, first: Math.round(first * 0.96), years: 2, way: "bird", min, k: "ext", opt: "P", why: "Shorter, and you hold the last year." });
   return true;
@@ -664,7 +697,7 @@ function summer(w: HoopsWorld, p: CareerPlayer, log: Log) {
   if (me.t < 0) {
     if (pro.t >= 0 && pro.ph !== "free") log.fact("freeagent", undefined, "Became a free agent");
     pro.ph = "free";
-    freeOffers(w, p);
+    freeOffers(w, p, log.age ?? p.age);
     return;
   }
   notice(w, p, log);
@@ -825,7 +858,7 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
       pro.ph = "retire";
       return true;
     }
-    if (p.age >= 33 || (p.age >= 30 && me.t < 0)) {
+    if (p.age >= 33 || (p.age >= 30 && me.t < 0) || lateNow(w, p, p.age + 1) !== "no") {
       pro.ph = "retire";
       return true;
     }
@@ -836,6 +869,9 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
   if (todo === "retire") {
     if (input.option === "done") retire(w, p, log);
     else if (input.option === "play") {
+      const late = lateNow(w, p, p.age + 1);
+      if (late === "over") return false;
+      if (late === "last") w.lastRun = w.season + 1;
       if (w.tale?.bye !== undefined) (w.tale.again = w.season), (w.tale.bye = w.season + 1);
       if (summerDeals(w, p)) pro.ph = "deal";
       else summer(w, p, log);
