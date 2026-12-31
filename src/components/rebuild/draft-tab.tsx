@@ -16,8 +16,9 @@ import type { RebuildSave } from "@/lib/rebuild/season";
 import { draftYear, picksOf, pickValue, projectedSlot } from "@/lib/rebuild/trade";
 import type { Player, Pos } from "@/lib/rebuild/types";
 import "./app/poster-league.css";
-import { Chips, Face, Segmented, TeamMark } from "./kit";
+import { Chips, Face, faceSrc, Segmented, TeamMark } from "./kit";
 import { pickCard } from "./pick-card";
+import { aboutFootball } from "@/lib/rebuild/about-him";
 import { DraftClass } from "./draft-class";
 import { pickWord, tradeAsk } from "@/lib/rebuild/trade-ask";
 import { sure } from "./sure";
@@ -272,7 +273,7 @@ function DraftRoom({ save, update, work, busy, openPlayer }: { save: RebuildSave
         const man = s.players.find((x) => x.id === id);
         const why = s.draft?.slots.find((x) => x.id === id)?.why ?? "";
         const mine = s.teams[s.team]!;
-        if (man) pickCard({ tag: `Round ${slot.r} · Pick ${slot.n}`, colors: mine, name: man.n, number: man.j, sub: [man.p, man.col].filter(Boolean).join(" · "), line: why.split(/(?<=\.) (?=[A-Z])/).pop()!, face: <Face p={{ ...man, j: "" }} team={mine} size={104} /> });
+        if (man) pickCard({ tag: `Round ${slot.r} · Pick ${slot.n}`, colors: mine, name: man.n, number: man.j, sub: [man.p, man.col].filter(Boolean).join(" · "), line: [aboutFootball(man), why.split(/(?<=\.) (?=[A-Z])/).pop()!].filter(Boolean).join(" "), face: faceSrc(man) ? <Face p={{ ...man, j: "" }} team={mine} size={104} /> : null });
       }
     });
   };

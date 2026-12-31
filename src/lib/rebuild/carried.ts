@@ -33,6 +33,6 @@ export function carried(save: RebuildSave): { p: Player; line: string }[] {
       // Among men at his kind of spot the whole league over.
       const at = judged ? leaders(save, judged[0], 10).findIndex((x) => x.p.id === p.id) : -1;
       const where = at < 0 ? "" : ` ${at === 0 ? "Led the league" : `${ordinal(at + 1)} in the league`} in ${judged![1]}.`;
-      return { p, line: `${statLineText(p, l)}.${where}` };
+      return { p, line: `${statLineText(p, l).replace(/\b1 FF\b/, "1 forced fumble").replace(/\bFF\b/, "forced fumbles")}.${where}` };
     });
 }

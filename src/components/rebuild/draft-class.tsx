@@ -1,7 +1,8 @@
 /** Football, new look: your draft class as cards in one row, a plain word on each. A tap opens the pick card again. */
+import { aboutFootball } from "@/lib/rebuild/about-him";
 import { pickVerdict } from "@/lib/rebuild/draft-verdict";
 import type { RebuildSave } from "@/lib/rebuild/season";
-import { Face } from "./kit";
+import { Face, faceSrc } from "./kit";
 import { pickCard } from "./pick-card";
 
 export function DraftClass({ save }: { save: RebuildSave }) {
@@ -21,7 +22,7 @@ export function DraftClass({ save }: { save: RebuildSave }) {
             <button
               type="button"
               className="ps-paper flex h-full w-full flex-col items-center rounded-2xl border border-border px-1.5 py-2 text-center"
-              onClick={() => pickCard({ tag: `Round ${s.r} · Pick ${s.n}`, colors: team, name: p.n, number: p.j, sub: [p.p, p.col].filter(Boolean).join(" · "), line: s.why ?? s.note ?? "", go: "Close", face: <Face p={{ ...p, j: "" }} team={team} size={104} /> })}
+              onClick={() => pickCard({ tag: `Round ${s.r} · Pick ${s.n}`, colors: team, name: p.n, number: p.j, sub: [p.p, p.col].filter(Boolean).join(" · "), line: [aboutFootball(p), s.why ?? s.note ?? ""].filter(Boolean).join(" "), go: "Close", face: faceSrc(p) ? <Face p={{ ...p, j: "" }} team={team} size={104} /> : null })}
             >
               <Face p={{ ...p, j: "" }} team={team} size={64} />
               <span className="mt-1 font-display text-xl leading-none">{p.j ? `#${p.j}` : p.p}</span>

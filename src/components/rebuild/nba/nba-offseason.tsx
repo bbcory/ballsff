@@ -13,10 +13,12 @@ import { TermsSheet } from "./nba-agents";
 import { FINISH } from "./nba-league";
 import { BoardList, NeedBars, scoutWord } from "./nba-scout";
 import { pickCard } from "../pick-card";
+import { playoffRun } from "@/lib/rebuild/nba/run";
+import { aboutHoops } from "@/lib/rebuild/about-him";
 import { fitNumbers } from "@/lib/rebuild/nba/nums";
 import { ExpansionDesk, VoteCard } from "./nba-office-league";
 import { Hard } from "../hard";
-import { NbBadge, NbCta, NbFace, NbLink, NbRow, NbSection, ps } from "./nba-ui";
+import { faceUrl, NbBadge, NbCta, NbFace, NbLink, NbRow, NbSection, ps } from "./nba-ui";
 import type { HomeProps } from "./nba-home";
 import { levels, ROSTER_MAX, seasonText, TWO_WAY_SLOTS, ZONE_NAME, zoneOf } from "@/lib/rebuild/nba/cba";
 import { potText, TRAIT_LABEL, traitRead } from "@/lib/rebuild/nba/dev";
@@ -49,6 +51,10 @@ export function OffseasonDesk(props: HomeProps) {
       (s) => void whole(run(s)),
       (s) => portionsOf(run(s), () => (s.off?.faDay ?? FA_DAYS) / FA_DAYS),
     );
+  // New look: the owners' vote is its own page, after your own season.
+  const [atVote, setAtVote] = useState(false);
+  const voteDue = arcadeOn() && !save.league && off.step === "recap" && !!save.lg.pending;
+  const voting = arcadeOn() && !save.league && off.step === "recap" && atVote;
   return (
     <div>
       <ol className="flex gap-1" aria-label="Offseason steps">
@@ -57,18 +63,18 @@ export function OffseasonDesk(props: HomeProps) {
         ))}
       </ol>
       <div className="mt-2 flex items-baseline justify-between gap-2">
-        <h2 className="font-display text-3xl leading-none">{STEP_NAME[off.step]}</h2>
+        <h2 className="font-display text-3xl leading-none">{voting ? "The owners' vote" : STEP_NAME[off.step]}</h2>
         <span className="text-[11px] text-muted-foreground">
           Step {at + 1} of {OFF_STEPS.length}
         </span>
       </div>
-      <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{STEP_NOTE[off.step]}</p>
+      <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{voting ? "One vote, and the offseason goes on." : STEP_NOTE[off.step]}</p>
 
       <div className="mt-5">
         {/* (With the new look your own season comes first and the owners' vote under it.) */}
         {off.step === "recap" && !arcadeOn() && <VoteCard save={save} update={props.update} />}
-        {off.step === "recap" && <Recap {...props} />}
-        {off.step === "recap" && arcadeOn() && <VoteCard save={save} update={props.update} />}
+        {off.step === "recap" && !voting && <Recap {...props} />}
+        {off.step === "recap" && arcadeOn() && (voting || save.league) && <VoteCard save={save} update={props.update} />}
         {off.step === "lottery" && <LotteryNight {...props} />}
         {off.step === "draft" && <DraftRoom {...props} />}
         {off.step === "options" && (expansionDue(save) ? <ExpansionDesk {...props} /> : <Options {...props} />)}
@@ -79,8 +85,8 @@ export function OffseasonDesk(props: HomeProps) {
 
       {/* In a friends league the commissioner's desk moves the calendar. */}
       {!save.league && <div className="mt-6">
-        <NbCta icon={off.step === "camp" ? Play : FastForward} onClick={go} disabled={!!busy || !!block} sub={block ?? undefined}>
-          {busy ?? (next ? `On to ${STEP_NAME[next] === "The draft" ? "the draft" : STEP_NAME[next].toLowerCase().replace("summer league", "Summer League")}` : "Start the season")}
+        <NbCta icon={off.step === "camp" ? Play : FastForward} onClick={voteDue && !atVote ? () => (setAtVote(true), window.scrollTo({ top: 0 })) : go} disabled={!!busy || !!block} sub={block ?? undefined}>
+          {busy ?? (voteDue && !atVote ? "On to the owners' vote" : next ? `On to ${STEP_NAME[next] === "The draft" ? "the draft" : STEP_NAME[next].toLowerCase().replace("summer league", "Summer League")}` : "Start the season")}
         </NbCta>
       </div>}
     </div>
@@ -88,6 +94,31 @@ export function OffseasonDesk(props: HomeProps) {
 }
 
 // ---------------------------------------------------------------- season review
+
+function Run({ save }: { save: NbaSave }) {
+  const run = playoffRun(save.po, save.team);
+  if (!run.length) return null;
+  return (
+    <NbSection title="Your playoff run">
+      <ul className="nb-list">
+        {run.map((r) => (
+          <li key={r.round} className="flex items-center gap-2.5 py-2">
+            <NbBadge team={save.teams[r.foe]} size={26} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] text-muted-foreground">{r.round}</span>
+              <span className="block text-[15px] font-semibold leading-tight">
+                {r.won ? "Beat" : "Lost to"} the {save.teams[r.foe]?.n}
+              </span>
+            </span>
+            <span className={`nb-num text-2xl ${r.won ? "text-success" : "text-destructive"}`}>
+              {r.mine}–{r.theirs}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </NbSection>
+  );
+}
 
 function Recap({ save, update, openPlayer, goTab }: HomeProps) {
   const h = save.hist[save.hist.length - 1];
@@ -124,6 +155,7 @@ function Recap({ save, update, openPlayer, goTab }: HomeProps) {
           <div className="mt-1 text-[11px] text-muted-foreground">{champ.n} won it all</div>
         </div>
       </div>
+      {arcadeOn() && <Run save={save} />}
       <Verdict save={save} update={update} />
       {honored.length > 0 && (
         <p className="mt-3 text-sm">
@@ -357,7 +389,7 @@ function DraftRoom(props: HomeProps) {
     }, ["pick", p.id]);
     if (!good) return;
     const mine = save.teams[save.team]!;
-    if (man) pickCard({ tag: `Round ${now.r} · Pick ${now.n}`, colors: mine, name: man.n, number: man.j, sub: [man.p, man.col].filter(Boolean).join(" · "), line, face: <NbFace p={{ ...man, j: "" }} team={mine} size={104} /> });
+    if (man) pickCard({ tag: `Round ${now.r} · Pick ${now.n}`, colors: mine, name: man.n, number: man.j, sub: [man.p, man.col].filter(Boolean).join(" · "), line: [aboutHoops(man), line].filter(Boolean).join(" "), face: faceUrl(man) ? <NbFace p={{ ...man, j: "" }} team={mine} size={104} /> : null });
     else celebrate({ tag: `Pick ${now.n}`, title: p.n, sub: p.col ? `${p.p}, ${p.col}` : p.p, tone: "team" });
   };
 

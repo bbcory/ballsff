@@ -8,12 +8,23 @@ import { createPortal } from "react-dom";
 import { readableOn } from "./kit";
 
 export type Card = { tag: string; colors: { c: string; c2: string } } & (
-  | { name: string; number?: string | undefined; sub: string; line: string; face: ReactNode; go?: string; got?: never }
+  | { name: string; number?: string | undefined; sub: string; line: string; /** Null when there's no photo: a drawn shirt with his number stands in. */ face: ReactNode | null; go?: string; got?: never }
   | { got: string[] }
 );
 
 let show: ((c: Card | null) => void) | undefined;
 export const pickCard = (c: Card) => show?.(c);
+
+function Shirt({ c, c2, text }: { c: string; c2: string; text: string }) {
+  return (
+    <svg width="120" height="112" viewBox="0 0 120 112" role="img" aria-label={`Number ${text}`}>
+      <path d="M38 6 6 22l12 28 14-6v62h56V44l14 6 12-28L82 6c-4 8-12 13-22 13S42 14 38 6Z" fill={c} stroke={c2} strokeWidth="5" strokeLinejoin="round" />
+      <text x="60" y="80" textAnchor="middle" className="font-display" fontSize="44" fill={readableOn(c)}>
+        {text}
+      </text>
+    </svg>
+  );
+}
 
 export function PickCardHost() {
   const [card, setCard] = useState<Card | null>(null);
@@ -47,8 +58,8 @@ export function PickCardHost() {
         ) : (
           <div className="mt-3 text-center">
             <div className="flex items-center justify-center gap-4">
-              {card.face}
-              {card.number && <span className="font-display text-[4rem] leading-none">#{card.number}</span>}
+              {card.face ?? <Shirt c={c} c2={c2} text={card.number || card.name.split(" ").map((w) => w[0]).join("").slice(0, 2)} />}
+              {card.face && card.number && <span className="font-display text-[4rem] leading-none">#{card.number}</span>}
             </div>
             <h2 className="mt-2 break-words font-display text-[2rem] leading-tight">{card.name}</h2>
             <p className="text-[15px] text-muted-foreground">{card.sub}</p>
