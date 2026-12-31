@@ -376,6 +376,16 @@ describe("the street under him", () => {
       expect(me.z).toBeLessThan(45);
     }
   });
+  it("off at a wall and on again elsewhere, heading the same way: he rides", () => {
+    const wall: Street = { step: (x, z, dx, dz) => (z + dz > 61 && z + dz < 62 ? [x, z] : [x + dx, z + dz]), y: () => 0 };
+    const { b, me } = on(17);
+    ride(b, me, 6, 0, wall);
+    ride(b, me, 1.5, null, wall);
+    Object.assign(me, { x: 0, z: 0 });
+    b.geton(0);
+    ride(b, me, 3, 0, wall);
+    expect(me.z).toBeGreaterThan(15);
+  });
   it("creeping over one he keeps going too", () => {
     const { b, me } = on(6, { x: 0, z: 58, heading: 0 });
     ride(b, me, 4, 0, kerb, 0.1);
