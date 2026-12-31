@@ -27,17 +27,19 @@ interface Place {
 }
 export interface Group {
   id: string;
+  /** A picture is taken: they all look into the lens, and hold still for it. */
+  still?: boolean;
   /** What the man who scored does. */
   star: { move: string; late?: number };
   places: readonly Place[];
 }
 export const GROUPS: readonly Group[] = [
-  { id: "drums", star: { move: "clDrum" }, places: [{ l: 1.6, f: 0, move: "clDrum" }, { l: -1.6, f: 0, move: "clDrum" }, { l: 3.2, f: 0, move: "clDrum" }, { l: -3.2, f: 0, move: "clDrum" }] },
-  { id: "band", star: { move: "clGuitar" }, places: [{ l: 1.7, f: -1, move: "clDrum" }, { l: -1.7, f: -1, move: "clGuitar" }, { l: 3.2, f: 0, move: "clRobot" }, { l: -3.2, f: 0, move: "clTwoStep" }] },
+  { id: "drums", star: { move: "clDrum" }, places: [{ l: 1.85, f: 0, move: "clDrum" }, { l: -1.85, f: 0, move: "clDrum" }, { l: 3.5, f: 0, move: "clDrum" }, { l: -3.5, f: 0, move: "clDrum" }] },
+  { id: "band", star: { move: "clGuitar" }, places: [{ l: 1.85, f: -1, move: "clDrum" }, { l: -1.85, f: -1, move: "clGuitar" }, { l: 3.5, f: 0, move: "clRobot" }, { l: -3.5, f: 0, move: "clTwoStep" }] },
   // (It runs down the row and he is the last of it, in the middle, or it would be over before it got to him.)
-  { id: "wave", star: { move: "clArms", late: 0.5 }, places: [{ l: 1.6, f: 0, move: "clArms", late: 0.25 }, { l: -1.6, f: 0, move: "clArms", late: 0.75 }, { l: 3.2, f: 0, move: "clArms", late: 0 }, { l: -3.2, f: 0, move: "clArms", late: 1 }] },
+  { id: "wave", star: { move: "clArms", late: 0.5 }, places: [{ l: 1.85, f: 0, move: "clArms", late: 0.25 }, { l: -1.85, f: 0, move: "clArms", late: 0.75 }, { l: 3.5, f: 0, move: "clArms", late: 0 }, { l: -3.5, f: 0, move: "clArms", late: 1 }] },
   { id: "ring", star: { move: "clRobot" }, places: [{ l: 2.1, f: 0.4, move: "gsClap", at: true }, { l: -2.1, f: 0.4, move: "gsClap", at: true, late: 0.1 }, { l: 1.2, f: -1.9, move: "clPump", at: true, late: 0.15 }, { l: -1.2, f: -1.9, move: "clPump", at: true }] },
-  { id: "photo", star: { move: "clPose" }, places: [{ l: 1.6, f: -0.4, move: "clFlex", late: 0.1 }, { l: -1.6, f: -0.4, move: "clFlex", late: 0.2 }, { l: 3.1, f: -0.9, move: "clStar", late: 0.15 }, { l: -3.1, f: -0.9, move: "clStar", late: 0.05 }] },
+  { id: "photo", still: true, star: { move: "clPose" }, places: [{ l: 1.85, f: -0.4, move: "clFlex" }, { l: -1.85, f: -0.4, move: "clFlex" }, { l: 3.5, f: -0.9, move: "clStar" }, { l: -3.5, f: -0.9, move: "clStar" }] },
 ];
 
 export interface Spot {
@@ -49,10 +51,35 @@ export interface Spot {
   move: string;
   late: number;
 }
-/** The rest of his side, `i` of `n`: in a half circle behind them all, out of the picture's way, looking on. */
-export function behind(star: { x: number; y: number }, face: number, i: number, n: number, wide: number): { x: number; y: number } {
-  const [fx, fy] = [Math.sin(face), Math.cos(face)], l = (n > 1 ? i / (n - 1) - 0.5 : 0) * Math.max(4, (n - 1) * 1.9), f = -(4 - Math.abs(l) * 0.22);
-  return { x: Math.max(1, Math.min(wide - 1, star.x + fx * f + fy * l)), y: star.y + fy * f - fx * l };
+/**
+ * The rest of his side: `mid` the middle of the group, `m` one of them, `half` how far to each side the group itself reaches: off to the side he is on already and a little behind, looking
+ * on. Nobody crosses before them; and whoever is behind them already only stays well back: on his way to the side he came through between them.
+ */
+export function beside(mid: { x: number; y: number }, m: { x: number; y: number }, way: number, half: number, i: number, wide: number): { x: number; y: number } {
+  const l = m.x - mid.x, own = Math.abs(l) > 0.3 ? Math.sign(l) : i % 2 ? 1 : -1, out = half + 2.6 + (i % 4) * 1.5, side = mid.x + own * out > wide - 1 || mid.x + own * out < 1 ? -own : own;
+  const f = (m.y - mid.y) * way;
+  if (f < -0.8 && Math.abs(l) < half + 2) return { x: Math.max(1, Math.min(wide - 1, m.x)), y: mid.y - way * Math.max(4.5 + (i % 3) * 1.4, -f) };
+  // (Over to the other side only behind them.)
+  return { x: mid.x + side * out, y: mid.y - way * (1.6 + (i % 3) * 1.3 + (side === own ? 0 : 2.5)) };
+}
+/** How far off the lens is while they do it (yards), about: see `shotOf`. */
+const LENS = 6;
+/** The team photo: its poses are all at their stillest `still` seconds in. A little quicker till then, held for `hold`, and on. */
+export const PHOTO = { still: 1.2, rate: 1.33, hold: 0.7 } as const;
+/** How far into its move (seconds) a pose is, `t` seconds after it began. */
+export const posed = (t: number): number => (t * PHOTO.rate < PHOTO.still ? t * PHOTO.rate : Math.max(PHOTO.still, t - PHOTO.still / PHOTO.rate - PHOTO.hold + PHOTO.still));
+/**
+ * The picture of them: low, straight from the front, and near enough that they stand about half as high as the picture (or as near as they all still fit in
+ * across). `tall`: a man in yards, `fov`: the lens's opening up and down (degrees), `aspect`: how wide the picture is for its height.
+ */
+export function shotOf(spots: readonly { x: number; y: number }[], tall: number, fov: number, aspect: number): { fx: number; fy: number; back: number; height: number; lookUp: number } {
+  const xs = spots.map((s) => s.x), [a, b] = [Math.min(...xs), Math.max(...xs)], half = Math.tan((fov * Math.PI) / 360);
+  return { fx: (a + b) / 2, fy: spots.reduce((n, s) => n + s.y, 0) / spots.length, back: Math.min(10.5, Math.max(tall / half, (b - a + 2.4) / (2 * half * aspect)) + 0.4), height: tall * 0.55, lookUp: tall * 0.7 };
+}
+/** The other side, out of that picture: whoever is beside them or before them goes off to the side he is on, the rest up the field and apart. `way`: +1 the lens is up the field from them. */
+export function leaves(at: { x: number; y: number }, m: { x: number; y: number }, way: number, wide: number): { x: number; y: number } {
+  const l = m.x - at.x, f = (m.y - at.y) * way, side = Math.abs(l) > 0.3 ? Math.sign(l) : at.x > wide / 2 ? -1 : 1, keep = (x: number) => Math.max(0.8, Math.min(wide - 0.8, x));
+  return f > -2.5 ? { x: keep(at.x + side * Math.max(11, Math.abs(l) + 4)), y: m.y - way * 2 } : { x: keep(m.x + side * 6), y: m.y - way * 14 };
 }
 /** How far they come from (they have a good second for it), and how many it takes besides the man himself. */
 export const COMES = 10;
@@ -91,7 +118,7 @@ export function groupFor(star: Fan, mates: readonly Fan[], look: { x: number; y:
       { id: star.id, x: x0, y: y0, face, move: g.star.move, late: g.star.late ?? 0 },
       ...near.map((m, i) => {
         const p = places[best[i]!]!, s = spots[best[i]!]!;
-        return { id: m.id, x: s.x, y: s.y, face: p.at ? Math.atan2(x0 - s.x, y0 - s.y) : face, move: p.move, late: p.late ?? 0 };
+        return { id: m.id, x: s.x, y: s.y, face: p.at ? Math.atan2(x0 - s.x, y0 - s.y) : g.still ? Math.atan2(x0 + fx * LENS - s.x, y0 + fy * LENS - s.y) : face, move: p.move, late: p.late ?? 0 };
       }),
     ],
   };

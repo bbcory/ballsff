@@ -476,7 +476,7 @@ export class ArcadeSparks {
 
 // ---------------------------------------------------------------- confetti, dust and clods
 
-const CONFETTI_VERT = `attribute vec4 iAt; attribute vec4 iVel; attribute vec3 iCol; varying vec3 vCol; uniform float uTime;
+const CONFETTI_VERT = `attribute vec4 iAt; attribute vec4 iVel; attribute vec3 iCol; varying vec3 vCol; uniform float uTime; uniform float uClear;
 void main() {
   float t = uTime - iAt.w, s = iVel.w; float on = step( 0.0, t ) * smoothstep( 7.5, 6.6, t );
   vec3 p = iAt.xyz + iVel.xyz * ( 1.0 - exp( - 1.9 * t ) ) / 1.9; p.y -= 2.9 * max( 0.0, t - 0.25 ) * ( 0.75 + 0.5 * fract( s * 7.0 ) );
@@ -488,6 +488,8 @@ void main() {
   vCol = iCol * mix( 0.62, 1.35, abs( cos( a ) ) );
   // (Right in front of the lens a scrap would hide the man it is thrown for.)
   on *= smoothstep( 2.0, 6.0, distance( p, cameraPosition ) );
+  // (Men who celebrate together: most of what is between them and the lens is not there, what comes down behind them is.)
+  on *= mix( 1.0, smoothstep( uClear - 0.4, uClear + 0.6, distance( p, cameraPosition ) ), step( fract( s * 17.0 ), 0.85 ) );
   gl_Position = projectionMatrix * viewMatrix * vec4( p + q * on * ( 1.0 + 0.6 * fract( s * 5.0 ) ), 1.0 ); }`;
 const PUFF_VERT = `attribute vec4 iAt; attribute vec4 iVel; attribute vec4 iCol; attribute vec3 iLife; varying vec2 vP; varying vec4 vCol; varying float vKind; uniform float uTime;
 void main() {
