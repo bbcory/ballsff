@@ -108,7 +108,7 @@ describe("high school offers, basketball", () => {
     OFFERS_NEW.on = false; forceArcade(true);
     const signed = run(k, open(6), (x) => hsOf(x)?.step === "signed");
     const college = run(k, signed, (x) => k.world.now(x.world, x.player).stage === "college");
-    const pro = run(k, college, (x) => k.world.now(x.world, x.player).stage === "pro", 4000);
+    const pro = run(k, college, (x) => k.world.now(x.world, x.player).stage === "pro");
     OFFERS_NEW.on = true;
     for (const s of [signed, college, pro]) expect(opened(s).world).toEqual(s.world);
     OFFERS_NEW.on = false; forceArcade(false);
