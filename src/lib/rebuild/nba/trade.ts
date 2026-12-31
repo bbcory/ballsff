@@ -12,6 +12,7 @@ import { isUser, byId, pickKey, pushInbox, pushNews, rosterOf, salaryIn, yearsLe
 import { pickLabel, pickValue, playerValue, setSlot } from "./value";
 import { draftSlots, slotNow } from "./draft";
 import { money, type NPick, type NPlayer } from "./types";
+import { firstsFor, prizeRookie, TRADE_SENSE } from "../trade-sense";
 
 export interface Deal {
   /** Team A (the one proposing) and team B. */
@@ -197,6 +198,7 @@ export function checkDeal(save: NbaSave, d: Deal): DealCheck {
 /** Players a team builds around and won't discuss without a huge offer. */
 export function untouchable(save: NbaSave, p: NPlayer): boolean {
   const mode = save.fo[p.t]?.mode;
+  if (TRADE_SENSE.on && p.t >= 0 && !isUser(save, p.t) && prizeRookie(p)) return true;
   if (p.dem) return false;
   if (p.ovr >= 91 && p.age <= 30) return mode !== "rebuild";
   if (p.age <= 23 && p.pot >= 90 && p.ovr >= 78) return true;
@@ -300,7 +302,18 @@ export function answer(save: NbaSave, d: Deal): Answer {
   }
   const bad = giveP.filter((p) => yearsLeft(p, save.season) >= 2 && playerValue(save, p, mode) < 0);
   if (bad.length) why.push(`${bad[0]!.n}'s contract (${money(salaryIn(bad[0]!, save.season))}, ${yearsLeft(bad[0]!, save.season)} years) is a cost to them, not an asset.`);
-  const yes = gets >= need;
+  // What no front office does, however the points add up.
+  let never = false;
+  if (TRADE_SENSE.on && !isUser(save, d.b)) {
+    const prize = getP.find((p) => prizeRookie(p));
+    if (prize) why.unshift(`${prize.n} isn't going anywhere.`);
+    const best = [...giveP].sort((a, b) => b.ovr - a.ovr)[0];
+    const firsts = d.get.filter((k) => isPickKey(k) && pickOf(save, k)?.r === 1).length;
+    const many = firsts > firstsFor(best);
+    if (many) why.unshift(best && best.age >= 33 ? "They won't give a 1st for a player that age." : "They won't put that many 1sts into one deal.");
+    never = !!prize || many;
+  }
+  const yes = !never && gets >= need;
   const out: Answer = { yes, gets, gives, why };
   if (yes) {
     if (!why.length) why.push(gets > need * 1.25 ? "They think they're getting the better end of it." : "They see it as fair value.");
@@ -372,7 +385,8 @@ export function executeDeal(save: NbaSave, d: Deal): void {
 // ---------------------------------------------------------------- offers from other teams
 
 /** Picks team `from` could add to cover a value gap: as few as possible, without leaving itself short of first-round picks. */
-function fillValue(save: NbaSave, from: number, toMode: TeamMode, target: number, taken: string[]): string[] {
+/** `most1sts`: how many firsts the computer will put in (trade-sense.ts). */
+function fillValue(save: NbaSave, from: number, toMode: TeamMode, target: number, taken: string[], most1sts = 9): string[] {
   const first = save.season + (save.phase === "off" && save.off && !["recap", "lottery", "draft"].includes(save.off.step) ? 1 : 0);
   const picks = save.picks
     .filter((p) => p.t === from && !p.sw && !p.fz && p.y >= first && p.y <= save.season + 6 && !setSlot(save, p)?.used && !taken.some((k) => baseKey(k) === pickKey(p)))
@@ -384,7 +398,7 @@ function fillValue(save: NbaSave, from: number, toMode: TeamMode, target: number
   while (have < target) {
     const left = target - have;
     // The smallest pick that covers what's left, else the biggest one available (never firsts in back-to-back years).
-    const ok = picks.filter((p) => !out.includes(p.k) && !(p.r === 1 && (years.has(p.y - 1) || years.has(p.y + 1))));
+    const ok = picks.filter((p) => !out.includes(p.k) && !(p.r === 1 && (years.has(p.y - 1) || years.has(p.y + 1) || years.size >= most1sts)));
     if (!ok.length) break;
     const cover = [...ok].reverse().find((p) => p.v >= left);
     const pick = cover ?? ok[0]!;
@@ -464,7 +478,7 @@ export function buildOffer(save: NbaSave, from: number, target: NPlayer, dbg?: s
   if (!pkg) return dbg?.push("salary: no set of players makes the money work"), null;
   const send = pkg.map((p) => p.id);
   const gap = worthToSeller - bundle(send.map((id) => playerValue(save, byId(save, id)!, toMode)));
-  const extra = gap > 0.5 ? fillValue(save, from, toMode, gap, send) : [];
+  const extra = gap > 0.5 ? fillValue(save, from, toMode, gap, send, TRADE_SENSE.on ? firstsFor(target) : 9) : [];
   if (gap > 0.5 && !extra.length) return dbg?.push(`value: gap ${gap.toFixed(1)} can't be filled`), null;
   const d: Deal = { a: from, b: to, give: [...send, ...extra], get: [target.id] };
   if (!d.give.length) return null;

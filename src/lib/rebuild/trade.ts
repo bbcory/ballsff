@@ -15,6 +15,7 @@
  */
 import { knownOf, traitRead } from "./traits";
 import { tradeStatus } from "./phase";
+import { GOOD, starterFloor, tooOldForAFirst, TRADE_SENSE } from "./trade-sense";
 import { leaderLeft } from "./people";
 import { makeRng, mixSeed } from "../games/rng";
 import { afterTrade, capHit, capScale, fmtMoney, marketApy, paidSoFar, REGULAR_WEEKS, yearsLeft } from "./contracts";
@@ -132,6 +133,18 @@ function talent(ovr: number) {
 /** Seasons of good play left, by position (RBs fade early, QBs late). */
 const PEAK_END: Record<Pos, number> = { QB: 34, RB: 27, WR: 29, TE: 30, OT: 31, IOL: 31, EDGE: 30, IDL: 30, LB: 29, CB: 29, S: 30, K: 37, P: 37 };
 
+/** One of his team's starters at his position. */
+function starts(save: RebuildSave, p: Player): boolean {
+  return rosterOf(save, p.t).filter((q) => q.p === p.p && q.st !== "ps" && !(q.inj && q.inj.w >= 99) && q.ovr > p.ovr).length < (STARTERS[p.p] ?? 1);
+}
+
+/** The only good man a computer team has at his position. It doesn't give him away unless one as good comes back. */
+function onlyGood(save: RebuildSave, p: Player, back: readonly Player[] = []): boolean {
+  if (!TRADE_SENSE.on || p.t === save.team || p.ovr < GOOD) return false;
+  if (back.some((q) => q.p === p.p && q.ovr >= p.ovr - 2)) return false;
+  return !rosterOf(save, p.t).some((q) => q.id !== p.id && q.p === p.p && q.st !== "ps" && q.ovr >= GOOD);
+}
+
 /** A player's trade value to team `t` (or neutral when t is omitted). */
 export function playerValue(save: RebuildSave, p: Player, t?: number): number {
   const mode = t == null ? "middle" : teamMode(save, t);
@@ -164,6 +177,7 @@ export function playerValue(save: RebuildSave, p: Player, t?: number): number {
   if (p.inj && p.inj.w >= 99) v *= mode === "contend" ? 0.35 : 0.7;
   else if (p.inj && p.inj.w >= 4) v *= mode === "contend" ? 0.75 : 0.92;
   if (t != null) v *= needAt(save, t, p.p);
+  if (TRADE_SENSE.on && p.t >= 0 && (p.p === "QB" || p.ovr >= 85) && starts(save, p)) v = Math.max(v, starterFloor(p.p === "QB", p.ovr, talent(p.ovr) * POS_VALUE[p.p]));
   return Math.max(0, Math.round(v));
 }
 
@@ -334,7 +348,16 @@ export function evaluate(save: RebuildSave, o: Offer): Verdict {
   if (fills) reasons.push(`${fills.n} fills a need for them.`);
   if (style !== "steady") reasons.push(`${GM_LABEL[style]} GM: ${GM_NOTE[style].toLowerCase()}`);
 
-  const accept = !blocked && (sandbox || theyGet >= need);
+  // What no front office does, however the points add up.
+  let never = false;
+  if (TRADE_SENSE.on && !sandbox && ai !== save.team) {
+    const lone = getP.find((p) => onlyGood(save, p, giveP));
+    if (lone) reasons.unshift(`${lone.n} is the only good ${POS_LABEL[lone.p] ?? lone.p} they have.`);
+    const old = o.get.some((a) => a.kind === "pick" && a.r === 1) && giveP.length > 0 && tooOldForAFirst(Math.min(...giveP.map((p) => p.age)));
+    if (old) reasons.unshift("They won't give a 1st for a player that age.");
+    never = !!lone || old;
+  }
+  const accept = !blocked && !never && (sandbox || theyGet >= need);
   return { accept, theyGet, theyGive, short: accept ? 0 : Math.max(0, Math.round(need - theyGet)), reasons, ...(blocked ? { blocked } : {}) };
 }
 
@@ -488,6 +511,7 @@ export function shopPlayer(save: RebuildSave, id: string, max = 6): { team: numb
     const theirs = userAssets(save, t)
       .map((a) => ({ a, v: assetValue(save, a, t) }))
       .filter((x) => x.v > 15 && x.v <= worth)
+      .filter((x) => !TRADE_SENSE.on || (x.a.kind === "pick" ? !(x.a.r === 1 && tooOldForAFirst(p.age)) : !onlyGood(save, save.players.find((q) => q.id === (x.a as { id: string }).id)!, [p])))
       .sort((x, y) => y.v - x.v);
     const give: Asset[] = [];
     for (const x of theirs) {
@@ -522,14 +546,14 @@ export function aiTrades(save: RebuildSave) {
     const buyer = buyers[Math.floor(rng.next() * buyers.length)] as number;
     const seller = sellers[Math.floor(rng.next() * sellers.length)] as number;
     const vet = rosterOf(save, seller)
-      .filter((p) => p.st === "act" && p.age >= 26 && p.ovr >= 78 && !p.inj && p.p !== "K" && p.p !== "P" && needAt(save, buyer, p.p) >= 1)
+      .filter((p) => p.st === "act" && p.age >= 26 && p.ovr >= 78 && !p.inj && p.p !== "K" && p.p !== "P" && needAt(save, buyer, p.p) >= 1 && !onlyGood(save, p))
       .map((p) => ({ p, sell: playerValue(save, p, seller), buy: playerValue(save, p, buyer) }))
       .filter((x) => x.buy > x.sell * 1.05)
       .sort((a, b) => b.buy - b.sell - (a.buy - a.sell))[0];
     if (!vet) continue;
     const want = vet.sell * (MARGIN[save.settings.difficulty] ?? 1.08) + 25;
     const picks = picksOf(save, buyer)
-      .filter((p) => p.r <= 6)
+      .filter((p) => p.r <= 6 && !(TRADE_SENSE.on && p.r === 1 && tooOldForAFirst(vet.p.age)))
       .map((p) => ({ a: { kind: "pick", s: p.s, r: p.r, o: p.o } as Asset, sv: pickValue(save, p, seller), bv: pickValue(save, p, buyer) }));
     // The cheapest single pick that does it, else the cheapest pair.
     let give: Asset[] | null = null;
