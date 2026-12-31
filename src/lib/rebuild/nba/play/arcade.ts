@@ -20,7 +20,7 @@ import { holdsOn } from "./rim";
 import { feeds, FULL, taking } from "./takeover";
 import { clamp, CT, isThree, rimDist } from "./court";
 import { holds, hunts, stalls } from "./late";
-import { DENY, denies, WALL, FEED, fineOf } from "./career";
+import { PACE, fedEnough, DENY, denies, WALL, FEED, fineOf } from "./career";
 import { CALL_FOR, pickSide, worth } from "./ai";
 import type { Out } from "./flow";
 import { chasing, cpuGlass, dive, diveable, STUNT, stunting, chaseOdds, type Stunt } from "./stunts";
@@ -1055,14 +1055,11 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     if ((sim.career!.hot?.[0] ?? 0) + (mate.st?.pts ?? 0) >= FEED.cap) free = FEED.hot;
     else if (sim.career!.post && rimDist(mate.x, mate.y) < FEED.near) free = FEED.room;
   }
-  if (mate && sim.career!.tough && !his && FEED.share < 1) {
-    const all = sim.side(side).reduce((n, m) => n + m.st.fga, 0);
-    if (all >= 4 && mate.st.fga > FEED.share * all) free = 0.7;
-  }
   // (Nor past the help that has come over.)
   const walled = !!mate && !his && WALL.on && WALL.shut && !!sim.career!.tough && !!sim.career!.post && rimDist(mate.x, mate.y) < WALL.near && sim.ents.some((o) => o.side !== side && o.i !== mate.man && o.stun <= 0 && Math.hypot(o.x - mate.x, o.y - mate.y) < WALL.seen && rimDist(o.x, o.y) < rimDist(mate.x, mate.y));
   const denied = !!mate && !his && !!sim.career!.tough && !!sim.career!.post && rimDist(mate.x, mate.y) < DENY.near && sim.openness(mate) < denies(sim.career!.tough);
-  const shut = denied || walled || (free > -9 && sim.openness(mate!) < free);
+  const fed = !!mate && !his && fedEnough(sim.career!, mate.st) && sim.openness(mate) < PACE.wide;
+  const shut = fed || denied || walled || (free > -9 && sim.openness(mate!) < free);
   /** The man a person guards: he should see the ball. */
   const guarded = sim.human[1] ? (sim.ents[sim.ents[sim.ctrl[1]]?.man ?? -1] ?? null) : null;
   const best = (extra: number): [Ent | null, number] => {
