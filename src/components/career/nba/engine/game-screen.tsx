@@ -95,7 +95,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   }, [ask]);
 
   // (Basketball's own Sound switch: no court may have been up yet to say it.)
-  useEffect(() => void (arcadeOn() && setGameSound(soundKept("hoops"))), []);
+  useEffect(() => setGameSound(soundKept("hoops")), []);
   useEffect(() => {
     if (ref.current) return;
     const lv = LEVEL_EASE[readHoopPrefs().level];

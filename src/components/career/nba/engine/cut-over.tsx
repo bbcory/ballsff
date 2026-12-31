@@ -33,7 +33,7 @@ export function CutOver({ cut, live, tick, onDone }: { cut: CutWords; live: bool
     end.current();
   };
   // (Basketball's own Sound switch: no court may have been up yet to say it.)
-  useEffect(() => void (arcadeOn() && setGameSound(soundKept("hoops"))), []);
+  useEffect(() => setGameSound(soundKept("hoops")), []);
   useEffect(() => {
     // The table's horn for a change or a timeout, the whistle for him going in.
     if (cut.k === "in") sfx.whistle();

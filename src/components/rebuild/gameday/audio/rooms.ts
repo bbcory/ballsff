@@ -3,7 +3,6 @@
  * Nothing before the first touch, and quiet when the phone is on silent.
  *   import { roomSound } from "@/components/rebuild/gameday/audio/rooms";  roomSound("tear")
  */
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { dice, making, RATE } from "./bodies";
 import { LOUDNESS } from "./level";
 import { volumeOf } from "./volumes";
@@ -41,7 +40,7 @@ function engine(): AudioContext | null {
   if (app !== undefined) return app;
   try {
     // (A City page: the same Sound switch as the rest of the City, city-steps.ts.)
-    if (arcadeOn() && localStorage.getItem("bb-games-sound") === "off") return null;
+    if (localStorage.getItem("bb-games-sound") === "off") return null;
   } catch {
     // (No storage: sound as it comes.)
   }
