@@ -127,6 +127,7 @@ export const kit: WorldKit<HoopsWorld> = {
       // The games left, simmed one after another; each counts as it would have on its own.
       const hs = w.hs!;
       ok = offersNew() && hs.step === "games" && hs.games.some((g) => !g.res);
+      const held = new Set(hs.offers.map((o) => o.s));
       let man = p;
       for (let i = 0; ok && i < hs.games.length; i++) {
         if (hs.games[i]!.res) continue;
@@ -137,6 +138,10 @@ export const kit: WorldKit<HoopsWorld> = {
         hsStats(w, r);
         man = { ...man, wear: log.wear, ...(log.origin ? { origin: log.origin } : {}) };
       }
+      // (One line for every school that came in while the games went by, not one for each night.)
+      const fresh = hs.offers.filter((o) => !held.has(o.s)).map((o) => SCHOOLS[o.s]!.name);
+      log.notes = log.notes.filter((n) => !/^(A college wants|Colleges want) you:/.test(n));
+      if (fresh.length) log.note(`New offer${fresh.length > 1 ? "s" : ""}: ${fresh.slice(0, 3).join(", ")}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ""}.`);
       if (ok) behind(w);
     } else if (w.stage === "hs") {
       ok = hsAct(w, p, todo, inp, log);
@@ -297,7 +302,7 @@ function seasonView(w: HoopsWorld, p: CareerPlayer): SeasonView {
       schedule: hs.games.map((g, i) => ({ when: `Game ${i + 1}`, vs: g.opp, ab: g.ab, home: g.home, ...(g.res ? { result: `${g.res[0]}-${g.res[1]}`, won: g.res[0] > g.res[1] } : {}), ...(i === next ? { next: true } : {}) })),
       stats: hs.stats ?? {},
       standing: standingOf(w),
-      ...(offersNew() && hs.offers.length ? { table: [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr).map((o) => ({ name: SCHOOLS[o.s]!.name, ab: SCHOOLS[o.s]!.ab, rec: `Interest ${Math.round(o.hot * 100)}` })), tableName: "Colleges after you" } : {}),
+      ...(offersNew() && hs.offers.length ? { table: [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr).map((o) => ({ name: SCHOOLS[o.s]!.name, ab: SCHOOLS[o.s]!.ab, rec: `Interest ${Math.min(99, 80 + Math.round(o.hot * 12) + { start: 7, rotation: 4, earn: 0 }[o.role])}` })), tableName: "Colleges after you" } : {}),
       depth: [{ name: fullNameOf(p), ovr: Math.round(overall(p)), year: "Sr.", me: true }, ...hs.mates.filter((m) => m.p === p.pos).map((m) => ({ name: m.n, ovr: m.ovr, year: YEAR[m.yr]! }))],
       trust: [{ who: hs.coach, v: Math.round(hs.trust) }],
       awards: [],
