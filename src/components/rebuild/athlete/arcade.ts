@@ -59,22 +59,27 @@ function fetchInk(t: THREE.DataTexture, which: 0 | 1) {
   const im = new Image();
   im.src = `/rebuild-data/arcade/${which ? INK_FILE_2 : INK_FILE}`;
   const had = inkReady;
-  const one = im.decode().then(() => {
+  const one = im.decode().then(async () => {
     const [w, h] = [im.width, im.height / 2];
     const cv = document.createElement("canvas");
     cv.width = w;
     cv.height = im.height;
     const c = cv.getContext("2d", { willReadFrequently: true })!;
     c.drawImage(im, 0, 0);
-    const px = c.getImageData(0, 0, w, im.height).data;
-    cv.width = cv.height = 0;
     const [cell, was] = [w / FLASH_COLS, t.image as { data: Uint8Array; width: number; height: number }];
     const all = was.width === w ? was.data : new Uint8Array(w * cell * INK_ROWS * 2);
     const from = which ? (NEW_AT / FLASH_COLS) * cell * w : 0;
-    for (let i = 0, n = w * h; i < n; i++) {
-      all[(from + i) * 2] = px[i * 4]!;
-      all[(from + i) * 2 + 1] = px[(i + n) * 4]!;
+    // (A strip at a time, with a breath between: read in one go it stood a slow phone still for a third of a second.)
+    for (let y = 0; y < h; y += 256) {
+      if (y) await new Promise((ok) => setTimeout(ok));
+      const rows = Math.min(256, h - y);
+      const top = c.getImageData(0, y, w, rows).data, low = c.getImageData(0, y + h, w, rows).data;
+      for (let i = 0, at = from + y * w; i < w * rows; i++) {
+        all[(at + i) * 2] = top[i * 4]!;
+        all[(at + i) * 2 + 1] = low[i * 4]!;
+      }
     }
+    cv.width = cv.height = 0;
     // (A new size needs a new place on the graphics chip.)
     t.dispose();
     t.image = { data: all, width: w, height: cell * INK_ROWS };
@@ -1742,6 +1747,17 @@ export function makeArcade(
   ath: Athlete,
   l: HeroSpec,
 ): { meshes: THREE.SkinnedMesh[]; dispose(): void } {
+  const steps = arcadeSteps(ath, l);
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+  }
+}
+/** `makeArcade` in portions, for a menu that lets a picture be drawn between them: the same man either way. */
+export function* arcadeSteps(
+  ath: Athlete,
+  l: HeroSpec,
+): Generator<undefined, { meshes: THREE.SkinnedMesh[]; dispose(): void }> {
   const level = (men[l.level] ? l.level : men[1] ? 1 : men[0] ? 0 : 2) as Level;
   const d = men[level]!;
   const own = l.bust ? null : street.wear?.(l.gear, level);
@@ -1798,6 +1814,7 @@ export function makeArcade(
     skin === d["skin"]
       ? skull
       : new Skull({ ...low, pos: skin.rest.map((v, i) => (i % 3 === 1 ? v - UP : v)) }, true);
+  yield;
   const g = new Pile(put);
   const part = (
     p: Part,
@@ -1960,6 +1977,7 @@ export function makeArcade(
       },
     );
   }
+  yield;
   // (The shortest cuts are paint.)
   /** Where his curls lie in the triangle list, and what lays the small ones at the end of it. */
   let far: [number, number] | undefined;
@@ -1997,6 +2015,7 @@ export function makeArcade(
   }
   g.mode = "raw";
   if (map.b.len > 0.0016 && (level < 2 || map.b.len > 0.003)) whiskers(g, skin, map, level);
+  yield;
   // (Up close too: 1024 wide is more than a phone shows of a chest, and twice that was 19 MB a man, ten times over on a floor.)
   const lettering = own?.print
     ? letters({ ...l.kit, body: own.print.body, ink: own.print.ink, edge: own.print.body, word: "", name: "" }, [512, 512, 256][level]!)

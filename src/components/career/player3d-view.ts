@@ -23,7 +23,7 @@ import { standTall } from "@/components/rebuild/athlete/hero-stand";
 import { Talker } from "@/components/rebuild/athlete/talk";
 import { Face, isMood } from "@/components/rebuild/athlete/mood";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
-import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import { heroReady, heroSteps, loadHero } from "@/components/rebuild/athlete/hero";
 import type { Held } from "./holds";
 import { Alive } from "./alive";
 import type { AfterGame } from "./after-game";
@@ -246,18 +246,32 @@ export class PlayerView {
     const modern = v.sport === "nba" && heroReady(0);
     if (modern) ent.pl.cx = { ...ent.pl.cx, gear: v.wear ?? {} } as never;
     const rig = new Rig(ent, team, this.shadow, this.blob, this.r.capabilities.getMaxAnisotropy(), true, v.sport === "nba");
+    let pads: PlayerView["pads"] = null;
+    if (v.sport === "nfl") {
+      const steps = this.suitSteps(v, rig);
+      // (New look, on the page: built in portions, so the screen moves and answers meanwhile. Whoever stood there stands until he is done.)
+      const slowly = this.arcade && this.canvas.isConnected && !document.hidden;
+      for (;;) {
+        if (slowly) await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)));
+        if (this.dead || n !== this.seq) return rig.dispose();
+        // (Painted with the gear's lines in it from the start: one version of the paint, not two.)
+        const off = this.paintOn?.();
+        const s = steps.next();
+        off?.();
+        if (s.done) {
+          pads = s.value;
+          break;
+        }
+      }
+    }
     this.retire();
     this.rig = rig;
     this.ent = ent;
     this.sport = v.sport;
+    this.pads = pads;
     const holder = new THREE.Group();
     holder.add(rig.root);
-    if (v.sport === "nfl") {
-      // (Painted with the gear's lines in it from the start: one version of the paint, not two.)
-      const off = this.paintOn?.();
-      this.suitUp(v, rig);
-      off?.();
-    } else {
+    if (v.sport !== "nfl") {
       // What he wears: cut from his own body, so it fits whatever build he has.
       if (!modern) dress(rig.skin.geometry, v.wear ?? {}, { H: rig.H, reach: 1, righty: v.look.hand !== "left" });
       rig.finishStanding();
@@ -406,8 +420,16 @@ export class PlayerView {
   private paintOn: (() => () => void) | null = null;
   /** Football: his own head (face, hair, beard) on the body in pads. */
   private suitUp(v: ViewOf, rig: Rig) {
+    const steps = this.suitSteps(v, rig);
+    for (;;) {
+      const s = steps.next();
+      if (s.done) return void (this.pads = s.value);
+    }
+  }
+  /** `suitUp` in portions. What he wears comes back at the end; whoever asked puts it in `pads`. */
+  private *suitSteps(v: ViewOf, rig: Rig): Generator<undefined, PlayerView["pads"]> {
     const { H, body: ath, build } = rig;
-    if (!ath || !build) return;
+    if (!ath || !build) return null;
     const geo = rig.skin.geometry;
     const pos = geo.getAttribute("position");
     const idx = geo.getIndex()!;
@@ -438,7 +460,7 @@ export class PlayerView {
       const [shell, stripe] = plain ? [c.c, "#ffffff"] : [c.c2, c.c];
       return paintHelmet(shell, stripe, (c.word || v.last).slice(0, 2).toUpperCase(), lum(shell) > 0.35 ? "#14181f" : "#ffffff", lum(shell) > 0.35 ? "rgba(255,255,255,0.5)" : stripe).image as HTMLCanvasElement;
     };
-    const man = modern ? makeHero(ath, { ap: appearanceOf({ id: v.id, ht: v.ht, wt: v.wt, look: v.look }), build, gear: {}, level: 0, seed: 1, kit: { body: paint.jersey, edge: paint.trim, ink: paint.ink, word: "", num: v.num, name: v.last.toUpperCase(), shoe: paint.shoe, accent: paint.trim, sole: "#e4e6ea", sock: paint.sock, side: 1 }, football: { pants: paint.pants, stripe: paint.stripe, sock: paint.sock, glove: paint.glove, bare: v.wear?.["gloves"] === "none", helmet: this.dresser && v.helmet ? lid() : null, cage: "#888888", ink: paint.ink, outline: paint.outline } }) : null;
+    const man = modern ? yield* heroSteps(ath, { ap: appearanceOf({ id: v.id, ht: v.ht, wt: v.wt, look: v.look }), build, gear: {}, level: 0, seed: 1, kit: { body: paint.jersey, edge: paint.trim, ink: paint.ink, word: "", num: v.num, name: v.last.toUpperCase(), shoe: paint.shoe, accent: paint.trim, sole: "#e4e6ea", sock: paint.sock, side: 1 }, football: { pants: paint.pants, stripe: paint.stripe, sock: paint.sock, glove: paint.glove, bare: v.wear?.["gloves"] === "none", helmet: this.dresser && v.helmet ? lid() : null, cage: "#888888", ink: paint.ink, outline: paint.outline } }) : null;
     const map = paintAthlete(paint, v.num, v.last, 0);
     const suit = padBody(build, false, false);
     const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.74, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide });
@@ -450,7 +472,7 @@ export class PlayerView {
     // He stands here without his helmet, so what hangs on it (visor, mask) goes nowhere.
     hold["head"]!.removeFromParent();
     const undress = (this.dresser ?? gearDresser())?.(hangParts(rig.root, hold), { pick: { ...v.wear, ...(v.look.hand === "left" ? { hand: "left" } : {}) }, colors: paint, big: v.wt > 268 });
-    this.pads = { own: [suit, mat, map, ...(man ? [man] : [])], undress };
+    return { own: [suit, mat, map, ...(man ? [man] : [])], undress };
   }
   private fresh = true;
   private pose = new Drive();

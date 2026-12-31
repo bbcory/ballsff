@@ -28,6 +28,9 @@ function hand(view: PlayerView, canvas: HTMLCanvasElement, sport: string) {
   canvas.style.animation = "none";
   waiting = { view, canvas, sport, timer: window.setTimeout(drop, 1500) };
 }
+/** The next man to leave a screen is handed on without a picture of him: the screen coming takes him at once (new look; the picture is a still pause on a slow phone). */
+let passing = false;
+export const passOn = () => void (passing = true);
 function take(sport: string) {
   if (!waiting || waiting.sport !== sport) return null;
   const { view, canvas, timer } = waiting;
@@ -98,10 +101,13 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
       const v = view.current;
       view.current = null;
       if (!v || !canvas) return;
-      const pic = v.keep();
+      const pic = passing ? null : v.keep();
       if (pic) {
         if (lastOf.size > 6) lastOf.clear();
         lastOf.set(slotNow.current, pic);
+      }
+      if (pic || passing) {
+        passing = false;
         hand(v, canvas, sport);
       } else {
         v.dispose();

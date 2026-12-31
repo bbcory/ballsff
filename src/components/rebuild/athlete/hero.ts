@@ -14,7 +14,7 @@ import type { Appearance } from "@/lib/rebuild/nba/play/appearance";
 import { type Athlete, type Build, shaper, fingerSkin, hostOf } from "./athlete";
 import { BONES } from "./athlete-data";
 import { arcadeOn } from "@/lib/rebuild/arcade";
-import { arcadeReady, loadArcade, makeArcade } from "./arcade";
+import { arcadeReady, arcadeSteps, loadArcade, makeArcade } from "./arcade";
 import { BROW_WINDOW, HERO_FILES, HERO_LEVELS, HERO_SHAPES } from "./hero-data";
 import { bandOf, sockTop, tailor, wearGear } from "./hero-gear";
 import { type FootballKit, helmet, letterJersey, skinUnder } from "./hero-football";
@@ -581,6 +581,11 @@ export interface HeroSpec {
   football?: FootballKit;
   /** One of the few the camera sits behind: in pads he wears the finest helmet. */
   near?: boolean;
+}
+/** `makeHero` with the new look's man built in portions (`arcadeSteps`); the old one is made in one go. */
+export function* heroSteps(ath: Athlete, l: HeroSpec): Generator<undefined, ReturnType<typeof makeHero>> {
+  if (arcadeOn()) return yield* arcadeSteps(ath, l);
+  return makeHero(ath, l);
 }
 /** Puts him on a skeleton. Returns his meshes (body, hair, lashes) and a way to throw him away. */
 export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh[]; dispose(): void } {

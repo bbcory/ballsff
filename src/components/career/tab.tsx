@@ -20,7 +20,7 @@ import { ShortCreate, shortMake } from "./short-create";
 import { OpenCreate, writeDraft } from "./open-create";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { useAuth } from "@/lib/auth";
-import { Figure } from "./figure";
+import { Figure, passOn } from "./figure";
 import { endingOn } from "@/lib/career/ending";
 import { CareerIntro, startIntro } from "./intro";
 import { PLAIN_LOOK } from "./look-editor";
@@ -109,7 +109,8 @@ export function CareerTab() {
       {cards && !mine.length && (
         <div className="cr-front-hero" data-arcade={arcade}>
           {arcade ? <ArcadePlace place="rays" c={GOLD.c} c2={GOLD.c2} /> : <span className="cr-beam" aria-hidden />}
-          <Figure player={{ ...NOBODY, sport }} colors={GOLD} className="cr-front-fig" />
+          {/* New look: while he's being made this man steps off, so the builder takes him on instead of starting a second 3D view (2.5 to 9 s on a slow phone). */}
+          {arcade && making !== null && kit ? <div className="cr-figure cr-front-fig" aria-hidden /> : <Figure player={{ ...NOBODY, sport }} colors={GOLD} className="cr-front-fig" />}
           <div className="cr-front-words">
             <h1>
               One player.
@@ -147,7 +148,7 @@ export function CareerTab() {
         ))}
       </div>
       {cards && free >= 0 && (
-        <button type="button" disabled={!kit && !failed} onClick={() => (failed ? setN((x) => x + 1) : setMaking(free))} className={`${mine.length ? "rx-alt" : "rx-cta"} mt-3`}>
+        <button type="button" disabled={!kit && !failed} onClick={() => (failed ? setN((x) => x + 1) : (arcade && !mine.length && passOn(), setMaking(free)))} className={`${mine.length ? "rx-alt" : "rx-cta"} mt-3`}>
           {kit && <Plus className="h-5 w-5" aria-hidden />}
           {start}
         </button>
