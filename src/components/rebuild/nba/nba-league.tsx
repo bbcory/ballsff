@@ -2,6 +2,8 @@
  * Rebuild NBA — the League tab: standings with the cut lines, the schedule, leaders, the
  * bracket, news, award races, the history book and the league office.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { newsWords } from "@/lib/rebuild/news-words";
 import { Hard } from "../hard";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -421,7 +423,7 @@ function News({ save, openPlayer }: Props) {
                     </span>
                   </div>
                   <div className="mt-0.5 text-sm font-semibold leading-snug">{n.t}</div>
-                  {n.x && <div className="text-[12px] leading-snug text-muted-foreground">{n.x}{/buyout/i.test(`${n.t} ${n.x}`) && <Hard w="nba.buyoutmkt" />}</div>}
+                  {n.x && <div className="text-[12px] leading-snug text-muted-foreground">{arcadeOn() ? newsWords(n.x) : n.x}{/buyout/i.test(`${n.t} ${n.x}`) && <Hard w="nba.buyoutmkt" />}</div>}
                 </button>
               </li>
             ))}

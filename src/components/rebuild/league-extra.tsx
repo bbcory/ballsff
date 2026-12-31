@@ -2,6 +2,8 @@
  * Rebuild — League extras: the news feed, awards and races, the record book,
  * and history (your team's seasons, Rings of Honor, the Hall of Fame).
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { newsWords } from "@/lib/rebuild/news-words";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AWARD_LABEL, awardRace, coachRace, execRace, SEASON_AWARDS, type AwardKind } from "@/lib/rebuild/awards";
@@ -58,7 +60,7 @@ export function NewsRow({ save, n, openPlayer }: { save: RebuildSave; n: NewsIte
         <span className="block text-[11px] text-muted-foreground">
           <span className={n.big ? "font-bold text-primary" : "font-semibold"}>{NEWS_LABEL[n.k]}</span> · {when}
         </span>
-        <span className={`block leading-snug ${n.big ? "font-display text-lg" : "text-sm"}`}>{n.txt}</span>
+        <span className={`block leading-snug ${n.big ? "font-display text-lg" : "text-sm"}`}>{arcadeOn() ? newsWords(n.txt) : n.txt}</span>
       </span>
     </button>
   );
