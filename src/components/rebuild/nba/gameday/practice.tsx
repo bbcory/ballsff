@@ -14,7 +14,7 @@ import { reportClientError } from "@/lib/client-error-report";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pause, RefreshCw, Settings2 } from "lucide-react";
 import { freshSeed } from "@/lib/games/rng";
-import { haptic } from "@/lib/haptics";
+import { hapticNow as haptic } from "@/lib/haptics";
 import { circles } from "@/lib/rebuild/nba/play/glass";
 import { CT, spotName } from "@/lib/rebuild/nba/play/court";
 import { tapeOf } from "@/lib/rebuild/nba/play/tape";

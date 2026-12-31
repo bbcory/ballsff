@@ -21,7 +21,7 @@ import { isBigPlay } from "./big-play";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
-import { haptic } from "@/lib/haptics";
+import { hapticNow as haptic } from "@/lib/haptics";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { watchScreen, type Watched } from "@/lib/rebuild/phone-report";
 import { FootHearing } from "./audio/play";

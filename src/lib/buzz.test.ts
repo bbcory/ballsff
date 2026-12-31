@@ -1,9 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { buzzOn, gameBuzz, soundKept } from "./buzz";
-import { haptic } from "./haptics";
+import { buzzOff, buzzOn, gameBuzz, soundKept } from "./buzz";
+import { hapticNow } from "./haptics";
 import { forceArcade } from "./rebuild/arcade";
 
-vi.mock("./haptics", () => ({ haptic: vi.fn() }));
+vi.mock("./haptics", () => ({ hapticNow: vi.fn() }));
 
 afterEach(() => vi.unstubAllGlobals());
 const kept = (o: Record<string, string>) => vi.stubGlobal("localStorage", { getItem: (k: string) => o[k] ?? null });
@@ -27,5 +27,15 @@ test("off silences a buzz with the new version only; the old one is as it was", 
   forceArcade(true);
   gameBuzz("football", "medium");
   forceArcade(false);
-  expect(vi.mocked(haptic).mock.calls).toEqual([["light"]]);
+  expect(vi.mocked(hapticNow).mock.calls).toEqual([["light"]]);
+});
+test("what has no switch of its own is still when either sport's is off, new version only", () => {
+  kept({ "bb-hoop-prefs": '{"buzz":false}' });
+  const seen = [buzzOff()];
+  forceArcade(true);
+  seen.push(buzzOff());
+  kept({});
+  seen.push(buzzOff());
+  forceArcade(false);
+  expect(seen).toEqual([false, true, false]);
 });
