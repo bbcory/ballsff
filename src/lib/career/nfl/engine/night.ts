@@ -14,6 +14,8 @@ export interface Night {
   rotate: boolean;
   /** With the coach's kicks (kicks.ts). Missing: begun before there were any, and played to its end without. */
   kicks?: boolean;
+  /** A passer finds each level harder (me.ts LEVELS). Missing: begun before that. */
+  steps?: boolean;
   downs: KeptDown[];
   /** Where it stood: his team's points, theirs, the quarter, seconds left in it. */
   at: [number, number, number, number];
