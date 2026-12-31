@@ -96,20 +96,76 @@ type Who = Extract<Role, "parent" | "friend" | "teammate" | "agent">;
 /** (The parent is Mom or Dad: nothing here says which.) */
 export const PEOPLE: Record<"injury" | "trade", Record<Who, readonly string[]>> = {
   injury: {
-    parent: ["Hey. I heard. You don't have to be tough on the phone with me, okay? How bad is it?", "Call me when they're done poking at you. I don't care what time it is. Have you eaten?",
+    parent: [
+      "Hey. I heard. You don't have to be tough on the phone with me, okay? How bad is it?", "Call me when they're done poking at you. I don't care what time it is. Have you eaten?",
       "I know that voice. You used it when you were six and swore your arm was fine. Is it fine?",
       "I've got a bag packed. Say the word and I'm there. Say don't, and I'll pretend it isn't packed.",
       "Do what the trainers tell you. All of it. Not just the half that's fun.",
+      "Hey. I'm not gonna ask a bunch of questions. I've got three, and then I'm done.",
+      "Are you icing it or are you sitting there saying you're icing it?",
     ],
-    agent: ["Don't read anything tonight. I'll read it. Your job is ice and sleep, mine is everybody else."],
-    friend: ["ok i just heard. are you ok?? what did they say?? actually don't tell me if it popped", "i'm coming over with food and the worst movie i can find. you're hurt, you don't get a vote"],
-    teammate: ["Don't worry about us. Get it right, we'll hold your spot.", "Your stuff's still in your locker. I only took one thing. Get better and find out what."],
+    agent: [
+      "Don't read anything tonight. I'll read it. Your job is ice and sleep, mine is everybody else.",
+      "Hey, I talked to the team. Nobody's in a panic, so don't you start one.",
+      "How're you doing? And I mean you, I've already heard about the injury from six people.",
+      "Let people ask about you this week. You don't owe anybody a date for when you're back.",
+      "I know you hate sitting. Sit anyway, okay? I'll handle the calls.",
+      "Text me when you've seen the doctor again. Good news or bad, I want it from you.",
+    ],
+    friend: [
+      "ok i just heard. are you ok?? what did they say?? actually don't tell me if it popped", "i'm coming over with food and the worst movie i can find. you're hurt, you don't get a vote",
+      "yo i saw it. i'm not gonna be weird about it. ok i'm a little weird about it",
+      "do you need a ride anywhere?? i can drive. i mean i can mostly drive",
+      "so you're stuck on the couch now right. i'm bringing the game, you're gonna lose",
+      "my whole family's asking about you. i told them you're fine. please be fine",
+      "you don't have to answer this. just send a thumb so i know you're alive",
+      "ok what do you want to eat. don't say nothing, i'm already in line",
+    ],
+    teammate: [
+      "Don't worry about us. Get it right, we'll hold your spot.", "Your stuff's still in your locker. I only took one thing. Get better and find out what.",
+      "Man, it got real quiet when you went down. How's it feeling?",
+      "I'm not gonna say you'll be back quick. I hate when people say that. Just call if you're bored.",
+      "We've got your spot. Well, I've got your parking spot. Somebody had to.",
+      "Coach asked about you twice today. Thought you'd wanna know.",
+      "I've been where you are. The first week's the worst part, I promise.",
+      "Come by when you can, even if you're just sitting there yelling at us.",
+    ],
   },
   trade: {
-    parent: ["I just saw it on TV. Are you okay? Where are you sleeping tonight?", "New town, new people. You've started over before and you were fine. Call me when you land."],
-    friend: ["TRADED?? ok i looked it up. they have good tacos there. you're gonna be fine", "so do i have to buy a new shirt now or can i just cross out the old name"],
-    teammate: ["Welcome. I'll show you where everything is. First thing, don't take the end locker.", "Heard you're coming. Bring your own towel. Trust me on that."],
-    agent: [],
+    parent: [
+      "I just saw it on TV. Are you okay? Where are you sleeping tonight?", "New town, new people. You've started over before and you were fine. Call me when you land.",
+      "Are they being nice to you out there? Tell me the truth.",
+      "Send me the new address. I've already got a box of things you're gonna say you don't need.",
+      "I had to find that city on a map. It's farther than I'd like, I'll just say that.",
+      "Well, I guess we like new colors now. Which shirt do I get?",
+      "You don't have to love it today. Unpack one bag and eat a real dinner.",
+      "Call me tonight. Even if it's late. Especially if it's late.",
+    ],
+    friend: [
+      "TRADED?? ok i looked it up. they have good tacos there. you're gonna be fine", "so do i have to buy a new shirt now or can i just cross out the old name",
+      "wait you're MOVING moving?? who's gonna eat all my food now",
+      "ok i already found flights. they're bad. i'm coming anyway",
+      "did they even ask you?? that's so weird. anyway your new city looks nice",
+      "i'm not learning a new team. i'm learning a new team. ugh fine",
+      "send pics of the apartment so i know which floor i'm sleeping on",
+      "hey. new place is gonna be weird for a bit. call me when it is",
+    ],
+    teammate: [
+      "Welcome. I'll show you where everything is. First thing, don't take the end locker.", "Heard you're coming. Bring your own towel. Trust me on that.",
+      "Hey, saw the news. We've got a group chat, I'm adding you. Sorry in advance.",
+      "You need somewhere to stay this week? I've got a couch and a loud dog.",
+      "I played against you enough. Real glad I don't have to anymore.",
+      "First practice, just be early. That's the whole secret around here.",
+      "Anybody tell you about lunch yet? Stick with me, the line gets ugly.",
+      "Your old guys talk about you like you're all right. Don't let us down, huh?",
+    ],
+    agent: [
+      "Okay, it's done. I wanted you to hear it from me, but I guess the internet beat me.",
+      "Take tonight. Tomorrow we'll figure out where you're sleeping and who's got your stuff.",
+      "They asked for you by name. I wouldn't tell you that if it wasn't true.",
+      "I know it stings. You can be mad with me for ten minutes, then pack.",
+      "New people are gonna watch how you walk in. Walk in like you wanted to come.",
+    ],
   },
 };
 
@@ -119,14 +175,30 @@ export const VETERAN: Record<"offseason" | "honor", Partial<Record<Who, readonly
     parent: [
       "Another year done. Come home before your room turns all the way into my craft room.",
       "I still get nervous every single game. I thought that would wear off by now. It hasn't, so don't go thinking I'm used to you.",
+      "So it's over. Are you sleeping? You look like you haven't since summer.",
+      "I recorded every one. No, I'm not deleting them, don't start.",
+      "Your room's ready whenever you want it. I moved exactly one thing.",
+      "What do you want for dinner when you get here? Don't say anything's fine.",
     ],
     agent: [
       "Season's in the books. Take two weeks and don't answer anybody, me included. Okay, answer me.",
       "A shoe company asked what you're like away from the game. I said quiet. Please be quiet until Friday.",
       "I read every word they wrote about you this year so you don't have to. Some of it was even spelled right.",
+      "Good year. Go somewhere with bad phone service, I'll act surprised.",
+      "We'll talk business later. Right now go see the people who missed you.",
     ],
   },
-  honor: { agent: ["My phone's been going since this morning. Enjoy it for one whole day before I ruin it with business."] },
+  honor: {
+    agent: [
+      "My phone's been going since this morning. Enjoy it for one whole day before I ruin it with business.",
+      "Okay, I yelled a little. In my car. You didn't hear about it from me.",
+      "Call your people before the interviews start. The rest can wait, including me.",
+      "You did that. I'm just the one who answers the phone about it.",
+      "Don't post anything yet. Be happy first, we'll be clever tomorrow.",
+      "I've had people calling all morning. I told them you're asleep. Are you asleep?",
+      "Remember when nobody would call me back? Yeah, they're calling back.",
+    ],
+  },
 };
 
 export interface PostsKept {
@@ -191,7 +263,7 @@ export function posted(before: CareerSave, after: CareerSave, now: StoryNow, fac
     const cast = castOf(st, now);
     const many = 2 + (rng.next() < 0.5 ? 1 : 0);
     let got = 0;
-    for (const who of rng.shuffle<Who>(["parent", "friend", "teammate", ...(veteran && cause === "injury" ? (["agent"] as const) : [])])) {
+    for (const who of rng.shuffle<Who>(["parent", "friend", "teammate", ...(veteran ? (["agent"] as const) : [])])) {
       // (Only a Mom or a Dad remembers him at six: anyone else who brought him up keeps to the other lines.)
       const lines = who === "parent" && !/^(Mom|Dad)$/.test(cast.parent) ? PEOPLE[cause][who].filter((t) => !t.includes("when you were six")) : PEOPLE[cause][who];
       if (got >= many || !cast[who] || !lines.length) continue;
