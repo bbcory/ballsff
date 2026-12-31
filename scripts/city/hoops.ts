@@ -595,6 +595,15 @@ if (LIVE) {
       within(true);
       hand.release();
       enter.style.display = sign.style.display = "none";
+      const comeOut = () => {
+        Object.assign(me, outOf(at.id));
+        // (The Cage: along the street, so its fence is neither between the camera and him nor where the thumb leads.)
+        hand.look(me.yaw);
+        [here, inside] = [null, false];
+        within(false);
+      };
+      // (Its code is fetched here, at the door, and not before: nothing of it is in the City's loading.)
+      if (at.id === "sole") return void import("./sole-room").then((m) => m.soleRoom(document.body, comeOut, night)).catch((e) => (tell("SOLE DOCTOR: " + String(e)), comeOut()));
       openGame(at.id, night, r.domElement.toDataURL("image/jpeg", 0.72), async () => {
         // (Another team's night now: the wall, the board, their shirts and their lane. The street is built anew in the dark, without loading anything.)
         if (at.id === "cage" && tonight()) {
@@ -614,11 +623,7 @@ if (LIVE) {
           stats["anotherTeam"] = { paint: Math.round(t2 - t1), street: Math.round(t3 - t2), firstPicture: Math.round(performance.now() - t3) };
           requestAnimationFrame(() => Object.assign(blink.style, { transition: "opacity .3s", opacity: "0" }));
         }
-        Object.assign(me, outOf(at.id));
-        // (The Cage: along the street, so its fence is neither between the camera and him nor where the thumb leads.)
-        hand.look(me.yaw);
-        [here, inside] = [null, false];
-        within(false);
+        comeOut();
       });
     };
     enter.onclick = goIn;

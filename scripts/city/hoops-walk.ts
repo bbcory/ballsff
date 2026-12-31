@@ -14,15 +14,15 @@ export interface StreetMap {
   parked?: readonly { x0: number; x1: number; z0: number; z1: number }[];
   /** How high the ground is. */
   y(x: number, z: number): number;
-  doors: readonly { id: "cage" | "gym" | "shore"; name: string; x: number; z: number; r: number }[];
+  doors: readonly { id: "cage" | "gym" | "shore" | "sole"; name: string; x: number; z: number; r: number }[];
   /** Where one leaves it: into which street, where one stands there and which way one faces, and which way on the screen the way goes on there (x right, y up). */
   exits: readonly { from: { x0: number; x1: number; z0: number; z1: number }; to: "street" | "gym"; at: readonly [number, number, number]; on: readonly [number, number] }[];
 }
 /** Out of the Cage's gate the camera looks up the street along the fence, a little toward the road: up on the thumb leads away. (It looked at the gate, and the first push went into the wire.) */
 export const CAGE_VIEW = -Math.PI / 6;
 /** Where the camera looks when he comes out of a door of these two streets, and which way he faces. */
-export const outOf = (id: "cage" | "gym" | "shore"): { heading: number; yaw: number } => {
-  const heading = id === "shore" ? 0 : -Math.PI / 2;
+export const outOf = (id: "cage" | "gym" | "shore" | "sole"): { heading: number; yaw: number } => {
+  const heading = id === "shore" ? 0 : id === "sole" ? Math.PI / 2 : -Math.PI / 2;
   return { heading, yaw: id === "cage" ? CAGE_VIEW : heading };
 };
 export function walksOn(m: StreetMap) {
@@ -142,19 +142,22 @@ export const HOOPS_ST: StreetMap = {
     { name: "the cream house", x0: -40, x1: -24, z0: -140, z1: -131.5 },
   ],
   posts: [
-    { name: "a lamp", x: -15, z: 6, r: 0.6 },
+    { name: "a lamp", x: -15, z: 8, r: 0.6 },
     { name: "a lamp", x: 15, z: -34, r: 0.6 },
     { name: "a lamp", x: -15, z: -84, r: 0.6 },
     { name: "a palm", x: -15.5, z: -106, r: 0.9 },
     { name: "the bin", ...BIN, r: 0.8 },
     { name: "the street's names", x: -15.6, z: -127, r: 0.3 },
-    { name: "the signpost", x: 8.6, z: -2, r: 0.4 },
+    { name: "the signpost", x: 8.6, z: 9, r: 0.4 },
   ],
   hold: { x0: -19, x1: 23, z1: 46, z0: -152 },
   // (Where Gym Street comes in there is no pavement on the left.)
   y: (x, z) => (x < 0 && z < -101 && z > -128 ? 0 : kerb(x)),
   // (Wide enough for the side its open gate holds him off: from straight down the street he stops 7 ft from it. doors.test.ts.)
-  doors: [{ id: "cage", name: "THE CAGE", x: 22.6, z: -90, r: 7.5 }],
+  doors: [
+    { id: "cage", name: "THE CAGE", x: 22.6, z: -90, r: 7.5 },
+    { id: "sole", name: "SOLE DOCTOR", x: -21.5, z: 3.5, r: 4 },
+  ],
   exits: [{ from: { x0: -33, x1: -26.5, z0: -132, z1: -98 }, to: "gym", at: [0, 27, Math.PI], on: [0, 1] }],
 };
 /** From the corner down to the Shore's court. */

@@ -77,6 +77,10 @@ export interface Outfit {
   hatF?: string;
   shoeX?: string;
   shoeC2?: string;
+  /** Laces in a colour of his own (City's SOLE DOCTOR); none: as the shoe was made. */
+  lace?: string;
+  /** His soles were coloured there too: the shoe's own colour, to go back to. */
+  soleMade?: string;
 }
 const ONE_OF = {
   top: TOPS,
@@ -118,7 +122,7 @@ export function readOutfit(text: string | undefined): Outfit | undefined {
   const out: Record<string, unknown> = {};
   for (const k of [...COLORS, "top", "low", "hat", "topP"]) out[k] = o[k];
   for (const k of ["chain", "wrist", "shoes", "band", "glasses", "socks", "sleeve", "bag", "gloves"] as const) if (known(k)) out[k] = o[k];
-  for (const k of ["wristC", "bandC", "glassC", "sockC", "sleeveC", "bagC", "gloveC", "printC", "shoeC2"]) if (hex(o[k])) out[k] = o[k];
+  for (const k of ["wristC", "bandC", "glassC", "sockC", "sleeveC", "bagC", "gloveC", "printC", "shoeC2", "lace", "soleMade"]) if (hex(o[k])) out[k] = o[k];
   for (const k of ["front", "back", "hatF"]) o[k] = REDRAWN.get(o[k]) ?? o[k];
   for (const [k, l] of Object.entries(PRINTED)) if (o[k] === "none" || l.some((x) => x.v === o[k])) out[k] = o[k];
   // (Switched off, nobody has them: whoever kept or sent them has plain ones.)
@@ -127,7 +131,7 @@ export function readOutfit(text: string | undefined): Outfit | undefined {
   return out as unknown as Outfit;
 }
 /** The outfit as his gear, which every scene already hands to him. */
-export const gearOfOutfit = (o: Outfit): GearPick => ({ ...(o.topX ? { clTopX: o.topX } : {}), ...(o.lowX ? { clLowX: o.lowX } : {}), ...(o.front ? { clFront: o.front } : {}), ...(o.back ? { clBack: o.back } : {}), ...(o.printC ? { clPrintC: o.printC } : {}), ...(o.numX ? { clNumX: o.numX } : {}), ...(o.hatX ? { clHatX: o.hatX } : {}), ...(o.hatF ? { clHatF: o.hatF } : {}), ...(o.shoeX ? { clShoeX: o.shoeX, clShoeC2: o.shoeC2 ?? o.printC ?? o.topA } : {}), ...(o.gloves === "gold" ? { clGlove: GOLD.hex, clGold: "yes" } : o.gloves === "both" ? { clGlove: o.gloveC ?? o.topB } : {}), clTop: o.top, clTopA: o.topA, clTopB: o.topB, clTopP: o.topP, clLow: o.low, clLowA: o.lowA, clLowB: o.lowB, clHat: o.hat, clHatA: o.hatA, clHatB: o.hatB, shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, clNum: o.number ? "yes" : "no", clChain: o.chain ?? "none", clWrist: o.wrist ?? "none", clWristC: o.wristC ?? o.topB, clShoes: o.shoes ?? "plain", band: o.band ?? "none", bandC: o.bandC ?? o.topB, clGlass: o.glasses ?? "none", clGlassC: o.glassC ?? "#15171c", clSleeve: o.sleeve ?? "none", clSleeveC: o.sleeveC ?? o.topB, clBag: o.bag === "yes" && !closed(o.top) ? "yes" : "none", clBagC: o.bagC ?? "#1b1e26", clSockC: o.sockC ?? "#f4f4f2", ...(o.socks === "high" && o.low === "shorts" ? { sock: "high" } : {}) });
+export const gearOfOutfit = (o: Outfit): GearPick => ({ ...((o.lace ?? o.soleMade) ? { clLace: o.lace ?? o.soleMade } : {}), ...(o.topX ? { clTopX: o.topX } : {}), ...(o.lowX ? { clLowX: o.lowX } : {}), ...(o.front ? { clFront: o.front } : {}), ...(o.back ? { clBack: o.back } : {}), ...(o.printC ? { clPrintC: o.printC } : {}), ...(o.numX ? { clNumX: o.numX } : {}), ...(o.hatX ? { clHatX: o.hatX } : {}), ...(o.hatF ? { clHatF: o.hatF } : {}), ...(o.shoeX ? { clShoeX: o.shoeX, clShoeC2: o.shoeC2 ?? o.printC ?? o.topA } : {}), ...(o.gloves === "gold" ? { clGlove: GOLD.hex, clGold: "yes" } : o.gloves === "both" ? { clGlove: o.gloveC ?? o.topB } : {}), clTop: o.top, clTopA: o.topA, clTopB: o.topB, clTopP: o.topP, clLow: o.low, clLowA: o.lowA, clLowB: o.lowB, clHat: o.hat, clHatA: o.hatA, clHatB: o.hatB, shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, clNum: o.number ? "yes" : "no", clChain: o.chain ?? "none", clWrist: o.wrist ?? "none", clWristC: o.wristC ?? o.topB, clShoes: o.shoes ?? "plain", band: o.band ?? "none", bandC: o.bandC ?? o.topB, clGlass: o.glasses ?? "none", clGlassC: o.glassC ?? "#15171c", clSleeve: o.sleeve ?? "none", clSleeveC: o.sleeveC ?? o.topB, clBag: o.bag === "yes" && !closed(o.top) ? "yes" : "none", clBagC: o.bagC ?? "#1b1e26", clSockC: o.sockC ?? "#f4f4f2", ...(o.socks === "high" && o.low === "shorts" ? { sock: "high" } : {}) });
 
 /** The pieces that are here, by size of player. Each is a small file of its own. */
 const packs: Record<string, Shaped>[] = [{}, {}, {}];
@@ -522,7 +526,7 @@ float ribs( float a, float fine ) { float w = inkPx * fine; return mix( mix( 0.8
  * clothX, L, H, S: the pattern of his top, his legs, his hat and his shoes (cell, how big, 1 = laid on him once, 2 = only side by side, and where its
  * middle is), or a form it works out itself (-2, which one, and two heights). clothF, clothK: the drawings (cell, how wide, where its middle is).
  */
-uniform sampler2D clothT; uniform vec4 clothX, clothL, clothH, clothS, clothF, clothK, clothB; uniform mat3 clothXC, clothLC, clothHC, clothSC; uniform vec3 printD, printL;
+uniform sampler2D clothT; uniform vec4 clothX, clothL, clothH, clothS, clothF, clothK, clothB; uniform mat3 clothXC, clothLC, clothHC, clothSC; uniform vec3 printD, printL; uniform vec3 laceC; uniform float laceOn;
 vec3 layers( vec3 col, float cell, vec2 p, float wide, mat3 ink ) {
   float per = inkPx * 128.0 / wide; vec3 t = textureLod( clothT, ( vec2( mod( cell, ${ART_COLS}.0 ), floor( cell / ${ART_COLS}.0 ) ) + p ) / vec2( ${ART_COLS}.0, 10.0 ), clamp( log2( max( per, 1e-4 ) ), 0.0, 3.0 ) ).rgb;
   float e = clamp( per * 0.045, 0.012, 0.45 ); vec3 m = smoothstep( 0.5 - e, 0.5 + e, t );
@@ -641,7 +645,7 @@ const BODY_GLSL = `else if ( kind >= ${Math.min(...Object.values(KINDS))} && kin
       at = high ? y - 0.6 * z : z; d3 = y - ( high ? 0.0325 : 0.0425 ) - 0.010 * turnUp; d4 = y - ( high ? 0.0085 : 0.0135 ); if ( y > ( high ? 0.158 : 0.084 ) ) d5 = hole; rough = y < 0.036 ? 0.55 : 0.38;
     }
     // (Between two laces it is the shoe, darker.)
-    if ( laced ) { d2 = ( abs( fract( at * per ) - 0.5 ) - gap1 ) / per; col = shoeC * 0.55; d0 = d1 = 9.0; }
+    if ( laced ) { d2 = ( abs( fract( at * per ) - 0.5 ) - gap1 ) / per; col = shoeC * 0.55; d0 = d1 = 9.0; if ( laceOn > 0.5 ) c2 = laceC; }
   } else if ( kind == ${KINDS.slides} ) {
     // (The sock is what stands out furthest there: the same round shapes it was made of, so its edge is a clean line and not the corners'.)
     vec3 q1 = vec3( ax - 0.113, r.yz ), k = ( q1 - vec3( 0.0, 0.048, 0.088 ) ) / vec3( 0.0365, 0.023, 0.054 ); float foot = ( length( k ) - 1.0 ) * 0.029;
@@ -748,6 +752,7 @@ function printed(gear: GearPick) {
     clothXC: { value: xc }, clothLC: { value: lc }, clothHC: { value: hc }, clothSC: { value: sc },
     numX: { value: Math.max(0, NUMBERS.findIndex((n) => n.v === gear["clNumX"])) },
     // (A number in two colors shows two of them, also before a third one is picked.)
+    laceC: { value: color(gear["clLace"], "#f4f4f2") }, laceOn: { value: gear["clLace"] ? 1 : 0 },
     printC: { value: (gear["clNumX"] ?? "solid") !== "solid" && showsNumber(gear) && b.equals(c) ? second : c }, printD: { value: second }, printL: { value: new THREE.Color("#14161b") },
   };
 }
@@ -790,7 +795,7 @@ export function needsOf(gear: GearPick): string[] {
 export function paintFor(needs: Iterable<string> | "all"): Paint {
   const all = needs === "all";
   const has = new Set(all ? [] : needs);
-  const key = `street-17-${all ? "all" : [...has].sort().join(".")}`;
+  const key = `street-18-${all ? "all" : [...has].sort().join(".")}`;
   const had = texts.get(key);
   if (had) return had;
   const on = (k: string) => all || has.has(k);
