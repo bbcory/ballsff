@@ -8,6 +8,8 @@ import { makeRng, mixSeed } from "@/lib/games/rng";
 
 export const WIN_JOB_NBA = { on: true };
 export const winJobNew = (): boolean => WIN_JOB_NBA.on && arcadeOn();
+/** This career has it: one that signed with the switch on (nobody already in college gets it). */
+export const jobOpen = (w: { short?: boolean; job?: boolean }): boolean => winJobNew() && !!w.short && !!w.job;
 
 /** Teams this far apart (program strength) and the game is over early. */
 export const DECIDED = 12;

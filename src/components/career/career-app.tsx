@@ -448,7 +448,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         const done = held?.finishNight(askFor(kit, save, t.id, "sim", earn));
         if (done) {
           const out = finishGame(kit, save, t.id, done.ask, done.result, { show: !!arcade });
-          if (sport === "nba") dropNight();
+          if (sport === "nba") dropNight(nightOf(done.ask));
           set(out.save);
           setTodo(null);
           setAfter({ ask: done.ask, result: done.result, out, fans: save.story.followers });
