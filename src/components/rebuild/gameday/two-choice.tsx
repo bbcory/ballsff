@@ -10,18 +10,19 @@ export function TwoChoice({ kit, who, lead, q, left, header, onKick, onGo }: { k
     <>
       <FourthBackdrop kit={kit} yl={80} who={who} />
       <div className="relative z-10">{header}</div>
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-        <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border border-white/15 bg-background/80 p-4 backdrop-blur-md">
-          <div className="font-display text-3xl uppercase leading-none">One or two?</div>
-          <div className="text-sm text-muted-foreground">{tryAdvice(lead, q, left)}</div>
-          <div className="grid w-full grid-cols-2 gap-2">
-            <button type="button" onClick={onKick} className={`h-14 rounded-xl text-base font-semibold ${go ? small : big}`}>
-              Kick
-            </button>
-            <button type="button" onClick={onGo} className={`h-14 rounded-xl text-base font-semibold ${go ? big : small}`}>
-              Go for two
-            </button>
+      {/* (Low, and right under the score: the man who waits for it stands in the middle of the picture.) */}
+      <div className="relative z-10 mt-2 flex justify-center px-3">
+        <div className="flex w-full max-w-xl items-center gap-3 rounded-xl border border-white/15 bg-background/85 py-2 pl-4 pr-2 backdrop-blur-md">
+          <div className="min-w-0 flex-1 text-left">
+            <div className="font-display text-2xl uppercase leading-none">One or two?</div>
+            <div className="mt-1 text-[13px] leading-tight text-muted-foreground">{tryAdvice(lead, q, left)}</div>
           </div>
+          <button type="button" onClick={onKick} className={`h-12 shrink-0 rounded-lg px-6 text-[15px] font-semibold ${go ? small : big}`}>
+            Kick
+          </button>
+          <button type="button" onClick={onGo} className={`h-12 shrink-0 rounded-lg px-4 text-[15px] font-semibold ${go ? big : small}`}>
+            Go for two
+          </button>
         </div>
       </div>
     </>
