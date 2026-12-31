@@ -3,7 +3,7 @@
  * (hoops.ts) and fetched only then. The shoe itself: sole-shoe.ts. The rules: sole.ts.
  */
 import * as THREE from "three";
-import { keepOutfit, myOutfit } from "@/components/park/clothes/mine";
+import { wearKept } from "./shop-buy";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -192,7 +192,7 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     says.style.cssText = "position:absolute;left:16px;right:16px;bottom:18%;padding:14px;border-radius:14px;background:#fffdf6;color:#1b2740;text-align:center;font:800 18px system-ui,sans-serif";
     says.textContent = DOCTOR_SAYS[Math.floor(Math.random() * DOCTOR_SAYS.length)]!;
     // (Kept in the closet first: a phone that cuts off here has them on the next time.)
-    keepOutfit(painted(myOutfit()));
+    void wearKept(painted);
     const dressed = town.shoes?.(painted);
     void Promise.all([dressed, new Promise((ok) => setTimeout(ok, 1400))]).catch(() => undefined).finally(() => (close(), out()));
   };
