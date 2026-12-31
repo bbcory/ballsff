@@ -87,7 +87,7 @@ export function strengthGuess(pl: Pick<PPlayer, "ht" | "wt" | "a">): number {
  * The harder trial (CareerRules `tough`): how free a big man has to be for a pass inside `near` feet of the rim, and after `cap` points by
  * hand in one game, how free he has to be anywhere before anybody forces it to him. (Loose numbers: the counts try others.)
  */
-export const FEED = { near: 10, room: 0.1, cap: 10, hot: 0.4, /** Past this share of his side's shots (in this stretch) it takes a wide-open look. 1: no limit. */ share: 1 };
+export const FEED = { near: 10, room: 0.1, cap: 10, hot: 0.4, /** Past this share of his side's shots (in this stretch) it takes a wide-open look. 1: no limit. */ share: 0.35 };
 /**
  * The harder trial's help from the weak side: with a big man inside `near` feet of the rim, a second defender stands `off` feet in front
  * of him on the rim's side (as far of the way there as the other team is good). `shut`: nobody forces it to him past that second body,
