@@ -887,11 +887,14 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const stop = () => (looks = -1);
     for (const e of ["pointerdown", "keydown"] as const) window.addEventListener(e, stop, { once: true, capture: true });
   };
+  /** Where he came in with his back to the games, while he still stands so: the word at the top says where they are. Null: he has turned or gone. */
+  let lost: [number, number] | null = null;
   const stride = (dt: number, t: number) => {
     const u = now.you;
     if (!u) return;
     if (!me.set) {
       [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
+      if (town.on && !town.elsewhere) lost = [me.x, me.z];
     }
     edgesStand();
     skate?.shows(!telling && !me.shop, me, me.speed);
@@ -975,7 +978,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (door === "PACK DAY") void packReady().catch(() => undefined);
     if (door === "FRESH CUTS" && !cutsAsked) (cutsAsked = true), cutsAhead(wear);
     // (At the rail by the sea one looks for PACK DAY: it is along to the left.)
-    const on = !door && me.z < STREET.bounds.z0 + 4 && me.x > -10 && me.x < 8 && Math.cos(me.heading) < -0.5 ? (town.on ? "PACK DAY · to your left   |   GAMES · turn around" : "PACK DAY · to your left") : town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false, shut === "long") : "";
+    // (Turned, by the camera, or some steps on: he has seen for himself.)
+    if (lost && (Math.cos(me.yaw) > -0.5 || Math.hypot(me.x - lost[0], me.z - lost[1]) > 6)) lost = null;
+    const on = !door && lost ? "GAMES · turn around" : !door && me.z < STREET.bounds.z0 + 4 && me.x > -10 && me.x < 8 && Math.cos(me.heading) < -0.5 ? (town.on ? "PACK DAY · to your left   |   GAMES · turn around" : "PACK DAY · to your left") : town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false, shut === "long") : "";
     const to = town.on ? heads(me.x, me.z, me.heading, skate?.on ? skate.speed : undefined) : null;
     // (The other streets are only fetched and built for somebody who walks up toward them.)
     if (to) town.fetch?.(to);
@@ -1000,7 +1005,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       sign.style.opacity = door || on ? "1" : "0";
       // (Where the street goes on is said for three seconds and goes: a door's sign stays.)
       clearTimeout(told);
-      if (!door && on) told = window.setTimeout(() => (sign.style.opacity = "0"), 3000);
+      if (!door && on && !lost) told = window.setTimeout(() => (sign.style.opacity = "0"), 3000);
     }
     // In by a door only when he goes AT it: facing it, a quarter of a second.
     // (On the board it is the thumb that says which way he goes: the board comes round wide, and its nose was seldom square to the door.)
