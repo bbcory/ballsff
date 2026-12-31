@@ -43,6 +43,24 @@ export function schoolFacts(sport: CareerSport, seed: number, ab: string, pull: 
 }
 export const factsLine = (f: SchoolFacts): string =>
   `${f.seats.toLocaleString("en-US")} seats · ${f.tv ? `${f.tv} of ${f.games} games on TV` : "no games on TV"} · ${f.won}-${f.lost} last season · ${f.drafted} drafted in five years`;
+/** Four tiles for each school on a list, always in the same order; the best of each is marked (none when they all match). */
+export function factTiles(list: readonly SchoolFacts[]) {
+  const rows = [
+    { t: "Seats", n: (f: SchoolFacts) => f.seats, v: (f: SchoolFacts) => f.seats.toLocaleString("en-US") },
+    { t: "TV games", n: (f: SchoolFacts) => f.tv, v: (f: SchoolFacts) => `${f.tv} of ${f.games}` },
+    { t: "Last season", n: (f: SchoolFacts) => f.won - f.lost, v: (f: SchoolFacts) => `${f.won}-${f.lost}` },
+    { t: "Drafted", n: (f: SchoolFacts) => f.drafted, v: (f: SchoolFacts) => String(f.drafted) },
+  ];
+  const span = rows.map((r) => ({ top: Math.max(...list.map(r.n)), low: Math.min(...list.map(r.n)) }));
+  return list.map((f) => rows.map((r, i) => ({ t: r.t, v: r.v(f), ...(r.n(f) === span[i]!.top && span[i]!.top > span[i]!.low ? { best: true } : {}) })));
+}
+/** Those tiles put on the options that are schools (`factsOf` says which); the others are left as they are. */
+export function withTiles<T extends { id: string }>(options: T[], factsOf: (id: string) => SchoolFacts | undefined) {
+  const got = options.map((o) => factsOf(o.id));
+  const tiles = factTiles(got.filter((f): f is SchoolFacts => !!f));
+  let n = 0;
+  return options.map((o, i) => (got[i] ? { ...o, tiles: tiles[n++]! } : o));
+}
 /** Said once wherever the numbers are. */
 export const MADE_UP = "Seats, TV games, records and draft counts are made up for your career.";
 

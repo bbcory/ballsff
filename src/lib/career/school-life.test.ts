@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { factsLine, nextSay, schoolFacts, sizeOf, tvFans, tvOf } from "./school-life";
+import { factsLine, nextSay, withTiles, schoolFacts, sizeOf, tvFans, tvOf } from "./school-life";
 
 describe("elite and small schools", () => {
   it("makes numbers that fit the size, the same every time", () => {
@@ -13,6 +13,15 @@ describe("elite and small schools", () => {
         expect(little.lost).toBeGreaterThan(0);
       }
     expect(factsLine({ seats: 18300, tv: 0, games: 12, won: 4, lost: 9, drafted: 1 })).toBe("18,300 seats · no games on TV · 4-9 last season · 1 drafted in five years");
+  });
+  it("sets schools side by side and marks the best of each", () => {
+    const f = (seats: number, tv: number, won: number, drafted: number) => ({ seats, tv, games: 12, won, lost: 13 - won, drafted });
+    const by: Record<string, ReturnType<typeof f>> = { A: f(50000, 4, 7, 8), B: f(45000, 8, 9, 8) };
+    const [a, b, done] = withTiles([{ id: "A" }, { id: "B" }, { id: "done" }], (id) => by[id]) as { tiles?: { v: string; best?: boolean }[] }[];
+    expect(a!.tiles!.map((x) => x.v)).toEqual(["50,000", "4 of 12", "7-6", "8"]);
+    expect(a!.tiles!.map((x) => !!x.best)).toEqual([true, false, false, false]);
+    expect(b!.tiles!.map((x) => !!x.best)).toEqual([false, true, true, false]);
+    expect(done!.tiles).toBeUndefined();
   });
   it("puts the big ones on national TV far more often, and always in the playoffs", () => {
     const share = (a: number, b: number) => Array.from({ length: 400 }, (_, i) => tvOf("nfl", 3, `g${i}`, a, b, false)).filter((t) => t === "national").length / 400;
