@@ -723,16 +723,17 @@ export function PlayField({
     coming.current = arcadeOn();
     void Promise.all([import("./stage3d").then((m) => m.stageReady().then(() => m)), import("./overlay3d")])
       .then(([m, o]) => {
-        coming.current = false;
-        if (dead || !glCanvas.current || !m.canStage()) return;
+        // (New look: still on its way until the men are made, so the cover stays over it.)
+        if (dead || !glCanvas.current || !m.canStage()) return void (coming.current = false);
         lent = m.borrowStage(glCanvas.current);
         const { stage: st } = lent, up = () => {
+          coming.current = false;
           swap.current = soon.current = null;
           stage.current = st;
           over.current = o.drawOverlay3d;
           sizeRef.current();
         };
-        if (arcadeOn()) return up();
+        // (Both looks: the men are made one at a time behind the cover. In the new look they were all made in the first picture, and the screen stood still.)
         soon.current = st;
         sizeRef.current();
         const c9 = () => cb.current.career;
