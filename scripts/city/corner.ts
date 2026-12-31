@@ -74,7 +74,7 @@ import { drawnOnly } from "./drawn";
 import { Body } from "./you-body";
 import { Aside, Loop, touching, SOMEBODY } from "./strollers";
 import { him, says as saysNow } from "./notice";
-import { BODY, type Box2, CAM, free, outView, putAt, SEAT, ROOMS, doorAt, goes, groundY, paceOf, press, pressing, roomAt, turnTo, walk, STREET, type Post, type Room, type Ground } from "./walk-map";
+import { BODY, type Box2, CAM, free, outView, putAt, SEAT, ROOMS, doorAt, goes, groundY, paceOf, press, pressing, waited, roomAt, turnTo, walk, STREET, type Post, type Room, type Ground } from "./walk-map";
 import { MORE } from "./crowd-full";
 import { fullOf, nearFar } from "./near-far";
 import { FULL, NEAR } from "./people";
@@ -86,6 +86,7 @@ import { didToday, heardToday } from "@/lib/city/coins";
 import { buyAndWear, isOwned, wearKept } from "./shop-buy";
 import { buyLabel, buyLook } from "./buy-button";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, waiter, wayTo, within as tellWithin } from "./town";
+import { across as gateAcross, gate, ungate } from "./road-gate";
 /** Feet more round everybody for him on the skateboard. */
 const BOARD_ROOM = 0.7;
 /** And round what is parked at the kerb: the board is longer than he is, and its nose went into the bike and the scooter. */
@@ -198,10 +199,155 @@ let kept: Stand["you"];
 let shared: CornerOf["shared"];
 /** The first Coral Street of this page has been begun. */
 let opened = false;
+/** A start elsewhere, and Coral Street has not stood yet. */
+let unmade = false;
+/** DRIP SHOP's keeper, and what she wears: said before anybody is painted, or clothes that turn up later make a second shader of the people's (2.4 s). */
+const KEEPER_LIKE = [...FULL, ...NEAR].find((p) => p.id === "city-renata")!;
+const KEEPER_WEARS: Outfit = { ...KEEPER_LIKE.day, top: "hoodie", topA: "#1f8f95", topB: "#f3e6cc", low: "jeans", lowA: "#27324f", lowB: "#f0b84a", hat: "beanie", hatA: "#e8735a", hatB: "#f3e6cc" };
+type Him = Awaited<ReturnType<typeof makeHim>>;
+/** The one he made, read and ready to be dressed. */
+const makeHim = async () => {
+  own = await cityYou();
+  // (The closet's clothes: what they wear in Park.)
+  wear = own.wear;
+  await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
+  const ap = appearanceOf({ id: "city-you", ht: own.ht, wt: own.wt, ...(own.look ? { look: own.look } : {}) } as Parameters<typeof appearanceOf>[0]);
+  const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: own.num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
+  const d = new Drive();
+  /** Him, in what he has on now. */
+  const dressed = () => {
+    const a = new Athlete(6.5, ap.build, "arcade", true);
+    const style = <T,>(list: typeof CUTS, id: string) => list.find((c) => c.id === id)!.style as T;
+    // (His own hair colour stays, as in the chair.)
+    const tone = own?.look?.hero?.hair?.color ?? "#1d1512";
+    const as = barber ? { ...ap, hair: { style: style<typeof ap.hair.style>(CUTS, barber.hair), color: tone }, face: { style: style<typeof ap.face.style>(CHIN, barber.beard), color: tone } } : ap;
+    // (In one town only what he has on is in his paint: everything there is took the chip six seconds.)
+    const m = withPaint(town.on ? [wear] : "all", () => makeHero(a, { ap: as, build: ap.build, gear: gearOfOutfit(wear), kit: { ...kit, shoe: wear.shoe, accent: wear.shoeB, sole: wear.sole }, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
+    // (Walking, nothing is held: his own legs take him.)
+    if (!walking) a.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
+    for (let i = 0; i < 90; i++) {
+      a.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
+      a.finish(d, 1 / 60, i === 0);
+    }
+    coat(a.root);
+    return [a, m] as const;
+  };
+  return { dressed, d };
+};
+/** Him as he stands and walks: on the street that stands first, and from there into every other. */
+function standing(dressed: Him["dressed"], first: ReturnType<Him["dressed"]>, [x, y, z, turn]: [number, number, number, number], night: boolean, scene: THREE.Scene, sees: () => [THREE.PerspectiveCamera, THREE.WebGLRenderTarget | null], his: <T extends { dispose(): void }>(o: T) => T): NonNullable<Stand["you"]> {
+  let [ath, man] = first;
+  his({ dispose: () => man.dispose() });
+  ath.root.position.set(x, y, z);
+  ath.root.rotation.y = turn;
+  ath.root.updateMatrixWorld(true);
+  const dark = shadowOf(x, z, night, his);
+  scene.add(ath.root, dark);
+  takesSun(ath.root);
+  sunHim(ath.root, ath.bones);
+  let body = new Body(ath);
+  let home = scene;
+  return {
+    into: (s) => void (home = s).add(ath.root, dark),
+    body: () => ath,
+    hands: () => body,
+    at: [x, y, z, turn],
+    put(px, py, pz, heading) {
+      ath.root.position.set(px, py, pz);
+      ath.root.rotation.y = heading;
+      dark.position.set(px, py + 0.06, pz);
+    },
+    step: (dt, speed) => body.step(dt, speed),
+    // What he has on has changed: made again in it, where he stands.
+    async dress() {
+      await loadStreet(1, piecesOf(wear)).then(loadPrints);
+      const [a, m] = dressed();
+      a.root.position.copy(ath.root.position);
+      a.root.rotation.y = ath.root.rotation.y;
+      a.root.updateMatrixWorld(true);
+      takesSun(a.root);
+      sunHim(a.root, a.bones);
+      // (His body before the link: it adds the moving cloth to his shader.)
+      const b = new Body(a);
+      // (Linked while the old one still holds its shader: with the last of a kind gone it would be worked out again, a second and more.)
+      const [cam, target] = sees();
+      await shadersOf(r, target, a.root, cam, home);
+      home.remove(ath.root);
+      man.dispose();
+      home.add(a.root);
+      [ath, man, body] = [a, m, b];
+    },
+  };
+}
+/**
+ * A start on another street: nobody sees Coral Street, so nothing of it is made before he can walk. Only he, the camera and the picture that every street
+ * is drawn with; the street itself is put up behind play (town.coral.build, asked for by hoops.ts), and the way to it opens when it stands.
+ */
+async function hollow(night: boolean): Promise<Stand> {
+  const scene = new THREE.Scene();
+  scene.environment = env;
+  // (The lights a street has, so that his paint is the one he walks in.)
+  scene.add(new THREE.DirectionalLight(), new THREE.DirectionalLight(), new THREE.HemisphereLight());
+  const cam = new THREE.PerspectiveCamera(38, W / Ht, 0.5, 9000);
+  const picture = town.picture ?? (Picture.can(r) ? graded(new Picture(PHONE ? 2 : 4, FINISH)) : null);
+  Object.assign(town, { picture, scene });
+  wardrobe.who = [...FULL, ...NEAR, ...MORE].map((p) => (night ? p.night : p.day)).concat(KEEPER_WEARS);
+  if (walking && q.get("man") !== "0")
+    try {
+      const { dressed } = await makeHim();
+      kept = standing(dressed, dressed(), [0, 0, 0, Math.PI], night, scene, () => [cam, picture?.target ?? null], <T,>(o: T) => o);
+      stats["man"] = "there";
+    } catch (e) {
+      tell("the player: " + String((e as Error)?.stack ?? e).slice(0, 400));
+      stats["man"] = "failed";
+    }
+  town.mark("he himself");
+  await readCareer();
+  const nothing = () => {};
+  return {
+    night,
+    scene,
+    draw: nothing,
+    move: nothing,
+    frame() {
+      r.setSize(W, Ht);
+      cam.aspect = W / Ht;
+      cam.updateProjectionMatrix();
+      picture?.resize(r);
+    },
+    ...(kept ? { you: kept } : {}),
+    view: nothing,
+    screen: () => null,
+    voices: () => [],
+    home: () => null,
+    hide: nothing,
+    clear: nothing,
+    inside: nothing,
+    ray: () => new THREE.Ray(),
+    street: nothing,
+    people: [],
+    others: [],
+    walkers: () => [],
+    gone: nothing,
+    ready: () => Promise.resolve(),
+    // (His own only: asked for ahead of his first picture, by the light and into the buffer he is drawn with.)
+    shaders() {
+      softly(scene);
+      if (!night) takesSun(scene);
+      return shadersOf(r, picture?.target ?? null, scene, cam, scene);
+    },
+    ahead: () => Promise.resolve(),
+    later: () => Promise.resolve(),
+  };
+}
 async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand> {
-  // (A start on another street: the cover does not wait for this one's people, who come after it.)
+  // (A start on another street: this one is not made until he can walk, and then behind play.)
   const elsewhere = town.on && !rest && !opened && (q.has("at") || q.has("place"));
+  /** It was not made at the start and is now: its people are waited for, so that it is whole when its way opens. */
+  const behind = !!rest && unmade;
   opened = true;
+  if (elsewhere) unmade = true;
+  if (elsewhere) return hollow(night);
   /** Taken down: whoever was still to come is not made. */
   let dead = false;
   const trash: { dispose(): void }[] = [];
@@ -219,34 +365,6 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   /** As the page opens, under the cover: a picture between two heavy things, so its bar moves. */
   const breathe = () => new Promise<void>((ok) => void requestAnimationFrame(() => ok()));
   const waits = town.on && !rest, jobs: ((rest: () => Promise<void>) => Promise<void>)[] = [];
-  const makeHim = async () => {
-    own = await cityYou();
-    // (The closet's clothes: what they wear in Park.)
-    wear = own.wear;
-    await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
-    const ap = appearanceOf({ id: "city-you", ht: own.ht, wt: own.wt, ...(own.look ? { look: own.look } : {}) } as Parameters<typeof appearanceOf>[0]);
-    const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: own.num, name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
-    const d = new Drive();
-    /** Him, in what he has on now. */
-    const dressed = () => {
-      const a = new Athlete(6.5, ap.build, "arcade", true);
-      const style = <T,>(list: typeof CUTS, id: string) => list.find((c) => c.id === id)!.style as T;
-      // (His own hair colour stays, as in the chair.)
-      const tone = own?.look?.hero?.hair?.color ?? "#1d1512";
-      const as = barber ? { ...ap, hair: { style: style<typeof ap.hair.style>(CUTS, barber.hair), color: tone }, face: { style: style<typeof ap.face.style>(CHIN, barber.beard), color: tone } } : ap;
-      // (In one town only what he has on is in his paint: everything there is took the chip six seconds.)
-      const m = withPaint(town.on ? [wear] : "all", () => makeHero(a, { ap: as, build: ap.build, gear: gearOfOutfit(wear), kit: { ...kit, shoe: wear.shoe, accent: wear.shoeB, sole: wear.sole }, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
-      // (Walking, nothing is held: his own legs take him.)
-      if (!walking) a.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
-      for (let i = 0; i < 90; i++) {
-        a.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: i === 0, clock: i / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
-        a.finish(d, 1 / 60, i === 0);
-      }
-      coat(a.root);
-      return [a, m] as const;
-    };
-    return { dressed, d };
-  };
   // (In one town, as it opens: he is made first, and the chip gets his paint ready while the street is built. In the same light and the same kind of
   // buffer as he will stand in, or it would be another paint.)
   let early: ReturnType<typeof makeHim> | null = null, firstOf: ReturnType<Awaited<ReturnType<typeof makeHim>>["dressed"]> | null = null;
@@ -269,12 +387,12 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   await readCareer();
   if (town.on && !shared) {
     const m = await import("./hoops-sheets");
-    const rest = waits ? sliced(0) : () => Promise.resolve();
-    await rest();
+    const pieces = rest ?? (waits ? sliced(0) : () => Promise.resolve());
+    await pieces();
     const all = m.sheets();
-    await rest();
+    await pieces();
     const up = m.textures(Math.min(8, r.capabilities.getMaxAnisotropy()));
-    await rest();
+    await pieces();
     shared = { sheet: all.sheet, holes: all.holes, L: all.L, K: all.K, tex: [up.walls, up.cuts] };
   }
   town.mark("walls and signs are painted");
@@ -317,52 +435,23 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   else if (q.get("man") !== "0")
     try {
       const { dressed } = await (early ?? makeHim());
-      let [ath, man] = firstOf ?? dressed();
-      const his = town.on ? <T,>(o: T) => o : keep;
-      his({ dispose: () => man.dispose() });
-      const [x, y, z, turn] = place.spots["you"]!;
-      ath.root.position.set(x, y, z);
-      ath.root.rotation.y = turn;
-      ath.root.updateMatrixWorld(true);
-      const dark = shadowOf(x, z, night, his);
-      scene.add(ath.root, dark);
-      takesSun(ath.root);
-      sunHim(ath.root, ath.bones);
+      const first = firstOf ?? dressed();
       if (walking) {
-        let body = new Body(ath);
-        let home = scene;
-        you = {
-          into: (s) => void (home = s).add(ath.root, dark),
-          body: () => ath,
-          hands: () => body,
-          at: [x, y, z, turn],
-          put(px, py, pz, heading) {
-            ath.root.position.set(px, py, pz);
-            ath.root.rotation.y = heading;
-            dark.position.set(px, py + 0.06, pz);
-          },
-          step: (dt, speed) => body.step(dt, speed),
-          // What he has on has changed: made again in it, where he stands.
-          async dress() {
-            await loadStreet(1, piecesOf(wear)).then(loadPrints);
-            const [a, m] = dressed();
-            a.root.position.copy(ath.root.position);
-            a.root.rotation.y = ath.root.rotation.y;
-            a.root.updateMatrixWorld(true);
-            takesSun(a.root);
-            sunHim(a.root, a.bones);
-            // (His body before the link: it adds the moving cloth to his shader.)
-            const b = new Body(a);
-            // (Linked while the old one still holds its shader: with the last of a kind gone it would be worked out again, a second and more.)
-            await shadersOf(r, picture?.target ?? null, a.root, cam, scene);
-            home.remove(ath.root);
-            man.dispose();
-            home.add(a.root);
-            [ath, man, body] = [a, m, b];
-          },
-        };
+        you = standing(dressed, first, place.spots["you"]!, night, scene, () => [cam, picture?.target ?? null], town.on ? <T,>(o: T) => o : keep);
         if (town.on) kept = you;
-      } else both("you", ath.root, dark);
+      } else {
+        const [ath, man] = first;
+        keep({ dispose: () => man.dispose() });
+        const [x, y, z, turn] = place.spots["you"]!;
+        ath.root.position.set(x, y, z);
+        ath.root.rotation.y = turn;
+        ath.root.updateMatrixWorld(true);
+        const dark = shadowOf(x, z, night, keep);
+        scene.add(ath.root, dark);
+        takesSun(ath.root);
+        sunHim(ath.root, ath.bones);
+        both("you", ath.root, dark);
+      }
       stats["man"] = "there";
     } catch (e) {
       tell("the player: " + String((e as Error)?.stack ?? e).slice(0, 400));
@@ -378,16 +467,14 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   // on his way home, Renata and Moe laughing outside the shoe store, Mrs. Pell with Biscuit.
   // (In one town, as the page opens: he can walk first, and they come one after the other. `later`.)
   // The shop's keeper is dressed here, before anybody is painted: clothes that turn up later make a second shader of the people's (2.4 s).
-  const like = [...FULL, ...NEAR].find((p) => p.id === "city-renata")!;
-  const fit: Outfit = { ...like.day, top: "hoodie", topA: "#1f8f95", topB: "#f3e6cc", low: "jeans", lowA: "#27324f", lowB: "#f0b84a", hat: "beanie", hatA: "#e8735a", hatB: "#f3e6cc" };
   const walking3 = () => place.swaps.map((q) => fullOf(q.look, night, q.box));
   const eight = async (rest?: () => Promise<void>) => {
     [home, jersey] = [await cityHome(), await cityJersey()];
-    if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3(), ...fans()].map((p) => (night ? p.night : p.day)).concat(fit);
+    if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3(), ...fans()].map((p) => (night ? p.night : p.day)).concat(KEEPER_WEARS);
     try {
       await rest?.();
       // (Only what these eight wear, by day or by night, and only the two builds they are made in: nothing else is asked for.)
-      await loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE, ...walking3(), ...fans()].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])).concat(piecesOf(fit)))]);
+      await loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE, ...walking3(), ...fans()].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])).concat(piecesOf(KEEPER_WEARS)))]);
       const where = place.spots;
       // (The two furthest off take the lightest build.)
       const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
@@ -525,25 +612,10 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       stats["four"] = "failed";
     }
   };
-  if (q.get("four") !== "0" && elsewhere) {
-    // (What they wear is said now, as before: said later, the people's shader would be made a second time.)
-    wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3(), ...fans()].map((p) => (night ? p.night : p.day)).concat(fit);
-    let coming: Promise<void> | null = null;
-    const bring = () =>
-      (coming ??= eight(breathe)
-        .then(async () => {
-          if (dead) return;
-          // (Their shaders are asked for here, not at the first picture of them.)
-          if (!night) (softly(scene), takesSun(scene));
-          await shadersOf(r, picture?.target ?? null, scene, cam, scene);
-        })
-        .catch((e: unknown) => tell("the eight: " + String(e)))
-        .then(() => void (town.folk === bring && (town.folk = undefined))));
-    town.folk = bring;
-  } else if (q.get("four") !== "0") {
+  if (q.get("four") !== "0") {
     const made = eight(rest ?? (waits ? breathe : undefined));
     // (Nobody appears beside him: the town opens once they are made. Only a download that hangs is not waited for: cover.ts.)
-    await (town.on ? Promise.race([made, new Promise<void>((ok) => setTimeout(ok, Math.max(0, COVER_MOST - performance.now())))]) : made);
+    await (town.on ? Promise.race([made, new Promise<void>((ok) => setTimeout(ok, behind ? COVER_MOST : Math.max(0, COVER_MOST - performance.now())))]) : made);
   }
 
   // DRIP SHOP's room, well off the street: drawn only while he is in it, the street only while he is not.
@@ -556,10 +628,10 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     const keeper = async (rest?: () => Promise<void>) => {
     try {
       // Somebody behind the counter: Dot, who knows what came in this week.
-      await loadStreet(1, piecesOf(fit)).then(loadPrints);
-      const { skirt: _s, earrings: _e, from: _f, ...plain } = like as typeof like & { skirt?: unknown; earrings?: unknown };
+      await loadStreet(1, piecesOf(KEEPER_WEARS)).then(loadPrints);
+      const { skirt: _s, earrings: _e, from: _f, ...plain } = KEEPER_LIKE as typeof KEEPER_LIKE & { skirt?: unknown; earrings?: unknown };
       await rest?.();
-      const dot = alive({ ...plain, id: "city-dot", name: "Dot", size: 0.95, day: fit, night: fit, pose: "i_tall", holds: null } as typeof like, false, 1, 0);
+      const dot = alive({ ...plain, id: "city-dot", name: "Dot", size: 0.95, day: KEEPER_WEARS, night: KEEPER_WEARS, pose: "i_tall", holds: null } as typeof KEEPER_LIKE, false, 1, 0);
       keep({ dispose: dot.gone });
       dot.ath.root.position.set(6.3, 0, -16.7);
       dot.ath.root.rotation.y = 0;
@@ -595,6 +667,38 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   Object.assign(window, { LATE: () => place.comings.late(daylight.n.value > 0.5), HOUR: () => clock.hour });
   const shades = new Shades(street), spot = new THREE.Vector3();
   keep({ dispose: () => shades.gone() });
+  /**
+   * Every shape up to the graphics chip before the first picture, a few at a time: all of them with that one picture held the page. Drawn into a speck of a
+   * picture of the same kind as the screen's (the same shaders), which nobody sees: the screen goes on showing where he is.
+   */
+  const sent = async (like: THREE.WebGLRenderTarget, rest: () => Promise<void>) => {
+    const speck = new THREE.WebGLRenderTarget(4, 4, { type: like.texture.type, samples: like.samples });
+    // (By layers, not by hiding: a shape hidden would take what hangs on it with it. The lights are on the layer too, or the shaders would be others.)
+    const LAYER = 31, mask = cam.layers.mask;
+    const shapes: THREE.Mesh[] = [], lights: THREE.Object3D[] = [];
+    scene.traverseVisible((o) => ((o as THREE.Mesh).geometry ? void shapes.push(o as THREE.Mesh) : (o as THREE.Light).isLight ? void lights.push(o) : undefined));
+    for (const o of lights) o.layers.enable(LAYER);
+    for (let i = 0; i < shapes.length; ) {
+      const some: [THREE.Mesh, boolean][] = [];
+      // (So many points at a time: one large shape goes by itself.)
+      for (let points = 0; i < shapes.length && points < 30000; i++) {
+        const o = shapes[i]!;
+        points += o.geometry.attributes["position"]?.count ?? 0;
+        some.push([o, o.frustumCulled]);
+        o.layers.enable(LAYER);
+        o.frustumCulled = false;
+      }
+      cam.layers.set(LAYER);
+      r.setRenderTarget(speck);
+      r.render(scene, cam);
+      r.setRenderTarget(null);
+      cam.layers.mask = mask;
+      for (const [o, culled] of some) (o.layers.disable(LAYER), (o.frustumCulled = culled));
+      await rest();
+    }
+    for (const o of lights) o.layers.disable(LAYER);
+    speck.dispose();
+  };
   const draw = () => {
     shades.sync();
     r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
@@ -689,7 +793,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     },
     walkers: (t) => [...rovers.filter((o) => ![...nowhere].some((id) => roverOf[id] === o)).map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }))],
     gone() {
-      [dead, town.folk] = [true, undefined];
+      dead = true;
       // (In one town the materials stay: room-ready.ts.)
       throwOut(trash, town.on, scene);
     },
@@ -718,8 +822,22 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         await shadersOf(r, picture?.target ?? null, o, cam, scene);
         await rest?.();
       }
+      const carry = new Set<THREE.Texture>();
+      const take = (v: unknown) => {
+        const t = v as THREE.Texture | null;
+        if (t?.isTexture && !t.isRenderTargetTexture && (t.image as { width?: number } | null | undefined)?.width) carry.add(t);
+      };
+      scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        for (const one of Array.isArray(m) ? m : m ? [m] : []) {
+          for (const v of Object.values(one)) take(v);
+          for (const u of Object.values((one as THREE.ShaderMaterial).uniforms ?? {})) take((u as THREE.IUniform).value);
+        }
+      });
+      for (const t of carry) (r.initTexture(t), await rest?.());
       looking(cam);
       place.tick(num("t", 40));
+      if (rest && picture) await sent(picture.target, rest);
       const culled: THREE.Object3D[] = [];
       scene.traverse((o) => (o.frustumCulled ? void ((o.frustumCulled = false), culled.push(o)) : undefined));
       draw();
@@ -954,8 +1072,20 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (!skate?.on) [me.x, me.z, went] = press(round, me.x, me.z, me.heading, want, dt, (x, z, dx, dz, keep) => (EDGES.length && !free(x, z, all) ? loose : (a: number, b: number, c: number, d: number, k: typeof keep) => walk(a, b, c, d, all, k))(x, z, dx, dz, keep));
     // (Past the end only once the street he comes to stands: till then he is held at the end of this one, not out past it. town.ts waiter.)
     const beyond = wayTo("coral", me.x);
+    if (town.on) {
+      // (The top of the street is two ways, basketball and football: each has its own barrier, there only when he is near and it is not standing.)
+      let waits = false;
+      for (const [part, from, to] of [["hoops", 0, 45], ["field", -40, 0]] as const) {
+        const open = !!town.come[part] && town.there[part]?.() !== false, near = me.z > MEET.coral.out - 16 && (part === "hoops") === me.x >= 0;
+        const way = { axis: "z" as const, at: MEET.coral.out, side: 1 as const };
+        if (!open && !near) ungate("coral-" + part);
+        else gate("coral-" + part, now.scene, () => { const [a, b] = gateAcross((x, z) => free(x, z, []), way, from, to); return { ...way, from: a, to: b, y: groundY((a + b) / 2) }; }, open, now.night, dt, me, r);
+        waits ||= !open && near && Math.cos(me.heading) > 0.3;
+      }
+      town.hurry = waits;
+    }
     const shut = town.on && me.z > MEET.coral.out - 1 ? atEnd(!!town.come[beyond] && town.there[beyond]?.() !== false, performance.now()) : "over";
-    if (shut !== "over" && leaves("coral", me.z)) me.z = MEET.coral.out + 0.01;
+    if (shut !== "over" && leaves("coral", me.z)) (me.z = MEET.coral.out + 0.01), (went = 0), waited(round);
     // (Against a wall his legs go no faster than he does.)
     me.speed = went;
     const y = groundY(me.x);
@@ -1526,8 +1656,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     town.shoes = async (change) => ((wear = change(wear)), await now.you?.dress());
     town.coral = {
       async build(rest) {
-        now = await stand(now.night, rest);
-        await now.ready();
+        const next = await stand(now.night, rest);
+        await next.ready();
+        [now, unmade] = [next, false];
       },
       gone: () => (hush(), now.gone()),
     };

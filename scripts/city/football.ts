@@ -17,8 +17,9 @@ import { F_SUN, fieldStreet, type Part } from "./football-scene";
 import { you as makeYou, type You } from "./street-you";
 import { softFor, softStreet, softly } from "./soft";
 import { across, bent, leaves, MEET, saysWay, shadersOf, town, waiter, within } from "./town";
+import { across as gateAcross, gate, ungate } from "./road-gate";
 import { offChip, throwOut } from "./room-ready";
-import { CAM, free, goes, paceOf, press, pressing, putAt, turnTo, walk, type Post } from "./walk-map";
+import { CAM, free, goes, paceOf, press, pressing, waited, putAt, turnTo, walk, type Post } from "./walk-map";
 import { him } from "./notice";
 import { touching, SOMEBODY } from "./strollers";
 import { ghostAt } from "./ghost";
@@ -240,9 +241,16 @@ function stride(dt: number, t: number) {
   if (now.part.catching.playing()) chat.hush();
   else chat.step(t, "field", now.night, { x: me.x, y, z: me.z }, now.cam);
   // (Over only once Coral Street stands: town.ts waiter.)
+  // (A start here: Coral Street is put up behind play. One who comes near its end and finds it not there asks again.)
+  if (town.on && me.z > MEET.field.out - 10 && town.there.coral?.() === false) town.behind?.();
+  if (town.on) {
+    const open = town.there.coral?.() !== false, way = { axis: "z" as const, at: MEET.field.out, side: 1 as const };
+    gate("field-coral", now.scene, () => { const [from, to] = gateAcross((x, z) => free(x, z, [], FIELD_GROUND), way); return { ...way, from, to }; }, open, now.night, dt, me, r);
+    town.hurry = !open && me.z > MEET.field.out - 14 && Math.cos(me.heading) > 0.3;
+  }
   const shut = town.on && me.z > MEET.field.out - 1 ? atEnd(town.there.coral?.() !== false, performance.now()) : "over";
   if (town.on && leaves("field", me.z)) {
-    if (shut !== "over") me.z = MEET.field.out;
+    if (shut !== "over") (me.z = MEET.field.out), waited(round);
     else return void ((sign.textContent = ""), (sign.style.display = "none"), town.cross("coral", me.x, held.on ? held.by : null));
   }
   const at = atGate(me.x, me.z);
@@ -289,6 +297,7 @@ const loop = (at: number) => {
 };
 if (town.on) {
   town.lot = () => (now ? { street: 3, scene: now.scene, ground: (x, z) => groundAt(x, z), gate: !busy && me.ring ? "lot" : "" } : null);
+  town.redraw = () => now?.draw();
   town.field = {
     async build(rest) {
       now = await stand(town.night ?? q.get("hour") === "night", rest);

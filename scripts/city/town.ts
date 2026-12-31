@@ -69,8 +69,12 @@ export interface Town {
   look?: () => void;
   /** He comes in on another street than Coral: Coral, walked to later, leaves his way of facing alone. */
   elsewhere?: boolean;
-  /** Coral Street's own people, left for after the cover on such a start. Until they are in (and this is gone), one waits at its end. */
-  folk?: (() => Promise<void>) | undefined;
+  /** A start elsewhere: Coral Street is put up behind play (hoops.ts). Asked for again where one who failed is still not there. */
+  behind?: () => void;
+  /** He stands before a way that is not open yet: what is being built goes in large pieces (slice.ts). */
+  hurry?: boolean;
+  /** The picture of where he stands, drawn again: a street's first picture has just gone over it (football.ts). */
+  redraw?: () => void;
   /** A part that stands and can be come into: at x across the street, the thumb pushed that way on the screen (radians; null: not pushed). */
   come: Partial<Record<Part, (x: number, push: number | null) => void>>;
   /** He goes into a room: it counts as the second street in memory, so the other one gives up what it holds on the graphics chip. */

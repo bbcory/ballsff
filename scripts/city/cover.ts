@@ -6,6 +6,8 @@ import { town } from "./town";
 
 /** How many marks the way in makes, counted in a day and a night (town.steps). More than this: the bar waits, full. */
 const STEPS = 19;
+/** And on a start elsewhere, where Coral Street is not made under the cover. */
+const STEPS_ELSEWHERE = 10;
 /** The longest it waits for people, in thousandths of a second from the start: nobody sits before a bar. They are made nearest first, and one made after
  * that is kept out of sight until he is far off or looks away (corner.ts). */
 export const COVER_MOST = 15000;
@@ -25,7 +27,7 @@ export function cover(): { lift(): void; busy(): void } {
   // (Toward the step that is coming, slowly: the longest wait, the shaders, is one step, and a bar that stands still looks stuck.
   // A transform keeps moving while the page is busy.)
   const move = () => {
-    const part = Math.min(1, (town.steps.length + 1) / STEPS);
+    const part = Math.min(1, (town.steps.length + 1) / (town.elsewhere ? STEPS_ELSEWHERE : STEPS));
     fill.style.transform = `scaleX(${part})`;
     // (The last of it is the shaders: it never says 100 while it still waits.)
     far.textContent = `${Math.min(99, Math.round(part * 100))}%`;
