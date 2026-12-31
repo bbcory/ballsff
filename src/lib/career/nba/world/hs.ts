@@ -240,7 +240,7 @@ export function hsTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
         title: !hs.visits ? "Take your visits" : `${left} visit${left === 1 ? "" : "s"} left`,
         note: left > 1 ? `See a campus, meet the coach, hear where you'd stand. Tap up to ${left}.` : "See a campus, meet the coach, hear where you'd stand.",
         ...(left > 1 ? { many: { n: left, go: "Go and visit", also: "done" } } : {}),
-        options: [...open.slice(0, 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }],
+        options: [...open.slice(0, offersNew() ? undefined : 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }],
       },
     ];
   }
