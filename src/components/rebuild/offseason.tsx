@@ -232,7 +232,7 @@ function RecapCard({ save, openPlayer }: Props) {
         )}
         {mine && (
           <div className="mt-3 flex items-end gap-3">
-            <div className="rb-num text-[3rem]">{mine.record}</div>
+            <div className={`rb-num text-[3rem] ${arcadeOn() ? "shrink-0 whitespace-nowrap" : ""}`}>{mine.record}</div>
             <div className="min-w-0 pb-1">
               <div className="font-display text-xl leading-tight">{mine.text}</div>
               <div className="text-xs text-muted-foreground">Your {last.s} {save.teams[save.team]?.nick}</div>
