@@ -7,7 +7,6 @@
 import * as THREE from "three";
 import { EDGE, EDGE_GLSL } from "./edge";
 import { type Athlete, BI, fingerSkin, hostOf, shaper } from "./athlete";
-import { even, rounded } from "./round";
 import type { HeroPart } from "./hero-data";
 import { ARCADE_FILES, ARCADE_LEVELS, ARCADE_SHAPES, ARCADE_UP as UP } from "./arcade-data";
 import { FLASH_COLS, INK_AT, INK_ROWS, inkFor, inkSpec, needsNew, NEW_AT } from "./arcade-ink";
@@ -87,8 +86,6 @@ function fetchInk(t: THREE.DataTexture, which: 0 | 1) {
 }
 export interface Shaped extends Part {
   shapes: { at: Uint16Array; d: Int8Array; k: number }[];
-  /** Corners of the places that were made round (round.ts): their shading is evened again after his own face. */
-  coarse?: Set<number>;
 }
 type Parts = Record<string, Shaped>;
 const men: (Parts | undefined)[] = [];
@@ -184,8 +181,7 @@ export function decode(bin: ArrayBuffer, level: number, what: Record<string, Her
       if (Math.abs(x) > 0.068) rest[i * 3] = c + (x - c) * (1 - 0.22 * k);
     }
     if (name === "skin") fingerSkin(v, (i, k) => rest[i * 3 + k]!, d.bi, d.bw, "arcade"), jawWithHead(d);
-    // (The biggest head is seen close: its few large triangles on jaw and neck are made round.)
-    out[name] = name === "skin" && level === 0 ? rounded(d, UP + 0.81) : d;
+    out[name] = d;
   }
   return out;
 }
@@ -235,8 +231,6 @@ export function shaped(d: Shaped, w: Partial<Record<string, number>>): Part {
     const l = Math.hypot(q[0]!, q[1]!, q[2]!) || 1;
     for (let k = 0; k < 3; k++) nor[i + k] = q[k]! / l;
   }
-  // (His face bends the once flat places: no crease may show there.)
-  if (d.coarse) even({ v: d.v, rest: d.rest, ix: d.ix, nor }, d.coarse, 6);
   return { ...d, pos, nor };
 }
 
