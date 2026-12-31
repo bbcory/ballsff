@@ -315,7 +315,7 @@ export class NGameSim {
    * The seconds before a late foul and the last half second of a period are put in somebody's minutes. Only a career game in the new look
    * asks for it: minutes tire men, so asked for everywhere it would change what every league's simmed games come to.
    */
-  private readonly whole: boolean;
+  declare private readonly whole?: boolean;
   private slow = 1;
   /** Seconds in a period: 12 minutes, or shorter for school games (Career mode). */
   private readonly plen: number;
@@ -325,7 +325,8 @@ export class NGameSim {
   declare readonly ot?: number;
 
   constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number; foulOut?: number; ot?: number; whole?: boolean } = {}) {
-    this.whole = !!opts.whole;
+    // (Only where asked for, as `foulOut`: a kept game's stand is compared key for key, so one begun before this existed must not gain a key.)
+    if (opts.whole) this.whole = true;
     if (opts.foulOut) this.foulOut = opts.foulOut;
     if (opts.ot) this.ot = opts.ot;
     this.rng = makeRng(seed);

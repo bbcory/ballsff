@@ -189,7 +189,7 @@ describe("a night kept from before the newer rules", () => {
   const before: GameTune = { arcade: true, shifts: true, trips: true, flow: true, plays: true, stunts: true, guard: true, read: true };
   const rules = (g: CareerGame) => {
     const o = (g.hoop as unknown as { opts: { lateWise?: boolean; arcade?: { aim?: boolean }; career?: { tough?: number; stopper?: boolean } } }).opts;
-    return [!!o.lateWise, !!o.arcade?.aim, o.career?.tough !== undefined, (g.eng as unknown as { whole: boolean }).whole];
+    return [!!o.lateWise, !!o.arcade?.aim, o.career?.tough !== undefined, !!(g.eng as unknown as { whole?: boolean }).whole];
   };
   for (const [name, tune, has] of [["a new game", { ...before, sharp: true }, true], ["one kept without the mark", before, false]] as const) {
     it(`${name} ${has ? "has" : "has none of"} them, closed and opened again`, () => {
@@ -203,6 +203,9 @@ describe("a night kept from before the newer rules", () => {
       let r = work.next();
       while (!r.done) r = work.next();
       expect(rules(r.value!)).toEqual([has, has, has, has]);
+      // (By its presses, not set down from the score; and what is compared for that has no key the older app never wrote.)
+      expect(r.value!.log[0]![0]).not.toBe("stand");
+      expect("whole" in (r.value!.stand().eng.game as object)).toBe(has);
     }, 60_000);
   }
 });
