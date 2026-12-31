@@ -79,6 +79,8 @@ import { OUT, OUT_CSS, SIGN_TOP } from "./out";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, waiter, wayTo, within as tellWithin } from "./town";
 /** Feet more round everybody for him on the skateboard. */
 const BOARD_ROOM = 0.7;
+/** And round what is parked at the kerb: the board is longer than he is, and its nose went into the bike and the scooter. */
+const RIDDEN: Ground = { ...STREET, boxes: STREET.boxes.map((b) => (b.name === "the delivery bike" || b.name === "the scooter" ? { ...b, x0: b.x0 - BOARD_ROOM, x1: b.x1 + BOARD_ROOM, z0: b.z0 - BOARD_ROOM, z1: b.z1 + BOARD_ROOM } : b)) };
 
 const q = new URLSearchParams(location.search);
 /** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
@@ -886,7 +888,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const loose = (x: number, z: number, dx: number, dz: number, keep: { side: number; clear?: number }) => walk(x, z, dx, dz, far, keep, touchesEdge ? OPEN_AIR : STREET), touchesEdge = !free(me.x, me.z, []) && free(me.x, me.z, [], OPEN_AIR);
     // (On the board he is longer and quicker than on foot: everybody has that much more room round them, or the board went into them.)
     const roomy = skate?.on ? all.map((o) => ({ ...o, r: o.r + BOARD_ROOM })) : all, past = skate?.on ? roomy.filter((o) => Math.hypot(o.x - me.x, o.z - me.z) > o.r + BODY) : far;
-    if (skate?.on) went = skate.step(me, dt, p.much > 0 && !me.wait ? goes(p, me.eye) : null, p.much, { step: (x, z, dx, dz, keep) => walk(x, z, dx, dz, roomy, keep), y: groundY, edges: EDGES, over: (x, z, dx, dz, keep) => walk(x, z, dx, dz, past, keep, OPEN_AIR), out: (x, z, dx, dz, keep) => walk(x, z, dx, dz, past, keep, touchesEdge ? OPEN_AIR : STREET), clear: (x, z) => free(x, z, roomy) }, [...STREET.posts, ...roomy]);
+    if (skate?.on) went = skate.step(me, dt, p.much > 0 && !me.wait ? goes(p, me.eye) : null, p.much, { step: (x, z, dx, dz, keep) => walk(x, z, dx, dz, roomy, keep, RIDDEN), y: groundY, edges: EDGES, over: (x, z, dx, dz, keep) => walk(x, z, dx, dz, past, keep, OPEN_AIR), out: (x, z, dx, dz, keep) => walk(x, z, dx, dz, past, keep, touchesEdge ? OPEN_AIR : STREET), clear: (x, z) => free(x, z, roomy, RIDDEN) }, [...STREET.posts, ...roomy]);
     else if (want > 0.05 && dt > 0) {
       // (Let go of, he runs out his last step the way he was going.)
       const way = p.much > 0 ? goes(p, me.eye) : me.heading;
