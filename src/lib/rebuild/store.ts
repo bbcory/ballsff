@@ -113,8 +113,8 @@ export function loadPack(): Promise<RebuildPack> {
 }
 
 /**
- * The overalls made over (scripts/rebuild-data/rate2.ts), tried out on the word "ratings", the same one basketball
- * uses: `?ratings=2` turns them on for this browser, `?ratings=1` off again, new look only. For a new franchise alone:
+ * The overalls made over (scripts/rebuild-data/rate2.ts), and with them fair trades: on for every new franchise in the
+ * new look (`?ratings=1` turns them off in this browser for tests, `?ratings=2` on again). For a new franchise alone:
  * Play Now, online, ranked, career and the saves already made keep the file they have.
  */
 function newRatings(): boolean {
@@ -122,9 +122,9 @@ function newRatings(): boolean {
   try {
     const q = new URLSearchParams(window.location.search).get("ratings");
     if (q === "1" || q === "2") window.localStorage.setItem("bb-ratings", q);
-    return window.localStorage.getItem("bb-ratings") === "2";
+    return window.localStorage.getItem("bb-ratings") !== "1";
   } catch {
-    return false;
+    return true;
   }
 }
 /** The pack a new franchise starts from. */

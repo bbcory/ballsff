@@ -121,18 +121,18 @@ export function loadNbaPack(): Promise<NbaPack> {
 }
 
 /**
- * The overalls made over (scripts/rebuild-data/nba-rate.ts), tried out on the word "ratings": `?ratings=2` turns them
- * on for this browser, `?ratings=1` off again, new look only. For a new franchise alone: Play Now, online, ranked and
- * the saves already made keep the file they have.
+ * The overalls made over (scripts/rebuild-data/nba-rate.ts), and with them fair trades: on for every new franchise in the
+ * new look (`?ratings=1` turns them off in this browser for tests, `?ratings=2` on again). For a new franchise alone:
+ * Play Now, online, ranked, career and the saves already made keep the file they have.
  */
 function newRatings(): boolean {
   if (!arcadeOn()) return false;
   try {
     const q = new URLSearchParams(window.location.search).get("ratings");
     if (q === "1" || q === "2") window.localStorage.setItem("bb-ratings", q);
-    return window.localStorage.getItem("bb-ratings") === "2";
+    return window.localStorage.getItem("bb-ratings") !== "1";
   } catch {
-    return false;
+    return true;
   }
 }
 /** The pack a new franchise starts from. */
@@ -142,11 +142,11 @@ export function loadNewFranchisePack(): Promise<NbaPack> {
 }
 
 /**
- * The blocks mend (engine.ts `blk2`), tried out on the word "blocks": `?blocks=2` turns it on for this browser,
- * `?blocks=1` off, new look only. A franchise started while it is on keeps it; nothing else changes.
+ * The blocks mend (engine.ts `blk2`), on with the new overalls (they were counted together) for every new franchise in the new look:
+ * `?blocks=1` turns it off in this browser for tests, `?blocks=2` on again. A franchise keeps what it began with.
  */
 export const newBlocks = (): boolean => mendOn("blocks");
-/** The fouls mend (engine.ts `ft2`), tried out the same way on the word "fouls". */
+/** The fouls mend (engine.ts `ft2`), the same way on the word "fouls". */
 export const newFouls = (): boolean => mendOn("fouls");
 
 function mendOn(word: "blocks" | "fouls"): boolean {
@@ -154,9 +154,9 @@ function mendOn(word: "blocks" | "fouls"): boolean {
   try {
     const q = new URLSearchParams(window.location.search).get(word);
     if (q === "1" || q === "2") window.localStorage.setItem(`bb-${word}`, q);
-    return window.localStorage.getItem(`bb-${word}`) === "2";
+    return window.localStorage.getItem(`bb-${word}`) !== "1";
   } catch {
-    return false;
+    return true;
   }
 }
 

@@ -16,7 +16,7 @@ import { newSave } from "@/lib/rebuild/nba/league";
 import type { NbaPack, PackPlayer } from "@/lib/rebuild/nba/pack";
 import type { FutureMan } from "@/lib/rebuild/nba/save";
 import { startStory } from "@/lib/rebuild/nba/story";
-import { loadNbaBios, writeNbaSave, type NbaSaveMeta } from "@/lib/rebuild/nba/store";
+import { loadNbaBios, writeNbaSave, type NbaSaveMeta, newBlocks, newFouls } from "@/lib/rebuild/nba/store";
 import { fullName, type NPlayer } from "@/lib/rebuild/nba/types";
 
 interface Props {
@@ -198,6 +198,8 @@ function StoryStart({ pack, slot, onStarted, onClose }: { pack: NbaPack; slot: n
     setGoing(true);
     setTimeout(() => {
       const save = newSave(pack, { slot, team: man.t, seed: freshSeed(), start: when });
+      if (newBlocks()) save.blk2 = 1;
+      if (newFouls()) save.ft2 = 1;
       startStory(save, man.id);
       writeNbaSave(save)
         .then(() => onStarted(slot))
