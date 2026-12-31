@@ -20,6 +20,7 @@ import { confOrder, standings } from "@/lib/rebuild/nba/league";
 import { byId, pct, per, type NbaSave, type Series } from "@/lib/rebuild/nba/save";
 import { ROUND_NAME } from "@/lib/rebuild/nba/season";
 import { CONF_NAME, fullName, type NGame, type NPlayer, type NStat } from "@/lib/rebuild/nba/types";
+import { narrowTable } from "./narrow-tables";
 
 export type LeagueView = "standings" | "schedule" | "leaders" | "playoffs" | "cup" | "allstar" | "news" | "awards" | "history" | "office";
 export const LEAGUE_VIEWS: LeagueView[] = ["standings", "schedule", "leaders", "playoffs", "cup", "allstar", "news", "awards", "history", "office"];
@@ -84,6 +85,7 @@ function Standings({ save, openTeam }: Props) {
           { v: "1", label: "West" },
         ]}
       />
+      <div className={narrowTable("standings")}>
       <NbSection title={`${CONF_NAME[conf]}ern Conference`}>
         <div className="flex items-center gap-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           <span className="w-5" />
@@ -123,6 +125,7 @@ function Standings({ save, openTeam }: Props) {
           {save.lg.playIn ? "Top six make the playoffs. Seven through ten play in: seven and eight get two chances to win one game, nine and ten must win two." : "Top eight make the playoffs."} Ties go to head-to-head record, then conference record.
         </p>
       </NbSection>
+      </div>
     </div>
   );
 }
