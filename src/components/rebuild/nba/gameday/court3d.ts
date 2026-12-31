@@ -531,7 +531,7 @@ const SIGN = 1.12;
 const begun = new WeakMap<HTMLCanvasElement, { r: THREE.WebGLRenderer; env: THREE.WebGLRenderTarget }>();
 const newRenderer = (canvas: HTMLCanvasElement, lite: boolean) => courtRenderer(canvas) ?? new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" });
 /** Call it, let a picture be drawn, then make the Court3D on the same canvas. Returns how to throw it away if no court follows. */
-export function courtAhead(canvas: HTMLCanvasElement, kit: CourtKit, lite = false): () => void {
+export function courtFirst(canvas: HTMLCanvasElement, kit: CourtKit, lite = false): () => void {
   if (!arcade) return () => undefined;
   const r = newRenderer(canvas, lite);
   const env = arenaEnv(r, paints(kit).main);
@@ -1460,6 +1460,8 @@ export class Court3D {
 
   /** The first men are being made a few at a time (built, portions=1). */
   private partly = false;
+  /** The game is against somebody on another phone: nothing here is made later than it was. (A franchise game has an `online` too, played alone.) */
+  remote = false;
   /** Make (or remake) the players when who is on the floor changes. At most `most` of them now: false while some are still to make. */
   private sync(sim: HoopSim, kits: [CourtKit, CourtKit], most = Infinity): boolean {
     const real = realReady();
@@ -2978,7 +2980,7 @@ export class Court3D {
     this.beatAt = this.paints === 2 ? this.beatAt : now;
     if (this.paints) return this.paints === 2;
     // (portions=1: one man a call, so no picture stands still for all ten.)
-    if (arcadeOn() && !this.finishes.twoPhones && inPortions() && !this.sync(sim, kits, 1)) return false;
+    if (arcadeOn() && !this.remote && inPortions() && !this.sync(sim, kits, 1)) return false;
     this.paints = 1;
     const began = performance.now(), done = () => void ((this.paints = 2), (this.paintSecs = (performance.now() - began) / 1000));
     try {

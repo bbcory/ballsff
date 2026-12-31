@@ -729,8 +729,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (!m.canCourt()) return setNo3d(true);
       try {
         // (Alone on his phone the court goes up over two pictures, so neither stands still as long. Never against another phone.)
-        if (arcadeOn() && inPortions() && !(online && !online.career)) {
-          const drop = m.courtAhead(cv, floor, lost > 0);
+        const remote = !!online && !online.career && !online.alone;
+        if (arcadeOn() && inPortions() && !remote) {
+          const drop = m.courtFirst(cv, floor, lost > 0);
           await new Promise<void>((ok) => setTimeout(ok, 32));
           if (dead) return drop();
         }
@@ -739,6 +740,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         court.current = made;
         // (Said before its men are made: against somebody at another phone nothing is made later than it was.)
         made.twoPhones = !!online && !online.career;
+        made.remote = remote;
         startStep(0.6);
         // (Not up yet: its paints are built first, off the frame, and the loop below says when they are.)
       } catch (e) {
