@@ -184,7 +184,7 @@ function CapDesk({ save }: { save: NbaSave }) {
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">
           <Flag>
-            {sheet.std} of 15 players · {sheet.tw} of 3 two-way
+            {sheet.std} of 15 players · {sheet.tw} of 3 two-way<Hard w="nba.twoway" />
             <Hard w="nba.twoway" now={`You have ${sheet.tw} of 3.`} />
           </Flag>
           {sheet.hard > 0 && (

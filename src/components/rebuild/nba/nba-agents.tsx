@@ -65,7 +65,7 @@ export function AgentsView({ save, update, openPlayer, deal, setDeal }: { save: 
           </div>
         </div>
         <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
-          {ZONE_NAME[sheet.zone]}. {sheet.room > 0 ? "You can sign anyone whose first-year salary fits in your room." : arcadeOn() ? "Over the cap you can still sign: a set amount once a season, minimum deals, and your own players." : "Over the cap you sign players with exceptions (the mid-level, the bi-annual), minimum deals, or your own free agents' rights."}{sheet.room <= 0 && <Hard w="nba.exception" />} Two-way slots: {sheet.tw} of {TWO_WAY_SLOTS} used.
+          {ZONE_NAME[sheet.zone]}. {sheet.room > 0 ? "You can sign anyone whose first-year salary fits in your room." : arcadeOn() ? "Over the cap you can still sign: a set amount once a season, minimum deals, and your own players." : "Over the cap you sign players with exceptions (the mid-level, the bi-annual), minimum deals, or your own free agents' rights."}{sheet.room <= 0 && <Hard w="nba.exception" />} Two-way slots<Hard w="nba.twoway" />: {sheet.tw} of {TWO_WAY_SLOTS} used.
         </p>
       </NbSection>
 

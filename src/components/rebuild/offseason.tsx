@@ -53,6 +53,7 @@ import { POSITIONS } from "@/lib/rebuild/positions";
 import { guessOvr, potRangeText } from "@/lib/rebuild/prospects";
 import { rosterOf, STAGE_LABEL, STAGES, type RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
+import { aideResign, undoAide } from "@/lib/rebuild/aide";
 import { act } from "./act";
 import { Chips, lastName, TeamMark, NameSearch } from "./kit";
 import { Hard } from "./hard";
@@ -418,9 +419,31 @@ function ResignCard({ save, update, openPlayer }: Props) {
           cells={[
             { label: `${sheet.year} cap space`, value: fmtMoney(sheet.space), tone: sheet.space < 0 ? "bad" : undefined },
             { label: "Still to decide", value: open.length, sub: `Of ${list.length}` },
-            { label: arcadeOn() ? "Starters are asking" : "To keep the starters", value: fmtMoney(askTotal), sub: arcadeOn() ? "A year, all together" : "A year, at their ask", tone: askTotal > sheet.space ? "bad" : undefined },
+            { label: arcadeOn() ? "Starters ask" : "To keep the starters", value: fmtMoney(askTotal), sub: arcadeOn() ? "A year, in all" : "A year, at their ask", tone: askTotal > sheet.space ? "bad" : undefined },
           ]}
         />
+        {arcadeOn() && !off?.aide && open.length > 0 && (
+          <div className="mt-3">
+            <Cta onClick={() => update((s) => aideResign(s))}>Let my assistant do this</Cta>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">He keeps your good players at fair prices and leaves the rest. You can change any of it.</p>
+          </div>
+        )}
+        {arcadeOn() && off?.aide && (
+          <div className="mt-3">
+            <div className="text-sm font-semibold">{off.aide.length ? "What your assistant did" : "Your assistant signed nobody at these prices."}</div>
+            <ul>
+              {off.aide.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 border-b border-border py-2">
+                  <span className="min-w-0 text-[13px] leading-snug">{r.txt}</span>
+                  <RowBtn quiet label={`Change: ${r.txt}`} onClick={() => update((s) => undoAide(s, r.id))}>
+                    Change
+                  </RowBtn>
+                </li>
+              ))}
+            </ul>
+            {open.length > 0 && <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">The {open.length} still to decide are below. Leave one alone and he tests free agency.</p>}
+          </div>
+        )}
         <p className="mt-2 text-xs text-muted-foreground">
           Re-sign who you want to keep, tag one star<Hard w="nfl.tag" now={tagUsed ? "You've used this year's tag." : "Your tag for this year is free."} /> ({tagUsed ? "your tag is used" : "your franchise or transition tag is still free"}), or let them go. Anyone unsigned when you continue becomes a free agent.
         </p>

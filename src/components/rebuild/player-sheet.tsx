@@ -101,7 +101,7 @@ function PlayerPage({ save, p, onClose, update, goTrade }: { save: RebuildSave; 
                   <div>
                     Potential <span className="font-semibold text-foreground">{potentialShown(save, p)}</span>
                   </div>
-                  <div>{dev.title}</div>
+                  <div>{dev.title}{dev.title.includes("Cornerstone") && <Hard w="nfl.cornerstone" />}</div>
                 </div>
                 <Plate v={p.ovr} size="xl" />
               </div>
@@ -244,7 +244,7 @@ const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function Development({ dev }: { dev: DevBrief }) {
   const gold = dev.sure && dev.tier != null && dev.tier >= 2;
   return (
-    <Section title="Development" action={<span className="shrink-0 text-[11px] text-muted-foreground">{dev.confLabel}</span>}>
+    <Section title={<Hard w="nfl.trait">Development</Hard>} action={<span className="shrink-0 text-[11px] text-muted-foreground">{dev.confLabel}</span>}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className={`font-display text-[1.7rem] leading-none ${gold ? "text-primary" : ""}`}>{dev.title}</div>
