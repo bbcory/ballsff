@@ -70,7 +70,7 @@ import { gearDresser, gearHere } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
 import { chipDone } from "./chip-done";
-import { calmNow, Crawl, Pace, savedTier, saveTier, TIERS } from "./pace";
+import { calmNow, Crawl, nearMan, Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
 import type { Arena } from "./arcade-stadium";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -501,7 +501,7 @@ export class Rig {
 
   /** Career gear's own clean-up, if a dresser put anything on him (gear3d.ts). */
   private undress: (() => void) | null = null;
-  constructor(e: Ent, m: TeamMats, shadow: THREE.Material, visor: THREE.Material, dark: THREE.Material, bump: THREE.Texture, gear?: Record<string, string>, look?: HeadLook) {
+  constructor(e: Ent, m: TeamMats, shadow: THREE.Material, visor: THREE.Material, dark: THREE.Material, bump: THREE.Texture, gear?: Record<string, string>, look?: HeadLook, near = false) {
     const g = bodyShapes();
     this.big = e.role.startsWith("OL") || e.role.startsWith("DL");
     this.stride = (strHash(e.id) % 628) / 100;
@@ -531,8 +531,7 @@ export class Rig {
       ath.root.scale.setScalar(1 / this.size);
       ath.root.rotation.y = Math.PI;
       this.root.add(ath.root);
-      // (The six the camera sits behind are drawn a size finer, arms, hands and helmet; everybody else as before.)
-      const near = e.side === "o" && /^(QB|RB|OL[0-3])$/.test(e.role);
+      // (`near`: one of the few the camera sits behind, drawn a size finer: arms, hands and helmet. pace.ts nearMan.)
       const level = look || (near && heroReady(1, true)) ? 1 : 2;
       if (heroReady(level, true)) {
         // The modelled man, helmet and all, in one mesh.
@@ -2933,7 +2932,11 @@ export class Stage {
   private toMake: Ent[] = [];
   // (His street clothes too: a figure kept from the go before is not him any more once he has put something else on.)
   private keyOf(e: Ent, m: TeamMats): string {
-    return [e.id, e.role, e.side, e.p.n, e.p.j, e.p.wt, e.p.ht, JSON.stringify(m.paint), JSON.stringify(this.gear[e.id] ?? 0), JSON.stringify(this.looks[e.id] ?? 0), JSON.stringify(street.of?.(e.id) ?? 0)].join("|");
+    return [e.id, e.role, e.side, nearMan(e.side, e.role, this.level), e.p.n, e.p.j, e.p.wt, e.p.ht, JSON.stringify(m.paint), JSON.stringify(this.gear[e.id] ?? 0), JSON.stringify(this.looks[e.id] ?? 0), JSON.stringify(street.of?.(e.id) ?? 0)].join("|");
+  }
+  /** What he was made wearing, and how finely: when either has changed, he is made again at the next down, not in the middle of one. */
+  private woreOf(e: Ent) {
+    return `${wearing(e.id)}${nearMan(e.side, e.role, this.level) ? " near" : ""}`;
   }
   private matsFor(e: Ent, kit: Kit): TeamMats {
     return (kit.swap ? e.side === "d" : e.side === "o") ? this.mats!.a : this.mats!.b;
@@ -2945,13 +2948,13 @@ export class Stage {
     const key = arcadeFootball() ? this.keyOf(e, m) : "";
     const kept = key ? this.closet.get(key) : undefined;
     if (kept) (this.closet.delete(key), kept.reset());
-    const rig = kept ?? new Rig(e, m, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id], this.looks[e.id]);
+    const rig = kept ?? new Rig(e, m, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id], this.looks[e.id], nearMan(e.side, e.role, this.level));
     if (this.lags) rig.hangs();
     // (Nor kept switched off: one put away while clear() had him out of the camera's way came back unseen.)
     rig.root.visible = rig.shadow.visible = true;
     if (key && rig.whole) this.keys.set(e.id, key);
     this.rigs.set(e.id, rig);
-    this.wore.set(e.id, wearing(e.id));
+    this.wore.set(e.id, this.woreOf(e));
     this.rigGroup.add(rig.root);
     this.rigGroup.add(rig.shadow);
   }
@@ -6458,7 +6461,7 @@ export class Stage {
       // (Not one who has put on something else since: his body is made in what he wears now.)
       // The same twenty-two men on another down (or another play on this one) keep their bodies: making them again
       // on every tap of the call sheet was a stutter you could feel.
-      if (!kitChanged && this.real === bodiesNow() && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id) && this.wore.get(e.id) === wearing(e.id))) for (const r of this.rigs.values()) r.reset();
+      if (!kitChanged && this.real === bodiesNow() && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id) && this.wore.get(e.id) === this.woreOf(e))) for (const r of this.rigs.values()) r.reset();
       else this.rebuildRigs(sim, kit);
     }
     if (o.last && this.ended !== o.last && this.real && sim.result) this.lastWhistle(sim, o.last, cut);

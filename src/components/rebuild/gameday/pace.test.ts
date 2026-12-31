@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calmNow, Crawl, HOLDS, Pace, TIERS } from "./pace";
+import { calmNow, Crawl, HOLDS, NEAR, nearMan, Pace, TIERS } from "./pace";
 
 /** Runs a made-up phone for `secs`: `ms(level)` is how long it takes to draw one picture at that level. */
 const run = (ms: (level: number) => number, secs: number, p = new Pace()) => {
@@ -77,5 +77,22 @@ describe("the picture levels", () => {
     // (At 30 a second, one hitch at a snap, a phone call: it waits for the huddle.)
     expect([after(() => 33, 20), after((i) => (i % 60 ? 17 : 250), 20), after((i) => (i % 100 ? 17 : 5000), 60)]).toEqual([null, null, null]);
     expect([calmNow("live", 0, 0, true), calmNow("live", 0, 0, false)]).toEqual([true, false]);
+  });
+});
+
+describe("the finer men the camera sits behind", () => {
+  const line = ["QB", "RB", "OL0", "OL1", "OL2", "OL3", "OL4", "WR0"];
+  const at = (level: number) => line.filter((r) => nearMan("o", r, level));
+  it("six on a phone that keeps up, three when it slows, none below that", () => {
+    expect(at(0)).toEqual(["QB", "RB", "OL0", "OL1", "OL2", "OL3"]);
+    expect(at(1)).toEqual(["QB", "RB", "OL2"]);
+    expect([at(2), at(3)]).toEqual([[], []]);
+    expect(TIERS.length).toBe(NEAR.men.length);
+  });
+  it("never the defense, and nobody with the switch off", () => {
+    expect(nearMan("d", "QB", 0)).toBe(false);
+    NEAR.on = false;
+    expect(at(0)).toEqual([]);
+    NEAR.on = true;
   });
 });

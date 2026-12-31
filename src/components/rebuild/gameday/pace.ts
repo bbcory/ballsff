@@ -27,6 +27,15 @@ export const TIERS: readonly Tier[] = [
   { pixels: 1.1, edges: 0, shadow: 0, soft: 1, every: 1, glow: 0, blur: false, grass: false },
 ];
 
+/**
+ * The men the camera sits behind, drawn a size finer (hands, arms, helmet). `on` is the one switch. `men` is how many of them at each level
+ * above: a phone that gets slow goes from six to three to none by itself.
+ */
+export const NEAR = { on: true, men: [6, 3, 0, 0] };
+/** Who, the ones right in front of the camera first: the quarterback, the back, the center, then the rest of the line. */
+const FRONT = ["QB", "RB", "OL2", "OL1", "OL3", "OL0"];
+export const nearMan = (side: string, role: string, level: number) => NEAR.on && side === "o" && FRONT.slice(0, NEAR.men[level] ?? 0).includes(role);
+
 // (A new name, Dec 27, 2026: under the old one good phones were kept as slow ones, for how long they had loaded.)
 const KEY = "bb-field-look-2";
 const KEEP = 14 * 86400_000;
