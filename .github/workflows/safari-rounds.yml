@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: ab, version: near6, n: 1, sha: abd4c12c8bd06308b5b75b2c630df9ae5ea05d4b, sha2: 4a706e7a9560b7be0cee9ef6d859ccdfe0303d26 }
-          - { kind: ab, version: near6, n: 2, sha: abd4c12c8bd06308b5b75b2c630df9ae5ea05d4b, sha2: 4a706e7a9560b7be0cee9ef6d859ccdfe0303d26 }
+          - { kind: next9, version: walktry, n: 4, sha: e33659c8b983a86299db283097330c68023a00bb, sha2: 256b355ea61364945cd2d2feffdc940165e0020b }
     steps:
       - uses: actions/checkout@v4
         with:
