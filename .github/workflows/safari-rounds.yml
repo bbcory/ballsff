@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: board, version: quick2, n: 2, sha: e33659c8b983a86299db283097330c68023a00bb }
+          - { kind: board, version: quick2, n: 3, sha: e33659c8b983a86299db283097330c68023a00bb }
     steps:
       - uses: actions/checkout@v4
         with:

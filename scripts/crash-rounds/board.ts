@@ -49,8 +49,14 @@ for (const sport of ["nfl"]) for (let take = 1; take <= 1; take++) {
   const text = async () => (await p.evaluate(() => document.body.innerText).catch(() => "")).replace(/\s+/g, " ");
   const tab = () => p.locator("button:visible, a:visible").filter({ hasText: /^\s*Season\s*$/ }).first();
   const board = async (label: string) => {
-    for (let i = 0; i < 4 && (await press(button(/^\s*(Done|Continue|Got it)\s*$/i), 2000)); i++) await p.waitForTimeout(1500);
-    if (!(await press(tab(), 20000))) throw new Error(`no Season tab; buttons: ${await buttons()}`);
+    // (A result sheet or a story scene may lie over the tabs: past whatever it is, until the tab takes the press.)
+    let on = false;
+    for (let i = 0; i < 20 && !on; i++) {
+      if (await press(tab(), 2500)) on = true;
+      else if (!(await press(p.locator("button:visible").filter({ hasText: /^\s*Skip\s*$/ }).last(), 1500)) && !(await press(button(/^\s*(Done|Continue|Got it|Later)\s*$/i), 1500))) await p.mouse.click(437, 330).catch(() => {});
+      await p.waitForTimeout(1200);
+    }
+    if (!on) throw new Error(`no Season tab; buttons: ${await buttons()}`);
     await p.waitForTimeout(4000);
     for (let i = 0; i < 5; i++) {
       await shot(`${label}-${i}`);
