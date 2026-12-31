@@ -226,6 +226,8 @@ export interface LiveState {
    * pointed at. A game half played before them goes on without.
    */
   byFt?: true;
+  /** Begun since the computer's players play like the men they are (`ArcadeRules.like`). A game half played without it finishes as it started. */
+  like?: true;
 }
 
 export interface AssistSwitches {

@@ -15,7 +15,7 @@ import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
-import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, READ, reading, rushed, softness, takeBall, type ArcadeRules } from "./arcade";
+import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, LIKE, onFire, READ, reading, rushed, softness, takeBall, type ArcadeRules } from "./arcade";
 import { PACE, fedEnough, DENY, denies } from "./career";
 import { lateFoul } from "./late";
 import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, seenIt, type Fell } from "./plays";
@@ -600,7 +600,7 @@ export class HoopSim {
   }
   private shotClock(again = false) {
     if (this.arc && flowing(this)) {
-      this.arc.pace = again ? Math.max(this.arc.pace, ARC.again * HZ) : ARC.shot * HZ;
+      this.arc.pace = again ? Math.max(this.arc.pace, ARC.again * HZ) : (ARC.shot - (this.arc.rules.like && !this.career ? LIKE.faster : 0)) * HZ;
       return TO_SHOOT[this.career?.level ?? "pro"][again ? 1 : 0] * HZ;
     }
     return this.arc ? (again ? ARC.again : ARC.shot) * HZ : again ? 14 * HZ : SHOT_CLOCK;

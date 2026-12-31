@@ -43,6 +43,8 @@ export function startPlayed(save: NbaSave, /** The new look: a game begun in it 
   // (Only a game that starts here: one already on, or half watched, goes on as it was begun.)
   if (newLook && !save.live.play && !save.live.stand) save.live.byFt = true;
   save.live.play = true;
+  // (Only a game nothing of which has been written down yet.)
+  if (!save.live.stand) save.live.like = true;
   return true;
 }
 
@@ -78,6 +80,8 @@ export class PlayedGame {
   private mark9 = { key: "", trips: 0, off: 0, score: [0, 0] as [number, number] };
   /** The five he was in the middle of a stretch with. */
   private keepFive: [number[], number[]] | null = null;
+  /** This game's computer players play like the men they are (`LiveState.like`). */
+  private readonly like: boolean;
   /** What the engine did since you last had the ball, one line a carry. */
   carried: { q: number; from: [number, number]; to: [number, number]; left: number } | null = null;
 
@@ -97,6 +101,7 @@ export class PlayedGame {
     if (this.stand) putStand(this.live.sim, this.stand.game);
     this.keepFive = this.stand?.five ?? null;
     this.marked = save.live?.gid === g.id && !!save.live.byFt;
+    this.like = save.live?.gid === g.id && !!save.live.like;
   }
 
   /** Has any of tonight's been played? */
@@ -162,7 +167,7 @@ export class PlayedGame {
       ...(this.marked && this.opts.byFt ? { byFt: true } : {}),
       ...(this.opts.lift === undefined ? {} : { lift: this.opts.lift }),
       ...(this.marked && this.opts.arcade ? { lateWise: true } : {}),
-      ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, ...(this.marked ? { aim: true } : {}), ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}), ...(this.opts.guard ? { guard: true } : {}) } } : {}),
+      ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, ...(this.marked ? { aim: true } : {}), ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}), ...(this.opts.guard ? { guard: true } : {}), ...(this.like ? { like: true } : {}) } } : {}),
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
     });
     this.mark9 = { key: `${keyOf(this.hoop)}:false`, trips: this.hoop.trips, off: this.hoop.offTeam, score: [...score] };

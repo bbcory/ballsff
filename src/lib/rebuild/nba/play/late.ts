@@ -8,7 +8,7 @@
 import type { Ent, HoopSim } from "./sim";
 
 /** Seconds of game clock, but `reach` (feet) and `held` (steps the man has had it before anybody grabs him). */
-export const LATE = { foul: 35, foulBy: 9, reach: 5.5, held: 45, last: 24, go: 6, milk: 45, shotAt: 4, three: 30 } as const;
+export const LATE = { foul: 35, foulBy: 9, reach: 5.5, held: 45, last: 24, go: 6, milk: 45, shotAt: 4, three: 30, hold: 4.5, twoFrom: 29, twoBy: 37 } as const;
 
 const HZ = 60;
 const on = (sim: HoopSim) => !!sim.opts.lateWise && sim.game && sim.q >= 4 && sim.phase === "live";
@@ -33,6 +33,21 @@ export const hunts = (sim: HoopSim, h: Ent): boolean => on(sim) && !person(sim, 
 export function holds(sim: HoopSim, h: Ent, read: { kind: string; three: boolean }): boolean {
   if (stalls(sim, h, read.kind === "dunk")) return true;
   return hunts(sim, h) && !read.three && sim.hurry() > 2.5 && sim.gclock > 3 * HZ;
+}
+
+/**
+ * The end of any quarter, for the computer's players in a game against the computer (`like`). "hold": the last possession is his side's (no
+ * more game clock than shot clock), so it waits and goes at the end. "quick": shoot soon, because it gets the ball back after the other
+ * side's 24 (two for one), or because it is behind with the game going.
+ */
+export function clockSense(sim: HoopSim, h: Ent): "hold" | "quick" | null {
+  if (!sim.game || sim.career || !sim.opts.arcade?.like || sim.phase !== "live" || person(sim, h) || sim.gclock <= 0) return null;
+  const left = sim.gclock / HZ / sim.clockRate();
+  const up = lead(sim, h);
+  const behind = sim.q >= 4 && up < 0;
+  if (left <= sim.clock / HZ + 0.5) return (behind && left > LATE.hold + 4) || left <= LATE.hold ? "quick" : "hold";
+  if (behind && left <= LATE.last) return "quick";
+  return left >= LATE.twoFrom && left <= LATE.twoBy && !(sim.q >= 4 && up > 0) ? "quick" : null;
 }
 
 /** Who has had the ball, and since when. */

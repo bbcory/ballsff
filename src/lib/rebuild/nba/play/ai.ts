@@ -12,7 +12,7 @@ import { bigOn } from "./bigman";
 import { worthOf } from "@/lib/park/game/rules";
 import { headsOff } from "./ahead";
 import { fineOf } from "./career";
-import { arcTime } from "./arcade";
+import { LIKE, arcTime } from "./arcade";
 import { plants, playing2 } from "./plays";
 import { clamp, CT, rimDist } from "./court";
 import { comesOut, crowds } from "./takeovers/shooting";
@@ -44,7 +44,11 @@ export function offenseSpots(sim: HoopSim, side: 0 | 1) {
   if (!h || h.side !== side) return;
   const mates = sim.side(side).filter((e) => e !== h);
   if (!mates.length) return;
-  const big = mates.reduce((a, b) => (b.pl.ht + b.pl.a.ins * 0.05 > a.pl.ht + a.pl.a.ins * 0.05 ? b : a));
+  // (A game against the computer, `like`: a big man who shoots it steps out on his share of trips, and the next one takes the spot by the rim.)
+  const like = !!sim.opts.arcade?.like && !sim.career;
+  const pops = (e: Ent) => like && (sim.trips * 37 + e.i * 53) % 100 < e.pl.td.t3 * LIKE.pop;
+  const inside = (e: Ent) => e.pl.ht + e.pl.a.ins * 0.05 + (like ? (e.pl.td.rim - e.pl.td.t3) * 0.04 : 0) - (pops(e) ? 20 : 0);
+  const big = mates.reduce((a, b) => (inside(b) > inside(a) ? b : a));
   // A man on a cut keeps going until he gets there or it is plainly not coming; then he fills an empty spot.
   for (const e of mates) if (e.cut > 62 || (e.cut > 0 && rimDist(e.x, e.y) < 3.6)) e.cut = 0;
   const cutter = mates.find((e) => e.cut > 0) ?? null;
@@ -150,7 +154,7 @@ export function offenseSpots(sim: HoopSim, side: 0 | 1) {
     // Overplayed (his man up on him or turned to the ball) is when a cutter goes; a shooter left alone stays put.
     const gap = Math.hypot(d.x - e.x, d.y - e.y);
     // (One who never stops running goes before anybody else, his man near him or not.)
-    const sc = 12 - gap + (r - rimDist(d.x, d.y) < 3 ? 4 : 0) - (e.pl.a.tp - 72) * 0.08 + (e.pl.a.ath - 72) * 0.06 + (e.pl.way === "runs" ? 9 : 0);
+    const sc = 12 - gap + (r - rimDist(d.x, d.y) < 3 ? 4 : 0) - (e.pl.a.tp - 72) * 0.08 + (e.pl.a.ath - 72) * 0.06 + (e.pl.way === "runs" ? 9 : 0) + (sim.opts.arcade?.like && !sim.career ? (e.pl.td.rim - 50) * 0.08 : 0);
     if (sc > top) {
       top = sc;
       who = e;
