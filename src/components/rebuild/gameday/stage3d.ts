@@ -2892,8 +2892,9 @@ export class Stage {
       this.fieldMat.needsUpdate = true;
     }
     this.stadium.setKit(kit);
+    // (Only together with the start portions: by itself it made a start about 0.3 s later.)
     // (Loading, with the cover up: the stadium turned round as well. Made when the ball first changed hands, after a kick say, it froze the picture as the next call came.)
-    if (this.arena && this.ahead && !this.ready && !parkField()) this.stadium.readyFor?.(turned(kit));
+    if (this.arena && this.ahead && !this.ready && !parkField() && inPortions()) this.stadium.readyFor?.(turned(kit));
     if (this.arena) this.look.regrade(this.arena.finish);
     // Uniforms. "a" wears the colors, "b" wears white with a helmet that can't be mistaken for a's.
     const letters = (name: string | undefined, ab?: string) => ab ?? (name ?? "").slice(0, 3).toUpperCase();
