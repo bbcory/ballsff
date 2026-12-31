@@ -1,6 +1,7 @@
 /**
- * What a man is called on his back and in the calls: his surname, with an initial when somebody else on his team has
- * the same one. (New look only. Names themselves are never changed.)
+ * The one rule for surnames (new look), for shirts, banners, lists and calls: everything after the first name is the
+ * surname ("St. Brown"), "Jr.", "Sr." and II to IV stay off the shirt and stay with the name in lists, and two men on
+ * one team with the same surname get an initial. Names themselves are never changed.
  */
 import { arcadeOn } from "./arcade";
 
@@ -33,5 +34,13 @@ export function theTeams(...teams: readonly (readonly string[])[]) {
   }
 }
 
-/** `plain`: how the screen asking has always cut a surname out, kept for everybody who shares his with nobody. */
-export const called = (n: string, plain: (n: string) => string = lastName) => (arcadeOn() && twins.get(n)) || plain(n);
+const suffix = (n: string) => {
+  const parts = n.trim().split(/\s+/), tail = parts[parts.length - 1]!;
+  return parts.length > 2 && /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(tail) ? ` ${tail}` : "";
+};
+
+/** On a shirt, in a banner and in a call. `plain`: how the screen asking cut a surname out before, kept with the new look off. */
+export const called = (n: string, plain: (n: string) => string = lastName) => (arcadeOn() ? (twins.get(n) ?? lastName(n)) : plain(n));
+
+/** In a list or a box score: the same, with his "Jr." */
+export const listed = (n: string, plain: (n: string) => string) => (arcadeOn() ? called(n) + suffix(n) : plain(n));

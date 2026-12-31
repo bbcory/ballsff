@@ -2,6 +2,7 @@
  * Rebuild NBA — the front door: your saves, and starting a new one (when to start, which team).
  * Rendered inside the Rebuild front page when the sport switch is on basketball.
  */
+import { listed } from "@/lib/rebuild/called";
 import { youthWord } from "@/lib/rebuild/nba/youth";
 import { setGoal } from "@/lib/rebuild/nba/people";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -118,7 +119,7 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
                           {start === "today" ? `${c.w}-${c.l} · ` : ""}
                           {c.top
                             .slice(0, 2)
-                            .map((p) => p.n.split(" ").slice(-1)[0])
+                            .map((p) => listed(p.n, (n) => n.split(" ").slice(-1)[0]!))
                             .join(", ")}
                         </span>
                       </span>

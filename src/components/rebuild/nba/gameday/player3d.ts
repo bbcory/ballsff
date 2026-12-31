@@ -8,6 +8,7 @@
  *
  * Player space: +z is the way he faces, +y is up, the origin is the floor between his feet. Lengths are feet.
  */
+import { called } from "@/lib/rebuild/called";
 import { emptied } from "@/components/rebuild/gameday/let-go";
 import * as THREE from "three";
 import { CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
@@ -1376,7 +1377,7 @@ export class Rig {
     cv.width = AW;
     cv.height = AH;
     const num = (e.pl.j || "0").slice(0, 2);
-    const name = (e.pl.n.split(" ").slice(1).join(" ") || e.pl.n).replace(/ (Jr\.?|Sr\.?|II|III|IV)$/, "").toUpperCase();
+    const name = called(e.pl.n, (n) => (n.split(" ").slice(1).join(" ") || n).replace(/ (Jr\.?|Sr\.?|II|III|IV)$/, "")).toUpperCase();
     paintAtlas(cv, team, st, PLAIN, num, name, this.real, ap);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;

@@ -4,6 +4,7 @@
  * pressure. A plain 2D canvas that sits on top of the 3D one and reads the sim only.
  * Colors are fixed paint (a canvas can't use the app's theme tokens).
  */
+import { called } from "@/lib/rebuild/called";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 
 import { TAG_WAITS, type Kit, type Overlay } from "./draw";
@@ -28,7 +29,8 @@ function label(c: CanvasRenderingContext2D, text: string, x: number, y: number, 
 /** The stick and the buttons have the two bottom corners: a word that would lie on them goes up above them. */
 export const clearOfThumbs = (x: number, y: number, w: number, h: number): number => (x < 190 || x > w - 290 ? Math.min(y, h - 150) : Math.min(y, h - 20));
 
-const last = (n: string) => {
+const last = (n: string) => called(n, plainLast);
+const plainLast = (n: string) => {
   const parts = n.trim().split(/\s+/);
   const tail = parts[parts.length - 1] ?? n;
   return /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(tail) && parts.length > 2 ? (parts[parts.length - 2] as string) : tail;
@@ -139,7 +141,7 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     const lx = clampN(ax, 60, w - 60);
     const how = o.aim.kind === "lob" ? "Lob" : o.aim.kind === "touch" ? "Touch" : "Bullet";
     // Locked on a man: say who. Pointing at grass: say so, it's a throw to a spot.
-    label(c, o.aim.free ? `Free ${how.toLowerCase()}` : to ? `${how} to ${to.p.n.split(" ").slice(-1)[0]}` : `${how} to the spot`, lx, clearOfThumbs(lx, ay - ppy * 2.2 - 10, w, h), 11);
+    label(c, o.aim.free ? `Free ${how.toLowerCase()}` : to ? `${how} to ${called(to.p.n, (n) => n.split(" ").slice(-1)[0]!)}` : `${how} to the spot`, lx, clearOfThumbs(lx, ay - ppy * 2.2 - 10, w, h), 11);
   }
 
   // The catch prompt, right where the ball is coming down.

@@ -16,6 +16,7 @@
  *
  * Pure and seeded: the same ask and the same thumbs give the same game.
  */
+import { called } from "@/lib/rebuild/called";
 import { sitFirst } from "../tale/floor";
 import type { GameAsk, GameResult, Level } from "../../contract";
 import { mixSeed } from "@/lib/games/rng";
@@ -143,7 +144,7 @@ export const TIMEOUTS: Record<Level, number> = { hs: 5, college: 4, pro: 7 };
 export const SEEN_TIMEOUTS = 3;
 /** What each look costs him while a defense keys on him, every shift being his (make chance). */
 const KEYED: Record<Level, number> = { hs: 0.2, college: 0.18, pro: 0.18 };
-const last = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const last = (n: string) => called(n, (x) => x.split(" ").slice(1).join(" ") || x);
 /** The plan has others finish it: he is told so, never that he is resting. */
 const NIGHT: Out = { k: "rest", text: "That's your night. Others finish this one. Earn more minutes and it's you." };
 

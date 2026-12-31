@@ -3,6 +3,7 @@
  * nothing. Field and ring colors are fixed (a canvas can't use the app's theme
  * tokens); jerseys use the two teams' own colors.
  */
+import { called } from "@/lib/rebuild/called";
 import { againstWhite } from "@/lib/rebuild/team-colors";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { ABILITY } from "@/lib/rebuild/play/stars";
@@ -918,7 +919,8 @@ const GOLD = "#ffd21f";
 /** A name tag; stars get a gold star and gold letters. */
 const nameTag = (c: CanvasRenderingContext2D, e: { p: { n: string }; ab: unknown }, x: number, y: number, size: number, bg?: string) => label(c, e.ab ? `★ ${last(e.p.n)}` : last(e.p.n), x, y, size, bg, e.ab ? GOLD : "#fff");
 
-const last = (n: string) => {
+const last = (n: string) => called(n, plainLast);
+const plainLast = (n: string) => {
   const parts = n.split(" ");
   const tail = parts[parts.length - 1] ?? n;
   return /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(tail) && parts.length > 2 ? (parts[parts.length - 2] as string) : tail;
