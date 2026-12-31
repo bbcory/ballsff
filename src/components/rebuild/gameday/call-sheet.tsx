@@ -310,7 +310,7 @@ function Strip({ cards, more, onMore, side }: { cards: ReactNode; more: string; 
   // (A newcomer is told once, on his first pick of all; after that call, never again.)
   const [tell, setTell] = useState(() => arcadeOn() && !toldHold());
   return (
-    <div className="jp-strip" onClickCapture={(e) => tell && (e.target as HTMLElement).closest(".jp-card") && (markHoldTold(), setTell(false))}>
+    <div className="jp-strip" onClick={(e) => tell && (e.target as HTMLElement).closest(".jp-card") && (markHoldTold(), setTell(false))}>
       {tell && <span className="jp-ask-tip">Hold a play to see what it means</span>}
       <div className="jp-strip-cards">{cards}</div>
       <div className="jp-strip-side">
