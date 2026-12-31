@@ -1,5 +1,6 @@
 import { endingOn } from "../../ending";
 import { newBumps } from "@/lib/injuries-more";
+import { newHard } from "../../hard-truths";
 import { many } from "@/lib/many";
 import { newSchools } from "../../school-life";
 import { CHAPTER_AGENT } from "./state";
@@ -86,7 +87,7 @@ export const kit: WorldKit<HoopsWorld> = {
     const lg = startLeague(seed >>> 0);
     // `year` is the fall of his senior year, so it ends in year + 1. A career made after the data file's own draft has
     // gone by starts later, and the league plays its own seasons on until he gets there.
-    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: (player.climb && player.origin === OPEN) || ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [], ...(player.climb ? { short: true as const } : {}), ...(arcadeOn() ? { lines: {} } : {}), ...(newSchools() ? { schools: true as const } : {}), ...(newBumps() ? { bumps: true as const } : {}), ...(player.sight ? { sight: true as const } : {}) };
+    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: (player.climb && player.origin === OPEN) || ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [], ...(player.climb ? { short: true as const } : {}), ...(arcadeOn() ? { lines: {} } : {}), ...(newSchools() ? { schools: true as const } : {}), ...(newHard() ? { hard: true as const } : {}), ...(newBumps() ? { bumps: true as const } : {}), ...(player.sight ? { sight: true as const } : {}) };
     startHs(w, player);
     fitNumbers(w, player.num);
     return w;
