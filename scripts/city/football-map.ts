@@ -92,6 +92,7 @@ export const POSTS: readonly Post[] = [
   ...RAMP_LAMPS.map(([x, z]) => ({ name: "a lamp", x, z, r: 0.6 })),
   ...RAMP_PALMS.map(([x, z]) => ({ name: "a palm", x, z, r: 0.9 })),
   ...PALMS_AT.map(([x, z]) => ({ name: "a palm", x, z, r: 0.9 })),
+  { name: "the signpost", x: 5.8, z: 13, r: 0.4 },
 ];
 export const FIELD_GROUND: Ground = { bounds: { x0: CARS_AT.x0, x1: RAMP.x1, z0: FIELD_ST.z0, z1: FIELD_ST.z1 }, boxes: BOXES, posts: POSTS };
 

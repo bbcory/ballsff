@@ -127,7 +127,7 @@ const wider = (by: number) => {
   const fov = num("fov", W > Ht ? 38 : 62) + by;
   if (Math.abs(now.cam.fov - fov) > 0.01) (now.cam.fov = fov), now.cam.updateProjectionMatrix();
 };
-hand.look(me.yaw);
+if (!town.on || town.elsewhere) hand.look(me.yaw);
 /** Come from Coral Street with the thumb held: how far the push is turned until it is lifted; and the way it was pushed. */
 const held = { bend: 0, by: 0, on: false };
 

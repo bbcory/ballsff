@@ -10,6 +10,7 @@ import { works } from "./gym-works";
 import { fireStairs } from "./hoops-brick";
 import { folded, pleats, uplit } from "./pleats";
 import * as THREE from "three";
+import { BOARDS, POSTS_AT, signpost } from "./signpost";
 import { wholes } from "./whole";
 import { BIN, GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
 import { bay } from "./coral-water";
@@ -505,6 +506,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   // (A bench, a board, a palm: each one thing, for when it stands before the camera.)
   await wholes(made.group, keep, o.rest ?? (() => undefined), parkedOn("hoops"));
   await tighten(made.group, o.rest);
+  made.group.add(signpost(...POSTS_AT.hoops, 0, BOARDS.hoops, night));
   return made;
 }
 
@@ -877,6 +879,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   takeSolids(p.group, GYM_ST, true);
   await wholes(p.group, keep, o.rest ?? (() => undefined), parkedOn("gym"));
   await tighten(p.group, o.rest);
+  p.group.add(signpost(...POSTS_AT.gym, 0, BOARDS.gym, night));
   return p;
 }
 export const PLACES = { street, gym } as const;
