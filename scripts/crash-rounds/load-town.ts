@@ -28,6 +28,20 @@ for (let k = process.env["WARM"] ? 0 : 1; k <= TIMES; k++)
     if (s.query) await c.addInitScript((w: string) => { if (location.pathname.includes("park-town")) { const q = new URLSearchParams(location.search); for (const [k, v] of new URLSearchParams(w)) q.set(k, v); history.replaceState(null, "", `${location.pathname}?${q}`); } }, s.query);
     // (Inside the town page, from its first picture on: the longest the screen stood still in the 5 s after the cover went.)
     await c.addInitScript(() => { if (!location.pathname.includes("park-town")) return; const w = window as any; let was = performance.now(), up = 0; const go = () => { const n = performance.now(); if (!up && document.title === "done" && w.TOWN) up = n; if (up && was < up + 5000) w.__still = Math.max(w.__still || 0, n - was); was = n; requestAnimationFrame(go); }; requestAnimationFrame(go); });
+    // (FAST=1: 6 s after the cover and no more; every standstill over half a second is told, with what the page was doing in it.)
+    if (process.env["FAST"]) await c.addInitScript(() => {
+      if (!location.pathname.includes("park-town")) return;
+      const w = window as any, log: [string, number, number][] = [];
+      const note = (k: string, a: number) => { const d = performance.now() - a; if (d > 4) log.push([k, a, d]); };
+      const wrap = (name: string, orig: any) => function (this: any, fn: any, ...rest: any[]) { if (typeof fn !== "function") return orig.call(this, fn, ...rest); const from = String(fn).replace(/\s+/g, " ").slice(0, 50); return orig.call(this, function (this: any, ...args: any[]) { const a = performance.now(); try { return fn.apply(this, args); } finally { note(`${name} ${from}`, a); } }, ...rest); };
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = wrap("frame", raf) as any;
+      window.setTimeout = wrap("timer", window.setTimeout.bind(window)) as any;
+      for (const C of [(window as any).WebGL2RenderingContext, (window as any).WebGLRenderingContext]) if (C) for (const k of ["texImage2D", "texSubImage2D", "texImage3D", "texStorage2D", "compressedTexImage2D", "generateMipmap", "bufferData", "compileShader", "linkProgram", "getProgramParameter", "getShaderParameter", "getProgramInfoLog", "getUniformLocation", "drawElements", "drawArrays", "drawElementsInstanced", "readPixels", "finish", "getError"]) { const f = C.prototype[k]; if (f) C.prototype[k] = function (this: any, ...a: any[]) { const s = performance.now(); try { return f.apply(this, a); } finally { note(`gl ${k}`, s); } }; }
+      let was = performance.now(), up = 0; const gaps: any[] = (w.__gaps = []);
+      const go = () => { const n = performance.now(); if (!up && document.title === "done" && w.TOWN) up = n; if (up && was < up + 6000 && n - was > 500) { const by: Record<string, number> = {}; for (const [k, a, d] of log) { const o = Math.min(n, a + d) - Math.max(was, a); if (o > 0) by[k] = (by[k] || 0) + o; } const res = performance.getEntriesByType("resource").filter((r: any) => r.responseEnd >= was && r.responseEnd <= n).length; gaps.push({ at: Math.round(was - up), ms: Math.round(n - was), res, by: Object.entries(by).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, v]) => `${k} = ${Math.round(v)}`) }); } was = n; raf(go); };
+      raf(go);
+    });
     const p = await c.newPage();
     const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); await x.click({ timeout: 60000 }); };
     try {
@@ -41,6 +55,14 @@ for (let k = process.env["WARM"] ? 0 : 1; k <= TIMES; k++)
       if (!f) { console.log(`SUMMARY ${s.name} ${k}: the town never stood`); continue; }
       const stands = Date.now() - asked;
       console.log(`SUMMARY ${s.name} ${k}: the cover lifts ${stands} ms after City is tapped, on ${await f.evaluate(() => (window as any).TOWN.town.at)}`);
+      if (process.env["FAST"]) {
+        await p.waitForTimeout(6600);
+        const g = await f.evaluate(() => ({ still: (window as any).__still ?? -1, gaps: (window as any).__gaps ?? [] })).catch(() => ({ still: -1, gaps: [] as any[] }));
+        console.log(`SUMMARY ${s.name} ${k}: longest still in the first 5 s after the cover: ${Math.round(g.still)} ms`);
+        for (const x of g.gaps) console.log(`SUMMARY ${s.name} ${k}: FREEZE ${x.ms} ms, began ${(x.at / 1000).toFixed(1)} s after the cover, files arriving in it ${x.res}; in it: ${x.by.join(" ; ") || "nothing of the page's own code (GC, graphics driver or the Mac)"}`);
+        if (!g.gaps.length) console.log(`SUMMARY ${s.name} ${k}: no freeze over 0.5 s in the first 6 s`);
+        continue;
+      }
       // (From the tap on City to the first whole second in which no picture took over 50 ms.)
       // (Every picture's time for 20 s from here, and on to the first whole second with none over 50 ms, 45 s at most.)
       const got2 = await f.evaluate(() => new Promise<{ calm: number; T: number[] }>((ok) => { const began = performance.now(), T: number[] = []; let was = began, from = began, calm = -1; const go = () => { const n = performance.now(); T.push(n - was); if (n - was > 50) from = n; was = n; if (calm < 0 && n - from >= 1000) calm = n - began; if ((calm >= 0 && n - began >= 31000) || n - began > 45000) return ok({ calm, T: T.slice(1) }); requestAnimationFrame(go); }; requestAnimationFrame(go); })).catch(() => ({ calm: -1, T: [] as number[] }));
