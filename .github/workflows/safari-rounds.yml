@@ -765,6 +765,14 @@ jobs:
           cp ../tool/scripts/crash-rounds/newfr/* scripts/career/
           bun --bun node_modules/vite/bin/vite.js build -c scripts/career/vite.newfr.config.ts --outDir "$RUNNER_TEMP/newfr" > "$RUNNER_TEMP/build-newfr.log" 2>&1 || tail -30 "$RUNNER_TEMP/build-newfr.log"
           bun ../tool/scripts/crash-rounds/newfr.ts "$RUNNER_TEMP/newfr" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots/newfr" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+      - name: Basketball cards
+        if: matrix.kind == 'cards'
+        timeout-minutes: 55
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          bun tool/scripts/crash-rounds/cards.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots/cards" 2>&1 | tee "$RUNNER_TEMP/tour.log"
       - name: Result
         if: always()
         run: |
