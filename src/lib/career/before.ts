@@ -53,11 +53,11 @@ export function beforeBeats(save: CareerSave, now: { stage: string; when: string
     due.push({ id: "before.night", kind: "headline", from: "voice", name: "The broadcast", title: "On the broadcast", beats: [beat("narrator", "", `"Nobody around here has done that since ${b.name}."`)] });
   if (great && now.stage === "pro" && now.team === b.hung && !heard.has("number"))
     due.push({
-      id: NUMBER_ASK, kind: "scene", from: "teammate", name: "The equipment man", place: "locker", title: `Number ${b.num}`,
-      beats: [beat("narrator", "", `It's up in the rafters here. ${b.name}, ${b.num}.`), beat("teammate", "The equipment man", "You want me to ask him about it, or not?")],
+      id: NUMBER_ASK, kind: "scene", from: "anon", name: "The equipment man", place: "locker", title: `Number ${b.num}`,
+      beats: [beat("narrator", "", `It's up in the rafters here. ${b.name}, ${b.num}.`), beat("anon", "The equipment man", "You want me to ask him about it, or not?")],
       choices: [
-        { id: "wear", t: "Ask to wear it", then: [beat("mentor", b.name, "Wear it. Just don't be polite about it.")] },
-        { id: "leave", t: "Leave it up there", then: [beat("teammate", "The equipment man", "Good. I didn't want to get the ladder.")] },
+        { id: "wear", t: "Ask to wear it", then: [beat("narrator", "", `${b.name} calls you himself. "Wear it. Just don't be polite about it."`)] },
+        { id: "leave", t: "Leave it up there", then: [beat("anon", "The equipment man", "Good. I didn't want to get the ladder.")] },
       ],
     });
   if (!due.length) return save;
