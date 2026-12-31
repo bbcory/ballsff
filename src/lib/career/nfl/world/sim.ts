@@ -338,7 +338,7 @@ export function simCareerGame(ask: GameAsk): GameResult {
   const themLine = lineupFrom(autoDepth(them), them);
   const [home, away] = ask.home ? [usLine, themLine] : [themLine, usLine];
   // (Somebody wins: every school game, and a pro play-off game. Only a game that would have ended level comes out any other way.)
-  const rules = { neutral: false, ...(fixOn("overtime") ? { noTie: ask.level !== "pro", playoff: ask.level === "pro" && !!ask.big } : {}) };
+  const rules = { neutral: false, ...(ask.player.blk ? { blocks: mixSeed(ask.seed, "blocks") } : {}), ...(fixOn("overtime") ? { noTie: ask.level !== "pro", playoff: ask.level === "pro" && !!ask.big } : {}) };
   const res = seriesOf(us) ? withSeries(home, away, rng, ask.home ? 0 : 1, OFFENSE.has(me.p), us, (r) => lineupFrom(depthFor(r, meLifted, first), r), rules) : simGame(home, away, rng, rules);
   const ours = ask.home ? res.hs : res.as;
   const theirs = ask.home ? res.as : res.hs;
@@ -381,7 +381,7 @@ export function simCareerGame(ask: GameAsk): GameResult {
  * One man of his team starts and is taken out after his first series (the new story's friend, `Player.series`: engine/me.ts). The same game: the
  * line-up changes when his unit comes on the field the next time.
  */
-function withSeries(home: Lineup, away: Lineup, rng: Rng, side: 0 | 1, offense: boolean, us: Player[], line: (roster: Player[]) => Lineup, rules: { neutral: boolean; noTie?: boolean; playoff?: boolean }) {
+function withSeries(home: Lineup, away: Lineup, rng: Rng, side: 0 | 1, offense: boolean, us: Player[], line: (roster: Player[]) => Lineup, rules: { neutral: boolean; noTie?: boolean; playoff?: boolean; blocks?: number }) {
   const after = line(satDown(us)), n = seriesOf(us);
   let was: 0 | 1 | null = null, out = 0;
   const game: Game = new Game(home, away, rng, {

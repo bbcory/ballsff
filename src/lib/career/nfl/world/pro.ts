@@ -71,10 +71,11 @@ function playOutSeason(save: RebuildSave) {
  * Today's real league from the pack, played on to the draft of `draftYear` (the real class of that year is in it).
  * Heavy (a season or more): called once, when he declares. A year he stayed in school is a season it plays without him.
  */
-export function makeLeague(pack: RebuildPack, seed: number, draftYear: number): RebuildSave {
+export function makeLeague(pack: RebuildPack, seed: number, draftYear: number, /** Kicks can be blocked in it (CareerPlayer.blk). */ blk = false): RebuildSave {
   const save = newSave(pack, 0, 0, seed);
   // (A career's league is as it was: only his own man is hurt more, injuries-more.ts.)
   delete save.bumps;
+  if (blk) save.blk = 1;
   // No team is "the user's": every team runs itself.
   save.team = -1;
   playOutSeason(save);

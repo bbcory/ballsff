@@ -400,7 +400,7 @@ function buildLeague(w: NflWorld, p: CareerPlayer, notes: string[]) {
   }
   // His draft is the spring after his last college fall, never before the league's next real draft.
   const draftYear = Math.max(firstDraft(pack), w.year);
-  const league = makeLeague(pack, w.seed, draftYear);
+  const league = makeLeague(pack, w.seed, draftYear, !!p.blk);
   w.year = league.draft?.y ?? draftYear;
   w.pro = { league, t: -1, seasons: 0, chose: [], filed: [], seen: [], phase: "season", decided: [], starts: {} };
   guysEnterClass(w, league);

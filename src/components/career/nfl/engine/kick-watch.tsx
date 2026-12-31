@@ -13,7 +13,7 @@ import { standsStill } from "@/components/rebuild/gameday/sideways";
 import { cue, planReturn, returnStep, SET, type Man, type ReturnKick, type Told } from "@/components/rebuild/gameday/kick-return";
 import { breaksDown } from "@/components/rebuild/gameday/kick-cover";
 import { KickTalk } from "@/components/rebuild/gameday/kick-talk";
-import { FOOT_AT, HOLDER_FACES, holderSpot, kickerSpot } from "@/components/rebuild/gameday/kick-team";
+import { FOOT_AT, HAS_IT, HOLDER_FACES, PICKED_AT, holderSpot, kickerSpot } from "@/components/rebuild/gameday/kick-team";
 import { arcadeFootball } from "@/components/rebuild/athlete/football-set";
 import { want } from "@/components/rebuild/athlete/packs";
 import { KICK_CAMS, BLOCK_CUT, blockedCam, kickCam, type CamKind } from "@/components/rebuild/gameday/kick-cam";
@@ -31,7 +31,7 @@ const BACK = 7, SEEN = 2.6, SPRINT = 10.4, LONGEST = 4.5;
 export const paceFor = (k: Kick): number => Math.min(SPRINT, Math.max(BACK, (k.back ?? 0) / SEEN));
 export const backFor = (k: Kick): number => (k.back && k.back > 0 ? Math.min(k.td ? SEEN : LONGEST, k.back / paceFor(k)) : 0);
 /** A blocked one is over this long after the foot. */
-export const BLOCKED = 2.4;
+export const BLOCKED = PICKED_AT + HAS_IT;
 /** No field on this phone, or it never comes: gone after this long all the same. */
 const MOST = 13;
 /** A kick this far off (yards from the middle) is wide, for the picture only. */

@@ -10,8 +10,8 @@
  */
 import type { DefStyle } from "./play/style";
 import { goesForTwo, kicksNow, spikesAfter, takesTimeout, TWO_GOOD } from "./coach-clock";
-import { BLOCK, blockedBy, KICK_BLOCKS } from "./kick-block";
-import { mixSeed, type Rng } from "../games/rng";
+import { blockedBy, KICK_BLOCKS, PUNT_ALL_THE_WAY } from "./kick-block";
+import { makeRng, mixSeed, type Rng } from "../games/rng";
 import type { Lineup } from "./depth";
 import { spotlightLift, spotlightMoment } from "./spotlight";
 import type { AttrKey, Player, StatLine } from "./types";
@@ -1667,7 +1667,7 @@ class Game {
     }
     delete this.given.xp;
     const K = this.L[side].K;
-    const rolled = this.rng.next() < clamp(0.94 + (A(K, "kac") - 80) * 0.004, 0.8, 0.995) * this.spared;
+    const rolled = this.rng.next() < clamp(0.94 + (A(K, "kac") - 80) * 0.004, 0.8, 0.995);
     const block = this.blockOf("xp");
     const ok = !block && (a === "xp+" ? true : a === "xp-" ? false : rolled);
     this.stat(K, side, "xpa");
@@ -1729,9 +1729,18 @@ class Game {
     const by = blockedBy({ kind }, seed, BLOCKERS);
     return by ? { by, lost: 1 + (seed % 8) } : null;
   }
-  /** A block takes the place of a miss, it doesn't come on top: the kickers' own rolls are that much kinder where kicks can be blocked, and their numbers over a season stay what they were. */
-  private get spared(): number {
-    return this.opts.blocks !== undefined && KICK_BLOCKS.on ? 1 / (1 - BLOCK.goal) : 1;
+  /** This punt is brought back: all the way? Its own roll, like the block's, and only where kicks can be blocked. */
+  private get allTheWay(): boolean {
+    if (this.opts.blocks === undefined || !KICK_BLOCKS.on) return false;
+    return makeRng(mixSeed(this.opts.blocks, `back:${this.q}:${Math.round(this.clock)}:${Math.round(this.yl)}:${this.score.join("-")}`)).next() < PUNT_ALL_THE_WAY;
+  }
+  /** `ran`: how far he brought it. Written down as his team's play, as a kickoff that goes all the way is. */
+  private puntBack(who: string, ran: number) {
+    const side: 0 | 1 = this.off === 0 ? 1 : 0;
+    this.tick(false);
+    this.off = side;
+    this.log("punt", 0, `${who}, returned ${yardText(ran)} for a touchdown!`, { td: true });
+    this.touchdown(side, null, null);
   }
   /** The name of the man at that place (kick-unit.ts lines them up). */
   private blocker(by: string, side: 0 | 1): string {
@@ -1745,7 +1754,7 @@ class Game {
     const dist = this.fgDistance();
     const center = TUNE.fgCenter + (A(K, "kac") - 80) * 0.22 + (A(K, "kpw") - 80) * 0.18;
     const p = sigmoid((center - dist) / TUNE.fgScale);
-    const rolled = this.rng.next() < p * this.spared;
+    const rolled = this.rng.next() < p;
     const block = this.blockOf("fg");
     const ok = !block && (this.handKick?.good ?? rolled);
     this.handKick = null;
@@ -1785,6 +1794,7 @@ class Game {
       const net = by.back === null ? 100 - this.yl : gross;
       this.stat(P, side, "pn");
       this.stat(P, side, "pny", net);
+      if (by.back && this.allTheWay) return this.puntBack(`${shortName(P.n)} punts ${yardText(net)}`, 100 - by.at + by.back);
       if (by.back !== null && by.at <= 20) this.stat(P, side, "pi20");
       this.log("punt", 0, `${shortName(P.n)} punts ${yardText(net)}${by.back === null ? ", touchback" : by.back ? `, returned ${yardText(by.back ?? 0)}` : ", fair catch"}`);
       this.tick(false);
@@ -1802,6 +1812,7 @@ class Game {
       this.stat(P, side, "pny", gross);
       const fair = this.rng.next() < 0.42 || land >= 88;
       const ret = fair ? 0 : Math.max(0, Math.round(8 + this.rng.normal() * 6 + (this.rng.next() < 0.03 ? 30 : 0)));
+      if (ret && this.allTheWay) return this.puntBack(`${shortName(P.n)} punts ${yardText(gross)}`, land);
       land = Math.max(this.yl + 5, land - ret);
       if (100 - land <= 20) this.stat(P, side, "pi20");
       txt = `${shortName(P.n)} punts ${yardText(gross)}${fair ? ", fair catch" : `, returned ${yardText(ret)}`}`;
