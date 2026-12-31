@@ -1,11 +1,11 @@
 /**
  * Kicking by hand, the rules only (no screen yet): pull back like the throw, let go as the foot meets the ball.
  * A pull and a release become the same two numbers the meter gave (kick.ts KickInput), so a field goal is still decided by
- * fgGood, with no dice, and can be checked on another phone. Punt and kickoff add what kind of kick it is.
+ * handFg, with no dice, and can be checked on another phone. Punt and kickoff add what kind of kick it is.
  *
  * On since Dec 30, 2026, new look only ("let me kick"). Ranked and online keep the meter.
  */
-import { fgGood, onsideGood, type KickInput } from "./kick";
+import { onsideGood, type KickInput } from "./kick";
 
 export const KICK_HAND = { on: true };
 
@@ -54,7 +54,7 @@ export interface KickResult {
 export function resultOf(ask: KickAsk, k: KickInput, choice?: KickChoice): KickResult {
   const { kind } = ask;
   if (kind === "fg" || kind === "xp") {
-    const r = fgGood(kind === "xp" ? XP_YARDS : ask.dist, ask.kpw, ask.kac, k);
+    const r = handFg(kind === "xp" ? XP_YARDS : ask.dist, ask.kpw, ask.kac, k);
     const line = r.good
       ? "IT'S GOOD"
       : r.why === "short"
@@ -140,6 +140,28 @@ export function strike(p: Pull): KickInput {
     aim: clamp(-p.x * FEEL.aim + Math.sign(p.late) * FEEL.drift * off, -1, 1) || 0,
   };
 }
+
+/**
+ * A field goal by hand: the farther, the less room to the side and in time (being late or early drifts it), a slope and no edge.
+ * No dice: the same pull is the same kick, and a perfect one is good as far as his leg goes. The two-tap meter keeps its own rule (kick.ts).
+ * Counted with thumbs that scatter: scripts/gameday/fg-hand-count.ts.
+ */
+export const LONG = { reach: 57, perRating: 0.5, from: 33, narrows: 0.05, rating: 0.012, full: 1.08 } as const;
+/** As far as his leg goes, in yards of field goal. */
+export const handRange = (kpw: number) => LONG.reach + (kpw - 80) * LONG.perRating;
+export const handNeed = (dist: number, kpw: number) => clamp((dist - 15) / (handRange(kpw) - 15), 0.12, 1.5);
+export const handWindow = (dist: number, kac: number) =>
+  clamp((0.5 - (Math.min(dist, LONG.from) - 20) * 0.0085) * Math.exp(-Math.max(0, dist - LONG.from) * LONG.narrows) * (1 + (kac - 80) * LONG.rating), 0.03, 0.6);
+export function handFg(dist: number, kpw: number, kac: number, k: KickInput): { good: boolean; why: "good" | "short" | "wide left" | "wide right" } {
+  if (!(Math.min(1, k.power * LONG.full) >= handNeed(dist, kpw))) return { good: false, why: "short" };
+  if (Math.abs(k.aim) > handWindow(dist, kac)) return { good: false, why: k.aim < 0 ? "wide left" : "wide right" };
+  return { good: true, why: "good" };
+}
+/** Before the pull, only where it says something: he can just get there, or he can't. */
+export const rangeWord = (dist: number, kpw: number): string | undefined => {
+  const need = handNeed(dist, kpw);
+  return need > 1 ? "Too far for his leg" : need > 0.75 ? "Long, but he can get there" : undefined;
+};
 
 export type PuntKind = "far" | "high" | "pin";
 export interface Punt {

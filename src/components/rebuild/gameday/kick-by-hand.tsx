@@ -11,6 +11,8 @@ import { localDelta, localXY } from "./sideways";
 
 export function KickByHand({
   title,
+  note,
+  room,
   onWindup,
   onKick,
   onSim,
@@ -24,6 +26,10 @@ export function KickByHand({
   onChoose?: ((c: string) => void) | undefined;
   /** "47-yard field goal", "Extra point". */
   title: string;
+  /** Under it, before the pull: whether he can get there from here. */
+  note?: string | undefined;
+  /** How far off the middle it may go (kick-hand.ts handWindow): the less, the smaller the ring on the ball. */
+  room?: number | undefined;
   /** The pull is real: the foot meets the ball in RING.time seconds. */
   onWindup?: (() => void) | undefined;
   onKick: (pull: Pull) => void;
@@ -38,6 +44,7 @@ export function KickByHand({
     since: number;
     full: number;
   } | null>(null);
+  const small = room === undefined ? 14 : Math.max(5, Math.min(14, 4 + room * 26));
   const ring = useRef<SVGCircleElement | null>(null);
   const line = useRef<SVGLineElement | null>(null);
   const [wound, setWound] = useState(false);
@@ -78,7 +85,7 @@ export function KickByHand({
       const d = down.current;
       if (!d?.since || !ring.current) return;
       const held = (now - d.since) / 1000;
-      ring.current.setAttribute("r", String(Math.max(14, 14 + (1 - held / time) * 56)));
+      ring.current.setAttribute("r", String(Math.max(small, small + (1 - held / time) * (70 - small))));
       if (held >= time - RING.time) run();
       // (Held past the ball: the foot is through it anyway.)
       if (held > time + RING.over) let_go();
@@ -147,7 +154,7 @@ export function KickByHand({
         <circle
           cx="50%"
           cy="66%"
-          r={14}
+          r={small}
           fill="none"
           stroke="currentColor"
           strokeWidth={2}
@@ -168,6 +175,7 @@ export function KickByHand({
       <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
         <span className="rounded-2xl bg-background/85 px-4 py-2 text-center">
           <span className="block font-display text-xl">{title}</span>
+          {note && !wound && <span className="block text-base font-semibold">{note}</span>}
         </span>
       </div>
       {first && !wound && (
