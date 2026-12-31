@@ -11,7 +11,7 @@ import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 export const RETURN_HAND = { on: false };
 
 export interface Man { x: number; y: number; vx: number; vy: number }
-interface Cover extends Man { /** Seconds until he is off his block. */ held: number; /** Beaten, on the ground or going the wrong way (seconds). */ out: number; /** The one who stays back. */ last: boolean; top: number; tried: boolean }
+interface Cover extends Man { /** Seconds until he is off his block. */ held: number; /** Beaten, on the ground or going the wrong way (seconds). */ out: number; /** The one who stays back. */ last: boolean; top: number; tried: boolean; kind: "lane" | "half" | "other" | "outside" | "last" }
 export interface ReturnAsk {
   kind: "ko" | "punt";
   seed: number;
@@ -27,17 +27,17 @@ export interface Thumb { x: number; y: number; juke?: -1 | 1 | undefined }
 export const RUN = {
   /** Yards a second at 88, and what a point of speed is worth. */
   top: 8.9, perSpd: 0.035, accel: 15,
-  cover: { ko: 8.2, punt: 8.2 }, last: 8,
+  cover: { ko: 7.4, punt: 8 }, last: 8.1,
   /** How far off the first wave is, and how far behind it the one who stays back. */
-  wall: { ko: 18, punt: 10 }, behind: 18,
+  wall: { ko: 22, punt: 7.5 }, behind: 23.5,
   /** When the lane begins to open, how long that takes, how long it stays, and how wide it is. */
-  lane: { from: { ko: 0.7, punt: 0.3 }, takes: 0.6, stays: 2.6, wide: 5 },
+  lane: { from: { ko: 0.3, punt: 0.1 }, takes: 0.6, stays: 2.4, wide: 5.3 },
   /** How long a block holds: at the lane, on the same half of the field, and on the other one (from, and up to so much more). The other half is where they come free. */
-  holds: { lane: [3.4, 0.9], half: [1.8, 0.9], other: [0.5, 0.9] },
+  holds: { lane: [3.45, 0.9], half: [0.75, 0.9], other: [0.2, 0.9] },
   /** A hand on him this near; and the part of those he runs through. */
-  reach: 1.05, slips: 0.1,
+  reach: 1.1, slips: 0.06,
   /** A swipe works on a man this far off. It costs him some of his pace, and the next one is this long away. */
-  juke: { near: 1.2, far: 3.8, keeps: 0.88, rest: 0.6, fools: 0.7, out: 1.4 },
+  juke: { near: 1.2, far: 3.8, keeps: 0.91, rest: 0.6, fools: 0.53, out: 1.4 },
 } as const;
 
 const W = 40, DT = 1 / 60, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -51,7 +51,7 @@ export class ReturnRun {
   readonly cover: Cover[] = [];
   readonly lane: { side: -1 | 1; x: number; y: number; open: number };
   t = 0;
-  over: { yards: number; td: boolean } | null = null;
+  over: { yards: number; td: boolean; /** Who got him, and how far off the middle of the lane that was. */ by?: string; off?: number } | null = null;
   private readonly dice: Rng;
   private readonly top: number;
   private nextJuke = 0;
@@ -66,10 +66,10 @@ export class ReturnRun {
     const n = ko ? 9 : 8;
     for (let i = 0; i < n; i++) {
       const x = 3.5 + (33 * i) / (n - 1) + (d.next() - 0.5) * 1.6, by = Math.abs(x - this.lane.x) < rule.lane.wide / 2 + 3.5, [a, b] = by ? rule.holds.lane : (x - 20) * side > 0 ? rule.holds.half : rule.holds.other;
-      this.cover.push({ x, y: wall + 2 + d.next() * 4, vx: 0, vy: 0, held: a + d.next() * b, out: 0, last: false, top: rule.cover[ask.kind] + (d.next() - 0.5) * 0.8, tried: false });
+      this.cover.push({ x, y: wall + 2 + d.next() * 4, vx: 0, vy: 0, held: a + d.next() * b, out: 0, last: false, top: rule.cover[ask.kind] + (d.next() - 0.5) * 0.8, tried: false, kind: by ? "lane" : (x - 20) * side > 0 ? "half" : "other" });
     }
-    if (!ko) for (const s of [-1, 1]) this.cover.push({ x: 20 + s * (7 + d.next() * 3), y: 7 + d.next() * 4, vx: 0, vy: 0, held: s === side ? 0.9 + d.next() * 0.8 : 0.1 + d.next() * 0.4, out: 0, last: false, top: 8.7, tried: false });
-    this.cover.push({ x: 20 + (d.next() - 0.5) * 8, y: wall + rule.behind, vx: 0, vy: 0, held: 0, out: 0, last: true, top: rule.last + (d.next() - 0.5) * 0.6, tried: false });
+    if (!ko) for (const s of [-1, 1]) this.cover.push({ x: 20 + s * (7 + d.next() * 3), y: 7 + d.next() * 4, vx: 0, vy: 0, held: s === side ? 0.9 + d.next() * 0.8 : 0.1 + d.next() * 0.4, out: 0, last: false, top: 8.7, tried: false, kind: "outside" });
+    this.cover.push({ x: 20 + (d.next() - 0.5) * 8, y: wall + rule.behind, vx: 0, vy: 0, held: 0, out: 0, last: true, top: rule.last + (d.next() - 0.5) * 0.6, tried: false, kind: "last" });
   }
   step(thumb: Thumb, dt = DT) {
     if (this.over) return;
@@ -106,7 +106,7 @@ export class ReturnRun {
       // (A blocked man still gets an arm out, if he comes right by him.)
       if (gap < rule.reach * (c.held > 0 ? 0.62 : 1)) {
         if (dice.next() < rule.slips + (this.ask.agi - 85) * 0.004) { c.out = 1; continue; }
-        return void (this.over = { yards: Math.max(0, Math.round(man.y)), td: false });
+        return void (this.over = { yards: Math.max(0, Math.round(man.y)), td: false, by: `${c.kind}${c.held > 0 ? " on his block" : ""}`, off: man.x - lane.x });
       }
     }
     if (man.y >= this.ask.toGoal) this.over = { yards: this.ask.toGoal, td: true };
@@ -123,7 +123,7 @@ export const THUMBS = {
 export type ThumbKind = keyof typeof THUMBS;
 
 /** The run with one of them on the stick. */
-export function runBack(ask: ReturnAsk, kind: ThumbKind, rule: typeof RUN = RUN): { yards: number; td: boolean; secs: number; right: boolean } {
+export function runBack(ask: ReturnAsk, kind: ThumbKind, rule: typeof RUN = RUN): { yards: number; td: boolean; secs: number; right: boolean; by?: string; off?: number } {
   const run = new ReturnRun(ask, rule), h = THUMBS[kind], d = makeRng(mixSeed(ask.seed, `thumb:${kind}`)), right = d.next() < h.sees;
   let seen = -1, wob = 0, held: Cover | null = null;
   while (!run.over) {
