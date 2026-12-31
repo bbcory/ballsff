@@ -218,3 +218,18 @@ html[data-poster] .cr-box > * { min-width: min-content; }
 html[data-poster] .cr-box > * > :first-child { position: sticky; left: 0; z-index: 1; display: flex; flex-direction: column; justify-content: center; align-self: stretch; margin-left: -.95rem; padding-left: .95rem; background: var(--ps-paper); }
 html[data-poster] .cr-box > div[data-me] > :first-child { background: color-mix(in oklab, var(--primary) 12%, var(--ps-paper)); }
 html[data-poster] .cr-table :is(th, td):first-child { position: sticky; left: 0; z-index: 1; background: var(--ps-paper); box-shadow: -.75rem 0 0 var(--ps-paper); }
+
+/* Sideways the farewell was taller than the screen and its top was cut off: him on the left, the words on the right, and they scroll. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .cr-draft.cr-bye[data-arcade][data-arcade] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .cr-draft.cr-bye[data-arcade][data-arcade] .cr-bye-text { grid-column: 2; grid-row: 1; justify-content: safe center; overflow-y: auto; padding-bottom: .4rem; }
+  .cr-draft.cr-bye[data-arcade][data-arcade] .cr-draft-foot { grid-column: 1 / -1; grid-row: 2; }
+  .cr-draft.cr-bye[data-arcade][data-arcade] .cr-bye-fig { inset: 0 58% 3.6rem 0; }
+  .cr-bye[data-arcade] .cr-bye-text h1 { font-size: 2.8rem; }
+  .cr-bye[data-arcade] .cr-bye-text h2 { margin-top: .3rem; font-size: 1.8rem; }
+  .cr-bye[data-arcade] .cr-bye-text > p { margin-top: .3rem; font-size: .9375rem; }
+  .cr-bye[data-arcade] .cr-bye-text dl { margin-top: .5rem; }
+  .cr-bye[data-arcade] .cr-bye-text dd { font-size: 1.6rem; }
+  .cr-bye[data-arcade] .cr-bye-pct { font-size: 4.6rem; }
+  .cr-bye[data-arcade] .cr-bye-bar { margin: .5rem 0 1.4rem; }
+}
