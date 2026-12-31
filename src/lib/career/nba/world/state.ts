@@ -215,6 +215,10 @@ export interface HoopsWorld {
   lines?: Record<string, [number, number]>;
   /** A line is heard once, and again only ten years on (careers made since the mends). */
   sight?: true;
+  /** New look, careers made since Dec 31, 2026: elite and small schools feel different (school-life.ts). */
+  schools?: true;
+  /** Who at which school has said their piece. */
+  talked?: string[];
   /** Interview questions he has already been asked. */
   heard?: number[];
   /** Weeks missed to injuries over the career, for the health read. */

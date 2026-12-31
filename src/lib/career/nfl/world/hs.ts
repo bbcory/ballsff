@@ -5,6 +5,7 @@
  * they see (his stars against how strong the program is) and from what each school needs at his position
  * this year. Two official visits, a top three, signing day. About an hour.
  */
+import { factsLine, lifeOn, MADE_UP, schoolFacts } from "../../school-life";
 import type { CareerPlayer, Fact, Todo } from "../../contract";
 import { overallNow } from "./roster";
 import { rivalOf, school, schoolsIn } from "./schools";
@@ -269,7 +270,7 @@ export function hsTodos(w: NflWorld): Todo[] {
   if (!hs.signed) {
     const list = hs.top3?.length ? hs.top3 : hs.offers.slice(0, 3);
     if (!list.length) return [{ id: "hs:walkon", kind: "decision", title: "Signing day", note: "No offers came. A program will take you as a walk-on.", options: walkOnOptions(w).map((ab) => ({ id: ab, label: `Walk on at ${school(ab).name}`, c: school(ab).c })) }];
-    return [{ id: "hs:sign", kind: "decision", title: "Signing day", note: "Pick your school. This one is for good.", options: list.map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) })) }];
+    return [{ id: "hs:sign", kind: "decision", title: "Signing day", note: `Pick your school. This one is for good.${lifeOn(w) ? ` ${MADE_UP}` : ""}`, options: list.map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) })) }];
   }
   return [{ id: "hs:campus", kind: "advance", title: `Head to ${school(hs.signed).name}`, note: "Summer camp starts. Freshman year." }];
 }
@@ -308,10 +309,10 @@ function visitTodo(hs: HsState): Todo {
   };
 }
 
-function offerNote(_w: NflWorld, hs: HsState, ab: string): string {
+function offerNote(w: NflWorld, hs: HsState, ab: string): string {
   const s = school(ab);
   const place = hs.spot?.[ab];
-  return [s.nick, offersNew() ? wordOf(hs, ab) : `Interest ${hs.interest[ab] ?? 0}`, chartLine(hs.pos, place), hs.promise[ab] ?? ""].filter(Boolean).join(" · ");
+  return [s.nick, offersNew() ? wordOf(hs, ab) : `Interest ${hs.interest[ab] ?? 0}`, chartLine(hs.pos, place), hs.promise[ab] ?? "", lifeOn(w) ? factsLine(schoolFacts("nfl", w.seed, ab, s.p)) : ""].filter(Boolean).join(" · ");
 }
 
 const mayNotPlay = (pos: string | undefined, place: number | undefined): boolean => offersNew() && !!pos && !!place && place > (STARTERS_AT[pos] ?? 1) + 1;
