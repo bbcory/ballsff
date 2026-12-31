@@ -31,7 +31,7 @@ let verdict = "not reached";
 try {
   if (flow === "fr") {
     await open("go=fr");
-    for (let i = 0; i < 6 && !(await js("!!window.__hoop")); i++) { log("buttons: " + (await buttons())); await press(/tip|jump in|^play|start|got it|continue/i); await nap(8000); }
+    for (let i = 0; i < 6 && !(await js("!!window.__hoop")); i++) { log("buttons: " + (await buttons())); await press(/take the floor|tip|jump in|^play|start|got it|continue/i); await nap(8000); }
     if (!(await until("!!window.__hoop", 120))) throw new Error("no game on the floor: " + (await text()));
     await nap(8000);
     await js("(() => { const s = window.__hoop; s.humanTeam = [false,false]; s.human = [false,false]; for (let i=0;i<400000 && !(s.q===2 && s.gclock<4);i++) s.step(); })()");
@@ -54,7 +54,9 @@ try {
     for (let i = 0; i < 12 && passes < 3; i++) {
       if (!(await until("(() => { const s = window.__hoop; return s.phase === 'live' && s.ball.state === 'held' && s.ball.holder === s.ctrl[0]; })()", 90))) { log("never got the ball back: " + (await text())); break; }
       const was = await js("window.__hoop.ball.holder");
-      await tap("Pass");
+      const at = await js("(() => { const s = window.__hoop, c = window.__court; const open = s.side(0).filter(m => m.i !== s.ctrl[0]).map(m => c.project(m.x, m.y, m.pl.ht / 24)).filter(p => p && p[0] > 40 && p[0] < 800 && p[1] > 70 && p[1] < 330); open.sort((a, b) => b[0] - a[0]); return open[0] ?? null; })()");
+      if (!at) { log("no teammate on screen"); await nap(3000); continue; }
+      await page.mouse.move(at[0], at[1]); await page.mouse.down(); await nap(60); await page.mouse.up();
       if (await until(`(() => { const s = window.__hoop; return s.ball.state !== 'held' || s.ball.holder !== ${JSON.stringify(was)}; })()`, 30)) { passes++; if (passes === 2) await shot("ring-pass"); }
       await nap(2500);
     }
@@ -91,7 +93,7 @@ try {
       await shot("timeout-after");
       verdict = tp === 1 && (await somethingToDo(30)) ? "works" : "doesn't";
     } else if (flow === "spike") {
-      if (!(await press(/^Spike$/))) throw new Error("no spike button");
+      if (!(await press(/^spike$/i))) throw new Error("no spike button");
       verdict = "doesn't";
       await until(`window.__save.call && window.__save.call.answers.length > ${before}`, 90);
       let back = false;

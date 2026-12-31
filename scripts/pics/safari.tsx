@@ -12,11 +12,15 @@ import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { newSave as nbaSave } from "@/lib/rebuild/nba/league";
 import { simDay, userGameToday } from "@/lib/rebuild/nba/season";
 import { newSave } from "@/lib/rebuild/season";
+import { asksForTwo } from "@/lib/rebuild/coach-clock";
+import { Court3D } from "@/components/rebuild/nba/gameday/court3d";
 import { answerCall, startCall, twoMinute } from "@/lib/rebuild/live";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const W = window as any;
 const hoop0 = HoopSim.prototype.step;
 HoopSim.prototype.step = function (this: any, ...a: any[]) { W.__hoop = this; return (hoop0 as any).apply(this, a); };
+const court0 = Court3D.prototype.frame;
+Court3D.prototype.frame = function (this: any, ...a: any[]) { W.__court = this; return (court0 as any).apply(this, a); };
 const q = new URLSearchParams(location.search), go = q.get("go")!;
 
 /** A franchise game played on by the coaches, in this very engine, until the moment asked for stands. */
@@ -28,8 +32,8 @@ function find(pack: any) {
     for (let n = 0; n < 250 && s.game.waiting && !s.game.over; n++) {
       const w = s.game.waiting, lead = s.game.score[s.side] - s.game.score[s.side ? 0 : 1], tm = (twoMinute as any)(save, s);
       const hit =
-        go === "two" ? w.kind === "two"
-        : go === "block" ? (w.kind === "xp" || w.kind === "fg") && !!s.game.blockOf(w.kind)
+        go === "two" ? w.kind === "two" && asksForTwo(lead, w.q, w.clock)
+        : go === "block" ? ((w.kind === "xp" || w.kind === "fg") && !!s.game.blockOf(w.kind)) || (w.kind === "fourth" && w.yl >= 60 && !!s.game.blockOf("fg"))
         : s.game.q === 2 && !!tm.left && tm.spike && Math.abs(lead) <= 8;
       if (hit) return { save, what: `seed ${seed}, call ${n}, ${w.kind}, q${s.game.q} ${Math.round(s.game.clock)}s, ${s.game.score.join("-")}` };
       answerCall(save, s, null);
