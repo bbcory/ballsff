@@ -432,9 +432,9 @@ function DraftRoom({ save, update, work, busy, openPlayer }: { save: RebuildSave
                     <span className="block truncate text-sm">
                       <span className="font-semibold">{p?.n}</span> <span className="text-muted-foreground">{p?.p} · {p?.col}</span>
                     </span>
-                    <span className="block text-xs leading-snug text-muted-foreground">{s.note}</span>
+                    <span className="block text-xs leading-snug text-muted-foreground">{arcadeOn() ? (s.why ?? s.note) : s.note}</span>
                   </span>
-                  <GradeChip g={s.g} />
+                  <GradeChip g={arcadeOn() ? (s.g2 ?? s.g) : s.g} />
                 </button>
               );
             })}
@@ -491,7 +491,7 @@ function DraftResults({ save, openPlayer }: { save: RebuildSave; openPlayer: (id
   const mine = d.slots.filter((s) => s.own === save.team && s.id);
   // A "C+" the list doesn't know sorted above the A's.
   const order = arcadeOn() ? ["A+", "A", "B+", "B", "C+", "C", "D", "F"] : GRADE_ORDER;
-  const grades = [...classGrades(save)].sort((a, b) => order.indexOf(a.grade) - order.indexOf(b.grade));
+  const grades = [...classGrades(save, arcadeOn())].sort((a, b) => order.indexOf(a.grade) - order.indexOf(b.grade));
   const my = grades.find((g) => g.t === save.team);
   const place = my ? grades.findIndex((g) => g.t === save.team) + 1 : 0;
   return (
@@ -520,9 +520,9 @@ function DraftResults({ save, openPlayer }: { save: RebuildSave; openPlayer: (id
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{p.n}</span>
                 <span className="block truncate text-xs text-muted-foreground">{p.col}</span>
-                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{s.note}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{arcadeOn() ? (s.why ?? s.note) : s.note}</span>
               </span>
-              <GradeChip g={s.g} />
+              <GradeChip g={arcadeOn() ? (s.g2 ?? s.g) : s.g} />
             </button>
           );
         })}

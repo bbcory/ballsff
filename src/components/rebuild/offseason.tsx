@@ -884,6 +884,7 @@ function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
                 ))}
             </ul>
             <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">Change puts him back on the market and leaves you a last week to bid.</p>
+            {save.off.aideFaNote && <p className="mt-1 text-[13px] font-semibold leading-snug">{save.off.aideFaNote}</p>}
           </div>
         )}
         {sheets.length > 0 && <p className="mt-2 text-xs text-warning">Answer the offer {sheets.length === 1 ? "sheet" : "sheets"} first.</p>}
@@ -1098,7 +1099,7 @@ function DraftStageCard({ save, goTab }: Props) {
   const done = d ? d.on >= d.slots.length : false;
   const mine = d?.slots.filter((s) => s.own === save.team) ?? [];
   const left = mine.filter((s) => !s.id);
-  const grade = done ? classGrades(save).find((g) => g.t === save.team) : undefined;
+  const grade = done ? classGrades(save, arcadeOn()).find((g) => g.t === save.team) : undefined;
   const rooms = useMemo(() => leagueRooms(save)[save.team], [save, stampOf(save)]);
   const needs = rooms ? teamNeeds(rooms, 4) : [];
   const on = d?.slots[d.on];
@@ -1168,8 +1169,8 @@ function UdfaCard({ save, update, openPlayer }: Props) {
                     </span>
                     <span className="block text-[13px] leading-snug text-muted-foreground">{s.why ?? s.note}</span>
                   </span>
-                  <span className="rb-num text-2xl" aria-label={`Grade ${s.g}`}>
-                    {s.g}
+                  <span className="rb-num text-2xl" aria-label={`Grade ${s.g2 ?? s.g}`}>
+                    {s.g2 ?? s.g}
                   </span>
                 </button>
               </li>
