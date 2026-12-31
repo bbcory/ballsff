@@ -749,7 +749,7 @@ jobs:
         run: |
           set +e
           cd app
-          git fetch -q --depth 2 origin fad8329e66fdc8619dea840caa55c95116e368b6 && git show fad8329e66fdc8619dea840caa55c95116e368b6 -- scripts/career src/components/career/figure-drawn.ts | git apply && echo "timing pages in"
+          git fetch -q --depth 1 origin fad8329e66fdc8619dea840caa55c95116e368b6 && for f in no-server-admin.ts real.html real.tsx seed.html seed.tsx vite.real.config.ts; do git show FETCH_HEAD:scripts/career/$f > scripts/career/$f; done; ls scripts/career/ | grep -c real
           bun --bun node_modules/vite/bin/vite.js build -c scripts/career/vite.real.config.ts --outDir "$RUNNER_TEMP/real" > "$RUNNER_TEMP/build-real.log" 2>&1 || tail -30 "$RUNNER_TEMP/build-real.log"
           bun ../tool/scripts/crash-rounds/bbstart.ts "$RUNNER_TEMP/real" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots/bb" 2>&1 | tee "$RUNNER_TEMP/tour.log"
       - name: Result
