@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: kick, version: quick-3, n: 1, sha: a2abe7e750658e3e459c495414bcb83fe2e0397a, sha2: e33659c8b983a86299db283097330c68023a00bb }
+          - { kind: ab, version: near6, n: 1, sha: abd4c12c8bd06308b5b75b2c630df9ae5ea05d4b, sha2: 4a706e7a9560b7be0cee9ef6d859ccdfe0303d26 }
+          - { kind: ab, version: near6, n: 2, sha: abd4c12c8bd06308b5b75b2c630df9ae5ea05d4b, sha2: 4a706e7a9560b7be0cee9ef6d859ccdfe0303d26 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -163,8 +164,9 @@ jobs:
           bun tool/scripts/crash-rounds/board.ts "$R/built/career" "$GITHUB_WORKSPACE/app/public" "$R/shots/board" 2>&1 | tee -a "$R/tour.log"
       - name: Pairs
         if: matrix.kind == 'ab'
-        timeout-minutes: 30
+        timeout-minutes: 45
         env:
+          PLAY: "1"
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: bun tool/scripts/crash-rounds/ab.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/ab" 2>&1 | tee "$RUNNER_TEMP/tour.log"
       - name: Twenty-two men
