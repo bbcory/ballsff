@@ -372,7 +372,7 @@ async function footballFranchise(): Promise<Part> {
    * so anything else still shows. Both counted.
    */
   const knelt = { games: 0, yards: 0 };
-  const box = (team: any, plays: any[]) => {
+    if (!next || process.env.KNEEL_SAME) return JSON.stringify(team); // KNEEL_SAME=1: the old side already takes kneels off the team's yards (any base from the Dec 31 update on).
     if (!next) return JSON.stringify(team);
     const k = [0, 1].map((o) => plays.filter((p) => p.k === "kneel" && p.o === o).length);
     if (k[0]! + k[1]!) (knelt.games++, (knelt.yards += k[0]! + k[1]!));
