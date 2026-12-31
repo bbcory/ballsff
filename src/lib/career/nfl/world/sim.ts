@@ -10,6 +10,7 @@
  * is scaled for the level (college games run more plays than pro games; high school quarters are 12
  * minutes). The ranges it lands in are checked in sim.test.ts against real college and pro seasons.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { fixOn } from "../../fixes";
 import { many } from "@/lib/many";
 import { autoDepth, lineupFrom, type Lineup } from "@/lib/rebuild/depth";
@@ -249,6 +250,11 @@ function scaleLine(s: Line, f: number, rng: Rng): Line {
   // Completions can't pass attempts, catches can't pass targets.
   if (out.cmp != null && out.att != null) out.cmp = Math.min(out.cmp, out.att);
   if (out.rec != null && out.tgt != null) out.rec = Math.min(out.rec, out.tgt);
+  // (Each is rounded on its own, so a catch could be rounded away and its yards left: "0 rec, 4 yds".)
+  if (arcadeOn() && !out.rec) {
+    if (out.recyd) out.recyd = 0;
+    if (out.rectd) out.rectd = 0;
+  }
   return out;
 }
 
