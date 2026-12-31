@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 
-import { haptic } from "@/lib/haptics";
+import { gameBuzz } from "@/lib/buzz";
 import { fgGood, fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib/rebuild/play/kick";
 
 import type { Kit } from "./draw";
@@ -170,11 +170,11 @@ export function KickMeter({
     unlockGameSound();
     if (step === "aim") {
       sfx.tick();
-      haptic("light");
+      gameBuzz("football", "light");
       setStep("power");
     } else if (step === "power") {
       sfx.hit();
-      haptic("medium");
+      gameBuzz("football", "medium");
       setStep("done");
       stepRef.current = "done";
       const k = { power: Math.round(power.current * 1000) / 1000, aim: Math.round(aim.current * 1000) / 1000 };

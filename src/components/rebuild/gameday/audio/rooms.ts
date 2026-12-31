@@ -38,6 +38,12 @@ function engine(): AudioContext | null {
   // (In the app its own engine, which obeys the Sound setting; a City page on its own makes one.)
   const app = appEngine();
   if (app !== undefined) return app;
+  try {
+    // (A City page: the same Sound switch as the rest of the City, city-steps.ts.)
+    if (localStorage.getItem("bb-games-sound") === "off") return null;
+  } catch {
+    // (No storage: sound as it comes.)
+  }
   if (!ctx) {
     ctx = new AudioContext();
     const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;

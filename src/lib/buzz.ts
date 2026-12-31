@@ -1,0 +1,16 @@
+/** The Vibration switch in a game's settings, for what buzzes outside the field itself. Read fresh: a buzz is rare. */
+import { haptic } from "./haptics";
+
+const KEYS = { football: "bb-jumpin-prefs", hoops: "bb-hoop-prefs" } as const;
+export type BuzzSport = keyof typeof KEYS;
+
+export function buzzOn(sport: BuzzSport): boolean {
+  try {
+    return (JSON.parse(localStorage.getItem(KEYS[sport]) ?? "{}") as { buzz?: unknown }).buzz !== false;
+  } catch {
+    return true;
+  }
+}
+export function gameBuzz(sport: BuzzSport, kind?: Parameters<typeof haptic>[0]) {
+  if (buzzOn(sport)) haptic(kind);
+}

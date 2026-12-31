@@ -620,6 +620,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
     <>
       <PlayField
         sound={prefs.sound}
+        buzz={prefs.buzz}
         park
         pair={!!drive}
         throws={buttons && passer}

@@ -4,7 +4,7 @@
  * 3D scene it is the same line over the floor, for a shorter time.
  */
 import { useEffect, useRef } from "react";
-import { haptic } from "@/lib/haptics";
+import { gameBuzz } from "@/lib/buzz";
 import { hoopSfx, sfx } from "@/components/rebuild/gameday/sound";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import { CUT } from "@/components/rebuild/nba/gameday/bench-show";
@@ -57,7 +57,7 @@ export function CutOver({ cut, live, tick, onDone }: { cut: CutWords; live: bool
       aria-label={`${cut.title}. ${cut.text} Tap to go on.`}
       className="absolute inset-0 z-20 flex select-none flex-col items-center justify-end pb-6 text-center"
       onPointerDown={() => {
-        haptic("light");
+        gameBuzz("hoops", "light");
         over();
       }}
     >

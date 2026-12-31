@@ -8,7 +8,15 @@ import { Keeper } from "./audio/keeper";
 import { hushMade, playCrowd, playOne, giveEngine } from "./audio/play";
 
 let ctx: AudioContext | null = null;
-let on = true;
+// (Football's saved switch from the start: a kick or an end screen can be the first thing after a restart. Basketball says its own.)
+let on = keptOn();
+function keptOn(): boolean {
+  try {
+    return (JSON.parse(localStorage.getItem("bb-jumpin-prefs") ?? "{}") as { sound?: unknown }).sound !== false;
+  } catch {
+    return true;
+  }
+}
 let bed: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
 let noiseBuf: AudioBuffer | null = null;
 
