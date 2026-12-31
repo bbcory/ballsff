@@ -8,7 +8,7 @@
  * against the man covering him, the back against the run defense. Numbers are
  * tuned so league-wide results land on real NFL averages (see realism.ts).
  */
-import { fourthCall } from "./fourths";
+import { fourthCall, SHORT_THROWN } from "./fourths";
 import type { DefStyle } from "./play/style";
 import { goesForTwo, kicksNow, spikesAfter, takesTimeout, TWO_GOOD } from "./coach-clock";
 import { blockedBy, KICK_BLOCKS, PUNT_ALL_THE_WAY } from "./kick-block";
@@ -1142,6 +1142,8 @@ class Game {
     if (this.halfLeft <= 120 && lead <= 0 && (this.q === 2 || this.late)) p = Math.max(p, 0.84);
     else if (this.goesForMore()) p = Math.max(p, 0.66);
     if (this.opts.wise && this.late && lead > 0 && this.halfLeft <= 120 && down <= 2) p = 0.15;
+    // (A yard to go: mostly run, also late. Watched, Dec 31, 2026: nearly half were thrown, and 67 in 100 made it, the league 71.)
+    if (this.opts.fourths && down === 4 && togo <= 1 && this.halfLeft > 20) p = Math.min(p, SHORT_THROWN);
     const qb = L.rating.get(L.QB.id) ?? L.QB.ovr;
     const rb = L.RB[0] ? (L.rating.get(L.RB[0].id) ?? L.RB[0].ovr) : 70;
     p += clamp((qb - rb) * 0.004, -0.06, 0.06);

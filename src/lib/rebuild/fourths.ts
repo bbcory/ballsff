@@ -24,6 +24,8 @@ export interface Fourth {
   /** The coach's nerve, -1 to 1. */
   nerve: number;
 }
+/** 4th and 1: this share of them thrown. */
+export const SHORT_THROWN = 0.27;
 export type Call4 = "go" | "fg" | "punt";
 
 /** How often he goes, by spot (from his own goal line) and yards to go, on a normal down of a normal game. */
@@ -53,7 +55,7 @@ export function fourthCall(f: Fourth, roll: number): Call4 {
     // (Two scores: the three he needs anyway. One: with time for another drive.)
     if (good && f.togo > 2 && ((f.behind > 8 && f.behind <= 11) || (f.behind <= 8 && f.left > 240))) return "fg";
     // Far from it, a long way to go, and time to get the ball back: he punts.
-    const back = f.behind <= 8 ? (f.timeouts >= 2 ? 150 : 210) : f.behind <= 16 ? 420 : 540;
+    const back = f.behind <= 8 ? (f.timeouts >= 2 ? 150 : 210) : f.behind <= 16 ? 330 : 420;
     if (f.yl < 45 && f.togo >= 4 && f.left >= back) return "punt";
     if (f.left < 300 || (f.behind > 8 && f.left < 600)) return "go";
   }
