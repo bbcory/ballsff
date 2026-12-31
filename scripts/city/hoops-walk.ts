@@ -139,7 +139,7 @@ export const HOOPS_ST: StreetMap = {
     { name: "the cream house", x0: -40, x1: -24, z0: -140, z1: -131.5 },
   ],
   posts: [
-    { name: "a lamp", x: -15, z: 6, r: 0.6 },
+    { name: "a lamp", x: -15, z: 8, r: 0.6 },
     { name: "a lamp", x: 15, z: -34, r: 0.6 },
     { name: "a lamp", x: -15, z: -84, r: 0.6 },
     { name: "a palm", x: -15.5, z: -106, r: 0.9 },

@@ -70,7 +70,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
   const rest = o.rest ?? (() => undefined);
   const [cx0, cx1, cz0, cz1] = [27, 81, -112, -46];
   const lamps: Lamp[] = [
-    { at: [-13, 12.4, 6], c: WARM.clone().multiplyScalar(1.2), r: 15 },
+    { at: [-13, 12.4, 8], c: WARM.clone().multiplyScalar(1.2), r: 15 },
     { at: [13, 12.4, -34], c: WARM.clone(), r: 15 },
     { at: [-13, 12.4, -84], c: WARM.clone(), r: 15 },
     { at: [13, 12.4, -150], c: WARM.clone(), r: 15 },
@@ -375,7 +375,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
   doors(k, k.D, HOOPS_DOORS, night);
   hoopsFine(k.U);
   closeStart(k, 30);
-  post(-15, 6, 1);
+  // (Far enough along the kerb that it doesn't stand before SOLE DOCTOR's name.)
+  post(-15, 8, 1);
   await rest();
   post(15, -34, -1);
   await rest();
