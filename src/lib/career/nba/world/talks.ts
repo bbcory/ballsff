@@ -13,7 +13,7 @@ import type { Act, Club, Facts, Rules } from "../../talks";
 import type { HoopsWorld, ProState } from "./state";
 
 /** Basketball's own switch (football's talks go out first): off, a contract is chosen from the list as before. */
-export const HOOP_TALKS = { on: false };
+export const HOOP_TALKS = { on: true };
 
 /**
  * Real clubs pay stars and good starters about 1.3 times what the game's market bids (2026-27: top 30 $51.7M against $39.2M, the next 45
