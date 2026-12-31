@@ -179,7 +179,14 @@ interface Stand {
 /** The player, in one town: the same one whichever street stands, so he is made once and never goes with a street. */
 let kept: Stand["you"];
 let shared: CornerOf["shared"];
+/** The first Coral Street of this page has been begun. */
+let opened = false;
 async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand> {
+  // (A start on another street: the cover does not wait for this one's people, who come after it.)
+  const elsewhere = town.on && !rest && !opened && (q.has("at") || q.has("place"));
+  opened = true;
+  /** Taken down: whoever was still to come is not made. */
+  let dead = false;
   const trash: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(o: T): T => (trash.push(o), o);
   /** What moves of the full people when the corner is live: each is told the moment and how long since the last picture. */
@@ -384,6 +391,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         const spot = where[p.id] && (where[p.id] = [...where[p.id]!]);
         if (!spot) continue;
         await rest?.();
+        if (dead) return;
         // (Dad and Mrs. Pell are caught in a step, and both look over at you.)
         // Live, Dad and Mrs. Pell walk a long loop (two straights and two wide turns, so Biscuit has room); the others breathe and glance.
         const goes = LIVE && !!STEP[p.id];
@@ -401,7 +409,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         if (dark) street.add(dark);
         both(p.id, one.ath.root, dark);
         // (Made after the cover went: not seen until he is 80 ft off or looking elsewhere, so nobody appears beside him.)
-        let held = document.title === "walk" || document.title === "done";
+        // (While he is on another street nobody can see them appear: none is held back, or he would come to half a street.)
+        let held = (document.title === "walk" || document.title === "done") && !(town.on && town.at !== "coral");
         const here = () => {
           if (held) held = inSight(one.ath.root.position, cam, 9) && one.ath.root.position.distanceTo(cam.position) < 80;
           if (dark) dark.visible = !held;
@@ -497,7 +506,22 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       stats["four"] = "failed";
     }
   };
-  if (q.get("four") !== "0") {
+  if (q.get("four") !== "0" && elsewhere) {
+    // (What they wear is said now, as before: said later, the people's shader would be made a second time.)
+    wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3()].map((p) => (night ? p.night : p.day)).concat(fit);
+    let coming: Promise<void> | null = null;
+    const bring = () =>
+      (coming ??= eight(breathe)
+        .then(async () => {
+          if (dead) return;
+          // (Their shaders are asked for here, not at the first picture of them.)
+          if (!night) (softly(scene), takesSun(scene));
+          await shadersOf(r, picture?.target ?? null, scene, cam, scene);
+        })
+        .catch((e: unknown) => tell("the eight: " + String(e)))
+        .then(() => void (town.folk === bring && (town.folk = undefined))));
+    town.folk = bring;
+  } else if (q.get("four") !== "0") {
     const made = eight(rest ?? (waits ? breathe : undefined));
     // (Nobody appears beside him: the town opens once they are made. Only a download that hangs is not waited for: cover.ts.)
     await (town.on ? Promise.race([made, new Promise<void>((ok) => setTimeout(ok, Math.max(0, COVER_MOST - performance.now())))]) : made);
@@ -646,6 +670,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     },
     walkers: (t) => [...rovers.filter((o) => ![...nowhere].some((id) => roverOf[id] === o)).map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }))],
     gone() {
+      [dead, town.folk] = [true, undefined];
       // (In one town the materials stay: room-ready.ts.)
       throwOut(trash, town.on, scene);
     },
@@ -1423,7 +1448,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     // (In a room that is a screen of its own the street stands still and is not drawn.)
     if (!away) {
       move(hour());
-      now.draw();
+      if (!town.covered) now.draw();
     }
     if (on) {
       const w = performance.now() - a;

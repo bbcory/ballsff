@@ -61,6 +61,10 @@ export interface Town {
   later?: () => Promise<void>;
   /** Whether a part stands just now. (Not asked for: it does.) */
   there: Partial<Record<Part, () => boolean>>;
+  /** Set while the cover is up for a start on another street: Coral Street, which nobody sees, is not drawn under it. */
+  covered?: boolean;
+  /** Coral Street's own people, left for after the cover on such a start. Until they are in (and this is gone), one waits at its end. */
+  folk?: (() => Promise<void>) | undefined;
   /** A part that stands and can be come into: at x across the street, the thumb pushed that way on the screen (radians; null: not pushed). */
   come: Partial<Record<Part, (x: number, push: number | null) => void>>;
   /** He goes into a room: it counts as the second street in memory, so the other one gives up what it holds on the graphics chip. */
