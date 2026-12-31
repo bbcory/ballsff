@@ -1380,6 +1380,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     // (Sideways he stands in the middle: the cards keep to the left of him.)
     const wide = innerWidth > innerHeight;
     Object.assign(shelf.style, wide ? { left: "12px", transform: "none", width: "min(36vw,330px)", top: "calc(max(8px,env(safe-area-inset-top)) + 56px)" } : { left: "50%", transform: "translateX(-50%)", width: "min(92vw,400px)", top: "calc(max(8px,env(safe-area-inset-top)) + 46px)" });
+    // (A short upright screen: the buy button and the coins line stand at the bottom, under his feet, or they lie across his face.)
+    const low = !wide && innerHeight < 700, down = (e: HTMLElement, up: number) => void (low && Object.assign(e.style, { position: "absolute", left: "0", right: "0", bottom: `${up}px` }));
+    Object.assign(shelf.style, { bottom: low ? "max(8px,env(safe-area-inset-bottom))" : "auto", alignContent: low ? "flex-start" : "", pointerEvents: low ? "none" : "" });
     // (Today's chip would lie over the cards: put away while they show, and the line under them says the coins.)
     document.body.classList.toggle("bb-shopping", !!rack);
     if (!rack) return;
@@ -1445,6 +1448,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       b.style.cssText = `flex-basis:100%;padding:${innerWidth < 360 ? 7 : 9}px;border:0;border-radius:10px;${buyLook(can)};font:800 14px system-ui,sans-serif`;
       b.textContent = say;
       b.disabled = !can;
+      down(b, 18);
       b.onclick = async () => {
         const got = await buyAndWear({ id, name: piece.name, set: piece.set }, piece.coins, (o) => puton(o, piece));
         if (got === "short") cards(rack);
@@ -1456,7 +1460,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const note = document.createElement("div");
     note.textContent = `You have ${purse().coins} coins, kept on this phone. Trying on is free.`;
     note.style.cssText = "flex-basis:100%;text-align:center;font:600 10px system-ui,sans-serif;color:#fff;opacity:.8;text-shadow:0 1px 2px #000";
+    down(note, 0);
     shelf.append(note);
+    // (The empty middle lets a finger through to the room.)
+    for (const e of shelf.children) (e as HTMLElement).style.pointerEvents = "auto";
   };
   /** A step inside the room: its own walls, its own camera (fixed, from the door's side), the racks, and the way out. */
   const within = (u: NonNullable<Stand["you"]>, p: { x: number; y: number; much: number }, want: number, dt: number) => {
