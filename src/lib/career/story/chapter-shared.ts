@@ -108,7 +108,7 @@ export const SHARED_CHAPTER: Scene[] = [
     if: [{ flag: "writer.ask-later" }, { last: "grade", lte: 48 }],
     beats: [
       { who: "writer", t: "Hi, it's {writer.first}. You told me to come ask you when you had a bad one." },
-      { who: "writer", t: "Well, {opp} had an answer for you all night. So I'm asking. What was that?" },
+      { who: "writer", t: "Well, {theopp} had an answer for you all night. So I'm asking. What was that?" },
     ],
     choices: [
       { id: "own", t: "I was forcing it, and I knew I was forcing it", then: [{ who: "writer", t: "Thank you. That's a lot nicer to you than what I'd already written, so I'm changing it." }], do: [{ rel: "writer", by: 12 }, { flag: "writer.trust", is: true }] },
@@ -151,7 +151,7 @@ export const SHARED_CHAPTER: Scene[] = [
     id: "all.hs.group-win", kind: "group", stage: ["hs"], from: "friend", rank: 1, title: "seniors only",
     if: [{ last: "won", gte: 1 }, { last: "grade", gte: 74 }],
     beats: [
-      { who: "friend", t: "can somebody go check on {opp}" },
+      { who: "friend", t: "can somebody go check on {theopp}" },
       { who: "teammate", t: "my grandma says number {num} is her favorite player now. she has never once said that about ME" },
       { who: "friend", t: "you fell asleep on the bus and drooled on her purse bro" },
       { who: "teammate", t: "ok she left that part out" },

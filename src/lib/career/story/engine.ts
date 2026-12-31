@@ -2,6 +2,7 @@
  * Career mode — the story engine. It looks at what has happened, finds the scenes whose conditions are true,
  * and picks the few that belong now. It never makes anything happen on the field. Pure and seeded.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ACTS, told } from "./acts";
 import { apartFrom, theirs } from "./namesake";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -158,6 +159,12 @@ function filled(text: string, s: StorySave, now: StoryNow): string | null {
     else if (k === "season") v = now.season;
     else if (k === "ovr") v = now.ovr;
     else if (k === "opp") v = now.last?.opp;
+    // (Nobody says "the Dallas Cowboys": it is "the Cowboys". A school is just its name. The new look only: the old one reads as it did.)
+    else if (k === "theopp" || k === "oppnick") {
+      const pro = !!now.last?.opp && now.stage === "pro" && arcadeOn();
+      // (A side's own name is its last word; one has two.)
+      v = !pro ? now.last?.opp : `${k === "theopp" ? "the " : ""}${now.last!.opp.endsWith("Trail Blazers") ? "Trail Blazers" : now.last!.opp.split(" ").at(-1)}`;
+    }
     else if (k === "score") v = now.last ? `${Math.max(...now.last.score)}-${Math.min(...now.last.score)}` : undefined;
     else {
       const [role, part] = k.split(".") as [Role, string | undefined];
