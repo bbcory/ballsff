@@ -5,8 +5,8 @@
  */
 import { dollars } from "./deal";
 
-/** Behind a switch that is off: no screen asks for talks yet. */
-export const TALKS = { on: false };
+/** The switch: on, a contract in the new look is talked over (football; basketball is not wired yet). */
+export const TALKS = { on: true };
 
 export interface Terms {
   years: number;
@@ -87,6 +87,9 @@ export interface Table {
 /** Camp opens after this many waits: nobody is still bidding. */
 export const WAITS = 3;
 const WAIT_COST = 0.9;
+/** Each wait, the chance somebody's starter gets hurt, and what that club then pays against its usual number. */
+const HURT_ODDS = 0.2,
+  HURT_PAYS = 1.35;
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** A number from 0 to 1 that is the same for the same seed and words, on every phone. */
@@ -182,10 +185,10 @@ const SAY: Record<Outcome, string[]> = {
   met: ["We can do that.", "Done. That works for us."],
   moved: [
     "We can come up a little. Not all the way.",
-    "That's more than we had. Here is what we can do.",
+    "That's more than we planned on. Here's what we can do.",
   ],
-  held: ["That's a long way from where we are.", "We like you. Not at that number."],
-  pulled: ["Then we'll go another way.", "We can't get there. Good luck."],
+  held: ["That's a long way from where we are.", "We like you, we do. Just not at that number."],
+  pulled: ["Okay. Then we're going to go another way.", "We just can't get there. Good luck, and we mean it."],
 };
 
 function handOf(f: Facts, seats: Seat[], waited: number): Table["hand"] {
@@ -208,14 +211,17 @@ function handOf(f: Facts, seats: Seat[], waited: number): Table["hand"] {
   const best =
     [...why].sort((a, b) => (who === "them" ? a[0] - b[0] : b[0] - a[0]))[0]?.[1] ??
     "nothing stands out";
+  // (Even: both sides are said, his best and theirs.)
+  const mine = [...why].sort((a, b) => b[0] - a[0]).find((x) => x[0] > 0)?.[1];
+  const theirs = [...why].sort((a, b) => a[0] - b[0]).find((x) => x[0] < 0)?.[1];
   return {
     who,
     say:
       who === "you"
         ? `You have the upper hand: ${best}.`
         : who === "them"
-          ? `They do: ${best}.`
-          : `It's even: ${best}.`,
+          ? `They have the upper hand: ${best}.`
+          : `It's even: ${mine && theirs ? `${mine}, but ${theirs}` : best}.`,
   };
 }
 
@@ -223,7 +229,8 @@ function suggest(s: Seat, rules: Rules): Offer["suggested"] {
   const want = legal(
     {
       years: s.terms.years,
-      perYear: s.terms.perYear * (s.firm ? 1.02 : 1.05),
+      // (A club with little choice can be asked for more, and his agent knows it.)
+      perYear: s.terms.perYear * (s.firm ? 1.02 : short(s.club) ? 1.12 : 1.05),
       guaranteed: s.terms.guaranteed,
     },
     rules,
@@ -271,13 +278,13 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
       ).guaranteed;
       s.patience -= 1;
     } else if (short(s.club) && !s.firm) {
-      // (With little choice they move nearly all the way, however much he asked.)
+      // (With little choice they still move, but only half way: asking the sky must not beat asking well.)
       outcome = "moved";
       s.terms = legal(
         {
           ...s.terms,
-          perYear: s.limit * 0.98,
-          guaranteed: s.terms.years * s.limit * 0.98 * shareOf(before),
+          perYear: (s.terms.perYear + s.limit) / 2,
+          guaranteed: s.terms.years * ((s.terms.perYear + s.limit) / 2) * shareOf(before),
         },
         rules,
       );
@@ -288,7 +295,7 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
     }
     if (s.patience <= 0 && outcome !== "met") {
       // (Far over, and they have other choices: it is gone. Otherwise it is their last offer.)
-      if (r > 1.25 && s.club.need < 0.5) {
+      if (r > 1.1 && s.club.need < 0.6) {
         outcome = "pulled";
         seats = seats.filter((o) => o !== s);
       }
@@ -331,9 +338,31 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
         );
         o.limit *= WAIT_COST;
       }
-      const spare = f.reserve?.find((c) => !seats.some((o) => o.club.t === c.t));
-      if (spare && waited < WAITS && hash(f.seed, "injury", waited) < 0.18)
-        seats.push(seatOf(f, rules, { ...spare, need: 1 }, 1));
+      // (Now and then waiting pays: somebody's starter gets hurt, and that club pays for it. A new one calls, or one at the table comes up.)
+      if (waited < WAITS && hash(f.seed, "injury", waited) < HURT_ODDS) {
+        const spare = f.reserve?.find((c) => !seats.some((o) => o.club.t === c.t));
+        const keen = [...seats].sort((x, y) => y.club.need - x.club.need)[0];
+        if (spare) seats.push(seatOf(f, rules, { ...spare, need: 1, standing: 1 }, HURT_PAYS));
+        else if (keen) {
+          keen.was = keen.terms;
+          keen.terms = legal(
+            {
+              ...keen.terms,
+              perYear: keen.terms.perYear * HURT_PAYS,
+              guaranteed: keen.terms.guaranteed * HURT_PAYS,
+            },
+            rules,
+          );
+          keen.limit = Math.max(keen.limit * HURT_PAYS, keen.terms.perYear);
+        }
+        const t = spare?.t ?? keen?.club.t;
+        if (t !== undefined)
+          answer = {
+            t,
+            outcome: "moved",
+            say: "Our starter just went down. We need you now, and we'll pay for it.",
+          };
+      }
     } else if (a.do === "minimum" && !seats.length) {
       // (No club left at all: the sport finds him one (t -1).)
       const c = f.clubs[0] ?? f.reserve?.[0];
@@ -344,8 +373,11 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
       else waited++;
     }
   }
-  const top = (of: (s: Seat) => number) =>
-    seats.length > 1 ? [...seats].sort((a, b) => of(b) - of(a))[0] : undefined;
+  // (A tag only for a clear winner: two level offers called one of them the best.)
+  const top = (of: (s: Seat) => number) => {
+    const [a, b] = [...seats].sort((x, y) => of(y) - of(x));
+    return a && b && of(a) > of(b) ? a : undefined;
+  };
   const money = top((s) => s.terms.perYear * s.terms.years),
     sure = top((s) => s.terms.guaranteed),
     keen = top((s) => s.club.need);

@@ -11,6 +11,7 @@
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
 import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot } from "./group-td";
+import { keepStage, stageKept } from "./stage-kept";
 import { TakeShow } from "./take-show";
 import { TakeReady } from "./take-ready";
 import * as THREE from "three";
@@ -2804,11 +2805,16 @@ export class Stage {
     }
   }
 
+  private sized = "";
   resize(w: number, h: number, dpr: number) {
     this.w = w;
     this.h = h;
     this.dpr = dpr;
     const pr = Math.min(dpr, this.tier.pixels);
+    // (Setting a size wipes the picture, the same size too: the next screen's canvas is as big as the last one's, and what is on it is to stay.)
+    const as = [w, h, pr, JSON.stringify(this.tier), this.level, this.chip].join();
+    if (this.ahead && as === this.sized) return;
+    this.sized = as;
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -7293,7 +7299,7 @@ export class Stage {
     if (this.ahead && !this.seen && arcadeFootball()) {
       this.settling = true;
       const mine = this.screen;
-      void chipDone(this.renderer.getContext() as WebGL2RenderingContext).then(() => void (mine === this.screen && ((this.settling = false), (this.seen = true))));
+      void chipDone(this.renderer.getContext() as WebGL2RenderingContext).then(() => void (mine === this.screen && ((this.settling = false), (this.seen = true), keepStage(true))));
     }
   }
 
@@ -7475,6 +7481,8 @@ export class Stage {
 export interface Lent {
   stage: Stage;
   canvas: HTMLCanvasElement;
+  /** The stadium of the screen before, with its last picture still on it. */
+  kept: boolean;
   /** `keep`: how long it waits for the next screen (milliseconds). */
   back: (keep?: number) => void;
 }
@@ -7484,6 +7492,7 @@ const clearPark = () => {
   clearTimeout(parked.gone);
   parked.stage.dispose();
   parked = null;
+  keepStage(false);
 };
 /**
  * Arcade: the field, the fourth-down choice and the kick are three screens in a row, and each used to build the whole stadium
@@ -7493,7 +7502,7 @@ const clearPark = () => {
 export function borrowStage(at: HTMLCanvasElement): Lent {
   if (!arcadeFootball()) {
     const stage = new Stage(at);
-    return { stage, canvas: at, back: () => stage.dispose() };
+    return { stage, canvas: at, kept: false, back: () => stage.dispose() };
   }
   if (parked && (parked.stage.lost || parked.stage.field !== fieldKey())) clearPark();
   const p = parked;
@@ -7505,11 +7514,15 @@ export function borrowStage(at: HTMLCanvasElement): Lent {
   at.parentNode?.insertBefore(canvas, at);
   const stage = p?.stage ?? new Stage(canvas);
   stage.ahead = true;
+  // (Only one that has shown a picture: nothing of a field that never came is worth looking at. Set where its picture is seen.)
+  const shown = !!p && stageKept();
+  if (!shown) keepStage(false);
   if (p) stage.rest();
   let over = false;
   return {
     stage,
     canvas,
+    kept: shown,
     back: (keep = 45_000) => {
       if (over) return;
       over = true;
