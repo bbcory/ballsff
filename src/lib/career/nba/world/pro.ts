@@ -1,5 +1,5 @@
 import { many } from "@/lib/many";
-import { judge, rosterOn, WARNING, wayBack } from "../../hard-truths";
+import { judge, mayLose, rosterOn, WARNING, wayBack } from "../../hard-truths";
 import { CHAPTER_COACH } from "./state";
 /**
  * Career · Basketball world — the pros, inside the real Rebuild league. He is one more player on a roster: his coach's
@@ -705,6 +705,7 @@ function keptOn(w: HoopsWorld, p: CareerPlayer, log: Log) {
   const s = me.s;
   const quiet = s.gs < 21 && s.min / Math.max(1, s.gp) < 18 && overall(p) < 76;
   const tied = yearsLeft(me, save.season + 1) > 1 && (me.c?.y[save.season - me.c.s] ?? 0) >= 2.5 * minSalary(save.cap, me.exp);
+  if (!mayLose(w.seed)) return;
   const { st, verdict } = judge(w.stand ?? {}, quiet, w.hist.filter((h) => h.stage === "pro").length, tied);
   w.stand = st;
   const tm = save.teams[me.t]!;

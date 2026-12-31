@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { judge, streakWord, wayBack, type Standing } from "./hard-truths";
+import { judge, mayLose, streakWord, wayBack, type Standing } from "./hard-truths";
 
 const run = (k: string, n: number, s = 2030) => Array.from({ length: n }, () => ({ k, s }));
 
@@ -32,9 +32,12 @@ describe("keeping his place", () => {
       seen.push(out.verdict);
     }
     expect(seen.indexOf("warn")).toBe(2);
-    expect(seen.indexOf("out")).toBe(5);
-    // (Once let go, four more quiet seasons before it can happen again.)
-    expect(judge({ quiet: 2, looked: true, outs: 1 }, true, 9, false).verdict).not.toBe("out");
+    expect(seen.indexOf("out")).toBe(3);
+    // (Never a second time.)
+    expect(judge({ quiet: 9, looked: true, outs: 1 }, true, 12, false).verdict).toBe("safe");
+    const many = Array.from({ length: 1000 }, (_, i) => mayLose(i)).filter(Boolean).length;
+    expect(many).toBeGreaterThan(250);
+    expect(many).toBeLessThan(350);
     expect([st.outs, st.gone]).toEqual([1, true]);
     expect(judge({ quiet: 3, looked: true }, false, 6, false).st).toEqual({});
   });

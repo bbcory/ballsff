@@ -3,6 +3,7 @@
  * twice a season; and nobody is kept ten years who neither starts nor helps: a warning first, then he is not brought
  * back, then a way back. Careers made since, new look only. Pure.
  */
+import { makeRng, mixSeed } from "@/lib/games/rng";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 
 export const STREAKS = { on: true };
@@ -75,6 +76,9 @@ export interface Standing {
 
 export type Verdict = "safe" | "warn" | "out";
 
+/** Most clubs keep finding a use for him. About three careers in ten are ones where it can come to being let go. */
+export const mayLose = (seed: number) => makeRng(mixSeed(seed, "release")).next() < 0.3;
+
 /** A season is in the books. `quiet`: he neither started nor helped. `tied`: a big deal he has only just signed. */
 export function judge(st: Standing, quiet: boolean, proSeasons: number, tied: boolean): { st: Standing; verdict: Verdict } {
   if (!quiet) {
@@ -82,8 +86,9 @@ export function judge(st: Standing, quiet: boolean, proSeasons: number, tied: bo
     return { st: rest, verdict: "safe" };
   }
   const n = (st.quiet ?? 0) + 1;
-  // (Not before his sixth season, and after being let go once he gets longer before the next time.)
-  if (st.looked && n >= (st.outs ? 4 : 3) && proSeasons >= 6 && !tied) {
+  // (Once in a career is enough of it.)
+  if (st.outs) return { st: { ...st, quiet: n }, verdict: "safe" };
+  if (st.looked && n >= 3 && proSeasons >= 4 && !tied) {
     const { looked: _l, ...rest } = st;
     return { st: { ...rest, quiet: 0, outs: (st.outs ?? 0) + 1, gone: true }, verdict: "out" };
   }
