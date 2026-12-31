@@ -160,3 +160,7 @@ html[data-poster] :is(.rx-shell, .rx-sheet) .justify-between:has(> .truncate.tex
   html[data-poster] :is(.ps-player, .rx-sheet) .ps-strip:has(> :nth-child(4)) > :nth-child(2) { border-inline-end-width: 0; }
   html[data-poster] :is(.ps-player, .rx-sheet) .ps-strip:has(> :nth-child(4)) > :nth-child(odd) { padding-left: 0; }
 }
+
+/* The names under the men on the court may be wider than the man; on the smallest phones those and the ones on the field are a step smaller, so neighbours don't run together. */
+html[data-poster] .rx-shell button.absolute > span.truncate.font-semibold { width: max-content; max-width: 6.4rem; }
+@media (max-width: 359px) { html[data-poster] .rx-shell .ps-field b { font-size: .8125rem; letter-spacing: 0; } html[data-poster] .rx-shell button.absolute > span.truncate.font-semibold { font-size: .625rem; letter-spacing: -.02em; padding-inline: 1px; } }
