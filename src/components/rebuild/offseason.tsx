@@ -1181,7 +1181,7 @@ function CutdownCard({ save, update, openPlayer }: Props) {
       />
       <p className="mt-2 text-xs text-muted-foreground">Players with two seasons or fewer can go straight to the <Hard w="nfl.ps" now={`Yours has ${sheet.ps} of ${PS_MAX}.`}>practice squad</Hard>. “Likely cut” marks the ones a typical front office would let go.</p>
       <Ghost className="mt-2 w-full" icon={Sparkles} onClick={() => act(update, (s) => autoCutdown(s), "Done.")}>
-        {arcadeOn() && over <= 0 ? "Fill the practice squad for me" : "Cut to 53 for me"}
+        {sheet.space < 0 ? "Get me under the cap" : arcadeOn() && over <= 0 ? "Fill the practice squad for me" : "Cut to 53 for me"}
       </Ghost>
       <div className="ps-names rb-list mt-2">
         {bubble.map((p) => (
