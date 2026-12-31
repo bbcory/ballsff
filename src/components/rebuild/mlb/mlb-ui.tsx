@@ -140,8 +140,8 @@ export function PlayerRow({ save, p, sub, note, right, onClick, tag, pos, tone, 
       <span className="mb-pos" data-tone={tone ?? (p.inj ? "hurt" : undefined)}>{pos ?? p.p}</span>
       <Face p={p} team={save.teams[p.t]} size={36} />
       <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className={`min-w-0 truncate text-sm font-semibold ${dim ? "text-muted-foreground" : ""}`}>{p.n}</span>
+        <span className="fr-line flex min-w-0 items-center gap-1.5">
+          <span className={`fr-name min-w-0 truncate text-sm font-semibold ${dim ? "text-muted-foreground" : ""}`}>{p.n}</span>
           {tag}
         </span>
         <span className="block text-xs leading-snug text-muted-foreground">{sub ?? `Age ${ageOf(save, p)}`}</span>

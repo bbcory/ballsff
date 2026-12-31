@@ -222,7 +222,7 @@ export function Sheet({ title, onClose, children }: { title: ReactNode; onClose:
 }
 
 /** Type a name to find him in a long list. (16px: a phone zooms in on anything smaller.) */
-export function NameSearch({ value, onChange, className = "" }: { value: string; onChange: (v: string) => void; className?: string }) {
+export function NameSearch({ value, onChange, className = "", label = "Search by name" }: { value: string; onChange: (v: string) => void; className?: string; label?: string }) {
   return (
     <input
       type="search"
@@ -230,8 +230,8 @@ export function NameSearch({ value, onChange, className = "" }: { value: string;
       autoComplete="off"
       autoCorrect="off"
       spellCheck={false}
-      aria-label="Search by name"
-      placeholder="Search by name"
+      aria-label={label}
+      placeholder={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}

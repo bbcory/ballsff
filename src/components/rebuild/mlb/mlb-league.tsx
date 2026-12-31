@@ -8,14 +8,26 @@ import { DIV_NAME, FINISH, LEADER_CATS, leadersOf, LG, ordinal } from "@/lib/reb
 import { orgOf } from "@/lib/rebuild/mlb/roster";
 import { payrollOf, fmtMoney } from "@/lib/rebuild/mlb/money";
 import { Bracket } from "./mlb-home";
-import { Chips, Empty, Ghost, Mark, Plate, PlayerRow, Rule, Section, Sheet, StatRow, Tabs } from "./mlb-ui";
+import { PlayerSearch } from "../player-search";
+import { Face, Chips, Empty, Ghost, Mark, Plate, PlayerRow, Rule, Section, Sheet, StatRow, Tabs } from "./mlb-ui";
 
 export type LeagueView = "standings" | "schedule" | "leaders" | "awards" | "news" | "history";
 export const LEAGUE_VIEWS: LeagueView[] = ["standings", "schedule", "leaders", "awards", "news", "history"];
 
 export function LeagueTab({ save, view, setView, openPlayer, openGame, openTeam }: { save: MlbSave; view: LeagueView; setView: (v: LeagueView) => void; openPlayer: (id: string) => void; openGame: (id: string) => void; openTeam: (t: number) => void }) {
+  const list = () =>
+    save.players
+      .filter((p) => p.t >= -1)
+      .map((p) => {
+        const t = save.teams[p.t];
+        return { id: p.id, n: p.n, pos: p.p, ovr: p.ovr, team: t?.ab ?? "Free agent", also: t ? `${t.n} ${t.city} ${t.ab}` : "free agent" };
+      });
   return (
     <>
+      <PlayerSearch list={list} face={(id) => {
+        const p = save.players.find((x) => x.id === id);
+        return p ? <Face p={p} team={save.teams[p.t]} size={34} /> : null;
+      }} stamp={save} openPlayer={openPlayer}>
       <Tabs value={view} onChange={setView} options={[{ v: "standings", label: "Standings" }, { v: "schedule", label: "Schedule" }, { v: "leaders", label: "Leaders" }, { v: "awards", label: "Awards" }, { v: "news", label: "News" }, { v: "history", label: "History" }]} />
       {view === "standings" && <Standings save={save} openTeam={openTeam} openGame={openGame} />}
       {view === "schedule" && <Schedule save={save} openGame={openGame} />}
@@ -23,6 +35,7 @@ export function LeagueTab({ save, view, setView, openPlayer, openGame, openTeam 
       {view === "awards" && <Awards save={save} openPlayer={openPlayer} />}
       {view === "news" && <NewsList save={save} />}
       {view === "history" && <History save={save} />}
+      </PlayerSearch>
     </>
   );
 }

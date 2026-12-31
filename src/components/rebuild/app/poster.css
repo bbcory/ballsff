@@ -240,3 +240,13 @@ html[data-poster] .rx-page .rb-list span.truncate.text-xs { white-space: normal;
 .gd-controls[data-arcade] .bg-surface > button.bg-primary { box-shadow: 0 2px 0 rgb(var(--ps-shade) / .35); }
 
 html[data-poster] .rebuild :is(.rb-plate, .mb-plate, .nh-plate)[data-tier="elite"] { background: var(--ps-gold); color: var(--ps-gold-ink); }
+
+/* Franchise rows on a narrow phone, all four sports: the name is whole on the first line, its flags drop under it,
+   and the row's buttons go to a line of their own when the name would be squeezed. Wide rows look as they did. */
+html[data-poster] .fr-line { flex-wrap: wrap; row-gap: .15rem; }
+html[data-poster] .fr-line > .fr-name { overflow: visible; white-space: normal; line-height: 1.2; }
+html[data-poster] div.flex.items-center:has(> :is(div, button) .fr-line) { flex-wrap: wrap; justify-content: flex-end; }
+html[data-poster] div.flex.items-center > :is(div, button):has(.fr-line) { min-width: min(calc(100% - 2.25rem), 17.5rem); }
+
+/* Nothing on a menu screen is lettered under 11px. (The game's own field, pads and meters are not menu screens.) */
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[10\.5px\]) { font-size: 11px; }

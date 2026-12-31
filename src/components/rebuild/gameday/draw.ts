@@ -3,6 +3,7 @@
  * nothing. Field and ring colors are fixed (a canvas can't use the app's theme
  * tokens); jerseys use the two teams' own colors.
  */
+import { againstWhite } from "@/lib/rebuild/team-colors";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { ABILITY } from "@/lib/rebuild/play/stars";
 import type { Ent, PlaySim, Ring } from "@/lib/rebuild/play/sim";
@@ -1230,6 +1231,8 @@ export function drawFrame(c: CanvasRenderingContext2D, v: View, sim: PlaySim, ki
 
 /** Uniforms and paint for a down: your jersey colors, a helmet color for the defense that can't be mistaken for yours, end zones and the midfield logo. */
 export function kitFor(off: { c: string; c2: string; nick?: string; ab?: string } | undefined, def: { c: string; c2: string; nick: string; ab?: string } | undefined, home?: { c: string; ab: string } | undefined): Kit {
+  // (A very light color against the other side's white wears the second one: lib/rebuild/team-colors.ts.)
+  off = off && againstWhite({ ...off, c2: off.c2 ?? "#000000" });
   const oc = off?.c ?? "#1f4fd1";
   const dc = [def?.c, def?.c2, "#20242c"].find((x): x is string => !!x && colorGap(x, oc) > 0.45 && colorGap(x, "#f4f5f7") > 0.3) ?? "#20242c";
   return { oc, oc2: off?.c2 ?? "#ffffff", dc, ez: def?.c ?? "#7a1f1f", ezName: def?.nick ?? "", own: { c: oc, name: off?.nick ?? "" }, mid: home ? { c: home.c, ab: home.ab } : undefined, abs: [off?.ab, def?.ab] };

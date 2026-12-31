@@ -175,8 +175,8 @@ export function NbRow({
       </span>
       <NbFace p={p} team={team} size={size} />
       <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-sm font-semibold">{p.n}</span>
+        <span className="fr-line flex min-w-0 items-center gap-1.5">
+          <span className="fr-name truncate text-sm font-semibold">{p.n}</span>
           {tag}
         </span>
         {sub && <span className="block truncate text-[11px] text-muted-foreground">{sub}</span>}

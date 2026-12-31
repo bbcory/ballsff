@@ -2,6 +2,7 @@
  * Rebuild — box score: score by quarter, team stats, player stats and (for
  * your games) the full play-by-play.
  */
+import { apart } from "@/lib/rebuild/team-colors";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { playerMap, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
@@ -37,7 +38,7 @@ export function BoxScoreSheet({ save, id, onClose, openPlayer, onWatch }: { save
           <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch">
             <TeamSide team={away} score={g.as ?? 0} win={(g.as ?? 0) > (g.hs ?? 0)} mine={g.a === save.team} />
             <span className="flex w-10 items-center justify-center text-xs text-muted-foreground">at</span>
-            <TeamSide team={home} score={g.hs ?? 0} win={(g.hs ?? 0) > (g.as ?? 0)} right mine={g.h === save.team} />
+            <TeamSide team={home && { ...home, c: apart(away?.c, home) }} score={g.hs ?? 0} win={(g.hs ?? 0) > (g.as ?? 0)} right mine={g.h === save.team} />
           </div>
           {plays && onWatch && (
             <button type="button" onClick={() => onWatch(id)} className="mt-3 h-10 w-full bg-foreground text-sm font-semibold text-background">
