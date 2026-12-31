@@ -829,7 +829,7 @@ export class Court3D {
     this.drop.renderOrder = 2;
     this.drop.visible = false;
     this.scene.add(this.drop);
-    this.missSpot = new THREE.Mesh(new THREE.RingGeometry(1.75, 1.98, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
+    this.missSpot = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.12, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
     this.missSpot.rotation.x = -Math.PI / 2;
     this.missSpot.renderOrder = 2;
     this.missSpot.visible = false;
@@ -3402,7 +3402,7 @@ export class Court3D {
     this.missSpot.visible = !!at && !sim.career;
     if (at && !sim.career) {
       this.missSpot.position.set(this.wx(at[0]), 0.05, this.wz(at[1]));
-      (this.missSpot.material as THREE.MeshBasicMaterial).opacity = (0.6 + 0.18 * Math.sin(this.clock * 6)) * Math.min(1, at[2] / 0.45);
+      (this.missSpot.material as THREE.MeshBasicMaterial).opacity = (0.86 + 0.12 * Math.sin(this.clock * 6)) * Math.min(1, at[2] / 0.45);
     } else if (at) {
       this.drop.position.set(this.wx(at[0]), 0.05, this.wz(at[1]));
       // (On the gold ring itself as the ball gets down to hand height.)

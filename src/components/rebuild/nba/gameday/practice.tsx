@@ -365,7 +365,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [lateMine, setLateMine] = useState(false);
   /** What one step of the shot clock is worth on the board this trip: a stretch of a longer game runs its clock faster. */
   const pace = useRef({ last: 0, rate: 1 });
-  const [word, setWord] = useState<{ id: number; text: string; good: boolean } | null>(null);
+  const [word, setWord] = useState<{ id: number; text: string; good: boolean; /** A foul that sends a man to the line: said higher up, over the players, and gone when his meter comes. */ high?: boolean } | null>(null);
   const [score, setScore] = useState({ pts: 0, trips: 0 });
   const [who2, setWho2] = useState("");
   /** The ratings behind the two small buttons and the big one, for whoever you are right now. */
@@ -820,7 +820,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const onEvents = useCallback((s: HoopSim, evs: Ev[]) => {
     ears.current?.on.events(s, evs);
     // (Park: its own words, only for what he did or what was done to him: park-calls.ts. "HE FAKED YOU" below needs who jumped, and stays.)
-    const say = (w: { id: number; text: string; good: boolean }) => {
+    const say = (w: { id: number; text: string; good: boolean; high?: boolean }) => {
       if (!s.park || w.text === "HE FAKED YOU") setWord(w);
     };
     for (const ev of evs) {
@@ -957,7 +957,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         say({ id: ev.n, text: `OFFENSIVE REBOUND · ${surname(s.ents[ev.e]!.pl.n)}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "foul") {
         buzz("warning");
-        say({ id: ev.n, text: `${arcadeOn() && ev.why ? FOUL_WHY[ev.why] : "FOUL"} · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1) });
+        say({ id: ev.n, text: `${arcadeOn() && ev.why ? FOUL_WHY[ev.why] : "FOUL"} · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1), high: arcadeOn() && ev.shots > 0 });
       } else if (ev.k === "ft") {
         say({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== (sideRef.current === 1) });
       } else if (ev.k === "period" && !(arcadeOn() && s.phase === "final")) { // (no banner over the winners at the last horn)
@@ -1187,6 +1187,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           const top = sh.ideal + (sh.gold?.mid ?? 0), half = sh.gold ? sh.pw : Math.max(sh.pw, 1.2);
           const off = Math.abs(sh.t - top);
           const zone = (sh.gold ? off < half : off <= half) ? "best" : off <= sh.gw ? "good" : sh.t > sh.ideal ? "late" : "";
+          if (mt.style.opacity !== "1") setWord((w) => (w?.high ? null : w));
           mt.style.opacity = "1";
           mt.dataset["grade"] = "";
           if (mt.dataset["in"] !== zone) {
@@ -1598,7 +1599,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
 
         {/* How the trip ended. */}
         {word && (
-          <div key={word.id} className={`pointer-events-none absolute inset-x-0 ${arcade && online?.career ? "top-[10px] pl-[66%] pr-2 text-right" : "top-[30%] text-center"}`}>
+          <div key={word.id} className={`pointer-events-none absolute inset-x-0 ${arcade && online?.career ? "top-[10px] pl-[66%] pr-2 text-right" : `${word.high ? "top-[21%]" : "top-[30%]"} text-center`}`}>
             <span style={{ ...standing(word.text), ...fitted(arcade, word.text) }} className={`nbp-pop inline-block whitespace-nowrap font-display ${arcade && online?.career ? "text-xl" : "text-5xl"} leading-none drop-shadow ${word.good ? "text-success" : "text-foreground"}`}>{word.text}</span>
           </div>
         )}
