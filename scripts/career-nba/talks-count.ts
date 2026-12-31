@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { brotliDecompressSync, constants } from "node:zlib";
 import type { CareerPlayer, CareerSave } from "../../src/lib/career/contract";
 import { talk, type Act, type Table, type Terms } from "../../src/lib/career/talks";
-import { HOOP_TALKS, talkOf } from "../../src/lib/career/nba/world/talks";
+import { HOOP_TALKS, talkLift, talkOf } from "../../src/lib/career/nba/world/talks";
 import { begin, step, testKit } from "../../src/lib/career/nba/world/testkit";
 import type { HoopsWorld } from "../../src/lib/career/nba/world/state";
 import { act } from "../../src/lib/career/core";
@@ -94,7 +94,7 @@ const REAL: [string, number, number, number][] = [["star", 0, 30, 51726], ["good
   for (const [name, a, b, real] of REAL) {
     const g = all.slice(a, b);
     const mean = (f: (x: NPlayer) => number) => g.reduce((n, x) => n + f(x), 0) / g.length;
-    console.log(`  ${name.padEnd(16)} ovr ${mean((x) => x.ovr).toFixed(1)}, game price $${(mean((x) => askOf(save, x).sal) / 1000).toFixed(1)}M, real $${(real / 1000).toFixed(1)}M`);
+    console.log(`  ${name.padEnd(16)} ovr ${mean((x) => x.ovr).toFixed(1)}, game price $${(mean((x) => askOf(save, x).sal) / 1000).toFixed(1)}M, talks start $${(mean((x) => askOf(save, x).sal * talkLift(x.ovr)) / 1000).toFixed(1)}M, real $${(real / 1000).toFixed(1)}M`);
   }
 }
 

@@ -13,6 +13,15 @@ import type { HoopsWorld, ProState } from "./state";
 /** Basketball's own switch (football's talks go out first): off, a contract is chosen from the list as before. */
 export const HOOP_TALKS = { on: false };
 
+/**
+ * Real clubs pay stars and good starters about 1.3 times what the game's market bids (2026-27: top 30 $51.7M against $39.2M, the next 45
+ * $35.1M against $26.6M, basketball-reference.com/contracts/players.html, read Dec 30, 2026); average starters and backups match. So the
+ * talks start higher for them, and the franchise keeps its own.
+ */
+export const talkLift = (ovr: number) => (ovr >= 81 ? 1.25 : 1);
+/** Basketball's clubs nearly all have minutes for him, so here any of them walks away from a number that is far over. */
+const KEEN = 1.01;
+
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 type Offered = NonNullable<ProState["offers"]>[number];
 
@@ -32,11 +41,12 @@ export function talkOf(w: HoopsWorld, p: CareerPlayer): { facts: Facts; rules: R
   const offers = talkable(pro);
   if (!offers.length) return null;
   const cap = w.lg.cap, min = minSalary(cap, me.exp), max = maxSalary(cap, me.exp);
-  const price = clamp(Math.max(...offers.map((o) => o.first)), min, max);
+  const bid = clamp(Math.max(...offers.map((o) => o.first)), min, max);
+  const price = clamp(Math.round(bid * talkLift(me.ovr)), min, max);
   const grades = pro.grades.slice(-40);
   const form = grades.length ? clamp((grades.reduce((a, b) => a + b, 0) / grades.length - 60) / 20, -1, 1) : 0;
   // (One table a club: its best offer speaks for it.)
-  const clubs = offers.filter((o, i) => offers.findIndex((x) => x.t === o.t) === i).map((o) => clubOf(w, me, o, price));
+  const clubs = offers.filter((o, i) => offers.findIndex((x) => x.t === o.t) === i).map((o) => clubOf(w, me, o, bid));
   return {
     facts: {
       seed: (w.seed ^ (w.lg.season * 7919)) >>> 0,
@@ -51,7 +61,7 @@ export function talkOf(w: HoopsWorld, p: CareerPlayer): { facts: Facts; rules: R
       askedTrade: !!pro.asked,
       clubs,
     },
-    rules: { kind: offers.every((o) => o.k === "ext") ? "resign" : "open", min, max, years: [1, clubs.some((c) => c.own) ? 5 : 4], gtdMax: 1, step: 100 },
+    rules: { kind: offers.every((o) => o.k === "ext") ? "resign" : "open", min, max, years: [1, clubs.some((c) => c.own) ? 5 : 4], gtdMax: 1, step: 100, keen: KEEN },
     acts: pro.talk ?? [],
   };
 }

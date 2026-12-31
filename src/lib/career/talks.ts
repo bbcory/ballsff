@@ -23,6 +23,8 @@ export interface Rules {
   /** The most that can be guaranteed, as a share of all of it. */
   gtdMax: number;
   step: number;
+  /** A club that needs him this much or more never pulls its offer (0.6 when left out). */
+  keen?: number;
 }
 export interface Club {
   t: number;
@@ -295,7 +297,7 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
     }
     if (s.patience <= 0 && outcome !== "met") {
       // (Far over, and they have other choices: it is gone. Otherwise it is their last offer.)
-      if (r > 1.1 && s.club.need < 0.6) {
+      if (r > 1.1 && s.club.need < (rules.keen ?? 0.6)) {
         outcome = "pulled";
         seats = seats.filter((o) => o !== s);
       }
