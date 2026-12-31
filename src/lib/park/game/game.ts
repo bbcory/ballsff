@@ -103,7 +103,7 @@ export function gymOptions(s: ParkSetup): SimOptions {
     mode: "game",
     quarter: 600,
     human: [ids.length > 0, false],
-    arcade: { flow: true, plays: true, stunts: true, ...(s.read ? { read: true } : {}), ...(ids.length === 1 ? { aim: true } : {}) },
+    arcade: { flow: true, plays: true, stunts: true, ...(s.read ? { read: true } : {}) },
     ...(ids.length ? { career: { team: 0 as const, id: ids[0]!, chem: 75, trust: 40, key: 0, par: 6 } } : {}),
     park: { full: true, to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), brains: [s.mates ?? MATES, s.mates ?? MATES], persons: ids, ...(s.wins && s.wins > 0 ? { wins: s.wins } : {}) },
   };
@@ -125,7 +125,7 @@ export function parkOptions(s: ParkSetup): SimOptions {
     // (No clock: a "quarter" long enough that it never ends, and that nobody's legs go.)
     quarter: 600,
     human: [ids.length > 0, ids1.length > 0],
-    arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}), ...(s.ahead ? { ahead: true } : {}), ...(ids.length === 1 && !ids1.length ? { aim: true } : {}) },
+    arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}), ...(s.ahead ? { ahead: true } : {}) },
     ...(ids.length || ids1.length ? { career: { team: 0 as const, id: ids[0] ?? s.squad[0]!.id, chem: 75, trust: 40, key: 0, par: Math.max(0, 6 * (1 - foe.brain.adapt * 1.1)) } } : {}),
     park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), ...(s.run ? { run: s.run } : {}), ...(s.habit ? { habit: s.habit } : {}), ...(s.wide ? { wide: true } : {}), ...(s.old ? {} : { court: true }), ...(s.last ? { last: s.last, ago: from ? from.n + (from.ago ?? 0) : 0 } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), ...(from?.tops ? { tops: from.tops } : {}), brains: [s.mates ?? MATES, s.away ? (s.awayBrain ?? s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}), ...(s.wins && s.wins > 0 ? { wins: s.wins } : {}) },
   };
