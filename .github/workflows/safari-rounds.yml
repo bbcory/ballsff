@@ -15,7 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: kick, version: ko2, n: 1, sha: 7b9a535a19cd9638e339433273b260d1f18a0248, sha2: c75278b9c7ca31c0781a37fa899d3d6328156f4a }
+          - { kind: half, version: next10, n: 1, sha: c75278b9c7ca31c0781a37fa899d3d6328156f4a, sha2: 7b9a535a19cd9638e339433273b260d1f18a0248 }
+          - { kind: kick, version: edges, n: 1, sha: c75278b9c7ca31c0781a37fa899d3d6328156f4a, sha2: 7b9a535a19cd9638e339433273b260d1f18a0248 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -143,6 +144,13 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
           bun tool/scripts/crash-rounds/turncity.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/turn" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+      - name: Half-played game
+        if: matrix.kind == 'half'
+        timeout-minutes: 55
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          bun tool/scripts/crash-rounds/halfgame.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/half" 2>&1 | tee "$RUNNER_TEMP/tour.log"
       - name: Covered home
         if: matrix.kind == 'cover'
         timeout-minutes: 45
