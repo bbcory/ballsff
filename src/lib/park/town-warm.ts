@@ -54,8 +54,8 @@ export function warmCity(): () => void {
     }
   };
   // (Only once the screen has come to rest. Safari has no such call: two seconds then.)
-  const idle = window.requestIdleCallback;
-  const waiting = idle ? idle(() => void go(), { timeout: 4000 }) : window.setTimeout(() => void go(), 2000);
+  const idle = typeof window.requestIdleCallback === "function";
+  const waiting = idle ? window.requestIdleCallback(() => void go(), { timeout: 4000 }) : window.setTimeout(() => void go(), 2000);
   return () => {
     stop.abort();
     if (idle) window.cancelIdleCallback(waiting);
