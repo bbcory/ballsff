@@ -26,3 +26,13 @@ export function useOnePopup(id: Popup, wants: boolean): boolean {
   }, [on, wants, id]);
   return !on || (wants && who === id);
 }
+
+/** Something that shows at once when he opens a page, and counts as this visit's one pop-up: may it, if nothing has had the place? */
+export function takeVisit(id: Popup): boolean {
+  if (holder) return holder === id;
+  if (timer) clearTimeout(timer);
+  timer = null;
+  holder = id;
+  listeners.forEach((f) => f());
+  return true;
+}

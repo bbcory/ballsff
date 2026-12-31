@@ -1,6 +1,9 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { longAgo, noteSeen, STALE_GAME } from "@/lib/back-after";
+import { AWAY, previously } from "@/lib/career/previously";
+import { takeVisit } from "@/components/use-one-popup";
+import { Previously } from "./previously";
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
@@ -121,6 +124,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     noteSeen(`${sport}:${slot}`, open.save.story.queue.map((q) => q.id));
   }, [open, was, sport, slot]);
   const [todo, setTodo] = useState<Todo | null>(null);
+  /** The "Previously" card has been tapped away. */
+  const [caughtUp, setCaughtUp] = useState(false);
   const [after, setAfter] = useState<{ ask: GameAsk; result: GameResult; out: Out; fans?: number } | null>(null);
   const [ride, setRide] = useState<{ ask: GameAsk; message: RideMessage | undefined; open: () => void } | null>(null);
   const [game, setGame] = useState<{ ask: GameAsk; todo: string; Screen: ComponentType<GameScreenProps>; resume?: boolean } | null>(null);
@@ -287,6 +292,20 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   };
   // The season that just ended, on its page: before anything else is looked at, never over a game or another page.
   const recap = arcade && view === "home" && !game && !drill && !todo && !bye && !reading && !busy ? recapOf(kit, save) : null;
+  // A week or more away: one card says where he stands, and it is this visit's one pop-up.
+  const due = arcade && !caughtUp && was !== null && longAgo(was, AWAY) && now.stage !== "retired" && view === "home" && !game && !drill && !todo && !after && !bye && !reading && !busy && !cut && !recap && takeVisit("previously");
+  const catchUp = due
+    ? previously({
+        sport,
+        stage: now.stage,
+        when: now.when,
+        team: now.team?.name ?? null,
+        record: kit.world.history(save.world).find((l) => l.season === now.season && l.stage === now.stage)?.record ?? "",
+        last: save.story.last,
+        from: front && front.name && /^(scene|text|call)$/.test(front.kind) ? front.name : undefined,
+        next: now.todos[0],
+      })
+    : null;
   const nextGame = now.todos.find((t) => t.kind === "game");
   /** The City, from any button or result of his career. */
   const openCity = () => (haptic("light"), setCity(true));
@@ -787,6 +806,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           </div>
         </div>
       )}
+      {catchUp && <Previously lines={catchUp} onDone={() => setCaughtUp(true)} />}
       {recap && <SeasonPage recap={recap} kit={kit} save={save} colors={colors} onDone={(goal) => void set(shutRecap(kit, save, goal))} />}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
       <CareerIntro />
