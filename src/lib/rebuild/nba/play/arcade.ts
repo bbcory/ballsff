@@ -1055,6 +1055,10 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     if ((sim.career!.hot?.[0] ?? 0) + (mate.st?.pts ?? 0) >= FEED.cap) free = FEED.hot;
     else if (sim.career!.post && rimDist(mate.x, mate.y) < FEED.near) free = FEED.room;
   }
+  if (mate && sim.career!.tough && !his && FEED.share < 1) {
+    const all = sim.side(side).reduce((n, m) => n + m.st.fga, 0);
+    if (all >= 4 && mate.st.fga > FEED.share * all) free = 0.7;
+  }
   // (Nor past the help that has come over.)
   const walled = !!mate && !his && WALL.on && WALL.shut && !!sim.career!.tough && !!sim.career!.post && rimDist(mate.x, mate.y) < WALL.near && sim.ents.some((o) => o.side !== side && o.i !== mate.man && o.stun <= 0 && Math.hypot(o.x - mate.x, o.y - mate.y) < WALL.seen && rimDist(o.x, o.y) < rimDist(mate.x, mate.y));
   const shut = walled || (free > -9 && sim.openness(mate!) < free);
@@ -1064,7 +1068,8 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     let to: Ent | null = null;
     let top = -1;
     for (const m of sim.side(side)) {
-      if (m === h) continue;
+      // (Shut off, he is not an answer at all: before, he was still the best look and got it anyway.)
+      if (m === h || (m === mate && shut)) continue;
       const w = wanted(m) + (m === mate && !shut ? 0.12 + sim.cred * 0.003 + (calling ? 0.3 : 0) : 0) + (m === guarded ? extra * (1 - a.wary[h.team]) - (a.rules.thief === 2 ? thief(sim, h.team) * 0.6 : 0) : 0);
       if (w > top) [top, to] = [w, m];
     }
