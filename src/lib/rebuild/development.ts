@@ -7,6 +7,7 @@
  * into the news feed: everything for your team, only confirmed Cornerstones
  * for everyone else.
  */
+import { arcadeOn } from "./arcade";
 import type { Lineup } from "./depth";
 import { addNews } from "./news";
 import { ABILITY, abilityOf } from "./play/stars";
@@ -54,7 +55,8 @@ export function devNews(save: RebuildSave, ev: DevEvent[]) {
     const mine = p.t === save.team;
     const trait = TRAIT_LABEL[e.trait];
     if (e.kind === "reveal") {
-      if (mine) addNews(save, { k: "dev", t: [p.t], p: [p.id], big: e.trait >= 2 ? 1 : undefined, txt: `Your coaches have seen enough of ${p.n}: his development trait is ${trait}.` });
+      // New look: finding out a man is Standard isn't news (it was one line in five about your team).
+      if (mine && (e.trait > 0 || !arcadeOn())) addNews(save, { k: "dev", t: [p.t], p: [p.id], big: e.trait >= 2 ? 1 : undefined, txt: `Your coaches have seen enough of ${p.n}: his development trait is ${trait}.` });
       else if (e.trait === 3 && p.t >= 0) addNews(save, { k: "dev", t: [p.t], p: [p.id], txt: `The ${save.teams[p.t]?.nick ?? "league"} have a Cornerstone: ${p.n}'s development trait is confirmed.` });
     } else if (e.kind === "signature") {
       const ab = abilityOf(p);
