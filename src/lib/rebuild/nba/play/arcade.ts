@@ -19,6 +19,7 @@ import { picker, swatter } from "./ratings";
 import { holdsOn } from "./rim";
 import { feeds, FULL, taking } from "./takeover";
 import { clamp, CT, isThree, rimDist } from "./court";
+import { holds, hunts, stalls } from "./late";
 import { FEED, fineOf } from "./career";
 import { CALL_FOR, pickSide, worth } from "./ai";
 import type { Out } from "./flow";
@@ -1018,6 +1019,8 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
   };
   const shoot = () => {
     a.tell = null;
+    // (The end of a close game: not this one, not yet. late.ts.)
+    if (sim.opts.lateWise && holds(sim, h, sim.peek(h))) return;
     // Sometimes he only shows it, when there is somebody to send into the air.
     const eyes = sim.human[1] ? sim.ents[sim.ctrl[1]] : null;
     const near = !!eyes && eyes.side === 1 && eyes.stun <= 0 && eyes.jump <= 0 && Math.hypot(eyes.x - h.x, eyes.y - h.y) < 9;
@@ -1037,7 +1040,9 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
   const wanted = (m: Ent) => {
     const risk = sim.passRisk(h, m).p;
     if (risk > 0.3) return -9;
-    return worth(sim, m) * (rimDist(m.x, m.y) < 8 ? 0.85 : 1) - risk * 1.1 + (m.pl.td.us - 50) * 0.005 + (m.cut > 0 && sim.beatHisMan(m) ? 0.35 : 0);
+    // (Down three late: the man behind the line is the one.)
+    const only = sim.opts.lateWise && hunts(sim, h) ? (sim.peek(m).three ? 0.6 : -0.6) : 0;
+    return only + worth(sim, m) * (rimDist(m.x, m.y) < 8 ? 0.85 : 1) - risk * 1.1 + (m.pl.td.us - 50) * 0.005 + (m.cut > 0 && sim.beatHisMan(m) ? 0.35 : 0);
   };
   const person = sim.career ? sim.me() : null;
   const mate = person && person.side === side ? person : null;
@@ -1087,6 +1092,15 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
       sim.drive = 0;
       return pass(mate, true);
     }
+  }
+
+  // (Ahead or tied at the end: he takes it out top and lets the clock go.)
+  if (sim.opts.lateWise && stalls(sim, h, read.kind === "dunk")) {
+    a.tell = null;
+    sim.drive = 0;
+    if (rim < 24) run(Math.PI);
+    else stay();
+    return;
   }
 
   if (stunting(sim) && !a.tell && cpuGlass(sim, h)) return;

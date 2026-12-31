@@ -16,6 +16,7 @@ import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
 import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, READ, reading, rushed, softness, takeBall, type ArcadeRules } from "./arcade";
+import { lateFoul } from "./late";
 import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, seenIt, type Fell } from "./plays";
 import { KEY, keyedCost, keying } from "./keyed";
 import { overHim, stopped, thumbSays, yields } from "./rim";
@@ -433,6 +434,8 @@ export interface SimOptions {
    * while he sits), the buttons only ever reach him, and substitutions on him are the coach's (`coach()`).
    */
   career?: CareerRules;
+  /** The end of a close game played as a coach would have it, by the computer's players (late.ts). New look, Career and Franchise. */
+  lateWise?: boolean;
   /**
    * The arcade game (arcade.ts): a short clock, a computer that attacks and shows what it is about to do, defense that
    * answers it, breaks, HEAT. Left out, nothing about it exists: the same seed plays the same game it always did.
@@ -2375,6 +2378,7 @@ export class HoopSim {
       else if (t < 0.15) this.spent = false;
     }
     if (this.arc) arcStep(this);
+    if (this.opts.lateWise) lateFoul(this);
     if (this.arc?.dive) dived(this);
   }
 
@@ -3180,7 +3184,7 @@ export class HoopSim {
   }
 
   /** A foul on `by` against `on`: `shots` free throws (0 = on the floor: free throws only in the bonus). */
-  whistle(on: Ent, by: Ent, shots: number) {
+  whistle(on: Ent, by: Ent, shots: number, /** On purpose: it stops the clock, bump or not. */ meant = false) {
     if (this.phase === "dead") return;
     by.st.pf++;
     this.fouls[by.side]++;
@@ -3188,7 +3192,7 @@ export class HoopSim {
     const n = shots || (bonus && !flowing(this) && !this.park ? 2 : 0);
     this.events.push({ k: "foul", n: this.n, on: on.i, by: by.i, shots: n });
     if (!n && this.stops && (by.st.pf >= (this.career?.foulOut ?? 6) || this.stops.looking(this))) return stopFor(this, "foul", this.offTeam);
-    if (!n && flowing(this)) {
+    if (!n && flowing(this) && !meant) {
       // A bump on the floor: play on. He is behind the play, and they have a little more time.
       by.stun = Math.max(by.stun, 26);
       this.clock = Math.max(this.clock, this.shotClock(true));
