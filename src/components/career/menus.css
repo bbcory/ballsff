@@ -167,7 +167,7 @@ body:has(.cr[data-arcade]) .cr-agent b { color: var(--ps-ink); }
   .ar-season > div > .rx-panel:first-of-type { margin-top: .5rem; }
   /* The player: the banner to the left, his list to the right. */
   .ar-player { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); column-gap: .9rem; align-items: start; }
-  .ar-player > .cr-hero[data-arcade] { height: max(12rem, calc(100dvh - 10rem)); margin: 0; border-radius: 18px; }
+  .ar-player > .cr-hero[data-arcade] { height: max(10rem, calc(100dvh - 10.4rem)); margin: 0; border-radius: 18px; }
   .ar-player > div > .rx-panel:first-of-type { margin-top: 0; }
   .ar-player .cr-hero-fig { inset: 0 -1rem 0 30%; }
   .ar-player .cr-hero-text { left: .7rem; width: 62%; }
