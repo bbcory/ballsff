@@ -1,0 +1,4 @@
+bun --bun node_modules/vitest/vitest.mjs run --testTimeout 200000 --shard=1/3 src tests scripts/city
+bun --bun node_modules/vitest/vitest.mjs run --testTimeout 200000 --shard=2/3 src tests scripts/city
+bun --bun node_modules/vitest/vitest.mjs run --testTimeout 200000 --shard=3/3 src tests scripts/city
+bun run typecheck
