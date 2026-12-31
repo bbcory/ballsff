@@ -168,8 +168,8 @@ const FRESH = ["ask", "tune", "players", "log", "inside"];
 /** What of this class a night carries from one stretch to the next. */
 const CARRIED = ["byHand", "big", "next", "tripAt", "opened", "trips", "stretches", "holdUntil", "seenTo", "lastTo", "outWhy", "skip", "cameOn", "rode", "sat", "satPlain", "handed", "tap", "wary"] as const;
 
-/** The harder-defense trial (155): off until it has been looked at. */
-export const HARDER = { on: false, /** How much harder by level. */ level: { hs: 0, college: 0.1, pro: -0.2 }, /** How many of the teams' points apart it takes to move it the whole way: bigger = opponents differ less. */ span: { hs: 16, college: 16, pro: 16 } };
+/** Harder defense on his player (155), new look only. */
+export const HARDER = { on: true, /** How much harder by level. */ level: { hs: 0, college: 0.1, pro: -0.17 }, /** How many of the teams' points apart it takes to move it the whole way: bigger = opponents differ less. */ span: { hs: 16, college: 16, pro: 40 } };
 /**
  * How hard the other team works him, 0.2…1: by the two teams, not by how good he is (a strong team works him hard whoever he is),
  * set by level so a star's points come out right (`HARDER.level`).
