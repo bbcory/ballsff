@@ -4,6 +4,7 @@
  * buttons belonging to his one player, and the finished game is handed back as a GameResult.
  * Leaving before the end counts for nothing (the shared screen asks first).
  */
+import { called } from "@/lib/rebuild/called";
 import { AfterShow } from "@/components/rebuild/nba/gameday/after-show";
 import { letter } from "../../bits";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -509,7 +510,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   return <NbaPractice onClose={onQuit} online={{ ...shown, ...(aside ? { aside } : {}), ...(seenCut ? { cut: seenCut } : {}), waiting: () => (game.leaving && game.hoop ? { team: game.side, id: game.leaving.id } : null), over: card ?? hud ?? undefined, won: stage === "final" && !!result?.won }} />;
 }
 
-const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const surname = (n: string) => called(n, (x) => x.split(" ").slice(1).join(" ") || x);
 /** What the coach has in mind for the night, for the first card. */
 const planLine = (ask: GameScreenProps["ask"], plan: number) => `${ask.role.starter ? "Starting" : "Off the bench"}. The plan is about ${ask.role.mins ?? Math.round(plan)} minutes.`;
 

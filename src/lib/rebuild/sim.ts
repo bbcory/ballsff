@@ -1145,6 +1145,9 @@ class Game {
     const QB = this.L[this.off].QB;
     this.stat(QB, this.off, "ra");
     this.stat(QB, this.off, "ry", -1);
+    // The team's rushing yards lose it too, so they stay the sum of the runners'.
+    this.team[this.off].ry -= 1;
+    this.team[this.off].yds -= 1;
     this.log("kneel", -1, `${shortName(QB.n)} kneels`);
     this.yl -= 1;
     this.team[this.off].plays++;

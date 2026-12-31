@@ -4,6 +4,7 @@
  * move is saved with the possession it came on, so a game that was closed picks up where it was
  * and can never be replayed for a better result.
  */
+import { listed } from "@/lib/rebuild/called";
 import { putStand } from "./play/stretch";
 import { NGameSim, type CoachAct, type PlayEvent } from "./engine";
 import { applyResult, setupGame } from "./league";
@@ -13,7 +14,8 @@ import type { NGame, NPlayer } from "./types";
 
 export type LiveMode = "watch" | "coach";
 
-export const lastOf = (n: string) => {
+export const lastOf = (n: string) => listed(n, plainSurname);
+const plainSurname = (n: string) => {
   const parts = n.split(" ");
   const tail = parts[parts.length - 1]!;
   return /^(Jr\.?|Sr\.?|II|III|IV)$/.test(tail) && parts.length > 2 ? `${parts[parts.length - 2]} ${tail}` : tail;

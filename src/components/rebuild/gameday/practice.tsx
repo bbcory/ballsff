@@ -34,7 +34,7 @@ import { small } from "@/components/rebuild/gameday/small";
 const START = 25;
 const LOOKS: (DefLook | "any")[] = ["any", ...DEF_LOOKS];
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
-const lastName = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const lastName = (n: string) => shownName(n, (x) => x.split(" ").slice(1).join(" ") || x);
 
 interface Tally {
   att: number;

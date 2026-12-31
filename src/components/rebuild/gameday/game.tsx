@@ -64,7 +64,7 @@ function litLineup(l: Lineup): Lineup {
 const qText = (q: number) => (q >= 5 ? "OT" : `Q${q}`);
 const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" : "4th");
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
-const lastName = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const lastName = (n: string) => shownName(n, (x) => x.split(" ").slice(1).join(" ") || x);
 const lookOf = (d: DefPlay | null | undefined): DefLook => (!d ? "zone" : d.pres === "blitz" ? "blitz" : d.cov);
 
 
