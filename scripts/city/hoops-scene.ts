@@ -11,6 +11,7 @@ import { fireStairs } from "./hoops-brick";
 import { folded, pleats, uplit } from "./pleats";
 import * as THREE from "three";
 import { BOARDS, POSTS_AT, signpost } from "./signpost";
+import { soleFront } from "./sole-front";
 import { wholes } from "./whole";
 import { BIN, GYM_ST, HOOPS_ST, ladderStands } from "./hoops-walk";
 import { bay } from "./coral-water";
@@ -507,6 +508,8 @@ export async function street(o: PlaceOptions): Promise<Place> {
   await wholes(made.group, keep, o.rest ?? (() => undefined), parkedOn("hoops"));
   await tighten(made.group, o.rest);
   made.group.add(signpost(...POSTS_AT.hoops, 0, BOARDS.hoops, night));
+  // (The shut shop on the left, open: SOLE DOCTOR.)
+  made.group.add(soleFront(night));
   return made;
 }
 
