@@ -63,6 +63,12 @@ export function buy(thing: Owned, price: number, date: Date = new Date(), store 
   return keep({ ...had, coins: had.coins - price, owned: [...had.owned, thing] }, store) ? "bought" : "not kept";
 }
 
+/** A thing that is his without paying (his own jersey). Given again, it replaces what he had under that name: a trade changes its colors. */
+export function give(thing: Owned, date: Date = new Date(), store = phone()): void {
+  const had = purse(date, store);
+  keep({ ...had, owned: [...had.owned.filter((o) => o.id !== thing.id), thing] }, store);
+}
+
 /** Somebody on Coral Street has had a word with him. */
 export function heardToday(id: string, date: Date = new Date(), store = phone()): void {
   const name: Record<string, string> = { "city-renata": "renata", "city-lou": "lou", "city-pell": "biscuit", "city-amos": "amos", "city-dee": "dee", "city-moe": "moe" };

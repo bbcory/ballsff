@@ -28,9 +28,11 @@ import { CornerSound } from "./corner-sound";
 import { Feet, floorAt, followSetting, type Body as Treader } from "./city-steps";
 import { dripRoom } from "./drip-room";
 import { HOME_IN, WIDE, buildHome, type Home } from "./his-walk";
-import { IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
+import { RACKS, IN_AT, OUT_AT, ROOM_AT, SHOP, goesIn, goesOut, puton, rackAt, roomCam, wears, type Rack } from "./drip-shop";
 import { type CityYou, cityYou } from "./city-you";
-import { asParent, cityHome } from "./city-home";
+import { asParent, cityHome, cityJersey, FANS, inJersey } from "./city-home";
+import { give } from "@/lib/city/coins";
+import { JERSEY_ID, type Jersey } from "@/lib/city/jersey";
 import { aboutHisGame, readCareer } from "./city-career";
 import { visit as comeHome, type Visit } from "./home-tales";
 import { NOBODY, OVER_DOOR, OVER_HIS, TaleMark, answered, taleTown, type TaleTown } from "./tale-town";
@@ -139,6 +141,10 @@ let inRoom: "" | "drip" | "home" = "";
 let own: CityYou | null = null;
 /** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
 let barber: { hair: string; beard: string } | null = keptCut();
+/** His own jersey, once he is drafted (city-home.ts): read as the street's people are made. */
+let jersey: Jersey | null = null;
+/** The two who wear it, dressed in it. */
+const fans = () => [...FULL, ...NEAR, ...MORE].filter((p) => FANS.has(p.id)).map((p) => inJersey(p, jersey));
 /** What number 7 has on. (DRIP SHOP's racks change it; it stays through the other hour and back to the picture.) */
 let wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
 
@@ -375,12 +381,12 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   const fit: Outfit = { ...like.day, top: "hoodie", topA: "#1f8f95", topB: "#f3e6cc", low: "jeans", lowA: "#27324f", lowB: "#f0b84a", hat: "beanie", hatA: "#e8735a", hatB: "#f3e6cc" };
   const walking3 = () => place.swaps.map((q) => fullOf(q.look, night, q.box));
   const eight = async (rest?: () => Promise<void>) => {
-    home = await cityHome();
-    if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3()].map((p) => (night ? p.night : p.day)).concat(fit);
+    [home, jersey] = [await cityHome(), await cityJersey()];
+    if (town.on) wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3(), ...fans()].map((p) => (night ? p.night : p.day)).concat(fit);
     try {
       await rest?.();
       // (Only what these eight wear, by day or by night, and only the two builds they are made in: nothing else is asked for.)
-      await loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE, ...walking3()].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])).concat(piecesOf(fit)))]);
+      await loadFull([1, 2], [...new Set([...FULL, ...NEAR, ...MORE, ...walking3(), ...fans()].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])).concat(piecesOf(fit)))]);
       const where = place.spots;
       // (The two furthest off take the lightest build.)
       const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
@@ -398,7 +404,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       const room = new Aside((x, z) => free(x, z), () => [...place.strollers.bodies(), ...rovers.map((o) => ({ x: o.position.x, z: o.position.z, r: 1.2 })), ...Object.entries(place.spots).filter(([id]) => id !== "you" && !roverOf[id] && !ASIDE.has(id)).map(([, s]) => ({ x: s![0], z: s![2], r: 1.1 }))]);
       if (LIVE) movers.push((t) => room.step(t));
       for (const q2 of [...FULL, ...NEAR, ...MORE].sort((a, b) => away(a.id) - away(b.id))) {
-        const p = asParent(q2, home);
+        const p = inJersey(asParent(q2, home), jersey);
         // (A place of its own: some are written down once for every time the street is built.)
         const spot = where[p.id] && (where[p.id] = [...where[p.id]!]);
         if (!spot) continue;
@@ -520,7 +526,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   };
   if (q.get("four") !== "0" && elsewhere) {
     // (What they wear is said now, as before: said later, the people's shader would be made a second time.)
-    wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3()].map((p) => (night ? p.night : p.day)).concat(fit);
+    wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3(), ...fans()].map((p) => (night ? p.night : p.day)).concat(fit);
     let coming: Promise<void> | null = null;
     const bring = () =>
       (coming ??= eight(breathe)
@@ -1387,6 +1393,31 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
           sound.life("cloth", 0, 0.05);
           didToday("tried:drip-on");
           if (mine) await wearKept((o) => puton(o, piece));
+        } catch (e) {
+          wear = was;
+          tell("trying on: " + String((e as Error)?.stack ?? e).slice(0, 300));
+        }
+        dressing = false;
+        cards(rack);
+      };
+      shelf.append(b);
+    }
+    // (His own jersey hangs with the tops once he is drafted: his, no coins.)
+    if (jersey && rack === RACKS[0]) {
+      const j = jersey;
+      const on = Object.entries(j.set).every(([k, v]) => (wear as unknown as Record<string, unknown>)[k] === v);
+      const b = document.createElement("button");
+      b.style.cssText = `flex-basis:100%;padding:8px;border:2px solid ${on ? "#f0b84a" : "transparent"};border-radius:10px;background:rgba(14,34,54,.86);color:#fff;font:700 13px system-ui,sans-serif`;
+      b.textContent = `Your ${j.name} · ${on ? "on him" : "yours, tap to wear"}`;
+      b.onclick = async () => {
+        if (dressing || !now.you) return;
+        dressing = true;
+        const was = wear;
+        wear = { ...wear, ...j.set };
+        try {
+          await now.you.dress();
+          give({ id: JERSEY_ID, name: j.name, set: j.set });
+          await wearKept((o) => ({ ...o, ...j.set }));
         } catch (e) {
           wear = was;
           tell("trying on: " + String((e as Error)?.stack ?? e).slice(0, 300));
