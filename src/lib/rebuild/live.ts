@@ -14,6 +14,7 @@
  */
 import { makeRng, mixSeed } from "../games/rng";
 import { lineupFrom } from "./depth";
+import { gameLineup } from "./game-lineup";
 import { applyResult, beginWeek, depthOf, gamesInWeek, isPlayed, isUserGame, rosterOf, type RebuildSave } from "./season";
 import { sideCtx } from "./staff";
 import { Game, TUNE, type Answer, type DefCall, type GameResult, type OffCall, type PlayLog, type Question, type SimOptions } from "./sim";
@@ -120,8 +121,8 @@ export interface CallSession {
 }
 
 function setup(save: RebuildSave, g: ScheduledGame): { home: ReturnType<typeof lineupFrom>; away: ReturnType<typeof lineupFrom>; opts: SimOptions } {
-  const home = lineupFrom(depthOf(save, g.h), rosterOf(save, g.h));
-  const away = lineupFrom(depthOf(save, g.a), rosterOf(save, g.a));
+  const home = gameLineup(save, g.h);
+  const away = gameLineup(save, g.a);
   const c0 = sideCtx(save, g.h);
   const c1 = sideCtx(save, g.a);
   return { home, away, opts: { keepPlays: true, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined } };

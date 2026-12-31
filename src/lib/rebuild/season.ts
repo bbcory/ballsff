@@ -8,6 +8,7 @@
  */
 import { makeRng, mixSeed } from "../games/rng";
 import { autoDepth, cleanDepth, lineupFrom, type Lineup } from "./depth";
+import { gameLineup } from "./game-lineup";
 import { weeklyAwards } from "./awards";
 import { gameNews, injuryNews, txNews } from "./game-news";
 import { finishCall } from "./live";
@@ -501,8 +502,8 @@ export const isUserGame = (save: RebuildSave, g: ScheduledGame) => g.h === save.
 
 /** Simulate one scheduled game and write its result into the save. */
 export function playGame(save: RebuildSave, g: ScheduledGame): GameResult {
-  const home = lineupFrom(depthOf(save, g.h), rosterOf(save, g.h));
-  const away = lineupFrom(depthOf(save, g.a), rosterOf(save, g.a));
+  const home = gameLineup(save, g.h);
+  const away = gameLineup(save, g.a);
   const rng = makeRng(mixSeed(save.seed, g.id));
   const keepPlays = isUserGame(save, g);
   const c0 = save.staff ? sideCtx(save, g.h) : undefined;
