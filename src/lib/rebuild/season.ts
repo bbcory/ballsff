@@ -167,7 +167,7 @@ export interface RebuildSave {
   /** Each team's preseason strength rank this season (1 = best), for goals and Coach of the Year. */
   preRank?: number[];
   /** A play-called game in progress: its id, mode and every call made so far (leaving finishes it with the coordinators). */
-  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" | "jump" | "jumpoff" | "jumpdef"; /** A down was snapped on the field and its result not written yet: `answers.length` then. Closing there doesn't give the down again (live.ts). */ snapped?: number; /** Started since kickoffs can be asked (live.ts asks): the answers may include a kickoff choice. */ k?: 1; /** Started since he can kick extra points himself (new look, play/kick-hand.ts): the answers include them. */ xp?: 1; /** Arcade football: how full both meters are, the user's team first (play/arcade.ts). */ heat?: [number, number] };
+  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" | "jump" | "jumpoff" | "jumpdef"; /** A down was snapped on the field and its result not written yet: `answers.length` then. Closing there doesn't give the down again (live.ts). */ snapped?: number; /** Started since kickoffs can be asked (live.ts asks): the answers may include a kickoff choice. */ k?: 1; /** Started since he can kick extra points himself (new look, play/kick-hand.ts): the answers include them. */ xp?: 1; /** Started since he can take the kickoffs (KICKOFF_HAND): every one of his team's is asked. */ ko?: 1; /** Arcade football: how full both meters are, the user's team first (play/arcade.ts). */ heat?: [number, number] };
   /** Week whose pre-game work (waivers, AI moves) has run. */
   prepWeek?: string;
   /** Transaction log position already turned into headlines. */

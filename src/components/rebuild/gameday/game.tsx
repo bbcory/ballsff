@@ -17,7 +17,7 @@ import { makeRng, mixSeed } from "@/lib/games/rng";
 import { lineupFrom, type Lineup } from "@/lib/rebuild/depth";
 import { spotlightMoment, spotlit } from "@/lib/rebuild/spotlight";
 import type { Player } from "@/lib/rebuild/types";
-import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
+import { answerCall, asks, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
 import { ALL_PLAYS, callFor, LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import { pickOffPlay, quickChecks, suggestLooks, suggestPlays, type Situation } from "@/lib/rebuild/play/ai";
 import { bookHeat, cleanHeat, startOf } from "@/lib/rebuild/play/arcade";
@@ -32,8 +32,9 @@ import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { easeFor, JumpSettings, moveOn, sidesMode, starsIn, startRole, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
+import { KickoffByHand } from "./kickoff-by-hand";
 import { kickPrefs, takes } from "@/lib/rebuild/play/kick-prefs";
-import { fieldGoal, KICK_HAND, punt, XP_YARDS } from "@/lib/rebuild/play/kick-hand";
+import { fieldGoal, KICK_HAND, KICKOFF_HAND, punt, XP_YARDS } from "@/lib/rebuild/play/kick-hand";
 import { fgWord, puntWord, xpWord } from "@/lib/career/nfl/engine/my-kick";
 import { ScoreBug } from "./hud";
 import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
@@ -128,7 +129,7 @@ export function JumpInGame({
   useEffect(() => {
     update((s) => {
       // Which side you play is fixed when the game starts (it's saved with the game, so a reload asks on the same downs).
-      ref.current = startCall(s, sidesMode(prefs.sides), arcade && KICK_HAND.on);
+      ref.current = startCall(s, sidesMode(prefs.sides), arcade && KICK_HAND.on, arcade && KICK_HAND.on && KICKOFF_HAND.on);
       const sess = ref.current;
       if (sess?.game.over) {
         completeCall(s, sess);
@@ -221,8 +222,10 @@ export function JumpInGame({
     const t = setTimeout(() => setAfter(null), moveOn(!!r && (r.td || r.kind === "int" || r.kind === "fum"), after.lines.length));
     return () => clearTimeout(t);
   }, [arcade, after, replaying, settings, done]);
+  // (Behind and late, deep or onside stays his call, also where the kicker takes them.)
+  const choice = w?.kind === "kick" && asks("jump", w, 0, false, true);
   // (Extra points left to the kicker, by his own setting: kicked without a word, and it goes on.)
-  const leaves = !after && !done && ((w?.kind === "xp" && !takes("xp", kickPrefs())) || (w?.kind === "fg" && !takes("fg", kickPrefs())));
+  const leaves = !after && !done && ((w?.kind === "xp" && !takes("xp", kickPrefs())) || (w?.kind === "fg" && !takes("fg", kickPrefs())) || (w?.kind === "kick" && !!save.call?.ko && !takes("kickoff", kickPrefs()) && !choice));
   const leave0 = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (leaves) leave0.current?.();
@@ -331,6 +334,12 @@ export function JumpInGame({
     );
   }
   // ---- fourth down, or the sideline report with no field to show yet
+  if (w?.kind === "kick" && !after && save.call?.ko && takes("kickoff", kickPrefs()))
+    return (
+      <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        <KickoffByHand key={snapNo} kit={kit} who={{ off, def }} kpw={Number(off.K?.a?.["kpw"] ?? 80)} onDone={(word) => answer(word, null)} />
+      </GameScreen>
+    );
   if (w?.kind === "kick" && !after) {
     return (
       <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">

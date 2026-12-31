@@ -8,6 +8,8 @@
 import { fgGood, onsideGood, type KickInput } from "./kick";
 
 export const KICK_HAND = { on: true };
+/** Every kickoff of his own team by hand in Gameday against the computer (kickoff-by-hand.tsx). Off until Cory has kicked one. Games begun before go on without. */
+export const KICKOFF_HAND = { on: false };
 
 /*
  * The words everybody uses for a kick by hand (screen, career, games, sound, the line of result).
