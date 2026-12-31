@@ -160,7 +160,7 @@ function squadPlayers(w: HoopsWorld): PPlayer[] {
 /** New look: a three-star freshman at one of the best programs starts further back (win-job.ts WAIT). A promised start is kept. */
 function waits(w: HoopsWorld): number {
   const c = w.col!;
-  if (!winJobNew() || !w.short || c.yr > 1 || c.promise === "start" || starsIn(w) > WAIT.stars) return 0;
+  if (!winJobNew() || !w.short || c.yr > 1 || c.wk > WAIT.until || c.promise === "start" || starsIn(w) > WAIT.stars) return 0;
   return SCHOOLS.filter((s) => s.pr > SCHOOLS[c.s]!.pr).length < WAIT.top ? WAIT.points : 0;
 }
 
