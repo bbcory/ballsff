@@ -5,7 +5,8 @@
  */
 import { maxSalary, minSalary } from "@/lib/rebuild/nba/cba";
 import { lastSalary, roleFor } from "@/lib/rebuild/nba/market";
-import { signOptions } from "@/lib/rebuild/nba/office";
+import { rosterLimit, signOptions, waive } from "@/lib/rebuild/nba/office";
+import { rosterOf, type NbaSave } from "@/lib/rebuild/nba/save";
 import type { NPlayer } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer } from "../../contract";
 import type { Act, Club, Facts, Rules } from "../../talks";
@@ -36,6 +37,15 @@ type Offered = NonNullable<ProState["offers"]>[number];
 
 /** The offers there is something to argue about: real money from a club (never his own option, a two-way or a camp look). */
 export const talkable = (pro: ProState): Offered[] => (pro.ph === "deal" || pro.ph === "free" ? (pro.offers ?? []).filter((o) => o.way !== "opt" && o.way !== "tw" && !o.k?.startsWith("camp") && o.k !== "tw") : []);
+
+/** A club that offered has a place for him: a full one lets its weakest man go (never a signing refused over a roster spot). */
+export function makeRoom(save: NbaSave, t: number) {
+  const full = () => rosterOf(save, t).filter((x) => x.r !== "tw").length >= rosterLimit(save);
+  while (full()) {
+    const last = rosterOf(save, t).filter((x) => x.r !== "tw").sort((a, b) => a.ovr - b.ovr)[0];
+    if (!last || !waive(save, last.id).ok) return;
+  }
+}
 
 function clubOf(w: HoopsWorld, me: NPlayer, o: Offered, price: number): Club {
   const team = w.lg.teams[o.t]!;

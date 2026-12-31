@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { brotliDecompressSync, constants } from "node:zlib";
 import type { CareerPlayer, CareerSave } from "../../src/lib/career/contract";
 import { talk, type Act, type Table, type Terms } from "../../src/lib/career/talks";
-import { HOOP_TALKS, talkLift, talkOf } from "../../src/lib/career/nba/world/talks";
+import { HOOP_TALKS, makeRoom, talkLift, talkOf } from "../../src/lib/career/nba/world/talks";
 import { begin, step, testKit } from "../../src/lib/career/nba/world/testkit";
 import type { HoopsWorld } from "../../src/lib/career/nba/world/state";
 import { act } from "../../src/lib/career/core";
@@ -145,7 +145,9 @@ for (let seed = 1; seed <= leagues; seed++) {
         const club = way === "agent" && r.got ? bids.find((b) => b.t === (r as Run).t) : undefined;
         if (club && r.got) {
           signedTried++;
-          const res = signPlayer(structuredClone(save), club.t, me.id, makeDeal(save, r.got.perYear, r.got.years, 0), club.o.way);
+          const books = structuredClone(save);
+          makeRoom(books, club.t);
+          const res = signPlayer(books, club.t, me.id, makeDeal(save, r.got.perYear, r.got.years, 0), club.o.way);
           if (!res.ok) { refused++; console.log("REFUSED", club.o.way, "bid", club.o.first, "got", r.got.perYear, JSON.stringify(res)); }
         }
         if (way === "always wait" && asked) waits.set(group, [(waits.get(group)?.[0] ?? 0) + +((r.got?.perYear ?? 0) > asked * 1.02), (waits.get(group)?.[1] ?? 0) + 1]);
