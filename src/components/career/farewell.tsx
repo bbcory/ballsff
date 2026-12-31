@@ -15,7 +15,7 @@ import { fiveYears, hallCallOn, speech, teammateCall } from "@/lib/career/hall-c
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { Face } from "./story-view";
-import { older, useStills } from "./tale/people";
+import { modelOf, older, someone, useStills } from "./tale/people";
 
 /** The share of the vote. The world says it when it has one; otherwise it follows his record, on the right side of 80. */
 export function votePct(fact: Fact, score: number): number {
@@ -71,7 +71,9 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
   const said = speeches.find((x) => x.id === thank);
   const phone = teammateCall(cast.teammate ?? cast.mentor ?? null);
   // (Years on he is out of uniform. Painted while the first pages are read, so it is there when it's wanted.)
-  const stills = useStills(call ? [older(p)] : []);
+  // (And everybody who's waiting, head and shoulders, each made once.)
+  const faces = friends.map((w) => ({ ...modelOf(someone(save, w.role, w.who, colors.c), p, colors, true), near: "bust" as const }));
+  const stills = useStills([...(call ? [older(p)] : []), ...faces]);
   const away = step === "later" || step === "after" || (step === "vote" && call);
   const order = ["career", ...(friends.length ? ["waiting"] : []), ...(beside.length ? ["numbers"] : []), ...(hung ? ["jersey"] : []), ...(later ? ["later"] : []), "vote", ...(call ? ["after"] : [])] as (typeof step)[];
   const on = () => (haptic("medium"), setStep(order[order.indexOf(step) + 1]!));
@@ -108,7 +110,7 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
           <ul className="cr-bye-wait">
             {friends.map((w) => (
               <li key={w.who}>
-                <Face name={w.who} size={40} />
+                {stills[w.role] ? <img src={stills[w.role]!} alt="" className="cr-face cr-bye-face" /> : <Face name={w.who} size={44} />}
                 <b>{w.who}</b>
                 <span>{w.line}</span>
               </li>
@@ -188,7 +190,7 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
         </div>
       )}
       <div className="cr-draft-foot">
-        {step === "career" && <HowHereLink save={save} over className="rx-alt mb-2 flex items-center justify-center gap-1.5" />}
+        {step === "career" && <HowHereLink save={save} over label="Your story" className="rx-alt mb-2 flex items-center justify-center gap-1.5" />}
         {step === "after" ? (
           inn && !said ? null : (
             <button type="button" onClick={onDone} className="rx-cta">

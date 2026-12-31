@@ -119,7 +119,7 @@ export function HowHerePage({ parts, player, onBack, over }: { parts: HowPart[];
 }
 
 /** The way in: a row (or a night's quiet button) that opens the road. Nothing in an old save to show: no button. */
-export function HowHereLink({ save, className, over }: { save: CareerSave; className: string; over?: boolean }) {
+export function HowHereLink({ save, className, over, label = "How you got here" }: { save: CareerSave; className: string; over?: boolean; label?: string }) {
   const arcade = useArcade();
   const parts = useMemo(() => (arcade ? howHere(save) : []), [arcade, save]);
   const [open, setOpen] = useState(false);
@@ -127,7 +127,7 @@ export function HowHereLink({ save, className, over }: { save: CareerSave; class
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={className}>
-        How you got here
+        {label}
         <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
       </button>
       {open && <HowHerePage parts={parts} player={save.player} onBack={() => setOpen(false)} {...(over ? { over } : {})} />}

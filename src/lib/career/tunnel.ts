@@ -14,6 +14,8 @@ export const tunnelOn = () => TUNNEL.on && arcadeOn();
 
 export interface Waiting {
   who: string;
+  /** Which of the story's people: the face is drawn from it. */
+  role: string;
   line: string;
 }
 interface Ties {
@@ -56,6 +58,7 @@ export function waiting(facts: readonly Fact[], lines: readonly SeasonLine[], pe
   const out: Waiting[] = [];
   out.push({
     who: ties.parent,
+    role: "parent",
     line: undrafted
       ? "They didn't even call your name that night. And now look at this."
       : hurt && typeof hurt.f.v === "string"
@@ -75,15 +78,15 @@ export function waiting(facts: readonly Fact[], lines: readonly SeasonLine[], pe
       : star
         ? `The day they named you an all-star, ${star}, I bragged about you all week.`
         : null;
-  if (coach && coachLine && Math.min(rel("coach"), rel("posCoach")) >= 0) out.push({ who: coach, line: coachLine });
+  if (coach && coachLine && Math.min(rel("coach"), rel("posCoach")) >= 0) out.push({ who: coach, role: "coach", line: coachLine });
   const friend = named("friend");
   if (friend && typeof pick === "number" && rel("friend", 20) >= 20)
-    out.push({ who: friend, line: pick > 32 ? `You went ${pick}th, and I told everybody at work it was the first round.` : `You went ${pick === 1 ? "first" : `number ${pick}`} and still made me split the check.` });
+    out.push({ who: friend, role: "friend", line: pick > 32 ? `You went ${pick}th, and I told everybody at work it was the first round.` : `You went ${pick === 1 ? "first" : `number ${pick}`} and still made me split the check.` });
   const mate = named("teammate", "mentor");
   const mateLine = ring && !sat ? null : ring ? `You still owe me for what you did to my suit ${ring.year}.` : moved ? `When they traded you ${moved.year}, I didn't delete your number. Don't make it weird.` : null;
-  if (mate && mateLine && Math.min(rel("teammate"), rel("mentor")) >= 0) out.push({ who: mate, line: mateLine });
+  if (mate && mateLine && Math.min(rel("teammate"), rel("mentor")) >= 0) out.push({ who: mate, role: "teammate", line: mateLine });
   const rival = named("rival");
-  if (rival && rivalry && rel("rival", -10) >= 10) out.push({ who: rival, line: `I've still got the tape from ${rivalry.year}. You got lucky. Come say goodbye.` });
+  if (rival && rivalry && rel("rival", -10) >= 10) out.push({ who: rival, role: "rival", line: `I've still got the tape from ${rivalry.year}. You got lucky. Come say goodbye.` });
   return out.slice(0, 4);
 }
 
