@@ -66,19 +66,21 @@ function fetchInk(t: THREE.DataTexture, which: 0 | 1) {
     cv.height = im.height;
     const c = cv.getContext("2d", { willReadFrequently: true })!;
     c.drawImage(im, 0, 0);
-    const [cell, was] = [w / FLASH_COLS, t.image as { data: Uint8Array; width: number; height: number }];
-    const all = was.width === w ? was.data : new Uint8Array(w * cell * INK_ROWS * 2);
-    const from = which ? (NEW_AT / FLASH_COLS) * cell * w : 0;
     // (A strip at a time, with a breath between: read in one go it stood a slow phone still for a third of a second.)
+    const mine = new Uint8Array(w * h * 2);
     for (let y = 0; y < h; y += 256) {
       if (y) await new Promise((ok) => setTimeout(ok));
       const rows = Math.min(256, h - y);
       const top = c.getImageData(0, y, w, rows).data, low = c.getImageData(0, y + h, w, rows).data;
-      for (let i = 0, at = from + y * w; i < w * rows; i++) {
-        all[(at + i) * 2] = top[i * 4]!;
-        all[(at + i) * 2 + 1] = low[i * 4]!;
+      for (let i = 0, at = y * w; i < w * rows; i++) {
+        mine[(at + i) * 2] = top[i * 4]!;
+        mine[(at + i) * 2 + 1] = low[i * 4]!;
       }
     }
+    // (The one picture is picked and written with no breath between: the other sheet may be coming in too.)
+    const [cell, was] = [w / FLASH_COLS, t.image as { data: Uint8Array; width: number; height: number }];
+    const all = was.width === w ? was.data : new Uint8Array(w * cell * INK_ROWS * 2);
+    all.set(mine, (which ? (NEW_AT / FLASH_COLS) * cell * w : 0) * 2);
     cv.width = cv.height = 0;
     // (A new size needs a new place on the graphics chip.)
     t.dispose();
