@@ -11,7 +11,9 @@ import { freeOf, nudge } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
 import { blankBuild, fillRest } from "@/lib/career/math";
 import { pieOf, ranked } from "@/lib/career/pie";
-import { BOTTOM, canSpend, openFinish, forIdle, isIdle, limitsMoved, openBody, openMax, openPie, openShown, openYoung, overallFor, openSet, pointsLeft, tapDown, tapUp, openStyles, pieShown, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { suitsOf } from "@/lib/rebuild/nba/play/takeovers/words";
+import { BOTTOM, canSpend, openFinish, forIdle, isIdle, limitsMoved, openBody, openMax, openPie, openShown, openYoung, overallFor, openSet, neverFor, pointsLeft, tapDown, tapUp, openStyles, pieShown, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
 import { changes, measured, type Change } from "@/lib/career/felt";
 import { openName } from "@/lib/career/open-names";
 import { doesFor, doesWhat, gemsOf, marksOf, moveSays, moveSlots, nextBuy, nextMark, sliceSays } from "@/lib/career/open-view";
@@ -613,7 +615,9 @@ export function MovesStep({ table: t, engine, build: b, who, colors, picked, onP
 // ---------------------------------------------------------------- takeovers: two, any his ratings open
 
 export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, today, foot }: StepProps & { picked: string[]; onPick: (ids: string[]) => void; /** Somebody already playing: his ratings today. */ today?: Ratings; foot: ReactNode }) {
-  const all = useMemo(() => takeoversFor(t, b), [t, b]);
+  const all = useMemo(() => takeoversFor(t, b, !today), [t, b, today]);
+  /** Left off the list because he could never use it: shown locked, with why. */
+  const never = useMemo(() => (today ? [] : takeovers(t, b.ceil).filter((x) => neverFor(x.ability.id, b.ceil))), [t, b, today]);
   const first = useMemo(() => takeovers(t, today ?? t.start(b, 17)), [t, b, today]);
   const two = twoOf(all, picked, true);
   /** Which of the two a tap changes. */
@@ -698,6 +702,7 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
           <li>
             Stays on <b>{t.lasts(grown)}</b>
           </li>
+          {arcadeOn() && suitsOf(now.ability.id) && <li>{suitsOf(now.ability.id)}</li>}
         </ul>
       )}
       <div className="cr-mk-list" role="radiogroup" aria-label="Takeovers">
@@ -709,6 +714,16 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
               <small>{x.tier ? armLine(x.ability) : `${x.short} more points across ${low(x.slice.name)}`}</small>
             </span>
             {x === now ? <Check aria-hidden /> : x.tier ? <span className="cr-op-tier"><em className="cr-gem" data-tier={x.tier} aria-hidden />{RARITIES[x.tier - 1]}</span> : <Lock aria-hidden />}
+          </button>
+        ))}
+        {never.map((x) => (
+          <button key={x.ability.id} type="button" role="radio" aria-checked={false} disabled style={{ "--c": color(i(x)) } as CSSProperties}>
+            <Emblem icon={x.ability.icon} i={i(x)} />
+            <span>
+              <b>{x.ability.name}</b>
+              <small>{neverFor(x.ability.id, b.ceil)}</small>
+            </span>
+            <Lock aria-hidden />
           </button>
         ))}
       </div>

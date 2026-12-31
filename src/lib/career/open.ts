@@ -11,6 +11,8 @@
  *
  * Only for a build with `open`. One made before keeps the rules it was made under (math.ts, pie.ts), and everything it has.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { ROCK } from "@/lib/rebuild/nba/play/takeovers/finishing";
 import { SPEND } from "./fair";
 import type { Body, Build, BuilderTable, Pie, Ratings, Slice, SliceAbility, Tier } from "./contract";
 
@@ -572,9 +574,12 @@ export function twoOf(all: Open[], picked: string[], any = false): Open[] {
   for (const other of [true, false]) for (const x of can) if (mine.length < 2 && !mine.includes(x) && (!other || !mine.some((m) => m.slice === x.slice))) mine.push(x);
   return mine;
 }
+/** Why he could never use this takeover, whatever he does: said on its card. Null when he can. */
+export const neverFor = (id: string, ceil: Ratings): string | null => (arcadeOn() && id === "hot.fin" && (ceil["dnk"] ?? 0) < ROCK.from ? `Needs dunking ${ROCK.from}. Yours tops out at ${Math.round(ceil["dnk"] ?? 0)}.` : null);
 /** The same list for somebody being made: his main skill's best one leads, then his second skill's, so what he starts with fits who he is. */
-export function takeoversFor(t: BuilderTable, b: Pick<Build, "ceil" | "pie">): Open[] {
-  const all = takeovers(t, b.ceil);
+export function takeoversFor(t: BuilderTable, b: Pick<Build, "ceil" | "pie">, fresh = true): Open[] {
+  // New look, somebody being made: one he could never use (its own rule asks for more dunking than he will ever have) isn't on the list.
+  const all = takeovers(t, b.ceil).filter((x) => !fresh || !neverFor(x.ability.id, b.ceil));
   const lead = skillsOf(t, b.ceil, b.pie).slice(0, 2).map((x) => all.find((o) => o.slice === x.slice && o.tier)).filter((x): x is Open => !!x);
   // (A second one far weaker than what he could have isn't the one to start with.)
   if (lead[1] && all.some((o) => o.slice !== lead[0]!.slice && o.tier > lead[1]!.tier + 1)) lead.pop();
