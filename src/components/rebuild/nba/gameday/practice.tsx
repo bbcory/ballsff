@@ -87,7 +87,7 @@ function shootersFrom(pack: NbaPack): Shooter[] {
 }
 
 const ORDER = ["PG", "SG", "SF", "PF", "C"];
-const kitOf = (pack: NbaPack, t: number): CourtKit => {
+export const kitOf = (pack: NbaPack, t: number): CourtKit => {
   const team = pack.teams[t]!;
   return { c: team.c, c2: team.c2, ab: team.ab, city: team.city, name: team.n };
 };
@@ -104,7 +104,7 @@ const CARDS: PlayId[] = ["pnr", "iso", "post", "shooter"];
 const COVER_CARDS: Cover[] = ["zone", "switch", "double", "press"];
 type Mode = "shoot" | "half" | "def" | "game";
 /** A team's game roster: the five, then the next five off the bench. */
-function rosterOf(pack: NbaPack, t: number): PPlayer[] {
+export function rosterOf(pack: NbaPack, t: number): PPlayer[] {
   const ps = pack.players.filter((p) => p.t === t && p.r !== "tw" && !p.out).sort((a, b) => b.mpg - a.mpg);
   const five = ps.slice(0, 5).sort((a, b) => ORDER.indexOf(a.p) - ORDER.indexOf(b.p) || a.ht - b.ht);
   return [...five, ...ps.slice(5, 10)].map(toPlayer);

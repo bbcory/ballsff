@@ -22,6 +22,7 @@ import { cityInvited } from "@/lib/city/friends-invite";
 import { CITY_FRIENDS } from "@/lib/park/net/city-friends-switch";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { drillOn } from "@/lib/rebuild/drill";
+import { lastShotOn } from "@/lib/rebuild/nba/last-shot";
 import { armFirstPlay } from "@/lib/rebuild/first-play";
 import { startsSeen } from "@/components/rebuild/start/plan";
 import { Duel, nextTeam, PointsBar, Sheet, TeamPicker, teamOf } from "./parts";
@@ -65,7 +66,7 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
   const [park, setPark] = useState(false);
   useEffect(() => setPark(arcadeOn()), []);
   const [drill, setDrill] = useState(false);
-  useEffect(() => setDrill(drillOn()), []);
+  useEffect(() => setDrill(sport === "nfl" ? drillOn() : lastShotOn()), [sport]);
   // Somebody's very first game (new look): two teams stand there already, one tap plays. Nothing is saved until he plays.
   const [looked, setLooked] = useState(false);
   useEffect(() => setLooked(arcadeOn()), []);
@@ -198,11 +199,11 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
         {blocked ? (
           <p className="text-center text-[13px] text-muted-foreground">{home ? "Online play isn't open to everyone yet. You can still join a friend's game with their code." : "Connecting"}</p>
         ) : (
-          <div className="rx-quiet" data-four={drill && sport === "nfl" ? "" : undefined}>
+          <div className="rx-quiet" data-four={drill ? "" : undefined}>
             {(
               [
                 [Dumbbell, "Practice", () => need((t) => gameStart(soloStart(sport, { ...teamOf(sport, t)!, name: teamOf(sport, t)!.nick }, "Practice"), () => onStart({ kind: "practice", sport, team: t })))],
-                ...(drill && sport === "nfl" ? [[Timer, "Two-minute drill", () => need((t: number) => gameStart(soloStart(sport, { ...teamOf(sport, t)!, name: teamOf(sport, t)!.nick }, "Two-minute drill"), () => onStart({ kind: "drill", sport, team: t })))] as const] : []),
+                ...(drill ? [[Timer, sport === "nfl" ? "Two-minute drill" : "Last shot", () => need((t: number) => gameStart(soloStart(sport, { ...teamOf(sport, t)!, name: teamOf(sport, t)!.nick }, sport === "nfl" ? "Two-minute drill" : "Last shot"), () => onStart({ kind: "drill", sport, team: t })))] as const] : []),
                 [BookOpen, "How to play", () => onStart({ kind: "how", sport })],
                 [Settings2, "Controls", () => onStart({ kind: "controls", sport })],
               ] as const

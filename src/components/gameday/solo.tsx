@@ -5,6 +5,7 @@ import { JumpInGame } from "@/components/rebuild/gameday/game";
 import { HowToPlay } from "@/components/rebuild/gameday/how-to-play";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpSettings, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
+import { LastShot } from "@/components/rebuild/nba/gameday/last-shot";
 import { NbaPractice } from "@/components/rebuild/nba/gameday/practice";
 import { HoopSettings, useHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -71,6 +72,7 @@ export function Solo({ start, onClose, onPractice }: { start: Exclude<Start, { k
       </Sheet>
     );
   }
+  if (start.sport === "nba" && start.kind === "drill") return <LastShot team={start.team} onClose={onClose} />;
   if (start.sport === "nba") return start.kind === "cpu" ? <NbaPractice open="game" team={start.team} foe={start.foe} onClose={onClose} /> : <NbaPractice team={start.team} onClose={onClose} />;
   return <Ball start={start} onClose={onClose} />;
 }
