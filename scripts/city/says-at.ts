@@ -24,6 +24,10 @@ export interface Heard {
   /** Their call has not been heard yet: somebody else was talking, or they were not on the screen. */
   owes?: boolean;
 }
+/** After one call, so long (seconds) before anybody calls out again: walking up Coral Street five called in fifteen seconds. */
+export const CALM = 9;
+/** Is it somebody's turn still, or just after it? (A call nobody saw doesn't count.) */
+export const talking = (all: readonly Heard[], t: number): boolean => all.some((h) => h.show === "pass" || (!h.owes && h.until > 0 && t < h.until + CALM));
 export const fresh = (): Heard => ({ near: false, turn: -1, show: "none", until: 0 });
 /**
  * One speaker, a moment later. Coming near, they call something out (once per coming by, and only if nobody else is calling out just

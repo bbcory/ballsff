@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
-import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, offFace, placed, tapped } from "./says-at";
+import { CALM, HEAR, SAY_AT, SAY_IN_SHOP, talking, fresh, hear, offFace, placed, tapped } from "./says-at";
 import { BOUNDS } from "./walk-map";
 import { SHOP } from "./drip-shop";
 
 describe("who says something as he walks by", () => {
+  it("leaves a quiet stretch after a call, and a call nobody saw doesn't count", () => {
+    const said = hear(fresh(), 5, 2, false);
+    expect(talking([said], 3)).toBe(true);
+    const after = hear(said, 5, 2 + HEAR.pass + 0.1, false);
+    expect(talking([after], 2 + HEAR.pass + CALM - 0.1)).toBe(true);
+    expect(talking([after], 2 + HEAR.pass + CALM + 0.1)).toBe(false);
+    expect(talking([{ ...after, owes: true }], 7)).toBe(false);
+    expect(talking([fresh()], 1)).toBe(false);
+  });
   it("calls out once as he comes near, then leaves a small mark to tap", () => {
     let h = hear(fresh(), 30, 0, false);
     expect(h.show).toBe("none");

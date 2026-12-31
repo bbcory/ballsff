@@ -57,7 +57,7 @@ import type { FromHome } from "@/lib/city/from-home";
 import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { exchange, hourOf, keep, pick as talkPick, recall, said as noted, type Told } from "@/lib/city/talk";
 import { TALK } from "@/lib/city/talk-words";
-import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, tapped, type Heard } from "./says-at";
+import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, talking, tapped, type Heard } from "./says-at";
 import { around, faceBox, inView, answering, type Box, Speech, readTime, split } from "./speech";
 import { cutsAhead, freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
@@ -1193,7 +1193,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const seenNow = new Set<string>();
     /** Where nothing more may go: him, then each bubble as it is put. */
     const taken: Box[] = [[0, 0, 0, 0], [0, 0, 0, 0]];
-    let busy = Object.values(heard).some((h) => h.show === "pass");
+    let busy = talking(Object.values(heard), t);
     for (const v of at) {
       if (!nameOf[v.id] || Object.values(extras).some((c) => c.instead === v.id && c.ath.root.visible)) continue;
       seenNow.add(v.id);
