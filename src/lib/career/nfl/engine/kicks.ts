@@ -37,6 +37,8 @@ export interface Kick {
   to?: number;
   onside?: "got" | "lost";
   td?: boolean;
+  /** Its place in the game's list. */
+  at?: number;
   /** The game's own line: "R. Lyle punts 41 yards, fair catch". */
   text: string;
 }
@@ -62,17 +64,19 @@ export function small(p: PlayLog, side: 0 | 1): Kick {
   // (One that is carried all the way back is written down as the other team's play.)
   const td = !!p.td, ours = td ? p.o !== side : p.o === side, onside = /onside/.test(p.txt) ? (/kicking team/.test(p.txt) ? "got" : "lost") : null;
   if (onside) return { ...at, kind: "ko", ours, onside, yl: 35, far: 12 };
-  if (/touchback/.test(p.txt)) return { ...at, kind: "ko", ours, touchback: true, yl: 35, far: 68, to: 35 };
+  if (/touchback/.test(p.txt)) return { ...at, kind: "ko", ours, touchback: true, yl: 35, far: 68, to: p.y || 35 };
+  if (/out of bounds/.test(p.txt)) return { ...at, kind: "ko", ours, yl: 35, far: 40, to: p.y || 40 };
   const m = /returned to the (opponent )?(\d+)/.exec(p.txt), to = td ? 100 : m ? (m[1] ? 100 - Number(m[2]) : Number(m[2])) : 30, caught = Math.min(3, to);
   return { ...at, kind: "ko", ours, yl: 35, far: 65 - caught, back: to - caught, to, ...(td ? { td } : {}) };
 }
 /** Every kick since then, in order: the last few of them. */
-export function kicksAfter(plays: readonly PlayLog[], from: number, side: 0 | 1): Kick[] {
+export function kicksAfter(plays: readonly PlayLog[], from: number, side: 0 | 1, /** The ones he kicked himself: he has seen those. */ his?: ReadonlySet<number>): Kick[] {
   const out: Kick[] = [];
   for (let i = from; i < plays.length; i++) {
     const p = plays[i]!;
-    if (p.k === "xp" || p.k === "xpx" || (p.k === "ko" && KICKS.kickoffs)) out.push(small(p, side));
-    else if (p.k === "punt" || p.k === "fg" || p.k === "fgx") out.push(kickAfter(plays, i, side)!);
+    if (his?.has(i)) continue;
+    if (p.k === "xp" || p.k === "xpx" || (p.k === "ko" && KICKS.kickoffs)) out.push({ ...small(p, side), at: i });
+    else if (p.k === "punt" || p.k === "fg" || p.k === "fgx") out.push({ ...kickAfter(plays, i, side)!, at: i });
   }
   return out.slice(-MOST_SEEN);
 }

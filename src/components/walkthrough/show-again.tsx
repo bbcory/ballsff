@@ -4,6 +4,7 @@ import { Compass } from "lucide-react";
 import { replayCareer } from "@/components/career/intro";
 import { useApp } from "@/components/rebuild/app/use-app";
 import { setIntro } from "@/lib/app-intro";
+import { replayKickCards } from "@/lib/rebuild/play/kick-prefs";
 
 export function ShowMeAgain() {
   const [, set] = useApp();
@@ -14,6 +15,7 @@ export function ShowMeAgain() {
       onClick={() => {
         set({ toured: false });
         replayCareer();
+        replayKickCards();
         setIntro("new");
         void navigate({ to: "/start" });
       }}

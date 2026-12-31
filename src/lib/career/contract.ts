@@ -751,6 +751,8 @@ export interface SeasonView {
   /** Where the team stands, in a line, and a short table if there is one. */
   standing: string;
   table?: { name: string; ab: string; rec: string; me?: boolean }[];
+  /** High school's colleges, those with an offer first (new offers rule): shown as a board in place of the plain table. */
+  board?: { name: string; c: string; offer: boolean; word: string; sub?: string; me?: boolean }[];
   /** What that table is, when it isn't the standings. */
   tableName?: string;
   /** The depth chart at his position, first to last. He is always on it; `at` is his place when it isn't the next one down. */

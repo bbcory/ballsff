@@ -4,6 +4,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { KICK_HAND } from "@/lib/rebuild/play/kick-hand";
 import { small } from "@/components/rebuild/gameday/small";
 
 const dot = (cx: number, cy: number, fill: string, r = 7) => <circle cx={cx} cy={cy} r={r} className={fill} />;
@@ -78,6 +79,9 @@ const ART: ReactNode[] = [
   </svg>,
 ];
 
+/** Arcade, once kicking by hand is on: what the two taps on a meter have become. */
+const BY_HAND = "Every kick is one move: pull back, hold, let go as the ring closes on the ball. Farther back is stronger, sideways aims. A punt is Far, High or Pin; a kickoff Deep, Squib or Onside. Sim it, or Controls, hands it to your kicker.";
+
 const CARDS: { title: string; lines: string[] }[] = [
   { title: "Throwing", lines: ["Put your thumb down anywhere, pull back and let go. The ball flies the opposite way, like a slingshot.", "Point the pull at a receiver and the ball finds him: it's led to where he's running, and the line shows who it's going to and where it lands. Point at open grass and it goes to that spot.", "LOCK and FREE: tap AIM to turn the lock off. Now the ball goes exactly where the ring is, so you have to put it where he's going to be. Miss and you're on your own. Hit it and it's a perfect ball: caught in stride at full speed, even in tight coverage, with his man run past the play.", "It starts as a lob (a firm touch pass underneath, air under it deep); tap the button to switch to a bullet.", "Screens and short stuff: you can just tap the receiver.", "The ring under a receiver is the coverage: green is open and he catches it, yellow is a contested catch, red is covered. When he wins his break it turns green for about a second. Throw it then.", "Ball in the air to a covered man: tap CATCH just before it gets there to win the ball. Tapping too soon doesn't hurt you."] },
   { title: "Running", lines: ["Drag forward (toward the defense) and your quarterback takes off.", "With the ball, the stick steers. JUKE fakes a tackler, TRUCK runs through him, DIVE gets the extra yard (a quarterback slides)."] },
@@ -119,7 +123,8 @@ export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPrac
   const [i, setI] = useState(0);
   const [arcade] = useState(arcadeOn);
   const plain = CARDS[i] ?? CARDS[0];
-  const card = plain && arcade && ARCADE[plain.title] ? { ...plain, lines: ARCADE[plain.title] as string[] } : plain;
+  const said = plain && arcade && ARCADE[plain.title] ? { ...plain, lines: ARCADE[plain.title] as string[] } : plain;
+  const card = said && arcade && KICK_HAND.on && said.title === "Kicks and stars" ? { ...said, lines: [BY_HAND, ...said.lines.slice(1)] } : said;
   const last = i === CARDS.length - 1;
   return (
     <div className="fixed inset-0 z-[60] flex items-end bg-background/75 desk:items-center desk:justify-center" onClick={onClose}>

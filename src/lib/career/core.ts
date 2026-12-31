@@ -3,6 +3,8 @@
  * one plus what to show. The sport's world decides what happens around him, its engine says what growth and badges are
  * worth, and the story reacts. Pure: saving is store.ts.
  */
+import { offersNew } from "./prospect";
+import { HS_GAMES, SHORT_HS_GAMES } from "./nfl/world/hs-games";
 import { thin } from "./tale/waiting";
 import { gathered, spread, spreads } from "./tale/gap";
 import { GOAL, GOAL_FANS, type GoalPay } from "./goals";
@@ -308,11 +310,14 @@ export function askFor(k: Kit, s: CareerSave, todo: string, mode: GameMode, o?: 
   return { ...a, trust: clamp(a.trust + relOf(s.story, "coach") * 0.08 + tier("ice") * 1.5, 0, 100), chem: clamp(a.chem + room * 0.12 + tier("leader") * 2 + tier("mentor"), 0, 100) };
 }
 
+/** (Football's high school is five games now where it was two: each climbs two fifths as much, so the season is worth what it was.) */
+const hsShare = (s: CareerSave, stage: string): number => (stage === "hs" && s.player.sport === "nfl" && offersNew() ? SHORT_HS_GAMES / HS_GAMES : 1);
+
 export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r: GameResult, o?: { show?: boolean }): Out {
   const now = k.world.now(s.world, s.player);
   const iron = s.player.badges["iron"]?.tier ?? 0;
   const tired = { ...r, wear: r.wear * (1 - iron * 0.07) };
-  const grown = s.player.climb && o?.show ? climbFrom(s.player, tired, k.engine, now.stage, now.season) : growFrom(s.player, tired, k.engine, coachingOf(k, s), !!o?.show, now.stage);
+  const grown = s.player.climb && o?.show ? climbFrom(s.player, tired, k.engine, now.stage, now.season, hsShare(s, now.stage)) : growFrom(s.player, tired, k.engine, coachingOf(k, s), !!o?.show, now.stage);
   const b = badgesAfter(grown.player, r.badgeXp, k.engine, now.stage, featsOf(s));
   const mid: CareerSave = { ...s, player: b.player };
   const step = k.world.played(s.world, b.player, todo, ask.role.mins === undefined ? r : { ...r, role: ask.role });
