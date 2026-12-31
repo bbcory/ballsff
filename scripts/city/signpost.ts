@@ -7,7 +7,7 @@ export function signpost(x: number, z: number, /** The way its boards look. */ f
   post.rotation.y = face;
   const dim = night ? 0xb0b0b0 : 0xffffff;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 8, 8), new THREE.MeshBasicMaterial({ color: night ? 0x1c2026 : 0x2b2f36 }));
-  pole.position.y = 4;
+  pole.position.set(0, 4, -0.35);
   post.add(pole);
   boards.forEach((words, i) => {
     // (Low, under the arches' own boards, and narrow: a phone held upright shows only the middle of the street.)
@@ -43,7 +43,7 @@ export function signpost(x: number, z: number, /** The way its boards look. */ f
 }
 
 /** Where each street's stands: [x, z]. */
-export const POSTS_AT = { coral: [-5.8, 29], hoops: [6.2, 0], gym: [6.2, -3], field: [5.8, 13] } as const;
+export const POSTS_AT = { coral: [-5.8, 29], hoops: [8.6, -2], gym: [5.3, -3], field: [5.8, 13] } as const;
 /** What each says. Coral's is read walking up it (+z), the others walking away from the start (-z). */
 export const BOARDS = {
   coral: ["\u2190 THE CAGE|HOOPS ST", "\u2190 OLD GYM|GYM ST", "THE LOT \u2192|FIELD ST"],
