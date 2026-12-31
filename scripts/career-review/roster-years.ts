@@ -5,7 +5,7 @@ import { isActive, lineupFrom } from "@/lib/rebuild/depth";
 import { POSITIONS, STARTERS } from "@/lib/rebuild/positions";
 import { simOffseason } from "@/lib/rebuild/offseason";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-if (process.env["ARCADE"]) (globalThis as any).localStorage = { getItem: (k: string) => (k === "bb-arcade" ? "1" : null), setItem: () => undefined, removeItem: () => undefined };
+if (process.env["ARCADE"]) (await import("@/lib/rebuild/arcade")).forceArcade(true);
 const [Y = "30", SEED = "3"] = process.argv.slice(2), save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, Number(SEED)) as any;
 const mine = save.team, T = () => ({ looks: 0, under53: 0, least: 99, healthy: 99, short: {} as Record<string, number>, none: {} as Record<string, number>, stand: 0 }), all = { mine: T(), others: T() }, ex: string[] = [];
 const years: string[] = [];

@@ -462,7 +462,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     else bump((n) => n + 1);
   };
   const header = (
-    <ScoreBug late={late2 && (late2.left || late2.spike) ? <TwoMinute left={late2.left} spike={late2.spike} onTimeout={() => press("timeout")} onSpike={() => press("spike")} /> : undefined} home={asTeam(home)} away={asTeam(away)} score={g.score} q={g.q} clock={g.clock} down={over || forTwo ? undefined : q?.down} togo={over || forTwo ? undefined : q?.togo} yl={over ? undefined : q?.yl} note={over ? "Final" : forTwo ? (q?.two ? "For two" : "Touchdown") : (ask.stakes ?? "")} onClose={onQuit} />
+    <ScoreBug late={late2 && (late2.left || late2.spike) ? <TwoMinute left={late2.left} spike={late2.spike} onTimeout={() => press("timeout")} onSpike={() => press("spike")} /> : undefined} home={asTeam(home)} away={asTeam(away)} score={g.score} q={g.q} clock={g.clock} down={over || forTwo ? undefined : q?.down} togo={over || forTwo ? undefined : q?.togo} yl={over || stage === "two" ? undefined : q?.yl} note={over ? "Final" : forTwo ? (q?.two ? "For two" : "Touchdown") : (ask.stakes ?? "")} onClose={onQuit} />
   );
   const leaveNote = "You can leave. Play this game again and it goes on from here.";
 
