@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { forceArcade } from "@/lib/rebuild/arcade";
 import { calmNow, Crawl, HOLDS, NEAR, nearMan, Pace, TIERS } from "./pace";
 
 /** Runs a made-up phone for `secs`: `ms(level)` is how long it takes to draw one picture at that level. */
@@ -83,6 +84,13 @@ describe("the picture levels", () => {
 describe("the finer men the camera sits behind", () => {
   const line = ["QB", "RB", "OL0", "OL1", "OL2", "OL3", "OL4", "WR0"];
   const at = (level: number) => line.filter((r) => nearMan("o", r, level));
+  beforeAll(() => forceArcade(true));
+  afterAll(() => forceArcade(false));
+  it("with the new look off nobody is drawn finer, whatever the phone", () => {
+    forceArcade(false);
+    for (const level of [0, 1, 2, 3]) expect(at(level)).toEqual([]);
+    forceArcade(true);
+  });
   it("six on a phone that keeps up, three when it slows, none below that", () => {
     expect(at(0)).toEqual(["QB", "RB", "OL0", "OL1", "OL2", "OL3"]);
     expect(at(1)).toEqual(["QB", "RB", "OL2"]);
