@@ -675,7 +675,7 @@ if (LIVE) {
       if (out) {
         const how = atCorner(next?.id === out.to && !building, performance.now());
         if (how === "over") corner(out);
-        else (closed = waitSays(out.to, how)), ([me.x, me.z] = before), void ready(out.to);
+        else (closed = waitSays(out.to, how)), ([me.x, me.z] = before), (went = 0), waited(round), void ready(out.to);
       }
       // (Over only once Coral Street stands: town.ts waiter.)
       // (A way that is not open is seen to be shut: road-gate.ts. Before it, what is being built is hurried.)
