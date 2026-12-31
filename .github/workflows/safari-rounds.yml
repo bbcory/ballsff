@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: next9, version: dry, n: 3, sha: e33659c8b983a86299db283097330c68023a00bb, sha2: 68fe507b379fe0ad6cbb381688ed99e17416018c }
+          - { kind: kick, version: quick3, n: 1, sha: 2e34b0db298939810c63d4bb397967b5d3834ef5 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -166,6 +166,18 @@ jobs:
           R="$RUNNER_TEMP"
           bun tool/scripts/crash-rounds/men22.ts "$R/built/career" "$GITHUB_WORKSPACE/app/public" "$R/built/other" "$GITHUB_WORKSPACE/app2/public" "$R/shots/men22" 2>&1 | tee -a "$R/tour.log"
       # next-9's bundle (sha = live, sha2 = new). n 1: starts on four streets, 5 each. n 2: memory walk and old saves. n 3: a game a sport, the assistant, a touchdown, the board upright.
+      - name: Kicking by hand
+        if: matrix.kind == 'kick'
+        timeout-minutes: 50
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          PORT: "5741"
+        run: |
+          cp tool/scripts/crash-rounds/kick/hits-way.html tool/scripts/crash-rounds/kick/hits-way.tsx app/scripts/film/
+          (cd app && git apply ../tool/scripts/crash-rounds/kick/play.config.diff && (bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film.log" 2>&1 &))
+          for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5741/hits-way.html && break; sleep 2; done
+          bun tool/scripts/crash-rounds/kick.ts 5741 "$RUNNER_TEMP/shots/kick" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+          pkill -f scripts/film/play.config.ts || true
       - name: Next 9
         if: matrix.kind == 'next9'
         timeout-minutes: 75
