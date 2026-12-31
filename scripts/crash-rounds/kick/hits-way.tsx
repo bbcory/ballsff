@@ -10,6 +10,10 @@ import { keepSession, openSession } from "@/lib/career/nfl/engine/open";
 import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { KICKS } from "@/lib/career/nfl/engine/kicks";
 import { KICK_HAND } from "@/lib/rebuild/play/kick-hand";
+import { JumpInGame } from "@/components/rebuild/gameday/game";
+import { answerCall, startCall } from "@/lib/rebuild/live";
+import { newSave } from "@/lib/rebuild/season";
+import { useState } from "react";
 import { makeRng } from "@/lib/games/rng";
 import { footAsk } from "./ask";
 const W = window as any; W.errs = [];
@@ -19,6 +23,7 @@ const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json(), next0 = Ca
 (Stage.prototype as any).frame = function (this: any, ...x: any[]) { W.st = this; W.sim = x[0]; W.frames = (W.frames ?? 0) + 1; return frame0.apply(this, x as any); };
 await stageReady();
 let root: any = null;
+W.ptr = []; for (const t of ['pointerdown','pointerup','pointercancel','click','touchstart','touchend']) addEventListener(t, (e: any) => W.ptr.push([t, e.pointerId ?? e.touches?.length, (e.target?.innerText ?? '').slice(0, 8) || e.target?.tagName]), true);
 const step = async (ms = 1000 / 60) => { W.__T += ms; for (const f of W.__q.splice(0)) f(W.__T); await new Promise((o) => setTimeout(o, 0)); };
 W.adv = async (n: number) => { for (let i = 0; i < n; i++) await step(); return W.look(); };
 W.wait = async (ms: number) => { const t = W.__real(); while (W.__real() - t < ms) { await step(1000 / 60); await new Promise((o) => setTimeout(o, 10)); } return W.look(); };
@@ -42,6 +47,22 @@ W.open = async (c: any) => {
   for (let i = 0; i < 20; i++) { await step(0); await new Promise((o) => setTimeout(o, 30)); }
   return W.look();
 };
+// Gameday's own screen: the coordinator plays until our fourth down.
+W.gameday = async (c: any) => {
+  W.close(); W.errs.length = 0; for (const k of Object.keys(localStorage)) if (k !== "bb-arcade") localStorage.removeItem(k);
+  const save: any = (newSave as any)(pack, 6, 0, c.seed), sess: any = startCall(save, c.sides ?? "jump"); let n = 0;
+  for (; n < 400 && sess.game.waiting; n++) { const w = sess.game.waiting; if (w.kind === "fourth" && (c.hand === "fg" ? 117 - w.yl <= 45 : w.yl < 60 && w.yl > 25)) break; answerCall(save, sess, null as any); }
+  const w = sess.game.waiting; if (!w || w.kind !== "fourth") return { none: true, n };
+  W.G = save; W.sess = null; W.beat = null; W.st = null; W.__T = W.__real(); W.__on = true;
+  const App = () => { const [, r] = useState(0); return <JumpInGame save={save} update={(f: any) => { f(save); r((x: number) => x + 1); }} onClose={() => undefined} openBox={() => undefined} />; };
+  root = createRoot(document.getElementById("root")!);
+  root.render(<RouterProvider router={createRouter({ routeTree: createRootRoute({ component: App }), history: createMemoryHistory({ initialEntries: ["/"] }) }) as any} />);
+  return W.wait(6000);
+};
+// (Its own count of it, made again from what the save has kept.)
+W.gd = () => { const g = (startCall(structuredClone(W.G), 'jump') as any)?.game; return { score: g?.score, q: g?.q, clock: g?.clock, last: g?.plays.slice(-2).map((x: any) => x.txt), waiting: g?.waiting && { k: g.waiting.kind, yl: g.waiting.yl, down: g.waiting.down } }; };
+W.ptrs = () => W.ptr.splice(0);
+W.probe = () => { const st = W.st, r = (id: string) => { const h = st?.rigs.get(id)?.root.position; return h ? [+h.x.toFixed(2), +(-h.z).toFixed(2)] : null; }; return { K: r('K'), H: r('H'), ball: st ? [+st.ball.position.x.toFixed(2), +(-st.ball.position.z).toFixed(2), +st.ball.position.y.toFixed(2)] : null, cam: st ? [...st.camera.position.toArray().map((v: number) => +v.toFixed(2)), +st.cam.lift.toFixed(1), +st.cam.fy.toFixed(2)] : null, w: st && [st.w, st.h], ph: W.sim?.phase }; };
 W.look = () => {
   const b = W.beat, q = b?.q, s = W.sess, k = document.querySelector('[aria-label*="Tap to skip"]'), R = W.st?.rigs?.get("R"), at = R?.hips ? R.hips({ x: 0, y: 0, z: 0, copy(o: any) { Object.assign(this, { x: o.x, y: o.y, z: o.z }); return this; }, setFromMatrixPosition(m: any) { this.x = m.elements[12]; this.y = m.elements[13]; this.z = m.elements[14]; return this; } }) : null;
   return {
