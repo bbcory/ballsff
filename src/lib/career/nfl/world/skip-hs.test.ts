@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { forceArcade } from "@/lib/rebuild/arcade";
 import { OPEN } from "../../prospect";
-import { createHs, hsTodos, refreshInterest } from "./hs";
+import { chartLine, createHs, hsTodos, refreshInterest } from "./hs";
 import { world } from "./index";
 import type { NflWorld } from "./state";
 import { testPlayer } from "./testkit";
@@ -39,5 +39,16 @@ describe("high school: skip ahead", () => {
     forceArcade(false);
     expect(w.hs.offers).not.toContain(gone);
     expect(w.hs.offers.length).toBeGreaterThan(0);
+  });
+});
+
+describe("where he'd start", () => {
+  it("says straight when he may not play, and only two or more behind the last starter", () => {
+    forceArcade(true);
+    expect(chartLine("QB", 5)).toBe("You'd start 5th. You may not play this year.");
+    expect(chartLine("QB", 2)).toBe("You'd be 2nd on the chart");
+    expect(chartLine("WR", 4)).toBe("You'd be 4th on the chart");
+    forceArcade(false);
+    expect(chartLine("QB", 5)).toBe("You'd be 5th on the chart");
   });
 });
