@@ -364,7 +364,7 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
       </div>
 
       {/* Court */}
-      <div className={final ? "hidden" : "nb-court relative shrink-0"}>
+      <div className={final ? "hidden" : `${arcadeOn() ? "nb-court " : ""}relative shrink-0`}>
         <canvas ref={cvs} className="block w-full" style={{ aspectRatio: "500 / 440", maxHeight: "44dvh", objectFit: "cover" }} />
         {run0 && !final && (
           <span className="absolute left-2 top-2 rounded px-2 py-0.5 text-[11px] font-semibold text-white" style={{ background: save.teams[run0.s === 0 ? g.h : g.a]!.c }}>

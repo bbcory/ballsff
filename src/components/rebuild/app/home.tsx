@@ -1,5 +1,6 @@
 /** Gameday's front screen: one card at a time, swiped like a console's. What you have saved, a game to play, your rank. */
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useNavigate } from "@tanstack/react-router";
 import type { HomeView } from "@/lib/gameday/core.server";
 import type { RankedSport } from "@/lib/gameday/ranked";
@@ -159,7 +160,7 @@ export function AppHome({ go, home, sport, onPlay, career }: { /** Whether this 
     a: mine?.c ?? "var(--surface-3)",
     b: them.c,
     art: (
-      <span className="rx-card-duel">
+      <span className={arcadeOn() ? "rx-card-duel rx-duel-small" : "rx-card-duel"}>
         <TeamObject sport={sport} ab={mine?.ab} />
         <TeamObject sport={sport} ab={them.ab} left />
       </span>
@@ -195,7 +196,7 @@ export function AppHome({ go, home, sport, onPlay, career }: { /** Whether this 
           key: "new-career",
           a: "var(--primary)",
           art: (
-            <span className="rx-card-duel">
+            <span className={arcadeOn() ? "rx-card-duel rx-duel-small" : "rx-card-duel"}>
               <TeamObject sport="nfl" />
               <TeamObject sport="nba" left />
             </span>

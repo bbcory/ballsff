@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { under100 } from "./percents";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard, getScoutingHub, getRookieFit, getHubLeague, getPickRaceDuel, getCapSheet } from "./dynasty.functions";
 
 export const dynastyOverviewQuery = (leagueId: string | null) =>
@@ -108,6 +109,7 @@ export const pickRaceTeamQuery = (leagueId: string | null, teamId: string | null
 
 /** The chances at the first pick, as whole numbers that don't pass 100 together. Under 1 and over 99 keep their own words. */
 function wholeOdds<T>(d: T): T {
+  if (!arcadeOn()) return d;
   const v = d as { race?: { first: number | null }[]; playoff?: { first: number | null }[] };
   const rows = [...(v.race ?? []), ...(v.playoff ?? [])];
   const shown = under100(rows.map((r) => r.first ?? 0));
