@@ -65,4 +65,30 @@ describe("a football game kept on the phone", () => {
     keepGame(save, 77, 0, 1, store);
     expect(store.getItem(KEPT_KEY)).toBeNull();
   });
+  it("carries on a game that ends in overtime, and drops it at the final", () => {
+    let seed = 0;
+    let n = 0;
+    for (let s = 1; s < 3000 && !seed; s++) {
+      const full = exhibitionSave(pack, 0, 1, s);
+      const f = startCall(full, "moments")!;
+      let k = 0;
+      let over = false;
+      while (!over && f.game.waiting && k < 3000) (over = answerCall(full, f, null)), k++;
+      if (over && f.game.q > 4) (seed = s), (n = k);
+    }
+    expect(seed).toBeGreaterThan(0);
+    // Kept at the last call before the end.
+    const save = exhibitionSave(pack, 0, 1, seed);
+    const s = startCall(save, "moments")!;
+    for (let k = 0; k < n - 1; k++) answerCall(save, s, null);
+    const store = phone();
+    keepGame(save, seed, 0, 1, store);
+    const kept = carryOn(pack, store)!;
+    const again = startCall(kept.save, "moments")!;
+    expect(answerCall(kept.save, again, null)).toBe(true);
+    expect(again.game.q).toBeGreaterThan(4);
+    completeCall(kept.save, again);
+    keepGame(kept.save, seed, 0, 1, store);
+    expect(store.getItem(KEPT_KEY)).toBeNull();
+  }, 300_000);
 });
