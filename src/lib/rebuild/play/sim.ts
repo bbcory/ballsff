@@ -296,6 +296,8 @@ export interface PlayOptions {
   cleanHands?: boolean | undefined;
   /** A man on the ball matters: see `COVERED`. */
   covered?: boolean | undefined;
+  /** The lane a back is shown is an honest guess (sight.ts LANE). Left out: as it was, a game begun before it and a match between two people. */
+  guess?: true | undefined;
   /** Rain or snow (weather.ts GRIP): how sharply anybody can still turn. Left out, a dry field. */
   grip?: number | undefined;
   /** The computer's offense needs the clock stopped (clock-coach.ts): a man with the ball by the sideline steps out. Left out, nothing here changes. */

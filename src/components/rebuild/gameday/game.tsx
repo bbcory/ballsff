@@ -213,7 +213,7 @@ export function JumpInGame({
     const spot = !!game && spotlightMoment({ q: game.q, margin: game.score[0] - game.score[1], playoff: save.week >= 19 && save.week <= 22 });
     const off = spot ? litLineup(off0) : off0;
     const def = spot ? litLineup(def0) : def0;
-    const arc = arcade ? { ...(save.call?.wet ? { grip: GRIP[save.call.wet] } : {}), arcade: startOf(cleanHeat(save.call?.heat), w.kind === "off" ? 0 : 1, 1, w.down, w.yl) } : {};
+    const arc = arcade ? { ...(save.call?.ln ? { guess: true as const } : {}), ...(save.call?.wet ? { grip: GRIP[save.call.wet] } : {}), arcade: startOf(cleanHeat(save.call?.heat), w.kind === "off" ? 0 : 1, 1, w.down, w.yl) } : {};
     // Who they are on defense: their coach, or your own call when it's your defense.
     const frontOn = (p: Play) => {
       if (!forms) return {};

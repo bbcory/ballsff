@@ -30,6 +30,8 @@ export interface Night {
   tries?: boolean;
   /** Every team plays its own way (rebuild/play/style.ts). Missing: begun before that. */
   styles?: boolean;
+  /** The lane a back is shown is an honest guess (rebuild/play/sight.ts LANE). Missing: begun before that, and the light stays as it was to the end. */
+  guess?: boolean;
   /** Rain or snow, and cuts are slippery (rebuild/play/weather.ts). Missing: begun before that, or a dry field. */
   wet?: Wet;
   downs: KeptDown[];

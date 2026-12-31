@@ -17,7 +17,7 @@ describe("the lane at a glance", () => {
     LANE.honest = true;
     /** He gets a lane, and at once another man is `y` yards on in it: seconds until the light goes elsewhere. */
     const swings = (y: number) => {
-      const f = new LaneFinder(), him = { ...me, vy: 0, id: "me" }, men = [d(23, 3.2)], sim = { t: 0, byId: new Map([["me", him]]), ents: men };
+      const f = new LaneFinder(), him = { ...me, vy: 0, id: "me" }, men = [d(23, 3.2)], sim = { t: 0, byId: new Map([["me", him]]), ents: men, o: { guess: true } };
       let from = -1, was = 0;
       for (let i = 0; i < 120; i++) {
         sim.t = i / 30;

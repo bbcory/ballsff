@@ -128,7 +128,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
 
   // A fresh down whenever the play, the defense, the spot or the rep changes.
   const { sim, shown } = useMemo(() => {
-    const arc = arcade ? { arcade: startOf(heat.current, side === "o" ? 0 : 1, 1, 1, los) } : {};
+    const arc = arcade ? { guess: true as const, arcade: startOf(heat.current, side === "o" ? 0 : 1, 1, 1, los) } : {};
     if (side === "d") {
       // Their offense, any down and distance; you start as the free safety until you tap someone else.
       const rng = makeRng(freshSeed());
