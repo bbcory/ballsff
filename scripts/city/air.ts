@@ -17,7 +17,7 @@ export interface Sun {
 }
 /** Pure: how much dust shines, and its color, at this hour. */
 export function airOf(l: DayLook, inside = 0): { much: number; warm: Three } {
-  const gold = l.glow * (l.morning ? 0.5 : 1), clear = 1 - (l.gray ?? 0);
+  const gold = l.glow * (l.morning ? 0.85 : 1), clear = 1 - (l.gray ?? 0);
   return { much: Math.max(0, 1 - 2 * l.n) * (1 - inside) * (1 + 0.35 * gold), warm: WARM.map((v, i) => v + (GOLD[i]! - v) * gold * clear) as Three };
 }
 
