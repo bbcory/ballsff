@@ -4,6 +4,7 @@
  * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
+import { asksForTwo } from "@/lib/rebuild/coach-clock";
 import { TwoChoice } from "@/components/rebuild/gameday/two-choice";
 import { kicksSaid, special } from "@/lib/career/nfl/engine/kicks";
 import { WET_WORD } from "@/lib/rebuild/play/weather";
@@ -284,7 +285,11 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     sess.help = !!prefs.routeHelp;
     // (His own kick comes first, and before it the ones he watches.)
     sess.wants = (k) => ON_SCREEN.has(k) && takes(k, kickPrefs());
-    if (sess.asksTwo) {
+    const ask2 = sess.asksTwo;
+    if (ask2 && !asksForTwo(ask2.lead, ask2.q, ask2.left)) {
+      sess.press("one");
+      keepSession(book.ask, book.o, sess);
+    } else if (ask2) {
       setBeat(null);
       setRep(null);
       return setStage("two");

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { makeRng } from "../games/rng";
-import { kicksNow, spikesAfter, takesTimeout } from "./coach-clock";
+import { asksForTwo, goesForTwo, kicksNow, spikesAfter, takesTimeout } from "./coach-clock";
 import { lineupFrom } from "./depth";
 import { answerCall, startCall, userGameNow } from "./live";
 import { rebuildPackUrl, type RebuildPack } from "./pack";
@@ -50,5 +50,13 @@ describe("the coaches and the clock", () => {
     expect(old.call?.w).toBeUndefined();
     startCall(next, "full", false, true);
     expect(next.call?.w).toBe(1);
+  });
+});
+
+describe("one or two is only asked when it is a question", () => {
+  it("whenever the card says two, and in a fourth quarter still open; else it is kicked", () => {
+    for (let q = 1; q <= 5; q++) for (let lead = -30; lead <= 30; lead++) for (const left of [30, 400, 800]) if (goesForTwo(lead, q, left)) expect(asksForTwo(lead, q, left)).toBe(true);
+    expect([asksForTwo(6, 1, 500), asksForTwo(-4, 2, 20), asksForTwo(-3, 3, 200), asksForTwo(27, 4, 200)]).toEqual([false, false, false, false]);
+    expect([asksForTwo(-2, 3, 200), asksForTwo(0, 4, 200), asksForTwo(-8, 4, 90), asksForTwo(6, 5, 200)]).toEqual([true, true, true, true]);
   });
 });

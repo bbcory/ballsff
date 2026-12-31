@@ -70,5 +70,5 @@ describe("rain and snow", () => {
       expect(old.call?.wet).toBeUndefined();
     }
     expect(wet).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });

@@ -296,6 +296,8 @@ function LotteryNight({ save, update, openPlayer }: HomeProps) {
           "You weren't in the lottery this year."
         )}
       </p>
+      {/* (The league's real 3-2-1 rule: without the sentence the odds look like a mistake.) */}
+      {arcadeOn() && save.lg.lottery === "321" && me && me.before <= 3 && <p className="mt-1 text-sm font-semibold leading-snug">New rule: the three worst teams get fewer chances.</p>}
       {!done && !on && (
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={() => setOn(true)} className="h-11 rounded-md bg-foreground text-sm font-semibold text-background">

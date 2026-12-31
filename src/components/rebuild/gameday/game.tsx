@@ -23,7 +23,7 @@ import { spotlightMoment, spotlit } from "@/lib/rebuild/spotlight";
 import type { Player } from "@/lib/rebuild/types";
 import { answerCall, asks, completeCall, drives, finishCall, startCall, timeoutCall, twoMinute, type CallSession } from "@/lib/rebuild/live";
 import { ALL_PLAYS, callFor, LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
-import { COACH_CLOCK } from "@/lib/rebuild/coach-clock";
+import { COACH_CLOCK, asksForTwo } from "@/lib/rebuild/coach-clock";
 import { getsOut, onTheClock } from "@/lib/rebuild/play/clock-coach";
 import { pickOffPlay, quickChecks, suggestLooks, suggestPlays, type Situation } from "@/lib/rebuild/play/ai";
 import { bookHeat, cleanHeat, startOf } from "@/lib/rebuild/play/arcade";
@@ -262,6 +262,12 @@ export function JumpInGame({
   useEffect(() => {
     if (leaves) leave0.current?.();
   }, [leaves, snapNo]);
+  // (One or two, with nothing to decide: kicked, and the kick is his as ever.)
+  const plain = !after && !done && w?.kind === "two" && !!game && !!sess && !asksForTwo(game.score[sess.side] - game.score[1 - sess.side as 0 | 1], w.q, w.clock);
+  const plain0 = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (plain) plain0.current?.();
+  }, [plain, snapNo]);
   /** The down a play was last called on. */
   const [made, setMade] = useState("");
 
@@ -308,6 +314,7 @@ export function JumpInGame({
   };
 
   leave0.current = () => answer(null, null);
+  plain0.current = () => answer("kick", null);
 
   const halfKey = `${save.seed}:${g.id}`;
   const atHalf = arcade && !done && !after && game.q === 3 && halfSeen !== halfKey && localStorage.getItem("bb-half-seen") !== halfKey;
@@ -366,7 +373,7 @@ export function JumpInGame({
   }
 
   // ---- his extra point, or a field goal with the half running out: straight to the kick
-  if (leaves) return <div className="fixed inset-0 z-50 bg-background" />;
+  if (leaves || plain) return <div className="fixed inset-0 z-50 bg-background" />;
   if (w?.kind === "two" && !after) {
     return (
       <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">

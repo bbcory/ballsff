@@ -437,7 +437,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         <button type="button" aria-label="Go on" onClick={() => performance.now() - (horn.current?.at ?? 0) > STILL_ON_IT && setStage("final")} className="absolute inset-0 z-20" />
       </>
     ) : stage === "final" && result ? (
-      <AfterShow ms={1200}><Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => (dropNight(), onDone({ ...withWatched(ask, game.eng, result), ...storyIn(ask, game.eng, meId(ask.player), result.story) }))} /></AfterShow>
+      <AfterShow ms={1200}><Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => (dropNight(nightOf(ask)), onDone({ ...withWatched(ask, game.eng, result), ...storyIn(ask, game.eng, meId(ask.player), result.story) }))} /></AfterShow>
     ) : null;
   const top = arcadeOn();
   const free = (k: "note" | "word" | "badge") => !top || (k === "word" ? newest === "word" || (newest === "badge" && !!badge?.sig) : newest === k);

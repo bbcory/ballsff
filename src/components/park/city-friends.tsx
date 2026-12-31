@@ -7,7 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { takeCityInvite } from "@/lib/city/friends-invite";
-import { bothTeams, CITY_LIMIT, CITY_OVER, cleanGate, GATE, gateChannel, gateHear, gateNow, GATES, noGate, picksOne, SAY_EVERY, SAYS, seatOf, testWire, usedOn, walkingFrom, type Gate, type GateName, type Walking } from "@/lib/park/net/city-friends";
+import { bothTeams, CITY_LIMIT, CITY_OVER, CITY_THEIRS_OVER, cleanGate, GATE, gateChannel, gateHear, gateNow, GATES, noGate, picksOne, SAY_EVERY, SAYS, seatOf, saidOver, testWire, usedOn, walkingFrom, type Gate, type GateName, type Walking } from "@/lib/park/net/city-friends";
 import { CITY_ROOM, cleanCode, newCode, ParkRoom, ROOM, shownNames, type RoomState } from "@/lib/park/net/room";
 import { supabaseWire } from "@/lib/park/net/supabase-wire";
 
@@ -66,6 +66,7 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
   const [quiet, setQuiet] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [over, setOver] = useState(() => spent() >= CITY_LIMIT.ms);
+  const [theirsOver, setTheirsOver] = useState(false);
   const counted = useRef(0);
 
   /** What the town is told, only when it changes. */
@@ -88,6 +89,7 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
     if (heard.current !== s.code) {
       heard.current = s.code;
       w.join(channel, (m) => {
+        if (saidOver(m)) return setTheirsOver(true);
         const said = cleanGate(m);
         if (said) gate.current = gateHear(gate.current, said, mine, performance.now());
       });
@@ -139,6 +141,7 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
   const enter = (code: string, make: boolean) => {
     if (spent() >= CITY_LIMIT.ms) return setOver(true);
     counted.current = performance.now();
+    setTheirsOver(false);
     hush();
     room.current?.close();
     wire.current ??= testWire(supabaseWire());
@@ -146,6 +149,7 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
     setSt(room.current.state());
   };
   const leave = () => {
+    setTheirsOver(false);
     hush();
     room.current?.close();
     room.current = null;
@@ -167,6 +171,9 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
         if (spent(add < ROOM.slept ? add : 0) >= CITY_LIMIT.ms) {
           setOver(true);
           setOpen(false);
+          // (The friend is told why, before this phone goes.)
+          const was = r.state();
+          if (heard.current) wire.current?.send(gateChannel(heard.current), { y: "over", w: was.leader ? 1 : 2 });
           return leave();
         }
       }
@@ -234,6 +241,11 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
       {over && (
         <p role="status" className="w-60 rounded-lg border border-border bg-background p-2 text-sm">
           {CITY_OVER}
+        </p>
+      )}
+      {theirsOver && !over && others.length === 0 && (
+        <p role="status" className="w-60 rounded-lg border border-border bg-background p-2 text-sm">
+          {CITY_THEIRS_OVER}
         </p>
       )}
       {others.length > 0 && !open && (
