@@ -975,7 +975,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       }
       // The first time a place is opened its paints are built before anything is drawn: the game waits, the page doesn't freeze.
       if (c && !c.built(s, kits)) return startStep(0.7);
-      if (c) startUp();
+      if (c || flatRef.current) startUp();
       if (c && shownCourt.current !== c) {
         shownCourt.current = c;
         setUp(true);

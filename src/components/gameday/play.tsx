@@ -11,6 +11,7 @@ import { haptic } from "@/lib/haptics";
 import type { Gameday } from "./app";
 import { Pills } from "@/components/rebuild/app/stage";
 import { gameStart } from "@/components/rebuild/start";
+import { soloStart } from "@/components/rebuild/start/plain";
 import { footballTips, hoopTips } from "@/components/rebuild/gameday/loading-tip";
 import { footFriendsOn } from "@/lib/park/net/foot-on";
 import { twoFriendsOn } from "@/lib/park/net/two-on";
@@ -171,7 +172,7 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
           <div className="rx-quiet">
             {(
               [
-                [Dumbbell, "Practice", () => need((t) => onStart({ kind: "practice", sport, team: t }))],
+                [Dumbbell, "Practice", () => need((t) => gameStart(soloStart(sport, { ...teamOf(sport, t)!, name: teamOf(sport, t)!.nick }, "Practice"), () => onStart({ kind: "practice", sport, team: t })))],
                 [BookOpen, "How to play", () => onStart({ kind: "how", sport })],
                 [Settings2, "Controls", () => onStart({ kind: "controls", sport })],
               ] as const

@@ -8,7 +8,7 @@ import { flushSync } from "react-dom";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { beginStart } from "@/lib/rebuild/start-load";
 import { coverGame } from "../gameday/sideways";
-import { StartScene, type StartInfo } from "./scene";
+import { StartScene, type Lies, type StartInfo } from "./scene";
 
 export type { StartInfo, StartSide } from "./scene";
 let up = false;
@@ -18,20 +18,27 @@ export function gameStart(info: StartInfo, go: () => void): void {
   if (!arcadeOn() || up || typeof document === "undefined") return go();
   beginStart();
   last = info;
-  show(info, go, false);
+  show(info, go, [false, !info.upright]);
 }
 /** Back to the menus the same way round: call it where the game's screen is taken away. */
 export function gameBack(go: () => void): void {
   const info = last;
   last = null;
   if (!info || !arcadeOn() || up || typeof document === "undefined") return go();
-  show(info, go, true);
+  show(info, go, [!info.upright, false], true);
 }
-function show(info: StartInfo, go: () => void, back: boolean): void {
+/** From one game straight to the next: it lies already, and nothing turns. */
+export function gameNext(info: StartInfo, go: () => void): void {
+  if (!arcadeOn() || up || typeof document === "undefined") return go();
+  beginStart();
+  last = info;
+  show(info, go, [true, true]);
+}
+function show(info: StartInfo, go: () => void, lies: Lies, back = false): void {
   up = true;
   const box = document.body.appendChild(document.createElement("div")), root = createRoot(box);
   // (The game stands still till he can see it.)
-  coverGame(true);
+  if (!info.live) coverGame(true);
   let gone = false;
   const over = () => {
     if (gone) return;
@@ -40,5 +47,5 @@ function show(info: StartInfo, go: () => void, back: boolean): void {
     coverGame(false);
     setTimeout(() => (root.unmount(), box.remove()), 0);
   };
-  flushSync(() => root.render(createElement(StartScene, { info, back, onShown: go, onOver: over })));
+  flushSync(() => root.render(createElement(StartScene, { info, lies, back, onShown: go, onOver: over })));
 }

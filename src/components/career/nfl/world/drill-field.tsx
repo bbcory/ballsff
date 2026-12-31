@@ -13,7 +13,8 @@ import { drillScore } from "@/lib/career/nfl/world/drills";
 import { gameBuzz } from "@/lib/buzz";
 import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
 import { painted } from "@/components/rebuild/gameday/painted-field";
-import { isPaused } from "@/components/rebuild/gameday/sideways";
+import { isCovered, isPaused } from "@/components/rebuild/gameday/sideways";
+import { startMounted, startUp } from "@/lib/rebuild/start-load";
 import type { Stage } from "@/components/rebuild/gameday/stage3d";
 import type { Player } from "@/lib/rebuild/types";
 import type { DrillScreenProps } from "../../slots";
@@ -75,6 +76,7 @@ function Field({ now, colors, look, onThere }: { now: { current: Now }; colors: 
   useEffect(() => {
     const at = gl.current;
     if (!at) return;
+    startMounted();
     let cv: HTMLCanvasElement = at, dead = false, raf = 0, st: Stage | null = null, back: (() => void) | undefined;
     const us = { c: colors.c, c2: colors.c2, nick: "Practice", ab: colors.word }, them = { c: "#d8d5cc", c2: "#2b3240", nick: "Practice", ab: colors.word }, kits = [kitFor(us, them, { c: us.c, ab: us.ab }), kitForDefense(us, them, { c: us.c, ab: us.ab })];
     const cones: THREE.Object3D[] = [], sled = { o: null as THREE.Object3D | null }, lift = { bar: null as THREE.Object3D | null, bench: null as THREE.Object3D | null };
@@ -83,9 +85,11 @@ function Field({ now, colors, look, onThere }: { now: { current: Now }; colors: 
       raf = requestAnimationFrame(loop);
       const dt = Math.max(0, Math.min(0.1, (t0 - prev) / 1000)), w = now.current;
       prev = t0;
-      if (isPaused()) return;
-      if (!w.stop) (w.t += dt), w.cue >= 0 && (w.cue += dt), w.act && (w.act.t += dt);
-      if (!w.stop) w.scene.step(dt, w.t, w.cue, w.act, w.taps);
+      // (Behind the scene that starts it the field still has to be drawn, or that scene would wait for ever.)
+      const held = isPaused();
+      if (held && !isCovered()) return;
+      if (!w.stop && !held) (w.t += dt), w.cue >= 0 && (w.cue += dt), w.act && (w.act.t += dt);
+      if (!w.stop && !held) w.scene.step(dt, w.t, w.cue, w.act, w.taps);
       if (!st) return;
       clock += dt;
       const s = w.scene, pr = Math.min(2, devicePixelRatio || 1);
@@ -103,14 +107,14 @@ function Field({ now, colors, look, onThere }: { now: { current: Now }; colors: 
       st.frame(s.sim, kits[s.onD ? 1 : 0]!, { clock, shake: 0, toGo: 0, side: s.onD && s.shot.flip ? "d" : "o", me: "me-1", plain: true }, dt);
       if (w.act && w.act !== jumped && w.jump) (jumped = w.act), st.play("me-1", w.jump, 0.6);
       // (Seen, not only there: the paints are still being mixed for the first few seconds.)
-      if (st.up && ++n === 3) there.current();
+      if (st.up && ++n === 3) (startUp(), there.current());
     };
     raf = requestAnimationFrame(loop);
     // (Never held up by it: no field after a few seconds, and it goes on without.)
-    const late = window.setTimeout(() => there.current(), 20000);
+    const late = window.setTimeout(() => (startUp(), there.current()), 20000);
     void import("@/components/rebuild/gameday/stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
       if (dead) return;
-      if (!m.canStage()) return void there.current();
+      if (!m.canStage()) return void (startUp(), there.current());
       const lent = m.borrowStage(cv);
       [st, cv, back] = [lent.stage, lent.canvas, lent.back];
       st.looks = look;

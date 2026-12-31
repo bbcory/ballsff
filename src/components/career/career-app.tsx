@@ -50,6 +50,7 @@ import "@/components/rebuild/app/poster.css";
 import "./menus.css";
 import { gameBack, gameStart } from "@/components/rebuild/start";
 import { careerStart } from "@/components/rebuild/start/info";
+import { soloStart } from "@/components/rebuild/start/plain";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
 import { waitingName } from "@/lib/career/waiting-name";
@@ -397,7 +398,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const practise = async (t: Todo) => {
     haptic("light");
     const Screen = await loadDrillScreen(sport);
-    if (Screen) (setDrill({ todo: t, Screen }), setTodo(null));
+    // (Football's drills are played upright: nothing turns for them.)
+    if (Screen) gameStart(soloStart(sport, { ab: colors.word, plain: true, c: colors.c, c2: colors.c2, name: p.last, line: `#${p.num}` }, t.title, { head: "Practice", upright: sport === "nfl", tips: [] }), () => (setDrill({ todo: t, Screen }), setTodo(null)));
   };
   const drills = (t: Todo) => arcade && can.drill && (t.kind === "drill" || t.kind === "combine");
   const play = async (t: Todo, mode: "full" | "moments" | "sim") => {
@@ -751,7 +753,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         />
         </GameShell>
       )}
-      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} colors={colors} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
+      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} colors={colors} onQuit={() => gameBack(() => setDrill(null))} onDone={(score) => (gameBack(() => setDrill(null)), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
       {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} colors={colors} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity || (arcade && townOn(true)) ? { onCity: () => (setAfter(null), setReading(false), openCity()), fromCity } : {})} {...(arcade && nextGame ? { onNextGame: () => (setAfter(null), start(nextGame)) } : {})} />}
       {cut && !game && (
         <div className="rx-sheet-back" role="dialog" aria-label={back ? "Your game is waiting" : "Your game was cut off"}>

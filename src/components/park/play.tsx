@@ -32,6 +32,9 @@ import { courtAhead, holdAhead } from "@/components/park/court-ahead";
 import { cageCard } from "@/components/park/menu/cage-card";
 import { ParkSide } from "@/components/park/menu/park-side";
 import { useYou, YouCard } from "@/components/park/you";
+import { hoopTips } from "@/components/rebuild/gameday/loading-tip";
+import { gameBack, gameNext, gameStart } from "@/components/rebuild/start";
+import { parkStart } from "@/components/rebuild/start/plain";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
@@ -232,7 +235,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const aheadRef = useRef<() => void>(() => undefined);
   /** A game the phone cut off, being carried on. */
   const [on, setOn] = useState<(ParkSave & { seed: number }) | null>(null);
-  const done = useCallback(() => (setOn(null), setFoe("")), []);
+  const done = useCallback(() => gameBack(() => (setOn(null), setFoe(""))), []);
   /** ONE ON ONE at the Cage (cage-one.tsx): his player while it is open. */
   const [one, setOne] = useState<{ me: PPlayer; you: number | null } | null>(null);
   // (Read again every time he comes back from it. A game the phone cut off is his again as the player he was.)
@@ -249,38 +252,41 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const openPairs = () => {
     if (opens.current) return;
     opens.current = true;
-    void parkSquadFor(you)
-      .catch(() => parkSquadFor(null))
-      .then((squad) => {
+    const squad = parkSquadFor(you).catch(() => parkSquadFor(null));
+    gameStart(CAGE_TWO, () =>
+      void squad.then((squad) => {
         opens.current = false;
         setPairs({ me: squad[0]! });
-      });
+      }),
+    );
   };
   const openOne = () => {
     if (opens.current) return;
     opens.current = true;
     aheadRef.current();
-    const slot = row?.game ? row.game.you : you;
-    void parkSquadFor(slot)
-      .catch(() => parkSquadFor(null))
-      .then((squad) => {
+    const slot = row?.game ? row.game.you : you, squad = parkSquadFor(slot).catch(() => parkSquadFor(null)), man = row?.game ? oneMan(row.game.number) : (next1 ?? oneMan(1));
+    gameStart(parkStart("nba", { ...man.team, name: man.player.n, line: habitOfHis(man.habit) }, { head: "The Cage", me: "You", line: "First to 7", tips: ["hoops"] }), () =>
+      void squad.then((squad) => {
         opens.current = false;
         setOne({ me: squad[0]!, you: slot });
-      });
+      }),
+    );
   };
   const enter = (id: string, slot: number | null, from: typeof on) => {
     if (opens.current) return;
     opens.current = true;
     aheadRef.current();
-    void parkSquadFor(slot)
-      .catch(() => parkSquadFor(null))
-      .then((squad) => {
+    const squad = parkSquadFor(slot).catch(() => parkSquadFor(null));
+    // (From one game to the next he holds it sideways already.)
+    (foe ? gameNext : gameStart)(id === GYM ? GYM_START : parkStart("nba", parkTeam(id), { line: parkTeam(id).weakness, tips: hoopTips({ men: 3, park: true, swipes: false }) }), () =>
+      void squad.then((squad) => {
         opens.current = false;
         setMen(squad);
         setAs(slot);
         setOn(from);
         setFoe(id);
-      });
+      }),
+    );
   };
   // (Read again every time he comes back from a game.)
   const record = useMemo<ParkRecord>(() => (foe ? {} : recordOf(phone())), [foe]);
@@ -323,8 +329,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
         onNext={play}
       />
     );
-  if (one) return <CageOne me={one.me} you={one.you} onDone={() => setOne(null)} />;
-  if (pairs) return <CagePairs me={pairs.me} onDone={() => setPairs(null)} />;
+  if (one) return <CageOne me={one.me} you={one.you} onDone={() => gameBack(() => setOne(null))} />;
+  if (pairs) return <CagePairs me={pairs.me} onDone={() => gameBack(() => setPairs(null))} />;
   if (town)
     return (
       <Suspense fallback={null}>
@@ -409,6 +415,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   );
 }
 
+const GYM_START = parkStart("nba", { ab: "GYM", c: "#8a4b1f", c2: "#f3d9a4", name: "The Old Gym" }, { head: "Five on five", line: "First to 21, winners stay on", tips: ["hoops", "mates"] });
+const CAGE_TWO = parkStart("nba", { ab: "2v2", c: "#2b3240", c2: "#ffd21f", name: "The Cage" }, { head: "Two on two", line: "First to 11", tips: ["hoops", "mates"] });
 const wonThere = (n: number) =>
   n === 1 ? "Won here once" : n === 2 ? "Won here twice" : `Won here ${n} times`;
 /** The court, as this team's own. (The gym is nobody's.) */
