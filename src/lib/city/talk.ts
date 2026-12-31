@@ -44,7 +44,7 @@ export function told(save: (Pick<CareerSave, "facts"> & Partial<Pick<CareerSave,
     did.add(k);
   }
   const season: Season = drafted !== null ? (latest <= drafted + 1 ? "rookie" : "vet") : commit ? "college" : "hs";
-  return { news: cityKnows() && (!last || stale(save.facts, last) || movedOn(save.facts, save.facts.indexOf(last as never) + 1)) ? null : (LOUDEST.find((k) => did.has(k)) ?? null), season };
+  return { news: cityKnows() && (!last || stale(save.facts, last as never) || movedOn(save.facts, save.facts.indexOf(last as never) + 1)) ? null : (LOUDEST.find((k) => did.has(k)) ?? null), season };
 }
 
 /**
