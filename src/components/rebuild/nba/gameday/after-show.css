@@ -10,11 +10,15 @@ body:has(.after-show) :is(.nbp-you, .nbp-shoot, [data-toprow]) { display: none !
 .after-lines > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .after-lines > :nth-child(4n + 1) { text-align: left; }
 .after-lines > b { font-size: 9px; opacity: .6; }
-.after-side .text-5xl { font-size: clamp(3rem, 17dvh, 5rem); }
+.after-side .text-5xl { font-size: clamp(3rem, 17dvmin, 5rem); flex-wrap: wrap; }
+/* The Park's team card: three buttons don't fit side by side in a third; the one he'd press is a row of its own. */
+.after-side [role="dialog"] > .flex.justify-center { flex-wrap: wrap; gap: .4rem; }
+.after-side [role="dialog"] > .flex.justify-center > button { flex: 1 1 40%; padding-inline: .5rem; }
+.after-side [role="dialog"] > .flex.justify-center > button.bg-primary { flex-basis: 100%; }
 .after-side > div > div > div:first-child { font-family: var(--font-display); font-size: 1.75rem; line-height: 1; }
 @keyframes after-in { from { transform: translateX(100%); } }
 /* The smallest phones: the whole card, buttons and all, in 320 high. */
-@media (orientation: landscape) and (max-height: 360px) {
+@media (orientation: landscape) and (max-height: 360px), (orientation: portrait) and (max-width: 360px) {
   .after-side > div > div { padding: .4rem .6rem !important; }
   .after-side > div > div > div:first-child { font-size: 1.1rem; }
   .after-side .text-5xl { font-size: 2.25rem; }

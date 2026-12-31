@@ -18,7 +18,8 @@ export function Lines({ lines }: { lines: readonly string[] }) {
   );
 }
 
-export function AfterShow({ ms = 3200, children }: { ms?: number; children: ReactNode }) {
+/** `plain`: only the wait; the card is its own screen (the Cage's, whose number is built around the man), not the side column. */
+export function AfterShow({ ms = 3200, plain, children }: { ms?: number; plain?: boolean; children: ReactNode }) {
   const [shows] = useState(arcadeOn);
   const [done, setDone] = useState(false);
   useEffect(() => {
@@ -26,7 +27,7 @@ export function AfterShow({ ms = 3200, children }: { ms?: number; children: Reac
     const t = window.setTimeout(() => setDone(true), ms);
     return () => window.clearTimeout(t);
   }, [shows, ms]);
-  if (!shows) return <>{children}</>;
+  if (!shows || (done && plain)) return <>{children}</>;
   if (!done) return <button type="button" aria-label="Skip to the final score" onClick={() => setDone(true)} className="after-show absolute inset-0 z-30" />;
   return <div className="after-show after-side">{children}</div>;
 }

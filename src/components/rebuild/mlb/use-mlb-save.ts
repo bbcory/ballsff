@@ -18,8 +18,11 @@ export function useMlbSave(slot: number) {
   const [busy, setBusy] = useState<string | null>(null);
   const ref = useRef<MlbSave | null>(null);
 
+  const [broke, setBroke] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
+    setBroke(false);
     setSave(undefined);
     loadMlbSave(slot)
       .then((s) => {
@@ -27,11 +30,11 @@ export function useMlbSave(slot: number) {
         ref.current = s;
         setSave(s);
       })
-      .catch(() => live && setSave(null));
+      .catch(() => live && (setBroke(true), setSave(null)));
     return () => {
       live = false;
     };
-  }, [slot]);
+  }, [slot, tries]);
 
   const update: Update = useCallback((fn) => {
     const s = ref.current;
@@ -97,7 +100,7 @@ export function useMlbSave(slot: number) {
     },
     [busy, update],
   );
-  return { save, version, update, work, roll, busy };
+  return { broke, again: () => (setSave(undefined), setTries((n) => n + 1)), save, version, update, work, roll, busy };
 }
 
 /** Run one front-office move and tell the person how it went. */

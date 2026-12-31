@@ -2,6 +2,7 @@
  * Rebuild NBA — the front door: your saves, and starting a new one (when to start, which team).
  * Rendered inside the Rebuild front page when the sport switch is on basketball.
  */
+import { youthWord } from "@/lib/rebuild/nba/youth";
 import { setGoal } from "@/lib/rebuild/nba/people";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useMemo, useState } from "react";
@@ -166,6 +167,7 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
                     if (arcadeOn()) {
                       save.goals2 = 1;
                       setGoal(save);
+                      if (youthWord()) save.youth = 1;
                     }
                     writeNbaSave(save)
                       .then(() => open(step.slot))

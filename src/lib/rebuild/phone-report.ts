@@ -153,10 +153,12 @@ export interface Watched {
   up(): void;
   /** A picture was drawn (`performance.now()`). */
   frame(now: number): void;
+  /** It is drawn less often from here on, on purpose: the wait till the next picture is not a slow one. */
+  rests(): void;
   /** Written down and over. */
   close(): void;
 }
-const NOBODY: Watched = { up() {}, frame() {}, close() {} };
+const NOBODY: Watched = { up() {}, frame() {}, rests() {}, close() {} };
 let ids = 0;
 /** A screen with 3D opens. `facts` is asked only when it is written down. `name` may be found out later. `began`: when he asked for it, if that was earlier (`performance.now()`). */
 export function watchScreen(name: string | (() => string), facts: () => ScreenFacts = () => ({}), s: Store | null = store(), began?: number): Watched {
@@ -199,6 +201,9 @@ export function watchScreen(name: string | (() => string), facts: () => ScreenFa
     frame(now) {
       if (up !== null && last) pics.add(now - last);
       last = now;
+    },
+    rests() {
+      last = 0;
     },
     close() {
       if (over) return;

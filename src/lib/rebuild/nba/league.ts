@@ -2,6 +2,7 @@
  * Rebuild NBA — the league: starting a save from the pack, standings, setting up and booking
  * a game, and building a season's schedule. The day-by-day calendar lives in season.ts.
  */
+import { youthPlan } from "./youth";
 import { makeRng, mixSeed, type Rng } from "../../games/rng";
 import { BASE_SEASON, DAY, TWO_WAY_GAMES } from "./cba";
 import { creditMinutes, knownOf, leagueMeans, revealNews } from "./dev";
@@ -467,7 +468,8 @@ export function sideFor(save: NbaSave, t: number, g: NGame): SideInput {
     if (p.t === t) idx.set(p, i);
   });
   const lift = coachLift(save, t);
-  const usePlan = handsOff(save, t, "rotation") ? fo.plan : null;
+  const own = handsOff(save, t, "rotation") ? fo.plan : null;
+  const usePlan = save.youth && !own && !isUser(save, t) && fo.mode === "rebuild" ? youthPlan(avail) : own;
   const side = buildSide(t, avail, (p) => idx.get(p) ?? -1, usePlan, { pace: fo.pace, three: fo.three, offB: lift.off + (save.eraK?.off ?? 0), defB: lift.def, b2b: fo.last === g.d - 1 });
   if (save.eraK) side.slow = save.eraK.slow;
   return side;

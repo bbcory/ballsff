@@ -28,6 +28,7 @@ import { AWARD_LABEL, defScore, offScore } from "@/lib/rebuild/awards";
 import { footballBox, footballStatLine, footballStats } from "../../box";
 import { eachTitleOnce } from "../../math";
 import { lateMoney, lateOn, lateStep, trainerLine, type Late } from "../../late";
+import { numberOn, numberTodo } from "../../number-choice";
 import type { CareerPlayer, Fact, FiledFact, GameAsk, GameMode, GameResult, MateLine, SeasonLine, Todo } from "../../contract";
 import { asEnginePlayer, meId } from "./roster";
 import { contractStats } from "./sim";
@@ -540,11 +541,19 @@ function decideTodos(w: NflWorld, p: CareerPlayer): Todo[] {
     return [{ id: "p:fa", kind: "contract", title: "Free agency: pick your team", note: pro.offers.length ? ["Offers on the table.", "Some teams found somebody else. The offers are a little lower now.", "Camp opens in a few days. This is about what's left."][Math.min(2, pro.waited ?? 0)]! : "No offers yet. You can wait for a call.", options: [...pro.offers.map((o) => ({ id: String(o.t), label: save.teams[o.t]?.n ?? "", c: save.teams[o.t]?.c ?? "#374151", note: `${o.years} year${o.years === 1 ? "" : "s"}, ${money(o.apy)} a year` })), { id: "wait", label: "Wait for a better call" }] }];
   }
   if (!done.includes("trade") && me && me.t >= 0) {
-    return [{ id: "p:camp", kind: "decision", title: "Next season", note: "Training camp opens soon.", options: [{ id: "camp", label: "Report to camp" }, { id: "trade", label: "Ask for a trade", note: "The team may move you, and some won't like it" }] }];
+    return [{ id: "p:camp", kind: "decision", title: "Next season", note: "Training camp opens soon.", options: [{ id: "camp", label: "Report to camp" }, { id: "trade", label: "Ask for a trade", note: "The team may move you, and some won't like it" }] }, ...numberChoice(w, p, me)];
   }
-  return [{ id: "p:camp-open", kind: "advance", title: "Training camp", note: "Camp battles, cut-downs, then the season." }];
+  return [{ id: "p:camp-open", kind: "advance", title: "Training camp", note: "Camp battles, cut-downs, then the season." }, ...numberChoice(w, p, me)];
 }
 
+/** Another number before the season (number-choice.ts): asked once. */
+export function numberChoice(w: NflWorld, p: CareerPlayer, me: Player | undefined): Todo[] {
+  const save = w.pro?.league;
+  if (!numberOn() || !save || !me || me.t < 0 || w.numAsked === save.season) return [];
+  const mates = save.players.filter((x) => x.t === me.t && x.id !== me.id);
+  const wearer = mates.filter((x) => x.j === p.num).sort((a, b) => b.ovr - a.ovr)[0];
+  return numberTodo("p:num", "nfl", p.pos, p.num, new Set(mates.map((x) => x.j)), wearer && wearer.ovr >= 72 ? wearer.n : undefined);
+}
 /** Where the late years have him (late.ts), for the season about to be played. */
 export function lateNow(w: NflWorld, p: CareerPlayer): Late {
   if (!lateOn() || !w.pro) return "no";

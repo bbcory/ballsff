@@ -81,7 +81,7 @@ export function kickCam(s: KickShot, t: number, ball: Spot, man?: { x: number; y
     const look = atGoal(s.kind) ? s.posts : s.from + 34;
     // (Until it is kicked, the ball about two thirds down, under the hand control's ring: upright it is there by itself,
     //  sideways the picture is lifted to put it there.)
-    const lift = !up && screen && screen.w > screen.h ? screen.h * 0.23 : 0;
+    const lift = !up && screen && screen.w > screen.h ? screen.h * (s.kind === "kickoff" || s.kind === "onside" ? 0.186 : 0.23) : 0;
     w = want({ lift, fx: 20, fy, back, height: 4.2, ahead: up ? Math.max(10, ball.y - fy) : look - fy, lookUp: up ? Math.max(1.5, ball.z * 0.85) : atGoal(s.kind) ? 3.2 : 1.5 });
   } else if (name === "flight") {
     // (A kick at goal climbs fast: every part of the camera keeps up, not only where it stands.)

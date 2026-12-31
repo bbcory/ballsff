@@ -3,6 +3,7 @@
  * trophy is there because a fact of his says so, a jersey because he played a season in it, a pair of shoes for every team he played in them for. What he
  * hasn't won yet has its place too, empty. Pure; the room is drawn in scripts/city/his-room.ts.
  */
+import { numberIn } from "./number-choice";
 import type { CareerSport, FiledFact, SeasonLine, Stage } from "./contract";
 
 export type Shape = "cup" | "bigcup" | "man" | "star" | "plaque" | "ball" | "bust";
@@ -74,9 +75,11 @@ export function hisPlace(o: { sport: CareerSport; first: string; last: string; n
   const by = new Map<string, Shirt>();
   const add = (l: { ab: string; team: string; stage: Stage; season: number; gp: number }) => {
     if (!l.ab || l.stage === "predraft" || l.stage === "retired") return;
-    const key = `${l.stage}:${l.ab}`, had = by.get(key);
+    const num = numberIn(l.season, o.num, o.facts);
+    // (A new number is a new shirt: the old one stays hanging as it was.)
+    const key = `${l.stage}:${l.ab}:${num}`, had = by.get(key);
     if (had) return void ((had.from = Math.min(had.from, l.season)), (had.to = Math.max(had.to, l.season)), (had.games += l.gp));
-    by.set(key, { ab: l.ab, team: l.team, stage: l.stage, num: o.num, ...(o.colors(l.ab, l.stage, l.team) ?? PLAIN), from: l.season, to: l.season, games: l.gp });
+    by.set(key, { ab: l.ab, team: l.team, stage: l.stage, num, ...(o.colors(l.ab, l.stage, l.team) ?? PLAIN), from: l.season, to: l.season, games: l.gp });
   };
   for (const l of o.history) add(l);
   if (o.now) add({ ...o.now, gp: 0 });

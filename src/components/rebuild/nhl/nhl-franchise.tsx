@@ -3,6 +3,8 @@
  * Mounted by routes/rebuild.$slot.tsx for hockey slots ("h0"...), so hockey needs no route file of its own.
  */
 import { useFromClub } from "../from-club";
+import { LoadBroke } from "@/components/rebuild/load-broke";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { GameWaiting } from "@/components/rebuild/game-waiting";
 import { nhlClear, nhlWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
@@ -36,7 +38,7 @@ export interface NhlSearch {
 const pick = <T extends string>(list: readonly T[], v: string | undefined, or: T): T => (list.includes(v as T) ? (v as T) : or);
 
 export function NhlFranchise({ slot, search, go }: { slot: number; search: NhlSearch; go: (next: Partial<NhlSearch>, replace?: boolean) => void }) {
-  const { save, version, update, work, roll, busy } = useNhlSave(slot);
+  const { broke, again, save, version, update, work, roll, busy } = useNhlSave(slot);
   const bench = search.call === "full";
   // A game left open (app closed, back button) waits for him (lib/rebuild/waiting.ts); one the season has moved past is only cleared away.
   const opening = useRef(false);
@@ -51,6 +53,7 @@ export function NhlFranchise({ slot, search, go }: { slot: number; search: NhlSe
 
   const fromClub = useFromClub(search.player);
   if (save === undefined) return <RebuildShell title="Rebuild"><div className="py-20 text-center text-sm text-muted-foreground">Loading your save…</div></RebuildShell>;
+  if (save === null && broke && arcadeOn()) return <LoadBroke again={again} />;
   if (save === null)
     return (
       <RebuildShell title="Rebuild">

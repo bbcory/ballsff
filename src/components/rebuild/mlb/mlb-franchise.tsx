@@ -3,6 +3,8 @@
  * Mounted by routes/rebuild.$slot.tsx for baseball slots ("m0"…), so baseball needs no route file of its own.
  */
 import { useFromClub } from "../from-club";
+import { LoadBroke } from "@/components/rebuild/load-broke";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { GameWaiting } from "@/components/rebuild/game-waiting";
 import { mlbClear, mlbWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
@@ -33,7 +35,7 @@ export interface MlbSearch {
 }
 
 export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSearch; go: (next: Partial<MlbSearch>, replace?: boolean) => void }) {
-  const { save, version, update, work, roll, busy } = useMlbSave(slot);
+  const { broke, again, save, version, update, work, roll, busy } = useMlbSave(slot);
   const managing = search.call === "full";
   // A game left open (app closed, back button) waits for him (lib/rebuild/waiting.ts); one the season has moved past is only cleared away.
   useEffect(() => {
@@ -46,6 +48,7 @@ export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSe
 
   const fromClub = useFromClub(search.player);
   if (save === undefined) return <RebuildShell title="Rebuild"><div className="py-20 text-center text-sm text-muted-foreground">Loading your save…</div></RebuildShell>;
+  if (save === null && broke && arcadeOn()) return <LoadBroke again={again} />;
   if (save === null)
     return (
       <RebuildShell title="Rebuild">

@@ -3599,6 +3599,13 @@ export class Court3D {
       this.shift += ((document.querySelector(".after-side") ? 1 / 6 : 0) - this.shift) * 0.12;
       this.cam.setViewOffset(this.w, this.h, this.w * this.shift, 0, this.w, this.h);
       this.cam.updateProjectionMatrix();
+    } else if (this.park(sim) && sim.phase === "final" && document.querySelector(".after-side")) {
+      // (The Park's end: the whole picture, as it was, fitted into what the card leaves free, so nobody goes under it or off the side.)
+      const card = document.querySelector<HTMLElement>(".after-side > div");
+      this.shift += (Math.min(0.45, (card?.offsetWidth ?? 0) / this.w) - this.shift) * 0.12;
+      const s = 1 / (1 - this.shift);
+      this.cam.setViewOffset(this.w, this.h, 0, -(this.h * (s - 1)) / 2, this.w * s, this.h * s);
+      this.cam.updateProjectionMatrix();
     } else if (this.cam.view?.enabled) {
       this.shift = 0;
       this.cam.clearViewOffset();

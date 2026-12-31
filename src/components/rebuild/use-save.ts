@@ -31,19 +31,22 @@ export function useRebuildSave(slot: number) {
   const ref = useRef<RebuildSave | null>(null);
   const running = useRef(false);
 
+  const [broke, setBroke] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
+    setBroke(false);
     loadSave(slot)
       .then((s) => {
         if (!live) return;
         ref.current = s;
         setSave(s);
       })
-      .catch(() => live && setSave(null));
+      .catch(() => live && (setBroke(true), setSave(null)));
     return () => {
       live = false;
     };
-  }, [slot]);
+  }, [slot, tries]);
 
   const persist = useCallback(async (s: RebuildSave) => {
     try {
@@ -94,5 +97,5 @@ export function useRebuildSave(slot: number) {
     [busy, update],
   );
 
-  return { save, version, update, work, busy };
+  return { broke, again: () => (setSave(undefined), setTries((n) => n + 1)), save, version, update, work, busy };
 }

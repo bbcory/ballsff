@@ -278,7 +278,9 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
     redraw();
   };
 
-  const act = (a: CoachAct) => {
+  const act = (move: CoachAct) => {
+    // New look: a sub you make lasts until that man's next rest; then the bench has the rotation again.
+    const a: CoachAct = move.k === "sub" && arcade ? { ...move, back: 1 } : move;
     if (!scene.current?.idle) scene.current?.flush();
     if (live.act(a)) {
       if (a.k === "sub") fives();
@@ -584,7 +586,16 @@ function Clipboard({ live, swap, setSwap, act }: { live: Live; swap: number | nu
     <div>
       <div className="flex items-baseline justify-between">
         <span className="text-[12px] font-semibold">On the floor</span>
-        <span className="text-[11px] text-muted-foreground">{us.hold ? "You're making the subs" : "Your bench is making the subs"}</span>
+        {us.back ? (
+          <span className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            Your five until the next rest
+            <button type="button" onClick={() => act({ k: "keep" })} className="h-8 rounded border border-border px-2 font-semibold text-foreground">
+              Keep them in
+            </button>
+          </span>
+        ) : (
+          <span className="text-[11px] text-muted-foreground">{us.hold ? "You're making the subs" : "Your bench is making the subs"}</span>
+        )}
       </div>
       <ul className="nb-list">
         {us.on.map((i) => (

@@ -154,7 +154,7 @@ export function CagePairs({ me, onDone }: { me: PPlayer | null; onDone: () => vo
           <>
             <style>{OVER}</style>
             {ended && seen && (
-              <AfterShow ms={4500}>
+              <AfterShow ms={4500} plain>
               <div role="dialog" aria-label={ended.won ? "You won" : "You lost"} className="absolute inset-0 z-[70] flex items-center justify-center bg-background/80 p-4" style={{ touchAction: "none" }}>
                 <div className="w-[min(420px,92%)] rounded-2xl border border-border bg-background p-5 text-center">
                   <p className="font-display text-4xl leading-none">{ended.won ? "You won" : "You lost"}</p>

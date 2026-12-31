@@ -252,7 +252,7 @@ function Inside({ code, search, go }: { code: string; search: NbaSearch; go: (ne
   if (!s.save) return <Wait text="Opening the league…" />;
   return (
     <FriendsProvider value={s.friends}>
-      <NbaShell store={{ save: s.save, version: s.version, update: s.update, work: s.work, busy: s.busy }} search={search} go={go} invited />
+      <NbaShell store={{ save: s.save, version: s.version, update: s.update, work: s.work, busy: s.busy, broke: false, again: () => s.reload() }} search={search} go={go} invited />
     </FriendsProvider>
   );
 }

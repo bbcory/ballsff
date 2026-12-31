@@ -1,12 +1,14 @@
 /**
  * Jump In — a full game against the computer with no franchise behind it. Pick
  * the other team and which side you play, then kick off. The game runs on a
- * throwaway save (lib/rebuild/exhibition.ts) that is never stored.
+ * throwaway save (lib/rebuild/exhibition.ts). New look: a game that was cut off is kept and can be carried on (kept-exhibition.ts).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Shuffle, X } from "lucide-react";
 import { TeamMark } from "@/components/rebuild/kit";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { exhibitionSave, randomOpponent, scheduledOpponent } from "@/lib/rebuild/exhibition";
+import { carryOn, dropKept, keepGame } from "@/lib/rebuild/kept-exhibition";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { newSave, teamOverall, type RebuildSave } from "@/lib/rebuild/season";
 import { JumpInGame } from "./game";
@@ -63,7 +65,22 @@ export function JumpInExhibition({ pack, team, foe: against, onClose }: { pack: 
     setSeed(s);
   };
 
-  const [begun, setBegun] = useState(against === undefined);
+  // New look: a game that was cut off comes first: carry it on, or a new one.
+  const [kept, setKept] = useState(() => (arcadeOn() ? carryOn(pack) : null));
+  const resume = () => {
+    if (!kept) return;
+    live.current = kept.save;
+    setOpp(kept.opp);
+    setSeed(kept.seed);
+    setKept(null);
+  };
+  const anew = () => {
+    dropKept();
+    setKept(null);
+    if (against !== undefined) start();
+  };
+
+  const [begun, setBegun] = useState(against === undefined || kept !== null);
   if (!begun) {
     setBegun(true);
     start();
@@ -77,12 +94,39 @@ export function JumpInExhibition({ pack, team, foe: against, onClose }: { pack: 
         save={save}
         update={(fn) => {
           fn(save);
+          if (arcadeOn()) keepGame(save, seed, save.team, save.schedule.find((g) => g.id === save.call?.g)?.a ?? opp);
           setTick((x) => x + 1);
         }}
-        onClose={onClose}
-        openBox={onClose}
+        // (Walking out on purpose ends it: it isn't offered again.)
+        onClose={() => (dropKept(), onClose())}
+        openBox={() => (dropKept(), onClose())}
         exhibition={{ onAgain: () => ((live.current = null), setSeed(null)), onFinished: () => setTimeout(settle, 0) }}
       />
+    );
+  }
+
+  if (kept) {
+    const mine = kept.save.teams[kept.team];
+    const theirs = kept.save.teams[kept.opp];
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-y-auto bg-background p-4 text-center">
+        <div className="text-[11px] font-bold uppercase tracking-[0.3em] text-muted-foreground">Your game was cut off</div>
+        <div className="mt-2 font-display text-5xl leading-none tabular-nums">
+          {mine?.ab} {kept.score[0]} – {kept.score[1]} {theirs?.ab}
+        </div>
+        <div className="mt-2 text-sm font-semibold tabular-nums text-muted-foreground">
+          {kept.q > 4 ? "Overtime" : `Q${kept.q}`} · {Math.floor(kept.clock / 60)}:{String(Math.floor(kept.clock % 60)).padStart(2, "0")}
+        </div>
+        <button type="button" onClick={resume} className="mt-5 h-14 w-full max-w-xs rounded-xl bg-primary font-display text-xl uppercase tracking-wide text-primary-foreground">
+          Carry on
+        </button>
+        <button type="button" onClick={anew} className="mt-2 h-12 w-full max-w-xs rounded-xl border border-border bg-surface text-sm font-semibold">
+          New game
+        </button>
+        <button type="button" onClick={onClose} className="mt-3 text-sm font-semibold text-primary">
+          Close
+        </button>
+      </div>
     );
   }
 

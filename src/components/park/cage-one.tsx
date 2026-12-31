@@ -265,7 +265,7 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
         {/* (Nothing is left to press on the court.) */}
         <style>{OVER}</style>
         {ended && seen && (
-          <AfterShow ms={4500}>
+          <AfterShow ms={4500} plain>
           <div className="absolute inset-0 z-[70]" style={{ touchAction: "none" }}>
             <RowEnd again={ended.back} against={against} tells={tells} won={ended.won} lost={ended.lost} best={ended.best} onNext={onNext} onLeave={onDone} />
           </div>

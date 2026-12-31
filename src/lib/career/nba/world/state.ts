@@ -222,6 +222,8 @@ export interface HoopsWorld {
   sight?: true;
   /** The season said to be his last one (late.ts). */
   lastRun?: number;
+  /** The season his number was last asked about (number-choice.ts). */
+  numAsked?: number;
   /** New look, careers made since Dec 31, 2026: elite and small schools feel different (school-life.ts). */
   schools?: true;
   /** Who at which school has said their piece. */

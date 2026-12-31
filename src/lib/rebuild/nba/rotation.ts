@@ -59,10 +59,10 @@ export function bestFive(pool: NPlayer[], value: (p: NPlayer) => number = playVa
 const TEMPLATE = [35, 33.5, 32, 30, 27.5, 24.5, 20.5, 16.5, 12, 7.5];
 
 /** A coach's own rotation for the players available tonight. */
-export function autoPlan(avail: NPlayer[], depth = 10): RotationPlan {
-  const starters = bestFive(avail);
-  const startersByValue = [...starters].sort((a, b) => playValue(b) - playValue(a));
-  const bench = avail.filter((p) => !starters.includes(p)).sort((a, b) => playValue(b) - playValue(a));
+export function autoPlan(avail: NPlayer[], depth = 10, value: (p: NPlayer) => number = playValue): RotationPlan {
+  const starters = bestFive(avail, value);
+  const startersByValue = [...starters].sort((a, b) => value(b) - value(a));
+  const bench = avail.filter((p) => !starters.includes(p)).sort((a, b) => value(b) - value(a));
   const order = [...startersByValue, ...bench];
   const min: Record<string, number> = {};
   const n = Math.min(order.length, Math.max(8, depth));

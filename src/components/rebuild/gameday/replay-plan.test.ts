@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { PlaySim } from "@/lib/rebuild/play/sim";
+import { Tape } from "./replay";
 import { lasts, LONGEST, planFor, SLOW, type Mark } from "./replay-plan";
 
 /** A pass: `drop` seconds with the quarterback, `air` in the air to `at` yards, then a run to `to` at nine yards a second. */
@@ -37,4 +39,14 @@ describe("what a replay shows", () => {
     expect(planFor(sack, null).from).toBeCloseTo(200 / 60 + 0.45 - 2.6, 1);
     expect(planFor([], null).to).toBe(0);
   });
+});
+
+it("the button comes as it always did: after more than twenty pictures of a down worth seeing", () => {
+  const taped = (n: number, yards: number) => {
+    const sim = { phase: "run", ents: [], ball: { x: 0, y: 0, z: 0, air: null }, result: null } as unknown as PlaySim, t = new Tape(sim);
+    for (let i = 0; i < n; i++) t.record(1 / 30, []);
+    (sim as { result: unknown }).result = { kind: "run", yards, td: false };
+    return t.big;
+  };
+  expect([taped(20, 15), taped(21, 15), taped(21, 5)]).toEqual([false, true, false]);
 });

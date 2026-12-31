@@ -100,7 +100,8 @@ export function isJumpDefense(q: Question): boolean {
 }
 
 /** Does the play-caller ask on this snap? */
-export function asks(mode: CallMode, q: Question, asked: number, newDrive: boolean, kicks = false, /** He kicks them himself (`save.call.xp`). */ hand = false): boolean {
+export function asks(mode: CallMode, q: Question, asked: number, newDrive: boolean, kicks = false, /** He kicks them himself (`save.call.xp`). */ hand = false, /** Every kickoff of his (`save.call.ko`). */ off = false): boolean {
+  if (off && q.kind === "kick" && (mode === "jump" || mode === "jumpoff")) return true;
   // (An extra point, and a field goal as the half runs out: only where he plays the downs himself.)
   if (q.kind === "xp" || q.kind === "fg") return hand && (mode === "jump" || mode === "jumpoff");
   // Your kickoff, in the fourth quarter or overtime, when you're behind by two scores or less: deep or onside is your call.
@@ -139,12 +140,12 @@ export function userGameNow(save: RebuildSave): ScheduledGame | undefined {
  * Start (or resume) calling the user's game. Replays calls already made, then
  * stops at the next question. `mode` is fixed once the game starts.
  */
-export function startCall(save: RebuildSave, mode: CallMode, /** He kicks extra points himself, in a game that begins now. */ hand = false, /** The coaches know the clock, in a game that begins now (coach-clock.ts). */ wise = false): CallSession | null {
+export function startCall(save: RebuildSave, mode: CallMode, /** He kicks extra points himself, in a game that begins now. */ hand = false, /** The coaches know the clock, in a game that begins now (coach-clock.ts). */ wise = false, /** And kicks off. */ off = false): CallSession | null {
   const g = userGameNow(save);
   if (!g) return null;
   beginWeek(save);
   const wet = wetOf(save.teams[g.h]?.nick ?? "", save.teams[g.a]?.nick ?? "");
-  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}), ...(wise ? { w: 1 as const, ...(mode === "jump" || mode === "jumpoff" ? { tm: 1 as const, ...(wet ? { wet } : {}) } : {}) } : {}) };
+  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}), ...(wise ? { w: 1 as const, ...(mode === "jump" || mode === "jumpoff" ? { tm: 1 as const, ...(wet ? { wet } : {}) } : {}) } : {}), ...(off ? { ko: 1 as const } : {}) };
   const kicks = !!save.call.k;
   const m = (save.call.mode ?? mode) as CallMode;
   const side: 0 | 1 = g.h === save.team ? 0 : 1;
@@ -158,7 +159,7 @@ export function startCall(save: RebuildSave, mode: CallMode, /** He kicks extra 
       if (q.side !== side) return null;
       const newDrive = q.kind === "def" && lastOff !== q.off;
       if (q.kind !== "fourth" && q.kind !== "kick") lastOff = q.off;
-      if (!asks(m, q, asked, newDrive, kicks, !!save.call?.xp)) return null;
+      if (!asks(m, q, asked, newDrive, kicks, !!save.call?.xp, !!save.call?.ko)) return null;
       const i = asked++;
       if (i < answers.length) return heard(game, answers[i]);
       // Pause; the screen answers through answerCall (this question stays counted).
@@ -231,7 +232,7 @@ export function untouchedCall(save: RebuildSave): boolean {
       if (q.side !== side) return null;
       const newDrive = q.kind === "def" && lastOff !== q.off;
       if (q.kind !== "fourth" && q.kind !== "kick") lastOff = q.off;
-      return asks(mode, q, 0, newDrive, !!c.k, !!c.xp) ? undefined : null;
+      return asks(mode, q, 0, newDrive, !!c.k, !!c.xp, !!c.ko) ? undefined : null;
     },
   });
   game.advance();
@@ -258,7 +259,7 @@ export function finishCall(save: RebuildSave): GameResult | null {
       if (q.side !== side) return null;
       const newDrive = q.kind === "def" && lastOff !== q.off;
       if (q.kind !== "fourth" && q.kind !== "kick") lastOff = q.off;
-      if (!asks(mode, q, asked, newDrive, !!c.k, !!c.xp)) return null;
+      if (!asks(mode, q, asked, newDrive, !!c.k, !!c.xp, !!c.ko)) return null;
       const i = asked++;
       return i < c.answers.length ? heard(game, c.answers[i]) : null;
     },
