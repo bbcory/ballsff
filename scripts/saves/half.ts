@@ -304,7 +304,7 @@ async function footballFranchise(): Promise<Part> {
     if (w.kind === "two") return give(save, sess, rng.next() < 0.7 ? "go" : "kick", null);
     if (w.kind === "xp" || w.kind === "fg") {
       const xp = w.kind === "xp", far = xp ? kickHand.XP_YARDS : 117 - w.yl, good = kickHand.fieldGoal(true)(far, Number(off0.K?.a?.["kpw"] ?? 80), Number(off0.K?.a?.["kac"] ?? 80), k).good;
-      seen.kicks++;
+      if (c.begun !== false) seen.kicks++;
       return give(save, sess, (xp ? word.xpWord : word.fgWord)(good), null);
     }
     if (w.kind === "kick") {
@@ -317,7 +317,7 @@ async function footballFranchise(): Promise<Part> {
     if (w.kind === "fourth") {
       const far = 100 - w.yl + 17;
       if (w.togo <= 2 && rng.next() < 0.6) return give(save, sess, "go", null);
-      seen.kicks++;
+      if (c.begun !== false) seen.kicks++;
       if (far <= 55) return give(save, sess, kickHand.fieldGoal(arc)(far, Number(off0.K?.a?.["kpw"] ?? 80), Number(off0.K?.a?.["kac"] ?? 80), k).good ? "fg+" : "fg-", null);
       const kpw = Number(off0.P?.a?.["kpw"] ?? 80);
       return give(save, sess, arc ? word.puntWord(kickHand.punt((["far", "high", "pin"] as const)[rng.int(3)]!, kpw, 100 - w.yl, k)) : `punt:${Math.max(5, Math.min(75, kick.puntNet(kpw, k) + 5))}`, null);
