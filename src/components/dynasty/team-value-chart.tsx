@@ -3,6 +3,7 @@
  * teamValueLines). Your team is the gold line; tap any team in the list to light its line up.
  * Values are today's rosters traced back, on the dynasty market's scale.
  */
+import { under100 } from "@/lib/percents";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
@@ -84,7 +85,7 @@ export function TeamValueChart({ leagueId, myTeamId }: { leagueId: string | null
                       <div className="mt-1.5 flex h-3 overflow-hidden rounded-full bg-card" aria-hidden>
                         {(t.share ?? []).map((s, k) => <span key={s.pos} className="h-full bg-primary" style={{ width: `${s.pct}%`, opacity: 1 - k * 0.22 }} />)}
                       </div>
-                      <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">{(t.share ?? []).map((s) => <span key={s.pos}><b className="text-foreground">{s.pos}</b> {s.pct}%</span>)}</div>
+                      <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">{(t.share ?? []).map((s, k) => ({ ...s, pct: under100((t.share ?? []).map((x) => x.pct))[k]! })).map((s) => <span key={s.pos}><b className="text-foreground">{s.pos}</b> {s.pct}%</span>)}</div>
                     </div>
                     {(up.length > 0 || down.length > 0) && (
                       <div className="grid grid-cols-2 gap-2">

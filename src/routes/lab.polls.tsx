@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { under100 } from "@/lib/percents";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -59,13 +60,14 @@ function PollsPage() {
         const myVote = p.votes.find((v) => v.user_id === user?.id)?.option_index;
         const total = p.votes.length;
         const showResults = mine || myVote !== undefined || !open;
+        const shares = under100(p.options.map((_, i) => (total ? (p.votes.filter((v) => v.option_index === i).length / total) * 100 : 0)));
         return (
           <Card key={p.id} title={`${mine ? "You" : p.owner} · ${open ? "open" : "closed"}`} right={mine ? <button type="button" aria-label="Delete poll" onClick={() => void supabase.from("lab_polls").delete().eq("id", p.id).then(() => qc.invalidateQueries({ queryKey: ["lab", "polls"] }))} className="text-muted-foreground"><Trash2 className="h-4 w-4" /></button> : null}>
             <p className="mb-2 text-sm font-semibold">{p.question}</p>
             <div className="grid gap-1.5">
               {p.options.map((o, i) => {
                 const n = p.votes.filter((v) => v.option_index === i).length;
-                const pct = total ? Math.round((n / total) * 100) : 0;
+                const pct = shares[i]!;
                 return (
                   <button key={i} type="button" disabled={mine || !open} onClick={() => void vote(p.id, i)} className={`relative h-11 overflow-hidden rounded-xl border text-left ${myVote === i ? "border-lab" : "border-border"} disabled:cursor-default`}>
                     {showResults && <span className="absolute inset-y-0 left-0 bg-lab/20" style={{ width: `${pct}%` }} />}

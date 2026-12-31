@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { under100 } from "./percents";
 import { getDailyDynastyOverview, getDailyRookieBoard, getDynastyOverview, getDynastyRankings, getDynastyReport, getLeagueDynastyRanks, getRookieBoard, getRookieScouting, getDynastyForecast, getPickRace, getPickRaceTeam, getTaxiBoard, getScoutingHub, getRookieFit, getHubLeague, getPickRaceDuel, getCapSheet } from "./dynasty.functions";
 
 export const dynastyOverviewQuery = (leagueId: string | null) =>
@@ -105,10 +106,21 @@ export const pickRaceTeamQuery = (leagueId: string | null, teamId: string | null
     placeholderData: (prev: unknown, prevQuery: { queryKey: readonly unknown[] } | undefined) => (prevQuery?.queryKey[4] === teamId ? prev : undefined) as never,
   });
 
+/** The chances at the first pick, as whole numbers that don't pass 100 together. Under 1 and over 99 keep their own words. */
+function wholeOdds<T>(d: T): T {
+  const v = d as { race?: { first: number | null }[]; playoff?: { first: number | null }[] };
+  const rows = [...(v.race ?? []), ...(v.playoff ?? [])];
+  const shown = under100(rows.map((r) => r.first ?? 0));
+  const by = new Map(rows.map((r, i) => [r, r.first === null || r.first < 1 || r.first > 99 ? r.first : shown[i]!]));
+  const set = <R extends { first: number | null }>(l: R[] | undefined) => l?.map((r) => ({ ...r, first: by.get(r)! }));
+  return v.race ? ({ ...d, race: set(v.race), playoff: set(v.playoff) } as T) : d;
+}
+
 export const pickRaceQuery = (leagueId: string | null) =>
   queryOptions({
     queryKey: ["engine", "pick-race", leagueId],
     queryFn: () => getPickRace({ data: { leagueId: leagueId! } }),
+    select: wholeOdds,
     enabled: Boolean(leagueId),
     staleTime: 20_000,
     // While the exact season numbers are still being added up on the server, check back every few seconds.

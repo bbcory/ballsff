@@ -3,6 +3,7 @@
  * window, reason and age & value profile), the weekly report card, and the projected
  * rookie order for the Rookies tab.
  */
+import { under100 } from "@/lib/percents";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronRight, Crown, Hourglass, Rocket, TrendingUp } from "lucide-react";
@@ -103,7 +104,7 @@ function Profile({ t, maxV, nextClass }: { t: { outlook: { nowValue: number; val
           {o.ageGroups.map((g, i) => g.pct > 0 && <div key={g.label} className={AGE_COLORS[i]} style={{ width: `${g.pct}%` }} />)}
         </div>
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground">
-          {o.ageGroups.map((g, i) => <span key={g.label} className="inline-flex items-center gap-1"><span className={`h-2 w-2 rounded-sm ${AGE_COLORS[i]}`} />{g.label} {g.pct}%</span>)}
+          {o.ageGroups.map((g, i) => ({ ...g, pct: under100(o.ageGroups.map((x) => x.pct))[i]! })).map((g, i) => <span key={g.label} className="inline-flex items-center gap-1"><span className={`h-2 w-2 rounded-sm ${AGE_COLORS[i]}`} />{g.label} {g.pct}%</span>)}
         </div>
       </div>
       {(o.youngest.length > 0 || o.aging.length > 0) && (
