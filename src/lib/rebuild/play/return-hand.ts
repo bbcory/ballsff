@@ -9,13 +9,13 @@
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 
 /**
- * Counted Dec 31, 2026 (return-hand-search.ts, 4,000 each). Punts are as asked for. OPEN: on a kickoff the right side is worth only 2 to 4 yards more than the wrong one, because the first
- * wave meets him about 22 yards out either way; three searches of the numbers ended there, so it is how they line up that has to change before there is a screen.
+ * Counted Dec 31, 2026 (return-hand-search.ts, 4,000 each). Punts are as asked for. On kickoffs they come in two waves: in one alone everybody met him about
+ * 22 yards out, whichever side he took, and the lane was worth two yards.
  */
 export const RETURN_HAND = { on: false };
 
 export interface Man { x: number; y: number; vx: number; vy: number }
-interface Cover extends Man { /** Seconds until he is off his block. */ held: number; /** Beaten, on the ground or going the wrong way (seconds). */ out: number; /** The one who stays back. */ last: boolean; top: number; tried: boolean; kind: "lane" | "half" | "other" | "outside" | "last" }
+interface Cover extends Man { /** Seconds until he is off his block. */ held: number; /** Beaten, on the ground or going the wrong way (seconds). */ out: number; /** He stays where he is until the man with the ball is this near (yards up the field): the second wave, and the one who stays back. 0: he comes at once. */ waits: number; top: number; tried: boolean; kind: "lane" | "half" | "other" | "outside" | "second" | "last" }
 export interface ReturnAsk {
   kind: "ko" | "punt";
   seed: number;
@@ -34,6 +34,8 @@ export const RUN = {
   cover: { ko: 7.4, punt: 8.04 }, last: 7.86,
   /** How far off the first wave is, and how far behind it the one who stays back. */
   wall: { ko: 22, punt: 7.25 }, behind: 21.2,
+  /** Kickoffs: how far behind the first wave the second one stands (three men, staggered), and how much nearer the ones in front of the wrong side have come. */
+  second: 11, early: 5,
   /** When the lane begins to open, how long that takes, how long it stays, and how wide it is. */
   lane: { from: { ko: 0.31, punt: 0.1 }, takes: 0.6, stays: 1.6, wide: 5.26 },
   /** How long a block holds: at the lane, in front of the other side where they come free (the wrong way to go), and everywhere else (from, and up to so much more). */
@@ -67,13 +69,14 @@ export class ReturnRun {
     // The first wave: ten yards deep, in lanes across the field. On a punt two of them are nearly there.
     const wall = rule.wall[ask.kind];
     this.lane = { side, x: 20 + side * (5.5 + d.next() * 5), y: wall, open: 0 };
-    const n = ko ? 9 : 8;
+    const n = ko ? 7 : 8;
     for (let i = 0; i < n; i++) {
       const x = 3.5 + (33 * i) / (n - 1) + (d.next() - 0.5) * 1.6, by = Math.abs(x - this.lane.x) < rule.lane.wide / 2 + 3.5, trap = !by && Math.abs(x - (40 - this.lane.x)) < 4.2, [a, b] = by ? rule.holds.lane : trap ? rule.holds.other : rule.holds.half;
-      this.cover.push({ x, y: wall + 2 + d.next() * 4, vx: 0, vy: 0, held: a + d.next() * b, out: 0, last: false, top: rule.cover[ask.kind] + (d.next() - 0.5) * 0.8, tried: false, kind: by ? "lane" : trap ? "other" : "half" });
+      this.cover.push({ x, y: wall + 2 + d.next() * 4 - (ko && trap ? rule.early : 0), vx: 0, vy: 0, held: a + d.next() * b, out: 0, waits: 0, top: rule.cover[ask.kind] + (d.next() - 0.5) * 0.8, tried: false, kind: by ? "lane" : trap ? "other" : "half" });
     }
-    if (!ko) for (const s of [-1, 1]) this.cover.push({ x: 20 + s * (7 + d.next() * 3), y: 7 + d.next() * 4, vx: 0, vy: 0, held: s === side ? 0.9 + d.next() * 0.8 : 0.1 + d.next() * 0.4, out: 0, last: false, top: 8.7, tried: false, kind: "outside" });
-    this.cover.push({ x: 20 + (d.next() - 0.5) * 8, y: wall + rule.behind, vx: 0, vy: 0, held: 0, out: 0, last: true, top: rule.last + (d.next() - 0.5) * 0.6, tried: false, kind: "last" });
+    if (ko) for (const s of [-1, 0, 1]) this.cover.push({ x: 20 + s * (9 + d.next() * 4) + (d.next() - 0.5) * 3, y: wall + rule.second + (s ? d.next() * 3 : 4 + d.next() * 2), vx: 0, vy: 0, held: 0, out: 0, waits: 11, top: rule.cover.ko + 0.2 + (d.next() - 0.5) * 0.6, tried: false, kind: "second" });
+    if (!ko) for (const s of [-1, 1]) this.cover.push({ x: 20 + s * (7 + d.next() * 3), y: 7 + d.next() * 4, vx: 0, vy: 0, held: s === side ? 0.9 + d.next() * 0.8 : 0.1 + d.next() * 0.4, out: 0, waits: 0, top: 8.7, tried: false, kind: "outside" });
+    this.cover.push({ x: 20 + (d.next() - 0.5) * 8, y: wall + rule.behind, vx: 0, vy: 0, held: 0, out: 0, waits: 13, top: rule.last + (d.next() - 0.5) * 0.6, tried: false, kind: "last" });
   }
   step(thumb: Thumb, dt = DT) {
     if (this.over) return;
@@ -101,7 +104,7 @@ export class ReturnRun {
         const off = c.x - lane.x, wide = rule.lane.wide / 2 + 1.2;
         if (Math.abs(off) < wide && lane.open > 0) c.x += (off < 0 ? -1 : 1) * 4 * dt;
         c.y -= 1.6 * dt;
-      } else if (c.last && man.y < c.y - 13) toward(c, 20 + (man.x - 20) * 0.6, Math.max(man.y + 13, c.y - 1), 4.5, 14, dt);
+      } else if (c.waits && man.y < c.y - c.waits) toward(c, c.kind === "last" ? 20 + (man.x - 20) * 0.6 : c.x + (man.x - c.x) * 0.2, Math.max(man.y + c.waits, c.y - 1), c.kind === "last" ? 4.5 : 3, 14, dt);
       else {
         // Where he will be, not where he is.
         const lead = Math.min(1.6, gap / c.top) * 0.85;
