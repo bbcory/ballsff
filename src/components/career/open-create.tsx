@@ -23,6 +23,7 @@ import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
 import { useArcade } from "./arcade-place";
 import { LookEditor, randomLook } from "./look-editor";
+import { SKINS } from "@/components/rebuild/athlete/hero-look";
 import { NameStep, newWho, numberFor } from "./name-step";
 import { firstGame, someName } from "./tale/start-step";
 import { CompareStep, Did, DoneStep, MovesStep, NextButton, PieStep, PositionStep, RatingsStep, SizeStep, TakeoverStep } from "./open-maker";
@@ -320,6 +321,15 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       {at === "who" && (
         <div className="grid gap-3">
           <NameStep kit={kit} table={t} build={openFinish(t, fillRest(t, build))} preview={man} colors={COLORS} who={who} onWho={setWho} origin={origin} onOrigin={setOrigin} />
+          {/* The first thing one makes one's own. Everything else about his look is under His looks, on the last screen. */}
+          <div>
+            <span className="rx-set-h">Skin</span>
+            <div className="ct-skins" role="radiogroup" aria-label="Skin">
+              {SKINS.filter((_, i) => i % 2 === 0).map((s, i) => (
+                <button key={s} type="button" role="radio" aria-checked={s === look.skin} aria-label={`Skin ${i + 1}`} onClick={() => (haptic("light"), setLook({ ...look, skin: s }))} style={{ background: s }} />
+              ))}
+            </div>
+          </div>
           <div>
             <span className="rx-set-h mb-1.5 block">Position: {POS_LONG[build.pos].toLowerCase()}</span>
             <div className="grid grid-cols-5 gap-1.5">
