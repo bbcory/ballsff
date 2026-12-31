@@ -5,6 +5,7 @@
  */
 import { many } from "@/lib/many";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { decidedGame, MOP_UP, winJobNew } from "./win-job";
 import { fairNight } from "../../fair";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { STARTERS } from "@/lib/rebuild/positions";
@@ -248,6 +249,7 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     // A promise is checked against the room on the day he arrives: it holds only if it was true then.
     const promised = !!hs.promise[ab];
     const col = collegeYear(w, p, ab, year, undefined, promised);
+    if (col.camp) notes.push(col.camp);
     guysToCollege(w, col, notes);
     seatGuys(w, p, col);
     if (promised) col.promise = { what: hs.promise[ab] as string, by: 6 };
@@ -350,6 +352,7 @@ function nextCollegeYear(w: NflWorld, p: CareerPlayer, ab: string, facts: Fact[]
   guysCollegeSeason(w, prev, notes);
   w.year = year;
   const col = collegeYear(w, p, ab, year, prev);
+  if (col.camp) notes.push(col.camp);
   if (ab !== prev.ab) guysOnTransfer(w, ab);
   seatGuys(w, p, col);
   if (ab !== prev.ab) col.coach.trust = 48;
@@ -674,7 +677,8 @@ function plainAsk(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): G
     us: { ...tagOf(s), ovr: Math.round(col.str), roster: orderedRoster(col, p) ?? us },
     them: { ...g.vs, ovr: Math.round(g.str), roster: them },
     home: g.neutral ? true : g.home,
-    role: { starter: place <= n, share: shareAt(place, n) },
+    // (A game that will be over early puts the backups in.)
+    role: { starter: place <= n, share: winJobNew() && w.short && place > n && decidedGame(col.str, g.str) ? Math.max(MOP_UP, shareAt(place, n)) : shareAt(place, n) },
     trust: Math.round((col.coach.trust + col.pos.trust) / 2),
     chem: 55,
     ...(g.stakes ? { stakes: g.stakes } : g.name ? { stakes: g.name } : {}),
