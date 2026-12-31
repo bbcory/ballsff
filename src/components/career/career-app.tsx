@@ -1,7 +1,7 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { longAgo, noteSeen, STALE_GAME } from "@/lib/back-after";
-import { AWAY, previously } from "@/lib/career/previously";
+import { AWAY, previously, proRecord } from "@/lib/career/previously";
 import { takeVisit } from "@/components/use-one-popup";
 import { Previously } from "./previously";
 import { decideFor } from "@/lib/career/decide";
@@ -300,7 +300,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         stage: now.stage,
         when: now.when,
         team: now.team?.name ?? null,
-        record: kit.world.history(save.world).find((l) => l.season === now.season && l.stage === now.stage)?.record ?? "",
+        record: kit.world.history(save.world).find((l) => l.season === now.season && l.stage === now.stage)?.record ?? (now.stage === "pro" ? proRecord(save.world) : ""),
         last: save.story.last,
         from: front && front.name && /^(scene|text|call)$/.test(front.kind) ? front.name : undefined,
         next: now.todos[0],

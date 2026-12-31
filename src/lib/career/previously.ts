@@ -46,6 +46,17 @@ function did(sport: CareerSport, s: Record<string, number>): string {
   return join(out.slice(0, 3));
 }
 
+/** A pro season still going on isn't in his history yet: its record is counted off the league's own schedule. */
+export function proRecord(world: unknown): string {
+  const pro = (world as { pro?: { t?: number; league?: { schedule?: { h: number; a: number; hs?: number | null; as?: number | null; po?: number }[] } } } | null)?.pro;
+  const t = pro?.t;
+  const done = (pro?.league?.schedule ?? []).filter((g) => (g.h === t || g.a === t) && g.hs != null && g.as != null && !g.po);
+  if (!done.length) return "";
+  const won = done.filter((g) => (g.h === t ? g.hs! > g.as! : g.as! > g.hs!)).length;
+  const tied = done.filter((g) => g.hs === g.as).length;
+  return `${won}-${done.length - won - tied}${tied ? `-${tied}` : ""}`;
+}
+
 export function previously(b: Back): { where: string; last?: string; waiting?: string } {
   const played = b.record && !/^0-0/.test(b.record);
   const team = b.team && (b.stage === "pro" ? `the ${b.team}` : b.team);

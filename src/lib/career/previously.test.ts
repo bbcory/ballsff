@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { previously } from "./previously";
+import { previously, proRecord } from "./previously";
 
 const base = { sport: "nfl" as const, stage: "pro" as const, when: "Week 9", team: "Panthers", record: "5-3" };
 
 describe("previously", () => {
+  it("counts a pro season that is still going on", () => {
+    const schedule = [{ h: 3, a: 1, hs: 10, as: 16 }, { h: 2, a: 3, hs: 7, as: 7 }, { h: 3, a: 5 }];
+    expect(proRecord({ pro: { t: 3, league: { schedule } } })).toBe("0-1-1");
+    expect(proRecord({})).toBe("");
+  });
   it("says where he is, the last game and what waits", () => {
     const p = previously({ ...base, last: { won: true, score: [24, 17], stats: { ryd: 84, rtd: 1, car: 17 }, foe: "Hawks", started: true, stage: "pro" }, next: { kind: "game", title: "Week 9" } });
     expect(p).toEqual({ where: "You're with the Panthers, 5-3 so far. Week 9.", last: "Last time out you beat the Hawks 24-17. You ran for 84 yards and had a touchdown.", waiting: "You've got a game coming up." });
