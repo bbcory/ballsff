@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { forceArcade } from "@/lib/rebuild/arcade";
-import { calmNow, Crawl, HOLDS, NEAR, nearMan, Pace, TIERS } from "./pace";
+import { calmNow, Crawl, HOLDS, keepEdges, NEAR, nearMan, Pace, TIERS } from "./pace";
 
 /** Runs a made-up phone for `secs`: `ms(level)` is how long it takes to draw one picture at that level. */
 const run = (ms: (level: number) => number, secs: number, p = new Pace()) => {
@@ -103,4 +103,10 @@ describe("the finer men the camera sits behind", () => {
     expect(at(0)).toEqual([]);
     NEAR.on = true;
   });
+});
+it("a lighter picture keeps the smooth edges it began with, and is the same one every time", () => {
+  const light = keepEdges(TIERS[3]!, 4);
+  expect(light).toEqual({ ...TIERS[3]!, edges: 4 });
+  expect(keepEdges(TIERS[3]!, 4)).toBe(light);
+  expect(keepEdges(TIERS[1]!, 4)).toBe(TIERS[1]);
 });
