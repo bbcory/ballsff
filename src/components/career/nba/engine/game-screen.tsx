@@ -128,7 +128,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         return;
       }
       setBack(null);
-      if (!r.value) return void (dropNight(), start());
+      if (!r.value) return void (dropNight(nightOf(ask)), start());
       if (kept.log.some((e) => e[0] !== "carry")) stretchN.current = Math.max(1, kept.log.filter((e) => e[0] === "settle").length);
       show(r.value);
     };

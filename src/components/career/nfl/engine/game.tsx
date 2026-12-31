@@ -9,7 +9,7 @@ import { yds } from "@/lib/rebuild/yards";
 import { letter } from "../../bits";
 import { heroLook } from "@/lib/career/hero-look";
 import { looksOf, theirWay } from "@/lib/career/tale/cast";
-import { dropNight } from "@/lib/career/nfl/engine/night";
+import { dropNight, nightOf } from "@/lib/career/nfl/engine/night";
 import { keepSession, openSession } from "@/lib/career/nfl/engine/open";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScoreBug } from "@/components/rebuild/gameday/hud";
@@ -522,7 +522,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
               )}
               {r.injury && <div className="mt-2 text-[13px] font-semibold text-destructive">{r.injury.what}. {arcadeOn() && book.ask.level === "hs" ? "You'll play through it." : `Out about ${r.injury.weeks} ${r.injury.weeks === 1 ? "week" : "weeks"}.`}</div>}
               <div className="sticky -bottom-3 -mx-3 -mb-3 bg-surface px-3 pb-3 pt-3">
-                <button type="button" onClick={() => (dropNight(), onDone(r))} className="rb-cta w-full">
+                <button type="button" onClick={() => (dropNight(nightOf(book.ask)), onDone(r))} className="rb-cta w-full">
                   Done
                 </button>
               </div>

@@ -2,6 +2,7 @@
  * Career · Basketball — the game being played, kept on the phone so a reload goes on with it (game.ts `again`). One at
  * a time, apart from the career save.
  */
+import { dropKept, readKept, writeKept } from "../../kept-night";
 import type { CareerGame, CareerStand, NightLog } from "./game";
 
 const KEY = "bb-career-night";
@@ -24,7 +25,7 @@ export const nightOf = (ask: Ask): string => [ask.seed, ask.player.first, ask.pl
 
 export function keptNight(of?: string): Night | null {
   try {
-    const n = JSON.parse(localStorage.getItem(KEY) ?? "null") as Night | null;
+    const n = JSON.parse(readKept(KEY, of) ?? "null") as Night | null;
     return n && (of === undefined || n.of === of) ? n : null;
   } catch {
     return null;
@@ -61,14 +62,14 @@ export function heldScore(ask: Ask): [number, number] | null {
 }
 export function keepNight(of: string, game: CareerGame) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ of, ask: game.ask, tune: game.tune, log: game.log, stand: game.stand(), by: BUILD } satisfies Night));
+    writeKept(KEY, of, JSON.stringify({ of, ask: game.ask, tune: game.tune, log: game.log, stand: game.stand(), by: BUILD } satisfies Night));
   } catch {
     /* no room: a reload starts the game over, as it used to */
   }
 }
-export function dropNight() {
+export function dropNight(of?: string) {
   try {
-    localStorage.removeItem(KEY);
+    dropKept(KEY, of);
   } catch {
     /* nothing kept */
   }

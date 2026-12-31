@@ -45,6 +45,6 @@ export function finishNight(ask: GameAsk): { ask: GameAsk; result: GameResult } 
   const s = kept && again(kept);
   if (!s) return null;
   s.finish();
-  dropNight();
+  dropNight(kept.of);
   return { ask: kept.ask, result: s.result() };
 }

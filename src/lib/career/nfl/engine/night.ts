@@ -3,6 +3,7 @@
  * down is kept: the league's engine plays everything between them the same again (open.ts). One at a time, apart from
  * the career save.
  */
+import { dropKept, readKept, writeKept } from "../../kept-night";
 import type { GameAsk } from "../../contract";
 import type { KeptDown } from "./session";
 
@@ -27,7 +28,7 @@ export const nightOf = (ask: GameAsk): string => [ask.seed, ask.player.first, as
 
 export function keptNight(of?: string): Night | null {
   try {
-    const n = JSON.parse(localStorage.getItem(KEY) ?? "null") as Night | null;
+    const n = JSON.parse(readKept(KEY, of) ?? "null") as Night | null;
     return n && (of === undefined || n.of === of) ? n : null;
   } catch {
     return null;
@@ -39,14 +40,14 @@ export const heldScore = (ask: GameAsk): [number, number] | null => {
 };
 export function writeNight(night: Night) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(night));
+    writeKept(KEY, night.of, JSON.stringify(night));
   } catch {
     /* no room: a reload starts the game over, as it used to */
   }
 }
-export function dropNight() {
+export function dropNight(of?: string) {
   try {
-    localStorage.removeItem(KEY);
+    dropKept(KEY, of);
   } catch {
     /* nothing kept */
   }

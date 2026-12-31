@@ -737,7 +737,12 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         <game.Screen
           ask={game.ask}
           resume={game.resume}
-          onQuit={() => (playing(null), setGame(null))}
+          onQuit={() => {
+            // (New look: where he lands it says the game is still his.)
+            if (arcade && heldFor(game.ask)) toast("Your game is kept. Go on any time.");
+            playing(null);
+            setGame(null);
+          }}
           onDone={(result) => {
             playing(null);
             const out = finishGame(kit, save, game.todo, game.ask, result, { show: !!arcade });
@@ -949,6 +954,7 @@ function Pregame({ stage, ask, canPlay, onPlay }: { stage: Stage; ask: GameAsk; 
   const ways = (
     <>
       <h2 className="rx-h !mb-2 mt-5">How do you want to play it?</h2>
+      {arcade && held && <p className="mb-2 text-[14px] leading-snug">Your game is kept, go on any time.</p>}
       <div className="cr-ways grid gap-3" data-ways={arcade ? "1" : undefined}>
         <button type="button" disabled={!canPlay} onClick={() => onPlay("full")} className="rx-choice disabled:opacity-45">
           <span className="min-w-0 flex-1">
