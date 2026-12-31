@@ -9,7 +9,7 @@ import { byName, searching } from "@/lib/rebuild/name-search";
 import { useMemo, useState } from "react";
 import { capHit, fmtMoney } from "@/lib/rebuild/contracts";
 import { leagueRooms, NEED_LABEL, ordinal, schemeFit, slotOn, teamNeeds } from "@/lib/rebuild/insight";
-import { askOf, capSheetNow, freeAgents, injuryLabel, PS_MAX, rosterMax, signFreeAgent, toggleClaim, waiverOrder } from "@/lib/rebuild/office";
+import { askOf, capSheetNow, freeAgents, injuryLabel, PS_MAX, PS_TOP, rosterMax, signFreeAgent, toggleClaim, waiverOrder } from "@/lib/rebuild/office";
 import { POSITIONS } from "@/lib/rebuild/positions";
 import type { RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
@@ -104,7 +104,7 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
                       onClick={() => openPlayer(p.id)}
                     />
                   </div>
-                  {p.exp <= 9 && (
+                  {p.exp <= 9 && p.ovr <= PS_TOP && (
                     <button type="button" aria-label={`Sign ${p.n} to the practice squad`} onClick={() => act(update, (s) => signFreeAgent(s, p.id, s.team, { ps: true }), `${p.n} joins the practice squad.`)} className="ps-small h-10 w-9 shrink-0 border border-border text-[11px] font-semibold text-muted-foreground">
                       PS
                     </button>

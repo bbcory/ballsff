@@ -167,7 +167,7 @@ function Verdict({ save, update }: Pick<HomeProps, "save" | "update">) {
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-semibold">{save.job.fired ? "You've been fired" : `The owner: ${jobWord(r.to).toLowerCase()}`}</span>
         <span className="text-[12px] text-muted-foreground">
-          {arcadeOn() ? "Job security " : ""}{r.from} → <b className="text-foreground">{r.to}</b>
+          Job security {r.from} → <b className="text-foreground">{r.to}</b>
         </span>
       </div>
       <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{r.x.join(" ")}</p>

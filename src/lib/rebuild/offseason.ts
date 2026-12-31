@@ -15,8 +15,8 @@ import { makeRng, mixSeed } from "../games/rng";
 import { capFor, capHit, oneYear, PS_PAY, minSalary, lastSeason } from "./contracts";
 import { cleanDepth } from "./depth";
 import { draftOver, simToUser, startDraft } from "./draft";
-import { aiCapFix, aiExtend, aiResign, aiUdfa, answerSheet, faDone, nextFaRound, releaseExpired, startFreeAgency, type Terms } from "./market";
-import { ACTIVE_MAX, capSheet, log, POS_MIN, PS_MAX, releasePlayer, type Result } from "./office";
+import { aiCapFix, aiExtend, aiResign, aiUdfa, answerSheet, faDone, lastSignings, leastFor, nextFaRound, releaseExpired, startFreeAgency, type Terms } from "./market";
+import { ACTIVE_MAX, capSheet, log, POS_MIN, PS_MAX, PS_TOP, releasePlayer, type Result } from "./office";
 import { DEPTH_SIZE, POSITIONS } from "./positions";
 import { applyChange, progressLeague, retirePlayers } from "./progress";
 import { buildClass, runCombine } from "./prospects";
@@ -139,7 +139,7 @@ export function cutDown(save: RebuildSave, t: number) {
   const keep = keepers(roster);
   const cut = roster.filter((p) => p.st === "act" && !keep.has(p.id));
   const ps = cut
-    .filter((p) => p.exp <= 2)
+    .filter((p) => p.exp <= 2 && p.ovr <= PS_TOP)
     .sort((a, b) => b.pot - a.pot)
     .slice(0, Math.max(0, PS_MAX - roster.filter((p) => p.st === "ps").length));
   for (const p of ps) {
@@ -148,7 +148,7 @@ export function cutDown(save: RebuildSave, t: number) {
   }
   const psIds = new Set(ps.map((p) => p.id));
   for (const p of cut) if (!psIds.has(p.id)) releasePlayer(save, p.id, t);
-  fillRoster(save, t);
+  fillRoster(save, t, true);
   save.depth[t] = aiDepth(save, t, rosterOf(save, t));
 }
 
@@ -156,12 +156,15 @@ export function cutDown(save: RebuildSave, t: number) {
  * Bring a team to 53 and a full practice squad with minimum deals from the
  * free-agent pool: short positions first, then the best available.
  */
-export function fillRoster(save: RebuildSave, t: number) {
+export function fillRoster(save: RebuildSave, t: number, /** Leaves the good free agents alone: they are still talking to everybody (market.ts lastSignings). */ plain = false) {
+  // (A good one doesn't come for the minimum, and only where that leaves enough for the last places.)
+  const least = (p: Player) => leastFor(save, p);
   /** The best free agent who passes (of two as good, the one listed first): one walk through the league, not a sorted copy each time. */
   const bestFree = (ok: (p: Player) => boolean): Player | undefined => {
     let best: Player | undefined;
+    const sheet = capSheet(save, t), spare = sheet.space - Math.max(0, ACTIVE_MAX - sheet.active) * minSalary(4) - PS_MAX * PS_PAY;
     for (const p of save.players) {
-      if (p.t !== -1 || (best && !(p.ovr > best.ovr)) || (p.inj && p.inj.w > 0) || !ok(p) || save.waivers.some((w) => w.id === p.id)) continue;
+      if (p.t !== -1 || (best && !(p.ovr > best.ovr)) || (p.inj && p.inj.w > 0) || (p.ovr > PS_TOP && (plain || least(p) > spare)) || !ok(p) || save.waivers.some((w) => w.id === p.id)) continue;
       best = p;
     }
     return best;
@@ -169,7 +172,7 @@ export function fillRoster(save: RebuildSave, t: number) {
   const sign = (p: Player, ps: boolean) => {
     p.t = t;
     p.st = ps ? "ps" : "act";
-    p.k = oneYear(save.season, ps ? PS_PAY : minSalary(p.exp));
+    p.k = oneYear(save.season, ps ? PS_PAY : Math.max(minSalary(p.exp), least(p)));
   };
   const count = (pos: Pos) => rosterOf(save, t).filter((p) => p.st === "act" && p.p === pos).length;
   for (const pos of POSITIONS) {
@@ -199,7 +202,7 @@ export function fillRoster(save: RebuildSave, t: number) {
   guard = 20;
   while (capSheet(save, t).ps < PS_MAX && guard-- > 0 && capSheet(save, t).space > PS_PAY) {
     const vets = rosterOf(save, t).filter((x) => x.st === "ps" && x.exp > 2).length;
-    const p = bestFree((x) => x.exp <= 2 && x.age <= 25) ?? (vets < 6 ? bestFree((x) => x.exp <= 9 && x.age <= 29) : undefined);
+    const p = bestFree((x) => x.exp <= 2 && x.age <= 25 && x.ovr <= PS_TOP) ?? (vets < 6 ? bestFree((x) => x.exp <= 9 && x.age <= 29 && x.ovr <= PS_TOP) : undefined);
     if (!p) break;
     // (Career's man, good enough for the 53: he takes the weakest one's place there. A star who turned his offers down was on the practice squad.)
     const last = p.id === save.own ? rosterOf(save, t).filter((x) => x.st === "act" && x.p === p.p).sort((a, b) => keepScore(a) - keepScore(b))[0] : undefined;
@@ -213,6 +216,7 @@ export function moveToPracticeSquad(save: RebuildSave, id: string): Result {
   if (save.off?.stage !== "cutdown") return no("Only on cut-down day.");
   const p = save.players.find((x) => x.id === id);
   if (!p || p.t !== save.team || p.st !== "act") return no("He isn't on your active roster.");
+  if (p.ovr > PS_TOP) return no("He's too good for a practice squad. Keep him on the 53 or let him go.");
   if (p.exp > 2) return no("Only players with 2 or fewer seasons can go straight to the practice squad.");
   if (capSheet(save, save.team).ps >= PS_MAX) return no(`The practice squad is full (${PS_MAX}).`);
   const c = p.k;
@@ -367,6 +371,8 @@ export function advanceOffseason(save: RebuildSave, auto = false): Result {
       delete save.rawClasses[String(y)];
       for (let t = 0; t < save.teams.length; t++) if (t !== skip) cutDown(save, t);
       aiCapFix(save, skip);
+      // (The cuts have made room under the cap.)
+      lastSignings(save, skip);
       for (let t = 0; t < save.teams.length; t++) if (t !== skip) fillRoster(save, t);
       off.stage = "cutdown";
       if (!auto && assists(save, "cutdown")) assistCutdown(save);

@@ -11,8 +11,9 @@ import { turnPro } from "./traits";
 import { personalityScore } from "./people";
 import { assistLog, skipped, type Skip } from "./assist-core";
 import { makeRng, mixSeed } from "../games/rng";
-import { applyRestructure, buildDeal, capHit, capScale, fmtMoney, lastSeason, marketApy, minSalary, oneYear, restructurePlan } from "./contracts";
-import { capSpace, freeAgents, log, rosterMax, capSheet, type Result } from "./office";
+import { applyRestructure, buildDeal, capHit, capScale, cutCost, fmtMoney, lastSeason, marketApy, minSalary, oneYear, PS_PAY, restructurePlan } from "./contracts";
+import { ACTIVE_MAX, capSpace, cutPreview, freeAgents, log, PS_MAX, PS_TOP, releasePlayer, rosterMax, capSheet, type Result } from "./office";
+import { STARTERS } from "./positions";
 import { hashId } from "./ratings";
 import { rosterOf, type FaOffer, type FaState, type OfferSheet, type RebuildSave } from "./season";
 import { needAt, teamMode } from "./trade";
@@ -162,8 +163,16 @@ function topHits(save: RebuildSave, pos: Pos, n: number): number {
   return hits.length ? Math.round(hits.reduce((a, b) => a + b, 0) / hits.length) : minSalary(4);
 }
 
-export const franchiseCost = (save: RebuildSave, pos: Pos) => topHits(save, pos, 5);
-export const transitionCost = (save: RebuildSave, pos: Pos) => topHits(save, pos, 10);
+/** The real 2026 tags by position, [franchise, transition] in thousands, against a cap of $301.2M. */
+const REAL_TAGS: Record<Pos, [number, number]> = {
+  QB: [43_895, 37_833], RB: [14_293, 11_323], WR: [27_298, 23_852], TE: [15_045, 12_687], OT: [25_773, 23_392], IOL: [25_773, 23_392],
+  EDGE: [24_434, 21_512], IDL: [27_127, 22_521], LB: [26_865, 21_925], CB: [21_161, 18_119], S: [20_149, 16_012], K: [6_649, 6_005], P: [6_649, 6_005],
+};
+const REAL_TAG_CAP = 301_200;
+const realTag = (save: RebuildSave, pos: Pos, i: 0 | 1) => Math.round((REAL_TAGS[pos][i] * save.cap) / REAL_TAG_CAP);
+
+export const franchiseCost = (save: RebuildSave, pos: Pos) => realTag(save, pos, 0);
+export const transitionCost = (save: RebuildSave, pos: Pos) => realTag(save, pos, 1);
 export const optionCost = (save: RebuildSave, pos: Pos) => Math.round(topHits(save, pos, 10) * 0.85);
 
 export type TagKind = "F" | "T" | "R" | "E";
@@ -313,7 +322,8 @@ export function aiCapFix(save: RebuildSave, skip = save.team) {
     let guard = 12;
     while (short() && guard-- > 0) {
       const p = rosterOf(save, t)
-        .filter((x) => x.k && capHit(x.k, save.season) > 1_500)
+        // (Only somebody whose leaving frees money: a team in trouble fired the ones it still owed most, and had 280 million and more for nobody.)
+        .filter((x) => x.k && capHit(x.k, save.season) > 1_500 && cutCost(x.k, save.season, 0).saved > 0)
         .sort((a, b) => a.ovr / Math.max(1, capHit(a.k, save.season)) - b.ovr / Math.max(1, capHit(b.k, save.season)))[0];
       if (!p) break;
       p.t = -1;
@@ -412,7 +422,11 @@ function rosterIndex(save: RebuildSave) {
     }
     return v;
   };
-  return { room: (t: number, pos: Pos) => rooms.get(`${t}:${pos}`) ?? [], need };
+  const add = (t: number, p: Player) => {
+    const k = `${t}:${p.p}`;
+    rooms.set(k, [...(rooms.get(k) ?? []), p.ovr].sort((a, b) => b - a));
+  };
+  return { room: (t: number, pos: Pos) => rooms.get(`${t}:${pos}`) ?? [], need, add };
 }
 
 /** AI teams place offers for the round. */
@@ -565,8 +579,61 @@ function nextFaRoundInner(save: RebuildSave, fa: FaState, skip: Skip) {
     for (const p of marketList(save)) fa.ask[p.id] = Math.max(0.4, (fa.ask[p.id] ?? 1) * 0.85);
     aiFill(save, fa, skip);
     decide(save, fa);
+    if (fa.round === FA_ROUNDS + FA_LATE) lastSignings(save, skip);
   }
   fa.round++;
+}
+
+/** Never spent on them: what a team needs through a season, and what its rookies cost beyond the usual reserve ($K). */
+const SEASON_MONEY = 3_000, SPRING_MONEY = 8_000;
+/** How the price falls, step by step, and where it stops: a twentieth of what he is worth. */
+const FALL = 0.92, LOWEST = 0.05;
+/** The least a good player comes for: that twentieth, and from 80 on clearly more than the minimum. */
+export const leastFor = (save: RebuildSave, p: Player): number =>
+  p.ovr > PS_TOP ? Math.max(Math.round(marketApy(p.p, p.ovr, p.age, p.exp, capScale(save.cap)) * LOWEST), p.ovr >= 80 ? Math.round(minSalary(p.exp) * 1.5) : 0) : 0;
+/**
+ * Good players nobody can pay lower their price, all of them together, until a team that needs them can: for one year. At every step the best man
+ * first; of the teams where he would play, the one with the most money left gets him. (The price used to stop at 57 percent. By the second summer
+ * no team had that much, and players of 90 and more ended up on practice squads for the minimum.)
+ */
+export function lastSignings(save: RebuildSave, skip: Skip = save.team) {
+  const fa = save.off?.fa, pool = marketList(save).filter((p) => p.ovr > PS_TOP && p.id !== save.own && !(p.inj && p.inj.w >= 99) && !fa?.offers.some((o) => o.id === p.id)).sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1));
+  if (!fa || !pool.length) return;
+  // (After the cuts a team has its 53: the last man at his spot makes room.)
+  const cuts = save.off?.stage !== "fa", idx = rosterIndex(save);
+  const sheets = save.teams.map((_, t) => capSheet(save, t)), size = sheets.map((x) => x.active);
+  // (What a team keeps back: for its rookies in spring; for its last men, its practice squad and the season's injuries after the cuts.)
+  const back = (t: number) => (cuts ? Math.max(0, ACTIVE_MAX - size[t]!) * minSalary(2) + Math.max(0, PS_MAX - sheets[t]!.ps) * PS_PAY + SEASON_MONEY : rookieReserve(save, t) + SPRING_MONEY);
+  const left = save.teams.map((_, t) => (skipped(skip, t) ? 0 : sheets[t]!.space - committed(save, t) - back(t)));
+  // (In spring half the way down: the cuts free money again.)
+  const low = cuts ? LOWEST : LOWEST * 4, falls = () => pool.some((p) => p.t === -1 && (fa.ask[p.id] ?? 1) > low);
+  // (And once more when everybody has reached the lowest price.)
+  for (let more = 1; more >= 0; more = falls() ? 1 : more - 1) {
+    for (const p of pool) {
+      if (p.t !== -1) continue;
+      const apy = Math.max(marketAsk(save, p).apy, leastFor(save, p)), spots = STARTERS[p.p] ?? 1;
+      let best = -1;
+      for (let t = 0; t < left.length; t++) if (left[t]! >= apy && (cuts || size[t]! < rosterMax(save)) && (idx.room(t, p.p)[cuts ? spots : spots - 1] ?? 0) < p.ovr && (best < 0 || left[t]! > left[best]!)) best = t;
+      if (best < 0) {
+        fa.ask[p.id] = Math.max(low, (fa.ask[p.id] ?? 1) * FALL);
+        continue;
+      }
+      if (cuts && size[best]! >= ACTIVE_MAX) {
+        // (Somebody who can go without costing more than he does: guarantees stay on the cap.)
+        const last = rosterOf(save, best).filter((x) => x.st === "act" && x.p === p.p && x.ovr < p.ovr && x.id !== save.own && cutPreview(save, x).now <= capHit(x.k, save.season)).sort((a, b) => a.ovr - b.ovr)[0];
+        if (!last || !releasePlayer(save, last.id, best).ok) {
+          fa.ask[p.id] = Math.max(low, (fa.ask[p.id] ?? 1) * FALL);
+          continue;
+        }
+        size[best]!--;
+      }
+      signTo(save, p, best, { apy, years: 1, gtd: 0 });
+      fa.signed.push({ id: p.id, t: best, apy, years: 1, r: fa.round, from: -1 });
+      left[best]! -= apy;
+      size[best]!++;
+      idx.add(best, p);
+    }
+  }
 }
 
 /** AI teams bring their offseason roster up toward 80 with bargain signings. */

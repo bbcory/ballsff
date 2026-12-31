@@ -46,7 +46,7 @@ import {
 import { priorSeason, record } from "@/lib/rebuild/hq";
 import { AGE_NOTE, agePhase, keepBrief, leagueRooms, NEED_LABEL, ordinal, schemeFit, slotOn, teamNeeds, trendOf } from "@/lib/rebuild/insight";
 import { changeBrief } from "@/lib/rebuild/dev-view";
-import { capOutlook, capSheetNow, PS_MAX, releasePlayer, rosterMax } from "@/lib/rebuild/office";
+import { capOutlook, capSheetNow, PS_MAX, PS_TOP, releasePlayer, rosterMax } from "@/lib/rebuild/office";
 import { GOAL_LABEL } from "@/lib/rebuild/owner";
 import { advanceOffseason, autoCutdown, beginOffseason, blocker, keepers, moveToPracticeSquad } from "@/lib/rebuild/offseason";
 import { POSITIONS } from "@/lib/rebuild/positions";
@@ -448,7 +448,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
           cells={[
             { label: `${sheet.year} cap space`, value: fmtMoney(sheet.space), tone: sheet.space < 0 ? "bad" : undefined },
             { label: "Still to decide", value: open.length, sub: `Of ${list.length}` },
-            { label: arcadeOn() ? "Starters ask" : "To keep the starters", value: fmtMoney(askTotal), sub: arcadeOn() ? "A year, in all" : "A year, at their ask", tone: askTotal > sheet.space ? "bad" : undefined },
+            { label: "Starters are asking", value: fmtMoney(askTotal), sub: "A year, all together", tone: askTotal > sheet.space ? "bad" : undefined },
           ]}
         />
         {arcadeOn() && !off?.aide && open.length > 0 && (
@@ -548,7 +548,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
                       {tags.map((k) => (
                         <span key={k} className="inline-flex items-center">
                           <RowBtn quiet onClick={() => void tag(p, k)}>
-                            {k === "F" ? (arcadeOn() ? "Franchise tag" : "Franchise") : k === "T" ? (arcadeOn() ? "Transition tag" : "Transition") : k === "R" ? "Tender" : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
+                            {k === "F" ? "Franchise tag" : k === "T" ? "Transition tag" : k === "R" ? "Tender" : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
                           </RowBtn>
                           {k === "T" ? <Hard w="nfl.transition" /> : k === "R" ? <Hard w="nfl.tender" /> : null}
                         </span>
@@ -587,7 +587,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
                   </div>
                   {canOption(save, p) && (
                     <RowBtn quiet onClick={() => act(update, (s) => exerciseOption(s, p.id), "Option picked up.")}>
-                      {arcadeOn() ? "Pick up option" : "Option"} {fmtMoney(optionCost(save, p.p))}
+                      Pick up option {fmtMoney(optionCost(save, p.p))}
                     </RowBtn>
                   )}
                   {off?.talks[p.id]?.done === "signed" ? (
@@ -1282,7 +1282,7 @@ function CutdownCard({ save, update, openPlayer }: Props) {
                 onClick={() => openPlayer(p.id)}
               />
             </div>
-            {p.exp <= 2 && (
+            {p.exp <= 2 && p.ovr <= PS_TOP && (
               <RowBtn quiet label={`Move ${p.n} to the practice squad`} onClick={() => act(update, (s) => moveToPracticeSquad(s, p.id), `${p.n} to the practice squad.`)}>
                 PS
               </RowBtn>
