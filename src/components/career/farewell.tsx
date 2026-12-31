@@ -9,6 +9,7 @@ import { mainStats, readStat, STAT_NAME } from "@/lib/career/stats";
 import { haptic } from "@/lib/haptics";
 import { clean } from "./bits";
 import { byYears, endingOn } from "@/lib/career/ending";
+import { jersey, marks, tunnelOn, waiting } from "@/lib/career/tunnel";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 
@@ -26,7 +27,7 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
   const pct = votePct(vote, score);
   const inn = vote.v === "in";
   const arcade = useArcade();
-  const [step, setStep] = useState<"career" | "vote">("career");
+  const [step, setStep] = useState<"career" | "waiting" | "numbers" | "jersey" | "vote">("career");
   const [n, setN] = useState(0);
   const done = step === "vote" && n >= pct;
   const [skip, setSkip] = useState(false);
@@ -53,8 +54,15 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
     .filter(([x]) => x > 0)
     .slice(0, 3);
   const teams = endingOn() ? byYears(lines.map((l) => l.team)) : [...new Set(lines.map((l) => l.team))];
+  // (The first batch of the ending: who is waiting, his numbers beside the records, his jersey. lib/career/tunnel.ts.)
+  const all = kit.world.history(save.world);
+  const friends = tunnelOn() && save.storyMode !== "off" ? waiting(save.facts, all, kit.world.people(save.world), { rel: save.story.rel, parent: save.story.cast.parent === "Dad" ? "Dad" : "Mom" }) : [];
+  const beside = tunnelOn() && lines.length >= 4 ? marks(save.sport, p.pos, lines, save.facts) : [];
+  const hung = tunnelOn() ? jersey(lines, save.facts, score) : null;
+  const order = ["career", ...(friends.length ? ["waiting"] : []), ...(beside.length ? ["numbers"] : []), ...(hung ? ["jersey"] : []), "vote"] as (typeof step)[];
+  const on = () => (haptic("medium"), setStep(order[order.indexOf(step) + 1]!));
   return createPortal(
-    <div className="rebuild gmd cr-draft cr-bye" data-arcade={arcade} data-in={done && inn ? "1" : undefined} role="dialog" aria-modal="true" aria-label={step === "career" ? "Your career" : "The Hall of Fame vote"} style={{ "--cr-a": clean(colors.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
+    <div className="rebuild gmd cr-draft cr-bye" data-arcade={arcade} data-in={done && inn ? "1" : undefined} role="dialog" aria-modal="true" aria-label={step !== "vote" ? "Your career" : "The Hall of Fame vote"} style={{ "--cr-a": clean(colors.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
       {arcade && <ArcadePlace place="rafters" c={colors.c} c2={colors.c2} />}
       <Figure player={p} colors={colors} shot="body" className="cr-bye-fig" />
       {step === "career" ? (
@@ -80,6 +88,42 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
           </dl>
           {won.length > 0 && <p className="cr-bye-won">{won.map(([x, one, many]) => `${x} ${x === 1 ? one : many}`).join(", ")}</p>}
         </div>
+      ) : step === "waiting" ? (
+        <div className="cr-bye-text" key="waiting">
+          <p>Waiting for you</p>
+          <ul className="cr-bye-wait">
+            {friends.map((w) => (
+              <li key={w.who}>
+                <b>{w.who}</b>
+                <span>{w.line}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : step === "numbers" ? (
+        <div className="cr-bye-text" key="numbers">
+          <p>Your numbers, beside the records</p>
+          {beside.map((m) => (
+            <div key={m.k} className="cr-bye-mark" data-holds={m.holds ? "1" : undefined}>
+              <b>{m.total.toLocaleString("en-US")}</b>
+              <span>{m.label}</span>
+              <span className="cr-bye-bar">
+                <i style={{ width: `${Math.max(2, m.pct)}%` }} />
+                <em>Record {m.record.toLocaleString("en-US")}</em>
+              </span>
+              <small>{m.line}</small>
+            </div>
+          ))}
+        </div>
+      ) : step === "jersey" && hung ? (
+        <div className="cr-bye-text" key="jersey">
+          <p>Up in the rafters</p>
+          <b className="cr-bye-pct">{p.num}</b>
+          <h2>{p.last}</h2>
+          <p>
+            The {hung.team} hang it up. {hung.seasons} seasons. Nobody wears it there again.
+          </p>
+        </div>
       ) : (
         <div className="cr-bye-text" key="vote">
           <p>{done ? (inn ? "Voted in" : "Not enough") : "The votes are coming in"}</p>
@@ -93,9 +137,9 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
       )}
       <div className="cr-draft-foot">
         {step === "career" && <HowHereLink save={save} over className="rx-alt mb-2 flex items-center justify-center gap-1.5" />}
-        {step === "career" ? (
-          <button type="button" onClick={() => (haptic("medium"), setStep("vote"))} className="rx-cta">
-            See the Hall of Fame vote
+        {step !== "vote" ? (
+          <button type="button" onClick={on} className="rx-cta">
+            {order[order.indexOf(step) + 1] === "vote" ? "See the Hall of Fame vote" : "Next"}
           </button>
         ) : (
           <button type="button" onClick={done ? onDone : () => setSkip(true)} className={done ? "rx-cta" : "rx-alt"}>
