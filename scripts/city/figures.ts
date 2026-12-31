@@ -10,7 +10,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
 import { asBuilt, farPose, stirOf, wayFor, WAYS, type WayName } from "./stances";
-import { letOut, plainHead } from "./plain-head";
+import { capPieces } from "./cap";
+import { plainHead } from "./plain-head";
 import { headSwap, type Side } from "./head-swap";
 import { FIGURES, styleOf, type FigureLook, type FigurePose } from "./people";
 import { handShape, settle, waysOn } from "./figure-ways";
@@ -164,6 +165,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     out.side.push(at_);
     out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) && !(pocketed && limb === 2) && !(as.startsWith("s-") && Math.abs(limb) === 2) ? limb : treads && Math.abs(limb) === 1 ? limb : 0);
   };
+  const capped = head === "cap" || head === "back";
   for (let t = 0; t < P.count; t += 3) {
     let part = K.getX(t);
     const xs = [0, 1, 2].map((i) => P.getX(t + i));
@@ -192,6 +194,8 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
       if (mid > 0.3) part = 0;
     }
     if (part === 1 && A.getX(t) === 0 && !l.shorts && y < sh) part = 3;
+    // (The courts' cap was cut for a smaller head: ours is made below.)
+    if (part === 7 && capped && y > hy - 0.3) continue;
     // Which leg (1) or arm (2) this is, - = the one on the side of -x.
     const side = xs[0]! + xs[1]! + xs[2]! < 0 ? -1 : 1;
     const limb = A.getX(t) !== 0 ? 2 * Math.sign(A.getX(t)) : y < 3.6 && part !== 0 ? side : 0;
@@ -199,12 +203,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     printed = part === 0 && (waysOn || A.getX(t) === 0) && y > 3.05 - pose.drop && y < sh + 0.35 ? dress.paint : 0;
     for (let i = 0; i < 3; i++) {
       const j = brow ? t + 2 - i : t + i;
-      let [px, py, pz] = [P.getX(j), brow ? 2 * (hy + 0.25) - P.getY(j) : P.getY(j), P.getZ(j)];
-      if (part === 7 && (head === "cap" || head === "back")) {
-        const [ox, oy, oz] = letOut(px, py - hy, pz - hz);
-        [px, py, pz] = [ox, hy + oy, hz + oz];
-      }
-      put(px, py, pz, N.getX(j), brow ? -N.getY(j) : N.getY(j), N.getZ(j), part, limb);
+      put(P.getX(j), brow ? 2 * (hy + 0.25) - P.getY(j) : P.getY(j), P.getZ(j), N.getX(j), brow ? -N.getY(j) : N.getY(j), N.getZ(j), part, limb);
     }
   }
   g.dispose();
@@ -279,6 +278,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     add(new THREE.BoxGeometry(0.22, 0.6, 0.62).translate(0.88, hip + 0.25, 0.05), 7);
     add(new THREE.BoxGeometry(0.1, 2.1, 0.08).rotateZ(0.62).translate(0.15, hip + 1.05, 0.56 + pose.lean * 0.5), 7);
   }
+  if (capped) for (const piece of capPieces()) add(piece.g.translate(0, hy, hz), piece.dark ? paint.push(new THREE.Color(second).multiplyScalar(0.55)) - 1 : 7);
   if (as === "carry") add(new THREE.BoxGeometry(1.0, 0.85, 0.7).translate(0, 3.72, 1.22), 7);
   // (The crown of the courts' sun hat is lower than a head.)
   if (head === "sun") add(new THREE.SphereGeometry(0.7, 10, 5, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.08, 1).translate(0, hy + 0.1, hz - 0.02), 7);
