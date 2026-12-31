@@ -152,8 +152,8 @@ clearInterval(creep);
 town.covered = false;
 if (!field) {
   if (!straight) over.busy();
-  // (For the timing round only: ?chip=off goes on without the wait, ?chip=1 waits a second at most.)
-  if (q.get("chip") !== "off") await drawn(q.get("chip") === "1" ? 1000 : undefined);
+  // (For the timing round only: ?chip=off goes on without the wait, ?chip=15 waits fifteen seconds at most, so that what the chip really takes is seen.)
+  if (q.get("chip") !== "off") await drawn(Number(q.get("chip")) * 1000 || undefined);
   town.mark("the chip is done");
 }
 dark.style.opacity = "0";
