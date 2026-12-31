@@ -109,16 +109,16 @@ function passerIn(ask: GameAsk, me: Player, l: { rush: number[]; gap: number; op
 export const CATCHERS = { on: true, less: 12, own: ["rte", "rel", "cth", "cit", "yac"] as const };
 
 /**
- * THE SWITCH for a finished passer's short throws (rebuild/play/sim.ts STRICT). Nothing up to 84 on his card, all of it from 92 (from 80 it cost the 86 to 90 most). false (Dec 31, 2026): counted over whole careers and in
- * college, waits for the word.
+ * THE SWITCH for a finished passer's short throws (rebuild/play/sim.ts STRICT). Nothing up to 84 on his card, all of it from 92 (from 80 it cost the 86 to 90 most). `hold`: his line blocks so much better
+ * with it, because he waits longer for a man. Whole careers, Dec 31, 2026: 89 % complete to 82 % with a good thumb, about 4,500 yards and 35 touchdowns, 6 interceptions, 10 sacks (17 without `hold`).
  */
-export const WINDOWS = { on: false, from: 84, full: 92, hold: 0 };
+export const WINDOWS = { on: true, from: 84, full: 92, hold: 8 };
 export const strictOf = (c: CareerPlayer): number => (WINDOWS.on && c.pos === "QB" ? Math.max(0, Math.min(1, (toPlayer(c).ovr - WINDOWS.from) / (WINDOWS.full - WINDOWS.from))) : 0);
 /**
  * THE SWITCH for a linebacker's own bonuses (rebuild/play/rated.ts), builder players in new games only: without them his rating hardly showed. A safety ("S") can have them too and doesn't: counted, his
  * games hardly changed and he was All-Pro in three seasons of five.
  */
-export const BACKERS = { on: false, who: ["LB"] };
+export const BACKERS = { on: true, who: ["LB"] };
 
 /** Where the game engine is tuned: an average pro starter. */
 const TUNED = 79;
