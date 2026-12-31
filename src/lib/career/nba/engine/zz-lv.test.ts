@@ -12,9 +12,10 @@ import { asLeague, overall } from "../world/ratings";
 import { rosterOf } from "@/lib/rebuild/nba/save";
 import { CareerGame, HARDER } from "./game";
 import { Thumb } from "./thumb";
+import { STOPPER } from "@/lib/rebuild/nba/play/stopper";
 import { DENY, PACE } from "@/lib/rebuild/nba/play/career";
 type A = any; // eslint-disable-line @typescript-eslint/no-explicit-any
-const E = process.env, GAMES = Number(E["GAMES"] ?? 10), RATE = (E["RATE"] ?? "90").split(",").map(Number), WHO = (E["WHO"] ?? "PG,C").split(","), FOES = (E["FOES"] ?? "weak,middle,strong").split(","), LEVELS = (E["LEVELS"] ?? "hs,college,pro").split(",") as Level[], SKILL = Number(E["SKILL"] ?? 0.7);
+const E = process.env, GAMES = Number(E["GAMES"] ?? 10), RATE = (E["RATE"] ?? "90").split(",").map(Number), WHO = (E["WHO"] ?? "PG").split(","), FOES = (E["FOES"] ?? "middle,strong").split(","), LEVELS = (E["LEVELS"] ?? "hs,college,pro").split(",") as Level[], SKILL = Number(E["SKILL"] ?? 0.7);
 /** The same build, every rating up or down by the same until he is that good. */
 function at(p: CareerPlayer, want: number): CareerPlayer {
   let best = p, off = 99;
@@ -28,9 +29,9 @@ it("item 155, basketball", () => {
   const k = testKit(), worlds: Record<string, CareerSave> = {};
   for (const pos of WHO) { const s0 = begin(k, { pos: pos as A, build: 1, up: 6 }); worlds[`hs${pos}`] = s0; if (LEVELS.includes("college") || LEVELS.includes("pro")) worlds[`college${pos}`] = run(k, s0, (s) => stageOf(k, s) === "college" && !!(s.world as A).col?.games?.length); if (LEVELS.includes("pro")) worlds[`pro${pos}`] = run(k, worlds[`college${pos}`]!, (s) => { const w = s.world as A; return !!w.pro && !!w.lg?.games?.length && (stageOf(k, s) === "pro" && k.world.now(s.world, s.player).todos.some((t) => t.kind === "game" && t.id !== "sl")) ? true : false; }); }
   say("worlds", Object.entries(worlds).map(([a, s]) => `${a}: ${stageOf(k, s)}`).join(", "));
-  for (const [name, lvC, lvP] of [["set", 0.1, -0.2]] as [string, number, number][]) for (const pos of WHO) for (const level of LEVELS) for (const foe of FOES) for (const rate of RATE) {
+  for (const [name, g1, tk, nr] of [["a", 0.8, 0.05, 5], ["b", 0.7, 0.1, 8], ["c", 0.55, 0.16, 10]] as [string, number, number, number][]) for (const pos of WHO) for (const level of LEVELS) for (const foe of FOES) for (const rate of RATE) {
     
-    HARDER.on = true; Object.assign(HARDER.level, { college: lvC, pro: lvP }); const by = { drive: 0, mid: 0, three: 0 }, gap: number[] = [], done = new WeakMap<object, number>(); let on = 0; const s = structuredClone(worlds[level + pos]!) as A, w = s.world, p = at(s.player, rate), t: Record<string, number> = { pts: 0, fga: 0, fgm: 0, tpa: 0, tpm: 0, tov: 0, stl: 0, ast: 0, reb: 0, blk: 0, sec: 0, mk: 0, ms: 0, us: 0, them: 0, won: 0 }, str: number[] = [], mates: number[] = [];
+    HARDER.on = true; Object.assign(STOPPER, { gap: g1, take: tk, near: nr }); const by = { drive: 0, mid: 0, three: 0 }, gap: number[] = [], done = new WeakMap<object, number>(); let on = 0; const s = structuredClone(worlds[level + pos]!) as A, w = s.world, p = at(s.player, rate), t: Record<string, number> = { pts: 0, fga: 0, fgm: 0, tpa: 0, tpm: 0, tov: 0, stl: 0, ast: 0, reb: 0, blk: 0, sec: 0, mk: 0, ms: 0, us: 0, them: 0, won: 0 }, str: number[] = [], mates: number[] = [];
     for (let g = 0; g < GAMES; g++) {
       let ask: GameAsk;
       if (level === "hs") { const i = g % w.hs.games.length; w.hs.games[i].str = foe === "weak" ? 36 : foe === "strong" ? 64 : 50; ask = hsAsk(w, p, i, "full"); }
