@@ -77,9 +77,6 @@ function Meaning({ name, plain, more, children }: { name: string; plain: string 
       }}
     >
       {children}
-      <i className="jp-ask-mark" aria-hidden>
-        ?
-      </i>
       {open && (
         <button type="button" className="jp-ask-says" onClick={() => setOpen(false)}>
           <b>{name}</b>
