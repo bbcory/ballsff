@@ -207,6 +207,28 @@ const draw = () => {
   else r.render(now.scene, cam);
 };
 /** A street drawn once, out of sight, before anybody goes there: what a first picture costs is paid here and not at the corner. */
+/**
+ * Its pictures go to the graphics chip before its first picture, one between two pictures of the screen: all with that first one, the page stood
+ * still for most of a second (seen on the Macs).
+ */
+const carried = async (s: Stand) => {
+  const all = new Set<THREE.Texture>();
+  const take = (v: unknown) => {
+    const t = v as THREE.Texture | null;
+    if (t?.isTexture && !t.isRenderTargetTexture && (t.image as { width?: number } | null | undefined)?.width) all.add(t);
+  };
+  s.scene.traverse((o) => {
+    const m = (o as THREE.Mesh).material;
+    for (const one of Array.isArray(m) ? m : m ? [m] : []) {
+      for (const v of Object.values(one)) take(v);
+      for (const u of Object.values((one as THREE.ShaderMaterial).uniforms ?? {})) take((u as THREE.IUniform).value);
+    }
+  });
+  for (const t of all) {
+    r.initTexture(t);
+    await new Promise((ok) => requestAnimationFrame(ok));
+  }
+};
 const seen = (s: Stand) => {
   const [was, culled] = [now, [] as THREE.Object3D[]];
   // (All of it, also what would be behind the camera.)
@@ -267,6 +289,7 @@ async function other(id: Id, rest: () => Promise<void>, pieces: [string, number]
   pieces.push(["shaders, not in the way", Math.round(performance.now() - c0)]);
   await new Promise((ok) => requestAnimationFrame(ok));
   s.place.tick(num("t", 40));
+  await carried(s);
   const d0 = performance.now();
   seen(s);
   // (The screen never shows it: this is what stands on it again.)
@@ -299,6 +322,7 @@ if (town.on) {
       await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene, !night);
       await new Promise((ok) => requestAnimationFrame(ok));
       s.place.tick(num("t", 40));
+      await carried(s);
       seen(s);
       now = s;
     }
@@ -321,6 +345,7 @@ if (town.on)
 if (town.on && now) {
   await shadersOf(r, picture?.target ?? null, now.scene, cam, now.scene, !night);
   now.place.tick(num("t", 40));
+  await carried(now);
   seen(now);
   town.draw?.();
   // (Turned while this was still coming.)
