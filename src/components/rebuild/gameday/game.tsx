@@ -32,7 +32,7 @@ import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { easeFor, JumpSettings, moveOn, sidesMode, starsIn, startRole, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
-import { KICK_HAND, punt } from "@/lib/rebuild/play/kick-hand";
+import { handFg, KICK_HAND, punt } from "@/lib/rebuild/play/kick-hand";
 import { puntWord } from "@/lib/career/nfl/engine/my-kick";
 import { ScoreBug } from "./hud";
 import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
@@ -354,7 +354,7 @@ export function JumpInGame({
               setKicking(null);
               // No taps in time: the kicker does it himself (the engine's own roll).
               if (!k) return answer(kind, null);
-              if (kind === "fg") answer(fgGood(fg, Number(kpw), Number(kac), k).good ? "fg+" : "fg-", null);
+              if (kind === "fg") answer((KICK_HAND.on && arcade ? handFg : fgGood)(fg, Number(kpw), Number(kac), k).good ? "fg+" : "fg-", null);
               else if (way) answer(puntWord(punt(way, Number(kpw), 100 - w.yl, k)), null);
               else answer(`punt:${Math.max(5, Math.min(75, puntNet(Number(kpw), k) + 5))}`, null);
             }}
