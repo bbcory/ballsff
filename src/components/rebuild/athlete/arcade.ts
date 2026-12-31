@@ -1910,7 +1910,7 @@ export function* arcadeSteps(
     });
   };
   // Under pads and a helmet only his arms, neck and face are ever seen.
-  part(fing(own?.over ? mended(skin, d, w, own.over, skull, level, put, (i) => own.keep(skin.rest[i * 3]!, skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!, top)) : skin), K.skin, {
+  part(fing(own?.over && !(globalThis as { __nofit?: boolean }).__nofit ? mended(skin, d, w, own.over, skull, level, put, (i) => own.keep(skin.rest[i * 3]!, skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!, top)) : skin), K.skin, {
     ...(own?.slim ? { at: (x: number, y: number, z: number, out: number[]) => own.slim!(x, y, z, out, top) } : {}),
     keep: (i) => {
       const [y, z] = [skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!];
