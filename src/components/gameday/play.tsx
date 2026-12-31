@@ -63,8 +63,10 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
   const [park, setPark] = useState(false);
   useEffect(() => setPark(arcadeOn()), []);
   // Somebody's very first game (new look): two teams stand there already, one tap plays. Nothing is saved until he plays.
-  const [newcomer, setNewcomer] = useState(false);
-  useEffect(() => setNewcomer(arcadeOn() && startsSeen() === 0), []);
+  const [looked, setLooked] = useState(false);
+  useEffect(() => setLooked(arcadeOn()), []);
+  // (Read again at each draw: back from his first game, he is not new any more.)
+  const newcomer = looked && startsSeen() === 0;
   const [picked] = useState(() => ({ nfl: anyFoe("nfl", roll.nfl), nba: anyFoe("nba", roll.nba) }));
   const mine = team ?? (newcomer && mode === "cpu" && picked[sport] !== foe ? picked[sport] : undefined);
   // (Park online's: opened from a friend's invitation, straight to that game's Park. Where it isn't open for him, one line here.)
