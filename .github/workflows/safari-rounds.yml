@@ -222,6 +222,9 @@ jobs:
           for s in "hoops hoops nba" "gym hoops nba place=gym" "coral coral nfl" "field field nfl"; do set -- $s
             FAST=1 SIDES="live|$A|$AP|$4;new|$B|$BP|$4" START=$2 SPORT=$3 TIMES=5 WARM=1 OUT="$R/shots/start-$1" bun $T/load-town.ts 2>&1 | grep -av "^frames\|^file " | sed "s/^SUMMARY /SUMMARY start-$1 /" | tee -a "$R/load.log"
           done
+          elif [ "${{ matrix.n }}" = 4 ]; then
+          # (30 s past people from Hoops and Gym, and a rain evening against a dry one.)
+          bun $T/walks.ts "$B" "$BP" "$R/shots/walks" 2>&1 | tee -a "$R/tour.log"
           elif [ "${{ matrix.n }}" = 2 ]; then
           bun $T/oldsave.ts "$A" "$AP" "$B" "$BP" "$R/shots/old" 2>&1 | tee -a "$R/tour.log"
           GOES=2 bun $T/memwalk.ts "$A" "$AP" "$B" "$BP" "$R/shots/walk" 2>&1 | tee -a "$R/street.log"
