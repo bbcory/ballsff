@@ -1,6 +1,7 @@
 /** Career · Football: what the contract talks (lib/career/talks.ts) are told about him and the clubs. Pure: the same league gives the same facts. */
 import { capScale, MARKET_TOP, marketApy, yearsLeft } from "@/lib/rebuild/contracts";
 import { capSheet } from "@/lib/rebuild/office";
+import { rngFor } from "./util";
 import { needAt } from "@/lib/rebuild/trade";
 import type { RebuildSave } from "@/lib/rebuild/season";
 import type { Player } from "@/lib/rebuild/types";
@@ -14,6 +15,14 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** The published 2026 minimums by seasons played (mail.overthecap.com/minimum-salaries), for his talks only: the franchise keeps its own. */
 export const talkMin = (exp: number, scale: number) =>
   Math.round([885, 1005, 1075, 1145, 1215, 1215, 1215, 1300][clamp(exp, 0, 7)]! * scale);
+
+/**
+ * Where the game pays a starter clearly less than real clubs do, his talks start higher (the franchise keeps its own). Checked
+ * Dec 30, 2026 role by role against average salaries by position at overthecap.com/position/ (left-tackle, right-tackle,
+ * tight-end, running-back and the rest), veterans 26 and up: everywhere else the two are within a fifth, or the game pays more.
+ */
+export const talkLift = (pos: string, ovr: number) =>
+  ovr < 72 || ovr >= 90 ? 1 : pos === "OT" ? 1.35 : pos === "TE" || pos === "RB" ? 1.2 : 1;
 
 /** Whether there is a contract to talk about: his deal has run out, or he is picking among offers. */
 export function talking(w: NflWorld, p: CareerPlayer): boolean {
@@ -47,7 +56,9 @@ export function talkOf(
   const pro = w.pro as ProState;
   const save = pro.league;
   const me = leagueMe(save, p) as Player;
-  const price = marketApy(me.p, me.ovr, me.age, me.exp, capScale(save.cap));
+  const price = Math.round(
+    marketApy(me.p, me.ovr, me.age, me.exp, capScale(save.cap)) * talkLift(me.p, me.ovr),
+  );
   const season = save.season;
   const awards = save.awards.filter(
     (a) => a.s === season && a.id === me.id && a.k !== "opow" && a.k !== "dpow" && a.k !== "rpow",
@@ -55,16 +66,31 @@ export function talkOf(
   const starts = pro.lines?.[String(season)]?.gs ?? 0;
   const form = awards ? 0.8 : starts >= 12 ? 0.4 : starts <= 3 ? -0.5 : 0;
   // (The clubs that call are today's, and after a good season a couple more who badly need him.)
+  const hurt = p.wear >= 85 ? 0.6 : 0;
+  // (Not every club that has a spot picks up the phone: a hurt, fading or old man, or one who wouldn't make their side, can hear from
+  //  nobody. A star always hears. Clubs he has already been shown stay.)
+  const quiet =
+    me.ovr >= 80
+      ? 0
+      : clamp(
+          (hurt ? 0.3 : 0) + (form < -0.25 ? 0.2 : 0) + (me.age >= 32 ? 0.2 : 0),
+          0,
+          0.75,
+        );
+  const silent = (t: number) =>
+    !pro.offers &&
+    rngFor(w.seed, "talks-call", season, me.id, t).int(100) <
+      100 * clamp(quiet + (belongs(save, me, t) ? 0 : quiet ? 0.15 : 0), 0, 0.85);
   const calls = (pro.offers ?? faOffers(save, me, w.seed))
     .map((o) => o.t)
-    .filter((t) => t !== me.t);
+    .filter((t) => t !== me.t && !silent(t));
   const keen = save.teams
     .map((_, t) => t)
     .filter((t) => t !== me.t && !calls.includes(t) && belongs(save, me, t))
     .sort((a, b) => needAt(save, b, me.p) - needAt(save, a, me.p) || a - b);
   const more = form > 0.25 ? keen.filter((t) => needAt(save, t, me.p) >= 1.12).slice(0, 2) : [];
   // (Having gone out to test the market, his old club is not at the table again; the clubs he was shown stay.)
-  const own = !pro.offers && me.t >= 0 && resignOffer(save, me) ? [me.t] : [];
+  const own = !pro.offers && me.t >= 0 && resignOffer(save, me) && !silent(me.t) ? [me.t] : [];
   const ids = [...own, ...calls, ...more];
   return {
     facts: {
@@ -73,7 +99,7 @@ export function talkOf(
       share: price >= 20_000 ? 0.6 : price >= 8_000 ? 0.45 : price >= 3_000 ? 0.25 : 0.05,
       form,
       age: me.age,
-      hurt: p.wear >= 85 ? 0.6 : 0,
+      hurt,
       awards,
       waited: pro.waited ?? 0,
       askedTrade: false,
