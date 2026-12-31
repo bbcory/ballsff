@@ -145,7 +145,14 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     tongue.scale.set(1, 1, 0.3);
     tongue.rotation.x = 0.8;
     tongue.position.set(c.x, top + rz * 0.04, c.z + rz * 0.95);
-    return [lining, edge, tongue];
+    // Three laces over the front of the opening, each as wide as the shoe is there.
+    const laces = [0.18, 0.44, 0.68].map((at) => {
+      const wide = 2 * rx * Math.sqrt(1 - at * at);
+      const lace = part(new THREE.CapsuleGeometry(rx * 0.09, wide, 3, 8).rotateZ(Math.PI / 2), o.lace ?? o.soleMade ?? o.sole);
+      lace.position.set(c.x, top + rx * 0.08, c.z + rz * at);
+      return lace;
+    });
+    return [lining, edge, tongue, ...laces];
   }
   /** His pair as `o` paints it: the man standing, and everything over the ankle cut away. */
   function pair(o: Outfit) {
