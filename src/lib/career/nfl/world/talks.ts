@@ -16,6 +16,14 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const talkMin = (exp: number, scale: number) =>
   Math.round([885, 1005, 1075, 1145, 1215, 1215, 1215, 1300][clamp(exp, 0, 7)]! * scale);
 
+/**
+ * Where the game pays a starter clearly less than real clubs do, his talks start higher (the franchise keeps its own). Checked
+ * Dec 30, 2026 role by role against average salaries by position at overthecap.com/position/ (left-tackle, right-tackle,
+ * tight-end, running-back and the rest), veterans 26 and up: everywhere else the two are within a fifth, or the game pays more.
+ */
+export const talkLift = (pos: string, ovr: number) =>
+  ovr < 72 || ovr >= 90 ? 1 : pos === "OT" ? 1.35 : pos === "TE" || pos === "RB" ? 1.2 : 1;
+
 /** Whether there is a contract to talk about: his deal has run out, or he is picking among offers. */
 export function talking(w: NflWorld, p: CareerPlayer): boolean {
   const pro = w.pro;
@@ -48,7 +56,9 @@ export function talkOf(
   const pro = w.pro as ProState;
   const save = pro.league;
   const me = leagueMe(save, p) as Player;
-  const price = marketApy(me.p, me.ovr, me.age, me.exp, capScale(save.cap));
+  const price = Math.round(
+    marketApy(me.p, me.ovr, me.age, me.exp, capScale(save.cap)) * talkLift(me.p, me.ovr),
+  );
   const season = save.season;
   const awards = save.awards.filter(
     (a) => a.s === season && a.id === me.id && a.k !== "opow" && a.k !== "dpow" && a.k !== "rpow",

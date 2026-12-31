@@ -87,6 +87,9 @@ export interface Table {
 /** Camp opens after this many waits: nobody is still bidding. */
 export const WAITS = 3;
 const WAIT_COST = 0.9;
+/** Each wait, the chance somebody's starter gets hurt, and what that club then pays against its usual number. */
+const HURT_ODDS = 0.2,
+  HURT_PAYS = 1.35;
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** A number from 0 to 1 that is the same for the same seed and words, on every phone. */
@@ -335,9 +338,31 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
         );
         o.limit *= WAIT_COST;
       }
-      const spare = f.reserve?.find((c) => !seats.some((o) => o.club.t === c.t));
-      if (spare && waited < WAITS && hash(f.seed, "injury", waited) < 0.18)
-        seats.push(seatOf(f, rules, { ...spare, need: 1 }, 1));
+      // (Now and then waiting pays: somebody's starter gets hurt, and that club pays for it. A new one calls, or one at the table comes up.)
+      if (waited < WAITS && hash(f.seed, "injury", waited) < HURT_ODDS) {
+        const spare = f.reserve?.find((c) => !seats.some((o) => o.club.t === c.t));
+        const keen = [...seats].sort((x, y) => y.club.need - x.club.need)[0];
+        if (spare) seats.push(seatOf(f, rules, { ...spare, need: 1, standing: 1 }, HURT_PAYS));
+        else if (keen) {
+          keen.was = keen.terms;
+          keen.terms = legal(
+            {
+              ...keen.terms,
+              perYear: keen.terms.perYear * HURT_PAYS,
+              guaranteed: keen.terms.guaranteed * HURT_PAYS,
+            },
+            rules,
+          );
+          keen.limit = Math.max(keen.limit * HURT_PAYS, keen.terms.perYear);
+        }
+        const t = spare?.t ?? keen?.club.t;
+        if (t !== undefined)
+          answer = {
+            t,
+            outcome: "moved",
+            say: "Our starter just went down. We need you now, and we'll pay for it.",
+          };
+      }
     } else if (a.do === "minimum" && !seats.length) {
       // (No club left at all: the sport finds him one (t -1).)
       const c = f.clubs[0] ?? f.reserve?.[0];

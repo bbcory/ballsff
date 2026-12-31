@@ -92,6 +92,7 @@ const say = (name: string, r: Row) =>
 
 const leagues = Number(process.argv[2] ?? 12);
 const got = new Map<string, Row>();
+const waits = new Map<string, number[]>();
 const row = (k: string) => got.get(k) ?? (got.set(k, blank()), got.get(k)!);
 const p = structuredClone(old["open: nfl traded"]!.player) as CareerPlayer;
 for (let seed = 1; seed <= leagues; seed++) {
@@ -133,8 +134,12 @@ for (let seed = 1; seed <= leagues; seed++) {
       },
     } as unknown as NflWorld;
     const at = talkOf(w, { ...p, wear })!;
+    let asked = 0;
     for (const way of WAYS) {
       const r = play(at, way);
+      const sum = r.got ? total(r.got) : 0;
+      if (way === "agent") asked = r.got?.perYear ?? 0;
+      if (way === "always wait" && asked) waits.set(group, [(waits.get(group)?.[0] ?? 0) + +((r.got?.perYear ?? 0) > asked * 1.02 && sum > 0), (waits.get(group)?.[1] ?? 0) + 1]);
       add(row(`${group}|${way}`), (r.got?.perYear ?? 0) / scale, r.got?.years ?? 0, r.none, r.pulled);
     }
     // Today: his own club's offer or what free agency brings, whichever is more in all.
@@ -145,20 +150,17 @@ for (let seed = 1; seed <= leagues; seed++) {
   }
   console.log(`league ${seed} done`);
 }
-for (const [group, is] of GROUPS) {
+for (const [group] of GROUPS) {
   console.log(`\n${group.toUpperCase()}`);
   for (const way of [...WAYS, "today, best"]) say(way, row(`${group}|${way}`));
-  // Real deals in today's data (the years are the ones still to run, not how long it was signed for).
-  const real = blank();
-  for (const x of pack.players)
-    if (x.k?.real && !x.k.rk && x.p !== "K" && x.p !== "P" && is({ exp: x.exp + 1, age: x.age + 1, ovr: x.ovr }))
-      add(real, x.k.base.reduce((s, b, i) => s + b + (x.k!.pro[i] ?? 0), 0) / x.k.base.length, x.k.base.length, false, false);
-  if (real.n) say("real (data)", real);
+  const w = waits.get(group);
+  if (w) console.log(`  waiting beat the agent's money a year in ${((100 * w[0]!) / w[1]!).toFixed(1)}%`);
 }
 
 // A save from before, with a decision open the old way, finishes under the talks.
 let tried = 0,
-  done = 0;
+  done = 0,
+  kept = 0;
 for (const [name, saved] of Object.entries(old)) {
   if (saved.sport !== "nfl" || !(saved.world as unknown as NflWorld).pro) continue;
   for (const stage of ["asked", "testing", "waited"] as const) {
@@ -189,7 +191,19 @@ for (const [name, saved] of Object.entries(old)) {
     const last: Act[] = talk(at.facts, at.rules, acts).signed ? acts : [{ do: "minimum" }];
     const after = W.act(W.act(now, q, "p:talk", { option: JSON.stringify(last) }).world, q, "p:talk-sign").world;
     if (W.now(after, q).todos.some((t) => t.kind === "contract")) console.log(`  STUCK: ${name}, ${stage}`);
-    else done++;
+    else {
+      done++;
+      // And what he signed is still his once camp has cut the rosters down.
+      const signed = after.pro!.league.players.find((x) => x.id === meId(q))!.t;
+      let next = after;
+      for (let i = 0; i < 3; i++) {
+        const todo = W.now(next, q).todos.find((t) => t.id === "p:camp" || t.id === "p:camp-open");
+        if (!todo) break;
+        next = W.act(next, q, todo.id, { option: "camp" }).world;
+      }
+      if (signed >= 0 && next.pro!.league.players.find((x) => x.id === meId(q))!.t === signed) kept++;
+      else console.log(`  NOT KEPT: ${name}, ${stage}, signed with ${signed}`);
+    }
   }
 }
-console.log(`\nOLD SAVES with an open contract decision: ${done} of ${tried} finished`);
+console.log(`\nOLD SAVES with an open contract decision: ${done} of ${tried} finished, ${kept} still with that team after camp`);
