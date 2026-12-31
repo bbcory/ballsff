@@ -62,7 +62,7 @@ function movesOpened(k: Kit, was: CareerPlayer, is: CareerPlayer): Pick<Out, "mo
   return out.length ? { moves: out } : {};
 }
 
-export const SLOTS = 3;
+export { SLOTS } from "./slots";
 export const tableOf = (k: Kit, p: Pick<CareerPlayer, "pos">) => k.engine.tables[p.pos];
 /** His overall today. Never past what he has earned the right to (math.ts `capOf`). */
 export const ovrOf = (k: Kit, p: CareerPlayer) => Math.min(capOf(p), Math.round(tableOf(k, p) ? overallFor(tableOf(k, p)!, p, p.now) : 0));

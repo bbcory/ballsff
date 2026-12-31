@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { CareerSave, CareerSport } from "@/lib/career/contract";
+import { slotParam } from "@/lib/career/slots";
 import { ovrOf, reply, type Kit } from "@/lib/career/core";
 import { loadKit } from "@/lib/career/kit";
 import { careerDoor, type Kept } from "@/lib/career/door";
@@ -100,7 +101,7 @@ export function useCareer(sport: CareerSport, slot: number): { state: "loading" 
   if (!kit) return { state: "unready", open: null, again };
   return { state: "open", open: { kit, save, set }, again };
 }
-export const slotParam = (sport: CareerSport, slot: number) => `c${sport === "nfl" ? "f" : "b"}${slot}`;
+export { slotParam };
 export function readCareerSlot(p: string): { sport: CareerSport; slot: number } | null {
   const m = /^c([fb])([0-2])$/.exec(p);
   return m ? { sport: m[1] === "f" ? "nfl" : "nba", slot: Number(m[2]) } : null;
