@@ -13,7 +13,7 @@ import { rosterOf } from "@/lib/rebuild/nba/save";
 import { CareerGame, HARDER } from "./game";
 import { Thumb } from "./thumb";
 type A = any; // eslint-disable-line @typescript-eslint/no-explicit-any
-const E = process.env, GAMES = Number(E["GAMES"] ?? 2), RATE = (E["RATE"] ?? "60,90").split(",").map(Number), WHO = (E["WHO"] ?? "PG").split(","), FOES = (E["FOES"] ?? "weak,strong").split(","), LEVELS = (E["LEVELS"] ?? "hs,college,pro").split(",") as Level[], SKILL = Number(E["SKILL"] ?? 0.7);
+const E = process.env, GAMES = Number(E["GAMES"] ?? 12), RATE = (E["RATE"] ?? "60,90").split(",").map(Number), WHO = (E["WHO"] ?? "C").split(","), FOES = (E["FOES"] ?? "weak,strong").split(","), LEVELS = (E["LEVELS"] ?? "hs,college,pro").split(",") as Level[], SKILL = Number(E["SKILL"] ?? 0.7);
 /** The same build, every rating up or down by the same until he is that good. */
 function at(p: CareerPlayer, want: number): CareerPlayer {
   let best = p, off = 99;
@@ -23,12 +23,12 @@ function at(p: CareerPlayer, want: number): CareerPlayer {
 const say = (...x: unknown[]) => { console.log(...x); if (E["OUT"]) appendFileSync(E["OUT"]!, x.join(" ") + "\n"); };
 const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length), top5 = (r: A[]) => mean(r.map((p) => asLeague(p).ovr).sort((a, b) => b - a).slice(0, 5));
 it("item 155, basketball", () => {
-  forceArcade(true); HARDER.on = E["HARD"] === "1";
+  forceArcade(true);
   const k = testKit(), worlds: Record<string, CareerSave> = {};
   for (const pos of WHO) { const s0 = begin(k, { pos: pos as A, build: 1, up: 6 }); worlds[`hs${pos}`] = s0; if (LEVELS.includes("college") || LEVELS.includes("pro")) worlds[`college${pos}`] = run(k, s0, (s) => stageOf(k, s) === "college" && !!(s.world as A).col?.games?.length); if (LEVELS.includes("pro")) worlds[`pro${pos}`] = run(k, worlds[`college${pos}`]!, (s) => { const w = s.world as A; return !!w.pro && !!w.lg?.games?.length && (stageOf(k, s) === "pro" && k.world.now(s.world, s.player).todos.some((t) => t.kind === "game" && t.id !== "sl")) ? true : false; }); }
   say("worlds", Object.entries(worlds).map(([a, s]) => `${a}: ${stageOf(k, s)}`).join(", "));
-  for (const pos of WHO) for (const level of LEVELS) for (const foe of FOES) for (const rate of RATE) {
-    const s = structuredClone(worlds[level + pos]!) as A, w = s.world, p = at(s.player, rate), t: Record<string, number> = { pts: 0, fga: 0, fgm: 0, tpa: 0, tpm: 0, tov: 0, stl: 0, ast: 0, reb: 0, blk: 0, sec: 0, mk: 0, ms: 0, us: 0, them: 0, won: 0 }, str: number[] = [], mates: number[] = [];
+  for (const hard of [false, true]) for (const pos of WHO) for (const level of LEVELS) for (const foe of FOES) for (const rate of RATE) {
+    HARDER.on = hard; const s = structuredClone(worlds[level + pos]!) as A, w = s.world, p = at(s.player, rate), t: Record<string, number> = { pts: 0, fga: 0, fgm: 0, tpa: 0, tpm: 0, tov: 0, stl: 0, ast: 0, reb: 0, blk: 0, sec: 0, mk: 0, ms: 0, us: 0, them: 0, won: 0 }, str: number[] = [], mates: number[] = [];
     for (let g = 0; g < GAMES; g++) {
       let ask: GameAsk;
       if (level === "hs") { const i = g % w.hs.games.length; w.hs.games[i].str = foe === "weak" ? 36 : foe === "strong" ? 64 : 50; ask = hsAsk(w, p, i, "full"); }
@@ -45,6 +45,6 @@ it("item 155, basketball", () => {
       }
       const r = game.result() as A; if (g === 0 && rate === RATE[0]) say("RES", JSON.stringify(r.stats ?? {}).slice(0, 300), JSON.stringify(r.score ?? r.final ?? null)); if (r.won) t.won!++; for (const [a, v] of Object.entries(r.stats ?? {})) t["r_" + a] = (t["r_" + a] ?? 0) + (v as number);
     }
-    const f = (x: number) => (x / GAMES).toFixed(1); say(`HOOPS | ${pos} | ${overall(p)} | ${level} | ${foe} ${mean(str).toFixed(0)} | mates ${mean(mates).toFixed(0)} | won ${t.won}/${GAMES} | hand ${f(t.pts!)} pts ${f(t.fgm!)}/${f(t.fga!)} fg ${f(t.tpm!)}/${f(t.tpa!)} 3 ${f(t.ast!)} ast ${f(t.tov!)} to ${f(t.stl!)} stl ${f(t.reb!)} reb | his man ${t.mk}/${t.mk! + t.ms!} | by hand ${f(t.us!)}:${f(t.them!)} | ${JSON.stringify(Object.fromEntries(Object.entries(t).filter(([a]) => a.startsWith("r_")).map(([a, v]) => [a.slice(2), +f(v)])))}`);
+    const f = (x: number) => (x / GAMES).toFixed(1); say(`HOOPS | ${hard ? "on" : "off"} | ${pos} | ${overall(p)} | ${level} | ${foe} ${mean(str).toFixed(0)} | mates ${mean(mates).toFixed(0)} | won ${t.won}/${GAMES} | hand ${f(t.pts!)} pts ${f(t.fgm!)}/${f(t.fga!)} fg ${f(t.tpm!)}/${f(t.tpa!)} 3 ${f(t.ast!)} ast ${f(t.tov!)} to ${f(t.stl!)} stl ${f(t.reb!)} reb | his man ${t.mk}/${t.mk! + t.ms!} | by hand ${f(t.us!)}:${f(t.them!)} | ${JSON.stringify(Object.fromEntries(Object.entries(t).filter(([a]) => a.startsWith("r_")).map(([a, v]) => [a.slice(2), +f(v)])))}`);
   }
-}, 1_700_000);
+}, 2_400_000);

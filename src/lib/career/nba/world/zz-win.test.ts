@@ -1,4 +1,3 @@
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { it } from "vitest";
 import { forceArcade } from "@/lib/rebuild/arcade";
 import { newCareer, simGame, act } from "../../core";
@@ -11,11 +10,11 @@ import { WIN_JOB_NBA } from "./win-job";
 type A = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const POS = ["PG", "SG", "SF", "PF", "C"] as const;
 
-it("who starts by the end", { timeout: 340_000 }, () => {
+it("who starts by the end", { timeout: 1_500_000 }, () => {
   const k = testKit(); forceArcade(true);
   const top = SCHOOLS.map((s, i) => [s.pr, i] as const).sort((a, b) => b[0] - a[0]).slice(0, 10).map((x) => x[1]);
   const t0 = Date.now();
-  const OUT = process.env["CNT_OUT"]!, done = existsSync(OUT) ? readFileSync(OUT, "utf8").trim().split("\n").length : 0;
+  const done = 0;
   const bases: CareerSave[] = [];
   const baseOf = (i: number): CareerSave => {
     const n = i % 3, pos = POS[[0, 2, 4][n]!]!, seed = 500 + n;
@@ -31,7 +30,7 @@ it("who starts by the end", { timeout: 340_000 }, () => {
     }
     return (bases[n] = base);
   };
-  for (let n = done >> 1; Date.now() - t0 < 270_000; n++) {
+  for (let n = done >> 1; n < 60 && Date.now() - t0 < 1_200_000; n++) {
     const pos = POS[[0, 2, 4][n % 3]!]!, base = structuredClone(baseOf(n));
     (base.world as A).seed += n * 977;
     for (const stars of [3, 5]) for (const on of [true]) {
@@ -49,7 +48,7 @@ it("who starts by the end", { timeout: 340_000 }, () => {
         try { s = todo.kind === "game" ? simGame(k, s, todo.id, { show: true, earn: true }).save : act(k, s, todo.id, todo.options?.length ? { option: todo.options[0].id } : { score: 65 }, { show: true }).save; } catch (e) { console.log("ERR", todo.id, String(e).slice(0, 120)); break; }
       }
       const c = (s.world as A).col, end = c ? collegeRole(s.world as A, s.player) : null;
-      appendFileSync(process.env["CNT_OUT"]!, JSON.stringify({ n, pos, stars, on, ovr: overall(s.player), first, end: end?.starter, share: end?.share, place: end?.place, wk: c?.wk, gs: c?.gs, gp: c?.gp, boost: c?.boost ?? 0, opened: !!c?.opened }) + "\n");
+      console.log("WIN " + JSON.stringify({ n, pos, stars, on, ovr: overall(s.player), first, end: end?.starter, share: end?.share, place: end?.place, wk: c?.wk, gs: c?.gs, gp: c?.gp, boost: c?.boost ?? 0, opened: !!c?.opened }));
     }
   }
 });

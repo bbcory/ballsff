@@ -7,11 +7,11 @@ import { CareerGame } from "./game";
 import { Thumb } from "./thumb";
 type A = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-it("what overtime is by hand in a career", { timeout: 330_000 }, () => {
+it("what overtime is by hand in a career", { timeout: 1_500_000 }, () => {
   forceArcade(true);
   const k = testKit(), s = begin(k, { pos: "PG" as A, build: 1, up: 6 }) as A;
   let found = 0;
-  for (let n = 0; n < 60 && found < 1; n++) {
+  for (let n = 0; n < 200 && found < 3; n++) {
     s.world.hs.games[n % 5].str = 58;
     const ask0 = hsAsk(s.world, s.player, n % 5, "full"), ask = { ...ask0, seed: ask0.seed + n * 131, role: { starter: true, share: 0.7 }, trust: 60 } as A;
     const g = new CareerGame(ask, { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true } as A) as A, rng = makeRng(n);

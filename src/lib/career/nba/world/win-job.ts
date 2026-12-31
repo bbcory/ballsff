@@ -17,7 +17,7 @@ export const MOP_UP = 0.3;
 /** What a good night in mop-up minutes is worth with the coaches (rating points). */
 export const EARNED = { good: 1, great: 2 } as const;
 /** The most such nights can add up to: a top school plays many of them, so without a ceiling everybody would end up starting. */
-export const mostEarned = (stars: number): number => (stars >= 5 ? 6 : stars >= 4 ? 4 : 2);
+export const mostEarned = (stars: number): number => (stars >= 5 ? 6 : stars >= 4 ? 3 : 1);
 
 const dice = (seed: number, key: string) => makeRng(mixSeed(seed, key));
 
@@ -26,7 +26,7 @@ export function campLift(seed: number, key: string, stars: number): number {
   const r = dice(seed, `camp:${key}`).next();
   if (stars >= 5) return r < 0.6 ? 4 : 2;
   if (stars >= 4) return r < 0.25 ? 4 : r < 0.8 ? 2 : 0;
-  return r < 0.25 ? 2 : 0;
+  return r < 0.1 ? 1 : 0;
 }
 
 /** The week the man ahead of him is hurt or benched, if he is at all this season. */
