@@ -1640,8 +1640,8 @@ export function PlayField({
               setReplaying(true);
             }
           }}
-          className={`pointer-events-auto absolute ${arcadeOn() ? "left-[116px] top-[44px]" : "left-3 top-[120px]"} z-20 rounded-full border border-white/20 bg-background/80 px-3 py-1.5 text-xs font-bold backdrop-blur-md`}
-          style={{ marginLeft: "var(--side-l, 0px)" }}
+          className={`pointer-events-auto absolute ${arcadeOn() ? "right-3 top-[46px]" : "left-3 top-[120px]"} z-20 rounded-full border border-white/20 bg-background/80 px-3 py-1.5 text-xs font-bold backdrop-blur-md`}
+          style={arcadeOn() ? { marginRight: "var(--side-r, 0px)" } : { marginLeft: "var(--side-l, 0px)" }}
         >
           {replaying ? "■ Stop replay" : "▶ Replay"}
         </button>
