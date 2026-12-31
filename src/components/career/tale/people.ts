@@ -147,6 +147,13 @@ const picked = () => {
 };
 /** The player himself: as he is in uniform, or away from the game in the clothes picked in the closet. */
 export const mine = (me: CareerPlayer, colors: Colors, street: boolean, seed: number): Drawn => ({ id: "me", model: street ? dressed(me, picked() ? myOutfit() : ownClothes(seed)) : me, colors });
+/** What he pulls on for a night out years later, if he never picked anything in the closet. */
+const JACKET = { top: "jacket", topA: "#242a36", topB: "#c9b182", topP: "plain", low: "jeans", lowA: "#2f3b55", lowB: "#8b919c", hat: "none", hatA: "#242a36", hatB: "#f4f4f0", shoes: "court", shoe: "#f4f4f0", shoeB: "#8b919c", sole: "#f4f4f0" } as Outfit;
+/** Him, years after: his own clothes, and a beard if he never wore one. */
+export const older = (me: CareerPlayer): Drawn => {
+  const beard = me.look.beard.style === "none" ? { style: BEARDS[1]!.v, color: me.look.hair.color } : me.look.beard;
+  return { id: "later", model: dressed({ ...me, num: "", look: { ...me.look, beard } }, picked() ? myOutfit() : JACKET), colors: plain };
+};
 /** A number for a player nobody gave one, never the user's: one that is worn where the user plays. */
 const shirtOf = (w: Someone, me: CareerPlayer) => wearNumber(me.sport, me.pos, "college", new Set([me.num]), w.seed);
 /** The model of somebody who isn't him. `street`: away from the game, so nobody is in a uniform. */

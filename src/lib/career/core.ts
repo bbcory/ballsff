@@ -8,6 +8,9 @@ import { HS_GAMES, SHORT_HS_GAMES } from "./nfl/world/hs-games";
 import { posted } from "./posts";
 import { thin } from "./tale/waiting";
 import { streaksOn, streakWord } from "./hard-truths";
+import { beforeBeats, NUMBER_ASK } from "./before";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { NUMBER } from "./tunnel";
 import { gathered, spread, spreads } from "./tale/gap";
 import { GOAL, GOAL_FANS, type GoalPay } from "./goals";
 import { isPractice, practiceOf, SKIPPED, type Practice } from "./practice";
@@ -128,7 +131,7 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
   for (const a of Object.keys(player.now)) player.now[a] = Math.min(player.now[a]!, player.ceil[a] ?? 99);
   if (player.open) player.base = Math.min(openNorm(t, player.now), (player.norm ?? 95) - 1);
   // (`arrive`: a new career of the open builder has its opening still to come, arrival.tsx. Careers that were running have none.)
-  const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full" };
+  const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full", ...(NUMBER.strict && arcadeOn() ? { strictNumber: true as const } : {}) };
   // The new story runs in careers made with it, from the first day, and starts on its big moments only: more is one tap in the settings.
   // (Each sport's story opens its own door `begin` first: who the rival and the friend are in this career.)
   // (The story's own conditions can only ask a flag.)
@@ -265,6 +268,7 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
   const save = fitLoadouts(k, tell(k, mid, undefined, o?.show, { games: n, when: k.world.now(s.world, s.player).when, ...(final ? { last: taleGame(final) } : {}) }));
   const run = n ? onARun(save) : null;
   if (run) (save.story = run.story), notes.push(run.line);
+  if (o?.show) hearOfHim(k, save);
   if (n > 1) {
     const [was, is] = [ovrOf(k, s.player), ovrOf(k, save.player)];
     notes.push(`${n === 1 ? "A game" : `${n} games`} went by.${is > was ? ` You went from a ${was} to a ${is}.` : ` You're still a ${is}.`}`);
@@ -287,6 +291,14 @@ function onARun(save: CareerSave): { line: string; story: CareerSave["story"] } 
   if (save.storyMode === "off" || !streaksOn(save.world as { hard?: true })) return null;
   const w = streakWord(save.facts, save.story.streak, save.story.cast.parent === "Dad" ? "Dad" : "Mom");
   return w && { line: w.line, story: { ...save.story, streak: w.said } };
+}
+/** The last career's man, heard of (before.ts). Written into the save that is going out. */
+function hearOfHim(k: Kit, save: CareerSave, bigNight = false) {
+  if (!save.before) return;
+  const now = k.world.now(save.world, save.player);
+  const next = beforeBeats(save, { stage: now.stage, when: now.when, team: now.team?.name ?? null }, bigNight);
+  if (next.before) save.before = next.before;
+  save.story = next.story;
 }
 const waitingThin = (k: Kit, s: CareerSave, game: boolean): CareerSave => (s.tale && k.tale ? thin(k.tale, s, k.world.now(s.world, s.player).stage, game) : s);
 const gameAhead = (k: Kit, s: CareerSave): boolean => k.world.now(s.world, s.player).todos.some((t) => t.kind === "game");
@@ -358,6 +370,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   const out = posted(s, save, { ...storyNow(k, save), stage: now.stage, when: now.when, season: now.season }, [...extra, ...step.facts], r);
   const run = onARun(out);
   if (run) (out.story = run.story), notes.push(run.line);
+  if (o?.show) hearOfHim(k, out, r.won && r.grade >= 90);
   return { save: waitingThin(k, tellGear(k, out, notes), true), ...(goalPay ? { goalPay } : {}), ...(o?.show && s.player.climb ? { overall: { from: ovrOf(k, s.player), to: ovrOf(k, save.player), toward: save.player.climb?.f ?? 0 } } : {}), gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes, facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
 }
 export function simGame(k: Kit, s: CareerSave, todo: string, o?: { earn?: boolean; show?: boolean }): Out & { result: GameResult; ask: GameAsk } {
@@ -373,7 +386,8 @@ export function reply(k: Kit, s: CareerSave, id: string, pick?: string): CareerS
     return spread(k.tale, s, answerTale(k.tale, k, gathered(s), id, pick), { games: 0, inSeason: gameAhead(k, s) });
   }
   const a = answer(k.scenes, s.story, id, pick);
-  let p = s.player;
+  // (He took the old man's number.)
+  let p = id === NUMBER_ASK && pick === "wear" && s.before ? { ...s.player, num: s.before.num } : s.player;
   let world = s.world;
   const badgeXp: Record<string, number> = {};
   for (const e of a.effects as Effect[]) {

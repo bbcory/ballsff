@@ -224,6 +224,8 @@ export interface HoopsWorld {
   sight?: true;
   /** The season said to be his last one (late.ts). */
   lastRun?: number;
+  /** The season he was first told his years are running out (late.ts). */
+  warned?: number;
   /** The season his number was last asked about (number-choice.ts). */
   numAsked?: number;
   /** Made with more injuries to him (lib/injuries-more.ts). */

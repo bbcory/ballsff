@@ -15,6 +15,7 @@ import { SportRail } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { SPORTS, type SportKey } from "@/lib/rebuild/app";
 import { teamVars } from "./bits";
+import { beforeBeats, beforeOn, lastBefore } from "@/lib/career/before";
 import { CreatePlayer } from "./create";
 import { ShortCreate, shortMake } from "./short-create";
 import { OpenCreate, writeDraft } from "./open-create";
@@ -67,7 +68,10 @@ export function CareerTab() {
   const open = (slot: number) => void navigate({ to: "/rebuild/$slot", params: { slot: slotParam(sport, slot) }, search: { tab: "hub" } });
   /** Keeps a new player. The spots are read again first, so he never lands on somebody kept since this page opened. */
   const starting = useRef(false);
-  const startHim = async (k: Kit, s: CareerSave) => {
+  const startHim = async (k: Kit, made: CareerSave) => {
+    // (The man retired before him, if this phone has one: he hears of him, the first time at once.)
+    const last = beforeOn() ? lastBefore(made.sport) : null;
+    const s = last ? beforeBeats({ ...made, before: last }, { stage: k.world.now(made.world, made.player).stage, when: k.world.now(made.world, made.player).when, team: null }) : made;
     if (starting.current) return;
     starting.current = true;
     try {
