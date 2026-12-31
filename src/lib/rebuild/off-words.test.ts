@@ -20,6 +20,7 @@ const LIVE: [string, string][] = [
   ["routes/shop.tsx", "!arcadeOn() || await askConfirm"],
   ["lib/dynasty-queries.ts", "if (!arcadeOn()) return d;"],
   ["styles.css", ".rx-card-duel .rx-obj { width: min(66cqw, 78cqh); aspect-ratio: 1; margin: 0 -4.5cqw; }"],
+  ["lib/rebuild/app.ts", '"Aprons, egos and an 82-game grind"'],
 ];
 
 describe("with the new look off, the screens read as live's", () => {
