@@ -32,8 +32,8 @@ export const RUN = {
   wall: { ko: 18, punt: 10 }, behind: 18,
   /** When the lane begins to open, how long that takes, how long it stays, and how wide it is. */
   lane: { from: { ko: 0.7, punt: 0.3 }, takes: 0.6, stays: 2.6, wide: 5 },
-  /** How long a block holds: beside the lane, and anywhere else (from, and up to so much more). */
-  holds: { lane: [2.8, 0.9], other: [0.9, 0.9] },
+  /** How long a block holds: at the lane, on the same half of the field, and on the other one (from, and up to so much more). The other half is where they come free. */
+  holds: { lane: [3.4, 0.9], half: [1.8, 0.9], other: [0.5, 0.9] },
   /** A hand on him this near; and the part of those he runs through. */
   reach: 1.05, slips: 0.1,
   /** A swipe works on a man this far off. It costs him some of his pace, and the next one is this long away. */
@@ -65,7 +65,7 @@ export class ReturnRun {
     this.lane = { side, x: 20 + side * (5.5 + d.next() * 5), y: wall, open: 0 };
     const n = ko ? 9 : 8;
     for (let i = 0; i < n; i++) {
-      const x = 3.5 + (33 * i) / (n - 1) + (d.next() - 0.5) * 1.6, by = Math.abs(x - this.lane.x) < rule.lane.wide / 2 + 3.5, [a, b] = by ? rule.holds.lane : rule.holds.other;
+      const x = 3.5 + (33 * i) / (n - 1) + (d.next() - 0.5) * 1.6, by = Math.abs(x - this.lane.x) < rule.lane.wide / 2 + 3.5, [a, b] = by ? rule.holds.lane : (x - 20) * side > 0 ? rule.holds.half : rule.holds.other;
       this.cover.push({ x, y: wall + 2 + d.next() * 4, vx: 0, vy: 0, held: a + d.next() * b, out: 0, last: false, top: rule.cover[ask.kind] + (d.next() - 0.5) * 0.8, tried: false });
     }
     if (!ko) for (const s of [-1, 1]) this.cover.push({ x: 20 + s * (7 + d.next() * 3), y: 7 + d.next() * 4, vx: 0, vy: 0, held: s === side ? 0.9 + d.next() * 0.8 : 0.1 + d.next() * 0.4, out: 0, last: false, top: 8.7, tried: false });

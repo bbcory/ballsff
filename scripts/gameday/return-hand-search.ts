@@ -3,8 +3,8 @@ import { makeRng } from "@/lib/games/rng";
 import { runBack, RUN, type ThumbKind } from "@/lib/rebuild/play/return-hand";
 const rng = makeRng(Number(process.argv[2] ?? 1)), until = performance.now() + Number(process.argv[3] ?? 60) * 1000;
 type R = typeof RUN;
-const P: [string, number, number][] = [["wk", 14, 22], ["wp", 6, 12], ["behind", 12, 24], ["ck", 7.4, 9], ["cp", 7.4, 9], ["last", 7.2, 9], ["fk", 0.3, 1.2], ["fp", 0.1, 0.7], ["stays", 1.6, 3.6], ["wide", 3.4, 7], ["hl", 1.8, 4], ["ho", 0.4, 2], ["reach", 0.8, 1.1], ["slips", 0.03, 0.25], ["keeps", 0.78, 0.98], ["fools", 0.45, 0.85], ["out", 0.9, 1.9]];
-const rule = (v: Record<string, number>): R => ({ ...RUN, wall: { ko: v["wk"], punt: v["wp"] }, behind: v["behind"], cover: { ko: v["ck"], punt: v["cp"] }, last: v["last"], lane: { ...RUN.lane, from: { ko: v["fk"], punt: v["fp"] }, stays: v["stays"], wide: v["wide"] }, holds: { lane: [v["hl"], 0.9], other: [v["ho"], 0.9] }, reach: v["reach"], slips: v["slips"], juke: { ...RUN.juke, keeps: v["keeps"], fools: v["fools"], out: v["out"] } }) as unknown as R;
+const P: [string, number, number][] = [["wk", 14, 22], ["wp", 6, 12], ["behind", 12, 24], ["ck", 7.4, 9], ["cp", 7.4, 9], ["last", 7.2, 9], ["fk", 0.3, 1.2], ["fp", 0.1, 0.7], ["stays", 1.6, 3.6], ["wide", 3.4, 7], ["hl", 1.8, 4], ["hh", 0.6, 3.4], ["ho", 0.2, 1.6], ["reach", 0.8, 1.1], ["slips", 0.03, 0.25], ["keeps", 0.78, 0.98], ["fools", 0.45, 0.85], ["out", 0.9, 1.9]];
+const rule = (v: Record<string, number>): R => ({ ...RUN, wall: { ko: v["wk"], punt: v["wp"] }, behind: v["behind"], cover: { ko: v["ck"], punt: v["cp"] }, last: v["last"], lane: { ...RUN.lane, from: { ko: v["fk"], punt: v["fp"] }, stays: v["stays"], wide: v["wide"] }, holds: { lane: [v["hl"], 0.9], half: [v["hh"], 0.9], other: [v["ho"], 0.9] }, reach: v["reach"], slips: v["slips"], juke: { ...RUN.juke, keeps: v["keeps"], fools: v["fools"], out: v["out"] } }) as unknown as R;
 // Yards on average and how often all the way (in 100): the league's for an ordinary thumb, five to seven yards more and more often for a very good one.
 const WANT = { ko: { ordinary: [21, 0.45], good: [24, 0.9], best: [27, 1.7] }, punt: { ordinary: [9.5, 1.2], good: [12, 2], best: [15, 3.3] } } as const;
 interface Got { y: number; td: number; right: number; wrong: number; secs: number; low: number; high: number }
@@ -26,6 +26,9 @@ function judge(r: R, n: number, from = 1) {
   return { bad, all };
 }
 let best: { v: Record<string, number>; bad: number }[] = [], n = 0;
+// (Where the search before this one ended.)
+const WAS: Record<string, number> = { wk: 20, wp: 7.9, behind: 22, ck: 7.7, cp: 7.96, last: 8.6, fk: 0.4, fp: 0.34, stays: 2.2, wide: 5, hl: 3.47, hh: 1.6, ho: 0.4, reach: 1, slips: 0.08, keeps: 0.84, fools: 0.55, out: 1.5 };
+for (let i = 0; i < 6; i++) best.push({ v: WAS, bad: 1e6 });
 while (performance.now() < until) {
   const base = best.length > 5 && rng.next() < 0.85 ? best[Math.floor(rng.next() ** 2 * best.length)]!.v : null, v: Record<string, number> = {};
   const wide = 0.04 + rng.next() * 0.2;
