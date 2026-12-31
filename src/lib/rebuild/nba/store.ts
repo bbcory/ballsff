@@ -4,6 +4,7 @@
  * football's saves or the store's version changes. Browser only.
  */
 import { fitNumbers } from "./nums";
+import { arcadeOn } from "../arcade";
 import { nbaBiosUrl, nbaPackUrl, NBA_PACK_VERSION, type NbaBios, type NbaPack } from "./pack";
 import { recordOf } from "./league";
 import { mendCoachNames } from "./people";
@@ -117,6 +118,27 @@ export function loadNbaPack(): Promise<NbaPack> {
       });
   }
   return packPromise;
+}
+
+/**
+ * The overalls made over (scripts/rebuild-data/nba-rate.ts), tried out on the word "ratings": `?ratings=2` turns them
+ * on for this browser, `?ratings=1` off again, new look only. For a new franchise alone: Play Now, online, ranked and
+ * the saves already made keep the file they have.
+ */
+function newRatings(): boolean {
+  if (!arcadeOn()) return false;
+  try {
+    const q = new URLSearchParams(window.location.search).get("ratings");
+    if (q === "1" || q === "2") window.localStorage.setItem("bb-ratings", q);
+    return window.localStorage.getItem("bb-ratings") === "2";
+  } catch {
+    return false;
+  }
+}
+/** The pack a new franchise starts from. */
+export function loadNewFranchisePack(): Promise<NbaPack> {
+  if (!newRatings()) return loadNbaPack();
+  return fetch(nbaPackUrl(2)).then((r) => (r.ok ? (r.json() as Promise<NbaPack>) : loadNbaPack()));
 }
 
 let biosPromise: Promise<NbaBios> | null = null;
