@@ -201,6 +201,8 @@ export interface RoomOptions {
   make: boolean;
   /** The computer team to begin with (the leader's). */
   foe: string;
+  /** Fewer people than the room would hold (the City's first try: two, city-friends.ts CITY_LIMIT). */
+  most?: number;
 }
 
 export class ParkRoom {
@@ -236,6 +238,7 @@ export class ParkRoom {
   /** Who made the last game: only that phone's word says how it ended. */
   private madeBy = "";
   private versus = false;
+  private readonly most: number;
   private lateSaid = -1e9;
   /** A game has been played in this room and this phone is back from it. */
   private played = false;
@@ -271,6 +274,7 @@ export class ParkRoom {
     this.leader = o.make;
     this.wire = o.wire;
     this.foe = o.foe;
+    this.most = o.most ?? Infinity;
     if (isFoot(o.foe)) this.versus = true;
     this.channel = roomChannel(o.code);
     if (this.leader) {
@@ -521,7 +525,7 @@ export class ParkRoom {
   }
   /** How many people the room holds: one squad, or two. */
   private get room(): number {
-    return holds(this.foe, this.versus);
+    return Math.min(this.most, holds(this.foe, this.versus));
   }
   private on(side: 0 | 1): Member[] {
     return this.members.filter((m) => (m.side ?? 0) === side);
@@ -778,7 +782,7 @@ export class ParkRoom {
     const list = Array.isArray(m["m"]) ? m["m"] : null;
     const foe = text(m["f"], 40);
     const versus = m["p"] === 1;
-    const room = foe ? holds(foe, versus) : 0;
+    const room = foe ? Math.min(this.most, holds(foe, versus)) : 0;
     if (!list || !foe || list.length < 1 || list.length > room) return;
     const members: Member[] = [];
     for (const x of list) {

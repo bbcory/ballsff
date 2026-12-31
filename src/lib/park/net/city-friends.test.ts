@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { myOutfit } from "@/components/park/clothes/mine";
 import { makeRng } from "@/lib/games/rng";
-import { bothTeams, picksOne, CITY_FRIENDS, cleanGate, cleanSay, cleanThem, friendsOn, GATE, gateHear, gateNow, noGate, SAYS, seatOf, testWire, walkingFrom } from "./city-friends";
+import { bothTeams, CITY_LIMIT, usedOn, picksOne, CITY_FRIENDS, cleanGate, cleanSay, cleanThem, friendsOn, GATE, gateHear, gateNow, noGate, SAYS, seatOf, testWire, walkingFrom } from "./city-friends";
 import { PretendLine } from "./line";
 import { CITY_ROOM, ParkRoom } from "./room";
 
@@ -120,5 +120,24 @@ describe("the City with a friend", () => {
     expect(rooms[0]!.state().members.map((m) => m.id).sort()).toEqual(["id0", "id1", "id3"]);
     expect(rooms[1]!.state().members).toHaveLength(3);
     expect(rooms[2]!.state()).toMatchObject({ at: "gone", removed: true });
+  });
+});
+
+describe("the stop on what the City with a friend can cost", () => {
+  it("counts a day's time, and starts again the next day", () => {
+    expect(usedOn(null, "Thu")).toBe(0);
+    expect(usedOn("Thu|5000", "Thu")).toBe(5000);
+    expect(usedOn("Wed|5000", "Thu")).toBe(0);
+    expect(usedOn("Thu|x", "Thu")).toBe(0);
+    expect(CITY_LIMIT.ms).toBe(2_400_000);
+  });
+  it("lets two phones on a street and tells a third it is full", () => {
+    const line = new PretendLine(makeRng(3), { ms: 75, lost: 0 });
+    const rooms = [0, 1, 2].map((k) => new ParkRoom({ wire: line.wire(k), code: "HOOPS", me: { id: `id${k}`, name: `P${k}` }, make: k === 0, foe: CITY_ROOM, most: CITY_LIMIT.phones }));
+    for (let now = 0; now < 4000; now += 100) {
+      line.advance(now);
+      for (const r of rooms.slice(0, now < 2000 ? 2 : 3)) r.tick(now);
+    }
+    expect(rooms.map((r) => r.state().at)).toEqual(["in", "in", "full"]);
   });
 });

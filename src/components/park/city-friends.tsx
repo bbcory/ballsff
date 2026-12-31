@@ -7,9 +7,26 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { takeCityInvite } from "@/lib/city/friends-invite";
-import { bothTeams, cleanGate, GATE, gateChannel, gateHear, gateNow, GATES, noGate, picksOne, SAY_EVERY, SAYS, seatOf, testWire, walkingFrom, type Gate, type GateName, type Walking } from "@/lib/park/net/city-friends";
+import { bothTeams, CITY_LIMIT, CITY_OVER, cleanGate, GATE, gateChannel, gateHear, gateNow, GATES, noGate, picksOne, SAY_EVERY, SAYS, seatOf, testWire, usedOn, walkingFrom, type Gate, type GateName, type Walking } from "@/lib/park/net/city-friends";
 import { CITY_ROOM, cleanCode, newCode, ParkRoom, ROOM, shownNames, type RoomState } from "@/lib/park/net/room";
 import { supabaseWire } from "@/lib/park/net/supabase-wire";
+
+/** Today's time with a friend on this phone (CITY_LIMIT), kept even where the phone keeps nothing. */
+let kept: string | null = null;
+const spent = (add = 0): number => {
+  const day = new Date().toDateString();
+  try {
+    kept = localStorage.getItem(CITY_LIMIT.key) ?? kept;
+  } catch { /* storage off */ }
+  const used = usedOn(kept, day) + add;
+  if (add) {
+    kept = `${day}|${used}`;
+    try {
+      localStorage.setItem(CITY_LIMIT.key, kept);
+    } catch { /* storage off */ }
+  }
+  return used;
+};
 
 /** (Fetched only when somebody opens it.) */
 const CityInvite = lazy(() => import("@/components/park/city-invite").then((m) => ({ default: m.CityInvite })));
@@ -48,6 +65,8 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
   const [lines, setLines] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [inviting, setInviting] = useState(false);
+  const [over, setOver] = useState(() => spent() >= CITY_LIMIT.ms);
+  const counted = useRef(0);
 
   /** What the town is told, only when it changes. */
   const tell = useCallback(
@@ -118,10 +137,12 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
     if (room.current) tell(room.current.state());
   };
   const enter = (code: string, make: boolean) => {
+    if (spent() >= CITY_LIMIT.ms) return setOver(true);
+    counted.current = performance.now();
     hush();
     room.current?.close();
     wire.current ??= testWire(supabaseWire());
-    room.current = new ParkRoom({ wire: wire.current, code, me: { id: me.current, name: name.trim() || "Player" }, make, foe: CITY_ROOM });
+    room.current = new ParkRoom({ wire: wire.current, code, me: { id: me.current, name: name.trim() || "Player" }, make, foe: CITY_ROOM, most: CITY_LIMIT.phones });
     setSt(room.current.state());
   };
   const leave = () => {
@@ -139,7 +160,17 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
     const id = window.setInterval(() => {
       const r = room.current;
       if (!r) return;
-      r.tick(performance.now());
+      // (A phone that was asleep said nothing: that gap isn't counted.)
+      const now = performance.now(), add = now - counted.current;
+      if (add >= 1000) {
+        counted.current = now;
+        if (spent(add < ROOM.slept ? add : 0) >= CITY_LIMIT.ms) {
+          setOver(true);
+          setOpen(false);
+          return leave();
+        }
+      }
+      r.tick(now);
       const s = r.state();
       // (The code was somebody's already: another, without a word.)
       if (s.at === "taken") return enter(newCode(), true);
@@ -197,9 +228,14 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
       </div>
     )}
     <div className="absolute right-[calc(env(safe-area-inset-right)+12px)] top-[calc(var(--safe-top,0px)+12px)] flex flex-col items-end gap-2">
-      <Button type="button" variant="outline" className="h-11 rounded-full bg-background/80" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <Button type="button" variant="outline" className="h-11 rounded-full bg-background/80" aria-expanded={open && !over} disabled={over} onClick={() => setOpen((o) => !o)}>
         {st?.at === "in" ? `With a friend · ${st.code}` : "Friend"}
       </Button>
+      {over && (
+        <p role="status" className="w-60 rounded-lg border border-border bg-background p-2 text-sm">
+          {CITY_OVER}
+        </p>
+      )}
       {others.length > 0 && !open && (
         <Button type="button" variant="outline" className="h-11 rounded-full bg-background/80" aria-expanded={lines} onClick={() => setLines((o) => !o)}>
           Say
@@ -214,7 +250,7 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
           ))}
         </div>
       )}
-      {open && (
+      {open && !over && (
         <div className="max-h-[70dvh] w-64 space-y-3 overflow-y-auto rounded-lg border border-border bg-background p-3 text-sm">
           {st?.at === "in" ? (
             <>
@@ -240,14 +276,14 @@ export function CityFriends({ name, walk, hidden, goIn }: { name: string; walk: 
                 ))}
               </ul>
               {st.members.length < 2 && <p className="text-muted-foreground">Invite a friend, or give them the code.</p>}
-              {st.members.length < ROOM.city && (
+              {st.members.length < CITY_LIMIT.phones && (
                 <>
                   <Button type="button" variant="outline" className="w-full" aria-expanded={inviting} onClick={() => setInviting((o) => !o)}>
                     Invite
                   </Button>
                   {inviting && (
                     <Suspense fallback={<p role="status">Getting your friends</p>}>
-                      <CityInvite code={st.code} room={ROOM.city - st.members.length} />
+                      <CityInvite code={st.code} room={CITY_LIMIT.phones - st.members.length} />
                     </Suspense>
                   )}
                 </>
