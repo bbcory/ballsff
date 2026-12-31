@@ -1324,6 +1324,11 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       if (crown && feet) [taken[0], taken[1]] = around(crown, feet) as [Box, Box];
       // (Nor on the arch that names the streets: name-signs.ts.)
       const boards = signBoxes("coral", (x, y, z) => now.screen(x, y, z));
+      // (Nor on the word at the top that says where the games are.)
+      if (lost) {
+        const r = sign.getBoundingClientRect();
+        boards.push([r.left, r.top, r.right, r.bottom]);
+      }
       const head = top?.[1] ?? p[1] - 30;
       taken.push(b.at(p, head, signs?.[1] ?? 0, [...taken, faceBox(p, head)], boards));
     }
