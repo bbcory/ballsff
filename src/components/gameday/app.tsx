@@ -136,10 +136,10 @@ export function useGameday({ sport: want, onSport, onTab }: { sport?: string | u
         )}
       </Suspense>
   );
-  const join = (c: string, team: number) => void enter(() => gamedayJoin({ data: { code: c, team } }));
+  const join = (c: string, team: number) => void enter(() => gamedayJoin({ data: { code: c, team, can: ["pass"] } }));
   const make = (team: number, invite?: string) =>
     void enter(async () => {
-      const r = await gamedayMake({ data: { sport, team } });
+      const r = await gamedayMake({ data: { sport, team, can: ["pass"] } });
       if (invite && r.status === "lobby") await gamedayInvite({ data: { id: r.id, user: invite } });
       return r;
     });
