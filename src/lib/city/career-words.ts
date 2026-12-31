@@ -3,6 +3,7 @@
  * newsstand. Words only, read from a save. Nothing is said that the save doesn't know: a line that needs the score waits for one.
  */
 import type { CareerSave } from "@/lib/career/contract";
+import { cityKnows, movedOn } from "./city-knows";
 import { frontPage, PAPER, type FrontPage, type NewsFact } from "./newsstand";
 
 export interface LastNight {
@@ -26,6 +27,8 @@ export function lastNight(save: Save | null | undefined): LastNight | null {
   if (!save || !name) return null;
   const who = { name, sport: save.sport as "nba" | "nfl" }, at = `${save.sport}:${save.slot}`;
   const g = save.story.last;
+  // (345: once his life has moved past that game, nobody shouts its score at him, and the newsstand drops it.)
+  if (cityKnows() && movedOn(save.facts, g?.at)) return null;
   if (g) return { ...who, won: g.won, key: `${at}:${g.at}`, score: g.score, stats: g.stats, stage: g.stage, ...(g.foe ? { foe: g.foe } : {}), ...(g.started !== undefined ? { started: g.started } : {}) };
   // (A career from before the last game was kept: only that he won or lost.)
   for (let i = save.facts.length - 1; i >= 0; i--) {

@@ -3,6 +3,7 @@
  * nothing here draws, and nothing is written back. No career (or its story switched off): null, and the street is as it was.
  */
 import type { CareerSave } from "@/lib/career/contract";
+import { cityKnows, stale } from "./city-knows";
 
 export interface FromHome {
   /** "Mom" or "Dad", as the career has it. */
@@ -23,8 +24,19 @@ export function fromHome(save: Save | null | undefined): FromHome | null {
   const friend = (told?.["tay"]?.name || told?.["friend"]?.name || save.story.cast.friend || "").split(" ")[0] || "Somebody from school";
   const said = (pass: string, tap: string): FromHome => ({ name, pass, tap });
 
+  const knows = cityKnows();
   for (let i = save.facts.length - 1; i >= 0; i--) {
     const f = save.facts[i]!;
+    // (345: last season's news is not said as today's. Being done is the one thing that stays.)
+    if (knows && stale(save.facts, f)) break;
+    if (knows && f.k === "retire") return said("You're done, huh.", "Okay. Come by Sunday and tell me all of it, start to end. I've got nowhere to be.");
+    if (knows && f.k === "title") return said("You won the whole thing!", `I was yelling before it was over. ${friend} says I scared the dog next door.`);
+    if (knows && f.k === "award") return said("I saw the trophy.", "Where are you putting it? I already cleared a spot, just in case.");
+    if (knows && f.k === "injury") return said("How's it feeling?", "Don't tell me it's fine. Tell me what the doctor said, and then we'll eat.");
+    if (knows && f.k === "benched") return said("Heard you're sitting.", "That's hard, I know it is. Keep showing up. You want to talk, or you want food?");
+    if (knows && f.k === "starter") return said("You're starting!", `I told ${friend} before you could, sorry. I couldn't hold it.`);
+    if (knows && f.k === "freeagent") return said("Any calls yet?", "Somebody's going to call. You've got a bed here till they do.");
+    if (knows && f.k === "team") return said("You found a team.", "Good. Text me when you get there, and find somewhere decent to eat.");
     if (f.k === "game.win") return said("Heard you won.", `${friend} came running over to tell me. I had it on already, but I let ${friend} tell it anyway.`);
     if (f.k === "game.loss") return said("Heard about the game.", `${friend} asked how you're doing. I said go ask. You eat anything yet?`);
     if (f.k === "commit") {
