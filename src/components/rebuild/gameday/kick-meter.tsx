@@ -20,7 +20,8 @@ import { HOLDER_FACES, holderSpot, kickerSpot } from "./kick-team";
 import { kickUnit } from "./kick-unit";
 import { want } from "@/components/rebuild/athlete/packs";
 import { pullClock } from "./pull-clock";
-import { isPaused, isSideways } from "./sideways";
+import { startUp } from "@/lib/rebuild/start-load";
+import { isPaused, isSideways, standsStill } from "./sideways";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { Stage } from "./stage3d";
 import { sfx, unlockGameSound } from "./sound";
@@ -148,6 +149,7 @@ function Meter({
   const has3d = !!scene;
   // (By hand nobody pulls before he sees what he kicks at: a game opened right at a kick was black while the stadium loaded. No field on this phone, or it never comes: the pull all the same.)
   const [there, setThere] = useState(!byHand || !has3d);
+  useEffect(() => void (there && byHand && startUp()), [there, byHand]);
   /** It takes long enough to say so. (Between two downs it is there at once, and the word only flashed.) */
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -205,7 +207,7 @@ function Meter({
         const real = Math.max(0, Math.min(0.1, (now - prev) / 1000)), slow = pulls(real);
         prev = now;
         // (Alone, the pause menu stops it, the ball in the air too.)
-        if (byHand && isPaused()) return hushKick();
+        if (byHand && standsStill(st.up)) return hushKick();
         // (The run-up keeps to the ring's clock: in a stutter both wait.)
         const dt = wound.current && woundAt < RING.time + RING.over ? slow : real;
         clock += dt;

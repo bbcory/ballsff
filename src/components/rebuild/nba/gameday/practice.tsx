@@ -316,6 +316,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const hide = !!online?.quiet;
   const [pack, setPack] = useState<NbaPack | null>(null);
   const [failed, setFailed] = useState(false);
+  // (Nothing more will come: the scene in front of it opens, or he couldn't see why, nor press Try again.)
+  useEffect(() => void (failed && startUp()), [failed]);
   /** New look: Try again after it couldn't load, where he is. */
   const [tries, setTries] = useState(0);
   const [pick, setPick] = useState(0);
@@ -784,6 +786,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const checkWas = useRef(false);
   const callWas = useRef(0);
   const flatRef = useRef(false);
+  /** The court that has been drawn at least once. */
+  const drew = useRef<unknown>(null);
   flatRef.current = no3d;
   const gearRef = useRef(false);
   // (Halftime: the game stands until he has seen the card.)
@@ -1003,7 +1007,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       }
       // The first time a place is opened its paints are built before anything is drawn: the game waits, the page doesn't freeze.
       if (c && !c.built(s, kits)) return startStep(0.7);
-      if (c || flatRef.current) startUp();
+      // (Said a picture late: the first one is still to be drawn here, and that is the longest of all. Only after it is there something to see.)
+      if (flatRef.current || (c && drew.current === c)) startUp();
+      drew.current = c;
       if (c && shownCourt.current !== c) {
         shownCourt.current = c;
         setUp(true);

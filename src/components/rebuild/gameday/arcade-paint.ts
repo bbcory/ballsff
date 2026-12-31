@@ -84,7 +84,9 @@ export function teamsOf(kit: Kit): Teams {
       .map((w) => w[0] ?? "")
       .join("")
       .slice(0, 3) || "BB";
-  const [mine, theirs] = [kit.abs?.[0] ?? ab(nearName), kit.abs?.[1] ?? ab(farName)];
+  // (`swap`: you're the defense. The names and colors follow the end zones, the letters don't: yours come first as ever.)
+  const abs = kit.swap ? [kit.abs?.[1], kit.abs?.[0]] : kit.abs;
+  const [mine, theirs] = [abs?.[0] ?? ab(nearName), abs?.[1] ?? ab(farName)];
   return {
     home: punch(home),
     home2,
@@ -1085,6 +1087,8 @@ export function paintScreens(t: Teams): HTMLCanvasElement {
   const [home, away, accent] = [css(t.home), css(t.away), css(t.home2)];
   const DARK = "#0c1030";
   const ink = (bg: THREE.Color) => (lumOf(bg) > 0.62 ? DARK : "#ffffff");
+  /** Round the letters: never dark round dark ones, or a light team's letters run into one dark patch. */
+  const rim = (bg: THREE.Color) => (ink(bg) === DARK ? "#ffffff" : DARK);
   const slab = (x0: number, x1: number, y: number, h: number, lean: number, fill: string) => {
     c.fillStyle = fill;
     c.beginPath();
@@ -1163,7 +1167,7 @@ export function paintScreens(t: Teams): HTMLCanvasElement {
       y + 26 + h * 0.2,
       { tall: h * 0.29, max: w * 0.76, lean: 0.16, heavy: 1.7 },
       [
-        [DARK, 9, 6, 7],
+        [rim(t.home), 9, 6, 7],
         [ink(t.home), 0],
       ],
     );
@@ -1174,7 +1178,7 @@ export function paintScreens(t: Teams): HTMLCanvasElement {
       y + h * 0.765,
       { tall: h * 0.29, max: w * 0.76, lean: 0.16, heavy: 1.7 },
       [
-        [DARK, 9, 6, 7],
+        [rim(t.away), 9, 6, 7],
         [ink(t.away), 0],
       ],
     );
@@ -1201,7 +1205,7 @@ export function paintScreens(t: Teams): HTMLCanvasElement {
       c.lineTo(x + w / 2 + Math.cos(a + 0.35) * 700, y + h / 2 + Math.sin(a + 0.35) * 700);
       c.fill();
     }
-    const e = lumOf(edge) > 0.9 ? DARK : css(edge);
+    const e = ink(bg) === DARK ? (lumOf(edge) > 0.45 ? css(edge) : "#ffffff") : lumOf(edge) > 0.9 ? DARK : css(edge);
     blockText(
       c,
       mark,

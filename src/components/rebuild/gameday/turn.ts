@@ -102,9 +102,11 @@ export function askTilt() {
  * Whether iPhone would still have to ask. (Called outside a tap: where he said yes before it answers yes without a question, and only where it would have
  * to show one it refuses. So nothing is ever shown by this.)
  */
+/** Known at once, without asking the phone: there is nothing to ask. */
+export const tiltSettled = (): boolean => asked || !asks()?.requestPermission || !arcadeOn() || !read().auto || !!read().no;
 export async function tiltOpen(): Promise<boolean> {
   const d = asks();
-  if (asked || !d?.requestPermission || !arcadeOn() || !read().auto || read().no) return false;
+  if (tiltSettled() || !d?.requestPermission) return false;
   try {
     const r = await d.requestPermission();
     asked = true;

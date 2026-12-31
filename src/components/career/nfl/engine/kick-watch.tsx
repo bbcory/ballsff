@@ -9,7 +9,7 @@ import type { Kick } from "@/lib/career/nfl/engine/kicks";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { Kit } from "@/components/rebuild/gameday/draw";
 import { kickUnit } from "@/components/rebuild/gameday/kick-unit";
-import { isPaused } from "@/components/rebuild/gameday/sideways";
+import { standsStill } from "@/components/rebuild/gameday/sideways";
 import { cue, planReturn, returnStep, SET, type Man, type ReturnKick, type Told } from "@/components/rebuild/gameday/kick-return";
 import { breaksDown } from "@/components/rebuild/gameday/kick-cover";
 import { KickTalk } from "@/components/rebuild/gameday/kick-talk";
@@ -93,7 +93,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
       raf = requestAnimationFrame(loop);
       const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
       prev = now;
-      if (isPaused()) return hushKick();
+      if (standsStill(!!st?.up)) return hushKick();
       all += dt;
       if (st?.up || all > 5) t += dt;
       const k = Math.max(0, Math.min(1, (t - wait - 0.22) / dur));

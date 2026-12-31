@@ -230,7 +230,7 @@ export function basketballShow(sim: HoopSim, quarter?: number): HoopShot[] {
   const world = (x: number, y: number, up_: number): [number, number, number] => (flip ? [CX - x, up_, CT.len - y] : [x - CX, up_, y]);
   // From high over the winner's shoulder, where the circle is a circle; and up into the rafters, to the very place the game's own
   // opening comes down from, by when everybody is where it finds him.
-  const eye = { from: [CX - 22, 26, CY + 34] as const, to: [CX - 44, 38, CY + 52] as const };
+  const eye = { from: [CX - 24.6, 28.9, CY + 37.7] as const, to: [CX - 44, 38, CY + 52] as const };
   const touch = { x: CX - 0.35, y: CY, z: feet(sim.ents[up]!) * 1.19 + 2.43 };
   const jump: HoopShot = {
     T: T3,

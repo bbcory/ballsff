@@ -35,6 +35,7 @@ import { ParkSide } from "@/components/park/menu/park-side";
 import { useYou, YouCard } from "@/components/park/you";
 import { hoopTips } from "@/components/rebuild/gameday/loading-tip";
 import { gameBack, gameNext, gameStart } from "@/components/rebuild/start";
+import { startUp } from "@/lib/rebuild/start-load";
 import { parkStart } from "@/components/rebuild/start/plain";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
@@ -176,17 +177,21 @@ export function ParkDoor({ at, onDone }: { at: "gym" | "shore"; onDone: () => vo
   useParkClothes();
   const { you } = useYou("nba");
   const [go, setGo] = useState<{ foe: string; men: PPlayer[]; you: number | null; from: (ParkSave & { seed: number }) | null } | null>(null);
+  const began = useRef<"" | "door" | "game">("");
   const enter = useCallback(
     (foe: string, slot: number | null, from: (ParkSave & { seed: number }) | null) =>
       void parkSquadFor(slot)
         .catch(() => parkSquadFor(null))
-        .then((men) => setGo({ foe, men, you: slot, from })),
+        .then((men) => {
+          const open = began.current === "game" ? gameNext : gameStart;
+          began.current = "game";
+          open(startOf(foe), () => setGo({ foe, men, you: slot, from }));
+        }),
     [],
   );
-  const began = useRef(false);
   useEffect(() => {
     if (began.current) return;
-    began.current = true;
+    began.current = "door";
     const cut = cutHere(at);
     if (cut) return enter(cut.foe, cut.you ?? null, { ...cut.save, seed: cut.seed });
     const foe = at === "gym" ? GYM : upAtShore().id;
@@ -195,7 +200,7 @@ export function ParkDoor({ at, onDone }: { at: "gym" | "shore"; onDone: () => vo
     enter(foe, you, null);
   }, [at, enter, you]);
   const next = (id: string) => (dropCutOff(phone()), keepLast(phone(), id), enter(id, go?.you ?? null, null));
-  return go && <Gated key={go.foe} foe={go.foe} court={at} men={go.men} you={go.you} from={go.from} onDone={onDone} onNext={next} />;
+  return go && <Gated key={go.foe} foe={go.foe} court={at} men={go.men} you={go.you} from={go.from} onDone={() => gameBack(onDone)} onNext={next} />;
 }
 
 export function ParkPlay({ onClose }: { onClose: () => void }) {
@@ -268,7 +273,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     opens.current = true;
     aheadRef.current();
     const slot = row?.game ? row.game.you : you, squad = parkSquadFor(slot).catch(() => parkSquadFor(null)), man = row?.game ? oneMan(row.game.number) : (next1 ?? oneMan(1));
-    gameStart(parkStart("nba", { ...man.team, name: man.player.n, line: habitOfHis(man.habit) }, { head: "The Cage", me: "You", line: "First to 7", tips: ["hoops"] }), () =>
+    gameStart(cageStart(man), () =>
       void squad.then((squad) => {
         opens.current = false;
         setOne({ me: squad[0]!, you: slot });
@@ -281,7 +286,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     aheadRef.current();
     const squad = parkSquadFor(slot).catch(() => parkSquadFor(null));
     // (From one game to the next he holds it sideways already.)
-    (foe ? gameNext : gameStart)(id === GYM ? GYM_START : parkStart("nba", parkTeam(id), { line: parkTeam(id).weakness, tips: hoopTips({ men: 3, park: true, swipes: false }) }), () =>
+    (foe ? gameNext : gameStart)(startOf(id), () =>
       void squad.then((squad) => {
         opens.current = false;
         setMen(squad);
@@ -418,6 +423,9 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   );
 }
 
+const startOf = (id: string) => (id === GYM ? GYM_START : parkStart("nba", parkTeam(id), { line: parkTeam(id).weakness, tips: hoopTips({ men: 3, park: true, swipes: false }) }));
+/** The Cage against the next man of the row (also from the City's gate). */
+export const cageStart = (man: ReturnType<typeof oneMan>) => parkStart("nba", { ...man.team, name: man.player.n, line: habitOfHis(man.habit) }, { head: "The Cage", me: "You", line: "First to 7", tips: ["hoops"] });
 const GYM_START = parkStart("nba", { ab: "GYM", c: "#8a4b1f", c2: "#f3d9a4", name: "The Old Gym" }, { head: "Five on five", line: "First to 21, winners stay on", tips: ["hoops", "mates"] });
 const CAGE_TWO = parkStart("nba", { ab: "2v2", c: "#2b3240", c2: "#ffd21f", name: "The Cage" }, { head: "Two on two", line: "First to 11", tips: ["hoops", "mates"] });
 const wonThere = (n: number) =>
@@ -433,6 +441,8 @@ function theirCourt(foe: string, court: Place) {
 function Gated(props: Parameters<typeof Game>[0]) {
   const [ask, setAsk] = useState(() => (props.foe === GYM && !props.from && arcadeOn() ? cutGym(phone()) : null));
   const [carried, setCarried] = useState<Parameters<typeof Game>[0] | null>(null);
+  // (The question stands in place of the game: the start scene in front of it is told, or it would wait out its cap over the question.)
+  useEffect(() => void (ask && startUp()), [ask]);
   if (ask)
     return (
       <GymCarry

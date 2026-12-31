@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cornersAt, objectAt, sizeOf, spotOf, T, WORDS } from "./plan";
+import { cornersAt, lettersOf, objectAt, sizeOf, spotOf, T, WORDS } from "./plan";
 
 const PHONES = [[390, 844], [375, 667], [320, 568], [360, 740], [430, 932], [820, 1180]] as const;
 
@@ -36,6 +36,16 @@ describe("the start of a game", () => {
           }
           expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.half + b.half);
         }
+  });
+  it("every school's letters fit their badge, wide ones too", () => {
+    // (How wide the letters of that face are, of their size: the W is the widest.)
+    const wide = (c: string) => (c === "W" || c === "M" ? 0.78 : c === "I" || c === "1" ? 0.32 : 0.56);
+    for (const ab of ["NR", "LAK", "WWW", "TOWN", "MHSW", "WOMAN", "WESTMN", "MIDTOWN", "Longlastname"]) {
+      const { text, size } = lettersOf(ab);
+      expect([...text.toUpperCase()].reduce((n, c) => n + wide(c), 0) * size, ab).toBeLessThan(text.length > 3 && /^[WM]+$/.test(text) ? 6.2 : 5.9);
+    }
+    expect(lettersOf("LAK").size).toBe(2.5);
+    expect(lettersOf("TOWN").size).toBeLessThan(2);
   });
   it("on a screen that lies already nothing turns", () => expect(spotOf({ w: 844, h: 390 }, true, true, 1)).toEqual(spotOf({ w: 844, h: 390 }, true, false, 1)));
   it("somebody who knows it is in the game a second and a half after the tap", () => expect(T.in + T.turn + T.open).toBeLessThanOrEqual(1500));

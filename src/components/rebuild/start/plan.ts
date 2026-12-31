@@ -68,6 +68,12 @@ export function cornersAt(r: Room, first: boolean, way: Way, k: number, grow = 1
   });
 }
 
+/** A school's letters in its badge: what stands there (a player without a team has only his name: its first three), and how big, in tenths of the team's square. Its frame leaves 4.9. */
+export function lettersOf(ab: string): { text: string; size: number } {
+  const text = ab.length > 7 ? ab.slice(0, 3) : ab;
+  return { text, size: Math.round(Math.min(2.5, 4.6 / (Math.max(1, text.length) * 0.6)) * 100) / 100 };
+}
+
 const KEY = "bb.start.v1";
 export function startsSeen(): number {
   try {

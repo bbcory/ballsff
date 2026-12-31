@@ -23,7 +23,8 @@ import { kickSet, type KickSet } from "./kick-set";
 import { FOOT_AT, kickerSpot } from "./kick-team";
 import { kickUnit } from "./kick-unit";
 import { pullClock } from "./pull-clock";
-import { isPaused } from "./sideways";
+import { startUp } from "@/lib/rebuild/start-load";
+import { standsStill } from "./sideways";
 import type { Stage } from "./stage3d";
 
 export type KickoffWay = "deep" | "squib" | "onside";
@@ -90,6 +91,7 @@ function Kickoff({ kit, who, kpw, onDone, onRest, way, onWay, onLost }: Props & 
   const [step, setStep] = useState<"pull" | "air">("pull"), [call, setCall] = useState<string | null>(null);
   // (Nobody pulls before he sees what he kicks at: see kick-meter.tsx.)
   const [there, setThere] = useState(false), [slow, setSlow] = useState(false);
+  useEffect(() => void (there && startUp()), [there]);
   const go = (word: string | null) => {
     if (sent.current) return;
     sent.current = true;
@@ -120,7 +122,7 @@ function Kickoff({ kit, who, kpw, onDone, onRest, way, onWay, onLost }: Props & 
       raf = requestAnimationFrame(loop);
       const real = Math.max(0, Math.min(0.1, (now - prev) / 1000)), slow = pulls(real), dt = wound.current && t < RING.over ? slow : real;
       prev = now;
-      if (isPaused()) return hushKick();
+      if (standsStill(!!st?.up)) return hushKick();
       if (!st) return;
       clock += dt;
       if (!seen && st.up) (seen = true), setThere(true);
