@@ -132,7 +132,21 @@ export const offersNew = (): boolean => OFFERS_NEW.on && arcadeOn();
 /** Offers after the last game, by his stars. */
 export const OFFERS_BIG = [0, 0, 2, 6, 16, 28] as const;
 /** How many of them have come after `played` of `games`: the board moves every week. */
-export const offersBy = (stars: number, played: number, games: number): number => (played ? Math.round(OFFERS_BIG[Math.max(2, Math.min(5, stars))]! * (0.25 + 0.75 * Math.min(1, played / Math.max(1, games)))) : 0);
+/** How far a full season's number scatters around OFFERS_BIG, [fewer, more], by stars: a five-star gets 20 to 35, a four-star 10 to 20. */
+const OFFER_SPREAD = [[0, 0], [0, 0], [0, 0], [2, 2], [6, 4], [8, 7]] as const;
+/** What an ordinary season for that rating is worth, so a better one scatters up and a thinner one down. */
+const USUAL = [0, 0, -0.3, 0.3, 0.9, 1.4] as const;
+/** -1…1: most of it is the year he came out (how many schools need his position, `roll` 0…1), the rest how good the season really was. */
+export function offerSwing(stars: number, nights: readonly Night[], roll: number): number {
+  const mean = nights.length ? nights.reduce((a, n) => a + worth(n), 0) / nights.length : 0;
+  const how = Math.max(-1, Math.min(1, (mean - USUAL[Math.max(2, Math.min(5, stars))]!) / 0.35));
+  return Math.max(-1, Math.min(1, 0.8 * (roll * 2 - 1) + 0.3 * how));
+}
+export function offersBy(stars: number, played: number, games: number, swing = 0): number {
+  if (!played) return 0;
+  const n = Math.max(2, Math.min(5, stars)), [less, more] = OFFER_SPREAD[n]!;
+  return Math.round((OFFERS_BIG[n]! + swing * (swing < 0 ? less : more)) * (0.25 + 0.75 * Math.min(1, played / Math.max(1, games))));
+}
 
 /** An ordinary high school night in yardage-like points, and how far a big one lies above it (60 simmed games a spot, Dec 30, 2026). Basketball: points, boards and passes. */
 const DONE: Partial<Record<CareerPos, [number, number]>> = { QB: [257, 170], RB: [160, 100], WR: [115, 80], TE: [82, 60], LB: [115, 60], EDGE: [90, 55], CB: [45, 55], S: [65, 55] };

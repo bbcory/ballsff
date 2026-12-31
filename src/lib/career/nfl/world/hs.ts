@@ -12,7 +12,7 @@ import { newRun, otherHs, hsTeam, weekOptions, castName, setPerson } from "./run
 import type { HsState, NflWorld, SchedGame } from "./state";
 import { doneWith } from "../tale/friend";
 import { clamp, rngFor } from "./util";
-import { didOf, OFFERS, offersBy, offersNew, OPEN, poorNight, starsOver, type Night } from "../../prospect";
+import { didOf, OFFERS, offersBy, offerSwing, offersNew, OPEN, poorNight, starsOver, type Night } from "../../prospect";
 import { STARTERS_AT, promisedAt, spotAt } from "./college";
 import { HS_GAMES, SHORT_HS_GAMES } from "./hs-games";
 
@@ -77,9 +77,9 @@ export function interestOf(seed: number, ab: string, pos: string, year: number, 
 
 export const OFFER_AT = 62;
 /** Nobody picked where he comes from: how many schools have offered by now (prospect.ts), from those that want him most. None before his first game, half of them after it; a camp can bring one more. */
-const offersDue = (w: NflWorld, hs: HsState) => {
+const offersDue = (w: NflWorld, hs: HsState, pos: string) => {
   if (!w.prospect) return 0;
-  if (offersNew()) return offersBy(starsShown(hs.stars), w.prospect.nights.length, hs.run.games.length) + (hs.camps?.length ?? 0);
+  if (offersNew()) return offersBy(starsShown(hs.stars), w.prospect.nights.length, hs.run.games.length, offerSwing(starsShown(hs.stars), w.prospect.nights, rngFor(w.seed, `offer-room:${pos}`).next())) + (hs.camps?.length ?? 0);
   const all = hs.run.games.every((g) => g.res), camps = hs.camps?.length ?? 0, last = w.prospect.nights.at(-1);
   const due = Math.round(OFFERS[starsShown(hs.stars) as 2]! * (all ? 1 : 0.5)) + camps;
   // (A D or an F brings none: what he held before it stays. Nobody is left without one at the end.)
@@ -137,7 +137,7 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
   const lead = ([ab, v]: [string, number]) => v + Math.min(0, school(ab).p - starLevel(hs.stars)) * 0.6;
   if (w.origin === OPEN)
     for (const [ab, v] of Object.entries(hs.interest).filter(([ab]) => !hs.offers.includes(ab) && !hs.pulled?.includes(ab)).sort((a, b) => lead(b) - lead(a) || a[0].localeCompare(b[0]))) {
-      if (hs.offers.length >= offersDue(w, hs)) break;
+      if (hs.offers.length >= offersDue(w, hs, p.pos)) break;
       if (v < SOME) continue;
       hs.offers.push(ab);
       fresh.push(ab);
