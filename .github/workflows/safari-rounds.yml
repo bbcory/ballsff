@@ -113,11 +113,16 @@ jobs:
           TIMES: ${{ matrix.times }}
         run: |
           if [ -n "${{ matrix.sha3 }}" ]; then
-            export SIDES="live|$RUNNER_TEMP/built/career|$GITHUB_WORKSPACE/app/public|;mid|$RUNNER_TEMP/built/other|$GITHUB_WORKSPACE/app2/public|;both|$RUNNER_TEMP/built/third|$GITHUB_WORKSPACE/app3/public|"
+            export SIDES="live|$RUNNER_TEMP/built/career|$GITHUB_WORKSPACE/app/public|;fix|$RUNNER_TEMP/built/other|$GITHUB_WORKSPACE/app2/public|;try|$RUNNER_TEMP/built/third|$GITHUB_WORKSPACE/app3/public|"
           fi
           for s in ${{ matrix.start || 'field' }}; do
             OUT="$RUNNER_TEMP/shots/$s" START=$s bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/$s" 2>&1 | sed "s/^SUMMARY /SUMMARY $s /" | tee -a "$RUNNER_TEMP/load.log"
           done
+          # (chip: two openings each again with the 5 s limit on the chip lifted)
+          if [ -n "${{ matrix.chip }}" ]; then
+            SIDES=$(echo "$SIDES" | sed 's/|;/|chip=${{ matrix.chip }};/g; s/|$/|chip=${{ matrix.chip }}/')
+            OUT="$RUNNER_TEMP/shots/chip" START=coral TIMES=2 bun tool/scripts/crash-rounds/load-town.ts 2>&1 | sed "s/^SUMMARY /SUMMARY chip /" | tee "$RUNNER_TEMP/chip.log"
+          fi
       # ids: up to four of "<full sha>" or "<full sha>?switch=1", taking turns on this Mac. (matrix.sha is built already.)
       - name: Starts, in turns
         if: matrix.kind == 'starts'
