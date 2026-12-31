@@ -61,6 +61,28 @@ const OFFER = /^(New offers?|A college wants you|Colleges want you): (.+)$/;
 const NAMED = new RegExp(`^(${Object.values(PROSPECT).join("|")}): (.+-star(?: now)?\\.)$`);
 export const isOffer = (note: string) => OFFER.test(note);
 
+/**
+ * A stretch of weeks said in order (new offers rule): the offers as one count with their names, then who pulled out and why,
+ * then his stars, then everything else. (A week's line names three and counts the rest, so a long stretch has some unnamed.)
+ */
+export function sortNight(notes: string[]): { offers?: { n: number; names: string }; rest: string[] } {
+  const names: string[] = [], pulled: string[] = [], stars: string[] = [], rest: string[] = [];
+  let n = 0;
+  for (const note of notes) {
+    const offer = OFFER.exec(note);
+    if (offer) {
+      const more = / and (\d+) more\.$/.exec(offer[2]!);
+      const said = offer[2]!.replace(/( and \d+ more)?\.$/, "").split(/, | and /);
+      names.push(...said.filter((x) => !names.includes(x)));
+      n += said.length + Number(more?.[1] ?? 0);
+    } else if (/ pulled their offer\./.test(note)) pulled.push(note);
+    else if (/(-star(?: now)?\.|^Up to \d stars\.)/.test(note)) stars.push(note);
+    else rest.push(note);
+  }
+  const left = n - names.length;
+  return { ...(n ? { offers: { n, names: `${names.join(", ")}${left > 0 ? ` and ${left} more` : ""}.` } } : {}), rest: [...pulled, ...stars, ...rest] };
+}
+
 /** The best news of a game out of its notes, to be shown first; the rest stays where it is. After a beating an offer isn't cheered. */
 export function newsOf(notes: string[], badly: boolean): { news: News[]; rest: string[] } {
   const news: News[] = [], rest: string[] = [];
