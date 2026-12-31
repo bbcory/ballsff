@@ -7,7 +7,7 @@ import { Emblem, sliceTint } from "@/components/career/takeover";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 
 /** Seconds. */
-export const MOMENT = 1.25;
+export const MOMENT = 1.8;
 
 export function TakeoverOn({ own, who, onDone }: { own: { name: string; icon: string; i: number }; who: string; onDone: () => void }) {
   const done = useRef(onDone);

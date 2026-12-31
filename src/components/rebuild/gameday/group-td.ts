@@ -74,7 +74,7 @@ export const posed = (t: number): number => (t * PHOTO.rate < PHOTO.still ? t * 
  */
 export function shotOf(spots: readonly { x: number; y: number }[], tall: number, fov: number, aspect: number): { fx: number; fy: number; back: number; height: number; lookUp: number } {
   const xs = spots.map((s) => s.x), [a, b] = [Math.min(...xs), Math.max(...xs)], half = Math.tan((fov * Math.PI) / 360);
-  return { fx: (a + b) / 2, fy: spots.reduce((n, s) => n + s.y, 0) / spots.length, back: Math.min(10.5, Math.max(tall / half, (b - a + 2.4) / (2 * half * aspect)) + 0.4), height: tall * 0.55, lookUp: tall * 0.7 };
+  return { fx: (a + b) / 2, fy: spots.reduce((n, s) => n + s.y, 0) / spots.length, back: Math.min(10.5, Math.max(tall / half, (b - a + 3.4) / (2 * half * aspect)) + 0.4), height: tall * 0.55, lookUp: tall * 0.6 };
 }
 /** The other side, out of that picture: whoever is beside them or before them goes off to the side he is on, the rest up the field and apart. `way`: +1 the lens is up the field from them. */
 export function leaves(at: { x: number; y: number }, m: { x: number; y: number }, way: number, wide: number): { x: number; y: number } {

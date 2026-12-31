@@ -394,7 +394,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     if (stage !== "after" || !rep) return;
     const big = rep.result.td || rep.result.kind === "int" || Math.abs(rep.score) >= 1.5;
     // (Arcade: never gone before the line and "Your grade up" can be read.)
-    const t = setTimeout(booked, sess.arcade ? Math.max(rep.result.td && onD === !!rep.result.defTd ? DANCE : big ? 2800 : 1700, readFor(`${rep.line} Your grade up`) * 1000) : big ? 5200 : 3400);
+    const t = setTimeout(booked, sess.arcade ? Math.max(rep.result.td ? DANCE : big ? 2800 : 1700, readFor(`${rep.line} Your grade up`) * 1000) : big ? 5200 : 3400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, rep]);
