@@ -12,6 +12,7 @@
  *
  * Pure and seeded. No drawing.
  */
+import { theTeams } from "@/lib/rebuild/called";
 import { boxGrade, GRADES } from "../../fair";
 import { BIG, bigDay, cutsOn } from "./cuts";
 import { DUELS, type Stance } from "@/lib/rebuild/play/duel";
@@ -275,6 +276,7 @@ export class CareerSession {
     const series = seriesOf(ask.us.roster as Player[]);
     if (series) this.later = { ...lineups({ ...ask.us, roster: satDown(ask.us.roster as Player[]) }, this.me), after: series };
     this.them = lineupOf(ask.them);
+    theTeams((ask.us.roster as Player[]).map((x) => x.n), (ask.them.roster as Player[]).map((x) => x.n));
     this.rng = makeRng(mixSeed(ask.seed, "career-coach"));
     for (const p of [...(ask.us.roster as Player[]), ...(ask.them.roster as Player[])]) if (ask.level === "pro" && p.id !== this.me.id && p.ovr >= 74) this.perks[p.id] = perksOfReal(p);
     this.perks[this.me.id] = perksOf(ask.player);

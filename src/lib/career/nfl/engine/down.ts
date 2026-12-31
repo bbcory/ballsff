@@ -8,6 +8,7 @@
  * Pure: no drawing, no clock. The screen calls `step()` where it would have called `sim.step()`; tests and the
  * simulated-careers script drive it with `auto.ts`.
  */
+import { called } from "@/lib/rebuild/called";
 import { CATCH_CAP } from "@/lib/rebuild/play/takes/rec";
 import type { Take } from "@/lib/rebuild/play/takes";
 import type { Stance } from "@/lib/rebuild/play/duel";
@@ -23,7 +24,8 @@ import type { FootballPos, GrowthEvent } from "../../contract";
 import { Hands } from "./hands";
 
 /** "Jr." is not a name to call him by: the word before it is. */
-const surnameOf = (n: string) => n.replace(/ (Jr\.?|Sr\.?|II|III|IV|V)$/, "").split(" ").slice(-1)[0] ?? "";
+const surnameAlone = (n: string) => n.replace(/ (Jr\.?|Sr\.?|II|III|IV|V)$/, "").split(" ").slice(-1)[0] ?? "";
+const surnameOf = (n: string) => called(n, surnameAlone);
 /** "1 yard", "-2 yards". */
 /** "for 12", "for no gain", "and lost 2": never "for -2". (As it was in the old look.) */
 const gained = (n: number, now: boolean) => (n > 0 || !now ? `for ${n}` : n < 0 ? `and lost ${-n}` : "for no gain");

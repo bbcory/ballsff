@@ -10,6 +10,7 @@
  * play list are exactly what a simulated game writes — and a game can't be
  * replayed. Leaving hands the rest to your coordinators.
  */
+import { called as shownName, theTeams } from "@/lib/rebuild/called";
 import { FourthBackdrop } from "./fourth-backdrop";
 import { GameScreen } from "./sideways";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -148,6 +149,8 @@ export function JumpInGame({
   const snapNo = save.call?.answers.length ?? 0;
   const myTeam = sess ? (sess.side === 0 ? sess.g.h : sess.g.a) : save.team;
   const foe = sess ? (sess.side === 0 ? sess.g.a : sess.g.h) : save.team;
+  // (Before anybody is dressed: two of a team with one surname wear an initial.)
+  useMemo(() => theTeams(rosterOf(save, myTeam).map((x) => x.n), rosterOf(save, foe).map((x) => x.n)), [save, foe, myTeam]);
   const off0 = useMemo(() => lineupFrom(depthOf(save, myTeam), rosterOf(save, myTeam)), [save, myTeam]);
   const def0 = useMemo(() => lineupFrom(depthOf(save, foe), rosterOf(save, foe)), [save, foe]);
   const off = off0;
@@ -463,7 +466,7 @@ export function JumpInGame({
               {after.mine && <span className="jp-first-down">Your play</span>}
               {r && (
                 <span className="jp-chip">
-                  {after.who ? `${lastName(after.who)} · ` : ""}
+                  {after.who ? `${shownName(after.who, lastName)} · ` : ""}
                   {r.note}
                 </span>
               )}

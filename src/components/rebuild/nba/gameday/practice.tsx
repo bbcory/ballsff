@@ -8,6 +8,7 @@
  * decides a make or a miss.
  */
 import { hoopTips, LoadingTip } from "@/components/rebuild/gameday/loading-tip";
+import { called, theTeams } from "@/lib/rebuild/called";
 import { bigOn, canPost, sealed } from "@/lib/rebuild/nba/play/bigman";
 import { courtCanvas, courtUnused } from "./court-surface";
 import { reportClientError } from "@/lib/client-error-report";
@@ -111,7 +112,8 @@ interface Final {
   ot: number;
   lines: [string[], string[]];
 }
-const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const surnameAlone = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const surname = (n: string) => called(n, surnameAlone);
 
 /** A button's second line: what it does, for a word that doesn't say it. */
 const Why = ({ children }: { children: string }) => <span className={`block ${small("text-[9px]")} font-bold normal-case leading-none opacity-80`}>{children}</span>;
@@ -641,6 +643,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     }
     if (!who || !pack) return;
     const rules = arcade ? { arcade: { ...(flowOn() ? { flow: true } : {}), ...(playsOn() ? { plays: true } : {}), ...(stuntsOn() ? { stunts: true } : {}), ...(guardOn() ? { guard: true } : {}), ...(readOn() ? { read: true } : {}) } } : {};
+    theTeams(rosterOf(pack, mine).map((x) => x.n), rosterOf(pack, theirs).map((x) => x.n));
     sim.current =
       mode === "half"
         ? new HoopSim({ seed: freshSeed(), off: fiveOf(pack, mine), def: fiveOf(pack, theirs), mode: "half", ...rules })

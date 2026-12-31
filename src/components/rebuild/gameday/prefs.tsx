@@ -2,6 +2,7 @@
  * Jump In — how you like to play, kept on this device (not in the save: it's
  * about your thumbs, not your franchise).
  */
+import { called } from "@/lib/rebuild/called";
 import { Pills } from "@/components/rebuild/app/stage";
 import { useCallback, useState } from "react";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
@@ -259,7 +260,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
   );
 }
 
-const lastOf = (n: string) => {
+const surnameAlone = (n: string) => {
   const parts = n.split(" ");
   const tail = parts[parts.length - 1] ?? n;
   return /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(tail) && parts.length > 2 ? (parts[parts.length - 2] as string) : tail;
@@ -270,6 +271,6 @@ export function starsIn(sim: PlaySim | null | undefined, mySide: "o" | "d"): Sta
   if (!sim) return [];
   return sim.ents
     .filter((e) => e.ab)
-    .map((e) => ({ id: e.id, name: lastOf(e.p.n), mine: e.side === mySide, ab: e.ab as Ability }))
+    .map((e) => ({ id: e.id, name: called(e.p.n, surnameAlone), mine: e.side === mySide, ab: e.ab as Ability }))
     .sort((a, b) => Number(b.mine) - Number(a.mine));
 }

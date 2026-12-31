@@ -4,6 +4,7 @@
  * real game uses (play-field.tsx has the controls). Nothing here touches the
  * save.
  */
+import { called as shownName, theTeams } from "@/lib/rebuild/called";
 import { GameScreen } from "./sideways";
 import { ResultBanner } from "./banner";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -77,6 +78,8 @@ export const bannerTone = (r: PlayResult, forDefense = false) => {
 export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: () => void }) {
   const next = userGameNow(save);
   const [foe, setFoe] = useState(() => (next ? (next.h === save.team ? next.a : next.h) : (save.team + 1) % save.teams.length));
+  // (Before anybody is dressed: two of a team with one surname wear an initial.)
+  useMemo(() => theTeams(rosterOf(save, save.team).map((x) => x.n), rosterOf(save, foe).map((x) => x.n)), [save, foe]);
   const off = useMemo(() => lineupFrom(depthOf(save, save.team), rosterOf(save, save.team)), [save]);
   const def = useMemo(() => lineupFrom(depthOf(save, foe), rosterOf(save, foe)), [save, foe]);
   const me = save.teams[save.team];
@@ -262,7 +265,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
               <ResultBanner r={r} def={onD} />
               {result?.mine && <span className="jp-first-down">Your play</span>}
               <span className="jp-chip">
-                {result?.who ? `${lastName(result.who)} · ` : ""}
+                {result?.who ? `${shownName(result.who, lastName)} · ` : ""}
                 {r.note}
                 {(r.kind === "pass" && sim.o.play.kind !== "run") || r.kind === "inc" ? ` · ${r.air} air yards` : ""} · vs {LOOK_NAME[shown]}
               </span>
