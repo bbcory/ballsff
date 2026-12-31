@@ -779,7 +779,7 @@ function Camp({ save, update, openPlayer, goTab }: HomeProps) {
     .slice(0, 5);
   const drop = async (p: NPlayer) => {
     const cost = waiveCost(save, p).now.reduce((s, v) => s + v, 0);
-    const ok = await askConfirm({ title: `Waive ${p.n}?`, description: cost > 0 ? `${money(cost)} stays on your books.` : "Nothing stays on your books.", confirmLabel: "Waive him", cancelLabel: "Keep him" });
+    const ok = await askConfirm({ title: `Waive ${p.n}?`, description: `${p.n} becomes a free agent. ${cost > 0 ? `${money(cost)} stays on your books.` : "Nothing stays on your books."}`, confirmLabel: "Waive him", cancelLabel: "Keep him" });
     if (!ok) return;
     update((s) => {
       const r = waive(s, p.id);
