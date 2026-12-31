@@ -6,7 +6,7 @@ import { Thumb } from "./thumb";
 
 function play(arcade: boolean) {
   const ask = { ...askFor("full"), note: "Sunny is in the corner" };
-  const game = new CareerGame(ask, arcade ? { arcade: true } : {});
+  const game = new CareerGame(ask, arcade ? { arcade: true, sharp: true } : {});
   const rng = makeRng(ask.seed + 5);
   const words: string[] = [];
   while (game.carry()) {

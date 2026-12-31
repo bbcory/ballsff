@@ -269,8 +269,9 @@ interface Side {
   ato: boolean;
   pace: number;
   three: number;
-  fit: { pace: boolean; three: boolean };
-  guard: { d: number; on: number } | null;
+  /** The bench's choices: there only once one is made (a kept game's stand is compared key for key). */
+  fit?: { pace?: boolean; three?: boolean };
+  guard?: { d: number; on: number } | null;
   // Lineup sums, refreshed on every substitution.
   useSum: number;
   orbSum: number;
@@ -352,7 +353,7 @@ export class NGameSim {
    * The seconds before a late foul and the last half second of a period are put in somebody's minutes. Only a career game in the new look
    * asks for it: minutes tire men, so asked for everywhere it would change what every league's simmed games come to.
    */
-  private readonly whole: boolean;
+  declare private readonly whole?: boolean;
   private slow = 1;
   /** Seconds in a period: 12 minutes, or shorter for school games (Career mode). */
   private readonly plen: number;
@@ -365,7 +366,8 @@ export class NGameSim {
   declare readonly ft2?: boolean;
 
   constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number; foulOut?: number; ot?: number; whole?: boolean; blk2?: boolean; ft2?: boolean } = {}) {
-    this.whole = !!opts.whole;
+    // (Only where asked for, as `foulOut`: a kept game's stand is compared key for key, so one begun before this existed must not gain a key.)
+    if (opts.whole) this.whole = true;
     if (opts.foulOut) this.foulOut = opts.foulOut;
     if (opts.ot) this.ot = opts.ot;
     if (opts.blk2) this.blk2 = true;
@@ -404,8 +406,6 @@ export class NGameSim {
         ato: false,
         pace: inp.pace,
         three: inp.three,
-        fit: { pace: false, three: false },
-        guard: null,
         useSum: 0,
         orbSum: 0,
         drbSum: 0,
@@ -620,11 +620,11 @@ export class NGameSim {
         return true;
       case "pace":
         s.pace = Math.max(-2, Math.min(2, a.v));
-        if (a.fit) s.fit.pace = true;
+        if (a.fit) (s.fit ??= {}).pace = true;
         return true;
       case "three":
         s.three = Math.max(-2, Math.min(2, a.v));
-        if (a.fit) s.fit.three = true;
+        if (a.fit) (s.fit ??= {}).three = true;
         return true;
       case "guard":
         s.guard = a.to;
@@ -793,7 +793,7 @@ export class NGameSim {
     }
 
     // Turnover.
-    const tovP = TUNE.tov * e.tovM * (1 + (d.stlAvg - TUNE.stlMid) * TUNE.tovSteal * 2.2) * (doubled ? 1.25 : 1) * (1 + (o.fit.pace ? 0 : o.pace * 0.02));
+    const tovP = TUNE.tov * e.tovM * (1 + (d.stlAvg - TUNE.stlMid) * TUNE.tovSteal * 2.2) * (doubled ? 1.25 : 1) * (1 + (o.fit?.pace ? 0 : o.pace * 0.02));
     if (rng.next() < tovP) {
       o.st[who]![S_TOV]!++;
       const r = rng.next();
@@ -849,9 +849,9 @@ export class NGameSim {
     if (assisted) p += TUNE.assistLift;
     if (stopping) p -= this.takes(d, guard, o, who);
     // (Tempo and threes as set from the bench: worth something to the five it suits, on both ends.)
-    if (o.fit.pace) p += o.pace * FIT.pace * this.legsOver(o, d);
-    if (d.fit.pace) p -= d.pace * FIT.pace * this.legsOver(d, o);
-    if (o.fit.three) p += o.three * (z === 2 ? FIT.three : -FIT.two) * this.shootsOver(o, d);
+    if (o.fit?.pace) p += o.pace * FIT.pace * this.legsOver(o, d);
+    if (d.fit?.pace) p -= d.pace * FIT.pace * this.legsOver(d, o);
+    if (o.fit?.three) p += o.three * (z === 2 ? FIT.three : -FIT.two) * this.shootsOver(o, d);
     if (doubled) p -= 0.035;
     else if (d.dbl !== null && d.dbl !== who) p += 0.012;
     // Everyone in the building knows who it's going to.

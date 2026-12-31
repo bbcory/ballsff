@@ -3,7 +3,7 @@ import { makeRng } from "@/lib/games/rng";
 import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
 import { CareerGame, type GameTune } from "./game";
 import { askFor } from "./made-up";
-import { heldScore, keepNight, nightOf, reopen, type Night } from "./night";
+import { heldScore, keepNight, keptNight, nightOf, reopen, type Night } from "./night";
 import { finishNight } from "@/components/career/nba/engine/finish";
 
 const kept = new Map<string, string>();
@@ -48,7 +48,7 @@ function play(tune: GameTune, seed: number, mode: "full" | "moments", at = -1, s
 }
 
 describe("a career game reopened in the middle", () => {
-  const all: GameTune = { arcade: true, shifts: true, trips: true, flow: true, plays: true, stunts: true, guard: true, read: true };
+  const all: GameTune = { arcade: true, sharp: true, shifts: true, trips: true, flow: true, plays: true, stunts: true, guard: true, read: true };
   for (const [name, tune, mode] of [["every shift", all, "full"], ["moments", all, "moments"], ["old look", {}, "moments"]] as const) {
     it(`${name}: stands exactly where it was, and plays on to the end`, () => {
       const whole = play(tune, 7, mode);
@@ -183,4 +183,29 @@ describe("a career game reopened in the middle", () => {
     const r = play(all, 8, "full", Math.floor(whole.steps * 0.8), true);
     expect(r.reopened).toBe(true);
   }, 120_000);
+});
+
+describe("a night kept from before the newer rules", () => {
+  const before: GameTune = { arcade: true, shifts: true, trips: true, flow: true, plays: true, stunts: true, guard: true, read: true };
+  const rules = (g: CareerGame) => {
+    const o = (g.hoop as unknown as { opts: { lateWise?: boolean; arcade?: { aim?: boolean }; career?: { tough?: number; stopper?: boolean } } }).opts;
+    return [!!o.lateWise, !!o.arcade?.aim, o.career?.tough !== undefined, !!(g.eng as unknown as { whole?: boolean }).whole];
+  };
+  for (const [name, tune, has] of [["a new game", { ...before, sharp: true }, true], ["one kept without the mark", before, false]] as const) {
+    it(`${name} ${has ? "has" : "has none of"} them, closed and opened again`, () => {
+      const g = new CareerGame(askFor("full", 7), tune);
+      expect(g.carry()).toBe(true);
+      for (let i = 0; i < 200; i++) g.tick();
+      expect(rules(g)).toEqual([has, has, has, has]);
+      keepNight(nightOf(g.ask), g);
+      const night = JSON.parse(JSON.stringify(keptNight(nightOf(g.ask)))) as Night;
+      const work = reopen(night, () => new CareerGame(night.ask, night.tune));
+      let r = work.next();
+      while (!r.done) r = work.next();
+      expect(rules(r.value!)).toEqual([has, has, has, has]);
+      // (By its presses, not set down from the score; and what is compared for that has no key the older app never wrote.)
+      expect(r.value!.log[0]![0]).not.toBe("stand");
+      expect("whole" in (r.value!.stand().eng.game as object)).toBe(has);
+    }, 60_000);
+  }
 });

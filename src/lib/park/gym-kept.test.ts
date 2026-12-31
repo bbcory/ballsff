@@ -13,6 +13,13 @@ describe("the Old Gym's kept game", () => {
     keepGym(s, g, 1000);
     expect(cutGym(s, 2000)).toEqual(g);
   });
+  it("keeps the newer passing for a game begun with it, and gives none to one kept without", () => {
+    const s = phone();
+    keepGym(s, { ...g, save: { ...g.save, aim: 1 } }, 1000);
+    expect(cutGym(s, 2000)!.save.aim).toBe(1);
+    keepGym(s, g, 1000);
+    expect(cutGym(s, 2000)!.save.aim).toBeUndefined();
+  });
   it("drops an old, finished or broken one quietly", () => {
     const s = phone();
     keepGym(s, g, 1000);

@@ -18,7 +18,7 @@ for (let sd = from; sd <= to; sd++) {
   for (const k of ["cls", "lay", "dnk", "pst", "str"]) (pl.now[k] = lv), (pl.ceil[k] = 99);
   const us = ros((sd * 7) % 30); us[at] = toGame(pl);
   const side = (t: number, roster: any) => ({ name: data.teams[t].ab, ab: data.teams[t].ab, c: data.teams[t].c, c2: data.teams[t].c2, ovr: 78, roster });
-const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed: sd, player: pl, us: side(12, us), them: side(7, ros((sd * 7 + 11) % 30)), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 } as any, { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(sd + 5);
+const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed: sd, player: pl, us: side(12, us), them: side(7, ros((sd * 7 + 11) % 30)), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 } as any, { ease: 0.3, cpu: 0, arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(sd + 5);
   let steps = 0;
   while (game.carry() && steps < 400000) {
     const t = new Thumb(game.hoop as any, rng, 0.7);

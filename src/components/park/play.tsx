@@ -526,7 +526,7 @@ function Game({
       // (His very first game: a wide gold on the bar until his first basket.)
       ...(!five && firstBasket(phone(), "three", !start && !Object.keys(recordOf(phone())).length) ? { wide: true } : {}),
       ...(start
-        ? { from: { v: 1, n: start.n, score: start.score, off: start.off, on: start.on } }
+        ? { from: { v: 1, n: start.n, score: start.score, off: start.off, on: start.on, ...(start.aim ? { aim: start.aim } : {}) } }
         : {}),
     });
     /** Kept after every basket, so a phone that drops the app loses one play at the most. */
