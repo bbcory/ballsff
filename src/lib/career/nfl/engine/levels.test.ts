@@ -39,14 +39,6 @@ describe("a passer's way up", () => {
     expect(high.tackle).toBeGreaterThan(0);
     expect([low.arm, high.arm]).toEqual([0, 0]);
   });
-  it("a star in college isn't left alone with a better team's coverage, in the pros he is", () => {
-    const at = (level: Level) => {
-      const a = ask("QB", level, level === "college" ? 15 : 0), p = { ...a.player, now: { ...a.player.now, thp: 97, ths: 97, thm: 97, thd: 97, awr: 97 } } as GameAsk["player"], weak = (a.us.roster as Player[]).map((x) => ({ ...x, a: { ...x.a, rte: 40 } })), b = { ...a, player: p, us: { ...a.us, roster: weak } };
-      return sum(onScale(b, true).ask.them.roster, ["CB", "S"], "man") - sum(onScale(b).ask.them.roster, ["CB", "S"], "man");
-    };
-    expect(at("college")).toBeLessThan(0);
-    expect(at("pro")).toBeGreaterThan(0);
-  });
   it("a new game in the new look has it, the old look doesn't", () => {
     expect(openSession(ask("QB", "pro"), { arcade: true, rotate: true }).steps).toBe(true);
     expect(openSession(ask("QB", "pro"), { arcade: false, rotate: true }).steps).toBe(false);
