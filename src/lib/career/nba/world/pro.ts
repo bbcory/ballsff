@@ -32,6 +32,7 @@ import { withMates } from "../tale/roster";
 import { Log, type HoopsWorld, type ProState } from "./state";
 import { nightOver, proNight } from "./rival-nights";
 import { lateMoney, lateStep, trainerLine, type Late } from "../../late";
+import { numberFact, numberOn, numberTodo } from "../../number-choice";
 import { rivalOf } from "./kit";
 import { autoScore, choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, side, train, trust, turn } from "./week";
 
@@ -95,6 +96,14 @@ function signTwoWay(save: NbaSave, t: number, id: string): boolean {
   return signPlayer(save, t, id, { s: save.season, y: [twoWaySalary(save.cap)] }, "tw").ok;
 }
 
+/** Another number before the season (number-choice.ts): asked once. */
+function numberChoice(w: HoopsWorld, p: CareerPlayer): Todo[] {
+  const me = man(w, p);
+  if (!numberOn() || !me || me.t < 0 || w.numAsked === w.season) return [];
+  const mates = w.lg.players.filter((x) => x.t === me.t && x.id !== me.id);
+  return numberTodo("num", "nba", p.pos, p.num, new Set(mates.map((x) => x.j)), mates.find((x) => x.j === p.num)?.n);
+}
+
 /** His number, unless somebody who has earned it already wears it. */
 function number(w: HoopsWorld, p: CareerPlayer, log: Log) {
   const me = man(w, p)!;
@@ -116,6 +125,7 @@ function number(w: HoopsWorld, p: CareerPlayer, log: Log) {
   const pick = [n + 10, n + 20, n + 30, 55 - n, n + 1, n + 2, n + 3, n + 5].map((x) => String(Math.abs(x) % 100)).find((x) => !used.has(x)) ?? "98";
   log.num = pick;
   me.j = pick;
+  if (numberOn()) { const f = numberFact(p.num, pick, w.season); log.fact(f.k, f.v, f.t); }
   log.note(`${same.n} has ${p.num} here. You're ${pick}.`);
 }
 
@@ -275,9 +285,9 @@ export function proTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
   switch (pro.ph) {
     case "summer":
       if (pro.sl && pro.sl.left > 0) return [{ id: "game:sl", kind: "game", title: "Summer League", note: pro.sl.left === 3 ? "First time in the uniform. Half the crowd is scouts." : `${pro.sl.left} left. ${pro.sl.won ? `You've won ${pro.sl.won}.` : "Still looking for a win."}` }];
-      return [{ id: "camp", kind: "advance", title: "Training camp", note: tm ? atSpot(rosterOf(save, me.t).filter((x) => x.p === me.p && x.id !== me.id).length) : "" }];
+      return [{ id: "camp", kind: "advance", title: "Training camp", note: tm ? atSpot(rosterOf(save, me.t).filter((x) => x.p === me.p && x.id !== me.id).length) : "" }, ...numberChoice(w, p)];
     case "camp":
-      return [{ id: "camp", kind: "advance", title: "Training camp", note: "Two weeks to show them where you belong." }];
+      return [{ id: "camp", kind: "advance", title: "Training camp", note: "Two weeks to show them where you belong." }, ...numberChoice(w, p)];
     case "review":
       return [{ id: "review", kind: "advance", title: "Season's over", note: "Exit meeting, then summer." }];
     case "retire":
@@ -839,6 +849,19 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
     // Weeks went by, so nothing that happened along the way was "tonight".
     log.notes = log.notes.filter((n) => !/ tonight\.$/.test(n));
     recap(log);
+    return true;
+  }
+  if (todo === "num") {
+    const offered = numberChoice(w, p)[0]?.options?.map((o) => o.id);
+    if (!input.option || !offered?.includes(input.option)) return false;
+    w.numAsked = w.season;
+    if (input.option !== "keep") {
+      const f = numberFact(p.num, input.option, w.season);
+      log.fact(f.k, f.v, f.t);
+      log.num = input.option;
+      man(w, p)!.j = input.option;
+      log.note(`You're number ${input.option} now.`);
+    }
     return true;
   }
   if (todo === "camp") {

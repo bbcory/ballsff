@@ -209,6 +209,8 @@ export interface NflWorld {
   sight?: true;
   /** The season said to be his last one (late.ts). */
   lastRun?: number;
+  /** The season his number was last asked about (number-choice.ts). */
+  numAsked?: number;
   /** Made with the short school (arcade): two high school games, and the draft open after one college season. */
   short?: true;
   /** New look, made since Dec 30, 2026: no high school on his schedule has his own school's nickname. */

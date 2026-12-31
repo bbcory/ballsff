@@ -15,6 +15,7 @@ import { bookRows, footballStats } from "../../box";
 import type { CareerPlayer, DraftPick, DraftView, Fact, FootballPos, GameAsk, GameMode, GameResult, MateLine, Now, Person, SeasonLine, SeasonView, Step, Todo, WorldKit } from "../../contract";
 import { ORIGINS as CONTRACT_ORIGINS } from "../../contract";
 import { hofVote as sharedHofVote, legacyOf } from "../../math";
+import { numberFact } from "../../number-choice";
 import { COLLEGE_AWARDS, STARTERS_AT, canDeclare, confOf, closeSeason, collegeCast, collegePlayed, collegeTodos, collegeWithout, collegeYear, isStarter, mustLeave, placeOf, portalOffers, seasonScore, shareAt, tagOf } from "./college";
 import { drillById, drillReward } from "./drills";
 import { climbPick, draftFacts, draftGrade, draftViewOf, enterClass, gradeParts, pickFromGrade, runDraft } from "./draft";
@@ -28,7 +29,7 @@ import { growth } from "../engine/growth";
 import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, offersNew, OPEN, PROSPECT, starsFrom, starsOver, type Night } from "../../prospect";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
-import { endSeason, faOffers, lateDeal, lateList, lateNow, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, lastCall, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
+import { numberChoice, endSeason, faOffers, lateDeal, lateList, lateNow, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, lastCall, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
 import { talking, talkMin, talkOf } from "./talks";
 import { capScale } from "@/lib/rebuild/contracts";
 import { talk, type Act } from "../../talks";
@@ -581,6 +582,18 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
         facts.push({ k: "trade", v: save.teams[to]?.ab ?? "", t: `Traded to the ${save.teams[to]?.n}` });
         notes.push(`Done: you're a ${save.teams[to]?.nick ?? ""} now.`);
       } else notes.push("The team said no. You're staying.");
+    }
+    return;
+  }
+  if (todo === "p:num" && me) {
+    const offered = numberChoice(w, p, me)[0]?.options?.map((o) => o.id);
+    if (!opt || !offered?.includes(opt)) return;
+    w.numAsked = save.season;
+    if (opt !== "keep") {
+      facts.push(numberFact(p.num, opt, save.season + 1));
+      player.num = opt;
+      me.j = opt;
+      notes.push(`You're number ${opt} now.`);
     }
     return;
   }
