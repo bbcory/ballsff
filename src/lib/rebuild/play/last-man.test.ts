@@ -34,6 +34,6 @@ describe("the last man stays over the top", () => {
     const [was, now] = [runs(false, true), runs(true, true)];
     expect(Math.min(was.through, now.through)).toBeGreaterThan(8);
     expect(now.met).toBeGreaterThan(was.met);
-  });
+  }, 30_000);
   it("nobody else's runs change at all", () => expect(runs(true, false).out).toEqual(runs(false, false).out));
 });

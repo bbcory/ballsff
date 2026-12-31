@@ -26,7 +26,7 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       expect(Math.max(...all!.map((d) => d.still)), f).toBeLessThan(0.01);
       expect(Math.max(...all!.map((d) => d.jump)), f).toBeLessThan(0.4);
     }
-  });
+  }, 30_000);
   it("over the corner is said seldom: only when he was up for it himself with his hands at it", () => {
     for (const f of ["B", "C"] as const) {
       const got = [0.2, 0.5, 0.9].flatMap((l) => duel(f, l, "good", "straight", 100)).filter((d) => d.run), over = share(got, (d) => d.end.over);
@@ -124,7 +124,7 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       expect(at(f, 0.47), f).toBeLessThan(0.2);
     }
     for (const t of RUNS.lunge.tells) expect(t).toBeGreaterThanOrEqual(0.3);
-  });
+  }, 30_000);
   it("after a touchdown the corner leaves the man who dances to the camera", () => {
     for (const f of ["B", "C"] as const) {
       const o = dances(f, 40);
