@@ -3,7 +3,7 @@ import { aboutFootball } from "@/lib/rebuild/about-him";
 import { pickVerdict } from "@/lib/rebuild/draft-verdict";
 import type { RebuildSave } from "@/lib/rebuild/season";
 import { Face, faceSrc } from "./kit";
-import { pickCard } from "./pick-card";
+import { pickCard, Shirt } from "./pick-card";
 
 export function DraftClass({ save }: { save: RebuildSave }) {
   const team = save.teams[save.team]!;
@@ -24,8 +24,15 @@ export function DraftClass({ save }: { save: RebuildSave }) {
               className="ps-paper flex h-full w-full flex-col items-center rounded-2xl border border-border px-1.5 py-2 text-center"
               onClick={() => pickCard({ tag: `Round ${s.r} · Pick ${s.n}`, colors: team, name: p.n, number: p.j, sub: [p.p, p.col].filter(Boolean).join(" · "), line: [aboutFootball(p), s.why ?? s.note ?? ""].filter(Boolean).join(" "), go: "Close", face: faceSrc(p) ? <Face p={{ ...p, j: "" }} team={team} size={104} /> : null })}
             >
-              <Face p={{ ...p, j: "" }} team={team} size={64} />
-              <span className="mt-1 font-display text-xl leading-none">{p.j ? `#${p.j}` : p.p}</span>
+              {/* (No photo: a drawn shirt wears the number, so it shows once.) */}
+              {faceSrc(p) ? (
+                <>
+                  <Face p={{ ...p, j: "" }} team={team} size={64} />
+                  <span className="mt-1 font-display text-xl leading-none">{p.j ? `#${p.j}` : p.p}</span>
+                </>
+              ) : (
+                <Shirt c={team.c} c2={team.c2} text={p.j || p.n.split(" ").map((w) => w[0]).join("").slice(0, 2)} size={76} />
+              )}
               <span className="mt-1 w-full break-words text-[14px] font-semibold leading-tight">{p.n}</span>
               <span className="text-[12px] text-muted-foreground">{p.p} · Round {s.r}</span>
               <span className={`mt-auto pt-1 text-[14px] font-bold ${tone}`}>{word}</span>

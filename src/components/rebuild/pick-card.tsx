@@ -15,9 +15,9 @@ export type Card = { tag: string; colors: { c: string; c2: string } } & (
 let show: ((c: Card | null) => void) | undefined;
 export const pickCard = (c: Card) => show?.(c);
 
-function Shirt({ c, c2, text }: { c: string; c2: string; text: string }) {
+export function Shirt({ c, c2, text, size = 120 }: { c: string; c2: string; text: string; size?: number }) {
   return (
-    <svg width="120" height="112" viewBox="0 0 120 112" role="img" aria-label={`Number ${text}`}>
+    <svg width={size} height={(size * 112) / 120} viewBox="0 0 120 112" role="img" aria-label={`Number ${text}`}>
       <path d="M38 6 6 22l12 28 14-6v62h56V44l14 6 12-28L82 6c-4 8-12 13-22 13S42 14 38 6Z" fill={c} stroke={c2} strokeWidth="5" strokeLinejoin="round" />
       <text x="60" y="80" textAnchor="middle" className="font-display" fontSize="44" fill={readableOn(c)}>
         {text}

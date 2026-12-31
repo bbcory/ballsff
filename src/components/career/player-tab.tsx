@@ -74,6 +74,8 @@ export function PlayerTab({ kit, save, set, colors, first = null }: TabProps & {
   );
   return (
     <>
+      {/* (Sideways on a short screen: him to the left, the list beside him, as the Season page does it.) */}
+      <div className={arcade ? "ar-player" : undefined}>
       <div className="cr-hero" data-arcade={arcade}>
         {arcade && <ArcadePlace place="rays" c={colors.c} c2={colors.c2} />}
         <HisFigure kit={kit} save={save} colors={colors} page className="cr-hero-fig" />
@@ -87,6 +89,7 @@ export function PlayerTab({ kit, save, set, colors, first = null }: TabProps & {
           </p>
         </div>
       </div>
+      <div>
       <ul className="rx-panel rx-rows">
         {row("skills", "Skills", p.points || p.breaks ? `${p.points ? `${p.points} training ${p.points === 1 ? "point" : "points"}` : ""}${p.points && p.breaks ? ", " : ""}${p.breaks ? `${p.breaks} ceiling ${p.breaks === 1 ? "raise" : "raises"}` : ""} to place` : "Where every rating is, and how far it can go", p.points + p.breaks > 0)}
         {p.pie && row("pie", "Abilities", carriedNames(t, p))}
@@ -99,6 +102,8 @@ export function PlayerTab({ kit, save, set, colors, first = null }: TabProps & {
       {/* (Only where the new builder is the one he'd get.) */}
       {arcade && !p.open && <p className="mt-3 px-1 text-[13px] leading-snug text-muted-foreground">Made in the earlier builder, so he plays the way he always has{p.pie ? ", with one takeover" : ""}. Players you make now have two.</p>}
       <Wear v={p.wear} />
+      </div>
+      </div>
       {open === "skills" && <Skills kit={kit} p={p} put={put} onBack={() => setOpen(null)} />}
       {open === "pie" && p.pie && (
         <Page title="Abilities" onBack={() => setOpen(null)}>
