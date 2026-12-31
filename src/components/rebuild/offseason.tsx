@@ -418,7 +418,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
           cells={[
             { label: `${sheet.year} cap space`, value: fmtMoney(sheet.space), tone: sheet.space < 0 ? "bad" : undefined },
             { label: "Still to decide", value: open.length, sub: `Of ${list.length}` },
-            { label: "To keep the starters", value: fmtMoney(askTotal), sub: "A year, at their ask", tone: askTotal > sheet.space ? "bad" : undefined },
+            { label: arcadeOn() ? "Starters are asking" : "To keep the starters", value: fmtMoney(askTotal), sub: arcadeOn() ? "A year, all together" : "A year, at their ask", tone: askTotal > sheet.space ? "bad" : undefined },
           ]}
         />
         <p className="mt-2 text-xs text-muted-foreground">
@@ -496,7 +496,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
                       {tags.map((k) => (
                         <span key={k} className="inline-flex items-center">
                           <RowBtn quiet onClick={() => void tag(p, k)}>
-                            {k === "F" ? "Franchise" : k === "T" ? "Transition" : k === "R" ? "Tender" : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
+                            {k === "F" ? (arcadeOn() ? "Franchise tag" : "Franchise") : k === "T" ? (arcadeOn() ? "Transition tag" : "Transition") : k === "R" ? "Tender" : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
                           </RowBtn>
                           {k === "T" ? <Hard w="nfl.transition" /> : k === "R" ? <Hard w="nfl.tender" /> : null}
                         </span>
@@ -535,7 +535,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
                   </div>
                   {canOption(save, p) && (
                     <RowBtn quiet onClick={() => act(update, (s) => exerciseOption(s, p.id), "Option picked up.")}>
-                      Option {fmtMoney(optionCost(save, p.p))}
+                      {arcadeOn() ? "Pick up option" : "Option"} {fmtMoney(optionCost(save, p.p))}
                     </RowBtn>
                   )}
                   {off?.talks[p.id]?.done === "signed" ? (

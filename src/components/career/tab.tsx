@@ -147,7 +147,7 @@ export function CareerTab() {
           {start}
         </button>
       )}
-      <p className="mt-3 text-center text-[12px] text-muted-foreground">{cards && (free < 0 ? "All three spots are full. Delete one to start another." : `${SLOTS - mine.length} of ${SLOTS} spots open. Kept on this phone.`)}{cards && user && arcade && " A copy of your build goes to the site admin."}</p>
+      <p className="mt-3 text-center text-[12px] text-muted-foreground">{cards && (free < 0 ? "All three spots are full. Delete one to start another." : `${SLOTS - mine.length} of ${SLOTS} ${arcade ? "save spots free" : "spots open"}. ${arcade ? "Saved" : "Kept"} on this phone.`)}{cards && user && arcade && " A copy of your build goes to the site admin."}</p>
       <CareerIntro />
       {making !== null && kit && (
         <Make
