@@ -3,7 +3,7 @@ import { browser, sleep } from "./drive";
 import { BALL_BOT, press, report, scene, start } from "./modes";
 
 const HOOP = (await import("node:fs").then((f) => /const HOOP_BOT = `([\s\S]*?)`;\r?\n/.exec(f.readFileSync("scripts/gameday/modes.ts", "utf8"))![1]!)).replace("s.clock<240", "s.clock<240||s.gclock<330");
-const only = process.argv[2], W = Number(process.argv[3] ?? 390);
+const only = process.argv[2], W = Number(process.env["W"] ?? 390);
 const b = await browser();
 try {
   for (const [sport, name] of [["nfl", "Two-minute drill"], ["nba", "Last shot"]] as const) {
