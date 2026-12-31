@@ -1736,7 +1736,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
             >
               {lab ? lab.top : side ? "STEAL" : "PASS"}
-              {clean && side !== 0 && <Why>reach in</Why>}
+              {clean && side !== 0 && <Why>{online ? "reach in" : "on gold"}</Why>}
               {!clean && <RateTag v={rate[0]} />}
             </button>
             <button

@@ -4,8 +4,10 @@ import type { CareerSave } from "../../contract";
 import { talk, type Act } from "../../talks";
 import { begin, step, testKit } from "./testkit";
 import type { HoopsWorld } from "./state";
+import { HOOP_TALKS } from "./talks";
 
 const k = testKit();
+HOOP_TALKS.on = true;
 const talksOf = (s: CareerSave) => k.world.talks!(s.world, s.player);
 
 /** Careers walked until a contract is up: every one there is to talk over, for a few men. */

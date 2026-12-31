@@ -22,7 +22,7 @@ import { nameAfterCollege, OPEN } from "../../prospect";
 import { isStar, runLeague, startLeague, syncMe, teamView } from "./league";
 import { madeName, proCoach, YEAR } from "./people";
 import { proAct, proAsk, proPlayed, proRole, proTodos, startPro } from "./pro";
-import { talkOf } from "./talks";
+import { HOOP_TALKS, talkOf } from "./talks";
 import { fullNameOf, meId, overall } from "./ratings";
 import { SCENES } from "./scenes";
 import { CONFS, SCHOOLS, stateOf } from "./schools";
@@ -265,7 +265,7 @@ export const kit: WorldKit<HoopsWorld> = {
     return w;
   },
 
-  talks: talkOf,
+  talks: (w, p) => (HOOP_TALKS.on ? talkOf(w, p) : null),
   mend: (w, p) => {
     fitNumbers(w, p.num);
     moreGames(w, p);

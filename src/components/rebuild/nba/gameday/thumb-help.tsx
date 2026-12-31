@@ -73,7 +73,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         q.n = s.n;
         // (A pause in the middle of it: what has to be said once is said again when it goes on.)
         if (teach && !going && q.on) {
-          const again = STAYS.includes(q.on) || q.on === "guard" || q.on === "take";
+          const again = STAYS.includes(q.on) || q.on === "guard" || q.on === "take" || q.on === "wall";
           stop(t, again ? 300 : 1000);
           if (again) q.trip = "";
         }
@@ -84,6 +84,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
           const stays = !!q.on && STAYS.includes(q.on);
           // (Said once means read once: it counts from when it has stood there long enough.)
           if (q.on === "guard" && !q.l["guard"] && t > q.until - TEACH.showMs + 1200) (learn("guard"), (q.l = readLearned()));
+          if (q.on === "wall" && !q.l["wall"] && t > q.until - TEACH.showMs + 2500) (learn("wall"), (q.l = readLearned()));
           // (And this one from when it has been gold while he had it before his eyes.)
           if (q.on === "take" && !q.l["take"] && t > q.until - TEACH.showMs + 900 && goldSteal(s, me)) (learn("take"), (q.l = readLearned()));
           // (Staying in front of him doesn't use up the turn: what to do there comes right after it.)
@@ -103,7 +104,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
               setNow(k);
               setPark(!!s.park);
             }
-          } else if (q.on && !stays && (role === "def") !== ["stay", "steal", "block", "guard", "take"].includes(q.on)) stop(t, 1500);
+          } else if (q.on && !stays && (role === "def") !== ["stay", "steal", "block", "guard", "take", "wall"].includes(q.on)) stop(t, 1500);
         }
       }
       const m = q.who >= 0 ? s.ents[q.who] : null;
@@ -135,9 +136,9 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         <span className="nbp-thumb" data-go="tap" />
       </div>
       {now && (
-        <div key={now} data-lesson={now} className="nbp-lesson pointer-events-none absolute flex w-[104px] flex-col items-center justify-end gap-0.5" style={LEFT.includes(now) ? { left: "calc(var(--side-l, 0px) + 56px)" } : { right: "calc(var(--side-r, 0px) + 12px)" }}>
+        <div key={now} data-lesson={now} className={`nbp-lesson pointer-events-none absolute flex ${now === "wall" ? "w-[150px]" : "w-[104px]"} flex-col items-center justify-end gap-0.5`} style={LEFT.includes(now) ? { left: "calc(var(--side-l, 0px) + 56px)" } : { right: "calc(var(--side-r, 0px) + 12px)" }}>
           {/* (Not with STEAL either: the drawn thumb has a gold rim, and it was taken for the gold he is to wait for.) */}
-          {now !== "pass" && now !== "take" && (
+          {now !== "pass" && now !== "take" && now !== "wall" && (
             <span className="relative block h-[52px] w-14" aria-hidden>
               <span className="nbp-thumb left-1/2 top-1/2" data-go={LESSON[now].go} />
             </span>

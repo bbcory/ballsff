@@ -197,7 +197,12 @@ describe("basketball's right thumb", () => {
     const d = s.ents[me.man]!;
     [me.x, me.y, me.act, d.x, d.y] = [25, 28, "idle", 25, 24.5];
     // (His very first time with the ball in range, in a game of five: how SHOOT works, before anything else. Once he has shot, or made any move here, never.)
-    expect(lessonFor(s, me, "ball", {}, null)).toBe("shoot");
+    // (Before even that, the stick; and on defense one line about defense, whatever attack lessons are left.)
+    expect(lessonFor(s, me, "ball", {}, null)).toBe("walk");
+    expect(sayOf("walk", false)).toBe("Slide here to move");
+    expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBe("wall");
+    expect(lessonFor(s, me, "def", { walk: 1, wall: 1 }, null)).toBeNull();
+    expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");
     expect(lessonFor(s, me, "ball", { shoot: 1 }, null)).toBe("attack");
     [me.x, me.y] = [25, 70];
     expect(lessonFor(s, me, "ball", {}, null)).not.toBe("shoot");
@@ -222,7 +227,7 @@ describe("basketball's right thumb", () => {
     s.ball.state = "held";
     s.phase = "ft";
     expect(lessonFor(s, me, "ball", {}, null)).toBeNull();
-    for (const [k, l] of Object.entries(LESSON)) expect(l.say.split(" ").length).toBeLessThanOrEqual(STAYS.includes(k as never) ? 8 : k === "guard" || k === "take" ? 6 : 4);
+    for (const [k, l] of Object.entries(LESSON)) expect(l.say.split(" ").length).toBeLessThanOrEqual(STAYS.includes(k as never) ? 8 : k === "guard" || k === "take" ? 6 : k === "wall" ? 11 : 4);
   });
   it("one on one: how he walks, how he shoots, then the rest, and nothing waits for a pass nobody can throw", () => {
     const s = game();
@@ -244,8 +249,8 @@ describe("basketball's right thumb", () => {
     const s = game();
     const me = s.ents[s.ctrl[0]]!;
     [me.x, me.y, me.act] = [25, 28, "idle"];
-    // (The full-court game says how SHOOT works once, to somebody who has never played here, and never how to walk.)
-    expect(lessonFor(s, me, "ball", {}, null)).toBe("shoot");
+    // (The full-court game says the stick and then how SHOOT works, once, to somebody who has never played here.)
+    expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");
     expect(lessonFor(s, me, "ball", { shoot: 1 }, null)).toBe("attack");
     Object.assign(s, { park: { clear: true, check: null } });
     expect(lessonFor(s, me, "ball", {}, null)).toBe("walk");
@@ -257,7 +262,8 @@ describe("basketball's right thumb", () => {
     const h = s.ents[s.ball.holder]!;
     const me = s.ents[h.man]!;
     [me.x, me.y, h.act] = [h.x, h.y - 3, "idle"];
-    expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBeNull();
+    expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBe("wall");
+    expect(lessonFor(s, me, "def", { walk: 1, wall: 1 }, null)).toBeNull();
     Object.assign(s, { park: { clear: true, check: null } });
     const other = s.ents.find((e) => e.side === me.side && e !== me)!;
     expect(lessonFor(s, other, "def", { walk: 1 }, null)).toBeNull();

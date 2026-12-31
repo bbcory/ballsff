@@ -4,6 +4,8 @@
  * lib/rebuild/play/kick.ts; this only collects them.
  */
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { StripWord } from "./td-strip";
 
 import { gameBuzz } from "@/lib/buzz";
 import { fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib/rebuild/play/kick";
@@ -347,7 +349,12 @@ function Meter({
   return (
     <div className={`fixed inset-0 z-[60] flex flex-col justify-end p-4 ${wide ? "items-end pr-[calc(1rem+var(--side-r,0px))]" : "items-center"} pb-[calc(1rem+var(--safe-bottom,0px))] ${has3d ? "bg-background" : "bg-background/80"}`} style={{ touchAction: "none" }}>
       {has3d && <canvas ref={gl} className="absolute inset-0 block h-full w-full" />}
-      {call && (
+      {call && arcadeOn() && (
+        <div className="pointer-events-none absolute inset-x-0 top-[46px] flex justify-center">
+          <StripWord word={call} tone="bg-foreground text-background" of={call} />
+        </div>
+      )}
+      {call && !arcadeOn() && (
         <div className={`pointer-events-none absolute inset-x-0 flex justify-center ${byHand ? "bottom-[calc(1rem+var(--safe-bottom,0px))]" : "top-[22%]"}`}>
           <span className="animate-in zoom-in-75 fade-in rounded-2xl bg-background/85 px-5 py-2 font-display text-4xl duration-200">{call}</span>
         </div>

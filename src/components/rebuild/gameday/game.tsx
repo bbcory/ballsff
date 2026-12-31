@@ -41,7 +41,7 @@ import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED, type Calling 
 import { nextDefRole, takeRole } from "./calls";
 import { DefenseBar, LineBar, MotionTell, type Tray } from "./line-bar";
 import { ResultBanner } from "./banner";
-import { saidLow, TouchdownStrip } from "./td-strip";
+import { TouchdownStrip } from "./td-strip";
 import { FinalScreen } from "./final";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
@@ -68,7 +68,13 @@ const lookOf = (d: DefPlay | null | undefined): DefLook => (!d ? "zone" : d.pres
 function sideline(save: RebuildSave, s: CallSession, plays: PlayLog[]): string[] {
   const them = save.teams[s.side === 0 ? s.g.a : s.g.h];
   const out: string[] = [];
-  for (const p of plays) if (p.o === s.side && ["fg", "fgx", "punt", "xp", "xpx", "two", "twox", "safety", "turnover"].includes(p.k)) out.push(p.txt);
+  plays.forEach((p, i) => {
+    if (p.o !== s.side || !["fg", "fgx", "punt", "xp", "xpx", "two", "twox", "safety", "turnover"].includes(p.k)) return;
+    // (New look: a try after a score nobody else mentions says whose it was. Two kickers' lines alike read as one said twice.)
+    const before = arcadeOn() && (p.k === "xp" || p.k === "xpx" || p.k === "two" || p.k === "twox") ? plays[i - 1] : undefined;
+    const how = !before ? "" : before.k === "ko" || before.k === "punt" ? "Return touchdown. " : before.o !== s.side ? "Your defense scored. " : "";
+    out.push(how + p.txt);
+  });
   const all = drives(plays);
   // Their drive isn't over when the next thing you do is play defense on it.
   const going = s.game.waiting?.kind === "def";
@@ -439,10 +445,10 @@ export function JumpInGame({
   const sims = (
     <>
       <button type="button" onClick={() => answer(null, null)}>
-        Sim play
+        {arcade ? "Skip play" : "Sim play"}
       </button>
       <button type="button" onClick={() => answer(null, null, true)}>
-        Sim drive
+        {arcade ? "Skip drive" : "Sim drive"}
       </button>
     </>
   );
@@ -517,13 +523,16 @@ export function JumpInGame({
         top={
           settings ? (
             <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, (onDefense ? "d" : "o"))} />
-          ) : after && r && saidLow(r) ? (
+          ) : after && arcade ? (
             <TouchdownStrip r={r} def={after.def}>
+              {r && !after.def && !r.td && (r.kind === "pass" || r.kind === "run") && r.yards > 0 && w?.kind === "off" && w.down === 1 && <span className="jp-first-down">First down</span>}
               {after.mine && <span className="jp-first-down">Your play</span>}
-              <span className="jp-chip">
-                {after.who ? `${lastName(after.who)} · ` : ""}
-                {r.note}
-              </span>
+              {r && (
+                <span className="jp-chip">
+                  {after.who ? `${lastName(after.who)} · ` : ""}
+                  {r.note}
+                </span>
+              )}
               {after.lines.length > 0 && (
                 <div className="border-l-4 border-[var(--tm-ink)] bg-background/90 px-2.5 py-1.5 text-xs leading-[1.35]">
                   {after.lines.slice(-3).map((l, i) => (

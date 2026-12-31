@@ -646,6 +646,8 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
         top={
           stage === "sideline" || stage === "takeover" || stage === "end" ? null : stage === "after" && r && rep && saidLow(r) ? (
             <TouchdownStrip r={r} def={onD}>
+              {!!sess.arcade && !onD && moved(r) && r.yards >= q.togo && <span className="jp-first-down">First down</span>}
+              {sess.arcade && q.down === 4 && !r.td && r.kind !== "int" && r.kind !== "fum" && r.yards < q.togo && <span className="jp-chip">{onD ? "Stopped on fourth down. Your ball" : "Stopped on fourth down. Their ball"}</span>}
               {graded}
               {newLine && <span className="jp-chip">{rep.line}</span>}
             </TouchdownStrip>

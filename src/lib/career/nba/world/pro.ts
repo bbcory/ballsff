@@ -9,7 +9,7 @@ import { EARN, earnedOf, earning, roleTonight, setRole, skipped } from "./minute
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { DAY, dateText, minSalary, twoWaySalary } from "@/lib/rebuild/nba/cba";
 import { talk, type Act } from "../../talks";
-import { talkable, talkOf } from "./talks";
+import { makeRoom, talkable, talkOf } from "./talks";
 import { applyResult, available, standings } from "@/lib/rebuild/nba/league";
 import { applyOption, askScaleOn, contractOf, faDay, interest, optionCalls, priceFor, roleFor, talkState, teamBid, type Offer as Deal } from "@/lib/rebuild/nba/market";
 import { release, signPlayer, type SignWay } from "@/lib/rebuild/nba/office";
@@ -728,6 +728,7 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
     delete pro.talk;
     if (!mine) return proAct(w, p, "deal", { option: pro.ph === "deal" ? "no" : "wait" }, log);
     pro.offers = [{ ...mine, first: deal.terms.perYear, years: deal.terms.years }];
+    if (pro.ph === "free" && mine.way !== "tw") makeRoom(w.lg, mine.t);
     return proAct(w, p, "deal", { option: "0" }, log);
   }
   if (todo.startsWith("drill:")) {
