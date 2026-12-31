@@ -1,7 +1,7 @@
 /**
  * Career — the start on one page: his name, where he plays and how he looks, all filled in already. Then the big button builds him: skills, size, ratings,
  * moves, takeovers (Cory, Dec 27: "it didnt even prompt me to create a build"). Built, he comes back here and the button puts him on the floor. Somebody in a
- * hurry takes a ready-made player: the small button. Everything else is behind "Change more". Shared by both ways of building him (open-create.tsx, create.tsx).
+ * hurry takes a ready-made player: the small button. Everything else is behind "Change more". The old look's way of building him (create.tsx); the open builder (open-create.tsx) takes its names and first game.
  */
 import { useState } from "react";
 import { ChevronRight, Shuffle } from "lucide-react";

@@ -781,11 +781,12 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
             {feet(b.body.ht)}, {b.body.wt} lb{sport === "nba" ? `, ${feet(b.body.arm)} wingspan` : `, ${b.body.arm}" arms`}
           </small>
           {rare && <em className="cr-mk-rare">Rare build</em>}
-          <p className="cr-mk-note">{note}</p>
         </div>
       </div>
       <div className="cr-mk-side">
         <div className="cr-mk-scroll">
+          {/* (Under him it ran over the pies once the buttons below took their room: it heads the list instead.) */}
+          <p className="cr-mk-note">{note}</p>
           <div className="cr-op-pies">
             <PieChart slices={t.pies.skill} cut={became.skill} label="His skills" />
             <p>
@@ -794,7 +795,12 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
             <PieChart slices={t.pies.body} cut={became.body} label="His body" />
           </div>
           <p className="cr-mk-sides">
-            {great.length ? (
+            {/* (The line above already says what he is best at: a second list of it, from his skills alone, said otherwise.) */}
+            {note.startsWith("Best at") ? (
+              <>
+                <b>Gives up</b> {say(s.slice(-2))}.
+              </>
+            ) : great.length ? (
               <>
                 <b>Great at</b> {say(great)}. <b>Gives up</b> {say(s.slice(-2))}.
               </>

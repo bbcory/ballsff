@@ -17,6 +17,8 @@ import { blankBuild } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
 import { cardOf, deleteCareer, writeCareer } from "@/lib/career/store";
 
+// As the app has it unless a person picks otherwise (appearance.ts): without this the buttons are drawn blue here, gold for players.
+document.documentElement.dataset.design = "premium";
 const q = new URLSearchParams(location.search);
 const sport = (q.get("sport") ?? "nba") as CareerSport;
 localStorage.setItem("bb-career-toured", "1");

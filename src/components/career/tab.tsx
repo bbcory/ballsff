@@ -17,7 +17,6 @@ import { SPORTS, type SportKey } from "@/lib/rebuild/app";
 import { teamVars } from "./bits";
 import { beforeBeats, beforeOn, lastBefore } from "@/lib/career/before";
 import { CreatePlayer } from "./create";
-import { ShortCreate, shortMake } from "./short-create";
 import { OpenCreate, writeDraft } from "./open-create";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { useAuth } from "@/lib/auth";
@@ -104,7 +103,7 @@ export function CareerTab() {
   };
   const mine = (cards ?? []).filter((c): c is CareerCard => !!c);
   // The open builder is part of the new look; with that off, making a player is what it was.
-  const Make = arcade ? (shortMake() ? ShortCreate : OpenCreate) : CreatePlayer;
+  const Make = arcade ? OpenCreate : CreatePlayer;
   const free = (cards ?? []).findIndex((c) => !c);
   const start = kit === undefined ? "Loading" : failed ? "Didn't load. Try again" : kit === null ? "Not ready yet" : mine.length ? "New career" : "Create your player";
   return (
