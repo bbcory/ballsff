@@ -128,9 +128,12 @@ export async function street(o: PlaceOptions): Promise<Place> {
   await rest();
   k.T.add(new THREE.TorusGeometry(rr2, 0.09, 6, 18).rotateX(R), col("#e8532a"), new THREE.Matrix4().makeTranslation(0, ry, gz));
   await rest();
-  for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) bar([dx * rr2, ry, gz + dz * rr2], [dx * 2.6, 23.2, gz + dz], 0.11, iron);
+  for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) bar([dx * rr2, ry, gz + dz * rr2], [dx * 2.6, 23.2, gz + dz], 0.045, col("#c9cdd2"));
   C.wall([-rr2, ry - 1.7, gz], [rr2, ry - 1.7, gz], 1.7, K.net, { cell: 9, sway: [0.1, 0.1], k: 1.3 });
   C.wall([0, ry - 1.7, gz + rr2], [0, ry - 1.7, gz - rr2], 1.7, K.net, { cell: 9, sway: [0.1, 0.1], k: 1.3 });
+
+  // (One of the two just got it up there.)
+  if (!night) ball(0.5, ry + 1.5, gz + 0.4, 0.42, col("#e8803a"), {}, 1);
 
   // ── the left side: flats with a shut shop under them, then the wall ──
   const flat = (a: V3, b: V3, tall: number, plain: typeof L.brickPlain, bays: typeof L.brickBay, warm: number, floors: number, n: number) => {
@@ -408,6 +411,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     who(20.6, 0.5, -160, -R, "#e8735a", "#27324f", 0, 0.95),
   ];
   ball(43.6, 0.9, night ? -34 : -35.4, 0.4, col("#d9722e"), {}, 1);
+  ball(mx + 0.4, 12.6, -53.4, 0.4, col("#d9722e"), {}, 1);
   const walks: Slab[] = [
     { x0: -24, x1: -14, z0: -101, z1: 44 },
     { x0: -70, x1: -24, z0: -101, z1: -97 },

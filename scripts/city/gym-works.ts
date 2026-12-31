@@ -70,10 +70,6 @@ export function works(k: Works, a: V3, b: V3, bays: Bay[]): void {
     const roof = new THREE.ExtrudeGeometry(tooth, { depth: 1.2, bevelEnabled: false }).applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(d[0], 0, d[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(out[0], 0, out[1])));
     const [x, z] = at(u, -0.9);
     add(roof, col("#7a4a40"), x, WORKS_HIGH + 0.6, z);
-    // (Its end is sheet metal in courses, with a round vent: a bare triangle read as cardboard.)
-    for (let h = 0.9; h < 5; h += 1) box(u + 0.2, u + wide * (1 - (h + 0.2) / 6), WORKS_HIGH + 0.6 + h, WORKS_HIGH + 0.82 + h, 0.3, 0.46, col("#4a2a26"));
-    box(u + wide * 0.2, u + wide * 0.2 + 1.3, WORKS_HIGH + 1.7, WORKS_HIGH + 3, 0.3, 0.5, col("#e9dcc6"));
-    box(u + wide * 0.2 + 0.2, u + wide * 0.2 + 1.1, WORKS_HIGH + 1.9, WORKS_HIGH + 2.8, 0.5, 0.56, col("#2b2f36"));
     box(u + 0.3, u + 0.7, WORKS_HIGH + 1.2, WORKS_HIGH + 5.2, -0.2, 0.45, col("#9ec7d6"), night ? new THREE.Color(1.6, 1.2, 0.7) : undefined);
   }
   box(-0.3, long + 0.3, WORKS_HIGH, WORKS_HIGH + 0.7, 0, 1.2, col("#2b2f36"));

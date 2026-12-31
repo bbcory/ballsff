@@ -24,18 +24,14 @@ export async function hoopsArena(k: Tools, rest: () => Promise<void> | void): Pr
 
   // ── the roof: half a ball, its seams, and the brim under it ──
   // (It stands against the light: by day its top is warm and its foot in the shade, after dark the other way round.)
-  // (And from side to side: the sun is on the right, so the roof turns from light to shade across and reads as round, not as a flat cut-out.)
-  const skin = (top: THREE.Color, foot: THREE.Color, shade: number, deep = c3(0.2, 0.05, 0.09)) => (p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color): void => {
-    const side = Math.min(1, Math.max(0, 0.45 + (p.x / 168) * 1.3));
-    out.copy(foot).lerp(top, Math.min(1, Math.max(0, n.y * 1.15 - 0.1))).multiplyScalar(1.04).lerp(deep, shade * (1 - side));
-  };
+  const skin = (top: THREE.Color, foot: THREE.Color) => (_p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color): void => void out.copy(foot).lerp(top, Math.min(1, Math.max(0, n.y * 1.15 - 0.1)));
   const dome = (r: number) => new THREE.Vector3(168 * r, 74 * r, 168 * FLAT * r);
   const place = (r: number, turn = new THREE.Quaternion()) => new THREE.Matrix4().makeTranslation(0, 93, MID).multiply(new THREE.Matrix4().makeScale(...dome(r).toArray())).multiply(new THREE.Matrix4().makeRotationFromQuaternion(turn));
-  T.add(new THREE.SphereGeometry(1, 36, 10, 0, Math.PI, 0, Math.PI / 2), coral, place(1), { dayGlow: skin(c3(0.98, 0.43, 0.2), c3(0.55, 0.19, 0.12), 0.85), glow: skin(c3(0.2, 0.06, 0.03), c3(0.85, 0.28, 0.09), 0.6) });
+  T.add(new THREE.SphereGeometry(1, 36, 10, 0, Math.PI, 0, Math.PI / 2), coral, place(1), { dayGlow: skin(c3(0.98, 0.43, 0.2), c3(0.55, 0.19, 0.12)), glow: skin(c3(0.2, 0.06, 0.03), c3(0.85, 0.28, 0.09)) });
   const seam = pale("#3a1d1c", 0.08), arc = (turn: THREE.Euler, r = 1, at?: V3) => {
     const m = place(1.004);
     if (at) m.multiply(new THREE.Matrix4().makeTranslation(...at));
-    T.add(new THREE.TorusGeometry(r, 0.036, 3, 20, Math.PI), seam, m.multiply(new THREE.Matrix4().makeRotationFromEuler(turn)), { glow: c3(0.05, 0.02, 0.01) });
+    T.add(new THREE.TorusGeometry(r, 0.012, 3, 20, Math.PI), seam, m.multiply(new THREE.Matrix4().makeRotationFromEuler(turn)), { glow: c3(0.05, 0.02, 0.01) });
   };
   arc(new THREE.Euler(0, 0, 0));
   arc(new THREE.Euler(0, Math.PI / 2, 0));
@@ -47,12 +43,7 @@ export async function hoopsArena(k: Tools, rest: () => Promise<void> | void): Pr
   T.add(new THREE.RingGeometry(150, 213, 30, 1, Math.PI, Math.PI).rotateX(-Math.PI / 2), pale("#d9ccb2", 0.12), new THREE.Matrix4().compose(new THREE.Vector3(0, 93, MID), new THREE.Quaternion(), new THREE.Vector3(1, 1, FLAT)));
 
   // ── the bowl: fine ribs, washed teal from its foot after dark ──
-  // (The brim throws its shade on the top of it.)
-  const underBrim = (of: ReturnType<typeof folded>) => (p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color): void => {
-    of(p, n, out);
-    out.multiplyScalar(1 - 0.42 * Math.min(1, Math.max(0, (p.y - 58) / 22)));
-  };
-  T.add(pleats({ x: 0, z: MID, flat: FLAT }, -1.3, 1.3, 46, [54, 80], [187, 194], 5), cream, undefined, { dayGlow: underBrim(folded(pale("#f0d6ac", 0.08), pale("#8e8fa4", 0.12), 0.7, 54, 26)), glow: uplit(c3(0.1, 0.62, 0.68), 52, 30) });
+  T.add(pleats({ x: 0, z: MID, flat: FLAT }, -1.3, 1.3, 46, [54, 80], [187, 194], 5), cream, undefined, { dayGlow: folded(pale("#f0d6ac", 0.08), pale("#8e8fa4", 0.12), 0.7, 54, 26), glow: uplit(c3(0.1, 0.62, 0.68), 52, 30) });
   round(197, 193, 49, 54.5, teal, { glow: c3(0.16, 0.8, 0.82) });
   round(193, 189, 46.6, 49, dark, { glow: c3(0.4, 0.28, 0.12) });
   await rest();

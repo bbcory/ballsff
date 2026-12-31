@@ -10,7 +10,7 @@ const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const v = await createServer({ configFile: false, plugins: [crowd], root: at("."), publicDir: at("../../public"), resolve: { alias: { "@": at("../../src") } }, server: { host: "127.0.0.1", port: 5371, strictPort: true, fs: { strict: false } }, cacheDir: `${tmpdir()}/vite-city`, logLevel: "error" });
 await v.listen();
 const [folder, here] = [process.argv[2], process.platform === "win32"];
-const c = spawn(here ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome", ["--headless=new", "--mute-audio", ...(here ? ["--no-first-run"] : ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]), "--window-size=1500,1000", "--remote-debugging-port=9223", `--user-data-dir=${tmpdir()}/chrome-city`, "about:blank"], { stdio: "ignore" });
+const c = spawn(here ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome", ["--headless=new", ...(here ? ["--no-first-run"] : ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]), "--window-size=1500,1000", "--remote-debugging-port=9223", `--user-data-dir=${tmpdir()}/chrome-city`, "about:blank"], { stdio: "ignore" });
 type Tab = { webSocketDebuggerUrl: string };
 let tab: Tab | undefined;
 for (let i = 0; i < 60 && !tab; i++) try { tab = (await (await fetch("http://127.0.0.1:9223/json/new?about:blank", { method: "PUT" })).json()) as Tab; } catch { await Bun.sleep(500); }

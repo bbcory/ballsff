@@ -4,7 +4,7 @@
  * with it and it goes back where it lay. No menu, nothing loaded, and while nobody plays it is one ball and one standing kid.
  */
 import * as THREE from "three";
-import type { PeopleLight } from "@/components/park/courts/people";
+import type { PeopleLight } from "@/components/park/courts/people-live";
 import type { Keep } from "@/components/park/courts/kit";
 import type { Athlete } from "@/components/rebuild/athlete/athlete";
 import { CityFigures, strideOf } from "./figures";

@@ -37,13 +37,11 @@ export function chatter() {
           continue;
         }
         const was = heard[id] ?? fresh();
-        const top = ground + 6.4 * size, at = screen(x, top - 1.2 * size, z);
-        // (Nobody calls out where it cannot be seen: it waits until they are on the screen.)
-        const h = (heard[id] = hear(was, Math.hypot(x - me.x, z - me.z), t, busy || !at || !inView(at, W, H)));
+        const h = (heard[id] = hear(was, Math.hypot(x - me.x, z - me.z), t, busy));
         busy ||= h.show === "pass";
-        const mouth = h.show === "none" ? null : at;
+        const top = ground + 6.4 * size, mouth = h.show === "none" ? null : screen(x, top - 1.2 * size, z);
         if (!mouth || !inView(mouth, W, H)) {
-          if (h.show === "pass") heard[id] = { ...h, show: "chip", owes: true };
+          if (h.show === "pass") heard[id] = { ...h, show: "chip" };
           bubbles[id]?.hide();
           continue;
         }

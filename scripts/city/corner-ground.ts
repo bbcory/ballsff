@@ -3,7 +3,6 @@
  * its middle), one of its light (the day's shadows in the fourth channel, the night's pools of lamp light in the other
  * three), and the fine grain worked out on the graphics chip so it stays sharp under the player's feet. One draw.
  */
-import { TRY } from "./try";
 import { shines } from "./lamp-light";
 import { FINE } from "./pace";
 import { sheetOf } from "./hoops-ground";
@@ -607,16 +606,6 @@ export function wetFor(edge: number): Wet {
   };
 }
 /** THE ground's material, on every street: what was painted, the light on it, and close to, what years and weather do to it. */
-/** A small picture of chance, a number a dot: the ground reads its noise from it. Worked out anew for every dot of the screen, that was a sixth of a whole picture. */
-const chance = (): THREE.DataTexture => {
-  let k = 1;
-  const t = new THREE.DataTexture(Uint8Array.from({ length: 256 * 256 }, () => (k = (k * 48271) % 2147483647) >>> 8), 256, 256, THREE.RedFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  return t;
-};
-
 /**
  * The road's own crisp things (Cory: "make the city look better"; the lower half of the picture was a blur): brick setts in the gutters and a
  * line that leads the eye, a different one each street. Drawn in the shader, so they're as sharp at his feet as the screen is, and cost no
@@ -647,7 +636,6 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         uHigh: daylight.high,
         uT: l.t ?? { value: 0 },
         paint: { value: paint },
-        chances: { value: keep(chance()) },
         fineX: { value: new THREE.Vector4(...fine.x) },
         fineZ: { value: new THREE.Vector4(...fine.z) },
         light: { value: light },
@@ -683,7 +671,6 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float bar1(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return max(q.x, q.y); }
       // (Fine noise goes to its mean where a grain of it is under a couple of dots: it would shimmer as he walks.)
-      uniform sampler2D chances;
       float vn(vec2 p);
       float vf(vec2 p) { float w = max(fwidth(p.x), fwidth(p.y)); return mix(vn(p), 0.5, smoothstep(0.3, 0.8, w)); }
       // (u to the right, v toward the top of the figure; 3.4 feet wide, 6.4 tall.)
@@ -697,7 +684,7 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         if (n == 4) return min(min(f, g), min(b, c));
         return min(min(min(a, f), min(g, c)), d);
       }
-      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return textureLod(chances, (i + f + 0.5) / 256.0, 0.0).r; }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
       void main() {
         vec2 uv = (vW.xz - area.xy) / area.zw;
         vec4 pt = texture2D(paint, vec2(finer(uv.x, fineX), finer(uv.y, fineZ)));
@@ -920,9 +907,9 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
             slab *= 1.0 - (1.0 - smoothstep(0.02, 0.05 + aa, crack)) * step(0.72, ch) * 0.4;
             float seam = min(4.2 * 0.5 - abs(cf.x), 4.6 * 0.5 - abs(cf.y)) + (vf(vW.xz * 4.0) - 0.5) * 0.07;
             float joint = 1.0 - smoothstep(0.13 - aa, 0.13 + aa, seam);
-            float tuft = smoothstep(0.57, 0.76, vn(vW.xz * 0.6 + 2.0)) * (1.0 - smoothstep(0.1, 0.3 + aa, seam - (vf(vW.xz * 6.0) - 0.4) * 0.45));
+            float tuft = smoothstep(0.47, 0.66, vn(vW.xz * 0.6 + 2.0)) * (1.0 - smoothstep(0.1, 0.3 + aa, seam - (vf(vW.xz * 6.0) - 0.4) * 0.45));
             vec3 laid = mix(slab, vec3(0.17, 0.15, 0.14), joint);
-            laid = mix(laid, mix(vec3(0.11, 0.15, 0.1), vec3(0.2, 0.25, 0.14), vf(vW.xz * 11.0)), tuft);
+            laid = mix(laid, mix(vec3(0.07, 0.24, 0.11), vec3(0.17, 0.36, 0.17), vf(vW.xz * 11.0)), tuft);
             // (Every 44 feet: the circle ahead of whoever arrives, and hopscotch beside it.)
             vec2 wob = vec2(vf(vW.xz * 5.0), vf(vW.xz * 5.0 + 5.0)) * 0.12 - 0.06;
             vec2 q = vec2(vW.x, mod(vW.z - 6.0 + 22.0, 44.0) - 22.0) + wob;
@@ -1007,7 +994,6 @@ export function groundMaterial(keep: Keep, kit: ReturnType<typeof surfaceArrays>
         // (Only near a lamp, and warm: laid over the whole road it made the night olive.)
         smear *= (0.08 + 0.92 * smoothstep(0.35, 1.3, max(smear.r, max(smear.g, smear.b)))) * vec3(1.15, 0.86, 0.62);
         float wet = road * (0.25 + 0.75 * smoothstep(0.42, 0.66, vn(vW.xz * 0.11 + 4.0))) * (0.7 + 0.5 * g1);
-        ${TRY.has("wet") ? "wet = max(wet, (road + 0.55 * stone) * (0.9 + 0.9 * smoothstep(0.5, 0.66, vn(vW.xz * 0.075 + 2.0)))); pools *= vec3(1.3, 1.15, 0.95);" : ""} // (try=wet: after rain, pavement and all, and warmer pools; by night only, as both are the night's alone)
         float graze = pow(1.0 - V.y, 3.0);
         // (The navy of a night is set for near-black tar; the roadway laid here is paler and went royal blue, so it takes less of the blue.)
         vec3 night = c * (mix(nightAmb, nightAmb * vec3(1.7, 1.0, 0.45), onWay) * (1.0 - 0.75 * clamp(max(pools.r, max(pools.g, pools.b)), 0.0, 1.0)) + pools + moonC * moon.y) * (1.0 - wet * 0.3) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road + smear * wet * 0.5 * graze;

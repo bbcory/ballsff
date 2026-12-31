@@ -9,7 +9,7 @@ const [out = "", hour = "day", slower = "4", profile = ""] = process.argv.slice(
 const PORT = Number(process.env["PORT"] ?? 5463), DBG = 9600 + Math.floor(Math.random() * 90);
 const { stop } = serveTown(out, PORT);
 const PROFILE = `${tmpdir()}/walk-cost-${Date.now()}`;
-const chrome = Bun.spawn([process.env["CHROME"] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--mute-audio", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars", `--remote-debugging-port=${DBG}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdout: "ignore", stderr: "ignore" });
+const chrome = Bun.spawn([process.env["CHROME"] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--hide-scrollbars", `--remote-debugging-port=${DBG}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdout: "ignore", stderr: "ignore" });
 process.on("exit", () => chrome.kill());
 /** The browser's own folder goes with it, or every run leaves one on the disk. */
 const tidy = async () => {
@@ -71,7 +71,7 @@ const say = async (name: string) => {
   console.log("    " + rows.slice(0, 7).map(([k, v]) => `${k}: ${(v.draws / n).toFixed(0)} / ${(v.tris / n / 1000).toFixed(0)}k`).join(" | "));
 };
 const things = () => js(`JSON.stringify(SEEN.filter((s) => s.isScene && s.children.length > 3).map((s) => { const c = { all: 0, shown: 0, meshes: 0, bones: 0, hiddenStill: 0, auto: 0 }, by = {}; const walk = (o, on) => { on = on && o.visible; c.all++; if (on) c.shown++; if (o.isMesh) c.meshes++; if (o.isBone) c.bones++; if (o.matrixAutoUpdate) c.auto++; if (!on) c.hiddenStill++; for (const k of o.children) walk(k, on); }; walk(s, true); for (const k of s.children) { let n = 0; k.traverse(() => n++); const name = (k.name || k.type) + (k.visible ? "" : " hidden"); by[name] = (by[name] || 0) + n; } return { ...c, top: Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 8) }; }))`);
-const measure = async (name: string) => { await Bun.sleep(1500); await clear(); await Bun.sleep(3000); await say(name); if (process.env["SHOTS"]) require("node:fs").writeFileSync(`${process.env["SHOTS"]}-${name.replace(/ /g, "-")}.jpg`, Buffer.from((await call("Page.captureScreenshot", { format: "jpeg", quality: 85 })).data, "base64")); };
+const measure = async (name: string) => { await Bun.sleep(1500); await clear(); await Bun.sleep(3000); await say(name); };
 console.log(`${hour}, processor ${slower} times slower`);
 await measure("start, standing");
 console.log("  scenes: " + (await things()));
@@ -143,7 +143,6 @@ if (profile) {
   console.log("  script, itself (ms):\n" + [...by].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => `    ${v.toFixed(0).padStart(6)}  ${k}`).join("\n"));
 }
 await measure("Coral top");
-if (process.env["SHOTS"]) console.log("    one picture ms", await js("JSON.stringify([1,2,3].map(() => JSON.parse(JSON.stringify(live.one(150))).onePicture))"));
 await to(7, 60, 25000, "hoops"); await measure("Hoops Street in");
 await to(8, -60, 25000); await measure("Hoops middle");
 await to(21.6, -88, 12000); await measure("the Cage");

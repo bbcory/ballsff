@@ -12,7 +12,7 @@ const port = 5372 + (hour === "night" ? 1 : 0) + (Number(w) < Number(h) ? 2 : 0)
 const v = await createServer({ configFile: false, plugins: [crowd], root: at("."), publicDir: at("../../public"), resolve: { alias: { "@": at("../../src") } }, server: { host: "127.0.0.1", port, strictPort: true, fs: { strict: false }, hmr: false }, cacheDir: `${tmpdir()}/vite-city-${port}`, logLevel: "error" });
 await v.listen();
 const debug = 9230 + (port - 5372);
-const c = spawn(process.env.CHROME ?? "google-chrome", ["--headless=new", "--mute-audio", "--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--hide-scrollbars", `--window-size=${w},${h}`, `--remote-debugging-port=${debug}`, `--user-data-dir=${tmpdir()}/chrome-city-${port}`, "about:blank"], { stdio: "ignore" });
+const c = spawn(process.env.CHROME ?? "google-chrome", ["--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--hide-scrollbars", `--window-size=${w},${h}`, `--remote-debugging-port=${debug}`, `--user-data-dir=${tmpdir()}/chrome-city-${port}`, "about:blank"], { stdio: "ignore" });
 type Tab = { webSocketDebuggerUrl: string };
 type Answer = { result?: { result?: { value?: unknown }; data?: string } };
 let tab: Tab | undefined;

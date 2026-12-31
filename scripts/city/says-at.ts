@@ -21,27 +21,23 @@ export interface Heard {
   show: Bubble;
   /** When what shows now ends (seconds). */
   until: number;
-  /** Their call has not been heard yet: somebody else was talking, or they were not on the screen. */
-  owes?: boolean;
 }
 export const fresh = (): Heard => ({ near: false, turn: -1, show: "none", until: 0 });
 /**
  * One speaker, a moment later. Coming near, they call something out (once per coming by, and only if nobody else is calling out just
- * now: `busy`, or while they cannot be seen); then a small "…" stays by them while he is near, to tap for more; going away ends it.
- * Whoever could not call out does so as soon as it is quiet and he is still by them: a street of silent "…" says nothing.
+ * now: `busy`); then a small "…" stays by them while he is near, to tap for more; going away ends it.
  */
 export function hear(h: Heard, dist: number, t: number, busy: boolean): Heard {
   if (dist > HEAR.far) return h.near || h.show !== "none" ? { ...h, near: false, show: "none" } : h;
   if (!h.near) {
     if (dist > HEAR.near) return h;
-    return busy ? { ...h, near: true, turn: h.turn + 1, show: "chip", owes: true } : { near: true, turn: h.turn + 1, show: "pass", until: t + HEAR.pass };
+    return busy ? { ...h, near: true, turn: h.turn + 1, show: "chip" } : { near: true, turn: h.turn + 1, show: "pass", until: t + HEAR.pass };
   }
-  if (h.show === "chip" && h.owes && !busy && dist <= HEAR.near) return { ...h, show: "pass", until: t + HEAR.pass, owes: false };
   if ((h.show === "pass" || h.show === "tap") && t > h.until) return { ...h, show: "chip" };
   return h;
 }
 /** Tapped: the small mark says the longer line, for a while; a line that shows goes away at once (Cory, Dec 27: "doesnt let me skip it"). */
-export const tapped = (h: Heard, t: number): Heard => (h.show === "none" ? h : h.show === "chip" ? { ...h, show: "tap", until: t + HEAR.tap, owes: false } : { ...h, show: "chip" });
+export const tapped = (h: Heard, t: number): Heard => (h.show === "none" ? h : h.show === "chip" ? { ...h, show: "tap", until: t + HEAR.tap } : { ...h, show: "chip" });
 /** Where a bubble w wide and h high hangs on a screen W wide, asked for at x with its foot at y: all of it is always on the screen, under what lies along its top. */
 export const placed = (x: number, y: number, w: number, h: number, W: number, H: number, top = 64): [number, number] => {
   const half = w / 2 + 10;

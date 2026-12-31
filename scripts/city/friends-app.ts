@@ -1,5 +1,5 @@
 // The City with a friend in the app's own screen, two browser windows as phones, the real service on test channels. Run it through turn.sh.
-//   bun scripts/city/friends-app.ts <built folder> <pictures folder>     ONLYBUILD=1 builds; RUN=button | memory | gate | streets | lot | say | four
+//   bun scripts/city/friends-app.ts <built folder> <pictures folder>     ONLYBUILD=1 builds; RUN=button | memory | gate | streets | lot
 import { writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -97,24 +97,6 @@ if (RUN === "button") {
     if (name === "admin") { await a.press("Friend"); await Bun.sleep(400); await a.shot("app-button"); }
     await a.close();
   }
-} else if (RUN === "four") {
-  // One real window and three simulated friends.
-  const a = await phone(1, "on=1&admin=1");
-  await a.town(); await Bun.sleep(3000);
-  await a.press("Friend"); await a.press("Make a code");
-  await a.until("the code", `/Code: [A-Z0-9]{5}/.test(document.body.innerText)`);
-  const code = String(await a.js(`document.body.innerText.match(/Code: ([A-Z0-9]{5})/)[1]`));
-  await a.js(`window.SIM("${code}", 3), 1`);
-  await a.until("four in the room", `document.body.innerText.includes("Sim 4")`);
-  await Bun.sleep(1000); await a.shot("four-list");
-  await a.press("With a friend");
-  await a.js(`document.querySelector("iframe").src = "/park-town.html?at=cage", 1`); await Bun.sleep(2000); await a.town(); await Bun.sleep(12000);
-  await a.shot("four-street");
-  console.log("at the gate:", await a.says());
-  await a.press("Go in together"); await Bun.sleep(15000);
-  await a.shot("four-room");
-  console.log("room:", await a.js(`document.body.innerText.replace(/\\s+/g, " ").slice(0, 900)`), a.errors.slice(0, 3));
-  await a.close();
 } else {
   const a = await phone(1, "on=1&admin=1"), b = await phone(2, "on=1&admin=1");
   await a.town(); await b.town(); await Bun.sleep(4000);
@@ -130,27 +112,6 @@ if (RUN === "button") {
       await Bun.sleep(4000);
       console.log(`${n} friend gone:  `, await a.memory());
     }
-  } else if (RUN === "say") {
-    await meet(a, b);
-    await Bun.sleep(10000);
-    // (One of them a few steps on, so that each has the other in front or beside.)
-    await b.walk("ArrowUp", 900); await Bun.sleep(2500);
-    await a.press("Say"); await a.shot("say-list");
-    // (The one in front says it: the one behind reads it over their head.)
-    await b.press("Say"); await b.press("Nice"); await Bun.sleep(600);
-    await a.shot("say-nice-a"); await b.shot("say-nice-b");
-    await Bun.sleep(3500);
-    await a.press("Wave"); await Bun.sleep(900);
-    await a.shot("say-wave-a"); await b.shot("say-wave-b");
-    await a.press("With a friend"); await Bun.sleep(400); await a.shot("say-panel");
-    await a.press("Invite"); await Bun.sleep(2500); await a.shot("say-invite");
-    console.log("invite says:", await a.says());
-    await a.press("Hide"); await Bun.sleep(1200); await a.shot("say-hidden");
-    await a.press("Show"); await Bun.sleep(1200); await a.shot("say-shown");
-    await a.press("Remove"); await Bun.sleep(3000);
-    await a.shot("say-removed-a");
-    await b.press("Friend"); await Bun.sleep(400); await b.shot("say-removed-b");
-    console.log("a:", await a.says()); console.log("b:", await b.says());
   } else if (RUN === "streets") {
     await meet(a, b);
     await Bun.sleep(6000);

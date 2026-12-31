@@ -16,8 +16,6 @@ import { twoFriendsOn } from "@/lib/park/net/two-on";
 import { cageTwoOn } from "@/lib/park/net/cage-two";
 import { twoOn } from "@/lib/park/football/two/on";
 import { dropInvite, invited, INVITE_SHUT } from "@/lib/park/net/invite";
-import { cityInvited } from "@/lib/city/friends-invite";
-import { CITY_FRIENDS } from "@/lib/park/net/city-friends-switch";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Duel, nextTeam, PointsBar, Sheet, TeamPicker, teamOf } from "./parts";
 import { RankMark } from "./rank-mark";
@@ -61,8 +59,6 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
   // (Park online's: opened from a friend's invitation, straight to that game's Park. Where it isn't open for him, one line here.)
   const [shut, setShut] = useState(false);
   useEffect(() => {
-    // (An invitation to the City: to Park, which walks him onto their street.)
-    if (CITY_FRIENDS.on && arcadeOn() && cityInvited()) return onStart({ kind: "park", sport: "nba" });
     const i = invited();
     if (!i) return;
     // (TWO ON TWO together has its own switch: lib/park/net/two-on.ts.)

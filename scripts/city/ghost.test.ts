@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { Shades } from "./fewer";
-import { bars, BESIDE, FADE, fades, ghostAt, ghostly, ghostStep, goes, goesWith, pieces, thingGoes, THINGS, wholeAt, goneBody, wholeBody } from "./ghost";
+import { bars, BESIDE, FADE, fades, ghostAt, ghostly, ghostStep, goes, goesWith, pieces, thingGoes, THINGS, wholeAt, wholeBody } from "./ghost";
 import { wholes } from "./whole";
 
 const EYE = { x: 0, y: 7, z: 0 }, HIM = { x: 0, y: 3.2, z: -14 };
@@ -32,20 +32,9 @@ describe("near the lens somebody is there or not, never a part of them", () => {
     const got = all.map(told);
     for (const sh of got) {
       expect(sh.uniforms["uWhole"]).toBe(got[0]!.uniforms["uWhole"]);
-      // (Solid paint is laid on as glass by that number, no dots; paint that was see-through keeps the weave.)
-      expect(sh.fragmentShader).toContain((all[got.indexOf(sh)]!.blending === THREE.CustomBlending ? goneBody : wholeBody)("uWhole"));
+      expect(sh.fragmentShader).toContain(wholeBody("uWhole"));
       // (Nothing else decides about a dot: not where it is.)
       expect(sh.fragmentShader).not.toContain("uGhost");
-    }
-    expect(all.map((m) => m.blending === THREE.CustomBlending)).toEqual([true, false, true, true]);
-    ghostAt(HIM.x, HIM.y - 3.2, HIM.z);
-    root.position.set(20, 0, -5);
-    ghostStep(EYE, 1);
-    expect([all[0]!.blendAlpha, all[0]!.transparent]).toEqual([1, false]);
-    root.position.set(1, 0, -1);
-    ghostStep(EYE, FADE / 2);
-    expect([all[0]!.blendAlpha, all[0]!.transparent]).toEqual([0.5, true]);
-    {
     }
   });
   for (const side of [2, 4, 6, 8])

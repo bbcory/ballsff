@@ -14,8 +14,6 @@ import type { Wire } from "./types";
 export const ROOM = {
   /** Most people in a room: one squad. */
   seats: 3,
-  /** The City walked with friends: you and three. */
-  city: 4,
   /** How often a phone says it is here, and the leader says who is in. */
   beat: 1000,
   /** Somebody not heard this long is shown as away for a moment. He keeps his place: a phone put away says nothing. */
@@ -119,8 +117,6 @@ export interface RoomState {
   by: string;
   /** Their name once their phone has said it is leaving the room (not merely gone quiet, or in another app). */
   makerLeft?: string;
-  /** The one who made it took this phone out of the room (`at` is then "gone"). */
-  removed?: true;
   foe: string;
   /** People on both teams: up to three a side, in place of one squad against the computer. */
   versus: boolean;
@@ -188,10 +184,10 @@ const cleanName = (v: unknown): string =>
  */
 export const FOOT_ROOM = "lot";
 const isFoot = (foe: string) => foe.startsWith(`${FOOT_ROOM}-`);
-/** The City walked with friends (net/city-friends.ts): the room's `foe` is this, and it holds four. */
+/** The City walked with a friend (net/city-friends.ts): the room's `foe` is this, and it holds two. */
 export const CITY_ROOM = "city";
 const holds = (foe: string, versus: boolean) =>
-  foe === CITY_ROOM ? ROOM.city : isFoot(foe) ? 2 : versus ? ROOM.seats * 2 : ROOM.seats;
+  isFoot(foe) || foe === CITY_ROOM ? 2 : versus ? ROOM.seats * 2 : ROOM.seats;
 
 export interface RoomOptions {
   wire: Wire;
@@ -246,9 +242,6 @@ export class ParkRoom {
   /** Members who left while a game was on: off the list when the room is open again. */
   private readonly left = new Set<string>();
   private went = "";
-  /** Taken out by the leader: not let back in. On the one taken out, `out`. */
-  private readonly removed = new Set<string>();
-  private out = false;
   /** How many more times it is asked: a "no" (that team is full) is not kept waiting to come true much later. */
   private wishLeft = 0;
   private goSaid = 0;
@@ -294,7 +287,6 @@ export class ParkRoom {
       }),
       by: this.by,
       ...(this.went ? { makerLeft: this.went } : {}),
-      ...(this.out ? { removed: true as const } : {}),
       foe: this.foe,
       versus: this.versus,
       go: this.go
@@ -514,7 +506,6 @@ export class ParkRoom {
       f: this.foe,
       ...(this.versus ? { p: 1 } : {}),
       ...(this.took ? { t: this.took } : {}),
-      ...(this.removed.size ? { x: [...this.removed] } : {}),
       ...(this.go ? { go: this.go } : {}),
       ...(this.ended ? { e: this.ended } : {}),
     });
@@ -542,16 +533,6 @@ export class ParkRoom {
     const mine = this.members.find((m) => m.id === this.me.id);
     this.wish = (mine?.side ?? 0) === 0 ? 1 : 0;
     this.wishLeft = 3;
-    this.said = -1e9;
-  }
-
-  /** The leader takes somebody out, for as long as this room lasts. */
-  remove(id: string) {
-    if (!this.leader || id === this.me.id || !this.members.some((m) => m.id === id)) return;
-    this.removed.add(id);
-    this.members = this.members.filter((m) => m.id !== id);
-    this.changed();
-    // (Said at once: during the start of a game nothing else would.)
     this.said = -1e9;
   }
 
@@ -655,7 +636,7 @@ export class ParkRoom {
   }
 
   private hear(raw: unknown) {
-    if (this.closed || this.out || !raw || typeof raw !== "object") return;
+    if (this.closed || !raw || typeof raw !== "object") return;
     const m = raw as Record<string, unknown>;
     const id = text(m["id"], 40);
     if (!id || id === this.me.id) return;
@@ -691,7 +672,7 @@ export class ParkRoom {
     if (m["y"] === "H") {
       // (The others listen to each other too: after a game, one of them may have to take the room over.)
       this.heard.set(id, this.now);
-      if (!this.leader || this.at !== "in" || this.removed.has(id)) return;
+      if (!this.leader || this.at !== "in") return;
       const ready = m["r"] === 1;
       const outfit = cleanOutfit(m["o"]);
       const has = this.members.find((x) => x.id === id);
@@ -808,11 +789,6 @@ export class ParkRoom {
     }
     this.leaderId = id;
     this.leaderAt = this.now;
-    if (Array.isArray(m["x"]) && m["x"].includes(this.me.id)) {
-      this.out = true;
-      this.at = "gone";
-      return;
-    }
     this.by = cleanName(m["n"]);
     const mine = members.some((x) => x.id === this.me.id);
     const g = m["go"] as Record<string, unknown> | undefined;

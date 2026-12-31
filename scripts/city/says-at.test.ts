@@ -50,16 +50,6 @@ describe("who says something as he walks by", () => {
     expect([h.show, h.turn]).toEqual(["pass", 1]);
     expect(saysNext("city-lou", { night: false }, "pass", 0)).not.toBe(saysNext("city-lou", { night: false }, "pass", 1));
   });
-  it("calls out after all once it is quiet, if he is still by them, and only once", () => {
-    let h = hear(fresh(), 8, 1, true);
-    h = hear(h, 8, 2, true);
-    expect(h.show).toBe("chip");
-    h = hear(h, 8, 3, false);
-    expect([h.show, h.turn]).toEqual(["pass", 0]);
-    h = hear(h, 8, 3 + HEAR.pass + 0.1, false);
-    h = hear(h, 8, 20, false);
-    expect(h.show).toBe("chip");
-  });
   it("has a place for everybody who is not one of the street's full people, where he can come near", () => {
     const full = ["city-lou", "city-pell", "city-junie", "city-amos", "city-renata", "city-moe", "city-dee", "city-dad"];
     for (const v of STREET_VOICES) expect(full.includes(v.id) || v.id in SAY_AT || v.id in SAY_IN_SHOP).toBe(true);

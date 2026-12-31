@@ -4,11 +4,11 @@
  */
 import * as THREE from "three";
 import { SUN_HEAD, SUNU } from "./sun";
-import { crowd, goneBody } from "./ghost";
+import { crowd, wholeBody } from "./ghost";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 // (Straight from the courts' own file, so the app can build the town too; the test pages' "virtual:crowd" is no longer needed for this.)
-import { POSES, shape } from "@/components/park/courts/people";
-import type { PeopleLight } from "@/components/park/courts/people";
+import { POSES, shape } from "@/components/park/courts/people-live";
+import type { PeopleLight } from "@/components/park/courts/people-live";
 import { asBuilt, farPose, stirOf, wayFor, WAYS, type WayName } from "./stances";
 import { plainHead } from "./plain-head";
 import { headSwap, type Side } from "./head-swap";
@@ -412,7 +412,7 @@ const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body
   }
   void main() {
     float near = distance(cameraPosition, vW);
-    ${goneBody("vGo")}
+    ${wholeBody("vGo")}
     vec3 n = vN;
   float nL = dot(n, n);
   n = nL > 1e-16 ? n * inversesqrt(nL) : vec3(0.0, 1.0, 0.0);
@@ -439,7 +439,7 @@ const lit = (l: PeopleLight, whole: number[], live?: { at: THREE.Vector4[]; body
     c *= mix(vec3(1.0), SUN_SHADE, sunShade(vW, vW + sunWay * 1.4));
     c = mix(c, haze, 1.0 - exp(-max(length(vW.xz - mid.xy) - mid.z, 0.0) * thick));
     c *= 0.35 + 0.65 * smoothstep(fade.x, fade.y, near);
-    gl_FragColor = vec4(max(c, vec3(0.0)), vGo);
+    gl_FragColor = vec4(max(c, vec3(0.0)), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`,
@@ -484,8 +484,6 @@ export class CityFigures {
     }
     const g = keep(slim(made ?? CityFigures.shape(list, night, moves)));
     const mesh = new THREE.Mesh(g, keep(light ? lit(light, this.whole, moves ? { at: this.at, body: this.body, look: this.look, stir: this.stir } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
-    // (One who goes from before the lens goes as glass does: all of them are drawn in that turn, first of it, and there they are solid as ever.)
-    if (light) Object.assign(mesh, { renderOrder: -1 }), Object.assign(mesh.material, { transparent: true, forceSinglePass: true });
     const swap = headSwap(mesh, this.at, this.body);
     mesh.onBeforeRender = (_r, _s, camera) => {
       if (moves) STANDT.value = (performance.now() / 1000) % 3600;

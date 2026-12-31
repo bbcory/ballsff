@@ -5,7 +5,7 @@
  * a ball: nothing is worked out each picture.
  */
 import * as THREE from "three";
-import type { PeopleLight } from "@/components/park/courts/people";
+import type { PeopleLight } from "@/components/park/courts/people-live";
 import type { Keep } from "@/components/park/courts/kit";
 import { type Athlete, BI, lengthOf } from "@/components/rebuild/athlete/athlete";
 import { tailgateCheer } from "@/components/rebuild/gameday/audio/rooms";
