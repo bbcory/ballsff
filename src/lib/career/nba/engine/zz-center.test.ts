@@ -26,7 +26,7 @@ const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.lengt
 it("why the school center scores", () => {
   forceArcade(true);
   const k = testKit();
-  for (const pos of ["C", "PG"]) for (const [name, hard, cap, hot, room] of [["off", false, 10, 0.4, 0.1], ["cap10", true, 10, 0.4, 0.1], ["cap6", true, 6, 0.4, 0.1], ["cap6tight", true, 6, 0.8, 0.5]] as [string, boolean, number, number, number][]) for (const rate of [90]) for (const foe of ["weak", "middle", "strong"]) {
+  for (const pos of ["C", "PG"]) for (const [name, hard, cap, hot, room] of [["off", false, 10, 0.4, 0.1], ["trial", true, 10, 0.4, 0.1]] as [string, boolean, number, number, number][]) for (const rate of [90]) for (const foe of ["weak", "middle", "strong"]) {
     HARDER.on = hard; Object.assign(FEED, { cap, hot, room });
     const s0 = begin(k, { pos: pos as A, build: 1, up: 6 }); let all = 0;
     const s = structuredClone(s0) as A, w = s.world, p = at(s.player, rate), by: Record<string, number[]> = {}, t: Record<string, number> = { pts: 0, ft: 0, sec: 0, putback: 0, lob: 0, catch: 0, self: 0, near: 0, crowd: 0, shots: 0, open: 0, orb: 0, dist: 0 };
@@ -36,7 +36,7 @@ it("why the school center scores", () => {
       const game = new CareerGame(ask, { ease: 0.3, cpu: 0, arcade: true, shifts: true, trips: true, flow: true, plays: true, stunts: true, guard: true, read: true } as A) as A, rng = makeRng(900 + g);
       let guard = 0;
       while (game.carry() && guard++ < 60) {
-        const h = game.hoop, th = new Thumb(h, rng, 0.7); let seen = 0, over = false, n = 0, was: A = null, orbs = 0, boardAt = -999, fedAt = -999, fed = "self";
+        const h = game.hoop, th = new Thumb(h, rng, 0.7, 2); let seen = 0, over = false, n = 0, was: A = null, orbs = 0, boardAt = -999, fedAt = -999, fed = "self";
         while (!over && n++ < 200000) {
           th.press(); over = game.tick();
           const m = h.me(); if (!m) continue;
