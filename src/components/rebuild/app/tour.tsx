@@ -42,7 +42,8 @@ export function decideWeek(): Promise<void> {
   })());
 }
 
-export function FranchiseTour({ noGame }: { noGame?: boolean | undefined }) {
+/** `played`: this franchise has a week behind it, so the walk never starts by itself (one already begun goes on). */
+export function FranchiseTour({ noGame, played }: { noGame?: boolean | undefined; played?: boolean | undefined }) {
   const [app, set] = useApp();
   const [walk, setWalk] = useState<{ steps: GuideStep[]; from: number; back: boolean } | null>(null);
   useEffect(() => {
@@ -53,6 +54,7 @@ export function FranchiseTour({ noGame }: { noGame?: boolean | undefined }) {
       const m = /\/rebuild\/([a-z]?)\d+$/.exec(window.location.pathname);
       const list = firstWeek(SPORT[m?.[1] ?? ""] ?? "nfl", noGame);
       const at = JSON.parse(get(PLACE) ?? "null") as Place | null;
+      if (played && !at) return;
       const { from, seen } = comeBack(list, at);
       if (seen) return void (put(PLACE, null), set({ toured: true }));
       const steps = list.map((s): GuideStep => ({

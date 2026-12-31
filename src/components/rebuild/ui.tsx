@@ -152,7 +152,7 @@ export function StatStrip({ cells, className = "" }: { cells: StatCell[]; classN
               {c.value}
               {c.help}
             </span>
-            {c.sub != null && <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{c.sub}</span>}
+            {c.sub != null && <span className="ps-sub mt-0.5 block truncate text-[11px] text-muted-foreground">{c.sub}</span>}
           </>
         );
         return c.onClick ? (

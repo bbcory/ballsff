@@ -56,7 +56,7 @@ export function LineupField({ save, unit, lineup, onSpot, update, openPlayer }: 
               {p ? <Face p={p} team={team} size={42} /> : <span className="block h-[42px] w-[42px] rounded-md border border-dashed border-border" />}
               {p && <Plate v={at} size="sm" className="absolute -bottom-1.5 -right-2.5" />}
             </span>
-            <b className={p?.inj && p.inj.w > 0 ? "text-destructive" : ""}>{p ? lastName(p.n) : "Empty"}</b>
+            <b data-long={p && lastName(p.n).length >= 8 ? "1" : undefined} className={p?.inj && p.inj.w > 0 ? "text-destructive" : ""}>{p ? lastName(p.n) : "Empty"}</b>
           </button>
         ))}
       </div>

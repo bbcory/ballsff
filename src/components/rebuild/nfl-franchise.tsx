@@ -1,6 +1,7 @@
 /**
  * Rebuild — a football franchise. Mounted by routes/rebuild.$slot.tsx for slots 0-2.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useFromClub } from "./from-club";
 import { GameWaiting } from "@/components/rebuild/game-waiting";
 import { nflClear, nflWaiting } from "@/lib/rebuild/waiting";
@@ -88,7 +89,7 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
   const bottom = <Dock label="Franchise" value={search.tab} items={[ ["hub", "Hub", Home], ["team", "Team", Users], ["office", "Office", Briefcase], ["draft", "Draft", GraduationCap], ["league", "League", Trophy]] as const} onPick={(k) => (go({ tab: k, view: undefined, deal: undefined }, true), window.scrollTo({ top: 0 }))} />;
 
   return (
-    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={phaseOf(save).label} team={team} bottom={bottom} focus noGame={["offseason", "wrapup"].includes(phaseOf(save).kind)}>
+    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={phaseOf(save).label} team={team} bottom={bottom} focus played={arcadeOn() && (save.history.length > 0 || Object.keys(save.box).length > 0)} noGame={["offseason", "wrapup"].includes(phaseOf(save).kind)}>
       <div data-v={version}>
         {search.tab === "hub" && (
           <Hub
