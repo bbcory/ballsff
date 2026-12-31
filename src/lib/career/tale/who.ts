@@ -138,6 +138,8 @@ const UNIFORMED = [
   grown("Dooley", "Dooley", 76, 312, "#d9a684", "p", ["buzz", "#8a4526"], 0.25, PLAIN("tee", "#69704a", SAND, "longs"), { num: "68", beard: "beard", frame: "thick" }),
   grown("Vickery", "Vickery", 74, 214, "#dcae8c", "o", ["sidepart", "#74502f"], -0.35, PLAIN("polo", NAVY, WHITE, "longs"), { num: "14" }),
 ];
+/** The one who knows whose number he is wearing (before.ts): a young man with no beard, not the "A teammate" above. */
+const TEAM_KID = grown("A kid on the team", "A kid on the team", 75, 205, "#a87450", "r", ["buzz", "#15110f"], -0.5, PLAIN("zipped", INK, ASH, "track"), { num: "17", frame: "lean" });
 const EXTRAS: readonly TaleFace[] = [
   child("A boy with cereal", "A boy with cereal", "#c78d63", "q", ["curly", "#35231a"], wear(["tee", "#f0b84a", CREAM], ["shorts", NAVY, CREAM], WALK, bare)),
   child("A girl in the front row", "A girl in the front row", "#8d5a3c", "f", ["longbraids", "#15110f"], wear(["ltee", "#d98a7c", CREAM], ["jeans", NAVY, SAND], LIGHT, bare), true),
@@ -299,6 +301,7 @@ export function whoIs(save: CareerSave, id: string, name: string, mood?: string,
   const uniform = (f: TaleFace): Person => ({ face: feeling({ ...f, name: name || f.name }, mood), mate, sport: save.player.sport });
   const p = save.player, football = p.sport === "nfl";
   // Players, in what they play in.
+  if (name === TEAM_KID.name) return uniform(TEAM_KID);
   if (football && id === "friend") return uniform(faceOf("manny")!);
   if (id === "tull") return uniform(TULL);
   if (id === "tre") return uniform(TRE);
