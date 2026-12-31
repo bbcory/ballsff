@@ -1179,15 +1179,17 @@ export class HoopSim {
     const len = Math.hypot(dx, dy) || 1;
     let best = { p: 0, by: -1, at: 0 };
     const pas = fineOf(e.pl);
+    // Harder trial: a pass of his thrown past a man is picked more often (a clear lane is as safe as ever).
+    const tough = this.career?.tough && e === this.me() ? this.career.tough : 0;
     for (const d of this.ents) {
       if (d.side === e.side || d.stun > 0) continue;
       const u = clamp(((d.x - e.x) * dx + (d.y - e.y) * dy) / (len * len), 0, 1);
       // Near the passer's hands is his own defender's business (a strip, not a pick).
       if (u * len < 3) continue;
       const lane = Math.hypot(e.x + dx * u - d.x, e.y + dy * u - d.y);
-      const reach = 2.1 + (d.pl.a.stl - 60) * 0.035 + (d.pl.ht - 78) * 0.02 + this.bx(d.pl, "interceptor");
+      const reach = 2.1 + (d.pl.a.stl - 60) * 0.035 + (d.pl.ht - 78) * 0.02 + this.bx(d.pl, "interceptor") + tough;
       if (lane >= reach) continue;
-      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - (pas.pac + pas.vsn) / 2) * 0.0065 + len * 0.004) * (this.cover === "press" ? 1.6 : 1) * (1 - this.bx(e.pl, "needle")) * (this.sig(e.pl, "sig.maestro") ? 0.3 : 1) * (taking(this, e) === "ply" ? 0 : 1) * (outlet(this, e) ? REB.risk : 1), 0, 0.85);
+      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - (pas.pac + pas.vsn) / 2) * 0.0065 + len * 0.004) * (this.cover === "press" ? 1.6 : 1) * (1 - this.bx(e.pl, "needle")) * (this.sig(e.pl, "sig.maestro") ? 0.3 : 1) * (taking(this, e) === "ply" ? 0 : 1) * (outlet(this, e) ? REB.risk : 1) * (1 + 2 * tough), 0, 0.85);
       if (p > best.p) best = { p, by: d.i, at: u };
     }
     return best;

@@ -1,0 +1,25 @@
+import { afterAll, describe, expect, it } from "vitest";
+import { forceArcade } from "@/lib/rebuild/arcade";
+import { campLift, decidedGame, door, WIN_JOB_NBA, winJobNew } from "./win-job";
+
+describe("winning a place (156, basketball)", () => {
+  afterAll(() => { WIN_JOB_NBA.on = false; forceArcade(false); });
+  it("is off unless switched on in the new look", () => {
+    forceArcade(true);
+    expect(winJobNew()).toBe(false);
+    WIN_JOB_NBA.on = true;
+    expect(winJobNew()).toBe(true);
+    forceArcade(false);
+    expect(winJobNew()).toBe(false);
+  });
+  it("gives a bigger name the better odds", () => {
+    const many = (stars: number) => Array.from({ length: 400 }, (_, i) => i);
+    const lift = (s: number) => many(s).reduce((a, i) => a + campLift(i, "x", s), 0) / 400;
+    const doors = (s: number) => many(s).filter((i) => door(i, "x", s)).length;
+    expect(lift(5)).toBeGreaterThan(lift(4));
+    expect(lift(4)).toBeGreaterThan(lift(3));
+    expect(doors(5)).toBeGreaterThan(doors(3));
+    expect(decidedGame(80, 66)).toBe(true);
+    expect(decidedGame(80, 72)).toBe(false);
+  });
+});

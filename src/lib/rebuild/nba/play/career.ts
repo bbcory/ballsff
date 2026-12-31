@@ -106,6 +106,12 @@ export interface CareerRules {
   foulOut?: number;
   /** The level of the game: how hard his own shots are (sim.ts RISE). Left out, the pros. */
   level?: "hs" | "college" | "pro" | undefined;
+  /**
+   * The harder-defense trial (155): how hard the other team works him, 0…1, and whether he is a big man, who is fronted and crowded
+   * inside. It changes where defenders stand and what a careless pass or dribble costs; no shot window or contest. Left out: as ever.
+   */
+  tough?: number;
+  post?: boolean;
   /** His takeover waits for his tap (sim.takeOver) and lasts for trips, not seconds. How full it was (0…100) and what was left of it when he last sat. */
   tap?: { heat: number; left: number } | undefined;
 }

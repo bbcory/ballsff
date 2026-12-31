@@ -15,7 +15,9 @@ import { oldNum, type Man } from "../../numbers";
 import { bestAt, fullMate, madeName, makeCoach, makeMate, needAt, schoolRoster, YEAR, type Mate } from "./people";
 import { mePlayer, overall } from "./ratings";
 import { CONFS, inConf, near, schoolAb, SCHOOLS } from "./schools";
-import { coachAt, roleAt } from "./hs";
+import { coachAt, roleAt, starsOf } from "./hs";
+import { campLift, decidedGame, door, EARNED, LINES, MOP_UP, mostEarned, winJobNew } from "./win-job";
+import { B_MINUS, A_MINUS } from "../../fair";
 import { isStar, runToSummer, stars, starsAt, type Star } from "./league";
 import type { Bracket, CGame, CollegeState, HoopsWorld, Log, Offer } from "./state";
 import { choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, roleOn, side, train, trust, turn, type Role } from "./week";
@@ -159,7 +161,7 @@ export function collegeRole(w: HoopsWorld, p: CareerPlayer, earn = false): Role 
   const c = w.col!;
   const yr = new Map(c.squad.map((m) => [m.id, m.yr]));
   const edge = c.promise === "start" && c.wk <= 6 ? 3 : c.promise === "minutes" && c.wk <= 9 ? 2 : 0;
-  const r = roleOn(p, squadPlayers(w), { trust: c.tr.hc * 0.75 + c.tr.ac * 0.25, edge: edge + (c.yr - 1) * 0.9 + (earn ? earnedOf(w) * EARN.rating : 0), years: (id) => ((yr.get(id) ?? 2) - 1) * 0.9, label: (id) => YEAR[yr.get(id) ?? c.yr] ?? "", floor: c.tr.hc < 25 ? 0.04 : 0.1 });
+  const r = roleOn(p, squadPlayers(w), { trust: c.tr.hc * 0.75 + c.tr.ac * 0.25, edge: edge + (c.boost ?? 0) + (c.yr - 1) * 0.9 + (earn ? earnedOf(w) * EARN.rating : 0), years: (id) => ((yr.get(id) ?? 2) - 1) * 0.9, label: (id) => YEAR[yr.get(id) ?? c.yr] ?? "", floor: c.tr.hc < 25 ? 0.04 : 0.1 });
   return { ...r, depth: r.depth.map((d) => (d.me ? { ...d, year: YEAR[c.yr] ?? "" } : d)) };
 }
 
@@ -250,10 +252,44 @@ export function startCollege(w: HoopsWorld, p: CareerPlayer, s: number, yr: numb
       const opp = g[0] === s ? g[1] : g[0];
       w.col.games.push({ wk, opp, home: g[0] === s, k: wk <= NON_WEEKS ? "non" : "conf", ...(isRival(s, opp) ? { rival: 1 as const } : {}) });
     }
+  if (winJobNew() && w.short) summerCamp(w, p, log);
   const role = collegeRole(w, p);
   log.fact("depth", role.place, `Opens the season ${role.place === 1 ? "first" : role.place === 2 ? "second" : `number ${role.place}`} at his spot`);
   log.note(role.starter ? "You open the season as a starter." : `You open the season behind ${role.depth.find((d) => !d.me)?.name ?? "a veteran"}.`);
   w.mock.push({ when: `${YEAR[yr]} preseason`, pick: null });
+}
+
+// ---------------------------------------------------------------- winning a place (win-job.ts)
+
+const starsIn = (w: HoopsWorld) => starsOf(w.hs?.rs ?? 50);
+/** Camp, where he'd sit: a lift for a big name, never straight into the starting five. */
+function summerCamp(w: HoopsWorld, p: CareerPlayer, log: Log) {
+  const c = w.col!;
+  if (c.promise === "start" || collegeRole(w, p).starter) return;
+  const was = collegeRole(w, p).share;
+  c.boost = campLift(w.seed, `${c.s}:${w.season}`, starsIn(w));
+  while (c.boost > 0 && collegeRole(w, p).starter) c.boost -= 1;
+  if (collegeRole(w, p).share > was) log.note(LINES.camp);
+}
+/** After a game on the bench: good mop-up minutes count, and once a season the man ahead may be out. */
+function winPlace(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResult, started: boolean, log: Log) {
+  const c = w.col!;
+  if (started) return;
+  if (decidedGame(c.pr[c.s]!, c.pr[c.games[i]!.opp]!) && (r.stats["min"] ?? 0) > 0 && r.grade >= B_MINUS && (c.earnedUp ?? 0) < mostEarned(starsIn(w))) {
+    const up = Math.min(mostEarned(starsIn(w)) - (c.earnedUp ?? 0), r.grade >= A_MINUS ? EARNED.great : EARNED.good);
+    c.earnedUp = (c.earnedUp ?? 0) + up;
+    c.boost = (c.boost ?? 0) + up;
+    log.note(LINES.earned);
+  }
+  const open = door(w.seed, `${c.s}:${w.season}`, starsIn(w));
+  if (!open || c.opened || c.wk < open.week) return;
+  const role = collegeRole(w, p);
+  // (Only a man close to it gets the chance: the next one up at his spot.)
+  if (role.starter || role.place > 3) return;
+  const man = role.depth[Math.max(0, role.place - 2)];
+  c.opened = true;
+  for (let n = 0; n < 8 && !collegeRole(w, p).starter; n++) c.boost = (c.boost ?? 0) + 2;
+  if (man && !man.me && collegeRole(w, p).starter) log.note(open.hurt ? LINES.hurt(man.name) : LINES.benched(man.name));
 }
 
 // ---------------------------------------------------------------- the week
@@ -337,11 +373,14 @@ export function collegeAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: Game
   const g = c.games[i]!;
   const [a, b] = [SCHOOLS[c.s]!, SCHOOLS[g.opp]!];
   const base = collegeRole(w, p, earn);
-  const role = earn ? roleTonight(w, p, "college", base, base.depth, 0.1) : { starter: base.starter, share: base.share };
+  const tonight = earn ? roleTonight(w, p, "college", base, base.depth, 0.1) : { starter: base.starter, share: base.share };
+  // (A game that will be over early puts the bench in.)
+  const open = winJobNew() && !!w.short && !base.starter && decidedGame(c.pr[c.s]!, c.pr[g.opp]!);
+  const role = open ? { ...tonight, share: Math.max(MOP_UP, tonight.share) } : tonight;
   const us = side(a.name, a.ab, a.c, a.c2, [mePlayer(p), ...squadPlayers(w)]);
   const them = side(b.name, b.ab, b.c, b.c2, rosterAt(w, g.opp));
   const seed = mixSeed(w.seed, `cg:${w.season}:${i}`);
-  return { sport: "nba", mode, level: "college", ...(earn ? { five: true as const } : {}), seed, player: p, us, them, home: g.home, role, trust: Math.round(c.tr.hc), chem: Math.round(c.chem), stakes: gameNote(w, g), ...(g.rival || g.k === "ct" || g.k === "nt" ? { big: true } : {}), goals: goalsFor(p, role.share, 40, seed) };
+  return { sport: "nba", mode, level: "college", ...(earn ? { five: true as const } : {}), seed, player: p, us, them, home: g.home, role, trust: Math.round(c.tr.hc), chem: Math.round(c.chem), stakes: open ? LINES.snaps : gameNote(w, g), ...(g.rival || g.k === "ct" || g.k === "nt" ? { big: true } : {}), goals: goalsFor(p, role.share, 40, seed) };
 }
 
 function record(c: CollegeState, home: number, away: number, res: [number, number], conf: boolean) {
@@ -435,6 +474,7 @@ export function collegePlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: Game
       log.fact("injury", r.injury.what, `${r.injury.what}, out about ${r.injury.weeks} week${r.injury.weeks === 1 ? "" : "s"}`);
       log.note(`${r.injury.what}. About ${r.injury.weeks} week${r.injury.weeks === 1 ? "" : "s"}.`);
     }
+    if (winJobNew() && w.short) winPlace(w, p, i, r, role.starter, log);
   } else if (suspended(c)) c.acad = 46;
   if (g.k === "ct" || g.k === "nt") {
     advanceBracket(w, p, r.won, log);

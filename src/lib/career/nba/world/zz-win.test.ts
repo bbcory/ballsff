@@ -1,0 +1,55 @@
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { it } from "vitest";
+import { forceArcade } from "@/lib/rebuild/arcade";
+import { newCareer, simGame, act } from "../../core";
+import type { CareerSave } from "../../contract";
+import { collegeRole, startCollege, WEEKS } from "./college";
+import { SCHOOLS } from "./schools";
+import { testKit } from "./testkit";
+import { overall } from "./ratings";
+import { WIN_JOB_NBA } from "./win-job";
+type A = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const POS = ["PG", "SG", "SF", "PF", "C"] as const;
+
+it("who starts by the end", { timeout: 340_000 }, () => {
+  const k = testKit(); forceArcade(true);
+  const top = SCHOOLS.map((s, i) => [s.pr, i] as const).sort((a, b) => b[0] - a[0]).slice(0, 10).map((x) => x[1]);
+  const t0 = Date.now();
+  const OUT = process.env["CNT_OUT"]!, done = existsSync(OUT) ? readFileSync(OUT, "utf8").trim().split("\n").length : 0;
+  const bases: CareerSave[] = [];
+  const baseOf = (i: number): CareerSave => {
+    const n = i % 3, pos = POS[[0, 2, 4][n]!]!, seed = 500 + n;
+    if (bases[n]) return bases[n]!;
+    let base: CareerSave = { ...newCareer(k, "nba", 0, { first: "Test", last: "Player", num: "7", town: "Akron", origin: k.world.origins[0]!.id, build: k.engine.tables[pos]!.starters[0]!.build, look: { skin: "#8d5524", head: "oval", face: {}, hair: { style: "short", color: "#111111" }, beard: { style: "none", color: "#111111" }, shape: {}, tattoos: {} }, gear: {} }, 2025, seed, 0, true), storyMode: "off" };
+    // high school, simmed, as far as signing
+    for (let i = 0; i < 60; i++) {
+      const hs = (base.world as A).hs, todo = k.world.now(base.world, base.player).todos[0] as A;
+      if ((base.world as A).col || !todo) break;
+      if (todo.id === "sign") break;
+      base = todo.kind === "game" ? simGame(k, base, todo.id, { show: true, earn: true }).save : act(k, base, todo.id, todo.options?.length ? { option: todo.options[0].id } : { score: 65 }, { show: true }).save;
+      void hs;
+    }
+    return (bases[n] = base);
+  };
+  for (let n = done >> 1; Date.now() - t0 < 270_000; n++) {
+    const pos = POS[[0, 2, 4][n % 3]!]!, base = structuredClone(baseOf(n));
+    (base.world as A).seed += n * 977;
+    for (const stars of [3, 5]) for (const on of [true]) {
+      WIN_JOB_NBA.on = on;
+      let s = structuredClone(base) as CareerSave;
+      const w = s.world as A, school = top[n % 10]!, notes: string[] = [];
+      w.hs.rs = stars === 5 ? 92 : 50;
+      startCollege(w, s.player, school, 1, { note: (t: string) => notes.push(t), fact: () => {}, game: () => {}, season: () => {}, fans: 0 } as A);
+      const first = collegeRole(w, s.player).starter;
+      for (let i = 0; i < 80; i++) {
+        const c = (s.world as A).col;
+        if (!c || c.wk > WEEKS || c.ph !== "season") break;
+        const todos = k.world.now(s.world, s.player).todos as A[], todo = todos.find((t) => t.kind === "game") ?? todos[0];
+        if (!todo) break;
+        try { s = todo.kind === "game" ? simGame(k, s, todo.id, { show: true, earn: true }).save : act(k, s, todo.id, todo.options?.length ? { option: todo.options[0].id } : { score: 65 }, { show: true }).save; } catch (e) { console.log("ERR", todo.id, String(e).slice(0, 120)); break; }
+      }
+      const c = (s.world as A).col, end = c ? collegeRole(s.world as A, s.player) : null;
+      appendFileSync(process.env["CNT_OUT"]!, JSON.stringify({ n, pos, stars, on, ovr: overall(s.player), first, end: end?.starter, share: end?.share, place: end?.place, wk: c?.wk, gs: c?.gs, gp: c?.gp, boost: c?.boost ?? 0, opened: !!c?.opened }) + "\n");
+    }
+  }
+});

@@ -168,6 +168,11 @@ const FRESH = ["ask", "tune", "players", "log", "inside"];
 /** What of this class a night carries from one stretch to the next. */
 const CARRIED = ["byHand", "big", "next", "tripAt", "opened", "trips", "stretches", "holdUntil", "seenTo", "lastTo", "outWhy", "skip", "cameOn", "rode", "sat", "satPlain", "handed", "tap", "wary"] as const;
 
+/** The harder-defense trial (155): off until it has been looked at. */
+export const HARDER = { on: false };
+/** How hard the other team works him, 0.2…1: how much better they are than he is, and the higher the level the more. */
+const toughness = (ask: GameAsk): number => clamp(0.5 + (ask.them.ovr - overall(ask.player)) / 24 + (ask.level === "pro" ? 0.2 : ask.level === "college" ? 0.1 : 0), 0.2, 1);
+
 export class CareerGame {
   readonly log: NightLog = [];
   /** More than 0 inside one of the asks, which may make others: only the outside one is written down. */
@@ -781,7 +786,7 @@ export class CareerGame {
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
       ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}), ...(this.tune.guard ? { guard: true } : {}), ...(this.tune.thief ? { thief: this.tune.thief } : {}) } } : {}),
-      career: { team: this.side, id: this.id, ...(this.eng.foulOut ? { foulOut: this.eng.foulOut } : {}), level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], boards: this.byHand.orb + this.byHand.drb, ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
+      career: { team: this.side, id: this.id, ...(HARDER.on && this.tune.arcade ? { tough: toughness(this.ask), post: this.ask.player.pos === "C" || this.ask.player.pos === "PF" } : {}), ...(this.eng.foulOut ? { foulOut: this.eng.foulOut } : {}), level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], boards: this.byHand.orb + this.byHand.drb, ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);
     if (w.trip) {
