@@ -5,7 +5,7 @@
 import type { Ent, HoopSim } from "./sim";
 
 /** `gap`: how close he stays, against anybody else. `take`: off the make chance with him within `near` feet. */
-export const STOPPER = { gap: 0.8, take: 0.05, near: 5 };
+export const STOPPER = { gap: 0.7, take: 0.1, near: 8 };
 
 const worth = (d: Ent): number => d.pl.a.pdf + d.pl.a.ath * 0.3;
 
