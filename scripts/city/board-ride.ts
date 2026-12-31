@@ -175,6 +175,8 @@ export class Board {
     if (this.state !== "off") return;
     this.go("on");
     [this.v, this.turn, this.pushes, this.kerb, this.up, this.stuck, this.hit, this.by] = [speed, 0, 0, 99, null, 0, false, 0];
+    // (A fresh start: what he stood before when he last got off is forgotten, or he steps off again at once.)
+    [this.no, this.pressed] = [null, 0];
     this.owed = 0;
     [this.from.t, this.on, this.base, this.line, this.later] = [0, null, null, 0, false];
   }
