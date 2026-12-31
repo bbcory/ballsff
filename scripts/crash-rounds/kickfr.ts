@@ -25,7 +25,7 @@ const CASES: { name: string; gameday?: any; open?: any; aside?: number }[] = [
   { name: "fg-53-crooked", open: { seed: 11, pos: "WR", hand: "fg" }, aside: 15 },
 ];
 for (const how of ["sideways", "upright"] as const)
-  for (const k of CASES) {
+  for (const k of process.env["TALK"] ? [] : CASES) {
     let x: any;
     try {
       x = await page("hits-way.html", how);
@@ -72,7 +72,7 @@ for (const how of ["sideways", "upright"] as const)
 // The hitch itself, without any pictures: the same pull, three times each, on the 28 yard kick and the extra point.
 for (const how of ["sideways", "upright"] as const)
   for (const k of [CASES[1]!, CASES[3]!])
-    for (let n = 1; n <= 3; n++) {
+    for (let n = 1; n <= (process.env["TALK"] ? 0 : 3); n++) {
       let x: any;
       try {
         x = await page("hits-way.html", how);

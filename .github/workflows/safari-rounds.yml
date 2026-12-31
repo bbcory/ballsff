@@ -14,8 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: kick, version: rel, n: 1, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3 }
-          - { kind: kick, version: td, n: 2, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3 }
+          - { kind: kick, version: talk, n: 3, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3 }
+          - { kind: next9, version: final, n: 1, sha: ff83097b4dc837859e50e260e8dae16cd82f3080, sha2: 6964d63c5807f641fcf35f414c2e0af015dfd6c3 }
+          - { kind: next9, version: final, n: 2, sha: ff83097b4dc837859e50e260e8dae16cd82f3080, sha2: 6964d63c5807f641fcf35f414c2e0af015dfd6c3 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -196,6 +197,13 @@ jobs:
             (cd app && git apply ../tool/scripts/crash-rounds/td/play.config.diff && (bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film.log" 2>&1 &))
             for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5741/td.html && break; sleep 2; done
             bun tool/scripts/crash-rounds/tdmac.ts 5741 "$RUNNER_TEMP/shots/td" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+            pkill -f scripts/film/play.config.ts; exit 0
+          fi
+          if [ "${{ matrix.version }}" = talk ]; then
+            mkdir -p app/scripts/film && cp tool/scripts/crash-rounds/fr/hits-way.* tool/scripts/crash-rounds/fr/talksp.* app/scripts/film/
+            (cd app && git apply ../tool/scripts/crash-rounds/fr/play.config.diff && (bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film.log" 2>&1 &))
+            for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5741/talksp.html && break; sleep 2; done
+            TALK=1 bun tool/scripts/crash-rounds/kickfr.ts 5741 "$RUNNER_TEMP/shots/talk" 2>&1 | tee "$RUNNER_TEMP/tour.log"
             pkill -f scripts/film/play.config.ts; exit 0
           fi
           if [ "${{ matrix.version }}" = rel ]; then
