@@ -648,17 +648,17 @@ jobs:
             ${{ runner.temp }}/shots/edges
           if-no-files-found: ignore
       - name: Big - City first opening
-        if: always() && (matrix.kind == 'big' || matrix.kind == 'mend')
+        if: always() && (matrix.kind == 'big' || matrix.kind == 'mend' || matrix.kind == 'load')
         timeout-minutes: 20
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
           WARM: "1"
-          TIMES: ${{ matrix.kind == 'mend' && '1' || '3' }}
+          TIMES: ${{ matrix.kind == 'mend' && '1' || matrix.times || '3' }}
         run: |
           set +e
-          START=field bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/load" 2>&1 | tee "$RUNNER_TEMP/big-load.log"
+          START=field bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/load" 2>&1 | tee "$RUNNER_TEMP/big-load.log" | tee "$RUNNER_TEMP/tour.log"
       - uses: actions/upload-artifact@v4
-        if: always() && matrix.kind == 'big'
+        if: always() && (matrix.kind == 'big' || matrix.kind == 'load')
         with:
           name: row-city-load-${{ matrix.version }}
           path: |
