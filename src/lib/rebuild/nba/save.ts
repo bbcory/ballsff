@@ -309,6 +309,10 @@ export interface NbaSave {
   era?: string;
   /** How the game was played then: a shift in shooting and how much longer a possession took. */
   eraK?: { off: number; slow: number };
+  /** The blocks mend is on for this franchise (the word "blocks" when it was started). */
+  blk2?: 1;
+  /** The same for the fouls mend (the word "fouls"). */
+  ft2?: 1;
   /** Past eras: real players still to be drafted, by draft year, with where their careers topped out. */
   future?: FutureMan[];
   /** One-player story mode state (see story.ts). */

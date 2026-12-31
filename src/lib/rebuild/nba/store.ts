@@ -141,6 +141,25 @@ export function loadNewFranchisePack(): Promise<NbaPack> {
   return fetch(nbaPackUrl(2)).then((r) => (r.ok ? (r.json() as Promise<NbaPack>) : loadNbaPack()));
 }
 
+/**
+ * The blocks mend (engine.ts `blk2`), tried out on the word "blocks": `?blocks=2` turns it on for this browser,
+ * `?blocks=1` off, new look only. A franchise started while it is on keeps it; nothing else changes.
+ */
+export const newBlocks = (): boolean => mendOn("blocks");
+/** The fouls mend (engine.ts `ft2`), tried out the same way on the word "fouls". */
+export const newFouls = (): boolean => mendOn("fouls");
+
+function mendOn(word: "blocks" | "fouls"): boolean {
+  if (!arcadeOn()) return false;
+  try {
+    const q = new URLSearchParams(window.location.search).get(word);
+    if (q === "1" || q === "2") window.localStorage.setItem(`bb-${word}`, q);
+    return window.localStorage.getItem(`bb-${word}`) === "2";
+  } catch {
+    return false;
+  }
+}
+
 let biosPromise: Promise<NbaBios> | null = null;
 export function loadNbaBios(): Promise<NbaBios> {
   if (!biosPromise) {
