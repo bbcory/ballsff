@@ -1,5 +1,5 @@
 /**
- * Career · Football: his team kicks and he takes it (lib/career/nfl/engine/my-kick.ts). Never on a screen while KICK_HAND is off. The kick itself, the pull and the ring at the
+ * Career · Football: his team kicks and he takes it (lib/career/nfl/engine/my-kick.ts).. The kick itself, the pull and the ring at the
  * foot, is piece A of BB Players/KICKING-BUILD.md and goes where the line below is; what it hands back is one of the words of my-kick.ts.
  */
 import type { Kit } from "@/components/rebuild/gameday/draw";

@@ -118,9 +118,10 @@ export function KickByHand({
           `${66 - (Math.max(0, Math.min(d.dy, d.full)) / d.full) * 34}%`,
         );
       }}
-      onPointerUp={let_go}
+      // (Only the thumb that pulls: another finger lifting, on "Sim it" too, kicked the ball away early.)
+      onPointerUp={(e) => e.pointerId === down.current?.id && let_go()}
       // (The run-up has started: a pull the phone takes away is still a kick.)
-      onPointerCancel={let_go}
+      onPointerCancel={(e) => e.pointerId === down.current?.id && let_go()}
     >
       <svg
         className="pointer-events-none absolute inset-0 h-full w-full text-foreground"
@@ -191,7 +192,9 @@ export function KickByHand({
         type="button"
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => {
+          if (done.current) return;
           done.current = true;
+          down.current = null;
           onSim();
         }}
         className="absolute bottom-[calc(1rem+var(--safe-bottom,0px))] left-4 h-12 rounded-xl bg-background/85 px-5 text-sm font-semibold"

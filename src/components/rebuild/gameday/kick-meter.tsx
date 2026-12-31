@@ -173,8 +173,9 @@ export function KickMeter({
         // (Where the two have to be so that foot, ball and hand meet: by how tall they are.)
         if (byHand && !wound.current && K) {
           const [k, h] = [st.tallOf("K"), H ? st.tallOf("H") : 0];
-          if (k) [K.x, K.y] = kickerSpot(kick, [20, shot.from], k);
-          if (h && H) ([H.x, H.y] = holderSpot([20, shot.from], h)), (H.dir = HOLDER_FACES);
+          // (From the first picture on, as tall as most of them: put there later, they were seen walking to it.)
+          [K.x, K.y] = kickerSpot(kick, [20, shot.from], k || 3);
+          if (H) ([H.x, H.y] = holderSpot([20, shot.from], h || 3)), (H.dir = HOLDER_FACES);
         }
         const mine = flight.current, f = mine ?? (team && woundAt + dt >= RING.time ? early : null);
         if (team && mine && !known) {
