@@ -7,6 +7,12 @@ import type { CareerSave } from "./contract";
 
 export type Kept = Pick<CareerSave, "sport" | "slot" | "seed" | "updated">;
 
+/** True: the phone holds a later save than the one this screen has (the City wrote it). It has to be read again before anything else is done. */
+export async function movedSince(have: Kept, load: () => Promise<Kept | null>): Promise<boolean> {
+  const now = await load().catch(() => null);
+  return !!now && now.updated > have.updated;
+}
+
 export function careerDoor(loaded: Kept, write: (began: Kept, next: CareerSave) => Promise<boolean>) {
   let kept: Kept = loaded, shut = false;
   let line: Promise<unknown> = Promise.resolve();
