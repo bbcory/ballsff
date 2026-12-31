@@ -28,6 +28,8 @@ export interface DayLook {
   /** The golden or rosy sky: 0 none of it, 1 all; and which: 0 evening, 1 morning. */
   glow: number;
   morning: number;
+  /** The morning's own passage: 0 rose, 1 gold (nothing in the evening). */
+  rise?: number;
   /** How gray it is before and in a shower (rain.ts): 0 not at all. */
   gray?: number;
 }
@@ -39,13 +41,14 @@ const step = (a: number, b: number, x: number) => {
   return k * k * (3 - 2 * k);
 };
 type Three = [number, number, number];
-/** Hour, and what the sun's color is then. Evening: gold, copper, rose, then blue. Morning: blue, pale rose, then fresh and a little cool. */
+/** Hour, and what the sun's color is then. Evening: gold, copper, rose, then blue. Morning: blue, rose, then gold and low, then white. */
 const TINTS: [number, Three][] = [
   [0, [0.5, 0.56, 0.8]],
   [5, [0.5, 0.56, 0.8]],
-  [6, [0.78, 0.66, 0.78]],
-  [6.8, [1.02, 0.84, 0.72]],
-  [8, [0.95, 0.99, 1.06]],
+  [5.7, [0.84, 0.56, 0.72]],
+  [6.4, [1.16, 0.74, 0.64]],
+  [7.3, [1.15, 0.9, 0.62]],
+  [8.4, [1.05, 0.98, 0.9]],
   [9.5, [1, 1, 1]],
   [16.5, [1, 1, 1]],
   [18.2, [1.12, 0.88, 0.6]],
@@ -63,9 +66,10 @@ export function lookAt(hour: number): DayLook {
     // (On from half past seven, the last ones by half past eight. Off again as it gets light, sooner than they came.)
     lamps: morning ? 1 - step(5.3, 6.4, h) : step(19.1, 20.6, h),
     tint: [0, 1, 2].map((c) => p[c]! + (q[c]! - p[c]!) * k) as Three,
-    sun: morning ? step(5.6, 9.5, h) : 1 - step(16.5, 20.1, h),
-    glow: morning ? step(5.1, 6.3, h) * (1 - step(6.9, 8.6, h)) : step(17, 19, h) * (1 - step(19.9, 20.9, h)),
+    sun: morning ? step(5.4, 9.3, h) : 1 - step(16.5, 20.1, h),
+    glow: morning ? step(5, 5.7, h) * (1 - step(7.9, 9.1, h)) : step(17, 19, h) * (1 - step(19.9, 20.9, h)),
     morning,
+    rise: morning ? step(5.7, 6.9, h) : 0,
   };
 }
 
@@ -81,13 +85,16 @@ export const highSun = (l: DayLook): number => (LAST ? step(0.5, 1, l.sun) * (1 
 const HIGH = { shade: [2.5, 2.15, 1.65] as Three, walls: [1.12, 1.12, 1.22] as Three, people: 1.5 };
 /** The color of what the sun doesn't reach: the hour's own, and in the evening (and a little in the morning) the sky's. Gone before the lamps' night takes over. */
 export function shadeTint(l: DayLook): Three {
-  const k = l.glow * (l.morning ? 0.5 : 1) * Math.max(0, 1 - 2 * l.n) * (1 - (l.gray ?? 0));
+  const k = l.glow * (l.morning ? 0.85 : 1) * Math.max(0, 1 - 2 * l.n) * (1 - (l.gray ?? 0));
   return l.tint.map((v, i) => v + (SHADE[i]! - v) * k) as Three;
 }
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** The two skies between day and night. Low: at the horizon; the clouds take the light from below. */
 export const EVENING: SkyLook = { low: c3(1.15, 0.56, 0.2), mid: c3(0.72, 0.34, 0.45), high: c3(0.05, 0.085, 0.34), orb: [0, 0, -1], orbC: c3(2.6, 1.1, 0.35), lit: c3(1.25, 0.74, 0.46), belly: c3(0.5, 0.2, 0.42), much: 0.42 };
-export const MORNING: SkyLook = { low: c3(0.9, 0.86, 0.86), mid: c3(0.36, 0.58, 0.86), high: c3(0.03, 0.12, 0.44), orb: [0, 0, -1], orbC: c3(1.5, 1.0, 0.7), lit: c3(1.1, 1.05, 1.02), belly: c3(0.44, 0.52, 0.76), much: 0.42 };
+// (The morning has two: rose first, then gold.)
+export const MORNING: SkyLook = { low: c3(1.12, 0.56, 0.46), mid: c3(0.74, 0.43, 0.62), high: c3(0.06, 0.1, 0.37), orb: [0, 0, -1], orbC: c3(2.4, 1.05, 0.65), lit: c3(1.26, 0.72, 0.68), belly: c3(0.54, 0.27, 0.5), much: 0.42 };
+export const GOLDEN: SkyLook = { low: c3(1.22, 0.82, 0.4), mid: c3(0.6, 0.6, 0.74), high: c3(0.04, 0.13, 0.42), orb: [0, 0, -1], orbC: c3(2.6, 1.7, 0.7), lit: c3(1.27, 0.99, 0.66), belly: c3(0.56, 0.42, 0.62), much: 0.42 };
+const TURN = new THREE.Color();
 
 /** What is drawn in the town's light: the numbers themselves (handed to the shaders as they are) and what has to be told each time. */
 export interface Lit {
@@ -116,8 +123,8 @@ export function setDay(l: DayLook): void {
   daylight.lamps.value = l.lamps;
   DUSK.sun.value = l.sun;
   daylight.tint.value.set(...l.tint);
-  daylight.gold.value = l.glow * (l.morning ? 0.4 : 1);
-  const cool = shadeTint(l), calm = l.glow * (l.morning ? 0.4 : 1) * Math.max(0, 1 - 2 * l.n);
+  daylight.gold.value = l.glow * (l.morning ? 0.85 : 1);
+  const cool = shadeTint(l), calm = l.glow * (l.morning ? 0.85 : 1) * Math.max(0, 1 - 2 * l.n);
   DUSK.shade.value.set(cool[0] / l.tint[0], cool[1] / l.tint[1], cool[2] / l.tint[2]);
   DUSK.walls.value.set(1 - 0.24 * calm, 1 - 0.2 * calm, 1 - 0.1 * calm);
   const high = (daylight.high.value = highSun(l)), up = (v: number) => 1 + (v - 1) * high;
@@ -177,8 +184,8 @@ export const sunOf = (noon: Three) => ({ noon, now: () => ({ look: daylight.look
 const GRAY = new THREE.Color();
 /** One sky that goes through all four. The sun sinks as one looks at it; the moon takes its place while neither gives any light. */
 export function skyNow(l: DayLook, sun: Three, moon: Three, out: SkyLook): void {
-  const [day, night, between] = [skyOf(false, sun, moon), skyOf(true, sun, moon), l.morning ? MORNING : EVENING];
-  for (const c of ["low", "mid", "high", "orbC", "lit", "belly"] as const) out[c].copy(day[c]).lerp(night[c], l.n).lerp(between[c], l.glow * 0.92);
+  const [day, night, between] = [skyOf(false, sun, moon), skyOf(true, sun, moon), EVENING];
+  for (const c of ["low", "mid", "high", "orbC", "lit", "belly"] as const) out[c].copy(day[c]).lerp(night[c], l.n).lerp(l.morning ? TURN.copy(MORNING[c]).lerp(GOLDEN[c], l.rise ?? 1) : between[c], l.glow * 0.92);
   out.much = day.much;
   // (Gray: one thick cover of cloud, lighter low down, and nothing of the sun.)
   const g = l.gray ?? 0;
