@@ -10,6 +10,7 @@
  * In three.js that is X = x − FIELD_W/2, Y = height, Z = −y (downfield is −Z).
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
+import { crowdFloor } from "./occasion";
 import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot } from "./group-td";
 import { keepStage, stageKept } from "./stage-kept";
 import { inPortions, startStep } from "@/lib/rebuild/start-load";
@@ -6641,7 +6642,8 @@ export class Stage {
     const onD = o.side === "d";
     this.hype = Math.max(0, this.hype - dt * 0.35);
     if (this.arena) (this.arena.focus = this.cam.fy + this.cam.side * 6 + sim.o.los), (this.arena.across = (this.cam.fx - HALF) * 0.6);
-    this.stadium.tick(o.clock, this.hype);
+    // (A rival or a play-off game: the fans never quite sit. The camera's own glow goes by the plays alone.)
+    this.stadium.tick(o.clock, Math.max(this.hype, crowdFloor(this.lastKit)));
     // The floodlight (and its shadows) follows the play.
     // (In whole steps of the shadow picture, or its edges crawl as the camera moves.)
     const cell = 60 / Math.max(512, this.tier.shadow);

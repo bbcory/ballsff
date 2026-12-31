@@ -1238,7 +1238,7 @@ export class Arena {
 
   /** The solid things in the teams' colors: slow to make, kept for the next time (keep). */
   private pieces(t: Teams, place: Home) {
-    const house = `${css(t.home)}${css(t.home2)}${css(t.away)}${css(t.near)}${t.homeName}${t.awayName}${t.mark}`;
+    const house = `${css(t.home)}${css(t.home2)}${css(t.away)}${css(t.near)}${t.homeName}${t.awayName}${t.mark}${t.tonight ?? ""}`;
     return {
       house,
       set: () => keep("set", house, () => standing(t, place)),

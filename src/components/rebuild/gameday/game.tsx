@@ -10,6 +10,7 @@
  * play list are exactly what a simulated game writes — and a game can't be
  * replayed. Leaving hands the rest to your coordinators.
  */
+import { franchiseOccasion } from "./occasion";
 import { footHalf } from "./half";
 import { HalfCard } from "./half-card";
 import { called as shownName, theTeams } from "@/lib/rebuild/called";
@@ -200,12 +201,15 @@ export function JumpInGame({
   const downKey = sess && w ? `${sess.g.id}:${snapNo}:${w.kind}:${w.down}:${w.togo}:${w.yl}` : "";
   const suggested = useMemo(() => (sit && w?.kind === "off" ? suggestPlays(sit, makeRng(mixSeed(save.seed, `${downKey}:sheet`)), SUGGESTED) : []), [downKey, save.seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const looks = useMemo(() => (w?.kind === "def" ? suggestLooks({ down: w.down, togo: w.togo, yl: w.yl, recent: theirs, off: def0, margin, secs: halfSecs }) : []), [downKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const kit = useMemo(() => kitFor(save.teams[myTeam], save.teams[foe], sess ? save.teams[sess.g.h] : undefined), [save.teams, myTeam, foe, sess]);
+  // (New look: the boards and the crowd know a rival and the play-offs, occasion.ts.)
+  const occasion = arcadeOn() ? franchiseOccasion(save.week, save.teams[myTeam], save.teams[foe]) : undefined;
+  const loud = !!occasion && w?.kind === "def" && w.down === 3;
+  const kit = useMemo(() => ({ ...kitFor(save.teams[myTeam], save.teams[foe], sess ? save.teams[sess.g.h] : undefined), occasion }), [save.teams, myTeam, foe, sess, occasion]);
 
   // The down on the field: this snap, this play, against the defense the engine already picked.
   const real = lookOf(game?.snapDef);
   const onDefense = w?.kind === "def";
-  const kitD = useMemo(() => kitForDefense(save.teams[myTeam], save.teams[foe], sess ? save.teams[sess.g.h] : undefined), [save.teams, myTeam, foe, sess]);
+  const kitD = useMemo(() => ({ ...kitForDefense(save.teams[myTeam], save.teams[foe], sess ? save.teams[sess.g.h] : undefined), occasion, loud }), [save.teams, myTeam, foe, sess, occasion, loud]);
   const sim = useMemo(() => {
     if (!sess || !w || (w.kind !== "off" && w.kind !== "def") || after) return shownSim.current;
     let s: PlaySim;

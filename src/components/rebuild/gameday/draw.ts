@@ -3,6 +3,7 @@
  * nothing. Field and ring colors are fixed (a canvas can't use the app's theme
  * tokens); jerseys use the two teams' own colors.
  */
+import type { Occasion } from "./occasion";
 import { called } from "@/lib/rebuild/called";
 import { againstWhite } from "@/lib/rebuild/team-colors";
 import { FIELD_W } from "@/lib/rebuild/play/design";
@@ -61,6 +62,9 @@ export interface Kit {
   own?: { c: string; name: string } | undefined;
   /** You're on defense: your colors (oc, oc2) go on the defense and the offense wears the white set. */
   swap?: boolean | undefined;
+  /** A rival, the play-offs or the title game (occasion.ts); `loud`: the other side is on third down of one. */
+  occasion?: Occasion | undefined;
+  loud?: boolean | undefined;
 }
 
 export interface Overlay {

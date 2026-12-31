@@ -4,6 +4,7 @@
  * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
+import { careerOccasion } from "@/components/rebuild/gameday/occasion";
 import { TwoChoice } from "@/components/rebuild/gameday/two-choice";
 import { kicksSaid, special } from "@/lib/career/nfl/engine/kicks";
 import { WET_WORD } from "@/lib/rebuild/play/weather";
@@ -254,9 +255,10 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const onD = job === "def";
   const [home, away] = ask.home ? [ask.us, ask.them] : [ask.them, ask.us];
   const us = useMemo(() => asTeam(ask.us), [ask.us]);
-  const kit = useMemo(() => (onD ? kitForDefense : kitFor)({ c: ask.us.c, c2: ask.us.c2, nick: ask.us.name, ab: ask.us.ab }, { c: ask.them.c, c2: ask.them.c2, nick: ask.them.name, ab: ask.them.ab }, { c: home.c, ab: home.ab }), [ask, onD, home]);
+  const occasion = arcadeOn() ? careerOccasion(ask.big, ask.stakes) : undefined;
+  const kit = useMemo(() => ({ ...(onD ? kitForDefense : kitFor)({ c: ask.us.c, c2: ask.us.c2, nick: ask.us.name, ab: ask.us.ab }, { c: ask.them.c, c2: ask.them.c2, nick: ask.them.name, ab: ask.them.ab }, { c: home.c, ab: home.ab }), occasion }), [ask, onD, home, occasion]);
   /** The same with the other team in front: for the kick at the end of a series. */
-  const kickKit = useMemo(() => (onD ? kitFor : kitForDefense)({ c: ask.us.c, c2: ask.us.c2, nick: ask.us.name, ab: ask.us.ab }, { c: ask.them.c, c2: ask.them.c2, nick: ask.them.name, ab: ask.them.ab }, { c: home.c, ab: home.ab }), [ask, onD, home]);
+  const kickKit = useMemo(() => ({ ...(onD ? kitFor : kitForDefense)({ c: ask.us.c, c2: ask.us.c2, nick: ask.us.name, ab: ask.us.ab }, { c: ask.them.c, c2: ask.them.c2, nick: ask.them.name, ab: ask.them.ab }, { c: home.c, ab: home.ab }), occasion }), [ask, onD, home, occasion]);
 
   // The words that flash over him when one of his own badges fires.
   useEffect(() => {

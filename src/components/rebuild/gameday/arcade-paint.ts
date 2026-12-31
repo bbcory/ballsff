@@ -6,6 +6,7 @@
  * here", and the shader picks the paints. That keeps one picture good for every team, and edges stay sharp at any size.
  */
 /* eslint-disable @typescript-eslint/no-unused-expressions -- short one-line drawing steps, as in the other painters here */
+import { OCCASION_WORDS } from "./occasion";
 import * as THREE from "three";
 
 import { FIELD_W } from "@/lib/rebuild/play/design";
@@ -63,6 +64,8 @@ export interface Teams {
   awayName: string;
   mark: string;
   awayMark: string;
+  /** The words for tonight, on the boards where GAMEDAY stands otherwise. */
+  tonight?: string | undefined;
 }
 /** Who's at home, who isn't, and what to call them (the test pages leave most of it out). */
 export function teamsOf(kit: Kit): Teams {
@@ -86,6 +89,7 @@ export function teamsOf(kit: Kit): Teams {
       .slice(0, 3) || "BB";
   const [mine, theirs] = [kit.abs?.[0] ?? ab(nearName), kit.abs?.[1] ?? ab(farName)];
   return {
+    tonight: kit.occasion && OCCASION_WORDS[kit.occasion],
     home: punch(home),
     home2,
     away: punch(away),
@@ -1103,13 +1107,13 @@ export function paintScreens(t: Teams): HTMLCanvasElement {
         [t.homeName, t.home],
         ["BB SPORTS", null],
         [t.homeName, t.home],
-        ["GAMEDAY", null],
+        [t.tonight ?? "GAMEDAY", null],
       ],
     ],
     [
       LED.deck,
       [
-        ["GAMEDAY", null],
+        [t.tonight ?? "GAMEDAY", null],
         [t.homeName, t.home],
         ["BB SPORTS", null],
         [t.awayName, t.away],
