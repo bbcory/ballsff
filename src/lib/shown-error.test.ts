@@ -48,7 +48,8 @@ describe("what a person reads when something fails", () => {
     for (const [code, words] of Object.entries(REASONS)) {
       expect(shownError(code), code).toBe(words);
       const theirs = screens.match(new RegExp(`^  ${code}: "(.*)",\\r?$`, "m"))?.[1];
-      if (theirs) expect(words, code).toBe(theirs);
+      // (The card screen's own line for this one tells a member to ask Lovable: a member isn't told that.)
+      if (theirs && code !== "GIFTS_NOT_READY") expect(words, code).toBe(theirs);
     }
   });
   it("what was being done is still said, and reading is not called saving", () => {
@@ -57,6 +58,8 @@ describe("what a person reads when something fails", () => {
     expect(shownError(`Couldn't send to 4: ${db}. 2 sent before that.`)).toBe("Couldn't send to 4. Try again. 2 sent before that.");
     expect(shownError(`Couldn't read the ladder setting: ${db}`)).toBe(NOT_LOADED);
     expect(shownError(`Unable to load BB projections: ${db}`)).toBe(NOT_LOADED);
+    expect(shownError("Gift packs are still being set up. Ask Lovable to apply pending database migrations.")).toBe("Gift packs aren't ready yet.");
+    for (const m of ["BUFFER_API_KEY isn't set in Lovable Cloud secrets.", "PFF_API_KEY is not configured", 'Ask Lovable to "apply pending database migrations" first.']) expect(shownError(m), m).toBe("That isn't set up yet. Tell the site admin.");
     expect(shownError("Game not found.")).toBe("We couldn't find that game.");
     expect(shownError("That trade does not exist.")).toBe("That trade isn't there anymore.");
   });
