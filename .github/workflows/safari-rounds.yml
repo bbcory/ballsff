@@ -15,7 +15,6 @@ jobs:
       matrix:
         include:
           - { kind: split, version: hoops, n: 1, start: hoops, sport: nba, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 13953561daef1dadf968bf7411c528daa94258d4, sha3: 686943b7d3000d1d96f99c070406d3392b94a58c, sha4: 2406c8e170fd4f37f62dbc10a453db59afb5a744 }
-          - { kind: split, version: coral, n: 1, start: coral, sport: nfl, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 13953561daef1dadf968bf7411c528daa94258d4, sha3: 686943b7d3000d1d96f99c070406d3392b94a58c, sha4: 2406c8e170fd4f37f62dbc10a453db59afb5a744 }
     steps:
       - uses: actions/checkout@v4
         with:
