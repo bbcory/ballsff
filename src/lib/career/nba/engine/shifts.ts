@@ -10,6 +10,7 @@
  * is made up: every line is a play the engine really ran.
  * Pure.
  */
+import { called } from "@/lib/rebuild/called";
 import type { NGameSim, PlayEvent } from "@/lib/rebuild/nba/engine";
 import { BX } from "@/lib/rebuild/nba/types";
 
@@ -308,7 +309,7 @@ export interface Bench {
   relief: { name: string; num: string; pts: number; reb: number; ast: number; diff: number } | null;
 }
 
-const last = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const last = (n: string) => called(n, (x) => x.split(" ").slice(1).join(" ") || x);
 
 /** The time he sat, from the engine's play list. `side` = his team, `relief` = the man in for him. */
 export function benchOf(e: NGameSim, events: PlayEvent[], side: 0 | 1, me: number, relief: { i: number; was: number[] } | null, o: { why: Out | null; from: When; to: When | null; before: [number, number] }): Bench {

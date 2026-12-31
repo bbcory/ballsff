@@ -4,7 +4,7 @@ import { OFFERS_NEW } from "../../prospect";
 import { forceArcade } from "@/lib/rebuild/arcade";
 import { choose, run, testKit } from "./testkit";
 import type { CareerSave } from "../../contract";
-import { OFFERS_NBA } from "./hs";
+import { OFFERS_NBA, scoutLine } from "./hs";
 import type { HoopsWorld } from "./state";
 
 const k = testKit();
@@ -114,4 +114,9 @@ describe("high school offers, basketball", () => {
     for (const s of [signed, college, pro]) expect(opened(s).world).toEqual(s.world);
     OFFERS_NBA.on = false; forceArcade(false);
   });
+});
+
+it("the scouts name what counted", () => {
+  expect(scoutLine("PF", { pts: 24, fgm: 9, fga: 16, reb: 22, ast: 1, stl: 1, blk: 2 }, true, false)).toBe("Scouts liked your 22 rebounds.");
+  expect(scoutLine("PG", { pts: 6, fgm: 3, fga: 14, reb: 2, ast: 0 }, false, false)).toMatch(/^Scouts wanted more /);
 });

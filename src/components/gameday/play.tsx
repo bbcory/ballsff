@@ -10,7 +10,9 @@ import type { HomeView } from "@/lib/gameday/core.server";
 import { haptic } from "@/lib/haptics";
 import type { Gameday } from "./app";
 import { Pills } from "@/components/rebuild/app/stage";
-import { askOnTap } from "@/components/rebuild/gameday/turn";
+import { gameStart } from "@/components/rebuild/start";
+import { soloStart } from "@/components/rebuild/start/plain";
+import { footballTips, hoopTips } from "@/components/rebuild/gameday/loading-tip";
 import { footFriendsOn } from "@/lib/park/net/foot-on";
 import { twoFriendsOn } from "@/lib/park/net/two-on";
 import { cageTwoOn } from "@/lib/park/net/cage-two";
@@ -19,6 +21,8 @@ import { dropInvite, invited, INVITE_SHUT } from "@/lib/park/net/invite";
 import { cityInvited } from "@/lib/city/friends-invite";
 import { CITY_FRIENDS } from "@/lib/park/net/city-friends-switch";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { armFirstPlay } from "@/lib/rebuild/first-play";
+import { startsSeen } from "@/components/rebuild/start/plan";
 import { Duel, nextTeam, PointsBar, Sheet, TeamPicker, teamOf } from "./parts";
 import { RankMark } from "./rank-mark";
 import "./poster-gameday.css";
@@ -58,6 +62,13 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
   const [sheet, setSheet] = useState<"team" | "foe" | "set" | null>(null);
   const [park, setPark] = useState(false);
   useEffect(() => setPark(arcadeOn()), []);
+  // Somebody's very first game (new look): two teams stand there already, one tap plays. Nothing is saved until he plays.
+  const [looked, setLooked] = useState(false);
+  useEffect(() => setLooked(arcadeOn()), []);
+  // (Read again at each draw: back from his first game, he is not new any more.)
+  const newcomer = looked && startsSeen() === 0;
+  const [picked] = useState(() => ({ nfl: anyFoe("nfl", roll.nfl), nba: anyFoe("nba", roll.nba) }));
+  const mine = team ?? (newcomer && mode === "cpu" && picked[sport] !== foe ? picked[sport] : undefined);
   // (Park online's: opened from a friend's invitation, straight to that game's Park. Where it isn't open for him, one line here.)
   const [shut, setShut] = useState(false);
   useEffect(() => {
@@ -70,8 +81,6 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
     else (dropInvite(), setShut(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // iPhone gives a game the phone's tilt only when asked inside a tap: on the first one here, between games.
-  useEffect(askOnTap, []);
   /** What to do once a team is picked. */
   const [then, setThen] = useState<((team: number) => void) | null>(null);
   // Said once, until the first swipe.
@@ -93,7 +102,10 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
     }
   };
   const need = (go: (team: number) => void) => {
-    if (team !== undefined) return go(team);
+    if (mine !== undefined) {
+      if (team === undefined) setApp({ teams: { ...app.teams, [sport]: mine } });
+      return go(mine);
+    }
     setThen(() => go);
     setSheet("team");
   };
@@ -101,7 +113,13 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
   const start = () => {
     if (mode === "friend") return onFriend();
     if (mode !== "cpu" && !signedIn) return onSignIn();
-    need((t) => onStart(mode === "cpu" ? { kind: "cpu", sport, team: t, foe: foe === t ? anyFoe(sport, t) : foe } : { kind: "search", sport, mode, team: t }));
+    need((t) => {
+      if (mode !== "cpu") return onStart({ kind: "search", sport, mode, team: t });
+      const f = foe === t ? anyFoe(sport, t) : foe, side = (i: number, who: string) => ({ ...teamOf(sport, i)!, name: teamOf(sport, i)!.nick, line: `${who}, ${powerOf(sport, i)} overall` });
+      // (His very first game: the first play waits for him.)
+      armFirstPlay(newcomer);
+      gameStart({ sport, a: side(f, "Computer"), b: side(t, "You"), tips: sport === "nfl" ? footballTips({ job: null, two: false }) : hoopTips({ men: 5, park: false, swipes: false }) }, () => onStart({ kind: "cpu", sport, team: t, foe: f }));
+    });
   };
   const cta = mode === "friend" ? "Invite or join a friend" : mode === "cpu" ? (sport === "nba" ? "Tip off" : "Kick off") : !signedIn ? "Sign in to play" : mode === "casual" ? "Find a game" : rank?.rank ? "Find a ranked game" : "Play a placement game";
   const blocked = (mode === "casual" || mode === "ranked") && signedIn && !home?.canMake;
@@ -112,13 +130,13 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
       <Duel
         sport={sport}
         me={{
-          team,
-          who: team === undefined ? "Pick your team" : undefined,
-          line: team === undefined ? "Yours in every mode" : `You, ${powerOf(sport, team)} overall`,
+          team: mine,
+          who: mine === undefined ? "Pick your team" : undefined,
+          line: mine === undefined ? "Yours in every mode" : `You, ${powerOf(sport, mine)} overall`,
           onClick: () => setSheet("team"),
           onSwipe: (by) => {
             swiped();
-            setApp({ teams: { ...app.teams, [sport]: nextTeam(sport, team, by) } });
+            setApp({ teams: { ...app.teams, [sport]: nextTeam(sport, mine, by) } });
           },
         }}
         foe={
@@ -129,14 +147,14 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
                 onClick: () => setSheet("foe"),
                 onSwipe: (by) => {
                   swiped();
-                  setFoes({ ...foes, [sport]: nextTeam(sport, foe, by, team) });
+                  setFoes({ ...foes, [sport]: nextTeam(sport, foe, by, mine) });
                 },
               }
             : { team: null, who: mode === "friend" ? "Your friend" : "Opponent", line: mode === "friend" ? "They pick their team" : mode === "ranked" && rank?.rank ? `Someone near ${rank.rank.name}` : mode === "ranked" ? "Someone near your level" : "Whoever is next" }
         }
         mid={
           mode === "cpu" && (
-            <button type="button" aria-label="Random opponent" onClick={() => (haptic("light"), setFoes({ ...foes, [sport]: anyFoe(sport, team) }))} className="rx-mid">
+            <button type="button" aria-label="Random opponent" onClick={() => (haptic("light"), setFoes({ ...foes, [sport]: anyFoe(sport, mine) }))} className="rx-mid">
               <Shuffle className="h-5 w-5" />
             </button>
           )
@@ -152,9 +170,20 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
         {mode === "casual" && <p className="rx-line">{sport === "nfl" ? "Three drives each" : "Four 4-minute quarters"}, both phones at once. It doesn't touch your rank.</p>}
         {mode === "friend" && <p className="rx-line">Someone you know, both phones at once. Send an invite or use their code.</p>}
         {mode === "ranked" && <RankedNote sport={sport} team={team} home={home} onOpen={onRank} />}
-        <button type="button" disabled={blocked} onClick={start} className="rx-cta">
-          {cta}
-        </button>
+        {newcomer && mode === "cpu" && mine !== undefined ? (
+          <div className="flex gap-2">
+            <button type="button" onClick={start} className="rx-cta">
+              {cta}
+            </button>
+            <button type="button" onClick={() => setSheet("team")} className="min-h-11 shrink-0 rounded-2xl border border-border bg-surface px-4 text-[15px] font-bold">
+              Change teams
+            </button>
+          </div>
+        ) : (
+          <button type="button" disabled={blocked} onClick={start} className="rx-cta">
+            {cta}
+          </button>
+        )}
         {park && (
           <button type="button" onClick={() => onStart({ kind: "park", sport })} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-surface text-[15px] font-bold">
             <Trees className="h-[1.1rem] w-[1.1rem] text-primary" aria-hidden />
@@ -168,7 +197,7 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
           <div className="rx-quiet">
             {(
               [
-                [Dumbbell, "Practice", () => need((t) => onStart({ kind: "practice", sport, team: t }))],
+                [Dumbbell, "Practice", () => need((t) => gameStart(soloStart(sport, { ...teamOf(sport, t)!, name: teamOf(sport, t)!.nick }, "Practice"), () => onStart({ kind: "practice", sport, team: t })))],
                 [BookOpen, "How to play", () => onStart({ kind: "how", sport })],
                 [Settings2, "Controls", () => onStart({ kind: "controls", sport })],
               ] as const
@@ -191,8 +220,8 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
         <Sheet title={sheet === "team" ? "Your team" : "Play against"} onClose={() => (setSheet(null), setThen(null))}>
           <TeamPicker
             sport={sport}
-            value={sheet === "team" ? team : foe}
-            skip={sheet === "foe" ? team : undefined}
+            value={sheet === "team" ? mine : foe}
+            skip={sheet === "foe" ? mine : undefined}
             onPick={(i) => {
               setSheet(null);
               if (sheet === "foe") return setFoes({ ...foes, [sport]: i });

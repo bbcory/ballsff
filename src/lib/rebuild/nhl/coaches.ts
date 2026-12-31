@@ -2,6 +2,7 @@
  * Rebuild NHL — behind the bench: how a coach's system fits a roster, firing and hiring, and the
  * yearly carousel. Pure, seeded. A coach's effect on games is in season.ts coachMods.
  */
+import { pickName } from "@/lib/names/famous";
 import { makeRng, mixSeed } from "../../games/rng";
 import { note, pushNews, say } from "./news";
 import { hashId } from "./ratings";
@@ -66,7 +67,7 @@ function newCoach(save: HSave, key: string): HCoach {
   const nat = rng.next() < 0.6 ? "CAN" : rng.next() < 0.7 ? "USA" : "SWE";
   const pool = save.names[nat] ?? save.names["CAN"] ?? { f: ["Alex"], l: ["Smith"] };
   const g = () => Math.round(clamp(71 + rng.normal() * 7, 50, 92));
-  return { n: `${rng.pick(pool.f)} ${rng.pick(pool.l)}`, sys: rng.pick(["forecheck", "structure", "speed", "heavy"] as const), vet: Math.round(rng.next() * 100), off: g(), def: g(), st: g(), dev: g(), y: save.season };
+  return { n: pickName(rng, pool.f, pool.l), sys: rng.pick(["forecheck", "structure", "speed", "heavy"] as const), vet: Math.round(rng.next() * 100), off: g(), def: g(), st: g(), dev: g(), y: save.season };
 }
 /** Keep a few names available, whatever time of year it is. */
 export function candidates(save: HSave): HCoach[] {

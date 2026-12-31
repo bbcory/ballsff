@@ -1,4 +1,8 @@
+import { endingOn } from "../../ending";
+import { newBumps } from "@/lib/injuries-more";
+import { newHard } from "../../hard-truths";
 import { many } from "@/lib/many";
+import { newSchools } from "../../school-life";
 import { CHAPTER_AGENT } from "./state";
 /**
  * Career · Basketball world — the one door the shared screens use (WorldKit). Every function takes the world and gives
@@ -22,7 +26,7 @@ import { nameAfterCollege, OPEN } from "../../prospect";
 import { isStar, runLeague, startLeague, syncMe, teamView } from "./league";
 import { madeName, proCoach, YEAR } from "./people";
 import { proAct, proAsk, proPlayed, proRole, proTodos, startPro } from "./pro";
-import { talkOf } from "./talks";
+import { HOOP_TALKS, talkOf } from "./talks";
 import { fullNameOf, meId, overall } from "./ratings";
 import { SCENES } from "./scenes";
 import { CONFS, SCHOOLS, stateOf } from "./schools";
@@ -83,7 +87,7 @@ export const kit: WorldKit<HoopsWorld> = {
     const lg = startLeague(seed >>> 0);
     // `year` is the fall of his senior year, so it ends in year + 1. A career made after the data file's own draft has
     // gone by starts later, and the league plays its own seasons on until he gets there.
-    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: (player.climb && player.origin === OPEN) || ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [], ...(player.climb ? { short: true as const } : {}), ...(arcadeOn() ? { lines: {} } : {}), ...(player.sight ? { sight: true as const } : {}) };
+    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: (player.climb && player.origin === OPEN) || ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [], ...(player.climb ? { short: true as const } : {}), ...(arcadeOn() ? { lines: {} } : {}), ...(newSchools() ? { schools: true as const } : {}), ...(newHard() ? { hard: true as const } : {}), ...(newBumps() ? { bumps: true as const } : {}), ...(player.sight ? { sight: true as const } : {}) };
     startHs(w, player);
     fitNumbers(w, player.num);
     return w;
@@ -196,12 +200,13 @@ export const kit: WorldKit<HoopsWorld> = {
 
   ask(w, p, todo, mode, o): GameAsk {
     const id = todo.replace(/^game:/, "");
-    if (w.stage === "hs") return watching(w, fitAsk(w, p, hsAsk(w, p, Number(id), mode, o?.earn)));
-    if (w.stage === "college") return watching(w, fitAsk(w, p, collegeAsk(w, p, Number(id), mode, o?.earn)));
-    if (w.stage === "predraft") return fitAsk(w, p, showAsk(w, p, mode, o?.earn));
+    const more = (a: GameAsk): GameAsk => (w.bumps ? { ...a, bumps: true } : a);
+    if (w.stage === "hs") return more(watching(w, fitAsk(w, p, hsAsk(w, p, Number(id), mode, o?.earn))));
+    if (w.stage === "college") return more(watching(w, fitAsk(w, p, collegeAsk(w, p, Number(id), mode, o?.earn))));
+    if (w.stage === "predraft") return more(fitAsk(w, p, showAsk(w, p, mode, o?.earn)));
     const x = copy(w);
     syncMe(x.lg, p);
-    return watching(x, fitAsk(x, p, proAsk(x, p, id, mode, o?.earn)));
+    return more(watching(x, fitAsk(x, p, proAsk(x, p, id, mode, o?.earn))));
   },
 
   sim: simGame,
@@ -265,7 +270,7 @@ export const kit: WorldKit<HoopsWorld> = {
     return w;
   },
 
-  talks: talkOf,
+  talks: (w, p) => (HOOP_TALKS.on ? talkOf(w, p) : null),
   mend: (w, p) => {
     fitNumbers(w, p.num);
     moreGames(w, p);
@@ -276,7 +281,12 @@ export const kit: WorldKit<HoopsWorld> = {
     const t = n.team;
     const last = w.hist[w.hist.length - 1];
     const line = w.stage === "retired" ? (w.hof?.in ? "Hall of Fame" : many(w.hist.filter((h) => h.stage === "pro").length, "pro season")) : w.stage === "hs" ? `${w.origin === OPEN && !w.prospect ? "Not ranked yet" : `${starsOf(w.hs!.rs)} stars`}, ${w.hs!.offers.length} offer${w.hs!.offers.length === 1 ? "" : "s"}` : w.stage === "predraft" || w.stage === "college" ? (w.mock[w.mock.length - 1]?.pick ? `Mock draft: No. ${w.mock[w.mock.length - 1]!.pick}` : `${YEAR[w.col!.yr]} ${p.pos}`) : `${Math.round(overall(p))} overall${last?.awards[0] ? `, ${last.awards[0]}` : ""}`;
-    return { team: t?.name ?? (w.stage === "retired" ? "Retired" : "Free agent"), ab: t?.ab ?? "", c: t?.c ?? "#3f3f46", c2: t?.c2 ?? "#e4e4e7", when: `${w.season - 1}-${String(w.season % 100).padStart(2, "0")}, ${n.when}`, line };
+    const card = { team: t?.name ?? (w.stage === "retired" ? "Retired" : "Free agent"), ab: t?.ab ?? "", c: t?.c ?? "#3f3f46", c2: t?.c2 ?? "#e4e4e7", when: `${w.season - 1}-${String(w.season % 100).padStart(2, "0")}, ${n.when}`, line };
+    // Retired, new look: the card keeps the team he finished with, as football's does.
+    const was = !t && w.stage === "retired" && endingOn() ? [...w.hist].reverse().find((h) => h.stage === "pro") : undefined;
+    if (!was) return card;
+    const worn = w.lg.teams.find((x) => x.ab === was.ab);
+    return { ...card, team: was.team, ab: was.ab, c: worn?.c ?? card.c, c2: worn?.c2 ?? card.c2, when: "Retired" };
   },
 };
 
@@ -336,7 +346,8 @@ function seasonView(w: HoopsWorld, p: CareerPlayer): SeasonView {
   const gl = me.s.gp === 0 && x.pro.glGp > 0;
   const stats = gl ? x.pro.glStats : { min: Math.round(s.min * 10) / 10, pts: s.pts, reb: s.orb + s.drb, orb: s.orb, ast: s.ast, stl: s.stl, blk: s.blk, tov: s.tov, fgm: s.fgm, fga: s.fga, tpm: s.tpm, tpa: s.tpa, ftm: s.ftm, fta: s.fta, pf: s.pf, pm: s.pm };
   if (me.t < 0) return { schedule: [], stats, standing: "Free agent", depth: [], trust: [], awards: [] };
-  const t = me.t;
+  // (Traded in the summer: the season on this page is the one he played, for the club he played it for.)
+  const t = arcadeOn() && save.phase === "off" && x.pro.t >= 0 && me.s.gp > 0 ? x.pro.t : me.t;
   // A rookie in the summer after his draft: the games still on the books are the season before he got here.
   const before = save.phase === "off" && me.exp === 0 && me.s.gp === 0;
   const mine = before ? [] : save.games.filter((g) => g.h === t || g.a === t).sort((a, b) => a.d - b.d);

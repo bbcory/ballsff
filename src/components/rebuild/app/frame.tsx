@@ -2,10 +2,10 @@
  * What makes Rebuild move like an app: the floating tab bar, the header, pages that slide in over
  * the one you were on, and the shelf of franchises. Used by the front screens and inside a franchise.
  */
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ArrowLeft, ChevronLeft, ChevronRight, Ellipsis, Plus, Trash2 } from "lucide-react";
 import { askConfirm } from "@/components/confirm-host";
 import { haptic } from "@/lib/haptics";

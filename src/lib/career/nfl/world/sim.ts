@@ -10,6 +10,7 @@
  * is scaled for the level (college games run more plays than pro games; high school quarters are 12
  * minutes). The ranges it lands in are checked in sim.test.ts against real college and pro seasons.
  */
+import { bumpsOn, CAREER_NFL } from "@/lib/injuries-more";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { fixOn } from "../../fixes";
 import { many } from "@/lib/many";
@@ -224,10 +225,10 @@ const INJURIES: { what: string; weeks: [number, number]; w: number }[] = [
 ];
 
 /** A seeded injury roll. Base chance per game rises with wear (high wear raises injury risk; PLAN.md). */
-export function injuryRoll(rng: Rng, pos: Pos, wear: number, snaps: number): { what: string; weeks: number } | undefined {
+export function injuryRoll(rng: Rng, pos: Pos, wear: number, snaps: number, more = 1): { what: string; weeks: number } | undefined {
   if (snaps < 5) return undefined;
   const posRisk: Record<string, number> = { RB: 1.35, LB: 1.15, EDGE: 1.1, TE: 1.1, S: 1, CB: 0.95, WR: 0.9, QB: 0.75 };
-  const chance = 0.018 * (posRisk[pos] ?? 1) * (0.6 + wear / 60) * Math.min(1, snaps / 45);
+  const chance = 0.018 * (posRisk[pos] ?? 1) * (0.6 + wear / 60) * Math.min(1, snaps / 45) * more;
   if (rng.next() >= chance) return undefined;
   const tot = INJURIES.reduce((t, i) => t + i.w, 0);
   let r = rng.next() * tot;
@@ -337,7 +338,7 @@ export function simCareerGame(ask: GameAsk): GameResult {
   const themLine = lineupFrom(autoDepth(them), them);
   const [home, away] = ask.home ? [usLine, themLine] : [themLine, usLine];
   // (Somebody wins: every school game, and a pro play-off game. Only a game that would have ended level comes out any other way.)
-  const rules = { neutral: false, ...(fixOn("overtime") ? { noTie: ask.level !== "pro", playoff: ask.level === "pro" && !!ask.big } : {}) };
+  const rules = { neutral: false, ...(ask.player.blk ? { blocks: mixSeed(ask.seed, "blocks") } : {}), ...(fixOn("overtime") ? { noTie: ask.level !== "pro", playoff: ask.level === "pro" && !!ask.big } : {}) };
   const res = seriesOf(us) ? withSeries(home, away, rng, ask.home ? 0 : 1, OFFENSE.has(me.p), us, (r) => lineupFrom(depthFor(r, meLifted, first), r), rules) : simGame(home, away, rng, rules);
   const ours = ask.home ? res.hs : res.as;
   const theirs = ask.home ? res.as : res.hs;
@@ -354,7 +355,7 @@ export function simCareerGame(ask: GameAsk): GameResult {
   addEstimates(me.p, stats, me, snaps, rng);
   const grade = sat ? 62 : gradeLine(me.p, stats, played, won);
   const wear = wearFrom(me.p, stats, snaps, ask.level);
-  const injury = injuryRoll(rng, me.p, ask.player.wear, snaps);
+  const injury = injuryRoll(rng, me.p, ask.player.wear, snaps, bumpsOn(ask) ? CAREER_NFL : 1);
   const margin = ours - theirs;
   const goals = ask.goals?.map((g) => ((stats as Record<string, number>)[g.k] ?? 0) >= g.v);
   return {
@@ -380,7 +381,7 @@ export function simCareerGame(ask: GameAsk): GameResult {
  * One man of his team starts and is taken out after his first series (the new story's friend, `Player.series`: engine/me.ts). The same game: the
  * line-up changes when his unit comes on the field the next time.
  */
-function withSeries(home: Lineup, away: Lineup, rng: Rng, side: 0 | 1, offense: boolean, us: Player[], line: (roster: Player[]) => Lineup, rules: { neutral: boolean; noTie?: boolean; playoff?: boolean }) {
+function withSeries(home: Lineup, away: Lineup, rng: Rng, side: 0 | 1, offense: boolean, us: Player[], line: (roster: Player[]) => Lineup, rules: { neutral: boolean; noTie?: boolean; playoff?: boolean; blocks?: number }) {
   const after = line(satDown(us)), n = seriesOf(us);
   let was: 0 | 1 | null = null, out = 0;
   const game: Game = new Game(home, away, rng, {

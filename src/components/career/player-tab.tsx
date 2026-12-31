@@ -20,7 +20,8 @@ import { isIdle } from "@/lib/career/open";
 import { NextButton, TakeoverStep } from "./open-maker";
 import { AbilityPicker, OpenAbilities, PieView } from "./pie";
 import { BadgeBoard } from "./badge-board";
-import { moveSays } from "@/lib/career/open-view";
+import { fillLoadout, movedBy, spendTraining } from "@/lib/career/spend";
+import { doesWhat, moveSays } from "@/lib/career/open-view";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { HisFigure } from "./his-figure";
 import { LookEditor } from "./look-editor";
@@ -73,10 +74,12 @@ export function PlayerTab({ kit, save, set, colors, first = null }: TabProps & {
   );
   return (
     <>
+      {/* (Sideways on a short screen: him to the left, the list beside him, as the Season page does it.) */}
+      <div className={arcade ? "ar-player" : undefined}>
       <div className="cr-hero" data-arcade={arcade}>
         {arcade && <ArcadePlace place="rays" c={colors.c} c2={colors.c2} />}
         <HisFigure kit={kit} save={save} colors={colors} page className="cr-hero-fig" />
-        <div className="cr-hero-text">
+        <div className="cr-hero-text" data-long={arcade && arch.name.length > 22 ? true : undefined}>
           <b>{ovrOf(kit, p)}</b>
           <h1>{arch.name}</h1>
           <p>
@@ -86,6 +89,7 @@ export function PlayerTab({ kit, save, set, colors, first = null }: TabProps & {
           </p>
         </div>
       </div>
+      <div>
       <ul className="rx-panel rx-rows">
         {row("skills", "Skills", p.points || p.breaks ? `${p.points ? `${p.points} training ${p.points === 1 ? "point" : "points"}` : ""}${p.points && p.breaks ? ", " : ""}${p.breaks ? `${p.breaks} ceiling ${p.breaks === 1 ? "raise" : "raises"}` : ""} to place` : "Where every rating is, and how far it can go", p.points + p.breaks > 0)}
         {p.pie && row("pie", "Abilities", carriedNames(t, p))}
@@ -98,6 +102,8 @@ export function PlayerTab({ kit, save, set, colors, first = null }: TabProps & {
       {/* (Only where the new builder is the one he'd get.) */}
       {arcade && !p.open && <p className="mt-3 px-1 text-[13px] leading-snug text-muted-foreground">Made in the earlier builder, so he plays the way he always has{p.pie ? ", with one takeover" : ""}. Players you make now have two.</p>}
       <Wear v={p.wear} />
+      </div>
+      </div>
       {open === "skills" && <Skills kit={kit} p={p} put={put} onBack={() => setOpen(null)} />}
       {open === "pie" && p.pie && (
         <Page title="Abilities" onBack={() => setOpen(null)}>
@@ -186,8 +192,26 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
   // (Arcade: the last points up to a ceiling are open to a man who has been playing well.)
   const open = arcade && kit.engine.growth.hand ? openTo(p, kit.engine) : p.ceil;
   const shut = Object.keys(p.now).some((k) => (open[k] ?? 0) < (p.ceil[k] ?? 0));
+  /** What "Spend for me" did, until he leaves the page or spends something himself. */
+  const [spent, setSpent] = useState<{ was: CareerPlayer; now: CareerPlayer } | null>(null);
+  const can = arcade && p.points > 0 && !raise && spendTraining(t, p, open) !== p;
   return (
     <Page title="Skills" onBack={onBack}>
+      {can && (
+        <button type="button" className="rx-cta mb-3" onClick={() => { haptic("medium"); const next = spendTraining(t, p, open); setSpent({ was: p, now: next }); put(next); }}>
+          Spend for me
+        </button>
+      )}
+      {spent && (
+        <div className="rx-panel mb-3 p-4" role="status">
+          <p className="text-[15px] leading-snug">
+            {spent.was.points - spent.now.points} {spent.was.points - spent.now.points === 1 ? "point" : "points"} spent. {movedBy(t, spent.was, spent.now).map((m) => `${m.name} ${m.from} to ${m.to}`).join(", ") || "No rating turned over yet: the work counts toward the next one."}
+          </p>
+          <button type="button" className="rx-alt mt-3" onClick={() => (haptic("light"), put(spent.was), setSpent(null))}>
+            Undo
+          </button>
+        </div>
+      )}
       {p.points + p.breaks > 0 && (
         <div className="mb-3">
           {p.breaks > 0 && p.points > 0 && <Pills label="Spend" value={mode} options={[{ v: "train", label: `Train (${p.points})` }, { v: "raise", label: `Raise a ceiling (${p.breaks})` }] as const} onPick={setMode} />}
@@ -204,7 +228,7 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
             <i style={{ width: `${Math.round(formOf(p) * 100)}%` }} />
           </span>
           <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
-            {shut ? "Play your games well and you grow faster, and further: the last points of a skill only open to a man in form. What you have stays yours." : "You are playing well enough to reach every ceiling you have."}
+            {shut ? "Play your games well and you grow faster, and further. The last points only open when you're in form. What you have stays yours." : "You are playing well enough to reach every ceiling you have."}
           </p>
         </div>
       )}
@@ -217,9 +241,10 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
           const can = !t.attrName[k] ? false : raise ? raisedTo(t, p, k) > ceil : p.points > 0 && now < top;
           return (
             <li key={k}>
-              <button type="button" disabled={!can} onClick={() => (haptic("light"), put(raise ? breakthrough(p, k, t) : place(p, k, open)))} className="cr-skill">
+              <button type="button" disabled={!can} onClick={() => (haptic("light"), setSpent(null), put(raise ? breakthrough(p, k, t) : place(p, k, open)))} className="cr-skill">
                 <span>
                   <b>{t.attrName[k] ?? "Feel for the game"}</b>
+                  {arcade && !!t.attrName[k] && doesWhat(t, k) && <small>{doesWhat(t, k)}</small>}
                   <small>{!t.attrName[k] ? "Comes from playing and film" : raise ? (can ? `Ceiling ${ceil}, up ${raisedTo(t, p, k) - ceil}` : "As far as your build can go") : now >= ceil ? "At its ceiling" : now >= top ? `Better form opens ${ceil}` : top < ceil ? `Open to ${top}, can reach ${ceil}` : `Can reach ${ceil}`}</small>
                 </span>
                 <Bar now={now} ceil={ceil} />
@@ -244,6 +269,9 @@ function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (
   const used = loadCost(worn, p, kit.engine.badges);
   const stage = kit.world.now(save.world, p).stage;
   const names = tableOf(kit, p)!.attrName;
+  const arcade = useArcade();
+  const [was, setWas] = useState<CareerPlayer | null>(null);
+  const filled = arcade && defs.length ? fillLoadout(p, kit.engine.badges, stage, max) : p;
   if (!defs.length)
     return (
       <Page title="Badges" onBack={onBack}>
@@ -261,6 +289,16 @@ function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (
           <i style={{ width: `${(used / max) * 100}%` }} />
         </span>
       </div>
+      {filled !== p && (
+        <button type="button" className="rx-cta mt-3" onClick={() => (haptic("medium"), setWas(p), put(filled))}>
+          Fill them for me
+        </button>
+      )}
+      {was && (
+        <button type="button" className="rx-alt mt-3" onClick={() => (haptic("light"), put(was), setWas(null))}>
+          Undo
+        </button>
+      )}
       <Chips label="Kind" value={g} options={groups.map((x) => ({ v: x, label: KIND[x] ?? x }))} onPick={setG} />
       <div className="cr-badges">
         {defs.filter((d) => d.group === g).map((d) => {
@@ -273,6 +311,7 @@ function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (
               <i className="cr-gem cr-gem-lg" data-tier={b.tier} aria-hidden />
               <b>{d.name}</b>
               <small>{b.tier ? RARITIES[b.tier - 1] : "Not earned"}</small>
+              {arcade && <small className="cr-badge-does">{d.note}</small>}
               <span className="cr-mini">
                 <i style={{ width: `${part * 100}%` }} />
               </span>

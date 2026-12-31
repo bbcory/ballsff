@@ -3,6 +3,7 @@
  * (nothing to read), and when the fourth ball is over the end of a go, which is Park menu's (menu/one-end.tsx). The go itself is lib/park/football/one;
  * the ball, the feel and the hit are the engine's and the practice's screen's.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Repeat } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countAgain, countBall, newCount } from "@/lib/park/football/one/count";
@@ -127,9 +128,9 @@ export function OneOver({ cover = false, onSide, go, was, got, closed, onAgain, 
         </div>
         {!board && <span key={got?.n ?? 0} className={`min-w-[2ch] text-center font-display text-2xl leading-none text-foreground ${got?.points ? "animate-in zoom-in-150 duration-200" : ""}`}>{score}</span>}
       </div>
-      <button type="button" aria-label="Leave" onClick={onLeave} className="pointer-events-auto absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
+      {!arcadeOn() && <button type="button" aria-label="Leave" onClick={onLeave} className="pointer-events-auto absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
         Done
-      </button>
+      </button>}
         </>
       )}
       {onAlone && !over && (

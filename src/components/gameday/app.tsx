@@ -2,6 +2,11 @@
  * Gameday: play the games yourself, against the computer or a real person, casual or ranked. It lives
  * next to Franchise inside Rebuild and shares its look. The screens are rebuild/app/hub.tsx; this is what runs under them.
  */
+import { gameBack, gameStart } from "@/components/rebuild/start";
+import { leaveFirstPlay } from "@/lib/rebuild/first-play";
+import { soloStart } from "@/components/rebuild/start/plain";
+import { teamOf } from "./parts";
+import { said } from "@/lib/shown-toasts";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -65,7 +70,7 @@ export function useGameday({ sport: want, onSport, onTab }: { sport?: string | u
     try {
       setRoom({ room: await go(), resumed: false });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+      setError(e instanceof Error ? (said(e.message) as string) : "Something went wrong. Try again.");
     }
     setBusy(false);
   };
@@ -112,7 +117,11 @@ export function useGameday({ sport: want, onSport, onTab }: { sport?: string | u
             }}
           />
         )}
-        {start && start.kind !== "search" && <Solo start={start} onClose={() => setStart(null)} onPractice={() => setStart(app.teams[start.sport] === undefined ? null : { kind: "practice", sport: start.sport, team: app.teams[start.sport]! })} />}
+        {start && start.kind !== "search" && <Solo start={start} onClose={() => (leaveFirstPlay(), gameBack(() => setStart(null)))} onPractice={() => {
+              const team = app.teams[start.sport];
+              if (team === undefined) return setStart(null);
+              gameStart(soloStart(start.sport, { ...teamOf(start.sport, team)!, name: teamOf(start.sport, team)!.nick }, "Practice"), () => setStart({ kind: "practice", sport: start.sport, team }));
+            }} />}
         {room && (
           <Room
             key={room.room.id}
@@ -129,10 +138,10 @@ export function useGameday({ sport: want, onSport, onTab }: { sport?: string | u
         )}
       </Suspense>
   );
-  const join = (c: string, team: number) => void enter(() => gamedayJoin({ data: { code: c, team } }));
+  const join = (c: string, team: number) => void enter(() => gamedayJoin({ data: { code: c, team, can: ["pass"] } }));
   const make = (team: number, invite?: string) =>
     void enter(async () => {
-      const r = await gamedayMake({ data: { sport, team } });
+      const r = await gamedayMake({ data: { sport, team, can: ["pass"] } });
       if (invite && r.status === "lobby") await gamedayInvite({ data: { id: r.id, user: invite } });
       return r;
     });

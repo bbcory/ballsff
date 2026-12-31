@@ -17,6 +17,7 @@
  * budget has room; the player takes the best total offer, with a lean to winners and big markets, and
  * his price comes down as the weeks go by.
  */
+import { whole } from "../portions";
 import { makeRng, mixSeed } from "../../games/rng";
 import { assignLevels, captureNorm, recordSeason, retirements, runProgression, type Change } from "./develop";
 import { intlPool, makeIntlClass, openDraft, runLottery, signIntl } from "./draft";
@@ -739,6 +740,14 @@ export function advanceWinter(save: MlbSave, opts: { auto?: boolean } = {}): boo
 
 /** Run the whole winter on autopilot, to Opening Day. */
 export function simWinter(save: MlbSave) {
+  whole(winterSteps(save));
+}
+
+/** The same winter with a stop after each step, for a screen that has to go on painting. */
+export function* winterSteps(save: MlbSave): Generator<void, void> {
   let guard = 0;
-  while (save.phase !== "season" && guard++ < 60) if (!advanceWinter(save, { auto: true })) break;
+  while (save.phase !== "season" && guard++ < 60) {
+    if (!advanceWinter(save, { auto: true })) break;
+    yield;
+  }
 }

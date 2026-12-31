@@ -13,6 +13,8 @@ import { sheetTargets } from "@/lib/rebuild/nhl/offseason";
 import { capFor, CONTRACT_MAX, RULE_TEXT } from "@/lib/rebuild/nhl/rules";
 import { leagueOrder, playerOf, standings, type HSave } from "@/lib/rebuild/nhl/season";
 import { evaluate, executeTrade, hardBlocks, MODE_TEXT, shopPlayer, teamMode, whatWouldItTake, type Asset, type Offer } from "@/lib/rebuild/nhl/trade";
+import { pickWord, tradeAsk } from "@/lib/rebuild/trade-ask";
+import { sure } from "../sure";
 import { potentialRead } from "@/lib/rebuild/nhl/traits";
 import { isF, money, POS_SHORT, seasonLabel, type HPlayer } from "@/lib/rebuild/nhl/types";
 import { dealText, lastName, ordinal, seasonText } from "@/lib/rebuild/nhl/view";
@@ -150,7 +152,9 @@ function TradeDesk({ save, update, openPlayer, deal, setDeal }: P & { deal: stri
   const free = save.settings.diff === "sandbox" && ans && !ans.blocks.length;
   const s = capSheet(save, save.team);
   const swing = o.bGive.reduce((n, a) => n + (a.k === "p" ? capHit(playerOf(save, a.id)!, save.season) * (1 - (a.ret ?? 0) / 100) : 0), 0) - o.aGive.reduce((n, a) => n + (a.k === "p" ? capHit(playerOf(save, a.id)!, save.season) * (1 - (a.ret ?? 0) / 100) : 0), 0);
-  const make = () => {
+  const make = async () => {
+    const who = (l: Asset[]) => l.map((a) => (a.k === "p" ? lastName(playerOf(save, a.id)?.n ?? "him") : pickWord(a.y, save.season, a.r)));
+    if (!(await sure(() => tradeAsk(who(o.aGive), who(o.bGive)), "Trade"))) return;
     update((x) => void executeTrade(x, o));
     setDeal(undefined);
     celebrate({ tag: "Traded", title: `Deal with ${them.n}` });

@@ -17,6 +17,13 @@
 .cr[data-arcade][data-view="home"] .rx-head .rx-round { border: 3px solid var(--ps-line); background: var(--ps-paper); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .4); }
 
 .cr[data-arcade][data-long][data-view="home"] .rx-head .font-display { font-size: 1.45rem; white-space: normal; line-height: .95; }
+/* The other tabs too: his whole name, smaller and on two lines, and the bar grows to hold it. */
+.cr[data-arcade][data-long] .rx-head .font-display { font-size: 1.3rem; overflow: visible; white-space: normal; line-height: .95; }
+.cr[data-arcade][data-long][data-view="home"] .rx-head .font-display { font-size: 1.45rem; }
+.cr[data-arcade] .rx-head > div { height: auto; min-height: 3.4rem; }
+.cr[data-arcade] .rx-head .truncate { overflow: visible; white-space: normal; }
+/* The start screen's Main story line is one line; on the smallest phones it is a step smaller so it is whole. */
+@media (max-width: 359px) { .cr[data-arcade] .hm .hm-more [aria-label="Main story"] p:last-child { font-size: .75rem; letter-spacing: -.01em; } }
 
 .hm-first { display: flex; flex-direction: column; min-height: calc(100dvh - 5.6rem - var(--safe-bottom, 0px)); }
 .hm-hero { position: relative; flex: 1; min-height: max(17rem, 40dvh); margin-bottom: -1rem; isolation: isolate; overflow: clip; }
@@ -165,6 +172,14 @@ body:has(.cr[data-arcade]) .cr-agent b { color: var(--ps-ink); }
   .ar-season { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); column-gap: .9rem; align-items: start; }
   .ar-season .cr-stats { grid-template-columns: 1fr 1fr; }
   .ar-season > div > .rx-panel:first-of-type { margin-top: .5rem; }
+  /* The player: the banner to the left, his list to the right. */
+  .ar-player { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); column-gap: .9rem; align-items: start; }
+  .ar-player > .cr-hero[data-arcade] { height: max(10rem, calc(100dvh - 10.4rem)); margin: 0; border-radius: 18px; }
+  .ar-player > div > .rx-panel:first-of-type { margin-top: 0; }
+  .ar-player .cr-hero-fig { inset: 0 -1rem 0 30%; }
+  .ar-player .cr-hero-text { left: .7rem; width: 62%; }
+  .ar-player .cr-hero-text > b { font-size: 3.6rem; }
+  .ar-player .cr-hero-text h1 { margin-top: .4rem; font-size: 1.35rem; }
 }
 
 /* The list of picks is as tall as what is in it, so it starts at the top. */

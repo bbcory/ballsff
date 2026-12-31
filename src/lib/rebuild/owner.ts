@@ -9,7 +9,7 @@
  * a worse year. Same save, same league.
  */
 import { addNews } from "./news";
-import { standings, teamOverall, type RebuildSave } from "./season";
+import { isPlayed, standings, teamOverall, winnerOf, type RebuildSave } from "./season";
 
 export type GoalKind = "sb" | "conf" | "div" | "po" | "win" | "500" | "grow";
 
@@ -58,6 +58,18 @@ export function goalFor(rank: number): GoalKind {
 }
 
 /** Wins a team ranked here is expected to get (17 games). */
+/**
+ * The goal for team `t`. New goals: "Win the Super Bowl" only for one of the best two teams (no more than two rate as high,
+ * itself included), and not if this team was asked for it in either of the last two seasons. Otherwise the game before.
+ */
+export function goalOf(save: RebuildSave, t: number, rank: number): GoalKind {
+  const g = goalFor(rank);
+  if (!save.goals2 || g !== "sb") return g;
+  const ovr = save.teams.map((_, i) => teamOverall(save, i).ovr);
+  const lately = save.job?.hist.slice(-2).some((h) => h.t === t && h.goal === "sb");
+  return ovr.filter((v) => v >= ovr[t]!).length <= 2 && !lately ? "sb" : "conf";
+}
+
 export const expectedWins = (rank: number) => Math.round((12.5 - (rank - 1) * (8 / 31)) * 10) / 10;
 
 export function newJob(save: RebuildSave): JobState {
@@ -68,14 +80,18 @@ export function newJob(save: RebuildSave): JobState {
 /** Called when a season starts: record the preseason ranks and set this season's goal. */
 export function startSeasonGoals(save: RebuildSave) {
   save.preRank = strengthRanks(save);
-  if (save.job) save.job.goal = goalFor(save.preRank[save.team] ?? 16);
+  if (save.job) save.job.goal = goalOf(save, save.team, save.preRank[save.team] ?? 16);
 }
 
 /** Has the goal been met (works mid-season too, from what's happened so far)? */
 export function goalMet(save: RebuildSave, goal: GoalKind, t = save.team): boolean {
   const last = save.history[save.history.length - 1];
   const done = !!last && last.s === save.season;
-  const fin = done ? (last.finish[t] ?? 0) : 0;
+  // (The season-end screen asks before the season is filed in the history: there the playoffs are read off the schedule.)
+  let fin = done ? (last.finish[t] ?? 0) : 0;
+  if (!done)
+    for (const g of save.schedule) if (g.po && (g.h === t || g.a === t) && isPlayed(g)) fin = Math.max(fin, winnerOf(g) === t ? g.po + 1 : g.po);
+  const over = done || (save.week >= 19 && save.champion != null);
   const r = done ? last.rows.find((x) => x.t === t) : standings(save)[t];
   const w = r?.w ?? 0;
   const l = r?.l ?? 0;
@@ -86,10 +102,11 @@ export function goalMet(save: RebuildSave, goal: GoalKind, t = save.team): boole
     case "conf":
       return fin >= 3;
     case "div": {
-      if (!done) return false;
+      if (!over) return false;
+      const rows = done ? last.rows : standings(save);
       const team = save.teams[t];
       const rivals = save.teams.map((x, i) => ({ x, i })).filter((o) => o.x.conf === team?.conf && o.x.div === team?.div);
-      const best = rivals.map((o) => last.rows.find((x) => x.t === o.i)).sort((a, b) => (b?.w ?? 0) - (a?.w ?? 0))[0];
+      const best = rivals.map((o) => rows.find((x) => x.t === o.i)).sort((a, b) => (b?.w ?? 0) - (a?.w ?? 0))[0];
       return best?.t === t || (fin >= 1 && (best?.w ?? 0) === w);
     }
     case "po":
@@ -165,7 +182,7 @@ export function takeJob(save: RebuildSave, t: number): { ok: true } | { ok: fals
   save.team = t;
   job.sec = 50;
   job.since = save.season + (save.off ? 1 : 0);
-  job.goal = goalFor(strengthRanks(save)[t] ?? 28);
+  job.goal = goalOf(save, t, strengthRanks(save)[t] ?? 28);
   job.jobs.push([t, job.since, job.since]);
   delete job.fired;
   // Promises and scouting stars belonged to the old job.

@@ -5,13 +5,15 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
 import { CALLED, glassTime, learn, LEFT, LESSON, lessonFor, readLearned, STAYS, TEACH, type Learned, type Lesson, goldSteal, sayOf } from "./teach";
+import { first } from "@/lib/rebuild/first-play";
 import type { Role } from "./thumb";
 
 interface Floor {
   project(x: number, y: number, z: number): [number, number] | null;
 }
 export interface ThumbHelpHandle {
-  frame(s: HoopSim, me: Ent, role: Role, floor: Floor | null, now: number): void;
+  frame(s: HoopSim, me: Ent, role: Role, floor: Floor | null, now: number, /** Somebody's very first game: the others are waiting for him. */ waits?: boolean): void;
+  skip(): void;
   /** He did it. */
   did(k: Lesson): void;
   /** A move of his came off: its name, by him. */
@@ -49,6 +51,13 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
       // (From walking to shooting there is no waiting: he stands there with the ball.)
       if (q.on === k) (stop(performance.now(), STAYS.includes(k) ? 600 : 2500), STAYS.includes(k) && (q.trip = ""));
     },
+    skip() {
+      // (His very first game, "Skip": he says he knows the stick and SHOOT.)
+      learn("walk");
+      learn("shoot");
+      st.current.l = readLearned();
+      stop(performance.now(), 1000);
+    },
     named(kind) {
       if (!teach || learn(`named_${kind}`) > TEACH.names) return;
       setName({ id: performance.now(), text: CALLED[kind] });
@@ -56,7 +65,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
     note(text) {
       setName({ id: performance.now(), text });
     },
-    frame(s, me, role, floor, t) {
+    frame(s, me, role, floor, t, waits) {
       const q = st.current;
       // Who gets it: looked at ten times a second, and he keeps the ring for a moment so that it doesn't jump about.
       const b = s.ball;
@@ -69,11 +78,12 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         const to = has ? (s.passTarget(me)?.i ?? -1) : -1;
         if (!has || q.who < 0 || (to !== q.who && t - q.since > 280)) (q.who = to), (q.since = t);
         // (Not behind a card, a pause or the loading screen: the game has to be moving.)
-        const going = q.n >= 0 && s.n > q.n;
+        // (His very first game, while the others wait for his thumb: the game stands still and the lesson is up all the same.)
+        const going = waits || (q.n >= 0 && s.n > q.n);
         q.n = s.n;
         // (A pause in the middle of it: what has to be said once is said again when it goes on.)
         if (teach && !going && q.on) {
-          const again = STAYS.includes(q.on) || q.on === "guard" || q.on === "take";
+          const again = STAYS.includes(q.on) || q.on === "guard" || q.on === "take" || q.on === "wall";
           stop(t, again ? 300 : 1000);
           if (again) q.trip = "";
         }
@@ -84,17 +94,18 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
           const stays = !!q.on && STAYS.includes(q.on);
           // (Said once means read once: it counts from when it has stood there long enough.)
           if (q.on === "guard" && !q.l["guard"] && t > q.until - TEACH.showMs + 1200) (learn("guard"), (q.l = readLearned()));
+          if (q.on === "wall" && !q.l["wall"] && t > q.until - TEACH.showMs + 2500) (learn("wall"), (q.l = readLearned()));
           // (And this one from when it has been gold while he had it before his eyes.)
           if (q.on === "take" && !q.l["take"] && t > q.until - TEACH.showMs + 900 && goldSteal(s, me)) (learn("take"), (q.l = readLearned()));
           // (Staying in front of him doesn't use up the turn: what to do there comes right after it.)
           if (q.on === "guard" && t > q.until - TEACH.showMs + 2200) (stop(t, 0), (q.trip = ""));
           else if (q.on && !stays && (t > q.until || trip !== q.trip || b.state !== "held")) stop(t);
           // (SHOOT is only his while he has the ball; it is said again the next time. While he holds it stays: the bar is only there then.)
-          else if (q.on === "shoot" && b.state === "held" && !(b.holder === me.i && me.act !== "idle") && lessonFor(s, me, role, q.l, null) !== "shoot") (stop(t, 300), (q.trip = ""));
+          else if (q.on === "shoot" && b.state === "held" && !(b.holder === me.i && me.act !== "idle") && lessonFor(s, me, role, q.l, null, first.on) !== "shoot") (stop(t, 300), (q.trip = ""));
           // (Off the glass is there for a second and seldom: it doesn't wait its turn.)
           const glass = !q.on && role === "ball" && glassTime(s, me, q.l);
           if (!q.on && (glass || (t > q.rest && trip !== q.trip))) {
-            const k = glass ? "glass" : lessonFor(s, me, role, q.l, s.ents[q.who] ?? null);
+            const k = glass ? "glass" : lessonFor(s, me, role, q.l, s.ents[q.who] ?? null, first.on);
             if (k) {
               q.on = k;
               q.trip = trip;
@@ -103,7 +114,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
               setNow(k);
               setPark(!!s.park);
             }
-          } else if (q.on && !stays && (role === "def") !== ["stay", "steal", "block", "guard", "take"].includes(q.on)) stop(t, 1500);
+          } else if (q.on && !stays && (role === "def") !== ["stay", "steal", "block", "guard", "take", "wall"].includes(q.on)) stop(t, 1500);
         }
       }
       const m = q.who >= 0 ? s.ents[q.who] : null;
@@ -135,9 +146,9 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         <span className="nbp-thumb" data-go="tap" />
       </div>
       {now && (
-        <div key={now} data-lesson={now} className="nbp-lesson pointer-events-none absolute flex w-[104px] flex-col items-center justify-end gap-0.5" style={LEFT.includes(now) ? { left: "calc(var(--side-l, 0px) + 56px)" } : { right: "calc(var(--side-r, 0px) + 12px)" }}>
+        <div key={now} data-lesson={now} className={`nbp-lesson pointer-events-none absolute flex ${now === "wall" ? "w-[150px]" : "w-[104px]"} flex-col items-center justify-end gap-0.5`} style={LEFT.includes(now) ? { left: "calc(var(--side-l, 0px) + 56px)" } : { right: "calc(var(--side-r, 0px) + 12px)" }}>
           {/* (Not with STEAL either: the drawn thumb has a gold rim, and it was taken for the gold he is to wait for.) */}
-          {now !== "pass" && now !== "take" && (
+          {now !== "pass" && now !== "take" && now !== "wall" && (
             <span className="relative block h-[52px] w-14" aria-hidden>
               <span className="nbp-thumb left-1/2 top-1/2" data-go={LESSON[now].go} />
             </span>

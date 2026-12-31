@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APART, beside, COMES, groupFor, GROUPS, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Fan } from "./group-td";
+import { APART, beside, COMES, groupFor, GROUPS, isBig, leaves, pairFor, PHOTO, posed, shotOf, whole, type Fan } from "./group-td";
 
 const fan = (id: string, x: number, y: number, wt = 215): Fan => ({ id, x, y, wt });
 const some = (n: number) => { let s = 7 + n * 31; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); return { star: fan("s", 1 + r() * 51, 101 + r() * 8), mates: Array.from({ length: 6 }, (_, i) => fan(`m${i}`, r() * 53, 92 + r() * 17, 180 + r() * 150)) }; };
@@ -79,4 +79,34 @@ describe("the picture of them", () => {
     expect(posed(at + PHOTO.hold + 0.2)).toBeCloseTo(PHOTO.still + 0.2);
     for (let t = 0; t < 3; t += 0.02) expect(posed(t + 0.02)).toBeGreaterThanOrEqual(posed(t));
   });
+});
+
+it("nobody is cut off at the edge of the picture, on any phone, wherever the picture has swung to", () => {
+  for (const aspect of [568 / 320, 667 / 375, 844 / 390, 1180 / 820])
+    for (const g of GROUPS) {
+      const spots = [{ x: 26, y: 105 }, ...g.places.map((p) => ({ x: 26 + p.l, y: 105 + p.f }))], c = shotOf(spots, 2.05, 45, aspect), half = Math.tan((45 * Math.PI) / 360);
+      for (const o of [-0.16, 0, 0.16])
+        for (const s of spots) {
+          const [x, y] = [s.x - c.fx, s.y - c.fy], over = Math.abs(x * Math.cos(o) - y * Math.sin(o)) + 1.2;
+          expect(over, g.id).toBeLessThan((c.back - y * Math.cos(o) - x * Math.sin(o)) * half * aspect);
+        }
+    }
+});
+
+it("those who only stand by are all in the picture or not in it at all, wherever on the field it happens", () => {
+  for (const aspect of [568 / 320, 667 / 375, 844 / 390, 1180 / 820])
+    for (const g of GROUPS)
+      for (const x of [4.5, 10, 18, 26, 35, 44, 48.5])
+        for (const way of [1, -1]) {
+          const spots = [{ x, y: 105 }, ...g.places.map((p) => ({ x: x + p.l, y: 105 + p.f * way }))], c = shotOf(spots, 2.05, 45, aspect), across = Math.tan((45 * Math.PI) / 360) * aspect, xs = spots.map((s) => s.x), half = (Math.max(...xs) - Math.min(...xs)) / 2, mid = { x: c.fx, y: c.fy };
+          for (let i = 0; i < 6; i++) {
+            const p = whole(beside(mid, { x: x - 6 + i * 2.4, y: 104 - (i % 3) }, way, half, i, 53.3), mid, way, half, c.back, across, i, 53.3);
+            expect(p.x).toBeGreaterThan(0.5), expect(p.x).toBeLessThan(52.8);
+            for (const o of [-0.16, 0, 0.16]) {
+              // (Seen from `way`: across, and how much further off than the middle.)
+              const [l, f] = [p.x - mid.x, (p.y - mid.y) * way], [u, deep] = [l * Math.cos(o) - f * Math.sin(o), c.back - (f * Math.cos(o) + l * Math.sin(o))], edge = deep * across;
+              expect(Math.abs(u) + 0.9 < edge || Math.abs(u) - 0.9 > edge, `${g.id} x${x} way${way} #${i} ${u.toFixed(1)} of ${edge.toFixed(1)}`).toBe(true);
+            }
+          }
+        }
 });

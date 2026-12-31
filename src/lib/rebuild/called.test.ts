@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { called, lastName, theTeams } from "./called";
+import { readFileSync } from "node:fs";
+import { called, lastName, listed, theTeams } from "./called";
+import { rebuildPackUrl } from "./pack";
 
 const look = vi.hoisted(() => ({ arcade: true }));
 vi.mock("./arcade", async (real) => ({ ...(await real<object>()), arcadeOn: () => look.arcade }));
@@ -25,5 +27,17 @@ describe("what a man is called", () => {
     look.arcade = false;
     expect(called("Will Johnson")).toBe("Johnson");
     look.arcade = true;
+  });
+  it("every name in both packs: one surname everywhere, the suffix only in lists", () => {
+    theTeams();
+    const names = new Set<string>(
+      ["public/rebuild-data/nba.v1.json", "public" + rebuildPackUrl()].flatMap((f) => (JSON.parse(readFileSync(f, "utf8")) as { players: { n: string }[] }).players.map((p) => p.n)),
+    );
+    const wrong = [...names].filter((n) => {
+      const on = called(n), list = listed(n, (x) => x);
+      return !on || /(^| )(jr|sr)\.?$|(^| )(ii|iii|iv)$/i.test(on) || !n.includes(on) || !list.startsWith(on) || !n.endsWith(list);
+    });
+    expect(names.size).toBeGreaterThan(2000);
+    expect(wrong).toEqual([]);
   });
 });

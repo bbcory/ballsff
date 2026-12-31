@@ -16,7 +16,13 @@ import type { RebuildSave } from "@/lib/rebuild/season";
 import { draftYear, picksOf, pickValue, projectedSlot } from "@/lib/rebuild/trade";
 import type { Player, Pos } from "@/lib/rebuild/types";
 import "./app/poster-league.css";
-import { Chips, Segmented, TeamMark } from "./kit";
+import { Chips, Face, faceSrc, Segmented, TeamMark } from "./kit";
+import { pickCard } from "./pick-card";
+import { aboutFootball } from "@/lib/rebuild/about-him";
+import { DraftClass } from "./draft-class";
+import { pickWord, tradeAsk } from "@/lib/rebuild/trade-ask";
+import { sure } from "./sure";
+import { fitNumbers } from "@/lib/rebuild/nums";
 import { celebrate, Cta, Flag, Ghost, Section, StatStrip, teamVars } from "./ui";
 import { stampOf } from "./use-save";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -52,13 +58,13 @@ export function ProspectRow({ p, save, onOpen, right, rank, need, flag }: { p: P
           {p.p}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-1 overflow-hidden">
+          <span className="fr-line flex min-w-0 items-center gap-1 overflow-hidden">
             {starred && <Star className="h-3 w-3 shrink-0 fill-primary text-primary" aria-label="On your board" />}
-            <span className="min-w-0 truncate text-sm font-semibold">{p.n}</span>
+            <span className="fr-name min-w-0 truncate text-sm font-semibold">{p.n}</span>
             {flag}
           </span>
           <span className="ps-wrap block truncate text-xs text-muted-foreground">
-            {p.col} · potential {potRangeText(p)}
+            {p.col} · potential <span className="ps-whole">{potRangeText(p)}</span>
             {p.pr?.comb ? ` · ${p.pr.comb.f.toFixed(2)} forty` : ""}
           </span>
           {(f.ww || f.med || f.red) && (
@@ -260,7 +266,15 @@ function DraftRoom({ save, update, work, busy, openPlayer }: { save: RebuildSave
     update((s) => {
       const r = makePick(s, id);
       if (!r.ok) toast.error(r.why);
-      else if (p) celebrate({ tag: "Drafted", title: p.n, sub: `${p.p} · ${p.col} · pick ${slot.n}`, tone: "gold" });
+      else if (p && !arcadeOn()) celebrate({ tag: "Drafted", title: p.n, sub: `${p.p} · ${p.col} · pick ${slot.n}`, tone: "gold" });
+      else if (p) {
+        // (His number now, not at the next save.)
+        fitNumbers(s);
+        const man = s.players.find((x) => x.id === id);
+        const why = s.draft?.slots.find((x) => x.id === id)?.why ?? "";
+        const mine = s.teams[s.team]!;
+        if (man) pickCard({ tag: `Round ${slot.r} · Pick ${slot.n}`, colors: mine, name: man.n, number: man.j, sub: [man.p, man.col].filter(Boolean).join(" · "), line: [aboutFootball(man), why.split(/(?<=\.) (?=[A-Z])/).pop()!].filter(Boolean).join(" "), face: faceSrc(man) ? <Face p={{ ...man, j: "" }} team={mine} size={104} /> : null });
+      }
     });
   };
   return (
@@ -335,11 +349,20 @@ function DraftRoom({ save, update, work, busy, openPlayer }: { save: RebuildSave
             <div className="mt-2.5 grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() =>
+                onClick={async () => {
+                  const word = d.offer!.give.map((g) => pickWord(g.s, d.y, g.r));
+                  if (!(await sure(() => tradeAsk([`pick ${slot.n}`], word), "Trade"))) return;
+                  // (Read before the trade: taking it clears the offer.)
+                  const got = d.offer!.give.map((g) => {
+                    const at = d.slots.find((x) => x.r === g.r && x.o === g.o);
+                    return g.s === d.y && at ? `Round ${g.r} pick, No. ${at.n}` : `${g.s} round ${g.r} pick`;
+                  });
                   update((s) => {
-                    if (acceptDraftOffer(s)) toast.success("Traded down.");
-                  })
-                }
+                    if (!acceptDraftOffer(s)) return;
+                    if (!arcadeOn()) return void toast.success("Traded down.");
+                    pickCard({ tag: `Pick ${slot.n} traded. You get`, colors: s.teams[s.team]!, got });
+                  });
+                }}
                 className="h-10 bg-foreground text-sm font-semibold text-background"
               >
                 Trade down
@@ -506,7 +529,7 @@ function DraftResults({ save, openPlayer }: { save: RebuildSave; openPlayer: (id
           </div>
         </div>
       </div>
-      <div className="rb-list mt-2">
+      {arcadeOn() ? <DraftClass save={save} /> : <div className="rb-list mt-2">
         {mine.map((s) => {
           const p = save.players.find((x) => x.id === s.id);
           if (!p) return null;
@@ -526,7 +549,7 @@ function DraftResults({ save, openPlayer }: { save: RebuildSave; openPlayer: (id
             </button>
           );
         })}
-      </div>
+      </div>}
       {mine.length === 0 && <p className="py-4 text-sm text-muted-foreground">You didn't make a pick this year.</p>}
       <Section title="Every team's class" action={<span className="shrink-0 text-[11px] text-muted-foreground">Best grade first</span>}>
         <div className="grid grid-cols-2 gap-x-5">

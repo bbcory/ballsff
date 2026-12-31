@@ -49,7 +49,7 @@ export interface Said {
 export type Show<V = PlaySim, C = CamWant> = Shot<V, C>[];
 
 /** The most it may ever last (seconds), however its shots add up. */
-export const LONGEST = 6;
+export const LONGEST = 6.8;
 /** How long after the field appears the men may still be on their way before it is left out. */
 const PATIENCE = 2.5;
 /** How long a scene that has begun waits for its first picture, in seconds. */

@@ -14,6 +14,8 @@
  * A club that signs a player who turned down a qualifying offer loses a pick, and his old club gains one
  * (offseason.ts records both; the order here applies them).
  */
+import { pickName } from "@/lib/names/famous";
+import { whole } from "../portions";
 import { makeRng, mixSeed, type Rng } from "../../games/rng";
 import { setOverall } from "./develop";
 import { clampR } from "./ratings";
@@ -142,7 +144,7 @@ export function makeAmateur(save: MlbSave, rng: Rng, kind: AmateurKind, pot: num
   const gap = kind === "col" ? 19 + rng.int(12) : kind === "hs" ? 28 + rng.int(12) : 32 + rng.int(12);
   const ovr = Math.max(30, Math.round(pot - gap));
   const left = rng.next() < (pitcher ? 0.28 : 0.1);
-  const n = `${rng.pick(save.names.f)} ${rng.pick(save.names.l)}`;
+  const n = pickName(rng, save.names.f, save.names.l);
   const base = 34 + rng.int(6);
   // Tools vary as much from player to player as they do in the majors: that is what makes sluggers, burners and strikeout arms.
   const r = () => clampR(base + rng.normal() * 13);
@@ -310,6 +312,11 @@ export function aiChoice(save: MlbSave, pick: DraftPick): MPlayer | undefined {
 
 /** Run the draft forward: computer clubs pick until it is your turn (or to the end when `auto` is on). */
 export function runDraft(save: MlbSave, opts: { auto?: boolean } = {}) {
+  whole(draftSteps(save, opts));
+}
+
+/** The same picks with a stop after each one, for a screen that has to go on painting. */
+export function* draftSteps(save: MlbSave, opts: { auto?: boolean } = {}): Generator<void, void> {
   const d = save.draft;
   if (!d || d.done) return;
   let guard = 0;
@@ -320,6 +327,7 @@ export function runDraft(save: MlbSave, opts: { auto?: boolean } = {}) {
     const p = aiChoice(save, pick);
     if (!p) { d.at++; if (d.at >= d.picks.length) finishDraft(save); continue; }
     draftPlayer(save, p.id);
+    yield;
   }
 }
 

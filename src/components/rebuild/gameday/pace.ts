@@ -28,6 +28,17 @@ export const TIERS: readonly Tier[] = [
   { pixels: 1.1, edges: 0, shadow: 0, soft: 1, every: 1, glow: 0, blur: false, grass: false },
 ];
 
+/** This level with that many smooth-edge samples instead of its own. The same object every time, or a picture of the same size is made anew for nothing. */
+const others = new Map<string, Tier>();
+export function keepEdges(t: Tier, edges: number): Tier {
+  if (t.edges === edges) return t;
+  const key = `${TIERS.indexOf(t)}|${edges}`, was = others.get(key);
+  if (was) return was;
+  const made = { ...t, edges };
+  others.set(key, made);
+  return made;
+}
+
 /**
  * The men the camera sits behind, drawn a size finer (hands, arms, helmet). `on` is the one switch. `men` is how many of them at each level
  * above: a phone that gets slow goes from six to three to none by itself.

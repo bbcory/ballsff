@@ -6,8 +6,10 @@
  * from mixSeed(save.seed, game id), so simming the same game from the same
  * rosters always gives the same result and a reopened app can't reroll it.
  */
+import { newBumps } from "@/lib/injuries-more";
 import { makeRng, mixSeed } from "../games/rng";
 import { autoDepth, cleanDepth, lineupFrom, type Lineup } from "./depth";
+import { gameLineup } from "./game-lineup";
 import { weeklyAwards } from "./awards";
 import { gameNews, injuryNews, txNews } from "./game-news";
 import { finishCall } from "./live";
@@ -71,6 +73,8 @@ export interface BoxScore {
 }
 
 export interface RebuildSave {
+  /** Made with more injuries (lib/injuries-more.ts). */
+  bumps?: true;
   v: number;
   slot: number;
   created: number;
@@ -92,6 +96,8 @@ export interface RebuildSave {
   fullback?: string;
   /** Men he put in a spot for one formation only (play/men.ts), by formation, spot and id. */
   men?: Partial<Record<string, Partial<Record<string, string>>>>;
+  /** Begun with kicks that can be blocked (kick-block.ts). An older one keeps the games it knows. */
+  blk?: 1;
   /** The front he calls in the games he plays, until he changes it (play/fronts.ts). Without one his coach picks. */
   front?: "43" | "34" | "nickel" | "dime";
   schedule: ScheduledGame[];
@@ -139,10 +145,16 @@ export interface RebuildSave {
   rawClasses: Record<string, RawProspect[]>;
   /** Your scouting: points to spend and your own board (starred, in your order). */
   scout: { pts: number; star: string[] };
+  /** 1 = the computer's rebuilding teams play their young men (youth.ts). */
+  youth?: 1;
   /** The draft, while it runs and after (until the next season starts). */
   draft?: DraftState;
   /** The starting league's ratings by rank per position; progression keeps the league's shape near it. */
   normDist?: Partial<Record<Pos, number[]>>;
+  /** 1 = a franchise started on the new owner goals (new look, Dec 31 on). */
+  goals2?: 1;
+  /** 2 = made on the new overalls (pack 8 on): the league is held to its first-day spread. Older saves have none. */
+  ratings?: 2;
   // ---- the franchise (Phase 4) ----
   /** Every coach in the league and in the pool. */
   coaches: Coach[];
@@ -166,8 +178,10 @@ export interface RebuildSave {
   ring: RingEntry[];
   /** Each team's preseason strength rank this season (1 = best), for goals and Coach of the Year. */
   preRank?: number[];
+  /** Career: what a defender did in his own downs this season (awards.ts OWN). */
+  handD?: Record<string, { pd: number; dint: number; tfl: number; sks: number; tk: number }>;
   /** A play-called game in progress: its id, mode and every call made so far (leaving finishes it with the coordinators). */
-  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" | "jump" | "jumpoff" | "jumpdef"; /** A down was snapped on the field and its result not written yet: `answers.length` then. Closing there doesn't give the down again (live.ts). */ snapped?: number; /** Started since kickoffs can be asked (live.ts asks): the answers may include a kickoff choice. */ k?: 1; /** Started since he can kick extra points himself (new look, play/kick-hand.ts): the answers include them. */ xp?: 1; /** Arcade football: how full both meters are, the user's team first (play/arcade.ts). */ heat?: [number, number] };
+  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" | "jump" | "jumpoff" | "jumpdef"; /** A down was snapped on the field and its result not written yet: `answers.length` then. Closing there doesn't give the down again (live.ts). */ snapped?: number; /** Started since kickoffs can be asked (live.ts asks): the answers may include a kickoff choice. */ k?: 1; /** Started since he can kick extra points himself (new look, play/kick-hand.ts): the answers include them. */ xp?: 1; /** Started since the coaches know the clock (coach-clock.ts). */ w?: 1; /** He calls timeouts and spikes himself (two-minute.tsx). */ tm?: 1; /** He has called one, and the down after it isn't over yet. */ tp?: 1; /** Rain or snow, and cuts are slippery (play/weather.ts). */ wet?: "rain" | "snow"; /** Two-point tries by the coach's card, and his own choice after his touchdowns (coach-clock.ts TWO_TRIES). */ tt?: 1; /** Every team plays its own way (play/style.ts). */ st?: 1; /** The lane a back is shown is an honest guess (play/sight.ts LANE). */ ln?: 1; /** Started since he can take the kickoffs (KICKOFF_HAND): every one of his team's is asked. */ ko?: 1; /** And he has left the rest of this game's to the kicker. */ kr?: 1; /** Arcade football: how full both meters are, the user's team first (play/arcade.ts). */ heat?: [number, number] };
   /** Week whose pre-game work (waivers, AI moves) has run. */
   prepWeek?: string;
   /** Transaction log position already turned into headlines. */
@@ -337,6 +351,7 @@ export function newSave(pack: RebuildPack, team: number, slot: number, seed: num
   const depth = pack.teams.map((_, t) => autoDepth(players.filter((p) => p.t === t)));
   const now = Date.now();
   const save: RebuildSave = {
+    ...(newBumps() ? { bumps: true as const } : {}),
     v: SAVE_VERSION,
     slot,
     created: now,
@@ -404,6 +419,7 @@ export function initFranchise(save: RebuildSave, pack: RebuildPack) {
 
 /** First draft class from the pack's real board; later real names are kept for when their class is built. */
 function addClasses(save: RebuildSave, pack: RebuildPack) {
+  if (pack.v >= 8) save.ratings = 2;
   save.normDist = Object.fromEntries(POSITIONS.map((pos) => [pos, ratingCurve(save, pos)]));
   const y = save.season + 1;
   save.prospects = buildClass(save, y, pack.prospects?.[String(y)] ?? []);
@@ -504,15 +520,18 @@ export function addLine(into: StatLine, line: StatLine) {
 
 export const isUserGame = (save: RebuildSave, g: ScheduledGame) => g.h === save.team || g.a === save.team;
 
+/** The seed for blocked kicks, where this save has them: the same whether the game is simmed or played. */
+export const blocksIn = (save: Pick<RebuildSave, "blk" | "seed">, g: Pick<ScheduledGame, "id">): { blocks?: number } => (save.blk ? { blocks: mixSeed(save.seed, `${g.id}:blocks`) } : {});
+
 /** Simulate one scheduled game and write its result into the save. */
 export function playGame(save: RebuildSave, g: ScheduledGame): GameResult {
-  const home = lineupFrom(depthOf(save, g.h), rosterOf(save, g.h));
-  const away = lineupFrom(depthOf(save, g.a), rosterOf(save, g.a));
+  const home = gameLineup(save, g.h);
+  const away = gameLineup(save, g.a);
   const rng = makeRng(mixSeed(save.seed, g.id));
   const keepPlays = isUserGame(save, g);
   const c0 = save.staff ? sideCtx(save, g.h) : undefined;
   const c1 = save.staff ? sideCtx(save, g.a) : undefined;
-  const res = simGame(home, away, rng, { keepPlays, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined });
+  const res = simGame(home, away, rng, { keepPlays, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...blocksIn(save, g) });
   applyResult(save, g, res, home, away);
   return res;
 }
@@ -564,14 +583,26 @@ export const isPlayed = (g: ScheduledGame) => g.hs != null && g.as != null;
 
 /** Simulate every unplayed game of the current week, then move the calendar on. */
 export function simWeek(save: RebuildSave): ScheduledGame[] {
+  const run = weekSteps(save);
+  let r = run.next();
+  while (!r.done) r = run.next();
+  return r.value;
+}
+
+/** The same week with a stop after each game, for a screen that has to go on painting. */
+export function* weekSteps(save: RebuildSave): Generator<void, ScheduledGame[]> {
   if (save.week >= SEASON_OVER) return [];
   const week = save.week;
   const office = !!save.dead;
   // A play-called game left unfinished is finished by the coordinators first.
   if (save.call) finishCall(save);
   beginWeek(save);
+  yield;
   const games = gamesInWeek(save, week).filter((g) => !isPlayed(g));
-  for (const g of games) playGame(save, g);
+  for (const g of games) {
+    playGame(save, g);
+    yield;
+  }
   if (office) healWeek(save, week);
   // Players who just healed go straight back into the assistant's lineup.
   if (assists(save, "depth")) assistDepth(save);
@@ -580,7 +611,9 @@ export function simWeek(save: RebuildSave): ScheduledGame[] {
   if (save.awards) weeklyAwards(save, week);
   if (save.plan) planTrust(save);
   if (save.records) checkRunningRecords(save);
+  yield;
   developAfterWeek(save, week);
+  yield;
   if (save.news) {
     txNews(save);
     injuryNews(save, week);
@@ -867,7 +900,10 @@ export function teamOverall(save: RebuildSave, t: number, roster = rosterOf(save
   const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
   const off = 0.3 * r(l.QB) + 0.08 * r(l.RB[0]) + 0.27 * avg(l.WR.slice(0, 3).map(r)) + 0.08 * r(l.TE[0]) + 0.27 * avg([...l.OT, ...l.IOL].map(r));
   const def = 0.3 * avg([...l.EDGE, ...l.IDL].map(r)) + 0.2 * avg(l.LB.map(r)) + 0.35 * avg(l.CB.map(r)) + 0.15 * avg(l.S.map(r));
-  return { off: Math.round(off), def: Math.round(def), ovr: Math.round(0.53 * off + 0.47 * def) };
+  // New overalls count more players honestly, so twenty starters average closer together: spread from 70 so the
+  // best teams read about 89 and the worst about 70.
+  const k = (x: number) => Math.round(save.ratings === 2 ? Math.max(40, Math.min(99, 70 + (x - 70) * 1.27)) : x);
+  return { off: k(off), def: k(def), ovr: k(0.53 * off + 0.47 * def) };
 }
 
 /** Average age of the 22 starters (team select "roster age"). */
@@ -884,6 +920,7 @@ export function starterAge(save: RebuildSave, t: number): number {
 export function rebuildDifficulty(save: RebuildSave, t: number): number {
   const { ovr } = teamOverall(save, t);
   const age = starterAge(save, t);
-  const score = (84 - ovr) * 0.35 + (age - 26.5) * 0.6;
+  // The average team reads about 80 on the new overalls (84 on the old).
+  const score = (save.ratings === 2 ? (80 - ovr) * 0.28 : (84 - ovr) * 0.35) + (age - 26.5) * 0.6;
   return Math.max(1, Math.min(5, Math.round(2.5 + score)));
 }

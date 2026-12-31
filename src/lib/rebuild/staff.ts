@@ -12,6 +12,7 @@
  * coaches who lose, hot coordinators get promoted, and fired coaches go into
  * the pool the user can hire from.
  */
+import { pickName } from "@/lib/names/famous";
 import { makeRng, mixSeed, type Rng } from "../games/rng";
 import { depthOf, rosterOf, type RebuildSave } from "./season";
 import type { RebuildPack } from "./pack";
@@ -160,10 +161,10 @@ function coachName(save: RebuildSave, rng: Rng): string {
   const lasts = save.players.map((p) => lastNameOf(p.n)).filter((x) => x.length > 1);
   const taken = new Set([...save.players.map((p) => p.n), ...(save.coaches ?? []).map((c) => c.n)]);
   for (let i = 0; i < 30; i++) {
-    const n = `${rng.pick(firsts)} ${rng.pick(lasts)}`;
+    const n = pickName(rng, firsts, lasts, (x) => taken.has(x));
     if (!taken.has(n)) return n;
   }
-  return `${rng.pick(firsts)} ${rng.pick(lasts)}`;
+  return pickName(rng, firsts, lasts);
 }
 
 /** Fill the pool of coaches looking for work up to `n`. */

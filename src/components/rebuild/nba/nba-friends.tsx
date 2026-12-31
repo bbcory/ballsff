@@ -9,6 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, ChevronRight, FastForward, Play, Plus, Settings2, Share2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { askConfirm } from "@/components/confirm-host";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { RebuildShell, Sheet } from "../kit";
 import { Empty, Flag, Ghost } from "../ui";
 import { NbBadge, NbCta, NbLink, NbSection, nbVars } from "./nba-ui";
@@ -252,7 +253,7 @@ function Inside({ code, search, go }: { code: string; search: NbaSearch; go: (ne
   if (!s.save) return <Wait text="Opening the league…" />;
   return (
     <FriendsProvider value={s.friends}>
-      <NbaShell store={{ save: s.save, version: s.version, update: s.update, work: s.work, busy: s.busy }} search={search} go={go} invited />
+      <NbaShell store={{ save: s.save, version: s.version, update: s.update, work: s.work, busy: s.busy, broke: false, again: () => s.reload() }} search={search} go={go} invited />
     </FriendsProvider>
   );
 }
@@ -332,7 +333,7 @@ export function LeagueDesk({ save, goTrade }: { save: NbaSave; goTrade: (deal?: 
     if (await f.advance(kind, label)) window.scrollTo({ top: 0 });
   };
   const waiting = view.gms.filter((g) => !g.ready && !g.host);
-  const sure = (t: string) => (waiting.length ? { title: t, description: `${waiting.map((g) => g.name).join(", ")} ${waiting.length === 1 ? "hasn't" : "haven't"} marked ready. Anything they haven't decided is done for them.`, confirmLabel: "Go ahead" } : undefined);
+  const sure = (t: string, yes: string) => (waiting.length ? { title: t, description: `${waiting.map((g) => g.name).join(", ")} ${waiting.length === 1 ? "hasn't" : "haven't"} marked ready. Anything they haven't decided is done for them.`, confirmLabel: arcadeOn() ? yes : "Go ahead" } : undefined);
   return (
     <>
       <NbSection
@@ -374,7 +375,7 @@ export function LeagueDesk({ save, goTrade }: { save: NbaSave; goTrade: (deal?: 
               )
             ) : info.step === "fa" && (info.fa ?? 0) <= FA_DAYS ? (
               <>
-                <NbCta icon={FastForward} disabled={!!busy} onClick={() => void run("next", "Phones are ringing…", sure("Move to the next day?"))}>
+                <NbCta icon={FastForward} disabled={!!busy} onClick={() => void run("next", "Phones are ringing…", sure("Move to the next day?", "Next day"))}>
                   {busy ?? (info.fa ? "Next day" : "Open the market")}
                 </NbCta>
                 <Ghost className="mt-2 w-full" disabled={!!busy} onClick={() => void run("finish", "Finishing free agency…", { title: "Finish free agency?", description: "The rest of the signing days run at once. Standing offers still count.", confirmLabel: "Finish it" })}>
@@ -382,7 +383,7 @@ export function LeagueDesk({ save, goTrade }: { save: NbaSave; goTrade: (deal?: 
                 </Ghost>
               </>
             ) : (
-              <NbCta icon={info.step === "camp" ? Play : FastForward} disabled={!!busy} onClick={() => void run("next", info.step === "camp" ? "Building the schedule…" : "Moving on…", sure(next ? `On to ${STEP_NAME[next].toLowerCase()}?` : "Start the season?"))}>
+              <NbCta icon={info.step === "camp" ? Play : FastForward} disabled={!!busy} onClick={() => void run("next", info.step === "camp" ? "Building the schedule…" : "Moving on…", sure(next ? `On to ${arcadeOn() ? STEP_NAME[next].toLowerCase().replace("summer league", "Summer League") : STEP_NAME[next].toLowerCase()}?` : "Start the season?", next ? "Move on" : "Start the season"))}>
                 {busy ?? (next ? `On to ${STEP_NAME[next].toLowerCase().replace("summer league", "Summer League")}` : "Start the season")}
               </NbCta>
             )}

@@ -151,7 +151,8 @@ function front(c: C2, g: C2, s: Shop, seed: number) {
   g.fillRect(4, 4, PW - 8, 44);
   text(g, s.name, PW / 2, 22, SIGN(27), "#fff", "center", PW - 20);
   // The door: shut, its roller shutter down and saying so (nothing is behind it, and it must not look as if something were); or, where
-  // they serve over a counter, no door at all: a lit hatch with what they sell.
+  // they serve over a counter, no door at all: the hatch with what they sell, its light off and a card saying when (nothing is sold yet,
+  // and a lit one asked to be bought from).
   c.fillStyle = s.wood;
   c.fillRect(12, 60, 64, PH - 60);
   if ((s as Shop).counter) {
@@ -193,8 +194,14 @@ function front(c: C2, g: C2, s: Shop, seed: number) {
       for (const x of [34, 54]) disc(x, 132, 4, "#2b2f36");
       for (let k = 0; k < 2; k++) crate(19 + k * 28, 172, 24, PH - 176);
     }
-    g.fillStyle = "#b8b8b8";
-    g.fillRect(16, 66, 56, 84);
+    // (Lights off: nothing on the glow sheet, the goods in the dark, and the card.)
+    c.fillStyle = "rgba(20,22,30,0.62)";
+    c.fillRect(16, 66, 56, 84);
+    c.fillStyle = "#f6efe2";
+    rr(c, 18, 96, 52, 40, 4);
+    c.fill();
+    text(c, "BACK", 44, 111, SIGN(17), "#1b2233", "center", 46);
+    text(c, "AT 5", 44, 129, SIGN(17), "#1b2233", "center", 46);
   } else {
     for (let y = 66; y < PH - 4; y += 9) {
       c.fillStyle = "#aab2b8";

@@ -5,9 +5,13 @@
  *
  * `makeWire` is how the phones reach each other: the app's realtime service in the app, a stand-in on test pages.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { cameByLink, takeInvite } from "@/lib/park/net/invite";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
+import { gameBack } from "@/components/rebuild/start";
+import { useLiveStart } from "@/components/rebuild/start/live";
+import { parkStart } from "@/components/rebuild/start/plain";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { ownerOf, setParkCourt } from "@/lib/park/court";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
@@ -186,8 +190,8 @@ export function ParkFriends({
         rejoin={again > 0}
         to={to}
         testEasy={testEasy || testGym}
-        onLeave={() => setOut(g.go.seed)}
-        onDone={kept.done}
+        onLeave={() => gameBack(() => setOut(g.go.seed))}
+        onDone={(r) => gameBack(() => kept.done(r))}
         onScore={kept.tally}
       />
     );
@@ -294,6 +298,13 @@ function FriendsGame({
   /** The score and whether it is over, as they change (kept-game.tsx). */
   onScore?: (score: readonly number[], over: boolean) => void;
 }) {
+  useLiveStart(
+    (() => {
+      const me = seat >= AWAY ? 1 : 0, team = parkTeam(go.foe), five = go.foe === GYM_ROOM, us = one ? "You" : "Your team";
+      if (one || go.away) return parkStart("nba", { ab: (names[me ? 0 : AWAY] ?? "Friend").trim().slice(0, 3).toUpperCase(), c: team.c, c2: team.c2, name: names[me ? 0 : AWAY] ?? "Friend" }, { me: us, head: one ? "The Cage" : undefined, line: one ? `First to ${ONE.to}` : "Your friends on both teams", tips: ["hoops"] });
+      return parkStart("nba", five ? { ab: "GYM", c: GYM_KIT.c, c2: GYM_KIT.c2, name: GYM_KIT.name } : team, { me: us, line: five ? "First to 21, winners stay on" : team.weakness, tips: ["hoops", "mates"] });
+    })(),
+  );
   // What the card after the game needs: who won, as this phone's team sees it, and whether the maker's phone was gone.
   const result = () => {
     const s = phone.state();
@@ -403,6 +414,7 @@ function FriendsGame({
       : gym
       ? {
           ...gym,
+          ...(go.pass ? { pass: 1 as const } : {}),
           // Everybody as himself here too: his own player in the place his phone has in the five.
           squad: gym.squad.map((p) => {
             const k = gym.seats.findIndex((at) => gym.squad[at] === p);
@@ -417,6 +429,7 @@ function FriendsGame({
             .map(named),
           seats,
           foe: go.foe,
+          ...(go.pass ? { pass: 1 as const } : {}),
           ...(to ? { to } : {}),
           ...(away ? { away: { squad: away, seats: theirs } } : {}),
         };
@@ -529,6 +542,7 @@ function FriendsGame({
             : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
       },
       // The game can't be paused for one of three: every drawn frame moves the link on.
+      alone: false,
       frame: () => phone.tick(performance.now()),
       over: (
         <FriendsHud
@@ -598,7 +612,7 @@ function FriendsHud({
   // The game is over: the last play can be seen for a moment, then everybody is back together on the card after it.
   useEffect(() => {
     if (!over) return;
-    const id = window.setTimeout(onDone, 2500);
+    const id = window.setTimeout(onDone, arcadeOn() ? 5000 : 2500); // (new look: long enough for the winners to finish; the button still leaves at once)
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);

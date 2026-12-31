@@ -21,6 +21,25 @@ const WORDS: Record<OwnId, string> = {
   "hot.reb": "Didn't get it? Jump again on the way down, before you land.",
   "pure.reb": "Grab the rebound and pass at once: it flies up the floor to your runner.",
 };
+/** Who each one suits, said where it is picked. */
+const SUITS: Record<OwnId, string> = {
+  "sig.downhill": "Best for guards. Big men rarely have the ball that far out.",
+  "hot.fin": "Best for wings who dunk. Big men need less of a run.",
+  "pure.fin": "Best for big men and strong wings.",
+  "sig.zone": "Best for guards and wings. A big man needs a jumper.",
+  "hot.sht": "Best for wings and guards.",
+  "pure.sht": "Best for guards. Without a real three it does little.",
+  "sig.maestro": "Best for guards. Big men can use it from the free throw line.",
+  "hot.ply": "Best for guards. Poor for a center.",
+  "pure.ply": "Good at every position. A big man uses it from the post.",
+  "sig.lockin": "Best for guards and wings.",
+  "hot.def": "Best for big men. A guard gets little from it.",
+  "pure.def": "Best for guards and wings.",
+  "sig.glass": "Best for big men.",
+  "hot.reb": "Best for big men. A guard rarely gets to use it.",
+  "pure.reb": "Best for big men. He has to get the rebound himself.",
+};
+export const suitsOf = (id: string): string | undefined => (id in OWN && LIVE.has(OWN[id as OwnId].kind) ? SUITS[id as OwnId] : undefined);
 export const wordsOf = (id: string): string | undefined => (id in OWN && LIVE.has(OWN[id as OwnId].kind) ? WORDS[id as OwnId] : undefined);
 /** Has these say the new line wherever theirs is read, as soon as (and only while) their kind is live. */
 export function reword(all: readonly ({ id: string; note: string } | undefined)[]): void {

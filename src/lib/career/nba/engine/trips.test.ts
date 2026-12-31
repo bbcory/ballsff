@@ -7,7 +7,7 @@ import { CareerGame, type GameTune } from "./game";
 import { askFor, mePlayer } from "./made-up";
 import { endOf, tripWords, type Trip } from "./trips";
 
-const ARC: GameTune = { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true };
+const ARC: GameTune = { ease: 0.3, cpu: 0, arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true };
 function night(pos: number, seed: number, tune: GameTune, over: Partial<GameAsk> = {}) {
   const game = new CareerGame(askFor("moments", seed, { player: mePlayer(pos, 1, 25), home: seed % 2 === 0, ...over }), tune), rng = makeRng(seed + 1);
   const spells: { k: string; on: boolean; per: number; had: boolean; atOnce: boolean; mine: boolean; off: number; steps: number; note: string }[] = [];

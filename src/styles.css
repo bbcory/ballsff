@@ -3900,10 +3900,16 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .rx-card-front { position: absolute; width: min(94cqw, 92cqh); aspect-ratio: 1; margin: 14cqh 26cqw 0 0; }
 .rx-card-duel { display: flex; width: 100%; align-items: center; justify-content: center; }
 .rx-card-duel .rx-obj { width: min(66cqw, 78cqh); aspect-ratio: 1; margin: 0 -4.5cqw; }
+/* (New look: small enough that neither touches the card's edge.) */
+.rx-card-duel.rx-duel-small .rx-obj { width: min(59.4cqw, 70cqh); margin: 0 -4cqw; }
 .rx-card-duel .rx-obj:first-child { margin-top: -9cqh; }
 .rx-card-duel .rx-obj:last-child { margin-top: 9cqh; }
 .rx-card-four { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
 .rx-card-four .rx-obj { width: min(44cqw, 46cqh); aspect-ratio: 1; }
+/* A career's card: his man on the first one, his number on the others. A swipe over him still turns the deck. */
+.rx-card-him { position: absolute; inset: 0; pointer-events: none; }
+.rx-card-him .cr-figure { position: absolute; inset: 0; }
+.rx-card-num { font-family: var(--font-display); font-size: min(62cqw, 72cqh); line-height: 1; color: color-mix(in oklab, var(--foreground) 82%, transparent); }
 .rx-card-text { position: relative; padding: 0 1.35rem 1.35rem; }
 .rx-card-text::before { content: ""; position: absolute; z-index: -1; inset: -5rem 0 0; background: linear-gradient(transparent, color-mix(in oklab, var(--surface) 86%, transparent) 46%, var(--surface)); }
 .rx-card-text h2 { font-family: var(--font-display); font-size: clamp(2.3rem, 11.6vw, 3.1rem); font-weight: 400; line-height: .9; text-wrap: balance; }
@@ -4698,6 +4704,7 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-badges { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .6rem; margin-top: .9rem; }
 .cr-badges button { display: flex; min-height: 8.9rem; flex-direction: column; align-items: center; padding: .85rem .4rem .7rem; border-radius: 1.35rem; text-align: center; background: color-mix(in oklab, var(--foreground) 6%, var(--background)); transition: transform .15s; }
 .cr-badges button:active { transform: scale(.96); }
+.cr-badges small.cr-badge-does { margin-top: .3rem; font-size: .7188rem; line-height: 1.25; }
 .cr-badges button[data-on] { box-shadow: inset 0 0 0 2px var(--primary); }
 .cr-badges button[data-tier="0"] { opacity: .62; }
 .cr-badges b { margin-top: .6rem; font-size: .8125rem; font-weight: 650; line-height: 1.12; }
@@ -4752,8 +4759,13 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-answers button:active { transform: scale(.98); background: color-mix(in oklab, var(--primary) 34%, var(--background)); }
 .cr-stage { --l1: oklch(.66 .09 75); --l2: oklch(.34 .05 60); position: relative; display: flex; width: 100%; max-width: 36rem; margin: 0 auto; flex-direction: column; align-items: stretch; padding: calc(.7rem + var(--safe-top, 0px)) 1.1rem calc(1.3rem + var(--safe-bottom, 0px)); overflow: hidden; isolation: isolate; }
 .cr-stage-fig { position: absolute !important; z-index: -1; inset: 12% 0 20%; -webkit-mask-image: linear-gradient(#000 52%, transparent 86%); mask-image: linear-gradient(#000 52%, transparent 86%); pointer-events: none; }
-.cr-stage[data-arcade] .cr-stage-fig.cr-stage-fig-two { inset: 10% -24% 21% 28%; }
-.cr-stage[data-arcade] > img.cr-stage-them { position: absolute; z-index: -1; top: auto; bottom: 21%; left: -28%; width: 110%; height: 56%; max-width: none; object-fit: contain; object-position: bottom; pointer-events: none; }
+/* Two in a scene (new look): head to foot on one ground, the same height of picture, so each is as tall as he is; above the words. */
+.cr-stage[data-arcade] { --two-foot: 15.5rem; --two-h: min(90% - var(--two-foot), 1.25 * min(100vw, 36rem)); } @media (orientation: landscape) and (max-height: 560px) { .cr-stage[data-arcade] { --two-foot: 7.5rem; } }
+.cr-stage[data-arcade] .cr-stage-fig.cr-stage-fig-two { inset: calc(100% - var(--two-foot) - var(--two-h)) calc(-8% - 12px) var(--two-foot) calc(18% + 12px); }
+.cr-stage[data-arcade] > img.cr-stage-them { position: absolute; z-index: -1; top: calc(100% - var(--two-foot) - var(--two-h)); bottom: auto; left: calc(26% + 12px); height: var(--two-h); width: auto; aspect-ratio: 1; max-width: none; translate: -50% 0; object-fit: contain; pointer-events: none; }
+/* The drawn floor comes up under their feet (arcade-place.tsx: where each place has its floor, of 640; the drawing is 78% of the stage, so 128.2% of it is the stage). */
+.cr-stage[data-arcade] { --floor: 440; } .cr-stage[data-place="locker"] { --floor: 452; } .cr-stage[data-place="gym"] { --floor: 400; } .cr-stage[data-place="training"] { --floor: 430; } .cr-stage[data-place="field"] { --floor: 390; } .cr-stage[data-place="tunnel"] { --floor: 420; }
+.cr-stage[data-arcade]:has(> .cr-stage-them) > .cr-ap { overflow: visible; translate: 0 min(0px, calc(128.2% - var(--two-foot) - min(115.4% - var(--two-foot), 1.25 * min(100vw, 36rem)) * 0.07 - 45px - max(min(100vw, 36rem) * var(--floor) / 390, 100% * var(--floor) / 640))); }
 .cr-stage > header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.6rem; font-size: .875rem; font-weight: 600; color: color-mix(in oklab, var(--foreground) 82%, transparent); }
 .cr-stage > header > span { display: flex; align-items: center; gap: .45rem; }
 .cr-stage > .cr-face { margin: auto; box-shadow: 0 0 0 1.1rem color-mix(in oklab, var(--foreground) 6%, transparent), 0 0 0 2.4rem color-mix(in oklab, var(--foreground) 3%, transparent), 0 24px 50px rgb(0 0 0 / .5); }
@@ -4987,6 +4999,9 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-draft[data-arcade]:not([data-hit], .cr-sign, .cr-bye)::after { background: linear-gradient(transparent, var(--background) 28%); }
 .cr-draft[data-arcade] .cr-draft-top { color: var(--foreground); } .cr-draft[data-arcade] .cr-draft-top b { flex: none; margin-right: auto; padding: .35rem .8rem; border-radius: .8rem; color: var(--background); background: var(--foreground); } .cr-draft[data-arcade] .cr-draft-top span { color: inherit; font-weight: 600; }
 .cr-draft[data-arcade] :is(.cr-draft-card h2, .cr-sign-text h2, .cr-bye-text h1) { text-shadow: .16rem .18rem 0 rgb(0 0 0 / .55); }
+/* A long name of a kind of player ran over him: a narrower column and smaller letters for those. */
+.cr-hero[data-arcade] .cr-hero-text[data-long] { width: 49%; }
+.cr-hero[data-arcade] .cr-hero-text[data-long] h1 { font-size: 1.4rem; }
 .cr-hero[data-arcade] > .cr-ap { z-index: -1; } .cr-hero[data-arcade]::before { display: none; }
 .cr-hero[data-arcade] { margin-top: -.2rem; border-bottom: .4rem solid color-mix(in oklab, var(--cr-a) 72%, white); }
 .cr-hero[data-arcade]::after { content: ""; position: absolute; z-index: -1; inset: 0 40% 0 0; background: linear-gradient(90deg, rgb(20 8 40 / .55), transparent); }
@@ -5123,3 +5138,11 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
    ink edge, gold "Keep working". Everywhere else the box is the app's own. */
 html[data-poster] .bb-leave { --background: var(--paper); --foreground: var(--ink); --muted-foreground: color-mix(in oklab, var(--ink) 78%, var(--paper)); --surface-2: color-mix(in oklab, var(--ink) 8%, var(--paper)); --primary: var(--gold); --primary-foreground: var(--ink); color: var(--ink); border: 3px solid var(--ink); border-radius: 22px; }
 html[data-poster] .bb-leave .bb-leave-keep { border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 rgb(0 0 0 / .35); }
+
+/* Career: a school's four numbers, side by side; the best on the list is ringed. */
+.rx-choice .cr-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; margin-top: .5rem; }
+.rx-choice .cr-facts > span { display: flex; min-width: 0; flex-direction: column; align-items: center; margin: 0; padding: .3rem .1rem; border: 2px solid transparent; border-radius: .5rem; background: color-mix(in oklab, var(--foreground) 9%, transparent); text-align: center; }
+.rx-choice .cr-facts > span[data-best] { border-color: var(--primary); }
+.rx-choice .cr-facts i { font-style: normal; font-size: .625rem; font-weight: 700; line-height: 1.2; color: color-mix(in oklab, var(--foreground) 66%, transparent); white-space: nowrap; }
+.rx-choice .cr-facts em { font-style: normal; font-size: .875rem; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; color: var(--foreground); white-space: nowrap; }
+.rx-choice .cr-facts > span[data-best] em { color: var(--primary); }

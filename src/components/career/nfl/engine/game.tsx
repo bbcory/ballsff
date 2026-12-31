@@ -4,22 +4,29 @@
  * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
+import { asksForTwo } from "@/lib/rebuild/coach-clock";
+import { TwoChoice } from "@/components/rebuild/gameday/two-choice";
+import { kicksSaid, special } from "@/lib/career/nfl/engine/kicks";
+import { WET_WORD } from "@/lib/rebuild/play/weather";
+import { TwoMinute } from "@/components/rebuild/gameday/two-minute";
+import type { Press } from "@/lib/career/nfl/engine/session";
 import { takeLine } from "@/lib/rebuild/play/takes";
 import { yds } from "@/lib/rebuild/yards";
 import { letter } from "../../bits";
 import { heroLook } from "@/lib/career/hero-look";
 import { looksOf, theirWay } from "@/lib/career/tale/cast";
-import { dropNight } from "@/lib/career/nfl/engine/night";
+import { dropNight, nightOf } from "@/lib/career/nfl/engine/night";
 import { keepSession, openSession } from "@/lib/career/nfl/engine/open";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScoreBug } from "@/components/rebuild/gameday/hud";
-import { ResultBanner } from "@/components/rebuild/gameday/banner";
+import { ResultBanner, tryWord } from "@/components/rebuild/gameday/banner";
 import { saidLow, TouchdownStrip } from "@/components/rebuild/gameday/td-strip";
 import { kitFor, kitForDefense, PERK_TAGS } from "@/components/rebuild/gameday/draw";
 import { LineBar, MotionTell, type Tray } from "@/components/rebuild/gameday/line-bar";
 import { gearComing } from "@/components/rebuild/gameday/gear3d";
 import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
 import { TakeoverOn } from "./takeover-on";
+import { TakeoverLine } from "@/components/rebuild/gameday/first-line";
 import type { Kick } from "@/lib/career/nfl/engine/kicks";
 import { FieldAhead } from "@/components/rebuild/gameday/field-ahead";
 import { KickWatch } from "./kick-watch";
@@ -31,7 +38,8 @@ import { Sideline } from "./sideline";
 import { DANCE, MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
 import { thumbPicked } from "@/lib/rebuild/thumb-pref";
-import { GameScreen as Screen, isPaused } from "@/components/rebuild/gameday/sideways";
+import { GameScreen as Screen, isCovered, isPaused } from "@/components/rebuild/gameday/sideways";
+import { LEARN, startsSeen } from "@/components/rebuild/start/plan";
 import { POS_LABEL } from "@/lib/rebuild/positions";
 import { LOOK_NAME, type Slot } from "@/lib/rebuild/play/design";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -48,7 +56,7 @@ import type { GameScreenProps } from "../../slots";
 import { groundArt, sliceIndex, TakeoverCall, TakeoverMeter } from "../../takeover";
 import { small } from "@/components/rebuild/gameday/small";
 import { want } from "@/components/rebuild/athlete/packs";
-import { readFor, saidTwice } from "@/components/rebuild/gameday/read-time";
+import { readFor, standsFor, saidTwice } from "@/components/rebuild/gameday/read-time";
 import { decided, gather, SEEN, seenFor, type LastWhistle } from "@/components/rebuild/gameday/last-whistle";
 
 const asTeam = (s: Side): Team => ({ name: s.name, nick: s.name, ab: s.ab, c: s.c, c2: s.c2 }) as unknown as Team;
@@ -87,9 +95,14 @@ const HOW_ARCADE: Record<"ball" | "buttons" | "asked" | "def", string> = {
   def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
 };
 
+/** Arcade, on defense: what nothing said. His two thumbs, and for a rusher the words that are on his buttons. */
+const HOW_DEF_THUMBS = "Once it's snapped, drag your left thumb to run him. Your right thumb does the rest: the buttons, or a tap anywhere on the right half.";
+const HOW_EDGE_BUTTONS: [was: string, now: string] = ["When a blocker has you", "When a blocker has you, look at him. Off balance: BULL. Too wide: INSIDE. Leaning in: SPEED."];
+
 /** The new look has no HIT while the passer has the ball: he is sacked by running into him. */
 const SACK = "Once you're free, run into the quarterback for the sack. On a runner, tap HIT.";
 /** Arcade: the two meters that look alike until somebody says which is which, and who kicks. */
+const STOPPED = "Stopped on fourth down. Their ball";
 const HOW_TWO = ["Your takeover is the ring in the corner: yours alone. FIRE, over the stick, is your whole team's, for one play.", KICK_HAND.on ? "Coach picks punt or field goal. You kick your team's punts, field goals and extra points, unless you give them to the kicker in Gameday's football Controls. Sim it hands him one." : "Coach calls the punts and field goals. You see how they come out."];
 
 /** Arcade, a receiver or tight end: he against the man on him (rebuild/play/duel.ts), instead of the route by hand. */
@@ -101,7 +114,7 @@ const HOW_DUEL: string[] = [
 ];
 /** The same from the corner. */
 const HOW_GUARD: string[] = [
-  "Before the snap: flick to pick your side of him. Up is right in his face, down gives ground.",
+  "Before the snap: flick your right thumb to pick your side of him. Up is right in his face, down gives ground.",
   "Off the line: flick with him as he goes.",
   "On his route: only his head moves? A fake, leave it. His hips go too? Flick with him.",
   "Ball coming: tap to swat it, up for the pick, down to hit him as it gets there.",
@@ -163,7 +176,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const [book] = useState(() => ({ ask: arcadeOn() ? theirWay(ask) : ask, o: { arcade: arcadeOn(), rotate: arcadeOn() } }));
   const [sess] = useState(() => openSession(book.ask, book.o));
   const [beat, setBeat] = useState<Beat | null>(null);
-  const [stage, setStage] = useState<"intro" | "kick" | "mykick" | "sideline" | "takeover" | "huddle" | "play" | "after" | "end" | "final">("intro");
+  const [stage, setStage] = useState<"intro" | "kick" | "mykick" | "two" | "sideline" | "takeover" | "huddle" | "play" | "after" | "end" | "final">("intro");
   const [rep, setRep] = useState<DownReport | null>(null);
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<FieldPhase>("pre");
@@ -261,15 +274,31 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     };
   }, [ask, pos, sess]);
 
+  /** One tap on the result, or on a kick, goes to the next thing he has a say in: the kicks between are told in a line, only a special one is seen (kicks.ts `special`). */
+  const hurry = useRef(false), skipped = useRef<Kick[]>([]);
+  const inHurry = (all: Kick[]) => {
+    if (!hurry.current) return all;
+    skipped.current.push(...all.filter((k) => !special(k)));
+    return all.filter(special);
+  };
   const toNext = () => {
     sess.help = !!prefs.routeHelp;
     // (His own kick comes first, and before it the ones he watches.)
     sess.wants = (k) => ON_SCREEN.has(k) && takes(k, kickPrefs());
+    const ask2 = sess.asksTwo;
+    if (ask2 && !asksForTwo(ask2.lead, ask2.q, ask2.left)) {
+      sess.press("one");
+      keepSession(book.ask, book.o, sess);
+    } else if (ask2) {
+      setBeat(null);
+      setRep(null);
+      return setStage("two");
+    }
     sess.settle();
     const foot = sess.myKick;
     setMine1(foot);
     if (foot) {
-      const seen = sess.arcade ? unseen(sess.kicksNow) : [];
+      const seen = sess.arcade ? inHurry(unseen(sess.kicksNow)) : [];
       setKicks(seen);
       setBeat(null);
       setRep(null);
@@ -282,7 +311,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     setTray(null);
     setPicked(null);
     // (Arcade: the kicks since then, his team's and theirs: lib/career/nfl/engine/kicks.ts.)
-    const seen = unseen(b ? (b.kicks ?? []) : sess.lastKicks), end = seen.length > 0;
+    const seen = inHurry(unseen(b ? (b.kicks ?? []) : sess.lastKicks)), end = seen.length > 0;
     setKicks(seen);
     if (!b) {
       final.current = sess.result();
@@ -300,9 +329,11 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     else toCard(b);
   };
   /** The down is over: booked, and on to the next one. After the last of them, if he was out there to the end, the end is seen first. */
-  const booked = () => {
+  const booked = (tapped = false) => {
     const d = beat?.down, r = rep;
     if (!r) return;
+    hurry.current = tapped && !!sess.arcade;
+    skipped.current = [];
     sess.done(r);
     keepSession(book.ask, book.o, sess);
     const how = arcadeOn() ? sess.outThere : null, later = how === "later" ? sess.lastDown() : null;
@@ -399,20 +430,24 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   // (A line he has been told twice today isn't told again: the banner says what happened.)
   const said = useRef(new Map<string, number>());
   const newLine = useMemo(() => !!rep && saidTwice(said.current, rep.line), [rep]);
-  const graded = rep && rep.score !== 0 && (
+  const graded = rep && !beat?.q.two && rep.score !== 0 && (
     <span className={`rounded px-2 py-0.5 ${small("text-[11px]")} font-black uppercase tracking-wider ${rep.score > 0 ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>
       Your grade {rep.score > 0 ? "up" : "down"}
     </span>
   );
+  const [replaying, setReplaying] = useState(false);
+  /** Fourth down, and he didn't get there: said in words of its own over the field. */
+  const stopped = !!rep && beat?.q.down === 4 && !rep.result.td && !/^(int|fum)$/.test(rep.result.kind) && rep.result.yards < beat.q.togo;
   // After a down, move on by itself if the person doesn't.
   useEffect(() => {
-    if (stage !== "after" || !rep) return;
+    // (A replay is watched to its end, or tapped away.)
+    if (stage !== "after" || !rep || replaying) return;
     const big = rep.result.td || rep.result.kind === "int" || Math.abs(rep.score) >= 1.5;
-    // (Arcade: never gone before the line and "Your grade up" can be read.)
-    const t = setTimeout(booked, sess.arcade ? Math.max(rep.result.td && onD === !!rep.result.defTd ? DANCE : big ? 2800 : 1700, readFor(`${rep.line} Your grade up`) * 1000) : big ? 5200 : 3400);
+    // (Arcade: never gone before the line and "Your grade up" can be read, and no longer for a line that isn't there: one told twice isn't told again.)
+    const t = setTimeout(() => booked(), sess.arcade ? Math.max(rep.result.td && onD === !!rep.result.defTd ? DANCE : big ? 2800 : 1700, standsFor(`${newLine ? rep.line : ""} ${stopped ? STOPPED : ""}`.trim(), !!graded) * 1000) : big ? 5200 : 3400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, rep]);
+  }, [stage, rep, replaying]);
 
   const onResult = (_r: PlayResult) => {
     if (!down || stage === "after" || stage === "end") return;
@@ -426,8 +461,16 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const q = beat?.q;
   const grade = gradeSoFar(pos, sess.reports);
   const over = stage === "final" || stage === "end";
+  const forTwo = !!q?.two || stage === "two";
+  const late2 = (stage === "huddle" || stage === "play") && (phase === "pre" || stage === "huddle") ? sess.twoMinute : null;
+  const press = (p: Press) => {
+    if (!sess.press(p)) return;
+    keepSession(book.ask, book.o, sess);
+    if (p === "spike") toNext();
+    else bump((n) => n + 1);
+  };
   const header = (
-    <ScoreBug home={asTeam(home)} away={asTeam(away)} score={g.score} q={g.q} clock={g.clock} down={over ? undefined : q?.down} togo={over ? undefined : q?.togo} yl={over ? undefined : q?.yl} note={over ? "Final" : (ask.stakes ?? "")} onClose={onQuit} />
+    <ScoreBug late={late2 && (late2.left || late2.spike) ? <TwoMinute left={late2.left} spike={late2.spike} onTimeout={() => press("timeout")} onSpike={() => press("spike")} /> : undefined} home={asTeam(home)} away={asTeam(away)} score={g.score} q={g.q} clock={g.clock} down={over || forTwo ? undefined : q?.down} togo={over || forTwo ? undefined : q?.togo} yl={over || stage === "two" ? undefined : q?.yl} note={over ? "Final" : forTwo ? (q?.two ? "For two" : "Touchdown") : (ask.stakes ?? "")} onClose={onQuit} />
   );
   const leaveNote = "You can leave. Play this game again and it goes on from here.";
 
@@ -437,6 +480,14 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     if (!resume || wentBack.current || stage !== "intro" || !sess.downs.length) return;
     wentBack.current = true;
     toNext();
+  });
+
+  // Behind the scene a game starts with, by somebody who has seen it a few times and has said how he plays: straight to the first down.
+  const behind = useRef(isCovered() && startsSeen() >= LEARN);
+  useEffect(() => {
+    if (!behind.current || stage !== "intro" || !lined || sess.downs.length) return;
+    behind.current = false;
+    if (!askThumb) toNext();
   });
 
   // ---- before kick-off
@@ -481,7 +532,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             </div>
             <div>
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && x === HOW.QB[0] ? QB_THUMBS : sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : sess.arcade && x.startsWith("Once you're free") ? SACK : x)), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : []), ...HOW_TWO] : [])].map((x) => (
+              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && x === HOW.QB[0] ? QB_THUMBS : sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : sess.arcade && pos === "EDGE" && x.startsWith(HOW_EDGE_BUTTONS[0]) ? HOW_EDGE_BUTTONS[1] : sess.arcade && x.startsWith("Once you're free") ? SACK : x)), ...(sess.arcade ? [...(onD ? [HOW_DEF_THUMBS] : []), onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : []), ...HOW_TWO] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
@@ -553,13 +604,26 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
               )}
               {r.injury && <div className="mt-2 text-[13px] font-semibold text-destructive">{r.injury.what}. {arcadeOn() && book.ask.level === "hs" ? "You'll play through it." : `Out about ${r.injury.weeks} ${r.injury.weeks === 1 ? "week" : "weeks"}.`}</div>}
               <div className="sticky -bottom-3 -mx-3 -mb-3 bg-surface px-3 pb-3 pt-3">
-                <button type="button" onClick={() => (dropNight(), onDone(r))} className="rb-cta w-full">
+                <button type="button" onClick={() => (dropNight(nightOf(book.ask)), onDone(r))} className="rb-cta w-full">
                   Done
                 </button>
               </div>
             </div>
           </div>
         </div>
+      </Screen>
+    );
+  }
+  const two = stage === "two" ? sess.asksTwo : null;
+  if (two) {
+    const say = (p: Press) => {
+      if (!sess.press(p)) return;
+      keepSession(book.ask, book.o, sess);
+      toNext();
+    };
+    return (
+      <Screen team={us} leaveNote={leaveNote} className="flex flex-col bg-background">
+        <TwoChoice kit={kit} who={{ off: sess.game.L[ask.home ? 0 : 1], def: sess.game.L[ask.home ? 1 : 0] }} {...two} header={header} onKick={() => say("one")} onGo={() => say("two")} />
       </Screen>
     );
   }
@@ -585,7 +649,14 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     const [mine, theirs] = [sess.game.L[ask.home ? 0 : 1], sess.game.L[ask.home ? 1 : 0]], k = kick;
     return (
       <Screen team={us} leaveNote={leaveNote} className="bg-background">
-        <KickWatch key={`${sess.reports.length}:${kicks.length}`} kick={k} kit={k.ours === onD ? kickKit : kit} who={k.ours ? { off: mine, def: theirs } : { off: theirs, def: mine }} onDone={() => (kicks.length > 1 ? setKicks(kicks.slice(1)) : mine1 ? setStage("mykick") : beat ? goOn(beat) : setStage("final"))} />
+        <KickWatch key={`${sess.reports.length}:${kicks.length}`} kick={k} kit={k.ours === onD ? kickKit : kit} who={k.ours ? { off: mine, def: theirs } : { off: theirs, def: mine }} onDone={(tapped) => {
+          if (tapped && sess.arcade) (hurry.current = true), special(k) || skipped.current.push(k);
+          const rest = inHurry(kicks.slice(1));
+          if (rest.length) setKicks(rest);
+          else if (mine1) setStage("mykick");
+          else if (beat) goOn(beat);
+          else setStage("final");
+        }} />
       </Screen>
     );
   }
@@ -618,6 +689,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
         toGo={stage === "after" || stage === "end" ? 0 : q.togo}
         board={stage === "after" || stage === "end" ? undefined : [q.score[0], q.score[1], q.down, q.togo]}
         opening={sess.reports.length === 0 && g.q === 1 && stage === "huddle" ? `${ask.seed}:${ask.us.ab}:${ask.them.ab}` : undefined}
+        onReplay={setReplaying}
         onPhase={setPhase}
         onResult={onResult}
         tap={prefs.tap}
@@ -641,14 +713,16 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
         }
         top={
           stage === "sideline" || stage === "takeover" || stage === "end" ? null : stage === "after" && r && rep && saidLow(r) ? (
-            <TouchdownStrip r={r} def={onD}>
+            <TouchdownStrip r={r} def={onD} word={q.two ? tryWord(r) : undefined}>
+              {!!sess.arcade && !onD && !q.two && moved(r) && r.yards >= q.togo && <span className="jp-first-down">First down</span>}
+              {sess.arcade && q.down === 4 && !r.td && r.kind !== "int" && r.kind !== "fum" && r.yards < q.togo && <span className="jp-chip">{onD ? "Stopped on fourth down. Your ball" : "Stopped on fourth down. Their ball"}</span>}
               {graded}
               {newLine && <span className="jp-chip">{rep.line}</span>}
             </TouchdownStrip>
           ) : stage === "after" && r && rep ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               {/* (Said nowhere before: a man who had never seen the game didn't know why the ball was suddenly theirs.) */}
-              <ResultBanner r={r} def={onD} first={!!sess.arcade && !onD && moved(r) && r.yards >= q.togo} />
+              <ResultBanner r={r} def={onD} two={!!q.two} first={!!sess.arcade && !onD && !q.two && moved(r) && r.yards >= q.togo} />
               {sess.arcade && q.down === 4 && !r.td && r.kind !== "int" && r.kind !== "fum" && r.yards < q.togo && <span className="jp-chip">{onD ? "Stopped on fourth down. Your ball" : "Stopped on fourth down. Their ball"}</span>}
               {newLine && <span className="jp-chip">{rep.line}</span>}
               {graded}
@@ -678,6 +752,8 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
                 );
               // (The last drive's line first, then the next.)
               const turns: Turn[] = [];
+              const told = kicksSaid(skipped.current);
+              if (told) turns.push({ words: told, box: <span className="jp-chip">{told}</span> });
               if (since) turns.push({ words: beat.since.join(" "), box: since });
               if (why) turns.push({ words: beat.why!, box: why });
               if (note) turns.push({ words: own!.note!, box: note });
@@ -692,6 +768,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             <div className="mt-2 flex flex-col items-center gap-1">
               {atLine && <MotionTell sim={sim} />}
               {/* (The story's own line: at the line for his first snap, gone with the snap. Not in the huddle, where the run-out covers it.) */}
+              {arc && sess.reports.length === 0 && phase === "pre" && sess.wet && <span className="jp-first-down">{WET_WORD[sess.wet]}</span>}
               {arc && sess.reports.length === 0 && phase === "pre" && ask.note && <span className="jp-chip">{ask.note}</span>}
               {!tray && !(arc && gone && !atLine) && <span className="jp-chip">{down.task}</span>}
               {!arc && atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}
@@ -702,19 +779,20 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
         }
         panel={
           stage === "sideline" || stage === "takeover" || stage === "end" ? null : stage === "after" ? (
-            <button type="button" onClick={booked} className="rb-cta w-full">
+            <button type="button" onClick={() => booked(true)} className="rb-cta w-full">
               Next snap
             </button>
           ) : stage === "huddle" ? (
             <div className="flex items-stretch gap-2 rounded-xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
               <div className="min-w-0 flex-1 px-1">
                 <div className={`${small("text-[10px]")} font-bold uppercase tracking-widest text-muted-foreground`}>
-                  {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? sim.oo?.guard ? "You and him" : `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
+                  {q.two ? "For two, from the 5" : <>{ord(q.down)} &amp; {q.togo} on {spot(q.yl)}</>} · {onD ? sim.oo?.guard ? "You and him" : `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
                   {grade != null && <span className="ml-2 text-foreground">Grade {letter(grade)}</span>}
                   {job === "skill" && <span className="ml-2 text-foreground">QB trust {Math.round(sess.trustNow)}</span>}
                   {sess.sig && !own && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${sess.sig.name} is on` : `${sess.sig.name} ${Math.round(beat.heat * 100)}%`}</span>}
                 </div>
                 <div className="mt-0.5 text-[15px] font-semibold leading-snug">{down.task}</div>
+                {arc && own && beat.ready && <TakeoverLine />}
                 {firstBlock && <div className="mt-0.5 text-[13px] leading-snug">Most plays go somewhere else. On this one you clear the way: run to the ringed man and tap BLOCK as he reaches you. A good block lifts your grade.</div>}
                 {sim?.oo?.guard && <div className="text-xs text-muted-foreground">Flick the field to pick your side of him. Up: right in his face. Down: give ground.</div>}
                 {beat.options.length > 1 && (

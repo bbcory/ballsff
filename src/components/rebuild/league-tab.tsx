@@ -12,15 +12,26 @@ import { divisionTables, gamesInWeek, isPlayed, leaders, playoffSeeds, ROUND_NAM
 import type { Player, ScheduledGame, StatKey } from "@/lib/rebuild/types";
 import "./app/poster-league.css";
 import { Chips, Face, Segmented, TeamMark } from "./kit";
+import { PlayerSearch } from "./player-search";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { AwardsView, HistoryView, NewsView, RecordsView } from "./league-extra";
 import { Form, Section, Tabs } from "./ui";
 import { stampOf } from "./use-save";
 
 export type LeagueView = "schedule" | "standings" | "leaders" | "news" | "awards" | "records" | "history";
 
-export function LeagueTab({ save, view, setView, update, openGame, openPlayer }: { save: RebuildSave; view: LeagueView; setView: (v: LeagueView) => void; update: (fn: (s: RebuildSave) => void) => void; openGame: (id: string) => void; openPlayer: (id: string) => void }) {
+export function LeagueTab({ save, view, setView, update, openGame, openPlayer, openTeam }: { save: RebuildSave; view: LeagueView; setView: (v: LeagueView) => void; update: (fn: (s: RebuildSave) => void) => void; openGame: (id: string) => void; openPlayer: (id: string) => void; openTeam: (t: number) => void }) {
+  const list = () =>
+    save.players.map((p) => {
+      const t = save.teams[p.t];
+      return { id: p.id, n: p.n, pos: p.p, ovr: p.ovr, team: t?.ab ?? "Free agent", also: t ? `${t.n} ${t.ab}` : "free agent" };
+    });
   return (
     <div>
+      <PlayerSearch list={list} face={(id) => {
+        const p = save.players.find((x) => x.id === id);
+        return p ? <Face p={p} team={save.teams[p.t]} size={34} className="!rounded-md" /> : null;
+      }} stamp={save.updated} openPlayer={openPlayer}>
       <Tabs
         className="ps-tabs-wrap"
         value={view}
@@ -36,21 +47,22 @@ export function LeagueTab({ save, view, setView, update, openGame, openPlayer }:
         ]}
       />
       <div className="pt-3">
-        {view === "schedule" && <ScheduleView save={save} openGame={openGame} />}
-        {view === "standings" && <StandingsView save={save} />}
+        {view === "schedule" && <ScheduleView save={save} openGame={openGame} openTeam={openTeam} />}
+        {view === "standings" && <StandingsView save={save} openTeam={openTeam} />}
         {view === "leaders" && <LeadersView save={save} openPlayer={openPlayer} />}
         {view === "news" && <NewsView save={save} openPlayer={openPlayer} />}
         {view === "awards" && <AwardsView save={save} openPlayer={openPlayer} />}
         {view === "records" && <RecordsView save={save} openPlayer={openPlayer} />}
         {view === "history" && <HistoryView save={save} update={update} openPlayer={openPlayer} />}
       </div>
+      </PlayerSearch>
     </div>
   );
 }
 
 // ---------------------------------------------------------------- schedule
 
-function ScheduleView({ save, openGame }: { save: RebuildSave; openGame: (id: string) => void }) {
+function ScheduleView({ save, openGame, openTeam }: { save: RebuildSave; openGame: (id: string) => void; openTeam: (t: number) => void }) {
   const [mode, setMode] = useState<"mine" | "week">("mine");
   const weeks = [...new Set(save.schedule.map((g) => g.week))].sort((a, b) => a - b);
   const [week, setWeek] = useState(() => Math.max(weeks[0] ?? 1, Math.min(save.week, weeks[weeks.length - 1] ?? 1)));
@@ -103,7 +115,7 @@ function ScheduleView({ save, openGame }: { save: RebuildSave; openGame: (id: st
                   <span className="font-display text-base">Bye</span>
                 </div>
               ) : (
-                <MyGame key={x.id} save={save} g={x} next={next?.id === x.id} rank={ranks[x.h === me ? x.a : x.h]?.ovrRank ?? 0} oppRow={rows[x.h === me ? x.a : x.h]} onOpen={openGame} />
+                <MyGame key={x.id} save={save} g={x} next={next?.id === x.id} rank={ranks[x.h === me ? x.a : x.h]?.ovrRank ?? 0} oppRow={rows[x.h === me ? x.a : x.h]} onOpen={openGame} onTeam={openTeam} />
               ),
             )}
           </div>
@@ -133,7 +145,7 @@ function ScheduleView({ save, openGame }: { save: RebuildSave; openGame: (id: st
 }
 
 /** One of your games: the left edge is the result, the right side the score or how good the opponent is. */
-function MyGame({ save, g, next, rank, oppRow, onOpen }: { save: RebuildSave; g: ScheduledGame; next: boolean; rank: number; oppRow: Standing | undefined; onOpen: (id: string) => void }) {
+function MyGame({ save, g, next, rank, oppRow, onOpen, onTeam }: { onTeam: (t: number) => void; save: RebuildSave; g: ScheduledGame; next: boolean; rank: number; oppRow: Standing | undefined; onOpen: (id: string) => void }) {
   const me = save.team;
   const played = isPlayed(g);
   const isHome = g.h === me;
@@ -143,7 +155,7 @@ function MyGame({ save, g, next, rank, oppRow, onOpen }: { save: RebuildSave; g:
   const res = !played ? "" : (us ?? 0) > (them ?? 0) ? "W" : (us ?? 0) < (them ?? 0) ? "L" : "T";
   const edge = res === "W" ? "var(--success)" : res === "L" ? "var(--destructive)" : next ? "var(--tm-ink)" : "transparent";
   return (
-    <button type="button" disabled={!played} onClick={() => onOpen(g.id)} className={`flex w-full items-center gap-2.5 py-2 text-left ${played ? "active:bg-surface-2/60" : ""} ${next ? "bg-surface" : ""}`} style={{ boxShadow: `inset 3px 0 0 ${edge}`, paddingLeft: "0.6rem" }}>
+    <button type="button" disabled={!played && !arcadeOn()} onClick={() => (played ? onOpen(g.id) : onTeam(isHome ? g.a : g.h))} className={`flex w-full items-center gap-2.5 py-2 text-left ${played ? "active:bg-surface-2/60" : ""} ${next ? "bg-surface" : ""}`} style={{ boxShadow: `inset 3px 0 0 ${edge}`, paddingLeft: "0.6rem" }}>
       <span className="w-11 shrink-0 text-xs text-muted-foreground">{g.po ? (ROUND_NAME[g.po] ?? "").split(" ")[0] : `Wk ${g.week}`}</span>
       <span className="w-5 shrink-0 text-xs text-muted-foreground">{g.po === 4 || isHome ? "vs" : "at"}</span>
       <TeamMark team={opp} size={26} />
@@ -201,7 +213,7 @@ function ScoreRow({ save, g, rows, onOpen }: { save: RebuildSave; g: ScheduledGa
 
 // ---------------------------------------------------------------- standings
 
-function StandingsView({ save }: { save: RebuildSave }) {
+function StandingsView({ save, openTeam }: { save: RebuildSave; openTeam: (t: number) => void }) {
   const myConf = save.teams[save.team]?.conf ?? "AFC";
   const [conf, setConf] = useState<"AFC" | "NFC">(myConf);
   const [mode, setMode] = useState<"div" | "conf">("div");
@@ -243,7 +255,7 @@ function StandingsView({ save }: { save: RebuildSave }) {
                 <Head />
                 <div className="rb-list">
                   {d.teams.map((r, i) => (
-                    <Row key={r.t} save={save} r={r} place={i + 1} seed={seeds.indexOf(r.t) + 1} />
+                    <Row key={r.t} save={save} openTeam={openTeam} r={r} place={i + 1} seed={seeds.indexOf(r.t) + 1} />
                   ))}
                 </div>
               </Section>
@@ -259,7 +271,7 @@ function StandingsView({ save }: { save: RebuildSave }) {
               return (
                 <div key={x.t}>
                   {x.spot === 8 && <div className="!border-t-2 !border-t-destructive/70 py-1 text-[10px] font-semibold text-destructive">Outside the field</div>}
-                  <Row save={save} r={r} place={x.spot} seed={x.spot <= 7 ? x.spot : 0} back={x.back} />
+                  <Row save={save} openTeam={openTeam} r={r} place={x.spot} seed={x.spot <= 7 ? x.spot : 0} back={x.back} />
                 </div>
               );
             })}
@@ -283,11 +295,13 @@ function Head() {
   );
 }
 
-function Row({ save, r, place, seed, back }: { save: RebuildSave; r: Standing; place: number; seed: number; back?: number }) {
+function Row({ save, r, place, seed, back, openTeam }: { openTeam: (t: number) => void; save: RebuildSave; r: Standing; place: number; seed: number; back?: number }) {
   const t = save.teams[r.t];
   const diff = r.pf - r.pa;
+  // (New look: a team in the table opens its page.)
+  const Tag = arcadeOn() ? "button" : "div";
   return (
-    <div className={`flex items-center gap-2 py-1.5 text-sm ${r.t === save.team ? "rb-edge -ml-3 pl-3 font-semibold" : ""}`}>
+    <Tag {...(Tag === "button" ? { type: "button" as const, onClick: () => openTeam(r.t) } : {})} className={`flex w-full items-center gap-2 py-1.5 text-left text-sm ${r.t === save.team ? "rb-edge -ml-3 pl-3 font-semibold" : ""}`}>
       <span className={`w-4 shrink-0 text-center text-xs tabular-nums ${seed ? "font-bold text-primary" : "text-muted-foreground"}`} title={seed ? `${ordinal(seed)} seed` : undefined}>
         {seed || place}
       </span>
@@ -304,7 +318,7 @@ function Row({ save, r, place, seed, back }: { save: RebuildSave; r: Standing; p
       <span className="ps-last flex w-[3.4rem] justify-end">
         <Form results={r.form.slice(-5) as ("W" | "L" | "T")[]} />
       </span>
-    </div>
+    </Tag>
   );
 }
 

@@ -91,6 +91,24 @@ export const TUNE = {
   drbDiv: 37,
   stlDiv: 26,
   blkDiv: 23,
+  /**
+   * The blocks mend (`blk2`): a great shot blocker counted twice, raising his team's chance on every miss and then taking
+   * most of those blocks, so the best sent back five a night. Here the best are less far ahead, and one man lifts his
+   * team's chance by half as much (`blk2Avg` is the usual five's sum on this footing).
+   */
+  blk2Div: 26,
+  blk2Mix: 0.5,
+  blk2Avg: 4.8,
+  blk2Cap: 1.6,
+  /**
+   * The fouls mend (`ft2`): the men who live at the line got two free throws too few a game, because drawing fouls
+   * barely separated one man from another (the best 1.4 times the usual man; in real games about twice). The man whose
+   * rating is `ft2Mid` draws as many as before the mend's footing of 1; every `ft2Div` points above multiply it by e.
+   */
+  ft2Mid: 39,
+  ft2Div: 32,
+  /** The most one man can be multiplied, so the very best don't run past fifteen a night. */
+  ft2Cap: 2.3,
   pasPow: 2.8,
   /** A team with a big lead eases off; a team far behind presses (keeps blowouts from snowballing). */
   ease: 0.0024,
@@ -172,16 +190,33 @@ export interface PlayEvent {
 
 /** A coaching move during a live game. */
 export type CoachAct =
-  | { k: "sub"; out: number; in: number }
+  /** `back`: the bench takes over again at that man's next rest (new look). */
+  | { k: "sub"; out: number; in: number; back?: 1 }
+  /** Keep them in: your five stays until you say otherwise. */
+  | { k: "keep" }
   | { k: "auto" }
-  | { k: "pace"; v: number }
-  | { k: "three"; v: number }
+  /** `fit`: set from the new look's bench, where what it is worth depends on the two fives on the floor (`FIT`). */
+  | { k: "pace"; v: number; fit?: boolean }
+  | { k: "three"; v: number; fit?: boolean }
+  /** Your man `d` takes their man `on`, wherever the positions would put him; null = back to position (`GUARD`). */
+  | { k: "guard"; to: { d: number; on: number } | null }
   | { k: "timeout" }
   | { k: "feed"; p: number | null }
   | { k: "dbl"; p: number | null }
   | { k: "foul"; v: boolean }
   /** A set play for the next trip: who takes it and from where (0 rim, 1 mid, 2 three). */
   | { k: "call"; p: number; z: 0 | 1 | 2 };
+
+/**
+ * The bench's own choices (new look, coaching by hand). Never used by a game the computer plays or simulates: they come into it only
+ * through the coach's moves, which are saved with the game.
+ *
+ * GUARD: what your chosen defender takes off their man's chance (`take`, more by each point of the defense that fits him over `mid`, less for each
+ * inch too many or too few past `give`), and what it costs: he fouls more and his legs go sooner (`legs`, seconds a trip).
+ * FIT: what a step of tempo or threes is worth to the five that suits it, and costs the five that does not.
+ */
+export const GUARD = { take: 0.045, per: 0.002, mid: 74, tall: 0.008, give: 2, foul: 1.35, legs: 5 };
+export const FIT = { pace: 0.008, athletes: 6, three: 0.012, shoot: 0.035, defend: 8, spot: 0.355, two: 0.004 };
 
 interface EP {
   use: number;
@@ -224,6 +259,8 @@ interface Side {
   run: number;
   form: number;
   hold: boolean;
+  /** Set while your five only lasts until the next rest of the man you put in. */
+  back?: { i: number; per: number } | undefined;
   feed: number | null;
   dbl: number | null;
   foulLate: boolean;
@@ -232,6 +269,9 @@ interface Side {
   ato: boolean;
   pace: number;
   three: number;
+  /** The bench's choices: there only once one is made (a kept game's stand is compared key for key). */
+  fit?: { pace?: boolean; three?: boolean };
+  guard?: { d: number; on: number } | null;
   // Lineup sums, refreshed on every substitution.
   useSum: number;
   orbSum: number;
@@ -288,6 +328,9 @@ export interface GameResult {
   poss: number;
 }
 
+/** Past 1.7 a man's pull to the line grows at a third of the pace, up to the cap. */
+const softly = (x: number, cap: number) => Math.min(cap, x <= 1.7 ? x : 1.7 + (x - 1.7) / 3);
+
 export class NGameSim {
   /** Only kept, never read by the game. Shots a pass set up, "side:passer>shooter": [went in, missed]. */
   fed: Record<string, [number, number]> = {};
@@ -306,6 +349,11 @@ export class NGameSim {
   private brk = false;
   private afterMake = false;
   private tipped: 0 | 1 = 0;
+  /**
+   * The seconds before a late foul and the last half second of a period are put in somebody's minutes. Only a career game in the new look
+   * asks for it: minutes tire men, so asked for everywhere it would change what every league's simmed games come to.
+   */
+  declare private readonly whole?: boolean;
   private slow = 1;
   /** Seconds in a period: 12 minutes, or shorter for school games (Career mode). */
   private readonly plen: number;
@@ -313,10 +361,17 @@ export class NGameSim {
   /** Career school games only (both left out everywhere else): fouls that put a man out (6), seconds in an overtime (300). */
   declare readonly foulOut?: number;
   declare readonly ot?: number;
+  /** The blocks mend: set only when a save asks for it. */
+  declare readonly blk2?: boolean;
+  declare readonly ft2?: boolean;
 
-  constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number; foulOut?: number; ot?: number } = {}) {
+  constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number; foulOut?: number; ot?: number; whole?: boolean; blk2?: boolean; ft2?: boolean } = {}) {
+    // (Only where asked for, as `foulOut`: a kept game's stand is compared key for key, so one begun before this existed must not gain a key.)
+    if (opts.whole) this.whole = true;
     if (opts.foulOut) this.foulOut = opts.foulOut;
     if (opts.ot) this.ot = opts.ot;
+    if (opts.blk2) this.blk2 = true;
+    if (opts.ft2) this.ft2 = true;
     this.rng = makeRng(seed);
     this.plen = opts.mins ? (opts.mins / 4) * 60 : PERIOD;
     this.left = this.plen;
@@ -324,6 +379,8 @@ export class NGameSim {
     this.log = opts.log ? [] : null;
     const mk = (inp: SideInput, isHome: boolean): Side => {
       const ep = inp.pl.map((p) => prep(p, this.rng));
+      if (this.blk2) ep.forEach((e, i) => (e.blkW = Math.exp((inp.pl[i]!.a.blk - 55) / TUNE.blk2Div)));
+      if (this.ft2) ep.forEach((e, i) => (e.fd = softly(Math.max(0.35, Math.exp((inp.pl[i]!.td.fd - TUNE.ft2Mid) / TUNE.ft2Div)), TUNE.ft2Cap)));
       const st = inp.pl.map((_, i) => {
         const row = new Array<number>(18).fill(0);
         row[0] = inp.idx[i]!;
@@ -465,6 +522,7 @@ export class NGameSim {
   }
 
   private rotate() {
+    const SHIFT = 360;
     const margin = this.sides[0].score - this.sides[1].score;
     const late = this.per >= 3;
     const slot = this.per >= 4 ? 24 + this.per : this.per * 6 + Math.min(5, Math.floor((this.plen - this.left) / (this.plen / 6)));
@@ -475,6 +533,12 @@ export class NGameSim {
       const closing = (late && this.left <= 300 && Math.abs(lead) <= 9) || this.per >= 4;
       const key = garbage ? 100 : closing ? 101 : slot;
       const broken = s.on.some((i) => !this.canPlay(s, i)) || (!closing && s.on.some((i) => this.inTrouble(s, i)));
+      // His next rest: a shift of six minutes played, the quarter over, or he's off already.
+      if (s.hold && s.back && (this.per !== s.back.per || !s.on.includes(s.back.i) || s.stint[s.back.i]! >= SHIFT)) {
+        s.hold = false;
+        s.back = undefined;
+        s.slot = -1;
+      }
       if (s.hold) {
         if (broken) this.swap(s, this.fill(s, s.on, true));
         continue;
@@ -540,20 +604,30 @@ export class NGameSim {
       case "sub": {
         if (!s.on.includes(a.out) || s.on.includes(a.in) || !this.canPlay(s, a.in)) return false;
         s.hold = true;
+        s.back = a.back ? { i: a.in, per: this.per } : undefined;
         const five = s.on.map((i) => (i === a.out ? a.in : i));
         if (this.log) this.ev({ k: "sub", s: side, p: a.in, p2: a.out });
         this.setLineup(s, five);
         return true;
       }
+      case "keep":
+        s.back = undefined;
+        return true;
       case "auto":
         s.hold = false;
+        s.back = undefined;
         s.slot = -1;
         return true;
       case "pace":
         s.pace = Math.max(-2, Math.min(2, a.v));
+        if (a.fit) (s.fit ??= {}).pace = true;
         return true;
       case "three":
         s.three = Math.max(-2, Math.min(2, a.v));
+        if (a.fit) (s.fit ??= {}).three = true;
+        return true;
+      case "guard":
+        s.guard = a.to;
         return true;
       case "feed":
         s.feed = a.p;
@@ -608,6 +682,39 @@ export class NGameSim {
     for (const i of d.on) d.st[i]![S_PM]! -= pts;
     o.run += pts;
     d.run = 0;
+  }
+
+  /** What tonight's two fives on the floor say about tempo and threes for a side, each -1…1 (above 0: more suits it). */
+  lean(side: 0 | 1): { pace: number; three: number } {
+    const [a, b] = [this.sides[side], this.sides[1 - side]!];
+    return { pace: this.legsOver(a, b), three: this.shootsOver(a, b) };
+  }
+
+  /** Your five on the floor as defenders for their man, best first: what each would take off his chance (`GUARD`). */
+  takers(side: 0 | 1, on: number): { d: number; v: number }[] {
+    const [a, b] = [this.sides[side], this.sides[1 - side]!];
+    return a.on.map((d) => ({ d, v: this.takes(a, d, b, on) })).sort((x, y) => y.v - x.v);
+  }
+
+  /** What `d` as his chosen defender takes off their man's chance (`GUARD`): inside defense counts against a big man, outside against the rest. */
+  private takes(def: Side, d: number, off: Side, on: number): number {
+    const man = off.inp.pl[on]!;
+    const skill = man.p === "C" || man.p === "PF" ? def.ep[d]!.idf : def.ep[d]!.pdf;
+    return GUARD.take + (skill - GUARD.mid) * GUARD.per - Math.max(0, Math.abs(def.inp.pl[d]!.ht - man.ht) - GUARD.give) * GUARD.tall;
+  }
+
+  /** Which five is the more athletic, -1…1. */
+  private legsOver(a: Side, b: Side): number {
+    const of = (s: Side) => s.on.reduce((n, i) => n + s.ep[i]!.ath, 0) / Math.max(1, s.on.length);
+    return Math.max(-1, Math.min(1, (of(a) - of(b)) / FIT.athletes));
+  }
+
+  /** How well five shoot it from out there against how well the other five guard it, -1…1. */
+  private shootsOver(a: Side, b: Side): number {
+    // (The three best shooters: they are the ones who take them.)
+    const shot = a.on.map((i) => a.ep[i]!.m3).sort((x, y) => y - x).slice(0, 3).reduce((n, v) => n + v, 0) / 3;
+    const guard = b.on.reduce((n, i) => n + b.ep[i]!.pdf, 0) / Math.max(1, b.on.length);
+    return Math.max(-1, Math.min(1, (shot - FIT.spot) / FIT.shoot - (guard - TUNE.pdfMid) / FIT.defend));
   }
 
   private foulOn(d: Side, guard: number): number {
@@ -666,12 +773,17 @@ export class NGameSim {
     const who = run ? call.p : this.pickBy(o, (e, i) => e.use * (o.feed === i ? 1.3 : 1) * (clutch ? 0.6 + e.ovr / 160 + (e.ovr >= 88 ? 0.35 : 0) : 1));
     const e = o.ep[who]!;
     const slot = o.on.indexOf(who);
-    const guard = d.on[slot] ?? d.on[0]!;
+    // (A chosen defender takes his man; whoever that leaves takes the chosen one's.)
+    const usual = d.on[slot] ?? d.on[0]!;
+    const set = d.guard && d.on.includes(d.guard.d) && o.on.includes(d.guard.on) ? d.guard : null;
+    const guard = !set ? usual : who === set.on ? set.d : usual === set.d ? (d.on[o.on.indexOf(set.on)] ?? usual) : usual;
+    const stopping = !!set && who === set.on;
+    if (stopping) d.stint[set.d]! += GUARD.legs;
     const g = d.ep[guard]!;
     const doubled = d.dbl === who;
 
     // Floor foul (before the shot). In the bonus it's two shots.
-    if (rng.next() < TUNE.floorFoul * (d.foulSum / TUNE.foulAvg)) {
+    if (rng.next() < TUNE.floorFoul * (d.foulSum / TUNE.foulAvg) * (stopping ? GUARD.foul : 1)) {
       const f = this.foulOn(d, guard);
       this.ev({ k: "foul", s: (1 - os) as 0 | 1, p: f });
       if (d.tf >= 5) {
@@ -681,7 +793,7 @@ export class NGameSim {
     }
 
     // Turnover.
-    const tovP = TUNE.tov * e.tovM * (1 + (d.stlAvg - TUNE.stlMid) * TUNE.tovSteal * 2.2) * (doubled ? 1.25 : 1) * (1 + o.pace * 0.02);
+    const tovP = TUNE.tov * e.tovM * (1 + (d.stlAvg - TUNE.stlMid) * TUNE.tovSteal * 2.2) * (doubled ? 1.25 : 1) * (1 + (o.fit?.pace ? 0 : o.pace * 0.02));
     if (rng.next() < tovP) {
       o.st[who]![S_TOV]!++;
       const r = rng.next();
@@ -705,7 +817,7 @@ export class NGameSim {
     const z = isThree ? 2 : rng.next() < (run ? (call.z === 0 ? 0.9 : 0.1) : e.rim) ? 0 : 1;
 
     // Shooting foul with no shot counted.
-    const foulP = TUNE.shootFoul * e.fd * (z === 0 ? 1.45 : z === 1 ? 0.55 : TUNE.threeFoulShare * 10) * (d.foulSum / TUNE.foulAvg);
+    const foulP = TUNE.shootFoul * e.fd * (z === 0 ? 1.45 : z === 1 ? 0.55 : TUNE.threeFoulShare * 10) * (d.foulSum / TUNE.foulAvg) * (stopping ? GUARD.foul : 1);
     if (rng.next() < foulP) {
       const f = this.foulOn(d, guard);
       this.ev({ k: "foul", s: (1 - os) as 0 | 1, p: f });
@@ -735,6 +847,11 @@ export class NGameSim {
     if (this.brk) p += TUNE.breakLift;
     else if (this.afterMake) p -= TUNE.setDrop;
     if (assisted) p += TUNE.assistLift;
+    if (stopping) p -= this.takes(d, guard, o, who);
+    // (Tempo and threes as set from the bench: worth something to the five it suits, on both ends.)
+    if (o.fit?.pace) p += o.pace * FIT.pace * this.legsOver(o, d);
+    if (d.fit?.pace) p -= d.pace * FIT.pace * this.legsOver(d, o);
+    if (o.fit?.three) p += o.three * (z === 2 ? FIT.three : -FIT.two) * this.shootsOver(o, d);
     if (doubled) p -= 0.035;
     else if (d.dbl !== null && d.dbl !== who) p += 0.012;
     // Everyone in the building knows who it's going to.
@@ -766,7 +883,8 @@ export class NGameSim {
     }
     // Miss: maybe blocked, then the rebound.
     let blocker = -1;
-    if (rng.next() < TUNE.block[z]! * Math.min(2.6, d.blkSum / TUNE.blkAvg)) {
+    const wall = this.blk2 ? Math.min(TUNE.blk2Cap, 1 + (d.blkSum / TUNE.blk2Avg - 1) * TUNE.blk2Mix) : Math.min(2.6, d.blkSum / TUNE.blkAvg);
+    if (rng.next() < TUNE.block[z]! * wall) {
       blocker = this.pickBy(d, (x) => x.blkW);
       d.st[blocker]![S_BLK]!++;
     }
@@ -804,7 +922,10 @@ export class NGameSim {
         const f = this.eligible(d, this.pickBy(d, (e) => e.foulW));
         d.st[f]![S_PF]!++;
         d.tf++;
-        this.left -= 2 + rng.next() * 3;
+        // (The clock runs until the foul: the ten on the floor are on it.)
+        const burn = 2 + rng.next() * 3;
+        if (this.whole) this.onFloor(Math.min(burn, this.left));
+        this.left -= burn;
         this.ev({ k: "foul", s: (1 - os) as 0 | 1, p: f });
         const ok = this.freeThrows(o, d, who, 2, os);
         if (!ok) this.rebound(o, d, os, 0.06);
@@ -831,15 +952,22 @@ export class NGameSim {
     this.clock(Math.min(used, this.left));
   }
 
-  private clock(used: number) {
+  /** Seconds that went by with these ten on the floor. */
+  private onFloor(used: number) {
     for (const s of this.sides) {
       for (const i of s.on) {
         s.st[i]![S_SEC]! += used;
         s.stint[i]! += used;
       }
     }
+  }
+
+  private clock(used: number) {
+    this.onFloor(used);
     this.left -= used;
     if (this.left > 0.5) return;
+    // (Under half a second is the horn, and theirs too.)
+    if (this.whole && this.left > 0) this.onFloor(this.left);
     // End of a period.
     const [h, a] = this.sides;
     this.ev({ k: "per", s: 0 });
@@ -865,6 +993,7 @@ export class NGameSim {
    * stats to the sides: sound the horn and go on to the next period (or end the game).
    */
   closePeriod() {
+    if (this.whole && this.left > 0) this.onFloor(this.left);
     this.left = 0;
     this.clock(0);
   }

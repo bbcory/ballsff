@@ -4,6 +4,8 @@
  * buttons belonging to his one player, and the finished game is handed back as a GameResult.
  * Leaving before the end counts for nothing (the shared screen asks first).
  */
+import { called } from "@/lib/rebuild/called";
+import { AfterShow, EndScore } from "@/components/rebuild/nba/gameday/after-show";
 import { letter } from "../../bits";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameResult } from "@/lib/career/contract";
@@ -94,11 +96,11 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   }, [ask]);
 
   // (Basketball's own Sound switch: no court may have been up yet to say it.)
-  useEffect(() => void (arcadeOn() && setGameSound(soundKept("hoops"))), []);
+  useEffect(() => setGameSound(soundKept("hoops")), []);
   useEffect(() => {
     if (ref.current) return;
     const lv = LEVEL_EASE[readHoopPrefs().level];
-    const fresh = () => new CareerGame(arcadeOn() ? theirWay(asThemselves(ask)) : ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), guard: guardOn(), read: readOn(), thief: 2 as const } : {}) });
+    const fresh = () => new CareerGame(arcadeOn() ? theirWay(asThemselves(ask)) : ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, byFt: true, sharp: true, gold: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), guard: guardOn(), read: readOn(), thief: 2 as const } : {}) });
     // This game was being played when the app closed (or was left): on with it, as it was asked for then.
     const show = (game: CareerGame) => {
       ref.current = game;
@@ -128,7 +130,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         return;
       }
       setBack(null);
-      if (!r.value) return void (dropNight(), start());
+      if (!r.value) return void (dropNight(nightOf(ask)), start());
       if (kept.log.some((e) => e[0] !== "carry")) stretchN.current = Math.max(1, kept.log.filter((e) => e[0] === "settle").length);
       show(r.value);
     };
@@ -231,6 +233,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       kits,
       quiet: true,
       alone: true,
+      leaving: "You can leave. Play this game again and it goes on from here.",
       opening: ask.mode !== "moments" && game.carried && game.carried.from[0] + game.carried.from[1] === 0 ? { key: `${ask.seed}:${ask.us.ab}:${ask.them.ab}`, quarter: game.plen, words: { of: () => ({ id: game.id, text: tipWords.current, call: `${ask.player.num ? `#${ask.player.num} ` : ""}${ask.player.last}` }), said: () => void (told.current = true) } } : undefined,
       note: ask.stakes ?? (ask.mode === "moments" ? "Moments" : "Career game"),
       final: () => sim.final(),
@@ -375,7 +378,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const tip = stage === "ready" && !!w && arcadeOn() && stretchN.current === 0 && us + them === 0 && !!shown;
   const tipText = w ? `${w.note}${game.coach ? ` ${planLine(ask, game.coach.minutes())}` : ""}${game.coach && own ? ` The meter at the top right is your takeover, ${own.name}: tap it when it is full.` : ""}` : "";
   tipWords.current = tip ? tipText : "";
-  if (tip && !goNow.current) read.current = Math.min(12, readFor(tipText)) + (window.innerHeight > window.innerWidth ? 1.5 : 0);
+  if (tip && !goNow.current) read.current = Math.min(12, readFor(tipText));
   goNow.current = tip ? go : null;
   const checkIn = () => {
     go();
@@ -434,7 +437,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         <button type="button" aria-label="Go on" onClick={() => performance.now() - (horn.current?.at ?? 0) > STILL_ON_IT && setStage("final")} className="absolute inset-0 z-20" />
       </>
     ) : stage === "final" && result ? (
-      <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => (dropNight(), onDone({ ...withWatched(ask, game.eng, result), ...storyIn(ask, game.eng, meId(ask.player), result.story) }))} />
+      <AfterShow ms={1200} bare={!shown}><Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => (dropNight(nightOf(ask)), onDone({ ...withWatched(ask, game.eng, result), ...storyIn(ask, game.eng, meId(ask.player), result.story) }))} /></AfterShow>
     ) : null;
   const top = arcadeOn();
   const free = (k: "note" | "word" | "badge") => !top || (k === "word" ? newest === "word" || (newest === "badge" && !!badge?.sig) : newest === k);
@@ -507,7 +510,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   return <NbaPractice onClose={onQuit} online={{ ...shown, ...(aside ? { aside } : {}), ...(seenCut ? { cut: seenCut } : {}), waiting: () => (game.leaving && game.hoop ? { team: game.side, id: game.leaving.id } : null), over: card ?? hud ?? undefined, won: stage === "final" && !!result?.won }} />;
 }
 
-const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const surname = (n: string) => called(n, (x) => x.split(" ").slice(1).join(" ") || x);
 /** What the coach has in mind for the night, for the first card. */
 const planLine = (ask: GameScreenProps["ask"], plan: number) => `${ask.role.starter ? "Starting" : "Off the bench"}. The plan is about ${ask.role.mins ?? Math.round(plan)} minutes.`;
 
@@ -564,7 +567,7 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
           <div>
             <div className={`${small("text-[11px]")} font-semibold text-muted-foreground`}>{result.won ? "Win" : "Loss"} · Final</div>
             <div className="font-display text-4xl leading-none tabular-nums">
-              {us} {result.score[0]} <span className="text-muted-foreground">· {them} {result.score[1]}</span>
+              <EndScore us={us} them={them} score={result.score} />
             </div>
           </div>
           <div className="text-center">

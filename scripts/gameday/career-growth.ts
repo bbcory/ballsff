@@ -59,7 +59,7 @@ for (const pos of (old ? [old.player.pos] : list.split(",")) as CareerPos[]) {
           const rng = makeRng(hands * 7 + i);
           try {
           if (sport === "nba") {
-            const g = new CareerGame(ask, { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true } as any);
+            const g = new CareerGame(ask, { ease: 0.3, cpu: 0, arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true } as any);
             while (g.carry()) { const th = new Thumb(g.hoop as any, rng, skill); for (let q = 0; q < 32400; q++) { th.press(); if (g.tick()) break; } g.settle(); }
             last = g.result();
           } else {

@@ -8,13 +8,19 @@ import { Stage, TeamObject, Word } from "./stage";
 import { useApp } from "./use-app";
 import { helloSkipped } from "@/lib/app-intro";
 import { TeamPicker, varsOf } from "@/components/gameday/parts";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { SPORT_KEYS, SPORTS, type SportKey } from "@/lib/rebuild/app";
+import { useCareerAccess } from "@/lib/career/access";
 
-export type Finish = "franchise" | "look";
+export type Finish = "franchise" | "look" | "play";
 
 export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey, team: number | undefined) => void }) {
   const [app, set] = useApp();
+  const [arcade] = useState(arcadeOn);
+  // The new look names Career too, to those who can open it.
+  const access = useCareerAccess();
+  const career = arcade && access.allowed;
   // Somebody who already chose "franchise" on the app's welcome starts at the sport.
   const [step, setStep] = useState(helloSkipped() ? 1 : 0);
   const [sport, setSport] = useState<SportKey>(app.sport);
@@ -70,8 +76,8 @@ export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey,
                   <img src="/gameday/trophy.webp" alt="" draggable={false} className="rx-obj" style={{ width: "min(19rem, 40dvh)", aspectRatio: 1 }} />
                 </div>
               </Stage>
-              <p className="mt-3 text-[19px] leading-snug">Take over a real team and win it all, or grab a team and play the game yourself.</p>
-              <p className="mt-2.5 text-[15px] leading-snug text-muted-foreground">Rebuild is where you run a franchise: trades, contracts, the draft, the owner. Play Now is one game, against the computer or a real person.</p>
+              <p className="mt-3 text-[19px] leading-snug">{career ? "Take over a real team, live one player's whole career, or grab a team and play the game yourself." : "Take over a real team and win it all, or grab a team and play the game yourself."}</p>
+              <p className="mt-2.5 text-[15px] leading-snug text-muted-foreground">Rebuild is where you run a franchise: trades, contracts, the draft, the owner. Play Now is one game, against the computer or a real person.{career && " Career is one player, from high school to the Hall of Fame."}</p>
             </div>
           )}
           {step === 1 && (
@@ -115,10 +121,21 @@ export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey,
 
       <div className="shrink-0 border-t border-border/60 bg-background px-4 pb-[calc(0.75rem+var(--safe-bottom,0px))] pt-3">
         <div className="mx-auto max-w-md">
-          {step === 0 && (
+          {step === 0 && !arcade && (
             <button type="button" onClick={() => setStep(1)} className="rx-cta">
               Let's go
             </button>
+          )}
+          {/* (Two ways in, alike: whoever came for one game was walked into a franchise.) */}
+          {step === 0 && arcade && (
+            <div className="grid gap-2.5">
+              <button type="button" onClick={() => finish("play")} className="rx-cta">
+                Play a game
+              </button>
+              <button type="button" onClick={() => setStep(1)} className="rx-cta">
+                Start a franchise
+              </button>
+            </div>
           )}
           {step === 1 && (
             <button type="button" onClick={() => setStep(2)} className="rx-cta">

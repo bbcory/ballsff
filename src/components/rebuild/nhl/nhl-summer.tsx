@@ -1,4 +1,5 @@
 /** Rebuild NHL — the summer, one stage at a time. One main action a stage; every rule is explained where it matters. */
+import { portionsOf, whole } from "@/lib/rebuild/portions";
 import { Hard } from "../hard";
 import { useState } from "react";
 import { Trophy } from "lucide-react";
@@ -9,7 +10,7 @@ import { AWARDS, type AwardKey } from "@/lib/rebuild/nhl/awards";
 import { onClock } from "@/lib/rebuild/nhl/draft";
 import { freeAgents } from "@/lib/rebuild/nhl/market";
 import { capSheet } from "@/lib/rebuild/nhl/office";
-import { answerArb, answerSheet, assistStage, fileArb, MARKET_DAYS, marketDay, nextStage, pendingOf, qualify, signEntry, stageBlocks, STAGE_DATE, STAGE_NAME, STAGES, type Pending } from "@/lib/rebuild/nhl/offseason";
+import { answerArb, answerSheet, assistStage, fileArb, MARKET_DAYS, marketDay, stageSteps, pendingOf, qualify, signEntry, stageBlocks, STAGE_DATE, STAGE_NAME, STAGES, type Pending } from "@/lib/rebuild/nhl/offseason";
 import { RULE_TEXT } from "@/lib/rebuild/nhl/rules";
 import { playerOf, type HSave } from "@/lib/rebuild/nhl/season";
 import { money, seasonLabel } from "@/lib/rebuild/nhl/types";
@@ -27,16 +28,17 @@ export function SummerDesk(props: HomeProps) {
   const handed = !!job && hands(save, job);
   const on = () => {
     const was = off.stage;
-    const goAhead = (s: HSave) => {
+    const run = function* (s: HSave) {
       if (handed) for (const t of assistStage(s)) toast(t);
-      const why = nextStage(s);
+      const why = yield* stageSteps(s);
       if (why.length) toast.error(why[0] ?? "");
     };
+    const goAhead = (s: HSave) => void whole(run(s));
     const slow = was === "market" || was === "camp" || was === "lottery";
     work(was === "camp" ? "Setting the schedule…" : slow ? "The league gets to work…" : "One moment…", goAhead, () => {
       window.scrollTo({ top: 0 });
       if (save.phase === "season") celebrate({ tag: "Opening night", title: `The ${seasonLabel(save.season)} season` });
-    });
+    }, (s) => portionsOf(run(s), () => (s.off?.day ?? MARKET_DAYS) / MARKET_DAYS));
   };
   const words: Record<string, [string, string]> = {
     review: ["On to the draft lottery", "Coaches change jobs, then the draw"],

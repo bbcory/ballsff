@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ParkGame } from "./game/game";
+import { ParkGame, type ParkSave } from "./game/game";
 import { testSquad } from "./game/teams";
 import {
   beaten,
@@ -162,5 +162,28 @@ describe("what Park remembers on the phone", () => {
         ] as [number, number][]
       ).map((x) => winByTwo(x)),
     ).toEqual([false, false, false, false]);
+  });
+});
+
+describe("a three on three cut off before passes went to the man pointed at", () => {
+  const setup = { seed: 9, squad: testSquad(), seats: [0], foe: "sunday" };
+  const aim = (g: ParkGame) => !!g.sim.arc!.rules.aim;
+  /** Cut off and carried on, through what the phone keeps. */
+  const carried = (g: ParkGame, change: (save: ParkSave) => void = () => {}) => {
+    const s = store(), save = g.save();
+    change(save);
+    keepCutOff(s, { foe: "sunday", court: "cage", seed: 9, save });
+    return new ParkGame({ ...setup, from: cutOff(s)!.save });
+  };
+  it("a new game has it, however often it is carried on", () => {
+    const g = new ParkGame(setup);
+    expect([aim(g), g.save().aim]).toEqual([true, 1]);
+    const again = carried(carried(g));
+    expect([aim(again), again.save().aim]).toEqual([true, 1]);
+  });
+  it("one kept without it has none", () => {
+    const old = carried(new ParkGame(setup), (save) => delete save.aim);
+    expect([aim(old), old.save().aim]).toEqual([false, undefined]);
+    expect(aim(carried(old))).toBe(false);
   });
 });

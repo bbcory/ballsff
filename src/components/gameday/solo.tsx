@@ -27,7 +27,7 @@ const HOOP_HOW: [string, string][] = [
 
 /** The arcade game against the computer (docs/arcade-gameplay-basketball.md). Two phones still play the other way. */
 const HOOP_ARCADE: [string, string][] = [
-  ["Defense", "Against the computer, watch the buttons. Green means it's coming, gold means now. STEAL on gold strips him or jumps the pass. BLOCK on gold gets a hand on the shot. If it stays green, he's faking. Press too soon and he goes by you. SWITCH takes the man on the ball."],
+  ["Defense", "Against the computer, watch the buttons. Green means it's coming, gold means now. STEAL on gold strips him or jumps the pass. BLOCK on gold gets a hand on the shot. If it stays green, he's faking. Press too soon and he goes by you. On defense, SWITCH changes your man. Against the computer you get the one in the best spot. Tap again for the next one. Tap a teammate to take him instead."],
   ["Shut him down", "An arrow on the floor shows which way he's about to go. Push the stick the same way and you stop him cold, with the ball there to take. Push the other way and you're beaten."],
   ["Heat", "Blocks, steals, dunks, threes and stops fill the bar under your score. Fill it and your whole team is on fire for 15 seconds. When you're behind, it fills faster. A steal or a block puts out most of theirs."],
 ];
@@ -74,13 +74,14 @@ export function Solo({ start, onClose, onPractice }: { start: Exclude<Start, { k
 function Ball({ start, onClose }: { start: Extract<Start, { kind: "cpu" | "practice" }>; onClose: () => void }) {
   const [pack, setPack] = useState<RebuildPack | null>(null);
   const [bad, setBad] = useState(false);
-  useEffect(() => void loadPack().then(setPack, () => setBad(true)), []);
+  const [tries, setTries] = useState(0);
+  useEffect(() => void loadPack().then(setPack, () => setBad(true)), [tries]);
   const field = useMemo(() => (pack && start.kind === "practice" ? newSave(pack, start.team, 0, 7) : null), [pack, start]);
-  if (!pack) return <Loading bad={bad} onClose={onClose} />;
+  if (!pack) return <Loading bad={bad} onClose={onClose} onRetry={arcadeOn() ? () => (setBad(false), setTries((n) => n + 1)) : undefined} />;
   return field ? <JumpInPractice save={field} onClose={onClose} /> : <JumpInExhibition pack={pack} team={start.team} foe={start.kind === "cpu" ? start.foe : undefined} onClose={onClose} />;
 }
 /** The scroll for short screens: true = both looks, false = the new look only. */
-const EVERYBODY: boolean = false;
+const EVERYBODY: boolean = true;
 function BallControls({ onClose }: { onClose: () => void }) {
   const [p, set] = useJumpPrefs();
   return (

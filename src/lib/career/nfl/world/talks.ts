@@ -6,8 +6,10 @@ import { needAt } from "@/lib/rebuild/trade";
 import type { RebuildSave } from "@/lib/rebuild/season";
 import type { Player } from "@/lib/rebuild/types";
 import type { CareerPlayer } from "../../contract";
+import { agentReadOn } from "../../talks";
 import type { Act, Club, Facts, Rules } from "../../talks";
-import { belongs, faOffers, leagueMe, resignOffer, standsAt } from "./pro";
+import { belongs, faOffers, leagueMe, resignOffer, standsAt, lateNow } from "./pro";
+import { lateMoney } from "../../late";
 import type { NflWorld, ProState } from "./state";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -29,6 +31,8 @@ export function talking(w: NflWorld, p: CareerPlayer): boolean {
   const pro = w.pro;
   const me = pro && leagueMe(pro.league, p);
   if (!pro || !me || pro.phase !== "decide") return false;
+  const late = lateNow(w, p);
+  if (late === "camp" || late === "last") return false;
   if (pro.offers) return true;
   return (
     !pro.decided?.includes("contract") && me.t >= 0 && yearsLeft(me.k, pro.league.season + 1) <= 0
@@ -57,7 +61,7 @@ export function talkOf(
   const save = pro.league;
   const me = leagueMe(save, p) as Player;
   const price = Math.round(
-    marketApy(me.p, me.ovr, me.age, me.exp, capScale(save.cap)) * talkLift(me.p, me.ovr),
+    marketApy(me.p, me.ovr, me.age, me.exp, capScale(save.cap)) * talkLift(me.p, me.ovr) * lateMoney(p.pos, p.age),
   );
   const season = save.season;
   const awards = save.awards.filter(
@@ -94,6 +98,7 @@ export function talkOf(
   const ids = [...own, ...calls, ...more];
   return {
     facts: {
+      ...(agentReadOn() ? { scout: w.pre?.agent === "steady" ? ("close" as const) : ("rough" as const) } : {}),
       seed: (w.seed ^ (season * 7919)) >>> 0,
       price: Math.max(talkMin(me.exp, capScale(save.cap)), price),
       share: price >= 20_000 ? 0.6 : price >= 8_000 ? 0.45 : price >= 3_000 ? 0.25 : 0.05,
@@ -116,7 +121,7 @@ export function talkOf(
         talkMin(me.exp, capScale(save.cap)),
         Math.round((MARKET_TOP[me.p] * capScale(save.cap) * 1.2) / 100) * 100,
       ),
-      years: [1, w.tale?.bye ? 1 : 5],
+      years: [1, w.tale?.bye || lateNow(w, p) !== "no" ? 1 : 5],
       gtdMax: 0.9,
       step: 100,
     },

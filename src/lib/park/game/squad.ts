@@ -126,7 +126,7 @@ export const gymRun = (seed: number): GymRun => ({ wins: 0, side: seed, game: se
 /** After the last basket: win and his five stay on while the next five come up; lose and he sits, and is put on another team. */
 export const gymAfter = (run: GymRun, won: boolean): GymRun => (won ? { wins: run.wins + 1, side: run.side, game: run.game + 1 } : { wins: 0, side: run.side + 1, game: run.game + 1 });
 /** The two sides of the next game of a run. */
-export const gymGame = (you: PPlayer | null | undefined, beaten: readonly string[], run: GymRun, teams: readonly { id: string; players: PPlayer[] }[]) => gymSides(you, beaten, run.game, teams, run.side);
+export const gymGame = (you: PPlayer | null | undefined, beaten: readonly string[], run: GymRun, teams: readonly { id: string; players: PPlayer[] }[], fresh = false) => gymSides(you, beaten, run.game, teams, run.side, fresh);
 
 /**
  * The Old Gym: pickup, five on five. He is put on a team: himself, two men he knows (one from each of the first two park
@@ -135,7 +135,7 @@ export const gymGame = (you: PPlayer | null | undefined, beaten: readonly string
  * each guards a man his own size.
  */
 const DREW = ["sunday", "rattlers", "deep", "hands", "light", "screen", "watch", "regulars"];
-export function gymSides(you: PPlayer | null | undefined, beatenIn: readonly string[], seed: number, teamsIn: readonly { id: string; players: PPlayer[] }[], side = seed): { squad: PPlayer[]; them: PPlayer[] } {
+export function gymSides(you: PPlayer | null | undefined, beatenIn: readonly string[], seed: number, teamsIn: readonly { id: string; players: PPlayer[] }[], side = seed, fresh = false): { squad: PPlayer[]; them: PPlayer[] } {
   // (Who plays with whom is drawn from the teams in the order they always had here, whatever their order on the page: a run cut off goes on with the same men.)
   const place = (id: string) => DREW.indexOf(id) + 1 || 99;
   const teams = [...teamsIn].sort((a, b) => place(a.id) - place(b.id)), beaten = [...beatenIn].sort((a, b) => place(a) - place(b));
@@ -150,7 +150,10 @@ export function gymSides(you: PPlayer | null | undefined, beatenIn: readonly str
   const own = GYM_MEN[Math.abs(side) % GYM_MEN.length]!;
   const mates = [pick(known[0]!, side), pick(known[1]!, side + 1), rated("mate1", own[0], 7, kinds[0]!, PARK_PAR), rated("mate2", own[1], 44, kinds[1]!, PARK_PAR)];
   const rest = teams.filter((t) => !known.includes(t.id));
-  const them = Array.from({ length: 5 }, (_, k) => rest[(seed + k * 2) % rest.length]!.players[(seed + k) % 3]!).filter((p, k, all) => all.findIndex((q) => q.id === p.id) === k);
+  // `fresh` (the new look, one phone): five at a time down one list of everybody else, so nobody who has just played is in the next five and every
+  // man comes as often as any other. Without it, the draw as it was (some came up ten times as often, and two of five stayed on).
+  const at = (j: number) => rest[j % rest.length]!.players[(j + Math.floor(j / rest.length)) % 3]!;
+  const them = Array.from({ length: 5 }, (_, k) => (fresh ? at((Math.abs(seed) * 5 + k) % (rest.length * 3)) : rest[(seed + k * 2) % rest.length]!.players[(seed + k) % 3]!)).filter((p, k, all) => all.findIndex((q) => q.id === p.id) === k);
   for (let k = 0; them.length < 5 && k < 30; k++) {
     const p = rest[k % rest.length]!.players[Math.floor(k / rest.length) % 3]!;
     if (!them.some((q) => q.id === p.id)) them.push(p);

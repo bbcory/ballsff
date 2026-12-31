@@ -3,14 +3,17 @@
  * list, and a coach's clipboard. The game stops for you when something matters (a run against
  * you, foul trouble, the end of a quarter, winning time) and every move you make is kept.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { apart } from "@/lib/rebuild/team-colors";
+import { useBlocker } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { FastForward, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
 import { Segmented } from "../kit";
 import { Flag, Ghost, Meter, Plate } from "../ui";
 import { useHoopPrefs } from "./gameday/prefs";
 import { setGameSound, sfx, unlockGameSound } from "../gameday/sound";
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { CourtView, type Tok } from "./court-view";
+import { wideWatch } from "./wide-watch";
 import { faceUrl, NbBadge, NbCta, nbVars, ps } from "./nba-ui";
 import type { NbaUpdate } from "./use-nba-save";
 import type { CoachAct, PlayEvent } from "@/lib/rebuild/nba/engine";
@@ -275,7 +278,9 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
     redraw();
   };
 
-  const act = (a: CoachAct) => {
+  const act = (move: CoachAct) => {
+    // New look: a sub you make lasts until that man's next rest; then the bench has the rotation again.
+    const a: CoachAct = move.k === "sub" && arcade ? { ...move, back: 1 } : move;
     if (!scene.current?.idle) scene.current?.flush();
     if (live.act(a)) {
       if (a.k === "sub") fives();
@@ -299,6 +304,15 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
     hold(true);
     setAsking(true);
   };
+  // (New look: the phone's back asks like the X does, so a move just made is never left behind.)
+  useBlocker({
+    shouldBlockFn: ({ action }) => {
+      if (!arcadeOn() || final || (action !== "BACK" && action !== "GO")) return false;
+      leave();
+      return true;
+    },
+    enableBeforeUnload: false,
+  });
 
   const us = sim.sides[me];
   const them = sim.sides[live.opp];
@@ -309,8 +323,8 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
   const whispers = coach && !final ? live.whispers() : [];
   const run0 = us.run >= 7 ? { t: `${us.run}-0 run`, s: me } : them.run >= 7 ? { t: `${them.run}-0 run`, s: live.opp } : null;
 
-  const bug = (t: typeof home, score: number, side: 0 | 1) => (
-    <div className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5" style={{ background: `linear-gradient(${side ? 100 : 260}deg, ${t.c}, color-mix(in oklch, ${t.c} 62%, black))`, flexDirection: side ? "row" : "row-reverse" }}>
+  const bug = (t: typeof home, score: number, side: 0 | 1, c = t === home ? apart(away.c, t) : t.c) => (
+    <div className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5" style={{ background: `linear-gradient(${side ? 100 : 260}deg, ${c}, color-mix(in oklch, ${c} 62%, black))`, flexDirection: side ? "row" : "row-reverse" }}>
       <NbBadge team={t} size={30} />
       <div className={`min-w-0 flex-1 ${side ? "" : "text-right"}`}>
         <div className="truncate font-display text-lg leading-none text-white">{t.ab}</div>
@@ -327,7 +341,7 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
   );
 
   return (
-    <div className="nb fixed inset-0 z-50 flex flex-col bg-background" style={nbVars(mine)} data-no-swipe-back data-no-pull onPointerDownCapture={unlockGameSound}>
+    <div className={`nb fixed inset-0 z-50 flex flex-col bg-background ${wideWatch(!!final)}`} style={nbVars(mine)} data-no-swipe-back data-no-pull onPointerDownCapture={unlockGameSound}>
       {/* Score strip */}
       <div className="shrink-0 pt-[var(--safe-top,0px)]">
         <div className="flex items-center justify-between px-3 py-1.5">
@@ -350,7 +364,7 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
       </div>
 
       {/* Court */}
-      <div className={final ? "hidden" : "relative shrink-0"}>
+      <div className={final ? "hidden" : `${arcadeOn() ? "nb-court " : ""}relative shrink-0`}>
         <canvas ref={cvs} className="block w-full" style={{ aspectRatio: "500 / 440", maxHeight: "44dvh", objectFit: "cover" }} />
         {run0 && !final && (
           <span className="absolute left-2 top-2 rounded px-2 py-0.5 text-[11px] font-semibold text-white" style={{ background: save.teams[run0.s === 0 ? g.h : g.a]!.c }}>
@@ -572,7 +586,16 @@ function Clipboard({ live, swap, setSwap, act }: { live: Live; swap: number | nu
     <div>
       <div className="flex items-baseline justify-between">
         <span className="text-[12px] font-semibold">On the floor</span>
-        <span className="text-[11px] text-muted-foreground">{us.hold ? "You're making the subs" : "Your bench is making the subs"}</span>
+        {us.back ? (
+          <span className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            Your five until the next rest
+            <button type="button" onClick={() => act({ k: "keep" })} className="h-8 rounded border border-border px-2 font-semibold text-foreground">
+              Keep them in
+            </button>
+          </span>
+        ) : (
+          <span className="text-[11px] text-muted-foreground">{us.hold ? "You're making the subs" : "Your bench is making the subs"}</span>
+        )}
       </div>
       <ul className="nb-list">
         {us.on.map((i) => (
@@ -633,12 +656,13 @@ function Clipboard({ live, swap, setSwap, act }: { live: Live; swap: number | nu
           <span className="w-16 text-[12px] font-semibold">{label}</span>
           <div className="flex flex-1 gap-1">
             {[-2, -1, 0, 1, 2].map((n) => (
-              <button key={n} type="button" aria-label={DIAL[k][n + 2]} onClick={() => act({ k, v: n })} className={`h-8 flex-1 rounded ${v === n ? `bg-foreground${ps("nb-on")}` : "bg-surface-2"}`} />
+              <button key={n} type="button" aria-label={DIAL[k][n + 2]} onClick={() => act(arcadeOn() ? { k, v: n, fit: true } : { k, v: n })} className={`h-8 flex-1 rounded ${v === n ? `bg-foreground${ps("nb-on")}` : "bg-surface-2"}`} />
             ))}
           </div>
           <span className="w-16 text-right text-[12px] text-muted-foreground">{DIAL[k][Math.round(v) + 2]}</span>
         </div>
       ))}
+      {arcadeOn() && <Matchup live={live} act={act} threat={threat.map((t) => t.i)} />}
       <div className="mt-4 text-[12px] font-semibold">Send a second man at</div>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {threat.map(({ i }) => {
@@ -656,6 +680,46 @@ function Clipboard({ live, swap, setSwap, act }: { live: Live; swap: number | nu
         <Flag tone={us.foulLate ? "good" : undefined}>{us.foulLate ? "Yes" : "No"}</Flag>
       </button>
     </div>
+  );
+}
+
+/** Tonight's lean for tempo and threes, and who takes their man (new look). */
+function Matchup({ live, act, threat }: { live: Live; act: (a: CoachAct) => void; threat: number[] }) {
+  const us = live.sim.sides[live.me];
+  const them = live.sim.sides[live.opp];
+  const [picked, setPicked] = useState<number | null>(null);
+  const man = [picked, us.guard?.on, threat[0]].find((i) => i !== null && i !== undefined && them.on.includes(i))!;
+  const name = (side: typeof us, i: number) => lastOf(side.inp.pl[i]!.n);
+  const lean = live.sim.lean(live.me);
+  const takers = live.sim.takers(live.me, man);
+  const set = us.guard && us.guard.on === man && us.on.includes(us.guard.d) ? us.guard.d : null;
+  const chip = (on: boolean) => `h-9 rounded-md border px-3 text-[13px] font-semibold ${on ? "border-foreground bg-foreground text-background" : "border-border"}`;
+  return (
+    <>
+      <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+        {lean.pace > 0.25 ? "You're quicker. Run on them." : lean.pace < -0.25 ? "They run. Slow it down." : "Nobody has the legs tonight."} {lean.three > 0.25 ? "Let it fly from three." : lean.three < -0.25 ? "They guard the line. Go inside." : "Threes are a coin flip."}
+      </p>
+      <div className="mt-4 text-[12px] font-semibold">Who takes {name(them, man)}?</div>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {threat.slice(0, 3).map((i) => (
+          <button key={i} type="button" onClick={() => setPicked(i)} className={`h-8 rounded-full px-3 text-[12px] font-semibold ${i === man ? "bg-surface-2" : "text-muted-foreground"}`}>
+            {name(them, i)} {them.st[i]![2]}
+          </button>
+        ))}
+      </div>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <button type="button" onClick={() => act({ k: "guard", to: null })} className={chip(set === null)}>
+          By position
+        </button>
+        {us.on.map((d) => (
+          <button key={d} type="button" onClick={() => act({ k: "guard", to: { d, on: man } })} className={chip(set === d)}>
+            {name(us, d)}
+            {d === takers[0]?.d && takers[0].v > 0.025 ? <span className={set === d ? "" : "text-success"}> · best fit</span> : null}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">A good defender near his size takes the most off him. Whoever takes him tires sooner and fouls more.</p>
+    </>
   );
 }
 

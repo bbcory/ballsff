@@ -2,6 +2,7 @@
  * Rebuild NHL — a game on screen: the box score, watching one back, and running the bench a period at
  * a time. Every plan is saved before its period is played, so a game can't be replayed for a better result.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useMemo, useState } from "react";
 import type { BenchPlan, Box, GEvent } from "@/lib/rebuild/nhl/engine";
 import { finishLive, gameInterest, liveGame, liveSim, playNext } from "@/lib/rebuild/nhl/assistant";
@@ -11,6 +12,7 @@ import { clock, pts, type HGame, type HPlayer } from "@/lib/rebuild/nhl/types";
 import { eventText, findGame, gameClock, lastName, seasonText, shortName, sv } from "@/lib/rebuild/nhl/view";
 import type { Update } from "./use-nhl-save";
 import { Chips, Cta, Empty, Face, finalText, Ghost, Mark, PeriodScore, Pick, Plate, Rink, Rule, Section, Sheet, spotOf } from "./nhl-ui";
+import "./poster-nhl-games.css";
 
 const nameIn = (save: HSave) => (id: string) => playerOf(save, id)?.n ?? "A former player";
 const sum = (a: number[]) => a.reduce((x, y) => x + (y ?? 0), 0);
@@ -245,7 +247,7 @@ function Watch({ save, g, box, onBox }: { save: HSave; g: HGame; box: Box; onBox
   return (
     <>
       <LiveBoard save={save} g={g} t={cur?.e.t ?? 0} score={scoreAt(seen)} event={cur} over={done} />
-      <div className="mt-3 grid grid-cols-4 gap-1.5">
+      <div className="nh-chips mt-3 grid grid-cols-4 gap-1.5">
         {([["0", "Pause"], ["1", "Play"], ["3", "Fast"]] as const).map(([v, l]) => <button key={v} type="button" onClick={() => setSpeed(v)} disabled={done} aria-pressed={speed === v} className={`h-11 border text-sm font-semibold disabled:opacity-40 ${speed === v ? "border-foreground bg-foreground text-background" : "border-border"}`}>{l}</button>)}
         <button type="button" onClick={nextGoal} disabled={done} className="h-11 border border-border text-sm font-semibold disabled:opacity-40">Next goal</button>
       </div>
@@ -329,7 +331,7 @@ function BenchGame({ save, g, update, onFinal, openPlayer }: { save: HSave; g: H
       </div>
       {!rolling && !sim.done && <Ghost className="mt-2 w-full text-muted-foreground" onClick={end}>Let your coach finish the game</Ghost>}
       {n === 0 ? <Tonight save={save} g={g} openPlayer={openPlayer} /> : <Section title="As it happened"><Feed save={save} g={g} rows={seen} /></Section>}
-      {n === 0 && <Rule>Each period is locked in when you start it. Leave early and your coach runs the rest.</Rule>}
+      {n === 0 && <Rule>Each period is locked in when you start it. {arcadeOn() ? "Close it any time: the game waits for you." : "Leave early and your coach runs the rest."}</Rule>}
     </>
   );
 }

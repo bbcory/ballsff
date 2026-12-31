@@ -3,6 +3,7 @@
  * rules applied (signing with cap room or an exception, waiving and stretching, two-way and
  * 10-day deals, G League assignments). Every "can't" comes back with the reason in plain words.
  */
+import { arcadeOn } from "../arcade";
 import { makeRng, mixSeed } from "../../games/rng";
 import {
   DAY,
@@ -442,6 +443,13 @@ export function autoGLeague(save: NbaSave, t: number) {
   });
 }
 
+/** His last injury was announced as a few days: nobody needs telling he's back. */
+function knockOnly(save: NbaSave, id: string): boolean {
+  // The newest story is first.
+  const n = save.news.find((x) => x.k === "inj" && x.p === id && x.x);
+  return !!n?.x?.includes("a few days");
+}
+
 /** Once a day: injuries heal, legs recover, short deals run out, computer teams keep their rosters legal. */
 export function dailyOffice(save: NbaSave) {
   for (const p of save.players) {
@@ -449,7 +457,7 @@ export function dailyOffice(save: NbaSave) {
       if (p.inj.d < 999) p.inj.d--;
       if (p.inj.d <= 0) {
         delete p.inj;
-        if (p.t === save.team) pushNews(save, { k: "inj", t: `${p.n} is cleared to play`, tm: p.t, p: p.id });
+        if (p.t === save.team && !(arcadeOn() && knockOnly(save, p.id))) pushNews(save, { k: "inj", t: `${p.n} is cleared to play`, tm: p.t, p: p.id });
       }
     }
     if (p.fat) p.fat = Math.max(0, p.fat - 9);

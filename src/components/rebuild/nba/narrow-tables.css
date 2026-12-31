@@ -1,0 +1,9 @@
+/* The column tables at 320 wide, new look: the last two columns give their room to the name. */
+@media (max-width: 359px) {
+  .nb-narrow-stats div.pb-1 > :nth-child(n + 6),
+  .nb-narrow-stats li > button > :nth-child(n + 6),
+  .nb-narrow-standings div.pb-1 > :nth-child(n + 6),
+  .nb-narrow-standings li > button > :nth-child(n + 6),
+  .nb-narrow-box div.pb-1 > :nth-child(n + 7),
+  .nb-narrow-box li > button > :nth-child(n + 7) { display: none; }
+}

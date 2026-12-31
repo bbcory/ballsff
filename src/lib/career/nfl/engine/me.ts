@@ -94,13 +94,31 @@ export const LEVELS = { on: true, college: { lift: 0.35, rush: [6, 0], gap: 0.9,
 const THROWS = ["thp", "ths", "thm", "thd"] as const;
 const more = (p: Player, keys: readonly (keyof Attrs)[], by: number): Player => (by ? { ...p, a: { ...p.a, ...Object.fromEntries(keys.filter((k) => p.a[k] !== undefined).map((k) => [k, clampRating(Math.round(p.a[k]! + by))])) } } : p);
 /** The two teams as a passer of his rating meets them. */
-function passerIn(ask: GameAsk, me: Player, l: { rush: number[]; gap: number; open: number; cover: number; hands: number; after: number }): GameAsk {
+function passerIn(ask: GameAsk, me: Player, l: { rush: number[]; gap: number; open: number; cover: number; hands: number; after: number }, sharp: boolean): GameAsk {
   const far = Math.max(0, Math.min(1, (me.ovr - 70) / 20)), us = ask.us.roster as Player[], them = ask.them.roster as Player[];
   const best = (r: Player[], pos: string[], k: keyof Attrs, n: number) => r.filter((p) => pos.includes(p.p)).map((p) => p.a[k] ?? 60).sort((a, b) => b - a).slice(0, n).reduce((t, x) => t + x / n, 0);
   const over = Math.max(0, best(them, ["EDGE", "IDL"], "prp", 4) - best(us, ["OT", "IOL"], "pbk", 5));
-  const soft = l.rush[0]! + (l.rush[1]! - l.rush[0]!) * far + over * l.gap * (1 - far), tight = l.cover * far - Math.max(0, best(them, ["CB", "S", "LB"], "man", 6) - best(us, ["WR", "TE"], "rte", 4)) * l.open * (1 - far);
+  const soft = l.rush[0]! + (l.rush[1]! - l.rush[0]!) * far + over * l.gap * (1 - far) + (sharp ? strictOf(ask.player) * WINDOWS.hold : 0), tight = l.cover * far - Math.max(0, best(them, ["CB", "S", "LB"], "man", 6) - best(us, ["WR", "TE"], "rte", 4)) * l.open * (1 - far);
   return { ...ask, us: { ...ask.us, roster: us.map((p) => more(p, ["pbk"], soft / 2)) }, them: { ...ask.them, roster: them.map((p) => more(more(more(more(p, ["tak", "pur"], l.after * far), ["man", "zon", "bsk"], tight), ["prp", "prf"], -soft), ["bsk"], -l.hands * (1 - far))) } };
 }
+
+/**
+ * THE SWITCH for a receiver in college (Dec 31, 2026). Counted: 100 yards a game there against a middle team, 75 in high school. What he does himself counts so many points less there. Tried at 8: 80
+ * yards, at 14: 68.
+ */
+export const CATCHERS = { on: true, less: 12, own: ["rte", "rel", "cth", "cit", "yac"] as const };
+
+/**
+ * THE SWITCH for a finished passer's short throws (rebuild/play/sim.ts STRICT). Nothing up to 84 on his card, all of it from 92 (from 80 it cost the 86 to 90 most). `hold`: his line blocks so much better
+ * with it, because he waits longer for a man. Whole careers, Dec 31, 2026: 89 % complete to 82 % with a good thumb, about 4,500 yards and 35 touchdowns, 6 interceptions, 10 sacks (17 without `hold`).
+ */
+export const WINDOWS = { on: true, from: 84, full: 92, hold: 8 };
+export const strictOf = (c: CareerPlayer): number => (WINDOWS.on && c.pos === "QB" ? Math.max(0, Math.min(1, (toPlayer(c).ovr - WINDOWS.from) / (WINDOWS.full - WINDOWS.from))) : 0);
+/**
+ * THE SWITCH for a linebacker's own bonuses (rebuild/play/rated.ts), builder players in new games only: without them his rating hardly showed. A safety ("S") can have them too and doesn't: counted, his
+ * games hardly changed and he was All-Pro in three seasons of five.
+ */
+export const BACKERS = { on: true, who: ["LB"] };
 
 /** Where the game engine is tuned: an average pro starter. */
 const TUNED = 79;
@@ -120,12 +138,13 @@ const shifted = (p: Player, by: number): Player => {
  * teams and he are lifted by the same amount until the average starter on the field is a pro one, the same way the
  * world's Sim does it. The pros are left alone.
  */
-export function onScale(ask: GameAsk, steps = false): { ask: GameAsk; me: Player } {
-  const { ask: they, me } = scaled(ask, steps);
+export function onScale(ask: GameAsk, steps = false, /** The newer rules (WINDOWS, CATCHERS, BACKERS): only a game begun with them, so one kept from before plays on as it was (night.ts). */ sharp = false): { ask: GameAsk; me: Player } {
+  const { ask: they, me } = scaled(ask, steps, sharp);
   if (!steps) return { ask: they, me };
   const a = { ...me.a, ...(me.p === "QB" ? { thp: armOf(me.a.thp ?? 50) } : {}) }, low = FEET.on ? WEAKEST[me.p as FootballPos] : undefined;
   if (low) for (const k of ["spd", "acc", "agi"] as const) a[k] = feetOf(a[k] ?? 50, low[k]);
-  return { ask: they, me: { ...me, a } };
+  const own = sharp && BACKERS.on && BACKERS.who.includes(me.p) && (me as Player & { worth?: number }).worth !== undefined ? { solid: true } : {};
+  return { ask: they, me: { ...me, ...own, a } };
 }
 /**
  * The weakest arm there is (Dec 31, 2026). How far a ball goes is made for real passers, 60 and up: at 25, which the builder sells, it came to nothing at all, and a clever passer with a weak arm
@@ -145,9 +164,9 @@ export const WEAKEST: Record<FootballPos, { spd: number; acc: number; agi: numbe
   EDGE: { spd: 52, acc: 50, agi: 59 }, LB: { spd: 71, acc: 59, agi: 58 }, CB: { spd: 75, acc: 55, agi: 58 }, S: { spd: 68, acc: 53, agi: 56 },
 };
 export const feetOf = (v: number, low: number): number => (v >= low ? v : Math.round((low - (low - v) * 0.1) * 10) / 10);
-function scaled(ask: GameAsk, steps: boolean): { ask: GameAsk; me: Player } {
+function scaled(ask: GameAsk, steps: boolean, sharp: boolean): { ask: GameAsk; me: Player } {
   const me = toPlayer(ask.player), hard = steps && me.p === "QB";
-  if (ask.level === "pro") return { ask: hard ? passerIn(ask, me, LEVELS.pro) : ask, me };
+  if (ask.level === "pro") return { ask: hard ? passerIn(ask, me, LEVELS.pro, sharp) : ask, me };
   const best = (r: Player[]) => {
     const l = lineupFrom(autoDepth(r), r);
     const xs = Object.values(l).flat().filter((x): x is Player => !!x && typeof x === "object" && "ovr" in x && x.p !== "K" && x.p !== "P");
@@ -161,7 +180,13 @@ function scaled(ask: GameAsk, steps: boolean): { ask: GameAsk; me: Player } {
     const m = shifted(me, by), a = { ...m.a };
     for (const k of THROWS) a[k] = clampRating(Math.round((me.a[k] ?? 50) + by * LEVELS.college.lift));
     const all = { ...ask, us: { ...ask.us, roster: us.map((p) => shifted(p, by)) }, them: { ...ask.them, roster: them.map((p) => shifted(p, by)) } };
-    return { me: { ...m, a }, ask: passerIn(all, me, LEVELS.college) };
+    return { me: { ...m, a }, ask: passerIn(all, me, LEVELS.college, sharp) };
+  }
+  if (steps && sharp && me.p === "WR" && ask.level === "college" && CATCHERS.on) {
+    // (The same as the passer's: everybody round him is lifted all the way, what he does himself a little less.)
+    const m = shifted(me, by), a = { ...m.a };
+    for (const k of CATCHERS.own) a[k] = clampRating((a[k] ?? 50) - CATCHERS.less);
+    return { me: { ...m, a }, ask: { ...ask, us: { ...ask.us, roster: us.map((p) => shifted(p, by)) }, them: { ...ask.them, roster: them.map((p) => shifted(p, by)) } } };
   }
   return { me: shifted(me, by), ask: { ...ask, us: { ...ask.us, roster: us.map((p) => shifted(p, by)) }, them: { ...ask.them, roster: them.map((p) => shifted(p, by)) } } };
 }

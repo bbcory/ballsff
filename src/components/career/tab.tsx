@@ -1,4 +1,5 @@
 /** Career's front door: your careers in each sport, or starting one. Admin only while it's being built (lib/career/access.ts). */
+import { newSince, seenAt } from "@/lib/back-after";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -15,10 +16,12 @@ import { Sheet } from "@/components/rebuild/app/sheet";
 import { SPORTS, type SportKey } from "@/lib/rebuild/app";
 import { teamVars } from "./bits";
 import { CreatePlayer } from "./create";
+import { ShortCreate, shortMake } from "./short-create";
 import { OpenCreate, writeDraft } from "./open-create";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { useAuth } from "@/lib/auth";
-import { Figure } from "./figure";
+import { Figure, passOn } from "./figure";
+import { endingOn } from "@/lib/career/ending";
 import { CareerIntro, startIntro } from "./intro";
 import { PLAIN_LOOK } from "./look-editor";
 import { keepNew, slotParam } from "./use-career";
@@ -97,7 +100,7 @@ export function CareerTab() {
   };
   const mine = (cards ?? []).filter((c): c is CareerCard => !!c);
   // The open builder is part of the new look; with that off, making a player is what it was.
-  const Make = arcade ? OpenCreate : CreatePlayer;
+  const Make = arcade ? (shortMake() ? ShortCreate : OpenCreate) : CreatePlayer;
   const free = (cards ?? []).findIndex((c) => !c);
   const start = kit === undefined ? "Loading" : failed ? "Didn't load. Try again" : kit === null ? "Not ready yet" : mine.length ? "New career" : "Create your player";
   return (
@@ -106,7 +109,8 @@ export function CareerTab() {
       {cards && !mine.length && (
         <div className="cr-front-hero" data-arcade={arcade}>
           {arcade ? <ArcadePlace place="rays" c={GOLD.c} c2={GOLD.c2} /> : <span className="cr-beam" aria-hidden />}
-          <Figure player={{ ...NOBODY, sport }} colors={GOLD} className="cr-front-fig" />
+          {/* New look: while he's being made this man steps off, so the builder takes him on instead of starting a second 3D view (2.5 to 9 s on a slow phone). */}
+          {arcade && making !== null && kit ? <div className="cr-figure cr-front-fig" aria-hidden /> : <Figure player={{ ...NOBODY, sport }} colors={GOLD} className="cr-front-fig" />}
           <div className="cr-front-words">
             <h1>
               One player.
@@ -130,11 +134,13 @@ export function CareerTab() {
               </span>
               <span className="cr-card-name">{c.name}</span>
               <span className="cr-card-when">
-                {c.team}, {c.when}
+                {/* (A retired player's card could say "Retired" twice, and never said Hall of Fame in the new look.) */}
+                {endingOn() && c.team === "Retired" && c.when.endsWith("Retired") ? c.when : `${c.team}, ${c.when}`}
                 {c.line && !arcade ? `, ${c.line}` : ""}
+                {arcade && endingOn() && c.line.includes("Hall of Fame") ? ", Hall of Famer" : ""}
               </span>
             </button>
-            {c.waiting > 0 && <i className="cr-card-new">{c.waiting} new</i>}
+            {(arcade ? newSince(c, seenAt(`${sport}:${c.slot}`)) : c.waiting) > 0 && <i className="cr-card-new">{arcade ? newSince(c, seenAt(`${sport}:${c.slot}`)) : c.waiting} new</i>}
             <button type="button" aria-label={`More for ${c.name}`} onClick={() => setMenu(c)} className="rx-round rx-save-more">
               <Ellipsis className="h-5 w-5" aria-hidden />
             </button>
@@ -142,12 +148,12 @@ export function CareerTab() {
         ))}
       </div>
       {cards && free >= 0 && (
-        <button type="button" disabled={!kit && !failed} onClick={() => (failed ? setN((x) => x + 1) : setMaking(free))} className={`${mine.length ? "rx-alt" : "rx-cta"} mt-3`}>
+        <button type="button" disabled={!kit && !failed} onClick={() => (failed ? setN((x) => x + 1) : (arcade && !mine.length && passOn(), setMaking(free)))} className={`${mine.length ? "rx-alt" : "rx-cta"} mt-3`}>
           {kit && <Plus className="h-5 w-5" aria-hidden />}
           {start}
         </button>
       )}
-      <p className="mt-3 text-center text-[12px] text-muted-foreground">{cards && (free < 0 ? "All three spots are full. Delete one to start another." : `${SLOTS - mine.length} of ${SLOTS} ${arcade ? "save spots free" : "spots open"}. ${arcade ? "Saved" : "Kept"} on this phone.`)}{cards && user && arcade && " A copy of your build goes to the site admin."}</p>
+      <p className="mt-3 text-center text-[12px] text-muted-foreground">{cards && (free < 0 ? "All three spots are full. Delete one to start another." : `${SLOTS - mine.length} of ${SLOTS} save spots free. Saved on this phone.`)}{cards && user && arcade && " A copy of your build goes to the site admin."}</p>
       <CareerIntro />
       {making !== null && kit && (
         <Make

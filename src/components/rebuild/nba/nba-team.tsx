@@ -14,6 +14,7 @@ import { TWO_WAY_GAMES } from "@/lib/rebuild/nba/cba";
 import { balanceMinutes, handBack, moveInOrder, rotationView, setMinutes, swapStarter, takeOver } from "@/lib/rebuild/nba/lineup";
 import { isHurt, lastYear, per, pct, rosterOf, salaryIn, type NbaSave } from "@/lib/rebuild/nba/save";
 import { money, type NPlayer } from "@/lib/rebuild/nba/types";
+import { narrowTable } from "./narrow-tables";
 
 export type TeamView = "rotation" | "roster" | "stats" | "staff";
 export const TEAM_VIEWS: TeamView[] = ["rotation", "roster", "stats", "staff"];
@@ -346,7 +347,7 @@ function StatsView({ save, openPlayer }: { save: NbaSave; openPlayer: (id: strin
       {rows.length === 0 ? (
         <Empty title="No games yet" />
       ) : (
-        <>
+        <div className={narrowTable("stats")}>
           <div className="flex items-center gap-1 pb-1">
             <span className="min-w-0 flex-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Per game</span>
             {head("min", "Min")}
@@ -376,7 +377,7 @@ function StatsView({ save, openPlayer }: { save: NbaSave; openPlayer: (id: strin
               </li>
             ))}
           </ul>
-        </>
+        </div>
       )}
     </NbSection>
   );

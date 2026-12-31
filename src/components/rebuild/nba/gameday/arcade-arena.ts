@@ -123,6 +123,8 @@ export interface Mood {
   late: boolean;
   /** Free throws: everybody holds their breath. */
   hush: boolean;
+  /** The visitor is at the line: the seats behind that basket wave. */
+  wag?: boolean;
   /** Somebody is running with it: they lean in. */
   run: boolean;
 }
@@ -155,6 +157,9 @@ export class ArcadeArena {
     surge: { value: 99 },
     /** Round 6: behind which basket that was (0 or 1). */
     slamEnd: { value: 0 },
+    gasp: { value: 9 },
+    wag: { value: 0 },
+    lineEnd: { value: 0 },
     /** Seconds since each bench was up for something of its own (the visitors', ours), and how much it was (bench-ups.ts). */
     benchT: { value: new THREE.Vector2(99, 99) },
     benchK: { value: new THREE.Vector2(0, 0) },
@@ -1163,6 +1168,7 @@ export class ArcadeArena {
         uniforms: { ...this.u, ...this.o.room, foam: { value: this.k.glow }, words: { value: this.keep(signWords()) } },
         vertexShader: `
         uniform float t; uniform float loud; uniform float wave; uniform float lean; uniform float hush; uniform float surge; uniform float still; uniform vec3 foam;
+        uniform float gasp; uniform float wag; uniform float lineEnd;
         ${ROOM}
         attribute float aPart; attribute float aArm; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aShirt; attribute vec4 aMood;
         varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying vec4 vG; varying float vO; varying vec3 vSign; varying vec2 vShirt;
@@ -1238,6 +1244,15 @@ export class ArcadeArena {
           // (Forward on their elbows, and every so often some of them clap.)
           up = max(up, bench * (1.0 - sag) * 0.42 * step(0.62, fract(t * 0.09 + fract(seat.z * 0.37))) * (0.7 + 0.3 * sin(t * 12.0 + ph)) * (1.0 - hush));
 #endif
+          // A shot rims out: half up out of their seats, hands coming up, and down again. The benches are not in it.
+          float aside = 1.0 - step(30.5, seat.x) * step(seat.y, 0.6);
+          float half_ = smoothstep(0.0, 0.16, gasp) * (1.0 - smoothstep(0.65, 1.1, gasp)) * step(aMood.y, 0.85) * aside * (1.0 - hush);
+          stand = max(stand, half_ * 0.75);
+          up = max(up, half_ * 0.5);
+          // The visitor at the line: behind that basket, on their feet and both arms going.
+          float fan = wag * mix(step(seat.z, 0.0), step(94.0, seat.z), step(0.5, lineEnd)) * step(0.2, aMood.y) * aside;
+          stand = max(stand, fan * 0.9);
+          up = max(up, fan);
 #ifndef FLAT
           // Close enough to be somebody: each holds their own head (turned, tipped, their own size) and has their own shoulders.
           float h1 = fract(aMood.y * 13.7), h2 = fract(aMood.y * 29.3), h3 = fract(aMood.y * 47.9);
@@ -1322,7 +1337,7 @@ export class ArcadeArena {
 #endif
           // Swaying in their seats; bouncing when it is good.
           float sway = sin(t * 1.5 + ph) * 0.05 * (1.0 - hush * 0.7) + sin(t * 4.0 + aMood.w) * 0.09 * up;
-          p.x += p.y * sway;
+          p.x += p.y * (sway + sin(t * 7.0 + aMood.w * 3.0) * 0.16 * fan);
           p.y += beat * (0.07 * aMood.x + jump * 0.95) + max(stand, jump) * 0.85;
 #ifdef FLAT
           // A flat man always shows the camera his face of it, so he never goes thin from the side.
@@ -1835,6 +1850,11 @@ export class ArcadeArena {
   }
 
   /** A dunk, a block or a basket on the buzzer by the home side: the stands come up row by row from the front, and sit again. */
+  /** A miss that had them: half up and back. */
+  gasp() {
+    this.gasped = this.u.t.value;
+  }
+  private gasped = -99;
   surge() {
     this.rose = this.u.t.value;
     this.u.surge.value = 0;
@@ -1917,6 +1937,9 @@ export class ArcadeArena {
     u.lean.value = ease(u.lean.value, md.run ? 1 : 0, md.run ? 4 : 1.6);
     u.hush.value = ease(u.hush.value, md.hush ? 1 : 0, 2.2);
     u.surge.value = Math.min(99, Math.max(0, clock - this.rose));
+    u.gasp.value = Math.min(9, Math.max(0, clock - this.gasped));
+    u.wag.value = ease(u.wag.value, md.wag ? 1 : 0, 4);
+    u.lineEnd.value = this.end;
     for (const i of [0, 1]) {
       u.benchT.value.setComponent(i, Math.min(99, Math.max(0, clock - this.benchUp[i]!)));
       u.subT.value.setComponent(i, Math.min(99, Math.max(0, clock - this.cameOn[i]!)));

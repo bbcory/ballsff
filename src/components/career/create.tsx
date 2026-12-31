@@ -1,6 +1,7 @@
 /**
  * Career — making him. The quick way: one page with everything filled in. Or change the build and his look behind it (maker.tsx, look-editor.tsx).
  */
+import { said } from "@/lib/shown-toasts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Build, CareerPos, CareerSport, CareerSave, Pie } from "@/lib/career/contract";
 import { CAREER_POSITIONS, nextDraft, startYear } from "@/lib/career/contract";
@@ -89,7 +90,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
       onDone(at);
     } catch (e) {
       setBusy(false);
-      setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
+      setErr(e instanceof Error ? (said(e.message) as string) : "That didn't work. Try again.");
     }
   };
   return (

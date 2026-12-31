@@ -40,6 +40,7 @@ export const BOXES: readonly Box2[] = [
   { name: "the newsstand", x0: NEWS.x0 - 0.2, x1: 25.6, z0: -72.4, z1: NEWS.z1 + NEWS.shelf },
 ];
 export const POSTS: readonly Post[] = [
+  { name: "the signpost", x: 6.9, z: 30, r: 0.4 },
   { name: "a lamp", x: -13.2, z: 4, r: 0.5 },
   { name: "a lamp", x: 13.2, z: -46, r: 0.5 },
   { name: "the hydrant", x: -12.9, z: 14, r: 0.6 },

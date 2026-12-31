@@ -2,6 +2,13 @@
  * Rebuild — football's front door: the franchises on this device and starting a new one. Shown
  * inside the Rebuild app's Franchise tab.
  */
+import { aiDepth, youthWord } from "@/lib/rebuild/youth";
+import { rosterOf } from "@/lib/rebuild/season";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { KICK_BLOCKS } from "@/lib/rebuild/kick-block";
+import { startSeasonGoals } from "@/lib/rebuild/owner";
+import { NOT_LOADED } from "@/lib/shown-error";
+import { said } from "@/lib/shown-toasts";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClock, Sparkles } from "lucide-react";
@@ -14,7 +21,7 @@ import type { RebuildPack } from "@/lib/rebuild/pack";
 import { newSave, rebuildDifficulty, SEASON_OVER, simWeek, standings, starterAge, teamOverall, weekLabel, SAVE_SLOTS } from "@/lib/rebuild/season";
 import { aiRosterUpkeep } from "@/lib/rebuild/office";
 import { beginOffseason } from "@/lib/rebuild/offseason";
-import { deleteSave, listSaves, loadPack, writeSave, type SaveMeta } from "@/lib/rebuild/store";
+import { deleteSave, listSaves, loadNewFranchisePack, loadPack, writeSave, type SaveMeta } from "@/lib/rebuild/store";
 import { measure, NFL_TARGETS, simSeasons, type RealismKey, type RealismReport } from "@/lib/rebuild/realism";
 import { dayWords } from "@/lib/rebuild/day";
 
@@ -54,7 +61,7 @@ export function NflDoor({ begin }: { begin?: { team?: number | undefined } | und
 
 function StartChoice({ onBack, onPick }: { onBack: () => void; onPick: (at: "today" | "offseason") => void }) {
   const [pack, setPack] = useState<RebuildPack | null>(null);
-  useEffect(() => void loadPack().then(setPack).catch(() => undefined), []);
+  useEffect(() => void loadNewFranchisePack().then(setPack).catch(() => undefined), []);
   return (
     <Page title="Where does it start?" onBack={onBack}>
       <div className="grid gap-3">
@@ -89,7 +96,7 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
   const [sort, setSort] = useState<Sort>("ovr");
   const [pick, setPick] = useState<number | null>(first ?? null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => void loadPack().then(setPack).catch((e: Error) => setErr(e.message)), []);
+  useEffect(() => void loadNewFranchisePack().then(setPack).catch((e: Error) => setErr((said(e.message, NOT_LOADED) as string))), []);
   const base = useMemo(() => (pack ? newSave(pack, 0, slot, 1) : null), [pack, slot]);
   const rows = useMemo(() => {
     if (!base) return [];
@@ -107,6 +114,15 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
     setSaving(true);
     try {
       const save = newSave(pack, team, slot, (Math.random() * 2 ** 32) >>> 0);
+      if (arcadeOn() && youthWord()) {
+        save.youth = 1;
+        for (let t = 0; t < save.teams.length; t++) if (t !== save.team) save.depth[t] = aiDepth(save, t, rosterOf(save, t));
+      }
+      if (arcadeOn()) {
+        if (KICK_BLOCKS.on) save.blk = 1;
+        save.goals2 = 1;
+        startSeasonGoals(save);
+      }
       if (at === "offseason") {
         // Let the screen show "Setting up" before the sim blocks the thread.
         await new Promise((r) => setTimeout(r, 30));
@@ -118,6 +134,12 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
         beginOffseason(save);
       }
       await writeSave(save, recordOf(save));
+      // (New look: the hub says first that last season is over, offseason.tsx.)
+      try {
+        if (at === "offseason" && arcadeOn()) localStorage.setItem(`bb-took-over-${slot}`, "1");
+      } catch {
+        /* private mode */
+      }
       void navigate({ to: "/rebuild/$slot", params: { slot: String(slot) }, search: { tab: "hub" } });
     } finally {
       setSaving(false);
@@ -160,7 +182,7 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
           </div>
         </>
       )}
-      {base && pick != null && <TeamPreview save={base} team={pick} saving={saving} onClose={() => setPick(null)} onStart={() => void start(pick)} />}
+      {base && pick != null && <TeamPreview save={base} team={pick} saving={saving} change={arcadeOn() && first != null && pick === first} onClose={() => setPick(null)} onStart={() => void start(pick)} />}
     </Page>
   );
 }

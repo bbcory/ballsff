@@ -7,6 +7,7 @@
  * Anything that reads a touch position must go through localXY, because the browser still reports touches in
  * upright screen coordinates.
  */
+import { pausesWhenAway } from "@/lib/rebuild/away";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useBlocker } from "@tanstack/react-router";
@@ -103,7 +104,13 @@ export function lockEdges(box: HTMLElement): () => void {
 
 /** The pause menu is up (solo games stop while it is). */
 let paused = false;
-export const isPaused = () => paused;
+/** The scene before a game stands over it (start/index.ts). */
+let covered = false;
+export const coverGame = (on: boolean) => void (covered = on);
+export const isCovered = () => covered;
+/** For a loop that draws nothing while the game stands still: behind the scene a game starts with it still has to draw its first picture (`drawn`), or that scene would wait for it for ever. */
+export const standsStill = (drawn: boolean) => paused || (covered && drawn);
+export const isPaused = () => paused || covered;
 /** A screen's own sheet over a game played alone: it stands still as under the pause menu. */
 export const holdGame = (on: boolean) => void (paused = on);
 
@@ -134,7 +141,7 @@ const onServer = () => false;
  */
 /** What the phone keeps free at both ends when it has turned the picture itself (turned by us, `turned` below says it). Nothing on a phone without a notch. */
 const SIDES = { "--side-l": "env(safe-area-inset-left, 0px)", "--side-r": "env(safe-area-inset-right, 0px)" } as CSSProperties;
-export function GameScreen({ className = "", style: given, team, leaveNote, extra, children }: { className?: string; style?: CSSProperties; /** Your team: the game is drawn on the page body, so its colors have to come along. */ team?: Team | undefined; /** What leaving costs, said in the pause menu. (Never ask in the app's own confirm box from in here: it opens underneath the game, so the button looks dead.) */ leaveNote?: string | undefined; /** More buttons in the pause menu. */ extra?: ReactNode; children: ReactNode }) {
+export function GameScreen({ className = "", style: given, team, leaveNote, live = false, extra, children }: { /** Another person is playing this too: it can't be stood still. */ live?: boolean | undefined; className?: string; style?: CSSProperties; /** Your team: the game is drawn on the page body, so its colors have to come along. */ team?: Team | undefined; /** What leaving costs, said in the pause menu. (Never ask in the app's own confirm box from in here: it opens underneath the game, so the button looks dead.) */ leaveNote?: string | undefined; /** More buttons in the pause menu. */ extra?: ReactNode; children: ReactNode }) {
   const own = { ...SIDES, ...given };
   const style = team ? { ...teamVars(team), ...own } : own;
   const side = useSideways();
@@ -154,10 +161,22 @@ export function GameScreen({ className = "", style: given, team, leaveNote, extr
     }),
     [],
   );
+  const [away, setAway] = useState(false);
   const resume = () => {
     paused = false;
     setMenu(false);
+    setAway(false);
   };
+  // (New look: a call or another app leaves it standing, with Paused on the screen when he is back.)
+  useEffect(() => {
+    const hidden = () => {
+      if (!pausesWhenAway(document.visibilityState === "hidden", live)) return;
+      pause.open();
+      setAway(true);
+    };
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, [live, pause]);
   const root = useRef<HTMLDivElement>(null);
   useEffect(followPhone, []);
   useEffect(() => (root.current ? lockEdges(root.current) : undefined), [mounted]);
@@ -202,17 +221,18 @@ export function GameScreen({ className = "", style: given, team, leaveNote, extr
   const beside = !!extra && (side || (typeof window !== "undefined" && window.innerWidth > window.innerHeight));
   const box = (
     <PauseCtx.Provider value={pause}>
-      <div ref={root} className={`rebuild fixed z-[1000] ${side ? "" : "inset-0"} ${className}`} style={turned} data-no-swipe-back data-no-pull>
+      <div ref={root} className={`rebuild fixed z-[1000] ${side ? "" : "inset-0"} ${className}`} style={turned} data-no-swipe-back data-no-pull data-game-screen={arcadeOn() || undefined}>
         {children}
         {menu && (
           <div className="absolute inset-0 z-[80] flex items-center justify-center bg-background/85" style={{ touchAction: "none" }}>
             {/* (Sideways there is no height to spare: what a game adds goes beside the buttons, and whatever still doesn't fit scrolls.) */}
             <div className={`max-h-[calc(100%-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-4 text-center ${beside ? "w-[min(660px,94%)]" : "w-[min(320px,80%)]"}`} style={{ touchAction: "pan-y" }}>
               <div className="font-display text-3xl">Paused</div>
+              {live && arcadeOn() && <p className="mt-1 text-[13px] leading-snug text-muted-foreground">The game goes on while this is open.</p>}
               <div className={beside ? "mt-3 grid grid-cols-2 items-start gap-4" : ""}>
               <div className={`grid gap-2 ${beside ? "" : "mt-3"}`}>
                 <button type="button" onClick={resume} className="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
-                  Resume
+                  {away ? "Go on" : "Resume"}
                 </button>
                 <button
                   type="button"

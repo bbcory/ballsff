@@ -14,6 +14,8 @@
  * His ratings belong to the career (the core grows them), so before every step the league copy is set
  * from the career player, and the league's own yearly progression never touches him.
  */
+import { makeRng, mixSeed } from "@/lib/games/rng";
+import { judge, mayLose, rosterOn, WARNING, wayBack } from "../../hard-truths";
 import { fixOn } from "../../fixes";
 import { advanceOffseason, simOffseason } from "@/lib/rebuild/offseason";
 import { buildDeal, capScale, marketApy, minSalary, yearsLeft } from "@/lib/rebuild/contracts";
@@ -24,9 +26,11 @@ import { DEPTH_SIZE, POS_ATTRS, STARTERS, ovrFrom } from "@/lib/rebuild/position
 import { redoWildCard, SEASON_OVER, newSave, playoffSeeds, rosterOf, simWeek, type RebuildSave } from "@/lib/rebuild/season";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
-import { AWARD_LABEL, defScore, offScore } from "@/lib/rebuild/awards";
+import { AWARD_LABEL, defScore, offScore, votedLine } from "@/lib/rebuild/awards";
 import { footballBox, footballStatLine, footballStats } from "../../box";
 import { eachTitleOnce } from "../../math";
+import { lateMoney, lateOn, lateStep, trainerLine, type Late } from "../../late";
+import { numberOn, numberTodo } from "../../number-choice";
 import type { CareerPlayer, Fact, FiledFact, GameAsk, GameMode, GameResult, MateLine, SeasonLine, Todo } from "../../contract";
 import { asEnginePlayer, meId } from "./roster";
 import { contractStats } from "./sim";
@@ -67,8 +71,11 @@ function playOutSeason(save: RebuildSave) {
  * Today's real league from the pack, played on to the draft of `draftYear` (the real class of that year is in it).
  * Heavy (a season or more): called once, when he declares. A year he stayed in school is a season it plays without him.
  */
-export function makeLeague(pack: RebuildPack, seed: number, draftYear: number): RebuildSave {
+export function makeLeague(pack: RebuildPack, seed: number, draftYear: number, /** Kicks can be blocked in it (CareerPlayer.blk). */ blk = false): RebuildSave {
   const save = newSave(pack, 0, 0, seed);
+  // (A career's league is as it was: only his own man is hurt more, injuries-more.ts.)
+  delete save.bumps;
+  if (blk) save.blk = 1;
   // No team is "the user's": every team runs itself.
   save.team = -1;
   playOutSeason(save);
@@ -253,6 +260,10 @@ export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fa
   const simmed = save.box[played.id]?.players[me.id];
   if (simmed) subLine(line, simmed);
   addLine(line, toStatLine(r.stats));
+  if (r.own && !played.po) {
+    const own = ((save.handD ??= {})[me.id] ??= { pd: 0, dint: 0, tfl: 0, sks: 0, tk: 0 });
+    for (const k of ["pd", "dint", "tfl", "sks", "tk"] as const) own[k] += r.own[k];
+  }
   if (!simmed) line.gp = (line.gp ?? 0) + 1;
   if (r.box) {
     (pro.boxes ??= {})[played.id] = r.box;
@@ -463,6 +474,7 @@ export function endSeason(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: st
   pro.filed.push(season);
   if (w.tale?.mended) facts.push({ k: "season.over", v: line?.finish ?? "Unsigned" });
   pro.unsigned = me && me.t >= 0 ? 0 : (pro.unsigned ?? 0) + 1;
+  if (rosterOn(w) && me && line) keptOn(w, p, me, line.gs, facts, notes);
   pro.phase = "decide";
   pro.decided = [];
   return { age: p.age + 1 };
@@ -471,7 +483,7 @@ export function endSeason(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: st
 /** Top players at his position by the award formula: the Pro Bowl. */
 function proBowl(save: RebuildSave, me: Player): boolean {
   const off = ["QB", "RB", "WR", "TE"].includes(me.p);
-  const sc = (x: Player) => (off ? offScore(save.stats[x.id] ?? {}) : defScore(save.stats[x.id] ?? {}));
+  const sc = (x: Player) => (off ? offScore(save.stats[x.id] ?? {}) : defScore(votedLine(save, x)));
   const conf = save.teams[me.t]?.conf;
   const peers = save.players.filter((x) => x.p === me.p && x.t >= 0 && save.teams[x.t]?.conf === conf).sort((a, b) => sc(b) - sc(a) || b.ovr - a.ovr);
   const spots = Math.max(2, (STARTERS[me.p] ?? 1) + 1);
@@ -517,14 +529,19 @@ function decideTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   const last = w.tale?.bye;
   if (!done.includes("retire") && last && save.season >= last.y)
     return [{ id: "p:retire", kind: "decision", title: last.more || p.age >= 40 ? "Time to retire" : "One more year?", note: last.more ? "One more, you said. That was it." : "You said it was the last one.", options: [{ id: "retire", label: "Retire" }, ...(last.more || p.age >= 40 ? [] : [{ id: "play", label: "One more year" }])] }];
+  const late = lateNow(w, p);
+  if (!done.includes("retire") && late !== "no" && (pro.unsigned ?? 0) < 2) {
+    const over = late === "over";
+    return [{ id: "p:retire", kind: "decision", title: over ? "Time to retire" : "One more year?", note: [`You're ${p.age}.`, trainerLine(late, p.pos, p.age), !me || me.t < 0 ? "No team has you under contract." : ""].filter(Boolean).join(" "), options: over ? [{ id: "retire", label: "Retire" }] : [{ id: "play", label: late === "last" ? "One last season" : "One more year" }, { id: "retire", label: "Retire" }] }];
+  }
   if (!done.includes("retire") && (p.age >= 31 || !me || me.t < 0 || p.wear >= 85)) {
     // Two seasons without a team, or 40: the call is made for him.
-    const done2 = (pro.unsigned ?? 0) >= 2 || p.age >= 40;
+    const done2 = (pro.unsigned ?? 0) >= 2 || (p.age >= 40 && !lateOn());
     const opts = done2 ? [{ id: "retire", label: "Retire" }] : [{ id: "play", label: "Keep playing" }, { id: "retire", label: "Retire" }];
     return [{ id: "p:retire", kind: "decision", title: done2 ? "Time to retire" : "Keep playing?", note: done2 ? "Nobody has called for two seasons." : retireNote(p, me), options: opts }];
   }
   if (!done.includes("contract") && me && me.t >= 0 && yearsLeft(me.k, save.season + 1) <= 0) {
-    const offer = lastOne(w, resignOffer(save, me));
+    const offer = lateDeal(w, p, me, lastOne(w, resignOffer(save, me)));
     const tm = save.teams[me.t];
     const opts = [{ id: "test", label: "Test free agency", note: "Hear what every team offers" }];
     if (offer) opts.unshift({ id: "resign", label: `Re-sign with the ${tm?.nick}`, note: `${offer.years} ${w.tale?.mended && offer.years === 1 ? "year" : "years"}, ${money(offer.apy)} a year` });
@@ -534,9 +551,74 @@ function decideTodos(w: NflWorld, p: CareerPlayer): Todo[] {
     return [{ id: "p:fa", kind: "contract", title: "Free agency: pick your team", note: pro.offers.length ? ["Offers on the table.", "Some teams found somebody else. The offers are a little lower now.", "Camp opens in a few days. This is about what's left."][Math.min(2, pro.waited ?? 0)]! : "No offers yet. You can wait for a call.", options: [...pro.offers.map((o) => ({ id: String(o.t), label: save.teams[o.t]?.n ?? "", c: save.teams[o.t]?.c ?? "#374151", note: `${o.years} year${o.years === 1 ? "" : "s"}, ${money(o.apy)} a year` })), { id: "wait", label: "Wait for a better call" }] }];
   }
   if (!done.includes("trade") && me && me.t >= 0) {
-    return [{ id: "p:camp", kind: "decision", title: "Next season", note: "Training camp opens soon.", options: [{ id: "camp", label: "Report to camp" }, { id: "trade", label: "Ask for a trade", note: "The team may move you, and some won't like it" }] }];
+    return [{ id: "p:camp", kind: "decision", title: "Next season", note: "Training camp opens soon.", options: [{ id: "camp", label: "Report to camp" }, { id: "trade", label: "Ask for a trade", note: "The team may move you, and some won't like it" }] }, ...numberChoice(w, p, me)];
   }
-  return [{ id: "p:camp-open", kind: "advance", title: "Training camp", note: "Camp battles, cut-downs, then the season." }];
+  return [{ id: "p:camp-open", kind: "advance", title: "Training camp", note: "Camp battles, cut-downs, then the season." }, ...numberChoice(w, p, me)];
+}
+
+/** Another number before the season (number-choice.ts): asked once. */
+export function numberChoice(w: NflWorld, p: CareerPlayer, me: Player | undefined): Todo[] {
+  const save = w.pro?.league;
+  if (!numberOn() || !save || !me || me.t < 0 || w.numAsked === save.season) return [];
+  const mates = save.players.filter((x) => x.t === me.t && x.id !== me.id);
+  const wearer = mates.filter((x) => x.j === p.num).sort((a, b) => b.ovr - a.ovr)[0];
+  return numberTodo("p:num", "nfl", p.pos, p.num, new Set(mates.map((x) => x.j)), wearer && wearer.ovr >= 72 ? wearer.n : undefined);
+}
+/** Whether his club keeps a man who neither starts nor helps (hard-truths.ts). */
+function keptOn(w: NflWorld, p: CareerPlayer, me: Player, started: number, facts: Fact[], notes: string[]) {
+  const pro = w.pro as ProState;
+  const save = pro.league;
+  if (me.t < 0) return;
+  delete w.stand?.gone;
+  const i = me.k ? save.season - me.k.s : -1;
+  const tied = yearsLeft(me.k, save.season + 1) > 1 && (me.k!.base[i] ?? 0) + (me.k!.pro[i] ?? 0) >= 2 * minSalary(me.exp);
+  if (!mayLose(w.seed)) return;
+  const { st, verdict } = judge(w.stand ?? {}, started < 4 && me.ovr < 74, w.hist.filter((h) => h.stage === "pro").length, tied);
+  w.stand = st;
+  const tm = save.teams[me.t]!;
+  if (verdict === "warn") {
+    facts.push({ k: "roster.doubt", t: "Heard they're looking at other men" });
+    notes.push(WARNING);
+  }
+  if (verdict !== "out") return;
+  const tied1 = yearsLeft(me.k, save.season + 1) > 0;
+  const t = me.t;
+  me.t = -1;
+  me.st = "fa";
+  delete me.k;
+  save.depth[t] = autoDepth(rosterOf(save, t));
+  pro.t = -1;
+  delete pro.role;
+  facts.push({ k: "cut", t: `Released by the ${tm.n}` });
+  notes.push(tied1 ? `The ${tm.nick} cut you loose. They're going with somebody else at your spot.` : `The ${tm.nick} didn't bring you back. They're going with somebody else at your spot.`);
+}
+/** Let go: a small deal from whoever needs him most, if anybody calls. */
+export function smallDeal(w: NflWorld, p: CareerPlayer, me: Player): { t: number; years: number; apy: number }[] {
+  const save = w.pro!.league;
+  if (!wayBack(w.stand?.outs ?? 1, p.age, me.ovr, makeRng(mixSeed(w.seed, `wayback:${save.season}`)).next())) return [];
+  const t = save.teams.map((_, i) => i).filter((i) => i !== w.pro!.t).sort((a, b) => needAt(save, b, me.p) - needAt(save, a, me.p) || a - b)[0];
+  return t === undefined ? [] : [{ t, years: 1, apy: minSalary(me.exp) }];
+}
+
+/** Where the late years have him (late.ts), for the season about to be played. */
+export function lateNow(w: NflWorld, p: CareerPlayer): Late {
+  if (!lateOn() || !w.pro) return "no";
+  return lateStep(p.pos, p.age, 0, w.lastRun !== undefined && w.pro.league.season >= w.lastRun);
+}
+/** His own team's offer in the late years: one year for less, then a camp invite at the minimum. */
+export function lateDeal(w: NflWorld, p: CareerPlayer, me: Player, offer: { years: number; apy: number } | null) {
+  const late = lateNow(w, p);
+  if (!offer || late === "no" || late === "over") return offer;
+  return { years: 1, apy: late === "smaller" ? Math.max(minSalary(me.exp), Math.round(offer.apy * lateMoney(p.pos, p.age))) : minSalary(me.exp) };
+}
+/** What the others offer in the late years. A last season always has one camp that will have him. */
+export function lateList(w: NflWorld, p: CareerPlayer, me: Player, offers: { t: number; years: number; apy: number }[]) {
+  const late = lateNow(w, p);
+  if (late === "no" || late === "over") return offers;
+  if (late === "smaller") return offers.map((o) => ({ ...o, ...lateDeal(w, p, me, o)! }));
+  const save = w.pro!.league;
+  const first = offers[0] ?? (late === "last" ? { t: save.teams.map((_, t) => t).filter((t) => t !== me.t).sort((a, b) => needAt(save, b, me.p) - needAt(save, a, me.p) || a - b)[0]!, years: 1, apy: 0 } : undefined);
+  return first ? [{ t: first.t, years: 1, apy: minSalary(me.exp) }] : [];
 }
 
 function retireNote(p: CareerPlayer, me: Player | undefined): string {
@@ -648,7 +730,8 @@ export function finishOffseason(w: NflWorld, p: CareerPlayer, facts: Fact[], not
   // (Without this the league gives him a new deal like anybody else, a year before he would be asked. Also in a career begun before Dec 28, 2026.)
   save.own = meId(p);
   // (Turned everything down: he used to end up on somebody's practice squad.)
-  const free = leagueMe(save, p), called = free ? lastCall(save, free) : null;
+  // (Let go and nobody had anything: the phone doesn't ring on the last day either.)
+  const free = leagueMe(save, p), called = free && !(rosterOn(w) && w.stand?.gone) ? lastCall(save, free) : null;
   if (called !== null) notes.push(`The ${save.teams[called]?.nick} called on the last day before camp: one year.`);
   advanceToStage(save, p, "__none__");
   // advanceToStage stops when the offseason is over (the new season has started).

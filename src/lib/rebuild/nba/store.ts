@@ -4,6 +4,7 @@
  * football's saves or the store's version changes. Browser only.
  */
 import { fitNumbers } from "./nums";
+import { arcadeOn } from "../arcade";
 import { nbaBiosUrl, nbaPackUrl, NBA_PACK_VERSION, type NbaBios, type NbaPack } from "./pack";
 import { recordOf } from "./league";
 import { mendCoachNames } from "./people";
@@ -117,6 +118,46 @@ export function loadNbaPack(): Promise<NbaPack> {
       });
   }
   return packPromise;
+}
+
+/**
+ * The overalls made over (scripts/rebuild-data/nba-rate.ts), and with them fair trades: on for every new franchise in the
+ * new look (`?ratings=1` turns them off in this browser for tests, `?ratings=2` on again). For a new franchise alone:
+ * Play Now, online, ranked, career and the saves already made keep the file they have.
+ */
+function newRatings(): boolean {
+  if (!arcadeOn()) return false;
+  try {
+    const q = new URLSearchParams(window.location.search).get("ratings");
+    if (q === "1" || q === "2") window.localStorage.setItem("bb-ratings", q);
+    return window.localStorage.getItem("bb-ratings") !== "1";
+  } catch {
+    return true;
+  }
+}
+/** The pack a new franchise starts from. */
+export function loadNewFranchisePack(): Promise<NbaPack> {
+  if (!newRatings()) return loadNbaPack();
+  return fetch(nbaPackUrl(2)).then((r) => (r.ok ? (r.json() as Promise<NbaPack>) : loadNbaPack()));
+}
+
+/**
+ * The blocks mend (engine.ts `blk2`), on with the new overalls (they were counted together) for every new franchise in the new look:
+ * `?blocks=1` turns it off in this browser for tests, `?blocks=2` on again. A franchise keeps what it began with.
+ */
+export const newBlocks = (): boolean => mendOn("blocks");
+/** The fouls mend (engine.ts `ft2`), the same way on the word "fouls". */
+export const newFouls = (): boolean => mendOn("fouls");
+
+function mendOn(word: "blocks" | "fouls"): boolean {
+  if (!arcadeOn()) return false;
+  try {
+    const q = new URLSearchParams(window.location.search).get(word);
+    if (q === "1" || q === "2") window.localStorage.setItem(`bb-${word}`, q);
+    return window.localStorage.getItem(`bb-${word}`) !== "1";
+  } catch {
+    return true;
+  }
 }
 
 let biosPromise: Promise<NbaBios> | null = null;

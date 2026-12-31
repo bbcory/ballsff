@@ -9,11 +9,11 @@ import type { Kick } from "@/lib/career/nfl/engine/kicks";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { Kit } from "@/components/rebuild/gameday/draw";
 import { kickUnit } from "@/components/rebuild/gameday/kick-unit";
-import { isPaused } from "@/components/rebuild/gameday/sideways";
+import { standsStill } from "@/components/rebuild/gameday/sideways";
 import { cue, planReturn, returnStep, SET, type Man, type ReturnKick, type Told } from "@/components/rebuild/gameday/kick-return";
 import { breaksDown } from "@/components/rebuild/gameday/kick-cover";
 import { KickTalk } from "@/components/rebuild/gameday/kick-talk";
-import { FOOT_AT, HOLDER_FACES, holderSpot, kickerSpot } from "@/components/rebuild/gameday/kick-team";
+import { FOOT_AT, HAS_IT, HOLDER_FACES, PICKED_AT, holderSpot, kickerSpot } from "@/components/rebuild/gameday/kick-team";
 import { arcadeFootball } from "@/components/rebuild/athlete/football-set";
 import { want } from "@/components/rebuild/athlete/packs";
 import { KICK_CAMS, BLOCK_CUT, blockedCam, kickCam, type CamKind } from "@/components/rebuild/gameday/kick-cam";
@@ -31,7 +31,7 @@ const BACK = 7, SEEN = 2.6, SPRINT = 10.4, LONGEST = 4.5;
 export const paceFor = (k: Kick): number => Math.min(SPRINT, Math.max(BACK, (k.back ?? 0) / SEEN));
 export const backFor = (k: Kick): number => (k.back && k.back > 0 ? Math.min(k.td ? SEEN : LONGEST, k.back / paceFor(k)) : 0);
 /** A blocked one is over this long after the foot. */
-export const BLOCKED = 2.4;
+export const BLOCKED = PICKED_AT + HAS_IT;
 /** No field on this phone, or it never comes: gone after this long all the same. */
 const MOST = 13;
 /** A kick this far off (yards from the middle) is wide, for the picture only. */
@@ -55,16 +55,16 @@ const saidKo = (k: Kick, down: boolean) => (k.onside ? ((k.onside === "got") ===
 /** How it came out. A punt that is brought back in two steps: how far it went, and once he is down how much of that he got back. */
 export const said = (k: Kick, down = true) => (k.blocked ? "Blocked!" : k.kind === "ko" ? saidKo(k, down) : k.kind === "xp" ? (k.good ? "It's good" : "No good") : k.kind === "punt" ? (k.touchback ? "Into the end zone" : k.back === null ? `${k.far} yards, fair catch` : !down ? `${k.far} yards` : k.back > 0 ? `${k.far} yards, ${k.back} back` : `${k.far} yards, no return`) : k.good ? "It's good" : landing(k).short ? "Short" : "Wide");
 
-export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kicking team in front. */ kit: Kit; who: { off: Lineup; def: Lineup }; onDone: () => void }) {
+export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kicking team in front. */ kit: Kit; who: { off: Lineup; def: Lineup }; /** `tapped`: he skipped it. */ onDone: (tapped: boolean) => void }) {
   const gl = useRef<HTMLCanvasElement | null>(null);
   const [call, setCall] = useState<"" | "there" | "over">("");
   const done = useRef(onDone);
   done.current = onDone;
   const gone = useRef(false);
-  const go = () => {
+  const go = (tapped = false) => {
     if (gone.current) return;
     gone.current = true;
-    done.current();
+    done.current(tapped);
   };
   useEffect(() => {
     const at = gl.current;
@@ -93,7 +93,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
       raf = requestAnimationFrame(loop);
       const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
       prev = now;
-      if (isPaused()) return hushKick();
+      if (standsStill(!!st?.up)) return hushKick();
       all += dt;
       if (st?.up || all > 5) t += dt;
       const k = Math.max(0, Math.min(1, (t - wait - 0.22) / dur));

@@ -11,15 +11,28 @@ import { dealText, FINISH, lastGames, ordinal, otText, resultFor, seasonText, sv
 import { Bracket } from "./nhl-home";
 import { writeDeal } from "./nhl-office";
 import { SYSTEMS } from "@/lib/rebuild/nhl/coaches";
-import { Chips, Cta, Empty, Flag, Ghost, Mark, Plate, PlayerRow, Rule, Section, Sheet, StatRow, Tabs } from "./nhl-ui";
+import { POS_SHORT } from "@/lib/rebuild/nhl/types";
+import { PlayerSearch } from "../player-search";
+import { Face, Chips, Cta, Empty, Flag, Ghost, Mark, Plate, PlayerRow, Rule, Section, Sheet, StatRow, Tabs } from "./nhl-ui";
 
 export const LEAGUE_VIEWS = ["standings", "leaders", "schedule", "news", "awards", "rafters"] as const;
 export type LeagueView = (typeof LEAGUE_VIEWS)[number];
 interface P { save: HSave; openPlayer: (id: string) => void; openGame: (id: string) => void; openTeam: (t: number) => void }
 
 export function LeagueTab({ view, setView, ...p }: P & { view: LeagueView; setView: (v: LeagueView) => void }) {
+  const list = () =>
+    p.save.players
+      .filter((x) => x.st !== "dp" && x.st !== "ret")
+      .map((x) => {
+        const t = p.save.teams[x.t];
+        return { id: x.id, n: x.n, pos: POS_SHORT[x.p], ovr: x.ovr, team: t?.ab ?? "Free agent", also: t ? `${t.n} ${t.city} ${t.nick} ${t.ab}` : "free agent" };
+      });
   return (
     <>
+      <PlayerSearch list={list} face={(id) => {
+        const x = p.save.players.find((y) => y.id === id);
+        return x ? <Face p={x} team={p.save.teams[x.t]} size={34} /> : null;
+      }} stamp={p.save} openPlayer={p.openPlayer}>
       <Tabs value={view} onChange={setView} options={[{ v: "standings", label: "Standings" }, { v: "leaders", label: "Leaders" }, { v: "schedule", label: "Scores" }, { v: "news", label: "News" }, { v: "awards", label: "Awards" }, { v: "rafters", label: "Rafters" }]} />
       {view === "standings" && <Standings {...p} />}
       {view === "leaders" && <Leaders {...p} />}
@@ -27,6 +40,7 @@ export function LeagueTab({ view, setView, ...p }: P & { view: LeagueView; setVi
       {view === "news" && <News {...p} />}
       {view === "awards" && <Awards {...p} />}
       {view === "rafters" && <Rafters {...p} />}
+      </PlayerSearch>
     </>
   );
 }

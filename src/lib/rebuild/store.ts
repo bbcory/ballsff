@@ -5,6 +5,7 @@
  * started on.
  */
 import { fitNumbers } from "./nums";
+import { arcadeOn } from "./arcade";
 import { rebuildPackUrl, REBUILD_PACK_VERSION, type RebuildPack } from "./pack";
 import { migrateSave, SAVE_SLOTS, SAVE_VERSION, type RebuildSave } from "./season";
 
@@ -109,4 +110,25 @@ export function loadPack(): Promise<RebuildPack> {
       });
   }
   return packPromise;
+}
+
+/**
+ * The overalls made over (scripts/rebuild-data/rate2.ts), and with them fair trades: on for every new franchise in the
+ * new look (`?ratings=1` turns them off in this browser for tests, `?ratings=2` on again). For a new franchise alone:
+ * Play Now, online, ranked, career and the saves already made keep the file they have.
+ */
+function newRatings(): boolean {
+  if (!arcadeOn()) return false;
+  try {
+    const q = new URLSearchParams(window.location.search).get("ratings");
+    if (q === "1" || q === "2") window.localStorage.setItem("bb-ratings", q);
+    return window.localStorage.getItem("bb-ratings") !== "1";
+  } catch {
+    return true;
+  }
+}
+/** The pack a new franchise starts from. */
+export function loadNewFranchisePack(): Promise<RebuildPack> {
+  if (!newRatings()) return loadPack();
+  return fetch(rebuildPackUrl(8)).then((r) => (r.ok ? (r.json() as Promise<RebuildPack>) : loadPack()));
 }

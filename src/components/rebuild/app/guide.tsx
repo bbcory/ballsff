@@ -105,8 +105,8 @@ export function Guide({ steps, end, onDone, onSkip = onDone, tip, from = 0, onSt
           <button type="button" onClick={onSkip} className="rx-alt !w-auto !min-h-11 ml-auto px-5">
             Skip
           </button>
-          {(!step.tap || (!box && !step.open)) && (
-            <button type="button" onClick={next} className="rx-cta !w-auto !min-h-11 px-7">
+          {(!step.tap || (!box && !step.open) || arcadeOn()) && (
+            <button type="button" onClick={() => { const el = step.tap && box ? step.at?.() : null; if (el instanceof HTMLElement) el.click(); else next(); }} className="rx-cta !w-auto !min-h-11 px-7">
               {last ? end : "Next"}
             </button>
           )}

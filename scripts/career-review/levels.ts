@@ -16,6 +16,8 @@ import { makeRng } from "@/lib/games/rng";
 import { autoStep } from "@/lib/career/nfl/engine/auto";
 import type { CareerDown } from "@/lib/career/nfl/engine/down";
 import { thumbDown } from "../gameday/thumbs";
+// WINDOWS=1: his short throws judged as in me.ts WINDOWS, still off in the game. BACKERS=0: linebacker and safety without their bonuses.
+{ const me = await import("@/lib/career/nfl/engine/me"); if (process.env["WINDOWS"] === "0") me.WINDOWS.on = false; else if (process.env["WINDOWS"]) me.WINDOWS.on = true; if (process.env["BACKERS"]) me.BACKERS.on = process.env["BACKERS"] !== "0"; if (process.env["LINE"]) (await import("@/lib/rebuild/play/rated")).SOLID.line = Number(process.env["LINE"]); if (process.env["HOLD"]) me.WINDOWS.hold = Number(process.env["HOLD"]); if (process.env["CATCHERS"] === "0") me.CATCHERS.on = false; }
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [pos = "QB", at = "hs", n0 = "4", thumb = "0.55", first = "0"] = process.argv.slice(2) as [CareerPos, string, string, string, string], SKILL = Number(thumb), T0 = Date.now(), LIMIT = Number(process.env["SECS"] ?? 540) * 1000;
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8"));
@@ -33,6 +35,8 @@ function play(d: CareerDown, rng: ReturnType<typeof makeRng>) {
   }
   return d.report();
 }
+// STYLES=1: every team its own way (rebuild/play/style.ts).
+// FIELD=rain, snow: slippery (rebuild/play/weather.ts).
 // FEET=1: as a new game is played (me.ts FEET, LEVELS); FEET=0: that without the floor for slow feet. Left out: as before both.
 if (process.env["FEET"] === "0") (await import("@/lib/career/nfl/engine/me")).FEET.on = false;
 // EASE=-0.5: another lean for this position's job (session.ts TUNE).
@@ -63,13 +67,21 @@ for (let i = Number(first); i < Number(first) + Number(n0) && Date.now() - T0 < 
     if (at === "flat90") p = { ...p, now: Object.fromEntries(Object.keys(p.now).map((x) => [x, 90])) };
     ask = { sport: "nfl", mode: "full", level: "pro", seed: 700 + i, player: p, us: team(i % 32), them: team((i * 7 + 9) % 32), home: true, role: { starter: true, share: 1 }, trust: 60, chem: 60 };
   }
+  // WET=acc:-6,agi:-10: everybody on the field so much less, he too (what rain and snow could be: no change in the engine).
+  if (process.env["WET"]) {
+    const by = process.env["WET"].split(",").map((x) => x.split(":")).map(([k2, v]) => [k2!, Number(v)] as const), wet = (r: any) => ({ ...r, ...Object.fromEntries(by.filter(([k2]) => typeof r[k2] === "number").map(([k2, v]) => [k2, Math.max(25, r[k2] + v)])) });
+    ask = { ...ask, player: { ...ask.player, now: wet(ask.player.now) }, us: { ...ask.us, roster: (ask.us.roster as any[]).map((x) => ({ ...x, a: wet(x.a) })) }, them: { ...ask.them, roster: (ask.them.roster as any[]).map((x) => ({ ...x, a: wet(x.a) })) } } as GameAsk;
+  }
   // (SET=thp:25: exactly that, at every step.)
   if (process.env["SET"]) ask = { ...ask, player: { ...ask.player, now: { ...ask.player.now, ...Object.fromEntries(process.env["SET"].split(",").map((x) => x.split(":")).map(([a, v]) => [a!, Number(v)])) } } };
-  const g: any = new CareerSession(ask, { ...(at === "hs" || at === "college" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
+  const g: any = new CareerSession(ask, { ...(at === "hs" || at === "college" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true, guess: true, sharp: true } : {}), ...(process.env["WISE"] ? { wise: true } : {}), ...(process.env["STYLES"] ? { styles: true } : {}), ...(process.env["FIELD"] ? { wet: process.env["FIELD"] as "rain" | "snow" } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
+  const ends = process.env["ENDS"] ? (await import("./endings-watch")).watch(g.game) : null;
   let snaps = 0, lit = 0;
   at_ = 0;
   for (let b = g.next(), q = 0; b && q < 400; b = g.next(), q++) { if (b.ready && g.takeOver()) { lit++; b = g.next(); if (!b) break; } g.done(play(b.down, rng)); snaps++; }
+  ends?.(Number(process.env["ENDS"]), String(i));
   const r = g.result(), low = attrs.map((a) => [a, ask.player.now[a]] as const).filter(([a]) => !t.open.idle?.includes(a)).sort((x, y) => x[1] - y[1]);
   console.log(JSON.stringify({ pos, at, ease: process.env["EASE"] ?? "", thumb: SKILL, i, role: role.skill.join("+") || "even", ovr: ovrOf(k, { ...s.player, ...ask.player }), us: ask.us.ovr, them: ask.them.ovr, grade: r.grade, won: r.won, score: r.score, snaps, lit, stats: { ...r.stats, ...(pos === "CB" ? { at: at_ } : {}) }, low: low.slice(0, 4), high: low.slice(-3), sec: Math.round((Date.now() - T0) / 1000) }));
 }
+if (process.env["ENDS"]) console.log(JSON.stringify((await import("./endings-watch")).c, null, 1));
 void tableOf; process.exit(0);

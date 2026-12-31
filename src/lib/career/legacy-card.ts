@@ -74,7 +74,7 @@ function deeds(short: number): string {
 }
 
 /** Nothing until he has a season in the league. */
-export function legacyCard(sport: CareerSport, pos: CareerPos, facts: FiledFact[], lines: SeasonLine[]): LegacyCardView | null {
+export function legacyCard(sport: CareerSport, pos: CareerPos, facts: FiledFact[], lines: SeasonLine[], /** The Hall's room (ending.ts hallMood): the middle of it when not said. */ mood = 0.5): LegacyCardView | null {
   const pro = lines.filter((l) => l.stage === "pro");
   if (!pro.length) return null;
   const once = eachTitleOnce(facts), n = (k: string, v?: string) => once.filter((f) => f.k === k && (v === undefined || f.v === v)).length;
@@ -102,5 +102,5 @@ export function legacyCard(sport: CareerSport, pos: CareerPos, facts: FiledFact[
   // (A man who has retired is chasing nothing: what he won and how the vote looks are all that's left to say.)
   const done = facts.some((f) => f.k === "retire");
   const close = done ? "" : deeds(BAR - score);
-  return { vote: hofVote(score, 1, 0.5).pct, won: honors.filter((h) => h.n), chases: done ? [] : chases, ...(close ? { close } : {}) };
+  return { vote: hofVote(score, 1, mood).pct, won: honors.filter((h) => h.n), chases: done ? [] : chases, ...(close ? { close } : {}) };
 }

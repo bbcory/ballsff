@@ -7,9 +7,10 @@ import { newsWords } from "@/lib/rebuild/news-words";
 import { Hard } from "../hard";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { PlayerSearch } from "../player-search";
 import { Chips, Segmented } from "../kit";
 import { Empty, Flag } from "../ui";
-import { NbBadge, NbLink, NbRow, NbSection, NbTabs, lastName, ps } from "./nba-ui";
+import { NbFace, NbBadge, NbLink, NbRow, NbSection, NbTabs, lastName, ps } from "./nba-ui";
 import { AllStarView, CupView } from "./nba-events";
 import { LeagueOffice } from "./nba-office-league";
 import type { NbaUpdate } from "./use-nba-save";
@@ -20,6 +21,7 @@ import { confOrder, standings } from "@/lib/rebuild/nba/league";
 import { byId, pct, per, type NbaSave, type Series } from "@/lib/rebuild/nba/save";
 import { ROUND_NAME } from "@/lib/rebuild/nba/season";
 import { CONF_NAME, fullName, type NGame, type NPlayer, type NStat } from "@/lib/rebuild/nba/types";
+import { narrowTable } from "./narrow-tables";
 
 export type LeagueView = "standings" | "schedule" | "leaders" | "playoffs" | "cup" | "allstar" | "news" | "awards" | "history" | "office";
 export const LEAGUE_VIEWS: LeagueView[] = ["standings", "schedule", "leaders", "playoffs", "cup", "allstar", "news", "awards", "history", "office"];
@@ -36,8 +38,19 @@ interface Props {
 
 export function LeagueTab(props: Props) {
   const { save, view, setView } = props;
+  const list = () =>
+    save.players
+      .filter((p) => p.t >= -1)
+      .map((p) => {
+        const t = save.teams[p.t];
+        return { id: p.id, n: p.n, pos: p.p, ovr: p.ovr, team: t?.ab ?? "Free agent", also: t ? `${fullName(t)} ${t.ab}` : "free agent" };
+      });
   return (
     <div>
+      <PlayerSearch list={list} face={(id) => {
+        const p = save.players.find((x) => x.id === id);
+        return p ? <NbFace p={p} team={save.teams[p.t]} size={34} /> : null;
+      }} stamp={save} openPlayer={props.openPlayer}>
       <NbTabs
         className={ps("ps-tabs-wrap")}
         value={view}
@@ -67,6 +80,7 @@ export function LeagueTab(props: Props) {
         {view === "history" && <History {...props} />}
         {view === "office" && <LeagueOffice save={save} update={props.update} />}
       </div>
+      </PlayerSearch>
     </div>
   );
 }
@@ -84,6 +98,7 @@ function Standings({ save, openTeam }: Props) {
           { v: "1", label: "West" },
         ]}
       />
+      <div className={narrowTable("standings")}>
       <NbSection title={`${CONF_NAME[conf]}ern Conference`}>
         <div className="flex items-center gap-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           <span className="w-5" />
@@ -123,6 +138,7 @@ function Standings({ save, openTeam }: Props) {
           {save.lg.playIn ? "Top six make the playoffs. Seven through ten play in: seven and eight get two chances to win one game, nine and ten must win two." : "Top eight make the playoffs."} Ties go to head-to-head record, then conference record.
         </p>
       </NbSection>
+      </div>
     </div>
   );
 }

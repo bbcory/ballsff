@@ -325,6 +325,8 @@ export interface Stadium {
   group: THREE.Group;
   /** Repaint everything that carries team colors. */
   setKit(kit: Kit): void;
+  /** Make now what these colors will need, while nobody is looking (the slow part of setKit). */
+  readyFor?(kit: Kit): void;
   /** Per-frame life: the ribbons scroll, the crowd sways, and it all brightens on a big play. */
   tick(clock: number, hype: number): void;
   /** Put a word up on the big screens and ribbon boards for a few seconds (TOUCHDOWN, SACK…). */

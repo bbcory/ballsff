@@ -3,7 +3,9 @@
  * the depth chart, and the full roster. Every change goes through the save's depth chart.
  * Dec 2026 redesign: room ranks and needs come from lib/rebuild/insight.ts, money from the league year.
  */
-import { useMemo, useState } from "react";
+import { DEPTH_ASKED, takeWanted } from "./use-arrival";
+import { whySits } from "@/lib/rebuild/newcomer";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, RotateCcw } from "lucide-react";
 import { capHit, fmtMoney, lastSeason } from "@/lib/rebuild/contracts";
 import { autoDepth, FALLBACK, isActive, lineupFrom, lineupWarnings, moveInDepth, outOfPosition, placeInDepth } from "@/lib/rebuild/depth";
@@ -31,7 +33,15 @@ type Update = (fn: (s: RebuildSave) => void) => void;
 
 export function TeamTab({ save, view, setView, update, openPlayer }: { save: RebuildSave; view: TeamView; setView: (v: TeamView) => void; update: Update; openPlayer: (id: string) => void }) {
   // The depth chart opens on the position someone tapped in the lineup.
-  const [depthPos, setDepthPos] = useState<Pos>("QB");
+  const [depthPos, setDepthPos] = useState<Pos>(() => takeWanted() ?? "QB");
+  useEffect(() => {
+    const go = () => {
+      const p = takeWanted();
+      if (p) setDepthPos(p);
+    };
+    window.addEventListener(DEPTH_ASKED, go);
+    return () => window.removeEventListener(DEPTH_ASKED, go);
+  }, []);
   return (
     <div>
       <Tabs
@@ -388,7 +398,7 @@ function DepthView({ save, update, openPlayer, pos, setPos }: { save: RebuildSav
         {warn.map((w) => (
           <div key={w.starter.id} className="rb-alert mb-2 text-sm" data-tone="warn">
             <span className="min-w-0 flex-1">
-              {w.better.n} ({w.better.ovr}) is rated higher than {w.starter.n} ({w.starter.ovr}) but sits behind him.
+              {w.better.n} ({w.better.ovr}) is rated higher than {w.starter.n} ({w.starter.ovr}) but sits behind him.{arcadeOn() ? ` ${whySits(save, pos, w.better.id)}` : ""}
             </span>
           </div>
         ))}

@@ -21,6 +21,26 @@ export function testWire<W extends Wire & { close: () => void }>(wire: W): Wire 
     close: () => wire.close(),
   };
 }
+/**
+ * The stop on what it can cost (Cory, Dec 31: nothing may cost money without asking him again). The service counts messages, and the app
+ * can't see that count without a database change, so each phone is held to so long a day, and a street to two phones. Two phones walking
+ * come to about 50,000 messages an hour.
+ */
+export const CITY_LIMIT = { phones: 2, ms: 40 * 60_000, key: "bb-city-friends-day" } as const;
+export const CITY_OVER = "That's today's 40 minutes with a friend. It's back tomorrow.";
+/** What the other phone shows when this one's time ran out. */
+export const CITY_THEIRS_OVER = "Your friend is out of City time for today.";
+/** Said on the gate's channel as this phone's time runs out, just before it leaves. An older app takes no notice. */
+export const saidOver = (said: unknown): boolean => {
+  const { y, w } = (said ?? {}) as { y?: unknown; w?: unknown };
+  return y === "over" && isSeat(w);
+};
+/** Time used on `day`, from what this phone kept ("day|ms"): another day, or nothing readable, is none. */
+export function usedOn(kept: string | null, day: string): number {
+  const [was, ms] = (kept ?? "").split("|");
+  const n = Number(ms);
+  return was === day && Number.isFinite(n) && n > 0 ? n : 0;
+}
 export const legsChannel = (code: string) => `legs-${code}`;
 
 /** A phone's number in the street, made from its id in the room: it stays when others come and go. */

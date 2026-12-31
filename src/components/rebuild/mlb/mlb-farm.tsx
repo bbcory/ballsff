@@ -1,7 +1,8 @@
 /** Rebuild MLB — Farm: the ladder from rookie ball to the majors, and the July draft. */
+import { portionsOf } from "@/lib/rebuild/portions";
 import { useMemo, useState } from "react";
 import { celebrate } from "../ui";
-import { boardValue, canDraft, draftClass, draftPlayer, myNextPick, onTheClock, runDraft } from "@/lib/rebuild/mlb/draft";
+import { boardValue, canDraft, draftClass, draftPlayer, myNextPick, onTheClock, runDraft, draftSteps } from "@/lib/rebuild/mlb/draft";
 import { draftDue } from "@/lib/rebuild/mlb/flow";
 import { fmtMoney } from "@/lib/rebuild/mlb/money";
 import { rule5Eligible } from "@/lib/rebuild/mlb/offseason";
@@ -63,6 +64,9 @@ function Ladder({ save, openPlayer }: { save: MlbSave; openPlayer: (id: string) 
   );
 }
 
+/** In arcade the computer's picks go one by one with the screen alive between them. */
+const picking = (opts: { auto?: boolean } = {}) => (s: MlbSave) => portionsOf(draftSteps(s, opts), () => (s.draft ? s.draft.at / Math.max(1, s.draft.picks.length) : 1));
+
 function Draft({ save, update, work, busy, openPlayer }: { save: MlbSave; update: Update; work: Work; busy: string | null; openPlayer: (id: string) => void }) {
   const [kind, setKind] = useState<"all" | "bat" | "arm" | "hs" | "col">("all");
   const d = save.draft;
@@ -91,8 +95,8 @@ function Draft({ save, update, work, busy, openPlayer }: { save: MlbSave; update
       ) : (
         <Section title={due ? (mine ? "You're on the clock" : "Draft day") : `Draft day is ${dateLabel(save.day0, keyDays(save.day0).draft)}`}>
           <StatRow cells={[{ label: mine ? "This pick" : "Your next pick", v: next ? next.n : "–", sub: next ? (next.rd ? `Round ${next.rd}` : "Extra pick") : "None left" }, { label: "Slot value", v: next ? fmtMoney(next.slot) : "–" }, { label: "Bonus pool left", v: fmtMoney(Math.max(0, left)), sub: `of ${fmtMoney(d.pool[save.team] ?? 0)}` }]} />
-          {due && !mine && next && <div className="mt-3"><Cta disabled={!!busy} onClick={() => work("Clubs are picking…", (s) => runDraft(s))}>{busy ?? "Go to your pick"}</Cta></div>}
-          {due && !d.done && <Ghost className="mt-2 w-full" disabled={!!busy} onClick={() => work("Your scouts are picking…", (s) => runDraft(s, { auto: true }))}>{busy ?? "Let your scouts make the rest"}</Ghost>}
+          {due && !mine && next && <div className="mt-3"><Cta disabled={!!busy} onClick={() => work("Clubs are picking…", (s) => runDraft(s), picking())}>{busy ?? "Go to your pick"}</Cta></div>}
+          {due && !d.done && <Ghost className="mt-2 w-full" disabled={!!busy} onClick={() => work("Your scouts are picking…", (s) => runDraft(s, { auto: true }), picking({ auto: true }))}>{busy ?? "Let your scouts make the rest"}</Ghost>}
           <Rule>Your pool covers the first ten rounds. High schoolers with a college offer ask for more than their slot; take one and you'll need cheaper signs later.</Rule>
         </Section>
       )}

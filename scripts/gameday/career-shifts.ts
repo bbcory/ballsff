@@ -5,7 +5,7 @@ import { WholeThumb } from "../../src/lib/rebuild/nba/play/bot";
 import { CareerGame } from "../../src/lib/career/nba/engine/game";
 import { clockText, whenText } from "../../src/lib/career/nba/engine/shifts";
 const [seed, share, starter, thumb] = [Number(process.argv[2] ?? 11), Number(process.argv[3] ?? 0.6), process.argv[4] !== "0", (process.argv[5] ?? "ordinary") as "ordinary"];
-const g = new CareerGame(askFor("full", seed, { role: { starter, share } }), { arcade: true, shifts: true, flow: true, plays: true, stunts: true });
+const g = new CareerGame(askFor("full", seed, { role: { starter, share } }), { arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true });
 const rng = makeRng(seed);
 console.log(`plan ${g.coach!.minutes()} min`);
 while (g.carry()) {

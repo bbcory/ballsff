@@ -10,6 +10,7 @@
  * A few underpaid stars hold out each season (a holdout doesn't play), and a
  * few unhappy players ask to be traded. AI teams settle theirs on their own.
  */
+import { arcadeOn } from "./arcade";
 import { makeRng, mixSeed } from "../games/rng";
 import { capHit, fmtMoney, lastSeason, marketApy, capScale } from "./contracts";
 import { defaultTerms, marketAsk, signTo } from "./market";
@@ -221,7 +222,7 @@ export function startHoldouts(save: RebuildSave): Player[] {
       big: p.ovr >= 88 ? 1 : undefined,
       t: [p.t],
       p: [p.id],
-      txt: say(save, `ho:${p.id}`, ["{n} is holding out from the {team}, looking for a new deal.", "No {n} at {team} practice: the {pos} wants to be paid like a {pos} his level.", "{n} skips the start of the season as his contract standoff with the {team} drags on."], { n: p.n, team: save.teams[p.t]?.nick ?? "", pos: p.p }),
+      txt: say(save, `ho:${p.id}`, ["{n} is holding out from the {team}, looking for a new deal.", arcadeOn() ? "No {n} at {team} practice: the {pos} wants the money others at his level make." : "No {n} at {team} practice: the {pos} wants to be paid like a {pos} his level.", "{n} skips the start of the season as his contract standoff with the {team} drags on."], { n: p.n, team: save.teams[p.t]?.nick ?? "", pos: p.p }),
     });
   }
   return out;

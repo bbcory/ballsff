@@ -20,7 +20,7 @@ export function backGame(save: any, id: string, g: number, rated = 97, pos = "RB
   const first = done ? t.start(done, 17) : null, card = Number(process.env["CARD"] ?? 95), part = Math.max(0, Math.min(1, (card - 60) / 35));
   const now: any = done ? Object.fromEntries(Object.entries(done.ceil as Record<string, number>).map(([k, v]) => [k, Math.round((first[k] ?? v) + (v - (first[k] ?? v)) * part)])) : Object.fromEntries(Object.keys(t.start(t.starters[0].build, 27)).map((k) => [k, rated]));
   const player: any = { id: "me-1", first: "T", last: "P", num: "7", town: "", origin: "", sport: "nfl", pos, age: 27, body: build.body, ceil: done ? done.ceil : now, now, ...(done ? { open: true, norm, base: Math.min(openNorm(t, t.start(done, 17)), norm - 1) } : {}), part: {}, points: 0, breaks: 0, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "short", color: "#111" } }, sig: null, badges: {}, loadouts: [[]], loadout: 0, pie: { ...(build as any).pie, open: true, main: id } };
-  const s = new CareerSession({ sport: "nfl", mode: "full", level: "pro", seed: 100 + g, player, us: side(g % 32), them: side((g * 7 + 5) % 32), home: true, role: { starter: true, share: 1 }, trust: 70, chem: 70 } as any);
+  const s = new CareerSession({ sport: "nfl", mode: "full", level: "pro", seed: 100 + g, player, us: side(g % 32), them: side((g * 7 + 5) % 32), home: true, role: { starter: true, share: 1 }, trust: 70, chem: 70 } as any, { guess: true });
   s.arcade = [0, 0];
   if (s.sig?.id !== id) throw new Error(`takeover is ${s.sig?.id}, not ${id}`);
   return s;

@@ -51,7 +51,7 @@ export async function freshCuts(host: HTMLElement, out: (me?: { hair: string; be
 const shell = document.createElement("div");
 shell.style.cssText = "position:fixed;inset:0;z-index:30;background:#1b120f;font:600 14px system-ui,sans-serif;color:#fff;touch-action:none";
 const sh = shell.attachShadow({ mode: "open" });
-sh.innerHTML = `<style>${CSS}</style><div id="room"><canvas></canvas><div id="say" role="status"></div><button id="out" style="${OUT_CSS}">${OUT}</button><div id="bar"><div class="row" id="cuts" role="group" aria-label="Cuts"></div><div class="row" id="beards" role="group" aria-label="Beards"></div></div></div>`;
+sh.innerHTML = `<style>${CSS}</style><div id="room"><canvas></canvas><div id="say" role="status"></div><button id="out" style="${OUT_CSS}">${OUT}</button><button id="putback" style="${OUT_CSS};left:calc(env(safe-area-inset-left) + 120px);display:none">Put it back</button><div id="bar"><div class="row" id="cuts" role="group" aria-label="Cuts"></div><div class="row" id="beards" role="group" aria-label="Beards"></div></div></div>`;
 host.append(shell);
 const cover = roomCover(sh.getElementById("room")!);
 const off = new AbortController();
@@ -350,13 +350,14 @@ const stand = (to: number) => new Promise<void>((ok) => {
   };
   go();
 });
-/** He has sat for a cut on this visit. */
+/** He has sat for a cut on this visit: from then he leaves by "Keep it" or "Put it back". */
 let fresh = false;
 async function put(kind: "hair" | "beard", id: string) {
   if (busy || me[kind] === id) return;
   busy = true;
   me[kind] = id;
   cut = fresh = true;
+  choose();
   press();
   speak("");
   await stand(-1.3);
@@ -443,7 +444,17 @@ const press = () => sh.querySelectorAll<HTMLButtonElement>("#bar button").forEac
 row("cuts", CUTS, "hair", pictures.map((p) => p.c));
 row("beards", CHIN, "beard");
 press();
+/** After a cut: keep it, or leave with the head he sat down with. */
+function choose(): void {
+  sh.getElementById("out")!.textContent = "Keep it";
+  sh.getElementById("putback")!.style.display = "";
+}
 let going = false;
+sh.getElementById("putback")!.addEventListener("click", () => {
+  if (going) return;
+  going = true;
+  out(undefined);
+});
 sh.getElementById("out")!.addEventListener("click", () => {
   if (going) return;
   // (Said only after a cut: anything said has him dressed anew on the street, which holds the game.)
@@ -489,7 +500,7 @@ await roomShaders(r, scene, camera, false);
   r.setScissorTest(false);
 }
 // A scene of his career first: the room's own buttons come when it is over.
-const own = [sh.getElementById("bar")!, sh.getElementById("out")!];
+const own = [sh.getElementById("bar")!, sh.getElementById("out")!, sh.getElementById("putback")!];
 const show = (on: boolean) => own.forEach((e) => ((e.style.opacity = on ? "1" : "0"), (e.style.pointerEvents = on ? "auto" : "none"), (e.style.visibility = on ? "" : "hidden"), (e.style.transition = on ? "opacity .4s" : "none")));
 if (tale) show(false);
 const told = tale ? new CutsTale({

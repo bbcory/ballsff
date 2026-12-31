@@ -14,6 +14,7 @@ import { isHurt, rosterOf, type NbaSave } from "@/lib/rebuild/nba/save";
 import { systemOf } from "@/lib/rebuild/nba/systems";
 import { pickLabel } from "@/lib/rebuild/nba/value";
 import { BX, fullName, money, type BoxLine } from "@/lib/rebuild/nba/types";
+import { narrowTable } from "./narrow-tables";
 
 const sum = (lines: BoxLine[], i: number) => lines.reduce((s, l) => s + (l[i] ?? 0), 0);
 
@@ -103,6 +104,7 @@ export function BoxSheet({ save, id, onClose, openPlayer }: { save: NbaSave; id:
             ]}
           />
         </div>
+        <div className={narrowTable("box")}>
         <NbSection title={fullName(team)}>
           <div className="flex items-center gap-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             <span className="min-w-0 flex-1">Player</span>
@@ -140,6 +142,7 @@ export function BoxSheet({ save, id, onClose, openPlayer }: { save: NbaSave; id:
           </ul>
           <p className="mt-1.5 text-[11px] text-muted-foreground">Starters in bold. Steals, blocks and turnovers are on each player's page.</p>
         </NbSection>
+        </div>
       </Sheet>
     </div>
   );

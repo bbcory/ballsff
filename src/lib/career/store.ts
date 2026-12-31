@@ -3,6 +3,8 @@ import type { CareerSave, CareerSport } from "./contract";
 import { SLOTS, type Kit } from "./core";
 
 export interface CareerCard {
+  /** What is waiting, by id: the card counts only what is new since his last visit (lib/back-after.ts). */
+  queue?: string[];
   sport: CareerSport;
   slot: number;
   name: string;
@@ -11,6 +13,8 @@ export interface CareerCard {
   ovr: number;
   team: string;
   ab: string;
+  /** The next game on his list, when there is one. Cards saved before Dec 31 get it at their next save. */
+  next?: string;
   c: string;
   c2: string;
   when: string;
@@ -64,7 +68,9 @@ export async function loadCareer(sport: CareerSport, slot: number): Promise<Care
 export function cardOf(k: Kit, s: CareerSave, ovr: number): CareerCard {
   const p = s.player;
   const c = k.world.card(s.world, p);
-  return { sport: s.sport, slot: s.slot, name: `${p.first} ${p.last}`, num: p.num, pos: p.pos, ovr, ...c, waiting: s.story.queue.length, updated: s.updated };
+  // His next game, said after the week ("Week 4, at Clemson"), for Gameday Home.
+  const next = k.world.now(s.world, p).todos.find((t) => t.kind === "game")?.title.replace(": ", ", ");
+  return { sport: s.sport, slot: s.slot, name: `${p.first} ${p.last}`, num: p.num, pos: p.pos, ovr, ...c, ...(next ? { next } : {}), waiting: s.story.queue.length, queue: s.story.queue.map((q) => q.id), updated: s.updated };
 }
 /** The save and its card go in together or not at all. */
 export async function writeCareer(s: CareerSave, card: CareerCard): Promise<void> {

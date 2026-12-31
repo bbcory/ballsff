@@ -17,7 +17,7 @@ export function Difficulty({ n }: { n: number }) {
   );
 }
 
-export function TeamPreview({ save, team, saving, onClose, onStart }: { save: RebuildSave; team: number; saving: boolean; onClose: () => void; onStart: () => void }) {
+export function TeamPreview({ save, team, saving, onClose, onStart, change }: { save: RebuildSave; team: number; saving: boolean; onClose: () => void; onStart: () => void; /** He came here with a team picked. */ change?: boolean }) {
   const t = save.teams[team];
   const roster = rosterOf(save, team).filter((p) => p.st === "act");
   const stars = [...roster].sort((a, b) => b.ovr - a.ovr).slice(0, 6);
@@ -66,6 +66,11 @@ export function TeamPreview({ save, team, saving, onClose, onStart }: { save: Re
         <button type="button" disabled={saving} onClick={onStart} className="ps-cta mt-3 h-12 w-full shrink-0 bg-primary font-semibold text-primary-foreground disabled:opacity-60">
           {saving ? "Setting up…" : `Take the ${t.nick} job`}
         </button>
+        {change && (
+          <button type="button" onClick={onClose} className="mt-1 h-11 w-full shrink-0 text-sm font-semibold text-muted-foreground">
+            Change team
+          </button>
+        )}
       </div>
     </div>
   );

@@ -2,7 +2,9 @@
  * Career · Basketball world — senior year of high school: five games with scouts in the gym, a star rating that moves
  * with how he plays, offers from real schools that need his position, visits, a top three and signing day.
  */
+import { lifeOn, MADE_UP, schoolFacts, withTiles } from "../../school-life";
 import { EARN, earnedOf, earning, roleTonight } from "./minutes";
+import { winJobNew } from "./win-job";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { clamp, NPOS, type NPos } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
@@ -192,6 +194,21 @@ export function didLine(pos: NPos, s: Record<string, number>, won: boolean, q: n
   const got = each.reduce((n, x, i) => n + COUNTS[i]! * clamp(((i === 5 ? -1 : 1) * (x - u[i]![0])) / u[i]![1], -2, 2), 0) / 6 + (won ? WON : -WON);
   return Math.round((sim ? 0.17 + 0.25 * got : got + THUMB * q) * 1000) / 1000;
 }
+/** What the scouts say after a night, naming the thing in his box score that counted most (or, on a bad one, what they missed). */
+export function scoutLine(pos: NPos, s: Record<string, number>, won: boolean, sim: boolean): string {
+  const v = (k: string) => s[k] ?? 0, u = (sim ? SIMMED : BY_HAND)[pos], n = (x: number, one: string) => `${x} ${x === 1 ? one : `${one}s`}`;
+  const items: [number, number, string, string][] = [
+    [0, v("pts"), n(v("pts"), "point"), "points"],
+    [1, v("fga") ? v("fgm") / v("fga") : u[1]![0], `${v("fgm")}-for-${v("fga")} shooting`, "made shots"],
+    [2, v("ast"), n(v("ast"), "assist"), "passing"],
+    [3, v("reb"), n(v("reb"), "rebound"), "rebounding"],
+    [4, v("stl") + v("blk"), n(v("stl") + v("blk"), "stop"), "defense"],
+  ];
+  const by = items.map(([i, x, said, want]) => ({ z: (COUNTS[i]! * (x - u[i]![0])) / u[i]![1], x, said, want })).sort((a, b) => b.z - a.z);
+  const best = by[0]!;
+  if (best.z > 0.25 && best.x > 0) return `Scouts liked your ${best.said}.`;
+  return won ? "Scouts liked that you won. They'd like to see more of you in the box score." : `Scouts wanted more ${by.at(-1)!.want} from you.`;
+}
 /**
  * His recruit score from every night so far: from the third on the worst one is forgiven, and the rest are averaged. Under 0.016 is two stars,
  * to 0.304 three, to 0.455 four, above it five (a fifth of played seasons are two, two fifths three, a fifth each four and five). The first
@@ -275,22 +292,25 @@ export function hsTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
         title: !hs.visits ? "Take your visits" : `${left} visit${left === 1 ? "" : "s"} left`,
         note: left > 1 ? `See a campus, meet the coach, hear where you'd stand. Tap up to ${left}.` : "See a campus, meet the coach, hear where you'd stand.",
         ...(left > 1 ? { many: { n: left, go: "Go and visit", also: "done" } } : {}),
-        options: [...open.slice(0, offersNba() ? undefined : 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }],
+        options: lifeTiles(w, [...open.slice(0, offersNba() ? undefined : 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }]),
       },
     ];
   }
   if (hs.step === "signed") return [{ id: "campus", kind: "advance", title: `Leave for ${SCHOOLS[hs.going!]!.name}`, note: "One summer, two bags, and a room you share with somebody you haven't met." }];
-  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: "The rest hear it from a post.", ...(Math.min(3, hs.offers.length) - hs.top3.length > 1 ? { many: { n: Math.min(3, hs.offers.length) - hs.top3.length, go: "These are my three" } } : {}), options: sorted(hs).filter((o) => !hs.top3.includes(o.s)).sort((a, b) => (b.visited ?? 0) - (a.visited ?? 0)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
-  return [{ id: "sign", kind: "decision", title: "Signing day", note: "One hat on the table. Everybody's watching.", options: hs.top3.map((s) => hs.offers.find((o) => o.s === s)!).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
+  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: `The rest hear it from a post.${lifeOn(w) ? ` ${MADE_UP}` : ""}`, ...(Math.min(3, hs.offers.length) - hs.top3.length > 1 ? { many: { n: Math.min(3, hs.offers.length) - hs.top3.length, go: "These are my three" } } : {}), options: lifeTiles(w, sorted(hs).filter((o) => !hs.top3.includes(o.s)).sort((a, b) => (b.visited ?? 0) - (a.visited ?? 0)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) }))) }];
+  return [{ id: "sign", kind: "decision", title: "Signing day", note: `One hat on the table. Everybody's watching.${lifeOn(w) ? ` ${MADE_UP}` : ""}`, options: lifeTiles(w, hs.top3.map((s) => hs.offers.find((o) => o.s === s)!).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) }))) }];
 }
 const sorted = (hs: HsState) => [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr);
 const SAY = { start: "promised you a starting spot", minutes: "promised you minutes from day one", develop: "promised to build your game before the wins" };
+/** The four numbers on each school, for careers that have them. */
+const lifeTiles = <T extends { id: string }>(w: HoopsWorld, options: T[]) => (lifeOn(w) ? withTiles(options, (id) => (SCHOOLS[Number(id)] ? schoolFacts("nba", w.seed, SCHOOLS[Number(id)]!.ab, SCHOOLS[Number(id)]!.pr) : undefined)) : options);
 export function offerLine(w: HoopsWorld, o: Offer): string {
   const role = { start: "You'd start", rotation: "You'd be in the rotation", earn: "You'd have to win minutes" }[o.role];
   const c = coachAt(w.seed, o.s, w.season + 1);
   // (A coach who promised him minutes or a start: "You'd have to win minutes" beside it would say the opposite.)
   const lead = o.role === "earn" && (o.say === "minutes" || o.say === "start") ? "" : `${role}. `;
-  return `${lead}${CONFS[SCHOOLS[o.s]!.conf]!.short}. ${o.say ? `${c.n} ${SAY[o.say]}.` : STYLE_TEXT[c.style]}`;
+  const note = `${lead}${CONFS[SCHOOLS[o.s]!.conf]!.short}. ${o.say ? `${c.n} ${SAY[o.say]}.` : STYLE_TEXT[c.style]}`;
+  return note;
 }
 
 /**
@@ -390,6 +410,7 @@ export function hsAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { opt
   if (todo === "sign" && o) {
     hs.step = "signed";
     hs.going = o.s;
+    if (winJobNew()) w.job = true;
     log.fact("commit", SCHOOLS[o.s]!.name, `Signed with ${SCHOOLS[o.s]!.name}`);
     log.note(`You're going to ${SCHOOLS[o.s]!.name}.`);
     fans(w, log, 1.1 + SCHOOLS[o.s]!.pr / 160);
@@ -417,6 +438,7 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
     const nights = (w.prospect ??= { nights: [] }).nights;
     nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length } : night);
     hs.rs = Math.max(hs.floor ?? 0, rsNights(nights));
+    log.note(scoutLine(p.pos as NPos, r.stats, r.won, r.mode === "sim"));
   } else if (isOpen(w)) {
     const night = nightOf("nba", p.pos, r, GROWTH.hand);
     (w.prospect ??= { nights: [] }).nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length } : night);

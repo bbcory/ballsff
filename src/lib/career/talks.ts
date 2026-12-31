@@ -4,9 +4,13 @@
  * reloading changes nothing. Money is in thousands of dollars.
  */
 import { dollars } from "./deal";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 
 /** The switch: on, a contract in the new look is talked over (football; basketball is not wired yet). */
 export const TALKS = { on: true };
+/** The agent is some use at the table (352): he says how far each club can go. New look only. */
+export const AGENT_READ = { on: true };
+export const agentReadOn = () => AGENT_READ.on && arcadeOn();
 
 export interface Terms {
   years: number;
@@ -23,6 +27,10 @@ export interface Rules {
   /** The most that can be guaranteed, as a share of all of it. */
   gtdMax: number;
   step: number;
+  /** A club that needs him this much or more never pulls its offer (0.6 when left out). */
+  keen?: number;
+  /** What his agent asks, against the offer, of a club with little choice (1.12 when left out). */
+  asks?: number;
 }
 export interface Club {
   t: number;
@@ -35,6 +43,10 @@ export interface Club {
   /** Where he would stand on their chart, from 1. */
   standing: number;
   pitch?: "tag" | "option" | "two-way";
+  /** The most the league's money rules let this club pay him a year, when that is under the most anybody can. */
+  most?: number;
+  /** And the longest deal they let it give, in years. */
+  longest?: number;
 }
 export interface Facts {
   seed: number;
@@ -53,6 +65,8 @@ export interface Facts {
   clubs: Club[];
   /** Who would call if somebody of theirs got hurt while he waited. */
   reserve?: Club[];
+  /** The agent's own word on each offer. `close`: the honest one, who is rarely far off. */
+  scout?: "close" | "rough";
 }
 export type Act =
   | { do: "take" | "turnDown"; t: number }
@@ -74,6 +88,8 @@ export interface Offer {
   note?: string;
   roundsLeft: number;
   suggested: Terms & { say: string };
+  /** What the agent has heard about how far they can go. */
+  heard?: string;
 }
 export interface Table {
   offers: Offer[];
@@ -124,7 +140,11 @@ interface Seat {
   firm: boolean;
   patience: number;
   final: boolean;
+  /** Already at the most the money rules let this club pay: there is nothing left to give. */
+  top?: true;
 }
+
+const TOPPED = "That's all the rules let us pay.";
 
 function legal(x: Terms, rules: Rules): Terms {
   const years = clamp(Math.round(x.years), rules.years[0], rules.years[1]);
@@ -151,7 +171,11 @@ function leverage(f: Facts): number {
   return 1;
 }
 
-function seatOf(f: Facts, rules: Rules, club: Club, cut: number): Seat {
+/** The rules as they stand for one club: it can't go past what it may pay. */
+const within = (rules: Rules, club: Club): Rules => ({ ...rules, max: Math.max(rules.min, Math.min(rules.max, club.most ?? rules.max)), years: [rules.years[0], Math.max(rules.years[0], Math.min(rules.years[1], club.longest ?? rules.years[1]))] });
+
+function seatOf(f: Facts, all: Rules, club: Club, cut: number): Seat {
+  const rules = within(all, club);
   const h = (w: string) => hash(f.seed, w, club.t);
   const rookie = rules.kind === "rookie";
   const worth =
@@ -164,7 +188,9 @@ function seatOf(f: Facts, rules: Rules, club: Club, cut: number): Seat {
   const perYear = rookie ? f.price : worth * cut;
   const base = legal({ years, perYear, guaranteed: 0 }, rules);
   const terms = legal({ ...base, guaranteed: base.years * base.perYear * f.share }, rules);
-  const firm = rookie || h("firm") < 0.12 + 0.3 * (1 - club.need);
+  // (Within a step of it counts: the offer is in steps, the ceiling is not.)
+  const top = !rookie && club.most !== undefined && rules.max - terms.perYear < rules.step;
+  const firm = rookie || top || h("firm") < 0.12 + 0.3 * (1 - club.need);
   const give = rookie
     ? 0
     : firm
@@ -174,10 +200,11 @@ function seatOf(f: Facts, rules: Rules, club: Club, cut: number): Seat {
   return {
     club,
     terms,
-    limit: terms.perYear * (1 + give),
+    limit: Math.min(rules.max, terms.perYear * (1 + give)),
     firm,
     patience: rookie ? 0 : patience,
     final: rookie,
+    ...(top ? { top: true as const } : {}),
   };
 }
 
@@ -226,11 +253,12 @@ function handOf(f: Facts, seats: Seat[], waited: number): Table["hand"] {
 }
 
 function suggest(s: Seat, rules: Rules): Offer["suggested"] {
+  if (s.top) return { ...s.terms, say: "That's all the rules let them pay." };
   const want = legal(
     {
       years: s.terms.years,
       // (A club with little choice can be asked for more, and his agent knows it.)
-      perYear: s.terms.perYear * (s.firm ? 1.02 : short(s.club) ? 1.12 : 1.05),
+      perYear: s.terms.perYear * (s.firm ? 1.02 : short(s.club) ? (rules.asks ?? 1.12) : 1.05),
       guaranteed: s.terms.guaranteed,
     },
     rules,
@@ -245,6 +273,15 @@ function suggest(s: Seat, rules: Rules): Offer["suggested"] {
 
 const signedSay = (name: string, x: Terms) =>
   `Signed with ${name}: ${x.years} ${x.years === 1 ? "year" : "years"}, ${dollars(x.perYear)} a year, ${dollars(x.guaranteed)} guaranteed.`;
+
+/** What the agent has heard: their limit, give or take. The honest one is rarely out by more than a little. */
+function heardOf(f: Facts, rules: Rules, s: Seat): string {
+  if (s.final) return "That's their number now. Take it or leave it.";
+  const off = (hash(f.seed, "heard", s.club.t) - 0.5) * 2 * (f.scout === "close" ? 0.015 : 0.07);
+  const at = clamp(round(s.limit * (1 + off), rules.step), rules.min, rules.max);
+  if (at <= s.terms.perYear * 1.015) return f.scout === "close" ? "I've asked around. There's nothing more in it." : "I don't think there's more in it. I could be wrong.";
+  return f.scout === "close" ? `I've asked around. They can get to about ${dollars(at)} a year. I'd stop there.` : `My guess is they can get near ${dollars(at)} a year. Don't hold me to it.`;
+}
 
 /** The table as it stands after `acts`. The same facts, rules and acts give the same table. */
 export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
@@ -263,7 +300,7 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
     let outcome: Outcome;
     if (r <= 1) {
       outcome = "met";
-      s.terms = x;
+      s.terms = legal(x, within(rules, s.club));
       s.final = true;
       s.patience = 0;
     } else if (r <= 1.1) {
@@ -293,9 +330,18 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
       outcome = "held";
       s.patience -= 2;
     }
-    if (s.patience <= 0 && outcome !== "met") {
+    // (At their ceiling: they never "come up" by nothing, and they don't walk over a number they would pay if they could.)
+    const stuck = s.top === true && outcome !== "met";
+    // (Rounded away to nothing: that is not coming up.)
+    if (outcome === "moved" && s.terms.perYear === before.perYear && s.terms.years === before.years && s.terms.guaranteed === before.guaranteed) outcome = "held";
+    if (stuck) {
+      outcome = "held";
+      s.terms = before;
+      s.final = true;
+    }
+    if (s.patience <= 0 && outcome !== "met" && !stuck) {
       // (Far over, and they have other choices: it is gone. Otherwise it is their last offer.)
-      if (r > 1.1 && s.club.need < 0.6) {
+      if (r > 1.1 && s.club.need < (rules.keen ?? 0.6)) {
         outcome = "pulled";
         seats = seats.filter((o) => o !== s);
       }
@@ -305,7 +351,7 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
     answer = {
       t: s.club.t,
       outcome,
-      say: SAY[outcome][Math.floor(hash(f.seed, "say", s.club.t, outcome) * 2)]!,
+      say: stuck ? TOPPED : SAY[outcome][Math.floor(hash(f.seed, "say", s.club.t, outcome) * 2)]!,
     };
   };
   for (const [i, a] of acts.entries()) {
@@ -353,7 +399,8 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
             },
             rules,
           );
-          keen.limit = Math.max(keen.limit * HURT_PAYS, keen.terms.perYear);
+          keen.terms = legal(keen.terms, within(rules, keen.club));
+          keen.limit = Math.min(within(rules, keen.club).max, Math.max(keen.limit * HURT_PAYS, keen.terms.perYear));
         }
         const t = spare?.t ?? keen?.club.t;
         if (t !== undefined)
@@ -403,6 +450,7 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
         : {}),
     roundsLeft: s.final ? 0 : Math.max(0, s.patience),
     suggested: suggest(s, rules),
+    ...(f.scout && rules.kind !== "rookie" ? { heard: heardOf(f, rules, s) } : {}),
   }));
   const ways: Table["ways"] =
     signed || offers.length

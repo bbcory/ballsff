@@ -22,7 +22,7 @@ export function lastLeft(): Left | null {
 }
 export function leaveAt(hour: number): void {
   try {
-    localStorage.setItem(KEPT, JSON.stringify({ hour: +hour.toFixed(3), at: Date.now() }));
+    localStorage.setItem(KEPT, JSON.stringify({ hour: +hour.toFixed(3) % 24, at: Date.now() }));
   } catch {
     // (A phone that keeps nothing: next time its own clock says.)
   }

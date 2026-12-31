@@ -16,6 +16,7 @@
  *
  * Pure and seeded: the same ask and the same thumbs give the same game.
  */
+import { called } from "@/lib/rebuild/called";
 import { sitFirst } from "../tale/floor";
 import type { GameAsk, GameResult, Level } from "../../contract";
 import { mixSeed } from "@/lib/games/rng";
@@ -62,6 +63,15 @@ export interface Stretch {
 }
 
 export interface GameTune {
+  /** Free throws by hand go by the man's free-throw rating (rebuild/nba/play/sim.ts `byFt`). */
+  byFt?: boolean;
+  /**
+   * Set with a new game in the new look: the late-game coaching, passes to the man pointed at, the harder defense and whole minutes. A kept game
+   * without it plays on as it was begun.
+   */
+  sharp?: boolean;
+  /** Set with a new game since gold free throws by hand always go in (rebuild/nba/play/ft-line.ts). A kept game without it finishes by the old ones. */
+  gold?: boolean;
   /** Steps added to his timing windows (difficulty), and make chance given to the other team. */
   ease?: number;
   cpu?: number;
@@ -141,7 +151,7 @@ export const TIMEOUTS: Record<Level, number> = { hs: 5, college: 4, pro: 7 };
 export const SEEN_TIMEOUTS = 3;
 /** What each look costs him while a defense keys on him, every shift being his (make chance). */
 const KEYED: Record<Level, number> = { hs: 0.2, college: 0.18, pro: 0.18 };
-const last = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const last = (n: string) => called(n, (x) => x.split(" ").slice(1).join(" ") || x);
 /** The plan has others finish it: he is told so, never that he is resting. */
 const NIGHT: Out = { k: "rest", text: "That's your night. Others finish this one. Earn more minutes and it's you." };
 
@@ -167,6 +177,17 @@ const MARK = 2400;
 const FRESH = ["ask", "tune", "players", "log", "inside"];
 /** What of this class a night carries from one stretch to the next. */
 const CARRIED = ["byHand", "big", "next", "tripAt", "opened", "trips", "stretches", "holdUntil", "seenTo", "lastTo", "outWhy", "skip", "cameOn", "rode", "sat", "satPlain", "handed", "tap", "wary"] as const;
+
+/** Harder defense on his player (155), new look only. */
+export const HARDER = { on: true, /** How much harder by level. */ level: { hs: 0, college: 0.1, pro: -0.17 }, /** How many of the teams' points apart it takes to move it the whole way: bigger = opponents differ less. */ span: { hs: 16, college: 16, pro: 40 } };
+/**
+ * How hard the other team works him, 0.2…1: by the two teams, not by how good he is (a strong team works him hard whoever he is),
+ * set by level so a star's points come out right (`HARDER.level`).
+ */
+/** A guard against a team about as good as his or better gets their best defender (rebuild/nba/play/stopper.ts). His own team's number counts him, so "as good" is a little under it. */
+export const STRONG = -2;
+const stopped = (ask: GameAsk): boolean => ask.player.pos !== "C" && ask.player.pos !== "PF" && ask.them.ovr - ask.us.ovr >= STRONG;
+const toughness = (ask: GameAsk): number => clamp(0.55 + (ask.them.ovr - ask.us.ovr) / HARDER.span[ask.level] + HARDER.level[ask.level], 0.2, 1);
 
 export class CareerGame {
   readonly log: NightLog = [];
@@ -343,6 +364,7 @@ export class CareerGame {
   /** Arcade: what tonight can tell the story (told.ts). Read-only on the game. */
   readonly told = new Told();
   private noteSaid = false;
+  private stopperSaid = false;
   /** Arcade: how careful the other team has become around his hands. */
   private wary = 0;
   /** Arcade: his takeover meter and what was left of a lit one when he last sat. It waits for him on the bench. */
@@ -396,7 +418,7 @@ export class CareerGame {
     home.slow = lv.slow;
     this.plen = (lv.mins / 4) * 60;
     const shifts = !!tune.shifts && ask.mode === "full";
-    this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins, ...schoolRules(ask), ...(shifts ? { log: true } : {}) });
+    this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins, ...schoolRules(ask), ...(shifts ? { log: true } : {}), ...(tune.arcade && tune.sharp ? { whole: true } : {}) });
     // How fast a man of his rating scores among these (the same line the coach's targets come from), and a third more.
     // (In college, and for a center, his man is up on him sooner.)
     const tight = ask.level === "college" || ask.player.pos === "C";
@@ -770,6 +792,7 @@ export class CareerGame {
     this.seenEv = 0;
     this.mark = { total: this.grader.total, plays: this.grader.plays, notes: this.grader.notes.length, left: e.left, legs: 1 };
     const cpu = this.tune.cpu ?? 0;
+    const sharp = !!this.tune.arcade && !!this.tune.sharp;
     this.hoop = new HoopSim({
       seed: mixSeed(mixSeed(this.ask.seed, "career-stretch"), e.n),
       off: [],
@@ -778,10 +801,12 @@ export class CareerGame {
       quarter: this.plen / 60,
       human: this.side === 0 ? [true, false] : [false, true],
       ease: this.tune.ease ?? 0,
+      ...(this.tune.byFt ? { byFt: true } : {}),
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
-      ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}), ...(this.tune.guard ? { guard: true } : {}), ...(this.tune.thief ? { thief: this.tune.thief } : {}) } } : {}),
-      career: { team: this.side, id: this.id, ...(this.eng.foulOut ? { foulOut: this.eng.foulOut } : {}), level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], boards: this.byHand.orb + this.byHand.drb, ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
+      ...(sharp ? { lateWise: true } : {}),
+      ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, ...(sharp ? { aim: true, ...(this.tune.gold ? {} : { ftOld: true }) } : {}), wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}), ...(this.tune.guard ? { guard: true } : {}), ...(this.tune.thief ? { thief: this.tune.thief } : {}) } } : {}),
+      career: { team: this.side, id: this.id, ...(HARDER.on && sharp ? { tough: toughness(this.ask), post: this.ask.player.pos === "C" || this.ask.player.pos === "PF", stopper: stopped(this.ask) } : {}), ...(this.eng.foulOut ? { foulOut: this.eng.foulOut } : {}), level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], boards: this.byHand.orb + this.byHand.drb, ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);
     if (w.trip) {
@@ -790,6 +815,9 @@ export class CareerGame {
       this.trip = tripState(this.hoop, w.trip);
       if (w.on) this.word = { n: -this.tripAt, text: w.note };
     }
+    // (He sees who has him: a short word over the floor, once a night.)
+    const me = this.hoop.me(), on = me && this.hoop.ents[me.man];
+    if (!this.word && !this.stopperSaid && HARDER.on && sharp && on && stopped(this.ask)) (this.stopperSaid = true), (this.word = { n: -1e6, text: `${on.pl.n}, their best defender, has you` });
     // (The story's own line, "Sunny is in the corner": once, on the first stretch that has nothing else to say.)
     if (!this.word && !this.noteSaid && this.tune.arcade && this.ask.note) (this.noteSaid = true), (this.word = { n: -1e6, text: this.ask.note });
     return true;

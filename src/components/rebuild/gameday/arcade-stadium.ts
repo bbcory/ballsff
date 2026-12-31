@@ -977,6 +977,12 @@ export class Arena {
     this.stadium = {
       group: g,
       setKit: (k) => this.setKit(k),
+      readyFor: (k) => {
+        const t = teamsOf(k);
+        const p = this.pieces(t, homeOf(t.homeName));
+        p.set(), p.posts();
+        for (const [e, sx] of CORNERS) p.arch(e, sx);
+      },
       tick: (clock, hype) => this.tick(clock, hype),
       celebrate: (w, col) => this.celebrate(w, col),
       dispose: () => this.dispose(),
@@ -1230,10 +1236,19 @@ export class Arena {
     if (this.crowd) this.crowd.snap.value = 1;
   }
 
+  /** The solid things in the teams' colors: slow to make, kept for the next time (keep). */
+  private pieces(t: Teams, place: Home) {
+    const house = `${css(t.home)}${css(t.home2)}${css(t.away)}${css(t.near)}${t.homeName}${t.awayName}${t.mark}`;
+    return {
+      house,
+      set: () => keep("set", house, () => standing(t, place)),
+      posts: () => keep("posts", house, () => posts(t)),
+      arch: (e: (typeof CORNERS)[number][0], sx: (typeof CORNERS)[number][1]) => keep(`arch ${e} ${sx}`, house, () => arch(t, e, sx)),
+    };
+  }
   private setKit(kit: Kit) {
     const t = (this.teams = teamsOf(kit));
     this.inWhite = punch(kit.dc);
-    const [h, h2, a] = [css(t.home), css(t.home2), css(t.away)];
     const u = this.ground.uniforms as Record<string, { value: unknown }>;
     (u["uHome"]!.value as THREE.Color).copy(t.home);
     (u["uHome2"]!.value as THREE.Color).copy(t.home2);
@@ -1258,7 +1273,7 @@ export class Arena {
       (u["uMarks"]!.value as THREE.Texture | null)?.dispose();
       u["uMarks"]!.value = glassOnly(picture(paintMarks(t, place.crest), { sharp: 8 }));
     }
-    const house = `${h}${h2}${a}${css(t.near)}${t.homeName}${t.awayName}${t.mark}`;
+    const made = this.pieces(t, place), house = made.house;
     if (house !== this.built || !same) {
       this.built = house;
       this.crowd!.dress(t);
@@ -1279,9 +1294,9 @@ export class Arena {
           m.geometry.dispose();
           (m.material as THREE.Material).dispose();
         }
-      this.set = new THREE.Mesh(geometryOf(keep("set", house, () => standing(t, place))), paint);
+      this.set = new THREE.Mesh(geometryOf(made.set()), paint);
       this.poles = new THREE.Mesh(
-        geometryOf(keep("posts", house, () => posts(t))),
+        geometryOf(made.posts()),
         new THREE.ShaderMaterial({
           vertexShader: PAINT_VERT,
           fragmentShader: POST_FRAG,
@@ -1292,7 +1307,7 @@ export class Arena {
       );
       this.poles.castShadow = true;
       this.arches = CORNERS.map(([e, sx]) => {
-        const m = new THREE.Mesh(geometryOf(keep(`arch ${e} ${sx}`, house, () => arch(t, e, sx))), paint);
+        const m = new THREE.Mesh(geometryOf(made.arch(e, sx)), paint);
         m.frustumCulled = false;
         m.renderOrder = 4;
         const g = new THREE.Group().add(m);

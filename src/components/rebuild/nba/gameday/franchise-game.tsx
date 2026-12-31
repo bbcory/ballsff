@@ -3,13 +3,15 @@
  * them on the same screen as every other game, and the real 48-minute result is booked (lib/rebuild/nba/play/
  * franchise.ts has the rules). Leaving at any point hands the rest to your bench; the game can't be replayed.
  */
+import type { Earlier } from "./half";
+import { AfterShow, Lines } from "./after-show";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NbaSave } from "@/lib/rebuild/nba/save";
 import { userGameToday } from "@/lib/rebuild/nba/season";
 import { bookPlayed, PlayedGame, startPlayed } from "@/lib/rebuild/nba/play/franchise";
 import { BX } from "@/lib/rebuild/nba/types";
 import { lastOf } from "@/lib/rebuild/nba/live";
-import { GameScreen, isPaused, usePause } from "../../gameday/sideways";
+import { GameScreen, isCovered, isPaused, usePause } from "../../gameday/sideways";
 import type { NbaUpdate } from "../use-nba-save";
 import type { CourtKit } from "./court3d";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -39,15 +41,16 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
     if (ref.current) return;
     const g = userGameToday(save);
     let ok = false;
-    update((s) => void (ok = startPlayed(s)));
+    update((s) => void (ok = startPlayed(s, arcadeOn())));
     if (!g || !ok) return onClose();
     const prefs = readHoopPrefs();
     const lv = LEVEL_EASE[prefs.level];
     const home = g.h === save.team;
-    const game = new PlayedGame(save, g, prefs.amount, { ease: lv.ease, lift: home ? [0, lv.cpu] : [lv.cpu, 0], ...(arcadeOn() ? { arcade: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), guard: guardOn() } : {}) });
+    const game = new PlayedGame(save, g, prefs.amount, { ease: lv.ease, lift: home ? [0, lv.cpu] : [lv.cpu, 0], ...(arcadeOn() ? { arcade: true, byFt: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), guard: guardOn() } : {}) });
     kits.current = [kit(save, g.h), kit(save, g.a)];
     ref.current = game;
-    setStage(game.carry() ? "ready" : "final");
+    // (The scene before it has said who plays: at the tip he goes straight in. Later in it the card still says what his bench did.)
+    setStage(!game.carry() ? "final" : isCovered() && game.carried && game.carried.from[0] + game.carried.from[1] === 0 && !game.begun && game.carried.left >= 719 ? "play" : "ready");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -90,9 +93,15 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
       kits: kits.current,
       quiet: true,
       alone: true,
+      // (What the bench did before he came on, so halftime's numbers are the whole half.)
+      before: () =>
+        game.live.sim.sides.map((s) =>
+          s.st.map((r, i) => ({ id: s.inp.pl[i]!.id, n: s.inp.pl[i]!.n, pts: r[BX.pts]!, fgm: r[BX.fgm]!, fga: r[BX.fga]!, tpm: r[BX.tpm]!, tpa: r[BX.tpa]!, orb: r[BX.orb]!, drb: r[BX.drb]!, ast: r[BX.ast]!, stl: r[BX.stl]!, blk: r[BX.blk]! })),
+        ) as [Earlier[], Earlier[]],
       // (The engine has only carried it to his first stretch: nobody has seen its tip.)
       opening: game.carried && game.carried.from[0] + game.carried.from[1] === 0 && !game.begun && booked.current === null ? { key: `${save.seed}:${game.g.id}`, quarter: 720 } : undefined,
       note: "Franchise game",
+      leaving: "Leaving sims the rest of the game, and that result stands.",
       final: () => sim.final(),
       frame(dt) {
         if (stage !== "play" || isPaused()) return;
@@ -150,8 +159,8 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
       }}
     />
   );
-  if (!shown) return <GameScreen className="bg-background text-foreground">{card}</GameScreen>;
-  return <NbaPractice onClose={leave} online={{ ...shown, over: card || undefined, won: stage === "final" && e.sides[0].score > e.sides[1].score }} />;
+  if (!shown) return <GameScreen className="bg-background text-foreground">{stage === "final" ? <AfterShow bare>{card}</AfterShow> : card}</GameScreen>;
+  return <NbaPractice onClose={leave} online={{ ...shown, over: card ? (stage === "final" ? <AfterShow>{card}</AfterShow> : card) : undefined, won: stage === "final" && e.sides[0].score > e.sides[1].score }} />;
 }
 
 function Card({ title, note, home, away, score, tops, over, onGo, onLeave }: { title: string; note?: string | undefined; home: CourtKit; away: CourtKit; score: [number, number]; tops: [string[], string[]]; over: boolean; onGo: () => void; onLeave: () => void }) {
@@ -165,7 +174,7 @@ function Card({ title, note, home, away, score, tops, over, onGo, onLeave }: { t
             <div key={k.ab} className={t ? "text-left" : "text-right"}>
               <div className="truncate text-xs font-bold text-muted-foreground">{k.name}</div>
               <div className={`font-display text-5xl leading-none tabular-nums ${score[t]! >= score[1 - t]! ? "" : "text-muted-foreground"}`}>{score[t]}</div>
-              <div className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{tops[t]!.map((l) => <div key={l} className="truncate">{l}</div>)}</div>
+              <div className="mt-1.5 text-[11px] leading-snug text-muted-foreground"><Lines lines={tops[t]!} /></div>
             </div>
           ))}
         </div>

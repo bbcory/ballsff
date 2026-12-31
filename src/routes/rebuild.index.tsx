@@ -98,7 +98,7 @@ function RebuildApp() {
           onDone={(how, k) => {
             setReplay(false);
             if (how === "franchise") go({ at: "franchise", sport: k, begin: true });
-            else go({ at: "home" });
+            else go(how === "play" ? { at: "gameday", sport: k } : { at: "home" });
           }}
         />
       )}

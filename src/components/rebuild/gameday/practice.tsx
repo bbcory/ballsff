@@ -34,7 +34,7 @@ import { small } from "@/components/rebuild/gameday/small";
 const START = 25;
 const LOOKS: (DefLook | "any")[] = ["any", ...DEF_LOOKS];
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
-const lastName = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const lastName = (n: string) => shownName(n, (x) => x.split(" ").slice(1).join(" ") || x);
 
 interface Tally {
   att: number;
@@ -128,7 +128,7 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
 
   // A fresh down whenever the play, the defense, the spot or the rep changes.
   const { sim, shown } = useMemo(() => {
-    const arc = arcade ? { arcade: startOf(heat.current, side === "o" ? 0 : 1, 1, 1, los) } : {};
+    const arc = arcade ? { guess: true as const, arcade: startOf(heat.current, side === "o" ? 0 : 1, 1, 1, los) } : {};
     if (side === "d") {
       // Their offense, any down and distance; you start as the free safety until you tap someone else.
       const rng = makeRng(freshSeed());

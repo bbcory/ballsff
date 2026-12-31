@@ -3,8 +3,13 @@
  * functions the shared screens call (docs/career/CONTRACT.md). Every function is pure and seeded: the
  * world is copied, changed and handed back, and the same world plus the same action gives the same result.
  */
+import { newBumps } from "@/lib/injuries-more";
+import { newHard, rosterOn } from "../../hard-truths";
+import { newSchools } from "../../school-life";
+import { afterGame, arrive } from "./school-nights";
 import { many } from "@/lib/many";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { decidedGame, jobOpen, MOP_UP, winJobNew } from "./win-job";
 import { fairNight } from "../../fair";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { STARTERS } from "@/lib/rebuild/positions";
@@ -13,6 +18,7 @@ import { bookRows, footballStats } from "../../box";
 import type { CareerPlayer, DraftPick, DraftView, Fact, FootballPos, GameAsk, GameMode, GameResult, MateLine, Now, Person, SeasonLine, SeasonView, Step, Todo, WorldKit } from "../../contract";
 import { ORIGINS as CONTRACT_ORIGINS } from "../../contract";
 import { hofVote as sharedHofVote, legacyOf } from "../../math";
+import { numberFact } from "../../number-choice";
 import { COLLEGE_AWARDS, STARTERS_AT, canDeclare, confOf, closeSeason, collegeCast, collegePlayed, collegeTodos, collegeWithout, collegeYear, isStarter, mustLeave, placeOf, portalOffers, seasonScore, shareAt, tagOf } from "./college";
 import { drillById, drillReward } from "./drills";
 import { climbPick, draftFacts, draftGrade, draftViewOf, enterClass, gradeParts, pickFromGrade, runDraft } from "./draft";
@@ -26,7 +32,7 @@ import { growth } from "../engine/growth";
 import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, offersNew, OPEN, PROSPECT, starsFrom, starsOver, type Night } from "../../prospect";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
-import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, lastCall, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
+import { numberChoice, endSeason, faOffers, lateDeal, lateList, lateNow, smallDeal, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, lastCall, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
 import { talking, talkMin, talkOf } from "./talks";
 import { capScale } from "@/lib/rebuild/contracts";
 import { talk, type Act } from "../../talks";
@@ -84,7 +90,7 @@ function teamOf(w: NflWorld): { name: string; ab: string; c: string; c2: string 
 export function createWorld(input: { player: CareerPlayer; seed: number; year: number }): NflWorld {
   const { player: p, seed, year } = input;
   const o = originOf(p.origin === OPEN && !p.climb ? "" : p.origin);
-  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(arcadeOn() ? { apart: true as const } : {}), ...(p.climb ? { short: true as const } : {}), ...(p.sight ? { sight: true as const } : {}) };
+  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(arcadeOn() ? { apart: true as const } : {}), ...(newSchools() ? { schools: true as const } : {}), ...(newHard() ? { hard: true as const } : {}), ...(newBumps() ? { bumps: true as const } : {}), ...(p.climb ? { short: true as const } : {}), ...(p.sight ? { sight: true as const } : {}) };
   w.hs = createHs(w, p);
   // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
   // people it runs: coaches, the rival on his depth chart, the agent, the general manager and owner, a veteran.
@@ -237,7 +243,7 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     // His guys can be asked to come along, each once.
     if ((w.guys ?? []).some((g) => !g.done && g.kind === "mate")) w.pitch = opt;
     facts.push({ k: "commit", v: opt, t: `Signed with ${school(opt).name}` });
-    if (arcadeOn()) w.came = { stars: hs.stars, offers: hs.offers.length, pulled: [...(hs.pulled ?? [])], ab: opt, walkon: todo === "hs:walkon" };
+    if (arcadeOn()) w.came = { stars: hs.stars, offers: hs.offers.length, pulled: [...(hs.pulled ?? [])], ab: opt, walkon: todo === "hs:walkon", ...(winJobNew() ? { job: true } : {}) };
     if (todo === "hs:walkon") facts.push({ k: "walkon", v: opt, t: `Walked on at ${school(opt).name}` });
   } else if (todo === "hs:campus" && hs.signed) {
     // Freshman year.
@@ -248,6 +254,7 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     // A promise is checked against the room on the day he arrives: it holds only if it was true then.
     const promised = !!hs.promise[ab];
     const col = collegeYear(w, p, ab, year, undefined, promised);
+    if (col.camp) notes.push(col.camp);
     guysToCollege(w, col, notes);
     seatGuys(w, p, col);
     if (promised) col.promise = { what: hs.promise[ab] as string, by: 6 };
@@ -260,6 +267,7 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     if (squad) (w.squads ??= []).push(squad);
     collegeCast(w);
     facts.push({ k: "stage", v: "college", t: `Freshman at ${school(ab).name}` });
+    arrive(w, ab, col, notes);
     facts.push({ k: "depth", v: placeOf(col, p), t: `${ord(placeOf(col, p))} on the depth chart` });
     notes.push(isStarter(col, p) ? "You're starting from day one." : promised ? `You're ${ord(placeOf(col, p))} on the depth chart, right behind the starter${(STARTERS_AT[p.pos] ?? 1) > 1 ? "s" : ""}, as they told you. Win the job.` : `You're ${ord(placeOf(col, p))} on the depth chart. Nobody is holding a spot for you here. Win one.`);
     player.age = p.age + 1;
@@ -350,11 +358,13 @@ function nextCollegeYear(w: NflWorld, p: CareerPlayer, ab: string, facts: Fact[]
   guysCollegeSeason(w, prev, notes);
   w.year = year;
   const col = collegeYear(w, p, ab, year, prev);
+  if (col.camp) notes.push(col.camp);
   if (ab !== prev.ab) guysOnTransfer(w, ab);
   seatGuys(w, p, col);
   if (ab !== prev.ab) col.coach.trust = 48;
   w.col = col;
   collegeCast(w);
+  if (ab !== prev.ab) arrive(w, ab, col, notes);
   if (ab === prev.ab) facts.push({ k: "stay", t: `Back at ${school(ab).name} for year ${col.years + 1}` });
   if (w.short && ab === prev.ab && prev.played >= 1) notes.push("The whole town knows your name now. The story goes on at the draft.");
   facts.push({ k: "depth", v: placeOf(col, p), t: `${ord(placeOf(col, p))} on the depth chart going into the season` });
@@ -390,7 +400,7 @@ function buildLeague(w: NflWorld, p: CareerPlayer, notes: string[]) {
   }
   // His draft is the spring after his last college fall, never before the league's next real draft.
   const draftYear = Math.max(firstDraft(pack), w.year);
-  const league = makeLeague(pack, w.seed, draftYear);
+  const league = makeLeague(pack, w.seed, draftYear, !!p.blk);
   w.year = league.draft?.y ?? draftYear;
   w.pro = { league, t: -1, seasons: 0, chose: [], filed: [], seen: [], phase: "season", decided: [], starts: {} };
   guysEnterClass(w, league);
@@ -483,7 +493,7 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
   const done = (pro.decided ??= []);
   /** A deal run out, no word from his club and none from anybody: nothing to choose, so it is said on the screen he is on. */
   const quiet = () => {
-    if (!w.sight || !me || me.t < 0 || done.includes("contract") || yearsLeft(me.k, save.season + 1) > 0 || lastOne(w, resignOffer(save, me)) || faOffers(save, me, w.seed).length) return;
+    if (!w.sight || !me || me.t < 0 || done.includes("contract") || yearsLeft(me.k, save.season + 1) > 0 || lastOne(w, resignOffer(save, me)) || lateList(w, p, me, faOffers(save, me, w.seed)).length) return;
     done.push("contract");
     me.t = -1;
     me.st = "fa";
@@ -525,6 +535,13 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
   if (todo === "p:retire") {
     done.push("retire");
     if (opt === "retire") return retire(w, p, facts, notes);
+    if (lateNow(w, p) === "last") w.lastRun = save.season + 1;
+    if (rosterOn(w) && w.stand?.gone && me && me.t < 0) {
+      done.push("contract");
+      const offers = smallDeal(w, p, me);
+      if (offers.length) pro.offers = offers;
+      else notes.push("Nobody has a spot for you yet. You wait for a call.");
+    }
     quiet();
     if (w.tale?.bye && save.season >= w.tale.bye.y) w.tale.bye = { y: save.season + 1, more: true };
     return;
@@ -532,14 +549,14 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
   if (todo === "p:contract" && me) {
     done.push("contract");
     if (opt === "resign") {
-      const offer = lastOne(w, resignOffer(save, me));
+      const offer = lateDeal(w, p, me, lastOne(w, resignOffer(save, me)));
       if (offer) {
         signMe(save, me, me.t, offer.years, agentApy(w, offer.apy), w.tale?.mended);
         facts.push({ k: "contract", v: offer.years, t: `Re-signed with the ${save.teams[me.t]?.n}: ${offer.years} ${w.tale?.mended && offer.years === 1 ? "year" : "years"}` });
         return;
       }
     }
-    if (w.sight && !faOffers(save, me, w.seed).length) {
+    if (w.sight && !lateList(w, p, me, faOffers(save, me, w.seed)).length) {
       done.splice(done.indexOf("contract"), 1);
       quiet();
       // (Already heard today: he is not asked a second time whether he goes on.)
@@ -547,7 +564,7 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
       return;
     }
     delete pro.waited;
-    pro.offers = faOffers(save, me, w.seed).map((o) => lastOne(w, { ...o, apy: agentApy(w, o.apy) }));
+    pro.offers = lateList(w, p, me, faOffers(save, me, w.seed).map((o) => lastOne(w, { ...o, apy: agentApy(w, o.apy) })));
     facts.push({ k: "freeagent", t: "Became a free agent" });
     return;
   }
@@ -579,6 +596,18 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
     }
     return;
   }
+  if (todo === "p:num" && me) {
+    const offered = numberChoice(w, p, me)[0]?.options?.map((o) => o.id);
+    if (!opt || !offered?.includes(opt)) return;
+    w.numAsked = save.season;
+    if (opt !== "keep") {
+      facts.push(numberFact(p.num, opt, save.season + 1));
+      player.num = opt;
+      me.j = opt;
+      notes.push(`You're number ${opt} now.`);
+    }
+    return;
+  }
   if (todo === "p:camp-open") {
     finishOffseason(w, p, facts, notes);
     return;
@@ -606,6 +635,10 @@ function retire(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
 // ---------------------------------------------------------------- games
 
 export function askOf(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): GameAsk {
+  const ask = askPlain(w, p, todo, mode);
+  return w.bumps ? { ...ask, bumps: true } : ask;
+}
+function askPlain(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): GameAsk {
   const ask = fitAsk(w, p, plainAsk(w, p, todo, mode));
   // (The friend looks like himself in the arcade game: on his high school team, and wherever he plays after it.)
   return w.tale ? cast(ask, [[w.stage === "hs" ? w.tale.src : undefined, "manny"], [FRIEND, "manny"]]) : ask;
@@ -674,7 +707,8 @@ function plainAsk(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): G
     us: { ...tagOf(s), ovr: Math.round(col.str), roster: orderedRoster(col, p) ?? us },
     them: { ...g.vs, ovr: Math.round(g.str), roster: them },
     home: g.neutral ? true : g.home,
-    role: { starter: place <= n, share: shareAt(place, n) },
+    // (A game that will be over early puts the backups in.)
+    role: { starter: place <= n, share: jobOpen(w) && place > n && decidedGame(col.str, g.str) ? Math.max(MOP_UP, shareAt(place, n)) : shareAt(place, n) },
     trust: Math.round((col.coach.trust + col.pos.trust) / 2),
     chem: 55,
     ...(g.stakes ? { stakes: g.stakes } : g.name ? { stakes: g.name } : {}),
@@ -852,6 +886,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
     const backup = !isStarter(w.col, p);
     readGame(w, p.pos, todo, r, !backup, w.col.run.games.find((x) => x.id === todo)?.vs.name ?? "", linkOf);
     collegePlayed(w, p, todo, r, facts, notes);
+    afterGame(w, todo, r.grade, !backup, notes);
     if (w.col.phase === "season" || r.box) guysAfterGame(w, p, r.box, r.grade, notes);
     collegeCast(w);
     void backup;
@@ -970,7 +1005,9 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
   if ((w.stage === "pro" || w.stage === "retired") && w.pro) {
     const save = w.pro.league;
     const me = leagueMe(save, p);
-    const t = me?.t ?? -1;
+    // (Traded after the last game: the season on this page is the one he played, for the club he played it for.)
+    const moved = arcadeOn() && w.pro.t >= 0 && w.pro.t !== me?.t && save.schedule.some((g) => g.hs != null);
+    const t = moved ? w.pro.t : (me?.t ?? -1);
     const games = save.schedule.filter((g) => g.h === t || g.a === t).sort((a, b) => a.week - b.week);
     const nextIdx = games.findIndex((g) => g.hs == null);
     const line = save.stats[meId(p)] ?? {};
@@ -979,16 +1016,18 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
     const rec = (i: number) => {
       let wn = 0;
       let l = 0;
+      let tie = 0;
       for (const g of save.schedule) {
         if (g.po || g.hs == null || g.as == null || (g.h !== i && g.a !== i)) continue;
         const mine = g.h === i ? g.hs : g.as;
         const theirs = g.h === i ? g.as : g.hs;
         if (mine > theirs) wn++;
         else if (mine < theirs) l++;
+        else tie++;
       }
-      return { wn, l };
+      return { wn, l, tie };
     };
-    const depthIds = t >= 0 ? (save.depth[t]?.[p.pos as Pos] ?? []) : [];
+    const depthIds = (me?.t ?? -1) >= 0 ? (save.depth[me!.t]?.[p.pos as Pos] ?? []) : [];
     return {
       schedule: games.map((g, i) => {
         const home = g.h === t;
@@ -998,12 +1037,12 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
         const them = home ? g.as : g.hs;
         return { when: g.po ? ["Wild Card", "Divisional", "Conference", "Championship"][g.po - 1] ?? "Playoffs" : `Week ${g.week}`, vs: o?.n ?? "", ab: o?.ab ?? "", home, ...(played ? { result: `${(us ?? 0) > (them ?? 0) ? "W" : (us ?? 0) < (them ?? 0) ? "L" : "T"} ${us}-${them}`, won: (us ?? 0) > (them ?? 0) } : {}), ...(i === nextIdx ? { next: true } : {}), ...(w.pro?.boxes?.[g.id] ? { box: w.pro.boxes[g.id] as import("../../contract").BoxScore } : {}) };
       }),
-      team: t >= 0 ? proMates(w.pro, p) : [],
+      team: (me?.t ?? -1) >= 0 ? proMates(w.pro, p) : [],
       stats: proStats(line as Record<string, number | undefined>),
-      standing: tm ? `${rec(t).wn}-${rec(t).l} · ${tm.conf} ${tm.div}` : "Free agent",
+      standing: tm ? `${rec(t).wn}-${rec(t).l}${arcadeOn() && rec(t).tie ? `-${rec(t).tie}` : ""} · ${tm.conf} ${tm.div}` : "Free agent",
       table: div.map(({ x, i }) => ({ name: x.n, ab: x.ab, rec: `${rec(i).wn}-${rec(i).l}`, ...(i === t ? { me: true } : {}) })).sort((a, b) => Number(b.rec.split("-")[0]) - Number(a.rec.split("-")[0])),
       ...spotOf(depthIds, meId(p), STARTERS[p.pos as Pos] ?? 1, me?.st === "ps" ? "You're on the practice squad: no games until they call you up." : ""),
-      depth: t < 0 ? [] : chart(depthIds, meId(p), 5, (id) => {
+      depth: (me?.t ?? -1) < 0 ? [] : chart(depthIds, meId(p), 5, (id) => {
         if (id === meId(p)) return { name: `${p.first} ${p.last}`, ovr: overallNow(p), year: yearOf(me?.exp ?? 0), me: true };
         const x = save.players.find((y) => y.id === id);
         return { name: x?.n ?? "", ovr: x?.ovr ?? 0, year: x ? yearOf(x.exp) : "" };

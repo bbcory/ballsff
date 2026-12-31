@@ -2,9 +2,11 @@
  * Jump In — the heads-up display around the field: the score bug, the practice
  * bar. (Play drawings are in play-art.tsx.)
  */
+import { apart } from "@/lib/rebuild/team-colors";
 import { usePause } from "./sideways";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { ReactNode } from "react";
-import { Settings, X } from "lucide-react";
+import { Settings, X, Pause } from "lucide-react";
 import type { Team } from "@/lib/rebuild/types";
 import { readableOn } from "../kit";
 import { small } from "@/components/rebuild/gameday/small";
@@ -30,7 +32,7 @@ function TeamBlock({ team, score, right }: { team: Team | undefined; score: numb
 const GLASS = "pointer-events-auto bg-background/75";
 
 /** The X is 36 px in a score bar that clips whatever sticks out of it: this lies over it, unseen, as big as a finger (44 by 48). */
-const PauseReach = ({ onClick }: { onClick: () => void }) => <button type="button" tabIndex={-1} aria-hidden data-reach onClick={onClick} className="pointer-events-auto absolute right-0 top-[var(--safe-top,0px)] h-12 w-11" />;
+const PauseReach = ({ onClick, left = false }: { onClick: () => void; left?: boolean }) => <button type="button" tabIndex={-1} aria-hidden data-reach onClick={onClick} className={`pointer-events-auto absolute ${left ? "left-0" : "right-0"} top-[var(--safe-top,0px)] h-12 w-11`} />;
 /**
  * Broadcast-style score bug that floats on the field: teams and score, quarter
  * and clock, then chips for down and distance, the spot and timeouts.
@@ -50,6 +52,7 @@ export function ScoreBug({
   onClose,
   onSettings,
   bare,
+  late,
 }: {
   home: Team | undefined;
   away: Team | undefined;
@@ -70,6 +73,8 @@ export function ScoreBug({
   onSettings?: (() => void) | undefined;
   /** Just the score: the call sheet under it has the down and the spot. */
   bare?: boolean | undefined;
+  /** The last two minutes: his timeout and his spike, on the right under the score. */
+  late?: React.ReactNode;
 }) {
   const askLeave = usePause(onClose);
   return (
@@ -107,7 +112,7 @@ export function ScoreBug({
         )}
         {yl != null && <span className={`px-2 py-1.5 ${small("text-[11px]")} font-bold leading-none tracking-wide ${GLASS}`}>{spotWord(yl)}</span>}
         <span className="flex-1" />
-        {timeouts != null && (
+        {late ? <div className="relative h-0"><div className="absolute -top-3 right-0 flex gap-1.5">{late}</div></div> : timeouts != null && (
           <span className={`flex items-center gap-1 px-2 py-1.5 ${GLASS}`} aria-label={`${timeouts} timeouts`}>
             {[0, 1, 2].map((i) => (
               <span key={i} className={`h-1.5 w-3.5 -skew-x-12 ${i < timeouts ? "bg-foreground" : "bg-foreground/20"}`} />
@@ -123,10 +128,16 @@ export function ScoreBug({
 export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings, bare }: { /** The call sheet is under it: leave the tally off. */ bare?: boolean | undefined; me: Team | undefined; them: Team | undefined; yl: number; line: ReactNode; onFoe: () => void; onClose: () => void; onSettings?: (() => void) | undefined }) {
   const askLeave = usePause(onClose);
   const bg = me?.c ?? "#333333";
-  const fg = them?.c ?? "#333333";
+  const fg = them ? apart(me?.c, them) : "#333333";
   return (
     <div className="relative px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
       <div className="jp-bug">
+        {/* (Practice and drills, new look: one pause, top left, the same on every screen.) */}
+        {arcadeOn() && (
+          <button type="button" onClick={askLeave} aria-label="Pause" className="flex w-11 shrink-0 items-center justify-center border-r border-white/10 text-foreground">
+            <Pause className="h-4 w-4" />
+          </button>
+        )}
         <div className="flex w-12 shrink-0 items-center justify-center font-display text-base leading-none" style={{ background: bg, color: readableOn(bg) }}>
           {me?.ab}
         </div>
@@ -143,11 +154,13 @@ export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings, ba
             <Settings className="h-4 w-4" />
           </button>
         )}
-        <button type="button" onClick={askLeave} aria-label="Pause" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
-          <X className="h-4 w-4" />
-        </button>
+        {!arcadeOn() && (
+          <button type="button" onClick={askLeave} aria-label="Pause" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
-      <PauseReach onClick={askLeave} />
+      <PauseReach onClick={askLeave} left={arcadeOn()} />
       {!bare && (
         <div className="mt-1 flex">
           <span className={`rounded-md px-2 py-1 ${small("text-[11px]")} font-semibold leading-none tabular-nums ${GLASS}`}>{line}</span>

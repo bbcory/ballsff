@@ -63,6 +63,13 @@ export class DrillThumb {
         if (rimDist(me.x, me.y) < 6) d.down();
         return;
       }
+      case "last": {
+        toward(CT.rimX, CT.rimY);
+        if (rng.next() < 0.02 + skill * 0.04) d.move();
+        const r = rimDist(me.x, me.y);
+        if (r < 8 || (r < 24 && s.openness(me) > 0.3) || this.t > 200) d.down();
+        return;
+      }
       case "pull": {
         const r = rimDist(me.x, me.y);
         toward(CT.rimX, CT.rimY);

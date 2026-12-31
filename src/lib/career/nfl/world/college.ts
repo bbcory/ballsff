@@ -7,8 +7,10 @@
  * fired or leave. After each season: stay, transfer through the portal, or declare (football: three
  * years out of high school).
  */
+import { tvWord } from "./school-nights";
 import { fixOn } from "../../fixes";
-import { fairClimb } from "../../fair";
+import { A_MINUS, B_MINUS, fairClimb } from "../../fair";
+import { campMove, decidedGame, door, jobOpen, LINES, looked, MOP_UP } from "./win-job";
 import { buildAttrs } from "@/lib/rebuild/ratings";
 import { archetypeFor, ovrFrom } from "@/lib/rebuild/positions";
 import type { Player, Pos } from "@/lib/rebuild/types";
@@ -103,7 +105,26 @@ export function collegeYear(w: NflWorld, p: CareerPlayer, ab: string, year: numb
     col.pos.trust = 58;
   }
   col.depth = depthOrder(w, p, col);
+  if (jobOpen(w) && !promised && seen(w, col)) summerCamp(w, p, col);
   return col;
+}
+
+/** How far ahead of him the man at `place` is, in the chart's own numbers, so he can be moved just past. */
+function toPass(w: NflWorld, p: CareerPlayer, col: ColState, place: number): number {
+  const vals = col.roster.filter((x) => x.p === p.pos).map((x) => x.ovr + x.exp * 0.6).sort((a, b) => b - a);
+  const mine = overallNow(p) + ((col.coach.trust + col.pos.trust) / 2 - 50) / 10 + col.years * 0.6 + (col.boost ?? 0);
+  return Math.max(0, (vals[place - 1] ?? 0) + 1.5 - mine);
+}
+
+/** Summer camp, where he'd sit: up a place or two for a big name, never straight into the starters. */
+function summerCamp(w: NflWorld, p: CareerPlayer, col: ColState) {
+  const n = STARTERS_AT[p.pos] ?? 1, was = placeOf(col, p);
+  if (was < n + 2) return;
+  const to = Math.max(n + 1, was - campMove(w.seed, col.ab, col.run.year, w.hs?.stars ?? 3));
+  if (to >= was) return;
+  col.boost = (col.boost ?? 0) + toPass(w, p, col, to);
+  col.depth = depthOrder(w, p, col);
+  if (placeOf(col, p) < was) col.camp = LINES.camp(ord(placeOf(col, p)));
 }
 
 function makeRival(seed: number, ab: string, pos: Pos, ovr: number, year: number, id: string): Player {
@@ -216,7 +237,7 @@ export function depthOrder(w: NflWorld, p: CareerPlayer, col: ColState): string[
   // A man off the bench is judged harder on what he does with his snaps: three big games in mop-up time are worth
   // about nine points, enough to pass the men just ahead of him. A starter's form moves him half as much.
   const bench = col.depth.length > 0 && col.depth.indexOf(me) + 1 > (STARTERS_AT[p.pos] ?? 1);
-  const mine = overallNow(p) + (trust - 50) / 10 + form / (bench ? 4 : 8) + col.years * 0.6;
+  const mine = overallNow(p) + (trust - 50) / 10 + form / (bench ? 4 : 8) + col.years * 0.6 + (col.boost ?? 0);
   const rng = rngFor(w.seed, "depth", col.ab, col.run.year, col.week);
   const others = col.roster.filter((x) => x.p === p.pos).map((x) => ({ id: x.id, v: x.ovr + x.exp * 0.6 + rng.normal() * 0.8 }));
   return [{ id: me, v: mine }, ...others].sort((a, b) => b.v - a.v).map((x) => x.id);
@@ -290,7 +311,7 @@ export function collegeTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   }
   if (!run.chose.includes(i)) out.push({ id: `c:choice:${i}`, kind: "choice", title: "This week, off the field", options: weekOptions("college", w.followers) });
   const where = g.neutral ? "vs" : g.home ? "vs" : "at";
-  out.push({ id: g.id, kind: "game", title: `${g.name && g.kind !== "conf" && g.kind !== "reg" ? g.name : g.when}: ${where} ${g.vs.name}`, note: stakesOf(col, g, p) });
+  out.push({ id: g.id, kind: "game", title: `${g.name && g.kind !== "conf" && g.kind !== "reg" ? g.name : g.when}: ${where} ${g.vs.name}`, note: [stakesOf(col, g, p, jobOpen(w)), tvWord(w, col, g)].filter(Boolean).join(". ") });
   out.push(skipTodo(g.kind === "reg" || g.kind === "conf"));
   return out;
 }
@@ -316,7 +337,8 @@ function benchLine(col: ColState, p: CareerPlayer): string {
     : `You're ${ord(place)} on the chart: you only get in if the game is decided either way. A few good snaps move you up`;
 }
 
-function stakesOf(col: ColState, g: SchedGame, p: CareerPlayer): string {
+function stakesOf(col: ColState, g: SchedGame, p: CareerPlayer, job: boolean): string {
+  if (job && !isStarter(col, p) && decidedGame(col.str, g.str) && !g.stakes) return LINES.snaps;
   if (g.stakes) return [g.stakes, benchLine(col, p)].filter(Boolean).join(". ");
   const rank = col.ranks[col.ranks.length - 1];
   const theirs = top25(col.table, col.strength, col.run.year).indexOf(g.vs.ab);
@@ -328,6 +350,9 @@ function stakesOf(col: ColState, g: SchedGame, p: CareerPlayer): string {
 
 // ---------------------------------------------------------------- a game
 
+/** The staff is giving him a look this season (win-job.ts). */
+const seen = (w: NflWorld, col: ColState) => looked(w.seed, col.ab, col.run.year, w.hs?.stars ?? 3, school(col.ab).p);
+
 /** Take one of his games into the college world. */
 export function collegePlayed(w: NflWorld, p: CareerPlayer, todo: string, r: GameResult, facts: Fact[], notes: string[]) {
   const col = w.col as ColState;
@@ -335,6 +360,11 @@ export function collegePlayed(w: NflWorld, p: CareerPlayer, todo: string, r: Gam
   if (!g || g.res) return;
   const started = isStarter(col, p);
   addGame(col.run, g, r, started);
+  // (Snaps in a game that was already over still count with the staff.)
+  if (jobOpen(w) && seen(w, col) && !started && decidedGame(col.str, g.str) && r.grade >= B_MINUS) {
+    col.boost = (col.boost ?? 0) + (r.grade >= A_MINUS ? 5 : 3);
+    notes.push(LINES.earned);
+  }
   finishWeekWith(w, p, g, r.score[0], r.score[1], facts, notes);
   // Trust follows the grade on his own job.
   const d = (r.grade - 60) / 7;
@@ -382,7 +412,18 @@ function finishWeekWith(w: NflWorld, p: CareerPlayer, g: SchedGame, us: number, 
     col.ranks.push(rank >= 0 ? rank + 1 : null);
     // His spot on the chart.
     const before = placeOf(col, p);
-    col.depth = w.short ? fairClimb(depthOrder(w, p, col), meId(p), before, STARTERS_AT[p.pos] ?? 1, col.run.grades) : depthOrder(w, p, col);
+    // (Once a season the man ahead may be hurt or sat down: then he's in, whatever the last grade was.)
+    const open = jobOpen(w) && seen(w, col) ? door(w.seed, col.ab, col.run.year, w.hs?.stars ?? 3) : null;
+    const starters = STARTERS_AT[p.pos] ?? 1;
+    let opened = false;
+    if (open && !col.opened && wk >= open.week && before > starters && before <= starters + 2) {
+      const man = col.roster.find((x) => x.id === col.depth[starters - 1]);
+      col.opened = true;
+      opened = true;
+      col.boost = (col.boost ?? 0) + toPass(w, p, col, starters);
+      if (man) notes.push(open.hurt ? LINES.hurt(man.n) : LINES.benched(man.n));
+    }
+    col.depth = w.short && !opened ? fairClimb(depthOrder(w, p, col), meId(p), before, starters, col.run.grades) : depthOrder(w, p, col);
     const after = placeOf(col, p);
     const n = STARTERS_AT[p.pos] ?? 1;
     if (before > n && after <= n) {

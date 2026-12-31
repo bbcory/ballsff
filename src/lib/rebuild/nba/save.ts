@@ -16,6 +16,9 @@ export type Phase = "reg" | "playin" | "po" | "off";
 export type TeamMode = "contend" | "middle" | "rebuild";
 
 /** A team's front office: coach, direction, and where it stands with the money rules this season. */
+/** What the owner can ask of you: the clubs' own goals, and two more on the new goals. */
+export type JobGoal = Front["owner"]["goal"] | "winning" | "better";
+
 export interface Front {
   coach: NCoach;
   mode: TeamMode;
@@ -215,9 +218,17 @@ export interface LiveState {
   /** Coaching moves so far: possession number and the move. */
   acts: [number, CoachAct][];
   /** A game he is playing himself, as it stood when last written down (play/stretch.ts). */
-  stand?: { game: Stand; five?: [number[], number[]] };
+  /** `gold`: begun since gold free throws by hand always go in (play/ft-line.ts); a game without it finishes by the old ones. */
+  stand?: { game: Stand; five?: [number[], number[]]; gold?: true };
   /** A game he is playing himself (play/franchise.ts): it goes on in the game screen, not the bench's. */
   play?: true;
+  /**
+   * Begun by hand in the new look with the newer rules: free throws by the free-throw rating, the computer's late-game coaching, passes to the man
+   * pointed at. A game half played before them goes on without.
+   */
+  byFt?: true;
+  /** Begun since the computer's players play like the men they are (`ArcadeRules.like`). A game half played without it finishes as it started. */
+  like?: true;
 }
 
 export interface AssistSwitches {
@@ -244,6 +255,8 @@ export interface NbaSettings {
 }
 
 export interface NbaSave {
+  /** 1 = the computer's rebuilding teams play their young men (youth.ts). */
+  youth?: 1;
   v: number;
   sport: "nba";
   slot: number;
@@ -309,6 +322,14 @@ export interface NbaSave {
   era?: string;
   /** How the game was played then: a shift in shooting and how much longer a possession took. */
   eraK?: { off: number; slow: number };
+  /** 1 = a franchise started on the new owner goals (new look, Dec 31 on). */
+  goals2?: 1;
+  /** The blocks mend is on for this franchise (the word "blocks" when it was started). */
+  blk2?: 1;
+  /** 2 = started on the new overalls (pack 2): the computer holds to the trade rules. */
+  ratings?: 2;
+  /** The same for the fouls mend (the word "fouls"). */
+  ft2?: 1;
   /** Past eras: real players still to be drafted, by draft year, with where their careers topped out. */
   future?: FutureMan[];
   /** One-player story mode state (see story.ts). */
@@ -329,7 +350,9 @@ export interface NbaSave {
     fired?: 1;
     offers?: number[];
     /** What the owner asked for this season and the payroll he'd like you to stay under ($K). */
-    goal?: Front["owner"]["goal"];
+    goal?: JobGoal;
+    /** The goal he judged last season (new goals never ask for the same twice running). */
+    judged?: JobGoal;
     budget?: number;
     /** The owner's verdict on the season just finished. */
     review?: { from: number; to: number; x: string[] };

@@ -197,7 +197,23 @@ cam.position.set(num("cx", view.from[0]), num("cy", view.from[1]), num("cz", vie
 cam.lookAt(num("lx", view.to[0]), num("ly", view.to[1]), num("lz", view.to[2]));
 const picture = town.on ? (town.picture ?? null) : Picture.can(r) ? graded(new Picture(4, FINISH)) : null;
 if (!town.on) picture?.resize(r);
+/** How wide this street's camera sees on foot; it follows the way the phone is held. */
+let sees = cam.fov;
+const sized = new THREE.Vector2();
+/**
+ * The town's picture has another shape now (the phone was turned): corner.ts sizes the renderer, this street's own camera follows. Without
+ * this a turn on Hoops Street or at the Old Gym left the old shape, and the picture stood squashed until he walked off and back.
+ */
+const fits = () => {
+  r.getSize(sized);
+  if (sized.x === W && sized.y === Ht) return;
+  [W, Ht] = [sized.x, sized.y];
+  sees = num("fov", now?.place.cam[W > Ht ? "wide" : "tall"].fov ?? (W > Ht ? 42 : 64));
+  [cam.fov, cam.aspect] = [sees, W / Ht];
+  cam.updateProjectionMatrix();
+};
 const draw = () => {
+  if (town.on) fits();
   now.air(performance.now() / 1000);
   r.toneMappingExposure = 1 + 0.12 * daylight.n.value;
   now.scene.environmentIntensity = 0.3 - 0.18 * daylight.n.value;
@@ -416,11 +432,12 @@ if (LIVE) {
     const cv = r.domElement;
     const hand = youWalk(cv);
     /** The skateboard (board-on.ts), and the picture as wide as it is on foot. */
-    const skate = skateboard(hand), foot = { v: 0, fov: cam.fov };
+    const skate = skateboard(hand), foot = { v: 0, get fov() { return sees; } };
     const wider = (by: number) => {
       if (Math.abs(cam.fov - foot.fov - by) > 0.01) (cam.fov = foot.fov + by), cam.updateProjectionMatrix();
     };
-    hand.look(me.yaw);
+    // (Built while he still walks Coral Street it leaves his camera alone: one camera for all the streets.)
+    if (!town.on || town.elsewhere || town.at === "hoops") hand.look(me.yaw);
     // The corner: a blink of dark, and he is in the other street, still going. The thumb that was held carries him straight on, whichever
     // way the new street lies on the screen, until it is lifted (`bend`: how far the push is turned).
     const blink = el("div", "inset:0;background:#0b0d14;opacity:0;transition:opacity .14s;pointer-events:none");
@@ -529,8 +546,7 @@ if (LIVE) {
     if (town.on)
       town.come.hoops = (x, push2) => {
         skate?.over();
-        const size = r.getSize(new THREE.Vector2());
-        if (size.x !== W || size.y !== Ht) ([W, Ht] = [size.x, size.y]), (cam.aspect = W / Ht), cam.updateProjectionMatrix();
+        fits();
         (window as unknown as { WALK: unknown }).WALK = me;
         // (Not from there: out of a door, or put here.)
         if (Number.isFinite(x)) {

@@ -4,11 +4,12 @@
  * and his fit in your scheme, and "Your needs" filters to the positions where you're short.
  * Rules: lib/rebuild/office.ts.
  */
+import { useArrival } from "./use-arrival";
 import { byName, searching } from "@/lib/rebuild/name-search";
 import { useMemo, useState } from "react";
 import { capHit, fmtMoney } from "@/lib/rebuild/contracts";
 import { leagueRooms, NEED_LABEL, ordinal, schemeFit, slotOn, teamNeeds } from "@/lib/rebuild/insight";
-import { askOf, capSheetNow, freeAgents, injuryLabel, PS_MAX, rosterMax, signFreeAgent, toggleClaim, waiverOrder } from "@/lib/rebuild/office";
+import { askOf, capSheetNow, freeAgents, injuryLabel, PS_MAX, PS_TOP, rosterMax, signFreeAgent, toggleClaim, waiverOrder } from "@/lib/rebuild/office";
 import { POSITIONS } from "@/lib/rebuild/positions";
 import type { RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
@@ -21,6 +22,7 @@ import { stampOf } from "./use-save";
 type Update = (fn: (s: RebuildSave) => void) => void;
 
 export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; update: Update; openPlayer: (id: string) => void }) {
+  const arrive = useArrival(update);
   const [tab, setTab] = useState<"fa" | "waivers">("fa");
   const [pos, setPos] = useState<Pos | "all" | "need">("all");
   const [q, setQ] = useState("");
@@ -102,7 +104,7 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
                       onClick={() => openPlayer(p.id)}
                     />
                   </div>
-                  {p.exp <= 9 && (
+                  {p.exp <= 9 && p.ovr <= PS_TOP && (
                     <button type="button" aria-label={`Sign ${p.n} to the practice squad`} onClick={() => act(update, (s) => signFreeAgent(s, p.id, s.team, { ps: true }), `${p.n} joins the practice squad.`)} className="ps-small h-10 w-9 shrink-0 border border-border text-[11px] font-semibold text-muted-foreground">
                       PS
                     </button>
@@ -110,7 +112,10 @@ export function AgentsView({ save, update, openPlayer }: { save: RebuildSave; up
                   <button
                     type="button"
                     onClick={() => {
-                      if (act(update, (s) => signFreeAgent(s, p.id), `Signed ${p.n}.`)) celebrate({ tag: "Signed", title: p.n, sub: f.slot.label, tone: "gold" });
+                      if (act(update, (s) => signFreeAgent(s, p.id), `Signed ${p.n}.`)) {
+                        celebrate({ tag: "Signed", title: p.n, sub: f.slot.label, tone: "gold" });
+                        arrive([p.id]);
+                      }
                     }}
                     className="h-10 w-14 shrink-0 bg-foreground text-xs font-semibold text-background"
                   >

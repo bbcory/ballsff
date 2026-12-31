@@ -2,6 +2,8 @@
  * TWO ON TWO at the Lot, he covers: one drive of theirs, four tries, and he keeps them out. What stands round the picture: how far they still have and how many tries, and at the end
  * how often in a row he has kept them out. The down is the engine's (rebuild/play/you-cover.ts), the picture the practice's screen's.
  */
+import { useAskLeave } from "./ask-leave";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { many } from "@/lib/many";
 import { Shield } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -22,6 +24,7 @@ type Screen = Parameters<typeof AirPracticeScreen>[0];
 const COVER_HOW = ["Your left thumb runs you. Stay on your man and keep them out.", "Four tries, and they need to get it all the way."] as const;
 
 export function TwoCover({ canMe = false, onWho, off, def, kit, onLeave }: { /** He can throw as well. */ canMe?: boolean; /** After a drive: he catches or throws instead. */ onWho: (id: PasserId | "me") => void; off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; onLeave: () => void }) {
+  const [askLeave, asking] = useAskLeave(onLeave);
   const [drive, setDrive] = useState<Drive>(() => newDrive());
   const [closed, setClosed] = useState<{ row: number; best: number } | null>(null);
   const [flying, setFlying] = useState(false);
@@ -90,8 +93,9 @@ export function TwoCover({ canMe = false, onWho, off, def, kit, onLeave }: { /**
               <span className={`text-[13px] font-bold leading-none ${left === 1 ? "text-warning" : "text-foreground/85"}`}>{triesLeft(drive.down, DRIVE.downs)}</span>
             </div>
           )}
-          {!closed && (
-            <button type="button" aria-label="Leave" onClick={onLeave} className="pointer-events-auto absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] z-10 h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
+          {asking}
+          {!closed && !arcadeOn() && (
+            <button type="button" aria-label="Leave" onClick={askLeave} className="pointer-events-auto absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] z-10 h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
               Done
             </button>
           )}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ARCADE as CORE } from "@/components/rebuild/athlete/football-arcade-data";
 import { RING } from "@/lib/rebuild/play/kick-hand";
 import PACK from "@/components/rebuild/athlete/packs/nfl-kicks";
-import { afterKick, ballBefore, BLOCK_AT, blockedBall, FOOT_AT, holderSpot, kickerMove, kickerSpot, othersMoves, type BallNow, type KickWay, type TeamKick } from "./kick-team";
+import { afterKick, ballBefore, BLOCK_AT, blockedBall, comesFor, FOOT_AT, holderSpot, PICKED_AT, kickerMove, kickerSpot, othersMoves, type BallNow, type KickWay, type TeamKick } from "./kick-team";
 
 const KICKS: [TeamKick, KickWay | undefined][] = [["fg", undefined], ["xp", undefined], ["punt", "far"], ["punt", "high"], ["punt", "pin"], ["kickoff", "deep"], ["kickoff", "squib"], ["onside", undefined]];
 const at = (b: BallNow) => ("at" in b ? b.at : null);
@@ -55,5 +55,21 @@ describe("the kicking team", () => {
     expect(ballBefore("punt", 0.5, o)).toEqual({ hands: true });
     const end = ballBefore("punt", FOOT_AT, o);
     expect("drop" in end && end.drop).toBeCloseTo(1, 6);
+  });
+});
+describe("a blocked ball is picked up", () => {
+  it("he comes round the outside of the line, never through it, and is there in time, at a pace a lineman can run", () => {
+    const from = [26, 0.9] as const, to = [22.4, -6] as const;
+    let last = comesFor(-0.4, from, to), top = 0;
+    expect([last.x, last.y]).toEqual([26, 0.9]);
+    for (let t = -0.35; t <= PICKED_AT; t += 1 / 60) {
+      const at = comesFor(t, from, to), step = Math.hypot(at.x - last.x, at.y - last.y) * 60;
+      top = Math.max(top, step);
+      if (Math.abs(at.y + 0.6) < 0.4) expect(at.x).toBeGreaterThan(26.3);
+      last = at;
+    }
+    expect([last.x, last.y].map((v) => +v.toFixed(2))).toEqual([22.4, -6]);
+    expect(top).toBeLessThan(8);
+    expect(Math.hypot(last.vx, last.vy)).toBe(0);
   });
 });

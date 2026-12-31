@@ -2,6 +2,7 @@
  * Park in the app, its first door: three on three against the computer's teams. Only where the arcade look is on (the site admin), from
  * Gameday's basketball page. The menu, the courts and playing with friends come in its place later (BB Players/PARK.md).
  */
+import { AfterShow } from "@/components/rebuild/nba/gameday/after-show";
 import { cityInvited } from "@/lib/city/friends-invite";
 import { CITY_FRIENDS } from "@/lib/park/net/city-friends-switch";
 import { invited } from "@/lib/park/net/invite";
@@ -32,6 +33,10 @@ import { courtAhead, holdAhead } from "@/components/park/court-ahead";
 import { cageCard } from "@/components/park/menu/cage-card";
 import { ParkSide } from "@/components/park/menu/park-side";
 import { useYou, YouCard } from "@/components/park/you";
+import { hoopTips } from "@/components/rebuild/gameday/loading-tip";
+import { gameBack, gameNext, gameStart } from "@/components/rebuild/start";
+import { startUp } from "@/lib/rebuild/start-load";
+import { parkStart } from "@/components/rebuild/start/plain";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
@@ -61,10 +66,13 @@ import { firstBasket, firstDone,
   winByTwo,
   type ParkRecord,
 } from "@/lib/park/kept";
+import { pieceWon } from "@/lib/park/team-pieces";
 import { billOf } from "@/components/park/menu/bill";
 import { remembers, type MetTeam } from "@/lib/city/remembers";
 import { keepDunkedOn, keepLastScore, lastScore, metLast } from "@/lib/park/last-score";
 import { keptOne } from "@/lib/park/one-kept";
+import { cutGym, dropGym, keepGym, type GymCut } from "@/lib/park/gym-kept";
+import { GymCarry } from "./gym-carry";
 import { habitOfHis, knownMen } from "@/lib/park/one-known";
 import { CALLS, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 
@@ -124,7 +132,7 @@ const nameOf = (foe: string) => (foe === GYM ? GYM_KIT.name : parkTeam(foe).name
 const LAST_LOOK = 2000;
 /** The court's own thumb buttons and the name over his head (which stays where the game left him), gone once it is over. */
 const OVER =
-  '.nbp-arcade :is(.nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], .nbp-you) { visibility: hidden }';
+  '.nbp-arcade :is(.nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], [aria-label="Call for the ball"], .nbp-you) { visibility: hidden }';
 /** The rules of the court, at the end of the page. */
 const RULES =
   "You and two teammates. First to 21, win by two. Twelve seconds to shoot. After a basket the ball is checked at the top. After a rebound or a steal on defense, take it back past the arc before you score.";
@@ -170,17 +178,21 @@ export function ParkDoor({ at, onDone }: { at: "gym" | "shore"; onDone: () => vo
   useParkClothes();
   const { you } = useYou("nba");
   const [go, setGo] = useState<{ foe: string; men: PPlayer[]; you: number | null; from: (ParkSave & { seed: number }) | null } | null>(null);
+  const began = useRef<"" | "door" | "game">("");
   const enter = useCallback(
     (foe: string, slot: number | null, from: (ParkSave & { seed: number }) | null) =>
       void parkSquadFor(slot)
         .catch(() => parkSquadFor(null))
-        .then((men) => setGo({ foe, men, you: slot, from })),
+        .then((men) => {
+          const open = began.current === "game" ? gameNext : gameStart;
+          began.current = "game";
+          open(startOf(foe), () => setGo({ foe, men, you: slot, from }));
+        }),
     [],
   );
-  const began = useRef(false);
   useEffect(() => {
     if (began.current) return;
-    began.current = true;
+    began.current = "door";
     const cut = cutHere(at);
     if (cut) return enter(cut.foe, cut.you ?? null, { ...cut.save, seed: cut.seed });
     const foe = at === "gym" ? GYM : upAtShore().id;
@@ -189,7 +201,7 @@ export function ParkDoor({ at, onDone }: { at: "gym" | "shore"; onDone: () => vo
     enter(foe, you, null);
   }, [at, enter, you]);
   const next = (id: string) => (dropCutOff(phone()), keepLast(phone(), id), enter(id, go?.you ?? null, null));
-  return go && <Game key={go.foe} foe={go.foe} court={at} men={go.men} you={go.you} from={go.from} onDone={onDone} onNext={next} />;
+  return go && <Gated key={go.foe} foe={go.foe} court={at} men={go.men} you={go.you} from={go.from} onDone={() => gameBack(onDone)} onNext={next} />;
 }
 
 export function ParkPlay({ onClose }: { onClose: () => void }) {
@@ -232,7 +244,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const aheadRef = useRef<() => void>(() => undefined);
   /** A game the phone cut off, being carried on. */
   const [on, setOn] = useState<(ParkSave & { seed: number }) | null>(null);
-  const done = useCallback(() => (setOn(null), setFoe("")), []);
+  const done = useCallback(() => gameBack(() => (setOn(null), setFoe(""))), []);
   /** ONE ON ONE at the Cage (cage-one.tsx): his player while it is open. */
   const [one, setOne] = useState<{ me: PPlayer; you: number | null } | null>(null);
   // (Read again every time he comes back from it. A game the phone cut off is his again as the player he was.)
@@ -249,38 +261,41 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const openPairs = () => {
     if (opens.current) return;
     opens.current = true;
-    void parkSquadFor(you)
-      .catch(() => parkSquadFor(null))
-      .then((squad) => {
+    const squad = parkSquadFor(you).catch(() => parkSquadFor(null));
+    gameStart(CAGE_TWO, () =>
+      void squad.then((squad) => {
         opens.current = false;
         setPairs({ me: squad[0]! });
-      });
+      }),
+    );
   };
   const openOne = () => {
     if (opens.current) return;
     opens.current = true;
     aheadRef.current();
-    const slot = row?.game ? row.game.you : you;
-    void parkSquadFor(slot)
-      .catch(() => parkSquadFor(null))
-      .then((squad) => {
+    const slot = row?.game ? row.game.you : you, squad = parkSquadFor(slot).catch(() => parkSquadFor(null)), man = row?.game ? oneMan(row.game.number) : (next1 ?? oneMan(1));
+    gameStart(cageStart(man), () =>
+      void squad.then((squad) => {
         opens.current = false;
         setOne({ me: squad[0]!, you: slot });
-      });
+      }),
+    );
   };
   const enter = (id: string, slot: number | null, from: typeof on) => {
     if (opens.current) return;
     opens.current = true;
     aheadRef.current();
-    void parkSquadFor(slot)
-      .catch(() => parkSquadFor(null))
-      .then((squad) => {
+    const squad = parkSquadFor(slot).catch(() => parkSquadFor(null));
+    // (From one game to the next he holds it sideways already.)
+    (foe ? gameNext : gameStart)(startOf(id), () =>
+      void squad.then((squad) => {
         opens.current = false;
         setMen(squad);
         setAs(slot);
         setOn(from);
         setFoe(id);
-      });
+      }),
+    );
   };
   // (Read again every time he comes back from a game.)
   const record = useMemo<ParkRecord>(() => (foe ? {} : recordOf(phone())), [foe]);
@@ -312,7 +327,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   }, [foe, one, friends, closet, first, court, you]);
   if (foe && men)
     return (
-      <Game
+      <Gated
         key={foe}
         foe={foe}
         court={foe === GYM ? "gym" : court}
@@ -323,8 +338,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
         onNext={play}
       />
     );
-  if (one) return <CageOne me={one.me} you={one.you} onDone={() => setOne(null)} />;
-  if (pairs) return <CagePairs me={pairs.me} onDone={() => setPairs(null)} />;
+  if (one) return <CageOne me={one.me} you={one.you} onDone={() => gameBack(() => setOne(null))} />;
+  if (pairs) return <CagePairs me={pairs.me} onDone={() => gameBack(() => setPairs(null))} />;
   if (town)
     return (
       <Suspense fallback={null}>
@@ -388,7 +403,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
         }
         doors={[
           // (The City, walked: the town with its shops, courts and field. First, or nobody finds it (Cory, Dec 27). Only with the arcade look, and behind its own switch: lib/park/town.ts.)
-          ...(townOn(arcadeOn()) ? [{ name: "The City", line: "Walk Banner Bay: shops, courts, your place", onOpen: () => setTown(true) }] : []),
+          ...(townOn(arcadeOn()) ? [{ name: "The City", line: "Walk Banner Bay: courts, field, shops, your place", onOpen: () => setTown(true) }] : []),
           {
             name: "Five on five",
             line: record[GYM]?.[0] ? `The Old Gym. ${wonThere(record[GYM][0])}` : "The Old Gym, winners stay on",
@@ -409,6 +424,11 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   );
 }
 
+const startOf = (id: string) => (id === GYM ? GYM_START : parkStart("nba", parkTeam(id), { line: parkTeam(id).weakness, tips: hoopTips({ men: 3, park: true, swipes: false }) }));
+/** The Cage against the next man of the row (also from the City's gate). */
+export const cageStart = (man: ReturnType<typeof oneMan>) => parkStart("nba", { ...man.team, name: man.player.n, line: habitOfHis(man.habit) }, { head: "The Cage", me: "You", line: "First to 7", tips: ["hoops"] });
+const GYM_START = parkStart("nba", { ab: "GYM", c: "#8a4b1f", c2: "#f3d9a4", name: "The Old Gym" }, { head: "Five on five", line: "First to 21, winners stay on", tips: ["hoops", "mates"] });
+const CAGE_TWO = parkStart("nba", { ab: "2v2", c: "#2b3240", c2: "#ffd21f", name: "The Cage" }, { head: "Two on two", line: "First to 11", tips: ["hoops", "mates"] });
 const wonThere = (n: number) =>
   n === 1 ? "Won here once" : n === 2 ? "Won here twice" : `Won here ${n} times`;
 /** The court, as this team's own. (The gym is nobody's.) */
@@ -416,6 +436,32 @@ function theirCourt(foe: string, court: Place) {
   if (foe === GYM) return setParkCourt("gym");
   const t = parkTeam(foe);
   setParkCourt(court, false, ownerOf(t));
+}
+
+/** The Old Gym with a game cut off asks first; everywhere else this is the game itself. */
+function Gated(props: Parameters<typeof Game>[0]) {
+  const [ask, setAsk] = useState(() => (props.foe === GYM && !props.from && arcadeOn() ? cutGym(phone()) : null));
+  const [carried, setCarried] = useState<Parameters<typeof Game>[0] | null>(null);
+  // (The question stands in place of the game: the start scene in front of it is told, or it would wait out its cap over the question.)
+  useEffect(() => void (ask && startUp()), [ask]);
+  if (ask)
+    return (
+      <GymCarry
+        score={ask.save.score}
+        wins={ask.gym.wins}
+        onClose={props.onDone}
+        onNew={() => (dropGym(phone()), setAsk(null))}
+        onCarry={() =>
+          void parkSquadFor(ask.you)
+            .catch(() => parkSquadFor(null))
+            .then((men) => {
+              setCarried({ ...props, court: ask.court, men, you: ask.you, from: { ...ask.save, seed: ask.seed, gym: ask.gym } as NonNullable<Parameters<typeof Game>[0]["from"]> });
+              setAsk(null);
+            })
+        }
+      />
+    );
+  return <Game {...(carried ?? props)} />;
 }
 
 function Game({
@@ -446,12 +492,12 @@ function Game({
     theirCourt(foe, court);
     // (An even seed gives him the ball first, game.ts: for the first game he ever plays here, to try walking and shooting before anybody comes at him.)
     const some = newSeed(), seed = from?.seed ?? (Object.keys(recordOf(phone())).length ? some : some - (some % 2));
-    return { seed, start: from as ParkSave | null, gym: gymRun(seed) };
+    return { seed, start: from as ParkSave | null, gym: (from as { gym?: GymCut["gym"] } | null)?.gym ?? gymRun(seed) };
   });
   // Street clothes, his from the closet. In the gym each five is in one color, worked out from the same ten men the game gets.
   useDressed(() => {
     if (foe !== GYM) return gameOutfits(foe, myOutfit(), me.id);
-    const five = gymGame(me, beatenTeams(recordOf(phone())), gym, PARK_TEAMS);
+    const five = gymGame(me, beatenTeams(recordOf(phone())), gym, PARK_TEAMS, arcadeOn());
     return gymOutfits(five.squad, five.them, myOutfit(), me.id);
   }, seed);
   // (Nothing is fetched or built ahead under a game: warm.ts.)
@@ -467,13 +513,16 @@ function Game({
     theirCourt(foe, court);
     return () => setParkCourt(null);
   }, [foe, court]);
-  /** So that a dropped app costs one play at the most. (Five on five can't be carried on: not kept.) */
+  /** So that a dropped app costs one play at the most. (Five on five is kept by itself, in the new look: gym-kept.ts.) */
   const keep = useCallback(
-    (g: ParkGame) => foe !== GYM && keepCutOff(phone(), { foe, court, seed, save: g.save(), you }),
-    [foe, court, seed, you],
+    (g: ParkGame) => {
+      if (foe !== GYM) keepCutOff(phone(), { foe, court, seed, save: g.save(), you });
+      else if (arcadeOn() && !g.over) keepGym(phone(), { court, seed, save: g.save(), you, gym });
+    },
+    [foe, court, seed, you, gym],
   );
   const [shown, game] = useMemo<[OnlineGame, ParkGame]>(() => {
-    const five = foe === GYM ? gymGame(me, beatenTeams(recordOf(phone())), gym, PARK_TEAMS) : null;
+    const five = foe === GYM ? gymGame(me, beatenTeams(recordOf(phone())), gym, PARK_TEAMS, arcadeOn()) : null;
     const game = new ParkGame({
       seed,
       squad: five?.squad ?? men,
@@ -488,11 +537,11 @@ function Game({
       // (His very first game: a wide gold on the bar until his first basket.)
       ...(!five && firstBasket(phone(), "three", !start && !Object.keys(recordOf(phone())).length) ? { wide: true } : {}),
       ...(start
-        ? { from: { v: 1, n: start.n, score: start.score, off: start.off, on: start.on } }
+        ? { from: { v: 1, n: start.n, score: start.score, off: start.off, on: start.on, ...(start.aim ? { aim: start.aim } : {}) } }
         : {}),
     });
     /** Kept after every basket, so a phone that drops the app loses one play at the most. */
-    let score = game.sim.score[0] + game.sim.score[1];
+    let score = game.sim.score[0] + game.sim.score[1] + (foe === GYM ? game.sim.offTeam * 1000 : 0);
     let wide = game.wide;
     const sim = game.sim;
     const them: CourtKit = five
@@ -555,6 +604,7 @@ function Game({
           if (!game.over) continue;
           // Counted the moment it is won or lost, once: closing the app on the last basket doesn't take it away.
           acc = 0;
+          if (foe === GYM) dropGym(phone());
           countGame(phone(), foe, game.winner === 0);
           // (And how it ended, for that team's card: his score first. Only here, so walking out or a cut-off game writes nothing.)
           keepLastScore(phone(), "hoops", foe, [sim.score[0], sim.score[1]]);
@@ -562,7 +612,8 @@ function Game({
           keepDunkedOn(phone(), foe, sim.events.some((ev) => ev.k === "make" && ev.over !== undefined && sim.ents[ev.e]?.pl.id === me.id));
           return;
         }
-        const now = sim.score[0] + sim.score[1];
+        // (In the gym a change of possession is written down too, so that closing the app doesn't give the ball back.)
+        const now = sim.score[0] + sim.score[1] + (foe === GYM ? sim.offTeam * 1000 : 0);
         if (now === score) return;
         score = now;
         keep(game);
@@ -598,7 +649,7 @@ function Game({
             onNext={onNext}
             onTeams={() => {
               // (Left on purpose: that game is not kept.)
-              if (!game.over) dropCutOff(phone());
+              if (!game.over) foe === GYM ? dropGym(phone()) : dropCutOff(phone());
               onDone();
             }}
           />
@@ -647,7 +698,7 @@ function Hud({
   const over = game.over;
   useEffect(() => {
     if (!over) return setEnded(false);
-    const id = setTimeout(() => setEnded(true), LAST_LOOK);
+    const id = setTimeout(() => setEnded(true), arcadeOn() ? 0 : LAST_LOOK); // (new look: AfterShow waits, and a tap skips)
     return () => clearTimeout(id);
   }, [over, game]);
 
@@ -678,6 +729,7 @@ function Hud({
         {/* (Nothing is left to press on the court.) */}
         <style>{OVER}</style>
         {ended && (
+          <AfterShow ms={5200}>
           <End
             foe={foe}
             row={row}
@@ -686,6 +738,7 @@ function Hud({
             onNext={onNext}
             onTeams={onTeams}
           />
+          </AfterShow>
         )}
       </>
     );
@@ -814,6 +867,7 @@ function End({
             </span>
           )}
         </p>
+        {arcadeOn() && won && pieceWon(foe, wins) && <p className="mt-1 text-[15px] font-bold">{pieceWon(foe, wins)!.name}: in your closet.</p>}
       </div>
       <div className="flex justify-center gap-3">
         <button

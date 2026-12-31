@@ -17,6 +17,9 @@ import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { POINTS_PER, rankOf, type RankedSport } from "@/lib/gameday/ranked";
 import { SPORTS } from "@/lib/rebuild/app";
 import { objectSrc, Pills } from "@/components/rebuild/app/stage";
+import { gameBack, gameStart, type StartInfo } from "@/components/rebuild/start";
+import { footballTips, hoopTips } from "@/components/rebuild/gameday/loading-tip";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Duel, PointsBar, teamOf } from "./parts";
 import { RankMark } from "./rank-mark";
 
@@ -77,7 +80,7 @@ export function Search({ sport, mode, team, onRoom, onStop }: { sport: RankedSpo
     let timer = 0;
     const ask = async () => {
       try {
-        const r = await gamedayFind({ data: { sport, mode, team } });
+        const r = await gamedayFind({ data: { sport, mode, team, can: ["pass"] } });
         miss = 0;
         id = r.id;
         if (!on) return void (r.status === "lobby" && gamedayLeave({ data: { id: r.id } }).catch(() => undefined));
@@ -245,7 +248,10 @@ export function Room({ room: first, resumed = false, onDone, onAgain }: { room: 
   const [room, setRoom] = useState(first);
   // The game keeps the room it started with; what the server says after that only matters once it's over.
   const [game, setGame] = useState<RoomView | null>(first.status === "active" ? first : null);
-  const [intro, setIntro] = useState(!resumed);
+  // (New look: the scene every game starts with, coming back to one as well; it stands over the loading.)
+  const scene = arcadeOn();
+  const [intro, setIntro] = useState(!resumed || scene);
+  const after = useCallback(() => gameBack(() => setStage("after")), []);
   const [stage, setStage] = useState<"on" | "after">(first.status === "active" || first.status === "lobby" ? "on" : "after");
   const [asking, setAsking] = useState(false);
   const score = useRef<[number, number]>([0, 0]);
@@ -290,7 +296,7 @@ export function Room({ room: first, resumed = false, onDone, onAgain }: { room: 
       gamedayBeat({ data: { id, score: score.current } }).then(
         (r) => {
           // It ended somewhere else (they quit, or it was called off). A game this phone finished stays up until it's closed.
-          if (r.status !== "active" && !finished.current) void refresh().then(() => setStage("after"));
+          if (r.status !== "active" && !finished.current) void refresh().then(after);
         },
         () => undefined,
       );
@@ -302,12 +308,13 @@ export function Room({ room: first, resumed = false, onDone, onAgain }: { room: 
       window.clearInterval(t);
       document.removeEventListener("visibilitychange", back);
     };
-  }, [game, stage, id, refresh]);
+  }, [game, stage, id, refresh, after]);
   useEffect(() => {
     if (!intro || !game) return;
+    if (scene) return queueMicrotask(() => gameStart(onlineStart(game), () => setIntro(false)));
     const t = window.setTimeout(() => setIntro(false), 3400);
     return () => window.clearTimeout(t);
-  }, [intro, game]);
+  }, [intro, game, scene]);
   useEffect(() => {
     if (stage === "after") void qc.invalidateQueries({ queryKey: ["gameday"] });
   }, [stage, room.status, qc]);
@@ -321,16 +328,16 @@ export function Room({ room: first, resumed = false, onDone, onAgain }: { room: 
       };
       send(5);
       // Nobody left to play: straight to the result.
-      if (left) setStage("after");
+      if (left) after();
     },
-    [id],
+    [id, after],
   );
-  const close = useCallback(() => (finished.current ? setStage("after") : setAsking(true)), []);
+  const close = useCallback(() => (finished.current ? after() : setAsking(true)), [after]);
   const say = useCallback((s: [number, number]) => void (score.current = s), []);
   const quit = async () => {
     setAsking(false);
     finished.current = true;
-    setStage("after");
+    after();
     const r = await gamedayLeave({ data: { id, score: score.current } }).catch(() => null);
     if (r) setRoom(r);
     else onDone();
@@ -350,13 +357,24 @@ export function Room({ room: first, resumed = false, onDone, onAgain }: { room: 
   );
 }
 
+/** How he stands, where it counts. */
+function lineOf(room: RoomView, i: 0 | 1) {
+  const r = room.ranks[i];
+  return room.mode !== "ranked" || !r ? undefined : r.rank ? r.rank.name : `Placement game ${r.games + 1}`;
+}
+function onlineStart(room: RoomView): StartInfo {
+  const them = (1 - room.seat) as 0 | 1;
+  const side = (i: 0 | 1, who: string) => {
+    const t = teamOf(room.sport, room.teams[i] ?? 0)!, l = lineOf(room, i);
+    return { ...t, name: t.nick, line: `${who}${l ? `, ${l}` : ""}` };
+  };
+  return { sport: room.sport, a: side(them, room.names[them] ?? "Player"), b: side(room.seat, "You"), head: room.mode === "ranked" ? "Ranked" : room.mode === "friend" ? "Against a friend" : undefined, tips: room.sport === "nfl" ? footballTips({ job: null, two: true }) : hoopTips({ men: 5, park: false, swipes: false }), live: true };
+}
 function Intro({ room }: { room: RoomView }) {
   const me = room.seat;
   const them = (1 - me) as 0 | 1;
-  const line = (i: 0 | 1) => {
-    const r = room.ranks[i];
-    return room.mode !== "ranked" || !r ? undefined : r.rank ? r.rank.name : `Placement game ${r.games + 1}`;
-  };
+  const line = (i: 0 | 1) => lineOf(room, i);
+  if (arcadeOn()) return <div className="rx-full" />;
   return (
     <Full label="The matchup">
       <Duel sport={room.sport} full enter me={{ team: room.teams[me], line: `You${line(me) ? `, ${line(me)}` : ""}` }} foe={{ team: room.teams[them], line: `${room.names[them] ?? "Player"}${line(them) ? `, ${line(them)}` : ""}` }} />

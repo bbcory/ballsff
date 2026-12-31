@@ -113,6 +113,11 @@ export interface CollegeState {
   hurt: number;
   hurtWhat?: string;
   awards: string[];
+  /** Winning a place (win-job.ts): the rating points he has earned with the coaches, and whether the man ahead has been out. */
+  boost?: number;
+  /** Of those, the ones from mop-up nights (capped). */
+  earnedUp?: number;
+  opened?: true;
   lastRole: "starter" | "bench" | null;
   /** Games running in a role that isn't `lastRole` yet. */
   swap?: number;
@@ -182,6 +187,8 @@ export interface ProState {
 export interface HoopsWorld {
   /** Made with the short school (arcade): two high school games, and the story goes on at the draft. */
   short?: true;
+  /** Signed with winning the job on (win-job.ts). Missing: signed before that, and his place goes as it did. */
+  job?: true;
   v: 1;
   seed: number;
   /** The season's year (it ends in it), the same year the league is in. */
@@ -215,10 +222,25 @@ export interface HoopsWorld {
   lines?: Record<string, [number, number]>;
   /** A line is heard once, and again only ten years on (careers made since the mends). */
   sight?: true;
+  /** The season said to be his last one (late.ts). */
+  lastRun?: number;
+  /** The season his number was last asked about (number-choice.ts). */
+  numAsked?: number;
+  /** Made with more injuries to him (lib/injuries-more.ts). */
+  bumps?: true;
+  /** New look, careers made since Dec 31, 2026: streaks are spoken of, and a man who neither starts nor helps isn't kept (hard-truths.ts). */
+  hard?: true;
+  stand?: import("../../hard-truths").Standing;
+  /** New look, careers made since Dec 31, 2026: elite and small schools feel different (school-life.ts). */
+  schools?: true;
+  /** Who at which school has said their piece. */
+  talked?: string[];
   /** Interview questions he has already been asked. */
   heard?: number[];
   /** Weeks missed to injuries over the career, for the health read. */
   missed: number;
+  /** Games he and his rival both played, from his side (rival-nights.ts). */
+  h2h?: { n: string; w: number; l: number };
   fans: number;
   fac: string[];
   hof?: { in: boolean; pct: number; pts: number };

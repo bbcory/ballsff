@@ -4,6 +4,8 @@
  * resumes, submit at the end (the server replays and scores it), and show the
  * result with points, rank, badges and a share card.
  */
+import { NOT_LOADED } from "@/lib/shown-error";
+import { said } from "@/lib/shown-toasts";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -148,7 +150,7 @@ export function useRun(sport: GameSport, game: GameKey, mode: RunMode, variant: 
         if (cancelled) return;
         // Server unreachable: play on the device; the result just won't count.
         const seed = mode === "daily" ? dailySeed(day, game, sport) : freshSeed();
-        setError(e instanceof Error ? e.message : "Couldn't reach the server");
+        setError(e instanceof Error ? (said(e.message, NOT_LOADED) as string) : "Couldn't reach the server");
         setInfo({ key: `local:${game}:${sport}:${mode}:${mode === "daily" ? day : seed}:${variant}`, runId: null, seed, day, mode, done: null, avoid: [] });
       });
     return () => {

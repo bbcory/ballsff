@@ -53,6 +53,9 @@ export function walksOn(m: StreetMap) {
    * Long steps are taken in pieces, so nothing thin is jumped. `keep` is his own, from one step to the next.
    */
   function walk(x: number, z: number, dx: number, dz: number, more: readonly Post[] = [], keep: { side: number; clear?: number } = { side: 0 }): [number, number] {
+    // (A post or a person he somehow stands in does not hold him: from inside one no step was free, whichever way.)
+    const under = (p: Post): boolean => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + BODY) ** 2;
+    if (m.posts.some(under) || more.some(under)) return walksOn({ ...m, posts: m.posts.filter((p) => !under(p)) }).walk(x, z, dx, dz, more.filter((p) => !under(p)), keep);
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.3));
     const [sx, sz] = [dx / n, dz / n];
     for (let i = 0; i < n; i++) {
@@ -145,6 +148,7 @@ export const HOOPS_ST: StreetMap = {
     { name: "a palm", x: -15.5, z: -106, r: 0.9 },
     { name: "the bin", ...BIN, r: 0.8 },
     { name: "the street's names", x: -15.6, z: -127, r: 0.3 },
+    { name: "the signpost", x: 8.6, z: -2, r: 0.4 },
   ],
   hold: { x0: -19, x1: 23, z1: 46, z0: -152 },
   // (Where Gym Street comes in there is no pavement on the left.)
@@ -172,6 +176,9 @@ export const GYM_ST: StreetMap = {
     { name: "a palm", x: -15.5, z: -74, r: 0.9 },
     { name: "a palm", x: 16.5, z: -116, r: 0.9 },
     { name: "the street's name", x: 15.6, z: 10, r: 0.3 },
+    // (Two of those at the sea rail stand just so far apart that one slid in behind them and could not walk out again.)
+    { name: "between those at the rail", x: 16.8, z: -142.2, r: 0.7 },
+    { name: "the signpost", x: 5.3, z: -3, r: 0.4 },
   ],
   hold: { x0: -19, x1: 23, z1: 46 },
   y: (x, z) => (z < -140 ? 0 : kerb(x)),

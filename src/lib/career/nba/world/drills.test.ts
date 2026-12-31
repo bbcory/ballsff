@@ -53,6 +53,17 @@ describe("drills", () => {
       if (!["slide", "rim", "box"].includes(kind)) expect(d.score(), kind).toBeLessThan(30);
     }
   });
+  it("the last shot is against the clock, and the buzzer ends it", () => {
+    const d = new Drill("last", him(1, 10), 3);
+    const seen = new Set<number>();
+    for (let i = 0; i < 60 * 30 && !d.over; i++) {
+      d.tick();
+      if (d.left !== null) seen.add(d.left);
+    }
+    expect(d.over).toBe(true);
+    expect([Math.max(...seen), Math.min(...seen)]).toEqual([6, 0]);
+    expect(d.score()).toBe(0);
+  });
   it("scores the same presses the same way", () => {
     for (const kind of ["pull", "pnr", "rim", "box"] as DrillId[]) {
       const p = him(1, 10);

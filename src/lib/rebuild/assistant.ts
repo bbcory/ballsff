@@ -13,8 +13,9 @@
  * needs you: a job you kept, a holdout or trade request, an injury to a
  * starter (when you run the roster yourself), the trade deadline, the playoffs.
  */
+import { aiDepth } from "./youth";
 import { assistLog, assists, tracked, type AssistJob, type AssistState } from "./assist-core";
-import { autoDepth, cleanDepth, isActive } from "./depth";
+import { cleanDepth, isActive } from "./depth";
 import { draftOver, simToUser } from "./draft";
 import { aiExtend, aiResign, aiUdfa, expiring, faDone, nextFaRound } from "./market";
 import { ACTIVE_MAX, aiRosterUpkeep, capSheet, cutPreview, releasePlayer, restructure } from "./office";
@@ -118,7 +119,7 @@ export function assistRoster(save: RebuildSave) {
 
 export function assistDepth(save: RebuildSave) {
   const before = starters(save);
-  save.depth[save.team] = autoDepth(rosterOf(save, save.team));
+  save.depth[save.team] = aiDepth(save, save.team, rosterOf(save, save.team));
   lineupChange(save, before);
 }
 
@@ -311,6 +312,6 @@ export function simToDecision(save: RebuildSave): NextResult {
 
 /** Season start: lineup per the depth job. */
 export function assistSeasonStart(save: RebuildSave) {
-  if (assists(save, "depth")) save.depth[save.team] = autoDepth(rosterOf(save, save.team));
+  if (assists(save, "depth")) save.depth[save.team] = aiDepth(save, save.team, rosterOf(save, save.team));
   else save.depth[save.team] = cleanDepth(save.depth[save.team], rosterOf(save, save.team));
 }

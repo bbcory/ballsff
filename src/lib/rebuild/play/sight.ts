@@ -28,8 +28,9 @@ const LOOK = 54, GO = 30;
 /**
  * THE SWITCH. true: the lane is an honest guess, what a runner sees at a glance (`glance`). false: as it was, the best of seven copies of the down played almost a second ahead, with
  * everything the defense was still going to do in it. That light was never wrong: a back who followed it ran for 2,125 yards a season on average (the record is 2,105).
+ * Only in a game that is marked for it (`PlayOptions.guess`): one begun since, in the new look, and practice. A game begun before, and a match between two people, keep the old light.
  */
-export const LANE = { honest: false };
+export const LANE = { honest: true };
 /**
  * THE SWITCH for the last man. true: on a career player's own runs the deepest safety stays over the top: he keeps his distance and meets him, and only then goes for him. false: as it
  * was, both safeties came down into the crowd, and 12 yards on there was nobody left in front of him (nearly every second run of 20 yards went all the way).
@@ -81,10 +82,11 @@ export class LaneFinder {
   /** One direction tried; every seventh step he makes up his mind. */
   look(sim: PlaySim, id: string, width: number, /** A longer look than anybody's (takes/). */ secs?: number) {
     const a = WAYS[this.k]!;
-    if (LANE.honest) {
+    const honest = LANE.honest && !!sim.o.guess;
+    if (honest) {
       const him = sim.byId.get(id)!, g = glance(him, sim.ents, a, secs);
       if (this.lane?.a === a) this.mine = g.closed ? null : { a, path: g.path };
-      return this.weigh(a, g.gain, g.path, him.x, width, sim.t);
+      return this.weigh(a, g.gain, g.path, him.x, width, sim.t, true);
     }
     const c = copyOf(sim);
     if (!c) return;
@@ -99,12 +101,12 @@ export class LaneFinder {
     }
     this.weigh(a, c.result ? c.result.yards - 1.5 : me.y + me.vy * 0.25, path, me.x, width);
   }
-  private weigh(a: number, gets: number, path: [number, number][], x: number, width: number, t = 9) {
+  private weigh(a: number, gets: number, path: [number, number][], x: number, width: number, t = 9, honest = false) {
     // (He doesn't change his mind for half a yard, and the sideline is no lane.)
     const gain = gets + (this.lane?.a === a ? 0.6 : 0) - (Math.min(x, width - x) < 2 ? 1 : 0);
     if (gain > this.top) [this.top, this.best] = [gain, { a, path }];
     if (++this.k < WAYS.length) return;
-    const next = LANE.honest && this.mine && this.best?.a !== this.mine.a && t - this.since < STEADY.secs ? this.mine : this.best;
+    const next = honest && this.mine && this.best?.a !== this.mine.a && t - this.since < STEADY.secs ? this.mine : this.best;
     if (next?.a !== this.lane?.a) this.since = t;
     [this.lane, this.mine, this.k, this.top, this.best] = [next, null, 0, -Infinity, null];
   }

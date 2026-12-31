@@ -7,7 +7,9 @@ import "@/styles.css";
 import { createRoot } from "react-dom/client";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { CageOne } from "@/components/park/cage-one";
-import { ParkDoor, upAtShore } from "@/components/park/play";
+import { gameBack, gameStart } from "@/components/rebuild/start";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { cageStart, ParkDoor, upAtShore } from "@/components/park/play";
 import { parkSquadFor } from "@/lib/park/game/squad";
 import { nextMan } from "./hoops-boss";
 import { setParkNight } from "@/lib/park/court";
@@ -49,7 +51,8 @@ export function openGame(id: DoorId, night: boolean, gate: string, done: () => v
   over.style.cssText = "position:fixed;inset:0;z-index:30;background:#0b0d14";
   document.body.append(over);
   // (Only the Cage goes straight into its game: the other doors open on a screen that must not be covered.)
-  const lift = id === "cage" ? behind(gate) : () => undefined;
+  // (New look: the scene every game starts with stands in front instead. The other two doors bring it themselves.)
+  const lift = id === "cage" && !arcadeOn() ? behind(gate) : () => undefined;
   const root = createRoot(over);
   const out = () => {
     // (Not in the middle of its own last picture.)
@@ -59,10 +62,12 @@ export function openGame(id: DoorId, night: boolean, gate: string, done: () => v
   void cityYou().then((y) => ((standIn.num = y.num), parkSquadFor(null))).then((squad) => {
     const page = () => (
       <div className="rebuild gmd min-h-[100dvh] text-foreground">
-        {id === "cage" ? <CageOne me={squad[0]!} you={null} onDone={out} /> : <ParkDoor at={id} onDone={out} />}
+        {id === "cage" ? <CageOne me={squad[0]!} you={null} onDone={() => gameBack(out)} /> : <ParkDoor at={id} onDone={out} />}
       </div>
     );
     const router = createRouter({ routeTree: createRootRoute({ component: page }), history: createMemoryHistory({ initialEntries: ["/"] }) });
-    root.render(<RouterProvider router={router as never} />);
+    const show = () => root.render(<RouterProvider router={router as never} />);
+    if (id === "cage") gameStart(cageStart(nextMan()), show);
+    else show();
   }, out);
 }

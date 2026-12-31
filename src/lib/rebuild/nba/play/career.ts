@@ -83,6 +83,34 @@ export function strengthGuess(pl: Pick<PPlayer, "ht" | "wt" | "a">): number {
 
 
 /** A game where a person plays one player (sim.ts `SimOptions.career`). */
+/**
+ * The harder trial (CareerRules `tough`): how free a big man has to be for a pass inside `near` feet of the rim, and after `cap` points by
+ * hand in one game, how free he has to be anywhere before anybody forces it to him. (Loose numbers: the counts try others.)
+ */
+export const FEED = { near: 10, room: 0.1, cap: 10, hot: 0.4 };
+/**
+ * The harder trial's help from the weak side: with a big man inside `near` feet of the rim, a second defender stands `off` feet in front
+ * of him on the rim's side (as far of the way there as the other team is good). `shut`: nobody forces it to him past that second body,
+ * which counts from `seen` feet away.
+ */
+/**
+ * The harder trial's denial: a big man within `near` feet of the rim is given it (asked for, unasked or lobbed) only when he is this much
+ * open (sim.openness, −1…1), the more the better the other team is: −0.15 for nobody, up by `room` for the best.
+ */
+export const DENY = { near: 14, room: 0.8 };
+export const denies = (tough: number) => -0.15 + DENY.room * tough;
+/**
+ * The harder trial's spread of the ball: how many shots a minute by hand one man is fed before it takes a wide-open look (`wide`) to get
+ * another from a teammate: `base` for nobody, less by `per` the better the other team is. His own boards and drives are his.
+ */
+export const PACE = { base: 2.8, per: 1.8, wide: 0.9 };
+export function fedEnough(c: CareerRules, st: { fga: number; sec: number }): boolean {
+  if (!c.tough) return false;
+  const fga = (c.hot?.[2] ?? 0) + st.fga;
+  const min = ((c.hot?.[1] ?? 0) + st.sec) / 3600;
+  return fga >= 2 && fga > (PACE.base - PACE.per * c.tough) * min;
+}
+export const WALL = { on: true, near: 14, off: 2.2, shut: true, seen: 4.5 };
 export interface CareerRules {
   /** His team (0 home, 1 away) and his id on its roster. */
   team: 0 | 1;
@@ -106,6 +134,14 @@ export interface CareerRules {
   foulOut?: number;
   /** The level of the game: how hard his own shots are (sim.ts RISE). Left out, the pros. */
   level?: "hs" | "college" | "pro" | undefined;
+  /**
+   * The harder-defense trial (155): how hard the other team works him, 0…1, and whether he is a big man, who is fronted and crowded
+   * inside. It changes where defenders stand and what a careless pass or dribble costs; no shot window or contest. Left out: as ever.
+   */
+  tough?: number;
+  post?: boolean;
+  /** The harder trial, a guard against a strong team: their best defender is on him (stopper.ts). */
+  stopper?: boolean;
   /** His takeover waits for his tap (sim.takeOver) and lasts for trips, not seconds. How full it was (0…100) and what was left of it when he last sat. */
   tap?: { heat: number; left: number } | undefined;
 }

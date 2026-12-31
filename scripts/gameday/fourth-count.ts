@@ -52,7 +52,7 @@ for (const arm of arms) {
         id: "me-1", first: "T", last: "P", num: "7", town: "", origin: "", sport: "nfl", pos, age: 27, body: build.body, ceil: build.ceil, now, part: {}, points: 0, breaks: 0,
         look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "short", color: "#111" } }, sig: null, badges: {}, loadouts: [[]], loadout: 0, ...marks, pie: { ...(build as any).pie, open: true, main: id },
       };
-      const s = new CareerSession({ sport: "nfl", mode, level, seed: 100 + g, player, us: side(g % 32), them: side((g * 7 + 5) % 32), home: i % 2 === 0, role: { starter: true, share: 1 }, trust: 70, chem: 70 } as any, { kicks: true });
+      const s = new CareerSession({ sport: "nfl", mode, level, seed: 100 + g, player, us: side(g % 32), them: side((g * 7 + 5) % 32), home: i % 2 === 0, role: { starter: true, share: 1 }, trust: 70, chem: 70 } as any, { kicks: true }, { guess: true });
       s.arcade = [0, 0];
       // (A passer's arm takeovers: never tapped, or on for half as many downs, or a smaller rule.)
       if (arm.includes("half")) for (const x of (s as any).sigs) x.downs = Math.ceil(x.downs / 2);

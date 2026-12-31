@@ -101,7 +101,8 @@ export function basketballShow(sim: HoopSim, quarter?: number): HoopShot[] {
       ...spots.flatMap((s) => [cue(s.i, "pg_line", 0, { flip: s.side > 0, in: 0.01 }), cue(s.i, "pg_palm", (s.z - FROM) / RUN - 0.8, { flip: s.side > 0 })]),
       ...road.map((i) => cue(i, "pg_huddle", 0, { in: 0.01 })),
     ],
-    cam: (t) => ({ at: [2.6 - t * 0.7, 3.4 + t * 0.25, MID + 19 + t * 2.2], look: [0, 4.1, MID - 3 + t * 5], men: 0.95, down: 1, ball: false }),
+    // (Far enough off that whoever is nearest has his feet in the picture too, on the widest phone: it shows the least above and below.)
+    cam: (t) => ({ at: [2.9 - t * 0.7, 4 + t * 0.25, MID + 26.5 + t * 2.2], look: [0, 3.9, MID - 3 + t * 5], men: 0.95, down: 1, ball: false }),
     step(t) {
       const z = FROM + RUN * t;
       put(one.ents[star]!, { x: 0, z, vz: RUN, yaw: 0 });
@@ -123,9 +124,9 @@ export function basketballShow(sim: HoopSim, quarter?: number): HoopShot[] {
     cues: [...home.map((i) => cue(i, "pg_hands", 0, { from: 12 / 61, in: 0.01 })), ...road.map((i) => cue(i, "pg_huddle", 0, { in: 0.01 }))],
     cam: (t) => {
       const a = 0.55 + t * 0.22;
-      const r = 15 - t * 0.8;
+      const r = 26 - t * 0.8;
       // (From above at first, so the hands are seen; down among them as they break.)
-      return { at: [Math.sin(a) * r, 11.2 - t * 3.4, MID + Math.cos(a) * r], look: [0, 4.0 + t * 0.9, MID], men: 0.95, down: 1, ball: false };
+      return { at: [Math.sin(a) * r, 13 - t * 3.4, MID + Math.cos(a) * r], look: [0, 3.5 + t * 0.3, MID], men: 0.95, down: 1, ball: false };
     },
     step() {
       home.forEach((i, k) => put(two.ents[i]!, ring(5, k, 2.95, 0, MID)));
@@ -229,7 +230,7 @@ export function basketballShow(sim: HoopSim, quarter?: number): HoopShot[] {
   const world = (x: number, y: number, up_: number): [number, number, number] => (flip ? [CX - x, up_, CT.len - y] : [x - CX, up_, y]);
   // From high over the winner's shoulder, where the circle is a circle; and up into the rafters, to the very place the game's own
   // opening comes down from, by when everybody is where it finds him.
-  const eye = { from: [CX - 22, 26, CY + 34] as const, to: [CX - 44, 38, CY + 52] as const };
+  const eye = { from: [CX - 24.6, 28.9, CY + 37.7] as const, to: [CX - 44, 38, CY + 52] as const };
   const touch = { x: CX - 0.35, y: CY, z: feet(sim.ents[up]!) * 1.19 + 2.43 };
   const jump: HoopShot = {
     T: T3,

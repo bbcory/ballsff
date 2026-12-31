@@ -2,6 +2,9 @@
  * Rebuild MLB — a franchise save on screen: the shell, the five tabs, and the sheets that open over them.
  * Mounted by routes/rebuild.$slot.tsx for baseball slots ("m0"…), so baseball needs no route file of its own.
  */
+import { useFromClub } from "../from-club";
+import { LoadBroke } from "@/components/rebuild/load-broke";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { GameWaiting } from "@/components/rebuild/game-waiting";
 import { mlbClear, mlbWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
@@ -32,7 +35,7 @@ export interface MlbSearch {
 }
 
 export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSearch; go: (next: Partial<MlbSearch>, replace?: boolean) => void }) {
-  const { save, version, update, work, roll, busy } = useMlbSave(slot);
+  const { broke, again, save, version, update, work, roll, busy } = useMlbSave(slot);
   const managing = search.call === "full";
   // A game left open (app closed, back button) waits for him (lib/rebuild/waiting.ts); one the season has moved past is only cleared away.
   useEffect(() => {
@@ -43,7 +46,9 @@ export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSe
     window.scrollTo({ top: 0 });
   }, [tab, search.view]);
 
+  const fromClub = useFromClub(search.player);
   if (save === undefined) return <RebuildShell title="Rebuild"><div className="py-20 text-center text-sm text-muted-foreground">Loading your save…</div></RebuildShell>;
+  if (save === null && broke && arcadeOn()) return <LoadBroke again={again} />;
   if (save === null)
     return (
       <RebuildShell title="Rebuild">
@@ -69,7 +74,7 @@ export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSe
 
   return (
     <RebuildShell title={team.n} subtitle={`${save.season} · ${whenOf(save)}`} team={{ c: team.c, c2: team.c2 } as never} bottom={bottom} focus noGame={save.phase !== "season" && save.phase !== "post"}>
-      {!managing && mlbWaiting(save) && <GameWaiting coaches="bench coach" onGo={() => go({ call: "full" })} onFinish={() => update((s) => void finishManaged(s))} />}
+      {!managing && mlbWaiting(save) && <GameWaiting coaches="bench coach" since={save.updated} onGo={() => go({ call: "full" })} onFinish={() => update((s) => void finishManaged(s))} />}
       <div className="mb" data-v={version}>
         {tab === "hub" && <MlbHome save={save} update={update} work={work} roll={roll} busy={busy} openPlayer={openPlayer} openGame={openGame} go={(n) => go({ ...n })} manage={manage} />}
         {tab === "team" && <TeamTab save={save} view={TEAM_VIEWS.includes(v as TeamView) ? (v as TeamView) : "lineup"} setView={(x) => go({ view: x }, true)} update={update} openPlayer={openPlayer} />}
@@ -80,7 +85,7 @@ export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSe
         <BoxSheet save={save} id={search.game} onClose={close({ game: undefined })} openPlayer={openPlayer} watch={(id) => go({ watch: id })} />
         <WatchSheet save={save} id={search.watch} onClose={close({ watch: undefined })} openBox={(id) => go({ watch: undefined, game: id }, true)} />
         <ManageSheet save={save} open={managing} onClose={close({ call: undefined })} update={update} onFinal={(id) => go({ call: undefined, game: id }, true)} />
-        <PlayerSheet save={save} id={club === undefined ? search.player : undefined} onClose={close({ player: undefined })} update={update} goTrade={goTrade} goAgents={() => go({ tab: "office", view: "agents", player: undefined })} />
+        <PlayerSheet save={save} id={club === undefined ? search.player : undefined} onClose={close({ player: fromClub })} update={update} goTrade={goTrade} goAgents={() => go({ tab: "office", view: "agents", player: undefined })} />
       </div>
     </RebuildShell>
   );

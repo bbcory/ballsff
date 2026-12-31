@@ -12,6 +12,7 @@
  * assistStage() does your team's work for the stage the same way (the Assistant GM), and
  * autoOffseason() runs the whole thing for a league nobody is steering (tests, long sims).
  */
+import { whole } from "../portions";
 import { hashId, roleOf } from "./ratings";
 import { addFuturePicks, draftOf, makeClass, setDraftOrder, simDraft } from "./draft";
 import { autoLines, repairLines } from "./lines";
@@ -683,7 +684,7 @@ export function marketDay(save: HSave): string[] {
 }
 
 /** Open a stage: the computer teams do their part. */
-function enter(save: HSave, stage: Stage) {
+function* entering(save: HSave, stage: Stage): Generator<void, void> {
   const off = save.off as OffState;
   off.stage = stage;
   off.log = [];
@@ -715,6 +716,7 @@ function enter(save: HSave, stage: Stage) {
     while (off.day < MARKET_DAYS) {
       faRound(save, season, off.day);
       off.day++;
+      yield;
     }
     off.log.push(...settleRestricted(save));
     for (const p of save.players) if (p.st === "out" && p.k && p.t >= 0 && p.age >= 20) p.st = "ahl";
@@ -739,6 +741,11 @@ function enter(save: HSave, stage: Stage) {
 
 /** Move to the next stage, or start the season after camp. Returns the reasons when you can't yet. */
 export function nextStage(save: HSave): string[] {
+  return whole(stageSteps(save));
+}
+
+/** The same step with a stop after each market day, for a screen that has to go on painting. */
+export function* stageSteps(save: HSave): Generator<void, string[]> {
   const off = save.off;
   if (!off) return [];
   const blocks = stageBlocks(save);
@@ -748,7 +755,7 @@ export function nextStage(save: HSave): string[] {
     startSeason(save);
     return [];
   }
-  enter(save, STAGES[ix + 1] as Stage);
+  yield* entering(save, STAGES[ix + 1] as Stage);
   return [];
 }
 

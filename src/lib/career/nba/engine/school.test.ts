@@ -36,7 +36,7 @@ describe("school rules", () => {
     expect("foulOut" in new NGameSim(sidesOf(askFor("sim", 1)).h, sidesOf(askFor("sim", 1)).w, 1)).toBe(false);
   });
   it("is played by hand under the same rules", () => {
-    const g = new CareerGame(askFor("full", 7, { level: "college", five: true }), { arcade: true, shifts: true });
+    const g = new CareerGame(askFor("full", 7, { level: "college", five: true }), { arcade: true, sharp: true, shifts: true });
     expect(g.carry()).toBe(true);
     expect(g.hoop!.career?.foulOut).toBe(5);
   });

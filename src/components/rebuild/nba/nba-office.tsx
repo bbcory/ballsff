@@ -469,7 +469,7 @@ function Moves({ save, openPlayer }: { save: NbaSave; openPlayer: (id: string) =
           </ul>
         </NbSection>
       )}
-      <NbSection title="Your moves" action={<NbLink onClick={() => undefined}>{log.length ? `${log.length} this stretch` : ""}</NbLink>}>
+      <NbSection title="Your moves" action={arcadeOn() ? <span className="shrink-0 text-xs font-semibold text-muted-foreground">{log.length ? `${log.length} this stretch` : ""}</span> : <NbLink onClick={() => undefined}>{log.length ? `${log.length} this stretch` : ""}</NbLink>}>
         {log.length === 0 ? (
           <Empty title="No moves yet" hint="Signings, waivers and trades you make are logged here." />
         ) : (

@@ -20,7 +20,8 @@ const AWAY_BEFORE_CHECK_MS = 60_000;
 function busyOnScreen() {
   const el = document.activeElement;
   if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || (el as HTMLElement).isContentEditable)) return true;
-  return Boolean(document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [aria-modal="true"]'));
+  // (And never under a game: the new look marks its game screen.)
+  return Boolean(document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [aria-modal="true"], [data-game-screen]'));
 }
 
 export function StaleAppReload() {

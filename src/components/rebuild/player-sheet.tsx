@@ -3,6 +3,7 @@
  * Your own players show their true potential grade; other teams' young players
  * show the range your scouts can see.
  */
+import { useArrival } from "./use-arrival";
 import { useMemo, useState, type ReactNode } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import "./app/poster-league.css";
@@ -10,7 +11,7 @@ import { Hard } from "./hard";
 import { X } from "lucide-react";
 import { askConfirm } from "@/components/confirm-host";
 import { capHit, fmtMoney, lastSeason, restructurePlan } from "@/lib/rebuild/contracts";
-import { activateFromIr, askOf, canActivate, cutPreview, demote, injuryLabel, placeOnIr, promote, releasePlayer, restructure, signFreeAgent, weeksPaid } from "@/lib/rebuild/office";
+import { activateFromIr, askOf, canActivate, cutPreview, demote, injuryLabel, placeOnIr, promote, PS_TOP, releasePlayer, restructure, signFreeAgent, weeksPaid } from "@/lib/rebuild/office";
 import { tradeWindowOpen } from "@/lib/rebuild/trade";
 import { act } from "./act";
 import { toast } from "sonner";
@@ -443,6 +444,7 @@ function ContractPanel({ save, p }: { save: RebuildSave; p: Player }) {
 }
 
 function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Player; update: (fn: (s: RebuildSave) => void) => void; goTrade: (deal: string) => void; onClose: () => void }) {
+  const arrive = useArrival(update);
   const mine = p.t === save.team;
   const poster = arcadeOn();
   const buttons: ReactNode[] = [];
@@ -467,7 +469,7 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
       btn("act", "Activate from IR", () => act(update, (s) => activateFromIr(s, p.id), `${p.n} is back on the active roster.`), can.ok ? "primary" : "plain");
     }
     if (p.st === "ps") btn("promote", "Sign to the 53", () => act(update, (s) => promote(s, p.id), `${p.n} is on the active roster.`), "primary");
-    if (p.st === "act" && p.exp <= 9 && capHit(p.k, save.season) <= 1_500) btn("demote", <Hard w="nfl.ps">Move to practice squad</Hard>, () => act(update, (s) => demote(s, p.id), `${p.n} was waived.`));
+    if (p.st === "act" && p.exp <= 9 && p.ovr <= PS_TOP && capHit(p.k, save.season) <= 1_500) btn("demote", <Hard w="nfl.ps">Move to practice squad</Hard>, () => act(update, (s) => demote(s, p.id), `${p.n} was waived.`));
     const plan = restructurePlan(p, save.season, 1 - weeksPaid(save) / 18);
     if (plan && p.st !== "ps")
       btn("restructure", <Hard w="nfl.restructure" now={`Frees ${fmtMoney(plan.saved)} of ${save.season} space now.`}>{`Restructure +${fmtMoney(plan.saved)}`}</Hard>, async () => {
@@ -501,8 +503,10 @@ function Moves({ save, p, update, goTrade, onClose }: { save: RebuildSave; p: Pl
   } else if (p.t >= 0) {
     if (open && p.st !== "ps") btn("trade", "Trade for him", () => goTrade(encodeDeal({ to: p.t, give: [], get: [{ kind: "player", id: p.id }] })), "primary");
   } else if (!save.waivers.some((w) => w.id === p.id)) {
-    btn("sign", `Sign (${fmtMoney(askOf(p, save))})`, () => act(update, (s) => signFreeAgent(s, p.id), `Signed ${p.n}.`), "primary");
-    if (p.exp <= 9) btn("ps", "Sign to practice squad", () => act(update, (s) => signFreeAgent(s, p.id, s.team, { ps: true }), `${p.n} joins the practice squad.`));
+    btn("sign", `Sign (${fmtMoney(askOf(p, save))})`, () => {
+      if (act(update, (s) => signFreeAgent(s, p.id), `Signed ${p.n}.`)) arrive([p.id]);
+    }, "primary");
+    if (p.exp <= 9 && p.ovr <= PS_TOP) btn("ps", "Sign to practice squad", () => act(update, (s) => signFreeAgent(s, p.id, s.team, { ps: true }), `${p.n} joins the practice squad.`));
   }
   if (!buttons.length) return null;
   return (

@@ -12,6 +12,7 @@
  * A drill's score (0…100) comes back to the world through `act(todo, { score })`: training points and the
  * position coach's trust. A combine event's score moves that event's number around what his ratings give.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { CareerPlayer } from "../../contract";
 import { COMBINE_NAME, type CombineKey } from "./draft";
 import { clamp, rngFor } from "./util";
@@ -43,13 +44,23 @@ export const DRILLS: DrillDef[] = [
   { id: "sled", name: "Drive the sled", how: "Tap as fast as you can until the whistle.", mech: "rhythm", positions: ["TE", "RB", "EDGE", "LB"], keys: ["str", "rbk", "pbk"], reps: 1 },
   { id: "getoff", name: "Get-off", how: "Go the moment the ball moves. Not before.", mech: "react", positions: ["EDGE", "LB"], keys: ["acc", "prf"], reps: 6 },
   { id: "keys", name: "Read your keys", how: "Run or pass? Read the line and call it.", mech: "read", positions: ["LB", "S", "EDGE", "CB"], keys: ["awr", "zon"], reps: 5 },
-  { id: "mirror", name: "Mirror drill", how: "Match the receiver's step, left or right.", mech: "react", positions: ["CB", "S"], keys: ["man", "agi"], reps: 6 },
+  { id: "mirror", name: "Mirror drill", how: "Match the man across from you, left or right.", mech: "react", positions: ["CB", "S"], keys: ["man", "agi"], reps: 6 },
 ];
 
 export const drillById = (id: string) => DRILLS.find((d) => d.id === id);
 
 /** The drills open to a position (two or three each). */
-export const drillsFor = (pos: string) => DRILLS.filter((d) => d.positions.includes(pos));
+export const drillsFor = (pos: string): DrillDef[] => (WEEKS.on && arcadeOn() && WEEK_GAMES[pos] ? WEEK_GAMES[pos]!.map((id) => drillById(id)!) : DRILLS.filter((d) => d.positions.includes(pos)));
+
+/**
+ * Drills that feel alike made one (281), new look: "Cone cuts" is the mirror drill under another name, so it goes and the
+ * backs take the mirror. The order keeps the same kind of game from coming two weeks running. Cone cuts still opens and plays.
+ */
+export const WEEKS = { on: true };
+export const WEEK_GAMES: Record<string, string[]> = {
+  QB: ["qb-read", "qb-release"], RB: ["rb-hole", "mirror", "hands", "sled"], WR: ["hands", "routes"], TE: ["hands", "routes", "sled"],
+  EDGE: ["sled", "getoff", "keys"], LB: ["sled", "getoff", "keys"], CB: ["keys", "mirror"], S: ["keys", "mirror"],
+};
 
 /** How much his ratings help: 0 (raw) … 1 (elite) from the drill's key ratings. */
 export function ease(p: Pick<CareerPlayer, "now">, keys: string[]): number {

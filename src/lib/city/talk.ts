@@ -2,6 +2,7 @@
  * City · which of their lines the people on Coral Street say (talk-words.ts). Nobody says a line twice in one visit; when he comes back, one he
  * hasn't heard comes first, and each small story goes on by one part. What was heard is kept on this phone only; no career is written.
  */
+import { cityKnows, movedOn, stale } from "./city-knows";
 import type { CareerSave } from "@/lib/career/contract";
 import { TALK, type Hour, type News, type Season } from "./talk-words";
 
@@ -43,7 +44,7 @@ export function told(save: (Pick<CareerSave, "facts"> & Partial<Pick<CareerSave,
     did.add(k);
   }
   const season: Season = drafted !== null ? (latest <= drafted + 1 ? "rookie" : "vet") : commit ? "college" : "hs";
-  return { news: LOUDEST.find((k) => did.has(k)) ?? null, season };
+  return { news: cityKnows() && (!last || stale(save.facts, last as never) || movedOn(save.facts, save.facts.indexOf(last as never) + 1)) ? null : (LOUDEST.find((k) => did.has(k)) ?? null), season };
 }
 
 /**

@@ -1,4 +1,7 @@
 /** Rebuild MLB — the front door: your three saves, a new franchise, and the site admin's realism check. */
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { NOT_LOADED } from "@/lib/shown-error";
+import { said } from "@/lib/shown-toasts";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -26,7 +29,7 @@ export function MlbDoor({ begin }: { begin?: { team?: number | undefined } | und
   const [err, setErr] = useState<string | null>(null);
   const reload = () => void listMlbSaves().then(setSaves).catch(() => setSaves(Array.from({ length: MLB_SLOTS }, () => null)));
   useEffect(reload, []);
-  useEffect(() => void loadMlbPack().then(setPack).catch((e: Error) => setErr(e.message)), []);
+  useEffect(() => void loadMlbPack().then(setPack).catch((e: Error) => setErr((said(e.message, NOT_LOADED) as string))), []);
   const [first, setFirst] = useState<number | undefined>(undefined);
   const [begun, setBegun] = useState(false);
   useEffect(() => {
@@ -82,6 +85,7 @@ function NewFranchise({ pack, slot, first, onClose, onReady }: { pack: MlbPack; 
     setTimeout(() => {
       const s: MlbSave = newSave(pack, team, MLB_SLOT0 + slot, (Math.random() * 2 ** 32) >>> 0, { difficulty: diff, firing });
       s.assist["roster"] = true;
+      if (arcadeOn()) s.goals2 = 1;
       ensureWinter(s);
       if (from === "open") simWinter(s);
       void writeMlbSave(s).then(onReady).catch(() => { setBusy(false); toast.error("Couldn't save on this device. Free up some space and try again."); });

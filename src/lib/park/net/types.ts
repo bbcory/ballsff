@@ -49,6 +49,8 @@ export interface LinkCopy {
   happened(event: unknown): void;
   /** This phone's own stick, so its own man can move at once on its own screen instead of waiting for the host's next picture. */
   steer?(dx: number, dy: number): void;
+  /** This phone's own stick on every phone, the one that runs the game too: only for what is shown (who a pass would go to). */
+  point?(dx: number, dy: number): void;
   /** This phone's own button, the moment it is pressed, so what it starts can begin on its own screen without waiting for the host. */
   pressed?(press: Press): void;
   /** How long this phone's presses take to come back confirmed, in milliseconds (measured as it plays). */

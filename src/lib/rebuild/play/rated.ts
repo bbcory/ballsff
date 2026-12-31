@@ -16,7 +16,14 @@ export const RATED = new Set<string>(["RB", "WR", "TE"]);
 /**
  * Is he rated? The positions above, and a corner of the builder since Dec 28, 2026 (`worth`): finished, he was hardly more than a rookie. A corner made before is as he was.
  */
-export const ratedAt = (pos: string, me?: Player & { worth?: number }): boolean => RATED.has(pos) || (pos === "CB" && me?.worth !== undefined);
+export const ratedAt = (pos: string, me?: Player & { worth?: number; solid?: boolean }): boolean => RATED.has(pos) || (pos === "CB" && me?.worth !== undefined) || ((pos === "LB" || pos === "S") && !!me?.solid);
+/**
+ * A linebacker or a safety of the builder in new games (`solid`, Dec 31, 2026): only his way to the ball and his tackling, a linebacker's block a little. Nothing on the ball itself or the ground he
+ * covers, and a takeover lifts him by `surge` of the usual. None of it counts before the ball is at `line` (yards past the line of scrimmage): at -1 he had 17 tackles for loss a season, at 0.5 five. With more of it, over whole careers, a finished linebacker had 23 tackles for loss a season and a safety was All-Pro in three seasons of four.
+ */
+export const SOLID = { shed: 0.1, go: 0.5, surge: 0.35, behind: false, line: -0.3 };
+const some = (p: Player & { solid?: boolean }, key: AttrKey): number =>
+  !p.solid ? 1 : key === "bsk" || key === "zon" || key === "man" ? 0 : key === "pur" ? SOLID.go : key === "rsh" || key === "str" || key === "bli" ? SOLID.shed : 1;
 
 /**
  * A takeover: the ratings it is named after count this many points higher while it is on. (Only here, on top of what the game's own formulas and his
@@ -121,7 +128,7 @@ export const HANDS = {
 };
 /** A corner of the builder since Dec 28, 2026 (`grown`, 0 to 1): all of it comes with how far along he is, next to nothing at first and well over the usual when he is finished (less so for the ball itself: a season has only so many interceptions in it). */
 export const GROWN = { cover: 2.6, ball: 2.5 };
-const cup = (p: Player & { grown?: number }, key: AttrKey, k: number): number => up(p, key, k) * (p.grown === undefined || p.p !== "CB" ? 1 : (key === "bsk" ? GROWN.ball : GROWN.cover) * Math.max(0, p.grown) ** 2);
+const cup = (p: Player & { grown?: number }, key: AttrKey, k: number): number => up(p, key, k) * some(p, key) * (p.grown === undefined || p.p !== "CB" ? 1 : (key === "bsk" ? GROWN.ball : GROWN.cover) * Math.max(0, p.grown) ** 2);
 /** In coverage, and against a man who wants to block him. */
 export const COVER = {
   /** Up on his man at the snap: how often he gets his hands on him and holds him up (Press). */

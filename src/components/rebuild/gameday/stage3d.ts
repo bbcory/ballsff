@@ -10,8 +10,9 @@
  * In three.js that is X = x − FIELD_W/2, Y = height, Z = −y (downfield is −Z).
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
-import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot } from "./group-td";
+import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot, whole } from "./group-td";
 import { keepStage, stageKept } from "./stage-kept";
+import { inPortions, startStep, startUp } from "@/lib/rebuild/start-load";
 import { TakeShow } from "./take-show";
 import { TakeReady } from "./take-ready";
 import * as THREE from "three";
@@ -29,7 +30,7 @@ import { arcadeFootball, flatOut, RELEASE } from "@/components/rebuild/athlete/f
 import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP, CUT_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2, waitsOpen } from "./football-moves2";
 import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
-import { afterKick, ballBefore, BLOCK_AT, blockedBall, FOOT_AT, REACH_AT, REACHES, kickerMove, type KickWay, othersMoves, type TeamKick } from "./kick-team";
+import { afterKick, ballBefore, BLOCK_AT, blockedBall, comesFor, FOOT_AT, PICKED_AT, PICKER, REACH_AT, REACHES, kickerMove, type KickWay, othersMoves, type TeamKick } from "./kick-team";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
@@ -52,7 +53,7 @@ import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
-import { joyOf } from "./sideline-joy";
+import { caughtAt, downJoy, joyOf } from "./sideline-joy";
 import { TakeWarm } from "./take-warm";
 import { barsOf, eased, type Padded, partPads, roomFor } from "./pads";
 import { armFor, armOff } from "./arm-off";
@@ -70,11 +71,12 @@ import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { lastOf } from "./calls";
 import { gearDresser, gearHere } from "./gear3d";
-import type { Kit, Overlay } from "./draw";
+import { type Kit, type Overlay, turned } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
 import { chipDone } from "./chip-done";
-import { calmNow, Crawl, nearMan, Pace, savedTier, saveTier, TIERS } from "./pace";
+import { keepEdges, calmNow, Crawl, nearMan, Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
+import { CROWD_SAYS, stopped } from "@/lib/rebuild/crowd-says";
 import type { Arena } from "./arcade-stadium";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { footballLook } from "@/lib/rebuild/play/looks";
@@ -114,6 +116,7 @@ export const stageReady = async (): Promise<void> => {
   if (parkField()) parkFields ??= await import("@/components/park/fields/own-arena").catch(() => null);
   arcade ??= await import("./arcade-stadium").catch(() => null);
   await Promise.race([men, new Promise((ok) => setTimeout(ok, 9000))]);
+  startStep(0.35);
 };
 void stageReady();
 
@@ -549,6 +552,7 @@ export class Rig {
         footballCloth(ath.root);
         // (Cloth, shell, skin and shoes: athlete/finish.ts.)
         if (arcadeFootball()) finish(ath.root);
+        if (arcadeFootball()) knownSize(ath.root, H);
       } else {
         const mesh = new THREE.SkinnedMesh(padBody(build), this.mat);
         // The shared body is one man high; its skeleton is his.
@@ -2499,6 +2503,13 @@ const CATCHES = 6;
 const ONE_PACKS = ["nfl-jukes", "nfl-jukes2", "nfl-moss", "nfl-lay", "nfl-tackles", "nfl-over", "nfl-stars", "nfl-runs", "nfl-cheer"] as const;
 /** What the man with the ball does, if the rules say it (ONE ON ONE, TWO ON TWO). */
 /** Yards he still has to the goal line he runs for (99: the rules don't say). */
+/**
+ * How much room a man takes, said beforehand. three.js wants it once for every man, only to put them in order from near to far (nobody is left out of the picture by it), and worked it out by moving
+ * every point of his body with every bone: with 22 new men a good quarter of the long pictures between a kick and the next call.
+ */
+function knownSize(of: THREE.Object3D, tall: number) {
+  of.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && ((o as THREE.SkinnedMesh).boundingSphere ??= new THREE.Sphere(new THREE.Vector3(0, tall / 2, 0), tall))));
+}
 const toGoal = (sim: PlaySim, id: string): number => {
   const s = sim as unknown as { goal?: number; goesFor?: 1 | -1 }, m = sim.free?.men.find((x) => x.id === id);
   return m && typeof s.goal === "number" ? (s.goal - m.y) * (s.goesFor ?? 1) : 99;
@@ -2806,7 +2817,10 @@ export class Stage {
   }
 
   private sized = "";
+  private smooth = 0;
   resize(w: number, h: number, dpr: number) {
+    // (A screen on its way out looks once more at a canvas that is off the page by now: no size at all. Taking it wiped the picture that stays for the next screen, and the field went black for 0.2 s after a kick.)
+    if (this.ahead && (!w || !h)) return;
     this.w = w;
     this.h = h;
     this.dpr = dpr;
@@ -2818,7 +2832,10 @@ export class Stage {
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    this.look.resize(px.x, px.y, this.tier);
+    // (The smooth edges stay what they were when the paints were built, until the next stage: with another number of them a Mac's or an iPhone's chip builds
+    // every paint again, and the picture stood still for most of a second a few seconds into a down. The same is done for the grass and the shadows.)
+    if (!this.ready || !arcadeFootball()) this.smooth = this.tier.edges;
+    this.look.resize(px.x, px.y, keepEdges(this.tier, this.smooth));
     this.arena?.level(this.level, px.y, px.x);
   }
   private paints = 0;
@@ -2883,6 +2900,9 @@ export class Stage {
       this.fieldMat.needsUpdate = true;
     }
     this.stadium.setKit(kit);
+    // (Only together with the start portions: by itself it made a start about 0.3 s later.)
+    // (Loading, with the cover up: the stadium turned round as well. Made when the ball first changed hands, after a kick say, it froze the picture as the next call came.)
+    if (this.arena && this.ahead && !this.ready && !this.twoPhones && !parkField() && inPortions("nfl")) this.stadium.readyFor?.(turned(kit));
     if (this.arena) this.look.regrade(this.arena.finish);
     // Uniforms. "a" wears the colors, "b" wears white with a helmet that can't be mistaken for a's.
     const letters = (name: string | undefined, ab?: string) => ab ?? (name ?? "").slice(0, 3).toUpperCase();
@@ -2990,7 +3010,9 @@ export class Stage {
     if (!this.mats) return;
     // Those already dressed are out at once; the rest follow over the next few pictures (all at once only behind the loading screen).
     const has = (e: Ent) => this.closet.has(this.keyOf(e, this.matsFor(e, kit)));
-    for (const e of sim.ents) if (first || !arcadeFootball() || !real || has(e)) this.put(e, kit);
+    // (portions=1: the first field's men too, a few a picture while the cover is over it.)
+    const atOnce = first && !(this.ahead && !this.twoPhones && arcadeFootball() && real && inPortions("nfl"));
+    for (const e of sim.ents) if (atOnce || !arcadeFootball() || !real || has(e)) this.put(e, kit);
       else this.toMake.push(e);
     // (Both teams' two units, the kickers and a few spares. The ones longest off the field go first.)
     for (const [k, r] of this.closet) {
@@ -3603,6 +3625,7 @@ export class Stage {
    *  field (components/park/fields). The stadium has no such call and nothing happens there. */
   score(home: number, away: number, down = 0, toGo = 0) {
     this.told = down;
+    this.toldGo = toGo;
     (this.arena as { setScore?: (h: number, a: number, d: number, t: number) => void } | null)?.setScore?.(home, away, down, toGo);
   }
   /** Five on five at the Lot, or a career game (the big game's own rules, arcade). Its tackles are asked for with the first word of a play: the field is there by then. */
@@ -3755,6 +3778,7 @@ export class Stage {
       const joy = this.arena ? joyOf(ev, sim) : null;
       if (joy && this.arena) this.arena.joy = joy;
       if (ev === "td" || ev === "pick" || ev === "fumble" || ev.startsWith("ko:")) this.hype = 1;
+      else if (ev === "catch" && this.arena) this.hype = Math.max(this.hype, caughtAt(sim.ball.y));
       else if (ev === "sack" || ev === "catch" || ev === "broken" || ev === "truck") this.hype = Math.max(this.hype, 0.55);
       const st = (id: string | undefined | null, slot: string) => this.style(id, slot);
       this.sees(sim, ev);
@@ -5479,12 +5503,13 @@ export class Stage {
     const g = this.group;
     if (g?.of !== sim || !g.id || !g.spots[0] || this.over > 11) return;
     const xs = g.spots.map((q) => q.x), [a, b] = [Math.min(...xs), Math.max(...xs)], mid = { x: (a + b) / 2, y: g.spots[0].y }, way = this.lens(sim), td = sim.result?.defTd ? "d" : "o";
+    const across = Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect, shot = shotOf(g.spots, this.rigs.get(g.spots[0].id)?.tall ?? 2, this.camera.fov, this.camera.aspect);
     for (const e of sim.ents) {
       const r = this.rigs.get(e.id);
       if (!r?.real || r.lying || (e.pose === "down" && !r.risen) || g.spots.some((q) => q.id === e.id)) continue;
       const ours = e.side === td, at = { x: r.spot[0], y: r.spot[1] };
       let to = g.off.get(e.id);
-      if (!to) g.off.set(e.id, (to = ours ? beside(mid, at, way, (b - a) / 2, g.off.size, FIELD_W) : leaves(mid, at, way, FIELD_W)));
+      if (!to) g.off.set(e.id, (to = ours ? whole(beside(mid, at, way, (b - a) / 2, g.off.size, FIELD_W), { x: shot.fx, y: shot.fy }, way, (b - a) / 2, shot.back, across, g.off.size, FIELD_W) : leaves(mid, at, way, FIELD_W)));
       // (Something he does standing, right before them: he breaks it off.)
       if (r.doing && !r.amble && /^(cl|gs|fr)/.test(r.doing) && Math.abs(at.x - mid.x) < (b - a) / 2 + 2 && (at.y - mid.y) * way > -1.5) r.quit();
       if (r.back?.x !== to.x || r.back.y !== to.y) r.back = ours ? { ...to, lx: mid.x, ly: mid.y, pace: 5.5 } : { ...to, lx: to.x * 2 - mid.x, ly: to.y * 2 - mid.y, pace: 6.5 };
@@ -6169,6 +6194,11 @@ export class Stage {
 
   /** Which down it is: as the scoreboard was last told, and as it was when they lined up. */
   private told = 0;
+  private heard: PlaySim | null = null;
+  private toldGo = 0;
+  /** The yards to go as the ball was snapped, from the board like the down. (The painted line's own number is 0 between downs.) */
+  private need = 0;
+  private weighed: PlaySim["result"] = null;
   private down = 0;
   /** What was done about the last big moment, whoever did it. */
   private party: string | undefined;
@@ -6211,7 +6241,7 @@ export class Stage {
   }
 
   /** A kick by hand, from the moment the pull is real (kick-team.ts): how long ago that was, and where the ball lies and comes from. */
-  private byHand: { kick: TeamKick; t: number; ball: [number, number]; center: [number, number]; up: boolean; swung: boolean; /** Somebody gets a hand on it (picture only: whoever asks for it has decided that already). */ blocked?: { by: string; hand: [number, number, number] | null } } | null = null;
+  private byHand: { kick: TeamKick; t: number; ball: [number, number]; center: [number, number]; up: boolean; swung: boolean; /** Somebody gets a hand on it (picture only: whoever asks for it has decided that already). */ blocked?: { by: string; hand: [number, number, number] | null; /** Where the one who picks it up stood, and that he has gone down for it. */ from?: [number, number]; took?: boolean } } | null = null;
   /** It has left a foot, this high up: it comes up from there, not out of a hand. */
   private offFoot = 0;
   /** Where the trail of a kick by hand got to. */
@@ -6272,6 +6302,21 @@ export class Stage {
       if (r && h) r.show(move, { ground: { x: h.x + HALF, y: -h.z, face: r.placed ? -r.root.rotation.y : r.heading }, in: 0.02, out: 0.3, hold: true });
     }
   }
+  /** A blocked ball doesn't lie there: their end man comes round the line, bends down and has it. `t`: seconds after the foot. */
+  private picksUp(t: number, got: { hand: [number, number, number] | null; from?: [number, number]; took?: boolean }, foot: [number, number, number]) {
+    const e = this.sim?.byId.get(PICKER), r = this.rigs.get(PICKER), who = this.sim?.byId.get(this.byHand!.blocked!.by);
+    if (!e || !r?.real || !who || t < -0.35) return;
+    got.from ??= [e.x, e.y];
+    // (Until the hand is on it, about where it will be: over the one who gets it.)
+    const [x, y] = blockedBall(PICKED_AT, foot, got.hand ?? [who.x, who.y, 2.3]), d = Math.hypot(x - got.from[0], y - got.from[1]) || 1;
+    // (He stops an arm's length short of it.)
+    const at = comesFor(t, got.from, [x + ((got.from[0] - x) / d) * 0.6, y + ((got.from[1] - y) / d) * 0.6]);
+    Object.assign(e, at, { pose: "run", dir: at.vx || at.vy ? Math.atan2(at.vx, at.vy) : e.dir });
+    if (t < PICKED_AT - FALL_ON) return;
+    if (!got.took) (got.took = true), r.take("ctReachIn", "hands", false, false);
+    // (As with a ball fallen on: he reaches, and then it is his and goes under his arm.)
+    if (t < PICKED_AT + 0.05) r.grab = { kind: "hands", t: t < PICKED_AT ? t - PICKED_AT : 0.001 };
+  }
   /** The ball until the foot is on it. */
   private beforeFoot(dt: number, kicker: Rig) {
     const h = this.byHand!;
@@ -6289,10 +6334,15 @@ export class Stage {
       who.show("kkGot", { ground: { x, y, face: who.heading }, in: 0.08, out: 0.3, hold: true });
     }
     if (!h.swung && h.t > FOOT_AT - 0.22) (h.swung = true), this.arena?.kick();
+    if (got) this.picksUp(h.t - FOOT_AT, got, [h.ball[0], h.ball[1], h.kick === "punt" ? 0.31 * kicker.tall : 0.17]);
     if (got?.hand && h.t > FOOT_AT) {
       const [x, y, z] = blockedBall(h.t - FOOT_AT, [h.ball[0], h.ball[1], h.kick === "punt" ? 0.31 * kicker.tall : 0.17], got.hand);
       this.ball.position.set(x - HALF, z, -y);
       this.ball.rotation.set(this.spin * 0.35, kicker.root.rotation.y, 0.5);
+      // (The last bit of the way it comes up into his hands, and there it stays.)
+      const his = got.took ? this.rigs.get(PICKER) : undefined;
+      const has_ = h.t - FOOT_AT - PICKED_AT;
+      if (his) this.ball.position.lerp(his.hands, smooth(has_ / 0.16 + 1)).lerp(his.hand, smooth((has_ - 0.1) / 0.3));
       return;
     }
     const now = ballBefore(h.kick, Math.min(h.t, FOOT_AT), { ball: h.ball, center: h.center, tall: kicker.tall, ...(this.tallOf("H") ? { holder: this.tallOf("H") } : {}) });
@@ -6525,6 +6575,7 @@ export class Stage {
     // (The first one waits until every man is made, so that it is one build and not three.)
     if (!this.painting && (fresh.length || !this.ready) && (this.ready || !this.toMake.length)) {
       this.painting = true;
+      startStep(0.75);
       const began = performance.now();
       const these = fresh.slice(), chip = this.chip;
       const done = () => {
@@ -6533,6 +6584,7 @@ export class Stage {
         this.painting = false;
         this.paintSecs += (performance.now() - began) / 1000;
         this.ready = true;
+        startStep(0.9);
       };
       // (For the picture it is drawn into first: built for the screen it would be built again. Never for ever.)
       this.renderer.setRenderTarget(this.look.first);
@@ -6575,10 +6627,19 @@ export class Stage {
   frame(sim: PlaySim, kit: Kit, o: Overlay, dt: number) {
     if (this.skew) o = { ...o, clock: o.clock + this.skew };
     this.toGo = o.toGo;
-    if (sim.phase === "pre" || sim.phase === "motion") this.down = this.told;
+    if (sim.phase === "pre" || sim.phase === "motion") (this.down = this.told), (this.need = this.toldGo);
     this.now = o.clock;
     const cut = sim !== this.sim;
+    // (The benches: once, on the picture that has the result. Not over a replay.)
+    const worth = this.arena && sim.result && !cut && this.weighed !== sim.result ? downJoy(sim.result, this.down, this.need) : null;
+    this.weighed = sim.result;
+    if (worth && this.arena) (this.hype = Math.max(this.hype, worth.k)), (this.arena.joy = worth.joy);
     this.over = sim.result ? this.over + dt : 0;
+    // (Your defense has held on third or fourth down: the stands are up for it.)
+    if (sim.result && this.heard !== sim) {
+      this.heard = sim;
+      if (CROWD_SAYS.stop && this.arena && o.side === "d" && stopped(this.down, this.toGo, sim.result)) this.gladFor("d");
+    }
     if (!sim.result) [this.pair, this.paired, this.ways, this.ended, this.twos] = [null, false, null, null, []];
     else if (arcadeFootball() && this.real && sim === this.sim) this.room(sim);
     const kitChanged = this.applyKit(kit);
@@ -6604,6 +6665,7 @@ export class Stage {
     // A few of the men still missing, for as long as this picture can spare. (Once the ball is snapped everybody is there.)
     const spare = sim.phase === "pre" && !sim.result ? 9 : Infinity;
     for (const t0 = performance.now(); this.toMake.length && performance.now() - t0 < spare; ) this.put(this.toMake.shift()!, kit);
+    if (!this.ready && sim.ents.length) startStep(0.4 + 0.3 * (1 - this.toMake.length / sim.ents.length));
     this.fieldGroup.position.z = sim.o.los;
     const onD = o.side === "d";
     this.hype = Math.max(0, this.hype - dt * 0.35);
@@ -7299,7 +7361,7 @@ export class Stage {
     if (this.ahead && !this.seen && arcadeFootball()) {
       this.settling = true;
       const mine = this.screen;
-      void chipDone(this.renderer.getContext() as WebGL2RenderingContext).then(() => void (mine === this.screen && ((this.settling = false), (this.seen = true), keepStage(true))));
+      void chipDone(this.renderer.getContext() as WebGL2RenderingContext).then(() => void (mine === this.screen && ((this.settling = false), (this.seen = true), keepStage(true), startUp()))); // (Whichever screen shows the field first: the scene in front of it hears it here.)
     }
   }
 

@@ -2,6 +2,7 @@
  * Rebuild — Assistant GM: pick the jobs it handles, see what it did, and
  * sim to the next thing that needs you.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useState } from "react";
 import { Bot, ChevronRight, FastForward } from "lucide-react";
 import { toast } from "sonner";
@@ -22,7 +23,8 @@ export function AssistantCard({ save, update, work, busy }: { save: RebuildSave;
   const next = () =>
     work("next", (s) => {
       const r = simToDecision(s);
-      toast(r.why, r.moved ? { description: `Moved ahead ${r.moved} ${s.off || r.why.includes("season is ready") ? "step" : "week"}${r.moved === 1 ? "" : "s"}.` } : undefined);
+      // (New look: out of the way after two seconds; the step it names is on the screen.)
+      toast(r.why, r.moved ? { description: `Moved ahead ${r.moved} ${s.off || r.why.includes("season is ready") ? "step" : "week"}${r.moved === 1 ? "" : "s"}.`, ...(arcadeOn() ? { duration: 2000 } : {}) } : arcadeOn() ? { duration: 2000 } : undefined);
     });
   return (
     <Panel

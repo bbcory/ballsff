@@ -127,7 +127,7 @@ const wider = (by: number) => {
   const fov = num("fov", W > Ht ? 38 : 62) + by;
   if (Math.abs(now.cam.fov - fov) > 0.01) (now.cam.fov = fov), now.cam.updateProjectionMatrix();
 };
-hand.look(me.yaw);
+if (!town.on || town.elsewhere) hand.look(me.yaw);
 /** Come from Coral Street with the thumb held: how far the push is turned until it is lifted; and the way it was pushed. */
 const held = { bend: 0, by: 0, on: false };
 
@@ -193,7 +193,7 @@ function stride(dt: number, t: number) {
   const want = hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
   const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }));
   // (They go round him: strollers.ts.)
-  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), ...walkers.filter((w) => !touching(w, me))];
+  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), ...walkers].filter((w) => !touching(w, me));
   const [kx, kz] = now.part.catching.kid();
   all.push({ name: "the kid", x: kx, z: kz, r: 0.9 });
   let went = 0;

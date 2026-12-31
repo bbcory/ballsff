@@ -27,7 +27,7 @@ export function* games(mode: string, seed: number, o: { hnd?: number; fixed?: bo
   } else if (mode === "career") {
     const at = seed % 5, us = ros(A), side = (t: number, roster: Any) => ({ name: data.teams[t].ab, ab: data.teams[t].ab, c: data.teams[t].c, c2: data.teams[t].c2, ovr: 78, roster });
     const { toGame } = CAREER, player = me(at); us[at] = toGame(player);
-    const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player, us: side(A, us), them: side(B, ros(B)), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 } as Any, { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true } as Any), rng = makeRng(seed + 5);
+    const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player, us: side(A, us), them: side(B, ros(B)), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 } as Any, { ease: 0.3, cpu: 0, arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true } as Any), rng = makeRng(seed + 5);
     let k = 0;
     while (game.carry()) { const t = new Thumb(game.hoop as Any, rng, 0.7); yield { sim: game.hoop, kits, tag: `${seed}/${k++}`, step: () => (t.press(), game.tick()) }; game.settle(); }
   } else {

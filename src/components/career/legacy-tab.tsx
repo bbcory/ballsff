@@ -6,6 +6,7 @@ import type { CareerSave, SeasonLine, Squad } from "@/lib/career/contract";
 import type { Kit } from "@/lib/career/core";
 import { eachTitleOnce, legacyOf } from "@/lib/career/math";
 import { mainStats, readStat, STAT_SHORT } from "@/lib/career/stats";
+import { bigNights, endingOn } from "@/lib/career/ending";
 import { useArcade } from "./arcade-place";
 import { SquadPage } from "./box-score";
 import { HowHereLink } from "./how-here-page";
@@ -33,7 +34,10 @@ export function LegacyTab({ kit, save, colors, onGuy }: { kit: Kit; save: Career
   };
   // The big things, newest first. A plain result isn't a moment, and one season keeps its three best nights.
   const nights: Record<number, number> = {};
-  const moments = eachTitleOnce(save.facts).filter((f) => f.t && ["commit", "draft.pick", "draft.undrafted", "award", "title", "allpro", "allstar", "mvp", "record", "milestone", "transfer", "trade", "captain", "hof", "retire", "game.big"].includes(f.k)).filter((f) => f.k !== "game.big" || (f.t!.length > 14 && (nights[f.s] = (nights[f.s] ?? 0) + 1) <= 3)).reverse();
+  const mended = endingOn();
+  const head = mended ? (save.world as { h2h?: { n: string; w: number; l: number } }).h2h : undefined;
+  const filed = eachTitleOnce(save.facts);
+  const moments = (mended ? bigNights(filed) : filed).filter((f) => f.t && ["commit", "draft.pick", "draft.undrafted", "award", "title", "allpro", "allstar", "mvp", "record", "milestone", "transfer", "trade", "captain", "hof", "retire", "game.big"].includes(f.k)).filter((f) => f.k !== "game.big" || (f.t!.length > 14 && (nights[f.s] = (nights[f.s] ?? 0) + 1) <= 3)).reverse();
   const score = (
     <section className="cr-legacy">
       <div className="cr-legacy-ring" style={{ "--p": `${pct}%` } as React.CSSProperties}>
@@ -61,10 +65,12 @@ export function LegacyTab({ kit, save, colors, onGuy }: { kit: Kit; save: Career
       )}
       {leg.parts.length > 0 && (
         <ul className="rx-panel rx-rows mt-3">
+          {/* These are points toward the vote, not how many of each he has. */}
+          {mended && <li className="flex min-h-11 items-center px-4 text-[13px] text-muted-foreground">Points toward the Hall of Fame. {BAR} is a strong case.</li>}
           {leg.parts.map((x) => (
             <li key={x.t} className="flex min-h-12 items-center justify-between px-4 text-[15px]">
               <span>{x.t}</span>
-              <b className="tabular-nums">{x.v}</b>
+              <b className="tabular-nums">{mended ? `+${x.v}` : x.v}</b>
             </li>
           ))}
         </ul>
@@ -76,6 +82,13 @@ export function LegacyTab({ kit, save, colors, onGuy }: { kit: Kit; save: Career
           <span>
             {p.first} {p.last}
           </span>
+        </section>
+      )}
+      {/* (Him and his rival, once they have shared a floor.) */}
+      {head && (
+        <section className="rx-panel mt-3 flex min-h-14 items-center justify-between gap-3 px-4 text-[15px] font-semibold">
+          <span className="min-w-0 truncate">You and {head.n}</span>
+          <b className="shrink-0 tabular-nums">{head.w}-{head.l}</b>
         </section>
       )}
       <HowHereLink save={save} className="rx-panel mt-3 flex min-h-14 w-full items-center justify-between px-4 text-left text-[15px] font-semibold" />

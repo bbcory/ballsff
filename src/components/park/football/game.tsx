@@ -6,7 +6,6 @@
  * `LotFootball` is the part a page mounts (behind its own switch): it sets the Lot as the field, plays one team after another and
  * remembers who he has beaten (lib/park/football/lot/kept.ts).
  */
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { Repeat, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -47,6 +46,8 @@ import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
 import { OneOver, useOne } from "./one-on-one";
 import { goScore } from "@/lib/park/football/one/go";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
+import { pieceWon } from "@/lib/park/team-pieces";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { LOT_SAYS, LOT_TIP_MS, lotFirstDid, lotFirstNeeds, sackWhy } from "@/lib/park/football/lot/first";
 import { keepLastScore } from "@/lib/park/last-score";
 import type { ParkPlay } from "@/lib/park/football/plays";
@@ -191,7 +192,7 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, pract
   // (Practice has a screen of its own; this one only makes sure the Lot and his clothes are there first.)
   if (practice) return dressed ? <Practice two={two} passer={passer} seed={seed} me={me} onLeave={onLeave} /> : <p className="absolute inset-0 z-50 flex animate-pulse items-center justify-center bg-background font-display text-3xl" role="status">Loading the field…</p>;
   return (
-    <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+    <Screen live={!!drive} team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       {dressed && <Game key={`${at.team}:${at.n}`} onShown={shown} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} drive={drive} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
       {field !== "there" && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background text-center" role="status">
@@ -518,6 +519,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
             {words.after && ` · ${words.after}`}
             {!door.pair && wins > 0 && <span className="text-muted-foreground"> · Beaten {wins === 1 ? "once" : `${wins} times`}</span>}
           </p>
+          {arcadeOn() && !door.pair && g.won === k && pieceWon(game.team.id, wins) && <p className="mt-1 text-[15px] font-bold">{pieceWon(game.team.id, wins)!.name}: in your closet.</p>}
         </div>
         {drive?.makerLeft && <p role="status" className="text-[15px] font-semibold">{drive.makerLeft} left. You can start a new game.</p>}
         <div className="flex justify-center gap-3">
@@ -621,7 +623,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
     <>
       <PlayField
         sound={prefs.sound}
-        buzz={arcadeOn() ? prefs.buzz : true}
+        buzz={prefs.buzz}
         park
         pair={!!drive}
         throws={buttons && passer}

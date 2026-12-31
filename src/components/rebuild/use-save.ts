@@ -9,6 +9,7 @@ import { standings, type RebuildSave } from "@/lib/rebuild/season";
 import { loadSave, writeSave } from "@/lib/rebuild/store";
 import { recordText } from "./kit";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { inPortions, type Portions } from "@/lib/rebuild/portions";
 
 /**
  * The save is changed in place, so a screen that caches on `save` alone keeps showing what was true before the last move.
@@ -28,20 +29,24 @@ export function useRebuildSave(slot: number) {
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const ref = useRef<RebuildSave | null>(null);
+  const running = useRef(false);
 
+  const [broke, setBroke] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
+    setBroke(false);
     loadSave(slot)
       .then((s) => {
         if (!live) return;
         ref.current = s;
         setSave(s);
       })
-      .catch(() => live && setSave(null));
+      .catch(() => live && (setBroke(true), setSave(null)));
     return () => {
       live = false;
     };
-  }, [slot]);
+  }, [slot, tries]);
 
   const persist = useCallback(async (s: RebuildSave) => {
     try {
@@ -66,9 +71,20 @@ export function useRebuildSave(slot: number) {
 
   /** Run a slower change (a sim) behind a busy label so the screen can show it first. */
   const work = useCallback(
-    (label: string, fn: (s: RebuildSave) => void) => {
-      if (busy) return;
+    (label: string, fn: (s: RebuildSave) => void, portions?: (s: RebuildSave) => Portions) => {
+      if (busy || running.current) return;
       setBusy(label);
+      // Arcade: a long one in portions, written down once at the end, as the one long loop was.
+      const s = ref.current;
+      if (portions && s && arcadeOn()) {
+        running.current = true;
+        inPortions(portions(s), (ok) => {
+          running.current = false;
+          if (ok) update(() => undefined);
+          setBusy(null);
+        });
+        return;
+      }
       // Let the busy state paint before the sim blocks the thread.
       setTimeout(() => {
         try {
@@ -81,5 +97,5 @@ export function useRebuildSave(slot: number) {
     [busy, update],
   );
 
-  return { save, version, update, work, busy };
+  return { broke, again: () => (setSave(undefined), setTries((n) => n + 1)), save, version, update, work, busy };
 }

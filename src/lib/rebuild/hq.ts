@@ -5,6 +5,8 @@
  * and these numbers; nothing is filler and nothing is invented. Wording lives here, not in the
  * screen, so it can be tested for every time of year (tests in hq.test.ts).
  */
+import { arcadeOn } from "./arcade";
+import { whySits } from "./newcomer";
 import { fmtMoney, lastSeason } from "./contracts";
 import { lineupWarnings } from "./depth";
 import { latestNews, type NewsItem } from "./news";
@@ -332,7 +334,7 @@ export function attention(save: RebuildSave): Attention[] {
     if (rest > 0) out.push({ key: "inj-more", kind: "injury", tone: undefined, title: key.length ? `${rest} more injured on the 53` : `${rest} injured on the 53, none of them starters`, detail: "An injured player holds a roster spot until he's back or moved to injured reserve.", go: { tab: "team", view: "roster" } });
 
     for (const w of lineupWarnings(depth, roster).slice(0, 2))
-      out.push({ key: `depth-${w.pos}-${w.starter.id}`, kind: "depth", tone: "warn", title: `${w.better.n} (${w.better.ovr}) sits behind ${w.starter.n} (${w.starter.ovr})`, detail: `Your ${POS_LABEL[w.pos].toLowerCase()} depth chart has the lower-rated player starting.`, go: { tab: "team", view: "depth" } });
+      out.push({ key: `depth-${w.pos}-${w.starter.id}`, kind: "depth", tone: "warn", title: `${w.better.n} (${w.better.ovr}) sits behind ${w.starter.n} (${w.starter.ovr})`, detail: `Your ${POS_LABEL[w.pos].toLowerCase()} depth chart has the lower-rated player starting.${arcadeOn() ? ` ${whySits(save, w.pos, w.better.id)}` : ""}`, go: { tab: "team", view: "depth" } });
   }
 
   const ts = tradeStatus(save);

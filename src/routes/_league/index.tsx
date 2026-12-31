@@ -1,3 +1,5 @@
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { agoWords } from "@/lib/back-after";
 import { TapTimer } from "@/components/tap-timer";
 import { KnockoutHomeCard } from "@/components/league/knockout-panels";
 import { RivalryOfWeekStrip } from "@/components/league/series-record";
@@ -151,7 +153,7 @@ function FootballDashboard() {
                 </p>
                 {n.body && <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{n.body}</p>}
                 <span className="mt-2 block text-[11px] uppercase tracking-widest text-muted-foreground">
-                  {new Date(n.created_at).toLocaleDateString()}
+                  {arcadeOn() ? agoWords(n.created_at) : new Date(n.created_at).toLocaleDateString()}
                 </span>
               </li>
             ))}
@@ -353,7 +355,7 @@ function PinnedNote() {
     <div className="panel flex gap-3 border-primary/40 p-3">
       <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-primary">From the commissioner</p>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-primary">From the commissioner{arcadeOn() && latest.created_at ? `, ${agoWords(latest.created_at)}` : ""}</p>
         <p className="mt-0.5 whitespace-pre-wrap text-sm">{latest.body}</p>
       </div>
     </div>

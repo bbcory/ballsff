@@ -87,10 +87,21 @@ export function sealed(sim: HoopSim, me: Ent): boolean {
   return mass(sim, d) - mass(sim, me) < 15 && rimDist(me.x, me.y) <= BIG.seal && gap(me, d) < 3.6 && Math.hypot(me.vx, me.vy) < BIG.slow && gap(h, d) > gap(h, me) + 1;
 }
 
+/** The ball that is loose came off a miss, not off a block. */
+function missed(sim: HoopSim): boolean {
+  for (let i = sim.events.length - 1; i >= 0; i--) if (sim.events[i]!.k === "miss" || sim.events[i]!.k === "block") return sim.events[i]!.k === "miss";
+  return false;
+}
+/**
+ * Play Now and franchise by hand against the computer (new look; never ranked or online): the same mark, without BOX OUT, so one sees where to
+ * stand. Only off a miss, so from the rim on; not off a block.
+ */
+const handMark = (sim: HoopSim): boolean => sim.game && !sim.career && !sim.park && !!sim.arc?.rules.aim && missed(sim);
+
 /** Where a ball off the rim comes down to rebounding height, and in how many seconds. Null while there is nothing to read (the shot is still up). */
 export function landing(sim: HoopSim): [number, number, number] | null {
   const b = sim.ball;
-  if (!bigOn(sim) || !sim.reb || b.state !== "loose") return null;
+  if (!(bigOn(sim) || handMark(sim)) || !sim.reb || b.state !== "loose") return null;
   const up = b.vz * b.vz + 64.4 * (b.z - BIG.catchAt);
   const t = up > 0 ? Math.max(0, (b.vz + Math.sqrt(up)) / 32.2) : 0;
   return [Math.max(1, Math.min(CT.w - 1, b.x + b.vx * t)), Math.max(1, Math.min(CT.len - 1, b.y + b.vy * t)), t];

@@ -4,6 +4,7 @@
  * Summer League → training camp → opening night. advanceOffseason() does the league's
  * work for the step being left; blocker() says what the user still has to do first.
  */
+import { whole } from "../portions";
 import { eachSeat } from "./seats";
 import { makeRng, mixSeed } from "../../games/rng";
 import { HOF_BAR, legacy } from "./awards";
@@ -209,6 +210,11 @@ export function startSeason(save: NbaSave) {
 
 /** Move the offseason on one step. `auto` also makes the user's own choices the way a computer team would. */
 export function advanceOffseason(save: NbaSave, opts: { auto?: boolean } = {}): string | null {
+  return whole(offseasonSteps(save, opts));
+}
+
+/** The same step with a stop after each day of free agency, for a screen that has to go on painting. */
+export function* offseasonSteps(save: NbaSave, opts: { auto?: boolean } = {}): Generator<void, string | null> {
   const off = save.off;
   if (!off) return null;
   const auto = !!opts.auto;
@@ -282,6 +288,7 @@ export function advanceOffseason(save: NbaSave, opts: { auto?: boolean } = {}): 
         if (auto) settleSheets(save, true);
         // Somebody signed his restricted free agent: only he can say whether to match it, so the days stop here.
         else if (!save.league && off.sheets?.length) return `${byId(save, off.sheets[0]!.id)?.n ?? "Your free agent"} signed an offer sheet. Match it or let him go, then move on.`;
+        yield;
       }
       settleSheets(save, auto);
       delete off.sheets;

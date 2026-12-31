@@ -5,6 +5,7 @@
  * tab keeps a claim banner until the box is claimed. The admin can preview it
  * any time without it being live. The screens load only when it opens.
  */
+import { useOnePopup } from "@/components/use-one-popup";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -59,7 +60,8 @@ export function LaunchPopup() {
   }, []);
 
   const auto = Boolean(launch && launch.live && !data?.claimed && !later && launchShowsOn(launch, pathname));
-  const show = Boolean(launch) && (Boolean(forced) || auto) && !opening;
+  const mine = useOnePopup("launch", auto);
+  const show = Boolean(launch) && (Boolean(forced) || (auto && mine)) && !opening;
 
   useEffect(() => { if (show) { haptic("success"); chime(); } }, [show]);
 

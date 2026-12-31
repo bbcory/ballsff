@@ -1,4 +1,6 @@
+import { askConfirm } from "@/components/confirm-host";
 import { TauntButton } from "@/components/taunt-button";
+import { under100 } from "@/lib/percents";
 import { useKept } from "@/lib/typed";
 import { speedOn } from "@/lib/speed-switches";
 import { timeSave } from "@/lib/speed-marks";
@@ -804,7 +806,7 @@ export function ChatRoomView({
                               <ActionIcon label="Block" onClick={() => { blocking.block.mutate(m.userId, { onSuccess: () => toast.success(`${m.displayName} blocked.`), onError: () => toast.error("Couldn't block that person.") }); setOpenActions(null); }}><Ban className="h-4 w-4" /></ActionIcon>
                             )}
                             {(mine || canDeleteAny) && (
-                              <ActionIcon label="Delete" danger onClick={() => { void chat.remove(m.id); setOpenActions(null); }}><Trash2 className="h-4 w-4" /></ActionIcon>
+                              <ActionIcon label="Delete" danger onClick={async () => { setOpenActions(null); if (await askConfirm({ title: "Delete this message?", confirmLabel: "Delete message", cancelLabel: "Keep it", destructive: true })) void chat.remove(m.id); }}><Trash2 className="h-4 w-4" /></ActionIcon>
                             )}
                           </div>
                         </div>
@@ -1062,12 +1064,12 @@ function ComposerChip({ icon, children, onClose, closeLabel }: { icon: ReactNode
 function PollCard({ poll, votes, myId, onVote }: { poll: Extract<ChatAttachment, { type: "poll" }>; votes: { option: number; userId: string }[]; myId: string | null; onVote: (i: number) => void }) {
   const total = votes.length;
   const mine = votes.find((v) => v.userId === myId)?.option ?? null;
+  const shares = under100(poll.options.map((_, i) => (total ? (votes.filter((v) => v.option === i).length / total) * 100 : 0)));
   return (
     <div className="mt-1 w-64 max-w-full space-y-1.5 rounded-2xl border border-border bg-surface-1 p-2.5">
       <p className="text-[11px] font-bold uppercase tracking-widest text-primary">Poll · {total} vote{total === 1 ? "" : "s"}</p>
       {poll.options.map((opt, i) => {
-        const n = votes.filter((v) => v.option === i).length;
-        const pct = total ? Math.round((n / total) * 100) : 0;
+        const pct = shares[i]!;
         return (
           <button key={i} type="button" onClick={() => onVote(i)} className={`relative w-full overflow-hidden rounded-xl border px-2.5 py-2 text-left text-[13px] ${mine === i ? "border-primary" : "border-border"}`}>
             <span aria-hidden className="absolute inset-y-0 left-0 bg-primary/15" style={{ width: `${pct}%` }} />

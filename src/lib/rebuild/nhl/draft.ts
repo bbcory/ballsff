@@ -6,6 +6,7 @@
  * A prospect's true rating and ceiling are hidden; the board shows a read that narrows as your
  * scouts see more of him, and the computer teams draft from reads of their own, not the truth.
  */
+import { pickName } from "@/lib/names/famous";
 import { makeRng, mixSeed, type Rng } from "../../games/rng";
 import { note, pushNews } from "./news";
 import type { RawProspect } from "./pack";
@@ -84,7 +85,7 @@ export function makeClass(save: HSave, year: number, raw: RawProspect[] = []) {
     if (!name) {
       const pool = save.names[nat] ?? save.names["CAN"] ?? { f: ["Alex"], l: ["Smith"] };
       for (let tries = 0; tries < 8; tries++) {
-        name = `${rng.pick(pool.f)} ${rng.pick(pool.l)}`;
+        name = pickName(rng, pool.f, pool.l);
         if (!real.has(name)) break;
       }
       real.add(name);

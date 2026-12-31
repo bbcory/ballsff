@@ -15,9 +15,6 @@ import { small } from "@/components/rebuild/gameday/small";
 const STEP = 1 / 60;
 /** Seconds what to do stays up before a drill begins by itself (a tap begins it at once). */
 const READ = 3.6;
-/** And this much longer for whoever still has to turn the phone. */
-const TURN = 2.4;
-const upright = () => window.innerHeight > window.innerWidth;
 // Practice gear: paint for the court, not app theme.
 const US: CourtKit = { c: "#2b3240", c2: "#e8e6df", ab: "GYM", city: "Practice", name: "Practice" };
 const THEM: CourtKit = { c: "#d8d5cc", c2: "#2b3240", ab: "STAFF", city: "Staff", name: "Staff" };
@@ -27,10 +24,11 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
   const kind = drillIdOf(id) ?? "spot";
   // Every try is its own: new bounces, new bodies.
   const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
-  const drill = useMemo(() => new Drill(kind, player, seed), [kind, player, seed]);
+  const drill = useMemo(() => new Drill(kind, player, seed, id.endsWith(":tired")), [kind, player, seed, id]);
   const [stage, setStage] = useState<"ready" | "play" | "final">("ready");
   const [n, setN] = useState(0);
   const [say, setSay] = useState(drill.say);
+  const [left, setLeft] = useState<number | null>(null);
   const arrow = useRef<HTMLDivElement>(null);
   const needle = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -56,18 +54,20 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
     let acc = 0;
     let reps = 0;
     let said = drill.say;
+    let secs: number | null = null;
     return {
       sim: drill.sim,
       team: drill.def.side,
       pad,
       kits: [US, THEM],
       quiet: true,
+      alone: true,
       gym: true,
       note: drill.def.name,
       final: () => drill.sim.final(),
       career: () => ({ ...drill.words(), cards: false }),
       frame(dt, there) {
-        if (stageRef.current === "ready" && there && arcadeOn() && !isPaused() && (read.current += Math.min(dt, 0.1)) >= READ + (upright() ? TURN : 0)) {
+        if (stageRef.current === "ready" && there && arcadeOn() && !isPaused() && (read.current += Math.min(dt, 0.1)) >= READ) {
           stageRef.current = "play";
           setStage("play");
         }
@@ -80,6 +80,7 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
         }
         if (acc > STEP) acc = 0;
         if (drill.say !== said) setSay((said = drill.say));
+        if (drill.left !== secs) setLeft((secs = drill.left));
         if (drill.done.length !== reps) setN((reps = drill.done.length));
         if (drill.over) {
           setStage("final");
@@ -108,7 +109,8 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
         <div className="w-[min(480px,94%)] border border-border bg-background p-4 text-center">
           <div className="text-[12px] font-semibold text-muted-foreground">{drill.def.name}</div>
           <div className="font-display text-7xl leading-none tabular-nums text-primary">{drill.score()}</div>
-          <div className="mt-1 text-[14px]">{verdict(drill.score())}</div>
+          {/* (One shot: what became of it says more than a mark for a day's work.) */}
+          <div className="mt-1 text-[14px]">{drill.kind === "last" && drill.say ? `${drill.say.t}.` : verdict(drill.score())}</div>
           <Reps drill={drill} n={n} />
           <button type="button" onClick={() => onDone(drill.score())} className="mt-4 h-12 w-full bg-primary text-sm font-semibold text-primary-foreground">
             Continue
@@ -125,6 +127,11 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
           <div className="text-[13px] font-bold leading-tight">{drill.def.name}</div>
           <div className={`${small("text-[11px]")} tabular-nums text-muted-foreground`}>{Math.min(n + 1, drill.def.reps)} of {drill.def.reps}</div>
         </div>
+        {left !== null && (
+          <div className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
+            <span className={`font-display text-6xl leading-none tabular-nums drop-shadow ${left <= 2 ? "text-destructive" : "text-foreground"}`}>{left}</span>
+          </div>
+        )}
         {say && (
           <div key={say.n} className="pointer-events-none absolute inset-x-0 bottom-[16%] text-center">
             <span className={`nbp-pop inline-block font-display text-4xl leading-none drop-shadow ${say.good ? "text-success" : "text-foreground"}`}>{say.t}</span>
@@ -162,7 +169,6 @@ function Ready({ drill, onStart, onLeave }: { drill: Drill; onStart: () => void;
       <button type="button" onClick={onStart} className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-background/60 p-6 text-center" style={{ clipPath: "inset(56px 0 0 0)" }}>
         <span className="font-display text-5xl leading-none">{drill.def.name}</span>
         <span className="mt-3 block max-w-[42ch] text-[16px] font-semibold leading-snug">{drill.def.how}</span>
-        {side && <span className="mt-3 block text-[15px] font-semibold text-primary">Turn your phone sideways.</span>}
       </button>
     );
   return (
@@ -170,7 +176,7 @@ function Ready({ drill, onStart, onLeave }: { drill: Drill; onStart: () => void;
       <div className="w-[min(480px,94%)] border border-border bg-background p-4 text-center">
         <div className="font-display text-3xl leading-none">{drill.def.name}</div>
         <p className="mx-auto mt-2 max-w-[42ch] text-[14px] leading-snug text-muted-foreground">{drill.def.how}</p>
-        {side && <p className="mx-auto mt-2 text-[14px] font-semibold">{arcadeOn() ? "Turn your phone sideways." : "Turn your phone sideways, top to the left."}</p>}
+        {side && !arcadeOn() && <p className="mx-auto mt-2 text-[14px] font-semibold">Turn your phone sideways, top to the left.</p>}
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={pause} className="h-12 border border-border px-4 text-sm font-semibold">
             Leave

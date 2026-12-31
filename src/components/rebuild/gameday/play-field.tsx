@@ -14,6 +14,7 @@
  * ball; with the ball, dragging on the field steers too, a sideways flick is a
  * juke, up lowers the shoulder, down dives.
  */
+import { startMounted, startUp } from "@/lib/rebuild/start-load";
 import { painted } from "./painted-field";
 import { footballTips, LoadingTip } from "./loading-tip";
 import { REC_SAYS } from "@/lib/rebuild/play/takes/rec";
@@ -33,10 +34,12 @@ import { drawFrame, fitView, Fx, SHOWS, TAG_WAITS, toWorld, type Kit, type View 
 import { arcadeNow, arcadeWord, drawArcade, drawFire, koSays, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
 import { ArcadeMeter, FireCard, tellFire, ArcadePad, DodgeButton } from "./arcade-pad";
 import { CareerPad, padOf, type PadMode } from "./career-pad";
+import { BeforeSnapLine } from "./first-line";
 import { AIM_KEY, camPref, movesPref, type TapThrow } from "./prefs";
 import { rushFor, SwipeReader, type Swipe } from "./swipe";
 import type { drawOverlay3d } from "./overlay3d";
 import { Tape } from "./replay";
+import type { Plan } from "./replay-plan";
 import { isPaused, isSideways, localDelta, localXY } from "./sideways";
 import type { CamWant, HeadLook, Stage } from "./stage3d";
 import { footballShow, MOVES } from "./pregame/football-show";
@@ -44,6 +47,7 @@ import { useOpening } from "./pregame/opening";
 import { has } from "../athlete/packs";
 import { small } from "@/components/rebuild/gameday/small";
 import { stageKept } from "@/components/rebuild/gameday/stage-kept";
+import { first, skipFirstPlay, stillTeaching, thumbMoved, waitsForHim } from "@/lib/rebuild/first-play";
 import { pullOf, type PullState, pushOf, thumbAt, THUMBS, thumbsToTell } from "@/components/rebuild/gameday/passer-thumbs";
 import { readFor } from "@/components/rebuild/gameday/read-time";
 
@@ -488,6 +492,9 @@ export function PlayField({
   /** The tape of this down, and where a replay of it has got to (null = not replaying). */
   const tape = useRef<Tape | null>(null);
   const replayAt = useRef<number | null>(null);
+  const plan = useRef<Plan | null>(null);
+  /** Where in the tape it is (seconds), while there is a plan. */
+  const planAt = useRef(0);
   const [canReplay, setCanReplay] = useState(false);
   const canReplayRef = useRef(false);
   const [replaying, setReplaying] = useState(false);
@@ -541,11 +548,15 @@ export function PlayField({
   const coached = useRef<PlaySim | null>(null);
   /** His first dropbacks with a half of the picture for each thumb (passer-thumbs.ts): said over the field. */
   const [halves, setHalves] = useState(false);
+  /** Somebody's very first game: nobody comes until his thumb has moved (lib/rebuild/first-play.ts). */
+  const [waiting, setWaiting] = useState(false);
   /** He has brought his pull back to where it began: letting go now throws nothing. */
   const [calledOff, setCalledOff] = useState(false);
   const halvesOf = useRef<PlaySim | null>(null);
   useEffect(() => {
     if (phase !== "live") return setHalves(false);
+    // (His very first game: the two lessons stand there until he has done both.)
+    if (sim && stillTeaching() && !throws && !park && halved(sim)) return setHalves(true);
     if (!sim || halvesOf.current === sim || throws || park || !halved(sim) || !thumbsToTell()) return;
     halvesOf.current = sim;
     setHalves(true);
@@ -704,6 +715,7 @@ export function PlayField({
   /** The stadium is still there from a kick or a card (stage-kept.ts): its last picture stays till the new men are made, as from one down to the next. Not between two phones, where a pick counts from the moment the field is seen. */
   const [kept] = useState(() => arcadeOn() && !human && !park && stageKept());
   const upSaid = useRef(kept);
+  useEffect(startMounted, []);
   /** The field can be seen (Stage.up). Until then a cover over it, and nothing runs, unless there is somebody at the other phone. (Never for ever.) */
   const [fieldUp, setFieldUp] = useState(kept);
   useEffect(() => {
@@ -837,6 +849,7 @@ export function PlayField({
         }
       }
       if (!upSaid.current && !coming.current && (stage.current?.up ?? true)) ((upSaid.current = true), stage.current && report.current?.up(), setFieldUp(true), cb.current.onShown?.());
+      if (upSaid.current) startUp();
       if (stage.current) report.current?.frame(now);
       if (!s || !c) return;
       const v = view.current;
@@ -847,7 +860,9 @@ export function PlayField({
       fx.current.freeze = Math.max(0, fx.current.freeze - dt);
       if (fx.current.koIn > 0 && (fx.current.koIn -= dt) <= 0) fx.current.freeze = 0.1;
       // A solo game stops while the pause menu is up. (The catch is never slowed down: it has to play the same online.)
-      const held = (isPaused() || !upSaid.current || making()) && !cb.current.human;
+      const waits = first.on && waitsForHim(performance.now(), s.phase === "live" && halved(s));
+      if (first.on) setWaiting(waits);
+      const held = (isPaused() || !upSaid.current || making() || waits) && !cb.current.human;
       acc += fx.current.freeze > 0 || held ? 0 : dt * (fx.current.slow > 0 ? 0.35 : s.arc && cb.current.career?.idle?.() ? 1.5 : 1);
       const onD = cb.current.side === "d";
       if (((onD && !cb.current.human) || cb.current.career?.job === "skill") && s.phase === "pre") {
@@ -1066,18 +1081,21 @@ export function PlayField({
       if (o3 && over.current && tp && replayAt.current !== null) {
         // Instant replay: the tape at half speed from a low side angle that swings as the play develops.
         const at0 = replayAt.current;
-        const at1 = at0 + dt * 60 * 0.5;
+        // (New look: from just before the throw or the hole, a long way quickly, eight seconds at most. replay-plan.ts.)
+        const pl = plan.current, rate = pl ? pl.rate(planAt.current) : 0.5;
+        if (pl && !isPaused()) planAt.current += dt * rate;
+        const at1 = pl ? tp.frameAt(planAt.current) : at0 + dt * 60 * 0.5;
         replayAt.current = at1;
         const shown = tp.view(at1);
         for (let i = Math.floor(at0) + 1; i <= Math.floor(at1) && i < tp.frames.length; i++) o3.events(shown, tp.frames[i]?.events ?? []);
-        const k = at1 / tp.frames.length;
+        const k = pl ? Math.min(1, (planAt.current - pl.from) / Math.max(0.1, pl.to - pl.from)) : at1 / tp.frames.length;
         const low = tp.koAt >= 0;
         o3.aim({ fx: shown.ball.x, fy: shown.ball.y, back: low ? 6.5 : 11, height: low ? 1.7 : 4.2, ahead: 0, flip: onD, lift: 0, speed: 5, orbit: 1.15 - k * 0.9 }, dt, camSim.current !== shown);
         camSim.current = shown;
         const ov = { clock: fx.current.clock, shake: 0, toGo, side: "d" as const };
-        o3.frame(shown, kit, ov, dt * 0.5);
+        o3.frame(shown, kit, ov, dt * rate);
         over.current(c, o3, v.w, v.h, shown, kit, ov);
-        if (at1 >= tp.frames.length + 20) {
+        if (pl ? planAt.current >= pl.to + 0.15 : at1 >= tp.frames.length + 20) {
           replayAt.current = null;
           setReplaying(false);
         }
@@ -1329,12 +1347,17 @@ export function PlayField({
     if (s.phase === "live") touch.current = { kind: "aim", id: e.pointerId, at: now, x: px, y: py, cx: px, cy: py, dragAt: now, ...(halved(s) ? { pull: "none" as const } : {}) };
     else if (s.phase === "run") touch.current = { kind: "steer", id: e.pointerId, at: now, x: px, y: py };
   };
-  /** He is the passer and the picture is halved for his thumbs. */
-  const halved = (s: PlaySim) => THUMBS.halves && s.arc && cb.current.side === "o" && !cb.current.human && !cb.current.pair && (!cb.current.career || cb.current.career.job === "qb") && !inDuel(s);
+  /** He is the passer and the picture is halved for his thumbs: in the arcade game, and against a person (ranked and online, with either look: Cory, Dec 31). */
+  const halved = (s: PlaySim) => THUMBS.halves && !!(s.arc || cb.current.human) && cb.current.side === "o" && !cb.current.pair && (!cb.current.career || cb.current.career.job === "qb") && !inDuel(s);
   /** His left thumb, wherever it is: the stick moves with it. */
+  const movedHim = () => {
+    first.moved = true;
+    thumbMoved();
+  };
   const walked = (dx: number, dy: number) => {
     const s = simRef.current;
     setStick([dx, dy]);
+    if (dx || dy) movedHim();
     if (s?.phase === "live") s.moveQb(dx, -dy);
     else if (s?.phase === "run" && ballMine(s)) s.steerDir(dx, -dy);
   };
@@ -1398,7 +1421,7 @@ export function PlayField({
       const d = Math.hypot(r.x - wx, r.y - wy);
       if (d < bd) [best, bd, depth] = [r.id, d, Math.hypot(r.x - s.qb.x, r.y - s.qb.y)];
     }
-    if (best) s.throwTo(best, 0, [0, 0], bullet.current ? "bullet" : depth > 18 ? "lob" : "touch");
+    if (best) (first.threw = true), thumbMoved(), s.throwTo(best, 0, [0, 0], bullet.current ? "bullet" : depth > 18 ? "lob" : "touch");
   };
   const onUp = (e: PEvent) => {
     const s = simRef.current;
@@ -1447,7 +1470,7 @@ export function PlayField({
       if (s.phase !== "live") return;
       const aim = aimOf(s, { ...t, cx: px, cy: py });
       // Only a real pull throws. Never a tap, never a drag that ended in the dead zone or while he was running.
-      if (aim && !t.running) s.throwAt(aim.rawX, aim.rawY, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000, freeAim.current ? 1 : 0);
+      if (aim && !t.running) (first.threw = true), thumbMoved(), s.throwAt(aim.rawX, aim.rawY, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000, freeAim.current ? 1 : 0);
       else if (!t.running && cb.current.tap !== "off" && now - t.at < 300 && Math.hypot(px - t.x, py - t.y) < 10) {
         tapThrow(s, t.x, t.y);
       }
@@ -1508,6 +1531,7 @@ export function PlayField({
     const m = Math.hypot(dx, dy);
     if (m > 1) [dx, dy] = [dx / m, dy / m];
     setStick([dx, dy]);
+    if (dx || dy) movedHim();
     if (cb.current.side === "d") s?.moveDef(-dx, dy);
     else if (s && myFeet(s)) s.moveMe(dx, -dy);
     else if (s?.phase === "live") s.moveQb(dx, -dy);
@@ -1575,7 +1599,7 @@ export function PlayField({
   const round = "pointer-events-auto flex items-center justify-center rounded-full font-display leading-none active:scale-95";
 
   return (
-    <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden" data-opening={intro.on || undefined} onPointerDownCapture={() => (unlockGameSound(), intro.touched())}>
+    <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden" data-opening={intro.on || undefined} onPointerDownCapture={(e) => (unlockGameSound(), intro.touched(), (e.target as Element).closest("button") && thumbMoved())}>
       {intro.layer}
       {use3d && <canvas ref={glCanvas} className="absolute inset-0 block h-full w-full" />}
       <canvas ref={canvas} className="relative block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
@@ -1596,12 +1620,17 @@ export function PlayField({
       {calledOff && phase === "live" && !locked && (
         <div className="pointer-events-none absolute left-3/4 top-[34%] z-10 -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">Let go: no throw</div>
       )}
+      {waiting && !locked && (
+        <button type="button" onClick={() => (skipFirstPlay(), setWaiting(false), setHalves(false))} className="absolute left-1/2 top-[88px] z-20 min-h-11 -translate-x-1/2 rounded-full border border-border bg-background/85 px-5 text-sm font-bold">
+          Skip
+        </button>
+      )}
       {halves && !locked && (
         <div className="pointer-events-none absolute inset-0 z-10 grid grid-cols-2 items-center text-center" aria-live="polite">
           <span className="h-full border-r-2 border-dashed border-foreground/40" />
           <span />
-          <span className="absolute left-1/4 top-[58%] -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">This side moves you</span>
-          <span className="absolute left-3/4 top-[58%] -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">Pull back here to throw</span>
+          {!first.moved && <span className="absolute left-1/4 top-[58%] -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">{first.on ? "Drag here to move" : "This side moves you"}</span>}
+          <span className="absolute left-3/4 top-[58%] -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">{arc ? "Pull back here, let go to throw" : "Pull back here to throw"}</span>
         </div>
       )}
       {coach && !halves && !career && !(arc && swipes && coach === "run") && !locked && (phase === "live" || phase === "run") && (
@@ -1636,7 +1665,10 @@ export function PlayField({
               setReplaying(false);
             } else {
               // A knockout is watched from just before the hit, not from the snap.
-              replayAt.current = Math.max(0, (tape.current?.koAt ?? 0) - 55);
+              // (Two phones: as it always was there.)
+              plan.current = arcadeOn() && !human ? (tape.current?.plan() ?? null) : null;
+              planAt.current = plan.current?.from ?? 0;
+              replayAt.current = plan.current ? tape.current!.frameAt(planAt.current) : Math.max(0, (tape.current?.koAt ?? 0) - 55);
               setReplaying(true);
             }
           }}
@@ -1651,6 +1683,16 @@ export function PlayField({
       {inDuel(sim) && (phase === "live" || airNow || theirBall) && <DuelHint n={duels.current} air={airNow || theirBall} asks={asks} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />}
       {arc && !faked && career?.job === "skill" && (phase === "pre" || (phase === "live" && !airNow)) && fakes(sim, career.me) && <FakeHint up={arcNow.heat >= 10 || arcNow.lit} />}
       {sim?.gap && !sim.gap.said && phase === "run" && <HoleHint n={duels.current} />}
+      {/* (New look, on defense: what nobody is told, once, before a snap. Not where the corner's own hint talks, or the FIRE card.) */}
+      {phase === "pre" && !calling && !covered && !locked && arc && sim && side === "d" && !inDuel(sim) && !(arcNow.heat >= 10 && !arcNow.lit && tellFire(sim)) && (
+        <BeforeSnapLine
+          ball={sim.byId.has(myMan(sim, true) ?? "") && !sim.rushes(sim.byId.get(myMan(sim, true)!)!)}
+          at={() => {
+            const me = simRef.current && myMan(simRef.current, true), head = me ? stage.current?.headOf(me) : null;
+            return head && head[3] ? [head[0], head[1]] : null;
+          }}
+        />
+      )}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {phase === "pre" && !calling && !covered && !locked && arc && sim && arcNow.heat >= 10 && !arcNow.lit && tellFire(sim) && <FireCard defense={side === "d"} />}
         {phase === "pre" && !calling && !covered && !locked && (arcNow.heat >= 10 || arcNow.lit) && meter}

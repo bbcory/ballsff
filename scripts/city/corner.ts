@@ -8,8 +8,10 @@
 //   between two in the last ten seconds and since the start. The badge is one line until tapped; a tap opens it and copies
 //   the numbers. Turning the phone and the Day / Night button change the picture inside the page, without loading it again.
 import { nextAt } from "./next-mark";
+import { Restful } from "@/lib/rebuild/restful";
 import { sliced } from "./slice";
 import * as THREE from "three";
+import { GAMES_FROM_CORAL, headingTo, arriveLook, takesALook } from "./arrival";
 import { sunHim, sunPass, takesSun } from "./sun";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { letters } from "@/components/park/courts/kit";
@@ -58,6 +60,7 @@ import { STREET_VOICES, saysNext } from "@/lib/city/says";
 import { exchange, hourOf, keep, pick as talkPick, recall, said as noted, type Told } from "@/lib/city/talk";
 import { TALK } from "@/lib/city/talk-words";
 import { HEAR, SAY_AT, SAY_IN_SHOP, fresh, hear, talking, tapped, type Heard } from "./says-at";
+import { signBoxes } from "./name-signs";
 import { around, faceBox, inView, answering, type Box, Speech, readTime, split } from "./speech";
 import { cutsAhead, freshCuts } from "./cuts";
 import { shoeWallRoom } from "./shoe";
@@ -76,7 +79,12 @@ import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades, spared } from "./fewer";
 import { heard as lifeHeard } from "./life";
 import { OUT, OUT_CSS, SIGN_TOP } from "./out";
+import { keepCut, keptCut } from "./keep-cut";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, waiter, wayTo, within as tellWithin } from "./town";
+/** Feet more round everybody for him on the skateboard. */
+const BOARD_ROOM = 0.7;
+/** And round what is parked at the kerb: the board is longer than he is, and its nose went into the bike and the scooter. */
+const RIDDEN: Ground = { ...STREET, boxes: STREET.boxes.map((b) => (b.name === "the delivery bike" || b.name === "the scooter" ? { ...b, x0: b.x0 - BOARD_ROOM, x1: b.x1 + BOARD_ROOM, z0: b.z0 - BOARD_ROOM, z1: b.z1 + BOARD_ROOM } : b)) };
 
 const q = new URLSearchParams(location.search);
 /** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
@@ -128,7 +136,7 @@ let inRoom: "" | "drip" | "home" = "";
 /** The player he made, as Park knows them. */
 let own: CityYou | null = null;
 /** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
-let barber: { hair: string; beard: string } | null = null;
+let barber: { hair: string; beard: string } | null = keptCut();
 /** What number 7 has on. (DRIP SHOP's racks change it; it stays through the other hour and back to the picture.) */
 let wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
 
@@ -214,7 +222,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     const dressed = () => {
       const a = new Athlete(6.5, ap.build, "arcade", true);
       const style = <T,>(list: typeof CUTS, id: string) => list.find((c) => c.id === id)!.style as T;
-      const as = barber ? { ...ap, hair: { style: style<typeof ap.hair.style>(CUTS, barber.hair), color: "#1d1512" }, face: { style: style<typeof ap.face.style>(CHIN, barber.beard), color: "#1d1512" } } : ap;
+      // (His own hair colour stays, as in the chair.)
+      const tone = own?.look?.hero?.hair?.color ?? "#1d1512";
+      const as = barber ? { ...ap, hair: { style: style<typeof ap.hair.style>(CUTS, barber.hair), color: tone }, face: { style: style<typeof ap.face.style>(CHIN, barber.beard), color: tone } } : ap;
       // (In one town only what he has on is in his paint: everything there is took the chip six seconds.)
       const m = withPaint(town.on ? [wear] : "all", () => makeHero(a, { ap: as, build: ap.build, gear: gearOfOutfit(wear), kit: { ...kit, shoe: wear.shoe, accent: wear.shoeB, sole: wear.sole }, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
       // (Walking, nothing is held: his own legs take him.)
@@ -739,7 +749,9 @@ if (town.on) {
   const rest = sliced();
   for (const p of r.info.programs ?? []) (p.getUniforms(), await rest());
 }
-for (let i = 0; i < (town.on ? 1 : 24); i++) {
+// (Coming into the town on this street he faces the games, not down the street as here: a picture from here would be one the chip does
+// again for the way he really looks, a second first picture. So the walking draws the first one, from behind him.)
+for (let i = 0; i < (town.on && !town.elsewhere && walking ? 0 : town.on ? 1 : 24); i++) {
   now.move(num("t", 40) + i / 30, 0);
   const a = performance.now();
   now.draw();
@@ -847,6 +859,7 @@ if (LIVE) {
   // ── walking: the trial ──
   /** Where he is, which way he faces, which way the camera looks. */
   /** (`eye`: the way the picture looks, which a wall can turn from the player's own heading.) */
+const store = () => { try { return localStorage; } catch { return null; } };
 const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.PI, back: CAM.back as number, set: false, speed: 0, bend: 0, by: 0, way: "", door: "" as string | null, shop: false, rack: "", wait: false, knock: 0 };
   /** His thumbs and the camera they turn: one for all the streets. */
   let hand: You | null = null;
@@ -868,10 +881,22 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   /** The timer that takes the sign away again. */
   let told = 0;
   const atEnd = waiter();
+  /** Seconds into the look round at the start (arrival.ts); -1 before and after it. A tap or a key ends it. */
+  let looks = -1;
+  town.look = () => {
+    if (town.at !== "coral" || !takesALook(store())) return;
+    looks = 0;
+    const stop = () => (looks = -1);
+    for (const e of ["pointerdown", "keydown"] as const) window.addEventListener(e, stop, { once: true, capture: true });
+  };
   const stride = (dt: number, t: number) => {
     const u = now.you;
     if (!u) return;
-    if (!me.set) [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
+    if (!me.set) {
+      [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
+      // (Coming in he faces the games: up the street, the arch with their names.)
+      if (town.on && !town.elsewhere) (me.heading = me.yaw = me.eye = headingTo(me.x, me.z, GAMES_FROM_CORAL)), hand?.look(me.yaw);
+    }
     edgesStand();
     skate?.shows(!telling && !me.shop, me, me.speed);
     if (telling) {
@@ -907,7 +932,9 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     // (Where he came down between things: what he touches just now doesn't hold him, and only that, so he always gets out.)
     const far = all.filter((o) => Math.hypot(o.x - me.x, o.z - me.z) > o.r + BODY);
     const loose = (x: number, z: number, dx: number, dz: number, keep: { side: number; clear?: number }) => walk(x, z, dx, dz, far, keep, touchesEdge ? OPEN_AIR : STREET), touchesEdge = !free(me.x, me.z, []) && free(me.x, me.z, [], OPEN_AIR);
-    if (skate?.on) went = skate.step(me, dt, p.much > 0 && !me.wait ? goes(p, me.eye) : null, p.much, { step: (x, z, dx, dz, keep) => walk(x, z, dx, dz, all, keep), y: groundY, edges: EDGES, over: (x, z, dx, dz, keep) => walk(x, z, dx, dz, far, keep, OPEN_AIR), out: loose, clear: (x, z) => free(x, z, all) }, [...STREET.posts, ...all]);
+    // (On the board he is longer and quicker than on foot: everybody has that much more room round them, or the board went into them.)
+    const roomy = skate?.on ? all.map((o) => ({ ...o, r: o.r + BOARD_ROOM })) : all, past = skate?.on ? roomy.filter((o) => Math.hypot(o.x - me.x, o.z - me.z) > o.r + BODY) : far;
+    if (skate?.on) went = skate.step(me, dt, p.much > 0 && !me.wait ? goes(p, me.eye) : null, p.much, { step: (x, z, dx, dz, keep) => walk(x, z, dx, dz, roomy, keep, RIDDEN), y: groundY, edges: EDGES, over: (x, z, dx, dz, keep) => walk(x, z, dx, dz, past, keep, OPEN_AIR), out: (x, z, dx, dz, keep) => walk(x, z, dx, dz, past, keep, touchesEdge ? OPEN_AIR : STREET), clear: (x, z) => free(x, z, roomy, RIDDEN) }, [...STREET.posts, ...roomy]);
     else if (want > 0.05 && dt > 0) {
       // (Let go of, he runs out his last step the way he was going.)
       const way = p.much > 0 ? goes(p, me.eye) : me.heading;
@@ -944,13 +971,15 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     // (Upright the picture is tall: the camera looks down a touch, so the street has most of it: you-walk.ts UP_TIP.)
     if (Ht > W) c.to[1] -= UP_TIP;
     // (Nobody and nothing is cut at the lens any more: whoever is too near is gone altogether, ghost.ts.)
-    now.view(c.from, c.to, ride ? num("fov", W > Ht ? 38 : 66) + ride.wide : undefined);
+    const peek = looks < 0 ? null : arriveLook((looks += dt), { from: c.from, to: c.to, deg: num("fov", W > Ht ? 38 : 66) });
+    if (!peek) looks = -1;
+    now.view(peek?.from ?? c.from, peek?.to ?? c.to, peek?.deg ?? (ride ? num("fov", W > Ht ? 38 : 66) + ride.wide : undefined));
     const door = doorAt(me.x, me.z);
     // (Near PACK DAY: its man is loaded on the street, and stands there when the room opens.)
     if (door === "PACK DAY") void packReady().catch(() => undefined);
     if (door === "FRESH CUTS" && !cutsAsked) (cutsAsked = true), cutsAhead(wear);
     // (At the rail by the sea one looks for PACK DAY: it is along to the left.)
-    const on = !door && me.z < STREET.bounds.z0 + 4 && me.x > -10 && me.x < 8 && Math.cos(me.heading) < -0.5 ? "PACK DAY · to your left" : town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false, shut === "long") : "";
+    const on = !door && me.z < STREET.bounds.z0 + 4 && me.x > -10 && me.x < 8 && Math.cos(me.heading) < -0.5 ? (town.on ? "PACK DAY · to your left   |   GAMES · turn around" : "PACK DAY · to your left") : town.on && !door ? saysWay("coral", me.x, Math.min(me.z, MEET.coral.out), me.heading, (p2) => !!town.come[p2] && town.there[p2]?.() !== false, shut === "long") : "";
     const to = town.on ? heads(me.x, me.z, me.heading, skate?.on ? skate.speed : undefined) : null;
     // (The other streets are only fetched and built for somebody who walks up toward them.)
     if (to) town.fetch?.(to);
@@ -1160,6 +1189,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     /** (What he changed in there is on him when the street is seen again.) */
     const back = async (got?: { hair: string; beard: string } | Outfit) => {
       if (!away || !shut) return;
+      // ("Keep it": it goes into his save, so Park and career have it too. Nothing waits for that.)
+      if (got && !("top" in got)) void keepCut(got);
       shut();
       shut = null;
       host.remove();
@@ -1290,8 +1321,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       const crown = now.screen(me.x, groundY(me.x) + 6.9, me.z), feet = now.screen(me.x, groundY(me.x), me.z);
       // (All of him: it may lie on none of it.)
       if (crown && feet) [taken[0], taken[1]] = around(crown, feet) as [Box, Box];
+      // (Nor on the arch that names the streets: name-signs.ts.)
+      const boards = signBoxes("coral", (x, y, z) => now.screen(x, y, z));
       const head = top?.[1] ?? p[1] - 30;
-      taken.push(b.at(p, head, signs?.[1] ?? 0, [...taken, faceBox(p, head)]));
+      taken.push(b.at(p, head, signs?.[1] ?? 0, [...taken, faceBox(p, head)], boards));
     }
     for (const [id, b] of Object.entries(bubbles)) if (!seenNow.has(id)) b.hide(), (heard[id] = fresh());
   };
@@ -1411,7 +1444,12 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       // (DRIP SHOP's shaders too, asked for and not waited for.)
       later: () => now.later(() => new Promise<void>((ok) => void (town.mark("a piece"), requestAnimationFrame(() => ok())))).then(() => void now.ahead()),
     });
-    Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => (([W, Ht] = [w, h]), now.frame()) });
+    Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => {
+      // (The page says the size once more when the street is in: the same size would throw the canvas and the picture's buffers away for nothing.)
+      if (w === W && h === Ht) return;
+      [W, Ht] = [w, h];
+      now.frame();
+    } });
     town.coral = {
       async build(rest) {
         now = await stand(now.night, rest);
@@ -1433,6 +1471,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     (window as unknown as { DRAWS: unknown }).DRAWS = () => [r.info.render.calls, r.info.render.triangles];
   }
   let [rained, rainNext] = [0, 0];
+  // (Battery: five seconds after the last touch, with him standing, the street is drawn 30 times a second. restful.ts)
+  const restful = new Restful(5000);
   const step = (at: number) => {
     sound.at(town.on ? town.at : "coral");
     if (weather.fall.value !== rained || (rained > 0 && at > rainNext)) (rainNext = at + 500), sound.rain((rained = weather.fall.value));
@@ -1444,6 +1484,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       [last, was] = [0, hour()];
       return void requestAnimationFrame(step);
     }
+    if (restful.skip(at, !me.speed && !telling && !away && !skate?.on)) return void requestAnimationFrame(step);
     const a = performance.now();
     // (In a room that is a screen of its own the street stands still and is not drawn.)
     if (!away) {

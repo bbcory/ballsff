@@ -466,7 +466,7 @@ export const PRO_SCENES: Scene[] = [
     title: "{s:pyd} yards and a quarterback who looked older than he is",
     if: [{ pos: ["QB"] }, { last: "pyd", gte: 320 }, { last: "won", gte: 1 }],
     beats: [
-      { who: "writer", t: "The third-down throw everybody will talk about came late in the game against {opp}. The one the coaches will talk about came earlier, a throwaway on second down that didn't look like anything at all." },
+      { who: "writer", t: "The third-down throw everybody will talk about came late in the game against {theopp}. The one the coaches will talk about came earlier, a throwaway on second down that didn't look like anything at all." },
       { who: "writer", t: "\"That's the one,\" an assistant said afterward, and wouldn't explain." },
     ],
     do: [{ followers: 10 }], again: 70,
@@ -476,7 +476,7 @@ export const PRO_SCENES: Scene[] = [
     title: "Is the young quarterback broken?",
     if: [{ pos: ["QB"] }, { last: "int", gte: 2 }, { last: "won", lte: 0 }],
     beats: [
-      { who: "voice", t: "{s:int} interceptions against {opp}! I'm not saying he's finished. I'm saying he got in a hole today, and then he asked for a shovel!" },
+      { who: "voice", t: "{s:int} interceptions against {theopp}! I'm not saying he's finished. I'm saying he got in a hole today, and then he asked for a shovel!" },
       { who: "voice", t: "Is he the guy for that team? I don't know! I thought I knew last week, and then I watched this game!" },
     ],
     choices: [
@@ -524,16 +524,16 @@ export const PRO_SCENES: Scene[] = [
     id: "nfl.pro.edge-sack-day", kind: "feed", stage: ["pro"], sport: "nfl", from: "anon", rank: 1,
     if: [{ pos: ["EDGE", "LB"] }, { last: "sack", gte: 2 }],
     beats: [
-      { who: "anon", t: "{opp}'s left tackle is going to be seeing #{num} in his sleep" },
+      { who: "anon", t: "that {oppnick} left tackle is going to be seeing #{num} in his sleep" },
       { who: "anon", t: "somebody check on that tackle. somebody call his mom" },
       { who: "anon", t: "i called her. she said he's not taking calls" },
       { who: "anon", t: "that quarterback spent so much time on the ground he should be paying rent" },
       { who: "anon", t: "{last} has this move where he just walks around the guy. like he's a couch. i've watched it ten times" },
-      { who: "anon", t: "my fantasy opponent started the {opp} quarterback today. thank you #{num}, thank you so much" },
+      { who: "anon", t: "my fantasy opponent started the {oppnick} quarterback today. thank you #{num}, thank you so much" },
       { who: "anon", t: "every time he gets a sack he does this tiny nod and i love it" },
-      { who: "anon", t: "they showed the {opp} line coach on the sideline and he just had his whole face in his hands" },
+      { who: "anon", t: "they showed the {oppnick} line coach on the sideline and he just had his whole face in his hands" },
       { who: "anon", t: "when he lines up out wide everybody in our section stands up. it's awful if you're holding nachos" },
-      { who: "anon", t: "can {opp} just put seven guys on the line next time. is that allowed" },
+      { who: "anon", t: "can {theopp} just put seven guys on the line next time. is that allowed" },
     ],
     do: [{ followers: 8 }], again: 24,
   },
@@ -588,7 +588,7 @@ export const PRO_SCENES: Scene[] = [
     title: "Division week, and a player who looks at home in it",
     if: [{ last: "grade", gte: 82 }, { last: "won", gte: 1 }, { count: "game.win", gte: 4, season: true }],
     beats: [
-      { who: "writer", t: "There were moments against {opp} when he seemed to know where the play was going before the people running it did." },
+      { who: "writer", t: "There were moments against {theopp} when he seemed to know where the play was going before the people running it did." },
       { who: "writer", t: "\"He's annoying,\" said an opposing linebacker afterward, meaning it as high praise. Then he said it again, meaning it less as praise." },
     ],
     do: [{ followers: 9 }], again: 70,

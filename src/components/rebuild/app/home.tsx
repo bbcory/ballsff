@@ -1,5 +1,6 @@
-/** Gameday's front screen: one card at a time, swiped like a console's. Your franchises, a game to play, your rank. */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+/** Gameday's front screen: one card at a time, swiped like a console's. What you have saved, a game to play, your rank. */
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useNavigate } from "@tanstack/react-router";
 import type { HomeView } from "@/lib/gameday/core.server";
 import type { RankedSport } from "@/lib/gameday/ranked";
@@ -7,8 +8,35 @@ import { TEAM_POWER } from "@/lib/gameday/power";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { listEverySave, SPORT_KEYS, SPORTS, type AnySave, type SportKey } from "@/lib/rebuild/app";
 import { RankMark } from "@/components/gameday/rank-mark";
+import { useArcade } from "@/components/career/arcade-place";
+import type { CareerCard } from "@/lib/career/store";
+import type { CareerSave } from "@/lib/career/contract";
 import { TeamObject } from "./stage";
 import { useApp } from "./use-app";
+
+/** His man, drawn: only the first card has him, so the phone draws one. */
+const Figure = lazy(() => import("@/components/career/figure").then((m) => ({ default: m.Figure })));
+
+/** A career on this phone, ready for its card. */
+interface His {
+  card: CareerCard;
+  /** Its page's address. */
+  slot: string;
+  save: CareerSave | null;
+}
+
+/** Both sports' careers, the last played first. Loaded only when somebody may open Career. */
+async function careers(): Promise<His[]> {
+  const [{ listCareers, loadCareer }, { slotParam }] = await Promise.all([import("@/lib/career/store"), import("@/components/career/use-career")]);
+  const all: His[] = [];
+  for (const sport of ["nfl", "nba"] as const)
+    for (const card of await listCareers(sport)) if (card) all.push({ card, slot: slotParam(sport, card.slot), save: null });
+  all.sort((a, b) => b.card.updated - a.card.updated);
+  // (Only the newest one is ever pictured.)
+  const [first] = all;
+  if (first) first.save = await loadCareer(first.card.sport, first.card.slot);
+  return all;
+}
 
 export type At = "home" | "franchise" | "career" | "gameday" | "you";
 /** Where a button can send you: a tab, or your rank (a page over Play Now). */
@@ -27,11 +55,25 @@ interface Card {
   go: () => void;
 }
 
-export function AppHome({ go, home, sport, onPlay }: { go: Go; home: HomeView | null; /** The one you play Gameday in. */ sport: RankedSport; /** Straight into a game against the computer. */ onPlay: (team: number, foe: number) => void }) {
+export function AppHome({ go, home, sport, onPlay, career }: { /** Whether this person can open Career at all. */ career: boolean; go: Go; home: HomeView | null; /** The one you play Gameday in. */ sport: RankedSport; /** Straight into a game against the computer. */ onPlay: (team: number, foe: number) => void }) {
   const [app] = useApp();
   const navigate = useNavigate();
   const [saves, setSaves] = useState<AnySave[] | null>(null);
   useEffect(() => void listEverySave().then(setSaves), []);
+  // The new look puts careers here beside franchises.
+  const arcade = !!useArcade();
+  const withCareer = arcade && career;
+  const [his, setHis] = useState<His[] | null>(null);
+  useEffect(() => {
+    if (!withCareer) return setHis(null);
+    let gone = false;
+    void careers().then(
+      (x) => !gone && setHis(x),
+      () => !gone && setHis([]),
+    );
+    return () => void (gone = true);
+  }, [withCareer]);
+  const ready = !!saves && (!withCareer || !!his);
   const teamIn = (k: SportKey) => {
     const i = app.teams[k];
     return i === undefined ? undefined : APP_TEAMS[k][i];
@@ -46,23 +88,57 @@ export function AppHome({ go, home, sport, onPlay }: { go: Go; home: HomeView | 
   const r = home?.ranks[sport];
   const fav = teamIn(app.sport);
 
-  const cards: Card[] = (saves ?? []).map((s) => ({
-    key: s.slot,
-    a: s.c,
-    art: <TeamObject sport={s.sport} ab={s.ab} left className="rx-card-obj" />,
-    title: s.name,
-    line: (
-      <>
-        <b>{s.record}</b> {s.when}
-      </>
-    ),
-    cta: "Continue",
-    go: () => void navigate({ to: "/rebuild/$slot", params: { slot: s.slot }, search: { tab: "hub" } }),
+  const franchises = (saves ?? []).map((s) => ({
+    updated: s.updated,
+    card: {
+      key: s.slot,
+      a: s.c,
+      art: <TeamObject sport={s.sport} ab={s.ab} left className="rx-card-obj" />,
+      title: s.name,
+      line: (
+        <>
+          <b>{s.record}</b> {s.when}
+        </>
+      ),
+      cta: "Continue",
+      go: () => void navigate({ to: "/rebuild/$slot", params: { slot: s.slot }, search: { tab: "hub" } }),
+    } as Card,
   }));
+  const lives = (withCareer ? (his ?? []) : []).map((h) => ({
+    updated: h.card.updated,
+    card: {
+      key: h.slot,
+      a: h.card.c,
+      art: <span className="rx-card-num">{h.card.num}</span>,
+      him: h,
+      title: h.card.name,
+      line: (
+        <>
+          <b>{h.card.team}</b> {h.card.when}
+          {h.card.next ? ` · ${h.card.next}` : ""}
+        </>
+      ),
+      cta: "Continue",
+      go: () => void navigate({ to: "/rebuild/$slot", params: { slot: h.slot }, search: { tab: "hub" } }),
+    } as Card & { him?: His },
+  }));
+  // Whatever he played last is first.
+  const cards: (Card & { him?: His })[] = [...franchises, ...lives].sort((a, b) => b.updated - a.updated).map((x) => x.card);
+  const first = cards[0];
+  if (first?.him?.save) {
+    const { card, save } = first.him;
+    first.art = (
+      <span className="rx-card-him">
+        <Suspense fallback={null}>
+          <Figure player={save.player} colors={{ c: card.c, c2: card.c2, word: card.ab }} shot="body" />
+        </Suspense>
+      </span>
+    );
+  }
   const start: Card = {
     key: "new",
-    a: cards.length ? "var(--primary)" : (fav?.c ?? "var(--primary)"),
-    art: cards.length ? (
+    a: franchises.length ? "var(--primary)" : (fav?.c ?? "var(--primary)"),
+    art: franchises.length ? (
       <span className="rx-card-four">
         {SPORT_KEYS.map((k) => (
           <TeamObject key={k} sport={k} ab={teamIn(k)?.ab} left />
@@ -74,17 +150,17 @@ export function AppHome({ go, home, sport, onPlay }: { go: Go; home: HomeView | 
         {fav && <TeamObject sport={app.sport} ab={fav.ab} className="rx-card-front" />}
       </>
     ),
-    title: cards.length ? "Start another" : fav ? `Run the ${fav.nick}` : "Run a real team",
-    line: cards.length ? "Football, basketball, baseball or hockey." : "Trade, sign, draft and win it all. Then do it again next year.",
-    cta: cards.length ? "Pick a sport" : fav ? "Take the job" : "Start a franchise",
-    go: () => go(cards.length ? { at: "franchise" } : { at: "franchise", sport: app.sport, begin: true }),
+    title: franchises.length ? "Start another" : fav ? `Run the ${fav.nick}` : "Run a real team",
+    line: franchises.length ? "Football, basketball, baseball or hockey." : "Trade, sign, draft and win it all. Then do it again next year.",
+    cta: franchises.length ? "Pick a sport" : fav ? "Take the job" : "Start a franchise",
+    go: () => go(franchises.length ? { at: "franchise" } : { at: "franchise", sport: app.sport, begin: true }),
   };
   const play: Card = {
     key: "play",
     a: mine?.c ?? "var(--surface-3)",
     b: them.c,
     art: (
-      <span className="rx-card-duel">
+      <span className={arcadeOn() ? "rx-card-duel rx-duel-small" : "rx-card-duel"}>
         <TeamObject sport={sport} ab={mine?.ab} />
         <TeamObject sport={sport} ab={them.ab} left />
       </span>
@@ -113,8 +189,28 @@ export function AppHome({ go, home, sport, onPlay }: { go: Go; home: HomeView | 
     cta: "Ranked",
     go: () => go({ at: "ranked", sport }),
   };
-  // What he said he came for goes first; franchises already going always lead.
-  const all = [...cards, ...(app.style === "field" ? [play, ranked, start] : cards.length ? [play, ranked, start] : [start, play, ranked])];
+  // (Somebody with no career yet is offered one, if Career is open to him.)
+  const begin: Card | null =
+    withCareer && !lives.length
+      ? {
+          key: "new-career",
+          a: "var(--primary)",
+          art: (
+            <span className={arcadeOn() ? "rx-card-duel rx-duel-small" : "rx-card-duel"}>
+              <TeamObject sport="nfl" />
+              <TeamObject sport="nba" left />
+            </span>
+          ),
+          title: "Start a career",
+          line: "One player, from high school to the Hall of Fame.",
+          cta: "Make your player",
+          go: () => go({ at: "career" }),
+        }
+      : null;
+  // The new look: what's saved, a game, your rank, then something new. The old one keeps its order: what he said he came for goes first.
+  const all = arcade
+    ? [...cards, play, ranked, start, ...(begin ? [begin] : [])]
+    : [...cards, ...(app.style === "field" || cards.length ? [play, ranked, start] : [start, play, ranked])];
 
   const deck = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
@@ -133,8 +229,8 @@ export function AppHome({ go, home, sport, onPlay }: { go: Go; home: HomeView | 
     });
     setAt(near);
   };
-  useEffect(drift, [saves]);
-  if (!saves) return <div className="flex-1" />;
+  useEffect(drift, [ready]);
+  if (!ready) return <div className="flex-1" />;
   return (
     <>
       <h1 className="sr-only">Gameday</h1>

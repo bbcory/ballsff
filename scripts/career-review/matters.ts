@@ -26,7 +26,7 @@ type Line = Record<string, number>;
 const squad = (tag: string, lvl: number): any[] => Array.from({ length: 10 }, (_, k) => { const big = k % 5, v = lvl - (k >= 5 ? 6 : 0); return { id: `${tag}${k}`, n: `${tag} Player${k}`, j: String(k + 10), p: NBA[big], ht: 74 + big * 2.5, wt: 190 + big * 16, a: { ins: v + big * 2, mid: v, tp: v - big * 3, ft: v, hnd: v - big * 4, pas: v - big * 3, orb: v - 12 + big * 5, drb: v - 8 + big * 4, idf: v - 8 + big * 4, pdf: v - big * 2, stl: v, blk: v - 12 + big * 5, ath: v, iq: v }, td: { us: 50, t3: 35, rim: 45, fd: 40 } }; });
 function hoops(p: CareerPlayer, seed: number): Line {
   const at = NBA.indexOf(pos), us = squad("u", 76).map((x, k) => (k === at ? toGame(p) : x)), side = (roster: any[], ab: string) => ({ name: ab, ab, c: "#112233", c2: "#ffffff", ovr: 78, roster });
-  const g = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player: p, us: side(us, "US"), them: side(squad("t", 76), "TH"), home: true, role: { starter: true, share: 0.75 }, trust: 60, chem: 60 } as any, { arcade: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(seed + 5);
+  const g = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player: p, us: side(us, "US"), them: side(squad("t", 76), "TH"), home: true, role: { starter: true, share: 0.75 }, trust: 60, chem: 60 } as any, { arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(seed + 5);
   const n: Line = { beat: 0, dunks: 0, strips: 0 };
   while (g.carry()) {
     const h: any = g.hoop!, th = new Thumb(h, rng, SKILL); let seen = 0;

@@ -10,6 +10,8 @@ import { Guide } from "@/components/rebuild/app/guide";
 import { BrandLogo } from "@/components/brand-logo";
 import { APP_NAME } from "@/lib/app-config";
 import { setIntro, skipHello, type Intro } from "@/lib/app-intro";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { startsSeen } from "@/components/rebuild/start/plan";
 import { useAuth } from "@/lib/auth";
 import { useCareerAccess } from "@/lib/career/access";
 import { listCareers } from "@/lib/career/store";
@@ -122,13 +124,15 @@ function clearOne(): Element | null {
     }) ?? null
   );
 }
+/** New look: he came to play a game and hasn't yet. The line about getting around comes after it. */
+const gameFirst = () => arcadeOn() && startsSeen() === 0 && window.location.pathname === "/rebuild" && window.location.search.includes("at=gameday");
 const TIP = [{ say: "Tap here for the rest of the app.", at: clearOne }];
 const TIP_SCORES = [{ say: "The menu is up here.", at: clearOne }];
 
 function Tip() {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    const t = setInterval(() => setOn(!!clearOne()), 700);
+    const t = setInterval(() => setOn(!gameFirst() && !!clearOne()), 700);
     return () => clearInterval(t);
   }, []);
   return on ? <Guide tip steps={window.location.pathname.startsWith("/live") ? TIP_SCORES : TIP} end="Got it" onDone={() => setIntro("done")} /> : null;

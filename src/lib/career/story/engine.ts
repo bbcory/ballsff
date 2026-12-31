@@ -2,9 +2,10 @@
  * Career mode — the story engine. It looks at what has happened, finds the scenes whose conditions are true,
  * and picks the few that belong now. It never makes anything happen on the field. Pure and seeded.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { clearName } from "@/lib/names/famous";
 import { ACTS, told } from "./acts";
 import { apartFrom, theirs } from "./namesake";
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Fact } from "../contract";
 import type { Beat, Cond, Effect, Played, Role, Scene, StoryNow, StorySave, StoryState, Voice } from "./types";
@@ -32,13 +33,13 @@ export function newStory(seed: number, surname: string): StoryState {
       hsCoach: `Coach ${lasts[0]}`,
       coach: `Coach ${lasts[1]}`,
       posCoach: `Coach ${lasts[2]}`,
-      rival: `${boys[0]} ${lasts[3]}`,
-      friend: `${boys[1]} ${lasts[4]}`,
-      agent: `${firsts[0]} ${lasts[5]}`,
-      writer: `${firsts[1]} ${lasts[6]}`,
-      voice: `${firsts[2]} ${lasts[7]}`,
-      mentor: `${boys[2]} ${lasts[8]}`,
-      gm: `${firsts[3]} ${lasts[9]}`,
+      rival: clearName(boys[0]!, lasts[3]!, lasts),
+      friend: clearName(boys[1]!, lasts[4]!, lasts),
+      agent: clearName(firsts[0]!, lasts[5]!, lasts),
+      writer: clearName(firsts[1]!, lasts[6]!, lasts),
+      voice: clearName(firsts[2]!, lasts[7]!, lasts),
+      mentor: clearName(boys[2]!, lasts[8]!, lasts),
+      gm: clearName(firsts[3]!, lasts[9]!, lasts),
       owner: `${firsts[4]} ${lasts[10]}`,
       teammate: `${boys[3]} ${lasts[11]}`,
       rookie: `${boys[4]} ${lasts[12]}`,
@@ -158,6 +159,12 @@ function filled(text: string, s: StorySave, now: StoryNow): string | null {
     else if (k === "season") v = now.season;
     else if (k === "ovr") v = now.ovr;
     else if (k === "opp") v = now.last?.opp;
+    // (Nobody says "the Dallas Cowboys": it is "the Cowboys". A school is just its name. The new look only: the old one reads as it did.)
+    else if (k === "theopp" || k === "oppnick") {
+      const pro = !!now.last?.opp && now.stage === "pro" && arcadeOn();
+      // (A side's own name is its last word; one has two.)
+      v = !pro ? now.last?.opp : `${k === "theopp" ? "the " : ""}${now.last!.opp.endsWith("Trail Blazers") ? "Trail Blazers" : now.last!.opp.split(" ").at(-1)}`;
+    }
     else if (k === "score") v = now.last ? `${Math.max(...now.last.score)}-${Math.min(...now.last.score)}` : undefined;
     else {
       const [role, part] = k.split(".") as [Role, string | undefined];

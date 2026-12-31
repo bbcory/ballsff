@@ -6,6 +6,7 @@ import { clock, lookAt, takeHour } from "./town-day";
 import { COVER_MOST, cover } from "./cover";
 import { at as ladder, FINE, fresh, pacer, sharpen, type Sharp } from "./pace";
 import { weather } from "./rain";
+import { watchSize } from "./watch-size";
 import { watchScreen } from "../../src/lib/rebuild/phone-report";
 
 // (The phone report, only for the site admin and only on the phone: how long until one can walk, and how it runs. This page's own clock began with his tap.)
@@ -49,14 +50,15 @@ Object.assign(window, { TOWN: { town, times } });
 // (Out of the Cage again, or a place asked for: the dark stays until that part stands.)
 // (place=field: straight to the football part.)
 const straight = q.has("at") || q.has("place"), field = q.get("place") === "field";
+town.elsewhere = straight;
 if (straight) dark.style.opacity = "1";
 const over = cover();
 // (The street he starts on, if it isn't Coral Street: its files are asked for now, beside Coral's, and not after them.)
 if (field) void Promise.all([import("./soft").then((m) => m.softFile("field")), import("./football-scene")]).catch(() => undefined);
+// (Turned while the street loads: it has its size from before, so it is told again when it is in. watch-size.ts)
+const size = watchSize(window, (w, h) => town.size?.(w, h));
 await import("./corner");
-const size = () => window.innerWidth > 50 && window.innerHeight > 50 && town.size?.(window.innerWidth, window.innerHeight);
-window.addEventListener("resize", size);
-window.addEventListener("orientationchange", () => setTimeout(size, 300));
+size();
 /**
  * The street is seen only when the chip has done its first picture: asked for, that picture takes it some seconds (every shader is put together for
  * the chip the first time it draws), and a cover lifted before that lifts on a page that stands still (3 s on the Macs). So the street draws under the
@@ -155,6 +157,7 @@ if (!field) {
 }
 dark.style.opacity = "0";
 over.lift();
+if (!field && !straight) town.look?.();
 // (Coral Street's people, where he started elsewhere.)
 void town.folk?.();
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never

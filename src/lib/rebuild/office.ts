@@ -5,9 +5,13 @@
  * Every action returns { ok: true } or { ok: false, why } with a plain reason,
  * so screens can show exactly why a move isn't allowed.
  */
+import { pickName } from "@/lib/names/famous";
+import { arcadeOn } from "./arcade";
+import { aiDepth } from "./youth";
+import { bumpsOn, FRANCHISE_NFL } from "@/lib/injuries-more";
 import { makeRng, mixSeed } from "../games/rng";
 import { afterTrade, capFor, capHit, capScale, CAP_2026, cutCost, fmtMoney, idx, inSeasonAsk, lastSeason, marketApy, minSalary, oneYear, PS_PAY, REGULAR_WEEKS, restructurePlan, applyRestructure, yearsLeft } from "./contracts";
-import { autoDepth, cleanDepth } from "./depth";
+import { cleanDepth } from "./depth";
 import { STARTERS } from "./positions";
 import { hashId } from "./ratings";
 import { inWrapUp, leagueYear, rosterOf, standings, rankTeams, type RebuildSave, type Transaction, type TxKind } from "./season";
@@ -20,6 +24,8 @@ export const OFFSEASON_MAX = 90;
 export const rosterMax = (save: RebuildSave) => (save.week <= 0 ? OFFSEASON_MAX : ACTIVE_MAX);
 /** 16 plus the international-pathway spot most teams use. */
 export const PS_MAX = 17;
+/** Nobody better than this signs for a practice squad: the middle of a 53 is about 74, and the best on the squads of a fresh league have 75. */
+export const PS_TOP = 75;
 /** Practice squad spots open to players with any experience. */
 export const PS_VETS = 6;
 export const IR_MIN_GAMES = 4;
@@ -169,6 +175,7 @@ function psVets(save: RebuildSave, t: number) {
 export function canAddToPs(save: RebuildSave, t: number, p: Player): Result {
   const sheet = capSheet(save, t);
   if (sheet.ps >= PS_MAX) return no(`The practice squad is full (${PS_MAX}).`);
+  if (p.ovr > PS_TOP) return no("He's too good for a practice squad. He only signs for a place on the 53.");
   if (p.exp > 9) return no("Players with 10+ seasons can't go on the practice squad.");
   if (p.exp > 2 && psVets(save, t) >= PS_VETS) return no(`Only ${PS_VETS} practice squad spots can go to players with 3+ seasons, and they're taken.`);
   return { ok: true };
@@ -490,7 +497,7 @@ export function rollInjuries(save: RebuildSave, gameId: string, players: Player[
     // Hidden durability (fixed per player) plus wear with age.
     const prone = (0.8 + ((hashId(`${p.id}:dur`) % 1000) / 1000) * 0.45) * (1 + Math.max(0, p.age - 28) * 0.04) * (p.fr ? 1.5 : 1);
     const pos = p.p === "K" || p.p === "P" ? 0.15 : p.p === "QB" ? 0.75 : p.p === "RB" ? 1.2 : 1;
-    if (rng.next() >= INJURY_RATE * prone * pos) continue;
+    if (rng.next() >= INJURY_RATE * prone * pos * (bumpsOn(save) ? FRANCHISE_NFL : 1)) continue;
     let r = rng.next();
     let band = INJURIES[0]!;
     for (const b of INJURIES) {
@@ -529,6 +536,24 @@ export function injuryLabel(p: Player): string | null {
 // ---------------------------------------------------------------- AI roster upkeep
 
 /**
+ * THE SWITCH (Dec 31, 2026; new look). Watched over 60 seasons: another team stood without a healthy punter or kicker in about one team week of 170, some for weeks, because the cap had no room for what a free one asked.
+ */
+export const STREET = { on: true, who: ["K", "P", "RB", "QB"] as Pos[] };
+/** Not one free man at the spot in the whole league (it happens with punters): somebody who was at home. A little worse than the worst who plays, made up, with a made-up name. */
+function fromHome(save: RebuildSave, pos: Pos, t: number): Player | undefined {
+  const like = save.players.filter((p) => p.p === pos && p.t >= 0 && p.st === "act" && !p.inj).sort((a, b) => a.ovr - b.ovr)[0];
+  if (!like) return undefined;
+  const rng = makeRng(mixSeed(save.seed, `home:${save.season}:${save.week}:${t}:${pos}`)), names = save.players.filter((p) => p.n.includes(" ")), taken = new Set(save.players.map((p) => p.n));
+  const n = pickName(rng, names.map((p) => p.n.split(" ")[0]!), names.map((p) => p.n.split(" ").slice(1).join(" ")), (x) => taken.has(x)), less = 3;
+  const man: Player = {
+    id: `g-home-${save.season}-${save.week}-${t}-${pos}`, n, p: pos, t: -1, j: like.j, age: 27, ht: like.ht, wt: like.wt, col: "", exp: 3, dy: 0, dr: 0, dp: 0, h: "", e: "",
+    ovr: Math.max(40, like.ovr - less), pot: Math.max(40, like.ovr - less), dev: 0, arch: like.arch, a: Object.fromEntries(Object.entries(like.a).map(([k, v]) => [k, Math.max(25, (v ?? 50) - less)])) as Player["a"], st: "act",
+  };
+  save.players.push(man);
+  return man;
+}
+
+/**
  * Each week AI teams tidy up: long injuries to IR, healed players back, empty
  * spots filled from the practice squad or free agency, depth chart reset.
  * The user's team is never touched.
@@ -564,6 +589,17 @@ export function aiRosterUpkeep(save: RebuildSave, skip = save.team, opts: { only
         const fa = freeAgents(save).find((p) => p.p === pos && !(p.inj && p.inj.w > 0) && remainingThisSeason(save, askOf(p, save)) <= capSpace(save, t) - 500);
         if (!fa || !signFreeAgent(save, fa.id, t).ok) break;
       }
+      // (Nobody healthy at all, and no money for what a free agent asks: a man off the street for the least there is, for as long as it takes.)
+      if (STREET.on && arcadeOn() && STREET.who.includes(pos) && healthy() === 0) {
+        const man = freeAgents(save).filter((p) => p.p === pos && !(p.inj && p.inj.w > 0)).at(-1) ?? fromHome(save, pos, t), cut = capSheet(save, t).active >= rosterMax(save) ? cutCandidate(save, t) : undefined;
+        if (man) {
+          if (cut) releasePlayer(save, cut.id, t);
+          man.k = oneYear(save.season, remainingThisSeason(save, minSalary(man.exp)));
+          man.t = t;
+          man.st = "act";
+          log(save, "sign", [t], `${save.teams[t]?.nick} signed ${posName(man)}. They had nobody left there.`, [man.id]);
+        }
+      }
     }
     // Practice squad stays stocked.
     let guard = 4;
@@ -571,7 +607,7 @@ export function aiRosterUpkeep(save: RebuildSave, skip = save.team, opts: { only
       const fa = freeAgents(save).find((p) => p.exp <= 2 && !p.inj && canAddToPs(save, t, p).ok);
       if (!fa || !signFreeAgent(save, fa.id, t, { ps: true }).ok) break;
     }
-    save.depth[t] = opts.keepDepth ? cleanDepth(save.depth[t], roster()) : autoDepth(roster());
+    save.depth[t] = opts.keepDepth ? cleanDepth(save.depth[t], roster()) : aiDepth(save, t, roster());
   }
 }
 

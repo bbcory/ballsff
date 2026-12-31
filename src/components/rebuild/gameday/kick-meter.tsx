@@ -4,6 +4,8 @@
  * lib/rebuild/play/kick.ts; this only collects them.
  */
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { StripWord } from "./td-strip";
 
 import { gameBuzz } from "@/lib/buzz";
 import { fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib/rebuild/play/kick";
@@ -14,11 +16,12 @@ import { FIELD_WAIT, FieldComing, KickByHand } from "./kick-by-hand";
 import { BLOCK_CUT, blockedCam, kickCam, type KickShot } from "./kick-cam";
 import { hushKick, kickHeard, kickSounds } from "./audio/kicks";
 import { kickSet, type KickSet } from "./kick-set";
-import { HOLDER_FACES, holderSpot, kickerSpot } from "./kick-team";
+import { HAS_IT, HOLDER_FACES, PICKED_AT, holderSpot, kickerSpot } from "./kick-team";
 import { kickUnit } from "./kick-unit";
 import { want } from "@/components/rebuild/athlete/packs";
 import { pullClock } from "./pull-clock";
-import { isPaused, isSideways } from "./sideways";
+import { startUp } from "@/lib/rebuild/start-load";
+import { isPaused, isSideways, standsStill } from "./sideways";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { Stage } from "./stage3d";
 import { sfx, unlockGameSound } from "./sound";
@@ -51,6 +54,8 @@ interface MeterProps {
   dist: number;
   kpw: number;
   kac: number;
+  /** Alone against the computer (new look): the pause menu, a call and the app in the back stop the needle and the clock. Never between two phones. */
+  alone?: boolean | undefined;
   /** Time to finish before it's kicked for you. */
   seconds?: number;
   /** null = time ran out (the game kicks it). */
@@ -67,6 +72,7 @@ function Meter({
   dist,
   kpw,
   kac,
+  alone = false,
   seconds = 12,
   onDone,
   onCancel,
@@ -103,8 +109,13 @@ function Meter({
   useEffect(() => {
     let raf = 0;
     const t0 = performance.now();
+    // (Alone its time is made of the pictures he sees: none while the pause menu is up or the app is away.)
+    let seen = 0, last = t0;
+    const gone = (now: number) => (alone ? seen : (now - t0) / 1000);
     const loop = (now: number) => {
-      const t = (now - t0) / 1000;
+      if (!isPaused()) seen += Math.max(0, Math.min(0.1, (now - last) / 1000));
+      last = now;
+      const t = gone(now);
       if (stepRef.current === "aim") {
         // A longer kick has a quicker needle.
         aim.current = Math.sin(t * (kind === "fg" ? 3.4 + Math.max(0, dist - 30) * 0.05 : 3.6));
@@ -118,7 +129,7 @@ function Meter({
     };
     raf = requestAnimationFrame(loop);
     const tick = setInterval(() => {
-      const s = seconds - Math.floor((performance.now() - t0) / 1000);
+      const s = seconds - Math.floor(gone(performance.now()));
       setLeft(Math.max(0, s));
       // (By hand there is no clock to see, so none runs out: "Sim it" is on the screen.)
       if (s <= 0 && stepRef.current !== "done" && !byHand) {
@@ -138,6 +149,7 @@ function Meter({
   const has3d = !!scene;
   // (By hand nobody pulls before he sees what he kicks at: a game opened right at a kick was black while the stadium loaded. No field on this phone, or it never comes: the pull all the same.)
   const [there, setThere] = useState(!byHand || !has3d);
+  useEffect(() => void (there && byHand && startUp()), [there, byHand]);
   /** It takes long enough to say so. (Between two downs it is there at once, and the word only flashed.) */
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -195,7 +207,7 @@ function Meter({
         const real = Math.max(0, Math.min(0.1, (now - prev) / 1000)), slow = pulls(real);
         prev = now;
         // (Alone, the pause menu stops it, the ball in the air too.)
-        if (byHand && isPaused()) return hushKick();
+        if (byHand && standsStill(st.up)) return hushKick();
         // (The run-up keeps to the ring's clock: in a stutter both wait.)
         const dt = wound.current && woundAt < RING.time + RING.over ? slow : real;
         clock += dt;
@@ -237,7 +249,7 @@ function Meter({
           f.t += dt;
           if (f === mine && f.t > 0.22 && !sung) (sung = true), kickSounds({ hang: 0, end: "blocked", home: true });
           if (f === mine && f.t > 0.22 + BLOCK_CUT && !called && (called = true)) setCall("BLOCKED!"), st.gladFor("d"), team && st.kickDone(false, !xp);
-          if (f === mine && f.t > 2.4 && !f.sent) (f.sent = true), done.current(f.k, punting ? wayRef.current : undefined);
+          if (f === mine && f.t > 0.22 + PICKED_AT + HAS_IT && !f.sent) (f.sent = true), done.current(f.k, punting ? wayRef.current : undefined);
         } else if (f && !waits) {
           const was = f.t;
           f.t += dt;
@@ -347,7 +359,12 @@ function Meter({
   return (
     <div className={`fixed inset-0 z-[60] flex flex-col justify-end p-4 ${wide ? "items-end pr-[calc(1rem+var(--side-r,0px))]" : "items-center"} pb-[calc(1rem+var(--safe-bottom,0px))] ${has3d ? "bg-background" : "bg-background/80"}`} style={{ touchAction: "none" }}>
       {has3d && <canvas ref={gl} className="absolute inset-0 block h-full w-full" />}
-      {call && (
+      {call && arcadeOn() && (
+        <div className="pointer-events-none absolute inset-x-0 top-[46px] flex justify-center">
+          <StripWord word={call} tone="bg-foreground text-background" of={call} />
+        </div>
+      )}
+      {call && !arcadeOn() && (
         <div className={`pointer-events-none absolute inset-x-0 flex justify-center ${byHand ? "bottom-[calc(1rem+var(--safe-bottom,0px))]" : "top-[22%]"}`}>
           <span className="animate-in zoom-in-75 fade-in rounded-2xl bg-background/85 px-5 py-2 font-display text-4xl duration-200">{call}</span>
         </div>

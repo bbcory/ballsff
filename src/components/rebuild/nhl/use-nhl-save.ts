@@ -1,4 +1,6 @@
 /** Rebuild NHL — load a save from the device, change it in place, write it back after every change. */
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { inPortions, type Portions } from "@/lib/rebuild/portions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { HSave } from "@/lib/rebuild/nhl/season";
@@ -6,7 +8,7 @@ import { loadNhlSave, writeNhlSave } from "@/lib/rebuild/nhl/store";
 
 export type Update = (fn: (s: HSave) => void) => void;
 /** A slower change behind a busy label. */
-export type Work = (label: string, fn: (s: HSave) => void, after?: () => void) => void;
+export type Work = (label: string, fn: (s: HSave) => void, after?: () => void, portions?: (s: HSave) => Portions) => void;
 /** A long sim in small steps. `step` returns false when it's finished. */
 export type Roll = (step: (s: HSave) => boolean, label: (s: HSave) => string, after?: (s: HSave) => void) => void;
 
@@ -17,8 +19,11 @@ export function useNhlSave(slot: number) {
   const ref = useRef<HSave | null>(null);
   const going = useRef(false);
 
+  const [broke, setBroke] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
+    setBroke(false);
     setSave(undefined);
     ref.current = null;
     loadNhlSave(slot)
@@ -27,11 +32,11 @@ export function useNhlSave(slot: number) {
         ref.current = s;
         setSave(s);
       })
-      .catch(() => live && setSave(null));
+      .catch(() => live && (setBroke(true), setSave(null)));
     return () => {
       live = false;
     };
-  }, [slot]);
+  }, [slot, tries]);
 
   const keep = useCallback(() => {
     const s = ref.current;
@@ -50,10 +55,21 @@ export function useNhlSave(slot: number) {
     [keep],
   );
   const work: Work = useCallback(
-    (label, fn, after) => {
+    (label, fn, after, portions) => {
       if (going.current) return;
       going.current = true;
       setBusy(label);
+      // Arcade: a long one in portions, written down once at the end, as the one long loop was.
+      const s = ref.current;
+      if (portions && s && arcadeOn()) {
+        inPortions(portions(s), (ok) => {
+          going.current = false;
+          if (ok) update(() => undefined);
+          setBusy(null);
+          if (ok) after?.();
+        });
+        return;
+      }
       setTimeout(() => {
         try {
           update(fn);
@@ -105,7 +121,7 @@ export function useNhlSave(slot: number) {
     },
     [keep],
   );
-  return { save, version, update, work, roll, busy };
+  return { broke, again: () => (setSave(undefined), setTries((n) => n + 1)), save, version, update, work, roll, busy };
 }
 
 type Res = { ok: true; note?: string } | { ok: false; why: string };

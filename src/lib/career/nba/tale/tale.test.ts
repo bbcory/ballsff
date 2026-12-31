@@ -219,7 +219,7 @@ describe("in the real world", () => {
       const them = g.eng.sides[1 - g.side]!;
       expect(r.watched!["pts"]).toBe(them.st[them.inp.pl.findIndex((p) => p.id === "bell")]![2]);
       s = world(s, "sit-next");
-      const c = new CareerGame(askFor(k, s, "game:0", "full"), { arcade: true, shifts: true });
+      const c = new CareerGame(askFor(k, s, "game:0", "full"), { arcade: true, sharp: true, shifts: true });
       c.carry();
       expect(c.eng.per).toBe(1);
       expect(c.lineSoFar().min).toBe(0);

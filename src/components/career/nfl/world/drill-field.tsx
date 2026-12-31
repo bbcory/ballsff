@@ -3,16 +3,18 @@
  * (drill-scene.ts), and the next rep comes. The buttons, the reps and the score are drill.tsx and lib/career/nfl/world/drills.ts, unchanged.
  * Held upright, as before. Without a 3D field on this phone the same buttons stand on his team's color.
  */
+import { pausesWhenAway } from "@/lib/rebuild/away";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Pause } from "lucide-react";
 import * as THREE from "three";
 import { heroLook } from "@/lib/career/hero-look";
 import { drillScore } from "@/lib/career/nfl/world/drills";
 import { gameBuzz } from "@/lib/buzz";
 import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
 import { painted } from "@/components/rebuild/gameday/painted-field";
-import { isPaused } from "@/components/rebuild/gameday/sideways";
+import { isCovered, isPaused } from "@/components/rebuild/gameday/sideways";
+import { startMounted, startUp } from "@/lib/rebuild/start-load";
 import type { Stage } from "@/components/rebuild/gameday/stage3d";
 import type { Player } from "@/lib/rebuild/types";
 import type { DrillScreenProps } from "../../slots";
@@ -74,6 +76,7 @@ function Field({ now, colors, look, onThere }: { now: { current: Now }; colors: 
   useEffect(() => {
     const at = gl.current;
     if (!at) return;
+    startMounted();
     let cv: HTMLCanvasElement = at, dead = false, raf = 0, st: Stage | null = null, back: (() => void) | undefined;
     const us = { c: colors.c, c2: colors.c2, nick: "Practice", ab: colors.word }, them = { c: "#d8d5cc", c2: "#2b3240", nick: "Practice", ab: colors.word }, kits = [kitFor(us, them, { c: us.c, ab: us.ab }), kitForDefense(us, them, { c: us.c, ab: us.ab })];
     const cones: THREE.Object3D[] = [], sled = { o: null as THREE.Object3D | null }, lift = { bar: null as THREE.Object3D | null, bench: null as THREE.Object3D | null };
@@ -82,9 +85,11 @@ function Field({ now, colors, look, onThere }: { now: { current: Now }; colors: 
       raf = requestAnimationFrame(loop);
       const dt = Math.max(0, Math.min(0.1, (t0 - prev) / 1000)), w = now.current;
       prev = t0;
-      if (isPaused()) return;
-      if (!w.stop) (w.t += dt), w.cue >= 0 && (w.cue += dt), w.act && (w.act.t += dt);
-      if (!w.stop) w.scene.step(dt, w.t, w.cue, w.act, w.taps);
+      // (Behind the scene that starts it the field still has to be drawn, or that scene would wait for ever.)
+      const held = isPaused();
+      if (held && !isCovered()) return;
+      if (!w.stop && !held) (w.t += dt), w.cue >= 0 && (w.cue += dt), w.act && (w.act.t += dt);
+      if (!w.stop && !held) w.scene.step(dt, w.t, w.cue, w.act, w.taps);
       if (!st) return;
       clock += dt;
       const s = w.scene, pr = Math.min(2, devicePixelRatio || 1);
@@ -102,14 +107,14 @@ function Field({ now, colors, look, onThere }: { now: { current: Now }; colors: 
       st.frame(s.sim, kits[s.onD ? 1 : 0]!, { clock, shake: 0, toGo: 0, side: s.onD && s.shot.flip ? "d" : "o", me: "me-1", plain: true }, dt);
       if (w.act && w.act !== jumped && w.jump) (jumped = w.act), st.play("me-1", w.jump, 0.6);
       // (Seen, not only there: the paints are still being mixed for the first few seconds.)
-      if (st.up && ++n === 3) there.current();
+      if (st.up && ++n === 3) (startUp(), there.current());
     };
     raf = requestAnimationFrame(loop);
     // (Never held up by it: no field after a few seconds, and it goes on without.)
-    const late = window.setTimeout(() => there.current(), 20000);
+    const late = window.setTimeout(() => (startUp(), there.current()), 20000);
     void import("@/components/rebuild/gameday/stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
       if (dead) return;
-      if (!m.canStage()) return void there.current();
+      if (!m.canStage()) return void (startUp(), there.current());
       const lent = m.borrowStage(cv);
       [st, cv, back] = [lent.stage, lent.canvas, lent.back];
       st.looks = look;
@@ -133,7 +138,7 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
   const setup = useMemo(() => setupOf(id, player)!, [id, player]), drill = id.split(":").pop() ?? "";
   const him = useMemo(() => ({ id: "me-1", n: player.last, j: player.num, p: player.pos, ht: player.body.ht, wt: player.body.wt, a: player.now, ovr: 70 }) as unknown as Player, [player]);
   const look = useMemo(() => lookOf(player), [player]);
-  const [i, setI] = useState(0), [scores, setScores] = useState<number[]>([]), [stage, setStage] = useState<"load" | "ready" | "rep" | "seen">("load");
+  const [i, setI] = useState(0), [scores, setScores] = useState<number[]>([]), [stage, setStage] = useState<"load" | "ready" | "rep" | "seen" | "away">("load");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const rep = setup.reps[i], done = i >= setup.reps.length, last = scores[scores.length - 1], total = drillScore(scores);
@@ -166,6 +171,26 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);
+  const [menu, setMenu] = useState(false);
+  /** The rep he was on stands still and starts again when he says. */
+  const stand = () => {
+    const n = scores.length;
+    if (n >= setup.reps.length) return;
+    now.current = fresh(n);
+    picked.current = undefined;
+    setI(n);
+    setStage("away");
+  };
+  // (A call or another app: the drill stands still, and the rep he was on starts again when he says.)
+  useEffect(() => {
+    if (stage !== "rep" && stage !== "seen") return;
+    const hidden = () => {
+      if (pausesWhenAway(document.visibilityState === "hidden", false)) stand();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, scores.length]);
   const box = (
     <div className="rebuild gmd fixed inset-0 z-[1000] overflow-hidden text-foreground" style={{ touchAction: "manipulation", background: `color-mix(in oklab, ${colors.c} 40%, var(--background))` }}>
       <div aria-hidden className="absolute inset-0" style={{ background: painted(colors.c) }} />
@@ -175,7 +200,21 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-background/85 via-background/35 to-transparent" />
       <header className="absolute inset-x-3 top-[max(env(safe-area-inset-top),12px)] flex items-start justify-between gap-3 rounded-2xl border-2 border-border bg-background px-4 py-2.5">
-        <div className="min-w-0">
+        {/* (One pause, top left, on every practice screen: a stray tap never ends a drill.) */}
+        {!done && (
+          <button
+            type="button"
+            aria-label="Pause"
+            className="-ml-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-border text-foreground"
+            onClick={() => {
+              if (stage === "rep" || stage === "seen") stand();
+              setMenu(true);
+            }}
+          >
+            <Pause className="h-5 w-5" />
+          </button>
+        )}
+        <div className="min-w-0 flex-1">
           <div className="font-display text-[1.35rem] uppercase leading-none">{setup.name}</div>
           <div className="mt-1 text-[14px] leading-snug text-muted-foreground">{setup.how}</div>
           {setup.reps.length > 1 && (
@@ -186,9 +225,6 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
             </div>
           )}
         </div>
-        <button type="button" aria-label="Leave the drill" className="-mr-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground" onClick={onQuit}>
-          <X className="h-5 w-5" />
-        </button>
       </header>
       {stage === "seen" && last !== undefined && (
         <div className={`pointer-events-none absolute inset-x-0 flex justify-center ${drill === "hands" ? "top-[58%]" : "top-[17%]"}`} role="status">
@@ -202,6 +238,23 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
             <div className="text-center text-[16px] font-semibold">{total >= 85 ? "Coaches noticed." : total >= 60 ? "A good day." : total >= 30 ? "Some good reps." : "Tomorrow."}</div>
             <button type="button" className="rx-cta mt-1" onClick={() => onDone(total)}>
               Done
+            </button>
+          </div>
+        ) : stage === "away" || menu ? (
+          <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border-2 border-border bg-background/90 p-5">
+            <div className="font-display text-3xl">Paused</div>
+            <button
+              type="button"
+              className="rx-cta"
+              onClick={() => {
+                setMenu(false);
+                if (stage === "away") begin();
+              }}
+            >
+              Go on
+            </button>
+            <button type="button" className="h-12 w-full rounded-xl border-2 border-border bg-surface text-[15px] font-semibold" onClick={onQuit}>
+              Leave game
             </button>
           </div>
         ) : stage === "ready" ? (

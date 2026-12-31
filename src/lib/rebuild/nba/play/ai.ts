@@ -6,10 +6,13 @@
  * does (cpuOffense), and team defense (defend). A person's own player is never moved from here, and the computer
  * shoots with no timing bonus or penalty, so hands-off is exactly the rating.
  */
+import { WALL } from "./career";
+import { STOPPER, stopping } from "./stopper";
 import { bigOn } from "./bigman";
 import { worthOf } from "@/lib/park/game/rules";
 import { headsOff } from "./ahead";
-import { arcTime } from "./arcade";
+import { fineOf } from "./career";
+import { LIKE, arcTime } from "./arcade";
 import { plants, playing2 } from "./plays";
 import { clamp, CT, rimDist } from "./court";
 import { comesOut, crowds } from "./takeovers/shooting";
@@ -41,7 +44,11 @@ export function offenseSpots(sim: HoopSim, side: 0 | 1) {
   if (!h || h.side !== side) return;
   const mates = sim.side(side).filter((e) => e !== h);
   if (!mates.length) return;
-  const big = mates.reduce((a, b) => (b.pl.ht + b.pl.a.ins * 0.05 > a.pl.ht + a.pl.a.ins * 0.05 ? b : a));
+  // (A game against the computer, `like`: a big man who shoots it steps out on his share of trips, and the next one takes the spot by the rim.)
+  const like = !!sim.opts.arcade?.like && !sim.career;
+  const pops = (e: Ent) => like && (sim.trips * 37 + e.i * 53) % 100 < e.pl.td.t3 * LIKE.pop;
+  const inside = (e: Ent) => e.pl.ht + e.pl.a.ins * 0.05 + (like ? (e.pl.td.rim - e.pl.td.t3) * 0.04 : 0) - (pops(e) ? 20 : 0);
+  const big = mates.reduce((a, b) => (inside(b) > inside(a) ? b : a));
   // A man on a cut keeps going until he gets there or it is plainly not coming; then he fills an empty spot.
   for (const e of mates) if (e.cut > 62 || (e.cut > 0 && rimDist(e.x, e.y) < 3.6)) e.cut = 0;
   const cutter = mates.find((e) => e.cut > 0) ?? null;
@@ -147,7 +154,7 @@ export function offenseSpots(sim: HoopSim, side: 0 | 1) {
     // Overplayed (his man up on him or turned to the ball) is when a cutter goes; a shooter left alone stays put.
     const gap = Math.hypot(d.x - e.x, d.y - e.y);
     // (One who never stops running goes before anybody else, his man near him or not.)
-    const sc = 12 - gap + (r - rimDist(d.x, d.y) < 3 ? 4 : 0) - (e.pl.a.tp - 72) * 0.08 + (e.pl.a.ath - 72) * 0.06 + (e.pl.way === "runs" ? 9 : 0);
+    const sc = 12 - gap + (r - rimDist(d.x, d.y) < 3 ? 4 : 0) - (e.pl.a.tp - 72) * 0.08 + (e.pl.a.ath - 72) * 0.06 + (e.pl.way === "runs" ? 9 : 0) + (sim.opts.arcade?.like && !sim.career ? (e.pl.td.rim - 50) * 0.08 : 0);
     if (sc > top) {
       top = sc;
       who = e;
@@ -383,7 +390,10 @@ export function defend(sim: HoopSim, side: 0 | 1) {
   const person = sim.career ? sim.me() : null;
   const keyed = person && person.side !== side ? sim.attention() : 0;
   const deny = sim.arc ? clamp(keyed * 1.6, 0, 1) : 0;
-  if ((cover === "double" || (keyed > 0.5 && h === person && hr < 27)) && hr < 32) {
+  // Harder trial: a big man with it inside gets two bodies.
+  const tough = person && person.side !== side ? (sim.career!.tough ?? 0) : 0;
+  const post = tough > 0 && !!sim.career!.post;
+  if ((cover === "double" || (keyed > 0.5 && h === person && hr < 27) || ((post || !!sim.career?.stopper) && h === person && hr < 9 + 5 * tough)) && hr < 32) {
     let best = 1e9;
     for (const d of ds) {
       const dd = Math.hypot(d.x - h.x, d.y - h.y);
@@ -407,6 +417,31 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       }
     });
   }
+  // Harder trial: without the ball inside, the nearest man with nobody hot to watch leans in on him too.
+  let crowder: Ent | null = null;
+  if (post && person && h !== person && rimDist(person.x, person.y) < 12) {
+    let best = 16;
+    for (const d of ds) {
+      const dd = Math.hypot(d.x - person.x, d.y - person.y);
+      if (d.man !== h.i && d.man !== person.i && dd < best) {
+        best = dd;
+        crowder = d;
+      }
+    }
+  }
+  // Harder trial: help from the weak side. A second body between a big man and the rim, there before the pass is.
+  let wall: Ent | null = null;
+  if (WALL.on && post && person && rimDist(person.x, person.y) < WALL.near) {
+    let best = 1e9;
+    for (const d of ds) {
+      const r = rimDist(d.x, d.y);
+      if (d.man !== person.i && d !== doubler && d.man !== h.i && d.stun <= 0 && r < best) {
+        best = r;
+        wall = d;
+      }
+    }
+    if (wall) crowder = null;
+  }
   for (let k = 0; k < ds.length; k++) {
     const d = ds[k]!;
     // A person's defender is played for him until he steers; his buttons are always his own.
@@ -416,7 +451,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
     const hands = auto && !(mine && sim.arc);
     // Caught watching: he does what he was already doing for a beat.
     // (Nor does the man on him lose him for a beat when they are all watching him.)
-    if (d.late > 0 && auto && !(deny > 0.5 && person && d.man === person.i) && d !== helper && !(shooter && shooter.man === d.i)) continue;
+    if (d.late > 0 && auto && !(deny > 0.5 && person && d.man === person.i) && d !== helper && d !== wall && !(shooter && shooter.man === d.i)) continue;
     const m: Ent | null = cover === "zone" ? (d === zoneOn ? h : null) : (sim.ents[d.man] ?? null);
     if (cover === "zone" && d !== zoneOn) {
       const z = ZONE[k] ?? ZONE[4]!;
@@ -431,9 +466,17 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       const r = rimDist(px, py) || 1;
       const far = r > 24 && h.pl.a.tp < 70 ? 2.2 : 0;
       // In the backcourt he waits for the ball out past the arc (pressure picks up full court).
-      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1) * (h === person ? 1 - keyed * 0.2 : 1) * crowds(sim, h), 2.6, 6.5), press || comesOut(sim, h) ? 0 : r - 28);
+      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1) * (h === person ? 1 - keyed * 0.2 : 1) * crowds(sim, h) * (stopping(sim, d, h) ? STOPPER.gap : 1), stopping(sim, d, h) ? 2.4 : 2.6, 6.5), press || comesOut(sim, h) ? 0 : r - 28);
       d.tx = px + ((CT.rimX - px) / r) * gap;
       d.ty = py + ((CT.rimY - py) / r) * gap;
+      // Harder trial: dribbling straight into him can lose it (never while going round him or standing).
+      if (tough && h === person && h.act === "idle" && d.stun <= 0 && sim.ball.state === "held") {
+        const ax = d.x - h.x, ay = d.y - h.y, near = Math.hypot(ax, ay), speed = Math.hypot(h.vx, h.vy);
+        if (near > 0 && near < 3 && speed > 4 && (h.vx * ax + h.vy * ay) / (speed * near) > 0.75 && sim.rng.next() < 0.01 * tough * clamp(1 + (d.pl.a.stl - fineOf(h.pl).hnd) * 0.03, 0.3, 2)) {
+          sim.turnover("steal", h, d, "strip");
+          return;
+        }
+      }
       // Reach for it now and then; good hands against a loose handle get there.
       if (hands && d.cd === 0 && d.stun <= 0 && h.act === "idle" && sim.ball.state === "held") {
         if (sim.rng.next() < (press ? 0.75 : 0.5)) {
@@ -453,6 +496,12 @@ export function defend(sim: HoopSim, side: 0 | 1) {
         d.tx = m.x + (h.x - m.x) * 0.1;
         d.ty = m.y + 1.6;
       }
+      // Harder trial: a big man inside is fronted, his man between him and the ball.
+      if (post && m === person && r < 12) {
+        const b = ballDist || 1;
+        d.tx = m.x + ((h.x - m.x) / b) * (1 + 1.2 * tough);
+        d.ty = m.y + ((h.y - m.y) / b) * (1 + 1.2 * tough);
+      }
       // Arcade career: hurt enough by him, they stop helping off him. His man is up on him, a hand between him and the ball: the way out is
       // to cut behind it, or to use somebody's screen.
       if (deny > 0 && m === person && r >= 9) {
@@ -462,6 +511,15 @@ export function defend(sim: HoopSim, side: 0 | 1) {
         d.tx += (x - d.tx) * deny;
         d.ty += (y - d.ty) * deny;
       }
+    }
+    if (d === wall && person) {
+      const r = rimDist(person.x, person.y) || 1;
+      d.tx += (person.x + ((CT.rimX - person.x) / r) * Math.min(WALL.off, r * 0.7) - d.tx) * tough;
+      d.ty += (person.y + ((CT.rimY - person.y) / r) * Math.min(WALL.off, r * 0.7) - d.ty) * tough;
+    }
+    if (d === crowder && person) {
+      d.tx += (person.x - d.tx) * 0.6 * tough;
+      d.ty += (person.y + 1.5 - d.ty) * 0.6 * tough;
     }
     if (d === doubler) {
       d.tx = h.x + (d.x - h.x) * 0.12;

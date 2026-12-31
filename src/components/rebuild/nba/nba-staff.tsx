@@ -8,7 +8,7 @@ import { Segmented, Sheet, Toggle } from "../kit";
 import { celebrate, Flag, Ghost, Meter } from "../ui";
 import { NbFace, NbLink, NbSection, SkillBar } from "./nba-ui";
 import type { NbaUpdate } from "./use-nba-save";
-import { coachPool, coachScore, fireCost, GOAL_TEXT, hireCoach, jobWord, ownerBudget, setSystem, systemLock } from "@/lib/rebuild/nba/people";
+import { coachPool, coachScore, fireCost, goalText, hireCoach, jobWord, ownerBudget, setSystem, systemLock } from "@/lib/rebuild/nba/people";
 import { payroll } from "@/lib/rebuild/nba/office";
 import { rosterOf, type AssistSwitches, type NbaSave } from "@/lib/rebuild/nba/save";
 import { fitWord, rosterFit, SYSTEMS, systemOf } from "@/lib/rebuild/nba/systems";
@@ -47,7 +47,7 @@ export function StaffView({ save, update }: { save: NbaSave; update: NbaUpdate }
             </div>
           </div>
           <div className="text-right">
-            <div className="text-sm font-semibold">{GOAL_TEXT[goal]}</div>
+            <div className="text-sm font-semibold">{goalText(save, goal)}</div>
             <div className="text-[11px] text-muted-foreground">what he wants this season</div>
           </div>
         </div>

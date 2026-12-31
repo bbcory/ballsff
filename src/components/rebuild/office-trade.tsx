@@ -4,6 +4,7 @@
  * to yes and why, your cap this year and next, what changes on your depth chart, and whether it
  * gives them what they need. Rules: lib/rebuild/trade.ts. Impact facts: lib/rebuild/insight.ts.
  */
+import { useArrival } from "./use-arrival";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { toast } from "sonner";
@@ -16,9 +17,12 @@ import { phaseOf, tradeStatus } from "@/lib/rebuild/phase";
 import { POSITIONS } from "@/lib/rebuild/positions";
 import { rosterOf, standings, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import { closeness, evaluate, executeTrade, findOffersFor, GM_LABEL, GM_NOTE, gmStyle, pickLabel, picksOf, pickValue, shopPlayer, teamMode, whatWouldItTake, type Asset, type Offer } from "@/lib/rebuild/trade";
+import { reasonsFor } from "@/lib/rebuild/trade-why";
 import type { Pos } from "@/lib/rebuild/types";
 import { dealOffer, decodeDeal, encodeDeal, sameAsset, toggleAsset, type Deal } from "./deal";
-import { Chips, Segmented, TeamMark } from "./kit";
+import { pickWord, tradeAsk } from "@/lib/rebuild/trade-ask";
+import { sure } from "./sure";
+import { Chips, Segmented, TeamMark, lastName } from "./kit";
 import { celebrate, Cta, Flag, Ghost, Plate, PlayerRow, SecLink, Section } from "./ui";
 import { stampOf } from "./use-save";
 
@@ -35,6 +39,7 @@ function assetName(save: RebuildSave, a: Asset): string {
 const MODE: Record<string, string> = { contend: "Contending", rebuild: "Rebuilding", middle: "In the middle" };
 
 export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: RebuildSave; update: Update; openPlayer: (id: string) => void; deal: string | undefined; setDeal: (d: string | undefined) => void }) {
+  const arrive = useArrival(update);
   const me = save.team;
   const d: Deal | null = decodeDeal(deal);
   const status = tradeStatus(save);
@@ -57,6 +62,7 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
   const offer = d ? dealOffer(me, d) : null;
   const live = !!offer && (offer.give.length > 0 || offer.get.length > 0);
   const verdict = offer && live ? evaluate(save, offer) : null;
+  const why = !verdict ? [] : arcadeOn() ? reasonsFor(verdict) : verdict.reasons;
   const impact = useMemo(() => (offer && live ? tradeImpact(save, offer, rooms) : null), [save, deal, rooms]); // eslint-disable-line react-hooks/exhaustive-deps
   const year = phaseOf(save).leagueYear;
   const leagueTrades = save.tx.filter((x) => x.k === "trade" && x.s === save.season).slice(-8).reverse();
@@ -97,9 +103,9 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
                 {verdict.blocked ? (
                   <p className="mt-2 text-sm text-destructive">{verdict.blocked}</p>
                 ) : (
-                  verdict.reasons.length > 0 && (
+                  why.length > 0 && (
                     <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-                      {verdict.reasons.slice(0, 4).map((r) => (
+                      {why.slice(0, 4).map((r) => (
                         <li key={r} className="flex gap-2">
                           <i className="mt-2 h-px w-2 shrink-0 bg-muted-foreground" aria-hidden />
                           <span>{r}</span>
@@ -171,8 +177,10 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
             <div className="mt-4 space-y-2">
               <Cta
                 disabled={!verdict.accept || !offer}
-                onClick={() => {
+                onClick={async () => {
                   if (!offer) return;
+                  const word = (a: Asset) => (a.kind === "pick" ? pickWord(a.s, save.season, a.r) : lastName(save.players.find((p) => p.id === a.id)?.n ?? "him"));
+                  if (!(await sure(() => tradeAsk(offer.give.map(word), offer.get.map(word)), "Trade"))) return;
                   const got = offer.get.map((a) => assetName(save, a)).join(", ");
                   let ok = false;
                   update((s) => {
@@ -180,6 +188,7 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
                   });
                   if (ok) {
                     celebrate({ tag: "Traded", title: got || "Deal done", sub: `With the ${save.teams[offer.to]?.nick}` });
+                    arrive(offer.get.flatMap((a) => (a.kind === "player" ? [a.id] : [])));
                     set(null);
                   } else toast.error("That trade can't go through anymore.");
                 }}

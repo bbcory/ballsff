@@ -17,6 +17,8 @@ import { keptTwo } from "@/lib/park/football/two/kept";
 import { thisWeek, weekLine } from "@/lib/park/football/two/week";
 import { MOST } from "@/lib/park/football/one/go";
 import { bestOne } from "@/lib/park/football/one/kept";
+import { gameBack, gameStart } from "@/components/rebuild/start";
+import { parkStart } from "@/components/rebuild/start/plain";
 import { goldPrize } from "@/lib/park/gold-gloves";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
 import { lotYou, type LotYou } from "@/lib/park/football/you";
@@ -48,7 +50,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   /** (With the friend: TWO ON TWO together, and not against each other.) */
   const [mates, setMates] = useState(false);
   const { picks, you, choose, sure } = useYou("nfl");
-  const done = useCallback(() => setOn(null), []);
+  const done = useCallback(() => gameBack(() => setOn(null)), []);
   useParkClothes();
   // (While he chooses, the game's own code is fetched ahead.)
   useEffect(() => void game().catch(() => undefined), []);
@@ -111,11 +113,22 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   // (This week's team, where it is switched on: the card says who and what it takes.)
   const week = on ? null : thisWeek();
   // (Four throws over one man. Today's man and the gold gloves are here still.)
-  const prize = goldPrize(), warm = man && !man.beaten ? `Beat ${man.man.n}${man.man.n.endsWith("s") ? "'" : "'s"} ${man.num}, only today` : `Four throws${best ? `. Your best: ${best}${prize && best < prize.at ? `, ${prize.name.toLowerCase()} at ${prize.at}` : ""}` : ""}`;
+  const prize = goldPrize(), warm = man && !man.beaten ? `Beat ${man.man.n}${man.man.n.endsWith("s") ? "'" : "'s"} ${man.num} points. Today only.` : `Four throws${best ? `. Your best: ${best}${prize && best < prize.at ? `, ${prize.name.toLowerCase()} at ${prize.at}` : ""}` : ""}`;
   const next = footballNext(last ?? "", record);
   const team = footballTeam(next.id);
   const seed = () => Math.floor(Math.random() * 1e6);
-  const play = (id: string) => as((me) => setOn({ team: id, me, seed: seed() }));
+  const open = (next: { team: string; practice?: boolean; two?: boolean }) => {
+    const t = footballTeam(next.team);
+    const info = !next.practice
+      ? parkStart("nfl", t, { head: "Five on five", line: t.weakness, tips: ["lot"] })
+      : next.two
+        ? parkStart("nfl", week ? week.team : { ...t, name: "Two of theirs" }, { head: "Two on two", me: "You two", line: "Four tries to get it all the way", tips: ["catch"] })
+        : parkStart("nfl", { ...t, ab: "D", name: man && !man.beaten ? man.man.n : "One defender" }, { head: "One on one", me: "You", line: "Four throws, up to " + MOST.ball + " points each", tips: ["catch"] });
+    // (The tap reads who he is; the scene is there at once, whatever that takes.)
+    const me = new Promise<LotYou>((ok) => as(ok));
+    gameStart(info, () => void me.then((me) => setOn({ ...next, me, seed: seed() })));
+  };
+  const play = (id: string) => open({ team: id });
   return (
     <Sheet title="Park" onClose={onClose}>
       <ParkSide
@@ -131,7 +144,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
           tap: two.row ? "Keep going" : "Beat it",
           ...(two.row ? { best: two.row, under: "In a row" } : { best: two.best, under: "Best in a row" }),
           unit: (two.row || two.best) === 1 ? "touchdown" : "touchdowns",
-          onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true, two: true })),
+          onOpen: () => open({ team: "night", practice: true, two: true }),
         } : {
           name: "One on one",
           line: ONE_IS,
@@ -139,11 +152,11 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
           ...(man && !man.beaten
             ? { best: man.num, under: man.man.n, tap: `Beat his ${man.num}`, face: `/park/men/${man.man.id}.webp`, short: `Four throws over one defender. ${man.man.n} is only here today.` }
             : { best, prize: goldPrize(), short: man ? `You beat ${man.man.n}. Tomorrow it's somebody else.` : ONE_IS }),
-          onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })),
+          onOpen: () => open({ team: "night", practice: true }),
         }}
         doors={[
-          ...(townOn(arcadeOn()) ? [{ name: "The City", line: "Walk Banner Bay: shops, courts, your place", onOpen: () => setTown(true) }] : []),
-          ...(twoOn() ? [{ name: "Warm up: one on one", line: warm, onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) }] : []),
+          ...(townOn(arcadeOn()) ? [{ name: "The City", line: "Walk Banner Bay: courts, field, shops, your place", onOpen: () => setTown(true) }] : []),
+          ...(twoOn() ? [{ name: "Warm up: one on one", line: warm, onOpen: () => open({ team: "night", practice: true }) }] : []),
           // (Park online's: TWO ON TWO with a friend, both receivers. Behind its own switch, off: lib/park/net/two-on.ts.)
           ...(twoOn() && twoFriendsOn() ? [{ name: "Same team with a friend", line: "Two on two, two phones", onOpen: () => as((me) => (setMates(true), setFriend(me))) }] : []),
           // (Park online's: two phones, one person a side. Behind its own switch, off until the lead turns it: lib/park/net/foot-on.ts.)

@@ -128,10 +128,14 @@ export interface StoryState {
   /** Scene id → the last step it played, and what he answered. */
   seen: Record<string, { at: number; pick?: string }>;
   followers: number;
+  /** What has been said of a winning or losing run (hard-truths.ts). */
+  streak?: import("../hard-truths").StreakSaid;
   /** His last game, as it ended: what the town may say about it (city/career-words.ts). Missing in older careers. */
   last?: LastGame;
   /** Everything that has reached his phone, newest last, trimmed. Text is kept filled in, so it never changes later. */
   log: Played[];
+  /** What has been written off his own numbers (career/posts.ts). Missing in older careers. */
+  posts?: import("../posts").PostsKept;
   /** Scenes waiting to be shown. */
   queue: Played[];
   /** The pro club he was with at the last step, and the step he came to it (not for his first one). */

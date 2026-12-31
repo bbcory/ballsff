@@ -5,6 +5,7 @@
  * Basketball's part is tight and loud: this one is wide and open, room to run. Built once, lit twice. Feet; you look toward -z.
  */
 import * as THREE from "three";
+import { BOARDS, POSTS_AT, signpost } from "./signpost";
 import { wholes } from "./whole";
 import { bay as water } from "./coral-water";
 import { DAY, FAR, NIGHT } from "./town-light";
@@ -232,6 +233,8 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     // (A gatehouse with a round arch: the road goes on through it, and one sees that it does. field-walls.ts)
     flats([24, 0, 70], [-24, 0, 70], 14.9, 2, 10.5, 4, L.coralBay, 0.55, "coral");
     gatehouse(S, H, 70, 24, L.awnTeal).ledge(35.9, col("#f3e6cc"));
+    // (Looking back from Field Street: which way this arch goes.)
+    G.wall([6.5, 15.4, 68.4], [-6.5, 15.4, 68.4], 2.5, W.back, { cell: 3, glow: c3(1.7, 1.35, 0.8) });
   }
   await rest();
   doors({ G, F: S.F, L, box, slab, tube, bar, ball, halos: S.halos }, D, FIELD_DOORS, night);
@@ -831,6 +834,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stands = still.map(({ at: [x, z] }) => ({ x, z, r: WIDE }));
   const reach = still.map(({ q }) => q.x < LOT_AT.fence || (q.z < RAMP.walk[1] && q.x < RAMP.x1));
   stood.push(...still.filter((_, i) => reach[i]).map((s) => s.at));
+  group.add(signpost(...POSTS_AT.field, 0, BOARDS.field, night));
   return {
     group,
     lights,

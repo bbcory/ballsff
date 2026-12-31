@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { useGameday } from "@/components/gameday/app";
@@ -33,6 +34,8 @@ function OnlinePage() {
     <div className="rebuild gmd min-h-[100dvh]">
       {g.here && (
         <Page title="Play a friend" onBack={back}>
+          {/* (New look: somebody who reloaded in the middle of the game is shown the way back to it.) */}
+          {arcadeOn() && !g.error && g.notices}
           <FriendsTab key={code ?? ""} sport={g.sport} setSport={g.setSport} signedIn={g.signedIn} canMake={!!g.home?.canMake} code={code} busy={g.busy} error={g.error} onSignIn={g.signIn} onJoin={g.join} onMake={g.make} />
         </Page>
       )}

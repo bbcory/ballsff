@@ -15,6 +15,8 @@ export interface Ending {
   hero: string;
   /** Close, or it meant something: one step bigger. */
   big: boolean;
+  /** Every one of the losers with his head down (no hands behind it: from behind a card that reads as arms up). */
+  down?: boolean;
 }
 export interface Man extends Off {
   wt: number;
@@ -99,12 +101,12 @@ export class NightEnd {
     return spot;
   }
   /** Where the picture goes, from where it was (scene, feet): nearer, to the two of them or to him alone, past whoever stands in the way. */
-  seen(from: readonly [number, number]): { at: [number, number, number]; look: [number, number, number] } {
+  seen(from: readonly [number, number], back = 1): { at: [number, number, number]; look: [number, number, number] } {
     const s = this.spot ?? this.men.map(() => null);
     const own = this.men[this.mine];
     const [h, p] = [s[this.hero], s[this.pair]];
     const [x, z] = this.us || !own ? (h && p ? [(h[0] + p[0]) / 2, (h[1] + p[1]) / 2] : (h ?? [0, this.long / 2])) : [own.x, own.z];
-    const far = this.us ? (this.end.big ? 25 : 27) : 24;
+    const far = (this.us ? (this.end.big ? 25 : 27) : 24) * back;
     const a0 = Math.atan2(from[0] - x, from[1] - z);
     let best = a0;
     let least = 1e9;
@@ -161,7 +163,7 @@ export class NightEnd {
         if (this.us || two) to = spot[i]!;
         if (away(i) < 2.6) d.yaw = two && this.pair >= 0 ? Math.atan2((i === this.hero ? px : hx) - x, (i === this.hero ? pz : hz) - z) : Math.atan2(mx - x, mz - z);
         // (Too far off to get there in time: it is good where he is.)
-        if (!two && t > 1.3 && away(i) > 0.7) to = spot[i] = [x + d.vx * 0.2, z + d.vz * 0.2];
+        if (!two && !this.end.down && t > 1.3 && away(i) > 0.7) to = spot[i] = [x + d.vx * 0.2, z + d.vz * 0.2];
         const there = to === null || away(i) < 0.7;
         if (this.busy[i]! <= t && t > 0.12) {
           if (!two && there) this.does(i, this.us ? (big ? GLAD.big : GLAD.small) : QUIET);
@@ -174,12 +176,19 @@ export class NightEnd {
         const side = Math.abs(m.x - mx) > 2 ? Math.sign(m.x - mx) : roll("side", m.id) < 0.5 ? -1 : 1;
         to = [side * WIDE, Math.max(DEEP, Math.min(this.long - DEEP, m.z + (m.z < this.long / 2 ? 6 : -6)))];
         pace = WALK;
-        d.gait = (i % 2 ? roll("lost", m.id) < 0.85 : roll("lost", m.id) < 0.6) ? "gutted" : "hands";
+        d.gait = this.end.down || (i % 2 ? roll("lost", m.id) < 0.85 : roll("lost", m.id) < 0.6) ? "gutted" : "hands";
       }
       const [dx, dz] = to ? [to[0] - x, to[1] - z] : [0, 0];
       const far = Math.hypot(dx, dz);
       const v = to ? Math.min(pace, far * 4.2) : 0;
       let [wx, wz] = far > 0.05 ? [(dx / far) * v, (dz / far) * v] : [0, 0];
+      // (A loser goes round the huddle, not through it.)
+      if (to && !m.won && this.end.down) {
+        const r = Math.max(0.5, Math.hypot(x - mx, z - mz));
+        const push = Math.max(0, 1 - r / 9) * 11;
+        wx += ((x - mx) / r) * push;
+        wz += ((z - mz) / r) * push;
+      }
       // Nobody through anybody: round the two in the middle, and off each other.
       if (to)
         men.forEach((_, k) => {

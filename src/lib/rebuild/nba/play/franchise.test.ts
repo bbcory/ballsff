@@ -87,7 +87,7 @@ describe("playing a franchise game", () => {
   for (const [name, opts] of [["old look", {}], ["arcade", { arcade: true, flow: true, plays: true, stunts: true, guard: true }]] as const) {
     it(`${name}: a reloaded game goes on with its score, clock, fouls, five and ball`, () => {
       let s = night(8);
-      startPlayed(s);
+      startPlayed(s, "arcade" in opts);
       let game = new PlayedGame(s, userGameToday(s)!, 4, opts);
       let reloads = 0;
       let marks = 0;
@@ -172,4 +172,61 @@ describe("playing a franchise game", () => {
     expect(id).not.toBeNull();
     expect(copy.games.find((x) => x.id === id)!.hs).toBeGreaterThan(50);
   }, 60_000);
+});
+
+describe("free throws by hand in a franchise game", () => {
+  const given = (game: PlayedGame) => !!(game.hoop as unknown as { opts: { byFt?: boolean } }).opts.byFt;
+  const open = (s: NbaSave) => {
+    startPlayed(s, true);
+    const game = new PlayedGame(s, userGameToday(s)!, 2, { byFt: true });
+    game.carry();
+    return game;
+  };
+  it("a game begun now goes by the rating, and still does after a reload", () => {
+    const s = night();
+    const first = open(s);
+    expect(given(first)).toBe(true);
+    first.settle();
+    first.keep(s);
+    expect(given(open(s))).toBe(true);
+  });
+  it("a game half played before keeps the old window", () => {
+    const s = night();
+    const first = open(s);
+    first.settle();
+    first.keep(s);
+    expect(s.live!.stand).toBeTruthy();
+    delete s.live!.byFt;
+    expect(given(open(s))).toBe(false);
+  });
+});
+
+describe("a franchise game half played before the newer rules", () => {
+  const opts = { arcade: true, byFt: true, flow: true, plays: true, stunts: true, guard: true } as const;
+  /** Tonight's as the app opens it: marked as on, then played on. */
+  const open = (s: NbaSave, newLook = true) => {
+    startPlayed(s, newLook);
+    const game = new PlayedGame(s, userGameToday(s)!, 2, opts);
+    game.carry();
+    const o = (game.hoop as unknown as { opts: { byFt?: boolean; lateWise?: boolean; arcade?: { aim?: boolean } } }).opts;
+    return { game, rules: [!!o.byFt, !!o.lateWise, !!o.arcade?.aim] };
+  };
+  it("a game begun now has them, after a reload too", () => {
+    const s = night();
+    const first = open(s);
+    expect(first.rules).toEqual([true, true, true]);
+    first.game.settle();
+    first.game.keep(s);
+    expect(open(JSON.parse(JSON.stringify(s)) as NbaSave).rules).toEqual([true, true, true]);
+  });
+  it("one on without the mark never gets it, written down yet or not", () => {
+    const s = night();
+    const first = open(s, false);
+    expect(first.rules).toEqual([false, false, false]);
+    expect(open(JSON.parse(JSON.stringify(s)) as NbaSave).rules).toEqual([false, false, false]);
+    first.game.settle();
+    first.game.keep(s);
+    expect(open(s).rules).toEqual([false, false, false]);
+    expect(s.live!.byFt).toBeUndefined();
+  });
 });

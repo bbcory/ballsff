@@ -27,6 +27,8 @@ export interface HoopRoom {
   quarter: number;
   /** The arcade game: set on the match itself, never by a phone. */
   arcade?: boolean | undefined;
+  /** Both phones play by the new passing rule (written on the match by the server). */
+  pass?: boolean | undefined;
   /** How the match was made. */
   mode?: string | undefined;
 }
@@ -92,14 +94,14 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
     const teams: [PPlayer[], PPlayer[]] = [rosterOf(pack, room.teams[0]), rosterOf(pack, room.teams[1] ?? 0)];
     // The host's phone holds the game. If the app was closed in the middle, pick it up from the last save, next possession.
     const kept = host ? readKept(room.id) : null;
-    const sim = new HoopSim({ seed: kept ? (room.seed ^ kept.n) >>> 0 : room.seed, off: [], teams, mode: "game", quarter: room.quarter, human: [true, true], ...(room.arcade ? { arcade: { flow: true, plays: true } } : {}), ...(kept ? { start: kept.start, whole: true } : {}) });
+    const sim = new HoopSim({ seed: kept ? (room.seed ^ kept.n) >>> 0 : room.seed, off: [], teams, mode: "game", quarter: room.quarter, human: [true, true], ...(room.pass ? { passAim: true } : {}), ...(room.arcade ? { arcade: { flow: true, plays: true } } : {}), ...(kept ? { start: kept.start, whole: true } : {}) });
     if (kept) {
       // Past anything the other phone has already seen, or it would throw the new pictures away as old ones.
       sim.n = kept.n + 600;
       for (const t of [0, 1] as const) sim.box[t].forEach((b, k) => Object.assign(b, kept.box[t]?.[k] ?? {}));
     }
     return { sim, hostLink: host ? new HostLink(sim, 1, 7) : null, guestLink: host ? null : new GuestLink(sim, 1, !!room.arcade && !!room.mode && room.mode !== "ranked") };
-  }, [pack, room.id, room.seed, room.teams, room.quarter, room.arcade, room.mode, host]);
+  }, [pack, room.id, room.seed, room.teams, room.quarter, room.arcade, room.pass, room.mode, host]);
   /** The score only ever goes up. If the other phone's game goes backwards, this one says so and nothing is rated. */
   const top = useRef<[number, number]>([0, 0]);
   const wrong = useRef(false);
@@ -179,6 +181,7 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
       pad,
       kits: [kitOf(pack, room.teams[0]), kitOf(pack, room.teams[1] ?? 0)],
       final: () => finalBox.current ?? sim.final(),
+      alone: false,
       frame(dt) {
         ran.current = Date.now();
         if (hostLink) {

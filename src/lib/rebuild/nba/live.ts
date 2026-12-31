@@ -4,6 +4,8 @@
  * move is saved with the possession it came on, so a game that was closed picks up where it was
  * and can never be replayed for a better result.
  */
+import { listed } from "@/lib/rebuild/called";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { putStand } from "./play/stretch";
 import { NGameSim, type CoachAct, type PlayEvent } from "./engine";
 import { applyResult, setupGame } from "./league";
@@ -13,7 +15,8 @@ import type { NGame, NPlayer } from "./types";
 
 export type LiveMode = "watch" | "coach";
 
-export const lastOf = (n: string) => {
+export const lastOf = (n: string) => listed(n, plainSurname);
+const plainSurname = (n: string) => {
   const parts = n.split(" ");
   const tail = parts[parts.length - 1]!;
   return /^(Jr\.?|Sr\.?|II|III|IV)$/.test(tail) && parts.length > 2 ? `${parts[parts.length - 2]} ${tail}` : tail;
@@ -40,7 +43,7 @@ export class Live {
     at = 0,
   ) {
     const s = setupGame(save, g);
-    this.sim = new NGameSim(s.home, s.away, s.seed, { log: true, neutral: g.k === "cupf" });
+    this.sim = new NGameSim(s.home, s.away, s.seed, { log: true, neutral: g.k === "cupf", ...(save.blk2 ? { blk2: true } : {}), ...(save.ft2 ? { ft2: true } : {}) });
     this.me = g.h === save.team ? 0 : 1;
     this.acts = [];
     // Replay what was already played.
@@ -125,7 +128,7 @@ export class Live {
       if (!us.on.includes(i)) return;
       const pf = r[15]!;
       const p = us.inp.pl[i]!;
-      if (p.ovr >= 78 && ((s.per <= 1 && pf >= 3) || (s.per === 2 && pf >= 4) || (s.per >= 3 && pf >= 5))) once(`pf${i}:${pf}`, { k: "foul", t: `${lastOf(p.n)} has ${pf} fouls`, x: us.hold ? "You set this five, so nobody sits him but you." : "Your bench will sit him unless you say otherwise." });
+      if (p.ovr >= 78 && ((s.per <= 1 && pf >= 3) || (s.per === 2 && pf >= 4) || (s.per >= 3 && pf >= 5))) once(`pf${i}:${pf}`, { k: "foul", t: `${lastOf(p.n)} has ${pf} fouls`, x: us.back ? "Nobody sits him before the next rest." : us.hold ? "You set this five, so nobody sits him but you." : "Your bench will sit him unless you say otherwise." });
       if (us.hold && us.stint[i]! > 660) once(`t${i}:${Math.floor(s.n / 40)}`, { k: "tired", t: `${lastOf(p.n)} needs a rest`, x: "He's been out there more than eleven minutes straight. Tired players miss shots." });
     });
     if (this.clutch()) once("clutch", { k: "clutch", t: "Winning time", x: "Under three minutes and it's close. You can call the play on every trip from here." });
@@ -157,6 +160,9 @@ export class Live {
     if (hot && us.feed !== hot.i) out.push({ t: `${lastOf(us.inp.pl[hot.i]!.n)} is ${hot.r[3]} for ${hot.r[4]}. Keep going to him.`, act: { k: "feed", p: hot.i }, label: "Feed him" });
     const killer = them.on.map((i) => ({ i, r: them.st[i]! })).sort((a, b) => b.r[2]! - a.r[2]!)[0];
     if (killer && killer.r[2]! >= 16 && killer.r[2]! / Math.max(6, killer.r[1]! / 60) >= 0.75 && us.dbl !== killer.i) out.push({ t: `${lastOf(them.inp.pl[killer.i]!.n)} has ${killer.r[2]}. Send a second man at him.`, act: { k: "dbl", p: killer.i }, label: "Double him" });
+    // (New look: their man is hot and somebody on your floor is built to take him.)
+    const fit = arcadeOn() && killer && killer.r[2]! >= 12 ? s.takers(this.me, killer.i)[0] : undefined;
+    if (killer && fit && fit.v > 0.025 && !(us.guard?.on === killer.i && us.guard.d === fit.d)) out.unshift({ t: `${lastOf(them.inp.pl[killer.i]!.n)} has ${killer.r[2]}. Put ${lastOf(us.inp.pl[fit.d]!.n)} on him.`, act: { k: "guard", to: { d: fit.d, on: killer.i } }, label: `${lastOf(us.inp.pl[fit.d]!.n)} takes him` });
     if (them.run >= 7 && us.to > 0) out.push({ t: `They've scored ${them.run} straight.`, act: { k: "timeout" }, label: "Timeout" });
     const tired = us.on.filter((i) => this.energy(this.me, i) < 52).sort((a, b) => this.energy(this.me, a) - this.energy(this.me, b))[0];
     if (tired !== undefined && us.hold) {

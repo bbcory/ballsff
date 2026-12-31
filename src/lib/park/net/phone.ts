@@ -366,6 +366,7 @@ export class ParkPhone {
     const y = Math.round(dy * k * 127);
     if (x === this.stickNow[0] && y === this.stickNow[1]) return;
     this.stickNow = [x, y];
+    this.copy.point?.(x / 127, y / 127);
     // Its own man can start moving on its own screen without waiting for the host.
     if (this.role !== "host") this.copy.steer?.(x / 127, y / 127);
     if (this.role === "host" && this.game)

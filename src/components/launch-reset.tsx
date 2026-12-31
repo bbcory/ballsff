@@ -32,6 +32,8 @@ export function LaunchReset() {
     const restart = () => {
       const path = window.location.pathname;
       if (SKIP.some((p) => path.startsWith(p))) return false;
+      // (New look: a long call never throws him out of the game he is in; only that look marks its game screen.)
+      if (document.querySelector("[data-game-screen]")) return false;
       sessionStorage.removeItem("bb-entry-asked");
       void router.navigate({ to: "/", replace: true });
       void qc.refetchQueries({ type: "active", stale: true });

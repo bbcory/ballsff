@@ -52,10 +52,12 @@ export function kickAfter(plays: readonly PlayLog[], from: number, side: 0 | 1):
   const punt = p.k === "punt", yards = Number(/(\d+)[ -]yard/.exec(p.txt)?.[1] ?? NaN), back = /returned (-?\d+)/.exec(p.txt)?.[1];
   let was: readonly [number, number] = [0, 0];
   for (const x of plays.slice(0, i)) if (x.s) was = x.s;
+  // (One brought back all the way is written down as the other team's play, like a kickoff.)
+  const td = punt && !!p.td;
   const by = was[p.o] - was[p.o === 0 ? 1 : 0], late = !punt && p.q >= 4 && p.t <= 120;
   return {
     ...blockOf(p),
-    kind: punt ? "punt" : "fg", ours: p.o === side, good: p.k === "fg", togo: p.dn === 4 ? p.tg : 0, yl: p.yl, far: Number.isFinite(yards) ? yards : punt ? 40 : 117 - p.yl,
+    kind: punt ? "punt" : "fg", ours: td ? p.o !== side : p.o === side, ...(td ? { td } : {}), good: p.k === "fg", togo: p.dn === 4 ? p.tg : 0, yl: p.yl, far: Number.isFinite(yards) ? yards : punt ? 40 : 117 - p.yl,
     back: punt && back ? Number(back) : null, touchback: punt && /touchback/.test(p.txt), forWhat: !late || by > 0 || by < -3 ? null : by === -3 ? "tie" : "win", q: p.q, left: p.t, text: p.txt,
   };
 }
@@ -86,3 +88,20 @@ export function kicksAfter(plays: readonly PlayLog[], from: number, side: 0 | 1,
 }
 /** A kickoff in a line, for the ones that aren't seen. */
 export const kickoffLine = (k: Kick) => `${k.ours ? "We" : "They"} ${k.onside ? `tried an onside kick. ${(k.onside === "got") === k.ours ? "We" : "They"} have it` : k.td ? "kicked off, and it came all the way back. Touchdown" : k.touchback ? "kicked off, touchback" : `kicked off, out to ${k.to === 50 ? "midfield" : `the ${k.to! > 50 ? 100 - k.to! : k.to}`}`}.`;
+
+/** A kick he would want to have seen, even in a hurry: missed or blocked, a short one to get the ball back, one brought back far or all the way, one that ties it or wins it. */
+export const LONG_BACK = 40;
+export const special = (k: Kick): boolean => !!k.blocked || !!k.td || !!k.onside || !!k.forWhat || ((k.kind === "xp" || k.kind === "fg") && !k.good) || (k.back ?? 0) >= LONG_BACK;
+/** The ones he skipped, in one line: "Kick is good. They start at their 30." */
+export function kicksSaid(kicks: readonly Kick[]): string {
+  const own = (yl: number, theirs: boolean) => (yl === 50 ? "midfield" : yl < 50 ? `${theirs ? "their" : "our"} ${Math.round(yl)}` : `${theirs ? "our" : "their"} ${Math.round(100 - yl)}`);
+  return kicks
+    .map((k) => {
+      const they = k.ours, who = they ? "They start" : "We start";
+      if (k.kind === "xp") return `${k.ours ? "Kick" : "Their kick"} is good.`;
+      if (k.kind === "fg") return `${k.ours ? "Our" : "Their"} ${k.far}-yard field goal is good.`;
+      const at = k.kind === "ko" ? (k.to ?? 30) : k.touchback ? 20 : Math.max(1, Math.min(99, 100 - k.yl - k.far + (k.back ?? 0)));
+      return `${k.kind === "punt" ? (k.ours ? "We punt. " : "They punt. ") : ""}${who} at ${own(at, they)}.`;
+    })
+    .join(" ");
+}

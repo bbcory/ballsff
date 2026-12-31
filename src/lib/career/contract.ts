@@ -185,6 +185,8 @@ export interface CareerPlayer {
   sight?: true;
   /** Made from Dec 28, 2026 on: his high school nights are remembered by grade (prospect.ts). */
   scouts?: true;
+  /** Football, made from Dec 31, 2026 on: kicks can be blocked in his games (rebuild/kick-block.ts). */
+  blk?: true;
   first: string;
   last: string;
   nick?: string;
@@ -406,6 +408,8 @@ export interface Side {
 
 /** What the world hands the engine to start a game. */
 export interface GameAsk {
+  /** His career was made with more injuries (lib/injuries-more.ts). */
+  bumps?: true;
   /** Career: a night that isn't with his own club says which ("with the Oklahoma City Blue", "in Summer League"). */
   where?: string;
   /** A small line the story wants said in the game ("Sunny is in the corner"): once, early, never over the play. */
@@ -541,6 +545,8 @@ export interface GameResult {
    * his ratings and luck too. Growing follows it (math.ts `growFrom`).
    */
   hand?: { v: number; n: number };
+  /** Football, a defender's own downs: what he did in them, by the league's stat keys. The league's vote reads these by its own men's scale (rebuild/awards.ts OWN). */
+  own?: { pd: number; dint: number; tfl: number; sks: number; tk: number };
   /** Wear added, 0…10. */
   wear: number;
   injury?: { what: string; weeks: number };
@@ -603,7 +609,7 @@ export interface Todo {
   /** What that line asks of him: so many of a stat of his, or so many baskets / catches by one man from his passes. */
   aim?: GameAim;
   /** For choice/decision/contract: what he can pick. */
-  options?: { id: string; label: string; note?: string; locked?: string; /** A school or team's color, when the option is one. */ c?: string }[];
+  options?: { id: string; label: string; note?: string; locked?: string; /** A school or team's color, when the option is one. */ c?: string; /** A few numbers to set side by side with the other options', the best of each marked. */ tiles?: { t: string; v: string; best?: boolean }[] }[];
   /** This many of the options are picked on one page, in order, with one button under them; each is then done as if picked alone. (`also`: an option that is done at once, alone.) */
   many?: { n: number; /** What the button says once he has picked. */ go: string; also?: string };
 }

@@ -1,0 +1,36 @@
+/* The last card over the right third of the floor (after-show.tsx). "YOU" is gone at the last horn. */
+body:has(.after-show) :is(.nbp-you, .nbp-shoot, [data-toprow]) { display: none !important; }
+.after-side { display: contents; }
+.after-side > div { left: auto !important; width: 34%; min-width: 250px; padding: .5rem !important; overflow-y: auto; background: transparent !important; backdrop-filter: none !important; animation: after-in .3s ease-out; }
+.after-side > div > div { width: 100% !important; max-height: 100%; overflow-y: auto; margin: auto; padding: .75rem !important; border-radius: 1.25rem !important; background: color-mix(in oklab, var(--background) 82%, transparent) !important; }
+.after-side .font-display { letter-spacing: .01em; }
+.after-side button { border-radius: 1rem !important; font-family: var(--font-display); font-size: 1.5rem; line-height: 1; }
+.after-side .after-teams { grid-template-columns: 1fr; gap: .35rem; }
+.after-lines { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 2.1em); column-gap: .25rem; font-size: 12px; line-height: 1.35; font-variant-numeric: tabular-nums; text-align: right; }
+.after-lines > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.after-lines > :nth-child(4n + 1) { text-align: left; }
+.after-lines > b { font-size: 9px; opacity: .6; }
+.after-side .text-5xl { font-size: clamp(3rem, 17dvmin, 5rem); flex-wrap: wrap; }
+.after-score { white-space: nowrap; }
+.after-score i { font-style: normal; }
+.after-side .after-score { display: grid; row-gap: .1rem; }
+.after-side .after-score > span { display: flex; justify-content: space-between; column-gap: .6rem; }
+.after-side .after-score i { display: none; }
+/* The Park's team card: three buttons don't fit side by side in a third; the one he'd press is a row of its own. */
+.after-side [role="dialog"] > .flex.justify-center { flex-wrap: wrap; gap: .4rem; }
+.after-side [role="dialog"] > .flex.justify-center > button { flex: 1 1 40%; padding-inline: .5rem; }
+.after-side [role="dialog"] > .flex.justify-center > button.bg-primary { flex-basis: 100%; }
+.after-side > div > div > div:first-child { font-family: var(--font-display); font-size: 1.75rem; line-height: 1; }
+@keyframes after-in { from { transform: translateX(100%); } }
+/* The smallest phones: the whole card, buttons and all, in 320 high. */
+@media (orientation: landscape) and (max-height: 360px), (orientation: portrait) and (max-width: 360px) {
+  .after-side > div > div { padding: .4rem .6rem !important; }
+  .after-side > div > div > div:first-child { font-size: 1.1rem; }
+  .after-side .text-5xl { font-size: 2.25rem; }
+  .after-side .after-score { font-size: 1.75rem; }
+  .after-side .after-teams { margin-top: .2rem; gap: .15rem; }
+  .after-side .grid { row-gap: 0; }
+  .after-lines { font-size: 10.5px; line-height: 1.2; }
+  .after-side button { height: 2.25rem; font-size: 1.15rem; }
+  .after-side .mt-4 { margin-top: .35rem; }
+}

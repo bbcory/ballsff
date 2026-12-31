@@ -105,6 +105,10 @@ export interface ColState {
   usedRedshirt: boolean;
   str: number;
   roster: Player[];
+  /** Win-the-job (win-job.ts): what he has earned on top of his ratings, camp's line, and whether the man ahead has been out. */
+  boost?: number;
+  camp?: string;
+  opened?: boolean;
   /** Ids at his position, first = starter (his own id "me-…" included). */
   depth: string[];
   /** The rival at his position: same class, same spot. */
@@ -204,13 +208,26 @@ export interface GuyState extends Guy {
 
 export interface NflWorld {
   /** How he was recruited, kept from signing day for the scenes that bring it back (tale/recruit.ts). */
-  came?: { stars: number; offers: number; pulled: string[]; ab: string; walkon: boolean };
+  came?: { stars: number; offers: number; pulled: string[]; ab: string; walkon: boolean; job?: boolean };
   /** Made since the mends from two whole readings: a quiet offseason is one screen. */
   sight?: true;
+  /** The season said to be his last one (late.ts). */
+  lastRun?: number;
+  /** The season his number was last asked about (number-choice.ts). */
+  numAsked?: number;
   /** Made with the short school (arcade): two high school games, and the draft open after one college season. */
   short?: true;
   /** New look, made since Dec 30, 2026: no high school on his schedule has his own school's nickname. */
   apart?: true;
+  /** Made with more injuries to him (lib/injuries-more.ts). */
+  bumps?: true;
+  /** New look, careers made since Dec 31, 2026: streaks are spoken of, and a man who neither starts nor helps isn't kept (hard-truths.ts). */
+  hard?: true;
+  stand?: import("../../hard-truths").Standing;
+  /** New look, careers made since Dec 31, 2026: elite and small schools feel different (school-life.ts). */
+  schools?: true;
+  /** Who at which school has said their piece. */
+  talked?: string[];
   /** Made since Dec 28, 2026. (A title is filed once and nobody but him signs his contract: from Dec 29 on that holds for every career, so nothing asks for this any more.) */
   own?: true;
   /** Where each rotating line is up to (run.ts turn). */
