@@ -2,6 +2,7 @@
  * Rebuild NBA · Gameday — how you like to play, kept on the phone (every mode reads it). Your team is not here: it
  * is Rebuild's own setting (lib/rebuild/app.ts), so picking one anywhere picks it everywhere.
  */
+import { joinSwitches, setSwitches } from "@/lib/switches";
 import { useCallback, useState } from "react";
 import type { Amount } from "@/lib/rebuild/nba/play/franchise";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -45,6 +46,7 @@ const KEY = "bb-hoop-prefs";
 const START: HoopPrefs = { cam: "standard", level: "pro", sound: true, buzz: true, quarter: 4, amount: 2, guide: false, moves: "swipe" };
 
 export function readHoopPrefs(): HoopPrefs {
+  joinSwitches();
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<HoopPrefs>;
     return {
@@ -69,6 +71,8 @@ export function useHoopPrefs(): [HoopPrefs, (next: Partial<HoopPrefs>) => void] 
   const [p, setP] = useState(readHoopPrefs);
   const set = useCallback((next: Partial<HoopPrefs>) => {
     if (next.moves) keepThumb(next.moves);
+    // (New look: Sound and Vibration are one for both sports.)
+    if (arcadeOn() && (next.sound !== undefined || next.buzz !== undefined)) setSwitches(next);
     setP((old) => {
       const v = { ...old, ...next };
       cam = v.cam;

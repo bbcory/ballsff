@@ -4,6 +4,7 @@
  *   import { roomSound } from "@/components/rebuild/gameday/audio/rooms";  roomSound("tear")
  */
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { soundKept } from "@/lib/switches";
 import { dice, making, RATE } from "./bodies";
 import { LOUDNESS } from "./level";
 import { volumeOf } from "./volumes";
@@ -40,8 +41,8 @@ function engine(): AudioContext | null {
   const app = appEngine();
   if (app !== undefined) return app;
   try {
-    // (A City page: the same Sound switch as the rest of the City, city-steps.ts.)
-    if (arcadeOn() && localStorage.getItem("bb-games-sound") === "off") return null;
+    // (A City page: the one Sound setting of everything played, lib/switches.ts.)
+    if (arcadeOn() && !soundKept("football")) return null;
   } catch {
     // (No storage: sound as it comes.)
   }
