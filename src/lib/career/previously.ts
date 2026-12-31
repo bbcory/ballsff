@@ -15,7 +15,7 @@ export interface Back {
   /** This season's record, "5-3". */
   record: string;
   /** His last game, if he has played one. */
-  last?: { won: boolean; score: [number, number]; stats: Record<string, number>; foe?: string | undefined; started?: boolean | undefined; stage?: Stage | undefined } | undefined;
+  last?: { won: boolean; score: [number, number]; stats: Record<string, number>; foe?: string | undefined; started?: boolean | undefined; stage?: string | undefined } | undefined;
   /** Somebody with something to say to him. */
   from?: string | undefined;
   /** The next thing to do. */
