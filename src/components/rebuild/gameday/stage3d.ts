@@ -10,7 +10,7 @@
  * In three.js that is X = x − FIELD_W/2, Y = height, Z = −y (downfield is −Z).
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
-import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot, whole } from "./group-td";
+import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, shotRound, type Spot as GroupSpot, whole } from "./group-td";
 import { keepStage, stageKept } from "./stage-kept";
 import { inPortions, startStep, startUp } from "@/lib/rebuild/start-load";
 import { TakeShow } from "./take-show";
@@ -5607,6 +5607,12 @@ export class Stage {
   lastShot(sim: PlaySim, end: LastWhistle): Pick<CamWant, "fx" | "fy" | "back" | "height" | "ahead" | "pan" | "lift" | "speed" | "lookUp"> | null {
     const won = sim.byId.get(end.me)?.side === end.won, e = sim.byId.get(won ? end.hero : end.me);
     if (!e) return null;
+    // (The Lot: few men, so all who celebrate are in it, whoever won, and nobody of them at its edge.)
+    const star = end.clear && this.sim === sim ? this.rigs.get(end.hero) : undefined;
+    if (star) {
+      const near = sim.ents.flatMap((m) => { const o = this.rigs.get(m.id); return o && (m.side === end.won || m.id === end.me) && Math.hypot(o.spot[0] - star.spot[0], o.spot[1] - star.spot[1]) < 9 ? [{ x: o.spot[0], y: o.spot[1] }] : []; });
+      return { ...shotRound(near, star.tall, this.camera.fov, this.camera.aspect), ahead: 0, pan: 1, lift: 0, speed: 3 };
+    }
     const r = this.sim === sim ? this.rigs.get(e.id) : undefined, [x, y] = r?.spot ?? [e.x, e.y];
     // (Closer and closer, and slower and slower.)
     const k = this.ended === end ? Math.exp(-(this.over - this.endedAt) * 1.6) : 1;

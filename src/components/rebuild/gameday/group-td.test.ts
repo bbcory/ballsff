@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APART, beside, COMES, groupFor, GROUPS, isBig, leaves, pairFor, PHOTO, posed, shotOf, whole, type Fan } from "./group-td";
+import { APART, beside, COMES, groupFor, GROUPS, isBig, leaves, pairFor, PHOTO, posed, shotOf, shotRound, whole, type Fan } from "./group-td";
 
 const fan = (id: string, x: number, y: number, wt = 215): Fan => ({ id, x, y, wt });
 const some = (n: number) => { let s = 7 + n * 31; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); return { star: fan("s", 1 + r() * 51, 101 + r() * 8), mates: Array.from({ length: 6 }, (_, i) => fan(`m${i}`, r() * 53, 92 + r() * 17, 180 + r() * 150)) }; };
@@ -109,4 +109,16 @@ it("those who only stand by are all in the picture or not in it at all, wherever
             }
           }
         }
+});
+
+it("a loose crowd is whole in the picture from every side, on every phone", () => {
+  for (const aspect of [568 / 320, 667 / 375, 844 / 390, 1180 / 820])
+    for (let n = 0; n < 60; n++) {
+      const men = Array.from({ length: 6 }, (_, i) => ({ x: 26 + Math.sin(n * 7 + i * 2.1) * (2 + ((n + i) % 5)), y: 60 + Math.cos(n * 3 + i * 1.7) * (1 + ((n * 2 + i) % 5)) })), c = shotRound(men, 2.05, 45, aspect), across = Math.tan((45 * Math.PI) / 360) * aspect;
+      for (let o = 0; o < 6.28; o += 0.4)
+        for (const m of men) {
+          const [x, y] = [m.x - c.fx, m.y - c.fy], u = Math.abs(x * Math.cos(o) - y * Math.sin(o)), deep = c.back - (y * Math.cos(o) + x * Math.sin(o));
+          expect(u + 0.9, `${n} ${o.toFixed(1)}`).toBeLessThan(deep * across);
+        }
+    }
 });

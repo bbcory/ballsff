@@ -101,6 +101,15 @@ export function shotOf(spots: readonly { x: number; y: number }[], tall: number,
   }
   return { fx, fy, back: Math.min(16, back), height: tall * 0.55, lookUp: tall * 0.64 };
 }
+/**
+ * The same for a loose crowd that is looked at from anywhere: a picture all of them are whole in, whichever way it is turned. `men`: those who must be in it.
+ */
+export function shotRound(men: readonly { x: number; y: number }[], tall: number, fov: number, aspect: number): { fx: number; fy: number; back: number; height: number; lookUp: number } {
+  const xs = men.map((m) => m.x), ys = men.map((m) => m.y), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, far = Math.max(...men.map((m) => Math.hypot(m.x - x, m.y - y)));
+  // (As if they stood in a row of that width; and whoever is nearest to the lens is `far` nearer.)
+  const s = shotOf([{ x: x - far, y }, { x: x + far, y }], tall, fov, aspect);
+  return { ...s, back: Math.min(19, s.back + far * 0.5), height: tall * (1.1 + far * 0.12) };
+}
 /** The other side, out of that picture: whoever is beside them or before them goes off to the side he is on, the rest up the field and apart. `way`: +1 the lens is up the field from them. */
 export function leaves(at: { x: number; y: number }, m: { x: number; y: number }, way: number, wide: number): { x: number; y: number } {
   const l = m.x - at.x, f = (m.y - at.y) * way, side = Math.abs(l) > 0.3 ? Math.sign(l) : at.x > wide / 2 ? -1 : 1, keep = (x: number) => Math.max(0.8, Math.min(wide - 0.8, x));
