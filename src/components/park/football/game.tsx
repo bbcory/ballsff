@@ -46,6 +46,7 @@ import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
 import { OneOver, useOne } from "./one-on-one";
 import { goScore } from "@/lib/park/football/one/go";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
+import { didToday } from "@/lib/city/coins";
 import { LOT_SAYS, LOT_TIP_MS, lotFirstDid, lotFirstNeeds, sackWhy } from "@/lib/park/football/lot/first";
 import { keepLastScore } from "@/lib/park/last-score";
 import type { ParkPlay } from "@/lib/park/football/plays";
@@ -447,6 +448,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
     if (door.stage === "over" && !counted.current && !drive) {
       counted.current = true;
       setWins(countLot(phone(), team, g.won === 0));
+      didToday("played:lot", g.won === 0);
       // (And how it ended, for that team's card: his score first. Only a game played to its end comes here.)
       keepLastScore(phone(), "football", team, [g.score[0]!, g.score[1]!]);
     }

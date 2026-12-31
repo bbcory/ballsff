@@ -80,6 +80,7 @@ import { inSight, looking, Shades, spared } from "./fewer";
 import { heard as lifeHeard } from "./life";
 import { OUT, OUT_CSS, SIGN_TOP } from "./out";
 import { keepCut, keptCut } from "./keep-cut";
+import { didToday } from "@/lib/city/coins";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, waiter, wayTo, within as tellWithin } from "./town";
 /** Feet more round everybody for him on the skateboard. */
 const BOARD_ROOM = 0.7;
@@ -824,6 +825,8 @@ if (LIVE) {
     // (The tram's round is 50 s: at 22 it sets off toward us from the left, at 42 it leaves to the right.)
     const [p0, p1] = [((was % 50) + 50) % 50, ((t % 50) + 50) % 50];
     if (p0 < 22 && p1 >= 22) sound.tram(-1, 12);
+    // (Seen coming: he is on this street while the page runs on, not waking up.)
+    if (p0 < 22 && p1 >= 22 && t > was && t - was < 0.5 && (!town.on || town.at === "coral")) didToday("saw:tram");
     if (p0 < 42 && p1 >= 42) sound.tramGoes(1, 8);
     // (The street's small stories say themselves what of them is heard. Not after the page has slept.)
     if (t > was && t - was < 0.5) for (const h of lifeHeard(was, t, now.night)) sound.life(h.what, h.pan, h.far);
@@ -1015,7 +1018,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
   const behindDoor = (door: string) => tale.scenes.find((s) => (s.room === "AT HOME" ? door === "YOUR PLACE" && itsHour(s.room, s.night) : s.room === door && !PLACES[s.room]));
   const enter = (door: string) => {
     me.knock = 0;
-    if (door === "DRIP SHOP") through(true);
+    if (door === "DRIP SHOP") (didToday("tried:drip"), through(true));
     else if (door === "YOUR PLACE") void goHome();
     else visit(door as Room);
   };
@@ -1189,6 +1192,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       if (!away || !shut) return;
       // ("Keep it": it goes into his save, so Park and career have it too. Nothing waits for that.)
       if (got && !("top" in got)) void keepCut(got);
+      didToday(room === "THE SHOE WALL" ? "tried:shoes" : room === "FRESH CUTS" ? "tried:cuts" : room === "PACK DAY" ? "tried:packs" : "");
       shut();
       shut = null;
       host.remove();
@@ -1304,6 +1308,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         else {
           // (Long: two bubbles one after the other; and it stays as long as reading takes.)
           const [first, then] = split(line) as [string, string?];
+          didToday(v.id === "city-renata" ? "saw:renata" : v.id === "city-lou" ? "saw:lou" : v.id === "city-pell" ? "saw:biscuit" : "");
           b.say(v.id, name, first);
           if (then) next[v.id] = { line: then, at: t + readTime(first) };
           heard[v.id] = { ...heard[v.id]!, until: Math.max(heard[v.id]!.until, t + readTime(first) + (then ? readTime(then) : 0)) };
