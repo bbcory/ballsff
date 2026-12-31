@@ -54,7 +54,8 @@ describe("two-point tries", () => {
           expect(s.game.team[me].yds === yds || s.game.plays.slice(k).some((p) => p.o === me && ["run", "pass", "sack"].includes(p.k))).toBe(true);
           expect(s.game.plays[k]!.k).toBe(good ? "two" : "twox");
           good ? seen.good++ : seen.bad++;
-          if (s.game.q === w.q) expect(s.game.score[me]! - was).toBe(good ? 2 : 0);
+          // (Up to his next question a safety of theirs may have come: only when nothing else scored.)
+          if (s.game.q === w.q && !s.game.plays.slice(k + 1).some((p) => p.k === "safety" || p.td)) expect(s.game.score[me]! - was).toBe(good ? 2 : 0);
           void foe;
           continue;
         }
