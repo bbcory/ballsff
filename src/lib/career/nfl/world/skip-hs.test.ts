@@ -30,8 +30,9 @@ describe("high school: skip ahead", () => {
     const w = { v: 1, seed: 5, start: 2026, year: 2026, stage: "hs", origin: OPEN, n: 0, followers: 1200, hist: [], cast: [], mocks: [], short: true } as unknown as NflWorld;
     w.hs = createHs(w, p);
     w.hs.stars = 5;
-    refreshInterest(w, w.hs, p, []);
     for (const g of w.hs.run.games) g.res = { won: true } as never;
+    w.prospect = { nights: w.hs.run.games.map(() => ({}) as never) };
+    refreshInterest(w, w.hs, p, []);
     const gone = w.hs.offers.shift()!;
     w.hs.pulled = [gone];
     refreshInterest(w, w.hs, p, []);
