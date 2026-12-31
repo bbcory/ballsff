@@ -10,6 +10,7 @@ export const figureComing = (): void => void (drawn = false);
 /** He is on the screen. */
 export function figureDrawn(): void {
   drawn = true;
+  if (typeof performance !== "undefined") performance.mark("bb:figure");
   for (const go of [...waiting]) go();
 }
 /** `go` once he is drawn, or after `most` ms whatever happens (a page without a figure, a phone that couldn't make one). Returns the way to call it off. */
