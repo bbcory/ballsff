@@ -243,7 +243,7 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
   return (
     <Page title="Offers" onBack={onBack}>
       {gone}
-      {agentLine(table.offers.length ? table.hand.say : acts.at(-1)?.do === "tryout" ? "The tryout didn't get you a deal. We keep going." : walked ? "That was the only one. We keep going." : `The phone hasn't rung. ${whyQuiet(facts)}`)}
+      {agentLine(table.offers.length ? table.hand.say : acts.at(-1)?.do === "tryout" ? (acts.filter((x) => x.do === "tryout").length > 1 ? "Another week, another no. Somebody will say yes." : "The tryout didn't get you a deal. We keep going.") : walked ? "That was the only one. We keep going." : `The phone hasn't rung. ${whyQuiet(facts)}`)}
       {/* Side by side, the same line of each at the same height, so they compare at a glance. */}
       <div className={`cr-offers grid items-stretch gap-2 ${table.offers.length === 2 ? "grid-cols-2" : "grid-cols-3"}`} data-arcade={arcade}>
         {table.offers.map((o) => (
