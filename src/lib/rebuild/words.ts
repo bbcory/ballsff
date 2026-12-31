@@ -95,6 +95,7 @@ export const WORDS = {
   "nba.trait": w("Development trait", "How fast he improves: Standard, Riser, Blue-Chip or Cornerstone.", "Play him. The read firms up as he plays for you."),
   "nba.cornerstone": w("Cornerstone", "The top trait: the fastest growth, the highest peak and the longest prime.", "Build around him. Very few players have it."),
   "nba.buyoutmkt": w("Buyout market", "After the trade deadline, some teams let veterans go early. Any team may then sign them.", "Sign one before the playoff eligibility deadline if you have a spot."),
+  "nba.protect": w("Keeping a high pick", "If your pick lands in the top spots you chose, you keep it and they get your second-rounder instead.", "Tap the button to choose: top 4, 10 or 14, or none."),
 } as const satisfies Record<string, Word>;
 
 export type WordKey = keyof typeof WORDS;
