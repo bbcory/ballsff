@@ -19,6 +19,7 @@ import { OpenCreate, writeDraft } from "./open-create";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { useAuth } from "@/lib/auth";
 import { Figure } from "./figure";
+import { endingOn } from "@/lib/career/ending";
 import { CareerIntro, startIntro } from "./intro";
 import { PLAIN_LOOK } from "./look-editor";
 import { keepNew, slotParam } from "./use-career";
@@ -130,8 +131,10 @@ export function CareerTab() {
               </span>
               <span className="cr-card-name">{c.name}</span>
               <span className="cr-card-when">
-                {c.team}, {c.when}
+                {/* (A retired player's card could say "Retired" twice, and never said Hall of Fame in the new look.) */}
+                {endingOn() && c.team === "Retired" && c.when.endsWith("Retired") ? c.when : `${c.team}, ${c.when}`}
                 {c.line && !arcade ? `, ${c.line}` : ""}
+                {arcade && endingOn() && c.line.includes("Hall of Fame") ? ", Hall of Famer" : ""}
               </span>
             </button>
             {c.waiting > 0 && <i className="cr-card-new">{c.waiting} new</i>}
