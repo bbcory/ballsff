@@ -23,12 +23,17 @@ type Load = (sport: "nba" | "nfl", slot: number) => Promise<{ player: CareerPlay
 /** Which save spots to look in: the one Park was told, all three when it was never told, none when the answer was the plain man. */
 const spots = (said: number | null | undefined): number[] => (said === null ? [] : said === undefined ? [0, 1, 2] : [said]);
 
+/** The save spots that could hold the player who walks the City, first choice first. */
+export function spotsOfYou(store = phone(), from = asked()): (readonly ["nba" | "nfl", number])[] {
+  return [...(from ? [[from.sport, from.slot] as const] : []), ...(["nba", "nfl"] as const).flatMap((s) => spots(whoIsYou(store, s)).map((n) => [s, n] as const))];
+}
+
 export async function cityYou(load: Load = loadCareer, store = phone()): Promise<CityYou> {
   const from = asked();
   // (From a career, with no clothes of his own picked: his team's color, as his home screen shows him.)
   const mine = myOutfit();
   const wear: Outfit = from?.colors && !store?.getItem("bb-park-outfit") ? { ...mine, topA: from.colors.c, topB: from.colors.c2 } : mine;
-  const look: (readonly ["nba" | "nfl", number])[] = [...(from ? [[from.sport, from.slot] as const] : []), ...(["nba", "nfl"] as const).flatMap((s) => spots(whoIsYou(store, s)).map((n) => [s, n] as const))];
+  const look = spotsOfYou(store, from);
   for (const [sport, slot] of look) {
       const p = (await load(sport, slot).catch(() => null))?.player;
       if (!p) continue;
