@@ -62,6 +62,21 @@ export function beside(mid: { x: number; y: number }, m: { x: number; y: number 
   // (Over to the other side only behind them.)
   return { x: mid.x + side * out, y: mid.y - way * (1.6 + (i % 3) * 1.3 + (side === own ? 0 : 2.5)) };
 }
+/**
+ * Whoever only stands by is all in the picture or not in it at all, never half of him at its edge. `p`: where he would stand, `n`: which of them he is, `back` and `across`: how far off
+ * the lens is and half of what it sees at a yard's distance (both from `shotOf`), `half`: how far to each side those who do it reach.
+ */
+export function whole(p: { x: number; y: number }, mid: { x: number; y: number }, way: number, half: number, back: number, across: number, n: number, wide: number): { x: number; y: number } {
+  // (As the picture swings, whoever is to one side of it also comes nearer or goes further off.)
+  const sw = Math.sin(SWING), side = p.x < mid.x ? -1 : 1, off = Math.abs(p.x - mid.x), deep = (mid.y - p.y) * way;
+  const within = (d: number) => ((back + d) * across - 1.05 - sw * Math.abs(d)) / (1 + sw * across), beyond = (d: number) => ((back + d) * across + 1.05 + sw * Math.abs(d)) / (1 - sw * across);
+  if (off < within(deep) || off > beyond(deep)) return p;
+  // (Out of it if there is grass for that; else further back, where more fits in.)
+  const out = mid.x + side * (beyond(deep) + 0.1 + (n % 3) * 1.6);
+  if (out > 0.8 && out < wide - 0.8) return { x: out, y: p.y };
+  const d = 4.5 + (n % 3) * 1.6, room = side > 0 ? wide - 1 - mid.x : mid.x - 1;
+  return { x: mid.x + side * Math.max(0, Math.min(within(d) - 0.1, room, half + 0.4 + (n % 2) * 1.6)), y: mid.y - way * d };
+}
 /** How far off the lens is while they do it (yards), about: see `shotOf`. */
 const LENS = 6;
 /** The team photo: its poses are all at their stillest `still` seconds in. A little quicker till then, held for `hold`, and on. */

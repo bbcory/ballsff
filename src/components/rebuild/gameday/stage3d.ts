@@ -10,7 +10,7 @@
  * In three.js that is X = x − FIELD_W/2, Y = height, Z = −y (downfield is −Z).
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
-import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot } from "./group-td";
+import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot, whole } from "./group-td";
 import { keepStage, stageKept } from "./stage-kept";
 import { startStep, startUp } from "@/lib/rebuild/start-load";
 import { TakeShow } from "./take-show";
@@ -5488,12 +5488,13 @@ export class Stage {
     const g = this.group;
     if (g?.of !== sim || !g.id || !g.spots[0] || this.over > 11) return;
     const xs = g.spots.map((q) => q.x), [a, b] = [Math.min(...xs), Math.max(...xs)], mid = { x: (a + b) / 2, y: g.spots[0].y }, way = this.lens(sim), td = sim.result?.defTd ? "d" : "o";
+    const across = Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect, shot = shotOf(g.spots, this.rigs.get(g.spots[0].id)?.tall ?? 2, this.camera.fov, this.camera.aspect);
     for (const e of sim.ents) {
       const r = this.rigs.get(e.id);
       if (!r?.real || r.lying || (e.pose === "down" && !r.risen) || g.spots.some((q) => q.id === e.id)) continue;
       const ours = e.side === td, at = { x: r.spot[0], y: r.spot[1] };
       let to = g.off.get(e.id);
-      if (!to) g.off.set(e.id, (to = ours ? beside(mid, at, way, (b - a) / 2, g.off.size, FIELD_W) : leaves(mid, at, way, FIELD_W)));
+      if (!to) g.off.set(e.id, (to = ours ? whole(beside(mid, at, way, (b - a) / 2, g.off.size, FIELD_W), { x: shot.fx, y: shot.fy }, way, (b - a) / 2, shot.back, across, g.off.size, FIELD_W) : leaves(mid, at, way, FIELD_W)));
       // (Something he does standing, right before them: he breaks it off.)
       if (r.doing && !r.amble && /^(cl|gs|fr)/.test(r.doing) && Math.abs(at.x - mid.x) < (b - a) / 2 + 2 && (at.y - mid.y) * way > -1.5) r.quit();
       if (r.back?.x !== to.x || r.back.y !== to.y) r.back = ours ? { ...to, lx: mid.x, ly: mid.y, pace: 5.5 } : { ...to, lx: to.x * 2 - mid.x, ly: to.y * 2 - mid.y, pace: 6.5 };
