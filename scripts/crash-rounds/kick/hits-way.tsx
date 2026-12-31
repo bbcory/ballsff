@@ -102,3 +102,14 @@ W.gko = async (c: any) => {
   return { at: n, ...(await W.wait(6000)) };
 };
 W.gkoAfter = () => { const g = (startCall as any)(structuredClone(W.G), "jump", true, true, true)?.game; return { q: g?.q, clock: g?.clock, score: g?.score, last: g?.plays.slice(-2).map((x: any) => x.txt), waiting: g?.waiting?.kind ?? null }; };
+
+// An ordinary Gameday down, as the game opens (for the same pictures-per-frame count on live).
+W.gplay = async (c: any) => {
+  W.close(); W.errs.length = 0; for (const k of Object.keys(localStorage)) if (k !== "bb-arcade") localStorage.removeItem(k);
+  const save: any = (newSave as any)(pack, 6, 0, c.seed); (startCall as any)(save, "jump", true, true);
+  W.G = save; W.sess = null; W.beat = null; W.st = null; W.__T = W.__real(); W.__on = true;
+  const App = () => { const [, r] = useState(0); return <JumpInGame save={save} update={(f: any) => { f(save); r((x: number) => x + 1); }} onClose={() => undefined} openBox={() => undefined} />; };
+  root = createRoot(document.getElementById("root")!);
+  root.render(<RouterProvider router={createRouter({ routeTree: createRootRoute({ component: App }), history: createMemoryHistory({ initialEntries: ["/"] }) }) as any} />);
+  return W.wait(8000);
+};

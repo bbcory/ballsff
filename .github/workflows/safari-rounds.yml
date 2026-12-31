@@ -249,6 +249,13 @@ jobs:
           cp tool/scripts/crash-rounds/kick/hits-way.html tool/scripts/crash-rounds/kick/hits-way.tsx app/scripts/film/
           (cd app && git apply ../tool/scripts/crash-rounds/kick/play.config.diff && (bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film.log" 2>&1 &))
           for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5741/hits-way.html && break; sleep 2; done
+          if [ "${{ matrix.version }}" = ko2 ]; then
+            mkdir -p app2/scripts/film && cp tool/scripts/crash-rounds/kick/hits-way.html tool/scripts/crash-rounds/kick/hits-way.tsx app2/scripts/film/
+            [ -f app2/src/lib/rebuild/play/kick-hand.ts ] || echo 'export const KICK_HAND = { on: false };' > app2/src/lib/rebuild/play/kick-hand.ts
+            (cd app2 && git apply ../tool/scripts/crash-rounds/kick/play.config.diff && (PORT=5742 bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film2.log" 2>&1 &))
+            for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5742/hits-way.html && break; sleep 2; done
+            bun tool/scripts/crash-rounds/kickwhen2.ts 5741 5742 "$RUNNER_TEMP/shots/ko2" 2>&1 | tee "$RUNNER_TEMP/tour.log"; pkill -f scripts/film/play.config.ts; exit 0
+          fi
           if [ "${{ matrix.version }}" = ko ]; then bun tool/scripts/crash-rounds/kickoff.ts 5741 "$RUNNER_TEMP/shots/ko" 2>&1 | tee "$RUNNER_TEMP/tour.log"; pkill -f scripts/film/play.config.ts; exit 0; fi
           if [ "${{ matrix.version }}" = when ]; then bun tool/scripts/crash-rounds/kickwhen.ts 0 5741 "$RUNNER_TEMP/shots/when" 2>&1 | tee "$RUNNER_TEMP/tour.log"; pkill -f scripts/film/play.config.ts; exit 0; fi
           bun tool/scripts/crash-rounds/kick.ts 5741 "$RUNNER_TEMP/shots/kick" 2>&1 | tee "$RUNNER_TEMP/tour.log"
