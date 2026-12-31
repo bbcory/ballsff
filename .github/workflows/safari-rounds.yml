@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: kick, version: frz, n: 1, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3, sha2: e33659c8b983a86299db283097330c68023a00bb }
-          - { kind: kick, version: rel, n: 1, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3 }
+          - { kind: cover, n: 1, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3, sha2: f19c1b07df22ea4cd06d9ecfa5eed5f7b881039f }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -129,6 +128,13 @@ jobs:
             sides="$sides$n-${sha:0:9}${query:+-$query}|$dist|$dir/public|$query;"
           done
           SIDES="$sides" bun tool/scripts/crash-rounds/load-town.ts 2>&1 | tee "$RUNNER_TEMP/load.log"
+      - name: Covered home
+        if: matrix.kind == 'cover'
+        timeout-minutes: 45
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          bun tool/scripts/crash-rounds/covercost.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/cover" 2>&1 | tee "$RUNNER_TEMP/tour.log"
       # The final version's check in one job: Coral start, the career's season page and one career game a sport, main then new.
       - name: Final
         if: matrix.kind == 'final'
