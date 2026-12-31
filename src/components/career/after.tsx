@@ -77,7 +77,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, col
           {score}
           <div className="rx-panel ar-line">
             <span className="ar-grade" aria-label={`Grade ${letter(result.grade)}`}>{letter(result.grade)}</span>
-            <b>{headline}</b>
+            <b>{headline || "No stats this game"}</b>
           </div>
         </div>
       ) : (
