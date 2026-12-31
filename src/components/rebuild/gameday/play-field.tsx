@@ -14,6 +14,7 @@
  * ball; with the ball, dragging on the field steers too, a sideways flick is a
  * juke, up lowers the shoulder, down dives.
  */
+import { startMounted, startUp } from "@/lib/rebuild/start-load";
 import { painted } from "./painted-field";
 import { footballTips, LoadingTip } from "./loading-tip";
 import { REC_SAYS } from "@/lib/rebuild/play/takes/rec";
@@ -705,6 +706,7 @@ export function PlayField({
   /** The stadium is still there from a kick or a card (stage-kept.ts): its last picture stays till the new men are made, as from one down to the next. Not between two phones, where a pick counts from the moment the field is seen. */
   const [kept] = useState(() => arcadeOn() && !human && !park && stageKept());
   const upSaid = useRef(kept);
+  useEffect(startMounted, []);
   /** The field can be seen (Stage.up). Until then a cover over it, and nothing runs, unless there is somebody at the other phone. (Never for ever.) */
   const [fieldUp, setFieldUp] = useState(kept);
   useEffect(() => {
@@ -838,6 +840,7 @@ export function PlayField({
         }
       }
       if (!upSaid.current && !coming.current && (stage.current?.up ?? true)) ((upSaid.current = true), stage.current && report.current?.up(), setFieldUp(true), cb.current.onShown?.());
+      if (upSaid.current) startUp();
       if (stage.current) report.current?.frame(now);
       if (!s || !c) return;
       const v = view.current;

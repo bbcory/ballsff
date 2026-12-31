@@ -7,6 +7,8 @@ import { nflClear, nflWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpInGame } from "@/components/rebuild/gameday/game";
+import { gameBack, gameStart } from "@/components/rebuild/start";
+import { nflStart } from "@/components/rebuild/start/info";
 import { Link } from "@tanstack/react-router";
 import { Briefcase, GraduationCap, Home, Trophy, Users } from "lucide-react";
 import { RebuildShell } from "@/components/rebuild/kit";
@@ -51,6 +53,12 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
   const openPlayer = (id: string) => go({ player: id });
   const openTeam = (t: number) => go({ player: `team:${t}` });
   const club = search.player?.startsWith("team:") ? Number(search.player.slice(5)) : undefined;
+  /** A game to be played by hand starts with its scene; one that is only called opens as it did. */
+  const call = (mode: NonNullable<Search["call"]>) => {
+    const info = mode === "jump" && save ? nflStart(save) : null;
+    if (info) gameStart(info, () => go({ call: mode }));
+    else go({ call: mode });
+  };
   const openGame = (id: string) => go({ game: id });
 
   // A called game left open (app closed mid-game, back button) waits for him (lib/rebuild/waiting.ts). It can't be restarted, so calls
@@ -99,7 +107,7 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
             openGame={openGame}
             openPlayer={openPlayer}
             goTab={(tab, view) => go({ tab, view })}
-            openCall={(mode) => go({ call: mode })}
+            openCall={(mode) => call(mode)}
             openJump={() => go({ jump: "practice" })}
             goTrade={(d) => go({ tab: "office", view: "trade", deal: d })}
           />
@@ -111,11 +119,11 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
         {search.tab === "draft" && <DraftTab save={save} update={update} work={work} busy={busy} openPlayer={openPlayer} />}
         {search.tab === "league" && <LeagueTab save={save} view={leagueView} setView={(v) => go({ view: v }, true)} update={update} openGame={openGame} openPlayer={openPlayer} openTeam={openTeam} />}
       </div>
-      {waits && <GameWaiting coaches="coordinators" since={save.updated} onGo={() => go({ call: waits })} onFinish={() => update((s) => void finishCall(s))} />}
+      {waits && <GameWaiting coaches="coordinators" since={save.updated} onGo={() => call(waits)} onFinish={() => update((s) => void finishCall(s))} />}
       <NflTeamSheet save={save} t={club} onClose={() => go({ player: undefined }, true)} openPlayer={openPlayer} />
       <PlayerSheet save={save} id={club === undefined ? search.player : undefined} onClose={() => go({ player: fromClub }, true)} update={update} goTrade={(d) => go({ tab: "office", view: "trade", deal: d, player: undefined })} />
       <BoxScoreSheet save={save} id={search.game} onClose={() => go({ game: undefined }, true)} openPlayer={openPlayer} onWatch={(id) => go({ game: undefined, watch: id })} />
-      {search.call === "jump" && <JumpInGame save={save} update={update} onClose={() => go({ call: undefined }, true)} openBox={(id) => go({ call: undefined, game: id }, true)} />}
+      {search.call === "jump" && <JumpInGame save={save} update={update} onClose={() => gameBack(() => go({ call: undefined }, true))} openBox={(id) => gameBack(() => go({ call: undefined, game: id }, true))} />}
       {search.call && search.call !== "jump" && <CallGame save={save} update={update} mode={search.call} onClose={() => go({ call: undefined }, true)} openBox={(id) => go({ call: undefined, game: id }, true)} />}
       {search.jump && <JumpInPractice save={save} onClose={() => go({ jump: undefined }, true)} />}
       {search.watch && <WatchGame save={save} id={search.watch} onClose={() => go({ watch: undefined }, true)} />}

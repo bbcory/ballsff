@@ -28,6 +28,7 @@ import { useJumpPrefs } from "./prefs";
 import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { ParkSettings } from "@/components/park/football/settings";
+import { startMounted, startUp } from "@/lib/rebuild/start-load";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { Again, AGAIN, againOn } from "./again";
 import { AirCam } from "./air-shot";
@@ -360,6 +361,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   }, [mode, next]);
 
   useEffect(() => {
+    startMounted();
     let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, drawn = 0, air = false, told: unknown = null, beatOf: unknown = null, ends: unknown = null, lined: AirPractice | null = null, wait = 0;
     let shown = "", lit = "";
     const report = watchScreen(() => ((s) => `Football, ${s instanceof YouCover ? "you cover" : s instanceof YouThrow ? "you throw" : s instanceof TwoOnTwo ? "two on two" : props.current.one ? "one on one" : "warm-up"}`)(sim.current), () => stage?.facts() ?? {});
@@ -379,7 +381,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       o.getContext("2d")?.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     void import("./stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
-      if (dead || !gl.current || !m.canStage()) return;
+      if (dead || !gl.current) return;
+      if (!m.canStage()) return startUp();
       const lent = m.borrowStage(gl.current);
       [stage, back] = [lent.stage, lent.back];
       size();
@@ -419,6 +422,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       // (As he has it the men stand still for a moment, not the picture: catch-hits.ts. In A never.)
       const go = tight && hits.stopped ? 0 : dt;
       // (Nothing is thrown before he can see it.)
+      if (drawn > 3) startUp();
       if (!held && drawn > 3) {
         clock += go;
         acc += go;

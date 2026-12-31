@@ -8,6 +8,7 @@
  * decides a make or a miss.
  */
 import { AfterShow, Lines } from "./after-show";
+import { startMounted, startStep, startUp } from "@/lib/rebuild/start-load";
 import { hoopTips, LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { called, theTeams } from "@/lib/rebuild/called";
 import { bigOn, canPost, sealed } from "@/lib/rebuild/nba/play/bigman";
@@ -696,6 +697,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     const floor = kits?.[0];
     if (!floor || lost > 2) return;
     setUp(false);
+    startMounted();
     let dead = false;
     let made: Court3D | null = null;
     // (The last game's surface, if it is waiting: court-surface.ts.)
@@ -720,11 +722,13 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       const more = introRef.current.needs();
       if (more) await Promise.race([more, new Promise<void>((ok) => setTimeout(ok, 600))]);
       if (dead) return;
+      startStep(0.45);
       if (!m.canCourt()) return setNo3d(true);
       try {
         // Game night is in the arena; a shootaround is in the gym.
         made = new m.Court3D(cv, floor, mode === "shoot" || (online?.gym && arcadeOn()) ? undefined : kits?.[1], camPref, lost > 0);
         court.current = made;
+        startStep(0.6);
         // (Not up yet: its paints are built first, off the frame, and the loop below says when they are.)
       } catch (e) {
         reportClientError(e, { boundary: "basketball court" });
@@ -971,7 +975,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         c.resize(w, h);
       }
       // The first time a place is opened its paints are built before anything is drawn: the game waits, the page doesn't freeze.
-      if (c && !c.built(s, kits)) return;
+      if (c && !c.built(s, kits)) return startStep(0.7);
+      if (c || flatRef.current) startUp();
       if (c && shownCourt.current !== c) {
         shownCourt.current = c;
         setUp(true);

@@ -1,0 +1,54 @@
+/**
+ * `gameStart(info, go)`: call it where a game is started, in the tap. The scene comes in, `go` puts the game's own screen up under it, and the scene opens when
+ * that can be seen. Old look: `go` at once, as ever.
+ */
+import { createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { beginStart } from "@/lib/rebuild/start-load";
+import { coverGame } from "../gameday/sideways";
+import { StartScene, type Lies, type StartInfo } from "./scene";
+
+export type { StartInfo, StartSide } from "./scene";
+let up = false;
+/** The game that was started last this way: the way back shows the same two. */
+let last: StartInfo | null = null;
+export function gameStart(info: StartInfo, go: () => void): void {
+  if (!arcadeOn() || up || typeof document === "undefined") return go();
+  beginStart();
+  last = info;
+  // (The code of the field or the court comes down while the two halves close: the game's screen itself goes up only behind them.)
+  void (info.sport === "nfl" ? import("../gameday/stage3d").then((m) => m.stageReady()) : import("../nba/gameday/court3d")).catch(() => undefined);
+  show(info, go, [false, !info.upright]);
+}
+/** Back to the menus the same way round: call it where the game's screen is taken away. */
+export function gameBack(go: () => void): void {
+  const info = last;
+  last = null;
+  if (!info || !arcadeOn() || up || typeof document === "undefined") return go();
+  show(info, go, [!info.upright, false], true);
+}
+/** From one game straight to the next: it lies already, and nothing turns. Without `info` the same two as before (he had to choose something first). */
+export function gameNext(next: StartInfo | null, go: () => void): void {
+  const info = next ?? last;
+  if (!info || !arcadeOn() || up || typeof document === "undefined") return go();
+  beginStart();
+  last = info;
+  show(info, go, [true, true]);
+}
+function show(info: StartInfo, go: () => void, lies: Lies, back = false): void {
+  up = true;
+  const box = document.body.appendChild(document.createElement("div")), root = createRoot(box);
+  // (The game stands still till he can see it.)
+  if (!info.live) coverGame(true);
+  let gone = false;
+  const over = () => {
+    if (gone) return;
+    gone = true;
+    up = false;
+    coverGame(false);
+    setTimeout(() => (root.unmount(), box.remove()), 0);
+  };
+  flushSync(() => root.render(createElement(StartScene, { info, lies, back, onShown: go, onOver: over })));
+}

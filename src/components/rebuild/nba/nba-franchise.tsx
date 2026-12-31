@@ -4,6 +4,8 @@
  * for basketball slots ("n0"…), so basketball needs no route file of its own.
  */
 import { useFromClub } from "../from-club";
+import { gameBack, gameStart } from "@/components/rebuild/start";
+import { nbaStart } from "@/components/rebuild/start/info";
 import { GameWaiting } from "@/components/rebuild/game-waiting";
 import { nbaClear, nbaWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
@@ -66,6 +68,12 @@ export function NbaShell({ store, search, go, invited = false }: { store: Return
   const openPlayer = (id: string) => go({ player: id });
   const openGame = (id: number) => go({ game: String(id) });
   const openTeam = (t: number) => go({ player: `team:${t}` });
+  /** A game to be played by hand starts with its scene; one he coaches or watches opens as it did. */
+  const live = (mode: "play" | "coach" | "watch") => {
+    const info = mode === "play" && save ? nbaStart(save) : null, open = () => go(mode === "play" ? { call: "jump" } : mode === "coach" ? { call: "full" } : { watch: "live" });
+    if (info) gameStart(info, open);
+    else open();
+  };
   const liveMode = save?.league ? null : search.call === "jump" ? "play" : search.call === "full" ? "coach" : search.watch === "live" ? "watch" : null;
 
   // A live game left open (app closed, back button) waits for him (lib/rebuild/waiting.ts). It can't be restarted, so it can't be
@@ -108,7 +116,7 @@ export function NbaShell({ store, search, go, invited = false }: { store: Return
     <RebuildShell title={team.n} subtitle={phaseLabel(save)} team={{ c: team.c, c2: team.c2 } as never} bottom={liveMode ? undefined : bottom} focus invited={invited} noGame={save.phase === "off"}>
       <div data-v={version} className="nb">
         {search.tab === "hub" && (
-          <NbaHome save={save} update={update} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view, deal) => go({ tab, view, deal })} openLive={(mode) => go(mode === "play" ? { call: "jump" } : mode === "coach" ? { call: "full" } : { watch: "live" })} goTrade={goTrade} />
+          <NbaHome save={save} update={update} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view, deal) => go({ tab, view, deal })} openLive={live} goTrade={goTrade} />
         )}
         {search.tab === "team" && <TeamTab save={save} view={teamView} setView={(v) => go({ view: v }, true)} update={update} openPlayer={openPlayer} />}
         {search.tab === "office" && <OfficeTab save={save} view={officeView} setView={(v) => go({ view: v }, true)} update={update} work={work} busy={busy} openPlayer={openPlayer} openTeam={openTeam} deal={search.deal} setDeal={(d) => go({ deal: d }, true)} />}
@@ -128,11 +136,11 @@ export function NbaShell({ store, search, go, invited = false }: { store: Return
         <TeamSheet save={save} t={teamSheet} onClose={() => go({ player: undefined }, true)} openPlayer={openPlayer} goTrade={(d) => goTrade(d)} />
         <BoxSheet save={save} id={search.game} onClose={() => go({ game: undefined }, true)} openPlayer={openPlayer} />
         {waits && (
-          <GameWaiting coaches="coaches" onGo={() => go(waits === "play" ? { call: "jump" } : waits === "coach" ? { call: "full" } : { watch: "live" })} onFinish={() => update((s) => void finishLive(s))} />
+          <GameWaiting coaches="coaches" onGo={() => live(waits)} onFinish={() => update((s) => void finishLive(s))} />
         )}
         {liveMode === "play" && (
           <Suspense fallback={<div className="fixed inset-0 z-50 bg-background" />}>
-            <PlayGame save={save} update={update} onClose={() => go({ call: undefined }, true)} openBox={(id) => go({ call: undefined, game: String(id) }, true)} />
+            <PlayGame save={save} update={update} onClose={() => gameBack(() => go({ call: undefined }, true))} openBox={(id) => gameBack(() => go({ call: undefined, game: String(id) }, true))} />
           </Suspense>
         )}
         {liveMode && liveMode !== "play" && <LiveGame save={save} update={update} mode={liveMode} onClose={() => go({ call: undefined, watch: undefined }, true)} openBox={(id) => go({ call: undefined, watch: undefined, game: String(id) }, true)} />}

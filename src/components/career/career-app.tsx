@@ -7,7 +7,6 @@ import { Previously } from "./previously";
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
-import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -54,6 +53,9 @@ import { ArcadeHome } from "./home";
 import { headerRoom } from "./home-colors";
 import "@/components/rebuild/app/poster.css";
 import "./menus.css";
+import { gameBack, gameStart } from "@/components/rebuild/start";
+import { careerStart } from "@/components/rebuild/start/info";
+import { soloStart } from "@/components/rebuild/start/plain";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
 import { waitingName } from "@/lib/career/waiting-name";
@@ -154,7 +156,6 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   useEffect(() => {
     if (view !== "player") setFirst(null);
   }, [view]);
-  useEffect(askOnTap, []);
   const [busy, setBusy] = useState(false);
   /** False once he has left (Back, a swipe): a step still running must not touch the screen. */
   const onScreen = useRef(true);
@@ -425,7 +426,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const practise = async (t: Todo) => {
     haptic("light");
     const Screen = await loadDrillScreen(sport);
-    if (Screen) (setDrill({ todo: t, Screen }), setTodo(null));
+    // (Football's drills are played upright: nothing turns for them.)
+    if (Screen) gameStart(soloStart(sport, { ab: colors.word, plain: true, c: colors.c, c2: colors.c2, name: p.last, line: `#${p.num}` }, t.title, { upright: sport === "nfl", tips: [] }), () => (setDrill({ todo: t, Screen }), setTodo(null)));
   };
   const drills = (t: Todo) => arcade && can.drill && (t.kind === "drill" || t.kind === "combine");
   const play = async (t: Todo, mode: "full" | "moments" | "sim") => {
@@ -454,7 +456,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     if (!Screen) return;
     setTodo(null);
     const next = { ask: askFor(kit, save, t.id, mode, earn), todo: t.id, Screen };
-    const open = () => (playing(`${sport}:${slot}:${t.id}`), setRide(null), setGame(next));
+    const open = () => gameStart(careerStart(next.ask), () => (playing(`${sport}:${slot}:${t.id}`), setRide(null), setGame(next)));
     // (Arcade: the ride there and his seat first.)
     if (arcade) {
       // (One message on the way, never the same one twice in a season; what an answer moves is handed out by the screen and not yet counted.)
@@ -501,8 +503,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     setStraight(null);
     setTodo(null);
     setRide(null);
-    playing(`${sport}:${slot}:${todo}`);
-    setGame({ ask, todo, Screen, resume: true });
+    gameStart(careerStart(ask), () => (playing(`${sport}:${slot}:${todo}`), setGame({ ask, todo, Screen, resume: true })));
   };
 
   return (
@@ -781,19 +782,18 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             // (New look: where he lands it says the game is still his.)
             if (arcade && heldFor(game.ask)) toast("Your game is kept. Go on any time.");
             playing(null);
-            setGame(null);
+            gameBack(() => setGame(null));
           }}
           onDone={(result) => {
             playing(null);
             const out = finishGame(kit, save, game.todo, game.ask, result, { show: !!arcade });
             set(out.save);
-            setAfter({ ask: game.ask, result, out, fans: save.story.followers });
-            setGame(null);
+            gameBack(() => (setAfter({ ask: game.ask, result, out, fans: save.story.followers }), setGame(null)));
           }}
         />
         </GameShell>
       )}
-      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} colors={colors} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
+      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} colors={colors} onQuit={() => gameBack(() => setDrill(null))} onDone={(score) => (gameBack(() => setDrill(null)), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
       {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} colors={colors} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity || (arcade && townOn(true)) ? { onCity: () => (setAfter(null), setReading(false), openCity()), fromCity } : {})} {...(arcade && nextGame ? { onNextGame: () => (setAfter(null), start(nextGame)) } : {})} />}
       {cut && !game && arcade && was !== null && longAgo(was, STALE_GAME) && (
         <div className="rx-note fixed inset-x-3 top-[calc(4.5rem+var(--safe-top,0px))] z-40 flex items-center gap-2">

@@ -57,6 +57,9 @@ export const onTurn = (f: () => void) => {
 /** Flipped by hand: it stays that way. */
 export const flip = () => write({ way: read().way === 1 ? -1 : 1, auto: false });
 
+/** Turned that way by the phone itself, as a game starts. */
+export const turnTo = (to: Way) => write({ way: to });
+
 /** Which way the phone is held, from its tilt; null while it is upright or flat. Both sides are the phone's own, not the screen's. */
 export function wayOf(beta: number, gamma: number): Way | null {
   const b = (beta * Math.PI) / 180;
@@ -95,12 +98,24 @@ export function askTilt() {
     () => void (asked = false),
   );
 }
-/** For the screens a game is started from: asks on the first tap there, never in the middle of a game. */
-export function askOnTap(): () => void {
-  const tap = () => askTilt();
-  window.addEventListener("click", tap, { once: true });
-  return () => window.removeEventListener("click", tap);
+/**
+ * Whether iPhone would still have to ask. (Called outside a tap: where he said yes before it answers yes without a question, and only where it would have
+ * to show one it refuses. So nothing is ever shown by this.)
+ */
+export async function tiltOpen(): Promise<boolean> {
+  const d = asks();
+  if (asked || !d?.requestPermission || !arcadeOn() || !read().auto || read().no) return false;
+  try {
+    const r = await d.requestPermission();
+    asked = true;
+    write({ no: r !== "granted" });
+    return false;
+  } catch {
+    return true;
+  }
 }
+/** "No, I'll tap": never asked again. "Turns with your phone" in the pause menu asks once more. */
+export const noTilt = () => write({ no: true });
 /** "Turns with your phone" in the pause menu: on asks iPhone again, off keeps it as it lies. */
 export function setTurnsAlone(auto: boolean) {
   write(auto ? { auto, no: false } : { auto });

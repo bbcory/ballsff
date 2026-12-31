@@ -34,7 +34,8 @@ import { Sideline } from "./sideline";
 import { DANCE, MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
 import { thumbPicked } from "@/lib/rebuild/thumb-pref";
-import { GameScreen as Screen, isPaused } from "@/components/rebuild/gameday/sideways";
+import { GameScreen as Screen, isCovered, isPaused } from "@/components/rebuild/gameday/sideways";
+import { LEARN, startsSeen } from "@/components/rebuild/start/plan";
 import { POS_LABEL } from "@/lib/rebuild/positions";
 import { LOOK_NAME, type Slot } from "@/lib/rebuild/play/design";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -451,6 +452,14 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     if (!resume || wentBack.current || stage !== "intro" || !sess.downs.length) return;
     wentBack.current = true;
     toNext();
+  });
+
+  // Behind the scene a game starts with, by somebody who has seen it a few times and has said how he plays: straight to the first down.
+  const behind = useRef(isCovered() && startsSeen() >= LEARN);
+  useEffect(() => {
+    if (!behind.current || stage !== "intro" || !lined || sess.downs.length) return;
+    behind.current = false;
+    if (!askThumb) toNext();
   });
 
   // ---- before kick-off

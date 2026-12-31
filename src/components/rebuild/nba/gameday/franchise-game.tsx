@@ -10,7 +10,7 @@ import { userGameToday } from "@/lib/rebuild/nba/season";
 import { bookPlayed, PlayedGame, startPlayed } from "@/lib/rebuild/nba/play/franchise";
 import { BX } from "@/lib/rebuild/nba/types";
 import { lastOf } from "@/lib/rebuild/nba/live";
-import { GameScreen, isPaused, usePause } from "../../gameday/sideways";
+import { GameScreen, isCovered, isPaused, usePause } from "../../gameday/sideways";
 import type { NbaUpdate } from "../use-nba-save";
 import type { CourtKit } from "./court3d";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -48,7 +48,8 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
     const game = new PlayedGame(save, g, prefs.amount, { ease: lv.ease, lift: home ? [0, lv.cpu] : [lv.cpu, 0], ...(arcadeOn() ? { arcade: true, byFt: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), guard: guardOn() } : {}) });
     kits.current = [kit(save, g.h), kit(save, g.a)];
     ref.current = game;
-    setStage(game.carry() ? "ready" : "final");
+    // (The scene before it has said who plays: at the tip he goes straight in. Later in it the card still says what his bench did.)
+    setStage(!game.carry() ? "final" : isCovered() && game.carried && game.carried.from[0] + game.carried.from[1] === 0 && !game.begun && game.carried.left >= 719 ? "play" : "ready");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

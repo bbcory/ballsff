@@ -4,7 +4,6 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { RotateCw } from "lucide-react";
 import type { GameAsk } from "@/lib/career/contract";
 import type { RideAnswer, RideFrom, RideMessage } from "@/lib/career/tale/ride";
 
@@ -47,8 +46,6 @@ export function Ride({ ask, message, onAnswer, nearly, rest = false, onDone }: {
     let t = window.setTimeout(on, rest ? 0 : LONG);
     return () => window.clearTimeout(t);
   }, []);
-  /** Held upright: the game turns itself, and he should know before it does. */
-  const upright = window.innerHeight > window.innerWidth;
   const { starter, share } = ask.role;
   // The bench, from the coach's end: a starter sits beside him, a deep man down at the far end.
   const SEATS = 7;
@@ -136,7 +133,6 @@ export function Ride({ ask, message, onAnswer, nearly, rest = false, onDone }: {
           {/* (Sideways there is no room for the seats: the line says where he sits.) */}
           <span className="flex w-full landscape:hidden">{seats}</span>
           <span className={`text-center text-[15px] font-semibold ${said ? "landscape:hidden" : ""}`}>{spot}</span>
-          {upright && <span className="flex items-center justify-center gap-2 text-[14px] text-muted-foreground"><RotateCw className="h-4 w-4" aria-hidden />The game is played sideways. Turn your phone.</span>}
           <button type="button" onClick={go} className={`!mt-0 min-h-12 !max-w-none shrink-0 rounded-2xl px-6 text-[16px] font-bold ${said ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
             {said ? "Go in" : "Put the phone away"}
           </button>
@@ -162,7 +158,6 @@ export function Ride({ ask, message, onAnswer, nearly, rest = false, onDone }: {
         </span>
         {seats}
         <span className="text-[18px] font-semibold">{spot}</span>
-        {upright && <span className="flex items-center justify-center gap-2 text-[14px] text-muted-foreground"><RotateCw className="h-4 w-4" aria-hidden />The game is played sideways. Turn your phone.</span>}
         <span className="text-[13px] text-muted-foreground">Tap to go</span>
       </span>
     </button>,

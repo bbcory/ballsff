@@ -3,6 +3,8 @@
  * far it still is and how many tries are left, what his first drive says (two-words.tsx), and at the end what came of it (menu/two-end.tsx). There is no menu between the tries: they
  * line up again and on it goes. The down is the engine's (rebuild/play/two-on-two.ts), the drive lib/park/football/two/drive.ts, the picture the practice's screen's.
  */
+import { startUp } from "@/lib/rebuild/start-load";
+import { gameNext } from "@/components/rebuild/start";
 import { useAskLeave } from "./ask-leave";
 import { many } from "@/lib/many";
 import { noPick, pickNow, pickOver, TWO_DANCES, twoDancesOn, type Picking } from "@/lib/park/football/two/dances";
@@ -45,6 +47,11 @@ const whySaid = (x: unknown): boolean => {
   return s.wr === s.me && !s.thrownAway;
 };
 
+/** Something to choose comes before the field: the scene that stands in front opens on it. */
+function Here() {
+  useEffect(startUp, []);
+  return null;
+}
 export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, pairs = false, canMe = false, onCover, row = 0, onRow, onLeave }: { /** He throws himself (rebuild/play/you-throw.ts). Said once, as it opens. */ youThrow?: boolean; /** He catches against the pairs (pairs.ts): each says from where, and in how many tries. */ pairs?: boolean; /** His touchdowns in a row, as those who stand against him go by them; and that they have changed: `now` false as a drive ends (get them ready), true as he goes on (they come). */ row?: number; onRow?: (row: number, now: boolean) => void; off: Screen["off"]; def: Screen["def"]; kit: Screen["kit"]; /** Who throws for him; null: he has never chosen, and is asked first. */ who: PasserId | "me" | null; onWho: (id: PasserId | "me") => void; /** He can choose to throw it himself; and the door to covering. */ canMe?: boolean; onCover?: (() => void) | undefined; onLeave: () => void }) {
   const [askLeave, asking] = useAskLeave(onLeave);
   /** He is choosing again, after a drive. */
@@ -171,12 +178,14 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, pairs = 
   const pick = (id: PasserId | "me") => {
     // (Changing between throwing and catching starts the screen anew: those who belong to the next drive come first.)
     if ((id === "me") !== youThrow) rows.current?.(wanted.current, true);
-    onWho(id);
-    setChoosing(false);
+    const go = () => (onWho(id), setChoosing(false));
+    if (who) go();
+    else gameNext(null, go);
   };
   if (!who)
     return (
       <GameScreen>
+        <Here />
         <TwoPasser who={null} onPick={pick} me={canMe} onCover={onCover} />
         <button type="button" onClick={onLeave} className="absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] z-50 h-11 rounded-xl bg-surface px-4 text-[13px] font-bold text-foreground">
           Done
