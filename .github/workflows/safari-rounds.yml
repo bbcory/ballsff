@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: kick, version: rel, n: 1, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3 }
+          - { kind: kick, version: frz, n: 1, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3, sha2: e33659c8b983a86299db283097330c68023a00bb }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -202,6 +202,15 @@ jobs:
             (cd app && git apply ../tool/scripts/crash-rounds/fr/play.config.diff && (bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film.log" 2>&1 &))
             for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5741/talksp.html && break; sleep 2; done
             TALK=1 bun tool/scripts/crash-rounds/kickfr.ts 5741 "$RUNNER_TEMP/shots/talk" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+            pkill -f scripts/film/play.config.ts; exit 0
+          fi
+          if [ "${{ matrix.version }}" = frz ]; then
+            for x in "app 5741" "app2 5742"; do set -- $x
+              mkdir -p $1/scripts/film && cp tool/scripts/crash-rounds/td/td.html tool/scripts/crash-rounds/td/td.tsx $1/scripts/film/
+              (cd $1 && git apply ../tool/scripts/crash-rounds/td/play.config.diff && (PORT=$2 bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film$2.log" 2>&1 &))
+              for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:$2/td.html && break; sleep 2; done
+            done
+            bun tool/scripts/crash-rounds/freeze.ts 5741 5742 2>&1 | tee "$RUNNER_TEMP/tour.log"
             pkill -f scripts/film/play.config.ts; exit 0
           fi
           if [ "${{ matrix.version }}" = rel ]; then
