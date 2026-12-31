@@ -88,8 +88,9 @@ export const lineupOf = (side: Side): Lineup => lineupFrom(autoDepth(side.roster
  * between, in between. `gap`, `open`: of what their rush is better than his line, and their coverage than his receivers, so much is taken off up to 70 (nothing for a 90): a weak passer against a
  * strong team has a bad day, not nine sacks. `cover`: how much better a 90 is covered.
  * `hands`: a weak passer's bad balls are picked less often (their hands so much worse). `after`: how much better they tackle against a 90, so a short ball stays short.
+ * (The pros for a finished one, counted on whole careers, Dec 31: at -6 and 10 he won MVP in 5 of 129 seasons, at -2 and 5 in 16 of 166, with 32 touchdowns and 4,500 yards for a good thumb.)
  */
-export const LEVELS = { on: true, college: { lift: 0.35, rush: [6, 0], gap: 0.9, open: 1.2, cover: 0, hands: 0, after: 0 }, pro: { rush: [11, -6], gap: 0.9, open: 1.2, cover: 10, hands: 12, after: 20 } };
+export const LEVELS = { on: true, college: { lift: 0.35, rush: [6, 0], gap: 0.9, open: 1.2, cover: 0, hands: 0, after: 0 }, pro: { rush: [11, -2], gap: 0.9, open: 1.2, cover: 5, hands: 12, after: 20 } };
 const THROWS = ["thp", "ths", "thm", "thd"] as const;
 const more = (p: Player, keys: readonly (keyof Attrs)[], by: number): Player => (by ? { ...p, a: { ...p.a, ...Object.fromEntries(keys.filter((k) => p.a[k] !== undefined).map((k) => [k, clampRating(Math.round(p.a[k]! + by))])) } } : p);
 /** The two teams as a passer of his rating meets them. */
