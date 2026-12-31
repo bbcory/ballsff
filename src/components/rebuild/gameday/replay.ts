@@ -62,7 +62,7 @@ export class Tape {
   /** Worth a second look? */
   get big(): boolean {
     const r = this.sim.result;
-    return !!r && this.long > 0.35 && this.frames.length > 3 && (this.koAt >= 0 || r.td || r.kind === "int" || r.kind === "fum" || r.kind === "sack" || Math.abs(r.yards) >= 12);
+    return !!r && this.frames.length > 20 && (this.koAt >= 0 || r.td || r.kind === "int" || r.kind === "fum" || r.kind === "sack" || Math.abs(r.yards) >= 12);
   }
 
   /** The down as it stood on frame `i`, in a shape the stage can draw. One object is reused, so the stage keeps its players. */
