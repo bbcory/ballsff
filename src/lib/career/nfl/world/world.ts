@@ -4,6 +4,7 @@
  * world is copied, changed and handed back, and the same world plus the same action gives the same result.
  */
 import { many } from "@/lib/many";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { fairNight } from "../../fair";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { STARTERS } from "@/lib/rebuild/positions";
@@ -236,6 +237,7 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     // His guys can be asked to come along, each once.
     if ((w.guys ?? []).some((g) => !g.done && g.kind === "mate")) w.pitch = opt;
     facts.push({ k: "commit", v: opt, t: `Signed with ${school(opt).name}` });
+    if (arcadeOn()) w.came = { stars: hs.stars, offers: hs.offers.length, pulled: [...(hs.pulled ?? [])], ab: opt, walkon: todo === "hs:walkon" };
     if (todo === "hs:walkon") facts.push({ k: "walkon", v: opt, t: `Walked on at ${school(opt).name}` });
   } else if (todo === "hs:campus" && hs.signed) {
     // Freshman year.

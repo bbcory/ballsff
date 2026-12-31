@@ -203,6 +203,8 @@ export interface GuyState extends Guy {
 }
 
 export interface NflWorld {
+  /** How he was recruited, kept from signing day for the scenes that bring it back (tale/recruit.ts). */
+  came?: { stars: number; offers: number; pulled: string[]; ab: string; walkon: boolean };
   /** Made since the mends from two whole readings: a quiet offseason is one screen. */
   sight?: true;
   /** Made with the short school (arcade): two high school games, and the draft open after one college season. */
