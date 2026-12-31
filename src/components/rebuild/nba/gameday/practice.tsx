@@ -7,7 +7,7 @@
  * The screen only passes thumbs to the game (lib/rebuild/nba/play/sim.ts) and draws what it says. Nothing here
  * decides a make or a miss.
  */
-import { AfterShow } from "./after-show";
+import { AfterShow, Lines } from "./after-show";
 import { hoopTips, LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { called, theTeams } from "@/lib/rebuild/called";
 import { bigOn, canPost, sealed } from "@/lib/rebuild/nba/play/bigman";
@@ -1436,7 +1436,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         )}
 
         {/* Top row. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2" style={{ paddingLeft: "calc(var(--side-l, 0px) + 8px)", paddingRight: "calc(var(--side-r, 0px) + 8px)" }}>
+        <div data-toprow="" className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2" style={{ paddingLeft: "calc(var(--side-l, 0px) + 8px)", paddingRight: "calc(var(--side-r, 0px) + 8px)" }}>
           <div className="flex gap-1.5">
           <PauseButton onLeave={onClose} />
           <button type="button" hidden={clean} onClick={() => setGear((g) => !g)} aria-label="Settings" className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/75 backdrop-blur">
@@ -1805,12 +1805,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                   </div>
                 ))}
               </div>
-              <div className={`mt-3 grid grid-cols-2 gap-3 ${small("text-[11px]")} leading-snug`}>
+              <div className={`after-teams mt-3 grid grid-cols-2 gap-3 ${small("text-[11px]")} leading-snug`}>
                 {[0, 1].map((t) => (
                   <div key={t}>
-                    {final.lines[t as 0 | 1].map((l) => (
-                      <div key={l} className="truncate">{l}</div>
-                    ))}
+                    <Lines lines={final.lines[t as 0 | 1]} />
                   </div>
                 ))}
               </div>

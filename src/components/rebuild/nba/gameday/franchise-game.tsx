@@ -3,7 +3,7 @@
  * them on the same screen as every other game, and the real 48-minute result is booked (lib/rebuild/nba/play/
  * franchise.ts has the rules). Leaving at any point hands the rest to your bench; the game can't be replayed.
  */
-import { AfterShow } from "./after-show";
+import { AfterShow, Lines } from "./after-show";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NbaSave } from "@/lib/rebuild/nba/save";
 import { userGameToday } from "@/lib/rebuild/nba/season";
@@ -167,7 +167,7 @@ function Card({ title, note, home, away, score, tops, over, onGo, onLeave }: { t
             <div key={k.ab} className={t ? "text-left" : "text-right"}>
               <div className="truncate text-xs font-bold text-muted-foreground">{k.name}</div>
               <div className={`font-display text-5xl leading-none tabular-nums ${score[t]! >= score[1 - t]! ? "" : "text-muted-foreground"}`}>{score[t]}</div>
-              <div className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{tops[t]!.map((l) => <div key={l} className="truncate">{l}</div>)}</div>
+              <div className="mt-1.5 text-[11px] leading-snug text-muted-foreground"><Lines lines={tops[t]!} /></div>
             </div>
           ))}
         </div>

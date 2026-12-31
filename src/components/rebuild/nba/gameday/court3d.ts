@@ -1419,6 +1419,8 @@ export class Court3D {
     c.near = m.near;
     c.far = m.far;
     c.zoom = m.zoom;
+    if (m.view?.enabled) c.setViewOffset(m.view.fullWidth, m.view.fullHeight, m.view.offsetX, m.view.offsetY, m.view.width, m.view.height); // (The floor's shine slides with the picture.)
+    else if (c.view?.enabled) c.clearViewOffset();
     c.updateProjectionMatrix();
     m.getWorldDirection(this.tmp);
     c.position.set(m.position.x, -m.position.y, m.position.z);
@@ -2424,7 +2426,7 @@ export class Court3D {
         if (!men[i]!.won) r.sobers(/^ef_/);
       });
       const c = this.nightCam;
-      if (c) c.to ??= this.night.seen([c.from.x, c.from.z]);
+      if (c) c.to ??= this.night.seen([c.from.x, c.from.z], this.ending ? 1 : 1.3); // (all five of them in it)
       return;
     }
     if (this.off) {
@@ -2618,7 +2620,10 @@ export class Court3D {
       const won = sim.score[0] > sim.score[1] ? 0 : 1;
       const f = sim.final();
       const hero = [...(won === 0 ? f.hl : f.al)].sort((x, y) => y.pts - x.pts)[0]?.id ?? "";
-      this.horn = { won, me: sim.ents[sim.ctrl[0]]?.pl.id ?? "", hero, big: true };
+      // (The picture goes to the winners. Your own man is the one they come to, if he won: face to face, not his back to us.)
+      const mine = sim.ents[sim.ctrl[0]];
+      const star = mine && mine.team === won ? mine.pl.id : hero;
+      this.horn = { won, me: star, hero: star, big: true, down: true };
       this.arena?.shout("FINAL", true);
       if (a && "bench" in a) (a as ArcadeSet["arena"]).bench(won, 1);
     } else if (ev.k === "final" && (!sim.opts.start || this.park(sim))) {
@@ -2981,7 +2986,7 @@ export class Court3D {
     const cut = arcadeMoves() ? this.cuts.see(sim) : null;
     if (cut) this.rigs[cut.i]?.act(cut.k, this.rigs[cut.by]!.root.position, cut.how, sim.n);
     const away = this.getsAway(sim);
-    const holder = b.state === "held" && !this.check && !away ? b.holder : -1;
+    const holder = b.state === "held" && !this.check && !away && !this.horn ? b.holder : -1; // (At the last horn he lets go of it.)
     // (He has only just got it: it is where it was drawn, not where the last man to hold one had it.)
     if (holder >= 0 && (holder === this.lastBallOf || !arcadeMoves())) cx.ball.copy(this.lastBall);
     else if (holder >= 0 && this.shown.y > -50 && this.shown.distanceTo(cx.ball) < 14) cx.ball.copy(this.shown);
@@ -3512,6 +3517,12 @@ export class Court3D {
       for (const h of this.hoops) h.visible = true;
       this.mark.visible = this.job.visible = false;
     }
+    if (this.horn) {
+      // (It is over: nobody wears a ring, and the faces say who won.)
+      this.mark.visible = this.job.visible = this.ringOut.visible = false;
+      if (this.underArt) this.underArt.mesh.visible = false;
+      for (const e of sim.ents) this.playFaces.looks.horn(e.i, e.team === this.horn.won, sim.n);
+    }
     // (Career, the last horn: it doesn't turn round to the other basket any more, it goes in on them.)
     const horn = this.nightCam;
     if (!this.staged && this.night && horn?.to) {
@@ -3529,7 +3540,7 @@ export class Court3D {
       this.shift = 0;
       this.cam.clearViewOffset();
     }
-    this.ball.visible = this.ballBlob.visible = !this.staged || this.staged.ball;
+    this.ball.visible = this.ballBlob.visible = this.staged ? this.staged.ball : !this.horn;
     if (this.debugView) {
       this.cam.position.copy(this.debugView[0]);
       this.cam.zoom = 1;

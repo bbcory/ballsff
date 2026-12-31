@@ -6,6 +6,18 @@ import { useEffect, useState, type ReactNode } from "react";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import "./after-show.css";
 
+/** The three best of one side. New look: the name, then points, boards and assists in columns; the old one keeps its sentences. */
+export function Lines({ lines }: { lines: readonly string[] }) {
+  const rows = lines.map((l) => /^(.*) (\d+) pts, (\d+) reb, (\d+) ast$/.exec(l));
+  if (!arcadeOn() || rows.some((r) => !r)) return <>{lines.map((l) => <div key={l} className="truncate">{l}</div>)}</>;
+  return (
+    <div className="after-lines">
+      {["", "PTS", "REB", "AST"].map((h) => <b key={h}>{h}</b>)}
+      {rows.flatMap((r) => r!.slice(1).map((v, k) => <span key={`${r![0]}-${k}`}>{v}</span>))}
+    </div>
+  );
+}
+
 export function AfterShow({ ms = 3200, children }: { ms?: number; children: ReactNode }) {
   const [shows] = useState(arcadeOn);
   const [done, setDone] = useState(false);

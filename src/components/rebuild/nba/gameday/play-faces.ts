@@ -20,6 +20,9 @@ export const AIM: Look = { press: 0.45, eyes: 0.25, brow: 0.15, up: 0.5, frown: 
 export const WHAT: Look = { open: 0.5, smile: -0.45, wide: -0.1, brow: 0.9, inner: 0.7, eyes: 0.5, frown: 0.4 };
 export const OH: Look = { open: 0.75, smile: -0.4, wide: -0.4, brow: 1.1, inner: 0.3, eyes: 0.8 };
 
+const ROAR_WIDE: Look = { ...ROAR, eyes: 0.6, brow: 0.6, inner: -0.2, frown: 0 };
+const CHEER: Look = { open: 0.7, smile: 1, teeth: 1, wide: 0.5, brow: 0.7, eyes: 0.5, under: 0.6, fold: 0.8 };
+const SUNK: Look = { open: 0.1, smile: -0.8, brow: 0.3, inner: 0.9, eyes: -0.6, frown: 0.5 };
 /** What it is worth, so a small thing never takes a big one off his face; steps it stays (60 a second). */
 interface Worn {
   f: Look;
@@ -71,6 +74,10 @@ export class PlayLooks {
     if (w && w.to > n) return w.f;
     if (w) this.on.delete(e.i);
     return e.jump > 0 && !s ? JAW : null;
+  }
+  /** The last horn, held: the winners at the top of their voices with their eyes wide, the losers sunk. Told again every picture. */
+  horn(i: number, won: boolean, n: number) {
+    this.on.set(i, { f: !won ? SUNK : i % 2 ? CHEER : ROAR_WIDE, rank: 9, to: n + 100 });
   }
   /** He is shouting about it just now. */
   roars(i: number, n: number) {
