@@ -27,8 +27,8 @@ export const eveningOf = (day: number): Evening => {
   const kind = (["", "rain", "", "", "", "fog", "", ""] as const)[((day % 8) + 8) % 8]!;
   return kind === "rain" && !RAIN_EVENINGS ? "" : kind;
 };
-// (Rain is mended to look at but costs about 8 ms a frame on a Mac: off until a cheaper one is checked. true brings its evenings back. Fog is on.)
-export const RAIN_EVENINGS: boolean = false;
+// (On again with the cheaper rain: under 1 ms a frame on the Mac, rounds of Dec 31. false stops its evenings. Fog is on.)
+export const RAIN_EVENINGS: boolean = true;
 /** The phone's date as a number that goes up by one at its own midnight. */
 export const dayOf = (now: Date): number => Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000);
 export function eveningAt(hour: number, kind: Evening): Weather {
