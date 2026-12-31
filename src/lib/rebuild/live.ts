@@ -14,7 +14,7 @@
  */
 import { makeRng, mixSeed } from "../games/rng";
 import { lineupFrom } from "./depth";
-import { applyResult, beginWeek, depthOf, gamesInWeek, isPlayed, isUserGame, rosterOf, type RebuildSave } from "./season";
+import { applyResult, beginWeek, blocksIn, depthOf, gamesInWeek, isPlayed, isUserGame, rosterOf, type RebuildSave } from "./season";
 import { sideCtx } from "./staff";
 import { Game, TUNE, type Answer, type DefCall, type GameResult, type OffCall, type PlayLog, type Question, type SimOptions } from "./sim";
 import type { ScheduledGame } from "./types";
@@ -127,7 +127,7 @@ function setup(save: RebuildSave, g: ScheduledGame): { home: ReturnType<typeof l
   const away = lineupFrom(depthOf(save, g.a), rosterOf(save, g.a));
   const c0 = sideCtx(save, g.h);
   const c1 = sideCtx(save, g.a);
-  return { home, away, opts: { keepPlays: true, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...(save.call?.xp && save.call.g === g.id ? { hand: true } : {}), ...(save.call?.w && save.call.g === g.id ? { wise: true } : {}), ...(save.call?.tm && save.call.g === g.id ? { calls: g.h === save.team ? (0 as const) : (1 as const) } : {}) } };
+  return { home, away, opts: { keepPlays: true, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...blocksIn(save, g), ...(save.call?.xp && save.call.g === g.id ? { hand: true } : {}), ...(save.call?.w && save.call.g === g.id ? { wise: true } : {}), ...(save.call?.tm && save.call.g === g.id ? { calls: g.h === save.team ? (0 as const) : (1 as const) } : {}) } };
 }
 
 /** The user's game this week, if it hasn't been played. */

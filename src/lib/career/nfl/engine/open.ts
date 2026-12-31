@@ -38,7 +38,7 @@ function again(n: Night): CareerSession | null {
 
 export function openSession(ask: GameAsk, o: Opts): CareerSession {
   const kept = keptNight(nightOf(ask));
-  return (kept && again(kept)) ?? fresh(ask, { ...o, kicks: o.arcade, steps: o.arcade, blocks: o.arcade && KICK_BLOCKS.on, wise: o.arcade && COACH_CLOCK.on, ...(o.arcade && KICK_HAND.on ? { shots: [] } : {}) });
+  return (kept && again(kept)) ?? fresh(ask, { ...o, kicks: o.arcade, steps: o.arcade, blocks: o.arcade && KICK_BLOCKS.on && !!ask.player.blk, wise: o.arcade && COACH_CLOCK.on, ...(o.arcade && KICK_HAND.on ? { shots: [] } : {}) });
 }
 
 /** Write down where it is; `last` is a down that is over and not yet booked. */

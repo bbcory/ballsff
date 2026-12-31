@@ -92,6 +92,8 @@ export interface RebuildSave {
   fullback?: string;
   /** Men he put in a spot for one formation only (play/men.ts), by formation, spot and id. */
   men?: Partial<Record<string, Partial<Record<string, string>>>>;
+  /** Begun with kicks that can be blocked (kick-block.ts). An older one keeps the games it knows. */
+  blk?: 1;
   /** The front he calls in the games he plays, until he changes it (play/fronts.ts). Without one his coach picks. */
   front?: "43" | "34" | "nickel" | "dime";
   schedule: ScheduledGame[];
@@ -508,6 +510,9 @@ export function addLine(into: StatLine, line: StatLine) {
 
 export const isUserGame = (save: RebuildSave, g: ScheduledGame) => g.h === save.team || g.a === save.team;
 
+/** The seed for blocked kicks, where this save has them: the same whether the game is simmed or played. */
+export const blocksIn = (save: Pick<RebuildSave, "blk" | "seed">, g: Pick<ScheduledGame, "id">): { blocks?: number } => (save.blk ? { blocks: mixSeed(save.seed, `${g.id}:blocks`) } : {});
+
 /** Simulate one scheduled game and write its result into the save. */
 export function playGame(save: RebuildSave, g: ScheduledGame): GameResult {
   const home = lineupFrom(depthOf(save, g.h), rosterOf(save, g.h));
@@ -516,7 +521,7 @@ export function playGame(save: RebuildSave, g: ScheduledGame): GameResult {
   const keepPlays = isUserGame(save, g);
   const c0 = save.staff ? sideCtx(save, g.h) : undefined;
   const c1 = save.staff ? sideCtx(save, g.a) : undefined;
-  const res = simGame(home, away, rng, { keepPlays, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined });
+  const res = simGame(home, away, rng, { keepPlays, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...blocksIn(save, g) });
   applyResult(save, g, res, home, away);
   return res;
 }

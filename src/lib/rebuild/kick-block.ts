@@ -1,7 +1,8 @@
 /**
- * Is this kick blocked? The rule only: no picture, no screen, and off until the game asks for it (KICK_BLOCKS.on).
+ * Is this kick blocked? The rule only: no picture, no screen. Cory's yes: Dec 31, 2026, for franchises and careers begun in the new look from then on
+ * (RebuildSave.blk, CareerPlayer.blk); KICK_BLOCKS.on switches all of it off.
  *
- * Rare, as in real games: about 2 in 100 field goals and extra points, about 1 in 200 punts. More often after a bad snap,
+ * Rare, as in real games: about 2 in 100 field goals, 1 in 125 extra points (never more often than in the league, and nothing makes it more likely), about 1 in 200 punts. More often after a bad snap,
  * and when a kick by hand is let go late (they are on him by then; too early costs aim and power, not this).
  * One roll from a seed: the same seed gives the same answer on every phone. Whoever asks takes the seed from the game and
  * the down, never from the clock on the wall.
@@ -11,10 +12,10 @@
 import { FEEL, type KickKind } from "./play/kick-hand";
 import { seeded } from "./ratings";
 
-export const KICK_BLOCKS = { on: false };
+export const KICK_BLOCKS = { on: true };
 
 /** The chance with a clean snap and a kick in time; how many times as likely after a bad snap, and at the very latest; the most it can ever be. */
-export const BLOCK = { goal: 0.019, punt: 0.005, badSnap: 4, late: 4, most: { goal: 0.2, punt: 0.06 } } as const;
+export const BLOCK = { goal: 0.019, extra: 0.008, punt: 0.005, badSnap: 4, late: 4, most: { goal: 0.2, punt: 0.06 } } as const;
 
 export interface BlockAsk {
   kind: KickKind;
@@ -27,6 +28,7 @@ export interface BlockAsk {
 /** 0 to 1. A kickoff has nobody in front of it. */
 export function blockChance({ kind, badSnap, late = 0 }: BlockAsk): number {
   if (kind === "kickoff" || kind === "onside") return 0;
+  if (kind === "xp") return BLOCK.extra;
   const what = kind === "punt" ? "punt" : "goal";
   const slow = Math.max(0, Math.min(1, (late - FEEL.clean) / (FEEL.worst - FEEL.clean))) || 0;
   return Math.min(BLOCK.most[what], BLOCK[what] * (badSnap ? BLOCK.badSnap : 1) * (1 + (BLOCK.late - 1) * slow));

@@ -185,6 +185,8 @@ export interface CareerPlayer {
   sight?: true;
   /** Made from Dec 28, 2026 on: his high school nights are remembered by grade (prospect.ts). */
   scouts?: true;
+  /** Football, made from Dec 31, 2026 on: kicks can be blocked in his games (rebuild/kick-block.ts). */
+  blk?: true;
   first: string;
   last: string;
   nick?: string;

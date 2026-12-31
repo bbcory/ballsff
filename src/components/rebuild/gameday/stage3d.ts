@@ -30,7 +30,7 @@ import { arcadeFootball, flatOut, RELEASE } from "@/components/rebuild/athlete/f
 import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP, CUT_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2, waitsOpen } from "./football-moves2";
 import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
-import { afterKick, ballBefore, BLOCK_AT, blockedBall, FOOT_AT, REACH_AT, REACHES, kickerMove, type KickWay, othersMoves, type TeamKick } from "./kick-team";
+import { afterKick, ballBefore, BLOCK_AT, blockedBall, comesFor, FOOT_AT, PICKED_AT, PICKER, REACH_AT, REACHES, kickerMove, type KickWay, othersMoves, type TeamKick } from "./kick-team";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
@@ -6215,7 +6215,7 @@ export class Stage {
   }
 
   /** A kick by hand, from the moment the pull is real (kick-team.ts): how long ago that was, and where the ball lies and comes from. */
-  private byHand: { kick: TeamKick; t: number; ball: [number, number]; center: [number, number]; up: boolean; swung: boolean; /** Somebody gets a hand on it (picture only: whoever asks for it has decided that already). */ blocked?: { by: string; hand: [number, number, number] | null } } | null = null;
+  private byHand: { kick: TeamKick; t: number; ball: [number, number]; center: [number, number]; up: boolean; swung: boolean; /** Somebody gets a hand on it (picture only: whoever asks for it has decided that already). */ blocked?: { by: string; hand: [number, number, number] | null; /** Where the one who picks it up stood, and that he has gone down for it. */ from?: [number, number]; took?: boolean } } | null = null;
   /** It has left a foot, this high up: it comes up from there, not out of a hand. */
   private offFoot = 0;
   /** Where the trail of a kick by hand got to. */
@@ -6276,6 +6276,20 @@ export class Stage {
       if (r && h) r.show(move, { ground: { x: h.x + HALF, y: -h.z, face: r.placed ? -r.root.rotation.y : r.heading }, in: 0.02, out: 0.3, hold: true });
     }
   }
+  /** A blocked ball doesn't lie there: their end man comes round the line, bends down and has it. `t`: seconds after the foot. */
+  private picksUp(t: number, got: { hand: [number, number, number] | null; from?: [number, number]; took?: boolean }, foot: [number, number, number]) {
+    const e = this.sim?.byId.get(PICKER), r = this.rigs.get(PICKER), who = this.sim?.byId.get(this.byHand!.blocked!.by);
+    if (!e || !r?.real || !who || t < -0.35) return;
+    got.from ??= [e.x, e.y];
+    // (Until the hand is on it, about where it will be: over the one who gets it.)
+    const [x, y] = blockedBall(PICKED_AT, foot, got.hand ?? [who.x, who.y, 2.3]), d = Math.hypot(x - got.from[0], y - got.from[1]) || 1;
+    // (He stops an arm's length short of it.)
+    const at = comesFor(t, got.from, [x + ((got.from[0] - x) / d) * 0.6, y + ((got.from[1] - y) / d) * 0.6]);
+    Object.assign(e, at, { pose: "run", dir: at.vx || at.vy ? Math.atan2(at.vx, at.vy) : e.dir });
+    if (got.took || t < PICKED_AT - FALL_ON) return;
+    got.took = true;
+    r.take("ctReachIn", "hands", false, false);
+  }
   /** The ball until the foot is on it. */
   private beforeFoot(dt: number, kicker: Rig) {
     const h = this.byHand!;
@@ -6293,10 +6307,14 @@ export class Stage {
       who.show("kkGot", { ground: { x, y, face: who.heading }, in: 0.08, out: 0.3, hold: true });
     }
     if (!h.swung && h.t > FOOT_AT - 0.22) (h.swung = true), this.arena?.kick();
+    if (got) this.picksUp(h.t - FOOT_AT, got, [h.ball[0], h.ball[1], h.kick === "punt" ? 0.31 * kicker.tall : 0.17]);
     if (got?.hand && h.t > FOOT_AT) {
       const [x, y, z] = blockedBall(h.t - FOOT_AT, [h.ball[0], h.ball[1], h.kick === "punt" ? 0.31 * kicker.tall : 0.17], got.hand);
       this.ball.position.set(x - HALF, z, -y);
       this.ball.rotation.set(this.spin * 0.35, kicker.root.rotation.y, 0.5);
+      // (The last bit of the way it comes up into his hands, and there it stays.)
+      const his = got.took ? this.rigs.get(PICKER) : undefined;
+      if (his) this.ball.position.lerp(his.hands, smooth((h.t - FOOT_AT - PICKED_AT) / 0.16 + 1));
       return;
     }
     const now = ballBefore(h.kick, Math.min(h.t, FOOT_AT), { ball: h.ball, center: h.center, tall: kicker.tall, ...(this.tallOf("H") ? { holder: this.tallOf("H") } : {}) });

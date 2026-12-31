@@ -14,6 +14,7 @@ import { closeSeason, keepNight } from "./recap";
 import { followersFrom, isWeek, moreFans, moved } from "./week";
 import { newGear } from "./gear-open";
 import { makeRng, mixSeed } from "@/lib/games/rng";
+import { KICK_BLOCKS } from "@/lib/rebuild/kick-block";
 import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Stage, Step, WorldKit } from "./contract";
 import { animOpen, badgesAfter, birthday, blankBuild, budget, capOf, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
 import { openNorm, overallFor, takeovers } from "./open";
@@ -88,7 +89,7 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
   const age = 17;
   const player: CareerPlayer = {
     id: `me-${seed.toString(36)}`,
-    ...(one ? { sight: true as const, scouts: true as const } : {}),
+    ...(one ? { sight: true as const, scouts: true as const, ...(sport === "nfl" && KICK_BLOCKS.on ? { blk: true as const } : {}) } : {}),
     first: n.first,
     last: n.last,
     ...(n.nick ? { nick: n.nick } : {}),
