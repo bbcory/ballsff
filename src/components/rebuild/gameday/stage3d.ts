@@ -10,7 +10,7 @@
  * In three.js that is X = x − FIELD_W/2, Y = height, Z = −y (downfield is −Z).
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
-import { behind, groupFor, isBig, pairFor, type Spot as GroupSpot } from "./group-td";
+import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot } from "./group-td";
 import { TakeShow } from "./take-show";
 import { TakeReady } from "./take-ready";
 import * as THREE from "three";
@@ -3575,6 +3575,7 @@ export class Stage {
 
   /** Tell the stage what just happened in the play, so bodies react. */
   private judge = 27;
+  private judgeX = 11;
   /** An incomplete pass on its way to the ground. */
   private loose: { p: THREE.Vector3; v: THREE.Vector3 } | null = null;
   /** How fast the ball was going (yards a second) on the last frame it was in the air. */
@@ -4800,7 +4801,7 @@ export class Stage {
       if (arcadeFootball() && this.over > 0.3 && WAIST_UP.has(r.doing)) r.amble = true;
       // (What is left of a catch, a drop or a ball knocked away, on his feet: a moment of it, then he is off. A man on his knees gets up in his own time.)
       if (arcadeFootball() && this.over > 0.8 + (m.seed % 23) / 60 && !r.amble && /^(ct|sw|cv)/.test(r.doing) && r.doing !== "ctKneel" && !LAID_OUT.has(r.doing) && !/Dive|Slide/.test(r.doing)) r.quit();
-      if (r.going && !r.amble && /^(cl|fr|gs)/.test(r.doing)) r.quit();
+      if (r.going && !r.amble && /^(cl|fr|gs)/.test(r.doing) && !(this.group?.of === sim && this.group.done.has(e.id))) r.quit();
       // (A big moment to be glad about: out of getting up and straight into it, as soon as he is on his feet.)
       const eager = arcadeFootball() && r.mood === "stop" && !!r.moment && /^up/.test(r.doing) && r.through > 0.75 && r.upright;
       if (r.doing && !r.amble && !eager) return;
@@ -5031,6 +5032,8 @@ export class Stage {
       const plan = plans(men, { kind: res.kind, yards: res.yards, toGo: this.toGo, td: res.td ? (res.defTd ? "d" : "o") : null, made, hurt: res.target ?? null, n }, (id) => this.home(sim, sim.byId.get(id)!));
       this.ways = { of: res, plan, made, n };
     }
+    // (Told already to be out of the picture of those who celebrate: his way back waits.)
+    if (this.group?.of === sim && this.group.id && this.group.off.has(e.id)) return;
     const { plan, n } = this.ways!;
     if (e.pose === "down" && !r.risen) return;
     if (this.twos.some((p) => p.a === e.id || p.b === e.id)) return;
@@ -5445,50 +5448,83 @@ export class Stage {
   private pair: { a: string; b: string; id: string } | null = null;
   private paired = false;
   /** The whole lot of them with the man who scored (group-td.ts): where each stands and what he does. `from`: when they began. */
-  private group: { of: PlaySim; id: string; spots: GroupSpot[]; from: number; done: Set<string> } | null = null;
+  private group: { of: PlaySim; id: string; spots: GroupSpot[]; from: number; /** Who has begun, and when. */ done: Map<string, number>; /** Everybody else: where each goes to be out of the picture. */ off: Map<string, { x: number; y: number }> } | null = null;
   /** What they have done together in this game already. */
   private readonly shared = new Set<string>();
+  /** Everybody who isn't in it: off out of the picture, or to the side of it. Whatever he is doing: one who had something of his own to finish stood right before them. */
+  private outOfShot(sim: PlaySim) {
+    const g = this.group;
+    if (g?.of !== sim || !g.id || !g.spots[0] || this.over > 11) return;
+    const xs = g.spots.map((q) => q.x), [a, b] = [Math.min(...xs), Math.max(...xs)], mid = { x: (a + b) / 2, y: g.spots[0].y }, way = this.cam.side >= 0 ? 1 : -1, td = sim.result?.defTd ? "d" : "o";
+    for (const e of sim.ents) {
+      const r = this.rigs.get(e.id);
+      if (!r?.real || r.lying || (e.pose === "down" && !r.risen) || g.spots.some((q) => q.id === e.id)) continue;
+      const ours = e.side === td, at = { x: r.spot[0], y: r.spot[1] };
+      let to = g.off.get(e.id);
+      if (!to) g.off.set(e.id, (to = ours ? beside(mid, at, way, (b - a) / 2, g.off.size, FIELD_W) : leaves(mid, at, way, FIELD_W)));
+      // (Something he does standing, right before them: he breaks it off.)
+      if (r.doing && !r.amble && /^(cl|gs|fr)/.test(r.doing) && Math.abs(at.x - mid.x) < (b - a) / 2 + 2 && (at.y - mid.y) * way > -1.5) r.quit();
+      if (r.back?.x !== to.x || r.back.y !== to.y) r.back = ours ? { ...to, lx: mid.x, ly: mid.y, pace: 5.5 } : { ...to, lx: to.x * 2 - mid.x, ly: to.y * 2 - mid.y, pace: 6.5 };
+    }
+  }
   /** True: he is in it, and has nothing else to do. Settled right after the whistle, in place of a dance of his own: the picture is gone again in three to five seconds. */
   private grouped(sim: PlaySim, e: Ent, r: Rig): boolean {
     const td = sim.result?.td ? (sim.result.defTd ? "d" : "o") : null;
-    if (!td || this.ended || this.wild || parkField() || e.side !== td) return false;
+    if (!td || this.ended || this.wild || parkField()) return false;
+    // (The other side is on its way out of the picture: `outOfShot`.)
+    if (e.side !== td) return this.group?.of === sim && !!this.group.id;
     if (this.group?.of !== sim) {
       if (this.paired || this.over < 0.15 || this.over > 2) return false;
       // (One who has picked a celebration of his own in his career does that one.)
       const star = sim.ents.find((x) => x.side === td && this.rigs.get(x.id)?.mood === "td"), o = star && this.rigs.get(star.id);
-      if (!star || !o || this.anims[star.id]?.["td"] || o.lying || (star.pose === "down" && !o.risen)) return false;
+      if (!star || !o || this.anims[star.id]?.["td"]) return false;
+      // (He dived in: the others begin round him, and he is in it as soon as he is up.)
+      const flat = o.lying || (star.pose === "down" && !o.risen);
+      if (flat && this.over < 0.7) return false;
       const fan = (x: Ent, k: Rig) => ({ id: x.id, x: k.spot[0], y: k.spot[1], wt: k.about(x).wt });
       const free = sim.ents.flatMap((x) => { const k = this.rigs.get(x.id); return x !== star && x.side === td && k?.real && (x.pose !== "down" || k.risen) && !k.lying ? [fan(x, k)] : []; });
       // (He runs out a step or two: it is where he comes to stand. And it is looked at from the back of the end zone, once the picture has swung round.)
       const on = Math.min(1, 2.5 / (Math.hypot(star.vx, star.vy) * 0.35 || 1)) * 0.35 * Math.exp(-this.over * 2), him = fan(star, o), way = this.cam.side >= 0 ? 1 : -1;
       [him.x, him.y] = [clamp(him.x + star.vx * on, 1, FIELD_W - 1), him.y + star.vy * on];
+      // (Flat on the grass he is where his body is: that is yards from where he left his feet, and there he gets up.)
+      const lies = flat ? o.hipsAt() : null;
+      if (lies) [him.x, him.y] = [clamp(lies.x, 1, FIELD_W - 1), lies.y];
       const [seed, n, look] = [o.about(star).seed, this.when(sim, o), { x: him.x, y: him.y + way * 10 }], heavy = clamp((Math.max(him.wt, ...free.map((m) => m.wt)) - 240) / 90, 0, 1) * 0.14;
-      const duo = Object.fromEntries(Object.entries(DUO).map(([k, [near, side]]) => [k, [(near + 0.04 + heavy) * o.tall, side * 2 * o.tall] as const]));
+      // (Hands or chests that meet: only with one who is beside him already, or they don't find each other before the picture is gone.)
+      const beside = !flat && free.some((m) => Math.hypot(m.x - him.x, m.y - him.y) < 3.2);
+      const duo = Object.fromEntries(Object.entries(DUO).filter(([, [near]]) => beside || near >= 0.8).map(([k, [near, side]]) => [k, [(near + 0.04 + heavy) * (flat ? 1.35 : 1) * o.tall, side * 2 * o.tall] as const]));
       const g = (isBig(sim.result!.yards, td === "d", seed, n) ? groupFor(him, free, look, FIELD_W, seed, n, this.shared) : null) ?? pairFor(him, free, look, FIELD_W, seed, n, duo, this.shared);
       this.paired = !!g;
-      this.group = { of: sim, id: g?.id ?? "", spots: g?.spots ?? [], from: -1, done: new Set() };
+      this.group = { of: sim, id: g?.id ?? "", spots: g?.spots ?? [], from: -1, done: new Map(), off: new Map() };
       if (g) this.shared.add(g.id);
     }
-    const g = this.group, me = g.spots.find((q) => q.id === e.id);
-    if (!me && g.id) {
-      // (The rest of them look on from behind: standing round him they stood in front of it all, one right between two of them.)
-      const star = g.spots[0]!, rest = sim.ents.filter((x) => x.side === td && !g.spots.some((q) => q.id === x.id)), at = behind(star, this.cam.side >= 0 ? 0 : Math.PI, rest.indexOf(e), rest.length, FIELD_W);
-      if (r.back?.x !== at.x || r.back.y !== at.y) r.back = { ...at, lx: star.x, ly: star.y, pace: 5 };
+    const g = this.group;
+    // (Two who don't find each other in time dance a stride apart instead: that can begin alone.)
+    if (g.from < 0 && g.spots.length === 2 && this.over > 1.3 && (DUO[g.id]?.[0] ?? 1) < 0.8) {
+      const [p, q] = g.spots as [GroupSpot, GroupSpot], [k, l] = [this.rigs.get(p.id)!, this.rigs.get(q.id)!], fan = (c: Rig, id: string) => ({ id, x: c.spot[0], y: c.spot[1], wt: 230 });
+      const apart = Object.fromEntries(Object.entries(DUO).filter(([, [near]]) => near >= 0.8).map(([id, [near, side]]) => [id, [(near + 0.1) * k.tall, side * 2 * k.tall] as const]));
+      const next = pairFor(fan(k, p.id), [fan(l, q.id)], { x: k.spot[0], y: k.spot[1] + (this.cam.side >= 0 ? 10 : -10) }, FIELD_W, k.about(sim.byId.get(p.id)!).seed, this.when(sim, k), apart, this.shared);
+      if (next) (g.id = next.id), (g.spots = next.spots), this.shared.add(next.id);
     }
-    // (Two who don't find each other: each is glad for himself.)
-    if (g.from < 0 && g.spots.length === 2 && this.over > 3) (g.spots = []), (g.id = "");
+    if (g.from < 0 && g.spots.length === 2 && this.over > 2.2) (g.spots = []), (g.id = "");
+    const me = g.spots.find((q) => q.id === e.id);
     if (!me || !g.id || this.over > 11) return false;
     if (r.mood) r.mood = null;
     if (g.done.has(e.id)) return g.from >= 0 && this.over - g.from < 6;
     if (r.doing && !r.amble && /^(cl|gs|fr)/.test(r.doing)) r.quit();
     r.back = { x: me.x, y: me.y, lx: me.x + Math.sin(me.face) * 9, ly: me.y + Math.cos(me.face) * 9, pace: 8.5 };
-    const two = g.spots.length === 2, near = two ? 0.42 : 0.7;
+    // (Hands or chests meet: then both have to be there. All the others can begin alone.)
+    const two = g.spots.length === 2 && (DUO[g.id]?.[0] ?? 1) < 0.8, near = two ? 0.42 : 0.7;
     const there = (q: GroupSpot) => { const k = this.rigs.get(q.id); return !!k && (!k.doing || k.amble) && Math.hypot(k.spot[0] - q.x, k.spot[1] - q.y) < near && Math.abs(turn(k.heading, q.face)) < (two ? 0.3 : 0.6); };
-    // (All of them; or, a second and a half after the whistle, he and whoever is there: one who is late joins in when he comes. Two do it together or not at all.)
-    if (g.from < 0 && (g.spots.every(there) || (!two && this.over > 1.5 && there(g.spots[0]!) && g.spots.filter(there).length > 1))) g.from = this.over;
+    // (He begins as soon as he stands and one of them is there, a second after the whistle by himself: whoever is late joins in when he comes. A ranked game shows it for 2.6 seconds, a career for three.)
+    const down = !two && ((k, x) => !!k && !!x && (k.lying || x.pose === "down") && !there(g.spots[0]!))(this.rigs.get(g.spots[0]!.id), sim.byId.get(g.spots[0]!.id));
+    if (g.from < 0 && (g.spots.every(there) || (down && this.over > 0.9 && g.spots.some(there)) || (!two && there(g.spots[0]!) && (this.over > 1 || g.spots.filter(there).length > 1)))) g.from = this.over;
     if (g.from < 0 || this.over < g.from + me.late || (!two && !there(me))) return true;
-    g.done.add(e.id);
-    r.show(me.move, { in: 0.2, out: 0.35, ground: two ? { x: me.x, y: me.y, face: me.face } : { x: r.spot[0], y: r.spot[1], face: me.face } });
+    g.done.set(e.id, this.over);
+    // (Where he stands is where he stays: still on his way for the last foot of it, his feet broke it off again.)
+    [r.back, r.going] = [{ x: r.spot[0], y: r.spot[1], lx: r.spot[0] + Math.sin(me.face) * 9, ly: r.spot[1] + Math.cos(me.face) * 9, pace: 4 }, false];
+    const longer = g.id === "photo" ? { secs: lengthOf(me.move as FootballMove) - PHOTO.still + PHOTO.still / PHOTO.rate + PHOTO.hold } : {};
+    r.show(me.move, { in: 0.2, out: 0.35, ...longer, ground: two ? { x: me.x, y: me.y, face: me.face } : { x: r.spot[0], y: r.spot[1], face: me.face } });
     return true;
   }
   /** Career: the last whistle is being seen (last-whistle.ts), and who does something together in it. */
@@ -6232,6 +6268,12 @@ export class Stage {
   private fenced = 0;
   private atFence: { x: number } | null = null;
   aim(want: CamWant, dt: number, snap = false) {
+    // (A touchdown they are glad about together: in on them, from the front. Not when it is a cut: that is the next down already, and the shot would hang in here.)
+    const g = this.group;
+    if (g && g.id && !snap && g.of === this.sim && g.of.result && !this.ended) {
+      const tall = this.rigs.get(g.spots[0]!.id)?.tall ?? 2;
+      want = { ...want, ...shotOf(g.spots, tall, this.camera.fov, this.camera.aspect), ahead: 0, speed: 5, rate: 3.4, orbit: Math.PI + Math.sin(this.over * 0.9) * 0.1 };
+    }
     // (The Lot: off to the fence, up it and a flip off it. The camera goes with him: fence-cam.ts.)
     let at: ReturnType<Rig["hipsAt"]> = null;
     if (parkField()) for (const r of this.rigs.values()) if (r.wild || r.doing === "clFence") at = r.hipsAt();
@@ -6493,7 +6535,11 @@ export class Stage {
     // The back judge stands deep, off to one side of the middle.
     // (He backs up when the ball comes his way, so he's never standing in front of a catch.)
     this.judge = ease(this.judge, Math.min(Math.max(27, (sim.ball.air?.y1 ?? (sim.phase === "pre" ? 0 : sim.ball.y)) + 10), 108 - sim.o.los), dt * 3);
-    r0.position.set(11, 0, -this.judge);
+    // (He doesn't stand before the men who celebrate either: off to the side.)
+    const glad = this.group?.of === sim && this.group.id && sim.result ? this.group.spots[0] : undefined, off = glad ? glad.x - HALF + (glad.x - HALF > 4 ? -13 : 13) : 11;
+    this.judgeX = ease(this.judgeX, off, dt * 4);
+    r0.position.set(this.judgeX, 0, -this.judge);
+    this.arena?.clearBefore?.(glad ? Math.max(0, this.cam.back - 0.6) : 0);
     r0.rotation.y = Math.PI;
     r1.position.set(-HALF - 1.4, 0, -0.2);
     r1.rotation.y = -Math.PI / 2;
@@ -6567,6 +6613,9 @@ export class Stage {
     if (this.real) this.exchange(sim);
 
     // Players.
+    this.outOfShot(sim);
+    // (The team photo: they hold still for it.)
+    if (this.group?.id === "photo" && this.group.of === sim) for (const q of this.group.spots) { const at = this.group.done.get(q.id), r = this.rigs.get(q.id); if (at !== undefined && r?.doing === q.move) r.seek(clamp(posed(this.over - at) / lengthOf(q.move as FootballMove), 0, 1)); }
     const party = !!sim.result?.td;
     const partySide = sim.result?.defTd ? "d" : "o";
     const steps = this.crowd(sim, dt, o.me);

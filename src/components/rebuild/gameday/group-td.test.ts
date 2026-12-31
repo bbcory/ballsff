@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APART, behind, COMES, type Fan, GROUPS, groupFor, isBig, pairFor } from "./group-td";
+import { APART, beside, COMES, groupFor, GROUPS, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Fan } from "./group-td";
 
 const fan = (id: string, x: number, y: number, wt = 215): Fan => ({ id, x, y, wt });
 const some = (n: number) => { let s = 7 + n * 31; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); return { star: fan("s", 1 + r() * 51, 101 + r() * 8), mates: Array.from({ length: 6 }, (_, i) => fan(`m${i}`, r() * 53, 92 + r() * 17, 180 + r() * 150)) }; };
@@ -13,9 +13,15 @@ describe("a touchdown together", () => {
       g!.spots.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(APART - 1e-9));
     });
   });
-  it("the rest stand behind, clear of the group and of each other", () => {
-    const rest = Array.from({ length: 6 }, (_, i) => behind({ x: 26, y: 104 }, Math.PI, i, 6, 53.3));
-    rest.forEach((a, i) => { expect(a.y).toBeGreaterThan(106.5); rest.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(APART)); });
+  it("the rest stand beside, clear of the group and of each other, and nobody crosses before it", () => {
+    for (const way of [1, -1]) {
+      const rest = Array.from({ length: 8 }, (_, i) => beside({ x: 26, y: 104 }, { x: 22 + i * 1.3, y: 104 + ((i % 3) - 1) * 2 }, way, 3.5, i, 53.3));
+      for (const [i, a] of rest.entries()) {
+        expect(Math.abs(a.x - 26) > 3.5 + APART || (a.y - 104) * way < -4).toBe(true);
+        expect((a.y - 104) * way).toBeLessThan(0);
+        for (const b of rest.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(1);
+      }
+    }
   });
   it("each of the five comes up, never the one before again", () => {
     expect(new Set(all.map((o) => o.g!.id)).size).toBe(GROUPS.length);
@@ -47,5 +53,30 @@ const many = some(3), near = many.mates.map((m, i) => ({ ...m, x: many.star.x + 
   it("their ways to it don't cross", () => {
     const side = (a: Fan, b: { x: number; y: number }, c: { x: number; y: number }) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
     for (const { mates, g } of all) { const w = g!.spots.slice(1).map((s) => [mates.find((m) => m.id === s.id)!, s] as const); w.forEach(([p, q], i) => w.slice(i + 1).forEach(([r, t]) => expect(side(p, q, r) * side(p, q, t) < 0 && side(r, t, p) * side(r, t, q) < 0).toBe(false))); }
+  });
+});
+
+describe("the picture of them", () => {
+  const row = (n: number) => Array.from({ length: n }, (_, i) => ({ x: 26 + (i - (n - 1) / 2) * 1.6, y: 104 }));
+  it("is near enough that a man is about half as high as it, and all of them are in it", () => {
+    for (const n of [2, 3, 5]) {
+      const s = shotOf(row(n), 2.1, 50, 844 / 390), high = 2 * Math.tan((50 * Math.PI) / 360) * s.back, across = (n - 1) * 1.6;
+      expect(2.1 / high).toBeGreaterThan(0.4);
+      expect(2.1 / high).toBeLessThan(0.56);
+      expect((high * 844) / 390).toBeGreaterThan(across + 1.6);
+      expect(s.fx).toBeCloseTo(26);
+    }
+  });
+  it("has nobody of the other side in front of them", () => {
+    for (const way of [1, -1]) for (const [x, y] of [[26, 104 + way * 2], [24, 104], [29, 104 - way], [27, 104 - way * 5]] as const) {
+      const to = leaves({ x: 26, y: 104 }, { x, y }, way, 53.3);
+      expect(Math.abs(to.x - 26) > 9 || (to.y - 104) * way < -10).toBe(true);
+    }
+  });
+  it("holds still for the photo, and goes on after it", () => {
+    const at = PHOTO.still / PHOTO.rate;
+    expect(posed(at + 0.05)).toBe(posed(at + PHOTO.hold - 0.05));
+    expect(posed(at + PHOTO.hold + 0.2)).toBeCloseTo(PHOTO.still + 0.2);
+    for (let t = 0; t < 3; t += 0.02) expect(posed(t + 0.02)).toBeGreaterThanOrEqual(posed(t));
   });
 });
