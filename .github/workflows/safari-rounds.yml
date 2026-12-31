@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: split, version: hoops, n: 1, start: hoops, sport: nba, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 13953561daef1dadf968bf7411c528daa94258d4, sha3: 686943b7d3000d1d96f99c070406d3392b94a58c, sha4: 2406c8e170fd4f37f62dbc10a453db59afb5a744 }
+          - { kind: qb, version: quick2, n: 1, sha: e33659c8b983a86299db283097330c68023a00bb }
+          - { kind: board, version: quick2, n: 1, sha: e33659c8b983a86299db283097330c68023a00bb }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -147,6 +148,15 @@ jobs:
           set +e
           R="$RUNNER_TEMP"
           bun tool/scripts/crash-rounds/qb.ts "$R/built/career" "$GITHUB_WORKSPACE/app/public" "$R/shots/qb" 2>&1 | tee -a "$R/tour.log"
+      - name: School board
+        if: matrix.kind == 'board'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          R="$RUNNER_TEMP"
+          bun tool/scripts/crash-rounds/board.ts "$R/built/career" "$GITHUB_WORKSPACE/app/public" "$R/shots/board" 2>&1 | tee -a "$R/tour.log"
       # An old save from live (sha) opened and played on the new one (sha2): a short look for a small update.
       - name: Old save
         if: matrix.kind == 'oldsave'
