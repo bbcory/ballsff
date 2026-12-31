@@ -1,6 +1,8 @@
 /**
  * Career · what gets written about what he just did, off his own numbers (the story's own fan posts ask for a grade a simmed game almost never
  * reaches: in 338 pro football games there wasn't one). And when he is hurt or traded, two or three people who know him write.
+ * From his fourth pro season on his agent and his parent write too, where the story had all but stopped letting them: after a
+ * season, after an honor, when he is hurt.
  * New look only; nothing when the story is off. At most two a week, and no sentence twice in a season. It changes nothing but the phone.
  */
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -90,11 +92,16 @@ export const FEED: Record<"nba" | "nfl", Record<Night, readonly string[]>> = {
   },
 };
 
-type Who = Extract<Role, "parent" | "friend" | "teammate">;
+type Who = Extract<Role, "parent" | "friend" | "teammate" | "agent">;
 /** (The parent is Mom or Dad: nothing here says which.) */
 export const PEOPLE: Record<"injury" | "trade", Record<Who, readonly string[]>> = {
   injury: {
-    parent: ["Hey. I heard. You don't have to be tough on the phone with me, okay? How bad is it?", "Call me when they're done poking at you. I don't care what time it is. Have you eaten?"],
+    parent: ["Hey. I heard. You don't have to be tough on the phone with me, okay? How bad is it?", "Call me when they're done poking at you. I don't care what time it is. Have you eaten?",
+      "I know that voice. You used it when you were six and swore your arm was fine. Is it fine?",
+      "I've got a bag packed. Say the word and I'm there. Say don't, and I'll pretend it isn't packed.",
+      "Do what the trainers tell you. All of it. Not just the half that's fun.",
+    ],
+    agent: ["Don't read anything tonight. I'll read it. Your job is ice and sleep, mine is everybody else."],
     friend: ["ok i just heard. are you ok?? what did they say?? actually don't tell me if it popped", "i'm coming over with food and the worst movie i can find. you're hurt, you don't get a vote"],
     teammate: ["Don't worry about us. Get it right, we'll hold your spot.", "Your stuff's still in your locker. I only took one thing. Get better and find out what."],
   },
@@ -102,13 +109,32 @@ export const PEOPLE: Record<"injury" | "trade", Record<Who, readonly string[]>> 
     parent: ["I just saw it on TV. Are you okay? Where are you sleeping tonight?", "New town, new people. You've started over before and you were fine. Call me when you land."],
     friend: ["TRADED?? ok i looked it up. they have good tacos there. you're gonna be fine", "so do i have to buy a new shirt now or can i just cross out the old name"],
     teammate: ["Welcome. I'll show you where everything is. First thing, don't take the end locker.", "Heard you're coming. Bring your own towel. Trust me on that."],
+    agent: [],
   },
+};
+
+/** For a man in his fourth pro season or later: a season has ended, or he has been given something. */
+export const VETERAN: Record<"offseason" | "honor", Partial<Record<Who, readonly string[]>>> = {
+  offseason: {
+    parent: [
+      "Another year done. Come home before your room turns all the way into my craft room.",
+      "I still get nervous every single game. I thought that would wear off by now. It hasn't, so don't go thinking I'm used to you.",
+    ],
+    agent: [
+      "Season's in the books. Take two weeks and don't answer anybody, me included. Okay, answer me.",
+      "A shoe company asked what you're like away from the game. I said quiet. Please be quiet until Friday.",
+      "I read every word they wrote about you this year so you don't have to. Some of it was even spelled right.",
+    ],
+  },
+  honor: { agent: ["My phone's been going since this morning. Enjoy it for one whole day before I ruin it with business."] },
 };
 
 export interface PostsKept {
   season: number;
   /** Sentences already used this season. */
   said: string[];
+  /** What the people who know him have written, kept from season to season: no line again until all of theirs have been used. */
+  people?: string[];
   week: string;
   n: number;
   /** He has done his first (a touchdown, a twenty-point night), or the career was already under way when this began. */
@@ -133,6 +159,7 @@ export function posted(before: CareerSave, after: CareerSave, now: StoryNow, fac
   const was = st.posts;
   const played = before.facts.some((f) => f.k === "game.win" || f.k === "game.loss");
   const kept: PostsKept = was && was.season === now.season ? { ...was, said: [...was.said] } : { season: now.season, said: [], week: "", n: 0, ...(was?.firsted || (!was && played) ? { firsted: true } : {}) };
+  let people = [...(was?.people ?? [])];
   const week = weekOf(now.when);
   if (kept.week !== week) ((kept.week = week), (kept.n = 0));
   const rng = makeRng(mixSeed(after.seed, `post${st.step}`));
@@ -144,21 +171,47 @@ export function posted(before: CareerSave, after: CareerSave, now: StoryNow, fac
   const hurt = facts.some((f) => f.k === "injury");
   const sent = facts.some((f) => f.k === "trade") && !facts.some((f) => f.k === "draft.pick") && now.stage === "pro";
   const cause = sent ? "trade" : hurt ? "injury" : null;
+  const drafted = before.facts.find((f) => f.k === "draft.pick" || f.k === "draft.undrafted");
+  const veteran = now.stage === "pro" && !!drafted && now.season - drafted.s >= 3;
+  const honored = veteran && facts.some((f) => ["mvp", "allstar", "allpro", "award", "title"].includes(f.k));
+  const ended = veteran && facts.some((f) => f.k === "season.over");
+  /** One of them writes a line of theirs he hasn't had; when they have used all of theirs, round again. */
+  const write = (who: Who, lines: readonly string[], id: string, name: string): boolean => {
+    let open = lines.filter((t) => !people.includes(t));
+    if (!open.length) ((people = people.filter((t) => !lines.includes(t))), (open = [...lines]));
+    const line = fresh(open)[0];
+    const t = line && fill(line, after, at);
+    if (!line || !t) return false;
+    kept.said.push(line);
+    people.push(line);
+    out.push({ id, kind: "text", from: who, name, at: st.step, when: now.when, beats: [{ who, name, t }], read: true });
+    return true;
+  };
   if (cause && kept.n < 2) {
     const cast = castOf(st, now);
     const many = 2 + (rng.next() < 0.5 ? 1 : 0);
     let got = 0;
-    for (const who of rng.shuffle<Who>(["parent", "friend", "teammate"])) {
-      if (got >= many || !cast[who]) continue;
-      const line = fresh(PEOPLE[cause][who])[0];
-      const t = line && fill(line, after, at);
-      if (!line || !t) continue;
-      kept.said.push(line);
-      out.push({ id: `post.${cause}.${who}`, kind: "text", from: who, name: cast[who], at: st.step, when: now.when, beats: [{ who, name: cast[who], t }], read: true });
-      got++;
+    for (const who of rng.shuffle<Who>(["parent", "friend", "teammate", ...(veteran && cause === "injury" ? (["agent"] as const) : [])])) {
+      const lines = PEOPLE[cause][who];
+      if (got >= many || !cast[who] || !lines.length) continue;
+      if (write(who, lines, `post.${cause}.${who}`, cast[who])) got++;
     }
     if (got) kept.n++;
+  } else if ((honored || ended) && kept.n < 2) {
+    const cast = castOf(st, now);
+    const of = honored ? "honor" : "offseason";
+    // (Whoever has more left to say goes first, so both are heard and nothing comes round early.)
+    const left = (w: Who) => (VETERAN[of][w] ?? []).filter((t) => !people.includes(t)).length;
+    for (const who of rng.shuffle<Who>(["parent", "agent"]).sort((x, y) => left(y) - left(x))) {
+      const lines = VETERAN[of][who];
+      if (!lines?.length || !cast[who]) continue;
+      if (write(who, lines, `post.${of}.${who}`, cast[who])) {
+        kept.n++;
+        break;
+      }
+    }
   }
+  if (people.length) kept.people = people;
 
   // The night itself: fans, unless the story already had them talking after this one.
   const told = st.queue.some((q) => q.kind === "feed" && q.at === st.step) || st.log.some((q) => q.kind === "feed" && q.at === st.step);
