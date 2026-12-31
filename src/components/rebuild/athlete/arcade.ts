@@ -2003,7 +2003,7 @@ export function makeArcade(
     }
     if (level < 2 && combed) sweep(g, skull, map, h, level, l.seed % 97, band);
     if (h.locks && /hang|ribbon|tails/.test(h.locks.go)) falls(g, skull, map, h, level, l.seed % 97, band);
-    else if (h.locks) locks(g, skull, { map, level, seed: l.seed, band }, h.locks.twist ? h : { ...h, pat: "rows" });
+    else if (h.locks) locks(g, skull, { map, level, seed: l.seed, band, under: !!own?.hat }, h.locks.twist ? h : { ...h, pat: "rows" });
   } else if (lid && /hang|ribbon|tails/.test(map.h.locks?.go ?? "")) {
     // Long locks come out from under the helmet.
     g.mode = "hair";

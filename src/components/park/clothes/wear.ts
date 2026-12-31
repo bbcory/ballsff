@@ -482,6 +482,8 @@ const tuckUnder = (kind: string) => (sk: Skull) => {
   // (A brim that goes all the way round has hair near its edge everywhere: there it stays flat until well below it.)
   const past = kind === "bucket" || tied(kind) ? 0.16 : snug(kind) ? 0.06 : null;
   const edge = past !== null ? Array.from({ length: 48 }, (_, i) => downTo(sk, (i / 48) * Math.PI * 2, rim(kind, (i / 48) * Math.PI * 2)) + past) : null;
+  // (In the new look nothing sticks out over his forehead from under a hat: in front it lies flat.)
+  const flat = arcadeOn() && (kind === "cap" || kind === "capback" || kind === "beanie" || kind === "bucket");
   return (x: number, y: number, z: number): V3 => {
     const d = [x - HC[0], y - HC[1], z - HC[2]] as const;
     const r = Math.hypot(...d);
@@ -489,7 +491,7 @@ const tuckUnder = (kind: string) => (sk: Skull) => {
     const az = Math.atan2(d[0], d[2]);
     const el = Math.acos(clamp(d[1] / r, -1, 1));
     const below = edge ? Math.max(0, el - edge[((Math.round((az / (Math.PI * 2)) * 48) % 48) + 48) % 48]!) * r * 0.7 : Math.max(0, rim(kind, az) - 0.002 - y) * 1.15;
-    const most = sk.at(az, el) + 0.0028 + below;
+    const most = sk.at(az, el) + 0.0028 + below * (flat && d[1] > -0.02 ? 1 - smooth((Math.cos(az) - 0.25) / 0.35) : 1);
     if (r <= most) return [x, y, z];
     const k = most / r;
     return [HC[0] + d[0] * k, HC[1] + d[1] * k, HC[2] + d[2] * k];
