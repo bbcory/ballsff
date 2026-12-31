@@ -3,6 +3,7 @@
  * next to Franchise inside Rebuild and shares its look. The screens are rebuild/app/hub.tsx; this is what runs under them.
  */
 import { gameBack, gameStart } from "@/components/rebuild/start";
+import { leaveFirstPlay } from "@/lib/rebuild/first-play";
 import { soloStart } from "@/components/rebuild/start/plain";
 import { teamOf } from "./parts";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -115,7 +116,7 @@ export function useGameday({ sport: want, onSport, onTab }: { sport?: string | u
             }}
           />
         )}
-        {start && start.kind !== "search" && <Solo start={start} onClose={() => gameBack(() => setStart(null))} onPractice={() => {
+        {start && start.kind !== "search" && <Solo start={start} onClose={() => (leaveFirstPlay(), gameBack(() => setStart(null)))} onPractice={() => {
               const team = app.teams[start.sport];
               if (team === undefined) return setStart(null);
               gameStart(soloStart(start.sport, { ...teamOf(start.sport, team)!, name: teamOf(start.sport, team)!.nick }, "Practice"), () => setStart({ kind: "practice", sport: start.sport, team }));

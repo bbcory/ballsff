@@ -47,6 +47,7 @@ import { useOpening } from "./pregame/opening";
 import { has } from "../athlete/packs";
 import { small } from "@/components/rebuild/gameday/small";
 import { stageKept } from "@/components/rebuild/gameday/stage-kept";
+import { first, skipFirstPlay, stillTeaching, thumbMoved, waitsForHim } from "@/lib/rebuild/first-play";
 import { pullOf, type PullState, pushOf, thumbAt, THUMBS, thumbsToTell } from "@/components/rebuild/gameday/passer-thumbs";
 import { readFor } from "@/components/rebuild/gameday/read-time";
 
@@ -547,11 +548,15 @@ export function PlayField({
   const coached = useRef<PlaySim | null>(null);
   /** His first dropbacks with a half of the picture for each thumb (passer-thumbs.ts): said over the field. */
   const [halves, setHalves] = useState(false);
+  /** Somebody's very first game: nobody comes until his thumb has moved (lib/rebuild/first-play.ts). */
+  const [waiting, setWaiting] = useState(false);
   /** He has brought his pull back to where it began: letting go now throws nothing. */
   const [calledOff, setCalledOff] = useState(false);
   const halvesOf = useRef<PlaySim | null>(null);
   useEffect(() => {
     if (phase !== "live") return setHalves(false);
+    // (His very first game: the two lessons stand there until he has done both.)
+    if (sim && stillTeaching() && !throws && !park && halved(sim)) return setHalves(true);
     if (!sim || halvesOf.current === sim || throws || park || !halved(sim) || !thumbsToTell()) return;
     halvesOf.current = sim;
     setHalves(true);
@@ -855,7 +860,9 @@ export function PlayField({
       fx.current.freeze = Math.max(0, fx.current.freeze - dt);
       if (fx.current.koIn > 0 && (fx.current.koIn -= dt) <= 0) fx.current.freeze = 0.1;
       // A solo game stops while the pause menu is up. (The catch is never slowed down: it has to play the same online.)
-      const held = (isPaused() || !upSaid.current || making()) && !cb.current.human;
+      const waits = first.on && waitsForHim(performance.now(), s.phase === "live" && halved(s));
+      if (first.on) setWaiting(waits);
+      const held = (isPaused() || !upSaid.current || making() || waits) && !cb.current.human;
       acc += fx.current.freeze > 0 || held ? 0 : dt * (fx.current.slow > 0 ? 0.35 : s.arc && cb.current.career?.idle?.() ? 1.5 : 1);
       const onD = cb.current.side === "d";
       if (((onD && !cb.current.human) || cb.current.career?.job === "skill") && s.phase === "pre") {
@@ -1343,9 +1350,14 @@ export function PlayField({
   /** He is the passer and the picture is halved for his thumbs. */
   const halved = (s: PlaySim) => THUMBS.halves && s.arc && cb.current.side === "o" && !cb.current.human && !cb.current.pair && (!cb.current.career || cb.current.career.job === "qb") && !inDuel(s);
   /** His left thumb, wherever it is: the stick moves with it. */
+  const movedHim = () => {
+    first.moved = true;
+    thumbMoved();
+  };
   const walked = (dx: number, dy: number) => {
     const s = simRef.current;
     setStick([dx, dy]);
+    if (dx || dy) movedHim();
     if (s?.phase === "live") s.moveQb(dx, -dy);
     else if (s?.phase === "run" && ballMine(s)) s.steerDir(dx, -dy);
   };
@@ -1409,7 +1421,7 @@ export function PlayField({
       const d = Math.hypot(r.x - wx, r.y - wy);
       if (d < bd) [best, bd, depth] = [r.id, d, Math.hypot(r.x - s.qb.x, r.y - s.qb.y)];
     }
-    if (best) s.throwTo(best, 0, [0, 0], bullet.current ? "bullet" : depth > 18 ? "lob" : "touch");
+    if (best) (first.threw = true), thumbMoved(), s.throwTo(best, 0, [0, 0], bullet.current ? "bullet" : depth > 18 ? "lob" : "touch");
   };
   const onUp = (e: PEvent) => {
     const s = simRef.current;
@@ -1458,7 +1470,7 @@ export function PlayField({
       if (s.phase !== "live") return;
       const aim = aimOf(s, { ...t, cx: px, cy: py });
       // Only a real pull throws. Never a tap, never a drag that ended in the dead zone or while he was running.
-      if (aim && !t.running) s.throwAt(aim.rawX, aim.rawY, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000, freeAim.current ? 1 : 0);
+      if (aim && !t.running) (first.threw = true), thumbMoved(), s.throwAt(aim.rawX, aim.rawY, bullet.current ? "bullet" : "lob", (now - t.dragAt) / 1000, freeAim.current ? 1 : 0);
       else if (!t.running && cb.current.tap !== "off" && now - t.at < 300 && Math.hypot(px - t.x, py - t.y) < 10) {
         tapThrow(s, t.x, t.y);
       }
@@ -1519,6 +1531,7 @@ export function PlayField({
     const m = Math.hypot(dx, dy);
     if (m > 1) [dx, dy] = [dx / m, dy / m];
     setStick([dx, dy]);
+    if (dx || dy) movedHim();
     if (cb.current.side === "d") s?.moveDef(-dx, dy);
     else if (s && myFeet(s)) s.moveMe(dx, -dy);
     else if (s?.phase === "live") s.moveQb(dx, -dy);
@@ -1586,7 +1599,7 @@ export function PlayField({
   const round = "pointer-events-auto flex items-center justify-center rounded-full font-display leading-none active:scale-95";
 
   return (
-    <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden" data-opening={intro.on || undefined} onPointerDownCapture={() => (unlockGameSound(), intro.touched())}>
+    <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden" data-opening={intro.on || undefined} onPointerDownCapture={(e) => (unlockGameSound(), intro.touched(), (e.target as Element).closest("button") && thumbMoved())}>
       {intro.layer}
       {use3d && <canvas ref={glCanvas} className="absolute inset-0 block h-full w-full" />}
       <canvas ref={canvas} className="relative block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
@@ -1607,11 +1620,16 @@ export function PlayField({
       {calledOff && phase === "live" && !locked && (
         <div className="pointer-events-none absolute left-3/4 top-[34%] z-10 -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">Let go: no throw</div>
       )}
+      {waiting && !locked && (
+        <button type="button" onClick={() => (skipFirstPlay(), setWaiting(false), setHalves(false))} className="absolute left-1/2 top-[88px] z-20 min-h-11 -translate-x-1/2 rounded-full border border-border bg-background/85 px-5 text-sm font-bold">
+          Skip
+        </button>
+      )}
       {halves && !locked && (
         <div className="pointer-events-none absolute inset-0 z-10 grid grid-cols-2 items-center text-center" aria-live="polite">
           <span className="h-full border-r-2 border-dashed border-foreground/40" />
           <span />
-          <span className="absolute left-1/4 top-[58%] -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">This side moves you</span>
+          {!first.moved && <span className="absolute left-1/4 top-[58%] -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">{first.on ? "Drag here to move" : "This side moves you"}</span>}
           <span className="absolute left-3/4 top-[58%] -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">{arc ? "Pull back here, let go to throw" : "Pull back here to throw"}</span>
         </div>
       )}

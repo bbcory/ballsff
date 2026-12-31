@@ -46,6 +46,7 @@ import { actFor, canMove, canScreen, coming, cutWay, finishing, glassSoon, KEEP,
 import { isPast } from "@/lib/rebuild/nba/play/ahead";
 import { clockRule, lessonOf } from "./teach";
 import { ThumbHelp, type ThumbHelpHandle } from "./thumb-help";
+import { first, skipFirstPlay, thumbMoved, waitsForHim } from "@/lib/rebuild/first-play";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
 import { HoopHearing } from "../../gameday/audio/play";
 import { crowdBed, hoopSfx, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
@@ -456,6 +457,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const swipe = useRef<{ id: number; x: number; y: number; read: SwipeReader } | null>(null);
   /** The ring, the lessons and the names of the moves (thumb-help.tsx). `moved` = when he last asked for a move. */
   const help = useRef<ThumbHelpHandle>(null);
+  const waitingRef = useRef(false);
   const moved = useRef(-9999);
   /** Park's B: the last move of his, until he has got past the man it was made on. */
   const got = useRef<{ n: number; h: number; d: number } | null>(null);
@@ -671,6 +673,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const clean = arcade && five;
   const swipes = clean && prefs.moves === "swipe";
   const [hand, setHand] = useState(false);
+  // Somebody's very first game: the other five wait for his thumb (lib/rebuild/first-play.ts). Never online.
+  const [waiting, setWaiting] = useState(false);
   useEffect(() => {
     if (!hand) return;
     const t = setTimeout(() => setHand(false), 5000);
@@ -1037,7 +1041,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           const k = keys.current;
           pointRef.current((k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0), (k.has("s") || k.has("arrowdown") ? 1 : 0) - (k.has("w") || k.has("arrowup") ? 1 : 0));
         }
-        acc = now < hold.current ? 0 : acc + dt;
+        if (first.on && keys.current.size) thumbMoved();
+        const waits = open === "game" && waitsForHim(now, !!c && s.phase === "live" && s.ball.state === "held" && s.ball.holder === s.ctrl[0]);
+        waitingRef.current = waits;
+        setWaiting(waits);
+        acc = now < hold.current || waits ? 0 : acc + dt;
         let n = 0;
         while (acc >= STEP && n++ < 6) {
           s.step();
@@ -1129,7 +1137,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       }
       const man = s.ents[mateIs.current], over = man && mateAt.current ? c?.project(man.x, man.y, man.pl.ht / 12 - 0.4) : null;
       if (over && mateAt.current) mateAt.current.style.transform = `translate(${over[0].toFixed(0)}px, ${Math.max(20, over[1]).toFixed(0)}px) translate(-50%, -100%)`;
-      if (s.arc && c) help.current?.frame(s, me, roleOf(s, me, !!onlineRef.current?.career), c, now);
+      if (s.arc && c) help.current?.frame(s, me, roleOf(s, me, !!onlineRef.current?.career), c, now, waitingRef.current);
       // The shot meter beside him: fills while SHOOT is held, the bands are where to let go.
       const mt = meter.current;
       if (mt) {
@@ -1350,6 +1358,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     const v = m < STICK_DEAD ? 0 : Math.min(1, (m - STICK_DEAD) / (R * STICK_FULL - STICK_DEAD));
     point(m ? (dx / m) * v : 0, m ? (dy / m) * v : 0);
     // (He walks: once a touch.)
+    if (v > 0) thumbMoved();
     if (v > 0.5 && walked.current !== e.pointerId) (walked.current = e.pointerId), help.current?.did("walk");
   };
   const stickUp = (e: React.PointerEvent) => {
@@ -1388,7 +1397,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         <SaveGame sim={sim} />
       </>
     }>
-      <div ref={root} data-opening={intro.on || apart || undefined} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true), intro.touched())} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
+      <div ref={root} data-opening={intro.on || apart || undefined} onPointerDownCapture={(e) => (unlockGameSound(), five && crowdBed(true), intro.touched(), (e.target as Element).closest("button") && thumbMoved())} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
         <div ref={host} data-opening-layer="" className="absolute inset-0" />
         {intro.layer}
         {/* Career, on the bench or with the ball dead: nothing of the game's own buttons and boards is on the screen. */}
@@ -1404,7 +1413,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {/* Left half: the stick. */}
         <div className={`absolute inset-y-0 left-0 ${five && !swipes ? "w-[62%]" : "w-1/2"}`} onPointerDown={stickDown} onPointerMove={stickMove} onPointerUp={stickUp} onPointerCancel={stickUp} />
         {/* Right half: swipes and taps. The buttons over it keep their own presses. */}
-        {swipes && !final && <div data-swipes="" className="absolute inset-y-0 right-0 w-1/2" onPointerDown={swipeDown} onPointerMove={swipeMove} onPointerUp={swipeUp} onPointerCancel={() => void (swipe.current = null)} />}
+        {swipes && !final && <div data-swipes="" className="absolute inset-y-0 right-0 w-1/2" onPointerDown={swipeDown} onPointerMove={swipeMove} onPointerUp={(e) => (thumbMoved(), swipeUp(e))} onPointerCancel={() => void (swipe.current = null)} />}
         <div ref={base} className="pointer-events-none absolute left-0 top-0 rounded-full border border-foreground/40 bg-background/25 opacity-0 transition-opacity" style={{ width: R * 2, height: R * 2 }}>
           <div ref={knob} className="absolute left-1/2 top-1/2 -ml-6 -mt-6 h-12 w-12 rounded-full bg-foreground/80" />
         </div>
@@ -1636,6 +1645,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         )}
 
         {clean && !final && <ThumbHelp ref={help} teach={swipes} />}
+        {waiting && !intro.on && !final && (
+          <button type="button" onClick={() => (skipFirstPlay(), help.current?.skip())} className="absolute left-1/2 top-[4.25rem] min-h-11 -translate-x-1/2 rounded-full border border-border bg-background/85 px-5 text-sm font-bold">
+            Skip
+          </button>
+        )}
         {/* Always in the same place, over the crowd: it only comes and goes. (Career with buttons has its own.) */}
         {clean && !final && !online?.career && (
           <button

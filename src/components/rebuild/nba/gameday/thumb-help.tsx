@@ -11,7 +11,8 @@ interface Floor {
   project(x: number, y: number, z: number): [number, number] | null;
 }
 export interface ThumbHelpHandle {
-  frame(s: HoopSim, me: Ent, role: Role, floor: Floor | null, now: number): void;
+  frame(s: HoopSim, me: Ent, role: Role, floor: Floor | null, now: number, /** Somebody's very first game: the others are waiting for him. */ waits?: boolean): void;
+  skip(): void;
   /** He did it. */
   did(k: Lesson): void;
   /** A move of his came off: its name, by him. */
@@ -49,6 +50,13 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
       // (From walking to shooting there is no waiting: he stands there with the ball.)
       if (q.on === k) (stop(performance.now(), STAYS.includes(k) ? 600 : 2500), STAYS.includes(k) && (q.trip = ""));
     },
+    skip() {
+      // (His very first game, "Skip": he says he knows the stick and SHOOT.)
+      learn("walk");
+      learn("shoot");
+      st.current.l = readLearned();
+      stop(performance.now(), 1000);
+    },
     named(kind) {
       if (!teach || learn(`named_${kind}`) > TEACH.names) return;
       setName({ id: performance.now(), text: CALLED[kind] });
@@ -56,7 +64,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
     note(text) {
       setName({ id: performance.now(), text });
     },
-    frame(s, me, role, floor, t) {
+    frame(s, me, role, floor, t, waits) {
       const q = st.current;
       // Who gets it: looked at ten times a second, and he keeps the ring for a moment so that it doesn't jump about.
       const b = s.ball;
@@ -69,7 +77,8 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         const to = has ? (s.passTarget(me)?.i ?? -1) : -1;
         if (!has || q.who < 0 || (to !== q.who && t - q.since > 280)) (q.who = to), (q.since = t);
         // (Not behind a card, a pause or the loading screen: the game has to be moving.)
-        const going = q.n >= 0 && s.n > q.n;
+        // (His very first game, while the others wait for his thumb: the game stands still and the lesson is up all the same.)
+        const going = waits || (q.n >= 0 && s.n > q.n);
         q.n = s.n;
         // (A pause in the middle of it: what has to be said once is said again when it goes on.)
         if (teach && !going && q.on) {
