@@ -356,7 +356,7 @@ describe("the street under him", () => {
     expect(seen[0]![2] / seen[0]![1]).toBeLessThan(seen[1]![2] / seen[1]![1]);
     expect(least).toBeGreaterThan(8);
   });
-  it("straight at a bench or a hydrant he pulls up before it and stands on his board; and gets away from it", () => {
+  it("straight at a bench or a hydrant he pulls up before it, and held on into it steps off; on again he gets away", () => {
     const bench = { x0: -3, x1: 3, z0: 60, z1: 62 };
     const at: Street = {
       step: (x, z, dx, dz) => (z + dz > bench.z0 - 0.95 && z + dz < bench.z1 + 0.95 && Math.abs(x + dx) < 3.95 ? [x, z] : [x + dx, z + dz]), y: () => 0,
@@ -365,12 +365,14 @@ describe("the street under him", () => {
       const { b, me } = on(v), least = { v: v };
       let [was, worst] = [v, 0];
       ride(b, me, 6, 0, at, 1, (k) => ((worst = Math.max(worst, was - k.speed)), (was = k.speed), (least.v = k.speed), expect(k.hit).toBe(false)));
-      expect(b.state).toBe("stand");
+      expect(["leave", "off"]).toContain(b.state);
       expect(me.z).toBeGreaterThan(55);
       expect(me.z).toBeLessThan(59.1);
       // (Softly: no more in one picture than the tail takes.)
       expect(worst).toBeLessThan(1.3);
-      ride(b, me, 3, Math.PI, at);
+      ride(b, me, 1.5, null, at);
+      b.geton(0);
+      ride(b, me, 4, Math.PI, at);
       expect(me.z).toBeLessThan(45);
     }
   });
@@ -383,16 +385,15 @@ describe("the street under him", () => {
     step: (x, z, dx, dz, keep) => walk(x, z, dx, dz, more, keep), y: (x) => groundY(x),
     soft: (x, z) => [...STREET.posts, ...more].some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 3),
   });
-  it("straight at a wall he pulls up and stands on his board; at a flat angle he slides along it and rolls on", () => {
+  it("straight at a wall he pulls up and, held on into it, steps off; at a flat angle he slides along it and rolls on", () => {
     const at = on(17, { x: 0, z: 30, heading: -Math.PI / 2 });
     let was = 17;
     ride(at.b, at.me, 4, -Math.PI / 2, coral(), 1, (k) => {
-      expect(["leave", "off"]).not.toContain(k.state);
       // (Softly: the tail, and not the wall. The curb on the way is a curb.)
       if (k.kerb > 0.02) expect(was - k.speed).toBeLessThan(1.3);
       was = k.speed;
     });
-    expect(at.b.state).toBe("stand");
+    expect(["leave", "off"]).toContain(at.b.state);
     expect(at.me.x).toBeLessThan(-20);
     // (Two seconds along the fronts with the thumb a good way into them.)
     const by = on(17, { x: -18, z: 34, heading: Math.PI });
@@ -457,7 +458,7 @@ describe("never stuck, at twice the speed of a run", () => {
       expect(tried).toBeGreaterThan(300);
       expect(bad.slice(0, 8), `${bad.length} of ${tried}`).toEqual([]);
     }, 180000);
-  it("held into a corner he does not shake there on the board: he rides on, or he stands", () => {
+  it("held into a corner he does not shake there on the board: he rides on, or he is off it", () => {
     const bad: string[] = [], s = STREETS["Coral Street"].s;
     for (let x = BOUNDS.x0 + 1; x < BOUNDS.x1; x += 3.7)
       for (let z = BOUNDS.z0 + 1; z < BOUNDS.z1; z += 5.3)
@@ -468,7 +469,7 @@ describe("never stuck, at twice the speed of a run", () => {
           ride(b, me, 6, way, s, 1, undefined, 1 / 30);
           const [ax, az] = [me.x, me.z];
           ride(b, me, 1.5, way, s, 1, undefined, 1 / 30);
-          if (b.riding && b.state !== "stand" && Math.hypot(me.x - ax, me.z - az) < 1) bad.push(`${ax.toFixed(1)},${az.toFixed(1)} way ${i * 30} ${b.state} ${b.v.toFixed(1)}`);
+          if (b.riding && b.state !== "stand" && b.state !== "leave" && Math.hypot(me.x - ax, me.z - az) < 1) bad.push(`${ax.toFixed(1)},${az.toFixed(1)} way ${i * 30} ${b.state} ${b.v.toFixed(1)}`);
         }
     expect(bad.slice(0, 8), `${bad.length}`).toEqual([]);
   }, 180000);

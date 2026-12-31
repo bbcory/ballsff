@@ -15,6 +15,8 @@ export const BOARD = {
   /** As fast as he goes with the thumb all the way out, and with it hardly out. */
   top: 30, slow: 10,
   /** One push: how long in all, when the foot comes down, how long it stays down at the most, how far the ground goes by under it at the most, and what it gives, over how long: the board gathers a moment longer than the foot is down, or he jolts. (As he is drawn: board-body.ts.) */
+  /** So long the thumb keeps on into something he stands before, and he steps off. */
+  quits: 0.35,
   push: { long: 0.8, down: 0.3, touch: 0.3, reach: 2.5, gives: 12, over: 0.28 },
   /** So much slower than he wants to be, he pushes again. */
   again: 3.5,
@@ -133,6 +135,7 @@ export class Board {
   private owed = 0;
   private up: boolean | null = null;
   private stuck = 0;
+  private pressed = 0;
   private hit = false;
   private trick: Trick = "ollie";
   /** He wants off: on the tail until he is slow enough. */
@@ -302,6 +305,10 @@ export class Board {
     if (this.v > 6 || (this.no !== null && way !== null && Math.abs(turnTo(this.no, way)) > 0.7)) this.no = null;
     const ahead = this.state !== "on" && this.state !== "hop" && this.state !== "drop" && Math.abs(this.v < 3 ? round : 0) < 0.9 && ((this.no !== null && way !== null && Math.abs(turnTo(this.no, way)) < 0.5) || this.before(me, s, this.v < 3 && way !== null ? way : me.heading));
     if (ahead && this.v > 3 && this.state !== "brake") this.go("brake"), (this.stops = true);
+
+    // (Held against something, he does not stand there crouched on it: a third of a second, and he is off, the board under his arm.)
+    this.pressed = this.state === "stand" && ahead ? this.pressed + h : 0;
+    if (this.pressed > BOARD.quits) return void this.go("leave");
 
     // ── pushing ──
     if (!ahead && (this.state === "glide" || this.state === "stand") && way !== null && Math.abs(round) < (CAREFUL ? 0.45 : 0.9) && this.v < goal - BOARD.again) this.pushing(goal);

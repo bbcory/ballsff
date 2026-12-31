@@ -63,15 +63,15 @@ const [X, Y] = [V(1, 0, 0), V(0, 1, 0)];
 const PARTS = ["hipX", "hipY", "hipZ", "hipTurn", "hipBow", "hipTip", "turn", "bow", "tip", "lx", "ly", "lz", "rx", "ry", "rz", "shrug"] as const;
 type Part = (typeof PARTS)[number];
 type Pose = Record<Part, number>;
-const GLIDE: Pose = { hipX: 0.012, hipY: 0.5, hipZ: -0.012, hipTurn: -1.12, hipBow: 0.16, hipTip: 0, turn: -0.86, bow: 0.3, tip: 0.02, lx: 0.245, ly: -0.25, lz: 0.12, rx: -0.27, ry: -0.235, rz: -0.02, shrug: 0 };
+const GLIDE: Pose = { hipX: 0.012, hipY: 0.5, hipZ: -0.012, hipTurn: -1.38, hipBow: 0.16, hipTip: 0, turn: -1.22, bow: 0.3, tip: 0.02, lx: 0.245, ly: -0.25, lz: 0.12, rx: -0.27, ry: -0.235, rz: -0.02, shrug: 0 };
 /** Rolling along with nothing to do: up on easy legs, his arms hanging. */
-const EASY: Pose = { ...GLIDE, hipY: 0.54, hipZ: 0, hipTurn: -1.08, hipBow: 0.05, turn: -0.74, bow: 0.13, lx: 0.215, ly: -0.29, lz: 0.05, rx: -0.225, ry: -0.285, rz: 0.01 };
+const EASY: Pose = { ...GLIDE, hipY: 0.54, hipZ: 0, hipTurn: -1.34, hipBow: 0.05, turn: -1.12, bow: 0.13, lx: 0.215, ly: -0.29, lz: 0.05, rx: -0.225, ry: -0.285, rz: 0.01 };
 /** One foot down beside the board, waiting. */
-const STAND: Pose = { ...GLIDE, hipX: -0.045, hipY: 0.535, hipZ: 0.03, hipTurn: -0.42, hipBow: 0.05, hipTip: -0.02, turn: -0.25, bow: 0.1, tip: 0, lx: 0.19, ly: -0.3, lz: 0.03, rx: -0.19, ry: -0.3, rz: 0.03 };
+const STAND: Pose = { ...GLIDE, hipX: -0.045, hipY: 0.535, hipZ: 0.03, hipTurn: -0.85, hipBow: 0.05, hipTip: -0.02, turn: -0.7, bow: 0.1, tip: 0, lx: 0.19, ly: -0.3, lz: 0.03, rx: -0.19, ry: -0.3, rz: 0.03 };
 /** Over his front foot, his chest to the nose: the leg behind him pushes. */
 const REACH: Pose = { ...GLIDE, hipX: -0.03, hipY: 0.468, hipZ: 0.075, hipTurn: -0.22, hipBow: 0.34, hipTip: -0.05, turn: -0.12, bow: 0.62, tip: -0.03, lx: 0.2, ly: -0.25, lz: -0.09, rx: -0.17, ry: -0.21, rz: 0.2 };
 const DRIVE: Pose = { ...REACH, hipY: 0.452, hipZ: 0.1, hipTurn: -0.34, hipBow: 0.42, turn: 0.02, bow: 0.68, lx: 0.17, ly: -0.2, lz: 0.22, rx: -0.21, ry: -0.24, rz: -0.13 };
-const BRAKE: Pose = { ...GLIDE, hipX: 0.03, hipY: 0.452, hipZ: -0.125, hipTurn: -1.0, hipBow: 0.2, turn: -0.78, bow: 0.32, tip: -0.12, lx: 0.27, ly: -0.12, lz: 0.13, rx: -0.29, ry: -0.13, rz: 0.02 };
+const BRAKE: Pose = { ...GLIDE, hipX: 0.03, hipY: 0.452, hipZ: -0.125, hipTurn: -1.3, hipBow: 0.2, turn: -1.12, bow: 0.32, tip: -0.12, lx: 0.27, ly: -0.12, lz: 0.13, rx: -0.29, ry: -0.13, rz: 0.02 };
 const blend = (a: Pose, b: Pose, k: number): Pose => Object.fromEntries(PARTS.map((p) => [p, mix(a[p], b[p], k)])) as Pose;
 
 /** Where his feet stand on the grip (the ankle, from the board's middle) and which way they point. */
