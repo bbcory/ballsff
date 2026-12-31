@@ -109,10 +109,10 @@ function passerIn(ask: GameAsk, me: Player, l: { rush: number[]; gap: number; op
 export const CATCHERS = { on: true, less: 12, own: ["rte", "rel", "cth", "cit", "yac"] as const };
 
 /**
- * THE SWITCH for a finished passer's short throws (rebuild/play/sim.ts STRICT). Nothing up to 80 on his card, all of it from 90. false (Dec 31, 2026): counted on single games only; it goes on when whole
- * careers, college and the receivers have been counted with it.
+ * THE SWITCH for a finished passer's short throws (rebuild/play/sim.ts STRICT). Nothing up to 84 on his card, all of it from 92 (from 80 it cost the 86 to 90 most). false (Dec 31, 2026): counted over whole careers and in
+ * college, waits for the word.
  */
-export const WINDOWS = { on: false, from: 80, full: 90 };
+export const WINDOWS = { on: false, from: 84, full: 92 };
 export const strictOf = (c: CareerPlayer): number => (WINDOWS.on && c.pos === "QB" ? Math.max(0, Math.min(1, (toPlayer(c).ovr - WINDOWS.from) / (WINDOWS.full - WINDOWS.from))) : 0);
 /**
  * THE SWITCH for a linebacker's own bonuses (rebuild/play/rated.ts), builder players in new games only: without them his rating hardly showed. A safety ("S") can have them too and doesn't: counted, his
