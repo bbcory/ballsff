@@ -61,7 +61,7 @@ export function talkOf(w: HoopsWorld, p: CareerPlayer): { facts: Facts; rules: R
       askedTrade: !!pro.asked,
       clubs,
     },
-    rules: { kind: offers.every((o) => o.k === "ext") ? "resign" : "open", min, max, years: [1, clubs.some((c) => c.own) ? 5 : 4], gtdMax: 1, step: 100, keen: KEEN },
+    rules: { kind: offers.every((o) => o.k === "ext") ? "resign" : "open", min, max, years: [1, clubs.some((c) => c.own) ? 5 : 4], gtdMax: 1, step: 100, keen: KEEN, asks: 1.2 },
     acts: pro.talk ?? [],
   };
 }

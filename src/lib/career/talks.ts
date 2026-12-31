@@ -25,6 +25,8 @@ export interface Rules {
   step: number;
   /** A club that needs him this much or more never pulls its offer (0.6 when left out). */
   keen?: number;
+  /** What his agent asks, against the offer, of a club with little choice (1.12 when left out). */
+  asks?: number;
 }
 export interface Club {
   t: number;
@@ -232,7 +234,7 @@ function suggest(s: Seat, rules: Rules): Offer["suggested"] {
     {
       years: s.terms.years,
       // (A club with little choice can be asked for more, and his agent knows it.)
-      perYear: s.terms.perYear * (s.firm ? 1.02 : short(s.club) ? 1.12 : 1.05),
+      perYear: s.terms.perYear * (s.firm ? 1.02 : short(s.club) ? (rules.asks ?? 1.12) : 1.05),
       guaranteed: s.terms.guaranteed,
     },
     rules,
