@@ -5,7 +5,7 @@
  *
  * On since Dec 30, 2026, new look only ("let me kick"). Ranked and online keep the meter.
  */
-import { fgGood, onsideGood, type KickInput } from "./kick";
+import { fgGood, type KickInput } from "./kick";
 
 export const KICK_HAND = { on: true };
 /** Every kickoff of his own team by hand in Gameday against the computer (kickoff-by-hand.tsx). Off until Cory has kicked one. Games begun before go on without. */
@@ -67,7 +67,7 @@ export function resultOf(ask: KickAsk, k: KickInput, choice?: KickChoice): KickR
     return { kind, good: r.good, why: r.why, line };
   }
   if (kind === "onside") {
-    const good = onsideGood(k);
+    const good = handOnside(k);
     return { kind, good, why: good ? "good" : "lost", line: good ? "GOT IT BACK" : "THEIR BALL" };
   }
   if (kind === "punt") {
@@ -217,7 +217,11 @@ export interface Kickoff {
 /**
  * Today's NFL kickoff (2026 rulebook 6-1): into the end zone on the fly is a touchback to the 35; down in the landing zone and then
  * into the end zone, to the 20; short of the landing zone or out of bounds, 25 yards from the kick (their 40). A kickoff from the
- * 35 has 65 yards to the goal line. The onside kick is kick.ts's `onsideGood`.
+ * 35 has 65 yards to the goal line.
+ *
+ * Weighed against the kicker doing it (their start about the 31; scripts/gameday/kickoff-hand-count.ts): all the way is safe and gives
+ * them the 35. Just short of that he has to run it out, a yard or two better if it is straight; the 20 is there for one that dies at
+ * the goal line, and nobody hits that every time. A squib is no secret weapon either.
  */
 export function kickoff(kind: KickoffKind, kpw: number, k: KickInput): Kickoff {
   const power = clamp(k.power, 0, 1),
@@ -227,12 +231,17 @@ export function kickoff(kind: KickoffKind, kpw: number, k: KickInput): Kickoff {
     return { carry: Math.round(40 + power * 20), hang, end: "short", theirs: 40 };
   // A squib lands short and runs on.
   const air = (kind === "squib" ? 30 : 36) + power * (kind === "squib" ? 24 : 32) + leg,
-    roll = kind === "squib" ? 8 : 2;
-  const carry = Math.round(air + roll);
+    roll = kind === "squib" ? 8 : 0.8;
+  // (A squib dies before the end zone, however strong the leg.)
+  const carry = kind === "squib" ? Math.min(62, Math.round(air + roll)) : Math.floor(air + roll);
   if (air >= 65) return { carry: Math.round(air), hang, end: "touchback", theirs: 35 };
   if (carry < 45) return { carry, hang, end: "short", theirs: 40 };
   if (carry >= 65) return { carry, hang, end: "touchback", theirs: 20 };
-  // Brought back: further for a long hang-less line drive, less for a squib nobody gets a run at.
-  const back = Math.round(kind === "squib" ? 16 : 30 - hang * 1.2);
+  // Brought back: further the longer it was in the air for nothing, and up the side it was kicked to when it wasn't straight.
+  const back = Math.round((kind === "squib" ? 27 : 30.5 - hang * 1.2) + Math.max(0, Math.abs(k.aim) - 0.08) * 16);
   return { carry, hang, end: "return", theirs: 65 - carry + back };
 }
+
+/** The short one by hand: half a pull and dead straight. A good thumb gets about one in five back, an ordinary one about one in ten, as the kicker does. (The two-tap meter keeps kick.ts's `onsideGood`.) */
+export const SHORT = { lo: 0.525, hi: 0.575, aim: 0.06 } as const;
+export const handOnside = (k: KickInput) => k.power >= SHORT.lo && k.power <= SHORT.hi && Math.abs(k.aim) <= SHORT.aim;

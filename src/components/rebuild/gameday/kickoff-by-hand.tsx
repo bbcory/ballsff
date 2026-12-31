@@ -11,8 +11,8 @@ import { haptic } from "@/lib/haptics";
 import type { Kick } from "@/lib/career/nfl/engine/kicks";
 import { kickoffWord, onsideWord } from "@/lib/career/nfl/engine/my-kick";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { onsideGood, type KickInput } from "@/lib/rebuild/play/kick";
-import { kickoff, RING, strike, type Pull } from "@/lib/rebuild/play/kick-hand";
+import type { KickInput } from "@/lib/rebuild/play/kick";
+import { handOnside, kickoff, RING, strike, type Pull } from "@/lib/rebuild/play/kick-hand";
 import { hushKick, kickSounds } from "./audio/kicks";
 import type { Kit } from "./draw";
 import { FIELD_WAIT, FieldComing, KickByHand } from "./kick-by-hand";
@@ -22,6 +22,7 @@ import { cue, planReturn, returnStep, SET, type Man, type ReturnKick, type Told 
 import { kickSet, type KickSet } from "./kick-set";
 import { FOOT_AT, kickerSpot } from "./kick-team";
 import { kickUnit } from "./kick-unit";
+import { pullClock } from "./pull-clock";
 import { isPaused } from "./sideways";
 import type { Stage } from "./stage3d";
 
@@ -35,7 +36,7 @@ export function kickedOff(way: KickoffWay, kpw: number, k: KickInput): { word: s
   const base: Kick = { kind: "ko", ours: true, good: false, togo: 0, yl: 35, far: 0, back: null, touchback: false, forWhat: null, q: 1, left: 0, text: "" };
   const x = 20 + k.aim * 13;
   if (way === "onside") {
-    const got = onsideGood(k);
+    const got = handOnside(k);
     return { word: onsideWord(got), line: got ? "WE GET THE BALL" : "THEY GET THE BALL", kick: { ...base, onside: got ? "got" : "lost", far: 12 }, /* (To the camera's side, unless he has pulled it well off.) */ x: k.aim < -0.14 ? 14 : 26 };
   }
   const r = kickoff(way, kpw, k), word = kickoffWord(r), to = r.theirs;
@@ -73,14 +74,16 @@ interface Props {
   kpw: number;
   /** null = "Sim it": the coach's kicker, as ever. */
   onDone: (word: string | null) => void;
+  /** "Kicker does the rest today": this one and all that come in this game. */
+  onRest?: (() => void) | undefined;
 }
 export function KickoffByHand(p: Props) {
-  const [way, setWay] = useState<KickoffWay>("deep");
+  const [way, setWay] = useState<KickoffWay>("deep"), [again, setAgain] = useState(0);
   // (For an onside kick both teams line up another way.)
-  return <Kickoff key={way === "onside" ? "near" : "far"} {...p} way={way} onWay={setWay} />;
+  return <Kickoff key={`${way === "onside" ? "near" : "far"}${again}`} {...p} way={way} onWay={setWay} onLost={() => setAgain((n) => n + 1)} />;
 }
 
-function Kickoff({ kit, who, kpw, onDone, way, onWay }: Props & { way: KickoffWay; onWay: (w: KickoffWay) => void }) {
+function Kickoff({ kit, who, kpw, onDone, onRest, way, onWay, onLost }: Props & { way: KickoffWay; onWay: (w: KickoffWay) => void; /** A pull that was taken away (a call): it starts over. */ onLost: () => void }) {
   const gl = useRef<HTMLCanvasElement | null>(null), wound = useRef(false), made = useRef<ReturnType<typeof kickedOff> | null>(null), field = useRef(false), sent = useRef(false);
   const ways = useRef(way), done = useRef(onDone);
   (ways.current = way), (done.current = onDone);
@@ -110,10 +113,12 @@ function Kickoff({ kit, who, kpw, onDone, way, onWay }: Props & { way: KickoffWa
     void want("nfl-kicks");
     // (Seconds from the foot: before it below nothing, and it stands still until the pull.)
     let t = -FOOT_AT, clock = 0, prev = performance.now(), team = false, begun = false, down = false, seen = false, cut = -1, told = 0, sung = false;
+    // (The run-up keeps to the ring's clock: pull-clock.ts.)
+    const pulls = pullClock();
     const shot = { kind: near ? ("onside" as const) : ("kickoff" as const), from: 0, hang: AIR[ways.current], posts: 75, seed: Math.round(kpw) };
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
+      const real = Math.max(0, Math.min(0.1, (now - prev) / 1000)), slow = pulls(real), dt = wound.current && t < RING.over ? slow : real;
       prev = now;
       if (isPaused()) return hushKick();
       if (!st) return;
@@ -220,7 +225,12 @@ function Kickoff({ kit, who, kpw, onDone, way, onWay }: Props & { way: KickoffWa
       <canvas ref={gl} className="absolute inset-0 block h-full w-full" />
       {!there && slow && <FieldComing onSim={() => go(null)} />}
       {there && step === "pull" && (
-        <KickByHand title="Kickoff" note={way === "onside" ? "Half a pull, dead straight" : way === "squib" ? "Low and bouncing, a short run back" : "All the way: touchback, the 35. A bit less: he has to run it out"} choices={WAYS} choice={way} onChoose={(w) => onWay(w as KickoffWay)} onWindup={() => (wound.current = true)} onKick={release} onSim={() => go(null)} />
+        <KickByHand kind="kickoff" title="Kickoff" note={way === "onside" ? "Half a pull, dead straight" : way === "squib" ? "Low and bouncing, a short run back" : "All the way: touchback, the 35. A bit less: he has to run it out"} choices={WAYS} choice={way} onChoose={(w) => onWay(w as KickoffWay)} onWindup={() => (wound.current = true)} onKick={release} onLost={onLost} onSim={() => go(null)} />
+      )}
+      {there && step === "pull" && onRest && (
+        <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => !sent.current && !wound.current && ((sent.current = true), onRest())} className="absolute bottom-[calc(1rem+var(--safe-bottom,0px))] right-4 h-12 max-w-[34%] rounded-xl bg-background/85 px-4 text-[13px] font-semibold leading-tight">
+          Kicker does the rest today
+        </button>
       )}
       {step === "air" && (
         <button type="button" aria-label="Tap to skip" className="absolute inset-0 block h-full w-full select-none" onPointerDown={() => (haptic("light"), made.current && go(made.current.word))}>

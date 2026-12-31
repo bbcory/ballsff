@@ -120,6 +120,16 @@ const shifted = (p: Player, by: number): Player => {
  * world's Sim does it. The pros are left alone.
  */
 export function onScale(ask: GameAsk, steps = false): { ask: GameAsk; me: Player } {
+  const out = scaled(ask, steps);
+  return steps && out.me.p === "QB" ? { ...out, me: { ...out.me, a: { ...out.me.a, thp: armOf(out.me.a.thp ?? 50) } } } : out;
+}
+/**
+ * The weakest arm there is (Dec 31, 2026). How far a ball goes is made for real passers, 60 and up: at 25, which the builder sells, it came to nothing at all, and a clever passer with a weak arm
+ * completed one ball in a hundred in the pros. Under 66 every point counts a fifth: 25 throws about 28 yards, more is still always more, and nobody from 66 up is touched.
+ */
+export const armOf = (thp: number): number => (thp >= ARM.from ? thp : Math.round((ARM.from - (ARM.from - thp) * ARM.per) * 10) / 10);
+const ARM = { from: 66, per: 0.2 };
+function scaled(ask: GameAsk, steps: boolean): { ask: GameAsk; me: Player } {
   const me = toPlayer(ask.player), hard = steps && me.p === "QB";
   if (ask.level === "pro") return { ask: hard ? passerIn(ask, me, LEVELS.pro) : ask, me };
   const best = (r: Player[]) => {

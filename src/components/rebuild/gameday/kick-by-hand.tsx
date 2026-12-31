@@ -6,8 +6,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { haptic } from "@/lib/haptics";
 import { pullOf, RING, type Pull } from "@/lib/rebuild/play/kick-hand";
-import { kicksTaken, ringTime, tookKick } from "@/lib/rebuild/play/kick-prefs";
-import { localDelta, localXY } from "./sideways";
+import { kicksTaken, ringTime, tookKick, type KickKind } from "@/lib/rebuild/play/kick-prefs";
+import { KickCard } from "./kick-words";
+import { pullClock } from "./pull-clock";
+import { isPaused, localDelta, localXY } from "./sideways";
 
 /** How long the pull waits for the field (seconds). Slowed four times, a game opened right at a kick took up to eleven here. After this there won't be one: the pull all the same. */
 export const FIELD_WAIT = 30;
@@ -26,11 +28,13 @@ export function FieldComing({ onSim }: { onSim: () => void }) {
 }
 
 export function KickByHand({
+  kind,
   title,
   note,
   room,
   onWindup,
   onKick,
+  onLost,
   onSim,
   choices,
   choice,
@@ -40,6 +44,7 @@ export function KickByHand({
   choices?: readonly (readonly [string, string])[] | undefined;
   choice?: string | undefined;
   onChoose?: ((c: string) => void) | undefined;
+  kind: KickKind;
   /** "47-yard field goal", "Extra point". */
   title: string;
   /** Under it, before the pull: whether he can get there from here. */
@@ -49,6 +54,8 @@ export function KickByHand({
   /** The pull is real: the foot meets the ball in RING.time seconds. */
   onWindup?: (() => void) | undefined;
   onKick: (pull: Pull) => void;
+  /** The phone took the pull away (a call, the app to the back) or the pause menu came up in the middle of it: it starts over. */
+  onLost: () => void;
   onSim: () => void;
 }) {
   const down = useRef<{
@@ -57,7 +64,9 @@ export function KickByHand({
     y: number;
     dx: number;
     dy: number;
+    /** The pull is real, and how long for (seconds, pull-clock.ts). */
     since: number;
+    held: number;
     full: number;
   } | null>(null);
   const small = room === undefined ? 14 : Math.max(5, Math.min(14, 4 + room * 26));
@@ -69,6 +78,8 @@ export function KickByHand({
   const [time] = useState(() => ringTime(kicksTaken()));
   const [first] = useState(() => kicksTaken() === 0);
   const running = useRef(false);
+  /** When the ring was last drawn. */
+  const drawn = useRef(0);
   const run = () => {
     if (running.current) return;
     running.current = true;
@@ -91,16 +102,38 @@ export function KickByHand({
     haptic("medium");
     run();
     tookKick();
-    onKick(pullOf(d.dx, d.dy, d.full, (performance.now() - d.since) / 1000, time));
+    // (By the ring as he saw it: where it was drawn last, and the moment since.)
+    onKick(pullOf(d.dx, d.dy, d.full, d.held + Math.min(1 / 30, Math.max(0, (performance.now() - drawn.current) / 1000)), time));
   };
+  const lose = () => {
+    const d = down.current;
+    down.current = null;
+    if (!d?.since || done.current) return;
+    done.current = true;
+    onLost();
+  };
+  const losing = useRef(lose);
+  losing.current = lose;
+  useEffect(() => {
+    const gone = () => document.hidden && losing.current(), away = () => losing.current();
+    document.addEventListener("visibilitychange", gone);
+    window.addEventListener("pagehide", away);
+    return () => (document.removeEventListener("visibilitychange", gone), window.removeEventListener("pagehide", away));
+  }, []);
 
   useEffect(() => {
-    let raf = 0;
+    let raf = 0, last = performance.now();
+    const clock = pullClock();
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
+      const step = clock((now - last) / 1000);
+      last = drawn.current = now;
+      if (isPaused()) return losing.current();
       const d = down.current;
       if (!d?.since || !ring.current) return;
-      const held = (now - d.since) / 1000;
+      // (The first step only from when the pull was real.)
+      d.held += d.held ? step : Math.min(step, Math.max(0.001, (now - d.since) / 1000));
+      const held = d.held;
       ring.current.setAttribute("r", String(Math.max(small, small + (1 - held / time) * (70 - small))));
       if (held >= time - RING.time) run();
       // (Held past the ball: the foot is through it anyway.)
@@ -128,6 +161,7 @@ export function KickByHand({
           dx: 0,
           dy: 0,
           since: 0,
+          held: 0,
           full: Math.max(80, Math.min(150, ph * 0.28)),
         };
       }}
@@ -149,8 +183,7 @@ export function KickByHand({
       }}
       // (Only the thumb that pulls: another finger lifting, on "Sim it" too, kicked the ball away early.)
       onPointerUp={(e) => e.pointerId === down.current?.id && let_go()}
-      // (The run-up has started: a pull the phone takes away is still a kick.)
-      onPointerCancel={(e) => e.pointerId === down.current?.id && let_go()}
+      onPointerCancel={(e) => e.pointerId === down.current?.id && lose()}
     >
       <svg
         className="pointer-events-none absolute inset-0 h-full w-full text-foreground"
@@ -188,11 +221,13 @@ export function KickByHand({
           opacity={wound ? 1 : 0}
         />
       </svg>
-      <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
+      <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center gap-2 px-3">
         <span className="rounded-2xl bg-background/85 px-4 py-2 text-center">
           <span className="block font-display text-xl">{title}</span>
           {note && !wound && <span className="block text-base font-semibold">{note}</span>}
         </span>
+        {/* (Gone the moment the pull counts: it hid the uprights being aimed at.) */}
+        {!wound && <KickCard kind={kind} />}
       </div>
       {first && !wound && (
         <div className={`pointer-events-none absolute right-0 flex w-1/2 justify-center ${choices ? "bottom-[calc(5.5rem+var(--safe-bottom,0px))]" : "bottom-[calc(1.5rem+var(--safe-bottom,0px))]"}`}>

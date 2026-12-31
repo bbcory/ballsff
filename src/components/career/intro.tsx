@@ -1,10 +1,11 @@
 /**
- * The first time somebody plays Career: five things, each said where it happens (the pointer in
+ * The first time somebody plays Career: a few things, each said where it happens (the pointer in
  * rebuild/app/guide.tsx). Each shows once, whenever its button is first really on screen. Somebody who
  * already had a career, or saw the old tab cards, is never shown any of it.
  */
 import { useEffect, useState } from "react";
 import { button, Guide, type GuideStep } from "@/components/rebuild/app/guide";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { listCareers } from "@/lib/career/store";
 
 const KEY = "bb-career-intro";
@@ -20,6 +21,8 @@ export const STEPS: GuideStep[] = [
   { say: "The big button always shows what's next.", at: q("[data-next]") },
   { say: "Tap City to walk around town and meet people. You can always skip it.", at: button(".hm-tiles", "City") },
   { say: "People text you here.", at: button(".rx-nav-bar", "Phone") },
+  // (New look: high school and college games can be skipped over. Last, so the big button and the City are said first.)
+  { say: "Rather not play them all? Skip ahead sims games from your ratings.", at: () => (arcadeOn() ? button(".hm-sheet", "Skip ahead")() : null) },
 ];
 const ALL = STEPS.map((_, i) => i).join("");
 
@@ -59,7 +62,7 @@ const mark = (ch: string) => {
   const seen = read();
   if (seen !== null && !seen.includes(ch)) write(seen + ch);
 };
-const alpha = (i: number) => "abcdef"[i]!;
+const alpha = (i: number) => "abcdefg"[i]!;
 
 /** Whether he could tap it: on screen, with nothing over it. */
 function clear(el: Element): boolean {

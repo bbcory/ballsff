@@ -79,8 +79,20 @@ const ART: ReactNode[] = [
   </svg>,
 ];
 
+/** By hand, the drawing too: the ball, the ring closing on it, and the pull back from it. */
+const BY_HAND_ART = (
+  <svg viewBox="0 0 200 110" className="h-full w-full">
+    <circle cx="100" cy="42" r="28" className="fill-none stroke-primary" strokeWidth="3" />
+    <circle cx="100" cy="42" r="12" className="fill-none stroke-foreground/50" strokeWidth="2" />
+    {dot(100, 42, "fill-foreground", 6)}
+    <path d="M100 58 L100 92" className="stroke-foreground" strokeWidth="2.5" strokeDasharray="5 4" />
+    {dot(100, 94, "fill-primary", 8)}
+    <text x="114" y="98" className="fill-muted-foreground text-[10px]">pull back</text>
+  </svg>
+);
+
 /** Arcade, once kicking by hand is on: what the two taps on a meter have become. */
-const BY_HAND = "Every kick is one move: pull back, hold, let go as the ring closes on the ball. Farther back is stronger, sideways aims. A punt is Far, High or Pin; a kickoff Deep, Squib or Onside. Sim it, or Controls, hands it to your kicker.";
+const BY_HAND = "Against the computer, field goals, extra points and punts are one move: pull back, hold, let go as the ring closes on the ball. Farther back is stronger, sideways aims. A punt is Far, High or Pin. Sim it hands that kick to your kicker. An onside kick, and every kick against another person, is two taps.";
 
 const CARDS: { title: string; lines: string[] }[] = [
   { title: "Throwing", lines: ["Put your thumb down anywhere, pull back and let go. The ball flies the opposite way, like a slingshot.", "Point the pull at a receiver and the ball finds him: it's led to where he's running, and the line shows who it's going to and where it lands. Point at open grass and it goes to that spot.", "LOCK and FREE: tap AIM to turn the lock off. Now the ball goes exactly where the ring is, so you have to put it where he's going to be. Miss and you're on your own. Hit it and it's a perfect ball: caught in stride at full speed, even in tight coverage, with his man run past the play.", "It starts as a lob (a firm touch pass underneath, air under it deep); tap the button to switch to a bullet.", "Screens and short stuff: you can just tap the receiver.", "The ring under a receiver is the coverage: green is open and he catches it, yellow is a contested catch, red is covered. When he wins his break it turns green for about a second. Throw it then.", "Ball in the air to a covered man: tap CATCH just before it gets there to win the ball. Tapping too soon doesn't hurt you."] },
@@ -94,7 +106,7 @@ const CARDS: { title: string; lines: string[] }[] = [
 
 /** Arcade play (docs/arcade-gameplay-football.md): what these cards say instead. */
 const ARCADE: Record<string, string[]> = {
-  Throwing: ["The left half of the screen moves your quarterback, wherever your thumb is. Throw with your right thumb: put it down on the right half, pull back and let go. The ball flies the opposite way, like a slingshot. (Against another person a throw can start anywhere but on the stick.)", "Point the pull at a receiver and the ball finds him: it's led to where he's running, and the line shows who it's going to and where it lands. Point at open grass and it goes to that spot.", "Want to aim it yourself? Turn on Free aim in Controls. Then the ball goes exactly where the ring is, so you have to put it where he's going to be. Miss and you're on your own. Hit it and it's a perfect ball: caught in stride at full speed, even in tight coverage, with his man run past the play.", "It starts as a lob (a firm touch pass underneath, air under it deep); tap the button to switch to a bullet.", "Screens and short stuff: you can just tap the receiver.", "The ring under a receiver is the coverage: green is open and he catches it, yellow is a contested catch, red is covered. When he wins his break it turns green for about a second. Throw it then.", "Ball in the air to a covered man: tap CATCH just before it gets there to win the ball. An early tap or two is fine. Don't hammer it."],
+  Throwing: ["The left half of the screen moves your quarterback, wherever your thumb is. Throw with your right thumb: put it down on the right half, pull back and let go. The ball flies the opposite way, like a slingshot. (Against another person a throw can start anywhere but on the stick.)", "Point the pull at a receiver and the ball finds him: it's led to where he's running, and the line shows who it's going to and where it lands. Point at open grass and it goes to that spot.", "Want to aim it yourself? Turn on Free aim in Controls. Then the ball goes exactly where the ring is, so you have to put it where he's going to be. Miss and you're on your own. Hit it and it's a perfect ball: caught in stride at full speed, even in tight coverage, with his man run past the play.", "It starts as a lob (a firm touch pass underneath, air under it deep); tap the button to switch to a bullet.", "Screens and short stuff: on the right half you can just tap the receiver.", "The ring under a receiver is the coverage: green is open and he catches it, yellow is a contested catch, red is covered. When he wins his break it turns green for about a second. Throw it then.", "Ball in the air to a covered man: tap CATCH just before it gets there to win the ball. An early tap or two is fine. Don't hammer it."],
   "Kicks and stars": ["Field goals and punts are two taps: stop the needle in the middle, then stop the bar. A field goal: past the line. A punt: as full as you can.", "A gold ring marks a star: a Blue-Chip or Cornerstone who has earned his signature ability, like Burner or Ball hawk. Tap the gear to see who has what.", "Good plays fill your team's FIRE. Tap FIRE and the whole team is better for that one play, then it's empty. Save it for 3rd down or the goal line."],
   "At the line": [
     "Tap anywhere on the field to snap, or hit SNAP.",
@@ -102,7 +114,7 @@ const ARCADE: Record<string, string[]> = {
     "MOTION sends a man across. If a defender runs with him it's man coverage. If nobody does it's zone.",
   ],
   Running: ["Drag forward (toward the defense) and your quarterback takes off.", "The left thumb steers. The right thumb, anywhere on the right half, does the moves: swipe left or right to juke, up to hurdle, down to hit the brakes, circle to spin, tap for power. (Prefer buttons? They're in the settings. JUKE is for a man square in front of you, POWER for one from the side, HURDLE for one diving at your legs; SPIN helps against any.)", "A tackler shows how he's coming. ↑ LOW: hurdle him. ↔ SQUARE: juke him. ● SIDE: tap, a stiff arm. A spin helps against anybody. Hurdle a man who's standing up and he'll flip you.", "Go just before he gets there. Every move makes the next one weaker for a couple of seconds, so don't mash.", "A free rusher about to hit your quarterback? DODGE as he arrives."],
-  "Defense: make the play": ["In coverage the gold line is where the quarterback is looking. JUMP breaks on that route. Guess wrong and you've left somebody open.", "Blocked: read how he's set, then swipe on the right half. Off balance: up, straight through him. Too wide: toward the ball, inside him. Leaning in: away from it, around him.", "Ball in the air: your man goes to it. Tap SWAT or PICK as the ring closes. SWITCH glows when a teammate is closer.", "The runner shows what he's about to do. CUT: WRAP him up. POWER: HIT him.", "Big plays fill your meter. When FIRE lights up, tap it: your side is on fire for one down."],
+  "Defense: make the play": ["In coverage the gold line is where the quarterback is looking. JUMP breaks on that route. Guess wrong and you've left somebody open.", "Blocked: read how he's set, then swipe on the right half. Off balance: up, straight through him. Too wide: toward the ball, inside him. Leaning in: away from it, around him. (With buttons on: BULL, INSIDE or SPEED.)", "Ball in the air: your man goes to it. Tap SWAT or PICK as the ring closes. SWITCH glows when a teammate is closer.", "The runner shows what he's about to do. CUT: WRAP him up. POWER: HIT him.", "Big plays fill your meter. When FIRE lights up, tap it: your side is on fire for one down."],
 };
 
 /** Arcade: a picture that says it otherwise. A down opens on four suggested plays. */
@@ -137,7 +149,7 @@ export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPrac
             Skip
           </button>
         </div>
-        <div className="mt-3 h-36 rounded-xl border border-border bg-surface-2 p-2">{(arcade && card && ARCADE_ART[card.title]) || ART[i]}</div>
+        <div className="mt-3 h-36 rounded-xl border border-border bg-surface-2 p-2">{(arcade && KICK_HAND.on && card?.title === "Kicks and stars" && BY_HAND_ART) || (arcade && card && ARCADE_ART[card.title]) || ART[i]}</div>
         <div className="mt-3 font-display text-2xl">{card?.title}</div>
         <div className="mt-1 min-h-[7.5rem] space-y-1.5">
           {card?.lines.map((l) => (
