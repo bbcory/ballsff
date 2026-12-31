@@ -425,6 +425,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const mine = teams ? team % teams : 0;
   const theirs = teams ? (foe !== undefined && foe !== mine ? foe : (mine + 7) % teams) : 0;
   const kits = useMemo<[CourtKit, CourtKit] | null>(() => (online ? online.kits : !pack || !who ? null : mode === "half" || mode === "game" ? [kitOf(pack, mine), kitOf(pack, theirs)] : mode === "def" ? [kitOf(pack, theirs), kitOf(pack, mine)] : [who.kit, who.kit]), [pack, who, mode, mine, theirs, online?.kits]);
+  // (What hears the game's events is made once, before the teams are there: it reads them from here.)
+  const kitsRef = useRef(kits);
+  kitsRef.current = kits;
 
   const root = useRef<HTMLDivElement>(null);
   /** The court's canvas is made with the court and goes with it (a context that was let go can't be taken up again). */
@@ -954,7 +957,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const o = onlineRef.current;
         if (arcadeOn() && ev.q === 2 && s.game && (!o || (o.alone && !o.career))) {
           halfRef.current = true;
-          setHalf(hoopHalf(s, sideRef.current, [kits?.[0].ab ?? "", kits?.[1].ab ?? ""], [kits?.[0].c ?? "#888", kits?.[1].c ?? "#888"], o?.before?.()));
+          setHalf(hoopHalf(s, sideRef.current, [kitsRef.current?.[0].ab ?? "", kitsRef.current?.[1].ab ?? ""], [kitsRef.current?.[0].c ?? "#888", kitsRef.current?.[1].c ?? "#888"], o?.before?.()));
         }
         say({ id: ev.n, text: ev.q > 4 ? "END OF OVERTIME" : ev.q === 4 ? "END OF REGULATION" : `END OF Q${ev.q}`, good: true });
       } else if (ev.k === "final" && !onlineRef.current?.quiet) {
