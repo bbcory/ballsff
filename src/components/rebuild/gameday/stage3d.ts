@@ -53,7 +53,7 @@ import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
-import { joyOf } from "./sideline-joy";
+import { caughtAt, downJoy, joyOf } from "./sideline-joy";
 import { TakeWarm } from "./take-warm";
 import { barsOf, eased, type Padded, partPads, roomFor } from "./pads";
 import { armFor, armOff } from "./arm-off";
@@ -3612,6 +3612,7 @@ export class Stage {
    *  field (components/park/fields). The stadium has no such call and nothing happens there. */
   score(home: number, away: number, down = 0, toGo = 0) {
     this.told = down;
+    this.toldGo = toGo;
     (this.arena as { setScore?: (h: number, a: number, d: number, t: number) => void } | null)?.setScore?.(home, away, down, toGo);
   }
   /** Five on five at the Lot, or a career game (the big game's own rules, arcade). Its tackles are asked for with the first word of a play: the field is there by then. */
@@ -3764,6 +3765,7 @@ export class Stage {
       const joy = this.arena ? joyOf(ev, sim) : null;
       if (joy && this.arena) this.arena.joy = joy;
       if (ev === "td" || ev === "pick" || ev === "fumble" || ev.startsWith("ko:")) this.hype = 1;
+      else if (ev === "catch" && this.arena) this.hype = Math.max(this.hype, caughtAt(sim.ball.y));
       else if (ev === "sack" || ev === "catch" || ev === "broken" || ev === "truck") this.hype = Math.max(this.hype, 0.55);
       const st = (id: string | undefined | null, slot: string) => this.style(id, slot);
       this.sees(sim, ev);
@@ -6179,6 +6181,10 @@ export class Stage {
   /** Which down it is: as the scoreboard was last told, and as it was when they lined up. */
   private told = 0;
   private heard: PlaySim | null = null;
+  private toldGo = 0;
+  /** The yards to go as the ball was snapped, from the board like the down. (The painted line's own number is 0 between downs.) */
+  private need = 0;
+  private weighed: PlaySim["result"] = null;
   private down = 0;
   /** What was done about the last big moment, whoever did it. */
   private party: string | undefined;
@@ -6587,9 +6593,13 @@ export class Stage {
   frame(sim: PlaySim, kit: Kit, o: Overlay, dt: number) {
     if (this.skew) o = { ...o, clock: o.clock + this.skew };
     this.toGo = o.toGo;
-    if (sim.phase === "pre" || sim.phase === "motion") this.down = this.told;
+    if (sim.phase === "pre" || sim.phase === "motion") (this.down = this.told), (this.need = this.toldGo);
     this.now = o.clock;
     const cut = sim !== this.sim;
+    // (The benches: once, on the picture that has the result. Not over a replay.)
+    const worth = this.arena && sim.result && !cut && this.weighed !== sim.result ? downJoy(sim.result, this.down, this.need) : null;
+    this.weighed = sim.result;
+    if (worth && this.arena) (this.hype = Math.max(this.hype, worth.k)), (this.arena.joy = worth.joy);
     this.over = sim.result ? this.over + dt : 0;
     // (Your defense has held on third or fourth down: the stands are up for it.)
     if (sim.result && this.heard !== sim) {

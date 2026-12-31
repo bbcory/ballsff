@@ -16,6 +16,7 @@ import { FRONTS } from "@/lib/rebuild/play/fronts";
 import { ALL_LOOKS, ALL_PLAYS, CATS, EXTRA_FORMS, fitsCat, FORM_PLAYS, FORMS, formOf, LOOK_NAME, type Cat, type DefLook, type FormId, type Play } from "@/lib/rebuild/play/design";
 import { downWord, spotWord } from "./calls";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { called, myPlays } from "./my-plays";
 import { PLAIN, PLAIN_LOOK } from "@/lib/rebuild/play/plain";
 import { FormArt, LookArt, PlayArt } from "./play-art";
 import { localDelta } from "./sideways";
@@ -158,11 +159,15 @@ export function CallSheet({
   extra?: boolean | undefined;
 }) {
   const all = extra ? [...ALL_PLAYS, ...FORM_PLAYS] : ALL_PLAYS;
-  const [tab, setTab] = useState<(typeof RAIL)[number]["k"]>(current?.cat ?? "inside");
+  // (New look: his own last calls come first, and the sheet opens on them. Read once, so the cards stay where they are while it is open.)
+  const [yours] = useState(() => (arcadeOn() ? myPlays().flatMap((id) => all.find((p) => p.id === id) ?? []) : []));
+  const [tab, setTab] = useState<(typeof RAIL)[number]["k"] | "yours">(current?.cat ?? (yours.length ? "yours" : "inside"));
+  const pick = (p: Play) => (called(p.id), onPick(p));
   const [form, setForm] = useState<FormId | null>(null);
   const [page, setPage] = useState(0);
   const go = (k: typeof tab) => (setTab(k), setForm(null), setPage(0));
   const list = useMemo(() => {
+    if (tab === "yours") return yours;
     const plays = tab === "forms" ? all.filter((p) => formOf(p).id === form) : all.filter((p) => p.cat === tab);
     // Plays that make no sense from here (a goal line set at midfield, a go route from the 5) go to the back.
     return [...plays].sort((a, b) => Number(fitsCat(b, togo, yl)) - Number(fitsCat(a, togo, yl)));
@@ -192,7 +197,7 @@ export function CallSheet({
       </SheetHead>
       <div className="jp-body">
         <div className="jp-rail" role="tablist">
-          {RAIL.map((t) => (
+          {[...(yours.length ? [{ k: "yours" as const, label: "Yours" }] : []), ...RAIL].map((t) => (
             <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} onClick={() => go(t.k)}>
               {t.label}
             </button>
@@ -214,7 +219,7 @@ export function CallSheet({
         ) : (
           <div className="jp-grid" data-cols="4" key={`${tab}${form}${at}`}>
             {shown.map((play) => (
-              <PlayCard key={play.id} play={play} k={keyOn(history, play)} on={current?.id === play.id} onPick={() => onPick(play)} tag={tab === "forms" ? CAT_WORD[play.cat] : formOf(play).name} />
+              <PlayCard key={play.id} play={play} k={keyOn(history, play)} on={current?.id === play.id} onPick={() => pick(play)} tag={tab === "forms" || tab === "yours" ? CAT_WORD[play.cat] : formOf(play).name} />
             ))}
           </div>
         )}
@@ -321,7 +326,7 @@ function Strip({ cards, more, onMore, side }: { cards: ReactNode; more: string; 
   );
 }
 export function PlayStrip({ suggested, history, onPick, onBook, side }: { suggested: Pick[]; history: readonly string[]; onPick: (p: Play) => void; onBook: () => void; side?: ReactNode }) {
-  return <Strip more="All plays" onMore={onBook} side={side} cards={suggested.map(({ play, why }) => <PlayCard key={play.id} play={play} why={why} k={keyOn(history, play)} on={false} onPick={() => onPick(play)} tag={CAT_WORD[play.cat]} />)} />;
+  return <Strip more="All plays" onMore={onBook} side={side} cards={suggested.map(({ play, why }) => <PlayCard key={play.id} play={play} why={why} k={keyOn(history, play)} on={false} onPick={() => (called(play.id), onPick(play))} tag={CAT_WORD[play.cat]} />)} />;
 }
 export function LookStrip({ suggested, onPick, onBook, side, front }: { suggested: LookPick[]; onPick: (l: DefLook) => void; onBook: () => void; side?: ReactNode; /** The front on the field, when it isn't nickel. */ front?: DefForm | undefined }) {
   return (
