@@ -95,7 +95,7 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: bun tool/scripts/crash-rounds/leave.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/leave.log"
       - name: First opening, in turns
-        if: matrix.kind == 'load'
+        if: matrix.kind == 'load' || matrix.kind == 'last'
         timeout-minutes: 50
         env:
           WARM: "1"
@@ -565,11 +565,11 @@ jobs:
             ${{ runner.temp }}/shots/mem
           if-no-files-found: ignore
       - name: Big - Old Gym starts
-        if: always() && (matrix.kind == 'big' || matrix.kind == 'rehearse')
+        if: always() && (matrix.kind == 'last' || matrix.kind == 'big' || matrix.kind == 'rehearse')
         timeout-minutes: 60
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
-          REPS: ${{ matrix.kind == 'rehearse' && '1' || '3' }}
+          REPS: ${{ (matrix.kind == 'rehearse' || matrix.kind == 'last') && '1' || '3' }}
           VITE_SUPABASE_URL: http://127.0.0.1:9
           SUPABASE_URL: http://127.0.0.1:9
         run: |
@@ -698,7 +698,7 @@ jobs:
             ${{ runner.temp }}/shots/skate
           if-no-files-found: ignore
       - name: Big - Hoops street turned
-        if: always() && matrix.kind == 'big'
+        if: always() && matrix.kind == 'last' || matrix.kind == 'big'
         timeout-minutes: 20
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
@@ -773,6 +773,18 @@ jobs:
         run: |
           set +e
           bun tool/scripts/crash-rounds/cards.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots/cards" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+      - name: Last - a kickoff and a field goal
+        if: always() && matrix.kind == 'last'
+        timeout-minutes: 20
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          mkdir -p app2/scripts/film && cp tool/scripts/crash-rounds/kick/hits-way.html tool/scripts/crash-rounds/kick/hits-way.tsx app2/scripts/film/
+          (cd app2 && git apply ../tool/scripts/crash-rounds/kick/play.config.diff && (PORT=5742 bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film2.log" 2>&1 &))
+          for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5742/hits-way.html && break; sleep 2; done
+          ONCE=1 bun tool/scripts/crash-rounds/ringab.ts 5742 5742 "$RUNNER_TEMP/shots/once" 2>&1 | tee "$RUNNER_TEMP/big-once.log"
+          pkill -f scripts/film/play.config.ts; exit 0
       - name: Result
         if: always()
         run: |

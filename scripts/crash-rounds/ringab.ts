@@ -42,7 +42,8 @@ async function go(tag: string, port: string, kind: "ko" | "fg", seed: number) {
   } catch (e: any) { console.log(`SUMMARY ring ${tag} FAILED: ${String(e.message).slice(0, 220)}`); } finally { await b.close().catch(() => undefined); }
 }
 // (LAND=1: kickoff and field goal, both versions in turns, five each: what hitches after the ball lands.)
-if (process.env["LAND"]) for (let n = 1; n <= 5; n++) { const seed = n % 2 ? 3 : 5; await go(`ko before ${n}`, before!, "ko", seed); await go(`ko after ${n}`, after!, "ko", seed); await go(`fg before ${n}`, before!, "fg", 3); await go(`fg after ${n}`, after!, "fg", 3); }
+if (process.env["ONCE"]) { await go("ko once", after!, "ko", 3); await go("fg once", after!, "fg", 3); }
+else if (process.env["LAND"]) for (let n = 1; n <= 5; n++) { const seed = n % 2 ? 3 : 5; await go(`ko before ${n}`, before!, "ko", seed); await go(`ko after ${n}`, after!, "ko", seed); await go(`fg before ${n}`, before!, "fg", 3); await go(`fg after ${n}`, after!, "fg", 3); }
 else {
 for (let n = 1; n <= Number(process.env["GOES"] || 6); n++) { const seed = n % 2 ? 3 : 5; await go(`ko before ${n}`, before!, "ko", seed); await go(`ko after ${n}`, after!, "ko", seed); }
 for (let n = 1; n <= Number(process.env["GOES"] || 6); n++) await go(`fg before ${n}`, before!, "fg", 3);
