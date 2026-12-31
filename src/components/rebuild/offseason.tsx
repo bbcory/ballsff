@@ -53,7 +53,7 @@ import { POSITIONS } from "@/lib/rebuild/positions";
 import { guessOvr, potRangeText } from "@/lib/rebuild/prospects";
 import { rosterOf, STAGE_LABEL, STAGES, type RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
-import { aideResign, undoAide } from "@/lib/rebuild/aide";
+import { aideFa, aideResign, undoAide, undoAideFa } from "@/lib/rebuild/aide";
 import { act } from "./act";
 import { Chips, lastName, TeamMark, NameSearch } from "./kit";
 import { Hard } from "./hard";
@@ -858,6 +858,34 @@ function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
             {busy === "fa" ? "Teams are bidding…" : fa.round <= FA_ROUNDS ? `Play round ${fa.round}` : "Play the next week"}
           </Cta>
         )}
+        {arcadeOn() && !done && sheets.length === 0 && (
+          <div className="mt-3">
+            <Cta disabled={!!busy} onClick={() => work("fa", (s) => aideFa(s))}>
+              Let my assistant do this
+            </Cta>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">Your assistant bids for you and plays free agency out. You can change any signing.</p>
+          </div>
+        )}
+        {arcadeOn() && save.off?.aideFa && (
+          <div className="mt-3">
+            <div className="text-sm font-semibold">{save.off.aideFa.length ? "What your assistant did" : "Your assistant signed nobody."}</div>
+            <ul>
+              {[...save.off.aideFa]
+                .sort((a, b) => b.apy - a.apy)
+                .map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-3 border-b border-border py-2">
+                    <span className="min-w-0 text-[13px] leading-snug">
+                      Signed {r.n}: {r.years} yr, {fmtMoney(r.apy)} a year.
+                    </span>
+                    <RowBtn quiet label={`Change: ${r.n}`} onClick={() => update((s) => undoAideFa(s, r.id))}>
+                      Change
+                    </RowBtn>
+                  </li>
+                ))}
+            </ul>
+            <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">Change puts him back on the market and leaves you a last week to bid.</p>
+          </div>
+        )}
         {sheets.length > 0 && <p className="mt-2 text-xs text-warning">Answer the offer {sheets.length === 1 ? "sheet" : "sheets"} first.</p>}
       </Section>
 
@@ -1122,7 +1150,34 @@ function UdfaCard({ save, update, openPlayer }: Props) {
     .slice(0, 40);
   const used = save.off?.udfa ?? 0;
   const sheet = capSheetNow(save, save.team);
+  const picks = arcadeOn() ? (save.draft?.slots.filter((s) => s.own === save.team && s.id) ?? []) : [];
   return (
+    <>
+    {picks.length > 0 && (
+      <Section title="Your draft picks">
+        <ul>
+          {picks.map((s) => {
+            const p = save.players.find((x) => x.id === s.id);
+            if (!p) return null;
+            return (
+              <li key={s.n} className="border-b border-border">
+                <button type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-3 py-2 text-left">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">
+                      {p.p} {p.n}
+                    </span>
+                    <span className="block text-[13px] leading-snug text-muted-foreground">{s.why ?? s.note}</span>
+                  </span>
+                  <span className="rb-num text-2xl" aria-label={`Grade ${s.g}`}>
+                    {s.g}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Section>
+    )}
     <Section title="Undrafted free agents" action={<span className="shrink-0 text-xs font-semibold tabular-nums">{used}/{UDFA_LIMIT} signed</span>}>
       <p className="text-xs text-muted-foreground">
         Sign undrafted rookies to three-year minimum deals before the other teams do. Roster {sheet.active}/{rosterMax(save)}.
@@ -1156,6 +1211,7 @@ function UdfaCard({ save, update, openPlayer }: Props) {
       </div>
       {left.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Nobody left at this position.</p>}
     </Section>
+    </>
   );
 }
 

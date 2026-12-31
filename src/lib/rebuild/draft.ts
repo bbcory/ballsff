@@ -135,6 +135,13 @@ export function pickGrade(n: number, rk: number, needFit: boolean): string {
   return d >= 20 ? "A+" : d >= 10 ? "A" : d >= 3 ? "B+" : d >= -5 ? "B" : d >= -15 ? "C" : d >= -30 ? "D" : "F";
 }
 
+/** One plain sentence or two behind a pick's grade, from the same two things the grade is made of. */
+export function pickWhy(n: number, rk: number, needFit: boolean): string {
+  const d = n - rk;
+  const board = d >= 3 ? `Most boards had him at No. ${rk}, and he went at No. ${n}.` : d <= -6 ? `Taken at No. ${n}, though most boards had him at No. ${rk}.` : `About where the boards had him: No. ${rk}.`;
+  return needFit ? `${board} He plays where the team was thin.` : board;
+}
+
 const REACT: Record<string, string[]> = {
   "A+": ["A steal: the board had him gone {gap} picks ago.", "Nobody expected him here. Great value.", "They waited and got a first-round talent at {n}."],
   A: ["Strong value at {n}.", "Good player, good spot.", "The board liked him more than this pick number."],
@@ -165,6 +172,7 @@ export function makePick(save: RebuildSave, id: string): { ok: true } | { ok: fa
   slot.id = p.id;
   slot.g = g;
   slot.note = reaction(save, slot, p, g);
+  slot.why = pickWhy(slot.n, p.pr?.rk ?? slot.n, fit);
   save.prospects = save.prospects.filter((x) => x.id !== id);
   // Rookie deal by slot: four years, first-rounders fully guaranteed (with a fifth-year option later).
   const apy = Math.round(rookieApy(slot.n) * capScale(save.cap));

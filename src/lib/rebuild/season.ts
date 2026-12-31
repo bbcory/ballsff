@@ -219,6 +219,8 @@ export interface OffState {
   talks: Record<string, { pat: number; last?: number; done?: "signed" | "walked" }>;
   /** What the assistant did when asked to re-sign, with what stood before, so each can be taken back. */
   aide?: { id: string; txt: string; k: Player["k"]; st: Player["st"]; talk?: { pat: number; last?: number; done?: "signed" | "walked" } | undefined; tagged: boolean }[];
+  /** What the assistant signed for you in free agency, so each can be taken back. */
+  aideFa?: { id: string; apy: number; years: number; n: string; k: Player["k"]; st: Player["st"] }[];
   /** Offer sheets other teams signed your tendered players to, waiting on match-or-let-go. */
   sheets: OfferSheet[];
   fa?: FaState;
@@ -268,6 +270,8 @@ export interface DraftSlot {
   /** Pick grade (A+…F) and a one-line reaction. */
   g?: string;
   note?: string;
+  /** Why that grade, from the board and the need. */
+  why?: string;
 }
 
 export interface DraftState {
