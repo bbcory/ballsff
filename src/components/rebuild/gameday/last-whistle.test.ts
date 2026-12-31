@@ -23,6 +23,17 @@ describe("the last whistle", () => {
         for (const t of twos) expect(Math.hypot(t.x - hero.x, t.y - hero.y)).toBeGreaterThan(3);
       }
   });
+  it("few men (the Lot): the beaten by him are out of his ring before his own are in it; elsewhere nothing changes", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const men = field(seed), was = lastPlans(men, end(), 1).ways, { ways } = lastPlans(men, end({ clear: true }), 1), hero = men[7]!;
+      for (const m of men.filter((x) => x.side === "d" && Math.hypot(x.x - hero.x, x.y - hero.y) < 7)) {
+        const leg = ways.get(m.id)?.[0];
+        if (!leg) continue;
+        expect(leg.pace).toBeGreaterThan(5), expect(leg.x).toBeGreaterThan(1), expect(leg.x).toBeLessThan(52.3);
+      }
+      for (const m of men.filter((x) => x.side === "o")) expect(ways.get(m.id)).toEqual(was.get(m.id));
+    }
+  });
   it("lost: those who shake hands are one of each, and he himself has nobody in his arms", () => {
     for (let seed = 1; seed <= 40; seed++) {
       const men = field(seed), { ways, twos } = lastPlans(men, end({ won: "d", hero: "p15" }), 1);

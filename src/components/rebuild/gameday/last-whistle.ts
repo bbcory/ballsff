@@ -13,6 +13,8 @@ export interface LastWhistle {
   hero: string;
   /** By three or less, or a game that meant more than most. */
   big: boolean;
+  /** Few men, and all of them near (the Lot): the beaten who stand right by him get out of the huddle's way first. */
+  clear?: boolean;
 }
 /** Seconds it is seen before the card, if nobody taps it away; and a thumb still on the glass from the play doesn't. */
 export const SEEN = { big: 2.5, won: 2.2, lost: 2.1, still: 0.4 };
@@ -89,6 +91,10 @@ export function lastPlans(men: readonly Fellow[], end: LastWhistle, see: 1 | -1)
     if (m.id === end.me && r < 0.5) {
       const spot = { x: m.x + 0.7, y: m.y, lx: m.x + 2, ly: m.y - see * 9, pace: 1.2, when: 0.01, way: "idHips" };
       ways.set(m.id, [spot, { x: m.x + 0.7, y: m.y, lx: m.x + 2, ly: m.y - see * 9, pace: 1 }]);
+    } else if (end.clear && beaten(m) && hero && near(m, hero) < 7) {
+      // (Quickly out of the ring on the side he is on already, and only then slowly on.)
+      const s = m.x < hero.x ? -1 : 1, x = inside(hero.x + s * 7.5), y = m.y + see * 2;
+      ways.set(m.id, [{ x, y, lx: s * 60, ly: y, pace: 5.5, when: 0.01 }, { x: inside(x + s * 5), y, lx: s * 60, ly: y, pace: 1.7 }]);
     } else ways.set(m.id, [{ x: m.x + out * (m.id === end.me ? 7 : 12), y: m.y + see * (m.id === end.me ? -1.5 : 3 * r), lx: out * 60, ly: m.y, pace: m.id === end.me ? 1.6 : 1.7 + r * 0.8, when: 0.05 + r * 0.5, way: m.id === end.me || r < 0.45 ? "afHang" : r < 0.75 ? "idHips" : "frArms" }]);
   }
   return { ways, twos };

@@ -15,5 +15,5 @@ export function lotEnd(sim: PlaySim, me: string, won: boolean, d: boolean, score
   // (A down that went the offense's way was made by the one who caught it or ran it, any other by whoever stopped it.)
   const forO = r.td ? !r.defTd : !/^(int|fum|sack|inc|away)$/.test(r.kind) && r.yards > 1, by = forO ? (r.target ?? null) : (r.by ?? null);
   const men = sim.ents.map((e) => ({ id: e.id, side: e.side, role: e.role, ovr: e.p.ovr }));
-  return { won: side, me, hero: decided(men, side, { by, good: (side === "o") === forO }, { id: me, good: won }), big: Math.abs(score[0] - score[1]) <= 8 };
+  return { won: side, me, hero: decided(men, side, { by, good: (side === "o") === forO }, { id: me, good: won }), big: Math.abs(score[0] - score[1]) <= 8, clear: true };
 }
