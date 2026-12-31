@@ -11,7 +11,7 @@ const SIDES = [["old", serve([distA!, pubA!])], ["new", serve([distB!, pubB!])]]
 const STARTS = [["gym", "place=gym", "nba"]] as const;
 for (const [start, query, sport] of STARTS)
   for (const wait of [40])
-    for (const [side, srv] of [...SIDES, ...SIDES, ...SIDES].map((x, i) => [`${x[0]}${Math.floor(i / 2) + 1}`, x[1]] as const)) {
+    for (const [side, srv] of [...SIDES, ...SIDES, ...SIDES].slice(0, Number(process.env["GOES"] || 3) * 2).map((x, i) => [`${x[0]}${Math.floor(i / 2) + 1}`, x[1]] as const)) {
       const tag = `${side} ${start} ${wait ? "after30" : "atonce"}`, file = tag.replace(/ /g, "-");
       const b = await webkit.launch({ headless: true });
       const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, serviceWorkers: "block" });
