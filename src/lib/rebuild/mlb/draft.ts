@@ -15,6 +15,7 @@
  * (offseason.ts records both; the order here applies them).
  */
 import { pickName } from "@/lib/names/famous";
+import { whole } from "../portions";
 import { makeRng, mixSeed, type Rng } from "../../games/rng";
 import { setOverall } from "./develop";
 import { clampR } from "./ratings";
@@ -311,6 +312,11 @@ export function aiChoice(save: MlbSave, pick: DraftPick): MPlayer | undefined {
 
 /** Run the draft forward: computer clubs pick until it is your turn (or to the end when `auto` is on). */
 export function runDraft(save: MlbSave, opts: { auto?: boolean } = {}) {
+  whole(draftSteps(save, opts));
+}
+
+/** The same picks with a stop after each one, for a screen that has to go on painting. */
+export function* draftSteps(save: MlbSave, opts: { auto?: boolean } = {}): Generator<void, void> {
   const d = save.draft;
   if (!d || d.done) return;
   let guard = 0;
@@ -321,6 +327,7 @@ export function runDraft(save: MlbSave, opts: { auto?: boolean } = {}) {
     const p = aiChoice(save, pick);
     if (!p) { d.at++; if (d.at >= d.picks.length) finishDraft(save); continue; }
     draftPlayer(save, p.id);
+    yield;
   }
 }
 

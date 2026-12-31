@@ -3,6 +3,7 @@
  * draft room, options and extensions, free agency day by day, Summer League and training camp.
  */
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { portionsOf, whole } from "@/lib/rebuild/portions";
 import { useEffect, useMemo, useState } from "react";
 import { FastForward, Play } from "lucide-react";
 import { toast } from "sonner";
@@ -21,7 +22,7 @@ import { boardChoice, draftDone, draftSlots, makePick, simDraft, slotNow } from 
 import { jobWord, takeJob } from "@/lib/rebuild/nba/people";
 import { answerSheet, faDay, optionCalls, talkState, type OptionCall } from "@/lib/rebuild/nba/market";
 import { payroll, waive, waiveCost } from "@/lib/rebuild/nba/office";
-import { advanceOffseason, blocker, FA_DAYS, OFF_STEPS, optKey, STEP_NAME, STEP_NOTE } from "@/lib/rebuild/nba/offseason";
+import { offseasonSteps, blocker, FA_DAYS, OFF_STEPS, optKey, STEP_NAME, STEP_NOTE } from "@/lib/rebuild/nba/offseason";
 import { byId, lastYear, rosterOf, type NbaSave } from "@/lib/rebuild/nba/save";
 import { expansionDue } from "@/lib/rebuild/nba/votes";
 import { assetLabel, dealText, executeDeal, moveUpOffers } from "@/lib/rebuild/nba/trade";
@@ -34,12 +35,18 @@ export function OffseasonDesk(props: HomeProps) {
   const at = OFF_STEPS.indexOf(off.step);
   const block = blocker(save);
   const next = OFF_STEPS[at + 1];
+  // (In arcade free agency's days go one by one with the screen alive between them; otherwise all in one go.)
+  const run = function* (s: NbaSave) {
+    const why = yield* offseasonSteps(s);
+    if (why) toast.error(why);
+    window.scrollTo({ top: 0 });
+  };
   const go = () =>
-    work(off.step === "camp" ? "Building the schedule…" : off.step === "fa" ? "Finishing free agency…" : off.step === "options" ? "Turning the year over…" : "Moving on…", (s) => {
-      const why = advanceOffseason(s);
-      if (why) toast.error(why);
-      window.scrollTo({ top: 0 });
-    });
+    work(
+      off.step === "camp" ? "Building the schedule…" : off.step === "fa" ? "Finishing free agency…" : off.step === "options" ? "Turning the year over…" : "Moving on…",
+      (s) => void whole(run(s)),
+      (s) => portionsOf(run(s), () => (s.off?.faDay ?? FA_DAYS) / FA_DAYS),
+    );
   return (
     <div>
       <ol className="flex gap-1" aria-label="Offseason steps">

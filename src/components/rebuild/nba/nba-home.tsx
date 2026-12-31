@@ -5,6 +5,7 @@
  */
 import { newsWords } from "@/lib/rebuild/news-words";
 import { Hard } from "../hard";
+import { portionsOf, whole } from "@/lib/rebuild/portions";
 import { TeamObject } from "@/components/rebuild/app/stage";
 import { useState } from "react";
 import { CalendarDays, ChevronRight, FastForward, Play, Tv, ClipboardList } from "lucide-react";
@@ -24,7 +25,7 @@ import { chanceWord, gameBrief, keyNight, lastGame, nextDate, ordinal, perGame, 
 import { deadSheet } from "@/lib/rebuild/nba/market";
 import { confOrder, seriesDouble, seriesScoring, standings } from "@/lib/rebuild/nba/league";
 import { byId, rosterOf, type Inbox, type NbaSave } from "@/lib/rebuild/nba/save";
-import { nextUserGame, ROUND_NAME, seriesOf, seriesText, simDay, simToDecision, simToNextGame, stillAlive, userGameToday } from "@/lib/rebuild/nba/season";
+import { nextUserGame, ROUND_NAME, seriesOf, seriesText, simDay, decisionSteps, nextGameSteps, stillAlive, userGameToday } from "@/lib/rebuild/nba/season";
 import { fullName, type NGame } from "@/lib/rebuild/nba/types";
 
 export interface HomeProps {
@@ -62,9 +63,20 @@ export function NbaHome(props: HomeProps) {
   const gone = (i: Inbox) => i.k === "talk" && !!i.ref && i.ref !== "story" && byId(save, i.ref)?.t !== save.team;
   const inbox = save.inbox.filter((i) => !i.done && !deadSheet(save, i) && !gone(i) && i.ref !== "story" && !(save.phase === "off" && i.k === "injury")).slice(0, 5);
 
+  // In arcade a sim goes in portions with the screen alive between them; otherwise all in one go. Same days either way.
+  const sim = (run: (s: NbaSave) => Generator<void, unknown>) =>
+    work(
+      "Simming…",
+      (s) => void whole(run(s)),
+      (s) => {
+        const from = s.day;
+        const last = Math.max(from + 1, ...s.games.map((g) => g.d));
+        return portionsOf(run(s), () => (s.day - from) / (last - from));
+      },
+    );
   const simOn = () =>
-    work("Simming…", (s) => {
-      const r = simToDecision(s, { keyOf: (g) => keyNight(s, g) });
+    sim(function* (s) {
+      const r = yield* decisionSteps(s, { keyOf: (g) => keyNight(s, g) });
       toast(STOP_TEXT[r.why] ?? "Caught up", { description: r.note ?? `${r.days} day${r.days === 1 ? "" : "s"} played.` });
     });
 
@@ -154,7 +166,7 @@ export function NbaHome(props: HomeProps) {
                 {keyNight(save, coming) ? ` · ${keyNight(save, coming)}` : ""}
               </p>
             )}
-            <NbCta className="mt-3" icon={Play} onClick={() => work("Simming…", (s) => void simToNextGame(s))} disabled={!!busy}>
+            <NbCta className="mt-3" icon={Play} onClick={() => sim(nextGameSteps)} disabled={!!busy}>
               {busy ?? "Go to game day"}
             </NbCta>
             <div className="mt-2">

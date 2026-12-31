@@ -1,10 +1,11 @@
 /** Rebuild MLB — the winter, one stop at a time: the rule in plain words, your choices, then move on. */
+import { portionsOf } from "@/lib/rebuild/portions";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { askConfirm } from "@/components/confirm-host";
 import { celebrate } from "../ui";
 import { fmtMoney, payrollOf, salaryIn } from "@/lib/rebuild/mlb/money";
-import { advanceWinter, autoSpring, blocker, intlClass, intlLeft, rule5Pool, signIntlPlayer, simWinter, STAGE_NAME, STAGE_RULE, stageOf } from "@/lib/rebuild/mlb/offseason";
+import { advanceWinter, autoSpring, blocker, intlClass, intlLeft, rule5Pool, signIntlPlayer, simWinter, winterSteps, STAGE_NAME, STAGE_RULE, stageOf } from "@/lib/rebuild/mlb/offseason";
 import { habitLines, hireManager } from "@/lib/rebuild/mlb/people";
 import { activeList, fortyCount, getPlayer, orgOf } from "@/lib/rebuild/mlb/roster";
 import { qualifyingOffer, RULES } from "@/lib/rebuild/mlb/rules";
@@ -48,7 +49,15 @@ export function WinterDesk(props: HomeProps) {
           disabled={!!busy}
           onClick={async () => {
             const ok = await askConfirm({ title: "Sim the rest of the winter?", description: "Your staff makes every choice from here to Opening Day, including free agents and the 40-man.", confirmLabel: "Sim it" });
-            if (ok) work("Simming the winter…", (s) => simWinter(s));
+            if (ok)
+              work(
+                "Simming the winter…",
+                (s) => simWinter(s),
+                (s) => {
+                  let n = 0;
+                  return portionsOf(winterSteps(s), () => Math.min(0.95, ++n / 14));
+                },
+              );
           }}
         >
           Sim to Opening Day

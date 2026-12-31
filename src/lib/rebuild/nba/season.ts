@@ -3,6 +3,7 @@
  * four playoff rounds, then the offseason (offseason.ts). This file plays the days, moves the
  * phases along and decides when "sim to my next decision" should stop.
  */
+import { whole } from "../portions";
 import { eachSeat } from "./seats";
 import { seasonAwards } from "./awards";
 import { dailyEvents } from "./events";
@@ -372,6 +373,11 @@ export type StopWhy = "game" | "key" | "inbox" | "phase" | "season" | "limit";
  * his inbox, the trade deadline, the end of the regular season, his playoff game, the offseason.
  */
 export function simToDecision(save: NbaSave, opts: { maxDays?: number; stopAtGame?: boolean; keyOf?: (g: NGame) => string | null } = {}): { why: StopWhy; days: number; note?: string } {
+  return whole(decisionSteps(save, opts));
+}
+
+/** The same days with a stop after each one, for a screen that has to go on painting. */
+export function* decisionSteps(save: NbaSave, opts: { maxDays?: number; stopAtGame?: boolean; keyOf?: (g: NGame) => string | null } = {}): Generator<void, { why: StopWhy; days: number; note?: string }> {
   let days = 0;
   const max = opts.maxDays ?? 400;
   const seen = new Set(save.inbox.filter((i) => !i.done).map((i) => i.id));
@@ -388,12 +394,17 @@ export function simToDecision(save: NbaSave, opts: { maxDays?: number; stopAtGam
     if (rep.turned) return { why: rep.turned === "champion" ? "season" : "phase", days, note: rep.turned };
     const fresh = save.inbox.find((i) => !i.done && !seen.has(i.id));
     if (fresh) return { why: "inbox", days, note: fresh.t };
+    yield;
   }
   return { why: save.phase === "off" ? "season" : "limit", days };
 }
 
 /** Sim one day, or to the user's next game day (stopping the morning of it). */
 export function simToNextGame(save: NbaSave): number {
+  return whole(nextGameSteps(save));
+}
+
+export function* nextGameSteps(save: NbaSave): Generator<void, number> {
   let days = 0;
   if (userGameToday(save)) {
     simDay(save);
@@ -402,6 +413,7 @@ export function simToNextGame(save: NbaSave): number {
   while (save.phase !== "off" && !userGameToday(save) && days < 30) {
     simDay(save);
     days++;
+    yield;
   }
   return days;
 }

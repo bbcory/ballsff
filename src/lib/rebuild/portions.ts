@@ -55,6 +55,13 @@ export function inPortions(p: Portions, done: () => void): void {
   afterPaint(turn);
 }
 
+/** The whole of it in one go: what the portions add up to. */
+export function whole<T>(run: Generator<unknown, T>): T {
+  let r = run.next();
+  while (!r.done) r = run.next();
+  return r.value;
+}
+
 /** Portions of about `ms` each out of work that says where it can stop. */
 export function portionsOf(run: Iterator<unknown>, part: () => number, ms = 50): Portions {
   return {

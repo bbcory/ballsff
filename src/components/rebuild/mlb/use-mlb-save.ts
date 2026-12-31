@@ -1,4 +1,6 @@
 /** Rebuild MLB — load a save from the device, change it in place, write it back after every change. */
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { inPortions, type Portions } from "@/lib/rebuild/portions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { MlbSave } from "@/lib/rebuild/mlb/season";
@@ -6,7 +8,7 @@ import type { MoveResult } from "@/lib/rebuild/mlb/roster";
 import { loadMlbSave, writeMlbSave } from "@/lib/rebuild/mlb/store";
 
 export type Update = (fn: (s: MlbSave) => void) => void;
-export type Work = (label: string, fn: (s: MlbSave) => void) => void;
+export type Work = (label: string, fn: (s: MlbSave) => void, portions?: (s: MlbSave) => Portions) => void;
 
 export type Roll = (step: (s: MlbSave) => boolean, label: (s: MlbSave) => string) => void;
 
@@ -41,10 +43,22 @@ export function useMlbSave(slot: number) {
   }, []);
 
   /** Run a slower change (a sim) behind a busy label so the screen can show it first. */
+  const running = useRef(false);
   const work: Work = useCallback(
-    (label, fn) => {
-      if (busy) return;
+    (label, fn, portions) => {
+      if (busy || running.current) return;
       setBusy(label);
+      // Arcade: a long one in portions, written down once at the end, as the one long loop was.
+      const s = ref.current;
+      if (portions && s && arcadeOn()) {
+        running.current = true;
+        inPortions(portions(s), () => {
+          running.current = false;
+          update(() => undefined);
+          setBusy(null);
+        });
+        return;
+      }
       setTimeout(() => {
         try {
           update(fn);

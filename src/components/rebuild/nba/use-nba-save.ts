@@ -3,6 +3,8 @@
  * save object in place; a version number makes the screen re-render, and every change is
  * written to the device right away.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { inPortions, type Portions } from "@/lib/rebuild/portions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import "@/lib/rebuild/nba/wire";
@@ -16,7 +18,7 @@ import { loadNbaSave, writeNbaSave } from "@/lib/rebuild/nba/store";
  * the change didn't happen.
  */
 export type NbaUpdate = (fn: (s: NbaSave) => void | boolean, op?: Op | "desk") => void;
-export type NbaWork = (label: string, fn: (s: NbaSave) => void) => void;
+export type NbaWork = (label: string, fn: (s: NbaSave) => void, portions?: (s: NbaSave) => Portions) => void;
 
 export function useNbaSave(slot: number) {
   const [save, setSave] = useState<NbaSave | null | undefined>(undefined);
@@ -60,10 +62,22 @@ export function useNbaSave(slot: number) {
   );
 
   /** Run a slower change (a sim) behind a busy label so the screen can show it first. */
+  const running = useRef(false);
   const work: NbaWork = useCallback(
-    (label, fn) => {
-      if (busy) return;
+    (label, fn, portions) => {
+      if (busy || running.current) return;
       setBusy(label);
+      // Arcade: a long one in portions, written down once at the end, as the one long loop was.
+      const s = ref.current;
+      if (portions && s && arcadeOn()) {
+        running.current = true;
+        inPortions(portions(s), () => {
+          running.current = false;
+          update(() => undefined);
+          setBusy(null);
+        });
+        return;
+      }
       setTimeout(() => {
         try {
           update(fn);

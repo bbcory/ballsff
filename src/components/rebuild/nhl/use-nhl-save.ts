@@ -1,4 +1,6 @@
 /** Rebuild NHL — load a save from the device, change it in place, write it back after every change. */
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { inPortions, type Portions } from "@/lib/rebuild/portions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { HSave } from "@/lib/rebuild/nhl/season";
@@ -6,7 +8,7 @@ import { loadNhlSave, writeNhlSave } from "@/lib/rebuild/nhl/store";
 
 export type Update = (fn: (s: HSave) => void) => void;
 /** A slower change behind a busy label. */
-export type Work = (label: string, fn: (s: HSave) => void, after?: () => void) => void;
+export type Work = (label: string, fn: (s: HSave) => void, after?: () => void, portions?: (s: HSave) => Portions) => void;
 /** A long sim in small steps. `step` returns false when it's finished. */
 export type Roll = (step: (s: HSave) => boolean, label: (s: HSave) => string, after?: (s: HSave) => void) => void;
 
@@ -50,10 +52,21 @@ export function useNhlSave(slot: number) {
     [keep],
   );
   const work: Work = useCallback(
-    (label, fn, after) => {
+    (label, fn, after, portions) => {
       if (going.current) return;
       going.current = true;
       setBusy(label);
+      // Arcade: a long one in portions, written down once at the end, as the one long loop was.
+      const s = ref.current;
+      if (portions && s && arcadeOn()) {
+        inPortions(portions(s), () => {
+          going.current = false;
+          update(() => undefined);
+          setBusy(null);
+          after?.();
+        });
+        return;
+      }
       setTimeout(() => {
         try {
           update(fn);
