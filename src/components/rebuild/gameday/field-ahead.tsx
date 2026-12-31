@@ -4,6 +4,7 @@
  * Pictures only: it plays nothing.
  */
 import { useEffect, useRef } from "react";
+import { startUp } from "@/lib/rebuild/start-load";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 import type { Kit } from "./draw";
 import type { Stage } from "./stage3d";
@@ -16,7 +17,8 @@ export function FieldAhead({ sim, kit, gear, looks }: { sim: PlaySim; kit: Kit; 
     let cv: HTMLCanvasElement = at, dead = false, raf = 0, back: (() => void) | undefined;
     void Promise.all([import("./stage3d").then((m) => m.stageReady().then(() => m)), import("./overlay3d")])
       .then(([m]) => {
-        if (dead || !m.canStage()) return;
+        if (dead) return;
+        if (!m.canStage()) return startUp();
         const lent = m.borrowStage(cv), st = lent.stage;
         [cv, back] = [lent.canvas, lent.back];
         let clock = 0, prev = performance.now();
@@ -31,10 +33,11 @@ export function FieldAhead({ sim, kit, gear, looks }: { sim: PlaySim; kit: Kit; 
           st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o" }, dt);
           // (Once it could be seen there is nothing left to do: it waits, without another picture.)
           if (!st.up) raf = requestAnimationFrame(loop);
+          else startUp();
         };
         raf = requestAnimationFrame(loop);
       })
-      .catch(() => undefined);
+      .catch(startUp);
     return () => {
       dead = true;
       cancelAnimationFrame(raf);

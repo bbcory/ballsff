@@ -200,13 +200,13 @@ export function StartScene({ info, lies = [false, true], back = false, onShown, 
   const side = (i: 0 | 1) => {
     const t = i ? info.b : info.a;
     return (
-      <div key={i} ref={(el) => void (halves.current[i] = el)} className="gs-half" data-second={i ? "" : undefined} data-wide={wide ? "" : undefined} style={{ "--gs-c": t.c, "--gs-c2": t.c2 } as CSSProperties} />
+      <div key={`h${i}`} ref={(el) => void (halves.current[i] = el)} className="gs-half" data-second={i ? "" : undefined} data-wide={wide ? "" : undefined} style={{ "--gs-c": t.c, "--gs-c2": t.c2 } as CSSProperties} />
     );
   };
   const team = (i: 0 | 1) => {
     const t = i ? info.b : info.a;
     return (
-      <div key={i} ref={(el) => void (teams.current[i] = el)} className="gs-team" style={{ width: s, height: s, color: readableOn(t.c), fontSize: s / 10, transform: at(spotOf(room, i === 0, part === "side" ? to0 : from0, way)) }}>
+      <div key={`t${i}`} ref={(el) => void (teams.current[i] = el)} className="gs-team" style={{ width: s, height: s, color: readableOn(t.c), fontSize: s / 10, transform: at(spotOf(room, i === 0, part === "side" ? to0 : from0, way)) }}>
         {!t.ab ? null : t.plain ? <span className="gs-letters" style={{ background: t.c2, color: readableOn(t.c2) }}>{t.ab}</span> : <TeamObject sport={info.sport} ab={t.ab} left={i === 1} className="gs-object" />}
         <span className="gs-name" data-alone={t.ab ? undefined : ""}>{t.name}</span>
         {t.line && <span className="gs-line">{t.line}</span>}

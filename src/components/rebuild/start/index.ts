@@ -27,9 +27,10 @@ export function gameBack(go: () => void): void {
   if (!info || !arcadeOn() || up || typeof document === "undefined") return go();
   show(info, go, [!info.upright, false], true);
 }
-/** From one game straight to the next: it lies already, and nothing turns. */
-export function gameNext(info: StartInfo, go: () => void): void {
-  if (!arcadeOn() || up || typeof document === "undefined") return go();
+/** From one game straight to the next: it lies already, and nothing turns. Without `info` the same two as before (he had to choose something first). */
+export function gameNext(next: StartInfo | null, go: () => void): void {
+  const info = next ?? last;
+  if (!info || !arcadeOn() || up || typeof document === "undefined") return go();
   beginStart();
   last = info;
   show(info, go, [true, true]);
