@@ -70,8 +70,9 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     cam.aspect = w / h;
     // (Upright the colours take the lower part: the bench sits in the upper.)
     cam.setViewOffset(w, h, 0, w > h ? 0 : h * 0.13, w, h);
-    const far = w > h ? 6.2 : Math.max(6.2, 3.4 / cam.aspect);
-    cam.position.set(0, 0.22 + far * 0.32, far);
+    // (The whole pair is in the picture however it is turned: about 2.6 feet of bench from side to side.)
+    const far = Math.max(6.2, 5 / cam.aspect);
+    cam.position.set(0, 0.22 + far * 0.28, far);
     cam.lookAt(0, 0.22, 0);
     cam.updateProjectionMatrix();
   }
@@ -99,6 +100,10 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
       a.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: k === 0, clock: k / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
       a.finish(d, 1 / 60, k === 0);
     }
+    // (His feet side by side, as a pair stands in a box: shoe.ts.)
+    const ahead = new THREE.Vector3(0, 0, 1);
+    a.root.updateMatrixWorld(true);
+    for (const [t, f, n] of [[BI.thighp, BI.footp, 1], [BI.thighn, BI.footn, -1]] as const) (a.bones[t]!.rotateOnWorldAxis(ahead, -n * 0.1), a.root.updateMatrixWorld(true), a.bones[f]!.rotateOnWorldAxis(ahead, n * 0.1));
     a.root.updateMatrixWorld(true);
     const at = a.bones[BI.footp]!.getWorldPosition(new THREE.Vector3()).add(a.bones[BI.footn]!.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
     a.root.position.set(-at.x, 0, -at.z - 0.15);
