@@ -28,11 +28,11 @@ function game(pos: FootballPos, n: number, o: { blocks?: boolean; hand?: boolean
   }
   return { s, told, plays: s.game.plays };
 }
-afterEach(() => void (KICK_BLOCKS.on = false));
+afterEach(() => void (KICK_BLOCKS.on = true));
 
 describe("blocked kicks", { timeout: 300_000 }, () => {
-  it("are off, and then a game is what it was", () => {
-    expect(KICK_BLOCKS.on).toBe(false);
+  it("switched off, a game is what it was", () => {
+    KICK_BLOCKS.on = false;
     expect(game("QB", 1, { blocks: true }).plays).toEqual(game("QB", 1, {}).plays);
   });
   it("on: rare, never good, and the ball is theirs where it is picked up", () => {

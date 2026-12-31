@@ -593,6 +593,8 @@ export class Court3D {
   private ringOut: THREE.Mesh;
   private drop: THREE.Mesh;
   private dropClose: THREE.Mesh;
+  /** The same place in a game by hand: thin and white like the pass ring, gone as the ball gets down. */
+  private missSpot: THREE.Mesh;
   private boxed: THREE.Mesh;
   private ringIn: THREE.Mesh;
   private ringMat: THREE.MeshBasicMaterial;
@@ -827,6 +829,11 @@ export class Court3D {
     this.drop.renderOrder = 2;
     this.drop.visible = false;
     this.scene.add(this.drop);
+    this.missSpot = new THREE.Mesh(new THREE.RingGeometry(1.75, 1.98, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
+    this.missSpot.rotation.x = -Math.PI / 2;
+    this.missSpot.renderOrder = 2;
+    this.missSpot.visible = false;
+    this.scene.add(this.missSpot);
     this.disposables.push(dropGeo, closeGeo, onGeo, dropMat, onMat);
     // Your player: a ring under his feet.
     this.markMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
@@ -2979,7 +2986,7 @@ export class Court3D {
     this.beatAt = this.paints === 2 ? this.beatAt : now;
     if (this.paints) return this.paints === 2;
     // (portions=1: one man a call, so no picture stands still for all ten.)
-    if (arcadeOn() && !this.finishes.twoPhones && inPortions() && !this.sync(sim, kits, 1)) return false;
+    if (arcadeOn() && !this.finishes.twoPhones && inPortions("nba") && !this.sync(sim, kits, 1)) return false;
     this.paints = 1;
     const began = performance.now(), done = () => void ((this.paints = 2), (this.paintSecs = (performance.now() - began) / 1000));
     try {
@@ -3391,8 +3398,12 @@ export class Court3D {
     this.ownPics?.show(own, sim.ents, this.cam, this.ball.position, this.rigs);
     if (own.length) this.ownTrails.show(own, this.ownColor.set(this.under?.color ?? "#ffc83a"), this.rigs, this.fx, dt);
     const at = landing(sim);
-    this.drop.visible = !!at;
-    if (at) {
+    this.drop.visible = !!at && !!sim.career;
+    this.missSpot.visible = !!at && !sim.career;
+    if (at && !sim.career) {
+      this.missSpot.position.set(this.wx(at[0]), 0.05, this.wz(at[1]));
+      (this.missSpot.material as THREE.MeshBasicMaterial).opacity = (0.6 + 0.18 * Math.sin(this.clock * 6)) * Math.min(1, at[2] / 0.45);
+    } else if (at) {
       this.drop.position.set(this.wx(at[0]), 0.05, this.wz(at[1]));
       // (On the gold ring itself as the ball gets down to hand height.)
       const wide = 1 + Math.min(1, at[2]) * 1.1;

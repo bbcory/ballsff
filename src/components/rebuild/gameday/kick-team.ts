@@ -49,8 +49,24 @@ export function blockedBall(t: number, foot: readonly [number, number, number], 
     }
     far += (v / 2.5) * (1 - Math.exp(-2.5 * left));
   }
-  return [hand[0] + far * 0.35, hand[1] - far, z];
+  // (Well to the side: straight back it rolled through the kicker and the man who held it for him.)
+  return [hand[0] + far * 0.8, hand[1] - far * 0.72, z];
 }
+
+/** Their end man on the side it falls to comes round the line and has it in his hands this long after the foot (seconds); from then on the screen stays for `HAS_IT` more. */
+export const PICKED_AT = 2, HAS_IT = 1.1, PICKER = "DL6";
+/**
+ * Where he is on his way there, `t` seconds after the foot (he sets off with the snap, before it): round the outside of the line, then straight to the ball.
+ * From where he stood to `to`, even all the way, and which way he runs (yards a second).
+ */
+export function comesFor(t: number, from: Spot2, to: Spot2, starts = -0.35, there = PICKED_AT - 0.3): { x: number; y: number; vx: number; vy: number } {
+  const side = from[0] >= to[0] ? 1 : -1, bend: Spot2 = [from[0] + side * 1.5, from[1] - 2.2];
+  const a = Math.hypot(bend[0] - from[0], bend[1] - from[1]), b = Math.hypot(to[0] - bend[0], to[1] - bend[1]), pace = (a + b) / (there - starts);
+  const gone = Math.max(0, Math.min(a + b, (t - starts) * pace)), first = gone < a, [p, q, k, l] = first ? [from, bend, gone, a] : [bend, to, gone - a, b];
+  const moving = gone > 0 && gone < a + b ? pace : 0, u = l ? k / l : 1;
+  return { x: p[0] + (q[0] - p[0]) * u, y: p[1] + (q[1] - p[1]) * u, vx: l ? ((q[0] - p[0]) / l) * moving : 0, vy: l ? ((q[1] - p[1]) / l) * moving : 0 };
+}
+type Spot2 = readonly [number, number];
 
 /** What they make of it: the kicker, his holder, a man or two of the line. `big`: it counted for a lot (not an ordinary extra point). Never the same all day, always the same on every phone. */
 export function afterKick(good: boolean, big: boolean, n: number): [id: string, move: string][] {

@@ -19,7 +19,7 @@ import { picker, swatter } from "./ratings";
 import { holdsOn } from "./rim";
 import { feeds, FULL, taking } from "./takeover";
 import { clamp, CT, isThree, rimDist } from "./court";
-import { holds, hunts, stalls } from "./late";
+import { clockSense, holds, hunts, stalls } from "./late";
 import { PACE, fedEnough, DENY, denies, WALL, FEED, fineOf } from "./career";
 import { CALL_FOR, pickSide, worth } from "./ai";
 import type { Out } from "./flow";
@@ -40,6 +40,8 @@ export interface ArcadeRules {
    * When in it he answers doesn't matter, late is free, wrong is what costs. For whoever defends in person, against anybody.
    */
   read?: boolean;
+  /** Computer players shoot, drive and pass like the men they are (`LIKE`). Games against the computer only; never a Career. */
+  like?: boolean;
   /** The game never stops: the ball comes in on the run after a basket, and a rebound can go straight the other way (flow.ts). A whole game only. */
   flow?: boolean;
   /** Ankle breakers that put a man on the floor, and posters that do (plays.ts). */
@@ -53,6 +55,8 @@ export interface ArcadeRules {
    * shots grows and shrinks with who is on him while he holds the ball. Against the computer only; the screens of five on five and career pass it.
    */
   guard?: boolean;
+  /** By hand: free throws as before gold always went in (a franchise game half played by then). */
+  ftOld?: boolean;
   /**
    * Passes by hand against the computer: the man the stick points at gets it, and he is ringed before the pass goes (sim.ts
    * `passTarget`). Left out for two phones and ranked, and by the bots' games: those pick as they always did.
@@ -63,6 +67,17 @@ export interface ArcadeRules {
   /** Career: what the man he guards does about those hands (realistic.ts): 1 or 2. */
   thief?: 1 | 2;
 }
+
+/**
+ * How much a man's own tendencies count (`ArcadeRules.like`). His three-point tendency is the share of his shots he means to take from out
+ * there: `gain` is how hard he is pulled back to it when this game has run over or short (`settle` shots' worth of benefit of the doubt).
+ * `lift`: off the look everybody asks of a three; `long`: added to what he asks of a long two; `rim`: added to what he asks of a jumper inside
+ * the arc for each point of rim tendency over 50, and `go`: how readily he goes to the rim instead; `use`: how much of the usage pull is left;
+ * while the ball has moved fewer than `moved` times, he asks `press` more of a shot and looks for the pass `pass` times as hard; `dish`: what a
+ * pass to a man by the rim is marked down to; `pop`: how often a big man steps out, for each point of three-point tendency; `faster`:
+ * seconds off the trip the computer means to take, so that the passing does not slow the game.
+ */
+export const LIKE = { gain: 0.8, settle: 3, lift: -0.08, long: 0.1, rim: 0.004, go: 0.008, use: 0.8, moved: 3, press: 0.3, pass: 7, dish: 0.7, pop: 1.3, faster: 1 };
 
 export const ARC = {
   /** Shot clock, and what it goes back to after an offensive rebound or a whistle (seconds). */
@@ -231,6 +246,8 @@ export class Arc {
   trip = -1;
   /** Moves tried this time he has had it, and the last fake. */
   tries = 0;
+  /** `like`: how often the ball has moved this trip. */
+  moved = 0;
   faked = -999;
   /** How hard each team's person is mashing the two defense buttons: up one a press, down one every three quarters of a second. */
   readonly mash: [{ n: number; at: number }, { n: number; at: number }] = [{ n: 0, at: 0 }, { n: 0, at: 0 }];
@@ -1000,6 +1017,7 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     a.on = h.i;
     if (a.trip !== sim.trips && !sim.breaking() && rng.next() < 0.4) sim.setPlay(rng.next() < 0.7 ? "pnr" : "post");
     a.trip = sim.trips;
+    a.moved = 0;
     a.tell = null;
     a.tries = 0;
     a.think = sim.n + 8 + rng.int(8);
@@ -1026,6 +1044,8 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     a.tell = null;
     // (The end of a close game: not this one, not yet. late.ts.)
     if (sim.opts.lateWise && holds(sim, h, sim.peek(h))) return;
+    // (The last ball of a quarter is held, unless he is at the rim or the clock is on him.)
+    if (say === "hold" && sim.clock > 1.5 * HZ && rimDist(h.x, h.y) >= 5 && sim.peek(h).kind !== "dunk") return;
     // Sometimes he only shows it, when there is somebody to send into the air.
     const eyes = sim.human[1] ? sim.ents[sim.ctrl[1]] : null;
     const near = !!eyes && eyes.side === 1 && eyes.stun <= 0 && eyes.jump <= 0 && Math.hypot(eyes.x - h.x, eyes.y - h.y) < 9;
@@ -1040,14 +1060,26 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
   const open = now.spot === 0 ? sim.openness(h) : Math.min(sim.openness(h), sim.openSoon(h) + 0.12);
   const read = now.spot === 0 ? now : sim.readAt(h, open, Math.hypot(h.vx, h.vy), 0);
   const ev = read.base * (read.three ? 3 : 2);
-  if (real < 1.3) return shoot();
+  // (The end of a quarter: holding the last ball, he does not let go because the pace says so.)
+  const say = clockSense(sim, h);
+  if (real < 1.3 && !(say === "hold" && sim.clock > 1.5 * HZ)) return shoot();
+  // (What he asks of this shot, over and above what anybody would: his own game, and a ball that has not moved yet.)
+  const like = !sim.career && a.rules.like ? LIKE : null;
+  const early = !!like && a.moved < like.moved && real > 5;
+  // (How far short of his usual share of threes this game is: over it, below nought.)
+  const st = like ? h.st : null;
+  const short = st ? clamp(h.pl.td.t3 / 100 - (st.tpa + (like!.settle * h.pl.td.t3) / 100) / (st.fga + like!.settle), -0.4, 0.4) : 0;
+  const own = !like ? 0 : read.three ? -(like.lift + short * like.gain) : rim >= 5 ? short * like.gain + (rim >= 14 ? like.long : (h.pl.td.rim - 50) * like.rim) : 0;
+  const asks = own + (early && say !== "quick" ? like.press : 0) - (say === "quick" ? 0.45 : 0);
+  // (The quarter is about to end: what he has goes up.)
+  if (say === "quick" && sim.gclock / HZ / sim.clockRate() < 3) return shoot();
 
   const wanted = (m: Ent) => {
     const risk = sim.passRisk(h, m).p;
     if (risk > 0.3) return -9;
     // (Down three late: the man behind the line is the one.)
     const only = sim.opts.lateWise && hunts(sim, h) ? (sim.peek(m).three ? 0.6 : -0.6) : 0;
-    return only + worth(sim, m) * (rimDist(m.x, m.y) < 8 ? 0.85 : 1) - risk * 1.1 + (m.pl.td.us - 50) * 0.005 + (m.cut > 0 && sim.beatHisMan(m) ? 0.35 : 0);
+    return only + worth(sim, m) * (rimDist(m.x, m.y) < 8 ? (like ? like.dish : 0.85) : 1) - risk * 1.1 + (m.pl.td.us - 50) * 0.005 * (like?.use ?? 1) + (like && sim.peek(m).three ? (m.pl.td.t3 - 35) * 0.004 : 0) + (m.cut > 0 && sim.beatHisMan(m) ? 0.35 : 0);
   };
   const person = sim.career ? sim.me() : null;
   const mate = person && person.side === side ? person : null;
@@ -1079,6 +1111,7 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     return [to, top];
   };
   const pass = (m: Ent, quick: boolean) => {
+    a.moved++;
     const len = Math.hypot(m.x - h.x, m.y - h.y) || 1;
     // A cutter who is open now gets it now.
     const T = quick ? (d && d.stun > 0 ? 8 : 14) : Math.round(clamp(ARC.passT + rng.int(6) - (fineOf(h.pl).vsn - 70) * 0.1, 19, 32));
@@ -1104,8 +1137,8 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     }
   }
 
-  // (Ahead or tied at the end: he takes it out top and lets the clock go.)
-  if (sim.opts.lateWise && stalls(sim, h, read.kind === "dunk")) {
+  // (Ahead or tied at the end: he takes it out top and lets the clock go. And the last ball of any quarter is held.)
+  if ((sim.opts.lateWise && stalls(sim, h, read.kind === "dunk")) || (say === "hold" && read.kind !== "dunk")) {
     a.tell = null;
     sim.drive = 0;
     if (rim < 24) run(Math.PI);
@@ -1181,18 +1214,23 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
   }
   // A clean look off the catch goes up without waiting.
   const since = ARC.shot - real;
-  const cont = clamp(1.02 - Math.max(0, since - 2.2) * 0.085, 0.5, 1.02) - (h.pl.td.us - 50) * 0.004;
+  const cont = clamp(1.02 - Math.max(0, since - 2.2) * 0.085, 0.5, 1.02) - (h.pl.td.us - 50) * 0.004 * (like?.use ?? 1) + asks;
   if (sim.n % 6 === 0 && ev >= cont && open > (now.spot === 0 ? -0.3 : 0.15)) return shoot();
   if (sim.n < a.think) return;
   a.think = sim.n + 10 + rng.int(8);
   // Tired of dancing, or late: what he has is what he takes.
   if (ev >= cont - 0.08 && open > (since < 6 ? 0 : -0.4) && rng.next() < 0.5) return shoot();
-  if (since > 4.5 && ev > (read.three ? 0.92 : 0.8) - Math.max(0, since - 5.5) * 0.06 && open > -0.75 && rng.next() < 0.7) return shoot();
+  if (since > 4.5 && ev - own > (read.three ? 0.92 : 0.8) - Math.max(0, since - 5.5) * 0.06 && open > -0.75 && rng.next() < 0.7) return shoot();
+  // (One who lives at the rim goes there, rather than pull up on the way.)
+  if (like && lock === 0 && rim > 9 && real > 3 && !(early && rng.next() < 0.6) && rng.next() < (Math.max(0, h.pl.td.rim - 55) * (read.three ? 0.5 : 1) + Math.max(0, -short) * 100) * like.go) {
+    sim.drive = sim.n + 60;
+    return;
+  }
   // The man a person guards sees it early in the trip, wherever the person is.
   const off = !!guarded && guarded !== h;
   const [m, w] = best(off && a.tries === 0 ? 0.45 : 0.15);
   if (m === mate && m && !shut && (calling || rng.next() < 0.3 + sim.cred * 0.004) && w > 0.6) return pass(m, false);
-  const wPass = m ? clamp((w - Math.max(ev, 0.75)) * 1.6 + 0.3 + (lock > 0 ? 0.6 : 0) + (off && m === guarded ? 0.5 : 0) + a.tries * 0.15, 0.05, 1.5) : 0;
+  const wPass = m ? clamp((w - Math.max(ev, 0.75)) * 1.6 + 0.3 + (lock > 0 ? 0.6 : 0) + (off && m === guarded ? 0.5 : 0) + a.tries * 0.15, 0.05, 1.5) * (early ? like!.pass : 1) : 0;
   const wMove = lock > 0 || real < 2.4 || !d ? 0 : clamp(0.7 + (fineOf(h.pl).hnd - 68) * 0.018 + (h.pl.td.rim - 50) * 0.006 - a.tries * 0.1, 0.2, 1.3) * (off || !guarded ? 1 : 1 - Math.min(0.9, thief(sim, h.team) * 1.5));
   if (!wMove && !wPass) return real < 4 ? shoot() : undefined;
   if (m && rng.next() * (wPass + wMove) < wPass) return pass(m, false);

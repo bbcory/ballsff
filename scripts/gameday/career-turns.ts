@@ -7,7 +7,7 @@ const [N, S] = [Number(process.argv[2] ?? 10), Number(process.argv[3] ?? 70)];
 for (const [share, starter] of [[0.07, false], [0.25, false], [0.45, false], [0.65, true]] as const) {
   let [got, plan, wait, outs, none] = [0, 0, 0, 0, 0];
   for (let seed = S; seed < S + N; seed++) {
-    const g = new CareerGame(askFor("full", seed, { role: { starter, share } }), { arcade: true, shifts: true, flow: true, plays: true, stunts: true });
+    const g = new CareerGame(askFor("full", seed, { role: { starter, share } }), { arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true });
     plan += g.coach!.minutes();
     const rng = makeRng(seed + 5);
     while (g.carry()) {

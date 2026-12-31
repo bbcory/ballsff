@@ -5,7 +5,10 @@
 import { aiDepth, youthWord } from "@/lib/rebuild/youth";
 import { rosterOf } from "@/lib/rebuild/season";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { KICK_BLOCKS } from "@/lib/rebuild/kick-block";
 import { startSeasonGoals } from "@/lib/rebuild/owner";
+import { NOT_LOADED } from "@/lib/shown-error";
+import { said } from "@/lib/shown-toasts";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClock, Sparkles } from "lucide-react";
@@ -93,7 +96,7 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
   const [sort, setSort] = useState<Sort>("ovr");
   const [pick, setPick] = useState<number | null>(first ?? null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => void loadNewFranchisePack().then(setPack).catch((e: Error) => setErr(e.message)), []);
+  useEffect(() => void loadNewFranchisePack().then(setPack).catch((e: Error) => setErr((said(e.message, NOT_LOADED) as string))), []);
   const base = useMemo(() => (pack ? newSave(pack, 0, slot, 1) : null), [pack, slot]);
   const rows = useMemo(() => {
     if (!base) return [];
@@ -116,6 +119,7 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
         for (let t = 0; t < save.teams.length; t++) if (t !== save.team) save.depth[t] = aiDepth(save, t, rosterOf(save, t));
       }
       if (arcadeOn()) {
+        if (KICK_BLOCKS.on) save.blk = 1;
         save.goals2 = 1;
         startSeasonGoals(save);
       }

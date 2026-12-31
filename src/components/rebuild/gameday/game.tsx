@@ -388,6 +388,7 @@ export function JumpInGame({
           dist={far}
           kpw={kpw}
           kac={kac}
+          blocked={game.blockOf(xp ? "xp" : "fg")?.by}
           scene={{ kit, yl: 117 - far, who: { off, def } }}
           onDone={(k) => answer(k ? (xp ? xpWord : fgWord)(fieldGoal(true)(far, kpw, kac, k).good) : null, null)}
         />
@@ -450,6 +451,7 @@ export function JumpInGame({
           <KickMeter
             kind={kicking}
             hand={KICK_HAND.on && arcade}
+            blocked={KICK_HAND.on && arcade ? game.blockOf(kicking === "punt" ? "punt" : "fg")?.by : undefined}
             alone={arcade}
             dist={fg}
             kpw={Number(kpw)}

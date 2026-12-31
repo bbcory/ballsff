@@ -36,6 +36,8 @@ export interface Night {
   fourths?: boolean;
   /** Rain or snow, and cuts are slippery (rebuild/play/weather.ts). Missing: begun before that, or a dry field. */
   wet?: Wet;
+  /** A strict passer, a linebacker's bonuses, a college receiver's handicap (me.ts). Missing: begun before them. */
+  sharp?: boolean;
   downs: KeptDown[];
   /** Called since the last of them: a timeout, a spike. */
   pre?: Press[];

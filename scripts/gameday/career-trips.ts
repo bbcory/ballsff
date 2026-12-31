@@ -40,7 +40,7 @@ for (const pos of list.split(",") as CareerPos[]) for (let n = Number(first0); n
   void act;
   const ask = AT ? star(pos, n) : askFor(k, s, `game:${n % 5}`, "moments", { earn: true });
   for (const way of ways.split(",")) {
-    const tune = { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true };
+    const tune = { ease: 0.3, cpu: 0, arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true };
     const g: any = new CareerGame(ask, { ...tune, trips: way !== "today" }), rng = makeRng(n * 11 + 3), id = `${pos} ${way}`;
     const r = (S[id] ??= { games: 0, spells: 0, ball: 0, defend: 0, off: 0, dead: 0, wait: [], pts: 0, reb: 0, ast: 0, min: 0, won: 0, us: 0, them: 0, handPts: 0, handAst: 0, handReb: 0, grade: 0, none: 0, trips: { off: [0, 0], ask: [0, 0], def: [0, 0] }, close: 0 });
     while (g.carry()) {

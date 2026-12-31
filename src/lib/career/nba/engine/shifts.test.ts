@@ -6,7 +6,7 @@ import { CareerGame, type GameTune } from "./game";
 import { askFor } from "./made-up";
 import type { Bench } from "./shifts";
 
-const ON: GameTune = { arcade: true, shifts: true, flow: true, plays: true, stunts: true };
+const ON: GameTune = { arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true };
 /** A whole game by a scripted thumb. `sim` = which shifts (by number) are handed over. */
 function play(ask: GameAsk, o: { tune?: GameTune; skip?: number[] } = {}) {
   const g = new CareerGame(ask, o.tune ?? ON);
@@ -132,8 +132,8 @@ describe("every shift the coach gives him", () => {
 
   it("leaves Moments alone, and the old Full without it", () => {
     const m = askFor("moments", 41);
-    expect(new CareerGame(m, ON).stretches).toEqual(new CareerGame(m, { arcade: true }).stretches);
-    const old = new CareerGame(starter(42), { arcade: true });
+    expect(new CareerGame(m, ON).stretches).toEqual(new CareerGame(m, { arcade: true, sharp: true }).stretches);
+    const old = new CareerGame(starter(42), { arcade: true, sharp: true });
     expect(old.coach).toBeNull();
     expect(old.stretches.length).toBeGreaterThanOrEqual(3);
   });

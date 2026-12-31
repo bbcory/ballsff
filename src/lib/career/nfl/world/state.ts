@@ -221,6 +221,9 @@ export interface NflWorld {
   apart?: true;
   /** Made with more injuries to him (lib/injuries-more.ts). */
   bumps?: true;
+  /** New look, careers made since Dec 31, 2026: streaks are spoken of, and a man who neither starts nor helps isn't kept (hard-truths.ts). */
+  hard?: true;
+  stand?: import("../../hard-truths").Standing;
   /** New look, careers made since Dec 31, 2026: elite and small schools feel different (school-life.ts). */
   schools?: true;
   /** Who at which school has said their piece. */

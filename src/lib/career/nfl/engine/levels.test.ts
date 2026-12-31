@@ -52,9 +52,9 @@ describe("a passer's way up", () => {
     expect(at(39, true).spd).toBe(39);
   });
   it("a receiver's own skills count less in college, his legs and everybody else don't change", () => {
-    const now = onScale(ask("WR", "college", 20), true);
+    const now = onScale(ask("WR", "college", 20), true, true);
     CATCHERS.on = false;
-    const was = onScale(ask("WR", "college", 20), true);
+    const was = onScale(ask("WR", "college", 20), true, true);
     for (const k of CATCHERS.own) expect(now.me.a[k]!, k).toBe(was.me.a[k]! - CATCHERS.less);
     expect([now.me.a.spd, now.me.a.acc]).toEqual([was.me.a.spd, was.me.a.acc]);
     expect(now.ask).toEqual(was.ask);
@@ -66,7 +66,7 @@ describe("a passer's way up", () => {
     expect(at(95)).toBe(0);
   });
   it("a linebacker of the builder gets his bonuses in new games only", () => {
-    const has = (pos: "LB" | "S" | "EDGE", steps: boolean, built = true) => { const a = ask(pos, "pro"); return !!(onScale({ ...a, player: { ...a.player, ...(built ? { open: true, base: 50, norm: 90 } : { open: undefined, base: undefined }) } as never }, steps).me as { solid?: boolean }).solid; };
+    const has = (pos: "LB" | "S" | "EDGE", steps: boolean, built = true) => { const a = ask(pos, "pro"); return !!(onScale({ ...a, player: { ...a.player, ...(built ? { open: true, base: 50, norm: 90 } : { open: undefined, base: undefined }) } as never }, steps, steps).me as { solid?: boolean }).solid; };
     expect([has("LB", true), has("S", true), has("EDGE", true), has("LB", false), has("LB", true, false)]).toEqual([true, false, false, false, false]);
     BACKERS.on = false;
     expect(has("LB", true)).toBe(false);

@@ -13,7 +13,7 @@ export const soloStart = (sport: "nfl" | "nba", me: StartSide, what: string, o: 
 });
 /** His five are blue wherever he plays at the Park. */
 const HIM: StartSide = { ab: "YOU", c: "#1d4ed8", c2: "#f8fafc", name: "Your team", plain: true };
-export const parkStart = (sport: "nfl" | "nba", them: Colors & { ab: string; name: string; line?: string | undefined }, o: { head?: string; me?: string; line?: string | undefined; tips: readonly TipKind[] }): StartInfo => ({
+export const parkStart = (sport: "nfl" | "nba", them: Colors & { ab: string; name: string; line?: string | undefined }, o: { head?: string | undefined; me?: string | undefined; line?: string | undefined; tips: readonly TipKind[] }): StartInfo => ({
   sport,
   a: { ab: them.ab, c: them.c, c2: them.c2, name: them.name, line: them.line, plain: true },
   b: { ...HIM, name: o.me ?? HIM.name },

@@ -218,11 +218,17 @@ export interface LiveState {
   /** Coaching moves so far: possession number and the move. */
   acts: [number, CoachAct][];
   /** A game he is playing himself, as it stood when last written down (play/stretch.ts). */
-  stand?: { game: Stand; five?: [number[], number[]] };
+  /** `gold`: begun since gold free throws by hand always go in (play/ft-line.ts); a game without it finishes by the old ones. */
+  stand?: { game: Stand; five?: [number[], number[]]; gold?: true };
   /** A game he is playing himself (play/franchise.ts): it goes on in the game screen, not the bench's. */
   play?: true;
-  /** Begun with free throws by hand going by the free-throw rating; a game half played before that keeps the old window. */
+  /**
+   * Begun by hand in the new look with the newer rules: free throws by the free-throw rating, the computer's late-game coaching, passes to the man
+   * pointed at. A game half played before them goes on without.
+   */
   byFt?: true;
+  /** Begun since the computer's players play like the men they are (`ArcadeRules.like`). A game half played without it finishes as it started. */
+  like?: true;
 }
 
 export interface AssistSwitches {

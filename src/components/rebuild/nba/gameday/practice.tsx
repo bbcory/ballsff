@@ -108,6 +108,8 @@ function rosterOf(pack: NbaPack, t: number): PPlayer[] {
   const five = ps.slice(0, 5).sort((a, b) => ORDER.indexOf(a.p) - ORDER.indexOf(b.p) || a.ht - b.ht);
   return [...five, ...ps.slice(5, 10)].map(toPlayer);
 }
+/** New look: the whistle says what he did. */
+const FOUL_WHY = { reach: "REACHED IN", hit: "HIT THE SHOOTER", early: "JUMPED TOO SOON", late: "JUMPED TOO LATE" } as const;
 const clockText = (steps: number) => {
   const s = Math.max(0, Math.ceil(steps / HZ));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -316,6 +318,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const hide = !!online?.quiet;
   const [pack, setPack] = useState<NbaPack | null>(null);
   const [failed, setFailed] = useState(false);
+  // (Nothing more will come: the scene in front of it opens, or he couldn't see why, nor press Try again.)
+  useEffect(() => void (failed && startUp()), [failed]);
   /** New look: Try again after it couldn't load, where he is. */
   const [tries, setTries] = useState(0);
   const [pick, setPick] = useState(0);
@@ -425,6 +429,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const mine = teams ? team % teams : 0;
   const theirs = teams ? (foe !== undefined && foe !== mine ? foe : (mine + 7) % teams) : 0;
   const kits = useMemo<[CourtKit, CourtKit] | null>(() => (online ? online.kits : !pack || !who ? null : mode === "half" || mode === "game" ? [kitOf(pack, mine), kitOf(pack, theirs)] : mode === "def" ? [kitOf(pack, theirs), kitOf(pack, mine)] : [who.kit, who.kit]), [pack, who, mode, mine, theirs, online?.kits]);
+  // (What hears the game's events is made once, before the teams are there: it reads them from here.)
+  const kitsRef = useRef(kits);
+  kitsRef.current = kits;
 
   const root = useRef<HTMLDivElement>(null);
   /** The court's canvas is made with the court and goes with it (a context that was let go can't be taken up again). */
@@ -654,7 +661,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       return;
     }
     if (!who || !pack) return;
-    const rules = arcade ? { arcade: { aim: true, ...(flowOn() ? { flow: true } : {}), ...(playsOn() ? { plays: true } : {}), ...(stuntsOn() ? { stunts: true } : {}), ...(guardOn() ? { guard: true } : {}), ...(readOn() ? { read: true } : {}) }, byFt: true } : {};
+    const rules = arcade ? { arcade: { aim: true, ...(flowOn() ? { flow: true } : {}), ...(playsOn() ? { plays: true } : {}), ...(stuntsOn() ? { stunts: true } : {}), ...(guardOn() ? { guard: true } : {}), ...(readOn() ? { read: true } : {}), like: true }, byFt: true, lateWise: true } : {};
     theTeams(rosterOf(pack, mine).map((x) => x.n), rosterOf(pack, theirs).map((x) => x.n));
     sim.current =
       mode === "half"
@@ -736,7 +743,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (!m.canCourt()) return setNo3d(true);
       try {
         // (Alone on his phone the court goes up over two pictures, so neither stands still as long. Never against another phone.)
-        if (arcadeOn() && inPortions() && !otherPhone(online)) {
+        if (arcadeOn() && inPortions("nba") && !otherPhone(online)) {
           const drop = m.courtFirst(cv, floor, lost > 0);
           await new Promise<void>((ok) => setTimeout(ok, 32));
           if (dead) return drop();
@@ -784,6 +791,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const checkWas = useRef(false);
   const callWas = useRef(0);
   const flatRef = useRef(false);
+  /** The court that has been drawn at least once. */
+  const drew = useRef<unknown>(null);
   flatRef.current = no3d;
   const gearRef = useRef(false);
   // (Halftime: the game stands until he has seen the card.)
@@ -946,7 +955,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         say({ id: ev.n, text: `OFFENSIVE REBOUND · ${surname(s.ents[ev.e]!.pl.n)}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "foul") {
         buzz("warning");
-        say({ id: ev.n, text: `FOUL · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1) });
+        say({ id: ev.n, text: `${arcadeOn() && ev.why ? FOUL_WHY[ev.why] : "FOUL"} · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "ft") {
         say({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== (sideRef.current === 1) });
       } else if (ev.k === "period" && !(arcadeOn() && s.phase === "final")) { // (no banner over the winners at the last horn)
@@ -954,7 +963,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const o = onlineRef.current;
         if (arcadeOn() && ev.q === 2 && s.game && (!o || (o.alone && !o.career))) {
           halfRef.current = true;
-          setHalf(hoopHalf(s, sideRef.current, [kits?.[0].ab ?? "", kits?.[1].ab ?? ""], [kits?.[0].c ?? "#888", kits?.[1].c ?? "#888"], o?.before?.()));
+          setHalf(hoopHalf(s, sideRef.current, [kitsRef.current?.[0].ab ?? "", kitsRef.current?.[1].ab ?? ""], [kitsRef.current?.[0].c ?? "#888", kitsRef.current?.[1].c ?? "#888"], o?.before?.()));
         }
         say({ id: ev.n, text: ev.q > 4 ? "END OF OVERTIME" : ev.q === 4 ? "END OF REGULATION" : `END OF Q${ev.q}`, good: true });
       } else if (ev.k === "final" && !onlineRef.current?.quiet) {
@@ -1003,7 +1012,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       }
       // The first time a place is opened its paints are built before anything is drawn: the game waits, the page doesn't freeze.
       if (c && !c.built(s, kits)) return startStep(0.7);
-      if (c || flatRef.current) startUp();
+      // (Said a picture late: the first one is still to be drawn here, and that is the longest of all. Only after it is there something to see.)
+      if (flatRef.current || (c && drew.current === c)) startUp();
+      drew.current = c;
       if (c && shownCourt.current !== c) {
         shownCourt.current = c;
         setUp(true);
