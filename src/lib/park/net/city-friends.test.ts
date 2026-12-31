@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { myOutfit } from "@/components/park/clothes/mine";
 import { makeRng } from "@/lib/games/rng";
-import { bothTeams, CITY_LIMIT, usedOn, picksOne, CITY_FRIENDS, cleanGate, cleanSay, cleanThem, friendsOn, GATE, gateHear, gateNow, noGate, SAYS, seatOf, testWire, walkingFrom } from "./city-friends";
+import { bothTeams, CITY_LIMIT, usedOn, picksOne, CITY_FRIENDS, cleanGate, cleanSay, cleanThem, saidOver, friendsOn, GATE, gateHear, gateNow, noGate, SAYS, seatOf, testWire, walkingFrom } from "./city-friends";
 import { PretendLine } from "./line";
 import { CITY_ROOM, ParkRoom } from "./room";
 
@@ -142,5 +142,14 @@ describe("the stop on what the City with a friend can cost", () => {
       for (const r of rooms) r.tick(now);
     }
     expect(rooms.map((r) => r.state().at)).toEqual(["in", "in", "full"]);
+  });
+});
+
+describe("a friend whose City time ran out", () => {
+  it("is heard only as exactly that, and is not taken for anything at the gate", () => {
+    expect(saidOver({ y: "over", w: 2 })).toBe(true);
+    for (const m of [null, {}, { y: "over" }, { y: "over", w: 0 }, { y: "at", w: 1, gate: "" }]) expect(saidOver(m)).toBe(false);
+    // (An older app reads the gate's channel with this alone: it takes no notice.)
+    expect(cleanGate({ y: "over", w: 2 })).toBeNull();
   });
 });
