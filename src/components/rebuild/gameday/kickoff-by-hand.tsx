@@ -15,7 +15,7 @@ import { onsideGood, type KickInput } from "@/lib/rebuild/play/kick";
 import { kickoff, RING, strike, type Pull } from "@/lib/rebuild/play/kick-hand";
 import { hushKick, kickSounds } from "./audio/kicks";
 import type { Kit } from "./draw";
-import { KickByHand } from "./kick-by-hand";
+import { FIELD_WAIT, FieldComing, KickByHand } from "./kick-by-hand";
 import { kickCam } from "./kick-cam";
 import { breaksDown } from "./kick-cover";
 import { cue, planReturn, returnStep, SET, type Man, type ReturnKick, type Told } from "./kick-return";
@@ -94,7 +94,7 @@ function Kickoff({ kit, who, kpw, onDone, way, onWay }: Props & { way: KickoffWa
   };
   useEffect(() => {
     if (there) return;
-    const t = setTimeout(() => setThere(true), 12_000), w = setTimeout(() => setSlow(true), 500);
+    const t = setTimeout(() => setThere(true), FIELD_WAIT * 1000), w = setTimeout(() => setSlow(true), 500);
     return () => (clearTimeout(t), clearTimeout(w));
   }, [there]);
   useEffect(() => {
@@ -218,11 +218,7 @@ function Kickoff({ kit, who, kpw, onDone, way, onWay }: Props & { way: KickoffWa
   return (
     <div className="fixed inset-0 z-[60] bg-background" style={{ touchAction: "none" }}>
       <canvas ref={gl} className="absolute inset-0 block h-full w-full" />
-      {!there && slow && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span className="rounded-2xl bg-background/85 px-4 py-2 text-base font-semibold">Loading the field…</span>
-        </div>
-      )}
+      {!there && slow && <FieldComing onSim={() => go(null)} />}
       {there && step === "pull" && (
         <KickByHand title="Kickoff" note={way === "onside" ? "Half a pull, dead straight" : way === "squib" ? "Low and bouncing, a short run back" : "All the way: touchback, the 35. A bit less: he has to run it out"} choices={WAYS} choice={way} onChoose={(w) => onWay(w as KickoffWay)} onWindup={() => (wound.current = true)} onKick={release} onSim={() => go(null)} />
       )}
