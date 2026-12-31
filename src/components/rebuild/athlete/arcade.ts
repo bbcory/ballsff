@@ -6,9 +6,9 @@
  */
 import * as THREE from "three";
 import { EDGE, EDGE_GLSL } from "./edge";
-import { type Athlete, BI, fingerSkin, hostOf, shaper } from "./athlete";
+import { type Athlete, BI, fingerSkin, HANDS, hostOf, shaper } from "./athlete";
 import { ears } from "./ears";
-import { even, rounded } from "./round";
+import { even, rounded, roundedHands } from "./round";
 import type { HeroPart } from "./hero-data";
 import { ARCADE_FILES, ARCADE_LEVELS, ARCADE_SHAPES, ARCADE_UP as UP } from "./arcade-data";
 import { FLASH_COLS, INK_AT, INK_ROWS, inkFor, inkSpec, needsNew, NEW_AT } from "./arcade-ink";
@@ -142,6 +142,18 @@ export function jawWithHead(d: Pick<Shaped, "v" | "rest" | "bi" | "bw">): void {
     d.bw[head] = d.bw[head]! + move;
   }
 }
+/** The corners that are more hand than arm. */
+function handCorners(d: Shaped): Set<number> {
+  const hands = new Set(HANDS.flatMap((h) => [h.hand, h.fing]));
+  const out = new Set<number>();
+  for (let i = 0; i < d.v; i++) {
+    let w = 0;
+    for (let k = 0; k < 4; k++) if (hands.has(hostOf(d.bi[i * 4 + k]!))) w += d.bw[i * 4 + k]!;
+    if (w > 128) out.add(i);
+  }
+  return out;
+}
+
 export function decode(bin: ArrayBuffer, level: number, what: Record<string, HeroPart> = ARCADE_LEVELS[level]!): Parts {
   const out: Parts = {};
   for (const [name, { v, t, at, m }] of Object.entries(what)) {
@@ -187,6 +199,8 @@ export function decode(bin: ArrayBuffer, level: number, what: Record<string, Her
     if (name === "skin") fingerSkin(v, (i, k) => rest[i * 3 + k]!, d.bi, d.bw, "arcade"), jawWithHead(d);
     // (The biggest head is seen close: it has ears of its own shape, and its few large triangles on jaw and neck are made round.)
     out[name] = name === "skin" && level === 0 ? rounded(ears(d, UP), UP + 0.81) : d;
+    // (And the game's smallest body once more with its hands split round, for the few men the camera sits behind.)
+    if (name === "skin" && level === 2) out["skinNear"] = roundedHands({ ...d, nor: d.nor.slice() }, handCorners(d));
   }
   return out;
 }
@@ -1789,12 +1803,13 @@ export function makeArcade(
     // His hair ends where his neck starts.
     if (v.x < 1.5 && az >= 120) v.x = Math.max(v.x, 0.9);
   });
-  const skin = shaped(d["skin"]!, w);
+  const bare = (l.near && d["skinNear"]) || d["skin"]!;
+  const skin = shaped(bare, w);
   const low: Part = { ...skin, pos: skin.pos.map((v, i) => (i % 3 === 1 ? v - UP : v)) };
   const skull = new Skull(low, true);
   // Where a place was before his own face: the paint's hairline is drawn there.
   const plain =
-    skin === d["skin"]
+    skin === bare
       ? skull
       : new Skull({ ...low, pos: skin.rest.map((v, i) => (i % 3 === 1 ? v - UP : v)) }, true);
   const g = new Pile(put);
