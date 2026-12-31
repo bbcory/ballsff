@@ -47,6 +47,7 @@ import { OneOver, useOne } from "./one-on-one";
 import { goScore } from "@/lib/park/football/one/go";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
 import { pieceWon } from "@/lib/park/team-pieces";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { LOT_SAYS, LOT_TIP_MS, lotFirstDid, lotFirstNeeds, sackWhy } from "@/lib/park/football/lot/first";
 import { keepLastScore } from "@/lib/park/last-score";
 import type { ParkPlay } from "@/lib/park/football/plays";
