@@ -1,4 +1,5 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
+import { asked } from "@/lib/early";
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
@@ -418,6 +419,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         setAfter({ ask: out.ask, result: out.result, out, fans: save.story.followers });
       });
     }
+    // (fetchride=1: what the game's card asks for is asked at the tap, so it comes down during the ride.)
+    if (arcade && sport === "nfl" && asked("fetchride"))
+      for (const get of [() => import("./nfl/engine/game"), () => import("./nfl/world"), () => import("./nfl/world/arcade-gear"), () => import("@/components/rebuild/gameday/stage3d").then((m) => m.stageReady()), () => import("@/components/rebuild/gameday/overlay3d")]) void get().catch(() => undefined);
     const Screen = await loadGameScreen(sport);
     if (!Screen) return;
     setTodo(null);

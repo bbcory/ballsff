@@ -1,4 +1,5 @@
 /** Career's front door: your careers in each sport, or starting one. Admin only while it's being built (lib/career/access.ts). */
+import { asked, fetchIdle } from "@/lib/early";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -61,6 +62,15 @@ export function CareerTab() {
     return () => void (gone = true);
   }, [sport, n]);
   useEffect(() => void startIntro(), []);
+  // (fetchtab=1: with a career on the page, his home screen's code and figure come down while he looks.)
+  const has = !!cards?.some(Boolean);
+  useEffect(() => {
+    if (!arcade || !has || !asked("fetchtab")) return;
+    return fetchIdle(async () => {
+      const [athlete, hero] = await Promise.all([import("@/components/rebuild/athlete/athlete"), import("@/components/rebuild/athlete/hero"), import("./route"), import("./player3d-view")]);
+      await Promise.all([athlete.loadAthletes("nba"), sport === "nfl" ? athlete.loadAthletes("nfl") : null, hero.loadHero(0, sport === "nfl")]);
+    });
+  }, [arcade, has, sport]);
   const open = (slot: number) => void navigate({ to: "/rebuild/$slot", params: { slot: slotParam(sport, slot) }, search: { tab: "hub" } });
   /** Keeps a new player. The spots are read again first, so he never lands on somebody kept since this page opened. */
   const starting = useRef(false);

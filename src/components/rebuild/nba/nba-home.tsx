@@ -4,7 +4,8 @@
  * and what's going on around the league. Facts and sentences come from lib/rebuild/nba/brief.ts.
  */
 import { TeamObject } from "@/components/rebuild/app/stage";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { asked, fetchIdle } from "@/lib/early";
 import { CalendarDays, ChevronRight, FastForward, Play, Tv, ClipboardList } from "lucide-react";
 import { useHoopPrefs } from "./gameday/prefs";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -54,6 +55,15 @@ export function NbaHome(props: HomeProps) {
   const gp = row.w + row.l;
   const next = nextDate(save);
   const today = userGameToday(save);
+  // (fetchplay=1: with a game tonight, its code and its men come down while he looks at this screen.)
+  const tonight = !!today;
+  useEffect(() => {
+    if (!tonight || !arcadeOn() || !asked("fetchplay")) return;
+    return fetchIdle(async () => {
+      const [court, athlete, hero] = await Promise.all([import("./gameday/court3d"), import("@/components/rebuild/athlete/athlete"), import("@/components/rebuild/athlete/hero"), import("./gameday/franchise-game")]);
+      await Promise.all([court.arcadeReady(false), athlete.loadAthletes("nba"), hero.loadHero(2)]);
+    });
+  }, [tonight]);
   const coming = nextUserGame(save);
   const last = lastGame(save, save.team);
   // (Whoever wanted a word and plays somewhere else by now, or for nobody, has nothing more to say to him.)
