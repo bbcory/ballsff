@@ -9,20 +9,61 @@ import { namePools } from "./gen";
 import { makeCoach, standings, teamStrength } from "./league";
 import { moodTarget } from "./mood";
 import { payroll } from "./office";
-import { isUser, byId, pushInbox, pushNews, rosterOf, type Front, type NbaSave } from "./save";
+import { isUser, byId, pushInbox, pushNews, rosterOf, type Front, type JobGoal, type NbaSave } from "./save";
 import { bestSystem, rosterFit, SYSTEMS, systemOf } from "./systems";
 import { clamp, money, type NCoach, type NPlayer } from "./types";
 
 type Goal = Front["owner"]["goal"];
-export const GOAL_TEXT: Record<Goal, string> = {
+export const GOAL_TEXT: Record<JobGoal, string> = {
   title: "Compete for a title",
   contend: "Win a playoff series",
   playoffs: "Make the playoffs",
   playin: "Reach the play-in",
   develop: "Develop the young players",
+  winning: "Finish above .500",
+  better: "Win at least five more games than last season",
 };
 /** How far a team has to go to meet each goal (same scale as the history book: 1 play-in, 2 first round, 3 second round…). */
-const GOAL_AT: Record<Goal, number> = { title: 4, contend: 3, playoffs: 2, playin: 1, develop: 0 };
+const GOAL_AT: Record<JobGoal, number> = { title: 4, contend: 3, playoffs: 2, playin: 1, develop: 0, winning: 1, better: 1 };
+
+/** The words for a goal as this franchise counts it. */
+export const goalText = (save: NbaSave, g: JobGoal) => (g === "develop" && save.goals2 ? "Develop the young players: two under 24 start 20 games each" : GOAL_TEXT[g]);
+
+/** Players under 24 on your team with `starts` starts this season. */
+const youngStarters = (save: NbaSave, starts: number) => save.players.filter((p) => p.t === save.team && p.age < 24 && p.s.gs >= starts).length;
+
+/** Your wins in an earlier season here (`back` = 1: the last one in the books), if you were in this job. */
+function winsBack(save: NbaSave, back: number): number | undefined {
+  const h = save.hist[save.hist.length - back];
+  return h && h.team === save.team ? h.rec[save.team]![0] : undefined;
+}
+
+/** How the finished season measures against the goal: 0 = done, above = more than asked, below = short. */
+function gapOf(save: NbaSave, goal: JobGoal, fin: number): number {
+  if (save.goals2) {
+    const w = save.hist[save.hist.length - 1]!.rec[save.team]![0];
+    const l = save.hist[save.hist.length - 1]!.rec[save.team]![1];
+    if (goal === "develop") return Math.min(0, youngStarters(save, 20) - 2);
+    if (goal === "winning") return w > l ? (fin >= 2 ? 1 : 0) : -1;
+    if (goal === "better") {
+      const was = winsBack(save, 2) ?? w;
+      return w >= was + 5 ? (fin >= 2 ? 1 : 0) : w >= was ? -1 : -2;
+    }
+  }
+  return fin - GOAL_AT[goal];
+}
+
+/**
+ * The new goals: by how strong the roster is, from more than one that fits, never the one he judged last season.
+ * A strong team can be asked for a title or a series; a weak one for its young players or a better record.
+ */
+function pickGoal(save: NbaSave): JobGoal {
+  const str = save.teams.map((_, t) => teamStrength(save, t));
+  const rank = [...str].sort((a, b) => b - a).indexOf(str[save.team]!) + 1;
+  const fits: JobGoal[] = rank <= 4 ? ["title", "contend"] : rank <= 10 ? ["contend", "playoffs", "better"] : rank <= 16 ? ["playoffs", "winning", "better"] : rank <= 22 ? ["playin", "winning", "better"] : ["develop", "better", "playin"];
+  const was = winsBack(save, 1);
+  return fits.find((g) => g !== save.job.judged && (g !== "better" || (was !== undefined && was <= 50))) ?? fits[0]!;
+}
 
 /** The payroll the owner would like you to stay under this season ($K). */
 export function ownerBudget(save: NbaSave): number {
@@ -37,8 +78,8 @@ export function jobWord(trust: number): string {
   return trust >= 80 ? "Untouchable" : trust >= 60 ? "Safe" : trust >= 40 ? "Fine for now" : trust >= 22 ? "On notice" : "Hot seat";
 }
 
-function setGoal(save: NbaSave) {
-  save.job.goal = save.fo[save.team]!.owner.goal;
+export function setGoal(save: NbaSave) {
+  save.job.goal = save.goals2 ? pickGoal(save) : save.fo[save.team]!.owner.goal;
   save.job.budget = ownerBudget(save);
 }
 
@@ -52,7 +93,7 @@ export function seasonStartPeople(save: NbaSave) {
   const pay = payroll(save, save.team);
   pushInbox(save, {
     k: "owner",
-    t: `The owner's goal: ${GOAL_TEXT[g].toLowerCase()}`,
+    t: `The owner's goal: ${goalText(save, g).toLowerCase()}`,
     x: `He'd like the payroll under ${money(save.job.budget!)}.${pay > save.job.budget! ? ` You're at ${money(pay)}: he'll want the winning to justify it.` : ""}`,
   });
 }
@@ -234,11 +275,15 @@ function judgePromises(save: NbaSave) {
 function checkIn(save: NbaSave) {
   const r = standings(save)[save.team]!;
   const at = r.seed <= 2 ? 4 : r.seed <= 4 ? 3 : r.seed <= 6 ? 2 : r.seed <= 10 ? 1 : 0;
-  const gap = at - GOAL_AT[save.job.goal!];
+  const g = save.job.goal!;
+  const gp = r.w + r.l;
+  // (The new goals that aren't a place in the standings: are you on the way?)
+  const onWay = !save.goals2 ? undefined : g === "develop" ? youngStarters(save, Math.floor((20 * gp) / 82)) >= 2 : g === "winning" ? r.w > r.l : g === "better" ? (r.w / Math.max(1, gp)) * 82 >= (winsBack(save, 1) ?? 0) + 5 : undefined;
+  const gap = onWay === undefined ? at - GOAL_AT[g] : onWay ? 0 : -1;
   const d = gap >= 1 ? 4 : gap === 0 ? 1 : gap === -1 ? -2 : -5;
   save.job.trust = clamp(save.job.trust + d, 0, 100);
   if (gap <= -2 || gap >= 1)
-    pushNews(save, { k: "owner", t: gap >= 1 ? "The owner likes what he sees" : "The owner expected more by now", x: `He asked you to ${GOAL_TEXT[save.job.goal!].toLowerCase()}. You're ${r.w}-${r.l}.`, tm: save.team });
+    pushNews(save, { k: "owner", t: gap >= 1 ? "The owner likes what he sees" : "The owner expected more by now", x: `He asked you to ${goalText(save, g).toLowerCase()}. You're ${r.w}-${r.l}.`, tm: save.team });
 }
 
 // ---------------------------------------------------------------- the owner's verdict
@@ -250,14 +295,15 @@ export function seasonReview(save: NbaSave) {
   const goal = save.job.goal ?? save.fo[save.team]!.owner.goal;
   const owner = save.fo[save.team]!.owner;
   const fin = h.rec[save.team]![2];
-  const gap = fin - GOAL_AT[goal];
+  const gap = gapOf(save, goal, fin);
+  save.job.judged = goal;
   const x: string[] = [];
   let d = gap >= 2 ? 22 : gap === 1 ? 14 : gap === 0 ? 8 : gap === -1 ? -13 : gap === -2 ? -22 : -30;
   if (d < 0) d *= 1.3 - (owner.patience / 100) * 0.7;
   if (fin === 6) {
     d = Math.max(d, 38);
     x.push("You won the title. That's what he hired you for.");
-  } else x.push(gap >= 1 ? `He asked you to ${GOAL_TEXT[goal].toLowerCase()} and you went further.` : gap === 0 ? `You did what he asked: ${GOAL_TEXT[goal].toLowerCase()}.` : `He asked you to ${GOAL_TEXT[goal].toLowerCase()} and you came up short.`);
+  } else x.push(gap >= 1 ? `He asked you to ${goalText(save, goal).toLowerCase()} and you went further.` : gap === 0 ? `You did what he asked: ${goalText(save, goal).toLowerCase()}.` : `He asked you to ${goalText(save, goal).toLowerCase()} and you came up short.`);
   const prev = save.hist[save.hist.length - 2];
   if (prev && prev.team === save.team) {
     const up = h.rec[save.team]![0] - prev.rec[save.team]![0];

@@ -9,7 +9,7 @@ import { ChevronRight, Megaphone, Play, Swords } from "lucide-react";
 import { toast } from "sonner";
 import { fmtMoney } from "@/lib/rebuild/contracts";
 import { ordinal } from "@/lib/rebuild/hq";
-import { expectedWins, goalFor, GOAL_LABEL, goalMet, securityLabel, strengthRanks, takeJob } from "@/lib/rebuild/owner";
+import { expectedWins, goalOf, GOAL_LABEL, goalMet, securityLabel, strengthRanks, takeJob } from "@/lib/rebuild/owner";
 import { answerDemand, answerHoldout, holdoutDeal, PROMISE_LABEL, traitsOf, TRAIT_LABEL, trustLabel, trustOf } from "@/lib/rebuild/people";
 import { phaseOf } from "@/lib/rebuild/phase";
 import { rosterOf, standings, teamOverall, type RebuildSave } from "@/lib/rebuild/season";
@@ -57,7 +57,7 @@ export function OwnerCard({ save, update }: { save: RebuildSave; update: Update 
         // Between seasons the next goal isn't set yet: it comes from where the roster ranks at Week 1.
         <div className="rb-edge mt-3 bg-surface px-3 py-2.5">
           <div className="text-[11px] font-semibold text-muted-foreground">{ph.leagueYear} goal · set at Week 1</div>
-          <div className="font-display text-xl leading-tight">On pace for: {GOAL_LABEL[goalFor(nowRank)]}</div>
+          <div className="font-display text-xl leading-tight">On pace for: {GOAL_LABEL[goalOf(save, save.team, nowRank)]}</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
             Your roster ranks {ordinal(nowRank)} today, which would mean about {Math.round(expectedWins(nowRank))} wins expected. Every move before Week 1 changes it.
           </div>

@@ -164,6 +164,8 @@ export interface MlbSave {
   winter?: Winter;
   /** Owner, goals, job security: see people.ts. */
   owner?: Owner;
+  /** 1 = a franchise started on the new owner goals (new look, Dec 31 on). */
+  goals2?: 1;
   /** The July draft: see draft.ts. */
   draft?: DraftState;
   /** Clubs that won a lottery pick, by draft year. */

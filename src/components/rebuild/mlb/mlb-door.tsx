@@ -1,4 +1,5 @@
 /** Rebuild MLB — the front door: your three saves, a new franchise, and the site admin's realism check. */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -82,6 +83,7 @@ function NewFranchise({ pack, slot, first, onClose, onReady }: { pack: MlbPack; 
     setTimeout(() => {
       const s: MlbSave = newSave(pack, team, MLB_SLOT0 + slot, (Math.random() * 2 ** 32) >>> 0, { difficulty: diff, firing });
       s.assist["roster"] = true;
+      if (arcadeOn()) s.goals2 = 1;
       ensureWinter(s);
       if (from === "open") simWinter(s);
       void writeMlbSave(s).then(onReady).catch(() => { setBusy(false); toast.error("Couldn't save on this device. Free up some space and try again."); });

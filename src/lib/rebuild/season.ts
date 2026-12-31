@@ -143,6 +143,8 @@ export interface RebuildSave {
   draft?: DraftState;
   /** The starting league's ratings by rank per position; progression keeps the league's shape near it. */
   normDist?: Partial<Record<Pos, number[]>>;
+  /** 1 = a franchise started on the new owner goals (new look, Dec 31 on). */
+  goals2?: 1;
   // ---- the franchise (Phase 4) ----
   /** Every coach in the league and in the pool. */
   coaches: Coach[];

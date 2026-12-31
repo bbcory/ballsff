@@ -58,6 +58,17 @@ export function goalFor(rank: number): GoalKind {
 }
 
 /** Wins a team ranked here is expected to get (17 games). */
+/**
+ * The goal for team `t`. New goals: "Win the Super Bowl" only for a team that is really among the best three (no more than
+ * three teams rate as high as it does, itself included); any other team that would have had it is asked for the game before.
+ */
+export function goalOf(save: RebuildSave, t: number, rank: number): GoalKind {
+  const g = goalFor(rank);
+  if (!save.goals2 || rank > 3) return g;
+  const ovr = save.teams.map((_, i) => teamOverall(save, i).ovr);
+  return ovr.filter((v) => v >= ovr[t]!).length <= 3 ? "sb" : "conf";
+}
+
 export const expectedWins = (rank: number) => Math.round((12.5 - (rank - 1) * (8 / 31)) * 10) / 10;
 
 export function newJob(save: RebuildSave): JobState {
@@ -68,7 +79,7 @@ export function newJob(save: RebuildSave): JobState {
 /** Called when a season starts: record the preseason ranks and set this season's goal. */
 export function startSeasonGoals(save: RebuildSave) {
   save.preRank = strengthRanks(save);
-  if (save.job) save.job.goal = goalFor(save.preRank[save.team] ?? 16);
+  if (save.job) save.job.goal = goalOf(save, save.team, save.preRank[save.team] ?? 16);
 }
 
 /** Has the goal been met (works mid-season too, from what's happened so far)? */
@@ -165,7 +176,7 @@ export function takeJob(save: RebuildSave, t: number): { ok: true } | { ok: fals
   save.team = t;
   job.sec = 50;
   job.since = save.season + (save.off ? 1 : 0);
-  job.goal = goalFor(strengthRanks(save)[t] ?? 28);
+  job.goal = goalOf(save, t, strengthRanks(save)[t] ?? 28);
   job.jobs.push([t, job.since, job.since]);
   delete job.fired;
   // Promises and scouting stars belonged to the old job.

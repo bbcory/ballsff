@@ -3,6 +3,7 @@
  * inside the Rebuild app's Franchise tab.
  */
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { startSeasonGoals } from "@/lib/rebuild/owner";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClock, Sparkles } from "lucide-react";
@@ -108,6 +109,10 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
     setSaving(true);
     try {
       const save = newSave(pack, team, slot, (Math.random() * 2 ** 32) >>> 0);
+      if (arcadeOn()) {
+        save.goals2 = 1;
+        startSeasonGoals(save);
+      }
       if (at === "offseason") {
         // Let the screen show "Setting up" before the sim blocks the thread.
         await new Promise((r) => setTimeout(r, 30));

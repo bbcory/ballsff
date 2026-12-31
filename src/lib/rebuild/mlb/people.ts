@@ -22,7 +22,10 @@ import { B, PI, isPitcherPos, type BatLine, type MCoach, type MPlayer, type PitL
 
 export interface Owner {
   /** This season's goal. */
-  goal: "develop" | "compete" | "playoffs" | "pennant";
+  goal: "develop" | "compete" | "playoffs" | "pennant" | "series" | "winning" | "better";
+  /** New goals: what he judged last season, and your wins then. */
+  judged?: Owner["goal"];
+  lastW?: number;
   wins: number;
   /** Job security, 0-100. */
   job: number;
@@ -43,7 +46,26 @@ export const GOAL_TEXT: Record<Owner["goal"], string> = {
   compete: "Stay in the race",
   playoffs: "Make the playoffs",
   pennant: "Play for the pennant",
+  series: "Win a playoff series",
+  winning: "Finish with a winning record",
+  better: "Win more than last season",
 };
+
+const GOAL_NOTE = {
+  develop: "I know where we are. Show me the young players are getting better.",
+  compete: "Keep us in it into September.",
+  playoffs: "This roster should be playing in October.",
+  pennant: "We have the players. I expect a deep run.",
+  series: "Getting in isn't enough. Win a round.",
+  winning: "More wins than losses. Start there.",
+  better: "Show me this club is going up.",
+};
+
+/** New goals: more than one fits a roster of each strength, and never the one he judged last season. */
+function pickGoal(rank: number, prev: Owner | undefined): Owner["goal"] {
+  const fits: Owner["goal"][] = rank <= 4 ? ["pennant", "series"] : rank <= 10 ? ["playoffs", "series", "winning"] : rank <= 16 ? ["winning", "compete", "better"] : rank <= 20 ? ["compete", "better", "winning"] : ["develop", "better", "compete"];
+  return fits.find((g) => g !== prev?.judged && (g !== "better" || (prev?.lastW !== undefined && prev.lastW <= 95))) ?? fits[0]!;
+}
 
 export function strengthRanks(save: MlbSave): number[] {
   const s = save.teams.map((_, t) => clubStrength(save, t));
@@ -54,10 +76,9 @@ export function strengthRanks(save: MlbSave): number[] {
 export function setGoal(save: MlbSave) {
   const rank = strengthRanks(save)[save.team] ?? 15;
   const prev = save.owner;
-  const goal: Owner["goal"] = rank <= 4 ? "pennant" : rank <= 10 ? "playoffs" : rank <= 20 ? "compete" : "develop";
-  const wins = goal === "pennant" ? 92 : goal === "playoffs" ? 87 : goal === "compete" ? 79 : 68;
-  const note = goal === "develop" ? "I know where we are. Show me the young players are getting better." : goal === "compete" ? "Keep us in it into September." : goal === "playoffs" ? "This roster should be playing in October." : "We have the players. I expect a deep run.";
-  save.owner = { goal, wins, job: prev?.job ?? 62, note, log: prev?.log ?? [], rep: prev?.rep ?? 60 };
+  const goal: Owner["goal"] = save.goals2 ? pickGoal(rank, prev) : rank <= 4 ? "pennant" : rank <= 10 ? "playoffs" : rank <= 20 ? "compete" : "develop";
+  const wins = goal === "pennant" ? 92 : goal === "series" ? 90 : goal === "playoffs" ? 87 : goal === "winning" ? 82 : goal === "compete" ? 79 : goal === "better" ? (prev?.lastW ?? 76) + 5 : 68;
+  save.owner = { goal, wins, job: prev?.job ?? 62, note: GOAL_NOTE[goal], log: prev?.log ?? [], rep: prev?.rep ?? 60, ...(prev?.judged ? { judged: prev.judged } : {}), ...(prev?.lastW !== undefined ? { lastW: prev.lastW } : {}) };
 }
 
 /** After the season: the owner's verdict. Moves job security and next year's budget. */
@@ -72,6 +93,14 @@ export function ownerVerdict(save: MlbSave): { delta: number; text: string } {
   if (o.goal === "pennant" && po < 3) delta -= 8;
   if (o.goal === "playoffs" && po === 0) delta -= 8;
   if (o.goal === "develop") delta = Math.max(delta, -6);
+  if (save.goals2) {
+    // The verdict never goes against what he asked: done it, up; missed it, down.
+    const met = o.goal === "pennant" ? po >= 3 : o.goal === "series" ? po >= 2 : o.goal === "playoffs" ? po >= 1 : o.goal === "winning" ? w > team.l : w >= o.wins;
+    delta = met ? Math.max(4, delta) : Math.min(-4, delta);
+    if (o.goal === "develop") delta = Math.max(delta, -6);
+    o.judged = o.goal;
+    o.lastW = w;
+  }
   delta = Math.max(-30, Math.min(30, delta));
   const text = po === 5 ? "A championship. Nothing to add." : delta >= 12 ? "Better than I asked for. Well done." : delta >= 0 ? "That's about what I asked for." : delta >= -12 ? "I expected more than that." : "That was a long way short of what I was told to expect.";
   o.job = Math.max(0, Math.min(100, o.job + delta));
