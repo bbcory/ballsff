@@ -40,6 +40,7 @@ describe("Hoops Street's and Gym Street's doors", () => {
     cage: [[0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]],
     gym: [[0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]],
     shore: [[-1, 0], [-1, 1], [0, 1], [1, 1], [1, 0]],
+    sole: [[1, 0], [1, -1], [1, 1], [0, 1], [0, -1]],
   };
   const streets: readonly (readonly [StreetMap, readonly Spot[]])[] = [[HOOPS_ST, CAGE_GATE], [GYM_ST, []]];
   for (const [map, built] of streets)
