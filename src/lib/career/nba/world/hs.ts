@@ -192,6 +192,21 @@ export function didLine(pos: NPos, s: Record<string, number>, won: boolean, q: n
   const got = each.reduce((n, x, i) => n + COUNTS[i]! * clamp(((i === 5 ? -1 : 1) * (x - u[i]![0])) / u[i]![1], -2, 2), 0) / 6 + (won ? WON : -WON);
   return Math.round((sim ? 0.17 + 0.25 * got : got + THUMB * q) * 1000) / 1000;
 }
+/** What the scouts say after a night, naming the thing in his box score that counted most (or, on a bad one, what they missed). */
+export function scoutLine(pos: NPos, s: Record<string, number>, won: boolean, sim: boolean): string {
+  const v = (k: string) => s[k] ?? 0, u = (sim ? SIMMED : BY_HAND)[pos], n = (x: number, one: string) => `${x} ${x === 1 ? one : `${one}s`}`;
+  const items: [number, number, string, string][] = [
+    [0, v("pts"), n(v("pts"), "point"), "points"],
+    [1, v("fga") ? v("fgm") / v("fga") : u[1]![0], `${v("fgm")}-for-${v("fga")} shooting`, "made shots"],
+    [2, v("ast"), n(v("ast"), "assist"), "passing"],
+    [3, v("reb"), n(v("reb"), "rebound"), "rebounding"],
+    [4, v("stl") + v("blk"), n(v("stl") + v("blk"), "stop"), "defense"],
+  ];
+  const by = items.map(([i, x, said, want]) => ({ z: (COUNTS[i]! * (x - u[i]![0])) / u[i]![1], x, said, want })).sort((a, b) => b.z - a.z);
+  const best = by[0]!;
+  if (best.z > 0.25 && best.x > 0) return `Scouts liked your ${best.said}.`;
+  return won ? "Scouts liked that you won. They'd like to see more of you in the box score." : `Scouts wanted more ${by.at(-1)!.want} from you.`;
+}
 /**
  * His recruit score from every night so far: from the third on the worst one is forgiven, and the rest are averaged. Under 0.016 is two stars,
  * to 0.304 three, to 0.455 four, above it five (a fifth of played seasons are two, two fifths three, a fifth each four and five). The first
@@ -417,6 +432,7 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
     const nights = (w.prospect ??= { nights: [] }).nights;
     nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length } : night);
     hs.rs = Math.max(hs.floor ?? 0, rsNights(nights));
+    log.note(scoutLine(p.pos as NPos, r.stats, r.won, r.mode === "sim"));
   } else if (isOpen(w)) {
     const night = nightOf("nba", p.pos, r, GROWTH.hand);
     (w.prospect ??= { nights: [] }).nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length } : night);
