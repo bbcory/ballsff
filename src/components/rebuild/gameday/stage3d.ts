@@ -71,7 +71,7 @@ import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { lastOf } from "./calls";
 import { gearDresser, gearHere } from "./gear3d";
-import type { Kit, Overlay } from "./draw";
+import { type Kit, type Overlay, turned } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
 import { chipDone } from "./chip-done";
 import { calmNow, Crawl, nearMan, Pace, savedTier, saveTier, TIERS } from "./pace";
@@ -2886,6 +2886,8 @@ export class Stage {
       this.fieldMat.needsUpdate = true;
     }
     this.stadium.setKit(kit);
+    // (Loading, with the cover up: the stadium turned round as well. Made when the ball first changed hands, after a kick say, it froze the picture as the next call came.)
+    if (this.arena && this.ahead && !this.ready && !parkField()) this.stadium.readyFor?.(turned(kit));
     if (this.arena) this.look.regrade(this.arena.finish);
     // Uniforms. "a" wears the colors, "b" wears white with a helmet that can't be mistaken for a's.
     const letters = (name: string | undefined, ab?: string) => ab ?? (name ?? "").slice(0, 3).toUpperCase();

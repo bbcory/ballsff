@@ -1244,6 +1244,9 @@ export function kitForDefense(mine: { c: string; c2: string; nick: string; ab?: 
   return { ...k, ez: mine?.c ?? k.ez, ezName: mine?.nick ?? "", own: { c: theirs?.c ?? "#7a1f1f", name: theirs?.nick ?? "" }, swap: true };
 }
 
+/** The same game with the ball in the other hands: what the stadium looks like then (its ends turn round; kitFor <-> kitForDefense). */
+export const turned = (k: Kit): Kit => (k.own ? { ...k, ez: k.own.c, ezName: k.own.name, own: { c: k.ez, name: k.ezName }, swap: !k.swap } : k);
+
 function clampN(x: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, x));
 }
