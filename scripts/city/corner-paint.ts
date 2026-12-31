@@ -565,39 +565,6 @@ export function walls(a: Atlas): Looks {
     c.beginPath();
     c.arc(w * 0.36, h * 0.98, h * 0.2, Math.PI, 0);
     c.fill();
-    // (Six flat arcs alone read as a wall not yet painted: each gets an ink edge, the sun its rays, the bay its water and gulls.)
-    c.strokeStyle = INK;
-    c.lineWidth = h * 0.012;
-    for (let i = 0; i <= bands.length; i++) {
-      c.beginPath();
-      c.arc(w * 0.36, h * 0.98, i < bands.length ? h * (0.92 - i * 0.13) : h * 0.2, Math.PI, 0);
-      c.stroke();
-    }
-    c.strokeStyle = SUN;
-    c.lineWidth = h * 0.028;
-    for (let i = 1; i < 12; i++) {
-      const [x, y] = [Math.cos(Math.PI + (i * Math.PI) / 12), Math.sin(Math.PI + (i * Math.PI) / 12)];
-      c.beginPath();
-      c.moveTo(w * 0.36 + x * h * 0.23, h * 0.98 + y * h * 0.23);
-      c.lineTo(w * 0.36 + x * h * (i % 2 ? 0.37 : 0.31), h * 0.98 + y * h * (i % 2 ? 0.37 : 0.31));
-      c.stroke();
-    }
-    c.strokeStyle = CREAM;
-    c.lineWidth = h * 0.018;
-    for (const [row, from, to] of [[0.9, 0.02, 0.7], [0.95, 0.1, 0.66]] as const) {
-      c.beginPath();
-      c.moveTo(w * from, h * row);
-      for (let x = from; x < to; x += 0.06) c.quadraticCurveTo(w * (x + 0.015), h * (row - 0.028), w * (x + 0.03), h * row), c.quadraticCurveTo(w * (x + 0.045), h * (row + 0.028), w * (x + 0.06), h * row);
-      c.stroke();
-    }
-    c.strokeStyle = INK;
-    for (const [x, y, r] of [[0.08, 0.2, 0.06], [0.16, 0.11, 0.045], [0.63, 0.16, 0.055]] as const) {
-      c.beginPath();
-      c.moveTo(w * x - h * r, h * y);
-      c.quadraticCurveTo(w * x - h * r * 0.4, h * (y - r), w * x, h * y);
-      c.quadraticCurveTo(w * x + h * r * 0.4, h * (y - r), w * x + h * r, h * y);
-      c.stroke();
-    }
     c.globalAlpha = 1;
     word(c, "BAY", w * 0.8, h * 0.28, h * 0.3, CREAM, { out: INK, outW: 0.18 });
     word(c, "BALL", w * 0.8, h * 0.62, h * 0.3, SUN, { out: INK, outW: 0.18 });
