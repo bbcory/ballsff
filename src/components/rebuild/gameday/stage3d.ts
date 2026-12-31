@@ -2814,6 +2814,8 @@ export class Stage {
     return px;
   }
   resize(w: number, h: number, dpr: number) {
+    // (A screen on its way out looks once more at a canvas that is off the page by now: no size at all. Taking it wiped the picture that stays for the next screen, and the field went black for 0.2 s after a kick.)
+    if (this.ahead && (!w || !h)) return;
     this.w = w;
     this.h = h;
     this.dpr = dpr;
