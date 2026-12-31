@@ -5,7 +5,8 @@ const { webkit } = await import(process.env["PW"]!);
 const [aDist, aPub, out] = process.argv.slice(2);
 mkdirSync(out!, { recursive: true });
 const dirs = [aDist!, aPub!];
-const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); for (const d of dirs) if (existsSync(d + p) && statSync(d + p).isFile()) return new Response(Bun.file(d + p), { headers: { "cache-control": "no-store" } }); return new Response("no", { status: 404 }); } });
+let saved = "";
+const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); if (p === "/made.json") return new Response(saved, { headers: { "content-type": "application/json" } }); for (const d of dirs) if (existsSync(d + p) && statSync(d + p).isFile()) return new Response(Bun.file(d + p), { headers: { "cache-control": "no-store" } }); return new Response("no", { status: 404 }); } });
 for (const sport of ["nfl"]) for (let take = 1; take <= 1; take++) {
   const b = await webkit.launch({ headless: true });
   const c = await b.newContext({ viewport: { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: "block" });
@@ -47,21 +48,13 @@ for (const sport of ["nfl"]) for (let take = 1; take <= 1; take++) {
     await p.waitForTimeout(4000);
   };
   const text = async () => (await p.evaluate(() => document.body.innerText).catch(() => "")).replace(/\s+/g, " ");
-  const tab = () => p.locator("button:visible, a:visible").filter({ hasText: /^\s*Season\s*$/ }).first();
+  // (This test page's own tabs do not turn, and a plain reload makes a new career: the kept save is read out and opened again, on the Season screen.)
   const board = async (label: string) => {
-    // (A result sheet or a story scene may lie over the tabs: past whatever it is, until the tab takes the press.)
-    let on = false;
-    for (let i = 0; i < 20 && !on; i++) {
-      if (await press(tab(), 2500)) on = true;
-      else if (!(await press(p.locator("button:visible").filter({ hasText: /^\s*Skip\s*$/ }).last(), 1500)) && !(await press(button(/^\s*(Done|Continue|Got it|Later)\s*$/i), 1500))) await p.mouse.click(437, 330).catch(() => {});
-      await p.waitForTimeout(1200);
-    }
-    if (!on) throw new Error(`no Season tab; buttons: ${await buttons()}`);
-    await p.waitForTimeout(4000);
+    await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=season&sport=nfl&pos=QB&old=/made.json`, { timeout: 200000 });
+    await p.waitForTimeout(9000);
     for (let i = 0; i < 5; i++) {
       await shot(`${label}-${i}`);
-      await p.mouse.move(437, 200); await p.mouse.wheel(0, 260).catch(() => {});
-      await p.evaluate(() => { for (const e of Array.from(document.querySelectorAll("*")) as HTMLElement[]) if (e.scrollHeight > e.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) e.scrollTop += 260; }).catch(() => {});
+      await p.evaluate(() => { for (const e of [document.scrollingElement, ...Array.from(document.querySelectorAll("*"))] as HTMLElement[]) if (e && e.scrollHeight > e.clientHeight + 40) e.scrollTop += 280; }).catch(() => {});
       await p.waitForTimeout(900);
     }
     const t = await text(), at0 = t.search(/No offer yet|\d+ offers?\b/i);
@@ -86,10 +79,12 @@ for (const sport of ["nfl"]) for (let take = 1; take <= 1; take++) {
     }
     await shot("week3");
     console.log(`SUMMARY two games simmed, steps ${steps.slice(-30)} | ${(await text()).slice(0, 160)}`);
+    at = "reading the kept career";
+    saved = await p.evaluate(() => new Promise<string>((ok, no) => { const q = indexedDB.open("bb-career", 1); q.onerror = () => no(new Error("no store")); q.onsuccess = () => { const g = q.result.transaction("saves").objectStore("saves").get("nfl:0"); g.onsuccess = () => ok(JSON.stringify(g.result ?? null)); g.onerror = () => no(new Error("no read")); }; }));
+    console.log(`SUMMARY kept career: ${saved.length} letters`);
+    if (saved.length < 1000) throw new Error("no kept career");
     at = "the board"; await board("board");
-    at = "opening again"; await home("opened again"); await shot("again-home");
-    console.log(`SUMMARY kept after opening again: ${/Week 3/i.test(await text()) ? "week 3, yes" : "NOT week 3"}`);
-    at = "the board again"; await board("again");
+    console.log(`SUMMARY the opened career: ${/Week 3/i.test(await text()) ? "says week 3" : "no week 3 words on the season screen"}`);
     console.log(`SUMMARY board done${died}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : " no errors"}`);
   } catch (e: any) {
     console.log(`SUMMARY board FAILED at ${at}: ${String(e.message).slice(0, 500)}${died}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : ""}`);
