@@ -26,6 +26,10 @@ export interface Night {
   wise?: boolean;
   /** Shared tackles count (down.ts SHARED). Missing: begun before that. */
   shared?: boolean;
+  /** Two-point tries by the card, and his own choice (rebuild/coach-clock.ts). Missing: begun before that. */
+  tries?: boolean;
+  /** Every team plays its own way (rebuild/play/style.ts). Missing: begun before that. */
+  styles?: boolean;
   /** Rain or snow, and cuts are slippery (rebuild/play/weather.ts). Missing: begun before that, or a dry field. */
   wet?: Wet;
   downs: KeptDown[];

@@ -3,6 +3,7 @@
  * play the offense runs. (Running the play is botStep in sim.ts: it reads the
  * field through the same rings a person sees, so it has no hidden information.)
  */
+import type { OffStyle } from "./style";
 import type { Rng } from "../../games/rng";
 import type { Lineup } from "../depth";
 import type { Player } from "../types";
@@ -26,8 +27,9 @@ export function offenseTendencies(down: number, togo: number, yl: number): Recor
 }
 
 /** The offense's play for this down. Seeded, so the same game gives the same calls. */
-export function pickOffPlay(down: number, togo: number, yl: number, rng: Rng, /** I-form and two tight ends as well (a team whose scheme runs them, against a person in the new look). */ forms = false): Play {
+export function pickOffPlay(down: number, togo: number, yl: number, rng: Rng, /** I-form and two tight ends as well (a team whose scheme runs them, against a person in the new look). */ forms = false, /** How this team plays (style.ts). Left out: like every other. */ style?: OffStyle): Play {
   const w = offenseTendencies(down, togo, yl);
+  if (style) for (const c of Object.keys(w) as Cat[]) w[c] *= style.cats[c];
   const cats = Object.keys(w) as Cat[];
   let r = rng.next() * cats.reduce((t, c) => t + w[c], 0);
   let cat: Cat = "short";
@@ -39,6 +41,12 @@ export function pickOffPlay(down: number, togo: number, yl: number, rng: Rng, /*
     }
   }
   const plays = (forms ? [...ALL_PLAYS, ...FORM_PLAYS] : ALL_PLAYS).filter((p) => p.cat === cat && fits(p, togo, yl));
+  if (style && cat === "inside" && plays.length) {
+    // (The quarterback's own runs, as often as he is one for them.)
+    const own = (p: Play) => (p.run?.carrier === "QB" ? style.qb : 1), all = plays.reduce((n, p) => n + own(p), 0);
+    let x = rng.next() * all;
+    for (const p of plays) if ((x -= own(p)) <= 0) return p;
+  }
   return rng.pick(plays.length ? plays : ALL_PLAYS);
 }
 

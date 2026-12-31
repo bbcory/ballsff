@@ -91,6 +91,24 @@ export const TUNE = {
   drbDiv: 37,
   stlDiv: 26,
   blkDiv: 23,
+  /**
+   * The blocks mend (`blk2`): a great shot blocker counted twice, raising his team's chance on every miss and then taking
+   * most of those blocks, so the best sent back five a night. Here the best are less far ahead, and one man lifts his
+   * team's chance by half as much (`blk2Avg` is the usual five's sum on this footing).
+   */
+  blk2Div: 26,
+  blk2Mix: 0.5,
+  blk2Avg: 4.8,
+  blk2Cap: 1.6,
+  /**
+   * The fouls mend (`ft2`): the men who live at the line got two free throws too few a game, because drawing fouls
+   * barely separated one man from another (the best 1.4 times the usual man; in real games about twice). The man whose
+   * rating is `ft2Mid` draws as many as before the mend's footing of 1; every `ft2Div` points above multiply it by e.
+   */
+  ft2Mid: 39,
+  ft2Div: 32,
+  /** The most one man can be multiplied, so the very best don't run past fifteen a night. */
+  ft2Cap: 2.3,
   pasPow: 2.8,
   /** A team with a big lead eases off; a team far behind presses (keeps blowouts from snowballing). */
   ease: 0.0024,
@@ -309,6 +327,9 @@ export interface GameResult {
   poss: number;
 }
 
+/** Past 1.7 a man's pull to the line grows at a third of the pace, up to the cap. */
+const softly = (x: number, cap: number) => Math.min(cap, x <= 1.7 ? x : 1.7 + (x - 1.7) / 3);
+
 export class NGameSim {
   /** Only kept, never read by the game. Shots a pass set up, "side:passer>shooter": [went in, missed]. */
   fed: Record<string, [number, number]> = {};
@@ -339,11 +360,16 @@ export class NGameSim {
   /** Career school games only (both left out everywhere else): fouls that put a man out (6), seconds in an overtime (300). */
   declare readonly foulOut?: number;
   declare readonly ot?: number;
+  /** The blocks mend: set only when a save asks for it. */
+  declare readonly blk2?: boolean;
+  declare readonly ft2?: boolean;
 
-  constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number; foulOut?: number; ot?: number; whole?: boolean } = {}) {
+  constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number; foulOut?: number; ot?: number; whole?: boolean; blk2?: boolean; ft2?: boolean } = {}) {
     this.whole = !!opts.whole;
     if (opts.foulOut) this.foulOut = opts.foulOut;
     if (opts.ot) this.ot = opts.ot;
+    if (opts.blk2) this.blk2 = true;
+    if (opts.ft2) this.ft2 = true;
     this.rng = makeRng(seed);
     this.plen = opts.mins ? (opts.mins / 4) * 60 : PERIOD;
     this.left = this.plen;
@@ -351,6 +377,8 @@ export class NGameSim {
     this.log = opts.log ? [] : null;
     const mk = (inp: SideInput, isHome: boolean): Side => {
       const ep = inp.pl.map((p) => prep(p, this.rng));
+      if (this.blk2) ep.forEach((e, i) => (e.blkW = Math.exp((inp.pl[i]!.a.blk - 55) / TUNE.blk2Div)));
+      if (this.ft2) ep.forEach((e, i) => (e.fd = softly(Math.max(0.35, Math.exp((inp.pl[i]!.td.fd - TUNE.ft2Mid) / TUNE.ft2Div)), TUNE.ft2Cap)));
       const st = inp.pl.map((_, i) => {
         const row = new Array<number>(18).fill(0);
         row[0] = inp.idx[i]!;
@@ -855,7 +883,8 @@ export class NGameSim {
     }
     // Miss: maybe blocked, then the rebound.
     let blocker = -1;
-    if (rng.next() < TUNE.block[z]! * Math.min(2.6, d.blkSum / TUNE.blkAvg)) {
+    const wall = this.blk2 ? Math.min(TUNE.blk2Cap, 1 + (d.blkSum / TUNE.blk2Avg - 1) * TUNE.blk2Mix) : Math.min(2.6, d.blkSum / TUNE.blkAvg);
+    if (rng.next() < TUNE.block[z]! * wall) {
       blocker = this.pickBy(d, (x) => x.blkW);
       d.st[blocker]![S_BLK]!++;
     }

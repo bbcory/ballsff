@@ -219,6 +219,7 @@ export function newSave(pack: NbaPack, o: NewSaveOptions): NbaSave {
   });
   const save: NbaSave = {
     v: NBA_SAVE_VERSION,
+    ...(pack.v >= 2 ? { ratings: 2 as const } : {}),
     sport: "nba",
     slot: o.slot,
     seed,
@@ -637,7 +638,7 @@ export function applyResult(save: NbaSave, g: NGame, res: GameResult, opts: { ke
 /** Sim one game start to finish and book it. */
 export function playGame(save: NbaSave, g: NGame): Applied {
   const s = setupGame(save, g);
-  const sim = new NGameSim(s.home, s.away, s.seed, { neutral: g.k === "cupf" || g.k === "asg" });
+  const sim = new NGameSim(s.home, s.away, s.seed, { neutral: g.k === "cupf" || g.k === "asg", ...(save.blk2 ? { blk2: true } : {}), ...(save.ft2 ? { ft2: true } : {}) });
   return applyResult(save, g, sim.runAll());
 }
 

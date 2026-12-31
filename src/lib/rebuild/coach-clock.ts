@@ -31,3 +31,23 @@ export function spikesAfter(left: number, timeouts: number, down: number): numbe
   if (timeouts > 0 || down > 3 || left < 9 || left > NEXT_SNAP + 13) return null;
   return left > 16 ? 13 : 6;
 }
+
+/** THE SWITCH for two-point tries in games that begin now, in the new look: the coach's card without the dice, and the person's own choice after his offense's touchdown. */
+export const TWO_TRIES = { on: true };
+/** How often a try the computer makes by itself is good. */
+export const TWO_GOOD = 0.47;
+/**
+ * The coach's card. `lead`: his points more (or fewer) once the six are up. `left`: seconds left in the quarter. (Watched, Dec 31, 2026, 33,148 touchdowns: half of all tries were dice, one touchdown in thirty whatever
+ * the score, once with the lead there for a kick.)
+ */
+export function goesForTwo(lead: number, q: number, left: number): boolean {
+  if (q === 3) return lead === -2;
+  if (q < 4) return false;
+  if ([-2, -5, -9, -10, -16, 5].includes(lead)) return true;
+  return (lead === 1 && (q > 4 || left < 420)) || (lead === -8 && (q > 4 || left < 600));
+}
+/** What the coach says to a person who has the choice: one plain line. */
+export function tryAdvice(lead: number, q: number, left: number): string {
+  if (!goesForTwo(lead, q, left)) return lead === 0 ? "The kick puts us ahead." : lead === -1 ? "The kick ties it." : "Coach takes the kick.";
+  return { "-2": "A two ties it.", "-5": "A two makes it a field goal game.", "-8": "A two now, and the next touchdown can win it.", "-9": "A two makes it a touchdown and a kick.", "-10": "A two makes it one score.", "-16": "A two makes it two scores.", "1": "A two puts us up a field goal.", "5": "A two puts us up a touchdown." }[String(lead)] ?? "Coach goes for two.";
+}

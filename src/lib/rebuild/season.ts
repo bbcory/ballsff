@@ -9,6 +9,7 @@
 import { newBumps } from "@/lib/injuries-more";
 import { makeRng, mixSeed } from "../games/rng";
 import { autoDepth, cleanDepth, lineupFrom, type Lineup } from "./depth";
+import { gameLineup } from "./game-lineup";
 import { weeklyAwards } from "./awards";
 import { gameNews, injuryNews, txNews } from "./game-news";
 import { finishCall } from "./live";
@@ -150,6 +151,8 @@ export interface RebuildSave {
   normDist?: Partial<Record<Pos, number[]>>;
   /** 1 = a franchise started on the new owner goals (new look, Dec 31 on). */
   goals2?: 1;
+  /** 2 = made on the new overalls (pack 8 on): the league is held to its first-day spread. Older saves have none. */
+  ratings?: 2;
   // ---- the franchise (Phase 4) ----
   /** Every coach in the league and in the pool. */
   coaches: Coach[];
@@ -176,7 +179,7 @@ export interface RebuildSave {
   /** Career: what a defender did in his own downs this season (awards.ts OWN). */
   handD?: Record<string, { pd: number; dint: number; tfl: number; sks: number; tk: number }>;
   /** A play-called game in progress: its id, mode and every call made so far (leaving finishes it with the coordinators). */
-  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" | "jump" | "jumpoff" | "jumpdef"; /** A down was snapped on the field and its result not written yet: `answers.length` then. Closing there doesn't give the down again (live.ts). */ snapped?: number; /** Started since kickoffs can be asked (live.ts asks): the answers may include a kickoff choice. */ k?: 1; /** Started since he can kick extra points himself (new look, play/kick-hand.ts): the answers include them. */ xp?: 1; /** Started since the coaches know the clock (coach-clock.ts). */ w?: 1; /** He calls timeouts and spikes himself (two-minute.tsx). */ tm?: 1; /** He has called one, and the down after it isn't over yet. */ tp?: 1; /** Rain or snow, and cuts are slippery (play/weather.ts). */ wet?: "rain" | "snow"; /** Started since he can take the kickoffs (KICKOFF_HAND): every one of his team's is asked. */ ko?: 1; /** And he has left the rest of this game's to the kicker. */ kr?: 1; /** Arcade football: how full both meters are, the user's team first (play/arcade.ts). */ heat?: [number, number] };
+  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" | "jump" | "jumpoff" | "jumpdef"; /** A down was snapped on the field and its result not written yet: `answers.length` then. Closing there doesn't give the down again (live.ts). */ snapped?: number; /** Started since kickoffs can be asked (live.ts asks): the answers may include a kickoff choice. */ k?: 1; /** Started since he can kick extra points himself (new look, play/kick-hand.ts): the answers include them. */ xp?: 1; /** Started since the coaches know the clock (coach-clock.ts). */ w?: 1; /** He calls timeouts and spikes himself (two-minute.tsx). */ tm?: 1; /** He has called one, and the down after it isn't over yet. */ tp?: 1; /** Rain or snow, and cuts are slippery (play/weather.ts). */ wet?: "rain" | "snow"; /** Two-point tries by the coach's card, and his own choice after his touchdowns (coach-clock.ts TWO_TRIES). */ tt?: 1; /** Every team plays its own way (play/style.ts). */ st?: 1; /** Started since he can take the kickoffs (KICKOFF_HAND): every one of his team's is asked. */ ko?: 1; /** And he has left the rest of this game's to the kicker. */ kr?: 1; /** Arcade football: how full both meters are, the user's team first (play/arcade.ts). */ heat?: [number, number] };
   /** Week whose pre-game work (waivers, AI moves) has run. */
   prepWeek?: string;
   /** Transaction log position already turned into headlines. */
@@ -414,6 +417,7 @@ export function initFranchise(save: RebuildSave, pack: RebuildPack) {
 
 /** First draft class from the pack's real board; later real names are kept for when their class is built. */
 function addClasses(save: RebuildSave, pack: RebuildPack) {
+  if (pack.v >= 8) save.ratings = 2;
   save.normDist = Object.fromEntries(POSITIONS.map((pos) => [pos, ratingCurve(save, pos)]));
   const y = save.season + 1;
   save.prospects = buildClass(save, y, pack.prospects?.[String(y)] ?? []);
@@ -516,8 +520,8 @@ export const isUserGame = (save: RebuildSave, g: ScheduledGame) => g.h === save.
 
 /** Simulate one scheduled game and write its result into the save. */
 export function playGame(save: RebuildSave, g: ScheduledGame): GameResult {
-  const home = lineupFrom(depthOf(save, g.h), rosterOf(save, g.h));
-  const away = lineupFrom(depthOf(save, g.a), rosterOf(save, g.a));
+  const home = gameLineup(save, g.h);
+  const away = gameLineup(save, g.a);
   const rng = makeRng(mixSeed(save.seed, g.id));
   const keepPlays = isUserGame(save, g);
   const c0 = save.staff ? sideCtx(save, g.h) : undefined;
@@ -891,7 +895,10 @@ export function teamOverall(save: RebuildSave, t: number, roster = rosterOf(save
   const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
   const off = 0.3 * r(l.QB) + 0.08 * r(l.RB[0]) + 0.27 * avg(l.WR.slice(0, 3).map(r)) + 0.08 * r(l.TE[0]) + 0.27 * avg([...l.OT, ...l.IOL].map(r));
   const def = 0.3 * avg([...l.EDGE, ...l.IDL].map(r)) + 0.2 * avg(l.LB.map(r)) + 0.35 * avg(l.CB.map(r)) + 0.15 * avg(l.S.map(r));
-  return { off: Math.round(off), def: Math.round(def), ovr: Math.round(0.53 * off + 0.47 * def) };
+  // New overalls count more players honestly, so twenty starters average closer together: spread from 70 so the
+  // best teams read about 89 and the worst about 70.
+  const k = (x: number) => Math.round(save.ratings === 2 ? Math.max(40, Math.min(99, 70 + (x - 70) * 1.27)) : x);
+  return { off: k(off), def: k(def), ovr: k(0.53 * off + 0.47 * def) };
 }
 
 /** Average age of the 22 starters (team select "roster age"). */
@@ -908,6 +915,7 @@ export function starterAge(save: RebuildSave, t: number): number {
 export function rebuildDifficulty(save: RebuildSave, t: number): number {
   const { ovr } = teamOverall(save, t);
   const age = starterAge(save, t);
-  const score = (84 - ovr) * 0.35 + (age - 26.5) * 0.6;
+  // The average team reads about 80 on the new overalls (84 on the old).
+  const score = (save.ratings === 2 ? (80 - ovr) * 0.28 : (84 - ovr) * 0.35) + (age - 26.5) * 0.6;
   return Math.max(1, Math.min(5, Math.round(2.5 + score)));
 }
