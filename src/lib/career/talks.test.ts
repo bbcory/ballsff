@@ -89,7 +89,7 @@ describe("contract talks", () => {
   const beats = (a: number[], b: number[]) =>
     a.filter((v, i) => v > b[i]! + 1e-9).length / a.length;
 
-  it("is off", () => expect(TALKS.on).toBe(false));
+  it("is on in this branch", () => expect(TALKS.on).toBe(true));
   it("no single trick does best: each does worse on average than haggling sensibly", () => {
     for (const k of ["high", "first", "waiter"] as const)
       expect(mean(got[k])).toBeLessThan(mean(got.sensible) - 0.01);
