@@ -128,3 +128,6 @@ html[data-poster] :is(.rx-shell, .rx-sheet) span.flex.min-w-0.items-center > .tr
 html[data-poster] :is(.rx-shell, .rx-sheet) :is(button, li, .rb-list) .truncate:is(.text-xs, .text-\[10px\], .text-\[11px\]), html[data-poster] :is(.rx-shell, .rx-sheet) .truncate.text-xs .truncate { white-space: normal; }
 html[data-poster] :is(.rx-shell, .rx-sheet) .truncate.text-xs > .flex { flex-wrap: wrap; row-gap: 0; }
 html[data-poster] :is(.rx-shell, .rx-sheet) :is(button.truncate.text-xs, .flex > .min-w-0 > .truncate.text-\[10px\]) { white-space: normal; }
+
+/* A section's title too: a long club's name runs on to a second line. */
+html[data-poster] :is(.rx-shell, .rx-sheet) :is(.rb-sec-h, .nb-sec-h, .mb-sec-h, .nh-sec-h) h2 { overflow: visible; white-space: normal; }
