@@ -247,3 +247,6 @@ html[data-poster] .fr-line { flex-wrap: wrap; row-gap: .15rem; }
 html[data-poster] .fr-line > .fr-name { overflow: visible; white-space: normal; line-height: 1.2; }
 html[data-poster] div.flex.items-center:has(> :is(div, button) .fr-line) { flex-wrap: wrap; justify-content: flex-end; }
 html[data-poster] div.flex.items-center > :is(div, button):has(.fr-line) { min-width: min(calc(100% - 2.25rem), 17.5rem); }
+
+/* Nothing on a menu screen is lettered under 11px. (The game's own field, pads and meters are not menu screens.) */
+html[data-poster] :is(.rx-hub, .rx-shell, .rx-page, .rx-sheet) :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[10\.5px\]) { font-size: 11px; }
