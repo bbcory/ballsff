@@ -27,7 +27,7 @@ const HOOP_HOW: [string, string][] = [
 
 /** The arcade game against the computer (docs/arcade-gameplay-basketball.md). Two phones still play the other way. */
 const HOOP_ARCADE: [string, string][] = [
-  ["Defense", "Against the computer, watch the buttons. Green means it's coming, gold means now. STEAL on gold strips him or jumps the pass. BLOCK on gold gets a hand on the shot. If it stays green, he's faking. Press too soon and he goes by you. On defense, SWITCH gives you the man in the best spot. Tap again for the next one. Tap a teammate to take him instead."],
+  ["Defense", "Against the computer, watch the buttons. Green means it's coming, gold means now. STEAL on gold strips him or jumps the pass. BLOCK on gold gets a hand on the shot. If it stays green, he's faking. Press too soon and he goes by you. On defense, SWITCH changes your man. Against the computer you get the one in the best spot. Tap again for the next one. Tap a teammate to take him instead."],
   ["Shut him down", "An arrow on the floor shows which way he's about to go. Push the stick the same way and you stop him cold, with the ball there to take. Push the other way and you're beaten."],
   ["Heat", "Blocks, steals, dunks, threes and stops fill the bar under your score. Fill it and your whole team is on fire for 15 seconds. When you're behind, it fills faster. A steal or a block puts out most of theirs."],
 ];
