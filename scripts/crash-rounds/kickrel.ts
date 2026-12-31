@@ -9,7 +9,7 @@ const SIZES = { sideways: { width: 844, height: 390 }, upright: { width: 390, he
 const CASES = [{ name: "xp", seed: 3, hand: "xp" }, { name: "fg", seed: 3, hand: "fg" }, { name: "punt", seed: 3, hand: "punt" }];
 for (const how of ["sideways", "upright"] as const)
   for (const k of CASES)
-    for (const n of [1, 2]) {
+    for (const n of process.env["PLAYS"] ? [1] : [1, 2]) {
       const tag = `${how} ${k.name} ${n}`;
       const b = await webkit.launch({ headless: true });
       try {
@@ -59,7 +59,7 @@ for (const how of ["sideways", "upright"] as const)
         if (n === 1) for (let i = 1; i <= 8; i++) {
           const list = (await p.evaluate(() => [...document.querySelectorAll("button")].filter((x) => x.offsetParent !== null).map((x) => (x.getAttribute("aria-label") || x.innerText).replace(/\s+/g, " ").trim()))) as string[];
           let at = list.findIndex((t) => /^(go on|next|continue|kick off|snap|hike|ready|play it)/i.test(t));
-          if (at < 0) at = list.findIndex((t) => !/leave|close|pause|settings|sim (to|the|rest)|menu|back|replay|×|✕|how to|help/i.test(t) && t.length > 2);
+          if (at < 0) at = list.findIndex((t) => t.length > 6 && !/^(controls|pause|all |sim |go for it|field goal|punt|replay|how to|leave|close|back)/i.test(t));
           if (at >= 0) await p.locator("button:visible").nth(at).click({ timeout: 8000 }).catch(() => undefined);
           await p.waitForTimeout(3500);
           await shot(`play${i}`);
