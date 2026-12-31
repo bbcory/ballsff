@@ -79,7 +79,7 @@ export function PlayerTab({ kit, save, set, colors, first = null }: TabProps & {
       <div className="cr-hero" data-arcade={arcade}>
         {arcade && <ArcadePlace place="rays" c={colors.c} c2={colors.c2} />}
         <HisFigure kit={kit} save={save} colors={colors} page className="cr-hero-fig" />
-        <div className="cr-hero-text">
+        <div className="cr-hero-text" data-long={arcade && arch.name.length > 22 ? true : undefined}>
           <b>{ovrOf(kit, p)}</b>
           <h1>{arch.name}</h1>
           <p>

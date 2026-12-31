@@ -345,7 +345,8 @@ function seasonView(w: HoopsWorld, p: CareerPlayer): SeasonView {
   const gl = me.s.gp === 0 && x.pro.glGp > 0;
   const stats = gl ? x.pro.glStats : { min: Math.round(s.min * 10) / 10, pts: s.pts, reb: s.orb + s.drb, orb: s.orb, ast: s.ast, stl: s.stl, blk: s.blk, tov: s.tov, fgm: s.fgm, fga: s.fga, tpm: s.tpm, tpa: s.tpa, ftm: s.ftm, fta: s.fta, pf: s.pf, pm: s.pm };
   if (me.t < 0) return { schedule: [], stats, standing: "Free agent", depth: [], trust: [], awards: [] };
-  const t = me.t;
+  // (Traded in the summer: the season on this page is the one he played, for the club he played it for.)
+  const t = arcadeOn() && save.phase === "off" && x.pro.t >= 0 && me.s.gp > 0 ? x.pro.t : me.t;
   // A rookie in the summer after his draft: the games still on the books are the season before he got here.
   const before = save.phase === "off" && me.exp === 0 && me.s.gp === 0;
   const mine = before ? [] : save.games.filter((g) => g.h === t || g.a === t).sort((a, b) => a.d - b.d);

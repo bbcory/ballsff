@@ -2,6 +2,7 @@
  * Jump In — how you like to play, kept on this device (not in the save: it's
  * about your thumbs, not your franchise).
  */
+import { joinSwitches, setSwitches } from "@/lib/switches";
 import { called } from "@/lib/rebuild/called";
 import { Pills } from "@/components/rebuild/app/stage";
 import { useCallback, useState } from "react";
@@ -136,6 +137,7 @@ const KEY = "bb-jumpin-prefs";
 const DEFAULTS: JumpPrefs = { tap: "screens", sound: true, buzz: true, autoSwitch: false, team: null, defRole: "S1", guide: false, sides: "both" };
 
 function read(): JumpPrefs {
+  joinSwitches();
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<JumpPrefs>;
     return { tap: raw.tap === "off" || raw.tap === "on" || raw.tap === "screens" ? raw.tap : DEFAULTS.tap, sound: raw.sound !== false, buzz: raw.buzz !== false, autoSwitch: raw.autoSwitch === true, team: typeof raw.team === "number" && raw.team >= 0 && raw.team < 32 ? Math.floor(raw.team) : null, defRole: typeof raw.defRole === "string" && /^(S1|DL3|LB1|CB1)$/.test(raw.defRole) ? raw.defRole : "S1", guide: raw.guide === true, sides: raw.sides === "offense" || raw.sides === "defense" ? raw.sides : "both", cam: CAM_OPTIONS.some((o) => o.v === raw.cam) ? raw.cam : "standard", level: raw.level === "rookie" || raw.level === "allpro" ? raw.level : "pro", routeHelp: raw.routeHelp === true, moves: thumbPref(raw.moves) };
@@ -148,6 +150,8 @@ export function useJumpPrefs(): [JumpPrefs, (next: Partial<JumpPrefs>) => void] 
   const [prefs, setPrefs] = useState<JumpPrefs>(read);
   const update = useCallback((next: Partial<JumpPrefs>) => {
     if (next.moves) keepThumb(next.moves);
+    // (New look: Sound and Vibration are one for both sports.)
+    if (arcadeOn() && (next.sound !== undefined || next.buzz !== undefined)) setSwitches(next);
     setPrefs((p) => {
       const merged = { ...p, ...next };
       try {

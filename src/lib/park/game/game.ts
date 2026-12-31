@@ -98,8 +98,11 @@ export const AWAY = 3;
  */
 export function gymOptions(s: ParkSetup): SimOptions {
   const ids = s.seats.map((k) => s.squad[k]!.id);
+  const from = s.from;
   return {
-    seed: s.seed,
+    seed: from ? (s.seed ^ from.n) >>> 0 : s.seed,
+    // (Carried on, gym-kept.ts: the score and the ball.)
+    ...(from ? { start: { q: 1, left: 36000, score: [from.score[0], from.score[1]] as [number, number], fouls: [0, 0] as [number, number], off: from.off, pf: [[], []] as [number[], number[]], energy: [[], []] as [number[], number[]] } } : {}),
     off: [],
     teams: [s.squad.slice(0, 5), s.gym!.them.slice(0, 5)],
     mode: "game",
