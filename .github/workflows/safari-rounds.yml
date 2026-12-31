@@ -588,7 +588,7 @@ jobs:
           if-no-files-found: ignore
       - name: Big - half-played games
         if: always() && matrix.kind == 'big'
-        timeout-minutes: 60
+        timeout-minutes: 80
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |

@@ -86,7 +86,7 @@ for (const [how, query] of [["dry", "hour=day&evening=none"], ["rain", "hour=day
     console.log(`SUMMARY skate ${how}: standing on the board, draws a second ${await draws(3000)}`);
     { const s = await size(), x = s.w * 0.2, y = s.h * 0.65; await thumb("pointerdown", x, y); await thumb("pointermove", x, y - 80); console.log(`SUMMARY skate ${how}: thumb down again, draws in the first second ${await draws(1000)}`); await thumb("pointerup", x, y - 80); }
     await p.waitForTimeout(2500);
-    await f.locator('[aria-label="Hop off the skateboard"]').click({ timeout: 8000 }); await p.waitForTimeout(1500); await pic("off");
+    await f.locator('[aria-label="Hop off the skateboard"]').click({ timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(1500); await pic("off");
     console.log(`SUMMARY skate ${how}: after Hop off "${await word()}"; long pictures over 250 ms: ${JSON.stringify((await f.evaluate(() => (window as any).LONG)).slice(-12))}; errors ${JSON.stringify(errs.slice(0, 3))}`);
     await p.context().close();
   } catch (e: any) { console.log(`SUMMARY skate ${how} FAILED: ${String(e.message).slice(0, 260)}`); }

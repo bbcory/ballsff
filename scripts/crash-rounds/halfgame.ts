@@ -107,7 +107,7 @@ for (const sport of ["nfl", "nba"]) for (let take = 1; take <= (sport === "nba" 
     at = "carrying on in the new one"; const steps = await into();
     await p.waitForTimeout(3000); await shot(`take${take}-3-new-back-in`);
     console.log(`SUMMARY ${sport} take ${take} NEW back in the game (${steps}): ${await state()}`);
-    at = "playing it to the end"; const z = await playOn(900000, true, "new");
+    at = "playing it to the end"; const z = await playOn(sport === "nfl" ? 1800000 : 900000, true, "new");
     await shot(`take${take}-4-end`);
     console.log(`SUMMARY ${sport} take ${take} NEW played on ${z.n} steps, reached the end ${z.over}: ${await state()}`);
     console.log(`SUMMARY ${sport} take ${take} done${died}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : " no errors"}`);

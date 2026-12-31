@@ -57,7 +57,8 @@ for (const sport of ["nfl", "nba"]) for (let take = 1; take <= 3; take++) {
       at = "the game";
       let steps = "";
       const began = Date.now();
-      if (!(await press(button(/^\s*Game\s*$/), 30000))) throw new Error("no Game tile");
+      // (A "Previously" sheet or "a game is still waiting" can lie over the tile.)
+      for (let i = 0; i < 20 && !(await inIt.count()); i++) { if ((await press(button(/^\s*Go on\s*$/i), 800)) || (await press(button(/^\s*Game\s*$/), 800))) break; await p.waitForTimeout(1000); }
       while (!(await inIt.count()) && Date.now() - began < 150000) {
         if (await press(button(/Just the moments/), 800)) steps += "m";
         else if (await press(button(/^\s*Go in\s*$/i), 800)) steps += "i";
