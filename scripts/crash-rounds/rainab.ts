@@ -16,7 +16,7 @@ async function town(query: string) {
   p.on("pageerror", (e: any) => errs.push(e.message.slice(0, 160)));
   await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=nba`, { timeout: 200000 });
   const btn = p.getByRole("button", { name: /^(Go to the City|Back to the City|City|Back to City)$/ }).first();
-  await btn.waitFor({ timeout: 120000 }); await p.waitForTimeout(2500); await btn.click({ timeout: 60000 });
+  await btn.waitFor({ timeout: 120000 }); await p.waitForTimeout(2500); await p.getByRole("dialog", { name: "Previously" }).click({ timeout: 1500 }).catch(() => undefined); await btn.click({ timeout: 60000 });
   let f: any = null;
   for (let i = 0; i < 900 && !f; i++) { const x = p.frames().find((y: any) => y.url().includes("park-town.html")); if (x && (await x.evaluate(() => document.title === "done" && !!(window as any).TOWN).catch(() => false))) f = x; else await p.waitForTimeout(200); }
   if (!f) throw new Error("the town never stood");
