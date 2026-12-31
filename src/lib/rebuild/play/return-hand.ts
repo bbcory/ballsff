@@ -1,0 +1,147 @@
+/**
+ * Running a kick back by hand, the rule only (Jarvis, Dec 31, 2026: hits-366-kick-returns-plan.md). No screen yet and nothing asks for it: RETURN_HAND.
+ *
+ * One decision and one run of five to eight seconds. His man has the ball; ONE lane opens in the blocks, left or right, and can be seen from the moment it begins to open
+ * (`lane.x`, `lane.open` 0 to 1). In time through it he is past the first wave, and then there is one man left who stayed back. The other side ends where an average return ends.
+ *
+ * Field: x across (0 to 40), y the way he runs, 0 where he caught it. Pure: a seed and what the thumb did give the same run on every phone.
+ */
+import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
+
+export const RETURN_HAND = { on: false };
+
+export interface Man { x: number; y: number; vx: number; vy: number }
+interface Cover extends Man { /** Seconds until he is off his block. */ held: number; /** Beaten, on the ground or going the wrong way (seconds). */ out: number; /** The one who stays back. */ last: boolean; top: number; tried: boolean }
+export interface ReturnAsk {
+  kind: "ko" | "punt";
+  seed: number;
+  /** Yards from where he has it to their goal line. */
+  toGoal: number;
+  /** His speed and his quickness, 60 to 99. */
+  spd: number;
+  agi: number;
+}
+/** What the thumb does in one step: where the stick points (-1 to 1; up the field is +y), and a swipe. */
+export interface Thumb { x: number; y: number; juke?: -1 | 1 | undefined }
+
+export const RUN = {
+  /** Yards a second at 88, and what a point of speed is worth. */
+  top: 8.9, perSpd: 0.035, accel: 15,
+  cover: { ko: 8.35, punt: 8.35 }, last: 8.1,
+  /** When the lane begins to open, how long that takes, how long it stays, and how wide it is. */
+  lane: { from: 0.35, takes: 0.7, stays: 1.7, wide: 3.4 },
+  /** How long a block holds: beside the lane, and anywhere else (from, and up to so much more). */
+  holds: { lane: [1.9, 0.9], other: [0.55, 0.8] },
+  /** A hand on him this near; and the part of those he runs through. */
+  reach: 1.05, slips: 0.1,
+  /** A swipe works on a man this far off. It costs him some of his pace, and the next one is this long away. */
+  juke: { near: 1.3, far: 3.6, keeps: 0.72, rest: 0.75, fools: 0.62, out: 1.1 },
+} as const;
+
+const W = 40, DT = 1 / 60, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+function toward(m: Man, tx: number, ty: number, speed: number, accel: number, dt: number) {
+  const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy) || 1, ax = (dx / d) * speed - m.vx, ay = (dy / d) * speed - m.vy, a = Math.hypot(ax, ay) || 1, k = Math.min(1, (accel * dt) / a);
+  (m.vx += ax * k), (m.vy += ay * k), (m.x = clamp(m.x + m.vx * dt, 0.3, W - 0.3)), (m.y += m.vy * dt);
+}
+
+export class ReturnRun {
+  readonly man: Man = { x: 20, y: 0, vx: 0, vy: 0 };
+  readonly cover: Cover[] = [];
+  readonly lane: { side: -1 | 1; x: number; y: number; open: number };
+  t = 0;
+  over: { yards: number; td: boolean } | null = null;
+  private readonly dice: Rng;
+  private readonly top: number;
+  private nextJuke = 0;
+  private readonly opens: number;
+  constructor(readonly ask: ReturnAsk, private readonly rule: typeof RUN = RUN) {
+    const d = (this.dice = makeRng(mixSeed(ask.seed, "return"))), ko = ask.kind === "ko", side = d.next() < 0.5 ? -1 : 1;
+    this.top = rule.top + (ask.spd - 88) * rule.perSpd;
+    this.opens = rule.lane.from + d.next() * 0.35;
+    // The first wave: ten yards deep, in lanes across the field. On a punt two of them are nearly there.
+    const wall = ko ? 21 : 15;
+    this.lane = { side, x: 20 + side * (5.5 + d.next() * 5), y: wall, open: 0 };
+    const n = ko ? 9 : 8;
+    for (let i = 0; i < n; i++) {
+      const x = 3.5 + (33 * i) / (n - 1) + (d.next() - 0.5) * 1.6, by = Math.abs(x - this.lane.x) < 6.5, [a, b] = by ? rule.holds.lane : rule.holds.other;
+      this.cover.push({ x, y: wall + 2 + d.next() * 4, vx: 0, vy: 0, held: a + d.next() * b, out: 0, last: false, top: rule.cover[ask.kind] + (d.next() - 0.5) * 0.8, tried: false });
+    }
+    if (!ko) for (const s of [-1, 1]) this.cover.push({ x: 20 + s * (7 + d.next() * 3), y: 8 + d.next() * 4, vx: 0, vy: 0, held: s === side ? 0.9 + d.next() * 0.8 : 0.1 + d.next() * 0.4, out: 0, last: false, top: 8.7, tried: false });
+    this.cover.push({ x: 20 + (d.next() - 0.5) * 8, y: wall + 19, vx: 0, vy: 0, held: 0, out: 0, last: true, top: rule.last + (d.next() - 0.5) * 0.6, tried: false });
+  }
+  step(thumb: Thumb, dt = DT) {
+    if (this.over) return;
+    const { rule, man, lane, dice } = this;
+    this.t += dt;
+    lane.open = clamp((this.t - this.opens) / rule.lane.takes, 0, 1) * clamp((this.opens + rule.lane.takes + rule.lane.stays - this.t) / 0.4, 0, 1);
+    this.nextJuke -= dt;
+    const m = Math.hypot(thumb.x, thumb.y), to = m > 0.1 ? [thumb.x / m, thumb.y / m] : [0, 0.6];
+    if (thumb.juke && this.nextJuke <= 0) {
+      this.nextJuke = rule.juke.rest;
+      const near = this.cover.filter((c) => c.out <= 0 && c.held <= 0).map((c) => ({ c, d: Math.hypot(c.x - man.x, c.y - man.y) })).sort((a, b) => a.d - b.d)[0];
+      if (near && near.d > rule.juke.near && near.d < rule.juke.far && !near.c.tried) {
+        near.c.tried = true;
+        if (dice.next() < rule.juke.fools + (this.ask.agi - 85) * 0.008) near.c.out = rule.juke.out;
+      }
+      (man.vx = man.vx * rule.juke.keeps + thumb.juke * 3.2), (man.vy *= rule.juke.keeps);
+    }
+    toward(man, man.x + to[0]! * 5, man.y + to[1]! * 5, this.top * Math.min(1, m > 0.1 ? m : 0.6), rule.accel, dt);
+    for (const c of this.cover) {
+      if (c.out > 0) { (c.out -= dt), (c.vx *= 0.9), (c.vy *= 0.9); continue; }
+      const gap = Math.hypot(c.x - man.x, c.y - man.y);
+      if (c.held > 0) {
+        c.held -= dt;
+        // (On his block: driven off the lane where it opens, drifting down toward him anywhere else.)
+        const off = c.x - lane.x, wide = rule.lane.wide / 2 + 1.2;
+        if (Math.abs(off) < wide && lane.open > 0) c.x += (off < 0 ? -1 : 1) * 3 * dt;
+        c.y -= 1.6 * dt;
+      } else if (c.last && man.y < c.y - 13) toward(c, 20 + (man.x - 20) * 0.6, Math.max(man.y + 13, c.y - 1), 4.5, 14, dt);
+      else {
+        // Where he will be, not where he is.
+        const lead = Math.min(1.6, gap / c.top) * 0.85;
+        toward(c, clamp(man.x + man.vx * lead, 0.5, W - 0.5), man.y + man.vy * lead, c.top, 14, dt);
+      }
+      // (A blocked man still gets an arm out, if he comes right by him.)
+      if (gap < rule.reach * (c.held > 0 ? 0.62 : 1)) {
+        if (dice.next() < rule.slips + (this.ask.agi - 85) * 0.004) { c.out = 1; continue; }
+        return void (this.over = { yards: Math.max(0, Math.round(man.y)), td: false });
+      }
+    }
+    if (man.y >= this.ask.toGoal) this.over = { yards: this.ask.toGoal, td: true };
+    else if (man.x < 0.5 || man.x > W - 0.5 || this.t > 16) this.over = { yards: Math.max(0, Math.round(man.y)), td: false };
+  }
+}
+
+/** Made-up thumbs, for the count. `sees`: how surely he reads the lane, `slow`: seconds until he does, `times`: how surely his swipe comes at the right moment, `shaky`: how far the stick is off. */
+export const THUMBS = {
+  ordinary: { sees: 0.62, slow: 0.5, times: 0.3, shaky: 0.4 },
+  good: { sees: 0.8, slow: 0.36, times: 0.5, shaky: 0.25 },
+  best: { sees: 0.95, slow: 0.24, times: 0.75, shaky: 0.12 },
+} as const;
+export type ThumbKind = keyof typeof THUMBS;
+
+/** The run with one of them on the stick. */
+export function runBack(ask: ReturnAsk, kind: ThumbKind, rule: typeof RUN = RUN): { yards: number; td: boolean; secs: number; right: boolean } {
+  const run = new ReturnRun(ask, rule), h = THUMBS[kind], d = makeRng(mixSeed(ask.seed, `thumb:${kind}`)), right = d.next() < h.sees;
+  let seen = -1, wob = 0, held: Cover | null = null;
+  while (!run.over) {
+    const { man, lane } = run;
+    if (seen < 0 && lane.open > 0.15) seen = run.t + h.slow * (0.7 + d.next() * 0.6);
+    if (Math.floor(run.t * 60) % 12 === 0) wob = (d.next() - 0.5) * 2 * h.shaky;
+    let x = 0, y = 1, juke: -1 | 1 | undefined;
+    const goes = seen >= 0 && run.t >= seen;
+    if (goes && man.y < lane.y + 5) (x = (right ? lane.x : 40 - lane.x) - man.x), (y = Math.max(1.5, lane.y + 3 - man.y));
+    else {
+      // Away from the nearest free man in front of him, and up the field.
+      const near = run.cover.filter((c) => c.out <= 0 && c.held <= 0 && c.y > man.y - 1).map((c) => ({ c, d: Math.hypot(c.x - man.x, c.y - man.y) })).sort((a, b) => a.d - b.d)[0];
+      if (near && near.d < 10) x = (man.x >= near.c.x ? 1 : -1) * clamp((10 - near.d) / 7, 0, 1) * 1.1;
+      if (man.x < 3) x = Math.max(x, 0.4);
+      if (man.x > W - 3) x = Math.min(x, -0.4);
+    }
+    const n = run.cover.filter((c) => c.out <= 0 && c.held <= 0).map((c) => ({ c, d: Math.hypot(c.x - man.x, c.y - man.y) })).sort((a, b) => a.d - b.d)[0];
+    if (n && n.d < 3 && n.c !== held && n.c.y > man.y) (held = n.c), d.next() < h.times && (juke = man.x >= n.c.x ? 1 : -1);
+    const a = Math.atan2(x, y) + wob * 0.6;
+    run.step({ x: Math.sin(a), y: Math.cos(a), juke });
+  }
+  return { ...run.over, secs: run.t, right };
+}
