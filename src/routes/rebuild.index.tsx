@@ -9,6 +9,7 @@ import { useApp } from "@/components/rebuild/app/use-app";
 import { Walkthrough } from "@/components/rebuild/app/walkthrough";
 import { RebuildShell } from "@/components/rebuild/kit";
 import { useCareerAccess } from "@/lib/career/access";
+import { DoorsWaiting } from "@/components/rebuild/app/home";
 import { useRebuildAccess } from "@/lib/rebuild-flag";
 import { SPORT_KEYS, type SportKey } from "@/lib/rebuild/app";
 
@@ -76,7 +77,7 @@ function RebuildApp() {
     if (!same) window.scrollTo({ top: 0 });
   };
   // Loading, or not open to them yet. (Park online's: somebody who came by a friend's invitation reads why, instead of an empty page.)
-  if (!allowed) return <RebuildShell title="Gameday">{came && !loading ? <p role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">{INVITE_SHUT_OUT}</p> : null}</RebuildShell>;
+  if (!allowed) return <RebuildShell title="Gameday" waiting={came ? undefined : <DoorsWaiting />}>{came && !loading ? <p role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">{INVITE_SHUT_OUT}</p> : null}</RebuildShell>;
   // Someone who came for a game isn't walked through running a franchise.
   const welcome = here && at !== "gameday" && at !== "career" && (replay || !app.seen);
   return (

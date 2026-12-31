@@ -16,7 +16,7 @@ import type { Player, Team } from "@/lib/rebuild/types";
 import { MomentHost, teamVars } from "./ui";
 import { PickCardHost } from "./pick-card";
 
-export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team, invited = false, noGame, played }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise. */ focus?: boolean; /** No game to play right now (an offseason): the walkthrough doesn't promise one. */ noGame?: boolean | undefined; /** A week is behind it (tour.tsx). */ played?: boolean | undefined; /** Here on a friend's invite: the server decides what he can do, so the limited-access wall doesn't apply. */ invited?: boolean; }) {
+export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team, invited = false, noGame, played, waiting }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise. */ focus?: boolean; /** The page's own shape while access is being checked, instead of the one word. */ waiting?: ReactNode; /** No game to play right now (an offseason): the walkthrough doesn't promise one. */ noGame?: boolean | undefined; /** A week is behind it (tour.tsx). */ played?: boolean | undefined; /** Here on a friend's invite: the server decides what he can do, so the limited-access wall doesn't apply. */ invited?: boolean; }) {
   usePoster();
   const router = useRouter();
   const navigate = useNavigate();
@@ -33,7 +33,7 @@ export function RebuildShell({ title, subtitle, back = true, children, bottom, f
         <RebuildBar title={title} subtitle={subtitle} onBack={back ? goBack : undefined} />
       </div>
       <main className="mx-auto box-border w-full max-w-xl flex-1 px-3 pb-[calc(6.6rem+var(--safe-bottom,0px))] pt-3 desk:max-w-4xl">
-        {loading ? <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div> : allowed ? children : <TestingOnly />}
+        {loading ? (waiting ?? <div className="py-20 text-center text-sm text-muted-foreground">Loading…</div>) : allowed ? children : <TestingOnly />}
       </main>
       {allowed && bottom}
       {/* The first franchise anyone opens: what each tab is for. */}

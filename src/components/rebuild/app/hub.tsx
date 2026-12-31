@@ -12,7 +12,7 @@ import { RANKED_SPORTS, type RankedSport } from "@/lib/gameday/ranked";
 import { SPORTS, type SportKey } from "@/lib/rebuild/app";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { Dock, HubHead, Page, SportRail } from "./frame";
-import { AppHome, type At, type Go } from "./home";
+import { AppHome, DoorsWaiting, type At, type Go } from "./home";
 import { useApp } from "./use-app";
 import { usePoster } from "./poster";
 
@@ -46,7 +46,7 @@ export function RebuildHub({ at, sport, begin, friend, rank, career, go, setFrie
   const Door = DOORS[sport];
   const two = <SportRail small sport={g.sport} keys={RANKED_SPORTS} teams={ab} onPick={(k) => g.setSport(k as RankedSport)} />;
   const fits = at === "home" || at === "gameday";
-  let body: ReactNode = null;
+  let body: ReactNode = at === "home" ? <DoorsWaiting /> : null;
   if (g.here) {
     if (at === "home") body = <AppHome go={go} home={g.home} sport={g.sport} career={career} onPlay={(team, foe) => g.begin({ kind: "cpu", sport: g.sport, team, foe })} />;
     if (at === "gameday") body = <PlayTab key={g.sport} g={g} onFriend={() => setFriend(true)} onRank={() => setRank(true)} />;

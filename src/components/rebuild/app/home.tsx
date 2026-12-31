@@ -261,7 +261,7 @@ export function AppHome({ go, home, sport, onPlay, career }: { /** Whether this 
     setAt(near);
   };
   useEffect(drift, [ready]);
-  if (!ready) return arcade ? <DoorsWaiting /> : <div className="flex-1" />;
+  if (!ready) return <DoorsWaiting />;
   return (
     <>
       <h1 className="sr-only">Gameday</h1>
