@@ -9,6 +9,7 @@ import { JERSEY_ID, jerseyOf, type Jersey } from "@/lib/city/jersey";
 import { keepOutfit, myOutfit } from "@/components/park/clothes/mine";
 import { listCareers, loadCareer } from "@/lib/career/store";
 import { theirs } from "./from-career";
+import { spotsOfYou } from "./city-you";
 import { NEAR, type FullPerson } from "./people";
 
 export async function cityHome(list: typeof listCareers = listCareers, load: typeof loadCareer = loadCareer): Promise<(FromHome & { told?: Told | null }) | null> {
@@ -28,12 +29,14 @@ export async function cityHome(list: typeof listCareers = listCareers, load: typ
 }
 
 /** His own jersey, of the career the street talks about (lib/city/jersey.ts). A trade: what he has of it, and on him, takes the new colors. */
-export async function cityJersey(list: typeof listCareers = listCareers, load: typeof loadCareer = loadCareer): Promise<Jersey | null> {
+export async function cityJersey(list: typeof listCareers = listCareers, load: typeof loadCareer = loadCareer, spots = spotsOfYou()): Promise<Jersey | null> {
   try {
-    const cards = theirs((await Promise.all([list("nba"), list("nfl")])).flat().flatMap((c) => (c ? [c] : [])));
-    for (const c of cards) {
-      const save = await load(c.sport, c.slot).catch(() => null);
-      if (!save) continue;
+    const cards = (await Promise.all([list("nba"), list("nfl")])).flat().flatMap((c) => (c ? [c] : []));
+    // (Of the very career whose number he wears in the City, city-you.ts: not of whichever was played last.)
+    for (const [sport, slot] of spots) {
+      const c = cards.find((k) => k.sport === sport && k.slot === slot);
+      const save = c && (await load(sport, slot).catch(() => null));
+      if (!c || !save?.player) continue;
       const jersey = jerseyOf(told(save), c);
       const had = purse().owned.find((o) => o.id === JERSEY_ID);
       if (jersey && had && JSON.stringify(had.set) !== JSON.stringify(jersey.set)) {
