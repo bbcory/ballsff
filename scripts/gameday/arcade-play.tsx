@@ -111,6 +111,7 @@ function hoopAsk(): any {
 function Page() {
   const [save, setSave] = useState(save0);
   const [over, setOver] = useState("");
+  const [, bump] = useState(0);
   (window as any).__save = save;
   if (over) return <pre id="over">{over}</pre>;
   const go = q.get("go") ?? "practice";
@@ -128,7 +129,7 @@ function Page() {
     return <AirPracticeScreen off={L(6)} def={L(20)} kit={kitFor(save0.teams[6], save0.teams[20], save0.teams[6])} start={(q.get("mode") ?? "alone") as "alone"} {...(q.get("flow") ? { flow: { alone: 6 } } : {})} {...(q.get("balls") === "four" ? { balls: FOUR } : {})} onClose={() => setOver("closed")} />;
   }
   if (go === "career") return <CareerGame ask={ask} onDone={(r: unknown) => setOver(JSON.stringify(r).slice(0, 3000))} onQuit={() => setOver("left")} />;
-  if (go === "franchise") return <JumpInGame save={save} update={(fn: any) => setSave((s: any) => { const n = { ...s }; fn(n); return n; })} openBox={() => setOver("box")} onClose={() => setOver("closed")} {...({} as any)} />;
+  if (go === "franchise") return <JumpInGame save={save} update={(fn: any) => (fn(save), bump((x) => x + 1))} openBox={() => setOver("box")} onClose={() => setOver("closed")} {...({} as any)} />;
   return <JumpInPractice save={save} onClose={() => setOver("closed")} />;
 }
 const router = createRouter({ routeTree: createRootRoute({ component: Page }), history: createMemoryHistory({ initialEntries: ["/"] }) });
