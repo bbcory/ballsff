@@ -24,7 +24,7 @@ import { DEPTH_SIZE, POS_ATTRS, STARTERS, ovrFrom } from "@/lib/rebuild/position
 import { redoWildCard, SEASON_OVER, newSave, playoffSeeds, rosterOf, simWeek, type RebuildSave } from "@/lib/rebuild/season";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
-import { AWARD_LABEL, defScore, offScore } from "@/lib/rebuild/awards";
+import { AWARD_LABEL, defScore, offScore, votedLine } from "@/lib/rebuild/awards";
 import { footballBox, footballStatLine, footballStats } from "../../box";
 import { eachTitleOnce } from "../../math";
 import { lateMoney, lateOn, lateStep, trainerLine, type Late } from "../../late";
@@ -71,6 +71,8 @@ function playOutSeason(save: RebuildSave) {
  */
 export function makeLeague(pack: RebuildPack, seed: number, draftYear: number): RebuildSave {
   const save = newSave(pack, 0, 0, seed);
+  // (A career's league is as it was: only his own man is hurt more, injuries-more.ts.)
+  delete save.bumps;
   // No team is "the user's": every team runs itself.
   save.team = -1;
   playOutSeason(save);
@@ -255,6 +257,10 @@ export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fa
   const simmed = save.box[played.id]?.players[me.id];
   if (simmed) subLine(line, simmed);
   addLine(line, toStatLine(r.stats));
+  if (r.own && !played.po) {
+    const own = ((save.handD ??= {})[me.id] ??= { pd: 0, dint: 0, tfl: 0, sks: 0, tk: 0 });
+    for (const k of ["pd", "dint", "tfl", "sks", "tk"] as const) own[k] += r.own[k];
+  }
   if (!simmed) line.gp = (line.gp ?? 0) + 1;
   if (r.box) {
     (pro.boxes ??= {})[played.id] = r.box;
@@ -473,7 +479,7 @@ export function endSeason(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: st
 /** Top players at his position by the award formula: the Pro Bowl. */
 function proBowl(save: RebuildSave, me: Player): boolean {
   const off = ["QB", "RB", "WR", "TE"].includes(me.p);
-  const sc = (x: Player) => (off ? offScore(save.stats[x.id] ?? {}) : defScore(save.stats[x.id] ?? {}));
+  const sc = (x: Player) => (off ? offScore(save.stats[x.id] ?? {}) : defScore(votedLine(save, x)));
   const conf = save.teams[me.t]?.conf;
   const peers = save.players.filter((x) => x.p === me.p && x.t >= 0 && save.teams[x.t]?.conf === conf).sort((a, b) => sc(b) - sc(a) || b.ovr - a.ovr);
   const spots = Math.max(2, (STARTERS[me.p] ?? 1) + 1);

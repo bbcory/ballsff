@@ -3,6 +3,7 @@
  * functions the shared screens call (docs/career/CONTRACT.md). Every function is pure and seeded: the
  * world is copied, changed and handed back, and the same world plus the same action gives the same result.
  */
+import { newBumps } from "@/lib/injuries-more";
 import { newSchools } from "../../school-life";
 import { afterGame, arrive } from "./school-nights";
 import { many } from "@/lib/many";
@@ -88,7 +89,7 @@ function teamOf(w: NflWorld): { name: string; ab: string; c: string; c2: string 
 export function createWorld(input: { player: CareerPlayer; seed: number; year: number }): NflWorld {
   const { player: p, seed, year } = input;
   const o = originOf(p.origin === OPEN && !p.climb ? "" : p.origin);
-  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(arcadeOn() ? { apart: true as const } : {}), ...(newSchools() ? { schools: true as const } : {}), ...(p.climb ? { short: true as const } : {}), ...(p.sight ? { sight: true as const } : {}) };
+  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(arcadeOn() ? { apart: true as const } : {}), ...(newSchools() ? { schools: true as const } : {}), ...(newBumps() ? { bumps: true as const } : {}), ...(p.climb ? { short: true as const } : {}), ...(p.sight ? { sight: true as const } : {}) };
   w.hs = createHs(w, p);
   // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
   // people it runs: coaches, the rival on his depth chart, the agent, the general manager and owner, a veteran.
@@ -627,6 +628,10 @@ function retire(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
 // ---------------------------------------------------------------- games
 
 export function askOf(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): GameAsk {
+  const ask = askPlain(w, p, todo, mode);
+  return w.bumps ? { ...ask, bumps: true } : ask;
+}
+function askPlain(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): GameAsk {
   const ask = fitAsk(w, p, plainAsk(w, p, todo, mode));
   // (The friend looks like himself in the arcade game: on his high school team, and wherever he plays after it.)
   return w.tale ? cast(ask, [[w.stage === "hs" ? w.tale.src : undefined, "manny"], [FRIEND, "manny"]]) : ask;
@@ -993,7 +998,9 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
   if ((w.stage === "pro" || w.stage === "retired") && w.pro) {
     const save = w.pro.league;
     const me = leagueMe(save, p);
-    const t = me?.t ?? -1;
+    // (Traded after the last game: the season on this page is the one he played, for the club he played it for.)
+    const moved = arcadeOn() && w.pro.t >= 0 && w.pro.t !== me?.t && save.schedule.some((g) => g.hs != null);
+    const t = moved ? w.pro.t : (me?.t ?? -1);
     const games = save.schedule.filter((g) => g.h === t || g.a === t).sort((a, b) => a.week - b.week);
     const nextIdx = games.findIndex((g) => g.hs == null);
     const line = save.stats[meId(p)] ?? {};
@@ -1002,16 +1009,18 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
     const rec = (i: number) => {
       let wn = 0;
       let l = 0;
+      let tie = 0;
       for (const g of save.schedule) {
         if (g.po || g.hs == null || g.as == null || (g.h !== i && g.a !== i)) continue;
         const mine = g.h === i ? g.hs : g.as;
         const theirs = g.h === i ? g.as : g.hs;
         if (mine > theirs) wn++;
         else if (mine < theirs) l++;
+        else tie++;
       }
-      return { wn, l };
+      return { wn, l, tie };
     };
-    const depthIds = t >= 0 ? (save.depth[t]?.[p.pos as Pos] ?? []) : [];
+    const depthIds = (me?.t ?? -1) >= 0 ? (save.depth[me!.t]?.[p.pos as Pos] ?? []) : [];
     return {
       schedule: games.map((g, i) => {
         const home = g.h === t;
@@ -1021,12 +1030,12 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
         const them = home ? g.as : g.hs;
         return { when: g.po ? ["Wild Card", "Divisional", "Conference", "Championship"][g.po - 1] ?? "Playoffs" : `Week ${g.week}`, vs: o?.n ?? "", ab: o?.ab ?? "", home, ...(played ? { result: `${(us ?? 0) > (them ?? 0) ? "W" : (us ?? 0) < (them ?? 0) ? "L" : "T"} ${us}-${them}`, won: (us ?? 0) > (them ?? 0) } : {}), ...(i === nextIdx ? { next: true } : {}), ...(w.pro?.boxes?.[g.id] ? { box: w.pro.boxes[g.id] as import("../../contract").BoxScore } : {}) };
       }),
-      team: t >= 0 ? proMates(w.pro, p) : [],
+      team: (me?.t ?? -1) >= 0 ? proMates(w.pro, p) : [],
       stats: proStats(line as Record<string, number | undefined>),
-      standing: tm ? `${rec(t).wn}-${rec(t).l} · ${tm.conf} ${tm.div}` : "Free agent",
+      standing: tm ? `${rec(t).wn}-${rec(t).l}${arcadeOn() && rec(t).tie ? `-${rec(t).tie}` : ""} · ${tm.conf} ${tm.div}` : "Free agent",
       table: div.map(({ x, i }) => ({ name: x.n, ab: x.ab, rec: `${rec(i).wn}-${rec(i).l}`, ...(i === t ? { me: true } : {}) })).sort((a, b) => Number(b.rec.split("-")[0]) - Number(a.rec.split("-")[0])),
       ...spotOf(depthIds, meId(p), STARTERS[p.pos as Pos] ?? 1, me?.st === "ps" ? "You're on the practice squad: no games until they call you up." : ""),
-      depth: t < 0 ? [] : chart(depthIds, meId(p), 5, (id) => {
+      depth: (me?.t ?? -1) < 0 ? [] : chart(depthIds, meId(p), 5, (id) => {
         if (id === meId(p)) return { name: `${p.first} ${p.last}`, ovr: overallNow(p), year: yearOf(me?.exp ?? 0), me: true };
         const x = save.players.find((y) => y.id === id);
         return { name: x?.n ?? "", ovr: x?.ovr ?? 0, year: x ? yearOf(x.exp) : "" };

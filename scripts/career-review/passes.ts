@@ -96,7 +96,7 @@ for (let i = Number(first); i < Number(first) + Number(n0) && Date.now() - T0 < 
   }
   // (SET=thp:25: exactly that, at every step.)
   if (process.env["SET"]) ask = { ...ask, player: { ...ask.player, now: { ...ask.player.now, ...Object.fromEntries(process.env["SET"].split(",").map((x) => x.split(":")).map(([a, v]) => [a!, Number(v)])) } } };
-  const g: any = new CareerSession(ask, { ...(at === "hs" || at === "college" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
+  const g: any = new CareerSession(ask, { ...(at === "hs" || at === "college" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true, sharp: true } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
   FOE = (ask.them.roster as any[]).filter((x) => ["CB", "S", "LB"].includes(x.p)).map((x) => (x.a.man + x.a.zon) / 2).sort((x, y) => y - x).slice(0, 6).reduce((x, y) => x + y / 6, 0);
   let snaps = 0, lit = 0;
   at_ = 0;

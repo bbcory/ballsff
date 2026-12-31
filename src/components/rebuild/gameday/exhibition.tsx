@@ -7,6 +7,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Shuffle, X } from "lucide-react";
 import { TeamMark } from "@/components/rebuild/kit";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { first, leaveFirstPlay } from "@/lib/rebuild/first-play";
+import { startCall } from "@/lib/rebuild/live";
 import { exhibitionSave, randomOpponent, scheduledOpponent } from "@/lib/rebuild/exhibition";
 import { carryOn, dropKept, keepGame } from "@/lib/rebuild/kept-exhibition";
 import type { RebuildPack } from "@/lib/rebuild/pack";
@@ -29,6 +31,11 @@ function readRecord(): Record3 {
   }
 }
 
+/** Does the opening kickoff of this game come to him? (The save is thrown away.) */
+function receives(save: RebuildSave): boolean {
+  const s = startCall(save, "jump");
+  return !!s && s.game.receivedFirst === s.side;
+}
 export function JumpInExhibition({ pack, team, foe: against, onClose }: { pack: RebuildPack; team: number; /** Already picked the other team (Gameday): straight to kickoff. */ foe?: number | undefined; onClose: () => void }) {
   const [prefs, setPrefs] = useJumpPrefs();
   const base = useMemo(() => newSave(pack, team, 0, 1), [pack, team]);
@@ -60,7 +67,9 @@ export function JumpInExhibition({ pack, team, foe: against, onClose }: { pack: 
   };
 
   const start = () => {
-    const s = newSeed();
+    let s = newSeed();
+    // Somebody's very first game: he starts with the ball (a seed whose toss gives it to him).
+    if (first.on) for (let i = 0; i < 20 && !receives(exhibitionSave(pack, team, opp, s)); i++) s = newSeed();
     live.current = exhibitionSave(pack, team, opp, s);
     setSeed(s);
   };
@@ -100,7 +109,7 @@ export function JumpInExhibition({ pack, team, foe: against, onClose }: { pack: 
         // (Walking out on purpose ends it: it isn't offered again.)
         onClose={() => (dropKept(), onClose())}
         openBox={() => (dropKept(), onClose())}
-        exhibition={{ onAgain: () => ((live.current = null), setSeed(null)), onFinished: () => setTimeout(settle, 0) }}
+        exhibition={{ onAgain: () => (leaveFirstPlay(), (live.current = null), setSeed(null)), onFinished: () => setTimeout(settle, 0) }}
       />
     );
   }

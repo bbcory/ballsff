@@ -10,9 +10,10 @@
  * In three.js that is X = x − FIELD_W/2, Y = height, Z = −y (downfield is −Z).
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
+import { crowdFloor } from "./occasion";
 import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot } from "./group-td";
 import { keepStage, stageKept } from "./stage-kept";
-import { startStep } from "@/lib/rebuild/start-load";
+import { inPortions, startStep } from "@/lib/rebuild/start-load";
 import { TakeShow } from "./take-show";
 import { TakeReady } from "./take-ready";
 import * as THREE from "three";
@@ -53,7 +54,7 @@ import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
-import { joyOf } from "./sideline-joy";
+import { caughtAt, downJoy, joyOf } from "./sideline-joy";
 import { TakeWarm } from "./take-warm";
 import { barsOf, eased, type Padded, partPads, roomFor } from "./pads";
 import { armFor, armOff } from "./arm-off";
@@ -71,10 +72,10 @@ import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { lastOf } from "./calls";
 import { gearDresser, gearHere } from "./gear3d";
-import type { Kit, Overlay } from "./draw";
+import { type Kit, type Overlay, turned } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
 import { chipDone } from "./chip-done";
-import { calmNow, Crawl, nearMan, Pace, savedTier, saveTier, TIERS } from "./pace";
+import { keepEdges, calmNow, Crawl, nearMan, Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
 import { CROWD_SAYS, stopped } from "@/lib/rebuild/crowd-says";
 import type { Arena } from "./arcade-stadium";
@@ -2809,7 +2810,10 @@ export class Stage {
   }
 
   private sized = "";
+  private smooth = 0;
   resize(w: number, h: number, dpr: number) {
+    // (A screen on its way out looks once more at a canvas that is off the page by now: no size at all. Taking it wiped the picture that stays for the next screen, and the field went black for 0.2 s after a kick.)
+    if (this.ahead && (!w || !h)) return;
     this.w = w;
     this.h = h;
     this.dpr = dpr;
@@ -2821,7 +2825,10 @@ export class Stage {
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    this.look.resize(px.x, px.y, this.tier);
+    // (The smooth edges stay what they were when the paints were built, until the next stage: with another number of them a Mac's or an iPhone's chip builds
+    // every paint again, and the picture stood still for most of a second a few seconds into a down. The same is done for the grass and the shadows.)
+    if (!this.ready || !arcadeFootball()) this.smooth = this.tier.edges;
+    this.look.resize(px.x, px.y, keepEdges(this.tier, this.smooth));
     this.arena?.level(this.level, px.y, px.x);
   }
   private paints = 0;
@@ -2886,6 +2893,9 @@ export class Stage {
       this.fieldMat.needsUpdate = true;
     }
     this.stadium.setKit(kit);
+    // (Only together with the start portions: by itself it made a start about 0.3 s later.)
+    // (Loading, with the cover up: the stadium turned round as well. Made when the ball first changed hands, after a kick say, it froze the picture as the next call came.)
+    if (this.arena && this.ahead && !this.ready && !parkField() && inPortions()) this.stadium.readyFor?.(turned(kit));
     if (this.arena) this.look.regrade(this.arena.finish);
     // Uniforms. "a" wears the colors, "b" wears white with a helmet that can't be mistaken for a's.
     const letters = (name: string | undefined, ab?: string) => ab ?? (name ?? "").slice(0, 3).toUpperCase();
@@ -2993,7 +3003,9 @@ export class Stage {
     if (!this.mats) return;
     // Those already dressed are out at once; the rest follow over the next few pictures (all at once only behind the loading screen).
     const has = (e: Ent) => this.closet.has(this.keyOf(e, this.matsFor(e, kit)));
-    for (const e of sim.ents) if (first || !arcadeFootball() || !real || has(e)) this.put(e, kit);
+    // (portions=1: the first field's men too, a few a picture while the cover is over it.)
+    const atOnce = first && !(this.ahead && !this.twoPhones && arcadeFootball() && real && inPortions());
+    for (const e of sim.ents) if (atOnce || !arcadeFootball() || !real || has(e)) this.put(e, kit);
       else this.toMake.push(e);
     // (Both teams' two units, the kickers and a few spares. The ones longest off the field go first.)
     for (const [k, r] of this.closet) {
@@ -3606,6 +3618,7 @@ export class Stage {
    *  field (components/park/fields). The stadium has no such call and nothing happens there. */
   score(home: number, away: number, down = 0, toGo = 0) {
     this.told = down;
+    this.toldGo = toGo;
     (this.arena as { setScore?: (h: number, a: number, d: number, t: number) => void } | null)?.setScore?.(home, away, down, toGo);
   }
   /** Five on five at the Lot, or a career game (the big game's own rules, arcade). Its tackles are asked for with the first word of a play: the field is there by then. */
@@ -3758,6 +3771,7 @@ export class Stage {
       const joy = this.arena ? joyOf(ev, sim) : null;
       if (joy && this.arena) this.arena.joy = joy;
       if (ev === "td" || ev === "pick" || ev === "fumble" || ev.startsWith("ko:")) this.hype = 1;
+      else if (ev === "catch" && this.arena) this.hype = Math.max(this.hype, caughtAt(sim.ball.y));
       else if (ev === "sack" || ev === "catch" || ev === "broken" || ev === "truck") this.hype = Math.max(this.hype, 0.55);
       const st = (id: string | undefined | null, slot: string) => this.style(id, slot);
       this.sees(sim, ev);
@@ -6173,6 +6187,10 @@ export class Stage {
   /** Which down it is: as the scoreboard was last told, and as it was when they lined up. */
   private told = 0;
   private heard: PlaySim | null = null;
+  private toldGo = 0;
+  /** The yards to go as the ball was snapped, from the board like the down. (The painted line's own number is 0 between downs.) */
+  private need = 0;
+  private weighed: PlaySim["result"] = null;
   private down = 0;
   /** What was done about the last big moment, whoever did it. */
   private party: string | undefined;
@@ -6581,9 +6599,13 @@ export class Stage {
   frame(sim: PlaySim, kit: Kit, o: Overlay, dt: number) {
     if (this.skew) o = { ...o, clock: o.clock + this.skew };
     this.toGo = o.toGo;
-    if (sim.phase === "pre" || sim.phase === "motion") this.down = this.told;
+    if (sim.phase === "pre" || sim.phase === "motion") (this.down = this.told), (this.need = this.toldGo);
     this.now = o.clock;
     const cut = sim !== this.sim;
+    // (The benches: once, on the picture that has the result. Not over a replay.)
+    const worth = this.arena && sim.result && !cut && this.weighed !== sim.result ? downJoy(sim.result, this.down, this.need) : null;
+    this.weighed = sim.result;
+    if (worth && this.arena) (this.hype = Math.max(this.hype, worth.k)), (this.arena.joy = worth.joy);
     this.over = sim.result ? this.over + dt : 0;
     // (Your defense has held on third or fourth down: the stands are up for it.)
     if (sim.result && this.heard !== sim) {
@@ -6620,7 +6642,8 @@ export class Stage {
     const onD = o.side === "d";
     this.hype = Math.max(0, this.hype - dt * 0.35);
     if (this.arena) (this.arena.focus = this.cam.fy + this.cam.side * 6 + sim.o.los), (this.arena.across = (this.cam.fx - HALF) * 0.6);
-    this.stadium.tick(o.clock, this.hype);
+    // (A rival or a play-off game: the fans never quite sit. The camera's own glow goes by the plays alone.)
+    this.stadium.tick(o.clock, Math.max(this.hype, crowdFloor(this.lastKit)));
     // The floodlight (and its shadows) follows the play.
     // (In whole steps of the shadow picture, or its edges crawl as the camera moves.)
     const cell = 60 / Math.max(512, this.tier.shadow);

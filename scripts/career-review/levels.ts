@@ -35,6 +35,8 @@ function play(d: CareerDown, rng: ReturnType<typeof makeRng>) {
   }
   return d.report();
 }
+// STYLES=1: every team its own way (rebuild/play/style.ts).
+// FIELD=rain, snow: slippery (rebuild/play/weather.ts).
 // FEET=1: as a new game is played (me.ts FEET, LEVELS); FEET=0: that without the floor for slow feet. Left out: as before both.
 if (process.env["FEET"] === "0") (await import("@/lib/career/nfl/engine/me")).FEET.on = false;
 // EASE=-0.5: another lean for this position's job (session.ts TUNE).
@@ -72,7 +74,7 @@ for (let i = Number(first); i < Number(first) + Number(n0) && Date.now() - T0 < 
   }
   // (SET=thp:25: exactly that, at every step.)
   if (process.env["SET"]) ask = { ...ask, player: { ...ask.player, now: { ...ask.player.now, ...Object.fromEntries(process.env["SET"].split(",").map((x) => x.split(":")).map(([a, v]) => [a!, Number(v)])) } } };
-  const g: any = new CareerSession(ask, { ...(at === "hs" || at === "college" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true } : {}), ...(process.env["WISE"] ? { wise: true } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
+  const g: any = new CareerSession(ask, { ...(at === "hs" || at === "college" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true, sharp: true } : {}), ...(process.env["WISE"] ? { wise: true } : {}), ...(process.env["STYLES"] ? { styles: true } : {}), ...(process.env["FIELD"] ? { wet: process.env["FIELD"] as "rain" | "snow" } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
   const ends = process.env["ENDS"] ? (await import("./endings-watch")).watch(g.game) : null;
   let snaps = 0, lit = 0;
   at_ = 0;

@@ -1,4 +1,7 @@
 /** Career — the page at the end of a pro season: the numbers, the best night, what people said, and what he is after next. Skippable. */
+import { mvpLine } from "@/lib/rebuild/mvp-line";
+import { PickCardHost } from "@/components/rebuild/pick-card";
+import { MvpCards } from "@/components/rebuild/mvp-card";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { Recap, SeasonGoal } from "@/lib/career/recap";
@@ -28,9 +31,18 @@ export function SeasonPage({ recap, kit, save, colors, onDone }: { recap: Recap;
   const club = APP_TEAMS[save.sport].find((t) => t.n === recap.team);
   const kitColors = club ? { c: club.c, c2: club.c2, word: club.ab } : colors;
   const bright = clean(light(kitColors.c) < 0.05 ? kitColors.c2 : kitColors.c);
+  // Every MVP gets the card (the first one has its phone call as well), and a Finals MVP after it.
+  const me = save.player;
+  const cards = ([["MVP", "Most Valuable Player", (f: CareerSave["facts"][number]) => f.k === "mvp"], ["Finals MVP", "Finals MVP", (f: CareerSave["facts"][number]) => f.k === "award" && f.v === "Finals MVP"]] as const).flatMap(([what, title, is]) => {
+    const wins = save.facts.filter(is).map((f) => ({ id: me.id, s: f.s }));
+    if (!wins.some((w) => w.s === recap.y)) return [];
+    return [{ tag: `${recap.y} · ${title}`, colors: kitColors, name: `${me.first} ${me.last}`, number: me.num, sub: `${recap.big.value} ${recap.big.label.toLowerCase()}`, line: mvpLine(wins, { id: me.id, s: recap.y }, what, true), go: "Take it home", face: null }];
+  });
   return createPortal(
     <div className="rebuild gmd fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-background text-foreground" style={teamVars(kitColors)} role="dialog" aria-modal="true" aria-label={`Season ${recap.n}`} data-no-pull data-no-swipe-back>
       <div className="mx-auto max-w-md pb-8" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 2rem)" }}>
+        <PickCardHost />
+        <MvpCards store={`bb-mvp-card:${save.sport}:${save.slot}:${save.seed}:${recap.y}`} cards={cards} />
         {/* The top, in his team's colors: him, the season and the record. */}
         <header className="relative h-[20rem] overflow-hidden px-4" style={{ paddingTop: "calc(env(safe-area-inset-top) + 0.75rem)", background: `radial-gradient(90% 75% at 72% 38%, color-mix(in oklab, ${bright} 85%, white), transparent 80%), linear-gradient(180deg, color-mix(in oklab, ${bright} 55%, var(--background)), var(--background))` }}>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-background to-transparent" />

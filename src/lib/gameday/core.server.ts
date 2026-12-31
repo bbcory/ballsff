@@ -147,7 +147,16 @@ export interface Settings {
   quarter: number;
   /** Basketball: this match is the arcade game (written on the match when it is made, so both phones always agree). */
   arcade?: true;
+  /** Basketball: PASS goes where the stick points. Written when the second phone sits down, only if both said they play by it. */
+  pass?: true;
 }
+/** What a phone's app can do, as it says when it asks for a game. An older app says nothing. */
+export type Can = readonly string[];
+const withCan = (settings: Record<string, unknown>, can: Can): Record<string, unknown> => {
+  const { can: _was, pass: _pass, ...rest } = settings;
+  return can.includes("pass") ? { ...rest, can: ["pass"] } : rest;
+};
+const maySwing = (settings: Record<string, unknown>) => Array.isArray(settings["can"]) && settings["can"].includes("pass");
 export interface RoomView extends Settings {
   id: string;
   sport: RankedSport;
@@ -194,7 +203,8 @@ export const ARCADE_HOOPS_ONLINE = false;
 const settingsOf = (row: Pick<MatchRow, "mode" | "settings">): Settings => {
   const q = Number(row.settings["quarter"]);
   const arcade = row.settings["arcade"] === true ? { arcade: true as const } : {};
-  return row.mode === "friend" ? { rules: cleanRules(row.settings["rules"]), quarter: q === 3 || q === 5 ? q : 4, ...arcade } : { rules: DEFAULT_RULES, quarter: 4, ...arcade };
+  const pass = row.settings["pass"] === true ? { pass: true as const } : {};
+  return row.mode === "friend" ? { rules: cleanRules(row.settings["rules"]), quarter: q === 3 || q === 5 ? q : 4, ...arcade, ...pass } : { rules: DEFAULT_RULES, quarter: 4, ...arcade, ...pass };
 };
 
 export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
@@ -293,7 +303,8 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
     }
     throw new Error("Couldn't make the game. Try again.");
   }
-  const sit = (row: MatchRow, me: string, team: number) => db.change(row.id, "lobby", { guest: me, guest_team: team, status: "active", started_at: iso(), season: seasonKey(clock()) }, true);
+  const sit = (row: MatchRow, me: string, team: number, can: Can) =>
+    db.change(row.id, "lobby", { guest: me, guest_team: team, status: "active", started_at: iso(), season: seasonKey(clock()), ...(row.sport === "nba" && maySwing(row.settings) && can.includes("pass") ? { settings: { ...row.settings, pass: true } } : {}) }, true);
   /** The game you're in the middle of, if there is one: nothing else can start until it's over. */
   async function busy(me: string): Promise<MatchRow | null> {
     const cur = await db.mine(me);
@@ -336,7 +347,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
      * back: still waiting, or on. A new room is made on the first call; after that you only ever join
      * rooms older than your own, so two people waiting can't each join the other.
      */
-    async find(me: string, sport: RankedSport, mode: "ranked" | "casual", team: number): Promise<RoomView> {
+    async find(me: string, sport: RankedSport, mode: "ranked" | "casual", team: number, can: Can = []): Promise<RoomView> {
       mustTeam(sport, team);
       let mine = await busy(me);
       if (mine?.status === "active") return view(mine, me);
@@ -346,7 +357,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
       }
       if (mine) {
         // Still here. If this fails, someone just joined.
-        const beat = await db.change(mine.id, "lobby", { host_team: team }, true);
+        const beat = await db.change(mine.id, "lobby", { host_team: team, settings: withCan(mine.settings, can) }, true);
         if (!beat) return view((await db.match(mine.id))!, me);
         mine = beat;
       }
@@ -362,22 +373,22 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
           const shut = await db.change(mine.id, "lobby", { status: "expired" }, true);
           if (!shut) return view((await db.match(mine.id))!, me);
         }
-        const got = await sit(r, me, team);
+        const got = await sit(r, me, team, can);
         if (got) return view(got, me);
         // Someone beat us to them: back in line with the same wait.
         if (mine) mine = (await db.change(mine.id, "expired", { status: "lobby" }, true)) ?? null;
       }
-      return view(mine ?? (await open(me, sport, mode, team, {}, seek)), me);
+      return view(mine ?? (await open(me, sport, mode, team, withCan({}, can), seek)), me);
     },
 
     /** A room for someone you know. Asking again gives the same room back, so a code you sent still works. */
-    async make(me: string, sport: RankedSport, team: number): Promise<RoomView> {
+    async make(me: string, sport: RankedSport, team: number, can: Can = []): Promise<RoomView> {
       mustTeam(sport, team);
       const cur = await busy(me);
       if (cur?.status === "active") return view(cur, me);
-      if (cur && cur.mode === "friend" && cur.sport === sport && age(cur.created_at) < 25 * 60_000) return view((await db.change(cur.id, "lobby", { host_team: team }, true)) ?? (await db.match(cur.id))!, me);
+      if (cur && cur.mode === "friend" && cur.sport === sport && age(cur.created_at) < 25 * 60_000) return view((await db.change(cur.id, "lobby", { host_team: team, settings: withCan(cur.settings, can) }, true)) ?? (await db.match(cur.id))!, me);
       await db.closeLobbies(me);
-      return view(await open(me, sport, "friend", team, {}, START), me);
+      return view(await open(me, sport, "friend", team, withCan({}, can), START), me);
     },
 
     /** What sport is this code for (so you can pick a team)? */
@@ -386,7 +397,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
       if (!row || row.mode !== "friend") throw new Error("No game with that code.");
       return { sport: row.sport, host: (await db.names([row.host])).get(row.host) ?? "Player", yours: isMine(row, me) };
     },
-    async join(me: string, code: string, team: number): Promise<RoomView> {
+    async join(me: string, code: string, team: number, can: Can = []): Promise<RoomView> {
       let row = await db.byCode(cleanCode(code));
       if (!row || row.mode !== "friend") throw new Error("No game with that code.");
       if (isMine(row, me)) return view(await tidy(row), me);
@@ -402,7 +413,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
       const cur = await busy(me);
       if (cur?.status === "active") throw new Error("Finish the game you're in first.");
       await db.closeLobbies(me);
-      const got = await sit(row, me, team);
+      const got = await sit(row, me, team, can);
       if (!got) throw new Error("Someone else just joined that game.");
       return view(got, me);
     },
@@ -410,7 +421,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
       const row = await db.match(id);
       if (!row || row.host !== me || row.mode !== "friend") throw new Error("That game isn't yours to change.");
       const was = settingsOf(row);
-      const got = await db.change(id, "lobby", { settings: { rules: next.rules === undefined ? was.rules : cleanRules(next.rules), quarter: next.quarter ?? was.quarter, ...(was.arcade ? { arcade: true } : {}) } }, true);
+      const got = await db.change(id, "lobby", { settings: { rules: next.rules === undefined ? was.rules : cleanRules(next.rules), quarter: next.quarter ?? was.quarter, ...(was.arcade ? { arcade: true } : {}), ...(maySwing(row.settings) ? { can: ["pass"] } : {}) } }, true);
       if (!got) throw new Error("The game already started.");
       return view(got, me);
     },

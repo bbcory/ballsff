@@ -5,6 +5,7 @@
  */
 import { dropKept, readKept, writeKept } from "../../kept-night";
 import type { GameAsk } from "../../contract";
+import type { Wet } from "@/lib/rebuild/play/weather";
 import type { KeptDown, Press } from "./session";
 
 const KEY = "bb-career-night-nfl";
@@ -23,6 +24,16 @@ export interface Night {
   blocks?: boolean;
   /** The coaches know the clock (rebuild/coach-clock.ts). Missing: begun before that. */
   wise?: boolean;
+  /** Shared tackles count (down.ts SHARED). Missing: begun before that. */
+  shared?: boolean;
+  /** Two-point tries by the card, and his own choice (rebuild/coach-clock.ts). Missing: begun before that. */
+  tries?: boolean;
+  /** Every team plays its own way (rebuild/play/style.ts). Missing: begun before that. */
+  styles?: boolean;
+  /** Rain or snow, and cuts are slippery (rebuild/play/weather.ts). Missing: begun before that, or a dry field. */
+  wet?: Wet;
+  /** A strict passer, a linebacker's bonuses, a college receiver's handicap (me.ts). Missing: begun before them. */
+  sharp?: boolean;
   downs: KeptDown[];
   /** Called since the last of them: a timeout, a spike. */
   pre?: Press[];

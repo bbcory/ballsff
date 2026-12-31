@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -262,7 +263,7 @@ function ProtectStage({ leagueId, isCommish, state, teamName }: { leagueId: stri
       {isCommish && (
         <div className="flex gap-2">
           <Button className="flex-1" disabled={draftM.isPending} onClick={() => draftM.mutate()}>Lock lists & start draft</Button>
-          <Button variant="outline" disabled={cancelM.isPending} onClick={() => cancelM.mutate()}>Cancel</Button>
+          <Button variant="outline" disabled={cancelM.isPending} onClick={async () => { if (await askConfirm({ title: "Cancel the expansion?", description: `This removes the ${exp.newTeamIds.length === 1 ? "new team" : `${exp.newTeamIds.length} new teams`}.`, confirmLabel: exp.newTeamIds.length === 1 ? "Remove the team" : "Remove the teams", cancelLabel: "Keep them", destructive: true })) cancelM.mutate(); }}>Cancel expansion</Button>
         </div>
       )}
     </div>

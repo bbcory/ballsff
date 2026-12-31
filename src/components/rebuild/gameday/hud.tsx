@@ -4,8 +4,9 @@
  */
 import { apart } from "@/lib/rebuild/team-colors";
 import { usePause } from "./sideways";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { ReactNode } from "react";
-import { Settings, X } from "lucide-react";
+import { Settings, X, Pause } from "lucide-react";
 import type { Team } from "@/lib/rebuild/types";
 import { readableOn } from "../kit";
 import { small } from "@/components/rebuild/gameday/small";
@@ -31,7 +32,7 @@ function TeamBlock({ team, score, right }: { team: Team | undefined; score: numb
 const GLASS = "pointer-events-auto bg-background/75";
 
 /** The X is 36 px in a score bar that clips whatever sticks out of it: this lies over it, unseen, as big as a finger (44 by 48). */
-const PauseReach = ({ onClick }: { onClick: () => void }) => <button type="button" tabIndex={-1} aria-hidden data-reach onClick={onClick} className="pointer-events-auto absolute right-0 top-[var(--safe-top,0px)] h-12 w-11" />;
+const PauseReach = ({ onClick, left = false }: { onClick: () => void; left?: boolean }) => <button type="button" tabIndex={-1} aria-hidden data-reach onClick={onClick} className={`pointer-events-auto absolute ${left ? "left-0" : "right-0"} top-[var(--safe-top,0px)] h-12 w-11`} />;
 /**
  * Broadcast-style score bug that floats on the field: teams and score, quarter
  * and clock, then chips for down and distance, the spot and timeouts.
@@ -131,6 +132,12 @@ export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings, ba
   return (
     <div className="relative px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
       <div className="jp-bug">
+        {/* (Practice and drills, new look: one pause, top left, the same on every screen.) */}
+        {arcadeOn() && (
+          <button type="button" onClick={askLeave} aria-label="Pause" className="flex w-11 shrink-0 items-center justify-center border-r border-white/10 text-foreground">
+            <Pause className="h-4 w-4" />
+          </button>
+        )}
         <div className="flex w-12 shrink-0 items-center justify-center font-display text-base leading-none" style={{ background: bg, color: readableOn(bg) }}>
           {me?.ab}
         </div>
@@ -147,11 +154,13 @@ export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings, ba
             <Settings className="h-4 w-4" />
           </button>
         )}
-        <button type="button" onClick={askLeave} aria-label="Pause" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
-          <X className="h-4 w-4" />
-        </button>
+        {!arcadeOn() && (
+          <button type="button" onClick={askLeave} aria-label="Pause" className="flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-muted-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
-      <PauseReach onClick={askLeave} />
+      <PauseReach onClick={askLeave} left={arcadeOn()} />
       {!bare && (
         <div className="mt-1 flex">
           <span className={`rounded-md px-2 py-1 ${small("text-[11px]")} font-semibold leading-none tabular-nums ${GLASS}`}>{line}</span>

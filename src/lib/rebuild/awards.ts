@@ -62,6 +62,26 @@ export function defScore(l: StatLine): number {
   return n(l.tk) * 0.25 + n(l.sks) * 5 + n(l.tfl) * 1.2 + n(l.dint) * 6 + n(l.pd) * 1.6 + n(l.ff) * 3.5 + n(l.dtd) * 6;
 }
 
+/**
+ * A career defender's own downs (`save.handD`: what he did by hand this season). The league's men have their numbers from the season engine, he has his from downs played by hand, and the two scales differ: he breaks up
+ * twice as many passes as the league's best and has more tackles for loss. Read as they are a finished corner was All-Pro in 65 seasons of a hundred, an edge in 55, a safety in 40. In the vote those count this much; his
+ * line, his card and the records keep what he did. (A linebacker lives off his tackles, and has 120
+ * by hand, the shared ones in it, where the league's best have 165: his count for more.)
+ */
+export type OwnDowns = { pd: number; dint: number; tfl: number; sks: number; tk: number };
+export const OWN: Partial<Record<Pos, OwnDowns>> = {
+  LB: { pd: 1, dint: 1, tfl: 1, sks: 1, tk: 1.5 },
+  S: { pd: 0.45, dint: 0.7, tfl: 1, sks: 1, tk: 1 },
+  CB: { pd: 0.45, dint: 0.75, tfl: 1, sks: 1, tk: 1 },
+  EDGE: { pd: 0.6, dint: 1, tfl: 0.5, sks: 0.8, tk: 1 },
+};
+export function votedLine(save: Pick<RebuildSave, "stats" | "handD">, p: Pick<Player, "id" | "p">): StatLine {
+  const l = save.stats[p.id] ?? {}, own = save.handD?.[p.id], k = OWN[p.p];
+  if (!own || !k) return l;
+  const less = (key: keyof OwnDowns) => Math.max(0, n(l[key]) - own[key] * (1 - k[key]));
+  return { ...l, pd: less("pd"), dint: less("dint"), tfl: less("tfl"), sks: less("sks"), tk: less("tk") };
+}
+
 /** Plain stat line for a reason. */
 export function statLineText(p: Pick<Player, "p">, l: StatLine): string {
   const fmt = (x: number) => x.toLocaleString("en-US");
@@ -112,20 +132,20 @@ export function awardRace(save: RebuildSave, k: AwardKind, top = 8): RaceRow[] {
       score = offScore(l) * (p.p === "QB" ? 0.85 : 1.05);
     } else if (k === "dpoy") {
       if (!def) continue;
-      score = defScore(l) * (p.p === "LB" ? 0.85 : p.p === "CB" || p.p === "S" ? 1.08 : 1);
+      score = defScore(votedLine(save, p)) * (p.p === "LB" ? 0.85 : p.p === "CB" || p.p === "S" ? 1.08 : 1);
     } else if (k === "oroy") {
       if (!off || p.exp !== 0) continue;
       score = offScore(l);
     } else if (k === "droy") {
       if (!def || p.exp !== 0) continue;
-      score = defScore(l);
+      score = defScore(votedLine(save, p));
     } else if (k === "cpoy") {
       // Back from a lost season (fewer than 7 games last year) or a big fall-off.
       const prev = (save.career[p.id] ?? []).filter((c) => c.s === save.season - 1);
       const prevGp = prev.reduce((s, c) => s + n(c.l.gp), 0);
       const fell = (p.rh ?? []).length >= 2 && (p.rh![p.rh!.length - 2]?.[1] ?? 0) - (p.rh![p.rh!.length - 1]?.[1] ?? 0) >= 4;
       if (p.exp < 2 || (prevGp >= 7 && !fell) || prev.length === 0) continue;
-      score = off ? offScore(l) : def ? defScore(l) * 1.3 : 0;
+      score = off ? offScore(l) : def ? defScore(votedLine(save, p)) * 1.3 : 0;
     } else continue;
     if (score <= 0) continue;
     out.push({ id: p.id, n: p.n, t: p.t, pos: p.p, score: Math.round(score * 10) / 10, why: statLineText(p, l) });
@@ -195,7 +215,7 @@ export function allPro(save: RebuildSave): { pos: Pos; p: Player; why: string }[
         const l = save.stats[p.id] ?? {};
         let s = p.ovr;
         if (OFF.includes(pos)) s = p.ovr * 0.4 + offScore(l) * (pos === "QB" ? 0.12 : 0.3);
-        else if (DEF.includes(pos)) s = p.ovr * 0.5 + defScore(l) * 0.35;
+        else if (DEF.includes(pos)) s = p.ovr * 0.5 + defScore(votedLine(save, p)) * 0.35;
         else if (pos === "K") s = p.ovr * 0.5 + n(l.fgm) - (n(l.fga) - n(l.fgm)) * 2;
         else if (pos === "P") s = p.ovr * 0.5 + (n(l.pn) ? n(l.pny) / n(l.pn) : 40) + n(l.pi20) * 0.3;
         return { p, s };

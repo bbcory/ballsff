@@ -1,9 +1,9 @@
 /**
  * Rebuild — a football franchise. Mounted by routes/rebuild.$slot.tsx for slots 0-2.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useFromClub } from "./from-club";
 import { LoadBroke } from "@/components/rebuild/load-broke";
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { GameWaiting } from "@/components/rebuild/game-waiting";
 import { nflClear, nflWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
@@ -14,6 +14,8 @@ import { nflStart } from "@/components/rebuild/start/info";
 import { Link } from "@tanstack/react-router";
 import { Briefcase, GraduationCap, Home, Trophy, Users } from "lucide-react";
 import { RebuildShell } from "@/components/rebuild/kit";
+import { DeadlineBell } from "@/components/rebuild/deadline-bell";
+import { footballBell } from "@/lib/rebuild/deadline-bell";
 import { useRebuildSave } from "@/components/rebuild/use-save";
 import { Hub } from "@/components/rebuild/hub";
 import { TeamTab, type TeamView } from "@/components/rebuild/team-tab";
@@ -99,7 +101,8 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
   const bottom = <Dock label="Franchise" value={search.tab} items={[ ["hub", "Hub", Home], ["team", "Team", Users], ["office", "Office", Briefcase], ["draft", "Draft", GraduationCap], ["league", "League", Trophy]] as const} onPick={(k) => (go({ tab: k, view: undefined, deal: undefined }, true), window.scrollTo({ top: 0 }))} />;
 
   return (
-    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={phaseOf(save).label} team={team} bottom={bottom} focus noGame={["offseason", "wrapup"].includes(phaseOf(save).kind)}>
+    <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={phaseOf(save).label} team={team} bottom={bottom} focus played={arcadeOn() && (save.history.length > 0 || Object.keys(save.box).length > 0)} noGame={["offseason", "wrapup"].includes(phaseOf(save).kind)}>
+      {team && <DeadlineBell bell={footballBell(save)} colors={team} store={`bb-bell:${save.slot}:${save.seed}:${save.season}`} />}
       <div data-v={version}>
         {search.tab === "hub" && (
           <Hub

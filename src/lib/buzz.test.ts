@@ -20,13 +20,14 @@ test("basketball's Sound is its own, whatever football's says", () => {
   kept({ "bb-jumpin-prefs": '{"sound":false}' });
   expect([soundKept("football"), soundKept("hoops")]).toEqual([false, true]);
 });
-test("off silences a buzz with the new version only; the old one is as it was", () => {
+test("off silences a buzz, in the old look too", () => {
   kept({ "bb-jumpin-prefs": '{"buzz":false}' });
   forceArcade(false);
   gameBuzz("football", "light");
   forceArcade(true);
   gameBuzz("football", "medium");
   forceArcade(false);
+  gameBuzz("hoops", "light");
   expect(vi.mocked(hapticNow).mock.calls).toEqual([["light"]]);
 });
 test("what has no switch of its own is still when either sport's is off, new version only", () => {

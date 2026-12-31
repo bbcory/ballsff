@@ -68,11 +68,11 @@ test("fourth season on: agent or parent after a season, and no line again until 
   expect(posted(rookie, save(2), now("Offseason"), [{ k: "season.over" }]).story.log).toEqual([]);
 });
 
-test("forty lines a sport, none twice", () => {
+test("ninety-four lines a sport, none twice", () => {
   for (const sport of ["nba", "nfl"] as const) {
     const all = [...Object.values(FEED[sport]).flat(), ...Object.values(PEOPLE).flatMap((x) => Object.values(x).flat()), ...Object.values(VETERAN).flatMap((x) => Object.values(x).flat())];
-    expect(all.length).toBe(40);
-    expect(new Set(all).size).toBe(40);
+    expect(all.length).toBe(94);
+    expect(new Set(all).size).toBe(94);
   }
 });
 

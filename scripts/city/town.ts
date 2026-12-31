@@ -63,6 +63,10 @@ export interface Town {
   there: Partial<Record<Part, () => boolean>>;
   /** Set while the cover is up for a start on another street: Coral Street, which nobody sees, is not drawn under it. */
   covered?: boolean;
+  /** The cover has lifted on somebody who has just come in: his street may have a look round first (arrival.ts). */
+  look?: () => void;
+  /** He comes in on another street than Coral: Coral, walked to later, leaves his way of facing alone. */
+  elsewhere?: boolean;
   /** Coral Street's own people, left for after the cover on such a start. Until they are in (and this is gone), one waits at its end. */
   folk?: (() => Promise<void>) | undefined;
   /** A part that stands and can be come into: at x across the street, the thumb pushed that way on the screen (radians; null: not pushed). */

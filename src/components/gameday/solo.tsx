@@ -81,7 +81,7 @@ function Ball({ start, onClose }: { start: Extract<Start, { kind: "cpu" | "pract
   return field ? <JumpInPractice save={field} onClose={onClose} /> : <JumpInExhibition pack={pack} team={start.team} foe={start.kind === "cpu" ? start.foe : undefined} onClose={onClose} />;
 }
 /** The scroll for short screens: true = both looks, false = the new look only. */
-const EVERYBODY: boolean = false;
+const EVERYBODY: boolean = true;
 function BallControls({ onClose }: { onClose: () => void }) {
   const [p, set] = useJumpPrefs();
   return (

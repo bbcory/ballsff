@@ -30,7 +30,7 @@ export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | 
   glass: { say: "Circle: off the glass", go: "round" },
 };
 /** Park has one word for one thing: "stay in front of him" is the left thumb's there (guard), so the swipe is called what it does. */
-export const sayOf = (k: Lesson, park: boolean): string => (park && k === "stay" ? "Swipe: cut him off" : !park && k === "walk" ? "Slide here to move" : LESSON[k].say);
+export const sayOf = (k: Lesson, park: boolean): string => (park && k === "stay" ? "Swipe: cut him off" : !park && k === "walk" ? "Drag here to move" : LESSON[k].say);
 /** Done this often he knows it. A name of a move shows this often. Shown this often and never done, he doesn't want it. */
 export const TEACH = { done: 2, names: 5, most: 10, showMs: 4500, restMs: 5000 };
 export type Learned = Record<string, number>;
@@ -55,7 +55,7 @@ export const SHOOT_FROM = 30;
 /** What everybody has to know before anything else is said, in this order. */
 const FIRST: readonly Lesson[] = ["attack", "pass", "cross"];
 /** The lesson for this very moment, or null. `mark` = who a tap would go to. (One a possession at the most: thumb-help.tsx.) */
-export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent | null): Lesson | null {
+export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent | null, /** Somebody's very first game (lib/rebuild/first-play.ts). */ opening = false): Lesson | null {
   // (Never with the ball in the air, nor in Park while it is being checked.)
   if (s.phase !== "live" || !role || s.ball.state !== "held" || s.park?.check) return null;
   const first = (...ks: (Lesson | false | null)[]) => (ks.find((k) => k && !knows(l, k)) || null) as Lesson | null;
@@ -72,6 +72,11 @@ export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent
     }
     // (Not while he has to take it back: SHOOT is something else then.)
     if (!knows(l, "shoot")) return role === "ball" && s.ball.holder === me.i && me.act === "idle" && s.park?.clear !== false ? "shoot" : null;
+  }
+  // His very first game: the stick, then SHOOT, and nothing else is said until he has done both.
+  if (opening && !alone && !s.park && !knows(l, "shoot")) {
+    if (!knows(l, "walk")) return "walk";
+    return role === "ball" && s.ball.holder === me.i && me.act === "idle" && rimDist(me.x, me.y) < SHOOT_FROM ? "shoot" : null;
   }
   // A game of five, somebody's first basketball here: the stick before anything (it is only seen once it is touched), and at his first trip on defense
   // one line about that, whatever attack lessons are left.

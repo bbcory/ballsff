@@ -221,7 +221,10 @@ export interface LiveState {
   stand?: { game: Stand; five?: [number[], number[]] };
   /** A game he is playing himself (play/franchise.ts): it goes on in the game screen, not the bench's. */
   play?: true;
-  /** Begun with free throws by hand going by the free-throw rating; a game half played before that keeps the old window. */
+  /**
+   * Begun by hand in the new look with the newer rules: free throws by the free-throw rating, the computer's late-game coaching, passes to the man
+   * pointed at. A game half played before them goes on without.
+   */
   byFt?: true;
 }
 
@@ -318,6 +321,12 @@ export interface NbaSave {
   eraK?: { off: number; slow: number };
   /** 1 = a franchise started on the new owner goals (new look, Dec 31 on). */
   goals2?: 1;
+  /** The blocks mend is on for this franchise (the word "blocks" when it was started). */
+  blk2?: 1;
+  /** 2 = started on the new overalls (pack 2): the computer holds to the trade rules. */
+  ratings?: 2;
+  /** The same for the fouls mend (the word "fouls"). */
+  ft2?: 1;
   /** Past eras: real players still to be drafted, by draft year, with where their careers topped out. */
   future?: FutureMan[];
   /** One-player story mode state (see story.ts). */

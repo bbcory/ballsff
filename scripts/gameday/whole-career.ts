@@ -18,7 +18,7 @@ function night(s: any, id: string): any {
   const ask = askFor(k, s, id, "full", { earn: true }), now = k.world.now(s.world, s.player).stage;
   if (!last || now !== stage || ++since >= EVERY) {
     since = 0; stage = now; hands++;
-    const g = new CareerGame(ask, { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(hands * 7 + Number(seed0));
+    const g = new CareerGame(ask, { ease: 0.3, cpu: 0, arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(hands * 7 + Number(seed0));
     while (g.carry()) { const t = new Thumb(g.hoop as any, rng, skill); for (let q = 0; q < 32400; q++) { t.press(); if (g.tick()) break; } g.settle(); }
     last = g.result();
   }

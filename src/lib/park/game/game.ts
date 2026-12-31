@@ -25,6 +25,8 @@ export interface ParkSetup {
   seats: number[];
   /** The computer team's id (teams.ts). */
   foe: string;
+  /** Two or more phones that all play by the new passing rule (net/room.ts). */
+  pass?: 1;
   to?: number;
   by?: number;
   ones?: boolean;
@@ -80,7 +82,12 @@ export interface ParkSave {
   tops?: [number, number][];
   /** Which seats are people right now. */
   on: boolean[];
+  /** Passes by hand go to the man pointed at (arcade.ts `aim`). A game kept from before that has none and goes on without. */
+  aim?: 1;
 }
+
+/** A new game has the newer rules; a carried-on one has what it was begun with. */
+const aims = (s: ParkSetup): boolean => !s.from || s.from.aim === 1;
 
 /** One recorded input: [step, seat, code, a, b]. Codes are the game's own (`IN`), and 20 = a seat is handed to the computer (a = 0) or back (1). */
 export type ParkInput = [number, number, number, number, number];
@@ -96,14 +103,18 @@ export const AWAY = 3;
  */
 export function gymOptions(s: ParkSetup): SimOptions {
   const ids = s.seats.map((k) => s.squad[k]!.id);
+  const from = s.from;
   return {
-    seed: s.seed,
+    seed: from ? (s.seed ^ from.n) >>> 0 : s.seed,
+    // (Carried on, gym-kept.ts: the score and the ball.)
+    ...(from ? { start: { q: 1, left: 36000, score: [from.score[0], from.score[1]] as [number, number], fouls: [0, 0] as [number, number], off: from.off, pf: [[], []] as [number[], number[]], energy: [[], []] as [number[], number[]] } } : {}),
     off: [],
     teams: [s.squad.slice(0, 5), s.gym!.them.slice(0, 5)],
     mode: "game",
     quarter: 600,
     human: [ids.length > 0, false],
-    arcade: { flow: true, plays: true, stunts: true, ...(s.read ? { read: true } : {}), ...(ids.length === 1 ? { aim: true } : {}) },
+    ...(s.pass ? { passAim: true } : {}),
+    arcade: { flow: true, plays: true, stunts: true, ...(s.read ? { read: true } : {}), ...(aims(s) && ids.length === 1 ? { aim: true } : {}) },
     ...(ids.length ? { career: { team: 0 as const, id: ids[0]!, chem: 75, trust: 40, key: 0, par: 6 } } : {}),
     park: { full: true, to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), brains: [s.mates ?? MATES, s.mates ?? MATES], persons: ids, ...(s.wins && s.wins > 0 ? { wins: s.wins } : {}) },
   };
@@ -125,7 +136,8 @@ export function parkOptions(s: ParkSetup): SimOptions {
     // (No clock: a "quarter" long enough that it never ends, and that nobody's legs go.)
     quarter: 600,
     human: [ids.length > 0, ids1.length > 0],
-    arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}), ...(s.ahead ? { ahead: true } : {}), ...(ids.length === 1 && !ids1.length ? { aim: true } : {}) },
+    ...(s.pass ? { passAim: true } : {}),
+    arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}), ...(s.ahead ? { ahead: true } : {}), ...(aims(s) && ids.length === 1 && !ids1.length ? { aim: true } : {}) },
     ...(ids.length || ids1.length ? { career: { team: 0 as const, id: ids[0] ?? s.squad[0]!.id, chem: 75, trust: 40, key: 0, par: Math.max(0, 6 * (1 - foe.brain.adapt * 1.1)) } } : {}),
     park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), ...(s.run ? { run: s.run } : {}), ...(s.habit ? { habit: s.habit } : {}), ...(s.wide ? { wide: true } : {}), ...(s.old ? {} : { court: true }), ...(s.last ? { last: s.last, ago: from ? from.n + (from.ago ?? 0) : 0 } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), ...(from?.tops ? { tops: from.tops } : {}), brains: [s.mates ?? MATES, s.away ? (s.awayBrain ?? s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}), ...(s.wins && s.wins > 0 ? { wins: s.wins } : {}) },
   };
@@ -196,7 +208,7 @@ export class ParkGame {
   /** What a new host needs to carry this game on (`new ParkGame({ ...setup, from: save })`). Plain data, cheap, any time. */
   save(): ParkSave {
     const ago = this.sim.park!.rules.ago;
-    return { v: 1, n: this.sim.n, ...(ago ? { ago } : {}), score: [this.sim.score[0], this.sim.score[1]], off: this.sim.offTeam, tops: [...this.sim.park!.tops], on: this.seats.map((s) => !!s && s.on) };
+    return { v: 1, n: this.sim.n, ...(ago ? { ago } : {}), score: [this.sim.score[0], this.sim.score[1]], off: this.sim.offTeam, tops: [...this.sim.park!.tops], on: this.seats.map((s) => !!s && s.on), ...(aims(this.setup) ? { aim: 1 as const } : {}) };
   }
   /** A game carried on from a save, on any machine. */
   static load(setup: ParkSetup, save: ParkSave): ParkGame {

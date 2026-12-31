@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { useAskBeforeLeaving } from "@/lib/leave-guard";
 import { OddsChip, usePlayoffOdds } from "@/components/league/playoff-odds";
 import { useActiveLeague } from "@/lib/active-league";
@@ -324,7 +325,7 @@ function RankingsPage() {
                 <button
                   className="text-muted-foreground transition-colors hover:text-destructive"
                   aria-label="Delete week"
-                  onClick={() => run(() => removeWeek({ data: { id: selected.id } }), "Week deleted")}
+                  onClick={async () => { if (await askConfirm({ title: "Delete this week's rankings?", confirmLabel: "Delete week", cancelLabel: "Keep it", destructive: true })) run(() => removeWeek({ data: { id: selected.id } }), "Week deleted"); }}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>

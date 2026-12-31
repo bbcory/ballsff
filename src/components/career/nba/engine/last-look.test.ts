@@ -7,7 +7,7 @@ import { lastHorn, looked, runOn, until } from "./last-look";
 
 /** A whole night, with or without the floor going on after each of his stretches. */
 function night(seed: number, on: boolean) {
-  const game = new CareerGame(askFor("moments", seed, { player: mePlayer(1, 1, 25) }), { ease: 0.3, cpu: 0, arcade: true, shifts: true, trips: true, flow: true, plays: true, stunts: true });
+  const game = new CareerGame(askFor("moments", seed, { player: mePlayer(1, 1, 25) }), { ease: 0.3, cpu: 0, arcade: true, sharp: true, shifts: true, trips: true, flow: true, plays: true, stunts: true });
   const rng = makeRng(seed + 1), scores: string[] = [];
   let hung = 0;
   while (game.carry()) {
@@ -52,7 +52,7 @@ it("the floor goes on until everybody has landed, and nothing of it counts", () 
 
 it("the last horn: the score in the books is the one on the board, and somebody who is on the floor decided it", () => {
   for (const seed of [1, 2, 3, 4]) {
-    const game = new CareerGame(askFor("moments", seed, { player: mePlayer(1, 1, 25) }), { ease: 0.3, cpu: 0, arcade: true, shifts: true, trips: true, flow: true });
+    const game = new CareerGame(askFor("moments", seed, { player: mePlayer(1, 1, 25) }), { ease: 0.3, cpu: 0, arcade: true, sharp: true, shifts: true, trips: true, flow: true });
     const rng = makeRng(seed + 1);
     let more = game.carry();
     while (more) {

@@ -10,6 +10,7 @@
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
 import { CROWD_SAYS, gasps } from "@/lib/rebuild/crowd-says";
+import { inPortions } from "@/lib/rebuild/start-load";
 import { landing } from "@/lib/rebuild/nba/play/bigman";
 import { upFor } from "./bench-ups";
 import { HandsOff } from "./hands-off";
@@ -42,6 +43,7 @@ import { Duo } from "./duo";
 import { Clear5 } from "./clear5";
 import { nobodyToBox, STANCE } from "./rebound-stance";
 import { type Ending, NightEnd } from "./night-end";
+import { besideCard, parkEye } from "./park-end";
 import { Landing } from "./landing";
 import { TakeoverFloor, Trails } from "./takeover-floor";
 import { TakeoverPics } from "./takeover-pics";
@@ -526,6 +528,18 @@ const FLOOR_AT = 0.6;
 /** How far over the joint his head sits on the sign ends (feet): his head, his hair, and a hand. */
 const SIGN = 1.12;
 
+/** The court's first and heaviest step, done a picture ahead of the rest of it: the surface to draw on and the arena's light. */
+const begun = new WeakMap<HTMLCanvasElement, { r: THREE.WebGLRenderer; env: THREE.WebGLRenderTarget }>();
+const newRenderer = (canvas: HTMLCanvasElement, lite: boolean) => courtRenderer(canvas) ?? new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" });
+/** Call it, let a picture be drawn, then make the Court3D on the same canvas. Returns how to throw it away if no court follows. */
+export function courtFirst(canvas: HTMLCanvasElement, kit: CourtKit, lite = false): () => void {
+  if (!arcade) return () => undefined;
+  const r = newRenderer(canvas, lite);
+  const env = arenaEnv(r, paints(kit).main);
+  begun.set(canvas, { r, env });
+  return () => (begun.delete(canvas), env.dispose(), r.dispose());
+}
+
 const _aim = new THREE.Vector3();
 const _hipsAt = new THREE.Vector3();
 const _fp = new THREE.Vector3();
@@ -678,7 +692,9 @@ export class Court3D {
   constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard", /** For a phone that ran out of graphics memory: softer edges and shadows, a third of the memory. */ private readonly lite = false) {
     packsSoon("nba");
     if (arcadeOn()) holdPacks();
-    const r = (this.renderer = courtRenderer(canvas) ?? new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" }));
+    const first = begun.get(canvas);
+    begun.delete(canvas);
+    const r = (this.renderer = first?.r ?? newRenderer(canvas, lite));
     canvas.addEventListener("webglcontextlost", paintBack);
     r.setClearColor(0x07090d);
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -688,7 +704,7 @@ export class Court3D {
     this.pr = Math.min(lite ? 1.25 : 2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
     r.setPixelRatio(this.pr);
     this.rich = !arcade && !!away && newPicture();
-    if (arcade) this.buildArcade(arcade, kit, away, lite);
+    if (arcade) this.buildArcade(arcade, kit, away, lite, first?.env);
     else this.buildClassic(kit, away, lite);
     this.scene.add(this.fx.group);
     if (this.picture) this.fx.bright = 1.9;
@@ -922,7 +938,7 @@ export class Court3D {
   }
 
   /** The arcade look: its own building, floor, hoops, light and finish (arcade-scene.ts). The game on it is the same. */
-  private buildArcade(m: NonNullable<typeof arcade>, kit: CourtKit, away: CourtKit | undefined, lite: boolean) {
+  private buildArcade(m: NonNullable<typeof arcade>, kit: CourtKit, away: CourtKit | undefined, lite: boolean, made?: THREE.WebGLRenderTarget) {
     const r = this.renderer;
     r.setClearColor(0x0b0a24);
     r.shadowMap.type = THREE.PCFShadowMap;
@@ -931,7 +947,7 @@ export class Court3D {
     if (Picture.can(r)) this.picture = new Picture(lite ? 0 : 4, m.ARCADE_FINISH);
     // (A little higher than elsewhere: white cloth stays out of the glow; lamps, rims and the board are far above it.)
     if (this.picture) this.picture.cut = 2.3;
-    const env = arenaEnv(r, paints(kit).main);
+    const env = made ?? arenaEnv(r, paints(kit).main);
     this.scene.environment = env.texture;
     this.scene.environmentIntensity = 0.3;
     this.disposables.push(env);
@@ -1443,11 +1459,13 @@ export class Court3D {
     this.scene.fog = fog;
   }
 
-  /** Make (or remake) the players when who is on the floor changes. */
-  private sync(sim: HoopSim, kits: [CourtKit, CourtKit]) {
+  /** The first men are being made a few at a time (built, portions=1). */
+  private partly = false;
+  /** Make (or remake) the players when who is on the floor changes. At most `most` of them now: false while some are still to make. */
+  private sync(sim: HoopSim, kits: [CourtKit, CourtKit], most = Infinity): boolean {
     const real = realReady();
     const key = sim.ents.map((e) => `${e.pl.id}:${e.team}:${real}`);
-    if (key.length === this.rigFor.length && key.every((k, i) => k === this.rigFor[i])) return;
+    if (key.length === this.rigFor.length && key.every((k, i) => k === this.rigFor[i])) return true;
     if (!this.looks.length) {
       this.teamHex = [paints(kits[0]).main.getHex(), paints(kits[1]).main.getHex()];
       // (Park, in uniform because the clothes haven't come: not in the other side's color either. Real teams keep their own.)
@@ -1465,8 +1483,9 @@ export class Court3D {
       });
     }
     // Only the men who changed are rebuilt (a substitution), so a sub never drops a frame.
-    const first = !this.rigs.length || this.rigs.length !== sim.ents.length;
+    const first = !this.partly && (!this.rigs.length || this.rigs.length !== sim.ents.length);
     if (first) {
+      this.rigFor = [];
       // (Both teams with their benches, before anybody is built: the paint is built once, for whoever can come in.)
       if (arcadeOn()) sayWorn([...sim.rosters.flat(), ...sim.ents.map((e) => e.pl)].map(inkOfMan));
       this.coming.forEach((c) => c?.rig.dispose());
@@ -1478,9 +1497,13 @@ export class Court3D {
       this.rigs = [];
       this.snap = true;
     }
+    let made = 0, rest = false;
     sim.ents.forEach((e, i) => {
       const old = this.rigs[i];
       if (old && this.rigFor[i] === key[i]) return;
+      if (made >= most) return void (rest = true);
+      made++;
+      if (most !== Infinity) this.rigFor[i] = key[i]!;
       this.coming[i]?.rig.dispose();
       this.coming[i] = undefined;
       const rig = new Rig(e, this.looks[e.team]!, this.shadowMat, this.blobGeo, this.renderer.capabilities.getMaxAnisotropy());
@@ -1511,7 +1534,10 @@ export class Court3D {
         enter();
       });
     });
+    this.partly = rest;
+    if (rest) return false;
     this.rigFor = key;
+    return true;
   }
   /** Whoever is being got ready to come in, by his place on the floor. */
   private coming: ({ rig: Rig } | undefined)[] = [];
@@ -2430,7 +2456,7 @@ export class Court3D {
         if (!men[i]!.won) r.sobers(/^ef_/);
       });
       const c = this.nightCam;
-      if (c) c.to ??= this.night.seen([c.from.x, c.from.z], this.ending ? 1 : 1.3); // (all five of them in it)
+      if (c) c.to ??= this.park(sim) && !this.ending ? parkEye(this.night, new NightEnd(men, end, CT.half * 2, (id) => has(id, "nba"), (id) => (infoOf(id as Move).n - 1) / 30 / 1.12, () => undefined), men, [c.from.x, c.from.z]) : this.night.seen([c.from.x, c.from.z], this.ending ? 1 : 1.3); // (all five of them in it)
       return;
     }
     if (this.off) {
@@ -2620,7 +2646,7 @@ export class Court3D {
       if (arcadeMoves() && ev.shots === 1) this.rigs[ev.on]?.act("slam", undefined, undefined, ev.n);
       this.shared(sim, ev.on, ev.n, 0.5);
     } else if (ev.k === "ft") this.shared(sim, ev.e, ev.n, 0.35);
-    else if (ev.k === "final" && arcadeMoves() && !this.park(sim)) {
+    else if (ev.k === "final" && arcadeMoves()) {
       const won = sim.score[0] > sim.score[1] ? 0 : 1;
       const f = sim.final();
       const hero = [...(won === 0 ? f.hl : f.al)].sort((x, y) => y.pts - x.pts)[0]?.id ?? "";
@@ -2952,6 +2978,8 @@ export class Court3D {
     if (this.paints === 1 && this.beatAt) this.beat.blank(now - this.beatAt);
     this.beatAt = this.paints === 2 ? this.beatAt : now;
     if (this.paints) return this.paints === 2;
+    // (portions=1: one man a call, so no picture stands still for all ten.)
+    if (arcadeOn() && !this.finishes.twoPhones && inPortions() && !this.sync(sim, kits, 1)) return false;
     this.paints = 1;
     const began = performance.now(), done = () => void ((this.paints = 2), (this.paintSecs = (performance.now() - began) / 1000));
     try {
@@ -3596,7 +3624,8 @@ export class Court3D {
       this.cam.position.lerpVectors(horn.from, this.tmp.set(...horn.to.at), k);
       this.cam.zoom = lerp(horn.zoom, 1, k);
       // (The card lies over the right third, so they stand in the other two: after-show.tsx.)
-      this.shift += ((document.querySelector(".after-side") ? 1 / 6 : 0) - this.shift) * 0.12;
+      const over = document.querySelector<HTMLElement>(".after-side");
+      this.shift += ((!over ? 0 : this.park(sim) ? besideCard((over.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0, this.w) : 1 / 6) - this.shift) * 0.12;
       this.cam.setViewOffset(this.w, this.h, this.w * this.shift, 0, this.w, this.h);
       this.cam.updateProjectionMatrix();
     } else if (this.park(sim) && sim.phase === "final" && document.querySelector(".after-side")) {

@@ -10,12 +10,16 @@
  * play list are exactly what a simulated game writes — and a game can't be
  * replayed. Leaving hands the rest to your coordinators.
  */
+import { franchiseOccasion } from "./occasion";
+import { footHalf } from "./half";
+import { HalfCard } from "./half-card";
 import { called as shownName, theTeams } from "@/lib/rebuild/called";
 import { FourthBackdrop } from "./fourth-backdrop";
 import { GameScreen } from "./sideways";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makeRng, mixSeed } from "@/lib/games/rng";
-import { lineupFrom, type Lineup } from "@/lib/rebuild/depth";
+import { type Lineup } from "@/lib/rebuild/depth";
+import { gameLineup } from "@/lib/rebuild/game-lineup";
 import { spotlightMoment, spotlit } from "@/lib/rebuild/spotlight";
 import type { Player } from "@/lib/rebuild/types";
 import { answerCall, asks, completeCall, drives, finishCall, startCall, timeoutCall, twoMinute, type CallSession } from "@/lib/rebuild/live";
@@ -31,6 +35,9 @@ import { onsideGood, puntNet } from "@/lib/rebuild/play/kick";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import { encodeOff, encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
+import { GRIP, WET_WORD } from "@/lib/rebuild/play/weather";
+import { offStyle } from "@/lib/rebuild/play/style";
+import { TwoChoice } from "./two-choice";
 import { TwoMinute } from "./two-minute";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
@@ -44,7 +51,7 @@ import { ScoreBug } from "./hud";
 import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
 import { nextDefRole, takeRole } from "./calls";
 import { DefenseBar, LineBar, MotionTell, type Tray } from "./line-bar";
-import { ResultBanner } from "./banner";
+import { ResultBanner, tryWord } from "./banner";
 import { TouchdownStrip } from "./td-strip";
 import { FinalScreen } from "./final";
 
@@ -64,7 +71,7 @@ function litLineup(l: Lineup): Lineup {
 const qText = (q: number) => (q >= 5 ? "OT" : `Q${q}`);
 const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" : "4th");
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
-const lastName = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const lastName = (n: string) => shownName(n, (x) => x.split(" ").slice(1).join(" ") || x);
 const lookOf = (d: DefPlay | null | undefined): DefLook => (!d ? "zone" : d.pres === "blitz" ? "blitz" : d.cov);
 
 
@@ -133,7 +140,7 @@ export function JumpInGame({
   const [settings, setSettings] = useState(false);
   const [phase, setPhase] = useState<FieldPhase>("pre");
   /** After a down: the result banner and what happened before your next snap. */
-  const [after, setAfter] = useState<{ r: PlayResult | null; who?: string | undefined; lines: string[]; def?: boolean; mine?: boolean } | null>(null);
+  const [after, setAfter] = useState<{ r: PlayResult | null; who?: string | undefined; lines: string[]; def?: boolean; mine?: boolean; two?: boolean } | null>(null);
   /** After a kick of his own no card: he has seen how it came out. The next call is there at once, and what came since is a note over it. */
   const [note, setNote] = useState<string[] | null>(null);
   useEffect(() => {
@@ -142,6 +149,8 @@ export function JumpInGame({
     return () => clearTimeout(t);
   }, [note]);
   const shownSim = useRef<PlaySim | null>(null);
+  // (Halftime: its card, once a game, over the first call of the third quarter.)
+  const [halfSeen, setHalfSeen] = useState("");
 
   // Start (or resume) once.
   useEffect(() => {
@@ -172,13 +181,14 @@ export function JumpInGame({
   const foe = sess ? (sess.side === 0 ? sess.g.a : sess.g.h) : save.team;
   // (Before anybody is dressed: two of a team with one surname wear an initial.)
   useMemo(() => theTeams(rosterOf(save, myTeam).map((x) => x.n), rosterOf(save, foe).map((x) => x.n)), [save, foe, myTeam]);
-  const off0 = useMemo(() => lineupFrom(depthOf(save, myTeam), rosterOf(save, myTeam)), [save, myTeam]);
-  const def0 = useMemo(() => lineupFrom(depthOf(save, foe), rosterOf(save, foe)), [save, foe]);
+  const off0 = useMemo(() => gameLineup(save, myTeam), [save, myTeam]);
+  const def0 = useMemo(() => gameLineup(save, foe), [save, foe]);
   const off = off0;
   const def = def0;
   // I-form, two tight ends and his own men per formation: this game only, never one between two people.
   const [forms] = useState(formationsOn);
   const theyRun = forms && runsForms(save.staff?.[foe]?.off);
+  const styled = !!save.call?.st, theirStyle = useMemo(() => (styled ? offStyle(def0, save.staff?.[foe]?.off, save.staff?.[foe]?.book.off) : undefined), [styled, def0, foe, save.staff]);
   // What the call sheet knows: the down, what you've called so far (kept in the game's own play list, so a reload
   // remembers it), what they're showing, and the clock.
   const plays = game?.plays;
@@ -191,12 +201,15 @@ export function JumpInGame({
   const downKey = sess && w ? `${sess.g.id}:${snapNo}:${w.kind}:${w.down}:${w.togo}:${w.yl}` : "";
   const suggested = useMemo(() => (sit && w?.kind === "off" ? suggestPlays(sit, makeRng(mixSeed(save.seed, `${downKey}:sheet`)), SUGGESTED) : []), [downKey, save.seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const looks = useMemo(() => (w?.kind === "def" ? suggestLooks({ down: w.down, togo: w.togo, yl: w.yl, recent: theirs, off: def0, margin, secs: halfSecs }) : []), [downKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const kit = useMemo(() => kitFor(save.teams[myTeam], save.teams[foe], sess ? save.teams[sess.g.h] : undefined), [save.teams, myTeam, foe, sess]);
+  // (New look: the boards and the crowd know a rival and the play-offs, occasion.ts.)
+  const occasion = arcadeOn() ? franchiseOccasion(save.week, save.teams[myTeam], save.teams[foe]) : undefined;
+  const loud = !!occasion && w?.kind === "def" && w.down === 3;
+  const kit = useMemo(() => ({ ...kitFor(save.teams[myTeam], save.teams[foe], sess ? save.teams[sess.g.h] : undefined), occasion }), [save.teams, myTeam, foe, sess, occasion]);
 
   // The down on the field: this snap, this play, against the defense the engine already picked.
   const real = lookOf(game?.snapDef);
   const onDefense = w?.kind === "def";
-  const kitD = useMemo(() => kitForDefense(save.teams[myTeam], save.teams[foe], sess ? save.teams[sess.g.h] : undefined), [save.teams, myTeam, foe, sess]);
+  const kitD = useMemo(() => ({ ...kitForDefense(save.teams[myTeam], save.teams[foe], sess ? save.teams[sess.g.h] : undefined), occasion, loud }), [save.teams, myTeam, foe, sess, occasion, loud]);
   const sim = useMemo(() => {
     if (!sess || !w || (w.kind !== "off" && w.kind !== "def") || after) return shownSim.current;
     let s: PlaySim;
@@ -204,18 +217,18 @@ export function JumpInGame({
     const spot = !!game && spotlightMoment({ q: game.q, margin: game.score[0] - game.score[1], playoff: save.week >= 19 && save.week <= 22 });
     const off = spot ? litLineup(off0) : off0;
     const def = spot ? litLineup(def0) : def0;
-    const arc = arcade ? { arcade: startOf(cleanHeat(save.call?.heat), w.kind === "off" ? 0 : 1, 1, w.down, w.yl) } : {};
+    const arc = arcade ? { ...(save.call?.wet ? { grip: GRIP[save.call.wet] } : {}), arcade: startOf(cleanHeat(save.call?.heat), w.kind === "off" ? 0 : 1, 1, w.down, w.yl) } : {};
     // Who they are on defense: their coach, or your own call when it's your defense.
     const frontOn = (p: Play) => {
       if (!forms) return {};
       const t = w.kind === "off" ? foe : myTeam, front = frontWith((w.kind === "def" && save.front) || coachFront(save.staff?.[t]?.def, p, w.down, w.togo), w.kind === "off" ? real : dLook, w.kind === "off" ? def : off, depthOf(save, t), rosterOf(save, t));
       return front ? { front } : {};
     };
-    if (w.kind === "off") s = new PlaySim({ ...arc, ...frontOn(play), ...(forms ? { men: menOf(off, rosterOf(save, myTeam), save.men, save.fullback) } : {}), off, def, play, call: callFor(play), look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), seen: called, ease: easeFor(prefs.level, true) });
+    if (w.kind === "off") s = new PlaySim({ ...arc, ...(w.two ? { dug: 1 } : {}), ...frontOn(play), ...(forms ? { men: menOf(off, rosterOf(save, myTeam), save.men, save.fullback) } : {}), off, def, play, call: callFor(play), look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), seen: called, ease: easeFor(prefs.level, true) });
     else {
       // Their offense against your defense. Their play comes from the situation (seeded by the snap, so changing
       // your coverage doesn't change what they run); you start as the free safety until you tap someone else.
-      const called = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)), theyRun);
+      const called = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)), theyRun, theirStyle);
       // (Late in a half their coach knows the clock and the score, in a game begun since: coach-clock.ts.)
       const moment = { ...w, margin: w.score[w.off] - w.score[w.off === 0 ? 1 : 0] };
       const their = save.call?.w ? onTheClock(called, moment, makeRng(mixSeed(save.seed, `${sess.g.id}:clock:${snapNo}`)), { forms: !!theyRun }) : called;
@@ -265,7 +278,7 @@ export function JumpInGame({
     const heat = shown?.r?.heat;
     const from = game.plays.length;
     const driveSide = game.off;
-    const wasDef = game.waiting?.kind === "def";
+    const wasDef = game.waiting?.kind === "def", wasTwo = !!game.waiting?.two;
     update((s) => {
       if (heat && s.call) s.call.heat = bookHeat(shown?.def ? 1 : 0, heat, cleanHeat(s.call.heat));
       let over = answerCall(s, sess, a);
@@ -273,7 +286,7 @@ export function JumpInGame({
       // thing asked is for the other unit, and that one is yours to play).
       for (let i = 0; wholeDrive && !over && i < 40 && game.waiting && (game.waiting.kind === "def") === wasDef && !game.plays.slice(from).some((p) => p.o !== driveSide || p.td || p.k === "punt" || p.k === "fg" || p.k === "fgx"); i++) over = answerCall(s, sess, null);
       // (He let the coaches play it: the kick after it is theirs too.)
-      while (a === null && !shown && !over && (game.waiting?.kind === "xp" || game.waiting?.kind === "fg")) over = answerCall(s, sess, null);
+      while (a === null && !shown && !over && (game.waiting?.kind === "xp" || game.waiting?.kind === "fg" || game.waiting?.kind === "two")) over = answerCall(s, sess, null);
       if (over) {
         completeCall(s, sess);
         finished.current = true;
@@ -289,7 +302,7 @@ export function JumpInGame({
     if (kick) {
       const own = since.find((p) => p.o === mySide && ["xp", "xpx", "fg", "fgx", "punt", "ko"].includes(p.k))?.txt, news = lines.filter((l) => l !== own).slice(-3);
       setNote(news.length ? news : null);
-    } else if (shown?.r || lines.length) setAfter({ r: shown?.r ?? null, who: shown?.who, lines, def: !!shown?.def, mine: !!shown?.mine });
+    } else if (shown?.r || lines.length) setAfter({ r: shown?.r ?? null, who: shown?.who, lines, def: !!shown?.def, mine: !!shown?.mine, ...(wasTwo ? { two: true } : {}) });
     setTick((x) => x + 1);
   };
 
@@ -299,6 +312,19 @@ export function JumpInGame({
   };
 
   leave0.current = () => answer(null, null);
+
+  const halfKey = `${save.seed}:${g.id}`;
+  const atHalf = arcade && !done && !after && game.q === 3 && halfSeen !== halfKey && localStorage.getItem("bb-half-seen") !== halfKey;
+  const halfGo = () => {
+    try {
+      localStorage.setItem("bb-half-seen", halfKey);
+    } catch {
+      // (Private browsing: it is remembered while this screen is open.)
+    }
+    setHalfSeen(halfKey);
+  };
+  // (On every screen the third quarter can open on: the kickoff comes up before the field does.)
+  const halfCard = atHalf && <HalfCard half={footHalf(game, mySide, [save.teams[g.h]?.ab ?? "", save.teams[g.a]?.ab ?? ""], [save.teams[g.h]?.c ?? "#888", save.teams[g.a]?.c ?? "#888"], (id) => save.players.find((x) => String(x.id) === id)?.n)} onGo={halfGo} />;
 
   /** From the pause menu, which has already said what leaving means. */
   const leave = () => {
@@ -313,7 +339,10 @@ export function JumpInGame({
   const home = save.teams[g.h];
   const away = save.teams[g.a];
   const two = !after && !done && phase === "pre" ? twoMinute(save, sess) : null;
-  const header = <ScoreBug late={two && (two.left || two.spike) ? <TwoMinute left={two.left} spike={two.spike} onTimeout={() => (update((s) => void timeoutCall(s, sess)), setTick((x) => x + 1))} onSpike={() => answer(encodeOff({ c: "inside", spike: true }), null)} /> : undefined} home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} bare={sheet === "book" && !after && !done && (w?.kind === "off" || w?.kind === "def")} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={leave} onSettings={() => setSettings((x) => !x)} />;
+  // (Said before the first down he is asked about, and not again.)
+  const wetWord = arcade && snapNo === 0 && save.call?.wet ? <span className="jp-first-down mx-auto mt-2 block w-fit">{WET_WORD[save.call.wet]}</span> : null;
+  const forTwo = !!w?.two || w?.kind === "two";
+  const header = <ScoreBug late={two && (two.left || two.spike) ? <TwoMinute left={two.left} spike={two.spike} onTimeout={() => (update((s) => void timeoutCall(s, sess)), setTick((x) => x + 1))} onSpike={() => answer(encodeOff({ c: "inside", spike: true }), null)} /> : undefined} home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done || forTwo ? undefined : w?.down} togo={done || forTwo ? undefined : w?.togo} yl={done || w?.kind === "two" ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} bare={sheet === "book" && !after && !done && (w?.kind === "off" || w?.kind === "def")} note={forTwo ? (w?.two ? "For two" : "Touchdown") : (done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week))} onClose={leave} onSettings={() => setSettings((x) => !x)} />;
 
   // ---- the game is over
   if (done) {
@@ -342,10 +371,18 @@ export function JumpInGame({
 
   // ---- his extra point, or a field goal with the half running out: straight to the kick
   if (leaves) return <div className="fixed inset-0 z-50 bg-background" />;
+  if (w?.kind === "two" && !after) {
+    return (
+      <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        <TwoChoice kit={kit} who={{ off, def }} lead={margin} q={w.q} left={w.clock} header={header} onKick={() => answer("kick", null)} onGo={() => answer("go", null)} />
+      </GameScreen>
+    );
+  }
   if ((w?.kind === "xp" || w?.kind === "fg") && !after) {
     const xp = w.kind === "xp", far = xp ? XP_YARDS : 117 - w.yl, [kpw, kac] = [Number(off.K?.a?.["kpw"] ?? 80), Number(off.K?.a?.["kac"] ?? 80)];
     return (
       <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        {halfCard}
         <KickMeter
           key={snapNo}
           kind="fg"
@@ -365,12 +402,14 @@ export function JumpInGame({
   if (w?.kind === "kick" && !after && save.call?.ko && takes("kickoff", kickPrefs()) && (!save.call.kr || choice))
     return (
       <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        {halfCard}
         <KickoffByHand key={snapNo} kit={kit} who={{ off, def }} kpw={Number(off.K?.a?.["kpw"] ?? 80)} onDone={(word) => answer(word, null)} onRest={save.call.kr ? undefined : () => (update((s) => void (s.call && (s.call.kr = 1))), answer(null, null))} />
       </GameScreen>
     );
   if (w?.kind === "kick" && !after) {
     return (
       <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        {halfCard}
         {kicking === "onside" && (
           <KickMeter
             kind="onside"
@@ -410,6 +449,7 @@ export function JumpInGame({
     const [kpw, kac] = kicking === "punt" ? [off.P?.a?.["kpw"] ?? 80, 80] : [off.K?.a?.["kpw"] ?? 80, off.K?.a?.["kac"] ?? 80];
     return (
       <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        {halfCard}
         {kicking && w?.kind === "fourth" && (
           <KickMeter
             kind={kicking}
@@ -489,6 +529,7 @@ export function JumpInGame({
   const back = () => setSheet(fromLine ? null : "strip");
   return (
     <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+      {halfCard}
       {note && !after && (
         <div role="status" className="pointer-events-none absolute inset-x-0 top-[calc(4.25rem+var(--safe-top,0px))] z-[65] flex justify-center px-6">
           <div className="max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 px-3 py-2 text-left text-[13px] leading-5">
@@ -542,8 +583,8 @@ export function JumpInGame({
           settings ? (
             <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, (onDefense ? "d" : "o"))} />
           ) : after && arcade ? (
-            <TouchdownStrip r={r} def={after.def}>
-              {r && !after.def && !r.td && (r.kind === "pass" || r.kind === "run") && r.yards > 0 && w?.kind === "off" && w.down === 1 && <span className="jp-first-down">First down</span>}
+            <TouchdownStrip r={r} def={after.def} word={after.two && r ? tryWord(r) : undefined}>
+              {r && !after.def && !r.td && (r.kind === "pass" || r.kind === "run") && r.yards > 0 && !after.two && w?.kind === "off" && w.down === 1 && <span className="jp-first-down">First down</span>}
               {after.mine && <span className="jp-first-down">Your play</span>}
               {r && (
                 <span className="jp-chip">
@@ -561,7 +602,7 @@ export function JumpInGame({
             </TouchdownStrip>
           ) : after ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
-              {r && <ResultBanner r={r} def={after.def} first={!after.def && !r.td && (r.kind === "pass" || r.kind === "run") && r.yards > 0 && w?.kind === "off" && w.down === 1} />}
+              {r && <ResultBanner r={r} def={after.def} two={after.two} first={!after.def && !r.td && (r.kind === "pass" || r.kind === "run") && r.yards > 0 && !after.two && w?.kind === "off" && w.down === 1} />}
               {after.mine && <span className="jp-first-down">Your play</span>}
               {r && (
                 <span className="jp-chip">
@@ -577,12 +618,14 @@ export function JumpInGame({
                 </div>
               )}
             </div>
-          ) : phase === "pre" && onDefense ? calling ? null : (
+          ) : phase === "pre" && onDefense ? calling ? wetWord : (
             <div className="mt-2 flex flex-col items-center gap-1">
+              {wetWord}
               <span className="jp-chip">Tap a defender to take him, drag to move him, then READY</span>
             </div>
           ) : phase === "pre" ? (
             <div className="mt-2 flex flex-col items-center gap-1">
+              {wetWord}
               <MotionTell sim={sim} />
               {!tray && shown && <span className="jp-chip">They&apos;re showing {LOOK_NAME[shown].toLowerCase()}</span>}
             </div>

@@ -5,6 +5,6 @@ import { GOAL } from "./goal";
 import { DEEP, LANE } from "./sight";
 import { CATCH_CAP } from "./takes/rec";
 
-it("the five waiting changes are off", () => {
-  expect([CATCH_CAP.on, GOAL.honest, LANE.honest, DEEP.honest, MINDED.honest]).toEqual([false, false, false, false, false]);
+it("of the five changes only the honest lane is on", () => {
+  expect([CATCH_CAP.on, GOAL.honest, LANE.honest, DEEP.honest, MINDED.honest]).toEqual([false, false, true, false, false]);
 });

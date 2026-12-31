@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { TauntButton } from "@/components/taunt-button";
 import { under100 } from "@/lib/percents";
 import { useKept } from "@/lib/typed";
@@ -805,7 +806,7 @@ export function ChatRoomView({
                               <ActionIcon label="Block" onClick={() => { blocking.block.mutate(m.userId, { onSuccess: () => toast.success(`${m.displayName} blocked.`), onError: () => toast.error("Couldn't block that person.") }); setOpenActions(null); }}><Ban className="h-4 w-4" /></ActionIcon>
                             )}
                             {(mine || canDeleteAny) && (
-                              <ActionIcon label="Delete" danger onClick={() => { void chat.remove(m.id); setOpenActions(null); }}><Trash2 className="h-4 w-4" /></ActionIcon>
+                              <ActionIcon label="Delete" danger onClick={async () => { setOpenActions(null); if (await askConfirm({ title: "Delete this message?", confirmLabel: "Delete message", cancelLabel: "Keep it", destructive: true })) void chat.remove(m.id); }}><Trash2 className="h-4 w-4" /></ActionIcon>
                             )}
                           </div>
                         </div>

@@ -36,7 +36,7 @@ const squad = (tag: string, lvl: number): any[] => Array.from({ length: 10 }, (_
 function hoops(p: CareerPlayer, seed: number, none: boolean): Line {
   const at = NBA.indexOf(p.pos), us = squad("u", 76).map((x, k) => (k === at ? toGame(p) : x));
   const side = (roster: any[], name: string) => ({ name, ab: name, c: "#112233", c2: "#ffffff", ovr: 78, roster });
-  const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player: p, us: side(us, "US"), them: side(squad("t", 76), "TH"), home: true, role: { starter: true, share: 0.75 }, trust: 60, chem: 60 } as any, TAP ? { arcade: true } : {});
+  const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player: p, us: side(us, "US"), them: side(squad("t", 76), "TH"), home: true, role: { starter: true, share: 0.75 }, trust: 60, chem: 60 } as any, TAP ? { arcade: true, sharp: true } : {});
   const rng = makeRng(seed + 5);
   let [lit, on, was] = [0, 0, false];
   while (game.carry()) {

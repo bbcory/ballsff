@@ -6,7 +6,7 @@
 import { pausesWhenAway } from "@/lib/rebuild/away";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Pause } from "lucide-react";
 import * as THREE from "three";
 import { heroLook } from "@/lib/career/hero-look";
 import { drillScore } from "@/lib/career/nfl/world/drills";
@@ -171,16 +171,21 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);
+  const [menu, setMenu] = useState(false);
+  /** The rep he was on stands still and starts again when he says. */
+  const stand = () => {
+    const n = scores.length;
+    if (n >= setup.reps.length) return;
+    now.current = fresh(n);
+    picked.current = undefined;
+    setI(n);
+    setStage("away");
+  };
   // (A call or another app: the drill stands still, and the rep he was on starts again when he says.)
   useEffect(() => {
     if (stage !== "rep" && stage !== "seen") return;
     const hidden = () => {
-      const n = scores.length;
-      if (!pausesWhenAway(document.visibilityState === "hidden", false) || n >= setup.reps.length) return;
-      now.current = fresh(n);
-      picked.current = undefined;
-      setI(n);
-      setStage("away");
+      if (pausesWhenAway(document.visibilityState === "hidden", false)) stand();
     };
     document.addEventListener("visibilitychange", hidden);
     return () => document.removeEventListener("visibilitychange", hidden);
@@ -195,7 +200,21 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-background/85 via-background/35 to-transparent" />
       <header className="absolute inset-x-3 top-[max(env(safe-area-inset-top),12px)] flex items-start justify-between gap-3 rounded-2xl border-2 border-border bg-background px-4 py-2.5">
-        <div className="min-w-0">
+        {/* (One pause, top left, on every practice screen: a stray tap never ends a drill.) */}
+        {!done && (
+          <button
+            type="button"
+            aria-label="Pause"
+            className="-ml-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-border text-foreground"
+            onClick={() => {
+              if (stage === "rep" || stage === "seen") stand();
+              setMenu(true);
+            }}
+          >
+            <Pause className="h-5 w-5" />
+          </button>
+        )}
+        <div className="min-w-0 flex-1">
           <div className="font-display text-[1.35rem] uppercase leading-none">{setup.name}</div>
           <div className="mt-1 text-[14px] leading-snug text-muted-foreground">{setup.how}</div>
           {setup.reps.length > 1 && (
@@ -206,9 +225,6 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
             </div>
           )}
         </div>
-        <button type="button" aria-label="Leave the drill" className="-mr-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground" onClick={onQuit}>
-          <X className="h-5 w-5" />
-        </button>
       </header>
       {stage === "seen" && last !== undefined && (
         <div className={`pointer-events-none absolute inset-x-0 flex justify-center ${drill === "hands" ? "top-[58%]" : "top-[17%]"}`} role="status">
@@ -224,11 +240,21 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
               Done
             </button>
           </div>
-        ) : stage === "away" ? (
+        ) : stage === "away" || menu ? (
           <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border-2 border-border bg-background/90 p-5">
             <div className="font-display text-3xl">Paused</div>
-            <button type="button" className="rx-cta" onClick={begin}>
+            <button
+              type="button"
+              className="rx-cta"
+              onClick={() => {
+                setMenu(false);
+                if (stage === "away") begin();
+              }}
+            >
               Go on
+            </button>
+            <button type="button" className="h-12 w-full rounded-xl border-2 border-border bg-surface text-[15px] font-semibold" onClick={onQuit}>
+              Leave game
             </button>
           </div>
         ) : stage === "ready" ? (

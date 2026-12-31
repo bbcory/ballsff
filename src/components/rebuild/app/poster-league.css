@@ -32,6 +32,8 @@ html[data-poster] .ps-player .ps-legend i.bg-primary { background: var(--primary
 
 /* The step's gold button stays clean: above the shade that rises from the bottom bar, below sheets. */
 html[data-poster] .rx-shell .ps-go { z-index: 45; }
+/* (The step's button clears the tab bar: at 4.25rem it sat on the bar's top edge.) */
+html[data-poster] .rx-shell .ps-go { bottom: calc(4.75rem + var(--safe-bottom, 0px)); }
 
 /* The "?" on paper and on a sticker is ink, not the pale of the night around it. */
 html[data-poster] .rx-shell :is(.rb-sec-h h2, .ps-small, .ps-paper, .rb-board) [aria-label^="What is"] > span { border-color: var(--ps-ink); color: var(--ps-ink); }

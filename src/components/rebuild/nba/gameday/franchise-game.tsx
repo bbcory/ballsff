@@ -3,6 +3,7 @@
  * them on the same screen as every other game, and the real 48-minute result is booked (lib/rebuild/nba/play/
  * franchise.ts has the rules). Leaving at any point hands the rest to your bench; the game can't be replayed.
  */
+import type { Earlier } from "./half";
 import { AfterShow, Lines } from "./after-show";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NbaSave } from "@/lib/rebuild/nba/save";
@@ -40,7 +41,7 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
     if (ref.current) return;
     const g = userGameToday(save);
     let ok = false;
-    update((s) => void (ok = startPlayed(s)));
+    update((s) => void (ok = startPlayed(s, arcadeOn())));
     if (!g || !ok) return onClose();
     const prefs = readHoopPrefs();
     const lv = LEVEL_EASE[prefs.level];
@@ -92,6 +93,11 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
       kits: kits.current,
       quiet: true,
       alone: true,
+      // (What the bench did before he came on, so halftime's numbers are the whole half.)
+      before: () =>
+        game.live.sim.sides.map((s) =>
+          s.st.map((r, i) => ({ id: s.inp.pl[i]!.id, n: s.inp.pl[i]!.n, pts: r[BX.pts]!, fgm: r[BX.fgm]!, fga: r[BX.fga]!, tpm: r[BX.tpm]!, tpa: r[BX.tpa]!, orb: r[BX.orb]!, drb: r[BX.drb]!, ast: r[BX.ast]!, stl: r[BX.stl]!, blk: r[BX.blk]! })),
+        ) as [Earlier[], Earlier[]],
       // (The engine has only carried it to his first stretch: nobody has seen its tip.)
       opening: game.carried && game.carried.from[0] + game.carried.from[1] === 0 && !game.begun && booked.current === null ? { key: `${save.seed}:${game.g.id}`, quarter: 720 } : undefined,
       note: "Franchise game",

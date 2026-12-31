@@ -7,7 +7,7 @@ const [N, share, starter] = [Number(process.argv[2] ?? 6), Number(process.argv[3
 const T: Record<string, number> = {};
 const add = (k: string, v = 1) => (T[k] = (T[k] ?? 0) + v);
 for (let seed = 1; seed <= N; seed++) {
-  const g = new CareerGame(askFor("full", seed, { role: { starter, share } }), { arcade: true, shifts: true, flow: true, plays: true, stunts: true });
+  const g = new CareerGame(askFor("full", seed, { role: { starter, share } }), { arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true });
   add("plan", g.coach!.minutes());
   const rng = makeRng(seed);
   while (g.carry()) {

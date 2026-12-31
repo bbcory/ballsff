@@ -6,6 +6,7 @@
  * own light and whether the ball has been taken back. A save is the park game's own: the score, who has the ball and
  * which seats are people. Loading it costs the possession, never the score.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { READ, type Cue } from "@/lib/rebuild/nba/play/arcade";
 import { IDEAL, LIFT, perfectHalf, SHOT, shotRating } from "@/lib/rebuild/nba/play/shot";
 import { GuestLink, HostLink, type Snap } from "@/lib/rebuild/nba/play/net";
@@ -251,6 +252,8 @@ export class SquadCopy implements LinkCopy {
   /** Early shots: begun here, then what the host's word made of each (it stood, taken back, another kind), and release marks moved. */
   readonly earlyN = { begun: 0, stood: 0, back: 0, other: 0, moved: 0, why: [] as string[], arms: 0, armStood: 0, armBack: 0, armOther: 0 };
   private want: [number, number] = [0, 0];
+  /** This phone's own stick as it goes to the game, on the phone that runs it too (there `want` stays still). */
+  private thumb: [number, number] = [0, 0];
   private off: [number, number] = [0, 0];
   private ball: [number, number] = [0, 0];
   private trip = 0.2;
@@ -269,6 +272,28 @@ export class SquadCopy implements LinkCopy {
     if (this.sim.career && mine) this.sim.career.id = mine.id;
     this.link = new GuestLink(this.sim, 0, true);
     this.buttons = new EarlyButtons(this.sim);
+    if (arcadeOn()) this.pickByStick();
+  }
+  /**
+   * PASS goes to the man the passer's stick means, and this copy never gets a stick: asked here, `passTarget` named the best look, so the
+   * ring (thumb-help.tsx) and the early arm were on one man while the game threw to another. Asked about this seat's own man, the copy is
+   * lent his stick for the answer. Picture only: the copy never steps, and nothing more goes over the line.
+   */
+  private pickByStick() {
+    const sim = this.sim;
+    const pick = sim.passTarget.bind(sim);
+    sim.passTarget = (e) => {
+      if (e !== this.man()) return pick(e);
+      const s = e.side;
+      const was = [sim.sx[s], sim.sy[s], sim.human[s]] as const;
+      [sim.sx[s], sim.sy[s], sim.human[s]] = [this.thumb[0], this.thumb[1], true];
+      const to = pick(e);
+      [sim.sx[s], sim.sy[s], sim.human[s]] = was;
+      return to;
+    };
+  }
+  point(dx: number, dy: number) {
+    this.thumb = [dx, dy];
   }
   /** This seat's man. */
   man(): Ent | null {

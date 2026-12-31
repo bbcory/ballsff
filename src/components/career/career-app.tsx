@@ -1,7 +1,7 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { longAgo, noteSeen, STALE_GAME } from "@/lib/back-after";
-import { AWAY, previously, proRecord } from "@/lib/career/previously";
+import { AWAY, previously, recordFor } from "@/lib/career/previously";
 import { takeVisit } from "@/components/use-one-popup";
 import { Previously } from "./previously";
 import { decideFor } from "@/lib/career/decide";
@@ -46,7 +46,7 @@ import { Farewell } from "./farewell";
 import { SeasonPage } from "./season-page";
 import { recapOf, shutRecap } from "@/lib/career/recap";
 import { ArcadePlace, useArcade } from "./arcade-place";
-import { Figure, FiguresOff } from "./figure";
+import { Figure, FiguresOff, FiguresStill } from "./figure";
 import { HisFigure } from "./his-figure";
 import { GameShell } from "./game-shell";
 import { ArcadeHome } from "./home";
@@ -301,7 +301,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         stage: now.stage,
         when: now.when,
         team: now.team?.name ?? null,
-        record: kit.world.history(save.world).find((l) => l.season === now.season && l.stage === now.stage)?.record ?? (now.stage === "pro" ? proRecord(save.world) : ""),
+        record: recordFor(kit.world.history(save.world), now, save.world),
         last: save.story.last,
         from: front && front.name && /^(scene|text|call)$/.test(front.kind) ? front.name : undefined,
         next: now.todos[0],
@@ -530,7 +530,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </div>
       </header>
 
+      {/* (Battery: under the City and any other full screen he stands still and is not drawn. Taking him down over the City made coming home a second slower and freed nothing one could measure.) */}
       <FiguresOff.Provider value={!!game || !!drill || todo?.kind === "drill" || todo?.kind === "combine"}>
+      <FiguresStill.Provider value={!!arcade && (city || !!todo || !!after || !!night || !!recap || !!bye || !!ride || reading || arriving)}>
       <main key={view} className="rx-main">
         {view === "home" && arcade && (
           <ArcadeHome
@@ -634,6 +636,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         {view === "season" && <SeasonTab kit={kit} save={save} onDraft={kit.world.draftNight(save.world) ? () => setDraft(true) : undefined} onGuy={guyAct} />}
         {view === "legacy" && <LegacyTab kit={kit} save={save} colors={colors} onGuy={guyAct} />}
       </main>
+      </FiguresStill.Provider>
       </FiguresOff.Provider>
       <Dock label="Career" value={view} items={TABS} onPick={go} />
 

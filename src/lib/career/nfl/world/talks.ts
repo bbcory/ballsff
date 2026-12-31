@@ -6,6 +6,7 @@ import { needAt } from "@/lib/rebuild/trade";
 import type { RebuildSave } from "@/lib/rebuild/season";
 import type { Player } from "@/lib/rebuild/types";
 import type { CareerPlayer } from "../../contract";
+import { agentReadOn } from "../../talks";
 import type { Act, Club, Facts, Rules } from "../../talks";
 import { belongs, faOffers, leagueMe, resignOffer, standsAt, lateNow } from "./pro";
 import { lateMoney } from "../../late";
@@ -97,6 +98,7 @@ export function talkOf(
   const ids = [...own, ...calls, ...more];
   return {
     facts: {
+      ...(agentReadOn() ? { scout: w.pre?.agent === "steady" ? ("close" as const) : ("rough" as const) } : {}),
       seed: (w.seed ^ (season * 7919)) >>> 0,
       price: Math.max(talkMin(me.exp, capScale(save.cap)), price),
       share: price >= 20_000 ? 0.6 : price >= 8_000 ? 0.45 : price >= 3_000 ? 0.25 : 0.05,

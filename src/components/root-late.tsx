@@ -22,6 +22,7 @@ import { introRunning, useIntro } from "@/lib/app-intro";
 import { ActivityTracker } from "@/lib/activity";
 import { giftBoxQuery } from "@/lib/gift-box-query";
 import { releaseLateEvents } from "@/lib/late-events";
+import { joinSwitches, takeSwitchLine } from "@/lib/switches";
 import { SHARE_EVENT } from "@/components/chat/share-button";
 import { WhatsNewPopup } from "@/components/whats-new/whats-new-popup";
 import { CardsIntroGate } from "@/components/cards/cards-intro-gate";
@@ -91,6 +92,15 @@ export default function RootLateParts() {
 function Parts() {
   // Parents' effects run after their children's: every listener below is in place by now.
   useEffect(() => { releaseLateEvents(); }, []);
+  // (New look: the two sports' Sound and Vibration became one; said once to whoever had something off.)
+  useEffect(() => {
+    joinSwitches();
+    const t = window.setTimeout(() => {
+      const line = takeSwitchLine();
+      if (line) void import("sonner").then(({ toast }) => toast(line, { duration: 9000 }));
+    }, 2500);
+    return () => window.clearTimeout(t);
+  }, []);
   // Pop-ups wait until the first-time welcome is over.
   const quiet = introRunning(useIntro());
   return (

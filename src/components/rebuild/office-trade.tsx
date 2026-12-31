@@ -20,7 +20,9 @@ import { closeness, evaluate, executeTrade, findOffersFor, GM_LABEL, GM_NOTE, gm
 import { reasonsFor } from "@/lib/rebuild/trade-why";
 import type { Pos } from "@/lib/rebuild/types";
 import { dealOffer, decodeDeal, encodeDeal, sameAsset, toggleAsset, type Deal } from "./deal";
-import { Chips, Segmented, TeamMark } from "./kit";
+import { pickWord, tradeAsk } from "@/lib/rebuild/trade-ask";
+import { sure } from "./sure";
+import { Chips, Segmented, TeamMark, lastName } from "./kit";
 import { celebrate, Cta, Flag, Ghost, Plate, PlayerRow, SecLink, Section } from "./ui";
 import { stampOf } from "./use-save";
 
@@ -175,8 +177,10 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
             <div className="mt-4 space-y-2">
               <Cta
                 disabled={!verdict.accept || !offer}
-                onClick={() => {
+                onClick={async () => {
                   if (!offer) return;
+                  const word = (a: Asset) => (a.kind === "pick" ? pickWord(a.s, save.season, a.r) : lastName(save.players.find((p) => p.id === a.id)?.n ?? "him"));
+                  if (!(await sure(() => tradeAsk(offer.give.map(word), offer.get.map(word)), "Trade"))) return;
                   const got = offer.get.map((a) => assetName(save, a)).join(", ");
                   let ok = false;
                   update((s) => {

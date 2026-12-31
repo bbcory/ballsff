@@ -404,6 +404,7 @@ function FriendsGame({
       : gym
       ? {
           ...gym,
+          ...(go.pass ? { pass: 1 as const } : {}),
           // Everybody as himself here too: his own player in the place his phone has in the five.
           squad: gym.squad.map((p) => {
             const k = gym.seats.findIndex((at) => gym.squad[at] === p);
@@ -418,6 +419,7 @@ function FriendsGame({
             .map(named),
           seats,
           foe: go.foe,
+          ...(go.pass ? { pass: 1 as const } : {}),
           ...(to ? { to } : {}),
           ...(away ? { away: { squad: away, seats: theirs } } : {}),
         };
@@ -530,6 +532,7 @@ function FriendsGame({
             : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
       },
       // The game can't be paused for one of three: every drawn frame moves the link on.
+      alone: false,
       frame: () => phone.tick(performance.now()),
       over: (
         <FriendsHud

@@ -5,6 +5,7 @@
  * (world/sim.ts), so a simmed game and a played one are counted the same way.
  * Pure.
  */
+import { bumpsOn, CAREER_NBA } from "@/lib/injuries-more";
 import { aimMet } from "../../aim";
 import type { GameResult, GrowthEvent, Level } from "../../contract";
 import { makeRng, mixSeed } from "@/lib/games/rng";
@@ -98,7 +99,7 @@ export function finish(game: CareerGame): GameResult {
   };
   // The same odds of getting hurt as a simmed game: minutes, wear and age.
   const rng = makeRng(mixSeed(ask.seed, "after"));
-  if (stats.min > 0 && rng.next() < (min48 / 36) * 0.014 * (1 + ask.player.wear / 70) * (ask.player.age >= 32 ? 1.4 : 1)) {
+  if (stats.min > 0 && rng.next() < (min48 / 36) * 0.014 * (1 + ask.player.wear / 70) * (ask.player.age >= 32 ? 1.4 : 1) * (bumpsOn(ask) ? CAREER_NBA : 1)) {
     const inj = rollInjury(rng);
     out.injury = { what: inj.t, weeks: Math.min(40, Math.max(1, Math.round(inj.d / 7))) };
   }

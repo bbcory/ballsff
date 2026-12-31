@@ -217,7 +217,7 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
           </div>
         </div>
         {/* (A rookie deal says why in the offer's own note.) */}
-        {!rookie && <div className="mt-3">{agentLine(table.hand.say)}</div>}
+        {!rookie && <div className="mt-3">{agentLine(open.heard ?? table.hand.say)}</div>}
         <div className="mt-4 grid gap-2.5">
           <button type="button" onClick={() => act({ do: "take", t: open.t })} className={main}>
             {rookie ? "Sign" : "Take it"}

@@ -68,7 +68,7 @@ for (let seed = 1; seed <= Number(N); seed++) {
     let r: any;
     if (w === "sim") r = simGame(ask);
     else {
-      const g = new CareerGame(ask, { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true, ...(process.env["GUARD"] ? { guard: true, read: true } : {}) } as any), rng = makeRng(seed + 5);
+      const g = new CareerGame(ask, { ease: 0.3, cpu: 0, arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true, ...(process.env["GUARD"] ? { guard: true, read: true } : {}) } as any), rng = makeRng(seed + 5);
       const own = { poor: 0.25, average: 0.6, moments: 0.6, good: 0.9 }[w];
       while (g.carry()) {
         const h = g.hoop as any, t: any = w === "beginner" ? new Beginner(h, rng) : w === "stands" ? new Beginner(h, rng, 150) : w === "stands3" ? new Beginner(h, rng, 90) : own !== undefined ? new Thumb(h, rng, own) : w === "waits" ? new Waits(h, h.career.team, new WholeThumb(h, h.career.team, rng, "sharp", "ordinary"), rng) : new WholeThumb(h, h.career.team, rng, (w === "slow" ? "slower" : w) as any, "ordinary");

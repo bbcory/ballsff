@@ -3,6 +3,8 @@
  * nothing. Field and ring colors are fixed (a canvas can't use the app's theme
  * tokens); jerseys use the two teams' own colors.
  */
+import type { Occasion } from "./occasion";
+import { called } from "@/lib/rebuild/called";
 import { againstWhite } from "@/lib/rebuild/team-colors";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { ABILITY } from "@/lib/rebuild/play/stars";
@@ -60,6 +62,9 @@ export interface Kit {
   own?: { c: string; name: string } | undefined;
   /** You're on defense: your colors (oc, oc2) go on the defense and the offense wears the white set. */
   swap?: boolean | undefined;
+  /** A rival, the play-offs or the title game (occasion.ts); `loud`: the other side is on third down of one. */
+  occasion?: Occasion | undefined;
+  loud?: boolean | undefined;
 }
 
 export interface Overlay {
@@ -918,7 +923,8 @@ const GOLD = "#ffd21f";
 /** A name tag; stars get a gold star and gold letters. */
 const nameTag = (c: CanvasRenderingContext2D, e: { p: { n: string }; ab: unknown }, x: number, y: number, size: number, bg?: string) => label(c, e.ab ? `★ ${last(e.p.n)}` : last(e.p.n), x, y, size, bg, e.ab ? GOLD : "#fff");
 
-const last = (n: string) => {
+const last = (n: string) => called(n, plainLast);
+const plainLast = (n: string) => {
   const parts = n.split(" ");
   const tail = parts[parts.length - 1] ?? n;
   return /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(tail) && parts.length > 2 ? (parts[parts.length - 2] as string) : tail;
@@ -1243,6 +1249,9 @@ export function kitForDefense(mine: { c: string; c2: string; nick: string; ab?: 
   const k = kitFor(mine, theirs, home);
   return { ...k, ez: mine?.c ?? k.ez, ezName: mine?.nick ?? "", own: { c: theirs?.c ?? "#7a1f1f", name: theirs?.nick ?? "" }, swap: true };
 }
+
+/** The same game with the ball in the other hands: what the stadium looks like then (its ends turn round; kitFor <-> kitForDefense). */
+export const turned = (k: Kit): Kit => (k.own ? { ...k, ez: k.own.c, ezName: k.own.name, own: { c: k.ez, name: k.ezName }, swap: !k.swap } : k);
 
 function clampN(x: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, x));

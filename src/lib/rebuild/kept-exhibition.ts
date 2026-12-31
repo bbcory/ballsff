@@ -45,8 +45,10 @@ export function dropKept(store: Store | null = phone()): void {
 /** After every change to the game: written down while it runs, gone once it has ended. */
 export function keepGame(save: RebuildSave, seed: number, team: number, opp: number, store: Store | null = phone(), now = Date.now()): void {
   const call = save.call;
+  // (The end clears the calls before this is read: no call means the game is over.)
+  if (!call) return dropKept(store);
   const g = call && save.schedule.find((x) => x.id === call.g);
-  if (!call || !g) return;
+  if (!g) return;
   if (g.hs != null) return dropKept(store);
   try {
     store?.setItem(KEPT_KEY, JSON.stringify({ v: 1, at: now, pack: REBUILD_PACK_VERSION, seed, team, opp, call } satisfies Kept));

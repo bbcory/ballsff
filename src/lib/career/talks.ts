@@ -4,9 +4,13 @@
  * reloading changes nothing. Money is in thousands of dollars.
  */
 import { dollars } from "./deal";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 
 /** The switch: on, a contract in the new look is talked over (football; basketball is not wired yet). */
 export const TALKS = { on: true };
+/** The agent is some use at the table (352): he says how far each club can go. New look only. */
+export const AGENT_READ = { on: true };
+export const agentReadOn = () => AGENT_READ.on && arcadeOn();
 
 export interface Terms {
   years: number;
@@ -61,6 +65,8 @@ export interface Facts {
   clubs: Club[];
   /** Who would call if somebody of theirs got hurt while he waited. */
   reserve?: Club[];
+  /** The agent's own word on each offer. `close`: the honest one, who is rarely far off. */
+  scout?: "close" | "rough";
 }
 export type Act =
   | { do: "take" | "turnDown"; t: number }
@@ -82,6 +88,8 @@ export interface Offer {
   note?: string;
   roundsLeft: number;
   suggested: Terms & { say: string };
+  /** What the agent has heard about how far they can go. */
+  heard?: string;
 }
 export interface Table {
   offers: Offer[];
@@ -266,6 +274,15 @@ function suggest(s: Seat, rules: Rules): Offer["suggested"] {
 const signedSay = (name: string, x: Terms) =>
   `Signed with ${name}: ${x.years} ${x.years === 1 ? "year" : "years"}, ${dollars(x.perYear)} a year, ${dollars(x.guaranteed)} guaranteed.`;
 
+/** What the agent has heard: their limit, give or take. The honest one is rarely out by more than a little. */
+function heardOf(f: Facts, rules: Rules, s: Seat): string {
+  if (s.final) return "That's their number now. Take it or leave it.";
+  const off = (hash(f.seed, "heard", s.club.t) - 0.5) * 2 * (f.scout === "close" ? 0.015 : 0.07);
+  const at = clamp(round(s.limit * (1 + off), rules.step), rules.min, rules.max);
+  if (at <= s.terms.perYear * 1.015) return f.scout === "close" ? "I've asked around. There's nothing more in it." : "I don't think there's more in it. I could be wrong.";
+  return f.scout === "close" ? `I've asked around. They can get to about ${dollars(at)} a year. I'd stop there.` : `My guess is they can get near ${dollars(at)} a year. Don't hold me to it.`;
+}
+
 /** The table as it stands after `acts`. The same facts, rules and acts give the same table. */
 export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
   let waited = f.waited;
@@ -433,6 +450,7 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
         : {}),
     roundsLeft: s.final ? 0 : Math.max(0, s.patience),
     suggested: suggest(s, rules),
+    ...(f.scout && rules.kind !== "rookie" ? { heard: heardOf(f, rules, s) } : {}),
   }));
   const ways: Table["ways"] =
     signed || offers.length

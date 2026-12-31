@@ -2,6 +2,7 @@
  * Rebuild NBA — the front door: your saves, and starting a new one (when to start, which team).
  * Rendered inside the Rebuild front page when the sport switch is on basketball.
  */
+import { listed } from "@/lib/rebuild/called";
 import { youthWord } from "@/lib/rebuild/nba/youth";
 import { setGoal } from "@/lib/rebuild/nba/people";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -20,7 +21,7 @@ import { freshSeed } from "@/lib/games/rng";
 import { newSave } from "@/lib/rebuild/nba/league";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { NBA_SLOTS } from "@/lib/rebuild/nba/save";
-import { deleteNbaSave, listNbaSaves, loadNbaPack, nbaSlotParam, writeNbaSave, type NbaSaveMeta } from "@/lib/rebuild/nba/store";
+import { deleteNbaSave, listNbaSaves, loadNewFranchisePack, nbaSlotParam, newBlocks, newFouls, writeNbaSave, type NbaSaveMeta } from "@/lib/rebuild/nba/store";
 import { fullName, money } from "@/lib/rebuild/nba/types";
 import "@/lib/rebuild/nba/wire";
 import { dayWords } from "@/lib/rebuild/day";
@@ -71,7 +72,7 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
   const [busy, setBusy] = useState(false);
   const reload = () => void listNbaSaves().then(setSaves).catch(() => setSaves(Array.from({ length: NBA_SLOTS }, () => null)));
   useEffect(reload, []);
-  useEffect(() => void loadNbaPack().then(setPack).catch(() => toast.error("The league data didn't load. Check your connection and try again.")), []);
+  useEffect(() => void loadNewFranchisePack().then(setPack).catch(() => toast.error("The league data didn't load. Check your connection and try again.")), []);
   const [begun, setBegun] = useState(false);
   useEffect(() => {
     if (!begin || begun || !saves) return;
@@ -118,7 +119,7 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
                           {start === "today" ? `${c.w}-${c.l} · ` : ""}
                           {c.top
                             .slice(0, 2)
-                            .map((p) => p.n.split(" ").slice(-1)[0])
+                            .map((p) => listed(p.n, (n) => n.split(" ").slice(-1)[0]!))
                             .join(", ")}
                         </span>
                       </span>
@@ -155,7 +156,7 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
                 ))}
               </div>
               <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
-                Payroll {money(chosen.payroll)}: {ZONE_NAME[zoneOf(chosen.payroll, lv)].toLowerCase()}{arcadeOn() && zoneOf(chosen.payroll, lv) === "apron2" ? ", the highest spending line, with the fewest moves allowed" : ""}. Coach: {pack.coaches[chosen.t]?.n}.
+                Payroll {money(chosen.payroll)}: {ZONE_NAME[zoneOf(chosen.payroll, lv)].toLowerCase()}{zoneOf(chosen.payroll, lv) === "apron2" ? ", the highest spending line, with the fewest moves allowed" : ""}. Coach: {pack.coaches[chosen.t]?.n}.
               </p>
               <NbCta
                 className="mt-4"
@@ -169,6 +170,8 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
                       setGoal(save);
                       if (youthWord()) save.youth = 1;
                     }
+                    if (newBlocks()) save.blk2 = 1;
+                    if (newFouls()) save.ft2 = 1;
                     writeNbaSave(save)
                       .then(() => open(step.slot))
                       .catch(() => {

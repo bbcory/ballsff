@@ -406,6 +406,8 @@ export interface Side {
 
 /** What the world hands the engine to start a game. */
 export interface GameAsk {
+  /** His career was made with more injuries (lib/injuries-more.ts). */
+  bumps?: true;
   /** Career: a night that isn't with his own club says which ("with the Oklahoma City Blue", "in Summer League"). */
   where?: string;
   /** A small line the story wants said in the game ("Sunny is in the corner"): once, early, never over the play. */
@@ -541,6 +543,8 @@ export interface GameResult {
    * his ratings and luck too. Growing follows it (math.ts `growFrom`).
    */
   hand?: { v: number; n: number };
+  /** Football, a defender's own downs: what he did in them, by the league's stat keys. The league's vote reads these by its own men's scale (rebuild/awards.ts OWN). */
+  own?: { pd: number; dint: number; tfl: number; sks: number; tk: number };
   /** Wear added, 0…10. */
   wear: number;
   injury?: { what: string; weeks: number };

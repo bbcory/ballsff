@@ -92,6 +92,14 @@ html[data-poster] :is(.rx-hub, .rx-shell, .rx-page) .rx-round { color: var(--ps-
 html[data-poster] :is(.rx-hub, .rx-shell) .rx-head .font-display { font-size: 1.7rem; letter-spacing: .03em; text-shadow: 0 3px 0 rgb(var(--ps-shade) / .45); }
 html[data-poster] :is(.rx-hub, .rx-shell) .rx-head .text-muted-foreground { color: var(--ps-on-page); font-size: .8125rem; font-weight: 600; }
 
+/* A long club's name is whole: a step smaller and on two lines if it must (the bar grows to hold it). */
+html[data-poster] .rx-shell .rx-head > div { height: auto; min-height: 3.4rem; padding-block: .15rem; }
+html[data-poster] .rx-shell .rx-head .truncate { overflow: visible; white-space: normal; }
+html[data-poster] .rx-shell .rx-head [data-long] { font-size: 1.3rem; line-height: .95; }
+
+/* The smallest phones: three choices with "Computer" among them stay inside the pill row. */
+@media (max-width: 359px) { html[data-poster] .rx-hub .rx-play-foot .rx-pills button { padding-inline: 0; letter-spacing: -.02em; } }
+
 /* Bottom bar. */
 html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav { background: linear-gradient(transparent, color-mix(in srgb, var(--ps-page) 90%, transparent) 45%, var(--ps-page) 80%); }
 html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav-bar { border: 3px solid var(--ps-line); background: var(--ps-paper); box-shadow: var(--ps-shadow); }

@@ -449,6 +449,11 @@ export interface SimOptions {
    */
   arcade?: ArcadeRules;
   /**
+   * PASS with the stick goes to the man it points at (the arcade rule `aim` does the same, and also changes the defense's switch).
+   * For two phones: on only when every phone in the game said it plays by it, so both always answer alike.
+   */
+  passAim?: boolean;
+  /**
    * The park game (src/lib/park/game): three on three at one basket, to 21. A whole game ("game") with `arcade`. Left out, nothing
    * about it exists.
    */
@@ -1221,7 +1226,7 @@ export class HoopSim {
     const sm = Math.hypot(sx, sy);
     const aim = sm > 0.3 && this.human[e.side];
     // (`aim`: by hand against the computer the man he points at gets it, openness only settles between two in line.)
-    const [wOpen, wFar, wCut] = aim && this.arc?.rules.aim ? [0.01, 0.0005, 0.05] : [0.12, 0.004, 0.45];
+    const [wOpen, wFar, wCut] = aim && (this.arc?.rules.aim || this.opts.passAim) ? [0.01, 0.0005, 0.05] : [0.12, 0.004, 0.45];
     let top = -99;
     let t: Ent | null = null;
     for (const m of this.ents) {

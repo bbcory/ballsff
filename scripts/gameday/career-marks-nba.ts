@@ -35,7 +35,7 @@ for (const pos of process.argv[2]!.split(",")) {
     for (const th of [0.2, 0.55, 0.9]) {
       const mark: number[] = [], n: number[] = [], grow: number[] = [], hand: number[] = [], asked: number[] = [];
       for (let i = 0; i < G; i++) {
-        const ask = use[i % use.length]!, g = new CareerGame({ ...ask, seed: ask.seed + Math.floor(i / use.length) * 7919 }, { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(i * 17 + 3);
+        const ask = use[i % use.length]!, g = new CareerGame({ ...ask, seed: ask.seed + Math.floor(i / use.length) * 7919 }, { ease: 0.3, cpu: 0, arcade: true, sharp: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(i * 17 + 3);
         while (g.carry()) { const t2 = new Thumb(g.hoop as any, rng, th); for (let q = 0; q < 32400; q++) { t2.press(); if (g.tick()) break; } g.settle(); }
         const res = g.result();
         mark.push(res.grade); if (res.hand) (hand.push(res.hand.v), asked.push(res.hand.n)); n.push(res.plays); grow.push(res.growth.reduce((a, x) => a + x.amount, 0));

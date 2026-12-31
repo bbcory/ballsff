@@ -80,7 +80,7 @@ export function Search({ sport, mode, team, onRoom, onStop }: { sport: RankedSpo
     let timer = 0;
     const ask = async () => {
       try {
-        const r = await gamedayFind({ data: { sport, mode, team } });
+        const r = await gamedayFind({ data: { sport, mode, team, can: ["pass"] } });
         miss = 0;
         id = r.id;
         if (!on) return void (r.status === "lobby" && gamedayLeave({ data: { id: r.id } }).catch(() => undefined));

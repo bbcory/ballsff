@@ -29,7 +29,7 @@ for (const [ki, kind] of ["fin", "sht", "ply", "def", "reb"].entries()) {
   const kits = [kit(12), kit(7)] as Any, court = new Court3D(cv, kits[0], kits[1]) as Any; court.resize(844, 390);
   const seed = num("seed", 1) + ki, at = [3, 1, 0, 2, 4][ki]!, us = ros(12), side = (t: number, roster: Any) => ({ name: data.teams[t].ab, ab: data.teams[t].ab, c: data.teams[t].c, c2: data.teams[t].c2, ovr: 78, roster });
   const { toGame } = (await import("@/lib/career/nba/engine/player")) as Any, player = me(at); us[at] = toGame(player);
-  const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player, us: side(12, us), them: side(7, ros(7)), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 } as Any, { ease: 0.3, cpu: 0, arcade: true } as Any), rng = makeRng(seed + 5);
+  const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player, us: side(12, us), them: side(7, ros(7)), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 } as Any, { ease: 0.3, cpu: 0, arcade: true, sharp: true } as Any), rng = makeRng(seed + 5);
   let left = num("min", 3) * 3600; const list = (out[kind] = [] as string[]);
   while (left > 0 && game.carry()) {
     const sim = game.hoop as Any, t = new Thumb(sim, rng, 0.8);

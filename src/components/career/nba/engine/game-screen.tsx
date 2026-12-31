@@ -4,6 +4,7 @@
  * buttons belonging to his one player, and the finished game is handed back as a GameResult.
  * Leaving before the end counts for nothing (the shared screen asks first).
  */
+import { called } from "@/lib/rebuild/called";
 import { AfterShow } from "@/components/rebuild/nba/gameday/after-show";
 import { letter } from "../../bits";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -95,11 +96,11 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   }, [ask]);
 
   // (Basketball's own Sound switch: no court may have been up yet to say it.)
-  useEffect(() => void (arcadeOn() && setGameSound(soundKept("hoops"))), []);
+  useEffect(() => setGameSound(soundKept("hoops")), []);
   useEffect(() => {
     if (ref.current) return;
     const lv = LEVEL_EASE[readHoopPrefs().level];
-    const fresh = () => new CareerGame(arcadeOn() ? theirWay(asThemselves(ask)) : ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, byFt: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), guard: guardOn(), read: readOn(), thief: 2 as const } : {}) });
+    const fresh = () => new CareerGame(arcadeOn() ? theirWay(asThemselves(ask)) : ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, byFt: true, sharp: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), guard: guardOn(), read: readOn(), thief: 2 as const } : {}) });
     // This game was being played when the app closed (or was left): on with it, as it was asked for then.
     const show = (game: CareerGame) => {
       ref.current = game;
@@ -509,7 +510,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   return <NbaPractice onClose={onQuit} online={{ ...shown, ...(aside ? { aside } : {}), ...(seenCut ? { cut: seenCut } : {}), waiting: () => (game.leaving && game.hoop ? { team: game.side, id: game.leaving.id } : null), over: card ?? hud ?? undefined, won: stage === "final" && !!result?.won }} />;
 }
 
-const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const surname = (n: string) => called(n, (x) => x.split(" ").slice(1).join(" ") || x);
 /** What the coach has in mind for the night, for the first card. */
 const planLine = (ask: GameScreenProps["ask"], plan: number) => `${ask.role.starter ? "Starting" : "Off the bench"}. The plan is about ${ask.role.mins ?? Math.round(plan)} minutes.`;
 
