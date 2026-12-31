@@ -230,7 +230,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   // (New offers rule: a stretch's offers as one count, then who pulled out, then his stars.)
   const night_: ReturnType<typeof sortNight> = offersNew() ? sortNight(notes) : { rest: notes };
   const team = now.team;
-  // (Contract talks: new look, behind their switch. Football only for now.)
+  // (Contract talks: new look, behind their switch.)
   const talks = CONTRACT_TALKS.on && arcade && todo?.kind === "contract" ? (kit.world.talks?.(save.world, p) ?? null) : null;
   const colors = { c: team?.c ?? "#2a2724", c2: team?.c2 ?? "#d9b45b", word: team?.ab ?? p.last };
   // (Off: what the new story still wants to ask waits until it is on again.)

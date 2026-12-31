@@ -7,6 +7,8 @@ import { CHAPTER_COACH } from "./state";
 import { EARN, earnedOf, earning, roleTonight, setRole, skipped } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { DAY, dateText, minSalary, twoWaySalary } from "@/lib/rebuild/nba/cba";
+import { talk, type Act } from "../../talks";
+import { makeRoom, talkable, talkOf } from "./talks";
 import { applyResult, available, standings } from "@/lib/rebuild/nba/league";
 import { applyOption, askScaleOn, contractOf, faDay, interest, optionCalls, priceFor, roleFor, talkState, teamBid, type Offer as Deal } from "@/lib/rebuild/nba/market";
 import { release, signPlayer, type SignWay } from "@/lib/rebuild/nba/office";
@@ -551,6 +553,7 @@ function sign(w: HoopsWorld, p: CareerPlayer, o: NonNullable<ProState["offers"]>
   pro.t = t;
   if (me.r) pro.r = me.r;
   delete pro.offers;
+  delete pro.talk;
   delete pro.asked;
   pro.waits = 0;
   save.team = t;
@@ -706,6 +709,27 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
   const save = w.lg;
   const pro = w.pro!;
   const me = man(w, p)!;
+  // Contract talks (lib/career/talks.ts): what he tapped is kept, and signing is whatever those taps made of the table.
+  if (todo === "p:talk" || todo === "p:talk-sign") {
+    if (todo === "p:talk") pro.talk = JSON.parse(input.option ?? "[]") as Act[];
+    const at = talkOf(w, p);
+    if (!at) return false;
+    const table = talk(at.facts, at.rules, at.acts);
+    if (todo === "p:talk") {
+      // (He turned down his own club's new deal: the summer goes on, as "Not now" did.)
+      if (pro.ph !== "deal" || table.offers.length || table.signed) return true;
+      delete pro.talk;
+      return proAct(w, p, "deal", { option: "no" }, log);
+    }
+    const deal = table.signed;
+    const mine = deal && talkable(pro).find((o) => o.t === deal.t);
+    if (!deal) return false;
+    delete pro.talk;
+    if (!mine) return proAct(w, p, "deal", { option: pro.ph === "deal" ? "no" : "wait" }, log);
+    pro.offers = [{ ...mine, first: deal.terms.perYear, years: deal.terms.years }];
+    if (pro.ph === "free" && mine.way !== "tw") makeRoom(w.lg, mine.t);
+    return proAct(w, p, "deal", { option: "0" }, log);
+  }
   if (todo.startsWith("drill:")) {
     pro.weekDone.drill = 1;
     trust(w, drillDone(w, log, input.score ?? autoScore(w, p, todo), "trainer") * 0.7);
@@ -818,6 +842,7 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
       } else if (o) extend(w, p, o, log);
       else if (input.option !== "no") return false;
       delete pro.offers;
+      delete pro.talk;
       summer(w, p, log);
       return true;
     }
@@ -841,6 +866,7 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
       return true;
     }
     if (input.option !== "wait") return false;
+    delete pro.talk;
     pro.waits++;
     if (save.phase === "off") {
       if (pro.waits > 3) {
