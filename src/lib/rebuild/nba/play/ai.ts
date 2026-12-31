@@ -462,7 +462,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       const r = rimDist(px, py) || 1;
       const far = r > 24 && h.pl.a.tp < 70 ? 2.2 : 0;
       // In the backcourt he waits for the ball out past the arc (pressure picks up full court).
-      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1) * (h === person ? 1 - keyed * 0.2 : 1) * crowds(sim, h) * (stopping(sim, d, h) ? STOPPER.gap : 1), 2.4, 6.5), press || comesOut(sim, h) ? 0 : r - 28);
+      const gap = Math.max(clamp((3.3 - (d.pl.a.pdf - 70) * 0.022 + far + (hr < 9 ? -0.8 : 0)) * (press ? 0.74 : 1) * (h === person ? 1 - keyed * 0.2 : 1) * crowds(sim, h) * (stopping(sim, d, h) ? STOPPER.gap : 1), stopping(sim, d, h) ? 2.4 : 2.6, 6.5), press || comesOut(sim, h) ? 0 : r - 28);
       d.tx = px + ((CT.rimX - px) / r) * gap;
       d.ty = py + ((CT.rimY - py) / r) * gap;
       // Harder trial: dribbling straight into him can lose it (never while going round him or standing).
