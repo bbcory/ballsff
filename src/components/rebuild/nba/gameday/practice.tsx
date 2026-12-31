@@ -640,7 +640,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       return;
     }
     if (!who || !pack) return;
-    const rules = arcade ? { arcade: { ...(flowOn() ? { flow: true } : {}), ...(playsOn() ? { plays: true } : {}), ...(stuntsOn() ? { stunts: true } : {}), ...(guardOn() ? { guard: true } : {}), ...(readOn() ? { read: true } : {}) } } : {};
+    const rules = arcade ? { arcade: { aim: true, ...(flowOn() ? { flow: true } : {}), ...(playsOn() ? { plays: true } : {}), ...(stuntsOn() ? { stunts: true } : {}), ...(guardOn() ? { guard: true } : {}), ...(readOn() ? { read: true } : {}) } } : {};
     sim.current =
       mode === "half"
         ? new HoopSim({ seed: freshSeed(), off: fiveOf(pack, mine), def: fiveOf(pack, theirs), mode: "half", ...rules })

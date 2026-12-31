@@ -153,7 +153,7 @@ export class PlayedGame {
       ...(this.opts.ease === undefined ? {} : { ease: this.opts.ease }),
       ...(this.opts.lift === undefined ? {} : { lift: this.opts.lift }),
       ...(this.opts.arcade ? { lateWise: true } : {}),
-      ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}), ...(this.opts.guard ? { guard: true } : {}) } } : {}),
+      ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, aim: true, ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}), ...(this.opts.guard ? { guard: true } : {}) } } : {}),
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
     });
     this.mark9 = { key: `${keyOf(this.hoop)}:false`, trips: this.hoop.trips, off: this.hoop.offTeam, score: [...score] };
