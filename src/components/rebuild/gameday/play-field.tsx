@@ -1624,8 +1624,7 @@ export function PlayField({
           <span className="jump-slam jp-result bg-foreground font-display text-[3.2rem] uppercase leading-none text-background">{ko.text}</span>
         </div>
       )}
-      {/* (Two phones: the next down comes when both are ready for it, so a replay could never be watched to its end: no button.) */}
-      {canReplay && phase === "done" && !locked && !(human && arcadeOn()) && (
+      {canReplay && phase === "done" && !locked && (
         <button
           type="button"
           onClick={() => {
@@ -1634,7 +1633,8 @@ export function PlayField({
               setReplaying(false);
             } else {
               // A knockout is watched from just before the hit, not from the snap.
-              plan.current = arcadeOn() ? (tape.current?.plan() ?? null) : null;
+              // (Two phones: as it always was there.)
+              plan.current = arcadeOn() && !human ? (tape.current?.plan() ?? null) : null;
               planAt.current = plan.current?.from ?? 0;
               replayAt.current = plan.current ? tape.current!.frameAt(planAt.current) : Math.max(0, (tape.current?.koAt ?? 0) - 55);
               setReplaying(true);
