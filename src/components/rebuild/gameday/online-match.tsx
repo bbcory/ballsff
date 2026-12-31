@@ -629,9 +629,9 @@ export function OnlineMatch({
             </div>
           ) : stage === "result" && last ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
-              <ResultBanner r={last.r} def={last.def} two={last.two} />
-              {last.mine && <span className="jp-first-down">Your play</span>}
-              {!(last.two && last.r.td) && <span className="jp-chip">{last.r.note}</span>}
+              <ResultBanner r={last.r} def={last.def} two={last.two} tail={[last.mine ? "Your play" : "", last.two && last.r.td ? "" : last.r.note].filter(Boolean).join(" · ")} />
+              {!arcadeOn() && last.mine && <span className="jp-first-down">Your play</span>}
+              {!arcadeOn() && !(last.two && last.r.td) && <span className="jp-chip">{last.r.note}</span>}
             </div>
           ) : (
             <div className="mt-2 flex flex-col items-center gap-1">

@@ -3,6 +3,7 @@
  * second stops the bar (power). What the two numbers do is decided by
  * lib/rebuild/play/kick.ts; this only collects them.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useRef, useState } from "react";
 
 import { haptic } from "@/lib/haptics";
@@ -332,7 +333,14 @@ export function KickMeter({
   return (
     <div className={`fixed inset-0 z-[60] flex flex-col justify-end p-4 ${wide ? "items-end pr-[calc(1rem+var(--side-r,0px))]" : "items-center"} pb-[calc(1rem+var(--safe-bottom,0px))] ${has3d ? "bg-background" : "bg-background/80"}`} style={{ touchAction: "none" }}>
       {has3d && <canvas ref={gl} className="absolute inset-0 block h-full w-full" />}
-      {call && (
+      {call && arcadeOn() && (
+        <div className="pointer-events-none absolute inset-x-0 top-[46px] flex justify-center">
+          <div className="jp-strip">
+            <span className="jp-strip-word bg-foreground font-display uppercase text-background">{call}</span>
+          </div>
+        </div>
+      )}
+      {call && !arcadeOn() && (
         <div className={`pointer-events-none absolute inset-x-0 flex justify-center ${byHand ? "bottom-[calc(1rem+var(--safe-bottom,0px))]" : "top-[22%]"}`}>
           <span className="animate-in zoom-in-75 fade-in rounded-2xl bg-background/85 px-5 py-2 font-display text-4xl duration-200">{call}</span>
         </div>
