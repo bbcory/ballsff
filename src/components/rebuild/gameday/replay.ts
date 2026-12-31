@@ -5,6 +5,7 @@
  * or changed.
  */
 import type { Ent, PlaySim } from "@/lib/rebuild/play/sim";
+import { planFor, type Plan } from "./replay-plan";
 
 interface Frame {
   /** x, y, vx, vy, dir per player, in sim.ents order. */
@@ -19,6 +20,9 @@ interface Frame {
 export class Tape {
   frames: Frame[] = [];
   private after = 0;
+  /** When each picture was taken, seconds after the first: a phone draws thirty of them a second or sixty. */
+  private times: number[] = [];
+  private long = 0;
   constructor(readonly sim: PlaySim) {}
 
   /** Call once per drawn frame. Stops a moment after the whistle. */
@@ -32,11 +36,28 @@ export class Tape {
     const n = new Float32Array(s.ents.length * 5);
     s.ents.forEach((e, i) => n.set([e.x, e.y, e.vx, e.vy, e.dir], i * 5));
     if (events.some((e) => e.startsWith("ko:"))) this.koAt = this.frames.length;
+    this.long += this.frames.length ? dt : 0;
+    this.times.push(this.long);
     this.frames.push({ n, pose: s.ents.map((e) => e.pose), ball: { ...s.ball, air: s.ball.air ? { ...s.ball.air } : null }, phase: s.phase, done: !!s.result, events: events.filter((e) => e !== "switch") });
   }
 
   /** The picture the knockout is on (−1 = there wasn't one). */
   koAt = -1;
+
+  /** New look: what is shown of it and how fast (replay-plan.ts). Made when it is asked for. */
+  plan(): Plan {
+    return planFor(this.frames.map((f, i) => ({ at: this.times[i]!, phase: f.phase, y: f.ball.y })), this.koAt >= 0 ? this.times[this.koAt]! : null);
+  }
+  /** The picture that was on at that second. */
+  frameAt(at: number): number {
+    let [a, b] = [0, this.times.length - 1];
+    while (a < b) {
+      const m = (a + b + 1) >> 1;
+      if (this.times[m]! <= at) a = m;
+      else b = m - 1;
+    }
+    return a;
+  }
 
   /** Worth a second look? */
   get big(): boolean {

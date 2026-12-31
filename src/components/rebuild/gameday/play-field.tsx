@@ -37,6 +37,7 @@ import { AIM_KEY, camPref, movesPref, type TapThrow } from "./prefs";
 import { rushFor, SwipeReader, type Swipe } from "./swipe";
 import type { drawOverlay3d } from "./overlay3d";
 import { Tape } from "./replay";
+import type { Plan } from "./replay-plan";
 import { isPaused, isSideways, localDelta, localXY } from "./sideways";
 import type { CamWant, HeadLook, Stage } from "./stage3d";
 import { footballShow, MOVES } from "./pregame/football-show";
@@ -487,6 +488,9 @@ export function PlayField({
   /** The tape of this down, and where a replay of it has got to (null = not replaying). */
   const tape = useRef<Tape | null>(null);
   const replayAt = useRef<number | null>(null);
+  const plan = useRef<Plan | null>(null);
+  /** Where in the tape it is (seconds), while there is a plan. */
+  const planAt = useRef(0);
   const [canReplay, setCanReplay] = useState(false);
   const canReplayRef = useRef(false);
   const [replaying, setReplaying] = useState(false);
@@ -1057,18 +1061,21 @@ export function PlayField({
       if (o3 && over.current && tp && replayAt.current !== null) {
         // Instant replay: the tape at half speed from a low side angle that swings as the play develops.
         const at0 = replayAt.current;
-        const at1 = at0 + dt * 60 * 0.5;
+        // (New look: from just before the throw or the hole, a long way quickly, eight seconds at most. replay-plan.ts.)
+        const pl = plan.current, rate = pl ? pl.rate(planAt.current) : 0.5;
+        if (pl && !isPaused()) planAt.current += dt * rate;
+        const at1 = pl ? tp.frameAt(planAt.current) : at0 + dt * 60 * 0.5;
         replayAt.current = at1;
         const shown = tp.view(at1);
         for (let i = Math.floor(at0) + 1; i <= Math.floor(at1) && i < tp.frames.length; i++) o3.events(shown, tp.frames[i]?.events ?? []);
-        const k = at1 / tp.frames.length;
+        const k = pl ? Math.min(1, (planAt.current - pl.from) / Math.max(0.1, pl.to - pl.from)) : at1 / tp.frames.length;
         const low = tp.koAt >= 0;
         o3.aim({ fx: shown.ball.x, fy: shown.ball.y, back: low ? 6.5 : 11, height: low ? 1.7 : 4.2, ahead: 0, flip: onD, lift: 0, speed: 5, orbit: 1.15 - k * 0.9 }, dt, camSim.current !== shown);
         camSim.current = shown;
         const ov = { clock: fx.current.clock, shake: 0, toGo, side: "d" as const };
-        o3.frame(shown, kit, ov, dt * 0.5);
+        o3.frame(shown, kit, ov, dt * rate);
         over.current(c, o3, v.w, v.h, shown, kit, ov);
-        if (at1 >= tp.frames.length + 20) {
+        if (pl ? planAt.current >= pl.to + 0.15 : at1 >= tp.frames.length + 20) {
           replayAt.current = null;
           setReplaying(false);
         }
@@ -1617,7 +1624,8 @@ export function PlayField({
           <span className="jump-slam jp-result bg-foreground font-display text-[3.2rem] uppercase leading-none text-background">{ko.text}</span>
         </div>
       )}
-      {canReplay && phase === "done" && !locked && (
+      {/* (Two phones: the next down comes when both are ready for it, so a replay could never be watched to its end: no button.) */}
+      {canReplay && phase === "done" && !locked && !(human && arcadeOn()) && (
         <button
           type="button"
           onClick={() => {
@@ -1626,7 +1634,9 @@ export function PlayField({
               setReplaying(false);
             } else {
               // A knockout is watched from just before the hit, not from the snap.
-              replayAt.current = Math.max(0, (tape.current?.koAt ?? 0) - 55);
+              plan.current = arcadeOn() ? (tape.current?.plan() ?? null) : null;
+              planAt.current = plan.current?.from ?? 0;
+              replayAt.current = plan.current ? tape.current!.frameAt(planAt.current) : Math.max(0, (tape.current?.koAt ?? 0) - 55);
               setReplaying(true);
             }
           }}
