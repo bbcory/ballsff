@@ -6,6 +6,8 @@ import { aiDepth, youthWord } from "@/lib/rebuild/youth";
 import { rosterOf } from "@/lib/rebuild/season";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { startSeasonGoals } from "@/lib/rebuild/owner";
+import { NOT_LOADED } from "@/lib/shown-error";
+import { said } from "@/lib/shown-toasts";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClock, Sparkles } from "lucide-react";
@@ -93,7 +95,7 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
   const [sort, setSort] = useState<Sort>("ovr");
   const [pick, setPick] = useState<number | null>(first ?? null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => void loadNewFranchisePack().then(setPack).catch((e: Error) => setErr(e.message)), []);
+  useEffect(() => void loadNewFranchisePack().then(setPack).catch((e: Error) => setErr((said(e.message, NOT_LOADED) as string))), []);
   const base = useMemo(() => (pack ? newSave(pack, 0, slot, 1) : null), [pack, slot]);
   const rows = useMemo(() => {
     if (!base) return [];

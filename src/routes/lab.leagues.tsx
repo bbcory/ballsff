@@ -1,3 +1,4 @@
+import { said } from "@/lib/shown-toasts";
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -155,7 +156,7 @@ function EspnImport({ onDone }: { onDone: (key: string) => void }) {
         const cred = withCookies ? { swid: swid.trim(), espnS2: s2.trim() } : {};
         void prev({ data: { provider: "espn", leagueId: val, ...cred } })
           .then((p) => setPreview({ ...p, provider: "espn", ...(withCookies ? { swid: swid.trim(), espnS2: s2.trim() } : {}) }))
-          .catch((e: Error) => { setErr(e.message); if (/private|cookies/i.test(e.message)) setCookies(true); })
+          .catch((e: Error) => { setErr((said(e.message) as string)); if (/private|cookies/i.test(e.message)) setCookies(true); })
           .finally(() => setBusy(false));
       }} className="grid gap-2">
         <div className="flex gap-2">
@@ -188,7 +189,7 @@ function MflImport({ onDone }: { onDone: (key: string) => void }) {
   const scoring = normalizeScoring({ ...DEFAULT_LAB_SCORING, ...(SCORING_PRESETS.find((s) => s.key === preset)?.scoring ?? {}) });
   return (
     <Card title="Connect MyFantasyLeague">
-      <form onSubmit={(e) => { e.preventDefault(); setBusy(true); setErr(null); void prev({ data: { provider: "mfl", leagueId: val, scoring } }).then((p) => setPreview({ ...p, provider: "mfl", scoring })).catch((e: Error) => setErr(e.message)).finally(() => setBusy(false)); }} className="grid gap-2">
+      <form onSubmit={(e) => { e.preventDefault(); setBusy(true); setErr(null); void prev({ data: { provider: "mfl", leagueId: val, scoring } }).then((p) => setPreview({ ...p, provider: "mfl", scoring })).catch((e: Error) => setErr((said(e.message) as string))).finally(() => setBusy(false)); }} className="grid gap-2">
         <div className="flex gap-2">
           <Input value={val} onChange={(e) => setVal(e.target.value)} placeholder="MFL league link or ID" className="h-11" />
           <button type="submit" disabled={busy || !val.trim()} className="h-11 shrink-0 rounded-xl bg-lab px-4 text-sm font-semibold text-lab-foreground disabled:opacity-50">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Find"}</button>

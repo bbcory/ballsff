@@ -1,3 +1,4 @@
+import { said } from "@/lib/shown-toasts";
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -60,7 +61,7 @@ function PlayPage() {
       setAnswers([]);
       void qc.invalidateQueries({ queryKey: ["mini"] });
     },
-    onError: (e: Error) => setProblem(e.message),
+    onError: (e: Error) => setProblem((said(e.message) as string)),
   });
 
   const submit = useMutation({

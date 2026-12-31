@@ -6,6 +6,7 @@ import { gameBack, gameStart } from "@/components/rebuild/start";
 import { leaveFirstPlay } from "@/lib/rebuild/first-play";
 import { soloStart } from "@/components/rebuild/start/plain";
 import { teamOf } from "./parts";
+import { said } from "@/lib/shown-toasts";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -69,7 +70,7 @@ export function useGameday({ sport: want, onSport, onTab }: { sport?: string | u
     try {
       setRoom({ room: await go(), resumed: false });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+      setError(e instanceof Error ? (said(e.message) as string) : "Something went wrong. Try again.");
     }
     setBusy(false);
   };
