@@ -133,10 +133,13 @@ describe("the stop on what the City with a friend can cost", () => {
   });
   it("lets two phones on a street and tells a third it is full", () => {
     const line = new PretendLine(makeRng(3), { ms: 75, lost: 0 });
-    const rooms = [0, 1, 2].map((k) => new ParkRoom({ wire: line.wire(k), code: "HOOPS", me: { id: `id${k}`, name: `P${k}` }, make: k === 0, foe: CITY_ROOM, most: CITY_LIMIT.phones }));
-    for (let now = 0; now < 4000; now += 100) {
+    const phone = (k: number) => new ParkRoom({ wire: line.wire(k), code: "HOOPS", me: { id: `id${k}`, name: `P${k}` }, make: k === 0, foe: CITY_ROOM, most: CITY_LIMIT.phones });
+    const rooms = [phone(0), phone(1)];
+    for (let now = 0; now < 7000; now += 100) {
+      // (The third comes once the two are in.)
+      if (now === 3000) rooms.push(phone(2));
       line.advance(now);
-      for (const r of rooms.slice(0, now < 2000 ? 2 : 3)) r.tick(now);
+      for (const r of rooms) r.tick(now);
     }
     expect(rooms.map((r) => r.state().at)).toEqual(["in", "in", "full"]);
   });
