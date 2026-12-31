@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: men22, version: next9, n: 1, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 68fe507b379fe0ad6cbb381688ed99e17416018c }
+          - { kind: next9, version: dry, n: 3, sha: e33659c8b983a86299db283097330c68023a00bb, sha2: 68fe507b379fe0ad6cbb381688ed99e17416018c }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -165,6 +165,33 @@ jobs:
           set +e
           R="$RUNNER_TEMP"
           bun tool/scripts/crash-rounds/men22.ts "$R/built/career" "$GITHUB_WORKSPACE/app/public" "$R/built/other" "$GITHUB_WORKSPACE/app2/public" "$R/shots/men22" 2>&1 | tee -a "$R/tour.log"
+      # next-9's bundle (sha = live, sha2 = new). n 1: starts on four streets, 5 each. n 2: memory walk and old saves. n 3: a game a sport, the assistant, a touchdown, the board upright.
+      - name: Next 9
+        if: matrix.kind == 'next9'
+        timeout-minutes: 75
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          VITE_CAREER_OPEN: "1"
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
+        run: |
+          set +e
+          T=tool/scripts/crash-rounds; R="$RUNNER_TEMP"
+          A="$R/built/career"; AP="$GITHUB_WORKSPACE/app/public"; B="$R/built/other"; BP="$GITHUB_WORKSPACE/app2/public"
+          if [ "${{ matrix.n }}" = 1 ]; then
+          for s in "hoops hoops nba" "gym hoops nba place=gym" "coral coral nfl" "field field nfl"; do set -- $s
+            FAST=1 SIDES="live|$A|$AP|$4;new|$B|$BP|$4" START=$2 SPORT=$3 TIMES=5 WARM=1 OUT="$R/shots/start-$1" bun $T/load-town.ts 2>&1 | grep -av "^frames\|^file " | sed "s/^SUMMARY /SUMMARY start-$1 /" | tee -a "$R/load.log"
+          done
+          elif [ "${{ matrix.n }}" = 2 ]; then
+          bun $T/oldsave.ts "$A" "$AP" "$B" "$BP" "$R/shots/old" 2>&1 | tee -a "$R/tour.log"
+          GOES=2 bun $T/memwalk.ts "$A" "$AP" "$B" "$BP" "$R/shots/walk" 2>&1 | tee -a "$R/street.log"
+          else
+          for s in nfl nba; do SPORTS="$s" bun $T/row.ts "$B" "$BP" "$R/shots/row-$s" 1 2>&1 | tee -a "$R/tour.log"; done
+          mkdir -p app2/scripts/gameday && cp $T/nine-hub.html $T/nine-hub.tsx app2/scripts/gameday/ && cp $T/vite.hub.config.ts $T/vite.play.config.ts app2/scripts/crash-rounds/
+          (cd app2 && for c in hub play; do bun --bun node_modules/vite/bin/vite.js build --config scripts/crash-rounds/vite.$c.config.ts --outDir "$R/built/$c" > "$R/build-$c.log" 2>&1 || tail -30 "$R/build-$c.log"; done)
+          bun $T/nine.ts "$R/built/hub" "$R/built/play" "$BP" "$R/shots/nine" 2>&1 | tee -a "$R/tour.log"
+          UPRIGHT=1 bun $T/board.ts "$B" "$BP" "$R/shots/board" 2>&1 | tee -a "$R/tour.log"
+          fi
       # An old save from live (sha) opened and played on the new one (sha2): a short look for a small update.
       - name: Old save
         if: matrix.kind == 'oldsave'
