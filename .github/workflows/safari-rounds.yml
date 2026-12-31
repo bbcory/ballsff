@@ -9,7 +9,7 @@ jobs:
   rounds:
     name: ${{ matrix.kind }} ${{ matrix.version }} ${{ matrix.n }}
     continue-on-error: true  # (never a red run: Cory gets an email for each; the result is printed by the Result step)
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os || 'macos-latest' }}
     timeout-minutes: ${{ matrix.kind == 'big' && 300 || 90 }}
     strategy:
       fail-fast: false
@@ -556,16 +556,36 @@ jobs:
         run: |
           set +e
           bun tool/scripts/crash-rounds/memwalk.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/mem" 2>&1 | tee "$RUNNER_TEMP/big-mem.log"
-      - name: Big - City first opening
+      - uses: actions/upload-artifact@v4
         if: always() && matrix.kind == 'big'
-        timeout-minutes: 20
+        with:
+          name: row-mem-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/big-mem.log
+            ${{ runner.temp }}/shots/mem
+          if-no-files-found: ignore
+      - name: Big - Old Gym starts
+        if: always() && (matrix.kind == 'big' || matrix.kind == 'rehearse')
+        timeout-minutes: 60
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
-          WARM: "1"
-          TIMES: "3"
+          REPS: ${{ matrix.kind == 'rehearse' && '1' || '3' }}
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
         run: |
           set +e
-          START=field bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/load" 2>&1 | tee "$RUNNER_TEMP/big-load.log"
+          (cd app && bun scripts/city/town-build.ts "$RUNNER_TEMP/town/a" > "$RUNNER_TEMP/build-town-a.log" 2>&1 || tail -30 "$RUNNER_TEMP/build-town-a.log")
+          (cd app2 && bun scripts/city/town-build.ts "$RUNNER_TEMP/town/b" > "$RUNNER_TEMP/build-town-b.log" 2>&1 || tail -30 "$RUNNER_TEMP/build-town-b.log")
+          mkdir -p "$RUNNER_TEMP/shots/gym"
+          bun tool/scripts/crash-rounds/gym-mac.ts "$RUNNER_TEMP/town/a" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/town/b" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/gym" 2>&1 | tee "$RUNNER_TEMP/big-gym.log"
+      - uses: actions/upload-artifact@v4
+        if: always() && (matrix.kind == 'big' || matrix.kind == 'rehearse')
+        with:
+          name: row-gym-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/big-gym.log
+            ${{ runner.temp }}/shots/gym
+          if-no-files-found: ignore
       - name: Big - half-played games
         if: always() && matrix.kind == 'big'
         timeout-minutes: 60
@@ -574,14 +594,36 @@ jobs:
         run: |
           set +e
           bun tool/scripts/crash-rounds/halfgame.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/half" 2>&1 | tee "$RUNNER_TEMP/big-half.log"
-      - name: Big - old saves
+      - uses: actions/upload-artifact@v4
         if: always() && matrix.kind == 'big'
-        timeout-minutes: 30
+        with:
+          name: row-half-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/big-half.log
+            ${{ runner.temp }}/shots/half
+          if-no-files-found: ignore
+      - name: Game starts
+        if: always() && (matrix.kind == 'gstart' || matrix.kind == 'big')
+        timeout-minutes: 90
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          VITE_CAREER_OPEN: "1"
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
         run: |
           set +e
-          bun tool/scripts/crash-rounds/oldsave.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/old" 2>&1 | tee "$RUNNER_TEMP/big-old.log"
+          R="$RUNNER_TEMP"
+          (cd app3 && sed -i '' 's/nfl: true/nfl: false/' src/lib/rebuild/start-load.ts && git diff --stat | tail -1 && grep -n "PORTIONS" src/lib/rebuild/start-load.ts | head -3)
+          for v in "app A" "app2 B" "app3 C"; do set -- $v; (cd $1 && mkdir -p scripts/crash-rounds && cp ../tool/scripts/crash-rounds/vite.*.config.ts scripts/crash-rounds/; [ -d node_modules ] || bun install --frozen-lockfile >/dev/null; bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$R/g/$2/career" > "$R/build-g$2.log" 2>&1 || tail -30 "$R/build-g$2.log"; bun --bun node_modules/vite/bin/vite.js build --config scripts/crash-rounds/vite.play.config.ts --outDir "$R/g/$2/play" >> "$R/build-g$2.log" 2>&1 || tail -30 "$R/build-g$2.log"); done
+          bun tool/scripts/crash-rounds/gamestarts.ts "$R/g/A" "$GITHUB_WORKSPACE/app/public" "$R/g/B" "$GITHUB_WORKSPACE/app2/public" "$R/g/C" "$GITHUB_WORKSPACE/app3/public" "$R/shots/gstart" 2>&1 | tee "$R/big-starts.log"
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.kind == 'big'
+        with:
+          name: row-game-starts-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/big-starts.log
+            ${{ runner.temp }}/shots/gstart
+          if-no-files-found: ignore
       - name: Big - first ten seconds
         if: always() && matrix.kind == 'big'
         timeout-minutes: 45
@@ -596,14 +638,48 @@ jobs:
           done
           bun tool/scripts/crash-rounds/edges.ts 5741 5742 "$RUNNER_TEMP/shots/edges" 1 2>&1 | tee "$RUNNER_TEMP/big-edges.log"
           pkill -f scripts/film/play.config.ts; exit 0
-      - name: Big - Hoops street turned
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.kind == 'big'
+        with:
+          name: row-ten-seconds-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/big-edges.log
+            ${{ runner.temp }}/shots/edges
+          if-no-files-found: ignore
+      - name: Big - City first opening
         if: always() && matrix.kind == 'big'
         timeout-minutes: 20
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          WARM: "1"
+          TIMES: "3"
         run: |
           set +e
-          bun tool/scripts/crash-rounds/turncity.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/turn" 2>&1 | tee "$RUNNER_TEMP/big-turn.log"
+          START=field bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/load" 2>&1 | tee "$RUNNER_TEMP/big-load.log"
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.kind == 'big'
+        with:
+          name: row-city-load-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/big-load.log
+            ${{ runner.temp }}/shots/load
+          if-no-files-found: ignore
+      - name: Big - old saves
+        if: always() && matrix.kind == 'big'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          bun tool/scripts/crash-rounds/oldsave.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/old" 2>&1 | tee "$RUNNER_TEMP/big-old.log"
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.kind == 'big'
+        with:
+          name: row-old-saves-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/big-old.log
+            ${{ runner.temp }}/shots/old
+          if-no-files-found: ignore
       - name: Big - sea rail on the skateboard
         if: always() && matrix.kind == 'big'
         timeout-minutes: 30
@@ -612,10 +688,35 @@ jobs:
         run: |
           set +e
           bun tool/scripts/crash-rounds/skate.ts "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/skate" 2>&1 | tee "$RUNNER_TEMP/big-skate.log"
-      - name: Big - kick ring
+      - uses: actions/upload-artifact@v4
         if: always() && matrix.kind == 'big'
+        with:
+          name: row-sea-rail-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/big-skate.log
+            ${{ runner.temp }}/shots/skate
+          if-no-files-found: ignore
+      - name: Big - Hoops street turned
+        if: always() && matrix.kind == 'big'
+        timeout-minutes: 20
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          bun tool/scripts/crash-rounds/turncity.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/turn" 2>&1 | tee "$RUNNER_TEMP/big-turn.log"
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.kind == 'big'
+        with:
+          name: row-turned-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/big-turn.log
+            ${{ runner.temp }}/shots/turn
+          if-no-files-found: ignore
+      - name: Big - kick ring
+        if: always() && (matrix.kind == 'big' || matrix.kind == 'rehearse')
         timeout-minutes: 30
         env:
+          GOES: ${{ matrix.kind == 'rehearse' && '1' || '6' }}
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
           set +e
@@ -631,20 +732,14 @@ jobs:
             pkill -f scripts/film/play.config.ts
           else echo "SUMMARY ring: not in this round"; fi
           exit 0
-      - name: Game starts
-        if: always() && (matrix.kind == 'gstart' || matrix.kind == 'big')
-        timeout-minutes: 90
-        env:
-          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
-          VITE_CAREER_OPEN: "1"
-          VITE_SUPABASE_URL: http://127.0.0.1:9
-          SUPABASE_URL: http://127.0.0.1:9
-        run: |
-          set +e
-          R="$RUNNER_TEMP"
-          (cd app3 && sed -i '' 's/nfl: true/nfl: false/' src/lib/rebuild/start-load.ts && git diff --stat | tail -1 && grep -n "PORTIONS" src/lib/rebuild/start-load.ts | head -3)
-          for v in "app A" "app2 B" "app3 C"; do set -- $v; (cd $1 && mkdir -p scripts/crash-rounds && cp ../tool/scripts/crash-rounds/vite.*.config.ts scripts/crash-rounds/; [ -d node_modules ] || bun install --frozen-lockfile >/dev/null; bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$R/g/$2/career" > "$R/build-g$2.log" 2>&1 || tail -30 "$R/build-g$2.log"; bun --bun node_modules/vite/bin/vite.js build --config scripts/crash-rounds/vite.play.config.ts --outDir "$R/g/$2/play" >> "$R/build-g$2.log" 2>&1 || tail -30 "$R/build-g$2.log"); done
-          bun tool/scripts/crash-rounds/gamestarts.ts "$R/g/A" "$GITHUB_WORKSPACE/app/public" "$R/g/B" "$GITHUB_WORKSPACE/app2/public" "$R/g/C" "$GITHUB_WORKSPACE/app3/public" "$R/shots/gstart" 2>&1 | tee "$R/big-starts.log"
+      - uses: actions/upload-artifact@v4
+        if: always() && (matrix.kind == 'big' || matrix.kind == 'rehearse')
+        with:
+          name: row-ring-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/big-ring.log
+            ${{ runner.temp }}/shots/ring
+          if-no-files-found: ignore
       - name: Result
         if: always()
         run: |

@@ -41,5 +41,5 @@ async function go(tag: string, port: string, kind: "ko" | "fg", seed: number) {
     console.log(`SUMMARY ring ${tag}: pull ${part(t0, t1)}; in the air ${part(t1, land)}; landing to next call ${part(land, t4)}; landing ${landed ? "seen" : "NOT seen, taken as 2.5 s"} ${((land - t1) / 1000).toFixed(1)} s after letting go; next call ${t3 ? ((t3 - t1) / 1000).toFixed(1) : "?"} s`);
   } catch (e: any) { console.log(`SUMMARY ring ${tag} FAILED: ${String(e.message).slice(0, 220)}`); } finally { await b.close().catch(() => undefined); }
 }
-for (let n = 1; n <= 6; n++) { const seed = n % 2 ? 3 : 5; await go(`ko before ${n}`, before!, "ko", seed); await go(`ko after ${n}`, after!, "ko", seed); }
-for (let n = 1; n <= 6; n++) await go(`fg before ${n}`, before!, "fg", 3);
+for (let n = 1; n <= Number(process.env["GOES"] || 6); n++) { const seed = n % 2 ? 3 : 5; await go(`ko before ${n}`, before!, "ko", seed); await go(`ko after ${n}`, after!, "ko", seed); }
+for (let n = 1; n <= Number(process.env["GOES"] || 6); n++) await go(`fg before ${n}`, before!, "fg", 3);
