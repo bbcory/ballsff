@@ -33,7 +33,7 @@ it("who starts by the end", { timeout: 1_500_000 }, () => {
   for (let n = done >> 1; n < 60 && Date.now() - t0 < 1_200_000; n++) {
     const pos = POS[[0, 2, 4][n % 3]!]!, base = structuredClone(baseOf(n));
     (base.world as A).seed += n * 977;
-    for (const stars of [3, 5]) for (const on of [true]) {
+    for (const stars of [3, 5]) for (const on of [false, true]) {
       WIN_JOB_NBA.on = on;
       let s = structuredClone(base) as CareerSave;
       const w = s.world as A, school = top[n % 10]!, notes: string[] = [];
