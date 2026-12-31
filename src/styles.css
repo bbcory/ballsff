@@ -3600,6 +3600,14 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .jp-grid[data-cols="5"] .jp-card-why { min-height: 47px; }
 
 /* A play: the drawing, its name, and why it's there. */
+/* New look: what a call means, a tap away (call-sheet.tsx). The wrapper takes the card's place in its row. */
+.jp-ask { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1; }
+.jp-ask > .jp-card { flex: 1; width: 100%; }
+.jp-ask-btn { position: absolute; right: 0; top: 0; z-index: 2; width: 44px; height: 44px; font-family: var(--font-display); font-size: 17px; color: #fff; background: radial-gradient(circle, rgb(8 10 14 / .85) 0 13px, transparent 14px); }
+.jp-ask-says { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px; overflow-y: auto; padding: 8px; text-align: left; background: rgb(8 10 14 / .96); color: #fff; }
+.jp-ask-says b { font-family: var(--font-display); font-size: 15px; font-weight: 400; }
+.jp-ask-says span { font-size: 12.5px; line-height: 1.25; }
+.jp-ask-says small { font-size: 11px; line-height: 1.2; opacity: .65; }
 .jp-card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; text-align: left; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); }
 .jp-card:active { background: var(--surface-2); }

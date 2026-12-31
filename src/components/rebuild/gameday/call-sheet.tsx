@@ -15,6 +15,8 @@ import { DEF_FORMS, type DefForm } from "@/lib/rebuild/formations";
 import { FRONTS } from "@/lib/rebuild/play/fronts";
 import { ALL_LOOKS, ALL_PLAYS, CATS, EXTRA_FORMS, fitsCat, FORM_PLAYS, FORMS, formOf, LOOK_NAME, type Cat, type DefLook, type FormId, type Play } from "@/lib/rebuild/play/design";
 import { downWord, spotWord } from "./calls";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { PLAIN, PLAIN_LOOK } from "@/lib/rebuild/play/plain";
 import { FormArt, LookArt, PlayArt } from "./play-art";
 import { localDelta } from "./sideways";
 import "@/components/rebuild/gameday/small";
@@ -41,8 +43,30 @@ function Seen({ k }: { k: number }) {
   );
 }
 
+/** New look: the small ? on a card. A tap says what the call means, in everyday words, without making it. */
+function Meaning({ name, plain, more, children }: { name: string; plain: string | undefined; more: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (!plain || !arcadeOn()) return <>{children}</>;
+  return (
+    <div className="jp-ask">
+      {children}
+      <button type="button" className="jp-ask-btn" aria-label={`What is ${name}?`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "×" : "?"}
+      </button>
+      {open && (
+        <button type="button" className="jp-ask-says" onClick={() => setOpen(false)}>
+          <b>{name}</b>
+          <span>{plain}</span>
+          <small>{more}</small>
+        </button>
+      )}
+    </div>
+  );
+}
+
 function PlayCard({ play, why, k, on, onPick, tag }: { play: Play; why?: string | undefined; k: number; on: boolean; onPick: () => void; tag: string }) {
   return (
+    <Meaning name={play.name} plain={PLAIN[play.id]} more={play.note}>
     <button type="button" className="jp-card" data-on={on || undefined} data-why={why ? true : undefined} onClick={onPick}>
       <span className="jp-card-art">
         <PlayArt play={play} className="h-full w-full" />
@@ -52,6 +76,7 @@ function PlayCard({ play, why, k, on, onPick, tag }: { play: Play; why?: string 
       <span className="jp-card-name">{play.name}</span>
       {why && <span className="jp-card-why">{why}</span>}
     </button>
+    </Meaning>
   );
 }
 
@@ -219,13 +244,15 @@ export function DefenseSheet({ down, togo, yl, current, onPick, onBack, backLabe
       <div className="jp-body">
         <div className="jp-grid" data-cols="5">
           {ALL_LOOKS.map((l) => (
-            <button key={l} type="button" className="jp-card" data-why data-on={current === l || undefined} onClick={() => onPick(l)}>
+            <Meaning key={l} name={LOOK_SHORT[l]} plain={PLAIN_LOOK[l]} more={LOOK_NOTE[l]}>
+            <button type="button" className="jp-card" data-why data-on={current === l || undefined} onClick={() => onPick(l)}>
               <span className="jp-card-art">
                 <LookArt look={l} front={front?.now} className="h-full w-full" />
               </span>
               <span className="jp-card-name">{LOOK_SHORT[l]}</span>
               <span className="jp-card-why">{LOOK_NOTE[l]}</span>
             </button>
+            </Meaning>
           ))}
         </div>
       </div>
@@ -258,13 +285,15 @@ export function LookStrip({ suggested, onPick, onBook, side, front }: { suggeste
       onMore={onBook}
       side={side}
       cards={suggested.map((s) => (
-        <button key={s.look} type="button" className="jp-card" data-why onClick={() => onPick(s.look)}>
+        <Meaning key={s.look} name={LOOK_SHORT[s.look]} plain={PLAIN_LOOK[s.look]} more={LOOK_NOTE[s.look]}>
+        <button type="button" className="jp-card" data-why onClick={() => onPick(s.look)}>
           <span className="jp-card-art">
             <LookArt look={s.look} front={front} className="h-full w-full" />
           </span>
           <span className="jp-card-name">{LOOK_SHORT[s.look]}</span>
           <span className="jp-card-why">{s.why}</span>
         </button>
+        </Meaning>
       ))}
     />
   );
