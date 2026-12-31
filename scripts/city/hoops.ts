@@ -250,6 +250,8 @@ let nextId: Id | "coral" | null = town.on && !town.elsewhere ? "coral" : null;
 let building: Id | "coral" | null = null;
 /** near=90: the next street only from so many feet on (to try letting go and building with two streets). */
 const NEAR_BY = num("near", 1e9);
+/** A start elsewhere, and Coral Street has not stood yet: it is asked for first. */
+let unbuilt = !!(town.on && town.elsewhere);
 /** When a street last failed to be built: not tried again at once (town.ts waiter says so meanwhile, and he can turn around). */
 let failed = -Infinity;
 async function ready(id: Id | "coral" | null) {
@@ -272,6 +274,7 @@ async function ready(id: Id | "coral" | null) {
       else town.redraw?.();
     } else await other(id, rest, pieces);
     nextId = id;
+    if (id === "coral") unbuilt = false;
   } catch (e) {
     failed = performance.now();
     console.error("a street was not built", id, e);
@@ -716,7 +719,8 @@ if (LIVE) {
       // (Which street is the nearest from here.)
       const off = (f: { x0: number; x1: number; z0: number; z1: number }) => Math.hypot(Math.max(f.x0 - me.x, 0, me.x - f.x1), Math.max(f.z0 - me.z, 0, me.z - f.z1));
       const near = [...now.street.exits.map((e) => ({ to: e.to as Id | "coral", far: off(e.from) })), ...(town.on && now.id === "street" ? [{ to: "coral" as const, far: MEET.hoops.out - me.z }] : [])].sort((a, b) => a.far - b.far)[0];
-      if (near && !turning && (near.far < NEAR_BY || (nextId && near.far < NEAR_BY + 30))) void ready(near.to);
+      // (Until Coral Street has stood once, it goes first wherever the other way is the nearer one by a little: only at that way through itself is it not.)
+      if (near && !turning && (near.far < NEAR_BY || (nextId && near.far < NEAR_BY + 30))) void ready(unbuilt && now.id === "street" && near.far > 20 ? "coral" : near.to);
       else if (!turning && nextId && near && near.far > NEAR_BY + 30) void ready(null);
       const cage = now.street.doors.find((d) => d.id === "cage");
       if (cage) warm(Math.hypot(me.x - cage.x, me.z - cage.z));
