@@ -270,7 +270,7 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
 
   const act = (move: CoachAct) => {
     // New look: a sub you make lasts until that man's next rest; then the bench has the rotation again.
-    const a: CoachAct = move.k === "sub" && arcade ? { ...move, back: 1 } : move;
+    const a: CoachAct = move.k === "sub" && arcadeOn() ? { ...move, back: 1 } : move;
     if (!scene.current?.idle) scene.current?.flush();
     if (live.act(a)) {
       if (a.k === "sub") fives();
