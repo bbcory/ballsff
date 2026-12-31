@@ -481,7 +481,7 @@ if (LIVE) {
       [here, enter.style.display, sign.style.display] = [null, "none", "none"];
       town.cross("coral", me.x, bend || pushing ? pushed : null);
     };
-    town.there.coral = () => nextId === "coral" && !building;
+    town.there.coral = () => nextId === "coral" && !building && !town.folk;
     // (While he is in a room of Coral Street's, the part beside it is the second one: its shapes and pictures leave the graphics chip, and go back after.)
     let gone: typeof beside | null = null;
     if (town.on) {
