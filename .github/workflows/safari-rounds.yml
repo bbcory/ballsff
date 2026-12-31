@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: kick, version: quick3, n: 2, sha: 4c49f42afd4c17bda05b6df5bdd1bab488bda0df }
+          - { kind: men22, version: near6, n: 1, sha: e33659c8b983a86299db283097330c68023a00bb, sha2: abd4c12c8bd06308b5b75b2c630df9ae5ea05d4b, sha3: 4a706e7a9560b7be0cee9ef6d859ccdfe0303d26 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -158,13 +158,18 @@ jobs:
           bun tool/scripts/crash-rounds/board.ts "$R/built/career" "$GITHUB_WORKSPACE/app/public" "$R/shots/board" 2>&1 | tee -a "$R/tour.log"
       - name: Twenty-two men
         if: matrix.kind == 'men22'
-        timeout-minutes: 40
+        timeout-minutes: 75
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          GOES: "5"
+          VITE_CAREER_OPEN: "1"
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
         run: |
           set +e
-          R="$RUNNER_TEMP"
-          bun tool/scripts/crash-rounds/men22.ts "$R/built/career" "$GITHUB_WORKSPACE/app/public" "$R/built/other" "$GITHUB_WORKSPACE/app2/public" "$R/shots/men22" 2>&1 | tee -a "$R/tour.log"
+          R="$RUNNER_TEMP"; X=""
+          if [ -d app3 ]; then (cd app3 && bun install --frozen-lockfile >/dev/null && bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$R/built/third" > "$R/build-third.log" 2>&1) || { tail -30 "$R/build-third.log"; exit 1; }; X="$R/built/third $GITHUB_WORKSPACE/app3/public"; fi
+          bun tool/scripts/crash-rounds/men22.ts "$R/built/career" "$GITHUB_WORKSPACE/app/public" "$R/built/other" "$GITHUB_WORKSPACE/app2/public" "$R/shots/men22" $X 2>&1 | tee -a "$R/tour.log"
       # next-9's bundle (sha = live, sha2 = new). n 1: starts on four streets, 5 each. n 2: memory walk and old saves. n 3: a game a sport, the assistant, a touchdown, the board upright.
       - name: Kicking by hand
         if: matrix.kind == 'kick'
@@ -286,7 +291,7 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: bun tool/scripts/crash-rounds/leaveout.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/street.log"
       - uses: actions/checkout@v4
-        if: matrix.kind == 'freeze' && matrix.sha3
+        if: matrix.sha3
         with:
           ref: ${{ matrix.sha3 }}
           path: app3
