@@ -52,13 +52,16 @@ for (const sport of ["nfl"]) for (let take = 1; take <= 1; take++) {
   const board = async (label: string) => {
     await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=season&sport=nfl&pos=QB&old=/made.json`, { timeout: 200000 });
     await p.waitForTimeout(9000);
-    for (let i = 0; i < 5; i++) {
+    await shot(`${label}-games`);
+    if (!(await press(button(/^\s*Team\s*$/), 15000))) throw new Error(`no Team button; buttons: ${await buttons()}`);
+    await p.waitForTimeout(2500);
+    for (let i = 0; i < 9; i++) {
       await shot(`${label}-${i}`);
       await p.evaluate(() => { for (const e of [document.scrollingElement, ...Array.from(document.querySelectorAll("*"))] as HTMLElement[]) if (e && e.scrollHeight > e.clientHeight + 40) e.scrollTop += 280; }).catch(() => {});
       await p.waitForTimeout(900);
     }
-    const t = await text(), at0 = t.search(/No offer yet|\d+ offers?\b/i);
-    console.log(`SUMMARY ${label}: board ${at0 < 0 ? "NOT FOUND" : "found"} | ${t.slice(Math.max(0, at0), Math.max(0, at0) + 700)}`);
+    const t = await text(), at0 = t.search(/Your spot/i), rest = t.slice(Math.max(0, at0)), colleges = rest.search(/No offer yet|\d+ offers?\b/i);
+    console.log(`SUMMARY ${label}: colleges board on Team ${colleges < 0 ? "NOT FOUND" : "found"} | ${rest.slice(Math.max(0, colleges), Math.max(0, colleges) + 800)}`);
   };
   try {
     at = "starting"; await home("first start"); await shot("home");
