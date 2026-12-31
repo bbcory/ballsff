@@ -1069,7 +1069,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (bench.current.shot) c?.sceneOver();
         bench.current = null;
       }
-      if (onlineRef.current) onlineRef.current.frame(now < hold.current && onlineRef.current.alone ? 0 : dt, !!c || flatRef.current);
+      if (onlineRef.current) onlineRef.current.frame((now < hold.current && onlineRef.current.alone) || halfRef.current ? 0 : dt, !!c || flatRef.current);
       // (Arcade: nothing is played behind the loading screen. The scene before a game needs a game that hasn't begun.)
       else if (!isPaused() && !gearRef.current && !halfRef.current && (c || !arcade || flatRef.current)) {
         // Keyboard, for a desk.
