@@ -83,12 +83,12 @@ export function marks(sport: CareerSport, pos: CareerPos, lines: readonly Season
   return mainStats(sport, pos)
     .filter((k) => RECORDS[sport][k])
     .slice(0, 3)
-    .map((k) => {
+    .map((k, i) => {
       const total = Math.round(pro.reduce((a, l) => a + (l.stats[k] ?? 0), 0));
       const record = RECORDS[sport][k]!;
       const holds = total >= record;
       const pct = Math.min(100, Math.round((total / record) * 100));
-      const line = holds ? "Nobody has ever had more." : pct >= 75 ? "Closing in on the record." : pct >= 40 ? "Way up the list." : "The record is a long way off.";
+      const line = holds ? "Nobody has ever had more." : pct >= 75 ? "Closing in on the record." : pct >= 40 ? "Way up the list." : i === 0 ? "The record is a long way off." : "";
       return { k, label: STAT_NAME[k] ?? k, total, record, pct, holds, line };
     });
 }
