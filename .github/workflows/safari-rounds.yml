@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: split, version: hoops, n: 1, start: hoops, sport: nba, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 13953561daef1dadf968bf7411c528daa94258d4, sha3: 84ad7056a0ee4a26300cf8a6fd19283e2aa23916, sha4: 2406c8e170fd4f37f62dbc10a453db59afb5a744 }
-          - { kind: split, version: coral, n: 1, start: coral, sport: nfl, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 13953561daef1dadf968bf7411c528daa94258d4, sha3: 84ad7056a0ee4a26300cf8a6fd19283e2aa23916, sha4: 2406c8e170fd4f37f62dbc10a453db59afb5a744 }
+          - { kind: split, version: hoops, n: 1, start: hoops, sport: nba, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 13953561daef1dadf968bf7411c528daa94258d4, sha3: 686943b7d3000d1d96f99c070406d3392b94a58c, sha4: 2406c8e170fd4f37f62dbc10a453db59afb5a744 }
+          - { kind: split, version: coral, n: 1, start: coral, sport: nfl, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 13953561daef1dadf968bf7411c528daa94258d4, sha3: 686943b7d3000d1d96f99c070406d3392b94a58c, sha4: 2406c8e170fd4f37f62dbc10a453db59afb5a744 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -236,7 +236,10 @@ jobs:
           SUPABASE_URL: http://127.0.0.1:9
         run: |
           one() { (cd "$1" && bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$RUNNER_TEMP/built/$2" > "$RUNNER_TEMP/build-$2.log" 2>&1) || (tail -40 "$RUNNER_TEMP/build-$2.log"; exit 1); }
-          cp -R app2 app3; (cd app3 && sed -i '' 's/^export const EVENINGS: boolean = true;/export const EVENINGS: boolean = false;/' scripts/city/rain.ts && grep -n "^export const EVENINGS" scripts/city/rain.ts); one app3 fogoff
+          cp -R app2 app3; F=app3/src/components/rebuild/athlete/arcade.ts
+          sed -i '' -e 's/out\[name\] = name === "skin" && level === 0 ? rounded(d, UP + 0.81) : d;/out[name] = d;/' -e '/^ *if (d\.coarse) even(/d' $F
+          if grep -nE 'rounded\(d, UP|if \(d\.coarse\) even\(' $F || ! grep -q 'out\[name\] = d;' $F; then echo "the head rounding did not come out"; exit 1; fi
+          one app3 noround
           if [ -n "${{ matrix.sha3 }}" ]; then git -C app fetch -q --depth 1 origin ${{ matrix.sha3 }}; git -C app worktree add -q ../app4 FETCH_HEAD; (cd app4 && bun install --frozen-lockfile >/dev/null); one app4 citylive; fi
           if [ -n "${{ matrix.sha4 }}" ]; then git -C app fetch -q --depth 1 origin ${{ matrix.sha4 }}; git -C app worktree add -q ../app5 FETCH_HEAD; (cd app5 && bun install --frozen-lockfile >/dev/null); one app5 solid; fi
       - name: Loading split
@@ -246,7 +249,7 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
           B="$RUNNER_TEMP/built"
-          S="live|$B/career|$GITHUB_WORKSPACE/app/public|;next8|$B/other|$GITHUB_WORKSPACE/app2/public|;fogoff|$B/fogoff|$GITHUB_WORKSPACE/app3/public|"
+          S="live|$B/career|$GITHUB_WORKSPACE/app/public|;next8|$B/other|$GITHUB_WORKSPACE/app2/public|;noround|$B/noround|$GITHUB_WORKSPACE/app3/public|"
           if [ -n "${{ matrix.sha3 }}" ]; then S="$S;citylive|$B/citylive|$GITHUB_WORKSPACE/app4/public|"; fi
           if [ -n "${{ matrix.sha4 }}" ]; then S="$S;solid|$B/solid|$GITHUB_WORKSPACE/app5/public|"; fi
           SIDES="$S" START=${{ matrix.start }} SPORT=${{ matrix.sport }} TIMES=5 WARM=1 OUT="$RUNNER_TEMP/shots/${{ matrix.start }}" bun tool/scripts/crash-rounds/load-town.ts 2>&1 | grep -av "^frames\|^file " | tee "$RUNNER_TEMP/street.log"
