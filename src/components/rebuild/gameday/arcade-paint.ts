@@ -84,7 +84,9 @@ export function teamsOf(kit: Kit): Teams {
       .map((w) => w[0] ?? "")
       .join("")
       .slice(0, 3) || "BB";
-  const [mine, theirs] = [kit.abs?.[0] ?? ab(nearName), kit.abs?.[1] ?? ab(farName)];
+  // (`swap`: you're the defense. The names and colors follow the end zones, the letters don't: yours come first as ever.)
+  const abs = kit.swap ? [kit.abs?.[1], kit.abs?.[0]] : kit.abs;
+  const [mine, theirs] = [abs?.[0] ?? ab(nearName), abs?.[1] ?? ab(farName)];
   return {
     home: punch(home),
     home2,
