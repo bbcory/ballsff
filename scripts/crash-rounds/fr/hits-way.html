@@ -1,0 +1,6 @@
+<!doctype html><html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>x</title></head><body><div id="root"></div><script>
+localStorage.setItem("bb-arcade", "1");
+{ const p = performance.now.bind(performance), d = Date.now.bind(Date), d0 = d(), raf = requestAnimationFrame.bind(window); window.__q = []; performance.now = () => (window.__on ? window.__T : p()); Date.now = () => (window.__on ? d0 + window.__T : d()); window.__real = p;
+  window.requestAnimationFrame = (f) => (window.__on ? window.__q.push(f) : raf(f)); }
+window.__KEEP = true;
+</script><script type="module" src="./hits-way.tsx"></script></body></html>

@@ -14,7 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: next9, version: field, n: 1, sha: ff83097b4dc837859e50e260e8dae16cd82f3080, sha2: c9faa69ec626f9d7d1e13ef7e102c25568501386 }
+          - { kind: kick, version: fr, n: 1, sha: 4e094c410cb6e06df79bdd22ef1d8281dd3ebb36 }
+          - { kind: next9, version: q34, n: 2, sha: ff83097b4dc837859e50e260e8dae16cd82f3080, sha2: 4e094c410cb6e06df79bdd22ef1d8281dd3ebb36 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -190,6 +191,13 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
           PORT: "5741"
         run: |
+          if [ "${{ matrix.version }}" = fr ]; then
+            mkdir -p app/scripts/film && cp tool/scripts/crash-rounds/fr/hits-way.* tool/scripts/crash-rounds/fr/talksp.* app/scripts/film/
+            (cd app && git apply ../tool/scripts/crash-rounds/fr/play.config.diff && (bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film.log" 2>&1 &))
+            for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5741/hits-way.html && break; sleep 2; done
+            bun tool/scripts/crash-rounds/kickfr.ts 5741 "$RUNNER_TEMP/shots/fr" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+            pkill -f scripts/film/play.config.ts; exit 0
+          fi
           cp tool/scripts/crash-rounds/kick/hits-way.html tool/scripts/crash-rounds/kick/hits-way.tsx app/scripts/film/
           (cd app && git apply ../tool/scripts/crash-rounds/kick/play.config.diff && (bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film.log" 2>&1 &))
           for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5741/hits-way.html && break; sleep 2; done
