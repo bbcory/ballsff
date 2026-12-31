@@ -4,7 +4,7 @@ import type { RebuildPack } from "@/lib/rebuild/pack";
 import type { Player } from "@/lib/rebuild/types";
 import { footAsk } from "../../../../../scripts/film/ask";
 import type { GameAsk, Level } from "../../contract";
-import { armOf, LEVELS, onScale } from "./me";
+import { armOf, FEET, feetOf, LEVELS, onScale, WEAKEST } from "./me";
 import { openSession } from "./open";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack;
@@ -13,7 +13,7 @@ const ask = (pos: "QB" | "WR", level: Level, by = 0): GameAsk => {
   return { ...a, level, us: { ...a.us, roster: low(a.us.roster) }, them: { ...a.them, roster: low(a.them.roster) } };
 };
 const sum = (r: unknown, ps: string[], k: keyof Player["a"]) => (r as Player[]).filter((p) => ps.includes(p.p)).reduce((n, p) => n + (p.a[k] ?? 0), 0);
-afterEach(() => void (LEVELS.on = true));
+afterEach(() => void ((LEVELS.on = true), (FEET.on = true)));
 
 describe("a passer's way up", () => {
   it("every other position is what it was, and high school for a passer with an arm", () => {
@@ -40,6 +40,16 @@ describe("a passer's way up", () => {
     expect(low.tackle).toBe(0);
     expect(high.tackle).toBeGreaterThan(0);
     expect([low.arm, high.arm]).toEqual([0, 0]);
+  });
+  it("nobody walks: slow feet are brought to just under the weakest pro's, more is still more, and a quick man is untouched", () => {
+    for (let v = 25; v < 99; v++) expect(feetOf(v + 1, 75)).toBeGreaterThan(feetOf(v, 75));
+    expect([feetOf(25, 75), feetOf(75, 75), feetOf(90, 75)]).toEqual([70, 75, 90]);
+    const at = (spd: number, steps: boolean) => { const a = ask("WR", "pro"); return onScale({ ...a, player: { ...a.player, now: { ...a.player.now, spd, acc: 80, agi: 80 } } as GameAsk["player"] }, steps).me.a; };
+    expect(at(39, true).spd).toBeGreaterThan(WEAKEST.WR.spd - 6);
+    expect(at(39, false).spd).toBe(39);
+    expect(at(88, true)).toEqual(at(88, false));
+    FEET.on = false;
+    expect(at(39, true).spd).toBe(39);
   });
   it("the weakest arm still throws a football, a stronger one throws it farther, and a good one is untouched", () => {
     const yards = (thp: number) => 30 + (armOf(thp) - 60) * 0.85;

@@ -32,6 +32,8 @@ function play(d: CareerDown, rng: ReturnType<typeof makeRng>) {
   }
   return d.report();
 }
+// FEET=1: as a new game is played (me.ts FEET, LEVELS); FEET=0: that without the floor for slow feet. Left out: as before both.
+if (process.env["FEET"] === "0") (await import("@/lib/career/nfl/engine/me")).FEET.on = false;
 // EASE=-0.5: another lean for this position's job (session.ts TUNE).
 if (process.env["EASE"]) for (const j of ["qb", "skill", "def"] as const) TUNE.ease[j] = Number(process.env["EASE"]);
 const t = k.engine.tables[pos]!, roles = rolesOf(t), attrs = attrsOf(t), save = newSave(pack, 6, 0, 3);
@@ -54,7 +56,7 @@ for (let i = Number(first); i < Number(first) + Number(n0) && Date.now() - T0 < 
     if (at === "flat90") p = { ...p, now: Object.fromEntries(Object.keys(p.now).map((x) => [x, 90])) };
     ask = { sport: "nfl", mode: "full", level: "pro", seed: 700 + i, player: p, us: team(i % 32), them: team((i * 7 + 9) % 32), home: true, role: { starter: true, share: 1 }, trust: 60, chem: 60 };
   }
-  const g: any = new CareerSession(ask, at === "hs" ? { rotate: true } : {}), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
+  const g: any = new CareerSession(ask, { ...(at === "hs" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
   let snaps = 0, lit = 0;
   at_ = 0;
   for (let b = g.next(), q = 0; b && q < 400; b = g.next(), q++) { if (b.ready && g.takeOver()) { lit++; b = g.next(); if (!b) break; } g.done(play(b.down, rng)); snaps++; }
