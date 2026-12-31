@@ -1,3 +1,4 @@
+import { many } from "@/lib/many";
 import { CHAPTER_AGENT } from "./state";
 /**
  * Career · Basketball world — the one door the shared screens use (WorldKit). Every function takes the world and gives
@@ -249,7 +250,7 @@ export const kit: WorldKit<HoopsWorld> = {
     const n = this.now(w, p);
     const t = n.team;
     const last = w.hist[w.hist.length - 1];
-    const line = w.stage === "retired" ? (w.hof?.in ? "Hall of Fame" : `${w.hist.filter((h) => h.stage === "pro").length} pro seasons`) : w.stage === "hs" ? `${w.origin === OPEN && !w.prospect ? "Not ranked yet" : `${starsOf(w.hs!.rs)} stars`}, ${w.hs!.offers.length} offer${w.hs!.offers.length === 1 ? "" : "s"}` : w.stage === "predraft" || w.stage === "college" ? (w.mock[w.mock.length - 1]?.pick ? `Mock draft: No. ${w.mock[w.mock.length - 1]!.pick}` : `${YEAR[w.col!.yr]} ${p.pos}`) : `${Math.round(overall(p))} overall${last?.awards[0] ? `, ${last.awards[0]}` : ""}`;
+    const line = w.stage === "retired" ? (w.hof?.in ? "Hall of Fame" : many(w.hist.filter((h) => h.stage === "pro").length, "pro season")) : w.stage === "hs" ? `${w.origin === OPEN && !w.prospect ? "Not ranked yet" : `${starsOf(w.hs!.rs)} stars`}, ${w.hs!.offers.length} offer${w.hs!.offers.length === 1 ? "" : "s"}` : w.stage === "predraft" || w.stage === "college" ? (w.mock[w.mock.length - 1]?.pick ? `Mock draft: No. ${w.mock[w.mock.length - 1]!.pick}` : `${YEAR[w.col!.yr]} ${p.pos}`) : `${Math.round(overall(p))} overall${last?.awards[0] ? `, ${last.awards[0]}` : ""}`;
     return { team: t?.name ?? (w.stage === "retired" ? "Retired" : "Free agent"), ab: t?.ab ?? "", c: t?.c ?? "#3f3f46", c2: t?.c2 ?? "#e4e4e7", when: `${w.season - 1}-${String(w.season % 100).padStart(2, "0")}, ${n.when}`, line };
   },
 };

@@ -10,6 +10,7 @@
  * is scaled for the level (college games run more plays than pro games; high school quarters are 12
  * minutes). The ranges it lands in are checked in sim.test.ts against real college and pro seasons.
  */
+import { many } from "@/lib/many";
 import { autoDepth, lineupFrom, type Lineup } from "@/lib/rebuild/depth";
 import { POS_ATTRS, ovrFrom } from "@/lib/rebuild/positions";
 import { Game, simGame } from "@/lib/rebuild/sim";
@@ -290,7 +291,7 @@ function momentsFor(pos: Pos, s: Line, won: boolean, margin: number, grade: numb
     if ((s.rtd ?? 0) >= 3) push("game.big", `${s.rtd} rushing touchdowns`, 9);
     if ((s.fum ?? 0) >= 2) push("game.dud", `Lost ${s.fum} fumbles`, 6);
   } else if (pos === "WR" || pos === "TE") {
-    if ((s.recyd ?? 0) >= (pos === "TE" ? 110 : 140)) push("game.big", `${s.rec} catches for ${s.recyd} yards`, 8);
+    if ((s.recyd ?? 0) >= (pos === "TE" ? 110 : 140)) push("game.big", `${many(s.rec ?? 0, "catch", "catches")} for ${s.recyd} yards`, 8);
     if ((s.rectd ?? 0) >= 2) push("game.big", `${s.rectd} touchdown catches`, 7 + (s.rectd ?? 0));
     if ((s.drop ?? 0) >= 2) push("game.dud", `Dropped ${s.drop} passes`, 5);
   } else {
