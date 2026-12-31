@@ -48,7 +48,7 @@ export function RebuildHub({ at, sport, begin, friend, rank, career, go, setFrie
   const fits = at === "home" || at === "gameday";
   let body: ReactNode = null;
   if (g.here) {
-    if (at === "home") body = <AppHome go={go} home={g.home} sport={g.sport} onPlay={(team, foe) => g.begin({ kind: "cpu", sport: g.sport, team, foe })} />;
+    if (at === "home") body = <AppHome go={go} home={g.home} sport={g.sport} career={career} onPlay={(team, foe) => g.begin({ kind: "cpu", sport: g.sport, team, foe })} />;
     if (at === "gameday") body = <PlayTab key={g.sport} g={g} onFriend={() => setFriend(true)} onRank={() => setRank(true)} />;
     if (at === "career")
       body = (

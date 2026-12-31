@@ -3899,11 +3899,16 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .rx-card-cup:only-child { margin-left: 0; }
 .rx-card-front { position: absolute; width: min(94cqw, 92cqh); aspect-ratio: 1; margin: 14cqh 26cqw 0 0; }
 .rx-card-duel { display: flex; width: 100%; align-items: center; justify-content: center; }
-.rx-card-duel .rx-obj { width: min(66cqw, 78cqh); aspect-ratio: 1; margin: 0 -4.5cqw; }
+/* (Small enough that neither touches the card's edge.) */
+.rx-card-duel .rx-obj { width: min(59.4cqw, 70cqh); aspect-ratio: 1; margin: 0 -4cqw; }
 .rx-card-duel .rx-obj:first-child { margin-top: -9cqh; }
 .rx-card-duel .rx-obj:last-child { margin-top: 9cqh; }
 .rx-card-four { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
 .rx-card-four .rx-obj { width: min(44cqw, 46cqh); aspect-ratio: 1; }
+/* A career's card: his man on the first one, his number on the others. A swipe over him still turns the deck. */
+.rx-card-him { position: absolute; inset: 0; pointer-events: none; }
+.rx-card-him .cr-figure { position: absolute; inset: 0; }
+.rx-card-num { font-family: var(--font-display); font-size: min(62cqw, 72cqh); line-height: 1; color: color-mix(in oklab, var(--foreground) 82%, transparent); }
 .rx-card-text { position: relative; padding: 0 1.35rem 1.35rem; }
 .rx-card-text::before { content: ""; position: absolute; z-index: -1; inset: -5rem 0 0; background: linear-gradient(transparent, color-mix(in oklab, var(--surface) 86%, transparent) 46%, var(--surface)); }
 .rx-card-text h2 { font-family: var(--font-display); font-size: clamp(2.3rem, 11.6vw, 3.1rem); font-weight: 400; line-height: .9; text-wrap: balance; }
