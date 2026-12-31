@@ -1444,7 +1444,12 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       // (DRIP SHOP's shaders too, asked for and not waited for.)
       later: () => now.later(() => new Promise<void>((ok) => void (town.mark("a piece"), requestAnimationFrame(() => ok())))).then(() => void now.ahead()),
     });
-    Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => (([W, Ht] = [w, h]), now.frame()) });
+    Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => {
+      // (The page says the size once more when the street is in: the same size would throw the canvas and the picture's buffers away for nothing.)
+      if (w === W && h === Ht) return;
+      [W, Ht] = [w, h];
+      now.frame();
+    } });
     town.coral = {
       async build(rest) {
         now = await stand(now.night, rest);
