@@ -82,6 +82,10 @@ const HOW_ARCADE: Record<"ball" | "buttons" | "asked" | "def", string> = {
   def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
 };
 
+/** Arcade, on defense: what nothing said. His two thumbs, and for a rusher the words that are on his buttons. */
+const HOW_DEF_THUMBS = "Once it's snapped, drag your left thumb to run him. Your right thumb does the rest: the buttons, or a tap anywhere on the right half.";
+const HOW_EDGE_BUTTONS: [was: string, now: string] = ["When a blocker has you", "When a blocker has you, look at him. Off balance: BULL. Too wide: INSIDE. Leaning in: SPEED."];
+
 /** Arcade: the two meters that look alike until somebody says which is which, and who kicks. */
 const HOW_TWO = ["Your takeover is the ring in the corner: yours alone. FIRE, over the stick, is your whole team's, for one play.", "Coach calls the punts and field goals. You see how they come out."];
 
@@ -94,7 +98,7 @@ const HOW_DUEL: string[] = [
 ];
 /** The same from the corner. */
 const HOW_GUARD: string[] = [
-  "Before the snap: flick to pick your side of him. Up is right in his face, down gives ground.",
+  "Before the snap: flick your right thumb to pick your side of him. Up is right in his face, down gives ground.",
   "Off the line: flick with him as he goes.",
   "On his route: only his head moves? A fake, leave it. His hips go too? Flick with him.",
   "Ball coming: tap to swat it, up for the pick, down to hit him as it gets there.",
@@ -432,7 +436,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             </div>
             <div>
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && x === HOW.QB[0] ? QB_THUMBS : sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : x)), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : []), ...HOW_TWO] : [])].map((x) => (
+              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && x === HOW.QB[0] ? QB_THUMBS : sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : sess.arcade && pos === "EDGE" && x.startsWith(HOW_EDGE_BUTTONS[0]) ? HOW_EDGE_BUTTONS[1] : x)), ...(sess.arcade ? [...(onD ? [HOW_DEF_THUMBS] : []), onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : []), ...HOW_TWO] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
