@@ -4,7 +4,6 @@
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useFromClub } from "./from-club";
 import { LoadBroke } from "@/components/rebuild/load-broke";
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { GameWaiting } from "@/components/rebuild/game-waiting";
 import { nflClear, nflWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";

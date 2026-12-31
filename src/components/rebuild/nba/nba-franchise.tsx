@@ -8,7 +8,6 @@ import { useFromClub } from "../from-club";
 import { gameBack, gameStart } from "@/components/rebuild/start";
 import { nbaStart } from "@/components/rebuild/start/info";
 import { LoadBroke } from "@/components/rebuild/load-broke";
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { GameWaiting } from "@/components/rebuild/game-waiting";
 import { nbaClear, nbaWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
