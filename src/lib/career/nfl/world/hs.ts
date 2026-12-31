@@ -144,6 +144,7 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
     }
   // Where he'd stand at each school that has offered, as he is today.
   for (const ab of hs.offers) (hs.spot ??= {})[ab] = spotAt(w.seed, ab, p, w.start + 1).place;
+  if (offersNew()) hs.pos = p.pos;
   // (A school that has offered wants him, and reads like it: 80 and up, most where he'd play soonest.)
   if (offersNew()) for (const ab of hs.offers) hs.interest[ab] = Math.min(99, 80 + Math.round((hs.interest[ab] ?? 0) * 0.12) + ([0, 7, 4, 2][hs.spot![ab]!] ?? 0));
   // Best programs first.
@@ -282,7 +283,14 @@ function visitTodo(hs: HsState): Todo {
 function offerNote(_w: NflWorld, hs: HsState, ab: string): string {
   const s = school(ab);
   const place = hs.spot?.[ab];
-  return [s.nick, `Interest ${hs.interest[ab] ?? 0}`, place ? `You'd be ${nth(place)} on the chart` : "", hs.promise[ab] ?? ""].filter(Boolean).join(" · ");
+  return [s.nick, `Interest ${hs.interest[ab] ?? 0}`, chartLine(hs.pos, place), hs.promise[ab] ?? ""].filter(Boolean).join(" · ");
+}
+
+/** Where he'd stand, said straight before he signs: two or more behind the last starter may well sit (new offers rule). */
+export function chartLine(pos: string | undefined, place: number | undefined): string {
+  if (!place) return "";
+  if (offersNew() && pos && place > (STARTERS_AT[pos] ?? 1) + 1) return `You'd start ${nth(place)}. You may not play this year.`;
+  return `You'd be ${nth(place)} on the chart`;
 }
 
 function scoutsLine(hs: HsState): string {
