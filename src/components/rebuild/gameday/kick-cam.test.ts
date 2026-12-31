@@ -66,6 +66,14 @@ describe("the kick cameras", () => {
       }
     }
   });
+  it("look over a man who stands between the lens and the tackle", () => {
+    const shot = { kind: "kickoff" as const, from: 0, hang: 2.3, posts: 75, seed: 0 }, him = { x: 22, y: 35, z: 1.1 };
+    const { at } = cameraOf(kickCam(shot, 2.3 + 3, him, him).want), near = 2.5, far = Math.abs(at.y - him.y);
+    // (The line from the lens to him, where the other stands: over his helmet.)
+    expect(1 + (at.z - 1) * (near / far)).toBeGreaterThan(2.95);
+    // (And while he waits under it, low behind him as before.)
+    expect(cameraOf(kickCam(shot, 2.3, him, him).want).at.z).toBeCloseTo(4.6, 3);
+  });
   it("have nobody and nothing in front of the lens", () => {
     const close: string[] = [];
     for (const m of moments()) {

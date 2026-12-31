@@ -94,9 +94,10 @@ export function kickCam(s: KickShot, t: number, ball: Spot, man?: { x: number; y
     const back = 9;
     w = want({ fx: ball.x, fy: s.posts, back, height: 5.6, ahead: s.posts - ball.y, flip: true, lookUp: ball.z });
   } else {
-    const m = man ?? ball;
+    // (As he runs it goes up, until it sees over the men between: at the end of a long run back a blocker stood right in front of the tackle.)
+    const m = man ?? ball, u = Math.max(0, Math.min(1, (t - s.hang - 0.9) / 1.4)), over = 4.6 * u * u * (3 - 2 * u);
     // (Past him, looking back up the field: at the ball while it is high, at him once it is his.)
-    w = want({ fx: m.x, fy: m.y, back: 10, height: 4.6, ahead: (m.y - ball.y) * 0.8, flip: true, lookUp: Math.max(1, ball.z * 0.7) });
+    w = want({ fx: m.x, fy: m.y, back: 10, height: 4.6 + over, ahead: (m.y - ball.y) * 0.8, flip: true, lookUp: Math.max(1, ball.z * 0.7) });
   }
   return { want: w, cut, name };
 }
