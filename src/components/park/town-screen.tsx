@@ -30,6 +30,8 @@ interface Told {
   /** (Only held: the page calls it from its own copy. Without a use here the built app throws it away, and the town cannot start.) */
   start: () => Promise<unknown>;
   failed(why: string): void;
+  /** Start over, from the page's "Try again": what has already arrived is in the browser's cache, so only the rest is fetched. */
+  retry?: () => void;
   /** From a career: which one, what is next, and how to start it. */
   ask?: CityAsk;
   go?: (game?: boolean) => void;
@@ -46,6 +48,9 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
   /** Where the town's code is; then the frame is shown. (null: still asking. false: it could not be had.) */
   const [told, setTold] = useState<Told | null | false>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  /** How often he has asked to start over: a new frame each time. */
+  const [tries, setTries] = useState(0);
+  const retry = () => (setTold(null), setTries((n) => n + 1));
   const { isSiteAdmin, isBeta, profile } = useAuth();
   const friends = friendsOn(isSiteAdmin, typeof window === "undefined" ? "" : window.location.search, import.meta.env.DEV, undefined, isBeta);
   const walkWith = useCallback((w: Walking | undefined) => {
@@ -78,7 +83,7 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     void import("@/components/park/town/code").then(
       (m) => {
         if (gone) return;
-        const t: Told = { code: m.where, start: m.start, failed: () => !gone && setTold(false), ...(ask ? { ask } : {}), ...(onGo ? { go: (game?: boolean) => (keepLook(), onGo(game)) } : {}), walking: () => !gone && setWalks(true) };
+        const t: Told = { code: m.where, start: m.start, failed: () => !gone && setTold(false), retry, ...(ask ? { ask } : {}), ...(onGo ? { go: (game?: boolean) => (keepLook(), onGo(game)) } : {}), walking: () => !gone && setWalks(true) };
         hold[TOWN_KEY] = t;
         setTold(t);
       },
@@ -88,9 +93,9 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
       gone = true;
       delete hold[TOWN_KEY];
     };
-    // (Read once, as the town opens: it is closed before anything here can change.)
+    // (Read once, as the town opens or he starts over: it is closed before anything here can change.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [tries]);
   /** He is in a room or a game of the town's, or somebody talks to him: its own way out sits where the arrow does, so the arrow stands aside. (The page says so: town.ts `within`, tale-talk.ts `told`.) */
   const [within, setWithin] = useState(false);
   const watch = (page: Document | null | undefined) => {
@@ -109,9 +114,16 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     {/* (Dark from the tap on, as the town's own loading cover is: in a light app it flashed white, then dark.) */}
     <div className={game ? "hidden" : "dark fixed inset-0 z-[60] bg-background text-foreground"}>
       {game ? null : told ? (
-        <iframe ref={frame} onLoad={(e) => watch(e.currentTarget.contentDocument)} title="The City" name={TOWN_FRAME} src={played === "cage" ? `${TOWN_PAGE}?at=cage` : played === "lot" ? `${TOWN_PAGE}?place=field&at=lot` : townPage(ask)} allow="autoplay; fullscreen" className="absolute inset-0 h-full w-full border-0" />
+        <iframe key={tries} ref={frame} onLoad={(e) => watch(e.currentTarget.contentDocument)} title="The City" name={TOWN_FRAME} src={played === "cage" ? `${TOWN_PAGE}?at=cage` : played === "lot" ? `${TOWN_PAGE}?place=field&at=lot` : townPage(ask)} allow="autoplay; fullscreen" className="absolute inset-0 h-full w-full border-0" />
       ) : (
-        <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm font-bold">{told === false ? "The City didn't load. Go back and try again." : "Loading Banner Bay"}</p>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center text-sm font-bold">
+          <p>{told === false ? "The City didn't load." : "Loading Banner Bay"}</p>
+          {told === false && (
+            <button type="button" onClick={retry} className="h-11 rounded-xl border border-border bg-background/80 px-6">
+              Try again
+            </button>
+          )}
+        </div>
       )}
       {cover && told !== false && (
         <img src={cover} alt="" aria-hidden className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${walks ? "pointer-events-none opacity-0" : "opacity-100"}`} />

@@ -232,4 +232,11 @@ html[data-poster] .rx-page .rb-list span.truncate.text-xs { white-space: normal;
 .ps-guide[data-arcade] .rx-panel .rx-alt { border: 2.5px solid var(--ps-line); border-radius: 14px; background: var(--ps-raised); color: var(--ps-ink); box-shadow: 0 3px 0 rgb(var(--ps-shade) / .35); }
 .ps-guide[data-arcade] > span, .ps-guide[data-arcade] > div > span { border-color: var(--ps-accent); }
 
+/* The in-game Controls panel. It sits on the field, outside the menus, so it carries the look itself. */
+.gd-controls[data-arcade] { --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --surface: var(--ps-raised); --secondary: var(--ps-raised); --border: var(--ps-line); --primary: var(--ps-accent); --primary-foreground: var(--ps-accent-ink); color: var(--ps-ink); background: var(--ps-paper); border: 3px solid var(--ps-line); border-radius: 18px; box-shadow: 0 4px 0 rgb(var(--ps-shade) / .45); }
+.gd-controls[data-arcade] > div:first-child > span { font: 400 1.5rem/1.2 "Bangers", Impact, sans-serif; letter-spacing: .05em; }
+.gd-controls[data-arcade] > div:first-child > button { border: 2.5px solid var(--ps-line); border-radius: 12px; padding: .4rem 1rem; box-shadow: 0 3px 0 rgb(var(--ps-shade) / .35); font: 400 1.1rem/1.2 var(--font-display); letter-spacing: .05em; text-transform: uppercase; }
+.gd-controls[data-arcade] .bg-surface { border: 2.5px solid var(--ps-line); }
+.gd-controls[data-arcade] .bg-surface > button.bg-primary { box-shadow: 0 2px 0 rgb(var(--ps-shade) / .35); }
+
 html[data-poster] .rebuild :is(.rb-plate, .mb-plate, .nh-plate)[data-tier="elite"] { background: var(--ps-gold); color: var(--ps-gold-ink); }

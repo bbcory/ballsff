@@ -7,6 +7,7 @@
  * year"). Every feature of the old Hub is still here; the order and the look changed. Facts come
  * from lib/rebuild/hq.ts (tested for every phase), the year and phase from lib/rebuild/phase.ts.
  */
+import { newsWords } from "@/lib/rebuild/news-words";
 import { Activity, Briefcase, CalendarClock, ChevronRight, FileSignature, ListOrdered, Trophy, UserPlus, Users, Wallet, type LucideIcon } from "lucide-react";
 import { fmtMoney } from "@/lib/rebuild/contracts";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -319,7 +320,7 @@ function AroundTheLeague({ save, goTab, openPlayer }: { save: RebuildSave; goTab
             return (
               <button key={`${n.s}-${n.w}-${i}`} type="button" onClick={() => goTab("league", "news")} className="flex w-full items-start gap-2.5 py-2 text-left active:bg-surface-2/60">
                 {t != null ? <TeamMark team={save.teams[t]} size={22} className="mt-0.5" /> : <span className="mt-0.5 h-[22px] w-[22px] shrink-0" />}
-                <span className={`min-w-0 flex-1 text-sm leading-snug ${n.big ? "font-semibold" : ""}`}>{n.txt}</span>
+                <span className={`min-w-0 flex-1 text-sm leading-snug ${n.big ? "font-semibold" : ""}`}>{arcadeOn() ? newsWords(n.txt) : n.txt}</span>
               </button>
             );
           })}

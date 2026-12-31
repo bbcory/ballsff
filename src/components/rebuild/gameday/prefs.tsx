@@ -2,14 +2,18 @@
  * Jump In — how you like to play, kept on this device (not in the save: it's
  * about your thumbs, not your franchise).
  */
+import { called } from "@/lib/rebuild/called";
 import { Pills } from "@/components/rebuild/app/stage";
 import { useCallback, useState } from "react";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { KICK_HAND } from "@/lib/rebuild/play/kick-hand";
+import { KickSettings } from "@/components/rebuild/gameday/kick-words";
 import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
 import { keepThumb, thumbPref } from "@/lib/rebuild/thumb-pref";
 import { small } from "@/components/rebuild/gameday/small";
+import "../app/poster.css";
 
 /** Tap a receiver to throw to him: never, only when he's at or behind the line (screens, swings, flats), or always. */
 /** Camera angle, like the camera menu in a console football game. */
@@ -62,7 +66,12 @@ export function easeFor(level: Level | undefined, youAreOffense: boolean): numbe
 /** Who you start as on defense. In the arcade game the middle linebacker, who is in every play, unless you have picked somebody yourself. */
 export const startRole = (role: string, arcade: boolean) => (arcade && role === "S1" ? "LB1" : role);
 /** Arcade: how long a result stays up before the next call comes by itself (ms). */
-export const moveOn = (big: boolean, lines: number) => (big ? 3000 : 1600) + Math.min(6, lines) * 550;
+export const moveOn = (big: boolean, lines: number, /** His own side's touchdown. */ glad = false) => Math.max(glad ? DANCE : 0, (big ? 3000 : 1600) + Math.min(6, lines) * 550);
+/**
+ * How long his own side's touchdown is up at least (ms), before the extra point or whatever comes: they begin to dance a second and a half after it, so
+ * that is about three seconds of it (with the kick taken by hand there is nothing to read, and it was gone after three in all). A tap goes on at once.
+ */
+export const DANCE = 4500;
 
 export type TapThrow = "off" | "screens" | "on";
 export interface JumpPrefs {
@@ -186,13 +195,14 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
     </button>
   );
   return (
-    <div className={`${arcade ? "rx-panel " : ""}pointer-events-auto mx-auto mt-2 max-h-[calc(100%-3.5rem)] w-[calc(100%-1rem)] max-w-[520px] overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-background/92 p-3 backdrop-blur-md`} style={{ touchAction: "pan-y", ...(arcade ? { overflowY: "auto" as const } : {}) }}>
+    <div data-arcade={arcade ? "1" : undefined} className={`${arcade ? "gd-controls rx-panel " : ""}pointer-events-auto mx-auto mt-2 max-h-[calc(100%-3.5rem)] w-[calc(100%-1rem)] max-w-[520px] overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-background/92 p-3 backdrop-blur-md`} style={{ touchAction: "pan-y", ...(arcade ? { overflowY: "auto" as const } : {}) }}>
       <div className="flex items-center justify-between">
         <span className="text-sm font-semibold">Controls</span>
         <button type="button" onClick={onClose} className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
           Done
         </button>
       </div>
+      {arcade && KICK_HAND.on && <KickSettings />}
       <div className="mt-2 text-xs font-semibold text-muted-foreground">Difficulty (practice and franchise games)</div>
       <div className="mt-1 grid grid-cols-3 gap-0.5 rounded-xl border border-border bg-surface p-0.5">
         {LEVELS.map((o) => (
@@ -225,7 +235,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
           </button>
         ))}
       </div>
-      <p className={`mt-1.5 ${small("text-[11px]")} leading-4 text-muted-foreground`}>{cur?.note}</p>
+      <p className={`mt-1.5 ${small("text-[11px]")} leading-4 text-muted-foreground`}>{arcade && cur?.v === "screens" ? `${cur.note} Playing alone, only the right half takes the tap.` : cur?.note}</p>
       <div className="mt-2 text-xs font-semibold text-muted-foreground">Franchise games: you play (from your next game)</div>
       <div className="mt-1">
         <SidesPicker value={prefs.sides} onChange={(v) => update({ sides: v })} />
@@ -258,7 +268,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
   );
 }
 
-const lastOf = (n: string) => {
+const surnameAlone = (n: string) => {
   const parts = n.split(" ");
   const tail = parts[parts.length - 1] ?? n;
   return /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(tail) && parts.length > 2 ? (parts[parts.length - 2] as string) : tail;
@@ -269,6 +279,6 @@ export function starsIn(sim: PlaySim | null | undefined, mySide: "o" | "d"): Sta
   if (!sim) return [];
   return sim.ents
     .filter((e) => e.ab)
-    .map((e) => ({ id: e.id, name: lastOf(e.p.n), mine: e.side === mySide, ab: e.ab as Ability }))
+    .map((e) => ({ id: e.id, name: called(e.p.n, surnameAlone), mine: e.side === mySide, ab: e.ab as Ability }))
     .sort((a, b) => Number(b.mine) - Number(a.mine));
 }

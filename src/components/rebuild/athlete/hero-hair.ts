@@ -180,7 +180,7 @@ function shells(g: Sheet, d: Part, w: Wear, h: HairDef, beard: BeardDef | null) 
   }
 }
 
-export function locks(g: Sheet, sk: Skull, w: Pick<Wear, "map" | "level" | "seed" | "band">, h: HairDef) {
+export function locks(g: Sheet, sk: Skull, w: Pick<Wear, "map" | "level" | "seed" | "band"> & { /** A hat is on: what would stand out from under it hangs by his ears. */ under?: boolean }, h: HairDef) {
   const lk = h.locks!;
   const rnd = dice(w.seed + 11);
   const { lines, fade } = w.map;
@@ -212,8 +212,10 @@ export function locks(g: Sheet, sk: Skull, w: Pick<Wear, "map" | "level" | "seed
       const a = sk.spot(az, el, 0.0008);
       const len = lk.len * (0.8 + rnd() * 0.4);
       const [da, de] = [az + (rnd() - 0.5) * 0.5, clamp(el + (rnd() - 0.45) * 0.4, 0, 2.2)];
-      const d: V3 = [Math.sin(da) * Math.sin(de), Math.cos(de), Math.cos(da) * Math.sin(de)];
-      const droop = clamp((len - 0.012) / 0.03) * 0.95;
+      const out: V3 = [Math.sin(da) * Math.sin(de), Math.cos(de), Math.cos(da) * Math.sin(de)];
+      const q = Math.hypot(out[0] * 0.22, 1, out[2] * 0.22);
+      const d: V3 = w.under ? [(out[0] * 0.22) / q, -1 / q, (out[2] * 0.22) / q] : out;
+      const droop = w.under ? 0 : clamp((len - 0.012) / 0.03) * 0.95;
       const k = [5, 4, 3][w.level]!;
       const pts: V3[] = [];
       for (let i = 0; i <= k; i++) {

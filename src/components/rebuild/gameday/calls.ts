@@ -1,16 +1,19 @@
 /**
  * Jump In — small helpers the play-calling screens share: who you are on defense, and what his job is this down.
  */
+import { called } from "@/lib/rebuild/called";
 import { LOOKS } from "@/lib/rebuild/play/design";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 
 const POS_WORD: Record<string, string> = { DL0: "edge", DL3: "edge", DL1: "DT", DL2: "DT", LB1: "LB", LB2: "LB", CB1: "CB", CB2: "CB", CB3: "slot CB", S1: "S", S2: "S" };
 
-export const lastOf = (n: string) => {
+const surnameAlone = (n: string) => {
   const parts = n.trim().split(/\s+/);
   const tail = parts[parts.length - 1] ?? n;
   return /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(tail) && parts.length > 2 ? (parts[parts.length - 2] as string) : tail;
 };
+
+export const lastOf = (n: string) => called(n, surnameAlone);
 
 /** Who you control on defense and what he's supposed to do this down, in plain words. */
 export function defJob(sim: PlaySim | null | undefined): { who: string; job: string } | null {

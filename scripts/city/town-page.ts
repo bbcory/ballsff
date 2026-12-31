@@ -125,25 +125,38 @@ times["coral"] = Math.round(performance.now() - t0);
 document.title = "walk";
 report.up();
 // (A career comes straight to another street: the cover stays until that one stands, never a black screen with only the thumb's pad.)
+// (Not drawn meanwhile, so the light on the bar is what is seen to move.)
+if (field || straight) {
+  town.covered = true;
+  over.busy();
+}
+// (Coral Street's people used to move the figure along here; they come later now, so a step is counted each second or so.)
+const creep = field || straight ? window.setInterval(() => town.mark("waiting"), 1100) : 0;
 if (field) {
   await getFoot();
   await town.beside?.("field");
   town.at = "field";
   town.come.field?.(NaN, null);
+  // (Coral Street stays standing on this start: its people and their shaders are made now, undrawn. Made after the cover, they held the picture over a second.)
+  await town.folk?.();
 } else if (straight) {
   await getHoops();
   town.at = "hoops";
   town.come.hoops?.(NaN, null);
 }
 // (Not where he starts on the Lot: the stand-still there was under a second, and the wait made the whole opening longer. It opens as it did.)
+clearInterval(creep);
+town.covered = false;
 if (!field) {
-  over.busy();
+  if (!straight) over.busy();
   // (For the timing round only: ?chip=off goes on without the wait, ?chip=1 waits a second at most.)
   if (q.get("chip") !== "off") await drawn(q.get("chip") === "1" ? 1000 : undefined);
   town.mark("the chip is done");
 }
 dark.style.opacity = "0";
 over.lift();
+// (Coral Street's people, where he started elsewhere.)
+void town.folk?.();
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
 // reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). At once: at a run he is at the top two seconds after the cover lifts.
 if (!field && !straight) void getFoot().catch(() => undefined);

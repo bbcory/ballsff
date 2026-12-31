@@ -4,6 +4,7 @@
  * driven by a device-saved session (lib/mock-session.ts + mock-store.ts), so
  * leaving the app or swiping back never loses the mock: it reopens where it was.
  */
+import { buzzOff } from "@/lib/switches";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -173,7 +174,7 @@ function Room({ session, setSession, setupPath }: { session: MockSession; setSes
   // My turn: buzz once.
   useEffect(() => {
     if (myTurn && !wasMyTurn.current) {
-      try { navigator.vibrate?.([120, 60, 120]); } catch { /* no haptics */ }
+      try { if (!buzzOff()) navigator.vibrate?.([120, 60, 120]); } catch { /* no haptics */ }
       setTab((t) => (t === "results" ? t : "players"));
     }
     wasMyTurn.current = myTurn;

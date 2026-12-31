@@ -22,6 +22,11 @@ export interface Offer {
 }
 
 export interface HsState {
+  /** New offers rule: the schools that took theirs back, and the ones he held before it came in (never taken). */
+  pulled?: number[];
+  kept?: number[];
+  /** Taken onto the new rule part way: his stars never go under what he had then. */
+  floor?: number;
   /** What he is playing through (new look): fewer minutes in the next game. */
   hurt?: string;
   school: string;
@@ -164,6 +169,8 @@ export interface ProState {
   swap?: number;
   asked?: 1;
   waits: number;
+  /** What he has tapped in the contract talks that are open (lib/career/talks.ts). */
+  talk?: import("../../talks").Act[];
   retireAsk?: 1;
   captain?: 1;
   form?: Form;

@@ -17,6 +17,7 @@ import { STARTERS } from "./positions";
 import { hashId } from "./ratings";
 import { rosterOf, type DraftSlot, type DraftState, type RebuildSave } from "./season";
 import { evaluate, gmStyle, needAt, teamMode, type Asset } from "./trade";
+import { schemeFit } from "./insight";
 import type { Player, Pos } from "./types";
 
 export const ROUNDS = 7;
@@ -135,6 +136,24 @@ export function pickGrade(n: number, rk: number, needFit: boolean): string {
   return d >= 20 ? "A+" : d >= 10 ? "A" : d >= 3 ? "B+" : d >= -5 ? "B" : d >= -15 ? "C" : d >= -30 ? "D" : "F";
 }
 
+/** What a pick is worth, for grading: flat enough that a few spots late in the draft mean little. */
+const worth = (n: number) => 1 / Math.pow(n + 25, 0.7);
+
+/** The new look's grade: the share of the pick's worth gained or lost. F only for a big reach in the first two rounds. */
+export function fairGrade(n: number, rk: number, needFit: boolean): string {
+  const s = (worth(rk) - worth(n)) / worth(n) + (needFit ? 0.03 : 0);
+  const g = s >= 0.2 ? "A+" : s >= 0.1 ? "A" : s >= 0.03 ? "B+" : s >= -0.05 ? "B" : s >= -0.18 ? "C" : s >= -0.35 ? "D" : "F";
+  return g === "F" && n > 64 ? "D" : g;
+}
+
+/** One plain sentence or two behind a pick's grade: the board, then the best reason the save has. */
+export function pickWhy(n: number, rk: number, needFit: boolean, more: { best?: string | undefined; fits?: boolean } = {}): string {
+  const d = n - rk;
+  const board = d >= 3 ? `Most boards had him at No. ${rk}, and he went at No. ${n}.` : d <= -6 ? `Taken at No. ${n}, though most boards had him at No. ${rk}.` : `About where the boards had him: No. ${rk}.`;
+  const reason = needFit ? "He plays where the team was thin." : more.best ? `He was the best ${more.best} left.` : more.fits ? "He fits your scheme." : d <= -6 ? "Better-ranked players were still there." : "";
+  return reason ? `${board} ${reason}` : board;
+}
+
 const REACT: Record<string, string[]> = {
   "A+": ["A steal: the board had him gone {gap} picks ago.", "Nobody expected him here. Great value.", "They waited and got a first-round talent at {n}."],
   A: ["Strong value at {n}.", "Good player, good spot.", "The board liked him more than this pick number."],
@@ -165,6 +184,10 @@ export function makePick(save: RebuildSave, id: string): { ok: true } | { ok: fa
   slot.id = p.id;
   slot.g = g;
   slot.note = reaction(save, slot, p, g);
+  const rk = p.pr?.rk ?? slot.n;
+  const best = save.prospects.some((x) => x.id !== id && x.p === p.p && (x.pr?.rk ?? 999) < rk) ? undefined : p.p;
+  slot.g2 = fairGrade(slot.n, rk, fit);
+  slot.why = pickWhy(slot.n, rk, fit, { best, fits: (schemeFit(save, t, p)?.f ?? 0) > 0 });
   save.prospects = save.prospects.filter((x) => x.id !== id);
   // Rookie deal by slot: four years, first-rounders fully guaranteed (with a fifth-year option later).
   const apy = Math.round(rookieApy(slot.n) * capScale(save.cap));
@@ -314,14 +337,15 @@ export function syncSlotOwners(save: RebuildSave) {
 const GRADE_PTS: Record<string, number> = { "A+": 4.3, A: 4, "B+": 3.3, B: 3, C: 2, D: 1, F: 0 };
 const PTS_GRADE = (x: number) => (x >= 4.1 ? "A+" : x >= 3.7 ? "A" : x >= 3.2 ? "B+" : x >= 2.7 ? "B" : x >= 2.2 ? "C+" : x >= 1.7 ? "C" : x >= 1 ? "D" : "F");
 
-export function classGrades(save: RebuildSave): { t: number; grade: string; picks: number }[] {
+export function classGrades(save: RebuildSave, fair = false): { t: number; grade: string; picks: number }[] {
+  const of = (x: DraftSlot) => ((fair ? x.g2 : undefined) ?? x.g) as string;
   const d = save.draft;
   if (!d) return [];
   return save.teams
     .map((_, t) => {
       const mine = d.slots.filter((s) => s.own === t && s.id && s.g);
       const w = mine.reduce((s, x) => s + (8 - x.r), 0);
-      const pts = w ? mine.reduce((s, x) => s + (GRADE_PTS[x.g as string] ?? 3) * (8 - x.r), 0) / w : 3;
+      const pts = w ? mine.reduce((s, x) => s + (GRADE_PTS[of(x)] ?? 3) * (8 - x.r), 0) / w : 3;
       return { t, grade: mine.length ? PTS_GRADE(pts) : "—", picks: mine.length };
     })
     .sort((a, b) => (GRADE_PTS[b.grade] ?? -1) - (GRADE_PTS[a.grade] ?? -1));

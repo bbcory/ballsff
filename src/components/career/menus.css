@@ -211,3 +211,36 @@ body:has(.cr[data-arcade]) > .cr-shell .cr-ride > button:last-child.bg-primary {
 .cr-draft[data-arcade] .cr-pad span { border-top-color: var(--ps-hair); }
 /* "Round" over the draft's lights: on a chip, like the pick. */
 .cr-draft[data-arcade] .cr-draft-top > span:first-child { padding: .35rem .6rem; border-radius: .8rem; background: var(--ps-paper); color: var(--ps-ink); }
+
+/* Stat tables on a narrow phone: the name stays where it is and the numbers slide under it. */
+html[data-poster] .cr-box { overflow-x: auto; scrollbar-width: none; }
+html[data-poster] .cr-box > * { min-width: min-content; }
+html[data-poster] .cr-box > * > :first-child { position: sticky; left: 0; z-index: 1; display: flex; flex-direction: column; justify-content: center; align-self: stretch; margin-left: -.95rem; padding-left: .95rem; background: var(--ps-paper); }
+html[data-poster] .cr-box > div[data-me] > :first-child { background: color-mix(in oklab, var(--primary) 12%, var(--ps-paper)); }
+html[data-poster] .cr-table :is(th, td):first-child { position: sticky; left: 0; z-index: 1; background: var(--ps-paper); box-shadow: -.75rem 0 0 var(--ps-paper); }
+
+/* Sideways the farewell was taller than the screen and its top was cut off: him on the left, the words on the right, and they scroll. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .cr-draft.cr-bye[data-arcade][data-arcade] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .cr-draft.cr-bye[data-arcade][data-arcade] .cr-bye-text { grid-column: 2; grid-row: 1; justify-content: safe center; overflow-y: auto; padding-bottom: .4rem; }
+  .cr-draft.cr-bye[data-arcade][data-arcade] .cr-draft-foot { grid-column: 1 / -1; grid-row: 2; }
+  .cr-draft.cr-bye[data-arcade][data-arcade] .cr-bye-fig { inset: 0 58% 3.6rem 0; }
+  .cr-bye[data-arcade] .cr-bye-text h1 { font-size: 2.8rem; }
+  .cr-bye[data-arcade] .cr-bye-text h2 { margin-top: .3rem; font-size: 1.8rem; }
+  .cr-bye[data-arcade] .cr-bye-text > p { margin-top: .3rem; font-size: .9375rem; }
+  .cr-bye[data-arcade] .cr-bye-text dl { margin-top: .5rem; }
+  .cr-bye[data-arcade] .cr-bye-text dd { font-size: 1.6rem; }
+  .cr-bye[data-arcade] .cr-bye-pct { font-size: 4.6rem; }
+  .cr-bye[data-arcade] .cr-bye-bar { margin: .5rem 0 1.4rem; }
+}
+
+/* Sideways the signing lost its team and terms off the top: him and the words on the left, the paper and the buttons on the right. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .cr-draft.cr-sign[data-arcade][data-arcade] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr); column-gap: .9rem; }
+  .cr-draft.cr-sign[data-arcade][data-arcade] .cr-sign-text { grid-column: 1; grid-row: 1 / -1; padding-bottom: .6rem; }
+  .cr-draft.cr-sign[data-arcade][data-arcade] .cr-sign-fig { inset: 0 58% 0 0; }
+  .cr-sign[data-arcade] .cr-sign-text h2 { font-size: 2.2rem; }
+  .cr-draft.cr-sign[data-arcade][data-arcade] .cr-pad { grid-column: 2; grid-row: 2; height: 7.4rem; margin-bottom: .6rem; }
+  .cr-draft.cr-sign[data-arcade][data-arcade] .cr-pad + div { grid-column: 2; grid-row: 3; grid-template-columns: 1fr 1fr; }
+  .cr-draft.cr-sign[data-arcade][data-arcade] .cr-pad + div > .rx-cta { grid-column: 1 / -1; }
+}

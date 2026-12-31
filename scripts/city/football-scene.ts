@@ -210,22 +210,33 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     ball(-23.2, 11, dz, 0.3, c3(0.9, 0.86, 0.74), { glow: c3(6, 4, 1.8) }, 0);
     S.halos.push({ at: [-23, 11, dz], size: 3.4, kind: 0, c: c3(0.9, 0.55, 0.22) });
   };
+  // (A pause between two houses: all of them in one go held the walk for half a second. The same order, so the dice fall as before.)
   house(96, 60, 1, "brick");
+  await rest();
   house(60, 24, 2, "coral", undefined, [46, 53]);
+  await rest();
   house(24, -4, 1, "cream", undefined, [20, -0.6]);
+  await rest();
   house(-4, CARS_AT.z1, 2, "brick", CARS_AT.z1, [-9, -25]);
+  await rest();
   house(CARS_AT.z0, -132, 1, "coral", CARS_AT.z0, [-105, -125.5]);
+  await rest();
   house(-132, -164, 2, "cream", undefined, [-137.4, -158.6]);
+  await rest();
   house(-164, -214, 1, "brick", undefined, [-170.5, -178, -200.5, -208]);
+  await rest();
   house(-214, -262, 2, "cream", undefined, [-220, -227.5, -249.5, -257], c3(0.52, 0.94, 0.98));
+  await rest();
   // Turned round at the start one looked off the edge of the town: a house stands across that end.
   if (WALLS) {
     // (A gatehouse with a round arch: the road goes on through it, and one sees that it does. field-walls.ts)
     flats([24, 0, 70], [-24, 0, 70], 14.9, 2, 10.5, 4, L.coralBay, 0.55, "coral");
     gatehouse(S, H, 70, 24, L.awnTeal).ledge(35.9, col("#f3e6cc"));
   }
+  await rest();
   doors({ G, F: S.F, L, box, slab, tube, bar, ball, halos: S.halos }, D, FIELD_DOORS, night);
   for (const d of FIELD_DOORS) shelves(S.U, d);
+  await rest();
   // Behind the cars: a low wall, trees over it, the backs of far houses.
   S.F.wall([CARS_AT.x0 - 2, 0, CARS_AT.z0], [CARS_AT.x0 - 2, 0, CARS_AT.z1], 7, L.brickPlain, { cell: 5 });
   block({ x0: CARS_AT.x0 - 4, x1: CARS_AT.x0 - 2, y0: 0, y1: 7, z0: CARS_AT.z0, z1: CARS_AT.z1 });
@@ -244,6 +255,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     // The wall behind the cars has a cap and piers; over it the backs of the next street's houses.
     box(CARS_AT.x0 - 2.6, CARS_AT.x0 - 1.6, 7, 7.5, CARS_AT.z0, CARS_AT.z1, col("#d6cbb6"));
     for (let z = CARS_AT.z0 + 4; z < CARS_AT.z1; z += 15) box(CARS_AT.x0 - 2.6, CARS_AT.x0 - 1.5, 0.5, 8, z - 0.7, z + 0.7, col("#a88f78"));
+    await rest();
     farTown({ T: S.T, halos: S.halos, sun: H.sun }, 5177, new THREE.Matrix4().makeRotationY(Math.PI / 2)).row(-122, 2, 128, 25, 26, 42, 0.06, true);
   }
 
@@ -445,6 +457,7 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
     slab(WALLS ? 4.6 : -9, WALLS ? 13.4 : 9, 1.9, 2.2, z - 1, z + 1, col("#b88a58"));
     if (WALLS) for (const x of [5.4, 12.6]) slab(x - 0.2, x + 0.2, 0.5, 1.9, z - 0.8, z + 0.8, col("#3a414e"));
     // (Houses, the stadium, the hills: field-far.ts.)
+    await rest();
     fieldEnd({ T: S.T, halos: S.halos, beams: S.beams, sun: H.sun }, RAMP.garage, RAMP.coil);
     // The garage: three open levels, the ramp round its corner, a rail and heads against the sky on top.
     const { x0, x1, z0: g0, z1: g1 } = RAMP.garage, stone = col("#c9b99c");
@@ -583,7 +596,10 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("runner", 20.4, 0.5, -34, -R, "sitB");
   // By the gate: the kid who kicks (hands down, looking up after it) and the small one who fetches.
   night ? cast.at("twin-b", -8.4, 14.6) : stand("twin-b", -8.4, 0, 14.6, Math.PI - 0.2, "film");
-  night ? cast.at("twin-a", 4.4, -9) : stand("twin-a", 4.4, 0, -9, 2.6, "fold");
+  night ? cast.at("twin-a", 8.4, -9) : stand("twin-a", 8.4, 0, -9, 2.6, "fold");
+  // Two just off the middle, talking (says-streets.ts).
+  stand("painter", -7.4, 0, 3, 1.0, undefined, "tells");
+  stand("nurse", -4.8, 0, 2, -1.5, undefined, "laughs");
   // Round the grill: the cook, four who wait, two at the table, the man in his chair.
   stand("shopkeeper", GRILL.x, 0.5, GRILL.z - 3.4, 0, "rail");
   stand("big-man", GRILL.x + 4.6, 0.5, GRILL.z + 1.2, -2.0, "fold");

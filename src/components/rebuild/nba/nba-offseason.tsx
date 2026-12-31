@@ -2,6 +2,7 @@
  * Rebuild NBA — the offseason on Home, one step at a time: season review, lottery night, the
  * draft room, options and extensions, free agency day by day, Summer League and training camp.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useMemo, useState } from "react";
 import { FastForward, Play } from "lucide-react";
 import { toast } from "sonner";
@@ -55,8 +56,10 @@ export function OffseasonDesk(props: HomeProps) {
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{STEP_NOTE[off.step]}</p>
 
       <div className="mt-5">
-        {off.step === "recap" && <VoteCard save={save} update={props.update} />}
+        {/* (With the new look your own season comes first and the owners' vote under it.) */}
+        {off.step === "recap" && !arcadeOn() && <VoteCard save={save} update={props.update} />}
         {off.step === "recap" && <Recap {...props} />}
+        {off.step === "recap" && arcadeOn() && <VoteCard save={save} update={props.update} />}
         {off.step === "lottery" && <LotteryNight {...props} />}
         {off.step === "draft" && <DraftRoom {...props} />}
         {off.step === "options" && (expansionDue(save) ? <ExpansionDesk {...props} /> : <Options {...props} />)}
@@ -157,7 +160,7 @@ function Verdict({ save, update }: Pick<HomeProps, "save" | "update">) {
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-semibold">{save.job.fired ? "You've been fired" : `The owner: ${jobWord(r.to).toLowerCase()}`}</span>
         <span className="text-[12px] text-muted-foreground">
-          {r.from} → <b className="text-foreground">{r.to}</b>
+          {arcadeOn() ? "Job security " : ""}{r.from} → <b className="text-foreground">{r.to}</b>
         </span>
       </div>
       <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{r.x.join(" ")}</p>

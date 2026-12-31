@@ -40,6 +40,14 @@ interface Props {
   setDeal: (d: string | undefined) => void;
 }
 
+/** Where a payroll stands, in the new look's words: no "apron" until he taps for it. */
+const ZONE_PLAIN = { room: "Room under the cap", over: "Over the salary cap", tax: "Pays luxury tax", apron1: "Very high payroll", apron2: "Highest payroll" } as const;
+const ZONE_WORD = { apron1: "nba.apron1", apron2: "nba.apron2", tax: "nba.tax" } as const;
+const zoneName = (z: keyof typeof ZONE_PLAIN) => (arcadeOn() ? ZONE_PLAIN[z] : ZONE_NAME[z]);
+function ZoneMark({ z }: { z: keyof typeof ZONE_PLAIN }) {
+  return arcadeOn() && z in ZONE_WORD ? <Hard w={ZONE_WORD[z as keyof typeof ZONE_WORD]} /> : null;
+}
+
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
 const baseOf = (k: string) => k.split(":").slice(0, 4).join(":");
 const protOf = (k: string) => Number(/:p(\d+)$/.exec(k)?.[1] ?? 0);
@@ -103,7 +111,7 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
       )}
 
       {save.offers.length > 0 && (
-        <NbSection title="On your desk">
+        <NbSection title={arcadeOn() ? "Offers to you" : "On your desk"}>
           <div className="space-y-3">
             {save.offers.map((o) => (
               <OfferCard key={o.id} save={save} o={o} focus={o.id === focusOffer} update={update} edit={() => set(offerDeal(save, o))} />
@@ -128,7 +136,7 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
             <button type="button" className="font-semibold text-foreground underline decoration-border underline-offset-2" onClick={() => openTeam(d.b)}>
               {recordOf(save, d.b)}
             </button>{" "}
-            · {MODE_LINE[save.fo[d.b]!.mode]} {ZONE_NAME[zoneOf(payroll(save, d.b), levels(save.cap))]}.
+            · {MODE_LINE[save.fo[d.b]!.mode]} {zoneName(zoneOf(payroll(save, d.b), levels(save.cap)))}.<ZoneMark z={zoneOf(payroll(save, d.b), levels(save.cap))} />
           </p>
         )}
 
@@ -155,7 +163,7 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
       {shop && <ShopResults save={save} shop={shop} use={(deal) => (setShop(null), set(deal))} />}
 
       {chk && (d.give.length > 0 || d.get.length > 0) && (
-        <NbSection title="League office">
+        <NbSection title={arcadeOn() ? "Do the salaries work?" : "League office"}>
           {chk.sides.map((s, i) => {
             const lv = levels(save.cap);
             return (
@@ -163,16 +171,16 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm font-semibold">{s.t === save.team ? "You" : save.teams[s.t]!.n}</span>
                   <span className="text-[11px] text-muted-foreground">
-                    Payroll {money(s.before)} → <b className="text-foreground">{money(s.after)}</b>
+                    {arcadeOn() ? "Total salaries" : "Payroll"} {money(s.before)} → <b className="text-foreground">{money(s.after)}</b>
                   </span>
                 </div>
                 <div className="mt-1 grid grid-cols-3 gap-2 text-center">
-                  <Money label="Sends" v={s.out} />
-                  <Money label="Takes back" v={s.in} bad={!s.ok} />
-                  <Money label="Could take" v={Math.max(0, s.limit)} />
+                  <Money label={arcadeOn() ? "Salary going out" : "Sends"} v={s.out} />
+                  <Money label={arcadeOn() ? "Salary coming in" : "Takes back"} v={s.in} bad={!s.ok} />
+                  <Money label={arcadeOn() ? "Most allowed in" : "Could take"} v={Math.max(0, s.limit)} />
                 </div>
                 {(s.out > 0 || s.in > 0) && <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{arcadeOn() ? plainWhy(s.rule).t : s.rule}</p>}
-                {zoneOf(s.after, lv) !== zoneOf(s.before, lv) && <p className="mt-1 text-[12px] font-semibold">Ends up: {ZONE_NAME[zoneOf(s.after, lv)].toLowerCase()}.</p>}
+                {zoneOf(s.after, lv) !== zoneOf(s.before, lv) && <p className="mt-1 text-[12px] font-semibold">Ends up: {zoneName(zoneOf(s.after, lv)).toLowerCase()}.<ZoneMark z={zoneOf(s.after, lv)} /></p>}
               </div>
             );
           })}
@@ -208,7 +216,7 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
           <ul className="mt-3 space-y-1.5">
             {ans.why.map((w, i) => (
               <li key={i} className="text-[13px] leading-snug">
-                {w}
+                <Why line={w} />
               </li>
             ))}
           </ul>
@@ -265,7 +273,7 @@ export function TradeDesk({ save, update, openPlayer, openTeam, deal, setDeal }:
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{t.n}</span>
                       <span className="block text-[11px] text-muted-foreground">
-                        {recordOf(save, i)} · {ZONE_NAME[zoneOf(payroll(save, i), levels(save.cap))]}
+                        {recordOf(save, i)} · {zoneName(zoneOf(payroll(save, i), levels(save.cap)))}
                       </span>
                     </span>
                     <Flag tone={save.fo[i]!.mode === "contend" ? "gold" : undefined}>{MODE_WORD[save.fo[i]!.mode]}</Flag>
@@ -351,9 +359,10 @@ function Side({ save, title, keys, mine, onAdd, onRemove, onProtect, openPlayer 
                 </span>
                 {mine && pk.r === 1 && pk.o === save.team && onProtect && (
                   <button type="button" onClick={() => onProtect(k)} className="h-8 shrink-0 rounded border border-border px-2 text-[11px] font-semibold">
-                    {protOf(k) ? `Top-${protOf(k)} protected` : "Add protection"}
+                    {protOf(k) ? (arcadeOn() ? `Kept if top ${protOf(k)}` : `Top-${protOf(k)} protected`) : arcadeOn() ? "Keep if it lands high" : "Add protection"}
                   </button>
                 )}
+                {mine && pk.r === 1 && pk.o === save.team && onProtect && arcadeOn() && <Hard w="nba.protect" />}
                 {remove}
               </li>
             );
@@ -370,10 +379,10 @@ function Side({ save, title, keys, mine, onAdd, onRemove, onProtect, openPlayer 
       {onAdd ? (
         <button type="button" onClick={onAdd} className="mt-1 flex h-10 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border text-sm font-semibold text-muted-foreground active:bg-surface-2">
           <Plus className="h-4 w-4" />
-          Add a player or pick
+          {arcadeOn() ? "Add a player or draft pick" : "Add a player or pick"}
         </button>
       ) : (
-        keys.length === 0 && <p className="py-2 text-[12px] text-muted-foreground">Pick a team first.</p>
+        keys.length === 0 && <p className="py-2 text-[12px] text-muted-foreground">{arcadeOn() ? "Choose a team first." : "Pick a team first."}</p>
       )}
     </div>
   );
@@ -497,7 +506,7 @@ function OfferCard({ save, o, focus, update, edit }: { save: NbaSave; o: TradeOf
             <AssetLine key={k} save={save} k={k} />
           ))}
         </dd>
-        <dt className="text-muted-foreground">Payroll</dt>
+        <dt className="text-muted-foreground">{arcadeOn() ? "Salaries" : "Payroll"}</dt>
         <dd>
           {money(mine.before)} → {money(mine.after)}
         </dd>
@@ -584,9 +593,9 @@ function Block({ save, update, openPlayer, shopIt }: { save: NbaSave; update: Nb
     }, "desk");
   const team = save.teams[save.team]!;
   return (
-    <NbSection title="Your trade block" action={<NbLink onClick={() => setAdding(true)}>Edit</NbLink>}>
+    <NbSection title={arcadeOn() ? "Players you are offering" : "Your trade block"} action={<NbLink onClick={() => setAdding(true)}>Edit</NbLink>}>
       {players.length === 0 ? (
-        <p className="text-[13px] leading-snug text-muted-foreground">Nobody's on it. Put a player on the block and teams call about him more often.</p>
+        <p className="text-[13px] leading-snug text-muted-foreground">{arcadeOn() ? "Nobody yet. List a player here and teams call about him more often." : "Nobody's on it. Put a player on the block and teams call about him more often."}</p>
       ) : (
         <ul className="nb-list">
           {players.map((p) => (
@@ -608,14 +617,14 @@ function Block({ save, update, openPlayer, shopIt }: { save: NbaSave; update: Nb
         </ul>
       )}
       {adding && (
-        <Sheet title="Trade block" onClose={() => setAdding(false)}>
+        <Sheet title={arcadeOn() ? "Players you are offering" : "Trade block"} onClose={() => setAdding(false)}>
           <ul className="nb-list">
             {rosterOf(save, save.team)
               .filter((p) => p.c && p.c.k !== "tw" && p.c.k !== "d10")
               .sort((a, b) => b.ovr - a.ovr)
               .map((p) => (
                 <li key={p.id}>
-                  <NbRow p={p} team={team} size={32} sub={`${p.age} · ${money(salaryIn(p, save.season))}`} onClick={() => flip(p.id)} right={<Flag tone={ids.includes(p.id) ? "gold" : undefined}>{ids.includes(p.id) ? "On the block" : "Not listed"}</Flag>} />
+                  <NbRow p={p} team={team} size={32} sub={`${p.age} · ${money(salaryIn(p, save.season))}`} onClick={() => flip(p.id)} right={<Flag tone={ids.includes(p.id) ? "gold" : undefined}>{ids.includes(p.id) ? (arcadeOn() ? "Offered" : "On the block") : arcadeOn() ? "Not offered" : "Not listed"}</Flag>} />
                 </li>
               ))}
           </ul>

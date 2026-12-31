@@ -53,6 +53,7 @@ import { POSITIONS } from "@/lib/rebuild/positions";
 import { guessOvr, potRangeText } from "@/lib/rebuild/prospects";
 import { rosterOf, STAGE_LABEL, STAGES, type RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
+import { aideFa, aideResign, undoAide, undoAideFa } from "@/lib/rebuild/aide";
 import { act } from "./act";
 import { Chips, lastName, TeamMark, NameSearch } from "./kit";
 import { Hard } from "./hard";
@@ -418,9 +419,31 @@ function ResignCard({ save, update, openPlayer }: Props) {
           cells={[
             { label: `${sheet.year} cap space`, value: fmtMoney(sheet.space), tone: sheet.space < 0 ? "bad" : undefined },
             { label: "Still to decide", value: open.length, sub: `Of ${list.length}` },
-            { label: "To keep the starters", value: fmtMoney(askTotal), sub: "A year, at their ask", tone: askTotal > sheet.space ? "bad" : undefined },
+            { label: arcadeOn() ? "Starters ask" : "To keep the starters", value: fmtMoney(askTotal), sub: arcadeOn() ? "A year, in all" : "A year, at their ask", tone: askTotal > sheet.space ? "bad" : undefined },
           ]}
         />
+        {arcadeOn() && !off?.aide && open.length > 0 && (
+          <div className="mt-3">
+            <Cta onClick={() => update((s) => aideResign(s))}>Let my assistant do this</Cta>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">Your assistant keeps your good players at fair prices and leaves the rest. You can change any of it.</p>
+          </div>
+        )}
+        {arcadeOn() && off?.aide && (
+          <div className="mt-3">
+            <div className="text-sm font-semibold">{off.aide.length ? "What your assistant did" : "Your assistant signed nobody at these prices."}</div>
+            <ul>
+              {off.aide.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 border-b border-border py-2">
+                  <span className="min-w-0 text-[13px] leading-snug">{r.txt}</span>
+                  <RowBtn quiet label={`Change: ${r.txt}`} onClick={() => update((s) => undoAide(s, r.id))}>
+                    Change
+                  </RowBtn>
+                </li>
+              ))}
+            </ul>
+            {open.length > 0 && <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">The {open.length} still to decide are below. Leave one alone and he tests free agency.</p>}
+          </div>
+        )}
         <p className="mt-2 text-xs text-muted-foreground">
           Re-sign who you want to keep, tag one star<Hard w="nfl.tag" now={tagUsed ? "You've used this year's tag." : "Your tag for this year is free."} /> ({tagUsed ? "your tag is used" : "your franchise or transition tag is still free"}), or let them go. Anyone unsigned when you continue becomes a free agent.
         </p>
@@ -496,7 +519,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
                       {tags.map((k) => (
                         <span key={k} className="inline-flex items-center">
                           <RowBtn quiet onClick={() => void tag(p, k)}>
-                            {k === "F" ? "Franchise" : k === "T" ? "Transition" : k === "R" ? "Tender" : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
+                            {k === "F" ? (arcadeOn() ? "Franchise tag" : "Franchise") : k === "T" ? (arcadeOn() ? "Transition tag" : "Transition") : k === "R" ? "Tender" : "Keep at the minimum"} {fmtMoney(tagCost(save, p, k))}
                           </RowBtn>
                           {k === "T" ? <Hard w="nfl.transition" /> : k === "R" ? <Hard w="nfl.tender" /> : null}
                         </span>
@@ -535,7 +558,7 @@ function ResignCard({ save, update, openPlayer }: Props) {
                   </div>
                   {canOption(save, p) && (
                     <RowBtn quiet onClick={() => act(update, (s) => exerciseOption(s, p.id), "Option picked up.")}>
-                      Option {fmtMoney(optionCost(save, p.p))}
+                      {arcadeOn() ? "Pick up option" : "Option"} {fmtMoney(optionCost(save, p.p))}
                     </RowBtn>
                   )}
                   {off?.talks[p.id]?.done === "signed" ? (
@@ -835,6 +858,35 @@ function FreeAgencyCard({ save, update, work, busy, openPlayer }: Props) {
             {busy === "fa" ? "Teams are bidding…" : fa.round <= FA_ROUNDS ? `Play round ${fa.round}` : "Play the next week"}
           </Cta>
         )}
+        {arcadeOn() && !done && sheets.length === 0 && (
+          <div className="mt-3">
+            <Cta disabled={!!busy} onClick={() => work("fa", (s) => aideFa(s))}>
+              Let my assistant do this
+            </Cta>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">Your assistant bids for you and plays free agency out. You can change any signing.</p>
+          </div>
+        )}
+        {arcadeOn() && save.off?.aideFa && (
+          <div className="mt-3">
+            <div className="text-sm font-semibold">{save.off.aideFa.length ? "What your assistant did" : "Your assistant signed nobody."}</div>
+            <ul>
+              {[...save.off.aideFa]
+                .sort((a, b) => b.apy - a.apy)
+                .map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-3 border-b border-border py-2">
+                    <span className="min-w-0 text-[13px] leading-snug">
+                      Signed {r.n}: {r.years} yr, {fmtMoney(r.apy)} a year.
+                    </span>
+                    <RowBtn quiet label={`Change: ${r.n}`} onClick={() => update((s) => undoAideFa(s, r.id))}>
+                      Change
+                    </RowBtn>
+                  </li>
+                ))}
+            </ul>
+            <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">Change puts him back on the market and leaves you a last week to bid.</p>
+            {save.off.aideFaNote && <p className="mt-1 text-[13px] font-semibold leading-snug">{save.off.aideFaNote}</p>}
+          </div>
+        )}
         {sheets.length > 0 && <p className="mt-2 text-xs text-warning">Answer the offer {sheets.length === 1 ? "sheet" : "sheets"} first.</p>}
       </Section>
 
@@ -1047,7 +1099,7 @@ function DraftStageCard({ save, goTab }: Props) {
   const done = d ? d.on >= d.slots.length : false;
   const mine = d?.slots.filter((s) => s.own === save.team) ?? [];
   const left = mine.filter((s) => !s.id);
-  const grade = done ? classGrades(save).find((g) => g.t === save.team) : undefined;
+  const grade = done ? classGrades(save, arcadeOn()).find((g) => g.t === save.team) : undefined;
   const rooms = useMemo(() => leagueRooms(save)[save.team], [save, stampOf(save)]);
   const needs = rooms ? teamNeeds(rooms, 4) : [];
   const on = d?.slots[d.on];
@@ -1099,7 +1151,34 @@ function UdfaCard({ save, update, openPlayer }: Props) {
     .slice(0, 40);
   const used = save.off?.udfa ?? 0;
   const sheet = capSheetNow(save, save.team);
+  const picks = arcadeOn() ? (save.draft?.slots.filter((s) => s.own === save.team && s.id) ?? []) : [];
   return (
+    <>
+    {picks.length > 0 && (
+      <Section title="Your draft picks">
+        <ul>
+          {picks.map((s) => {
+            const p = save.players.find((x) => x.id === s.id);
+            if (!p) return null;
+            return (
+              <li key={s.n} className="border-b border-border">
+                <button type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-3 py-2 text-left">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">
+                      {p.p} {p.n}
+                    </span>
+                    <span className="block text-[13px] leading-snug text-muted-foreground">{s.why ?? s.note}</span>
+                  </span>
+                  <span className="rb-num text-2xl" aria-label={`Grade ${s.g2 ?? s.g}`}>
+                    {s.g2 ?? s.g}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Section>
+    )}
     <Section title="Undrafted free agents" action={<span className="shrink-0 text-xs font-semibold tabular-nums">{used}/{UDFA_LIMIT} signed</span>}>
       <p className="text-xs text-muted-foreground">
         Sign undrafted rookies to three-year minimum deals before the other teams do. Roster {sheet.active}/{rosterMax(save)}.
@@ -1133,6 +1212,7 @@ function UdfaCard({ save, update, openPlayer }: Props) {
       </div>
       {left.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Nobody left at this position.</p>}
     </Section>
+    </>
   );
 }
 

@@ -4,6 +4,7 @@
  * picture: how far it still is, which try, the friend not heard, and the end of the drive. Only with the arcade on. Today it is opened
  * by the test page alone (scripts/park/friends.tsx, ?two=1): the way in at the Lot is not built.
  */
+import { many } from "@/lib/many";
 import { useEffect, useMemo, useState } from "react";
 import { AirPracticeScreen, type OneHooks } from "@/components/rebuild/gameday/air-practice";
 import { TWO_HOW } from "@/components/park/football/two-on-two";
@@ -86,9 +87,9 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
       top={
         <div className="pointer-events-none absolute inset-0 z-30 select-none">
           {!d.over && (
-            <div role="status" aria-label={`${d.toGo} yards to go, try ${d.down} of ${DRIVE.downs}`} className={`absolute left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] flex -translate-x-1/2 items-center gap-3 rounded-full bg-background/75 px-4 py-2 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
+            <div role="status" aria-label={`${many(d.toGo, "yard")} to go, try ${d.down} of ${DRIVE.downs}`} className={`absolute left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] flex -translate-x-1/2 items-center gap-3 rounded-full bg-background/75 px-4 py-2 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
               <span className="min-w-[2ch] text-right font-display text-2xl leading-none text-foreground">{d.toGo}</span>
-              <span className="text-[12px] font-bold text-foreground/80">yards</span>
+              <span className="text-[12px] font-bold text-foreground/80">{d.toGo === 1 ? "yard" : "yards"}</span>
               <span className="relative block h-2 w-20 overflow-hidden rounded-full bg-foreground/20">
                 <span className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-500" style={{ width: `${gone * 100}%` }} />
               </span>
@@ -115,7 +116,7 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
               <p role="status" className={`font-display text-7xl leading-none ${d.over === "touchdown" ? "text-primary" : "text-foreground"}`}>
                 {ENDS[d.over]}
               </p>
-              {d.over !== "touchdown" && <p className="text-sm font-semibold text-foreground/80">{d.toGo} yards short</p>}
+              {d.over !== "touchdown" && <p className="text-sm font-semibold text-foreground/80">{many(d.toGo, "yard")} short</p>}
               <button type="button" autoFocus onClick={() => game.again()} className="h-14 min-w-56 rounded-2xl bg-primary px-8 font-display text-2xl text-primary-foreground active:scale-95">
                 Again
               </button>

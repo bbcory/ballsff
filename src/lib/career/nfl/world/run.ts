@@ -144,12 +144,15 @@ export function hsTeam(rng: Rng, town: string): TeamTag {
   return { name, ab: abbrev(town), c, c2 };
 }
 
-export function otherHs(rng: Rng, avoid: string): TeamTag {
+export function otherHs(rng: Rng, avoid: string, /** His own school's name, when nobody else may share its nickname. */ own?: string): TeamTag {
   for (let i = 0; i < 10; i++) {
     const place = rng.pick(PLACES);
     if (place === avoid) continue;
     const [c, c2] = rng.pick(PALETTE);
-    return { name: `${place} ${rng.pick(MASCOTS)}`, ab: abbrev(place), c, c2 };
+    let at = MASCOTS.indexOf(rng.pick(MASCOTS));
+    // (The next one along, not another draw: everything drawn after it stays as it was.)
+    if (own?.endsWith(` ${MASCOTS[at]}`)) at = (at + 1) % MASCOTS.length;
+    return { name: `${place} ${MASCOTS[at]}`, ab: abbrev(place), c, c2 };
   }
   return { name: "Central Panthers", ab: "CEN", c: "#1d3b8f", c2: "#f2c230" };
 }

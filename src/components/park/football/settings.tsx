@@ -9,6 +9,7 @@ import { Repeat, Settings2 } from "lucide-react";
 import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
 import { setGameSound } from "@/components/rebuild/gameday/sound";
 import { holdGame } from "@/components/rebuild/gameday/sideways";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 
 export type Gear = "shut" | "asked" | "open";
 /** A tap on the gear, or a look at whether the down is over. Once open it stays open, whatever the field does. */
@@ -23,6 +24,9 @@ export interface ParkSettingsProps {
   how: readonly string[];
   sound: boolean;
   onSound: (on: boolean) => void;
+  /** Football's Vibration setting (new look). */
+  buzz?: boolean | undefined;
+  onBuzz?: ((on: boolean) => void) | undefined;
   /** The screen's choice of camera, where it has one. */
   camera?: { name: string; next: () => void } | undefined;
   onLeave: () => void;
@@ -30,7 +34,7 @@ export interface ParkSettingsProps {
 
 const box = "h-11 rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-foreground";
 
-export function ParkSheet({ how, sound, onSound, camera, onLeave, onDone }: ParkSettingsProps & { onDone: () => void }) {
+export function ParkSheet({ how, sound, onSound, buzz, onBuzz, camera, onLeave, onDone }: ParkSettingsProps & { onDone: () => void }) {
   return (
     <div role="dialog" aria-label="Settings" className="max-h-full w-[min(660px,100%)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-3" style={{ touchAction: "pan-y" }}>
       <div className="flex items-center justify-between gap-2">
@@ -45,6 +49,11 @@ export function ParkSheet({ how, sound, onSound, camera, onLeave, onDone }: Park
             Sound: {sound ? "on" : "off"}
           </button>
           {sound && <VolumeSliders />}
+          {arcadeOn() && onBuzz && (
+            <button type="button" aria-pressed={!!buzz} onClick={() => onBuzz(!buzz)} className={`${box} mt-2 w-full`}>
+              Vibration: {buzz ? "on" : "off"}
+            </button>
+          )}
           {camera && (
             <button type="button" onClick={camera.next} className={`${box} mt-2 flex w-full items-center justify-center gap-2`}>
               Camera: {camera.name}

@@ -167,7 +167,7 @@ export interface RebuildSave {
   /** Each team's preseason strength rank this season (1 = best), for goals and Coach of the Year. */
   preRank?: number[];
   /** A play-called game in progress: its id, mode and every call made so far (leaving finishes it with the coordinators). */
-  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" | "jump" | "jumpoff" | "jumpdef"; /** A down was snapped on the field and its result not written yet: `answers.length` then. Closing there doesn't give the down again (live.ts). */ snapped?: number; /** Started since kickoffs can be asked (live.ts asks): the answers may include a kickoff choice. */ k?: 1; /** Arcade football: how full both meters are, the user's team first (play/arcade.ts). */ heat?: [number, number] };
+  call?: { g: string; answers: (string | null)[]; mode?: "moments" | "full" | "jump" | "jumpoff" | "jumpdef"; /** A down was snapped on the field and its result not written yet: `answers.length` then. Closing there doesn't give the down again (live.ts). */ snapped?: number; /** Started since kickoffs can be asked (live.ts asks): the answers may include a kickoff choice. */ k?: 1; /** Started since he can kick extra points himself (new look, play/kick-hand.ts): the answers include them. */ xp?: 1; /** Arcade football: how full both meters are, the user's team first (play/arcade.ts). */ heat?: [number, number] };
   /** Week whose pre-game work (waivers, AI moves) has run. */
   prepWeek?: string;
   /** Transaction log position already turned into headlines. */
@@ -217,6 +217,12 @@ export interface OffState {
   tags: Record<string, string>;
   /** Re-sign talks with the user's players: patience left, outcome. */
   talks: Record<string, { pat: number; last?: number; done?: "signed" | "walked" }>;
+  /** What the assistant did when asked to re-sign, with what stood before, so each can be taken back. */
+  aide?: { id: string; txt: string; k: Player["k"]; st: Player["st"]; talk?: { pat: number; last?: number; done?: "signed" | "walked" } | undefined; tagged: boolean }[];
+  /** What the assistant signed for you in free agency, so each can be taken back. */
+  aideFa?: { id: string; apy: number; years: number; n: string; k: Player["k"]; st: Player["st"] }[];
+  /** One line when the assistant couldn't afford what you needed. */
+  aideFaNote?: string;
   /** Offer sheets other teams signed your tendered players to, waiting on match-or-let-go. */
   sheets: OfferSheet[];
   fa?: FaState;
@@ -266,6 +272,10 @@ export interface DraftSlot {
   /** Pick grade (A+…F) and a one-line reaction. */
   g?: string;
   note?: string;
+  /** Why that grade, from the board and the need. */
+  why?: string;
+  /** The grade the new look shows: by the share of the pick's worth gained or lost. */
+  g2?: string;
 }
 
 export interface DraftState {

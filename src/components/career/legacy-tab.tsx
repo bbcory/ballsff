@@ -8,6 +8,7 @@ import { eachTitleOnce, legacyOf } from "@/lib/career/math";
 import { mainStats, readStat, STAT_SHORT } from "@/lib/career/stats";
 import { useArcade } from "./arcade-place";
 import { SquadPage } from "./box-score";
+import { HowHereLink } from "./how-here-page";
 import { HisFigure } from "./his-figure";
 
 const BAR = 74;
@@ -77,6 +78,7 @@ export function LegacyTab({ kit, save, colors, onGuy }: { kit: Kit; save: Career
           </span>
         </section>
       )}
+      <HowHereLink save={save} className="rx-panel mt-3 flex min-h-14 w-full items-center justify-between px-4 text-left text-[15px] font-semibold" />
       <h2 className="rx-h !mb-2">Season by season</h2>
       {lines.length ? (
         <div className="cr-table" data-no-swipe-back>

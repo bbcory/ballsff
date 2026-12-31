@@ -12,6 +12,42 @@ try {
   code = told && typeof told.code === "string" ? told.code : null;
 } catch (e) { /* somebody else's page around it: nothing */ }
 const own = (() => { try { return !!code && new URL(code, location.href).origin === location.origin; } catch (e) { return false; } })();
+/**
+ * A slow line: nothing new has arrived for 15 s while something is still on its way (the code, before its loading bar is there, or a data file): a line
+ * says so under the bar, and from 40 s he may start over. The loading itself is never cut off. (Times in ?... none: always these.)
+ */
+function slowLine() {
+  let last = performance.now(), files = 0;
+  const here = () => (last = performance.now());
+  const real = window.fetch.bind(window);
+  window.fetch = (...a) => {
+    files++;
+    const done = () => (files--, here());
+    // (Arrived means to its last byte: a copy is read to the end beside whoever asked.)
+    return real(...a).then((r) => (r.clone().arrayBuffer().then(done, done), r), (e) => { done(); throw e; });
+  };
+  try { new PerformanceObserver(here).observe({ type: "resource" }); } catch (e) { /* an old browser: the files it fetches still count */ }
+  const box = document.createElement("div"), line = document.createElement("div"), again = document.createElement("button");
+  box.id = "slow";
+  box.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px;text-align:center;padding:0 24px";
+  line.textContent = "Your connection is slow. Still loading.";
+  again.textContent = "Try again";
+  again.style.cssText = "min-height:44px;padding:0 22px;border-radius:12px;border:1px solid rgba(243,230,204,.5);background:rgba(13,19,32,.8);color:#f3e6cc;font:700 15px system-ui,sans-serif";
+  again.onclick = () => told.retry && told.retry();
+  box.append(line);
+  const look = setInterval(() => {
+    if (!wait.isConnected) return clearInterval(look);
+    const still = performance.now() - last;
+    // (Its loading bar is the first thing added under the words: before that, the code itself is on its way.)
+    const coming = files > 0 || !wait.querySelector(":scope > div:not(#slow)");
+    if (!coming || still < 15000) return box.remove();
+    if (still >= 40000 && told.retry) box.append(again);
+    wait.style.flexDirection = "column";
+    wait.style.justifyContent = "flex-end";
+    wait.style.alignItems = "center";
+    if (wait.lastElementChild !== box) wait.append(box);
+  }, 500);
+}
 if (!own) wait.remove();
-else import(code).then((m) => m.start()).then(() => told.ready && told.ready(), (e) => { wait.textContent = "The town didn't load"; wait.style.animation = "none"; told.failed && told.failed(String((e && e.message) || e)); });
+else slowLine(), import(code).then((m) => m.start()).then(() => told.ready && told.ready(), (e) => { wait.textContent = "The town didn't load"; wait.style.animation = "none"; told.failed && told.failed(String((e && e.message) || e)); });
 </script>

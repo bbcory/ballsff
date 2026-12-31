@@ -7,7 +7,7 @@
 export const SAY_AT: Readonly<Record<string, [number, number, number]>> = {
   // (He stands behind the middle chair inside FRESH CUTS: his words come out of the window.)
   "city-barber": [-23.2, 7.2, -51],
-  "city-busker": [-15, 6.4, -60.7],
+  "city-busker": [-15, 8, -60.7],
 };
 /** Behind DRIP SHOP's counter (the room's own feet). */
 export const SAY_IN_SHOP: Readonly<Record<string, [number, number, number]>> = { "city-drip": [6.3, 7.4, -16.2] };
@@ -24,6 +24,10 @@ export interface Heard {
   /** Their call has not been heard yet: somebody else was talking, or they were not on the screen. */
   owes?: boolean;
 }
+/** After one call, so long (seconds) before anybody calls out again: walking up Coral Street five called in fifteen seconds. */
+export const CALM = 9;
+/** Is it somebody's turn still, or just after it? (A call nobody saw doesn't count.) */
+export const talking = (all: readonly Heard[], t: number): boolean => all.some((h) => h.show === "pass" || (!h.owes && h.until > 0 && t < h.until + CALM));
 export const fresh = (): Heard => ({ near: false, turn: -1, show: "none", until: 0 });
 /**
  * One speaker, a moment later. Coming near, they call something out (once per coming by, and only if nobody else is calling out just

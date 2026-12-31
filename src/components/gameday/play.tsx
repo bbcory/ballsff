@@ -147,7 +147,8 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
         {shut && <p role="status" className="rx-line">{INVITE_SHUT}</p>}
         {hint && <p className="rx-swipe-hint -mt-1 text-center text-[12px] text-muted-foreground">Swipe a {sport === "nfl" ? "helmet" : "ball"} to change teams, or tap it for all of them.</p>}
         <Pills label="Who you play" big value={mode} options={MODES} onPick={(m) => (haptic("light"), setMode(m))} />
-        {mode === "cpu" && (sport === "nfl" ? <BallLine onOpen={() => setSheet("set")} /> : <HoopLine onOpen={() => setSheet("set")} />)}
+        {/* (New look: the line is made again as the sheet shuts, so it reads what was just picked.) */}
+        {mode === "cpu" && (sport === "nfl" ? <BallLine key={String(arcadeOn() && sheet === "set")} onOpen={() => setSheet("set")} /> : <HoopLine key={String(arcadeOn() && sheet === "set")} onOpen={() => setSheet("set")} />)}
         {mode === "casual" && <p className="rx-line">{sport === "nfl" ? "Three drives each" : "Four 4-minute quarters"}, both phones at once. It doesn't touch your rank.</p>}
         {mode === "friend" && <p className="rx-line">Someone you know, both phones at once. Send an invite or use their code.</p>}
         {mode === "ranked" && <RankedNote sport={sport} team={team} home={home} onOpen={onRank} />}

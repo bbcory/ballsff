@@ -8,13 +8,14 @@
  * decides a make or a miss.
  */
 import { hoopTips, LoadingTip } from "@/components/rebuild/gameday/loading-tip";
+import { called, theTeams } from "@/lib/rebuild/called";
 import { bigOn, canPost, sealed } from "@/lib/rebuild/nba/play/bigman";
 import { courtCanvas, courtUnused } from "./court-surface";
 import { reportClientError } from "@/lib/client-error-report";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pause, RefreshCw, Settings2 } from "lucide-react";
 import { freshSeed } from "@/lib/games/rng";
-import { haptic } from "@/lib/haptics";
+import { hapticNow as haptic } from "@/lib/haptics";
 import { circles } from "@/lib/rebuild/nba/play/glass";
 import { CT, spotName } from "@/lib/rebuild/nba/play/court";
 import { tapeOf } from "@/lib/rebuild/nba/play/tape";
@@ -111,7 +112,8 @@ interface Final {
   ot: number;
   lines: [string[], string[]];
 }
-const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const surnameAlone = (n: string) => n.split(" ").slice(1).join(" ") || n;
+const surname = (n: string) => called(n, surnameAlone);
 
 /** A button's second line: what it does, for a word that doesn't say it. */
 const Why = ({ children }: { children: string }) => <span className={`block ${small("text-[9px]")} font-bold normal-case leading-none opacity-80`}>{children}</span>;
@@ -299,7 +301,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const lock = !!online || open === "game";
   // The scene before a game: a franchise or career game's first minute, or a one-off against the computer. Not a practice.
   const [once] = useState(() => `one:${freshSeed()}`);
-  const intro = useOpening<HoopSim, ShowCam>(online ? online.opening?.key : open === "game" ? once : undefined, "nba", () => sfx.cheer(true), hoopTips({ men: online?.sim.ents.length ?? 10, park: !!online?.sim.park, swipes: prefs.moves === "swipe" }));
+  const intro = useOpening<HoopSim, ShowCam>(online ? online.opening?.key : open === "game" ? once : undefined, "nba", () => sfx.cheer(true), hoopTips({ men: online?.sim.ents.length ?? 10, park: !!online?.sim.park, career: !!online?.career, swipes: prefs.moves === "swipe" }));
   const introRef = useRef(intro);
   introRef.current = intro;
   const hide = !!online?.quiet;
@@ -641,6 +643,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     }
     if (!who || !pack) return;
     const rules = arcade ? { arcade: { ...(flowOn() ? { flow: true } : {}), ...(playsOn() ? { plays: true } : {}), ...(stuntsOn() ? { stunts: true } : {}), ...(guardOn() ? { guard: true } : {}), ...(readOn() ? { read: true } : {}) } } : {};
+    theTeams(rosterOf(pack, mine).map((x) => x.n), rosterOf(pack, theirs).map((x) => x.n));
     sim.current =
       mode === "half"
         ? new HoopSim({ seed: freshSeed(), off: fiveOf(pack, mine), def: fiveOf(pack, theirs), mode: "half", ...rules })
@@ -1371,7 +1374,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {clean && (
           <details className="text-left">
             <summary className="flex h-11 cursor-pointer items-center justify-center text-sm font-semibold">Settings</summary>
-            <HoopSettings prefs={prefs} update={setPrefs} set={!!online?.sim.park} />
+            <HoopSettings prefs={prefs} update={setPrefs} set={!!online?.sim.park} during />
           </details>
         )}
         <SaveGame sim={sim} />
@@ -1386,7 +1389,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {(!up || no3d) && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
             <span className={failed || no3d ? "" : "animate-pulse"}>{failed ? "Couldn't load the game. Check your connection and try again." : no3d ? lost ? "Your phone ran out of graphics memory. Close other apps, then come back and try again." : "This phone's browser can't draw the 3D court." : "Loading the court…"}</span>
-            {!failed && !no3d && clean && <LoadingTip kinds={hoopTips({ men: online?.sim.ents.length ?? 10, park: !!online?.sim.park, swipes })} />}
+            {!failed && !no3d && clean && <LoadingTip kinds={hoopTips({ men: online?.sim.ents.length ?? 10, park: !!online?.sim.park, career: !!online?.career, swipes })} />}
           </div>
         )}
 
@@ -1779,7 +1782,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {gear && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-3" onClick={() => setGear(false)}>
             <div className="max-h-full w-[min(460px,94%)] overflow-y-auto border border-border bg-background p-4" style={{ touchAction: "pan-y" }} onClick={(e) => e.stopPropagation()}>
-              <HoopSettings prefs={prefs} update={setPrefs} set={!!online?.sim.park} />
+              <HoopSettings prefs={prefs} update={setPrefs} set={!!online?.sim.park} during />
               <button type="button" onClick={() => setGear(false)} className="mt-4 h-11 w-full bg-primary text-sm font-semibold text-primary-foreground">
                 Done
               </button>

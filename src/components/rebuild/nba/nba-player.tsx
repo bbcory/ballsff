@@ -201,7 +201,7 @@ function Development({ save, p }: { save: NbaSave; p: NPlayer }) {
     <NbSection title="Development">
       <div className="grid grid-cols-3 gap-3">
         <Fact label="Ceiling">{young ? potText(save.seed, p) : "Reached"}</Fact>
-        <Fact label="Trait">{tr.conf === "Too early to tell" ? "No read yet" : TRAIT_LABEL[tr.trait]}</Fact>
+        <Fact label={<Hard w="nba.trait">Trait</Hard>}>{tr.conf === "Too early to tell" ? "No read yet" : TRAIT_LABEL[tr.trait]}{tr.conf !== "Too early to tell" && TRAIT_LABEL[tr.trait] === "Cornerstone" && <Hard w="nba.cornerstone" />}</Fact>
         <Fact label="The read">{p.pr ? `${Math.round(kn)}% scouted` : tr.conf}</Fact>
       </div>
       {young && (

@@ -695,6 +695,14 @@ export function make(
           pane(cx + s * 4.82, z, s, 0, 2.5, 3.8, 5.25);
           for (const e of [-1, 1]) for (const d of [-1.75, 1.75]) pane(cx + s * 1 + d, z + e * 2.92, 0, e, 1.55, 3.85, 5.2);
         }
+        // A bumper at each end, a mirror each side and the line of the doors, so a car up close is not one slab.
+        const chrome = bk.lit(col("#b9c0cc")), dark = bk.lit(col("#15151c"));
+        for (const d of [-1, 1]) box(hard, 0.7, 0.55, 6.7, col("#b9c0cc"), cx + d * 7.55, 1.6, z);
+        for (const e of [-1, 1]) {
+          hard.add(new THREE.BoxGeometry(0.45, 0.6, 0.9), chrome, at(cx - s * 2.9, 3.85, z + e * 3.6));
+          for (const d of [-2.6, 1.2, 5]) hard.add(new THREE.BoxGeometry(0.09, 2, 0.06), dark, at(cx + s * (d - 1), 2.35, z + e * 3.23));
+          hard.add(new THREE.BoxGeometry(14.6, 0.12, 0.06), chrome, at(cx, 2.75, z + e * 3.23));
+        }
         for (const e of [-1, 1])
           for (const d of [-4.8, 4.8]) {
             hard.add(new THREE.CylinderGeometry(1.25, 1.25, 0.7, 10, 1, true).rotateX(Math.PI / 2), bk.lit(col("#15151c")), at(cx + d, 1.25, z + e * 3.1));

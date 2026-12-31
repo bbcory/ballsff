@@ -6,6 +6,7 @@
  * `LotFootball` is the part a page mounts (behind its own switch): it sets the Lot as the field, plays one team after another and
  * remembers who he has beaten (lib/park/football/lot/kept.ts).
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { Repeat, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -620,6 +621,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
     <>
       <PlayField
         sound={prefs.sound}
+        buzz={arcadeOn() ? prefs.buzz : true}
         park
         pair={!!drive}
         throws={buttons && passer}
@@ -668,7 +670,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
       />
       {buttons && stage === "play" && <LotThrows ref={throws} />}
       {stage !== "over" && (
-        <ParkSettings solo={!drive} between={between} how={[buttons ? LOT_SAYS.tap : drive ? LOT_SAYS.throwAny : LOT_SAYS.throw, ...LOT_HOW]} sound={prefs.sound} onSound={(on) => setPrefs({ sound: on })} onLeave={onLeave} />
+        <ParkSettings solo={!drive} between={between} how={[buttons ? LOT_SAYS.tap : drive ? LOT_SAYS.throwAny : LOT_SAYS.throw, ...LOT_HOW]} sound={prefs.sound} onSound={(on) => setPrefs({ sound: on })} buzz={prefs.buzz} onBuzz={(on) => setPrefs({ buzz: on })} onLeave={onLeave} />
       )}
       {/* One line: what happened, low between the thumbs; what he is there to do, up under the score for two seconds and gone at the snap. */}
       {word && stage !== "over" && (

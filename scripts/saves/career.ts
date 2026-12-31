@@ -120,7 +120,11 @@ async function basketball() {
     },
   };
 }
-const game = await (sport === "nfl" ? football() : basketball());
+// (Versions before Dec 29 have no half-played game to keep: the old code then makes the other saves, and those two rows stay empty.)
+const game = await (sport === "nfl" ? football() : basketball()).catch((e) => {
+  if (mode === "make") return null;
+  throw e;
+});
 
 if (mode === "make") {
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
@@ -141,6 +145,7 @@ if (mode === "make") {
     until(() => now(s).stage === stage && now(s).todos[0]!.kind === "game" && seen++ >= n);
   };
   const leave = async (name: string) => {
+    if (!game) return;
     // (A man on the bench can sit a whole game out: the next one then, until he has played some of one.)
     for (let i = 0; i < 12; i++) {
       const todo = now(s).todos[0]!.id;
@@ -174,6 +179,7 @@ const rows: Row[] = [];
 for (const name of CASES) {
   const row: Row = { part: `career ${sport}`, name, loads: "-", kept: "-", step: "-", resume: "-" };
   rows.push(row);
+  if (/game left/.test(name) && !existsSync(slug(name))) continue;
   try {
     const was = loadPhone<{ save: CareerSave; view: ReturnType<typeof view>; left?: { todo: string; of: string; stand: unknown } }>(slug(name));
     const card = (await store.listCareers(sport))[0];
@@ -183,7 +189,7 @@ for (const name of CASES) {
     const all = same(was.save, s), seen = same(was.view, view(s));
     row.kept = all === "ok" ? seen : `${all} (stored) ${seen}`;
     if (was.left) {
-      const r = game.resume(askFor(k, s, was.left.todo, "full", EARN), was.left);
+      const r = game!.resume(askFor(k, s, was.left.todo, "full", EARN), was.left);
       row.resume = r.back;
       const after = finishGame(k, s, was.left.todo, askFor(k, s, was.left.todo, "full", EARN), r.result).save;
       row.step = after.facts.length >= s.facts.length && now(after).todos[0]?.id !== was.left.todo ? "ok" : "FAIL the finished game isn't booked";

@@ -1,6 +1,6 @@
 /** The Lot, he is the passer: his men's buttons (lib/park/football/lot/throws.ts), low on the right where TWO ON TWO has its two. */
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import { haptic } from "@/lib/haptics";
+import { gameBuzz } from "@/lib/buzz";
 import { type LotTarget, lotJoins, lotOrder, lotTargets, lotThrow } from "@/lib/park/football/lot/throws";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 
@@ -39,7 +39,7 @@ export const LotThrows = forwardRef<LotThrowsHandle>(function LotThrows(_, ref) 
     const h = held.current;
     if (!h || h.pointer !== e.pointerId) return;
     held.current = null;
-    if (h.id === id && h.s === now.current.s && lotThrow(h.s, id, performance.now() - h.at)) haptic("medium");
+    if (h.id === id && h.s === now.current.s && lotThrow(h.s, id, performance.now() - h.at)) gameBuzz("football", "medium");
   };
   return (
     <div data-lot-throws className={`pointer-events-none absolute bottom-[max(1.25rem,var(--safe-bottom,0px))] right-[max(1rem,var(--side-r,0px))] z-20 grid gap-2 landscape:flex ${row.live ? "" : "opacity-50"} grid-cols-2`}>

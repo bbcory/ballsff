@@ -1,4 +1,5 @@
 /** TWO ON TWO, a drive is over: touchdowns in a row, or how much was missing. How it goes off is the other games' (go-end.tsx). */
+import { many } from "@/lib/many";
 import { GoEnd } from "./go-end";
 
 const near = 3;
@@ -20,7 +21,7 @@ export function TwoEnd({ over, short, tries, row, was, best, week, next, onAgain
       best={first}
       word={week || twoWordOf(row, was, best)}
       note={next}
-      says={td ? `Touchdown. ${row} in a row.` : `${short} yards short.`}
+      says={td ? `Touchdown. ${row} in a row.` : `${many(short, "yard")} short.`}
       button={td ? "Next one" : "Again"}
       onNext={onAgain}
       onLeave={onLeave}

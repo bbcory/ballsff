@@ -2,6 +2,7 @@
  * Rebuild NBA — the Office tab: the cap desk (with the cap ladder), contracts, the trade desk,
  * free agents and roster moves.
  */
+import { newsWords } from "@/lib/rebuild/news-words";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Empty, Flag, Ghost } from "../ui";
@@ -476,7 +477,7 @@ function Moves({ save, openPlayer }: { save: NbaSave; openPlayer: (id: string) =
             {log.map((n, i) => (
               <li key={i} className="py-2">
                 <div className="text-sm font-semibold leading-snug">{n.t}</div>
-                {n.x && <div className="text-[11px] leading-snug text-muted-foreground">{n.x}</div>}
+                {n.x && <div className="text-[11px] leading-snug text-muted-foreground">{arcadeOn() ? newsWords(n.x) : n.x}</div>}
               </li>
             ))}
           </ul>

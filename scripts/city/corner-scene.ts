@@ -872,9 +872,8 @@ export async function corner(o: CornerOf): Promise<Corner> {
   hoop(53, cz0 + 5, 1);
   hoop(53, cz1 - 5, -1);
   await rest();
-  // The street's own hoop, on the wide pavement by the court: the game the street can see, a ball on its way up.
+  // The street's own hoop, on the wide pavement by the court. (No ball in the air over it: standing still, it only hung there.)
   hoop(HOOP.x, HOOP.z, 1);
-  ball(20.4, 12.4, -60.4, 0.4, col("#d9722e"), {}, 1);
   for (const [x, z] of [[cx0, cz1], [cx0, cz0]] as const) {
     tube(x, z, 0.5, 26, 0.3, 0.2, steel);
     box(x - 0.2, x + 2.4, 25, 26.2, z - 1.3, z + 1.3, col("#3a3f48"));
@@ -1198,8 +1197,11 @@ export async function corner(o: CornerOf): Promise<Corner> {
     slab(-24, 22, y + 30, y + 34.5, z + 11, z + 11.4, col("#9fd3e6"), { glow: c3(5, 5.4, 5.6) });
   });
   const buoyT = own(() => T.add(new THREE.IcosahedronGeometry(1.5, 1), col("#ff5a48"), at(BUOY[0], seaY(BUOY[2]) + 9.2, BUOY[2]), { glow: c3(14, 1.6, 1.1), dayGlow: c3(1.3, 0.5, 0.45) }));
+  await rest();
   behind({ night: true, T, halos, sun: H.sun });
+  await rest();
   laneEnds({ night: true, T, halos, sun: H.sun });
+  await rest();
   const shore = farShore({ night: true, T, F, X, halos, beams, rnd, farBlock: L.farBlock, tower: L.tower, cloud: K.cloud, bar }, o.far ?? "ab");
   await rest();
   // Downtown: the tower, and lower blocks round it and behind the cream one.
@@ -1603,7 +1605,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     skyNow(l, SUN, MOON, sky);
     // (The sun is only looked at while it is low and red; the moon as it was.)
     big.value = l.n < 0.5 ? 0.9993 : 0.99985;
-    disc.value = l.n < 0.5 ? 2.2 * l.glow * (1 - l.n * 2) : 2.2 * Math.max(0, (l.n - 0.55) / 0.45);
+    disc.value = (l.n < 0.5 ? 2.2 * l.glow * (1 - l.n * 2) : 2.2 * Math.max(0, (l.n - 0.55) / 0.45)) * Math.max(0, 1 - 1.4 * (l.gray ?? 0));
   });
   group.add(
     coralSky(sky, u.t, keep, disc, big),
@@ -1701,7 +1703,7 @@ export async function corner(o: CornerOf): Promise<Corner> {
     g.setIndex([0, 2, 1, 0, 3, 2]);
     const dark = new THREE.Mesh(keep(g), keep(new THREE.MeshBasicMaterial({ map: softDot(keep), color: late ? 0x000000 : 0x060a18, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide })));
     dark.renderOrder = -1;
-    tells.push((l) => ((dark.material.opacity = 0.62 * (late ? l.n : l.sun ** 0.5 * (1 - l.n))), (dark.visible = dark.material.opacity > 0.01)));
+    tells.push((l) => ((dark.material.opacity = 0.62 * (late ? l.n : l.sun ** 0.5 * (1 - l.n) * (1 - 0.9 * (l.gray ?? 0)))), (dark.visible = dark.material.opacity > 0.01)));
     tram.add(dark);
     }
   }
@@ -1902,7 +1904,7 @@ export function shadowOf(x: number, z: number, night: boolean, keep: Keep, y = 0
   mesh.userData["shade"] = true;
   mesh.renderOrder = -1;
   mesh.position.set(x, y + 0.06, z);
-  const tell = (l: DayLook) => void much.value.set(0.5 * l.sun ** 0.5 * (1 - l.n), 0.55 * l.n);
+  const tell = (l: DayLook) => void much.value.set(0.5 * l.sun ** 0.5 * (1 - l.n) * (1 - 0.9 * (l.gray ?? 0)), 0.55 * l.n);
   tell(plain(night));
   // (The town's day moves them all; where nothing moves the hour they stay as they are.)
   daylight.told.add(tell);

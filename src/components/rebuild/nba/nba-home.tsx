@@ -3,6 +3,8 @@
  * (tonight's game, the next stretch of the schedule, the offseason step), what needs you,
  * and what's going on around the league. Facts and sentences come from lib/rebuild/nba/brief.ts.
  */
+import { newsWords } from "@/lib/rebuild/news-words";
+import { Hard } from "../hard";
 import { TeamObject } from "@/components/rebuild/app/stage";
 import { useState } from "react";
 import { CalendarDays, ChevronRight, FastForward, Play, Tv, ClipboardList } from "lucide-react";
@@ -217,7 +219,7 @@ export function NbaHome(props: HomeProps) {
             {save.news.slice(0, 5).map((n, i) => (
               <li key={i} className="py-2">
                 <div className="text-sm font-semibold leading-snug">{n.t}</div>
-                {n.x && <div className="text-[11px] leading-snug text-muted-foreground">{n.x}</div>}
+                {n.x && <div className="text-[11px] leading-snug text-muted-foreground">{arcadeOn() ? newsWords(n.x) : n.x}{/buyout/i.test(`${n.t} ${n.x}`) && <Hard w="nba.buyoutmkt" />}</div>}
               </li>
             ))}
           </ul>
@@ -246,7 +248,7 @@ function InboxRow({ item, update, goTab, openPlayer, goTrade }: HomeProps & { it
     if (item.k !== "offer" && item.k !== "talk" && item.k !== "vote") done();
   };
   const tone = item.k === "injury" ? "bad" : item.k === "offer" || item.k === "deadline" ? "team" : item.k === "contract" || item.k === "owner" ? "warn" : undefined;
-  return <AlertRow tone={tone} title={item.t} detail={item.x} onClick={open} />;
+  return <AlertRow tone={tone} title={item.t} detail={item.x && arcadeOn() ? newsWords(item.x) : item.x} onClick={open} />;
 }
 
 /** Play it yourself: how much of the 48 minutes is yours, then the floor. */

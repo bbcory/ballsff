@@ -21,7 +21,8 @@ import { asThemselves, theirWay } from "@/lib/career/tale/cast";
 import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { GameScreen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
-import { hoopSfx, sfx } from "@/components/rebuild/gameday/sound";
+import { hoopSfx, setGameSound, sfx } from "@/components/rebuild/gameday/sound";
+import { soundKept } from "@/lib/buzz";
 import { stretchEnd } from "./stretch-sound";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { flowOn, guardOn, playsOn, readOn, stuntsOn } from "@/components/rebuild/nba/gameday/arcade-hud";
@@ -92,6 +93,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     return ask.home ? [kit(ask.us), kit(ask.them)] : [kit(ask.them), kit(ask.us)];
   }, [ask]);
 
+  // (Basketball's own Sound switch: no court may have been up yet to say it.)
+  useEffect(() => void (arcadeOn() && setGameSound(soundKept("hoops"))), []);
   useEffect(() => {
     if (ref.current) return;
     const lv = LEVEL_EASE[readHoopPrefs().level];
@@ -471,7 +474,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       {(own || heat.keyed) && (
         <div className="pointer-events-none absolute top-[58px] flex flex-col items-end gap-1" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
           {/* (Not while the card that names it stands there: it lay over this.) */}
-          {own && <div key={badge?.sig ? `on${badge.n}` : "meter"} className={badge?.sig ? "cr-meter-after" : undefined}><TakeoverMeter name={own.name} icon={own.icon} i={own.i} fill={heat.v / 100} on={heat.lit} left={heat.trips ? `${heat.trips} ${heat.trips === 1 ? "trip" : "trips"}` : `${Math.ceil((heat.v / 100) * 25)} sec`} ready={heat.ready} onTap={() => shown.sim.takeOver()} /></div>}
+          {own && <div key={badge?.sig ? `on${badge.n}` : "meter"} className={badge?.sig ? "cr-meter-after" : undefined}><TakeoverMeter sport="hoops" name={own.name} icon={own.icon} i={own.i} fill={heat.v / 100} on={heat.lit} left={heat.trips ? `${heat.trips} ${heat.trips === 1 ? "trip" : "trips"}` : `${Math.ceil((heat.v / 100) * 25)} sec`} ready={heat.ready} onTap={() => shown.sim.takeOver()} /></div>}
           {heat.keyed && <div className={`rounded-md bg-background/80 px-1.5 py-1 ${small("text-[10px]")} font-bold text-warning`}>They're keying on you. Find the open man.</div>}
         </div>
       )}

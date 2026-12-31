@@ -58,7 +58,7 @@ describe("an evening that is not dry", () => {
         was = w;
       }
     }
-    expect(eveningAt(18.5, "rain")).toEqual({ gray: 0.55, fall: 1, soak: 1 });
+    expect(eveningAt(18.5, "rain")).toEqual({ gray: 0.88, fall: 1, soak: 1 });
     expect(eveningAt(18.5, "fog")).toEqual({ gray: 0.12, fall: 0, soak: 0, fog: 1 });
     expect(eveningAt(18.5, "")).toEqual({ gray: 0, fall: 0, soak: 0 });
   });

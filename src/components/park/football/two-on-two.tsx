@@ -3,6 +3,7 @@
  * far it still is and how many tries are left, what his first drive says (two-words.tsx), and at the end what came of it (menu/two-end.tsx). There is no menu between the tries: they
  * line up again and on it goes. The down is the engine's (rebuild/play/two-on-two.ts), the drive lib/park/football/two/drive.ts, the picture the practice's screen's.
  */
+import { many } from "@/lib/many";
 import { noPick, pickNow, pickOver, TWO_DANCES, twoDancesOn, type Picking } from "@/lib/park/football/two/dances";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { User } from "lucide-react";
@@ -29,7 +30,7 @@ import { TwoWords, type TwoWordsHandle } from "./two-words";
 type Screen = Parameters<typeof AirPracticeScreen>[0];
 /** How to play, in the gear's sheet (settings.tsx): catching, and throwing. */
 export const TWO_HOW = {
-  catches: ["Your left thumb runs you. Get away from your man and he throws it to you.", "JUMP for a high ball, DIVE for one out of reach. Four tries to get it all the way."],
+  catches: ["Your left thumb runs you. Get away from your man and he throws it to you.", "JUMP for a high ball, DIVE for one out of reach. Get it all the way before your tries run out."],
   throws: ["A gold ring means your man is open. Tap the button on his side to throw, hold it for a high ball.", "Four tries to get it all the way."],
 } as const;
 /** What a try has brought stands so long (milliseconds). */
@@ -199,7 +200,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, pairs = 
           {!closed && <FirstWords word={ball} spot={spot} push={push} />}
           {!closed && (
             <div className="absolute left-1/2 top-[max(0.75rem,var(--safe-top,0px))] flex -translate-x-1/2 flex-col items-center gap-1.5">
-              <div role="status" aria-label={`${drive.toGo} yards to go, ${triesLeft(drive.down, tries)}`} className={`flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full bg-background/85 px-4 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
+              <div role="status" aria-label={`${many(drive.toGo, "yard")} to go, ${triesLeft(drive.down, tries)}`} className={`flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full bg-background/85 px-4 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
                 <span key={drive.toGo} className="min-w-[1.6ch] text-right font-display text-[26px] leading-none tabular-nums text-foreground animate-in zoom-in-125 duration-200">{drive.toGo}</span>
                 <span className="text-[13px] font-bold leading-none text-foreground/85">{drive.toGo === 1 ? "yard" : "yards"} to go</span>
                 <i className="h-5 w-px bg-foreground/30" aria-hidden />

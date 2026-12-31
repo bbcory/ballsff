@@ -14,9 +14,30 @@ export interface ChatVoice {
   at: readonly [x: number, y: number, z: number, size: number];
   day: SaysPair;
   night: SaysPair;
+  /** Who they are talking with, and what that one says back to the call (one bubble after the other). */
+  back?: { id: string; name: string; at: ChatVoice["at"]; day: string; night: string };
 }
 
 export const CHAT_VOICES: readonly ChatVoice[] = [
+  // Three pairs who stand just off the middle, where one walks past and sees them: they talk to each other.
+  {
+    id: "chat-benny", name: "Benny", street: "hoops", at: [-4.8, 0, -7, 1],
+    day: ["You see that? Off the side of the board!", "I've been trying that all week, and all I've got is a sore shoulder."],
+    night: ["You going home or what?", "I told my mom nine, so, you know... ten. She knows."],
+    back: { id: "chat-carl", name: "Carl", at: [-7.4, 0, -6, 1], day: "Sure. And he'll say he meant it.", night: "After this one. Same as the last one." },
+  },
+  {
+    id: "chat-moss", name: "Moss", street: "gym", at: [-5.8, 0, -8.6, 1],
+    day: ["Did you bring the tape for my ankle?", "It only hurts when I jump. Okay, and when I walk. Just tape it, please."],
+    night: ["My legs are done. Carry me to the car.", "I'm serious. I ran every one of those and nobody on my team noticed."],
+    back: { id: "chat-ray", name: "Ray", at: [-8.4, 0, -7.6, 1], day: "I brought tape. It's the silver kind.", night: "You drove. Carry your own legs." },
+  },
+  {
+    id: "chat-sal", name: "Sal", street: "field", at: [-4.8, 0, 2, 1],
+    day: ["Who moved the cones? I just set those out.", "Every week it's something. Last week they were on top of the van."],
+    night: ["Is there any food left at the grill?", "I smelled it from the lot and I've been thinking about it for an hour."],
+    back: { id: "chat-nico", name: "Nico", at: [-7.4, 0, 3, 1], day: "The little kid. He's building something.", night: "There was. Then your cousin showed up." },
+  },
   {
     id: "chat-tess", name: "Tess", street: "hoops", at: [25.7, 0.5, -52, 1],
     day: ["They're short a man in there.", "I'd go in myself, but I did my knee in June and my sister would never let me hear the end of it."],

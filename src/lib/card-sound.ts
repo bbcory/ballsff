@@ -2,6 +2,7 @@
  * Card sounds, synthesized — no audio files. Off until the person turns them
  * on (see card-motion.ts); every call is a no-op before that or on the server.
  */
+import { buzzOff } from "./switches";
 import { smallEngine, wishSound } from "./small-sound";
 
 let enabled = false;
@@ -79,7 +80,7 @@ export function chime() {
 
 /** Short buzz through the phone, when it allows. */
 export function buzz(pattern: number | number[]) {
-  try { if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(pattern); } catch { /* not allowed */ }
+  try { if (!buzzOff() && typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(pattern); } catch { /* not allowed */ }
 }
 
 /** A wrapper tearing: a short noise sweep that brightens as it rips. */

@@ -88,8 +88,9 @@ export const lineupOf = (side: Side): Lineup => lineupFrom(autoDepth(side.roster
  * between, in between. `gap`, `open`: of what their rush is better than his line, and their coverage than his receivers, so much is taken off up to 70 (nothing for a 90): a weak passer against a
  * strong team has a bad day, not nine sacks. `cover`: how much better a 90 is covered.
  * `hands`: a weak passer's bad balls are picked less often (their hands so much worse). `after`: how much better they tackle against a 90, so a short ball stays short.
+ * (The pros for a finished one, counted on whole careers, Dec 31: at -6 and 10 he won MVP in 5 of 129 seasons, at -2 and 5 in 16 of 166, with 32 touchdowns and 4,500 yards for a good thumb.)
  */
-export const LEVELS = { on: true, college: { lift: 0.35, rush: [6, 0], gap: 0.9, open: 1.2, cover: 0, hands: 0, after: 0 }, pro: { rush: [11, -6], gap: 0.9, open: 1.2, cover: 10, hands: 12, after: 20 } };
+export const LEVELS = { on: true, college: { lift: 0.35, rush: [6, 0], gap: 0.9, open: 1.2, cover: 0, hands: 0, after: 0 }, pro: { rush: [11, -2], gap: 0.9, open: 1.2, cover: 5, hands: 12, after: 20 } };
 const THROWS = ["thp", "ths", "thm", "thd"] as const;
 const more = (p: Player, keys: readonly (keyof Attrs)[], by: number): Player => (by ? { ...p, a: { ...p.a, ...Object.fromEntries(keys.filter((k) => p.a[k] !== undefined).map((k) => [k, clampRating(Math.round(p.a[k]! + by))])) } } : p);
 /** The two teams as a passer of his rating meets them. */
@@ -120,6 +121,31 @@ const shifted = (p: Player, by: number): Player => {
  * world's Sim does it. The pros are left alone.
  */
 export function onScale(ask: GameAsk, steps = false): { ask: GameAsk; me: Player } {
+  const { ask: they, me } = scaled(ask, steps);
+  if (!steps) return { ask: they, me };
+  const a = { ...me.a, ...(me.p === "QB" ? { thp: armOf(me.a.thp ?? 50) } : {}) }, low = FEET.on ? WEAKEST[me.p as FootballPos] : undefined;
+  if (low) for (const k of ["spd", "acc", "agi"] as const) a[k] = feetOf(a[k] ?? 50, low[k]);
+  return { ask: they, me: { ...me, a } };
+}
+/**
+ * The weakest arm there is (Dec 31, 2026). How far a ball goes is made for real passers, 60 and up: at 25, which the builder sells, it came to nothing at all, and a clever passer with a weak arm
+ * completed one ball in a hundred in the pros. Under 66 every point counts a fifth: 25 throws about 28 yards, more is still always more, and nobody from 66 up is touched.
+ */
+export const armOf = (thp: number): number => (thp >= ARM.from ? thp : Math.round((ARM.from - (ARM.from - thp) * ARM.per) * 10) / 10);
+const ARM = { from: 66, per: 0.2 };
+/**
+ * THE SWITCH. Nobody is slower than a pro (Dec 31, 2026): the builder leaves a skill at 25, and speeds are made for real players. A rookie receiver with 39 went 2.8 yards a second, walking, where the
+ * slowest in the league has 75. In his games his speed, his first steps and his turns never count for much less than the weakest pro's at his spot; under that every point counts a tenth, so who
+ * spends more there is still faster. Nothing on his card, nothing in the save, and nobody at or over it is touched.
+ */
+export const FEET = { on: true };
+/** The league's own lowest at each spot among everybody from 65 up (data nfl.v7, a first season). */
+export const WEAKEST: Record<FootballPos, { spd: number; acc: number; agi: number }> = {
+  QB: { spd: 55, acc: 53, agi: 59 }, RB: { spd: 76, acc: 55, agi: 54 }, WR: { spd: 75, acc: 52, agi: 51 }, TE: { spd: 67, acc: 60, agi: 57 },
+  EDGE: { spd: 52, acc: 50, agi: 59 }, LB: { spd: 71, acc: 59, agi: 58 }, CB: { spd: 75, acc: 55, agi: 58 }, S: { spd: 68, acc: 53, agi: 56 },
+};
+export const feetOf = (v: number, low: number): number => (v >= low ? v : Math.round((low - (low - v) * 0.1) * 10) / 10);
+function scaled(ask: GameAsk, steps: boolean): { ask: GameAsk; me: Player } {
   const me = toPlayer(ask.player), hard = steps && me.p === "QB";
   if (ask.level === "pro") return { ask: hard ? passerIn(ask, me, LEVELS.pro) : ask, me };
   const best = (r: Player[]) => {

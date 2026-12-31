@@ -7,7 +7,9 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { FastForward, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
 import { Segmented } from "../kit";
 import { Flag, Ghost, Meter, Plate } from "../ui";
+import { useHoopPrefs } from "./gameday/prefs";
 import { setGameSound, sfx, unlockGameSound } from "../gameday/sound";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { CourtView, type Tok } from "./court-view";
 import { faceUrl, NbBadge, NbCta, nbVars, ps } from "./nba-ui";
 import type { NbaUpdate } from "./use-nba-save";
@@ -95,15 +97,21 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
   const [final, setFinal] = useState<{ notes: string[] } | null>(null);
   const booked = useRef(false);
   const [asking, setAsking] = useState(false);
-  const [sound, setSound] = useState(soundOn);
+  // (New look: the one Sound setting basketball has. The old look keeps this screen's own switch.)
+  const [arcade] = useState(arcadeOn);
+  const [own, setOwn] = useState(soundOn);
+  const [hoop, setHoop] = useHoopPrefs();
+  const sound = arcade ? hoop.sound : own;
+  const setSound = (on: boolean) => (arcade ? setHoop({ sound: on }) : setOwn(on));
   useEffect(() => {
     setGameSound(sound);
+    if (arcade) return;
     try {
       localStorage.setItem(SOUND_KEY, sound ? "on" : "off");
     } catch {
       // Private browsing: the choice just isn't remembered.
     }
-  }, [sound]);
+  }, [arcade, sound]);
   // Read once: the series moves on in the save the moment the game is booked.
   const [title] = useState(() => {
     const s = g.k === "po" ? seriesOf(save, g) : undefined;

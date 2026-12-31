@@ -37,6 +37,10 @@ export interface Kick {
   to?: number;
   onside?: "got" | "lost";
   td?: boolean;
+  /** Blocked: the place in the line of the one who got it, and what is said. */
+  blocked?: { by: string; line: string };
+  /** Its place in the game's list. */
+  at?: number;
   /** The game's own line: "R. Lyle punts 41 yards, fair catch". */
   text: string;
 }
@@ -50,29 +54,33 @@ export function kickAfter(plays: readonly PlayLog[], from: number, side: 0 | 1):
   for (const x of plays.slice(0, i)) if (x.s) was = x.s;
   const by = was[p.o] - was[p.o === 0 ? 1 : 0], late = !punt && p.q >= 4 && p.t <= 120;
   return {
+    ...blockOf(p),
     kind: punt ? "punt" : "fg", ours: p.o === side, good: p.k === "fg", togo: p.dn === 4 ? p.tg : 0, yl: p.yl, far: Number.isFinite(yards) ? yards : punt ? 40 : 117 - p.yl,
     back: punt && back ? Number(back) : null, touchback: punt && /touchback/.test(p.txt), forWhat: !late || by > 0 || by < -3 ? null : by === -3 ? "tie" : "win", q: p.q, left: p.t, text: p.txt,
   };
 }
 
+const blockOf = (p: PlayLog): Pick<Kick, "blocked"> => (p.blk ? { blocked: { by: p.blk, line: `Blocked${/ BLOCKED( by .+)$/.exec(p.txt)?.[1] ?? ""}` } } : {});
 /** The extra point, or a kickoff, as the game has written it down. */
 export function small(p: PlayLog, side: 0 | 1): Kick {
   const at = { q: p.q, left: p.t, text: p.txt, togo: 0, forWhat: null, touchback: false, back: null, good: false } as const;
-  if (p.k !== "ko") return { ...at, kind: "xp", ours: p.o === side, good: p.k === "xp", yl: 85, far: 33 };
+  if (p.k !== "ko") return { ...at, ...blockOf(p), kind: "xp", ours: p.o === side, good: p.k === "xp", yl: 85, far: 33 };
   // (One that is carried all the way back is written down as the other team's play.)
   const td = !!p.td, ours = td ? p.o !== side : p.o === side, onside = /onside/.test(p.txt) ? (/kicking team/.test(p.txt) ? "got" : "lost") : null;
   if (onside) return { ...at, kind: "ko", ours, onside, yl: 35, far: 12 };
-  if (/touchback/.test(p.txt)) return { ...at, kind: "ko", ours, touchback: true, yl: 35, far: 68, to: 35 };
+  if (/touchback/.test(p.txt)) return { ...at, kind: "ko", ours, touchback: true, yl: 35, far: 68, to: p.y || 35 };
+  if (/out of bounds/.test(p.txt)) return { ...at, kind: "ko", ours, yl: 35, far: 40, to: p.y || 40 };
   const m = /returned to the (opponent )?(\d+)/.exec(p.txt), to = td ? 100 : m ? (m[1] ? 100 - Number(m[2]) : Number(m[2])) : 30, caught = Math.min(3, to);
   return { ...at, kind: "ko", ours, yl: 35, far: 65 - caught, back: to - caught, to, ...(td ? { td } : {}) };
 }
 /** Every kick since then, in order: the last few of them. */
-export function kicksAfter(plays: readonly PlayLog[], from: number, side: 0 | 1): Kick[] {
+export function kicksAfter(plays: readonly PlayLog[], from: number, side: 0 | 1, /** The ones he kicked himself: he has seen those. */ his?: ReadonlySet<number>): Kick[] {
   const out: Kick[] = [];
   for (let i = from; i < plays.length; i++) {
     const p = plays[i]!;
-    if (p.k === "xp" || p.k === "xpx" || (p.k === "ko" && KICKS.kickoffs)) out.push(small(p, side));
-    else if (p.k === "punt" || p.k === "fg" || p.k === "fgx") out.push(kickAfter(plays, i, side)!);
+    if (his?.has(i)) continue;
+    if (p.k === "xp" || p.k === "xpx" || (p.k === "ko" && KICKS.kickoffs)) out.push({ ...small(p, side), at: i });
+    else if (p.k === "punt" || p.k === "fg" || p.k === "fgx") out.push({ ...kickAfter(plays, i, side)!, at: i });
   }
   return out.slice(-MOST_SEEN);
 }

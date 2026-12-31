@@ -8,13 +8,15 @@
  * LookStrip and DefenseSheet are the same two steps for coverages.
  */
 import { BookOpen, ChevronLeft, ChevronRight, Eye } from "lucide-react";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { keyOn, KEY_TEXT, type LookPick, type Pick } from "@/lib/rebuild/play/ai";
 import { DEF_FORMS, type DefForm } from "@/lib/rebuild/formations";
 import { FRONTS } from "@/lib/rebuild/play/fronts";
 import { ALL_LOOKS, ALL_PLAYS, CATS, EXTRA_FORMS, fitsCat, FORM_PLAYS, FORMS, formOf, LOOK_NAME, type Cat, type DefLook, type FormId, type Play } from "@/lib/rebuild/play/design";
 import { downWord, spotWord } from "./calls";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { PLAIN, PLAIN_LOOK } from "@/lib/rebuild/play/plain";
 import { FormArt, LookArt, PlayArt } from "./play-art";
 import { localDelta } from "./sideways";
 import "@/components/rebuild/gameday/small";
@@ -41,8 +43,56 @@ function Seen({ k }: { k: number }) {
   );
 }
 
+/** New look: press and hold a card and it says what the call means, in everyday words. A tap still makes the call, and nothing else on the card takes a tap. */
+function Meaning({ name, plain, more, children }: { name: string; plain: string | undefined; more: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const at = useRef<{ x: number; y: number; t: ReturnType<typeof setTimeout> } | null>(null);
+  /** This finger has held long enough: letting go of it calls nothing. */
+  const held = useRef(false);
+  const drop = () => {
+    if (at.current) clearTimeout(at.current.t);
+    at.current = null;
+  };
+  useEffect(() => drop, []);
+  if (!plain || !arcadeOn()) return <>{children}</>;
+  return (
+    <div
+      className="jp-ask"
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={(e) => {
+        drop();
+        held.current = false;
+        if (open) return;
+        at.current = { x: e.clientX, y: e.clientY, t: setTimeout(() => ((held.current = true), setOpen(true)), HOLD_MS) };
+      }}
+      onPointerMove={(e) => at.current && Math.hypot(e.clientX - at.current.x, e.clientY - at.current.y) > 12 && drop()}
+      onPointerUp={drop}
+      onPointerCancel={drop}
+      onPointerLeave={drop}
+      onClickCapture={(e) => {
+        if (!held.current) return;
+        held.current = false;
+        e.stopPropagation();
+        e.preventDefault();
+      }}
+    >
+      {children}
+      {open && (
+        <button type="button" className="jp-ask-says" onClick={() => setOpen(false)}>
+          <b>{name}</b>
+          <span>{plain}</span>
+          <small>{more}</small>
+        </button>
+      )}
+    </div>
+  );
+}
+/** How long a finger rests on a card before it says what it means (ms). */
+const HOLD_MS = 450;
+
 function PlayCard({ play, why, k, on, onPick, tag }: { play: Play; why?: string | undefined; k: number; on: boolean; onPick: () => void; tag: string }) {
   return (
+    <Meaning name={play.name} plain={PLAIN[play.id]} more={play.note}>
     <button type="button" className="jp-card" data-on={on || undefined} data-why={why ? true : undefined} onClick={onPick}>
       <span className="jp-card-art">
         <PlayArt play={play} className="h-full w-full" />
@@ -52,6 +102,7 @@ function PlayCard({ play, why, k, on, onPick, tag }: { play: Play; why?: string 
       <span className="jp-card-name">{play.name}</span>
       {why && <span className="jp-card-why">{why}</span>}
     </button>
+    </Meaning>
   );
 }
 
@@ -219,13 +270,15 @@ export function DefenseSheet({ down, togo, yl, current, onPick, onBack, backLabe
       <div className="jp-body">
         <div className="jp-grid" data-cols="5">
           {ALL_LOOKS.map((l) => (
-            <button key={l} type="button" className="jp-card" data-why data-on={current === l || undefined} onClick={() => onPick(l)}>
+            <Meaning key={l} name={LOOK_SHORT[l]} plain={PLAIN_LOOK[l]} more={LOOK_NOTE[l]}>
+            <button type="button" className="jp-card" data-why data-on={current === l || undefined} onClick={() => onPick(l)}>
               <span className="jp-card-art">
                 <LookArt look={l} front={front?.now} className="h-full w-full" />
               </span>
               <span className="jp-card-name">{LOOK_SHORT[l]}</span>
               <span className="jp-card-why">{LOOK_NOTE[l]}</span>
             </button>
+            </Meaning>
           ))}
         </div>
       </div>
@@ -233,10 +286,29 @@ export function DefenseSheet({ down, togo, yl, current, onPick, onBack, backLabe
   );
 }
 
+const HOLD_TOLD = "bb.play.hold.told";
+const toldHold = () => {
+  try {
+    return localStorage.getItem(HOLD_TOLD) === "1";
+  } catch {
+    return true;
+  }
+};
+const markHoldTold = () => {
+  try {
+    localStorage.setItem(HOLD_TOLD, "1");
+  } catch {
+    /* A phone that keeps nothing: he is told again. */
+  }
+};
+
 /** The bottom of the screen at the start of a down: a few cards, then the way into everything else. */
 function Strip({ cards, more, onMore, side }: { cards: ReactNode; more: string; onMore: () => void; side?: ReactNode }) {
+  // (A newcomer is told once, on his first pick of all; after that call, never again.)
+  const [tell, setTell] = useState(() => arcadeOn() && !toldHold());
   return (
-    <div className="jp-strip">
+    <div className="jp-strip" onClick={(e) => tell && (e.target as HTMLElement).closest(".jp-card") && (markHoldTold(), setTell(false))}>
+      {tell && <span className="jp-ask-tip">Hold a play to see what it means</span>}
       <div className="jp-strip-cards">{cards}</div>
       <div className="jp-strip-side">
         <button type="button" className="jp-strip-more" onClick={onMore}>
@@ -258,13 +330,15 @@ export function LookStrip({ suggested, onPick, onBook, side, front }: { suggeste
       onMore={onBook}
       side={side}
       cards={suggested.map((s) => (
-        <button key={s.look} type="button" className="jp-card" data-why onClick={() => onPick(s.look)}>
+        <Meaning key={s.look} name={LOOK_SHORT[s.look]} plain={PLAIN_LOOK[s.look]} more={LOOK_NOTE[s.look]}>
+        <button type="button" className="jp-card" data-why onClick={() => onPick(s.look)}>
           <span className="jp-card-art">
             <LookArt look={s.look} front={front} className="h-full w-full" />
           </span>
           <span className="jp-card-name">{LOOK_SHORT[s.look]}</span>
           <span className="jp-card-why">{s.why}</span>
         </button>
+        </Meaning>
       ))}
     />
   );

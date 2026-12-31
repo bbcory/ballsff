@@ -15,13 +15,13 @@
  * juke, up lowers the shoulder, down dives.
  */
 import { painted } from "./painted-field";
-import { LoadingTip } from "./loading-tip";
+import { footballTips, LoadingTip } from "./loading-tip";
 import { REC_SAYS } from "@/lib/rebuild/play/takes/rec";
 import { isBigPlay } from "./big-play";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
-import { haptic } from "@/lib/haptics";
+import { hapticNow as haptic } from "@/lib/haptics";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { watchScreen, type Watched } from "@/lib/rebuild/phone-report";
 import { FootHearing } from "./audio/play";
@@ -43,6 +43,7 @@ import { footballShow, MOVES } from "./pregame/football-show";
 import { useOpening } from "./pregame/opening";
 import { has } from "../athlete/packs";
 import { small } from "@/components/rebuild/gameday/small";
+import { stageKept } from "@/components/rebuild/gameday/stage-kept";
 import { pullOf, type PullState, pushOf, thumbAt, THUMBS, thumbsToTell } from "@/components/rebuild/gameday/passer-thumbs";
 import { readFor } from "@/components/rebuild/gameday/read-time";
 
@@ -186,7 +187,7 @@ export function starShot(e: { x: number; y: number; role: string }, onD: boolean
   const back = wide ? (on ? 6.2 : 7.2) : on ? 4.6 : 5.6;
   // (Chosen for the nearer stand of the two, so it does not change sides as it creeps in.)
   const turn = starTurn(e, onD, wide ? 6.2 : 4.6, (line ? [1.75, 1.4, 2.1] : [2.6, 2.2, 3, 1.9]).flatMap((a) => [a * out, -a * out]), wide, others);
-  return { fx: e.x, fy: e.y, back, height: 2.1, ahead: 0, flip: onD, lift: 0, speed: 3, orbit: turn, pan: 1, lookUp: wide ? 1.6 : 1.1 };
+  return { fx: e.x, fy: e.y, back, height: 2.1, ahead: 0, flip: onD, lift: 0, speed: 3, orbit: turn, pan: 1, lookUp: wide ? 1.4 : 1.1 };
 }
 
 /** The first of these angles from which nobody shows beside him; failing that, the one where the least of anybody does. */
@@ -700,9 +701,15 @@ export function PlayField({
   kitNow.current = kit;
   /** The arcade field is on its way down. */
   const coming = useRef(false);
-  const upSaid = useRef(false);
+  /** The stadium is still there from a kick or a card (stage-kept.ts): its last picture stays till the new men are made, as from one down to the next. Not between two phones, where a pick counts from the moment the field is seen. */
+  const [kept] = useState(() => arcadeOn() && !human && !park && stageKept());
+  const upSaid = useRef(kept);
   /** The field can be seen (Stage.up). Until then a cover over it, and nothing runs, unless there is somebody at the other phone. (Never for ever.) */
-  const [fieldUp, setFieldUp] = useState(false);
+  const [fieldUp, setFieldUp] = useState(kept);
+  useEffect(() => {
+    if (kept) cb.current.onShown?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const report = useRef<Watched | null>(null);
   useEffect(() => {
     const w = (report.current = watchScreen(() => `Football, ${cb.current.park ? "five on five" : cb.current.career ? "career" : cb.current.human ? "ranked" : "big game"}`, () => stage.current?.facts() ?? {}));
@@ -725,7 +732,9 @@ export function PlayField({
       .then(([m, o]) => {
         coming.current = false;
         if (dead || !glCanvas.current || !m.canStage()) return;
-        lent = m.borrowStage(glCanvas.current);
+        const now = (lent = m.borrowStage(glCanvas.current));
+        // (It went after all: another field, or the graphics are gone. Then it is a first picture like any other.)
+        if (kept && !now.kept) (upSaid.current = false), setFieldUp(false);
         const { stage: st } = lent, up = () => {
           swap.current = soon.current = null;
           stage.current = st;
@@ -1129,8 +1138,9 @@ export function PlayField({
         if (s.arc && !cb.current.calling && !inDuel(s)) drawArcade(c, o3, s, { swipe: swipesRef.current, side: cb.current.side ?? "o", mine, w: v.w, h: v.h, clock: fx.current.clock });
       } else if (coming.current) {
         // (Arcade look: evening dark for the moment before the field is there, never a flash of the plain flat one.)
-        c.fillStyle = "#0a0f2c";
-        c.fillRect(0, 0, v.w, v.h);
+        // (With the stadium still there its last picture shows through.)
+        if (kept) c.clearRect(0, 0, v.w, v.h);
+        else (c.fillStyle = "#0a0f2c"), c.fillRect(0, 0, v.w, v.h);
       } else drawFrame(c, v, s, kit, overlay);
     };
     const frame = (now: number) => {
@@ -1523,7 +1533,19 @@ export function PlayField({
   // Turned sideways (or on a wide screen) the panels dock to the right so the field stays in view.
   const wideScreen = isSideways() || (typeof window !== "undefined" && window.innerWidth > window.innerHeight);
   const glass = "jp-glass";
-  const meter = arc && <ArcadeMeter now={arcNow} defense={side === "d"} fire={() => (side === "d" ? simRef.current?.igniteD() : simRef.current?.igniteO())} />;
+  /** Is anybody's body behind this part of the screen? (FIRE goes see-through then.) */
+  const behind = (el: HTMLElement): boolean => {
+    const s = simRef.current, st = stage.current, field = canvas.current;
+    if (!s || !st || !field) return false;
+    const box = field.getBoundingClientRect(), b = el.getBoundingClientRect();
+    const [ax, ay] = localXY(b.left, b.top, box), [bx, by] = localXY(b.right, b.bottom, box);
+    const l = Math.min(ax, bx) - 14, r = Math.max(ax, bx) + 14, t = Math.min(ay, by), low = Math.max(ay, by);
+    return s.ents.some((e) => {
+      const [x, feet, , seen] = st.project(e.x, e.y, 0), head = st.headOf(e.id)?.[1] ?? feet;
+      return seen && x > l && x < r && Math.max(feet, head) > t && Math.min(feet, head) < low;
+    });
+  };
+  const meter = arc && <ArcadeMeter now={arcNow} under={behind} defense={side === "d"} fire={() => (side === "d" ? simRef.current?.igniteD() : simRef.current?.igniteO())} />;
   const stickPad = (
     <div
       className={`pointer-events-auto relative h-[118px] w-[118px] shrink-0 rounded-full ${glass}`}
@@ -1562,7 +1584,7 @@ export function PlayField({
         <div className={`absolute inset-0 ${covered && phase === "pre" && !intro.on ? "z-[14]" : "z-[60]"} flex flex-col items-center justify-center gap-3 bg-background px-6`} style={arcadeOn() ? { background: painted(kit.oc) } : undefined} onPointerDown={(e) => e.stopPropagation()}>
           <p role="status" className={arcadeOn() ? "rounded-full bg-background/90 px-4 py-2 text-[15px] font-semibold text-foreground" : "animate-pulse text-sm font-semibold text-muted-foreground"}>Loading the field…</p>
           {/* (The Lot has a loading screen of its own over this one, with its own line.) */}
-          {arcadeOn() && !park && !(covered && phase === "pre" && !intro.on) && <div className="[&>span]:rounded-xl [&>span]:bg-background/90 [&>span]:px-4 [&>span]:py-2"><LoadingTip kinds={[career ? career.job : "football"]} /></div>}
+          {arcadeOn() && !park && !(covered && phase === "pre" && !intro.on) && <div className="[&>span]:rounded-xl [&>span]:bg-background/90 [&>span]:px-4 [&>span]:py-2"><LoadingTip kinds={footballTips({ job: career?.job ?? null, two: !!human || !!pair })} /></div>}
         </div>
       )}
       {/* Heads-up display: everything below floats on the field and lets touches through wherever there's no button. */}
@@ -1618,8 +1640,8 @@ export function PlayField({
               setReplaying(true);
             }
           }}
-          className="pointer-events-auto absolute left-3 top-[120px] z-20 rounded-full border border-white/20 bg-background/80 px-3 py-1.5 text-xs font-bold backdrop-blur-md"
-          style={{ marginLeft: "var(--side-l, 0px)" }}
+          className={`pointer-events-auto absolute ${arcadeOn() ? "right-3 top-[46px]" : "left-3 top-[120px]"} z-20 rounded-full border border-white/20 bg-background/80 px-3 py-1.5 text-xs font-bold backdrop-blur-md`}
+          style={arcadeOn() ? { marginRight: "var(--side-r, 0px)" } : { marginLeft: "var(--side-l, 0px)" }}
         >
           {replaying ? "■ Stop replay" : "▶ Replay"}
         </button>

@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { EDGE, EDGE_GLSL } from "./edge";
 import { type Athlete, BI, fingerSkin, hostOf, shaper } from "./athlete";
+import { ears } from "./ears";
 import { even, rounded } from "./round";
 import type { HeroPart } from "./hero-data";
 import { ARCADE_FILES, ARCADE_LEVELS, ARCADE_SHAPES, ARCADE_UP as UP } from "./arcade-data";
@@ -98,7 +99,8 @@ const waits: (Promise<void> | undefined)[] = [];
 export const arcadeReady = (level: Level = 1, football = false) =>
   !!men[level] && (!football || !!pads[level]);
 export const loadArcade = (level: Level = 1, football = false): Promise<void> =>
-  Promise.all([load(level, false), football ? load(level, true) : null]).then(() => undefined);
+  // (With the finer players of a football game comes the finest helmet, for the few the camera sits behind.)
+  Promise.all([load(level, false), football ? load(level, true) : null, football && level === 1 ? load(0, true) : null]).then(() => undefined);
 function load(level: Level, football: boolean): Promise<void> {
   const n = level + (football ? 3 : 0);
   return (waits[n] ??= Promise.all([
@@ -184,8 +186,8 @@ export function decode(bin: ArrayBuffer, level: number, what: Record<string, Her
       if (Math.abs(x) > 0.068) rest[i * 3] = c + (x - c) * (1 - 0.22 * k);
     }
     if (name === "skin") fingerSkin(v, (i, k) => rest[i * 3 + k]!, d.bi, d.bw, "arcade"), jawWithHead(d);
-    // (The biggest head is seen close: its few large triangles on jaw and neck are made round.)
-    out[name] = name === "skin" && level === 0 ? rounded(d, UP + 0.81) : d;
+    // (The biggest head is seen close: it has ears of its own shape, and its few large triangles on jaw and neck are made round.)
+    out[name] = name === "skin" && level === 0 ? rounded(ears(d, UP), UP + 0.81) : d;
   }
   return out;
 }
@@ -252,6 +254,7 @@ export const K = {
   fpants: 26,
   helmet: 27,
   cage: 28,
+  cleat: 29,
 } as const;
 
 /** His parts, put together. Hair and what he wears on his head are made round the old head's place and ride up to his. */
@@ -1404,6 +1407,18 @@ else if ( kind == ${K.fshirt} ) {
   col = textureGrad( shellT, vec2( s, 0.5 + el / 3.14159 ), vec2( 0.0015, 0.0 ), vec2( 0.0, 0.003 ) ).rgb;
   col = mix( col, vec3( 0.02, 0.021, 0.026 ), step( 0.5, vK.y ) ); rough = mix( 0.22, 0.9, step( 0.5, vK.y ) ); col *= mix( 0.8, 1.0, vK.x );
 } else if ( kind == ${K.cage} ) { col = cageC; rough = 0.35; }
+else if ( kind == ${K.cleat} ) {
+  // Football's: one dark boot down to a thin plate, a slash of his second color, studs under it. No sneaker's white midsole.
+  float x = ax - 0.113; float y = vR.y, z = vR.z; float side = step( 0.016, abs( x ) );
+  col = shoeC;
+  col = mix( col, accentC, aa( abs( ( z - 0.028 ) - 0.9 * ( y - 0.056 ) ) - 0.011 ) * side * step( y, 0.085 ) );
+  col = mix( col, soleC, step( abs( x ), 0.0165 ) * step( 0.066, y ) * step( z, 0.098 ) * step( 0.022, z ) * aa( abs( fract( z * 82.0 ) - 0.5 ) / 82.0 - 0.0022 ) );
+  col = mix( col, accentC * 0.45, step( 0.112, y ) * aa( length( vec2( x, z + 0.004 ) ) - 0.0405 ) );
+  float stud = aa( ( abs( fract( z * 34.0 + 0.2 ) - 0.5 ) - 0.2 ) / 34.0 );
+  col = mix( col, mix( vec3( 0.012 ), vec3( 0.5, 0.52, 0.56 ), stud ), aa( y - 0.017 ) );
+  col = mix( col, accentC * 0.6, aa( abs( y - 0.021 ) - 0.0035 ) );
+  rough = 0.3; col *= open;
+}
 else if ( kind == ${KIND.shoe} ) {
   float x = ax - 0.113; float y = vR.y, z = vR.z; float s = y - 0.0375 - 0.010 * smoothstep( 0.10, 0.15, z );
   col = shoeC; float side = step( 0.016, abs( x ) );
@@ -1470,7 +1485,7 @@ function cutPaint(glsl: string, paint: string): [string, string] {
   if (!worn.has("old")) glsl = glsl.replace("return tat( int( A.w ), u, v ); }", "return 0.0; }");
   // (A single drawing is left in whenever the sheet is: cutting it moved a few points on the hands.)
   if (!worn.has("sleeve")) glsl = glsl.replace("if ( v < B.x || v > B.y || textureSize", "if ( true || textureSize");
-  if (!worn.has("foot")) paint = paint.replace(/kind == (\d+)/g, (m, n) => ([K.fshirt, K.fpants, K.helmet, K.cage].some((f) => f === Number(n)) ? "false" : m));
+  if (!worn.has("foot")) paint = paint.replace(/kind == (\d+)/g, (m, n) => ([K.fshirt, K.fpants, K.helmet, K.cage, K.cleat].some((f) => f === Number(n)) ? "false" : m));
   return [glsl, paint];
 }
 /**
@@ -1866,7 +1881,7 @@ export function makeArcade(
       if (!l.bust && y > 0.45 && y < 0.7 && Math.abs(skin.rest[i * 3]!) < 0.16) return false;
       return fb
         ? (y > 0.62 || Math.abs(skin.rest[i * 3]!) > 0.17) &&
-            !(lid && y > 0.89 && (z < 0.012 || y > 1.012))
+            !(lid && y > 0.89 && (z < 0.012 ? y > 0.93 : y > 1.012))
         : y > top - 0.012;
     },
   });
@@ -1874,9 +1889,10 @@ export function makeArcade(
     part(shaped(pd["fjersey"]!, w), K.fshirt);
     part(shaped(pd["fpants"]!, w), K.fpants);
     part(shaped(d["sock"]!, w), K.sock, { k1: 0 });
-    part(d["shoes"]!, K.shoe);
+    part(d["shoes"]!, K.cleat);
     if (fb.helmet) {
-      part(pd["helmet"]!, K.helmet);
+      // (The helmet is the biggest thing on him: in play it is the next size up, round, its edges far less ragged. Loaded with the rest.)
+      part(((l.near ? pads[0] : undefined) ?? pd)["helmet"]!, K.helmet);
       part(pd["cage"]!, K.cage);
       const flat = (p: Part, kind: number, hex: string) => {
         const c = tint(hex);
@@ -1973,7 +1989,7 @@ export function makeArcade(
     }
     if (level < 2 && combed) sweep(g, skull, map, h, level, l.seed % 97, band);
     if (h.locks && /hang|ribbon|tails/.test(h.locks.go)) falls(g, skull, map, h, level, l.seed % 97, band);
-    else if (h.locks) locks(g, skull, { map, level, seed: l.seed, band }, h.locks.twist ? h : { ...h, pat: "rows" });
+    else if (h.locks) locks(g, skull, { map, level, seed: l.seed, band, under: !!own?.hat }, h.locks.twist ? h : { ...h, pat: "rows" });
   } else if (lid && /hang|ribbon|tails/.test(map.h.locks?.go ?? "")) {
     // Long locks come out from under the helmet.
     g.mode = "hair";

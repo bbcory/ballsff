@@ -217,7 +217,8 @@ function hat(g: Pile, sk: Skull, kind: string, level: Level, hex: string) {
   const out = (az: number, el: number, off: number) => {
     const s = sk.at(az, el);
     const near = (sk.at(az + 0.25, el) + sk.at(az - 0.25, el)) / 2;
-    return Math.max(s + 0.004, lerp((s + near) / 2, mean * (el < 0.7 ? 1.01 : 1), 0.22 * (1 - smooth((el - 0.7) / 0.7)))) + off;
+    // (Skin stands out of the evened shape here and there: a brow, a temple. A cap clears it.)
+    return Math.max(s + 0.004, lerp((s + near) / 2, mean * (el < 0.7 ? 1.01 : 1), 0.22 * (1 - smooth((el - 0.7) / 0.7)))) + off + (snug(kind) && off > 0 ? 0.004 : 0);
   };
   const place = (az: number, el: number, r: number): V3 => [HC[0] + Math.sin(az) * Math.sin(el) * r, HC[1] + Math.cos(el) * r, HC[2] + Math.cos(az) * Math.sin(el) * r];
   // [share of the way up from the rim, off his head, which part]
@@ -475,9 +476,14 @@ const inHood = (hat?: (sk: Skull) => (x: number, y: number, z: number) => V3) =>
   };
 };
 /** Hair under a hat lies flat on his head and comes out below it, whatever style it is. */
+/** A cap, in the new look: it sits a little farther off his head, and hair goes in by where it lies under the cloth, not by how high it is. */
+const snug = (kind: string) => arcadeOn() && (kind === "cap" || kind === "capback");
 const tuckUnder = (kind: string) => (sk: Skull) => {
   // (A brim that goes all the way round has hair near its edge everywhere: there it stays flat until well below it.)
-  const edge = kind === "bucket" || tied(kind) ? Array.from({ length: 48 }, (_, i) => downTo(sk, (i / 48) * Math.PI * 2, rim(kind, (i / 48) * Math.PI * 2)) + 0.16) : null;
+  const past = kind === "bucket" || tied(kind) ? 0.16 : snug(kind) ? 0.06 : null;
+  const edge = past !== null ? Array.from({ length: 48 }, (_, i) => downTo(sk, (i / 48) * Math.PI * 2, rim(kind, (i / 48) * Math.PI * 2)) + past) : null;
+  // (In the new look nothing sticks out over his forehead from under a hat: in front it lies flat.)
+  const flat = arcadeOn() && (kind === "cap" || kind === "capback" || kind === "beanie" || kind === "bucket");
   return (x: number, y: number, z: number): V3 => {
     const d = [x - HC[0], y - HC[1], z - HC[2]] as const;
     const r = Math.hypot(...d);
@@ -485,7 +491,7 @@ const tuckUnder = (kind: string) => (sk: Skull) => {
     const az = Math.atan2(d[0], d[2]);
     const el = Math.acos(clamp(d[1] / r, -1, 1));
     const below = edge ? Math.max(0, el - edge[((Math.round((az / (Math.PI * 2)) * 48) % 48) + 48) % 48]!) * r * 0.7 : Math.max(0, rim(kind, az) - 0.002 - y) * 1.15;
-    const most = sk.at(az, el) + 0.0028 + below;
+    const most = sk.at(az, el) + 0.0028 + below * (flat && d[1] > -0.02 ? 1 - smooth((Math.cos(az) - 0.25) / 0.35) : 1);
     if (r <= most) return [x, y, z];
     const k = most / r;
     return [HC[0] + d[0] * k, HC[1] + d[1] * k, HC[2] + d[2] * k];

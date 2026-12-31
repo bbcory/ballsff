@@ -67,7 +67,7 @@ export const QUIET: Spare[] = [
     say: [["I wore them as a kid.", [seamstress("All right. Come Friday, and don't go telling people I'm soft.")]], ["They're lucky.", [seamstress("They don't look lucky. They look tired, but okay.")]]] },
   { id: "crossing", place: "home", title: "Stop sign",
     lines: [crossing("Hold it. I don't care where you've got to be, the kids go first."), crossing("You're the one on the billboard, right? Stand up straighter, they're looking.")],
-    say: [["Yes, ma'am.", [see("A very small boy walks the whole crosswalk backward to stare."), crossing("See what you did? Now he's gonna be at this all day.")]], ["Is it a good billboard?", [crossing("It's big. That's as far as I'm going.")]]] },
+    say: [["Yes, ma'am.", [see("A very small boy walks the whole crosswalk backward to stare."), crossing("See what you did? Now he's gonna be at this all day.")]], ["Is it a good billboard?", [crossing("It's... big. I'll give you big.")]]] },
   { id: "inline", place: "home", title: "Back of the line",
     lines: [tattoo("Go ahead of me. No, really, you people are always in a hurry."), tattoo("I'm retired. The highlight of my week is this line.")],
     say: [["I can wait.", [tattoo("Good. Then you can hear about my knee.")]], ["Thanks, I owe you.", [tattoo("You do. Play like it, and I'll call us even.")]]] },

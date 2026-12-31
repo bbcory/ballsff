@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { Shades } from "./fewer";
-import { bars, BESIDE, FADE, fades, ghostAt, ghostly, ghostStep, goes, goesWith, pieces, thingGoes, THINGS, wholeAt, goneBody, wholeBody } from "./ghost";
+import { bars, BESIDE, BIG, covers, FADE, fades, ghostAt, ghostly, ghostStep, goes, goesWith, pieces, thingGoes, THINGS, wholeAt, goneBody, wholeBody } from "./ghost";
 import { wholes } from "./whole";
 
 const EYE = { x: 0, y: 7, z: 0 }, HIM = { x: 0, y: 3.2, z: -14 };
@@ -41,10 +41,10 @@ describe("near the lens somebody is there or not, never a part of them", () => {
     ghostAt(HIM.x, HIM.y - 3.2, HIM.z);
     root.position.set(20, 0, -5);
     ghostStep(EYE, 1);
-    expect([all[0]!.blendAlpha, all[0]!.transparent]).toEqual([1, false]);
+    expect([all[0]!.blendAlpha, all[0]!.transparent, all[0]!.blending]).toEqual([1, false, THREE.NoBlending]);
     root.position.set(1, 0, -1);
     ghostStep(EYE, FADE / 2);
-    expect([all[0]!.blendAlpha, all[0]!.transparent]).toEqual([0.5, true]);
+    expect([all[0]!.blendAlpha, all[0]!.transparent, all[0]!.blending]).toEqual([0.5, true, THREE.CustomBlending]);
     {
     }
   });
@@ -232,5 +232,19 @@ describe("a bench is one thing", () => {
     const b = pieces([[0, 1, 0, 1, 0, 1]]);
     expect(b.first).toEqual(a.first);
     b.free();
+  });
+});
+
+describe("somebody big beside the line to him", () => {
+  // (An upright phone, the lens level.)
+  const lens = { x: 0, y: 0, z: -1, fy: 1.54, aspect: 0.46 }, far = { x: 0, y: 3.2, z: -18 };
+  it("goes when their head and chest cover much of the picture, and stays when small or behind him", () => {
+    const near = { x: -2.2, y: 0.5, z: -9 };
+    expect(goes(near, EYE, far, false)).toBe(false);
+    expect(covers(near, EYE, lens)).toBeGreaterThan(BIG);
+    expect(goes(near, EYE, far, false, 0, lens)).toBe(true);
+    expect(goes({ x: -3, y: 0.5, z: -15 }, EYE, far, false, 0, lens)).toBe(false);
+    expect(goes({ x: -9, y: 0.5, z: -9 }, EYE, far, false, 0, lens)).toBe(false);
+    expect(goes({ x: -2.2, y: 0.5, z: -22 }, EYE, far, false, 0, lens)).toBe(false);
   });
 });

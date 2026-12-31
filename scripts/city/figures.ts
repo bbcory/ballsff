@@ -10,6 +10,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
 import { asBuilt, farPose, stirOf, wayFor, WAYS, type WayName } from "./stances";
+import { capPieces } from "./cap";
 import { plainHead } from "./plain-head";
 import { headSwap, type Side } from "./head-swap";
 import { FIGURES, styleOf, type FigureLook, type FigurePose } from "./people";
@@ -164,6 +165,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     out.side.push(at_);
     out.limb.push(goes && !(as === "carry" && Math.abs(limb) === 2) && !(pocketed && limb === 2) && !(as.startsWith("s-") && Math.abs(limb) === 2) ? limb : treads && Math.abs(limb) === 1 ? limb : 0);
   };
+  const capped = head === "cap" || head === "back";
   for (let t = 0; t < P.count; t += 3) {
     let part = K.getX(t);
     const xs = [0, 1, 2].map((i) => P.getX(t + i));
@@ -192,6 +194,8 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
       if (mid > 0.3) part = 0;
     }
     if (part === 1 && A.getX(t) === 0 && !l.shorts && y < sh) part = 3;
+    // (The courts' cap was cut for a smaller head: ours is made below.)
+    if (part === 7 && capped && y > hy - 0.3) continue;
     // Which leg (1) or arm (2) this is, - = the one on the side of -x.
     const side = xs[0]! + xs[1]! + xs[2]! < 0 ? -1 : 1;
     const limb = A.getX(t) !== 0 ? 2 * Math.sign(A.getX(t)) : y < 3.6 && part !== 0 ? side : 0;
@@ -267,13 +271,14 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     if (!bare) continue;
     const e = (s > 0 ? pose.right : (pose.left ?? pose.right)).elbow;
     const vest = head === "big" || head === "back";
-    hem(new THREE.Vector3(s * 0.94, sh, pose.lean * 0.82), new THREE.Vector3(s * e[0], e[1] - pose.drop, e[2] + (e[1] > 4 ? pose.lean * 0.5 : 0)), vest ? 0.28 : 0.92, vest ? 0.385 : 0.33, vest ? 0.3 : 0.4, 0, 2 * s);
+    if (!vest) hem(new THREE.Vector3(s * 0.94, sh, pose.lean * 0.82), new THREE.Vector3(s * e[0], e[1] - pose.drop, e[2] + (e[1] > 4 ? pose.lean * 0.5 : 0)), 0.92, 0.33, 0.4, 0, 2 * s);
   }
   // A bag at the hip, its strap across him: the same ones have one when they come near.
   if (dress.bag && !(as in STEPS && as !== "walk")) {
     add(new THREE.BoxGeometry(0.22, 0.6, 0.62).translate(0.88, hip + 0.25, 0.05), 7);
     add(new THREE.BoxGeometry(0.1, 2.1, 0.08).rotateZ(0.62).translate(0.15, hip + 1.05, 0.56 + pose.lean * 0.5), 7);
   }
+  if (capped) for (const piece of capPieces()) add(piece.g.translate(0, hy, hz), piece.dark ? paint.push(new THREE.Color(second).multiplyScalar(0.55)) - 1 : 7);
   if (as === "carry") add(new THREE.BoxGeometry(1.0, 0.85, 0.7).translate(0, 3.72, 1.22), 7);
   // (The crown of the courts' sun hat is lower than a head.)
   if (head === "sun") add(new THREE.SphereGeometry(0.7, 10, 5, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.08, 1).translate(0, hy + 0.1, hz - 0.02), 7);
@@ -468,6 +473,8 @@ export class CityFigures {
   readonly body: THREE.Vector4[] = [];
   /** How much of each is there: ghost.ts. */
   readonly whole: number[] = [];
+  /** ghost.ts says whether one of them is going or coming: only then is their draw blended. */
+  fading?: (some: boolean) => void;
   private look: number[] = [];
   private stir: THREE.Vector2[] = [];
   private looks: FigureLook[] = [];
@@ -484,8 +491,9 @@ export class CityFigures {
     }
     const g = keep(slim(made ?? CityFigures.shape(list, night, moves)));
     const mesh = new THREE.Mesh(g, keep(light ? lit(light, this.whole, moves ? { at: this.at, body: this.body, look: this.look, stir: this.stir } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
-    // (One who goes from before the lens goes as glass does: all of them are drawn in that turn, first of it, and there they are solid as ever.)
-    if (light) Object.assign(mesh, { renderOrder: -1 }), Object.assign(mesh.material, { transparent: true, forceSinglePass: true });
+    // (One who goes from before the lens goes as glass does: then all of them are drawn blended, first of that turn. The rest of the time they are solid, since a
+    // phone's chip cannot skip what is hidden behind paint that blends.)
+    if (light) Object.assign(mesh, { renderOrder: -1 }), Object.assign(mesh.material, { forceSinglePass: true }), (this.fading = (some) => void ((mesh.material as THREE.Material).transparent = some));
     const swap = headSwap(mesh, this.at, this.body);
     mesh.onBeforeRender = (_r, _s, camera) => {
       if (moves) STANDT.value = (performance.now() / 1000) % 3600;

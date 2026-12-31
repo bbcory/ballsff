@@ -706,7 +706,7 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
             <Emblem icon={x.ability.icon} i={i(x)} solid={x === now} />
             <span>
               <b>{x.ability.name}</b>
-              <small>{x.tier ? armLine(x.ability) : `${x.short} more points across ${low(x.slice.name)}`}</small>
+              <small>{x.tier ? armLine(x.ability) : `${x.short} more ${x.short === 1 ? "point" : "points"} across ${low(x.slice.name)}`}</small>
             </span>
             {x === now ? <Check aria-hidden /> : x.tier ? <span className="cr-op-tier"><em className="cr-gem" data-tier={x.tier} aria-hidden />{RARITIES[x.tier - 1]}</span> : <Lock aria-hidden />}
           </button>

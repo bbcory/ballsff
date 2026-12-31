@@ -2,6 +2,7 @@
  * Rebuild NBA — the front door: your saves, and starting a new one (when to start, which team).
  * Rendered inside the Rebuild front page when the sport switch is on basketball.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClock, Sparkles } from "lucide-react";
@@ -152,7 +153,7 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
                 ))}
               </div>
               <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
-                Payroll {money(chosen.payroll)}: {ZONE_NAME[zoneOf(chosen.payroll, lv)].toLowerCase()}. Coach: {pack.coaches[chosen.t]?.n}.
+                Payroll {money(chosen.payroll)}: {ZONE_NAME[zoneOf(chosen.payroll, lv)].toLowerCase()}{arcadeOn() && zoneOf(chosen.payroll, lv) === "apron2" ? ", the highest spending line, with the fewest moves allowed" : ""}. Coach: {pack.coaches[chosen.t]?.n}.
               </p>
               <NbCta
                 className="mt-4"

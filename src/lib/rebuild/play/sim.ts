@@ -9,6 +9,7 @@
  * separation, awareness is how early and how truthfully the quarterback sees
  * who's open.
  */
+import { called } from "../called";
 import type { Rng } from "../../games/rng";
 import type { Lineup } from "../depth";
 import type { Front } from "./fronts";
@@ -1506,7 +1507,7 @@ export class PlaySim {
   private ridOf(e: Ent): boolean {
     const p = this.mine(e);
     if (!this.gotAway(e) && (!p || this.o.rng.next() >= RESPECT.rid(p))) return false;
-    this.finish({ kind: "away", yards: 0, air: 0, td: false, note: `Thrown away with ${e.p.n.split(" ").slice(-1)[0]} on him` });
+    this.finish({ kind: "away", yards: 0, air: 0, td: false, note: `Thrown away with ${called(e.p.n, (n) => n.split(" ").slice(-1)[0]!)} on him` });
     return true;
   }
   private shove(e: Ent, b: Ent, to: { x: number; y: number }, dt: number) {

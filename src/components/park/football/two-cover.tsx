@@ -2,6 +2,7 @@
  * TWO ON TWO at the Lot, he covers: one drive of theirs, four tries, and he keeps them out. What stands round the picture: how far they still have and how many tries, and at the end
  * how often in a row he has kept them out. The down is the engine's (rebuild/play/you-cover.ts), the picture the practice's screen's.
  */
+import { many } from "@/lib/many";
 import { Shield } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { AirPracticeScreen, type OneHooks } from "@/components/rebuild/gameday/air-practice";
@@ -77,7 +78,7 @@ export function TwoCover({ canMe = false, onWho, off, def, kit, onLeave }: { /**
         <div className="pointer-events-none absolute inset-0 z-30 select-none overflow-hidden">
           {!closed && <FirstWords word={word} spot={spot} />}
           {!closed && (
-            <div role="status" aria-label={`They have ${drive.toGo} yards to go, ${triesLeft(drive.down, DRIVE.downs)}`} className={`absolute left-1/2 top-[max(0.75rem,var(--safe-top,0px))] flex h-11 -translate-x-1/2 items-center gap-2.5 whitespace-nowrap rounded-full bg-background/85 px-4 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
+            <div role="status" aria-label={`They have ${many(drive.toGo, "yard")} to go, ${triesLeft(drive.down, DRIVE.downs)}`} className={`absolute left-1/2 top-[max(0.75rem,var(--safe-top,0px))] flex h-11 -translate-x-1/2 items-center gap-2.5 whitespace-nowrap rounded-full bg-background/85 px-4 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
               <span className="text-[13px] font-bold leading-none text-foreground/85">They need</span>
               <span key={drive.toGo} className="min-w-[1.6ch] text-center font-display text-[26px] leading-none tabular-nums text-foreground">{drive.toGo}</span>
               <i className="h-5 w-px bg-foreground/30" aria-hidden />

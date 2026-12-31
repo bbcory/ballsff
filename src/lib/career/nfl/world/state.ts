@@ -168,6 +168,8 @@ export interface ProState {
   offers?: { t: number; years: number; apy: number }[];
   /** How often he has waited for a better call this summer. */
   waited?: number;
+  /** What he has tapped in the contract talks that are open (lib/career/talks.ts). */
+  talk?: import("../../talks").Act[];
   retired?: boolean;
   /** Season-by-season pro lines already filed. */
   filed: number[];
@@ -201,10 +203,14 @@ export interface GuyState extends Guy {
 }
 
 export interface NflWorld {
+  /** How he was recruited, kept from signing day for the scenes that bring it back (tale/recruit.ts). */
+  came?: { stars: number; offers: number; pulled: string[]; ab: string; walkon: boolean };
   /** Made since the mends from two whole readings: a quiet offseason is one screen. */
   sight?: true;
   /** Made with the short school (arcade): two high school games, and the draft open after one college season. */
   short?: true;
+  /** New look, made since Dec 30, 2026: no high school on his schedule has his own school's nickname. */
+  apart?: true;
   /** Made since Dec 28, 2026. (A title is filed once and nobody but him signs his contract: from Dec 29 on that holds for every career, so nothing asks for this any more.) */
   own?: true;
   /** Where each rotating line is up to (run.ts turn). */

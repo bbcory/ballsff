@@ -1,4 +1,5 @@
 import type { SportKey } from "./sports-config";
+import { honorYear } from "./season-turn";
 
 export type PlayerAccolade = { id: string; name: string; count: string; seasons: string[] };
 export type PlayerHonorKind = "champion" | "mvp" | "defense" | "all-star" | "all-league";
@@ -7,7 +8,7 @@ export type PlayerHonor = { kind: PlayerHonorKind; label: string };
 const PRIORITY: PlayerHonorKind[] = ["champion", "mvp", "defense", "all-star", "all-league"];
 
 /** Only current or reigning real-world honors become compact identity marks. */
-export function currentPlayerHonors(sport: SportKey, accolades: PlayerAccolade[], year = new Date().getFullYear()): PlayerHonor[] {
+export function currentPlayerHonors(sport: SportKey, accolades: PlayerAccolade[], year = honorYear(sport)): PlayerHonor[] {
   const activeYears = new Set([String(year), String(year - 1)]);
   const found = new Map<PlayerHonorKind, PlayerHonor>();
   for (const accolade of accolades) {

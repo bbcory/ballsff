@@ -4,6 +4,7 @@
  */
 import { ACTS, told } from "./acts";
 import { apartFrom, theirs } from "./namesake";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Fact } from "../contract";
 import type { Beat, Cond, Effect, Played, Role, Scene, StoryNow, StorySave, StoryState, Voice } from "./types";
@@ -12,12 +13,18 @@ const FIRST = ["Marcus", "Dana", "Terrence", "Renee", "Luis", "Andre", "Carla", 
 const BOYS = ["Jalen", "Trey", "Cam", "Dre", "Mason", "Kobi", "Zeke", "Tariq", "Colt", "Rashad", "Eli", "Donte", "Nico", "Amari", "Beau", "Khalil", "Ty", "Marquis", "Luka", "Devin"];
 const LAST = ["Whitlock", "Okafor", "Reyes", "Barlow", "Tennant", "Hollis", "Vance", "Ibarra", "Pruitt", "Castellano", "Dunbar", "Mercer", "Asante", "Lindqvist", "Fontaine", "Kessler", "Boone", "Navarro", "Sutter", "Greer", "Mbeki", "Rourke", "Delacroix", "Hargrove", "Shaw", "Ybarra", "Coleman", "Trask", "Winslow", "Abbott"];
 
+/** Names the made-to-order people of the career's stories already have (tale/faces.ts and the two sports' tales): Dez Hollis, Sunny Reyes, Dana Mercer and the rest. */
+const TALE_LAST = ["Boone", "Hollis", "Mercer", "Pruitt", "Reyes", "Sutter", "Vance"];
+const TALE_FIRST = ["Dana", "Eli"];
+
 /** Everyone the story brings along itself. Coaches, the general manager and the owner come from the world. */
 export function newStory(seed: number, surname: string): StoryState {
   const rng = makeRng(mixSeed(seed, "cast"));
-  const firsts = rng.shuffle(FIRST);
-  const boys = rng.shuffle(BOYS);
-  const lasts = rng.shuffle(LAST.filter((x) => x !== surname));
+  // (In the new look nobody made up here shares a name with them. A career keeps the cast it began with.)
+  const free = (of: readonly string[], taken: readonly string[]) => (arcadeOn() ? of.filter((x) => !taken.includes(x)) : [...of]);
+  const firsts = rng.shuffle(free(FIRST, TALE_FIRST));
+  const boys = rng.shuffle(free(BOYS, TALE_FIRST));
+  const lasts = rng.shuffle(free(LAST, TALE_LAST).filter((x) => x !== surname));
   return {
     step: 0,
     cast: {

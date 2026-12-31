@@ -32,13 +32,11 @@ export function clothes(pose: Cut, n: number, bare: boolean, shorts: boolean, wa
   const jacket = !bare && n % 3 === 1 ? new THREE.Color(JACKETS[n % JACKETS.length]!) : null;
   const hoodie = !bare && !jacket && n % 3 === 2;
   const top = jacket ?? "top";
-  // The shoulders: a slope from beside the neck out to the arm, and the sleeve's own rounded head, so the arm grows out of the shirt.
+  // The shoulders: a slope from beside the neck out into the arm. (Nothing wider than the arm: it stood off it as a blade.)
   for (const s of [-1, 1]) {
     const arm = s > 0 ? pose.right : (pose.left ?? pose.right);
     const S = new THREE.Vector3(s * 0.94, sh, L * 0.82), E = at(s, arm.elbow), down = E.clone().sub(S).normalize();
-    add(tube(new THREE.Vector3(s * 0.52, sh - 0.07, L * 0.82), S.clone().addScaledVector(down, 0.34), 0.23, jacket ? 0.33 : 0.3), top);
-    const cap = new THREE.SphereGeometry(jacket ? 0.33 : 0.305, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.35, 1).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, down.clone().negate())).translate(S.x, S.y, S.z);
-    add(cap, top, 2 * s);
+    add(tube(new THREE.Vector3(s * 0.52, sh - 0.07, L * 0.82), jacket ? S.clone().addScaledVector(down, 0.34) : new THREE.Vector3(s * 0.86, sh - 0.14, L * 0.82), 0.23, jacket ? 0.33 : 0.13), top);
     if (jacket) {
       // The whole sleeve in the jacket's cloth, with a cuff.
       const H = at(s, arm.hand);
@@ -70,14 +68,6 @@ export function clothes(pose: Cut, n: number, bare: boolean, shorts: boolean, wa
     const knee = new THREE.Vector3(s * pose.knee[0], pose.knee[1] - pose.drop, pose.knee[2]);
     const foot = new THREE.Vector3(s * pose.foot[0], pose.foot[1] - pose.drop, pose.foot[2]);
     const hip = new THREE.Vector3(s * 0.36, hipY, 0);
-    if (!shorts) {
-      // The cloth gathers at the knee, and ends over the shoe.
-      const down = foot.clone().setY(foot.y + 0.22).sub(knee).normalize();
-      add(tube(knee.clone().addScaledVector(hip.clone().sub(knee).normalize(), 0.17), knee, 0.34, 0.355), "legs", s);
-      add(tube(knee, knee.clone().addScaledVector(down, 0.14), 0.355, 0.305), "legs", s);
-      const end = foot.clone().setY(foot.y + 0.2);
-      add(tube(end.clone().addScaledVector(down, -0.26), end, 0.285, 0.31), "legs", s);
-    }
     add(new THREE.CylinderGeometry(0.36, 0.37, 0.11, 10).scale(0.98, 1, 1.74).translate(foot.x, foot.y - 0.16, foot.z + 0.22), sole, s);
   }
   if (walks) {

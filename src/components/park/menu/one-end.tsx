@@ -2,6 +2,7 @@
  * ONE ON ONE at the Lot: the moment after the fourth ball. What it says; how it goes off is both sports' (go-end.tsx). The go is Park game's
  * (football/one-on-one.tsx); this only tells today's man of it (lib/park/today.ts), once.
  */
+import { many } from "@/lib/many";
 import { useEffect, useRef, useState } from "react";
 import { type BallFacts, MOST, shortOf } from "@/lib/park/football/one/go";
 import { goldNow, goldSaid } from "@/lib/park/gold-gloves";
@@ -63,7 +64,7 @@ export function OneEnd({ balls, kinds, score, was, cover = false, onAgain, onLea
       total={score}
       best={best}
       word={cover ? coverEnd(score, was) : endWord(score, was, man)}
-      says={`${score} points.`}
+      says={`${many(score, "point")}.`}
       button="Again"
       onNext={onAgain}
       onLeave={onLeave}

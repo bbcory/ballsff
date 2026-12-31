@@ -79,11 +79,13 @@ function Ball({ start, onClose }: { start: Extract<Start, { kind: "cpu" | "pract
   if (!pack) return <Loading bad={bad} onClose={onClose} />;
   return field ? <JumpInPractice save={field} onClose={onClose} /> : <JumpInExhibition pack={pack} team={start.team} foe={start.kind === "cpu" ? start.foe : undefined} onClose={onClose} />;
 }
+/** The scroll for short screens: true = both looks, false = the new look only. */
+const EVERYBODY: boolean = false;
 function BallControls({ onClose }: { onClose: () => void }) {
   const [p, set] = useJumpPrefs();
   return (
     <div className="rx-sheet-back" onClick={onClose}>
-      <div className="w-full pb-[calc(0.75rem+var(--safe-bottom,0px))]" onClick={(e) => e.stopPropagation()}>
+      <div className={`w-full pb-[calc(0.75rem+var(--safe-bottom,0px))] ${EVERYBODY || arcadeOn() ? "max-h-[100dvh] overflow-y-auto overscroll-contain pt-[var(--safe-top,0px)]" : ""}`} onClick={(e) => e.stopPropagation()}>
         <JumpSettings prefs={p} update={set} onClose={onClose} />
       </div>
     </div>

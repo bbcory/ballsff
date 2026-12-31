@@ -1,4 +1,5 @@
 /** The full-screen draft room: grid, players, team tabs, clock, queue, picks. */
+import { buzzOff } from "@/lib/switches";
 import { clockLabel } from "@/lib/draft-rules";
 import { askConfirm } from "@/components/confirm-host";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -383,7 +384,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   useEffect(() => {
     if (myTurn && !wasMyTurn.current) {
       try {
-        navigator.vibrate?.([120, 60, 120]);
+        if (!buzzOff()) navigator.vibrate?.([120, 60, 120]);
       } catch {
         /* no haptics on this device */
       }

@@ -3,6 +3,8 @@
  * functions the shared screens call (docs/career/CONTRACT.md). Every function is pure and seeded: the
  * world is copied, changed and handed back, and the same world plus the same action gives the same result.
  */
+import { many } from "@/lib/many";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { fairNight } from "../../fair";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { STARTERS } from "@/lib/rebuild/positions";
@@ -24,7 +26,10 @@ import { growth } from "../engine/growth";
 import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, offersNew, OPEN, PROSPECT, starsFrom, starsOver, type Night } from "../../prospect";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
-import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
+import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, lastCall, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
+import { talking, talkMin, talkOf } from "./talks";
+import { capScale } from "@/lib/rebuild/contracts";
+import { talk, type Act } from "../../talks";
 import { SEASON_OVER } from "@/lib/rebuild/season";
 import { yearsLeft } from "@/lib/rebuild/contracts";
 import { makeRoster, meId, overallNow } from "./roster";
@@ -79,7 +84,7 @@ function teamOf(w: NflWorld): { name: string; ab: string; c: string; c2: string 
 export function createWorld(input: { player: CareerPlayer; seed: number; year: number }): NflWorld {
   const { player: p, seed, year } = input;
   const o = originOf(p.origin === OPEN && !p.climb ? "" : p.origin);
-  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(p.climb ? { short: true as const } : {}), ...(p.sight ? { sight: true as const } : {}) };
+  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(arcadeOn() ? { apart: true as const } : {}), ...(p.climb ? { short: true as const } : {}), ...(p.sight ? { sight: true as const } : {}) };
   w.hs = createHs(w, p);
   // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
   // people it runs: coaches, the rival on his depth chart, the agent, the general manager and owner, a veteran.
@@ -232,6 +237,7 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     // His guys can be asked to come along, each once.
     if ((w.guys ?? []).some((g) => !g.done && g.kind === "mate")) w.pitch = opt;
     facts.push({ k: "commit", v: opt, t: `Signed with ${school(opt).name}` });
+    if (arcadeOn()) w.came = { stars: hs.stars, offers: hs.offers.length, pulled: [...(hs.pulled ?? [])], ab: opt, walkon: todo === "hs:walkon" };
     if (todo === "hs:walkon") facts.push({ k: "walkon", v: opt, t: `Walked on at ${school(opt).name}` });
   } else if (todo === "hs:campus" && hs.signed) {
     // Freshman year.
@@ -484,6 +490,38 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
     facts.push({ k: "freeagent", t: "Became a free agent" });
     notes.push("Nobody offered a deal. You wait for a call.");
   };
+  // Contract talks (lib/career/talks.ts): what he tapped is kept; signing reads the table those taps make.
+  if (todo === "p:talk" && talking(w, p)) {
+    pro.talk = JSON.parse(opt ?? "[]") as Act[];
+    return;
+  }
+  if (todo === "p:talk-sign" && me) {
+    const at = talkOf(w, p);
+    const deal = at && talk(at.facts, at.rules, at.acts).signed;
+    if (!deal) return;
+    // (No club named: the last one to call, which can only be asked about a man with no team.)
+    if (deal.t < 0) me.t = -1;
+    const t = deal.t >= 0 ? deal.t : lastCall(save, me);
+    delete pro.talk;
+    delete pro.offers;
+    delete pro.waited;
+    if (!done.includes("contract")) done.push("contract");
+    if (t === null) {
+      me.t = -1;
+      me.st = "fa";
+      return;
+    }
+    const again = t === me.t;
+    // (All the years he agreed to: none of them counts as already gone.)
+    signMe(save, me, t, deal.terms.years, deal.terms.perYear, true, deal.terms.guaranteed, talkMin(me.exp, capScale(save.cap)));
+    const years = `${deal.terms.years} ${deal.terms.years === 1 ? "year" : "years"}`;
+    if (again) facts.push({ k: "contract", v: deal.terms.years, t: `Re-signed with the ${save.teams[t]?.n}: ${years}` });
+    else {
+      facts.push({ k: "team", v: save.teams[t]?.ab ?? "", t: `Signed with the ${save.teams[t]?.n}` });
+      facts.push({ k: "contract", v: deal.terms.years, t: `${deal.terms.years}-year deal` });
+    }
+    return;
+  }
   if (todo === "p:retire") {
     done.push("retire");
     if (opt === "retire") return retire(w, p, facts, notes);
@@ -554,7 +592,7 @@ function retire(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
   const pro = w.pro as ProState;
   pro.retired = true;
   w.stage = "retired";
-  facts.push({ k: "retire", t: `Retired after ${w.hist.filter((h) => h.stage === "pro").length} pro seasons` });
+  facts.push({ k: "retire", t: `Retired after ${many(w.hist.filter((h) => h.stage === "pro").length, "pro season")}` });
   facts.push({ k: "stage", v: "retired" });
   // The shared legacy score and vote (math.ts), so the Legacy screen's "how close" and the vote agree.
   const legacy = legacyOf(votedOn(w.factLog ?? [], w.hist), w.hist);
@@ -1132,6 +1170,7 @@ export const footballWorld: WorldKit<NflWorld> = {
   history: (w) => w.hist,
   people: peopleOf,
   squads: (w) => w.squads ?? [],
+  talks: talkOf,
   guys: guysView,
   draft: draftOf,
   draftNight: (w): DraftPick[] | null => w.night ?? null,

@@ -5,7 +5,7 @@
 import { LoadingTip } from "./loading-tip";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { ArrowUpLeft, ArrowUpRight, Repeat } from "lucide-react";
-import { haptic } from "@/lib/haptics";
+import { gameBuzz } from "@/lib/buzz";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { AirPractice, oneOnOne, orderOf, practiceLos, RUNS, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
@@ -233,7 +233,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   };
   // What is heard (audio/): the words of air.ts, from where they happen.
   const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
-  const [{ sound }, setJump] = useJumpPrefs();
+  const [{ sound, buzz }, setJump] = useJumpPrefs();
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
   const [eye] = useState(() => new AirCam());
@@ -296,7 +296,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     held.current = null;
     if (!(s instanceof YouThrow)) return;
     s.holds = null;
-    if (h?.side === side && s.throwTo2(side, performance.now() - h.at > HELD)) haptic("medium");
+    if (h?.side === side && s.throwTo2(side, performance.now() - h.at > HELD)) gameBuzz("football", "medium");
   };
 
   // A great catch or a hurdle once more (again.ts): the twin of the ball that is on, and the replay while there is one.
@@ -429,8 +429,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           const n0 = s.free.events.length;
           s.step();
           for (const e of s.free.events.slice(n0)) {
-            if (e.includes(`:${s.me.id}:snap`) || e.includes(`:${s.me.id}:pick`)) haptic("success");
-            else if (e.startsWith("hands:") || e.startsWith("bump:")) haptic("light");
+            if (e.includes(`:${s.me.id}:snap`) || e.includes(`:${s.me.id}:pick`)) gameBuzz("football", "success");
+            else if (e.startsWith("hands:") || e.startsWith("bump:")) gameBuzz("football", "light");
           }
         }
         if (s.end && told !== s.end) {
@@ -441,7 +441,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           if (tight && !(s instanceof YouThrow && s.kept)) hit = hits.end(s.end, runGood(covers ? "corner" : s.mode, s.end.kind) && (covers || s.end.kind !== "knocked"), covers ? (s.end.kind === "picked" ? "PICKED OFF" : "SWATTED") : undefined, covers || (s instanceof TwoOnTwo && (s.wr !== s.me || s.thrownAway)) ? null : lostWord(s.end));
           if (hit && (hit.perfect || hit.over)) stage.cheer(s, false);
           // (A second beat for a perfect one.)
-          if (hit?.perfect) setTimeout(() => haptic("success"), 90);
+          if (hit?.perfect) setTimeout(() => gameBuzz("football", "success"), 90);
           setSays(s.feel === "A" || s.mode === "corner" ? SAYS[s.end.kind] : touched(s.end));
           const good = runGood(covers ? "corner" : s.mode, s.end.kind);
           setTally((t) => ({ good: t.good + (good ? 1 : 0), all: t.all + 1 }));
@@ -463,7 +463,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           const his = !(s instanceof YouCover) && (s.mode !== "corner" || s.free.held === s.me.id);
           if (s.carry.over === "touchdown" && his) hits.touchdown(), ears?.touchdown(), stage.cheer(s, true, s.mode === "corner" ? -s.way : s.way);
           setSays(ran(s.carry));
-          haptic(s.carry.over === "touchdown" && his ? "success" : s.carry.over === "tackled" ? "medium" : "light");
+          gameBuzz("football", s.carry.over === "touchdown" && his ? "success" : s.carry.over === "tackled" ? "medium" : "light");
         }
         // (Before the ball is told to be over: the end card comes after it.)
         const tw = twin.current;
@@ -599,7 +599,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   };
   const go = (kind: "jump" | "dive") => (e: React.PointerEvent) => {
     e.stopPropagation();
-    if (sim.current?.press(kind)) haptic("medium");
+    if (sim.current?.press(kind)) gameBuzz("football", "medium");
   };
   return (
     <GameScreen className="flex select-none flex-col bg-background" style={EDGES}>
@@ -636,7 +636,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         )}
         {top && !again && <div onPointerDown={(e) => e.stopPropagation()}>{top}</div>}
         {gear && !done && !again && ready && (
-          <ParkSettings {...gear} between={between} sound={sound} onSound={(on) => setJump({ sound: on })} camera={arcadeOn() && mode !== "corner" && !one?.covers ? { name: VIEW_NAME[view], next: nextCam } : undefined} onLeave={onClose} />
+          <ParkSettings {...gear} between={between} sound={sound} onSound={(on) => setJump({ sound: on })} buzz={buzz} onBuzz={(on) => setJump({ buzz: on })} camera={arcadeOn() && mode !== "corner" && !one?.covers ? { name: VIEW_NAME[view], next: nextCam } : undefined} onLeave={onClose} />
         )}
         <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 pl-[var(--at,0.75rem)] pr-[var(--au,0.75rem)] ${one ? "pt-16" : ""} transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
           {!one && (

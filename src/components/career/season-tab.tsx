@@ -1,4 +1,5 @@
 /** Career — Season: where he stands, what's coming, and before the draft, where the draft world has him. */
+import { HowHereLink } from "./how-here-page";
 import { GuysCard, type GuyAct } from "./guys";
 import { Fragment, useState } from "react";
 import type { CareerSave, DraftView, SeasonView } from "@/lib/career/contract";
@@ -172,7 +173,10 @@ export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: Caree
   // (The two halves sit side by side when the arcade screen is sideways.)
   return arcade ? (
     <div className="ar-season">
-      <div>{head}</div>
+      <div>
+        {head}
+        <HowHereLink save={save} className="rx-panel mb-3 flex min-h-12 w-full items-center justify-between px-4 text-left text-[15px] font-semibold" />
+      </div>
       <div>{body}</div>
     </div>
   ) : (

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { hoopTips, sameOr, TIPS, tipFor } from "./loading-tip";
+import { footballTips, hoopTips, sameOr, TIPS, tipFor } from "./loading-tip";
 
 it("says the same through one wait, something else the next time", () => {
   const a = sameOr(0, ["football"], () => 1);
@@ -23,4 +23,10 @@ it("no passing with nobody there, no swipes for whoever has buttons, the arc onl
 it("short enough to read while it loads", () => {
   for (const l of Object.values(TIPS).flat()) expect(l.length).toBeLessThanOrEqual(90);
   expect(tipFor([], 3)).toBe("");
+});
+it("a career hears its own, and nobody else does", () => {
+  expect(hoopTips({ men: 10, park: false, swipes: false, career: true })).toContain("hoopsCareer");
+  expect(footballTips({ job: null, two: false })).toEqual(["football", "fire", "halves", "franchise"]);
+  expect(footballTips({ job: "def", two: false })).toEqual(["def", "fire", "footballCareer"]);
+  expect(footballTips({ job: null, two: true })).not.toContain("halves");
 });
