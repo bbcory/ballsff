@@ -5,6 +5,7 @@
  * and can never be replayed for a better result.
  */
 import { listed } from "@/lib/rebuild/called";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { putStand } from "./play/stretch";
 import { NGameSim, type CoachAct, type PlayEvent } from "./engine";
 import { applyResult, setupGame } from "./league";
@@ -159,6 +160,9 @@ export class Live {
     if (hot && us.feed !== hot.i) out.push({ t: `${lastOf(us.inp.pl[hot.i]!.n)} is ${hot.r[3]} for ${hot.r[4]}. Keep going to him.`, act: { k: "feed", p: hot.i }, label: "Feed him" });
     const killer = them.on.map((i) => ({ i, r: them.st[i]! })).sort((a, b) => b.r[2]! - a.r[2]!)[0];
     if (killer && killer.r[2]! >= 16 && killer.r[2]! / Math.max(6, killer.r[1]! / 60) >= 0.75 && us.dbl !== killer.i) out.push({ t: `${lastOf(them.inp.pl[killer.i]!.n)} has ${killer.r[2]}. Send a second man at him.`, act: { k: "dbl", p: killer.i }, label: "Double him" });
+    // (New look: their man is hot and somebody on your floor is built to take him.)
+    const fit = arcadeOn() && killer && killer.r[2]! >= 12 ? s.takers(this.me, killer.i)[0] : undefined;
+    if (killer && fit && fit.v > 0.025 && !(us.guard?.on === killer.i && us.guard.d === fit.d)) out.unshift({ t: `${lastOf(them.inp.pl[killer.i]!.n)} has ${killer.r[2]}. Put ${lastOf(us.inp.pl[fit.d]!.n)} on him.`, act: { k: "guard", to: { d: fit.d, on: killer.i } }, label: `${lastOf(us.inp.pl[fit.d]!.n)} takes him` });
     if (them.run >= 7 && us.to > 0) out.push({ t: `They've scored ${them.run} straight.`, act: { k: "timeout" }, label: "Timeout" });
     const tired = us.on.filter((i) => this.energy(this.me, i) < 52).sort((a, b) => this.energy(this.me, a) - this.energy(this.me, b))[0];
     if (tired !== undefined && us.hold) {
