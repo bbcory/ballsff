@@ -28,7 +28,10 @@ export function LeagueTab({ save, view, setView, update, openGame, openPlayer, o
     });
   return (
     <div>
-      <PlayerSearch list={list} stamp={save.updated} openPlayer={openPlayer}>
+      <PlayerSearch list={list} face={(id) => {
+        const p = save.players.find((x) => x.id === id);
+        return p ? <Face p={p} team={save.teams[p.t]} size={34} className="!rounded-md" /> : null;
+      }} stamp={save.updated} openPlayer={openPlayer}>
       <Tabs
         className="ps-tabs-wrap"
         value={view}

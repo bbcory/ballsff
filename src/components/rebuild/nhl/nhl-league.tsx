@@ -13,7 +13,7 @@ import { writeDeal } from "./nhl-office";
 import { SYSTEMS } from "@/lib/rebuild/nhl/coaches";
 import { POS_SHORT } from "@/lib/rebuild/nhl/types";
 import { PlayerSearch } from "../player-search";
-import { Chips, Cta, Empty, Flag, Ghost, Mark, Plate, PlayerRow, Rule, Section, Sheet, StatRow, Tabs } from "./nhl-ui";
+import { Face, Chips, Cta, Empty, Flag, Ghost, Mark, Plate, PlayerRow, Rule, Section, Sheet, StatRow, Tabs } from "./nhl-ui";
 
 export const LEAGUE_VIEWS = ["standings", "leaders", "schedule", "news", "awards", "rafters"] as const;
 export type LeagueView = (typeof LEAGUE_VIEWS)[number];
@@ -29,7 +29,10 @@ export function LeagueTab({ view, setView, ...p }: P & { view: LeagueView; setVi
       });
   return (
     <>
-      <PlayerSearch list={list} stamp={p.save} openPlayer={p.openPlayer}>
+      <PlayerSearch list={list} face={(id) => {
+        const x = p.save.players.find((y) => y.id === id);
+        return x ? <Face p={x} team={p.save.teams[x.t]} size={34} /> : null;
+      }} stamp={p.save} openPlayer={p.openPlayer}>
       <Tabs value={view} onChange={setView} options={[{ v: "standings", label: "Standings" }, { v: "leaders", label: "Leaders" }, { v: "schedule", label: "Scores" }, { v: "news", label: "News" }, { v: "awards", label: "Awards" }, { v: "rafters", label: "Rafters" }]} />
       {view === "standings" && <Standings {...p} />}
       {view === "leaders" && <Leaders {...p} />}

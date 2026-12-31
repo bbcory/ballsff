@@ -9,7 +9,7 @@ import { orgOf } from "@/lib/rebuild/mlb/roster";
 import { payrollOf, fmtMoney } from "@/lib/rebuild/mlb/money";
 import { Bracket } from "./mlb-home";
 import { PlayerSearch } from "../player-search";
-import { Chips, Empty, Ghost, Mark, Plate, PlayerRow, Rule, Section, Sheet, StatRow, Tabs } from "./mlb-ui";
+import { Face, Chips, Empty, Ghost, Mark, Plate, PlayerRow, Rule, Section, Sheet, StatRow, Tabs } from "./mlb-ui";
 
 export type LeagueView = "standings" | "schedule" | "leaders" | "awards" | "news" | "history";
 export const LEAGUE_VIEWS: LeagueView[] = ["standings", "schedule", "leaders", "awards", "news", "history"];
@@ -24,7 +24,10 @@ export function LeagueTab({ save, view, setView, openPlayer, openGame, openTeam 
       });
   return (
     <>
-      <PlayerSearch list={list} stamp={save} openPlayer={openPlayer}>
+      <PlayerSearch list={list} face={(id) => {
+        const p = save.players.find((x) => x.id === id);
+        return p ? <Face p={p} team={save.teams[p.t]} size={34} /> : null;
+      }} stamp={save} openPlayer={openPlayer}>
       <Tabs value={view} onChange={setView} options={[{ v: "standings", label: "Standings" }, { v: "schedule", label: "Schedule" }, { v: "leaders", label: "Leaders" }, { v: "awards", label: "Awards" }, { v: "news", label: "News" }, { v: "history", label: "History" }]} />
       {view === "standings" && <Standings save={save} openTeam={openTeam} openGame={openGame} />}
       {view === "schedule" && <Schedule save={save} openGame={openGame} />}

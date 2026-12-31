@@ -8,7 +8,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PlayerSearch } from "../player-search";
 import { Chips, Segmented } from "../kit";
 import { Empty, Flag } from "../ui";
-import { NbBadge, NbLink, NbRow, NbSection, NbTabs, lastName, ps } from "./nba-ui";
+import { NbFace, NbBadge, NbLink, NbRow, NbSection, NbTabs, lastName, ps } from "./nba-ui";
 import { AllStarView, CupView } from "./nba-events";
 import { LeagueOffice } from "./nba-office-league";
 import type { NbaUpdate } from "./use-nba-save";
@@ -44,7 +44,10 @@ export function LeagueTab(props: Props) {
       });
   return (
     <div>
-      <PlayerSearch list={list} stamp={save} openPlayer={props.openPlayer}>
+      <PlayerSearch list={list} face={(id) => {
+        const p = save.players.find((x) => x.id === id);
+        return p ? <NbFace p={p} team={save.teams[p.t]} size={34} /> : null;
+      }} stamp={save} openPlayer={props.openPlayer}>
       <NbTabs
         className={ps("ps-tabs-wrap")}
         value={view}

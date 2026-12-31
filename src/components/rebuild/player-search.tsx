@@ -7,7 +7,7 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 import { findPlayers, playerIndex, type Found } from "@/lib/rebuild/name-search";
 import { NameSearch } from "./kit";
 
-export function PlayerSearch({ list, stamp, openPlayer, children }: { list: () => Found[]; stamp: unknown; openPlayer: (id: string) => void; children: ReactNode }) {
+export function PlayerSearch({ list, face, stamp, openPlayer, children }: { list: () => Found[]; /** His face, drawn only for the rows shown. */ face: (id: string) => ReactNode; stamp: unknown; openPlayer: (id: string) => void; children: ReactNode }) {
   const [q, setQ] = useState("");
   const on = q.trim().length >= 2;
   // (Built when somebody starts to type, and again when the save has changed.)
@@ -24,6 +24,7 @@ export function PlayerSearch({ list, stamp, openPlayer, children }: { list: () =
             <li key={p.id}>
               <button type="button" onClick={() => openPlayer(p.id)} className="flex min-h-11 w-full items-center gap-3 py-2 text-left active:opacity-70">
                 <span className="rb-num w-8 shrink-0 text-xl">{p.ovr}</span>
+                {face(p.id)}
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold leading-tight">{p.n}</span>
                   <span className="block text-xs text-muted-foreground">

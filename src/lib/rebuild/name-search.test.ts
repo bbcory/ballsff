@@ -24,7 +24,7 @@ describe("search by name", () => {
 
 describe("findPlayers", () => {
   const index = playerIndex([
-    { id: "1", n: "A. J. Brown", pos: "WR", ovr: 88, team: "PHI", also: "Philadelphia Eagles PHI" },
+    { id: "1", n: "A.J. Brown", pos: "WR", ovr: 88, team: "PHI", also: "Philadelphia Eagles PHI" },
     { id: "2", n: "Marcus Brown", pos: "CB", ovr: 92, team: "KC", also: "Kansas City Chiefs KC" },
     { id: "3", n: "Jo Smith", pos: "WR", ovr: 70, team: "KC", also: "Kansas City Chiefs KC" },
   ]);
