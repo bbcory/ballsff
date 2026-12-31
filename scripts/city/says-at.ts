@@ -7,7 +7,7 @@
 export const SAY_AT: Readonly<Record<string, [number, number, number]>> = {
   // (He stands behind the middle chair inside FRESH CUTS: his words come out of the window.)
   "city-barber": [-23.2, 7.2, -51],
-  "city-busker": [-15, 6.4, -60.7],
+  "city-busker": [-15, 8, -60.7],
 };
 /** Behind DRIP SHOP's counter (the room's own feet). */
 export const SAY_IN_SHOP: Readonly<Record<string, [number, number, number]>> = { "city-drip": [6.3, 7.4, -16.2] };
