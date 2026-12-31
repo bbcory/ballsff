@@ -132,6 +132,8 @@ export interface StoryState {
   last?: LastGame;
   /** Everything that has reached his phone, newest last, trimmed. Text is kept filled in, so it never changes later. */
   log: Played[];
+  /** What has been written off his own numbers (career/posts.ts). Missing in older careers. */
+  posts?: import("../posts").PostsKept;
   /** Scenes waiting to be shown. */
   queue: Played[];
   /** The pro club he was with at the last step, and the step he came to it (not for his first one). */

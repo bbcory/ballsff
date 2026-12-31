@@ -1,0 +1,184 @@
+/**
+ * Career · what gets written about what he just did, off his own numbers (the story's own fan posts ask for a grade a simmed game almost never
+ * reaches: in 338 pro football games there wasn't one). And when he is hurt or traded, two or three people who know him write.
+ * New look only; nothing when the story is off. At most two a week, and no sentence twice in a season. It changes nothing but the phone.
+ */
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { makeRng, mixSeed } from "@/lib/games/rng";
+import type { CareerSave, Fact, GameResult } from "./contract";
+import { castOf, fill } from "./story/engine";
+import type { Played, Role, StoryNow } from "./story/types";
+
+export type Night = "big" | "quiet" | "winner" | "first";
+
+/** What kind of night it was, the biggest first. `first`: it is the first time he has ever done it. */
+export function nightOf(sport: "nba" | "nfl", pos: string, r: Pick<GameResult, "stats" | "won" | "moments">, neverYet: boolean): Night | null {
+  const n = (k: string) => r.stats[k] ?? 0;
+  if (sport === "nba") {
+    if (neverYet && n("pts") >= 20) return "first";
+    if (r.won && r.moments.some((m) => m.k === "clutch" && !m.text.startsWith("Tied"))) return "winner";
+    if (n("pts") >= 25 || (n("pts") >= 15 && (n("reb") >= 10 || n("ast") >= 10))) return "big";
+    return !r.won && n("min") >= 18 && n("pts") <= 6 ? "quiet" : null;
+  }
+  const tds = n("ptd") + n("rtd") + n("rectd") + n("dtd");
+  if (neverYet && tds > 0) return "first";
+  if (r.won && r.moments.some((m) => /touchdown (late in the fourth|with 0:)/.test(m.text))) return "winner";
+  const big =
+    pos === "QB" ? n("pyd") >= 275 || n("ptd") >= 3 : pos === "RB" ? n("ryd") >= 100 || n("rtd") >= 2 : pos === "WR" || pos === "TE" ? n("recyd") >= 90 || n("rectd") >= 2 : n("sack") >= 2 || n("dint") >= 1 || n("tkl") >= 10;
+  if (big) return "big";
+  // (A night he sat is not a quiet one.)
+  const quiet = pos === "QB" ? n("pyd") < 180 && !n("ptd") : pos === "RB" ? n("ryd") + n("recyd") < 40 : pos === "WR" || pos === "TE" ? n("recyd") < 30 && !n("rectd") : n("tkl") <= 2 && !n("sack") && !n("dint");
+  return !r.won && n("snaps") >= 15 && quiet ? "quiet" : null;
+}
+
+export const FEED: Record<"nba" | "nfl", Record<Night, readonly string[]>> = {
+  nfl: {
+    big: [
+      "{last} was everywhere tonight. I looked down to get my drink and missed something, twice",
+      "somebody on {theopp} has to cover number {num}. anybody. i'm asking nicely",
+      "My dad doesn't like anybody, and he just said \"that kid can play.\" I'm writing down the date",
+      "I came to watch the other guy. I'm leaving talking about {last}",
+      "{last} had a night. Like a real one. Somebody save that film",
+      "i yelled so loud my own dog left the room",
+    ],
+    quiet: [
+      "Rough one. {last} was out there, I think? I saw the jersey a couple times",
+      "not {last}'s night. not really anybody's, but still",
+      "Did somebody forget to tell {last} the game was today?",
+      "I'm not mad. I'm just gonna go sit in my car for a while",
+      "you could tell {last} wanted one to go right. it just never did",
+      "Shake it off, {first}. We've all had a bad day at work. Mine just isn't on TV",
+    ],
+    winner: [
+      "{last} WON IT. i need to sit down. i am sitting down. i need to sit down more",
+      "I'd already started the car. Turned it right back off when {last} made that play",
+      "Game on the line, they went to number {num}, and number {num} said sure, no problem",
+      "my neighbors know {last}'s name now. they didn't ask to",
+    ],
+    first: [
+      "FIRST ONE. Somebody get that ball and don't let {first} lose it",
+      "remember where you were for {last}'s first touchdown. i was in the bathroom. don't be like me",
+    ],
+  },
+  nba: {
+    big: [
+      "{last} couldn't miss tonight. i kept waiting for one to rim out",
+      "somebody on {theopp} has to guard number {num}. anybody. i'm asking nicely",
+      "My dad doesn't like anybody, and he just said \"that kid can hoop.\" I'm writing down the date",
+      "I came to watch the other guy. I'm leaving talking about {last}",
+      "{last} had a night. Like a real one. Somebody save that tape",
+      "i stood up so many times i got my steps in",
+    ],
+    quiet: [
+      "Quiet night for {last}. Real quiet. Library quiet",
+      "not {last}'s night. not really anybody's, but still",
+      "that rim owes {first} an apology",
+      "I'm not mad. I'm just gonna go sit in my car for a while",
+      "you could tell {last} wanted one to drop. it just never did",
+      "Shake it off, {first}. We've all had a bad day at work. Mine just isn't on TV",
+    ],
+    winner: [
+      "{last} FOR THE LEAD. i need to sit down. i am sitting down. i need to sit down more",
+      "I'd already started the car. Turned it right back off when {last} hit that shot",
+      "Everybody in the building knew who was taking it, and {last} made it anyway",
+      "my neighbors know {last}'s name now. they didn't ask to",
+    ],
+    first: [
+      "First twenty-point night for {last}. Somebody keep that box score",
+      "i was there for {first}'s first twenty. i'm gonna be so annoying about this",
+    ],
+  },
+};
+
+type Who = Extract<Role, "parent" | "friend" | "teammate">;
+/** (The parent is Mom or Dad: nothing here says which.) */
+export const PEOPLE: Record<"injury" | "trade", Record<Who, readonly string[]>> = {
+  injury: {
+    parent: ["Hey. I heard. You don't have to be tough on the phone with me, okay? How bad is it?", "Call me when they're done poking at you. I don't care what time it is. Have you eaten?"],
+    friend: ["ok i just heard. are you ok?? what did they say?? actually don't tell me if it popped", "i'm coming over with food and the worst movie i can find. you're hurt, you don't get a vote"],
+    teammate: ["Don't worry about us. Get it right, we'll hold your spot.", "Your stuff's still in your locker. I only took one thing. Get better and find out what."],
+  },
+  trade: {
+    parent: ["I just saw it on TV. Are you okay? Where are you sleeping tonight?", "New town, new people. You've started over before and you were fine. Call me when you land."],
+    friend: ["TRADED?? ok i looked it up. they have good tacos there. you're gonna be fine", "so do i have to buy a new shirt now or can i just cross out the old name"],
+    teammate: ["Welcome. I'll show you where everything is. First thing, don't take the end locker.", "Heard you're coming. Bring your own towel. Trust me on that."],
+  },
+};
+
+export interface PostsKept {
+  season: number;
+  /** Sentences already used this season. */
+  said: string[];
+  week: string;
+  n: number;
+  /** He has done his first (a touchdown, a twenty-point night), or the career was already under way when this began. */
+  firsted?: boolean;
+}
+
+/** The week a game belongs to: "Week 3" as it is; a date by the seven days it falls in. */
+export function weekOf(when: string): string {
+  const d = /^([A-Z][a-z]{2}) (\d{1,2})$/.exec(when);
+  if (!d) return when;
+  const m = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(d[1]!) / 3;
+  return `d${Math.floor((m * 31 + Number(d[2])) / 7)}`;
+}
+
+/**
+ * After a game or a move of the calendar: `after` with whatever got written, or `after` itself. `facts` are the ones this step filed.
+ */
+export function posted(before: CareerSave, after: CareerSave, now: StoryNow, facts: readonly Fact[], game?: GameResult): CareerSave {
+  if (!arcadeOn() || after.storyMode === "off") return after;
+  const sport = after.sport === "nba" ? "nba" : "nfl";
+  const st = after.story;
+  const was = st.posts;
+  const played = before.facts.some((f) => f.k === "game.win" || f.k === "game.loss");
+  const kept: PostsKept = was && was.season === now.season ? { ...was, said: [...was.said] } : { season: now.season, said: [], week: "", n: 0, ...(was?.firsted || (!was && played) ? { firsted: true } : {}) };
+  const week = weekOf(now.when);
+  if (kept.week !== week) ((kept.week = week), (kept.n = 0));
+  const rng = makeRng(mixSeed(after.seed, `post${st.step}`));
+  const at = { ...now, ...(game ? { last: { stats: game.stats, grade: game.grade, won: game.won, score: game.score, opp: after.story.last?.foe ?? "" } } : {}) };
+  const fresh = (lines: readonly string[]) => rng.shuffle(lines.filter((t) => !kept.said.includes(t)));
+  const out: Played[] = [];
+
+  // Hurt or traded: the people who know him. (Draft night's own trade is not him being sent away.)
+  const hurt = facts.some((f) => f.k === "injury");
+  const sent = facts.some((f) => f.k === "trade") && !facts.some((f) => f.k === "draft.pick") && now.stage === "pro";
+  const cause = sent ? "trade" : hurt ? "injury" : null;
+  if (cause && kept.n < 2) {
+    const cast = castOf(st, now);
+    const many = 2 + (rng.next() < 0.5 ? 1 : 0);
+    let got = 0;
+    for (const who of rng.shuffle<Who>(["parent", "friend", "teammate"])) {
+      if (got >= many || !cast[who]) continue;
+      const line = fresh(PEOPLE[cause][who])[0];
+      const t = line && fill(line, after, at);
+      if (!line || !t) continue;
+      kept.said.push(line);
+      out.push({ id: `post.${cause}.${who}`, kind: "text", from: who, name: cast[who], at: st.step, when: now.when, beats: [{ who, name: cast[who], t }], read: true });
+      got++;
+    }
+    if (got) kept.n++;
+  }
+
+  // The night itself: fans, unless the story already had them talking after this one.
+  const told = st.queue.some((q) => q.kind === "feed" && q.at === st.step) || st.log.some((q) => q.kind === "feed" && q.at === st.step);
+  if (game) {
+    const night = nightOf(sport, after.player.pos, game, !kept.firsted);
+    if (night === "first") kept.firsted = true;
+    if (night && !told && kept.n < 2 && after.storyMode !== "light") {
+      const beats: Played["beats"] = [];
+      for (const line of fresh(FEED[sport][night])) {
+        if (beats.length >= 2) break;
+        const t = fill(line, after, at);
+        if (!t) continue;
+        kept.said.push(line);
+        beats.push({ who: "anon", name: "", t });
+      }
+      if (beats.length) {
+        out.push({ id: `post.${night}`, kind: "feed", from: "anon", name: "", at: st.step, when: now.when, beats, read: true });
+        kept.n++;
+      }
+    }
+  }
+  return { ...after, story: { ...st, posts: kept, ...(out.length ? { log: [...st.log, ...out].slice(-160) } : {}) } };
+}
