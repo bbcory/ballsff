@@ -151,7 +151,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
         const y = run ? run.y - 13 : k <= 0 ? (fg ? -10 : -15) : fg ? Math.min(-10 + Math.max(0, ball.y) * 0.7, Math.max(-10, posts - 30)) : -15 + (Math.max(0, end.y - 13) + 15) * Math.min(1, k * 1.15) ** 1.6;
         if (cams) {
           const c = kickCam(shot, t - wait - 0.22, ball, man && !kick.touchback && !kick.onside ? man : undefined, { w: cv.clientWidth, h: cv.clientHeight });
-          st.aim(c.want, dt, t < 0.05 || c.cut !== cut);
+          st.aim(c.want, dt, k <= 0 || c.cut !== cut);
           cut = c.cut;
         } else st.aim({ fx: fg ? 20 : run ? 20 + (run.x - 20) * 0.85 : 20 + (end.x - 20) * k * 0.6, fy: y, back: 11, height: fg ? 8 : 8 - 2.6 * k, ahead: fg ? 40 : 40 - 22 * k, flip: false, lift: 0, speed: k > 0 ? 7 : 3 }, dt, t < 0.05);
         st.frame(sim, kit, { clock: t, shake: 0, toGo: 0, side: "o" }, dt);

@@ -249,7 +249,8 @@ export function KickMeter({
         if (byHand) {
           const t = f ? f.t - 0.22 : -1;
           const c = kickCam(shot, t <= 0 ? -1 : t, ball, punting ? R : undefined, { w: cv.clientWidth, h: cv.clientHeight });
-          st.aim(c.want, dt, c.cut !== cut);
+          // (Until the pull it stands where it belongs: the screen before this one moved it once more, and the ball slid in under the ring.)
+          st.aim(c.want, dt, !wound.current || c.cut !== cut);
           cut = c.cut;
           set?.tick(dt);
         } else st.aim({ fx: 20, fy: camY, back: 11, height: 8, ahead: 40, flip: false, lift: cv.clientWidth > cv.clientHeight ? 0 : f ? 40 : 170, speed: 3 }, dt, clock < 0.05);
