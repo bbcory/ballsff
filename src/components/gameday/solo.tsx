@@ -74,9 +74,10 @@ export function Solo({ start, onClose, onPractice }: { start: Exclude<Start, { k
 function Ball({ start, onClose }: { start: Extract<Start, { kind: "cpu" | "practice" }>; onClose: () => void }) {
   const [pack, setPack] = useState<RebuildPack | null>(null);
   const [bad, setBad] = useState(false);
-  useEffect(() => void loadPack().then(setPack, () => setBad(true)), []);
+  const [tries, setTries] = useState(0);
+  useEffect(() => void loadPack().then(setPack, () => setBad(true)), [tries]);
   const field = useMemo(() => (pack && start.kind === "practice" ? newSave(pack, start.team, 0, 7) : null), [pack, start]);
-  if (!pack) return <Loading bad={bad} onClose={onClose} />;
+  if (!pack) return <Loading bad={bad} onClose={onClose} onRetry={arcadeOn() ? () => (setBad(false), setTries((n) => n + 1)) : undefined} />;
   return field ? <JumpInPractice save={field} onClose={onClose} /> : <JumpInExhibition pack={pack} team={start.team} foe={start.kind === "cpu" ? start.foe : undefined} onClose={onClose} />;
 }
 /** The scroll for short screens: true = both looks, false = the new look only. */

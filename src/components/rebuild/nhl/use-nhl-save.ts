@@ -19,8 +19,11 @@ export function useNhlSave(slot: number) {
   const ref = useRef<HSave | null>(null);
   const going = useRef(false);
 
+  const [broke, setBroke] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
+    setBroke(false);
     setSave(undefined);
     ref.current = null;
     loadNhlSave(slot)
@@ -29,11 +32,11 @@ export function useNhlSave(slot: number) {
         ref.current = s;
         setSave(s);
       })
-      .catch(() => live && setSave(null));
+      .catch(() => live && (setBroke(true), setSave(null)));
     return () => {
       live = false;
     };
-  }, [slot]);
+  }, [slot, tries]);
 
   const keep = useCallback(() => {
     const s = ref.current;
@@ -118,7 +121,7 @@ export function useNhlSave(slot: number) {
     },
     [keep],
   );
-  return { save, version, update, work, roll, busy };
+  return { broke, again: () => (setSave(undefined), setTries((n) => n + 1)), save, version, update, work, roll, busy };
 }
 
 type Res = { ok: true; note?: string } | { ok: false; why: string };

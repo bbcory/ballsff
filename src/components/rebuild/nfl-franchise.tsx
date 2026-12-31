@@ -2,6 +2,8 @@
  * Rebuild — a football franchise. Mounted by routes/rebuild.$slot.tsx for slots 0-2.
  */
 import { useFromClub } from "./from-club";
+import { LoadBroke } from "@/components/rebuild/load-broke";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { GameWaiting } from "@/components/rebuild/game-waiting";
 import { nflClear, nflWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
@@ -49,7 +51,7 @@ interface Search {
 /** A football franchise on screen: the shell, its tabs, and everything that opens over them. */
 export function NflFranchise({ slot: slotParam, search, go }: { slot: string; search: Search; go: (next: Partial<Search>, replace?: boolean) => void }) {
   const slot = Math.max(0, Math.min(SAVE_SLOTS - 1, Number(slotParam) || 0));
-  const { save, version, update, work, busy } = useRebuildSave(slot);
+  const { broke, again, save, version, update, work, busy } = useRebuildSave(slot);
   const openPlayer = (id: string) => go({ player: id });
   const openTeam = (t: number) => go({ player: `team:${t}` });
   const club = search.player?.startsWith("team:") ? Number(search.player.slice(5)) : undefined;
@@ -76,6 +78,7 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
       </RebuildShell>
     );
   }
+  if (save === null && broke && arcadeOn()) return <LoadBroke again={again} />;
   if (save === null) {
     return (
       <RebuildShell title="Rebuild">

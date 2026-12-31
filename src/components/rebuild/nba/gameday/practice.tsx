@@ -311,6 +311,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const hide = !!online?.quiet;
   const [pack, setPack] = useState<NbaPack | null>(null);
   const [failed, setFailed] = useState(false);
+  /** New look: Try again after it couldn't load, where he is. */
+  const [tries, setTries] = useState(0);
   const [pick, setPick] = useState(0);
   const [call, setCall] = useState<Call | null>(null);
   const [tally, setTally] = useState({ fga: 0, fgm: 0, tpa: 0, tpm: 0, run: 0 });
@@ -404,7 +406,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       () => live && setFailed(true),
     );
     return () => void (live = false);
-  }, [brought]);
+  }, [brought, tries]);
 
   const apart = !!(online?.aside ?? online?.cut);
   const benches = !!online?.waiting;
@@ -747,7 +749,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       cv.remove();
       if (canvas.current === cv) canvas.current = null;
     };
-  }, [kits, lost]);
+  }, [kits, lost, tries]);
 
   const pad = useRef<Pad>(null as unknown as Pad);
   pad.current = online?.pad ?? {
@@ -1397,6 +1399,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {(!up || no3d) && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
             <span className={failed || no3d ? "" : "animate-pulse"}>{failed ? "Couldn't load the game. Check your connection and try again." : no3d ? lost ? "Your phone ran out of graphics memory. Close other apps, then come back and try again." : "This phone's browser can't draw the 3D court." : "Loading the court…"}</span>
+            {failed && arcadeOn() && (
+              <button type="button" onClick={() => (setFailed(false), setTries((n) => n + 1))} className="relative z-30 min-h-12 rounded-2xl bg-primary px-7 text-base font-bold text-primary-foreground">
+                Try again
+              </button>
+            )}
             {!failed && !no3d && clean && <LoadingTip kinds={hoopTips({ men: online?.sim.ents.length ?? 10, park: !!online?.sim.park, career: !!online?.career, swipes })} />}
           </div>
         )}
