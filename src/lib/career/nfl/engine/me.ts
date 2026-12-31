@@ -108,6 +108,18 @@ function passerIn(ask: GameAsk, me: Player, l: { rush: number[]; gap: number; op
  */
 export const CATCHERS = { on: true, less: 12, own: ["rte", "rel", "cth", "cit", "yac"] as const };
 
+/**
+ * THE SWITCH for a finished passer's short throws (rebuild/play/sim.ts STRICT). Nothing up to 80 on his card, all of it from 90. false (Dec 31, 2026): counted on single games only; it goes on when whole
+ * careers, college and the receivers have been counted with it.
+ */
+export const WINDOWS = { on: false, from: 80, full: 90 };
+export const strictOf = (c: CareerPlayer): number => (WINDOWS.on && c.pos === "QB" ? Math.max(0, Math.min(1, (toPlayer(c).ovr - WINDOWS.from) / (WINDOWS.full - WINDOWS.from))) : 0);
+/**
+ * THE SWITCH for a linebacker's own bonuses (rebuild/play/rated.ts), builder players in new games only: without them his rating hardly showed. A safety ("S") can have them too and doesn't: counted, his
+ * games hardly changed and he was All-Pro in three seasons of five.
+ */
+export const BACKERS = { on: false, who: ["LB"] };
+
 /** Where the game engine is tuned: an average pro starter. */
 const TUNED = 79;
 const LEGS = new Set(["spd", "acc", "agi", "elu"]);
@@ -131,7 +143,8 @@ export function onScale(ask: GameAsk, steps = false): { ask: GameAsk; me: Player
   if (!steps) return { ask: they, me };
   const a = { ...me.a, ...(me.p === "QB" ? { thp: armOf(me.a.thp ?? 50) } : {}) }, low = FEET.on ? WEAKEST[me.p as FootballPos] : undefined;
   if (low) for (const k of ["spd", "acc", "agi"] as const) a[k] = feetOf(a[k] ?? 50, low[k]);
-  return { ask: they, me: { ...me, a } };
+  const own = BACKERS.on && BACKERS.who.includes(me.p) && (me as Player & { worth?: number }).worth !== undefined ? { solid: true } : {};
+  return { ask: they, me: { ...me, ...own, a } };
 }
 /**
  * The weakest arm there is (Dec 31, 2026). How far a ball goes is made for real passers, 60 and up: at 25, which the builder sells, it came to nothing at all, and a clever passer with a weak arm

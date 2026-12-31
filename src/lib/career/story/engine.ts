@@ -5,7 +5,6 @@
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ACTS, told } from "./acts";
 import { apartFrom, theirs } from "./namesake";
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Fact } from "../contract";
 import type { Beat, Cond, Effect, Played, Role, Scene, StoryNow, StorySave, StoryState, Voice } from "./types";

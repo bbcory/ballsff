@@ -4,6 +4,8 @@
  * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
+import { TwoMinute } from "@/components/rebuild/gameday/two-minute";
+import type { Press } from "@/lib/career/nfl/engine/session";
 import { takeLine } from "@/lib/rebuild/play/takes";
 import { yds } from "@/lib/rebuild/yards";
 import { letter } from "../../bits";
@@ -430,8 +432,15 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const q = beat?.q;
   const grade = gradeSoFar(pos, sess.reports);
   const over = stage === "final" || stage === "end";
+  const two = (stage === "huddle" || stage === "play") && (phase === "pre" || stage === "huddle") ? sess.twoMinute : null;
+  const press = (p: Press) => {
+    if (!sess.press(p)) return;
+    keepSession(book.ask, book.o, sess);
+    if (p === "spike") toNext();
+    else bump((n) => n + 1);
+  };
   const header = (
-    <ScoreBug home={asTeam(home)} away={asTeam(away)} score={g.score} q={g.q} clock={g.clock} down={over ? undefined : q?.down} togo={over ? undefined : q?.togo} yl={over ? undefined : q?.yl} note={over ? "Final" : (ask.stakes ?? "")} onClose={onQuit} />
+    <ScoreBug late={two && (two.left || two.spike) ? <TwoMinute left={two.left} spike={two.spike} onTimeout={() => press("timeout")} onSpike={() => press("spike")} /> : undefined} home={asTeam(home)} away={asTeam(away)} score={g.score} q={g.q} clock={g.clock} down={over ? undefined : q?.down} togo={over ? undefined : q?.togo} yl={over ? undefined : q?.yl} note={over ? "Final" : (ask.stakes ?? "")} onClose={onQuit} />
   );
   const leaveNote = "You can leave. Play this game again and it goes on from here.";
 

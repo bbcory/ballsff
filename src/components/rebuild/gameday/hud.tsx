@@ -50,6 +50,7 @@ export function ScoreBug({
   onClose,
   onSettings,
   bare,
+  late,
 }: {
   home: Team | undefined;
   away: Team | undefined;
@@ -70,6 +71,8 @@ export function ScoreBug({
   onSettings?: (() => void) | undefined;
   /** Just the score: the call sheet under it has the down and the spot. */
   bare?: boolean | undefined;
+  /** The last two minutes: his timeout and his spike, on the right under the score. */
+  late?: React.ReactNode;
 }) {
   const askLeave = usePause(onClose);
   return (
@@ -107,7 +110,7 @@ export function ScoreBug({
         )}
         {yl != null && <span className={`px-2 py-1.5 ${small("text-[11px]")} font-bold leading-none tracking-wide ${GLASS}`}>{spotWord(yl)}</span>}
         <span className="flex-1" />
-        {timeouts != null && (
+        {late ? <div className="relative h-0"><div className="absolute -top-3 right-0 flex gap-1.5">{late}</div></div> : timeouts != null && (
           <span className={`flex items-center gap-1 px-2 py-1.5 ${GLASS}`} aria-label={`${timeouts} timeouts`}>
             {[0, 1, 2].map((i) => (
               <span key={i} className={`h-1.5 w-3.5 -skew-x-12 ${i < timeouts ? "bg-foreground" : "bg-foreground/20"}`} />

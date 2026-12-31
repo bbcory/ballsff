@@ -2,6 +2,8 @@
  * Rebuild — game day: call your game (Key Moments or Full Game) and watch any
  * of your games play back with the field, drives and win probability.
  */
+import { COACH_CLOCK } from "@/lib/rebuild/coach-clock";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FastForward, Pause, Play, X } from "lucide-react";
 import { askConfirm } from "@/components/confirm-host";
@@ -241,7 +243,7 @@ export function CallGame({ save, update, mode, onClose, openBox }: { save: Rebui
   // Start (or resume) once.
   useEffect(() => {
     update((s) => {
-      ref.current = startCall(s, mode);
+      ref.current = startCall(s, mode, false, arcadeOn() && COACH_CLOCK.on);
     });
     // No game left to call (this week's is already over): back to the franchise, not an empty screen.
     if (!ref.current) {

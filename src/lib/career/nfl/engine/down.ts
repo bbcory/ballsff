@@ -72,6 +72,10 @@ export interface DownSetup {
   /** His own cuts are worth something (cuts.ts). */
   ownCuts?: boolean | undefined;
   /** The engine's difficulty lean for this down (+ helps the offense, − the defense). See session.ts TUNE.ease. */
+  /** Their offense needs the clock stopped (rebuild/play/clock-coach.ts). */
+  out?: boolean;
+  /** A passer who is nearly finished (rebuild/play/sim.ts STRICT), 0 to 1. */
+  strict?: number;
   ease?: number | undefined;
   /** Receiver against corner (rebuild/play/duel.ts): which way his last breaks went. Arcade only. */
   /** Arcade, a back: the run that is his is he against the man in the hole. */
@@ -157,7 +161,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.ownCuts && this.job === "skill" ? { ownCuts: true } : {}), ...(s.hole && s.play.kind === "run" ? { hole: { me: s.me } } : {}), ...(s.goal ? { goal: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.take ? { take: { by: s.me, what: s.take }, togo: s.togo } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : { both: true }), ...(s.duel.stood ? { stood: s.duel.stood } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(CATCH_CAP.on ? { covered: true } : {}), ...(s.keep !== undefined && s.keep < 1 ? { keep: { id: s.me, odds: s.keep } } : {}), ...(ratedAt(s.pos, [s.def.CB].flat().find((p) => p?.id === s.me)) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.out ? { out: true } : {}), ...(s.strict && this.job === "qb" ? { strict: s.strict } : {}), ...(s.double ? { double: true } : {}), ...(s.ownCuts && this.job === "skill" ? { ownCuts: true } : {}), ...(s.hole && s.play.kind === "run" ? { hole: { me: s.me } } : {}), ...(s.goal ? { goal: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.take ? { take: { by: s.me, what: s.take }, togo: s.togo } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : { both: true }), ...(s.duel.stood ? { stood: s.duel.stood } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(CATCH_CAP.on ? { covered: true } : {}), ...(s.keep !== undefined && s.keep < 1 ? { keep: { id: s.me, odds: s.keep } } : {}), ...(ratedAt(s.pos, [s.def.CB, s.def.LB, s.def.S].flat().find((p) => p?.id === s.me)) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;

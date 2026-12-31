@@ -18,8 +18,10 @@ import { makeRng, mixSeed } from "@/lib/games/rng";
 import { lineupFrom, type Lineup } from "@/lib/rebuild/depth";
 import { spotlightMoment, spotlit } from "@/lib/rebuild/spotlight";
 import type { Player } from "@/lib/rebuild/types";
-import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
+import { answerCall, completeCall, drives, finishCall, startCall, timeoutCall, twoMinute, type CallSession } from "@/lib/rebuild/live";
 import { ALL_PLAYS, callFor, LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
+import { COACH_CLOCK } from "@/lib/rebuild/coach-clock";
+import { getsOut, onTheClock } from "@/lib/rebuild/play/clock-coach";
 import { pickOffPlay, quickChecks, suggestLooks, suggestPlays, type Situation } from "@/lib/rebuild/play/ai";
 import { bookHeat, cleanHeat, startOf } from "@/lib/rebuild/play/arcade";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -28,7 +30,8 @@ import { formationsOn, menOf, runsForms } from "@/lib/rebuild/play/men";
 import { onsideGood, puntNet } from "@/lib/rebuild/play/kick";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
-import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
+import { encodeOff, encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
+import { TwoMinute } from "./two-minute";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { easeFor, JumpSettings, moveOn, sidesMode, starsIn, startRole, useJumpPrefs } from "./prefs";
@@ -143,7 +146,7 @@ export function JumpInGame({
   useEffect(() => {
     update((s) => {
       // Which side you play is fixed when the game starts (it's saved with the game, so a reload asks on the same downs).
-      ref.current = startCall(s, sidesMode(prefs.sides), arcade && KICK_HAND.on);
+      ref.current = startCall(s, sidesMode(prefs.sides), arcade && KICK_HAND.on, arcade && COACH_CLOCK.on);
       const sess = ref.current;
       if (sess?.game.over) {
         completeCall(s, sess);
@@ -211,8 +214,11 @@ export function JumpInGame({
     else {
       // Their offense against your defense. Their play comes from the situation (seeded by the snap, so changing
       // your coverage doesn't change what they run); you start as the free safety until you tap someone else.
-      const their = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)), theyRun);
-      s = new PlaySim({ ...arc, ...frontOn(their), ...(theyRun ? { men: menOf(def, rosterOf(save, foe)) } : {}), off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
+      const called = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)), theyRun);
+      // (Late in a half their coach knows the clock and the score, in a game begun since: coach-clock.ts.)
+      const moment = { ...w, margin: w.score[w.off] - w.score[w.off === 0 ? 1 : 0] };
+      const their = save.call?.w ? onTheClock(called, moment, makeRng(mixSeed(save.seed, `${sess.g.id}:clock:${snapNo}`)), { forms: !!theyRun }) : called;
+      s = new PlaySim({ ...arc, ...(save.call?.w && getsOut(moment) ? { out: true } : {}), ...frontOn(their), ...(theyRun ? { men: menOf(def, rosterOf(save, foe)) } : {}), off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
       takeRole(s, dRole.current);
     }
     return s;
@@ -303,7 +309,8 @@ export function JumpInGame({
 
   const home = save.teams[g.h];
   const away = save.teams[g.a];
-  const header = <ScoreBug home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} bare={sheet === "book" && !after && !done && (w?.kind === "off" || w?.kind === "def")} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={leave} onSettings={() => setSettings((x) => !x)} />;
+  const two = !after && !done && phase === "pre" ? twoMinute(save, sess) : null;
+  const header = <ScoreBug late={two && (two.left || two.spike) ? <TwoMinute left={two.left} spike={two.spike} onTimeout={() => (update((s) => void timeoutCall(s, sess)), setTick((x) => x + 1))} onSpike={() => answer(encodeOff({ c: "inside", spike: true }), null)} /> : undefined} home={home} away={away} score={game.score} q={game.q} clock={game.clock} down={done ? undefined : w?.down} togo={done ? undefined : w?.togo} yl={done ? undefined : w?.yl} timeouts={done ? undefined : (w?.to ?? undefined)} bare={sheet === "book" && !after && !done && (w?.kind === "off" || w?.kind === "def")} note={done ? "Final" : g.po ? ROUND_NAME[g.po] : weekLabel(g.week)} onClose={leave} onSettings={() => setSettings((x) => !x)} />;
 
   // ---- the game is over
   if (done) {

@@ -16,6 +16,8 @@ import { makeRng } from "@/lib/games/rng";
 import { autoStep } from "@/lib/career/nfl/engine/auto";
 import type { CareerDown } from "@/lib/career/nfl/engine/down";
 import { thumbDown } from "../gameday/thumbs";
+// WINDOWS=1: his short throws judged as in me.ts WINDOWS, still off in the game. BACKERS=0: linebacker and safety without their bonuses.
+{ const me = await import("@/lib/career/nfl/engine/me"); if (process.env["WINDOWS"]) me.WINDOWS.on = true; if (process.env["BACKERS"] === "0") me.BACKERS.on = false; if (process.env["CATCHERS"] === "0") me.CATCHERS.on = false; }
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [pos = "QB", at = "hs", n0 = "4", thumb = "0.55", first = "0"] = process.argv.slice(2) as [CareerPos, string, string, string, string], SKILL = Number(thumb), T0 = Date.now(), LIMIT = Number(process.env["SECS"] ?? 540) * 1000;
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8"));
@@ -65,11 +67,14 @@ for (let i = Number(first); i < Number(first) + Number(n0) && Date.now() - T0 < 
   }
   // (SET=thp:25: exactly that, at every step.)
   if (process.env["SET"]) ask = { ...ask, player: { ...ask.player, now: { ...ask.player.now, ...Object.fromEntries(process.env["SET"].split(",").map((x) => x.split(":")).map(([a, v]) => [a!, Number(v)])) } } };
-  const g: any = new CareerSession(ask, { ...(at === "hs" || at === "college" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
+  const g: any = new CareerSession(ask, { ...(at === "hs" || at === "college" ? { rotate: true } : {}), ...(process.env["FEET"] ? { steps: true } : {}), ...(process.env["WISE"] ? { wise: true } : {}) }), rng = makeRng(i * 31 + 5); g.arcade = [0, 0];
+  const ends = process.env["ENDS"] ? (await import("./endings-watch")).watch(g.game) : null;
   let snaps = 0, lit = 0;
   at_ = 0;
   for (let b = g.next(), q = 0; b && q < 400; b = g.next(), q++) { if (b.ready && g.takeOver()) { lit++; b = g.next(); if (!b) break; } g.done(play(b.down, rng)); snaps++; }
+  ends?.(Number(process.env["ENDS"]), String(i));
   const r = g.result(), low = attrs.map((a) => [a, ask.player.now[a]] as const).filter(([a]) => !t.open.idle?.includes(a)).sort((x, y) => x[1] - y[1]);
   console.log(JSON.stringify({ pos, at, ease: process.env["EASE"] ?? "", thumb: SKILL, i, role: role.skill.join("+") || "even", ovr: ovrOf(k, { ...s.player, ...ask.player }), us: ask.us.ovr, them: ask.them.ovr, grade: r.grade, won: r.won, score: r.score, snaps, lit, stats: { ...r.stats, ...(pos === "CB" ? { at: at_ } : {}) }, low: low.slice(0, 4), high: low.slice(-3), sec: Math.round((Date.now() - T0) / 1000) }));
 }
+if (process.env["ENDS"]) console.log(JSON.stringify((await import("./endings-watch")).c, null, 1));
 void tableOf; process.exit(0);
