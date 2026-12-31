@@ -306,6 +306,11 @@ export class NGameSim {
   private brk = false;
   private afterMake = false;
   private tipped: 0 | 1 = 0;
+  /**
+   * The seconds before a late foul and the last half second of a period are put in somebody's minutes. Only a career game in the new look
+   * asks for it: minutes tire men, so asked for everywhere it would change what every league's simmed games come to.
+   */
+  private readonly whole: boolean;
   private slow = 1;
   /** Seconds in a period: 12 minutes, or shorter for school games (Career mode). */
   private readonly plen: number;
@@ -314,7 +319,8 @@ export class NGameSim {
   declare readonly foulOut?: number;
   declare readonly ot?: number;
 
-  constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number; foulOut?: number; ot?: number } = {}) {
+  constructor(home: SideInput, away: SideInput, seed: number, opts: { log?: boolean; neutral?: boolean; mins?: number; foulOut?: number; ot?: number; whole?: boolean } = {}) {
+    this.whole = !!opts.whole;
     if (opts.foulOut) this.foulOut = opts.foulOut;
     if (opts.ot) this.ot = opts.ot;
     this.rng = makeRng(seed);
@@ -804,7 +810,10 @@ export class NGameSim {
         const f = this.eligible(d, this.pickBy(d, (e) => e.foulW));
         d.st[f]![S_PF]!++;
         d.tf++;
-        this.left -= 2 + rng.next() * 3;
+        // (The clock runs until the foul: the ten on the floor are on it.)
+        const burn = 2 + rng.next() * 3;
+        if (this.whole) this.onFloor(Math.min(burn, this.left));
+        this.left -= burn;
         this.ev({ k: "foul", s: (1 - os) as 0 | 1, p: f });
         const ok = this.freeThrows(o, d, who, 2, os);
         if (!ok) this.rebound(o, d, os, 0.06);
@@ -831,15 +840,22 @@ export class NGameSim {
     this.clock(Math.min(used, this.left));
   }
 
-  private clock(used: number) {
+  /** Seconds that went by with these ten on the floor. */
+  private onFloor(used: number) {
     for (const s of this.sides) {
       for (const i of s.on) {
         s.st[i]![S_SEC]! += used;
         s.stint[i]! += used;
       }
     }
+  }
+
+  private clock(used: number) {
+    this.onFloor(used);
     this.left -= used;
     if (this.left > 0.5) return;
+    // (Under half a second is the horn, and theirs too.)
+    if (this.whole && this.left > 0) this.onFloor(this.left);
     // End of a period.
     const [h, a] = this.sides;
     this.ev({ k: "per", s: 0 });
@@ -865,6 +881,7 @@ export class NGameSim {
    * stats to the sides: sound the horn and go on to the next period (or end the game).
    */
   closePeriod() {
+    if (this.whole && this.left > 0) this.onFloor(this.left);
     this.left = 0;
     this.clock(0);
   }

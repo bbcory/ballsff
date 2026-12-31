@@ -409,7 +409,7 @@ export class CareerGame {
     home.slow = lv.slow;
     this.plen = (lv.mins / 4) * 60;
     const shifts = !!tune.shifts && ask.mode === "full";
-    this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins, ...schoolRules(ask), ...(shifts ? { log: true } : {}) });
+    this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins, ...schoolRules(ask), ...(shifts ? { log: true } : {}), ...(tune.arcade ? { whole: true } : {}) });
     // How fast a man of his rating scores among these (the same line the coach's targets come from), and a third more.
     // (In college, and for a center, his man is up on him sooner.)
     const tight = ask.level === "college" || ask.player.pos === "C";
