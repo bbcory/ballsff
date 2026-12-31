@@ -409,7 +409,8 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
         if (dark) street.add(dark);
         both(p.id, one.ath.root, dark);
         // (Made after the cover went: not seen until he is 80 ft off or looking elsewhere, so nobody appears beside him.)
-        let held = document.title === "walk" || document.title === "done";
+        // (While he is on another street nobody can see them appear: none is held back, or he would come to half a street.)
+        let held = (document.title === "walk" || document.title === "done") && !(town.on && town.at !== "coral");
         const here = () => {
           if (held) held = inSight(one.ath.root.position, cam, 9) && one.ath.root.position.distanceTo(cam.position) < 80;
           if (dark) dark.visible = !held;
