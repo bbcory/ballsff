@@ -292,7 +292,7 @@ function hearOfHim(k: Kit, save: CareerSave, bigNight = false) {
   if (!save.before) return;
   const now = k.world.now(save.world, save.player);
   const next = beforeBeats(save, { stage: now.stage, when: now.when, team: now.team?.name ?? null }, bigNight);
-  save.before = next.before;
+  if (next.before) save.before = next.before;
   save.story = next.story;
 }
 const waitingThin = (k: Kit, s: CareerSave, game: boolean): CareerSave => (s.tale && k.tale ? thin(k.tale, s, k.world.now(s.world, s.player).stage, game) : s);
