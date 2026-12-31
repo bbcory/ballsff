@@ -97,7 +97,9 @@ export const onlyTold = (k: Kick): boolean => k.kind === "xp" && !k.ours && k.go
 /** The ones he skipped, in one line: "Kick is good. They start at their 30." */
 export function kicksSaid(kicks: readonly Kick[]): string {
   const own = (yl: number, theirs: boolean) => (yl === 50 ? "midfield" : yl < 50 ? `${theirs ? "their" : "our"} ${Math.round(yl)}` : `${theirs ? "our" : "their"} ${Math.round(100 - yl)}`);
-  return kicks
+  // (As they happened: one he skipped is written down after one that was only told.)
+  return [...kicks]
+    .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
     .map((k) => {
       const they = k.ours, who = they ? "They start" : "We start";
       if (k.kind === "xp") return `${k.ours ? "Kick" : "Their kick"} is good.`;
