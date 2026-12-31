@@ -104,7 +104,7 @@ export function collegeYear(w: NflWorld, p: CareerPlayer, ab: string, year: numb
     col.pos.trust = 58;
   }
   col.depth = depthOrder(w, p, col);
-  if (jobOpen(w) && !promised) summerCamp(w, p, col);
+  if (jobOpen(w) && !promised && seen(w, col)) summerCamp(w, p, col);
   return col;
 }
 
