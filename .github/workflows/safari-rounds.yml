@@ -130,6 +130,13 @@ jobs:
             sides="$sides$n-${sha:0:9}${query:+-$query}|$dist|$dir/public|$query;"
           done
           SIDES="$sides" bun tool/scripts/crash-rounds/load-town.ts 2>&1 | tee "$RUNNER_TEMP/load.log"
+      - name: Skateboard
+        if: matrix.kind == 'skate'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          bun tool/scripts/crash-rounds/skate.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots/skate" 2>&1 | tee "$RUNNER_TEMP/tour.log"
       - name: Covered home
         if: matrix.kind == 'cover'
         timeout-minutes: 45
