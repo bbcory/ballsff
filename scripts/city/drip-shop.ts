@@ -79,7 +79,12 @@ export const rackAt = (x: number, z: number): Rack | null => RACKS.find((r) => x
 /** Is this piece what he has on? */
 export const wears = (o: Outfit, p: Piece): boolean => Object.entries(p.set).every(([k, v]) => (o as unknown as Record<string, unknown>)[k] === v);
 /** His clothes with a piece put on. (Socks show with shorts only; boots and joggers need none said.) */
-export const puton = (o: Outfit, p: Piece): Outfit => (p.drip ? dripOn(o, p.drip) : { ...o, ...p.set });
+export const puton = (o: Outfit, p: Piece): Outfit => {
+  const on = p.drip ? dripOn(o, p.drip) : { ...o, ...p.set };
+  // (New shoes off the rack bring their own soles: SOLE DOCTOR's "as made" is theirs from here.)
+  if ("sole" in p.set) delete on.soleMade;
+  return on;
+};
 /** On the street, at DRIP SHOP's door and walking at it: in he goes. `way` is where he walks (0 looks toward +z, -PI/2 at the shop fronts). */
 export const goesIn = (x: number, z: number, way: number, pushing: boolean): boolean => pushing && x < DOOR_IN && Math.abs(z - OUT_AT[1]) < 2.6 && Math.sin(way) < -0.7;
 /** In the room, on the mat in the doorway and walking out of the picture: out he goes. */

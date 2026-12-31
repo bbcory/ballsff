@@ -4,6 +4,7 @@
  * at z = -7, he sits at z = 0 and looks out at whoever looks in.
  */
 import type { Outfit } from "@/components/park/clothes/wear";
+import { newPair } from "./sole";
 
 export interface Pair {
   name: string;
@@ -50,7 +51,7 @@ export const boxAt = (i: number, s: Pick<Stand, "wallX" | "wallY">): [number, nu
 /** What is on his feet: a pair of the wall, or null for his own. */
 export const tapped = (on: number | null, box: number): number | null => (box < 0 || box >= PAIRS.length || on === box ? null : box);
 /** His clothes with it: only the shoes change, and his own come back just as they were. */
-export const feet = (own: Outfit, on: number | null): Outfit => (on === null ? own : { ...own, ...PAIRS[on]!.set });
+export const feet = (own: Outfit, on: number | null): Outfit => (on === null ? own : newPair(own, PAIRS[on]!.set));
 
 /** What he does with them, `t` seconds after they are on: turns a foot, gets up, bounces once, looks a while, sits down. */
 export const DOES = { turn: 0.75, up: 0.9, bounce: 0.42, stay: 2.2 };

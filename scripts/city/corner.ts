@@ -1516,6 +1516,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       later: () => now.later(() => new Promise<void>((ok) => void (town.mark("a piece"), requestAnimationFrame(() => ok())))).then(() => void now.ahead()),
     });
     Object.assign(town, { you: () => now.you, draw: () => now.draw(), size: (w: number, h: number) => (([W, Ht] = [w, h]), now.frame()) });
+    town.shoes = async (change) => ((wear = change(wear)), await now.you?.dress());
     town.coral = {
       async build(rest) {
         now = await stand(now.night, rest);

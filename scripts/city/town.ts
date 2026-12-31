@@ -41,6 +41,8 @@ export interface Town {
   env?: THREE.Texture;
   picture?: Picture | null;
   you?: () => Walker | undefined;
+  /** New colours on his shoes (SOLE DOCTOR): dressed anew, in the dark of the room he is leaving. */
+  shoes?: (change: (o: import("@/components/park/clothes/wear").Outfit) => import("@/components/park/clothes/wear").Outfit) => Promise<void>;
   /** The other streets as a friend is drawn on them (friends-town.ts): the basketball part's two, and the football one. */
   court?: () => Spot | null;
   lot?: () => Spot | null;

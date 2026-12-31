@@ -1131,10 +1131,12 @@ interface Paint {
   ink: Record<string, string>;
   kit: Kit;
   street?: Street["paint"] | undefined;
+  /** Laces in a colour of their own (City's SOLE DOCTOR); none: painted in the sole's, as ever. */
+  laces?: string | undefined;
 }
 const GLSL = `
 varying vec4 vK; varying vec4 vR; flat varying int vKind; float isSkin = 0.0;
-uniform sampler2D kitT; uniform vec3 toneC, lipC, hairC, tipC, beardC, browC, irisC, edgeC, bodyC, inkC, shoeC, accentC, soleC, sockC; uniform vec4 browK, markK; uniform vec3 rootK; uniform vec4 lidK, lookK; uniform float cutK, gloveOn, coilK; uniform vec4 moodK; uniform vec2 moodE; uniform vec4 sleeveL, sleeveR; uniform vec3 gloveC, pantsC, stripeC, cageC; uniform sampler2D shellT; uniform int sideK; uniform int inkOn[6]; uniform vec4 mouthK, moodL; uniform vec3 moodG; uniform vec2 wetK; varying vec3 vM;
+uniform sampler2D kitT; uniform vec3 toneC, lipC, hairC, tipC, beardC, browC, irisC, edgeC, bodyC, inkC, shoeC, accentC, soleC, sockC, lacesC; uniform float lacesOn; uniform vec4 browK, markK; uniform vec3 rootK; uniform vec4 lidK, lookK; uniform float cutK, gloveOn, coilK; uniform vec4 moodK; uniform vec2 moodE; uniform vec4 sleeveL, sleeveR; uniform vec3 gloveC, pantsC, stripeC, cageC; uniform sampler2D shellT; uniform int sideK; uniform int inkOn[6]; uniform vec4 mouthK, moodL; uniform vec3 moodG; uniform vec2 wetK; varying vec3 vM;
 ${HAIR_GLSL}${NOISE}${MOUTH_FN}
 /** How much beard grows round a place: its shape with the corners taken off. */
 float beardRound( vec3 q ) { return 0.2 * ( beardAt( q, 0.0, 0.0 ) + beardAt( q + vec3( 0.007, 0.0, 0.0 ), 0.0, 0.0 ) + beardAt( q - vec3( 0.007, 0.0, 0.0 ), 0.0, 0.0 ) + beardAt( q + vec3( 0.0, 0.006, 0.0 ), 0.0, 0.0 ) + beardAt( q - vec3( 0.0, 0.006, 0.0 ), 0.0, 0.0 ) ); }
@@ -1433,7 +1435,7 @@ else if ( kind == ${KIND.shoe} ) {
   col = mix( col, accentC, aa( min( min( length( vec2( z + 0.002, y - 0.074 ) ) - 0.0062, length( vec2( z - 0.022, y - 0.064 ) ) - 0.0084 ), length( vec2( z - 0.052, y - 0.058 ) ) - 0.0108 ) ) * side );
   col = mix( col, accentC, aa( - ( z - 0.112 ) - 0.25 * ( y - 0.05 ) ) ); col = mix( col, accentC, aa( z + 0.040 ) * step( 0.05, y ) );
   float lace = step( abs( x ), 0.0165 ) * step( 0.066, y ) * step( z, 0.098 ) * step( 0.022, z );
-  col = mix( col, mix( shoeC * 0.55, soleC, aa( ( abs( fract( z * 82.0 ) - 0.5 ) - 0.27 ) / 82.0 ) ), lace );
+  col = mix( col, mix( shoeC * 0.55, lacesOn > 0.5 ? lacesC : soleC, aa( ( abs( fract( z * 82.0 ) - 0.5 ) - ( lacesOn > 0.5 ? 0.14 : 0.27 ) ) / 82.0 ) ), lace );
   col = mix( col, accentC * 0.45, step( 0.112, y ) * aa( length( vec2( x, z + 0.004 ) ) - 0.0405 ) );
   col = mix( col, soleC, aa( s ) ); col = mix( col, accentC, aa( y - 0.0125 ) );
   rough = y < 0.036 ? 0.55 : 0.38; col *= open;
@@ -1586,6 +1588,8 @@ function bodyMat(
     shoeC: { value: tint(k.shoe) },
     accentC: { value: tint(k.accent) },
     soleC: { value: tint(k.sole) },
+    lacesC: { value: tint(l.laces ?? k.sole) },
+    lacesOn: { value: l.laces ? 1 : 0 },
     sockC: { value: tint(k.sock) },
     sideK: { value: k.side ?? 0 },
     shellT: { value: shell ?? kitPic },
@@ -2050,6 +2054,7 @@ export function* arcadeSteps(
       marks: look.marks,
       ink: inkOfLook(l.ap, l.seed),
       kit: l.kit,
+      laces: l.gear["clLace"],
       street: own?.paint,
     },
     pic,

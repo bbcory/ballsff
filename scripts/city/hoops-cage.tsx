@@ -17,9 +17,10 @@ import { standIn } from "@/lib/park/stand-in";
 import { cityYou } from "./city-you";
 
 export type DoorId = "cage" | "gym" | "shore";
+/** (SOLE DOCTOR is a room, not a game: hoops.ts opens it itself.) */
 /** What is said of it as he stands there. */
-export const doorSays = (id: DoorId): string =>
-  id === "cage" ? `THE CAGE · one on one against ${nextMan().player.n}` : id === "gym" ? "THE OLD GYM · five on five, winner stays" : `THE SHORE · three on three against ${upAtShore().name}`;
+export const doorSays = (id: DoorId | "sole"): string =>
+  id === "sole" ? "SOLE DOCTOR · your soles and laces, your colours" : id === "cage" ? `THE CAGE · one on one against ${nextMan().player.n}` : id === "gym" ? "THE OLD GYM · five on five, winner stays" : `THE SHORE · three on three against ${upAtShore().name}`;
 /** Opens the game; `done` when he has come out. By night in town it is night at the Shore too. */
 /**
  * The gate as he saw it, over the game while its court is made, with a ball going up and down. The page stands still for parts of that; a movement
