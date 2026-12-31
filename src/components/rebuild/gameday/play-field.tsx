@@ -14,6 +14,7 @@
  * ball; with the ball, dragging on the field steers too, a sideways flick is a
  * juke, up lowers the shoulder, down dives.
  */
+import { startMounted, startUp } from "@/lib/rebuild/start-load";
 import { painted } from "./painted-field";
 import { footballTips, LoadingTip } from "./loading-tip";
 import { REC_SAYS } from "@/lib/rebuild/play/takes/rec";
@@ -701,6 +702,7 @@ export function PlayField({
   /** The arcade field is on its way down. */
   const coming = useRef(false);
   const upSaid = useRef(false);
+  useEffect(startMounted, []);
   /** The field can be seen (Stage.up). Until then a cover over it, and nothing runs, unless there is somebody at the other phone. (Never for ever.) */
   const [fieldUp, setFieldUp] = useState(false);
   const report = useRef<Watched | null>(null);
@@ -828,6 +830,7 @@ export function PlayField({
         }
       }
       if (!upSaid.current && !coming.current && (stage.current?.up ?? true)) ((upSaid.current = true), stage.current && report.current?.up(), setFieldUp(true), cb.current.onShown?.());
+      if (upSaid.current) startUp();
       if (stage.current) report.current?.frame(now);
       if (!s || !c) return;
       const v = view.current;

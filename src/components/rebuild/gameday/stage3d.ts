@@ -11,6 +11,7 @@
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
 import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot } from "./group-td";
+import { startStep } from "@/lib/rebuild/start-load";
 import { TakeShow } from "./take-show";
 import { TakeReady } from "./take-ready";
 import * as THREE from "three";
@@ -112,6 +113,7 @@ export const stageReady = async (): Promise<void> => {
   if (parkField()) parkFields ??= await import("@/components/park/fields/own-arena").catch(() => null);
   arcade ??= await import("./arcade-stadium").catch(() => null);
   await Promise.race([men, new Promise((ok) => setTimeout(ok, 9000))]);
+  startStep(0.35);
 };
 void stageReady();
 
@@ -6404,6 +6406,7 @@ export class Stage {
     // (The first one waits until every man is made, so that it is one build and not three.)
     if (!this.painting && (fresh.length || !this.ready) && (this.ready || !this.toMake.length)) {
       this.painting = true;
+      startStep(0.75);
       const began = performance.now();
       const these = fresh.slice(), chip = this.chip;
       const done = () => {
@@ -6412,6 +6415,7 @@ export class Stage {
         this.painting = false;
         this.paintSecs += (performance.now() - began) / 1000;
         this.ready = true;
+        startStep(0.9);
       };
       // (For the picture it is drawn into first: built for the screen it would be built again. Never for ever.)
       this.renderer.setRenderTarget(this.look.first);
@@ -6487,6 +6491,7 @@ export class Stage {
     // A few of the men still missing, for as long as this picture can spare. (Once the ball is snapped everybody is there.)
     const spare = sim.phase === "pre" && !sim.result ? 9 : Infinity;
     for (const t0 = performance.now(); this.toMake.length && performance.now() - t0 < spare; ) this.put(this.toMake.shift()!, kit);
+    if (!this.ready && sim.ents.length) startStep(0.4 + 0.3 * (1 - this.toMake.length / sim.ents.length));
     this.fieldGroup.position.z = sim.o.los;
     const onD = o.side === "d";
     this.hype = Math.max(0, this.hype - dt * 0.35);
