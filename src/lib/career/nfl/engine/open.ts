@@ -1,5 +1,6 @@
 /** Career · Football — a game's session, fresh or had back from the night kept (night.ts), and finishing a kept one. */
 import type { GameAsk, GameResult } from "../../contract";
+import { KICK_BLOCKS } from "@/lib/rebuild/kick-block";
 import { KICK_HAND } from "@/lib/rebuild/play/kick-hand";
 import { dropNight, keptNight, nightOf, writeNight, type Night } from "./night";
 import { CareerSession, type KeptDown } from "./session";
@@ -10,10 +11,11 @@ export interface Opts {
   kicks?: boolean;
   shots?: string[];
   steps?: boolean;
+  blocks?: boolean;
 }
 
 function fresh(ask: GameAsk, o: Opts): CareerSession {
-  const s = new CareerSession(ask, { rotate: o.rotate, kicks: !!o.kicks, steps: !!o.steps, ...(o.shots ? { hand: true, shots: o.shots } : {}) });
+  const s = new CareerSession(ask, { rotate: o.rotate, kicks: !!o.kicks, steps: !!o.steps, blocks: !!o.blocks, ...(o.shots ? { hand: true, shots: o.shots } : {}) });
   if (o.arcade) s.arcade = [0, 0];
   return s;
 }
@@ -33,12 +35,12 @@ function again(n: Night): CareerSession | null {
 
 export function openSession(ask: GameAsk, o: Opts): CareerSession {
   const kept = keptNight(nightOf(ask));
-  return (kept && again(kept)) ?? fresh(ask, { ...o, kicks: o.arcade, steps: o.arcade, ...(o.arcade && KICK_HAND.on ? { shots: [] } : {}) });
+  return (kept && again(kept)) ?? fresh(ask, { ...o, kicks: o.arcade, steps: o.arcade, blocks: o.arcade && KICK_BLOCKS.on, ...(o.arcade && KICK_HAND.on ? { shots: [] } : {}) });
 }
 
 /** Write down where it is; `last` is a down that is over and not yet booked. */
 export function keepSession(ask: GameAsk, o: Opts, s: CareerSession, last?: KeptDown | null) {
-  writeNight({ of: nightOf(ask), ask, arcade: o.arcade, rotate: o.rotate, ...(s.kicks ? { kicks: true } : {}), ...(s.steps ? { steps: true } : {}), ...(s.hand ? { shots: [...s.shots] } : {}), downs: last ? [...s.downs, last] : s.downs, at: [...s.score, s.game.q, s.game.clock], ...(last ? { open: true } : {}) });
+  writeNight({ of: nightOf(ask), ask, arcade: o.arcade, rotate: o.rotate, ...(s.kicks ? { kicks: true } : {}), ...(s.steps ? { steps: true } : {}), ...(s.blocks ? { blocks: true } : {}), ...(s.hand ? { shots: [...s.shots] } : {}), downs: last ? [...s.downs, last] : s.downs, at: [...s.score, s.game.q, s.game.clock], ...(last ? { open: true } : {}) });
 }
 
 /** "Sim it" on a game left in the middle: the coaches play the rest. */
