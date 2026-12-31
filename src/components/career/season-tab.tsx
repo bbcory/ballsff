@@ -1,7 +1,7 @@
 /** Career — Season: where he stands, what's coming, and before the draft, where the draft world has him. */
 import { GuysCard, type GuyAct } from "./guys";
 import { Fragment, useState } from "react";
-import type { CareerSave, DraftView } from "@/lib/career/contract";
+import type { CareerSave, DraftView, SeasonView } from "@/lib/career/contract";
 import type { Kit } from "@/lib/career/core";
 import { mainStats, readStat, STAT_NAME } from "@/lib/career/stats";
 import { Pills } from "@/components/rebuild/app/stage";
@@ -131,7 +131,8 @@ export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: Caree
               </li>
             ))}
           </ul>
-          {s.table && s.table.length > 0 && (
+          {s.board && s.board.length > 0 && <Colleges rows={s.board} />}
+          {!s.board && s.table && s.table.length > 0 && (
             <>
               <h2 className="rx-h !mb-2">{s.tableName ?? "Standings"}</h2>
               <ol className="rx-panel rx-rows">
@@ -241,5 +242,39 @@ function Draft({ d }: { d: DraftView }) {
         </>
       )}
     </div>
+  );
+}
+
+/** The colleges: offers first with their mark and each school's color, then the ones still looking. Short rows, to run an eye down. */
+function Colleges({ rows }: { rows: NonNullable<SeasonView["board"]> }) {
+  const parts = [
+    { head: "Offers", list: rows.filter((r) => r.offer) },
+    { head: "No offer yet", list: rows.filter((r) => !r.offer) },
+  ].filter((x) => x.list.length);
+  return (
+    <>
+      {parts.map((part) => (
+        <section key={part.head}>
+          <h2 className="rx-h !mb-2">{part.list[0]!.offer ? `${part.list.length} offer${part.list.length === 1 ? "" : "s"}` : part.head}</h2>
+          <ul className="rx-panel rx-rows">
+            {part.list.map((r) => (
+              <li key={r.name} className={`flex min-h-11 items-center gap-2.5 py-1 pl-2.5 pr-3 ${r.me ? "font-bold" : ""}`}>
+                <i className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: `color-mix(in oklab, ${clean(r.c)} 70%, var(--foreground))` }} aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate text-[15px] leading-tight">{r.name}</b>
+                  {r.sub && <span className="block truncate text-[12px] leading-tight text-muted-foreground">{r.sub}</span>}
+                </span>
+                <span className={`shrink-0 text-[13px] ${r.word === "All in on you" ? "font-bold" : "text-muted-foreground"}`}>{r.word}</span>
+                {r.offer && (
+                  <em className="shrink-0 rounded-md border-2 px-1.5 text-[11px] font-bold uppercase not-italic leading-5" style={{ borderColor: `color-mix(in oklab, ${clean(r.c)} 60%, var(--foreground))` }}>
+                    Offer
+                  </em>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
   );
 }
