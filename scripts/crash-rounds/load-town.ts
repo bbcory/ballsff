@@ -27,7 +27,7 @@ for (let k = process.env["WARM"] ? 0 : 1; k <= TIMES; k++)
     // (A page switch: words put on the town page's address.)
     if (s.query) await c.addInitScript((w: string) => { if (location.pathname.includes("park-town")) { const q = new URLSearchParams(location.search); for (const [k, v] of new URLSearchParams(w)) q.set(k, v); history.replaceState(null, "", `${location.pathname}?${q}`); } }, s.query);
     // (Inside the town page, from its first picture on: the longest the screen stood still in the 5 s after the cover went.)
-    await c.addInitScript(() => { if (!location.pathname.includes("park-town")) return; const w = window as any; let was = performance.now(), up = 0; const go = () => { const n = performance.now(); if (!up && document.title === "done" && w.TOWN) up = n; if (up && was < up + 5000) w.__still = Math.max(w.__still || 0, n - was); was = n; requestAnimationFrame(go); }; requestAnimationFrame(go); });
+    await c.addInitScript((span: number) => { if (!location.pathname.includes("park-town")) return; const w = window as any; let was = performance.now(), up = 0; const go = () => { const n = performance.now(); if (!up && document.title === "done" && w.TOWN) up = n; if (up && was < up + span) w.__still = Math.max(w.__still || 0, n - was); was = n; requestAnimationFrame(go); }; requestAnimationFrame(go); }, Number(process.env["STILL"] || 5000));
     // (FAST=1: 6 s after the cover and no more; every standstill over half a second is told, with what the page was doing in it.)
     if (process.env["FAST"]) await c.addInitScript(() => {
       if (!location.pathname.includes("park-town")) return;
@@ -75,7 +75,7 @@ for (let k = process.env["WARM"] ? 0 : 1; k <= TIMES; k++)
       console.log(`SUMMARY ${s.name} ${k}: pictures in the first 20 s: ${first.length}, ${(1000 / mean(first)).toFixed(1)} a second; average ${mean(first).toFixed(1)} ms, middle ${m[Math.floor(m.length / 2)]?.toFixed(0)}, slowest tenth ${mean(m.slice(Math.floor(m.length * 0.9))).toFixed(0)}, longest ${m[m.length - 1]?.toFixed(0)}, over 50 ms ${first.filter((x) => x > 50).length}`);
       const mem = chrome ? { web: 0, gpu: 0 } : await reader(null)();
       console.log(`SUMMARY ${s.name} ${k}: at the end of those 20 s: sharpness level ${await f.evaluate(() => (window as any).SHARP?.level ?? "not given").catch(() => "not given")}, web ${mem.web} MB, graphics ${mem.gpu} MB`);
-      console.log(`SUMMARY ${s.name} ${k}: longest still in the first 5 s after the cover: ${Math.round(await f.evaluate(() => (window as any).__still ?? -1).catch(() => -1))} ms`);
+      console.log(`SUMMARY ${s.name} ${k}: longest still in the first ${Number(process.env["STILL"] || 5000) / 1000} s after the cover: ${Math.round(await f.evaluate(() => (window as any).__still ?? -1).catch(() => -1))} ms`);
       // (The settled stretch: 10 to 30 s after the cover.)
       let run = 0; const late = got2.T.filter((x) => { run += x; return run > 10000 && run <= 30000; }), o = [...late].sort((a, b) => a - b);
       console.log(`SUMMARY ${s.name} ${k}: 10 to 30 s after the cover: ${late.length} pictures, middle ${o[Math.floor(o.length / 2)]?.toFixed(0)} ms, average ${mean(late).toFixed(1)}, slowest tenth ${mean(o.slice(Math.floor(o.length * 0.9))).toFixed(0)}`);
