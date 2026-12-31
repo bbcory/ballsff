@@ -3,7 +3,17 @@
  * skin there is drawn just under the cloth instead. Only places that are covered on the ordinary body: that one is left
  * exactly as it was. Measured with scripts/counts/fit-cloth.ts. Pure.
  */
-import type { Part } from "./hero-mesh";
+import type { Part, Put } from "./hero-mesh";
+
+/** The corners where his joints put them: skin and cloth hang on them unalike, so what shows is looked for here. */
+export function wornBy(d: Pick<Part, "v" | "pos" | "bi" | "bw">, put: Put): Float32Array {
+  const out = new Float32Array(d.v * 3), to = [0, 0, 0];
+  for (let i = 0; i < d.v; i++) {
+    put(d.pos[i * 3]!, d.pos[i * 3 + 1]!, d.pos[i * 3 + 2]!, d.bi, d.bw, i * 4, to);
+    out.set(to, i * 3);
+  }
+  return out;
+}
 
 /** How close cloth has to be to be over that bit of skin, about 27 mm. */
 const NEAR = 0.014;
@@ -42,8 +52,8 @@ export function through(skin: Pick<Part, "v" | "pos" | "nor">, cloth: readonly A
 }
 
 /** The same skin with what shows put under the cloth. `ordinary` = what already came through on the ordinary body (left alone). */
-export function under<T extends Pick<Part, "v" | "pos" | "nor">>(skin: T, cloth: readonly ArrayLike<number>[], ordinary: { has(i: number): boolean }): T {
-  const found = through(skin, cloth);
+export function under<T extends Pick<Part, "v" | "pos" | "nor">>(skin: T, cloth: readonly ArrayLike<number>[], ordinary: { has(i: number): boolean }, /** His skin as worn (wornBy), where the cloth is given so. */ at: Float32Array = skin.pos): T {
+  const found = through({ v: skin.v, pos: at, nor: skin.nor }, cloth);
   let pos: Float32Array | undefined;
   for (const [s, d] of found) {
     if (ordinary.has(s)) continue;

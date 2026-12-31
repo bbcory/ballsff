@@ -10,7 +10,7 @@ import { Skull, type Part } from "../../src/components/rebuild/athlete/hero-mesh
 import { loadStreet, LOWS, SHOES, TOPS } from "../../src/components/park/clothes/wear";
 import { STREET_FILES, STREET_LEVELS } from "../../src/components/park/clothes/street-data";
 import { forceArcade } from "../../src/lib/rebuild/arcade";
-import { through as pokes, under } from "../../src/components/rebuild/athlete/fit-mend";
+import { through as pokes, under, wornBy } from "../../src/components/rebuild/athlete/fit-mend";
 
 /** `MEND=1` measures with the mend the game makes (rebuild/athlete/fit-mend.ts). */
 const MEND = process.env.MEND === "1";
@@ -116,9 +116,9 @@ const WEAR: [string, string, Record<string, string>][] = [
 ];
 const ordinary = man(FRAMES[0]!, 0);
 const skullOf = (skin: Part) => new Skull({ ...skin, pos: skin.pos.map((v, i) => (i % 3 === 1 ? v - UP : v)) }, true);
-function plainOf(over: { cloth(o: { fit(p: Shaped): Part; skull: Skull; level: typeof LEVEL }): Float32Array[] }) {
+function plainOf(over: { cloth(o: { fit(p: Shaped): Part; skull: Skull; level: typeof LEVEL; put: ReturnType<typeof shaper> }): Float32Array[] }) {
   const bare = shaped(body["skin"]!, ordinary.w);
-  return pokes(bare, over.cloth({ fit: (p) => shaped(p, ordinary.w), skull: skullOf(bare), level: LEVEL }));
+  return pokes({ v: bare.v, pos: wornBy(bare, ordinary.put), nor: bare.nor }, over.cloth({ fit: (p) => shaped(p, ordinary.w), skull: skullOf(bare), level: LEVEL, put: ordinary.put }));
 }
 for (const [name, key, gear] of WEAR) {
   const own = street.wear!(gear, LEVEL);
@@ -127,7 +127,7 @@ for (const [name, key, gear] of WEAR) {
   const measure = (m: ReturnType<typeof man>) => {
     const skinPart = shaped(body["skin"]!, m.w), clothPart = shaped(piece, m.w);
     const over = MEND ? own.over : undefined;
-    const drawn = over ? under(skinPart, over.cloth({ fit: (p) => shaped(p, m.w), skull: skullOf(skinPart), level: LEVEL }), plainOf(over)) : skinPart;
+    const drawn = over ? under(skinPart, over.cloth({ fit: (p) => shaped(p, m.w), skull: skullOf(skinPart), level: LEVEL, put: m.put }), plainOf(over), wornBy(skinPart, m.put)) : skinPart;
     const skin = worn(drawn, m.put, own.slim ? (x, y, z, out) => own.slim!(x, y, z, out, 0.135) : undefined);
     const cloth = worn(clothPart, m.put);
     const kept: number[] = [];
@@ -155,7 +155,7 @@ for (const hat of HATS) {
     const skull = new Skull({ ...skin, pos: skin.pos.map((v, i) => (i % 3 === 1 ? v - UP : v)) }, true);
     const g = new Pile(same as never);
     own.dress({ g, part: () => {}, fit: (p) => p, socks: () => {}, skull, level: LEVEL });
-    const scalp = MEND && own.over ? under(skin, own.over.cloth({ fit: (p) => p, skull, level: LEVEL }), plainOf(own.over)) : skin;
+    const scalp = MEND && own.over ? under(skin, own.over.cloth({ fit: (p) => p, skull, level: LEVEL, put: same as never }), pokes(shaped(body["skin"]!, {}), own.over.cloth({ fit: (p) => p, skull: skullOf(shaped(body["skin"]!, {})), level: LEVEL, put: same as never }))) : skin;
     const made = g as unknown as { p: number[]; n: number[] };
     const cloth: Mesh = { p: Float32Array.from(made.p), n: Float32Array.from(made.n), v: made.p.length / 3 };
     const head: Mesh = { p: scalp.pos, n: normals(skin.pos, skin.ix), v: skin.v };

@@ -10,6 +10,7 @@ import type { GearPick } from "@/lib/career/contract";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { BI } from "@/components/rebuild/athlete/athlete";
 import { decode, Pile, type Shaped, type Street, street } from "@/components/rebuild/athlete/arcade";
+import { wornBy } from "@/components/rebuild/athlete/fit-mend";
 import { clamp, downArm, HC, KIND, lerp, type Part, type Skull, smooth, tube, type V3 } from "@/components/rebuild/athlete/hero-mesh";
 import { ART_COLS, cellOf, CLOTH_FILE, FORM, LEGS, NUMBERS, PRINTS, SHADES, SHOES as SHOE_LOOKS, TILE, TILES } from "./art";
 import { PATTERNS, type Pattern, TOP_GLSL } from "./patterns";
@@ -904,11 +905,11 @@ function wear(gear: GearPick, level: Level): Street | null {
       loose || low2
         ? {
             key: `${loose ? kindOf : ""}/${low2 ? kind : ""}`,
-            cloth: ({ fit, skull, level: at }) => {
+            cloth: ({ fit, skull, level: at, put }) => {
               const out: Float32Array[] = [];
-              if (loose) out.push(fit(top).pos);
+              if (loose) out.push(wornBy(fit(top), put));
               if (low2) {
-                const g = new Pile((x, y, z, _bi, _bw, _at, to) => void ((to[0] = x), (to[1] = y), (to[2] = z)));
+                const g = new Pile(put);
                 g.mode = "head";
                 hat(g, skull, kind, at, "#000000");
                 out.push(Float32Array.from(g.p));
