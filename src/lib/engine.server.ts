@@ -19,6 +19,7 @@ import {
   type LeagueSettings,
 } from "./league-settings";
 import { cleanDraftTime } from "./draft-schedule";
+import { newLeagueYear } from "./season-turn";
 
 export const DEFAULT_ROUNDS = 15;
 export const DEFAULT_SECONDS_PER_PICK = 90;
@@ -107,7 +108,7 @@ export async function createLeague(
     .insert({
       name: clean,
       slug: `${slug(clean)}-${code().toLowerCase()}`,
-      season_year: new Date().getFullYear(),
+      season_year: newLeagueYear(sport),
       status: "setup",
       invite_code: code(),
       created_by: userId,
