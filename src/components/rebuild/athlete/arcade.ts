@@ -1123,6 +1123,8 @@ interface Paint {
   ink: Record<string, string>;
   kit: Kit;
   street?: Street["paint"] | undefined;
+  /** Laces in a colour of their own (City's SOLE DOCTOR); none: painted in the sole's, as ever. */
+  laces?: string | undefined;
 }
 const GLSL = `
 varying vec4 vK; varying vec4 vR; flat varying int vKind; float isSkin = 0.0;
@@ -1578,9 +1580,8 @@ function bodyMat(
     shoeC: { value: tint(k.shoe) },
     accentC: { value: tint(k.accent) },
     soleC: { value: tint(k.sole) },
-    // (Laces in a colour of their own: City's SOLE DOCTOR. Without one they are painted in the sole's, as ever.)
-    lacesC: { value: tint(l.gear["clLace"] ?? k.sole) },
-    lacesOn: { value: l.gear["clLace"] ? 1 : 0 },
+    lacesC: { value: tint(l.laces ?? k.sole) },
+    lacesOn: { value: l.laces ? 1 : 0 },
     sockC: { value: tint(k.sock) },
     sideK: { value: k.side ?? 0 },
     shellT: { value: shell ?? kitPic },
@@ -2031,6 +2032,7 @@ export function makeArcade(
       marks: look.marks,
       ink: inkOfLook(l.ap, l.seed),
       kit: l.kit,
+      laces: l.gear["clLace"],
       street: own?.paint,
     },
     pic,
