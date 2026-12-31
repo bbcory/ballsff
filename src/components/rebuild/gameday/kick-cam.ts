@@ -102,6 +102,14 @@ export function kickCam(s: KickShot, t: number, ball: Spot, man?: { x: number; y
   return { want: w, cut, name };
 }
 
+/** Blocked: seconds after the foot until the camera is with the ball (as the hand gets to it), and which cut that is. */
+export const BLOCK_CUT = 0.26;
+/** A blocked kick (Jarvis, Dec 30): down to the ball at once, low, from behind the line on the kicker's left (level with it, the camera stood among the linemen), and along with it as it hops back past them. Before that it is the picture of every other kick. */
+export function blockedCam(s: KickShot, t: number, ball: Spot, screen?: { w: number; h: number }): { want: CamWant; cut: number } {
+  if (t < BLOCK_CUT) return kickCam(s, Math.min(t, -0.01), ball, undefined, screen);
+  return { cut: 20, want: { fx: ball.x, fy: ball.y, back: 9.5, height: 2.2, ahead: 0, orbit: -Math.PI / 3.2, round: true, lookUp: Math.max(0.5, ball.z * 0.75), pan: 1, flip: false, lift: 0, speed: 16, rate: 14 } };
+}
+
 /** Where `want` puts the camera and what it looks at (the same sums as the stage's, without its easing). */
 export function cameraOf(w: CamWant): { at: Spot; look: Spot } {
   const side = w.flip ? -1 : 1, orbit = w.orbit ?? 0, x = 20 + (w.fx - 20) * (w.pan ?? 0.55);

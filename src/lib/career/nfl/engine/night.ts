@@ -18,6 +18,8 @@ export interface Night {
   shots?: string[];
   /** A passer finds each level harder (me.ts LEVELS). Missing: begun before that. */
   steps?: boolean;
+  /** Kicks can be blocked. Missing: begun before that. */
+  blocks?: boolean;
   downs: KeptDown[];
   /** Where it stood: his team's points, theirs, the quarter, seconds left in it. */
   at: [number, number, number, number];

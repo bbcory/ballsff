@@ -11,7 +11,7 @@ import { punt, RING, strike, type Pull, type Punt, type PuntKind } from "@/lib/r
 
 import type { Kit } from "./draw";
 import { KickByHand } from "./kick-by-hand";
-import { kickCam, type KickShot } from "./kick-cam";
+import { BLOCK_CUT, blockedCam, kickCam, type KickShot } from "./kick-cam";
 import { kickSet, type KickSet } from "./kick-set";
 import { HOLDER_FACES, holderSpot, kickerSpot } from "./kick-team";
 import { kickUnit } from "./kick-unit";
@@ -43,6 +43,7 @@ export function KickMeter({
   onCancel,
   scene,
   hand = false,
+  blocked,
   xp = false,
   title,
 }: {
@@ -52,6 +53,8 @@ export function KickMeter({
   title?: string | undefined;
   /** A field goal or extra point by pull and release instead of the two taps (kick-hand.ts). Never between two phones. */
   hand?: boolean | undefined;
+  /** By hand: they get to this one, whatever the thumb does: who (a place in their line, kick-block.ts). */
+  blocked?: string | undefined;
   /** Show the kick on the 3D field: uniforms and where the ball is (yards from your own goal line). Without it, only the meter shows. */
   scene?: { kit: Kit; yl: number; /** Arcade look: the real men (kick-unit.ts). */ who?: { off: Lineup; def: Lineup } | undefined } | undefined;
   kind: "fg" | "punt" | "onside";
@@ -189,6 +192,7 @@ export function KickMeter({
         const waits = wound.current && woundAt < RING.time;
         if (wound.current && !swung && woundAt <= dt && st.kickTeam(kick, punting ? wayRef.current : undefined, dist)) {
           team = swung = true;
+          if (blocked) st.kickBlocked(blocked);
           // (The line stands its ground: blockers and rushers are what the stage calls them.)
           fake.phase = "live";
           for (const e of fake.ents) if (/^OL|^DL/.test(e.id)) e.pose = e.side === "o" ? "block" : "rush";
@@ -200,7 +204,12 @@ export function KickMeter({
           st.play("K", "kick", 0.5);
         }
         let camY = kind === "fg" ? -10 : -15;
-        if (f && !waits) {
+        if (blocked && byHand && f && !waits) {
+          // (It never gets away: the stage has the ball to the end. Called once the thumb has let go too.)
+          f.t += dt;
+          if (f === mine && f.t > 0.22 + BLOCK_CUT && !called && (called = true)) setCall("BLOCKED!"), st.gladFor("d"), team && st.kickDone(false, !xp);
+          if (f === mine && f.t > 2.4 && !f.sent) (f.sent = true), done.current(f.k, punting ? wayRef.current : undefined);
+        } else if (f && !waits) {
           const was = f.t;
           f.t += dt;
           if (was === 0 && !swung) st.play("K", "kick", 0.5);
@@ -247,14 +256,14 @@ export function KickMeter({
           }
         }
         if (byHand) {
-          const t = f ? f.t - 0.22 : -1;
-          const c = kickCam(shot, t <= 0 ? -1 : t, ball, punting ? R : undefined, { w: cv.clientWidth, h: cv.clientHeight });
+          const t = f && !blocked ? f.t - 0.22 : -1;
+          const c = blocked && team && f ? blockedCam(shot, f.t - 0.22, st.ballSeen, { w: cv.clientWidth, h: cv.clientHeight }) : kickCam(shot, t <= 0 ? -1 : t, ball, punting ? R : undefined, { w: cv.clientWidth, h: cv.clientHeight });
           // (Until the pull it stands where it belongs: the screen before this one moved it once more, and the ball slid in under the ring.)
           st.aim(c.want, dt, !wound.current || c.cut !== cut);
           cut = c.cut;
           set?.tick(dt);
         } else st.aim({ fx: 20, fy: camY, back: 11, height: 8, ahead: 40, flip: false, lift: cv.clientWidth > cv.clientHeight ? 0 : f ? 40 : 170, speed: 3 }, dt, clock < 0.05);
-        st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o", noRing: byHand, kickBall: byHand && ball.air ? Math.min(1, ball.air.t * 3) : 0 }, dt);
+        st.frame(sim, scene.kit, { clock, shake: 0, toGo: 0, side: "o", noRing: byHand, kickBall: blocked && f && f.t > 0.22 + BLOCK_CUT ? 1 : byHand && ball.air ? Math.min(1, ball.air.t * 3) : 0 }, dt);
       };
       raf = requestAnimationFrame(loop);
     });

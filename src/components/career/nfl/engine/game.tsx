@@ -177,7 +177,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const unseen = (all: readonly Kick[]): Kick[] => {
     const p = kickPrefs(), out = all.filter((k) => (k.at ?? 0) > seenTo.current);
     if (out.length) seenTo.current = out[out.length - 1]!.at ?? seenTo.current;
-    return out.filter((k) => shows({ kind: k.kind, q: k.q, left: k.left, far: k.far, decides: !!k.forWhat, onside: !!k.onside, td: !!k.td }, p));
+    return out.filter((k) => shows({ kind: k.kind, q: k.q, left: k.left, far: k.far, decides: !!k.forWhat, onside: !!k.onside, td: !!k.td || !!k.blocked }, p));
   };
   const [shown, setShown] = useState(false);
   const [picked, setPicked] = useState<Slot | null>(null);

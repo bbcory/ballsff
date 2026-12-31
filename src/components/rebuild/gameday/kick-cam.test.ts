@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cameraOf, cutAt, KICK_CAMS, kickCam, SCRIPTS, type CamKind, type Spot } from "./kick-cam";
+import { cameraOf, cutAt, KICK_CAMS, kickCam, SCRIPTS, type CamKind, type Spot, BLOCK_CUT, blockedCam } from "./kick-cam";
 import { arms, NET, UNDER } from "./kick-set";
 import { kickUnit } from "./kick-unit";
 
@@ -99,4 +99,16 @@ describe("the kick cameras", () => {
     expect(arms("no", 0.5)[0]).toBeLessThan(Math.PI * 0.6);
     expect(arms("", 3)[0]).toBeLessThan(0.2);
   });
+});
+
+it("blocked: the picture of any kick until the hand is on it, then low and behind the line, on the ball all the way", () => {
+  const shot = { kind: "fg" as const, from: -7, hang: 1.9, posts: 38, seed: 1 }, ball = { x: 20, y: 1.2, z: 2.9 };
+  expect(blockedCam(shot, 0.1, ball).cut).toBe(kickCam(shot, -0.01, ball).cut);
+  for (const y of [1.2, 0, -3, -7, -9]) {
+    const c = blockedCam(shot, BLOCK_CUT + 0.1, { ...ball, y }), { at, look } = cameraOf(c.want);
+    // (The linemen stand from 14 to 26 across, a yard or two either side of the line.)
+    expect(at.y).toBeLessThan(-3);
+    expect(at.z).toBeLessThan(3);
+    expect(Math.hypot(look.x - 20, look.y - y)).toBeLessThan(0.1);
+  }
 });
