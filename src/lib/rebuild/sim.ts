@@ -707,6 +707,8 @@ class Game {
       this.snap();
     }
     if (this.steps >= 600) this.over = true;
+    // (A drill ends on the play itself, before any quarter's end has tidied the clock.)
+    if (this.over && this.opts.from) this.clock = Math.max(0, this.clock);
     return this.over;
   }
 
