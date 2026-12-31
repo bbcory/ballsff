@@ -6,7 +6,7 @@ import { decided, type LastWhistle } from "@/components/rebuild/gameday/last-whi
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 
 /** Seconds it is seen before the card comes, if nobody taps: long enough for the two who bump and for a few steps of those who walk off. */
-export const LOT_SEEN = 3.4;
+export const LOT_SEEN = 4.2;
 /** `sim`: the last down as it ended. `won`: this phone's side won. `d`: this phone's man was on defense in it. */
 export function lotEnd(sim: PlaySim, me: string, won: boolean, d: boolean, score: readonly [number, number]): LastWhistle | null {
   const r = sim.result;

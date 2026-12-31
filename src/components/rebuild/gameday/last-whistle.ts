@@ -39,8 +39,27 @@ const FAR = 6;
 const CLEAR = 3;
 const inside = (x: number) => Math.max(1.4, Math.min(51.9, x));
 
+const LEFT = 8.5;
+/** Where one of the beaten gets out: far enough off, not toward the camera, not through the man they all run to, and clear of the ways of those who run. */
+function clearWay(m: { x: number; y: number }, hero: { x: number; y: number }, runs: readonly { from: { x: number; y: number }; to: { x: number; y: number } }[], round: (a: number, r: number) => { x: number; y: number }): { x: number; y: number } {
+  let best = round(0, LEFT), least = Infinity;
+  for (let a = -2; a <= 2.01; a += 0.2) {
+    const p = round(a, LEFT), to = { x: inside(p.x), y: p.y };
+    let cost = Math.hypot(to.x - m.x, to.y - m.y) * 0.35 + (Math.hypot(to.x - hero.x, to.y - hero.y) < LEFT - 2 ? 9 : 0);
+    // (Both on their way: where each of them is at the same moment.)
+    for (let k = 0; k <= 1.001; k += 0.1) {
+      const [x, y] = [m.x + (to.x - m.x) * k, m.y + (to.y - m.y) * k];
+      const own = Math.hypot(m.x - hero.x, m.y - hero.y);
+      cost += Math.max(0, Math.min(2.4, own) - Math.hypot(x - hero.x, y - hero.y)) * 4;
+      for (const r of runs) cost += Math.max(0, 1.6 - Math.hypot(x - r.from.x - (r.to.x - r.from.x) * k, y - r.from.y - (r.to.y - r.from.y) * k)) * 1.2;
+    }
+    if (cost < least) [least, best] = [cost, to];
+  }
+  return best;
+}
+
 /** Everybody's way from the last whistle on. `see`: 1 = the camera is behind the offense, −1 = it looks at it. */
-export function lastPlans(men: readonly Fellow[], end: LastWhistle, see: 1 | -1): { ways: Map<string, Leg[]>; twos: Two[] } {
+export function lastPlans(men: readonly Fellow[], end: LastWhistle, see: 1 | -1, /** The Lot: how far the camera has swung round them (radians), so that the ring is open toward it wherever it is. */ swung = 0): { ways: Map<string, Leg[]>; twos: Two[] } {
   const ways = new Map<string, Leg[]>(), twos: Two[] = [], busy = new Set<string>();
   const near = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
   const me = men.find((m) => m.id === end.me), hero = men.find((m) => m.id === end.hero), lost = !!me && me.side !== end.won;
@@ -63,11 +82,15 @@ export function lastPlans(men: readonly Fellow[], end: LastWhistle, see: 1 | -1)
     if (best) twos.push(best), busy.add((best as Two).a).add((best as Two).b);
   };
   const won = (m: Fellow) => m.side === end.won, beaten = (m: Fellow) => m.side !== end.won;
-  if (lost) two("clLowFive", won, beaten), two("clLowFive", won, beaten);
+  // (Few men: all of the winners go to him, and nobody is held up by a handshake.)
+  if (end.clear) void 0;
+  else if (lost) two("clLowFive", won, beaten), two("clLowFive", won, beaten);
   else if (end.won) two("clBump", won, won), end.big && two("clHug", won, won);
   // To the man who decided it: the nearest first, each to the place round him nearest to where he comes from.
+  // Away from the camera, and to its right.
+  const [cs, sn] = [Math.cos(swung), Math.sin(swung)], round = (a: number, r: number) => ({ x: (hero?.x ?? 0) + (cs * Math.sin(a) - sn * Math.cos(a)) * r, y: (hero?.y ?? 0) + see * (sn * Math.sin(a) + cs * Math.cos(a)) * r });
   if (hero && end.won) {
-    const free = RING.map(([a, r]) => ({ x: hero.x + Math.sin(a) * r, y: hero.y + see * Math.cos(a) * r })).filter((p) => p.x > 1 && p.x < 52.3);
+    const free = RING.map(([a, r]) => round(a, r)).filter((p) => p.x > 1 && p.x < 52.3);
     const glad = GLAD[end.big ? "big" : "won"];
     let n = 0;
     for (const m of men.filter((x) => won(x) && x !== hero && !busy.has(x.id)).sort((a, b) => near(a, hero) - near(b, hero))) {
@@ -77,24 +100,27 @@ export function lastPlans(men: readonly Fellow[], end: LastWhistle, see: 1 | -1)
       busy.add(m.id);
       const far = near(m, p), way = RUN[n % RUN.length]!, there = (k: number) => glad[(n + k) % glad.length]!;
       const spot = { ...p, lx: hero.x, ly: hero.y };
-      ways.set(m.id, [{ ...spot, pace: Math.max(3, Math.min(6.8, far / 1.1)), when: 0.05 + 0.2 * roll(m.seed, n), ...(way && far > 3 ? { way } : {}), there: there(0) }, ...[1, 2, 3].map((k) => ({ ...spot, pace: 2, there: there(k) }))]);
+      ways.set(m.id, [{ ...spot, pace: Math.max(3, Math.min(6.8, far / 1.1)), when: (end.clear ? 0.35 : 0.05) + 0.2 * roll(m.seed, n), ...(way && far > 3 ? { way } : {}), there: there(0) }, ...[1, 2, 3].map((k) => ({ ...spot, pace: 2, there: there(k) }))]);
       n++;
     }
     // (He himself turns to where he is seen from.)
-    const own = { x: hero.x, y: hero.y, lx: hero.x + 1.5, ly: hero.y - see * 9, pace: 2 };
+    const face = round(Math.PI, 9), own = { x: hero.x, y: hero.y, ...(end.clear ? { lx: face.x, ly: face.y } : { lx: hero.x + 1.5, ly: hero.y - see * 9 }), pace: 2 };
     ways.set(hero.id, (end.big ? ["clArms", "clLeap", "clRoar"] : ["clPump", "clArms", "clRoar"]).map((there) => ({ ...own, there })));
   }
   for (const m of men) {
     if (ways.has(m.id) || twos.some((t) => t.a === m.id || t.b === m.id)) continue;
     const r = roll(m.seed, 71), out = m.x < (mid && m !== mid ? mid.x : 26.65) ? -1 : 1;
+    // The Lot: whoever of the beaten is anywhere near is off first, at a run, to the side where he meets nobody, and only then walks.
+    if (end.clear && hero && beaten(m) && near(m, hero) < 11) {
+      const way = clearWay(m, hero, [...ways].flatMap(([id, l]) => { const w = men.find((x) => x.id === id); return w && won(w) && w !== hero ? [{ from: w, to: l[0]! }] : []; }), round), his = m.id === end.me;
+      const on = { x: inside(way.x + (way.x - hero.x) * 0.5), y: way.y + (way.y - hero.y) * 0.5 };
+      ways.set(m.id, [{ ...way, lx: on.x, ly: on.y, pace: 6.6, when: 0.01 }, his ? { ...way, lx: hero.x, ly: hero.y, pace: 1, way: "idHips" } : { ...on, lx: on.x * 2 - way.x, ly: on.y * 2 - way.y, pace: 1.7 }]);
+      continue;
+    }
     // Beaten: off to the side, slowly, and never across the man it is about. The person's own man in one of two ways: he walks with his head down, or stands there with his hands on his hips.
     if (m.id === end.me && r < 0.5) {
       const spot = { x: m.x + 0.7, y: m.y, lx: m.x + 2, ly: m.y - see * 9, pace: 1.2, when: 0.01, way: "idHips" };
       ways.set(m.id, [spot, { x: m.x + 0.7, y: m.y, lx: m.x + 2, ly: m.y - see * 9, pace: 1 }]);
-    } else if (end.clear && beaten(m) && hero && near(m, hero) < 7) {
-      // (Quickly out of the ring on the side he is on already, and only then slowly on.)
-      const s = m.x < hero.x ? -1 : 1, x = inside(hero.x + s * 7.5), y = m.y + see * 2;
-      ways.set(m.id, [{ x, y, lx: s * 60, ly: y, pace: 5.5, when: 0.01 }, { x: inside(x + s * 5), y, lx: s * 60, ly: y, pace: 1.7 }]);
     } else ways.set(m.id, [{ x: m.x + out * (m.id === end.me ? 7 : 12), y: m.y + see * (m.id === end.me ? -1.5 : 3 * r), lx: out * 60, ly: m.y, pace: m.id === end.me ? 1.6 : 1.7 + r * 0.8, when: 0.05 + r * 0.5, way: m.id === end.me || r < 0.45 ? "afHang" : r < 0.75 ? "idHips" : "frArms" }]);
   }
   return { ways, twos };

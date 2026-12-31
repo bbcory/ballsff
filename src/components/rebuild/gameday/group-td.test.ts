@@ -111,14 +111,15 @@ it("those who only stand by are all in the picture or not in it at all, wherever
         }
 });
 
-it("a loose crowd is whole in the picture from every side, on every phone", () => {
-  for (const aspect of [568 / 320, 667 / 375, 844 / 390, 1180 / 820])
-    for (let n = 0; n < 60; n++) {
-      const men = Array.from({ length: 6 }, (_, i) => ({ x: 26 + Math.sin(n * 7 + i * 2.1) * (2 + ((n + i) % 5)), y: 60 + Math.cos(n * 3 + i * 1.7) * (1 + ((n * 2 + i) % 5)) })), c = shotRound(men, 2.05, 45, aspect), across = Math.tan((45 * Math.PI) / 360) * aspect;
-      for (let o = 0; o < 6.28; o += 0.4)
-        for (const m of men) {
-          const [x, y] = [m.x - c.fx, m.y - c.fy], u = Math.abs(x * Math.cos(o) - y * Math.sin(o)), deep = c.back - (y * Math.cos(o) + x * Math.sin(o));
-          expect(u + 0.9, `${n} ${o.toFixed(1)}`).toBeLessThan(deep * across);
-        }
+it("those round one man are whole in what the card leaves, from every side, on every phone, and near", () => {
+  for (const aspect of [568 / 320, 667 / 375, 844 / 390, 1180 / 820]) for (const free of [1, 0.62]) for (const side of [1, -1] as const)
+    for (let o = -1.4; o <= 1.41; o += 0.2) for (let n = 0; n < 12; n++) {
+      const men = [{ x: 26, y: 60 }, ...[-0.75, 0.75, -1.7, 1.7].slice(0, 2 + (n % 3)).map((a, i) => ({ x: 26 + Math.sin(a + n) * (1.75 + i * 0.2), y: 60 + Math.cos(a + n) * (1.75 + i * 0.2) }))], fov = (Math.atan(Math.tan(41 * Math.PI / 180) / aspect) * 360) / Math.PI, c = shotRound(men, 2.05, fov, aspect, side, o, free), across = Math.tan((41 * Math.PI) / 180);
+      const eye = [c.fx + Math.sin(o) * c.back, c.fy - side * Math.cos(o) * c.back] as const;
+      for (const m of men) {
+        const [dx, dy] = [m.x - eye[0], m.y - eye[1]], deep = -dx * Math.sin(o) + dy * side * Math.cos(o), u = Math.abs(dx * Math.cos(o) + dy * side * Math.sin(o));
+        expect(u + 0.9, `${aspect.toFixed(2)} ${free} ${side} ${o.toFixed(1)}`).toBeLessThan(deep * across * free);
+      }
+      expect(c.back).toBeLessThan(free === 1 ? (aspect > 2 ? 7.5 : 7) : 10);
     }
 });

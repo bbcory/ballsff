@@ -23,16 +23,20 @@ describe("the last whistle", () => {
         for (const t of twos) expect(Math.hypot(t.x - hero.x, t.y - hero.y)).toBeGreaterThan(3);
       }
   });
-  it("few men (the Lot): the beaten by him are out of his ring before his own are in it; elsewhere nothing changes", () => {
-    for (let seed = 1; seed <= 40; seed++) {
-      const men = field(seed), was = lastPlans(men, end(), 1).ways, { ways } = lastPlans(men, end({ clear: true }), 1), hero = men[7]!;
-      for (const m of men.filter((x) => x.side === "d" && Math.hypot(x.x - hero.x, x.y - hero.y) < 7)) {
-        const leg = ways.get(m.id)?.[0];
-        if (!leg) continue;
-        expect(leg.pace).toBeGreaterThan(5), expect(leg.x).toBeGreaterThan(1), expect(leg.x).toBeLessThan(52.3);
+  it("few men (the Lot): the beaten near him run off first, round him and never through, and not toward the camera; his own all come", () => {
+    for (let seed = 1; seed <= 60; seed++)
+      for (const swung of [-1.2, 0, 0.8]) for (const see of [1, -1] as const) {
+        const men = field(seed), hero = men[7]!, { ways, twos } = lastPlans(men, end({ clear: true }), see, swung), lens = [Math.sin(swung), -see * Math.cos(swung)] as const;
+        expect(twos).toEqual([]);
+        for (const m of men.filter((x) => x.side === "d" && Math.hypot(x.x - hero.x, x.y - hero.y) < 11)) {
+          const leg = ways.get(m.id)![0]!, own = Math.hypot(m.x - hero.x, m.y - hero.y);
+          expect(leg.pace).toBeGreaterThan(6), expect(leg.when ?? 0).toBeLessThan(0.05);
+          expect(Math.hypot(leg.x - hero.x, leg.y - hero.y)).toBeGreaterThan(5);
+          expect(((leg.x - hero.x) * lens[0] + (leg.y - hero.y) * lens[1]) / 8.5).toBeLessThan(0.6);
+          for (let k = 0; k <= 1; k += 0.1) expect(Math.hypot(m.x + (leg.x - m.x) * k - hero.x, m.y + (leg.y - m.y) * k - hero.y)).toBeGreaterThan(Math.min(own, 2.4) - 0.9);
+        }
+        for (const m of men.filter((x) => x.side === "o" && x !== hero).slice(0, 4)) expect(ways.has(m.id)).toBe(true);
       }
-      for (const m of men.filter((x) => x.side === "o")) expect(ways.get(m.id)).toEqual(was.get(m.id));
-    }
   });
   it("lost: those who shake hands are one of each, and he himself has nobody in his arms", () => {
     for (let seed = 1; seed <= 40; seed++) {

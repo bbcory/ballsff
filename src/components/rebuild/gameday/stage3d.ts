@@ -5577,6 +5577,10 @@ export class Stage {
   private ended: LastWhistle | null = null;
   private twos: Two[] = [];
   private endedAt = 0;
+  /** The Lot's end: where the winners come together, how far the camera had swung round as it was over, and how far the picture has moved over for the card. */
+  private round: { x: number; y: number }[] = [];
+  private swung = 0;
+  private beside = 0;
   private twoWith(id: string): string | undefined {
     const t = this.twos.find((p) => p.a === id || p.b === id);
     return t && (t.a === id ? t.b : t.a);
@@ -5585,7 +5589,9 @@ export class Stage {
   private lastWhistle(sim: PlaySim, end: LastWhistle, /** Another field than the picture before: nobody is drawn on it yet. */ cut: boolean) {
     [this.ended, this.endedAt] = [end, this.over];
     const men = sim.ents.flatMap((x) => { const o = this.rigs.get(x.id); return o ? [{ id: x.id, side: x.side, role: x.role, seed: o.about(x).seed, x: cut ? x.x : o.spot[0], y: cut ? x.y : o.spot[1], down: (x.pose === "down" && !o.risen) || (!cut && o.lying) }] : []; });
-    const { ways, twos } = lastPlans(men, end, this.cam.side >= 0 ? 1 : -1);
+    this.swung = end.clear ? this.cam.orbit : 0;
+    const { ways, twos } = lastPlans(men, end, this.cam.side >= 0 ? 1 : -1, this.swung);
+    this.round = end.clear ? men.flatMap((m) => (m.id === end.hero ? [{ x: m.x, y: m.y }] : m.side === end.won && ways.get(m.id) ? [ways.get(m.id)![0]!] : [])) : [];
     this.ways = { of: sim.result!, plan: ways, made: null, n: Math.round(sim.o.los * 7) };
     this.twos = twos;
     [this.pair, this.paired] = [null, true];
@@ -5604,14 +5610,14 @@ export class Stage {
     }
   }
   /** The last whistle's camera: in on the man it is about, from where it is. Null: as the down has it. */
-  lastShot(sim: PlaySim, end: LastWhistle): Pick<CamWant, "fx" | "fy" | "back" | "height" | "ahead" | "pan" | "lift" | "speed" | "lookUp"> | null {
+  lastShot(sim: PlaySim, end: LastWhistle): Pick<CamWant, "orbit" | "fx" | "fy" | "back" | "height" | "ahead" | "pan" | "lift" | "speed" | "lookUp"> | null {
     const won = sim.byId.get(end.me)?.side === end.won, e = sim.byId.get(won ? end.hero : end.me);
     if (!e) return null;
-    // (The Lot: few men, so all who celebrate are in it, whoever won, and nobody of them at its edge.)
-    const star = end.clear && this.sim === sim ? this.rigs.get(end.hero) : undefined;
-    if (star) {
-      const near = sim.ents.flatMap((m) => { const o = this.rigs.get(m.id); return o && (m.side === end.won || m.id === end.me) && Math.hypot(o.spot[0] - star.spot[0], o.spot[1] - star.spot[1]) < 9 ? [{ x: o.spot[0], y: o.spot[1] }] : []; });
-      return { ...shotRound(near, star.tall, this.camera.fov, this.camera.aspect), ahead: 0, pan: 1, lift: 0, speed: 3 };
+    // (The Lot: few men, so the picture is of all who come together, where they will stand; near, and beside the card once that is there.)
+    if (end.clear) {
+      if (this.ended !== end || !this.round.length) return null;
+      const card = document.querySelector(".after-side"), tall = this.rigs.get(end.hero)?.tall ?? 2.05;
+      return { ...shotRound(this.round, tall, this.camera.fov, this.camera.aspect, this.cam.side < 0 ? -1 : 1, this.swung, card ? 0.62 : 1), orbit: this.swung, ahead: 0, pan: 1, lift: 0, speed: 3.4 };
     }
     const r = this.sim === sim ? this.rigs.get(e.id) : undefined, [x, y] = r?.spot ?? [e.x, e.y];
     // (Closer and closer, and slower and slower.)
@@ -6720,7 +6726,10 @@ export class Stage {
     if (c.round) this.camera.lookAt(panX - Math.sin(c.orbit) * c.ahead, c.lookUp, -(c.fy + c.side * Math.cos(c.orbit) * c.ahead));
     else this.camera.lookAt(panX * 1.0, c.lookUp, -(c.fy + c.side * c.ahead));
     this.spyPile(sim, dt, new THREE.Vector3(panX, c.lookUp, -(c.fy + c.side * c.ahead)));
-    if (Math.abs(c.lift) > 0.5) this.camera.setViewOffset(this.w, this.h, 0, c.lift, this.w, this.h);
+    const card = this.ended?.clear ? document.querySelector<HTMLElement>(".after-side > div") : null;
+    this.beside = this.ended?.clear ? this.beside + (Math.min(0.225, (card?.offsetWidth ?? 0) / this.w / 2) - this.beside) * Math.min(1, dt * 7) : 0;
+    if (this.beside > 0.001) this.camera.setViewOffset(this.w, this.h, this.w * this.beside, c.lift, this.w, this.h);
+    else if (Math.abs(c.lift) > 0.5) this.camera.setViewOffset(this.w, this.h, 0, c.lift, this.w, this.h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld(true);
