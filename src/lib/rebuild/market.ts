@@ -162,8 +162,16 @@ function topHits(save: RebuildSave, pos: Pos, n: number): number {
   return hits.length ? Math.round(hits.reduce((a, b) => a + b, 0) / hits.length) : minSalary(4);
 }
 
-export const franchiseCost = (save: RebuildSave, pos: Pos) => topHits(save, pos, 5);
-export const transitionCost = (save: RebuildSave, pos: Pos) => topHits(save, pos, 10);
+/** The real 2026 tags by position, [franchise, transition] in thousands, against a cap of $301.2M. */
+const REAL_TAGS: Record<Pos, [number, number]> = {
+  QB: [43_895, 37_833], RB: [14_293, 11_323], WR: [27_298, 23_852], TE: [15_045, 12_687], OT: [25_773, 23_392], IOL: [25_773, 23_392],
+  EDGE: [24_434, 21_512], IDL: [27_127, 22_521], LB: [26_865, 21_925], CB: [21_161, 18_119], S: [20_149, 16_012], K: [6_649, 6_005], P: [6_649, 6_005],
+};
+const REAL_TAG_CAP = 301_200;
+const realTag = (save: RebuildSave, pos: Pos, i: 0 | 1) => Math.round((REAL_TAGS[pos][i] * save.cap) / REAL_TAG_CAP);
+
+export const franchiseCost = (save: RebuildSave, pos: Pos) => realTag(save, pos, 0);
+export const transitionCost = (save: RebuildSave, pos: Pos) => realTag(save, pos, 1);
 export const optionCost = (save: RebuildSave, pos: Pos) => Math.round(topHits(save, pos, 10) * 0.85);
 
 export type TagKind = "F" | "T" | "R" | "E";

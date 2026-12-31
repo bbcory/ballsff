@@ -3,7 +3,6 @@
  * means, who to watch, what the numbers say. Screens draw these; they don't write basketball
  * copy of their own. Everything is read from the save, nothing is made up.
  */
-import { arcadeOn } from "../arcade";
 import { ASG_NAMED, CUP } from "./extras";
 import { DAY, dateText } from "./cba";
 import { confOrder, standings, teamStrength, type Row } from "./league";
