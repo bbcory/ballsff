@@ -2807,6 +2807,12 @@ export class Stage {
 
   private sized = "";
   private smooth = 0;
+  /** The picture is drawn at this size and with these edges. (Not the canvas: what stands on it stays.) */
+  private edges() {
+    const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.look.resize(px.x, px.y, keepEdges(this.tier, this.smooth));
+    return px;
+  }
   resize(w: number, h: number, dpr: number) {
     this.w = w;
     this.h = h;
@@ -2818,11 +2824,10 @@ export class Stage {
     this.sized = as;
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
-    const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     // (The smooth edges stay what they were when the paints were built, until the next stage: with another number of them a Mac's or an iPhone's chip builds
     // every paint again, and the picture stood still for most of a second a few seconds into a down. The same is done for the grass and the shadows.)
     if (!this.ready || !arcadeFootball()) this.smooth = this.tier.edges;
-    this.look.resize(px.x, px.y, keepEdges(this.tier, this.smooth));
+    const px = this.edges();
     this.arena?.level(this.level, px.y, px.x);
   }
   private paints = 0;
@@ -7435,6 +7440,8 @@ export class Stage {
   }
   rest() {
     this.skew = this.now;
+    // (Between two screens nothing moves and the first picture waits for the chip: here the smooth edges come down to what a lighter picture has, see resize().)
+    if (this.ready && arcadeFootball() && this.smooth !== this.tier.edges) (this.smooth = this.tier.edges), this.edges();
     this.seen = this.settling = false;
     this.screen++;
     this.sim = null;
