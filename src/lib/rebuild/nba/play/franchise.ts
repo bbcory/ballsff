@@ -76,7 +76,9 @@ export class PlayedGame {
   private from: { score: [number, number]; pf: [number[], number[]]; left: number } | null = null;
   private trips: PlayEvent[] = [];
   /** The game as it stood when last written down, with the five he had out if a stretch was going. */
-  private stand: { game: Stand; five?: [number[], number[]] } | null = null;
+  private stand: { game: Stand; five?: [number[], number[]]; gold?: true } | null = null;
+  /** Its free throws are the gold ones: not a game that was half played before there were any. */
+  private readonly gold: boolean;
   private mark9 = { key: "", trips: 0, off: 0, score: [0, 0] as [number, number] };
   /** The five he was in the middle of a stretch with. */
   private keepFive: [number[], number[]] | null = null;
@@ -98,6 +100,7 @@ export class PlayedGame {
     this.me = this.live.me;
     // A game that was reloaded goes on from what was written down.
     this.stand = (save.live?.gid === g.id ? save.live.stand : undefined) ?? null;
+    this.gold = !this.stand || !!this.stand.gold;
     if (this.stand) putStand(this.live.sim, this.stand.game);
     this.keepFive = this.stand?.five ?? null;
     this.marked = save.live?.gid === g.id && !!save.live.byFt;
@@ -167,7 +170,7 @@ export class PlayedGame {
       ...(this.marked && this.opts.byFt ? { byFt: true } : {}),
       ...(this.opts.lift === undefined ? {} : { lift: this.opts.lift }),
       ...(this.marked && this.opts.arcade ? { lateWise: true } : {}),
-      ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, ...(this.marked ? { aim: true } : {}), ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}), ...(this.opts.guard ? { guard: true } : {}), ...(this.like ? { like: true } : {}) } } : {}),
+      ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, ...(this.marked ? { aim: true } : {}), ...(this.gold ? {} : { ftOld: true }), ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}), ...(this.opts.guard ? { guard: true } : {}), ...(this.like ? { like: true } : {}) } } : {}),
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
     });
     this.mark9 = { key: `${keyOf(this.hoop)}:false`, trips: this.hoop.trips, off: this.hoop.offTeam, score: [...score] };
@@ -179,7 +182,7 @@ export class PlayedGame {
     if (!h || !this.from) return;
     // (The ball goes to the other side of whoever had it last.)
     applyPlayed(this.live.sim, this.read(h, (1 - h.offTeam) as 0 | 1));
-    this.stand = { game: takeStand(this.live.sim) };
+    this.stand = { game: takeStand(this.live.sim), ...(this.gold ? { gold: true as const } : {}) };
     this.hoop = null;
     this.from = null;
   }
@@ -225,7 +228,7 @@ export class PlayedGame {
     const e = this.live.sim;
     const before = takeStand(e);
     applyPlayed(e, this.read(h, (scored || up ? 1 - h.offTeam : h.offTeam) as 0 | 1));
-    this.stand = { game: takeStand(e), five: ([0, 1] as const).map((t) => h.ents.filter((x) => x.team === t).map((x) => this.map[t][x.ri]!)) as [number[], number[]] };
+    this.stand = { game: takeStand(e), five: ([0, 1] as const).map((t) => h.ents.filter((x) => x.team === t).map((x) => this.map[t][x.ri]!)) as [number[], number[]], ...(this.gold ? { gold: true as const } : {}) };
     putStand(e, before);
     this.mark9 = { key, trips: h.trips, off: h.offTeam, score: [h.score[0], h.score[1]] };
     return true;

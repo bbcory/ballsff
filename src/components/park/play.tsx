@@ -131,7 +131,7 @@ const nameOf = (foe: string) => (foe === GYM ? GYM_KIT.name : parkTeam(foe).name
 const LAST_LOOK = 2000;
 /** The court's own thumb buttons and the name over his head (which stays where the game left him), gone once it is over. */
 const OVER =
-  '.nbp-arcade :is(.nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], .nbp-you) { visibility: hidden }';
+  '.nbp-arcade :is(.nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], [aria-label="Call for the ball"], .nbp-you) { visibility: hidden }';
 /** The rules of the court, at the end of the page. */
 const RULES =
   "You and two teammates. First to 21, win by two. Twelve seconds to shoot. After a basket the ball is checked at the top. After a rebound or a steal on defense, take it back past the arc before you score.";
@@ -728,7 +728,7 @@ function Hud({
         {/* (Nothing is left to press on the court.) */}
         <style>{OVER}</style>
         {ended && (
-          <AfterShow ms={4500}>
+          <AfterShow ms={5200}>
           <End
             foe={foe}
             row={row}

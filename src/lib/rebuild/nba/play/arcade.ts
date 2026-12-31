@@ -55,6 +55,8 @@ export interface ArcadeRules {
    * shots grows and shrinks with who is on him while he holds the ball. Against the computer only; the screens of five on five and career pass it.
    */
   guard?: boolean;
+  /** By hand: free throws as before gold always went in (a franchise game half played by then). */
+  ftOld?: boolean;
   /**
    * Passes by hand against the computer: the man the stick points at gets it, and he is ringed before the pass goes (sim.ts
    * `passTarget`). Left out for two phones and ranked, and by the bots' games: those pick as they always did.

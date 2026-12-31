@@ -70,6 +70,8 @@ export interface GameTune {
    * without it plays on as it was begun.
    */
   sharp?: boolean;
+  /** Set with a new game since gold free throws by hand always go in (rebuild/nba/play/ft-line.ts). A kept game without it finishes by the old ones. */
+  gold?: boolean;
   /** Steps added to his timing windows (difficulty), and make chance given to the other team. */
   ease?: number;
   cpu?: number;
@@ -803,7 +805,7 @@ export class CareerGame {
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
       ...(sharp ? { lateWise: true } : {}),
-      ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, ...(sharp ? { aim: true } : {}), wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}), ...(this.tune.guard ? { guard: true } : {}), ...(this.tune.thief ? { thief: this.tune.thief } : {}) } } : {}),
+      ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, ...(sharp ? { aim: true, ...(this.tune.gold ? {} : { ftOld: true }) } : {}), wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}), ...(this.tune.guard ? { guard: true } : {}), ...(this.tune.thief ? { thief: this.tune.thief } : {}) } } : {}),
       career: { team: this.side, id: this.id, ...(HARDER.on && sharp ? { tough: toughness(this.ask), post: this.ask.player.pos === "C" || this.ask.player.pos === "PF", stopper: stopped(this.ask) } : {}), ...(this.eng.foulOut ? { foulOut: this.eng.foulOut } : {}), level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], boards: this.byHand.orb + this.byHand.drb, ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);

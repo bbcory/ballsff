@@ -43,6 +43,7 @@ import { cutsOff, onHisFeet, slides, stepped } from "@/lib/park/game/onball";
 import { bothered, conOf, edgeChance, FIVE, fullGold, GOLD, goldChance, goldOf, goldRules, handOf, lands, type Gold } from "@/lib/park/game/gold";
 import { openBall, overLine, parkLines, Park, parkAfter, parkAir, parkBall, parkChase, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, ordinaryFt, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
+import { ftGold, ftOdds } from "./ft-line";
 
 export type { Grade, ShotKind, ShotRead } from "./shot";
 
@@ -1725,6 +1726,8 @@ export class HoopSim {
     const feet = !ftShot && !lob && reading(this) && read.kind === "jumper" ? READ.feet : 0;
     const later = feet ? READ.hang : 0;
     e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! + run + hang : IDEAL[read.kind] + run + more + hang + later, lift: (rel ? rel[1] : LIFT[read.kind] + run + more) + feet, rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}), ...(foot ? { foot } : {}) };
+    // Free throw by hand against the computer: its own gold, and gold is in (ft-line.ts).
+    if (ftShot && !auto && this.arc?.rules.aim && !this.arc.rules.ftOld) (e.shot.pw = Math.max(0.6, ftGold(shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f)) + this.easeFor(e.side))), (e.shot.gw = e.shot.pw + SHOT.goodPad);
     if (!lob && !ftShot) intoHim(this, e);
     if (goldRules(this) && !ftShot && !lob && read.kind !== "dunk") this.setGold(e);
     else if (this.arc?.rules.guard && !this.park && !auto && !ftShot && !lob && read.kind !== "dunk") this.setGold(e);
@@ -1926,7 +1929,11 @@ export class HoopSim {
     const chance = clamp(read.base + tm.delta + extra - (hand?.off ?? 0) - (s.kind === "jumper" ? tired(this, e) * FEEL.tired.shot : 0) - (isFt || s.kind === "dunk" ? 0 : walled(this, e)) + postGain(this, e, s.st), 0.005, 0.995);
     // GOLD IS IN. Beside it, the green edge; five on five and career keep what his night adds to a shot there.
     const edge = !g ? 0 : this.park ? edgeChance(g.con) : clamp(edgeChance(g.con) * FIVE.green + extra - (hand?.off ?? 0), 0, 0.95);
-    const odds = g ? (gold ? 1 : where === "edge" ? edge : s.kind === "layup" ? GOLD.close : 0) : chance;
+    // (The free throw by hand: the gold on the bar is in, and nothing outside it is called gold.)
+    const byHand = isFt && !s.auto && !!this.arc?.rules.aim && !this.arc.rules.ftOld;
+    const inGold = byHand && Math.abs(tm.err) <= s.pw;
+    if (byHand) tm.grade = inGold ? "perfect" : tm.grade === "perfect" ? "good" : tm.grade;
+    const odds = byHand ? (inGold ? 1 : clamp(ftOdds(shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), tm.err, s.pw) + extra, 0.005, 0.97)) : g ? (gold ? 1 : where === "edge" ? edge : s.kind === "layup" ? GOLD.close : 0) : chance;
     // Always the same six draws a shot, so a replay never drifts.
     const r = [this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next()] as const;
     // (He has gone through somebody already: it counts.)

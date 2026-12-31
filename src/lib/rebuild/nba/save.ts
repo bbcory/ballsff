@@ -218,7 +218,8 @@ export interface LiveState {
   /** Coaching moves so far: possession number and the move. */
   acts: [number, CoachAct][];
   /** A game he is playing himself, as it stood when last written down (play/stretch.ts). */
-  stand?: { game: Stand; five?: [number[], number[]] };
+  /** `gold`: begun since gold free throws by hand always go in (play/ft-line.ts); a game without it finishes by the old ones. */
+  stand?: { game: Stand; five?: [number[], number[]]; gold?: true };
   /** A game he is playing himself (play/franchise.ts): it goes on in the game screen, not the bench's. */
   play?: true;
   /**
