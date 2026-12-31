@@ -1474,6 +1474,17 @@ export class Arena {
   boardsBack() {
     this.until = -1e9;
   }
+  /** His name on every board in his team's color, and it stays, whatever they were shouting before (his last home game; null: over). */
+  hail(name: string | null) {
+    if (name === this.hailed) return;
+    this.hailed = name;
+    const u = this.leds.uniforms as Record<string, { value: unknown }>, words = u["uWords"]!;
+    (words.value as THREE.Texture | null)?.dispose();
+    words.value = glassOnly(picture(name ? paintWords([name]) : paintWords(), { sharp: 2 }));
+    u["uWord"]!.value = 0;
+    this.boardsBack();
+  }
+  private hailed: string | null = null;
   private celebrate(word: string, color: string) {
     const i = (WORDS as readonly string[]).indexOf(word);
     const u = this.leds.uniforms as Record<string, { value: unknown }>;
@@ -1637,12 +1648,13 @@ export class Arena {
     const u = this.shared as Record<string, { value: number }>;
     const left = this.until - clock;
     u["uParty"]!.value = left > 0 ? Math.min(1, (4.5 - left) * 5) * Math.min(1, left * 3) : 0;
+    if (this.hailed && this.teams) (u["uParty"]!.value = 1), (this.shared["uPartyCol"]!.value as THREE.Color).copy(this.teams.home);
     // Signs throw their own color on what is in front of them, and the big play's while it is up.
     if (this.teams)
       (this.shared["uSign"]!.value as THREE.Color)
         .copy(this.teams.home)
         .lerp(this.shared["uPartyCol"]!.value as THREE.Color, u["uParty"]!.value)
-        .multiplyScalar(1.1 + 0.5 * u["uParty"]!.value * (0.6 + 0.4 * Math.sin(clock * 14)));
+        .multiplyScalar(1.1 + 0.5 * u["uParty"]!.value * (this.hailed ? 0.6 : 0.6 + 0.4 * Math.sin(clock * 14)));
     // The wave: one lap every half minute or so, and one after a score.
     if (clock > this.waveAt + 9) this.waveAt = clock + 22;
     if (this.crowd) this.crowd.snap.value *= Math.exp(-dt * 0.9);

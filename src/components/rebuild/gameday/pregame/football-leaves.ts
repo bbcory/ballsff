@@ -1,5 +1,6 @@
 /** Football's walk off after his last home game (leaves.ts): from the grass into the arch of his own corner. Numbers only; the real down is never touched. */
 import type { Ent, PlaySim } from "@/lib/rebuild/play/sim";
+import { lastOf } from "../calls";
 import type { CamWant } from "../stage3d";
 import { ARCH, HALF, standIn } from "./football-show";
 import { darkAt, FILLS, LEAVES, leavesAt, LOOKS, nearAt } from "./leaves";
@@ -31,12 +32,13 @@ export function footballLeaves(sim: PlaySim, id: string, side: "o" | "d", /** Th
   const { view, ents } = standIn(sim, true);
   const him = ents.find((e) => e.id === id)!, rest = ents.filter((e) => e !== him);
   const place = (e: Ent, x: number, y: number, vx: number, vy: number, dir: number) => (Object.assign(e, { x, y, vx, vy, dir }), (e.pose = "run"));
+  const name = `${lastOf(him.p.n)} ${him.p.j ?? ""}`.trim().toUpperCase();
   const far = (t: number) => FROM - leavesAt(t).gone * WALK;
   return {
     T: LEAVES.all,
     view,
-    cues: [{ id, move: "clArms", at: LEAVES.round - 0.4, flip: false, top: true, in: 0.3 }],
-    out: (t) => ({ x: arch.x + out[0] * STANDS - HALF, z: -(arch.y + out[1] * STANDS), face: Math.atan2(out[0], -out[1]), dark: darkAt(t) }),
+    cues: [{ id, move: "clSalute", at: LEAVES.round - 0.4, flip: false, top: true, in: 0.3 }],
+    out: (t) => ({ x: arch.x + out[0] * STANDS - HALF, z: -(arch.y + out[1] * STANDS), face: Math.atan2(out[0], -out[1]), dark: darkAt(t), name }),
     // (Low behind him, a step to the side, and he gets away from it a little; as he turns it comes slowly nearer, and lets him go.)
     cam: (t): CamWant => {
       const k = nearAt(t), f = (far(Math.min(t, LEAVES.back)) * 0.55 + FROM * 0.45 - 1) * (1 - k) + STOPS * k, near = Math.min(7.4, ((tall / FILLS) * aspect) / (2 * LENS));

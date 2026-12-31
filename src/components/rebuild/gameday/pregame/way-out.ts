@@ -11,6 +11,8 @@ export interface WayOut {
   face: number;
   /** 0 = lit; 1 = the light is out, and so is he. */
   dark: number;
+  /** Football: what the boards say meanwhile. */
+  name?: string;
 }
 type Pt = readonly [number, number];
 /** The opening from the left foot of it over the top to the right one, the same for the outside, how deep it is and how much of its size is left at the back; stripes = pieces of the front in turns in white. */

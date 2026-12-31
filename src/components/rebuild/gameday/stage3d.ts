@@ -6689,6 +6689,7 @@ export class Stage {
     const onD = o.side === "d";
     if (o.out && !this.wayOut) this.scene.add((this.wayOut = new Tunnel(BOW, kit.own?.c ?? kit.oc)).group);
     this.wayOut?.set(o.out);
+    this.arena?.hail(o.out?.name ?? null);
     this.hype = o.ovation ? Math.min(1, this.hype + dt * 1.6) : Math.max(0, this.hype - dt * 0.35);
     if (this.arena) (this.arena.focus = this.cam.fy + this.cam.side * 6 + sim.o.los), (this.arena.across = (this.cam.fx - HALF) * 0.6);
     this.stadium.tick(o.clock, this.hype);
