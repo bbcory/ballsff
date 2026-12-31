@@ -131,3 +131,19 @@ html[data-poster] :is(.rx-shell, .rx-sheet) :is(button.truncate.text-xs, .flex >
 
 /* A section's title too: a long club's name runs on to a second line. */
 html[data-poster] :is(.rx-shell, .rx-sheet) :is(.rb-sec-h, .nb-sec-h, .mb-sec-h, .nh-sec-h) h2 { overflow: visible; white-space: normal; }
+
+/* A club's name in a table, a schedule, a list of games or beside its badge. */
+html[data-poster] :is(.rx-shell, .rx-sheet) .truncate:is(.flex-1, .w-\[38\%\]), html[data-poster] .rx-sheet .flex.items-center > span.truncate { white-space: normal; }
+/* On narrow phones the columns of a standings table stand closer. */
+@media (max-width: 399px) {
+  html[data-poster] .rx-shell :is(.rb-list > .flex.gap-2:has(> .w-9), .flex.gap-2:has(> .ps-last)) { gap: .25rem; }
+  html[data-poster] .rx-shell li > button.gap-2:has(> .nb-num.w-12) { gap: .375rem; }
+}
+@media (max-width: 359px) {
+  html[data-poster] .rx-shell :is(.rb-list > .flex.gap-2:has(> .w-9), .flex.gap-2:has(> .ps-last)) > .w-11 { width: 2.3rem; }
+  html[data-poster] .rx-shell :is(.rb-list > .flex.gap-2:has(> .w-9), .flex.gap-2:has(> .ps-last)) > .w-10 { width: 2.1rem; }
+  html[data-poster] .rx-shell :is(.rb-list > .flex.gap-2:has(> .w-9), .flex.gap-2:has(> .ps-last)) > .w-9 { width: 1.85rem; }
+  html[data-poster] .rx-shell :is(.rb-list > .flex.gap-2:has(> .w-9), .flex.gap-2:has(> .ps-last)) > .w-8 { width: 1.6rem; }
+  html[data-poster] .rx-shell .nh-sec .flex.items-center > .w-8 { width: 1.5rem; }
+  html[data-poster] .rx-shell .nh-sec .flex.items-center > .w-10 { width: 2rem; }
+}
