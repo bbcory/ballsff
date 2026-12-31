@@ -7,7 +7,7 @@ import { cones, dots, type Keep, type Lamp, type PeopleLight } from "@/component
 import { coralSky } from "./coral-sky";
 import { DAY, FAR, NIGHT, skyOf, NIGHT_ROAD } from "./town-light";
 import { daylight, peopleNow, shadeTint, skyNow, whenDark, type DayLook } from "./town-day";
-import { drops, Umbrellas, weather, type Under, mist } from "./rain";
+import { drops, Umbrellas, weather, type Under, mist, dayOf, eveningOf } from "./rain";
 // (No walker holds one yet: an umbrella with both arms hanging floats. Back when a hand goes up with it.)
 const UMBRELLAS: boolean = false;
 
@@ -17,9 +17,12 @@ type Three = [number, number, number];
 export function falling(group: THREE.Object3D, keep: Keep): (t: number) => void {
   const [d, veil] = [drops(keep, daylight.n), mist(keep, daylight.n)];
   group.add(d, veil);
+  // (On a rainy evening the drops are drawn for the first pictures, under the loading cover and with nothing to show, so that the graphics chip
+  // has them ready and the first drop holds nothing up.)
+  let warm = eveningOf(dayOf(new Date())) === "rain" ? 3 : 0;
   const tick = (t: number) => {
     weather.t.value = t;
-    d.visible = weather.fall.value > 0;
+    d.visible = weather.fall.value > 0 || warm-- > 0;
     veil.visible = weather.fog.value > 0;
   };
   tick(0);

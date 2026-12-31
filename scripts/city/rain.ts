@@ -83,25 +83,27 @@ export function wetted(shader: string): string {
   let s = "uniform float uDull; uniform float uFall; uniform float uSoak; uniform float wt;\n" + shader;
   s = put(s, "vec3 day = c *", "sh *= 1.0 - 0.9 * uDull;\n        ");
   s = put(s, "vec3 night = c *", `if (uSoak > 0.001) {
-          float low = smoothstep(0.5, 0.66, vn(vW.xz * 0.075 + 2.0)), soaked = uSoak * (road + 0.55 * stone + 0.4 * wood);
+          // (Puddles only on the ground near him: further off the road is just wet, and no noise is worked out for it.)
+          float nigh = 1.0 - smoothstep(26.0, 40.0, d);
+          float low = nigh > 0.0 ? smoothstep(0.5, 0.66, vn(vW.xz * 0.075 + 2.0)) * nigh : 0.0, soaked = uSoak * (road + 0.55 * stone + 0.4 * wood);
           day = day * (1.0 - 0.46 * soaked) + hazeDay * soaked * graze * (0.3 + 0.7 * low);
           // (The sky lies in the low places.)
           day = mix(day, hazeDay * 0.8, clamp(soaked, 0.0, 1.0) * low * 0.42);
           wet = max(wet, soaked * (0.95 + 1.15 * low) * (0.8 + 0.3 * g1));
         }
         `);
-  return put(s, "float far = max(length(vW.xz)", `if (uFall > 0.01 && d < 60.0) {
+  return put(s, "float far = max(length(vW.xz)", `if (uFall > 0.01 && d < 30.0) {
           vec2 p = vW.xz * 1.25, cell = floor(p);
           float r = h2(cell + 0.5), ph = fract(wt * 1.5 + r * 7.0), turn = floor(wt * 1.5 + r * 7.0);
           vec2 at = fract(p) - 0.5 - (vec2(h2(cell + turn + 3.1), h2(cell + turn + 7.7)) - 0.5) * 0.5;
-          float ring = (1.0 - smoothstep(0.0, 0.05 + fwidth(p.x), abs(length(at) - ph * 0.26))) * (1.0 - ph) * uFall * step(0.35, h2(cell + turn)) * (1.0 - smoothstep(14.0, 50.0, d));
+          float ring = (1.0 - smoothstep(0.0, 0.05 + fwidth(p.x), abs(length(at) - ph * 0.26))) * (1.0 - ph) * uFall * step(0.35, h2(cell + turn)) * (1.0 - smoothstep(14.0, 30.0, d));
           col += ring * 0.32 * mix(hazeDay * 0.55, vec3(0.05, 0.065, 0.1) + pools * 0.3, n);
         }
         `);
 }
 
 // ── the drops ──────────────────────────────────────────────────────────────
-const [MANY, BOX] = [2200, new THREE.Vector3(44, 28, 44)];
+const [MANY, BOX] = [1100, new THREE.Vector3(44, 28, 44)];
 /** Streaks in a box that goes with the eye: one draw. More of them the more it rains. */
 export function drops(keep: Keep, n: { value: number }): THREE.Mesh {
   const [seed, corner, ix]: [number[], number[], number[]] = [[], [], []];
