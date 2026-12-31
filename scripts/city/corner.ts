@@ -183,8 +183,7 @@ let shared: CornerOf["shared"];
 let opened = false;
 async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand> {
   // (A start on another street: the cover does not wait for this one's people, who come after it.)
-  // (Not a start on Field: there this street stays standing, and its people, made after the cover, held the picture for over a second.)
-  const elsewhere = town.on && !rest && !opened && (q.has("at") || q.has("place")) && q.get("place") !== "field";
+  const elsewhere = town.on && !rest && !opened && (q.has("at") || q.has("place"));
   opened = true;
   /** Taken down: whoever was still to come is not made. */
   let dead = false;

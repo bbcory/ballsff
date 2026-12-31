@@ -137,6 +137,8 @@ if (field) {
   await town.beside?.("field");
   town.at = "field";
   town.come.field?.(NaN, null);
+  // (Coral Street stays standing on this start: its people and their shaders are made now, undrawn. Made after the cover, they held the picture over a second.)
+  await town.folk?.();
 } else if (straight) {
   await getHoops();
   town.at = "hoops";
