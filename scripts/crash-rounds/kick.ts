@@ -23,6 +23,7 @@ const CASES: Case[] = [
 for (const [how, w, h] of [["sideways", 844, 390], ["upright", 390, 844]] as const) {
   const up = how === "upright";
   for (const k of CASES) {
+    if (process.env["ONLY"] && !process.env["ONLY"].split(",").includes(k.name)) continue;
     const b = await webkit.launch({ headless: true });
     const tag = `${k.name} ${how}`, errs: string[] = [];
     try {
