@@ -229,7 +229,7 @@ export function fieldSigns(a: Atlas): FieldLooks {
     }),
     back: a.slot(780, 150, (c, g, w, h) => {
       plate(c, w, h, NAVY, SUN);
-      text(c, "CORAL ST", w * 0.5, h * 0.54, SIGN(104), CREAM);
+      text(c, "CORAL ST", w * 0.5, h * 0.54, SIGN(84), CREAM);
       shine(g, w, h, 0.8);
     }),
     lot: a.slot(760, 300, (c, g, w, h) => {

@@ -43,7 +43,7 @@ export function signpost(x: number, z: number, /** The way its boards look. */ f
 }
 
 /** Where each street's stands: [x, z]. */
-export const POSTS_AT = { coral: [6.9, 30], hoops: [8.6, -2], gym: [5.3, -3], field: [5.8, 13] } as const;
+export const POSTS_AT = { coral: [6.9, 30], hoops: [8.6, 9], gym: [5.3, -3], field: [5.8, 13] } as const;
 /** What each says. Coral's is read walking up it (+z), the others walking away from the start (-z). */
 export const BOARDS = {
   coral: ["\u2190 THE CAGE|HOOPS ST", "\u2190 OLD GYM|GYM ST", "THE LOT \u2192|FIELD ST"],

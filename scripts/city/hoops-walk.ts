@@ -145,7 +145,7 @@ export const HOOPS_ST: StreetMap = {
     { name: "a palm", x: -15.5, z: -106, r: 0.9 },
     { name: "the bin", ...BIN, r: 0.8 },
     { name: "the street's names", x: -15.6, z: -127, r: 0.3 },
-    { name: "the signpost", x: 8.6, z: -2, r: 0.4 },
+    { name: "the signpost", x: 8.6, z: 9, r: 0.4 },
   ],
   hold: { x0: -19, x1: 23, z1: 46, z0: -152 },
   // (Where Gym Street comes in there is no pavement on the left.)
