@@ -24,6 +24,8 @@ export interface Night {
   blocks?: boolean;
   /** The coaches know the clock (rebuild/coach-clock.ts). Missing: begun before that. */
   wise?: boolean;
+  /** Shared tackles count (down.ts SHARED). Missing: begun before that. */
+  shared?: boolean;
   /** Rain or snow, and cuts are slippery (rebuild/play/weather.ts). Missing: begun before that, or a dry field. */
   wet?: Wet;
   downs: KeptDown[];

@@ -541,6 +541,8 @@ export interface GameResult {
    * his ratings and luck too. Growing follows it (math.ts `growFrom`).
    */
   hand?: { v: number; n: number };
+  /** Football, a defender's own downs: what he did in them, by the league's stat keys. The league's vote reads these by its own men's scale (rebuild/awards.ts OWN). */
+  own?: { pd: number; dint: number; tfl: number; sks: number; tk: number };
   /** Wear added, 0…10. */
   wear: number;
   injury?: { what: string; weeks: number };
