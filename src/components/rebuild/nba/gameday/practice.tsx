@@ -9,6 +9,7 @@
  */
 import { AfterShow, Lines } from "./after-show";
 import { startMounted, startStep, startUp } from "@/lib/rebuild/start-load";
+import { inPortions, startMounted, startStep, startUp } from "@/lib/rebuild/start-load";
 import { hoopTips, LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { called, theTeams } from "@/lib/rebuild/called";
 import { bigOn, canPost, sealed } from "@/lib/rebuild/nba/play/bigman";
@@ -727,6 +728,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       startStep(0.45);
       if (!m.canCourt()) return setNo3d(true);
       try {
+        // (Alone on his phone the court goes up over two pictures, so neither stands still as long. Never against another phone.)
+        if (arcadeOn() && inPortions() && !(online && !online.career)) {
+          const drop = m.courtAhead(cv, floor, lost > 0);
+          await new Promise<void>((ok) => setTimeout(ok, 32));
+          if (dead) return drop();
+        }
         // Game night is in the arena; a shootaround is in the gym.
         made = new m.Court3D(cv, floor, mode === "shoot" || (online?.gym && arcadeOn()) ? undefined : kits?.[1], camPref, lost > 0);
         court.current = made;

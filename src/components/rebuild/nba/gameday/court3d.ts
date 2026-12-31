@@ -527,6 +527,18 @@ const FLOOR_AT = 0.6;
 /** How far over the joint his head sits on the sign ends (feet): his head, his hair, and a hand. */
 const SIGN = 1.12;
 
+/** The court's first and heaviest step, done a picture ahead of the rest of it: the surface to draw on and the arena's light. */
+const begun = new WeakMap<HTMLCanvasElement, { r: THREE.WebGLRenderer; env: THREE.WebGLRenderTarget }>();
+const newRenderer = (canvas: HTMLCanvasElement, lite: boolean) => courtRenderer(canvas) ?? new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" });
+/** Call it, let a picture be drawn, then make the Court3D on the same canvas. Returns how to throw it away if no court follows. */
+export function courtAhead(canvas: HTMLCanvasElement, kit: CourtKit, lite = false): () => void {
+  if (!arcade) return () => undefined;
+  const r = newRenderer(canvas, lite);
+  const env = arenaEnv(r, paints(kit).main);
+  begun.set(canvas, { r, env });
+  return () => (begun.delete(canvas), env.dispose(), r.dispose());
+}
+
 const _aim = new THREE.Vector3();
 const _hipsAt = new THREE.Vector3();
 const _fp = new THREE.Vector3();
@@ -679,7 +691,9 @@ export class Court3D {
   constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard", /** For a phone that ran out of graphics memory: softer edges and shadows, a third of the memory. */ private readonly lite = false) {
     packsSoon("nba");
     if (arcadeOn()) holdPacks();
-    const r = (this.renderer = courtRenderer(canvas) ?? new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" }));
+    const first = begun.get(canvas);
+    begun.delete(canvas);
+    const r = (this.renderer = first?.r ?? newRenderer(canvas, lite));
     canvas.addEventListener("webglcontextlost", paintBack);
     r.setClearColor(0x07090d);
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -689,7 +703,7 @@ export class Court3D {
     this.pr = Math.min(lite ? 1.25 : 2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
     r.setPixelRatio(this.pr);
     this.rich = !arcade && !!away && newPicture();
-    if (arcade) this.buildArcade(arcade, kit, away, lite);
+    if (arcade) this.buildArcade(arcade, kit, away, lite, first?.env);
     else this.buildClassic(kit, away, lite);
     this.scene.add(this.fx.group);
     if (this.picture) this.fx.bright = 1.9;
@@ -923,7 +937,7 @@ export class Court3D {
   }
 
   /** The arcade look: its own building, floor, hoops, light and finish (arcade-scene.ts). The game on it is the same. */
-  private buildArcade(m: NonNullable<typeof arcade>, kit: CourtKit, away: CourtKit | undefined, lite: boolean) {
+  private buildArcade(m: NonNullable<typeof arcade>, kit: CourtKit, away: CourtKit | undefined, lite: boolean, made?: THREE.WebGLRenderTarget) {
     const r = this.renderer;
     r.setClearColor(0x0b0a24);
     r.shadowMap.type = THREE.PCFShadowMap;
@@ -932,7 +946,7 @@ export class Court3D {
     if (Picture.can(r)) this.picture = new Picture(lite ? 0 : 4, m.ARCADE_FINISH);
     // (A little higher than elsewhere: white cloth stays out of the glow; lamps, rims and the board are far above it.)
     if (this.picture) this.picture.cut = 2.3;
-    const env = arenaEnv(r, paints(kit).main);
+    const env = made ?? arenaEnv(r, paints(kit).main);
     this.scene.environment = env.texture;
     this.scene.environmentIntensity = 0.3;
     this.disposables.push(env);
