@@ -3,7 +3,7 @@
  * how any of it is kept has to keep these passing (add the new shape below, never rewrite an old one).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { myFits, myOutfit } from "@/components/park/clothes/mine";
+import { myFits, myOutfit, sameOutfit } from "@/components/park/clothes/mine";
 import { outfitText } from "@/components/park/clothes/wear";
 import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
 import { beat, best } from "../../../scripts/city/best";
@@ -35,7 +35,7 @@ describe("an older store on the phone opens", () => {
     const him = SQUAD_NOW["you"]!;
     const p = phone({ "bb-park-outfit": outfitText(him), "bb-park-fits": JSON.stringify([{ name: "Friday", outfit: outfitText(him) }, null, null]), "bb.city.best": '{"catch":4}', "bb-city-cut": "null" });
     vi.stubGlobal("window", { localStorage: p });
-    expect(outfitText(myOutfit())).toBe(outfitText(him));
+    expect(sameOutfit(myOutfit(), him)).toBe(true);
     expect(myFits()[0]?.name).toBe("Friday");
     expect(best("catch", p)).toBe(4);
     expect(best("board", p)).toBe(0);
