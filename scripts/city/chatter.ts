@@ -62,7 +62,12 @@ export function chatter() {
             }
           }
         }
-        const mouth = h.show === "none" || answering ? null : at;
+        // (While the other answers, the one who called waits: not unheard, and no second bubble.)
+        if (answering) {
+          bubbles[id]?.hide();
+          continue;
+        }
+        const mouth = h.show === "none" ? null : at;
         if (!mouth || !inView(mouth, W, H)) {
           if (h.show === "pass") heard[id] = { ...h, show: "chip", owes: true };
           bubbles[id]?.hide();
