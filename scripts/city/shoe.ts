@@ -21,6 +21,7 @@ import { BOX, COLS, DOES, PAIRS, ROWS, type Stand, WALL_Z, doing, feet, footTurn
 import { cityYou } from "./city-you";
 import { didToday } from "@/lib/city/coins";
 import { buyAndWear, isOwned } from "./shop-buy";
+import { newPair } from "./sole";
 import { buyLabel, buyLook } from "./buy-button";
 import { purse } from "@/lib/city/coins";
 
@@ -274,7 +275,7 @@ function label() {
     b.textContent = say;
     b.disabled = !can;
     b.onclick = async () => {
-      const got = await buyAndWear({ id: `shoe:${p.name}`, name: p.name, set: p.set }, p.coins, (o) => ({ ...o, ...p.set }));
+      const got = await buyAndWear({ id: `shoe:${p.name}`, name: p.name, set: p.set }, p.coins, (o) => newPair(o, p.set));
       if (got === "short") label();
       else if (got === "not kept") b.textContent = "This phone isn't keeping anything just now.";
       else if (mine) b.textContent = "On your feet";
