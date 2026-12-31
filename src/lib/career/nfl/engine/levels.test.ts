@@ -4,7 +4,7 @@ import type { RebuildPack } from "@/lib/rebuild/pack";
 import type { Player } from "@/lib/rebuild/types";
 import { footAsk } from "../../../../../scripts/film/ask";
 import type { GameAsk, Level } from "../../contract";
-import { LEVELS, onScale } from "./me";
+import { armOf, LEVELS, onScale } from "./me";
 import { openSession } from "./open";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack;
@@ -16,8 +16,10 @@ const sum = (r: unknown, ps: string[], k: keyof Player["a"]) => (r as Player[]).
 afterEach(() => void (LEVELS.on = true));
 
 describe("a passer's way up", () => {
-  it("high school, every other position and the old way are what they were", () => {
-    for (const [pos, level] of [["QB", "hs"], ["WR", "hs"], ["WR", "college"], ["WR", "pro"]] as const) expect(onScale(ask(pos, level, 15), true), `${pos} ${level}`).toEqual(onScale(ask(pos, level, 15)));
+  it("every other position is what it was, and high school for a passer with an arm", () => {
+    for (const [pos, level] of [["WR", "hs"], ["WR", "college"], ["WR", "pro"]] as const) expect(onScale(ask(pos, level, 15), true), `${pos} ${level}`).toEqual(onScale(ask(pos, level, 15)));
+    const a = ask("QB", "hs", 15), p = { ...a.player, now: { ...a.player.now, thp: 70 } } as GameAsk["player"];
+    expect(onScale({ ...a, player: p }, true)).toEqual(onScale({ ...a, player: p }));
   });
   it("in college his throws are lifted less than his legs and than everybody round him", () => {
     const was = onScale(ask("QB", "college", 20)), now = onScale(ask("QB", "college", 20), true);
@@ -27,7 +29,7 @@ describe("a passer's way up", () => {
   });
   it("in the pros a weak passer is rushed less and a strong one more, and covered better", () => {
     const at = (v: number) => {
-      const a = ask("QB", "pro"), p = { ...a.player, now: { ...a.player.now, thp: v, ths: v, thm: v, thd: v, awr: v } } as GameAsk["player"], was = onScale({ ...a, player: p }), now = onScale({ ...a, player: p }, true);
+      const a = ask("QB", "pro"), p = { ...a.player, now: { ...a.player.now, thp: Math.max(66, v), ths: v, thm: v, thd: v, awr: v } } as GameAsk["player"], was = onScale({ ...a, player: p }), now = onScale({ ...a, player: p }, true);
       return { ovr: was.me.ovr, rush: sum(now.ask.them.roster, ["EDGE", "IDL"], "prp") - sum(was.ask.them.roster, ["EDGE", "IDL"], "prp"), hands: sum(now.ask.them.roster, ["CB", "S"], "bsk") - sum(was.ask.them.roster, ["CB", "S"], "bsk"), tackle: sum(now.ask.them.roster, ["CB", "S", "LB"], "tak") - sum(was.ask.them.roster, ["CB", "S", "LB"], "tak"), cover: sum(now.ask.them.roster, ["CB", "S"], "man") - sum(was.ask.them.roster, ["CB", "S"], "man"), arm: now.me.a.thp! - was.me.a.thp! };
     };
     const [low, high] = [at(55), at(97)];
@@ -38,6 +40,16 @@ describe("a passer's way up", () => {
     expect(low.tackle).toBe(0);
     expect(high.tackle).toBeGreaterThan(0);
     expect([low.arm, high.arm]).toEqual([0, 0]);
+  });
+  it("the weakest arm still throws a football, a stronger one throws it farther, and a good one is untouched", () => {
+    const yards = (thp: number) => 30 + (armOf(thp) - 60) * 0.85;
+    expect(yards(25)).toBeGreaterThan(26);
+    for (let v = 25; v < 99; v++) expect(yards(v + 1), String(v)).toBeGreaterThan(yards(v));
+    expect([66, 67, 80, 99].map(armOf)).toEqual([66, 67, 80, 99]);
+    for (const level of ["hs", "college", "pro"] as const) {
+      const a = ask("QB", level, level === "pro" ? 0 : 20), p = { ...a.player, now: { ...a.player.now, thp: 25 } } as GameAsk["player"];
+      expect(onScale({ ...a, player: p }, true).me.a.thp!, level).toBeGreaterThan(57);
+    }
   });
   it("a new game in the new look has it, the old look doesn't", () => {
     expect(openSession(ask("QB", "pro"), { arcade: true, rotate: true }).steps).toBe(true);
