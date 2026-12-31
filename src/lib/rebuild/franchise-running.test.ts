@@ -17,7 +17,9 @@ describe("a running franchise", () => {
     let save: RebuildSave = fresh();
     while (save.week < SEASON_OVER) simWeek(save);
     beginOffseason(save);
-    const p = expiring(save, save.team).filter((x) => x.exp >= 4).sort((a, b) => b.ovr - a.ovr)[0]!;
+    const up = expiring(save, save.team);
+    expect(up.length).toBeGreaterThan(0);
+    const p = up.find((x) => x.exp >= 4) ?? up[0]!;
     expect(applyTag(save, p.id, "F").ok).toBe(true);
     // (What the old rule would have written: another number than today's.)
     const old = Math.round(franchiseCost(save, p.p) * 0.8);
