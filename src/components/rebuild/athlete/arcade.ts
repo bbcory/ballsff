@@ -1750,7 +1750,7 @@ const HELD: Record<string, number> = {
 };
 /** What already comes through on the ordinary body, by level and pieces: that stays as it is. */
 const plainThrough = new Map<string, Map<number, number>>();
-function mended(skin: Part, d: Parts, w: Partial<Record<string, number>>, over: NonNullable<Street["over"]>, skull: Skull, level: Level, put: Put): Part {
+function mended(skin: Part, d: Parts, w: Partial<Record<string, number>>, over: NonNullable<Street["over"]>, skull: Skull, level: Level, put: Put, drawn: (i: number) => boolean): Part {
   const id = `${level}/${over.key}`;
   let ordinary = plainThrough.get(id);
   if (!ordinary) {
@@ -1762,7 +1762,7 @@ function mended(skin: Part, d: Parts, w: Partial<Record<string, number>>, over: 
     ordinary = through({ v: bare.v, pos: wornBy(bare, stands), nor: bare.nor }, over.cloth({ fit: (p) => shaped(p, plain), skull: head, level, put: stands }));
     plainThrough.set(id, ordinary);
   }
-  return under(skin, over.cloth({ fit: (p) => shaped(p, w), skull, level, put }), ordinary, wornBy(skin, put));
+  return under(skin, over.cloth({ fit: (p) => shaped(p, w), skull, level, put }), ordinary, wornBy(skin, put), drawn);
 }
 export function makeArcade(
   ath: Athlete,
@@ -1910,7 +1910,7 @@ export function* arcadeSteps(
     });
   };
   // Under pads and a helmet only his arms, neck and face are ever seen.
-  part(fing(own?.over ? mended(skin, d, w, own.over, skull, level, put) : skin), K.skin, {
+  part(fing(own?.over ? mended(skin, d, w, own.over, skull, level, put, (i) => own.keep(skin.rest[i * 3]!, skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!, top)) : skin), K.skin, {
     ...(own?.slim ? { at: (x: number, y: number, z: number, out: number[]) => own.slim!(x, y, z, out, top) } : {}),
     keep: (i) => {
       const [y, z] = [skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!];

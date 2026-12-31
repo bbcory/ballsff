@@ -898,8 +898,8 @@ function wear(gear: GearPick, level: Level): Street | null {
   const sleeves = gear["clSleeve"] ?? "none";
   const hats = tied(kind) || kind === "phones" || kind === "bucket" || kind === "cap" || kind === "capback" || kind === "beanie";
   // (What a big body or a long head came through: lib in rebuild/athlete/fit-mend.ts.)
-  const loose = tank || kindOf === "zipped";
-  const low2 = kind === "cap" || kind === "capback" || kind === "beanie";
+  const loose = tank || kindOf === "zipped" || kindOf === "hoodie";
+  const low2 = kind === "cap" || kind === "capback" || kind === "beanie" || kind === "bucket" || tied(kind);
   return {
     over:
       loose || low2

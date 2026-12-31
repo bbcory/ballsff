@@ -23,9 +23,10 @@ const SHOWS = 0.001;
 const MOST = 0.012;
 
 /** Each skin point outside all the cloth by it, and how deep the outermost cloth lies under it (negative). */
-export function through(skin: Pick<Part, "v" | "pos" | "nor">, cloth: readonly ArrayLike<number>[]): Map<number, number> {
-  const cells = new Map<string, number[]>();
-  const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+export function through(skin: Pick<Part, "v" | "pos" | "nor">, cloth: readonly ArrayLike<number>[], /** Only these are drawn: the rest isn't looked at. */ drawn?: (i: number) => boolean): Map<number, number> {
+  const cells = new Map<number, number[]>();
+  // (A number, not words: twenty-two men ask at once.)
+  const key = (x: number, y: number, z: number) => x + 512 + (y + 512) * 1024 + (z + 512) * 1048576;
   const all: number[] = [];
   for (const c of cloth) for (let i = 0; i < c.length; i++) all.push(c[i]!);
   for (let i = 0; i < all.length; i += 3) {
@@ -34,6 +35,7 @@ export function through(skin: Pick<Part, "v" | "pos" | "nor">, cloth: readonly A
   }
   const out = new Map<number, number>();
   for (let s = 0; s < skin.v; s++) {
+    if (drawn && !drawn(s)) continue;
     const [x, y, z] = [skin.pos[s * 3]!, skin.pos[s * 3 + 1]!, skin.pos[s * 3 + 2]!];
     const [nx, ny, nz] = [skin.nor[s * 3]!, skin.nor[s * 3 + 1]!, skin.nor[s * 3 + 2]!];
     const len = Math.hypot(nx, ny, nz) || 1;
@@ -52,8 +54,8 @@ export function through(skin: Pick<Part, "v" | "pos" | "nor">, cloth: readonly A
 }
 
 /** The same skin with what shows put under the cloth. `ordinary` = what already came through on the ordinary body (left alone). */
-export function under<T extends Pick<Part, "v" | "pos" | "nor">>(skin: T, cloth: readonly ArrayLike<number>[], ordinary: { has(i: number): boolean }, /** His skin as worn (wornBy), where the cloth is given so. */ at: Float32Array = skin.pos): T {
-  const found = through({ v: skin.v, pos: at, nor: skin.nor }, cloth);
+export function under<T extends Pick<Part, "v" | "pos" | "nor">>(skin: T, cloth: readonly ArrayLike<number>[], ordinary: { has(i: number): boolean }, /** His skin as worn (wornBy), where the cloth is given so. */ at: Float32Array = skin.pos, drawn?: (i: number) => boolean): T {
+  const found = through({ v: skin.v, pos: at, nor: skin.nor }, cloth, drawn);
   let pos: Float32Array | undefined;
   for (const [s, d] of found) {
     if (ordinary.has(s)) continue;

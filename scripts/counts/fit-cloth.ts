@@ -177,3 +177,23 @@ show("twenty worst: skin through the cloth, more than on the ordinary body", [..
 show("ten worst: cloth sinking into the body", [...rows].sort((a, b) => a.sinks - b.sinks).slice(0, 10));
 show("ten worst: cloth standing off the body", [...rows].sort((a, b) => b.floats - a.floats).slice(0, 10));
 show("worst through on the ordinary body itself", rows.filter((r) => r.body === `${FRAMES[0]!.label}, ordinary` || r.body === "ordinary head").sort((a, b) => b.of - a.of).slice(0, 10));
+
+// What the mend costs: the extra work when one man is put together (the game does it once a man; points and draws are the same as before).
+if (MEND) {
+  const own = street.wear!({ clTop: "hoodie", clLow: "joggers", clHat: "beanie" }, LEVEL)!;
+  const men = Array.from({ length: 22 }, (_, i) => man(FRAMES[i % FRAMES.length]!, SIZES[i % SIZES.length]![1]));
+  const dressed = men.map((m) => shaped(body["skin"]!, m.w));
+  const skulls = dressed.map(skullOf);
+  const ref = plainOf(own.over!);
+  const run = () => {
+    const t = performance.now();
+    men.forEach((m, i) => {
+      const s = dressed[i]!;
+      under(s, own.over!.cloth({ fit: (p) => shaped(p, m.w), skull: skulls[i]!, level: LEVEL, put: m.put }), ref, wornBy(s, m.put), (v) => own.keep(s.rest[v * 3]!, s.rest[v * 3 + 1]!, s.rest[v * 3 + 2]!, 0.135));
+    });
+    return performance.now() - t;
+  };
+  run();
+  const all = [run(), run(), run()].sort((a, b) => a - b)[1]!;
+  console.log(`\ncost: ${(all / 22).toFixed(1)} ms a man, ${all.toFixed(0)} ms for 22, on the GitHub machine (a phone is slower); no more points, triangles or draws`);
+}
