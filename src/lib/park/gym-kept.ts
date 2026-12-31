@@ -49,7 +49,7 @@ export function cutGym(s: Store | null, now = Date.now()): GymCut | null {
       Array.isArray(v.score) && v.score.length === 2 && v.score.every(whole) && (v.off === 0 || v.off === 1) && parkWinner(v.score, { brains: [] as never }) < 0 &&
       !!r && whole(r.wins) && whole(r.side) && whole(r.game);
     if (!ok) throw new Error("stale");
-    return { court: g.court, seed: g.seed, save: { v: 1, n: v.n, score: [v.score[0], v.score[1]], off: v.off, on: [true] }, you: whole(g.you) ? g.you : null, gym: { wins: r.wins, side: r.side, game: r.game } };
+    return { court: g.court, seed: g.seed, save: { v: 1, n: v.n, score: [v.score[0], v.score[1]], off: v.off, on: [true], ...(v.aim === 1 ? { aim: 1 as const } : {}) }, you: whole(g.you) ? g.you : null, gym: { wins: r.wins, side: r.side, game: r.game } };
   } catch {
     dropGym(s);
     return null;

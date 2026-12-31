@@ -21,7 +21,7 @@ describe("the story's people in the game itself", () => {
     const ask = askFor(k, s, "game:0", "full"), mate = worldOf(s).tale!.mate!;
     expect(faces(ask)).toEqual({ bell: "bell", [mate]: "tay" });
     expect((ask.us.roster as PPlayer[]).find((p) => p.id === mate)!.n).toBe(s.story.cast["friend"]);
-    const g = new CareerGame(asThemselves(ask), { arcade: true, shifts: true });
+    const g = new CareerGame(asThemselves(ask), { arcade: true, sharp: true, shifts: true });
     while (g.carry() && !g.hoop!.ents.some((e) => e.pl.id === "bell")) g.simRest();
     const him = g.hoop!.ents.find((e) => e.pl.id === "bell")!.pl;
     expect(him.look!.skin).toBe(faceOf("bell")!.look.skin);
@@ -32,7 +32,7 @@ describe("the story's people in the game itself", () => {
     const ask = askFor(k, s, "game:0", "full"), seen = asThemselves(ask);
     const bare = (a: GameAsk) => men(a).map(({ look: _l, j: _j, ...p }) => p);
     expect(bare(seen)).toEqual(bare(ask));
-    const play = (a: GameAsk) => { const g = new CareerGame(a, { arcade: true, shifts: true }); while (g.carry()) g.simRest(); return g.result(); };
+    const play = (a: GameAsk) => { const g = new CareerGame(a, { arcade: true, sharp: true, shifts: true }); while (g.carry()) g.simRest(); return g.result(); };
     expect(play(seen)).toEqual(play(ask));
     expect(men(seen).filter((p, i) => p.look !== men(ask)[i]!.look)).toHaveLength(2);
   });
@@ -52,7 +52,7 @@ describe("the story's people in the game itself", () => {
     expect(looksOf(none as GameAsk)).toEqual({});
   });
   it("the rival's own way gets onto the floor with him, and nobody else has one", () => {
-    const ask = askFor(k, s, "game:0", "full"), g = new CareerGame(theirWay(ask), { arcade: true, shifts: true });
+    const ask = askFor(k, s, "game:0", "full"), g = new CareerGame(theirWay(ask), { arcade: true, sharp: true, shifts: true });
     expect(men(theirWay(ask)).filter((p) => p.way).map((p) => p.id)).toEqual(["bell"]);
     while (g.carry() && !g.hoop!.ents.some((e) => e.pl.id === "bell")) g.simRest();
     expect(g.hoop!.ents.filter((e) => e.pl.way).map((e) => [e.pl.id, e.pl.way])).toEqual([["bell", "runs"]]);

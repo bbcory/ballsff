@@ -69,7 +69,7 @@ function gameOf(v: unknown, row: OneRow): OneGame | null {
   const score = s ? scoreOf(s.score) : null;
   const save: ParkSave | null =
     s && s.v === 1 && whole(s.n) && score && (s.off === 0 || s.off === 1)
-      ? { v: 1, n: s.n, ...(whole(s.ago) && s.ago > 0 ? { ago: s.ago } : {}), score: [score[0], score[1]], off: s.off, on: [true] }
+      ? { v: 1, n: s.n, ...(whole(s.ago) && s.ago > 0 ? { ago: s.ago } : {}), score: [score[0], score[1]], off: s.off, on: [true], ...(s.aim === 1 ? { aim: 1 as const } : {}) }
       : null;
   // (Begun under an older way of playing: the same man from 0. One that was already over still counts as it ended.)
   const goes = g.plays === PLAYS || (!!save && over(save.score));

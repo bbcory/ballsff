@@ -163,7 +163,7 @@ if (what === "solo" || what === "half") {
   for (let g = 0; g < games; g++) {
     const s = newSave(pack, { slot: 0, team: (g * 3) % 30, seed: 5 + g, start: "today" } as Parameters<typeof newSave>[1]);
     for (let k = 0; k < 10 && !userGameToday(s); k++) simDay(s);
-    startPlayed(s);
+    startPlayed(s, arcade);
     const game = new PlayedGame(s, userGameToday(s)!, (Number(process.env["AMOUNT"]) || 2) as 2, { ease: 0.3, ...(arcade ? { arcade: true, flow: FLOW, plays: PLAYS, stunts: STUNTS, guard: GUARD } : {}) });
     while (game.carry()) {
       if (simmed) {
@@ -218,7 +218,7 @@ if (what === "solo" || what === "half") {
       r[at < 0 ? 4 : at] = mePlayer(p);
       ask = { sport: "nba", mode: "full", level: "pro", seed: 900 + g, player: p, us: view(t, r), them: view(o, roster(o)), home: g % 2 === 0, role: { starter: true, share: 0.7 }, trust: 65, chem: 60 };
     }
-    const game = new CareerGame(ask, { ease: 0.3, ...(arcade ? { arcade: true, flow: FLOW, plays: PLAYS, stunts: STUNTS, guard: GUARD, read: !!process.env["READ"] } : {}) });
+    const game = new CareerGame(ask, { ease: 0.3, ...(arcade ? { arcade: true, sharp: true, flow: FLOW, plays: PLAYS, stunts: STUNTS, guard: GUARD, read: !!process.env["READ"] } : {}) });
     while (game.carry()) {
       if (simmed) {
         game.simRest();

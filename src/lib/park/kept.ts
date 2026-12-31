@@ -138,7 +138,7 @@ export function cutOff(s: Store | null): CutOff | null {
     foe: g.foe!,
     court: g.court,
     seed: g.seed,
-    save: { v: 1, n: v.n, score: [v.score[0], v.score[1]], off: v.off, on: [true] },
+    save: { v: 1, n: v.n, score: [v.score[0], v.score[1]], off: v.off, on: [true], ...(v.aim === 1 ? { aim: 1 as const } : {}) },
     you: whole(g.you) ? g.you : null,
   };
 }

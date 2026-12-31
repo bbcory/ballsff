@@ -276,13 +276,13 @@ export class CareerSession {
   /** How strictly his short throws are judged (me.ts WINDOWS). */
   private readonly strict: number;
   /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
-  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** The coaches know the clock (rebuild/coach-clock.ts). */ wise?: boolean; /** Every team plays its own way (rebuild/play/style.ts). */ styles?: boolean; /** Two-point tries by the coach's card, and a passer's own choice (rebuild/coach-clock.ts TWO_TRIES). */ tries?: boolean; /** Rain or snow in this game (rebuild/play/weather.ts). */ wet?: Wet | undefined; /** Shared tackles count, and the vote reads his own games fairly (down.ts SHARED, rebuild/awards.ts). */ shared?: boolean; /** He takes his team's kicks himself (my-kick.ts). `shots`: what came of the ones already kicked, in order. */ hand?: boolean; /** Kicks can be blocked (rebuild/kick-block.ts). */ blocks?: boolean; shots?: readonly string[]; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
-    const { ask, me } = onScale(raw, !!opts.steps && LEVELS.on);
+  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** The coaches know the clock (rebuild/coach-clock.ts). */ wise?: boolean; /** Every team plays its own way (rebuild/play/style.ts). */ styles?: boolean; /** Two-point tries by the coach's card, and a passer's own choice (rebuild/coach-clock.ts TWO_TRIES). */ tries?: boolean; /** Rain or snow in this game (rebuild/play/weather.ts). */ wet?: Wet | undefined; /** Shared tackles count, and the vote reads his own games fairly (down.ts SHARED, rebuild/awards.ts). */ shared?: boolean; /** He takes his team's kicks himself (my-kick.ts). `shots`: what came of the ones already kicked, in order. */ hand?: boolean; /** Kicks can be blocked (rebuild/kick-block.ts). */ blocks?: boolean; shots?: readonly string[]; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean; /** The newer rules of a strict passer, a linebacker and a college receiver (me.ts). */ sharp?: boolean } = {}) {
+    const { ask, me } = onScale(raw, !!opts.steps && LEVELS.on, !!opts.sharp);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
     this.job = jobOf(this.pos);
     this.me = me;
-    this.strict = opts.steps ? strictOf(ask.player) : 0;
+    this.strict = opts.steps && opts.sharp ? strictOf(ask.player) : 0;
     this.side = ask.home ? 0 : 1;
     this.mine = lineups(ask.us, this.me);
     const series = seriesOf(ask.us.roster as Player[]);
@@ -303,6 +303,10 @@ export class CareerSession {
   /** Begun with each level harder for a passer (me.ts LEVELS). */
   get steps(): boolean {
     return !!this.opts.steps;
+  }
+  /** Begun with the newer rules (me.ts WINDOWS, CATCHERS, BACKERS). */
+  get sharp(): boolean {
+    return !!this.opts.sharp;
   }
   /** This game is played with the coach's kicks. */
   get kicks(): boolean {
