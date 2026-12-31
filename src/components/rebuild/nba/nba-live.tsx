@@ -14,6 +14,7 @@ import type { NbaUpdate } from "./use-nba-save";
 import type { CoachAct, PlayEvent } from "@/lib/rebuild/nba/engine";
 import { finishLive, lastOf, openLive, playText, report, startLive, type Live, type StopNote } from "@/lib/rebuild/nba/live";
 import type { NbaSave } from "@/lib/rebuild/nba/save";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ROUND_NAME, seriesOf } from "@/lib/rebuild/nba/season";
 
 interface Props {
@@ -625,12 +626,13 @@ function Clipboard({ live, swap, setSwap, act }: { live: Live; swap: number | nu
           <span className="w-16 text-[12px] font-semibold">{label}</span>
           <div className="flex flex-1 gap-1">
             {[-2, -1, 0, 1, 2].map((n) => (
-              <button key={n} type="button" aria-label={DIAL[k][n + 2]} onClick={() => act({ k, v: n })} className={`h-8 flex-1 rounded ${v === n ? `bg-foreground${ps("nb-on")}` : "bg-surface-2"}`} />
+              <button key={n} type="button" aria-label={DIAL[k][n + 2]} onClick={() => act(arcadeOn() ? { k, v: n, fit: true } : { k, v: n })} className={`h-8 flex-1 rounded ${v === n ? `bg-foreground${ps("nb-on")}` : "bg-surface-2"}`} />
             ))}
           </div>
           <span className="w-16 text-right text-[12px] text-muted-foreground">{DIAL[k][Math.round(v) + 2]}</span>
         </div>
       ))}
+      {arcadeOn() && <Matchup live={live} act={act} threat={threat.map((t) => t.i)} />}
       <div className="mt-4 text-[12px] font-semibold">Send a second man at</div>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {threat.map(({ i }) => {
@@ -648,6 +650,46 @@ function Clipboard({ live, swap, setSwap, act }: { live: Live; swap: number | nu
         <Flag tone={us.foulLate ? "good" : undefined}>{us.foulLate ? "Yes" : "No"}</Flag>
       </button>
     </div>
+  );
+}
+
+/** Tonight's lean for tempo and threes, and who takes their man (new look). */
+function Matchup({ live, act, threat }: { live: Live; act: (a: CoachAct) => void; threat: number[] }) {
+  const us = live.sim.sides[live.me];
+  const them = live.sim.sides[live.opp];
+  const [picked, setPicked] = useState<number | null>(null);
+  const man = [picked, us.guard?.on, threat[0]].find((i) => i !== null && i !== undefined && them.on.includes(i))!;
+  const name = (side: typeof us, i: number) => lastOf(side.inp.pl[i]!.n);
+  const lean = live.sim.lean(live.me);
+  const takers = live.sim.takers(live.me, man);
+  const set = us.guard && us.guard.on === man && us.on.includes(us.guard.d) ? us.guard.d : null;
+  const chip = (on: boolean) => `h-9 rounded-md border px-3 text-[13px] font-semibold ${on ? "border-foreground bg-foreground text-background" : "border-border"}`;
+  return (
+    <>
+      <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+        {lean.pace > 0.25 ? "Your five are the better athletes: running helps you." : lean.pace < -0.25 ? "Their five are the better athletes: slow it down." : "Neither five has the legs on the other."} {lean.three > 0.25 ? "Threes are there for you." : lean.three < -0.25 ? "Threes won't pay against this five." : "Threes are about even."}
+      </p>
+      <div className="mt-4 text-[12px] font-semibold">Who takes {name(them, man)}?</div>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {threat.slice(0, 3).map((i) => (
+          <button key={i} type="button" onClick={() => setPicked(i)} className={`h-8 rounded-full px-3 text-[12px] font-semibold ${i === man ? "bg-surface-2" : "text-muted-foreground"}`}>
+            {name(them, i)} {them.st[i]![2]}
+          </button>
+        ))}
+      </div>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <button type="button" onClick={() => act({ k: "guard", to: null })} className={chip(set === null)}>
+          By position
+        </button>
+        {us.on.map((d) => (
+          <button key={d} type="button" onClick={() => act({ k: "guard", to: { d, on: man } })} className={chip(set === d)}>
+            {name(us, d)}
+            {d === takers[0]?.d && takers[0].v > 0.025 ? <span className={set === d ? "" : "text-success"}> · best fit</span> : null}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">A good defender near his size takes the most off him. Whoever takes him tires sooner and fouls more.</p>
+    </>
   );
 }
 

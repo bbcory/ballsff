@@ -194,7 +194,7 @@ export type CoachAct =
  * inch too many or too few past `give`), and what it costs: he fouls more and his legs go sooner (`legs`, seconds a trip).
  * FIT: what a step of tempo or threes is worth to the five that suits it, and costs the five that does not.
  */
-export const GUARD = { take: 0.035, per: 0.002, mid: 74, tall: 0.008, give: 2, foul: 1.35, legs: 5 };
+export const GUARD = { take: 0.045, per: 0.002, mid: 74, tall: 0.008, give: 2, foul: 1.35, legs: 5 };
 export const FIT = { pace: 0.008, athletes: 6, three: 0.012, shoot: 0.035, defend: 8, spot: 0.355, two: 0.004 };
 
 interface EP {
