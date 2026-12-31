@@ -12,7 +12,7 @@
  */
 import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot } from "./group-td";
 import { keepStage, stageKept } from "./stage-kept";
-import { startStep } from "@/lib/rebuild/start-load";
+import { inPortions, startStep } from "@/lib/rebuild/start-load";
 import { TakeShow } from "./take-show";
 import { TakeReady } from "./take-ready";
 import * as THREE from "three";
@@ -71,7 +71,7 @@ import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { lastOf } from "./calls";
 import { gearDresser, gearHere } from "./gear3d";
-import type { Kit, Overlay } from "./draw";
+import { type Kit, type Overlay, turned } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
 import { chipDone } from "./chip-done";
 import { keepEdges, calmNow, Crawl, nearMan, Pace, savedTier, saveTier, TIERS } from "./pace";
@@ -2892,6 +2892,8 @@ export class Stage {
       this.fieldMat.needsUpdate = true;
     }
     this.stadium.setKit(kit);
+    // (Loading, with the cover up: the stadium turned round as well. Made when the ball first changed hands, after a kick say, it froze the picture as the next call came.)
+    if (this.arena && this.ahead && !this.ready && !parkField()) this.stadium.readyFor?.(turned(kit));
     if (this.arena) this.look.regrade(this.arena.finish);
     // Uniforms. "a" wears the colors, "b" wears white with a helmet that can't be mistaken for a's.
     const letters = (name: string | undefined, ab?: string) => ab ?? (name ?? "").slice(0, 3).toUpperCase();
@@ -2999,7 +3001,9 @@ export class Stage {
     if (!this.mats) return;
     // Those already dressed are out at once; the rest follow over the next few pictures (all at once only behind the loading screen).
     const has = (e: Ent) => this.closet.has(this.keyOf(e, this.matsFor(e, kit)));
-    for (const e of sim.ents) if (first || !arcadeFootball() || !real || has(e)) this.put(e, kit);
+    // (portions=1: the first field's men too, a few a picture while the cover is over it.)
+    const atOnce = first && !(this.ahead && !this.twoPhones && arcadeFootball() && real && inPortions());
+    for (const e of sim.ents) if (atOnce || !arcadeFootball() || !real || has(e)) this.put(e, kit);
       else this.toMake.push(e);
     // (Both teams' two units, the kickers and a few spares. The ones longest off the field go first.)
     for (const [k, r] of this.closet) {

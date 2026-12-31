@@ -8,7 +8,8 @@
  * decides a make or a miss.
  */
 import { AfterShow, Lines } from "./after-show";
-import { startMounted, startStep, startUp } from "@/lib/rebuild/start-load";
+import { inPortions, startMounted, startStep, startUp } from "@/lib/rebuild/start-load";
+import { otherPhone } from "./other-phone";
 import { hoopTips, LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { called, theTeams } from "@/lib/rebuild/called";
 import { bigOn, canPost, sealed } from "@/lib/rebuild/nba/play/bigman";
@@ -154,7 +155,7 @@ export interface OnlineGame {
   /** Called every drawn frame in place of stepping the game here. `there`: the floor is really on the screen, not still loading. */
   frame(dt: number, there?: boolean): void;
   /** One phone, one person: the picture may be held for a twelfth of a second at a big moment. */
-  alone?: boolean | undefined;
+  alone: boolean;
   /** The finished box score (the far phone gets it from the host). */
   final(): ReturnType<HoopSim["final"]>;
   /** A game nobody has seen anything of yet (its own key, and how long its first quarter is in seconds): the short scene before it may play. Never between two phones. */
@@ -731,9 +732,17 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       startStep(0.45);
       if (!m.canCourt()) return setNo3d(true);
       try {
+        // (Alone on his phone the court goes up over two pictures, so neither stands still as long. Never against another phone.)
+        if (arcadeOn() && inPortions() && !otherPhone(online)) {
+          const drop = m.courtFirst(cv, floor, lost > 0);
+          await new Promise<void>((ok) => setTimeout(ok, 32));
+          if (dead) return drop();
+        }
         // Game night is in the arena; a shootaround is in the gym.
         made = new m.Court3D(cv, floor, mode === "shoot" || (online?.gym && arcadeOn()) ? undefined : kits?.[1], camPref, lost > 0);
         court.current = made;
+        // (Said before its men are made: against somebody at another phone nothing is made later than it was.)
+        made.twoPhones = otherPhone(online);
         startStep(0.6);
         // (Not up yet: its paints are built first, off the frame, and the loop below says when they are.)
       } catch (e) {
@@ -1058,7 +1067,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (s.events.length > seen.current) {
         const fresh = s.events.slice(seen.current);
         seen.current = s.events.length;
-        if (c) c.twoPhones = !!onlineRef.current && !onlineRef.current.career;
+        if (c) c.twoPhones = arcadeOn() ? otherPhone(onlineRef.current) : !!onlineRef.current && !onlineRef.current.career;
         c?.events(s, fresh);
         onEvents(s, fresh);
       }

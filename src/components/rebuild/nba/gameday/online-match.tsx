@@ -181,6 +181,7 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
       pad,
       kits: [kitOf(pack, room.teams[0]), kitOf(pack, room.teams[1] ?? 0)],
       final: () => finalBox.current ?? sim.final(),
+      alone: false,
       frame(dt) {
         ran.current = Date.now();
         if (hostLink) {

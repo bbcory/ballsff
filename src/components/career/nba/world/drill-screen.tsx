@@ -61,6 +61,7 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
       pad,
       kits: [US, THEM],
       quiet: true,
+      alone: true,
       gym: true,
       note: drill.def.name,
       final: () => drill.sim.final(),

@@ -31,3 +31,13 @@ export const startStep = (to: number): void => {
 export const startUp = (): void => {
   if (!now.ready) put({ progress: 1, ready: true });
 };
+
+/** Behind a word until it has been looked at on a phone: ?portions=1 makes a starting game's players one at a time, behind the cover, and the same players. */
+export function inPortions(): boolean {
+  try {
+    if (new URLSearchParams(window.location.search).get("portions") === "1") sessionStorage.setItem("bb-portions", "1");
+    return sessionStorage.getItem("bb-portions") === "1";
+  } catch {
+    return false;
+  }
+}
