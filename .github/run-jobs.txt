@@ -1,0 +1,5 @@
+mkdir -p /tmp/pw && cp scripts/pics/safari.mjs /tmp/pw/ && R=$PWD && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null && npx playwright install --with-deps webkit >/dev/null 2>&1 && node safari.mjs fr $R
+mkdir -p /tmp/pw && cp scripts/pics/safari.mjs /tmp/pw/ && R=$PWD && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null && npx playwright install --with-deps webkit >/dev/null 2>&1 && node safari.mjs ring $R
+mkdir -p /tmp/pw && cp scripts/pics/safari.mjs /tmp/pw/ && R=$PWD && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null && npx playwright install --with-deps webkit >/dev/null 2>&1 && node safari.mjs spike $R
+mkdir -p /tmp/pw && cp scripts/pics/safari.mjs /tmp/pw/ && R=$PWD && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null && npx playwright install --with-deps webkit >/dev/null 2>&1 && node safari.mjs block $R
+mkdir -p /tmp/pw && cp scripts/pics/safari.mjs /tmp/pw/ && R=$PWD && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null && npx playwright install --with-deps webkit >/dev/null 2>&1 && node safari.mjs two $R
