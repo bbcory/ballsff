@@ -62,6 +62,16 @@ export function defScore(l: StatLine): number {
   return n(l.tk) * 0.25 + n(l.sks) * 5 + n(l.tfl) * 1.2 + n(l.dint) * 6 + n(l.pd) * 1.6 + n(l.ff) * 3.5 + n(l.dtd) * 6;
 }
 
+/**
+ * A career defender's own downs (`save.handD`: passes broken up and picked off by hand this season). By hand a finished safety breaks up twice as many as the league's best, whose numbers come from the season
+ * engine, and was All-Pro in four seasons of ten for it. In the vote those count this much; his line, his card and the records keep what he did.
+ */
+export const OWN = { pd: 0.6, dint: 0.8 };
+export function votedLine(save: Pick<RebuildSave, "stats" | "handD">, id: string): StatLine {
+  const l = save.stats[id] ?? {}, own = save.handD?.[id];
+  return own ? { ...l, pd: Math.max(0, n(l.pd) - own.pd * (1 - OWN.pd)), dint: Math.max(0, n(l.dint) - own.dint * (1 - OWN.dint)) } : l;
+}
+
 /** Plain stat line for a reason. */
 export function statLineText(p: Pick<Player, "p">, l: StatLine): string {
   const fmt = (x: number) => x.toLocaleString("en-US");
@@ -112,20 +122,20 @@ export function awardRace(save: RebuildSave, k: AwardKind, top = 8): RaceRow[] {
       score = offScore(l) * (p.p === "QB" ? 0.85 : 1.05);
     } else if (k === "dpoy") {
       if (!def) continue;
-      score = defScore(l) * (p.p === "LB" ? 0.85 : p.p === "CB" || p.p === "S" ? 1.08 : 1);
+      score = defScore(votedLine(save, p.id)) * (p.p === "LB" ? 0.85 : p.p === "CB" || p.p === "S" ? 1.08 : 1);
     } else if (k === "oroy") {
       if (!off || p.exp !== 0) continue;
       score = offScore(l);
     } else if (k === "droy") {
       if (!def || p.exp !== 0) continue;
-      score = defScore(l);
+      score = defScore(votedLine(save, p.id));
     } else if (k === "cpoy") {
       // Back from a lost season (fewer than 7 games last year) or a big fall-off.
       const prev = (save.career[p.id] ?? []).filter((c) => c.s === save.season - 1);
       const prevGp = prev.reduce((s, c) => s + n(c.l.gp), 0);
       const fell = (p.rh ?? []).length >= 2 && (p.rh![p.rh!.length - 2]?.[1] ?? 0) - (p.rh![p.rh!.length - 1]?.[1] ?? 0) >= 4;
       if (p.exp < 2 || (prevGp >= 7 && !fell) || prev.length === 0) continue;
-      score = off ? offScore(l) : def ? defScore(l) * 1.3 : 0;
+      score = off ? offScore(l) : def ? defScore(votedLine(save, p.id)) * 1.3 : 0;
     } else continue;
     if (score <= 0) continue;
     out.push({ id: p.id, n: p.n, t: p.t, pos: p.p, score: Math.round(score * 10) / 10, why: statLineText(p, l) });
@@ -195,7 +205,7 @@ export function allPro(save: RebuildSave): { pos: Pos; p: Player; why: string }[
         const l = save.stats[p.id] ?? {};
         let s = p.ovr;
         if (OFF.includes(pos)) s = p.ovr * 0.4 + offScore(l) * (pos === "QB" ? 0.12 : 0.3);
-        else if (DEF.includes(pos)) s = p.ovr * 0.5 + defScore(l) * 0.35;
+        else if (DEF.includes(pos)) s = p.ovr * 0.5 + defScore(votedLine(save, p.id)) * 0.35;
         else if (pos === "K") s = p.ovr * 0.5 + n(l.fgm) - (n(l.fga) - n(l.fgm)) * 2;
         else if (pos === "P") s = p.ovr * 0.5 + (n(l.pn) ? n(l.pny) / n(l.pn) : 40) + n(l.pi20) * 0.3;
         return { p, s };

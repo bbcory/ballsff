@@ -72,6 +72,8 @@ export interface DownSetup {
   /** His own cuts are worth something (cuts.ts). */
   ownCuts?: boolean | undefined;
   /** The engine's difficulty lean for this down (+ helps the offense, − the defense). See session.ts TUNE.ease. */
+  /** A tackle he shares in is counted (session.ts SHARED). */
+  shared?: boolean;
   /** Their offense needs the clock stopped (rebuild/play/clock-coach.ts). */
   out?: boolean;
   /** A passer who is nearly finished (rebuild/play/sim.ts STRICT), 0 to 1. */
@@ -107,6 +109,12 @@ export interface DownReport {
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
+/**
+ * THE SWITCH (Dec 31, 2026). By hand only the one man who made a tackle had it, the league's own numbers have the shared ones in them: a finished linebacker had 90 a season beside the best ones' 165. In on it: this near
+ * (yards) when the man goes down. Within two yards he had 157, within one and a half 124: his season record would have fallen every year.
+ */
+export const SHARED = { on: true, near: 1.5 };
 
 export class CareerDown {
   readonly sim: PlaySim;
@@ -610,6 +618,14 @@ export class CareerDown {
         if (score > 0) grow("men", 0.2);
       }
       void tgt;
+      // Somebody else brought him down, and he was in on it: his too, as the league counts them. Nothing for his grade.
+      if (this.s.shared && !by && (r.kind === "run" || r.kind === "pass") && !r.td && r.note !== "Out of bounds" && !me.blk && me.stun <= 0) {
+        const c = r.target ? sim.byId.get(r.target) : undefined;
+        if (c && Math.hypot(me.x - c.x, me.y - c.y) < SHARED.near) {
+          extra["shared"] = 1;
+          if (line === "Right there at the ball.") line = "Shared tackle.";
+        }
+      }
       if (this.burnt && passed && !onMe) (score = Math.min(score, -0.3), (line = "You jumped it and he ran by you. They didn't see him."));
       if (this.jumped && r.target && (r.kind === "int" || r.kind === "inc") && by) (score = Math.min(3, score + 0.5), this.bump("def.jumped"));
       if (this.feats["jumped.route"]) this.bump("def.jumped", this.feats["jumped.route"]);

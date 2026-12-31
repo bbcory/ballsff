@@ -273,7 +273,7 @@ export class CareerSession {
   /** How strictly his short throws are judged (me.ts WINDOWS). */
   private readonly strict: number;
   /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
-  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** The coaches know the clock (rebuild/coach-clock.ts). */ wise?: boolean; /** He takes his team's kicks himself (my-kick.ts). `shots`: what came of the ones already kicked, in order. */ hand?: boolean; /** Kicks can be blocked (rebuild/kick-block.ts). */ blocks?: boolean; shots?: readonly string[]; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
+  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** The coaches know the clock (rebuild/coach-clock.ts). */ wise?: boolean; /** Shared tackles count, and the vote reads his own games fairly (down.ts SHARED, rebuild/awards.ts). */ shared?: boolean; /** He takes his team's kicks himself (my-kick.ts). `shots`: what came of the ones already kicked, in order. */ hand?: boolean; /** Kicks can be blocked (rebuild/kick-block.ts). */ blocks?: boolean; shots?: readonly string[]; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
     const { ask, me } = onScale(raw, !!opts.steps && LEVELS.on);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
@@ -314,6 +314,9 @@ export class CareerSession {
   /** The coach has said what it is on this fourth down. */
   private coach: "fg" | "punt" | null = null;
   /** Begun with kicks that can be blocked. */
+  get shared(): boolean {
+    return !!this.opts.shared;
+  }
   get wise(): boolean {
     return !!this.opts.wise;
   }
@@ -722,7 +725,7 @@ export class CareerSession {
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
     const own = this.arcade && this.job === "skill" && cutsOn();
     const take = this.arcade && this.hotLeft > 0 ? takeOf(this.pos, this.sig?.id) : undefined, twice = !(take && RULES[take].instead);
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.strict ? { strict: this.strict } : {}), ...(this.wise && this.job === "def" && getsOut({ ...q, margin: q.score[q.off] - q.score[q.off === 0 ? 1 : 0] }) ? { out: true } : {}), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), ...(own ? { ownCuts: true } : {}), perks: twice && this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, take, goal: !!this.arcade && GOAL.honest, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : undefined, ...(this.arcade ? { keep: keepOf(this.pos, this.me.id, this.reports, this.grown), arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.shared && this.job === "def" ? { shared: true } : {}), ...(this.strict ? { strict: this.strict } : {}), ...(this.wise && this.job === "def" && getsOut({ ...q, margin: q.score[q.off] - q.score[q.off === 0 ? 1 : 0] }) ? { out: true } : {}), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), ...(own ? { ownCuts: true } : {}), perks: twice && this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, take, goal: !!this.arcade && GOAL.honest, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : undefined, ...(this.arcade ? { keep: keepOf(this.pos, this.me.id, this.reports, this.grown), arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -902,6 +905,7 @@ export class CareerSession {
     if (d.oo) this.stood = [{ ...d.oo.stance }, ...this.stood].slice(0, 3);
     if (d.oo?.breaks.length) this.broke = [...d.oo.breaks, ...this.broke].slice(0, 4);
     this.beat = null;
+    if (report.extra["shared"]) this.game.stat(this.me, this.side, "tk");
     this.game.answer(encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: d.pid, ret: r.kind === "int" ? (r.defTd ? 100 : (r.ret ?? 0)) : undefined }));
     this.game.advance();
     this.from++;
@@ -989,7 +993,9 @@ export class CareerSession {
     const hand = this.reports.reduce((t, r) => t + r.score, 0);
     const handStats: Record<string, number> = {};
     const share = this.reports.length / Math.max(1, this.reports.length + this.simSnaps);
-    const sim = lineScore(this.job, this.pos, stats);
+    // (A shared tackle is a number in his season, not a better mark.)
+    const graded = extra["shared"] ? { ...stats, tkl: (stats["tkl"] ?? 0) - extra["shared"] } : stats;
+    const sim = lineScore(this.job, this.pos, graded);
     const simN = sim.n * (1 - share);
     void handStats;
     // (Snaps nobody played are scored on the old scale, so they are moved over to this one.)
@@ -997,12 +1003,12 @@ export class CareerSession {
     // (Dressed and never got in: nothing to grade him on, good or bad.)
     const plays = this.reports.length + this.simSnaps > 0 ? gradeOf(this.pos, mean) : 62;
     // (The new look, when it is switched on: half of it is his box score. Not for a man who came in for a series: his is small whatever he does.)
-    const box = GRADES.honest && this.arcade ? boxGrade(this.pos, stats) : null, half = this.reports.length + this.simSnaps >= 30 ? 0.5 : 0;
+    const box = GRADES.honest && this.arcade ? boxGrade(this.pos, graded) : null, half = this.reports.length + this.simSnaps >= 30 ? 0.5 : 0;
     const grade = box === null ? plays : Math.round(plays * (1 - half) + box * half);
     // Growth: what he did by hand in full, what was simulated at the smaller rate.
     const by: Record<string, number> = {};
     for (const r of this.reports) for (const g of r.growth) by[g.group] = (by[g.group] ?? 0) + g.amount;
-    const simStats = Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, v * (1 - share)]));
+    const simStats = Object.fromEntries(Object.entries(graded).map(([k, v]) => [k, v * (1 - share)]));
     for (const g of lineGrowth(this.job, simStats, this.simSnaps)) by[g.group] = (by[g.group] ?? 0) + g.amount * 0.7;
     // How well he played scales what he takes from it (an A game the lot, an ordinary one 85%, a poor one 70%), then
     // each group is brought to the size the simulated-careers check asks for (growth.ts GAIN).
@@ -1027,6 +1033,10 @@ export class CareerSession {
     const asked = this.reports.flatMap((r) => (r.hand === undefined ? [] : [r.hand]));
     if (asked.length) out.hand = { v: asked.reduce((n, x) => n + x, 0) / asked.length, n: asked.length };
     (out as GameResult & { feats?: Record<string, number> }).feats = feats;
+    if (this.shared && this.job === "def") {
+      const mine = (k: PlayResult["kind"]) => this.reports.filter((r) => r.result.kind === k && r.result.by === this.me.id).length, picks = mine("int");
+      out.own = { pd: mine("inc") + picks, dint: picks };
+    }
     // The box score: the engine played every snap of this game, his included, so everyone's line is already true.
     const named = new Map([...(this.ask.us.roster as Player[]), ...(this.ask.them.roster as Player[]), this.me].map((p) => [p.id, { id: p.id, n: p.n, p: p.p, j: p.j }]));
     out.box = footballBox(res.players, { ...res.side, [this.me.id]: this.side }, this.side, (id) => named.get(id), this.me.id);

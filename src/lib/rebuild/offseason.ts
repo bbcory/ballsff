@@ -242,6 +242,7 @@ function startSeason(save: RebuildSave) {
   save.schedule = buildSchedule(save.teams, save.season, place, save.seed);
   save.week = 1;
   save.stats = {};
+  delete save.handD;
   save.post = {};
   save.box = {};
   save.plays = {};
