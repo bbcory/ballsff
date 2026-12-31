@@ -6,7 +6,7 @@
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { rngFor } from "./util";
 
-export const WIN_JOB = { on: false };
+export const WIN_JOB = { on: true };
 export const winJobNew = (): boolean => WIN_JOB.on && arcadeOn();
 /** This career has it: one that signed with the switch on (nobody already in college gets it). */
 export const jobOpen = (w: { short?: boolean; came?: { job?: boolean } }): boolean => winJobNew() && !!w.short && !!w.came?.job;
