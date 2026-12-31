@@ -126,6 +126,15 @@ export function KickMeter({
   const flight = useRef<{ t: number; k: KickInput; sent: boolean } | null>(null);
   const [call, setCall] = useState<string | null>(null);
   const has3d = !!scene;
+  // (By hand nobody pulls before he sees what he kicks at: a game opened right at a kick was black while the stadium loaded. No field on this phone, or it never comes: the pull all the same.)
+  const [there, setThere] = useState(!byHand || !has3d);
+  /** It takes long enough to say so. (Between two downs it is there at once, and the word only flashed.) */
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (there) return;
+    const t = setTimeout(() => setThere(true), 12_000), w = setTimeout(() => setSlow(true), 500);
+    return () => (clearTimeout(t), clearTimeout(w));
+  }, [there]);
   useEffect(() => {
     if (!scene || !gl.current) return;
     let dead = false;
@@ -140,11 +149,13 @@ export function KickMeter({
     // (By hand: the moves with a run-up. Until they are here it is the old kick.)
     if (byHand) void want("nfl-kicks");
     void import("./stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
+      if (!dead && !m.canStage()) setThere(true);
       if (dead || !m.canStage()) return;
       const lent = m.borrowStage(cv);
       [st, cv, back] = [lent.stage, lent.canvas, lent.back];
       let prev = performance.now();
       let clock = 0;
+      let seen = false;
       // (By hand: the kick's own cameras, the net and the two officials under the posts.)
       const punting = byHand && kind === "punt";
       const shot: KickShot = { kind: punting ? "punt" : xp ? "xp" : "fg", from: punting ? -13 : -7, hang: punting ? 4.5 : xp ? 1.2 : 1.9, posts: far, seed: scene.yl };
@@ -173,6 +184,7 @@ export function KickMeter({
         const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
         prev = now;
         clock += dt;
+        if (!seen && st.up) (seen = true), setThere(true);
         if (cv.width !== Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1))) st.resize(cv.clientWidth, cv.clientHeight, Math.min(2, devicePixelRatio || 1));
         // (Where the two have to be so that foot, ball and hand meet: by how tall they are.)
         if (byHand && !wound.current && K) {
@@ -325,7 +337,12 @@ export function KickMeter({
           <span className="animate-in zoom-in-75 fade-in rounded-2xl bg-background/85 px-5 py-2 font-display text-4xl duration-200">{call}</span>
         </div>
       )}
-      {byHand && step !== "done" && <KickByHand title={title ?? (kind === "punt" ? "Punt" : xp ? "Extra point" : `${dist}-yard field goal`)} note={kind === "fg" && !xp ? rangeWord(dist, kpw) : undefined} room={kind === "fg" ? handWindow(dist, kac) : undefined} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} choices={kind === "punt" ? PUNTS : undefined} choice={way} onChoose={(c) => setWay(c as PuntKind)} />}
+      {byHand && !there && slow && step !== "done" && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span className="rounded-2xl bg-background/85 px-4 py-2 text-base font-semibold">Loading the field…</span>
+        </div>
+      )}
+      {byHand && there && step !== "done" && <KickByHand title={title ?? (kind === "punt" ? "Punt" : xp ? "Extra point" : `${dist}-yard field goal`)} note={kind === "fg" && !xp ? rangeWord(dist, kpw) : undefined} room={kind === "fg" ? handWindow(dist, kac) : undefined} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} choices={kind === "punt" ? PUNTS : undefined} choice={way} onChoose={(c) => setWay(c as PuntKind)} />}
       <div className={`${byHand ? "hidden " : ""}relative w-full rounded-2xl border border-border ${wide ? "max-w-[320px] p-3" : "max-w-sm p-4"} transition-opacity duration-300 ${has3d ? "bg-background/85 backdrop-blur-md" : "bg-background"} ${step === "done" && has3d ? "pointer-events-none opacity-0" : ""}`}>
         <div className="flex items-baseline justify-between">
           <div className="font-display text-2xl">{kind === "fg" ? `${dist}-yard field goal` : kind === "onside" ? "Onside kick" : "Punt"}</div>
