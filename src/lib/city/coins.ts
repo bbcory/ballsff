@@ -20,6 +20,8 @@ export interface Purse {
   met: string[];
   /** What he has bought, for good. */
   owned: Owned[];
+  /** The days before, as they were left: a clock turned back finds its day done and pays nothing again. */
+  past?: Record<string, { did: string[]; won: boolean; met: string[] }>;
 }
 export interface Owned {
   id: string;
@@ -39,7 +41,13 @@ export function purse(date: Date = new Date(), store = phone()): Purse {
   }
   const coins = typeof k?.coins === "number" && k.coins > 0 ? Math.floor(k.coins) : 0;
   const owned = Array.isArray(k?.owned) ? k.owned.filter((o) => typeof o?.id === "string" && o.set && typeof o.set === "object") : [];
-  return k?.day === day && Array.isArray(k.did) ? { coins, day, did: k.did, won: k.won === true, met: Array.isArray(k.met) ? k.met : [], owned } : { coins, day, did: [], won: false, met: [], owned };
+  const past = { ...(k?.past && typeof k.past === "object" ? k.past : {}) };
+  if (k && typeof k.day === "number" && Array.isArray(k.did)) past[k.day] = { did: k.did, won: k.won === true, met: Array.isArray(k.met) ? k.met : [] };
+  const was = past[day];
+  delete past[day];
+  // (The last forty days are remembered.)
+  for (const old of Object.keys(past).slice(0, -40)) delete past[old];
+  return { coins, day, did: Array.isArray(was?.did) ? was.did : [], won: was?.won === true, met: Array.isArray(was?.met) ? was.met : [], owned, past };
 }
 
 /** One write, so coins never leave without the thing arriving. False: the phone keeps nothing. */
