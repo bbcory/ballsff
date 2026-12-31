@@ -9,6 +9,7 @@
  * post-processing (unless the New picture is picked: picture.ts), textures painted once on a canvas, and the picture steps itself down when a phone can't keep up.
  * Colors in here are paint, not app theme, so they are fixed values (the same rule as canvas exports).
  */
+import { CROWD_SAYS, gasps } from "@/lib/rebuild/crowd-says";
 import { landing } from "@/lib/rebuild/nba/play/bigman";
 import { upFor } from "./bench-ups";
 import { HandsOff } from "./hands-off";
@@ -1369,6 +1370,7 @@ export class Court3D {
       show: this.arena && sim.game && !sim.opts.start && sim.n < 170 ? 1 - smooth((sim.n - 95) / 75) : 0,
       late: sim.game && sim.phase !== "final" && sim.q >= 4 && sim.gclock < 7200,
       hush: sim.phase === "ft",
+      wag: CROWD_SAYS.wave && sim.phase === "ft" && !!sim.ft && sim.ents[sim.ft.e]?.team === 1,
       run: !!on && sim.phase === "live" && on.y < 62 && on.y > 14 && on.vy < -13 && ahead <= 2,
       // Park: the ball must be taken back past the arc before this team may score, so the arc lights up.
       clear: !!sim.park && sim.phase === "live" && !sim.park.clear && !sim.park.check,
@@ -2516,6 +2518,9 @@ export class Court3D {
       this.rigs[ev.e]?.act("stop", undefined, undefined, ev.n);
     } else if (ev.k === "show") this.rigs[ev.e]?.showed(ev.n);
     else if (ev.k === "fire") this.lit = { team: ev.team, n: ev.n };
+    else if (ev.k === "miss" && !ev.air) {
+      if (CROWD_SAYS.rimOut && a && "gasp" in a && gasps(this.wasThree ? 3 : 2, sim.q, sim.gclock, sim.score[0] - sim.score[1])) a.gasp();
+    }
     else if (ev.k === "release") {
       this.wasThree = ev.three;
       const hot = !!sim.ents[ev.e]?.hot;

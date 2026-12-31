@@ -72,6 +72,7 @@ import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, tur
 import { chipDone } from "./chip-done";
 import { calmNow, Crawl, nearMan, Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
+import { CROWD_SAYS, stopped } from "@/lib/rebuild/crowd-says";
 import type { Arena } from "./arcade-stadium";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { footballLook } from "@/lib/rebuild/play/looks";
@@ -6153,6 +6154,7 @@ export class Stage {
 
   /** Which down it is: as the scoreboard was last told, and as it was when they lined up. */
   private told = 0;
+  private heard: PlaySim | null = null;
   private down = 0;
   /** What was done about the last big moment, whoever did it. */
   private party: string | undefined;
@@ -6456,6 +6458,11 @@ export class Stage {
     this.now = o.clock;
     const cut = sim !== this.sim;
     this.over = sim.result ? this.over + dt : 0;
+    // (Your defense has held on third or fourth down: the stands are up for it.)
+    if (sim.result && this.heard !== sim) {
+      this.heard = sim;
+      if (CROWD_SAYS.stop && this.arena && o.side === "d" && stopped(this.down, this.toGo, sim.result)) this.gladFor("d");
+    }
     if (!sim.result) [this.pair, this.paired, this.ways, this.ended, this.twos] = [null, false, null, null, []];
     else if (arcadeFootball() && this.real && sim === this.sim) this.room(sim);
     const kitChanged = this.applyKit(kit);
