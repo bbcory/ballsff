@@ -169,7 +169,7 @@ const FRESH = ["ask", "tune", "players", "log", "inside"];
 const CARRIED = ["byHand", "big", "next", "tripAt", "opened", "trips", "stretches", "holdUntil", "seenTo", "lastTo", "outWhy", "skip", "cameOn", "rode", "sat", "satPlain", "handed", "tap", "wary"] as const;
 
 /** The harder-defense trial (155): off until it has been looked at. */
-export const HARDER = { on: false, /** How much harder by level. */ level: { hs: 0, college: 0.1, pro: -0.2 } };
+export const HARDER = { on: false, /** How much harder by level. */ level: { hs: 0, college: 0.1, pro: -0.2 }, /** How many of the teams' points apart it takes to move it the whole way: bigger = opponents differ less. */ span: { hs: 16, college: 16, pro: 16 } };
 /**
  * How hard the other team works him, 0.2…1: by the two teams, not by how good he is (a strong team works him hard whoever he is),
  * set by level so a star's points come out right (`HARDER.level`).
@@ -177,7 +177,7 @@ export const HARDER = { on: false, /** How much harder by level. */ level: { hs:
 /** A guard against a team about as good as his or better gets their best defender (rebuild/nba/play/stopper.ts). His own team's number counts him, so "as good" is a little under it. */
 export const STRONG = -2;
 const stopped = (ask: GameAsk): boolean => ask.player.pos !== "C" && ask.player.pos !== "PF" && ask.them.ovr - ask.us.ovr >= STRONG;
-const toughness = (ask: GameAsk): number => clamp(0.55 + (ask.them.ovr - ask.us.ovr) / 16 + HARDER.level[ask.level], 0.2, 1);
+const toughness = (ask: GameAsk): number => clamp(0.55 + (ask.them.ovr - ask.us.ovr) / HARDER.span[ask.level] + HARDER.level[ask.level], 0.2, 1);
 
 export class CareerGame {
   readonly log: NightLog = [];
