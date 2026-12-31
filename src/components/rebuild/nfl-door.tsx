@@ -2,6 +2,8 @@
  * Rebuild — football's front door: the franchises on this device and starting a new one. Shown
  * inside the Rebuild app's Franchise tab.
  */
+import { aiDepth, youthWord } from "@/lib/rebuild/youth";
+import { rosterOf } from "@/lib/rebuild/season";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { startSeasonGoals } from "@/lib/rebuild/owner";
 import { useEffect, useMemo, useState } from "react";
@@ -109,6 +111,10 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
     setSaving(true);
     try {
       const save = newSave(pack, team, slot, (Math.random() * 2 ** 32) >>> 0);
+      if (arcadeOn() && youthWord()) {
+        save.youth = 1;
+        for (let t = 0; t < save.teams.length; t++) if (t !== save.team) save.depth[t] = aiDepth(save, t, rosterOf(save, t));
+      }
       if (arcadeOn()) {
         save.goals2 = 1;
         startSeasonGoals(save);

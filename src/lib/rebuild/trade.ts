@@ -13,12 +13,13 @@
  *  - Both teams must be under the cap and inside roster limits afterwards.
  *  - Nothing after the trade deadline.
  */
+import { aiDepth } from "./youth";
 import { knownOf, traitRead } from "./traits";
 import { tradeStatus } from "./phase";
 import { leaderLeft } from "./people";
 import { makeRng, mixSeed } from "../games/rng";
 import { afterTrade, capHit, capScale, fmtMoney, marketApy, paidSoFar, REGULAR_WEEKS, yearsLeft } from "./contracts";
-import { autoDepth } from "./depth";
+
 import { capSheet, log, remainingThisSeason, rosterMax, weeksPaid } from "./office";
 import { STARTERS, POS_LABEL } from "./positions";
 import { hashId } from "./ratings";
@@ -400,7 +401,7 @@ export function executeTrade(save: RebuildSave, o: Offer): boolean {
   const ids = [...o.give, ...o.get].flatMap((a) => (a.kind === "player" ? [a.id] : []));
   const describe = (assets: Asset[]) => assets.map((a) => (a.kind === "player" ? (save.players.find((p) => p.id === a.id)?.n ?? "?") : pickLabel(save, a))).join(", ");
   log(save, "trade", [o.from, o.to], `${save.teams[o.from]?.nick} trade ${describe(o.give)} to the ${save.teams[o.to]?.nick} for ${describe(o.get)}.`, ids);
-  for (const t of [o.from, o.to]) if (t !== save.team) save.depth[t] = autoDepth(rosterOf(save, t));
+  for (const t of [o.from, o.to]) if (t !== save.team) save.depth[t] = aiDepth(save, t, rosterOf(save, t));
   return true;
 }
 

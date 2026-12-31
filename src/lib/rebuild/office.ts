@@ -5,9 +5,10 @@
  * Every action returns { ok: true } or { ok: false, why } with a plain reason,
  * so screens can show exactly why a move isn't allowed.
  */
+import { aiDepth } from "./youth";
 import { makeRng, mixSeed } from "../games/rng";
 import { afterTrade, capFor, capHit, capScale, CAP_2026, cutCost, fmtMoney, idx, inSeasonAsk, lastSeason, marketApy, minSalary, oneYear, PS_PAY, REGULAR_WEEKS, restructurePlan, applyRestructure, yearsLeft } from "./contracts";
-import { autoDepth, cleanDepth } from "./depth";
+import { cleanDepth } from "./depth";
 import { STARTERS } from "./positions";
 import { hashId } from "./ratings";
 import { inWrapUp, leagueYear, rosterOf, standings, rankTeams, type RebuildSave, type Transaction, type TxKind } from "./season";
@@ -571,7 +572,7 @@ export function aiRosterUpkeep(save: RebuildSave, skip = save.team, opts: { only
       const fa = freeAgents(save).find((p) => p.exp <= 2 && !p.inj && canAddToPs(save, t, p).ok);
       if (!fa || !signFreeAgent(save, fa.id, t, { ps: true }).ok) break;
     }
-    save.depth[t] = opts.keepDepth ? cleanDepth(save.depth[t], roster()) : autoDepth(roster());
+    save.depth[t] = opts.keepDepth ? cleanDepth(save.depth[t], roster()) : aiDepth(save, t, roster());
   }
 }
 

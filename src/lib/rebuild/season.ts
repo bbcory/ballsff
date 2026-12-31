@@ -139,6 +139,8 @@ export interface RebuildSave {
   rawClasses: Record<string, RawProspect[]>;
   /** Your scouting: points to spend and your own board (starred, in your order). */
   scout: { pts: number; star: string[] };
+  /** 1 = the computer's rebuilding teams play their young men (youth.ts). */
+  youth?: 1;
   /** The draft, while it runs and after (until the next season starts). */
   draft?: DraftState;
   /** The starting league's ratings by rank per position; progression keeps the league's shape near it. */

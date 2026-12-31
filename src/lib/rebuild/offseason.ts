@@ -9,10 +9,11 @@
  * The league year turns over when the re-sign window opens: contracts that
  * ended are up, the cap grows, unused room carries over, everyone ages a year.
  */
+import { aiDepth } from "./youth";
 import { turnPro } from "./traits";
 import { makeRng, mixSeed } from "../games/rng";
 import { capFor, capHit, oneYear, PS_PAY, minSalary, lastSeason } from "./contracts";
-import { autoDepth, cleanDepth } from "./depth";
+import { cleanDepth } from "./depth";
 import { draftOver, simToUser, startDraft } from "./draft";
 import { aiCapFix, aiExtend, aiResign, aiUdfa, answerSheet, faDone, nextFaRound, releaseExpired, startFreeAgency, type Terms } from "./market";
 import { ACTIVE_MAX, capSheet, log, POS_MIN, PS_MAX, releasePlayer, type Result } from "./office";
@@ -148,7 +149,7 @@ export function cutDown(save: RebuildSave, t: number) {
   const psIds = new Set(ps.map((p) => p.id));
   for (const p of cut) if (!psIds.has(p.id)) releasePlayer(save, p.id, t);
   fillRoster(save, t);
-  save.depth[t] = autoDepth(rosterOf(save, t));
+  save.depth[t] = aiDepth(save, t, rosterOf(save, t));
 }
 
 /**
@@ -254,7 +255,7 @@ function startSeason(save: RebuildSave) {
   const far = save.season + 3;
   for (let r = 1; r <= 7; r++) for (let t = 0; t < save.teams.length; t++) if (!save.picks.some((p) => p.s === far && p.r === r && p.o === t)) save.picks.push({ s: far, r, o: t, own: t });
   save.picks = save.picks.filter((p) => p.s > save.season);
-  for (let t = 0; t < save.teams.length; t++) if (t !== save.team) save.depth[t] = autoDepth(rosterOf(save, t));
+  for (let t = 0; t < save.teams.length; t++) if (t !== save.team) save.depth[t] = aiDepth(save, t, rosterOf(save, t));
   assistSeasonStart(save);
   save.scout.pts += 20;
   if (save.job) {
