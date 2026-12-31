@@ -1,0 +1,7 @@
+/* The last card beside the floor (after-show.tsx). */
+body:has(.after-side) [data-court-host] { right: min(320px, 44%); }
+.after-side { display: contents; }
+.after-side > div { left: auto !important; width: min(320px, 44%); padding: .4rem !important; overflow-y: auto; background: var(--background) !important; backdrop-filter: none !important; animation: after-in .3s ease-out; }
+.after-side > div > div { width: 100% !important; max-height: 100%; overflow-y: auto; padding: .6rem !important; margin: auto; }
+.after-side .truncate { white-space: normal; }
+@keyframes after-in { from { transform: translateX(100%); } }

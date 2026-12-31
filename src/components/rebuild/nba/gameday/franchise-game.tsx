@@ -3,6 +3,7 @@
  * them on the same screen as every other game, and the real 48-minute result is booked (lib/rebuild/nba/play/
  * franchise.ts has the rules). Leaving at any point hands the rest to your bench; the game can't be replayed.
  */
+import { AfterShow } from "./after-show";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NbaSave } from "@/lib/rebuild/nba/save";
 import { userGameToday } from "@/lib/rebuild/nba/season";
@@ -152,7 +153,7 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
     />
   );
   if (!shown) return <GameScreen className="bg-background text-foreground">{card}</GameScreen>;
-  return <NbaPractice onClose={leave} online={{ ...shown, over: card || undefined, won: stage === "final" && e.sides[0].score > e.sides[1].score }} />;
+  return <NbaPractice onClose={leave} online={{ ...shown, over: card ? (stage === "final" ? <AfterShow>{card}</AfterShow> : card) : undefined, won: stage === "final" && e.sides[0].score > e.sides[1].score }} />;
 }
 
 function Card({ title, note, home, away, score, tops, over, onGo, onLeave }: { title: string; note?: string | undefined; home: CourtKit; away: CourtKit; score: [number, number]; tops: [string[], string[]]; over: boolean; onGo: () => void; onLeave: () => void }) {

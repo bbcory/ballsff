@@ -3,6 +3,8 @@
  * and the row is over. The number to beat is wins in a row (menu/row-end.tsx shows it). The row and the game he is in are the phone's
  * (lib/park/one-kept.ts): a game is written down as begun as it opens, walking out is a loss, and a game the phone cut off goes on.
  */
+import { AfterShow } from "@/components/rebuild/nba/gameday/after-show";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useDressed } from "@/components/park/clothes/in-game";
 import { myOutfit } from "@/components/park/clothes/mine";
@@ -233,7 +235,7 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
   }, []);
   useEffect(() => {
     if (!ended) return setSeen(false);
-    const id = setTimeout(() => setSeen(true), LAST_LOOK);
+    const id = setTimeout(() => setSeen(true), arcadeOn() ? 0 : LAST_LOOK); // (new look: AfterShow waits, and a tap skips)
     return () => clearTimeout(id);
   }, [ended]);
 
@@ -263,9 +265,11 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
         {/* (Nothing is left to press on the court.) */}
         <style>{OVER}</style>
         {ended && seen && (
+          <AfterShow ms={4500}>
           <div className="absolute inset-0 z-[70]" style={{ touchAction: "none" }}>
             <RowEnd again={ended.back} against={against} tells={tells} won={ended.won} lost={ended.lost} best={ended.best} onNext={onNext} onLeave={onDone} />
           </div>
+          </AfterShow>
         )}
       </>
     );

@@ -3,6 +3,8 @@
  * Win and the next team's two come; lose and the row is over. The number to beat is wins in a row. Behind its own switch, off.
  * Kept on this phone: his mate, the row and his best. A game is not kept: leaving in the middle is a loss.
  */
+import { AfterShow } from "@/components/rebuild/nba/gameday/after-show";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
@@ -45,7 +47,7 @@ export function CagePairs({ me, onDone }: { me: PPlayer | null; onDone: () => vo
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     if (!ended) return setSeen(false);
-    const id = setTimeout(() => setSeen(true), LAST_LOOK);
+    const id = setTimeout(() => setSeen(true), arcadeOn() ? 0 : LAST_LOOK); // (new look: AfterShow waits, and a tap skips)
     return () => clearTimeout(id);
   }, [ended]);
   const count = useCallback((score: readonly [number, number] | null) => {
@@ -152,6 +154,7 @@ export function CagePairs({ me, onDone }: { me: PPlayer | null; onDone: () => vo
           <>
             <style>{OVER}</style>
             {ended && seen && (
+              <AfterShow ms={4500}>
               <div role="dialog" aria-label={ended.won ? "You won" : "You lost"} className="absolute inset-0 z-[70] flex items-center justify-center bg-background/80 p-4" style={{ touchAction: "none" }}>
                 <div className="w-[min(420px,92%)] rounded-2xl border border-border bg-background p-5 text-center">
                   <p className="font-display text-4xl leading-none">{ended.won ? "You won" : "You lost"}</p>
@@ -172,6 +175,7 @@ export function CagePairs({ me, onDone }: { me: PPlayer | null; onDone: () => vo
                   </button>
                 </div>
               </div>
+              </AfterShow>
             )}
           </>
         ) : asking ? (

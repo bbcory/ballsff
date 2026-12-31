@@ -2,6 +2,7 @@
  * Park in the app, its first door: three on three against the computer's teams. Only where the arcade look is on (the site admin), from
  * Gameday's basketball page. The menu, the courts and playing with friends come in its place later (BB Players/PARK.md).
  */
+import { AfterShow } from "@/components/rebuild/nba/gameday/after-show";
 import { cityInvited } from "@/lib/city/friends-invite";
 import { CITY_FRIENDS } from "@/lib/park/net/city-friends-switch";
 import { invited } from "@/lib/park/net/invite";
@@ -647,7 +648,7 @@ function Hud({
   const over = game.over;
   useEffect(() => {
     if (!over) return setEnded(false);
-    const id = setTimeout(() => setEnded(true), LAST_LOOK);
+    const id = setTimeout(() => setEnded(true), arcadeOn() ? 0 : LAST_LOOK); // (new look: AfterShow waits, and a tap skips)
     return () => clearTimeout(id);
   }, [over, game]);
 
@@ -678,6 +679,7 @@ function Hud({
         {/* (Nothing is left to press on the court.) */}
         <style>{OVER}</style>
         {ended && (
+          <AfterShow ms={4500}>
           <End
             foe={foe}
             row={row}
@@ -686,6 +688,7 @@ function Hud({
             onNext={onNext}
             onTeams={onTeams}
           />
+          </AfterShow>
         )}
       </>
     );

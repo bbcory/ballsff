@@ -7,6 +7,7 @@
  * The screen only passes thumbs to the game (lib/rebuild/nba/play/sim.ts) and draws what it says. Nothing here
  * decides a make or a miss.
  */
+import { AfterShow } from "./after-show";
 import { hoopTips, LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { called, theTeams } from "@/lib/rebuild/called";
 import { bigOn, canPost, sealed } from "@/lib/rebuild/nba/play/bigman";
@@ -923,7 +924,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         say({ id: ev.n, text: `FOUL · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "ft") {
         say({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== (sideRef.current === 1) });
-      } else if (ev.k === "period") {
+      } else if (ev.k === "period" && !(arcadeOn() && s.phase === "final")) { // (no banner over the winners at the last horn)
         say({ id: ev.n, text: ev.q > 4 ? "END OF OVERTIME" : ev.q === 4 ? "END OF REGULATION" : `END OF Q${ev.q}`, good: true });
       } else if (ev.k === "final" && !onlineRef.current?.quiet) {
         const f = onlineRef.current ? onlineRef.current.final() : s.final();
@@ -959,7 +960,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       const box = root.current;
       if (!s || !box) return;
       const c = court.current;
-      const w = box.clientWidth;
+      const w = host.current?.clientWidth || box.clientWidth; // (narrower beside the last card: after-show.tsx)
       const h = box.clientHeight;
       const o = onlineRef.current;
       // Whatever moved the screen around, the court being drawn is the one on it.
@@ -1383,7 +1384,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       </>
     }>
       <div ref={root} data-opening={intro.on || apart || undefined} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true), intro.touched())} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
-        <div ref={host} data-opening-layer="" className="absolute inset-0" />
+        <div ref={host} data-opening-layer="" data-court-host="" className="absolute inset-0" />
         {intro.layer}
         {/* Career, on the bench or with the ball dead: nothing of the game's own buttons and boards is on the screen. */}
         {apart && !intro.on && <style>{"[data-opening] > :not(canvas):not([data-opening-layer]) { visibility: hidden }"}</style>}
@@ -1792,6 +1793,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </div>
         )}
         {final && kits && (
+          <AfterShow>
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/85 p-4 backdrop-blur-sm">
             <div className="w-[min(520px,94%)] rounded-2xl border border-border bg-background p-4">
               <div className={`text-center ${small("text-[11px]")} font-semibold text-muted-foreground`}>Final{final.ot ? ` · ${final.ot === 1 ? "overtime" : `${final.ot} overtimes`}` : ""}</div>
@@ -1824,6 +1826,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               </div>
             </div>
           </div>
+          </AfterShow>
         )}
       </div>
     </GameScreen>

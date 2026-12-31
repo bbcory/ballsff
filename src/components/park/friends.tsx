@@ -5,6 +5,7 @@
  *
  * `makeWire` is how the phones reach each other: the app's realtime service in the app, a stand-in on test pages.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { cameByLink, takeInvite } from "@/lib/park/net/invite";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
@@ -598,7 +599,7 @@ function FriendsHud({
   // The game is over: the last play can be seen for a moment, then everybody is back together on the card after it.
   useEffect(() => {
     if (!over) return;
-    const id = window.setTimeout(onDone, 2500);
+    const id = window.setTimeout(onDone, arcadeOn() ? 5000 : 2500); // (new look: long enough for the winners to finish; the button still leaves at once)
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);
