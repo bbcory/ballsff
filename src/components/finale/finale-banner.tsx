@@ -3,6 +3,7 @@
  * title game, and a one-time pop when someone opens the app with an Awards
  * Night they haven't watched.
  */
+import { useOnePopup } from "@/components/use-one-popup";
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -56,7 +57,8 @@ export function SeasonFinalePrompt() {
   }, []);
   const quiet = /^\/(awards-night|wrapped|login|live-draft|draft|mock-room)/.test(path);
   const f = (q.data ?? []).find((x) => !x.awardsSeen && Date.now() - Date.parse(x.finalizedAt) < 21 * DAY && !dismissed.includes(`${x.leagueId}:${x.season}`));
-  if (!f || quiet) return null;
+  const mine = useOnePopup("awards", Boolean(f) && !quiet);
+  if (!f || quiet || !mine) return null;
   const close = () => {
     const next = [...dismissed, `${f.leagueId}:${f.season}`].slice(-30);
     setDismissed(next);

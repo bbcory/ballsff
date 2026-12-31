@@ -8,6 +8,7 @@
  * quiet screens (drafts, sign-in). The admin can preview it while Rebuild is
  * still hidden.
  */
+import { useOnePopup } from "@/components/use-one-popup";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -128,7 +129,8 @@ export function RebuildLaunchPopup() {
   }, []);
 
   const auto = Boolean(user) && isPublic && !hidden && rebuildLaunchShowsOn(pathname);
-  const show = forced || auto;
+  const mine = useOnePopup("gameday", auto);
+  const show = forced || (auto && mine);
   useEffect(() => {
     if (show) haptic("success");
   }, [show]);

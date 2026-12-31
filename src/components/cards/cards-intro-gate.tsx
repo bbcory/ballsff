@@ -1,3 +1,4 @@
+import { useOnePopup } from "@/components/use-one-popup";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -30,7 +31,8 @@ export function CardsIntroGate() {
   }, []);
 
   const auto = Boolean(user) && !QUIET.some((r) => r.test(path)) && !localSeen && intro.data && !intro.data.seen;
-  if (!wanted && !auto) return null;
+  const mine = useOnePopup("cards", Boolean(auto));
+  if (!wanted && !(auto && mine)) return null;
   return (
     <Suspense fallback={null}>
       <CardsIntroDialog initiallyOpen={wanted} />

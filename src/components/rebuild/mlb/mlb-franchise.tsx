@@ -71,7 +71,7 @@ export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSe
 
   return (
     <RebuildShell title={team.n} subtitle={`${save.season} · ${whenOf(save)}`} team={{ c: team.c, c2: team.c2 } as never} bottom={bottom} focus noGame={save.phase !== "season" && save.phase !== "post"}>
-      {!managing && mlbWaiting(save) && <GameWaiting coaches="bench coach" onGo={() => go({ call: "full" })} onFinish={() => update((s) => void finishManaged(s))} />}
+      {!managing && mlbWaiting(save) && <GameWaiting coaches="bench coach" since={save.updated} onGo={() => go({ call: "full" })} onFinish={() => update((s) => void finishManaged(s))} />}
       <div className="mb" data-v={version}>
         {tab === "hub" && <MlbHome save={save} update={update} work={work} roll={roll} busy={busy} openPlayer={openPlayer} openGame={openGame} go={(n) => go({ ...n })} manage={manage} />}
         {tab === "team" && <TeamTab save={save} view={TEAM_VIEWS.includes(v as TeamView) ? (v as TeamView) : "lineup"} setView={(x) => go({ view: x }, true)} update={update} openPlayer={openPlayer} />}

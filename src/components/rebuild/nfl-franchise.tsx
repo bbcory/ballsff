@@ -111,7 +111,7 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
         {search.tab === "draft" && <DraftTab save={save} update={update} work={work} busy={busy} openPlayer={openPlayer} />}
         {search.tab === "league" && <LeagueTab save={save} view={leagueView} setView={(v) => go({ view: v }, true)} update={update} openGame={openGame} openPlayer={openPlayer} openTeam={openTeam} />}
       </div>
-      {waits && <GameWaiting coaches="coordinators" onGo={() => go({ call: waits })} onFinish={() => update((s) => void finishCall(s))} />}
+      {waits && <GameWaiting coaches="coordinators" since={save.updated} onGo={() => go({ call: waits })} onFinish={() => update((s) => void finishCall(s))} />}
       <NflTeamSheet save={save} t={club} onClose={() => go({ player: undefined }, true)} openPlayer={openPlayer} />
       <PlayerSheet save={save} id={club === undefined ? search.player : undefined} onClose={() => go({ player: fromClub }, true)} update={update} goTrade={(d) => go({ tab: "office", view: "trade", deal: d, player: undefined })} />
       <BoxScoreSheet save={save} id={search.game} onClose={() => go({ game: undefined }, true)} openPlayer={openPlayer} onWatch={(id) => go({ game: undefined, watch: id })} />

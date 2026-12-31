@@ -1,5 +1,6 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { longAgo, noteSeen, STALE_GAME } from "@/lib/back-after";
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
@@ -112,6 +113,13 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const arcade = useArcade();
   const { state, open, again } = useCareer(sport, slot);
   useFirsts(open?.save);
+  /** When he was last here, and what was waiting then: taken once, before this visit writes anything. */
+  const [was, setWas] = useState<number | null>(null);
+  useEffect(() => {
+    if (!open || was !== null) return;
+    setWas(open.save.updated);
+    noteSeen(`${sport}:${slot}`, open.save.story.queue.map((q) => q.id));
+  }, [open, was, sport, slot]);
   const [todo, setTodo] = useState<Todo | null>(null);
   const [after, setAfter] = useState<{ ask: GameAsk; result: GameResult; out: Out; fans?: number } | null>(null);
   const [ride, setRide] = useState<{ ask: GameAsk; message: RideMessage | undefined; open: () => void } | null>(null);
@@ -756,7 +764,14 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       )}
       {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} colors={colors} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
       {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} colors={colors} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity || (arcade && townOn(true)) ? { onCity: () => (setAfter(null), setReading(false), openCity()), fromCity } : {})} {...(arcade && nextGame ? { onNextGame: () => (setAfter(null), start(nextGame)) } : {})} />}
-      {cut && !game && (
+      {cut && !game && arcade && was !== null && longAgo(was, STALE_GAME) && (
+        <div className="rx-note fixed inset-x-3 top-[calc(4.5rem+var(--safe-top,0px))] z-40 flex items-center gap-2">
+          <p className="min-w-0 flex-1">{back ? "A game is still waiting." : "A game was cut off a while ago."}</p>
+          {back && <button type="button" onClick={() => void goBack(cut, back.ask)} className="min-h-11 px-2 font-bold">Go on</button>}
+          <button type="button" onClick={() => setCut(null)} className="min-h-11 px-2 text-muted-foreground">Hide</button>
+        </div>
+      )}
+      {cut && !game && !(arcade && was !== null && longAgo(was, STALE_GAME)) && (
         <div className="rx-sheet-back" role="dialog" aria-label={back ? "Your game is waiting" : "Your game was cut off"}>
           <div className="rx-sheet">
             <h2 className="font-display text-[1.7rem] leading-none">{back ? "Your game is waiting" : "Your game was cut off"}</h2>

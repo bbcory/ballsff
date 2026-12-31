@@ -3,6 +3,7 @@
  * bracket or pick'em going, and a one-time pop for featured events (college
  * football bowls/CFP, March Madness) when you haven't filled one out.
  */
+import { useOnePopup } from "@/components/use-one-popup";
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -34,7 +35,8 @@ export function BracketPrompt() {
   const today = new Date().toISOString().slice(0, 10);
   const quiet = /^\/(brackets|login|live-draft|draft|mock-room|awards-night|wrapped|onboarding)/.test(path);
   const ev = (q.data ?? []).find((e) => e.promo && e.status === "open" && !e.mine?.complete && (!e.lockAt || Date.parse(e.lockAt) > Date.now()) && seen[e.slug] !== today);
-  if (!ev || quiet) return null;
+  const mine = useOnePopup("bracket", Boolean(ev) && !quiet);
+  if (!ev || quiet || !mine) return null;
   const close = () => {
     const next = { ...seen, [ev.slug]: today };
     setSeen(next);

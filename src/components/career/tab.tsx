@@ -1,4 +1,5 @@
 /** Career's front door: your careers in each sport, or starting one. Admin only while it's being built (lib/career/access.ts). */
+import { newSince, seenAt } from "@/lib/back-after";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -135,7 +136,7 @@ export function CareerTab() {
                 {c.line && !arcade ? `, ${c.line}` : ""}
               </span>
             </button>
-            {c.waiting > 0 && <i className="cr-card-new">{c.waiting} new</i>}
+            {(arcade ? newSince(c, seenAt(`${sport}:${c.slot}`)) : c.waiting) > 0 && <i className="cr-card-new">{arcade ? newSince(c, seenAt(`${sport}:${c.slot}`)) : c.waiting} new</i>}
             <button type="button" aria-label={`More for ${c.name}`} onClick={() => setMenu(c)} className="rx-round rx-save-more">
               <Ellipsis className="h-5 w-5" aria-hidden />
             </button>

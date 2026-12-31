@@ -1,3 +1,4 @@
+import { useOnePopup } from "@/components/use-one-popup";
 import { useEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { X } from "lucide-react";
@@ -40,7 +41,8 @@ export function WhatsNewPopup() {
     // re-check when returning to a main screen
   }, [user, quiet, path]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!note || !user || quiet) return null;
+  const mine = useOnePopup("whatsNew", Boolean(note && user) && !quiet);
+  if (!note || !user || quiet || !mine) return null;
 
   const dismiss = () => {
     const seen = localSeen(); seen.add(note.id);
