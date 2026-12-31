@@ -49,7 +49,8 @@ export function blockedBall(t: number, foot: readonly [number, number, number], 
     }
     far += (v / 2.5) * (1 - Math.exp(-2.5 * left));
   }
-  return [hand[0] + far * 0.35, hand[1] - far, z];
+  // (Well to the side: straight back it rolled through the kicker and the man who held it for him.)
+  return [hand[0] + far * 0.8, hand[1] - far * 0.72, z];
 }
 
 /** Their end man on the side it falls to comes round the line and has it in his hands this long after the foot (seconds); from then on the screen stays for `HAS_IT` more. */

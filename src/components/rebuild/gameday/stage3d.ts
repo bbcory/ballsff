@@ -6286,9 +6286,10 @@ export class Stage {
     // (He stops an arm's length short of it.)
     const at = comesFor(t, got.from, [x + ((got.from[0] - x) / d) * 0.6, y + ((got.from[1] - y) / d) * 0.6]);
     Object.assign(e, at, { pose: "run", dir: at.vx || at.vy ? Math.atan2(at.vx, at.vy) : e.dir });
-    if (got.took || t < PICKED_AT - FALL_ON) return;
-    got.took = true;
-    r.take("ctReachIn", "hands", false, false);
+    if (t < PICKED_AT - FALL_ON) return;
+    if (!got.took) (got.took = true), r.take("ctReachIn", "hands", false, false);
+    // (As with a ball fallen on: he reaches, and then it is his and goes under his arm.)
+    if (t < PICKED_AT + 0.05) r.grab = { kind: "hands", t: t < PICKED_AT ? t - PICKED_AT : 0.001 };
   }
   /** The ball until the foot is on it. */
   private beforeFoot(dt: number, kicker: Rig) {
@@ -6314,7 +6315,8 @@ export class Stage {
       this.ball.rotation.set(this.spin * 0.35, kicker.root.rotation.y, 0.5);
       // (The last bit of the way it comes up into his hands, and there it stays.)
       const his = got.took ? this.rigs.get(PICKER) : undefined;
-      if (his) this.ball.position.lerp(his.hands, smooth((h.t - FOOT_AT - PICKED_AT) / 0.16 + 1));
+      const has_ = h.t - FOOT_AT - PICKED_AT;
+      if (his) this.ball.position.lerp(his.hands, smooth(has_ / 0.16 + 1)).lerp(his.hand, smooth((has_ - 0.1) / 0.3));
       return;
     }
     const now = ballBefore(h.kick, Math.min(h.t, FOOT_AT), { ball: h.ball, center: h.center, tall: kicker.tall, ...(this.tallOf("H") ? { holder: this.tallOf("H") } : {}) });
