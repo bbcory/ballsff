@@ -271,7 +271,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     if (!bare) continue;
     const e = (s > 0 ? pose.right : (pose.left ?? pose.right)).elbow;
     const vest = head === "big" || head === "back";
-    hem(new THREE.Vector3(s * 0.94, sh, pose.lean * 0.82), new THREE.Vector3(s * e[0], e[1] - pose.drop, e[2] + (e[1] > 4 ? pose.lean * 0.5 : 0)), vest ? 0.28 : 0.92, vest ? 0.385 : 0.33, vest ? 0.3 : 0.4, 0, 2 * s);
+    if (!vest) hem(new THREE.Vector3(s * 0.94, sh, pose.lean * 0.82), new THREE.Vector3(s * e[0], e[1] - pose.drop, e[2] + (e[1] > 4 ? pose.lean * 0.5 : 0)), 0.92, 0.33, 0.4, 0, 2 * s);
   }
   // A bag at the hip, its strap across him: the same ones have one when they come near.
   if (dress.bag && !(as in STEPS && as !== "walk")) {
