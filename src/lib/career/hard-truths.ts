@@ -82,9 +82,10 @@ export function judge(st: Standing, quiet: boolean, proSeasons: number, tied: bo
     return { st: rest, verdict: "safe" };
   }
   const n = (st.quiet ?? 0) + 1;
-  if (st.looked && n >= 3 && proSeasons >= 4 && !tied) {
+  // (Not before his sixth season, and after being let go once he gets longer before the next time.)
+  if (st.looked && n >= (st.outs ? 4 : 3) && proSeasons >= 6 && !tied) {
     const { looked: _l, ...rest } = st;
-    return { st: { ...rest, quiet: 1, outs: (st.outs ?? 0) + 1, gone: true }, verdict: "out" };
+    return { st: { ...rest, quiet: 0, outs: (st.outs ?? 0) + 1, gone: true }, verdict: "out" };
   }
   if (!st.looked && n >= 2 && proSeasons >= 3) return { st: { ...st, quiet: n, looked: true }, verdict: "warn" };
   return { st: { ...st, quiet: n }, verdict: "safe" };
@@ -92,7 +93,8 @@ export function judge(st: Standing, quiet: boolean, proSeasons: number, tied: bo
 
 /** Whether anybody gives him a way back. The first time somebody always does; after that it is not sure. `u` is a seeded 0 to 1. */
 export function wayBack(outs: number, age: number, ovr: number, u: number): boolean {
-  if (outs <= 1) return true;
+  // (Once for sure, and a second time too while he is young.)
+  if (outs <= 1 || (outs === 2 && age < 30)) return true;
   return u < Math.min(0.85, Math.max(0.1, 0.55 + (ovr - 72) / 14 - (outs - 2) * 0.15 - (age >= 30 ? 0.15 : 0)));
 }
 
