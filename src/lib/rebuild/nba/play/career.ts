@@ -88,6 +88,12 @@ export function strengthGuess(pl: Pick<PPlayer, "ht" | "wt" | "a">): number {
  * hand in one game, how free he has to be anywhere before anybody forces it to him. (Loose numbers: the counts try others.)
  */
 export const FEED = { near: 10, room: 0.1, cap: 10, hot: 0.4 };
+/**
+ * The harder trial's help from the weak side: with a big man inside `near` feet of the rim, a second defender stands `off` feet in front
+ * of him on the rim's side (as far of the way there as the other team is good). `shut`: nobody forces it to him past that second body,
+ * which counts from `seen` feet away.
+ */
+export const WALL = { on: true, near: 14, off: 2.2, shut: true, seen: 4.5 };
 export interface CareerRules {
   /** His team (0 home, 1 away) and his id on its roster. */
   team: 0 | 1;

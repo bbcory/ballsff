@@ -11,7 +11,7 @@ import { proAsk } from "../world/pro";
 import { asLeague, overall } from "../world/ratings";
 import { rosterOf } from "@/lib/rebuild/nba/save";
 import { CareerGame, HARDER } from "./game";
-import { FEED } from "@/lib/rebuild/nba/play/career";
+import { FEED, WALL } from "@/lib/rebuild/nba/play/career";
 import { Thumb } from "./thumb";
 type A = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const E = process.env, GAMES = Number(E["GAMES"] ?? 12), RATE = (E["RATE"] ?? "60,75,90").split(",").map(Number), WHO = (E["WHO"] ?? "C").split(","), FOES = (E["FOES"] ?? "weak,middle,strong").split(","), LEVELS = (E["LEVELS"] ?? "hs,college,pro").split(",") as Level[], SKILL = Number(E["SKILL"] ?? 0.7);
@@ -26,8 +26,8 @@ const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.lengt
 it("why the school center scores", () => {
   forceArcade(true);
   const k = testKit();
-  for (const pos of ["C", "PG"]) for (const [name, hard, cap, hot, room] of [["off", false, 10, 0.4, 0.1], ["trial", true, 10, 0.4, 0.1]] as [string, boolean, number, number, number][]) for (const rate of [90]) for (const foe of ["weak", "middle", "strong"]) {
-    HARDER.on = hard; Object.assign(FEED, { cap, hot, room });
+  for (const pos of ["C"]) for (const [name, hard, cap, hot, room, wall, shut] of [["off", false, 10, 0.4, 0.1, false, false], ["trial", true, 10, 0.4, 0.1, false, false], ["wall", true, 10, 0.4, 0.1, true, false], ["wallshut", true, 10, 0.4, 0.1, true, true], ["all", true, 6, 0.4, 0.3, true, true]] as [string, boolean, number, number, number, boolean, boolean][]) for (const rate of [90]) for (const foe of ["weak", "middle", "strong"]) {
+    HARDER.on = hard; Object.assign(FEED, { cap, hot, room }); Object.assign(WALL, { on: wall, shut });
     const s0 = begin(k, { pos: pos as A, build: 1, up: 6 }); let all = 0;
     const s = structuredClone(s0) as A, w = s.world, p = at(s.player, rate), by: Record<string, number[]> = {}, t: Record<string, number> = { pts: 0, ft: 0, sec: 0, putback: 0, lob: 0, catch: 0, self: 0, near: 0, crowd: 0, shots: 0, open: 0, orb: 0, dist: 0 };
     for (let g = 0; g < 12; g++) {

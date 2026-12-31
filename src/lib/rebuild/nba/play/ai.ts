@@ -6,6 +6,7 @@
  * does (cpuOffense), and team defense (defend). A person's own player is never moved from here, and the computer
  * shoots with no timing bonus or penalty, so hands-off is exactly the rating.
  */
+import { WALL } from "./career";
 import { bigOn } from "./bigman";
 import { worthOf } from "@/lib/park/game/rules";
 import { headsOff } from "./ahead";
@@ -423,6 +424,19 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       }
     }
   }
+  // Harder trial: help from the weak side. A second body between a big man and the rim, there before the pass is.
+  let wall: Ent | null = null;
+  if (WALL.on && post && person && rimDist(person.x, person.y) < WALL.near) {
+    let best = 1e9;
+    for (const d of ds) {
+      const r = rimDist(d.x, d.y);
+      if (d.man !== person.i && d !== doubler && d.man !== h.i && d.stun <= 0 && r < best) {
+        best = r;
+        wall = d;
+      }
+    }
+    if (wall) crowder = null;
+  }
   for (let k = 0; k < ds.length; k++) {
     const d = ds[k]!;
     // A person's defender is played for him until he steers; his buttons are always his own.
@@ -432,7 +446,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
     const hands = auto && !(mine && sim.arc);
     // Caught watching: he does what he was already doing for a beat.
     // (Nor does the man on him lose him for a beat when they are all watching him.)
-    if (d.late > 0 && auto && !(deny > 0.5 && person && d.man === person.i) && d !== helper && !(shooter && shooter.man === d.i)) continue;
+    if (d.late > 0 && auto && !(deny > 0.5 && person && d.man === person.i) && d !== helper && d !== wall && !(shooter && shooter.man === d.i)) continue;
     const m: Ent | null = cover === "zone" ? (d === zoneOn ? h : null) : (sim.ents[d.man] ?? null);
     if (cover === "zone" && d !== zoneOn) {
       const z = ZONE[k] ?? ZONE[4]!;
@@ -492,6 +506,11 @@ export function defend(sim: HoopSim, side: 0 | 1) {
         d.tx += (x - d.tx) * deny;
         d.ty += (y - d.ty) * deny;
       }
+    }
+    if (d === wall && person) {
+      const r = rimDist(person.x, person.y) || 1;
+      d.tx += (person.x + ((CT.rimX - person.x) / r) * Math.min(WALL.off, r * 0.7) - d.tx) * tough;
+      d.ty += (person.y + ((CT.rimY - person.y) / r) * Math.min(WALL.off, r * 0.7) - d.ty) * tough;
     }
     if (d === crowder && person) {
       d.tx += (person.x - d.tx) * 0.6 * tough;
