@@ -28,12 +28,15 @@ describe("a passer's way up", () => {
   it("in the pros a weak passer is rushed less and a strong one more, and covered better", () => {
     const at = (v: number) => {
       const a = ask("QB", "pro"), p = { ...a.player, now: { ...a.player.now, thp: v, ths: v, thm: v, thd: v, awr: v } } as GameAsk["player"], was = onScale({ ...a, player: p }), now = onScale({ ...a, player: p }, true);
-      return { ovr: was.me.ovr, rush: sum(now.ask.them.roster, ["EDGE", "IDL"], "prp") - sum(was.ask.them.roster, ["EDGE", "IDL"], "prp"), cover: sum(now.ask.them.roster, ["CB", "S"], "man") - sum(was.ask.them.roster, ["CB", "S"], "man"), arm: now.me.a.thp! - was.me.a.thp! };
+      return { ovr: was.me.ovr, rush: sum(now.ask.them.roster, ["EDGE", "IDL"], "prp") - sum(was.ask.them.roster, ["EDGE", "IDL"], "prp"), hands: sum(now.ask.them.roster, ["CB", "S"], "bsk") - sum(was.ask.them.roster, ["CB", "S"], "bsk"), tackle: sum(now.ask.them.roster, ["CB", "S", "LB"], "tak") - sum(was.ask.them.roster, ["CB", "S", "LB"], "tak"), cover: sum(now.ask.them.roster, ["CB", "S"], "man") - sum(was.ask.them.roster, ["CB", "S"], "man"), arm: now.me.a.thp! - was.me.a.thp! };
     };
     const [low, high] = [at(55), at(97)];
     expect(low.rush).toBeLessThan(0);
     expect(high.rush).toBeGreaterThan(low.rush);
     expect(high.cover).toBeGreaterThan(low.cover);
+    expect(low.hands).toBeLessThan(0);
+    expect(low.tackle).toBe(0);
+    expect(high.tackle).toBeGreaterThan(0);
     expect([low.arm, high.arm]).toEqual([0, 0]);
   });
   it("a new game in the new look has it, the old look doesn't", () => {
