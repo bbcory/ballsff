@@ -40,7 +40,7 @@ describe("two phones with the passing rule on", () => {
       const guest = t.phone(1)!;
       expect(host.g.sim.opts.passAim).toBe(true);
       stand(host, 1);
-      guest.stick(...way);
+      guest.stick(way[0], way[1]);
       const run = vi.spyOn(host.g.sim, "step").mockImplementation(() => void host.g.sim.n++);
       wait(40);
       const copy = guest.copy as SquadCopy;
