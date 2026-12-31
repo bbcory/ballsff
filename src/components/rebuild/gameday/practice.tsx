@@ -6,6 +6,7 @@
  */
 import { GameScreen } from "./sideways";
 import { ResultBanner } from "./banner";
+import { saidLow, TouchdownStrip } from "./td-strip";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { freshSeed, makeRng } from "@/lib/games/rng";
@@ -257,6 +258,13 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
               <MotionTell sim={sim} />
               {!tray && look !== "any" && <span className="jp-chip">They&apos;re in {LOOK_NAME[shown].toLowerCase()}</span>}
             </div>
+          ) : phase === "done" && r && saidLow(r) ? (
+            <TouchdownStrip r={r} def={onD}>
+              <span className="jp-chip">
+                {result?.who ? `${lastName(result.who)} · ` : ""}
+                {r.note}
+              </span>
+            </TouchdownStrip>
           ) : phase === "done" && r ? (
             <div className="mt-3 flex flex-col items-center gap-1">
               <ResultBanner r={r} def={onD} tail={[result?.mine ? "Your play" : "", result?.who ? lastName(result.who) : "", r.note].filter(Boolean).join(" · ")} />

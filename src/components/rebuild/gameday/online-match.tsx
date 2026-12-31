@@ -35,7 +35,8 @@ import { PlayField, type FieldPhase } from "./play-field";
 import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED } from "./call-sheet";
 import { nextDefRole, takeRole } from "./calls";
 import { DefenseBar, LineBar, MotionTell, type Tray } from "./line-bar";
-import { ResultBanner } from "./banner";
+import { ResultBanner, tryWord } from "./banner";
+import { saidLow, TouchdownStrip } from "./td-strip";
 import { winBurst } from "./final";
 import { sfx } from "./sound";
 import { TeamMark } from "@/components/rebuild/kit";
@@ -627,6 +628,11 @@ export function OnlineMatch({
                 </button>
               )}
             </div>
+          ) : stage === "result" && last && saidLow(last.r) ? (
+            <TouchdownStrip r={last.r} def={last.def} word={last.two ? tryWord(last.r) : undefined}>
+              {last.mine && <span className="jp-first-down">Your play</span>}
+              {!last.two && <span className="jp-chip">{last.r.note}</span>}
+            </TouchdownStrip>
           ) : stage === "result" && last ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               <ResultBanner r={last.r} def={last.def} two={last.two} tail={[last.mine ? "Your play" : "", last.two && last.r.td ? "" : last.r.note].filter(Boolean).join(" · ")} />

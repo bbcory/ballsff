@@ -7,7 +7,7 @@ import { bannerTone, headlineOf } from "./practice";
 export { isBigPlay };
 
 /** How a two-point try came out. */
-const tryWord = (r: PlayResult) => (r.defTd ? "Two the other way" : r.td ? "Two points" : "No good");
+export const tryWord = (r: PlayResult) => (r.defTd ? "Two the other way" : r.td ? "Two points" : "No good");
 
 export function ResultBanner({ r, def, first, two, tail }: { /** New look: what else the one line says (who, how). */ tail?: string | undefined; /** This down was a try for two. */ two?: boolean | undefined; r: PlayResult; def?: boolean | undefined; /** The play moved the chains. */ first?: boolean | undefined }) {
   const big = isBigPlay(r) || !!two;
