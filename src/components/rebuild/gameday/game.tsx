@@ -12,6 +12,7 @@
  */
 import { footHalf } from "./half";
 import { HalfCard } from "./half-card";
+import { drillLine } from "@/lib/rebuild/drill";
 import { called as shownName, theTeams } from "@/lib/rebuild/called";
 import { FourthBackdrop } from "./fourth-backdrop";
 import { GameScreen } from "./sideways";
@@ -357,10 +358,11 @@ export function JumpInGame({
         mySide={mySide}
         players={save.players}
         sound={prefs.sound}
+        note={g.drill ? drillLine(game, mySide) : undefined}
         actions={
           exhibition
             ? [
-                { label: "Play again", onClick: exhibition.onAgain, primary: true },
+                { label: g.drill ? "Again" : "Play again", onClick: exhibition.onAgain, primary: true },
                 { label: "Done", onClick: onClose },
               ]
             : [

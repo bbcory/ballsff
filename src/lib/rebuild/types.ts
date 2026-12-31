@@ -243,6 +243,8 @@ export interface ScheduledGame {
   hs?: number;
   as?: number;
   ot?: boolean;
+  /** The two-minute drill (drill.ts): starts late and ends with his drive. Only on a throwaway save. */
+  drill?: 1;
   /** Played for real before the save began (box score not available). */
   real?: boolean;
   /** Playoff round: 1 Wild Card, 2 Divisional, 3 Conference, 4 Super Bowl. */

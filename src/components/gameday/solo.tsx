@@ -1,12 +1,15 @@
 /** Gameday without another person: a game against the computer, practice, how to play and your controls. */
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { JumpInExhibition } from "@/components/rebuild/gameday/exhibition";
+import { JumpInGame } from "@/components/rebuild/gameday/game";
 import { HowToPlay } from "@/components/rebuild/gameday/how-to-play";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpSettings, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { NbaPractice } from "@/components/rebuild/nba/gameday/practice";
 import { HoopSettings, useHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { drillSave } from "@/lib/rebuild/drill";
+import { randomOpponent } from "@/lib/rebuild/exhibition";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { newSave } from "@/lib/rebuild/season";
 import { loadPack } from "@/lib/rebuild/store";
@@ -71,14 +74,27 @@ export function Solo({ start, onClose, onPractice }: { start: Exclude<Start, { k
   if (start.sport === "nba") return start.kind === "cpu" ? <NbaPractice open="game" team={start.team} foe={start.foe} onClose={onClose} /> : <NbaPractice team={start.team} onClose={onClose} />;
   return <Ball start={start} onClose={onClose} />;
 }
-function Ball({ start, onClose }: { start: Extract<Start, { kind: "cpu" | "practice" }>; onClose: () => void }) {
+function Ball({ start, onClose }: { start: Extract<Start, { kind: "cpu" | "practice" | "drill" }>; onClose: () => void }) {
   const [pack, setPack] = useState<RebuildPack | null>(null);
   const [bad, setBad] = useState(false);
   const [tries, setTries] = useState(0);
   useEffect(() => void loadPack().then(setPack, () => setBad(true)), [tries]);
   const field = useMemo(() => (pack && start.kind === "practice" ? newSave(pack, start.team, 0, 7) : null), [pack, start]);
   if (!pack) return <Loading bad={bad} onClose={onClose} onRetry={arcadeOn() ? () => (setBad(false), setTries((n) => n + 1)) : undefined} />;
+  if (start.kind === "drill") return <Drill pack={pack} team={start.team} onClose={onClose} />;
   return field ? <JumpInPractice save={field} onClose={onClose} /> : <JumpInExhibition pack={pack} team={start.team} foe={start.kind === "cpu" ? start.foe : undefined} onClose={onClose} />;
+}
+/** The two-minute drill (lib/rebuild/drill.ts): one drive, then "Again" deals another. Nothing is kept. */
+function Drill({ pack, team, onClose }: { pack: RebuildPack; team: number; onClose: () => void }) {
+  const deal = () => {
+    const seed = (Math.random() * 2 ** 32) >>> 0;
+    return { seed, save: drillSave(pack, team, randomOpponent(pack, team, seed), seed) };
+  };
+  const [drive, setDrive] = useState(deal);
+  const live = useRef(drive.save);
+  live.current = drive.save;
+  const [, setTick] = useState(0);
+  return <JumpInGame key={drive.seed} save={live.current} update={(fn) => (fn(live.current), setTick((x) => x + 1))} onClose={onClose} openBox={onClose} exhibition={{ onAgain: () => setDrive(deal()) }} />;
 }
 /** The scroll for short screens: true = both looks, false = the new look only. */
 const EVERYBODY: boolean = true;

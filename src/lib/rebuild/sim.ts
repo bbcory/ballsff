@@ -258,6 +258,8 @@ export interface Question {
 export type Answer = string;
 
 export interface SimOptions {
+  /** Start the game late, mid-drive, and end it with that drive (the two-minute drill, drill.ts). Left out: a whole game. */
+  from?: { q: number; clock: number; yl: number; off: 0 | 1; score: [number, number]; timeouts: number } | undefined;
   /** Both coaches know the clock at the end of a half (coach-clock.ts). Left out: as before. */
   wise?: boolean | undefined;
   /** How each defense plays, home and away (play/style.ts). Left out: as before. */
@@ -655,6 +657,19 @@ class Game {
   start() {
     if (this.started) return;
     this.started = true;
+    const from = this.opts.from;
+    if (from) {
+      this.q = from.q;
+      this.clock = from.clock;
+      this.score = [...from.score];
+      // (The box score adds up: the earlier quarters as if they had been played.)
+      for (const i of [0, 1] as const) [this.team[i].pts, this.team[i].q] = [from.score[i], i === from.off ? [7, 3, from.score[i] - 10, 0] : [7, 7, from.score[i] - 14, 0]];
+      this.timeouts = [from.timeouts, from.timeouts];
+      this.twoMinWarned = from.clock <= 120;
+      this.newPossession(from.off, from.yl);
+      this.driveStartClock = from.clock;
+      return;
+    }
     this.receivedFirst = this.rng.next() < 0.5 ? 0 : 1;
     this.kickoff(this.receivedFirst === 0 ? 1 : 0);
   }
@@ -733,6 +748,11 @@ class Game {
   }
 
   endQuarter() {
+    if (this.opts.from) {
+      this.over = true;
+      this.log("end", 0, "End of game");
+      return;
+    }
     if (this.q === 2) {
       this.log("end", 0, "End of first half");
       this.q = 3;
@@ -785,6 +805,7 @@ class Game {
   }
 
   newPossession(team: 0 | 1, yl: number) {
+    if (this.opts.from && team !== this.opts.from.off) this.over = true;
     this.driveDef = null;
     if (this.ot) {
       this.otPossessions++;
@@ -797,6 +818,11 @@ class Game {
   }
 
   kickoff(kicking: 0 | 1) {
+    // (A drill is one drive: whatever would be kicked off ends it.)
+    if (this.opts.from) {
+      this.over = true;
+      return;
+    }
     // The kicking side may be asked (Jump In, late and behind): "deep", "onside+" (they kicked it themselves and got
     // it back), "onside-" (they didn't). No caller, or an answer of null, and the engine decides as it always has.
     const ka = this.ask("kick", kicking);
@@ -1614,6 +1640,10 @@ class Game {
     this.off = side;
     this.ran = null;
     this.spikeNext = false;
+    if (this.opts.from) {
+      this.over = true;
+      return;
+    }
     // Extra point or two.
     const lead = this.score[side] - this.score[side === 0 ? 1 : 0];
     if (this.opts.card) return this.oneOrTwo(side);
