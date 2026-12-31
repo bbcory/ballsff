@@ -55,7 +55,7 @@ export const SHOOT_FROM = 30;
 /** What everybody has to know before anything else is said, in this order. */
 const FIRST: readonly Lesson[] = ["attack", "pass", "cross"];
 /** The lesson for this very moment, or null. `mark` = who a tap would go to. (One a possession at the most: thumb-help.tsx.) */
-export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent | null): Lesson | null {
+export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent | null, /** Somebody's very first game (lib/rebuild/first-play.ts). */ opening = false): Lesson | null {
   // (Never with the ball in the air, nor in Park while it is being checked.)
   if (s.phase !== "live" || !role || s.ball.state !== "held" || s.park?.check) return null;
   const first = (...ks: (Lesson | false | null)[]) => (ks.find((k) => k && !knows(l, k)) || null) as Lesson | null;
@@ -72,6 +72,11 @@ export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent
     }
     // (Not while he has to take it back: SHOOT is something else then.)
     if (!knows(l, "shoot")) return role === "ball" && s.ball.holder === me.i && me.act === "idle" && s.park?.clear !== false ? "shoot" : null;
+  }
+  // His very first game: the stick, then SHOOT, and nothing else is said until he has done both.
+  if (opening && !alone && !s.park && !knows(l, "shoot")) {
+    if (!knows(l, "walk")) return "walk";
+    return role === "ball" && s.ball.holder === me.i && me.act === "idle" && rimDist(me.x, me.y) < SHOOT_FROM ? "shoot" : null;
   }
   // A game of five, somebody's first basketball here: the stick before anything (it is only seen once it is touched), and at his first trip on defense
   // one line about that, whatever attack lessons are left.

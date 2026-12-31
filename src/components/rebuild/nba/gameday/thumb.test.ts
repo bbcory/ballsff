@@ -257,6 +257,15 @@ describe("basketball's right thumb", () => {
     expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");
     expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1 }, null)).toBe("attack");
   });
+  it("his very first game: the stick, then SHOOT, and nothing else until he has done both", () => {
+    const s = game();
+    const me = s.ents[s.ctrl[0]]!;
+    [me.x, me.y, me.act] = [25, 28, "idle"];
+    expect(lessonFor(s, me, "ball", {}, null, true)).toBe("walk");
+    expect(lessonFor(s, me, "def", { walk: 1 }, null, true)).toBeNull();
+    expect(lessonFor(s, me, "ball", { walk: 1, attack: 1 }, null, true)).toBe("shoot");
+    expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1 }, null, true)).toBe("attack");
+  });
   it("Park, the first time he defends: stay in front of the man with the ball, once; then when STEAL gets it", () => {
     const s = game([false, true]);
     const h = s.ents[s.ball.holder]!;

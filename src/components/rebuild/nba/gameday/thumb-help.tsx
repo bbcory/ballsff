@@ -5,6 +5,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
 import { CALLED, glassTime, learn, LEFT, LESSON, lessonFor, readLearned, STAYS, TEACH, type Learned, type Lesson, goldSteal, sayOf } from "./teach";
+import { first } from "@/lib/rebuild/first-play";
 import type { Role } from "./thumb";
 
 interface Floor {
@@ -100,11 +101,11 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
           if (q.on === "guard" && t > q.until - TEACH.showMs + 2200) (stop(t, 0), (q.trip = ""));
           else if (q.on && !stays && (t > q.until || trip !== q.trip || b.state !== "held")) stop(t);
           // (SHOOT is only his while he has the ball; it is said again the next time. While he holds it stays: the bar is only there then.)
-          else if (q.on === "shoot" && b.state === "held" && !(b.holder === me.i && me.act !== "idle") && lessonFor(s, me, role, q.l, null) !== "shoot") (stop(t, 300), (q.trip = ""));
+          else if (q.on === "shoot" && b.state === "held" && !(b.holder === me.i && me.act !== "idle") && lessonFor(s, me, role, q.l, null, first.on) !== "shoot") (stop(t, 300), (q.trip = ""));
           // (Off the glass is there for a second and seldom: it doesn't wait its turn.)
           const glass = !q.on && role === "ball" && glassTime(s, me, q.l);
           if (!q.on && (glass || (t > q.rest && trip !== q.trip))) {
-            const k = glass ? "glass" : lessonFor(s, me, role, q.l, s.ents[q.who] ?? null);
+            const k = glass ? "glass" : lessonFor(s, me, role, q.l, s.ents[q.who] ?? null, first.on);
             if (k) {
               q.on = k;
               q.trip = trip;
