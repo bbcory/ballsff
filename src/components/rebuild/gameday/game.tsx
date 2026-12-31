@@ -122,6 +122,13 @@ export function JumpInGame({
   const [phase, setPhase] = useState<FieldPhase>("pre");
   /** After a down: the result banner and what happened before your next snap. */
   const [after, setAfter] = useState<{ r: PlayResult | null; who?: string | undefined; lines: string[]; def?: boolean; mine?: boolean } | null>(null);
+  /** After a kick of his own no card: he has seen how it came out. The next call is there at once, and what came since is a note over it. */
+  const [note, setNote] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 2200 + note.length * 700);
+    return () => clearTimeout(t);
+  }, [note]);
   const shownSim = useRef<PlaySim | null>(null);
 
   // Start (or resume) once.
@@ -259,7 +266,11 @@ export function JumpInGame({
     // Downs the coordinator called for you are listed play by play; the other team's drives are one line each.
     const mine = shown?.r ? [] : since.filter((p) => p.o === mySide && ["run", "pass", "inc", "sack", "int", "fum", "pen"].includes(p.k)).map((p) => p.txt);
     const lines = [...mine, ...sideline(save, sess, shown?.r ? since.slice(1) : since)];
-    if (shown?.r || lines.length) setAfter({ r: shown?.r ?? null, who: shown?.who, lines, def: !!shown?.def, mine: !!shown?.mine });
+    const kick = arcade && KICK_HAND.on && typeof a === "string" && /^(xp|fg|punt)/.test(a);
+    if (kick) {
+      const own = since.find((p) => p.o === mySide && ["xp", "xpx", "fg", "fgx", "punt"].includes(p.k))?.txt, news = lines.filter((l) => l !== own).slice(-3);
+      setNote(news.length ? news : null);
+    } else if (shown?.r || lines.length) setAfter({ r: shown?.r ?? null, who: shown?.who, lines, def: !!shown?.def, mine: !!shown?.mine });
     setTick((x) => x + 1);
   };
 
@@ -450,6 +461,15 @@ export function JumpInGame({
   const back = () => setSheet(fromLine ? null : "strip");
   return (
     <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+      {note && !after && (
+        <div role="status" className="pointer-events-none absolute inset-x-0 top-[calc(4.25rem+var(--safe-top,0px))] z-[65] flex justify-center px-6">
+          <div className="max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 px-3 py-2 text-left text-[13px] leading-5">
+            {note.map((l) => (
+              <div key={l}>{l}</div>
+            ))}
+          </div>
+        </div>
+      )}
       <PlayField
         sim={sim}
         // Which side you are comes from the play on the field, not the result card: after a simmed defensive down the
