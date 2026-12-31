@@ -150,9 +150,8 @@ export function StartScene({ info, lies = [false, true], back = false, onShown, 
         delete document.documentElement.dataset["gsHold"];
         mark("closed");
         if (back) onShown();
-        if (now.current.part === "gone") return;
-        // (Somebody who knows it: its turn has been under way since then, whatever keeps the page busy.)
-        if (now.current.part === "turning") return;
+        // (Somebody who knows it: its turn has been under way since then. And where the page was busy all the while, word of both comes at once, and of the turn first.)
+        if (now.current.part !== "in") return;
         now.current.since = performance.now();
         now.current.part = turns ? "turn" : "side";
         setPart(turns ? "turn" : "side");
