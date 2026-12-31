@@ -7,6 +7,8 @@ import type { PlayerView, Shot } from "./player3d-view";
 
 /** True while a game or a drill is up: the menus' player is taken down so the game has the phone's graphics to itself. */
 export const FiguresOff = createContext(false);
+/** True while a full screen lies over the menus' player: he stays, nothing of him is drawn. */
+export const FiguresStill = createContext(false);
 /** The last picture of him, by who he is: the next screen shows it until its own is lit, so he never goes dark in between. */
 const lastOf = new Map<string, string>();
 /**
@@ -54,6 +56,7 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
   slotNow.current = slot;
   const [before, setBefore] = useState(() => lastOf.get(slot) ?? null);
   const drag = useRef<number | null>(null);
+  const still = useContext(FiguresStill);
   const down = useRef<{ x: number; y: number; t: number } | null>(null);
   const gear = player.gear[outfit] ?? {};
   // Everything his looks depend on, so he's only rebuilt when one of them changes.
@@ -135,6 +138,10 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, key]);
   useEffect(() => view.current?.look(shot), [shot, state]);
+  useEffect(() => {
+    if (still) view.current?.halt();
+    else view.current?.goOn();
+  }, [still, state]);
   // Something about him changed: he turns once, so the change is seen from all sides.
   const seen = useRef(turn);
   useEffect(() => {

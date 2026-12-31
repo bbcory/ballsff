@@ -217,6 +217,16 @@ export class PlayerView {
     cancelAnimationFrame(this.raf);
     this.onDrawn = null;
   }
+  /** Something covers him: not one picture till `goOn`. Unlike `rest`, everything stays as it was. */
+  halt() {
+    cancelAnimationFrame(this.raf);
+  }
+  goOn() {
+    if (this.dead) return;
+    this.last = 0;
+    cancelAnimationFrame(this.raf);
+    this.raf = requestAnimationFrame(this.frame);
+  }
   /** On the next screen: the same man, in its frame, facing the front again. */
   wake() {
     if (this.dead) return;
