@@ -15,6 +15,7 @@ for (const how of ["sideways", "upright"] as const)
       try {
         const c = await b.newContext({ viewport: SIZES[how], hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
         await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
+        await c.addInitScript((off: boolean) => { const w = window as any; if (off) w.__LOOK = 0; w.LOOKS = []; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k: string, v: string) { if (k === "bb-field-look-2") w.LOOKS.push([performance.now(), String(v).slice(0, 40)]); return set.call(this, k, v); }; }, !!process.env["LOOK0"]);
         const p = await c.newPage(), errs: string[] = [];
         p.on("pageerror", (e: any) => errs.push(e.message.slice(0, 160)));
         await p.goto(`http://127.0.0.1:${port}/hits-way.html`, { timeout: 240000 });
@@ -53,6 +54,8 @@ for (const how of ["sideways", "upright"] as const)
         const when = (t: number) => (t < pull ? `${((pull - t) / 1000).toFixed(2)}s before pull` : t < release ? `IN THE PULL ${((t - pull) / 1000).toFixed(2)}s` : `release+${((t - release) / 1000).toFixed(2)}s`);
         console.log(`SUMMARY rel ${tag} long frames over 80 ms: ${F.filter(([, d]) => d > 80).map(([t, d]) => `${d.toFixed(0)}ms ${when(t - d)}`).join("; ") || "none"}; over 40 ms in the pull: ${F.filter(([t, d]) => d > 40 && t - d > pull && t < release).length}`);
         console.log(`SUMMARY rel ${tag} screen after release: ${SEEN.filter(([t]) => t > release).map(([t, s]) => `+${((t - release) / 1000).toFixed(2)}s {${s}}`).join("  ")}`);
+        const looks = (await p.evaluate(() => (window as any).LOOKS)) as [number, string][];
+        console.log(`SUMMARY rel ${tag} quality steps: ${looks.map(([t, v]) => `${v} ${when(t)}`).join("; ") || "none"}`);
         const shot = (x: string) => p.screenshot({ path: `${out}/${how}-${k.name}-${n}-${x}.png`, scale: "css", timeout: 90000 }).catch(() => undefined);
         await shot("call");
         // A few plays on: whatever carries the game forward is tapped, and each screen is kept.

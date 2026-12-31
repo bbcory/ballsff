@@ -15,6 +15,7 @@ jobs:
       matrix:
         include:
           - { kind: kick, version: frz, n: 1, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3, sha2: e33659c8b983a86299db283097330c68023a00bb }
+          - { kind: kick, version: rel, n: 1, sha: 6964d63c5807f641fcf35f414c2e0af015dfd6c3 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -217,7 +218,8 @@ jobs:
             mkdir -p app/scripts/film && cp tool/scripts/crash-rounds/fr/hits-way.* tool/scripts/crash-rounds/fr/talksp.* app/scripts/film/
             (cd app && git apply ../tool/scripts/crash-rounds/fr/play.config.diff && (bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film.log" 2>&1 &))
             for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5741/hits-way.html && break; sleep 2; done
-            PLAYS=1 bun tool/scripts/crash-rounds/kickrel.ts 5741 "$RUNNER_TEMP/shots/rel" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+            bun tool/scripts/crash-rounds/kickrel.ts 5741 "$RUNNER_TEMP/shots/rel" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+            LOOK0=1 bun tool/scripts/crash-rounds/kickrel.ts 5741 "$RUNNER_TEMP/shots/rel0" 2>&1 | sed "s/^SUMMARY /SUMMARY LOOK0 /" | tee -a "$RUNNER_TEMP/tour.log"
             pkill -f scripts/film/play.config.ts; exit 0
           fi
           if [ "${{ matrix.version }}" = fr ]; then
