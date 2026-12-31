@@ -10,6 +10,22 @@ import { kicksTaken, ringTime, tookKick, type KickKind } from "@/lib/rebuild/pla
 import { KickCard } from "./kick-words";
 import { localDelta, localXY } from "./sideways";
 
+/** How long the pull waits for the field (seconds). Slowed four times, a game opened right at a kick took up to eleven here. After this there won't be one: the pull all the same. */
+export const FIELD_WAIT = 30;
+/** Till the field is there. Nobody has to wait for it: the kicker can take this one. */
+export function FieldComing({ onSim }: { onSim: () => void }) {
+  return (
+    <>
+      <div role="status" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <span className="rounded-2xl bg-background/85 px-4 py-2 text-base font-semibold">Loading the field…</span>
+      </div>
+      <button type="button" onClick={onSim} className="absolute bottom-[calc(1rem+var(--safe-bottom,0px))] left-4 h-12 rounded-xl bg-background/85 px-5 text-sm font-semibold">
+        Sim it
+      </button>
+    </>
+  );
+}
+
 export function KickByHand({
   kind,
   title,

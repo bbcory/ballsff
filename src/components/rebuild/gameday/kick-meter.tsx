@@ -10,7 +10,7 @@ import { fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib/rebuild
 import { fieldGoal, handWindow, punt, rangeWord, RING, strike, type Pull, type Punt, type PuntKind } from "@/lib/rebuild/play/kick-hand";
 
 import type { Kit } from "./draw";
-import { KickByHand } from "./kick-by-hand";
+import { FIELD_WAIT, FieldComing, KickByHand } from "./kick-by-hand";
 import { BLOCK_CUT, blockedCam, kickCam, type KickShot } from "./kick-cam";
 import { hushKick, kickHeard, kickSounds } from "./audio/kicks";
 import { kickSet, type KickSet } from "./kick-set";
@@ -132,7 +132,7 @@ export function KickMeter({
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (there) return;
-    const t = setTimeout(() => setThere(true), 12_000), w = setTimeout(() => setSlow(true), 500);
+    const t = setTimeout(() => setThere(true), FIELD_WAIT * 1000), w = setTimeout(() => setSlow(true), 500);
     return () => (clearTimeout(t), clearTimeout(w));
   }, [there]);
   useEffect(() => {
@@ -337,11 +337,7 @@ export function KickMeter({
           <span className="animate-in zoom-in-75 fade-in rounded-2xl bg-background/85 px-5 py-2 font-display text-4xl duration-200">{call}</span>
         </div>
       )}
-      {byHand && !there && slow && step !== "done" && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span className="rounded-2xl bg-background/85 px-4 py-2 text-base font-semibold">Loading the field…</span>
-        </div>
-      )}
+      {byHand && !there && slow && step !== "done" && <FieldComing onSim={simIt} />}
       {byHand && there && step !== "done" && <KickByHand kind={kind === "punt" ? "punt" : xp ? "xp" : "fg"} title={title ?? (kind === "punt" ? "Punt" : xp ? "Extra point" : `${dist}-yard field goal`)} note={kind === "fg" && !xp ? rangeWord(dist, kpw) : undefined} room={kind === "fg" ? handWindow(dist, kac) : undefined} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} choices={kind === "punt" ? PUNTS : undefined} choice={way} onChoose={(c) => setWay(c as PuntKind)} />}
       <div className={`${byHand ? "hidden " : ""}relative w-full rounded-2xl border border-border ${wide ? "max-w-[320px] p-3" : "max-w-sm p-4"} transition-opacity duration-300 ${has3d ? "bg-background/85 backdrop-blur-md" : "bg-background"} ${step === "done" && has3d ? "pointer-events-none opacity-0" : ""}`}>
         <div className="flex items-baseline justify-between">
