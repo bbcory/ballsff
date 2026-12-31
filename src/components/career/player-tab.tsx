@@ -223,7 +223,7 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
             <i style={{ width: `${Math.round(formOf(p) * 100)}%` }} />
           </span>
           <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
-            {shut ? "Play your games well and you grow faster, and further: the last points of a skill only open to a man in form. What you have stays yours." : "You are playing well enough to reach every ceiling you have."}
+            {shut ? "Play your games well and you grow faster, and further. The last points only open when you're in form. What you have stays yours." : "You are playing well enough to reach every ceiling you have."}
           </p>
         </div>
       )}
