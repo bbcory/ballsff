@@ -192,7 +192,8 @@ export function posted(before: CareerSave, after: CareerSave, now: StoryNow, fac
     const many = 2 + (rng.next() < 0.5 ? 1 : 0);
     let got = 0;
     for (const who of rng.shuffle<Who>(["parent", "friend", "teammate", ...(veteran && cause === "injury" ? (["agent"] as const) : [])])) {
-      const lines = PEOPLE[cause][who];
+      // (Only a Mom or a Dad remembers him at six: anyone else who brought him up keeps to the other lines.)
+      const lines = who === "parent" && !/^(Mom|Dad)$/.test(cast.parent) ? PEOPLE[cause][who].filter((t) => !t.includes("when you were six")) : PEOPLE[cause][who];
       if (got >= many || !cast[who] || !lines.length) continue;
       if (write(who, lines, `post.${cause}.${who}`, cast[who])) got++;
     }
