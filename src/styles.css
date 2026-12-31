@@ -4998,6 +4998,9 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-draft[data-arcade]:not([data-hit], .cr-sign, .cr-bye)::after { background: linear-gradient(transparent, var(--background) 28%); }
 .cr-draft[data-arcade] .cr-draft-top { color: var(--foreground); } .cr-draft[data-arcade] .cr-draft-top b { flex: none; margin-right: auto; padding: .35rem .8rem; border-radius: .8rem; color: var(--background); background: var(--foreground); } .cr-draft[data-arcade] .cr-draft-top span { color: inherit; font-weight: 600; }
 .cr-draft[data-arcade] :is(.cr-draft-card h2, .cr-sign-text h2, .cr-bye-text h1) { text-shadow: .16rem .18rem 0 rgb(0 0 0 / .55); }
+/* A long name of a kind of player ran over him: a narrower column and smaller letters for those. */
+.cr-hero[data-arcade] .cr-hero-text[data-long] { width: 49%; }
+.cr-hero[data-arcade] .cr-hero-text[data-long] h1 { font-size: 1.4rem; }
 .cr-hero[data-arcade] > .cr-ap { z-index: -1; } .cr-hero[data-arcade]::before { display: none; }
 .cr-hero[data-arcade] { margin-top: -.2rem; border-bottom: .4rem solid color-mix(in oklab, var(--cr-a) 72%, white); }
 .cr-hero[data-arcade]::after { content: ""; position: absolute; z-index: -1; inset: 0 40% 0 0; background: linear-gradient(90deg, rgb(20 8 40 / .55), transparent); }

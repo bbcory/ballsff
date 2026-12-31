@@ -57,6 +57,16 @@ export function proRecord(world: unknown): string {
   return `${won}-${done.length - won - tied}${tied ? `-${tied}` : ""}`;
 }
 
+/**
+ * The record that card may say: this season's, and only the club he is with now. One he has just been traded to didn't play it
+ * with him, so nothing is said.
+ */
+export function recordFor(history: readonly { season: number; stage: string; team: string; record: string }[], now: { season: number; stage: string; team?: { name: string } | null }, world: unknown): string {
+  const line = history.find((l) => l.season === now.season && l.stage === now.stage);
+  if (line) return now.team && line.team !== now.team.name ? "" : line.record;
+  return now.stage === "pro" ? proRecord(world) : "";
+}
+
 export function previously(b: Back): { where: string; last?: string; waiting?: string } {
   const played = b.record && !/^0-0/.test(b.record);
   const team = b.team && (b.stage === "pro" ? `the ${b.team}` : b.team);
