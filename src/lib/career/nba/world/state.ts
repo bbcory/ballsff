@@ -223,6 +223,8 @@ export interface HoopsWorld {
   heard?: number[];
   /** Weeks missed to injuries over the career, for the health read. */
   missed: number;
+  /** Games he and his rival both played, from his side (rival-nights.ts). */
+  h2h?: { n: string; w: number; l: number };
   fans: number;
   fac: string[];
   hof?: { in: boolean; pct: number; pts: number };

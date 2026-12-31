@@ -18,6 +18,7 @@ import { mePlayer, overall } from "./ratings";
 import { CONFS, inConf, near, schoolAb, SCHOOLS } from "./schools";
 import { coachAt, roleAt } from "./hs";
 import { isStar, runToSummer, stars, starsAt, type Star } from "./league";
+import { collegeNight, nightOver } from "./rival-nights";
 import type { Bracket, CGame, CollegeState, HoopsWorld, Log, Offer } from "./state";
 import { choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, roleOn, side, train, trust, turn, type Role } from "./week";
 
@@ -287,7 +288,8 @@ const shownOn = (w: HoopsWorld, g: CGame) => tvOf("nba", w.seed, `${w.season}:${
 
 function gameNote(w: HoopsWorld, g: CGame): string {
   const c = w.col!;
-  const bits: string[] = [];
+  const him = collegeNight(w, g.opp);
+  const bits: string[] = him ? [him] : [];
   const rn = roundName(c, g);
   if (rn) bits.push(g.k === "nt" && c.br?.seed ? `${rn}. A ${c.br.seed[c.s]} seed against a ${c.br.seed[g.opp]} seed.` : `${rn}.`);
   if (g.rival) bits.push("Rivalry game.");
@@ -411,6 +413,7 @@ export function collegePlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: Game
       if (c.grades.length > 45) c.grades.shift();
     }
     bests(w, s, log);
+    if (collegeNight(w, g.opp)) nightOver(w, r.won, s["min"] ?? 0, s["pts"] ?? 0, undefined, log);
     // Minutes are how a coach says what he thinks: short nights move him less either way.
     const seen = clamp((s["min"] ?? 0) / 22, 0.25, 1.2);
     trust(w, ((r.grade - 60) * 0.075 + (r.won ? 0.5 : -0.3)) * seen, (r.grade - 57) * 0.09 * seen);

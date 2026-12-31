@@ -27,8 +27,11 @@ import { fullMate, madeName, makeMate, proCoach } from "./people";
 import { oldNum, wearNumber, type Man } from "../../numbers";
 import { meId, mePlayer, overall } from "./ratings";
 import { addLine, bookBox, zeroLine } from "./sim";
+import { BX } from "@/lib/rebuild/nba/types";
 import { withMates } from "../tale/roster";
 import { Log, type HoopsWorld, type ProState } from "./state";
+import { nightOver, proNight } from "./rival-nights";
+import { rivalOf } from "./kit";
 import { autoScore, choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, side, train, trust, turn } from "./week";
 
 const man = (w: HoopsWorld, p: Pick<CareerPlayer, "id">) => byId(w.lg, meId(p));
@@ -330,6 +333,8 @@ function gameText(w: HoopsWorld, p: CareerPlayer, g: NGame, gl: boolean): { titl
     bits.push(`${r.w}-${r.l}${star && star.ovr >= 84 && !isHurt(star) ? `, ${star.n}'s team` : ""}.`);
     bits.push(`${dateText(save.season, save.day)}.`);
   }
+  const him = proNight(w, home ? g.a : g.h);
+  if (him) bits.push(him);
   return { title: `${home ? "vs" : "at"} ${o.city} ${o.n}`, note: bits.join(" ") };
 }
 const glOpp = (w: HoopsWorld, g: NGame, t: number) => {
@@ -429,6 +434,10 @@ export function proPlayed(w: HoopsWorld, p: CareerPlayer, todo: string, r: GameR
     if (had) me.inj = had;
     else delete me.inj;
     addLine(pro.cs, s);
+    // (His rival, if he was out there: the line he put up is in the box.)
+    const him = rivalOf(w).id;
+    const line = him ? (g.h === me.t ? box.al : box.hl).find((x) => ids[x[BX.i]!] === him) : undefined;
+    if (line && line[BX.min]! > 0) nightOver(w, r.won, s["min"] ?? 0, s["pts"] ?? 0, line[BX.pts], log);
     const po = g.k === "po" || g.k === "pi";
     const seen = clamp((s["min"] ?? 0) / 26, 0.2, 1.2);
     trust(w, ((r.grade - 60) * 0.055 + (r.won ? 0.35 : -0.25)) * seen * (po ? 1.4 : 1));
