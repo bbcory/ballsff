@@ -16,7 +16,7 @@ import type { CareerPlayer, GameAsk, GameResult, Now, Person, SeasonView, WorldK
 import { ballot, collegeAct, collegeAsk, collegePlayed, collegeRole, collegeTodos, confStandings, NON_WEEKS, NT_ROUND, posCoachWord, roundName, startCollege, WEEKS } from "./college";
 import { AGENTS, draftView, logMock, preAct, preTodos, showAsk, showPlayed, startPre } from "./draft";
 import { GEAR } from "./gear";
-import { goingTo, hsAct, hsAsk, hsPlayed, inRegional, moreGames, hsTodos, ORIGINS, standingOf, startHs, starsOf } from "./hs";
+import { goingTo, hsAct, hsAsk, hsPlayed, inRegional, moreGames, offersNba, hsTodos, ORIGINS, standingOf, startHs, starsOf } from "./hs";
 import { nameAfterCollege, OPEN } from "../../prospect";
 import { isStar, runLeague, startLeague, syncMe, teamView } from "./league";
 import { madeName, proCoach, YEAR } from "./people";
@@ -26,7 +26,6 @@ import { fullNameOf, meId, overall } from "./ratings";
 import { SCENES } from "./scenes";
 import { CONFS, SCHOOLS, stateOf } from "./schools";
 import { simGame } from "./sim";
-import { offersNew } from "../../prospect";
 import { fitAsk, fitNumbers } from "./nums";
 import { Log, type HoopsWorld, type HStep } from "./state";
 import { autoScore, train, trust } from "./week";
@@ -126,7 +125,7 @@ export const kit: WorldKit<HoopsWorld> = {
     if (w.stage === "hs" && todo === "skip") {
       // The games left, simmed one after another; each counts as it would have on its own.
       const hs = w.hs!;
-      ok = offersNew() && hs.step === "games" && hs.games.some((g) => !g.res);
+      ok = offersNba() && hs.step === "games" && hs.games.some((g) => !g.res);
       const held = new Set(hs.offers.map((o) => o.s));
       let man = p;
       for (let i = 0; ok && i < hs.games.length; i++) {
@@ -302,7 +301,7 @@ function seasonView(w: HoopsWorld, p: CareerPlayer): SeasonView {
       schedule: hs.games.map((g, i) => ({ when: `Game ${i + 1}`, vs: g.opp, ab: g.ab, home: g.home, ...(g.res ? { result: `${g.res[0]}-${g.res[1]}`, won: g.res[0] > g.res[1] } : {}), ...(i === next ? { next: true } : {}) })),
       stats: hs.stats ?? {},
       standing: standingOf(w),
-      ...(offersNew() && hs.offers.length ? { table: [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr).map((o) => ({ name: SCHOOLS[o.s]!.name, ab: SCHOOLS[o.s]!.ab, rec: `Interest ${Math.min(99, 80 + Math.round(o.hot * 12) + { start: 7, rotation: 4, earn: 0 }[o.role])}` })), tableName: "Colleges after you" } : {}),
+      ...(offersNba() && hs.offers.length ? { table: [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr).map((o) => ({ name: SCHOOLS[o.s]!.name, ab: SCHOOLS[o.s]!.ab, rec: `Interest ${Math.min(99, 80 + Math.round(o.hot * 12) + { start: 7, rotation: 4, earn: 0 }[o.role])}` })), tableName: "Colleges after you" } : {}),
       depth: [{ name: fullNameOf(p), ovr: Math.round(overall(p)), year: "Sr.", me: true }, ...hs.mates.filter((m) => m.p === p.pos).map((m) => ({ name: m.n, ovr: m.ovr, year: YEAR[m.yr]! }))],
       trust: [{ who: hs.coach, v: Math.round(hs.trust) }],
       awards: [],
