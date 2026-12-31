@@ -23,16 +23,27 @@ export const TIPS = {
   /** Park: catching and covering. */
   catch: ["JUMP for a high ball, DIVE for one out of reach.", "Your left thumb runs you."],
   lot: ["Five on five, and you play one man all game, offense and defense.", "Two lights by the score. When both are out, somebody may come for the passer."],
+  /** Football, any game: FIRE. */
+  fire: ["When FIRE shows, tap it. Your whole team plays better for that one play."],
+  /** Football against the computer, where he throws: the two halves of the screen. */
+  halves: ["Your left thumb moves the quarterback. Only a pull on the right half throws."],
+  /** Football outside a career: what the franchise has new. */
+  franchise: ["In your franchise, the assistant can re-sign players for you, and you can undo it."],
+  /** Football career. */
+  footballCareer: ["A school that promises you a shot to start means it. Look for that before you sign.", "In college and the pros, Skip ahead plays your next games from your ratings.", "Got a takeover? It's the ring in the corner. Tap it when it's full."],
+  /** Basketball career. */
+  hoopsCareer: ["Got a takeover? It fills at the top right as you play well. Tap it when it's full.", "Short on time? Skip ahead plays your next games from your ratings."],
 } as const;
 export type TipKind = keyof typeof TIPS;
 
 /** Pure: which line this time, `n` counted up by one with every loading screen. */
+export const footballTips = (o: { job: "qb" | "skill" | "def" | null; two: boolean }): TipKind[] => [o.job ?? "football", "fire", ...(!o.two && (!o.job || o.job === "qb") ? (["halves"] as const) : []), o.job ? "footballCareer" : "franchise"];
 export function tipFor(kinds: readonly TipKind[], n: number): string {
   const all = kinds.flatMap((k) => TIPS[k] as readonly string[]);
   return all.length ? all[((n % all.length) + all.length) % all.length]! : "";
 }
 /** Pure: what fits a basketball game of so many men. */
-export const hoopTips = (o: { men: number; park: boolean; swipes: boolean }): TipKind[] => ["hoops", ...(o.swipes ? (["swipes"] as const) : []), ...(o.men > 2 ? (["mates"] as const) : []), ...(o.park && o.men === 6 ? (["three"] as const) : [])];
+export const hoopTips = (o: { men: number; park: boolean; swipes: boolean; career?: boolean | undefined }): TipKind[] => ["hoops", ...(o.career ? (["hoopsCareer"] as const) : []), ...(o.swipes ? (["swipes"] as const) : []), ...(o.men > 2 ? (["mates"] as const) : []), ...(o.park && o.men === 6 ? (["three"] as const) : [])];
 
 /** One wait can have two screens (the field, then the men coming out): the second says what the first did, for so long (ms). */
 const SAME = 20_000;

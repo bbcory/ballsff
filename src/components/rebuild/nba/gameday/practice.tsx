@@ -299,7 +299,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const lock = !!online || open === "game";
   // The scene before a game: a franchise or career game's first minute, or a one-off against the computer. Not a practice.
   const [once] = useState(() => `one:${freshSeed()}`);
-  const intro = useOpening<HoopSim, ShowCam>(online ? online.opening?.key : open === "game" ? once : undefined, "nba", () => sfx.cheer(true), hoopTips({ men: online?.sim.ents.length ?? 10, park: !!online?.sim.park, swipes: prefs.moves === "swipe" }));
+  const intro = useOpening<HoopSim, ShowCam>(online ? online.opening?.key : open === "game" ? once : undefined, "nba", () => sfx.cheer(true), hoopTips({ men: online?.sim.ents.length ?? 10, park: !!online?.sim.park, career: !!online?.career, swipes: prefs.moves === "swipe" }));
   const introRef = useRef(intro);
   introRef.current = intro;
   const hide = !!online?.quiet;
@@ -1386,7 +1386,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {(!up || no3d) && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
             <span className={failed || no3d ? "" : "animate-pulse"}>{failed ? "Couldn't load the game. Check your connection and try again." : no3d ? lost ? "Your phone ran out of graphics memory. Close other apps, then come back and try again." : "This phone's browser can't draw the 3D court." : "Loading the court…"}</span>
-            {!failed && !no3d && clean && <LoadingTip kinds={hoopTips({ men: online?.sim.ents.length ?? 10, park: !!online?.sim.park, swipes })} />}
+            {!failed && !no3d && clean && <LoadingTip kinds={hoopTips({ men: online?.sim.ents.length ?? 10, park: !!online?.sim.park, career: !!online?.career, swipes })} />}
           </div>
         )}
 
