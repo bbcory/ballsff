@@ -4,6 +4,7 @@
  * switched on: the camera and the controls belong to one man, the coach calls the plays, and each down ends with a
  * line about HIS job, not the team's. Snaps he isn't part of come back as one line each.
  */
+import { asksForTwo } from "@/lib/rebuild/coach-clock";
 import { TwoChoice } from "@/components/rebuild/gameday/two-choice";
 import { kicksSaid, special } from "@/lib/career/nfl/engine/kicks";
 import { WET_WORD } from "@/lib/rebuild/play/weather";
@@ -55,7 +56,7 @@ import type { GameScreenProps } from "../../slots";
 import { groundArt, sliceIndex, TakeoverCall, TakeoverMeter } from "../../takeover";
 import { small } from "@/components/rebuild/gameday/small";
 import { want } from "@/components/rebuild/athlete/packs";
-import { readFor, saidTwice } from "@/components/rebuild/gameday/read-time";
+import { readFor, standsFor, saidTwice } from "@/components/rebuild/gameday/read-time";
 import { decided, gather, SEEN, seenFor, type LastWhistle } from "@/components/rebuild/gameday/last-whistle";
 
 const asTeam = (s: Side): Team => ({ name: s.name, nick: s.name, ab: s.ab, c: s.c, c2: s.c2 }) as unknown as Team;
@@ -101,6 +102,7 @@ const HOW_EDGE_BUTTONS: [was: string, now: string] = ["When a blocker has you", 
 /** The new look has no HIT while the passer has the ball: he is sacked by running into him. */
 const SACK = "Once you're free, run into the quarterback for the sack. On a runner, tap HIT.";
 /** Arcade: the two meters that look alike until somebody says which is which, and who kicks. */
+const STOPPED = "Stopped on fourth down. Their ball";
 const HOW_TWO = ["Your takeover is the ring in the corner: yours alone. FIRE, over the stick, is your whole team's, for one play.", KICK_HAND.on ? "Coach picks punt or field goal. You kick your team's punts, field goals and extra points, unless you give them to the kicker in Gameday's football Controls. Sim it hands him one." : "Coach calls the punts and field goals. You see how they come out."];
 
 /** Arcade, a receiver or tight end: he against the man on him (rebuild/play/duel.ts), instead of the route by hand. */
@@ -283,7 +285,11 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     sess.help = !!prefs.routeHelp;
     // (His own kick comes first, and before it the ones he watches.)
     sess.wants = (k) => ON_SCREEN.has(k) && takes(k, kickPrefs());
-    if (sess.asksTwo) {
+    const ask2 = sess.asksTwo;
+    if (ask2 && !asksForTwo(ask2.lead, ask2.q, ask2.left)) {
+      sess.press("one");
+      keepSession(book.ask, book.o, sess);
+    } else if (ask2) {
       setBeat(null);
       setRep(null);
       return setStage("two");
@@ -430,13 +436,15 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     </span>
   );
   const [replaying, setReplaying] = useState(false);
+  /** Fourth down, and he didn't get there: said in words of its own over the field. */
+  const stopped = !!rep && beat?.q.down === 4 && !rep.result.td && !/^(int|fum)$/.test(rep.result.kind) && rep.result.yards < beat.q.togo;
   // After a down, move on by itself if the person doesn't.
   useEffect(() => {
     // (A replay is watched to its end, or tapped away.)
     if (stage !== "after" || !rep || replaying) return;
     const big = rep.result.td || rep.result.kind === "int" || Math.abs(rep.score) >= 1.5;
-    // (Arcade: never gone before the line and "Your grade up" can be read.)
-    const t = setTimeout(() => booked(), sess.arcade ? Math.max(rep.result.td && onD === !!rep.result.defTd ? DANCE : big ? 2800 : 1700, readFor(`${rep.line} Your grade up`) * 1000) : big ? 5200 : 3400);
+    // (Arcade: never gone before the line and "Your grade up" can be read, and no longer for a line that isn't there: one told twice isn't told again.)
+    const t = setTimeout(() => booked(), sess.arcade ? Math.max(rep.result.td && onD === !!rep.result.defTd ? DANCE : big ? 2800 : 1700, standsFor(`${newLine ? rep.line : ""} ${stopped ? STOPPED : ""}`.trim(), !!graded) * 1000) : big ? 5200 : 3400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, rep, replaying]);
