@@ -51,6 +51,8 @@ interface MeterProps {
   dist: number;
   kpw: number;
   kac: number;
+  /** Alone against the computer (new look): the pause menu, a call and the app in the back stop the needle and the clock. Never between two phones. */
+  alone?: boolean | undefined;
   /** Time to finish before it's kicked for you. */
   seconds?: number;
   /** null = time ran out (the game kicks it). */
@@ -67,6 +69,7 @@ function Meter({
   dist,
   kpw,
   kac,
+  alone = false,
   seconds = 12,
   onDone,
   onCancel,
@@ -103,8 +106,13 @@ function Meter({
   useEffect(() => {
     let raf = 0;
     const t0 = performance.now();
+    // (Alone its time is made of the pictures he sees: none while the pause menu is up or the app is away.)
+    let seen = 0, last = t0;
+    const gone = (now: number) => (alone ? seen : (now - t0) / 1000);
     const loop = (now: number) => {
-      const t = (now - t0) / 1000;
+      if (!isPaused()) seen += Math.max(0, Math.min(0.1, (now - last) / 1000));
+      last = now;
+      const t = gone(now);
       if (stepRef.current === "aim") {
         // A longer kick has a quicker needle.
         aim.current = Math.sin(t * (kind === "fg" ? 3.4 + Math.max(0, dist - 30) * 0.05 : 3.6));
@@ -118,7 +126,7 @@ function Meter({
     };
     raf = requestAnimationFrame(loop);
     const tick = setInterval(() => {
-      const s = seconds - Math.floor((performance.now() - t0) / 1000);
+      const s = seconds - Math.floor(gone(performance.now()));
       setLeft(Math.max(0, s));
       // (By hand there is no clock to see, so none runs out: "Sim it" is on the screen.)
       if (s <= 0 && stepRef.current !== "done" && !byHand) {

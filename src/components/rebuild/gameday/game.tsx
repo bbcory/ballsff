@@ -357,6 +357,7 @@ export function JumpInGame({
         {kicking === "onside" && (
           <KickMeter
             kind="onside"
+            alone={arcade}
             dist={0}
             kpw={80}
             kac={80}
@@ -396,6 +397,7 @@ export function JumpInGame({
           <KickMeter
             kind={kicking}
             hand={KICK_HAND.on && arcade}
+            alone={arcade}
             dist={fg}
             kpw={Number(kpw)}
             kac={Number(kac)}

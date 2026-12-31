@@ -24,7 +24,7 @@ function play(seed: number, off: boolean, foot: (n: number) => string | null) {
 }
 
 describe("kickoffs by hand", { timeout: 120_000 }, () => {
-  it("are off until Cory has kicked one", () => expect(KICKOFF_HAND.on).toBe(false));
+  it("are on", () => expect(KICKOFF_HAND.on).toBe(true));
   it("left to the kicker, the game is the same, and every one of his was asked", () => {
     for (const seed of [1, 2, 3, 4]) {
       const was = play(seed, false, () => null), now = play(seed, true, () => null);
