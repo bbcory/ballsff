@@ -118,7 +118,7 @@ export const strictOf = (c: CareerPlayer): number => (WINDOWS.on && c.pos === "Q
  * THE SWITCH for a linebacker's own bonuses (rebuild/play/rated.ts), builder players in new games only: without them his rating hardly showed. A safety ("S") can have them too and doesn't: counted, his
  * games hardly changed and he was All-Pro in three seasons of five.
  */
-export const BACKERS = { on: true, who: ["LB"] };
+export const BACKERS = { on: false, who: ["LB"] };
 
 /** Where the game engine is tuned: an average pro starter. */
 const TUNED = 79;

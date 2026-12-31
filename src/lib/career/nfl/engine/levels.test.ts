@@ -13,7 +13,7 @@ const ask = (pos: "QB" | "WR" | "LB" | "S" | "EDGE", level: Level, by = 0): Game
   return { ...a, level, us: { ...a.us, roster: low(a.us.roster) }, them: { ...a.them, roster: low(a.them.roster) } };
 };
 const sum = (r: unknown, ps: string[], k: keyof Player["a"]) => (r as Player[]).filter((p) => ps.includes(p.p)).reduce((n, p) => n + (p.a[k] ?? 0), 0);
-afterEach(() => void ((LEVELS.on = true), (FEET.on = true), (CATCHERS.on = true), (WINDOWS.on = false), (BACKERS.on = true)));
+afterEach(() => void ((LEVELS.on = true), (FEET.on = true), (CATCHERS.on = true), (WINDOWS.on = false), (BACKERS.on = false)));
 
 describe("a passer's way up", () => {
   it("every other position is what it was, and high school for a passer with an arm", () => {
@@ -66,6 +66,7 @@ describe("a passer's way up", () => {
     expect([at(70), at(95), at(95, "WR")]).toEqual([0, 1, 0]);
   });
   it("a linebacker of the builder gets his bonuses in new games only", () => {
+    BACKERS.on = true;
     const has = (pos: "LB" | "S" | "EDGE", steps: boolean, built = true) => { const a = ask(pos, "pro"); return !!(onScale({ ...a, player: { ...a.player, ...(built ? { open: true, base: 50, norm: 90 } : { open: undefined, base: undefined }) } as never }, steps).me as { solid?: boolean }).solid; };
     expect([has("LB", true), has("S", true), has("EDGE", true), has("LB", false), has("LB", true, false)]).toEqual([true, false, false, false, false]);
     BACKERS.on = false;
