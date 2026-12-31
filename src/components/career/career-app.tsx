@@ -717,7 +717,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                   {(o.locked ?? o.note) && <span>{o.locked ?? o.note}</span>}
                   {/* (The same four in the same places on every school, so two can be compared by eye.) */}
                   {o.tiles && (
-                    <span className="cr-tiles">
+                    <span className="cr-facts">
                       {o.tiles.map((x) => (
                         <span key={x.t} data-best={x.best ? "1" : undefined}>
                           <i>{x.t}</i>

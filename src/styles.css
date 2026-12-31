@@ -5125,9 +5125,9 @@ html[data-poster] .bb-leave { --background: var(--paper); --foreground: var(--in
 html[data-poster] .bb-leave .bb-leave-keep { border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 rgb(0 0 0 / .35); }
 
 /* Career: a school's four numbers, side by side; the best on the list is ringed. */
-.rx-choice .cr-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; margin-top: .5rem; }
-.rx-choice .cr-tiles > span { display: flex; min-width: 0; flex-direction: column; align-items: center; margin: 0; padding: .3rem .1rem; border: 2px solid transparent; border-radius: .5rem; background: color-mix(in oklab, var(--foreground) 9%, transparent); text-align: center; }
-.rx-choice .cr-tiles > span[data-best] { border-color: var(--primary); }
-.rx-choice .cr-tiles i { font-style: normal; font-size: .625rem; font-weight: 700; line-height: 1.2; color: color-mix(in oklab, var(--foreground) 66%, transparent); white-space: nowrap; }
-.rx-choice .cr-tiles em { font-style: normal; font-size: .875rem; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; color: var(--foreground); white-space: nowrap; }
-.rx-choice .cr-tiles > span[data-best] em { color: var(--primary); }
+.rx-choice .cr-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; margin-top: .5rem; }
+.rx-choice .cr-facts > span { display: flex; min-width: 0; flex-direction: column; align-items: center; margin: 0; padding: .3rem .1rem; border: 2px solid transparent; border-radius: .5rem; background: color-mix(in oklab, var(--foreground) 9%, transparent); text-align: center; }
+.rx-choice .cr-facts > span[data-best] { border-color: var(--primary); }
+.rx-choice .cr-facts i { font-style: normal; font-size: .625rem; font-weight: 700; line-height: 1.2; color: color-mix(in oklab, var(--foreground) 66%, transparent); white-space: nowrap; }
+.rx-choice .cr-facts em { font-style: normal; font-size: .875rem; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; color: var(--foreground); white-space: nowrap; }
+.rx-choice .cr-facts > span[data-best] em { color: var(--primary); }
