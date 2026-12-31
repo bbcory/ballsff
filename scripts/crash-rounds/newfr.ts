@@ -20,7 +20,7 @@ for (const sport of ["nfl", "nba"]) {
     await p.waitForTimeout(5000); await shot("1-door"); await say("door");
     // Forward one screen at a time, by whatever leads on.
     let step = 1;
-    const WAYS = [/new franchise|start (a )?(new )?(franchise|rebuild)|new rebuild|new save|empty/i, /today|this season|current|opening/i, /\b(OVR|overall)\b|\d{2}\s|Hawks|Bills|Bears|Celtics|Jets/i, /take (over|the job)|start|run (this|the) team|take this team|lead|confirm|let.s go/i, /skip|continue|got it|go on|done|next/i];
+    const WAYS = [/^\s*(start a franchise|new franchise)/i, /^\s*today/i, /\b(49ers|Celtics|Hawks|Thunder|Knicks)\b|^\s*1\s/i, /take .*(job|over|team)|^\s*start\b|let.s go|confirm/i, /^\s*(skip|continue|got it|go on|done|next)\b/i];
     let at = 0;
     for (let i = 0; i < 12; i++) {
       let hit = -1;

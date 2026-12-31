@@ -82,7 +82,7 @@ for (const sport of ["nba"]) for (let take = 1; take <= 1; take++) {
         if (!seen.has(key)) { seen.add(key); await p.waitForTimeout(1200); await shot(`card-${seen.size}-${key.replace(/\W+/g, "-").slice(0, 30)}`); console.log(`SUMMARY card ${seen.size} "${what}" after ${Math.round((Date.now() - began) / 1000)} s: ${(await p.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 200)} | buttons: ${await buttons()}`); }
         if (/final/i.test(what)) break;
       }
-      if (!(await press(button(/^\s*(take the floor|got it|continue|go on|keep playing|tip ?off|play|next|resume)/i), 600))) await p.mouse.click(780, 320).catch(() => {});
+      if (!(await press(button(/^\s*take the floor/i), 1500)) && !(await press(button(/^\s*(got it|continue|keep playing|tip ?off|resume)\b/i), 600))) await p.mouse.click(780, 320).catch(() => {});
       if (++n % 40 === 0) await shot(`play-${String(n).padStart(4, "0")}`);
       await p.waitForTimeout(1500);
     }
