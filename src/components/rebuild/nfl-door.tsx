@@ -2,6 +2,7 @@
  * Rebuild — football's front door: the franchises on this device and starting a new one. Shown
  * inside the Rebuild app's Franchise tab.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClock, Sparkles } from "lucide-react";
@@ -118,6 +119,12 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
         beginOffseason(save);
       }
       await writeSave(save, recordOf(save));
+      // (New look: the hub says first that last season is over, offseason.tsx.)
+      try {
+        if (at === "offseason" && arcadeOn()) localStorage.setItem(`bb-took-over-${slot}`, "1");
+      } catch {
+        /* private mode */
+      }
       void navigate({ to: "/rebuild/$slot", params: { slot: String(slot) }, search: { tab: "hub" } });
     } finally {
       setSaving(false);
@@ -160,7 +167,7 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
           </div>
         </>
       )}
-      {base && pick != null && <TeamPreview save={base} team={pick} saving={saving} onClose={() => setPick(null)} onStart={() => void start(pick)} />}
+      {base && pick != null && <TeamPreview save={base} team={pick} saving={saving} change={arcadeOn() && first != null && pick === first} onClose={() => setPick(null)} onStart={() => void start(pick)} />}
     </Page>
   );
 }

@@ -157,8 +157,37 @@ function RowBtn({ children, onClick, disabled, quiet, danger, label }: { childre
 // ---------------------------------------------------------------- recap / retirements / progression
 
 function RecapCard({ save }: Props) {
+  // (New look: somebody who took over in the offseason reads one card first; the season he didn't play is behind a button.)
+  const key = `bb-took-over-${save.slot}`;
+  const [took, setTook] = useState(() => {
+    try {
+      return arcadeOn() && localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  });
   const last = save.history[save.history.length - 1];
   if (!last) return null;
+  if (took)
+    return (
+      <Section title="You take over now">
+        <p className="text-[17px] leading-snug">Last season is over. This is what's left to do before the next one: your own free agents, free agency, the draft. The button below goes on.</p>
+        <button
+          type="button"
+          onClick={() => {
+            try {
+              localStorage.removeItem(key);
+            } catch {
+              /* private mode */
+            }
+            setTook(false);
+          }}
+          className="rx-alt mt-3 w-full"
+        >
+          See how last season went
+        </button>
+      </Section>
+    );
   const mine = priorSeason(save);
   const champ = last.champ != null ? save.teams[last.champ] : undefined;
   const top = [...last.rows].sort((a, b) => b.w - a.w || b.pf - b.pa - (a.pf - a.pa)).slice(0, 6);
