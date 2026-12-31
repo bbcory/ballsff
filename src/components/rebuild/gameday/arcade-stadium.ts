@@ -847,6 +847,7 @@ export class Arena {
     uRimCol: { value: new THREE.Color() },
     // The nearest sign's color, and the big play's while one is on.
     uSign: { value: new THREE.Color() },
+    uClear: { value: 0 },
     uParty: { value: 0 },
     uPartyCol: { value: new THREE.Color("#ffffff") },
     // Round 6, a touchdown: how strong, how far round it has run, 1 = the visitors scored, and which way that end zone lies. And whose color.
@@ -1342,6 +1343,10 @@ export class Arena {
   }
 
   /** The chain crew's markers and the officials: groups the stage moves about, drawn here as arcade people. */
+  /** Nearer to the lens than this (yards) hardly any of the paper is drawn: for men who celebrate together (group-td.ts). 0 = all of it. */
+  clearBefore(d: number) {
+    this.shared["uClear"]!.value = d;
+  }
   crewOf(): { sticks: THREE.Group[]; refs: THREE.Group[] } {
     const paint = new THREE.ShaderMaterial({
       vertexShader: PAINT_VERT,
@@ -1450,6 +1455,10 @@ export class Arena {
   private score: { x: number; z: number; e: number } | null = null;
   private inWhite = WHITE;
   private paper: THREE.Color[] = [];
+  /** The boards show the teams again at once, whatever big play they were at. */
+  boardsBack() {
+    this.until = -1e9;
+  }
   private celebrate(word: string, color: string) {
     const i = (WORDS as readonly string[]).indexOf(word);
     const u = this.leds.uniforms as Record<string, { value: unknown }>;
