@@ -2,7 +2,6 @@
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
-import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -49,6 +48,8 @@ import { ArcadeHome } from "./home";
 import { headerRoom } from "./home-colors";
 import "@/components/rebuild/app/poster.css";
 import "./menus.css";
+import { gameBack, gameStart } from "@/components/rebuild/start";
+import { careerStart } from "@/components/rebuild/start/info";
 import { RideAndSeat, SeatAhead } from "./seat";
 import { rideFor, type RideMessage } from "@/lib/career/tale/ride";
 import { waitingName } from "@/lib/career/waiting-name";
@@ -140,7 +141,6 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   useEffect(() => {
     if (view !== "player") setFirst(null);
   }, [view]);
-  useEffect(askOnTap, []);
   const [busy, setBusy] = useState(false);
   /** False once he has left (Back, a swipe): a step still running must not touch the screen. */
   const onScreen = useRef(true);
@@ -426,7 +426,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     if (!Screen) return;
     setTodo(null);
     const next = { ask: askFor(kit, save, t.id, mode, earn), todo: t.id, Screen };
-    const open = () => (playing(`${sport}:${slot}:${t.id}`), setRide(null), setGame(next));
+    const open = () => gameStart(careerStart(next.ask), () => (playing(`${sport}:${slot}:${t.id}`), setRide(null), setGame(next)));
     // (Arcade: the ride there and his seat first.)
     if (arcade) {
       // (One message on the way, never the same one twice in a season; what an answer moves is handed out by the screen and not yet counted.)
@@ -473,8 +473,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     setStraight(null);
     setTodo(null);
     setRide(null);
-    playing(`${sport}:${slot}:${todo}`);
-    setGame({ ask, todo, Screen, resume: true });
+    gameStart(careerStart(ask), () => (playing(`${sport}:${slot}:${todo}`), setGame({ ask, todo, Screen, resume: true })));
   };
 
   return (
@@ -741,14 +740,13 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             // (New look: where he lands it says the game is still his.)
             if (arcade && heldFor(game.ask)) toast("Your game is kept. Go on any time.");
             playing(null);
-            setGame(null);
+            gameBack(() => setGame(null));
           }}
           onDone={(result) => {
             playing(null);
             const out = finishGame(kit, save, game.todo, game.ask, result, { show: !!arcade });
             set(out.save);
-            setAfter({ ask: game.ask, result, out, fans: save.story.followers });
-            setGame(null);
+            gameBack(() => (setAfter({ ask: game.ask, result, out, fans: save.story.followers }), setGame(null)));
           }}
         />
         </GameShell>

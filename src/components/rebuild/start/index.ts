@@ -12,10 +12,23 @@ import { StartScene, type StartInfo } from "./scene";
 
 export type { StartInfo, StartSide } from "./scene";
 let up = false;
+/** The game that was started last this way: the way back shows the same two. */
+let last: StartInfo | null = null;
 export function gameStart(info: StartInfo, go: () => void): void {
   if (!arcadeOn() || up || typeof document === "undefined") return go();
-  up = true;
   beginStart();
+  last = info;
+  show(info, go, false);
+}
+/** Back to the menus the same way round: call it where the game's screen is taken away. */
+export function gameBack(go: () => void): void {
+  const info = last;
+  last = null;
+  if (!info || !arcadeOn() || up || typeof document === "undefined") return go();
+  show(info, go, true);
+}
+function show(info: StartInfo, go: () => void, back: boolean): void {
+  up = true;
   const box = document.body.appendChild(document.createElement("div")), root = createRoot(box);
   // (The game stands still till he can see it.)
   coverGame(true);
@@ -27,5 +40,5 @@ export function gameStart(info: StartInfo, go: () => void): void {
     coverGame(false);
     setTimeout(() => (root.unmount(), box.remove()), 0);
   };
-  flushSync(() => root.render(createElement(StartScene, { info, onShown: go, onOver: over })));
+  flushSync(() => root.render(createElement(StartScene, { info, back, onShown: go, onOver: over })));
 }

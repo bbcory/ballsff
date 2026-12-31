@@ -65,6 +65,9 @@ function next(): number {
   }
 }
 
+/** The line for the scene a game starts with; the screens after it, for a while, say the same. */
+export const nextTip = (kinds: readonly TipKind[]): string => sameOr(performance.now(), kinds, next);
+
 /** (It comes a moment later than the word above it: whoever is in at once isn't shown a line he can't read.) */
 export function LoadingTip({ kinds }: { kinds: readonly TipKind[] }) {
   const [{ tip, again }] = useState(() => {

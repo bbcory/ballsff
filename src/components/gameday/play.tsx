@@ -10,8 +10,8 @@ import type { HomeView } from "@/lib/gameday/core.server";
 import { haptic } from "@/lib/haptics";
 import type { Gameday } from "./app";
 import { Pills } from "@/components/rebuild/app/stage";
-import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { gameStart } from "@/components/rebuild/start";
+import { footballTips, hoopTips } from "@/components/rebuild/gameday/loading-tip";
 import { footFriendsOn } from "@/lib/park/net/foot-on";
 import { twoFriendsOn } from "@/lib/park/net/two-on";
 import { cageTwoOn } from "@/lib/park/net/cage-two";
@@ -71,8 +71,6 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
     else (dropInvite(), setShut(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // iPhone gives a game the phone's tilt only when asked inside a tap: on the first one here, between games.
-  useEffect(askOnTap, []);
   /** What to do once a team is picked. */
   const [then, setThen] = useState<((team: number) => void) | null>(null);
   // Said once, until the first swipe.
@@ -105,7 +103,7 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
     need((t) => {
       if (mode !== "cpu") return onStart({ kind: "search", sport, mode, team: t });
       const f = foe === t ? anyFoe(sport, t) : foe, side = (i: number, who: string) => ({ ...teamOf(sport, i)!, name: teamOf(sport, i)!.nick, line: `${who}, ${powerOf(sport, i)} overall` });
-      gameStart({ sport, a: side(f, "Computer"), b: side(t, "You"), head: "Full game" }, () => onStart({ kind: "cpu", sport, team: t, foe: f }));
+      gameStart({ sport, a: side(f, "Computer"), b: side(t, "You"), head: "Full game", tips: sport === "nfl" ? footballTips({ job: null, two: false }) : hoopTips({ men: 5, park: false, swipes: false }) }, () => onStart({ kind: "cpu", sport, team: t, foe: f }));
     });
   };
   const cta = mode === "friend" ? "Invite or join a friend" : mode === "cpu" ? (sport === "nba" ? "Tip off" : "Kick off") : !signedIn ? "Sign in to play" : mode === "casual" ? "Find a game" : rank?.rank ? "Find a ranked game" : "Play a placement game";

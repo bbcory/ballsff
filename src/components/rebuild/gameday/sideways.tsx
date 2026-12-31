@@ -107,6 +107,7 @@ let paused = false;
 /** The scene before a game stands over it (start/index.ts). */
 let covered = false;
 export const coverGame = (on: boolean) => void (covered = on);
+export const isCovered = () => covered;
 export const isPaused = () => paused || covered;
 /** A screen's own sheet over a game played alone: it stands still as under the pause menu. */
 export const holdGame = (on: boolean) => void (paused = on);

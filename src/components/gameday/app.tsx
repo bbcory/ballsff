@@ -2,6 +2,7 @@
  * Gameday: play the games yourself, against the computer or a real person, casual or ranked. It lives
  * next to Franchise inside Rebuild and shares its look. The screens are rebuild/app/hub.tsx; this is what runs under them.
  */
+import { gameBack } from "@/components/rebuild/start";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -112,7 +113,7 @@ export function useGameday({ sport: want, onSport, onTab }: { sport?: string | u
             }}
           />
         )}
-        {start && start.kind !== "search" && <Solo start={start} onClose={() => setStart(null)} onPractice={() => setStart(app.teams[start.sport] === undefined ? null : { kind: "practice", sport: start.sport, team: app.teams[start.sport]! })} />}
+        {start && start.kind !== "search" && <Solo start={start} onClose={() => gameBack(() => setStart(null))} onPractice={() => setStart(app.teams[start.sport] === undefined ? null : { kind: "practice", sport: start.sport, team: app.teams[start.sport]! })} />}
         {room && (
           <Room
             key={room.room.id}
