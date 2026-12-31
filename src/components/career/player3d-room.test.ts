@@ -19,7 +19,7 @@ vi.mock("@/components/rebuild/gameday/spare-surface", () => ({
 
 describe("a player's picture maker on a kept surface", () => {
   it("gives the soft room back every time it is done", async () => {
-    vi.stubGlobal("window", { devicePixelRatio: 1, matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("window", { devicePixelRatio: 1, matchMedia: () => ({ matches: false }), addEventListener() {} });
     vi.stubGlobal("cancelAnimationFrame", () => {});
     const { PlayerView } = await import("./player3d-view");
     for (let i = 0; i < 3; i++) {
