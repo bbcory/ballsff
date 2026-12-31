@@ -1,4 +1,5 @@
 /** Career — the last page: what it all came to, then the Hall of Fame vote coming in. */
+import { HowHereLink } from "./how-here-page";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CareerSave, Fact } from "@/lib/career/contract";
@@ -90,6 +91,7 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
         </div>
       )}
       <div className="cr-draft-foot">
+        {step === "career" && <HowHereLink save={save} over className="rx-alt mb-2 flex items-center justify-center gap-1.5" />}
         {step === "career" ? (
           <button type="button" onClick={() => (haptic("medium"), setStep("vote"))} className="rx-cta">
             See the Hall of Fame vote
