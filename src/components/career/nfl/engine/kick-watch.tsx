@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/haptics";
+import { holdBreath, hushKick, kickSounds } from "@/components/rebuild/gameday/audio/kicks";
 import type { Kick } from "@/lib/career/nfl/engine/kicks";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { Kit } from "@/components/rebuild/gameday/draw";
@@ -86,12 +87,12 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
     const cams = KICK_CAMS.on && arcadeFootball();
     let set: KickSet | null = null, cut = -1;
     // (Time passes with or without a picture.)
-    let t = 0, all = 0, prev = performance.now(), kicked = false, told = 0;
+    let t = 0, all = 0, prev = performance.now(), kicked = false, told = 0, sung = false;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
       prev = now;
-      if (isPaused()) return;
+      if (isPaused()) return hushKick();
       all += dt;
       if (st?.up || all > 5) t += dt;
       const k = Math.max(0, Math.min(1, (t - wait - 0.22) / dur));
@@ -104,6 +105,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
       }
       if (st && !begun && t >= foot - FOOT_AT) {
         begun = true;
+        if (kick.forWhat) holdBreath();
         team = st.kickTeam(kk, undefined, 117 - kick.yl);
         if (team && kick.blocked) st.kickBlocked(kick.blocked.by);
         if (team && !ko) {
@@ -113,6 +115,8 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
       }
       if (team) Object.assign(fake, { t: t - foot + FOOT_AT });
       else if (st && t >= wait && !kicked && (kicked = true)) st.play("K", "kick", 0.5);
+      // (Heard as the ball leaves the foot. "there" above comes at the same part of the way as the net and the crowd.)
+      if (k > 0 && !sung) (sung = true), kickSounds({ hang: dur * (fg ? 0.78 : 1), ...(kick.blocked ? { end: "blocked" as const } : fg ? { end: kick.good ? ("good" as const) : ("miss" as const) } : {}), home: kick.ours });
       // (Blocked: it never gets away. The stage has the ball to the end, nobody is under it, and it is over soon.)
       if (kick.blocked && k > 0) {
         if (!told && t > foot + BLOCK_CUT) (told = 1), setCall("over"), st?.gladFor("d"), team && st?.kickDone(false, kick.kind === "fg");
@@ -180,6 +184,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
     return () => {
       dead = true;
       cancelAnimationFrame(raf);
+      hushKick();
       // (The stadium is lent: nothing of this kick stays in it.)
       if (set) st?.take3d(set.group), set.dispose();
       st = null;

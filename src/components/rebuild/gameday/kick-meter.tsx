@@ -12,6 +12,7 @@ import { punt, RING, strike, type Pull, type Punt, type PuntKind } from "@/lib/r
 import type { Kit } from "./draw";
 import { KickByHand } from "./kick-by-hand";
 import { BLOCK_CUT, blockedCam, kickCam, type KickShot } from "./kick-cam";
+import { hushKick, kickHeard, kickSounds } from "./audio/kicks";
 import { kickSet, type KickSet } from "./kick-set";
 import { HOLDER_FACES, holderSpot, kickerSpot } from "./kick-team";
 import { kickUnit } from "./kick-unit";
@@ -156,7 +157,7 @@ export function KickMeter({
         st.put3d(set.group, 20, 0);
       }
       let cut = -1;
-      let called = false;
+      let called = false, sung = false;
       let cheered: unknown = null;
       let swung = false;
       let woundAt = 0;
@@ -206,6 +207,7 @@ export function KickMeter({
         if (blocked && byHand && f && !waits) {
           // (It never gets away: the stage has the ball to the end. Called once the thumb has let go too.)
           f.t += dt;
+          if (f === mine && f.t > 0.22 && !sung) (sung = true), kickSounds({ hang: 0, end: "blocked", home: true });
           if (f === mine && f.t > 0.22 + BLOCK_CUT && !called && (called = true)) setCall("BLOCKED!"), st.gladFor("d"), team && st.kickDone(false, !xp);
           if (f === mine && f.t > 2.4 && !f.sent) (f.sent = true), done.current(f.k, punting ? wayRef.current : undefined);
         } else if (f && !waits) {
@@ -226,6 +228,8 @@ export function KickMeter({
           const endY = kind === "fg" ? (short ? far - 9 : far + 6) : hit ? (hit.touchback ? far - 7 : Math.min(net, far - 11)) : Math.min(net, far - 11);
           const endX = kind === "fg" ? 20 + (res?.good ? f.k.aim * 4 : short ? f.k.aim * 5 : (f.k.aim < 0 ? -1 : 1) * (4.2 + Math.abs(f.k.aim) * 4)) : 20 + f.k.aim * 9;
           const peak = kind === "fg" ? (short ? 7 : 11) : hit ? { far: 14, high: 19, pin: 13 }[wayRef.current] : 17;
+          // (His own foot: the sounds go with the flight he sees.)
+          if (t > 0 && f === mine && !sung) (sung = true), kickSounds({ hang: dur * (kind === "fg" ? 0.78 : 1), ...(kind === "fg" ? { end: res?.good ? ("good" as const) : ("miss" as const) } : {}), home: true });
           if (t > 0) {
             fake.phase = "air";
             ball.x = 20 + (endX - 20) * k;
@@ -268,6 +272,7 @@ export function KickMeter({
     return () => {
       dead = true;
       cancelAnimationFrame(raf);
+      hushKick();
       set?.group.removeFromParent();
       set?.dispose();
       st = null;
@@ -280,7 +285,7 @@ export function KickMeter({
   const wide = isSideways() || (typeof window !== "undefined" && window.innerWidth > window.innerHeight);
   const release = (p: Pull) => {
     unlockGameSound();
-    sfx.hit();
+    if (!kickHeard()) sfx.hit();
     setStep("done");
     stepRef.current = "done";
     const k = strike(p), sent = { power: Math.round(k.power * 1000) / 1000, aim: Math.round(k.aim * 1000) / 1000 };
