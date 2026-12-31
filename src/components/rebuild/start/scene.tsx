@@ -9,7 +9,7 @@ import { objectSrc, TeamObject } from "../app/stage";
 import { nextTip, type TipKind } from "../gameday/loading-tip";
 import { askTilt, noTilt, onTurn, tiltOpen, tiltSettled, turnedStyle, turnTo, way as wayNow, wayOf, type Way } from "../gameday/turn";
 import { findTeam, flight } from "./fly";
-import { BIG, CAP, FOOT, LEARN, sawStart, sizeOf, spotOf, startsSeen, T, WAIT, wideOf, type Spot } from "./plan";
+import { BIG, CAP, FOOT, LEARN, lettersOf, sawStart, sizeOf, spotOf, startsSeen, T, WAIT, wideOf, type Spot } from "./plan";
 import "./start.css";
 
 export interface StartSide {
@@ -299,7 +299,7 @@ export function StartScene({ info, lies = [false, true], back = false, onShown, 
     const t = i ? info.b : info.a;
     return (
       <div key={`t${i}`} ref={(el) => void (teams.current[i] = el)} className="gs-team" style={{ width: s, height: s, color: readableOn(t.c), fontSize: s / 10, transform: at(spotOf(room, i === 0, part === "side" ? to0 : from0, way)) }}>
-        {!t.ab ? null : t.plain ? <span className="gs-letters" style={{ background: t.c2, color: readableOn(t.c2) }}>{t.ab}</span> : (
+        {!t.ab ? null : t.plain ? <span className="gs-letters" style={{ background: t.c2, color: readableOn(t.c2), "--gs-l": `${lettersOf(t.ab).size}em` } as CSSProperties}><span>{lettersOf(t.ab).text}</span></span> : (
           <span className="gs-big" ref={(el) => void (bigs.current[i] = el)} style={{ transformOrigin: `50% ${FOOT * 100}%`, transform: `scale(${wide || (part === "side" ? to0 : from0) ? BIG : 1})` }}>
             <span className="gs-fly" ref={(el) => void (flies.current[i] = el)}>
               <TeamObject sport={info.sport} ab={t.ab} left={i === 1} className="gs-object" />

@@ -3,6 +3,8 @@
 /* The game's own screen is being built from the tap on: not seen till the halves are closed (scene.tsx). And once they open his thumbs are the game's. */
 html[data-gs-hold] [data-game-screen], html[data-gs-hold] .rx-full { visibility: hidden !important; }
 .gs-root[data-open] { pointer-events: none; }
+.gs-head-up { transition: opacity .12s; }
+.gs-root[data-open] .gs-head-up { opacity: 0; }
 .gs-root[data-dark] { background: #0b0d14; }
 .gs-half { position: absolute; left: 0; top: 0; width: 100%; height: 50.2%; will-change: transform; background: radial-gradient(90% 90% at 50% 46%, color-mix(in oklab, var(--gs-c), white 20%), var(--gs-c) 58%, color-mix(in oklab, var(--gs-c), black 34%)); }
 .gs-half::before { content: ""; position: absolute; inset: 0; opacity: .13; background: repeating-linear-gradient(118deg, var(--gs-c2) 0 2.4rem, transparent 2.4rem 6.4rem); }
@@ -18,6 +20,7 @@ html[data-gs-hold] [data-game-screen], html[data-gs-hold] .rx-full { visibility:
 .gs-fly { position: relative; display: block; width: 100%; height: 100%; will-change: transform; }
 .gs-was { position: absolute; inset: 0; opacity: 0; }
 .gs-object { display: block; width: 100%; height: 100%; margin: 0; filter: drop-shadow(0 .9em .8em rgb(0 0 0 / .4)); }
+.gs-letters > span { font-size: calc(var(--gs-l, 2.5em) / 2.5); }
 .gs-letters { display: grid; place-items: center; width: 56%; height: 56%; margin-bottom: 6%; border: .32em solid #131a2b; border-radius: 26%; font: 400 2.5em/1 "Bangers", Impact, sans-serif; letter-spacing: .03em; box-shadow: 0 .5em 0 rgb(0 0 0 / .28); rotate: -4deg; }
 .gs-name { max-width: 100%; padding: .12em .5em 0; font: 400 1.36em/1.05 "Bangers", Impact, sans-serif; letter-spacing: .03em; text-shadow: 0 .06em 0 rgb(0 0 0 / .35); white-space: nowrap; }
 .gs-name[data-alone] { max-width: 100%; font-size: 2.3em; white-space: normal; text-wrap: balance; }
