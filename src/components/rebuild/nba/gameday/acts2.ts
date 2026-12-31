@@ -9,6 +9,7 @@ import type { Ent, Ev, PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { Skills } from "../../gameday/fit";
 import { roll } from "./finishes";
 import { leaning } from "./handle";
+import { listFor } from "./idle-hands";
 
 const big = (p: PPlayer) => p.ht >= 81;
 
@@ -27,10 +28,10 @@ export function turn(list: readonly string[], place: number, n: number, every: n
 }
 
 /** `near`: feet from the rim his team is after; `ball`: from the ball, while a teammate has it. */
-export function standOf(e: Ent, n: number, o: { dead: boolean; guard: boolean; near: number; ball: number }): Move {
+export function standOf(e: Ent, n: number, o: { dead: boolean; guard: boolean; near: number; ball: number; ft?: boolean | undefined }): Move {
   const place = e.i % 5;
-  if (o.dead) return ready<Move>(turn(DEAD, place, n, 260), "nba");
-  const id = turn(o.guard ? OFF_GUARD : WAITS, place, n, o.guard ? 200 : 230);
+  if (o.dead) return ready<Move>(turn(listFor(DEAD, e.team, o.ft && o.near < 22), place, n, 260), "nba");
+  const id = turn(listFor(o.guard ? OFF_GUARD : WAITS, e.team), place, n, o.guard ? 200 : 230);
   // (Standing right by the man with the ball, he is there to be run into.)
   if (!o.guard && o.ball < 6.5) return ready<Move>("w_screen", "nba");
   // (A big man near the rim backs in and shows a hand, or wants it thrown up there; nobody stands about in there.)

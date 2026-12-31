@@ -36,6 +36,7 @@ import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
 import { GIVES, GivesWay, stillAhead } from "./gives-way";
 import { clears, letGo, NET } from "./off-net";
+import { onHips } from "./idle-hands";
 import { across, beyond, HOOKS, ownSide, PostActs, postLoops, stanceOf as postStance } from "./post-moves";
 import { ComesOut } from "./guarding";
 import type { Body } from "./habits";
@@ -82,6 +83,8 @@ export interface RigCtx {
   guard: boolean;
   /** A shot is up and he has nobody to box out (rebound-stance.ts): his arms stay his own. */
   narrow?: boolean;
+  /** A free throw is being shot. */
+  atLine?: boolean;
   /** Where the game says the ball is, and what it is doing. */
   ball: THREE.Vector3;
   /** Arcade: where it was drawn last. */
@@ -3793,7 +3796,7 @@ export class Rig {
     if (!this.stood || dead !== this.stood.dead || Math.abs(n - this.stood.at) >= 12) {
       const near = Math.hypot(cx.rim.x - this.root.position.x, cx.rim.z - this.root.position.z);
       const away = Math.hypot(cx.ball.x - this.root.position.x, cx.ball.z - this.root.position.z);
-      this.stood = { at: n, dead, stand: standOf(e, n, { dead, guard, near, ball: cx.ballState === "held" && !cx.has ? away : 99 }), guard: cx.onBall && cx.habit?.guard ? ready(cx.habit.guard, "nba") : guardOf(e, n, cx.onBall, away), slide: cx.park && cx.onBall && here("sl_stay", "nba") ? onTheBall(slideOf(e.pl)) : this.stood && v > 1 && this.stood.slide !== "sl_stay" ? this.stood.slide : slideOf(e.pl) };
+      this.stood = { at: n, dead, stand: standOf(e, n, { dead, ft: cx.atLine, guard, near, ball: cx.ballState === "held" && !cx.has ? away : 99 }), guard: cx.onBall && cx.habit?.guard ? ready(cx.habit.guard, "nba") : guardOf(e, n, cx.onBall, away), slide: cx.park && cx.onBall && here("sl_stay", "nba") ? onTheBall(slideOf(e.pl)) : this.stood && v > 1 && this.stood.slide !== "sl_stay" ? this.stood.slide : slideOf(e.pl) };
     }
     return { stand: this.stood.stand, guard: this.stood.guard, slide: this.stood.slide };
   }
@@ -4153,7 +4156,7 @@ export class Rig {
     const vx = this.aside.vx + (this.rooted?.vx ?? 0), vz = this.aside.vz + (this.rooted?.vz ?? 0);
     // (One on one: hands on his hips, he walks along with his man like that. In a hurry he runs like everybody.)
     const upright = !!cx.habit?.tall && cx.onBall && !cx.dead && e.stun <= 0;
-    ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead && !upright, ball, hoops: true, ...(arcadeMoves() ? { ...this.standing(e, cx, guard, v), ...(cx.carry ? { stand: ready<Move>("i_tall", "nba") } : {}), ...(upright ? { stand: ready<Move>(cx.habit!.guard!, "nba") } : {}) } : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: this.walks || this.running(e, cx, v, dt) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow(cx.habit?.handle ?? (cx.show ? showOf : handleOf)(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}), ...(arcadeMoves() && !cx.dead ? postLoops(e, ball, this.leansLeft(e, cx)) : null) });
+    ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead && !upright, ball, hoops: true, ...(arcadeMoves() ? { ...this.standing(e, cx, guard, v), ...(cx.carry ? { stand: ready<Move>("i_tall", "nba") } : {}), ...(upright ? { stand: ready<Move>(cx.habit!.guard!, "nba") } : {}), ...(cx.dead && !cx.atLine && !cx.has && !cx.out && v < 7 && onHips(e.pl.id) ? { stand: ready<Move>("i_hips", "nba") } : {}) } : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: this.walks || this.running(e, cx, v, dt) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow(cx.habit?.handle ?? (cx.show ? showOf : handleOf)(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}), ...(arcadeMoves() && !cx.dead ? postLoops(e, ball, this.leansLeft(e, cx)) : null) });
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
