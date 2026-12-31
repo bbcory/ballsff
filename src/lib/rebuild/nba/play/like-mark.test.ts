@@ -39,6 +39,14 @@ describe("computer players playing like the men they are, in a franchise game", 
     expect(again.hoop!.opts.arcade?.like).toBe(true);
   });
 
+  it("nor one left before anything was written down: it is played again from the tip as it was begun", () => {
+    const s = night();
+    startPlayed(s);
+    // (As the old app wrote it: on, nothing kept yet, no mark.)
+    delete s.live!.like;
+    startPlayed(s);
+    expect(s.live!.like).toBeUndefined();
+  });
   it("a game half played before the update never gets it, and finishes", () => {
     const s = night();
     startPlayed(s);

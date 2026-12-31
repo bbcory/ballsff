@@ -42,9 +42,9 @@ export function startPlayed(save: NbaSave, /** The new look: a game begun in it 
   if (!save.live || save.live.gid !== g.id) save.live = { gid: g.id, mode: "watch", acts: [] };
   // (Only a game that starts here: one already on, or half watched, goes on as it was begun.)
   if (newLook && !save.live.play && !save.live.stand) save.live.byFt = true;
+  // (The computer's players playing like the men they are: the same. One already on with nothing written yet is played again from the tip, and as it was.)
+  if (!save.live.play && !save.live.stand) save.live.like = true;
   save.live.play = true;
-  // (Only a game nothing of which has been written down yet.)
-  if (!save.live.stand) save.live.like = true;
   return true;
 }
 
