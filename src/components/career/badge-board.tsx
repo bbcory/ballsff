@@ -5,6 +5,8 @@ import { categories, setBadge, spendOf, usedIn } from "@/lib/career/badge-points
 import { forIdle } from "@/lib/career/open";
 import { canHave, needAt, reach } from "@/lib/career/math";
 import { feet } from "@/lib/career/stats";
+import { fillBadges } from "@/lib/career/spend";
+import { useArcade } from "./arcade-place";
 import { Page } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { Pills } from "@/components/rebuild/app/stage";
@@ -18,6 +20,9 @@ export function BadgeBoard({ table: t, defs, p, stage, feats, put, onBack }: { t
   const [k, setK] = useState(cats[0]!.k);
   const [look, setLook] = useState<BadgeDef | null>(null);
   const on = spendOf(p);
+  const arcade = useArcade();
+  const [was, setWas] = useState<CareerPlayer | null>(null);
+  const filled = arcade ? fillBadges(t, p, defs, stage, feats) : p;
   const color = (x: string) => (x === "body" ? "var(--muted-foreground)" : `var(--pie-${t.pies.skill.findIndex((s) => s.k === x) + 1})`);
   const cat = k === "who" ? null : cats.find((c) => c.k === k)!;
   const list = defs.filter((d) => canHave(d, p) && !(p.open && d.kind === "skill" && !on[d.id] && forIdle(t, d.tiers[0]!.need)) && (cat ? d.kind === "skill" && t.pies.badges[d.id] === cat.k : d.kind === "character"));
@@ -49,6 +54,16 @@ export function BadgeBoard({ table: t, defs, p, stage, feats, put, onBack }: { t
           </button>
         )}
       </div>
+      {filled !== p && (
+        <button type="button" className="rx-cta mt-3" onClick={() => (haptic("medium"), setWas(p), put(filled))}>
+          Fill them for me
+        </button>
+      )}
+      {was && (
+        <button type="button" className="rx-alt mt-3" onClick={() => (haptic("light"), put(was), setWas(null))}>
+          Undo
+        </button>
+      )}
       <p className="cr-fine !mb-3">
         {!cat ? "Earned by how you carry yourself. They cost nothing." : free > 0 ? `${free} ${free === 1 ? "point" : "points"} to use. ` : ""}
         {cat && (cat.have < cat.max ? `Playing unlocks more, up to ${cat.max} for your ${p.open ? "build" : "archetype"}.` : `That's all ${cat.max} your ${p.open ? "build" : "archetype"} has here. Move them whenever you like.`)}
@@ -62,6 +77,7 @@ export function BadgeBoard({ table: t, defs, p, stage, feats, put, onBack }: { t
               <i className="cr-gem cr-gem-lg" data-tier={v} aria-hidden />
               <b>{d.name}</b>
               <small>{v ? RARITIES[v - 1] : can ? `Up to ${RARITIES[can - 1]}` : cat ? "Ratings too low" : "Not earned"}</small>
+              {arcade && <small className="cr-badge-does">{d.note}</small>}
             </button>
           );
         })}
