@@ -17,7 +17,7 @@ describe("passAim: PASS goes to the man the stick points at", () => {
       const [aimed, open, ...rest] = mates;
       Object.assign(me, { x: 25, y: 30 });
       Object.assign(aimed!, { x: 25, y: 10 });
-      Object.assign(open!, { x: 40, y: 18 });
+      Object.assign(open!, { x: 33, y: 12 });
       rest.forEach((e, i) => Object.assign(e, { x: 25 + i, y: 45 }));
       const d = sim.ents.filter((e) => e.side === 1);
       d.forEach((e, i) => Object.assign(e, { x: 2 + i, y: 45 }));
