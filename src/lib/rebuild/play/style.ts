@@ -29,7 +29,7 @@ const OFF_LEAN: Record<OffScheme, Lean> = {
   west: { short: 1.4, medium: 1.1, deep: 0.65, screen: 1.4, inside: 0.9, outside: 0.95 },
   spread: { short: 1.25, screen: 1.15, outside: 1.2, inside: 0.85, qb: 1.6 },
   air: { short: 1.25, medium: 1.25, deep: 1.1, screen: 1.1, inside: 0.7, outside: 0.7 },
-  vertical: { deep: 1.9, medium: 1.1, short: 0.75, screen: 0.7, outside: 0.9 },
+  vertical: { deep: 1.5, medium: 1.05, short: 0.85, screen: 0.75, inside: 1.05 },
   pro: { medium: 1.15, inside: 1.1, outside: 0.95 },
   power: { inside: 1.45, outside: 0.95, short: 0.85, medium: 0.95, screen: 0.7 },
   wide: { outside: 1.8, inside: 0.85, deep: 1.15, short: 0.9 },
@@ -81,7 +81,7 @@ export function offStyle(l: Lineup, scheme?: OffScheme, book?: Playbook["off"]):
   const cats = {} as Record<Cat, number>;
   for (const c of CATS) {
     const good = book ? clamp(1 + ((book[AREA[c]] ?? 72) - 72) * 0.012, 0.8, 1.25) : 1, run = c === "inside" || c === "outside";
-    cats[c] = clamp((lean[c] ?? 1) * good * (run ? ground : 1) * (c === "deep" ? clamp(1 + ((qb.thp ?? 82) - 82) * 0.02, 0.75, 1.3) : 1), 0.5, 2.2);
+    cats[c] = clamp((lean[c] ?? 1) * good * (run ? ground : 1) * (c === "deep" ? clamp(1 + ((qb.thp ?? 82) - 82) * 0.012, 0.85, 1.12) : 1), 0.5, 1.9);
   }
   // Runs stay within so many points of the usual share.
   const sum = (k: readonly Cat[], w: Record<Cat, number>) => k.reduce((n, c) => n + USUAL[c] * w[c], 0), RUN = ["inside", "outside"] as const, PASS = ["short", "medium", "deep", "screen"] as const;

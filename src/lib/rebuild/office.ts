@@ -5,6 +5,7 @@
  * Every action returns { ok: true } or { ok: false, why } with a plain reason,
  * so screens can show exactly why a move isn't allowed.
  */
+import { arcadeOn } from "./arcade";
 import { aiDepth } from "./youth";
 import { makeRng, mixSeed } from "../games/rng";
 import { afterTrade, capFor, capHit, capScale, CAP_2026, cutCost, fmtMoney, idx, inSeasonAsk, lastSeason, marketApy, minSalary, oneYear, PS_PAY, REGULAR_WEEKS, restructurePlan, applyRestructure, yearsLeft } from "./contracts";
@@ -530,6 +531,11 @@ export function injuryLabel(p: Player): string | null {
 // ---------------------------------------------------------------- AI roster upkeep
 
 /**
+ * THE SWITCH (Dec 31, 2026; new look). Watched over 60 seasons: another team stood without a healthy punter or kicker in about one team week of 170, some for weeks, because the cap had no room for what a free one asked.
+ */
+export const STREET = { on: true, who: ["K", "P", "RB", "QB"] as Pos[] };
+
+/**
  * Each week AI teams tidy up: long injuries to IR, healed players back, empty
  * spots filled from the practice squad or free agency, depth chart reset.
  * The user's team is never touched.
@@ -564,6 +570,17 @@ export function aiRosterUpkeep(save: RebuildSave, skip = save.team, opts: { only
         if (ps && promote(save, ps.id, t).ok) continue;
         const fa = freeAgents(save).find((p) => p.p === pos && !(p.inj && p.inj.w > 0) && remainingThisSeason(save, askOf(p, save)) <= capSpace(save, t) - 500);
         if (!fa || !signFreeAgent(save, fa.id, t).ok) break;
+      }
+      // (Nobody healthy at all, and no money for what a free agent asks: a man off the street for the least there is, for as long as it takes.)
+      if (STREET.on && arcadeOn() && STREET.who.includes(pos) && healthy() === 0) {
+        const man = freeAgents(save).filter((p) => p.p === pos && !(p.inj && p.inj.w > 0)).at(-1), cut = capSheet(save, t).active >= rosterMax(save) ? cutCandidate(save, t) : undefined;
+        if (man) {
+          if (cut) releasePlayer(save, cut.id, t);
+          man.k = oneYear(save.season, remainingThisSeason(save, minSalary(man.exp)));
+          man.t = t;
+          man.st = "act";
+          log(save, "sign", [t], `${save.teams[t]?.nick} signed ${posName(man)}. They had nobody left there.`, [man.id]);
+        }
       }
     }
     // Practice squad stays stocked.

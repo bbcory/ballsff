@@ -58,10 +58,10 @@ describe("two-point tries", () => {
           void foe;
           continue;
         }
-        answerCall(s0, s, w.kind === "off" ? encodePlayed({ k: "pass", y: 14, air: 9, who: undefined, by: undefined, td: w.yl + 14 >= 100, oob: false, pid: "stick" } as never) : null);
+        answerCall(s0, s, w.kind === "off" ? encodePlayed({ k: "run", y: 14, air: 0, who: undefined, by: undefined, td: w.yl + 14 >= 100, oob: false, pid: "stick" } as never) : null);
       }
     }
-    expect(Math.min(seen.kick, seen.good, seen.bad)).toBeGreaterThan(1);
+    expect([seen.kick > 1, seen.good > 1, seen.bad > 1], JSON.stringify(seen)).toEqual([true, true, true]);
   });
   it("a game begun before has neither the card nor the question", () => {
     const s0 = newSave(pack, 6, 0, 2);

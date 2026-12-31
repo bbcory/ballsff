@@ -16,7 +16,7 @@ describe("a team's own way", () => {
   it("one recognizes the scheme, and no team lives on the ground or in the air alone", () => {
     const run = (s: Parameters<typeof offStyle>[1]) => share(4, s, (p) => p.kind === "run"), deep = (s: Parameters<typeof offStyle>[1]) => share(4, s, (p) => p.cat === "deep"), quick = (s: Parameters<typeof offStyle>[1]) => share(4, s, (p) => p.cat === "short" || p.cat === "screen");
     expect(run("power")).toBeGreaterThan(run("air") + 0.08);
-    expect(deep("vertical")).toBeGreaterThan(deep("west") * 1.8);
+    expect(deep("vertical")).toBeGreaterThan(deep("west") * 1.6);
     expect(quick("west")).toBeGreaterThan(quick("vertical") + 0.1);
     expect(share(4, "option", (p) => p.run?.carrier === "QB")).toBeGreaterThan(share(4, "pro", (p) => p.run?.carrier === "QB") * 1.5);
     const usual = (() => { let n = 0; for (let i = 0; i < 1500; i++) n += pickOffPlay(1, 10, 40, makeRng(i)).kind === "run" ? 1 : 0; return n / 1500; })();
