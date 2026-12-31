@@ -5,6 +5,7 @@
 import { Hard } from "../hard";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { PlayerSearch } from "../player-search";
 import { Chips, Segmented } from "../kit";
 import { Empty, Flag } from "../ui";
 import { NbBadge, NbLink, NbRow, NbSection, NbTabs, lastName, ps } from "./nba-ui";
@@ -34,8 +35,16 @@ interface Props {
 
 export function LeagueTab(props: Props) {
   const { save, view, setView } = props;
+  const list = () =>
+    save.players
+      .filter((p) => p.t >= -1)
+      .map((p) => {
+        const t = save.teams[p.t];
+        return { id: p.id, n: p.n, pos: p.p, ovr: p.ovr, team: t?.ab ?? "Free agent", also: t ? `${fullName(t)} ${t.ab}` : "free agent" };
+      });
   return (
     <div>
+      <PlayerSearch list={list} stamp={save} openPlayer={props.openPlayer}>
       <NbTabs
         className={ps("ps-tabs-wrap")}
         value={view}
@@ -65,6 +74,7 @@ export function LeagueTab(props: Props) {
         {view === "history" && <History {...props} />}
         {view === "office" && <LeagueOffice save={save} update={props.update} />}
       </div>
+      </PlayerSearch>
     </div>
   );
 }

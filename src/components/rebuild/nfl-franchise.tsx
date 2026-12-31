@@ -14,6 +14,7 @@ import { Hub } from "@/components/rebuild/hub";
 import { TeamTab, type TeamView } from "@/components/rebuild/team-tab";
 import { LeagueTab, type LeagueView } from "@/components/rebuild/league-tab";
 import { PlayerSheet } from "@/components/rebuild/player-sheet";
+import { NflTeamSheet } from "@/components/rebuild/nfl-team-sheet";
 import { OfficeTab, type OfficeView } from "@/components/rebuild/office-tab";
 import { DraftTab } from "@/components/rebuild/draft-tab";
 import { BoxScoreSheet } from "@/components/rebuild/box-score";
@@ -47,6 +48,8 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
   const slot = Math.max(0, Math.min(SAVE_SLOTS - 1, Number(slotParam) || 0));
   const { save, version, update, work, busy } = useRebuildSave(slot);
   const openPlayer = (id: string) => go({ player: id });
+  const openTeam = (t: number) => go({ player: `team:${t}` });
+  const club = search.player?.startsWith("team:") ? Number(search.player.slice(5)) : undefined;
   const openGame = (id: string) => go({ game: id });
 
   // A called game left open (app closed mid-game, back button) waits for him (lib/rebuild/waiting.ts). It can't be restarted, so calls
@@ -104,10 +107,11 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
           <OfficeTab save={save} view={officeView} setView={(v) => go({ view: v }, true)} update={update} openPlayer={openPlayer} deal={search.deal} setDeal={(d) => go({ deal: d }, true)} />
         )}
         {search.tab === "draft" && <DraftTab save={save} update={update} work={work} busy={busy} openPlayer={openPlayer} />}
-        {search.tab === "league" && <LeagueTab save={save} view={leagueView} setView={(v) => go({ view: v }, true)} update={update} openGame={openGame} openPlayer={openPlayer} />}
+        {search.tab === "league" && <LeagueTab save={save} view={leagueView} setView={(v) => go({ view: v }, true)} update={update} openGame={openGame} openPlayer={openPlayer} openTeam={openTeam} />}
       </div>
       {waits && <GameWaiting coaches="coordinators" onGo={() => go({ call: waits })} onFinish={() => update((s) => void finishCall(s))} />}
-      <PlayerSheet save={save} id={search.player} onClose={() => go({ player: undefined }, true)} update={update} goTrade={(d) => go({ tab: "office", view: "trade", deal: d, player: undefined })} />
+      <NflTeamSheet save={save} t={club} onClose={() => go({ player: undefined }, true)} openPlayer={openPlayer} />
+      <PlayerSheet save={save} id={club === undefined ? search.player : undefined} onClose={() => go({ player: undefined }, true)} update={update} goTrade={(d) => go({ tab: "office", view: "trade", deal: d, player: undefined })} />
       <BoxScoreSheet save={save} id={search.game} onClose={() => go({ game: undefined }, true)} openPlayer={openPlayer} onWatch={(id) => go({ game: undefined, watch: id })} />
       {search.call === "jump" && <JumpInGame save={save} update={update} onClose={() => go({ call: undefined }, true)} openBox={(id) => go({ call: undefined, game: id }, true)} />}
       {search.call && search.call !== "jump" && <CallGame save={save} update={update} mode={search.call} onClose={() => go({ call: undefined }, true)} openBox={(id) => go({ call: undefined, game: id }, true)} />}
