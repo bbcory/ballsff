@@ -7,7 +7,8 @@ mkdirSync(out!, { recursive: true });
 const dirs = [aDist!, aPub!];
 let saved = "";
 const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); if (p === "/made.json") return new Response(saved, { headers: { "content-type": "application/json" } }); for (const d of dirs) if (existsSync(d + p) && statSync(d + p).isFile()) return new Response(Bun.file(d + p), { headers: { "cache-control": "no-store" } }); return new Response("no", { status: 404 }); } });
-for (const sport of ["nfl"]) for (let take = 1; take <= 1; take++) {
+const POS = process.env["SPORT"] === "nba" ? "PG" : "QB";
+for (const sport of [process.env["SPORT"] || "nfl"]) for (let take = 1; take <= 1; take++) {
   const b = await webkit.launch({ headless: true });
   const c = await b.newContext({ viewport: process.env["UPRIGHT"] ? { width: 390, height: 844 } : { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: "block" });
   await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
@@ -40,7 +41,7 @@ for (const sport of ["nfl"]) for (let take = 1; take <= 1; take++) {
   const inIt = p.locator('button[aria-label="Pause"]:visible, button[aria-label="Leave"]:visible').first();
   const home = async (label: string) => {
     const began = Date.now();
-    await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=${sport}&pos=QB`, { timeout: 200000 });
+    await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=${sport}&pos=${POS}`, { timeout: 200000 });
     await button(/^\s*Game\s*$/).waitFor({ timeout: 150000 });
     const ms = Date.now() - began;
     const who = (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 90);
@@ -50,7 +51,7 @@ for (const sport of ["nfl"]) for (let take = 1; take <= 1; take++) {
   const text = async () => (await p.evaluate(() => document.body.innerText).catch(() => "")).replace(/\s+/g, " ");
   // (This test page's own tabs do not turn, and a plain reload makes a new career: the kept save is read out and opened again, on the Season screen.)
   const board = async (label: string) => {
-    await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=season&sport=nfl&pos=QB&old=/made.json`, { timeout: 200000 });
+    await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=season&sport=${sport}&pos=${POS}&old=/made.json`, { timeout: 200000 });
     await p.waitForTimeout(9000);
     await shot(`${label}-games`);
     if (!(await press(button(/^\s*Team\s*$/), 15000))) throw new Error(`no Team button; buttons: ${await buttons()}`);

@@ -213,6 +213,7 @@ jobs:
           (cd app2 && for c in hub play; do bun --bun node_modules/vite/bin/vite.js build --config scripts/crash-rounds/vite.$c.config.ts --outDir "$R/built/$c" > "$R/build-$c.log" 2>&1 || tail -30 "$R/build-$c.log"; done)
           bun $T/nine.ts "$R/built/hub" "$R/built/play" "$BP" "$R/shots/nine" 2>&1 | tee -a "$R/tour.log"
           UPRIGHT=1 bun $T/board.ts "$B" "$BP" "$R/shots/board" 2>&1 | tee -a "$R/tour.log"
+          SPORT=nba UPRIGHT=1 bun $T/board.ts "$B" "$BP" "$R/shots/board-nba" 2>&1 | tee -a "$R/tour.log"
           fi
       # An old save from live (sha) opened and played on the new one (sha2): a short look for a small update.
       - name: Old save
