@@ -12,6 +12,7 @@ import { clock, pts, type HGame, type HPlayer } from "@/lib/rebuild/nhl/types";
 import { eventText, findGame, gameClock, lastName, seasonText, shortName, sv } from "@/lib/rebuild/nhl/view";
 import type { Update } from "./use-nhl-save";
 import { Chips, Cta, Empty, Face, finalText, Ghost, Mark, PeriodScore, Pick, Plate, Rink, Rule, Section, Sheet, spotOf } from "./nhl-ui";
+import "./poster-nhl-games.css";
 
 const nameIn = (save: HSave) => (id: string) => playerOf(save, id)?.n ?? "A former player";
 const sum = (a: number[]) => a.reduce((x, y) => x + (y ?? 0), 0);
@@ -246,7 +247,7 @@ function Watch({ save, g, box, onBox }: { save: HSave; g: HGame; box: Box; onBox
   return (
     <>
       <LiveBoard save={save} g={g} t={cur?.e.t ?? 0} score={scoreAt(seen)} event={cur} over={done} />
-      <div className="mt-3 grid grid-cols-4 gap-1.5">
+      <div className="nh-chips mt-3 grid grid-cols-4 gap-1.5">
         {([["0", "Pause"], ["1", "Play"], ["3", "Fast"]] as const).map(([v, l]) => <button key={v} type="button" onClick={() => setSpeed(v)} disabled={done} aria-pressed={speed === v} className={`h-11 border text-sm font-semibold disabled:opacity-40 ${speed === v ? "border-foreground bg-foreground text-background" : "border-border"}`}>{l}</button>)}
         <button type="button" onClick={nextGoal} disabled={done} className="h-11 border border-border text-sm font-semibold disabled:opacity-40">Next goal</button>
       </div>

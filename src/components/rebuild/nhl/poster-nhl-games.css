@@ -1,0 +1,9 @@
+/* Hockey game screens in the Poster look: the period-by-period score is a card like the others. Only matches while <html> carries data-poster. */
+html[data-poster] .nh .nh-line {
+  --foreground: var(--ps-ink); --muted-foreground: var(--ps-quiet); --background: var(--ps-paper); --surface-2: var(--ps-raised); --border: var(--ps-hair);
+  border-collapse: separate; border-spacing: 0; border: 3px solid var(--ps-line); border-radius: 18px; background: var(--ps-paper); color: var(--ps-ink); box-shadow: var(--ps-shadow); padding: .35rem .5rem .5rem;
+}
+html[data-poster] .nh .nh-line th { padding-block: .1rem .25rem; }
+html[data-poster] .nh .nh-line td { border-width: 0 0 0 0; border-top: 2px solid var(--ps-hair); background: transparent; }
+html[data-poster] .nh .nh-line td[data-k="t"] { background: var(--ps-raised); }
+html[data-poster] .nh .nh-line td[data-t] { border: 2px solid var(--ps-line); border-radius: 8px; }
