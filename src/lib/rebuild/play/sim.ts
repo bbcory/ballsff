@@ -9,6 +9,7 @@
  * separation, awareness is how early and how truthfully the quarterback sees
  * who's open.
  */
+import { type Shadow, shadowOf } from "./shadow";
 import { called } from "../called";
 import type { Rng } from "../../games/rng";
 import type { Lineup } from "../depth";
@@ -298,6 +299,8 @@ export interface PlayOptions {
   covered?: boolean | undefined;
   /** The lane a back is shown is an honest guess (sight.ts LANE). Left out: as it was, a game begun before it and a match between two people. */
   guess?: true | undefined;
+  /** Franchise, the game plan's "Shadow their best receiver": the top corner lines up over him and stays with him in every coverage (shadow.ts). Left out: corners as ever. */
+  shadow?: true | undefined;
   /** Rain or snow (weather.ts GRIP): how sharply anybody can still turn. Left out, a dry field. */
   grip?: number | undefined;
   /** The computer's offense needs the clock stopped (clock-coach.ts): a man with the ball by the sideline steps out. Left out, nothing here changes. */
@@ -630,9 +633,11 @@ export class PlaySim {
     dl.forEach((p, i) => add(jobs[`DL${i}`] ?? p, "d", `DL${i}`, 16.2 + i * 2.5, 1));
     add(jobs["LB1"] ?? def.LB[0], "d", "LB1", 0, 0);
     add(jobs["LB2"] ?? def.LB[1], "d", "LB2", 0, 0);
-    add(def.CB[0], "d", "CB1", 0, 0);
-    add(def.CB[1], "d", "CB2", 0, 0);
-    const third = add(jobs["CB3"] ?? def.CB[2] ?? def.S[1], "d", "CB3", 0, 0);
+    this.follows = o.shadow ? shadowOf(this.skill, def, !!jobs["CB3"]) : null;
+    const over = this.follows?.role;
+    add(over === "CB2" ? def.CB[1] : over === "CB3" ? def.CB[2] : def.CB[0], "d", "CB1", 0, 0);
+    add(over === "CB2" ? def.CB[0] : def.CB[1], "d", "CB2", 0, 0);
+    const third = add(jobs["CB3"] ?? (over === "CB3" ? def.CB[0] : def.CB[2] ?? def.S[1]), "d", "CB3", 0, 0);
     if (third && jobs["CB3"]) third.box = true;
     add(def.S[0], "d", "S1", 0, 0);
     add(def.S[1] ?? def.CB[2], "d", "S2", 0, 0);
@@ -959,6 +964,8 @@ export class PlaySim {
     const e = this.ents.find((x) => x.side === "d" && (x.role === "S1" || x.role === "S2") && this.mine(x));
     return e ? (e.role as "S1" | "S2") : null;
   }
+  /** The top corner's place this down when he follows their best receiver, and whom he has. */
+  follows: Shadow | null = null;
   /** Who covers whom, who rushes, who blocks. */
   private assign() {
     const { look, rng } = this.o;
@@ -1036,6 +1043,8 @@ export class PlaySim {
       man(this.manSafety() ?? "LB2", "TE");
       man(look === "allout" ? "S1" : LOOKS[look].rush.includes("LB1") ? "S2" : "LB1", "RB");
     }
+    // (He goes with him in a zone as well: the place he would have had is empty.)
+    if (this.follows) man(this.follows.role, this.follows.slot);
     if (this.lit.d) this.hurryRush();
     this.faceUp();
     this.findHole();

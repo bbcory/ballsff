@@ -12,6 +12,7 @@
  * the rest to your coordinators (finishCall replays your calls, then lets them
  * decide), which means a game can't be restarted to try different calls.
  */
+import { SHADOW } from "./play/shadow";
 import { FOURTHS } from "./fourths";
 import { LANE } from "./play/sight";
 import { defStyle, type DefStyle, STYLES } from "./play/style";
@@ -153,7 +154,7 @@ export function startCall(save: RebuildSave, mode: CallMode, /** He kicks extra 
   if (!g) return null;
   beginWeek(save);
   const wet = wetOf(save.teams[g.h]?.nick ?? "", save.teams[g.a]?.nick ?? "");
-  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}), ...(wise && TWO_TRIES.on ? { tt: 1 as const } : {}), ...(wise && STYLES.on ? { st: 1 as const } : {}), ...(wise && LANE.honest ? { ln: 1 as const } : {}), ...(wise && FOURTHS.on ? { fd: 1 as const } : {}), ...(wise ? { w: 1 as const, ...(mode === "jump" || mode === "jumpoff" ? { tm: 1 as const, ...(wet ? { wet } : {}) } : {}) } : {}), ...(off ? { ko: 1 as const } : {}) };
+  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}), ...(wise && TWO_TRIES.on ? { tt: 1 as const } : {}), ...(wise && STYLES.on ? { st: 1 as const } : {}), ...(wise && LANE.honest ? { ln: 1 as const } : {}), ...(wise && FOURTHS.on ? { fd: 1 as const } : {}), ...(wise && SHADOW.on ? { sh: 1 as const } : {}), ...(wise ? { w: 1 as const, ...(mode === "jump" || mode === "jumpoff" ? { tm: 1 as const, ...(wet ? { wet } : {}) } : {}) } : {}), ...(off ? { ko: 1 as const } : {}) };
   const kicks = !!save.call.k;
   const m = (save.call.mode ?? mode) as CallMode;
   const side: 0 | 1 = g.h === save.team ? 0 : 1;
