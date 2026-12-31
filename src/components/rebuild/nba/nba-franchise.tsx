@@ -3,6 +3,7 @@
  * over them (player, box score, another team, the live game). Mounted by routes/rebuild.$slot.tsx
  * for basketball slots ("n0"…), so basketball needs no route file of its own.
  */
+import { useFromClub } from "../from-club";
 import { GameWaiting } from "@/components/rebuild/game-waiting";
 import { nbaClear, nbaWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
@@ -74,6 +75,7 @@ export function NbaShell({ store, search, go, invited = false }: { store: Return
     if (save && save.live && !liveMode && !nbaWaiting(save)) update((s) => void nbaClear(s));
   }, [save, liveMode, update]);
 
+  const fromClub = useFromClub(search.player);
   if (save === undefined) {
     return (
       <RebuildShell title="Rebuild">
@@ -115,7 +117,7 @@ export function NbaShell({ store, search, go, invited = false }: { store: Return
         <PlayerSheet
           save={save}
           id={teamSheet === undefined && search.player !== "story" ? search.player : undefined}
-          onClose={() => go({ player: undefined }, true)}
+          onClose={() => go({ player: fromClub }, true)}
           update={update}
           goTrade={(d) => goTrade(d)}
           goSign={(id) => go({ tab: "office", view: "agents", deal: `fa:${id}`, player: undefined })}

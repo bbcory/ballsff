@@ -2,6 +2,7 @@
  * Rebuild MLB — a franchise save on screen: the shell, the five tabs, and the sheets that open over them.
  * Mounted by routes/rebuild.$slot.tsx for baseball slots ("m0"…), so baseball needs no route file of its own.
  */
+import { useFromClub } from "../from-club";
 import { GameWaiting } from "@/components/rebuild/game-waiting";
 import { mlbClear, mlbWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
@@ -43,6 +44,7 @@ export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSe
     window.scrollTo({ top: 0 });
   }, [tab, search.view]);
 
+  const fromClub = useFromClub(search.player);
   if (save === undefined) return <RebuildShell title="Rebuild"><div className="py-20 text-center text-sm text-muted-foreground">Loading your save…</div></RebuildShell>;
   if (save === null)
     return (
@@ -80,7 +82,7 @@ export function MlbFranchise({ slot, search, go }: { slot: number; search: MlbSe
         <BoxSheet save={save} id={search.game} onClose={close({ game: undefined })} openPlayer={openPlayer} watch={(id) => go({ watch: id })} />
         <WatchSheet save={save} id={search.watch} onClose={close({ watch: undefined })} openBox={(id) => go({ watch: undefined, game: id }, true)} />
         <ManageSheet save={save} open={managing} onClose={close({ call: undefined })} update={update} onFinal={(id) => go({ call: undefined, game: id }, true)} />
-        <PlayerSheet save={save} id={club === undefined ? search.player : undefined} onClose={close({ player: undefined })} update={update} goTrade={goTrade} goAgents={() => go({ tab: "office", view: "agents", player: undefined })} />
+        <PlayerSheet save={save} id={club === undefined ? search.player : undefined} onClose={close({ player: fromClub })} update={update} goTrade={goTrade} goAgents={() => go({ tab: "office", view: "agents", player: undefined })} />
       </div>
     </RebuildShell>
   );

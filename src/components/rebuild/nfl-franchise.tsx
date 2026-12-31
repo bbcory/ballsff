@@ -1,6 +1,7 @@
 /**
  * Rebuild — a football franchise. Mounted by routes/rebuild.$slot.tsx for slots 0-2.
  */
+import { useFromClub } from "./from-club";
 import { GameWaiting } from "@/components/rebuild/game-waiting";
 import { nflClear, nflWaiting } from "@/lib/rebuild/waiting";
 import { Dock } from "@/components/rebuild/app/frame";
@@ -59,6 +60,7 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
     if (save && save.call && !search.call && !nflWaiting(save)) update((s) => void nflClear(s));
   }, [save, search.call, update]);
 
+  const fromClub = useFromClub(search.player);
   if (save === undefined) {
     return (
       <RebuildShell title="Rebuild">
@@ -111,7 +113,7 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
       </div>
       {waits && <GameWaiting coaches="coordinators" onGo={() => go({ call: waits })} onFinish={() => update((s) => void finishCall(s))} />}
       <NflTeamSheet save={save} t={club} onClose={() => go({ player: undefined }, true)} openPlayer={openPlayer} />
-      <PlayerSheet save={save} id={club === undefined ? search.player : undefined} onClose={() => go({ player: undefined }, true)} update={update} goTrade={(d) => go({ tab: "office", view: "trade", deal: d, player: undefined })} />
+      <PlayerSheet save={save} id={club === undefined ? search.player : undefined} onClose={() => go({ player: fromClub }, true)} update={update} goTrade={(d) => go({ tab: "office", view: "trade", deal: d, player: undefined })} />
       <BoxScoreSheet save={save} id={search.game} onClose={() => go({ game: undefined }, true)} openPlayer={openPlayer} onWatch={(id) => go({ game: undefined, watch: id })} />
       {search.call === "jump" && <JumpInGame save={save} update={update} onClose={() => go({ call: undefined }, true)} openBox={(id) => go({ call: undefined, game: id }, true)} />}
       {search.call && search.call !== "jump" && <CallGame save={save} update={update} mode={search.call} onClose={() => go({ call: undefined }, true)} openBox={(id) => go({ call: undefined, game: id }, true)} />}
