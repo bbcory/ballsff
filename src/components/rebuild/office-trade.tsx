@@ -17,6 +17,7 @@ import { phaseOf, tradeStatus } from "@/lib/rebuild/phase";
 import { POSITIONS } from "@/lib/rebuild/positions";
 import { rosterOf, standings, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import { closeness, evaluate, executeTrade, findOffersFor, GM_LABEL, GM_NOTE, gmStyle, pickLabel, picksOf, pickValue, shopPlayer, teamMode, whatWouldItTake, type Asset, type Offer } from "@/lib/rebuild/trade";
+import { reasonsFor } from "@/lib/rebuild/trade-why";
 import type { Pos } from "@/lib/rebuild/types";
 import { dealOffer, decodeDeal, encodeDeal, sameAsset, toggleAsset, type Deal } from "./deal";
 import { Chips, Segmented, TeamMark } from "./kit";
@@ -59,6 +60,7 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
   const offer = d ? dealOffer(me, d) : null;
   const live = !!offer && (offer.give.length > 0 || offer.get.length > 0);
   const verdict = offer && live ? evaluate(save, offer) : null;
+  const why = !verdict ? [] : arcadeOn() ? reasonsFor(verdict) : verdict.reasons;
   const impact = useMemo(() => (offer && live ? tradeImpact(save, offer, rooms) : null), [save, deal, rooms]); // eslint-disable-line react-hooks/exhaustive-deps
   const year = phaseOf(save).leagueYear;
   const leagueTrades = save.tx.filter((x) => x.k === "trade" && x.s === save.season).slice(-8).reverse();
@@ -99,9 +101,9 @@ export function TradeView({ save, update, openPlayer, deal, setDeal }: { save: R
                 {verdict.blocked ? (
                   <p className="mt-2 text-sm text-destructive">{verdict.blocked}</p>
                 ) : (
-                  verdict.reasons.length > 0 && (
+                  why.length > 0 && (
                     <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-                      {verdict.reasons.slice(0, 4).map((r) => (
+                      {why.slice(0, 4).map((r) => (
                         <li key={r} className="flex gap-2">
                           <i className="mt-2 h-px w-2 shrink-0 bg-muted-foreground" aria-hidden />
                           <span>{r}</span>
