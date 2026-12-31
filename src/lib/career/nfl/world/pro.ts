@@ -15,7 +15,7 @@
  * from the career player, and the league's own yearly progression never touches him.
  */
 import { makeRng, mixSeed } from "@/lib/games/rng";
-import { judge, rosterOn, WARNING, wayBack } from "../../hard-truths";
+import { judge, mayLose, rosterOn, WARNING, wayBack } from "../../hard-truths";
 import { fixOn } from "../../fixes";
 import { advanceOffseason, simOffseason } from "@/lib/rebuild/offseason";
 import { buildDeal, capScale, marketApy, minSalary, yearsLeft } from "@/lib/rebuild/contracts";
@@ -565,6 +565,7 @@ function keptOn(w: NflWorld, p: CareerPlayer, me: Player, started: number, facts
   delete w.stand?.gone;
   const i = me.k ? save.season - me.k.s : -1;
   const tied = yearsLeft(me.k, save.season + 1) > 1 && (me.k!.base[i] ?? 0) + (me.k!.pro[i] ?? 0) >= 2 * minSalary(me.exp);
+  if (!mayLose(w.seed)) return;
   const { st, verdict } = judge(w.stand ?? {}, started < 4 && me.ovr < 74, w.hist.filter((h) => h.stage === "pro").length, tied);
   w.stand = st;
   const tm = save.teams[me.t]!;
