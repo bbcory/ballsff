@@ -8,6 +8,7 @@ import { lendSurface, takeBack } from "@/components/rebuild/gameday/spare-surfac
 import * as THREE from "three";
 import { letGo } from "@/components/rebuild/gameday/let-go";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { Restful } from "@/lib/rebuild/restful";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CareerPlayer, CareerSport } from "@/lib/career/contract";
 import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
@@ -536,9 +537,17 @@ export class PlayerView {
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
   }
+  /** Battery: while he only stands and nobody has touched for two seconds, every second picture is left out (restful.ts). */
+  private readonly restful = new Restful(2000);
+  private get stands() {
+    return this.arcade && !this.talker && !this.onDrawn && !this.alive?.doing && this.pop >= 1 && Math.abs(this.turnTo - this.turn) < 0.01 && Math.abs(this.to[0] - this.at[0]) + Math.abs(this.to[1] - this.at[1]) < 0.01;
+  }
   private frame = (t: number) => {
     if (this.dead) return;
     this.raf = requestAnimationFrame(this.frame);
+    // (Left out before the clock is read, so the next picture moves him on by both.)
+    const calm = this.stands;
+    if (this.restful.skip(t, calm)) return void this.report?.rests();
     const dt = Math.min(0.05, (t - this.last) / 1000 || 0);
     this.last = t;
     if (!this.rig || !this.ent || document.hidden) return;
