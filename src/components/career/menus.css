@@ -22,6 +22,8 @@
 .cr[data-arcade][data-long][data-view="home"] .rx-head .font-display { font-size: 1.45rem; }
 .cr[data-arcade] .rx-head > div { height: auto; min-height: 3.4rem; }
 .cr[data-arcade] .rx-head .truncate { overflow: visible; white-space: normal; }
+/* The start screen's Main story line is one line; on the smallest phones it is a step smaller so it is whole. */
+@media (max-width: 359px) { .cr[data-arcade] .hm .hm-more [aria-label="Main story"] p:last-child { font-size: .75rem; letter-spacing: -.01em; } }
 
 .hm-first { display: flex; flex-direction: column; min-height: calc(100dvh - 5.6rem - var(--safe-bottom, 0px)); }
 .hm-hero { position: relative; flex: 1; min-height: max(17rem, 40dvh); margin-bottom: -1rem; isolation: isolate; overflow: clip; }
