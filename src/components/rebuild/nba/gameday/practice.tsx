@@ -722,6 +722,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         // Game night is in the arena; a shootaround is in the gym.
         made = new m.Court3D(cv, floor, mode === "shoot" || (online?.gym && arcadeOn()) ? undefined : kits?.[1], camPref, lost > 0);
         court.current = made;
+        // (Said before its men are made: against somebody at another phone nothing is made later than it was.)
+        made.twoPhones = !!online && !online.career;
         startStep(0.6);
         // (Not up yet: its paints are built first, off the frame, and the loop below says when they are.)
       } catch (e) {
