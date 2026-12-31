@@ -10,7 +10,7 @@
  * In three.js that is X = x − FIELD_W/2, Y = height, Z = −y (downfield is −Z).
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
-import { behind, groupFor, type Spot as GroupSpot } from "./group-td";
+import { behind, groupFor, isBig, pairFor, type Spot as GroupSpot } from "./group-td";
 import { TakeShow } from "./take-show";
 import { TakeReady } from "./take-ready";
 import * as THREE from "three";
@@ -5446,43 +5446,49 @@ export class Stage {
   private paired = false;
   /** The whole lot of them with the man who scored (group-td.ts): where each stands and what he does. `from`: when they began. */
   private group: { of: PlaySim; id: string; spots: GroupSpot[]; from: number; done: Set<string> } | null = null;
-  private groupLast: string | undefined;
-  /** Two of them after a touchdown: the middle between them, and where it is looked at from. The rest make room (or one of them stood right between the two). */
-  private twoAt: { of: PlaySim; a: string; b: string; x: number; y: number; face: number } | null = null;
-  /** True: he is in it, and has nothing else to do. It is settled while the man who scored still does his own; they are on their way then. */
+  /** What they have done together in this game already. */
+  private readonly shared = new Set<string>();
+  /** True: he is in it, and has nothing else to do. Settled right after the whistle, in place of a dance of his own: the picture is gone again in three to five seconds. */
   private grouped(sim: PlaySim, e: Ent, r: Rig): boolean {
     const td = sim.result?.td ? (sim.result.defTd ? "d" : "o") : null;
-    if (!td || this.ended || parkField() || e.side !== td) return false;
+    if (!td || this.ended || this.wild || parkField() || e.side !== td) return false;
     if (this.group?.of !== sim) {
-      if (this.paired || this.over < 0.9 || this.over > 5) return false;
-      const star = sim.ents.find((x) => x.side === td && this.rigs.get(x.id)?.last["td"] && (x.pose !== "down" || this.rigs.get(x.id)?.risen)), o = star && this.rigs.get(star.id);
-      if (!star || !o || this.wild) return false;
+      if (this.paired || this.over < 0.15 || this.over > 2) return false;
+      // (One who has picked a celebration of his own in his career does that one.)
+      const star = sim.ents.find((x) => x.side === td && this.rigs.get(x.id)?.mood === "td"), o = star && this.rigs.get(star.id);
+      if (!star || !o || this.anims[star.id]?.["td"] || o.lying || (star.pose === "down" && !o.risen)) return false;
       const fan = (x: Ent, k: Rig) => ({ id: x.id, x: k.spot[0], y: k.spot[1], wt: k.about(x).wt });
       const free = sim.ents.flatMap((x) => { const k = this.rigs.get(x.id); return x !== star && x.side === td && k?.real && (x.pose !== "down" || k.risen) && !k.lying ? [fan(x, k)] : []; });
-      // (Out toward the back of the end zone: that is where a score is looked at from, once the picture has swung round.)
-      const g = groupFor(fan(star, o), free, { x: o.spot[0], y: o.spot[1] + (this.cam.side >= 0 ? 10 : -10) }, FIELD_W, o.about(star).seed, this.when(sim, o), this.groupLast);
+      // (He runs out a step or two: it is where he comes to stand. And it is looked at from the back of the end zone, once the picture has swung round.)
+      const on = Math.min(1, 2.5 / (Math.hypot(star.vx, star.vy) * 0.35 || 1)) * 0.35 * Math.exp(-this.over * 2), him = fan(star, o), way = this.cam.side >= 0 ? 1 : -1;
+      [him.x, him.y] = [clamp(him.x + star.vx * on, 1, FIELD_W - 1), him.y + star.vy * on];
+      const [seed, n, look] = [o.about(star).seed, this.when(sim, o), { x: him.x, y: him.y + way * 10 }], heavy = clamp((Math.max(him.wt, ...free.map((m) => m.wt)) - 240) / 90, 0, 1) * 0.14;
+      const duo = Object.fromEntries(Object.entries(DUO).map(([k, [near, side]]) => [k, [(near + 0.04 + heavy) * o.tall, side * 2 * o.tall] as const]));
+      const g = (isBig(sim.result!.yards, td === "d", seed, n) ? groupFor(him, free, look, FIELD_W, seed, n, this.shared) : null) ?? pairFor(him, free, look, FIELD_W, seed, n, duo, this.shared);
       this.paired = !!g;
       this.group = { of: sim, id: g?.id ?? "", spots: g?.spots ?? [], from: -1, done: new Set() };
-      if (g) this.groupLast = g.id;
+      if (g) this.shared.add(g.id);
     }
     const g = this.group, me = g.spots.find((q) => q.id === e.id);
-    const two = !g.id && this.twoAt?.of === sim ? this.twoAt : null;
-    if (two && (two.a === e.id || two.b === e.id)) return false;
-    if (!me && (g.id || two)) {
-      // (The rest of them look on from behind: standing round him they stood in front of it all.)
-      const star = two ?? g.spots[0]!, rest = sim.ents.filter((x) => x.side === td && !(two ? x.id === two.a || x.id === two.b : g.spots.some((q) => q.id === x.id))), at = behind(star, star.face, rest.indexOf(e), rest.length, FIELD_W);
+    if (!me && g.id) {
+      // (The rest of them look on from behind: standing round him they stood in front of it all, one right between two of them.)
+      const star = g.spots[0]!, rest = sim.ents.filter((x) => x.side === td && !g.spots.some((q) => q.id === x.id)), at = behind(star, this.cam.side >= 0 ? 0 : Math.PI, rest.indexOf(e), rest.length, FIELD_W);
       if (r.back?.x !== at.x || r.back.y !== at.y) r.back = { ...at, lx: star.x, ly: star.y, pace: 5 };
     }
-    if (!me || this.over > 11) return false;
-    r.mood = null;
+    // (Two who don't find each other: each is glad for himself.)
+    if (g.from < 0 && g.spots.length === 2 && this.over > 3) (g.spots = []), (g.id = "");
+    if (!me || !g.id || this.over > 11) return false;
+    if (r.mood) r.mood = null;
     if (g.done.has(e.id)) return g.from >= 0 && this.over - g.from < 6;
-    r.back = { x: me.x, y: me.y, lx: me.x + Math.sin(me.face) * 9, ly: me.y + Math.cos(me.face) * 9, pace: 6 };
-    const there = (q: GroupSpot) => { const k = this.rigs.get(q.id); return !!k && !k.going && (!k.doing || k.amble) && Math.hypot(k.spot[0] - q.x, k.spot[1] - q.y) < 0.7 && Math.abs(turn(k.heading, q.face)) < 0.5; };
-    // (All of them; or, four seconds after the whistle, whoever is there: one who is late joins in when he comes.)
-    if (g.from < 0 && (g.spots.every(there) || (this.over > 4 && there(g.spots[0]!) && g.spots.filter(there).length > 1))) g.from = this.over;
-    if (g.from < 0 || this.over < g.from + me.late || !there(me)) return true;
+    if (r.doing && !r.amble && /^(cl|gs|fr)/.test(r.doing)) r.quit();
+    r.back = { x: me.x, y: me.y, lx: me.x + Math.sin(me.face) * 9, ly: me.y + Math.cos(me.face) * 9, pace: 8.5 };
+    const two = g.spots.length === 2, near = two ? 0.42 : 0.7;
+    const there = (q: GroupSpot) => { const k = this.rigs.get(q.id); return !!k && (!k.doing || k.amble) && Math.hypot(k.spot[0] - q.x, k.spot[1] - q.y) < near && Math.abs(turn(k.heading, q.face)) < (two ? 0.3 : 0.6); };
+    // (All of them; or, a second and a half after the whistle, he and whoever is there: one who is late joins in when he comes. Two do it together or not at all.)
+    if (g.from < 0 && (g.spots.every(there) || (!two && this.over > 1.5 && there(g.spots[0]!) && g.spots.filter(there).length > 1))) g.from = this.over;
+    if (g.from < 0 || this.over < g.from + me.late || (!two && !there(me))) return true;
     g.done.add(e.id);
-    r.show(me.move, { in: 0.22, out: 0.35, ground: { x: r.spot[0], y: r.spot[1], face: me.face } });
+    r.show(me.move, { in: 0.2, out: 0.35, ground: two ? { x: me.x, y: me.y, face: me.face } : { x: r.spot[0], y: r.spot[1], face: me.face } });
     return true;
   }
   /** Career: the last whistle is being seen (last-whistle.ts), and who does something together in it. */
@@ -5549,9 +5555,7 @@ export class Stage {
         const [near0, side] = DUO[id]!; const wide = (x: Ent) => clamp((r.about(x).wt - 240) / 90, 0, 1) * 0.07; const gap = near0 + 0.04 + wide(e) + wide(mate); // (room for big men)
         const T = (r.tall + o.tall) / 2;
         const [[ax, ay], [bx, by]] = [r.spot, o.spot];
-        // (After a touchdown across the picture, whichever way they came: both are seen then, from the side.)
-        const show = arcadeFootball() && !!sim.result?.td && !parkField(), a = show ? (bx >= ax ? Math.PI / 2 : -Math.PI / 2) : Math.atan2(bx - ax, by - ay);
-        if (show) this.twoAt = { of: sim, a: e.id, b: mate.id, x: (ax + bx) / 2, y: (ay + by) / 2, face: this.cam.side >= 0 ? 0 : Math.PI };
+        const a = Math.atan2(bx - ax, by - ay);
         // (Each on his own side of the middle, facing the other; `side` is to his own left.)
         const [mx, my, s, c] = [(ax + bx) / 2, (ay + by) / 2, Math.sin(a), Math.cos(a)];
         const [g, l] = [(gap * T) / 2, side * T];
