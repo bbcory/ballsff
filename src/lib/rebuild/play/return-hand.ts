@@ -27,15 +27,17 @@ export interface Thumb { x: number; y: number; juke?: -1 | 1 | undefined }
 export const RUN = {
   /** Yards a second at 88, and what a point of speed is worth. */
   top: 8.9, perSpd: 0.035, accel: 15,
-  cover: { ko: 8.35, punt: 8.35 }, last: 8.1,
+  cover: { ko: 8.2, punt: 8.2 }, last: 8,
+  /** How far off the first wave is, and how far behind it the one who stays back. */
+  wall: { ko: 18, punt: 10 }, behind: 18,
   /** When the lane begins to open, how long that takes, how long it stays, and how wide it is. */
-  lane: { from: 0.35, takes: 0.7, stays: 1.7, wide: 3.4 },
+  lane: { from: { ko: 0.7, punt: 0.3 }, takes: 0.6, stays: 2.6, wide: 5 },
   /** How long a block holds: beside the lane, and anywhere else (from, and up to so much more). */
-  holds: { lane: [1.9, 0.9], other: [0.55, 0.8] },
+  holds: { lane: [2.8, 0.9], other: [0.9, 0.9] },
   /** A hand on him this near; and the part of those he runs through. */
   reach: 1.05, slips: 0.1,
   /** A swipe works on a man this far off. It costs him some of his pace, and the next one is this long away. */
-  juke: { near: 1.3, far: 3.6, keeps: 0.72, rest: 0.75, fools: 0.62, out: 1.1 },
+  juke: { near: 1.2, far: 3.8, keeps: 0.88, rest: 0.6, fools: 0.7, out: 1.4 },
 } as const;
 
 const W = 40, DT = 1 / 60, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -57,17 +59,17 @@ export class ReturnRun {
   constructor(readonly ask: ReturnAsk, private readonly rule: typeof RUN = RUN) {
     const d = (this.dice = makeRng(mixSeed(ask.seed, "return"))), ko = ask.kind === "ko", side = d.next() < 0.5 ? -1 : 1;
     this.top = rule.top + (ask.spd - 88) * rule.perSpd;
-    this.opens = rule.lane.from + d.next() * 0.35;
+    this.opens = rule.lane.from[ask.kind] + d.next() * 0.35;
     // The first wave: ten yards deep, in lanes across the field. On a punt two of them are nearly there.
-    const wall = ko ? 21 : 15;
+    const wall = rule.wall[ask.kind];
     this.lane = { side, x: 20 + side * (5.5 + d.next() * 5), y: wall, open: 0 };
     const n = ko ? 9 : 8;
     for (let i = 0; i < n; i++) {
-      const x = 3.5 + (33 * i) / (n - 1) + (d.next() - 0.5) * 1.6, by = Math.abs(x - this.lane.x) < 6.5, [a, b] = by ? rule.holds.lane : rule.holds.other;
+      const x = 3.5 + (33 * i) / (n - 1) + (d.next() - 0.5) * 1.6, by = Math.abs(x - this.lane.x) < rule.lane.wide / 2 + 3.5, [a, b] = by ? rule.holds.lane : rule.holds.other;
       this.cover.push({ x, y: wall + 2 + d.next() * 4, vx: 0, vy: 0, held: a + d.next() * b, out: 0, last: false, top: rule.cover[ask.kind] + (d.next() - 0.5) * 0.8, tried: false });
     }
-    if (!ko) for (const s of [-1, 1]) this.cover.push({ x: 20 + s * (7 + d.next() * 3), y: 8 + d.next() * 4, vx: 0, vy: 0, held: s === side ? 0.9 + d.next() * 0.8 : 0.1 + d.next() * 0.4, out: 0, last: false, top: 8.7, tried: false });
-    this.cover.push({ x: 20 + (d.next() - 0.5) * 8, y: wall + 19, vx: 0, vy: 0, held: 0, out: 0, last: true, top: rule.last + (d.next() - 0.5) * 0.6, tried: false });
+    if (!ko) for (const s of [-1, 1]) this.cover.push({ x: 20 + s * (7 + d.next() * 3), y: 7 + d.next() * 4, vx: 0, vy: 0, held: s === side ? 0.9 + d.next() * 0.8 : 0.1 + d.next() * 0.4, out: 0, last: false, top: 8.7, tried: false });
+    this.cover.push({ x: 20 + (d.next() - 0.5) * 8, y: wall + rule.behind, vx: 0, vy: 0, held: 0, out: 0, last: true, top: rule.last + (d.next() - 0.5) * 0.6, tried: false });
   }
   step(thumb: Thumb, dt = DT) {
     if (this.over) return;
@@ -93,7 +95,7 @@ export class ReturnRun {
         c.held -= dt;
         // (On his block: driven off the lane where it opens, drifting down toward him anywhere else.)
         const off = c.x - lane.x, wide = rule.lane.wide / 2 + 1.2;
-        if (Math.abs(off) < wide && lane.open > 0) c.x += (off < 0 ? -1 : 1) * 3 * dt;
+        if (Math.abs(off) < wide && lane.open > 0) c.x += (off < 0 ? -1 : 1) * 4 * dt;
         c.y -= 1.6 * dt;
       } else if (c.last && man.y < c.y - 13) toward(c, 20 + (man.x - 20) * 0.6, Math.max(man.y + 13, c.y - 1), 4.5, 14, dt);
       else {
