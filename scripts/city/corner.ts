@@ -727,6 +727,8 @@ const itsHour = (room: TownRoom, night?: true): boolean => !(PLACES[room]?.eveni
 /** The scenes of his career that wait on this street, their marks (tale-town.ts), and the one that is being told out here. */
 let tale: TaleTown = NOBODY, marks: TaleMark[] = [], extras: Partial<Record<TownRoom, Cast>> = {}, telling: StreetTale | null = null, panel: ReturnType<typeof wallPanel> | null = null, square: ReturnType<typeof wallPanel> | null = null;
 let ms = 0;
+/** This street's own shaders, noted before any other street asks for its own. */
+let mine: THREE.WebGLProgram[] | null = null;
 /**
  * bare=1, a start on Gym Street: this Coral Street is let go seconds later, unseen (Hoops Street takes its place beside him), so its shaders are not
  * waited for and it draws no first picture. Walking back builds it again as ever, its shaders asked for off the screen (ready()).
@@ -736,13 +738,25 @@ if (town.on) {
   // (Every shader asked for at once, so the chip can work on all of them together, and only then the first picture.)
   r.debug.checkShaderErrors = false;
   now.frame();
-  if (!bare) await now.shaders();
+  if (!bare) {
+    // (compileAsync has made its programs by the time it answers, so the list is read before anything else is begun.)
+    const asked = now.shaders();
+    mine = [...(r.info.programs ?? [])];
+    // meanwhile=1, a start on Hoops Street or Gym Street: that street is built while the chip is busy with these. It needs his player, and no more.
+    if (q.get("meanwhile") === "1" && (q.has("at") || q.get("place") === "gym")) {
+      town.you = () => now.you;
+      // (town-page.ts imports the same file and waits for it: a failure is told there.)
+      void import("./hoops").catch(() => undefined);
+    }
+    await asked;
+  }
   town.mark("shaders");
 }
 // (The first picture asks every shader what it takes, all in one go: a third of a second on this PC. Asked one by one here, pictures in between.)
 if (town.on && !bare) {
   const rest = sliced();
-  for (const p of r.info.programs ?? []) (p.getUniforms(), await rest());
+  // (Only its own: asking a program of another street's that the chip still works on would hold the page until it is done.)
+  for (const p of mine ?? []) (p.getUniforms(), await rest());
 }
 for (let i = 0; i < (bare ? 0 : town.on ? 1 : 24); i++) {
   now.move(num("t", 40) + i / 30, 0);
