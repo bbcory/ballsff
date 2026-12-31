@@ -10,6 +10,8 @@
  * play list are exactly what a simulated game writes — and a game can't be
  * replayed. Leaving hands the rest to your coordinators.
  */
+import { traded } from "@/lib/rebuild/play/shadow";
+import { planOf } from "@/lib/rebuild/gameplan";
 import { footHalf } from "./half";
 import { HalfCard } from "./half-card";
 import { drillLine } from "@/lib/rebuild/drill";
@@ -230,8 +232,8 @@ export function JumpInGame({
       // (Late in a half their coach knows the clock and the score, in a game begun since: coach-clock.ts.)
       const moment = { ...w, margin: w.score[w.off] - w.score[w.off === 0 ? 1 : 0] };
       const their = save.call?.w ? onTheClock(called, moment, makeRng(mixSeed(save.seed, `${sess.g.id}:clock:${snapNo}`)), { forms: !!theyRun }) : called;
-      s = new PlaySim({ ...arc, ...(save.call?.w && getsOut(moment) ? { out: true } : {}), ...frontOn(their), ...(theyRun ? { men: menOf(def, rosterOf(save, foe)) } : {}), off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
-      takeRole(s, dRole.current);
+      s = new PlaySim({ ...arc, ...(save.call?.sh && planOf(save).shadow ? { shadow: true as const } : {}), ...(save.call?.w && getsOut(moment) ? { out: true } : {}), ...frontOn(their), ...(theyRun ? { men: menOf(def, rosterOf(save, foe)) } : {}), off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
+      takeRole(s, traded(s.follows, dRole.current));
     }
     return s;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -674,8 +676,9 @@ export function JumpInGame({
               setTray={(o) => setTray(o ? "audible" : null)}
               onChange={bump}
               onWho={() => {
-                dRole.current = nextDefRole(sim.userDef ? (sim.byId.get(sim.userDef)?.role ?? dRole.current) : dRole.current);
-                takeRole(sim, dRole.current);
+                const next = nextDefRole(sim.userDef ? (sim.byId.get(sim.userDef)?.role ?? traded(sim.follows, dRole.current)) : traded(sim.follows, dRole.current));
+                dRole.current = traded(sim.follows, next);
+                takeRole(sim, next);
                 bump();
               }}
               ready={dReady}

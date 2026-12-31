@@ -1,6 +1,7 @@
 /**
  * Rebuild — Game plan: how your team plays every game, sims included.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Star } from "lucide-react";
 import { DEFAULT_PLAN, featureChoices, planOf, setPlan, targetShares, toggleFeature } from "@/lib/rebuild/gameplan";
 import type { RebuildSave } from "@/lib/rebuild/season";
@@ -66,7 +67,7 @@ export function GamePlanView({ save, update, openPlayer }: { save: RebuildSave; 
 
       <Panel title="Defense">
         <div className="ps-paper ps-pad">
-          <Toggle on={plan.shadow} onChange={(v) => set({ shadow: v })} label="Shadow their best receiver" note="Your top corner follows him wherever he lines up." />
+          <Toggle on={plan.shadow} onChange={(v) => set({ shadow: v })} label="Shadow their best receiver" note={arcadeOn() ? "In man your top corner has him anyway. With this he stays with him in zone too, and leaves his own spot there open." : "Your top corner follows him wherever he lines up."} />
           <div className="mt-2" />
           <Row label="Blitzing" value={plan.blitz} options={[[-1, "Less"], [0, "Normal"], [1, "More"]]} onChange={(v) => set({ blitz: v })} />
           <Row label="Spy the quarterback" value={plan.spy} options={[[-1, "Never"], [0, "When he can run"], [1, "Always"]]} onChange={(v) => set({ spy: v })} />

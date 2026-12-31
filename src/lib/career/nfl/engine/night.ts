@@ -32,6 +32,8 @@ export interface Night {
   styles?: boolean;
   /** The lane a back is shown is an honest guess (rebuild/play/sight.ts LANE). Missing: begun before that, and the light stays as it was to the end. */
   guess?: boolean;
+  /** Fourth down as a coach weighs it (rebuild/fourths.ts). Missing: begun before that. */
+  fourths?: boolean;
   /** Rain or snow, and cuts are slippery (rebuild/play/weather.ts). Missing: begun before that, or a dry field. */
   wet?: Wet;
   /** A strict passer, a linebacker's bonuses, a college receiver's handicap (me.ts). Missing: begun before them. */

@@ -22,7 +22,7 @@ export const WHO: { v: Kicks; label: string; note: string }[] = [
   { v: "kicker", label: "The kicker does it", note: "Your kicker takes them all." },
 ];
 export const SHOW: { v: ShowKicks; label: string; note: string }[] = [
-  { v: "all", label: "All", note: "You watch every kick you don't take." },
+  { v: "all", label: "All", note: "You watch the kicks you don't take. Their extra point is a line, unless it misses." },
   { v: "important", label: "Important ones", note: "Late ones, long field goals, onside kicks and returns all the way. The rest get a line." },
   { v: "note", label: "Just the note", note: "No kick is played for you to watch. One line says how it went." },
 ];

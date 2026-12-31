@@ -6,7 +6,7 @@
  */
 import { asksForTwo } from "@/lib/rebuild/coach-clock";
 import { TwoChoice } from "@/components/rebuild/gameday/two-choice";
-import { kicksSaid, special } from "@/lib/career/nfl/engine/kicks";
+import { kicksSaid, onlyTold, special } from "@/lib/career/nfl/engine/kicks";
 import { WET_WORD } from "@/lib/rebuild/play/weather";
 import { TwoMinute } from "@/components/rebuild/gameday/two-minute";
 import type { Press } from "@/lib/career/nfl/engine/session";
@@ -195,7 +195,10 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const unseen = (all: readonly Kick[]): Kick[] => {
     const p = kickPrefs(), out = all.filter((k) => (k.at ?? 0) > seenTo.current);
     if (out.length) seenTo.current = out[out.length - 1]!.at ?? seenTo.current;
-    return out.filter((k) => shows({ kind: k.kind, q: k.q, left: k.left, far: k.far, decides: !!k.forWhat, onside: !!k.onside, td: !!k.td || !!k.blocked }, p));
+    const seen = out.filter((k) => shows({ kind: k.kind, q: k.q, left: k.left, far: k.far, decides: !!k.forWhat, onside: !!k.onside, td: !!k.td || !!k.blocked }, p));
+    if (!sess.arcade) return seen;
+    skipped.current.push(...seen.filter(onlyTold));
+    return seen.filter((k) => !onlyTold(k));
   };
   const [shown, setShown] = useState(false);
   const [picked, setPicked] = useState<Slot | null>(null);
