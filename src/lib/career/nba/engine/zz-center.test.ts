@@ -26,7 +26,7 @@ const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.lengt
 it("why the school center scores", () => {
   forceArcade(true);
   const k = testKit();
-  for (const pos of ["C"]) for (const [name, hard, cap, hot, room, wall, shut, share] of [["trial", true, 10, 0.4, 0.1, false, false, 1], ["excl", true, 10, 0.4, 0.1, false, false, 1.01], ["wall", true, 10, 0.4, 0.1, true, true, 1], ["share35", true, 10, 0.4, 0.1, true, true, 0.35], ["share25", true, 10, 0.4, 0.1, true, true, 0.25]] as [string, boolean, number, number, number, boolean, boolean, number][]) for (const rate of [90]) for (const foe of ["weak", "middle", "strong"]) {
+  for (const pos of ["C"]) for (const [name, hard, cap, hot, room, wall, shut, share] of [["trial", true, 10, 0.4, 0.1, false, false, 1], ["off", false, 10, 0.4, 0.1, false, false, 1], ["wall", true, 10, 0.4, 0.1, true, true, 1], ["share35", true, 10, 0.4, 0.1, true, true, 0.35], ["share25", true, 10, 0.4, 0.1, true, true, 0.25]] as [string, boolean, number, number, number, boolean, boolean, number][]) for (const rate of [90]) for (const foe of ["weak", "middle", "strong"]) {
     HARDER.on = hard; Object.assign(FEED, { cap, hot, room, share: share > 1 ? 1 : share }); Object.assign(WALL, { on: wall, shut });
     const s0 = begin(k, { pos: pos as A, build: 1, up: 6 }); let all = 0;
     const s = structuredClone(s0) as A, w = s.world, p = at(s.player, rate), by: Record<string, number[]> = {}, t: Record<string, number> = { pts: 0, ft: 0, sec: 0, putback: 0, lob: 0, catch: 0, self: 0, near: 0, crowd: 0, shots: 0, open: 0, orb: 0, dist: 0 };
