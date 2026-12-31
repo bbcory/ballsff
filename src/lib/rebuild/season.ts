@@ -564,14 +564,26 @@ export const isPlayed = (g: ScheduledGame) => g.hs != null && g.as != null;
 
 /** Simulate every unplayed game of the current week, then move the calendar on. */
 export function simWeek(save: RebuildSave): ScheduledGame[] {
+  const run = weekSteps(save);
+  let r = run.next();
+  while (!r.done) r = run.next();
+  return r.value;
+}
+
+/** The same week with a stop after each game, for a screen that has to go on painting. */
+export function* weekSteps(save: RebuildSave): Generator<void, ScheduledGame[]> {
   if (save.week >= SEASON_OVER) return [];
   const week = save.week;
   const office = !!save.dead;
   // A play-called game left unfinished is finished by the coordinators first.
   if (save.call) finishCall(save);
   beginWeek(save);
+  yield;
   const games = gamesInWeek(save, week).filter((g) => !isPlayed(g));
-  for (const g of games) playGame(save, g);
+  for (const g of games) {
+    playGame(save, g);
+    yield;
+  }
   if (office) healWeek(save, week);
   // Players who just healed go straight back into the assistant's lineup.
   if (assists(save, "depth")) assistDepth(save);
@@ -580,7 +592,9 @@ export function simWeek(save: RebuildSave): ScheduledGame[] {
   if (save.awards) weeklyAwards(save, week);
   if (save.plan) planTrust(save);
   if (save.records) checkRunningRecords(save);
+  yield;
   developAfterWeek(save, week);
+  yield;
   if (save.news) {
     txNews(save);
     injuryNews(save, week);

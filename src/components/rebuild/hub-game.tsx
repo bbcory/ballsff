@@ -10,12 +10,13 @@ import { SidesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { finishLine, lastResult, matchup, ordinal, playedThisWeek, record, type Matchup } from "@/lib/rebuild/hq";
 import { userGameNow } from "@/lib/rebuild/live";
 import { phaseOf } from "@/lib/rebuild/phase";
-import { isPlayed, nextGame, SEASON_OVER, simWeek, standings, weekLabel, WILD_CARD, type RebuildSave } from "@/lib/rebuild/season";
+import { portionsOf, type Portions } from "@/lib/rebuild/portions";
+import { isPlayed, nextGame, SEASON_OVER, standings, weekLabel, weekSteps, WILD_CARD, type RebuildSave } from "@/lib/rebuild/season";
 import type { Team } from "@/lib/rebuild/types";
 import { TeamMark } from "./kit";
 import { Cta, Form, Ghost, Plate, PlayerRow, SecLink, Section, Versus } from "./ui";
 
-type Work = (label: string, fn: (s: RebuildSave) => void) => void;
+type Work = (label: string, fn: (s: RebuildSave) => void, portions?: (s: RebuildSave) => Portions) => void;
 
 export function GameDesk({
   save,
@@ -43,22 +44,47 @@ export function GameDesk({
   const last = lastResult(save);
   const [prefs, setPrefs] = useJumpPrefs();
 
+  // In arcade a sim goes in portions with the screen alive between them; otherwise all in one go. Same steps either way.
+  const sim = (label: string, run: (s: RebuildSave) => Generator<void, unknown>, part: (s: RebuildSave) => () => number) =>
+    work(
+      label,
+      (s) => {
+        const all = run(s);
+        while (!all.next().done);
+      },
+      (s) => portionsOf(run(s), part(s)),
+    );
   const simTo = (stopAt: number, label: string) =>
-    work(label, (s) => {
-      let guard = 0;
-      while (s.week < stopAt && s.week < SEASON_OVER && guard++ < 40) simWeek(s);
-    });
+    sim(
+      label,
+      function* (s) {
+        let guard = 0;
+        while (s.week < stopAt && s.week < SEASON_OVER && guard++ < 40) yield* weekSteps(s);
+      },
+      (s) => {
+        const from = s.week;
+        return () => (s.week - from) / Math.max(1, Math.min(stopAt, SEASON_OVER) - from);
+      },
+    );
   const simThis = () =>
-    work("week", (s) => {
-      // Your game this week, so its result can be shown once the week is simmed.
-      const mineNow = s.schedule.find((x) => x.week === s.week && (x.h === s.team || x.a === s.team) && !isPlayed(x));
-      simWeek(s);
-      const done = mineNow ? s.schedule.find((x) => x.id === mineNow.id) : undefined;
-      if (done && isPlayed(done)) {
-        const r = lastResult(s);
-        if (r) setTimeout(() => (r.won ? toast.success : toast.message)(r.text, { action: { label: "Box score", onClick: () => openGame(done.id) } }), 0);
-      }
-    });
+    sim(
+      "week",
+      function* (s) {
+        // Your game this week, so its result can be shown once the week is simmed.
+        const mineNow = s.schedule.find((x) => x.week === s.week && (x.h === s.team || x.a === s.team) && !isPlayed(x));
+        yield* weekSteps(s);
+        const done = mineNow ? s.schedule.find((x) => x.id === mineNow.id) : undefined;
+        if (done && isPlayed(done)) {
+          const r = lastResult(s);
+          if (r) setTimeout(() => (r.won ? toast.success : toast.message)(r.text, { action: { label: "Box score", onClick: () => openGame(done.id) } }), 0);
+        }
+      },
+      (s) => {
+        // (A week has no count of its own: the games it has left.)
+        const games = s.schedule.filter((x) => x.week === s.week && !isPlayed(x));
+        return () => games.filter(isPlayed).length / Math.max(1, games.length);
+      },
+    );
 
   // With this week's game final, the next one waits until the week is over.
   const m = next && !done ? matchup(save, next) : null;

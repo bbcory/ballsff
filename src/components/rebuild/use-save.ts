@@ -9,6 +9,7 @@ import { standings, type RebuildSave } from "@/lib/rebuild/season";
 import { loadSave, writeSave } from "@/lib/rebuild/store";
 import { recordText } from "./kit";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { inPortions, type Portions } from "@/lib/rebuild/portions";
 
 /**
  * The save is changed in place, so a screen that caches on `save` alone keeps showing what was true before the last move.
@@ -28,6 +29,7 @@ export function useRebuildSave(slot: number) {
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const ref = useRef<RebuildSave | null>(null);
+  const running = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -66,9 +68,20 @@ export function useRebuildSave(slot: number) {
 
   /** Run a slower change (a sim) behind a busy label so the screen can show it first. */
   const work = useCallback(
-    (label: string, fn: (s: RebuildSave) => void) => {
-      if (busy) return;
+    (label: string, fn: (s: RebuildSave) => void, portions?: (s: RebuildSave) => Portions) => {
+      if (busy || running.current) return;
       setBusy(label);
+      // Arcade: a long one in portions, written down once at the end, as the one long loop was.
+      const s = ref.current;
+      if (portions && s && arcadeOn()) {
+        running.current = true;
+        inPortions(portions(s), () => {
+          running.current = false;
+          update(() => undefined);
+          setBusy(null);
+        });
+        return;
+      }
       // Let the busy state paint before the sim blocks the thread.
       setTimeout(() => {
         try {
