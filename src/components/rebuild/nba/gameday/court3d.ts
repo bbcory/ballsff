@@ -2986,7 +2986,7 @@ export class Court3D {
     this.beatAt = this.paints === 2 ? this.beatAt : now;
     if (this.paints) return this.paints === 2;
     // (portions=1: one man a call, so no picture stands still for all ten.)
-    if (arcadeOn() && !this.finishes.twoPhones && inPortions() && !this.sync(sim, kits, 1)) return false;
+    if (arcadeOn() && !this.finishes.twoPhones && inPortions("nba") && !this.sync(sim, kits, 1)) return false;
     this.paints = 1;
     const began = performance.now(), done = () => void ((this.paints = 2), (this.paintSecs = (performance.now() - began) / 1000));
     try {

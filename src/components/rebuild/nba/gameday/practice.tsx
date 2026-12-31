@@ -738,7 +738,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (!m.canCourt()) return setNo3d(true);
       try {
         // (Alone on his phone the court goes up over two pictures, so neither stands still as long. Never against another phone.)
-        if (arcadeOn() && inPortions() && !otherPhone(online)) {
+        if (arcadeOn() && inPortions("nba") && !otherPhone(online)) {
           const drop = m.courtFirst(cv, floor, lost > 0);
           await new Promise<void>((ok) => setTimeout(ok, 32));
           if (dead) return drop();
