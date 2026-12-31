@@ -8,6 +8,17 @@ import { rngFor } from "./util";
 
 export const WIN_JOB = { on: false };
 export const winJobNew = (): boolean => WIN_JOB.on && arcadeOn();
+/** This career has it: one that signed with the switch on (nobody already in college gets it). */
+export const jobOpen = (w: { short?: boolean; came?: { job?: boolean } }): boolean => winJobNew() && !!w.short && !!w.came?.job;
+
+/** A school this strong has a full room, and the coach may never look past the man he has. */
+export const BIG_SCHOOL = 82;
+/** Does the staff give the backup a look this season (snaps that count, the door)? Everywhere else they do; at a big school
+ *  it goes by his stars, so a five-star usually gets one and a three-star seldom does. */
+export function looked(seed: number, ab: string, year: number, stars: number, strength: number): boolean {
+  if (strength < BIG_SCHOOL) return true;
+  return rngFor(seed, "look", ab, year).next() < (stars >= 5 ? 0.82 : stars >= 4 ? 0.45 : 0.12);
+}
 
 /** Teams this far apart and the game is over early: the backups go in. */
 export const DECIDED = 12;
