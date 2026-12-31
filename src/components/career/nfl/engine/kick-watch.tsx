@@ -24,9 +24,10 @@ export const AIR = { fg: 1.8, punt: 2.4, xp: 1.3, ko: 2.3 } as const;
 /** The small ones are quick: seconds before it is kicked, and after it is over. */
 export const look = (k: Kick) => (k.kind === "xp" || k.kind === "ko" ? 1 : LOOK), after = (k: Kick) => (k.kind === "xp" ? 0.6 : k.kind === "ko" ? 0.8 : AFTER);
 export const air = (k: Kick) => (k.onside ? 1.1 : AIR[k.kind]);
-/** A punt brought back: yards a second, and how much of it is seen at most (seconds). */
-const BACK = 7, SEEN = 2.6;
-export const backFor = (k: Kick): number => (k.back && k.back > 0 ? Math.min(SEEN, k.back / BACK) : 0);
+/** A kick brought back: yards a second, and how long that is seen (seconds). He goes down where the game says he did, so a longer one is run faster, and one no man could run in that time gets a little more of it. */
+const BACK = 7, SEEN = 2.6, SPRINT = 10.4, LONGEST = 4.5;
+export const paceFor = (k: Kick): number => Math.min(SPRINT, Math.max(BACK, (k.back ?? 0) / SEEN));
+export const backFor = (k: Kick): number => (k.back && k.back > 0 ? Math.min(k.td ? SEEN : LONGEST, k.back / paceFor(k)) : 0);
 /** No field on this phone, or it never comes: gone after this long all the same. */
 const MOST = 13;
 /** A kick this far off (yards from the middle) is wide, for the picture only. */
@@ -121,7 +122,7 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
       // (The receiving side: the man back, the cover in its lanes and his blockers. kick-return.ts moves them.)
       if (plan && t >= foot - 1 && !kick.onside) {
         const late = Math.max(0, t - wait - 0.22 - dur), gone = t - wait - 0.22;
-        if (!down) returnStep(men, plan, how, end, { k, late, gone, air: dur, dt, runs, pace: BACK });
+        if (!down) returnStep(men, plan, how, end, { k, late, gone, air: dur, dt, runs, pace: paceFor(kick) });
         if (st) for (const id of breaksDown(men, low, late > 0 && !how.fair && !how.touchback)) st.returnMove(id, "tkReady", 0.7);
         if (st && !down && plan.last.length && late >= runs + SET) {
           down = true;

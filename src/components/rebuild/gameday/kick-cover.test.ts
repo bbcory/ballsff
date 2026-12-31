@@ -4,15 +4,15 @@ import { kickUnit } from "./kick-unit";
 
 const DT = 1 / 60;
 /** A whole kick: he waits under it, catches it, cuts to `cut` and runs back. */
-function play(kind: "punt" | "ko", o: { far: number; runs: number; cut?: number; kick?: Partial<CoverKick>; fps?: number }) {
+function play(kind: "punt" | "ko", o: { far: number; runs: number; pace?: number | undefined; cut?: number; kick?: Partial<CoverKick>; fps?: number }) {
   const { fake } = kickUnit(kind, 40), men = (fake as unknown as { ents: { id: string; side: string; x: number; y: number }[] }).ents, back = men.find((m) => m.id === "R")!, dt = o.fps ? 1 / o.fps : DT;
   const plan: CoverPlan = { lane: Object.fromEntries(men.map((m) => [m.id, m.x])), cut: 0, last: [], his: {} }, kick: CoverKick = { kind, fair: false, touchback: false, td: false, ...o.kick }, end = { x: 22, y: o.far }, air = 2.4, told = new Set<string>();
   const seen = { atCatch: [] as number[], fastest: 0, early: [] as string[], low: [] as string[], men, plan, end: [] as number[] };
   for (let gone = -SNAP - 0.1; gone <= air + o.runs + 1e-6; gone += dt) {
     const late = Math.max(0, gone - air), was = men.map((m) => [m.x, m.y] as const);
     if (late <= 0) (back.x = end.x), (back.y = end.y);
-    else if (!kick.fair && !kick.touchback) { if (late > 0.25) plan.cut = o.cut ?? 1; const u = Math.max(0, Math.min(1, (late - 0.25) / 0.5)); (back.x = end.x + plan.cut * 5 * u * u * (3 - 2 * u)), (back.y = end.y - Math.min(late, o.runs) * 7); }
-    coverStep(men, plan, kick, end, { gone, air, late, dt, runs: o.runs, pace: 7 });
+    else if (!kick.fair && !kick.touchback) { if (late > 0.25) plan.cut = o.cut ?? 1; const u = Math.max(0, Math.min(1, (late - 0.25) / 0.5)); (back.x = end.x + plan.cut * 5 * u * u * (3 - 2 * u)), (back.y = end.y - Math.min(late, o.runs) * (o.pace ?? 7)); }
+    coverStep(men, plan, kick, end, { gone, air, late, dt, runs: o.runs, pace: o.pace ?? 7 });
     men.forEach((m, i) => { const v = Math.hypot(m.x - was[i]![0], m.y - was[i]![1]) / dt; if (covers(m)) (seen.fastest = Math.max(seen.fastest, v)), v > 0 && gone < 0 && !seen.early.includes(m.id) && seen.early.push(m.id); });
     seen.low.push(...breaksDown(men, told, late > 0 && !kick.fair && !kick.touchback));
     if (!seen.atCatch.length && gone >= air - dt / 2) seen.atCatch = men.filter(covers).map((m) => Math.hypot(m.x - back.x, m.y - back.y)).sort((a, b) => a - b);
@@ -30,9 +30,9 @@ describe("the men who run down under a kick", () => {
     expect(p.atCatch[0]).toBeGreaterThan(30);
   });
   it("one of them has his hands on him just when the run back ends, at any pace of the phone, whichever way he cuts", () => {
-    for (const [kind, far, runs] of [["punt", 40, 1.2], ["punt", 40, 1.5], ["punt", 36, 2.4], ["ko", 60, 2.6]] as const) for (const cut of [1, -1]) for (const fps of [30, 60, 120]) {
-      const p = play(kind, { far, runs, cut, fps });
-      expect(p.plan.last.length, `${kind} ${runs}`).toBeGreaterThan(0);
+    for (const [kind, far, runs, pace] of [["punt", 40, 1.2], ["punt", 40, 1.5], ["punt", 36, 2.4], ["ko", 60, 2.6], ["ko", 62, 2.6, 10.4], ["ko", 62, 3.3, 10.4], ["ko", 62, 4.5, 10.4], ["punt", 45, 2.6, 9]] as const) for (const cut of [1, -1]) for (const fps of [30, 60, 120]) {
+      const p = play(kind, { far, runs, pace, cut, fps });
+      expect(p.plan.last.length, `${kind} ${runs} ${pace}`).toBeGreaterThan(0);
       expect(p.end[0]).toBeLessThan(HANDS_ON + 0.35);
       expect(p.fastest).toBeLessThan(FASTEST + 0.01);
     }
