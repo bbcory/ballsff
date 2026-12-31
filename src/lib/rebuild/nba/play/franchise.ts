@@ -46,6 +46,8 @@ export function startPlayed(save: NbaSave): boolean {
 
 export interface StretchOptions {
   ease?: number;
+  /** Free throws by hand go by the man's free-throw rating (sim.ts `byFt`). */
+  byFt?: boolean;
   lift?: [number, number];
   /** The arcade game (arcade.ts), with the clock set so a stretch holds as many trips as it always did. */
   arcade?: boolean;
@@ -151,6 +153,7 @@ export class PlayedGame {
       quarter: 12,
       human: this.me === 0 ? [true, false] : [false, true],
       ...(this.opts.ease === undefined ? {} : { ease: this.opts.ease }),
+      ...(this.opts.byFt ? { byFt: true } : {}),
       ...(this.opts.lift === undefined ? {} : { lift: this.opts.lift }),
       ...(this.opts.arcade ? { lateWise: true } : {}),
       ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, aim: true, ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}), ...(this.opts.guard ? { guard: true } : {}) } } : {}),

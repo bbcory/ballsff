@@ -164,9 +164,9 @@ export interface Timing {
 }
 
 /** Judge a release `err` steps from the top of the jump. */
-export function judge(err: number, rating: number, read: ShotRead, press = 0, ease = 0): Timing {
+export function judge(err: number, rating: number, read: ShotRead, press = 0, ease = 0, half?: number): Timing {
   if (read.kind === "dunk") return { grade: "ok", delta: 0, err };
-  const p = perfectHalf(rating, read.kind, press, ease);
+  const p = half ?? perfectHalf(rating, read.kind, press, ease);
   const g = p + SHOT.goodPad;
   const e = Math.abs(err);
   // A free throw has less to gain: nobody is guarding it.
@@ -177,6 +177,24 @@ export function judge(err: number, rating: number, read: ShotRead, press = 0, ea
   if (e <= p) return { grade: "perfect", delta: SHOT.perfect[read.spot]! * k * touch, err };
   if (e <= g) return { grade: "good", delta: SHOT.good[read.spot]! * k * touch, err };
   return { grade: err < 0 ? "early" : "late", delta: -Math.min(SHOT.offMax, (e - g) * SHOT.off * (1.5 - touch * 0.5)), err };
+}
+
+/** How far off an ordinary thumb lets go, in steps (a bell curve): about a twentieth of a second. */
+export const ORDINARY_THUMB = 3.5;
+/**
+ * Free throws by hand, from his free-throw rating (`byFt`): what an ordinary thumb adds on average with a perfect window
+ * of `half` steps. Taken off, so that thumb shoots the man's real percentage, a better one more and a worse one less.
+ */
+export function ordinaryFt(half: number): number {
+  const read: ShotRead = { spot: 1, three: false, dist: 15, kind: "ft", base: 0 };
+  let sum = 0;
+  let all = 0;
+  for (let err = -20; err <= 20; err += 0.25) {
+    const w = Math.exp(-0.5 * (err / ORDINARY_THUMB) ** 2);
+    sum += w * judge(err, 70, read, 0, 0, half).delta;
+    all += w;
+  }
+  return sum / all;
 }
 
 /** A free throw: the engine's own map from the rating, before the release is judged. */

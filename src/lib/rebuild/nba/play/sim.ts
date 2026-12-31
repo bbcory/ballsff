@@ -42,7 +42,7 @@ import { BIG, bigOn, bigStep, boxSpot, canPost, glutted, atHome, boxPress, grip,
 import { cutsOff, onHisFeet, slides, stepped } from "@/lib/park/game/onball";
 import { bothered, conOf, edgeChance, FIVE, fullGold, GOLD, goldChance, goldOf, goldRules, handOf, lands, type Gold } from "@/lib/park/game/gold";
 import { openBall, overLine, parkLines, Park, parkAfter, parkAir, parkBall, parkChase, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
-import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
+import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, ordinaryFt, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
 export type { Grade, ShotKind, ShotRead } from "./shot";
 
@@ -404,6 +404,11 @@ export interface SimOptions {
   feed?: boolean;
   /** Difficulty: steps added to (positive) or taken off the timing windows of side 0; side 1 gets the opposite. */
   ease?: number;
+  /**
+   * Free throws by hand go by the man's free-throw rating: the window, and his real percentage for an ordinary thumb; a
+   * little narrower in the last two minutes of a close game. Offline against the computer only: left out, nothing changes.
+   */
+  byFt?: boolean;
   /** Where the offense starts: [x, y] per player. */
   spots?: [number, number][];
   /**
@@ -1637,6 +1642,10 @@ export class HoopSim {
 
   /** The steps in the last lay-up anybody took. */
   private lastFoot: Foot | undefined;
+  /** The last two minutes (or overtime's) of a whole game within five points. */
+  private lateAndClose(): boolean {
+    return this.game && this.q >= 4 && this.gclock <= 120 * HZ && Math.abs(this.score[0] - this.score[1]) <= 5;
+  }
   /** SHOOT goes down: he gathers and goes up. */
   gather(e: Ent, auto: boolean, lob = false) {
     if (e.act !== "idle" || this.ball.state !== "held" || this.ball.holder !== e.i) return;
@@ -1653,7 +1662,10 @@ export class HoopSim {
     if (wide) this.fire(e, "window");
     const short = ftShot || lob ? 0 : tired(this, e);
     const posted = this.career && !ftShot && read.kind !== "dunk" ? postShot(this, e) : undefined;
-    const pw = -short * FEEL.tired.window + perfectHalf(posted ? postRating(e, posted) : shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read.kind, press, this.easeFor(e.side)) * rhythm + (e.hot && !ftShot ? 0.8 : 0) + wide;
+    const stripe = ftShot && !!this.opts.byFt && !auto;
+    const pw = stripe
+      ? perfectHalf(e.pl.a.ft, "ft", 0, this.easeFor(e.side)) * (this.lateAndClose() ? 0.8 : 1) + wide
+      : -short * FEEL.tired.window + perfectHalf(posted ? postRating(e, posted) : shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read.kind, press, this.easeFor(e.side)) * rhythm + (e.hot && !ftShot ? 0.8 : 0) + wide;
     this.oop = lob;
     e.act = "shoot";
     e.mv = 0;
@@ -1846,7 +1858,10 @@ export class HoopSim {
     const closed = open < s.open && taking(this, e) !== "sht" ? (worth(open) - worth(s.open)) * (timed ? softness(this) : 1) : 0;
     const read = closed < 0 ? { ...s.read, base: clamp(s.read.base + closed, 0.01, 0.985) } : s.read;
     const press = clamp(-open, 0, 1);
-    const tm = s.auto ? { grade: "ok" as Grade, delta: 0, err: 0 } : judge(seen - s.ideal, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read, press, this.easeFor(e.side));
+    const stripe = isFt && !!this.opts.byFt && !s.auto;
+    const tm = s.auto ? { grade: "ok" as Grade, delta: 0, err: 0 } : judge(seen - s.ideal, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read, press, this.easeFor(e.side), stripe ? s.pw : undefined);
+    // (Against the window he has outside the last minutes: the narrower one late is meant to cost a little.)
+    if (stripe) tm.delta -= ordinaryFt(perfectHalf(e.pl.a.ft, "ft", 0, this.easeFor(e.side)));
     const wide = this.wideGold(e, s);
     // Park: GOLD IS IN. The computer's men let go by a hand of their own, against the same gold.
     // (The wide gold of a very first game is the wide gold; outside it he has missed, as anybody has.)

@@ -62,6 +62,8 @@ export interface Stretch {
 }
 
 export interface GameTune {
+  /** Free throws by hand go by the man's free-throw rating (rebuild/nba/play/sim.ts `byFt`). */
+  byFt?: boolean;
   /** Steps added to his timing windows (difficulty), and make chance given to the other team. */
   ease?: number;
   cpu?: number;
@@ -789,6 +791,7 @@ export class CareerGame {
       quarter: this.plen / 60,
       human: this.side === 0 ? [true, false] : [false, true],
       ease: this.tune.ease ?? 0,
+      ...(this.tune.byFt ? { byFt: true } : {}),
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
       ...(this.tune.arcade ? { lateWise: true } : {}),
