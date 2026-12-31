@@ -88,7 +88,7 @@ describe("the room before a game", () => {
     t.run(3);
     expect(b.state().foe).toBe("cage");
     const go = a.start(77);
-    expect(go).toEqual({ seed: 77, ids: ["id0", "id1"], foe: "cage" });
+    expect(go).toEqual({ seed: 77, ids: ["id0", "id1"], foe: "cage", pass: 1 });
     t.run(4);
     expect(b.state().go).toEqual(go);
   });
@@ -406,7 +406,7 @@ describe("the room before a game", () => {
     t.run(120);
     // The one who is left still has his game: the same start, still "in", nothing for a screen to close on.
     expect(b.state().at).toBe("in");
-    expect(b.state().go).toEqual({ seed: 4, ids: ["id0", "id1", "id2"], foe: "sunday" });
+    expect(b.state().go).toEqual({ seed: 4, ids: ["id0", "id1", "id2"], foe: "sunday", pass: 1 });
     // Back in the room after the game, with the maker gone: the room is his now, under the same code.
     b.again();
     t.run(ROOM.awayFor / 1000 + 2);
@@ -454,7 +454,7 @@ describe("the room before a game", () => {
     // The start names who plays for which team, the same on every phone.
     a.start(7);
     t.run(2);
-    const go = { seed: 7, ids: ["id0", "id4"], foe: "sunday", away: ["id1", "id2", "id3"] };
+    const go = { seed: 7, ids: ["id0", "id4"], foe: "sunday", away: ["id1", "id2", "id3"], pass: 1 };
     expect(a.state().go).toEqual(go);
     expect(b.state().go).toEqual(go);
     expect(more[2]!.state().go).toEqual(go);
@@ -482,7 +482,7 @@ describe("the room before a game", () => {
     expect(a.state().versus).toBe(true);
     a.start(9);
     t.run(2);
-    const go = { seed: 9, ids: ["id0"], foe: "lot-night", away: ["id1"] };
+    const go = { seed: 9, ids: ["id0"], foe: "lot-night", away: ["id1"], pass: 1 };
     expect(a.state().go).toEqual(go);
     expect(b.state().go).toEqual(go);
   });
@@ -544,7 +544,7 @@ describe("the room before a game", () => {
     expect(b.state().members.map((m) => m.side ?? 0)).toEqual([0, 0]);
     a.start(8);
     t.run(2);
-    expect(b.state().go).toEqual({ seed: 8, ids: ["id0", "id1"], foe: "sunday" });
+    expect(b.state().go).toEqual({ seed: 8, ids: ["id0", "id1"], foe: "sunday", pass: 1 });
   });
 
   it("a code typed after the game has begun says so, even long after the start", () => {
@@ -605,7 +605,7 @@ describe("the room after a game", () => {
     t.run(3);
     a.start(8, true);
     t.run(3);
-    const go = { seed: 8, ids: ["id0", "id1"], foe: "sunday" };
+    const go = { seed: 8, ids: ["id0", "id1"], foe: "sunday", pass: 1 };
     expect(b.state().go).toEqual(go);
     expect(c.state().go).toEqual(go);
     expect(c.state().at).toBe("in");
@@ -651,7 +651,7 @@ describe("the room after a game", () => {
     t.run(3);
     b.start(7);
     t.run(3);
-    expect(c.state().go).toEqual({ seed: 7, ids: ["id1", "id2"], foe: "sunday" });
+    expect(c.state().go).toEqual({ seed: 7, ids: ["id1", "id2"], foe: "sunday", pass: 1 });
     // And a new friend finds the room under the old code.
     b.again();
     c.again();
@@ -1068,6 +1068,8 @@ describe("the passing word", () => {
     // A phone that joins with an old app: the same hello, without the word.
     const wire = t.line.wire(1);
     wire.join(roomChannel("HOOPS"), () => undefined);
+    // (The maker's room listens a moment before anybody is let in.)
+    t.run(3);
     wire.send(roomChannel("HOOPS"), { y: "H", id: "old", n: "Old", r: 1 });
     t.run(1);
     const go = a.start(77)!;

@@ -1347,8 +1347,8 @@ export function PlayField({
     if (s.phase === "live") touch.current = { kind: "aim", id: e.pointerId, at: now, x: px, y: py, cx: px, cy: py, dragAt: now, ...(halved(s) ? { pull: "none" as const } : {}) };
     else if (s.phase === "run") touch.current = { kind: "steer", id: e.pointerId, at: now, x: px, y: py };
   };
-  /** He is the passer and the picture is halved for his thumbs. */
-  const halved = (s: PlaySim) => THUMBS.halves && s.arc && cb.current.side === "o" && !cb.current.pair && (!cb.current.career || cb.current.career.job === "qb") && !inDuel(s);
+  /** He is the passer and the picture is halved for his thumbs: in the arcade game, and against a person (ranked and online, with either look: Cory, Dec 31). */
+  const halved = (s: PlaySim) => THUMBS.halves && !!(s.arc || cb.current.human) && cb.current.side === "o" && !cb.current.pair && (!cb.current.career || cb.current.career.job === "qb") && !inDuel(s);
   /** His left thumb, wherever it is: the stick moves with it. */
   const movedHim = () => {
     first.moved = true;
