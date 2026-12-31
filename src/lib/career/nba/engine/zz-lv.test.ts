@@ -12,8 +12,9 @@ import { asLeague, overall } from "../world/ratings";
 import { rosterOf } from "@/lib/rebuild/nba/save";
 import { CareerGame, HARDER } from "./game";
 import { Thumb } from "./thumb";
+import { DENY, PACE } from "@/lib/rebuild/nba/play/career";
 type A = any; // eslint-disable-line @typescript-eslint/no-explicit-any
-const E = process.env, GAMES = Number(E["GAMES"] ?? 10), RATE = (E["RATE"] ?? "90").split(",").map(Number), WHO = (E["WHO"] ?? "C,PG").split(","), FOES = (E["FOES"] ?? "weak,middle,strong").split(","), LEVELS = (E["LEVELS"] ?? "college,pro").split(",") as Level[], SKILL = Number(E["SKILL"] ?? 0.7);
+const E = process.env, GAMES = Number(E["GAMES"] ?? 10), RATE = (E["RATE"] ?? "90").split(",").map(Number), WHO = (E["WHO"] ?? "C").split(","), FOES = (E["FOES"] ?? "weak,middle,strong").split(","), LEVELS = (E["LEVELS"] ?? "college,pro").split(",") as Level[], SKILL = Number(E["SKILL"] ?? 0.7);
 /** The same build, every rating up or down by the same until he is that good. */
 function at(p: CareerPlayer, want: number): CareerPlayer {
   let best = p, off = 99;
@@ -27,8 +28,8 @@ it("item 155, basketball", () => {
   const k = testKit(), worlds: Record<string, CareerSave> = {};
   for (const pos of WHO) { const s0 = begin(k, { pos: pos as A, build: 1, up: 6 }); worlds[`hs${pos}`] = s0; if (LEVELS.includes("college") || LEVELS.includes("pro")) worlds[`college${pos}`] = run(k, s0, (s) => stageOf(k, s) === "college" && !!(s.world as A).col?.games?.length); if (LEVELS.includes("pro")) worlds[`pro${pos}`] = run(k, worlds[`college${pos}`]!, (s) => { const w = s.world as A; return !!w.pro && !!w.lg?.games?.length && (stageOf(k, s) === "pro" && k.world.now(s.world, s.player).todos.some((t) => t.kind === "game" && t.id !== "sl")) ? true : false; }); }
   say("worlds", Object.entries(worlds).map(([a, s]) => `${a}: ${stageOf(k, s)}`).join(", "));
-  for (const hard of [false, true]) for (const pos of WHO) for (const level of LEVELS) for (const foe of FOES) for (const rate of RATE) {
-    HARDER.on = hard; const s = structuredClone(worlds[level + pos]!) as A, w = s.world, p = at(s.player, rate), t: Record<string, number> = { pts: 0, fga: 0, fgm: 0, tpa: 0, tpm: 0, tov: 0, stl: 0, ast: 0, reb: 0, blk: 0, sec: 0, mk: 0, ms: 0, us: 0, them: 0, won: 0 }, str: number[] = [], mates: number[] = [];
+  for (const [hard, base, per, deny] of [[true, 2.8, 1.8, 0.5], [true, 2.4, 1.0, 0.5], [true, 2.0, 0.6, 0.5], [true, 2.0, 0.6, 0.3]] as [boolean, number, number, number][]) for (const pos of WHO) for (const level of LEVELS) for (const foe of FOES) for (const rate of RATE) {
+    HARDER.on = hard; Object.assign(PACE, { base, per }); DENY.room = deny; const s = structuredClone(worlds[level + pos]!) as A, w = s.world, p = at(s.player, rate), t: Record<string, number> = { pts: 0, fga: 0, fgm: 0, tpa: 0, tpm: 0, tov: 0, stl: 0, ast: 0, reb: 0, blk: 0, sec: 0, mk: 0, ms: 0, us: 0, them: 0, won: 0 }, str: number[] = [], mates: number[] = [];
     for (let g = 0; g < GAMES; g++) {
       let ask: GameAsk;
       if (level === "hs") { const i = g % w.hs.games.length; w.hs.games[i].str = foe === "weak" ? 36 : foe === "strong" ? 64 : 50; ask = hsAsk(w, p, i, "full"); }
@@ -45,6 +46,6 @@ it("item 155, basketball", () => {
       }
       const r = game.result() as A; if (g === 0 && rate === RATE[0]) say("RES", JSON.stringify(r.stats ?? {}).slice(0, 300), JSON.stringify(r.score ?? r.final ?? null)); if (r.won) t.won!++; for (const [a, v] of Object.entries(r.stats ?? {})) t["r_" + a] = (t["r_" + a] ?? 0) + (v as number);
     }
-    const f = (x: number) => (x / GAMES).toFixed(1); say(`LV | ${hard ? "on" : "off"} | ${pos} ${overall(p)} | ${level} | ${foe} | game ${((t.r_pts ?? 0) / GAMES).toFixed(1)} pts | hand ${f(t.pts!)} pts in ${(t.sec! / GAMES / 3600).toFixed(1)} min | shots ${f(t.fga!)}`);
+    const f = (x: number) => (x / GAMES).toFixed(1); say(`LV | ${base}/${per}/${deny} | ${pos} ${overall(p)} | ${level} | ${foe} | game ${((t.r_pts ?? 0) / GAMES).toFixed(1)} pts | hand ${f(t.pts!)} pts in ${(t.sec! / GAMES / 3600).toFixed(1)} min | shots ${f(t.fga!)}`);
   }
 }, 3_000_000);
