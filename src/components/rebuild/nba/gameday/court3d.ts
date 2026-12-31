@@ -39,6 +39,7 @@ import { habitBody } from "./habits";
 import { boardAt, boardSwing, hardness, LET, offBoard } from "./off-board";
 import { Duo } from "./duo";
 import { Clear5 } from "./clear5";
+import { reboundStance, STANCE, type Stance5 } from "./rebound-stance";
 import { type Ending, NightEnd } from "./night-end";
 import { Landing } from "./landing";
 import { TakeoverFloor, Trails } from "./takeover-floor";
@@ -2737,6 +2738,7 @@ export class Court3D {
 
   /** Move everything along without drawing (screenshots settle the camera this way). */
   private readonly post = new PostPairs();
+  private rebounds: Stance5 | null = null;
   pose(sim: HoopSim, dt: number) {
     if (this.kitsNow) this.frame(sim, this.kitsNow, dt, sim.handler()?.i ?? 0, false);
   }
@@ -2981,6 +2983,10 @@ export class Court3D {
     }
     // (Two big men leaning on each other: the second is brought to the first one's back.)
     if (arcadeMoves() && !this.staged) this.post.place(sim.ents, this.rigs, (e) => ({ x: this.wx(e.x), z: this.wz(e.y) }), { x: cx.rim.x, z: cx.rim.z }, dt, this.snap);
+    // (Five on five, the shot in the air: rebound-stance.ts. post.place let go of whoever it had turned; this lets go of its own first.)
+    this.rebounds?.turn.forEach((t, i) => t !== null && this.rigs[i] && this.rigs[i]!.facing === t && (this.rigs[i]!.facing = null));
+    this.rebounds = STANCE.on && arcadeMoves() && !this.staged && b.state === "shot" && sim.ents.length >= 10 ? reboundStance(sim.ents.map((e, i) => ({ x: this.wx(e.x) + this.rigs[i]!.aside.x, z: this.wz(e.y) + this.rigs[i]!.aside.z, team: e.team, free: e.jump <= 0 && e.stun <= 0 && !e.down && !e.shot && holder !== i && this.rigs[i]!.facing === null })), { x: cx.rim.x, z: cx.rim.z }) : null;
+    this.rebounds?.turn.forEach((t, i) => t !== null && (this.rigs[i]!.facing = t));
     // (Decided as the ball left the hand, and told as it is knocked away: he has those few steps to get his hand there.)
     const blockBy = knocker(sim);
     if (arcadeMoves() && b.state === "shot" && b.fl && blockBy >= 0 && this.knocked !== b.fl && !(sim.arc?.rules as { stunts?: boolean } | undefined)?.stunts) {
@@ -3006,6 +3012,7 @@ export class Court3D {
       const coming = own.team === 1 && arcadeMoves() ? this.nextMan.step(this.nextIn, own, dt, sim.handler()?.i === own.i) : null;
       const e = coming ?? own;
       cx.has = holder === i;
+      cx.narrow = !!this.rebounds?.narrow[i];
       if (i === 0 && holder >= 0) this.rigs[holder]!.chestAt(this.runsAt);
       if (i === 0) this.comesDown(sim, holder);
       cx.under = !this.falls || i === this.fetches ? null : i === this.shotBy ? (this.fetches >= 0 ? this.fetchAt : null) : own.side !== sim.ents[this.shotBy]!.side ? this.shotAt : null;

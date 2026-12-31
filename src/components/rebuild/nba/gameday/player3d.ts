@@ -80,6 +80,8 @@ export interface RigCtx {
   has: boolean;
   /** He is defending. */
   guard: boolean;
+  /** A shot is up and he has nobody to box out (rebound-stance.ts): his arms stay his own. */
+  narrow?: boolean;
   /** Where the game says the ball is, and what it is doing. */
   ball: THREE.Vector3;
   /** Arcade: where it was drawn last. */
@@ -3656,7 +3658,7 @@ export class Rig {
 
     // Held stances: hands up in front of a shooter, and a body on somebody when a shot goes up.
     const rule = arcadeMoves() && !cx.has && !cx.dead && e.stun <= 0 && e.jump <= 0 ? postStance(e) : null;
-    const box = rule === "boxout" || (!cx.has && !cx.dead && cx.ballState === "shot" && e.stun <= 0 && this.toLocal(cx.rim, _bp1).length() < 17 && this.going < 6);
+    const box = rule === "boxout" || (!cx.narrow && !cx.has && !cx.dead && cx.ballState === "shot" && e.stun <= 0 && this.toLocal(cx.rim, _bp1).length() < 17 && this.going < 6);
     const face = !!cx.face && !!cx.park && arcadeMoves() && e.stun <= 0 && e.jump <= 0 && here("h_face", "nba");
     // (The rules' "wall": hands up inside, holding his ground.)
     const kind = (e.hands > 0 || face || rule === "wall") && !cx.has && !cx.dead ? "h_up" : box ? "h_box" : null;
