@@ -55,16 +55,16 @@ const saidKo = (k: Kick, down: boolean) => (k.onside ? ((k.onside === "got") ===
 /** How it came out. A punt that is brought back in two steps: how far it went, and once he is down how much of that he got back. */
 export const said = (k: Kick, down = true) => (k.blocked ? "Blocked!" : k.kind === "ko" ? saidKo(k, down) : k.kind === "xp" ? (k.good ? "It's good" : "No good") : k.kind === "punt" ? (k.touchback ? "Into the end zone" : k.back === null ? `${k.far} yards, fair catch` : !down ? `${k.far} yards` : k.back > 0 ? `${k.far} yards, ${k.back} back` : `${k.far} yards, no return`) : k.good ? "It's good" : landing(k).short ? "Short" : "Wide");
 
-export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kicking team in front. */ kit: Kit; who: { off: Lineup; def: Lineup }; onDone: () => void }) {
+export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kicking team in front. */ kit: Kit; who: { off: Lineup; def: Lineup }; /** `tapped`: he skipped it. */ onDone: (tapped: boolean) => void }) {
   const gl = useRef<HTMLCanvasElement | null>(null);
   const [call, setCall] = useState<"" | "there" | "over">("");
   const done = useRef(onDone);
   done.current = onDone;
   const gone = useRef(false);
-  const go = () => {
+  const go = (tapped = false) => {
     if (gone.current) return;
     gone.current = true;
-    done.current();
+    done.current(tapped);
   };
   useEffect(() => {
     const at = gl.current;

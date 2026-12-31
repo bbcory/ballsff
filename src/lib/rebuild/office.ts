@@ -5,6 +5,8 @@
  * Every action returns { ok: true } or { ok: false, why } with a plain reason,
  * so screens can show exactly why a move isn't allowed.
  */
+import { pickName } from "@/lib/names/famous";
+import { arcadeOn } from "./arcade";
 import { aiDepth } from "./youth";
 import { bumpsOn, FRANCHISE_NFL } from "@/lib/injuries-more";
 import { makeRng, mixSeed } from "../games/rng";
@@ -534,6 +536,24 @@ export function injuryLabel(p: Player): string | null {
 // ---------------------------------------------------------------- AI roster upkeep
 
 /**
+ * THE SWITCH (Dec 31, 2026; new look). Watched over 60 seasons: another team stood without a healthy punter or kicker in about one team week of 170, some for weeks, because the cap had no room for what a free one asked.
+ */
+export const STREET = { on: true, who: ["K", "P", "RB", "QB"] as Pos[] };
+/** Not one free man at the spot in the whole league (it happens with punters): somebody who was at home. A little worse than the worst who plays, made up, with a made-up name. */
+function fromHome(save: RebuildSave, pos: Pos, t: number): Player | undefined {
+  const like = save.players.filter((p) => p.p === pos && p.t >= 0 && p.st === "act" && !p.inj).sort((a, b) => a.ovr - b.ovr)[0];
+  if (!like) return undefined;
+  const rng = makeRng(mixSeed(save.seed, `home:${save.season}:${save.week}:${t}:${pos}`)), names = save.players.filter((p) => p.n.includes(" ")), taken = new Set(save.players.map((p) => p.n));
+  const n = pickName(rng, names.map((p) => p.n.split(" ")[0]!), names.map((p) => p.n.split(" ").slice(1).join(" ")), (x) => taken.has(x)), less = 3;
+  const man: Player = {
+    id: `g-home-${save.season}-${save.week}-${t}-${pos}`, n, p: pos, t: -1, j: like.j, age: 27, ht: like.ht, wt: like.wt, col: "", exp: 3, dy: 0, dr: 0, dp: 0, h: "", e: "",
+    ovr: Math.max(40, like.ovr - less), pot: Math.max(40, like.ovr - less), dev: 0, arch: like.arch, a: Object.fromEntries(Object.entries(like.a).map(([k, v]) => [k, Math.max(25, (v ?? 50) - less)])) as Player["a"], st: "act",
+  };
+  save.players.push(man);
+  return man;
+}
+
+/**
  * Each week AI teams tidy up: long injuries to IR, healed players back, empty
  * spots filled from the practice squad or free agency, depth chart reset.
  * The user's team is never touched.
@@ -568,6 +588,17 @@ export function aiRosterUpkeep(save: RebuildSave, skip = save.team, opts: { only
         if (ps && promote(save, ps.id, t).ok) continue;
         const fa = freeAgents(save).find((p) => p.p === pos && !(p.inj && p.inj.w > 0) && remainingThisSeason(save, askOf(p, save)) <= capSpace(save, t) - 500);
         if (!fa || !signFreeAgent(save, fa.id, t).ok) break;
+      }
+      // (Nobody healthy at all, and no money for what a free agent asks: a man off the street for the least there is, for as long as it takes.)
+      if (STREET.on && arcadeOn() && STREET.who.includes(pos) && healthy() === 0) {
+        const man = freeAgents(save).filter((p) => p.p === pos && !(p.inj && p.inj.w > 0)).at(-1) ?? fromHome(save, pos, t), cut = capSheet(save, t).active >= rosterMax(save) ? cutCandidate(save, t) : undefined;
+        if (man) {
+          if (cut) releasePlayer(save, cut.id, t);
+          man.k = oneYear(save.season, remainingThisSeason(save, minSalary(man.exp)));
+          man.t = t;
+          man.st = "act";
+          log(save, "sign", [t], `${save.teams[t]?.nick} signed ${posName(man)}. They had nobody left there.`, [man.id]);
+        }
       }
     }
     // Practice squad stays stocked.
