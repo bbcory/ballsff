@@ -9,7 +9,7 @@ import { X } from "lucide-react";
 import * as THREE from "three";
 import { heroLook } from "@/lib/career/hero-look";
 import { drillScore } from "@/lib/career/nfl/world/drills";
-import { haptic } from "@/lib/haptics";
+import { gameBuzz } from "@/lib/buzz";
 import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
 import { painted } from "@/components/rebuild/gameday/painted-field";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
@@ -142,14 +142,14 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
   now.current ??= fresh(0);
   const picked = useRef<string | undefined>(undefined);
   const begin = () => {
-    haptic("light");
+    gameBuzz("football", "light");
     now.current.stop = false;
     setStage("rep");
   };
   const tells = useMemo<Tells>(() => ({ pick: (c) => (picked.current = c), cue: () => (now.current.cue = 0), taps: (n) => (now.current.taps = n) }), []);
   const finish = (s: number) => {
     if (stage !== "rep" || !rep) return;
-    haptic(s >= 0.5 ? "medium" : "light");
+    gameBuzz("football", s >= 0.5 ? "medium" : "light");
     now.current.act = { ok: s >= 0.5, pick: picked.current, t: 0 };
     picked.current = undefined;
     setScores((x) => [...x, s]);

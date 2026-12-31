@@ -5,7 +5,7 @@
  * the same idea for longer sits.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { haptic } from "@/lib/haptics";
+import { gameBuzz } from "@/lib/buzz";
 import type { Sat } from "@/lib/career/nfl/engine/session";
 import { WALK } from "@/lib/career/nfl/engine/walkoff";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
@@ -62,7 +62,7 @@ export function Sideline({ sat, first, empty, bug, onBack }: {
       role="group"
       aria-label="On the sideline"
       onPointerDown={() => {
-        haptic("light");
+        gameBuzz("football", "light");
         at.current = T;
       }}
     >

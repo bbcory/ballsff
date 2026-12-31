@@ -5,7 +5,7 @@
  */
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { oneEndQuiet, oneEndSound } from "@/components/rebuild/gameday/audio/one-end";
-import { haptic } from "@/lib/haptics";
+import { gameBuzz } from "@/lib/buzz";
 
 /** Milliseconds: from one ball's number to the next, until the word under it, and until a tap counts (a thumb still on JUMP is no answer). */
 export const END = { ball: 105, word: 520, armed: 280 } as const;
@@ -75,12 +75,12 @@ export function GoEnd({ balls, count, unit, small = false, room, total, best, wo
   const [told, setTold] = useState(false);
   const armed = useRef(false);
   useEffect(() => {
-    const t = [setTimeout(() => (armed.current = true), END.armed), setTimeout(() => (setTold(true), best && (haptic("success"), oneEndSound("best"))), END.word)];
+    const t = [setTimeout(() => (armed.current = true), END.armed), setTimeout(() => (setTold(true), best && (gameBuzz("football", "success"), oneEndSound("best"))), END.word)];
     counted.forEach(({ points }, k) =>
       t.push(
         setTimeout(() => {
           setN(k + 1);
-          if (points > 0) haptic("light");
+          if (points > 0) gameBuzz("football", "light");
           oneEndSound("ball", points);
           if (k === counted.length - 1) oneEndSound("total", total);
         }, END.ball * k),
