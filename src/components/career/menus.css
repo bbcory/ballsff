@@ -233,3 +233,14 @@ html[data-poster] .cr-table :is(th, td):first-child { position: sticky; left: 0;
   .cr-bye[data-arcade] .cr-bye-pct { font-size: 4.6rem; }
   .cr-bye[data-arcade] .cr-bye-bar { margin: .5rem 0 1.4rem; }
 }
+
+/* Sideways the signing lost its team and terms off the top: him and the words on the left, the paper and the buttons on the right. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .cr-draft.cr-sign[data-arcade][data-arcade] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr); column-gap: .9rem; }
+  .cr-draft.cr-sign[data-arcade][data-arcade] .cr-sign-text { grid-column: 1; grid-row: 1 / -1; padding-bottom: .6rem; }
+  .cr-draft.cr-sign[data-arcade][data-arcade] .cr-sign-fig { inset: 0 58% 0 0; }
+  .cr-sign[data-arcade] .cr-sign-text h2 { font-size: 2.2rem; }
+  .cr-draft.cr-sign[data-arcade][data-arcade] .cr-pad { grid-column: 2; grid-row: 2; height: 7.4rem; margin-bottom: .6rem; }
+  .cr-draft.cr-sign[data-arcade][data-arcade] .cr-pad + div { grid-column: 2; grid-row: 3; grid-template-columns: 1fr 1fr; }
+  .cr-draft.cr-sign[data-arcade][data-arcade] .cr-pad + div > .rx-cta { grid-column: 1 / -1; }
+}
