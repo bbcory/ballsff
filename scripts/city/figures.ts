@@ -10,7 +10,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { POSES, shape } from "@/components/park/courts/people";
 import type { PeopleLight } from "@/components/park/courts/people";
 import { asBuilt, farPose, stirOf, wayFor, WAYS, type WayName } from "./stances";
-import { letOut, plainHead } from "./plain-head";
+import { plainHead } from "./plain-head";
 import { headSwap, type Side } from "./head-swap";
 import { FIGURES, styleOf, type FigureLook, type FigurePose } from "./people";
 import { handShape, settle, waysOn } from "./figure-ways";
@@ -199,12 +199,7 @@ function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, ou
     printed = part === 0 && (waysOn || A.getX(t) === 0) && y > 3.05 - pose.drop && y < sh + 0.35 ? dress.paint : 0;
     for (let i = 0; i < 3; i++) {
       const j = brow ? t + 2 - i : t + i;
-      let [px, py, pz] = [P.getX(j), brow ? 2 * (hy + 0.25) - P.getY(j) : P.getY(j), P.getZ(j)];
-      if (part === 7 && (head === "cap" || head === "back")) {
-        const [ox, oy, oz] = letOut(px, py - hy, pz - hz);
-        [px, py, pz] = [ox, hy + oy, hz + oz];
-      }
-      put(px, py, pz, N.getX(j), brow ? -N.getY(j) : N.getY(j), N.getZ(j), part, limb);
+      put(P.getX(j), brow ? 2 * (hy + 0.25) - P.getY(j) : P.getY(j), P.getZ(j), N.getX(j), brow ? -N.getY(j) : N.getY(j), N.getZ(j), part, limb);
     }
   }
   g.dispose();
