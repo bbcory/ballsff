@@ -749,9 +749,7 @@ if (town.on) {
   const rest = sliced();
   for (const p of r.info.programs ?? []) (p.getUniforms(), await rest());
 }
-// (Coming into the town on this street he faces the games, not down the street as here: a picture from here would be one the chip does
-// again for the way he really looks, a second first picture. So the walking draws the first one, from behind him.)
-for (let i = 0; i < (town.on && !town.elsewhere && walking ? 0 : town.on ? 1 : 24); i++) {
+for (let i = 0; i < (town.on ? 1 : 24); i++) {
   now.move(num("t", 40) + i / 30, 0);
   const a = performance.now();
   now.draw();
