@@ -22,13 +22,13 @@ export const CHAT_VOICES: readonly ChatVoice[] = [
   // Three pairs who stand just off the middle, where one walks past and sees them: they talk to each other.
   {
     id: "chat-benny", name: "Benny", street: "hoops", at: [-4.8, 0, -7, 1],
-    day: ["You see that? Off the side of the board!", "I've been trying that shot all week. My shoulder's the only one that's noticed."],
-    night: ["You going home or what?", "I told my mom nine. She knows that means ten, she's done this with me before."],
+    day: ["You see that? Off the side of the board!", "I've been trying that all week, and all I've got is a sore shoulder."],
+    night: ["You going home or what?", "I told my mom nine, so, you know... ten. She knows."],
     back: { id: "chat-carl", name: "Carl", at: [-7.4, 0, -6, 1], day: "Sure. And he'll say he meant it.", night: "After this one. Same as the last one." },
   },
   {
     id: "chat-moss", name: "Moss", street: "gym", at: [-5.8, 0, -8.6, 1],
-    day: ["Did you bring the tape for my ankle?", "It's fine, it's only sore when I jump. Or walk. Or think about it."],
+    day: ["Did you bring the tape for my ankle?", "It only hurts when I jump. Okay, and when I walk. Just tape it, please."],
     night: ["My legs are done. Carry me to the car.", "I'm serious. I ran every one of those and nobody on my team noticed."],
     back: { id: "chat-ray", name: "Ray", at: [-8.4, 0, -7.6, 1], day: "I brought tape. It's the silver kind.", night: "You drove. Carry your own legs." },
   },
