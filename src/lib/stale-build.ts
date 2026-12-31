@@ -1,4 +1,5 @@
 import { purgeAppCache } from "./app-worker";
+import { arcadeOn } from "./rebuild/arcade";
 
 /**
  * After a Publish, an app that was already open still runs the old build. The
@@ -17,6 +18,8 @@ export function isStaleBuildError(error: unknown): boolean {
 
 /** Reload once to pick up the new build. Returns false if it already tried in the last minute. */
 export function reloadForNewBuild(now = Date.now()): boolean {
+  // (New look: with no signal a reload only leaves the app, and what is on the phone with it. The screen says it didn't open, and he stays.)
+  if (arcadeOn() && typeof navigator !== "undefined" && navigator.onLine === false) return false;
   try {
     const last = Number(sessionStorage.getItem(KEY) ?? 0);
     if (last && now - last < 60_000) return false;
