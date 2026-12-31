@@ -1,4 +1,5 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { decideFor } from "@/lib/career/decide";
 import { holdsThePage, offPage } from "@/lib/career/off-page";
 import { mainStory, type MainStory } from "@/lib/career/main-story";
@@ -689,7 +690,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           foot={
             todo.many ? (
               <button type="button" data-several-go disabled={todo.kind === "decision" ? several.length < todo.many.n : !several.length} onClick={() => (haptic("medium"), doSeveral(todo, several))} className="rx-cta disabled:opacity-50">
-                {(todo.kind === "decision" ? several.length < todo.many.n : !several.length) ? `Tap ${todo.kind === "decision" ? "" : "up to "}${todo.many.n}` : todo.many.go}
+                {(todo.kind === "decision" ? several.length < todo.many.n : !several.length) ? `${arcadeOn() ? "Pick" : "Tap"} ${todo.kind === "decision" ? "" : "up to "}${todo.many.n}` : todo.many.go}
               </button>
             ) : undefined
           }

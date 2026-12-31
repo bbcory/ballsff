@@ -4,6 +4,7 @@ import { ChevronRight, Newspaper } from "lucide-react";
 import type { CareerSave } from "@/lib/career/contract";
 import type { Played } from "@/lib/career/story/types";
 import { followers } from "@/lib/career/stats";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Page } from "@/components/rebuild/app/frame";
 import { Pills } from "@/components/rebuild/app/stage";
 import { Face } from "./story-view";
@@ -15,15 +16,18 @@ const answered = (p: Played) => {
   return c ? [c.act ? { who: "narrator", name: "", t: c.act } : { who: "me", name: "", t: c.t }, ...(c.then ?? [])] : [];
 };
 
+/** A message is from somebody. In the new look a scene with no sender (only what he saw) isn't a row with no name: it's under About you. */
+const talks = (p: Played) => TALK.has(p.kind) && (!arcadeOn() || p.kind === "group" || !!p.name);
+
 export function PhoneTab({ save, onRead }: { save: CareerSave; onRead: () => void }) {
   const [part, setPart] = useState<"messages" | "news">("messages");
   const [open, setOpen] = useState<string | null>(null);
   const [story, setStory] = useState<Played | null>(null);
   const { log, queue } = save.story;
   const threads = new Map<string, Played[]>();
-  for (const p of log) if (TALK.has(p.kind)) threads.set(p.kind === "group" ? (p.title ?? "Team chat") : p.name, [...(threads.get(p.kind === "group" ? (p.title ?? "Team chat") : p.name) ?? []), p]);
+  for (const p of log) if (talks(p)) threads.set(p.kind === "group" ? (p.title ?? "Team chat") : p.name, [...(threads.get(p.kind === "group" ? (p.title ?? "Team chat") : p.name) ?? []), p]);
   const list = [...threads.entries()].sort((a, b) => b[1].at(-1)!.at - a[1].at(-1)!.at);
-  const news = log.filter((p) => !TALK.has(p.kind)).reverse();
+  const news = log.filter((p) => !talks(p)).reverse();
   const thread = open ? (threads.get(open) ?? []) : [];
   return (
     <>
@@ -81,7 +85,7 @@ export function PhoneTab({ save, onRead }: { save: CareerSave; onRead: () => voi
                   </span>
                   <span className="min-w-0 flex-1">
                     <b className="block leading-snug">{p.title ?? "What people are saying"}</b>
-                    <span className="block truncate">{p.kind === "feed" ? p.beats[0]?.t : `${p.name}, ${p.when}`}</span>
+                    <span className="block truncate">{p.kind === "feed" ? p.beats[0]?.t : [p.name, p.when].filter(Boolean).join(", ")}</span>
                   </span>
                 </button>
               </li>
