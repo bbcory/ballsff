@@ -303,7 +303,7 @@ export type Ev =
   | { k: "reb"; n: number; e: number; off: boolean }
   /** Career: play has stopped with the ball dead (stops.ts). */
   | { k: "stop"; n: number; why: StopWhy; team?: 0 | 1 }
-  | { k: "foul"; n: number; on: number; by: number; shots: number; /** What he did wrong, for the banner. */ why: FoulWhy }
+  | { k: "foul"; n: number; on: number; by: number; shots: number; /** What he did wrong, for the banner. Arcade games only. */ why?: FoulWhy }
   | { k: "ft"; n: number; e: number; made: boolean; left: number; /** `flow`: what it was worth. */ pts?: number }
   | { k: "flip"; n: number; live: boolean }
   | { k: "period"; n: number; q: number }
@@ -3274,7 +3274,8 @@ export class HoopSim {
     this.fouls[by.side]++;
     const bonus = this.fouls[by.side] >= 5;
     const n = shots || (bonus && !flowing(this) && !this.park ? 2 : 0);
-    this.events.push({ k: "foul", n: this.n, on: on.i, by: by.i, shots: n, why });
+    // (With the arcade option off the event is as it always was: same.test.ts.)
+    this.events.push({ k: "foul", n: this.n, on: on.i, by: by.i, shots: n, ...(this.arc ? { why } : {}) });
     if (!n && this.stops && (by.st.pf >= (this.career?.foulOut ?? 6) || this.stops.looking(this))) return stopFor(this, "foul", this.offTeam);
     if (!n && flowing(this) && !meant) {
       // A bump on the floor: play on. He is behind the play, and they have a little more time.

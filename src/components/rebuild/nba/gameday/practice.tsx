@@ -952,7 +952,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         say({ id: ev.n, text: `OFFENSIVE REBOUND · ${surname(s.ents[ev.e]!.pl.n)}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "foul") {
         buzz("warning");
-        say({ id: ev.n, text: `${arcadeOn() ? FOUL_WHY[ev.why] : "FOUL"} · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1) });
+        say({ id: ev.n, text: `${arcadeOn() && ev.why ? FOUL_WHY[ev.why] : "FOUL"} · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "ft") {
         say({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== (sideRef.current === 1) });
       } else if (ev.k === "period" && !(arcadeOn() && s.phase === "final")) { // (no banner over the winners at the last horn)

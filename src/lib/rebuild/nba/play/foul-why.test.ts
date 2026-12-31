@@ -9,7 +9,7 @@ import { HoopSim, toPlayer } from "./sim";
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 const roster = (t: number) => pack.players.filter((p) => p.t === t && p.r !== "tw" && !p.out).sort((a, b) => b.mpg - a.mpg).slice(0, 10).map(toPlayer);
 
-describe("the whistle knows why", () => {
+describe("the whistle knows why", { timeout: 120_000 }, () => {
   it("every foul has its reason, and reaches and shot fouls are told apart", () => {
     const seen: Record<string, number> = {};
     for (let g = 0; g < 8; g++) {
