@@ -3,6 +3,8 @@
  * the two people, ready and Play, and the card after a game with "Play again". The same for football against each other, TWO ON
  * TWO together (foot-friends.tsx) and basketball's ONE ON ONE at the Cage against a friend (friends.tsx); only the words differ.
  */
+import { askConfirm } from "@/components/confirm-host";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useState } from "react";
 import type { ParkRoomView } from "@/components/park/use-room";
 
@@ -152,8 +154,13 @@ export function TwoRoom({ room, onClose, say }: { room: ParkRoomView; onClose: (
         </button>
       </Page>
     );
+  // The arrow throws the code away: it asks first (new look).
+  const back = () =>
+    arcadeOn()
+      ? void askConfirm({ title: "Leave the room?", description: room.host ? "Your code won't work any more." : "You can join again with the same code.", confirmLabel: "Leave", cancelLabel: "Stay" }).then((yes) => yes && room.leave())
+      : room.leave();
   return (
-    <Page title={room.host ? "Your game" : `${room.by}'s game`} onBack={room.leave}>
+    <Page title={room.host ? "Your game" : `${room.by}'s game`} onBack={back}>
       <p className="text-sm text-muted-foreground">
         {both ? "You're both here" : "Your friend joins with this code"}
       </p>
