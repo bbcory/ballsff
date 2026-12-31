@@ -15,8 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: next9, version: dry, n: 2, sha: c75278b9c7ca31c0781a37fa899d3d6328156f4a, sha2: 080d13511e12d5980ed862e1153bf4f6fe9109d1 }
-          - { kind: skate, version: next10, n: 1, sha: 080d13511e12d5980ed862e1153bf4f6fe9109d1 }
+          - { kind: turn, version: next10, n: 1, sha: c75278b9c7ca31c0781a37fa899d3d6328156f4a, sha2: 1d36bc89a41036e4a3101a8593f42c650b79dbb3 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -137,6 +136,13 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
           bun tool/scripts/crash-rounds/skate.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/shots/skate" 2>&1 | tee "$RUNNER_TEMP/tour.log"
+      - name: City turned
+        if: matrix.kind == 'turn'
+        timeout-minutes: 30
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          bun tool/scripts/crash-rounds/turncity.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/turn" 2>&1 | tee "$RUNNER_TEMP/tour.log"
       - name: Covered home
         if: matrix.kind == 'cover'
         timeout-minutes: 45
