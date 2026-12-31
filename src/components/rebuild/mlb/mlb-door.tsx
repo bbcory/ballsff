@@ -1,4 +1,5 @@
 /** Rebuild MLB — the front door: your three saves, a new franchise, and the site admin's realism check. */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -92,7 +93,7 @@ function NewFranchise({ pack, slot, first, onClose, onReady }: { pack: MlbPack; 
     const stars = orgOf(base, team).filter((p) => p.r40).sort((a, b) => b.ovr - a.ovr).slice(0, 5);
     const pay = payrollOf(base, team);
     return (
-      <Sheet open onClose={() => setTeam(null)} title={t.n} team={t} footer={<Cta disabled={busy} onClick={start}>{busy ? (from === "open" ? "Simming the winter…" : "Setting up…") : "Take the job"}</Cta>}>
+      <Sheet open onClose={() => setTeam(null)} title={t.n} team={t} footer={<><Cta disabled={busy} onClick={start}>{busy ? (from === "open" ? "Simming the winter…" : "Setting up…") : "Take the job"}</Cta>{arcadeOn() && first === team && <button type="button" onClick={() => setTeam(null)} className="rx-alt mt-2 w-full">Change team</button>}</>}>
         <StatRow cells={[{ label: "Last season", v: `${t.w}-${t.l}` }, { label: "Roster rank", v: ordinal(ranks[team]!), sub: `${LG[t.lg]} ${DIV_NAME[t.div]}` }, { label: "Budget", v: fmtMoney(t.budget), sub: `${fmtMoney(Math.abs(pay.room))} ${pay.room >= 0 ? "to spend" : "over"}` }]} />
         <p className="mt-2 text-sm">{teamMode(base, team).why}</p>
         <Section title="Your best players"><div className="mb-list">{stars.map((p) => <PlayerRow key={p.id} save={base} p={p} right={<Plate v={p.ovr} />} />)}</div></Section>

@@ -173,6 +173,11 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
               >
                 {busy ? "Setting up the league…" : `Take the ${pack.teams[chosen.t]!.n} job`}
               </NbCta>
+              {arcadeOn() && begin?.team === chosen.t && (
+                <button type="button" onClick={() => setPick(null)} className="rx-alt mt-2 w-full">
+                  Change team
+                </button>
+              )}
             </Sheet>
           </div>
         )}

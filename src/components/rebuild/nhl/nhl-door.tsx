@@ -2,6 +2,7 @@
  * Rebuild NHL — the front door: your three saves, a new franchise, and the site admin's realism check.
  * `begin` means "start a new franchise now, with this team open" (from the walkthrough).
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -115,7 +116,7 @@ function NewFranchise({ pack, slot, first, onClose, onReady }: { pack: HPack; sl
     const stars = base.players.filter((p) => p.t === team && (p.st === "nhl" || p.st === "ir" || p.st === "ltir")).sort((a, b) => b.ovr - a.ovr).slice(0, 5);
     const kids = base.players.filter((p) => p.t === team && p.age <= 21 && (p.st === "out" || p.st === "ahl")).sort((a, b) => b.pot - a.pot).slice(0, 3);
     return (
-      <Sheet open onClose={() => (busy ? undefined : setTeam(null))} title={t.n} team={t} footer={<Cta disabled={!!busy} onClick={start}>{busy ?? "Take the job"}</Cta>}>
+      <Sheet open onClose={() => (busy ? undefined : setTeam(null))} title={t.n} team={t} footer={<><Cta disabled={!!busy} onClick={start}>{busy ?? "Take the job"}</Cta>{arcadeOn() && first === team && <button type="button" onClick={() => setTeam(null)} className="rx-alt mt-2 w-full">Change team</button>}</>}>
         <StatRow cells={[{ label: "Record", v: `${r.w}-${r.l}-${r.otl}`, sub: dayText(base, base.day) }, { label: "Lineup", v: ordinal(ranks[team]!), sub: `${t.div}` }, { label: "Can add", v: money(Math.max(0, s.canAdd)), sub: "of cap today", tone: s.canAdd <= 0 ? "bad" : undefined }]} />
         <p className="mt-3 text-sm">The owner will want you to <b>{GOAL_TEXT[goalFor(ranks[team]!)].toLowerCase()}</b>.</p>
         <Section title="Your best players"><div className="nh-list">{stars.map((p) => <PlayerRow key={p.id} save={base} p={p} sub={`${p.age} · ${dealText(base, p)}`} right={<Plate v={p.ovr} />} />)}</div></Section>
