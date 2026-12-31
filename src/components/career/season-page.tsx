@@ -33,9 +33,9 @@ export function SeasonPage({ recap, kit, save, colors, onDone }: { recap: Recap;
       <div className="mx-auto max-w-md pb-8" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 2rem)" }}>
         {/* The top, in his team's colors: him, the season and the record. */}
         <header className="relative h-[20rem] overflow-hidden px-4" style={{ paddingTop: "calc(env(safe-area-inset-top) + 0.75rem)", background: `radial-gradient(90% 75% at 72% 38%, color-mix(in oklab, ${bright} 85%, white), transparent 80%), linear-gradient(180deg, color-mix(in oklab, ${bright} 55%, var(--background)), var(--background))` }}>
-          <HisFigure kit={kit} save={save} colors={kitColors} className="!absolute bottom-0 right-0 top-6 w-[58%]" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-background to-transparent" />
-          <button type="button" onClick={() => onDone()} className="absolute right-4 z-10 h-11 rounded-full border border-border bg-background/60 px-4 text-[15px] font-semibold" style={{ top: "calc(env(safe-area-inset-top) + 0.75rem)" }}>
+          <HisFigure kit={kit} save={save} colors={kitColors} className="!absolute bottom-0 right-0 top-6 w-[58%]" />
+          <button type="button" onClick={() => onDone()} className="absolute left-4 z-10 h-11 rounded-full border border-border bg-background/60 px-4 text-[15px] font-semibold" style={{ top: "calc(env(safe-area-inset-top) + 0.75rem)" }}>
             Skip
           </button>
           <div className="relative flex h-full flex-col justify-end pb-3">
