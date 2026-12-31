@@ -159,7 +159,6 @@ function Ready({ drill, onStart, onLeave }: { drill: Drill; onStart: () => void;
       <button type="button" onClick={onStart} className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-background/60 p-6 text-center" style={{ clipPath: "inset(56px 0 0 0)" }}>
         <span className="font-display text-5xl leading-none">{drill.def.name}</span>
         <span className="mt-3 block max-w-[42ch] text-[16px] font-semibold leading-snug">{drill.def.how}</span>
-        {side && <span className="mt-3 block text-[15px] font-semibold text-primary">Turn your phone sideways.</span>}
       </button>
     );
   return (
@@ -167,7 +166,7 @@ function Ready({ drill, onStart, onLeave }: { drill: Drill; onStart: () => void;
       <div className="w-[min(480px,94%)] border border-border bg-background p-4 text-center">
         <div className="font-display text-3xl leading-none">{drill.def.name}</div>
         <p className="mx-auto mt-2 max-w-[42ch] text-[14px] leading-snug text-muted-foreground">{drill.def.how}</p>
-        {side && <p className="mx-auto mt-2 text-[14px] font-semibold">{arcadeOn() ? "Turn your phone sideways." : "Turn your phone sideways, top to the left."}</p>}
+        {side && !arcadeOn() && <p className="mx-auto mt-2 text-[14px] font-semibold">Turn your phone sideways, top to the left.</p>}
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={pause} className="h-12 border border-border px-4 text-sm font-semibold">
             Leave

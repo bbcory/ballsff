@@ -37,3 +37,4 @@
 .gs-vs-at { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .gs-vs { position: absolute; left: -31px; top: -31px; display: grid; place-items: center; width: 62px; height: 62px; border: 5px solid #131a2b; border-radius: 50%; background: #ffd21f; color: #131a2b; font: 400 27px/1 "Bangers", Impact, sans-serif; animation: gs-pop .24s cubic-bezier(.2,1.4,.4,1) both; }
 @media (prefers-reduced-motion: reduce) { .gs-ask, .gs-card, .gs-vs, .gs-phone { animation: gs-fade .2s both; } }
+@media (max-height: 600px) { .gs-head-up { top: calc(.35rem + env(safe-area-inset-top, 0px)); padding-block: .1rem; } }

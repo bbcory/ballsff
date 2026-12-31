@@ -18,6 +18,8 @@ export function gameStart(info: StartInfo, go: () => void): void {
   if (!arcadeOn() || up || typeof document === "undefined") return go();
   beginStart();
   last = info;
+  // (The code of the field or the court comes down while the two halves close: the game's screen itself goes up only behind them.)
+  void (info.sport === "nfl" ? import("../gameday/stage3d").then((m) => m.stageReady()) : import("../nba/gameday/court3d")).catch(() => undefined);
   show(info, go, [false, !info.upright]);
 }
 /** Back to the menus the same way round: call it where the game's screen is taken away. */
