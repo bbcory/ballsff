@@ -12,8 +12,8 @@ import { asLeague, overall } from "../world/ratings";
 import { rosterOf } from "@/lib/rebuild/nba/save";
 import { CareerGame, HARDER } from "./game";
 import { Thumb } from "./thumb";
-import { CALLS } from "@/lib/rebuild/nba/play/sim";
 import { CT } from "@/lib/rebuild/nba/play/court";
+import { DENY } from "@/lib/rebuild/nba/play/career";
 type A = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const E = process.env, GAMES = Number(E["GAMES"] ?? 12), RATE = (E["RATE"] ?? "60,75,90").split(",").map(Number), WHO = (E["WHO"] ?? "C").split(","), FOES = (E["FOES"] ?? "weak,middle,strong").split(","), LEVELS = (E["LEVELS"] ?? "hs,college,pro").split(",") as Level[], SKILL = Number(E["SKILL"] ?? 0.7);
 /** The same build, every rating up or down by the same until he is that good. */
@@ -28,8 +28,8 @@ it("where each shot comes from", () => {
   forceArcade(true);
   const k = testKit();
   const GAMES_N = 12;
-  for (const pos of ["C", "PG"]) for (const [name, hard] of [["off", false], ["pick", true]] as [string, boolean][]) for (const foe of ["weak", "middle", "strong"]) {
-    HARDER.on = hard;
+  for (const pos of ["C", "PG"]) for (const [name, hard, room] of [["k5", true, 0.5], ["k8", true, 0.8], ["k11", true, 1.1]] as [string, boolean, number][]) for (const foe of ["weak", "middle", "strong"]) {
+    HARDER.on = hard; DENY.room = room;
     const s0 = begin(k, { pos: pos as A, build: 1, up: 6 }); let all = 0, hand = 0, sec = 0;
     const s = structuredClone(s0) as A, w = s.world, p = at(s.player, 90);
     const src: Record<string, number[]> = {};
@@ -40,12 +40,13 @@ it("where each shot comes from", () => {
       let guard = 0;
       while (game.carry() && guard++ < 60) {
         const h = game.hoop, th = new Thumb(h, rng, 0.7, 2); let seen = 0, over = false, n = 0, was: A = null, orbs = 0, boardAt = -999, fedAt = -999, called = false, lob = false, lastCall = -999, held = false, caught = [0, 0];
-        const call = h.call.bind(h); h.call = (t: A, c: A) => { if (c === CALLS.ball) lastCall = n; return call(t, c); };
+        let asked = h.asked.ball;
         const near = (m: A) => Math.min(...h.ents.filter((x: A) => x.side !== m.side).map((x: A) => Math.hypot(x.x - m.x, x.y - m.y)));
         const rim = (m: A) => Math.hypot(m.x - CT.rimX, m.y - CT.rimY);
         while (!over && n++ < 200000) {
           th.press(); over = game.tick();
           const m = h.me(); if (!m) continue;
+          if (h.asked.ball > asked) lastCall = n; asked = h.asked.ball;
           const o = m.st?.orb ?? 0; if (o > orbs) boardAt = n; orbs = o;
           for (; seen < h.events.length; seen++) { const e = h.events[seen]; if (e.k === "pass" && e.to === m.i) { fedAt = n; lob = !!e.lob; called = n - lastCall < 240; } }
           if (h.events.length > 4000) (h.events.length = 0), (seen = 0);

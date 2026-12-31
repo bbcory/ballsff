@@ -16,6 +16,7 @@ import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
 import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, READ, reading, rushed, softness, takeBall, type ArcadeRules } from "./arcade";
+import { DENY, denies } from "./career";
 import { lateFoul } from "./late";
 import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, seenIt, type Fell } from "./plays";
 import { KEY, keyedCost, keying } from "./keyed";
@@ -1250,6 +1251,9 @@ export class HoopSim {
     // (To a man who has cut for it or is out on the break, not to anybody who happens to be near the rim.)
     if (hard && t.cut <= 0 && !this.breaking()) return false;
     if (!this.beatHisMan(t) || this.openness(t) < (hard ? STUNT.free : -0.35)) return false;
+    // (The harder trial: nor over a big man the defense is denying.)
+    const tough = this.career?.tough && this.career.post && t === this.me() ? this.career.tough : 0;
+    if (tough && r < DENY.near && this.openness(t) < denies(tough)) return false;
     // And nobody else home to meet him there.
     return !this.ents.some((d) => d.side !== t.side && d.i !== t.man && d.stun <= 0 && d.late <= 0 && rimDist(d.x, d.y) < (hard ? 6 : this.arc ? 2.4 : 3.2));
   }

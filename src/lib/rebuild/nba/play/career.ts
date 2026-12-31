@@ -93,6 +93,12 @@ export const FEED = { near: 10, room: 0.1, cap: 10, hot: 0.4, /** Past this shar
  * of him on the rim's side (as far of the way there as the other team is good). `shut`: nobody forces it to him past that second body,
  * which counts from `seen` feet away.
  */
+/**
+ * The harder trial's denial: a big man within `near` feet of the rim is given it (asked for, unasked or lobbed) only when he is this much
+ * open (sim.openness, −1…1), the more the better the other team is: −0.15 for nobody, up by `room` for the best.
+ */
+export const DENY = { near: 14, room: 0.8 };
+export const denies = (tough: number) => -0.15 + DENY.room * tough;
 export const WALL = { on: true, near: 14, off: 2.2, shut: true, seen: 4.5 };
 export interface CareerRules {
   /** His team (0 home, 1 away) and his id on its roster. */
