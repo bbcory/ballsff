@@ -596,6 +596,8 @@ export type FiledFact = Fact & { s: number; at: number };
 
 /** One thing waiting for the person. The Home screen shows the first as the next thing to do. */
 export interface Todo {
+  /** Its answers are numbers: square tiles, several in a row, under the first one. */
+  squares?: boolean;
   id: string;
   kind: "game" | "drill" | "choice" | "decision" | "combine" | "draft" | "contract" | "advance";
   title: string;

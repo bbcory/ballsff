@@ -695,8 +695,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           }
         >
           {todo.note && <p className="mb-4 text-[16px] leading-snug text-muted-foreground">{todo.note}</p>}
-          <div className="grid gap-3">
-            {lastFirst(todo).map((o) => (
+          <div className={todo.squares ? "cr-nums" : "grid gap-3"}>
+            {lastFirst(todo).map((o, at) => (
               <button
                 key={o.id}
                 type="button"
@@ -711,9 +711,10 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 className="rx-choice disabled:opacity-50"
                 style={{ ...(o.c ? ({ "--cr-o": o.c } as React.CSSProperties) : {}), ...(several.includes(o.id) ? { outline: "3px solid var(--primary)", outlineOffset: 2 } : {}) }}
                 data-team={o.c ? "1" : undefined}
+                aria-label={todo.squares && at ? o.label : undefined}
               >
                 <span className="min-w-0 flex-1">
-                  <b>{o.label}</b>
+                  <b>{todo.squares && at ? o.id : o.label}</b>
                   {(o.locked ?? o.note) && <span>{o.locked ?? o.note}</span>}
                   {/* (The same four in the same places on every school, so two can be compared by eye.) */}
                   {o.tiles && (
@@ -729,7 +730,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                   )}
                   {o.id === usual(todo) && <span>Same as last week</span>}
                 </span>
-                {todo.many && o.id !== todo.many.also ? <b className="shrink-0 text-[18px] tabular-nums" aria-hidden>{several.includes(o.id) ? several.indexOf(o.id) + 1 : ""}</b> : <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />}
+                {todo.squares && at ? null : todo.many && o.id !== todo.many.also ? <b className="shrink-0 text-[18px] tabular-nums" aria-hidden>{several.includes(o.id) ? several.indexOf(o.id) + 1 : ""}</b> : <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />}
               </button>
             ))}
           </div>

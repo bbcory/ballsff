@@ -10,7 +10,10 @@ describe("another number", () => {
   it("offers free ones that fit, popular first in basketball, never 62", () => {
     const guard = freeNumbers("nba", "PG", "7", new Set(["0", "3"]));
     expect(guard.slice(0, 3)).toEqual(["1", "5", "11"]);
-    expect(guard).toHaveLength(8);
+    // (All of them: whoever wants 99 finds it. 100 less the two taken, his own, 62 and 69.)
+    expect(guard).toHaveLength(95);
+    expect(guard).toContain("99");
+    expect(guard).not.toContain("69");
     for (const pos of ["QB", "RB", "WR", "TE", "EDGE", "LB", "CB", "S"] as const) {
       const list = freeNumbers("nfl", pos, "12", new Set());
       expect(list.length, pos).toBeGreaterThan(3);
