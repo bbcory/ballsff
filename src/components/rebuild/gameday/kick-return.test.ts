@@ -62,6 +62,14 @@ describe("the receiving side of a watched kick", () => {
     });
   });
 
+  it("has none of his blockers close in front of him or behind him where the run ends", () => {
+    for (const [kind, end] of [["ko", { x: 21, y: 63 }], ["punt", { x: 24, y: 44 }]] as const) {
+      const men = play({ ...plain, kind }, end, 2.6, () => {});
+      const back = men.find((x) => x.id === "R")!;
+      for (const m of men.filter((x) => x.side === "d" && x.id !== "R" && Math.abs(x.y - back.y) < 4)) expect(Math.abs(m.x - back.x), `${kind} ${m.id}`).toBeGreaterThan(2.5);
+    }
+  });
+
   it("begins each of the man back's moves once, in the right order", () => {
     for (const kick of all) {
       const told: Told = {}, seen: string[] = [], dur = 2.4;
