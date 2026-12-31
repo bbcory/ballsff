@@ -55,6 +55,21 @@ describe("basketball's scene before a game", () => {
         }
     }
   });
+  it("at the jump ball all ten are whole till the ball is tipped and they run", () => {
+    for (const aspect of [568 / 320, 667 / 375, 844 / 390, 932 / 430, 1180 / 820]) {
+      const across = Math.tan((50 * Math.PI) / 360), high = across / aspect, s = basketballShow(game())[2]!;
+      for (let t = 0; t <= 1.3; t += 0.1) {
+        s.step(t);
+        const { at, look } = s.cam(t)!, f = look.map((v, i) => v - at[i]!) as [number, number, number], n = Math.hypot(...f), [a, b, c] = f.map((v) => v / n) as [number, number, number], flat = Math.hypot(a, c);
+        for (const e of s.view.ents)
+          for (const y of [e.z, e.z + e.pl.ht / 12 + (e.z > 0.3 ? 2.4 : 0.5)]) {
+            const d = [e.x - CT.rimX - at[0], y - at[1], e.y - at[2]] as const, deep = d[0] * a + d[1] * b + d[2] * c;
+            expect(Math.abs((d[1] - deep * b) / flat) / deep / high, `${t.toFixed(1)} ${aspect.toFixed(2)} ${y}`).toBeLessThan(0.98);
+            expect((Math.abs((d[0] * -c + d[2] * a) / flat) + 1.2) / deep / across, `${t.toFixed(1)} ${aspect.toFixed(2)}`).toBeLessThan(1);
+          }
+      }
+    }
+  });
   it("nobody jumps inside a shot or stands in another man", () => {
     for (const sim of all)
       for (const s of basketballShow(sim)) {
