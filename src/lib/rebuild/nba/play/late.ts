@@ -76,5 +76,5 @@ export function lateFoul(sim: HoopSim) {
   d.tx = h.x;
   d.ty = h.y;
   // Fouls to give: the whistle only stops the clock. In the bonus it is two at the line.
-  if (near < LATE.reach && sim.n - has.n >= LATE.held) sim.whistle(h, d, sim.fouls[d.side] >= 4 ? 2 : 0, true);
+  if (near < LATE.reach && sim.n - has.n >= LATE.held) sim.whistle(h, d, sim.fouls[d.side] >= 4 ? 2 : 0, "reach", true);
 }

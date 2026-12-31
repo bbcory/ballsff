@@ -108,6 +108,8 @@ function rosterOf(pack: NbaPack, t: number): PPlayer[] {
   const five = ps.slice(0, 5).sort((a, b) => ORDER.indexOf(a.p) - ORDER.indexOf(b.p) || a.ht - b.ht);
   return [...five, ...ps.slice(5, 10)].map(toPlayer);
 }
+/** New look: the whistle says what he did. */
+const FOUL_WHY = { reach: "REACHED IN", hit: "HIT THE SHOOTER", early: "JUMPED TOO SOON", late: "JUMPED TOO LATE" } as const;
 const clockText = (steps: number) => {
   const s = Math.max(0, Math.ceil(steps / HZ));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -950,7 +952,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         say({ id: ev.n, text: `OFFENSIVE REBOUND · ${surname(s.ents[ev.e]!.pl.n)}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "foul") {
         buzz("warning");
-        say({ id: ev.n, text: `FOUL · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1) });
+        say({ id: ev.n, text: `${arcadeOn() ? FOUL_WHY[ev.why] : "FOUL"} · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "ft") {
         say({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== (sideRef.current === 1) });
       } else if (ev.k === "period" && !(arcadeOn() && s.phase === "final")) { // (no banner over the winners at the last horn)

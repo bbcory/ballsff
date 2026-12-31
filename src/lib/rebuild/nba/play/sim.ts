@@ -269,6 +269,7 @@ export interface Ball {
   lob: boolean;
 }
 
+export type FoulWhy = "reach" | "hit" | "early" | "late";
 export type Ev =
   | { k: "gather"; n: number; e: number; kind: ShotKind }
   | { k: "release"; n: number; e: number; grade: Grade; err: number; delta: number; chance: number; base: number; kind: ShotKind; three: boolean; dist: number; auto: boolean; /** Park: let go on the very step. It goes in. */ perfect?: boolean; /** Park: how much he was bothered, 0 to 1, and whether it was in the gold. */ con?: number; gold?: boolean; /** Five on five and career with the gold: how the release was by the old windows, which is what the grade goes by. */ touch?: Grade }
@@ -302,7 +303,7 @@ export type Ev =
   | { k: "reb"; n: number; e: number; off: boolean }
   /** Career: play has stopped with the ball dead (stops.ts). */
   | { k: "stop"; n: number; why: StopWhy; team?: 0 | 1 }
-  | { k: "foul"; n: number; on: number; by: number; shots: number }
+  | { k: "foul"; n: number; on: number; by: number; shots: number; /** What he did wrong, for the banner. */ why: FoulWhy }
   | { k: "ft"; n: number; e: number; made: boolean; left: number; /** `flow`: what it was worth. */ pts?: number }
   | { k: "flip"; n: number; live: boolean }
   | { k: "period"; n: number; q: number }
@@ -560,6 +561,8 @@ export class HoopSim {
   private ftIdle = 0;
   /** A shooting foul called on the shot in the air: [the shooter, the fouler, free throws if it misses]. */
   private fouled: [number, number, number] | null = null;
+  /** The foul in `fouled`: hit on the way, or a jump that was too soon (on his way down) or too late (only just up). */
+  private fouledWhy: FoulWhy = "hit";
   /** Career: the rules of a one-player game, the step of his last calls, and how much his teammates look for him right now (0…100). */
   readonly career: CareerRules | null;
   readonly asked = { ball: -999, screen: -999, pick: -999 };
@@ -1614,8 +1617,8 @@ export class HoopSim {
     else if (mine) {
       // A reach at a tucked ball leaves him leaning and can be a foul; a well-timed one that misses costs little.
       d.stun = Math.min(24, (timed ? 4 : 9) + this.reaches * 5);
-      if (this.rng.next() < (timed ? 0.04 : 0.17)) this.whistle(h, d, 0);
-    } else if (this.rng.next() < 0.05) this.whistle(h, d, 0);
+      if (this.rng.next() < (timed ? 0.04 : 0.17)) this.whistle(h, d, 0, "reach");
+    } else if (this.rng.next() < 0.05) this.whistle(h, d, 0, "reach");
   }
 
   private reaches = 0;
@@ -1953,6 +1956,7 @@ export class HoopSim {
     // (Through Contact: the man he went through has fouled him, or the whistle doesn't come.)
     if (hit >= 0 && r[6] < BUMP.whistle) {
       this.fouled = [e.i, hit, 2];
+      this.fouledWhy = "hit";
       if (r[3] < BUMP.anyway) make = true;
     } else if (!isFt && !s.sure && this.mode === "half" && !this.park) {
       for (const d of this.ents) {
@@ -1966,6 +1970,7 @@ export class HoopSim {
         const p = (stunting(this) && up >= 0 && up < 0.3 && read.spot === 0 && Math.hypot(d.vx, d.vy) > 8 ? 1.5 : 1) * [0.33, 0.095, 0.045][read.spot]! * (this.arc ? 0.6 : 1) * (flowing(this) ? FLOW.calls : 1) * (1 + (e.pl.td.fd - 50) * 0.012) * (wild ? 1.9 : up >= 0 ? 1 : 0.75) * (1 - (d.pl.a.iq - 70) * 0.006) * (1 - dist / 6) * (1 + this.bx(e.pl, "foulmagnet"));
         if (r[6] < p) {
           this.fouled = [e.i, d.i, read.three ? 3 : 2];
+          this.fouledWhy = up >= 0 && up < 0.15 ? "late" : up > 0.8 ? "early" : "hit";
           if (this.bx(e.pl, "foulmagnet")) this.fire(e, "foulmagnet");
           // Contact finisher: fouled at the rim and it wasn't going in. Sometimes it goes in anyway.
           if (!make && read.spot === 0 && r[3] < this.bx(e.pl, "contact")) {
@@ -3211,7 +3216,7 @@ export class HoopSim {
         heatUp(this, e, f.kind === "dunk" ? (this.oop ? "oop" : (laid ?? over) !== undefined ? "poster" : "dunk") : f.three ? "three" : "two");
       }
       // And one.
-      if (foul && this.mode === "half") return this.whistle(e, this.ents[foul[1]]!, 1);
+      if (foul && this.mode === "half") return this.whistle(e, this.ents[foul[1]]!, 1, this.fouledWhy);
       this.endTrip({ k: "make", pts, e: e.i, by: passer ? passer.i : -1, three: f.three });
       return;
     }
@@ -3234,7 +3239,7 @@ export class HoopSim {
       if (!foul && this.stopBy >= 0) this.charge(this.ents[this.stopBy], "stop");
     }
     if (this.mode !== "half") return;
-    if (foul) return this.whistle(e, this.ents[foul[1]]!, foul[2]);
+    if (foul) return this.whistle(e, this.ents[foul[1]]!, foul[2], this.fouledWhy);
     // Up for grabs.
     this.reb = true;
     this.lastMiss = { e: e.i, three: f.three };
@@ -3263,13 +3268,13 @@ export class HoopSim {
   }
 
   /** A foul on `by` against `on`: `shots` free throws (0 = on the floor: free throws only in the bonus). */
-  whistle(on: Ent, by: Ent, shots: number, /** On purpose: it stops the clock, bump or not. */ meant = false) {
+  whistle(on: Ent, by: Ent, shots: number, why: FoulWhy = "hit", /** On purpose: it stops the clock, bump or not. */ meant = false) {
     if (this.phase === "dead") return;
     by.st.pf++;
     this.fouls[by.side]++;
     const bonus = this.fouls[by.side] >= 5;
     const n = shots || (bonus && !flowing(this) && !this.park ? 2 : 0);
-    this.events.push({ k: "foul", n: this.n, on: on.i, by: by.i, shots: n });
+    this.events.push({ k: "foul", n: this.n, on: on.i, by: by.i, shots: n, why });
     if (!n && this.stops && (by.st.pf >= (this.career?.foulOut ?? 6) || this.stops.looking(this))) return stopFor(this, "foul", this.offTeam);
     if (!n && flowing(this) && !meant) {
       // A bump on the floor: play on. He is behind the play, and they have a little more time.
