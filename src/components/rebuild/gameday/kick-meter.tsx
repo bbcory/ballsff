@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { haptic } from "@/lib/haptics";
 import { fgGood, fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib/rebuild/play/kick";
-import { punt, RING, strike, type Pull, type Punt, type PuntKind } from "@/lib/rebuild/play/kick-hand";
+import { handFg, handWindow, punt, rangeWord, RING, strike, type Pull, type Punt, type PuntKind } from "@/lib/rebuild/play/kick-hand";
 
 import type { Kit } from "./draw";
 import { KickByHand } from "./kick-by-hand";
@@ -204,7 +204,7 @@ export function KickMeter({
           const was = f.t;
           f.t += dt;
           if (was === 0 && !swung) st.play("K", "kick", 0.5);
-          const res = kind === "fg" ? fgGood(dist, kpw, kac, f.k) : null;
+          const res = kind === "fg" ? (byHand ? handFg : fgGood)(dist, kpw, kac, f.k) : null;
           const hit = punting ? puntOf(f.k) : null;
           const net = hit ? hit.gross : kind === "punt" ? puntNet(kpw, f.k) + 5 : 0;
           // (An extra point is over quickly: every touchdown has one.)
@@ -311,7 +311,7 @@ export function KickMeter({
           <span className="animate-in zoom-in-75 fade-in rounded-2xl bg-background/85 px-5 py-2 font-display text-4xl duration-200">{call}</span>
         </div>
       )}
-      {byHand && step !== "done" && <KickByHand title={title ?? (kind === "punt" ? "Punt" : xp ? "Extra point" : `${dist}-yard field goal`)} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} choices={kind === "punt" ? PUNTS : undefined} choice={way} onChoose={(c) => setWay(c as PuntKind)} />}
+      {byHand && step !== "done" && <KickByHand title={title ?? (kind === "punt" ? "Punt" : xp ? "Extra point" : `${dist}-yard field goal`)} note={kind === "fg" && !xp ? rangeWord(dist, kpw) : undefined} room={kind === "fg" ? handWindow(dist, kac) : undefined} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} choices={kind === "punt" ? PUNTS : undefined} choice={way} onChoose={(c) => setWay(c as PuntKind)} />}
       <div className={`${byHand ? "hidden " : ""}relative w-full rounded-2xl border border-border ${wide ? "max-w-[320px] p-3" : "max-w-sm p-4"} transition-opacity duration-300 ${has3d ? "bg-background/85 backdrop-blur-md" : "bg-background"} ${step === "done" && has3d ? "pointer-events-none opacity-0" : ""}`}>
         <div className="flex items-baseline justify-between">
           <div className="font-display text-2xl">{kind === "fg" ? `${dist}-yard field goal` : kind === "onside" ? "Onside kick" : "Punt"}</div>
