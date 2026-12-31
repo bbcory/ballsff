@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { oneYear, PS_PAY } from "./contracts";
 import { applyTag, expiring, franchiseCost } from "./market";
 import { PS_TOP } from "./office";
-import { beginOffseason, simOffseason } from "./offseason";
+import { advanceOffseason, beginOffseason, simOffseason } from "./offseason";
 import { rebuildPackUrl, type RebuildPack } from "./pack";
 import { migrateSave, newSave, rosterOf, SEASON_OVER, simWeek, type RebuildSave } from "./season";
 
@@ -17,6 +17,9 @@ describe("a running franchise", () => {
     let save: RebuildSave = fresh();
     while (save.week < SEASON_OVER) simWeek(save);
     beginOffseason(save);
+    // (Retirements, progression, then the re-sign window, where tags are given.)
+    for (let i = 0; i < 3; i++) advanceOffseason(save);
+    expect(save.off?.stage).toBe("resign");
     const up = expiring(save, save.team);
     expect(up.length).toBeGreaterThan(0);
     const p = up.find((x) => x.exp >= 4) ?? up[0]!;
