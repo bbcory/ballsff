@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: kick, version: td, n: 1, sha: adb827f161e581b2a7c2ed327573e24cfd6293e9 }
+          - { kind: next9, version: rain, n: 4, sha: ff83097b4dc837859e50e260e8dae16cd82f3080, sha2: cb0ea3c69ec61a1c0ad68c90d2a8039dfbd84e0f }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -239,7 +239,7 @@ jobs:
           done
           elif [ "${{ matrix.n }}" = 4 ]; then
           # (30 s past people from Hoops and Gym, and a rain evening against a dry one.)
-          if [ "${{ matrix.version }}" = rain ]; then bun $T/rainab.ts "$B" "$BP" "$R/shots/rain" 2>&1 | tee -a "$R/tour.log"; else bun $T/walks.ts "$B" "$BP" "$R/shots/walks" 2>&1 | tee -a "$R/tour.log"; fi
+          if [ "${{ matrix.version }}" = rain ]; then bun $T/rainab-stalls.ts "$B" "$BP" "$R/shots/rain" 2>&1 | tee -a "$R/tour.log"; else bun $T/walks.ts "$B" "$BP" "$R/shots/walks" 2>&1 | tee -a "$R/tour.log"; fi
           elif [ "${{ matrix.n }}" = 2 ]; then
           bun $T/oldsave.ts "$A" "$AP" "$B" "$BP" "$R/shots/old" 2>&1 | tee -a "$R/tour.log"
           GOES=2 bun $T/memwalk.ts "$A" "$AP" "$B" "$BP" "$R/shots/walk" 2>&1 | tee -a "$R/street.log"
