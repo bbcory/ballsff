@@ -176,7 +176,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const [book] = useState(() => ({ ask: arcadeOn() ? theirWay(ask) : ask, o: { arcade: arcadeOn(), rotate: arcadeOn() } }));
   const [sess] = useState(() => openSession(book.ask, book.o));
   const [beat, setBeat] = useState<Beat | null>(null);
-  const [stage, setStage] = useState<"intro" | "kick" | "mykick" | "two" | "sideline" | "takeover" | "huddle" | "play" | "after" | "end" | "final">("intro");
+  const [stage, setStage] = useState<"intro" | "kick" | "mykick" | "two" | "sideline" | "takeover" | "huddle" | "play" | "after" | "end" | "walk" | "final">("intro");
   const [rep, setRep] = useState<DownReport | null>(null);
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<FieldPhase>("pre");
@@ -337,7 +337,15 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     sess.done(r);
     keepSession(book.ask, book.o, sess);
     const how = arcadeOn() ? sess.outThere : null, later = how === "later" ? sess.lastDown() : null;
-    if (!d || !how || (how === "later" && !later)) return toNext();
+    if (!d || !how || (how === "later" && !later)) {
+      if (!d || !sess.over || !ask.lastHome || !arcadeOn()) return toNext();
+      // (His last home game, and it ended without him out there: the walk off all the same, from the field he last stood on.)
+      sess.next();
+      final.current = sess.result();
+      setField(null);
+      setRep(null);
+      return card();
+    }
     sess.next();
     setField(later);
     const s = later ?? d.sim, scorer = sess.lateScorer;
@@ -353,7 +361,13 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     setRep(null);
     setStage("end");
   };
+  /** His last home game (ask.lastHome): the walk off, once, before the last card. */
+  const [leaves, setLeaves] = useState<{ done: () => void } | undefined>();
   const card = () => {
+    if (ask.lastHome && arcadeOn() && !leaves) {
+      setLeaves({ done: () => (setBeat(null), setStage((s) => (s === "walk" ? "final" : s))) });
+      return setStage("walk");
+    }
     setBeat(null);
     setStage("final");
   };
@@ -426,7 +440,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const lit = !!beat?.hot;
   const under = useMemo(() => (lit && own ? groundArt(own.icon, own.i) : undefined), [lit, own?.icon, own?.i]);
   const comes = beat?.lit ? comesOn(pos, sess.sig?.slice) : undefined;
-  const career = useMemo(() => (down ? { me: sess.me.id, under, comes, star: stage === "takeover", job, step: () => (stage === "end" && field ? undefined : down.step()), last: stage === "end" ? last : null, idle: () => down.idle, anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks, under, comes, stage, last, field]);
+  const career = useMemo(() => (down ? { me: sess.me.id, under, comes, star: stage === "takeover", job, step: () => ((stage === "end" || stage === "walk") && field ? undefined : down.step()), last: stage === "end" ? last : null, leaves: stage === "walk" ? leaves : undefined, idle: () => down.idle, anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks, under, comes, stage, last, field, leaves]);
   // (A line he has been told twice today isn't told again: the banner says what happened.)
   const said = useRef(new Map<string, number>());
   const newLine = useMemo(() => !!rep && saidTwice(said.current, rep.line), [rep]);
@@ -450,7 +464,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   }, [stage, rep, replaying]);
 
   const onResult = (_r: PlayResult) => {
-    if (!down || stage === "after" || stage === "end") return;
+    if (!down || stage === "after" || stage === "end" || stage === "walk") return;
     const report = down.report();
     // (Written down the moment it is over: leaving now doesn't give him the down again.)
     keepSession(book.ask, book.o, sess, sess.keptDown(report));
@@ -460,7 +474,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   const g = sess.game;
   const q = beat?.q;
   const grade = gradeSoFar(pos, sess.reports);
-  const over = stage === "final" || stage === "end";
+  const over = stage === "final" || stage === "end" || stage === "walk";
   const forTwo = !!q?.two || stage === "two";
   const late2 = (stage === "huddle" || stage === "play") && (phase === "pre" || stage === "huddle") ? sess.twoMinute : null;
   const press = (p: Press) => {
@@ -667,7 +681,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   // Coming off: the next snap's line-up, with the man replacing him running on.
   const walk = stage === "sideline" ? (beat.sat?.walk ?? null) : null;
 
-  const sim = stage === "end" && field ? field : walk ? walk.sim : was ? was.down.sim : down.sim;
+  const sim = (stage === "end" || stage === "walk") && field ? field : walk ? walk.sim : was ? was.down.sim : down.sim;
   const r = rep?.result ?? null;
   const play = sim.o.play;
   const tools = sess.tools;
@@ -686,8 +700,8 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
         side={onD ? "d" : "o"}
         locked={stage === "huddle" || stage === "sideline" || stage === "takeover" || (stage === "after" && !sim.result)}
         ready={ready}
-        toGo={stage === "after" || stage === "end" ? 0 : q.togo}
-        board={stage === "after" || stage === "end" ? undefined : [q.score[0], q.score[1], q.down, q.togo]}
+        toGo={stage === "after" || over ? 0 : q.togo}
+        board={stage === "after" || over ? undefined : [q.score[0], q.score[1], q.down, q.togo]}
         opening={sess.reports.length === 0 && g.q === 1 && stage === "huddle" ? `${ask.seed}:${ask.us.ab}:${ask.them.ab}` : undefined}
         onReplay={setReplaying}
         onPhase={setPhase}
@@ -712,7 +726,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
               : undefined
         }
         top={
-          stage === "sideline" || stage === "takeover" || stage === "end" ? null : stage === "after" && r && rep && saidLow(r) ? (
+          stage === "sideline" || stage === "takeover" || stage === "end" || stage === "walk" ? null : stage === "after" && r && rep && saidLow(r) ? (
             <TouchdownStrip r={r} def={onD} word={q.two ? tryWord(r) : undefined}>
               {!!sess.arcade && !onD && !q.two && moved(r) && r.yards >= q.togo && <span className="jp-first-down">First down</span>}
               {sess.arcade && q.down === 4 && !r.td && r.kind !== "int" && r.kind !== "fum" && r.yards < q.togo && <span className="jp-chip">{onD ? "Stopped on fourth down. Your ball" : "Stopped on fourth down. Their ball"}</span>}
@@ -778,7 +792,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
           )
         }
         panel={
-          stage === "sideline" || stage === "takeover" || stage === "end" ? null : stage === "after" ? (
+          stage === "sideline" || stage === "takeover" || stage === "end" || stage === "walk" ? null : stage === "after" ? (
             <button type="button" onClick={() => booked(true)} className="rb-cta w-full">
               Next snap
             </button>
@@ -841,6 +855,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
           ) : null
         }
       />
+      {stage === "walk" && <button type="button" aria-label="Go on" onClick={card} className="absolute inset-0 z-20" />}
       {stage === "end" && <button type="button" aria-label="Go on" onClick={() => seen.current >= SEEN.still && card()} className="absolute inset-0 z-20" />}
       {stage === "takeover" && own && <TakeoverOn key={sess.reports.length} own={own} who={ask.player.last} onDone={() => setStage("huddle")} />}
       {stage === "sideline" && beat.sat && <Sideline

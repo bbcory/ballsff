@@ -44,6 +44,8 @@ import { isPaused, isSideways, localDelta, localXY } from "./sideways";
 import type { CamWant, HeadLook, Stage } from "./stage3d";
 import { footballShow, MOVES } from "./pregame/football-show";
 import { useOpening } from "./pregame/opening";
+import { Leaving } from "./pregame/leaves";
+import { footballLeaves } from "./pregame/football-leaves";
 import { has } from "../athlete/packs";
 import { small } from "@/components/rebuild/gameday/small";
 import { stageKept } from "@/components/rebuild/gameday/stage-kept";
@@ -364,7 +366,7 @@ export function PlayField({
    * his own feet and a CUT button, the ball is snapped for him once `ready` is true, and the run controls only
    * appear when the ball is his. Left out, nothing on this screen changes.
    */
-  career?: { me: string; /** The game is over: how they take it, and nothing is pressed any more (last-whistle.ts). */ last?: import("./last-whistle").LastWhistle | null | undefined; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; /** That move on its own, the camera on him, before the play card comes up. */ star?: boolean | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined; /** His own camera, laid over the field's (Park: close behind him, the man he is against in front). */ cam?: ((sim: PlaySim, want: CamWant) => Partial<CamWant> | undefined) | undefined } | undefined;
+  career?: { me: string; /** The game is over: how they take it, and nothing is pressed any more (last-whistle.ts). */ last?: import("./last-whistle").LastWhistle | null | undefined; /** His last home game is over (pregame/football-leaves.ts). The same object = the same scene; `done` once it has been seen, or can't be shown. */ leaves?: { done: () => void } | undefined; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; /** That move on its own, the camera on him, before the play card comes up. */ star?: boolean | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined; /** His own camera, laid over the field's (Park: close behind him, the man he is against in front). */ cam?: ((sim: PlaySim, want: CamWant) => Partial<CamWant> | undefined) | undefined } | undefined;
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
   kit: Kit;
@@ -479,6 +481,7 @@ export function PlayField({
     q.addEventListener?.("change", set);
     return () => q.removeEventListener?.("change", set);
   }, []);
+  const leaving = useRef(new Leaving<PlaySim, CamWant>());
   const intro = useOpening(opening, "nfl", () => cb.current.sound && sfx.cheer(true), park ? undefined : [career ? career.job : "football"]);
   /** Arcade, before the snap: a finger that came down on a receiver, until it is a tap (snap) or a hold (his hot route). */
   const hold = useRef<{ id: number; timer: ReturnType<typeof setTimeout> } | null>(null);
@@ -1099,6 +1102,12 @@ export function PlayField({
           replayAt.current = null;
           setReplaying(false);
         }
+      } else if (o3 && leaving.current.frame(cb.current.career?.leaves, o3, isPaused() ? 0 : dt, () => (cb.current.sound && sfx.cheer(true), footballLeaves(s, cb.current.career!.me, onD ? "d" : "o")), (shot, cam) => {
+        o3.aim(cam, dt, true);
+        o3.frame(shot.view, kit, { ...overlay, me: undefined, last: undefined, star: undefined, under: undefined, plain: true, ovation: true, toGo: 0, shake: 0, side: "o" }, dt);
+        c.clearRect(0, 0, v.w, v.h);
+      }, () => cb.current.career?.leaves?.done())) {
+        camSim.current = null;
       } else if (o3 && intro.frame(o3, isPaused() || !upSaid.current ? 0 : dt, s.phase !== "pre" || !!s.result || covered, () => (MOVES.every((m) => has(m, "nfl")) ? footballShow(s, onD ? "d" : "o") : null), (shot, cam, cut) => {
         // Before the first snap: the scene's own men and camera, or the game's camera for its last shot. Nothing of the game on top.
         const game = camFor(s, onD, 0, v.h, v.w > v.h);
@@ -1599,8 +1608,9 @@ export function PlayField({
   const round = "pointer-events-auto flex items-center justify-center rounded-full font-display leading-none active:scale-95";
 
   return (
-    <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden" data-opening={intro.on || undefined} onPointerDownCapture={(e) => (unlockGameSound(), intro.touched(), (e.target as Element).closest("button") && thumbMoved())}>
+    <div ref={wrap} className="relative min-h-0 flex-1 overflow-hidden" data-opening={intro.on || !!career?.leaves || undefined} onPointerDownCapture={(e) => (unlockGameSound(), intro.touched(), (e.target as Element).closest("button") && thumbMoved())}>
       {intro.layer}
+      {career?.leaves && <style>{"[data-opening] > :not(canvas) { visibility: hidden }"}</style>}
       {use3d && <canvas ref={glCanvas} className="absolute inset-0 block h-full w-full" />}
       <canvas ref={canvas} className="relative block" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
       {/* (While he chooses a play it lies under the plays; else over everything.) */}

@@ -44,6 +44,8 @@ import { ArcadeHud, flowOn, guardOn, playsOn, readOn, stuntsOn, type ArcadeHudHa
 import { basketballShow, MOVES, type HoopShot, type ShowCam } from "./pregame/basketball-show";
 import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut } from "./bench-show";
 import { useOpening } from "../../gameday/pregame/opening";
+import { Leaving } from "../../gameday/pregame/leaves";
+import { basketballLeaves } from "./pregame/basketball-leaves";
 import { has } from "../../athlete/packs";
 import { SwipeReader, type Swipe } from "../../gameday/swipe";
 import { actFor, canMove, canScreen, coming, cutWay, finishing, glassSoon, KEEP, manAt, moveFor, REACH, roleOf, slideOver, tooSoon, type Act, type Role } from "./thumb";
@@ -193,6 +195,8 @@ export interface OnlineGame {
   career?: (() => { big: string; top: string; low: string; cards: boolean } | null) | undefined;
   /** Career: the last horn has gone, and how it ended (null: not yet). It goes on behind the card. */
   ending?: (() => Ending | null) | undefined;
+  /** Career: his last home game is over (pregame/basketball-leaves.ts). The same object = the same scene; `done` once it has been seen, or can't be shown. */
+  leaves?: { id: string; him: () => HoopSim["ents"][number]["pl"] | undefined; done: () => void } | undefined;
   /** One on one: the next man is coming in, and how far into it he is (0…1; null: nobody). The game must stand still for it (comes-in.ts). */
   nextIn?: (() => number | null) | undefined;
   /** Career: his takeover's emblem while it's on, painted on the floor under him. */
@@ -420,7 +424,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     return () => void (live = false);
   }, [brought, tries]);
 
-  const apart = !!(online?.aside ?? online?.cut);
+  const apart = !!(online?.aside ?? online?.cut ?? online?.leaves);
+  const leaving = useRef(new Leaving<HoopSim, ShowCam>());
   const benches = !!online?.waiting;
   useEffect(() => {
     if (benches && arcadeOn()) askForBench();
@@ -1032,6 +1037,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (on) return;
         if (was) c.sceneOver();
       }
+      // Career: his last home game, and he goes.
+      const goes = o?.leaves;
+      if (goes && !c?.canStage) goes.done();
+      if (c && leaving.current.frame(c.canStage ? goes : null, c, isPaused() ? 0 : dt, () => (sfx.cheer(true), basketballLeaves(s, goes!.id, o!.team, goes!.him())), (shot, cam, cut) => c.before(shot, kits, isPaused() ? 0 : dt, cam, cut), () => goes!.done())) return;
       // Career, on the bench.
       const scene = o?.cut ?? o?.aside;
       const sat = c?.canStage ? scene : undefined;

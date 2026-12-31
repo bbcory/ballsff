@@ -1861,6 +1861,12 @@ export class ArcadeArena {
     this.u.slamEnd.value = this.end;
     houseSays("lift");
   }
+  /** All of them up, row by row, and they stay up as long as this is said (once a picture). */
+  ovation() {
+    if (!this.up) this.rose = this.u.t.value;
+    this.up = 2;
+  }
+  private up = 0;
   /** One bench is off its seats. `team` 0: ours. */
   bench(team: 0 | 1, k: number) {
     this.benchUp[1 - team] = this.u.t.value;
@@ -1936,7 +1942,8 @@ export class ArcadeArena {
     u.dark.value = ease(u.dark.value, low, 3);
     u.lean.value = ease(u.lean.value, md.run ? 1 : 0, md.run ? 4 : 1.6);
     u.hush.value = ease(u.hush.value, md.hush ? 1 : 0, 2.2);
-    u.surge.value = Math.min(99, Math.max(0, clock - this.rose));
+    u.surge.value = Math.min(this.up > 0 ? 2.6 : 99, Math.max(0, clock - this.rose));
+    if (this.up > 0) this.up--;
     u.gasp.value = Math.min(9, Math.max(0, clock - this.gasped));
     u.wag.value = ease(u.wag.value, md.wag ? 1 : 0, 4);
     u.lineEnd.value = this.end;

@@ -23,6 +23,10 @@ export interface ShowCam {
   down: number;
   /** Whether there is a ball to see. */
   ball: boolean;
+  /** Everybody in the stands is on their feet, for as long as it is on (his last home game). */
+  up?: boolean;
+  /** Where there is a way out in the boards (tunnel.ts). */
+  out?: readonly [x: number, z: number];
 }
 export type HoopShot = Shot<HoopSim, ShowCam>;
 
