@@ -16,6 +16,8 @@ export interface Night {
   kicks?: boolean;
   /** He takes his team's kicks himself (my-kick.ts), and what came of each so far. Missing: begun before he could. */
   shots?: string[];
+  /** Kicks can be blocked. Missing: begun before that. */
+  blocks?: boolean;
   downs: KeptDown[];
   /** Where it stood: his team's points, theirs, the quarter, seconds left in it. */
   at: [number, number, number, number];

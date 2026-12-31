@@ -28,6 +28,8 @@ export interface KickAsk {
   forWhat: "tie" | "win" | null;
   /** A kickoff where the short one makes sense: late, and behind. */
   onside: boolean;
+  /** They get a hand on this one, whatever he does with it: the place in their line of the man who does (rebuild/kick-block.ts). */
+  blocked?: string;
 }
 
 /** "The kicker does it." */

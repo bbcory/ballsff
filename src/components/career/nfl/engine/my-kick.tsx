@@ -35,6 +35,7 @@ export function MyKick({
       <KickMeter
         kind="fg"
         hand
+        blocked={ask.blocked}
         xp={xp}
         title={title(ask)}
         dist={dist}
@@ -53,6 +54,7 @@ export function MyKick({
       <KickMeter
         kind="punt"
         hand
+        blocked={ask.blocked}
         dist={0}
         kpw={ask.kpw}
         kac={ask.kac}
