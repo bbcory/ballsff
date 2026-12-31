@@ -12,7 +12,7 @@ import { newRun, otherHs, hsTeam, weekOptions, castName, setPerson } from "./run
 import type { HsState, NflWorld, SchedGame } from "./state";
 import { doneWith } from "../tale/friend";
 import { clamp, rngFor } from "./util";
-import { didOf, OFFERS, offersBy, offersNew, OPEN, poorNight, starsOver, type Night } from "../../prospect";
+import { didOf, OFFERS, offersBy, offerSwing, offersNew, OPEN, poorNight, starsOver, type Night } from "../../prospect";
 import { STARTERS_AT, promisedAt, spotAt } from "./college";
 import { HS_GAMES, SHORT_HS_GAMES } from "./hs-games";
 
@@ -77,9 +77,9 @@ export function interestOf(seed: number, ab: string, pos: string, year: number, 
 
 export const OFFER_AT = 62;
 /** Nobody picked where he comes from: how many schools have offered by now (prospect.ts), from those that want him most. None before his first game, half of them after it; a camp can bring one more. */
-const offersDue = (w: NflWorld, hs: HsState) => {
+const offersDue = (w: NflWorld, hs: HsState, pos: string) => {
   if (!w.prospect) return 0;
-  if (offersNew()) return offersBy(starsShown(hs.stars), w.prospect.nights.length, hs.run.games.length) + (hs.camps?.length ?? 0);
+  if (offersNew()) return offersBy(starsShown(hs.stars), w.prospect.nights.length, hs.run.games.length, offerSwing(starsShown(hs.stars), w.prospect.nights, rngFor(w.seed, `offer-room:${pos}`).next())) + (hs.camps?.length ?? 0);
   const all = hs.run.games.every((g) => g.res), camps = hs.camps?.length ?? 0, last = w.prospect.nights.at(-1);
   const due = Math.round(OFFERS[starsShown(hs.stars) as 2]! * (all ? 1 : 0.5)) + camps;
   // (A D or an F brings none: what he held before it stays. Nobody is left without one at the end.)
@@ -137,13 +137,14 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
   const lead = ([ab, v]: [string, number]) => v + Math.min(0, school(ab).p - starLevel(hs.stars)) * 0.6;
   if (w.origin === OPEN)
     for (const [ab, v] of Object.entries(hs.interest).filter(([ab]) => !hs.offers.includes(ab) && !hs.pulled?.includes(ab)).sort((a, b) => lead(b) - lead(a) || a[0].localeCompare(b[0]))) {
-      if (hs.offers.length >= offersDue(w, hs)) break;
+      if (hs.offers.length >= offersDue(w, hs, p.pos)) break;
       if (v < SOME) continue;
       hs.offers.push(ab);
       fresh.push(ab);
     }
   // Where he'd stand at each school that has offered, as he is today.
   for (const ab of hs.offers) (hs.spot ??= {})[ab] = spotAt(w.seed, ab, p, w.start + 1).place;
+  if (offersNew()) hs.pos = p.pos;
   // (A school that has offered wants him, and reads like it: 80 and up, most where he'd play soonest.)
   if (offersNew()) for (const ab of hs.offers) hs.interest[ab] = Math.min(99, 80 + Math.round((hs.interest[ab] ?? 0) * 0.12) + ([0, 7, 4, 2][hs.spot![ab]!] ?? 0));
   // Best programs first.
@@ -279,11 +280,10 @@ const ALL_IN = 92;
 
 /** "Colleges after you": every offer, the keenest first, then the schools still looking. */
 export function boardOf(hs: HsState, pos: string): { name: string; c: string; offer: boolean; word: string; sub?: string; me?: boolean }[] {
-  const starts = STARTERS_AT[pos] ?? 1;
   const keen = (a: string, b: string) => (hs.interest[b] ?? 0) - (hs.interest[a] ?? 0) || school(b).p - school(a).p || a.localeCompare(b);
   const row = (ab: string) => {
     const offer = hs.offers.includes(ab), place = hs.spot?.[ab];
-    const sub = offer && place ? (place <= starts ? "You'd start" : `You'd be ${nth(place)} on the chart`) : "";
+    const sub = offer ? chartLine(pos, place) : "";
     return { name: school(ab).name, c: school(ab).c, offer, word: wordOf(hs, ab), ...(sub ? { sub } : {}), ...(hs.signed === ab ? { me: true } : {}) };
   };
   const all = [...hs.offers].sort((a, b) => Number(wordOf(hs, b) === "All in on you") - Number(wordOf(hs, a) === "All in on you") || keen(a, b));
@@ -304,7 +304,14 @@ function visitTodo(hs: HsState): Todo {
 function offerNote(_w: NflWorld, hs: HsState, ab: string): string {
   const s = school(ab);
   const place = hs.spot?.[ab];
-  return [s.nick, offersNew() ? wordOf(hs, ab) : `Interest ${hs.interest[ab] ?? 0}`, place ? `You'd be ${nth(place)} on the chart` : "", hs.promise[ab] ?? ""].filter(Boolean).join(" · ");
+  return [s.nick, offersNew() ? wordOf(hs, ab) : `Interest ${hs.interest[ab] ?? 0}`, chartLine(hs.pos, place), hs.promise[ab] ?? ""].filter(Boolean).join(" · ");
+}
+
+/** Where he'd stand, said straight before he signs: two or more behind the last starter may well sit (new offers rule). */
+export function chartLine(pos: string | undefined, place: number | undefined): string {
+  if (!place) return "";
+  if (offersNew() && pos && place > (STARTERS_AT[pos] ?? 1) + 1) return `You'd start ${nth(place)}. You may not play this year.`;
+  return `You'd be ${nth(place)} on the chart`;
 }
 
 function scoutsLine(hs: HsState): string {

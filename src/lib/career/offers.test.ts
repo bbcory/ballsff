@@ -15,3 +15,12 @@ describe("school offers, the new rule", () => {
     expect(offersBy(5, 1, 5)).toBeLessThan(offersBy(5, 3, 5));
   });
 });
+
+describe("how many offers scatters", () => {
+  it("five stars: 20 to 35 over a full season, four stars 10 to 20, and a part season gives less", () => {
+    expect([offersBy(5, 5, 5, -1), offersBy(5, 5, 5), offersBy(5, 5, 5, 1)]).toEqual([20, 28, 35]);
+    expect([offersBy(4, 5, 5, -1), offersBy(4, 5, 5, 1)]).toEqual([10, 20]);
+    expect(offersBy(5, 1, 5, 1)).toBeLessThan(20);
+    expect(offersBy(2, 5, 5, -1)).toBe(offersBy(2, 5, 5, 1));
+  });
+});

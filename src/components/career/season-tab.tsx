@@ -262,7 +262,7 @@ function Colleges({ rows }: { rows: NonNullable<SeasonView["board"]> }) {
                 <i className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: `color-mix(in oklab, ${clean(r.c)} 70%, var(--foreground))` }} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-[15px] leading-tight">{r.name}</b>
-                  {r.sub && <span className="block truncate text-[12px] leading-tight text-muted-foreground">{r.sub}</span>}
+                  {r.sub && <span className="block text-[12px] leading-tight text-muted-foreground">{r.sub}</span>}
                 </span>
                 <span className={`shrink-0 text-[13px] ${r.word === "All in on you" ? "font-bold" : "text-muted-foreground"}`}>{r.word}</span>
                 {r.offer && (

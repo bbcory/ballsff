@@ -88,6 +88,8 @@ export interface HsState {
   /** Schools that saw him up close at a weekend camp: each likes him a bit more from then on. */
   camps?: string[];
   /** New offers rule: the ones that took theirs back (they don't ask again), and the ones he held before it came in (those are never taken). */
+  /** His position, for what the signing list says about his place (new offers rule). */
+  pos?: string;
   pulled?: string[];
   kept?: string[];
   run: SeasonRun;
