@@ -73,7 +73,8 @@ export function howHere(save: CareerSave): HowPart[] {
 
   add("contracts", "Contracts", of("contract").map((f) => ({ what: f.t ?? "Signed a contract", ...(typeof f.v === "number" ? { num: years(f.v) } : {}) })));
 
+  // (A trade that only moved the pick he was taken with leaves him at the same club: not a second stop.)
   // (Every club in the order he joined them. The number is the season it happened.)
-  add("teams", "Teams", of("team", "trade").filter((f) => f.t).map((f) => ({ what: f.t!, ...(f.s ? { num: String(f.s) } : {}), ...club(f.v) })));
+  add("teams", "Teams", of("team", "trade").filter((f) => f.t).filter((f, i, all) => i === 0 || f.v !== all[i - 1]!.v).map((f) => ({ what: f.t!, ...(f.s ? { num: String(f.s) } : {}), ...club(f.v) })));
   return parts;
 }
