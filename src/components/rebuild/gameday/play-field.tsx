@@ -1523,7 +1523,19 @@ export function PlayField({
   // Turned sideways (or on a wide screen) the panels dock to the right so the field stays in view.
   const wideScreen = isSideways() || (typeof window !== "undefined" && window.innerWidth > window.innerHeight);
   const glass = "jp-glass";
-  const meter = arc && <ArcadeMeter now={arcNow} defense={side === "d"} fire={() => (side === "d" ? simRef.current?.igniteD() : simRef.current?.igniteO())} />;
+  /** Is anybody's body behind this part of the screen? (FIRE goes see-through then.) */
+  const behind = (el: HTMLElement): boolean => {
+    const s = simRef.current, st = stage.current, field = canvas.current;
+    if (!s || !st || !field) return false;
+    const box = field.getBoundingClientRect(), b = el.getBoundingClientRect();
+    const [ax, ay] = localXY(b.left, b.top, box), [bx, by] = localXY(b.right, b.bottom, box);
+    const l = Math.min(ax, bx) - 14, r = Math.max(ax, bx) + 14, t = Math.min(ay, by), low = Math.max(ay, by);
+    return s.ents.some((e) => {
+      const [x, feet, , seen] = st.project(e.x, e.y, 0), head = st.headOf(e.id)?.[1] ?? feet;
+      return seen && x > l && x < r && Math.max(feet, head) > t && Math.min(feet, head) < low;
+    });
+  };
+  const meter = arc && <ArcadeMeter now={arcNow} under={behind} defense={side === "d"} fire={() => (side === "d" ? simRef.current?.igniteD() : simRef.current?.igniteO())} />;
   const stickPad = (
     <div
       className={`pointer-events-auto relative h-[118px] w-[118px] shrink-0 rounded-full ${glass}`}

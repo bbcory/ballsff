@@ -10,6 +10,7 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
 import { keepThumb, thumbPref } from "@/lib/rebuild/thumb-pref";
 import { small } from "@/components/rebuild/gameday/small";
+import "../app/poster.css";
 
 /** Tap a receiver to throw to him: never, only when he's at or behind the line (screens, swings, flats), or always. */
 /** Camera angle, like the camera menu in a console football game. */
@@ -186,7 +187,7 @@ export function JumpSettings({ prefs, update, onClose, stars = [] }: { prefs: Ju
     </button>
   );
   return (
-    <div className={`${arcade ? "rx-panel " : ""}pointer-events-auto mx-auto mt-2 max-h-[calc(100%-3.5rem)] w-[calc(100%-1rem)] max-w-[520px] overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-background/92 p-3 backdrop-blur-md`} style={{ touchAction: "pan-y", ...(arcade ? { overflowY: "auto" as const } : {}) }}>
+    <div data-arcade={arcade ? "1" : undefined} className={`${arcade ? "gd-controls rx-panel " : ""}pointer-events-auto mx-auto mt-2 max-h-[calc(100%-3.5rem)] w-[calc(100%-1rem)] max-w-[520px] overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-background/92 p-3 backdrop-blur-md`} style={{ touchAction: "pan-y", ...(arcade ? { overflowY: "auto" as const } : {}) }}>
       <div className="flex items-center justify-between">
         <span className="text-sm font-semibold">Controls</span>
         <button type="button" onClick={onClose} className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">

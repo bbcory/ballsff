@@ -2,6 +2,7 @@
  * Arcade football's buttons (docs/arcade-gameplay-football.md). One set for what the person is doing right now, the big
  * one always the likeliest press. The shape on a move is the shape over the tackler it beats.
  */
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
 import type { ArcadeNow } from "./arcade-hud";
@@ -112,12 +113,21 @@ export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air, inward
 }
 
 /** The meter over the stick, and FIRE when it is full. */
-export function ArcadeMeter({ now, defense, fire }: { now: ArcadeNow; defense: boolean; fire: () => void }) {
+export function ArcadeMeter({ now, defense, fire, under }: { now: ArcadeNow; defense: boolean; fire: () => void; under?: ((el: HTMLElement) => boolean) | undefined }) {
+  // (The button sits over a corner of the field: with a player behind it, it goes see-through. It still presses.)
+  const button = useRef<HTMLButtonElement>(null), [clear, setClear] = useState(false);
+  const up = !now.lit && now.heat >= 10, look = useRef(under);
+  look.current = under;
+  useEffect(() => {
+    if (!up) return setClear(false);
+    const t = setInterval(() => setClear(!!button.current && !!look.current?.(button.current)), 200);
+    return () => clearInterval(t);
+  }, [up]);
   if (now.lit)
     return <span className="jp-first-down pointer-events-none mb-1.5 w-fit">ON FIRE · this play</span>;
   if (now.heat >= 10)
     return (
-      <button type="button" onPointerDown={fire} className="pointer-events-auto mb-1.5 flex h-[58px] w-[124px] flex-col items-center justify-center rounded-2xl bg-destructive font-display leading-none text-destructive-foreground shadow-[0_0_22px_var(--destructive)] active:scale-95">
+      <button ref={button} type="button" onPointerDown={fire} data-clear={clear ? "1" : undefined} className={`${clear ? "border-2 border-destructive-foreground bg-destructive/25 [text-shadow:0_1px_3px_var(--background)]" : "bg-destructive shadow-[0_0_22px_var(--destructive)]"} pointer-events-auto mb-1.5 flex h-[58px] w-[124px] flex-col items-center justify-center rounded-2xl font-display leading-none text-destructive-foreground transition-colors active:scale-95`}>
         <span className="text-xl">FIRE</span>
         <span className={`mt-0.5 font-sans ${small("text-[9px]")} font-bold uppercase leading-[1.15] tracking-wide`}>{defense ? "Faster rush, this play" : "Whole team, this play"}</span>
       </button>
