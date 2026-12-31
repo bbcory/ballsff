@@ -127,7 +127,7 @@ export function ArcadeMeter({ now, defense, fire, under }: { now: ArcadeNow; def
     return <span className="jp-first-down pointer-events-none mb-1.5 w-fit">ON FIRE · this play</span>;
   if (now.heat >= 10)
     return (
-      <button ref={button} type="button" onPointerDown={fire} className={`${clear ? "opacity-40 " : ""}transition-opacity pointer-events-auto mb-1.5 flex h-[58px] w-[124px] flex-col items-center justify-center rounded-2xl bg-destructive font-display leading-none text-destructive-foreground shadow-[0_0_22px_var(--destructive)] active:scale-95`}>
+      <button ref={button} type="button" onPointerDown={fire} data-clear={clear ? "1" : undefined} className={`${clear ? "border-2 border-destructive-foreground bg-destructive/25 [text-shadow:0_1px_3px_var(--background)]" : "bg-destructive shadow-[0_0_22px_var(--destructive)]"} pointer-events-auto mb-1.5 flex h-[58px] w-[124px] flex-col items-center justify-center rounded-2xl font-display leading-none text-destructive-foreground transition-colors active:scale-95`}>
         <span className="text-xl">FIRE</span>
         <span className={`mt-0.5 font-sans ${small("text-[9px]")} font-bold uppercase leading-[1.15] tracking-wide`}>{defense ? "Faster rush, this play" : "Whole team, this play"}</span>
       </button>
