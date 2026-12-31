@@ -17,7 +17,8 @@ import { FourthBackdrop } from "./fourth-backdrop";
 import { GameScreen } from "./sideways";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makeRng, mixSeed } from "@/lib/games/rng";
-import { lineupFrom, type Lineup } from "@/lib/rebuild/depth";
+import { type Lineup } from "@/lib/rebuild/depth";
+import { gameLineup } from "@/lib/rebuild/game-lineup";
 import { spotlightMoment, spotlit } from "@/lib/rebuild/spotlight";
 import type { Player } from "@/lib/rebuild/types";
 import { answerCall, asks, completeCall, drives, finishCall, startCall, timeoutCall, twoMinute, type CallSession } from "@/lib/rebuild/live";
@@ -177,8 +178,8 @@ export function JumpInGame({
   const foe = sess ? (sess.side === 0 ? sess.g.a : sess.g.h) : save.team;
   // (Before anybody is dressed: two of a team with one surname wear an initial.)
   useMemo(() => theTeams(rosterOf(save, myTeam).map((x) => x.n), rosterOf(save, foe).map((x) => x.n)), [save, foe, myTeam]);
-  const off0 = useMemo(() => lineupFrom(depthOf(save, myTeam), rosterOf(save, myTeam)), [save, myTeam]);
-  const def0 = useMemo(() => lineupFrom(depthOf(save, foe), rosterOf(save, foe)), [save, foe]);
+  const off0 = useMemo(() => gameLineup(save, myTeam), [save, myTeam]);
+  const def0 = useMemo(() => gameLineup(save, foe), [save, foe]);
   const off = off0;
   const def = def0;
   // I-form, two tight ends and his own men per formation: this game only, never one between two people.

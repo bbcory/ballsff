@@ -16,6 +16,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseCsv } from "../games-data/csv";
+import { rate2 } from "./rate2";
 import type { Player, Pos, ScheduledGame, StatLine, Team, AttrKey } from "../../src/lib/rebuild/types";
 import { DEFAULT_SPEED, buildAttrs, hashId, potentialFor, rankToOvr, speedFromForty } from "../../src/lib/rebuild/ratings";
 import { archetypeFor, clampRating, ovrFrom } from "../../src/lib/rebuild/positions";
@@ -647,6 +648,13 @@ function leansFor(pos: Pos, list: Cand[]) {
   return L;
 }
 
+// ---------- the new overalls (OVERALLS.md): RATE2=1 ----------
+const RATE2 = !!process.env.RATE2;
+const nickOf = new Map(teamAbbrs.map((t) => [t, teamCsv.get(t)?.team_nick ?? ""]));
+const rated = RATE2 ? rate2(cands.map((c) => ({ id: c.r.gsis_id as string, name: c.r.full_name as string, pos: c.pos, team: c.r.team as string, nick: nickOf.get(c.r.team as string) ?? "", pfr: pfrOf(c.r), age: c.age, exp: c.exp, pick: c.pick, status: c.r.status as string })), RAW, import.meta.dirname) : null;
+
+if (rated && process.env.RATE2_WHY) writeFileSync(process.env.RATE2_WHY, JSON.stringify(Object.fromEntries(rated)));
+
 // ---------- build players ----------
 const players: Player[] = [];
 for (const [pos, list] of byPos) {
@@ -655,7 +663,7 @@ for (const [pos, list] of byPos) {
   ordered.forEach((c, rank) => {
     const id = c.r.gsis_id;
     const seed = hashId(id);
-    const target = Math.round(rankToOvr(pos, rank));
+    const target = rated?.get(id)?.ovr ?? Math.round(rankToOvr(pos, rank));
     const comb = combine.get(pfrOf(c.r));
     const fixed: Partial<Record<AttrKey, number>> = {};
     const forty = num(comb?.forty);
@@ -668,7 +676,9 @@ for (const [pos, list] of byPos) {
     const lean: Partial<Record<AttrKey, number>> = {};
     for (const [k, f] of Object.entries(leans) as [AttrKey, (c: Cand) => number][]) lean[k] = f(c);
     if (fixed.spd != null) lean.acc = (fixed.spd - DEFAULT_SPEED[pos]) / 8;
-    const a = buildAttrs(pos, target, { fixed, lean }, seed);
+    let a = buildAttrs(pos, target, { fixed, lean }, seed);
+    // Measured speed can hold the sum off the new number; aim past it until it lands.
+    for (let i = 0, goal = target; rated && i < 6 && ovrFrom(pos, a) !== target; i++) a = buildAttrs(pos, (goal += target - ovrFrom(pos, a)), { fixed, lean }, seed);
     const ovr = ovrFrom(pos, a);
     const { pot, dev } = potentialFor(ovr, c.age, c.pick, seed);
     const st = c.r.status === "FA" ? "fa" : c.r.status === "DEV" ? "ps" : c.r.status === "RES" ? "ir" : "act";
@@ -699,8 +709,11 @@ for (const [pos, list] of byPos) {
   });
 }
 
+// Potential 99 only for a handful.
+if (RATE2) players.filter((p) => p.pot >= 98).sort((a, b) => b.ovr - a.ovr || a.age - b.age).slice(5).forEach((p) => (p.pot = Math.max(p.ovr, 97)));
+
 // ---------- contracts ----------
-const otc = readFileSync(join(dirname(new URL(import.meta.url).pathname), "contracts-otc.txt"), "utf8")
+const otc = readFileSync(join(import.meta.dirname, "contracts-otc.txt"), "utf8")
   .split("\n")
   .filter((l) => l && !l.startsWith("#"))
   .map((l) => {
@@ -860,7 +873,7 @@ const defCols = [
 const playbooks = teams.map((_, i) => ({ off: offCols.map((c) => c[i] as number), def: defCols.map((c) => c[i] as number) }));
 
 // ---------- real coaching staffs ----------
-const coachRows = readFileSync(join(dirname(new URL(import.meta.url).pathname), "coaches.txt"), "utf8")
+const coachRows = readFileSync(join(import.meta.dirname, "coaches.txt"), "utf8")
   .split("\n")
   .filter((l) => l && !l.startsWith("#"))
   .map((l) => l.split("|"));
@@ -878,7 +891,7 @@ const inches = (h: string) => {
 };
 const prospects: Record<string, RebuildPack["prospects"][string]> = {};
 for (const year of [2027, 2028]) {
-  const file = join(dirname(new URL(import.meta.url).pathname), `prospects-${year}.txt`);
+  const file = join(import.meta.dirname, `prospects-${year}.txt`);
   prospects[String(year)] = readFileSync(file, "utf8")
     .split("\n")
     .filter((l) => l && !l.startsWith("#"))
@@ -970,7 +983,7 @@ const schedule: ScheduledGame[] = read("games.csv")
 const firstOpen = Math.min(...schedule.filter((g) => !g.real).map((g) => g.week));
 
 const pack: RebuildPack = {
-  v: REBUILD_PACK_VERSION,
+  v: RATE2 ? 8 : REBUILD_PACK_VERSION,
   built: new Date().toISOString().slice(0, 10),
   season: SEASON,
   week: Number.isFinite(firstOpen) ? firstOpen : 19,

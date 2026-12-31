@@ -43,7 +43,7 @@ export class Live {
     at = 0,
   ) {
     const s = setupGame(save, g);
-    this.sim = new NGameSim(s.home, s.away, s.seed, { log: true, neutral: g.k === "cupf" });
+    this.sim = new NGameSim(s.home, s.away, s.seed, { log: true, neutral: g.k === "cupf", ...(save.blk2 ? { blk2: true } : {}), ...(save.ft2 ? { ft2: true } : {}) });
     this.me = g.h === save.team ? 0 : 1;
     this.acts = [];
     // Replay what was already played.

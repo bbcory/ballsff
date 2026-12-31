@@ -18,7 +18,7 @@ import type { RebuildPack } from "@/lib/rebuild/pack";
 import { newSave, rebuildDifficulty, SEASON_OVER, simWeek, standings, starterAge, teamOverall, weekLabel, SAVE_SLOTS } from "@/lib/rebuild/season";
 import { aiRosterUpkeep } from "@/lib/rebuild/office";
 import { beginOffseason } from "@/lib/rebuild/offseason";
-import { deleteSave, listSaves, loadPack, writeSave, type SaveMeta } from "@/lib/rebuild/store";
+import { deleteSave, listSaves, loadNewFranchisePack, loadPack, writeSave, type SaveMeta } from "@/lib/rebuild/store";
 import { measure, NFL_TARGETS, simSeasons, type RealismKey, type RealismReport } from "@/lib/rebuild/realism";
 import { dayWords } from "@/lib/rebuild/day";
 
@@ -58,7 +58,7 @@ export function NflDoor({ begin }: { begin?: { team?: number | undefined } | und
 
 function StartChoice({ onBack, onPick }: { onBack: () => void; onPick: (at: "today" | "offseason") => void }) {
   const [pack, setPack] = useState<RebuildPack | null>(null);
-  useEffect(() => void loadPack().then(setPack).catch(() => undefined), []);
+  useEffect(() => void loadNewFranchisePack().then(setPack).catch(() => undefined), []);
   return (
     <Page title="Where does it start?" onBack={onBack}>
       <div className="grid gap-3">
@@ -93,7 +93,7 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
   const [sort, setSort] = useState<Sort>("ovr");
   const [pick, setPick] = useState<number | null>(first ?? null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => void loadPack().then(setPack).catch((e: Error) => setErr(e.message)), []);
+  useEffect(() => void loadNewFranchisePack().then(setPack).catch((e: Error) => setErr(e.message)), []);
   const base = useMemo(() => (pack ? newSave(pack, 0, slot, 1) : null), [pack, slot]);
   const rows = useMemo(() => {
     if (!base) return [];

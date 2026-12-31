@@ -5,6 +5,7 @@
  * started on.
  */
 import { fitNumbers } from "./nums";
+import { arcadeOn } from "./arcade";
 import { rebuildPackUrl, REBUILD_PACK_VERSION, type RebuildPack } from "./pack";
 import { migrateSave, SAVE_SLOTS, SAVE_VERSION, type RebuildSave } from "./season";
 
@@ -109,4 +110,25 @@ export function loadPack(): Promise<RebuildPack> {
       });
   }
   return packPromise;
+}
+
+/**
+ * The overalls made over (scripts/rebuild-data/rate2.ts), tried out on the word "ratings", the same one basketball
+ * uses: `?ratings=2` turns them on for this browser, `?ratings=1` off again, new look only. For a new franchise alone:
+ * Play Now, online, ranked, career and the saves already made keep the file they have.
+ */
+function newRatings(): boolean {
+  if (!arcadeOn()) return false;
+  try {
+    const q = new URLSearchParams(window.location.search).get("ratings");
+    if (q === "1" || q === "2") window.localStorage.setItem("bb-ratings", q);
+    return window.localStorage.getItem("bb-ratings") === "2";
+  } catch {
+    return false;
+  }
+}
+/** The pack a new franchise starts from. */
+export function loadNewFranchisePack(): Promise<RebuildPack> {
+  if (!newRatings()) return loadPack();
+  return fetch(rebuildPackUrl(8)).then((r) => (r.ok ? (r.json() as Promise<RebuildPack>) : loadPack()));
 }
