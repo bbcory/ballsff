@@ -2,6 +2,7 @@
  * Football's picture levels, and the watch that turns them down on a phone that can't keep up. Pure (no three.js), so
  * it can be tested. 0 is everything; each step takes the most expensive thing nobody will miss next.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Beat } from "./beat";
 
 export interface Tier {
@@ -30,11 +31,12 @@ export const TIERS: readonly Tier[] = [
 /**
  * The men the camera sits behind, drawn a size finer (hands, arms, helmet). `on` is the one switch. `men` is how many of them at each level
  * above: a phone that gets slow goes from six to three to none by itself.
+ * New look only: with it off nobody is drawn finer than on the live site.
  */
 export const NEAR = { on: true, men: [6, 3, 0, 0] };
 /** Who, the ones right in front of the camera first: the quarterback, the back, the center, then the rest of the line. */
 const FRONT = ["QB", "RB", "OL2", "OL1", "OL3", "OL0"];
-export const nearMan = (side: string, role: string, level: number) => NEAR.on && side === "o" && FRONT.slice(0, NEAR.men[level] ?? 0).includes(role);
+export const nearMan = (side: string, role: string, level: number) => NEAR.on && arcadeOn() && side === "o" && FRONT.slice(0, NEAR.men[level] ?? 0).includes(role);
 
 // (A new name, Dec 27, 2026: under the old one good phones were kept as slow ones, for how long they had loaded.)
 const KEY = "bb-field-look-2";
