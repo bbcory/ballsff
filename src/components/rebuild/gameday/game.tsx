@@ -37,6 +37,7 @@ import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED, type Calling 
 import { nextDefRole, takeRole } from "./calls";
 import { DefenseBar, LineBar, MotionTell, type Tray } from "./line-bar";
 import { ResultBanner } from "./banner";
+import { saidLow, TouchdownStrip } from "./td-strip";
 import { FinalScreen } from "./final";
 
 type Update = (fn: (s: RebuildSave) => void) => void;
@@ -457,6 +458,21 @@ export function JumpInGame({
         top={
           settings ? (
             <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, (onDefense ? "d" : "o"))} />
+          ) : after && r && saidLow(r) ? (
+            <TouchdownStrip r={r} def={after.def}>
+              {after.mine && <span className="jp-first-down">Your play</span>}
+              <span className="jp-chip">
+                {after.who ? `${lastName(after.who)} · ` : ""}
+                {r.note}
+              </span>
+              {after.lines.length > 0 && (
+                <div className="border-l-4 border-[var(--tm-ink)] bg-background/90 px-2.5 py-1.5 text-xs leading-[1.35]">
+                  {after.lines.slice(-3).map((l, i) => (
+                    <div key={i}>{l}</div>
+                  ))}
+                </div>
+              )}
+            </TouchdownStrip>
           ) : after ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               {r && <ResultBanner r={r} def={after.def} first={!after.def && !r.td && (r.kind === "pass" || r.kind === "run") && r.yards > 0 && w?.kind === "off" && w.down === 1} />}
