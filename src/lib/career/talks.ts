@@ -180,7 +180,8 @@ function seatOf(f: Facts, all: Rules, club: Club, cut: number): Seat {
   const perYear = rookie ? f.price : worth * cut;
   const base = legal({ years, perYear, guaranteed: 0 }, rules);
   const terms = legal({ ...base, guaranteed: base.years * base.perYear * f.share }, rules);
-  const top = !rookie && club.most !== undefined && terms.perYear >= rules.max;
+  // (Within a step of it counts: the offer is in steps, the ceiling is not.)
+  const top = !rookie && club.most !== undefined && rules.max - terms.perYear < rules.step;
   const firm = rookie || top || h("firm") < 0.12 + 0.3 * (1 - club.need);
   const give = rookie
     ? 0
@@ -314,6 +315,8 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
     }
     // (At their ceiling: they never "come up" by nothing, and they don't walk over a number they would pay if they could.)
     const stuck = s.top === true && outcome !== "met";
+    // (Rounded away to nothing: that is not coming up.)
+    if (outcome === "moved" && s.terms.perYear === before.perYear && s.terms.years === before.years && s.terms.guaranteed === before.guaranteed) outcome = "held";
     if (stuck) {
       outcome = "held";
       s.terms = before;

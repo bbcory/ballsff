@@ -167,7 +167,7 @@ describe("contract talks", () => {
 
 describe("a club at the most it may pay", () => {
   it("says so, never comes up by nothing and never walks over it", () => {
-    const club = { t: 1, name: "A", color: "#000", own: false, need: 0.2, room: 0.2, standing: 2, most: 5000 };
+    const club = { t: 1, name: "A", color: "#000", own: false, need: 0.2, room: 0.2, standing: 2, most: 5049 };
     const facts = { seed: 3, price: 20000, share: 1, form: 0, age: 27, hurt: 0, awards: 0, waited: 0, askedTrade: false, clubs: [club] };
     const rules = { kind: "open" as const, min: 1000, max: 40000, years: [1, 4] as [number, number], gtdMax: 1, step: 100 };
     const before = talk(facts, rules).offers[0]!;
