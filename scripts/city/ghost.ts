@@ -11,6 +11,21 @@ export const ghostOff = (): void => void (GHOST.value.w = 0);
 
 /** Nearer the camera than this (feet, to the middle of them) somebody is gone altogether, wherever in the picture. */
 export const BESIDE = 4.3;
+/** So much of the picture somebody's head and chest may cover while nearer than he is (and so much when they have gone, before they are back). */
+export const BIG = 0.06, BIG_BACK = 0.045;
+/** The lens, taken once a picture: which way it looks (one foot along), how tall its view is (1 / tan of half the angle) and how wide the picture for its height. */
+export interface Lens { x: number; y: number; z: number; fy: number; aspect: number }
+/** How much of the picture (0 to 1) the head and chest of somebody who stands at `p` cover. */
+export function covers(p: V, eye: V, l: Lens): number {
+  const x = p.x - eye.x, y = p.y + 4.8 - eye.y, z = p.z - eye.z, depth = x * l.x + y * l.y + z * l.z;
+  if (depth < 0.5) return 0;
+  const flat = Math.hypot(l.x, l.z) || 1, rx = -l.z / flat, rz = l.x / flat;
+  // (Across the picture, then up it: -1 to 1 each way.)
+  const cx = ((x * rx + z * rz) / depth) * (l.fy / l.aspect), cy = ((y * flat - (x * l.x + z * l.z) * (l.y / flat)) / depth) * l.fy;
+  const hw = (1.1 / depth) * (l.fy / l.aspect), hh = (1.5 / depth) * l.fy;
+  const seen = (c: number, h: number) => Math.max(0, Math.min(1, c + h) - Math.max(-1, c - h));
+  return (seen(cx, hw) * seen(cy, hh)) / 4;
+}
 /** How long it takes to go or to come back (seconds). */
 export const FADE = 0.22;
 /** The weave: a dot is drawn while the number is above it. At 0 none is, at 1 all are. */
@@ -61,11 +76,13 @@ interface V { x: number; y: number; z: number }
  * Should somebody who stands at `p` (their feet) be gone? At the lens; or between the lens and him, over him in the picture. `was`: they are
  * gone already: then a little more room before they come back, or somebody walking along the edge would flicker.
  */
-export function goes(p: V, eye: V, him: V | null, was: boolean, /** How far they and what is theirs reach (feet). */ reach = 0): boolean {
+export function goes(p: V, eye: V, him: V | null, was: boolean, /** How far they and what is theirs reach (feet). */ reach = 0, lens?: Lens): boolean {
   if (!him) return false;
   const more = was ? 0.8 : 0, high = 6.3;
   const over = Math.max(0, eye.y - p.y - high, p.y - eye.y), flat = Math.hypot(p.x - eye.x, p.z - eye.z);
   if (Math.hypot(flat, over) < BESIDE + reach + more) return true;
+  // (Beside the line to him, and yet a head over a corner of the picture and the stick: nearer than he is and big, they go too.)
+  if (lens && (p.x - eye.x) * lens.x + (p.z - eye.z) * lens.z < (him.x - eye.x) * lens.x + (him.z - eye.z) * lens.z - 2 && covers(p, eye, lens) > (was ? BIG_BACK : BIG)) return true;
   const [dx, dz] = [him.x - eye.x, him.z - eye.z], long = Math.hypot(dx, dz);
   if (long < 1e-3) return false;
   const along = ((p.x - eye.x) * dx + (p.z - eye.z) * dz) / long, f = along / long;
@@ -143,7 +160,7 @@ export function pieces(list: readonly Box[]): { first: number[]; free(): void } 
 }
 const spot = new THREE.Vector3(), him = { x: 0, y: 0, z: 0 };
 /** Everybody's number for this picture. */
-export function ghostStep(eye: V, dt: number): void {
+export function ghostStep(eye: V, dt: number, lens?: Lens): void {
   const g = GHOST.value, h = g.w > 0.5 ? ((him.x = g.x), (him.y = g.y), (him.z = g.z), him) : null;
   for (const o of people) {
     const root = o.root.deref();
@@ -152,7 +169,7 @@ export function ghostStep(eye: V, dt: number): void {
       continue;
     }
     root.getWorldPosition(spot);
-    o.gone = goes(spot, eye, h, o.gone, o.reach);
+    o.gone = goes(spot, eye, h, o.gone, o.reach, lens);
     // (Who wasn't drawn a moment ago is simply there, or not.)
     o.k.value = root.visible && !o.drawn ? (o.gone ? 0 : 1) : fades(o.k.value, o.gone, dt);
     o.drawn = root.visible;
@@ -165,7 +182,7 @@ export function ghostStep(eye: V, dt: number): void {
       continue;
     }
     m.at.forEach((a, i) => {
-      const gone = (c.gone[i] = goes(spot.set(a.x, m.body[i]!.z, a.y), eye, h, !!c.gone[i]));
+      const gone = (c.gone[i] = goes(spot.set(a.x, m.body[i]!.z, a.y), eye, h, !!c.gone[i], 0, lens));
       m.whole[i] = fades(m.whole[i]!, gone, dt);
     });
     m.fading?.(m.whole.some((k) => k > 0 && k < 1));
@@ -223,10 +240,16 @@ function ownerAt(x: number, z: number, near = 1.1): number | null {
 /** How much of whoever stands here is there (for their dark on the ground, and their words). 1: nobody stands here, or all of them. */
 export const wholeAt = (x: number, z: number): number => ownerAt(x, z) ?? 1;
 let before = -1;
+const ahead = new THREE.Vector3(), LENS: Lens = { x: 0, y: 0, z: -1, fy: 1, aspect: 1 };
 eachPicture.add((cam) => {
   const now = performance.now(), dt = before < 0 ? 1 : (now - before) / 1000;
   before = now;
-  ghostStep(cam.position, dt > 0.5 ? 1 : dt);
+  const lens = cam as THREE.PerspectiveCamera;
+  if (lens.isPerspectiveCamera) {
+    cam.getWorldDirection(ahead);
+    (LENS.x = ahead.x), (LENS.y = ahead.y), (LENS.z = ahead.z), (LENS.fy = 1 / Math.tan((lens.fov * Math.PI) / 360)), (LENS.aspect = lens.aspect);
+  }
+  ghostStep(cam.position, dt > 0.5 ? 1 : dt, lens.isPerspectiveCamera ? LENS : undefined);
 });
 
 const done = new WeakMap<THREE.Material, One>();
