@@ -170,6 +170,9 @@ export function StartScene({ info, lies = [false, true], back = false, onShown, 
     if (now.current.part !== "turn" && !(after !== null && now.current.part === "in")) return;
     const wait = after ?? 0;
     now.current.part = "turning";
+    // (For a page that comes instead of the game, because something didn't load: he holds the phone on its side now.)
+    if (to0) document.documentElement.dataset["gsLies"] = "1";
+    else delete document.documentElement.dataset["gsLies"];
     const long = calm.current ? T.fade * 2 : T.turn;
     now.current.lies = performance.now() + wait + long;
     // (It is there already: the two go apart while the last of the turn is under way.)
