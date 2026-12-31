@@ -66,7 +66,12 @@ export function easeFor(level: Level | undefined, youAreOffense: boolean): numbe
 /** Who you start as on defense. In the arcade game the middle linebacker, who is in every play, unless you have picked somebody yourself. */
 export const startRole = (role: string, arcade: boolean) => (arcade && role === "S1" ? "LB1" : role);
 /** Arcade: how long a result stays up before the next call comes by itself (ms). */
-export const moveOn = (big: boolean, lines: number) => (big ? 3000 : 1600) + Math.min(6, lines) * 550;
+export const moveOn = (big: boolean, lines: number, /** His own side's touchdown. */ glad = false) => Math.max(glad ? DANCE : 0, (big ? 3000 : 1600) + Math.min(6, lines) * 550);
+/**
+ * How long his own side's touchdown is up at least (ms), before the extra point or whatever comes: they begin to dance a second and a half after it, so
+ * that is about three seconds of it (with the kick taken by hand there is nothing to read, and it was gone after three in all). A tap goes on at once.
+ */
+export const DANCE = 4500;
 
 export type TapThrow = "off" | "screens" | "on";
 export interface JumpPrefs {
