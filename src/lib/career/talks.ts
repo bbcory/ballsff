@@ -185,10 +185,10 @@ const SAY: Record<Outcome, string[]> = {
   met: ["We can do that.", "Done. That works for us."],
   moved: [
     "We can come up a little. Not all the way.",
-    "That's more than we had. Here is what we can do.",
+    "That's more than we planned on. Here's what we can do.",
   ],
-  held: ["That's a long way from where we are.", "We like you. Not at that number."],
-  pulled: ["Then we'll go another way.", "We can't get there. Good luck."],
+  held: ["That's a long way from where we are.", "We like you, we do. Just not at that number."],
+  pulled: ["Okay. Then we're going to go another way.", "We just can't get there. Good luck, and we mean it."],
 };
 
 function handOf(f: Facts, seats: Seat[], waited: number): Table["hand"] {
@@ -220,7 +220,7 @@ function handOf(f: Facts, seats: Seat[], waited: number): Table["hand"] {
       who === "you"
         ? `You have the upper hand: ${best}.`
         : who === "them"
-          ? `They do: ${best}.`
+          ? `They have the upper hand: ${best}.`
           : `It's even: ${mine && theirs ? `${mine}, but ${theirs}` : best}.`,
   };
 }
