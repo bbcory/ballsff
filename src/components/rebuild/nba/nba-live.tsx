@@ -3,6 +3,8 @@
  * list, and a coach's clipboard. The game stops for you when something matters (a run against
  * you, foul trouble, the end of a quarter, winning time) and every move you make is kept.
  */
+import { useBlocker } from "@tanstack/react-router";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { FastForward, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
 import { Segmented } from "../kit";
@@ -300,6 +302,15 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
     hold(true);
     setAsking(true);
   };
+  // (New look: the phone's back asks like the X does, so a move just made is never left behind.)
+  useBlocker({
+    shouldBlockFn: ({ action }) => {
+      if (!arcadeOn() || final || (action !== "BACK" && action !== "GO")) return false;
+      leave();
+      return true;
+    },
+    enableBeforeUnload: false,
+  });
 
   const us = sim.sides[me];
   const them = sim.sides[live.opp];

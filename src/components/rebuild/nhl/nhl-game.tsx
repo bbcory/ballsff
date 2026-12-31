@@ -2,6 +2,7 @@
  * Rebuild NHL — a game on screen: the box score, watching one back, and running the bench a period at
  * a time. Every plan is saved before its period is played, so a game can't be replayed for a better result.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useEffect, useMemo, useState } from "react";
 import type { BenchPlan, Box, GEvent } from "@/lib/rebuild/nhl/engine";
 import { finishLive, gameInterest, liveGame, liveSim, playNext } from "@/lib/rebuild/nhl/assistant";
@@ -329,7 +330,7 @@ function BenchGame({ save, g, update, onFinal, openPlayer }: { save: HSave; g: H
       </div>
       {!rolling && !sim.done && <Ghost className="mt-2 w-full text-muted-foreground" onClick={end}>Let your coach finish the game</Ghost>}
       {n === 0 ? <Tonight save={save} g={g} openPlayer={openPlayer} /> : <Section title="As it happened"><Feed save={save} g={g} rows={seen} /></Section>}
-      {n === 0 && <Rule>Each period is locked in when you start it. Leave early and your coach runs the rest.</Rule>}
+      {n === 0 && <Rule>Each period is locked in when you start it. {arcadeOn() ? "Close it any time: the game waits for you." : "Leave early and your coach runs the rest."}</Rule>}
     </>
   );
 }
