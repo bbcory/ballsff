@@ -8,7 +8,7 @@
  * LookStrip and DefenseSheet are the same two steps for coverages.
  */
 import { BookOpen, ChevronLeft, ChevronRight, Eye } from "lucide-react";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { keyOn, KEY_TEXT, type LookPick, type Pick } from "@/lib/rebuild/play/ai";
 import { DEF_FORMS, type DefForm } from "@/lib/rebuild/formations";
@@ -43,16 +43,43 @@ function Seen({ k }: { k: number }) {
   );
 }
 
-/** New look: the small ? on a card. A tap says what the call means, in everyday words, without making it. */
+/** New look: press and hold a card and it says what the call means, in everyday words. A tap still makes the call, and nothing else on the card takes a tap. */
 function Meaning({ name, plain, more, children }: { name: string; plain: string | undefined; more: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const at = useRef<{ x: number; y: number; t: ReturnType<typeof setTimeout> } | null>(null);
+  /** This finger has held long enough: letting go of it calls nothing. */
+  const held = useRef(false);
+  const drop = () => {
+    if (at.current) clearTimeout(at.current.t);
+    at.current = null;
+  };
+  useEffect(() => drop, []);
   if (!plain || !arcadeOn()) return <>{children}</>;
   return (
-    <div className="jp-ask">
+    <div
+      className="jp-ask"
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={(e) => {
+        drop();
+        held.current = false;
+        if (open) return;
+        at.current = { x: e.clientX, y: e.clientY, t: setTimeout(() => ((held.current = true), setOpen(true)), HOLD_MS) };
+      }}
+      onPointerMove={(e) => at.current && Math.hypot(e.clientX - at.current.x, e.clientY - at.current.y) > 12 && drop()}
+      onPointerUp={drop}
+      onPointerCancel={drop}
+      onPointerLeave={drop}
+      onClickCapture={(e) => {
+        if (!held.current) return;
+        held.current = false;
+        e.stopPropagation();
+        e.preventDefault();
+      }}
+    >
       {children}
-      <button type="button" className="jp-ask-btn" aria-label={`What is ${name}?`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? "×" : "?"}
-      </button>
+      <i className="jp-ask-mark" aria-hidden>
+        ?
+      </i>
       {open && (
         <button type="button" className="jp-ask-says" onClick={() => setOpen(false)}>
           <b>{name}</b>
@@ -63,6 +90,8 @@ function Meaning({ name, plain, more, children }: { name: string; plain: string 
     </div>
   );
 }
+/** How long a finger rests on a card before it says what it means (ms). */
+const HOLD_MS = 450;
 
 function PlayCard({ play, why, k, on, onPick, tag }: { play: Play; why?: string | undefined; k: number; on: boolean; onPick: () => void; tag: string }) {
   return (
@@ -270,6 +299,7 @@ function Strip({ cards, more, onMore, side }: { cards: ReactNode; more: string; 
           <BookOpen className="h-5 w-5" />
           {more}
         </button>
+        {arcadeOn() && <span className="jp-ask-tip">Hold a card: what it means</span>}
         {side}
       </div>
     </div>
