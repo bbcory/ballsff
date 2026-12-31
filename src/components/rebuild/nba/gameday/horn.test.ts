@@ -85,7 +85,7 @@ describe("what a horn means", () => {
     expect([w.shows, w.halves, w.said]).toEqual([[last], [], words(last - 4).slice(3)]);
     expect(last).toBeGreaterThanOrEqual(5);
   }, 600_000);
-  it("career: never before the real end, once if he is out there for it; no quarter said twice; its own halftime", () => {
+  it("career: never before the real end, once if he is out there for it; its own break says the quarters and halftime", () => {
     let shown = 0, tied = 0, twice = 0;
     for (const overtimes of [0, 1, 2])
       for (let seed = 3; seed < 9; seed++) {
@@ -93,8 +93,7 @@ describe("what a horn means", () => {
         expect(over).toBe(true);
         expect(w.shows, `${overtimes} overtimes, seed ${seed}`).toEqual(onIt ? [last] : []);
         expect(w.halves).toEqual([]);
-        for (const q of ["END OF Q1", "END OF Q2", "END OF Q3", "END OF REGULATION"]) expect(w.said.filter((x) => x === q).length).toBeLessThanOrEqual(1);
-        expect(w.said.filter((x) => x === "END OF OVERTIME").length).toBeLessThanOrEqual(Math.max(0, last - 5));
+        expect(w.said).toEqual([]);
         if (onIt) shown++, last === 5 && tied++, last >= 6 && twice++;
       }
     expect([shown > 5, tied > 0, twice > 0], `${shown} ends seen, ${tied} after one overtime, ${twice} after more`).toEqual([true, true, true]);

@@ -17,7 +17,7 @@ export interface Horn {
 export function hornOf(ev: Ev, sim: Pick<HoopSim, "over" | "game">, online?: { alone: boolean; career?: unknown } | null): Horn | null {
   if (ev.k === "final") return { show: sim.over, say: null, half: false };
   if (ev.k !== "period") return null;
-  // (No words over the winners.)
-  return { show: false, say: sim.over ? null : quarterWord(ev.q), half: ev.q === 2 && sim.game && (!online || (online.alone && !online.career)) };
+  // (No words over the winners. And none in career: its own break says END OF THE FIRST, and these came back up whenever he came off the bench.)
+  return { show: false, say: sim.over || online?.career ? null : quarterWord(ev.q), half: ev.q === 2 && sim.game && (!online || (online.alone && !online.career)) };
 }
 export const quarterWord = (q: number) => (q > 4 ? "END OF OVERTIME" : q === 4 ? "END OF REGULATION" : `END OF Q${q}`);
