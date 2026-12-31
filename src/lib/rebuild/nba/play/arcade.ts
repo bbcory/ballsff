@@ -53,6 +53,11 @@ export interface ArcadeRules {
    * shots grows and shrinks with who is on him while he holds the ball. Against the computer only; the screens of five on five and career pass it.
    */
   guard?: boolean;
+  /**
+   * Passes by hand against the computer: the man the stick points at gets it, and he is ringed before the pass goes (sim.ts
+   * `passTarget`). Left out for two phones and ranked, and by the bots' games: those pick as they always did.
+   */
+  aim?: boolean;
   /** How wary the other team already is of his hands, 0…1 (career, carried from stretch to stretch). */
   wary?: number;
   /** Career: what the man he guards does about those hands (realistic.ts): 1 or 2. */

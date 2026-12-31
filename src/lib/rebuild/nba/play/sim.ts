@@ -1214,6 +1214,8 @@ export class HoopSim {
     const sy = this.sy[e.side];
     const sm = Math.hypot(sx, sy);
     const aim = sm > 0.3 && this.human[e.side];
+    // (`aim`: by hand against the computer the man he points at gets it, openness only settles between two in line.)
+    const [wOpen, wFar, wCut] = aim && this.arc?.rules.aim ? [0.01, 0.0005, 0.05] : [0.12, 0.004, 0.45];
     let top = -99;
     let t: Ent | null = null;
     for (const m of this.ents) {
@@ -1223,16 +1225,23 @@ export class HoopSim {
       if (aim) {
         const dot = ((m.x - e.x) * sx + (m.y - e.y) * sy) / d / sm;
         // Outside a wide cone he isn't who the stick means.
-        sc = dot < 0.35 ? dot - 2 : dot * 1.6 + this.openness(m) * 0.12 - d * 0.004;
+        sc = dot < 0.35 ? dot - 2 : dot * 1.6 + this.openness(m) * wOpen - d * wFar;
       } else sc = this.openness(m) - d * 0.02 - this.passRisk(e, m).p * 1.5;
       // A man breaking free to the rim is who anybody would throw it to.
-      if (m.cut > 0 && this.beatHisMan(m)) sc += 0.45;
+      if (m.cut > 0 && this.beatHisMan(m)) sc += wCut;
       if (sc > top) {
         top = sc;
         t = m;
       }
     }
     return t;
+  }
+
+  /** Picture only: who would get it if the man with the ball passed now, while the stick points. Null when it doesn't, or the word `aim` is off. */
+  aimedAt(): Ent | null {
+    const e = this.ball.state === "held" ? this.ents[this.ball.holder] : undefined;
+    if (!this.arc?.rules.aim || !e || !this.human[e.side] || e.act !== "idle" || Math.hypot(this.sx[e.side], this.sy[e.side]) <= 0.3) return null;
+    return this.passTarget(e);
   }
 
   /** He has a step on his man: nearer the rim than his man is, or his man is nowhere near him. */

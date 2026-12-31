@@ -2391,6 +2391,8 @@ export class Court3D {
   /** Career: how it ended, from the last horn on (null: it hasn't, or it is not that kind of game). */
   ending: Ending | null = null;
   private night: NightEnd | null = null;
+  /** The thin ring under the man a pass would go to (rules `aim`). */
+  private wouldGet: THREE.Mesh | null = null;
   /** Any other five on five at the last horn: the same staging as Career's (night-end.ts). Career's own `ending` comes first. */
   private horn: Ending | null = null;
   /** How far the picture has slid for the card over its right third (part of its width). */
@@ -3517,6 +3519,16 @@ export class Court3D {
       for (const h of this.hoops) h.visible = true;
       this.mark.visible = this.job.visible = false;
     }
+    const next = this.staged || this.horn || sim.phase !== "live" ? null : sim.aimedAt();
+    if (next && !this.wouldGet) {
+      this.wouldGet = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.63, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+      this.wouldGet.rotation.x = -Math.PI / 2;
+      this.wouldGet.renderOrder = 2;
+      this.scene.add(this.wouldGet);
+      this.disposables.push(this.wouldGet.geometry, this.wouldGet.material as THREE.Material);
+    }
+    if (this.wouldGet) this.wouldGet.visible = !!next;
+    if (next) this.wouldGet!.position.set(this.wx(next.x), 0.05, this.wz(next.y));
     if (this.horn) {
       // (It is over: nobody wears a ring, and the faces say who won.)
       this.mark.visible = this.job.visible = this.ringOut.visible = false;
