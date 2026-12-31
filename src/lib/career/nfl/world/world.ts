@@ -3,6 +3,7 @@
  * functions the shared screens call (docs/career/CONTRACT.md). Every function is pure and seeded: the
  * world is copied, changed and handed back, and the same world plus the same action gives the same result.
  */
+import { many } from "@/lib/many";
 import { fairNight } from "../../fair";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { STARTERS } from "@/lib/rebuild/positions";
@@ -589,7 +590,7 @@ function retire(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
   const pro = w.pro as ProState;
   pro.retired = true;
   w.stage = "retired";
-  facts.push({ k: "retire", t: `Retired after ${w.hist.filter((h) => h.stage === "pro").length} pro seasons` });
+  facts.push({ k: "retire", t: `Retired after ${many(w.hist.filter((h) => h.stage === "pro").length, "pro season")}` });
   facts.push({ k: "stage", v: "retired" });
   // The shared legacy score and vote (math.ts), so the Legacy screen's "how close" and the vote agree.
   const legacy = legacyOf(votedOn(w.factLog ?? [], w.hist), w.hist);

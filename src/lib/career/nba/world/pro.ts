@@ -1,3 +1,4 @@
+import { many } from "@/lib/many";
 import { CHAPTER_COACH } from "./state";
 /**
  * Career · Basketball world — the pros, inside the real Rebuild league. He is one more player on a roster: his coach's
@@ -77,7 +78,7 @@ export function startPro(w: HoopsWorld, p: CareerPlayer, log: Log) {
     return;
   }
   const c = me.c!;
-  log.fact("contract", c.y.length, me.r === "tw" ? `Two-way deal with the ${save.teams[me.t]!.n}` : `${c.y.length} years, ${money(c.y.reduce((a, b) => a + b, 0))} with the ${save.teams[me.t]!.n}`);
+  log.fact("contract", c.y.length, me.r === "tw" ? `Two-way deal with the ${save.teams[me.t]!.n}` : `${many(c.y.length, "year")}, ${money(c.y.reduce((a, b) => a + b, 0))} with the ${save.teams[me.t]!.n}`);
   log.note(me.r === "tw" ? "A two-way deal: up to 50 nights with the big club, the rest in the G League." : c.k === "rk" ? `${money(c.y[0]!)} in year one. The last two years are the team's choice.` : `A ${c.y.length}-year minimum deal. Nothing's promised.`);
   while (save.off?.step === "fa") summerStep(save);
   w.pro.sl = { left: 3, won: 0 };
@@ -597,7 +598,7 @@ function extend(w: HoopsWorld, p: CareerPlayer, o: NonNullable<ProState["offers"
   if (add.k === "max") c.k = "max";
   const sum = add.y.reduce((a, b) => a + b, 0);
   log.fact("contract", o.years, `${o.years}-year extension worth ${money(sum)} with the ${save.teams[me.t]!.n}`);
-  log.note(`${o.years} more years, ${money(sum)}.`);
+  log.note(`${o.years} more ${o.years === 1 ? "year" : "years"}, ${money(sum)}.`);
   trust(w, 5);
 }
 

@@ -3,6 +3,7 @@
  * far it still is and how many tries are left, what his first drive says (two-words.tsx), and at the end what came of it (menu/two-end.tsx). There is no menu between the tries: they
  * line up again and on it goes. The down is the engine's (rebuild/play/two-on-two.ts), the drive lib/park/football/two/drive.ts, the picture the practice's screen's.
  */
+import { many } from "@/lib/many";
 import { noPick, pickNow, pickOver, TWO_DANCES, twoDancesOn, type Picking } from "@/lib/park/football/two/dances";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { User } from "lucide-react";
@@ -199,7 +200,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, pairs = 
           {!closed && <FirstWords word={ball} spot={spot} push={push} />}
           {!closed && (
             <div className="absolute left-1/2 top-[max(0.75rem,var(--safe-top,0px))] flex -translate-x-1/2 flex-col items-center gap-1.5">
-              <div role="status" aria-label={`${drive.toGo} yards to go, ${triesLeft(drive.down, tries)}`} className={`flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full bg-background/85 px-4 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
+              <div role="status" aria-label={`${many(drive.toGo, "yard")} to go, ${triesLeft(drive.down, tries)}`} className={`flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full bg-background/85 px-4 transition-opacity duration-150 ${flying ? "opacity-0" : ""}`}>
                 <span key={drive.toGo} className="min-w-[1.6ch] text-right font-display text-[26px] leading-none tabular-nums text-foreground animate-in zoom-in-125 duration-200">{drive.toGo}</span>
                 <span className="text-[13px] font-bold leading-none text-foreground/85">{drive.toGo === 1 ? "yard" : "yards"} to go</span>
                 <i className="h-5 w-px bg-foreground/30" aria-hidden />
