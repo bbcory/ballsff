@@ -1,8 +1,8 @@
 /** What STORY.md asks of every scene, as a check the tests run. Returns what's wrong, in words. */
 import { ROLES, type Cond, type Scene } from "./types";
 
-const PLAIN = new Set(["first", "last", "name", "nick", "num", "town", "team", "season", "opp", "theopp", "score", "ovr", ...ROLES]);
-const LAST_ONLY = /\{(opp|theopp|score|s:[a-z]+)\}/;
+const PLAIN = new Set(["first", "last", "name", "nick", "num", "town", "team", "season", "opp", "theopp", "oppnick", "score", "ovr", ...ROLES]);
+const LAST_ONLY = /\{(opp|theopp|oppnick|score|s:[a-z]+)\}/;
 export const BANNED = /\b(bet on|betting|casino|gambl\w*|jackpot|parlay|odds|wager\w*|ESPN|Nike|Adidas|Jordan Brand|Under Armour|Gatorade|Instagram|Twitter|TikTok)\b/i;
 export const STOCK = /\b(the grind|hard work pays off|believe in yourself|trust the process|leave it all on the (field|floor|court)|110 percent|next level|sky'?s the limit|dream come true|prove (them|everyone|the doubters) wrong|haters|built different|a testament to|not just .{1,40}, but)\b/i;
 

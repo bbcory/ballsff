@@ -152,8 +152,12 @@ function filled(text: string, s: StorySave, now: StoryNow): string | null {
     else if (k === "season") v = now.season;
     else if (k === "ovr") v = now.ovr;
     else if (k === "opp") v = now.last?.opp;
-    // (A pro side is "the Dallas Cowboys" in a sentence; a school is just its name. The new look only: the old one reads as it did.)
-    else if (k === "theopp") v = now.last?.opp && now.stage === "pro" && arcadeOn() ? `the ${now.last.opp}` : now.last?.opp;
+    // (Nobody says "the Dallas Cowboys": it is "the Cowboys". A school is just its name. The new look only: the old one reads as it did.)
+    else if (k === "theopp" || k === "oppnick") {
+      const pro = !!now.last?.opp && now.stage === "pro" && arcadeOn();
+      // (A side's own name is its last word; one has two.)
+      v = !pro ? now.last?.opp : `${k === "theopp" ? "the " : ""}${now.last!.opp.endsWith("Trail Blazers") ? "Trail Blazers" : now.last!.opp.split(" ").at(-1)}`;
+    }
     else if (k === "score") v = now.last ? `${Math.max(...now.last.score)}-${Math.min(...now.last.score)}` : undefined;
     else {
       const [role, part] = k.split(".") as [Role, string | undefined];
