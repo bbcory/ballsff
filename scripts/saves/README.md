@@ -17,5 +17,5 @@ stand-in phone in memory (`shim.ts`), with made-up players.
 
 ## A half played game
 
-`half-nfl`, `half-nba`, `half-franchise`, `half-park` (not among the six): the old code plays part of a game and finishes it, the new code finishes the same kept
+`half-nfl`, `half-nba`, `half-franchise` (basketball), `half-nflf` (football franchise by hand: Jump In and called games), `half-park` (not among the six): the old code plays part of a game and finishes it, the new code finishes the same kept
 game with the same thumb; every play and the score must be the same. A rule that changes a game has to be marked in the kept game, set only when one starts.
