@@ -32,8 +32,14 @@ export const startUp = (): void => {
   if (!now.ready) put({ progress: 1, ready: true });
 };
 
-/** Behind a word until it has been looked at on a phone: ?portions=1 makes a starting game's players one at a time, behind the cover, and the same players. */
-export function inPortions(): boolean {
+/**
+ * A starting game's players are made one at a time, behind the cover, and the same players; in football the stadium for when the ball changes hands is made there too. New look only, never
+ * against somebody at another phone. Football, counted Dec 31, 2026 (hits-start.ts, twelve starts in turns on a slowed PC): the longest stop 2.6 s before, 1.5 after, the field there 0.3 s
+ * later. Basketball is still being counted. Set false to switch it off; ?portions=1 switches it on where it is off.
+ */
+export const PORTIONS = { nfl: true, nba: false };
+export function inPortions(sport: keyof typeof PORTIONS): boolean {
+  if (PORTIONS[sport]) return true;
   try {
     if (new URLSearchParams(window.location.search).get("portions") === "1") sessionStorage.setItem("bb-portions", "1");
     return sessionStorage.getItem("bb-portions") === "1";
