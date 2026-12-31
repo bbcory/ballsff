@@ -4,6 +4,7 @@
  * field through the same rings a person sees, so it has no hidden information.)
  */
 import type { Rng } from "../../games/rng";
+import { hurryOf, type Hurry, type Late } from "../coach-clock";
 import type { Lineup } from "../depth";
 import type { Player } from "../types";
 import { ALL_PLAYS, fitsCat, FORM_PLAYS, groupOf, playById, type Cat, type DefLook, type Play, type Slot } from "./design";
@@ -25,9 +26,19 @@ export function offenseTendencies(down: number, togo: number, yl: number): Recor
   return w;
 }
 
+/** The clock's say on top of the down (coach-clock.ts): behind and late they throw, ahead and late they keep it on the ground, inside, where nobody runs out of bounds. */
+export function lateTendencies(w: Record<Cat, number>, h: Hurry, down: number, togo: number, yl: number, left: number): Record<Cat, number> {
+  if (h === "score") return { short: w.short * (left <= 25 ? 0.6 : 1), medium: w.medium * 1.6 + 0.6, deep: yl >= 88 ? w.deep : w.deep * (left <= 40 ? 2.4 : 1.5), screen: w.screen * 0.3, inside: w.inside * (togo <= 1 && left > 25 ? 0.5 : 0.06), outside: w.outside * 0.08 };
+  if (h === "burn") return down >= 3 && togo >= 4 ? { ...w, deep: w.deep * 0.3, inside: w.inside * 2 } : { short: w.short * 0.2, medium: w.medium * 0.08, deep: 0, screen: w.screen * 0.15, inside: w.inside * 3, outside: w.outside * 1.2 };
+  return w;
+}
+/** Routes that end by the sideline: a catch there can stop the clock. */
+const BY_THE_LINE = new Set(["Out", "Corner", "Comeback", "Flat", "Wheel", "Switch out"]);
+const byTheLine = (p: Play) => BY_THE_LINE.has(p.routes[p.read as Slot]?.name ?? "");
+
 /** The offense's play for this down. Seeded, so the same game gives the same calls. */
-export function pickOffPlay(down: number, togo: number, yl: number, rng: Rng, /** I-form and two tight ends as well (a team whose scheme runs them, against a person in the new look). */ forms = false): Play {
-  const w = offenseTendencies(down, togo, yl);
+export function pickOffPlay(down: number, togo: number, yl: number, rng: Rng, /** I-form and two tight ends as well (a team whose scheme runs them, against a person in the new look). */ forms = false, /** The clock and the score, where the coach knows them (coach-clock.ts). */ late?: Late): Play {
+  const h = hurryOf(late), w = h ? lateTendencies(offenseTendencies(down, togo, yl), h, down, togo, yl, late!.left) : offenseTendencies(down, togo, yl);
   const cats = Object.keys(w) as Cat[];
   let r = rng.next() * cats.reduce((t, c) => t + w[c], 0);
   let cat: Cat = "short";
@@ -39,6 +50,8 @@ export function pickOffPlay(down: number, togo: number, yl: number, rng: Rng, /*
     }
   }
   const plays = (forms ? [...ALL_PLAYS, ...FORM_PLAYS] : ALL_PLAYS).filter((p) => p.cat === cat && fits(p, togo, yl));
+  const side = h === "score" && (cat === "short" || cat === "medium") ? plays.filter(byTheLine) : [];
+  if (side.length && rng.next() < 0.6) return rng.pick(side);
   return rng.pick(plays.length ? plays : ALL_PLAYS);
 }
 

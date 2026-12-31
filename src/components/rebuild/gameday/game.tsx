@@ -19,6 +19,7 @@ import { spotlightMoment, spotlit } from "@/lib/rebuild/spotlight";
 import type { Player } from "@/lib/rebuild/types";
 import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
 import { ALL_PLAYS, callFor, LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
+import { COACH_CLOCK } from "@/lib/rebuild/coach-clock";
 import { pickOffPlay, quickChecks, suggestLooks, suggestPlays, type Situation } from "@/lib/rebuild/play/ai";
 import { bookHeat, cleanHeat, startOf } from "@/lib/rebuild/play/arcade";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -128,7 +129,7 @@ export function JumpInGame({
   useEffect(() => {
     update((s) => {
       // Which side you play is fixed when the game starts (it's saved with the game, so a reload asks on the same downs).
-      ref.current = startCall(s, sidesMode(prefs.sides), arcade && KICK_HAND.on);
+      ref.current = startCall(s, sidesMode(prefs.sides), arcade && KICK_HAND.on, arcade && COACH_CLOCK.on);
       const sess = ref.current;
       if (sess?.game.over) {
         completeCall(s, sess);
@@ -194,7 +195,7 @@ export function JumpInGame({
     else {
       // Their offense against your defense. Their play comes from the situation (seeded by the snap, so changing
       // your coverage doesn't change what they run); you start as the free safety until you tap someone else.
-      const their = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)), theyRun);
+      const their = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)), theyRun, save.call?.w ? { q: w.q, left: w.half ?? w.clock, lead: -margin } : undefined);
       s = new PlaySim({ ...arc, ...frontOn(their), ...(theyRun ? { men: menOf(def, rosterOf(save, foe)) } : {}), off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
       takeRole(s, dRole.current);
     }

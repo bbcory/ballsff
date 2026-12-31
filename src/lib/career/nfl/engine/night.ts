@@ -20,6 +20,8 @@ export interface Night {
   steps?: boolean;
   /** Kicks can be blocked. Missing: begun before that. */
   blocks?: boolean;
+  /** The coaches know the clock (rebuild/coach-clock.ts). Missing: begun before that. */
+  wise?: boolean;
   downs: KeptDown[];
   /** Where it stood: his team's points, theirs, the quarter, seconds left in it. */
   at: [number, number, number, number];

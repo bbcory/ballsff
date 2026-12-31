@@ -8,6 +8,7 @@
  * against the man covering him, the back against the run defense. Numbers are
  * tuned so league-wide results land on real NFL averages (see realism.ts).
  */
+import { kicksNow, spikesAfter, takesTimeout } from "./coach-clock";
 import { BLOCK, blockedBy, KICK_BLOCKS } from "./kick-block";
 import { mixSeed, type Rng } from "../games/rng";
 import type { Lineup } from "./depth";
@@ -254,6 +255,8 @@ export interface Question {
 export type Answer = string;
 
 export interface SimOptions {
+  /** Both coaches know the clock at the end of a half (coach-clock.ts). Left out: as before. */
+  wise?: boolean | undefined;
   /** Keep the play-by-play list (the user's games; other games skip it to stay small). */
   keepPlays?: boolean;
   /** Playoff game: overtime never ends in a tie. */
@@ -530,6 +533,8 @@ class Game {
 
   /** Burn clock after a snap. `running` = the clock keeps going until the next snap. */
   tick(running: boolean, outOfBounds = false) {
+    // (The ball changed hands: the clock stands.)
+    if (this.opts.wise && this.off !== this.snapOff) running = outOfBounds = false;
     const playTime = TUNE.playTime + this.rng.int(3) - 1;
     this.team[this.off].top += playTime;
     this.clock -= playTime;
@@ -544,6 +549,10 @@ class Game {
       }
       // The team that needs time calls a timeout.
       if (between > 6 && !this.tempoFlag && this.wantsTimeout()) between = 0;
+      else if (this.opts.wise && between === TUNE.hurry && !this.tempoFlag && this.needsKick() && this.inKick()) {
+        const s = spikesAfter(this.clock, this.timeouts[this.off], this.down);
+        if (s !== null) (between = s), (this.spikeNext = true);
+      }
     }
     this.timeoutAfter = false;
     // Two-minute warning stops the clock once a half.
@@ -562,21 +571,41 @@ class Game {
 
   tempo() {
     const lead = -this.deficit;
-    if (this.halfLeft <= 120 && lead <= 0 && (this.q === 2 || this.late)) return TUNE.hurry;
+    if ((this.halfLeft <= 120 && lead <= 0 && (this.q === 2 || this.late)) || this.goesForMore()) return TUNE.hurry;
     if (this.late && lead < -8 && this.clock < 600) return TUNE.hurry + 6;
     if (this.late && lead > 0 && this.clock < 420) return TUNE.milk;
     const plan = this.cOff?.plan;
     return TUNE.huddle + this.rng.int(7) - 3 - (plan ? Math.round(plan.tempo * 9) : 0);
   }
 
+  /** Whose ball it was at the snap, and whether they run up now to spike it (coach-clock.ts). */
+  private snapOff: 0 | 1 = 0;
+  private spikeNext = false;
+  /** Ahead before halftime and over midfield: they want these points as well (they let the half run out with three timeouts in hand). */
+  private goesForMore(): boolean {
+    return !!this.opts.wise && this.q === 2 && this.halfLeft <= 120 && this.yl >= 48;
+  }
+  /** A field goal helps them before this half is over. */
+  private needsKick(): boolean {
+    return this.q === 2 || (this.late && this.deficit >= 0 && this.deficit <= 3);
+  }
+  private inKick(): boolean {
+    return this.fgDistance() <= this.fgRange() + 3;
+  }
+
   wantsTimeout(): boolean {
+    if (this.opts.wise && this.halfLeft <= 120 && (this.q === 2 || this.late) && (this.deficit >= 0 || this.goesForMore())) {
+      if (!takesTimeout(this.halfLeft, this.timeouts[this.off], this.down === 1)) return false;
+      this.timeouts[this.off]--;
+      return true;
+    }
     // Offense in a late drive while trailing or tied.
     if (this.timeouts[this.off] > 0 && this.halfLeft <= 120 && this.deficit >= 0 && (this.q === 2 || this.late) && this.halfLeft > 8) {
       this.timeouts[this.off]--;
       return true;
     }
     // Defense trailing late saves time while the offense runs the clock.
-    if (this.timeouts[this.d] > 0 && this.late && this.deficit < 0 && this.halfLeft <= 150 && this.halfLeft > 5) {
+    if (this.timeouts[this.d] > 0 && this.late && this.deficit < 0 && !(this.opts.wise && this.deficit < -16) && this.halfLeft <= 150 && this.halfLeft > 5) {
       this.timeouts[this.d]--;
       return true;
     }
@@ -794,8 +823,13 @@ class Game {
     const L = this.L[this.off];
     const U = (this.hot ? this.US : this.U)[this.off];
     const D = (this.hot ? this.US : this.U)[this.d];
+    this.snapOff = this.off;
+    if (this.spikeNext) {
+      this.spikeNext = false;
+      if (this.down < 4) return this.spike();
+    }
     // End-of-half field goal with time running out.
-    if (this.clock <= 6 && (this.q === 2 || (this.late && this.deficit >= 0 && this.deficit <= 3)) && this.fgDistance() <= this.fgRange() + 3) {
+    if ((this.opts.wise ? kicksNow(this.clock, this.timeouts[this.off]) : this.clock <= 6) && this.needsKick() && this.inKick()) {
       if (this.opts.hand) {
         const a = this.ask("fg", this.off);
         if (a === "wait") return;
@@ -1056,6 +1090,8 @@ class Game {
     if (this.late && lead >= 9) p -= 0.22;
     if (this.late && lead > 0 && this.clock < 300) p -= 0.18;
     if (this.halfLeft <= 120 && lead <= 0 && (this.q === 2 || this.late)) p = Math.max(p, 0.84);
+    else if (this.goesForMore()) p = Math.max(p, 0.66);
+    if (this.opts.wise && this.late && lead > 0 && this.halfLeft <= 120 && down <= 2) p = 0.15;
     const qb = L.rating.get(L.QB.id) ?? L.QB.ovr;
     const rb = L.RB[0] ? (L.rating.get(L.RB[0].id) ?? L.RB[0].ovr) : 70;
     p += clamp((qb - rb) * 0.004, -0.06, 0.06);
@@ -1078,7 +1114,9 @@ class Game {
     const downsLeft = 4 - this.down + 1;
     const defTo = this.timeouts[this.d];
     // Each kneel burns ~40s unless the defense stops the clock.
-    const killable = 40 * Math.max(0, downsLeft - defTo) + 2 * Math.min(downsLeft, defTo);
+    // (Wise: after the fourth the ball is theirs and the clock stands, so that one burns only the play.)
+    const runs = this.opts.wise ? downsLeft - 1 : downsLeft;
+    const killable = 40 * Math.max(0, runs - defTo) + 2 * Math.min(runs, defTo) + (this.opts.wise ? 4 : 0);
     return this.halfLeft <= killable && this.halfLeft > 0;
   }
 
@@ -1108,6 +1146,7 @@ class Game {
     const left = this.halfLeft;
     const inRange = this.fgDistance() <= this.fgRange();
     // Desperation: trailing late.
+    if (this.opts.wise && this.q >= 5 && deficit > 0) return deficit <= 3 && inRange ? "fg" : "go"; // (Overtime, and they are behind: this is the last of it.)
     if (this.late && deficit > 0) {
       if (deficit <= 3 && inRange) return "fg";
       if (left < 300 || (deficit > 8 && left < 600)) return "go";

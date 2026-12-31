@@ -126,7 +126,7 @@ function setup(save: RebuildSave, g: ScheduledGame): { home: ReturnType<typeof l
   const away = lineupFrom(depthOf(save, g.a), rosterOf(save, g.a));
   const c0 = sideCtx(save, g.h);
   const c1 = sideCtx(save, g.a);
-  return { home, away, opts: { keepPlays: true, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...(save.call?.xp && save.call.g === g.id ? { hand: true } : {}) } };
+  return { home, away, opts: { keepPlays: true, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...(save.call?.xp && save.call.g === g.id ? { hand: true } : {}), ...(save.call?.w && save.call.g === g.id ? { wise: true } : {}) } };
 }
 
 /** The user's game this week, if it hasn't been played. */
@@ -138,11 +138,11 @@ export function userGameNow(save: RebuildSave): ScheduledGame | undefined {
  * Start (or resume) calling the user's game. Replays calls already made, then
  * stops at the next question. `mode` is fixed once the game starts.
  */
-export function startCall(save: RebuildSave, mode: CallMode, /** He kicks extra points himself, in a game that begins now. */ hand = false): CallSession | null {
+export function startCall(save: RebuildSave, mode: CallMode, /** He kicks extra points himself, in a game that begins now. */ hand = false, /** The coaches know the clock, in a game that begins now (coach-clock.ts). */ wise = false): CallSession | null {
   const g = userGameNow(save);
   if (!g) return null;
   beginWeek(save);
-  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}) };
+  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}), ...(wise ? { w: 1 as const } : {}) };
   const kicks = !!save.call.k;
   const m = (save.call.mode ?? mode) as CallMode;
   const side: 0 | 1 = g.h === save.team ? 0 : 1;

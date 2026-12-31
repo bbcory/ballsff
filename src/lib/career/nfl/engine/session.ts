@@ -12,6 +12,7 @@
  *
  * Pure and seeded. No drawing.
  */
+import type { Late } from "@/lib/rebuild/coach-clock";
 import { boxGrade, GRADES } from "../../fair";
 import { BIG, bigDay, cutsOn } from "./cuts";
 import { DUELS, type Stance } from "@/lib/rebuild/play/duel";
@@ -268,7 +269,7 @@ export class CareerSession {
   /** How strictly his short throws are judged (me.ts WINDOWS). */
   private readonly strict: number;
   /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
-  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** He takes his team's kicks himself (my-kick.ts). `shots`: what came of the ones already kicked, in order. */ hand?: boolean; /** Kicks can be blocked (rebuild/kick-block.ts). */ blocks?: boolean; shots?: readonly string[]; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
+  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** The coaches know the clock (rebuild/coach-clock.ts). */ wise?: boolean; /** He takes his team's kicks himself (my-kick.ts). `shots`: what came of the ones already kicked, in order. */ hand?: boolean; /** Kicks can be blocked (rebuild/kick-block.ts). */ blocks?: boolean; shots?: readonly string[]; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
     const { ask, me } = onScale(raw, !!opts.steps && LEVELS.on);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
@@ -287,7 +288,7 @@ export class CareerSession {
     this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);
     if (opts.rotate) this.rota = new Rotation(this.pos, clamp(ask.role.share, 0, 1), mixSeed(ask.seed, "rotation"), ask.trust);
     const [home, away] = this.side === 0 ? [this.mine.inn, this.them] : [this.them, this.mine.inn];
-    this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, hand: !!opts.hand && KICKS.honest && !!opts.kicks, ...(opts.blocks ? { blocks: mixSeed(ask.seed, "blocks") } : {}), noTie: ask.level !== "pro" || !!ask.big, ask: (q) => this.asked(q) });
+    this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, ...(opts.wise ? { wise: true } : {}), hand: !!opts.hand && KICKS.honest && !!opts.kicks, ...(opts.blocks ? { blocks: mixSeed(ask.seed, "blocks") } : {}), noTie: ask.level !== "pro" || !!ask.big, ask: (q) => this.asked(q) });
     this.game.advance();
   }
 
@@ -308,6 +309,13 @@ export class CareerSession {
   /** The coach has said what it is on this fourth down. */
   private coach: "fg" | "punt" | null = null;
   /** Begun with kicks that can be blocked. */
+  get wise(): boolean {
+    return !!this.opts.wise;
+  }
+  /** The clock and the score, for the offense that has the ball. */
+  private lateOf(q: Question): Late | undefined {
+    return this.opts.wise ? { q: q.q, left: q.half ?? q.clock, lead: q.score[q.off] - q.score[q.off === 0 ? 1 : 0] } : undefined;
+  }
   get blocks(): boolean {
     return !!this.opts.blocks;
   }
@@ -581,34 +589,34 @@ export class CareerSession {
     const his = (p: Play) => (p.kind === "run" ? p.run?.carrier === slot : !!p.routes[slot]);
     const dice = makeRng(mixSeed(this.ask.seed, `his:${this.snapNo}`));
     let p = play;
-    for (let i = 0; i < 40 && !his(p); i++) p = pickOffPlay(q.down, q.togo, q.yl, dice);
+    for (let i = 0; i < 40 && !his(p); i++) p = pickOffPlay(q.down, q.togo, q.yl, dice, false, this.lateOf(q));
     return his(p) ? p : play;
   }
   /** The coach's call when he's a back or a receiver: the situation's play, leaning his way the more he's trusted. */
   private coachCalls(q: Question): Play {
     const slot = this.slot();
     const feature = clamp(0.1 + this.ask.chem / 400 + this.ask.trust / 600 + (this.ask.mode === "moments" ? 0.25 : 0), 0, 0.8);
-    let play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+    let play = pickOffPlay(q.down, q.togo, q.yl, this.rng, false, this.lateOf(q));
     if (this.duels && slot) {
       // (Out wide with his man, not in a bunch with two of his own.)
-      for (let i = 0; i < 40 && !(play.kind === "pass" && play.routes[slot] && (!play.form || play.form === "spread" || play.form === "empty" || (play.form === "trips" && slot === "WR1"))); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+      for (let i = 0; i < 40 && !(play.kind === "pass" && play.routes[slot] && (!play.form || play.form === "spread" || play.form === "empty" || (play.form === "trips" && slot === "WR1"))); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng, false, this.lateOf(q));
       return play;
     }
     if (this.carries && slot) {
       const run = this.rng.next() < (q.down >= 3 && q.togo > 5 ? 0.45 : 0.86);
-      for (let i = 0; i < 40 && !(run ? play.kind === "run" && play.run?.carrier === slot : play.kind !== "run" && (play.kind === "screen" || !!play.routes[slot])); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+      for (let i = 0; i < 40 && !(run ? play.kind === "run" && play.run?.carrier === slot : play.kind !== "run" && (play.kind === "screen" || !!play.routes[slot])); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng, false, this.lateOf(q));
       return play;
     }
     if (!slot || (this.rng.next() > feature && !this.forgotten)) return play;
     // (Arcade career: a receiver who has had his share already isn't fed screens and first reads on top of it. Another play, if this one was his.)
     if (this.arcade && this.pos !== "RB" && RATED.has(this.pos) && this.fed() > 1.1) {
-      for (let i = 0; i < 4 && (play.read === slot || play.run?.carrier === slot); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+      for (let i = 0; i < 4 && (play.read === slot || play.run?.carrier === slot); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng, false, this.lateOf(q));
       return play;
     }
     for (let i = 0; i < 5; i++) {
       const his = play.kind === "run" ? play.run?.carrier === slot : play.read === slot || (play.kind === "pass" && !!play.routes[slot] && i >= 3);
       if (his) break;
-      play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+      play = pickOffPlay(q.down, q.togo, q.yl, this.rng, false, this.lateOf(q));
     }
     return play;
   }
@@ -646,9 +654,9 @@ export class CareerSession {
     if (this.job === "def") {
       [off, def] = [this.them, this.mine.inn];
       const theirs = makeRng(mixSeed(seed, "their-play"));
-      play = pickOffPlay(q.down, q.togo, q.yl, theirs);
+      play = pickOffPlay(q.down, q.togo, q.yl, theirs, false, this.lateOf(q));
       // (Corner against receiver: every down he plays is a pass he has a man on.)
-      for (let i = 0; this.duels && i < 40 && !(play.kind === "pass" && (!play.form || play.form === "spread" || play.form === "empty")); i++) play = pickOffPlay(q.down, q.togo, q.yl, theirs);
+      for (let i = 0; this.duels && i < 40 && !(play.kind === "pass" && (!play.form || play.form === "spread" || play.form === "empty")); i++) play = pickOffPlay(q.down, q.togo, q.yl, theirs, false, this.lateOf(q));
     } else {
       [off, def] = [this.mine.inn, this.them];
       if (this.job === "qb") {
@@ -656,7 +664,7 @@ export class CareerSession {
         const n = this.ask.trust >= 65 ? 3 : this.ask.trust >= 35 ? 2 : 1;
         const margin = this.score[0] - this.score[1];
         // The coach's own call keeps the offense balanced; the other choices are what the sheet likes for this down.
-        const coach = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+        const coach = pickOffPlay(q.down, q.togo, q.yl, this.rng, false, this.lateOf(q));
         const sheet = suggestPlays({ down: q.down, togo: q.togo, yl: q.yl, history: this.called, off, def, margin, secs: q.q === 2 || q.q >= 4 ? q.clock : undefined }, makeRng(mixSeed(seed, "sheet")), n + 1).filter((x) => x.play.id !== coach.id);
         options = [{ play: coach, why: "Coach's call." }, ...sheet].slice(0, n);
         play = coach;
