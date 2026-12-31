@@ -15,6 +15,7 @@ import { fiveYears, hallCallOn, speech, teammateCall } from "@/lib/career/hall-c
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { Face } from "./story-view";
+import { older, useStills } from "./tale/people";
 
 /** The share of the vote. The world says it when it has one; otherwise it follows his record, on the right side of 80. */
 export function votePct(fact: Fact, score: number): number {
@@ -69,12 +70,15 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
   const speeches = speech(save.story.cast.parent === "Dad" ? "Dad" : "Mom", cast.coach ?? null);
   const said = speeches.find((x) => x.id === thank);
   const phone = teammateCall(cast.teammate ?? cast.mentor ?? null);
+  // (Years on he is out of uniform. Painted while the first pages are read, so it is there when it's wanted.)
+  const stills = useStills(call ? [older(p)] : []);
+  const away = step === "later" || step === "after" || (step === "vote" && call);
   const order = ["career", ...(friends.length ? ["waiting"] : []), ...(beside.length ? ["numbers"] : []), ...(hung ? ["jersey"] : []), ...(later ? ["later"] : []), "vote", ...(call ? ["after"] : [])] as (typeof step)[];
   const on = () => (haptic("medium"), setStep(order[order.indexOf(step) + 1]!));
   return createPortal(
     <div className="rebuild gmd cr-draft cr-bye" data-arcade={arcade} data-in={done && inn ? "1" : undefined} data-step={step} role="dialog" aria-modal="true" aria-label={step !== "vote" ? "Your career" : "The Hall of Fame vote"} style={{ "--cr-a": clean(colors.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
       {arcade && <ArcadePlace place="rafters" c={colors.c} c2={colors.c2} />}
-      <Figure player={p} colors={colors} shot="body" className="cr-bye-fig" />
+      {away && stills["later"] ? <img src={stills["later"]} alt="" className="cr-bye-fig cr-bye-still" /> : <Figure player={p} colors={colors} shot="body" className="cr-bye-fig" />}
       {step === "career" ? (
         <div className="cr-bye-text" key="career">
           <h1>
