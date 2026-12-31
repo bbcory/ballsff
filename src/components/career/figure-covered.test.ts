@@ -37,9 +37,8 @@ describe("a career player under another screen", () => {
     vi.unstubAllGlobals();
   }, 30_000);
 
-  it("is taken down under the City and stands still under the other full screens", () => {
+  it("stands still under the City and the other full screens", () => {
     const app = readFileSync(new URL("./career-app.tsx", import.meta.url), "utf8");
-    expect(app).toMatch(/<FiguresOff\.Provider value=\{[^}]*\|\| city \|\|/);
-    for (const cover of ["todo", "after", "night", "recap", "bye", "ride", "reading", "arriving"]) expect(app).toMatch(new RegExp(`<FiguresStill\\.Provider value=\\{[^}]*\\b${cover}\\b`));
+    for (const cover of ["city", "todo", "after", "night", "recap", "bye", "ride", "reading", "arriving"]) expect(app).toMatch(new RegExp(`<FiguresStill\\.Provider value=\\{[^}]*\\b${cover}\\b`));
   });
 });

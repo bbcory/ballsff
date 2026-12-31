@@ -501,9 +501,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </div>
       </header>
 
-      {/* (Battery and memory: over the City he is taken down; under any other full screen he stands still and is not drawn.) */}
-      <FiguresOff.Provider value={!!game || !!drill || city || todo?.kind === "drill" || todo?.kind === "combine"}>
-      <FiguresStill.Provider value={!!arcade && (!!todo || !!after || !!night || !!recap || !!bye || !!ride || reading || arriving)}>
+      {/* (Battery: under the City and any other full screen he stands still and is not drawn. Taking him down over the City made coming home a second slower and freed nothing one could measure.) */}
+      <FiguresOff.Provider value={!!game || !!drill || todo?.kind === "drill" || todo?.kind === "combine"}>
+      <FiguresStill.Provider value={!!arcade && (city || !!todo || !!after || !!night || !!recap || !!bye || !!ride || reading || arriving)}>
       <main key={view} className="rx-main">
         {view === "home" && arcade && (
           <ArcadeHome
