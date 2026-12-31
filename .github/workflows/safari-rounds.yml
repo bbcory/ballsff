@@ -16,7 +16,6 @@ jobs:
       matrix:
         include:
           - { kind: next9, version: dry, n: 2, sha: c75278b9c7ca31c0781a37fa899d3d6328156f4a, sha2: 080d13511e12d5980ed862e1153bf4f6fe9109d1 }
-          - { kind: kick, version: edges, n: 1, sha: c75278b9c7ca31c0781a37fa899d3d6328156f4a, sha2: 080d13511e12d5980ed862e1153bf4f6fe9109d1 }
     steps:
       - uses: actions/checkout@v4
         with:
