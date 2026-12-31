@@ -1,4 +1,5 @@
 /** Gameday's front screen: one card at a time, swiped like a console's. What you have saved, a game to play, your rank. */
+import { LoadingMark } from "@/components/loading";
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { HomeView } from "@/lib/gameday/core.server";
@@ -26,15 +27,42 @@ interface His {
 
 /** Both sports' careers, the last played first. Loaded only when somebody may open Career. */
 async function careers(): Promise<His[]> {
-  const [{ listCareers, loadCareer }, { slotParam }] = await Promise.all([import("@/lib/career/store"), import("@/components/career/use-career")]);
+  const [{ listCareers }, { slotParam }] = await Promise.all([import("@/lib/career/store"), import("@/lib/career/slots")]);
   const all: His[] = [];
   for (const sport of ["nfl", "nba"] as const)
     for (const card of await listCareers(sport)) if (card) all.push({ card, slot: slotParam(sport, card.slot), save: null });
   all.sort((a, b) => b.card.updated - a.card.updated);
-  // (Only the newest one is ever pictured.)
-  const [first] = all;
-  if (first) first.save = await loadCareer(first.card.sport, first.card.slot);
   return all;
+}
+
+/** Only the newest one is ever pictured, and his whole save comes after the cards are up: the screen doesn't wait for him. */
+async function pictured(all: His[]): Promise<His[] | null> {
+  const [first, ...rest] = all;
+  if (!first) return null;
+  const { loadCareer } = await import("@/lib/career/store");
+  return [{ ...first, save: await loadCareer(first.card.sport, first.card.slot) }, ...rest];
+}
+
+/** The doors before their saves are read: the page's own shape, never black with nothing said. */
+export function DoorsWaiting() {
+  return (
+    <>
+      <h1 className="sr-only">Gameday</h1>
+      <div className="rx-deck" role="status" aria-label="Loading Gameday">
+        <article className="rx-card" style={{ "--rx-a": "var(--surface-3)" } as CSSProperties}>
+          <div className="rx-card-art" aria-hidden>
+            <LoadingMark size={88} />
+          </div>
+          <div className="rx-card-text" aria-hidden>
+            <div className="mx-auto h-8 w-3/5 animate-pulse rounded-lg bg-foreground/15" />
+            <div className="mx-auto mb-4 mt-3 h-4 w-4/5 animate-pulse rounded bg-foreground/10" />
+            <div className="h-14 w-full animate-pulse rounded-2xl bg-foreground/10" />
+          </div>
+        </article>
+      </div>
+      <div className="rx-dots" aria-hidden />
+    </>
+  );
 }
 
 export type At = "home" | "franchise" | "career" | "gameday" | "you";
@@ -67,7 +95,11 @@ export function AppHome({ go, home, sport, onPlay, career }: { /** Whether this 
     if (!withCareer) return setHis(null);
     let gone = false;
     void careers().then(
-      (x) => !gone && setHis(x),
+      (x) => {
+        if (gone) return;
+        setHis(x);
+        void pictured(x).then((y) => !gone && y && setHis(y), () => undefined);
+      },
       () => !gone && setHis([]),
     );
     return () => void (gone = true);
@@ -229,7 +261,7 @@ export function AppHome({ go, home, sport, onPlay, career }: { /** Whether this 
     setAt(near);
   };
   useEffect(drift, [ready]);
-  if (!ready) return <div className="flex-1" />;
+  if (!ready) return arcade ? <DoorsWaiting /> : <div className="flex-1" />;
   return (
     <>
       <h1 className="sr-only">Gameday</h1>

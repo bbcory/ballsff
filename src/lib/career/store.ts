@@ -1,6 +1,7 @@
 /** Career mode — saves on the phone (their own device store, "bb-career"), three spots a sport. Browser only. */
 import type { CareerSave, CareerSport } from "./contract";
-import { SLOTS, type Kit } from "./core";
+import type { Kit } from "./core";
+import { SLOTS } from "./slots";
 
 export interface CareerCard {
   /** What is waiting, by id: the card counts only what is new since his last visit (lib/back-after.ts). */
