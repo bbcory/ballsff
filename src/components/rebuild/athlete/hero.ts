@@ -579,7 +579,7 @@ export interface HeroSpec {
   bust?: boolean;
   /** In pads. */
   football?: FootballKit;
-  /** One of the few the camera sits behind: his bare hands are drawn round (more triangles). */
+  /** One of the few the camera sits behind: in pads he wears the finest helmet. */
   near?: boolean;
 }
 /** Puts him on a skeleton. Returns his meshes (body, hair, lashes) and a way to throw him away. */
