@@ -5601,6 +5601,8 @@ export class Stage {
       // (What he was saying with his arms on his way back is over.)
       if (r.amble) r.quit();
     }
+    // (The Lot: whoever lost doesn't finish clapping or pointing in the middle of them first.)
+    if (end.clear) for (const m of men) { const r = this.rigs.get(m.id); if (r && m.side !== end.won && r.doing && !r.lying && !m.down) r.quit(0.12); }
     for (const t of twos) {
       const [a, b] = [this.rigs.get(t.a)!, this.rigs.get(t.b)!], [near, side] = DUO[t.id]!, T = (a.tall + b.tall) / 2;
       const wide = (id: string, r: Rig) => clamp((r.about(sim.byId.get(id)!).wt - 240) / 90, 0, 1) * 0.07;
@@ -5616,8 +5618,8 @@ export class Stage {
     // (The Lot: few men, so the picture is of all who come together, where they will stand; near, and beside the card once that is there.)
     if (end.clear) {
       if (this.ended !== end || !this.round.length) return null;
-      const card = document.querySelector(".after-side"), tall = this.rigs.get(end.hero)?.tall ?? 2.05;
-      return { ...shotRound(this.round, tall, this.camera.fov, this.camera.aspect, this.cam.side < 0 ? -1 : 1, this.swung, card ? 0.62 : 1), orbit: this.swung, ahead: 0, pan: 1, lift: 0, speed: 3.4 };
+      const card = document.querySelector<HTMLElement>(".after-side > div"), left = card ? Math.max(0.45, 1 - card.offsetWidth / this.w - 0.03) : 1, tall = this.rigs.get(end.hero)?.tall ?? 2.05;
+      return { ...shotRound(this.round, tall, this.camera.fov, this.camera.aspect, this.cam.side < 0 ? -1 : 1, this.swung, left), orbit: this.swung, ahead: 0, pan: 1, lift: 0, speed: 3.4 };
     }
     const r = this.sim === sim ? this.rigs.get(e.id) : undefined, [x, y] = r?.spot ?? [e.x, e.y];
     // (Closer and closer, and slower and slower.)
