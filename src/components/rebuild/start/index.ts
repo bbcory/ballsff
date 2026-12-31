@@ -12,7 +12,7 @@ import { mark, StartScene, type Lies, type StartInfo } from "./scene";
 
 export type { StartInfo, StartSide } from "./scene";
 /** The scene's off switch: false, and every door goes straight through, as before it. */
-export const START_SCENE = false;
+export const START_SCENE = true;
 /** Whether a door shows it: the switch, and the new look. */
 export const startShows = (on: boolean = START_SCENE, look: boolean = arcadeOn()): boolean => on && look;
 let up = false;
