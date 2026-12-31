@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { darkAt, FILLS, LEAVES, leavesAt, Leaving, LOOKS, nearAt } from "./leaves";
+import { darkAt, FILLS, LEAVES, leavesAt, Leaving, LOOKS, nearAt, PATIENCE, walksOff } from "./leaves";
 import type { Shot } from "./opening";
 
 describe("the walk off after his last home game", () => {
@@ -46,5 +46,17 @@ describe("the walk off after his last home game", () => {
     const n = run(() => null);
     for (let i = 0; i < 9; i++) expect(n.once(n.key)).toBe(false);
     expect(n.all().done).toBe(1);
+  });
+});
+
+describe("whether he walks off", () => {
+  const yes = { lastHome: true as const, arcade: true, seen: false, stood: true };
+  it("once, after his last home game, in the new look, with a field he stood on", () => {
+    expect(walksOff(yes)).toBe(true);
+    for (const o of [{ lastHome: undefined }, { arcade: false }, { seen: true }, { stood: false }]) expect(walksOff({ ...yes, ...o })).toBe(false);
+  });
+  it("where it can't be drawn the last card doesn't wait for ever, and never comes before the scene is over", () => {
+    expect(PATIENCE).toBeGreaterThan(LEAVES.all + 5);
+    expect(PATIENCE).toBeLessThan(20);
   });
 });

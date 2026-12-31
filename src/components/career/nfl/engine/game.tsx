@@ -58,7 +58,7 @@ import { small } from "@/components/rebuild/gameday/small";
 import { want } from "@/components/rebuild/athlete/packs";
 import { readFor, standsFor, saidTwice } from "@/components/rebuild/gameday/read-time";
 import { decided, gather, SEEN, seenFor, type LastWhistle } from "@/components/rebuild/gameday/last-whistle";
-import { STILL } from "@/components/rebuild/gameday/pregame/leaves";
+import { PATIENCE, STILL, walksOff } from "@/components/rebuild/gameday/pregame/leaves";
 
 const asTeam = (s: Side): Team => ({ name: s.name, nick: s.name, ab: s.ab, c: s.c, c2: s.c2 }) as unknown as Team;
 const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" : "4th");
@@ -319,8 +319,9 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     setKicks(seen);
     if (!b) {
       final.current = sess.result();
+      if (!end || !sess.arcade) return toEnd();
       setBeat(null);
-      setStage(end && sess.arcade ? "kick" : "final");
+      setStage("kick");
     } else {
       setBeat(b);
       if (end && sess.arcade) setStage("kick");
@@ -367,14 +368,39 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   };
   /** His last home game (ask.lastHome): the walk off, once, before the last card. (A thumb still tapping from the play doesn't skip it.) */
   const [leaves, setLeaves] = useState<{ at: number; done: () => void } | undefined>();
+  /** The last down of his that was on the field: the game may end on a kick, with none up. */
+  const stood = useRef<Beat | null>(null);
+  if (beat?.down) stood.current = beat;
+  /** It is over with no down on the field (a kick was the last of it, or he was off it): his last home game has its walk off all the same. */
+  const toEnd = () => {
+    if (walksOff({ lastHome: ask.lastHome, arcade: arcadeOn(), seen: !!leaves, stood: !!stood.current })) {
+      setBeat(stood.current);
+      setField(null);
+      return card();
+    }
+    setBeat(null);
+    setStage("final");
+  };
   const card = () => {
-    if (ask.lastHome && arcadeOn() && !leaves) {
+    if (walksOff({ lastHome: ask.lastHome, arcade: arcadeOn(), seen: !!leaves, stood: true })) {
       setLeaves({ at: performance.now(), done: () => (setBeat(null), setStage((s) => (s === "walk" ? "final" : s))) });
       return setStage("walk");
     }
     setBeat(null);
     setStage("final");
   };
+  // (The walk off says itself when it has been seen; where it can't be drawn nothing would.)
+  useEffect(() => {
+    if (stage !== "walk") return;
+    let gone = 0, was = performance.now();
+    const t = setInterval(() => {
+      const now = performance.now();
+      if (!isPaused()) gone += Math.min(0.5, (now - was) / 1000);
+      was = now;
+      if (gone >= PATIENCE) leaves?.done();
+    }, 250);
+    return () => clearInterval(t);
+  }, [stage, leaves]);
   useEffect(() => {
     if (stage !== "end" || !last) return;
     const all = seenFor(last, onD ? "d" : "o");
@@ -673,7 +699,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
           if (rest.length) setKicks(rest);
           else if (mine1) setStage("mykick");
           else if (beat) goOn(beat);
-          else setStage("final");
+          else toEnd();
         }} />
       </Screen>
     );

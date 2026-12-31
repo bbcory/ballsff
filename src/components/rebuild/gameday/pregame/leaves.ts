@@ -9,6 +9,10 @@ import { Opening, type Cue, type Shot } from "./opening";
 export const LEAVES = { all: 5.9, stop: 1.9, round: 2.45, back: 3.9, on: 4.35 } as const;
 /** A tap this soon after it began (ms) was still meant for what was there before. */
 export const STILL = 600;
+/** No picture of it by then (a phone that can't draw the field, or one still loading it): the last card comes all the same. Seconds, not counting a pause. */
+export const PATIENCE = 14;
+/** Does he walk off now? Once, after his last home game, new look; and only with a field of his to walk on. */
+export const walksOff = (o: { lastHome?: true | undefined; arcade: boolean; seen: boolean; stood: boolean }): boolean => !!o.lastHome && o.arcade && !o.seen && o.stood;
 const smooth = (u: number) => {
   const k = Math.max(0, Math.min(1, u));
   return k * k * (3 - 2 * k);
