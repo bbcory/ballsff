@@ -5,6 +5,7 @@
 import { aiDepth, youthWord } from "@/lib/rebuild/youth";
 import { rosterOf } from "@/lib/rebuild/season";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { KICK_BLOCKS } from "@/lib/rebuild/kick-block";
 import { startSeasonGoals } from "@/lib/rebuild/owner";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -116,6 +117,7 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
         for (let t = 0; t < save.teams.length; t++) if (t !== save.team) save.depth[t] = aiDepth(save, t, rosterOf(save, t));
       }
       if (arcadeOn()) {
+        if (KICK_BLOCKS.on) save.blk = 1;
         save.goals2 = 1;
         startSeasonGoals(save);
       }

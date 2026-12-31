@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { RETURN_HAND, ReturnRun, runBack, type ReturnAsk, type ThumbKind } from "./return-hand";
+
+const ask = (kind: "ko" | "punt", seed: number): ReturnAsk => ({ kind, seed, toGoal: kind === "ko" ? 97 : 72, spd: 91, agi: 88 });
+const mean = (kind: "ko" | "punt", thumb: ThumbKind, n = 1500) => { const r = Array.from({ length: n }, (_, i) => runBack(ask(kind, i + 1), thumb)); return { y: r.reduce((s, x) => s + x.yards, 0) / n, td: r.filter((x) => x.td).length / n }; };
+describe("a kick run back by hand, the rule", { timeout: 120_000 }, () => {
+  it("is off", () => expect(RETURN_HAND.on).toBe(false));
+  it("the same seed and the same thumb: the same run", () => {
+    for (let s = 1; s < 30; s++) expect(runBack(ask("ko", s), "good")).toEqual(runBack(ask("ko", s), "good"));
+  });
+  it("always ends, nobody leaves the field, and standing still gets him caught", () => {
+    for (let s = 1; s < 60; s++) for (const kind of ["ko", "punt"] as const) {
+      const run = new ReturnRun(ask(kind, s));
+      for (let i = 0; i < 1200 && !run.over; i++) {
+        run.step({ x: 0, y: 0 });
+        for (const m of [run.man, ...run.cover]) expect(m.x >= 0.3 && m.x <= 39.7).toBe(true);
+      }
+      expect(run.over).not.toBeNull();
+      expect(run.over!.td).toBe(false);
+    }
+  });
+  it("a better thumb gets farther, an ordinary one about as far as the league, and all the way stays rare", () => {
+    for (const [kind, lo, hi, most] of [["ko", 20, 25, 0.02], ["punt", 9, 13, 0.03]] as const) {
+      const [a, b, c] = [mean(kind, "ordinary"), mean(kind, "good"), mean(kind, "best")];
+      expect(a.y).toBeGreaterThan(lo), expect(a.y).toBeLessThan(hi);
+      expect(b.y).toBeGreaterThan(a.y), expect(c.y).toBeGreaterThan(b.y);
+      expect(a.td).toBeLessThan(most);
+    }
+  });
+});

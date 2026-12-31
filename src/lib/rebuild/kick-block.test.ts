@@ -10,17 +10,20 @@ const share = (ask: BlockAsk) => {
 };
 
 describe("blocked kicks", () => {
-  it("are off until the game asks for them", () => {
-    expect(KICK_BLOCKS.on).toBe(false);
+  afterEach(() => void (KICK_BLOCKS.on = true));
+  it("switched off there are none at all", () => {
+    KICK_BLOCKS.on = false;
     for (let s = 0; s < 2000; s++) expect(blockedBy({ kind: "fg", badSnap: true, late: 1 }, s, LINE)).toBeNull();
   });
 
   describe("switched on", () => {
     beforeEach(() => void (KICK_BLOCKS.on = true));
-    afterEach(() => void (KICK_BLOCKS.on = false));
 
-    it("are about 2 in 100 at the posts and well under 1 in 100 punts", () => {
-      for (const kind of ["fg", "xp"] as const) expect(Math.abs(share({ kind }) - 0.02)).toBeLessThan(0.003);
+    it("are about 2 in 100 field goals and well under 1 in 100 extra points and punts", () => {
+      expect(Math.abs(share({ kind: "fg" }) - 0.02)).toBeLessThan(0.003);
+      // (The league: about 1 in 100. Never more here, whatever he does with it.)
+      for (const ask of [{ kind: "xp" }, { kind: "xp", badSnap: true, late: 99 }] as const) expect(blockChance(ask)).toBe(BLOCK.extra);
+      expect(BLOCK.extra).toBeLessThan(0.01);
       const punts = share({ kind: "punt" });
       expect(punts).toBeGreaterThan(0.003);
       expect(punts).toBeLessThan(0.007);
@@ -28,7 +31,7 @@ describe("blocked kicks", () => {
     });
 
     it("come more often after a bad snap and when he is late, not when he is early or a hair late", () => {
-      for (const kind of ["fg", "xp", "punt"] as const) {
+      for (const kind of ["fg", "punt"] as const) {
         const clean = blockChance({ kind });
         expect(blockChance({ kind, badSnap: true })).toBeGreaterThan(clean * 3);
         expect(blockChance({ kind, late: FEEL.worst })).toBeGreaterThan(clean * 3);

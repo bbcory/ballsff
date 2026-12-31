@@ -16,7 +16,7 @@ import { FIELD_WAIT, FieldComing, KickByHand } from "./kick-by-hand";
 import { BLOCK_CUT, blockedCam, kickCam, type KickShot } from "./kick-cam";
 import { hushKick, kickHeard, kickSounds } from "./audio/kicks";
 import { kickSet, type KickSet } from "./kick-set";
-import { HOLDER_FACES, holderSpot, kickerSpot } from "./kick-team";
+import { HAS_IT, HOLDER_FACES, PICKED_AT, holderSpot, kickerSpot } from "./kick-team";
 import { kickUnit } from "./kick-unit";
 import { want } from "@/components/rebuild/athlete/packs";
 import { pullClock } from "./pull-clock";
@@ -249,7 +249,7 @@ function Meter({
           f.t += dt;
           if (f === mine && f.t > 0.22 && !sung) (sung = true), kickSounds({ hang: 0, end: "blocked", home: true });
           if (f === mine && f.t > 0.22 + BLOCK_CUT && !called && (called = true)) setCall("BLOCKED!"), st.gladFor("d"), team && st.kickDone(false, !xp);
-          if (f === mine && f.t > 2.4 && !f.sent) (f.sent = true), done.current(f.k, punting ? wayRef.current : undefined);
+          if (f === mine && f.t > 0.22 + PICKED_AT + HAS_IT && !f.sent) (f.sent = true), done.current(f.k, punting ? wayRef.current : undefined);
         } else if (f && !waits) {
           const was = f.t;
           f.t += dt;
