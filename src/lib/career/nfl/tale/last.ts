@@ -189,7 +189,7 @@ export const LAST: Moment[] = [
   }),
   // (Today's "nfl.pro.last-home-game", on the day it belongs to. In a career of the league story that one stays quiet: aside.ts.)
   scene("sign", {
-    when: "before-game", place: "tunnel", title: "The last one at home", if: all(told, lastHome, fit),
+    when: "before-game", place: "tunnel", title: "The sign", if: all(told, lastHome, fit),
     lines: [
       see("Nobody announced anything, but the crowd knows. They're quieter than usual, and everybody's watching you warm up."),
       parent("I brought the sign I made for your first game. I got shy back then and never held it up. Well, I'm holding it up today."),
