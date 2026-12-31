@@ -310,7 +310,7 @@ export function KickMeter({
           <span className="animate-in zoom-in-75 fade-in rounded-2xl bg-background/85 px-5 py-2 font-display text-4xl duration-200">{call}</span>
         </div>
       )}
-      {byHand && step !== "done" && <KickByHand title={title ?? (kind === "punt" ? "Punt" : xp ? "Extra point" : `${dist}-yard field goal`)} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} choices={kind === "punt" ? PUNTS : undefined} choice={way} onChoose={(c) => setWay(c as PuntKind)} />}
+      {byHand && step !== "done" && <KickByHand kind={kind === "punt" ? "punt" : xp ? "xp" : "fg"} title={title ?? (kind === "punt" ? "Punt" : xp ? "Extra point" : `${dist}-yard field goal`)} onWindup={() => (wound.current = true)} onKick={release} onSim={simIt} choices={kind === "punt" ? PUNTS : undefined} choice={way} onChoose={(c) => setWay(c as PuntKind)} />}
       <div className={`${byHand ? "hidden " : ""}relative w-full rounded-2xl border border-border ${wide ? "max-w-[320px] p-3" : "max-w-sm p-4"} transition-opacity duration-300 ${has3d ? "bg-background/85 backdrop-blur-md" : "bg-background"} ${step === "done" && has3d ? "pointer-events-none opacity-0" : ""}`}>
         <div className="flex items-baseline justify-between">
           <div className="font-display text-2xl">{kind === "fg" ? `${dist}-yard field goal` : kind === "onside" ? "Onside kick" : "Punt"}</div>
