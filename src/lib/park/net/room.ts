@@ -87,6 +87,8 @@ export interface Go {
    * run this is). The room only carries them.
    */
   run?: number[];
+  /** Every phone playing said it plays by the new passing rule (PASS goes where the stick points). Left out: the old rule. */
+  pass?: 1;
 }
 /** How a finished game ended, as the maker's phone says it, for a phone that was away at the end. */
 export interface Ended {
@@ -248,6 +250,8 @@ export class ParkRoom {
   private went = "";
   /** Taken out by the leader: not let back in. On the one taken out, `out`. */
   private readonly removed = new Set<string>();
+  /** Whose phone says its game knows the new passing rule (said on every hello). */
+  private readonly passers = new Set<string>();
   private out = false;
   /** How many more times it is asked: a "no" (that team is full) is not kept waiting to come true much later. */
   private wishLeft = 0;
@@ -399,6 +403,8 @@ export class ParkRoom {
       id: this.me.id,
       n: this.me.name,
       r: this.me.ready ? 1 : 0,
+      // (This phone's game knows the new passing rule. An older app says nothing, and then nobody plays by it.)
+      q: 1,
       ...(this.mine ? { c: this.mine.tag } : {}),
       ...(this.me.outfit ? { o: this.me.outfit } : {}),
       ...(this.wish !== null ? { s: this.wish } : {}),
@@ -602,6 +608,7 @@ export class ParkRoom {
       ...(away.length ? { away } : {}),
       ...(run && cleanRun(run) ? { run: [...run] } : {}),
     };
+    if ([...this.go.ids, ...away].every((id) => id === this.me.id || this.passers.has(id))) this.go.pass = 1;
     this.lastGo = this.go;
     this.madeBy = this.me.id;
     this.goSaid = 0;
@@ -693,6 +700,8 @@ export class ParkRoom {
       this.heard.set(id, this.now);
       if (!this.leader || this.at !== "in" || this.removed.has(id)) return;
       const ready = m["r"] === 1;
+      if (m["q"] === 1) this.passers.add(id);
+      else this.passers.delete(id);
       const outfit = cleanOutfit(m["o"]);
       const has = this.members.find((x) => x.id === id);
       const wish = m["s"] === 0 || m["s"] === 1 ? m["s"] : null;
@@ -841,6 +850,7 @@ export class ParkRoom {
             foe: gf,
             ...(away ? { away: away as string[] } : {}),
             ...(run ? { run } : {}),
+            ...(g["pass"] === 1 ? { pass: 1 as const } : {}),
           };
       }
     }

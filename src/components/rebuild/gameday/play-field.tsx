@@ -1341,7 +1341,7 @@ export function PlayField({
     else if (s.phase === "run") touch.current = { kind: "steer", id: e.pointerId, at: now, x: px, y: py };
   };
   /** He is the passer and the picture is halved for his thumbs. */
-  const halved = (s: PlaySim) => THUMBS.halves && s.arc && cb.current.side === "o" && !cb.current.human && !cb.current.pair && (!cb.current.career || cb.current.career.job === "qb") && !inDuel(s);
+  const halved = (s: PlaySim) => THUMBS.halves && s.arc && cb.current.side === "o" && !cb.current.pair && (!cb.current.career || cb.current.career.job === "qb") && !inDuel(s);
   /** His left thumb, wherever it is: the stick moves with it. */
   const walked = (dx: number, dy: number) => {
     const s = simRef.current;

@@ -11,6 +11,8 @@ import type { BoardView, HomeView, RoomView } from "./core.server";
 
 const sportZ = z.enum(["nfl", "nba"]);
 const teamZ = z.number().int().min(0).max(39);
+/** What the app can do (core.server `Can`): an older app sends nothing. */
+const canZ = z.array(z.string().max(20)).max(5).optional();
 const idZ = z.string().uuid();
 const codeZ = z.string().trim().min(4).max(12);
 const scoreZ = z.tuple([z.number().int().min(0).max(400), z.number().int().min(0).max(400)]);
@@ -56,20 +58,20 @@ export const gamedayBoard = createServerFn({ method: "GET" })
 
 export const gamedayFind = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ sport: sportZ, mode: z.enum(["ranked", "casual"]), team: teamZ }).parse(d))
+  .inputValidator((d: unknown) => z.object({ sport: sportZ, mode: z.enum(["ranked", "casual"]), team: teamZ, can: canZ }).parse(d))
   .handler(async ({ data, context }): Promise<RoomView> => {
     const { db, core } = await open();
     await mustMake(db, context.userId);
-    return core.find(context.userId, data.sport, data.mode, data.team);
+    return core.find(context.userId, data.sport, data.mode, data.team, data.can);
   });
 export const gamedayMake = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ sport: sportZ, team: teamZ }).parse(d))
+  .inputValidator((d: unknown) => z.object({ sport: sportZ, team: teamZ, can: canZ }).parse(d))
   .handler(async ({ data, context }): Promise<RoomView> => {
     const { db, core } = await open();
     await mustMake(db, context.userId);
     await slow(`gd-room:${context.userId}`, 3600, 40);
-    return core.make(context.userId, data.sport, data.team);
+    return core.make(context.userId, data.sport, data.team, data.can);
   });
 export const gamedayPeek = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -80,10 +82,10 @@ export const gamedayPeek = createServerFn({ method: "GET" })
   });
 export const gamedayJoin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ code: codeZ, team: teamZ }).parse(d))
+  .inputValidator((d: unknown) => z.object({ code: codeZ, team: teamZ, can: canZ }).parse(d))
   .handler(async ({ data, context }): Promise<RoomView> => {
     await slow(`gd-code:${context.userId}`, 600, 40);
-    return (await open()).core.join(context.userId, data.code, data.team);
+    return (await open()).core.join(context.userId, data.code, data.team, data.can);
   });
 export const gamedaySettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

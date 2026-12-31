@@ -1051,3 +1051,27 @@ describe("friends in the Old Gym, in the room", () => {
     expect(b.state().go?.run).toBeUndefined();
   });
 });
+
+describe("the passing word", () => {
+  it("is in the start only when every phone playing said it, and reaches them all", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    const b = t.open(1, "B", false);
+    t.run(3);
+    expect(a.start(77)?.pass).toBe(1);
+    t.run(1);
+    expect(b.state().go?.pass).toBe(1);
+  });
+  it("an older app says nothing: everybody plays the old way", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    // A phone that joins with an old app: the same hello, without the word.
+    const wire = t.line.wire(1);
+    wire.join(roomChannel("HOOPS"), () => undefined);
+    wire.send(roomChannel("HOOPS"), { y: "H", id: "old", n: "Old", r: 1 });
+    t.run(1);
+    const go = a.start(77)!;
+    expect(go.ids).toEqual(["id0", "old"]);
+    expect(go.pass).toBeUndefined();
+  });
+});
