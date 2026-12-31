@@ -258,7 +258,9 @@ async function ready(id: Id | "coral" | null) {
   (stats["built"] ??= [] as unknown[]) && (stats["built"] as unknown[]).push([id, Math.round(performance.now() - t), pieces.sort((a, b) => b[1] - a[1]).slice(0, 8)]);
 }
 async function other(id: Id, rest: () => Promise<void>, pieces: [string, number][]) {
-  const s = await stand(id, document.title === "done" ? rest : undefined);
+  // (Behind the cover too it lets go between its parts, in large pieces: in one go, the page stood still 5 s on a start on Hoops or Gym Street.)
+  const early = sliced(220);
+  const s = await stand(id, () => (document.title === "done" ? rest() : early()));
   await rest();
   const c0 = performance.now();
   await shadersOf(r, picture?.target ?? null, s.scene, cam, s.scene, !night);

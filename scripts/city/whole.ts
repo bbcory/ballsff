@@ -81,7 +81,10 @@ export async function wholes(group: THREE.Object3D, keep: (o: { dispose(): void 
   const inParked = (b: B6) => stands.findIndex((p) => mid(b, 0) > p[0] - 1 && mid(b, 0) < p[1] + 1 && mid(b, 4) > p[4] - 1 && mid(b, 4) < p[5] + 1 && (b[3] - b[2] > 0.3 || b[2] > 0.5) && b[2] < OVER && across(b) < 16);
   const of_ = box.map(inParked);
   const order = box.map((_, i) => i).filter((i) => of_[i]! < 0 && small(box[i]!)).sort((i, j) => size(box[j]!) - size(box[i]!));
+  // (Both joinings below are long: a pause every so many shapes. Nothing reads the numbers before the end.)
+  let did = 0;
   for (const i of order) {
+    if (!(++did & 63)) await rest();
     const b = box[i]!, seen = new Set<number>();
     for (let x = Math.floor((b[0] - 0.1) / CELL); x <= Math.floor((b[1] + 0.1) / CELL); x++)
       for (let z = Math.floor((b[4] - 0.1) / CELL); z <= Math.floor((b[5] + 0.1) / CELL); z++) {
@@ -112,12 +115,14 @@ export async function wholes(group: THREE.Object3D, keep: (o: { dispose(): void 
   const up_ = box.map((_, i) => i).filter((i) => box[i]![2] >= HANGS && across(box[i]!) <= CROWN && !((num.get(root(up, i)) ?? 0) && whole[root(up, i)]![2] < 3));
   for (const p of poles) {
     const n = num.get(p)!, on: B6[] = [whole[p]!], mine = new Set<number>();
-    for (let k = 0; k < on.length; k++)
+    for (let k = 0; k < on.length; k++) {
+      if (!(++did & 7)) await rest();
       for (const i of up_) if (!mine.has(i) && !hangs.has(i) && touch(on[k]!, box[i]!, k ? 0.1 : 0.5)) {
         mine.add(i);
         // (From something narrow it goes on, a lamp's arm to its head; a crown takes nothing along.)
         if (across(box[i]!) <= 6 && Math.abs(mid(box[i]!, 0) - mid(whole[p]!, 0)) < 7 && Math.abs(mid(box[i]!, 4) - mid(whole[p]!, 4)) < 7) on.push(box[i]!);
       }
+    }
     for (const i of mine) hangs.set(i, n);
   }
   for (const { g, of, from } of all) {
