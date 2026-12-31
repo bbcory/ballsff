@@ -8,7 +8,8 @@
  * against the man covering him, the back against the run defense. Numbers are
  * tuned so league-wide results land on real NFL averages (see realism.ts).
  */
-import { kicksNow, spikesAfter, takesTimeout } from "./coach-clock";
+import type { DefStyle } from "./play/style";
+import { goesForTwo, kicksNow, spikesAfter, takesTimeout, TWO_GOOD } from "./coach-clock";
 import { BLOCK, blockedBy, KICK_BLOCKS } from "./kick-block";
 import { mixSeed, type Rng } from "../games/rng";
 import type { Lineup } from "./depth";
@@ -232,7 +233,9 @@ export type FourthCall = "go" | "fg" | "punt";
 
 export interface Question {
   /** "xp" and "fg" (an extra point; a field goal as the half runs out) are only asked with `hand` on (career/nfl/engine/my-kick.ts). "kick" = a kickoff by the side being asked, late and behind: kick deep or try the onside kick (Jump In only; live.ts asks). */
-  kind: "off" | "def" | "fourth" | "kick" | "xp" | "fg";
+  kind: "off" | "def" | "fourth" | "kick" | "xp" | "fg" | "two";
+  /** The one down for two points (`tries`). "two" itself asks which: "kick", "go", or nothing for the coach. */
+  two?: true;
   /** The side being asked (the user's side). */
   side: 0 | 1;
   q: number;
@@ -257,6 +260,11 @@ export type Answer = string;
 export interface SimOptions {
   /** Both coaches know the clock at the end of a half (coach-clock.ts). Left out: as before. */
   wise?: boolean | undefined;
+  /** How each defense plays, home and away (play/style.ts). Left out: as before. */
+  styles?: [DefStyle, DefStyle] | undefined;
+  /** Two-point tries by the coach's card, without dice (coach-clock.ts). And the side whose person chooses, and plays it, after his own offense's touchdown. */
+  card?: boolean | undefined;
+  tries?: 0 | 1 | undefined;
   /** The side whose passer calls timeouts and spikes himself (two-minute.tsx). Only with `wise`. */
   calls?: 0 | 1 | undefined;
   /** Keep the play-by-play list (the user's games; other games skip it to stay small). */
@@ -428,6 +436,9 @@ const fieldOf = (l: Lineup): (Player | undefined)[] => [l.QB, ...l.RB, ...l.WR, 
 
 // ---------------------------------------------------------------- engine
 
+/** (The scheme's lean to man is in `man` already: here it counts half as much again.) */
+const manOf = (man: number, st: DefStyle | undefined) => (st ? clamp(man * Math.sqrt(st.man / st.zone), 0.12, 0.78) : man);
+
 class Game {
   rng: Rng;
   L: [Lineup, Lineup];
@@ -463,6 +474,9 @@ class Game {
   pendingKick: 0 | 1 | null = null;
   /** An extra point that is waiting for the one who kicks it. */
   pendingTry: 0 | 1 | null = null;
+  /** One or two points is being asked, and the one down for two. */
+  pendingTwo: 0 | 1 | null = null;
+  private twoDown: 0 | 1 | null = null;
   /** Calls in force for the current snap. */
   offPlay: OffPlay | null = null;
   defPlay: DefPlay | null = null;
@@ -649,6 +663,16 @@ class Game {
   advance(): boolean {
     this.start();
     while (!this.over && !this.waiting && this.steps++ < 600) {
+      if (this.pendingTwo !== null) {
+        const k = this.pendingTwo;
+        this.pendingTwo = null;
+        this.oneOrTwo(k);
+        continue;
+      }
+      if (this.twoDown !== null) {
+        this.playTwo(this.twoDown);
+        continue;
+      }
       if (this.pendingTry !== null) {
         const k = this.pendingTry;
         this.pendingTry = null;
@@ -682,7 +706,7 @@ class Game {
   ask(kind: Question["kind"], side: 0 | 1): Answer | null | "wait" {
     if (!this.opts.ask) return null;
     if (kind in this.given) return this.given[kind] ?? null;
-    const q: Question = { kind, side, q: this.q, clock: Math.round(this.clock), down: this.down, togo: this.togo, yl: Math.round(this.yl), score: [...this.score] as [number, number], off: this.off, to: this.timeouts[side], half: Math.round(this.halfLeft) };
+    const q: Question = { kind, side, q: this.q, clock: Math.round(this.clock), down: this.down, togo: this.togo, yl: Math.round(this.yl), score: [...this.score] as [number, number], off: this.off, ...(this.twoDown !== null ? { two: true as const } : {}), to: this.timeouts[side], half: Math.round(this.halfLeft) };
     if (kind === "off" && this.shown) q.look = this.shown;
     const a = this.opts.ask(q);
     if (a === undefined) {
@@ -1051,6 +1075,8 @@ class Game {
     const long = togo >= 7;
     let blitz = down === 3 ? (long ? 0.26 : 0.16) : down === 2 && long ? 0.15 : 0.1;
     blitz += book(cd, "def", 2) * 0.006 + (plan ? plan.blitz * 0.12 : 0);
+    const st = this.opts.styles?.[this.d];
+    if (st) blitz *= st.blitz;
     const box = clamp((togo <= 2 ? 0.3 : down === 1 ? 0.12 : 0.06) + book(cd, "def", 0) * 0.003, 0.02, 0.45);
     const mobile = A(this.L[this.off].QB, "spd") >= 85;
     let spy = mobile ? 0.12 : 0.01;
@@ -1060,7 +1086,7 @@ class Game {
     const x = this.rng.next();
     const pres: Pressure = x < blitz ? "blitz" : x < blitz + spy ? "spy" : x < blitz + spy + box ? "box" : "four";
     const y = this.rng.next();
-    const cov: Coverage = y < deep ? "deep" : this.rng.next() < (cd.man ?? 0.4) ? "man" : "zone";
+    const cov: Coverage = y < deep * (st?.deep ?? 1) ? "deep" : this.rng.next() < manOf(cd.man ?? 0.4, st) ? "man" : "zone";
     // Double the receiver the offense keeps feeding (smart coordinators catch on sooner).
     const feat = this.cOff?.plan?.feature[0];
     let dbl: string | undefined;
@@ -1581,14 +1607,52 @@ class Game {
   touchdown(side: 0 | 1, _ball: Player | null, _qb: Player | null) {
     this.addPoints(side, 6);
     this.off = side;
+    this.ran = null;
+    this.spikeNext = false;
     // Extra point or two.
     const lead = this.score[side] - this.score[side === 0 ? 1 : 0];
+    if (this.opts.card) return this.oneOrTwo(side);
     const goTwo = (this.late && [-2, -5, -10, 1, 5, -9, -16].includes(lead)) || (this.q >= 3 && lead === -2) || this.rng.next() < 0.035;
     if (goTwo) {
       const ok = this.rng.next() < 0.47;
       if (ok) this.addPoints(side, 2);
       this.log(ok ? "two" : "twox", 0, `Two-point try ${ok ? "is GOOD" : "fails"}`, { s: [...this.score] as [number, number] });
     } else return this.extraPoint(side);
+    this.afterTry(side);
+  }
+
+  /** By the card (coach-clock.ts), or as the person says. Nobody is asked once the game is won with no time left. */
+  private oneOrTwo(side: 0 | 1) {
+    const lead = this.score[side] - this.score[side === 0 ? 1 : 0], his = this.opts.tries === side && side === this.snapOff && !(this.clock <= 0 && this.late && lead > 0);
+    const a = his ? this.ask("two", side) : null;
+    if (a === "wait") {
+      this.pendingTwo = side;
+      return;
+    }
+    delete this.given.two;
+    if (a === "go") {
+      // (From the five, as online: play/match.ts TRY_AT.)
+      this.twoDown = side;
+      [this.yl, this.down, this.togo] = [95, 1, 5];
+      return;
+    }
+    if (a === "kick" || !goesForTwo(lead, this.q, this.clock)) return this.extraPoint(side);
+    this.twoOver(side, this.rng.next() < TWO_GOOD);
+  }
+  /** The one down for two: played by the person, or by his coach. */
+  private playTwo(side: 0 | 1) {
+    const a = this.ask("off", side);
+    if (a === "wait") return;
+    this.given = {};
+    this.twoDown = null;
+    const j = parsePlayed(a);
+    if (!j) return this.twoOver(side, this.rng.next() < TWO_GOOD);
+    if (j.k === "int" && (j.ret ?? 0) >= 100) this.addPoints(side === 0 ? 1 : 0, 2);
+    this.twoOver(side, (j.k === "run" || j.k === "pass") && (!!j.td || j.y >= 5));
+  }
+  private twoOver(side: 0 | 1, ok: boolean) {
+    if (ok) this.addPoints(side, 2);
+    this.log(ok ? "two" : "twox", 0, `Two-point try ${ok ? "is GOOD" : "fails"}`, { s: [...this.score] as [number, number] });
     this.afterTry(side);
   }
 
