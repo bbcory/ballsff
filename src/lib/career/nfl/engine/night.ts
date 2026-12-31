@@ -5,6 +5,7 @@
  */
 import { dropKept, readKept, writeKept } from "../../kept-night";
 import type { GameAsk } from "../../contract";
+import type { Wet } from "@/lib/rebuild/play/weather";
 import type { KeptDown, Press } from "./session";
 
 const KEY = "bb-career-night-nfl";
@@ -25,6 +26,8 @@ export interface Night {
   wise?: boolean;
   /** Shared tackles count (down.ts SHARED). Missing: begun before that. */
   shared?: boolean;
+  /** Rain or snow, and cuts are slippery (rebuild/play/weather.ts). Missing: begun before that, or a dry field. */
+  wet?: Wet;
   downs: KeptDown[];
   /** Called since the last of them: a timeout, a spike. */
   pre?: Press[];

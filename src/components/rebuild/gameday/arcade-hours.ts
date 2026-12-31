@@ -1,12 +1,14 @@
 /**
  * Arcade football: what time it is, what the weather looks like, and what makes one home field different from another. Pure
- * (no three.js), so it can be tested. Looks only: nothing here is known to the play.
+ * (no three.js), so it can be tested. Looks only: what rain and snow do to the play is lib/rebuild/play/weather.ts.
  *
  * Both are worked out from the two teams' names, so a game keeps its evening from kick-off to the end and two phones playing
  * each other see the same one.
  */
+import { hash, type HourId } from "@/lib/rebuild/play/weather";
+
 type RGB = readonly [number, number, number];
-export type HourId = "golden" | "dusk" | "night" | "overcast" | "rain" | "snow";
+export { type HourId, hourOf } from "@/lib/rebuild/play/weather";
 
 export interface Hour {
   id: HourId;
@@ -189,28 +191,6 @@ export const HOURS: Record<HourId, Hour> = {
     finish: { dark: [0.86, 0.93, 1.22], contrast: 0.36, color: 1.06 },
   },
 };
-
-const hash = (s: string) => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  h = Math.imul(h ^ (h >>> 15), 2246822519);
-  h = Math.imul(h ^ (h >>> 13), 3266489917);
-  return (h ^ (h >>> 16)) >>> 0;
-};
-/** Mostly nights and evenings, when the lights are the show; now and then weather. */
-const OFTEN: readonly (readonly [HourId, number])[] = [
-  ["night", 34],
-  ["dusk", 26],
-  ["golden", 16],
-  ["rain", 9],
-  ["snow", 7],
-  ["overcast", 8],
-];
-export function hourOf(a: string, b: string): HourId {
-  let n = hash([a, b].sort().join("|")) % 100;
-  for (const [id, k] of OFTEN) if ((n -= k) < 0) return id;
-  return "night";
-}
 
 /** One team's own place. */
 export interface Home {
