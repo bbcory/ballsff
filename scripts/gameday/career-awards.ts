@@ -12,6 +12,8 @@ import { LEVELS } from "@/lib/career/nfl/engine/me";
 import { openSession } from "@/lib/career/nfl/engine/open";
 import { makeRng } from "@/lib/games/rng";
 import { thumbDown } from "./thumbs";
+// WINDOWS=1: his short throws judged as in me.ts WINDOWS, still off in the game. BACKERS=0: linebacker and safety without their bonuses.
+{ const me = await import("@/lib/career/nfl/engine/me"); if (process.env["WINDOWS"]) me.WINDOWS.on = true; if (process.env["BACKERS"] === "0") me.BACKERS.on = false; if (process.env["CATCHERS"] === "0") me.CATCHERS.on = false; }
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [pos = "QB", th0 = "0.55", first = "0", many = "1", every = "4"] = process.argv.slice(2), TH = Number(th0), T0 = Date.now(), LIMIT = Number(process.env["SECS"] ?? 1500) * 1000;
 if (process.env["OFF"]) LEVELS.on = false;

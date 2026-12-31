@@ -16,7 +16,10 @@ export const RATED = new Set<string>(["RB", "WR", "TE"]);
 /**
  * Is he rated? The positions above, and a corner of the builder since Dec 28, 2026 (`worth`): finished, he was hardly more than a rookie. A corner made before is as he was.
  */
-export const ratedAt = (pos: string, me?: Player & { worth?: number }): boolean => RATED.has(pos) || (pos === "CB" && me?.worth !== undefined);
+export const ratedAt = (pos: string, me?: Player & { worth?: number; solid?: boolean }): boolean => RATED.has(pos) || (pos === "CB" && me?.worth !== undefined) || ((pos === "LB" || pos === "S") && !!me?.solid);
+/** A linebacker or a safety of the builder in new games (`solid`, Dec 31, 2026): the whole of it, but only this share of a linebacker's way through a block and of a safety's hands on the ball. In full it was 24 tackles for loss and 14 interceptions a season. */
+export const SOLID = { shed: 0.5, ball: 0.5 };
+const some = (p: Player & { solid?: boolean }, key: AttrKey): number => (!p.solid ? 1 : p.p === "S" && key === "bsk" ? SOLID.ball : p.p === "LB" && (key === "rsh" || key === "str" || key === "bli") ? SOLID.shed : 1);
 
 /**
  * A takeover: the ratings it is named after count this many points higher while it is on. (Only here, on top of what the game's own formulas and his
@@ -121,7 +124,7 @@ export const HANDS = {
 };
 /** A corner of the builder since Dec 28, 2026 (`grown`, 0 to 1): all of it comes with how far along he is, next to nothing at first and well over the usual when he is finished (less so for the ball itself: a season has only so many interceptions in it). */
 export const GROWN = { cover: 2.6, ball: 2.5 };
-const cup = (p: Player & { grown?: number }, key: AttrKey, k: number): number => up(p, key, k) * (p.grown === undefined || p.p !== "CB" ? 1 : (key === "bsk" ? GROWN.ball : GROWN.cover) * Math.max(0, p.grown) ** 2);
+const cup = (p: Player & { grown?: number }, key: AttrKey, k: number): number => up(p, key, k) * some(p, key) * (p.grown === undefined || p.p !== "CB" ? 1 : (key === "bsk" ? GROWN.ball : GROWN.cover) * Math.max(0, p.grown) ** 2);
 /** In coverage, and against a man who wants to block him. */
 export const COVER = {
   /** Up on his man at the snap: how often he gets his hands on him and holds him up (Press). */

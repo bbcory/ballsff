@@ -192,6 +192,13 @@ export const RING_TIGHT = 0.45;
 /** Career, arcade (`covered`): a defender this near the ball (yards) holds the catch to these odds at most, unless the passer was promised it (green). */
 export const COVERED = { near: 1.9, most: 0.7 };
 
+/**
+ * Career, a passer who is nearly finished (`strict`, 0 to 1): four of five of his throws were short or behind the line and nine in ten of them caught, against good defenses and bad ones alike. Under
+ * `short` yards a good defender breaks this much sooner, the ball behind the line included; a man close by takes this much more; his ball is this much less exact under `long`, and from there on it is
+ * caught this much more often. The rings read the same odds, so a man who is covered shows it. (Counted, Dec 31: 87 % to 75 %, yards and touchdowns where they were.)
+ */
+export const STRICT = { short: 10, long: 18, sooner: 0.6, near: 0.3, spray: 0.5, deep: 0.12 };
+
 export type ThrowKind = "bullet" | "touch" | "lob";
 
 export interface Ball {
@@ -287,6 +294,8 @@ export interface PlayOptions {
   cleanHands?: boolean | undefined;
   /** A man on the ball matters: see `COVERED`. */
   covered?: boolean | undefined;
+  /** Career, a finished passer (0 to 1): see `STRICT`. Left out, nothing here changes. */
+  strict?: number | undefined;
   /** Slower rush and more forgiving windows (assists / difficulty). */
   ease?: number;
   /** Everyone's speed and burst times this (online "turbo"). Both sides, so nothing about the matchups changes. */
@@ -2496,7 +2505,7 @@ export class PlaySim {
     const moving = Math.hypot(qb.vx, qb.vy) > 2;
     if (moving && qb.ab !== "escape") sigma *= 1 + (0.3 - (A(P, "tor", 70) - 70) * 0.01) * (1 - this.pk(qb, "moveAcc"));
     sigma *= 1 - (depth >= 20 ? this.pk(qb, "deepAcc") : depth < 10 ? this.pk(qb, "shortAcc") : 0);
-    return Math.max(0.2, sigma * (1 - this.ease * 0.25) * (this.lit.o ? FIRE.spray : 1));
+    return Math.max(0.2, sigma * (1 - this.ease * 0.25) * (this.lit.o ? FIRE.spray : 1)) * (this.o.strict && depth < STRICT.long ? 1 + this.o.strict * STRICT.spray : 1);
   }
 
   /**
@@ -2530,7 +2539,9 @@ export class PlaySim {
   private reactOf(e: Ent, to: Ent) {
     const secs = this.reactBase(e, to) * (to.role === this.o.play.read ? 1 - this.keyed * 0.2 : 1) * (1 - this.known * ARC.known.react);
     const short = this.rule(this.qb.id).short;
-    const late = short && to.y <= short.deep ? short.late : 1;
+    let late = short && to.y <= short.deep ? short.late : 1;
+    const strict = this.o.strict ?? 0;
+    if (strict && to.y < STRICT.short) late *= 1 - strict * STRICT.sooner * clamp((A(e.p, e.man === to.id ? "man" : "zon", 65) - 65) / 25, 0, 1);
     return (this.rule(e.id).react?.(secs, this.ctx(e)) ?? secs) * late;
   }
   private reactBase(e: Ent, to: Ent) {
@@ -4786,6 +4797,7 @@ export class PlaySim {
    *     against the receiver's contested-catch rating (height too on a ball with air under it).
    */
   private catchOdds(r: Ent, d: Ent | null, dR: number, dD: number, depth: number, kind: ThrowKind, help: number): { p: number; contested: boolean; pos: number; reach: number } {
+    const strict = this.o.strict ?? 0;
     const short = depth < 10;
     const deep = depth > 18;
     // With nobody on him and the ball in reach, he catches it: an open man dropping a good throw is the worst thing a
@@ -4796,8 +4808,9 @@ export class PlaySim {
     p += throws.throwOdds?.({ depth, deep, at: this.ball.air ? this.thrownAt : this.t }, this.ctx(this.qb)) ?? 0;
     // A throw behind the line is a hand-off through the air: only a defender right on him bothers it.
     const his = this.mine(this.qb);
+    if (strict && depth >= STRICT.long) p += strict * STRICT.deep;
     if (his) p += PASS.soft(his, depth) + (this.pressure > 0.55 ? PASS.steady(his) : 0) + (Math.hypot(this.qb.vx, this.qb.vy) > 2 ? PASS.moveSoft(his) : 0) - PASS.known(his);
-    const is = { reach: depth < 0.5 ? 0.9 : deep ? 2.3 : 1.9, help, jump: 0, depth, pressed: this.ball.air && this.grabKind ? this.grabKind : null };
+    const is = { reach: depth < 0.5 ? 0.9 + strict : deep ? 2.3 : 1.9, help, jump: 0, depth, pressed: this.ball.air && this.grabKind ? this.grabKind : null };
     // (The receiver's own takeover: how near a man counts, who else does, and his edge in the air.)
     const own0 = catches.catching?.(is, this.ctx(r)) ?? is;
     const reach = own0.reach;
@@ -4809,6 +4822,7 @@ export class PlaySim {
     const up = own0.jump;
     const own = this.mine(r);
     if (own) p += HANDS.hard(own) + HANDS.crowd(own) + craft(own, "ball") - SHADOWED.ball(own);
+    if (strict && depth < STRICT.short) p -= tight * strict * STRICT.near;
     p -= tight * clamp((deep ? 0.36 : 0.26) + pos * 0.3 + (cov - 80) * 0.011 - (A(r.p, "cit", 68) - 80) * (deep ? 0.01 : 0.011) - jump - up, 0.03, 0.9);
     // Deep: a ball that hangs is harder with anyone near; a defender on top of the route (not chasing it) makes it a
     // jump ball into his chest; a second defender arriving is a bracket.

@@ -4,16 +4,16 @@ import type { RebuildPack } from "@/lib/rebuild/pack";
 import type { Player } from "@/lib/rebuild/types";
 import { footAsk } from "../../../../../scripts/film/ask";
 import type { GameAsk, Level } from "../../contract";
-import { armOf, CATCHERS, FEET, feetOf, LEVELS, onScale, WEAKEST } from "./me";
+import { armOf, BACKERS, CATCHERS, FEET, feetOf, LEVELS, onScale, strictOf, WEAKEST, WINDOWS } from "./me";
 import { openSession } from "./open";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack;
-const ask = (pos: "QB" | "WR", level: Level, by = 0): GameAsk => {
+const ask = (pos: "QB" | "WR" | "LB" | "S" | "EDGE", level: Level, by = 0): GameAsk => {
   const a = footAsk(pack, pos, 1, "full"), low = (r: unknown) => (r as Player[]).map((p) => ({ ...p, a: Object.fromEntries(Object.entries(p.a).map(([k, v]) => [k, v - by])) as Player["a"], ovr: p.ovr - by }));
   return { ...a, level, us: { ...a.us, roster: low(a.us.roster) }, them: { ...a.them, roster: low(a.them.roster) } };
 };
 const sum = (r: unknown, ps: string[], k: keyof Player["a"]) => (r as Player[]).filter((p) => ps.includes(p.p)).reduce((n, p) => n + (p.a[k] ?? 0), 0);
-afterEach(() => void ((LEVELS.on = true), (FEET.on = true), (CATCHERS.on = true)));
+afterEach(() => void ((LEVELS.on = true), (FEET.on = true), (CATCHERS.on = true), (WINDOWS.on = false), (BACKERS.on = true)));
 
 describe("a passer's way up", () => {
   it("every other position is what it was, and high school for a passer with an arm", () => {
@@ -58,6 +58,18 @@ describe("a passer's way up", () => {
     for (const k of CATCHERS.own) expect(now.me.a[k]!, k).toBe(was.me.a[k]! - CATCHERS.less);
     expect([now.me.a.spd, now.me.a.acc]).toEqual([was.me.a.spd, was.me.a.acc]);
     expect(now.ask).toEqual(was.ask);
+  });
+  it("a passer's short throws are judged strictly only when he is nearly finished, and only with the switch on", () => {
+    const at = (v: number, pos: "QB" | "WR" = "QB") => { const p = ask(pos, "pro").player; return strictOf({ ...p, open: undefined, base: undefined, now: Object.fromEntries(Object.keys(p.now).map((k) => [k, v])) } as never); };
+    expect(at(95)).toBe(0);
+    WINDOWS.on = true;
+    expect([at(70), at(95), at(95, "WR")]).toEqual([0, 1, 0]);
+  });
+  it("a linebacker and a safety of the builder get their bonuses in new games only", () => {
+    const has = (pos: "LB" | "S" | "EDGE", steps: boolean, built = true) => { const a = ask(pos, "pro"); return !!(onScale({ ...a, player: { ...a.player, ...(built ? { open: true, base: 50, norm: 90 } : { open: undefined, base: undefined }) } as never }, steps).me as { solid?: boolean }).solid; };
+    expect([has("LB", true), has("S", true), has("EDGE", true), has("LB", false), has("LB", true, false)]).toEqual([true, true, false, false, false]);
+    BACKERS.on = false;
+    expect(has("LB", true)).toBe(false);
   });
   it("the weakest arm still throws a football, a stronger one throws it farther, and a good one is untouched", () => {
     const yards = (thp: number) => 30 + (armOf(thp) - 60) * 0.85;
