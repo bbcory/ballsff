@@ -588,7 +588,7 @@ export function waitOffers(pro: ProState, save: RebuildSave, me: Player): ProSta
   return stay.map((o) => ({ ...o, years: Math.max(1, Math.min(o.years, n > 1 ? 2 : o.years)), apy: Math.max(minSalary(me.exp), Math.round(o.apy * WAIT_COST)) }));
 }
 /** Where he would stand on that team's chart by rating alone, from 1. */
-const standsAt = (save: RebuildSave, me: Player, t: number) => 1 + save.players.filter((x) => x.t === t && x.id !== me.id && x.p === me.p && x.st === "act" && x.ovr >= me.ovr).length;
+export const standsAt = (save: RebuildSave, me: Player, t: number) => 1 + save.players.filter((x) => x.t === t && x.id !== me.id && x.p === me.p && x.st === "act" && x.ovr >= me.ovr).length;
 /** Good enough that no team would keep him off its 53: among the men it dresses at his spot, the last one not counted, and 60 at least. */
 export const belongs = (save: RebuildSave, me: Player, t: number) => me.ovr >= 60 && standsAt(save, me, t) <= Math.max(1, (DEPTH_SIZE[me.p] ?? 3) - 1);
 /** What a club pays somebody it calls the day before camp, against his price. */
@@ -606,9 +606,9 @@ export function lastCall(save: RebuildSave, me: Player): number | null {
 }
 
 /** Sign him to a team: a new deal from next season. `whole`: it lasts as many seasons as it says (before, one signed in the summer ran out a year early). */
-export function signMe(save: RebuildSave, me: Player, t: number, years: number, apy: number, whole = false) {
+export function signMe(save: RebuildSave, me: Player, t: number, years: number, apy: number, whole = false, /** What was agreed; without it the usual share. */ guaranteed = Math.round(apy * years * 0.45), minBase = minSalary(me.exp)) {
   const season = save.season + (save.off ? 1 : 0);
-  me.k = buildDeal({ apy, years, guaranteed: Math.round(apy * years * 0.45), signedSeason: whole ? season : save.season, fromSeason: season, minBase: minSalary(me.exp) });
+  me.k = buildDeal({ apy, years, guaranteed, signedSeason: whole ? season : save.season, fromSeason: season, minBase });
   if (me.t !== t) {
     if (me.t >= 0) save.depth[me.t] = autoDepth(rosterOf(save, me.t).filter((x) => x.id !== me.id));
     me.t = t;
@@ -667,6 +667,7 @@ export function finishOffseason(w: NflWorld, p: CareerPlayer, facts: Fact[], not
   pro.decided = [];
   delete pro.offers;
   delete pro.waited;
+  delete pro.talk;
   trimLeague(save);
 }
 

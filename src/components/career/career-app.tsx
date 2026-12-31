@@ -34,6 +34,8 @@ import { freePainter } from "./tale/people";
 import { AfterGame } from "./after";
 import { teamVars } from "./bits";
 import { ContractTalks } from "./contract-talks";
+import { TalksScreen } from "./talks-screen";
+import { TALKS as CONTRACT_TALKS } from "@/lib/career/talks";
 import { DraftNight } from "./draft-night";
 import { Farewell } from "./farewell";
 import { SeasonPage } from "./season-page";
@@ -227,6 +229,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const p = save.player;
   const now = kit.world.now(save.world, p);
   const team = now.team;
+  // (Contract talks: new look, behind their switch. Football only for now.)
+  const talks = CONTRACT_TALKS.on && arcade && todo?.kind === "contract" ? (kit.world.talks?.(save.world, p) ?? null) : null;
   const colors = { c: team?.c ?? "#2a2724", c2: team?.c2 ?? "#d9b45b", word: team?.ab ?? p.last };
   // (Off: what the new story still wants to ask waits until it is on again.)
   const known = save.storyMode === "off" ? save.story.queue.filter((q) => !isTale(q)) : save.story.queue;
@@ -662,7 +666,19 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           )}
         </Page>
       )}
-      {todo?.kind === "contract" && <ContractTalks todo={todo} me={p} agent={castOf(save.story, { people: kit.world.people(save.world) }).agent || null} team={team} onPick={(option) => doTodo(todo, { option })} onBack={() => setTodo(null)} />}
+      {todo?.kind === "contract" && talks && (
+        <TalksScreen
+          facts={talks.facts}
+          rules={talks.rules}
+          acts={talks.acts}
+          onActs={(next) => set(act(kit, save, "p:talk", { option: JSON.stringify(next) }).save)}
+          onSigned={() => doTodo({ ...todo, id: "p:talk-sign" })}
+          onBack={() => setTodo(null)}
+          me={p}
+          agent={castOf(save.story, { people: kit.world.people(save.world) }).agent || null}
+        />
+      )}
+      {todo?.kind === "contract" && !talks && <ContractTalks todo={todo} me={p} agent={castOf(save.story, { people: kit.world.people(save.world) }).agent || null} team={team} onPick={(option) => doTodo(todo, { option })} onBack={() => setTodo(null)} />}
       {todo && ["choice", "decision"].includes(todo.kind) && (
         <Page
           title={todo.title}
