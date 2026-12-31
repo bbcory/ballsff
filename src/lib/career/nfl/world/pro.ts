@@ -14,6 +14,8 @@
  * His ratings belong to the career (the core grows them), so before every step the league copy is set
  * from the career player, and the league's own yearly progression never touches him.
  */
+import { makeRng, mixSeed } from "@/lib/games/rng";
+import { judge, rosterOn, WARNING, wayBack } from "../../hard-truths";
 import { fixOn } from "../../fixes";
 import { advanceOffseason, simOffseason } from "@/lib/rebuild/offseason";
 import { buildDeal, capScale, marketApy, minSalary, yearsLeft } from "@/lib/rebuild/contracts";
@@ -465,6 +467,7 @@ export function endSeason(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: st
   pro.filed.push(season);
   if (w.tale?.mended) facts.push({ k: "season.over", v: line?.finish ?? "Unsigned" });
   pro.unsigned = me && me.t >= 0 ? 0 : (pro.unsigned ?? 0) + 1;
+  if (rosterOn(w) && me && line) keptOn(w, p, me, line.gs, facts, notes);
   pro.phase = "decide";
   pro.decided = [];
   return { age: p.age + 1 };
@@ -554,6 +557,41 @@ export function numberChoice(w: NflWorld, p: CareerPlayer, me: Player | undefine
   const wearer = mates.filter((x) => x.j === p.num).sort((a, b) => b.ovr - a.ovr)[0];
   return numberTodo("p:num", "nfl", p.pos, p.num, new Set(mates.map((x) => x.j)), wearer && wearer.ovr >= 72 ? wearer.n : undefined);
 }
+/** Whether his club keeps a man who neither starts nor helps (hard-truths.ts). */
+function keptOn(w: NflWorld, p: CareerPlayer, me: Player, started: number, facts: Fact[], notes: string[]) {
+  const pro = w.pro as ProState;
+  const save = pro.league;
+  if (me.t < 0) return;
+  delete w.stand?.gone;
+  const i = me.k ? save.season - me.k.s : -1;
+  const tied = yearsLeft(me.k, save.season + 1) > 1 && (me.k!.base[i] ?? 0) + (me.k!.pro[i] ?? 0) >= 2 * minSalary(me.exp);
+  const { st, verdict } = judge(w.stand ?? {}, started < 4 && me.ovr < 74, w.hist.filter((h) => h.stage === "pro").length, tied);
+  w.stand = st;
+  const tm = save.teams[me.t]!;
+  if (verdict === "warn") {
+    facts.push({ k: "roster.doubt", t: "Heard they're looking at other men" });
+    notes.push(WARNING);
+  }
+  if (verdict !== "out") return;
+  const tied1 = yearsLeft(me.k, save.season + 1) > 0;
+  const t = me.t;
+  me.t = -1;
+  me.st = "fa";
+  delete me.k;
+  save.depth[t] = autoDepth(rosterOf(save, t));
+  pro.t = -1;
+  delete pro.role;
+  facts.push({ k: "cut", t: `Released by the ${tm.n}` });
+  notes.push(tied1 ? `The ${tm.nick} cut you loose. They're going with somebody else at your spot.` : `The ${tm.nick} didn't bring you back. They're going with somebody else at your spot.`);
+}
+/** Let go: a small deal from whoever needs him most, if anybody calls. */
+export function smallDeal(w: NflWorld, p: CareerPlayer, me: Player): { t: number; years: number; apy: number }[] {
+  const save = w.pro!.league;
+  if (!wayBack(w.stand?.outs ?? 1, p.age, me.ovr, makeRng(mixSeed(w.seed, `wayback:${save.season}`)).next())) return [];
+  const t = save.teams.map((_, i) => i).filter((i) => i !== w.pro!.t).sort((a, b) => needAt(save, b, me.p) - needAt(save, a, me.p) || a - b)[0];
+  return t === undefined ? [] : [{ t, years: 1, apy: minSalary(me.exp) }];
+}
+
 /** Where the late years have him (late.ts), for the season about to be played. */
 export function lateNow(w: NflWorld, p: CareerPlayer): Late {
   if (!lateOn() || !w.pro) return "no";
@@ -685,7 +723,8 @@ export function finishOffseason(w: NflWorld, p: CareerPlayer, facts: Fact[], not
   // (Without this the league gives him a new deal like anybody else, a year before he would be asked. Also in a career begun before Dec 28, 2026.)
   save.own = meId(p);
   // (Turned everything down: he used to end up on somebody's practice squad.)
-  const free = leagueMe(save, p), called = free ? lastCall(save, free) : null;
+  // (Let go and nobody had anything: the phone doesn't ring on the last day either.)
+  const free = leagueMe(save, p), called = free && !(rosterOn(w) && w.stand?.gone) ? lastCall(save, free) : null;
   if (called !== null) notes.push(`The ${save.teams[called]?.nick} called on the last day before camp: one year.`);
   advanceToStage(save, p, "__none__");
   // advanceToStage stops when the offseason is over (the new season has started).

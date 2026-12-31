@@ -217,6 +217,9 @@ export interface NflWorld {
   short?: true;
   /** New look, made since Dec 30, 2026: no high school on his schedule has his own school's nickname. */
   apart?: true;
+  /** New look, careers made since Dec 31, 2026: streaks are spoken of, and a man who neither starts nor helps isn't kept (hard-truths.ts). */
+  hard?: true;
+  stand?: import("../../hard-truths").Standing;
   /** New look, careers made since Dec 31, 2026: elite and small schools feel different (school-life.ts). */
   schools?: true;
   /** Who at which school has said their piece. */

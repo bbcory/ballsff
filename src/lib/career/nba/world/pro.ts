@@ -1,4 +1,5 @@
 import { many } from "@/lib/many";
+import { judge, rosterOn, WARNING, wayBack } from "../../hard-truths";
 import { CHAPTER_COACH } from "./state";
 /**
  * Career · Basketball world — the pros, inside the real Rebuild league. He is one more player on a roster: his coach's
@@ -539,6 +540,7 @@ function freeOffers(w: HoopsWorld, p: CareerPlayer, age = p.age) {
   }
   pro.offers = out;
   lateOffers(w, p, age);
+  smallDeal(w, p, age);
 }
 
 /** Where the late years have him (late.ts), for a season he'd play at `age`. */
@@ -592,6 +594,7 @@ function sign(w: HoopsWorld, p: CareerPlayer, o: NonNullable<ProState["offers"]>
   }
   delete me.own;
   delete me.rfa;
+  delete w.stand?.gone;
   const tm = save.teams[t]!;
   const c = me.c!;
   log.fact("contract", c.y.length, `${o.way === "tw" ? "Two-way deal" : `${c.y.length} year${c.y.length === 1 ? "" : "s"}, ${money(c.y.reduce((a, b) => a + b, 0))}`} with the ${tm.n}`);
@@ -692,11 +695,48 @@ function review(w: HoopsWorld, p: CareerPlayer, log: Log) {
     ovr: Math.round(overall(p)),
   });
   log.fact("season.over", rec ? (FINISH[rec[2]] ?? "") : "Out of the league");
+  if (rosterOn(w) && t >= 0) keptOn(w, p, log);
   // Records in this league's own book with his name on them.
   for (const [k, [v, n, , y]] of Object.entries(save.rec)) if (n === me.n && y === w.season) log.fact("record", k, `Set the league record: ${v} ${{ "g:pts": "points", "g:reb": "rebounds", "g:ast": "assists", "g:tpm": "threes", "g:blk": "blocks", "g:stl": "steals" }[k] ?? ""} in a game`);
   pro.glStats = zeroLine();
   pro.glGp = 0;
   pro.glW = [0, 0];
+}
+
+/** Whether his club keeps a man who neither starts nor helps (hard-truths.ts). */
+function keptOn(w: HoopsWorld, p: CareerPlayer, log: Log) {
+  const save = w.lg;
+  const pro = w.pro!;
+  const me = man(w, p)!;
+  delete w.stand?.gone;
+  const s = me.s;
+  const quiet = s.gs < 21 && s.min / Math.max(1, s.gp) < 18 && overall(p) < 76;
+  const tied = yearsLeft(me, save.season + 1) > 1 && (me.c?.y[save.season - me.c.s] ?? 0) >= 2.5 * minSalary(save.cap, me.exp);
+  const { st, verdict } = judge(w.stand ?? {}, quiet, w.hist.filter((h) => h.stage === "pro").length, tied);
+  w.stand = st;
+  const tm = save.teams[me.t]!;
+  if (verdict === "warn") {
+    log.fact("roster.doubt", undefined, "Heard they're looking at other men");
+    log.note(WARNING);
+  }
+  if (verdict !== "out") return;
+  const owed = yearsLeft(me, save.season + 1) > 0;
+  log.fact("cut", tm.ab, `Waived by the ${tm.n}`);
+  log.note(owed ? `The ${tm.n} waived you. They're going with somebody else at your spot.` : `The ${tm.n} didn't bring you back. They're going with somebody else at your spot.`);
+  release(me);
+  pro.t = -1;
+  pro.starter = null;
+  delete pro.captain;
+}
+/** Let go: a small deal from the club where he'd stand best, if anybody calls. */
+function smallDeal(w: HoopsWorld, p: CareerPlayer, age: number) {
+  if (!rosterOn(w) || !w.stand?.gone) return;
+  const save = w.lg;
+  const pro = w.pro!;
+  const me = man(w, p)!;
+  const calls = wayBack(w.stand.outs ?? 1, age, overall(p), makeRng(mixSeed(w.seed, `wayback:${w.season}`)).next());
+  const t = save.teams.map((_, i) => i).sort((a, b) => roleFor(save, a, me).rank - roleFor(save, b, me).rank || a - b)[0];
+  pro.offers = !calls || t === undefined ? [] : [{ t, first: minSalary(save.cap, me.exp), years: 1, way: "min", min: roleFor(save, t, me).minutes, why: "A small deal. Nothing is promised.", k: "camp" }];
 }
 
 /** Move the summer on until something needs him, or camp opens. */
