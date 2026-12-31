@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: memwalk, version: slices, n: 1, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 99f2a62a5d8bdeaba438ccb8367a80552bad6b1a }
+          - { kind: board, version: quick2, n: 2, sha: e33659c8b983a86299db283097330c68023a00bb }
     steps:
       - uses: actions/checkout@v4
         with:

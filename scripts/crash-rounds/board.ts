@@ -49,6 +49,7 @@ for (const sport of ["nfl"]) for (let take = 1; take <= 1; take++) {
   const text = async () => (await p.evaluate(() => document.body.innerText).catch(() => "")).replace(/\s+/g, " ");
   const tab = () => p.locator("button:visible, a:visible").filter({ hasText: /^\s*Season\s*$/ }).first();
   const board = async (label: string) => {
+    for (let i = 0; i < 4 && (await press(button(/^\s*(Done|Continue|Got it)\s*$/i), 2000)); i++) await p.waitForTimeout(1500);
     if (!(await press(tab(), 20000))) throw new Error(`no Season tab; buttons: ${await buttons()}`);
     await p.waitForTimeout(4000);
     for (let i = 0; i < 5; i++) {
