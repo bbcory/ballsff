@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageCircle, Send, Trash2 } from "lucide-react";
@@ -59,7 +60,7 @@ export function MatchupTalk({ leagueId, week, homeTeamId }: { leagueId: string |
                 <p className="text-[10px] font-semibold text-muted-foreground">
                   {r.name} · {ago(r.created_at)}
                   {r.user_id === q.data?.me && (
-                    <button type="button" aria-label="Delete message" className="ml-1.5 align-middle" onClick={() => del.mutate(r.id)}>
+                    <button type="button" aria-label="Delete message" className="ml-1.5 align-middle" onClick={async () => { if (await askConfirm({ title: "Delete this message?", confirmLabel: "Delete message", cancelLabel: "Keep it", destructive: true })) del.mutate(r.id); }}>
                       <Trash2 className="inline h-3 w-3" />
                     </button>
                   )}

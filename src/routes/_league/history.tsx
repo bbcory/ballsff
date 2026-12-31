@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/confirm-host";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -240,7 +241,7 @@ function HistoryPage() {
                     <button
                       className="p-1 text-muted-foreground transition-colors hover:text-destructive"
                       aria-label="Delete entry"
-                      onClick={() => run(() => remove({ data: { id: entry.id } }), "Entry deleted")}
+                      onClick={async () => { if (await askConfirm({ title: "Delete this history entry?", confirmLabel: "Delete entry", cancelLabel: "Keep it", destructive: true })) run(() => remove({ data: { id: entry.id } }), "Entry deleted"); }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
