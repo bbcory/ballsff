@@ -11,8 +11,9 @@ import { proAsk } from "../world/pro";
 import { asLeague, overall } from "../world/ratings";
 import { rosterOf } from "@/lib/rebuild/nba/save";
 import { CareerGame, HARDER } from "./game";
-import { FEED, WALL } from "@/lib/rebuild/nba/play/career";
 import { Thumb } from "./thumb";
+import { CALLS } from "@/lib/rebuild/nba/play/sim";
+import { CT } from "@/lib/rebuild/nba/play/court";
 type A = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const E = process.env, GAMES = Number(E["GAMES"] ?? 12), RATE = (E["RATE"] ?? "60,75,90").split(",").map(Number), WHO = (E["WHO"] ?? "C").split(","), FOES = (E["FOES"] ?? "weak,middle,strong").split(","), LEVELS = (E["LEVELS"] ?? "hs,college,pro").split(",") as Level[], SKILL = Number(E["SKILL"] ?? 0.7);
 /** The same build, every rating up or down by the same until he is that good. */
@@ -23,38 +24,45 @@ function at(p: CareerPlayer, want: number): CareerPlayer {
 }
 const say = (...x: unknown[]) => { console.log(...x); if (E["OUT"]) appendFileSync(E["OUT"]!, x.join(" ") + "\n"); };
 const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length), top5 = (r: A[]) => mean(r.map((p) => asLeague(p).ovr).sort((a, b) => b - a).slice(0, 5));
-it("why the school center scores", () => {
+it("where each shot comes from", () => {
   forceArcade(true);
   const k = testKit();
-  for (const pos of ["C"]) for (const [name, hard, cap, hot, room, wall, shut, share] of [["trial", true, 10, 0.4, 0.1, false, false, 1], ["off", false, 10, 0.4, 0.1, false, false, 1], ["wall", true, 10, 0.4, 0.1, true, true, 1], ["share35", true, 10, 0.4, 0.1, true, true, 0.35], ["share25", true, 10, 0.4, 0.1, true, true, 0.25]] as [string, boolean, number, number, number, boolean, boolean, number][]) for (const rate of [90]) for (const foe of ["weak", "middle", "strong"]) {
-    HARDER.on = hard; Object.assign(FEED, { cap, hot, room, share: share > 1 ? 1 : share }); Object.assign(WALL, { on: wall, shut });
-    const s0 = begin(k, { pos: pos as A, build: 1, up: 6 }); let all = 0;
-    const s = structuredClone(s0) as A, w = s.world, p = at(s.player, rate), by: Record<string, number[]> = {}, t: Record<string, number> = { pts: 0, ft: 0, sec: 0, putback: 0, lob: 0, catch: 0, self: 0, near: 0, crowd: 0, shots: 0, open: 0, orb: 0, dist: 0 };
-    for (let g = 0; g < 12; g++) {
+  const GAMES_N = 12;
+  for (const pos of ["C", "PG"]) for (const [name, hard] of [["off", false], ["pick", true]] as [string, boolean][]) for (const foe of ["weak", "middle", "strong"]) {
+    HARDER.on = hard;
+    const s0 = begin(k, { pos: pos as A, build: 1, up: 6 }); let all = 0, hand = 0, sec = 0;
+    const s = structuredClone(s0) as A, w = s.world, p = at(s.player, 90);
+    const src: Record<string, number[]> = {};
+    for (let g = 0; g < GAMES_N; g++) {
       const i = g % w.hs.games.length; w.hs.games[i].str = foe === "weak" ? 36 : foe === "strong" ? 64 : 50;
       let ask = hsAsk(w, p, i, "full") as A; ask = { ...ask, seed: ask.seed + g * 101, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 };
       const game = new CareerGame(ask, { ease: 0.3, cpu: 0, arcade: true, shifts: true, trips: true, flow: true, plays: true, stunts: true, guard: true, read: true } as A) as A, rng = makeRng(900 + g);
       let guard = 0;
       while (game.carry() && guard++ < 60) {
-        const h = game.hoop, th = new Thumb(h, rng, 0.7, 2); let seen = 0, over = false, n = 0, was: A = null, orbs = 0, boardAt = -999, fedAt = -999, fed = "self";
+        const h = game.hoop, th = new Thumb(h, rng, 0.7, 2); let seen = 0, over = false, n = 0, was: A = null, orbs = 0, boardAt = -999, fedAt = -999, called = false, lob = false, lastCall = -999, held = false, caught = [0, 0];
+        const call = h.call.bind(h); h.call = (t: A, c: A) => { if (c === CALLS.ball) lastCall = n; return call(t, c); };
+        const near = (m: A) => Math.min(...h.ents.filter((x: A) => x.side !== m.side).map((x: A) => Math.hypot(x.x - m.x, x.y - m.y)));
+        const rim = (m: A) => Math.hypot(m.x - CT.rimX, m.y - CT.rimY);
         while (!over && n++ < 200000) {
           th.press(); over = game.tick();
           const m = h.me(); if (!m) continue;
-          const o = (m.st?.orb ?? 0); if (o > orbs) { boardAt = n; t.orb! += o - orbs; } orbs = o;
-          for (; seen < h.events.length; seen++) { const e = h.events[seen]; if (e.k === "pass" && e.to === m.i) { fedAt = n; fed = e.lob ? "lob" : "catch"; } if ((e.k === "make" || e.k === "miss") && e.e === m.i && e.kind !== "ft") { const x = (by[e.kind] ??= [0, 0]); x[1]!++; if (e.k === "make") x[0]!++; } if (e.k === "make" && e.e === m.i && e.kind === "ft") t.ft!++; }
+          const o = m.st?.orb ?? 0; if (o > orbs) boardAt = n; orbs = o;
+          for (; seen < h.events.length; seen++) { const e = h.events[seen]; if (e.k === "pass" && e.to === m.i) { fedAt = n; lob = !!e.lob; called = n - lastCall < 240; } }
           if (h.events.length > 4000) (h.events.length = 0), (seen = 0);
+          const has = h.ball.state === "held" && h.ball.holder === m.i;
+          if (has && !held) caught = [near(m), rim(m)];
+          held = has;
           if (m.shot && m.shot !== was) {
-            was = m.shot; t.shots!++;
-            const ds = h.ents.filter((x: A) => x.side !== m.side).map((x: A) => Math.hypot(x.x - m.x, x.y - m.y)).sort((a: number, b: number) => a - b);
-            t.near! += ds[0] ?? 0; t.crowd! += ds.filter((v: number) => v < 6).length; if ((ds[0] ?? 99) > 4) t.open!++;
-            if (n - boardAt < 240 && boardAt > fedAt) t.putback!++; else if (n - fedAt < 150) t[fed]!++; else t.self!++;
+            was = m.shot;
+            const from = boardAt > fedAt && n - boardAt < 300 ? "own board" : n - fedAt > 420 ? "other" : lob ? "lob" : caught[1]! - rim(m) > 5 ? "drive" : called ? "called pass" : "unasked pass";
+            const x = (src[from] ??= [0, 0, 0, 0, 0]); x[0]!++; x[1]! += caught[0]!; x[2]! += near(m); x[3]! += rim(m); x[4]! += m.shot.kind === "dunk" ? 1 : 0;
           }
         }
-        const m = h.me(), line = (m?.st ?? {}) as Record<string, number>; t.pts! += line.pts ?? 0; t.sec! += line.sec ?? 0; game.settle();
+        const m = h.me(), line = (m?.st ?? {}) as Record<string, number>; hand += line.pts ?? 0; sec += line.sec ?? 0; game.settle();
       }
       all += (game.result() as A).stats?.pts ?? 0;
     }
-    const f = (x: number) => (x / 12).toFixed(1), q = (x: number) => (x / Math.max(1, t.shots!)).toFixed(2);
-    say(`WHY | ${pos} ${name} | game ${f(all)} pts | ${overall(p)} | ${foe} | ${f(t.pts!)} pts in ${(t.sec! / 720).toFixed(1)} min | shots ${f(t.shots!)} ft ${f(t.ft!)} orb ${f(t.orb!)} | from: putback ${f(t.putback!)} lob ${f(t.lob!)} catch ${f(t.catch!)} self ${f(t.self!)} | nearest ${q(t.near!)} ft, within 6 ft ${q(t.crowd!)}, open ${q(t.open!)} | ${Object.entries(by).map(([a, [m, n]]) => `${a} ${f(m!)}/${f(n!)}`).join(" ")}`);
+    const f = (x: number) => (x / GAMES_N).toFixed(1);
+    say(`SRC | ${pos} ${name} ${foe} | game ${f(all)} | hand ${f(hand)} in ${(sec / GAMES_N / 60).toFixed(1)} | ` + Object.entries(src).sort((a, b) => b[1][0]! - a[1][0]!).map(([from, x]) => `${from} ${f(x[0]!)} (def at catch ${(x[1]! / x[0]!).toFixed(1)}, at shot ${(x[2]! / x[0]!).toFixed(1)}, rim ${(x[3]! / x[0]!).toFixed(0)}, dunks ${f(x[4]!)})`).join("; "));
   }
 }, 2_400_000);
