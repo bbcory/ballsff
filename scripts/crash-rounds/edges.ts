@@ -58,7 +58,7 @@ for (const how of ["sideways", "upright"] as const)
         const began = Date.now(); let plays = 0;
         while (Date.now() - began < 120000) {
           const all = await list();
-          if (await tap(all, /^sim play/i)) { plays++; await p.waitForTimeout(8000); continue; }
+          if (await tap(all, /^(sim|skip) play/i)) { plays++; await p.waitForTimeout(8000); continue; }
           if (!(await tap(all, /^punt$/i)) && !(await tap(all, /^sim it/i))) await tap(all, /^(next|go on|continue|kick off|ready|got it|ok\b)/i);
           await p.waitForTimeout(1500);
         }
