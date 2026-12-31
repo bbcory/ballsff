@@ -79,6 +79,18 @@ const ART: ReactNode[] = [
   </svg>,
 ];
 
+/** By hand, the drawing too: the ball, the ring closing on it, and the pull back from it. */
+const BY_HAND_ART = (
+  <svg viewBox="0 0 200 110" className="h-full w-full">
+    <circle cx="100" cy="42" r="28" className="fill-none stroke-primary" strokeWidth="3" />
+    <circle cx="100" cy="42" r="12" className="fill-none stroke-foreground/50" strokeWidth="2" />
+    {dot(100, 42, "fill-foreground", 6)}
+    <path d="M100 58 L100 92" className="stroke-foreground" strokeWidth="2.5" strokeDasharray="5 4" />
+    {dot(100, 94, "fill-primary", 8)}
+    <text x="114" y="98" className="fill-muted-foreground text-[10px]">pull back</text>
+  </svg>
+);
+
 /** Arcade, once kicking by hand is on: what the two taps on a meter have become. */
 const BY_HAND = "Every kick is one move: pull back, hold, let go as the ring closes on the ball. Farther back is stronger, sideways aims. A punt is Far, High or Pin; a kickoff Deep, Squib or Onside. Sim it, or Controls, hands it to your kicker.";
 
@@ -137,7 +149,7 @@ export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPrac
             Skip
           </button>
         </div>
-        <div className="mt-3 h-36 rounded-xl border border-border bg-surface-2 p-2">{(arcade && card && ARCADE_ART[card.title]) || ART[i]}</div>
+        <div className="mt-3 h-36 rounded-xl border border-border bg-surface-2 p-2">{(arcade && KICK_HAND.on && card?.title === "Kicks and stars" && BY_HAND_ART) || (arcade && card && ARCADE_ART[card.title]) || ART[i]}</div>
         <div className="mt-3 font-display text-2xl">{card?.title}</div>
         <div className="mt-1 min-h-[7.5rem] space-y-1.5">
           {card?.lines.map((l) => (
