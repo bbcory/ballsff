@@ -8,13 +8,15 @@ import { Stage, TeamObject, Word } from "./stage";
 import { useApp } from "./use-app";
 import { helloSkipped } from "@/lib/app-intro";
 import { TeamPicker, varsOf } from "@/components/gameday/parts";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { APP_TEAMS } from "@/lib/rebuild/app-teams";
 import { SPORT_KEYS, SPORTS, type SportKey } from "@/lib/rebuild/app";
 
-export type Finish = "franchise" | "look";
+export type Finish = "franchise" | "look" | "play";
 
 export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey, team: number | undefined) => void }) {
   const [app, set] = useApp();
+  const [arcade] = useState(arcadeOn);
   // Somebody who already chose "franchise" on the app's welcome starts at the sport.
   const [step, setStep] = useState(helloSkipped() ? 1 : 0);
   const [sport, setSport] = useState<SportKey>(app.sport);
@@ -115,10 +117,21 @@ export function Walkthrough({ onDone }: { onDone: (how: Finish, sport: SportKey,
 
       <div className="shrink-0 border-t border-border/60 bg-background px-4 pb-[calc(0.75rem+var(--safe-bottom,0px))] pt-3">
         <div className="mx-auto max-w-md">
-          {step === 0 && (
+          {step === 0 && !arcade && (
             <button type="button" onClick={() => setStep(1)} className="rx-cta">
               Let's go
             </button>
+          )}
+          {/* (Two ways in, alike: whoever came for one game was walked into a franchise.) */}
+          {step === 0 && arcade && (
+            <div className="grid gap-2.5">
+              <button type="button" onClick={() => finish("play")} className="rx-cta">
+                Play a game
+              </button>
+              <button type="button" onClick={() => setStep(1)} className="rx-cta">
+                Start a franchise
+              </button>
+            </div>
           )}
           {step === 1 && (
             <button type="button" onClick={() => setStep(2)} className="rx-cta">
