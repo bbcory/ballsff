@@ -26,12 +26,15 @@ describe("keeping his place", () => {
   it("warns first, then lets him go, and a good season wipes it", () => {
     let st: Standing = {};
     const seen: string[] = [];
-    for (let year = 1; year <= 4; year++) {
+    for (let year = 1; year <= 6; year++) {
       const out = judge(st, true, year, false);
       st = out.st;
       seen.push(out.verdict);
     }
-    expect(seen).toEqual(["safe", "safe", "warn", "out"]);
+    expect(seen.indexOf("warn")).toBe(2);
+    expect(seen.indexOf("out")).toBe(5);
+    // (Once let go, four more quiet seasons before it can happen again.)
+    expect(judge({ quiet: 2, looked: true, outs: 1 }, true, 9, false).verdict).not.toBe("out");
     expect([st.outs, st.gone]).toEqual([1, true]);
     expect(judge({ quiet: 3, looked: true }, false, 6, false).st).toEqual({});
   });
@@ -40,7 +43,8 @@ describe("keeping his place", () => {
   });
   it("always gives the first way back, and not always the next", () => {
     expect(wayBack(1, 33, 60, 0.99)).toBe(true);
-    expect(wayBack(2, 28, 66, 0.99)).toBe(false);
-    expect(wayBack(2, 28, 72, 0.3)).toBe(true);
+    expect(wayBack(2, 28, 66, 0.99)).toBe(true);
+    expect(wayBack(2, 31, 66, 0.99)).toBe(false);
+    expect(wayBack(2, 31, 72, 0.3)).toBe(true);
   });
 });
