@@ -164,3 +164,18 @@ describe("contract talks", () => {
     expect(read(t, o.t, { ...o.terms, perYear: o.terms.perYear * 1.4 })).toBe("risky");
   });
 });
+
+describe("a club at the most it may pay", () => {
+  it("says so, never comes up by nothing and never walks over it", () => {
+    const club = { t: 1, name: "A", color: "#000", own: false, need: 0.2, room: 0.2, standing: 2, most: 5000 };
+    const facts = { seed: 3, price: 20000, share: 1, form: 0, age: 27, hurt: 0, awards: 0, waited: 0, askedTrade: false, clubs: [club] };
+    const rules = { kind: "open" as const, min: 1000, max: 40000, years: [1, 4] as [number, number], gtdMax: 1, step: 100 };
+    const before = talk(facts, rules).offers[0]!;
+    expect(before.terms.perYear).toBe(5000);
+    expect(before.firm).toBe(true);
+    const after = talk(facts, rules, [{ do: "counter", t: 1, terms: { ...before.terms, perYear: 9000 } }]);
+    expect(after.offers[0]!.terms.perYear).toBe(5000);
+    expect(after.answer?.outcome).toBe("held");
+    expect(after.answer?.say).toMatch(/all the rules/);
+  });
+});

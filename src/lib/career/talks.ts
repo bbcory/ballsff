@@ -132,7 +132,11 @@ interface Seat {
   firm: boolean;
   patience: number;
   final: boolean;
+  /** Already at the most the money rules let this club pay: there is nothing left to give. */
+  top?: true;
 }
+
+const TOPPED = "That's all the rules let us pay.";
 
 function legal(x: Terms, rules: Rules): Terms {
   const years = clamp(Math.round(x.years), rules.years[0], rules.years[1]);
@@ -176,7 +180,8 @@ function seatOf(f: Facts, all: Rules, club: Club, cut: number): Seat {
   const perYear = rookie ? f.price : worth * cut;
   const base = legal({ years, perYear, guaranteed: 0 }, rules);
   const terms = legal({ ...base, guaranteed: base.years * base.perYear * f.share }, rules);
-  const firm = rookie || h("firm") < 0.12 + 0.3 * (1 - club.need);
+  const top = !rookie && club.most !== undefined && terms.perYear >= rules.max;
+  const firm = rookie || top || h("firm") < 0.12 + 0.3 * (1 - club.need);
   const give = rookie
     ? 0
     : firm
@@ -190,6 +195,7 @@ function seatOf(f: Facts, all: Rules, club: Club, cut: number): Seat {
     firm,
     patience: rookie ? 0 : patience,
     final: rookie,
+    ...(top ? { top: true as const } : {}),
   };
 }
 
@@ -238,6 +244,7 @@ function handOf(f: Facts, seats: Seat[], waited: number): Table["hand"] {
 }
 
 function suggest(s: Seat, rules: Rules): Offer["suggested"] {
+  if (s.top) return { ...s.terms, say: "That's all the rules let them pay." };
   const want = legal(
     {
       years: s.terms.years,
@@ -305,7 +312,14 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
       outcome = "held";
       s.patience -= 2;
     }
-    if (s.patience <= 0 && outcome !== "met") {
+    // (At their ceiling: they never "come up" by nothing, and they don't walk over a number they would pay if they could.)
+    const stuck = s.top === true && outcome !== "met";
+    if (stuck) {
+      outcome = "held";
+      s.terms = before;
+      s.final = true;
+    }
+    if (s.patience <= 0 && outcome !== "met" && !stuck) {
       // (Far over, and they have other choices: it is gone. Otherwise it is their last offer.)
       if (r > 1.1 && s.club.need < (rules.keen ?? 0.6)) {
         outcome = "pulled";
@@ -317,7 +331,7 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
     answer = {
       t: s.club.t,
       outcome,
-      say: SAY[outcome][Math.floor(hash(f.seed, "say", s.club.t, outcome) * 2)]!,
+      say: stuck ? TOPPED : SAY[outcome][Math.floor(hash(f.seed, "say", s.club.t, outcome) * 2)]!,
     };
   };
   for (const [i, a] of acts.entries()) {
