@@ -322,7 +322,8 @@ export function view(him: Person, them: Person, t: number, aspect: number, cam: 
   const n = cut(him, them);
   cam.aspect = aspect;
   cam.fov = 30;
-  const tanW = Math.tan((30 * Math.PI) / 360) * Math.min(aspect, 1.2);
+  // (A phone lying down is short: from farther back, or the taller head went out at the top.)
+  const tanW = Math.tan((30 * Math.PI) / 360) * (aspect > 1.5 ? 0.95 : Math.min(aspect, 1.2));
   if (t < HOLDS) {
     where(him, "head", A);
     const d = ((1.65 - 0.3 * ease(t / HOLDS)) * size) / tanW;

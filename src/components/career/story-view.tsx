@@ -71,7 +71,7 @@ export function StoryView({ scene, save, me, colors, onDone, onSkipAll, more }: 
   // (Their face goes with what is being said: theirs while they talk, a little of it back while he does.)
   const face = (l: Line | undefined) => showOf(l, l?.who !== "me");
   const faces = [...new Set(lines.concat((scene.choices ?? []).flatMap((c) => (c.then ?? []) as Line[])).map(face).filter((f): f is Show => !!f))];
-  const pics = useStills(them ? [{ ...them, faces }] : []);
+  const pics = useStills(them ? [{ ...them, faces, near: "full", stage: me.body.ht }] : []);
   const now = face(lines[Math.min(shown, lines.length) - 1]);
   const theirs = them ? ((now ? pics[`${them.id}#${now}`] : undefined) ?? pics[them.id]) : undefined;
 
