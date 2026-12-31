@@ -249,6 +249,8 @@ export interface NbaSettings {
 }
 
 export interface NbaSave {
+  /** 1 = the computer's rebuilding teams play their young men (youth.ts). */
+  youth?: 1;
   v: number;
   sport: "nba";
   slot: number;
