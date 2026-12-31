@@ -1369,7 +1369,8 @@ export class Court3D {
     return {
       show: this.arena && sim.game && !sim.opts.start && sim.n < 170 ? 1 - smooth((sim.n - 95) / 75) : 0,
       late: sim.game && sim.phase !== "final" && sim.q >= 4 && sim.gclock < 7200,
-      hush: sim.phase === "ft",
+      // (Lost at home: the building falls silent.)
+      hush: sim.phase === "ft" || (sim.phase === "final" && sim.score[1] > sim.score[0] && !this.park(sim)),
       wag: CROWD_SAYS.wave && sim.phase === "ft" && !!sim.ft && sim.ents[sim.ft.e]?.team === 1,
       run: !!on && sim.phase === "live" && on.y < 62 && on.y > 14 && on.vy < -13 && ahead <= 2,
       // Park: the ball must be taken back past the arc before this team may score, so the arc lights up.
@@ -2388,6 +2389,10 @@ export class Court3D {
   /** Career: how it ended, from the last horn on (null: it hasn't, or it is not that kind of game). */
   ending: Ending | null = null;
   private night: NightEnd | null = null;
+  /** Any other five on five at the last horn: the same staging as Career's (night-end.ts). Career's own `ending` comes first. */
+  private horn: Ending | null = null;
+  /** How far the picture has slid for the card over its right third (part of its width). */
+  private shift = 0;
   /** The picture as the horn went, and where it goes from there. */
   private nightCam: { from: THREE.Vector3; turn: THREE.Quaternion; zoom: number; to: ReturnType<NightEnd["seen"]> | null } | null = null;
   private together(sim: HoopSim, dt: number, holder: number) {
@@ -2395,11 +2400,13 @@ export class Court3D {
       this.off = null;
       for (const r of this.rigs) r.walks = "";
     }
-    if (!this.ending || sim.phase !== "final") {
+    if (sim.phase !== "final") this.horn = null;
+    const last = this.ending ?? this.horn;
+    if (!last || sim.phase !== "final") {
       if (this.night) for (const r of this.rigs) r.walks = "";
       this.night = null;
     } else if (arcadeMoves()) {
-      const end = this.ending;
+      const end = last;
       const men = sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), tall: e.pl.ht / 12, wt: e.pl.wt ?? 212, free: this.rigs[i]!.down, won: e.team === end.won, id: e.pl.id }));
       if (!this.night) {
         this.night = new NightEnd(men, end, CT.half * 2, (id) => has(id, "nba"), (id) => (infoOf(id as Move).n - 1) / 30 / 1.12, (i, id) => this.rigs[i]?.act("cheer", undefined, id, sim.n + i));
@@ -2607,7 +2614,14 @@ export class Court3D {
       if (arcadeMoves() && ev.shots === 1) this.rigs[ev.on]?.act("slam", undefined, undefined, ev.n);
       this.shared(sim, ev.on, ev.n, 0.5);
     } else if (ev.k === "ft") this.shared(sim, ev.e, ev.n, 0.35);
-    else if (ev.k === "final" && (!sim.opts.start || this.park(sim))) {
+    else if (ev.k === "final" && arcadeMoves() && !this.park(sim)) {
+      const won = sim.score[0] > sim.score[1] ? 0 : 1;
+      const f = sim.final();
+      const hero = [...(won === 0 ? f.hl : f.al)].sort((x, y) => y.pts - x.pts)[0]?.id ?? "";
+      this.horn = { won, me: sim.ents[sim.ctrl[0]]?.pl.id ?? "", hero, big: true };
+      this.arena?.shout("FINAL", true);
+      if (a && "bench" in a) (a as ArcadeSet["arena"]).bench(won, 1);
+    } else if (ev.k === "final" && (!sim.opts.start || this.park(sim))) {
       if (sim.score[0] > sim.score[1]) this.win();
       const won = sim.score[0] > sim.score[1] ? 0 : 1;
       if (this.park(sim) && has("e_stack", "nba")) this.off = new WalkOff(sim.ents.map((o) => ({ id: o.pl.id, won: o.team === won })), (infoOf("e_stack" as Move).n - 1) / 30 / 1.12, (i) => this.rigs[i]?.act("cheer", undefined, "e_stack", ev.n));
@@ -3507,7 +3521,13 @@ export class Court3D {
       this.cam.quaternion.slerp(horn.turn, 1 - k);
       this.cam.position.lerpVectors(horn.from, this.tmp.set(...horn.to.at), k);
       this.cam.zoom = lerp(horn.zoom, 1, k);
+      // (The card lies over the right third, so they stand in the other two: after-show.tsx.)
+      this.shift += ((document.querySelector(".after-side") ? 1 / 6 : 0) - this.shift) * 0.12;
+      this.cam.setViewOffset(this.w, this.h, this.w * this.shift, 0, this.w, this.h);
       this.cam.updateProjectionMatrix();
+    } else if (this.cam.view?.enabled) {
+      this.shift = 0;
+      this.cam.clearViewOffset();
     }
     this.ball.visible = this.ballBlob.visible = !this.staged || this.staged.ball;
     if (this.debugView) {

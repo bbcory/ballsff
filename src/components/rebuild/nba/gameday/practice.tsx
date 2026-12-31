@@ -960,7 +960,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       const box = root.current;
       if (!s || !box) return;
       const c = court.current;
-      const w = host.current?.clientWidth || box.clientWidth; // (narrower beside the last card: after-show.tsx)
+      const w = box.clientWidth;
       const h = box.clientHeight;
       const o = onlineRef.current;
       // Whatever moved the screen around, the court being drawn is the one on it.
@@ -1384,7 +1384,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       </>
     }>
       <div ref={root} data-opening={intro.on || apart || undefined} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true), intro.touched())} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
-        <div ref={host} data-opening-layer="" data-court-host="" className="absolute inset-0" />
+        <div ref={host} data-opening-layer="" className="absolute inset-0" />
         {intro.layer}
         {/* Career, on the bench or with the ball dead: nothing of the game's own buttons and boards is on the screen. */}
         {apart && !intro.on && <style>{"[data-opening] > :not(canvas):not([data-opening-layer]) { visibility: hidden }"}</style>}
