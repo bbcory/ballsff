@@ -314,8 +314,8 @@ export function PlayerRow({ p, team, sub, note, right, onClick, tone, dim, tag, 
       </span>
       <Face p={p} team={team} size={size} className="!rounded-md" />
       <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-          <span className={`min-w-0 truncate text-sm font-semibold ${dim ? "text-muted-foreground" : ""}`}>{p.n}</span>
+        <span className="fr-line flex min-w-0 items-center gap-1.5 overflow-hidden">
+          <span className={`fr-name min-w-0 truncate text-sm font-semibold ${dim ? "text-muted-foreground" : ""}`}>{p.n}</span>
           {tag}
         </span>
         {sub != null && <span className="block truncate text-xs text-muted-foreground">{sub}</span>}
