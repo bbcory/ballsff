@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { handFg, handRange, handWindow, KICK_HAND, kickoff, pullOf, punt, rangeWord, resultOf, RING, strike } from "./kick-hand";
+import { handFg, handOnside, handRange, handWindow, KICK_HAND, kickoff, pullOf, punt, rangeWord, resultOf, RING, strike } from "./kick-hand";
 
 /** A thumb that wanders: the same seeded run every time. */
-function thumb(wide: number, timing: number, long: number) {
+function thumb(wide: number, timing: number, long: number, far = 0.95) {
   let s = 7;
   const roll = () => ((s = (s * 48271) % 2147483647), s / 2147483647);
   const bell = () => Math.sqrt(-2 * Math.log(roll())) * Math.cos(2 * Math.PI * roll());
   return () =>
-    strike({ x: bell() * wide, y: Math.min(1, 0.95 + bell() * long), late: bell() * timing });
+    strike({ x: bell() * wide, y: Math.min(1, far + bell() * long), late: bell() * timing });
 }
 /** Made of 20,000 from `dist`. */
 function rate(t: () => ReturnType<typeof strike>, dist: number): number {
@@ -69,7 +69,7 @@ describe("kicking by hand", () => {
       end: "touchback",
       theirs: 35,
     });
-    expect(kickoff("deep", 80, { power: 0.88, aim: 0 })).toMatchObject({
+    expect(kickoff("deep", 80, { power: 0.89, aim: 0 })).toMatchObject({
       end: "touchback",
       theirs: 20,
     });
@@ -77,6 +77,24 @@ describe("kicking by hand", () => {
     expect(kickoff("deep", 80, { power: 0.1, aim: 0 })).toMatchObject({ end: "short", theirs: 40 });
     expect(kickoff("deep", 80, { power: 1, aim: 0.9 })).toMatchObject({ end: "short", theirs: 40 });
     expect(kickoff("squib", 80, { power: 0.8, aim: 0 }).end).toBe("return");
+  });
+  it("kickoffs by hand are no secret weapon: with the kicker they start about the 31", () => {
+    const start = (way: "deep" | "squib", who: readonly [number, number, number], y: number) => {
+      const t = thumb(...who, y);
+      let sum = 0;
+      for (let i = 0; i < 20000; i++) sum += kickoff(way, 80, t()).theirs;
+      return sum / 20000;
+    };
+    const best = (who: readonly [number, number, number]) => Math.min(...Array.from({ length: 18 }, (_, i) => start("deep", who, 0.66 + i * 0.02)));
+    expect(best(ORDINARY)).toBeGreaterThan(28.5);
+    expect(best(ORDINARY)).toBeLessThan(31);
+    expect(best(GOOD)).toBeGreaterThan(27);
+    // (All the way is safe and no gain, a squib neither.)
+    for (const who of [ORDINARY, GOOD]) expect(start("deep", who, 0.97)).toBeGreaterThan(33), expect(start("squib", who, 0.95)).toBeGreaterThan(29.5);
+    const got = (who: readonly [number, number, number]) => { const t = thumb(...who, 0.517); let n = 0; for (let i = 0; i < 20000; i++) if (handOnside(t())) n++; return n / 200; };
+    expect(got(ORDINARY)).toBeGreaterThan(5);
+    expect(got(ORDINARY)).toBeLessThan(14);
+    expect(got(GOOD)).toBeLessThan(26);
   });
   it("one result for every kind of kick", () => {
     const ask = { kind: "fg" as const, dist: 47, toGoal: 70, kpw: 80, kac: 80 },

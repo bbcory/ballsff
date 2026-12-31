@@ -52,7 +52,7 @@ describe("the kick cameras", () => {
     expect(lost).toEqual([]);
   });
   it("put the ball under the hand control's ring before the kick, both ways held", () => {
-    for (const kind of ["fg", "xp", "punt"] as const) {
+    for (const kind of ["fg", "xp", "punt", "kickoff", "onside"] as const) {
       const k = KICKS[kind][0]!, shot = { kind, from: k.from, hang: k.hang, posts: 110 - k.yl, seed: 0 };
       for (const s of SCREENS) {
         const { want } = kickCam(shot, -1, { x: 20, y: k.from, z: 0 }, undefined, s);

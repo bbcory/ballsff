@@ -18,7 +18,7 @@ import { makeRng, mixSeed } from "@/lib/games/rng";
 import { lineupFrom, type Lineup } from "@/lib/rebuild/depth";
 import { spotlightMoment, spotlit } from "@/lib/rebuild/spotlight";
 import type { Player } from "@/lib/rebuild/types";
-import { answerCall, completeCall, drives, finishCall, startCall, timeoutCall, twoMinute, type CallSession } from "@/lib/rebuild/live";
+import { answerCall, asks, completeCall, drives, finishCall, startCall, timeoutCall, twoMinute, type CallSession } from "@/lib/rebuild/live";
 import { ALL_PLAYS, callFor, LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import { COACH_CLOCK } from "@/lib/rebuild/coach-clock";
 import { getsOut, onTheClock } from "@/lib/rebuild/play/clock-coach";
@@ -36,8 +36,9 @@ import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
 import { easeFor, JumpSettings, moveOn, sidesMode, starsIn, startRole, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
+import { KickoffByHand } from "./kickoff-by-hand";
 import { kickPrefs, takes } from "@/lib/rebuild/play/kick-prefs";
-import { fieldGoal, KICK_HAND, punt, XP_YARDS } from "@/lib/rebuild/play/kick-hand";
+import { fieldGoal, KICK_HAND, KICKOFF_HAND, punt, XP_YARDS } from "@/lib/rebuild/play/kick-hand";
 import { fgWord, puntWord, xpWord } from "@/lib/career/nfl/engine/my-kick";
 import { ScoreBug } from "./hud";
 import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
@@ -146,7 +147,7 @@ export function JumpInGame({
   useEffect(() => {
     update((s) => {
       // Which side you play is fixed when the game starts (it's saved with the game, so a reload asks on the same downs).
-      ref.current = startCall(s, sidesMode(prefs.sides), arcade && KICK_HAND.on, arcade && COACH_CLOCK.on);
+      ref.current = startCall(s, sidesMode(prefs.sides), arcade && KICK_HAND.on, arcade && COACH_CLOCK.on, arcade && KICK_HAND.on && KICKOFF_HAND.on);
       const sess = ref.current;
       if (sess?.game.over) {
         completeCall(s, sess);
@@ -244,8 +245,10 @@ export function JumpInGame({
     const t = setTimeout(() => setAfter(null), moveOn(!!r && (r.td || r.kind === "int" || r.kind === "fum"), after.lines.length, !!r?.td && !!after.def === !!r.defTd));
     return () => clearTimeout(t);
   }, [arcade, after, replaying, settings, done]);
+  // (Behind and late, deep or onside stays his call, also where the kicker takes them.)
+  const choice = w?.kind === "kick" && asks("jump", w, 0, false, true);
   // (Extra points left to the kicker, by his own setting: kicked without a word, and it goes on.)
-  const leaves = !after && !done && ((w?.kind === "xp" && !takes("xp", kickPrefs())) || (w?.kind === "fg" && !takes("fg", kickPrefs())));
+  const leaves = !after && !done && ((w?.kind === "xp" && !takes("xp", kickPrefs())) || (w?.kind === "fg" && !takes("fg", kickPrefs())) || (w?.kind === "kick" && !!save.call?.ko && (!!save.call.kr || !takes("kickoff", kickPrefs())) && !choice));
   const leave0 = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (leaves) leave0.current?.();
@@ -282,9 +285,9 @@ export function JumpInGame({
     // Downs the coordinator called for you are listed play by play; the other team's drives are one line each.
     const mine = shown?.r ? [] : since.filter((p) => p.o === mySide && ["run", "pass", "inc", "sack", "int", "fum", "pen"].includes(p.k)).map((p) => p.txt);
     const lines = [...mine, ...sideline(save, sess, shown?.r ? since.slice(1) : since)];
-    const kick = arcade && KICK_HAND.on && typeof a === "string" && /^(xp|fg|punt)/.test(a);
+    const kick = arcade && KICK_HAND.on && typeof a === "string" && /^(xp|fg|punt|ko:|onside)/.test(a);
     if (kick) {
-      const own = since.find((p) => p.o === mySide && ["xp", "xpx", "fg", "fgx", "punt"].includes(p.k))?.txt, news = lines.filter((l) => l !== own).slice(-3);
+      const own = since.find((p) => p.o === mySide && ["xp", "xpx", "fg", "fgx", "punt", "ko"].includes(p.k))?.txt, news = lines.filter((l) => l !== own).slice(-3);
       setNote(news.length ? news : null);
     } else if (shown?.r || lines.length) setAfter({ r: shown?.r ?? null, who: shown?.who, lines, def: !!shown?.def, mine: !!shown?.mine });
     setTick((x) => x + 1);
@@ -359,12 +362,19 @@ export function JumpInGame({
     );
   }
   // ---- fourth down, or the sideline report with no field to show yet
+  if (w?.kind === "kick" && !after && save.call?.ko && takes("kickoff", kickPrefs()) && (!save.call.kr || choice))
+    return (
+      <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        <KickoffByHand key={snapNo} kit={kit} who={{ off, def }} kpw={Number(off.K?.a?.["kpw"] ?? 80)} onDone={(word) => answer(word, null)} onRest={save.call.kr ? undefined : () => (update((s) => void (s.call && (s.call.kr = 1))), answer(null, null))} />
+      </GameScreen>
+    );
   if (w?.kind === "kick" && !after) {
     return (
       <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
         {kicking === "onside" && (
           <KickMeter
             kind="onside"
+            alone={arcade}
             dist={0}
             kpw={80}
             kac={80}
@@ -404,6 +414,7 @@ export function JumpInGame({
           <KickMeter
             kind={kicking}
             hand={KICK_HAND.on && arcade}
+            alone={arcade}
             dist={fg}
             kpw={Number(kpw)}
             kac={Number(kac)}
