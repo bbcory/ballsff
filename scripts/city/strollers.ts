@@ -189,7 +189,7 @@ export class Strollers {
     };
     for (const o of this.all) if (o !== w && !o.away) parts({ x: o.px, z: o.pz, r: WIDE }, -0.35);
     for (const o of rest) parts(o, -0.35);
-    if (him) parts(him, 0.5); // (Half a foot more than each other: at arm's length from the lens he is otherwise inside them.)
+    if (him) parts(him, 0);
     // (Where the line itself goes over ground that isn't for walking, he may as well.)
     if (!this.may(nx, nz) && this.may(w.px, w.pz)) {
       if (this.may(nx, w.pz)) nz = w.pz;
