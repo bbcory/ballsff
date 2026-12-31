@@ -53,6 +53,9 @@ export function walksOn(m: StreetMap) {
    * Long steps are taken in pieces, so nothing thin is jumped. `keep` is his own, from one step to the next.
    */
   function walk(x: number, z: number, dx: number, dz: number, more: readonly Post[] = [], keep: { side: number; clear?: number } = { side: 0 }): [number, number] {
+    // (A post or a person he somehow stands in does not hold him: from inside one no step was free, whichever way.)
+    const under = (p: Post): boolean => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + BODY) ** 2;
+    if (m.posts.some(under) || more.some(under)) return walksOn({ ...m, posts: m.posts.filter((p) => !under(p)) }).walk(x, z, dx, dz, more.filter((p) => !under(p)), keep);
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.3));
     const [sx, sz] = [dx / n, dz / n];
     for (let i = 0; i < n; i++) {
