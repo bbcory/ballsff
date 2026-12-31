@@ -8,6 +8,7 @@
  * against the man covering him, the back against the run defense. Numbers are
  * tuned so league-wide results land on real NFL averages (see realism.ts).
  */
+import { arcadeOn } from "./arcade";
 import { kicksNow, spikesAfter, takesTimeout } from "./coach-clock";
 import { BLOCK, blockedBy, KICK_BLOCKS } from "./kick-block";
 import { mixSeed, type Rng } from "../games/rng";
@@ -1145,6 +1146,8 @@ class Game {
     const QB = this.L[this.off].QB;
     this.stat(QB, this.off, "ra");
     this.stat(QB, this.off, "ry", -1);
+    // (New look: the team's rushing yards lose it too, so they stay the sum of the runners'.)
+    if (arcadeOn()) (this.team[this.off].ry -= 1), (this.team[this.off].yds -= 1);
     this.log("kneel", -1, `${shortName(QB.n)} kneels`);
     this.yl -= 1;
     this.team[this.off].plays++;
