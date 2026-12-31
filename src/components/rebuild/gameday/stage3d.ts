@@ -2996,7 +2996,7 @@ export class Stage {
     // Those already dressed are out at once; the rest follow over the next few pictures (all at once only behind the loading screen).
     const has = (e: Ent) => this.closet.has(this.keyOf(e, this.matsFor(e, kit)));
     // (portions=1: the first field's men too, a few a picture while the cover is over it.)
-    const atOnce = first && !(this.ahead && arcadeFootball() && real && inPortions());
+    const atOnce = first && !(this.ahead && !this.twoPhones && arcadeFootball() && real && inPortions());
     for (const e of sim.ents) if (atOnce || !arcadeFootball() || !real || has(e)) this.put(e, kit);
       else this.toMake.push(e);
     // (Both teams' two units, the kickers and a few spares. The ones longest off the field go first.)
