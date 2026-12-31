@@ -1,0 +1,2 @@
+bun scripts/career-review/walk.tmp.ts scripts/career-review/fr-nfl.json
+bun scripts/career-review/walk.tmp.ts scripts/career-review/fr-nba.json
