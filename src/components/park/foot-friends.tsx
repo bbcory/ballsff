@@ -10,6 +10,9 @@
  * Each person plays as his own football player where his phone brought one that passes the check (net/foot-man.ts).
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { gameBack } from "@/components/rebuild/start";
+import { useLiveStart } from "@/components/rebuild/start/live";
+import { parkStart } from "@/components/rebuild/start/plain";
 import type { LotDrive } from "@/components/park/football/game";
 import { useParkClothes } from "@/components/park/clothes/in-game";
 import { Page, plain, TwoRoom, type RoomSays } from "@/components/park/two-room";
@@ -159,9 +162,8 @@ export function FootFriends({
           wire={mates.wire}
           channel={`park-two-${mates.code}-${mates.go.seed}`}
           onLeave={() => {
-            leftMates.current = mates.go.seed;
-            setMates(null);
-            kept.done();
+            const seed = mates.go.seed;
+            gameBack(() => ((leftMates.current = seed), setMates(null), kept.done()));
           }}
         />
       </Suspense>
@@ -183,14 +185,13 @@ export function FootFriends({
         rejoin={false}
         wire={g.wire}
         {...(to ? { to } : {})}
-        onDone={kept.done}
+        onDone={(r) => gameBack(() => kept.done(r))}
         onAgain={(result) => {
           kept.done(result);
           room.again();
         }}
         onQuit={(result) => {
-          kept.done(result);
-          room.leave();
+          gameBack(() => (kept.done(result), room.leave()));
         }}
         makerLeft={room.makerLeft}
         onScore={kept.tally}
@@ -255,6 +256,7 @@ function FootGameOn({
   /** The score and whether it is over, as they change (kept-game.tsx). */
   onScore?: (score: readonly number[], over: boolean) => void;
 }) {
+  useLiveStart(parkStart("nfl", { ...footballTeam(team), ab: names[seat ? 0 : 1].trim().slice(0, 3).toUpperCase(), name: names[seat ? 0 : 1] }, { line: "One on each side, two phones", tips: ["lot"] }));
   const phone = useMemo(() => {
     const rules: FootRules = { ...FOOT_RULES, ...(to ? { to } : {}) };
     // Who plays is said by the phone that runs the game and travels with it (foot-kit.ts, FootSent.m): the other
