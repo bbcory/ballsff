@@ -88,16 +88,17 @@ export const lineupOf = (side: Side): Lineup => lineupFrom(autoDepth(side.roster
  * between, in between. `gap`, `open`: of what their rush is better than his line, and their coverage than his receivers, so much is taken off up to 70 (nothing for a 90): a weak passer against a
  * strong team has a bad day, not nine sacks. `cover`: how much better a 90 is covered.
  * `hands`: a weak passer's bad balls are picked less often (their hands so much worse). `after`: how much better they tackle against a 90, so a short ball stays short.
+ * `star`: `gap` and `open` for a 90. In college he is the best man on the field and shines against anybody; in the pros the best defenses are even better on his night (below nothing: added).
  */
-export const LEVELS = { on: true, college: { lift: 0.35, rush: [6, 0], gap: 0.9, open: 1.2, cover: 0, hands: 0, after: 0 }, pro: { rush: [11, -6], gap: 0.9, open: 1.2, cover: 10, hands: 12, after: 20 } };
+export const LEVELS = { on: true, college: { lift: 0.35, rush: [6, 0], gap: 0.9, open: 1.2, cover: 0, hands: 0, after: 0, star: [0.9, 1.6] }, pro: { rush: [11, -6], gap: 0.9, open: 1.2, cover: 10, hands: 12, after: 20, star: [0, -0.6] } };
 const THROWS = ["thp", "ths", "thm", "thd"] as const;
 const more = (p: Player, keys: readonly (keyof Attrs)[], by: number): Player => (by ? { ...p, a: { ...p.a, ...Object.fromEntries(keys.filter((k) => p.a[k] !== undefined).map((k) => [k, clampRating(Math.round(p.a[k]! + by))])) } } : p);
 /** The two teams as a passer of his rating meets them. */
-function passerIn(ask: GameAsk, me: Player, l: { rush: number[]; gap: number; open: number; cover: number; hands: number; after: number }): GameAsk {
+function passerIn(ask: GameAsk, me: Player, l: { rush: number[]; gap: number; open: number; cover: number; hands: number; after: number; star: number[] }): GameAsk {
   const far = Math.max(0, Math.min(1, (me.ovr - 70) / 20)), us = ask.us.roster as Player[], them = ask.them.roster as Player[];
   const best = (r: Player[], pos: string[], k: keyof Attrs, n: number) => r.filter((p) => pos.includes(p.p)).map((p) => p.a[k] ?? 60).sort((a, b) => b - a).slice(0, n).reduce((t, x) => t + x / n, 0);
   const over = Math.max(0, best(them, ["EDGE", "IDL"], "prp", 4) - best(us, ["OT", "IOL"], "pbk", 5));
-  const soft = l.rush[0]! + (l.rush[1]! - l.rush[0]!) * far + over * l.gap * (1 - far), tight = l.cover * far - Math.max(0, best(them, ["CB", "S", "LB"], "man", 6) - best(us, ["WR", "TE"], "rte", 4)) * l.open * (1 - far);
+  const soft = l.rush[0]! + (l.rush[1]! - l.rush[0]!) * far + over * (l.gap * (1 - far) + l.star[0]! * far), tight = l.cover * far - Math.max(0, best(them, ["CB", "S", "LB"], "man", 6) - best(us, ["WR", "TE"], "rte", 4)) * (l.open * (1 - far) + l.star[1]! * far);
   return { ...ask, us: { ...ask.us, roster: us.map((p) => more(p, ["pbk"], soft / 2)) }, them: { ...ask.them, roster: them.map((p) => more(more(more(more(p, ["tak", "pur"], l.after * far), ["man", "zon", "bsk"], tight), ["prp", "prf"], -soft), ["bsk"], -l.hands * (1 - far))) } };
 }
 
