@@ -5,6 +5,7 @@
 import { boardOn } from "./board-on";
 import type * as THREE from "three";
 import { he } from "./notice";
+import { didToday } from "@/lib/city/coins";
 import { bestLine, boardButton } from "./board-keep";
 import { type Rider, BOARD, Board, Sees, type Shot, type Street } from "./board-ride";
 import type { Post } from "./walk-map";
@@ -124,7 +125,7 @@ export function skateboard(hand: You): Skate | null {
     walks: (who, scene, dt) => draws.walks?.(dt, arm && wanted() ? who : null, scene),
     sees: (dt) => eye.step(dt, b.riding ? b.v : 0),
     away,
-    over: () => b.over(),
+    over: () => (b.riding && didToday("rode:across"), b.over()),
   };
   boardButton(one);
   // (Only now: without the board nobody loads how he looks on it.)

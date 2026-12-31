@@ -2,6 +2,7 @@
  * City · the skateboard's round button by the right thumb, and his board remembered on this phone: had it with him, he has it under his arm
  * the next time. How it rides: board-ride.ts and board-street.ts (there or not: board-on.ts).
  */
+import { didToday } from "@/lib/city/coins";
 import { beat } from "./best";
 import type { Skate } from "./board-street";
 
@@ -31,7 +32,10 @@ const WORTH = 3;
 export function bestLine(say: (words: string) => void = pill, keep: (n: number) => boolean = (n) => beat("board", n)): (line: number) => void {
   let top = 0;
   return (line) => {
-    if (line > 0) return void (top = Math.max(top, line));
+    if (line > 0) {
+      if (line >= WORTH && top < WORTH) didToday("rode:line");
+      return void (top = Math.max(top, line));
+    }
     if (top >= WORTH && keep(top)) say(`Your best line: ${top}`);
     top = 0;
   };

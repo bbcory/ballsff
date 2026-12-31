@@ -34,20 +34,34 @@ export const TODAY: Record<TodayKind, TodayThing[]> = {
     look("biscuit", "Find Biscuit and Mrs. Pell on their walk.", "street"),
     look("tram", "Be on Coral Street when the tram comes in.", "street"),
     look("lou", "Ask Lou what's good today.", "cart"),
+    look("amos", "Say hello to Coach Amos at the court's gate.", "street"),
+    look("dee", "Say hello to Dee in the line at the food stand.", "cart"),
+    look("moe", "Say hello to Moe outside the shoe store.", "street"),
+    { id: "talked:three", kind: "look", t: "Talk to three people on Coral Street.", at: "street" },
   ],
   play: [
     play("cage", "Play a game at the Cage."),
     play("lot", "Play a game at the Lot."),
     play("old-gym", "Play a game at the Old Gym."),
     play("shore", "Play a game at the Shore."),
+    { id: "beat:park", kind: "play", t: "Beat one of the Park teams.", at: "cage" },
+    { id: "caught:five", kind: "play", t: "Catch five in a row with the kid.", at: "lot" },
+    { id: "rode:line", kind: "play", t: "Land three tricks in one line on your board.", at: "street" },
   ],
   stop: [
     stop("drip", "Go into DRIP SHOP.", "drip"),
     stop("shoes", "Go into The Shoe Wall.", "shoes"),
     stop("cuts", "Go into Fresh Cuts.", "cuts"),
     stop("packs", "Look in at PACK DAY.", "packs"),
+    stop("drip-on", "Try something on at DRIP SHOP.", "drip"),
+    stop("shoes-on", "Try on a pair at The Shoe Wall.", "shoes"),
+    stop("cut-kept", "Keep a new cut at Fresh Cuts.", "cuts"),
+    { id: "rode:across", kind: "stop", t: "Ride your board from one street into another.", at: "street" },
   ],
 };
+
+/** A game at a court: the one kind of thing a win pays more for. */
+export const winnable = (x: TodayThing): boolean => x.id.startsWith("played:");
 
 export interface TodayBoard {
   /** The day it is for, as a count of days: the same for everybody. */
@@ -62,7 +76,7 @@ export function dayOf(date: Date): number {
 
 /**
  * The day's three. Each list is gone through in order with its own step, so nothing comes two days running and the three lists
- * don't turn together (four long each for now: only what the City can really notice is on a list, so the same boards come back every four days).
+ * don't turn together (8, 7 and 8 long, so the same three meet again after 56 days; only what the City can really notice is on a list).
  */
 export function todayIn(date: Date | number): TodayBoard {
   const day = typeof date === "number" ? date : dayOf(date);
@@ -91,15 +105,16 @@ export function doneToday(board: TodayBoard, did: Iterable<string>, won = false)
   const all = done.every(Boolean);
   const played = done[board.things.findIndex((x) => x.kind === "play")]!;
   const coins = board.things.reduce((n, x, i) => n + (done[i] ? TODAY_PAYS[x.kind] : 0), 0) + (played && won ? TODAY_PAYS.win : 0) + (all ? TODAY_PAYS.all : 0);
-  const most = TODAY_PAYS.look + TODAY_PAYS.play + TODAY_PAYS.stop + TODAY_PAYS.win + TODAY_PAYS.all;
+  const more = board.things.some(winnable) ? TODAY_PAYS.win : 0;
+  const most = TODAY_PAYS.look + TODAY_PAYS.play + TODAY_PAYS.stop + TODAY_PAYS.all + more;
   // (A win can only still be had while the game is unplayed: a loss is played, and paid.)
-  const left = most - coins - (played && !won ? TODAY_PAYS.win : 0);
+  const left = most - coins - (played && !won ? more : 0);
   const n = done.filter(Boolean).length;
-  const say = all ? `That's the day. ${coins} BB Coins.` : n === 0 ? `Three things today. ${most - TODAY_PAYS.win} BB Coins, ${TODAY_PAYS.win} more for a win.` : `${n} of 3 done. ${coins} BB Coins so far.`;
+  const say = all ? `That's the day. ${coins} BB Coins.` : n === 0 ? `Three things today. ${most - more} BB Coins${more ? `, ${more} more for a win` : ""}.` : `${n} of 3 done. ${coins} BB Coins so far.`;
   return { done, coins, left, say };
 }
 
 /** A board line with what it pays: "Play a game at the Cage. 25, and 10 for a win". */
 export function todayLine(x: TodayThing): string {
-  return x.kind === "play" ? `${x.t} ${TODAY_PAYS.play}, and ${TODAY_PAYS.win} for a win` : `${x.t} ${TODAY_PAYS[x.kind]}`;
+  return winnable(x) ? `${x.t} ${TODAY_PAYS.play}, and ${TODAY_PAYS.win} for a win` : `${x.t} ${TODAY_PAYS[x.kind]}`;
 }

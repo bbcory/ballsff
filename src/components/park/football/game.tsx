@@ -449,6 +449,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
       counted.current = true;
       setWins(countLot(phone(), team, g.won === 0));
       didToday("played:lot", g.won === 0);
+      if (g.won === 0) didToday("beat:park");
       // (And how it ended, for that team's card: his score first. Only a game played to its end comes here.)
       keepLastScore(phone(), "football", team, [g.score[0]!, g.score[1]!]);
     }

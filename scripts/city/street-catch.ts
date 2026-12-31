@@ -10,6 +10,7 @@ import type { Keep } from "@/components/park/courts/kit";
 import { type Athlete, BI, lengthOf } from "@/components/rebuild/athlete/athlete";
 import { tailgateCheer } from "@/components/rebuild/gameday/audio/rooms";
 import { along, CHEER, flight, HOME, judged, longOf, OFF, PLAYS, RUN, type Play } from "./catch-plays";
+import { didToday } from "@/lib/city/coins";
 import { beat } from "./best";
 import { CityFigures, strideOf, type Spot } from "./figures";
 import { FIGURES, type FigurePose } from "./people";
@@ -294,6 +295,7 @@ export function streetCatch(o: {
           ring.visible = false;
           streak++;
           const word = ["One!", "Two!", "Three!"][streak - 1]!;
+          if (run + 1 >= 5) didToday("caught:five");
           say(beat("catch", ++run) && run > 1 ? `${word} Your best: ${run} in a row` : word, t, 1.3);
           if (streak >= CHEER) ((streak = 0), cheer(t));
         }

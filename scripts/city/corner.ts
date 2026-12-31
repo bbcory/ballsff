@@ -80,7 +80,7 @@ import { inSight, looking, Shades, spared } from "./fewer";
 import { heard as lifeHeard } from "./life";
 import { OUT, OUT_CSS, SIGN_TOP } from "./out";
 import { keepCut, keptCut } from "./keep-cut";
-import { didToday } from "@/lib/city/coins";
+import { didToday, heardToday } from "@/lib/city/coins";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, waiter, wayTo, within as tellWithin } from "./town";
 /** Feet more round everybody for him on the skateboard. */
 const BOARD_ROOM = 0.7;
@@ -1191,7 +1191,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     const back = async (got?: { hair: string; beard: string } | Outfit) => {
       if (!away || !shut) return;
       // ("Keep it": it goes into his save, so Park and career have it too. Nothing waits for that.)
-      if (got && !("top" in got)) void keepCut(got);
+      if (got && !("top" in got)) (didToday("tried:cut-kept"), void keepCut(got));
       didToday(room === "THE SHOE WALL" ? "tried:shoes" : room === "FRESH CUTS" ? "tried:cuts" : room === "PACK DAY" ? "tried:packs" : "");
       shut();
       shut = null;
@@ -1308,7 +1308,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         else {
           // (Long: two bubbles one after the other; and it stays as long as reading takes.)
           const [first, then] = split(line) as [string, string?];
-          didToday(v.id === "city-renata" ? "saw:renata" : v.id === "city-lou" ? "saw:lou" : v.id === "city-pell" ? "saw:biscuit" : "");
+          heardToday(v.id);
           b.say(v.id, name, first);
           if (then) next[v.id] = { line: then, at: t + readTime(first) };
           heard[v.id] = { ...heard[v.id]!, until: Math.max(heard[v.id]!.until, t + readTime(first) + (then ? readTime(then) : 0)) };
@@ -1383,6 +1383,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         try {
           await now.you.dress();
           sound.life("cloth", 0, 0.05);
+          didToday("tried:drip-on");
         } catch (e) {
           wear = was;
           tell("trying on: " + String((e as Error)?.stack ?? e).slice(0, 300));
