@@ -199,7 +199,7 @@ describe("basketball's right thumb", () => {
     // (His very first time with the ball in range, in a game of five: how SHOOT works, before anything else. Once he has shot, or made any move here, never.)
     // (Before even that, the stick; and on defense one line about defense, whatever attack lessons are left.)
     expect(lessonFor(s, me, "ball", {}, null)).toBe("walk");
-    expect(sayOf("walk", false)).toBe("Slide here to move");
+    expect(sayOf("walk", false)).toBe("Drag here to move");
     expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBe("wall");
     expect(lessonFor(s, me, "def", { walk: 1, wall: 1 }, null)).toBeNull();
     expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");
@@ -256,6 +256,15 @@ describe("basketball's right thumb", () => {
     expect(lessonFor(s, me, "ball", {}, null)).toBe("walk");
     expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");
     expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1 }, null)).toBe("attack");
+  });
+  it("his very first game: the stick, then SHOOT, and nothing else until he has done both", () => {
+    const s = game();
+    const me = s.ents[s.ctrl[0]]!;
+    [me.x, me.y, me.act] = [25, 28, "idle"];
+    expect(lessonFor(s, me, "ball", {}, null, true)).toBe("walk");
+    expect(lessonFor(s, me, "def", { walk: 1 }, null, true)).toBeNull();
+    expect(lessonFor(s, me, "ball", { walk: 1, attack: 1 }, null, true)).toBe("shoot");
+    expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1 }, null, true)).toBe("attack");
   });
   it("Park, the first time he defends: stay in front of the man with the ball, once; then when STEAL gets it", () => {
     const s = game([false, true]);
