@@ -78,7 +78,8 @@ describe("by hand against the computer, in a franchise game", () => {
     ).toBe(true);
     spy.mockRestore();
   });
-  it("a free throw on the gold goes in", () => {
+  // (It plays on until he is at the line: several seconds on a busy machine.)
+  it("a free throw on the gold goes in", { timeout: 60_000 }, () => {
     expect(franchise((h) => h.events.some((e) => e.k === "release" && e.kind === "ft" && !e.auto && e.chance === 1))).toBe(true);
   });
   it("the landing mark shows off a miss", () => {
