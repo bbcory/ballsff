@@ -11,7 +11,9 @@ import { askConfirm } from "@/components/confirm-host";
 import { celebrate, Empty, Flag, Ghost, Plate } from "../ui";
 import { TermsSheet } from "./nba-agents";
 import { FINISH } from "./nba-league";
-import { BoardList, NeedBars } from "./nba-scout";
+import { BoardList, NeedBars, scoutWord } from "./nba-scout";
+import { pickCard } from "../pick-card";
+import { fitNumbers } from "@/lib/rebuild/nba/nums";
 import { ExpansionDesk, VoteCard } from "./nba-office-league";
 import { Hard } from "../hard";
 import { NbBadge, NbCta, NbFace, NbLink, NbRow, NbSection, ps } from "./nba-ui";
@@ -314,6 +316,15 @@ function LotteryNight({ save, update, openPlayer }: HomeProps) {
 
 // ---------------------------------------------------------------- the draft
 
+/** One sentence from the scouts, for the card. */
+function scoutLine(save: NbaSave, p: NPlayer): string {
+  const word = scoutWord(save, p);
+  if (word.startsWith("Early read: ")) return `Our scouts' early read: ${word.slice(12).toLowerCase()}.`;
+  if (word === "Better than his ranking") return "Our scouts say he's better than his ranking.";
+  if (word === "Scouts have concerns") return "Our scouts have concerns about him.";
+  return p.pr?.rk ? `Most boards had him at No. ${p.pr.rk}.` : "Welcome to the team.";
+}
+
 function DraftRoom(props: HomeProps) {
   const { save, update, work, busy, openPlayer, goTrade } = props;
   const slots = draftSlots(save);
@@ -331,13 +342,23 @@ function DraftRoom(props: HomeProps) {
     const ok = await askConfirm({ title: `Draft ${p.n}?`, description: `${p.p}${p.col ? ` from ${p.col}` : ""}, with pick ${now.n}.`, confirmLabel: "Make the pick", cancelLabel: "Not yet" });
     if (!ok) return;
     let good = false;
+    // (What the scouts said is read before the pick: after it he is a player, not a prospect.)
+    const line = scoutLine(save, p);
+    let man: NPlayer | undefined;
     update((s) => {
       const r = makePick(s, p.id);
       good = r.ok;
+      if (r.ok && arcadeOn()) {
+        fitNumbers(s);
+        man = s.players.find((x) => x.id === p.id);
+      }
       if (!r.ok) toast.error(r.why ?? "That pick didn't go through.");
       return r.ok;
     }, ["pick", p.id]);
-    if (good) celebrate({ tag: `Pick ${now.n}`, title: p.n, sub: p.col ? `${p.p}, ${p.col}` : p.p, tone: "team" });
+    if (!good) return;
+    const mine = save.teams[save.team]!;
+    if (man) pickCard({ tag: `Round ${now.r} · Pick ${now.n}`, colors: mine, name: man.n, number: man.j, sub: [man.p, man.col].filter(Boolean).join(" · "), line, face: <NbFace p={man} team={mine} size={104} /> });
+    else celebrate({ tag: `Pick ${now.n}`, title: p.n, sub: p.col ? `${p.p}, ${p.col}` : p.p, tone: "team" });
   };
 
   return (
@@ -409,7 +430,10 @@ function DraftRoom(props: HomeProps) {
                     className="h-10 rounded-md bg-foreground text-sm font-semibold text-background"
                     onClick={async () => {
                       const ok = await askConfirm({ title: `Move down with the ${save.teams[o.from]!.n}?`, description: `You send pick ${now!.n} and get ${o.deal.get.map((k) => assetLabel(save, k)).join(" and ")}.`, confirmLabel: "Take the deal", cancelLabel: "Not yet" });
-                      if (ok) update((s) => executeDeal(s, o.deal), ["deal", o.deal]);
+                      if (!ok) return;
+                      const got = o.deal.get.map((k) => assetLabel(save, k));
+                      update((s) => executeDeal(s, o.deal), ["deal", o.deal]);
+                      if (arcadeOn()) pickCard({ tag: `Pick ${now!.n} traded. You get`, colors: save.teams[save.team]!, got });
                     }}
                   >
                     Take it

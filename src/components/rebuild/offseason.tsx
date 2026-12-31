@@ -44,6 +44,7 @@ import {
   type Terms,
 } from "@/lib/rebuild/market";
 import { priorSeason, record } from "@/lib/rebuild/hq";
+import { carried } from "@/lib/rebuild/carried";
 import { AGE_NOTE, agePhase, keepBrief, leagueRooms, NEED_LABEL, ordinal, schemeFit, slotOn, teamNeeds, trendOf } from "@/lib/rebuild/insight";
 import { changeBrief } from "@/lib/rebuild/dev-view";
 import { capOutlook, capSheetNow, PS_MAX, releasePlayer, rosterMax } from "@/lib/rebuild/office";
@@ -55,7 +56,7 @@ import { rosterOf, STAGE_LABEL, STAGES, type RebuildSave } from "@/lib/rebuild/s
 import type { Player, Pos } from "@/lib/rebuild/types";
 import { aideFa, aideResign, undoAide, undoAideFa } from "@/lib/rebuild/aide";
 import { act } from "./act";
-import { Chips, lastName, TeamMark, NameSearch } from "./kit";
+import { Chips, lastName, TeamMark, NameSearch, Face } from "./kit";
 import { Hard } from "./hard";
 import "./app/poster-league.css";
 import { celebrate, Cta, Delta, Flag, Ghost, Plate, PlayerRow, SecLink, Section, StatStrip, teamVars } from "./ui";
@@ -156,7 +157,7 @@ function RowBtn({ children, onClick, disabled, quiet, danger, label }: { childre
 
 // ---------------------------------------------------------------- recap / retirements / progression
 
-function RecapCard({ save }: Props) {
+function RecapCard({ save, openPlayer }: Props) {
   // (New look: somebody who took over in the offseason reads one card first; the season he didn't play is behind a button.)
   const key = `bb-took-over-${save.slot}`;
   const [took, setTook] = useState(() => {
@@ -234,6 +235,7 @@ function RecapCard({ save }: Props) {
           </div>
         )}
       </Section>
+      {arcadeOn() && <Carried save={save} openPlayer={openPlayer} />}
       <Section title="Best records">
         <div className="rb-list text-sm">
           {top.map((r, i) => (
@@ -248,6 +250,29 @@ function RecapCard({ save }: Props) {
         </div>
       </Section>
     </>
+  );
+}
+
+function Carried({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: string) => void }) {
+  const best = carried(save);
+  if (!best.length) return null;
+  const team = save.teams[save.team]!;
+  return (
+    <Section title="Who carried you">
+      <ul className="rb-list">
+        {best.map(({ p, line }) => (
+          <li key={p.id}>
+            <button type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-3 py-2 text-left">
+              <Face p={p} team={team} size={48} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16px] font-semibold leading-tight">{p.n}</span>
+                <span className="block text-[13px] leading-snug text-muted-foreground">{line}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 

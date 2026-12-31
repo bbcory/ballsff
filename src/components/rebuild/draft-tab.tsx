@@ -16,7 +16,9 @@ import type { RebuildSave } from "@/lib/rebuild/season";
 import { draftYear, picksOf, pickValue, projectedSlot } from "@/lib/rebuild/trade";
 import type { Player, Pos } from "@/lib/rebuild/types";
 import "./app/poster-league.css";
-import { Chips, Segmented, TeamMark } from "./kit";
+import { Chips, Face, Segmented, TeamMark } from "./kit";
+import { pickCard } from "./pick-card";
+import { fitNumbers } from "@/lib/rebuild/nums";
 import { celebrate, Cta, Flag, Ghost, Section, StatStrip, teamVars } from "./ui";
 import { stampOf } from "./use-save";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -260,7 +262,15 @@ function DraftRoom({ save, update, work, busy, openPlayer }: { save: RebuildSave
     update((s) => {
       const r = makePick(s, id);
       if (!r.ok) toast.error(r.why);
-      else if (p) celebrate({ tag: "Drafted", title: p.n, sub: `${p.p} · ${p.col} · pick ${slot.n}`, tone: "gold" });
+      else if (p && !arcadeOn()) celebrate({ tag: "Drafted", title: p.n, sub: `${p.p} · ${p.col} · pick ${slot.n}`, tone: "gold" });
+      else if (p) {
+        // (His number now, not at the next save.)
+        fitNumbers(s);
+        const man = s.players.find((x) => x.id === id);
+        const why = s.draft?.slots.find((x) => x.id === id)?.why ?? "";
+        const mine = s.teams[s.team]!;
+        if (man) pickCard({ tag: `Round ${slot.r} · Pick ${slot.n}`, colors: mine, name: man.n, number: man.j, sub: [man.p, man.col].filter(Boolean).join(" · "), line: why.split(/(?<=\.) (?=[A-Z])/).pop()!, face: <Face p={man} team={mine} size={104} /> });
+      }
     });
   };
   return (
@@ -335,11 +345,18 @@ function DraftRoom({ save, update, work, busy, openPlayer }: { save: RebuildSave
             <div className="mt-2.5 grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  // (Read before the trade: taking it clears the offer.)
+                  const got = d.offer!.give.map((g) => {
+                    const at = d.slots.find((x) => x.r === g.r && x.o === g.o);
+                    return g.s === d.y && at ? `Round ${g.r} pick, No. ${at.n}` : `${g.s} round ${g.r} pick`;
+                  });
                   update((s) => {
-                    if (acceptDraftOffer(s)) toast.success("Traded down.");
-                  })
-                }
+                    if (!acceptDraftOffer(s)) return;
+                    if (!arcadeOn()) return void toast.success("Traded down.");
+                    pickCard({ tag: `Pick ${slot.n} traded. You get`, colors: s.teams[s.team]!, got });
+                  });
+                }}
                 className="h-10 bg-foreground text-sm font-semibold text-background"
               >
                 Trade down
