@@ -95,7 +95,7 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     r.setSize(w, h);
     cam.aspect = w / h;
     // (Upright the colours take the lower part: the bench sits in the upper.)
-    cam.setViewOffset(w, h, 0, w > h ? 0 : h * 0.08, w, h);
+    cam.setViewOffset(w, h, 0, w > h ? 0 : h * (h < 700 ? 0.19 : 0.08), w, h);
     // (The whole pair is in the picture however it is turned; from a little above, so the laces are seen.)
     const far = Math.max(7.5, 6 / cam.aspect);
     cam.position.set(0, 0.6 + far * 0.34, far);
@@ -214,6 +214,8 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
   // ── the colours ──
   const panel = shell.appendChild(document.createElement("div"));
   panel.style.cssText = "position:absolute;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:center;color:#fff;font:700 14px system-ui,sans-serif";
+  /** A short screen has smaller buttons, so the pair stays clear of them. */
+  const SIZE = innerHeight < 700 ? 36 : 44;
   const chips = (name: "sole" | "lace", title: string) => {
     const row = panel.appendChild(document.createElement("div"));
     row.style.cssText = "display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;max-width:340px;padding:0 8px";
@@ -224,7 +226,7 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     const mark = () => all.forEach(([c, b]) => ((b.style.outline = c === now[name] ? "3px solid #fff" : "1px solid rgba(255,255,255,.35)"), b.setAttribute("aria-pressed", String(c === now[name]))));
     for (const c of [null, ...COLOURS]) {
       const b = row.appendChild(document.createElement("button"));
-      b.style.cssText = `height:44px;min-width:44px;border:0;border-radius:22px;outline-offset:2px;touch-action:manipulation;${c ? `width:44px;background:${c}` : "padding:0 12px;background:#14161b;color:#fff;font:700 13px system-ui,sans-serif"}`;
+      b.style.cssText = `height:${SIZE}px;min-width:${SIZE}px;border:0;border-radius:${SIZE / 2}px;outline-offset:2px;touch-action:manipulation;${c ? `width:${SIZE}px;background:${c}` : "padding:0 12px;background:#14161b;color:#fff;font:700 13px system-ui,sans-serif"}`;
       if (c) b.setAttribute("aria-label", `${title.toLowerCase()} ${c}`);
       else b.textContent = "As made";
       b.onclick = () => {
