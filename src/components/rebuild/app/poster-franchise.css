@@ -147,3 +147,16 @@ html[data-poster] :is(.rx-shell, .rx-sheet) .truncate:is(.flex-1, .w-\[38\%\]), 
   html[data-poster] .rx-shell .nh-sec .flex.items-center > .w-8 { width: 1.5rem; }
   html[data-poster] .rx-shell .nh-sec .flex.items-center > .w-10 { width: 2rem; }
 }
+
+/* Rows of figures: a label may take two lines, a short figure is never dotted, and on phones under 400 wide one with a team's mark beside it is drawn smaller.
+   (A player's page is its own sheet, .ps-player.) */
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-strip .truncate, html[data-poster] .ps-player .ps-strip .truncate { white-space: normal; }
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-strip .rb-num.truncate, html[data-poster] :is(.rx-shell, .rx-sheet) span.flex.min-w-0.text-muted-foreground > .truncate { overflow: visible; }
+html[data-poster] :is(.rx-shell, .rx-sheet) .justify-between:has(> .truncate.text-xs.font-semibold) { flex-wrap: wrap; column-gap: .3rem; row-gap: 0; }
+@media (max-width: 399px) { html[data-poster] :is(.rx-shell, .rx-sheet) .ps-strip .rb-num.truncate.text-xl { font-size: .9375rem; } }
+/* Four figures across a player's page are two and two on the smallest phones. */
+@media (max-width: 359px) {
+  html[data-poster] :is(.ps-player, .rx-sheet) .ps-strip:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; row-gap: .5rem; }
+  html[data-poster] :is(.ps-player, .rx-sheet) .ps-strip:has(> :nth-child(4)) > :nth-child(2) { border-inline-end-width: 0; }
+  html[data-poster] :is(.ps-player, .rx-sheet) .ps-strip:has(> :nth-child(4)) > :nth-child(odd) { padding-left: 0; }
+}
