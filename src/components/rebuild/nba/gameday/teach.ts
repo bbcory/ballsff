@@ -10,10 +10,11 @@ import { circles } from "@/lib/rebuild/nba/play/glass";
 import { canGlass } from "@/lib/rebuild/nba/play/stunts";
 import { glassSoon, type Act, type Role } from "./thumb";
 
-export type Lesson = "walk" | "shoot" | "guard" | "take" | "attack" | "cross" | "back" | "pass" | "call" | "cut" | "stay" | "steal" | "block" | "glass";
+export type Lesson = "walk" | "shoot" | "guard" | "take" | "attack" | "cross" | "back" | "pass" | "call" | "cut" | "stay" | "steal" | "block" | "glass" | "wall";
 /** Four words at the most (but for the two that stay, STAYS), and how the drawn thumb goes. */
 export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | "tap" | "round" }> = {
   walk: { say: "Drag here: walk", go: "side" },
+  wall: { say: "Stay between him and the basket. Tap STEAL on gold", go: "side" },
   shoot: { say: "Hold. Let go in the gold", go: "tap" },
   guard: { say: "Drag: stay in front of him", go: "side" },
   take: { say: "When STEAL turns gold, tap it", go: "tap" },
@@ -29,7 +30,7 @@ export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | 
   glass: { say: "Circle: off the glass", go: "round" },
 };
 /** Park has one word for one thing: "stay in front of him" is the left thumb's there (guard), so the swipe is called what it does. */
-export const sayOf = (k: Lesson, park: boolean): string => (park && k === "stay" ? "Swipe: cut him off" : LESSON[k].say);
+export const sayOf = (k: Lesson, park: boolean): string => (park && k === "stay" ? "Swipe: cut him off" : !park && k === "walk" ? "Slide here to move" : LESSON[k].say);
 /** Done this often he knows it. A name of a move shows this often. Shown this often and never done, he doesn't want it. */
 export const TEACH = { done: 2, names: 5, most: 10, showMs: 4500, restMs: 5000 };
 export type Learned = Record<string, number>;
@@ -37,7 +38,7 @@ export type Learned = Record<string, number>;
  *  before. (Three of three people new to it would have given up over these two: the stick is only seen once it is touched, and SHOOT is held.) */
 export const STAYS: readonly Lesson[] = ["walk", "shoot"];
 /** The left thumb's: they stand over the stick. */
-export const LEFT: readonly Lesson[] = ["walk", "guard"];
+export const LEFT: readonly Lesson[] = ["walk", "guard", "wall"];
 /** Two men on the court: there is nobody to pass to, so nothing may wait until he can. */
 const solo = (s: HoopSim) => s.ents.length === 2;
 const knows = (l: Learned, k: Lesson) => (l[k] ?? 0) >= (STAYS.includes(k) ? 1 : TEACH.done) || (l[`saw_${k}`] ?? 0) >= TEACH.most;
@@ -71,6 +72,12 @@ export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent
     }
     // (Not while he has to take it back: SHOOT is something else then.)
     if (!knows(l, "shoot")) return role === "ball" && s.ball.holder === me.i && me.act === "idle" && s.park?.clear !== false ? "shoot" : null;
+  }
+  // A game of five, somebody's first basketball here: the stick before anything (it is only seen once it is touched), and at his first trip on defense
+  // one line about that, whatever attack lessons are left.
+  if (!alone && !s.park) {
+    if (!knows(l, "walk") && !l["shoot"] && !FIRST.some((k) => (l[k] ?? 0) > 0 || (l[`saw_${k}`] ?? 0) > 0)) return "walk";
+    if (role === "def" && !defends(l) && !l["wall"] && (l["saw_wall"] ?? 0) < 3) return "wall";
   }
   // A game of five that is his first basketball here (a career game, never Park): SHOOT is held and let go in the gold, and only Park said so.
   // The first time he has the ball within range, before anything else is said; it stands there until he has shot once, as in Park. (Whoever has made a move here before, or been shown one, has shot before: he is not told.)

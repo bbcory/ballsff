@@ -197,7 +197,12 @@ describe("basketball's right thumb", () => {
     const d = s.ents[me.man]!;
     [me.x, me.y, me.act, d.x, d.y] = [25, 28, "idle", 25, 24.5];
     // (His very first time with the ball in range, in a game of five: how SHOOT works, before anything else. Once he has shot, or made any move here, never.)
-    expect(lessonFor(s, me, "ball", {}, null)).toBe("shoot");
+    // (Before even that, the stick; and on defense one line about defense, whatever attack lessons are left.)
+    expect(lessonFor(s, me, "ball", {}, null)).toBe("walk");
+    expect(sayOf("walk", false)).toBe("Slide here to move");
+    expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBe("wall");
+    expect(lessonFor(s, me, "def", { walk: 1, wall: 1 }, null)).toBeNull();
+    expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");
     expect(lessonFor(s, me, "ball", { shoot: 1 }, null)).toBe("attack");
     [me.x, me.y] = [25, 70];
     expect(lessonFor(s, me, "ball", {}, null)).not.toBe("shoot");
