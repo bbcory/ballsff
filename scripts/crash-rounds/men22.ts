@@ -68,13 +68,15 @@ for (let take = 1; take <= Number(process.env["GOES"] || 3); take++) for (const 
       }
       if (!(await inIt.count())) throw new Error(`never got into the game (${steps}); buttons: ${await buttons()}`);
       // (Before the snap: everybody standing at the line, the camera behind the quarterback.)
+      // (The card before the game has its own "Kick off".)
       const ready = button(/^\s*(snap|break)/i);
-      await ready.waitFor({ timeout: 90000 });
+      for (let i = 0; i < 60 && !(await ready.count()); i++) { if (!(await press(button(/^\s*(kick ?off|got it|continue|next snap)\s*$/i), 1000))) await p.waitForTimeout(500); await p.waitForTimeout(1000); }
+      await ready.waitFor({ timeout: 30000 });
       await p.waitForTimeout(6000);
       await shot("line");
       const stand = await frames("at the line", 10000);
       await press(button(/^\s*break/i), 3000); await p.waitForTimeout(2500);
-      await press(button(/^\s*snap/i), 3000);
+      if (!(await press(button(/^\s*snap/i), 3000))) await p.mouse.click(437, 190).catch(() => {});
       const play = await frames("the play", 6000);
       await shot("play");
       sum[side]!.push([stand[0]!, stand[1]!, stand[2]!, play[0]!, play[1]!, play[2]!]);
