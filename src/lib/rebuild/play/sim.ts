@@ -27,6 +27,7 @@ import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole"
 import { goalYards } from "./goal";
 import { RULES, type Ctx, type Take, type TakeRule } from "./takes";
 import { BAT, CARRY, CHASE, CLEAN, COVER, craft, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, shy, STACKED, STAR, star, SOLID, SURGE, TACKLE } from "./rated";
+import { CHASER } from "./weather";
 import { DEEP, LAST, LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
 
@@ -295,6 +296,8 @@ export interface PlayOptions {
   cleanHands?: boolean | undefined;
   /** A man on the ball matters: see `COVERED`. */
   covered?: boolean | undefined;
+  /** Rain or snow (weather.ts GRIP): how sharply anybody can still turn. Left out, a dry field. */
+  grip?: number | undefined;
   /** The computer's offense needs the clock stopped (clock-coach.ts): a man with the ball by the sideline steps out. Left out, nothing here changes. */
   out?: boolean | undefined;
   /** Career, a finished passer (0 to 1): see `STRICT`. Left out, nothing here changes. */
@@ -2923,7 +2926,12 @@ export class PlaySim {
     const dvx = wx - e.vx;
     const dvy = wy - e.vy;
     const m = Math.hypot(dvx, dvy);
-    const lim = e.accel * dt;
+    let lim = e.accel * dt;
+    if (this.o.grip) {
+      // (Slippery: only a turn at speed, the more of one the more. Speeding up straight ahead and braking are as ever.)
+      const v = Math.hypot(e.vx, e.vy);
+      if (v > 2.2 && m > 0) lim *= 1 - (1 - this.o.grip) * (e.side === "d" ? CHASER.slips : 1) * Math.min(1, Math.abs(e.vx * dvy - e.vy * dvx) / (v * m) + (e.vx * wx + e.vy * wy < 0 ? 0.6 : 0));
+    }
     if (m > lim) {
       e.vx += (dvx / m) * lim;
       e.vy += (dvy / m) * lim;
@@ -4888,7 +4896,7 @@ export class PlaySim {
       const far = dist(e.x, e.y, cx, cy);
       // Time he loses before he's running at the spot: seeing it, any beat he's still losing, and turning his momentum around.
       const want = far > 0.1 ? [((cx - e.x) / far) * e.top, ((cy - e.y) / far) * e.top] : [0, 0];
-      const turn = (Math.hypot((want[0] as number) - e.vx, (want[1] as number) - e.vy) / e.accel) * 0.2;
+      const turn = (Math.hypot((want[0] as number) - e.vx, (want[1] as number) - e.vy) / (e.accel * (1 - (1 - (this.o.grip ?? 1)) * CHASER.slips))) * 0.2;
       const wait = over ? Math.max(0, e.beat) + Math.max(0, e.stun) : this.reactOf(e, r) * 0.8 + Math.max(0, e.beat) + Math.max(0, e.stun) + turn;
       // (Measured against real throws: defenders close a little more ground than straight-line math says, because the
       // receiver drifts toward them working back to the ball.)
