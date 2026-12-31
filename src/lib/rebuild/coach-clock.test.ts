@@ -2,11 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { makeRng } from "../games/rng";
-import { hurryOf, kicksNow, spikesAfter, takesTimeout } from "./coach-clock";
+import { kicksNow, spikesAfter, takesTimeout } from "./coach-clock";
 import { lineupFrom } from "./depth";
 import { answerCall, startCall, userGameNow } from "./live";
 import { rebuildPackUrl, type RebuildPack } from "./pack";
-import { pickOffPlay } from "./play/ai";
 import { depthOf, newSave, rosterOf } from "./season";
 import { Game } from "./sim";
 
@@ -40,13 +39,6 @@ describe("the coaches and the clock", () => {
       };
       g.run();
     }
-  });
-  it("the computer throws when it is behind late and keeps it on the ground when it leads", () => {
-    const runs = (late?: { q: number; left: number; lead: number }) => { const r = makeRng(5); let n = 0; for (let i = 0; i < 400; i++) n += pickOffPlay(1, 10, 45, r, false, late).kind === "run" ? 1 : 0; return n / 400; };
-    expect(runs({ q: 4, left: 50, lead: -4 })).toBeLessThan(0.06);
-    expect(runs({ q: 4, left: 100, lead: 4 })).toBeGreaterThan(0.8);
-    expect(runs({ q: 1, left: 1500, lead: -4 })).toBe(runs());
-    expect([hurryOf({ q: 4, left: 400, lead: -10 }), hurryOf({ q: 4, left: 400, lead: -3 }), hurryOf({ q: 3, left: 50, lead: -3 })]).toEqual(["score", null, null]);
   });
   it("a game begun before it goes on without it", () => {
     const old = newSave(pack, 6, 0, 3), next = newSave(pack, 6, 0, 3);

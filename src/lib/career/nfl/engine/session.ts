@@ -19,6 +19,7 @@ import { Rotation, WHY, type Why } from "./rotation";
 import { WalkOff, type OffFor } from "./walkoff";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
+import { onTheClock } from "@/lib/rebuild/play/clock-coach";
 import { pickOffPlay, quickChecks, suggestPlays, type Pick } from "@/lib/rebuild/play/ai";
 import { DEF_LOOKS, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import { type PlayResult, botStep, PlaySim } from "@/lib/rebuild/play/sim";
@@ -574,6 +575,11 @@ export class CareerSession {
     return null;
   }
 
+  /** Late in a half both coaches know the clock and the score (new look; play/clock-coach.ts). Dice of its own: what is drawn after it doesn't move. */
+  private byClock(play: Play, q: Question, seed: number, keep?: (p: Play) => boolean): Play {
+    if (!this.wise) return play;
+    return onTheClock(play, { ...q, margin: q.score[q.off] - q.score[q.off === 0 ? 1 : 0] }, makeRng(mixSeed(seed, "clock")), keep ? { keep } : {});
+  }
   /**
    * Arcade, "Just the moments": a receiver or a tight end plays a dozen downs, and each of them has something in it for him, a route or the ball itself,
    * never a down of blocking. (A back's few blocking downs stay.) Its own dice, so nothing else in the game changes with it.
@@ -651,7 +657,9 @@ export class CareerSession {
       const theirs = makeRng(mixSeed(seed, "their-play"));
       play = pickOffPlay(q.down, q.togo, q.yl, theirs);
       // (Corner against receiver: every down he plays is a pass he has a man on.)
-      for (let i = 0; this.duels && i < 40 && !(play.kind === "pass" && (!play.form || play.form === "spread" || play.form === "empty")); i++) play = pickOffPlay(q.down, q.togo, q.yl, theirs);
+      const his = (p: Play) => p.kind === "pass" && (!p.form || p.form === "spread" || p.form === "empty");
+      for (let i = 0; this.duels && i < 40 && !his(play); i++) play = pickOffPlay(q.down, q.togo, q.yl, theirs);
+      play = this.byClock(play, q, seed, this.duels ? his : undefined);
     } else {
       [off, def] = [this.mine.inn, this.them];
       if (this.job === "qb") {
@@ -659,11 +667,15 @@ export class CareerSession {
         const n = this.ask.trust >= 65 ? 3 : this.ask.trust >= 35 ? 2 : 1;
         const margin = this.score[0] - this.score[1];
         // The coach's own call keeps the offense balanced; the other choices are what the sheet likes for this down.
-        const coach = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+        const coach = this.byClock(pickOffPlay(q.down, q.togo, q.yl, this.rng), q, seed);
         const sheet = suggestPlays({ down: q.down, togo: q.togo, yl: q.yl, history: this.called, off, def, margin, secs: q.q === 2 || q.q >= 4 ? q.clock : undefined }, makeRng(mixSeed(seed, "sheet")), n + 1).filter((x) => x.play.id !== coach.id);
         options = [{ play: coach, why: "Coach's call." }, ...sheet].slice(0, n);
         play = coach;
-      } else play = this.coachPlay(q);
+      } else {
+        const slot = this.slot(), called = this.coachPlay(q), part = (p: Play) => (p.kind === "run" ? p.run?.carrier === slot : !!p.routes[slot!]);
+        // (He is in it as he was: a call that has nothing for him doesn't take the place of one that has. A receiver against his man only plays passes.)
+        play = this.byClock(called, q, seed, slot && part(called) ? (p) => part(p) && (!this.duels || (p.kind === "pass" && (!p.form || p.form === "spread" || p.form === "empty"))) : undefined);
+      }
     }
     // One he never used comes on by itself late in the game.
     if (this.waiting && q.q >= 4 && q.clock <= (this.few || this.pos === "WR" || this.pos === "TE" ? HEAT_LATE_DUEL : HEAT_LATE)) this.light();
