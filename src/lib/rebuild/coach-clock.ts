@@ -46,6 +46,8 @@ export function goesForTwo(lead: number, q: number, left: number): boolean {
   if ([-2, -5, -9, -10, -16, 5].includes(lead)) return true;
   return (lead === 1 && (q > 4 || left < 420)) || (lead === -8 && (q > 4 || left < 600));
 }
+/** Is it a question at all? When the card says two, and in the fourth quarter of a game still open. Else it is kicked without asking (watched, Dec 31, 2026: one time in eight to ten; screens only, the game still writes down his answer). */
+export const asksForTwo = (lead: number, q: number, left: number): boolean => goesForTwo(lead, q, left) || (q >= 4 && Math.abs(lead) <= 16);
 /** What the coach says to a person who has the choice: one plain line. */
 export function tryAdvice(lead: number, q: number, left: number): string {
   if (!goesForTwo(lead, q, left)) return lead === 0 ? "The kick puts us ahead." : lead === -1 ? "The kick ties it." : "Coach takes the kick.";
