@@ -19,7 +19,7 @@ for (let k = 1; k <= Number(process.env["PAIRS"] || 12); k++)
       await c.addInitScript(COUNT);
       const p = await c.newPage(), errs: string[] = [];
       p.on("pageerror", (e: any) => errs.push(e.message.slice(0, 160)));
-      const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); await x.click({ timeout: 60000 }); };
+      const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); const prev = p.getByRole("dialog", { name: "Previously" }); if (await prev.isVisible()) await prev.click(); await x.click({ timeout: 60000 }); };
       await p.goto(`http://127.0.0.1:${s.srv.port}/career.html?arcade=1&go=home&sport=nfl`, { timeout: 200000 });
       await p.getByRole("button", { name: /^Decide$/ }).first().waitFor({ timeout: 120000 });
       await p.waitForTimeout(5000);

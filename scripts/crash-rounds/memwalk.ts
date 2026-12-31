@@ -25,7 +25,7 @@ for (const [start, query, sport] of STARTS)
       const shot = (n: string) => p.screenshot({ path: `${out}/${file}-${n}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
       try {
         await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=${sport}`, { timeout: 200000 });
-        const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); await x.click({ timeout: 60000 }); };
+        const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); const prev = p.getByRole("dialog", { name: "Previously" }); if (await prev.isVisible()) await prev.click(); await x.click({ timeout: 60000 }); };
         await p.waitForTimeout(2500);
         await press(/^(Go to the City|Back to the City|City|Back to City)$/);
         let f: any = null;
