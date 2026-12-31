@@ -39,8 +39,7 @@ export function chatter() {
         const was = heard[id] ?? fresh();
         const top = ground + 6.4 * size, at = screen(x, top - 1.2 * size, z);
         // (Nobody calls out where it cannot be seen: it waits until they are on the screen.)
-        // (These three streets are wide and their talkers stand on the pavements: heard from half again as far, or nobody who walks up the middle ever hears one.)
-        const h = (heard[id] = hear(was, Math.hypot(x - me.x, z - me.z) / 1.5, t, busy || !at || !inView(at, W, H)));
+        const h = (heard[id] = hear(was, Math.hypot(x - me.x, z - me.z), t, busy || !at || !inView(at, W, H)));
         busy ||= h.show === "pass";
         const mouth = h.show === "none" ? null : at;
         if (!mouth || !inView(mouth, W, H)) {
