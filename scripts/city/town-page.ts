@@ -130,6 +130,8 @@ if (field || straight) {
   town.covered = true;
   over.busy();
 }
+// (Coral Street's people used to move the figure along here; they come later now, so a step is counted each second or so.)
+const creep = field || straight ? window.setInterval(() => town.mark("waiting"), 1100) : 0;
 if (field) {
   await getFoot();
   await town.beside?.("field");
@@ -141,6 +143,7 @@ if (field) {
   town.come.hoops?.(NaN, null);
 }
 // (Not where he starts on the Lot: the stand-still there was under a second, and the wait made the whole opening longer. It opens as it did.)
+clearInterval(creep);
 town.covered = false;
 if (!field) {
   if (!straight) over.busy();
