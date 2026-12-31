@@ -9,9 +9,9 @@ import type { Ent, PlaySim } from "@/lib/rebuild/play/sim";
 import type { CamWant } from "../stage3d";
 import type { Cue, Show, Shot } from "./opening";
 
-const HALF = FIELD_W / 2;
+export const HALF = FIELD_W / 2;
 /** The corner arches the teams run out of (arcade-stadium.ts TUNNELS): how far across, and how far past midfield. */
-const ARCH = { across: HALF + 3.19, along: 62.35, out: [0.758, 0.652] as const };
+export const ARCH = { across: HALF + 3.19, along: 62.35, out: [0.758, 0.652] as const };
 /** Seconds of each shot. Together under the six there may be at most. */
 export const TIMES = { tunnel: 2.4, ring: 1.7, line: 1.7 } as const;
 /** Every move it shows. Without all of them it doesn't play. */
@@ -29,7 +29,7 @@ const smooth = (u: number) => {
   return k * k * (3 - 2 * k);
 };
 /** A down's stand-in: the same men, in places of its own. A new one is a new shot (the stage puts everybody there at once). */
-function standIn(sim: PlaySim, plain: boolean): { view: PlaySim; ents: Ent[] } {
+export function standIn(sim: PlaySim, plain: boolean): { view: PlaySim; ents: Ent[] } {
   const ents = sim.ents.map((e) => {
     const o = Object.create(e) as Ent;
     // (No star's ring on the grass until the game is on the screen.)

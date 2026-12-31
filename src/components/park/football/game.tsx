@@ -15,6 +15,9 @@ import { useDressed } from "@/components/park/clothes/in-game";
 import { myOutfit } from "@/components/park/clothes/mine";
 import { PlayPicker } from "@/components/park/menu/play-pic";
 import { loadStreet } from "@/components/park/clothes/wear";
+import { AfterShow } from "@/components/rebuild/nba/gameday/after-show";
+import { lotEnd, LOT_SEEN } from "./lot-end";
+import { want } from "@/components/rebuild/athlete/packs";
 import { PlayField } from "@/components/rebuild/gameday/play-field";
 import { GameScreen as Screen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import { useJumpPrefs } from "@/components/rebuild/gameday/prefs";
@@ -59,6 +62,8 @@ import type { PlaySim } from "@/lib/rebuild/play/sim";
 import type { Team } from "@/lib/rebuild/types";
 import { small } from "@/components/rebuild/gameday/small";
 
+/** The Park's gold, as on the basketball courts (styles.css .nbp-arcade). */
+const GOLD = { "--primary": "oklch(0.8 0.16 82)", "--primary-foreground": "oklch(0.12 0.012 260)" } as React.CSSProperties;
 const US = { name: "Your five", nick: "You", ab: "YOU", c: "#1d5fd0", c2: "#f4f5f7" };
 type Stage = "call" | "play" | "after" | "try" | "over";
 /** How long the line about his job stays up. */
@@ -407,6 +412,11 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
   const pause = usePause(onLeave);
   const pauseRef = useRef(pause);
   pauseRef.current = pause;
+  // (Its moves come once a down has been played: here by then, and in nobody's way before.)
+  const begun = game.g.snaps > 0;
+  useEffect(() => {
+    if (begun && arcadeOn() && !drive) void want("nfl-cheer"), void want("nfl-after");
+  }, [begun, drive]);
   const overRef = useRef(false);
   overRef.current = stage === "over";
   const [prefs, setPrefs] = useJumpPrefs();
@@ -512,6 +522,36 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
   );
   const big = "min-h-12 rounded-2xl px-6 font-bold";
   const words = overWords(g.won === k, door.pair, game.team.name, drive?.them);
+  const plain = "min-h-12 rounded-2xl border border-border bg-background/85 px-6 font-bold", first = "min-h-12 rounded-2xl bg-primary px-6 font-bold text-primary-foreground";
+  const endCard = (
+    <div role="dialog" aria-label={words.head} data-lot-end className="absolute inset-0 z-[70] flex flex-col items-center justify-between p-3 pb-[max(0.75rem,calc(var(--safe-bottom,0px)+0.25rem))] pt-[58px]" style={{ touchAction: "none", ...GOLD }}>
+      <div className="rounded-2xl border border-border bg-background/85 px-6 py-3 text-center">
+        <p className="flex items-baseline justify-center gap-5 font-display text-5xl leading-none">
+          <span className={g.won === k ? "text-success" : ""}>{words.head}</span>
+          <span className="tabular-nums">
+            {score[0]} - {score[1]}
+          </span>
+        </p>
+        <p className="mt-1.5 text-[14px] leading-snug">
+          {words.after}
+          {wins > 0 && `. Beaten ${wins === 1 ? "once" : `${wins} times`}`}
+        </p>
+      </div>
+      <div className="flex justify-center gap-3">
+        <button type="button" onClick={onLeave} className={plain}>
+          Other teams
+        </button>
+        <button type="button" onClick={onAgain} className={next ? plain : first}>
+          Play again
+        </button>
+        {next && (
+          <button type="button" onClick={() => onNext(next.id)} className={first}>
+            Next: {next.name}
+          </button>
+        )}
+      </div>
+    </div>
+  );
   const panel =
     stage === "over" ? (
       <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background/80 px-4 text-center">
@@ -622,6 +662,9 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
   const word = say ? say.text : stage === "play" && hint && task ? task : stage === "call" && !ours ? "Their ball" : stage === "try" && !tries ? "Touchdown for them" : "";
 
   onField.current = sim;
+  // (New look: it is over, and one sees how they take it before the card. Alone only: on two phones each man stands where the other phone has him.)
+  const how = arcadeOn() && !drive && stage === "over" && now && sim ? lotEnd(sim, mineIs.id, g.won === k, theirs, score) : null;
+  const last = useMemo(() => how, [how?.hero, how?.won, !how]); // eslint-disable-line react-hooks/exhaustive-deps -- one scene per game, not one per picture
   return (
     <>
       <PlayField
@@ -643,7 +686,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
         top={null}
         panel={null}
         board={[score[0], score[1], stage === "play" && !g.tryFor ? g.down : 0, stage === "play" ? game.need : 0]}
-        career={calling ? { me: mineIs.id, job: mine && !door.pair ? "qb" : "skill", step, idle: () => false, looks } : now && job ? { me: mineIs.id, job, step, idle: () => false, looks, cam: close } : undefined}
+        career={calling ? { me: mineIs.id, job: mine && !door.pair ? "qb" : "skill", step, idle: () => false, looks } : now && job ? { me: mineIs.id, job, step, idle: () => false, looks, cam: close, last } : undefined}
         ahead={drive?.ahead}
         early={drive?.early}
         onFrame={(live) => {
@@ -709,7 +752,9 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
         </div>
       )}
       {/* (Not in the field's own bottom slot: the camera lifts the line clear of whatever is there, and a card this tall lifts it off the field.) */}
-      {panel && <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 ${stage === "over" ? "top-0" : ""}`}>{panel}</div>}
+      {/* (The same card as after a game on the basketball courts, beside them: after-show.tsx waits, and a tap skips.) */}
+      {last && <AfterShow ms={LOT_SEEN * 1000}>{endCard}</AfterShow>}
+      {panel && !last && <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 ${stage === "over" ? "top-0" : ""}`}>{panel}</div>}
       {picking && solo && stage === "call" && <TwoPasser who={arm} onPick={(id) => id !== "me" && (keepPasser(id), setArm(id), setPicking(false))} />}
     </>
   );

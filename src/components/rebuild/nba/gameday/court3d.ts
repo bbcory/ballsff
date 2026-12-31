@@ -43,6 +43,7 @@ import { Duo } from "./duo";
 import { Clear5 } from "./clear5";
 import { nobodyToBox, STANCE } from "./rebound-stance";
 import { type Ending, NightEnd } from "./night-end";
+import { DOOR, Tunnel } from "@/components/rebuild/gameday/pregame/way-out";
 import { hornOf } from "./horn";
 import { besideCard, parkEye } from "./park-end";
 import { Landing } from "./landing";
@@ -2861,6 +2862,7 @@ export class Court3D {
 
   /** The scene before a game (pregame/basketball-show.ts): what its camera and lights want for this picture, or null. */
   private staged: ShowCam | null = null;
+  private wayOut: Tunnel | null = null;
   private readonly faces = new SceneFaces();
   private readonly playFaces = new PlayFaces();
   private readonly handsOff = new HandsOff();
@@ -2872,6 +2874,13 @@ export class Court3D {
   before(shot: HoopShot & { faces?: () => SceneLooks }, kits: [CourtKit, CourtKit], dt: number, cam: ShowCam, cut: boolean) {
     const view = shot.view;
     this.staged = cam;
+    if (cam.up && this.arena && "ovation" in this.arena) this.arena.ovation();
+    if (cam.out && !this.wayOut) {
+      this.wayOut = new Tunnel(DOOR, kits[0].c);
+      this.scene.add(this.wayOut.group);
+      this.disposables.push(...this.wayOut.drop);
+    }
+    this.wayOut?.set(cam.out);
     if (cut) {
       // (Everybody is already doing what he does in it on the very first picture.)
       for (const r of this.rigs) r.cut();
@@ -2891,6 +2900,7 @@ export class Court3D {
   }
   /** It is over, seen or skipped: the game opens as it would have without it. */
   sceneOver() {
+    this.wayOut?.set(null);
     this.faces.clear();
     for (const r of this.rigs) r.cut();
     this.snap = true;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import type { Fellow } from "./after";
-import { decided, gather, lastPlans, SEEN, seenFor, type LastWhistle } from "./last-whistle";
+import { decided, gather, atLens, lastPlans, SEEN, seenFor, type LastWhistle } from "./last-whistle";
 
 const field = (seed: number): Fellow[] => {
   const r = makeRng(seed);
@@ -22,6 +22,25 @@ describe("the last whistle", () => {
         for (const [i, a] of [hero, ...spots.filter((p) => p.lx === hero.x)].entries()) for (const b of spots.filter((p) => p.lx === hero.x).slice(i)) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(1);
         for (const t of twos) expect(Math.hypot(t.x - hero.x, t.y - hero.y)).toBeGreaterThan(3);
       }
+  });
+  it("few men (the Lot): the beaten near him run off first, round him and never through, and not toward the camera; his own all come", () => {
+    for (let seed = 1; seed <= 60; seed++)
+      for (const swung of [-1.2, 0, 0.8]) for (const see of [1, -1] as const) {
+        const men = field(seed), hero = men[7]!, { ways, twos } = lastPlans(men, end({ clear: true }), see, swung), lens = [Math.sin(swung), -see * Math.cos(swung)] as const;
+        expect(twos).toEqual([]);
+        for (const m of men.filter((x) => x.side === "d" && Math.hypot(x.x - hero.x, x.y - hero.y) < 11)) {
+          const leg = ways.get(m.id)![0]!, own = Math.hypot(m.x - hero.x, m.y - hero.y);
+          expect(leg.pace).toBeGreaterThan(6), expect(leg.when ?? 0).toBeLessThan(0.05);
+          expect(Math.hypot(leg.x - hero.x, leg.y - hero.y)).toBeGreaterThan(5);
+          expect(((leg.x - hero.x) * lens[0] + (leg.y - hero.y) * lens[1]) / 8.5).toBeLessThan(0.6);
+          for (let k = 0; k <= 1; k += 0.1) expect(Math.hypot(m.x + (leg.x - m.x) * k - hero.x, m.y + (leg.y - m.y) * k - hero.y)).toBeGreaterThan(Math.min(own, 2.4) - 0.9);
+        }
+        for (const m of men.filter((x) => x.side === "o" && x !== hero).slice(0, 4)) expect(ways.has(m.id)).toBe(true);
+      }
+  });
+  it("the Lot: a beaten man within three yards of the lens isn't drawn, a winner always is", () => {
+    const lens = { x: 0, z: 0 };
+    expect([atLens(true, { x: 2, z: 2 }, lens), atLens(true, { x: 2.2, z: 2.2 }, lens), atLens(false, { x: 1, z: 0 }, lens)]).toEqual([true, false, false]);
   });
   it("lost: those who shake hands are one of each, and he himself has nobody in his arms", () => {
     for (let seed = 1; seed <= 40; seed++) {

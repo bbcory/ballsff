@@ -1586,8 +1586,8 @@ export class ArcadeArena {
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        uniforms: { t: this.u.t, loud: this.u.loud, dark: this.u.dark, h: { value: 600 } },
-        vertexShader: `attribute vec2 aI; uniform float t; uniform float loud; uniform float dark; uniform float h; varying float vA; varying float vS;
+        uniforms: { t: this.u.t, loud: this.u.loud, dark: this.u.dark, h: { value: 600 }, clear: this.clear },
+        vertexShader: `attribute vec2 aI; uniform float t; uniform float loud; uniform float dark; uniform float h; uniform float clear; varying float vA; varying float vS;
         void main() {
           vec3 q = position;
           vS = 1.0;
@@ -1595,7 +1595,7 @@ export class ArcadeArena {
           if (aI.y < -1.5) {
             // Dust, wandering.
             q += vec3(sin(t * 0.21 + aI.y * 31.0) * 3.0, mod(t * 0.35 + aI.y * 17.0, 6.0) - 3.0, cos(t * 0.17 + aI.y * 47.0) * 3.0);
-            vA = 0.5 + 0.3 * sin(t * 0.8 + aI.y * 60.0);
+            vA = (0.5 + 0.3 * sin(t * 0.8 + aI.y * 60.0)) * (1.0 - clear);
             vS = 0.0;
           } else if (aI.y < 0.0) vA = 0.42 * (1.0 - dark * 0.6);
           else {
@@ -1861,6 +1861,17 @@ export class ArcadeArena {
     this.u.slamEnd.value = this.end;
     houseSays("lift");
   }
+  /** All of them up, row by row, and they stay up as long as this is said (once a picture). */
+  ovation() {
+    if (!this.up) this.rose = this.u.t.value;
+    this.up = 2;
+    // (Nor paper from the roof: single pieces of it were dark specks before the light he walks into.)
+    this.paperLeft = 0;
+    this.paper.visible = false;
+  }
+  private up = 0;
+  /** No dust in the air while they are up: over the dark of the tunnel it was specks. */
+  private readonly clear = { value: 0 };
   /** One bench is off its seats. `team` 0: ours. */
   bench(team: 0 | 1, k: number) {
     this.benchUp[1 - team] = this.u.t.value;
@@ -1936,7 +1947,9 @@ export class ArcadeArena {
     u.dark.value = ease(u.dark.value, low, 3);
     u.lean.value = ease(u.lean.value, md.run ? 1 : 0, md.run ? 4 : 1.6);
     u.hush.value = ease(u.hush.value, md.hush ? 1 : 0, 2.2);
-    u.surge.value = Math.min(99, Math.max(0, clock - this.rose));
+    u.surge.value = Math.min(this.up > 0 ? 2.6 : 99, Math.max(0, clock - this.rose));
+    this.clear.value = this.up > 0 ? 1 : 0;
+    if (this.up > 0) this.up--;
     u.gasp.value = Math.min(9, Math.max(0, clock - this.gasped));
     u.wag.value = ease(u.wag.value, md.wag ? 1 : 0, 4);
     u.lineEnd.value = this.end;

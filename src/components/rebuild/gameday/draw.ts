@@ -97,6 +97,10 @@ export interface Overlay {
   side?: "o" | "d" | undefined;
   /** No routes or names: the play hasn't been called yet. */
   plain?: boolean | undefined;
+  /** Everybody in the stands is on their feet, for as long as it is on (career: his last home game). */
+  ovation?: boolean | undefined;
+  /** The tunnel he goes into then (pregame/way-out.ts). */
+  out?: import("./pregame/way-out").WayOut | undefined;
   /** A kick: nobody of the made-up down gets the ring of a man with a job (its "passer" is the kicker, who runs off it). */
   noRing?: boolean | undefined;
   /** A kick by hand in the air, 0 to 1: the ball up to twice its size, with a bright trail, so it reads against the stands. */

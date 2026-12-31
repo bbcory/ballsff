@@ -1224,16 +1224,16 @@ export function paintScreens(t: Teams): HTMLCanvasElement {
 }
 
 /** The big-play words, one to a row, as masks: red = letters, green = their dark edge. */
-export function paintWords(): HTMLCanvasElement {
+export function paintWords(words: readonly string[] = WORDS.map((w) => `${w}!`)): HTMLCanvasElement {
   const [cv, c] = canvasOf(1024, 512);
   c.fillStyle = "#000";
   c.fillRect(0, 0, 1024, 512);
   c.globalCompositeOperation = "lighter";
   // Every word fills its row from end to end.
-  WORDS.forEach((w, i) =>
+  words.forEach((w, i) =>
     blockText(
       c,
-      `${w}!`,
+      w,
       512,
       i * 128 + 62,
       { tall: 88, max: 930, fill: true, lean: 0.16, heavy: 1.75 },

@@ -101,6 +101,19 @@ export function shotOf(spots: readonly { x: number; y: number }[], tall: number,
   }
   return { fx, fy, back: Math.min(16, back), height: tall * 0.55, lookUp: tall * 0.64 };
 }
+/**
+ * The same for those who stand round one man and are looked at from wherever the camera has swung to. `men`: where they will stand, `side` 1 = it looks up the field, `swung` how far it
+ * has gone round, `free`: how much of the picture's width is theirs (a card may have the rest).
+ */
+export function shotRound(men: readonly { x: number; y: number }[], tall: number, fov: number, aspect: number, side: 1 | -1, swung: number, free = 1): { fx: number; fy: number; back: number; height: number; lookUp: number } {
+  const [c, s] = [Math.cos(swung), Math.sin(swung)], half = Math.tan((fov * Math.PI) / 360), n = men.length || 1, [mx, my] = [men.reduce((a, m) => a + m.x, 0) / n, men.reduce((a, m) => a + m.y, 0) / n];
+  // (Across the picture, and toward the lens.)
+  const at = men.map((m) => { const [x, y] = [m.x - mx, m.y - my]; return [x * c + side * y * s, x * s - side * y * c] as const; }), over = (Math.min(...at.map((p) => p[0])) + Math.max(...at.map((p) => p[0]))) / 2;
+  // (Arms thrown up in a jump need more than he himself; and whoever stands nearer to the lens is bigger.)
+  let back = tall / half + 0.5;
+  for (const [u, near] of at) back = Math.max(back, (Math.abs(u - over) + ROOM) / (half * aspect * free) + near, (tall * 1.04) / half + near);
+  return { fx: mx + over * c, fy: my + side * over * s, back: Math.min(16, back), height: tall * 0.8, lookUp: tall * 0.64 };
+}
 /** The other side, out of that picture: whoever is beside them or before them goes off to the side he is on, the rest up the field and apart. `way`: +1 the lens is up the field from them. */
 export function leaves(at: { x: number; y: number }, m: { x: number; y: number }, way: number, wide: number): { x: number; y: number } {
   const l = m.x - at.x, f = (m.y - at.y) * way, side = Math.abs(l) > 0.3 ? Math.sign(l) : at.x > wide / 2 ? -1 : 1, keep = (x: number) => Math.max(0.8, Math.min(wide - 0.8, x));

@@ -5,6 +5,7 @@
  * Leaving before the end counts for nothing (the shared screen asks first).
  */
 import { called } from "@/lib/rebuild/called";
+import { STILL } from "@/components/rebuild/gameday/pregame/leaves";
 import { AfterShow, EndScore } from "@/components/rebuild/nba/gameday/after-show";
 import { letter } from "../../bits";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -48,12 +49,12 @@ const clock = (s: number) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.cei
 const STILL_ON_IT = 400;
 /** (Pause stays.) */
 const SHUT = '.nbp-arcade button:not([aria-label="Pause"]) { opacity: .35; pointer-events: none }';
-const OVER = '.nbp-arcade :is(.nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], .nbp-you) { visibility: hidden }';
+const OVER = '.nbp-arcade :is([aria-label="Call for the ball"], [aria-label="Set a screen"], .nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], .nbp-you) { visibility: hidden }';
 
 /** "bench" = he is sitting and the game goes by; "ready" = he is about to play. */
 /** "cut" = the ball is dead and there is something to see. */
 /** "end" = it is over and in the books: seen for a moment before the card, unless he taps it away. */
-type Stage = "bench" | "ready" | "play" | "cut" | "end" | "final";
+type Stage = "bench" | "ready" | "play" | "cut" | "end" | "walk" | "final";
 
 export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const ref = useRef<CareerGame | null>(null);
@@ -163,6 +164,17 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** His last home game (ask.lastHome): the walk off, once, before the last card. The object stays, so its last picture does behind the card. */
+  const [leaves, setLeaves] = useState<OnlineGame["leaves"]>();
+  const leftAt = useRef(0);
+  const overNow = () => {
+    const g = ref.current;
+    if (!ask.lastHome || !arcadeOn() || leaves || !g || !last.current) return setStage("final");
+    setLeaves({ id: g.id, him: () => (g.eng.sides[g.side].inp.pl.some((p) => p.id === g.id) ? g.playerOf(g.id) : undefined), done: () => setStage((s) => (s === "walk" ? "final" : s)) });
+    leftAt.current = performance.now();
+    setStage("walk");
+  };
+
   const move = useCallback((on: boolean) => {
     const g = ref.current;
     if (!g) return;
@@ -251,7 +263,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         if (goNow.current && there && !isPaused() && (told.current || (read.current -= Math.min(dt, 0.1)) <= 0)) return goNow.current();
         if (stage === "end" && !isPaused()) {
           for (acc = Math.min(acc + dt, 6 * STEP); acc >= STEP; acc -= STEP) runOn(sim);
-          if ((ended += dt) >= (horn.current?.secs ?? 0)) setStage("final");
+          if ((ended += dt) >= (horn.current?.secs ?? 0)) overNow();
           return;
         }
         if (stage !== "play" || isPaused()) return;
@@ -402,7 +414,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         me={{ name: ask.player.last, line: `You: ${stats}`, next: w?.note ?? "" }}
         live={onBench}
         tick={(u) => (benchU.current = u)}
-        onGo={() => (game.bench?.to ? checkIn() : setStage("final"))}
+        onGo={() => (game.bench?.to ? checkIn() : overNow())}
         onSim={simShift}
         onLeave={onQuit}
       />
@@ -434,10 +446,12 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       <>
         {/* (Nothing is left to press on the court.) */}
         <style>{OVER}</style>
-        <button type="button" aria-label="Go on" onClick={() => performance.now() - (horn.current?.at ?? 0) > STILL_ON_IT && setStage("final")} className="absolute inset-0 z-20" />
+        <button type="button" aria-label="Go on" onClick={() => performance.now() - (horn.current?.at ?? 0) > STILL_ON_IT && overNow()} className="absolute inset-0 z-20" />
       </>
+    ) : stage === "walk" ? (
+      <button type="button" aria-label="Go on" onClick={() => performance.now() - leftAt.current >= STILL && setStage("final")} className="absolute inset-0 z-20" />
     ) : stage === "final" && result ? (
-      <AfterShow ms={1200} bare={!shown}><Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => (dropNight(nightOf(ask)), onDone({ ...withWatched(ask, game.eng, result), ...storyIn(ask, game.eng, meId(ask.player), result.story) }))} /></AfterShow>
+      <AfterShow ms={leaves ? 60 : 1200} bare={!shown}><Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => (dropNight(nightOf(ask)), onDone({ ...withWatched(ask, game.eng, result), ...storyIn(ask, game.eng, meId(ask.player), result.story) }))} /></AfterShow>
     ) : null;
   const top = arcadeOn();
   const free = (k: "note" | "word" | "badge") => !top || (k === "word" ? newest === "word" || (newest === "badge" && !!badge?.sig) : newest === k);
@@ -507,7 +521,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const men = (id: string | undefined) => [...(last.current?.rosters[game.side] ?? [])].find((p) => p.id === id) ?? (game.eng.sides[game.side].inp.pl.some((p) => p.id === id) ? game.playerOf(id!) : undefined);
   const seenCut = cut && stage === "cut" ? { key: `cut${cut.n}`, k: cut.k, team: game.side, id: game.id, other: men(cut.other), t: () => cutT.current, seen: setOnBench } : null;
   if (!shown) return <GameScreen className="bg-background text-foreground">{card}</GameScreen>;
-  return <NbaPractice onClose={onQuit} online={{ ...shown, ...(aside ? { aside } : {}), ...(seenCut ? { cut: seenCut } : {}), waiting: () => (game.leaving && game.hoop ? { team: game.side, id: game.leaving.id } : null), over: card ?? hud ?? undefined, won: stage === "final" && !!result?.won }} />;
+  return <NbaPractice onClose={onQuit} online={{ ...shown, ...(leaves ? { leaves } : {}), ...(aside ? { aside } : {}), ...(seenCut ? { cut: seenCut } : {}), waiting: () => (game.leaving && game.hoop ? { team: game.side, id: game.leaving.id } : null), over: card ?? hud ?? undefined, won: stage === "final" && !!result?.won }} />;
 }
 
 const surname = (n: string) => called(n, (x) => x.split(" ").slice(1).join(" ") || x);

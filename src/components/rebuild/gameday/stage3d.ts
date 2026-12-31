@@ -10,7 +10,7 @@
  * In three.js that is X = x − FIELD_W/2, Y = height, Z = −y (downfield is −Z).
  * Colors here are fixed paint (a canvas can't use the app's theme tokens); uniforms come from the Kit.
  */
-import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, type Spot as GroupSpot, whole } from "./group-td";
+import { beside, groupFor, isBig, leaves, pairFor, PHOTO, posed, shotOf, shotRound, type Spot as GroupSpot, whole } from "./group-td";
 import { keepStage, stageKept } from "./stage-kept";
 import { inPortions, startStep, startUp } from "@/lib/rebuild/start-load";
 import { TakeShow } from "./take-show";
@@ -41,7 +41,8 @@ import { GivesWay, lungeBeside } from "./gives-way";
 import { type Held, ring, spread } from "./ring";
 import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { BOARD, KICK_TALK } from "@/lib/rebuild/play/kick-lines";
-import { lastPlans, type LastWhistle, type Two } from "./last-whistle";
+import { atLens, lastPlans, type LastWhistle, type Two } from "./last-whistle";
+import { BOW, Tunnel } from "./pregame/way-out";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
@@ -3534,6 +3535,18 @@ export class Stage {
       r.root.visible = r.shadow.visible = !hide && !front && !big;
     }
   }
+  private wayOut: Tunnel | null = null;
+  private lensOff = false;
+  /** The Lot's end: whoever lost and comes within three yards of the lens isn't drawn. */
+  private offTheLens(sim: PlaySim) {
+    const end = this.ended?.clear ? this.ended : null;
+    if (!end && !this.lensOff) return;
+    this.lensOff = !!end;
+    for (const e of sim.ents) {
+      const r = this.rigs.get(e.id);
+      if (r) r.root.visible = r.shadow.visible = !end || !atLens(e.side !== end.won, r.root.position, this.camera.position);
+    }
+  }
   private laneLight: LaneLight | null = null;
   private markedOf: PlaySim | null = null;
   /** The runner's takeovers, each its own picture (take-marks.ts). Made for the first one that has one. */
@@ -5585,6 +5598,10 @@ export class Stage {
   private ended: LastWhistle | null = null;
   private twos: Two[] = [];
   private endedAt = 0;
+  /** The Lot's end: where the winners come together, how far the camera had swung round as it was over, and how far the picture has moved over for the card. */
+  private round: { x: number; y: number }[] = [];
+  private swung = 0;
+  private beside = 0;
   private twoWith(id: string): string | undefined {
     const t = this.twos.find((p) => p.a === id || p.b === id);
     return t && (t.a === id ? t.b : t.a);
@@ -5593,7 +5610,9 @@ export class Stage {
   private lastWhistle(sim: PlaySim, end: LastWhistle, /** Another field than the picture before: nobody is drawn on it yet. */ cut: boolean) {
     [this.ended, this.endedAt] = [end, this.over];
     const men = sim.ents.flatMap((x) => { const o = this.rigs.get(x.id); return o ? [{ id: x.id, side: x.side, role: x.role, seed: o.about(x).seed, x: cut ? x.x : o.spot[0], y: cut ? x.y : o.spot[1], down: (x.pose === "down" && !o.risen) || (!cut && o.lying) }] : []; });
-    const { ways, twos } = lastPlans(men, end, this.cam.side >= 0 ? 1 : -1);
+    this.swung = end.clear ? this.cam.orbit : 0;
+    const { ways, twos } = lastPlans(men, end, this.cam.side >= 0 ? 1 : -1, this.swung);
+    this.round = end.clear ? men.flatMap((m) => (m.id === end.hero ? [{ x: m.x, y: m.y }] : m.side === end.won && ways.get(m.id) ? [ways.get(m.id)![0]!] : [])) : [];
     this.ways = { of: sim.result!, plan: ways, made: null, n: Math.round(sim.o.los * 7) };
     this.twos = twos;
     [this.pair, this.paired] = [null, true];
@@ -5603,6 +5622,8 @@ export class Stage {
       // (What he was saying with his arms on his way back is over.)
       if (r.amble) r.quit();
     }
+    // (The Lot: whoever lost doesn't finish clapping or pointing in the middle of them first.)
+    if (end.clear) for (const m of men) { const r = this.rigs.get(m.id); if (r && m.side !== end.won && r.doing && !r.lying && !m.down) r.quit(0.12); }
     for (const t of twos) {
       const [a, b] = [this.rigs.get(t.a)!, this.rigs.get(t.b)!], [near, side] = DUO[t.id]!, T = (a.tall + b.tall) / 2;
       const wide = (id: string, r: Rig) => clamp((r.about(sim.byId.get(id)!).wt - 240) / 90, 0, 1) * 0.07;
@@ -5612,9 +5633,15 @@ export class Stage {
     }
   }
   /** The last whistle's camera: in on the man it is about, from where it is. Null: as the down has it. */
-  lastShot(sim: PlaySim, end: LastWhistle): Pick<CamWant, "fx" | "fy" | "back" | "height" | "ahead" | "pan" | "lift" | "speed" | "lookUp"> | null {
+  lastShot(sim: PlaySim, end: LastWhistle): Pick<CamWant, "orbit" | "fx" | "fy" | "back" | "height" | "ahead" | "pan" | "lift" | "speed" | "lookUp"> | null {
     const won = sim.byId.get(end.me)?.side === end.won, e = sim.byId.get(won ? end.hero : end.me);
     if (!e) return null;
+    // (The Lot: few men, so the picture is of all who come together, where they will stand; near, and beside the card once that is there.)
+    if (end.clear) {
+      if (this.ended !== end || !this.round.length) return null;
+      const card = document.querySelector<HTMLElement>(".after-side > div"), left = card ? Math.max(0.45, 1 - card.offsetWidth / this.w - 0.03) : 1, tall = this.rigs.get(end.hero)?.tall ?? 2.05;
+      return { ...shotRound(this.round, tall, this.camera.fov, this.camera.aspect, this.cam.side < 0 ? -1 : 1, this.swung, left), orbit: this.swung, ahead: 0, pan: 1, lift: 0, speed: 3.4 };
+    }
     const r = this.sim === sim ? this.rigs.get(e.id) : undefined, [x, y] = r?.spot ?? [e.x, e.y];
     // (Closer and closer, and slower and slower.)
     const k = this.ended === end ? Math.exp(-(this.over - this.endedAt) * 1.6) : 1;
@@ -6668,7 +6695,10 @@ export class Stage {
     if (!this.ready && sim.ents.length) startStep(0.4 + 0.3 * (1 - this.toMake.length / sim.ents.length));
     this.fieldGroup.position.z = sim.o.los;
     const onD = o.side === "d";
-    this.hype = Math.max(0, this.hype - dt * 0.35);
+    if (o.out && !this.wayOut) this.scene.add((this.wayOut = new Tunnel(BOW, kit.own?.c ?? kit.oc)).group);
+    this.wayOut?.set(o.out);
+    this.arena?.hail(o.out?.name ?? null);
+    this.hype = o.ovation ? Math.min(1, this.hype + dt * 1.6) : Math.max(0, this.hype - dt * 0.35);
     if (this.arena) (this.arena.focus = this.cam.fy + this.cam.side * 6 + sim.o.los), (this.arena.across = (this.cam.fx - HALF) * 0.6);
     this.stadium.tick(o.clock, this.hype);
     // The floodlight (and its shadows) follows the play.
@@ -6722,7 +6752,10 @@ export class Stage {
     if (c.round) this.camera.lookAt(panX - Math.sin(c.orbit) * c.ahead, c.lookUp, -(c.fy + c.side * Math.cos(c.orbit) * c.ahead));
     else this.camera.lookAt(panX * 1.0, c.lookUp, -(c.fy + c.side * c.ahead));
     this.spyPile(sim, dt, new THREE.Vector3(panX, c.lookUp, -(c.fy + c.side * c.ahead)));
-    if (Math.abs(c.lift) > 0.5) this.camera.setViewOffset(this.w, this.h, 0, c.lift, this.w, this.h);
+    const card = this.ended?.clear ? document.querySelector<HTMLElement>(".after-side > div") : null;
+    this.beside = this.ended?.clear ? this.beside + (Math.min(0.225, (card?.offsetWidth ?? 0) / this.w / 2) - this.beside) * Math.min(1, dt * 7) : 0;
+    if (this.beside > 0.001) this.camera.setViewOffset(this.w, this.h, this.w * this.beside, c.lift, this.w, this.h);
+    else if (Math.abs(c.lift) > 0.5) this.camera.setViewOffset(this.w, this.h, 0, c.lift, this.w, this.h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld(true);
@@ -7325,7 +7358,7 @@ export class Stage {
         const all = [...this.rigs.values()];
         this.arena.breathe(all[Math.floor(o.clock * 9) % all.length]!.headTop(_b1));
       }
-      this.arena.corners?.(this.camera, !!sim.result); // (A Park field of its own has none.)
+      this.arena.corners?.(this.camera, !!sim.result, o.out); // (A Park field of its own has none.)
       this.arena.seeThrough(this.rigGroup);
       // (A cut to one man: nothing of the last play is still being seen through.)
       // (Nor the men who have him: the ones of the same hit, and a free man who is right on top of him.)
@@ -7349,6 +7382,7 @@ export class Stage {
     // page stood still. So it is built off the frame, and what isn't built yet is not drawn: see aheadOf().
     // (Hems, sleeves and long hair: when everybody is where this picture has him.)
     if (this.lags) for (const r of this.rigs.values()) r.sways(dt, cut);
+    this.offTheLens(sim);
     const late = this.ahead && arcadeFootball() ? this.aheadOf(sim) : this.late;
     // (Nothing more is asked of the chip while the first picture is on its way through it.)
     this.blank = !late || this.settling;
