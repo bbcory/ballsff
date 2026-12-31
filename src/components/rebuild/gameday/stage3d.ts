@@ -37,6 +37,7 @@ import { type Body, CROWD, goHome, keepApart, type Line2 } from "./crowd";
 import { GivesWay, lungeBeside } from "./gives-way";
 import { type Held, ring, spread } from "./ring";
 import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
+import { BOARD, KICK_TALK } from "@/lib/rebuild/play/kick-lines";
 import { lastPlans, type LastWhistle, type Two } from "./last-whistle";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
@@ -4338,6 +4339,7 @@ export class Stage {
     if (this.scored === e.id && !m.leap) {
       this.scored = null;
       if (w.held === e.id && m.down <= 0) r.show(danceOf(r.about(e).seed, this.tds ?? 1), { in: 0.12, out: 0.25, secs: DANCE });
+      if (KICK_TALK.on && w.held === e.id && m.down <= 0) this.stadium.celebrate(BOARD["td.dance"][(this.tds ?? 1) % BOARD["td.dance"].length]!, "#ffffff");
     }
     r.owes = man.owes;
     // (Turned so that the dive goes the way he flies, or so that the two of them fit together.)
