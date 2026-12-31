@@ -320,6 +320,8 @@ export interface NBox {
 }
 
 export interface NNews {
+  /** A trade: the best overall that changed hands. */
+  big?: number;
   d: number;
   s: number;
   k: "trade" | "sign" | "cut" | "inj" | "game" | "award" | "draft" | "dev" | "team" | "league" | "coach" | "owner" | "talk";

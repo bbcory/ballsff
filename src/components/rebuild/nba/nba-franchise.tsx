@@ -12,6 +12,8 @@ import { lazy, Suspense, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { Binoculars, Briefcase, Home, Trophy, Users } from "lucide-react";
 import { RebuildShell } from "../kit";
+import { DeadlineBell } from "../deadline-bell";
+import { basketballBell } from "@/lib/rebuild/deadline-bell";
 import { BoxSheet, TeamSheet } from "./nba-box";
 import { NbaHome } from "./nba-home";
 import { LeagueTab, LEAGUE_VIEWS, type LeagueView } from "./nba-league";
@@ -107,6 +109,7 @@ export function NbaShell({ store, search, go, invited = false }: { store: Return
 
   return (
     <RebuildShell title={team.n} subtitle={phaseLabel(save)} team={{ c: team.c, c2: team.c2 } as never} bottom={liveMode ? undefined : bottom} focus invited={invited} played={arcadeOn() && (save.hist.length > 0 || Object.keys(save.box).length > 0)} noGame={save.phase === "off"}>
+      <DeadlineBell bell={basketballBell(save)} colors={team} store={`bb-bell:nba:${save.slot}:${save.seed}:${save.season}`} />
       <div data-v={version} className="nb">
         {search.tab === "hub" && (
           <NbaHome save={save} update={update} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view, deal) => go({ tab, view, deal })} openLive={(mode) => go(mode === "play" ? { call: "jump" } : mode === "coach" ? { call: "full" } : { watch: "live" })} goTrade={goTrade} />

@@ -363,7 +363,7 @@ export function executeDeal(save: NbaSave, d: Deal): void {
   const names = (keys: string[]) => keys.map((k) => assetLabel(save, k)).join(", ");
   const A = save.teams[d.a]!;
   const B = save.teams[d.b]!;
-  pushNews(save, { k: "trade", t: `Trade: ${A.n} and ${B.n} make a deal`, x: `${A.n} get ${names(d.get)}. ${B.n} get ${names(d.give)}.`, tm: d.a === save.team || d.b === save.team ? save.team : d.a });
+  pushNews(save, { k: "trade", big: Math.max(0, ...[...d.give, ...d.get].map((k) => byId(save, k)?.ovr ?? 0)), t: `Trade: ${A.n} and ${B.n} make a deal`, x: `${A.n} get ${names(d.get)}. ${B.n} get ${names(d.give)}.`, tm: d.a === save.team || d.b === save.team ? save.team : d.a });
   save.offers = save.offers.filter((o) => ![...o.give, ...o.want].some((k) => d.give.includes(k) || d.get.includes(k)));
   aiUpkeep(save, d.a);
   aiUpkeep(save, d.b);

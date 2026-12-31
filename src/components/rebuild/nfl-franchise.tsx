@@ -11,6 +11,8 @@ import { JumpInGame } from "@/components/rebuild/gameday/game";
 import { Link } from "@tanstack/react-router";
 import { Briefcase, GraduationCap, Home, Trophy, Users } from "lucide-react";
 import { RebuildShell } from "@/components/rebuild/kit";
+import { DeadlineBell } from "@/components/rebuild/deadline-bell";
+import { footballBell } from "@/lib/rebuild/deadline-bell";
 import { useRebuildSave } from "@/components/rebuild/use-save";
 import { Hub } from "@/components/rebuild/hub";
 import { TeamTab, type TeamView } from "@/components/rebuild/team-tab";
@@ -90,6 +92,7 @@ export function NflFranchise({ slot: slotParam, search, go }: { slot: string; se
 
   return (
     <RebuildShell title={team?.nick ?? "Rebuild"} subtitle={phaseOf(save).label} team={team} bottom={bottom} focus played={arcadeOn() && (save.history.length > 0 || Object.keys(save.box).length > 0)} noGame={["offseason", "wrapup"].includes(phaseOf(save).kind)}>
+      {team && <DeadlineBell bell={footballBell(save)} colors={team} store={`bb-bell:${save.slot}:${save.seed}:${save.season}`} />}
       <div data-v={version}>
         {search.tab === "hub" && (
           <Hub

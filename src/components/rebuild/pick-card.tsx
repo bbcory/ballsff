@@ -9,7 +9,7 @@ import { readableOn } from "./kit";
 
 export type Card = { tag: string; colors: { c: string; c2: string }; /** The card that follows this one. */ next?: Card } & (
   | { name: string; number?: string | undefined; sub: string; line: string; /** Null when there's no photo: a drawn shirt with his number stands in. */ face: ReactNode | null; go?: string; got?: never }
-  | { got: string[] }
+  | { got: string[]; /** A last line under the list. */ line?: string; go?: string }
 );
 
 let show: ((c: Card | null) => void) | undefined;
@@ -51,13 +51,16 @@ export function PickCardHost() {
           {card.tag}
         </div>
         {card.got ? (
-          <ul className="mt-4 space-y-2">
-            {card.got.map((g) => (
-              <li key={g} className="text-center font-display text-2xl leading-tight">
-                {g}
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="mt-4 space-y-2">
+              {card.got.map((g) => (
+                <li key={g} className={`text-center font-display leading-tight ${g.length > 40 ? "text-lg" : "text-2xl"}`}>
+                  {g}
+                </li>
+              ))}
+            </ul>
+            {card.line && <p className="mt-4 text-center text-[15px] leading-snug text-muted-foreground">{card.line}</p>}
+          </>
         ) : (
           <div className="mt-3 text-center">
             <div className="flex items-center justify-center gap-4">
@@ -65,12 +68,12 @@ export function PickCardHost() {
               {card.face && card.number && <span className="font-display text-[4rem] leading-none">#{card.number}</span>}
             </div>
             <h2 className="mt-2 break-words font-display text-[2rem] leading-tight">{card.name}</h2>
-            <p className="text-[15px] text-muted-foreground">{card.sub}</p>
+            {card.sub && <p className="text-[15px] text-muted-foreground">{card.sub}</p>}
             <p className="mt-2 text-[16px] leading-snug">{card.line}</p>
           </div>
         )}
         <button type="button" autoFocus className="rx-cta mt-4 w-full">
-          {card.got ? "Got it" : (card.go ?? "Welcome him")}
+          {card.go ?? (card.got ? "Got it" : "Welcome him")}
         </button>
       </div>
     </div>,
