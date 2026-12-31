@@ -9,7 +9,6 @@ import type { Played } from "@/lib/career/story/types";
 import { haptic } from "@/lib/haptics";
 import { unlockGameSound } from "@/components/rebuild/gameday/sound";
 import { sceneSound } from "@/components/rebuild/gameday/audio/rooms";
-import { tunnelOn } from "@/lib/career/tunnel";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { modelOf, someone, useStills } from "./tale/people";
@@ -67,9 +66,7 @@ export function StoryView({ scene, save, me, colors, onDone, onSkipAll, more }: 
   }, [phone, all, shown, lines]);
   useEffect(() => void end.current?.scrollIntoView({ block: "end", behavior: "smooth" }), [shown, pick]);
   // (Arcade: whoever he is talking with stands there with him, a still picture as in the new story. Only where he is in the picture himself.)
-  // (The first Monday after: the words put his friend on the porch, so he is on it, on a set nobody else is drawn on.)
-  const porch = arcade && tunnelOn() && scene.id === "all.retired.first-monday";
-  const other = porch ? scene.beats.find((b) => b.who === "friend") : arcade && !phone && !paper && scene.kind !== "call" && scene.place && SUITED.has(scene.place) && scene.place !== "press" ? scene.beats.find((b) => b.who !== "me" && b.who !== "narrator") : undefined;
+  const other = arcade && !phone && !paper && scene.kind !== "call" && scene.place && SUITED.has(scene.place) && scene.place !== "press" ? scene.beats.find((b) => b.who !== "me" && b.who !== "narrator") : undefined;
   const them = other ? modelOf(someone(save, other.who, other.name, colors.c), me, colors) : null;
   // (Their face goes with what is being said: theirs while they talk, a little of it back while he does.)
   const face = (l: Line | undefined) => showOf(l, l?.who !== "me");
@@ -204,7 +201,7 @@ export function StoryView({ scene, save, me, colors, onDone, onSkipAll, more }: 
     // (A scene both sports share may name the field: in basketball that is the gym.)
     const place = show ? "show" : call ? "call" : mic && !scene.place ? "press" : me.sport === "nba" && scene.place === "field" ? "gym" : scene.place;
     body = (
-      <div className="cr-stage" data-place={place} data-kind={scene.kind} data-arcade={arcade} data-bubbles={arcade && save.tale && !call ? "1" : undefined} data-porch={porch ? "1" : undefined} onClick={tap}>
+      <div className="cr-stage" data-place={place} data-kind={scene.kind} data-arcade={arcade} data-bubbles={arcade && save.tale && !call ? "1" : undefined} onClick={tap}>
         {arcade ? (
           <ArcadePlace place={place ?? "rays"} c={colors.c} c2={colors.c2} />
         ) : (
