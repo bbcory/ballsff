@@ -16,7 +16,7 @@ import { bestAt, fullMate, madeName, makeCoach, makeMate, needAt, schoolRoster, 
 import { mePlayer, overall } from "./ratings";
 import { CONFS, inConf, near, schoolAb, SCHOOLS } from "./schools";
 import { coachAt, roleAt, starsOf } from "./hs";
-import { campLift, decidedGame, door, EARNED, LINES, MOP_UP, mostEarned, winJobNew } from "./win-job";
+import { campLift, decidedGame, door, EARNED, LINES, MOP_UP, mostEarned, WAIT, winJobNew } from "./win-job";
 import { B_MINUS, A_MINUS } from "../../fair";
 import { isStar, runToSummer, stars, starsAt, type Star } from "./league";
 import type { Bracket, CGame, CollegeState, HoopsWorld, Log, Offer } from "./state";
@@ -157,11 +157,18 @@ function squadPlayers(w: HoopsWorld): PPlayer[] {
   });
 }
 
+/** New look: a three-star freshman at one of the best programs starts further back (win-job.ts WAIT). A promised start is kept. */
+function waits(w: HoopsWorld): number {
+  const c = w.col!;
+  if (!winJobNew() || !w.short || c.yr > 1 || c.promise === "start" || starsIn(w) > WAIT.stars) return 0;
+  return SCHOOLS.filter((s) => s.pr > SCHOOLS[c.s]!.pr).length < WAIT.top ? WAIT.points : 0;
+}
+
 export function collegeRole(w: HoopsWorld, p: CareerPlayer, earn = false): Role {
   const c = w.col!;
   const yr = new Map(c.squad.map((m) => [m.id, m.yr]));
   const edge = c.promise === "start" && c.wk <= 6 ? 3 : c.promise === "minutes" && c.wk <= 9 ? 2 : 0;
-  const r = roleOn(p, squadPlayers(w), { trust: c.tr.hc * 0.75 + c.tr.ac * 0.25, edge: edge + (c.boost ?? 0) + (c.yr - 1) * 0.9 + (earn ? earnedOf(w) * EARN.rating : 0), years: (id) => ((yr.get(id) ?? 2) - 1) * 0.9, label: (id) => YEAR[yr.get(id) ?? c.yr] ?? "", floor: c.tr.hc < 25 ? 0.04 : 0.1 });
+  const r = roleOn(p, squadPlayers(w), { trust: c.tr.hc * 0.75 + c.tr.ac * 0.25, edge: edge - waits(w) + (c.boost ?? 0) + (c.yr - 1) * 0.9 + (earn ? earnedOf(w) * EARN.rating : 0), years: (id) => ((yr.get(id) ?? 2) - 1) * 0.9, label: (id) => YEAR[yr.get(id) ?? c.yr] ?? "", floor: c.tr.hc < 25 ? 0.04 : 0.1 });
   return { ...r, depth: r.depth.map((d) => (d.me ? { ...d, year: YEAR[c.yr] ?? "" } : d)) };
 }
 
@@ -265,8 +272,10 @@ const starsIn = (w: HoopsWorld) => starsOf(w.hs?.rs ?? 50);
 /** Camp, where he'd sit: a lift for a big name, never straight into the starting five. */
 function summerCamp(w: HoopsWorld, p: CareerPlayer, log: Log) {
   const c = w.col!;
+  if (waits(w)) log.note(LINES.wait);
   if (c.promise === "start" || collegeRole(w, p).starter) return;
   const was = collegeRole(w, p).share;
+  if (waits(w)) log.note(LINES.wait);
   c.boost = campLift(w.seed, `${c.s}:${w.season}`, starsIn(w));
   while (c.boost > 0 && collegeRole(w, p).starter) c.boost -= 1;
   if (collegeRole(w, p).share > was) log.note(LINES.camp);
