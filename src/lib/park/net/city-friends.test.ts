@@ -6,15 +6,17 @@ import { PretendLine } from "./line";
 import { CITY_ROOM, ParkRoom } from "./room";
 
 describe("the City with a friend", () => {
-  it("is off, and only the site admin would see it", () => {
-    expect(CITY_FRIENDS.on).toBe(false);
-    expect(friendsOn(true)).toBe(false);
+  it("is on for the site admin and testers, nobody else", () => {
+    expect(CITY_FRIENDS.on).toBe(true);
+    expect(friendsOn(true)).toBe(true);
+    expect(friendsOn(true, "", false, false)).toBe(false);
     expect(friendsOn(false, "", false, true)).toBe(false);
     expect(friendsOn(true, "", false, true)).toBe(true);
     expect(friendsOn(false, "?friends=1", false)).toBe(false);
-    // (A tester: not until the testers line is on, and never with the switch off.)
-    expect(CITY_FRIENDS.testers).toBe(false);
-    expect(friendsOn(false, "", false, true, true)).toBe(false);
+    // (A tester: with the testers line on, and never with the switch off.)
+    expect(CITY_FRIENDS.testers).toBe(true);
+    expect(friendsOn(false, "", false, true, true)).toBe(true);
+    expect(friendsOn(false, "", false, true, true, false)).toBe(false);
     expect(friendsOn(false, "", false, true, true, true)).toBe(true);
     expect(friendsOn(false, "", false, false, true, true)).toBe(false);
   });
