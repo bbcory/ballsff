@@ -24,6 +24,7 @@ import { FieldAhead } from "@/components/rebuild/gameday/field-ahead";
 import { KickWatch } from "./kick-watch";
 import { MyKick } from "./my-kick";
 import type { KickAsk } from "@/lib/career/nfl/engine/my-kick";
+import { KICK_HAND } from "@/lib/rebuild/play/kick-hand";
 import { type KickKind, kickPrefs, shows, takes } from "@/lib/rebuild/play/kick-prefs";
 import { Sideline } from "./sideline";
 import { MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
@@ -75,7 +76,7 @@ const HOW: Record<FootballPos, string[]> = {
 /** Arcade with swipes: a blocked man has no BULL, INSIDE or SPEED button; he swipes on the right half. What the first line says instead. */
 const HOW_SWIPE: Partial<Record<FootballPos, [was: string, now: string]>> = {
   EDGE: ["When a blocker has you", "When a blocker has you, read how he's set, then swipe on the right half. Back on his heels: swipe up. Too wide: swipe toward the ball. Leaning in: swipe away from it."],
-  LB: ["If a blocker grabs you", "If a blocker grabs you, swipe on the right half (heels: up, too wide: toward the ball, leaning in: away from it), then run to the ball and HIT."],
+  LB: ["If a blocker grabs you", "If a blocker grabs you, swipe on the right half (heels: up, too wide: toward the ball, leaning in: away from it), then run to the ball; on a runner, tap HIT."],
 };
 const HOW_ARCADE: Record<"ball" | "buttons" | "asked" | "def", string> = {
   ball: "With the ball, the left thumb steers and the right thumb moves him: swipe sideways to juke, up to hurdle, down to brake, circle to spin, tap for power. The tackler shows which one beats him. Go just before he gets there.",
@@ -85,8 +86,10 @@ const HOW_ARCADE: Record<"ball" | "buttons" | "asked" | "def", string> = {
   def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
 };
 
+/** The new look has no HIT while the passer has the ball: he is sacked by running into him. */
+const SACK = "Once you're free, run into the quarterback for the sack. On a runner, tap HIT.";
 /** Arcade: the two meters that look alike until somebody says which is which, and who kicks. */
-const HOW_TWO = ["Your takeover is the ring in the corner: yours alone. FIRE, over the stick, is your whole team's, for one play.", "Coach calls the punts and field goals. You see how they come out."];
+const HOW_TWO = ["Your takeover is the ring in the corner: yours alone. FIRE, over the stick, is your whole team's, for one play.", KICK_HAND.on ? "Coach picks punt or field goal. You kick your team's punts, field goals and extra points, unless you give them to the kicker in Gameday's football Controls. Sim it hands him one." : "Coach calls the punts and field goals. You see how they come out."];
 
 /** Arcade, a receiver or tight end: he against the man on him (rebuild/play/duel.ts), instead of the route by hand. */
 const HOW_DUEL: string[] = [
@@ -444,7 +447,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             )}
             {/* (Sideways, and asked for his thumb as well: there is no room for all of it, and this he sees again before every other game.) */}
             <p className={`mt-2 text-[13px] leading-snug text-muted-foreground ${askThumb ? "[@container(max-height:420px)]:hidden" : ""}`}>
-              {ask.mode === "moments" ? "You play the snaps that decide it. The rest runs with you in the lineup." : ask.role.share >= 0.95 ? "You play every snap you're on the field for. The rest fast-forwards." : "You play the drives the coach gives you. The rest fast-forwards."}
+              {ask.mode === "moments" ? "You play the snaps that decide it. The rest runs with you in the lineup." : ask.role.share >= 0.95 ? "You play every snap you're on the field for. The rest fast-forwards." : sess.arcade && pos !== "QB" ? "You play the snaps the coach gives you. The rest fast-forwards." : "You play the drives the coach gives you. The rest fast-forwards."}
             </p>
             {/* (Asked this once, so above the reading: under it nobody would see it before Kick off.) */}
             {askThumb && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
@@ -460,7 +463,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
             </div>
             <div>
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && x === HOW.QB[0] ? QB_THUMBS : sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : x)), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : []), ...HOW_TWO] : [])].map((x) => (
+              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")).map((x) => (sess.arcade && x === HOW.QB[0] ? QB_THUMBS : sess.arcade && prefs.moves !== "buttons" && HOW_SWIPE[pos] && x.startsWith(HOW_SWIPE[pos]![0]) ? HOW_SWIPE[pos]![1] : sess.arcade && x.startsWith("Once you're free") ? SACK : x)), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : []), ...HOW_TWO] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
