@@ -3,6 +3,8 @@
  * functions the shared screens call (docs/career/CONTRACT.md). Every function is pure and seeded: the
  * world is copied, changed and handed back, and the same world plus the same action gives the same result.
  */
+import { newSchools } from "../../school-life";
+import { afterGame, arrive } from "./school-nights";
 import { many } from "@/lib/many";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { decidedGame, jobOpen, MOP_UP, winJobNew } from "./win-job";
@@ -85,7 +87,7 @@ function teamOf(w: NflWorld): { name: string; ab: string; c: string; c2: string 
 export function createWorld(input: { player: CareerPlayer; seed: number; year: number }): NflWorld {
   const { player: p, seed, year } = input;
   const o = originOf(p.origin === OPEN && !p.climb ? "" : p.origin);
-  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(arcadeOn() ? { apart: true as const } : {}), ...(p.climb ? { short: true as const } : {}), ...(p.sight ? { sight: true as const } : {}) };
+  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(arcadeOn() ? { apart: true as const } : {}), ...(newSchools() ? { schools: true as const } : {}), ...(p.climb ? { short: true as const } : {}), ...(p.sight ? { sight: true as const } : {}) };
   w.hs = createHs(w, p);
   // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
   // people it runs: coaches, the rival on his depth chart, the agent, the general manager and owner, a veteran.
@@ -262,6 +264,7 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     if (squad) (w.squads ??= []).push(squad);
     collegeCast(w);
     facts.push({ k: "stage", v: "college", t: `Freshman at ${school(ab).name}` });
+    arrive(w, ab, col, notes);
     facts.push({ k: "depth", v: placeOf(col, p), t: `${ord(placeOf(col, p))} on the depth chart` });
     notes.push(isStarter(col, p) ? "You're starting from day one." : promised ? `You're ${ord(placeOf(col, p))} on the depth chart, right behind the starter${(STARTERS_AT[p.pos] ?? 1) > 1 ? "s" : ""}, as they told you. Win the job.` : `You're ${ord(placeOf(col, p))} on the depth chart. Nobody is holding a spot for you here. Win one.`);
     player.age = p.age + 1;
@@ -358,6 +361,7 @@ function nextCollegeYear(w: NflWorld, p: CareerPlayer, ab: string, facts: Fact[]
   if (ab !== prev.ab) col.coach.trust = 48;
   w.col = col;
   collegeCast(w);
+  if (ab !== prev.ab) arrive(w, ab, col, notes);
   if (ab === prev.ab) facts.push({ k: "stay", t: `Back at ${school(ab).name} for year ${col.years + 1}` });
   if (w.short && ab === prev.ab && prev.played >= 1) notes.push("The whole town knows your name now. The story goes on at the draft.");
   facts.push({ k: "depth", v: placeOf(col, p), t: `${ord(placeOf(col, p))} on the depth chart going into the season` });
@@ -856,6 +860,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
     const backup = !isStarter(w.col, p);
     readGame(w, p.pos, todo, r, !backup, w.col.run.games.find((x) => x.id === todo)?.vs.name ?? "", linkOf);
     collegePlayed(w, p, todo, r, facts, notes);
+    afterGame(w, todo, r.grade, !backup, notes);
     if (w.col.phase === "season" || r.box) guysAfterGame(w, p, r.box, r.grade, notes);
     collegeCast(w);
     void backup;

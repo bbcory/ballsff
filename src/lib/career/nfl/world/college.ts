@@ -7,6 +7,7 @@
  * fired or leave. After each season: stay, transfer through the portal, or declare (football: three
  * years out of high school).
  */
+import { tvWord } from "./school-nights";
 import { fixOn } from "../../fixes";
 import { A_MINUS, B_MINUS, fairClimb } from "../../fair";
 import { campMove, decidedGame, door, jobOpen, LINES, looked, MOP_UP } from "./win-job";
@@ -310,7 +311,7 @@ export function collegeTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   }
   if (!run.chose.includes(i)) out.push({ id: `c:choice:${i}`, kind: "choice", title: "This week, off the field", options: weekOptions("college", w.followers) });
   const where = g.neutral ? "vs" : g.home ? "vs" : "at";
-  out.push({ id: g.id, kind: "game", title: `${g.name && g.kind !== "conf" && g.kind !== "reg" ? g.name : g.when}: ${where} ${g.vs.name}`, note: stakesOf(col, g, p, jobOpen(w)) });
+  out.push({ id: g.id, kind: "game", title: `${g.name && g.kind !== "conf" && g.kind !== "reg" ? g.name : g.when}: ${where} ${g.vs.name}`, note: [stakesOf(col, g, p, jobOpen(w)), tvWord(w, col, g)].filter(Boolean).join(". ") });
   out.push(skipTodo(g.kind === "reg" || g.kind === "conf"));
   return out;
 }

@@ -3,6 +3,7 @@
  * a 64-team national tournament); his team's games run on the engine, the rest on the same margins the engine gives.
  * He has to win minutes from the men in front of him, and the coach who recruited him may not be there next year.
  */
+import { factsLine, lifeOn, MADE_UP, nextSay, schoolFacts, sizeOf, TV_LINE, tvFans, tvOf } from "../../school-life";
 import { EARN, earnedOf, earning, roleTonight, skipped } from "./minutes";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import { prod } from "@/lib/rebuild/nba/awards";
@@ -269,6 +270,12 @@ export function startCollege(w: HoopsWorld, p: CareerPlayer, s: number, yr: numb
   log.fact("depth", role.place, `Opens the season ${role.place === 1 ? "first" : role.place === 2 ? "second" : `number ${role.place}`} at his spot`);
   log.note(role.starter ? "You open the season as a starter." : `You open the season behind ${role.depth.find((d) => !d.me)?.name ?? "a veteran"}.`);
   w.mock.push({ when: `${YEAR[yr]} preseason`, pick: null });
+  // His numbers and his coach, the first time he walks in.
+  if (lifeOn(w) && !stay) {
+    const sc = SCHOOLS[s]!, said = nextSay(w, sc.ab, sizeOf("nba", sc.pr), 0, `Coach ${coach.n.replace(/^Coach /, "")}`);
+    log.note(`${sc.name}: ${factsLine(schoolFacts("nba", w.seed, sc.ab, sc.pr))}. ${MADE_UP}`);
+    if (said) log.note(said);
+  }
 }
 
 // ---------------------------------------------------------------- winning a place (win-job.ts)
@@ -326,6 +333,8 @@ export function poll(w: HoopsWorld): number[] {
   return SCHOOLS.map((s) => ({ i: s.i, v: c.pr[s.i]! * 0.75 + (c.w[s.i]! / Math.max(1, c.w[s.i]! + c.l[s.i]!)) * 34 })).sort((a, b) => b.v - a.v).map((x) => x.i);
 }
 
+const shownOn = (w: HoopsWorld, g: CGame) => tvOf("nba", w.seed, `${w.season}:${g.wk}:${g.opp}`, SCHOOLS[w.col!.s]!.pr, SCHOOLS[g.opp]!.pr, g.k === "ct" || g.k === "nt");
+
 function gameNote(w: HoopsWorld, g: CGame): string {
   const c = w.col!;
   const bits: string[] = [];
@@ -365,7 +374,7 @@ export function collegeTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
   if (c.ph === "season" && !c.weekDone.drill && !c.hurt) out.push(drillTodo(w, p, c.wk));
   if (c.ph === "season" && !c.weekDone.choice) out.push(choiceTodo(w, p, c.wk));
   const sit = c.hurt > 0 ? `You're out (${c.hurtWhat ?? "injured"}). ${c.hurt} week${c.hurt === 1 ? "" : "s"} to go.` : suspended(c) ? "Your grades slipped. The school is sitting you for this one." : null;
-  for (const { g, i } of openGames(c)) out.push({ id: `${sit ? "sit" : "game"}:${i}`, kind: sit ? "advance" : "game", title: `${g.k === "ct" || g.k === "nt" ? "vs" : g.home ? "vs" : "at"} ${SCHOOLS[g.opp]!.name}`, note: sit ?? gameNote(w, g) });
+  for (const { g, i } of openGames(c)) out.push({ id: `${sit ? "sit" : "game"}:${i}`, kind: sit ? "advance" : "game", title: `${g.k === "ct" || g.k === "nt" ? "vs" : g.home ? "vs" : "at"} ${SCHOOLS[g.opp]!.name}`, note: sit ?? [gameNote(w, g), lifeOn(w) ? `${TV_LINE[shownOn(w, g)]}.` : ""].filter(Boolean).join(" ") });
   if (c.ph === "season")
     out.push({
       id: "skip",
@@ -459,7 +468,8 @@ export function collegePlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: Game
     const seen = clamp((s["min"] ?? 0) / 22, 0.25, 1.2);
     trust(w, ((r.grade - 60) * 0.075 + (r.won ? 0.5 : -0.3)) * seen, (r.grade - 57) * 0.09 * seen);
     c.chem = clamp(c.chem + (r.won ? 0.7 : -0.5) + ((s["ast"] ?? 0) - 2) * 0.12, 0, 100);
-    fans(w, log, 1 + clamp((r.grade - 52) / 300, 0, 0.16) * (g.k === "nt" ? 2.5 : 1) * (0.5 + c.pr[c.s]! / 120));
+    const tv = lifeOn(w) ? shownOn(w, g) : null;
+    fans(w, log, (1 + clamp((r.grade - 52) / 300, 0, 0.16) * (g.k === "nt" ? 2.5 : 1) * (0.5 + c.pr[c.s]! / 120)) * (tv ? tvFans(10_000, tv, r.grade) / 10_000 : 1));
     train(w, log, 0.05);
     const now = role.starter ? "starter" : "bench";
     c.swap = c.lastRole === now ? 0 : (c.swap ?? 0) + 1;
@@ -479,6 +489,11 @@ export function collegePlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: Game
     }
     if (g.rival) log.fact("game.rival", r.won ? "win" : "loss", `${r.won ? "Beat" : "Lost to"} ${SCHOOLS[g.opp]!.name}, ${us}-${them}`);
     log.game(r, SCHOOLS[g.opp]!);
+    if (tv) {
+      if (tv === "national" && r.grade >= 70) log.note("That one was on national TV. People saw it.");
+      const sc = SCHOOLS[c.s]!, said = nextSay(w, sc.ab, sizeOf("nba", sc.pr), c.gp, `Coach ${c.coach.n.replace(/^Coach /, "")}`);
+      if (said) log.note(said);
+    }
     c.form = form(log, c.form, r, { every: 11, bench: 7, mins: 11 });
     if (r.injury && !c.hurt) {
       // (The week he got hurt in ends before he can miss anything: one more, so that "out" means he misses games.)

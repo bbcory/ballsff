@@ -8,6 +8,7 @@ import { eachTitleOnce, legacyOf } from "@/lib/career/math";
 import { mainStats, readStat, STAT_NAME } from "@/lib/career/stats";
 import { haptic } from "@/lib/haptics";
 import { clean } from "./bits";
+import { byYears, endingOn } from "@/lib/career/ending";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 
@@ -51,7 +52,7 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
     .map(([k, one, many]) => [count(k, k === "title" ? "pro" : undefined), one, many] as const)
     .filter(([x]) => x > 0)
     .slice(0, 3);
-  const teams = [...new Set(lines.map((l) => l.team))];
+  const teams = endingOn() ? byYears(lines.map((l) => l.team)) : [...new Set(lines.map((l) => l.team))];
   return createPortal(
     <div className="rebuild gmd cr-draft cr-bye" data-arcade={arcade} data-in={done && inn ? "1" : undefined} role="dialog" aria-modal="true" aria-label={step === "career" ? "Your career" : "The Hall of Fame vote"} style={{ "--cr-a": clean(colors.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
       {arcade && <ArcadePlace place="rafters" c={colors.c} c2={colors.c2} />}

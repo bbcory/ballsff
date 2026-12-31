@@ -1,4 +1,6 @@
+import { endingOn } from "../../ending";
 import { many } from "@/lib/many";
+import { newSchools } from "../../school-life";
 import { CHAPTER_AGENT } from "./state";
 /**
  * Career · Basketball world — the one door the shared screens use (WorldKit). Every function takes the world and gives
@@ -83,7 +85,7 @@ export const kit: WorldKit<HoopsWorld> = {
     const lg = startLeague(seed >>> 0);
     // `year` is the fall of his senior year, so it ends in year + 1. A career made after the data file's own draft has
     // gone by starts later, and the league plays its own seasons on until he gets there.
-    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: (player.climb && player.origin === OPEN) || ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [], ...(player.climb ? { short: true as const } : {}), ...(arcadeOn() ? { lines: {} } : {}), ...(player.sight ? { sight: true as const } : {}) };
+    const w: HoopsWorld = { v: 1, seed: seed >>> 0, season: Math.max(year + 1, lg.season - 1), stage: "hs", n: 0, id: meId(player), lg, home: stateOf(player.town), origin: (player.climb && player.origin === OPEN) || ORIGINS.some((o) => o.id === player.origin) ? player.origin : "smalltown", hist: [], mock: [], tp: 0, best: {}, missed: 0, fans: 0, fac: [], ...(player.climb ? { short: true as const } : {}), ...(arcadeOn() ? { lines: {} } : {}), ...(newSchools() ? { schools: true as const } : {}), ...(player.sight ? { sight: true as const } : {}) };
     startHs(w, player);
     fitNumbers(w, player.num);
     return w;
@@ -276,7 +278,12 @@ export const kit: WorldKit<HoopsWorld> = {
     const t = n.team;
     const last = w.hist[w.hist.length - 1];
     const line = w.stage === "retired" ? (w.hof?.in ? "Hall of Fame" : many(w.hist.filter((h) => h.stage === "pro").length, "pro season")) : w.stage === "hs" ? `${w.origin === OPEN && !w.prospect ? "Not ranked yet" : `${starsOf(w.hs!.rs)} stars`}, ${w.hs!.offers.length} offer${w.hs!.offers.length === 1 ? "" : "s"}` : w.stage === "predraft" || w.stage === "college" ? (w.mock[w.mock.length - 1]?.pick ? `Mock draft: No. ${w.mock[w.mock.length - 1]!.pick}` : `${YEAR[w.col!.yr]} ${p.pos}`) : `${Math.round(overall(p))} overall${last?.awards[0] ? `, ${last.awards[0]}` : ""}`;
-    return { team: t?.name ?? (w.stage === "retired" ? "Retired" : "Free agent"), ab: t?.ab ?? "", c: t?.c ?? "#3f3f46", c2: t?.c2 ?? "#e4e4e7", when: `${w.season - 1}-${String(w.season % 100).padStart(2, "0")}, ${n.when}`, line };
+    const card = { team: t?.name ?? (w.stage === "retired" ? "Retired" : "Free agent"), ab: t?.ab ?? "", c: t?.c ?? "#3f3f46", c2: t?.c2 ?? "#e4e4e7", when: `${w.season - 1}-${String(w.season % 100).padStart(2, "0")}, ${n.when}`, line };
+    // Retired, new look: the card keeps the team he finished with, as football's does.
+    const was = !t && w.stage === "retired" && endingOn() ? [...w.hist].reverse().find((h) => h.stage === "pro") : undefined;
+    if (!was) return card;
+    const worn = w.lg.teams.find((x) => x.ab === was.ab);
+    return { ...card, team: was.team, ab: was.ab, c: worn?.c ?? card.c, c2: worn?.c2 ?? card.c2, when: "Retired" };
   },
 };
 

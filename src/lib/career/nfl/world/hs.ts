@@ -5,6 +5,7 @@
  * they see (his stars against how strong the program is) and from what each school needs at his position
  * this year. Two official visits, a top three, signing day. About an hour.
  */
+import { lifeOn, MADE_UP, schoolFacts, withTiles } from "../../school-life";
 import type { CareerPlayer, Fact, Todo } from "../../contract";
 import { overallNow } from "./roster";
 import { rivalOf, school, schoolsIn } from "./schools";
@@ -263,13 +264,13 @@ export function hsTodos(w: NflWorld): Todo[] {
     const left = hs.offers.filter((ab) => !(hs.top3 ?? []).includes(ab)).sort((a, b) => seen(a) - seen(b));
     if (left.length && (hs.top3?.length ?? 0) < Math.min(3, hs.offers.length)) {
       const n = (hs.top3?.length ?? 0) + 1, more = Math.min(3, hs.offers.length) - (n - 1);
-      return [{ id: "hs:top3", kind: "decision", title: more > 1 && n === 1 ? (offersNew() && more < 3 ? "Name your top two" : "Name your top three") : `Your top three: pick number ${n}`, note: "Schools in your top three keep recruiting you hard.", ...(more > 1 ? { many: { n: more, go: "These are my three" } } : {}), options: left.slice(0, offersNew() ? undefined : 12).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) })) }];
+      return [{ id: "hs:top3", kind: "decision", title: more > 1 && n === 1 ? (offersNew() && more < 3 ? "Name your top two" : "Name your top three") : `Your top three: pick number ${n}`, note: `Schools in your top three keep recruiting you hard.${lifeOn(w) ? ` ${MADE_UP}` : ""}`, ...(more > 1 ? { many: { n: more, go: "These are my three" } } : {}), options: lifeTiles(w, left.slice(0, offersNew() ? undefined : 12).map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) }))) }];
     }
   }
   if (!hs.signed) {
     const list = hs.top3?.length ? hs.top3 : hs.offers.slice(0, 3);
     if (!list.length) return [{ id: "hs:walkon", kind: "decision", title: "Signing day", note: "No offers came. A program will take you as a walk-on.", options: walkOnOptions(w).map((ab) => ({ id: ab, label: `Walk on at ${school(ab).name}`, c: school(ab).c })) }];
-    return [{ id: "hs:sign", kind: "decision", title: "Signing day", note: "Pick your school. This one is for good.", options: list.map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) })) }];
+    return [{ id: "hs:sign", kind: "decision", title: "Signing day", note: `Pick your school. This one is for good.${lifeOn(w) ? ` ${MADE_UP}` : ""}`, options: lifeTiles(w, list.map((ab) => ({ id: ab, label: school(ab).name, c: school(ab).c, note: offerNote(w, hs, ab) }))) }];
   }
   return [{ id: "hs:campus", kind: "advance", title: `Head to ${school(hs.signed).name}`, note: "Summer camp starts. Freshman year." }];
 }
@@ -308,6 +309,8 @@ function visitTodo(hs: HsState): Todo {
   };
 }
 
+/** The four numbers on each school, for careers that have them. */
+const lifeTiles = <T extends { id: string }>(w: NflWorld, options: T[]) => (lifeOn(w) ? withTiles(options, (ab) => schoolFacts("nfl", w.seed, ab, school(ab).p)) : options);
 function offerNote(_w: NflWorld, hs: HsState, ab: string): string {
   const s = school(ab);
   const place = hs.spot?.[ab];

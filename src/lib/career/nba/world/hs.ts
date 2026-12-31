@@ -2,6 +2,7 @@
  * Career · Basketball world — senior year of high school: five games with scouts in the gym, a star rating that moves
  * with how he plays, offers from real schools that need his position, visits, a top three and signing day.
  */
+import { lifeOn, MADE_UP, schoolFacts, withTiles } from "../../school-life";
 import { EARN, earnedOf, earning, roleTonight } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { clamp, NPOS, type NPos } from "@/lib/rebuild/nba/types";
@@ -290,22 +291,25 @@ export function hsTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
         title: !hs.visits ? "Take your visits" : `${left} visit${left === 1 ? "" : "s"} left`,
         note: left > 1 ? `See a campus, meet the coach, hear where you'd stand. Tap up to ${left}.` : "See a campus, meet the coach, hear where you'd stand.",
         ...(left > 1 ? { many: { n: left, go: "Go and visit", also: "done" } } : {}),
-        options: [...open.slice(0, offersNba() ? undefined : 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }],
+        options: lifeTiles(w, [...open.slice(0, offersNba() ? undefined : 12).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })), { id: "done", label: "I've seen enough", note: "Go to your top three" }]),
       },
     ];
   }
   if (hs.step === "signed") return [{ id: "campus", kind: "advance", title: `Leave for ${SCHOOLS[hs.going!]!.name}`, note: "One summer, two bags, and a room you share with somebody you haven't met." }];
-  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: "The rest hear it from a post.", ...(Math.min(3, hs.offers.length) - hs.top3.length > 1 ? { many: { n: Math.min(3, hs.offers.length) - hs.top3.length, go: "These are my three" } } : {}), options: sorted(hs).filter((o) => !hs.top3.includes(o.s)).sort((a, b) => (b.visited ?? 0) - (a.visited ?? 0)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
-  return [{ id: "sign", kind: "decision", title: "Signing day", note: "One hat on the table. Everybody's watching.", options: hs.top3.map((s) => hs.offers.find((o) => o.s === s)!).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) })) }];
+  if (hs.step === "top3") return [{ id: "top", kind: "decision", title: hs.top3.length ? `Your top three: pick ${3 - hs.top3.length} more` : "Name your top three", note: `The rest hear it from a post.${lifeOn(w) ? ` ${MADE_UP}` : ""}`, ...(Math.min(3, hs.offers.length) - hs.top3.length > 1 ? { many: { n: Math.min(3, hs.offers.length) - hs.top3.length, go: "These are my three" } } : {}), options: lifeTiles(w, sorted(hs).filter((o) => !hs.top3.includes(o.s)).sort((a, b) => (b.visited ?? 0) - (a.visited ?? 0)).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) }))) }];
+  return [{ id: "sign", kind: "decision", title: "Signing day", note: `One hat on the table. Everybody's watching.${lifeOn(w) ? ` ${MADE_UP}` : ""}`, options: lifeTiles(w, hs.top3.map((s) => hs.offers.find((o) => o.s === s)!).map((o) => ({ id: String(o.s), label: SCHOOLS[o.s]!.name, c: SCHOOLS[o.s]!.c, note: offerLine(w, o) }))) }];
 }
 const sorted = (hs: HsState) => [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr);
 const SAY = { start: "promised you a starting spot", minutes: "promised you minutes from day one", develop: "promised to build your game before the wins" };
+/** The four numbers on each school, for careers that have them. */
+const lifeTiles = <T extends { id: string }>(w: HoopsWorld, options: T[]) => (lifeOn(w) ? withTiles(options, (id) => (SCHOOLS[Number(id)] ? schoolFacts("nba", w.seed, SCHOOLS[Number(id)]!.ab, SCHOOLS[Number(id)]!.pr) : undefined)) : options);
 export function offerLine(w: HoopsWorld, o: Offer): string {
   const role = { start: "You'd start", rotation: "You'd be in the rotation", earn: "You'd have to win minutes" }[o.role];
   const c = coachAt(w.seed, o.s, w.season + 1);
   // (A coach who promised him minutes or a start: "You'd have to win minutes" beside it would say the opposite.)
   const lead = o.role === "earn" && (o.say === "minutes" || o.say === "start") ? "" : `${role}. `;
-  return `${lead}${CONFS[SCHOOLS[o.s]!.conf]!.short}. ${o.say ? `${c.n} ${SAY[o.say]}.` : STYLE_TEXT[c.style]}`;
+  const note = `${lead}${CONFS[SCHOOLS[o.s]!.conf]!.short}. ${o.say ? `${c.n} ${SAY[o.say]}.` : STYLE_TEXT[c.style]}`;
+  return note;
 }
 
 /**

@@ -743,6 +743,18 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 <span className="min-w-0 flex-1">
                   <b>{o.label}</b>
                   {(o.locked ?? o.note) && <span>{o.locked ?? o.note}</span>}
+                  {/* (The same four in the same places on every school, so two can be compared by eye.) */}
+                  {o.tiles && (
+                    <span className="cr-facts">
+                      {o.tiles.map((x) => (
+                        <span key={x.t} data-best={x.best ? "1" : undefined}>
+                          <i>{x.t}</i>
+                          <em>{x.v}</em>
+                          {x.best && <u className="sr-only">Best of these</u>}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                   {o.id === usual(todo) && <span>Same as last week</span>}
                 </span>
                 {todo.many && o.id !== todo.many.also ? <b className="shrink-0 text-[18px] tabular-nums" aria-hidden>{several.includes(o.id) ? several.indexOf(o.id) + 1 : ""}</b> : <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />}
