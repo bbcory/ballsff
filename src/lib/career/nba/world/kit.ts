@@ -3,7 +3,7 @@ import { CHAPTER_AGENT } from "./state";
  * Career · Basketball world — the one door the shared screens use (WorldKit). Every function takes the world and gives
  * back a new one: the world handed in is never changed, and the same step always leads to the same place.
  */
-import { earning, minutesAfter } from "./minutes";
+import { earning, minutesAfter, skipped } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { dpoyRace, mvpRace, rookieRace, sixthRace } from "@/lib/rebuild/nba/awards";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -16,11 +16,12 @@ import type { CareerPlayer, GameAsk, GameResult, Now, Person, SeasonView, WorldK
 import { ballot, collegeAct, collegeAsk, collegePlayed, collegeRole, collegeTodos, confStandings, NON_WEEKS, NT_ROUND, posCoachWord, roundName, startCollege, WEEKS } from "./college";
 import { AGENTS, draftView, logMock, preAct, preTodos, showAsk, showPlayed, startPre } from "./draft";
 import { GEAR } from "./gear";
-import { goingTo, hsAct, hsAsk, hsPlayed, inRegional, hsTodos, ORIGINS, standingOf, startHs, starsOf } from "./hs";
+import { goingTo, hsAct, hsAsk, hsPlayed, inRegional, moreGames, offersNba, hsTodos, ORIGINS, standingOf, startHs, starsOf } from "./hs";
 import { nameAfterCollege, OPEN } from "../../prospect";
 import { isStar, runLeague, startLeague, syncMe, teamView } from "./league";
 import { madeName, proCoach, YEAR } from "./people";
 import { proAct, proAsk, proPlayed, proRole, proTodos, startPro } from "./pro";
+import { talkOf } from "./talks";
 import { fullNameOf, meId, overall } from "./ratings";
 import { SCENES } from "./scenes";
 import { CONFS, SCHOOLS, stateOf } from "./schools";
@@ -121,7 +122,27 @@ export const kit: WorldKit<HoopsWorld> = {
     const score = input.score ?? (/^(drill|combine|workout):/.test(todo) ? autoScore(w, p, todo) : undefined);
     const inp = { ...input, ...(score === undefined ? {} : { score }) };
     let ok = true;
-    if (w.stage === "hs") {
+    if (w.stage === "hs" && todo === "skip") {
+      // The games left, simmed one after another; each counts as it would have on its own.
+      const hs = w.hs!;
+      ok = offersNba() && hs.step === "games" && hs.games.some((g) => !g.res);
+      const held = new Set(hs.offers.map((o) => o.s));
+      let man = p;
+      for (let i = 0; ok && i < hs.games.length; i++) {
+        if (hs.games[i]!.res) continue;
+        const r = skipped(w, fitAsk(w, man, hsAsk(w, man, i, "sim", earning(w))));
+        log.results.push(r);
+        log.wear = clamp(Math.round(((log.wear ?? man.wear) + r.wear) * 10) / 10, 0, 100);
+        hsPlayed(w, man, i, r, log);
+        hsStats(w, r);
+        man = { ...man, wear: log.wear, ...(log.origin ? { origin: log.origin } : {}) };
+      }
+      // (One line for every school that came in while the games went by, not one for each night.)
+      const fresh = hs.offers.filter((o) => !held.has(o.s)).map((o) => SCHOOLS[o.s]!.name);
+      log.notes = log.notes.filter((n) => !/^(A college wants|Colleges want) you:/.test(n));
+      if (fresh.length) log.note(`New offer${fresh.length > 1 ? "s" : ""}: ${fresh.slice(0, 3).join(", ")}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ""}.`);
+      if (ok) behind(w);
+    } else if (w.stage === "hs") {
       ok = hsAct(w, p, todo, inp, log);
       if (ok && w.hs!.step === "done") {
         const o = goingTo(w.hs!);
@@ -243,7 +264,11 @@ export const kit: WorldKit<HoopsWorld> = {
     return w;
   },
 
-  mend: (w, p) => fitNumbers(w, p.num),
+  talks: talkOf,
+  mend: (w, p) => {
+    fitNumbers(w, p.num);
+    moreGames(w, p);
+  },
 
   card(w, p) {
     const n = this.now(w, p);
@@ -276,6 +301,7 @@ function seasonView(w: HoopsWorld, p: CareerPlayer): SeasonView {
       schedule: hs.games.map((g, i) => ({ when: `Game ${i + 1}`, vs: g.opp, ab: g.ab, home: g.home, ...(g.res ? { result: `${g.res[0]}-${g.res[1]}`, won: g.res[0] > g.res[1] } : {}), ...(i === next ? { next: true } : {}) })),
       stats: hs.stats ?? {},
       standing: standingOf(w),
+      ...(offersNba() && hs.offers.length ? { table: [...hs.offers].sort((a, b) => SCHOOLS[b.s]!.pr - SCHOOLS[a.s]!.pr).map((o) => ({ name: SCHOOLS[o.s]!.name, ab: SCHOOLS[o.s]!.ab, rec: `Interest ${Math.min(99, 80 + Math.round(o.hot * 12) + { start: 7, rotation: 4, earn: 0 }[o.role])}` })), tableName: "Colleges after you" } : {}),
       depth: [{ name: fullNameOf(p), ovr: Math.round(overall(p)), year: "Sr.", me: true }, ...hs.mates.filter((m) => m.p === p.pos).map((m) => ({ name: m.n, ovr: m.ovr, year: YEAR[m.yr]! }))],
       trust: [{ who: hs.coach, v: Math.round(hs.trust) }],
       awards: [],
