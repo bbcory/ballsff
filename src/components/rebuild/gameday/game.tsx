@@ -10,6 +10,8 @@
  * play list are exactly what a simulated game writes — and a game can't be
  * replayed. Leaving hands the rest to your coordinators.
  */
+import { footHalf } from "./half";
+import { HalfCard } from "./half-card";
 import { called as shownName, theTeams } from "@/lib/rebuild/called";
 import { FourthBackdrop } from "./fourth-backdrop";
 import { GameScreen } from "./sideways";
@@ -143,6 +145,8 @@ export function JumpInGame({
     return () => clearTimeout(t);
   }, [note]);
   const shownSim = useRef<PlaySim | null>(null);
+  // (Halftime: its card, once a game, over the first call of the third quarter.)
+  const [halfSeen, setHalfSeen] = useState("");
 
   // Start (or resume) once.
   useEffect(() => {
@@ -301,6 +305,19 @@ export function JumpInGame({
 
   leave0.current = () => answer(null, null);
 
+  const halfKey = `${save.seed}:${g.id}`;
+  const atHalf = arcade && !done && !after && game.q === 3 && halfSeen !== halfKey && localStorage.getItem("bb-half-seen") !== halfKey;
+  const halfGo = () => {
+    try {
+      localStorage.setItem("bb-half-seen", halfKey);
+    } catch {
+      // (Private browsing: it is remembered while this screen is open.)
+    }
+    setHalfSeen(halfKey);
+  };
+  // (On every screen the third quarter can open on: the kickoff comes up before the field does.)
+  const halfCard = atHalf && <HalfCard half={footHalf(game, mySide, [save.teams[g.h]?.ab ?? "", save.teams[g.a]?.ab ?? ""], [save.teams[g.h]?.c ?? "#888", save.teams[g.a]?.c ?? "#888"], (id) => save.players.find((x) => String(x.id) === id)?.n)} onGo={halfGo} />;
+
   /** From the pause menu, which has already said what leaving means. */
   const leave = () => {
     if (!done) {
@@ -349,6 +366,7 @@ export function JumpInGame({
     const xp = w.kind === "xp", far = xp ? XP_YARDS : 117 - w.yl, [kpw, kac] = [Number(off.K?.a?.["kpw"] ?? 80), Number(off.K?.a?.["kac"] ?? 80)];
     return (
       <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        {halfCard}
         <KickMeter
           key={snapNo}
           kind="fg"
@@ -368,12 +386,14 @@ export function JumpInGame({
   if (w?.kind === "kick" && !after && save.call?.ko && takes("kickoff", kickPrefs()) && (!save.call.kr || choice))
     return (
       <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        {halfCard}
         <KickoffByHand key={snapNo} kit={kit} who={{ off, def }} kpw={Number(off.K?.a?.["kpw"] ?? 80)} onDone={(word) => answer(word, null)} onRest={save.call.kr ? undefined : () => (update((s) => void (s.call && (s.call.kr = 1))), answer(null, null))} />
       </GameScreen>
     );
   if (w?.kind === "kick" && !after) {
     return (
       <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        {halfCard}
         {kicking === "onside" && (
           <KickMeter
             kind="onside"
@@ -413,6 +433,7 @@ export function JumpInGame({
     const [kpw, kac] = kicking === "punt" ? [off.P?.a?.["kpw"] ?? 80, 80] : [off.K?.a?.["kpw"] ?? 80, off.K?.a?.["kac"] ?? 80];
     return (
       <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        {halfCard}
         {kicking && w?.kind === "fourth" && (
           <KickMeter
             kind={kicking}
@@ -492,6 +513,7 @@ export function JumpInGame({
   const back = () => setSheet(fromLine ? null : "strip");
   return (
     <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+      {halfCard}
       {note && !after && (
         <div role="status" className="pointer-events-none absolute inset-x-0 top-[calc(4.25rem+var(--safe-top,0px))] z-[65] flex justify-center px-6">
           <div className="max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 px-3 py-2 text-left text-[13px] leading-5">
