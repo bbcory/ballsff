@@ -173,6 +173,8 @@ export const GYM_ST: StreetMap = {
     { name: "a palm", x: -15.5, z: -74, r: 0.9 },
     { name: "a palm", x: 16.5, z: -116, r: 0.9 },
     { name: "the street's name", x: 15.6, z: 10, r: 0.3 },
+    // (Two of those at the sea rail stand just so far apart that one slid in behind them and could not walk out again.)
+    { name: "between those at the rail", x: 16.8, z: -142.2, r: 0.7 },
     { name: "the signpost", x: 5.3, z: -3, r: 0.4 },
   ],
   hold: { x0: -19, x1: 23, z1: 46 },
