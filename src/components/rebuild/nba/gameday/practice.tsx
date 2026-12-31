@@ -311,6 +311,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const hide = !!online?.quiet;
   const [pack, setPack] = useState<NbaPack | null>(null);
   const [failed, setFailed] = useState(false);
+  // (Nothing more will come: the scene in front of it opens, or he couldn't see why, nor press Try again.)
+  useEffect(() => void (failed && startUp()), [failed]);
   /** New look: Try again after it couldn't load, where he is. */
   const [tries, setTries] = useState(0);
   const [pick, setPick] = useState(0);

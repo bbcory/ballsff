@@ -1,4 +1,8 @@
+import { useEffect } from "react";
+import { startUp } from "@/lib/rebuild/start-load";
 export function Loading({ bad, onClose, onRetry }: { bad: boolean; onClose: () => void; /** A game against the computer, new look: fetch again where he is, no reload. */ onRetry?: (() => void) | undefined }) {
+  // (It won't come: the scene in front of it opens, or he couldn't press Try again.)
+  useEffect(() => void (bad && startUp()), [bad]);
   return (
     <div className="rebuild gmd rx-full items-center justify-center p-6 text-center">
       <p role="status" className="font-display text-3xl leading-none">
