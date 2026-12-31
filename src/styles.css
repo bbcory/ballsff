@@ -4753,9 +4753,9 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-stage { --l1: oklch(.66 .09 75); --l2: oklch(.34 .05 60); position: relative; display: flex; width: 100%; max-width: 36rem; margin: 0 auto; flex-direction: column; align-items: stretch; padding: calc(.7rem + var(--safe-top, 0px)) 1.1rem calc(1.3rem + var(--safe-bottom, 0px)); overflow: hidden; isolation: isolate; }
 .cr-stage-fig { position: absolute !important; z-index: -1; inset: 12% 0 20%; -webkit-mask-image: linear-gradient(#000 52%, transparent 86%); mask-image: linear-gradient(#000 52%, transparent 86%); pointer-events: none; }
 /* Two in a scene (new look): head to foot on one ground, the same height of picture, so each is as tall as he is; above the words. */
-.cr-stage[data-arcade] { --two-foot: 15.5rem; } @media (orientation: landscape) and (max-height: 560px) { .cr-stage[data-arcade] { --two-foot: 7.5rem; } }
-.cr-stage[data-arcade] .cr-stage-fig.cr-stage-fig-two { inset: 10% -8% var(--two-foot) 18%; }
-.cr-stage[data-arcade] > img.cr-stage-them { position: absolute; z-index: -1; top: 10%; bottom: auto; left: 26%; height: calc(90% - var(--two-foot)); width: auto; aspect-ratio: 1; max-width: none; translate: -50% 0; object-fit: contain; pointer-events: none; }
+.cr-stage[data-arcade] { --two-foot: 15.5rem; --two-h: min(90% - var(--two-foot), 1.25 * min(100vw, 36rem)); } @media (orientation: landscape) and (max-height: 560px) { .cr-stage[data-arcade] { --two-foot: 7.5rem; } }
+.cr-stage[data-arcade] .cr-stage-fig.cr-stage-fig-two { inset: calc(100% - var(--two-foot) - var(--two-h)) -8% var(--two-foot) 18%; }
+.cr-stage[data-arcade] > img.cr-stage-them { position: absolute; z-index: -1; top: calc(100% - var(--two-foot) - var(--two-h)); bottom: auto; left: 26%; height: var(--two-h); width: auto; aspect-ratio: 1; max-width: none; translate: -50% 0; object-fit: contain; pointer-events: none; }
 .cr-stage > header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.6rem; font-size: .875rem; font-weight: 600; color: color-mix(in oklab, var(--foreground) 82%, transparent); }
 .cr-stage > header > span { display: flex; align-items: center; gap: .45rem; }
 .cr-stage > .cr-face { margin: auto; box-shadow: 0 0 0 1.1rem color-mix(in oklab, var(--foreground) 6%, transparent), 0 0 0 2.4rem color-mix(in oklab, var(--foreground) 3%, transparent), 0 24px 50px rgb(0 0 0 / .5); }
