@@ -7,10 +7,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerLook, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
 import { offPage } from "@/lib/career/off-page";
-import { freeOf, halfOk } from "@/lib/career/build";
+import { freeOf } from "@/lib/career/build";
+import { readMake, STEPS, TITLE, type At, type Draft, type Half } from "@/lib/career/make-draft";
 import { START_WHERE, startAt, type StartWhere } from "@/lib/career/start-at";
 import { blankBuild, fillRest } from "@/lib/career/math";
-import { canSpend, openBody, openFinish, openSpent, openStyles, rolesOf, scratch, spendFor, takeoversFor, twoOf } from "@/lib/career/open";
+import { canSpend, openFinish, openSpent, openStyles, rolesOf, scratch, spendFor, takeoversFor, twoOf } from "@/lib/career/open";
 import { moveSlots } from "@/lib/career/open-view";
 import { pieOf } from "@/lib/career/pie";
 import { POS_LONG } from "@/lib/career/stats";
@@ -26,31 +27,8 @@ import { NameStep, newWho, numberFor } from "./name-step";
 import { firstGame, someName } from "./tale/start-step";
 import { CompareStep, Did, DoneStep, MovesStep, NextButton, PieStep, PositionStep, RatingsStep, SizeStep, TakeoverStep } from "./open-maker";
 
-const STEPS = ["who", "strengths", "size", "ratings", "game", "him"] as const;
-/** Off to the side of the six: styles from the first screen, looks and Compare from the last. */
-type At = (typeof STEPS)[number] | "style" | "look" | "compare";
-const TITLE: Record<At, string> = { who: "Who he is", strengths: "His strengths", size: "Size", ratings: "Ratings", game: "His game", him: "Your player", style: "Start from a style", look: "His looks", compare: "Compare" };
 const COLORS = { c: "#22201d", c2: "#d9b45b", word: "CAREER" };
-/** A screen of the eleven that were there before (what a player half made then was kept as), as one of these. */
-const NOW: Record<string, At> = { start: "who", pos: "who", name: "who", skill: "strengths", body: "strengths", size: "size", ratings: "ratings", moves: "game", take: "game", compare: "him", done: "him", look: "him" };
-
-/** Who he is making, half done: kept on this phone only. */
-interface Draft {
-  v: 3;
-  at: At;
-  build: Build;
-  look: CareerLook;
-  gear: Record<string, Record<string, string>>;
-  moves: Record<string, string>;
-  two: string[];
-  base: Build | null;
-  who: ReturnType<typeof newWho>;
-  origin: string;
-  where?: StartWhere;
-  /** A pie he was still cutting, with some of the 100 free. The build beside it has the last whole one. */
-  half?: Half;
-}
-type Half = Partial<Record<"skill" | "body", Record<string, number>>>;
+/** Who he is making, half done: kept on this phone only (lib/career/make-draft.ts). */
 const draftKey = (sport: CareerSport) => `bb-career-draft-${sport}`;
 export function writeDraft(sport: CareerSport, d: Draft | null) {
   try {
@@ -62,15 +40,7 @@ export function writeDraft(sport: CareerSport, d: Draft | null) {
 }
 function readDraft(sport: CareerSport, kit: Kit): Draft | null {
   try {
-    const d = JSON.parse(localStorage.getItem(draftKey(sport)) ?? "null") as (Omit<Draft, "v" | "at"> & { v: 2 | 3; at?: At; way?: string[] }) | null;
-    const t = d && kit.engine.tables[d.build.pos];
-    // (Version 2 kept the way through the eleven screens: the furthest of them is where he goes on.)
-    const at = d?.v === 3 ? d.at : d?.v === 2 ? NOW[d.way?.at(-1) ?? ""] : undefined;
-    if (!d || !t || !d.build.pie?.open || !at || !(at in TITLE) || !d.look || !d.who) return null;
-    // (The rules may have moved since: whatever his size doesn't hold any more comes down.)
-    const half: Half = {};
-    for (const k of ["skill", "body"] as const) if (halfOk(t, k, d.half?.[k])) half[k] = d.half![k]!;
-    return { ...d, v: 3, at, half, build: openBody(t, d.build, d.build.body) };
+    return readMake(localStorage.getItem(draftKey(sport)), kit.engine.tables);
   } catch {
     return null;
   }
@@ -140,6 +110,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
     setOrigin(d.origin);
     setWhere(d.where ?? "hs");
     setHalf(d.half ?? {});
+    setPie(d.half?.body && !d.half.skill ? "body" : "skill");
     setAt(d.at);
     setLeft(null);
   };
@@ -249,10 +220,12 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const named = who.first.trim() && who.last.trim() && who.num !== "" && who.town.trim();
   /** On a pie: how much of the 100 is still free. He goes on once it is all placed. */
   const cutting = at === "strengths" ? half[pie] : undefined;
+  const other = pie === "skill" ? "body" : "skill";
+  const elsewhere = at === "strengths" && !cutting && !!half[other] && freeOf(half[other]!) > 0;
   const free = cutting ? freeOf(cutting) : 0;
   const button = (
-    <NextButton onClick={next} disabled={free > 0}>
-      {free > 0 ? `Use the last ${free}% to go on` : at === "ratings" && canSpend(t, build) ? "Spend the rest for me and go on" : `Next: ${TITLE[STEPS[STEPS.indexOf(at as (typeof STEPS)[number]) + 1] ?? "him"].toLowerCase()}`}
+    <NextButton onClick={next} disabled={free > 0 || elsewhere}>
+      {free > 0 ? `Use the last ${free}% to go on` : elsewhere ? `Finish the ${other === "skill" ? "Skills" : "Body"} pie to go on` : at === "ratings" && canSpend(t, build) ? "Spend the rest for me and go on" : `Next: ${TITLE[STEPS[STEPS.indexOf(at as (typeof STEPS)[number]) + 1] ?? "him"].toLowerCase()}`}
     </NextButton>
   );
   const props = { table: t, engine: kit.engine, sport, build, who: man, colors: COLORS, onBuild: set, foot: button };
