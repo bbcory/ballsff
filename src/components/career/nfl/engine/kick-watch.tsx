@@ -93,7 +93,8 @@ export function KickWatch({ kick, kit, who, onDone }: { kick: Kick; /** The kick
       // (The kicking side lines up and swings: the ball leaves with the foot.)
       if (st && !begun) {
         const tall = st.tallOf("K"), held = H ? st.tallOf("H") : 0;
-        if (K && tall) [K.x, K.y] = kickerSpot(kk, [20, from], tall);
+        // (From the first picture on, as tall as most of them: put there later, he was seen stepping back and turning round.)
+        if (K) [K.x, K.y] = kickerSpot(kk, [20, from], tall || 3);
         if (H && held) ([H.x, H.y] = holderSpot([20, from], held)), (H.dir = HOLDER_FACES);
       }
       if (st && !begun && t >= foot - FOOT_AT) {

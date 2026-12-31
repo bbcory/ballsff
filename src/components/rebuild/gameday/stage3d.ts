@@ -6119,7 +6119,8 @@ export class Stage {
   kickTeam(kick: TeamKick, way: KickWay | undefined, yards: number): boolean {
     const sim = this.sim, k = this.rigs.get("K"), move = kickerMove(kick, way, yards);
     if (!sim || !k?.real || !arcadeFootball() || !has(move, "nfl")) return false;
-    const on = (r: Rig | undefined, id: string | undefined, into: number) => { if (r?.real && id) r.show(id, { ground: { x: r.spot[0], y: r.spot[1], face: r.heading }, in: into, hold: true }); };
+    // (The way the game has him face, not the way he happens to be turned: stepping back to his place he stood with his back to the field, and punted that way.)
+    const on = (r: Rig | undefined, id: string | undefined, into: number) => { if (r?.real && id) r.show(id, { ground: { x: r.spot[0], y: r.spot[1], face: sim.byId.get(r === k ? "K" : "H")?.dir ?? r.heading }, in: into, hold: true }); };
     on(k, move, 0.12);
     const others = othersMoves(kick), center = sim.ents.find((e) => e.id === "OL3");
     on(this.rigs.get("H"), others.holder, 0.12);
@@ -7024,7 +7025,7 @@ export class Stage {
     const mine = own && own.side === "o" ? own : onD ? (sim.phase === "done" ? undefined : (me ?? (sim.free ? own : undefined))) : sim.phase === "live" ? sim.qb : sim.phase === "run" || sim.phase === "ret" ? sim.carrier() : undefined;
     // (The practice has no defender of the game's own: he is the one the thumb is on.)
     // (Not while he jogs off between plays: the ring would run ahead of him.)
-    if (mine && !o.star && !o.noRing && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
+    if (mine && !o.star && !o.noRing && !this.byHand && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
       // (Brought down after a catch he goes on with the man who has him, and his ring with him: run-after.ts.)
       const own1 = this.rigs.get(mine.id), r = sim.free && /^(ly|tk|ov|mo|up)/.test(own1?.doing ?? "") ? own1!.onGrass() : null, [mx, my] = own1?.owes ?? NOTHING_OWED;
       // (He gets up and runs on from where he is seen: the ring goes with him, it doesn't jump over to where the rules have him.)
