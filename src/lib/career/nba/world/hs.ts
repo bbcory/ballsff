@@ -160,34 +160,34 @@ function courtNews(w: HoopsWorld, hs: HsState, list: number[], log: Log) {
   }
 }
 
-const nightDone = (p: CareerPlayer, stats: Record<string, number>, won: boolean, str: number, sim = false): Pick<Night, "did" | "won" | "opp" | "sim"> => ({ did: didLine(p.pos as NPos, stats, won, sim), won, opp: str - 52, ...(sim ? { sim: true } : {}) });
+const nightDone = (p: CareerPlayer, stats: Record<string, number>, won: boolean, str: number, q: number, sim = false): Pick<Night, "did" | "won" | "opp" | "sim"> => ({ did: didLine(p.pos as NPos, stats, won, q, sim), won, opp: str - 52, ...(sim ? { sim: true } : {}) });
 /**
- * What an ordinary night at his spot looks like: points, shooting %, assists, boards, steals and blocks, turnovers (146 high school careers, Dec 30, 2026).
- * A game played by hand puts up far more than a simmed one, so each has its own.
+ * What an ordinary night at his spot looks like: points, shots missed, the share of his plays that were assists, boards, steals and blocks,
+ * turnovers, points a chance (326 played and 500 simmed high school careers, Dec 30, 2026). A game played by hand puts up far more than a simmed one.
  */
-type Usual = readonly [pts: number, fg: number, ast: number, reb: number, stops: number, tov: number];
-const BY_HAND: Record<NPos, Usual> = { PG: [18.2, 47, 2.7, 4.4, 2.2, 0.3], SG: [18.9, 50, 2.8, 6.9, 1.6, 0.5], SF: [19.8, 48, 1.9, 10.2, 2.2, 0.3], PF: [25.3, 59, 0.8, 14.1, 4, 0.2], C: [44, 55, 1.4, 15.2, 4.5, 0.6] };
-const SIMMED: Record<NPos, Usual> = { PG: [13.1, 44, 2.8, 2.8, 1.1, 1.5], SG: [12.4, 44, 2.4, 3.5, 1.2, 1.7], SF: [12.5, 46, 2.3, 4.3, 1.6, 1.6], PF: [12.9, 50, 2.3, 5.2, 1.6, 1.7], C: [13.4, 57, 1.6, 5.5, 1.6, 1.8] };
-/** How far from usual counts as a lot of shooting: a big man's hardly moves. */
-const SHOOTS: Record<NPos, number> = { PG: 10, SG: 8, SF: 9, PF: 7, C: 5 };
-/** One night by what he DID, against an ordinary one at his spot: 0 ordinary, held between -1.5 and 2 so no single night decides it. */
-export function didLine(pos: NPos, s: Record<string, number>, won: boolean, sim: boolean): number {
-  const v = (k: string) => s[k] ?? 0, [pts, fg, ast, reb, stops, tov] = (sim ? SIMMED : BY_HAND)[pos];
-  const shot = v("fga") ? (100 * v("fgm")) / v("fga") : fg;
-  const got =
-    (0.2 * (v("pts") - pts)) / (0.35 * pts) + (0.34 * (shot - fg)) / SHOOTS[pos] + (0.94 * (v("ast") - ast)) / 2 + (0.1 * (v("reb") - reb)) / (0.35 * reb) +
-    (0.08 * (v("stl") + v("blk") - stops)) / 2 - (0.1 * (v("tov") - tov)) / 2 + (won ? 0.18 : -0.18);
-  // (A night nobody played counts for less: an all-simmed season is an ordinary one, three stars nine times in ten.)
-  return Math.round(clamp(got, -1.5, 2) * (sim ? 0.6 : 1) * 1000) / 1000;
+type Line = readonly [number, number, number, number, number, number, number];
+const BY_HAND: Record<NPos, Line> = { PG: [19.4, 8.271, 0.144, 4.829, 2.157, 0.3, 1.19], SG: [18.938, 7.985, 0.147, 7.415, 1.831, 0.4, 1.175], SF: [19.517, 8.5, 0.103, 10.317, 2.45, 0.183, 1.139], PF: [25.709, 7.691, 0.038, 13.818, 3.6, 0.327, 1.259], C: [44.309, 16.673, 0.038, 15.255, 4.636, 0.655, 1.13] };
+const SIMMED: Record<NPos, Line> = { PG: [13.112, 6.22, 0.203, 2.812, 1.076, 1.494, 0.968], SG: [12.362, 5.744, 0.187, 3.474, 1.164, 1.654, 0.945], SF: [12.46, 5.512, 0.186, 4.332, 1.576, 1.594, 0.951], PF: [12.936, 4.998, 0.192, 5.204, 1.576, 1.722, 0.999], C: [13.358, 4.094, 0.148, 5.484, 1.576, 1.814, 1.046] };
+/** What counts at each spot, in the same order, then winning, points a chance, and the thumb's small push. */
+const COUNTS: Record<NPos, readonly number[]> = { PG: [0.15, 0.576, 0.58, 0.072, 0.219, 0.161, 0.15, 0.05, 0.33], SG: [0.265, 0.97, 0.18, 0.05, 0.213, 0.258, 0.249, 0.169, 0.33], SF: [0.15, 1.166, 1.019, 0.339, 0.052, 0.05, 0.234, 0.202, 0.184], PF: [0.276, 0.05, 0.274, 0.05, 0.044, 0.05, 0.5, 0.05, 0.321], C: [0.15, 0.135, 0.667, 0.502, 0.039, 0.061, 0.314, 0.135, 0.33] };
+/** One night by what he DID against an ordinary one at his spot (0 ordinary): the box score first, held so no one number decides it, the thumb a little. */
+export function didLine(pos: NPos, s: Record<string, number>, won: boolean, q: number, sim: boolean): number {
+  const v = (k: string) => s[k] ?? 0, u = (sim ? SIMMED : BY_HAND)[pos], w = COUNTS[pos];
+  const miss = v("fga") - v("fgm"), share = v("ast") / Math.max(1, v("ast") + v("fga")), a = v("pts") / Math.max(1, v("fga") + 0.44 * v("fta") + v("tov"));
+  const each = [(v("pts") - u[0]) / (0.35 * u[0]), (u[1] - miss) / 4, (share - u[2]) / 0.1, (v("reb") - u[3]) / (0.35 * u[3]), (v("stl") + v("blk") - u[4]) / 2, (u[5] - v("tov")) / 2, won ? 0.5 : -0.5, (a - u[6]) / 0.25];
+  const got = clamp(each.reduce((n, x, i) => n + w[i]! * x, 0), -1.5, 2);
+  // (A night nobody played counts for much less, so an all-simmed season is an ordinary one; there is no thumb in it.)
+  return Math.round((sim ? 0.4 * got : got + w[8]! * q) * 1000) / 1000;
 }
 /**
- * His recruit score from every night so far: the average of what he did, the thumb a small push on top. Where a season lands: under -0.6 two stars,
- * to 0.45 three, to 0.8 four, above it five. The first nights count for a little less.
+ * His recruit score from every night so far: from the third on the worst one is forgiven, and the rest are averaged. Under -0.55 is two stars,
+ * to 0.35 three, to 0.7 four, above it five. The first nights count for a little less.
  */
 export function rsNights(nights: readonly Night[]): number {
   if (!nights.length) return 24;
-  const mean = (nights.reduce((a, n) => a + (n.did ?? 0) + (n.sim ? 0 : 0.33 * n.q), 0) / nights.length) * Math.min(1, 0.6 + 0.1 * nights.length);
-  const rs = mean < -0.6 ? 35 + (mean + 0.6) * 30 : mean < 0.45 ? 36 + ((mean + 0.6) / 1.05) * 23.9 : mean < 0.8 ? 60 + ((mean - 0.45) / 0.35) * 21.9 : 82 + (mean - 0.8) * 20;
+  const all = nights.map((n) => n.did ?? 0).sort((a, b) => b - a), best = all.length >= 3 ? all.slice(0, -1) : all;
+  const mean = (best.reduce((a, b) => a + b, 0) / best.length) * Math.min(1, 0.6 + 0.1 * all.length);
+  const rs = mean < -0.55 ? 35 + (mean + 0.55) * 30 : mean < 0.35 ? 36 + ((mean + 0.55) / 0.9) * 23.9 : mean < 0.7 ? 60 + ((mean - 0.35) / 0.35) * 21.9 : 82 + (mean - 0.7) * 20;
   return clamp(rs, 8, 99);
 }
 
@@ -208,7 +208,7 @@ export function moreGames(w: HoopsWorld, p: CareerPlayer) {
   const line = Object.fromEntries(Object.entries(hs.stats ?? {}).map(([k, v]) => [k, v / Math.max(1, hs.gp ?? 1)]));
   // (Which kind of game they were isn't kept: a scoring line under halfway between the two is a simmed one.)
   const sim = (line["pts"] ?? 0) < (BY_HAND[p.pos as NPos][0] + SIMMED[p.pos as NPos][0]) / 2;
-  hs.games.filter((g) => g.res).forEach((g, i) => nights[i] && Object.assign(nights[i]!, nightDone(p, line, g.res![0] > g.res![1], g.str, sim)));
+  hs.games.filter((g) => g.res).forEach((g, i) => nights[i] && Object.assign(nights[i]!, nightDone(p, line, g.res![0] > g.res![1], g.str, nights[i]!.q, sim)));
   delete w.prospect!.id;
   hs.rs = hs.floor = Math.max(hs.rs, rsNights(nights));
   // (A season already over: the calls the new stars bring come now.)
@@ -399,7 +399,7 @@ export function hsPlayed(w: HoopsWorld, p: CareerPlayer, i: number, r: GameResul
   const scout = (r.grade - par[0]!) * 0.2 + clamp((r.stats["pts"] ?? 0) - par[1]!, -8, 22) * 0.24 + (r.won ? 1 : -0.5);
   if (isOpen(w) && offersNba()) {
     const seen = nightOf("nba", p.pos, r, GROWTH.hand);
-    const night: Night = { ...seen, ...nightDone(p, r.stats, r.won, g.str, r.mode === "sim") };
+    const night: Night = { ...seen, ...nightDone(p, r.stats, r.won, g.str, seen.q, r.mode === "sim") };
     const nights = (w.prospect ??= { nights: [] }).nights;
     nights.push(p.scouts ? { ...night, g: r.grade, had: hs.offers.length } : night);
     hs.rs = Math.max(hs.floor ?? 0, rsNights(nights));
