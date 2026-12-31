@@ -8,7 +8,8 @@
  * against the man covering him, the back against the run defense. Numbers are
  * tuned so league-wide results land on real NFL averages (see realism.ts).
  */
-import type { Rng } from "../games/rng";
+import { BLOCK, blockedBy, KICK_BLOCKS } from "./kick-block";
+import { mixSeed, type Rng } from "../games/rng";
 import type { Lineup } from "./depth";
 import { spotlightLift, spotlightMoment } from "./spotlight";
 import type { AttrKey, Player, StatLine } from "./types";
@@ -54,6 +55,8 @@ export interface PlayLog {
   s?: [number, number];
   /** Touchdown on this play. */
   td?: boolean;
+  /** A kick that was blocked: the place in the line of the one who got it (kick-block.ts). */
+  blk?: string;
   /** For the field view: formation, air yards, lane (−1 left … 1 right), the play called, the defense's call, the ball carrier/target id. */
   f?: Formation;
   a?: number;
@@ -227,8 +230,8 @@ export type DefCall = "base" | "blitz" | "deep" | "run" | "spy";
 export type FourthCall = "go" | "fg" | "punt";
 
 export interface Question {
-  /** "kick" = a kickoff by the side being asked, late and behind: kick deep or try the onside kick (Jump In only; live.ts asks). */
-  kind: "off" | "def" | "fourth" | "kick";
+  /** "xp" and "fg" (an extra point; a field goal as the half runs out) are only asked with `hand` on (career/nfl/engine/my-kick.ts). "kick" = a kickoff by the side being asked, late and behind: kick deep or try the onside kick (Jump In only; live.ts asks). */
+  kind: "off" | "def" | "fourth" | "kick" | "xp" | "fg";
   /** The side being asked (the user's side). */
   side: 0 | 1;
   q: number;
@@ -266,9 +269,16 @@ export interface SimOptions {
    * coordinator decide, or `undefined` to pause the game until `answer()`.
    */
   ask?: (q: Question) => Answer | null | undefined;
+  /** Every kick is asked about, the extra point too, for somebody who kicks for his team himself (Career). */
+  hand?: boolean | undefined;
+  /** Kicks can be blocked (kick-block.ts, its own switch): the seed it is rolled from. Left out: never, and no roll. */
+  blocks?: number | undefined;
   /** Spotlight's rating lift (default SPOT_LIFT). Tests turn it up to see its direction clearly. */
   spotLift?: number | undefined;
 }
+
+/** Who can get to it: the three in the middle of the line. */
+const BLOCKERS = ["DL2", "DL3", "DL4"] as const;
 
 // ---------------------------------------------------------------- tuning
 
@@ -446,6 +456,8 @@ class Game {
   given: Partial<Record<Question["kind"], Answer | null>> = {};
   /** A kickoff that is waiting on the user's answer (kick deep or onside); advance() kicks it once answered. */
   pendingKick: 0 | 1 | null = null;
+  /** An extra point that is waiting for the one who kicks it. */
+  pendingTry: 0 | 1 | null = null;
   /** Calls in force for the current snap. */
   offPlay: OffPlay | null = null;
   defPlay: DefPlay | null = null;
@@ -588,6 +600,12 @@ class Game {
   advance(): boolean {
     this.start();
     while (!this.over && !this.waiting && this.steps++ < 600) {
+      if (this.pendingTry !== null) {
+        const k = this.pendingTry;
+        this.pendingTry = null;
+        this.extraPoint(k);
+        continue;
+      }
       if (this.pendingKick !== null) {
         const k = this.pendingKick;
         this.pendingKick = null;
@@ -730,6 +748,16 @@ class Game {
       this.newPossession(got ? kicking : receiving, got ? 55 : 45);
       return;
     }
+    // (Kicked by hand: where they have it now came with it. The engine's own roll isn't drawn.)
+    const byHand = typeof ka === "string" ? /^ko:([tsr]):(\d{1,2})$/.exec(ka) : null;
+    if (byHand) {
+      const at = clamp(Number(byHand[2]), 1, 99);
+      if (byHand[1] === "r") this.tick(false);
+      this.log("ko", 0, `${shortName(K.n)} kicks off, ${byHand[1] === "t" ? "touchback" : byHand[1] === "s" ? "short or out of bounds" : `returned to the ${at > 50 ? "opponent " + (100 - at) : at}`}`, byHand[1] === "r" ? {} : { y: at });
+      this.off = savedOff;
+      this.newPossession(receiving, at);
+      return;
+    }
     let yl = 35;
     let txt = `${shortName(K.n)} kicks off, touchback`;
     if (this.rng.next() > TUNE.touchback + (A(K, "kpw") - 80) * 0.006) {
@@ -768,6 +796,12 @@ class Game {
     const D = (this.hot ? this.US : this.U)[this.d];
     // End-of-half field goal with time running out.
     if (this.clock <= 6 && (this.q === 2 || (this.late && this.deficit >= 0 && this.deficit <= 3)) && this.fgDistance() <= this.fgRange() + 3) {
+      if (this.opts.hand) {
+        const a = this.ask("fg", this.off);
+        if (a === "wait") return;
+        delete this.given.fg;
+        this.handKick = a === "fg+" || a === "fg-" ? { good: a === "fg+" } : null;
+      }
       this.fieldGoal();
       return;
     }
@@ -794,6 +828,11 @@ class Game {
       } else if (typeof a === "string" && /^punt:\d{1,2}$/.test(a)) {
         fourth = "punt";
         this.handKick = { gross: Number(a.slice(5)) };
+      } else if (typeof a === "string" && /^punt:\d{1,2}:(t|\d{1,2}):\d{1,2}$/.test(a)) {
+        // (With what became of it: yards, brought back so many or into the end zone, and where they have it.)
+        const [, gross, back, at] = a.split(":");
+        fourth = "punt";
+        this.handKick = { gross: Number(gross), back: back === "t" ? null : Number(back), at: clamp(Number(at), 1, 99) };
       } else fourth = a === "go" || a === "fg" || a === "punt" ? a : null;
     }
     const oa = fourth === "punt" || fourth === "fg" ? null : this.ask("off", this.off);
@@ -1485,20 +1524,35 @@ class Game {
     // Extra point or two.
     const lead = this.score[side] - this.score[side === 0 ? 1 : 0];
     const goTwo = (this.late && [-2, -5, -10, 1, 5, -9, -16].includes(lead)) || (this.q >= 3 && lead === -2) || this.rng.next() < 0.035;
-    const K = this.L[side].K;
     if (goTwo) {
       const ok = this.rng.next() < 0.47;
       if (ok) this.addPoints(side, 2);
       this.log(ok ? "two" : "twox", 0, `Two-point try ${ok ? "is GOOD" : "fails"}`, { s: [...this.score] as [number, number] });
-    } else {
-      const ok = this.rng.next() < clamp(0.94 + (A(K, "kac") - 80) * 0.004, 0.8, 0.995);
-      this.stat(K, side, "xpa");
-      if (ok) {
-        this.stat(K, side, "xpm");
-        this.addPoints(side, 1);
-      }
-      this.log(ok ? "xp" : "xpx", 0, `${shortName(K.n)} extra point ${ok ? "is good" : "is NO GOOD"}`, { s: [...this.score] as [number, number] });
+    } else return this.extraPoint(side);
+    this.afterTry(side);
+  }
+
+  private extraPoint(side: 0 | 1) {
+    const a = this.opts.hand ? this.ask("xp", side) : null;
+    if (a === "wait") {
+      this.pendingTry = side;
+      return;
     }
+    delete this.given.xp;
+    const K = this.L[side].K;
+    const rolled = this.rng.next() < clamp(0.94 + (A(K, "kac") - 80) * 0.004, 0.8, 0.995) * this.spared;
+    const block = this.blockOf("xp");
+    const ok = !block && (a === "xp+" ? true : a === "xp-" ? false : rolled);
+    this.stat(K, side, "xpa");
+    if (ok) {
+      this.stat(K, side, "xpm");
+      this.addPoints(side, 1);
+    }
+    this.log(ok ? "xp" : "xpx", 0, `${shortName(K.n)} extra point ${ok ? "is good" : block ? `is BLOCKED${this.blocker(block.by, side)}` : "is NO GOOD"}`, { s: [...this.score] as [number, number], ...(block ? { blk: block.by } : {}) });
+    this.afterTry(side);
+  }
+
+  private afterTry(side: 0 | 1) {
     if (this.overtimeScoreEnds()) return;
     if (this.clock <= 0 && (this.q === 2 || this.q >= 4)) return;
     this.kickoff(side);
@@ -1536,7 +1590,27 @@ class Game {
   }
 
   /** A kick the person took on the meter this down: its result replaces the engine's roll (the roll is still drawn, so the rest of the game's dice don't shift). */
-  private handKick: { good?: boolean; gross?: number } | null = null;
+  private handKick: { good?: boolean; gross?: number; /** null: into the end zone. */ back?: number | null; at?: number } | null = null;
+
+  /**
+   * Is the kick that is up now blocked, and by whom? From the game's seed and where it stands, so it is known before the foot is on the ball, the same on every look and after a reload,
+   * and no roll of the game's own is used up. `lost`: yards the ball rolls back from where it was kicked.
+   */
+  blockOf(kind: "fg" | "xp" | "punt"): { by: string; lost: number } | null {
+    if (this.opts.blocks === undefined) return null;
+    const seed = mixSeed(this.opts.blocks, `block:${kind}:${this.q}:${Math.round(this.clock)}:${this.down}:${Math.round(this.yl)}:${this.score.join("-")}`);
+    const by = blockedBy({ kind }, seed, BLOCKERS);
+    return by ? { by, lost: 1 + (seed % 8) } : null;
+  }
+  /** A block takes the place of a miss, it doesn't come on top: the kickers' own rolls are that much kinder where kicks can be blocked, and their numbers over a season stay what they were. */
+  private get spared(): number {
+    return this.opts.blocks !== undefined && KICK_BLOCKS.on ? 1 / (1 - BLOCK.goal) : 1;
+  }
+  /** The name of the man at that place (kick-unit.ts lines them up). */
+  private blocker(by: string, side: 0 | 1): string {
+    const l = this.L[side === 0 ? 1 : 0], p = by === "DL2" ? l.IDL[1] : by === "DL3" ? l.LB[0] : l.LB[1];
+    return p ? ` by ${shortName(p.n)}` : "";
+  }
 
   fieldGoal() {
     const side = this.off;
@@ -1544,8 +1618,9 @@ class Game {
     const dist = this.fgDistance();
     const center = TUNE.fgCenter + (A(K, "kac") - 80) * 0.22 + (A(K, "kpw") - 80) * 0.18;
     const p = sigmoid((center - dist) / TUNE.fgScale);
-    const rolled = this.rng.next() < p;
-    const ok = this.handKick?.good ?? rolled;
+    const rolled = this.rng.next() < p * this.spared;
+    const block = this.blockOf("fg");
+    const ok = !block && (this.handKick?.good ?? rolled);
     this.handKick = null;
     this.stat(K, side, "fga");
     if (ok) {
@@ -1553,14 +1628,15 @@ class Game {
       this.maxStat(K, side, "fgl", dist);
       this.addPoints(side, 3);
     }
-    this.log(ok ? "fg" : "fgx", 0, `${shortName(K.n)} ${dist}-yard field goal ${ok ? "is GOOD" : "is NO GOOD"}`, ok ? { s: [...this.score] as [number, number] } : {});
+    this.log(ok ? "fg" : "fgx", 0, `${shortName(K.n)} ${dist}-yard field goal ${ok ? "is GOOD" : block ? `is BLOCKED${this.blocker(block.by, side)}` : "is NO GOOD"}`, ok ? { s: [...this.score] as [number, number] } : block ? { blk: block.by } : {});
     this.tick(false);
     if (ok) {
       if (this.overtimeScoreEnds()) return;
       if (this.clock <= 0 && (this.q === 2 || this.q >= 4)) return;
       this.kickoff(side);
     } else {
-      this.turnover(Math.max(20, 100 - (this.yl - 7)));
+      // (Blocked, they have it where it is picked up; missed, where it was kicked from.)
+      this.turnover(block ? 107 - this.yl + block.lost : Math.max(20, 100 - (this.yl - 7)));
     }
   }
 
@@ -1568,8 +1644,26 @@ class Game {
     const side = this.off;
     const P = this.L[side].P;
     const rolledGross = Math.round(45 + (A(P, "kpw") - 80) * 0.25 + this.rng.normal() * 6);
-    const gross = this.handKick?.gross ?? rolledGross;
+    const gross = this.handKick?.gross ?? rolledGross, by = this.handKick, block = this.blockOf("punt");
     this.handKick = null;
+    if (block) {
+      this.stat(P, side, "pn");
+      this.log("punt", 0, `${shortName(P.n)} punt is BLOCKED${this.blocker(block.by, side)}`, { blk: block.by });
+      this.tick(false);
+      // (He stands about ten yards back as it leaves his foot. Never in the end zone: that would be a score of its own.)
+      this.turnover(Math.min(98, 110 - this.yl + block.lost));
+      return;
+    }
+    if (by?.at !== undefined) {
+      const net = by.back === null ? 100 - this.yl : gross;
+      this.stat(P, side, "pn");
+      this.stat(P, side, "pny", net);
+      if (by.back !== null && by.at <= 20) this.stat(P, side, "pi20");
+      this.log("punt", 0, `${shortName(P.n)} punts ${yardText(net)}${by.back === null ? ", touchback" : by.back ? `, returned ${yardText(by.back ?? 0)}` : ", fair catch"}`);
+      this.tick(false);
+      this.turnover(by.at);
+      return;
+    }
     let land = this.yl + gross;
     let txt: string;
     this.stat(P, side, "pn");
