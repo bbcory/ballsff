@@ -56,8 +56,10 @@ export function OffseasonDesk(props: HomeProps) {
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{STEP_NOTE[off.step]}</p>
 
       <div className="mt-5">
-        {off.step === "recap" && <VoteCard save={save} update={props.update} />}
+        {/* (With the new look your own season comes first and the owners' vote under it.) */}
+        {off.step === "recap" && !arcadeOn() && <VoteCard save={save} update={props.update} />}
         {off.step === "recap" && <Recap {...props} />}
+        {off.step === "recap" && arcadeOn() && <VoteCard save={save} update={props.update} />}
         {off.step === "lottery" && <LotteryNight {...props} />}
         {off.step === "draft" && <DraftRoom {...props} />}
         {off.step === "options" && (expansionDue(save) ? <ExpansionDesk {...props} /> : <Options {...props} />)}

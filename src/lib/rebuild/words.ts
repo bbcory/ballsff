@@ -89,6 +89,12 @@ export const WORDS = {
   "nhl.sheet": w("Offer sheet", "Another team's contract for a restricted free agent. It costs them draft picks.", "Match it to keep him, or take the picks."),
   "nhl.arb": w("Arbitration", "A neutral party sets a one or two year deal.", "Take it, or walk away from a big one and he's a free agent."),
   "nhl.nmc": w("No-move and no-trade", "No-move: not traded, waived or sent down unless he agrees. No-trade: not traded.", "Ask him. Some only refuse a list of teams."),
+  // ── words on a player's page (traits.ts, nba/dev.ts, nba/extras.ts) ──
+  "nfl.trait": w("Development trait", "How fast he grows: Standard, Riser, Blue-Chip or Cornerstone.", "Play him. The read firms up as he gets starts for you."),
+  "nfl.cornerstone": w("Cornerstone", "The top trait: fastest growth, two more years at his peak, a signature ability and then Spotlight.", "Start him and keep him. Very few players have it."),
+  "nba.trait": w("Development trait", "How fast he improves: Standard, Riser, Blue-Chip or Cornerstone.", "Play him. The read firms up as he plays for you."),
+  "nba.cornerstone": w("Cornerstone", "The top trait: the fastest growth, the highest peak and the longest prime.", "Build around him. Very few players have it."),
+  "nba.buyoutmkt": w("Buyout market", "After the trade deadline, some teams let veterans go early. Any team may then sign them.", "Sign one before the playoff eligibility deadline if you have a spot."),
 } as const satisfies Record<string, Word>;
 
 export type WordKey = keyof typeof WORDS;

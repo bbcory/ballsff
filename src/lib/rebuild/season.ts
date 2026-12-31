@@ -217,6 +217,8 @@ export interface OffState {
   tags: Record<string, string>;
   /** Re-sign talks with the user's players: patience left, outcome. */
   talks: Record<string, { pat: number; last?: number; done?: "signed" | "walked" }>;
+  /** What the assistant did when asked to re-sign, with what stood before, so each can be taken back. */
+  aide?: { id: string; txt: string; k: Player["k"]; st: Player["st"]; talk?: { pat: number; last?: number; done?: "signed" | "walked" } | undefined; tagged: boolean }[];
   /** Offer sheets other teams signed your tendered players to, waiting on match-or-let-go. */
   sheets: OfferSheet[];
   fa?: FaState;

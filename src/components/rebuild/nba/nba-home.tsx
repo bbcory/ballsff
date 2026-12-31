@@ -3,6 +3,7 @@
  * (tonight's game, the next stretch of the schedule, the offseason step), what needs you,
  * and what's going on around the league. Facts and sentences come from lib/rebuild/nba/brief.ts.
  */
+import { Hard } from "../hard";
 import { TeamObject } from "@/components/rebuild/app/stage";
 import { useState } from "react";
 import { CalendarDays, ChevronRight, FastForward, Play, Tv, ClipboardList } from "lucide-react";
@@ -217,7 +218,7 @@ export function NbaHome(props: HomeProps) {
             {save.news.slice(0, 5).map((n, i) => (
               <li key={i} className="py-2">
                 <div className="text-sm font-semibold leading-snug">{n.t}</div>
-                {n.x && <div className="text-[11px] leading-snug text-muted-foreground">{n.x}</div>}
+                {n.x && <div className="text-[11px] leading-snug text-muted-foreground">{n.x}{/buyout/i.test(`${n.t} ${n.x}`) && <Hard w="nba.buyoutmkt" />}</div>}
               </li>
             ))}
           </ul>
