@@ -259,14 +259,14 @@ function Colleges({ rows }: { rows: NonNullable<SeasonView["board"]> }) {
           <ul className="rx-panel rx-rows">
             {part.list.map((r) => (
               <li key={r.name} className={`flex min-h-11 items-center gap-2.5 py-1 pl-2.5 pr-3 ${r.me ? "font-bold" : ""}`}>
-                <i className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: clean(r.c) }} aria-hidden />
+                <i className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: `color-mix(in oklab, ${clean(r.c)} 70%, var(--foreground))` }} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-[15px] leading-tight">{r.name}</b>
                   {r.sub && <span className="block truncate text-[12px] leading-tight text-muted-foreground">{r.sub}</span>}
                 </span>
                 <span className={`shrink-0 text-[13px] ${r.word === "All in on you" ? "font-bold" : "text-muted-foreground"}`}>{r.word}</span>
                 {r.offer && (
-                  <em className="shrink-0 rounded-md border-2 px-1.5 text-[11px] font-bold uppercase not-italic leading-5" style={{ borderColor: clean(r.c) }}>
+                  <em className="shrink-0 rounded-md border-2 px-1.5 text-[11px] font-bold uppercase not-italic leading-5" style={{ borderColor: `color-mix(in oklab, ${clean(r.c)} 60%, var(--foreground))` }}>
                     Offer
                   </em>
                 )}
