@@ -725,7 +725,7 @@ jobs:
             ${{ runner.temp }}/shots/skate
           if-no-files-found: ignore
       - name: Big - Hoops street turned
-        if: always() && !matrix.streets && matrix.kind == 'last' || matrix.kind == 'big'
+        if: always() && !matrix.streets && (matrix.kind == 'last' || matrix.kind == 'big')
         timeout-minutes: 20
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
