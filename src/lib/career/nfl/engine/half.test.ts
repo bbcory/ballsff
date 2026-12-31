@@ -49,7 +49,9 @@ describe("a game kept from before the newer rules", () => {
       const b = old.next()!, me = (old as unknown as { me: { a: unknown; solid?: boolean } }).me;
       expect(b.down.sim.o.strict).toBeUndefined();
       expect([me.a, !!me.solid]).toEqual([onScale(ask, true).me.a, false]);
-      expect([me.a, !!me.solid]).not.toEqual([onScale(ask, true, true).me.a, pos === "LB"]);
+      expect(old.ask.them).toEqual(onScale(ask, true).ask.them);
+      // (And the mark is what makes the difference: a passer's is in the two teams, a linebacker's and a receiver's in the man.)
+      expect(onScale(ask, true, true)).not.toEqual(onScale(ask, true));
       downs(old, 4);
       // (Written down again, it still has none.)
       keepSession(ask, O, old);

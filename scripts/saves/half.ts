@@ -204,8 +204,17 @@ async function park(): Promise<Part> {
   const setup = (seed: number, foe: string): any => ({ seed, squad: teams.testSquad(), seats: [0], foe, ahead: true });
   const play = (g: any, seed: number, most: number) => {
     const t = new thumbs.ParkThumb(g, makeRng(seed), "average", true);
+    // (The test players never point a pass or press SWITCH, which is where the newer rules of this game are: a second thumb does.)
+    const also = makeRng(seed + 7);
     while (!g.over && g.sim.n < most) {
       t.press();
+      if (!g.checking && g.sim.n % 20 === 0) {
+        if (g.has(0)) {
+          const a = also.next() * Math.PI * 2;
+          g.stick(0, Math.cos(a), Math.sin(a));
+          g.pass(0);
+        } else g.swap(0);
+      }
       g.step();
     }
   };
