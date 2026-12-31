@@ -9,6 +9,8 @@ import { type Art, LEGS, NUMBERS, PRINTS, SHADES, SHOES as SHOE_LOOKS, TILES } f
 import { apart } from "@/components/park/clothes/mine";
 import { closed, type Outfit } from "@/components/park/clothes/wear";
 import { GOLD, goldMine } from "@/lib/park/gold-gloves";
+import { type PieceKind, TEAM_PIECES, type TeamPiece } from "@/lib/park/team-pieces";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 
 export interface Item {
   label: string;
@@ -81,12 +83,25 @@ const hatted = (o: Outfit) => o.hat !== "none";
 const covers = (o: Outfit) => hatted(o) && o.hat !== "phones";
 const banded = (o: Outfit) => !hatted(o) && (o.band ?? "none") !== "none";
 const sides = (of: "wrist" | "sleeve"): Item[] => (["none", "left", "right", "both"] as const).map((v) => ({ label: `${v === "none" ? "No" : v === "both" ? "Both" : v === "left" ? "Left" : "Right"} ${of === "wrist" ? "band" : "sleeve"}${v === "both" ? "s" : ""}`, put: { [of]: v } }));
+/** What a piece won from a team puts on him. */
+export const PIECE_PUT: Record<PieceKind, (p: TeamPiece) => Partial<Outfit>> = {
+  headband: (p) => ({ hat: "none", band: "wide", bandC: p.c }),
+  wristbands: (p) => ({ wrist: "both", wristC: p.c }),
+  sleeve: (p) => ({ sleeve: "right", sleeveC: p.c }),
+  gloves: (p) => ({ gloves: "both", gloveC: p.c }),
+  socks: (p) => ({ socks: "high", sockC: p.c }),
+  shoes: (p) => ({ shoes: "court", shoe: p.c, shoeB: p.c2 }),
+  cap: (p) => ({ hat: "cap", hatA: p.c, hatB: p.c2 }),
+  jacket: (p) => ({ top: "jacket", topA: p.c, topB: p.c2 }),
+};
+/** Both sports' pieces of one kind, after the plain ones (new look). */
+const won = (kind: PieceKind): Item[] => TEAM_PIECES.filter((p) => p.kind === kind).map((p) => ({ label: p.name, put: PIECE_PUT[kind](p), when: () => arcadeOn(), deed: { says: p.says, have: p.have } }));
 export const KINDS: readonly Kind[] = [
   { id: "fits", label: "Fits", part: "full", things: [], colors: [] },
   {
     id: "tops", label: "Tops", part: "top",
     things: [
-      { what: "Tops", row: 5, part: "top", items: [{ label: "T-shirt", put: { top: "tee" } }, { label: "Long", put: { top: "ltee" } }, { label: "Tank", put: { top: "tank" } }, { label: "Polo", put: { top: "polo" } }, { label: "Hoodie", put: { top: "hoodie" } }, { label: "Open", put: { top: "zipped" } }, { label: "Jacket", put: { top: "jacket" } }, { label: "Puffer", put: { top: "puffer" } }, { label: "Vest", put: { top: "vest" } }] },
+      { what: "Tops", row: 5, part: "top", items: [{ label: "T-shirt", put: { top: "tee" } }, { label: "Long", put: { top: "ltee" } }, { label: "Tank", put: { top: "tank" } }, { label: "Polo", put: { top: "polo" } }, { label: "Hoodie", put: { top: "hoodie" } }, { label: "Open", put: { top: "zipped" } }, { label: "Jacket", put: { top: "jacket" } }, { label: "Puffer", put: { top: "puffer" } }, { label: "Vest", put: { top: "vest" } }, ...won("jacket")] },
       { what: "Pattern", tab: "Pattern", row: 7, cloth: "top", part: "chest", items: TOP_PATTERNS },
     ],
     colors: [{ label: "Main", of: "topA" }, { label: "Trim", of: "topB" }, { label: "Third", of: "printC", when: (o) => has(o.topX) && !["fade", "split", "bars"].includes(o.topX!) }],
@@ -100,10 +115,10 @@ export const KINDS: readonly Kind[] = [
   {
     id: "shoes", label: "Shoes", part: "shoes", turn: 0.75,
     things: [
-      { what: "Shoes", row: 6, part: "feet", items: [{ label: "Classic", put: { shoes: "plain" } }, { label: "Runner", put: { shoes: "runner" } }, { label: "Low", put: { shoes: "court" } }, { label: "High-top", put: { shoes: "hightop" } }, { label: "Boots", put: { shoes: "boots" } }, { label: "Slides", put: { shoes: "slides" } }] },
+      { what: "Shoes", row: 6, part: "feet", items: [{ label: "Classic", put: { shoes: "plain" } }, { label: "Runner", put: { shoes: "runner" } }, { label: "Low", put: { shoes: "court" } }, { label: "High-top", put: { shoes: "hightop" } }, { label: "Boots", put: { shoes: "boots" } }, { label: "Slides", put: { shoes: "slides" } }, ...won("shoes")] },
       { what: "Colors that go together", tab: "Sets", row: 3, quiet: true, part: "feet", items: SHOE_WAYS.map(({ name, ...put }) => ({ label: name, put })) },
       { what: "Pattern", tab: "Pattern", row: 7, cloth: "shoe", part: "feet", when: (o) => (o.shoes ?? "plain") !== "plain", items: every("shoeX", [...SHOE_LOOKS, ...TILES.filter((x) => x.v !== "checks")]) },
-      { what: "Socks", tab: "Socks", row: 4, part: "calves", when: (o) => o.low === "shorts", items: [{ label: "Short", put: { socks: "low" } }, { label: "White", put: { socks: "high", sockC: "#f4f4f2" } }, { label: "Black", put: { socks: "high", sockC: "#1b1e26" } }, { label: "Red", put: { socks: "high", sockC: "#c22f2f" } }] },
+      { what: "Socks", tab: "Socks", row: 4, part: "calves", when: (o) => o.low === "shorts", items: [{ label: "Short", put: { socks: "low" } }, { label: "White", put: { socks: "high", sockC: "#f4f4f2" } }, { label: "Black", put: { socks: "high", sockC: "#1b1e26" } }, { label: "Red", put: { socks: "high", sockC: "#c22f2f" } }, ...won("socks")] },
     ],
     colors: [{ label: "Main", of: "shoe" }, { label: "Trim", of: "shoeB" }, { label: "Third", of: "shoeC2", when: (o) => has(o.shoeX) && (o.shoes ?? "plain") !== "plain" }],
   },
@@ -114,7 +129,7 @@ export const KINDS: readonly Kind[] = [
       what: "Hats and headbands", row: 6, part: "head",
       items: [
         { label: "None", put: { hat: "none", band: "none" } }, { label: "Cap", put: { hat: "cap" } }, { label: "Backward", put: { hat: "capback" } }, { label: "Beanie", put: { hat: "beanie" } }, { label: "Bucket", put: { hat: "bucket" } },
-        { label: "Durag", put: { hat: "wrap" } }, { label: "Bandana", put: { hat: "bandana" } }, { label: "Phones", put: { hat: "phones" } }, { label: "Wide", put: { hat: "none", band: "wide" } }, { label: "Thin", put: { hat: "none", band: "thin" } }, { label: "Tied", put: { hat: "none", band: "tie" } },
+        { label: "Durag", put: { hat: "wrap" } }, { label: "Bandana", put: { hat: "bandana" } }, { label: "Phones", put: { hat: "phones" } }, { label: "Wide", put: { hat: "none", band: "wide" } }, { label: "Thin", put: { hat: "none", band: "thin" } }, { label: "Tied", put: { hat: "none", band: "tie" } }, ...won("headband"), ...won("cap"),
       ],
     },
       { what: "On the front of it", tab: "Drawing", row: 7, cloth: "print", part: "head", when: covers, items: every("hatF", PRINTS.filter((x) => x.v !== "drip")) },
@@ -147,9 +162,9 @@ export const KINDS: readonly Kind[] = [
   {
     id: "arms", label: "Arms", part: "arms",
     things: [
-      { what: "Arm sleeves", tab: "Sleeves", row: 4, part: "arms", when: arms, items: sides("sleeve"), color: { label: "Sleeve", of: "sleeveC", when: (o) => (o.sleeve ?? "none") !== "none" } },
-      { what: "Wristbands", tab: "Bands", row: 4, part: "hands", when: arms, items: sides("wrist"), color: { label: "Band", of: "wristC", when: (o) => (o.wrist ?? "none") !== "none" } },
-      { what: "Gloves", tab: "Gloves", row: 4, part: "hands", items: [{ label: "No gloves", put: { gloves: "none" } }, { label: "Gloves", put: { gloves: "both" } }, { label: GOLD.name, put: { gloves: "gold" }, when: () => GOLD.on, deed: { says: `${GOLD.at} at One on one`, have: () => goldMine() } }], color: { label: "Gloves", of: "gloveC", when: (o) => o.gloves === "both" } },
+      { what: "Arm sleeves", tab: "Sleeves", row: 4, part: "arms", when: arms, items: [...sides("sleeve"), ...won("sleeve")], color: { label: "Sleeve", of: "sleeveC", when: (o) => (o.sleeve ?? "none") !== "none" } },
+      { what: "Wristbands", tab: "Bands", row: 4, part: "hands", when: arms, items: [...sides("wrist"), ...won("wristbands")], color: { label: "Band", of: "wristC", when: (o) => (o.wrist ?? "none") !== "none" } },
+      { what: "Gloves", tab: "Gloves", row: 4, part: "hands", items: [{ label: "No gloves", put: { gloves: "none" } }, { label: "Gloves", put: { gloves: "both" } }, { label: GOLD.name, put: { gloves: "gold" }, when: () => GOLD.on, deed: { says: `${GOLD.at} at One on one`, have: () => goldMine() } }, ...won("gloves")], color: { label: "Gloves", of: "gloveC", when: (o) => o.gloves === "both" } },
     ],
     colors: [],
   },

@@ -66,6 +66,7 @@ import { firstBasket, firstDone,
   winByTwo,
   type ParkRecord,
 } from "@/lib/park/kept";
+import { pieceWon } from "@/lib/park/team-pieces";
 import { billOf } from "@/components/park/menu/bill";
 import { remembers, type MetTeam } from "@/lib/city/remembers";
 import { keepDunkedOn, keepLastScore, lastScore, metLast } from "@/lib/park/last-score";
@@ -859,6 +860,7 @@ function End({
             </span>
           )}
         </p>
+        {arcadeOn() && won && pieceWon(foe, wins) && <p className="mt-1 text-[15px] font-bold">{pieceWon(foe, wins)!.name}: in your closet.</p>}
       </div>
       <div className="flex justify-center gap-3">
         <button

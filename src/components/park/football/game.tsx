@@ -47,6 +47,7 @@ import { OneOver, useOne } from "./one-on-one";
 import { goScore } from "@/lib/park/football/one/go";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
 import { didToday } from "@/lib/city/coins";
+import { pieceWon } from "@/lib/park/team-pieces";
 import { LOT_SAYS, LOT_TIP_MS, lotFirstDid, lotFirstNeeds, sackWhy } from "@/lib/park/football/lot/first";
 import { keepLastScore } from "@/lib/park/last-score";
 import type { ParkPlay } from "@/lib/park/football/plays";
@@ -520,6 +521,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
             {words.after && ` · ${words.after}`}
             {!door.pair && wins > 0 && <span className="text-muted-foreground"> · Beaten {wins === 1 ? "once" : `${wins} times`}</span>}
           </p>
+          {arcadeOn() && !door.pair && g.won === k && pieceWon(game.team.id, wins) && <p className="mt-1 text-[15px] font-bold">{pieceWon(game.team.id, wins)!.name}: in your closet.</p>}
         </div>
         {drive?.makerLeft && <p role="status" className="text-[15px] font-semibold">{drive.makerLeft} left. You can start a new game.</p>}
         <div className="flex justify-center gap-3">
