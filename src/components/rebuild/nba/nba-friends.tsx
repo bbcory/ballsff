@@ -383,7 +383,7 @@ export function LeagueDesk({ save, goTrade }: { save: NbaSave; goTrade: (deal?: 
                 </Ghost>
               </>
             ) : (
-              <NbCta icon={info.step === "camp" ? Play : FastForward} disabled={!!busy} onClick={() => void run("next", info.step === "camp" ? "Building the schedule…" : "Moving on…", sure(next ? `On to ${STEP_NAME[next].toLowerCase()}?` : "Start the season?", next ? "Move on" : "Start the season"))}>
+              <NbCta icon={info.step === "camp" ? Play : FastForward} disabled={!!busy} onClick={() => void run("next", info.step === "camp" ? "Building the schedule…" : "Moving on…", sure(next ? `On to ${arcadeOn() ? STEP_NAME[next].toLowerCase().replace("summer league", "Summer League") : STEP_NAME[next].toLowerCase()}?` : "Start the season?", next ? "Move on" : "Start the season"))}>
                 {busy ?? (next ? `On to ${STEP_NAME[next].toLowerCase().replace("summer league", "Summer League")}` : "Start the season")}
               </NbCta>
             )}
