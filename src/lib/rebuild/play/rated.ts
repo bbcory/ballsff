@@ -18,12 +18,12 @@ export const RATED = new Set<string>(["RB", "WR", "TE"]);
  */
 export const ratedAt = (pos: string, me?: Player & { worth?: number; solid?: boolean }): boolean => RATED.has(pos) || (pos === "CB" && me?.worth !== undefined) || ((pos === "LB" || pos === "S") && !!me?.solid);
 /**
- * A linebacker or a safety of the builder in new games (`solid`, Dec 31, 2026): his tackling whole, but only this share of a linebacker's way through a block, and of a safety's hands on the ball and the
- * ground he covers. At half, over whole careers, a finished linebacker had 20 tackles for loss a season (best 37) and a finished safety 7 interceptions (best 16) and was All-Pro in 13 seasons of 19.
+ * A linebacker or a safety of the builder in new games (`solid`, Dec 31, 2026): only his way to the ball and his tackling, a linebacker's block a little. Nothing on the ball itself or the ground he
+ * covers, and a takeover lifts him by `surge` of the usual. With more of it, over whole careers, a finished linebacker had 23 tackles for loss a season and a safety was All-Pro in three seasons of four.
  */
-export const SOLID = { shed: 0.2, ball: 0.15, zone: 0.4 };
+export const SOLID = { shed: 0.1, go: 0.5, surge: 0.35 };
 const some = (p: Player & { solid?: boolean }, key: AttrKey): number =>
-  !p.solid ? 1 : p.p === "S" ? (key === "bsk" ? SOLID.ball : key === "zon" ? SOLID.zone : 1) : p.p === "LB" && (key === "rsh" || key === "str" || key === "bli") ? SOLID.shed : 1;
+  !p.solid ? 1 : key === "bsk" || key === "zon" || key === "man" ? 0 : key === "pur" ? SOLID.go : key === "rsh" || key === "str" || key === "bli" ? SOLID.shed : 1;
 
 /**
  * A takeover: the ratings it is named after count this many points higher while it is on. (Only here, on top of what the game's own formulas and his

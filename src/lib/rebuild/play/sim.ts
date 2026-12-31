@@ -25,7 +25,7 @@ import type { Air } from "./air";
 import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole";
 import { goalYards } from "./goal";
 import { RULES, type Ctx, type Take, type TakeRule } from "./takes";
-import { BAT, CARRY, CHASE, CLEAN, COVER, craft, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, shy, STACKED, STAR, star, SURGE, TACKLE } from "./rated";
+import { BAT, CARRY, CHASE, CLEAN, COVER, craft, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, shy, STACKED, STAR, star, SOLID, SURGE, TACKLE } from "./rated";
 import { DEEP, LAST, LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
 
@@ -1537,7 +1537,7 @@ export class PlaySim {
     if (!this.arc || !e || this.o.rated !== e.id) return null;
     const { surge = [], keen } = this.o;
     if (!surge.length && !keen) return e.p;
-    return (this.him ??= { ...e.p, keen, a: { ...e.p.a, ...Object.fromEntries(surge.map((k) => [k, Math.max(60, A(e.p, k, 60)) + SURGE])) } } as Player);
+    return (this.him ??= { ...e.p, keen, a: { ...e.p.a, ...Object.fromEntries(surge.map((k) => [k, Math.max(60, A(e.p, k, 60)) + SURGE * ((e.p as Player & { solid?: boolean }).solid ? SOLID.surge : 1)])) } } as Player);
   }
   /** Him, with his takeover on, and as they have come to know him today. */
   private him: Player | null = null;
