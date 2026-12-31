@@ -1,4 +1,5 @@
 /** Your player in 3D. Turn him with your thumb. Falls back to his number when the phone can't draw him. */
+import { figureComing, figureDrawn } from "./figure-drawn";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { CareerPlayer } from "@/lib/career/contract";
 import type { AfterGame } from "./after-game";
@@ -78,9 +79,11 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
       el.prepend(had.canvas);
       on(had.view, had.canvas);
       setBefore(null);
+      figureDrawn();
       had.view.look(shot);
       had.view.wake();
-    } else
+    } else {
+      figureComing();
       void import("./player3d-view")
         .then(({ PlayerView }) => {
           if (gone) return;
@@ -88,10 +91,11 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
           const c = v.canvas;
           el.prepend(c);
           // (Two frames after he is drawn, so the swap is never to an empty one.)
-          v.onDrawn = () => requestAnimationFrame(() => requestAnimationFrame(() => !gone && setBefore(null)));
+          v.onDrawn = () => requestAnimationFrame(() => requestAnimationFrame(() => !gone && (setBefore(null), figureDrawn())));
           on(v, c);
         })
         .catch(() => !gone && setState("off"));
+    }
     return () => {
       gone = true;
       ro?.disconnect();

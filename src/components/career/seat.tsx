@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import type { GameAsk } from "@/lib/career/contract";
 import type { RideMessage } from "@/lib/career/tale/ride";
 import { Ride } from "./ride";
+import { afterFigure, seatLater } from "./figure-drawn";
 import type { SeatScene } from "./seat3d";
 
 /**
@@ -60,8 +61,15 @@ export function SeatAhead({ ask, soon }: { ask: () => GameAsk; /** He is picking
   now.current = ask;
   useEffect(() => {
     if (calm()) return;
+    const go = () => !document.hidden && getReady(now.current(), soon);
+    // (On his home page his own figure is drawn first: both at once on a slow phone, and he waited for both.)
+    if (!soon && seatLater()) {
+      let t = 0;
+      const off = afterFigure(() => (t = window.setTimeout(go, 300)));
+      return () => (off(), window.clearTimeout(t));
+    }
     // (The page itself first.)
-    const t = window.setTimeout(() => !document.hidden && getReady(now.current(), soon), soon ? 60 : 700);
+    const t = window.setTimeout(go, soon ? 60 : 700);
     return () => window.clearTimeout(t);
   }, [soon]);
   useEffect(
