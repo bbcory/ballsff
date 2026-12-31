@@ -58,7 +58,7 @@ export function ArcadeHome(p: {
   const next = todos[0];
   const game = next?.kind === "game" ? undefined : todos.slice(1, 3).find((t) => t.kind === "game");
   // (High school's "Skip ahead" comes after the week's other jobs: it is listed with them, never cut off.)
-  const skip = offersNew() && (game ?? next)?.id.includes(":hs:") ? todos.slice(3).find((t) => t.id === "skip") : undefined;
+  const skip = offersNew() && ((game ?? next)?.id.includes(":hs:") || (save.world as { stage?: string }).stage === "hs") ? todos.slice(3).find((t) => t.id === "skip") : undefined;
   const also = [...todos.slice(1, 3).filter((t) => t !== game), ...(skip ? [skip] : [])];
   const look = headerRoom(colors.c, colors.c2);
   const tile = (label: string, icon: ReactNode, onClick: () => void, dot?: number, says?: string) => (
