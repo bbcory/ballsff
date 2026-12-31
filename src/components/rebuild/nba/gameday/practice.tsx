@@ -1040,7 +1040,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       // Career: his last home game, and he goes.
       const goes = o?.leaves;
       if (goes && !c?.canStage) goes.done();
-      if (c && leaving.current.frame(c.canStage ? goes : null, c, isPaused() ? 0 : dt, () => (sfx.cheer(true), basketballLeaves(s, goes!.id, o!.team, goes!.him())), (shot, cam, cut) => c.before(shot, kits, isPaused() ? 0 : dt, cam, cut), () => goes!.done())) return;
+      if (c && leaving.current.frame(c.canStage ? goes : null, c, isPaused() ? 0 : dt, () => (sfx.cheer(true), basketballLeaves(s, goes!.id, o!.team, goes!.him(), (host.current?.offsetWidth ?? 844) / (host.current?.offsetHeight || 390))), (shot, cam, cut) => c.before(shot, kits, isPaused() ? 0 : dt, cam, cut), () => goes!.done())) return;
       // Career, on the bench.
       const scene = o?.cut ?? o?.aside;
       const sat = c?.canStage ? scene : undefined;

@@ -6,7 +6,7 @@
 import { Opening, type Cue, type Shot } from "./opening";
 
 /** Seconds: all of it; he stops; he has turned round; he turns back; he goes on. */
-export const LEAVES = { all: 5.4, stop: 1.9, round: 2.45, back: 3.75, on: 4.25 } as const;
+export const LEAVES = { all: 5.9, stop: 1.9, round: 2.45, back: 3.9, on: 4.35 } as const;
 /** A tap this soon after it began (ms) was still meant for what was there before. */
 export const STILL = 600;
 const smooth = (u: number) => {
@@ -23,13 +23,21 @@ export function leavesAt(t: number): { gone: number; pace: number; turned: numbe
   return { gone, pace: pace(t), turned: smooth((t - LEAVES.stop) / (LEAVES.round - LEAVES.stop)) + smooth((t - LEAVES.back) / (LEAVES.on - LEAVES.back)) };
 }
 
+/** How near the camera has come (0 = where it began, 1 = he fills more than half the picture's height), slowly, as he turns round; it stays there as he goes. */
+export const nearAt = (t: number) => smooth((t - LEAVES.stop + 0.3) / (LEAVES.back - LEAVES.stop));
+/** His part of the picture's height at the nearest, and how high it looks (parts of him). */
+export const FILLS = 0.6;
+export const LOOKS = 0.68;
+/** The light goes out on him: he is inside by then. */
+export const darkAt = (t: number) => 0.97 * smooth((t - LEAVES.all + 0.95) / 0.8);
+
 /** Shows one scene once, for as long as `of` is the same; after it (or if it can't be made) says so once, and draws its last picture on. */
 export class Leaving<V, C> {
   private of: unknown = null;
   private show: Opening<V, C> | null = null;
   private shot: Shot<V, C> | null = null;
   /** True when it has drawn this picture. */
-  frame(of: object | null | undefined, stage: { cue: (id: string, move: string, c: Cue) => void }, dt: number, make: () => Shot<V, C> | null, draw: (shot: Shot<V, C>, cam: C, cut: boolean) => void, done: () => void): boolean {
+  frame(of: object | null | undefined, stage: { cue: (id: string, move: string, c: Cue) => void }, dt: number, make: () => Shot<V, C> | null, draw: (shot: Shot<V, C>, cam: C, cut: boolean, t: number) => void, done: () => void): boolean {
     if (!of) return ((this.of = this.show = this.shot = null), false);
     if (this.of !== of) {
       this.of = of;
@@ -43,14 +51,14 @@ export class Leaving<V, C> {
     if (show.state === "on") {
       const p = show.next(dt);
       if (p) {
-        draw(shot, shot.cam(p.t)!, p.cut);
+        draw(shot, shot.cam(p.t)!, p.cut, p.t);
         for (const c of p.cues) stage.cue(c.id, c.move, c);
         return true;
       }
       done();
     }
     shot.step(shot.T);
-    draw(shot, shot.cam(shot.T)!, false);
+    draw(shot, shot.cam(shot.T)!, false, shot.T);
     return true;
   }
 }

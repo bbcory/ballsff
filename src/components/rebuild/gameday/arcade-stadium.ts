@@ -1583,11 +1583,11 @@ export class Arena {
     this.casts.set(bodies);
   }
   /** Once a play is over (a touchdown), an arch the camera stands close to is left out: it filled half the picture. */
-  corners(camera: THREE.Camera, over: boolean) {
+  corners(camera: THREE.Camera, over: boolean, /** A tunnel of its own stands there (pregame/way-out.ts). */ taken?: { x: number; z: number } | undefined) {
     const shift = this.group.parent?.position.z ?? 0;
     this.arches.forEach((m, i) => {
       const [x, , z] = cornerAt(...CORNERS[i]!);
-      m.visible = !over || Math.hypot(camera.position.x - x, camera.position.z - z - shift) > 22;
+      m.visible = (!over || Math.hypot(camera.position.x - x, camera.position.z - z - shift) > 22) && !(taken && Math.hypot(taken.x - x, taken.z - z - shift) < 6);
     });
   }
 

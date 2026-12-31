@@ -42,6 +42,7 @@ import { type Held, ring, spread } from "./ring";
 import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { BOARD, KICK_TALK } from "@/lib/rebuild/play/kick-lines";
 import { atLens, lastPlans, type LastWhistle, type Two } from "./last-whistle";
+import { BOW, Tunnel } from "./pregame/way-out";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
@@ -3526,6 +3527,7 @@ export class Stage {
       r.root.visible = r.shadow.visible = !hide && !front && !big;
     }
   }
+  private wayOut: Tunnel | null = null;
   private lensOff = false;
   /** The Lot's end: whoever lost and comes within three yards of the lens isn't drawn. */
   private offTheLens(sim: PlaySim) {
@@ -6685,6 +6687,8 @@ export class Stage {
     if (!this.ready && sim.ents.length) startStep(0.4 + 0.3 * (1 - this.toMake.length / sim.ents.length));
     this.fieldGroup.position.z = sim.o.los;
     const onD = o.side === "d";
+    if (o.out && !this.wayOut) this.scene.add((this.wayOut = new Tunnel(BOW, kit.own?.c ?? kit.oc)).group);
+    this.wayOut?.set(o.out);
     this.hype = o.ovation ? Math.min(1, this.hype + dt * 1.6) : Math.max(0, this.hype - dt * 0.35);
     if (this.arena) (this.arena.focus = this.cam.fy + this.cam.side * 6 + sim.o.los), (this.arena.across = (this.cam.fx - HALF) * 0.6);
     this.stadium.tick(o.clock, this.hype);
@@ -7345,7 +7349,7 @@ export class Stage {
         const all = [...this.rigs.values()];
         this.arena.breathe(all[Math.floor(o.clock * 9) % all.length]!.headTop(_b1));
       }
-      this.arena.corners?.(this.camera, !!sim.result); // (A Park field of its own has none.)
+      this.arena.corners?.(this.camera, !!sim.result, o.out); // (A Park field of its own has none.)
       this.arena.seeThrough(this.rigGroup);
       // (A cut to one man: nothing of the last play is still being seen through.)
       // (Nor the men who have him: the ones of the same hit, and a free man who is right on top of him.)

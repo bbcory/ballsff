@@ -46,6 +46,7 @@ import { footballShow, MOVES } from "./pregame/football-show";
 import { useOpening } from "./pregame/opening";
 import { Leaving } from "./pregame/leaves";
 import { footballLeaves } from "./pregame/football-leaves";
+import type { WayOut } from "./pregame/way-out";
 import { has } from "../athlete/packs";
 import { small } from "@/components/rebuild/gameday/small";
 import { stageKept } from "@/components/rebuild/gameday/stage-kept";
@@ -1102,9 +1103,9 @@ export function PlayField({
           replayAt.current = null;
           setReplaying(false);
         }
-      } else if (o3 && leaving.current.frame(cb.current.career?.leaves, o3, isPaused() ? 0 : dt, () => (cb.current.sound && sfx.cheer(true), footballLeaves(s, cb.current.career!.me, onD ? "d" : "o")), (shot, cam) => {
+      } else if (o3 && leaving.current.frame(cb.current.career?.leaves, o3, isPaused() ? 0 : dt, () => (cb.current.sound && sfx.cheer(true), footballLeaves(s, cb.current.career!.me, onD ? "d" : "o", v.w / v.h, o3.tallOf(cb.current.career!.me) || undefined)), (shot, cam, _cut, t) => {
         o3.aim(cam, dt, true);
-        o3.frame(shot.view, kit, { ...overlay, me: undefined, last: undefined, star: undefined, under: undefined, plain: true, ovation: true, toGo: 0, shake: 0, side: "o" }, dt);
+        o3.frame(shot.view, kit, { ...overlay, me: undefined, last: undefined, star: undefined, under: undefined, plain: true, ovation: true, out: (shot as { out?: (t: number) => WayOut }).out?.(t), toGo: 0, shake: 0, side: "o" }, dt);
         c.clearRect(0, 0, v.w, v.h);
       }, () => cb.current.career?.leaves?.done())) {
         camSim.current = null;

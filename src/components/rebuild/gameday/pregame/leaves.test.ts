@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LEAVES, leavesAt, Leaving } from "./leaves";
+import { darkAt, FILLS, LEAVES, leavesAt, Leaving, LOOKS, nearAt } from "./leaves";
 import type { Shot } from "./opening";
 
 describe("the walk off after his last home game", () => {
@@ -16,6 +16,16 @@ describe("the walk off after his last home game", () => {
     }
     expect(was.turned).toBe(2);
     expect(was.pace).toBe(1);
+  });
+  it("the camera is at its nearest while he looks at us, and it is dark on him before the card comes", () => {
+    expect(nearAt(LEAVES.stop - 0.4)).toBe(0);
+    expect(nearAt(LEAVES.back - 0.3)).toBe(1);
+    expect(darkAt(LEAVES.on)).toBe(0);
+    expect(darkAt(LEAVES.all - 0.1)).toBeGreaterThan(0.9);
+    // (More than half the picture, and a raised hand still in it.)
+    expect(FILLS).toBeGreaterThan(0.5);
+    expect(LOOKS + 0.5 / FILLS).toBeGreaterThan(1.3);
+    expect(LOOKS - 0.5 / FILLS).toBeLessThan(-0.05);
   });
   const run = (make: () => Shot<string, number> | null) => {
     const l = new Leaving<string, number>(), key = {}, said: number[] = [];

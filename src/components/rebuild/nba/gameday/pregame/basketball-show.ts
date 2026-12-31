@@ -6,6 +6,7 @@
  * does. The team that wins the tip is the one the game has already given the ball.
  */
 import type { Cue, Shot } from "@/components/rebuild/gameday/pregame/opening";
+import type { WayOut } from "@/components/rebuild/gameday/pregame/way-out";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import { HZ, type Ent, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 
@@ -25,8 +26,8 @@ export interface ShowCam {
   ball: boolean;
   /** Everybody in the stands is on their feet, for as long as it is on (his last home game). */
   up?: boolean;
-  /** Where there is a way out in the boards (tunnel.ts). */
-  out?: readonly [x: number, z: number];
+  /** The tunnel at the end of the floor (gameday/pregame/way-out.ts). */
+  out?: WayOut;
 }
 export type HoopShot = Shot<HoopSim, ShowCam>;
 
