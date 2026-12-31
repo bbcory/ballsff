@@ -1211,7 +1211,7 @@ export class PlaySim {
     const hauled = this.drag?.e === e.id;
     p = clamp(p, 0.1, 0.97) * (held ? 0.3 : 1) * (stripping ? 0.62 : 1);
     this.mv = null;
-    const sure = this.mine(e);
+    const sure = this.there(e);
     // (The back's own down: the right move, in time, is the thumb's. No dice on it.)
     const lined = this.gap?.me === c.id && e.id === this.gap.foe && this.gap.said?.k !== "through";
     if (lined) p = Math.min(0.97, p + HOLE.lined);
@@ -1503,7 +1503,7 @@ export class PlaySim {
 
   /** His first steps once he is free, and his speed after the ball. */
   private kick(e: Ent): number {
-    const p = this.mine(e), chase = this.rule(e.id).chase, k = p ? this.kick0(e, p) : 1;
+    const p = this.there(e), chase = this.rule(e.id).chase, k = p ? this.kick0(e, p) : 1;
     return chase?.(k, this.ctx(e)) ?? k;
   }
   private kick0(e: Ent, p: Player): number {
@@ -1550,6 +1550,13 @@ export class PlaySim {
   /** And how long he is still quicker than usual out of his cut. */
   private outTo = -1;
   /** His ratings' own dice: not thrown at all for a man they give nothing, so his down is the one it always was. */
+  /** The same for what he is worth on the way to the ball: a linebacker of the builder has none of it while the ball is still behind the line (`SOLID.behind`), or half his tackles are for a loss. */
+  private there(e: Ent | undefined): Player | null {
+    const p = this.mine(e) as (Player & { solid?: boolean }) | null;
+    if (!p?.solid || SOLID.behind) return p;
+    const c = this.ball.held ? this.byId.get(this.ball.held) : undefined;
+    return c && c.y < SOLID.line ? null : p;
+  }
   private luck(odds: number): boolean {
     return odds > 0 && this.o.rng.next() < odds;
   }
@@ -3954,7 +3961,7 @@ export class PlaySim {
           // (Through the hole: nobody who has a man on him gets a hand on him there, and the man he beat has none to give.)
           if (this.gap && ((this.slipT > 0 && (e.blk || e.role.startsWith("DL"))) || this.holeOn || (e.id === this.gap.foe && e.beat > 0))) continue;
           const me = e.id === this.userDef;
-          if (dist(e.x, e.y, carrier.x, carrier.y) < (e.blk ? 0.8 : me && this.lungeT > 0 ? 1.5 : me && this.wrapT > 0 ? 1.15 : 0.95) + (this.mine(e) && !e.blk ? TACKLE.reach(this.mine(e)!) * (e.role.startsWith("DL") ? 1 : COVER.grip) : 0) + (e.blk ? 0 : (this.rule(e.id).reach?.(carrier, this.ctx(e)) ?? 0))) {
+          if (dist(e.x, e.y, carrier.x, carrier.y) < (e.blk ? 0.8 : me && this.lungeT > 0 ? 1.5 : me && this.wrapT > 0 ? 1.15 : 0.95) + (this.there(e) && !e.blk ? TACKLE.reach(this.there(e)!) * (e.role.startsWith("DL") ? 1 : COVER.grip) : 0) + (e.blk ? 0 : (this.rule(e.id).reach?.(carrier, this.ctx(e)) ?? 0))) {
             // (Only a contact the far player has a say in: any tackle when he's the runner, his own man's when he's defending.)
             if (this.holdFor(`t${e.id}`, this.o.arcade?.far !== "d" || me)) return;
             this.hung.delete(`t${e.id}`);
@@ -4781,7 +4788,7 @@ export class PlaySim {
       e.eng = best.id;
       best.shedAt = this.t + clamp((line ? (this.o.play.screen ? 1.7 : 1.2) : this.o.play.screen ? 1.8 : 1.35) + (A(e.p, "rbk", 58) - A(best.p, "rsh", 56)) * 0.04 + this.o.rng.normal() * 0.35 + this.ease * 0.3 + this.pk(e, "rblock") - this.pk(best, "shed"), 0.3, 3.5);
       this.meetsHim(best);
-      if (this.mine(best) && this.phase === "run" && !best.role.startsWith("DL")) best.shedAt = this.t + (best.shedAt - this.t) * (1 - COVER.sheds(this.mine(best)!));
+      if (this.there(best) && this.phase === "run" && !best.role.startsWith("DL")) best.shedAt = this.t + (best.shedAt - this.t) * (1 - COVER.sheds(this.there(best)!));
       e.pose = "block";
       this.events.push("block");
       if (e.id === this.userOff) {

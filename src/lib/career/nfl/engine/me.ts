@@ -98,7 +98,7 @@ function passerIn(ask: GameAsk, me: Player, l: { rush: number[]; gap: number; op
   const far = Math.max(0, Math.min(1, (me.ovr - 70) / 20)), us = ask.us.roster as Player[], them = ask.them.roster as Player[];
   const best = (r: Player[], pos: string[], k: keyof Attrs, n: number) => r.filter((p) => pos.includes(p.p)).map((p) => p.a[k] ?? 60).sort((a, b) => b - a).slice(0, n).reduce((t, x) => t + x / n, 0);
   const over = Math.max(0, best(them, ["EDGE", "IDL"], "prp", 4) - best(us, ["OT", "IOL"], "pbk", 5));
-  const soft = l.rush[0]! + (l.rush[1]! - l.rush[0]!) * far + over * l.gap * (1 - far), tight = l.cover * far - Math.max(0, best(them, ["CB", "S", "LB"], "man", 6) - best(us, ["WR", "TE"], "rte", 4)) * l.open * (1 - far);
+  const soft = l.rush[0]! + (l.rush[1]! - l.rush[0]!) * far + over * l.gap * (1 - far) + strictOf(ask.player) * WINDOWS.hold, tight = l.cover * far - Math.max(0, best(them, ["CB", "S", "LB"], "man", 6) - best(us, ["WR", "TE"], "rte", 4)) * l.open * (1 - far);
   return { ...ask, us: { ...ask.us, roster: us.map((p) => more(p, ["pbk"], soft / 2)) }, them: { ...ask.them, roster: them.map((p) => more(more(more(more(p, ["tak", "pur"], l.after * far), ["man", "zon", "bsk"], tight), ["prp", "prf"], -soft), ["bsk"], -l.hands * (1 - far))) } };
 }
 
@@ -109,16 +109,16 @@ function passerIn(ask: GameAsk, me: Player, l: { rush: number[]; gap: number; op
 export const CATCHERS = { on: true, less: 12, own: ["rte", "rel", "cth", "cit", "yac"] as const };
 
 /**
- * THE SWITCH for a finished passer's short throws (rebuild/play/sim.ts STRICT). Nothing up to 80 on his card, all of it from 90. false (Dec 31, 2026): counted on single games only; it goes on when whole
- * careers, college and the receivers have been counted with it.
+ * THE SWITCH for a finished passer's short throws (rebuild/play/sim.ts STRICT). Nothing up to 84 on his card, all of it from 92 (from 80 it cost the 86 to 90 most). `hold`: his line blocks so much better
+ * with it, because he waits longer for a man. Whole careers, Dec 31, 2026: 89 % complete to 82 % with a good thumb, about 4,500 yards and 35 touchdowns, 6 interceptions, 10 sacks (17 without `hold`).
  */
-export const WINDOWS = { on: false, from: 80, full: 90 };
+export const WINDOWS = { on: true, from: 84, full: 92, hold: 8 };
 export const strictOf = (c: CareerPlayer): number => (WINDOWS.on && c.pos === "QB" ? Math.max(0, Math.min(1, (toPlayer(c).ovr - WINDOWS.from) / (WINDOWS.full - WINDOWS.from))) : 0);
 /**
  * THE SWITCH for a linebacker's own bonuses (rebuild/play/rated.ts), builder players in new games only: without them his rating hardly showed. A safety ("S") can have them too and doesn't: counted, his
  * games hardly changed and he was All-Pro in three seasons of five.
  */
-export const BACKERS = { on: false, who: ["LB"] };
+export const BACKERS = { on: true, who: ["LB"] };
 
 /** Where the game engine is tuned: an average pro starter. */
 const TUNED = 79;

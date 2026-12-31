@@ -17,7 +17,7 @@ import { autoStep } from "@/lib/career/nfl/engine/auto";
 import type { CareerDown } from "@/lib/career/nfl/engine/down";
 import { thumbDown } from "../gameday/thumbs";
 // WINDOWS=1: his short throws judged as in me.ts WINDOWS, still off in the game. BACKERS=0: linebacker and safety without their bonuses.
-{ const me = await import("@/lib/career/nfl/engine/me"); if (process.env["WINDOWS"]) me.WINDOWS.on = true; if (process.env["BACKERS"] === "0") me.BACKERS.on = false; if (process.env["CATCHERS"] === "0") me.CATCHERS.on = false; }
+{ const me = await import("@/lib/career/nfl/engine/me"); if (process.env["WINDOWS"] === "0") me.WINDOWS.on = false; else if (process.env["WINDOWS"]) me.WINDOWS.on = true; if (process.env["BACKERS"]) me.BACKERS.on = process.env["BACKERS"] !== "0"; if (process.env["LINE"]) (await import("@/lib/rebuild/play/rated")).SOLID.line = Number(process.env["LINE"]); if (process.env["HOLD"]) me.WINDOWS.hold = Number(process.env["HOLD"]); if (process.env["CATCHERS"] === "0") me.CATCHERS.on = false; }
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [pos = "QB", at = "hs", n0 = "4", thumb = "0.55", first = "0"] = process.argv.slice(2) as [CareerPos, string, string, string, string], SKILL = Number(thumb), T0 = Date.now(), LIMIT = Number(process.env["SECS"] ?? 540) * 1000;
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8"));
@@ -64,6 +64,11 @@ for (let i = Number(first); i < Number(first) + Number(n0) && Date.now() - T0 < 
     if (at === "real") { const m = [...save.players].filter((x) => x.p === pos).sort((x, y) => y.ovr - x.ovr)[i % 10]!; p = { ...p, now: { ...p.now, ...m.a } as Ratings, ceil: { ...p.now, ...m.a } as Ratings }; delete (p as any).open; delete (p as any).pie; }
     if (at === "flat90") p = { ...p, now: Object.fromEntries(Object.keys(p.now).map((x) => [x, 90])) };
     ask = { sport: "nfl", mode: "full", level: "pro", seed: 700 + i, player: p, us: team(i % 32), them: team((i * 7 + 9) % 32), home: true, role: { starter: true, share: 1 }, trust: 60, chem: 60 };
+  }
+  // WET=acc:-6,agi:-10: everybody on the field so much less, he too (what rain and snow could be: no change in the engine).
+  if (process.env["WET"]) {
+    const by = process.env["WET"].split(",").map((x) => x.split(":")).map(([k2, v]) => [k2!, Number(v)] as const), wet = (r: any) => ({ ...r, ...Object.fromEntries(by.filter(([k2]) => typeof r[k2] === "number").map(([k2, v]) => [k2, Math.max(25, r[k2] + v)])) });
+    ask = { ...ask, player: { ...ask.player, now: wet(ask.player.now) }, us: { ...ask.us, roster: (ask.us.roster as any[]).map((x) => ({ ...x, a: wet(x.a) })) }, them: { ...ask.them, roster: (ask.them.roster as any[]).map((x) => ({ ...x, a: wet(x.a) })) } } as GameAsk;
   }
   // (SET=thp:25: exactly that, at every step.)
   if (process.env["SET"]) ask = { ...ask, player: { ...ask.player, now: { ...ask.player.now, ...Object.fromEntries(process.env["SET"].split(",").map((x) => x.split(":")).map(([a, v]) => [a!, Number(v)])) } } };

@@ -19,9 +19,9 @@ export const RATED = new Set<string>(["RB", "WR", "TE"]);
 export const ratedAt = (pos: string, me?: Player & { worth?: number; solid?: boolean }): boolean => RATED.has(pos) || (pos === "CB" && me?.worth !== undefined) || ((pos === "LB" || pos === "S") && !!me?.solid);
 /**
  * A linebacker or a safety of the builder in new games (`solid`, Dec 31, 2026): only his way to the ball and his tackling, a linebacker's block a little. Nothing on the ball itself or the ground he
- * covers, and a takeover lifts him by `surge` of the usual. With more of it, over whole careers, a finished linebacker had 23 tackles for loss a season and a safety was All-Pro in three seasons of four.
+ * covers, and a takeover lifts him by `surge` of the usual. None of it counts before the ball is at `line` (yards past the line of scrimmage): at -1 he had 17 tackles for loss a season, at 0.5 five. With more of it, over whole careers, a finished linebacker had 23 tackles for loss a season and a safety was All-Pro in three seasons of four.
  */
-export const SOLID = { shed: 0.1, go: 0.5, surge: 0.35 };
+export const SOLID = { shed: 0.1, go: 0.5, surge: 0.35, behind: false, line: -0.3 };
 const some = (p: Player & { solid?: boolean }, key: AttrKey): number =>
   !p.solid ? 1 : key === "bsk" || key === "zon" || key === "man" ? 0 : key === "pur" ? SOLID.go : key === "rsh" || key === "str" || key === "bli" ? SOLID.shed : 1;
 

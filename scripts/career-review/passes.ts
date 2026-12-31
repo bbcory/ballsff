@@ -18,7 +18,7 @@ import { autoStep } from "@/lib/career/nfl/engine/auto";
 import type { CareerDown } from "@/lib/career/nfl/engine/down";
 import { thumbDown } from "../gameday/thumbs";
 // WINDOWS=1: his short throws judged as in me.ts WINDOWS, still off in the game. BACKERS=0: linebacker and safety without their bonuses.
-{ const me = await import("@/lib/career/nfl/engine/me"); if (process.env["WINDOWS"]) me.WINDOWS.on = true; if (process.env["BACKERS"] === "0") me.BACKERS.on = false; if (process.env["CATCHERS"] === "0") me.CATCHERS.on = false; }
+{ const me = await import("@/lib/career/nfl/engine/me"); if (process.env["WINDOWS"] === "0") me.WINDOWS.on = false; else if (process.env["WINDOWS"]) (me.WINDOWS.on = true), Number(process.env["WINDOWS"]) > 1 && ((me.WINDOWS.from = Number(process.env["WINDOWS"])), (me.WINDOWS.full = me.WINDOWS.from + 8)); if (process.env["BACKERS"]) me.BACKERS.on = process.env["BACKERS"] !== "0"; if (process.env["LINE"]) (await import("@/lib/rebuild/play/rated")).SOLID.line = Number(process.env["LINE"]); if (process.env["HOLD"]) me.WINDOWS.hold = Number(process.env["HOLD"]); if (process.env["CATCHERS"] === "0") me.CATCHERS.on = false; }
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [pos = "QB", at = "hs", n0 = "4", thumb = "0.55", first = "0"] = process.argv.slice(2) as [CareerPos, string, string, string, string], SKILL = Number(thumb), T0 = Date.now(), LIMIT = Number(process.env["SECS"] ?? 540) * 1000;
 const pack = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8"));
