@@ -33,6 +33,7 @@ import { drawFrame, fitView, Fx, SHOWS, TAG_WAITS, toWorld, type Kit, type View 
 import { arcadeNow, arcadeWord, drawArcade, drawFire, koSays, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
 import { ArcadeMeter, FireCard, tellFire, ArcadePad, DodgeButton } from "./arcade-pad";
 import { CareerPad, padOf, type PadMode } from "./career-pad";
+import { BeforeSnapLine } from "./first-line";
 import { AIM_KEY, camPref, movesPref, type TapThrow } from "./prefs";
 import { rushFor, SwipeReader, type Swipe } from "./swipe";
 import type { drawOverlay3d } from "./overlay3d";
@@ -1651,6 +1652,16 @@ export function PlayField({
       {inDuel(sim) && (phase === "live" || airNow || theirBall) && <DuelHint n={duels.current} air={airNow || theirBall} asks={asks} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />}
       {arc && !faked && career?.job === "skill" && (phase === "pre" || (phase === "live" && !airNow)) && fakes(sim, career.me) && <FakeHint up={arcNow.heat >= 10 || arcNow.lit} />}
       {sim?.gap && !sim.gap.said && phase === "run" && <HoleHint n={duels.current} />}
+      {/* (New look, on defense: what nobody is told, once, before a snap. Not where the corner's own hint talks, or the FIRE card.) */}
+      {phase === "pre" && !calling && !covered && !locked && arc && sim && side === "d" && !inDuel(sim) && !(arcNow.heat >= 10 && !arcNow.lit && tellFire(sim)) && (
+        <BeforeSnapLine
+          ball={sim.byId.has(myMan(sim, true) ?? "") && !sim.rushes(sim.byId.get(myMan(sim, true)!)!)}
+          at={() => {
+            const me = simRef.current && myMan(simRef.current, true), head = me ? stage.current?.headOf(me) : null;
+            return head && head[3] ? [head[0], head[1]] : null;
+          }}
+        />
+      )}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {phase === "pre" && !calling && !covered && !locked && arc && sim && arcNow.heat >= 10 && !arcNow.lit && tellFire(sim) && <FireCard defense={side === "d"} />}
         {phase === "pre" && !calling && !covered && !locked && (arcNow.heat >= 10 || arcNow.lit) && meter}
