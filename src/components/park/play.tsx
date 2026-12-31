@@ -8,6 +8,7 @@ import { invited } from "@/lib/park/net/invite";
 import { cageTwoOn } from "@/lib/park/net/cage-two";
 import { pairsOn } from "@/lib/park/game/pairs";
 import { townOn } from "@/lib/park/town";
+import { warmCity } from "@/lib/park/town-warm";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { readyTapes } from "@/components/rebuild/gameday/audio/play";
 import {
@@ -244,6 +245,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const beat = next1 && known.last && known.last > next1.number ? oneMan(known.last) : null;
   /** The town (town-screen.tsx), behind its switch: open or not. */
   const [town, setTown] = useState(false);
+  // (The City's files, fetched quietly while its button is on the screen: lib/park/town-warm.ts.)
+  useEffect(() => (!town && townOn(arcadeOn()) ? warmCity() : undefined), [town]);
   /** TWO ON TWO at the Cage (cage-pairs.tsx), behind its switch: his player while it is open. */
   const [pairs, setPairs] = useState<{ me: PPlayer } | null>(null);
   const openPairs = () => {

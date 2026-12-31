@@ -30,6 +30,7 @@ import { Pills } from "@/components/rebuild/app/stage";
 import { RebuildBar } from "@/components/rebuild/app/bar";
 import { haptic } from "@/lib/haptics";
 import { townOn, type CityAsk } from "@/lib/park/town";
+import { warmCity } from "@/lib/park/town-warm";
 import { freePainter } from "./tale/people";
 import { AfterGame } from "./after";
 import { teamVars } from "./bits";
@@ -192,6 +193,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const unread = useRef(false);
   // ── the City (the career lives there; the menus stay as they are) ──
   const [city, setCity] = useState(false);
+  // (The City's files, fetched quietly while its button is on the screen: lib/park/town-warm.ts.)
+  useEffect(() => (arcade && !city && townOn(true) ? warmCity() : undefined), [arcade, city]);
   /** He started the thing from the City: the way back is offered (never taken by itself: it is a load). */
   const [fromCity, setFromCity] = useState(false);
   /** After the last game everything still waiting comes, three at a time: how many of these three have been read. */

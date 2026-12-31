@@ -24,6 +24,7 @@ import { footFriendsOn } from "@/lib/park/net/foot-on";
 import { twoFriendsOn } from "@/lib/park/net/two-on";
 import { twoOn } from "@/lib/park/football/two/on";
 import { townOn } from "@/lib/park/town";
+import { warmCity } from "@/lib/park/town-warm";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { billOf } from "@/components/park/menu/bill";
 import { lastScore } from "@/lib/park/last-score";
@@ -44,6 +45,8 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   const [on, setOn] = useState<{ team: string; seed: number; me: LotYou; practice?: boolean; two?: boolean } | null>(null);
   const [closet, setCloset] = useState<Me | null>(null);
   const [town, setTown] = useState(false);
+  // (The City's files, fetched quietly while its button is on the screen: lib/park/town-warm.ts.)
+  useEffect(() => (!town && townOn(arcadeOn()) ? warmCity() : undefined), [town]);
   const [friend, setFriend] = useState<LotYou | null>(null);
   /** (With the friend: TWO ON TWO together, and not against each other.) */
   const [mates, setMates] = useState(false);
