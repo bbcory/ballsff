@@ -65,6 +65,16 @@ jobs:
         run: |
           bun install --frozen-lockfile >/dev/null
           bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$RUNNER_TEMP/built/other" > "$RUNNER_TEMP/build-other.log" 2>&1 || (tail -40 "$RUNNER_TEMP/build-other.log"; exit 1)
+      - name: Build the third
+        if: matrix.sha3 && matrix.kind == 'load'
+        working-directory: app3
+        env:
+          VITE_CAREER_OPEN: "1"
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
+        run: |
+          bun install --frozen-lockfile >/dev/null
+          bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$RUNNER_TEMP/built/third" > "$RUNNER_TEMP/build-third.log" 2>&1 || (tail -40 "$RUNNER_TEMP/build-third.log"; exit 1)
       - name: Browser
         run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install playwright@1.66.1 >/dev/null && npx playwright install --with-deps webkit >/dev/null
@@ -102,8 +112,11 @@ jobs:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
           TIMES: ${{ matrix.times }}
         run: |
+          if [ -n "${{ matrix.sha3 }}" ]; then
+            export SIDES="live|$RUNNER_TEMP/built/career|$GITHUB_WORKSPACE/app/public|;one|$RUNNER_TEMP/built/other|$GITHUB_WORKSPACE/app2/public|;both|$RUNNER_TEMP/built/third|$GITHUB_WORKSPACE/app3/public|"
+          fi
           for s in ${{ matrix.start || 'field' }}; do
-            START=$s bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/$s" 2>&1 | sed "s/^SUMMARY /SUMMARY $s /" | tee -a "$RUNNER_TEMP/load.log"
+            OUT="$RUNNER_TEMP/shots/$s" START=$s bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/$s" 2>&1 | sed "s/^SUMMARY /SUMMARY $s /" | tee -a "$RUNNER_TEMP/load.log"
           done
       # ids: up to four of "<full sha>" or "<full sha>?switch=1", taking turns on this Mac. (matrix.sha is built already.)
       - name: Starts, in turns
