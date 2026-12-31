@@ -15,6 +15,8 @@ import { useDressed } from "@/components/park/clothes/in-game";
 import { myOutfit } from "@/components/park/clothes/mine";
 import { PlayPicker } from "@/components/park/menu/play-pic";
 import { loadStreet } from "@/components/park/clothes/wear";
+import { lotEnd, LOT_SEEN } from "./lot-end";
+import { want } from "@/components/rebuild/athlete/packs";
 import { PlayField } from "@/components/rebuild/gameday/play-field";
 import { GameScreen as Screen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import { useJumpPrefs } from "@/components/rebuild/gameday/prefs";
@@ -406,6 +408,20 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
   const pause = usePause(onLeave);
   const pauseRef = useRef(pause);
   pauseRef.current = pause;
+  /** The end has been seen (lot-end.ts), or tapped away: the card. */
+  const [shownEnd, setShownEnd] = useState(false);
+  const seesEnd = useRef(false);
+  useEffect(() => {
+    if (stage !== "over" || shownEnd) return;
+    if (!seesEnd.current) return setShownEnd(true);
+    const t = setTimeout(() => setShownEnd(true), LOT_SEEN * 1000);
+    return () => clearTimeout(t);
+  }, [stage, shownEnd]);
+  // (Its moves come once a down has been played: here by then, and in nobody's way before.)
+  const begun = game.g.snaps > 0;
+  useEffect(() => {
+    if (begun && arcadeOn() && !drive) void want("nfl-cheer"), void want("nfl-after");
+  }, [begun, drive]);
   const overRef = useRef(false);
   overRef.current = stage === "over";
   const [prefs, setPrefs] = useJumpPrefs();
@@ -619,6 +635,10 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
   const word = say ? say.text : stage === "play" && hint && task ? task : stage === "call" && !ours ? "Their ball" : stage === "try" && !tries ? "Touchdown for them" : "";
 
   onField.current = sim;
+  // (New look: it is over, and one sees how they take it before the card. Alone only: on two phones each man stands where the other phone has him.)
+  const how = arcadeOn() && !drive && stage === "over" && !shownEnd && now && sim ? lotEnd(sim, mineIs.id, g.won === k, theirs, score) : null;
+  const last = useMemo(() => how, [how?.hero, how?.won, !how]); // eslint-disable-line react-hooks/exhaustive-deps -- one scene per game, not one per picture
+  seesEnd.current = !!last;
   return (
     <>
       <PlayField
@@ -640,7 +660,7 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
         top={null}
         panel={null}
         board={[score[0], score[1], stage === "play" && !g.tryFor ? g.down : 0, stage === "play" ? game.need : 0]}
-        career={calling ? { me: mineIs.id, job: mine && !door.pair ? "qb" : "skill", step, idle: () => false, looks } : now && job ? { me: mineIs.id, job, step, idle: () => false, looks, cam: close } : undefined}
+        career={calling ? { me: mineIs.id, job: mine && !door.pair ? "qb" : "skill", step, idle: () => false, looks } : now && job ? { me: mineIs.id, job, step, idle: () => false, looks, cam: close, last } : undefined}
         ahead={drive?.ahead}
         early={drive?.early}
         onFrame={(live) => {
@@ -706,7 +726,8 @@ function Play({ door, team, seed, me, drive, onShown, onLeave, onAgain, onNext }
         </div>
       )}
       {/* (Not in the field's own bottom slot: the camera lifts the line clear of whatever is there, and a card this tall lifts it off the field.) */}
-      {panel && <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 ${stage === "over" ? "top-0" : ""}`}>{panel}</div>}
+      {last && <button type="button" aria-label="Skip to the final score" onClick={() => setShownEnd(true)} className="absolute inset-0 z-20" />}
+      {panel && !last && <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 ${stage === "over" ? "top-0" : ""}`}>{panel}</div>}
       {picking && solo && stage === "call" && <TwoPasser who={arm} onPick={(id) => id !== "me" && (keepPasser(id), setArm(id), setPicking(false))} />}
     </>
   );
