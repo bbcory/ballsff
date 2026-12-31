@@ -1,4 +1,5 @@
 import { many } from "@/lib/many";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { judge, mayLose, rosterOn, WARNING, wayBack } from "../../hard-truths";
 import { CHAPTER_COACH } from "./state";
 /**
@@ -32,7 +33,7 @@ import { BX } from "@/lib/rebuild/nba/types";
 import { withMates } from "../tale/roster";
 import { Log, type HoopsWorld, type ProState } from "./state";
 import { nightOver, proNight } from "./rival-nights";
-import { lateMoney, lateStep, trainerLine, type Late } from "../../late";
+import { campCalls, lateMoney, lateStep, trainerLine, type Late } from "../../late";
 import { numberFact, numberOn, numberTodo } from "../../number-choice";
 import { rivalOf } from "./kit";
 import { autoScore, choiceTodo, doChoice, drillDone, drillTodo, fans, form, goalsFor, recap, side, train, trust, turn } from "./week";
@@ -297,8 +298,8 @@ export function proTodos(w: HoopsWorld, p: CareerPlayer): Todo[] {
       // (Who has said it was the last one, and has been said goodbye to, is asked this once.)
       if (w.tale?.bye !== undefined) return [{ id: "retire", kind: "decision", title: "One more year?", note: `You said it was the last one. You're ${p.age}.`, options: [{ id: "done", label: "No. That was it", note: "It can't be undone." }, { id: "play", label: "One more after all", note: "Only this once. Then it's over." }] }];
       {
-        const late = lateNow(w, p, p.age + 1);
-        if (late !== "no") return [{ id: "retire", kind: "decision", title: late === "over" ? "Time to retire" : "One more year?", note: `You're ${p.age}. ${trainerLine(late, p.pos, p.age + 1)}`, options: late === "over" ? [{ id: "done", label: "Retire", note: "It can't be undone." }] : [{ id: "play", label: late === "last" ? "One last season" : "One more year" }, { id: "done", label: "Retire", note: "It can't be undone." }] }];
+        const late = lateAsk(w, p), over = late === "over" || late === "quiet";
+        if (late !== "no") return [{ id: "retire", kind: "decision", title: over ? "Time to retire" : "One more year?", note: `You're ${p.age}. ${trainerLine(late, p.pos, p.age + 1)}`, options: over ? [{ id: "done", label: "Retire", note: "It can't be undone." }] : [{ id: "play", label: late === "last" ? "One last season" : "One more year" }, { id: "done", label: "Retire", note: "It can't be undone." }] }];
       }
       return [{ id: "retire", kind: "decision", title: "One more year?", note: `You're ${p.age}. ${yearsLeft(me, save.season + 1) ? "You're under contract." : "Your deal is up."}`, options: [{ id: "play", label: "Keep playing", note: "The body says maybe. You say yes." }, { id: "done", label: "Retire", note: "Your call, nobody else's. It can't be undone." }] }];
     case "deal":
@@ -412,6 +413,9 @@ export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameM
   const now = earn ? roleTonight(w, p, "pro", { starter: role.starter, share: least }, mates, 0.07) : { starter: role.starter, share: least };
   const share = now.share;
   const night: GameAsk = { ...base, seed, us: side(a.name, a.ab, a.c, a.c2, role.list.map((x) => (x.id === me.id ? mine : toPlayer(x)))), them: side(b.name, b.ab, b.c, b.c2, available(save, opp).map(toPlayer)), home, role: now, stakes: text.note, ...(g.k === "po" || g.k === "pi" || g.k === "cupko" ? { big: true } : {}), goals: goalsFor(p, share, 48, seed) };
+  const final = home && arcadeOn() && (g.k ?? "reg") === "reg" && (w.tale?.bye === save.season || w.lastRun === save.season)
+    && !save.games.some((x) => x.id !== g.id && x.h === me.t && (x.k ?? "reg") === "reg" && x.hs === undefined && x.d >= g.d);
+  if (final) night.lastHome = true;
   return withMates(night, w.tale?.chair, save.day, mine.id, me.p, { us: me.t, them: opp });
 }
 
@@ -546,6 +550,13 @@ function freeOffers(w: HoopsWorld, p: CareerPlayer, age = p.age) {
 /** Where the late years have him (late.ts), for a season he'd play at `age`. */
 function lateNow(w: HoopsWorld, p: CareerPlayer, age: number): Late {
   return lateStep(p.pos, age, legacyOf(w.book ?? [], w.hist).score, w.lastRun !== undefined && w.season >= w.lastRun);
+}
+/** The same, as he is asked about one more: by now a camp may not call at all. */
+function lateAsk(w: HoopsWorld, p: CareerPlayer): Late {
+  const late = lateNow(w, p, p.age + 1);
+  const me = man(w, p)!;
+  if ((late !== "smaller" && late !== "camp") || w.warned === undefined || w.warned >= w.season || yearsLeft(me, w.lg.season + 1) > 0) return late;
+  return campCalls(p.pos, p.age + 1, overall(p), legacyOf(w.book ?? [], w.hist).score, rng(w, "camp.call").next()) ? late : "quiet";
 }
 /** His offers in the late years: one year for less, then one camp invite. A last season always has a camp that will have him. */
 function lateOffers(w: HoopsWorld, p: CareerPlayer, age: number) {
@@ -933,8 +944,9 @@ export function proAct(w: HoopsWorld, p: CareerPlayer, todo: string, input: { op
   if (todo === "retire") {
     if (input.option === "done") retire(w, p, log);
     else if (input.option === "play") {
-      const late = lateNow(w, p, p.age + 1);
-      if (late === "over") return false;
+      const late = lateAsk(w, p);
+      if (late === "over" || late === "quiet") return false;
+      if (late !== "no") w.warned ??= w.season;
       if (late === "last") w.lastRun = w.season + 1;
       if (w.tale?.bye !== undefined) (w.tale.again = w.season), (w.tale.bye = w.season + 1);
       if (summerDeals(w, p)) pro.ph = "deal";

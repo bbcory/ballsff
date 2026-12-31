@@ -10,6 +10,9 @@
 .ct-set::after { content: ""; position: absolute; inset: auto 0 0; height: 24%; pointer-events: none; background: linear-gradient(transparent, var(--background)); }
 .ct-one { position: absolute; z-index: 1; bottom: -3%; height: 64%; aspect-ratio: 1; transform: translateX(-50%); }
 .ct-one[data-kid] { height: 46%; z-index: 2; }
+/* He is by himself with a voice over him (the announcer): big, and his picture ends behind the words, not in the air. */
+.ct[data-alone] .ct-one { bottom: 14%; height: 52%; }
+.ct[data-alone][data-close] .ct-one[data-spot="m"] { --s: min(140vw, 64dvh); top: calc(87dvh - var(--s)); }
 .ct-one > img, .ct-one > svg { display: block; width: 100%; height: 100%; animation: ct-in .22s backwards; }
 .ct-one > img, .ct-one > canvas { object-fit: contain; object-position: 50% 100%; }
 /* Whoever speaks, live: over his picture, in the same frame. */

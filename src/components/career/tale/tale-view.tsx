@@ -197,7 +197,7 @@ function Talk(p: TaleProps) {
     setAt(scene.beats.length - 1);
   };
   return (
-    <div className="ct" data-close={close ? "1" : undefined} data-bubbles={arcade} data-kind={scene.tale.kind} data-place={scene.place ?? "tunnel"} data-set={set?.key} data-light={set?.light} data-time={set?.time} onClick={next}>
+    <div className="ct" data-alone={scene.id === "before.night" ? "1" : undefined} data-close={close ? "1" : undefined} data-bubbles={arcade} data-kind={scene.tale.kind} data-place={scene.place ?? "tunnel"} data-set={set?.key} data-light={set?.light} data-time={set?.time} onClick={next}>
       <div className="ct-top">
         <span>{scene.title ?? scene.when}</span>
         <button type="button" className="ct-skip" onClick={(e) => (e.stopPropagation(), skip())}>

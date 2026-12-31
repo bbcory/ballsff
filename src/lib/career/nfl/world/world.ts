@@ -19,7 +19,7 @@ import type { CareerPlayer, DraftPick, DraftView, Fact, FootballPos, GameAsk, Ga
 import { ORIGINS as CONTRACT_ORIGINS } from "../../contract";
 import { hofVote as sharedHofVote, legacyOf } from "../../math";
 import { numberFact } from "../../number-choice";
-import { COLLEGE_AWARDS, STARTERS_AT, canDeclare, confOf, closeSeason, collegeCast, collegePlayed, collegeTodos, collegeWithout, collegeYear, isStarter, mustLeave, placeOf, portalOffers, seasonScore, shareAt, tagOf } from "./college";
+import { COLLEGE_AWARDS, STARTERS_AT, canDeclare, confOf, closeSeason, collegeCast, collegePlayed, collegeTodos, collegeWithout, collegeYear, isStarter, mustLeave, placeOf, portalOffers, seasonScore, shareAt, tagOf, portalPromiseOn, transferRoom } from "./college";
 import { drillById, drillReward } from "./drills";
 import { climbPick, draftFacts, draftGrade, draftViewOf, enterClass, gradeParts, pickFromGrade, runDraft } from "./draft";
 import { FOOTBALL_GEAR } from "./gear";
@@ -30,7 +30,7 @@ import { dropGuy, guysAfterDraft, guysAfterGame, linkOf, guysCollegeSeason, guys
 import { courtNews, moreGames, nightDone, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, boardOf, starsAfter, starsShown, START_GAP } from "./hs";
 import { growth } from "../engine/growth";
 import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, offersNew, OPEN, PROSPECT, starsFrom, starsOver, type Night } from "../../prospect";
-import { confTable, top25 } from "./league";
+import { confTable, top25, schoolStrengths } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { numberChoice, endSeason, faOffers, lateDeal, lateList, lateNow, smallDeal, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, lastCall, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
 import { talking, talkMin, talkOf } from "./talks";
@@ -347,18 +347,23 @@ function actCollege(w: NflWorld, p: CareerPlayer, todo: string, opt: string | un
     if (col.portal?.includes(opt)) {
       facts.push({ k: "transfer", v: opt, t: `Transferred to ${school(opt).name}` });
       col.transfers++;
-      return nextCollegeYear(w, p, opt, facts, notes, player);
+      // (A school with room for him said so: it is held to it the way a recruiting promise is.)
+      const promised = portalPromiseOn() && transferRoom(w, p, opt, schoolStrengths(w.seed, col.run.year + 1)[opt] ?? 60);
+      return nextCollegeYear(w, p, opt, facts, notes, player, promised);
     }
   }
 }
 
-function nextCollegeYear(w: NflWorld, p: CareerPlayer, ab: string, facts: Fact[], notes: string[], player: NonNullable<Step<NflWorld>["player"]>) {
+function nextCollegeYear(w: NflWorld, p: CareerPlayer, ab: string, facts: Fact[], notes: string[], player: NonNullable<Step<NflWorld>["player"]>, promised = false) {
   const prev = w.col as ColState;
   const year = prev.run.year + 1;
   guysCollegeSeason(w, prev, notes);
   w.year = year;
-  const col = collegeYear(w, p, ab, year, prev);
-  if (col.camp) notes.push(col.camp);
+  const col = collegeYear(w, p, ab, year, prev, promised);
+  if (promised) {
+    col.promise = { what: "Promised a real shot to start", by: 6 };
+    notes.push("The coach said it again on your first day: you'll get a real shot to start.");
+  }
   if (ab !== prev.ab) guysOnTransfer(w, ab);
   seatGuys(w, p, col);
   if (ab !== prev.ab) col.coach.trust = 48;
@@ -536,6 +541,7 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
     done.push("retire");
     if (opt === "retire") return retire(w, p, facts, notes);
     if (lateNow(w, p) === "last") w.lastRun = save.season + 1;
+    if (lateNow(w, p) !== "no") w.warned ??= save.season;
     if (rosterOn(w) && w.stand?.gone && me && me.t < 0) {
       done.push("contract");
       const offers = smallDeal(w, p, me);

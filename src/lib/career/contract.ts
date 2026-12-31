@@ -445,6 +445,8 @@ export interface GameAsk {
   stakes?: string;
   /** It means more than most: a rival, a knock-out game, the play-offs, a title. */
   big?: boolean;
+  /** He has said it is his last season, and this is his last game at home: after it he walks off alone, everybody on their feet (new look; only a picture). The story sets it. */
+  lastHome?: true;
   /** Per-game targets the story or the coach set ("Throw for 250"). Stat key → number. */
   goals?: { k: string; v: number; t: string }[];
 }
@@ -602,6 +604,8 @@ export type FiledFact = Fact & { s: number; at: number };
 
 /** One thing waiting for the person. The Home screen shows the first as the next thing to do. */
 export interface Todo {
+  /** Its answers are numbers: square tiles, several in a row, under the first one. */
+  squares?: boolean;
   id: string;
   kind: "game" | "drill" | "choice" | "decision" | "combine" | "draft" | "contract" | "advance";
   title: string;
@@ -808,4 +812,8 @@ export interface CareerSave<W = unknown> {
   storyMode: "full" | "light" | "off";
   /** The new story (career/tale). Missing in every career made before it: those play exactly as before. */
   tale?: TaleState;
+  /** Made under the harder rule for a hung number (tunnel.ts). */
+  strictNumber?: true;
+  /** The man retired before this one was started, and what of him has been heard (before.ts). */
+  before?: import("./before").Before & { heard?: string[] };
 }
