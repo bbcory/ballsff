@@ -2,6 +2,7 @@
  * Career · Basketball world — the week between games: a practice drill, one choice off the floor, and how a coach
  * decides who plays. Shared by high school, college and the pros.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { autoPlan } from "@/lib/rebuild/nba/rotation";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -23,16 +24,31 @@ export const DRILLS: { id: string; name: string; note: string; g: string; pos: N
   { id: "rim", name: "Protect the rim", note: "Straight up, no foul", g: "def", pos: ["C", "PF"] },
   { id: "box", name: "Box out", note: "Find a body, then the ball", g: "reb", pos: ["C", "PF", "SF"] },
 ];
-export const drillOf = (id: string) => DRILLS.find((d) => d.id === id);
+export const drillOf = (id: string) => (id === LAST_SHOT.id ? LAST_SHOT : DRILLS.find((d) => d.id === id));
+
+/** Drills that feel alike made one (281), new look: six a spot, each a different game. The other names still open and play. */
+export const WEEKS = { on: true };
+const fewer = () => WEEKS.on && arcadeOn();
+export const LAST_SHOT: (typeof DRILLS)[number] = { id: "last", name: "Last shot", note: "One ball, and the clock is running", g: "sht", pos: ["PG", "SG", "SF", "PF", "C"] };
+const GUARD = ["spot", "pull", "cones", "slide", "pnr", "last"], BIG = ["spot", "post", "pnr", "rim", "box", "last"];
+export const WEEK_GAMES: Record<NPos, string[]> = { PG: GUARD, SG: GUARD, SF: ["spot", "pull", "box", "slide", "cones", "last"], PF: BIG, C: BIG };
+/** From this week of a season the shooting drill is done on tired legs (what was "Free throws, tired"). */
+export const TIRED_FROM = 12;
 
 /** This week's drill: one that suits his spot, never the same one two weeks running. */
 export function weekDrill(w: HoopsWorld, p: CareerPlayer, wk: number) {
+  if (fewer()) {
+    // A new order every season.
+    const order = makeRng(mixSeed(w.seed, `drills:${w.season}`)).shuffle([...WEEK_GAMES[p.pos as NPos]]);
+    return drillOf(order[Math.max(0, wk) % order.length]!)!;
+  }
   const fit = DRILLS.filter((d) => d.pos.includes(p.pos as NPos));
   const off = mixSeed(w.seed, `drill:${w.season}`) >>> 0;
   return fit[(off + wk) % fit.length]!;
 }
 export const drillTodo = (w: HoopsWorld, p: CareerPlayer, wk: number): Todo => {
   const d = weekDrill(w, p, wk);
+  if (d.id === "spot" && fewer() && wk >= TIRED_FROM) return { id: "drill:spot:tired", kind: "drill", title: "Spot-up shooting, tired", note: "Same five spots on heavy legs" };
   return { id: `drill:${d.id}`, kind: "drill", title: d.name, note: d.note };
 };
 
