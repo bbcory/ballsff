@@ -8,6 +8,8 @@ import { eachTitleOnce, legacyOf } from "@/lib/career/math";
 import { mainStats, readStat, STAT_SHORT } from "@/lib/career/stats";
 import { useArcade } from "./arcade-place";
 import { SquadPage } from "./box-score";
+import { HowHerePage } from "./how-here-page";
+import { howHere } from "@/lib/career/how-here";
 import { HisFigure } from "./his-figure";
 
 const BAR = 74;
@@ -19,6 +21,8 @@ export function LegacyTab({ kit, save, colors, onGuy }: { kit: Kit; save: Career
   const lines = kit.world.history(save.world);
   const squads = kit.world.squads?.(save.world) ?? [];
   const [squad, setSquad] = useState<Squad | null>(null);
+  const how = useMemo(() => (arcade ? howHere(save) : []), [arcade, save]);
+  const [howOpen, setHowOpen] = useState(false);
   const leg = useMemo(() => legacyOf(save.facts, lines), [save.facts, lines]);
   const pick = save.facts.filter((f) => f.k === "draft.pick").at(-1);
   const undrafted = save.facts.some((f) => f.k === "draft.undrafted");
@@ -77,6 +81,13 @@ export function LegacyTab({ kit, save, colors, onGuy }: { kit: Kit; save: Career
           </span>
         </section>
       )}
+      {how.length > 0 && (
+        <button type="button" onClick={() => setHowOpen(true)} className="rx-panel mt-3 flex min-h-14 w-full items-center justify-between px-4 text-left text-[15px] font-semibold">
+          How you got here
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+      )}
+      {howOpen && <HowHerePage parts={how} onBack={() => setHowOpen(false)} />}
       <h2 className="rx-h !mb-2">Season by season</h2>
       {lines.length ? (
         <div className="cr-table" data-no-swipe-back>
