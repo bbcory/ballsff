@@ -108,7 +108,8 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
         <div className="w-[min(480px,94%)] border border-border bg-background p-4 text-center">
           <div className="text-[12px] font-semibold text-muted-foreground">{drill.def.name}</div>
           <div className="font-display text-7xl leading-none tabular-nums text-primary">{drill.score()}</div>
-          <div className="mt-1 text-[14px]">{verdict(drill.score())}</div>
+          {/* (One shot: what became of it says more than a mark for a day's work.) */}
+          <div className="mt-1 text-[14px]">{drill.kind === "last" && drill.say ? `${drill.say.t}.` : verdict(drill.score())}</div>
           <Reps drill={drill} n={n} />
           <button type="button" onClick={() => onDone(drill.score())} className="mt-4 h-12 w-full bg-primary text-sm font-semibold text-primary-foreground">
             Continue
