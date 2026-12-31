@@ -1,12 +1,12 @@
 /**
  * City · SOLE DOCTOR from the inside: your own pair on the bench, turning slowly, two rows of colours and "Put them on". Opened from Hoops Street
- * (hoops.ts) and fetched only then. The pair is your player from the ankles down, as THE SHOE WALL's pictures are made. The rules: sole.ts.
+ * (hoops.ts) and fetched only then. The shoe itself: sole-shoe.ts. The rules: sole.ts.
  */
 import * as THREE from "three";
 import { keepOutfit, myOutfit } from "@/components/park/clothes/mine";
 import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
-import { Athlete, BI, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { roomSound } from "@/components/rebuild/gameday/audio/rooms";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
@@ -15,6 +15,7 @@ import { OUT, OUT_CSS } from "./out";
 import { forgetful, roomCover, roomShaders } from "./room-ready";
 import { COLOURS, DOCTOR_HELLOS, DOCTOR_SAYS, laced, paintLace, paintSole } from "./sole";
 import { town } from "./town";
+import { soleShoe } from "./sole-shoe";
 
 /** What the Doctor wears. */
 const DOCTOR: Outfit = { top: "tee", topA: "#1f6f74", topB: "#f3e6cc", topP: "plain", low: "shorts", lowA: "#2a211a", lowB: "#f3e6cc", hat: "none", hatA: "#1f6f74", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#1f6f74", sole: "#eeeeee" };
@@ -25,12 +26,10 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
   const cover = roomCover(shell, "SOLE DOCTOR");
   const r = new THREE.WebGLRenderer({ canvas: shell.appendChild(Object.assign(document.createElement("canvas"), { style: "display:block" })) as HTMLCanvasElement, antialias: true });
   r.debug.checkShaderErrors = false;
-  r.localClippingEnabled = true;
   r.toneMapping = THREE.ACESFilmicToneMapping;
   const forget = forgetful(r);
   const things: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(o: T): T => (things.push(o), o);
-  let man: { meshes: THREE.Object3D[]; dispose(): void } | null = null;
   let shut = false;
   const close = () => {
     if (shut) return;
@@ -38,7 +37,6 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     r.setAnimationLoop(null);
     removeEventListener("resize", fit);
     shell.remove();
-    man?.dispose();
     for (const t of things) t.dispose();
     r.dispose();
     r.forceContextLoss();
@@ -83,10 +81,7 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
   const warm = new THREE.PointLight("#ffc46a", 9, 7, 1.6);
   warm.position.set(0.7, 2.3, 0);
   scene.add(warm);
-  /** The pair is shown a little bigger than it was made: the cut at the ankle is in the room's measure, so it grows with them. */
-  const BIG = 1.3;
   const turn = new THREE.Group();
-  turn.scale.setScalar(BIG);
   scene.add(turn);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   function fit() {
@@ -96,96 +91,36 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     cam.aspect = w / h;
     // (Upright the colours take the lower part: the bench sits in the upper.)
     cam.setViewOffset(w, h, 0, w > h ? 0 : h * (h < 700 ? 0.19 : 0.08), w, h);
-    // (The whole pair is in the picture however it is turned; from a little above, so the laces are seen.)
-    const far = Math.max(7.5, 6 / cam.aspect);
-    cam.position.set(0, 0.6 + far * 0.34, far);
+    // (The pair fills two thirds of an upright phone; from a little above, so the laces and the opening are seen.)
+    const far = Math.max(7.5, 5.8 / cam.aspect);
+    cam.position.set(0, 0.6 + far * 0.3, far);
     cam.lookAt(0, 0.6, 0);
     cam.updateProjectionMatrix();
   }
   fit();
   addEventListener("resize", fit);
 
-  let wear: Outfit, num: string, ht: number, wt: number, look: Awaited<ReturnType<typeof cityYou>>["look"];
+  let wear: Outfit;
   try {
-    const you = await cityYou();
-    [wear, num, ht, wt, look] = [you.wear, you.num, you.ht, you.wt, you.look];
+    wear = (await cityYou()).wear;
     await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, [...piecesOf(wear), ...piecesOf(DOCTOR)]).then(loadPrints)]);
   } catch (e) {
     close();
     throw e;
   }
-  const ap = appearanceOf({ id: "city-you", ht, wt, ...(look ? { look } : {}) } as Parameters<typeof appearanceOf>[0]);
-  /** What closes a shoe where the man was cut off: its dark lining, a padded edge and the tongue, fitted to the cut itself. */
-  let trim: { dispose(): void }[] = [], mine: { dispose(): void }[] = [];
-  keep({ dispose: () => mine.forEach((g) => g.dispose()) });
-  function collar(meshes: THREE.Mesh[], side: number, top: number, o: Outfit): THREE.Mesh[] {
-    const v = new THREE.Vector3(), box = new THREE.Box3().makeEmpty();
-    for (const mesh of meshes) {
-      const n = mesh.geometry.getAttribute("position").count;
-      for (let i = 0; i < n; i++) {
-        mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
-        if (Math.abs(v.y - top) < 0.06 && v.x * side > 0) box.expandByPoint(v);
-      }
-    }
-    if (box.isEmpty()) return [];
-    const [c, s] = [box.getCenter(new THREE.Vector3()), box.getSize(new THREE.Vector3())];
-    const [rx, rz] = [(s.x / 2) * 0.9, (s.z / 2) * 0.92];
-    const part = (g: THREE.BufferGeometry, colour: string) => {
-      const mat = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.7 });
-      trim.push(g, mat);
-      return new THREE.Mesh(g, mat);
-    };
-    const lining = part(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), "#2a2420");
-    lining.scale.set(rx, 1, rz);
-    lining.position.set(c.x, top - 0.012, c.z);
-    const edge = part(new THREE.TorusGeometry(1, 0.13, 10, 32).rotateX(Math.PI / 2), o.shoe);
-    edge.scale.set(rx, Math.min(rx, rz), rz);
-    edge.position.set(c.x, top - 0.02, c.z);
-    const tongue = part(new THREE.CapsuleGeometry(rx * 0.5, rz * 0.35, 4, 12), o.shoe);
-    tongue.scale.set(1, 1, 0.3);
-    tongue.rotation.x = 0.8;
-    tongue.position.set(c.x, top + rz * 0.04, c.z + rz * 0.95);
-    // Three laces over the front of the opening, each as wide as the shoe is there.
-    const laces = [0.18, 0.44, 0.68].map((at) => {
-      const wide = 2 * rx * Math.sqrt(1 - at * at);
-      const lace = part(new THREE.CapsuleGeometry(rx * 0.09, wide, 3, 8).rotateZ(Math.PI / 2), o.lace ?? o.soleMade ?? o.sole);
-      lace.position.set(c.x, top + rx * 0.08, c.z + rz * at);
-      return lace;
-    });
-    return [lining, edge, tongue, ...laces];
-  }
-  /** His pair as `o` paints it: the man standing, and everything over the ankle cut away. */
+  /** His pair as `o` paints it: from the side, toes to the left, one in front and one behind it turned a little. */
+  let shoes: { dispose(): void }[] = [];
+  keep({ dispose: () => shoes.forEach((x) => x.dispose()) });
   function pair(o: Outfit) {
-    const a = new Athlete(6.5, ap.build, "arcade", true);
-    const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num, name: "", shoe: o.shoe, accent: o.shoeB, sole: o.sole, sock: "#ffffff" };
-    const m = withPaint([o], () => makeHero(a, { ap, build: ap.build, gear: gearOfOutfit(o), kit, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
-    const d = new Drive();
-    a.play("i_tall" as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
-    for (let k = 0; k < 40; k++) {
-      a.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: k === 0, clock: k / 60, seed: 0.3 } as Parameters<Athlete["move"]>[0]);
-      a.finish(d, 1 / 60, k === 0);
-    }
-    // (His feet side by side, as a pair stands in a box: shoe.ts.)
-    const ahead = new THREE.Vector3(0, 0, 1);
-    a.root.updateMatrixWorld(true);
-    for (const [t, f, n] of [[BI.thighp, BI.footp, 1], [BI.thighn, BI.footn, -1]] as const) (a.bones[t]!.rotateOnWorldAxis(ahead, -n * 0.1), a.root.updateMatrixWorld(true), a.bones[f]!.rotateOnWorldAxis(ahead, n * 0.1));
-    a.root.updateMatrixWorld(true);
-    const at = a.bones[BI.footp]!.getWorldPosition(new THREE.Vector3()).add(a.bones[BI.footn]!.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
-    a.root.position.set(-at.x, 0, -at.z - 0.15);
-    const top = o.shoes === "hightop" || o.shoes === "boots" ? 0.8 : 0.46;
-    const cut = [new THREE.Plane(new THREE.Vector3(0, -1, 0), top * BIG)];
-    for (const mesh of m.meshes) for (const mat of [(mesh as THREE.Mesh).material].flat()) Object.assign(mat, { side: THREE.DoubleSide, clippingPlanes: cut });
-    a.root.updateMatrixWorld(true);
-    const shoes = new THREE.Group();
-    shoes.add(a.root);
-    for (const side of [1, -1]) shoes.add(...collar(m.meshes as THREE.Mesh[], side, top, o));
     for (const old of [...turn.children]) turn.remove(old);
-    for (const g of mine) g.dispose();
-    mine = trim;
-    trim = [];
-    turn.add(shoes);
-    man?.dispose();
-    man = m as unknown as typeof man;
+    for (const x of shoes) x.dispose();
+    const [front, back] = [soleShoe(o, laced(o)), soleShoe(o, laced(o))];
+    front.root.position.set(-0.12, 0, 0.42);
+    front.root.rotation.y = 0.08;
+    back.root.position.set(0.18, 0.04, -0.5);
+    back.root.rotation.y = -0.3;
+    turn.add(front.root, back.root);
+    shoes = [front, back];
   }
   const now = { sole: wear!.soleMade ? wear!.sole : null, lace: wear!.lace ?? null } as { sole: string | null; lace: string | null };
   const painted = (o: Outfit) => paintLace(paintSole(o, now.sole), now.lace);
@@ -264,11 +199,8 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
 
   await roomShaders(r, scene, cam, false);
   cover.gone();
-  let last = performance.now();
   r.setAnimationLoop((t: number) => {
-    const dt = Math.min(0.05, Math.max(0, (t - last) / 1000));
-    last = t;
-    turn.rotation.y = front ? 0 : turn.rotation.y + dt * 0.6;
+    turn.rotation.y = front ? 0 : Math.sin(t / 1800) * 0.22;
     r.render(scene, cam);
   });
 }
