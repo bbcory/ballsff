@@ -4,6 +4,7 @@
  * Sound setting is off. Every call is safe on the server and never throws.
  */
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { joinSwitches } from "@/lib/switches";
 import { Keeper } from "./audio/keeper";
 import { hushMade, playCrowd, playOne, giveEngine } from "./audio/play";
 
@@ -11,6 +12,7 @@ let ctx: AudioContext | null = null;
 // (Football's saved switch from the start: a kick or an end screen can be the first thing after a restart. Basketball says its own.)
 let on = keptOn();
 function keptOn(): boolean {
+  joinSwitches();
   try {
     return (JSON.parse(localStorage.getItem("bb-jumpin-prefs") ?? "{}") as { sound?: unknown }).sound !== false;
   } catch {
