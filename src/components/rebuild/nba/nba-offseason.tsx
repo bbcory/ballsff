@@ -2,6 +2,9 @@
  * Rebuild NBA — the offseason on Home, one step at a time: season review, lottery night, the
  * draft room, options and extensions, free agency day by day, Summer League and training camp.
  */
+import { mvpLine } from "@/lib/rebuild/mvp-line";
+import type { Card as PickCardData } from "../pick-card";
+import { MvpCards } from "../mvp-card";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { portionsOf, whole } from "@/lib/rebuild/portions";
 import { useEffect, useMemo, useState } from "react";
@@ -120,6 +123,20 @@ function Run({ save }: { save: NbaSave }) {
   );
 }
 
+/** Your man won it: the card for him, the season's MVP and then the Finals'. */
+function mvpCards(save: NbaSave): PickCardData[] {
+  const h = save.hist[save.hist.length - 1];
+  if (!h) return [];
+  const team = save.teams[save.team]!;
+  return ([["mvp", "MVP", "Most Valuable Player"], ["fmvp", "Finals MVP", "Finals MVP"]] as const).flatMap(([k, what, title]) => {
+    const w = h.aw[k];
+    if (!w || w.t !== save.team || h.team !== save.team) return [];
+    const wins = save.hist.flatMap((x) => (x.aw[k] && x.aw[k]!.t === x.team ? [{ id: x.aw[k]!.id, s: x.s }] : []));
+    const p = byId(save, w.id);
+    return [{ tag: `${h.s} · ${title}`, colors: team, name: w.n, number: p?.j, sub: w.x, line: mvpLine(wins, { id: w.id, s: h.s }, what), go: "Shake his hand", face: p && faceUrl(p) ? <NbFace p={{ ...p, j: "" }} team={team} size={104} /> : null }];
+  });
+}
+
 function Recap({ save, update, openPlayer, goTab }: HomeProps) {
   const h = save.hist[save.hist.length - 1];
   const aw = save.aw;
@@ -143,6 +160,7 @@ function Recap({ save, update, openPlayer, goTab }: HomeProps) {
   const honored = aw ? aw.all.flatMap((five, i) => five.map((id) => ({ id, i }))).filter((x) => byId(save, x.id)?.t === save.team) : [];
   return (
     <div>
+      {arcadeOn() && <MvpCards store={`bb-mvp-card:nba:${save.slot}:${save.seed}:${h.s}`} cards={mvpCards(save)} />}
       <div className="flex items-end justify-between gap-3">
         <div>
           <div className="nb-num text-[3.4rem]">

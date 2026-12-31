@@ -7,13 +7,15 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { readableOn } from "./kit";
 
-export type Card = { tag: string; colors: { c: string; c2: string } } & (
+export type Card = { tag: string; colors: { c: string; c2: string }; /** The card that follows this one. */ next?: Card } & (
   | { name: string; number?: string | undefined; sub: string; line: string; /** Null when there's no photo: a drawn shirt with his number stands in. */ face: ReactNode | null; go?: string; got?: never }
   | { got: string[] }
 );
 
 let show: ((c: Card | null) => void) | undefined;
-export const pickCard = (c: Card) => show?.(c);
+// (A card asked for before the host is up waits for it.)
+let waiting: Card | null = null;
+export const pickCard = (c: Card) => (show ? show(c) : void (waiting = c));
 
 export function Shirt({ c, c2, text, size = 120 }: { c: string; c2: string; text: string; size?: number }) {
   return (
@@ -30,11 +32,12 @@ export function PickCardHost() {
   const [card, setCard] = useState<Card | null>(null);
   useEffect(() => {
     show = setCard;
+    if (waiting) setCard(waiting), (waiting = null);
     return () => void (show = undefined);
   }, []);
   useEffect(() => {
     if (!card) return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setCard(null);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setCard(card.next ?? null);
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [card]);
@@ -42,7 +45,7 @@ export function PickCardHost() {
   const { c, c2 } = card.colors;
   const band: CSSProperties = { background: c, color: readableOn(c), borderBottom: `6px solid ${c2}` };
   return createPortal(
-    <div className="rebuild gmd rx-sheet-back" role="dialog" aria-modal="true" aria-label={card.tag} onClick={() => setCard(null)} data-no-pull data-no-swipe-back>
+    <div className="rebuild gmd rx-sheet-back" role="dialog" aria-modal="true" aria-label={card.tag} style={{ zIndex: 80 }} onClick={() => setCard(card.next ?? null)} data-no-pull data-no-swipe-back>
       <div className="rx-sheet">
         <div className="-mx-4 px-4 py-2 text-center font-display text-xl leading-tight" style={band}>
           {card.tag}

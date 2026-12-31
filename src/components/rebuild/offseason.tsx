@@ -3,6 +3,9 @@
  * the contract talks sheet and the free-agency rush. Rules live in
  * lib/rebuild/offseason.ts, market.ts, draft.ts and progress.ts.
  */
+import { mvpLine } from "@/lib/rebuild/mvp-line";
+import type { Card as PickCardData } from "./pick-card";
+import { MvpCards } from "./mvp-card";
 import { byName, searching } from "@/lib/rebuild/name-search";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -60,7 +63,7 @@ import { rosterOf, STAGE_LABEL, STAGES, type RebuildSave } from "@/lib/rebuild/s
 import type { Player, Pos } from "@/lib/rebuild/types";
 import { aideFa, aideResign, undoAide, undoAideFa } from "@/lib/rebuild/aide";
 import { act } from "./act";
-import { Chips, lastName, TeamMark, NameSearch, Face } from "./kit";
+import { Chips, lastName, TeamMark, NameSearch, Face, faceSrc } from "./kit";
 import { Hard } from "./hard";
 import "./app/poster-league.css";
 import { celebrate, Cta, Delta, Flag, Ghost, Plate, PlayerRow, SecLink, Section, StatStrip, teamVars } from "./ui";
@@ -161,6 +164,16 @@ function RowBtn({ children, onClick, disabled, quiet, danger, label }: { childre
 
 // ---------------------------------------------------------------- recap / retirements / progression
 
+/** Your man won it: the card for him. */
+function mvpCard(save: Props["save"], season: number): PickCardData | null {
+  const mine = save.awards.filter((a) => a.k === "mvp" && a.t === save.team);
+  const a = mine.find((x) => x.s === season);
+  const p = a && save.players.find((x) => x.id === a.id);
+  if (!a) return null;
+  const team = save.teams[save.team]!;
+  return { tag: `${a.s} · Most Valuable Player`, colors: team, name: a.n, number: p?.j, sub: a.why ?? "", line: mvpLine(mine, a), go: "Shake his hand", face: p && faceSrc(p) ? <Face p={{ ...p, j: "" }} team={team} size={104} /> : null };
+}
+
 function RecapCard({ save, openPlayer }: Props) {
   // (New look: somebody who took over in the offseason reads one card first; the season he didn't play is behind a button.)
   const key = `bb-took-over-${save.slot}`;
@@ -173,6 +186,7 @@ function RecapCard({ save, openPlayer }: Props) {
   });
   const last = save.history[save.history.length - 1];
   if (!last) return null;
+  const mvp = arcadeOn() && !took ? mvpCard(save, last.s) : null;
   if (took)
     return (
       <Section title="You take over now">
@@ -200,6 +214,7 @@ function RecapCard({ save, openPlayer }: Props) {
   const before = save.job?.hist.filter((h) => h.s < last.s).slice(-1)[0]?.sec;
   return (
     <>
+      {mvp && <MvpCards store={`bb-mvp-card:${save.slot}:${save.seed}:${last.s}`} cards={[mvp]} />}
       <Section title={`${last.s} season recap`}>
         {champ && (
           <div className="rb-board rb-board-cut relative overflow-hidden" style={teamVars(champ)}>
