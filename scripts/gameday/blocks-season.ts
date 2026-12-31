@@ -14,9 +14,9 @@ for (const on of [false, true]) {
     for (const g of save.schedule.filter((x) => !x.po)) {
       const line = (t: number) => lineupFrom(depthOf(save, t), rosterOf(save, t)), r = simGame(line(g.h), line(g.a), makeRng(mixSeed(save.seed, g.id)), { keepPlays: true, ...blocksIn(save, g) });
       add("games"), add("points", r.hs + r.as);
-      for (const p of r.plays ?? []) if (["fg", "fgx", "xp", "xpx", "punt"].includes(p.k)) add(p.k), p.blk && add(`b ${p.k}`);
+      for (const p of r.plays ?? []) if (["fg", "fgx", "xp", "xpx", "punt"].includes(p.k)) add(p.k), p.blk && add(`b ${p.k}`), p.k === "punt" && /returned/.test(p.txt) && add("back"), p.k === "punt" && p.td && add("all the way");
     }
   }
   const v = (k: string) => n[k] ?? 0, f = v("fg") + v("fgx"), x = v("xp") + v("xpx"), teams = 32 * seasons, all = v("b fgx") + v("b xpx") + v("b punt");
-  console.log(`COUNT ${on ? "with" : "without"} blocks, ${seasons} seasons, ${v("games")} games: field goals ${((100 * v("fg")) / f).toFixed(1)}% of ${f} (${((100 * v("b fgx")) / f).toFixed(2)}% blocked), extra points ${((100 * v("xp")) / x).toFixed(1)}% of ${x} (${((100 * v("b xpx")) / x).toFixed(2)}% blocked), punts ${v("punt")} (${((100 * v("b punt")) / Math.max(1, v("punt"))).toFixed(2)}% blocked); a team and season ${(all / teams).toFixed(2)}; points a game ${(v("points") / v("games")).toFixed(1)}`);
+  console.log(`COUNT ${on ? "with" : "without"} blocks, ${seasons} seasons, ${v("games")} games: field goals ${((100 * v("fg")) / f).toFixed(1)}% of ${f} (${((100 * v("b fgx")) / f).toFixed(2)}% blocked), extra points ${((100 * v("xp")) / x).toFixed(1)}% of ${x} (${((100 * v("b xpx")) / x).toFixed(2)}% blocked), punts ${v("punt")} (${((100 * v("b punt")) / Math.max(1, v("punt"))).toFixed(2)}% blocked); a team and season ${(all / teams).toFixed(2)}; points a game ${(v("points") / v("games")).toFixed(1)}; punts brought back ${v("back")}, all the way ${v("all the way")} (${((100 * v("all the way")) / Math.max(1, v("back"))).toFixed(2)}%)`);
 }

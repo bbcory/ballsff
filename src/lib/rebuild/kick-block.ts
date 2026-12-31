@@ -17,6 +17,9 @@ export const KICK_BLOCKS = { on: true };
 /** The chance with a clean snap and a kick in time; how many times as likely after a bad snap, and at the very latest; the most it can ever be. */
 export const BLOCK = { goal: 0.019, extra: 0.008, punt: 0.005, badSnap: 4, late: 4, most: { goal: 0.2, punt: 0.06 } } as const;
 
+/** A punt brought back goes all the way this often, in the same saves (2024 and 2025: 21 of the league's 1,700; until now never here). */
+export const PUNT_ALL_THE_WAY = 0.0125;
+
 export interface BlockAsk {
   kind: KickKind;
   /** The snap was high, low or slow. */

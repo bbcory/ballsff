@@ -9,8 +9,8 @@
  * tuned so league-wide results land on real NFL averages (see realism.ts).
  */
 import { kicksNow, spikesAfter, takesTimeout } from "./coach-clock";
-import { blockedBy } from "./kick-block";
-import { mixSeed, type Rng } from "../games/rng";
+import { blockedBy, KICK_BLOCKS, PUNT_ALL_THE_WAY } from "./kick-block";
+import { makeRng, mixSeed, type Rng } from "../games/rng";
 import type { Lineup } from "./depth";
 import { spotlightLift, spotlightMoment } from "./spotlight";
 import type { AttrKey, Player, StatLine } from "./types";
@@ -1662,6 +1662,19 @@ class Game {
     const by = blockedBy({ kind }, seed, BLOCKERS);
     return by ? { by, lost: 1 + (seed % 8) } : null;
   }
+  /** This punt is brought back: all the way? Its own roll, like the block's, and only where kicks can be blocked. */
+  private get allTheWay(): boolean {
+    if (this.opts.blocks === undefined || !KICK_BLOCKS.on) return false;
+    return makeRng(mixSeed(this.opts.blocks, `back:${this.q}:${Math.round(this.clock)}:${Math.round(this.yl)}:${this.score.join("-")}`)).next() < PUNT_ALL_THE_WAY;
+  }
+  /** `ran`: how far he brought it. Written down as his team's play, as a kickoff that goes all the way is. */
+  private puntBack(who: string, ran: number) {
+    const side: 0 | 1 = this.off === 0 ? 1 : 0;
+    this.tick(false);
+    this.off = side;
+    this.log("punt", 0, `${who}, returned ${yardText(ran)} for a touchdown!`, { td: true });
+    this.touchdown(side, null, null);
+  }
   /** The name of the man at that place (kick-unit.ts lines them up). */
   private blocker(by: string, side: 0 | 1): string {
     const l = this.L[side === 0 ? 1 : 0], p = by === "DL2" ? l.IDL[1] : by === "DL3" ? l.LB[0] : l.LB[1];
@@ -1714,6 +1727,7 @@ class Game {
       const net = by.back === null ? 100 - this.yl : gross;
       this.stat(P, side, "pn");
       this.stat(P, side, "pny", net);
+      if (by.back && this.allTheWay) return this.puntBack(`${shortName(P.n)} punts ${yardText(net)}`, 100 - by.at + by.back);
       if (by.back !== null && by.at <= 20) this.stat(P, side, "pi20");
       this.log("punt", 0, `${shortName(P.n)} punts ${yardText(net)}${by.back === null ? ", touchback" : by.back ? `, returned ${yardText(by.back ?? 0)}` : ", fair catch"}`);
       this.tick(false);
@@ -1731,6 +1745,7 @@ class Game {
       this.stat(P, side, "pny", gross);
       const fair = this.rng.next() < 0.42 || land >= 88;
       const ret = fair ? 0 : Math.max(0, Math.round(8 + this.rng.normal() * 6 + (this.rng.next() < 0.03 ? 30 : 0)));
+      if (ret && this.allTheWay) return this.puntBack(`${shortName(P.n)} punts ${yardText(gross)}`, land);
       land = Math.max(this.yl + 5, land - ret);
       if (100 - land <= 20) this.stat(P, side, "pi20");
       txt = `${shortName(P.n)} punts ${yardText(gross)}${fair ? ", fair catch" : `, returned ${yardText(ret)}`}`;

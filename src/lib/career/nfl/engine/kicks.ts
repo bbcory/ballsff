@@ -52,10 +52,12 @@ export function kickAfter(plays: readonly PlayLog[], from: number, side: 0 | 1):
   const punt = p.k === "punt", yards = Number(/(\d+)[ -]yard/.exec(p.txt)?.[1] ?? NaN), back = /returned (-?\d+)/.exec(p.txt)?.[1];
   let was: readonly [number, number] = [0, 0];
   for (const x of plays.slice(0, i)) if (x.s) was = x.s;
+  // (One brought back all the way is written down as the other team's play, like a kickoff.)
+  const td = punt && !!p.td;
   const by = was[p.o] - was[p.o === 0 ? 1 : 0], late = !punt && p.q >= 4 && p.t <= 120;
   return {
     ...blockOf(p),
-    kind: punt ? "punt" : "fg", ours: p.o === side, good: p.k === "fg", togo: p.dn === 4 ? p.tg : 0, yl: p.yl, far: Number.isFinite(yards) ? yards : punt ? 40 : 117 - p.yl,
+    kind: punt ? "punt" : "fg", ours: td ? p.o !== side : p.o === side, ...(td ? { td } : {}), good: p.k === "fg", togo: p.dn === 4 ? p.tg : 0, yl: p.yl, far: Number.isFinite(yards) ? yards : punt ? 40 : 117 - p.yl,
     back: punt && back ? Number(back) : null, touchback: punt && /touchback/.test(p.txt), forWhat: !late || by > 0 || by < -3 ? null : by === -3 ? "tie" : "win", q: p.q, left: p.t, text: p.txt,
   };
 }
