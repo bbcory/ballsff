@@ -7,6 +7,8 @@
  * The screen only passes thumbs to the game (lib/rebuild/nba/play/sim.ts) and draws what it says. Nothing here
  * decides a make or a miss.
  */
+import { HalfCard, type Half } from "@/components/rebuild/gameday/half-card";
+import { hoopHalf, type Earlier } from "./half";
 import { AfterShow, Lines } from "./after-show";
 import { startMounted, startStep, startUp } from "@/lib/rebuild/start-load";
 import { hoopTips, LoadingTip } from "@/components/rebuild/gameday/loading-tip";
@@ -154,6 +156,7 @@ export interface OnlineGame {
   frame(dt: number, there?: boolean): void;
   /** One phone, one person: the picture may be held for a twelfth of a second at a big moment. */
   alone?: boolean | undefined;
+  before?: (() => [Earlier[], Earlier[]]) | undefined;
   /** The finished box score (the far phone gets it from the host). */
   final(): ReturnType<HoopSim["final"]>;
   /** A game nobody has seen anything of yet (its own key, and how long its first quarter is in seconds): the short scene before it may play. Never between two phones. */
@@ -768,6 +771,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const flatRef = useRef(false);
   flatRef.current = no3d;
   const gearRef = useRef(false);
+  // (Halftime: the game stands until he has seen the card.)
+  const [half, setHalf] = useState<Half | null>(null);
+  const halfRef = useRef(false);
   gearRef.current = gear;
   const onlineRef = useRef(online);
   onlineRef.current = online;
@@ -929,6 +935,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       } else if (ev.k === "ft") {
         say({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== (sideRef.current === 1) });
       } else if (ev.k === "period" && !(arcadeOn() && s.phase === "final")) { // (no banner over the winners at the last horn)
+        // Arcade, a game one plays by hand: halftime has its card. Never between two phones (the other one plays on), and career has its own.
+        const o = onlineRef.current;
+        if (arcadeOn() && ev.q === 2 && s.game && (!o || (o.alone && !o.career))) {
+          halfRef.current = true;
+          setHalf(hoopHalf(s, sideRef.current, [kits?.[0].ab ?? "", kits?.[1].ab ?? ""], [kits?.[0].c ?? "#888", kits?.[1].c ?? "#888"], o?.before?.()));
+        }
         say({ id: ev.n, text: ev.q > 4 ? "END OF OVERTIME" : ev.q === 4 ? "END OF REGULATION" : `END OF Q${ev.q}`, good: true });
       } else if (ev.k === "final" && !onlineRef.current?.quiet) {
         const f = onlineRef.current ? onlineRef.current.final() : s.final();
@@ -1031,7 +1043,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       }
       if (onlineRef.current) onlineRef.current.frame(now < hold.current && onlineRef.current.alone ? 0 : dt, !!c || flatRef.current);
       // (Arcade: nothing is played behind the loading screen. The scene before a game needs a game that hasn't begun.)
-      else if (!isPaused() && !gearRef.current && (c || !arcade || flatRef.current)) {
+      else if (!isPaused() && !gearRef.current && !halfRef.current && (c || !arcade || flatRef.current)) {
         // Keyboard, for a desk.
         if (stickId.current === null && keys.current.size) {
           const k = keys.current;
@@ -1787,6 +1799,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </button>
         </div>
         {apart && !intro.on ? <div data-opening-layer="" className="contents">{online?.over}</div> : online?.over}
+        {half && <HalfCard half={half} onGo={() => ((halfRef.current = false), setHalf(null))} />}
         {gear && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-3" onClick={() => setGear(false)}>
             <div className="max-h-full w-[min(460px,94%)] overflow-y-auto border border-border bg-background p-4" style={{ touchAction: "pan-y" }} onClick={(e) => e.stopPropagation()}>
