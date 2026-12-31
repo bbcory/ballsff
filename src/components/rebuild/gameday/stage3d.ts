@@ -552,6 +552,7 @@ export class Rig {
         footballCloth(ath.root);
         // (Cloth, shell, skin and shoes: athlete/finish.ts.)
         if (arcadeFootball()) finish(ath.root);
+        if (arcadeFootball()) knownSize(ath.root, H);
       } else {
         const mesh = new THREE.SkinnedMesh(padBody(build), this.mat);
         // The shared body is one man high; its skeleton is his.
@@ -2502,6 +2503,13 @@ const CATCHES = 6;
 const ONE_PACKS = ["nfl-jukes", "nfl-jukes2", "nfl-moss", "nfl-lay", "nfl-tackles", "nfl-over", "nfl-stars", "nfl-runs", "nfl-cheer"] as const;
 /** What the man with the ball does, if the rules say it (ONE ON ONE, TWO ON TWO). */
 /** Yards he still has to the goal line he runs for (99: the rules don't say). */
+/**
+ * How much room a man takes, said beforehand. three.js wants it once for every man, only to put them in order from near to far (nobody is left out of the picture by it), and worked it out by moving
+ * every point of his body with every bone: with 22 new men a good quarter of the long pictures between a kick and the next call.
+ */
+function knownSize(of: THREE.Object3D, tall: number) {
+  of.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && ((o as THREE.SkinnedMesh).boundingSphere ??= new THREE.Sphere(new THREE.Vector3(0, tall / 2, 0), tall))));
+}
 const toGoal = (sim: PlaySim, id: string): number => {
   const s = sim as unknown as { goal?: number; goesFor?: 1 | -1 }, m = sim.free?.men.find((x) => x.id === id);
   return m && typeof s.goal === "number" ? (s.goal - m.y) * (s.goesFor ?? 1) : 99;
