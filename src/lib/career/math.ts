@@ -6,6 +6,7 @@ import type { AnimSet, BadgeDef, Body, Build, BuilderTable, CareerPlayer, Engine
 import { BOTTOM, openBest, openMax, openOverall, openPool, openRest, openSpent } from "./open";
 import { formAfter, handOf, openTo, paceOf } from "./form";
 import { evenPie, openOf, sliceOf, sliceOk } from "./pie";
+import { lateFade } from "./late";
 
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -357,7 +358,7 @@ export function birthday(p: CareerPlayer, kit: EngineKit): CareerPlayer {
   if (fade > 0)
     for (const k of kit.growth.physical) {
       if (!(k in now)) continue;
-      const f = (part[k] ?? 0) - fade * (1 + Math.max(0, p.wear - 50) / 100);
+      const f = (part[k] ?? 0) - fade * (1 + Math.max(0, p.wear - 50) / 100) * lateFade(p.pos, p.age + 1);
       const drop = Math.ceil(-Math.min(0, f));
       now[k] = Math.max(25, now[k]! - drop);
       part[k] = f + drop;

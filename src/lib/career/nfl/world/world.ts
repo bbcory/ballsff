@@ -28,7 +28,7 @@ import { growth } from "../engine/growth";
 import { fansFor, nameAfterCollege, nameLine, nameOf, nightOf, offersNew, OPEN, PROSPECT, starsFrom, starsOver, type Night } from "../../prospect";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
-import { endSeason, faOffers, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, lastCall, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
+import { endSeason, faOffers, lateDeal, lateList, lateNow, finishOffseason, firstDraft, lastOne, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, lastCall, signMe, stepWeek, syncMe, tradeMe, trimLeague, votedOn, waitOffers } from "./pro";
 import { talking, talkMin, talkOf } from "./talks";
 import { capScale } from "@/lib/rebuild/contracts";
 import { talk, type Act } from "../../talks";
@@ -487,7 +487,7 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
   const done = (pro.decided ??= []);
   /** A deal run out, no word from his club and none from anybody: nothing to choose, so it is said on the screen he is on. */
   const quiet = () => {
-    if (!w.sight || !me || me.t < 0 || done.includes("contract") || yearsLeft(me.k, save.season + 1) > 0 || lastOne(w, resignOffer(save, me)) || faOffers(save, me, w.seed).length) return;
+    if (!w.sight || !me || me.t < 0 || done.includes("contract") || yearsLeft(me.k, save.season + 1) > 0 || lastOne(w, resignOffer(save, me)) || lateList(w, p, me, faOffers(save, me, w.seed)).length) return;
     done.push("contract");
     me.t = -1;
     me.st = "fa";
@@ -529,6 +529,7 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
   if (todo === "p:retire") {
     done.push("retire");
     if (opt === "retire") return retire(w, p, facts, notes);
+    if (lateNow(w, p) === "last") w.lastRun = save.season + 1;
     quiet();
     if (w.tale?.bye && save.season >= w.tale.bye.y) w.tale.bye = { y: save.season + 1, more: true };
     return;
@@ -536,14 +537,14 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
   if (todo === "p:contract" && me) {
     done.push("contract");
     if (opt === "resign") {
-      const offer = lastOne(w, resignOffer(save, me));
+      const offer = lateDeal(w, p, me, lastOne(w, resignOffer(save, me)));
       if (offer) {
         signMe(save, me, me.t, offer.years, agentApy(w, offer.apy), w.tale?.mended);
         facts.push({ k: "contract", v: offer.years, t: `Re-signed with the ${save.teams[me.t]?.n}: ${offer.years} ${w.tale?.mended && offer.years === 1 ? "year" : "years"}` });
         return;
       }
     }
-    if (w.sight && !faOffers(save, me, w.seed).length) {
+    if (w.sight && !lateList(w, p, me, faOffers(save, me, w.seed)).length) {
       done.splice(done.indexOf("contract"), 1);
       quiet();
       // (Already heard today: he is not asked a second time whether he goes on.)
@@ -551,7 +552,7 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
       return;
     }
     delete pro.waited;
-    pro.offers = faOffers(save, me, w.seed).map((o) => lastOne(w, { ...o, apy: agentApy(w, o.apy) }));
+    pro.offers = lateList(w, p, me, faOffers(save, me, w.seed).map((o) => lastOne(w, { ...o, apy: agentApy(w, o.apy) })));
     facts.push({ k: "freeagent", t: "Became a free agent" });
     return;
   }
