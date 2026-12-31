@@ -6,7 +6,7 @@ const [aDist, aPub, bDist, bPub, out] = process.argv.slice(2);
 mkdirSync(out!, { recursive: true });
 let dirs = [aDist!, aPub!];
 const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 120, async fetch(req) { const p = decodeURIComponent(new URL(req.url).pathname); for (const d of dirs) if (existsSync(d + p) && statSync(d + p).isFile()) return new Response(Bun.file(d + p), { headers: { "cache-control": "no-store" } }); return new Response("no", { status: 404 }); } });
-for (const sport of ["nfl", "nba"]) for (let take = 1; take <= (sport === "nba" ? 3 : 1); take++) {
+for (const sport of (process.env["SPORTS"] || "nfl,nba").split(",")) for (let take = 1; take <= (sport === "nba" ? 3 : 1); take++) {
   const b = await webkit.launch({ headless: true });
   const c = await b.newContext({ viewport: { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: "block" });
   await c.route("**/*", (r: any) => { const u = new URL(r.request().url()); return u.hostname === "127.0.0.1" || u.protocol === "data:" || u.protocol === "blob:" ? r.continue() : r.abort(); });
@@ -107,9 +107,29 @@ for (const sport of ["nfl", "nba"]) for (let take = 1; take <= (sport === "nba" 
     at = "carrying on in the new one"; const steps = await into();
     await p.waitForTimeout(3000); await shot(`take${take}-3-new-back-in`);
     console.log(`SUMMARY ${sport} take ${take} NEW back in the game (${steps}): ${await state()}`);
+    if (sport === "nfl") {
+      // (Two downs by hand, then out of the game and "Sim it" on the career's own page: it finishes the game that was left.)
+      at = "two downs by hand";
+      let downs = 0;
+      for (let i = 0; i < 90 && downs < 2; i++) {
+        if (await press(button(/^\s*ready/i), 700)) console.log(`SUMMARY ${sport} by hand: down ${++downs} snapped at ${await score()}`);
+        else if (!(await press(button(/^\s*(next snap|next|got it|continue|skip play)/i), 700))) await p.mouse.click(780, 320).catch(() => {});
+        await p.waitForTimeout(2500);
+      }
+      await p.waitForTimeout(8000); await press(button(/^\s*next snap/i), 1500); await p.waitForTimeout(2000);
+      await shot(`take${take}-4-two-downs`);
+      console.log(`SUMMARY ${sport} NEW after ${downs} downs by hand: ${await score()}`);
+      at = "leaving and simming it";
+      await press(p.locator('button[aria-label="Leave"], button[aria-label="Close"]').first(), 5000);
+      await p.waitForTimeout(1500); await press(button(/^\s*Leave/i), 1500); await p.waitForTimeout(3000);
+      for (let i = 0; i < 10; i++) { if (await press(button(/Sim it[\s\S]*(Finishes|ratings)/i), 1500)) break; if (!(await press(button(/^\s*Go on\s*$/i), 800))) await press(button(/^\s*Game\s*$/), 1500); await p.waitForTimeout(1000); }
+      await p.waitForTimeout(6000); await shot(`take${take}-5-after-sim`);
+      console.log(`SUMMARY ${sport} NEW after Sim it: ${await state()} | final shown ${await final()} | buttons: ${await buttons()}`);
+    } else {
     at = "playing it to the end"; const z = await playOn(sport === "nfl" ? 1800000 : 900000, true, "new");
     await shot(`take${take}-4-end`);
     console.log(`SUMMARY ${sport} take ${take} NEW played on ${z.n} steps, reached the end ${z.over}: ${await state()}`);
+    }
     console.log(`SUMMARY ${sport} take ${take} done${died}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : " no errors"}`);
   } catch (e: any) {
     console.log(`SUMMARY ${sport} take ${take} FAILED at ${at}: ${String(e.message).slice(0, 400)}${died}${errs.length ? " ERR " + errs.slice(0, 2).join(" | ") : ""}`);

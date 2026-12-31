@@ -587,9 +587,10 @@ jobs:
             ${{ runner.temp }}/shots/gym
           if-no-files-found: ignore
       - name: Big - half-played games
-        if: always() && matrix.kind == 'big'
+        if: always() && (matrix.kind == 'big' || matrix.kind == 'mend')
         timeout-minutes: 80
         env:
+          SPORTS: ${{ matrix.kind == 'mend' && 'nfl' || 'nfl,nba' }}
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
           set +e
@@ -647,12 +648,12 @@ jobs:
             ${{ runner.temp }}/shots/edges
           if-no-files-found: ignore
       - name: Big - City first opening
-        if: always() && matrix.kind == 'big'
+        if: always() && (matrix.kind == 'big' || matrix.kind == 'mend')
         timeout-minutes: 20
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
           WARM: "1"
-          TIMES: "3"
+          TIMES: ${{ matrix.kind == 'mend' && '1' || '3' }}
         run: |
           set +e
           START=field bun tool/scripts/crash-rounds/load-town.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/load" 2>&1 | tee "$RUNNER_TEMP/big-load.log"
@@ -665,7 +666,7 @@ jobs:
             ${{ runner.temp }}/shots/load
           if-no-files-found: ignore
       - name: Big - old saves
-        if: always() && matrix.kind == 'big'
+        if: always() && (matrix.kind == 'big' || matrix.kind == 'mend')
         timeout-minutes: 30
         env:
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
