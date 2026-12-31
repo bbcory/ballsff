@@ -19,8 +19,8 @@ export interface Way {
 export const [UP, LIFT] = [1.42, 0.9] as const;
 /** How far it has come up, 0 to 1, a moment on. */
 export const lifted = (was: number, open: boolean, dt: number): number => Math.max(0, Math.min(1, was + ((open ? 1 : -1) * dt) / LIFT));
-/** Where along the barrier (from its middle) the worker stands for somebody at `at`: 3.4 ft to one side, to the other where that runs out. */
-export const beside = (at: number, half: number): number => (at + 3.4 <= half - 1 ? at + 3.4 : at - 3.4);
+/** Where along the barrier (from its middle) the worker stands for somebody at `at`: 2.8 ft to one side (further, and a 390 screen cut him in half), to the other where that runs out. */
+export const beside = (at: number, half: number): number => (at + 2.8 <= half - 1 ? at + 2.8 : at - 2.8);
 /** From the first to the last spot along the line where somebody can stand just before it. Nothing free: as wide as the road. */
 export function across(free: (x: number, z: number) => boolean, way: Pick<Way, "axis" | "at" | "side">, from = -40, to = 45): [number, number] {
   let [a, b] = [Infinity, -Infinity];

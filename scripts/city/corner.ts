@@ -1072,7 +1072,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
       town.hurry = waits;
     }
     const shut = town.on && me.z > MEET.coral.out - 1 ? atEnd(!!town.come[beyond] && town.there[beyond]?.() !== false, performance.now()) : "over";
-    if (shut !== "over" && leaves("coral", me.z)) (me.z = MEET.coral.out + 0.01), waited(round);
+    if (shut !== "over" && leaves("coral", me.z)) (me.z = MEET.coral.out + 0.01), (went = 0), waited(round);
     // (Against a wall his legs go no faster than he does.)
     me.speed = went;
     const y = groundY(me.x);
