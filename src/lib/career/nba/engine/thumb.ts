@@ -14,7 +14,11 @@ export class Thumb {
     readonly sim: HoopSim,
     readonly rng: Rng,
     readonly skill = 0.7,
+    /** The most times he calls for the ball in one possession, as a person would; left out, as often as ever. */
+    readonly calls = Infinity,
   ) {}
+  private asked = 0;
+  private trip = -1;
 
   /** Call before every game step. */
   press() {
@@ -65,7 +69,8 @@ export class Thumb {
       sim.stick(t, d > 1.2 ? dx / d : 0, d > 1.2 ? dy / d : 0);
       const open = sim.openness(me);
       const roll = this.rng.next();
-      if (open > 0.15 && rim < 27 && roll < 0.25) sim.call(t, CALLS.ball);
+      if (sim.trips !== this.trip) (this.trip = sim.trips), (this.asked = 0);
+      if (open > 0.15 && rim < 27 && roll < 0.25 && this.asked < this.calls) sim.call(t, CALLS.ball), this.asked++;
       else if (roll < 0.012 * this.skill && rim > 16) sim.call(t, CALLS.cut);
       else if (roll > 0.992 && me.pl.ht >= 80) sim.call(t, CALLS.pick);
       if (me.cut > 0) sim.stick(t, (CT.rimX - me.x) / (rim || 1), (CT.rimY - me.y) / (rim || 1));

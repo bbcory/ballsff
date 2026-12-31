@@ -113,6 +113,11 @@ export interface CollegeState {
   hurt: number;
   hurtWhat?: string;
   awards: string[];
+  /** Winning a place (win-job.ts): the rating points he has earned with the coaches, and whether the man ahead has been out. */
+  boost?: number;
+  /** Of those, the ones from mop-up nights (capped). */
+  earnedUp?: number;
+  opened?: true;
   lastRole: "starter" | "bench" | null;
   /** Games running in a role that isn't `lastRole` yet. */
   swap?: number;

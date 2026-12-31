@@ -16,10 +16,13 @@ import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
 import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, READ, reading, rushed, softness, takeBall, type ArcadeRules } from "./arcade";
+import { PACE, fedEnough, DENY, denies } from "./career";
+import { lateFoul } from "./late";
 import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, seenIt, type Fell } from "./plays";
 import { KEY, keyedCost, keying } from "./keyed";
 import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
+import { stopper, stops } from "./stopper";
 import { ownStep } from "./takeovers";
 import { deadBall, driveLeft, shotOver } from "./takeovers/defense";
 import { again, boardMore, boardUp, offHisShot, outlet, REB, tapAhead, upAgain } from "./takeovers/rebounding";
@@ -433,6 +436,8 @@ export interface SimOptions {
    * while he sits), the buttons only ever reach him, and substitutions on him are the coach's (`coach()`).
    */
   career?: CareerRules;
+  /** The end of a close game played as a coach would have it, by the computer's players (late.ts). New look, Career and Franchise. */
+  lateWise?: boolean;
   /**
    * The arcade game (arcade.ts): a short clock, a computer that attacks and shows what it is about to do, defense that
    * answers it, breaks, HEAT. Left out, nothing about it exists: the same seed plays the same game it always did.
@@ -652,6 +657,7 @@ export class HoopSim {
         e.man = d[k]?.i ?? -1;
         if (d[k]) d[k]!.man = e.i;
       });
+      stopper(this);
       if (this.game) {
         if (opts.start?.off === 1) this.flip(false);
         this.inbound();
@@ -765,6 +771,7 @@ export class HoopSim {
       e.man = d[k]?.i ?? -1;
       if (d[k]) d[k]!.man = e.i;
     });
+    stopper(this);
     this.phase = "live";
     this.deadT = 0;
     if (this.arc) this.arc.tell = null;
@@ -1122,11 +1129,12 @@ export class HoopSim {
     const dt = this.defTerm(e, r.spot);
     // Career: a defense keyed on the person's player makes his looks harder.
     const keyed = this.career && e.team === this.career.team && e.pl.id === this.career.id ? (this.arc && this.career.usual ? keyedCost(this.career.usual, this.attention(), open) : this.attention() * (this.career.key ?? RISE[this.career.level ?? "pro"].key)) : 0;
+    const stop = stops(this, e);
     // (`plays`: through men who are home it is a risk. An open lane, or a man left behind, costs nothing.)
     const home = this.arc && playing2(this) && !lob && r.spot === 0 && taking(this, e) !== "fin" ? crowd(this, e) * (r.kind === "dunk" ? PLAYS2.through : PLAYS2.through * 0.6) : 0;
     const his = hisDefense(this, e, r) + smothers(this, e);
-    const free = r.base - home + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed;
-    r.base = clamp(r.base - home + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed - hisDefense(this, e, r) - smothers(this, e), 0.01, 0.985);
+    const free = r.base - home + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed - stop;
+    r.base = clamp(r.base - home + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed - stop - hisDefense(this, e, r) - smothers(this, e), 0.01, 0.985);
     // (However good a stopper he is, a look is never worth nothing.)
     if (his > 0) r.base = Math.max(r.base, Math.min(free, 0.12));
     // (Park: what the gold makes of it, or nobody would know which shot is a good one.)
@@ -1134,7 +1142,7 @@ export class HoopSim {
       r.base = goldChance(this, e, shotRating(e.pl.a, r.spot, r.kind), r.kind, r.dist, r.three, conOf(open));
       return r;
     }
-    if (!lob) r.base = overHim(this, e, r, open, speed, dt - keyed - hisDefense(this, e, r) - smothers(this, e));
+    if (!lob) r.base = overHim(this, e, r, open, speed, dt - keyed - stop - hisDefense(this, e, r) - smothers(this, e));
     return r;
   }
 
@@ -1179,15 +1187,17 @@ export class HoopSim {
     const len = Math.hypot(dx, dy) || 1;
     let best = { p: 0, by: -1, at: 0 };
     const pas = fineOf(e.pl);
+    // Harder trial: a pass of his thrown past a man is picked more often (a clear lane is as safe as ever).
+    const tough = this.career?.tough && e === this.me() ? this.career.tough : 0;
     for (const d of this.ents) {
       if (d.side === e.side || d.stun > 0) continue;
       const u = clamp(((d.x - e.x) * dx + (d.y - e.y) * dy) / (len * len), 0, 1);
       // Near the passer's hands is his own defender's business (a strip, not a pick).
       if (u * len < 3) continue;
       const lane = Math.hypot(e.x + dx * u - d.x, e.y + dy * u - d.y);
-      const reach = 2.1 + (d.pl.a.stl - 60) * 0.035 + (d.pl.ht - 78) * 0.02 + this.bx(d.pl, "interceptor");
+      const reach = 2.1 + (d.pl.a.stl - 60) * 0.035 + (d.pl.ht - 78) * 0.02 + this.bx(d.pl, "interceptor") + tough;
       if (lane >= reach) continue;
-      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - (pas.pac + pas.vsn) / 2) * 0.0065 + len * 0.004) * (this.cover === "press" ? 1.6 : 1) * (1 - this.bx(e.pl, "needle")) * (this.sig(e.pl, "sig.maestro") ? 0.3 : 1) * (taking(this, e) === "ply" ? 0 : 1) * (outlet(this, e) ? REB.risk : 1), 0, 0.85);
+      const p = clamp((1 - lane / reach) * (0.2 + (d.pl.a.stl - (pas.pac + pas.vsn) / 2) * 0.0065 + len * 0.004) * (this.cover === "press" ? 1.6 : 1) * (1 - this.bx(e.pl, "needle")) * (this.sig(e.pl, "sig.maestro") ? 0.3 : 1) * (taking(this, e) === "ply" ? 0 : 1) * (outlet(this, e) ? REB.risk : 1) * (1 + 2 * tough), 0, 0.85);
       if (p > best.p) best = { p, by: d.i, at: u };
     }
     return best;
@@ -1245,6 +1255,10 @@ export class HoopSim {
     // (To a man who has cut for it or is out on the break, not to anybody who happens to be near the rim.)
     if (hard && t.cut <= 0 && !this.breaking()) return false;
     if (!this.beatHisMan(t) || this.openness(t) < (hard ? STUNT.free : -0.35)) return false;
+    // (The harder trial: nor over a big man the defense is denying.)
+    const tough = this.career?.tough && this.career.post && t === this.me() ? this.career.tough : 0;
+    if (tough && r < DENY.near && this.openness(t) < denies(tough)) return false;
+    if (tough && fedEnough(this.career!, t.st) && this.openness(t) < PACE.wide) return false;
     // And nobody else home to meet him there.
     return !this.ents.some((d) => d.side !== t.side && d.i !== t.man && d.stun <= 0 && d.late <= 0 && rimDist(d.x, d.y) < (hard ? 6 : this.arc ? 2.4 : 3.2));
   }
@@ -1846,7 +1860,7 @@ export class HoopSim {
     // Arcade: a jump timed right takes a piece out of any shot, and can send back one that was going in.
     const hand = this.arc && !isFt && !this.oop && !s.sure ? arcBlock(this, e, read.spot, s.kind === "dunk", s.t - seen) : null;
     const badges = this.career ? this.shotBadges(e, s, read, open) : 0;
-    const mine = this.career && !isFt && !s.auto && e.team === this.career.team && e.pl.id === this.career.id ? this.rise(s, tm.grade, open, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f)) : 0;
+    const mine = this.career && !isFt && !s.auto && e.team === this.career.team && e.pl.id === this.career.id ? this.rise(s, tm.grade, open, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), e) : 0;
     const extra = fed + hot + badges + mine + (this.opts.lift?.[e.team] ?? 0) - (isFt ? 0 : rushed(this, e) + shotOver(this, e));
     const chance = clamp(read.base + tm.delta + extra - (hand?.off ?? 0) - (s.kind === "jumper" ? tired(this, e) * FEEL.tired.shot : 0) - (isFt || s.kind === "dunk" ? 0 : walled(this, e)) + postGain(this, e, s.st), 0.005, 0.995);
     // GOLD IS IN. Beside it, the green edge; five on five and career keep what his night adds to a shot there.
@@ -2145,14 +2159,16 @@ export class HoopSim {
    * meet a dunk the way pros do, and a perfect release there should feel like one. It shrinks every step up: the same
    * release has to beat better defenders, and by the pros it is his rating that carries it.
    */
-  private rise(s: ShotState, grade: Grade, open: number, rating: number): number {
+  private rise(s: ShotState, grade: Grade, open: number, rating: number, e: Ent): number {
     const r = RISE[this.career!.level ?? "pro"];
     // Open, he gets all of it. With a hand in his face, a good part.
     const room = 1 - 0.45 * clamp(-open, 0, 1);
     // His rating decides how much of it he gets, at the rim the same as from three.
     const finish = clamp(0.6 + (rating - 60) * 0.018, 0.4, 1.2);
-    if (s.kind === "dunk") return r.dunk * finish;
-    if (s.kind === "layup") return (grade === "perfect" ? r.lay : grade === "good" ? r.lay * 0.7 : r.lay * 0.3) * room * finish;
+    // (The harder trial: a body between him and the rim takes most of that away at the rim. The window and the contest are as they are.)
+    const met = this.career!.tough && (s.kind === "dunk" || s.kind === "layup") ? this.career!.tough * Math.min(1, crowd(this, e)) : 0;
+    if (s.kind === "dunk") return r.dunk * finish * (1 - 0.8 * met) - 0.12 * met;
+    if (s.kind === "layup") return (grade === "perfect" ? r.lay : grade === "good" ? r.lay * 0.7 : r.lay * 0.3) * room * finish * (1 - 0.8 * met);
     // (It is a shooter's touch: a big man who can't shoot doesn't get one from here.)
     return (grade === "perfect" ? r.perfect : grade === "good" ? r.good : 0) * room * clamp(0.4 + (rating - 55) * 0.024, 0.3, 1.1);
   }
@@ -2371,6 +2387,7 @@ export class HoopSim {
       else if (t < 0.15) this.spent = false;
     }
     if (this.arc) arcStep(this);
+    if (this.opts.lateWise) lateFoul(this);
     if (this.arc?.dive) dived(this);
   }
 
@@ -2468,6 +2485,7 @@ export class HoopSim {
       e.man = d[k]?.i ?? -1;
       if (d[k]) d[k]!.man = e.i;
     });
+    stopper(this);
     this.ctrl[0] = out.to;
     // Whoever he had when it went in is still his.
     this.ctrl[1] = this.human[1] ? (this.ents[was]?.side === 1 ? was : this.ents[out.to]!.man) : -1;
@@ -2573,6 +2591,7 @@ export class HoopSim {
       }
       if (mine !== null && (!this.stops || this.stops.open)) this.coachSub(t, mine);
     }
+    stopper(this);
   }
 
   /** Career: do what the coach asked with him. In: he takes the place of the teammate nearest his size. Out: the freshest man his size comes on. */
@@ -3176,7 +3195,7 @@ export class HoopSim {
   }
 
   /** A foul on `by` against `on`: `shots` free throws (0 = on the floor: free throws only in the bonus). */
-  whistle(on: Ent, by: Ent, shots: number) {
+  whistle(on: Ent, by: Ent, shots: number, /** On purpose: it stops the clock, bump or not. */ meant = false) {
     if (this.phase === "dead") return;
     by.st.pf++;
     this.fouls[by.side]++;
@@ -3184,7 +3203,7 @@ export class HoopSim {
     const n = shots || (bonus && !flowing(this) && !this.park ? 2 : 0);
     this.events.push({ k: "foul", n: this.n, on: on.i, by: by.i, shots: n });
     if (!n && this.stops && (by.st.pf >= (this.career?.foulOut ?? 6) || this.stops.looking(this))) return stopFor(this, "foul", this.offTeam);
-    if (!n && flowing(this)) {
+    if (!n && flowing(this) && !meant) {
       // A bump on the floor: play on. He is behind the play, and they have a little more time.
       by.stun = Math.max(by.stun, 26);
       this.clock = Math.max(this.clock, this.shotClock(true));
