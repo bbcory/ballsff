@@ -9,7 +9,7 @@
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 
 /**
- * Counted Dec 31, 2026 (return-hand-search.ts, 4,000 each). Punts are as asked for. On kickoffs they come in two waves: in one alone everybody met him about
+ * Counted Dec 31, 2026 (return-hand-search.ts, 4,000 each). Punts are as asked for. OPEN on kickoffs: the right side is worth 5 to 7 yards (asked: 8 to 10), and an ordinary thumb goes all the way 1 in 100 times (asked: 1 in 200). On kickoffs they come in two waves: in one alone everybody met him about
  * 22 yards out, whichever side he took, and the lane was worth two yards.
  */
 export const RETURN_HAND = { on: false };
@@ -31,19 +31,19 @@ export interface Thumb { x: number; y: number; juke?: -1 | 1 | undefined }
 export const RUN = {
   /** Yards a second at 88, and what a point of speed is worth. */
   top: 8.9, perSpd: 0.035, accel: 15,
-  cover: { ko: 7.4, punt: 8.04 }, last: 7.86,
+  cover: { ko: 8.86, punt: 9 }, last: 8.05,
   /** How far off the first wave is, and how far behind it the one who stays back. */
-  wall: { ko: 22, punt: 7.25 }, behind: 21.2,
+  wall: { ko: 22, punt: 8.1 }, behind: 18.2,
   /** Kickoffs: how far behind the first wave the second one stands (three men, staggered), and how much nearer the ones in front of the wrong side have come. */
-  second: 11, early: 5,
+  second: 15.9, early: 8.65,
   /** When the lane begins to open, how long that takes, how long it stays, and how wide it is. */
-  lane: { from: { ko: 0.31, punt: 0.1 }, takes: 0.6, stays: 1.6, wide: 5.26 },
+  lane: { from: { ko: 0.46, punt: 0.18 }, takes: 0.6, stays: 3.48, wide: 5.49 },
   /** How long a block holds: at the lane, in front of the other side where they come free (the wrong way to go), and everywhere else (from, and up to so much more). */
-  holds: { lane: [2.75, 0.9], half: [0.69, 0.9], other: [0.32, 0.9] },
+  holds: { lane: [3.13, 0.9], half: [0.6, 0.9], other: [1.09, 0.9] },
   /** A hand on him this near; and the part of those he runs through. */
-  reach: 1.05, slips: 0.03,
+  reach: 0.86, slips: 0.11,
   /** A swipe works on a man this far off. It costs him some of his pace, and the next one is this long away. */
-  juke: { near: 1.2, far: 3.8, keeps: 0.8, rest: 0.6, fools: 0.59, out: 1.58 },
+  juke: { near: 1.2, far: 3.8, keeps: 0.92, rest: 0.6, fools: 0.56, out: 1.66 },
 } as const;
 
 const W = 40, DT = 1 / 60, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
