@@ -52,6 +52,7 @@ it("who starts by the end", { timeout: 1_500_000 }, () => {
         (last = collegeRole(s.world as A, s.player).starter), (lastWk = c.wk), (lastYr = c.yr);
         const todos = k.world.now(s.world, s.player).todos as A[], todo = todos.find((t) => t.kind === "game") ?? todos[0];
         if (!todo) break;
+        console.log("DO " + JSON.stringify([c.s, c.wk, todo.id, todo.kind, todo.title, todo.options?.[0]?.id, todo.options?.[0]?.label]));
         try { s = todo.kind === "game" ? simGame(k, s, todo.id, { show: true, earn: true }).save : act(k, s, todo.id, todo.options?.length ? { option: todo.options[0].id } : { score: 65 }, { show: true }).save; } catch (e) { console.log("ERR", todo.id, String(e).slice(0, 120)); break; }
       }
       const c = (s.world as A).col, end = c ? collegeRole(s.world as A, s.player) : null;
