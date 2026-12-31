@@ -5,6 +5,7 @@
 import { mvpLine } from "@/lib/rebuild/mvp-line";
 import type { Card as PickCardData } from "../pick-card";
 import { MvpCards } from "../mvp-card";
+import { lotteryLine } from "@/lib/rebuild/lottery-line";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { portionsOf, whole } from "@/lib/rebuild/portions";
 import { useEffect, useMemo, useState } from "react";
@@ -25,7 +26,7 @@ import { faceUrl, NbBadge, NbCta, NbFace, NbLink, NbRow, NbSection, ps } from ".
 import type { HomeProps } from "./nba-home";
 import { levels, ROSTER_MAX, seasonText, TWO_WAY_SLOTS, ZONE_NAME, zoneOf } from "@/lib/rebuild/nba/cba";
 import { potText, TRAIT_LABEL, traitRead } from "@/lib/rebuild/nba/dev";
-import { boardChoice, draftDone, draftSlots, makePick, simDraft, slotNow } from "@/lib/rebuild/nba/draft";
+import { prospects, boardChoice, draftDone, draftSlots, makePick, simDraft, slotNow } from "@/lib/rebuild/nba/draft";
 import { jobWord, takeJob } from "@/lib/rebuild/nba/people";
 import { answerSheet, faDay, optionCalls, talkState, type OptionCall } from "@/lib/rebuild/nba/market";
 import { payroll, waive, waiveCost } from "@/lib/rebuild/nba/office";
@@ -302,6 +303,12 @@ function LotteryNight({ save, update, openPlayer }: HomeProps) {
           </button>
           <Ghost onClick={finish}>Just show me</Ghost>
         </div>
+      )}
+      {arcadeOn() && done && me && (
+        <MvpCards
+          store={`bb-lottery-card:${save.slot}:${save.seed}:${save.season}`}
+          cards={[{ tag: "Draft lottery", colors: save.teams[save.team]!, name: `${save.teams[save.team]!.city} ${save.teams[save.team]!.n}`, sub: "", line: lotteryLine(me.pick, me.before, prospects(save).sort((a, b) => a.pr!.rk - b.pr!.rk)[0]?.n), go: "On to the draft", face: <span className="font-display text-[7rem] leading-none">{me.pick}</span> }]}
+        />
       )}
       {(on || done) && (
         <ul className="mt-3 space-y-1">
