@@ -804,7 +804,10 @@ export class NGameSim {
         const f = this.eligible(d, this.pickBy(d, (e) => e.foulW));
         d.st[f]![S_PF]!++;
         d.tf++;
-        this.left -= 2 + rng.next() * 3;
+        // (The clock runs until the foul: the ten on the floor are on it.)
+        const burn = 2 + rng.next() * 3;
+        this.onFloor(Math.min(burn, this.left));
+        this.left -= burn;
         this.ev({ k: "foul", s: (1 - os) as 0 | 1, p: f });
         const ok = this.freeThrows(o, d, who, 2, os);
         if (!ok) this.rebound(o, d, os, 0.06);
@@ -831,15 +834,22 @@ export class NGameSim {
     this.clock(Math.min(used, this.left));
   }
 
-  private clock(used: number) {
+  /** Seconds that went by with these ten on the floor. */
+  private onFloor(used: number) {
     for (const s of this.sides) {
       for (const i of s.on) {
         s.st[i]![S_SEC]! += used;
         s.stint[i]! += used;
       }
     }
+  }
+
+  private clock(used: number) {
+    this.onFloor(used);
     this.left -= used;
     if (this.left > 0.5) return;
+    // (Under half a second is the horn, and theirs too.)
+    if (this.left > 0) this.onFloor(this.left);
     // End of a period.
     const [h, a] = this.sides;
     this.ev({ k: "per", s: 0 });
@@ -865,6 +875,7 @@ export class NGameSim {
    * stats to the sides: sound the horn and go on to the next period (or end the game).
    */
   closePeriod() {
+    if (this.left > 0) this.onFloor(this.left);
     this.left = 0;
     this.clock(0);
   }
