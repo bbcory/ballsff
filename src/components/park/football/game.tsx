@@ -6,7 +6,6 @@
  * `LotFootball` is the part a page mounts (behind its own switch): it sets the Lot as the field, plays one team after another and
  * remembers who he has beaten (lib/park/football/lot/kept.ts).
  */
-import { arcadeOn } from "@/lib/rebuild/arcade";
 import { LoadingTip } from "@/components/rebuild/gameday/loading-tip";
 import { Repeat, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

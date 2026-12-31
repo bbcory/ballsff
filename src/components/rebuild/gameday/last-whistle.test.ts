@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import type { Fellow } from "./after";
-import { decided, gather, lastPlans, SEEN, seenFor, type LastWhistle } from "./last-whistle";
+import { decided, gather, atLens, lastPlans, SEEN, seenFor, type LastWhistle } from "./last-whistle";
 
 const field = (seed: number): Fellow[] => {
   const r = makeRng(seed);
@@ -37,6 +37,10 @@ describe("the last whistle", () => {
         }
         for (const m of men.filter((x) => x.side === "o" && x !== hero).slice(0, 4)) expect(ways.has(m.id)).toBe(true);
       }
+  });
+  it("the Lot: a beaten man within three yards of the lens isn't drawn, a winner always is", () => {
+    const lens = { x: 0, z: 0 };
+    expect([atLens(true, { x: 2, z: 2 }, lens), atLens(true, { x: 2.2, z: 2.2 }, lens), atLens(false, { x: 1, z: 0 }, lens)]).toEqual([true, false, false]);
   });
   it("lost: those who shake hands are one of each, and he himself has nobody in his arms", () => {
     for (let seed = 1; seed <= 40; seed++) {

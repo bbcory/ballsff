@@ -39,6 +39,9 @@ const FAR = 6;
 const CLEAR = 3;
 const inside = (x: number) => Math.max(1.4, Math.min(51.9, x));
 
+/** One of the beaten this near to the lens (yards, over the ground) would be nothing but a face: he isn't drawn. */
+const LENS = 3;
+export const atLens = (beaten: boolean, man: { x: number; z: number }, lens: { x: number; z: number }) => beaten && Math.hypot(man.x - lens.x, man.z - lens.z) < LENS;
 const LEFT = 8.5;
 /** Where one of the beaten gets out: far enough off, not toward the camera, not through the man they all run to, and clear of the ways of those who run. */
 function clearWay(m: { x: number; y: number }, hero: { x: number; y: number }, runs: readonly { from: { x: number; y: number }; to: { x: number; y: number } }[], round: (a: number, r: number) => { x: number; y: number }): { x: number; y: number } {

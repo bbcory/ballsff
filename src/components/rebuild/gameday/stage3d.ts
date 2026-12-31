@@ -41,7 +41,7 @@ import { GivesWay, lungeBeside } from "./gives-way";
 import { type Held, ring, spread } from "./ring";
 import { getUp, type GetUp, HARD, beatenBy, bringDown, DANCE, AFTER_HIM, CLOSE_UP, danceOf, DIVES, ELBOW_ROOM, EYES, gangDown, goesOn, GOT_HIM, HELPS, keepIn, LIES, lotBeaten, lotDown, LUNGES, MISSED, onHisWay, OUT_OF_THE_AIR, outOfTheWay, shortOf, SLIDES, toSide, UP_FROM } from "./run-after";
 import { BOARD, KICK_TALK } from "@/lib/rebuild/play/kick-lines";
-import { lastPlans, type LastWhistle, type Two } from "./last-whistle";
+import { atLens, lastPlans, type LastWhistle, type Two } from "./last-whistle";
 import { flatOf, flatWay, freeArm, moveLook, RunOne, RUNS_FLAT, struts, STRUTS } from "./run-one";
 import type { RunMove } from "@/lib/rebuild/play/air-practice";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
@@ -3526,6 +3526,17 @@ export class Stage {
       r.root.visible = r.shadow.visible = !hide && !front && !big;
     }
   }
+  private lensOff = false;
+  /** The Lot's end: whoever lost and comes within three yards of the lens isn't drawn. */
+  private offTheLens(sim: PlaySim) {
+    const end = this.ended?.clear ? this.ended : null;
+    if (!end && !this.lensOff) return;
+    this.lensOff = !!end;
+    for (const e of sim.ents) {
+      const r = this.rigs.get(e.id);
+      if (r) r.root.visible = r.shadow.visible = !end || !atLens(e.side !== end.won, r.root.position, this.camera.position);
+    }
+  }
   private laneLight: LaneLight | null = null;
   private markedOf: PlaySim | null = null;
   /** The runner's takeovers, each its own picture (take-marks.ts). Made for the first one that has one. */
@@ -6674,7 +6685,7 @@ export class Stage {
     if (!this.ready && sim.ents.length) startStep(0.4 + 0.3 * (1 - this.toMake.length / sim.ents.length));
     this.fieldGroup.position.z = sim.o.los;
     const onD = o.side === "d";
-    this.hype = Math.max(0, this.hype - dt * 0.35);
+    this.hype = o.ovation ? Math.min(1, this.hype + dt * 1.6) : Math.max(0, this.hype - dt * 0.35);
     if (this.arena) (this.arena.focus = this.cam.fy + this.cam.side * 6 + sim.o.los), (this.arena.across = (this.cam.fx - HALF) * 0.6);
     this.stadium.tick(o.clock, this.hype);
     // The floodlight (and its shadows) follows the play.
@@ -7358,6 +7369,7 @@ export class Stage {
     // page stood still. So it is built off the frame, and what isn't built yet is not drawn: see aheadOf().
     // (Hems, sleeves and long hair: when everybody is where this picture has him.)
     if (this.lags) for (const r of this.rigs.values()) r.sways(dt, cut);
+    this.offTheLens(sim);
     const late = this.ahead && arcadeFootball() ? this.aheadOf(sim) : this.late;
     // (Nothing more is asked of the chip while the first picture is on its way through it.)
     this.blank = !late || this.settling;
