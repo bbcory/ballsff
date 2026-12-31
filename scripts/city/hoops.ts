@@ -265,7 +265,13 @@ async function ready(id: Id | "coral" | null) {
   const t = performance.now();
   /** The longest pieces of it (ms), for STATS. */
   const pieces: [string, number][] = [];
-  const rest = fitted((ms) => void pieces.push([new Error().stack?.split("\n")[3]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "", Math.round(ms)]));
+  // (In the log: when a street is begun and when it stands; with ?pieces=1 also every piece, with where it came from and its time.)
+  console.log("street begun", id);
+  const rest = fitted((ms) => {
+    const from = new Error().stack?.split("\n")[3]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "";
+    pieces.push([from, Math.round(ms)]);
+    if (q.has("pieces")) console.log("piece", pieces.length, id, from, Math.round(ms), "ms, at", Math.round(performance.now() - t));
+  });
   try {
     if (id === "coral") {
       await town.coral?.build(rest);
@@ -275,6 +281,7 @@ async function ready(id: Id | "coral" | null) {
     } else await other(id, rest, pieces);
     nextId = id;
     if (id === "coral") unbuilt = false;
+    console.log("street stands", id, Math.round(performance.now() - t), "ms,", pieces.length, "pieces");
   } catch (e) {
     failed = performance.now();
     console.error("a street was not built", id, e);
