@@ -58,7 +58,7 @@ export function ProspectRow({ p, save, onOpen, right, rank, need, flag }: { p: P
             {flag}
           </span>
           <span className="ps-wrap block truncate text-xs text-muted-foreground">
-            {p.col} · potential {potRangeText(p)}
+            {p.col} · potential <span className="ps-whole">{potRangeText(p)}</span>
             {p.pr?.comb ? ` · ${p.pr.comb.f.toFixed(2)} forty` : ""}
           </span>
           {(f.ww || f.med || f.red) && (

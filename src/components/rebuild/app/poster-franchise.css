@@ -164,3 +164,10 @@ html[data-poster] :is(.rx-shell, .rx-sheet) .justify-between:has(> .truncate.tex
 /* The names under the men on the court may be wider than the man; on the smallest phones those and the ones on the field are a step smaller, so neighbours don't run together. */
 html[data-poster] .rx-shell button.absolute > span.truncate.font-semibold { width: max-content; max-width: 6.4rem; }
 @media (max-width: 359px) { html[data-poster] .rx-shell .ps-field b { font-size: .8125rem; letter-spacing: 0; } html[data-poster] .rx-shell button.absolute > span.truncate.font-semibold { font-size: .625rem; letter-spacing: -.02em; padding-inline: 1px; } }
+
+/* The cap ladder's lines: room for "Apron 2 $222M". */
+html[data-poster] .rx-shell .relative.ml-\[4\.6rem\] { margin-left: 5.2rem; }
+html[data-poster] .rx-shell .absolute.-left-\[4\.6rem\] { left: -5.2rem; width: 4.9rem; }
+
+/* A range like "C+–A+" never breaks in the middle. */
+html[data-poster] :is(.rx-shell, .rx-sheet) .ps-whole { white-space: nowrap; }

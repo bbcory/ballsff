@@ -829,7 +829,7 @@ function ProspectLine({ p, onOpen, right }: { p: Player; onOpen: () => void; rig
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{p.n}</span>
         <span className="block truncate text-xs text-muted-foreground">
-          {p.col} · potential {potRangeText(p)}
+          {p.col} · potential <span className="ps-whole">{potRangeText(p)}</span>
         </span>
       </span>
       {right}
@@ -1224,7 +1224,7 @@ function UdfaCard({ save, update, openPlayer }: Props) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{p.n}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {p.col} · board #{p.pr?.rk} · potential {potRangeText(p)}
+                    {p.col} · board #{p.pr?.rk} · potential <span className="ps-whole">{potRangeText(p)}</span>
                   </span>
                 </span>
                 <span className="text-right text-[10px] leading-tight text-muted-foreground">

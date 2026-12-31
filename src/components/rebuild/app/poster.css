@@ -97,6 +97,9 @@ html[data-poster] .rx-shell .rx-head > div { height: auto; min-height: 3.4rem; p
 html[data-poster] .rx-shell .rx-head .truncate { overflow: visible; white-space: normal; }
 html[data-poster] .rx-shell .rx-head [data-long] { font-size: 1.3rem; line-height: .95; }
 
+/* The smallest phones: three choices with "Computer" among them stay inside the pill row. */
+@media (max-width: 359px) { html[data-poster] .rx-hub .rx-play-foot .rx-pills button { padding-inline: 0; letter-spacing: -.02em; } }
+
 /* Bottom bar. */
 html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav { background: linear-gradient(transparent, color-mix(in srgb, var(--ps-page) 90%, transparent) 45%, var(--ps-page) 80%); }
 html[data-poster] :is(.rx-hub, .rx-shell) .rx-nav-bar { border: 3px solid var(--ps-line); background: var(--ps-paper); box-shadow: var(--ps-shadow); }
