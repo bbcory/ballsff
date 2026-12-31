@@ -27,7 +27,7 @@ import { f1Points, golfCutRule, golfLeaderLine, nascarBehind, nascarFinishPoints
 import { englishSportsUrl } from "./sports-language";
 import { settleBoard } from "./event-feed-health";
 import { durableEvent } from "./event-snapshots.server";
-import { easternYear, seasonBegun } from "./season-turn";
+import { easternYear, keepFinished, offSeason } from "./season-turn";
 
 export type EventSport = "nascar" | "f1" | "golf" | "tennis";
 
@@ -131,7 +131,7 @@ async function nascarSchedule(series: number, year: number) {
 async function nascarSeasons(series: number): Promise<{ year: number; races: any[] }> {
   const year = easternYear();
   const next = await nascarSchedule(series, year);
-  if (seasonBegun(next.map((r) => easternIso(r.race_date ?? r.date_scheduled)))) return { year, races: next };
+  if (!keepFinished(next.map((r) => easternIso(r.race_date ?? r.date_scheduled)))) return { year, races: next };
   return { year: year - 1, races: [...(await nascarSchedule(series, year - 1)), ...next] };
 }
 
@@ -454,7 +454,7 @@ async function f1Board(): Promise<EventCard[]> {
   const season = (y: number) => cached(`f1:meetings:${y}`, 30 * 60_000, () => json<any[]>(`${OPENF1}/meetings?year=${y}`));
   let meetings = await season(year);
   // Until the new season's first weekend the finished one stays, with the new calendar after it.
-  if (!seasonBegun((meetings ?? []).filter((m) => !/testing/i.test(m.meeting_name ?? "")).map((m) => m.date_start))) {
+  if (keepFinished((meetings ?? []).filter((m) => !/testing/i.test(m.meeting_name ?? "")).map((m) => m.date_start))) {
     const last = await season(year - 1);
     if (last?.length) meetings = [...last, ...(meetings ?? [])];
   }
@@ -816,7 +816,7 @@ async function f1Standings(): Promise<EventStandings> {
   ]);
   let dl = d?.MRData?.StandingsTable?.StandingsLists?.[0];
   let cl = c?.MRData?.StandingsTable?.StandingsLists?.[0];
-  if (!dl) {
+  if (!dl && offSeason()) {
     // "current" has moved to a season with no race yet: the finished table stays.
     const last = easternYear() - 1;
     const [ld, lc] = await Promise.all([

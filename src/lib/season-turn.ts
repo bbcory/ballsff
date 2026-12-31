@@ -25,7 +25,10 @@ export function honorYear(sport: SportKey, now = new Date()): number {
 /** The calendar year on Eastern time: the year whose racing schedule is the newest one. */
 export const easternYear = (now = new Date()): number => eastern(now).year;
 
-/** Has a season with these start times begun? Until it has, the finished one stays on show. */
-export function seasonBegun(starts: Array<string | undefined>, now = Date.now()): boolean {
-  return starts.some((s) => !!s && Date.parse(s) <= now);
+/** January to March on Eastern time: the only months a finished racing season is shown again. Later, an empty answer from a source is just that. */
+export const offSeason = (now = new Date()): boolean => eastern(now).month <= 3;
+
+/** Should the finished season stay on show? Only in the off season, and only until one of the new starts has passed. */
+export function keepFinished(starts: Array<string | undefined>, now = Date.now()): boolean {
+  return offSeason(new Date(now)) && !starts.some((s) => !!s && Date.parse(s) <= now);
 }
