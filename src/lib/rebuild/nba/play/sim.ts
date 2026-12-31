@@ -2598,6 +2598,10 @@ export class HoopSim {
     if (this.park) parkIn(this);
   }
 
+  /** The game itself is over, not only a stretch of a longer one (franchise, career): those end at every quarter's horn, and say "final" too. */
+  get over(): boolean {
+    return this.phase === "final" && (!this.opts.start || !!this.opts.whole || !!this.park || (this.q >= 4 && this.score[0] !== this.score[1]));
+  }
   private endPeriod() {
     this.events.push({ k: "period", n: this.n, q: this.q });
     // A stretch of a longer game stops at the horn, whatever the score.

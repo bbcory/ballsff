@@ -960,7 +960,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         say({ id: ev.n, text: `${arcadeOn() && ev.why ? FOUL_WHY[ev.why] : "FOUL"} · ${surname(s.ents[ev.by]!.pl.n)}${ev.shots ? ` · ${ev.shots} ${ev.shots === 1 ? "shot" : "shots"}` : ""}`, good: !(sideRef.current === 1), high: arcadeOn() && ev.shots > 0 });
       } else if (ev.k === "ft") {
         say({ id: ev.n, text: ev.made ? "GOOD" : "MISSED", good: ev.made !== (sideRef.current === 1) });
-      } else if (ev.k === "period" && !(arcadeOn() && s.phase === "final")) { // (no banner over the winners at the last horn)
+      } else if (ev.k === "period" && !(arcadeOn() && s.over)) { // (no banner over the winners at the last horn; a quarter of a franchise or career game is not that)
         // Arcade, a game one plays by hand: halftime has its card. Never between two phones (the other one plays on), and career has its own.
         const o = onlineRef.current;
         if (arcadeOn() && ev.q === 2 && s.game && (!o || (o.alone && !o.career))) {
@@ -1600,7 +1600,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {/* How the trip ended. */}
         {word && (
           <div key={word.id} className={`pointer-events-none absolute inset-x-0 ${arcade && online?.career ? "top-[10px] pl-[66%] pr-2 text-right" : `${word.high ? "top-[21%]" : "top-[30%]"} text-center`}`}>
-            <span style={{ ...standing(word.text), ...fitted(arcade, word.text) }} className={`nbp-pop inline-block whitespace-nowrap font-display ${arcade && online?.career ? "text-xl" : "text-5xl"} leading-none drop-shadow ${word.good ? "text-success" : "text-foreground"}`}>{word.text}</span>
+            <span style={{ ...standing(word.text), ...fitted(arcade, word.text) }} className={`nbp-pop inline-block ${arcade ? "whitespace-nowrap " : ""}font-display ${arcade && online?.career ? "text-xl" : "text-5xl"} leading-none drop-shadow ${word.good ? "text-success" : "text-foreground"}`}>{word.text}</span>
           </div>
         )}
 

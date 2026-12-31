@@ -1393,7 +1393,7 @@ export class Court3D {
       show: this.arena && sim.game && !sim.opts.start && sim.n < 170 ? 1 - smooth((sim.n - 95) / 75) : 0,
       late: sim.game && sim.phase !== "final" && sim.q >= 4 && sim.gclock < 7200,
       // (Lost at home: the building falls silent.)
-      hush: sim.phase === "ft" || (sim.phase === "final" && sim.score[1] > sim.score[0] && !this.park(sim)),
+      hush: sim.phase === "ft" || (sim.over && sim.score[1] > sim.score[0] && !this.park(sim)),
       wag: CROWD_SAYS.wave && sim.phase === "ft" && !!sim.ft && sim.ents[sim.ft.e]?.team === 1,
       run: !!on && sim.phase === "live" && on.y < 62 && on.y > 14 && on.vy < -13 && ahead <= 2,
       // Park: the ball must be taken back past the arc before this team may score, so the arc lights up.
@@ -2653,7 +2653,7 @@ export class Court3D {
       if (arcadeMoves() && ev.shots === 1) this.rigs[ev.on]?.act("slam", undefined, undefined, ev.n);
       this.shared(sim, ev.on, ev.n, 0.5);
     } else if (ev.k === "ft") this.shared(sim, ev.e, ev.n, 0.35);
-    else if (ev.k === "final" && arcadeMoves()) {
+    else if (ev.k === "final" && arcadeMoves() && sim.over) {
       const won = sim.score[0] > sim.score[1] ? 0 : 1;
       const f = sim.final();
       const hero = [...(won === 0 ? f.hl : f.al)].sort((x, y) => y.pts - x.pts)[0]?.id ?? "";
