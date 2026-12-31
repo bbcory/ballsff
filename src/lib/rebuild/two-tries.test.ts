@@ -44,18 +44,19 @@ describe("two-point tries", () => {
         const w = s.game.waiting, was = s.game.score[me]!, foe = s.game.score[1 - me]!;
         if (w.kind === "two") {
           const go = (seen.kick + seen.go) % 2 === 0;
+          const from = s.game.plays.length;
           answerCall(s0, s, go ? "go" : "kick");
-          if (!go) { seen.kick++; expect(s.game.score[me]! - was).toBeLessThanOrEqual(1); continue; }
+          if (!go) { seen.kick++; expect(s.game.plays[from]!.k).toMatch(/^xpx?$/); expect(s.game.plays[from]!.s![me] - was).toBe(s.game.plays[from]!.k === "xp" ? 1 : 0); continue; }
           seen.go++;
           expect([s.game.waiting?.kind, s.game.waiting?.two, s.game.waiting?.yl, s.game.waiting?.togo]).toEqual(["off", true, 95, 5]);
           expect(at(startCall(structuredClone(s0), "jumpoff")!.game)).toEqual(at(s.game));
           const good = seen.go % 3 !== 0, yds = s.game.team[me].yds, k = s.game.plays.length;
           answerCall(s0, s, played(good));
-          expect(s.game.team[me].yds === yds || s.game.plays.slice(k).some((p) => p.o === me && ["run", "pass", "sack"].includes(p.k))).toBe(true);
+          expect(s.game.team[me].yds === yds || s.game.plays.slice(k).some((p) => p.o === me && ["run", "pass", "sack", "scr", "kneel"].includes(p.k))).toBe(true);
           expect(s.game.plays[k]!.k).toBe(good ? "two" : "twox");
           good ? seen.good++ : seen.bad++;
-          // (Up to his next question a safety of theirs may have come: only when nothing else scored.)
-          if (s.game.q === w.q && !s.game.plays.slice(k + 1).some((p) => p.k === "safety" || p.td)) expect(s.game.score[me]! - was).toBe(good ? 2 : 0);
+          // (The score written down with the try: up to his next question others may have scored.)
+          expect(s.game.plays[k]!.s![me] - was).toBe(good ? 2 : 0);
           void foe;
           continue;
         }
