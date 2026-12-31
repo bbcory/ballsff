@@ -19,6 +19,7 @@ const Mark = ({ children }: { children: string }) => <span aria-hidden className
 function SwipeHint() {
   return (
     <div className="pointer-events-none jp-glass animate-in fade-in rounded-2xl px-3 py-2 font-display text-[13px] uppercase leading-[1.35] text-foreground duration-200">
+      <div className="font-sans text-[11px] font-bold normal-case opacity-80">Swipe on this side</div>
       <div>↔ Juke · ↑ Hurdle · ↓ Brakes</div>
       <div>⟳ Spin · ● Tap: power</div>
     </div>

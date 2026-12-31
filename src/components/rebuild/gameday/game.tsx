@@ -424,10 +424,10 @@ export function JumpInGame({
   const sims = (
     <>
       <button type="button" onClick={() => answer(null, null)}>
-        Sim play
+        {arcade ? "Skip play" : "Sim play"}
       </button>
       <button type="button" onClick={() => answer(null, null, true)}>
-        Sim drive
+        {arcade ? "Skip drive" : "Sim drive"}
       </button>
     </>
   );

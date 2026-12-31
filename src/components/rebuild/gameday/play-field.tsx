@@ -1579,7 +1579,7 @@ export function PlayField({
           <span className="h-full border-r-2 border-dashed border-foreground/40" />
           <span />
           <span className="absolute left-1/4 top-[58%] -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">This side moves you</span>
-          <span className="absolute left-3/4 top-[58%] -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">Pull back here to throw</span>
+          <span className="absolute left-3/4 top-[58%] -translate-x-1/2 rounded-full bg-background/85 px-4 py-2 text-[15px] font-semibold text-foreground">{arc ? "Pull back here, let go to throw" : "Pull back here to throw"}</span>
         </div>
       )}
       {coach && !halves && !career && !(arc && swipes && coach === "run") && !locked && (phase === "live" || phase === "run") && (
