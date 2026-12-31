@@ -83,6 +83,11 @@ export function strengthGuess(pl: Pick<PPlayer, "ht" | "wt" | "a">): number {
 
 
 /** A game where a person plays one player (sim.ts `SimOptions.career`). */
+/**
+ * The harder trial (CareerRules `tough`): how free a big man has to be for a pass inside `near` feet of the rim, and after `cap` points by
+ * hand in one game, how free he has to be anywhere before anybody forces it to him. (Loose numbers: the counts try others.)
+ */
+export const FEED = { near: 10, room: 0.1, cap: 10, hot: 0.4 };
 export interface CareerRules {
   /** His team (0 home, 1 away) and his id on its roster. */
   team: 0 | 1;

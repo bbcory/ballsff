@@ -11,6 +11,7 @@ import { proAsk } from "../world/pro";
 import { asLeague, overall } from "../world/ratings";
 import { rosterOf } from "@/lib/rebuild/nba/save";
 import { CareerGame, HARDER } from "./game";
+import { FEED } from "@/lib/rebuild/nba/play/career";
 import { Thumb } from "./thumb";
 type A = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const E = process.env, GAMES = Number(E["GAMES"] ?? 12), RATE = (E["RATE"] ?? "60,75,90").split(",").map(Number), WHO = (E["WHO"] ?? "C").split(","), FOES = (E["FOES"] ?? "weak,middle,strong").split(","), LEVELS = (E["LEVELS"] ?? "hs,college,pro").split(",") as Level[], SKILL = Number(E["SKILL"] ?? 0.7);
@@ -24,8 +25,10 @@ const say = (...x: unknown[]) => { console.log(...x); if (E["OUT"]) appendFileSy
 const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length), top5 = (r: A[]) => mean(r.map((p) => asLeague(p).ovr).sort((a, b) => b - a).slice(0, 5));
 it("why the school center scores", () => {
   forceArcade(true);
-  const k = testKit(), s0 = begin(k, { pos: "C" as A, build: 1, up: 6 });
-  for (const rate of [74, 90]) for (const foe of ["weak", "middle", "strong"]) {
+  const k = testKit();
+  for (const pos of ["C", "PG"]) for (const [name, hard, cap, hot, room] of [["off", false, 10, 0.4, 0.1], ["cap10", true, 10, 0.4, 0.1], ["cap6", true, 6, 0.4, 0.1], ["cap6tight", true, 6, 0.8, 0.5]] as [string, boolean, number, number, number][]) for (const rate of [90]) for (const foe of ["weak", "middle", "strong"]) {
+    HARDER.on = hard; Object.assign(FEED, { cap, hot, room });
+    const s0 = begin(k, { pos: pos as A, build: 1, up: 6 }); let all = 0;
     const s = structuredClone(s0) as A, w = s.world, p = at(s.player, rate), by: Record<string, number[]> = {}, t: Record<string, number> = { pts: 0, ft: 0, sec: 0, putback: 0, lob: 0, catch: 0, self: 0, near: 0, crowd: 0, shots: 0, open: 0, orb: 0, dist: 0 };
     for (let g = 0; g < 12; g++) {
       const i = g % w.hs.games.length; w.hs.games[i].str = foe === "weak" ? 36 : foe === "strong" ? 64 : 50;
@@ -49,8 +52,9 @@ it("why the school center scores", () => {
         }
         const m = h.me(), line = (m?.st ?? {}) as Record<string, number>; t.pts! += line.pts ?? 0; t.sec! += line.sec ?? 0; game.settle();
       }
+      all += (game.result() as A).stats?.pts ?? 0;
     }
     const f = (x: number) => (x / 12).toFixed(1), q = (x: number) => (x / Math.max(1, t.shots!)).toFixed(2);
-    say(`WHY | ${overall(p)} | ${foe} | ${f(t.pts!)} pts in ${(t.sec! / 720).toFixed(1)} min | shots ${f(t.shots!)} ft ${f(t.ft!)} orb ${f(t.orb!)} | from: putback ${f(t.putback!)} lob ${f(t.lob!)} catch ${f(t.catch!)} self ${f(t.self!)} | nearest ${q(t.near!)} ft, within 6 ft ${q(t.crowd!)}, open ${q(t.open!)} | ${Object.entries(by).map(([a, [m, n]]) => `${a} ${f(m!)}/${f(n!)}`).join(" ")}`);
+    say(`WHY | ${pos} ${name} | game ${f(all)} pts | ${overall(p)} | ${foe} | ${f(t.pts!)} pts in ${(t.sec! / 720).toFixed(1)} min | shots ${f(t.shots!)} ft ${f(t.ft!)} orb ${f(t.orb!)} | from: putback ${f(t.putback!)} lob ${f(t.lob!)} catch ${f(t.catch!)} self ${f(t.self!)} | nearest ${q(t.near!)} ft, within 6 ft ${q(t.crowd!)}, open ${q(t.open!)} | ${Object.entries(by).map(([a, [m, n]]) => `${a} ${f(m!)}/${f(n!)}`).join(" ")}`);
   }
 }, 2_400_000);

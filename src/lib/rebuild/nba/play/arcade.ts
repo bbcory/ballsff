@@ -19,7 +19,7 @@ import { picker, swatter } from "./ratings";
 import { holdsOn } from "./rim";
 import { feeds, FULL, taking } from "./takeover";
 import { clamp, CT, isThree, rimDist } from "./court";
-import { fineOf } from "./career";
+import { FEED, fineOf } from "./career";
 import { CALL_FOR, pickSide, worth } from "./ai";
 import type { Out } from "./flow";
 import { chasing, cpuGlass, dive, diveable, STUNT, stunting, chaseOdds, type Stunt } from "./stunts";
@@ -1044,6 +1044,13 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
   // (His takeover is on: everybody knows who gets it, without being asked. Not straight back again, though.)
   const his = feeds(sim, mate) && h.from !== mate!.i;
   const calling = !!mate && (his || sim.n - sim.asked.ball < CALL_FOR);
+  // (The harder trial: how open he has to be before anybody forces it to him. A big man fronted inside, or anybody who has had his points.)
+  let free = -9;
+  if (mate && sim.career!.tough && !his) {
+    if ((sim.career!.hot?.[0] ?? 0) + (mate.st?.pts ?? 0) >= FEED.cap) free = FEED.hot;
+    else if (sim.career!.post && rimDist(mate.x, mate.y) < FEED.near) free = FEED.room;
+  }
+  const shut = free > -9 && sim.openness(mate!) < free;
   /** The man a person guards: he should see the ball. */
   const guarded = sim.human[1] ? (sim.ents[sim.ents[sim.ctrl[1]]?.man ?? -1] ?? null) : null;
   const best = (extra: number): [Ent | null, number] => {
@@ -1051,7 +1058,7 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     let top = -1;
     for (const m of sim.side(side)) {
       if (m === h) continue;
-      const w = wanted(m) + (m === mate ? 0.12 + sim.cred * 0.003 + (calling ? 0.3 : 0) : 0) + (m === guarded ? extra * (1 - a.wary[h.team]) - (a.rules.thief === 2 ? thief(sim, h.team) * 0.6 : 0) : 0);
+      const w = wanted(m) + (m === mate && !shut ? 0.12 + sim.cred * 0.003 + (calling ? 0.3 : 0) : 0) + (m === guarded ? extra * (1 - a.wary[h.team]) - (a.rules.thief === 2 ? thief(sim, h.team) * 0.6 : 0) : 0);
       if (w > top) [top, to] = [w, m];
     }
     return [to, top];
@@ -1069,7 +1076,7 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
   // Career: he called for it. Whatever the man with the ball is doing (bringing it up, driving, waiting), an open man who asks
   // gets it, at once. Covered, he has to get open first: he is heard for as long as the call lasts.
   // (How well they know each other is how quickly he looks up, and how tight a pass he'll try. Never whether he listens.)
-  if (mate && calling && (!a.tell || a.tell.k === "move" || a.tell.to !== mate.i) && !(rim < 6 && open > -0.2)) {
+  if (mate && calling && !shut && (!a.tell || a.tell.k === "move" || a.tell.to !== mate.i) && !(rim < 6 && open > -0.2)) {
     const since = his ? h.caught : sim.n - sim.asked.ball;
     const heard = Math.round(clamp(16 - sim.cred * 0.13, 3, 15));
     const risk = sim.passRisk(h, mate).p;
@@ -1160,7 +1167,7 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
   // The man a person guards sees it early in the trip, wherever the person is.
   const off = !!guarded && guarded !== h;
   const [m, w] = best(off && a.tries === 0 ? 0.45 : 0.15);
-  if (m === mate && m && (calling || rng.next() < 0.3 + sim.cred * 0.004) && w > 0.6) return pass(m, false);
+  if (m === mate && m && !shut && (calling || rng.next() < 0.3 + sim.cred * 0.004) && w > 0.6) return pass(m, false);
   const wPass = m ? clamp((w - Math.max(ev, 0.75)) * 1.6 + 0.3 + (lock > 0 ? 0.6 : 0) + (off && m === guarded ? 0.5 : 0) + a.tries * 0.15, 0.05, 1.5) : 0;
   const wMove = lock > 0 || real < 2.4 || !d ? 0 : clamp(0.7 + (fineOf(h.pl).hnd - 68) * 0.018 + (h.pl.td.rim - 50) * 0.006 - a.tries * 0.1, 0.2, 1.3) * (off || !guarded ? 1 : 1 - Math.min(0.9, thief(sim, h.team) * 1.5));
   if (!wMove && !wPass) return real < 4 ? shoot() : undefined;
