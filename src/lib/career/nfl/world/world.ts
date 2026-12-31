@@ -4,7 +4,7 @@
  * world is copied, changed and handed back, and the same world plus the same action gives the same result.
  */
 import { arcadeOn } from "@/lib/rebuild/arcade";
-import { decidedGame, MOP_UP, winJobNew } from "./win-job";
+import { decidedGame, jobOpen, MOP_UP, winJobNew } from "./win-job";
 import { fairNight } from "../../fair";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { STARTERS } from "@/lib/rebuild/positions";
@@ -234,7 +234,7 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     // His guys can be asked to come along, each once.
     if ((w.guys ?? []).some((g) => !g.done && g.kind === "mate")) w.pitch = opt;
     facts.push({ k: "commit", v: opt, t: `Signed with ${school(opt).name}` });
-    if (arcadeOn()) w.came = { stars: hs.stars, offers: hs.offers.length, pulled: [...(hs.pulled ?? [])], ab: opt, walkon: todo === "hs:walkon" };
+    if (arcadeOn()) w.came = { stars: hs.stars, offers: hs.offers.length, pulled: [...(hs.pulled ?? [])], ab: opt, walkon: todo === "hs:walkon", ...(winJobNew() ? { job: true } : {}) };
     if (todo === "hs:walkon") facts.push({ k: "walkon", v: opt, t: `Walked on at ${school(opt).name}` });
   } else if (todo === "hs:campus" && hs.signed) {
     // Freshman year.
@@ -642,7 +642,7 @@ function plainAsk(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): G
     them: { ...g.vs, ovr: Math.round(g.str), roster: them },
     home: g.neutral ? true : g.home,
     // (A game that will be over early puts the backups in.)
-    role: { starter: place <= n, share: winJobNew() && w.short && place > n && decidedGame(col.str, g.str) ? Math.max(MOP_UP, shareAt(place, n)) : shareAt(place, n) },
+    role: { starter: place <= n, share: jobOpen(w) && place > n && decidedGame(col.str, g.str) ? Math.max(MOP_UP, shareAt(place, n)) : shareAt(place, n) },
     trust: Math.round((col.coach.trust + col.pos.trust) / 2),
     chem: 55,
     ...(g.stakes ? { stakes: g.stakes } : g.name ? { stakes: g.name } : {}),

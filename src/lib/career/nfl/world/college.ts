@@ -9,7 +9,7 @@
  */
 import { fixOn } from "../../fixes";
 import { A_MINUS, B_MINUS, fairClimb } from "../../fair";
-import { campMove, decidedGame, door, LINES, MOP_UP, winJobNew } from "./win-job";
+import { campMove, decidedGame, door, jobOpen, LINES, looked, MOP_UP } from "./win-job";
 import { buildAttrs } from "@/lib/rebuild/ratings";
 import { archetypeFor, ovrFrom } from "@/lib/rebuild/positions";
 import type { Player, Pos } from "@/lib/rebuild/types";
@@ -104,7 +104,7 @@ export function collegeYear(w: NflWorld, p: CareerPlayer, ab: string, year: numb
     col.pos.trust = 58;
   }
   col.depth = depthOrder(w, p, col);
-  if (winJobNew() && w.short && !promised) summerCamp(w, p, col);
+  if (jobOpen(w) && !promised) summerCamp(w, p, col);
   return col;
 }
 
@@ -310,7 +310,7 @@ export function collegeTodos(w: NflWorld, p: CareerPlayer): Todo[] {
   }
   if (!run.chose.includes(i)) out.push({ id: `c:choice:${i}`, kind: "choice", title: "This week, off the field", options: weekOptions("college", w.followers) });
   const where = g.neutral ? "vs" : g.home ? "vs" : "at";
-  out.push({ id: g.id, kind: "game", title: `${g.name && g.kind !== "conf" && g.kind !== "reg" ? g.name : g.when}: ${where} ${g.vs.name}`, note: stakesOf(col, g, p) });
+  out.push({ id: g.id, kind: "game", title: `${g.name && g.kind !== "conf" && g.kind !== "reg" ? g.name : g.when}: ${where} ${g.vs.name}`, note: stakesOf(col, g, p, jobOpen(w)) });
   out.push(skipTodo(g.kind === "reg" || g.kind === "conf"));
   return out;
 }
@@ -336,8 +336,8 @@ function benchLine(col: ColState, p: CareerPlayer): string {
     : `You're ${ord(place)} on the chart: you only get in if the game is decided either way. A few good snaps move you up`;
 }
 
-function stakesOf(col: ColState, g: SchedGame, p: CareerPlayer): string {
-  if (winJobNew() && !isStarter(col, p) && decidedGame(col.str, g.str) && !g.stakes) return LINES.snaps;
+function stakesOf(col: ColState, g: SchedGame, p: CareerPlayer, job: boolean): string {
+  if (job && !isStarter(col, p) && decidedGame(col.str, g.str) && !g.stakes) return LINES.snaps;
   if (g.stakes) return [g.stakes, benchLine(col, p)].filter(Boolean).join(". ");
   const rank = col.ranks[col.ranks.length - 1];
   const theirs = top25(col.table, col.strength, col.run.year).indexOf(g.vs.ab);
@@ -349,6 +349,9 @@ function stakesOf(col: ColState, g: SchedGame, p: CareerPlayer): string {
 
 // ---------------------------------------------------------------- a game
 
+/** The staff is giving him a look this season (win-job.ts). */
+const seen = (w: NflWorld, col: ColState) => looked(w.seed, col.ab, col.run.year, w.hs?.stars ?? 3, school(col.ab).p);
+
 /** Take one of his games into the college world. */
 export function collegePlayed(w: NflWorld, p: CareerPlayer, todo: string, r: GameResult, facts: Fact[], notes: string[]) {
   const col = w.col as ColState;
@@ -357,7 +360,7 @@ export function collegePlayed(w: NflWorld, p: CareerPlayer, todo: string, r: Gam
   const started = isStarter(col, p);
   addGame(col.run, g, r, started);
   // (Snaps in a game that was already over still count with the staff.)
-  if (winJobNew() && w.short && !started && decidedGame(col.str, g.str) && r.grade >= B_MINUS) {
+  if (jobOpen(w) && seen(w, col) && !started && decidedGame(col.str, g.str) && r.grade >= B_MINUS) {
     col.boost = (col.boost ?? 0) + (r.grade >= A_MINUS ? 5 : 3);
     notes.push(LINES.earned);
   }
@@ -409,7 +412,7 @@ function finishWeekWith(w: NflWorld, p: CareerPlayer, g: SchedGame, us: number, 
     // His spot on the chart.
     const before = placeOf(col, p);
     // (Once a season the man ahead may be hurt or sat down: then he's in, whatever the last grade was.)
-    const open = winJobNew() && w.short ? door(w.seed, col.ab, col.run.year, w.hs?.stars ?? 3) : null;
+    const open = jobOpen(w) && seen(w, col) ? door(w.seed, col.ab, col.run.year, w.hs?.stars ?? 3) : null;
     const starters = STARTERS_AT[p.pos] ?? 1;
     let opened = false;
     if (open && !col.opened && wk >= open.week && before > starters && before <= starters + 2) {
