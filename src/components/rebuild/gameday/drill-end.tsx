@@ -11,7 +11,7 @@ export function DrillEnd({ won, line, res, plays, clock, mySide, me, players, so
   /** How the drive came out (drillLine). */
   line: string;
   res: GameResult;
-  plays: readonly PlayLog[];
+  plays: PlayLog[];
   /** Seconds left when the drive ended. */
   clock: number;
   mySide: 0 | 1;
