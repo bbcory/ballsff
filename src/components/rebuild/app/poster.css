@@ -233,3 +233,23 @@ html[data-poster] .rx-page .rb-list span.truncate.text-xs { white-space: normal;
 .ps-guide[data-arcade] > span, .ps-guide[data-arcade] > div > span { border-color: var(--ps-accent); }
 
 html[data-poster] .rebuild :is(.rb-plate, .mb-plate, .nh-plate)[data-tier="elite"] { background: var(--ps-gold); color: var(--ps-gold-ink); }
+
+/* A phone held sideways: little height, so a slimmer tab bar (the name beside its sign) and the doors' cards laid side by side, with their
+   button in view (NEXT.md 314). Nothing here is true of a phone held upright. */
+@media (max-height: 479px) and (orientation: landscape) {
+  :is(html[data-poster], .cr[data-arcade]) .rx-nav { padding-top: .7rem; padding-bottom: calc(.35rem + var(--safe-bottom, 0px)); }
+  :is(html[data-poster], .cr[data-arcade]) .rx-nav .rx-nav-bar { max-width: 34rem; padding: .2rem; }
+  :is(html[data-poster], .cr[data-arcade]) .rx-nav .rx-nav-bar > i { top: .2rem; bottom: .2rem; left: .2rem; width: calc((100% - .4rem) / var(--n)); }
+  :is(html[data-poster], .cr[data-arcade]) .rx-nav .rx-nav-bar button { height: 2.3rem; flex-direction: row; gap: .3rem; white-space: nowrap; }
+  :is(html[data-poster], .cr[data-arcade]) .rx-nav .rx-nav-bar button svg { width: 1.05rem; height: 1.05rem; }
+  html[data-poster] .rx-hub:has(.rx-deck) .rx-main { padding-bottom: calc(3.9rem + var(--safe-bottom, 0px)); }
+  html[data-poster] .rx-hub .rx-deck { min-height: 0; height: calc(100dvh - 8.6rem - var(--safe-top, 0px) - var(--safe-bottom, 0px)); flex: none; }
+  html[data-poster] .rx-hub .rx-card { flex-direction: row; align-items: stretch; }
+  html[data-poster] .rx-hub .rx-card-art { flex: 1 1 45%; }
+  html[data-poster] .rx-hub .rx-card-text { align-self: center; flex: 0 0 55%; max-width: 19rem; max-height: 100%; overflow-y: auto; padding: .5rem .7rem .6rem; }
+  html[data-poster] .rx-hub .rx-card-text::before { display: none; }
+  html[data-poster] .rx-hub .rx-card-text h2 { font-size: 1.9rem; }
+  html[data-poster] .rx-hub .rx-card-text p { margin: .3rem 0 .5rem; font-size: .8125rem; }
+  html[data-poster] .rx-hub .rx-card-text .rx-cta { min-height: 2.75rem; }
+  html[data-poster] .rx-hub .rx-dots { height: 1rem; margin-bottom: 0; }
+}
