@@ -14,6 +14,7 @@ import { keepSession, openSession } from "@/lib/career/nfl/engine/open";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScoreBug } from "@/components/rebuild/gameday/hud";
 import { ResultBanner } from "@/components/rebuild/gameday/banner";
+import { saidLow, TouchdownStrip } from "@/components/rebuild/gameday/td-strip";
 import { kitFor, kitForDefense, PERK_TAGS } from "@/components/rebuild/gameday/draw";
 import { LineBar, MotionTell, type Tray } from "@/components/rebuild/gameday/line-bar";
 import { gearComing } from "@/components/rebuild/gameday/gear3d";
@@ -367,6 +368,11 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
   // (A line he has been told twice today isn't told again: the banner says what happened.)
   const said = useRef(new Map<string, number>());
   const newLine = useMemo(() => !!rep && saidTwice(said.current, rep.line), [rep]);
+  const graded = rep && rep.score !== 0 && (
+    <span className={`rounded px-2 py-0.5 ${small("text-[11px]")} font-black uppercase tracking-wider ${rep.score > 0 ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>
+      Your grade {rep.score > 0 ? "up" : "down"}
+    </span>
+  );
   // After a down, move on by itself if the person doesn't.
   useEffect(() => {
     if (stage !== "after" || !rep) return;
@@ -585,17 +591,18 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
               : undefined
         }
         top={
-          stage === "sideline" || stage === "takeover" || stage === "end" ? null : stage === "after" && r && rep ? (
+          stage === "sideline" || stage === "takeover" || stage === "end" ? null : stage === "after" && r && rep && saidLow(r) ? (
+            <TouchdownStrip r={r} def={onD}>
+              {graded}
+              {newLine && <span className="jp-chip">{rep.line}</span>}
+            </TouchdownStrip>
+          ) : stage === "after" && r && rep ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               {/* (Said nowhere before: a man who had never seen the game didn't know why the ball was suddenly theirs.) */}
               <ResultBanner r={r} def={onD} first={!!sess.arcade && !onD && moved(r) && r.yards >= q.togo} />
               {sess.arcade && q.down === 4 && !r.td && r.kind !== "int" && r.kind !== "fum" && r.yards < q.togo && <span className="jp-chip">{onD ? "Stopped on fourth down. Your ball" : "Stopped on fourth down. Their ball"}</span>}
               {newLine && <span className="jp-chip">{rep.line}</span>}
-              {rep.score !== 0 && (
-                <span className={`rounded px-2 py-0.5 ${small("text-[11px]")} font-black uppercase tracking-wider ${rep.score > 0 ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground"}`}>
-                  Your grade {rep.score > 0 ? "up" : "down"}
-                </span>
-              )}
+              {graded}
             </div>
           ) : stage === "huddle" ? (
             (() => {

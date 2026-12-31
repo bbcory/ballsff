@@ -5038,7 +5038,7 @@ export class Stage {
       this.ways = { of: res, plan, made, n };
     }
     // (Told already to be out of the picture of those who celebrate: his way back waits.)
-    if (this.group?.of === sim && this.group.id && this.group.off.has(e.id)) return;
+    if (this.group?.of === sim && this.group.id && (this.group.off.has(e.id) || (this.group.done.has(e.id) && this.over - this.group.from < 6))) return;
     const { plan, n } = this.ways!;
     if (e.pose === "down" && !r.risen) return;
     if (this.twos.some((p) => p.a === e.id || p.b === e.id)) return;
@@ -5511,11 +5511,17 @@ export class Stage {
       const next = pairFor(fan(k, p.id), [fan(l, q.id)], { x: k.spot[0], y: k.spot[1] + (this.cam.side >= 0 ? 10 : -10) }, FIELD_W, k.about(sim.byId.get(p.id)!).seed, this.when(sim, k), apart, this.shared);
       if (next) (g.id = next.id), (g.spots = next.spots), this.shared.add(next.id);
     }
-    if (g.from < 0 && g.spots.length === 2 && this.over > 2.2) (g.spots = []), (g.id = "");
+    // (Only those whose hands or chests must meet can miss each other. The others begin when one of them stands there, however late: he may have to get up first.)
+    if (g.from < 0 && g.spots.length === 2 && this.over > 2.2 && (DUO[g.id]?.[0] ?? 1) < 0.8) (g.spots = []), (g.id = "");
     const me = g.spots.find((q) => q.id === e.id);
     if (!me || !g.id || this.over > 11) return false;
     if (r.mood) r.mood = null;
-    if (g.done.has(e.id)) return g.from >= 0 && this.over - g.from < 6;
+    if (g.done.has(e.id)) {
+      if (g.from < 0 || this.over - g.from > 6) return false;
+      // (Through with it and still in the picture: once more. Hands or chests that met, and the photo, are done once; then they stand there.)
+      if (!r.doing && g.id !== "photo" && !(g.spots.length === 2 && (DUO[g.id]?.[0] ?? 1) < 0.8) && this.over - g.done.get(e.id)! > 0.8) (g.done.set(e.id, this.over), r.show(me.move, { in: 0.25, out: 0.35, ground: { x: r.spot[0], y: r.spot[1], face: me.face } }));
+      return true;
+    }
     if (r.doing && !r.amble && /^(cl|gs|fr)/.test(r.doing)) r.quit();
     r.back = { x: me.x, y: me.y, lx: me.x + Math.sin(me.face) * 9, ly: me.y + Math.cos(me.face) * 9, pace: 8.5 };
     // (Hands or chests meet: then both have to be there. All the others can begin alone.)
