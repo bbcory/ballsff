@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Repeat, Settings2 } from "lucide-react";
+import { Repeat, Settings2, Pause } from "lucide-react";
 import { VolumeSliders } from "@/components/rebuild/gameday/audio/volume-sliders";
 import { setGameSound } from "@/components/rebuild/gameday/sound";
 import { holdGame } from "@/components/rebuild/gameday/sideways";
@@ -80,7 +80,8 @@ export function ParkSheet({ how, sound, onSound, buzz, onBuzz, camera, onLeave, 
 }
 
 /** `between`: asked a few times a second, only while the gear waits for the down to end. */
-export function ParkSettings({ between, ...sheet }: ParkSettingsProps & { between: () => boolean }) {
+/** `pauses`: a practice screen, new look, where this is the pause button (the same sign on every drill). */
+export function ParkSettings({ between, pauses = false, ...sheet }: ParkSettingsProps & { between: () => boolean; pauses?: boolean }) {
   const [at, setAt] = useState<Gear>("shut");
   const { solo } = sheet;
   useEffect(() => {
@@ -101,13 +102,13 @@ export function ParkSettings({ between, ...sheet }: ParkSettingsProps & { betwee
     <>
       <button
         type="button"
-        aria-label={at === "asked" ? "Settings open after this down" : "Settings"}
+        aria-label={pauses ? (at === "asked" ? "Pause opens after this down" : "Pause") : at === "asked" ? "Settings open after this down" : "Settings"}
         aria-pressed={at !== "shut"}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => setAt(gearStep(at, "tap", between()))}
         className={`pointer-events-auto absolute left-[max(0.75rem,var(--side-l,0px))] top-[max(0.75rem,var(--safe-top,0px))] z-30 flex h-11 items-center gap-2 rounded-xl border-2 bg-background/85 px-3 text-[13px] font-bold text-foreground ${at === "asked" ? "border-primary" : "border-foreground/45"}`}
       >
-        <Settings2 className="h-5 w-5" aria-hidden />
+        {pauses ? <Pause className="h-5 w-5" aria-hidden /> : <Settings2 className="h-5 w-5" aria-hidden />}
         {at === "asked" && "After this down"}
       </button>
       {at === "open" && (

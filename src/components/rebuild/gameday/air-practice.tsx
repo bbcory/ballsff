@@ -639,7 +639,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         )}
         {top && !again && <div onPointerDown={(e) => e.stopPropagation()}>{top}</div>}
         {gear && !done && !again && ready && (
-          <ParkSettings {...gear} between={between} sound={sound} onSound={(on) => setJump({ sound: on })} buzz={buzz} onBuzz={(on) => setJump({ buzz: on })} camera={arcadeOn() && mode !== "corner" && !one?.covers ? { name: VIEW_NAME[view], next: nextCam } : undefined} onLeave={onClose} />
+          <ParkSettings {...gear} pauses={arcadeOn() && !!gear.solo} between={between} sound={sound} onSound={(on) => setJump({ sound: on })} buzz={buzz} onBuzz={(on) => setJump({ buzz: on })} camera={arcadeOn() && mode !== "corner" && !one?.covers ? { name: VIEW_NAME[view], next: nextCam } : undefined} onLeave={onClose} />
         )}
         <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 pl-[var(--at,0.75rem)] pr-[var(--au,0.75rem)] ${one ? "pt-16" : ""} transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
           {!one && (
@@ -681,7 +681,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
                 <Repeat className="h-4 w-4 text-primary" aria-hidden />
               </button>
             )}
-            {!one && (
+            {/* (New look: the pause at the top left holds the way out; this one stays where there is no pause.) */}
+            {!one && !(arcadeOn() && gear?.solo && !done && !again && ready) && (
               <button type="button" onClick={done ? onClose : askLeave} className="h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
                 Done
               </button>

@@ -3,6 +3,7 @@
  * how often in a row he has kept them out. The down is the engine's (rebuild/play/you-cover.ts), the picture the practice's screen's.
  */
 import { useAskLeave } from "./ask-leave";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { many } from "@/lib/many";
 import { Shield } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -93,7 +94,7 @@ export function TwoCover({ canMe = false, onWho, off, def, kit, onLeave }: { /**
             </div>
           )}
           {asking}
-          {!closed && (
+          {!closed && !arcadeOn() && (
             <button type="button" aria-label="Leave" onClick={askLeave} className="pointer-events-auto absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] z-10 h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
               Done
             </button>
