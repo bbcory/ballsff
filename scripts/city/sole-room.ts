@@ -97,7 +97,7 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     // (Upright the colours take the lower part: the bench sits in the upper.)
     cam.setViewOffset(w, h, 0, w > h ? 0 : h * 0.08, w, h);
     // (The whole pair is in the picture however it is turned; from a little above, so the laces are seen.)
-    const far = Math.max(7.5, 5.5 / cam.aspect);
+    const far = Math.max(7.5, 6 / cam.aspect);
     cam.position.set(0, 0.6 + far * 0.34, far);
     cam.lookAt(0, 0.6, 0);
     cam.updateProjectionMatrix();
@@ -129,7 +129,7 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     }
     if (box.isEmpty()) return [];
     const [c, s] = [box.getCenter(new THREE.Vector3()), box.getSize(new THREE.Vector3())];
-    const [rx, rz] = [s.x / 2, s.z / 2];
+    const [rx, rz] = [(s.x / 2) * 0.9, (s.z / 2) * 0.92];
     const part = (g: THREE.BufferGeometry, colour: string) => {
       const mat = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.7 });
       trim.push(g, mat);
@@ -138,9 +138,9 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     const lining = part(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), "#2a2420");
     lining.scale.set(rx, 1, rz);
     lining.position.set(c.x, top - 0.012, c.z);
-    const edge = part(new THREE.TorusGeometry(1, 0.2, 10, 32).rotateX(Math.PI / 2), o.shoeB);
+    const edge = part(new THREE.TorusGeometry(1, 0.13, 10, 32).rotateX(Math.PI / 2), o.shoe);
     edge.scale.set(rx, Math.min(rx, rz), rz);
-    edge.position.set(c.x, top, c.z);
+    edge.position.set(c.x, top - 0.02, c.z);
     const tongue = part(new THREE.CapsuleGeometry(rx * 0.5, rz * 0.35, 4, 12), o.shoe);
     tongue.scale.set(1, 1, 0.3);
     tongue.rotation.x = 0.8;
@@ -196,7 +196,7 @@ export async function soleRoom(host: HTMLElement, out: () => void, night = false
     doc.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: k === 0, clock: k / 60, seed: 0.7 } as Parameters<Athlete["move"]>[0]);
     doc.finish(still, 1 / 60, k === 0);
   }
-  doc.root.position.set(-1.05, -2.9, -2.1);
+  doc.root.position.set(-0.95, -2.9, -2.1);
   scene.add(doc.root);
   const hello = shell.appendChild(document.createElement("div"));
   hello.style.cssText = "position:absolute;left:84px;right:16px;top:max(12px,env(safe-area-inset-top));padding:12px 14px;border-radius:14px;background:#fffdf6;color:#1b2740;text-align:center;font:800 16px system-ui,sans-serif;pointer-events:none;transition:opacity .4s";
