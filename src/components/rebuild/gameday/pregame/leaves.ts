@@ -7,6 +7,8 @@ import { Opening, type Cue, type Shot } from "./opening";
 
 /** Seconds: all of it; he stops; he has turned round; he turns back; he goes on. */
 export const LEAVES = { all: 5.4, stop: 1.9, round: 2.45, back: 3.75, on: 4.25 } as const;
+/** A tap this soon after it began (ms) was still meant for what was there before. */
+export const STILL = 600;
 const smooth = (u: number) => {
   const k = Math.max(0, Math.min(1, u));
   return k * k * (3 - 2 * k);

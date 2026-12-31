@@ -58,6 +58,7 @@ import { small } from "@/components/rebuild/gameday/small";
 import { want } from "@/components/rebuild/athlete/packs";
 import { readFor, standsFor, saidTwice } from "@/components/rebuild/gameday/read-time";
 import { decided, gather, SEEN, seenFor, type LastWhistle } from "@/components/rebuild/gameday/last-whistle";
+import { STILL } from "@/components/rebuild/gameday/pregame/leaves";
 
 const asTeam = (s: Side): Team => ({ name: s.name, nick: s.name, ab: s.ab, c: s.c, c2: s.c2 }) as unknown as Team;
 const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" : "4th");
@@ -361,11 +362,11 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
     setRep(null);
     setStage("end");
   };
-  /** His last home game (ask.lastHome): the walk off, once, before the last card. */
-  const [leaves, setLeaves] = useState<{ done: () => void } | undefined>();
+  /** His last home game (ask.lastHome): the walk off, once, before the last card. (A thumb still tapping from the play doesn't skip it.) */
+  const [leaves, setLeaves] = useState<{ at: number; done: () => void } | undefined>();
   const card = () => {
     if (ask.lastHome && arcadeOn() && !leaves) {
-      setLeaves({ done: () => (setBeat(null), setStage((s) => (s === "walk" ? "final" : s))) });
+      setLeaves({ at: performance.now(), done: () => (setBeat(null), setStage((s) => (s === "walk" ? "final" : s))) });
       return setStage("walk");
     }
     setBeat(null);
@@ -855,7 +856,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
           ) : null
         }
       />
-      {stage === "walk" && <button type="button" aria-label="Go on" onClick={card} className="absolute inset-0 z-20" />}
+      {stage === "walk" && <button type="button" aria-label="Go on" onClick={() => performance.now() - (leaves?.at ?? 0) >= STILL && card()} className="absolute inset-0 z-20" />}
       {stage === "end" && <button type="button" aria-label="Go on" onClick={() => seen.current >= SEEN.still && card()} className="absolute inset-0 z-20" />}
       {stage === "takeover" && own && <TakeoverOn key={sess.reports.length} own={own} who={ask.player.last} onDone={() => setStage("huddle")} />}
       {stage === "sideline" && beat.sat && <Sideline

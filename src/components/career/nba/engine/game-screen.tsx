@@ -5,6 +5,7 @@
  * Leaving before the end counts for nothing (the shared screen asks first).
  */
 import { called } from "@/lib/rebuild/called";
+import { STILL } from "@/components/rebuild/gameday/pregame/leaves";
 import { AfterShow, EndScore } from "@/components/rebuild/nba/gameday/after-show";
 import { letter } from "../../bits";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -165,10 +166,12 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
 
   /** His last home game (ask.lastHome): the walk off, once, before the last card. The object stays, so its last picture does behind the card. */
   const [leaves, setLeaves] = useState<OnlineGame["leaves"]>();
+  const leftAt = useRef(0);
   const overNow = () => {
     const g = ref.current;
     if (!ask.lastHome || !arcadeOn() || leaves || !g || !last.current) return setStage("final");
     setLeaves({ id: g.id, him: () => (g.eng.sides[g.side].inp.pl.some((p) => p.id === g.id) ? g.playerOf(g.id) : undefined), done: () => setStage((s) => (s === "walk" ? "final" : s)) });
+    leftAt.current = performance.now();
     setStage("walk");
   };
 
@@ -446,7 +449,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         <button type="button" aria-label="Go on" onClick={() => performance.now() - (horn.current?.at ?? 0) > STILL_ON_IT && overNow()} className="absolute inset-0 z-20" />
       </>
     ) : stage === "walk" ? (
-      <button type="button" aria-label="Go on" onClick={() => setStage("final")} className="absolute inset-0 z-20" />
+      <button type="button" aria-label="Go on" onClick={() => performance.now() - leftAt.current >= STILL && setStage("final")} className="absolute inset-0 z-20" />
     ) : stage === "final" && result ? (
       <AfterShow ms={leaves ? 60 : 1200} bare={!shown}><Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => (dropNight(nightOf(ask)), onDone({ ...withWatched(ask, game.eng, result), ...storyIn(ask, game.eng, meId(ask.player), result.story) }))} /></AfterShow>
     ) : null;
