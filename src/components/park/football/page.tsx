@@ -111,7 +111,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   // (This week's team, where it is switched on: the card says who and what it takes.)
   const week = on ? null : thisWeek();
   // (Four throws over one man. Today's man and the gold gloves are here still.)
-  const prize = goldPrize(), warm = man && !man.beaten ? `Beat ${man.man.n}${man.man.n.endsWith("s") ? "'" : "'s"} ${man.num}, only today` : `Four throws${best ? `. Your best: ${best}${prize && best < prize.at ? `, ${prize.name.toLowerCase()} at ${prize.at}` : ""}` : ""}`;
+  const prize = goldPrize(), warm = man && !man.beaten ? `Beat ${man.man.n}${man.man.n.endsWith("s") ? "'" : "'s"} ${man.num} points. Today only.` : `Four throws${best ? `. Your best: ${best}${prize && best < prize.at ? `, ${prize.name.toLowerCase()} at ${prize.at}` : ""}` : ""}`;
   const next = footballNext(last ?? "", record);
   const team = footballTeam(next.id);
   const seed = () => Math.floor(Math.random() * 1e6);
@@ -142,7 +142,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
           onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })),
         }}
         doors={[
-          ...(townOn(arcadeOn()) ? [{ name: "The City", line: "Walk Banner Bay: shops, courts, your place", onOpen: () => setTown(true) }] : []),
+          ...(townOn(arcadeOn()) ? [{ name: "The City", line: "Walk Banner Bay: courts, field, shops, your place", onOpen: () => setTown(true) }] : []),
           ...(twoOn() ? [{ name: "Warm up: one on one", line: warm, onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) }] : []),
           // (Park online's: TWO ON TWO with a friend, both receivers. Behind its own switch, off: lib/park/net/two-on.ts.)
           ...(twoOn() && twoFriendsOn() ? [{ name: "Same team with a friend", line: "Two on two, two phones", onOpen: () => as((me) => (setMates(true), setFriend(me))) }] : []),

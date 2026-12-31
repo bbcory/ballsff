@@ -388,7 +388,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
         }
         doors={[
           // (The City, walked: the town with its shops, courts and field. First, or nobody finds it (Cory, Dec 27). Only with the arcade look, and behind its own switch: lib/park/town.ts.)
-          ...(townOn(arcadeOn()) ? [{ name: "The City", line: "Walk Banner Bay: shops, courts, your place", onOpen: () => setTown(true) }] : []),
+          ...(townOn(arcadeOn()) ? [{ name: "The City", line: "Walk Banner Bay: courts, field, shops, your place", onOpen: () => setTown(true) }] : []),
           {
             name: "Five on five",
             line: record[GYM]?.[0] ? `The Old Gym. ${wonThere(record[GYM][0])}` : "The Old Gym, winners stay on",
