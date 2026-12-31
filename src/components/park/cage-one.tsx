@@ -18,6 +18,7 @@ import { ownerOf, setParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
 import { ONE, oneMan, oneSetup } from "@/lib/park/game/one";
 import { firstBasket, firstDone, phone } from "@/lib/park/kept";
+import { didToday } from "@/lib/city/coins";
 import { backOne, beginOne, endOne, keepOne, keptOne, type OneGame } from "@/lib/park/one-kept";
 import { habitLine, knownMen, metMan } from "@/lib/park/one-known";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -149,6 +150,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
           // Counted the moment it is won or lost, once: closing the app on the last basket doesn't take it away, or give it back.
           acc = 0;
           metMan(phone(), man, sim.score[0] < sim.score[1]);
+          didToday("played:cage", sim.score[0] > sim.score[1]);
           setEnded(endOne(phone(), [sim.score[0], sim.score[1]]));
           return;
         }

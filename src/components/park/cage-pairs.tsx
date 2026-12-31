@@ -10,6 +10,7 @@ import { isPaused } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { ownerOf, setParkCourt } from "@/lib/park/court";
+import { didToday } from "@/lib/city/coins";
 import { ParkGame } from "@/lib/park/game/game";
 import { afterPairs, bestPairs, keepPairs, keptPairs, matesOf, pairOfTwo, pairsSetup, TWOS, type MateId } from "@/lib/park/game/pairs";
 import { CALLS, type PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -103,6 +104,7 @@ export function CagePairs({ me, onDone }: { me: PPlayer | null; onDone: () => vo
           // Counted the moment it is won or lost, once.
           acc = 0;
           const score = [sim.score[0], sim.score[1]] as const;
+          didToday("played:cage", score[0] > score[1]);
           setEnded({ ...count(score), score });
           return;
         }
