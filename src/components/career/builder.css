@@ -100,3 +100,19 @@ html[data-poster][data-cards="light"] :is(.rx-page, .rx-sheet) { --pie-1: oklch(
   font-weight: 700;
   color: var(--color-primary);
 }
+/* Your player: room for him and what is written beside him, whatever the buttons below take; the list between them scrolls. */
+.cr-mk[data-at="done"] .cr-mk-stand { min-height: 15.5rem; }
+.cr-mk[data-at="done"] .cr-mk-side { flex: 0 1 auto; min-height: 0; }
+@media (max-height: 760px) and (orientation: portrait) { .cr-mk[data-at="done"] .cr-mk-stand { min-height: 12.5rem; } }
+/* Who he is: a smaller picture, so skin and position are on the first screen; on a short phone his one-line summary gives way too. */
+.cr-who .cr-mk-name-man { height: 8.5rem; }
+@media (max-height: 700px) and (orientation: portrait) {
+  .cr-who .cr-mk-name-man { height: 6rem; }
+  .cr-who > div:first-child > p:last-child { display: none; }
+  .cr-who > div:first-child { gap: .6rem; }
+}
+@media (max-height: 760px) and (orientation: portrait) {
+  .rx-page .cr-mk[data-at="done"] .cr-mk-stand { min-height: 13rem; }
+  .rx-page .cr-mk[data-at="done"] .cr-mk-who p b { font-size: 3.6rem; }
+  .rx-page .cr-mk[data-at="done"] .cr-mk-who h2 { font-size: 1.3rem; }
+}

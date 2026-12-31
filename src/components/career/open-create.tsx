@@ -101,6 +101,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
     if (!left && begun.current) writeDraft(sport, { v: 3, at, build, look, gear, moves, two, base, who, origin, where, half });
   }, [left, sport, at, build, look, gear, moves, two, base, who, origin, where, half]);
   const carryOn = (d: Draft) => {
+    // (There is somebody already: what he changes is kept from here on, on the first screen too.)
+    begun.current = true;
     setPast([d.build]);
     setLook(d.look);
     setGear(d.gear);
@@ -319,7 +321,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
         </Sheet>
       )}
       {at === "who" && (
-        <div className="grid gap-3">
+        // (One column no wider than the phone: the row of skins scrolls, the page doesn't.)
+        <div className="cr-who grid grid-cols-[minmax(0,1fr)] gap-3">
           <NameStep kit={kit} table={t} build={openFinish(t, fillRest(t, build))} preview={man} colors={COLORS} who={who} onWho={setWho} origin={origin} onOrigin={setOrigin} />
           {/* The first thing one makes one's own. Everything else about his look is under His looks, on the last screen. */}
           <div>
