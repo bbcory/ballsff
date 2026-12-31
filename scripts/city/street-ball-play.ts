@@ -7,6 +7,7 @@ import * as THREE from "three";
 import type { PeopleLight } from "@/components/park/courts/people";
 import type { Keep } from "@/components/park/courts/kit";
 import type { Athlete } from "@/components/rebuild/athlete/athlete";
+import { beat } from "./best";
 import { CityFigures, strideOf } from "./figures";
 import { FIGURES } from "./people";
 import { aim, airTime, BALL, flight, goesIn, gold, meter, RACK, REACH, RIMS, type V } from "./street-ball";
@@ -82,6 +83,8 @@ export function streetBall(o: { light: PeopleLight; keep: Keep; night: boolean }
   let kid: [number, number] = [...HOME];
   let held: Athlete | null = null;
   let said: string | null = null, until = 0;
+  /** Made in a row. */
+  let run = 0;
   const say = (words: string, t: number) => ((said = words), (until = t + 1.6));
   const stand = (x: number, z: number, turn: number, gone: number | null) => {
     kid = [x, z];
@@ -112,6 +115,7 @@ export function streetBall(o: { light: PeopleLight; keep: Keep; night: boolean }
     lay();
     said = null;
     last = null;
+    run = 0;
   };
   reset();
   // (The rim in front of him; with none there, the nearest, and he turns to it.)
@@ -170,7 +174,8 @@ export function streetBall(o: { light: PeopleLight; keep: Keep; night: boolean }
           const d = Math.hypot(state.rim[0] - state.from[0], state.rim[2] - state.from[2]) || 1;
           const made = goesIn(state.bar, d), [ax, az] = [(state.rim[0] - state.from[0]) / d, (state.rim[2] - state.from[2]) / d];
           const short = state.bar < gold(d)[0];
-          say(made ? "Bucket!" : short ? "Short!" : "Too long!", t);
+          run = made ? run + 1 : 0;
+          say(made ? (beat("basket", run) && run > 1 ? `Bucket! Your best: ${run} in a row` : "Bucket!") : short ? "Short!" : "Too long!", t);
           [landed, last] = [t, state.rim];
           if (made) ((swished = t), net.position.set(...state.rim));
           // Through the net it drops; off the iron it comes back, or carries over.
