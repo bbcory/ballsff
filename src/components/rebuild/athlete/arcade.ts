@@ -1435,7 +1435,7 @@ else if ( kind == ${KIND.shoe} ) {
   col = mix( col, accentC, aa( min( min( length( vec2( z + 0.002, y - 0.074 ) ) - 0.0062, length( vec2( z - 0.022, y - 0.064 ) ) - 0.0084 ), length( vec2( z - 0.052, y - 0.058 ) ) - 0.0108 ) ) * side );
   col = mix( col, accentC, aa( - ( z - 0.112 ) - 0.25 * ( y - 0.05 ) ) ); col = mix( col, accentC, aa( z + 0.040 ) * step( 0.05, y ) );
   float lace = step( abs( x ), 0.0165 ) * step( 0.066, y ) * step( z, 0.098 ) * step( 0.022, z );
-  col = mix( col, mix( shoeC * 0.55, lacesOn > 0.5 ? lacesC : soleC, aa( ( abs( fract( z * 82.0 ) - 0.5 ) - 0.27 ) / 82.0 ) ), lace );
+  col = mix( col, mix( shoeC * 0.55, lacesOn > 0.5 ? lacesC : soleC, aa( ( abs( fract( z * 82.0 ) - 0.5 ) - ( lacesOn > 0.5 ? 0.14 : 0.27 ) ) / 82.0 ) ), lace );
   col = mix( col, accentC * 0.45, step( 0.112, y ) * aa( length( vec2( x, z + 0.004 ) ) - 0.0405 ) );
   col = mix( col, soleC, aa( s ) ); col = mix( col, accentC, aa( y - 0.0125 ) );
   rough = y < 0.036 ? 0.55 : 0.38; col *= open;
