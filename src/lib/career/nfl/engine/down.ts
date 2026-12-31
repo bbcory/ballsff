@@ -112,9 +112,9 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
 
 /**
  * THE SWITCH (Dec 31, 2026). By hand only the one man who made a tackle had it, the league's own numbers have the shared ones in them: a finished linebacker had 90 a season beside the best ones' 165. In on it: this near
- * (yards) when the man goes down. Within two yards he had 157, within one and a half 124: his season record would have fallen every year.
+ * (yards) when the man goes down, on his feet and with nobody blocking him. Counted: about 125 a season for a finished linebacker, 105 for a safety.
  */
-export const SHARED = { on: true, near: 1.5 };
+export const SHARED = { on: true, near: 2 };
 
 export class CareerDown {
   readonly sim: PlaySim;

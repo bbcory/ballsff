@@ -256,8 +256,8 @@ export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fa
   if (simmed) subLine(line, simmed);
   addLine(line, toStatLine(r.stats));
   if (r.own && !played.po) {
-    const own = ((save.handD ??= {})[me.id] ??= { pd: 0, dint: 0 });
-    (own.pd += r.own.pd), (own.dint += r.own.dint);
+    const own = ((save.handD ??= {})[me.id] ??= { pd: 0, dint: 0, tfl: 0, sks: 0 });
+    for (const k of ["pd", "dint", "tfl", "sks"] as const) own[k] += r.own[k];
   }
   if (!simmed) line.gp = (line.gp ?? 0) + 1;
   if (r.box) {
@@ -477,7 +477,7 @@ export function endSeason(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: st
 /** Top players at his position by the award formula: the Pro Bowl. */
 function proBowl(save: RebuildSave, me: Player): boolean {
   const off = ["QB", "RB", "WR", "TE"].includes(me.p);
-  const sc = (x: Player) => (off ? offScore(save.stats[x.id] ?? {}) : defScore(votedLine(save, x.id)));
+  const sc = (x: Player) => (off ? offScore(save.stats[x.id] ?? {}) : defScore(votedLine(save, x)));
   const conf = save.teams[me.t]?.conf;
   const peers = save.players.filter((x) => x.p === me.p && x.t >= 0 && save.teams[x.t]?.conf === conf).sort((a, b) => sc(b) - sc(a) || b.ovr - a.ovr);
   const spots = Math.max(2, (STARTERS[me.p] ?? 1) + 1);
