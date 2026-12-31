@@ -3,6 +3,7 @@
  * (tonight's game, the next stretch of the schedule, the offseason step), what needs you,
  * and what's going on around the league. Facts and sentences come from lib/rebuild/nba/brief.ts.
  */
+import { apart } from "@/lib/rebuild/team-colors";
 import { Hard } from "../hard";
 import { TeamObject } from "@/components/rebuild/app/stage";
 import { useState } from "react";
@@ -311,7 +312,7 @@ function GameDesk({ save, update, work, busy, openGame, openPlayer, openLive, g 
           <div className="mt-3">
             <div className="flex h-2 overflow-hidden rounded-full bg-surface-2">
               <span style={{ width: `${pct}%`, background: "var(--tm-ink)" }} />
-              <span className="flex-1" style={{ background: opp.c, opacity: 0.75 }} />
+              <span className="flex-1" style={{ background: apart(me.c, opp), opacity: 0.75 }} />
             </div>
             <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
               <span>

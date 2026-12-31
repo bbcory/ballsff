@@ -2,6 +2,7 @@
  * Rebuild — game day: call your game (Key Moments or Full Game) and watch any
  * of your games play back with the field, drives and win probability.
  */
+import { apart } from "@/lib/rebuild/team-colors";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FastForward, Pause, Play, X } from "lucide-react";
 import { askConfirm } from "@/components/confirm-host";
@@ -47,7 +48,7 @@ export function FieldBar({ home, away, yl, off, togo, className = "" }: { home: 
   return (
     <div className={`relative h-12 overflow-hidden border border-border bg-success/25 ${className}`}>
       <div className="absolute inset-y-0 left-0 w-[8.33%]" style={{ background: home?.c ?? "#333333" }} />
-      <div className="absolute inset-y-0 right-0 w-[8.33%]" style={{ background: away?.c ?? "#333333" }} />
+      <div className="absolute inset-y-0 right-0 w-[8.33%]" style={{ background: away ? apart(home?.c, away) : "#333333" }} />
       {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((v) => (
         <div key={v} className="absolute inset-y-0 w-px bg-foreground/20" style={{ left: pct(v) }} />
       ))}

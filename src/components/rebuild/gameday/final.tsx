@@ -3,6 +3,7 @@
  * quarter-by-quarter line, the star of your side and how the two teams compare.
  * Used by franchise games and exhibition games.
  */
+import { apart } from "@/lib/rebuild/team-colors";
 import { yds } from "@/lib/rebuild/yards";
 import { useEffect } from "react";
 import { TeamMark } from "@/components/rebuild/kit";
@@ -178,7 +179,7 @@ export function FinalScreen({
                 </div>
                 <div className="mt-0.5 flex h-1.5 gap-0.5 overflow-hidden rounded-full">
                   <span className="rounded-full" style={{ width: `${(a / total) * 100}%`, background: away?.c ?? "#888", minWidth: 4 }} />
-                  <span className="flex-1 rounded-full" style={{ background: home?.c ?? "#888", minWidth: 4 }} />
+                  <span className="flex-1 rounded-full" style={{ background: home ? apart(away?.c, home) : "#888", minWidth: 4 }} />
                 </div>
               </div>
             );

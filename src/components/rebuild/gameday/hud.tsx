@@ -2,6 +2,7 @@
  * Jump In — the heads-up display around the field: the score bug, the practice
  * bar. (Play drawings are in play-art.tsx.)
  */
+import { apart } from "@/lib/rebuild/team-colors";
 import { usePause } from "./sideways";
 import type { ReactNode } from "react";
 import { Settings, X } from "lucide-react";
@@ -123,7 +124,7 @@ export function ScoreBug({
 export function PracticeBar({ me, them, yl, line, onFoe, onClose, onSettings, bare }: { /** The call sheet is under it: leave the tally off. */ bare?: boolean | undefined; me: Team | undefined; them: Team | undefined; yl: number; line: ReactNode; onFoe: () => void; onClose: () => void; onSettings?: (() => void) | undefined }) {
   const askLeave = usePause(onClose);
   const bg = me?.c ?? "#333333";
-  const fg = them?.c ?? "#333333";
+  const fg = them ? apart(me?.c, them) : "#333333";
   return (
     <div className="relative px-2 pt-[calc(0.35rem+var(--safe-top,0px))]">
       <div className="jp-bug">

@@ -3,6 +3,7 @@
  * list, and a coach's clipboard. The game stops for you when something matters (a run against
  * you, foul trouble, the end of a quarter, winning time) and every move you make is kept.
  */
+import { apart } from "@/lib/rebuild/team-colors";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { FastForward, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
 import { Segmented } from "../kit";
@@ -301,8 +302,8 @@ function Broadcast({ live, gid, save, update, onClose, openBox }: { live: Live; 
   const whispers = coach && !final ? live.whispers() : [];
   const run0 = us.run >= 7 ? { t: `${us.run}-0 run`, s: me } : them.run >= 7 ? { t: `${them.run}-0 run`, s: live.opp } : null;
 
-  const bug = (t: typeof home, score: number, side: 0 | 1) => (
-    <div className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5" style={{ background: `linear-gradient(${side ? 100 : 260}deg, ${t.c}, color-mix(in oklch, ${t.c} 62%, black))`, flexDirection: side ? "row" : "row-reverse" }}>
+  const bug = (t: typeof home, score: number, side: 0 | 1, c = t === home ? apart(away.c, t) : t.c) => (
+    <div className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5" style={{ background: `linear-gradient(${side ? 100 : 260}deg, ${c}, color-mix(in oklch, ${c} 62%, black))`, flexDirection: side ? "row" : "row-reverse" }}>
       <NbBadge team={t} size={30} />
       <div className={`min-w-0 flex-1 ${side ? "" : "text-right"}`}>
         <div className="truncate font-display text-lg leading-none text-white">{t.ab}</div>
