@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: board, version: quick2, n: 5, sha: e33659c8b983a86299db283097330c68023a00bb }
+          - { kind: men22, version: next9, n: 1, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 68fe507b379fe0ad6cbb381688ed99e17416018c }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -156,6 +156,15 @@ jobs:
           set +e
           R="$RUNNER_TEMP"
           bun tool/scripts/crash-rounds/board.ts "$R/built/career" "$GITHUB_WORKSPACE/app/public" "$R/shots/board" 2>&1 | tee -a "$R/tour.log"
+      - name: Twenty-two men
+        if: matrix.kind == 'men22'
+        timeout-minutes: 40
+        env:
+          PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: |
+          set +e
+          R="$RUNNER_TEMP"
+          bun tool/scripts/crash-rounds/men22.ts "$R/built/career" "$GITHUB_WORKSPACE/app/public" "$R/built/other" "$GITHUB_WORKSPACE/app2/public" "$R/shots/men22" 2>&1 | tee -a "$R/tour.log"
       # An old save from live (sha) opened and played on the new one (sha2): a short look for a small update.
       - name: Old save
         if: matrix.kind == 'oldsave'
