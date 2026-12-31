@@ -62,11 +62,11 @@ export function useNhlSave(slot: number) {
       // Arcade: a long one in portions, written down once at the end, as the one long loop was.
       const s = ref.current;
       if (portions && s && arcadeOn()) {
-        inPortions(portions(s), () => {
+        inPortions(portions(s), (ok) => {
           going.current = false;
-          update(() => undefined);
+          if (ok) update(() => undefined);
           setBusy(null);
-          after?.();
+          if (ok) after?.();
         });
         return;
       }

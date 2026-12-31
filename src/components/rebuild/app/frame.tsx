@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ArrowLeft, ChevronLeft, ChevronRight, Ellipsis, Plus, Trash2 } from "lucide-react";
 import { askConfirm } from "@/components/confirm-host";
 import { haptic } from "@/lib/haptics";
@@ -174,7 +175,7 @@ export function Shelf({ sport, saves, onOpen, onDelete, onNew, wait = false, not
         </button>
       )}
       <p className="mt-3 text-center text-[12px] leading-snug text-muted-foreground">
-        {free < 0 ? "All three spots are full. Delete one to start another." : `${saves.length - mine.length} of ${saves.length} save spots free.`} Saved on this phone.
+        {free < 0 ? "All three spots are full. Delete one to start another." : `${saves.length - mine.length} of ${saves.length} ${arcadeOn() ? "save spots free" : "spots open"}.`} {arcadeOn() ? "Saved" : "Kept"} on this phone.
       </p>
       {note}
       {menu && (

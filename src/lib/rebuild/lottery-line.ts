@@ -4,6 +4,6 @@ const nth = (n: number) => NTH[n - 1] ?? `number ${n}`;
 
 export function lotteryLine(pick: number, before: number, top?: string): string {
   if (pick === 1) return `You're picking first.${top ? ` ${top} is waiting.` : ""}`;
-  if (pick === before) return `Where you were: ${nth(pick)}.`;
+  if (pick === before) return `No move. You're picking ${nth(pick)}.`;
   return `${pick < before ? `Up ${before - pick}` : `Down ${pick - before}`}. You're picking ${nth(pick)}.`;
 }

@@ -156,7 +156,7 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
                 ))}
               </div>
               <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
-                Payroll {money(chosen.payroll)}: {ZONE_NAME[zoneOf(chosen.payroll, lv)].toLowerCase()}{zoneOf(chosen.payroll, lv) === "apron2" ? ", the highest spending line, with the fewest moves allowed" : ""}. Coach: {pack.coaches[chosen.t]?.n}.
+                Payroll {money(chosen.payroll)}: {ZONE_NAME[zoneOf(chosen.payroll, lv)].toLowerCase()}{arcadeOn() && zoneOf(chosen.payroll, lv) === "apron2" ? ", the highest spending line, with the fewest moves allowed" : ""}. Coach: {pack.coaches[chosen.t]?.n}.
               </p>
               <NbCta
                 className="mt-4"

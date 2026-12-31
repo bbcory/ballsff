@@ -1,4 +1,5 @@
 import { askConfirm } from "@/components/confirm-host";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { rememberHere } from "@/lib/growth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -96,7 +97,7 @@ function ShopCard({ item, balance, name, busy, onBuy, onEquip }: {
             </button>
           )
         ) : (
-          <button type="button" disabled={busy || short} onClick={async () => { if (await askConfirm({ title: `Buy ${item.name}?`, description: `It costs ${pointsLabel(item.cost)}.`, confirmLabel: "Buy it", cancelLabel: "Not now" })) onBuy(); }}
+          <button type="button" disabled={busy || short} onClick={async () => { if (!arcadeOn() || await askConfirm({ title: `Buy ${item.name}?`, description: `It costs ${pointsLabel(item.cost)}.`, confirmLabel: "Buy it", cancelLabel: "Not now" })) onBuy(); }}
             className="flex h-8 w-full items-center justify-center gap-1 rounded-md bg-primary text-[12px] font-semibold text-primary-foreground disabled:bg-surface-3 disabled:text-muted-foreground">
             <Coins className="h-3.5 w-3.5" /> {pointsLabel(item.cost)}
           </button>

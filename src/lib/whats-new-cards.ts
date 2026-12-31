@@ -18,7 +18,7 @@ export interface UpdateCards {
 export const NEXT_11: UpdateCards = {
   id: "next-11",
   cards: [
-    { title: "Halftime", line: "The score, key numbers and your best player, before the second half.", picture: "/whats-new/next-11-halftime.jpg" },
+    { title: "Halftime", line: "The score, key numbers and the best player of the half, before the second half.", picture: "/whats-new/next-11-halftime.jpg" },
     { title: "Gold goes in", line: "Hit the gold at the line and it goes in. Better shooters get more gold.", picture: "/whats-new/next-11-free-throw.jpg" },
     { title: "Coach your five", line: "Your sub stays in until his next rest. Then the bench takes over again.", picture: "/whats-new/next-11-five.jpg" },
   ],

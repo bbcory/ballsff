@@ -4,6 +4,7 @@
  * the sport. Nothing here touches the saves themselves.
  */
 import { APP_TEAMS, type SportKey } from "./app-teams";
+import { arcadeOn } from "./arcade";
 
 export type { SportKey } from "./app-teams";
 export const SPORT_KEYS: SportKey[] = ["nfl", "nba", "mlb", "nhl"];
@@ -20,7 +21,7 @@ export interface SportInfo {
 }
 export const SPORTS: Record<SportKey, SportInfo> = {
   nfl: { k: "nfl", name: "Football", league: "NFL", pitch: "17 games, 53 men, one cap", jump: true },
-  nba: { k: "nba", name: "Basketball", league: "NBA", pitch: "Salary limits, big egos and 82 games", jump: true },
+  nba: { k: "nba", name: "Basketball", league: "NBA", get pitch() { return arcadeOn() ? "Salary limits, big egos and 82 games" : "Aprons, egos and an 82-game grind"; }, jump: true },
   mlb: { k: "mlb", name: "Baseball", league: "MLB", pitch: "A deep farm and 162 games", jump: false },
   nhl: { k: "nhl", name: "Hockey", league: "NHL", pitch: "Four lines and a hard cap", jump: false },
 };

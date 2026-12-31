@@ -193,7 +193,7 @@ function stride(dt: number, t: number) {
   const want = hand.speed(dt, paceOf(p.much), p.much > 0 ? turnTo(me.heading, goes(p, me.eye)) : 0);
   const walkers: Post[] = now.part.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }));
   // (They go round him: strollers.ts.)
-  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), ...walkers.filter((w) => !touching(w, me))];
+  const all: Post[] = [...now.part.stood.map(([x, z]) => ({ name: "somebody", x, z, r: SOMEBODY })), ...walkers].filter((w) => !touching(w, me));
   const [kx, kz] = now.part.catching.kid();
   all.push({ name: "the kid", x: kx, z: kz, r: 0.9 });
   let went = 0;

@@ -32,22 +32,22 @@ const afterPaint = (go: () => void) =>
     ? void requestAnimationFrame(() => setTimeout(go, 0))
     : void setTimeout(go, 0);
 
-/** Runs them and then `done`, once, also when a step throws. */
-export function inPortions(p: Portions, done: () => void): void {
+/** Runs them and then `done`, once, also when a step throws: `ok` false then, and nothing half done is to be written down. */
+export function inPortions(p: Portions, done: (ok: boolean) => void): void {
   const shown = line();
-  const end = () => {
+  const end = (ok: boolean) => {
     shown.off();
-    done();
+    done(ok);
   };
   const turn = () => {
     let more = false;
     try {
       more = p.step();
     } catch (e) {
-      end();
+      end(false);
       throw e;
     }
-    if (!more) return end();
+    if (!more) return end(true);
     shown.at(p.part());
     afterPaint(turn);
   };

@@ -220,7 +220,7 @@ function Verdict({ save, update }: Pick<HomeProps, "save" | "update">) {
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-semibold">{save.job.fired ? "You've been fired" : `The owner: ${jobWord(r.to).toLowerCase()}`}</span>
         <span className="text-[12px] text-muted-foreground">
-          Job security {r.from} → <b className="text-foreground">{r.to}</b>
+          {arcadeOn() ? "Job security " : ""}{r.from} → <b className="text-foreground">{r.to}</b>
         </span>
       </div>
       <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{r.x.join(" ")}</p>
@@ -872,7 +872,7 @@ function Camp({ save, update, openPlayer, goTab }: HomeProps) {
     .slice(0, 5);
   const drop = async (p: NPlayer) => {
     const cost = waiveCost(save, p).now.reduce((s, v) => s + v, 0);
-    const ok = await askConfirm({ title: `Waive ${p.n}?`, description: `${p.n} becomes a free agent. ${cost > 0 ? `${money(cost)} stays on your books.` : "Nothing stays on your books."}`, confirmLabel: "Waive him", cancelLabel: "Keep him" });
+    const ok = await askConfirm({ title: `Waive ${p.n}?`, description: `${arcadeOn() ? `${p.n} becomes a free agent. ` : ""}${cost > 0 ? `${money(cost)} stays on your books.` : "Nothing stays on your books."}`, confirmLabel: "Waive him", cancelLabel: "Keep him" });
     if (!ok) return;
     update((s) => {
       const r = waive(s, p.id);

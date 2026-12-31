@@ -29,4 +29,12 @@ describe("a sim in portions", () => {
     const bare = (s: RebuildSave) => JSON.stringify(s, (k, v) => (k === "updated" || k === "at" ? 0 : v));
     expect(bare(two)).toBe(bare(one));
   });
+
+  it("says so when a step throws, so nothing half done is written down", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "requestAnimationFrame"] });
+    const said: boolean[] = [];
+    inPortions({ step: () => { throw new Error("broke"); }, part: () => 0 }, (ok) => said.push(ok));
+    expect(() => vi.runAllTimers()).toThrow("broke");
+    expect(said).toEqual([false]);
+  });
 });

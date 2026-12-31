@@ -9,7 +9,7 @@ import { Empty, Flag, Ghost } from "../ui";
 import { Hard } from "../hard";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { WordKey } from "@/lib/rebuild/words";
-import { NbClock, NbRow, NbSection, NbTabs, lastName } from "./nba-ui";
+import { NbClock, NbLink, NbRow, NbSection, NbTabs, lastName } from "./nba-ui";
 import { AgentsView, TermsSheet } from "./nba-agents";
 import { dealText as dealLine } from "./nba-team";
 import { TradeDesk } from "./nba-trade";
@@ -469,7 +469,7 @@ function Moves({ save, openPlayer }: { save: NbaSave; openPlayer: (id: string) =
           </ul>
         </NbSection>
       )}
-      <NbSection title="Your moves" action={<span className="shrink-0 text-xs font-semibold text-muted-foreground">{log.length ? `${log.length} this stretch` : ""}</span>}>
+      <NbSection title="Your moves" action={arcadeOn() ? <span className="shrink-0 text-xs font-semibold text-muted-foreground">{log.length ? `${log.length} this stretch` : ""}</span> : <NbLink onClick={() => undefined}>{log.length ? `${log.length} this stretch` : ""}</NbLink>}>
         {log.length === 0 ? (
           <Empty title="No moves yet" hint="Signings, waivers and trades you make are logged here." />
         ) : (

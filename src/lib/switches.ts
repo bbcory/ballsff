@@ -48,7 +48,7 @@ export function joinSwitches(): void {
     const off = [sound ? "" : "Sound", buzz ? "" : "Vibration"].filter(Boolean);
     localStorage.setItem(
       ONE,
-      off.length ? `${off.join(" and ")} ${off.length > 1 ? "are" : "is"} off for both sports, as you had it. Change it in Settings.` : "",
+      off.length ? `${off.join(" and ").replace(" and Vibration", " and vibration")} ${off.length > 1 ? "are" : "is"} off for both sports, as you had ${off.length > 1 ? "them" : "it"}. Change that in Settings.` : "",
     );
   } catch {
     // (No storage: each sport says what it always did.)

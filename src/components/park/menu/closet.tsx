@@ -176,7 +176,7 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
             {shapes.map((t) => (
               <Shapes key={t.what} name={t.what} row={t.row}>
                 {t.items.map((i) => (
-                  <Tile key={i.label} label={i.label} on={wearing(mine, i)} onPick={() => put(i.put)} shape={SHAPE}>
+                  <Tile key={i.label} label={i.label} short={i.short} on={wearing(mine, i)} onPick={() => put(i.put)} shape={SHAPE}>
                     <Shot stage={ready} who={who} outfit={{ ...mine, ...i.put }} part={t.part} turn={kind.turn} />
                   </Tile>
                 ))}
@@ -200,7 +200,7 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
                         return i.deed && !i.deed.have() ? (
                           <NotYet key={i.label} label={i.label} deed={i.deed.says} />
                         ) : (
-                          <Tile key={i.label} label={i.label} on={wearing(mine, i)} onPick={() => put(i.put, tray.thing!.turn)} shape={SHAPE} says={!tray.thing!.quiet}>
+                          <Tile key={i.label} label={i.label} short={i.short} on={wearing(mine, i)} onPick={() => put(i.put, tray.thing!.turn)} shape={SHAPE} says={!tray.thing!.quiet}>
                             <Shot stage={ready} who={who} outfit={{ ...mine, ...i.put }} part={tray.thing!.part} turn={kind.turn} />
                           </Tile>
                         );
@@ -398,11 +398,11 @@ function FitWall({ mine, who, stage, onWear }: { mine: Outfit; who: Me; stage: S
   );
 }
 
-function Tile({ label, on, onPick, shape, yours = false, says = true, children }: { label: string; on: boolean; onPick: () => void; shape: string; yours?: boolean; says?: boolean; children: ReactNode }) {
+function Tile({ label, short, on, onPick, shape, yours = false, says = true, children }: { label: string; short?: string | undefined; on: boolean; onPick: () => void; shape: string; yours?: boolean; says?: boolean; children: ReactNode }) {
   return (
-    <button type="button" aria-pressed={on} aria-label={label} onClick={onPick} className={`flex w-full min-w-0 flex-col overflow-hidden rounded-2xl ${on ? "bg-surface-2 ring-[3px] ring-inset ring-foreground" : yours ? "bg-surface-2" : "bg-surface"}`}>
+    <button type="button" aria-pressed={on} aria-label={label} onClick={onPick} className={`flex w-full min-w-0 flex-col overflow-hidden rounded-2xl ${short ? "col-span-2" : ""} ${on ? "bg-surface-2 ring-[3px] ring-inset ring-foreground" : yours ? "bg-surface-2" : "bg-surface"}`}>
       <span className={`grid w-full place-items-center overflow-hidden ${shape}`}>{children}</span>
-      {says && <span className="line-clamp-2 w-full px-0.5 pb-1.5 text-center text-[12px] font-bold leading-tight tracking-[-0.01em]">{label}</span>}
+      {says && <span className="line-clamp-2 w-full px-0.5 pb-1.5 text-center text-[12px] font-bold leading-tight tracking-[-0.01em]">{short ?? label}</span>}
     </button>
   );
 }

@@ -18,15 +18,19 @@ export function Lines({ lines }: { lines: readonly string[] }) {
   );
 }
 
-/** `plain`: only the wait; the card is its own screen (the Cage's, whose number is built around the man), not the side column. */
-export function AfterShow({ ms = 3200, plain, children }: { ms?: number; plain?: boolean; children: ReactNode }) {
+/**
+ * `bare`: there is no floor behind it (a finished game opened again, or one simmed to its end): no wait and no side column, the card stands in the middle as
+ * wide as it always did, with the floor's gold for its button.
+ * `plain`: only the wait; the card is its own screen (the Cage's, whose number is built around the man), not the side column. */
+export function AfterShow({ ms = 3200, plain, bare, children }: { ms?: number; plain?: boolean; bare?: boolean; children: ReactNode }) {
   const [shows] = useState(arcadeOn);
   const [done, setDone] = useState(false);
   useEffect(() => {
-    if (!shows) return;
+    if (!shows || bare) return;
     const t = window.setTimeout(() => setDone(true), ms);
     return () => window.clearTimeout(t);
-  }, [shows, ms]);
+  }, [shows, bare, ms]);
+  if (shows && bare) return <div className="nbp-arcade contents">{children}</div>;
   if (!shows || (done && plain)) return <>{children}</>;
   if (!done) return <button type="button" aria-label="Skip to the final score" onClick={() => setDone(true)} className="after-show absolute inset-0 z-30" />;
   return <div className="after-show after-side">{children}</div>;

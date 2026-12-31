@@ -159,7 +159,7 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
       }}
     />
   );
-  if (!shown) return <GameScreen className="bg-background text-foreground">{card}</GameScreen>;
+  if (!shown) return <GameScreen className="bg-background text-foreground">{stage === "final" ? <AfterShow bare>{card}</AfterShow> : card}</GameScreen>;
   return <NbaPractice onClose={leave} online={{ ...shown, over: card ? (stage === "final" ? <AfterShow>{card}</AfterShow> : card) : undefined, won: stage === "final" && e.sides[0].score > e.sides[1].score }} />;
 }
 

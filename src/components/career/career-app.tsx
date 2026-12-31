@@ -1,6 +1,7 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { loadCareer } from "@/lib/career/store";
+import { movedSince } from "@/lib/career/door";
 import { longAgo, noteSeen, STALE_GAME } from "@/lib/back-after";
 import { AWAY, previously, recordFor } from "@/lib/career/previously";
 import { takeVisit } from "@/components/use-one-popup";
@@ -313,8 +314,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const openCity = () => (haptic("light"), setCity(true));
   // (The City can write this save itself: "Keep it" in the barber's chair. Then it is read again first, or the next thing he did was refused and lost.)
   const movedInTown = async () => {
-    const now = await loadCareer(sport, slot).catch(() => null);
-    if (!now || now.updated <= save.updated) return false;
+    if (!(await movedSince(save, () => loadCareer(sport, slot)))) return false;
     again();
     return true;
   };

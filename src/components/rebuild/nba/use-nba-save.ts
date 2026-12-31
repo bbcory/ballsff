@@ -74,9 +74,9 @@ export function useNbaSave(slot: number) {
       const s = ref.current;
       if (portions && s && arcadeOn()) {
         running.current = true;
-        inPortions(portions(s), () => {
+        inPortions(portions(s), (ok) => {
           running.current = false;
-          update(() => undefined);
+          if (ok) update(() => undefined);
           setBusy(null);
         });
         return;
