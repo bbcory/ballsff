@@ -289,17 +289,35 @@ export function DefenseSheet({ down, togo, yl, current, onPick, onBack, backLabe
   );
 }
 
+const HOLD_TOLD = "bb.play.hold.told";
+const toldHold = () => {
+  try {
+    return localStorage.getItem(HOLD_TOLD) === "1";
+  } catch {
+    return true;
+  }
+};
+const markHoldTold = () => {
+  try {
+    localStorage.setItem(HOLD_TOLD, "1");
+  } catch {
+    /* A phone that keeps nothing: he is told again. */
+  }
+};
+
 /** The bottom of the screen at the start of a down: a few cards, then the way into everything else. */
 function Strip({ cards, more, onMore, side }: { cards: ReactNode; more: string; onMore: () => void; side?: ReactNode }) {
+  // (A newcomer is told once, on his first pick of all; after that call, never again.)
+  const [tell, setTell] = useState(() => arcadeOn() && !toldHold());
   return (
-    <div className="jp-strip">
+    <div className="jp-strip" onClickCapture={(e) => tell && (e.target as HTMLElement).closest(".jp-card") && (markHoldTold(), setTell(false))}>
+      {tell && <span className="jp-ask-tip">Hold a play to see what it means</span>}
       <div className="jp-strip-cards">{cards}</div>
       <div className="jp-strip-side">
         <button type="button" className="jp-strip-more" onClick={onMore}>
           <BookOpen className="h-5 w-5" />
           {more}
         </button>
-        {arcadeOn() && <span className="jp-ask-tip">Hold a card: what it means</span>}
         {side}
       </div>
     </div>
