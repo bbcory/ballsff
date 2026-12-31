@@ -14,6 +14,7 @@
  */
 import { makeRng, mixSeed } from "../games/rng";
 import { lineupFrom } from "./depth";
+import { gameLineup } from "./game-lineup";
 import { applyResult, beginWeek, depthOf, gamesInWeek, isPlayed, isUserGame, rosterOf, type RebuildSave } from "./season";
 import { sideCtx } from "./staff";
 import { Game, TUNE, type Answer, type DefCall, type GameResult, type OffCall, type PlayLog, type Question, type SimOptions } from "./sim";
@@ -123,8 +124,8 @@ export interface CallSession {
 }
 
 function setup(save: RebuildSave, g: ScheduledGame): { home: ReturnType<typeof lineupFrom>; away: ReturnType<typeof lineupFrom>; opts: SimOptions } {
-  const home = lineupFrom(depthOf(save, g.h), rosterOf(save, g.h));
-  const away = lineupFrom(depthOf(save, g.a), rosterOf(save, g.a));
+  const home = gameLineup(save, g.h);
+  const away = gameLineup(save, g.a);
   const c0 = sideCtx(save, g.h);
   const c1 = sideCtx(save, g.a);
   return { home, away, opts: { keepPlays: true, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...(save.call?.xp && save.call.g === g.id ? { hand: true } : {}), ...(save.call?.w && save.call.g === g.id ? { wise: true } : {}), ...(save.call?.tm && save.call.g === g.id ? { calls: g.h === save.team ? (0 as const) : (1 as const) } : {}) } };
@@ -316,7 +317,8 @@ export function winProb(margin: number, q: number, t: number, off: 0 | 1, yl: nu
 export function pregameEdge(save: RebuildSave, g: ScheduledGame): number {
   const h = teamOverall(save, g.h).ovr;
   const a = teamOverall(save, g.a).ovr;
-  return (h - a) * 0.9 + (g.po === 4 ? 0 : TUNE.homeEdge);
+  // (The new overalls' team numbers are spread 1.27 times as wide; a point of them is worth that much less.)
+  return (h - a) * (save.ratings === 2 ? 0.9 / 1.27 : 0.9) + (g.po === 4 ? 0 : TUNE.homeEdge);
 }
 
 /** Win probability after every play. */

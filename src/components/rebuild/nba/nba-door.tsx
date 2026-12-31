@@ -20,7 +20,7 @@ import { freshSeed } from "@/lib/games/rng";
 import { newSave } from "@/lib/rebuild/nba/league";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { NBA_SLOTS } from "@/lib/rebuild/nba/save";
-import { deleteNbaSave, listNbaSaves, loadNbaPack, nbaSlotParam, writeNbaSave, type NbaSaveMeta } from "@/lib/rebuild/nba/store";
+import { deleteNbaSave, listNbaSaves, loadNewFranchisePack, nbaSlotParam, newBlocks, newFouls, writeNbaSave, type NbaSaveMeta } from "@/lib/rebuild/nba/store";
 import { fullName, money } from "@/lib/rebuild/nba/types";
 import "@/lib/rebuild/nba/wire";
 import { dayWords } from "@/lib/rebuild/day";
@@ -71,7 +71,7 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
   const [busy, setBusy] = useState(false);
   const reload = () => void listNbaSaves().then(setSaves).catch(() => setSaves(Array.from({ length: NBA_SLOTS }, () => null)));
   useEffect(reload, []);
-  useEffect(() => void loadNbaPack().then(setPack).catch(() => toast.error("The league data didn't load. Check your connection and try again.")), []);
+  useEffect(() => void loadNewFranchisePack().then(setPack).catch(() => toast.error("The league data didn't load. Check your connection and try again.")), []);
   const [begun, setBegun] = useState(false);
   useEffect(() => {
     if (!begin || begun || !saves) return;
@@ -169,6 +169,8 @@ export function NbaDoor({ begin }: { begin?: { team?: number | undefined } | und
                       setGoal(save);
                       if (youthWord()) save.youth = 1;
                     }
+                    if (newBlocks()) save.blk2 = 1;
+                    if (newFouls()) save.ft2 = 1;
                     writeNbaSave(save)
                       .then(() => open(step.slot))
                       .catch(() => {
