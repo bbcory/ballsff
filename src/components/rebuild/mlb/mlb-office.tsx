@@ -11,6 +11,9 @@ import { fortyCount, getPlayer, orgOf, serviceYears } from "@/lib/rebuild/mlb/ro
 import { dateLabel, keyDays, minSalary, RULES } from "@/lib/rebuild/mlb/rules";
 import type { MlbSave } from "@/lib/rebuild/mlb/season";
 import { evaluate, executeTrade, fit, MODE_LABEL, shopPlayer, teamMode, whatWouldItTake, type Deal } from "@/lib/rebuild/mlb/trade";
+import { tradeAsk } from "@/lib/rebuild/trade-ask";
+import { sure } from "../sure";
+import { lastName } from "../kit";
 import { ageOf, contractText } from "@/lib/rebuild/mlb/view";
 import { isPitcherPos, LEVEL_SHORT, type MPlayer } from "@/lib/rebuild/mlb/types";
 import type { Update } from "./use-mlb-save";
@@ -183,7 +186,7 @@ function TradeDesk({ save, update, openPlayer, deal, setDeal }: { save: MlbSave;
           </div>
           <p className="mt-2 text-xs text-muted-foreground">For you: payroll {diff === 0 ? "stays the same" : `${diff > 0 ? "up" : "down"} ${fmtMoney(Math.abs(diff))} this year`}, leaving {fmtMoney(Math.abs(room - diff))} {room - diff >= 0 ? "to spend" : "over budget"}. 40-man: {fortyCount(save, save.team) - x.a.filter((id) => getPlayer(save, id)?.r40).length + x.get.filter((id) => getPlayer(save, id)?.r40).length}.</p>
           <div className="mt-3">
-            <Cta disabled={!v.ok} onClick={() => { update((s) => executeTrade(s, d)); celebrate({ tag: "Traded", title: x.get.map((id) => getPlayer(save, id)?.n).filter(Boolean).join(", ") || "Deal done", sub: `From the ${them.nick}` }); setDeal(undefined); }}>Make the trade</Cta>
+            <Cta disabled={!v.ok} onClick={async () => { const who = (ids: string[]) => ids.map((id) => lastName(getPlayer(save, id)?.n ?? "him")); if (!(await sure(() => tradeAsk(who(x.a), who(x.get)), "Trade"))) return; update((s) => executeTrade(s, d)); celebrate({ tag: "Traded", title: x.get.map((id) => getPlayer(save, id)?.n).filter(Boolean).join(", ") || "Deal done", sub: `From the ${them.nick}` }); setDeal(undefined); }}>Make the trade</Cta>
           </div>
         </Section>
       )}

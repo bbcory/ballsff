@@ -45,6 +45,10 @@ import {
 } from "@/lib/rebuild/market";
 import { priorSeason, record } from "@/lib/rebuild/hq";
 import { carried } from "@/lib/rebuild/carried";
+import { cutWithUndo } from "@/lib/rebuild/cut-undo";
+import { cutAsk } from "@/lib/rebuild/trade-ask";
+import { sure } from "./sure";
+import { DraftClass } from "./draft-class";
 import { AGE_NOTE, agePhase, keepBrief, leagueRooms, NEED_LABEL, ordinal, schemeFit, slotOn, teamNeeds, trendOf } from "@/lib/rebuild/insight";
 import { changeBrief } from "@/lib/rebuild/dev-view";
 import { capOutlook, capSheetNow, PS_MAX, releasePlayer, rosterMax } from "@/lib/rebuild/office";
@@ -1210,27 +1214,7 @@ function UdfaCard({ save, update, openPlayer }: Props) {
     <>
     {picks.length > 0 && (
       <Section title="Your draft picks">
-        <ul>
-          {picks.map((s) => {
-            const p = save.players.find((x) => x.id === s.id);
-            if (!p) return null;
-            return (
-              <li key={s.n} className="border-b border-border">
-                <button type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-3 py-2 text-left">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">
-                      {p.p} {p.n}
-                    </span>
-                    <span className="block text-[13px] leading-snug text-muted-foreground">{s.why ?? s.note}</span>
-                  </span>
-                  <span className="rb-num text-2xl" aria-label={`Grade ${s.g2 ?? s.g}`}>
-                    {s.g2 ?? s.g}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <DraftClass save={save} />
       </Section>
     )}
     <Section title="Undrafted free agents" action={<span className="shrink-0 text-xs font-semibold tabular-nums">{used}/{UDFA_LIMIT} signed</span>}>
@@ -1281,6 +1265,15 @@ function CutdownCard({ save, update, openPlayer }: Props) {
     .sort((a, b) => Number(keep.has(a.id)) - Number(keep.has(b.id)) || a.ovr - b.ovr)
     .slice(0, 40);
   const over = sheet.active - 53;
+  // New look: a single cut gets no box, an Undo line for a few seconds instead.
+  const cut = (p: Player) => {
+    let r: ReturnType<typeof cutWithUndo> | undefined;
+    update((s) => void (r = cutWithUndo(s, p.id)));
+    const done = r as ReturnType<typeof cutWithUndo> | undefined;
+    if (!done) return;
+    if (!done.ok) return void toast.error(done.why);
+    toast.success(`Released ${p.n}.${done.note ? ` ${done.note}` : ""}`, { duration: 6000, action: { label: "Undo", onClick: () => update((s) => void (done.undo(s) || toast.error("Too late to undo that."))) } });
+  };
   return (
     <Section title="Cut-down day">
       <StatStrip
@@ -1291,7 +1284,17 @@ function CutdownCard({ save, update, openPlayer }: Props) {
         ]}
       />
       <p className="mt-2 text-xs text-muted-foreground">Players with two seasons or fewer can go straight to the <Hard w="nfl.ps" now={`Yours has ${sheet.ps} of ${PS_MAX}.`}>practice squad</Hard>. “Likely cut” marks the ones a typical front office would let go.</p>
-      <Ghost className="mt-2 w-full" icon={Sparkles} onClick={() => act(update, (s) => autoCutdown(s), "Done.")}>
+      <Ghost className="mt-2 w-full" icon={Sparkles} onClick={async () => {
+        // (Who it would cut is found on a copy first, so the question can name them.)
+        let gone: string[] = [];
+        if (arcadeOn() && over > 0) {
+          const copy = structuredClone(save);
+          autoCutdown(copy);
+          gone = roster.filter((p) => copy.players.find((x) => x.id === p.id)?.t !== me).map((p) => lastName(p.n));
+        }
+        if (gone.length && !(await sure(() => cutAsk(gone), "Cut them", "Cuts to 53 and fills the practice squad. It can't be undone."))) return;
+        act(update, (s) => autoCutdown(s), "Done.");
+      }}>
         {arcadeOn() && over <= 0 ? "Fill the practice squad for me" : "Cut to 53 for me"}
       </Ghost>
       <div className="ps-names rb-list mt-2">
@@ -1312,7 +1315,7 @@ function CutdownCard({ save, update, openPlayer }: Props) {
                 PS
               </RowBtn>
             )}
-            <RowBtn danger onClick={() => act(update, (s) => releasePlayer(s, p.id), `Released ${p.n}.`)}>
+            <RowBtn danger onClick={() => (arcadeOn() ? cut(p) : void act(update, (s) => releasePlayer(s, p.id), `Released ${p.n}.`))}>
               Cut
             </RowBtn>
           </div>

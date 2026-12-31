@@ -357,7 +357,7 @@ function DraftRoom(props: HomeProps) {
     }, ["pick", p.id]);
     if (!good) return;
     const mine = save.teams[save.team]!;
-    if (man) pickCard({ tag: `Round ${now.r} · Pick ${now.n}`, colors: mine, name: man.n, number: man.j, sub: [man.p, man.col].filter(Boolean).join(" · "), line, face: <NbFace p={man} team={mine} size={104} /> });
+    if (man) pickCard({ tag: `Round ${now.r} · Pick ${now.n}`, colors: mine, name: man.n, number: man.j, sub: [man.p, man.col].filter(Boolean).join(" · "), line, face: <NbFace p={{ ...man, j: "" }} team={mine} size={104} /> });
     else celebrate({ tag: `Pick ${now.n}`, title: p.n, sub: p.col ? `${p.p}, ${p.col}` : p.p, tone: "team" });
   };
 

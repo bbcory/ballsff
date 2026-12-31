@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { readableOn } from "./kit";
 
 export type Card = { tag: string; colors: { c: string; c2: string } } & (
-  | { name: string; number?: string | undefined; sub: string; line: string; face: ReactNode; got?: never }
+  | { name: string; number?: string | undefined; sub: string; line: string; face: ReactNode; go?: string; got?: never }
   | { got: string[] }
 );
 
@@ -56,7 +56,7 @@ export function PickCardHost() {
           </div>
         )}
         <button type="button" autoFocus className="rx-cta mt-4 w-full">
-          {card.got ? "Got it" : "Welcome him"}
+          {card.got ? "Got it" : (card.go ?? "Welcome him")}
         </button>
       </div>
     </div>,

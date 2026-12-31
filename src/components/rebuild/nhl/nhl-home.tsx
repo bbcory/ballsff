@@ -10,6 +10,9 @@ import { moodWord, room } from "@/lib/rebuild/nhl/people";
 import { compareRows, dayText, gamesOn, moodOf, nextGame, playerOf, playoffField, ROUND_NAME, standings, type HSave, type Series } from "@/lib/rebuild/nhl/season";
 import { shortDay } from "@/lib/rebuild/nhl/store";
 import { executeTrade } from "@/lib/rebuild/nhl/trade";
+import { pickWord, tradeAsk } from "@/lib/rebuild/trade-ask";
+import { sure } from "../sure";
+import { lastName } from "../kit";
 import type { HGame } from "@/lib/rebuild/nhl/types";
 import { goalieText, injuryText, lastGames, ordinal, otText, resultFor } from "@/lib/rebuild/nhl/view";
 import type { Roll, Update, Work } from "./use-nhl-save";
@@ -336,7 +339,7 @@ function Offers({ save, update, openPlayer }: { save: HSave; update: Update; ope
             </div>
             <div className="mt-2.5 grid grid-cols-2 gap-2">
               <Ghost onClick={() => update(drop)}>Say no</Ghost>
-              <Ghost solid onClick={() => { update((s) => { executeTrade(s, x.o); drop(s); }); celebrate({ tag: "Traded", title: `Deal with the ${save.teams[x.o.b]?.nick}` }); }}>Make the trade</Ghost>
+              <Ghost solid onClick={async () => { const who = (l: typeof x.o.aGive) => l.map((a) => (a.k === "p" ? lastName(playerOf(save, a.id)?.n ?? "him") : pickWord(a.y, save.season, a.r))); if (!(await sure(() => tradeAsk(who(x.o.aGive), who(x.o.bGive)), "Trade"))) return; update((s) => { executeTrade(s, x.o); drop(s); }); celebrate({ tag: "Traded", title: `Deal with the ${save.teams[x.o.b]?.nick}` }); }}>Make the trade</Ghost>
             </div>
           </div>
         );
