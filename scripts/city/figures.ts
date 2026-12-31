@@ -468,6 +468,8 @@ export class CityFigures {
   readonly body: THREE.Vector4[] = [];
   /** How much of each is there: ghost.ts. */
   readonly whole: number[] = [];
+  /** ghost.ts says whether one of them is going or coming: only then is their draw blended. */
+  fading?: (some: boolean) => void;
   private look: number[] = [];
   private stir: THREE.Vector2[] = [];
   private looks: FigureLook[] = [];
@@ -484,8 +486,9 @@ export class CityFigures {
     }
     const g = keep(slim(made ?? CityFigures.shape(list, night, moves)));
     const mesh = new THREE.Mesh(g, keep(light ? lit(light, this.whole, moves ? { at: this.at, body: this.body, look: this.look, stir: this.stir } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
-    // (One who goes from before the lens goes as glass does: all of them are drawn in that turn, first of it, and there they are solid as ever.)
-    if (light) Object.assign(mesh, { renderOrder: -1 }), Object.assign(mesh.material, { transparent: true, forceSinglePass: true });
+    // (One who goes from before the lens goes as glass does: then all of them are drawn blended, first of that turn. The rest of the time they are solid, since a
+    // phone's chip cannot skip what is hidden behind paint that blends.)
+    if (light) Object.assign(mesh, { renderOrder: -1 }), Object.assign(mesh.material, { forceSinglePass: true }), (this.fading = (some) => void ((mesh.material as THREE.Material).transparent = some));
     const swap = headSwap(mesh, this.at, this.body);
     mesh.onBeforeRender = (_r, _s, camera) => {
       if (moves) STANDT.value = (performance.now() / 1000) % 3600;

@@ -41,10 +41,10 @@ describe("near the lens somebody is there or not, never a part of them", () => {
     ghostAt(HIM.x, HIM.y - 3.2, HIM.z);
     root.position.set(20, 0, -5);
     ghostStep(EYE, 1);
-    expect([all[0]!.blendAlpha, all[0]!.transparent]).toEqual([1, false]);
+    expect([all[0]!.blendAlpha, all[0]!.transparent, all[0]!.blending]).toEqual([1, false, THREE.NoBlending]);
     root.position.set(1, 0, -1);
     ghostStep(EYE, FADE / 2);
-    expect([all[0]!.blendAlpha, all[0]!.transparent]).toEqual([0.5, true]);
+    expect([all[0]!.blendAlpha, all[0]!.transparent, all[0]!.blending]).toEqual([0.5, true, THREE.CustomBlending]);
     {
     }
   });
