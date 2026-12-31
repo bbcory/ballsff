@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: men22, version: near6, n: 2, sha: e33659c8b983a86299db283097330c68023a00bb, sha2: abd4c12c8bd06308b5b75b2c630df9ae5ea05d4b, sha3: 4a706e7a9560b7be0cee9ef6d859ccdfe0303d26 }
+          - { kind: next9, version: courts, n: 1, sha: e33659c8b983a86299db283097330c68023a00bb, sha2: f6fe82dbceddf4268b8a023c40b84ce3ed2d1481 }
     steps:
       - uses: actions/checkout@v4
         with:
