@@ -5,8 +5,8 @@
  */
 import { dollars } from "./deal";
 
-/** Behind a switch that is off: no screen asks for talks yet. */
-export const TALKS = { on: false };
+/** The switch: on, a contract in the new look is talked over (football; basketball is not wired yet). */
+export const TALKS = { on: true };
 
 export interface Terms {
   years: number;
@@ -226,7 +226,8 @@ function suggest(s: Seat, rules: Rules): Offer["suggested"] {
   const want = legal(
     {
       years: s.terms.years,
-      perYear: s.terms.perYear * (s.firm ? 1.02 : 1.05),
+      // (A club with little choice can be asked for more, and his agent knows it.)
+      perYear: s.terms.perYear * (s.firm ? 1.02 : short(s.club) ? 1.12 : 1.05),
       guaranteed: s.terms.guaranteed,
     },
     rules,
@@ -274,13 +275,13 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
       ).guaranteed;
       s.patience -= 1;
     } else if (short(s.club) && !s.firm) {
-      // (With little choice they move nearly all the way, however much he asked.)
+      // (With little choice they still move, but only half way: asking the sky must not beat asking well.)
       outcome = "moved";
       s.terms = legal(
         {
           ...s.terms,
-          perYear: s.limit * 0.98,
-          guaranteed: s.terms.years * s.limit * 0.98 * shareOf(before),
+          perYear: (s.terms.perYear + s.limit) / 2,
+          guaranteed: s.terms.years * ((s.terms.perYear + s.limit) / 2) * shareOf(before),
         },
         rules,
       );
@@ -291,7 +292,7 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
     }
     if (s.patience <= 0 && outcome !== "met") {
       // (Far over, and they have other choices: it is gone. Otherwise it is their last offer.)
-      if (r > 1.25 && s.club.need < 0.5) {
+      if (r > 1.1 && s.club.need < 0.6) {
         outcome = "pulled";
         seats = seats.filter((o) => o !== s);
       }
