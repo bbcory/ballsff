@@ -112,7 +112,7 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
           <ul className="cr-bye-wait">
             {friends.map((w) => (
               <li key={w.who}>
-                {heads[w.role] ? <img src={heads[w.role]!} alt="" className="cr-face cr-bye-face" /> : <Face name={w.who} size={44} />}
+                {heads[w.role] ? <span aria-hidden className="cr-face cr-bye-face" style={{ backgroundImage: `url(${heads[w.role]})` }} /> : <Face name={w.who} size={44} />}
                 <b>{w.who}</b>
                 <span>{w.line}</span>
               </li>
