@@ -306,6 +306,9 @@ export interface GameResult {
   poss: number;
 }
 
+/** Past 1.7 a man's pull to the line grows at a third of the pace, up to the cap. */
+const softly = (x: number, cap: number) => Math.min(cap, x <= 1.7 ? x : 1.7 + (x - 1.7) / 3);
+
 export class NGameSim {
   /** Only kept, never read by the game. Shots a pass set up, "side:passer>shooter": [went in, missed]. */
   fed: Record<string, [number, number]> = {};
@@ -348,7 +351,7 @@ export class NGameSim {
     const mk = (inp: SideInput, isHome: boolean): Side => {
       const ep = inp.pl.map((p) => prep(p, this.rng));
       if (this.blk2) ep.forEach((e, i) => (e.blkW = Math.exp((inp.pl[i]!.a.blk - 55) / TUNE.blk2Div)));
-      if (this.ft2) ep.forEach((e, i) => (e.fd = Math.min(TUNE.ft2Cap, Math.max(0.35, Math.exp((inp.pl[i]!.td.fd - TUNE.ft2Mid) / TUNE.ft2Div)))));
+      if (this.ft2) ep.forEach((e, i) => (e.fd = softly(Math.max(0.35, Math.exp((inp.pl[i]!.td.fd - TUNE.ft2Mid) / TUNE.ft2Div)), TUNE.ft2Cap)));
       const st = inp.pl.map((_, i) => {
         const row = new Array<number>(18).fill(0);
         row[0] = inp.idx[i]!;
