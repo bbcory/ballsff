@@ -42,7 +42,7 @@ import { Duo } from "./duo";
 import { Clear5 } from "./clear5";
 import { nobodyToBox, STANCE } from "./rebound-stance";
 import { type Ending, NightEnd } from "./night-end";
-import { backFor, besideCard } from "./park-end";
+import { besideCard, parkEye } from "./park-end";
 import { Landing } from "./landing";
 import { TakeoverFloor, Trails } from "./takeover-floor";
 import { TakeoverPics } from "./takeover-pics";
@@ -2431,7 +2431,7 @@ export class Court3D {
         if (!men[i]!.won) r.sobers(/^ef_/);
       });
       const c = this.nightCam;
-      if (c) c.to ??= this.night.seen([c.from.x, c.from.z], this.ending ? 1 : this.park(sim) ? backFor(men.filter((m) => m.won).length) : 1.3); // (all five of them in it)
+      if (c) c.to ??= this.park(sim) && !this.ending ? parkEye(this.night, new NightEnd(men, end, CT.half * 2, (id) => has(id, "nba"), (id) => (infoOf(id as Move).n - 1) / 30 / 1.12, () => undefined), men, [c.from.x, c.from.z]) : this.night.seen([c.from.x, c.from.z], this.ending ? 1 : 1.3); // (all five of them in it)
       return;
     }
     if (this.off) {
