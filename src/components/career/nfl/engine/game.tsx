@@ -412,15 +412,17 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
       Your grade {rep.score > 0 ? "up" : "down"}
     </span>
   );
+  const [replaying, setReplaying] = useState(false);
   // After a down, move on by itself if the person doesn't.
   useEffect(() => {
-    if (stage !== "after" || !rep) return;
+    // (A replay is watched to its end, or tapped away.)
+    if (stage !== "after" || !rep || replaying) return;
     const big = rep.result.td || rep.result.kind === "int" || Math.abs(rep.score) >= 1.5;
     // (Arcade: never gone before the line and "Your grade up" can be read.)
     const t = setTimeout(booked, sess.arcade ? Math.max(rep.result.td && onD === !!rep.result.defTd ? DANCE : big ? 2800 : 1700, readFor(`${rep.line} Your grade up`) * 1000) : big ? 5200 : 3400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, rep]);
+  }, [stage, rep, replaying]);
 
   const onResult = (_r: PlayResult) => {
     if (!down || stage === "after" || stage === "end") return;
@@ -641,6 +643,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
         toGo={stage === "after" || stage === "end" ? 0 : q.togo}
         board={stage === "after" || stage === "end" ? undefined : [q.score[0], q.score[1], q.down, q.togo]}
         opening={sess.reports.length === 0 && g.q === 1 && stage === "huddle" ? `${ask.seed}:${ask.us.ab}:${ask.them.ab}` : undefined}
+        onReplay={setReplaying}
         onPhase={setPhase}
         onResult={onResult}
         tap={prefs.tap}
