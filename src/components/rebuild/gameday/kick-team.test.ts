@@ -70,6 +70,6 @@ describe("a blocked ball is picked up", () => {
     }
     expect([last.x, last.y].map((v) => +v.toFixed(2))).toEqual([22.4, -6]);
     expect(top).toBeLessThan(8);
-    expect([last.vx, last.vy]).toEqual([0, 0]);
+    expect(Math.hypot(last.vx, last.vy)).toBe(0);
   });
 });

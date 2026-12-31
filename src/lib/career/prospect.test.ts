@@ -25,7 +25,9 @@ const make = (k: Kit, sport: CareerSport, origin: string, arcade: boolean, build
 const saved = (sport: CareerSport, origin: string): CareerSave => {
   const k = kits[sport], create: Kit["world"]["create"] = (i) => k.world.create({ ...i, player: { ...i.player, origin } });
   const s = make({ ...k, world: { ...k.world, create } }, sport, origin, true);
-  return { ...s, player: { ...s.player, origin } };
+  // (Nor could a kick of theirs be blocked.)
+  const { blk: _, ...player } = s.player;
+  return { ...s, player: { ...player, origin } };
 };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const W = (s: CareerSave) => s.world as any;
