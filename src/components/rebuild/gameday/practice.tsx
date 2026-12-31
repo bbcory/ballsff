@@ -267,9 +267,9 @@ export function JumpInPractice({ save, onClose }: { save: RebuildSave; onClose: 
             </TouchdownStrip>
           ) : phase === "done" && r ? (
             <div className="mt-3 flex flex-col items-center gap-1">
-              <ResultBanner r={r} def={onD} tail={[result?.mine ? "Your play" : "", result?.who ? lastName(result.who) : "", r.note].filter(Boolean).join(" · ")} />
-              {!arcade && result?.mine && <span className="jp-first-down">Your play</span>}
-              <span className={arcade ? "jp-strip-more" : "jp-chip"}>
+              <ResultBanner r={r} def={onD} />
+              {result?.mine && <span className="jp-first-down">Your play</span>}
+              <span className="jp-chip">
                 {result?.who ? `${lastName(result.who)} · ` : ""}
                 {r.note}
                 {(r.kind === "pass" && sim.o.play.kind !== "run") || r.kind === "inc" ? ` · ${r.air} air yards` : ""} · vs {LOOK_NAME[shown]}

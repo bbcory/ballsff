@@ -494,13 +494,16 @@ export function JumpInGame({
         top={
           settings ? (
             <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, (onDefense ? "d" : "o"))} />
-          ) : after && r && saidLow(r) ? (
+          ) : after && arcade ? (
             <TouchdownStrip r={r} def={after.def}>
+              {r && !after.def && !r.td && (r.kind === "pass" || r.kind === "run") && r.yards > 0 && w?.kind === "off" && w.down === 1 && <span className="jp-first-down">First down</span>}
               {after.mine && <span className="jp-first-down">Your play</span>}
-              <span className="jp-chip">
-                {after.who ? `${lastName(after.who)} · ` : ""}
-                {r.note}
-              </span>
+              {r && (
+                <span className="jp-chip">
+                  {after.who ? `${lastName(after.who)} · ` : ""}
+                  {r.note}
+                </span>
+              )}
               {after.lines.length > 0 && (
                 <div className="border-l-4 border-[var(--tm-ink)] bg-background/90 px-2.5 py-1.5 text-xs leading-[1.35]">
                   {after.lines.slice(-3).map((l, i) => (
@@ -511,15 +514,15 @@ export function JumpInGame({
             </TouchdownStrip>
           ) : after ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
-              {r && <ResultBanner r={r} def={after.def} first={!after.def && !r.td && (r.kind === "pass" || r.kind === "run") && r.yards > 0 && w?.kind === "off" && w.down === 1} tail={[after.mine ? "Your play" : "", after.who ? lastName(after.who) : "", r.note].filter(Boolean).join(" · ")} />}
-              {!arcade && after.mine && <span className="jp-first-down">Your play</span>}
-              {!arcade && r && (
+              {r && <ResultBanner r={r} def={after.def} first={!after.def && !r.td && (r.kind === "pass" || r.kind === "run") && r.yards > 0 && w?.kind === "off" && w.down === 1} />}
+              {after.mine && <span className="jp-first-down">Your play</span>}
+              {r && (
                 <span className="jp-chip">
                   {after.who ? `${lastName(after.who)} · ` : ""}
                   {r.note}
                 </span>
               )}
-              {!arcade && after.lines.length > 0 && (
+              {after.lines.length > 0 && (
                 <div className="w-full max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 p-3 text-left text-xs leading-5">
                   {after.lines.slice(-6).map((l, i) => (
                     <div key={i}>{l}</div>
@@ -541,13 +544,6 @@ export function JumpInGame({
         panel={
           after ? (
             <div className="flex flex-col">
-              {arcade && after.lines.length > 0 && (
-                <div className="jp-after-lines">
-                  {after.lines.slice(-6).map((l, i) => (
-                    <div key={i}>{l}</div>
-                  ))}
-                </div>
-              )}
               <button type="button" onClick={() => setAfter(null)} className="rb-cta">
                 {w?.kind === "fourth" ? "4th down" : w?.kind === "kick" ? "Kickoff" : `Next: ${w ? `${ord(w.down)} & ${w.togo} on ${spot(w.yl)}` : "continue"}`}
               </button>

@@ -4,6 +4,7 @@
  * lib/rebuild/play/kick.ts; this only collects them.
  */
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { StripWord } from "./td-strip";
 import { useEffect, useRef, useState } from "react";
 
 import { haptic } from "@/lib/haptics";
@@ -335,9 +336,7 @@ export function KickMeter({
       {has3d && <canvas ref={gl} className="absolute inset-0 block h-full w-full" />}
       {call && arcadeOn() && (
         <div className="pointer-events-none absolute inset-x-0 top-[46px] flex justify-center">
-          <div className="jp-strip">
-            <span className="jp-strip-word bg-foreground font-display uppercase text-background">{call}</span>
-          </div>
+          <StripWord word={call} tone="bg-foreground text-background" of={call} />
         </div>
       )}
       {call && !arcadeOn() && (
