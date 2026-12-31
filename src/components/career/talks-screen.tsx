@@ -20,6 +20,10 @@ const CAME = { met: "They met you.", moved: "They came up a little.", held: "The
 const years = (n: number) => `${n} ${n === 1 ? "year" : "years"}`;
 const patience = (o: Offer) => (o.final || o.roundsLeft <= 0 ? "That's as far as they'll go." : o.roundsLeft === 1 ? "One more, at most." : "They'll listen again.");
 
+/** Why nobody has called, in one line, from what the talks already know about him. */
+const whyQuiet = (f: Facts): string =>
+  f.hurt > 0.3 ? "Teams saw the injury." : f.form < -0.25 ? "They want to see you play again." : f.age >= 31 ? "Teams are looking at your age." : "Nobody has a spot open for you yet.";
+
 export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, agent }: {
   facts: Facts;
   rules: Rules;
@@ -50,6 +54,8 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
       return false;
     }
   });
+  /** What a button does, under it, every time (nobody calling is rare, and the hardest moment there is). */
+  const says = (say: string): ReactNode => <p className="-mt-1 text-center text-[13px] font-semibold leading-snug text-muted-foreground">{say}</p>;
   const risk = (say: string): ReactNode => first && <p className="-mt-1 text-center text-[13px] font-semibold leading-snug text-muted-foreground">{say}</p>;
   const act = (a: Act) => (haptic("medium"), setCounter(null), setAsk(false), setPicked(a.do === "counter" ? a.t : null), onActs([...acts, a]));
   const clubOf = (t: number) => [...facts.clubs, ...(facts.reserve ?? [])].find((c) => c.t === t);
@@ -237,7 +243,7 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
   return (
     <Page title="Offers" onBack={onBack}>
       {gone}
-      {agentLine(table.offers.length ? table.hand.say : acts.at(-1)?.do === "tryout" ? "The tryout didn't get you a deal. We keep going." : walked ? "That was the only one. We keep going." : "The phone hasn't rung.")}
+      {agentLine(table.offers.length ? table.hand.say : acts.at(-1)?.do === "tryout" ? "The tryout didn't get you a deal. We keep going." : walked ? "That was the only one. We keep going." : `The phone hasn't rung. ${whyQuiet(facts)}`)}
       {/* Side by side, the same line of each at the same height, so they compare at a glance. */}
       <div className={`cr-offers grid items-stretch gap-2 ${table.offers.length === 2 ? "grid-cols-2" : "grid-cols-3"}`} data-arcade={arcade}>
         {table.offers.map((o) => (
@@ -268,14 +274,20 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
       <div className="mt-4 grid gap-2.5">
         {byAgent}
         {table.ways.includes("tryout") && (
-          <button type="button" onClick={() => act({ do: "tryout" })} className={main}>
-            Go to a tryout
-          </button>
+          <>
+            <button type="button" onClick={() => act({ do: "tryout" })} className={main}>
+              Go to a tryout
+            </button>
+            {says("A week with one team. Do well and they sign you.")}
+          </>
         )}
         {table.ways.includes("minimum") && (
-          <button type="button" onClick={() => act({ do: "minimum" })} className={other}>
-            <b>Take a minimum deal</b>
-          </button>
+          <>
+            <button type="button" onClick={() => act({ do: "minimum" })} className={other}>
+              <b>Take a minimum deal</b>
+            </button>
+            {says("One year at the lowest pay, and a sure roster spot.")}
+          </>
         )}
         {wait}
       </div>
