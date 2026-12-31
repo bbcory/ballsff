@@ -67,8 +67,9 @@ size();
 async function drawn(most = 5000): Promise<void> {
   const later = (ms: number) => new Promise<void>((ok) => void setTimeout(ok, ms));
   const look = async () => {
-    // (Two pictures: the street that stands now has then drawn itself once.)
-    for (let i = 0; i < 2; i++) await new Promise((ok) => requestAnimationFrame(ok));
+    // (One picture: the walking's own turn comes before this one in the same frame, so the street that stands now has then drawn itself once.
+    // A second one stood in line behind the first, which the chip takes seconds over, and the fence came after both.)
+    await new Promise((ok) => requestAnimationFrame(ok));
     const gl = town.r!.getContext() as WebGL2RenderingContext;
     const fence = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!fence) return;
