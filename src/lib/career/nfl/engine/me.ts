@@ -115,9 +115,10 @@ export const CATCHERS = { on: true, less: 12, own: ["rte", "rel", "cth", "cit", 
 export const WINDOWS = { on: false, from: 80, full: 90 };
 export const strictOf = (c: CareerPlayer): number => (WINDOWS.on && c.pos === "QB" ? Math.max(0, Math.min(1, (toPlayer(c).ovr - WINDOWS.from) / (WINDOWS.full - WINDOWS.from))) : 0);
 /**
- * THE SWITCH for a linebacker's and a safety's own bonuses (rebuild/play/rated.ts), builder players in new games only: without them their rating hardly showed.
+ * THE SWITCH for a linebacker's own bonuses (rebuild/play/rated.ts), builder players in new games only: without them his rating hardly showed. A safety ("S") can have them too and doesn't: counted, his
+ * games hardly changed and he was All-Pro in three seasons of five.
  */
-export const BACKERS = { on: true };
+export const BACKERS = { on: true, who: ["LB"] };
 
 /** Where the game engine is tuned: an average pro starter. */
 const TUNED = 79;
@@ -142,7 +143,7 @@ export function onScale(ask: GameAsk, steps = false): { ask: GameAsk; me: Player
   if (!steps) return { ask: they, me };
   const a = { ...me.a, ...(me.p === "QB" ? { thp: armOf(me.a.thp ?? 50) } : {}) }, low = FEET.on ? WEAKEST[me.p as FootballPos] : undefined;
   if (low) for (const k of ["spd", "acc", "agi"] as const) a[k] = feetOf(a[k] ?? 50, low[k]);
-  const own = BACKERS.on && (me.p === "LB" || me.p === "S") && (me as Player & { worth?: number }).worth !== undefined ? { solid: true } : {};
+  const own = BACKERS.on && BACKERS.who.includes(me.p) && (me as Player & { worth?: number }).worth !== undefined ? { solid: true } : {};
   return { ask: they, me: { ...me, ...own, a } };
 }
 /**
