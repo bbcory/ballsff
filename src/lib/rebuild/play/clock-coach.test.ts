@@ -1,8 +1,14 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { makeRng } from "../../games/rng";
 import { pickOffPlay } from "./ai";
-import { CLOCK_COACH, onTheClock, toSideline, wishOf, type Moment } from "./clock-coach";
+import { CLOCK_COACH, getsOut, onTheClock, toSideline, wishOf, type Moment } from "./clock-coach";
 import { ALL_PLAYS, playById, type Play } from "./design";
+import { botStep, cpuCarry, PlaySim } from "./sim";
+import { lineupFrom } from "../depth";
+import { rebuildPackUrl, type RebuildPack } from "../pack";
+import { depthOf, newSave, rosterOf } from "../season";
 
 const at = (o: Partial<Moment>): Moment => ({ q: 4, clock: 60, half: o.clock ?? 60, margin: -4, down: 1, togo: 10, yl: 50, ...o });
 /** What he calls over many snaps of one moment. */
@@ -44,4 +50,24 @@ describe("the computer's coach late in a half", () => {
     expect(["drive", "mesh", "ycross"].some((id) => toSideline(playById(id)!) <= 5)).toBe(false);
     expect(ALL_PLAYS.filter(near).length).toBeGreaterThan(6);
   });
+});
+
+describe("a runner by the sideline when the clock has to stop", () => {
+  const L = (() => { const pack = JSON.parse(readFileSync(join(process.cwd(), "public", rebuildPackUrl().slice(1)), "utf8")) as RebuildPack, s = newSave(pack, 6, 0, 3); return (t: number) => lineupFrom(depthOf(s, t), rosterOf(s, t)); })();
+  const outs = (out: boolean | undefined) => {
+    let n = 0, caught = 0;
+    for (let i = 0; i < 260; i++) {
+      const s = new PlaySim({ off: L(i % 32), def: L((i + 5) % 32), play: playById(["outs", "comebacks", "sail"][i % 3]!)!, look: "zone", los: 45, rng: makeRng(i), arcade: { o: 0, d: 0 }, ...(out === undefined ? {} : { out }) });
+      s.snap();
+      for (let k = 0; k < 900 && !s.result; k++) (s.phase === "run" ? cpuCarry(s) : botStep(s)), s.step();
+      if (s.result?.kind === "pass") (caught++, s.result.note === "Out of bounds" && n++);
+    }
+    return n / caught;
+  };
+  it("steps out far more often, and only then", () => {
+    const [was, off, now] = [outs(undefined), outs(false), outs(true)];
+    expect(off).toBe(was);
+    expect(now).toBeGreaterThan(was * 2);
+  });
+  it("only a side that needs it", () => expect([getsOut(at({ clock: 45 })), getsOut(at({ margin: 4 })), getsOut(at({ q: 1, half: 1500 }))]).toEqual([true, false, false]));
 });

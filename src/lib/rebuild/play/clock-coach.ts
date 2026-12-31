@@ -37,6 +37,9 @@ export function wishOf(m: Moment): Wish | null {
   return null;
 }
 
+/** Does whoever has the ball try to get out of bounds? */
+export const getsOut = (m: Moment): boolean => { const w = CLOCK_COACH.on ? wishOf(m) : null; return w === "chase" || w === "deep"; };
+
 /** How near the sideline the first read ends up (yards). */
 export function toSideline(p: Play): number {
   const at = p.read && ([...FORMS, ...EXTRA_FORMS].find((f) => f.id === (p.form ?? "spread"))?.at ?? ALIGN)[p.read as Slot], end = p.read && p.routes[p.read]?.pts.at(-1);

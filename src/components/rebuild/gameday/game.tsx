@@ -20,7 +20,7 @@ import type { Player } from "@/lib/rebuild/types";
 import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
 import { ALL_PLAYS, callFor, LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import { COACH_CLOCK } from "@/lib/rebuild/coach-clock";
-import { onTheClock } from "@/lib/rebuild/play/clock-coach";
+import { getsOut, onTheClock } from "@/lib/rebuild/play/clock-coach";
 import { pickOffPlay, quickChecks, suggestLooks, suggestPlays, type Situation } from "@/lib/rebuild/play/ai";
 import { bookHeat, cleanHeat, startOf } from "@/lib/rebuild/play/arcade";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -198,8 +198,9 @@ export function JumpInGame({
       // your coverage doesn't change what they run); you start as the free safety until you tap someone else.
       const called = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)), theyRun);
       // (Late in a half their coach knows the clock and the score, in a game begun since: coach-clock.ts.)
-      const their = save.call?.w ? onTheClock(called, { ...w, margin: w.score[w.off] - w.score[w.off === 0 ? 1 : 0] }, makeRng(mixSeed(save.seed, `${sess.g.id}:clock:${snapNo}`)), { forms: !!theyRun }) : called;
-      s = new PlaySim({ ...arc, ...frontOn(their), ...(theyRun ? { men: menOf(def, rosterOf(save, foe)) } : {}), off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
+      const moment = { ...w, margin: w.score[w.off] - w.score[w.off === 0 ? 1 : 0] };
+      const their = save.call?.w ? onTheClock(called, moment, makeRng(mixSeed(save.seed, `${sess.g.id}:clock:${snapNo}`)), { forms: !!theyRun }) : called;
+      s = new PlaySim({ ...arc, ...(save.call?.w && getsOut(moment) ? { out: true } : {}), ...frontOn(their), ...(theyRun ? { men: menOf(def, rosterOf(save, foe)) } : {}), off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
       takeRole(s, dRole.current);
     }
     return s;

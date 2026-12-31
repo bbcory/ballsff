@@ -294,6 +294,8 @@ export interface PlayOptions {
   cleanHands?: boolean | undefined;
   /** A man on the ball matters: see `COVERED`. */
   covered?: boolean | undefined;
+  /** The computer's offense needs the clock stopped (clock-coach.ts): a man with the ball by the sideline steps out. Left out, nothing here changes. */
+  out?: boolean | undefined;
   /** Career, a finished passer (0 to 1): see `STRICT`. Left out, nothing here changes. */
   strict?: number | undefined;
   /** Slower rush and more forgiving windows (assists / difficulty). */
@@ -3917,7 +3919,7 @@ export class PlaySim {
         this.go(carrier, clamp(this.gap.x + (k === "late" ? (this.gap.show?.way ?? 0) * 1.4 : way * (k === "through" ? HOLE.side : 0.9)), 1, FIELD_W - 1), t < 0.45 ? Math.max(1.6, carrier.y + 2.2) : carrier.y + 7, sp, dt);
       } else if (this.dirVec) this.go(carrier, clamp(carrier.x + this.dirVec[0] * 6, 0.4, FIELD_W - 0.4), carrier.y + this.dirVec[1] * 6, sp, dt);
       else if (run && !this.steered && carrier.y < run.aim[1] && this.runT < 1.8) this.go(carrier, run.aim[0], run.aim[1] + 1, sp, dt);
-      else this.go(carrier, clamp(carrier.x + this.steer * 7, 1, FIELD_W - 1), carrier.y + 6 - Math.abs(this.steer) * 3.4, sp, dt);
+      else this.go(carrier, clamp(carrier.x + this.steer * 7, this.o.out ? 0.2 : 1, FIELD_W - (this.o.out ? 0.2 : 1)), carrier.y + 6 - Math.abs(this.steer) * 3.4, sp, dt);
       if (this.jukeT > 0) {
         this.jukeT -= dt;
         const k = clamp(0.6 + (A(carrier.p, "agi", 70) - 70) * 0.03, 0.4, 1.5);
@@ -5275,10 +5277,20 @@ export function botStep(sim: PlaySim) {
   }
 }
 
+/** Yards from the sideline, and how near a tackler, for a runner who wants to stop the clock (`out`). */
+const OUT = { near: 9, man: 8 };
+function stepsOut(sim: PlaySim, c: Ent): boolean {
+  if (!sim.o.out || c.y <= 0 || sim.o.los + c.y >= 97 || Math.min(c.x, FIELD_W - c.x) >= OUT.near) return false;
+  if (!sim.ents.some((e) => e.side === "d" && !e.blk && e.stun <= 0 && Math.hypot(e.x - c.x, e.y - c.y) < OUT.man)) return false;
+  sim.steerRun(c.x < FIELD_W / 2 ? -1 : 1);
+  return true;
+}
 /** The bot with the ball: follow the play, cut away from the nearest free defender in front, juke when he's close. */
 export function botRun(sim: PlaySim) {
   const c = sim.carrier();
   if (!c || sim.ball.held !== c.id) return;
+  // (Behind and late: near the line with somebody coming, he takes his yards and gets out.)
+  if (stepsOut(sim, c)) return;
   let near: Ent | null = null;
   let nd = 6;
   for (const e of sim.ents) {
@@ -5339,6 +5351,7 @@ export function cpuMove(sim: PlaySim, c: Ent) {
 export function cpuCarry(sim: PlaySim) {
   const c = sim.carrier();
   if (!c || sim.phase !== "run" || sim.ball.held !== c.id || c.side !== "o" || sim.result) return;
+  if (stepsOut(sim, c)) return;
   const foes = sim.ents.filter((e) => e.side === "d" && e.stun <= 0 && e.pose !== "down");
   const goal = 100 - sim.o.los - c.y;
   let near: Ent | null = null;

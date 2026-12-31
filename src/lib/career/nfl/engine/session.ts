@@ -19,7 +19,7 @@ import { Rotation, WHY, type Why } from "./rotation";
 import { WalkOff, type OffFor } from "./walkoff";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { onTheClock } from "@/lib/rebuild/play/clock-coach";
+import { getsOut, onTheClock } from "@/lib/rebuild/play/clock-coach";
 import { pickOffPlay, quickChecks, suggestPlays, type Pick } from "@/lib/rebuild/play/ai";
 import { DEF_LOOKS, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import { type PlayResult, botStep, PlaySim } from "@/lib/rebuild/play/sim";
@@ -717,7 +717,7 @@ export class CareerSession {
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
     const own = this.arcade && this.job === "skill" && cutsOn();
     const take = this.arcade && this.hotLeft > 0 ? takeOf(this.pos, this.sig?.id) : undefined, twice = !(take && RULES[take].instead);
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.strict ? { strict: this.strict } : {}), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), ...(own ? { ownCuts: true } : {}), perks: twice && this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, take, goal: !!this.arcade && GOAL.honest, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : undefined, ...(this.arcade ? { keep: keepOf(this.pos, this.me.id, this.reports, this.grown), arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.forgotten ? Math.max(90, this.trustNow) : this.trustNow, fed: this.fed(), ...(this.strict ? { strict: this.strict } : {}), ...(this.wise && this.job === "def" && getsOut({ ...q, margin: q.score[q.off] - q.score[q.off === 0 ? 1 : 0] }) ? { out: true } : {}), ...(this.most ? { most: this.most } : {}), help: this.help, double: this.doubled(seed), ...(own ? { ownCuts: true } : {}), perks: twice && this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, take, goal: !!this.arcade && GOAL.honest, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr, this.made) : undefined, ...(this.arcade ? { keep: keepOf(this.pos, this.me.id, this.reports, this.grown), arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
