@@ -2,6 +2,7 @@
  * City · the bubbles of Hoops, Gym and Field Street (Coral Street's are in corner.ts). One of these for a walked street: `step` once a picture
  * with where he is and the camera, `hush` when he is elsewhere. Words: src/lib/city/says-streets.ts; the rule of when: says-at.ts.
  */
+import { signBoxes } from "./name-signs";
 import * as THREE from "three";
 import { CHAT_VOICES, type ChatStreet } from "@/lib/city/says-streets";
 import { fresh, hear, talking, tapped, type Heard } from "./says-at";
@@ -30,7 +31,8 @@ export function chatter() {
         return v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05 ? null : [(v.x * 0.5 + 0.5) * W, (0.5 - v.y * 0.5) * H];
       };
       const crown = screen(me.x, me.y + 6.9, me.z), feet = screen(me.x, me.y, me.z);
-      const taken: Box[] = crown && feet ? around(crown, feet) : [];
+      // (Nor on a board that names a street: name-signs.ts.)
+      const taken: Box[] = crown && feet ? around(crown, feet) : [], boards = signBoxes(street, screen);
       let busy = talking(Object.values(heard), t);
       for (const who of CHAT_VOICES) {
         const [x, ground, z, size] = who.at, id = who.id;
@@ -58,7 +60,7 @@ export function chatter() {
               const b = (bubbles[back.id] ??= new Speech(() => undefined));
               if (shown[back.id] !== String(r.from)) (shown[back.id] = String(r.from)), b.say(back.id, back.name.toUpperCase(), night ? back.night : back.day);
               const head = screen(bx, by + 6.4 * bs, bz)?.[1] ?? mouth[1] - 30;
-              taken.push(b.at(mouth, head, screen(bx, by + 6.4 * bs + 3.3, bz)?.[1] ?? 0, [...taken, faceBox(mouth, head)]));
+              taken.push(b.at(mouth, head, screen(bx, by + 6.4 * bs + 3.3, bz)?.[1] ?? 0, [...taken, faceBox(mouth, head)], boards));
             }
           }
         }
@@ -100,7 +102,7 @@ export function chatter() {
         }
         const head = screen(x, top, z)?.[1] ?? mouth[1] - 30;
         // (A little over their head, as under Coral Street's shop signs: with no such height a bubble by the edge went up into the sky.)
-        taken.push(b.at(mouth, head, screen(x, top + 3.3, z)?.[1] ?? 0, [...taken, faceBox(mouth, head)]));
+        taken.push(b.at(mouth, head, screen(x, top + 3.3, z)?.[1] ?? 0, [...taken, faceBox(mouth, head)], boards));
       }
     },
   };

@@ -71,7 +71,7 @@ export function faceBox(mouth: readonly [number, number], top: number): Box {
 }
 
 /** Where a bubble w by h goes (its left and top): over the head if it fits under the shop signs, else beside it; never over him, the stick or another. */
-export function place(o: { mouth: [number, number]; head: number; signs: number; w: number; h: number; W: number; H: number; no: readonly Box[]; was?: number | undefined }): { x: number; y: number; side: number } {
+export function place(o: { mouth: [number, number]; head: number; signs: number; w: number; h: number; W: number; H: number; no: readonly Box[]; boards?: readonly Box[] | undefined; was?: number | undefined }): { x: number; y: number; side: number } {
   const [mx, my] = o.mouth, { w, h, W, H } = o;
   const him = o.no[0];
   const spots: [number, number][] = [
@@ -86,20 +86,27 @@ export function place(o: { mouth: [number, number]; head: number; signs: number;
     [mx + 34, o.signs],
     [mx - 34 - w, o.signs],
   ];
+  // (Boards that name a street, name-signs.ts: nothing may lie on them, so there is a place over each, above the shop signs if need be.)
+  const boards = o.boards ?? [], over = spots.length;
+  spots.push(...boards.map((b): [number, number] => [mx - w / 2, b[1] - h - 14]));
   const narrow = W < H ? 4 : 1;
   const lap = (x: number, y: number, [l, t, r, b]: Box) => Math.max(0, Math.min(x + w, r) - Math.max(x, l)) * Math.max(0, Math.min(y + h, b) - Math.max(y, t));
   let best = { x: 0, y: 0, side: 0, cost: Infinity };
   spots.forEach(([sx, sy], side) => {
     const x = Math.max(8, Math.min(W - w - 8, sx)), y = Math.max(58, Math.min(H - h - 8, sy));
-    let cost = Math.hypot(x - sx, y - sy) * 30 + Math.max(0, o.signs - y) * w * 0.35 * narrow + side * 250 + (side === 6 ? 2500 : 0);
+    let cost = Math.hypot(x - sx, y - sy) * 30 + Math.max(0, (side < over ? o.signs : y) - y) * w * 0.35 * narrow + side * 250 + (side === 6 ? 2500 : 0);
     if (him && lap(x, y, him) > 0) cost += 30000 + lap(x, y, him) * 20;
     for (const box of o.no) cost += lap(x, y, box) * 6;
+    for (const box of boards) cost += lap(x, y, box) * 40;
     cost += lap(x, y, [0, H - 190, 180, H]) * 6;
     if (side === o.was) cost -= 1200;
     if (cost < best.cost) best = { x, y, side, cost };
   });
   return best;
 }
+
+/** From `foot` (a bubble's lower edge) down to the top of the first board under it, toward a mouth at x `mx`; Infinity: none in the way. */
+export const tailRoom = (boards: readonly Box[], mx: number, foot: number): number => Math.min(Infinity, ...boards.filter(([l, t, r]) => mx > l - 30 && mx < r + 30 && t >= foot).map(([, t]) => t - foot));
 
 /** The outline: rounded with corners and edges not quite alike, or jagged. */
 function outline(w: number, h: number, kind: Kind): string {
@@ -192,20 +199,22 @@ export class Speech {
     this.hiding = window.setTimeout(() => ((this.el.style.display = "none"), (this.hiding = 0), (this.was = undefined)), 250);
   }
   /** Each picture: beside the speaker, its tail at their mouth. Gives back the room it takes. */
-  at(mouth: [number, number], head: number, signs: number, no: readonly Box[]): Box {
+  at(mouth: [number, number], head: number, signs: number, no: readonly Box[], boards: readonly Box[] = []): Box {
     this.show();
     const [w, h] = this.size;
     const chip = this.kind === "chip", him = no[0];
     if (this.mute || (chip && he.on && !calm.mark(this.who, him ? Math.hypot(mouth[0] - (him[0] + him[2]) / 2, mouth[1] - (him[1] + him[3]) / 2) : 0, he.at, Math.hypot(he.vx, he.vz)))) return (this.el.style.visibility = "hidden"), [0, 0, 0, 0];
-    const p = place({ mouth, head, signs, w, h: h + 10, W: window.innerWidth, H: window.innerHeight, no, was: this.was });
+    const p = place({ mouth, head, signs, w, h: h + 10, W: window.innerWidth, H: window.innerHeight, no, boards, was: this.was });
     this.was = p.side;
     // (A small one that would lie on another stays away: the words come first.)
-    if (chip && no.some(([l, t, r, b]) => p.x < r && p.x + w > l && p.y < b && p.y + h > t)) return (this.el.style.visibility = "hidden"), [0, 0, 0, 0];
+    if (chip && [...no, ...boards].some(([l, t, r, b]) => p.x < r && p.x + w > l && p.y < b && p.y + h > t)) return (this.el.style.visibility = "hidden"), [0, 0, 0, 0];
     this.el.style.visibility = "";
     const x = Math.round(p.x), y = Math.round(p.y) + 10;
     this.el.style.transform = `translate(${x}px,${y}px)`;
     const tx = Math.round((mouth[0] - x) / 3) * 3, ty = Math.round((mouth[1] - y) / 3) * 3;
-    const key = `${tx},${ty}`;
+    // (How far down the tail may go before it would run across a board: there it stops short.)
+    const low = tailRoom(boards, mouth[0], y + h - 4);
+    const key = `${tx},${ty},${Math.round(low / 3)}`;
     if (key !== this.drawn) {
       this.drawn = key;
       const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -218,7 +227,8 @@ export class Speech {
       const along = flat ? clamp(tx, 28, w - 28) : clamp(ty, 16, h - 16);
       const pt = (a: number, b: number): [number, number] => (flat ? [a, b] : [b, a]);
       const base = [pt(along - 11, edge), pt(along + 11, edge)];
-      const reach = clamp((flat ? dy : dx) - 5, chip ? 9 : 15, chip ? 14 : 40) + 4;
+      let reach = clamp((flat ? dy : dx) - 5, chip ? 9 : 15, chip ? 14 : 40) + 4;
+      if (flat && out > 0) reach = Math.max(6, Math.min(reach, low - 2));
       const lean = clamp((flat ? tx : ty) - along, -reach, reach);
       const tip = pt(along + lean, edge + out * reach);
       const tail = `M${base[0]}L${tip}L${base[1]}`;
