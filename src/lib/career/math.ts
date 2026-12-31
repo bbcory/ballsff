@@ -556,6 +556,13 @@ export function legacyOf(filed: FiledFact[], lines: SeasonLine[]): Legacy {
   return { score: Math.round(parts.reduce((s, x) => s + x.v, 0)), parts: parts.sort((a, b) => b.v - a.v).map((x) => ({ ...x, v: Math.round(x.v) })) };
 }
 /** The vote: 80 percent gets in. A borderline career waits. `u` is a seeded 0…1 for the room's mood; `year` counts ballots from 1. */
+/**
+ * Basketball, careers made since Dec 31, 2026: the Hall asks this much more (counted: a good player got in 16 times in 40,
+ * and it is meant to be about one in four). Their world says so (`hall`); older careers are voted as they always were.
+ */
+export const HALL_MORE = 72;
+export const hallMore = (world: unknown): number => ((world as { hall?: true } | null)?.hall ? HALL_MORE : 0);
+
 export function hofVote(score: number, year: number, u: number): { pct: number; inn: boolean } {
   const x = (score - 62 + (year - 1) * 2.2) / 11 + (u - 0.5) * 0.5;
   const pct = Math.round(clamp(100 / (1 + Math.exp(-x - 0.9)), 1, score >= 105 ? 100 : 99));

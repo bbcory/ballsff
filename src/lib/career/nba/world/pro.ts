@@ -1,4 +1,5 @@
 import { many } from "@/lib/many";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { judge, mayLose, rosterOn, WARNING, wayBack } from "../../hard-truths";
 import { CHAPTER_COACH } from "./state";
 /**
@@ -21,7 +22,7 @@ import { playerValue } from "@/lib/rebuild/nba/value";
 import { addStat, clamp, money, NPOS, type NGame, type NPlayer } from "@/lib/rebuild/nba/types";
 import { toPlayer, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
-import { hofVote, legacyOf } from "../../math";
+import { hallMore, hofVote, legacyOf } from "../../math";
 import { bests, cap } from "./college";
 import { summerStep, syncMe, teamView } from "./league";
 import { fullMate, madeName, makeMate, proCoach } from "./people";
@@ -412,6 +413,9 @@ export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameM
   const now = earn ? roleTonight(w, p, "pro", { starter: role.starter, share: least }, mates, 0.07) : { starter: role.starter, share: least };
   const share = now.share;
   const night: GameAsk = { ...base, seed, us: side(a.name, a.ab, a.c, a.c2, role.list.map((x) => (x.id === me.id ? mine : toPlayer(x)))), them: side(b.name, b.ab, b.c, b.c2, available(save, opp).map(toPlayer)), home, role: now, stakes: text.note, ...(g.k === "po" || g.k === "pi" || g.k === "cupko" ? { big: true } : {}), goals: goalsFor(p, share, 48, seed) };
+  const final = home && arcadeOn() && (g.k ?? "reg") === "reg" && (w.tale?.bye === save.season || w.lastRun === save.season)
+    && !save.games.some((x) => x.id !== g.id && x.h === me.t && (x.k ?? "reg") === "reg" && x.hs === undefined && x.d >= g.d);
+  if (final) night.lastHome = true;
   return withMates(night, w.tale?.chair, save.day, mine.id, me.p, { us: me.t, them: opp });
 }
 
@@ -796,7 +800,7 @@ export function retire(w: HoopsWorld, p: CareerPlayer, log: Log) {
   }
   const now = log.facts.map((f) => ({ ...f, s: w.season, at: w.n }));
   const pts = legacyOf([...w.book, ...now], w.hist).score;
-  const { pct, inn: yes } = hofVote(pts, 1, makeRng(mixSeed(w.seed, "hof")).next());
+  const { pct, inn: yes } = hofVote(pts - hallMore(w), 1, makeRng(mixSeed(w.seed, "hof")).next());
   w.hof = { in: yes, pct, pts };
   w.stage = "retired";
   if (me.t >= 0) release(me);

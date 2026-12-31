@@ -1,4 +1,5 @@
 /** Career home — Legacy, always in sight: the vote today, what he has, the records he's after. Arcade careers. */
+import { hallMore } from "@/lib/career/math";
 import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 import type { CareerSave } from "@/lib/career/contract";
@@ -9,7 +10,7 @@ import { endingOn, hallMood } from "@/lib/career/ending";
 const num = (v: number) => v.toLocaleString("en-US");
 
 export function LegacyCard({ kit, save, onOpen }: { kit: Kit; save: CareerSave; onOpen: () => void }) {
-  const card = useMemo(() => legacyCard(save.sport, save.player.pos, save.facts, kit.world.history(save.world), endingOn() ? hallMood((save.world as { seed: number }).seed) : 0.5), [kit, save.sport, save.player.pos, save.facts, save.world]);
+  const card = useMemo(() => legacyCard(save.sport, save.player.pos, save.facts, kit.world.history(save.world), endingOn() ? hallMood((save.world as { seed: number }).seed) : 0.5, hallMore(save.world)), [kit, save.sport, save.player.pos, save.facts, save.world]);
   if (!card) return null;
   return (
     <button type="button" onClick={onOpen} className="rx-panel mt-3 block w-full px-4 py-3 text-left">

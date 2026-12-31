@@ -410,6 +410,8 @@ export interface Side {
 export interface GameAsk {
   /** His career was made with more injuries (lib/injuries-more.ts). */
   bumps?: true;
+  /** New look: the last home game of the season he (or the trainer) has called his last. Regular season only. */
+  lastHome?: true;
   /** Career: a night that isn't with his own club says which ("with the Oklahoma City Blue", "in Summer League"). */
   where?: string;
   /** A small line the story wants said in the game ("Sunny is in the corner"): once, early, never over the play. */

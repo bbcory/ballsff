@@ -14,6 +14,7 @@
  * His ratings belong to the career (the core grows them), so before every step the league copy is set
  * from the career player, and the league's own yearly progression never touches him.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { judge, mayLose, rosterOn, WARNING, wayBack } from "../../hard-truths";
 import { fixOn } from "../../fixes";
@@ -205,6 +206,8 @@ export function proAsk(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMod
     trust: clamp(me.tr ?? 60, 0, 100),
     chem: 60,
     ...((g?.po ?? 0) > 0 ? { stakes: playoffName(save.week), big: true } : {}),
+    // (The season he or the trainer has called his last, and no home game left in it after this one.)
+    ...(home && arcadeOn() && !g!.po && save.week <= 18 && (w.tale?.bye?.y === save.season || w.lastRun === save.season) && !save.schedule.some((x) => x.week > save.week && x.week <= 18 && x.h === me.t) ? { lastHome: true as const } : {}),
   };
 }
 
