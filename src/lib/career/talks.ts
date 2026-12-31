@@ -373,8 +373,11 @@ export function talk(f: Facts, rules: Rules, acts: readonly Act[] = []): Table {
       else waited++;
     }
   }
-  const top = (of: (s: Seat) => number) =>
-    seats.length > 1 ? [...seats].sort((a, b) => of(b) - of(a))[0] : undefined;
+  // (A tag only for a clear winner: two level offers called one of them the best.)
+  const top = (of: (s: Seat) => number) => {
+    const [a, b] = [...seats].sort((x, y) => of(y) - of(x));
+    return a && b && of(a) > of(b) ? a : undefined;
+  };
   const money = top((s) => s.terms.perYear * s.terms.years),
     sure = top((s) => s.terms.guaranteed),
     keen = top((s) => s.club.need);

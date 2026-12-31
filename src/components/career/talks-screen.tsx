@@ -168,7 +168,8 @@ export function TalksScreen({ facts, rules, acts, onActs, onSigned, onBack, me, 
     const o = open.terms;
     return (
       <Page title="Your counter" onBack={() => setCounter(null)}>
-        {agentLine(open.suggested.say)}
+        {/* (His line is about his own numbers: once they are changed it must not stand behind ours.) */}
+        {agentLine(counter.years === open.suggested.years && counter.perYear === open.suggested.perYear && counter.guaranteed === open.suggested.guaranteed ? open.suggested.say : `Your call. I'd have asked ${dollars(open.suggested.perYear)} a year.`)}
         {row("Years", String(counter.years), String(o.years), 1, 1, counter.years, lim.years[0], lim.years[1], (v) => ({ ...counter, years: v }))}
         {row("A year", dollars(counter.perYear), dollars(o.perYear), lim.step, lim.step, counter.perYear, lim.min, lim.max, (v) => ({ ...counter, perYear: v }), open.firm)}
         {row("Guaranteed", dollars(counter.guaranteed), dollars(o.guaranteed), lim.step, lim.step, counter.guaranteed, 0, top(counter), (v) => ({ ...counter, guaranteed: v }))}
