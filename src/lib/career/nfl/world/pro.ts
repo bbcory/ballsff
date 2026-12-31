@@ -71,6 +71,8 @@ function playOutSeason(save: RebuildSave) {
  */
 export function makeLeague(pack: RebuildPack, seed: number, draftYear: number): RebuildSave {
   const save = newSave(pack, 0, 0, seed);
+  // (A career's league is as it was: only his own man is hurt more, injuries-more.ts.)
+  delete save.bumps;
   // No team is "the user's": every team runs itself.
   save.team = -1;
   playOutSeason(save);

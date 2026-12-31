@@ -4,6 +4,7 @@
  * The whole box score comes out of the same seed every time, so his line, his teammates' and the score always agree,
  * and a game he played by hand is folded into that same box.
  */
+import { bumpsOn, CAREER_NBA } from "@/lib/injuries-more";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { NGameSim, type GameResult as Box } from "@/lib/rebuild/nba/engine";
@@ -227,7 +228,7 @@ export function simGame(ask: GameAsk): GameResult {
     ...watchedIn(ask, box, ids),
     ...storyIn(ask, eng!, id),
   };
-  if (s.min > 0 && rng.next() < (s.min / 36) * 0.014 * (1 + ask.player.wear / 70) * (ask.player.age >= 32 ? 1.4 : 1)) {
+  if (s.min > 0 && rng.next() < (s.min / 36) * 0.014 * (1 + ask.player.wear / 70) * (ask.player.age >= 32 ? 1.4 : 1) * (bumpsOn(ask) ? CAREER_NBA : 1)) {
     const inj = rollInjury(rng);
     out.injury = { what: inj.t, weeks: Math.min(40, Math.max(1, Math.round(inj.d / 7))) };
   }

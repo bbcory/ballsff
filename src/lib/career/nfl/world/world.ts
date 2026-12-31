@@ -3,6 +3,7 @@
  * functions the shared screens call (docs/career/CONTRACT.md). Every function is pure and seeded: the
  * world is copied, changed and handed back, and the same world plus the same action gives the same result.
  */
+import { newBumps } from "@/lib/injuries-more";
 import { newSchools } from "../../school-life";
 import { afterGame, arrive } from "./school-nights";
 import { many } from "@/lib/many";
@@ -88,7 +89,7 @@ function teamOf(w: NflWorld): { name: string; ab: string; c: string; c2: string 
 export function createWorld(input: { player: CareerPlayer; seed: number; year: number }): NflWorld {
   const { player: p, seed, year } = input;
   const o = originOf(p.origin === OPEN && !p.climb ? "" : p.origin);
-  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(arcadeOn() ? { apart: true as const } : {}), ...(newSchools() ? { schools: true as const } : {}), ...(p.climb ? { short: true as const } : {}), ...(p.sight ? { sight: true as const } : {}) };
+  const w: NflWorld = { v: WORLD_VERSION, seed: seed >>> 0, start: year, year, stage: "hs", origin: o.id, n: 0, followers: o.fans, hist: [], cast: [], mocks: [], own: true, ...(arcadeOn() ? { apart: true as const } : {}), ...(newSchools() ? { schools: true as const } : {}), ...(newBumps() ? { bumps: true as const } : {}), ...(p.climb ? { short: true as const } : {}), ...(p.sight ? { sight: true as const } : {}) };
   w.hs = createHs(w, p);
   // The parent, the friend, the writer and the talk-show voice are the story's own cast; the world names the
   // people it runs: coaches, the rival on his depth chart, the agent, the general manager and owner, a veteran.
@@ -627,6 +628,10 @@ function retire(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
 // ---------------------------------------------------------------- games
 
 export function askOf(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): GameAsk {
+  const ask = askPlain(w, p, todo, mode);
+  return w.bumps ? { ...ask, bumps: true } : ask;
+}
+function askPlain(w: NflWorld, p: CareerPlayer, todo: string, mode: GameMode): GameAsk {
   const ask = fitAsk(w, p, plainAsk(w, p, todo, mode));
   // (The friend looks like himself in the arcade game: on his high school team, and wherever he plays after it.)
   return w.tale ? cast(ask, [[w.stage === "hs" ? w.tale.src : undefined, "manny"], [FRIEND, "manny"]]) : ask;

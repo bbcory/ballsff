@@ -6,6 +6,7 @@
  * from mixSeed(save.seed, game id), so simming the same game from the same
  * rosters always gives the same result and a reopened app can't reroll it.
  */
+import { newBumps } from "@/lib/injuries-more";
 import { makeRng, mixSeed } from "../games/rng";
 import { autoDepth, cleanDepth, lineupFrom, type Lineup } from "./depth";
 import { weeklyAwards } from "./awards";
@@ -71,6 +72,8 @@ export interface BoxScore {
 }
 
 export interface RebuildSave {
+  /** Made with more injuries (lib/injuries-more.ts). */
+  bumps?: true;
   v: number;
   slot: number;
   created: number;
@@ -343,6 +346,7 @@ export function newSave(pack: RebuildPack, team: number, slot: number, seed: num
   const depth = pack.teams.map((_, t) => autoDepth(players.filter((p) => p.t === t)));
   const now = Date.now();
   const save: RebuildSave = {
+    ...(newBumps() ? { bumps: true as const } : {}),
     v: SAVE_VERSION,
     slot,
     created: now,

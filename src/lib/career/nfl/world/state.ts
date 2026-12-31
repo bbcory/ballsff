@@ -219,6 +219,8 @@ export interface NflWorld {
   short?: true;
   /** New look, made since Dec 30, 2026: no high school on his schedule has his own school's nickname. */
   apart?: true;
+  /** Made with more injuries to him (lib/injuries-more.ts). */
+  bumps?: true;
   /** New look, careers made since Dec 31, 2026: elite and small schools feel different (school-life.ts). */
   schools?: true;
   /** Who at which school has said their piece. */

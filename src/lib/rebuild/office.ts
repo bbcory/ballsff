@@ -6,6 +6,7 @@
  * so screens can show exactly why a move isn't allowed.
  */
 import { aiDepth } from "./youth";
+import { bumpsOn, FRANCHISE_NFL } from "@/lib/injuries-more";
 import { makeRng, mixSeed } from "../games/rng";
 import { afterTrade, capFor, capHit, capScale, CAP_2026, cutCost, fmtMoney, idx, inSeasonAsk, lastSeason, marketApy, minSalary, oneYear, PS_PAY, REGULAR_WEEKS, restructurePlan, applyRestructure, yearsLeft } from "./contracts";
 import { cleanDepth } from "./depth";
@@ -494,7 +495,7 @@ export function rollInjuries(save: RebuildSave, gameId: string, players: Player[
     // Hidden durability (fixed per player) plus wear with age.
     const prone = (0.8 + ((hashId(`${p.id}:dur`) % 1000) / 1000) * 0.45) * (1 + Math.max(0, p.age - 28) * 0.04) * (p.fr ? 1.5 : 1);
     const pos = p.p === "K" || p.p === "P" ? 0.15 : p.p === "QB" ? 0.75 : p.p === "RB" ? 1.2 : 1;
-    if (rng.next() >= INJURY_RATE * prone * pos) continue;
+    if (rng.next() >= INJURY_RATE * prone * pos * (bumpsOn(save) ? FRANCHISE_NFL : 1)) continue;
     let r = rng.next();
     let band = INJURIES[0]!;
     for (const b of INJURIES) {

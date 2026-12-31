@@ -406,6 +406,8 @@ export interface Side {
 
 /** What the world hands the engine to start a game. */
 export interface GameAsk {
+  /** His career was made with more injuries (lib/injuries-more.ts). */
+  bumps?: true;
   /** Career: a night that isn't with his own club says which ("with the Oklahoma City Blue", "in Summer League"). */
   where?: string;
   /** A small line the story wants said in the game ("Sunny is in the corner"): once, early, never over the play. */
