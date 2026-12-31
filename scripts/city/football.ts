@@ -245,7 +245,7 @@ function stride(dt: number, t: number) {
   if (town.on && me.z > MEET.field.out - 10 && town.there.coral?.() === false) town.behind?.();
   if (town.on) {
     const open = town.there.coral?.() !== false, way = { axis: "z" as const, at: MEET.field.out, side: 1 as const };
-    gate("field-coral", now.scene, () => { const [from, to] = gateAcross((x, z) => free(x, z, [], FIELD_GROUND), way); return { ...way, from, to }; }, open, now.night, dt);
+    gate("field-coral", now.scene, () => { const [from, to] = gateAcross((x, z) => free(x, z, [], FIELD_GROUND), way); return { ...way, from, to }; }, open, now.night, dt, me);
     town.hurry = !open && me.z > MEET.field.out - 14 && Math.cos(me.heading) > 0.3;
   }
   const shut = town.on && me.z > MEET.field.out - 1 ? atEnd(town.there.coral?.() !== false, performance.now()) : "over";

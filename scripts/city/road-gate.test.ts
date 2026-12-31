@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { HOOPS_ST, walksOn } from "./hoops-walk";
-import { across, LIFT, lifted } from "./road-gate";
+import { across, beside, LIFT, lifted } from "./road-gate";
 import { press, pressing, waited } from "./walk-map";
 
 it("the barrier comes up in its time and stays up, and down again where the street is gone", () => {
@@ -30,4 +30,11 @@ it("one who waited at the line with the thumb down walks on the moment it opens"
   expect(z).toBeCloseTo(31, 1);
   for (let i = 0; i < 30; i++) [x, z] = press(k, x, z, 0, 17, 1 / 30, step);
   expect(z).toBeGreaterThan(31.5);
+});
+
+it("the worker stands a step to the side of him, never before him, and stays on the barrier", () => {
+  for (const at of [-20, -3, 0, 7, 19]) {
+    expect(Math.abs(beside(at, 21) - at)).toBeCloseTo(3.4);
+    expect(beside(at, 21)).toBeLessThanOrEqual(20);
+  }
 });

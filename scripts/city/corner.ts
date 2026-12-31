@@ -1066,7 +1066,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
         const open = !!town.come[part] && town.there[part]?.() !== false, near = me.z > MEET.coral.out - 16 && (part === "hoops") === me.x >= 0;
         const way = { axis: "z" as const, at: MEET.coral.out, side: 1 as const };
         if (!open && !near) ungate("coral-" + part);
-        else gate("coral-" + part, now.scene, () => { const [a, b] = gateAcross((x, z) => free(x, z, []), way, from, to); return { ...way, from: a, to: b, y: groundY((a + b) / 2) }; }, open, now.night, dt);
+        else gate("coral-" + part, now.scene, () => { const [a, b] = gateAcross((x, z) => free(x, z, []), way, from, to); return { ...way, from: a, to: b, y: groundY((a + b) / 2) }; }, open, now.night, dt, me);
         waits ||= !open && near && Math.cos(me.heading) > 0.3;
       }
       town.hurry = waits;

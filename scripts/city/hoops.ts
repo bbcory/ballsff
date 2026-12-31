@@ -684,13 +684,13 @@ if (LIVE) {
         const at = now, free = (x: number, z: number) => map.free(x, z);
         if (at.id === "street") {
           const open = town.there.coral?.() !== false, way = { axis: "z" as const, at: MEET.hoops.out, side: 1 as const };
-          gate("hoops-coral", at.scene, () => { const [from, to] = gateAcross(free, way); return { ...way, from, to }; }, open, night, dt);
+          gate("hoops-coral", at.scene, () => { const [from, to] = gateAcross(free, way); return { ...way, from, to }; }, open, night, dt, me);
           waits ||= !open && me.z > MEET.hoops.out - 14 && Math.cos(me.heading) > 0.3;
         } else ungate("hoops-coral");
         at.street.exits.forEach((e) => {
           const open = next?.id === e.to && !building, north = e.from.x1 - e.from.x0 > e.from.z1 - e.from.z0;
           const way = north ? { axis: "z" as const, at: e.from.z0, side: 1 as const } : { axis: "x" as const, at: e.from.x1, side: -1 as const };
-          gate(at.id + "-" + e.to, at.scene, () => { const [from, to] = gateAcross(free, way, north ? e.from.x0 : e.from.z0, north ? e.from.x1 : e.from.z1); return { ...way, from, to }; }, open, night, dt);
+          gate(at.id + "-" + e.to, at.scene, () => { const [from, to] = gateAcross(free, way, north ? e.from.x0 : e.from.z0, north ? e.from.x1 : e.from.z1); return { ...way, from, to }; }, open, night, dt, me);
           waits ||= !open && Math.hypot(Math.max(e.from.x0 - me.x, 0, me.x - e.from.x1), Math.max(e.from.z0 - me.z, 0, me.z - e.from.z1)) < 14;
         });
         town.hurry = waits;
