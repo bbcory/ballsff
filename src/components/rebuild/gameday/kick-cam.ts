@@ -6,8 +6,8 @@
  */
 import type { CamWant } from "./stage3d";
 
-/** THE SWITCH: off, the kicks are seen exactly as before. */
-export const KICK_CAMS = { on: false };
+/** THE SWITCH, on since Dec 30, 2026 (the watched kicks, new look only). Off, or in the old look, the kicks are seen exactly as before. */
+export const KICK_CAMS = { on: true };
 
 export type CamKind = "fg" | "xp" | "punt" | "kickoff" | "onside";
 export type CutName = "behind" | "flight" | "side" | "posts" | "returner" | "after";

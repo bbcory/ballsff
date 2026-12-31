@@ -33,7 +33,7 @@ const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]
 const unit = (a: readonly number[]) => a.map((v) => v / Math.hypot(...a));
 
 describe("the kick cameras", () => {
-  it("are behind a switch that is off", () => expect(KICK_CAMS.on).toBe(false));
+  it("are on", () => expect(KICK_CAMS.on).toBe(true));
   it("keep the ball in the picture, upright and sideways", () => {
     const lost: string[] = [];
     for (const m of moments())
