@@ -421,7 +421,7 @@ if (LIVE) {
       if (Math.abs(cam.fov - foot.fov - by) > 0.01) (cam.fov = foot.fov + by), cam.updateProjectionMatrix();
     };
     // (Built while he still walks Coral Street it leaves his camera alone: one camera for all the streets.)
-    if (!town.on || town.at === "hoops") hand.look(me.yaw);
+    if (!town.on || town.elsewhere || town.at === "hoops") hand.look(me.yaw);
     // The corner: a blink of dark, and he is in the other street, still going. The thumb that was held carries him straight on, whichever
     // way the new street lies on the screen, until it is lifted (`bend`: how far the push is turned).
     const blink = el("div", "inset:0;background:#0b0d14;opacity:0;transition:opacity .14s;pointer-events:none");

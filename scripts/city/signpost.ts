@@ -6,31 +6,36 @@ export function signpost(x: number, z: number, /** The way its boards look. */ f
   post.position.set(x, 0, z);
   post.rotation.y = face;
   const dim = night ? 0xb0b0b0 : 0xffffff;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 11.4, 8), new THREE.MeshBasicMaterial({ color: night ? 0x1c2026 : 0x2b2f36 }));
-  pole.position.y = 5.7;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 8, 8), new THREE.MeshBasicMaterial({ color: night ? 0x1c2026 : 0x2b2f36 }));
+  pole.position.y = 4;
   post.add(pole);
   boards.forEach((words, i) => {
-    const y = 10.6 - i * 1.55;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(8.4, 1.4, 0.18), new THREE.MeshBasicMaterial({ color: night ? 0x166066 : 0x1f8f95 }));
+    // (Low, under the arches' own boards, and narrow: a phone held upright shows only the middle of the street.)
+    const y = 7.6 - i * 1.75;
+    // (Two lines: the game, and under it its street or how many play.)
+    const [name, under] = words.split("|") as [string, string];
+    const back = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.6, 0.18), new THREE.MeshBasicMaterial({ color: night ? 0x166066 : 0x1f8f95 }));
     back.position.set(0, y, 0);
     post.add(back);
     if (typeof document === "undefined") return;
     const cv = document.createElement("canvas");
-    [cv.width, cv.height] = [768, 128];
+    [cv.width, cv.height] = [440, 160];
     const g = cv.getContext("2d")!;
     g.fillStyle = "#1f8f95";
-    g.fillRect(0, 0, 768, 128);
+    g.fillRect(0, 0, 440, 160);
     g.strokeStyle = "#fff6e4";
     g.lineWidth = 7;
-    g.strokeRect(8, 8, 752, 112);
+    g.strokeRect(8, 8, 424, 144);
     g.fillStyle = "#fff6e4";
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.font = "bold 62px system-ui, sans-serif";
-    g.fillText(words, 384, 68, 720);
+    g.fillText(name, 220, 62, 400);
+    g.font = "bold 36px system-ui, sans-serif";
+    g.fillText(under, 220, 122, 400);
     const map = new THREE.CanvasTexture(cv);
     map.colorSpace = THREE.SRGBColorSpace;
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.4), new THREE.MeshBasicMaterial({ map, color: dim }));
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.6), new THREE.MeshBasicMaterial({ map, color: dim }));
     front.position.set(0, y, 0.1);
     post.add(front);
   });
@@ -38,11 +43,11 @@ export function signpost(x: number, z: number, /** The way its boards look. */ f
 }
 
 /** Where each street's stands: [x, z]. */
-export const POSTS_AT = { coral: [-9.5, 25], hoops: [9.5, 2], gym: [9.5, -1], field: [10.5, 16] } as const;
+export const POSTS_AT = { coral: [-5.8, 29], hoops: [6.2, 0], gym: [6.2, -3], field: [5.8, 13] } as const;
 /** What each says. Coral's is read walking up it (+z), the others walking away from the start (-z). */
 export const BOARDS = {
-  coral: ["\u2190 THE CAGE \u00b7 HOOPS ST", "\u2190 OLD GYM \u00b7 GYM ST", "THE LOT \u00b7 FIELD ST \u2192"],
-  hoops: ["THE CAGE \u00b7 1 ON 1 \u2192", "\u2190 OLD GYM \u00b7 GYM ST", "CORAL ST \u2193"],
-  gym: ["OLD GYM \u00b7 5 ON 5 \u2192", "THE SHORE \u00b7 3 ON 3 \u2191", "HOOPS ST \u2193"],
-  field: ["THE LOT \u00b7 5 ON 5 \u2192", "PLAY CATCH \u2191", "CORAL ST \u2193"],
+  coral: ["\u2190 THE CAGE|HOOPS ST", "\u2190 OLD GYM|GYM ST", "THE LOT \u2192|FIELD ST"],
+  hoops: ["THE CAGE \u2192|1 ON 1", "\u2190 OLD GYM|GYM ST", "\u2193 CORAL ST|BACK"],
+  gym: ["OLD GYM \u2192|5 ON 5", "\u2191 THE SHORE|3 ON 3", "\u2193 HOOPS ST|BACK"],
+  field: ["THE LOT \u2192|5 ON 5", "\u2191 CATCH|FIELD ST", "\u2193 CORAL ST|BACK"],
 } as const;

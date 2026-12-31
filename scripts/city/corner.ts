@@ -887,7 +887,7 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (!me.set) {
       [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
       // (Coming in he faces the games: up the street, the arch with their names.)
-      if (town.on) (me.heading = me.yaw = me.eye = headingTo(me.x, me.z, GAMES_FROM_CORAL)), hand?.look(me.yaw);
+      if (town.on && !town.elsewhere) (me.heading = me.yaw = me.eye = headingTo(me.x, me.z, GAMES_FROM_CORAL)), hand?.look(me.yaw);
     }
     edgesStand();
     skate?.shows(!telling && !me.shop, me, me.speed);

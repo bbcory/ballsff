@@ -49,6 +49,7 @@ Object.assign(window, { TOWN: { town, times } });
 // (Out of the Cage again, or a place asked for: the dark stays until that part stands.)
 // (place=field: straight to the football part.)
 const straight = q.has("at") || q.has("place"), field = q.get("place") === "field";
+town.elsewhere = straight;
 if (straight) dark.style.opacity = "1";
 const over = cover();
 // (The street he starts on, if it isn't Coral Street: its files are asked for now, beside Coral's, and not after them.)
