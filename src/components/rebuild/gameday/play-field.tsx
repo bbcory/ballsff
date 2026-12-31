@@ -186,7 +186,7 @@ export function starShot(e: { x: number; y: number; role: string }, onD: boolean
   const back = wide ? (on ? 6.2 : 7.2) : on ? 4.6 : 5.6;
   // (Chosen for the nearer stand of the two, so it does not change sides as it creeps in.)
   const turn = starTurn(e, onD, wide ? 6.2 : 4.6, (line ? [1.75, 1.4, 2.1] : [2.6, 2.2, 3, 1.9]).flatMap((a) => [a * out, -a * out]), wide, others);
-  return { fx: e.x, fy: e.y, back, height: 2.1, ahead: 0, flip: onD, lift: 0, speed: 3, orbit: turn, pan: 1, lookUp: wide ? 1.6 : 1.1 };
+  return { fx: e.x, fy: e.y, back, height: 2.1, ahead: 0, flip: onD, lift: 0, speed: 3, orbit: turn, pan: 1, lookUp: wide ? 1.4 : 1.1 };
 }
 
 /** The first of these angles from which nobody shows beside him; failing that, the one where the least of anybody does. */
@@ -1630,7 +1630,7 @@ export function PlayField({
               setReplaying(true);
             }
           }}
-          className="pointer-events-auto absolute left-3 top-[120px] z-20 rounded-full border border-white/20 bg-background/80 px-3 py-1.5 text-xs font-bold backdrop-blur-md"
+          className={`pointer-events-auto absolute ${arcadeOn() ? "left-[116px] top-[44px]" : "left-3 top-[120px]"} z-20 rounded-full border border-white/20 bg-background/80 px-3 py-1.5 text-xs font-bold backdrop-blur-md`}
           style={{ marginLeft: "var(--side-l, 0px)" }}
         >
           {replaying ? "■ Stop replay" : "▶ Replay"}
