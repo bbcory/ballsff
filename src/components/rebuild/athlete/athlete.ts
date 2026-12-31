@@ -223,7 +223,7 @@ const FINGERS = {
 } as const;
 export type HandPose = keyof typeof FINGERS;
 /** Each hand's own directions in the standing mesh: along the fingers, away from the thumb, out of the palm. */
-export const HANDS = ([["handp", "fingp"], ["handn", "fingn"]] as const).map(([h, f], s) => {
+const HANDS = ([["handp", "fingp"], ["handn", "fingn"]] as const).map(([h, f], s) => {
   const along = J[BI[f]]!.clone().sub(J[BI[h]]!).normalize();
   const out = new THREE.Vector3(0, 0, s ? 1 : -1).cross(along).normalize();
   const wide = along.clone().cross(out).multiplyScalar(s ? -1 : 1);

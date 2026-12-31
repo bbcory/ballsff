@@ -19,14 +19,15 @@ function places(rest: Float32Array, v: number): Int32Array {
   return at;
 }
 
-function once(d: Shaped, split: (a: number, b: number) => boolean, coarse: Set<number>): Shaped {
+function once(d: Shaped, from: number, coarse: Set<number>): Shaped {
   const at = places(d.rest, d.v), P = d.rest;
   const edge = (a: number, b: number) => (at[a]! < at[b]! ? at[a]! * 65536 + at[b]! : at[b]! * 65536 + at[a]!);
   const long = new Set<number>();
   for (let t = 0; t < d.ix.length; t += 3)
     for (let e = 0; e < 3; e++) {
       const a = d.ix[t + e]!, b = d.ix[t + ((e + 1) % 3)]!;
-      if (split(a, b)) long.add(edge(a, b));
+      if (P[a * 3 + 1]! < from || P[b * 3 + 1]! < from) continue;
+      if (Math.hypot(P[b * 3]! - P[a * 3]!, P[b * 3 + 1]! - P[a * 3 + 1]!, P[b * 3 + 2]! - P[a * 3 + 2]!) > LONG) long.add(edge(a, b));
     }
   if (!long.size) return d;
   const pairs: [number, number][] = [], made = new Map<number, number>(), ix: number[] = [];
@@ -145,21 +146,8 @@ export function even(d: Pick<Shaped, "v" | "rest" | "ix" | "nor">, coarse: Set<n
 /** The skin with its long edges above `from` (a height) halved, twice over. */
 export function rounded(d: Shaped, from: number): Shaped {
   const coarse = new Set<number>();
-  const tall = (of: Shaped) => (a: number, b: number) => {
-    const P = of.rest;
-    return P[a * 3 + 1]! >= from && P[b * 3 + 1]! >= from && Math.hypot(P[b * 3]! - P[a * 3]!, P[b * 3 + 1]! - P[a * 3 + 1]!, P[b * 3 + 2]! - P[a * 3 + 2]!) > LONG;
-  };
-  const first = once(d, tall(d), coarse);
-  const out = once(first, tall(first), coarse);
+  const out = once(once(d, from, coarse), from, coarse);
   if (out === d) return d;
   even(out, coarse);
-  return { ...out, coarse };
-}
-
-/** The in-game hand is a few flat faces: each of its triangles is split in four, the new corners on a curve, and its light evened. */
-export function roundedHands(d: Shaped, hand: Set<number>): Shaped {
-  const coarse = new Set(hand);
-  const out = once(d, (a, b) => hand.has(a) && hand.has(b), coarse);
-  even(out, coarse, 5);
   return { ...out, coarse };
 }
