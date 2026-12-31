@@ -565,13 +565,14 @@ export function lateDeal(w: NflWorld, p: CareerPlayer, me: Player, offer: { year
   if (!offer || late === "no" || late === "over") return offer;
   return { years: 1, apy: late === "smaller" ? Math.max(minSalary(me.exp), Math.round(offer.apy * lateMoney(p.pos, p.age))) : minSalary(me.exp) };
 }
-/** What the others offer in the late years. A last season always has one camp that will have him. */
+/** What the others offer in the late years. The summer he is first told, and a last season, always have one camp that will have him. */
 export function lateList(w: NflWorld, p: CareerPlayer, me: Player, offers: { t: number; years: number; apy: number }[]) {
   const late = lateNow(w, p);
   if (late === "no" || late === "over") return offers;
-  if (late === "smaller") return offers.map((o) => ({ ...o, ...lateDeal(w, p, me, o)! }));
+  if (late === "smaller" && offers.length) return offers.map((o) => ({ ...o, ...lateDeal(w, p, me, o)! }));
   const save = w.pro!.league;
-  const first = offers[0] ?? (late === "last" ? { t: save.teams.map((_, t) => t).filter((t) => t !== me.t).sort((a, b) => needAt(save, b, me.p) - needAt(save, a, me.p) || a - b)[0]!, years: 1, apy: 0 } : undefined);
+  // (The warning comes a season ahead: the phone is never silent the same summer.)
+  const first = offers[0] ?? (late === "last" || w.warned === save.season ? { t: save.teams.map((_, t) => t).filter((t) => t !== me.t).sort((a, b) => needAt(save, b, me.p) - needAt(save, a, me.p) || a - b)[0]!, years: 1, apy: 0 } : undefined);
   return first ? [{ t: first.t, years: 1, apy: minSalary(me.exp) }] : [];
 }
 

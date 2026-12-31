@@ -531,6 +531,7 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
     done.push("retire");
     if (opt === "retire") return retire(w, p, facts, notes);
     if (lateNow(w, p) === "last") w.lastRun = save.season + 1;
+    if (lateNow(w, p) !== "no") w.warned ??= save.season;
     quiet();
     if (w.tale?.bye && save.season >= w.tale.bye.y) w.tale.bye = { y: save.season + 1, more: true };
     return;
