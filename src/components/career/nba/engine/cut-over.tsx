@@ -5,7 +5,8 @@
  */
 import { useEffect, useRef } from "react";
 import { gameBuzz } from "@/lib/buzz";
-import { hoopSfx, sfx } from "@/components/rebuild/gameday/sound";
+import { hoopSfx, setGameSound, sfx } from "@/components/rebuild/gameday/sound";
+import { soundKept } from "@/lib/buzz";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import { CUT } from "@/components/rebuild/nba/gameday/bench-show";
 import { readFor } from "@/components/rebuild/gameday/read-time";
@@ -31,6 +32,8 @@ export function CutOver({ cut, live, tick, onDone }: { cut: CutWords; live: bool
     done.current = true;
     end.current();
   };
+  // (Basketball's own Sound switch: no court may have been up yet to say it.)
+  useEffect(() => setGameSound(soundKept("hoops")), []);
   useEffect(() => {
     // The table's horn for a change or a timeout, the whistle for him going in.
     if (cut.k === "in") sfx.whistle();

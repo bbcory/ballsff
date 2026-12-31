@@ -21,7 +21,8 @@ import { asThemselves, theirWay } from "@/lib/career/tale/cast";
 import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { GameScreen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
-import { hoopSfx, sfx } from "@/components/rebuild/gameday/sound";
+import { hoopSfx, setGameSound, sfx } from "@/components/rebuild/gameday/sound";
+import { soundKept } from "@/lib/buzz";
 import { stretchEnd } from "./stretch-sound";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { flowOn, guardOn, playsOn, readOn, stuntsOn } from "@/components/rebuild/nba/gameday/arcade-hud";
@@ -92,6 +93,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     return ask.home ? [kit(ask.us), kit(ask.them)] : [kit(ask.them), kit(ask.us)];
   }, [ask]);
 
+  // (Basketball's own Sound switch: no court may have been up yet to say it.)
+  useEffect(() => setGameSound(soundKept("hoops")), []);
   useEffect(() => {
     if (ref.current) return;
     const lv = LEVEL_EASE[readHoopPrefs().level];

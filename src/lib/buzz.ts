@@ -14,3 +14,12 @@ export function buzzOn(sport: BuzzSport): boolean {
 export function gameBuzz(sport: BuzzSport, kind?: Parameters<typeof haptic>[0]) {
   if (buzzOn(sport)) haptic(kind);
 }
+
+/** And the Sound switch kept beside it, for a screen that plays before its game's own has been up. */
+export function soundKept(sport: BuzzSport): boolean {
+  try {
+    return (JSON.parse(localStorage.getItem(KEYS[sport]) ?? "{}") as { sound?: unknown }).sound !== false;
+  } catch {
+    return true;
+  }
+}
