@@ -338,7 +338,7 @@ export const PRO_CHAPTER: Scene[] = [
     if: [{ last: "grade", gte: 80 }, { last: "won", gte: 1 }],
     beats: [
       { who: "anon", t: "my newborn slept through that entire game and honestly i'm a little disappointed in her" },
-      { who: "anon", t: "{last} had {opp} looking like it was their first day" },
+      { who: "anon", t: "{last} had {theopp} looking like it was their first day" },
       { who: "anon", t: "Told my boss I had a family emergency. I was watching it end {score}" },
       { who: "anon", t: "my grandpa's watched this team for 60 years and all he said tonight was \"huh.\" that's the nicest thing i've ever heard him say" },
       { who: "anon", t: "I almost went to bed at halftime. Can you imagine" },
@@ -408,7 +408,7 @@ export const PRO_CHAPTER: Scene[] = [
     if: [{ last: "grade", gte: 86 }, { count: "game.win", gte: 4, season: true }],
     beats: [
       { who: "voice", t: "I had a whole segment ready about somebody else tonight. My staff worked on it all day, there were graphics!" },
-      { who: "voice", t: "And then I watched what {last} did to {opp}. So we're throwing it all out. Sorry, Kevin. They were great graphics." },
+      { who: "voice", t: "And then I watched what {last} did to {theopp}. So we're throwing it all out. Sorry, Kevin. They were great graphics." },
     ],
     do: [{ followers: 2 }],
   },
