@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: freeze, version: ab, n: 1, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 13953561daef1dadf968bf7411c528daa94258d4 }
+          - { kind: freeze, version: abf, n: 1, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 13953561daef1dadf968bf7411c528daa94258d4, sha3: 99f2a62a5d8bdeaba438ccb8367a80552bad6b1a }
           - { kind: freeze, version: ab, n: 2, sha: 11606dc7e0b5379b24df16a3aab15e55649afe6f, sha2: 13953561daef1dadf968bf7411c528daa94258d4 }
     steps:
       - uses: actions/checkout@v4
