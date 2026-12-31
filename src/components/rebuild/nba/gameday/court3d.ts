@@ -2393,6 +2393,8 @@ export class Court3D {
   private night: NightEnd | null = null;
   /** The thin ring under the man a pass would go to (rules `aim`). */
   private wouldGet: THREE.Mesh | null = null;
+  /** And the mark over his head, drawn over everybody, for when a man in front hides the ring. */
+  private overHim: THREE.Sprite | null = null;
   /** Any other five on five at the last horn: the same staging as Career's (night-end.ts). Career's own `ending` comes first. */
   private horn: Ending | null = null;
   /** How far the picture has slid for the card over its right third (part of its width). */
@@ -2640,6 +2642,23 @@ export class Court3D {
   win() {
     this.arena?.win();
     this.arena?.shout("FINAL", true);
+  }
+
+  /** Is the floor at `m`'s feet hidden by a man standing in front of him? */
+  private covered(sim: HoopSim, m: HoopSim["ents"][number]): boolean {
+    const feet = this.project(m.x, m.y, 0.05);
+    if (!feet) return false;
+    const eye = this.cam.position;
+    const far = (x: number, y: number) => Math.hypot(this.wx(x) - eye.x, this.wz(y) - eye.z);
+    const mine = far(m.x, m.y);
+    return sim.ents.some((d) => {
+      if (d === m || d.down || far(d.x, d.y) >= mine - 0.3) return false;
+      const low = this.project(d.x, d.y, 0);
+      const top = this.project(d.x, d.y, d.pl.ht / 12);
+      if (!low || !top) return false;
+      const wide = (low[1] - top[1]) * 0.3;
+      return Math.abs(feet[0] - low[0]) < wide && feet[1] < low[1] && feet[1] > top[1];
+    });
   }
 
   /** Where a spot in the game lands on the screen: [x, y] in pixels of the canvas box, or null if behind the camera. */
@@ -3529,6 +3548,38 @@ export class Court3D {
     }
     if (this.wouldGet) this.wouldGet.visible = !!next;
     if (next) this.wouldGet!.position.set(this.wx(next.x), 0.05, this.wz(next.y));
+    const hid = !!next && this.covered(sim, next);
+    if (hid && !this.overHim) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 64;
+      const g = c.getContext("2d")!;
+      g.beginPath();
+      g.moveTo(8, 12);
+      g.lineTo(56, 12);
+      g.lineTo(32, 54);
+      g.closePath();
+      g.lineJoin = "round";
+      g.lineWidth = 8;
+      g.strokeStyle = "black";
+      g.stroke();
+      g.fillStyle = "white";
+      g.fill();
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      this.overHim = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, depthWrite: false, transparent: true }));
+      this.overHim.scale.set(1.5, 1.5, 1);
+      this.overHim.renderOrder = 30;
+      this.scene.add(this.overHim);
+      this.disposables.push(map, this.overHim.material);
+    }
+    if (this.overHim) this.overHim.visible = hid;
+    if (hid) {
+      // (Right behind the man with the ball it goes higher, clear of his "You" tag.)
+      const head = (e: HoopSim["ents"][number]) => this.project(e.x, e.y, e.z + e.pl.ht / 12);
+      const him = head(next!), me = head(sim.ents[sim.ball.holder] ?? next!);
+      const behind = !!him && !!me && Math.abs(him[0] - me[0]) < this.w * 0.07 && Math.abs(him[1] - me[1]) < this.h * 0.2;
+      this.overHim!.position.set(this.wx(next!.x), next!.z + next!.pl.ht / 12 + (behind ? 2.8 : 0.9), this.wz(next!.y));
+    }
     if (this.horn) {
       // (It is over: nobody wears a ring, and the faces say who won.)
       this.mark.visible = this.job.visible = this.ringOut.visible = false;
