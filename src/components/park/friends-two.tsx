@@ -76,6 +76,7 @@ export function TwoMates({ seat, wire, channel, onLeave, onGame }: { /** 0: the 
   const them = { name: "The Lot", nick: "Lot", ab: "LOT", c: lot.team.c, c2: lot.team.c2 }, d = view.drive, gone = Math.max(0, Math.min(1, 1 - d.toGo / DRIVE.toGo));
   return (
     <AirPracticeScreen
+      live
       off={off}
       def={def}
       kit={kitFor(US, them)}

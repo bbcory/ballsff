@@ -7,6 +7,7 @@
  * Anything that reads a touch position must go through localXY, because the browser still reports touches in
  * upright screen coordinates.
  */
+import { pausesWhenAway } from "@/lib/rebuild/away";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useBlocker } from "@tanstack/react-router";
@@ -134,7 +135,7 @@ const onServer = () => false;
  */
 /** What the phone keeps free at both ends when it has turned the picture itself (turned by us, `turned` below says it). Nothing on a phone without a notch. */
 const SIDES = { "--side-l": "env(safe-area-inset-left, 0px)", "--side-r": "env(safe-area-inset-right, 0px)" } as CSSProperties;
-export function GameScreen({ className = "", style: given, team, leaveNote, extra, children }: { className?: string; style?: CSSProperties; /** Your team: the game is drawn on the page body, so its colors have to come along. */ team?: Team | undefined; /** What leaving costs, said in the pause menu. (Never ask in the app's own confirm box from in here: it opens underneath the game, so the button looks dead.) */ leaveNote?: string | undefined; /** More buttons in the pause menu. */ extra?: ReactNode; children: ReactNode }) {
+export function GameScreen({ className = "", style: given, team, leaveNote, live = false, extra, children }: { /** Another person is playing this too: it can't be stood still. */ live?: boolean | undefined; className?: string; style?: CSSProperties; /** Your team: the game is drawn on the page body, so its colors have to come along. */ team?: Team | undefined; /** What leaving costs, said in the pause menu. (Never ask in the app's own confirm box from in here: it opens underneath the game, so the button looks dead.) */ leaveNote?: string | undefined; /** More buttons in the pause menu. */ extra?: ReactNode; children: ReactNode }) {
   const own = { ...SIDES, ...given };
   const style = team ? { ...teamVars(team), ...own } : own;
   const side = useSideways();
@@ -154,10 +155,22 @@ export function GameScreen({ className = "", style: given, team, leaveNote, extr
     }),
     [],
   );
+  const [away, setAway] = useState(false);
   const resume = () => {
     paused = false;
     setMenu(false);
+    setAway(false);
   };
+  // (New look: a call or another app leaves it standing, with Paused on the screen when he is back.)
+  useEffect(() => {
+    const hidden = () => {
+      if (!pausesWhenAway(document.visibilityState === "hidden", live)) return;
+      pause.open();
+      setAway(true);
+    };
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, [live, pause]);
   const root = useRef<HTMLDivElement>(null);
   useEffect(followPhone, []);
   useEffect(() => (root.current ? lockEdges(root.current) : undefined), [mounted]);
@@ -209,10 +222,11 @@ export function GameScreen({ className = "", style: given, team, leaveNote, extr
             {/* (Sideways there is no height to spare: what a game adds goes beside the buttons, and whatever still doesn't fit scrolls.) */}
             <div className={`max-h-[calc(100%-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-4 text-center ${beside ? "w-[min(660px,94%)]" : "w-[min(320px,80%)]"}`} style={{ touchAction: "pan-y" }}>
               <div className="font-display text-3xl">Paused</div>
+              {live && arcadeOn() && <p className="mt-1 text-[13px] leading-snug text-muted-foreground">The game goes on while this is open.</p>}
               <div className={beside ? "mt-3 grid grid-cols-2 items-start gap-4" : ""}>
               <div className={`grid gap-2 ${beside ? "" : "mt-3"}`}>
                 <button type="button" onClick={resume} className="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
-                  Resume
+                  {away ? "Go on" : "Resume"}
                 </button>
                 <button
                   type="button"

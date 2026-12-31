@@ -191,7 +191,7 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, pract
   // (Practice has a screen of its own; this one only makes sure the Lot and his clothes are there first.)
   if (practice) return dressed ? <Practice two={two} passer={passer} seed={seed} me={me} onLeave={onLeave} /> : <p className="absolute inset-0 z-50 flex animate-pulse items-center justify-center bg-background font-display text-3xl" role="status">Loading the field…</p>;
   return (
-    <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+    <Screen live={!!drive} team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       {dressed && <Game key={`${at.team}:${at.n}`} onShown={shown} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} drive={drive} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
       {field !== "there" && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background text-center" role="status">

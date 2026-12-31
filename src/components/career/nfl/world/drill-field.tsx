@@ -3,6 +3,7 @@
  * (drill-scene.ts), and the next rep comes. The buttons, the reps and the score are drill.tsx and lib/career/nfl/world/drills.ts, unchanged.
  * Held upright, as before. Without a 3D field on this phone the same buttons stand on his team's color.
  */
+import { pausesWhenAway } from "@/lib/rebuild/away";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -133,7 +134,7 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
   const setup = useMemo(() => setupOf(id, player)!, [id, player]), drill = id.split(":").pop() ?? "";
   const him = useMemo(() => ({ id: "me-1", n: player.last, j: player.num, p: player.pos, ht: player.body.ht, wt: player.body.wt, a: player.now, ovr: 70 }) as unknown as Player, [player]);
   const look = useMemo(() => lookOf(player), [player]);
-  const [i, setI] = useState(0), [scores, setScores] = useState<number[]>([]), [stage, setStage] = useState<"load" | "ready" | "rep" | "seen">("load");
+  const [i, setI] = useState(0), [scores, setScores] = useState<number[]>([]), [stage, setStage] = useState<"load" | "ready" | "rep" | "seen" | "away">("load");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const rep = setup.reps[i], done = i >= setup.reps.length, last = scores[scores.length - 1], total = drillScore(scores);
@@ -166,6 +167,21 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);
+  // (A call or another app: the drill stands still, and the rep he was on starts again when he says.)
+  useEffect(() => {
+    if (stage !== "rep" && stage !== "seen") return;
+    const hidden = () => {
+      const n = scores.length;
+      if (!pausesWhenAway(document.visibilityState === "hidden", false) || n >= setup.reps.length) return;
+      now.current = fresh(n);
+      picked.current = undefined;
+      setI(n);
+      setStage("away");
+    };
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, scores.length]);
   const box = (
     <div className="rebuild gmd fixed inset-0 z-[1000] overflow-hidden text-foreground" style={{ touchAction: "manipulation", background: `color-mix(in oklab, ${colors.c} 40%, var(--background))` }}>
       <div aria-hidden className="absolute inset-0" style={{ background: painted(colors.c) }} />
@@ -202,6 +218,13 @@ export function ArcadeDrill({ id, player, colors = { c: "#2a2724", c2: "#d9b45b"
             <div className="text-center text-[16px] font-semibold">{total >= 85 ? "Coaches noticed." : total >= 60 ? "A good day." : total >= 30 ? "Some good reps." : "Tomorrow."}</div>
             <button type="button" className="rx-cta mt-1" onClick={() => onDone(total)}>
               Done
+            </button>
+          </div>
+        ) : stage === "away" ? (
+          <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border-2 border-border bg-background/90 p-5">
+            <div className="font-display text-3xl">Paused</div>
+            <button type="button" className="rx-cta" onClick={begin}>
+              Go on
             </button>
           </div>
         ) : stage === "ready" ? (

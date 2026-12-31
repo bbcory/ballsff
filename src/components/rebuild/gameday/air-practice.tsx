@@ -206,7 +206,7 @@ export interface OneHooks {
 }
 /** His thumbs and what stands at the top keep clear of the notch and of the home bar's end. (Without a notch 1.5 and 0.75 rem, as it was.) */
 const EDGES = { "--al": "max(1.5rem, calc(var(--side-l, 0px) + 0.5rem))", "--ar": "max(1.5rem, calc(var(--side-r, 0px) + 0.5rem))", "--at": "max(0.75rem, var(--side-l, 0px))", "--au": "max(0.75rem, var(--side-r, 0px))" } as CSSProperties;
-export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow, room, balls, one, done, board, top, gear }: { /** Park: the gear at the top left (park/football/settings.tsx). */ gear?: { solo: boolean; how: readonly string[] } | undefined; one?: OneHooks | undefined; /** Drawn over the picture, inside this screen (it turns with the phone); a touch on it never reaches the stick. */ top?: ReactNode; /** The go is over: nothing for the thumbs on the screen, and the camera stays on him. */ done?: boolean | undefined; /** His points and his best, for a place that has a board of its own. */ board?: readonly [number, number] | undefined; off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
+export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow, room, balls, one, done, board, top, gear, live }: { /** A friend is on the other phone. */ live?: boolean | undefined; /** Park: the gear at the top left (park/football/settings.tsx). */ gear?: { solo: boolean; how: readonly string[] } | undefined; one?: OneHooks | undefined; /** Drawn over the picture, inside this screen (it turns with the phone); a touch on it never reaches the stick. */ top?: ReactNode; /** The go is over: nothing for the thumbs on the screen, and the camera stays on him. */ done?: boolean | undefined; /** His points and his best, for a place that has a board of its own. */ board?: readonly [number, number] | undefined; off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
   const [row, setRow] = useState(0);
   const [best, setBest] = useState(flow?.best ?? 0);
   const run = useRef({ row: 0, best: flow?.best ?? 0 });
@@ -602,7 +602,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (sim.current?.press(kind)) gameBuzz("football", "medium");
   };
   return (
-    <GameScreen className="flex select-none flex-col bg-background" style={EDGES}>
+    <GameScreen live={live} className="flex select-none flex-col bg-background" style={EDGES}>
       <div
         ref={box}
         className="relative min-h-0 flex-1 overflow-hidden"

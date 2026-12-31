@@ -59,7 +59,7 @@ export function TwoOne({ seat, wire, channel, onLeave, onDuel }: { /** 0: the on
   const hooks = useMemo<OneHooks>(() => ({ next: () => duel.next(), make: (o) => duel.make(o), wants: (s) => duel.wants(s), ended: (s) => duel.ended(s), ahead: (s, t, dt) => (ownLeadOn() ? aheadAir(lead, s as AirCopy, t, dt) : null) }), [duel, lead]);
   if (!arcadeOn()) return null;
   const them = { name: "The Lot", nick: "Lot", ab: "LOT", c: game.team.c, c2: game.team.c2 };
-  return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} start="covered" one={hooks} done={view.over} top={<TwoOver view={view} onLeave={onLeave} />} gear={{ solo: false, how: ONE_FRIEND_HOW }} />;
+  return <AirPracticeScreen live off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} start="covered" one={hooks} done={view.over} top={<TwoOver view={view} onLeave={onLeave} />} gear={{ solo: false, how: ONE_FRIEND_HOW }} />;
 }
 
 /** Over the picture. Only the buttons take a touch. */
