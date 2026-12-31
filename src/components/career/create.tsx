@@ -1,4 +1,5 @@
 /** Career — making him: position, background, body, skills, looks, name. Each step is one screen. */
+import { said } from "@/lib/shown-toasts";
 import { useEffect, useMemo, useState } from "react";
 import type { Build, CareerPos, CareerSport, CareerSave } from "@/lib/career/contract";
 import { CAREER_POSITIONS, nextDraft, startYear } from "@/lib/career/contract";
@@ -47,7 +48,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
     try {
       onDone(newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin: origin!, build: build!, look, gear }, startYear(sport, nextDraft(sport, new Date())), newSeed(Math.random()), Date.now()));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
+      setErr(e instanceof Error ? (said(e.message) as string) : "That didn't work. Try again.");
     }
   };
   const can = step === "pos" ? !!pos : step === "origin" ? !!origin : step === "name" ? !!named : true;

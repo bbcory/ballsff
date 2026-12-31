@@ -2,6 +2,7 @@
  * Gameday: play the games yourself, against the computer or a real person, casual or ranked. It lives
  * next to Franchise inside Rebuild and shares its look. The screens are rebuild/app/hub.tsx; this is what runs under them.
  */
+import { said } from "@/lib/shown-toasts";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -65,7 +66,7 @@ export function useGameday({ sport: want, onSport, onTab }: { sport?: string | u
     try {
       setRoom({ room: await go(), resumed: false });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+      setError(e instanceof Error ? (said(e.message) as string) : "Something went wrong. Try again.");
     }
     setBusy(false);
   };

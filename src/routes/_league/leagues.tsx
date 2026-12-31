@@ -1,3 +1,4 @@
+import { said } from "@/lib/shown-toasts";
 import { DynastyCrown } from "@/components/league/dynasty-badge";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -102,7 +103,7 @@ function LeaguesPage() {
       const res = await create({ data: { name, settings, teamName, sport, scoringFormat: format } });
       await finish(res.leagueId, { created: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create the league.");
+      setError(err instanceof Error ? (said(err.message) as string) : "Could not create the league.");
       setBusy(null);
     }
   }
@@ -119,7 +120,7 @@ function LeaguesPage() {
       // Same step as invite links: pick a team before anything else.
       setPicking({ leagueId: res.leagueId, name: res.leagueName });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not join that league.");
+      setError(err instanceof Error ? (said(err.message) as string) : "Could not join that league.");
       setBusy(null);
     }
   }
@@ -348,7 +349,7 @@ function TeamsPanel() {
       await fn();
       await refresh();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "That didn't work.");
+      setErr(e instanceof Error ? (said(e.message) as string) : "That didn't work.");
     }
     setBusyTeam(null);
   }
@@ -502,7 +503,7 @@ function DangerZone() {
       await queryClient.invalidateQueries({ queryKey: ["engine"] });
       reset();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "That didn't work.");
+      setErr(e instanceof Error ? (said(e.message) as string) : "That didn't work.");
     }
     setBusy(false);
   }
@@ -517,7 +518,7 @@ function DangerZone() {
       reset();
       void navigate({ to: "/leagues" });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Couldn't delete the league.");
+      setErr(e instanceof Error ? (said(e.message) as string) : "Couldn't delete the league.");
     }
     setBusy(false);
   }

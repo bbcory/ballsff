@@ -2,6 +2,7 @@
  * Rebuild — football's front door: the franchises on this device and starting a new one. Shown
  * inside the Rebuild app's Franchise tab.
  */
+import { said } from "@/lib/shown-toasts";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClock, Sparkles } from "lucide-react";
@@ -88,7 +89,7 @@ function TeamSelect({ slot, at, onBack, first }: { slot: number; at: "today" | "
   const [sort, setSort] = useState<Sort>("ovr");
   const [pick, setPick] = useState<number | null>(first ?? null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => void loadPack().then(setPack).catch((e: Error) => setErr(e.message)), []);
+  useEffect(() => void loadPack().then(setPack).catch((e: Error) => setErr((said(e.message) as string))), []);
   const base = useMemo(() => (pack ? newSave(pack, 0, slot, 1) : null), [pack, slot]);
   const rows = useMemo(() => {
     if (!base) return [];

@@ -1,3 +1,4 @@
+import { said } from "@/lib/shown-toasts";
 import { InviteMembersButton } from "@/components/league/invite-sheet";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -71,17 +72,17 @@ export function DraftHub() {
   const start = useMutation({
     mutationFn: () => startLeagueDraft({ data: { leagueId: activeLeagueId!, rounds: Math.max(minRounds, rounds), secondsPerPick: seconds } }),
     onSuccess: () => { setError(null); invalidate(); },
-    onError: (e: Error) => setError(e.message),
+    onError: (e: Error) => setError((said(e.message) as string)),
   });
   const claim = useMutation({
     mutationFn: (teamId: string) => claimTeam({ data: { leagueId: activeLeagueId!, teamId } }),
     onSuccess: invalidate,
-    onError: (e: Error) => setError(e.message),
+    onError: (e: Error) => setError((said(e.message) as string)),
   });
   const saveQueue = useMutation({
     mutationFn: (playerIds: string[]) => saveDraftQueue({ data: { leagueId: activeLeagueId!, playerIds } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["engine", "draft-queue"] }),
-    onError: (e: Error) => setError(e.message),
+    onError: (e: Error) => setError((said(e.message) as string)),
   });
 
   const queued = queue.data?.playerIds ?? [];

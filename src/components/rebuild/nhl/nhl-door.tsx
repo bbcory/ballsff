@@ -2,6 +2,7 @@
  * Rebuild NHL — the front door: your three saves, a new franchise, and the site admin's realism check.
  * `begin` means "start a new franchise now, with this team open" (from the walkthrough).
  */
+import { said } from "@/lib/shown-toasts";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -28,7 +29,7 @@ export function NhlDoor({ begin }: { begin?: { team?: number | undefined } | und
   const [pack, setPack] = useState<HPack | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const reload = () => void listNhlSaves().then(setSaves).catch(() => setSaves(Array.from({ length: NHL_SLOTS }, () => null)));
-  const fetchPack = () => { setErr(null); void loadNhlPack().then(setPack).catch((e: Error) => setErr(e.message)); };
+  const fetchPack = () => { setErr(null); void loadNhlPack().then(setPack).catch((e: Error) => setErr((said(e.message) as string))); };
   useEffect(reload, []);
   useEffect(fetchPack, []);
   const [first, setFirst] = useState<number | undefined>(undefined);

@@ -1,3 +1,4 @@
+import { said } from "@/lib/shown-toasts";
 import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 
@@ -115,7 +116,7 @@ export function AppError({
         <p className="mt-2 text-sm text-muted-foreground">
           {authProblem
             ? "Your sign-in looks out of date. Signing in again usually fixes it."
-            : errorText(error)}
+            : (said(errorText(error), "Something broke on this screen. Try again.") as string)}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
