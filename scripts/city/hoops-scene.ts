@@ -425,7 +425,7 @@ export async function street(o: PlaceOptions): Promise<Place> {
     ["student", 20.4, -28, -R, 0.5],
     ["big-man", 22.2, -40, -R, 0.5, "sitB"],
     ["shopkeeper", -21.4, -94, R, 0.5, "sitB"],
-    ...(night ? [] : ([["twin-a", 1.6, -8.4, Math.PI, 0, "film"], ["twin-b", 5.4, -11, -1.3, 0]] as Parameters<typeof finishPlace>[1]["figures"])),
+    ...(night ? [] : ([["twin-a", 8.6, -8.4, Math.PI, 0, "film"], ["twin-b", 12.4, -11, -1.3, 0]] as Parameters<typeof finishPlace>[1]["figures"])),
     ["hooper", -9.5, -30, Math.PI + 0.15, 0, "walk"],
     ["student", -17.5, -66, -R, 0.5, "film"],
     ["mother", 18.4, -72, 0.1, 0.5, "walk"],
@@ -761,7 +761,7 @@ export async function gym(o: PlaceOptions): Promise<Place> {
   ];
   const p = await finishPlace(k, {
     sky: 2,
-    groups: [["painter", -10.4, -7.6, 1.0, "tells"], ["shopkeeper", -7.8, -8.6, -1.5, "laughs"], ["student", 5.4, 1, -0.35, "waves"]],
+    groups: [["painter", -8.4, -7.6, 1.0, "tells"], ["shopkeeper", -5.8, -8.6, -1.5, "laughs"], ["student", 5.4, 1, -0.35, "waves"]],
     ...(glossy ? { more: [glossy.mesh(keep)] } : {}),
     keep,
     aniso: o.aniso,

@@ -10,9 +10,12 @@ import { around, faceBox, inView, readTime, Speech, split, type Box } from "./sp
 export function chatter() {
   const heard: Record<string, Heard> = {}, bubbles: Record<string, Speech> = {}, shown: Record<string, string> = {};
   const next: Record<string, { line: string; at: number }> = {};
+  /** The answer on its way, or showing: from when to when. */
+  const backs: Record<string, { from: number; to: number }> = {};
   let clock = 0;
   const v = new THREE.Vector3();
   const hush = () => {
+    for (const id of Object.keys(backs)) delete backs[id];
     for (const [id, b] of Object.entries(bubbles)) b.hide(), (heard[id] = fresh()), (shown[id] = "");
   };
   return {
@@ -34,6 +37,7 @@ export function chatter() {
         if (who.street !== street) {
           bubbles[id]?.hide();
           heard[id] = fresh();
+          if (who.back) bubbles[who.back.id]?.hide(), delete backs[id];
           continue;
         }
         const was = heard[id] ?? fresh();
@@ -41,7 +45,24 @@ export function chatter() {
         // (Nobody calls out where it cannot be seen: it waits until they are on the screen.)
         const h = (heard[id] = hear(was, Math.hypot(x - me.x, z - me.z), t, busy || !at || !inView(at, W, H)));
         busy ||= h.show === "pass";
-        const mouth = h.show === "none" ? null : at;
+        // ── the one they talk with answers, when the call has been read ──
+        let answering = false;
+        if (who.back) {
+          const back = who.back, r = backs[id];
+          if (h.show === "none" || h.show === "tap" || (r && t >= r.to)) delete backs[id], bubbles[back.id]?.hide();
+          else if (r && t >= r.from) {
+            answering = true;
+            const [bx, by, bz, bs] = back.at, mouth = screen(bx, by + 6.4 * bs - 1.2 * bs, bz);
+            if (!mouth || !inView(mouth, W, H)) bubbles[back.id]?.hide();
+            else {
+              const b = (bubbles[back.id] ??= new Speech(() => undefined));
+              if (shown[back.id] !== String(r.from)) (shown[back.id] = String(r.from)), b.say(back.id, back.name.toUpperCase(), night ? back.night : back.day);
+              const head = screen(bx, by + 6.4 * bs, bz)?.[1] ?? mouth[1] - 30;
+              taken.push(b.at(mouth, head, screen(bx, by + 6.4 * bs + 3.3, bz)?.[1] ?? 0, [...taken, faceBox(mouth, head)]));
+            }
+          }
+        }
+        const mouth = h.show === "none" || answering ? null : at;
         if (!mouth || !inView(mouth, W, H)) {
           if (h.show === "pass") heard[id] = { ...h, show: "chip", owes: true };
           bubbles[id]?.hide();
@@ -60,7 +81,11 @@ export function chatter() {
             const [first, then] = split((night ? who.night : who.day)[h.show === "tap" ? 1 : 0]) as [string, string?];
             b.say(id, name, first);
             if (then) next[id] = { line: then, at: t + readTime(first) };
-            heard[id] = { ...heard[id]!, until: Math.max(heard[id]!.until, t + readTime(first) + (then ? readTime(then) : 0)) };
+            const end = t + readTime(first) + (then ? readTime(then) : 0);
+            // (The quiet after is counted from the end of the answer.)
+            const reply = who.back && h.show === "pass" ? (night ? who.back.night : who.back.day) : null;
+            if (reply) backs[id] = { from: end + 0.3, to: end + 0.3 + readTime(reply) };
+            heard[id] = { ...heard[id]!, until: Math.max(heard[id]!.until, reply ? backs[id]!.to : end) };
           }
         }
         const more = next[id];

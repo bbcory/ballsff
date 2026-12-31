@@ -583,7 +583,10 @@ export async function fieldStreet(o: { night: boolean; keep: Keep; aniso: number
   stand("runner", 20.4, 0.5, -34, -R, "sitB");
   // By the gate: the kid who kicks (hands down, looking up after it) and the small one who fetches.
   night ? cast.at("twin-b", -8.4, 14.6) : stand("twin-b", -8.4, 0, 14.6, Math.PI - 0.2, "film");
-  night ? cast.at("twin-a", 4.4, -9) : stand("twin-a", 4.4, 0, -9, 2.6, "fold");
+  night ? cast.at("twin-a", 8.4, -9) : stand("twin-a", 8.4, 0, -9, 2.6, "fold");
+  // Two just off the middle, talking (says-streets.ts).
+  stand("painter", -7.4, 0, 3, 1.0, undefined, "tells");
+  stand("nurse", -4.8, 0, 2, -1.5, undefined, "laughs");
   // Round the grill: the cook, four who wait, two at the table, the man in his chair.
   stand("shopkeeper", GRILL.x, 0.5, GRILL.z - 3.4, 0, "rail");
   stand("big-man", GRILL.x + 4.6, 0.5, GRILL.z + 1.2, -2.0, "fold");
