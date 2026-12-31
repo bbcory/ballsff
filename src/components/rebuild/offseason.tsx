@@ -3,6 +3,9 @@
  * the contract talks sheet and the free-agency rush. Rules live in
  * lib/rebuild/offseason.ts, market.ts, draft.ts and progress.ts.
  */
+import { mvpLine } from "@/lib/rebuild/mvp-line";
+import type { Card as PickCardData } from "./pick-card";
+import { MvpCards } from "./mvp-card";
 import { byName, searching } from "@/lib/rebuild/name-search";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -44,6 +47,11 @@ import {
   type Terms,
 } from "@/lib/rebuild/market";
 import { priorSeason, record } from "@/lib/rebuild/hq";
+import { carried } from "@/lib/rebuild/carried";
+import { cutWithUndo } from "@/lib/rebuild/cut-undo";
+import { cutAsk } from "@/lib/rebuild/trade-ask";
+import { sure } from "./sure";
+import { DraftClass } from "./draft-class";
 import { AGE_NOTE, agePhase, keepBrief, leagueRooms, NEED_LABEL, ordinal, schemeFit, slotOn, teamNeeds, trendOf } from "@/lib/rebuild/insight";
 import { changeBrief } from "@/lib/rebuild/dev-view";
 import { capOutlook, capSheetNow, PS_MAX, PS_TOP, releasePlayer, rosterMax } from "@/lib/rebuild/office";
@@ -55,7 +63,7 @@ import { rosterOf, STAGE_LABEL, STAGES, type RebuildSave } from "@/lib/rebuild/s
 import type { Player, Pos } from "@/lib/rebuild/types";
 import { aideFa, aideResign, undoAide, undoAideFa } from "@/lib/rebuild/aide";
 import { act } from "./act";
-import { Chips, lastName, TeamMark, NameSearch } from "./kit";
+import { Chips, lastName, TeamMark, NameSearch, Face, faceSrc } from "./kit";
 import { Hard } from "./hard";
 import "./app/poster-league.css";
 import { celebrate, Cta, Delta, Flag, Ghost, Plate, PlayerRow, SecLink, Section, StatStrip, teamVars } from "./ui";
@@ -156,7 +164,17 @@ function RowBtn({ children, onClick, disabled, quiet, danger, label }: { childre
 
 // ---------------------------------------------------------------- recap / retirements / progression
 
-function RecapCard({ save }: Props) {
+/** Your man won it: the card for him. */
+function mvpCard(save: Props["save"], season: number): PickCardData | null {
+  const mine = save.awards.filter((a) => a.k === "mvp" && a.t === save.team);
+  const a = mine.find((x) => x.s === season);
+  const p = a && save.players.find((x) => x.id === a.id);
+  if (!a) return null;
+  const team = save.teams[save.team]!;
+  return { tag: `${a.s} · Most Valuable Player`, colors: team, name: a.n, number: p?.j, sub: a.why ?? "", line: mvpLine(mine, a), go: "Shake his hand", face: p && faceSrc(p) ? <Face p={{ ...p, j: "" }} team={team} size={104} /> : null };
+}
+
+function RecapCard({ save, openPlayer }: Props) {
   // (New look: somebody who took over in the offseason reads one card first; the season he didn't play is behind a button.)
   const key = `bb-took-over-${save.slot}`;
   const [took, setTook] = useState(() => {
@@ -168,6 +186,7 @@ function RecapCard({ save }: Props) {
   });
   const last = save.history[save.history.length - 1];
   if (!last) return null;
+  const mvp = arcadeOn() && !took ? mvpCard(save, last.s) : null;
   if (took)
     return (
       <Section title="You take over now">
@@ -195,6 +214,7 @@ function RecapCard({ save }: Props) {
   const before = save.job?.hist.filter((h) => h.s < last.s).slice(-1)[0]?.sec;
   return (
     <>
+      {mvp && <MvpCards store={`bb-mvp-card:${save.slot}:${save.seed}:${last.s}`} cards={[mvp]} />}
       <Section title={`${last.s} season recap`}>
         {champ && (
           <div className="rb-board rb-board-cut relative overflow-hidden" style={teamVars(champ)}>
@@ -212,7 +232,7 @@ function RecapCard({ save }: Props) {
         )}
         {mine && (
           <div className="mt-3 flex items-end gap-3">
-            <div className="rb-num text-[3rem]">{mine.record}</div>
+            <div className={`rb-num text-[3rem] ${arcadeOn() ? "shrink-0 whitespace-nowrap" : ""}`}>{mine.record}</div>
             <div className="min-w-0 pb-1">
               <div className="font-display text-xl leading-tight">{mine.text}</div>
               <div className="text-xs text-muted-foreground">Your {last.s} {save.teams[save.team]?.nick}</div>
@@ -234,6 +254,7 @@ function RecapCard({ save }: Props) {
           </div>
         )}
       </Section>
+      {arcadeOn() && <Carried save={save} openPlayer={openPlayer} />}
       <Section title="Best records">
         <div className="rb-list text-sm">
           {top.map((r, i) => (
@@ -248,6 +269,29 @@ function RecapCard({ save }: Props) {
         </div>
       </Section>
     </>
+  );
+}
+
+function Carried({ save, openPlayer }: { save: RebuildSave; openPlayer: (id: string) => void }) {
+  const best = carried(save);
+  if (!best.length) return null;
+  const team = save.teams[save.team]!;
+  return (
+    <Section title="Who carried you">
+      <ul className="rb-list">
+        {best.map(({ p, line }) => (
+          <li key={p.id}>
+            <button type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-3 py-2 text-left">
+              <Face p={p} team={team} size={48} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16px] font-semibold leading-tight">{p.n}</span>
+                <span className="block text-[13px] leading-snug text-muted-foreground">{line}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -1185,27 +1229,7 @@ function UdfaCard({ save, update, openPlayer }: Props) {
     <>
     {picks.length > 0 && (
       <Section title="Your draft picks">
-        <ul>
-          {picks.map((s) => {
-            const p = save.players.find((x) => x.id === s.id);
-            if (!p) return null;
-            return (
-              <li key={s.n} className="border-b border-border">
-                <button type="button" onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-3 py-2 text-left">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">
-                      {p.p} {p.n}
-                    </span>
-                    <span className="block text-[13px] leading-snug text-muted-foreground">{s.why ?? s.note}</span>
-                  </span>
-                  <span className="rb-num text-2xl" aria-label={`Grade ${s.g2 ?? s.g}`}>
-                    {s.g2 ?? s.g}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <DraftClass save={save} />
       </Section>
     )}
     <Section title="Undrafted free agents" action={<span className="shrink-0 text-xs font-semibold tabular-nums">{used}/{UDFA_LIMIT} signed</span>}>
@@ -1256,6 +1280,15 @@ function CutdownCard({ save, update, openPlayer }: Props) {
     .sort((a, b) => Number(keep.has(a.id)) - Number(keep.has(b.id)) || a.ovr - b.ovr)
     .slice(0, 40);
   const over = sheet.active - 53;
+  // New look: a single cut gets no box, an Undo line for a few seconds instead.
+  const cut = (p: Player) => {
+    let r: ReturnType<typeof cutWithUndo> | undefined;
+    update((s) => void (r = cutWithUndo(s, p.id)));
+    const done = r as ReturnType<typeof cutWithUndo> | undefined;
+    if (!done) return;
+    if (!done.ok) return void toast.error(done.why);
+    toast.success(`Released ${p.n}.${done.note ? ` ${done.note}` : ""}`, { duration: 6000, action: { label: "Undo", onClick: () => update((s) => void (done.undo(s) || toast.error("Too late to undo that."))) } });
+  };
   return (
     <Section title="Cut-down day">
       <StatStrip
@@ -1266,7 +1299,17 @@ function CutdownCard({ save, update, openPlayer }: Props) {
         ]}
       />
       <p className="mt-2 text-xs text-muted-foreground">Players with two seasons or fewer can go straight to the <Hard w="nfl.ps" now={`Yours has ${sheet.ps} of ${PS_MAX}.`}>practice squad</Hard>. “Likely cut” marks the ones a typical front office would let go.</p>
-      <Ghost className="mt-2 w-full" icon={Sparkles} onClick={() => act(update, (s) => autoCutdown(s), "Done.")}>
+      <Ghost className="mt-2 w-full" icon={Sparkles} onClick={async () => {
+        // (Who it would cut is found on a copy first, so the question can name them.)
+        let gone: string[] = [];
+        if (arcadeOn() && (over > 0 || sheet.space < 0)) {
+          const copy = structuredClone(save);
+          autoCutdown(copy);
+          gone = roster.filter((p) => copy.players.find((x) => x.id === p.id)?.t !== me).map((p) => lastName(p.n));
+        }
+        if (gone.length && !(await sure(() => cutAsk(gone), "Cut them", "Cuts to 53 and fills the practice squad. It can't be undone."))) return;
+        act(update, (s) => autoCutdown(s), "Done.");
+      }}>
         {sheet.space < 0 ? "Get me under the cap" : arcadeOn() && over <= 0 ? "Fill the practice squad for me" : "Cut to 53 for me"}
       </Ghost>
       <div className="ps-names rb-list mt-2">
@@ -1287,7 +1330,7 @@ function CutdownCard({ save, update, openPlayer }: Props) {
                 PS
               </RowBtn>
             )}
-            <RowBtn danger onClick={() => act(update, (s) => releasePlayer(s, p.id), `Released ${p.n}.`)}>
+            <RowBtn danger onClick={() => (arcadeOn() ? cut(p) : void act(update, (s) => releasePlayer(s, p.id), `Released ${p.n}.`))}>
               Cut
             </RowBtn>
           </div>

@@ -11,6 +11,9 @@ import { getPlayer } from "@/lib/rebuild/mlb/roster";
 import { dateLabel, keyDays } from "@/lib/rebuild/mlb/rules";
 import { divisionOrder, gamesBack, myGameToday, nextStarter, type GameRec, type MlbSave, type Series } from "@/lib/rebuild/mlb/season";
 import { executeTrade, hardBlocks } from "@/lib/rebuild/mlb/trade";
+import { tradeAsk } from "@/lib/rebuild/trade-ask";
+import { sure } from "../sure";
+import { lastName } from "../kit";
 import { DIV_NAME, FINISH, lastGames, LG, ordinal, ROUND, seasonText } from "@/lib/rebuild/mlb/view";
 import type { Roll, Update, Work } from "./use-mlb-save";
 import { Cta, Ghost, Mark, Plate, Rule, Section, SecLink, Slots, Toggle } from "./mlb-ui";
@@ -309,7 +312,7 @@ export function Offers({ save, update, openPlayer }: { save: MlbSave; update: Up
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <Ghost onClick={() => update((s) => void s.offersIn?.splice(i, 1))}>Say no</Ghost>
-            <Ghost className="!border-foreground !bg-foreground text-background" onClick={() => { update((s) => { const d = s.offersIn?.[i]; if (d) { executeTrade(s, d); s.offersIn?.splice(i, 1); } }); celebrate({ tag: "Traded", title: `Deal with the ${save.teams[o.b]?.nick}` }); }}>Make the trade</Ghost>
+            <Ghost className="!border-foreground !bg-foreground text-background" onClick={async () => { const who = (ids: string[]) => ids.map((id) => lastName(getPlayer(save, id)?.n ?? "him")); if (!(await sure(() => tradeAsk(who(o.fromA), who(o.fromB)), "Trade"))) return; update((s) => { const d = s.offersIn?.[i]; if (d) { executeTrade(s, d); s.offersIn?.splice(i, 1); } }); celebrate({ tag: "Traded", title: `Deal with the ${save.teams[o.b]?.nick}` }); }}>Make the trade</Ghost>
           </div>
         </div>
       ))}

@@ -3,6 +3,7 @@
  * over them (player, box score, another team, the live game). Mounted by routes/rebuild.$slot.tsx
  * for basketball slots ("n0"…), so basketball needs no route file of its own.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useFromClub } from "../from-club";
 import { gameBack, gameStart } from "@/components/rebuild/start";
 import { nbaStart } from "@/components/rebuild/start/info";
@@ -15,6 +16,8 @@ import { lazy, Suspense, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { Binoculars, Briefcase, Home, Trophy, Users } from "lucide-react";
 import { RebuildShell } from "../kit";
+import { DeadlineBell } from "../deadline-bell";
+import { basketballBell } from "@/lib/rebuild/deadline-bell";
 import { BoxSheet, TeamSheet } from "./nba-box";
 import { NbaHome } from "./nba-home";
 import { LeagueTab, LEAGUE_VIEWS, type LeagueView } from "./nba-league";
@@ -116,7 +119,8 @@ export function NbaShell({ store, search, go, invited = false }: { store: Return
   const bottom = <Dock label="Franchise" value={search.tab} items={[ ["hub", "Home", Home], ["team", "Team", Users], ["office", "Office", Briefcase], ["draft", "Scouting", Binoculars], ["league", "League", Trophy]] as const} onPick={(k) => (go({ tab: k, view: undefined, deal: undefined }, true), window.scrollTo({ top: 0 }))} />;
 
   return (
-    <RebuildShell title={team.n} subtitle={phaseLabel(save)} team={{ c: team.c, c2: team.c2 } as never} bottom={liveMode ? undefined : bottom} focus invited={invited} noGame={save.phase === "off"}>
+    <RebuildShell title={team.n} subtitle={phaseLabel(save)} team={{ c: team.c, c2: team.c2 } as never} bottom={liveMode ? undefined : bottom} focus invited={invited} played={arcadeOn() && (save.hist.length > 0 || Object.keys(save.box).length > 0)} noGame={save.phase === "off"}>
+      <DeadlineBell bell={basketballBell(save)} colors={team} store={`bb-bell:nba:${save.slot}:${save.seed}:${save.season}`} />
       <div data-v={version} className="nb">
         {search.tab === "hub" && (
           <NbaHome save={save} update={update} work={work} busy={busy} openGame={openGame} openPlayer={openPlayer} goTab={(tab, view, deal) => go({ tab, view, deal })} openLive={live} goTrade={goTrade} />

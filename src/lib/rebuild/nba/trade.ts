@@ -6,6 +6,7 @@
  */
 import { makeRng, mixSeed } from "../../games/rng";
 import { DAY, dateText, incomingLimit, levels, NEW_SIGNING_DAYS, PICK_YEARS_OUT, ROSTER_MAX, OFFSEASON_MAX } from "./cba";
+import { arcadeOn } from "../arcade";
 import { setModes } from "./league";
 import { aiUpkeep, payroll } from "./office";
 import { isUser, byId, pickKey, pushInbox, pushNews, rosterOf, salaryIn, yearsLeft, type NbaSave, type TeamMode, type TradeOffer } from "./save";
@@ -363,7 +364,7 @@ export function executeDeal(save: NbaSave, d: Deal): void {
   const names = (keys: string[]) => keys.map((k) => assetLabel(save, k)).join(", ");
   const A = save.teams[d.a]!;
   const B = save.teams[d.b]!;
-  pushNews(save, { k: "trade", t: `Trade: ${A.n} and ${B.n} make a deal`, x: `${A.n} get ${names(d.get)}. ${B.n} get ${names(d.give)}.`, tm: d.a === save.team || d.b === save.team ? save.team : d.a });
+  pushNews(save, { k: "trade", big: Math.max(0, ...[...d.give, ...d.get].map((k) => byId(save, k)?.ovr ?? 0)), t: `Trade: ${A.n} and ${B.n} make a deal`, x: `${A.n} get ${names(d.get)}. ${B.n} get ${names(d.give)}.`, tm: d.a === save.team || d.b === save.team ? save.team : d.a });
   save.offers = save.offers.filter((o) => ![...o.give, ...o.want].some((k) => d.give.includes(k) || d.get.includes(k)));
   aiUpkeep(save, d.a);
   aiUpkeep(save, d.b);
@@ -372,7 +373,7 @@ export function executeDeal(save: NbaSave, d: Deal): void {
 // ---------------------------------------------------------------- offers from other teams
 
 /** Picks team `from` could add to cover a value gap: as few as possible, without leaving itself short of first-round picks. */
-function fillValue(save: NbaSave, from: number, toMode: TeamMode, target: number, taken: string[]): string[] {
+function fillValue(save: NbaSave, from: number, toMode: TeamMode, target: number, taken: string[], maxFirsts = 5): string[] {
   const first = save.season + (save.phase === "off" && save.off && !["recap", "lottery", "draft"].includes(save.off.step) ? 1 : 0);
   const picks = save.picks
     .filter((p) => p.t === from && !p.sw && !p.fz && p.y >= first && p.y <= save.season + 6 && !setSlot(save, p)?.used && !taken.some((k) => baseKey(k) === pickKey(p)))
@@ -384,7 +385,7 @@ function fillValue(save: NbaSave, from: number, toMode: TeamMode, target: number
   while (have < target) {
     const left = target - have;
     // The smallest pick that covers what's left, else the biggest one available (never firsts in back-to-back years).
-    const ok = picks.filter((p) => !out.includes(p.k) && !(p.r === 1 && (years.has(p.y - 1) || years.has(p.y + 1))));
+    const ok = picks.filter((p) => !out.includes(p.k) && !(p.r === 1 && (years.size >= maxFirsts || years.has(p.y - 1) || years.has(p.y + 1))));
     if (!ok.length) break;
     const cover = [...ok].reverse().find((p) => p.v >= left);
     const pick = cover ?? ok[0]!;
@@ -451,6 +452,11 @@ function salaryPackage(save: NbaSave, from: number, to: number, sal: number, out
   return best ? (best as { set: typeof cands }).set.map((c) => c.p) : null;
 }
 
+/** Among the league's 25 best: the only men worth more than two first-round picks. */
+const trueStar = (save: NbaSave, p: NPlayer) => save.players.filter((x) => x.t >= 0 && x.ovr > p.ovr).length < 25;
+/** Somebody worth getting back beside the picks: a good player, or a young talent. */
+const realPiece = (p: NPlayer) => (p.ovr >= 76 && p.age < 30) || (p.age <= 23 && p.ovr >= 72);
+
 /** Build an offer from a computer team for one of another team's players. Null if they can't make it work. */
 export function buildOffer(save: NbaSave, from: number, target: NPlayer, dbg?: string[]): Deal | null {
   const to = target.t;
@@ -464,7 +470,9 @@ export function buildOffer(save: NbaSave, from: number, target: NPlayer, dbg?: s
   if (!pkg) return dbg?.push("salary: no set of players makes the money work"), null;
   const send = pkg.map((p) => p.id);
   const gap = worthToSeller - bundle(send.map((id) => playerValue(save, byId(save, id)!, toMode)));
-  const extra = gap > 0.5 ? fillValue(save, from, toMode, gap, send) : [];
+  // New look: two first-round picks at most; up to four for a true star, and then only with a real piece beside them.
+  const firsts = !arcadeOn() ? 5 : trueStar(save, target) && pkg.some(realPiece) ? 4 : 2;
+  const extra = gap > 0.5 ? fillValue(save, from, toMode, gap, send, firsts) : [];
   if (gap > 0.5 && !extra.length) return dbg?.push(`value: gap ${gap.toFixed(1)} can't be filled`), null;
   const d: Deal = { a: from, b: to, give: [...send, ...extra], get: [target.id] };
   if (!d.give.length) return null;

@@ -6,6 +6,7 @@
 import { startUp } from "@/lib/rebuild/start-load";
 import { gameNext } from "@/components/rebuild/start";
 import { useAskLeave } from "./ask-leave";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { many } from "@/lib/many";
 import { noPick, pickNow, pickOver, TWO_DANCES, twoDancesOn, type Picking } from "@/lib/park/football/two/dances";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -226,7 +227,7 @@ export function TwoOnTwo({ off, def, kit, who, onWho, youThrow = false, pairs = 
             </div>
           )}
           {asking}
-          {!closed && (
+          {!closed && !arcadeOn() && (
             <button type="button" aria-label="Leave" onClick={askLeave} className="pointer-events-auto absolute right-[max(0.75rem,var(--side-r,0px))] top-[max(0.75rem,var(--safe-top,0px))] z-10 h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
               Done
             </button>

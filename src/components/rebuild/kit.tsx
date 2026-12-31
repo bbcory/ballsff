@@ -14,8 +14,9 @@ import { smartBack } from "@/lib/nav-history";
 import type { Player, Team } from "@/lib/rebuild/types";
 // ui.tsx and this file use each other's components (functions only, nothing at load).
 import { MomentHost, teamVars } from "./ui";
+import { PickCardHost } from "./pick-card";
 
-export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team, invited = false, noGame }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise. */ focus?: boolean; /** No game to play right now (an offseason): the walkthrough doesn't promise one. */ noGame?: boolean | undefined; /** Here on a friend's invite: the server decides what he can do, so the limited-access wall doesn't apply. */ invited?: boolean; }) {
+export function RebuildShell({ title, subtitle, back = true, children, bottom, focus = false, team, invited = false, noGame, played }: { title: string; subtitle?: string | undefined; back?: boolean; children: ReactNode; bottom?: ReactNode; /** The save's team: its colors become the screen's stripe and marks. */ team?: Team | undefined; /** Inside a franchise. */ focus?: boolean; /** No game to play right now (an offseason): the walkthrough doesn't promise one. */ noGame?: boolean | undefined; /** A week is behind it (tour.tsx). */ played?: boolean | undefined; /** Here on a friend's invite: the server decides what he can do, so the limited-access wall doesn't apply. */ invited?: boolean; }) {
   usePoster();
   const router = useRouter();
   const navigate = useNavigate();
@@ -27,6 +28,7 @@ export function RebuildShell({ title, subtitle, back = true, children, bottom, f
   return (
     <div className="rebuild rx-shell flex min-h-[100dvh] flex-col" style={teamVars(team)}>
       <MomentHost />
+      <PickCardHost />
       <div className="sticky top-0 z-40">
         <RebuildBar title={title} subtitle={subtitle} onBack={back ? goBack : undefined} />
       </div>
@@ -35,7 +37,7 @@ export function RebuildShell({ title, subtitle, back = true, children, bottom, f
       </main>
       {allowed && bottom}
       {/* The first franchise anyone opens: what each tab is for. */}
-      {allowed && !loading && focus && bottom && <FranchiseTour noGame={noGame} />}
+      {allowed && !loading && focus && bottom && <FranchiseTour noGame={noGame} played={played} />}
     </div>
   );
 }

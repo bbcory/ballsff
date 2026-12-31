@@ -75,6 +75,11 @@ html[data-poster] .rx-shell .ps-field button { position: absolute; display: flex
 html[data-poster] .rx-shell .ps-field button:active { opacity: .7; }
 html[data-poster] .rx-shell .ps-field button > span:not(.relative) { font-size: .75rem; line-height: 1.15; }
 html[data-poster] .rx-shell .ps-field b { margin-top: 5px; max-width: 118%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 .9375rem/1.15 var(--font-display); letter-spacing: .02em; color: var(--ps-on-team); text-shadow: 0 1px 2px rgb(var(--ps-shade) / .7); }
+/* (Six across leaves a name its own sixth: it never reaches the next man's, and a long one is set smaller.) */
+html[data-poster] .rx-shell .ps-field b { max-width: 106%; }
+html[data-poster] .rx-shell .ps-field b[data-long] { font-size: .75rem; letter-spacing: 0; }
+/* (The small line under a number runs onto a second line instead of stopping mid-word.) */
+html[data-poster] .rx-shell .ps-strip .ps-sub { white-space: normal; }
 html[data-poster] .rx-shell .ps-field button[data-extra] .relative::before { content: ""; position: absolute; z-index: 1; inset: -3px; border: 2px dashed var(--ps-ring); border-radius: 9px; }
 html[data-poster] .rx-shell .ps-field .rb-plate { z-index: 2; }
 html[data-poster] .rx-shell .ps-ring-means { display: inline-flex; align-items: center; gap: .35rem; margin-left: .6rem; white-space: nowrap; }
