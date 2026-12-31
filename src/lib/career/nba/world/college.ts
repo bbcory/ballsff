@@ -160,7 +160,7 @@ function squadPlayers(w: HoopsWorld): PPlayer[] {
 /** New look: a three-star freshman at one of the best programs starts further back (win-job.ts WAIT). A promised start is kept. */
 function waits(w: HoopsWorld): number {
   const c = w.col!;
-  if (!winJobNew() || !w.short || c.yr > 1 || c.wk > WAIT.until || c.promise === "start" || starsIn(w) > WAIT.stars) return 0;
+  if (!winJobNew() || !w.short || c.yr > 1 || c.promise === "start" || starsIn(w) > WAIT.stars) return 0;
   return SCHOOLS.filter((s) => s.pr > SCHOOLS[c.s]!.pr).length < WAIT.top ? WAIT.points : 0;
 }
 
@@ -171,7 +171,7 @@ export function collegeRole(w: HoopsWorld, p: CareerPlayer, earn = false): Role 
   const r = roleOn(p, squadPlayers(w), { trust: c.tr.hc * 0.75 + c.tr.ac * 0.25, edge: edge - waits(w) + (c.boost ?? 0) + (c.yr - 1) * 0.9 + (earn ? earnedOf(w) * EARN.rating : 0), years: (id) => ((yr.get(id) ?? 2) - 1) * 0.9, label: (id) => YEAR[yr.get(id) ?? c.yr] ?? "", floor: c.tr.hc < 25 ? 0.04 : 0.1 });
   const depth = r.depth.map((d) => (d.me ? { ...d, year: YEAR[c.yr] ?? "" } : d));
   // (A three-star waiting at a big program doesn't start on ratings alone: the man ahead of him has to go down or be sat first.)
-  if (!r.starter || c.opened || !waits(w)) return { ...r, depth };
+  if (!r.starter || c.opened || !waits(w) || c.wk > WAIT.until) return { ...r, depth };
   const at = depth.findIndex((d) => d.me);
   if (at === 0 && depth.length > 1) [depth[0], depth[1]] = [depth[1]!, depth[0]!];
   return { starter: false, share: Math.min(r.share, WAIT.share), depth, place: Math.max(2, r.place) };
