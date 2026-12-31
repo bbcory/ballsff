@@ -332,7 +332,7 @@ export function LeagueDesk({ save, goTrade }: { save: NbaSave; goTrade: (deal?: 
     if (await f.advance(kind, label)) window.scrollTo({ top: 0 });
   };
   const waiting = view.gms.filter((g) => !g.ready && !g.host);
-  const sure = (t: string) => (waiting.length ? { title: t, description: `${waiting.map((g) => g.name).join(", ")} ${waiting.length === 1 ? "hasn't" : "haven't"} marked ready. Anything they haven't decided is done for them.`, confirmLabel: "Go ahead" } : undefined);
+  const sure = (t: string, yes: string) => (waiting.length ? { title: t, description: `${waiting.map((g) => g.name).join(", ")} ${waiting.length === 1 ? "hasn't" : "haven't"} marked ready. Anything they haven't decided is done for them.`, confirmLabel: yes } : undefined);
   return (
     <>
       <NbSection
@@ -374,7 +374,7 @@ export function LeagueDesk({ save, goTrade }: { save: NbaSave; goTrade: (deal?: 
               )
             ) : info.step === "fa" && (info.fa ?? 0) <= FA_DAYS ? (
               <>
-                <NbCta icon={FastForward} disabled={!!busy} onClick={() => void run("next", "Phones are ringing…", sure("Move to the next day?"))}>
+                <NbCta icon={FastForward} disabled={!!busy} onClick={() => void run("next", "Phones are ringing…", sure("Move to the next day?", "Next day"))}>
                   {busy ?? (info.fa ? "Next day" : "Open the market")}
                 </NbCta>
                 <Ghost className="mt-2 w-full" disabled={!!busy} onClick={() => void run("finish", "Finishing free agency…", { title: "Finish free agency?", description: "The rest of the signing days run at once. Standing offers still count.", confirmLabel: "Finish it" })}>
@@ -382,7 +382,7 @@ export function LeagueDesk({ save, goTrade }: { save: NbaSave; goTrade: (deal?: 
                 </Ghost>
               </>
             ) : (
-              <NbCta icon={info.step === "camp" ? Play : FastForward} disabled={!!busy} onClick={() => void run("next", info.step === "camp" ? "Building the schedule…" : "Moving on…", sure(next ? `On to ${STEP_NAME[next].toLowerCase()}?` : "Start the season?"))}>
+              <NbCta icon={info.step === "camp" ? Play : FastForward} disabled={!!busy} onClick={() => void run("next", info.step === "camp" ? "Building the schedule…" : "Moving on…", sure(next ? `On to ${STEP_NAME[next].toLowerCase()}?` : "Start the season?", next ? "Move on" : "Start the season"))}>
                 {busy ?? (next ? `On to ${STEP_NAME[next].toLowerCase().replace("summer league", "Summer League")}` : "Start the season")}
               </NbCta>
             )}
