@@ -9,7 +9,7 @@ import * as THREE from "three";
 import type { GearPick } from "@/lib/career/contract";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { BI } from "@/components/rebuild/athlete/athlete";
-import { decode, type Pile, type Shaped, type Street, street } from "@/components/rebuild/athlete/arcade";
+import { decode, Pile, type Shaped, type Street, street } from "@/components/rebuild/athlete/arcade";
 import { clamp, downArm, HC, KIND, lerp, type Part, type Skull, smooth, tube, type V3 } from "@/components/rebuild/athlete/hero-mesh";
 import { ART_COLS, cellOf, CLOTH_FILE, FORM, LEGS, NUMBERS, PRINTS, SHADES, SHOES as SHOE_LOOKS, TILE, TILES } from "./art";
 import { PATTERNS, type Pattern, TOP_GLSL } from "./patterns";
@@ -896,7 +896,27 @@ function wear(gear: GearPick, level: Level): Street | null {
   const over = (sock: number) => (long || !tall ? sock : 0.186);
   const sleeves = gear["clSleeve"] ?? "none";
   const hats = tied(kind) || kind === "phones" || kind === "bucket" || kind === "cap" || kind === "capback" || kind === "beanie";
+  // (What a big body or a long head came through: lib in rebuild/athlete/fit-mend.ts.)
+  const loose = tank || kindOf === "zipped";
+  const low2 = kind === "cap" || kind === "capback" || kind === "beanie";
   return {
+    over:
+      loose || low2
+        ? {
+            key: `${loose ? kindOf : ""}/${low2 ? kind : ""}`,
+            cloth: ({ fit, skull, level: at }) => {
+              const out: Float32Array[] = [];
+              if (loose) out.push(fit(top).pos);
+              if (low2) {
+                const g = new Pile((x, y, z, _bi, _bw, _at, to) => void ((to[0] = x), (to[1] = y), (to[2] = z)));
+                g.mode = "head";
+                hat(g, skull, kind, at, "#000000");
+                out.push(Float32Array.from(g.p));
+              }
+              return out;
+            },
+          }
+        : undefined,
     hat: hats,
     shod: !!feet,
     also: bare ? { sleeveL: sleeves === "left" || sleeves === "both" ? "full" : "none", sleeveR: sleeves === "right" || sleeves === "both" ? "full" : "none", sleeveC: gear["clSleeveC"] ?? "", wrist: gear["clWrist"] ?? "none", wristC: gear["clWristC"] ?? "" } : undefined,

@@ -9,6 +9,7 @@ import { EDGE, EDGE_GLSL } from "./edge";
 import { type Athlete, BI, fingerSkin, hostOf, shaper } from "./athlete";
 import { ears } from "./ears";
 import { even, rounded } from "./round";
+import { through, under } from "./fit-mend";
 import type { HeroPart } from "./hero-data";
 import { ARCADE_FILES, ARCADE_LEVELS, ARCADE_SHAPES, ARCADE_UP as UP } from "./arcade-data";
 import { FLASH_COLS, INK_AT, INK_ROWS, inkFor, inkSpec, needsNew, NEW_AT } from "./arcade-ink";
@@ -1061,6 +1062,8 @@ export interface Street {
   also?: HeroSpec["gear"] | undefined;
   /** His number on the front and back, in these colors. */
   print?: { body: string; ink: string } | undefined;
+  /** The pieces a big body or a long head came through (fit-mend.ts): their corners as worn on these shapes and this skull. */
+  over?: { key: string; cloth(o: { fit(p: Shaped): Part; skull: Skull; level: Level }): Float32Array[] } | undefined;
   tuck?: ((skull: Skull) => (x: number, y: number, z: number) => V3) | undefined;
   hat: boolean;
   /** He brings shoes of his own. */
@@ -1745,6 +1748,19 @@ const HELD: Record<string, number> = {
   "lids+": 0.6,
   "age+": 0.7,
 };
+/** What already comes through on the ordinary body, by level and pieces: that stays as it is. */
+const plainThrough = new Map<string, Map<number, number>>();
+function mended(skin: Part, d: Parts, w: Partial<Record<string, number>>, over: NonNullable<Street["over"]>, skull: Skull, level: Level): Part {
+  const id = `${level}/${over.key}`;
+  let ordinary = plainThrough.get(id);
+  if (!ordinary) {
+    const plain = fleshOf({ frame: "natural" } as never, 0, 1, true).w as Partial<Record<string, number>>;
+    const bare = shaped(d["skin"]!, plain);
+    const head = new Skull({ ...bare, pos: bare.pos.map((v, i) => (i % 3 === 1 ? v - UP : v)) }, true);
+    plainThrough.set(id, (ordinary = through(bare, over.cloth({ fit: (p) => shaped(p, plain), skull: head, level }))));
+  }
+  return under(skin, over.cloth({ fit: (p) => shaped(p, w), skull, level }), ordinary);
+}
 export function makeArcade(
   ath: Athlete,
   l: HeroSpec,
@@ -1891,7 +1907,7 @@ export function* arcadeSteps(
     });
   };
   // Under pads and a helmet only his arms, neck and face are ever seen.
-  part(fing(skin), K.skin, {
+  part(fing(own?.over ? mended(skin, d, w, own.over, skull, level) : skin), K.skin, {
     ...(own?.slim ? { at: (x: number, y: number, z: number, out: number[]) => own.slim!(x, y, z, out, top) } : {}),
     keep: (i) => {
       const [y, z] = [skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!];

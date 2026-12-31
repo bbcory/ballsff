@@ -1,0 +1,58 @@
+/**
+ * Where a body type comes out through what he wears (a tank or zipped top on a big man, a cap or beanie on a long head), the
+ * skin there is drawn just under the cloth instead. Only places that are covered on the ordinary body: that one is left
+ * exactly as it was. Measured with scripts/counts/fit-cloth.ts. Pure.
+ */
+import type { Part } from "./hero-mesh";
+
+/** How close cloth has to be to be over that bit of skin, about 27 mm. */
+const NEAR = 0.014;
+/** Skin this much outside the cloth shows (about 2 mm); it is put this far under it. */
+const SHOWS = 0.001;
+/** No further in than this: more is not a fit fault but a gap in the cloth. */
+const MOST = 0.012;
+
+/** Each skin point outside all the cloth by it, and how deep the outermost cloth lies under it (negative). */
+export function through(skin: Pick<Part, "v" | "pos" | "nor">, cloth: readonly ArrayLike<number>[]): Map<number, number> {
+  const cells = new Map<string, number[]>();
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+  const all: number[] = [];
+  for (const c of cloth) for (let i = 0; i < c.length; i++) all.push(c[i]!);
+  for (let i = 0; i < all.length; i += 3) {
+    const k = key(Math.floor(all[i]! / NEAR), Math.floor(all[i + 1]! / NEAR), Math.floor(all[i + 2]! / NEAR));
+    (cells.get(k) ?? cells.set(k, []).get(k)!).push(i);
+  }
+  const out = new Map<number, number>();
+  for (let s = 0; s < skin.v; s++) {
+    const [x, y, z] = [skin.pos[s * 3]!, skin.pos[s * 3 + 1]!, skin.pos[s * 3 + 2]!];
+    const [nx, ny, nz] = [skin.nor[s * 3]!, skin.nor[s * 3 + 1]!, skin.nor[s * 3 + 2]!];
+    const len = Math.hypot(nx, ny, nz) || 1;
+    const [cx, cy, cz] = [Math.floor(x / NEAR), Math.floor(y / NEAR), Math.floor(z / NEAR)];
+    let most = -Infinity;
+    for (let a = cx - 1; a <= cx + 1; a++)
+      for (let b = cy - 1; b <= cy + 1; b++)
+        for (let c = cz - 1; c <= cz + 1; c++)
+          for (const i of cells.get(key(a, b, c)) ?? []) {
+            const [dx, dy, dz] = [all[i]! - x, all[i + 1]! - y, all[i + 2]! - z];
+            if (dx * dx + dy * dy + dz * dz <= NEAR * NEAR) most = Math.max(most, (dx * nx + dy * ny + dz * nz) / len);
+          }
+    if (most > -Infinity && most < -SHOWS) out.set(s, most);
+  }
+  return out;
+}
+
+/** The same skin with what shows put under the cloth. `ordinary` = what already came through on the ordinary body (left alone). */
+export function under<T extends Pick<Part, "v" | "pos" | "nor">>(skin: T, cloth: readonly ArrayLike<number>[], ordinary: { has(i: number): boolean }): T {
+  const found = through(skin, cloth);
+  let pos: Float32Array | undefined;
+  for (const [s, d] of found) {
+    if (ordinary.has(s)) continue;
+    pos ??= Float32Array.from(skin.pos);
+    const [nx, ny, nz] = [skin.nor[s * 3]!, skin.nor[s * 3 + 1]!, skin.nor[s * 3 + 2]!];
+    const by = Math.min(MOST, SHOWS - d) / (Math.hypot(nx, ny, nz) || 1);
+    pos[s * 3] = pos[s * 3]! - nx * by;
+    pos[s * 3 + 1] = pos[s * 3 + 1]! - ny * by;
+    pos[s * 3 + 2] = pos[s * 3 + 2]! - nz * by;
+  }
+  return pos ? { ...skin, pos } : skin;
+}
