@@ -19,6 +19,7 @@ import { LineBar, MotionTell, type Tray } from "@/components/rebuild/gameday/lin
 import { gearComing } from "@/components/rebuild/gameday/gear3d";
 import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
 import { TakeoverOn } from "./takeover-on";
+import { TakeoverLine } from "@/components/rebuild/gameday/first-line";
 import type { Kick } from "@/lib/career/nfl/engine/kicks";
 import { FieldAhead } from "@/components/rebuild/gameday/field-ahead";
 import { KickWatch } from "./kick-watch";
@@ -651,6 +652,7 @@ export default function CareerGame({ ask, onDone, onQuit, resume }: GameScreenPr
                   {sess.sig && !own && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${sess.sig.name} is on` : `${sess.sig.name} ${Math.round(beat.heat * 100)}%`}</span>}
                 </div>
                 <div className="mt-0.5 text-[15px] font-semibold leading-snug">{down.task}</div>
+                {arc && own && beat.ready && <TakeoverLine />}
                 {firstBlock && <div className="mt-0.5 text-[13px] leading-snug">Most plays go somewhere else. On this one you clear the way: run to the ringed man and tap BLOCK as he reaches you. A good block lifts your grade.</div>}
                 {sim?.oo?.guard && <div className="text-xs text-muted-foreground">Flick the field to pick your side of him. Up: right in his face. Down: give ground.</div>}
                 {beat.options.length > 1 && (
