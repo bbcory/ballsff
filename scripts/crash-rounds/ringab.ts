@@ -36,10 +36,14 @@ async function go(tag: string, port: string, kind: "ko" | "fg", seed: number) {
     const t4 = await now();
     const [d, landed] = (await p.evaluate(() => { const w = window as any; w.__stopRate = true; return [w.__d, w.__landed]; })) as [[number, number][], number];
     await p.screenshot({ path: `${out}/${tag.replace(/ /g, "-")}.png`, scale: "css", timeout: 60000 }).catch(() => undefined);
-    const part = (a: number, b: number) => { const v = d.filter(([t]) => t > a && t <= b).map((q) => q[1]); return `${v.filter((q) => q > 80).length}/${v.length} (worst ${Math.max(0, ...v).toFixed(0)})`; };
+    const part = (a: number, b: number) => { const v = d.filter(([t]) => t > a && t <= b).map((q) => q[1]); const L = v.filter((q) => q > 80); return `${L.length}/${v.length} (long ones ${L.reduce((x, y) => x + y, 0).toFixed(0)} ms, worst ${Math.max(0, ...v).toFixed(0)})`; };
     const land = landed || t1 + 2500;
     console.log(`SUMMARY ring ${tag}: pull ${part(t0, t1)}; in the air ${part(t1, land)}; landing to next call ${part(land, t4)}; landing ${landed ? "seen" : "NOT seen, taken as 2.5 s"} ${((land - t1) / 1000).toFixed(1)} s after letting go; next call ${t3 ? ((t3 - t1) / 1000).toFixed(1) : "?"} s`);
   } catch (e: any) { console.log(`SUMMARY ring ${tag} FAILED: ${String(e.message).slice(0, 220)}`); } finally { await b.close().catch(() => undefined); }
 }
+// (LAND=1: kickoff and field goal, both versions in turns, five each: what hitches after the ball lands.)
+if (process.env["LAND"]) for (let n = 1; n <= 5; n++) { const seed = n % 2 ? 3 : 5; await go(`ko before ${n}`, before!, "ko", seed); await go(`ko after ${n}`, after!, "ko", seed); await go(`fg before ${n}`, before!, "fg", 3); await go(`fg after ${n}`, after!, "fg", 3); }
+else {
 for (let n = 1; n <= Number(process.env["GOES"] || 6); n++) { const seed = n % 2 ? 3 : 5; await go(`ko before ${n}`, before!, "ko", seed); await go(`ko after ${n}`, after!, "ko", seed); }
 for (let n = 1; n <= Number(process.env["GOES"] || 6); n++) await go(`fg before ${n}`, before!, "fg", 3);
+}

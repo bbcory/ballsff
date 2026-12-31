@@ -278,7 +278,7 @@ jobs:
             mkdir -p app2/scripts/film && cp tool/scripts/crash-rounds/kick/hits-way.html tool/scripts/crash-rounds/kick/hits-way.tsx app2/scripts/film/
             (cd app2 && git apply ../tool/scripts/crash-rounds/kick/play.config.diff && (PORT=5742 bun --bun node_modules/vite/bin/vite.js --config scripts/film/play.config.ts > "$RUNNER_TEMP/film2.log" 2>&1 &))
             for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5742/hits-way.html && break; sleep 2; done
-            bun tool/scripts/crash-rounds/ringab.ts 5741 5742 "$RUNNER_TEMP/shots/ring" 2>&1 | tee "$RUNNER_TEMP/tour.log"; pkill -f scripts/film/play.config.ts; exit 0
+            LAND=${{ matrix.land }} bun tool/scripts/crash-rounds/ringab.ts 5741 5742 "$RUNNER_TEMP/shots/ring" 2>&1 | tee "$RUNNER_TEMP/tour.log"; pkill -f scripts/film/play.config.ts; exit 0
           fi
           if [ "${{ matrix.version }}" = ko2 ]; then
             mkdir -p app2/scripts/film && cp tool/scripts/crash-rounds/kick/hits-way.html tool/scripts/crash-rounds/kick/hits-way.tsx app2/scripts/film/
