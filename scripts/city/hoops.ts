@@ -262,10 +262,12 @@ let next: Stand | null = null;
 /** What waits before the Cage goes with its street (elsewhere-tale.ts). Up here: the walking, made further down, says how. */
 let letCage = () => {};
 /** Which one that is. (Coral Street is a street like the others, but stands by itself: corner.ts.) */
-let nextId: Id | "coral" | null = town.on ? "coral" : null;
+let nextId: Id | "coral" | null = town.on && !town.elsewhere ? "coral" : null;
 let building: Id | "coral" | null = null;
 /** near=90: the next street only from so many feet on (to try letting go and building with two streets). */
 const NEAR_BY = num("near", 1e9);
+/** A start elsewhere, and Coral Street has not stood yet: it is asked for first. */
+let unbuilt = !!(town.on && town.elsewhere);
 /** When a street last failed to be built: not tried again at once (town.ts waiter says so meanwhile, and he can turn around). */
 let failed = -Infinity;
 async function ready(id: Id | "coral" | null) {
@@ -279,13 +281,23 @@ async function ready(id: Id | "coral" | null) {
   const t = performance.now();
   /** The longest pieces of it (ms), for STATS. */
   const pieces: [string, number][] = [];
-  const rest = fitted((ms) => void pieces.push([new Error().stack?.split("\n")[3]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "", Math.round(ms)]));
+  // (In the log: when a street is begun and when it stands; with ?pieces=1 also every piece, with where it came from and its time.)
+  console.log("street begun", id);
+  const rest = fitted((ms) => {
+    const from = new Error().stack?.split("\n")[3]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "";
+    pieces.push([from, Math.round(ms)]);
+    if (q.has("pieces")) console.log("piece", pieces.length, id, from, Math.round(ms), "ms, at", Math.round(performance.now() - t));
+  });
   try {
     if (id === "coral") {
       await town.coral?.build(rest);
-      draw();
+      // (Its first picture went to the screen: what he stands in goes back over it at once.)
+      if (now) draw();
+      else town.redraw?.();
     } else await other(id, rest, pieces);
     nextId = id;
+    if (id === "coral") unbuilt = false;
+    console.log("street stands", id, Math.round(performance.now() - t), "ms,", pieces.length, "pieces");
   } catch (e) {
     failed = performance.now();
     console.error("a street was not built", id, e);
@@ -319,7 +331,8 @@ if (town.on) {
   town.there.hoops = () => beside === "hoops" && !building;
   town.there.field = () => beside === "field" && !building;
   town.beside = async (part) => {
-    if (part === "coral" || building || beside === part || town.at !== "coral" || nextId !== "coral" || !town.field || performance.now() - failed < 3000) return;
+    // (A start elsewhere: nothing stands beside yet, and the football part is asked for by the page itself.)
+    if (part === "coral" || building || beside === part || town.at !== "coral" || (nextId !== "coral" && !town.elsewhere) || !town.field || performance.now() - failed < 3000) return;
     building = "street";
     try {
     const t = performance.now();
@@ -354,6 +367,8 @@ if (town.on) {
     }
   };
 }
+// (A start elsewhere: Coral Street is put up as soon as he can walk. Not from Gym Street, which it doesn't meet.)
+if (town.on && town.elsewhere) town.behind = () => void (!now || now.id === "street" ? ready("coral") : undefined);
 if (town.on)
   // (Nothing is built again: what stands goes through evening and morning by itself, day-parts.ts. Who is out there is of the hour it is built at, next time.)
   town.turned = async () => void (night = !!town.night);
@@ -523,7 +538,7 @@ if (LIVE) {
       [here, enter.style.display, sign.style.display] = [null, "none", "none"];
       town.cross("coral", me.x, bend || pushing ? pushed : null);
     };
-    town.there.coral = () => nextId === "coral" && !building && !town.folk;
+    town.there.coral = () => nextId === "coral" && !building;
     // (While he is in a room of Coral Street's, the part beside it is the second one: its shapes and pictures leave the graphics chip, and go back after.)
     let gone: typeof beside | null = null;
     if (town.on) {
@@ -726,7 +741,8 @@ if (LIVE) {
       // (Which street is the nearest from here.)
       const off = (f: { x0: number; x1: number; z0: number; z1: number }) => Math.hypot(Math.max(f.x0 - me.x, 0, me.x - f.x1), Math.max(f.z0 - me.z, 0, me.z - f.z1));
       const near = [...now.street.exits.map((e) => ({ to: e.to as Id | "coral", far: off(e.from) })), ...(town.on && now.id === "street" ? [{ to: "coral" as const, far: MEET.hoops.out - me.z }] : [])].sort((a, b) => a.far - b.far)[0];
-      if (near && !turning && (near.far < NEAR_BY || (nextId && near.far < NEAR_BY + 30))) void ready(near.to);
+      // (Until Coral Street has stood once, it goes first wherever the other way is the nearer one by a little: only at that way through itself is it not.)
+      if (near && !turning && (near.far < NEAR_BY || (nextId && near.far < NEAR_BY + 30))) void ready(unbuilt && now.id === "street" && near.far > 20 ? "coral" : near.to);
       else if (!turning && nextId && near && near.far > NEAR_BY + 30) void ready(null);
       const cage = now.street.doors.find((d) => d.id === "cage");
       if (cage) warm(Math.hypot(me.x - cage.x, me.z - cage.z));

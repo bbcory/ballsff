@@ -240,6 +240,8 @@ function stride(dt: number, t: number) {
   if (now.part.catching.playing()) chat.hush();
   else chat.step(t, "field", now.night, { x: me.x, y, z: me.z }, now.cam);
   // (Over only once Coral Street stands: town.ts waiter.)
+  // (A start here: Coral Street is put up behind play. One who comes near its end and finds it not there asks again.)
+  if (town.on && me.z > MEET.field.out - 10 && town.there.coral?.() === false) town.behind?.();
   const shut = town.on && me.z > MEET.field.out - 1 ? atEnd(town.there.coral?.() !== false, performance.now()) : "over";
   if (town.on && leaves("field", me.z)) {
     if (shut !== "over") me.z = MEET.field.out;
@@ -289,6 +291,7 @@ const loop = (at: number) => {
 };
 if (town.on) {
   town.lot = () => (now ? { street: 3, scene: now.scene, ground: (x, z) => groundAt(x, z), gate: !busy && me.ring ? "lot" : "" } : null);
+  town.redraw = () => now?.draw();
   town.field = {
     async build(rest) {
       now = await stand(town.night ?? q.get("hour") === "night", rest);
