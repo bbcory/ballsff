@@ -12,6 +12,7 @@
  * the rest to your coordinators (finishCall replays your calls, then lets them
  * decide), which means a game can't be restarted to try different calls.
  */
+import { FOURTHS } from "./fourths";
 import { LANE } from "./play/sight";
 import { defStyle, type DefStyle, STYLES } from "./play/style";
 import { TWO_TRIES } from "./coach-clock";
@@ -135,7 +136,7 @@ function setup(save: RebuildSave, g: ScheduledGame): { home: ReturnType<typeof l
   const c0 = sideCtx(save, g.h);
   const c1 = sideCtx(save, g.a);
   const st = !!save.call?.st && save.call.g === g.id, d = (t: number, l: typeof home) => defStyle(l, save.staff?.[t]?.def, save.staff?.[t]?.book.def);
-  return { home, away, opts: { ...(st ? { styles: [d(g.h, home), d(g.a, away)] as [DefStyle, DefStyle] } : {}), keepPlays: true, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...(save.call?.xp && save.call.g === g.id ? { hand: true } : {}), ...(save.call?.w && save.call.g === g.id ? { wise: true } : {}), ...(save.call?.tm && save.call.g === g.id ? { calls: g.h === save.team ? (0 as const) : (1 as const) } : {}), ...(save.call?.tt && save.call.g === g.id ? { card: true, ...(save.call.mode === "jump" || save.call.mode === "jumpoff" ? { tries: g.h === save.team ? (0 as const) : (1 as const) } : {}) } : {}) } };
+  return { home, away, opts: { ...(save.call?.fd && save.call.g === g.id ? { fourths: true } : {}), ...(st ? { styles: [d(g.h, home), d(g.a, away)] as [DefStyle, DefStyle] } : {}), keepPlays: true, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...(save.call?.xp && save.call.g === g.id ? { hand: true } : {}), ...(save.call?.w && save.call.g === g.id ? { wise: true } : {}), ...(save.call?.tm && save.call.g === g.id ? { calls: g.h === save.team ? (0 as const) : (1 as const) } : {}), ...(save.call?.tt && save.call.g === g.id ? { card: true, ...(save.call.mode === "jump" || save.call.mode === "jumpoff" ? { tries: g.h === save.team ? (0 as const) : (1 as const) } : {}) } : {}) } };
 }
 
 /** The user's game this week, if it hasn't been played. */
@@ -152,7 +153,7 @@ export function startCall(save: RebuildSave, mode: CallMode, /** He kicks extra 
   if (!g) return null;
   beginWeek(save);
   const wet = wetOf(save.teams[g.h]?.nick ?? "", save.teams[g.a]?.nick ?? "");
-  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}), ...(wise && TWO_TRIES.on ? { tt: 1 as const } : {}), ...(wise && STYLES.on ? { st: 1 as const } : {}), ...(wise && LANE.honest ? { ln: 1 as const } : {}), ...(wise ? { w: 1 as const, ...(mode === "jump" || mode === "jumpoff" ? { tm: 1 as const, ...(wet ? { wet } : {}) } : {}) } : {}), ...(off ? { ko: 1 as const } : {}) };
+  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}), ...(wise && TWO_TRIES.on ? { tt: 1 as const } : {}), ...(wise && STYLES.on ? { st: 1 as const } : {}), ...(wise && LANE.honest ? { ln: 1 as const } : {}), ...(wise && FOURTHS.on ? { fd: 1 as const } : {}), ...(wise ? { w: 1 as const, ...(mode === "jump" || mode === "jumpoff" ? { tm: 1 as const, ...(wet ? { wet } : {}) } : {}) } : {}), ...(off ? { ko: 1 as const } : {}) };
   const kicks = !!save.call.k;
   const m = (save.call.mode ?? mode) as CallMode;
   const side: 0 | 1 = g.h === save.team ? 0 : 1;

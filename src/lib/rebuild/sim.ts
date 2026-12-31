@@ -8,6 +8,7 @@
  * against the man covering him, the back against the run defense. Numbers are
  * tuned so league-wide results land on real NFL averages (see realism.ts).
  */
+import { fourthCall } from "./fourths";
 import type { DefStyle } from "./play/style";
 import { goesForTwo, kicksNow, spikesAfter, takesTimeout, TWO_GOOD } from "./coach-clock";
 import { BLOCK, blockedBy, KICK_BLOCKS } from "./kick-block";
@@ -262,6 +263,8 @@ export interface SimOptions {
   wise?: boolean | undefined;
   /** How each defense plays, home and away (play/style.ts). Left out: as before. */
   styles?: [DefStyle, DefStyle] | undefined;
+  /** Fourth down as a coach weighs it (fourths.ts). Left out: as before. */
+  fourths?: boolean | undefined;
   /** Two-point tries by the coach's card, without dice (coach-clock.ts). And the side whose person chooses, and plays it, after his own offense's touchdown. */
   card?: boolean | undefined;
   tries?: 0 | 1 | undefined;
@@ -1192,6 +1195,7 @@ class Game {
 
   fourthDown(): "go" | "fg" | "punt" {
     const { togo, yl } = this;
+    if (this.opts.fourths) return fourthCall({ togo, yl, q: this.q, left: this.halfLeft, behind: this.deficit, timeouts: this.timeouts[this.off], kick: this.fgDistance(), range: this.fgRange(), nerve: this.cOff?.plan?.fourth ?? this.cOff?.aggr ?? 0 }, this.rng.next());
     const deficit = this.deficit;
     const left = this.halfLeft;
     const inRange = this.fgDistance() <= this.fgRange();

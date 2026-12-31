@@ -276,7 +276,7 @@ export class CareerSession {
   /** How strictly his short throws are judged (me.ts WINDOWS). */
   private readonly strict: number;
   /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
-  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** The coaches know the clock (rebuild/coach-clock.ts). */ wise?: boolean; /** Every team plays its own way (rebuild/play/style.ts). */ styles?: boolean; /** The lane a back is shown is an honest guess (rebuild/play/sight.ts LANE). */ guess?: boolean; /** Two-point tries by the coach's card, and a passer's own choice (rebuild/coach-clock.ts TWO_TRIES). */ tries?: boolean; /** Rain or snow in this game (rebuild/play/weather.ts). */ wet?: Wet | undefined; /** Shared tackles count, and the vote reads his own games fairly (down.ts SHARED, rebuild/awards.ts). */ shared?: boolean; /** He takes his team's kicks himself (my-kick.ts). `shots`: what came of the ones already kicked, in order. */ hand?: boolean; /** Kicks can be blocked (rebuild/kick-block.ts). */ blocks?: boolean; shots?: readonly string[]; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
+  constructor(raw: GameAsk, private readonly opts: { rotate?: boolean; /** The coach kicks on fourth down (kicks.ts), when that is switched on. */ kicks?: boolean; /** The coaches know the clock (rebuild/coach-clock.ts). */ wise?: boolean; /** Every team plays its own way (rebuild/play/style.ts). */ styles?: boolean; /** The lane a back is shown is an honest guess (rebuild/play/sight.ts LANE). */ guess?: boolean; /** Fourth down as a coach weighs it (rebuild/fourths.ts). */ fourths?: boolean; /** Two-point tries by the coach's card, and a passer's own choice (rebuild/coach-clock.ts TWO_TRIES). */ tries?: boolean; /** Rain or snow in this game (rebuild/play/weather.ts). */ wet?: Wet | undefined; /** Shared tackles count, and the vote reads his own games fairly (down.ts SHARED, rebuild/awards.ts). */ shared?: boolean; /** He takes his team's kicks himself (my-kick.ts). `shots`: what came of the ones already kicked, in order. */ hand?: boolean; /** Kicks can be blocked (rebuild/kick-block.ts). */ blocks?: boolean; shots?: readonly string[]; /** A passer finds each level harder (me.ts LEVELS). */ steps?: boolean } = {}) {
     const { ask, me } = onScale(raw, !!opts.steps && LEVELS.on);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
@@ -296,7 +296,7 @@ export class CareerSession {
     this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);
     if (opts.rotate) this.rota = new Rotation(this.pos, clamp(ask.role.share, 0, 1), mixSeed(ask.seed, "rotation"), ask.trust);
     const [home, away] = this.side === 0 ? [this.mine.inn, this.them] : [this.them, this.mine.inn];
-    this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, ...(opts.wise ? { wise: true, ...(this.pos === "QB" ? { calls: this.side } : {}) } : {}), ...(opts.tries ? { card: true, ...(this.pos === "QB" ? { tries: this.side } : {}) } : {}), hand: !!opts.hand && KICKS.honest && !!opts.kicks, ...(opts.blocks ? { blocks: mixSeed(ask.seed, "blocks") } : {}), noTie: ask.level !== "pro" || !!ask.big, ask: (q) => this.asked(q) });
+    this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, ...(opts.wise ? { wise: true, ...(this.pos === "QB" ? { calls: this.side } : {}) } : {}), ...(opts.fourths ? { fourths: true } : {}), ...(opts.tries ? { card: true, ...(this.pos === "QB" ? { tries: this.side } : {}) } : {}), hand: !!opts.hand && KICKS.honest && !!opts.kicks, ...(opts.blocks ? { blocks: mixSeed(ask.seed, "blocks") } : {}), noTie: ask.level !== "pro" || !!ask.big, ask: (q) => this.asked(q) });
     this.game.advance();
   }
 
@@ -322,6 +322,9 @@ export class CareerSession {
   }
   get wet(): Wet | undefined {
     return this.opts.wet;
+  }
+  get fourths(): boolean {
+    return !!this.opts.fourths;
   }
   get guess(): boolean {
     return !!this.opts.guess;
