@@ -76,6 +76,7 @@ import { FULL, NEAR } from "./people";
 import { inSight, looking, Shades, spared } from "./fewer";
 import { heard as lifeHeard } from "./life";
 import { OUT, OUT_CSS, SIGN_TOP } from "./out";
+import { keepCut, keptCut } from "./keep-cut";
 import { across, bent, heads, leaves, MEET, saysWay, shadersOf, town, waiter, wayTo, within as tellWithin } from "./town";
 
 const q = new URLSearchParams(location.search);
@@ -128,7 +129,7 @@ let inRoom: "" | "drip" | "home" = "";
 /** The player he made, as Park knows them. */
 let own: CityYou | null = null;
 /** His cut and beard out of FRESH CUTS' chair (as cuts.ts names them); until then the man's own. */
-let barber: { hair: string; beard: string } | null = null;
+let barber: { hair: string; beard: string } | null = keptCut();
 /** What number 7 has on. (DRIP SHOP's racks change it; it stays through the other hour and back to the picture.) */
 let wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
 
@@ -214,7 +215,9 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     const dressed = () => {
       const a = new Athlete(6.5, ap.build, "arcade", true);
       const style = <T,>(list: typeof CUTS, id: string) => list.find((c) => c.id === id)!.style as T;
-      const as = barber ? { ...ap, hair: { style: style<typeof ap.hair.style>(CUTS, barber.hair), color: "#1d1512" }, face: { style: style<typeof ap.face.style>(CHIN, barber.beard), color: "#1d1512" } } : ap;
+      // (His own hair colour stays, as in the chair.)
+      const tone = own?.look?.hero?.hair?.color ?? "#1d1512";
+      const as = barber ? { ...ap, hair: { style: style<typeof ap.hair.style>(CUTS, barber.hair), color: tone }, face: { style: style<typeof ap.face.style>(CHIN, barber.beard), color: tone } } : ap;
       // (In one town only what he has on is in his paint: everything there is took the chip six seconds.)
       const m = withPaint(town.on ? [wear] : "all", () => makeHero(a, { ap: as, build: ap.build, gear: gearOfOutfit(wear), kit: { ...kit, shoe: wear.shoe, accent: wear.shoeB, sole: wear.sole }, level: 1, seed: 7 } as Parameters<typeof makeHero>[1]));
       // (Walking, nothing is held: his own legs take him.)
@@ -1160,6 +1163,8 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     /** (What he changed in there is on him when the street is seen again.) */
     const back = async (got?: { hair: string; beard: string } | Outfit) => {
       if (!away || !shut) return;
+      // ("Keep it": it goes into his save, so Park and career have it too. Nothing waits for that.)
+      if (got && !("top" in got)) void keepCut(got);
       shut();
       shut = null;
       host.remove();
