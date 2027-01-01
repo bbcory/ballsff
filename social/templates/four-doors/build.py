@@ -57,8 +57,8 @@ def leaf(ident, i, w, h):
     wx, wy = int(w * 0.24), int(h * 0.07)
     parts = [f'<div class="door" id="{ident}">',
              f'<div style="position:absolute;left:{wx}px;top:{wy}px;width:{int(w * 0.48)}px;height:{int(h * 0.17)}px;border:{max(6, w // 45)}px solid #39434a;border-radius:10px;background:repeating-linear-gradient(45deg,rgba(0,0,0,0) 0 22px,#6d7a72 22px 24px),repeating-linear-gradient(-45deg,#1c2522 0 22px,#6d7a72 22px 24px)"></div>',
-             f'<div class="s" style="left:0;width:{w - 12}px;top:{int(h * 0.27)}px;font-size:{int(w * 0.62)}px;color:#1e2529" {A}>{i + 1}</div>',
-             f'<div class="plate" style="left:{int(w * 0.08)}px;top:{int(h * 0.62)}px;width:{int(w * 0.8)}px;height:{max(20, h // 30)}px"></div>',
+             f'<div class="s" style="left:0;width:{w - 12}px;top:{int(h * 0.27)}px;font-size:{int(w * 0.46)}px;color:#1e2529" {A}>{i + 1}</div>',
+             f'<div class="plate" style="left:{int(w * 0.08)}px;top:{int(h * 0.70)}px;width:{int(w * 0.8)}px;height:{max(20, h // 30)}px"></div>',
              f'<div class="plate" style="left:{int(w * 0.07)}px;top:{int(h * 0.84)}px;width:{int(w * 0.82)}px;height:{int(h * 0.11)}px"></div>']
     for hy in (0.14, 0.5, 0.86):
         parts.append(f'<div class="plate" style="left:0;top:{int(h * hy)}px;width:{max(10, w // 30)}px;height:{h // 14}px"></div>')
@@ -95,8 +95,8 @@ body.append(f'<div class="s scr" id="pickword" style="left:{x}px;width:240px;top
 body.append(f'<div class="s" id="count3" style="left:0;width:1080px;top:1440px;font-size:150px;display:none" {A}>3</div>'
             f'<div class="s scr" id="count2" style="left:0;width:1080px;top:1440px;font-size:150px" {A}>2</div>'
             f'<div class="s scr" id="count1" style="left:0;width:1080px;top:1440px;font-size:150px" {A}>1</div>')
-body.append(f'<div class="i scr" id="offer" style="left:90px;width:720px;top:1400px;font-size:66px;background:#fff;color:#111;border-radius:44px;line-height:118px" {A}>{E(ep["offer"])}</div>'
-            f'<div class="i scr" id="no" style="left:270px;width:720px;top:1540px;font-size:66px;background:#0a84ff;color:#fff;border-radius:44px;line-height:118px" {A}>{E(ep["no"])}</div></div>')
+body.append(f'<div class="i scr" id="offer" style="left:90px;width:720px;top:1450px;font-size:66px;background:#fff;color:#111;border-radius:44px;line-height:118px" {A}>{E(ep["offer"])}</div>'
+            f'<div class="i scr" id="no" style="left:270px;width:720px;top:1588px;font-size:66px;background:#0a84ff;color:#fff;border-radius:44px;line-height:118px" {A}>{E(ep["no"])}</div></div>')
 # --- one door up close
 for i, d in enumerate(D):
     body.append(f'<div class="full scr" id="room{i}"><div class="brick"></div><div class="floor"></div><div class="dim"></div><div id="cam{i}" class="full">'
@@ -133,7 +133,7 @@ def open_room(i, t, hold, wait=0.18):
     end = b + hold
     off(f"#room{i}", end); on("#wide", end)
     # back on the wall it stands open
-    for sel, val in ((f"#w{i}D", "rotationY:-104"), (f"#w{i}L", "opacity:1"), (f"#w{i}T", "opacity:1")):
+    for sel, val in ((f"#w{i}D", "scaleX:0.07"), (f"#w{i}L", "opacity:1"), (f"#w{i}T", "opacity:1")):
         js.append(f'tl.set("{sel}", {{ {val} }}, {end:.3f});')
     return end
 

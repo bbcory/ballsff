@@ -69,7 +69,7 @@ for r, rd in enumerate(R):
 body.append('<div style="position:absolute;left:330px;top:944px;width:420px;height:170px;background:#101010;border:10px solid #3a3a3a;border-radius:18px;box-shadow:0 14px 26px rgba(0,0,0,.5)"></div>')
 body.append(f'<div class="t scr" id="wait" style="left:330px;width:440px;top:986px;font-size:84px;color:#8a8a8a" {A}>on deck</div>')
 for n in (3, 2, 1, 0):
-    body.append(f'<div class="t scr" id="k{n}" style="left:330px;width:440px;top:946px;font-size:170px;color:#ff3b30;font-variant-numeric:tabular-nums" {A}>0:0{n}</div>')
+    body.append(f'<div class="t scr" id="k{n}" style="left:330px;width:440px;top:942px;font-size:150px;color:#ff3b30;font-variant-numeric:tabular-nums" {A}>0:0{n}</div>')
 for r, rd in enumerate(R):
     for j, (name, pos, team) in enumerate(rd["choices"] + ([rd["auto"]] if rd.get("auto") else [])):
         auto = j == 3
@@ -106,8 +106,9 @@ for r, rd in enumerate(R):
     t += 0.08
     off("#wait", t)
     for j in range(3):
-        show(f"#c{r}_{j}", t + j * 0.05)
-        fx(f"#c{r}_{j}", "x:-60, opacity:0", "x:0, opacity:1", t + j * 0.05, 0.12)
+        show(f"#c{r}_{j}", t + j * 0.05 if r else 0)
+        if r:
+            fx(f"#c{r}_{j}", "x:-60, opacity:0", "x:0, opacity:1", t + j * 0.05, 0.12)
     tick = 0.5 if r == 0 else (0.42 if rd["pick"] < 0 else 0.34)
     counts = [3, 2, 1, 0] if rd["pick"] < 0 else ([3, 2, 1] if r == 0 else [3, 2])
     for i, n in enumerate(counts):
@@ -163,7 +164,7 @@ for r, rd in enumerate(R):
                 f'<div class="paper" style="left:60px;top:330px;width:960px;height:930px;background:{POS[pos]}"></div>'
                 f'<div class="t" style="left:60px;width:960px;top:370px;font-size:{fit(head, 100, 880)}px" {A}>{E(head)}</div>'
                 f'<div class="t num" id="pt{r}" style="left:60px;width:960px;top:{520 if last else 590}px;font-size:{520 if last else 340}px" {A}>{rd["pts"]:.1f}</div>'
-                f'<div class="i" style="left:60px;width:960px;top:1150px;font-size:48px" {A}>{E(passed)}</div>'
+                f'<div class="i" style="left:60px;width:960px;top:1150px;font-size:54px" {A}>{E(passed)}</div>'
                 f'<div class="paper" style="left:190px;top:1330px;width:700px;height:150px"></div>'
                 f'<div class="i" style="left:190px;width:700px;top:1360px;font-size:{min(72, fit(rd["react"], 90, 620))}px" {A}>{E(rd["react"])}</div></div>')
 for r, rd in enumerate(R):

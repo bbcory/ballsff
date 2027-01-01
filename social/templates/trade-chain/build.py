@@ -26,12 +26,12 @@ css = """
 .me { right:40px; background:#0a84ff; color:#fff; }
 .av { position:absolute; left:40px; width:90px; height:90px; border-radius:50%; color:#fff; font:800 44px/90px "Inter", sans-serif; text-align:center; }
 .nm { position:absolute; left:170px; top:0; font:600 34px/42px "Inter", sans-serif; color:#77777f; white-space:nowrap; }
-.tc { position:absolute; left:150px; width:800px; height:232px; border:3px solid #d8d8dd; border-radius:40px; background:#fff; box-sizing:border-box; }
+.tc { position:absolute; left:150px; width:800px; height:232px; border:3px solid #d8d8dd; border-radius:40px; background:#fff; box-sizing:border-box; color:#0b0b0d; }
 .tc div { position:absolute; white-space:nowrap; font-family:"Inter", sans-serif; }
 .sys { position:absolute; left:0; width:1080px; text-align:center; font:700 38px/60px "Inter", sans-serif; color:#0a9d45; white-space:nowrap; }
 #input { position:absolute; left:0; top:1440px; width:1080px; height:150px; background:#f6f6f8; border-top:3px solid #d8d8dd; z-index:5; }
 #field { position:absolute; left:40px; top:24px; width:860px; height:100px; border:3px solid #cfcfd6; border-radius:52px; background:#fff; box-sizing:border-box; }
-.typ { position:absolute; left:36px; top:10px; font:500 50px/74px "Inter", sans-serif; white-space:nowrap; display:none; }
+.typ { position:absolute; color:#0b0b0d; left:36px; top:10px; font:500 50px/74px "Inter", sans-serif; white-space:nowrap; display:none; }
 .typ i { display:inline-block; width:5px; height:54px; background:#0a84ff; vertical-align:-10px; margin-left:4px; }
 #send { position:absolute; left:932px; top:24px; width:100px; height:100px; border-radius:50%; background:#0a84ff; color:#fff; font:800 60px/96px "Inter", sans-serif; text-align:center; }
 #kb { position:absolute; left:0; top:1590px; width:1080px; height:330px; background:#d3d5db; z-index:5; }
