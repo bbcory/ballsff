@@ -66,7 +66,7 @@ css = """
 .line .n { position:absolute; left:30px; top:10px; font-size:62px; }
 .line .p { position:absolute; right:30px; top:8px; font-size:68px; }
 .line.bad { border:7px solid #ff3b4e; width:806px; height:68px; }
-.line.bad .n, .line.bad .p { top:2px; }
+.line.bad .n, .line.bad .p { top:3px; font-size:54px; }
 #thr { position:absolute; left:130px; width:820px; text-align:center; top:1420px; font-size:36px; font-weight:800; color:#dfe4ff; }
 """
 
