@@ -32,7 +32,7 @@ css = """
 .card .f { position:absolute; left:20px; top:10px; font-size:32px; font-weight:800; white-space:nowrap; }
 .card .l { position:absolute; left:20px; top:50px; font-family:"League Gothic", sans-serif; line-height:1; white-space:nowrap; text-transform:uppercase; }
 .card .tm { position:absolute; left:20px; bottom:8px; font-size:24px; font-weight:800; letter-spacing:.1em; color:#666; }
-.ppg { position:absolute; left:578px; top:610px; width:260px; text-align:left; color:#fff; font-family:"League Gothic", sans-serif; font-size:260px; line-height:1; text-shadow:0 10px 0 rgba(0,0,0,.28); visibility:hidden; white-space:nowrap; }
+.ppg { position:absolute; left:578px; top:610px; width:260px; text-align:left; color:#fff; font-family:"League Gothic", sans-serif; font-size:236px; line-height:1; text-shadow:0 10px 0 rgba(0,0,0,.28); visibility:hidden; white-space:nowrap; }
 #ag { position:absolute; left:584px; top:870px; font-size:50px; color:#fff; white-space:nowrap; }
 .was { position:absolute; left:584px; top:938px; font-size:46px; font-weight:800; color:#d9ffe9; white-space:nowrap; visibility:hidden; }
 .msg { position:absolute; left:96px; top:1104px; width:780px; visibility:hidden; }
@@ -77,7 +77,7 @@ body = ['<div class="felt"></div><div class="weave"></div><div id="redwash"></di
         f'<div id="ttl" class="m" data-layout-allow-occlusion>{E(ep["title"])}</div><div id="ag" class="m">pts a game</div><div id="ruin" class="m">{E(ep["ruin"])}</div>']
 for i, p in enumerate(chain):
     body.append(card(i, p))
-    body.append(f'<div class="ppg" id="n{i}">{p["ppg"]:.1f}</div>')
+    body.append(f'<div class="ppg" id="n{i}" data-layout-allow-occlusion data-layout-allow-overlap>{p["ppg"]:.1f}</div>')
     if i:
         body.append(f'<div class="was" id="w{i}">was {chain[i - 1]["ppg"]:.1f}</div>')
     body.append(f'<div class="chip" id="k{i}" style="left:{96 + i * 92}px;background:{TEAM.get(p["team"], "#444")};transform:rotate({[-5, 3, -2, 4, -4, 2, -3, 3, -2][i]}deg)">{p["number"]}</div>')
